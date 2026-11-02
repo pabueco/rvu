@@ -27,7 +27,7 @@ const emptyMessage = computed(() => {
 <template>
   <section class="h-full min-h-0 flex flex-col min-w-0" aria-label="Threads">
     <header class="px-3 py-2.5 border-b border-default">
-      <h1 class="truncate text-sm font-semibold text-highlighted">
+      <h1 class="text-sm font-semibold text-highlighted break-words select-text">
         {{ currentView?.title ?? 'Drafts' }}
       </h1>
     </header>

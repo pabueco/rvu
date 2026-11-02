@@ -6,6 +6,12 @@ export interface MentionableUser {
   name: string | null
 }
 
+/** Logins typed by hand: one per line, or with commas, with or without the @. */
+export function parseLogins(text: string): string[] {
+  const logins = text.split(/[\s,]+/).map(login => login.replace(/^@/, '')).filter(Boolean)
+  return [...new Set(logins)]
+}
+
 /**
  * Candidates for an @-mention: people already in this thread first, then
  * logins that start with the query, then names or logins containing it.

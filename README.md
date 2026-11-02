@@ -38,7 +38,7 @@ The app isn't signed, so on another Mac you may need to right-click it and choos
 
 ## Use
 
-Add a repo as `owner/name` at the bottom of the left pane. A big repo takes a few minutes the first time: 470 open PRs took about three minutes. Your own PRs come first, and the app is usable while it runs.
+Add a repo with **File > Add Repo…** (`Cmd/Ctrl+N`). A big repo takes a few minutes the first time: 470 open PRs took about three minutes. Your own PRs come first, and the app is usable while it runs.
 
 | Key | Action |
 | --- | --- |
@@ -51,6 +51,8 @@ Add a repo as `owner/name` at the bottom of the left pane. A big repo takes a fe
 | `Cmd/Ctrl+Enter` | Send |
 | `Cmd/Ctrl+Shift+Enter` | Send after the next push |
 | `Esc` | Leave the editor |
+
+Drag the lines between panes to resize them, and double-click one to reset it. The sizes are remembered.
 
 To open a thread's file in VS Code, choose **Set local checkout…** from a repo's `…` menu.
 

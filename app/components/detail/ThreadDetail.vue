@@ -67,8 +67,8 @@ const folded = computed(() => selectedThread.value?.thread.isResolved && !showRe
 
     <template v-else>
       <header class="px-4 py-2.5 border-b border-default space-y-1">
-        <div class="flex items-center gap-2">
-          <h2 class="flex-1 truncate text-sm font-semibold text-highlighted select-text" :title="selectedThread.pr.title">
+        <div class="flex items-start gap-2">
+          <h2 class="flex-1 min-w-0 text-sm font-semibold text-highlighted break-words select-text">
             #{{ selectedThread.pr.number }} {{ selectedThread.pr.title }}
           </h2>
           <UButton

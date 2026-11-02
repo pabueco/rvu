@@ -35,6 +35,34 @@ pub fn drive_reopen(app: AppHandle) -> Result<(), String> {
     window.show().map_err(|e| e.to_string())
 }
 
+/// The labels in the app menu's File submenu.
+#[tauri::command]
+pub fn drive_file_menu(app: AppHandle) -> Result<Vec<String>, String> {
+    let menu = app.menu().ok_or("no menu")?;
+    for item in menu.items().map_err(|e| e.to_string())? {
+        let Some(submenu) = item.as_submenu() else { continue };
+        if submenu.text().map_err(|e| e.to_string())? != "File" {
+            continue;
+        }
+        let items = submenu.items().map_err(|e| e.to_string())?;
+        return Ok(items
+            .iter()
+            .map(|i| match i {
+                tauri::menu::MenuItemKind::MenuItem(m) => m.text().unwrap_or_default(),
+                tauri::menu::MenuItemKind::Predefined(p) => p.text().unwrap_or_default(),
+                _ => "?".into(),
+            })
+            .collect());
+    }
+    Err("no File menu".into())
+}
+
+/// Runs the same handler a real click on a menu item does.
+#[tauri::command]
+pub fn drive_menu_click(app: AppHandle, id: String) {
+    crate::on_menu(&app, &id);
+}
+
 pub fn start(app: &AppHandle) {
     let Some(dir) = std::env::var_os("CODECOMMS_DRIVE_DIR").map(PathBuf::from) else {
         app.manage(DriveDir(Mutex::new(None)));

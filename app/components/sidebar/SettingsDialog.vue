@@ -1,16 +1,17 @@
 <script setup lang="ts">
+import { parseLogins } from '@core/actions/editing'
+
 const open = defineModel<boolean>('open', { required: true })
 const { ignoredLogins, setIgnoredLogins } = useWorkspace()
 const { autoSend, setAutoSend } = useDrafts()
 
 const ignored = ref('')
 watch(open, (isOpen) => {
-  if (isOpen) ignored.value = ignoredLogins.value.join(', ')
+  if (isOpen) ignored.value = ignoredLogins.value.join('\n')
 })
 
 async function save() {
-  const logins = ignored.value.split(/[\s,]+/).map(l => l.replace(/^@/, '')).filter(Boolean)
-  await setIgnoredLogins([...new Set(logins)])
+  await setIgnoredLogins(parseLogins(ignored.value))
   open.value = false
 }
 </script>
@@ -27,12 +28,15 @@ async function save() {
         />
         <UFormField
           label="Ignored people"
-          help="Their comments never put a thread in your inbox. Separate logins with commas."
+          help="Their comments never put a thread in your inbox. One login per line."
         >
-          <UInput
+          <UTextarea
             v-model="ignored"
             class="w-full"
-            placeholder="some-bot, another-login"
+            :rows="4"
+            autoresize
+            :maxrows="10"
+            placeholder="some-bot&#10;another-login"
             autocapitalize="off"
             autocomplete="off"
             spellcheck="false"

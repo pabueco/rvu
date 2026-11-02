@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { listen } from '@tauri-apps/api/event'
+
 const { sidebar, repos, selection, select, folderCounts } = useWorkspace()
 const { drafts } = useDrafts()
 const counts = computed(() => ({
@@ -13,6 +15,13 @@ const folders = [
 ] as const
 
 const settingsOpen = ref(false)
+const addRepoOpen = ref(false)
+
+let stopListening: (() => void) | undefined
+onMounted(async () => {
+  stopListening = await listen('menu-add-repo', () => { addRepoOpen.value = true })
+})
+onUnmounted(() => stopListening?.())
 
 const isCurrent = (id: string) => selection.value.kind === 'folder' && selection.value.id === id
 </script>
@@ -36,14 +45,16 @@ const isCurrent = (id: string) => selection.value.kind === 'folder' && selection
     </div>
 
     <div class="flex-1 min-h-0 overflow-y-auto px-2 pb-2">
-      <p v-if="!repos.length" class="px-1 pt-3 text-xs text-muted">
-        Add a repo below to get started.
-      </p>
+      <div v-if="!repos.length" class="px-1 pt-3 space-y-2">
+        <p class="text-xs text-muted">
+          No repos yet. Add one from the File menu, or here.
+        </p>
+        <UButton label="Add repo…" size="xs" variant="soft" @click="addRepoOpen = true" />
+      </div>
       <SidebarRepoSection v-for="section in sidebar" :key="section.repo" :section="section" />
     </div>
 
     <div class="p-2 space-y-1.5 border-t border-default">
-      <SidebarAddRepo />
       <div class="flex items-center gap-1">
         <div class="flex-1 min-w-0">
           <SidebarSyncStatus />
@@ -58,6 +69,7 @@ const isCurrent = (id: string) => selection.value.kind === 'folder' && selection
         />
       </div>
       <SidebarSettingsDialog v-model:open="settingsOpen" />
+      <SidebarAddRepoDialog v-model:open="addRepoOpen" />
     </div>
   </nav>
 </template>

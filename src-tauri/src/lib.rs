@@ -7,7 +7,8 @@ mod tools;
 use db::{Db, Statement};
 use github::{GitHub, GithubRequest, GithubResponse};
 use serde_json::{Map, Value};
-use tauri::{Manager, State};
+use tauri::menu::{Menu, MenuItem, Submenu};
+use tauri::{AppHandle, Emitter, Manager, State};
 use tools::GhStatus;
 
 #[tauri::command]
@@ -52,6 +53,42 @@ async fn db_batch(db: State<'_, Db>, statements: Vec<Statement>) -> Result<(), S
         .map_err(|e| e.to_string())?
 }
 
+const ADD_REPO_MENU_ID: &str = "add-repo";
+
+/// The platform's standard menu, plus our own items in File.
+fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
+    let menu = Menu::default(app)?;
+    let add_repo = MenuItem::with_id(
+        app,
+        ADD_REPO_MENU_ID,
+        "Add Repo…",
+        true,
+        Some("CmdOrCtrl+N"),
+    )?;
+
+    let file = menu.items()?.into_iter().find_map(|item| {
+        let submenu = item.as_submenu()?.clone();
+        (submenu.text().ok()? == "File").then_some(submenu)
+    });
+    match file {
+        Some(file) => file.prepend(&add_repo)?,
+        None => menu.insert(&Submenu::with_items(app, "File", true, &[&add_repo])?, 1)?,
+    }
+    Ok(menu)
+}
+
+/// Menu items still work while the window is hidden, so they bring it back.
+fn on_menu(app: &AppHandle, id: &str) {
+    if id != ADD_REPO_MENU_ID {
+        return;
+    }
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+    let _ = app.emit("menu-add-repo", ());
+}
+
 #[cfg(debug_assertions)]
 fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
@@ -62,7 +99,9 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         db_batch,
         drive::drive_result,
         drive::drive_close,
-        drive::drive_reopen
+        drive::drive_reopen,
+        drive::drive_file_menu,
+        drive::drive_menu_click
     ]
 }
 
@@ -86,6 +125,8 @@ pub fn run() {
             drive::start(app.handle());
             Ok(())
         })
+        .menu(build_menu)
+        .on_menu_event(|app, event| on_menu(app, event.id().as_ref()))
         // Closing hides the window, so polling and notifications keep going.
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {

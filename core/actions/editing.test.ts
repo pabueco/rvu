@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { rankMentions, suggestionBlock, type MentionableUser } from './editing'
+import { parseLogins, rankMentions, suggestionBlock, type MentionableUser } from './editing'
 
 const users: MentionableUser[] = [
   { login: 'anna', name: 'Anna Smith' },
@@ -10,6 +10,21 @@ const users: MentionableUser[] = [
 ]
 
 const logins = (list: MentionableUser[]) => list.map(u => u.login)
+
+describe('parseLogins', () => {
+  it('takes one per line', () => {
+    expect(parseLogins('anna\nben\n')).toEqual(['anna', 'ben'])
+  })
+
+  it('accepts commas, spaces and an @', () => {
+    expect(parseLogins('@anna, ben  carl')).toEqual(['anna', 'ben', 'carl'])
+  })
+
+  it('drops duplicates and blanks', () => {
+    expect(parseLogins('anna\n\n@anna\n  ')).toEqual(['anna'])
+    expect(parseLogins('')).toEqual([])
+  })
+})
 
 describe('rankMentions', () => {
   it('matches login prefixes before names, and names before substrings', () => {
