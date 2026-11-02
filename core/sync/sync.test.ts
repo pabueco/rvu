@@ -1,0 +1,494 @@
+import { describe, expect, it } from 'vitest'
+import type { ConvEvent, PullRequest, PullSnapshot, PushActivity, Viewer } from '../domain/types'
+import { diffIndex } from './diffIndex'
+import { patchThreadStates, SyncEngine } from './engine'
+import { HostError, type HostAdapter, type PullIndexPage, type PullThreadStates, type Store, type SyncMeta } from './interfaces'
+import { buildPushEvents, latestPushAt, wantsPushActivity } from './pushes'
+import { FOCUSED_INTERVAL_MS, nextDelayMs, UNFOCUSED_INTERVAL_MS } from './schedule'
+
+const viewer: Viewer = { login: 'me', teams: [] }
+
+function pr(number: number, updatedAt = 't1', extra: Partial<PullRequest> = {}): PullRequest {
+  return {
+    key: `o/r#${number}`,
+    nodeId: `n${number}`,
+    repo: 'o/r',
+    number,
+    title: '',
+    url: '',
+    author: { login: 'anna', kind: 'user' },
+    isDraft: false,
+    isCrossRepository: false,
+    baseRef: 'main',
+    headRef: `b${number}`,
+    headOid: `h${number}`,
+    createdAt: 't0',
+    updatedAt,
+    assignees: [],
+    reviewRequests: [],
+    status: 'open',
+    stats: null,
+    ...extra,
+  }
+}
+
+function snapshot(p: PullRequest, extra: Partial<PullSnapshot> = {}): PullSnapshot {
+  return { pr: p, threads: [], events: [], detailUpdatedAt: p.updatedAt, pushActivity: [], pushActivityHead: null, ...extra }
+}
+
+describe('diffIndex', () => {
+  it('finds added, updated and pushed PRs', () => {
+    const diff = diffIndex({
+      cached: [pr(1), pr(2), pr(3)],
+      listed: [pr(4, 't2'), pr(2, 't2'), pr(3, 't2', { headOid: 'new' }), pr(1)],
+      complete: true,
+    })
+    expect(diff.added.map(p => p.number)).toEqual([4])
+    expect(diff.updated.map(p => p.number)).toEqual([2, 3])
+    expect(diff.pushed.map(p => p.number)).toEqual([3])
+    expect(diff.gone).toEqual([])
+  })
+
+  it('reports PRs that left a complete list as gone', () => {
+    const diff = diffIndex({ cached: [pr(1), pr(2)], listed: [pr(1)], complete: true })
+    expect(diff.gone).toEqual(['o/r#2'])
+  })
+
+  it('on a partial list, only reports PRs inside the listed time window as gone', () => {
+    const diff = diffIndex({
+      cached: [pr(1, 't5'), pr(2, 't4'), pr(3, 't1')],
+      listed: [pr(1, 't5'), pr(9, 't3')],
+      complete: false,
+    })
+    expect(diff.gone).toEqual(['o/r#2'])
+  })
+
+  it('does not report closed PRs as gone again', () => {
+    const diff = diffIndex({ cached: [pr(1, 't1', { status: 'closed' })], listed: [], complete: true })
+    expect(diff.gone).toEqual([])
+  })
+
+  it('reopens a PR that comes back', () => {
+    const diff = diffIndex({ cached: [pr(1, 't1', { status: 'closed' })], listed: [pr(1, 't1')], complete: true })
+    expect(diff.updated.map(p => p.number)).toEqual([1])
+  })
+
+  it('treats an empty partial list as saying nothing', () => {
+    expect(diffIndex({ cached: [pr(1)], listed: [], complete: false }).gone).toEqual([])
+  })
+})
+
+const commit = (oid: string, at: string): ConvEvent => ({
+  id: oid, kind: 'push', prKey: 'o/r#1', at, atApprox: true, actor: null, commit: oid,
+})
+const activity = (after: string, at: string, forced = false): PushActivity => ({ at, after, actor: 'anna', forced })
+
+describe('buildPushEvents', () => {
+  it('gives every commit in a push the time of that push', () => {
+    const s = snapshot(pr(1), { events: [commit('a', 't1'), commit('b', 't2'), commit('c', 't3')] })
+    const events = buildPushEvents(s, [activity('b', 't5'), activity('c', 't9')])
+    expect(events.map(e => [e.commit, e.at, e.atApprox])).toEqual([
+      ['a', 't5', false],
+      ['b', 't5', false],
+      ['c', 't9', false],
+    ])
+  })
+
+  it('keeps commit dates, marked approximate, when no push is known', () => {
+    const s = snapshot(pr(1), { events: [commit('a', 't1')] })
+    expect(buildPushEvents(s, []).map(e => [e.at, e.atApprox])).toEqual([['t1', true]])
+  })
+
+  it('leaves other events alone', () => {
+    const comment: ConvEvent = { id: 'c', kind: 'comment', prKey: 'o/r#1', at: 't', actor: null }
+    const s = snapshot(pr(1), { events: [comment, commit('a', 't1')] })
+    expect(buildPushEvents(s, [])[0]).toEqual(comment)
+  })
+})
+
+describe('wantsPushActivity', () => {
+  const thread = { kind: 'code' } as PullSnapshot['threads'][number]
+
+  it('skips PRs with no code threads', () => {
+    expect(wantsPushActivity(snapshot(pr(1)))).toBe(false)
+  })
+
+  it('wants it for a plain-pushed PR with threads', () => {
+    expect(wantsPushActivity(snapshot(pr(1), { threads: [thread] }))).toBe(true)
+  })
+
+  it('skips it when the head came in through a force-push', () => {
+    const forced: ConvEvent = { id: 'f', kind: 'force_push', prKey: 'o/r#1', at: 't', actor: null, commit: 'h1' }
+    expect(wantsPushActivity(snapshot(pr(1), { threads: [thread], events: [forced] }))).toBe(false)
+  })
+})
+
+describe('latestPushAt', () => {
+  it('considers both kinds of push and nothing else', () => {
+    const e = (kind: ConvEvent['kind'], at: string): ConvEvent => ({ id: at, kind, prKey: 'k', at, actor: null })
+    expect(latestPushAt([e('push', 't1'), e('force_push', 't3'), e('comment', 't9')])).toBe('t3')
+    expect(latestPushAt([e('comment', 't9')])).toBeNull()
+  })
+})
+
+describe('nextDelayMs', () => {
+  const base = { focused: true, consecutiveFailures: 0, lastError: null, budget: null, now: 0 }
+
+  it('polls faster while focused', () => {
+    expect(nextDelayMs(base)).toBe(FOCUSED_INTERVAL_MS)
+    expect(nextDelayMs({ ...base, focused: false })).toBe(UNFOCUSED_INTERVAL_MS)
+  })
+
+  it('backs off exponentially, up to a limit', () => {
+    expect(nextDelayMs({ ...base, consecutiveFailures: 2 })).toBe(FOCUSED_INTERVAL_MS * 4)
+    expect(nextDelayMs({ ...base, consecutiveFailures: 30 })).toBe(15 * 60_000)
+  })
+
+  it('respects the time a host asks us to wait', () => {
+    const lastError = new HostError('rate_limited', 'slow down', 120_000)
+    expect(nextDelayMs({ ...base, consecutiveFailures: 1, lastError })).toBe(120_000)
+  })
+
+  it('slows down when the budget runs low', () => {
+    const budget = { remaining: 10, limit: 5000, resetAt: 300_000 }
+    expect(nextDelayMs({ ...base, budget })).toBe(300_000)
+    expect(nextDelayMs({ ...base, budget: { ...budget, remaining: 4000 } })).toBe(FOCUSED_INTERVAL_MS)
+  })
+})
+
+class MemoryStore implements Store {
+  snapshots = new Map<string, PullSnapshot>()
+  meta = new Map<string, SyncMeta>()
+  repos: string[] = []
+  listRepos = async () => this.repos
+  addRepo = async (r: string) => { this.repos.push(r) }
+  removeRepo = async (r: string) => { this.repos = this.repos.filter(x => x !== r) }
+  loadSnapshots = async () => [...this.snapshots.values()]
+  putSnapshots = async (list: PullSnapshot[]) => { for (const s of list) this.snapshots.set(s.pr.key, s) }
+  getSyncMeta = async (r: string) => this.meta.get(r) ?? { etag: null, lastFullAt: 0 }
+  setSyncMeta = async (r: string, m: SyncMeta) => { this.meta.set(r, m) }
+}
+
+class FakeHost implements HostAdapter {
+  pulls: PullRequest[] = []
+  etag = 'e1'
+  pageSize = 100
+  listCalls: { page: number, etag: string | null }[] = []
+  fetchCalls: string[][] = []
+  activityCalls: string[] = []
+  sweepCalls: string[][] = []
+  threadStates: PullThreadStates[] = []
+  failOverSize: number | null = null
+  dropped = new Set<string>()
+  detail: (p: PullRequest) => Partial<PullSnapshot> = () => ({})
+
+  viewer = async () => viewer
+  repoInfo = async (repo: string) => ({ key: repo, canPush: true })
+  budget = () => null
+  fetchPushActivity = async (_repo: string, headRef: string) => {
+    this.activityCalls.push(headRef)
+    return []
+  }
+
+  fetchThreadStates = async (_repo: string, ids: string[]) => {
+    this.sweepCalls.push(ids)
+    return this.threadStates.filter(s => ids.includes(s.nodeId))
+  }
+
+  listOpenPulls = async (_repo: string, page: number, etag: string | null): Promise<PullIndexPage> => {
+    this.listCalls.push({ page, etag })
+    if (etag === this.etag) return { kind: 'not_modified' }
+    const sorted = [...this.pulls].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    const start = (page - 1) * this.pageSize
+    return {
+      kind: 'page',
+      pulls: sorted.slice(start, start + this.pageSize),
+      etag: this.etag,
+      hasNext: start + this.pageSize < sorted.length,
+    }
+  }
+
+  fetchPulls = async (_repo: string, ids: string[]) => {
+    this.fetchCalls.push(ids)
+    if (this.failOverSize !== null && ids.length > this.failOverSize) throw new HostError('server', '502')
+    return this.pulls
+      .filter(p => ids.includes(p.nodeId) && !this.dropped.has(p.nodeId))
+      .map(p => snapshot(p, this.detail(p)))
+  }
+}
+
+function setup(now = 0) {
+  const host = new FakeHost()
+  const store = new MemoryStore()
+  const clock = { now }
+  const engine = new SyncEngine({ host, store, viewer, now: () => clock.now })
+  return { host, store, engine, clock }
+}
+
+describe('SyncEngine', () => {
+  it('fetches detail for everything on the first sync', async () => {
+    const { host, engine, store } = setup()
+    host.pulls = [pr(1), pr(2)]
+    await engine.sync('o/r')
+    expect(engine.all().every(s => s.detailUpdatedAt === 't1')).toBe(true)
+    expect(store.snapshots.size).toBe(2)
+  })
+
+  it('makes no detail calls when the index reports no change', async () => {
+    const { host, engine, clock } = setup(1)
+    host.pulls = [pr(1)]
+    await engine.sync('o/r')
+    host.fetchCalls = []
+    host.listCalls = []
+    clock.now = 2
+    const result = await engine.sync('o/r')
+    expect(result.notModified).toBe(true)
+    expect(host.listCalls).toEqual([{ page: 1, etag: 'e1' }])
+    expect(host.fetchCalls).toEqual([])
+  })
+
+  it('only refetches PRs whose updatedAt moved', async () => {
+    const { host, engine, clock } = setup(1)
+    host.pulls = [pr(1), pr(2)]
+    await engine.sync('o/r')
+    host.fetchCalls = []
+    host.etag = 'e2'
+    host.pulls = [pr(1), pr(2, 't2')]
+    clock.now = 2
+    await engine.sync('o/r')
+    expect(host.fetchCalls).toEqual([['n2']])
+  })
+
+  it('reports PRs whose head moved', async () => {
+    const { host, engine, clock } = setup(1)
+    host.pulls = [pr(1)]
+    await engine.sync('o/r')
+    host.etag = 'e2'
+    host.pulls = [pr(1, 't2', { headOid: 'moved' })]
+    clock.now = 2
+    expect((await engine.sync('o/r')).pushed).toEqual(['o/r#1'])
+  })
+
+  it('batches detail fetches at 25', async () => {
+    const { host, engine } = setup()
+    host.pulls = Array.from({ length: 60 }, (_, i) => pr(i + 1))
+    await engine.sync('o/r')
+    expect(host.fetchCalls.map(c => c.length)).toEqual([25, 25, 10])
+  })
+
+  it('fetches the viewer’s PRs first', async () => {
+    const { host, engine } = setup()
+    host.pulls = [
+      ...Array.from({ length: 30 }, (_, i) => pr(i + 1, 't9')),
+      pr(100, 't1', { author: { login: 'me', kind: 'user' } }),
+    ]
+    await engine.sync('o/r')
+    expect(host.fetchCalls[0]![0]).toBe('n100')
+  })
+
+  it('splits a batch in half when the host fails on it', async () => {
+    const { host, engine } = setup()
+    host.pulls = Array.from({ length: 8 }, (_, i) => pr(i + 1))
+    host.failOverSize = 3
+    await engine.sync('o/r')
+    expect(engine.all().every(s => s.detailUpdatedAt !== null)).toBe(true)
+    expect(host.fetchCalls[0]).toHaveLength(8)
+    expect(host.fetchCalls.at(-1)!.length).toBeLessThanOrEqual(3)
+  })
+
+  it('gives up cleanly when even a single PR fails', async () => {
+    const { host, engine } = setup()
+    host.pulls = [pr(1)]
+    host.failOverSize = 0
+    await expect(engine.sync('o/r')).rejects.toThrow('502')
+  })
+
+  it('resumes unfinished detail fetches after a failure', async () => {
+    const { host, engine, clock } = setup(1)
+    host.pulls = [pr(1), pr(2)]
+    host.failOverSize = 0
+    await expect(engine.sync('o/r')).rejects.toThrow()
+    host.failOverSize = null
+    clock.now = 2
+    await engine.sync('o/r')
+    expect(engine.all().every(s => s.detailUpdatedAt === 't1')).toBe(true)
+  })
+
+  it('closes PRs that left the list and keeps their threads', async () => {
+    const { host, engine, clock } = setup(1)
+    host.pulls = [pr(1), pr(2)]
+    await engine.sync('o/r')
+    host.etag = 'e2'
+    host.pulls = [pr(1, 't2')]
+    clock.now = 2
+    await engine.sync('o/r')
+    expect(engine.all().find(s => s.pr.number === 2)!.pr.status).toBe('closed')
+  })
+
+  it('does not retry forever on a PR the host stopped returning', async () => {
+    const { host, engine, clock } = setup(1)
+    host.pulls = [pr(1)]
+    host.dropped.add('n1')
+    await engine.sync('o/r')
+    expect(engine.all()[0]!.pr.status).toBe('closed')
+    host.fetchCalls = []
+    clock.now = 2
+    await engine.sync('o/r')
+    expect(host.fetchCalls).toEqual([])
+  })
+
+  it('walks every page on a full walk and stops early otherwise', async () => {
+    const { host, engine, clock } = setup(1)
+    host.pageSize = 2
+    host.pulls = [pr(1, 't1'), pr(2, 't2'), pr(3, 't3'), pr(4, 't4'), pr(5, 't5')]
+    await engine.sync('o/r')
+    expect(host.listCalls.map(c => c.page)).toEqual([1, 2, 3])
+
+    host.listCalls = []
+    host.etag = 'e2'
+    host.pulls = [pr(1, 't1'), pr(2, 't2'), pr(3, 't3'), pr(4, 't4'), pr(5, 't9')]
+    clock.now = 2
+    await engine.sync('o/r')
+    expect(host.listCalls.map(c => c.page)).toEqual([1])
+
+    host.listCalls = []
+    clock.now = 2 + 16 * 60_000
+    await engine.sync('o/r')
+    expect(host.listCalls.map(c => c.page)).toEqual([1, 2, 3])
+  })
+
+  it('joins a sync that is already running', async () => {
+    const { host, engine } = setup()
+    host.pulls = [pr(1)]
+    await Promise.all([engine.sync('o/r'), engine.sync('o/r')])
+    expect(host.fetchCalls).toHaveLength(1)
+  })
+
+  it('loads the cache without touching the host', async () => {
+    const { host, engine, store } = setup()
+    await store.putSnapshots([snapshot(pr(1))])
+    await engine.load()
+    expect(engine.all()).toHaveLength(1)
+    expect(host.listCalls).toEqual([])
+  })
+
+  it('only fetches push activity when the head changed', async () => {
+    const { host, engine, clock } = setup(1)
+    const thread = { kind: 'code' } as PullSnapshot['threads'][number]
+    host.detail = () => ({ threads: [thread] })
+    host.pulls = [pr(1)]
+    await engine.sync('o/r')
+    expect(host.activityCalls).toEqual(['b1'])
+
+    host.etag = 'e2'
+    host.pulls = [pr(1, 't2')]
+    clock.now = 2
+    await engine.sync('o/r')
+    expect(host.activityCalls).toEqual(['b1'])
+
+    host.etag = 'e3'
+    host.pulls = [pr(1, 't3', { headOid: 'moved' })]
+    clock.now = 3
+    await engine.sync('o/r')
+    expect(host.activityCalls).toEqual(['b1', 'b1'])
+  })
+
+  it('keeps going when push activity is unavailable', async () => {
+    const { host, engine } = setup()
+    host.detail = () => ({ threads: [{ kind: 'code' } as PullSnapshot['threads'][number]] })
+    host.fetchPushActivity = async () => { throw new HostError('not_found', 'nope') }
+    host.pulls = [pr(1)]
+    await engine.sync('o/r')
+    expect(engine.all()[0]!.detailUpdatedAt).toBe('t1')
+  })
+
+  describe('thread state sweep', () => {
+    const code = (id: string, isResolved = false) => ({
+      key: `o/r#1:t:${id}`,
+      kind: 'code',
+      remoteId: id,
+      isResolved,
+      isOutdated: false,
+    }) as PullSnapshot['threads'][number]
+
+    it('picks up a resolve even when the index reports no change', async () => {
+      const { host, engine, clock } = setup(1)
+      host.detail = () => ({ threads: [code('T1')] })
+      host.pulls = [pr(1)]
+      await engine.sync('o/r')
+      expect(engine.all()[0]!.threads[0]!.isResolved).toBe(false)
+
+      host.threadStates = [{ nodeId: 'n1', threads: [{ remoteId: 'T1', isResolved: true, isOutdated: false }] }]
+      clock.now = 1 + 5 * 60_000
+      const result = await engine.sync('o/r')
+
+      expect(result.notModified).toBe(true)
+      expect(engine.all()[0]!.threads[0]!.isResolved).toBe(true)
+    })
+
+    it('waits five minutes between sweeps', async () => {
+      const { host, engine, clock } = setup(1)
+      host.detail = () => ({ threads: [code('T1')] })
+      host.pulls = [pr(1)]
+      await engine.sync('o/r')
+      host.sweepCalls = []
+      clock.now = 1 + 4 * 60_000
+      await engine.sync('o/r')
+      expect(host.sweepCalls).toEqual([])
+      clock.now = 1 + 5 * 60_000
+      await engine.sync('o/r')
+      expect(host.sweepCalls).toEqual([['n1']])
+    })
+
+    it('skips PRs with no code threads and costs nothing without any', async () => {
+      const { host, engine } = setup(1)
+      host.pulls = [pr(1)]
+      await engine.sync('o/r')
+      expect(host.sweepCalls).toEqual([])
+    })
+
+    it('notifies and saves only when a flag changed', async () => {
+      const host = new FakeHost()
+      const store = new MemoryStore()
+      let notified = 0
+      const clock = { now: 1 }
+      const engine = new SyncEngine({ host, store, viewer, now: () => clock.now, onChange: () => { notified++ } })
+      host.detail = () => ({ threads: [code('T1')] })
+      host.pulls = [pr(1)]
+      await engine.sync('o/r')
+
+      notified = 0
+      host.threadStates = [{ nodeId: 'n1', threads: [{ remoteId: 'T1', isResolved: false, isOutdated: false }] }]
+      clock.now = 1 + 5 * 60_000
+      await engine.sync('o/r')
+      expect(notified).toBe(0)
+
+      host.threadStates = [{ nodeId: 'n1', threads: [{ remoteId: 'T1', isResolved: true, isOutdated: false }] }]
+      clock.now = 1 + 10 * 60_000
+      await engine.sync('o/r')
+      expect(notified).toBe(1)
+      expect(store.snapshots.get('o/r#1')!.threads[0]!.isResolved).toBe(true)
+    })
+  })
+})
+
+describe('patchThreadStates', () => {
+  const thread = (extra = {}) => ({
+    key: 'k', kind: 'code', remoteId: 'T', isResolved: false, isOutdated: false, ...extra,
+  }) as PullSnapshot['threads'][number]
+
+  it('returns null when nothing differs', () => {
+    expect(patchThreadStates(snapshot(pr(1), { threads: [thread()] }), [{ remoteId: 'T', isResolved: false, isOutdated: false }])).toBeNull()
+  })
+
+  it('patches only the flags', () => {
+    const patched = patchThreadStates(snapshot(pr(1), { threads: [thread()] }), [{ remoteId: 'T', isResolved: true, isOutdated: true }])
+    expect(patched!.threads[0]).toMatchObject({ key: 'k', isResolved: true, isOutdated: true })
+  })
+
+  it('ignores threads it wasn’t told about and non-code threads', () => {
+    const main = thread({ kind: 'main', remoteId: 'T' })
+    expect(patchThreadStates(snapshot(pr(1), { threads: [main] }), [{ remoteId: 'T', isResolved: true, isOutdated: false }])).toBeNull()
+    expect(patchThreadStates(snapshot(pr(1), { threads: [thread()] }), [])).toBeNull()
+  })
+})

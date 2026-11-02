@@ -105,6 +105,24 @@ pub fn command(path: &Path) -> Command {
     cmd
 }
 
+fn read_token(gh: &Path) -> Result<String, String> {
+    let out = command(gh)
+        .args(["auth", "token", "--hostname", "github.com"])
+        .output()
+        .map_err(|e| e.to_string())?;
+    let token = String::from_utf8_lossy(&out.stdout).trim().to_owned();
+    if out.status.success() && !token.is_empty() {
+        Ok(token)
+    } else {
+        Err(String::from_utf8_lossy(&out.stderr).trim().to_owned())
+    }
+}
+
+pub fn gh_token() -> Result<String, String> {
+    let gh = resolve("gh").ok_or_else(|| "gh was not found".to_owned())?;
+    read_token(&gh)
+}
+
 pub fn gh_status() -> GhStatus {
     let Some(path) = resolve("gh") else {
         return GhStatus {
@@ -142,17 +160,25 @@ pub fn gh_status() -> GhStatus {
         }
     };
 
-    let auth = command(&path)
-        .args(["auth", "status", "--hostname", "github.com"])
-        .output();
-    let (logged_in, message) = match auth {
-        Ok(out) if out.status.success() => (true, None),
-        Ok(out) => {
-            let stderr = String::from_utf8_lossy(&out.stderr).trim().to_owned();
-            let stdout = String::from_utf8_lossy(&out.stdout).trim().to_owned();
-            (false, Some(if stderr.is_empty() { stdout } else { stderr }))
-        }
-        Err(e) => (false, Some(e.to_string())),
+    // `gh auth token` is local, so a logged-in user can still open the app
+    // offline. `gh auth status` calls GitHub, so it only supplies the message.
+    // An expired token shows up later as a 401, which brings this screen back.
+    let logged_in = read_token(&path).is_ok();
+    let message = if logged_in {
+        None
+    } else {
+        command(&path)
+            .args(["auth", "status", "--hostname", "github.com"])
+            .output()
+            .ok()
+            .map(|out| {
+                let stderr = String::from_utf8_lossy(&out.stderr).trim().to_owned();
+                if stderr.is_empty() {
+                    String::from_utf8_lossy(&out.stdout).trim().to_owned()
+                } else {
+                    stderr
+                }
+            })
     };
 
     GhStatus {

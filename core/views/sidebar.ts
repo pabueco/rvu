@@ -1,0 +1,90 @@
+import { deriveRole, highestRole, ROLE_ORDER, type PrRole } from '../domain/roles'
+import { detectStacks, stackTitle, type Stack } from '../domain/stacks'
+import type { PullRequest, PullSnapshot, Viewer } from '../domain/types'
+
+export interface SidebarPr {
+  pr: PullRequest
+  role: PrRole
+  needsYou: number
+  branchDepth: number
+}
+
+export type SidebarItem =
+  | { kind: 'pr', key: string, item: SidebarPr }
+  | { kind: 'stack', key: string, title: string, stack: Stack, members: SidebarPr[], needsYou: number }
+
+export interface SidebarGroup {
+  role: PrRole
+  /** PRs in this group, counting each stack member. */
+  count: number
+  items: SidebarItem[]
+}
+
+export interface SidebarRepo {
+  repo: string
+  groups: SidebarGroup[]
+}
+
+export interface SidebarInput {
+  repo: string
+  snapshots: PullSnapshot[]
+  viewer: Viewer
+  /** Needs you count per PR. */
+  needsYou?: (prKey: string) => number
+}
+
+const newestNumber = (item: SidebarItem) =>
+  item.kind === 'pr' ? item.item.pr.number : Math.max(...item.members.map(m => m.pr.number))
+
+/** One repo's left-pane section. Plain data, so layout changes don't touch sync. */
+export function buildSidebarRepo({ repo, snapshots, viewer, needsYou = () => 0 }: SidebarInput): SidebarRepo {
+  const open = snapshots.filter(s => s.pr.status === 'open')
+  const byKey = new Map(open.map(s => [s.pr.key, s]))
+  const roles = new Map(open.map(s => [s.pr.key, deriveRole(s, viewer)]))
+  const stacks = detectStacks(open.map(s => s.pr))
+
+  const grouped = new Map<PrRole, SidebarItem[]>(ROLE_ORDER.map(r => [r, []]))
+  const inStack = new Set<string>()
+
+  for (const stack of stacks) {
+    const members: SidebarPr[] = stack.members.map((m) => {
+      inStack.add(m.prKey)
+      return {
+        pr: byKey.get(m.prKey)!.pr,
+        role: roles.get(m.prKey)!,
+        needsYou: needsYou(m.prKey),
+        branchDepth: m.branchDepth,
+      }
+    })
+    grouped.get(highestRole(members.map(m => m.role)))!.push({
+      kind: 'stack',
+      key: stack.key,
+      title: stackTitle(stack),
+      stack,
+      members,
+      needsYou: members.reduce((n, m) => n + m.needsYou, 0),
+    })
+  }
+
+  for (const s of open) {
+    if (inStack.has(s.pr.key)) continue
+    const role = roles.get(s.pr.key)!
+    grouped.get(role)!.push({
+      kind: 'pr',
+      key: s.pr.key,
+      item: { pr: s.pr, role, needsYou: needsYou(s.pr.key), branchDepth: 0 },
+    })
+  }
+
+  return {
+    repo,
+    groups: ROLE_ORDER.map((role) => {
+      const items = grouped.get(role)!.sort((a, b) => newestNumber(b) - newestNumber(a))
+      return {
+        role,
+        items,
+        count: items.reduce((n, i) => n + (i.kind === 'pr' ? 1 : i.members.length), 0),
+      }
+    }),
+  }
+}

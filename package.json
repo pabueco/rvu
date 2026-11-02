@@ -13,7 +13,9 @@
     "test:watch": "vitest",
     "lint": "eslint .",
     "typecheck": "nuxt typecheck",
-    "postinstall": "nuxt prepare"
+    "postinstall": "nuxt prepare",
+    "test:e2e": "vitest run --config vitest.e2e.config.ts",
+    "sandbox:seed": "node scripts/sandbox-seed.mjs"
   },
   "dependencies": {
     "@iconify-json/lucide": "^1.2.150",

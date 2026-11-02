@@ -1,0 +1,65 @@
+// Page sizes keep a batch of 25 PRs affordable. Busier PRs are completed with
+// follow-up queries, see `completePull` in adapter.ts.
+const ACTOR = 'author { login __typename }'
+
+const THREAD_COMMENT = `id ${ACTOR} createdAt body bodyHTML diffHunk url state isMinimized`
+const THREAD = `id isResolved isOutdated path line startLine originalLine originalStartLine
+  viewerCanReply viewerCanResolve viewerCanUnresolve
+  comments(first: 50) { pageInfo { hasNextPage endCursor } nodes { ${THREAD_COMMENT} } }`
+const ISSUE_COMMENT = `id ${ACTOR} createdAt body bodyHTML url isMinimized`
+const REVIEW = `id state ${ACTOR} submittedAt createdAt body bodyHTML url isMinimized`
+
+export const PULL_FIELDS = `
+  id number title url isDraft isCrossRepository state merged createdAt updatedAt
+  body bodyHTML additions deletions changedFiles locked
+  baseRefName headRefName headRefOid
+  ${ACTOR}
+  repository { nameWithOwner }
+  assignees(first: 20) { nodes { login } }
+  reviewRequests(first: 30) { nodes { requestedReviewer {
+    __typename ... on User { login } ... on Team { combinedSlug }
+  } } }
+  reviewThreads(first: 50) { pageInfo { hasNextPage endCursor } nodes { ${THREAD} } }
+  comments(first: 50) { pageInfo { hasNextPage endCursor } nodes { ${ISSUE_COMMENT} } }
+  reviews(first: 50) { pageInfo { hasNextPage endCursor } nodes { ${REVIEW} } }
+  timelineItems(last: 100, itemTypes: [PULL_REQUEST_COMMIT, HEAD_REF_FORCE_PUSHED_EVENT]) { nodes {
+    __typename
+    ... on PullRequestCommit { commit { oid committedDate } }
+    ... on HeadRefForcePushedEvent { createdAt actor { login __typename } afterCommit { oid } }
+  } }
+`
+
+export const PULLS_BY_ID = `query($ids: [ID!]!) {
+  nodes(ids: $ids) { ... on PullRequest { ${PULL_FIELDS} } }
+}`
+
+export const MORE_THREADS = `query($id: ID!, $after: String) {
+  node(id: $id) { ... on PullRequest {
+    reviewThreads(first: 50, after: $after) { pageInfo { hasNextPage endCursor } nodes { ${THREAD} } }
+  } }
+}`
+
+export const MORE_THREAD_COMMENTS = `query($id: ID!, $after: String) {
+  node(id: $id) { ... on PullRequestReviewThread {
+    comments(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { ${THREAD_COMMENT} } }
+  } }
+}`
+
+export const MORE_COMMENTS = `query($id: ID!, $after: String) {
+  node(id: $id) { ... on PullRequest {
+    comments(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { ${ISSUE_COMMENT} } }
+  } }
+}`
+
+export const MORE_REVIEWS = `query($id: ID!, $after: String) {
+  node(id: $id) { ... on PullRequest {
+    reviews(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { ${REVIEW} } }
+  } }
+}`
+
+export const THREAD_STATES_BY_ID = `query($ids: [ID!]!) {
+  nodes(ids: $ids) { ... on PullRequest {
+    id
+    reviewThreads(first: 100) { nodes { id isResolved isOutdated } }
+  } }
+}`

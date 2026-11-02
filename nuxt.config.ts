@@ -17,6 +17,10 @@ export default defineNuxtConfig({
     '@core': fileURLToPath(new URL('./core', import.meta.url)),
     '@adapters': fileURLToPath(new URL('./adapters', import.meta.url)),
   },
+  typescript: {
+    // Catches a misspelled component, which would otherwise render as nothing.
+    tsConfig: { vueCompilerOptions: { checkUnknownComponents: true } },
+  },
   devServer: { host: '127.0.0.1', port: 1420 },
   ignore: ['**/src-tauri/**'],
   vite: {

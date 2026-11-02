@@ -1,4 +1,6 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
+import type { Transport } from '@adapters/github/transport'
+import type { Db } from '@adapters/store/db'
 
 export interface GhStatus {
   installed: boolean
@@ -12,4 +14,15 @@ export const insideTauri = () => isTauri()
 
 export function ghStatus(): Promise<GhStatus> {
   return invoke<GhStatus>('gh_status')
+}
+
+export const tauriTransport: Transport = {
+  request: request => invoke('github_request', { request }),
+}
+
+export const tauriDb: Db = {
+  select: (sql, params = []) => invoke('db_select', { sql, params }),
+  batch: statements => invoke('db_batch', {
+    statements: statements.map(s => ({ sql: s.sql, params: s.params ?? [] })),
+  }),
 }

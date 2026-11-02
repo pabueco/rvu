@@ -1,0 +1,159 @@
+import { DatabaseSync } from 'node:sqlite'
+import { beforeEach, describe, expect, it } from 'vitest'
+import type { PullSnapshot } from '../../core/domain/types'
+import type { Db, Row, SqlValue } from './db'
+import { CACHE_VERSION, migrate, MIGRATIONS } from './migrations'
+import { SqliteStore } from './sqliteStore'
+
+function nodeDb(): Db & { raw: DatabaseSync } {
+  const raw = new DatabaseSync(':memory:')
+  return {
+    raw,
+    async select(sql: string, params: SqlValue[] = []) {
+      return raw.prepare(sql).all(...params) as unknown as Row[]
+    },
+    async batch(statements) {
+      raw.exec('BEGIN')
+      try {
+        for (const s of statements) raw.prepare(s.sql).run(...(s.params ?? []))
+        raw.exec('COMMIT')
+      }
+      catch (e) {
+        raw.exec('ROLLBACK')
+        throw e
+      }
+    },
+  }
+}
+
+function snapshot(number: number, repo = 'o/r'): PullSnapshot {
+  return {
+    pr: {
+      key: `${repo}#${number}`,
+      nodeId: `n${number}`,
+      repo,
+      number,
+      title: 't',
+      url: '',
+      author: null,
+      isDraft: false,
+      isCrossRepository: false,
+      baseRef: 'main',
+      headRef: 'h',
+      headOid: 'x',
+      createdAt: 'c',
+      updatedAt: 'u',
+      assignees: [],
+      reviewRequests: [],
+      status: 'open',
+      stats: null,
+    },
+    threads: [],
+    events: [],
+    detailUpdatedAt: null,
+    pushActivity: [],
+    pushActivityHead: null,
+  }
+}
+
+describe('migrations', () => {
+  it('reaches the latest schema and records it', async () => {
+    const db = nodeDb()
+    await migrate(db)
+    const [row] = await db.select('PRAGMA user_version')
+    expect(row!.user_version).toBe(MIGRATIONS.length)
+  })
+
+  it('is safe to run twice', async () => {
+    const db = nodeDb()
+    await migrate(db)
+    await migrate(db)
+    const [row] = await db.select('PRAGMA user_version')
+    expect(row!.user_version).toBe(MIGRATIONS.length)
+  })
+
+  it('wipes the cache on a new cache version but keeps local state', async () => {
+    const db = nodeDb()
+    await migrate(db)
+    const store = new SqliteStore(db)
+    await store.addRepo('o/r')
+    await store.putSnapshots([snapshot(1)])
+    await store.setSyncMeta('o/r', { etag: 'e', lastFullAt: 1 })
+    await db.batch([{ sql: `UPDATE setting SET value = ? WHERE key = 'cache_version'`, params: [String(CACHE_VERSION - 1)] }])
+
+    await migrate(db)
+
+    expect(await store.loadSnapshots()).toEqual([])
+    expect((await store.getSyncMeta('o/r')).etag).toBeNull()
+    expect(await store.listRepos()).toEqual(['o/r'])
+  })
+
+  it('leaves the cache alone when the version matches', async () => {
+    const db = nodeDb()
+    await migrate(db)
+    const store = new SqliteStore(db)
+    await store.putSnapshots([snapshot(1)])
+    await migrate(db)
+    expect(await store.loadSnapshots()).toHaveLength(1)
+  })
+})
+
+describe('SqliteStore', () => {
+  let db: ReturnType<typeof nodeDb>
+  let store: SqliteStore
+
+  beforeEach(async () => {
+    db = nodeDb()
+    await migrate(db)
+    store = new SqliteStore(db, () => 42)
+  })
+
+  it('stores repos without duplicates', async () => {
+    await store.addRepo('o/r')
+    await store.addRepo('o/r')
+    expect(await store.listRepos()).toEqual(['o/r'])
+  })
+
+  it('round-trips snapshots and replaces them on update', async () => {
+    const s = snapshot(1)
+    await store.putSnapshots([s])
+    expect(await store.loadSnapshots()).toEqual([s])
+
+    const changed = { ...s, pr: { ...s.pr, title: 'new', status: 'closed' as const } }
+    await store.putSnapshots([changed])
+    expect(await store.loadSnapshots()).toEqual([changed])
+  })
+
+  it('writes a batch of snapshots atomically', async () => {
+    const bad = snapshot(2)
+    ;(bad.pr as { headOid: string | null }).headOid = null // violates NOT NULL
+    await expect(store.putSnapshots([snapshot(1), bad])).rejects.toThrow()
+    expect(await store.loadSnapshots()).toEqual([])
+  })
+
+  it('removes everything for a repo, and only that repo', async () => {
+    await store.addRepo('o/r')
+    await store.addRepo('o/other')
+    await store.putSnapshots([snapshot(1), snapshot(2, 'o/other')])
+    await store.setSyncMeta('o/r', { etag: 'e', lastFullAt: 1 })
+
+    await store.removeRepo('o/r')
+
+    expect(await store.listRepos()).toEqual(['o/other'])
+    expect((await store.loadSnapshots()).map(s => s.pr.repo)).toEqual(['o/other'])
+    expect(await store.getSyncMeta('o/r')).toEqual({ etag: null, lastFullAt: 0 })
+  })
+
+  it('defaults sync meta and updates it', async () => {
+    expect(await store.getSyncMeta('o/r')).toEqual({ etag: null, lastFullAt: 0 })
+    await store.setSyncMeta('o/r', { etag: 'e', lastFullAt: 5 })
+    await store.setSyncMeta('o/r', { etag: null, lastFullAt: 6 })
+    expect(await store.getSyncMeta('o/r')).toEqual({ etag: null, lastFullAt: 6 })
+  })
+
+  it('round-trips settings', async () => {
+    expect(await store.getSetting('x')).toBeNull()
+    await store.setSetting('x', { a: 1 })
+    expect(await store.getSetting('x')).toEqual({ a: 1 })
+  })
+})

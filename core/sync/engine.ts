@@ -1,0 +1,271 @@
+import { deriveRole, ROLE_ORDER } from '../domain/roles'
+import { needsDetail, type PullRequest, type PullSnapshot, type Viewer } from '../domain/types'
+import { diffIndex } from './diffIndex'
+import { HostError, type HostAdapter, type PullThreadStates, type Store } from './interfaces'
+import { buildPushEvents, wantsPushActivity } from './pushes'
+import { FULL_WALK_INTERVAL_MS, THREAD_SWEEP_INTERVAL_MS } from './schedule'
+
+const BATCH_SIZE = 25
+const SWEEP_BATCH_SIZE = 100
+
+export interface SyncProgress {
+  repo: string
+  /** PRs still waiting for a detail fetch. */
+  pending: number
+}
+
+export interface SyncResult {
+  repo: string
+  notModified: boolean
+  /** PRs whose head commit moved during this sync. */
+  pushed: string[]
+}
+
+export interface EngineOptions {
+  host: HostAdapter
+  store: Store
+  viewer: Viewer
+  now?: () => number
+  /** Called whenever snapshots change, so the UI can re-derive. */
+  onChange?: (changed: PullSnapshot[]) => void
+  onProgress?: (progress: SyncProgress) => void
+}
+
+/** Returns a new snapshot if any flag differs, otherwise null. */
+export function patchThreadStates(
+  s: PullSnapshot,
+  states: PullThreadStates['threads'],
+): PullSnapshot | null {
+  const byId = new Map(states.map(t => [t.remoteId, t]))
+  let changed = false
+  const threads = s.threads.map((thread) => {
+    const state = thread.kind === 'code' && thread.remoteId ? byId.get(thread.remoteId) : undefined
+    if (!state || (state.isResolved === thread.isResolved && state.isOutdated === thread.isOutdated)) return thread
+    changed = true
+    return { ...thread, isResolved: state.isResolved, isOutdated: state.isOutdated }
+  })
+  return changed ? { ...s, threads } : null
+}
+
+/** Runs sync against the two interfaces. Knows nothing about GitHub or SQL. */
+export class SyncEngine {
+  private readonly snapshots = new Map<string, PullSnapshot>()
+  private readonly running = new Map<string, Promise<SyncResult>>()
+  private readonly lastSweepAt = new Map<string, number>()
+  private readonly now: () => number
+
+  constructor(private readonly options: EngineOptions) {
+    this.now = options.now ?? Date.now
+  }
+
+  /** Seeds from the local cache. Call once before the first sync. */
+  async load(): Promise<PullSnapshot[]> {
+    const loaded = await this.options.store.loadSnapshots()
+    for (const s of loaded) this.snapshots.set(s.pr.key, s)
+    return loaded
+  }
+
+  all(): PullSnapshot[] {
+    return [...this.snapshots.values()]
+  }
+
+  forget(repo: string) {
+    for (const [key, s] of this.snapshots) {
+      if (s.pr.repo === repo) this.snapshots.delete(key)
+    }
+  }
+
+  /** At most one sync per repo; a concurrent call joins the running one. */
+  sync(repo: string): Promise<SyncResult> {
+    const existing = this.running.get(repo)
+    if (existing) return existing
+    const run = this.runSync(repo).finally(() => this.running.delete(repo))
+    this.running.set(repo, run)
+    return run
+  }
+
+  private forRepo(repo: string): PullSnapshot[] {
+    return this.all().filter(s => s.pr.repo === repo)
+  }
+
+  private async runSync(repo: string): Promise<SyncResult> {
+    const { host, store } = this.options
+    const meta = await store.getSyncMeta(repo)
+    const now = this.now()
+    const fullWalk = meta.etag === null || now - meta.lastFullAt >= FULL_WALK_INTERVAL_MS
+
+    // A full walk has to read every page, so it can't stop on the probe.
+    const first = await host.listOpenPulls(repo, 1, fullWalk ? null : meta.etag)
+    if (first.kind === 'not_modified') {
+      // Still finish anything an earlier run left behind.
+      await this.fetchPendingDetails(repo)
+      await this.sweepThreadStates(repo)
+      return { repo, notModified: true, pushed: [] }
+    }
+
+    const cached = this.forRepo(repo).map(s => s.pr)
+    const cachedByKey = new Map(cached.map(p => [p.key, p]))
+    const listed = [...first.pulls]
+    let hasNext = first.hasNext
+
+    // Sorted by update time, so a page ending on a known PR ends the news.
+    for (let page = 2; hasNext; page++) {
+      const oldest = listed.at(-1)
+      if (!fullWalk && oldest && cachedByKey.get(oldest.key)?.updatedAt === oldest.updatedAt) break
+      const next = await host.listOpenPulls(repo, page, null)
+      if (next.kind !== 'page') break
+      listed.push(...next.pulls)
+      hasNext = next.hasNext
+    }
+
+    const diff = diffIndex({ cached, listed, complete: !hasNext })
+
+    const changed: PullSnapshot[] = []
+    for (const pr of [...diff.added, ...diff.updated]) changed.push(this.mergeIndexEntry(pr))
+    for (const key of diff.gone) {
+      const prior = this.snapshots.get(key)
+      if (!prior) continue
+      const closed: PullSnapshot = { ...prior, pr: { ...prior.pr, status: 'closed' } }
+      this.snapshots.set(key, closed)
+      changed.push(closed)
+    }
+
+    if (changed.length) {
+      await store.putSnapshots(changed)
+      this.options.onChange?.(changed)
+    }
+
+    await store.setSyncMeta(repo, {
+      etag: first.etag,
+      lastFullAt: !hasNext ? now : meta.lastFullAt,
+    })
+
+    await this.fetchPendingDetails(repo)
+    await this.sweepThreadStates(repo)
+
+    return { repo, notModified: false, pushed: diff.pushed.map(p => p.key) }
+  }
+
+  /** Catches resolves and unresolves, which leave `updatedAt` alone. */
+  private async sweepThreadStates(repo: string) {
+    const now = this.now()
+    const last = this.lastSweepAt.get(repo)
+    if (last !== undefined && now - last < THREAD_SWEEP_INTERVAL_MS) return
+
+    const candidates = this.forRepo(repo).filter(s =>
+      s.pr.status === 'open' && s.threads.some(t => t.kind === 'code'))
+    const byNodeId = new Map(candidates.map(s => [s.pr.nodeId, s]))
+    const ids = [...byNodeId.keys()]
+
+    const changed: PullSnapshot[] = []
+    for (let i = 0; i < ids.length; i += SWEEP_BATCH_SIZE) {
+      const states = await this.options.host.fetchThreadStates(repo, ids.slice(i, i + SWEEP_BATCH_SIZE))
+      for (const state of states) {
+        const snapshot = byNodeId.get(state.nodeId)
+        const patched = snapshot && patchThreadStates(snapshot, state.threads)
+        if (patched) {
+          this.snapshots.set(patched.pr.key, patched)
+          changed.push(patched)
+        }
+      }
+    }
+    this.lastSweepAt.set(repo, now)
+
+    if (changed.length) {
+      await this.options.store.putSnapshots(changed)
+      this.options.onChange?.(changed)
+    }
+  }
+
+  /** Index fields replace the old ones; threads stay until the detail fetch. */
+  private mergeIndexEntry(pr: PullRequest): PullSnapshot {
+    const prior = this.snapshots.get(pr.key)
+    const merged: PullSnapshot = prior
+      ? { ...prior, pr: { ...pr, stats: prior.pr.stats } }
+      : { pr, threads: [], events: [], detailUpdatedAt: null, pushActivity: [], pushActivityHead: null }
+    this.snapshots.set(pr.key, merged)
+    return merged
+  }
+
+  /** Fetches what's stale, the viewer's own PRs first, so they show up soonest. */
+  private async fetchPendingDetails(repo: string) {
+    const { store, viewer, onChange, onProgress } = this.options
+    const rank = (s: PullSnapshot) => ROLE_ORDER.indexOf(deriveRole(s, viewer))
+    const queue = this.forRepo(repo)
+      .filter(needsDetail)
+      .sort((a, b) => rank(a) - rank(b) || b.pr.updatedAt.localeCompare(a.pr.updatedAt))
+
+    let pending = queue.length
+    if (pending) onProgress?.({ repo, pending })
+
+    while (queue.length) {
+      const batch = queue.splice(0, BATCH_SIZE)
+      const fetched = await this.fetchBatch(repo, batch.map(s => s.pr.nodeId))
+      const merged = await this.withPushes(repo, fetched)
+      if (merged.length) {
+        for (const s of merged) this.snapshots.set(s.pr.key, s)
+        await store.putSnapshots(merged)
+        onChange?.(merged)
+      }
+      // A PR the host didn't return would otherwise be retried on every poll.
+      const returned = new Set(merged.map(s => s.pr.nodeId))
+      const missing = batch.filter(s => !returned.has(s.pr.nodeId))
+      if (missing.length) await this.markUnavailable(missing)
+
+      pending = queue.length
+      onProgress?.({ repo, pending })
+    }
+  }
+
+  private async markUnavailable(missing: PullSnapshot[]) {
+    const closed = missing.map((s): PullSnapshot => ({ ...s, pr: { ...s.pr, status: 'closed' } }))
+    for (const s of closed) this.snapshots.set(s.pr.key, s)
+    await this.options.store.putSnapshots(closed)
+    this.options.onChange?.(closed)
+  }
+
+  /** Large batches can time out on the host's side, so failures split in half. */
+  private async fetchBatch(repo: string, nodeIds: string[]): Promise<PullSnapshot[]> {
+    try {
+      return await this.options.host.fetchPulls(repo, nodeIds)
+    }
+    catch (e) {
+      if (e instanceof HostError && e.kind === 'server' && nodeIds.length > 1) {
+        const middle = Math.ceil(nodeIds.length / 2)
+        const left = await this.fetchBatch(repo, nodeIds.slice(0, middle))
+        const right = await this.fetchBatch(repo, nodeIds.slice(middle))
+        return [...left, ...right]
+      }
+      throw e
+    }
+  }
+
+  /** Adds push events, fetching exact times only where they can matter. */
+  private async withPushes(repo: string, fetched: PullSnapshot[]): Promise<PullSnapshot[]> {
+    const result: PullSnapshot[] = []
+    for (const incoming of fetched) {
+      const prior = this.snapshots.get(incoming.pr.key)
+      let activity = prior?.pushActivityHead === incoming.pr.headOid ? prior.pushActivity : null
+      let activityHead = activity ? incoming.pr.headOid : null
+
+      if (!activity && wantsPushActivity(incoming)) {
+        try {
+          activity = await this.options.host.fetchPushActivity(repo, incoming.pr.headRef)
+          activityHead = incoming.pr.headOid
+        }
+        catch (e) {
+          // Without exact times, pushes fall back to commit dates.
+          if (e instanceof HostError && (e.kind === 'rate_limited' || e.kind === 'auth')) throw e
+        }
+      }
+
+      result.push({
+        ...incoming,
+        events: buildPushEvents(incoming, activity ?? []),
+        pushActivity: activity ?? [],
+        pushActivityHead: activityHead,
+      })
+    }
+    return result
+  }
+}

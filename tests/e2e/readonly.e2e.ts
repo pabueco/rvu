@@ -1,0 +1,43 @@
+import { describe, expect, it } from 'vitest'
+import { GitHubAdapter } from '../../adapters/github/adapter'
+import { createNodeTransport } from '../../adapters/github/nodeTransport'
+import { detectStacks } from '../../core/domain/stacks'
+
+// Read-only checks against a real repo: CODECOMMS_E2E_REPO=owner/name pnpm test:e2e
+const repo = process.env.CODECOMMS_E2E_REPO
+
+describe.runIf(repo)('read-only against a real repo', () => {
+  it('maps real PRs without losing anything', async () => {
+    const adapter = new GitHubAdapter(await createNodeTransport())
+    const page = await adapter.listOpenPulls(repo!, 1, null)
+    if (page.kind !== 'page') throw new Error('expected a page')
+    expect(page.pulls.length).toBeGreaterThan(0)
+
+    const started = Date.now()
+    const snapshots = await adapter.fetchPulls(repo!, page.pulls.slice(0, 25).map(p => p.nodeId))
+    const elapsed = Date.now() - started
+    expect(snapshots.length).toBe(Math.min(25, page.pulls.length))
+
+    for (const s of snapshots) {
+      expect(s.threads.filter(t => t.kind === 'main')).toHaveLength(1)
+      for (const e of s.events) {
+        expect(e.at, e.id).toBeTruthy()
+        if (e.threadKey) expect(s.threads.some(t => t.key === e.threadKey), e.id).toBe(true)
+      }
+    }
+
+    const bytes = JSON.stringify(snapshots).length
+    const stacks = detectStacks(page.pulls)
+    console.log({
+      listed: page.pulls.length,
+      hasNext: page.hasNext,
+      fetched: snapshots.length,
+      elapsedMs: elapsed,
+      kbPerPr: Math.round(bytes / snapshots.length / 1024),
+      threads: snapshots.reduce((n, s) => n + s.threads.length, 0),
+      stacks: stacks.length,
+      deepest: Math.max(0, ...stacks.map(s => s.members.length)),
+      budget: adapter.budget(),
+    })
+  })
+})

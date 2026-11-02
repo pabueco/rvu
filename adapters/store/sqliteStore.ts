@@ -1,0 +1,76 @@
+import type { PullSnapshot } from '../../core/domain/types'
+import type { Store, SyncMeta } from '../../core/sync/interfaces'
+import type { Db } from './db'
+
+export class SqliteStore implements Store {
+  constructor(
+    private readonly db: Db,
+    private readonly now: () => number = Date.now,
+  ) {}
+
+  async listRepos(): Promise<string[]> {
+    const rows = await this.db.select('SELECT key FROM repo ORDER BY added_at, key')
+    return rows.map(r => String(r.key))
+  }
+
+  async addRepo(repo: string) {
+    await this.db.batch([{
+      sql: 'INSERT INTO repo (key, added_at) VALUES (?, ?) ON CONFLICT (key) DO NOTHING',
+      params: [repo, this.now()],
+    }])
+  }
+
+  async removeRepo(repo: string) {
+    await this.db.batch([
+      { sql: 'DELETE FROM repo WHERE key = ?', params: [repo] },
+      { sql: 'DELETE FROM pr_snapshot WHERE repo = ?', params: [repo] },
+      { sql: 'DELETE FROM sync_meta WHERE repo = ?', params: [repo] },
+    ])
+  }
+
+  async loadSnapshots(): Promise<PullSnapshot[]> {
+    const rows = await this.db.select('SELECT doc FROM pr_snapshot')
+    return rows.map(r => JSON.parse(String(r.doc)) as PullSnapshot)
+  }
+
+  async putSnapshots(snapshots: PullSnapshot[]) {
+    if (!snapshots.length) return
+    await this.db.batch(snapshots.map(s => ({
+      sql: `INSERT INTO pr_snapshot (pr_key, repo, number, updated_at, head_oid, status, doc)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT (pr_key) DO UPDATE SET
+              updated_at = excluded.updated_at,
+              head_oid = excluded.head_oid,
+              status = excluded.status,
+              doc = excluded.doc`,
+      params: [s.pr.key, s.pr.repo, s.pr.number, s.pr.updatedAt, s.pr.headOid, s.pr.status, JSON.stringify(s)],
+    })))
+  }
+
+  async getSyncMeta(repo: string): Promise<SyncMeta> {
+    const [row] = await this.db.select('SELECT etag, last_full_at FROM sync_meta WHERE repo = ?', [repo])
+    if (!row) return { etag: null, lastFullAt: 0 }
+    return { etag: row.etag === null ? null : String(row.etag), lastFullAt: Number(row.last_full_at) }
+  }
+
+  async setSyncMeta(repo: string, meta: SyncMeta) {
+    await this.db.batch([{
+      sql: `INSERT INTO sync_meta (repo, etag, last_full_at) VALUES (?, ?, ?)
+            ON CONFLICT (repo) DO UPDATE SET etag = excluded.etag, last_full_at = excluded.last_full_at`,
+      params: [repo, meta.etag, meta.lastFullAt],
+    }])
+  }
+
+  async getSetting<T>(key: string): Promise<T | null> {
+    const [row] = await this.db.select('SELECT value FROM setting WHERE key = ?', [key])
+    return row ? JSON.parse(String(row.value)) as T : null
+  }
+
+  async setSetting(key: string, value: unknown) {
+    await this.db.batch([{
+      sql: `INSERT INTO setting (key, value) VALUES (?, ?)
+            ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
+      params: [key, JSON.stringify(value)],
+    }])
+  }
+}

@@ -1,0 +1,70 @@
+import type { PullRequest, PullSnapshot, PushActivity, Viewer } from '../domain/types'
+
+export type HostErrorKind = 'auth' | 'not_found' | 'rate_limited' | 'server' | 'network' | 'query'
+
+export class HostError extends Error {
+  constructor(
+    public readonly kind: HostErrorKind,
+    message: string,
+    public readonly retryAfterMs?: number,
+  ) {
+    super(message)
+    this.name = 'HostError'
+  }
+}
+
+export interface RepoInfo {
+  /** Canonical "owner/name", as the host spells it. */
+  key: string
+  canPush: boolean
+}
+
+export type PullIndexPage =
+  | { kind: 'not_modified' }
+  | { kind: 'page', pulls: PullRequest[], etag: string | null, hasNext: boolean }
+
+export interface PullThreadStates {
+  nodeId: string
+  threads: { remoteId: string, isResolved: boolean, isOutdated: boolean }[]
+}
+
+export interface RateBudget {
+  remaining: number
+  limit: number
+  resetAt: number
+}
+
+/** Everything sync needs from a code host. GitHub specifics stay behind this. */
+export interface HostAdapter {
+  viewer(): Promise<Viewer>
+  repoInfo(repo: string): Promise<RepoInfo>
+  /** Open PRs, most recently updated first. */
+  listOpenPulls(repo: string, page: number, etag: string | null): Promise<PullIndexPage>
+  /** Full threads and events. Missing or deleted PRs are left out of the result. */
+  fetchPulls(repo: string, nodeIds: string[]): Promise<PullSnapshot[]>
+  /**
+   * Just the resolved and outdated flags. Resolving doesn't bump `updatedAt` or
+   * show up in any feed, so this is the only way to notice it cheaply.
+   */
+  fetchThreadStates(repo: string, nodeIds: string[]): Promise<PullThreadStates[]>
+  fetchPushActivity(repo: string, headRef: string): Promise<PushActivity[]>
+  /** The lowest budget seen in recent responses, if any. */
+  budget(): RateBudget | null
+}
+
+export interface SyncMeta {
+  etag: string | null
+  /** Epoch ms of the last full page walk. */
+  lastFullAt: number
+}
+
+export interface Store {
+  listRepos(): Promise<string[]>
+  addRepo(repo: string): Promise<void>
+  removeRepo(repo: string): Promise<void>
+  loadSnapshots(): Promise<PullSnapshot[]>
+  /** Atomic: either all of these are saved or none are. */
+  putSnapshots(snapshots: PullSnapshot[]): Promise<void>
+  getSyncMeta(repo: string): Promise<SyncMeta>
+  setSyncMeta(repo: string, meta: SyncMeta): Promise<void>
+}

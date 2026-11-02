@@ -1,0 +1,109 @@
+// The host-agnostic model. Nothing here knows about GitHub's API shapes.
+
+export interface Actor {
+  login: string
+  kind: 'user' | 'bot'
+}
+
+export interface Viewer {
+  login: string
+  /** Teams the viewer belongs to, as "org/team". */
+  teams: string[]
+}
+
+export type ReviewRequest =
+  | { kind: 'user', login: string }
+  | { kind: 'team', slug: string }
+
+export type PrStatus = 'open' | 'closed'
+
+export interface PullRequest {
+  /** "owner/name#123" */
+  key: string
+  nodeId: string
+  repo: string
+  number: number
+  title: string
+  url: string
+  author: Actor | null
+  isDraft: boolean
+  isCrossRepository: boolean
+  baseRef: string
+  headRef: string
+  headOid: string
+  createdAt: string
+  updatedAt: string
+  assignees: string[]
+  reviewRequests: ReviewRequest[]
+  status: PrStatus
+  /** Unknown until the detail fetch has run. Used to spot restacks. */
+  stats: { additions: number, deletions: number, changedFiles: number } | null
+}
+
+export type ThreadKind = 'main' | 'code' | 'review_summary'
+
+export interface ThreadRecord {
+  /** "owner/name#123:main", "...:t:<id>" or "...:r:<id>" */
+  key: string
+  prKey: string
+  kind: ThreadKind
+  /** The host's id for this thread, where it has one. */
+  remoteId: string | null
+  isResolved: boolean
+  isOutdated: boolean
+  path: string | null
+  lineRange: { start: number | null, end: number | null } | null
+  diffHunk: string | null
+  can: { reply: boolean, resolve: boolean, unresolve: boolean }
+  url: string
+}
+
+export type ConvEventKind = 'description' | 'comment' | 'review' | 'push' | 'force_push'
+
+/**
+ * One thing that happened on a PR. Comments, reviews and pushes share this
+ * shape, so a timeline is only another view over the same list.
+ */
+export interface ConvEvent {
+  id: string
+  kind: ConvEventKind
+  prKey: string
+  /** Absent for PR-wide events such as pushes. */
+  threadKey?: string
+  at: string
+  /** The time is a best guess, such as a commit date standing in for a push. */
+  atApprox?: boolean
+  actor: Actor | null
+  body?: string
+  bodyHtml?: string
+  url?: string
+  commit?: string
+  reviewState?: string
+  minimized?: boolean
+}
+
+export interface PushActivity {
+  at: string
+  after: string
+  actor: string | null
+  forced: boolean
+}
+
+export interface PullSnapshot {
+  pr: PullRequest
+  threads: ThreadRecord[]
+  events: ConvEvent[]
+  /** `pr.updatedAt` at the last detail fetch. Null until the first one. */
+  detailUpdatedAt: string | null
+  /** Exact push times, kept between fetches while the head doesn't change. */
+  pushActivity: PushActivity[]
+  /** Head commit that `pushActivity` was fetched for. */
+  pushActivityHead: string | null
+}
+
+export const repoOfPrKey = (prKey: string) => prKey.slice(0, prKey.lastIndexOf('#'))
+export const makePrKey = (repo: string, number: number) => `${repo}#${number}`
+
+export function needsDetail(s: PullSnapshot): boolean {
+  return s.pr.status === 'open' && s.detailUpdatedAt !== s.pr.updatedAt
+}

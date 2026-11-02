@@ -1,0 +1,53 @@
+import type { Db } from './db'
+
+/**
+ * Local-only state can't be refetched, so these only ever move forward.
+ * `PRAGMA user_version` records how many have run.
+ */
+export const MIGRATIONS: string[][] = [
+  [
+    `CREATE TABLE repo (key TEXT PRIMARY KEY, added_at INTEGER NOT NULL)`,
+    `CREATE TABLE setting (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
+    `CREATE TABLE pr_snapshot (
+      pr_key TEXT PRIMARY KEY,
+      repo TEXT NOT NULL,
+      number INTEGER NOT NULL,
+      updated_at TEXT NOT NULL,
+      head_oid TEXT NOT NULL,
+      status TEXT NOT NULL,
+      doc TEXT NOT NULL
+    )`,
+    `CREATE INDEX pr_snapshot_repo ON pr_snapshot (repo)`,
+    `CREATE TABLE sync_meta (repo TEXT PRIMARY KEY, etag TEXT, last_full_at INTEGER NOT NULL)`,
+  ],
+]
+
+/**
+ * The remote cache is disposable. When the snapshot shape changes, bump this:
+ * the cache is wiped and refetched, with no data migration to write.
+ */
+export const CACHE_VERSION = 1
+
+export async function migrate(db: Db) {
+  const [row] = await db.select('PRAGMA user_version')
+  const current = Number(row?.user_version ?? 0)
+  for (let version = current; version < MIGRATIONS.length; version++) {
+    await db.batch([
+      ...MIGRATIONS[version]!.map(sql => ({ sql })),
+      { sql: `PRAGMA user_version = ${version + 1}` },
+    ])
+  }
+
+  const [cache] = await db.select(`SELECT value FROM setting WHERE key = 'cache_version'`)
+  if (Number(cache?.value ?? 0) !== CACHE_VERSION) {
+    await db.batch([
+      { sql: 'DELETE FROM pr_snapshot' },
+      { sql: 'DELETE FROM sync_meta' },
+      {
+        sql: `INSERT INTO setting (key, value) VALUES ('cache_version', ?)
+              ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
+        params: [String(CACHE_VERSION)],
+      },
+    ])
+  }
+}

@@ -64,7 +64,7 @@ Pushes carry no `threadKey` and are merged into a thread's view at read time, so
 
 ## Local persistence
 
-SQLite, in two tiers with different rules:
+SQLite through a small `rusqlite` layer, not `tauri-plugin-sql`: that plugin uses a connection pool, so a `BEGIN` from the webview isn't guaranteed to stay on one connection, and sync needs atomic writes. `db_batch` runs a list of statements in one real transaction. Two tiers with different rules:
 
 - **Remote cache:** `pr_snapshot(repo, number, updated_at, head_oid, status, doc JSON)`, `mentionable`, `sync_meta` (ETags). JSON documents, disposable: a shape change wipes and refetches, so no migrations.
 - **Local-only state:** `repo`, `draft`, `read_marker`, `override`, `sent_link`, `notified`, `setting`. Relational, with real migrations, because it can't be refetched.
@@ -77,7 +77,10 @@ SQLite, in two tiers with different rules:
 2. **Diff:** pure `diffIndex(cached, listed)` gives new, changed and pushed PRs. A full page walk every 15 min catches old PRs that closed.
 3. **Fetch:** `nodes(ids:)` batches of up to 25, split in half on 502s, nested connections paginated. On first sync Mine and Reviewing go first.
 4. **Pushes:** REST `/activity` only for PRs whose head changed, because GraphQL has no timestamp for plain pushes (`Commit.pushedDate` is dead). Forks fall back to commit date, marked approximate.
-5. **Commit:** write in one transaction, re-derive, then diff states to produce notifications and push-triggered drafts.
+5. **Sweep:** every 5 min, read only the resolved and outdated flags of PRs with code threads, and patch what differs. Resolving doesn't bump `updatedAt`, change the list's ETag or appear in the repo event feed, so nothing else would notice it. Costs about 1 point per 100 PRs.
+6. **Commit:** write in one transaction, re-derive, then diff states to produce notifications and push-triggered drafts.
+
+`updatedAt` moves 3–15 s after a reply, while the comment itself is readable at once. So after its own mutations the app refetches that PR directly rather than waiting for the index.
 
 Intervals: 30 s focused, 60 s unfocused, with backoff on 5xx, secondary limits or low remaining budget. The app opens from cache and stays read-only offline.
 

@@ -1,0 +1,123 @@
+import { describe, expect, it } from 'vitest'
+import type { PullRequest, PullSnapshot, Viewer } from '../domain/types'
+import { buildSidebarRepo } from './sidebar'
+
+const viewer: Viewer = { login: 'me', teams: [] }
+
+function snap(number: number, head: string, base: string, extra: Partial<PullRequest> = {}): PullSnapshot {
+  return {
+    pr: {
+      key: `o/r#${number}`,
+      nodeId: `n${number}`,
+      repo: 'o/r',
+      number,
+      title: '',
+      url: '',
+      author: { login: 'anna', kind: 'user' },
+      isDraft: false,
+      isCrossRepository: false,
+      baseRef: base,
+      headRef: head,
+      headOid: 'x',
+      createdAt: '',
+      updatedAt: '',
+      assignees: [],
+      reviewRequests: [],
+      status: 'open',
+      stats: null,
+      ...extra,
+    },
+    threads: [],
+    events: [],
+    detailUpdatedAt: null,
+    pushActivity: [],
+    pushActivityHead: null,
+  }
+}
+
+const group = (repo: ReturnType<typeof buildSidebarRepo>, role: string) =>
+  repo.groups.find(g => g.role === role)!
+
+describe('buildSidebarRepo', () => {
+  it('always returns the groups in role order', () => {
+    const repo = buildSidebarRepo({ repo: 'o/r', snapshots: [], viewer })
+    expect(repo.groups.map(g => g.role)).toEqual(['mine', 'reviewing', 'involved', 'other'])
+  })
+
+  it('puts a lone PR in its own role', () => {
+    const repo = buildSidebarRepo({
+      repo: 'o/r',
+      snapshots: [snap(1, 'a', 'main', { author: { login: 'me', kind: 'user' } }), snap(2, 'b', 'main')],
+      viewer,
+    })
+    expect(group(repo, 'mine').items.map(i => i.key)).toEqual(['o/r#1'])
+    expect(group(repo, 'other').items.map(i => i.key)).toEqual(['o/r#2'])
+  })
+
+  it('keeps a stack whole in the highest role of any member', () => {
+    const repo = buildSidebarRepo({
+      repo: 'o/r',
+      snapshots: [
+        snap(1, 'a', 'main'),
+        snap(2, 'b', 'a', { reviewRequests: [{ kind: 'user', login: 'me' }] }),
+        snap(3, 'c', 'b'),
+      ],
+      viewer,
+    })
+    const reviewing = group(repo, 'reviewing')
+    expect(reviewing.items).toHaveLength(1)
+    expect(reviewing.count).toBe(3)
+    expect(group(repo, 'other').count).toBe(0)
+
+    const stack = reviewing.items[0]!
+    if (stack.kind !== 'stack') throw new Error('expected a stack')
+    expect(stack.title).toBe('Stack #1')
+    expect(stack.members.map(m => m.pr.number)).toEqual([3, 2, 1])
+    // Each member still knows its own role, even though the group is shared.
+    expect(stack.members.map(m => m.role)).toEqual(['other', 'reviewing', 'other'])
+  })
+
+  it('adds up needs-you counts for a stack', () => {
+    const repo = buildSidebarRepo({
+      repo: 'o/r',
+      snapshots: [snap(1, 'a', 'main'), snap(2, 'b', 'a')],
+      viewer,
+      needsYou: key => (key === 'o/r#1' ? 2 : 1),
+    })
+    const stack = group(repo, 'other').items[0]!
+    if (stack.kind !== 'stack') throw new Error('expected a stack')
+    expect(stack.needsYou).toBe(3)
+  })
+
+  it('carries side-branch depth through for indenting', () => {
+    const repo = buildSidebarRepo({
+      repo: 'o/r',
+      snapshots: [snap(1, 'a', 'main'), snap(2, 'b', 'a'), snap(3, 'c', 'b'), snap(4, 'side', 'a')],
+      viewer,
+    })
+    const stack = group(repo, 'other').items[0]!
+    if (stack.kind !== 'stack') throw new Error('expected a stack')
+    expect(stack.members.find(m => m.pr.number === 4)!.branchDepth).toBe(1)
+    expect(stack.members.find(m => m.pr.number === 3)!.branchDepth).toBe(0)
+  })
+
+  it('leaves out closed PRs, and does not stack on them', () => {
+    const repo = buildSidebarRepo({
+      repo: 'o/r',
+      snapshots: [snap(1, 'a', 'main', { status: 'closed' }), snap(2, 'b', 'a')],
+      viewer,
+    })
+    const items = group(repo, 'other').items
+    expect(items).toHaveLength(1)
+    expect(items[0]!.kind).toBe('pr')
+  })
+
+  it('sorts newest first', () => {
+    const repo = buildSidebarRepo({
+      repo: 'o/r',
+      snapshots: [snap(1, 'a', 'main'), snap(5, 'e', 'main'), snap(3, 'c', 'main')],
+      viewer,
+    })
+    expect(group(repo, 'other').items.map(i => i.key)).toEqual(['o/r#5', 'o/r#3', 'o/r#1'])
+  })
+})

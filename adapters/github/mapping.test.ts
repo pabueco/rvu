@@ -1,0 +1,341 @@
+import { describe, expect, it } from 'vitest'
+import { HostError } from '../../core/sync/interfaces'
+import { GitHubAdapter } from './adapter'
+import { mapActivity, mapActor, mapPull, mapRestPull, type RawPull, type RawRestPull, type RawThread } from './mapping'
+import type { Transport, TransportRequest, TransportResponse } from './transport'
+
+function rawPull(extra: Partial<RawPull> = {}): RawPull {
+  return {
+    id: 'PR1',
+    number: 7,
+    title: 'T',
+    url: 'https://github.com/o/r/pull/7',
+    isDraft: false,
+    isCrossRepository: false,
+    state: 'OPEN',
+    merged: false,
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-02T00:00:00Z',
+    body: '',
+    bodyHTML: '',
+    additions: 1,
+    deletions: 2,
+    changedFiles: 3,
+    locked: false,
+    baseRefName: 'main',
+    headRefName: 'feat',
+    headRefOid: 'abc',
+    author: { login: 'anna', __typename: 'User' },
+    repository: { nameWithOwner: 'o/r' },
+    assignees: { nodes: [{ login: 'ben' }] },
+    reviewRequests: { nodes: [
+      { requestedReviewer: { __typename: 'User', login: 'me' } },
+      { requestedReviewer: { __typename: 'Team', combinedSlug: 'o/core' } },
+      { requestedReviewer: null },
+    ] },
+    reviewThreads: { nodes: [] },
+    comments: { nodes: [] },
+    reviews: { nodes: [] },
+    timelineItems: { nodes: [] },
+    ...extra,
+  }
+}
+
+const rawThread = (extra: Partial<RawThread> = {}): RawThread => ({
+  id: 'T1',
+  isResolved: false,
+  isOutdated: true,
+  path: 'a.ts',
+  line: null,
+  startLine: null,
+  originalLine: 12,
+  originalStartLine: 10,
+  viewerCanReply: true,
+  viewerCanResolve: true,
+  viewerCanUnresolve: false,
+  comments: { nodes: [{
+    id: 'C1',
+    author: { login: 'cursor', __typename: 'Bot' },
+    createdAt: '2026-01-01T10:00:00Z',
+    body: 'b',
+    bodyHTML: '<p>b</p>',
+    diffHunk: '@@ -1 +1 @@',
+    url: 'u',
+    state: 'SUBMITTED',
+    isMinimized: false,
+  }] },
+  ...extra,
+})
+
+describe('mapActor', () => {
+  it('uses one spelling for bots across GraphQL and REST', () => {
+    expect(mapActor({ login: 'cursor', __typename: 'Bot' })).toEqual({ login: 'cursor', kind: 'bot' })
+    expect(mapActor({ login: 'cursor[bot]', type: 'Bot' })).toEqual({ login: 'cursor', kind: 'bot' })
+    expect(mapActor({ login: 'anna', type: 'User' })).toEqual({ login: 'anna', kind: 'user' })
+    expect(mapActor(null)).toBeNull()
+  })
+})
+
+describe('mapPull', () => {
+  it('always creates a main thread, which can never be resolved', () => {
+    const { threads } = mapPull(rawPull())
+    expect(threads).toHaveLength(1)
+    expect(threads[0]).toMatchObject({ key: 'o/r#7:main', kind: 'main', can: { reply: true, resolve: false } })
+  })
+
+  it('maps people, branches and stats', () => {
+    const { pr, detailUpdatedAt } = mapPull(rawPull())
+    expect(pr).toMatchObject({
+      key: 'o/r#7',
+      assignees: ['ben'],
+      reviewRequests: [{ kind: 'user', login: 'me' }, { kind: 'team', slug: 'o/core' }],
+      stats: { additions: 1, deletions: 2, changedFiles: 3 },
+      status: 'open',
+    })
+    expect(detailUpdatedAt).toBe(pr.updatedAt)
+  })
+
+  it('adds a description event only when there is a description', () => {
+    expect(mapPull(rawPull()).events).toEqual([])
+    const { events } = mapPull(rawPull({ body: 'hi', bodyHTML: '<p>hi</p>' }))
+    expect(events[0]).toMatchObject({ kind: 'description', threadKey: 'o/r#7:main', body: 'hi' })
+  })
+
+  it('maps a code thread and falls back to original lines when outdated', () => {
+    const { threads, events } = mapPull(rawPull({ reviewThreads: { nodes: [rawThread()] } }))
+    const thread = threads.find(t => t.kind === 'code')!
+    expect(thread).toMatchObject({
+      key: 'o/r#7:t:T1',
+      remoteId: 'T1',
+      isOutdated: true,
+      lineRange: { start: 10, end: 12 },
+      diffHunk: '@@ -1 +1 @@',
+      can: { reply: true, resolve: true, unresolve: false },
+    })
+    expect(events[0]).toMatchObject({ threadKey: thread.key, actor: { login: 'cursor', kind: 'bot' } })
+  })
+
+  it('leaves out pending comments and threads made only of them', () => {
+    const pending = rawThread()
+    pending.comments.nodes[0]!.state = 'PENDING'
+    const { threads, events } = mapPull(rawPull({ reviewThreads: { nodes: [pending] } }))
+    expect(threads.filter(t => t.kind === 'code')).toEqual([])
+    expect(events).toEqual([])
+  })
+
+  it('makes a thread only for reviews with text, but records all of them', () => {
+    const review = (id: string, body: string, state = 'COMMENTED') => ({
+      id, state, body, bodyHTML: body, author: { login: 'anna' }, submittedAt: 't', createdAt: 't0', url: 'u', isMinimized: false,
+    })
+    const { threads, events } = mapPull(rawPull({ reviews: { nodes: [
+      review('R1', 'looks off'),
+      review('R2', '   ', 'APPROVED'),
+      review('R3', 'draft', 'PENDING'),
+    ] } }))
+    expect(threads.map(t => t.kind)).toEqual(['main', 'review_summary'])
+    expect(threads[1]!.can.resolve).toBe(false)
+    expect(events.map(e => [e.id, e.threadKey])).toEqual([
+      ['R1', 'o/r#7:r:R1'],
+      ['R2', undefined],
+    ])
+  })
+
+  it('maps commits and force-pushes as PR-wide events', () => {
+    const { events } = mapPull(rawPull({ timelineItems: { nodes: [
+      { __typename: 'PullRequestCommit', commit: { oid: 'a', committedDate: 't1' } },
+      { __typename: 'HeadRefForcePushedEvent', createdAt: 't2', actor: { login: 'anna' }, afterCommit: { oid: 'b' } },
+    ] } }))
+    expect(events[0]).toMatchObject({ kind: 'push', commit: 'a', at: 't1', atApprox: true })
+    expect(events[1]).toMatchObject({ kind: 'force_push', commit: 'b', at: 't2' })
+    expect(events.every(e => e.threadKey === undefined)).toBe(true)
+  })
+
+  it('tolerates a deleted author', () => {
+    expect(mapPull(rawPull({ author: null })).pr.author).toBeNull()
+  })
+
+  it('does not offer replies on a locked PR', () => {
+    expect(mapPull(rawPull({ locked: true })).threads[0]!.can.reply).toBe(false)
+  })
+})
+
+describe('mapRestPull', () => {
+  const raw: RawRestPull = {
+    node_id: 'PR1',
+    number: 7,
+    title: 'T',
+    html_url: 'h',
+    draft: true,
+    state: 'open',
+    created_at: 'c',
+    updated_at: 'u',
+    user: { login: 'dependabot[bot]', type: 'Bot' },
+    assignees: [{ login: 'ben' }],
+    requested_reviewers: [{ login: 'me' }],
+    requested_teams: [{ slug: 'core' }],
+    head: { ref: 'feat', sha: 'abc', repo: { full_name: 'o/r' } },
+    base: { ref: 'main', repo: { full_name: 'o/r' } },
+  }
+
+  it('gives the sidebar what it needs before any detail fetch', () => {
+    expect(mapRestPull(raw)).toMatchObject({
+      key: 'o/r#7',
+      author: { login: 'dependabot', kind: 'bot' },
+      isDraft: true,
+      isCrossRepository: false,
+      reviewRequests: [{ kind: 'user', login: 'me' }, { kind: 'team', slug: 'o/core' }],
+      stats: null,
+    })
+  })
+
+  it('spots forks, including deleted ones', () => {
+    expect(mapRestPull({ ...raw, head: { ...raw.head, repo: { full_name: 'x/r' } } }).isCrossRepository).toBe(true)
+    expect(mapRestPull({ ...raw, head: { ...raw.head, repo: null } }).isCrossRepository).toBe(true)
+  })
+})
+
+describe('mapActivity', () => {
+  it('keeps pushes and drops other activity', () => {
+    const items = mapActivity([
+      { activity_type: 'push', timestamp: 't1', after: 'a', actor: { login: 'anna' } },
+      { activity_type: 'force_push', timestamp: 't2', after: 'b', actor: null },
+      { activity_type: 'branch_creation', timestamp: 't3', after: 'c', actor: null },
+    ])
+    expect(items).toEqual([
+      { at: 't1', after: 'a', actor: 'anna', forced: false },
+      { at: 't2', after: 'b', actor: null, forced: true },
+    ])
+  })
+})
+
+function adapterWith(handler: (req: TransportRequest) => Partial<TransportResponse>) {
+  const requests: TransportRequest[] = []
+  const transport: Transport = {
+    request: async (req) => {
+      requests.push(req)
+      return { status: 200, headers: {}, body: '{}', ...handler(req) }
+    },
+  }
+  return { adapter: new GitHubAdapter(transport), requests }
+}
+
+const statusOf = async (p: Promise<unknown>) => {
+  try {
+    await p
+    return null
+  }
+  catch (e) {
+    return e as HostError
+  }
+}
+
+describe('GitHubAdapter', () => {
+  it('sends the etag and reports a 304', async () => {
+    const { adapter, requests } = adapterWith(() => ({ status: 304 }))
+    expect(await adapter.listOpenPulls('o/r', 1, 'W/"x"')).toEqual({ kind: 'not_modified' })
+    expect(requests[0]!.headers).toEqual({ 'If-None-Match': 'W/"x"' })
+  })
+
+  it('reads the next page from the Link header', async () => {
+    const { adapter } = adapterWith(() => ({
+      body: '[]',
+      headers: { etag: 'e', link: '<https://x?page=2>; rel="next", <https://x?page=5>; rel="last"' },
+    }))
+    expect(await adapter.listOpenPulls('o/r', 1, null)).toEqual({ kind: 'page', pulls: [], etag: 'e', hasNext: true })
+  })
+
+  it('sees no next page on the last page', async () => {
+    const { adapter } = adapterWith(() => ({ body: '[]', headers: { link: '<https://x?page=1>; rel="first"' } }))
+    const page = await adapter.listOpenPulls('o/r', 2, null)
+    expect(page).toMatchObject({ hasNext: false })
+  })
+
+  it.each([
+    [401, {}, 'auth'],
+    [403, {}, 'auth'],
+    [404, {}, 'not_found'],
+    [500, {}, 'server'],
+    [502, {}, 'server'],
+    [429, {}, 'rate_limited'],
+    [403, { 'x-ratelimit-remaining': '0' }, 'rate_limited'],
+    [403, { 'retry-after': '30' }, 'rate_limited'],
+    [422, {}, 'query'],
+  ] as [number, Record<string, string>, string][])('maps %i %j to %s', async (status, headers, kind) => {
+    const { adapter } = adapterWith(() => ({ status, headers, body: '{"message":"nope"}' }))
+    expect((await statusOf(adapter.repoInfo('o/r')))?.kind).toBe(kind)
+  })
+
+  it('honours retry-after', async () => {
+    const { adapter } = adapterWith(() => ({ status: 403, headers: { 'retry-after': '30' } }))
+    expect((await statusOf(adapter.repoInfo('o/r')))?.retryAfterMs).toBe(30_000)
+  })
+
+  it('reports transport failures as network errors', async () => {
+    const adapter = new GitHubAdapter({ request: async () => { throw new Error('offline') } })
+    expect((await statusOf(adapter.repoInfo('o/r')))?.kind).toBe('network')
+  })
+
+  it('tolerates an HTML error page', async () => {
+    const { adapter } = adapterWith(() => ({ status: 502, body: '<html>Bad gateway</html>' }))
+    const error = await statusOf(adapter.repoInfo('o/r'))
+    expect(error?.kind).toBe('server')
+    expect(error?.message).toContain('502')
+  })
+
+  it('treats a GraphQL rate limit as a rate limit, despite the 200', async () => {
+    const { adapter } = adapterWith(() => ({ body: '{"errors":[{"type":"RATE_LIMITED","message":"slow"}]}' }))
+    expect((await statusOf(adapter.fetchPulls('o/r', ['x'])))?.kind).toBe('rate_limited')
+  })
+
+  it('keeps going past a deleted node', async () => {
+    const { adapter } = adapterWith(() => ({
+      body: JSON.stringify({ data: { nodes: [null, rawPull()] }, errors: [{ type: 'NOT_FOUND', message: 'gone' }] }),
+    }))
+    expect(await adapter.fetchPulls('o/r', ['a', 'b'])).toHaveLength(1)
+  })
+
+  it('fails on other GraphQL errors', async () => {
+    const { adapter } = adapterWith(() => ({ body: '{"errors":[{"message":"bad field"}]}' }))
+    expect((await statusOf(adapter.fetchPulls('o/r', ['x'])))?.message).toBe('bad field')
+  })
+
+  it('reads every page of a busy PR', async () => {
+    const more = rawThread({ id: 'T2' })
+    const first = rawPull({
+      reviewThreads: {
+        pageInfo: { hasNextPage: true, endCursor: 'c1' },
+        nodes: [rawThread({
+          comments: {
+            pageInfo: { hasNextPage: true, endCursor: 'cc1' },
+            nodes: rawThread().comments.nodes,
+          },
+        })],
+      },
+    })
+    const extraComment = { ...rawThread().comments.nodes[0]!, id: 'C9' }
+    const { adapter, requests } = adapterWith((req) => {
+      const { query, variables } = JSON.parse(req.body!) as { query: string, variables: { id?: string, after?: string } }
+      if (query.includes('nodes(ids')) return { body: JSON.stringify({ data: { nodes: [first] } }) }
+      if (variables.id === 'PR1') {
+        return { body: JSON.stringify({ data: { node: { reviewThreads: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [more] } } } }) }
+      }
+      return { body: JSON.stringify({ data: { node: { comments: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [extraComment] } } } }) }
+    })
+    const [snapshot] = await adapter.fetchPulls('o/r', ['PR1'])
+    expect(snapshot!.threads.filter(t => t.kind === 'code').map(t => t.remoteId)).toEqual(['T1', 'T2'])
+    expect(snapshot!.events.map(e => e.id)).toContain('C9')
+    expect(requests).toHaveLength(3)
+  })
+
+  it('tracks the lowest rate budget across APIs', async () => {
+    const { adapter } = adapterWith(req => ({
+      body: req.path === '/graphql' ? '{"data":{"nodes":[]}}' : '{"full_name":"o/r"}',
+      headers: req.path === '/graphql'
+        ? { 'x-ratelimit-limit': '5000', 'x-ratelimit-remaining': '100', 'x-ratelimit-resource': 'graphql', 'x-ratelimit-reset': '10' }
+        : { 'x-ratelimit-limit': '5000', 'x-ratelimit-remaining': '4000', 'x-ratelimit-resource': 'core', 'x-ratelimit-reset': '10' },
+    }))
+    await adapter.repoInfo('o/r')
+    await adapter.fetchPulls('o/r', [])
+    expect(adapter.budget()).toEqual({ limit: 5000, remaining: 100, resetAt: 10_000 })
+  })
+})

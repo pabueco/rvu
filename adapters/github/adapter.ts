@@ -1,0 +1,188 @@
+import type { PullSnapshot, PushActivity, Viewer } from '../../core/domain/types'
+import { HostError, type HostAdapter, type PullIndexPage, type PullThreadStates, type RateBudget, type RepoInfo } from '../../core/sync/interfaces'
+import {
+  mapActivity, mapPull, mapRestPull,
+  type RawActivity, type RawConnection, type RawPull, type RawRestPull, type RawThread,
+} from './mapping'
+import { MORE_COMMENTS, MORE_REVIEWS, MORE_THREAD_COMMENTS, MORE_THREADS, PULLS_BY_ID, THREAD_STATES_BY_ID } from './queries'
+import type { Transport, TransportResponse } from './transport'
+
+function errorFrom(res: TransportResponse): HostError {
+  let message = `GitHub returned ${res.status}`
+  try {
+    const parsed = JSON.parse(res.body) as { message?: string }
+    if (parsed.message) message = parsed.message
+  }
+  catch {
+    // Not JSON, such as an HTML error page. The status is all we have.
+  }
+
+  const retryAfter = Number(res.headers['retry-after'])
+  const reset = Number(res.headers['x-ratelimit-reset'])
+  const exhausted = res.headers['x-ratelimit-remaining'] === '0'
+  if (res.status === 429 || (res.status === 403 && (exhausted || retryAfter > 0))) {
+    const ms = retryAfter > 0
+      ? retryAfter * 1000
+      : exhausted && reset ? Math.max(reset * 1000 - Date.now(), 0) : 60_000
+    return new HostError('rate_limited', message, ms)
+  }
+  if (res.status === 401 || res.status === 403) return new HostError('auth', message)
+  if (res.status === 404) return new HostError('not_found', message)
+  if (res.status >= 500) return new HostError('server', message)
+  return new HostError('query', message)
+}
+
+export class GitHubAdapter implements HostAdapter {
+  private readonly budgets = new Map<string, RateBudget>()
+
+  constructor(private readonly transport: Transport) {}
+
+  budget(): RateBudget | null {
+    let lowest: RateBudget | null = null
+    for (const b of this.budgets.values()) {
+      if (!lowest || b.remaining / b.limit < lowest.remaining / lowest.limit) lowest = b
+    }
+    return lowest
+  }
+
+  private async send(req: Parameters<Transport['request']>[0]): Promise<TransportResponse> {
+    let res: TransportResponse
+    try {
+      res = await this.transport.request(req)
+    }
+    catch (e) {
+      throw new HostError('network', String(e))
+    }
+    const limit = Number(res.headers['x-ratelimit-limit'])
+    if (limit > 0) {
+      this.budgets.set(res.headers['x-ratelimit-resource'] ?? 'core', {
+        limit,
+        remaining: Number(res.headers['x-ratelimit-remaining']),
+        resetAt: Number(res.headers['x-ratelimit-reset']) * 1000,
+      })
+    }
+    return res
+  }
+
+  private async get<T>(path: string): Promise<T> {
+    const res = await this.send({ method: 'GET', path })
+    if (res.status !== 200) throw errorFrom(res)
+    return JSON.parse(res.body) as T
+  }
+
+  async graphql<T>(query: string, variables: Record<string, unknown>): Promise<T> {
+    const res = await this.send({
+      method: 'POST',
+      path: '/graphql',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query, variables }),
+    })
+    if (res.status !== 200) throw errorFrom(res)
+    const parsed = JSON.parse(res.body) as { data?: T | null, errors?: { type?: string, message: string }[] }
+    const errors = parsed.errors ?? []
+    if (errors.some(e => e.type === 'RATE_LIMITED')) throw new HostError('rate_limited', errors[0]!.message, 60_000)
+    // A deleted node comes back as a null plus an error. The data is still good.
+    const fatal = errors.filter(e => e.type !== 'NOT_FOUND')
+    if (!parsed.data || fatal.length) throw new HostError('query', (fatal[0] ?? errors[0])?.message ?? 'Empty GraphQL response')
+    return parsed.data
+  }
+
+  async viewer(): Promise<Viewer> {
+    const user = await this.get<{ login: string }>('/user')
+    let teams: string[] = []
+    try {
+      const raw = await this.get<{ slug: string, organization: { login: string } }[]>('/user/teams?per_page=100')
+      teams = raw.map(t => `${t.organization.login}/${t.slug}`)
+    }
+    catch (e) {
+      // Team lookups need read:org. Without it, team requests just don't match.
+      if (!(e instanceof HostError) || e.kind === 'network') throw e
+    }
+    return { login: user.login, teams }
+  }
+
+  async repoInfo(repo: string): Promise<RepoInfo> {
+    const raw = await this.get<{ full_name: string, permissions?: { push?: boolean } }>(`/repos/${repo}`)
+    return { key: raw.full_name, canPush: raw.permissions?.push ?? false }
+  }
+
+  async listOpenPulls(repo: string, page: number, etag: string | null): Promise<PullIndexPage> {
+    const res = await this.send({
+      method: 'GET',
+      path: `/repos/${repo}/pulls?state=open&sort=updated&direction=desc&per_page=100&page=${page}`,
+      headers: etag ? { 'If-None-Match': etag } : undefined,
+    })
+    if (res.status === 304) return { kind: 'not_modified' }
+    if (res.status !== 200) throw errorFrom(res)
+    return {
+      kind: 'page',
+      pulls: (JSON.parse(res.body) as RawRestPull[]).map(mapRestPull),
+      etag: res.headers['etag'] ?? null,
+      hasNext: /<[^>]+>;\s*rel="next"/.test(res.headers['link'] ?? ''),
+    }
+  }
+
+  async fetchPulls(_repo: string, nodeIds: string[]): Promise<PullSnapshot[]> {
+    const { nodes } = await this.graphql<{ nodes: (RawPull | null)[] }>(PULLS_BY_ID, { ids: nodeIds })
+    const snapshots: PullSnapshot[] = []
+    for (const raw of nodes) {
+      // `nodes` returns an empty object for an id of another type.
+      if (!raw?.id) continue
+      await this.completePull(raw)
+      snapshots.push(mapPull(raw))
+    }
+    return snapshots
+  }
+
+  async fetchThreadStates(_repo: string, nodeIds: string[]): Promise<PullThreadStates[]> {
+    type Raw = { id?: string, reviewThreads?: { nodes: ({ id: string, isResolved: boolean, isOutdated: boolean } | null)[] } } | null
+    const { nodes } = await this.graphql<{ nodes: Raw[] }>(THREAD_STATES_BY_ID, { ids: nodeIds })
+    const states: PullThreadStates[] = []
+    for (const raw of nodes) {
+      if (!raw?.id || !raw.reviewThreads) continue
+      states.push({
+        nodeId: raw.id,
+        threads: raw.reviewThreads.nodes
+          .filter(t => t !== null)
+          .map(t => ({ remoteId: t.id, isResolved: t.isResolved, isOutdated: t.isOutdated })),
+      })
+    }
+    return states
+  }
+
+  async fetchPushActivity(repo: string, headRef: string): Promise<PushActivity[]> {
+    const raw = await this.get<RawActivity[]>(
+      `/repos/${repo}/activity?ref=${encodeURIComponent(headRef)}&per_page=100`,
+    )
+    return mapActivity(raw)
+  }
+
+  /** Reads any connection that didn't fit in the batch query, in place. */
+  private async completePull(raw: RawPull) {
+    await this.drain(raw.reviewThreads, MORE_THREADS, raw.id, 'reviewThreads')
+    await this.drain(raw.comments, MORE_COMMENTS, raw.id, 'comments')
+    await this.drain(raw.reviews, MORE_REVIEWS, raw.id, 'reviews')
+    for (const thread of raw.reviewThreads.nodes) {
+      if (thread) await this.drainThread(thread)
+    }
+  }
+
+  private async drainThread(thread: RawThread) {
+    await this.drain(thread.comments, MORE_THREAD_COMMENTS, thread.id, 'comments')
+  }
+
+  private async drain<T>(conn: RawConnection<T>, query: string, id: string, field: string) {
+    let info = conn.pageInfo
+    while (info?.hasNextPage) {
+      const data = await this.graphql<{ node: Record<string, RawConnection<T>> | null }>(query, {
+        id,
+        after: info.endCursor,
+      })
+      const next = data.node?.[field]
+      if (!next) return
+      conn.nodes.push(...next.nodes)
+      info = next.pageInfo
+    }
+    conn.pageInfo = info
+  }
+}
