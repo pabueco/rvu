@@ -20,6 +20,11 @@ export const MIGRATIONS: string[][] = [
     `CREATE INDEX pr_snapshot_repo ON pr_snapshot (repo)`,
     `CREATE TABLE sync_meta (repo TEXT PRIMARY KEY, etag TEXT, last_full_at INTEGER NOT NULL)`,
   ],
+  [
+    `CREATE TABLE read_marker (thread_key TEXT PRIMARY KEY, read_through TEXT NOT NULL)`,
+    `CREATE TABLE state_override (thread_key TEXT PRIMARY KEY, state TEXT NOT NULL, at TEXT NOT NULL)`,
+    `CREATE TABLE sent_link (thread_key TEXT PRIMARY KEY, at TEXT NOT NULL)`,
+  ],
 ]
 
 /**

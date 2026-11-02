@@ -1,3 +1,5 @@
+import type { StateOverride, ThreadState } from '../../core/domain/threadState'
+import type { LocalState } from '../../core/domain/threadView'
 import type { PullSnapshot } from '../../core/domain/types'
 import type { Store, SyncMeta } from '../../core/sync/interfaces'
 import type { Db } from './db'
@@ -58,6 +60,50 @@ export class SqliteStore implements Store {
       sql: `INSERT INTO sync_meta (repo, etag, last_full_at) VALUES (?, ?, ?)
             ON CONFLICT (repo) DO UPDATE SET etag = excluded.etag, last_full_at = excluded.last_full_at`,
       params: [repo, meta.etag, meta.lastFullAt],
+    }])
+  }
+
+  async loadLocalState(): Promise<LocalState> {
+    const [repos, markers, overrides, links] = await Promise.all([
+      this.db.select('SELECT key, added_at FROM repo'),
+      this.db.select('SELECT thread_key, read_through FROM read_marker'),
+      this.db.select('SELECT thread_key, state, at FROM state_override'),
+      this.db.select('SELECT thread_key, at FROM sent_link'),
+    ])
+    return {
+      repoAddedAt: Object.fromEntries(repos.map(r => [String(r.key), new Date(Number(r.added_at)).toISOString()])),
+      readThrough: Object.fromEntries(markers.map(r => [String(r.thread_key), String(r.read_through)])),
+      overrides: Object.fromEntries(overrides.map(r => [
+        String(r.thread_key),
+        { state: String(r.state) as ThreadState, at: String(r.at) },
+      ])),
+      sentReplies: Object.fromEntries(links.map(r => [String(r.thread_key), String(r.at)])),
+    }
+  }
+
+  async markRead(threadKey: string, readThrough: string) {
+    await this.db.batch([{
+      sql: `INSERT INTO read_marker (thread_key, read_through) VALUES (?, ?)
+            ON CONFLICT (thread_key) DO UPDATE SET read_through = excluded.read_through`,
+      params: [threadKey, readThrough],
+    }])
+  }
+
+  async setOverride(threadKey: string, override: StateOverride | null) {
+    await this.db.batch([override
+      ? {
+          sql: `INSERT INTO state_override (thread_key, state, at) VALUES (?, ?, ?)
+                ON CONFLICT (thread_key) DO UPDATE SET state = excluded.state, at = excluded.at`,
+          params: [threadKey, override.state, override.at],
+        }
+      : { sql: 'DELETE FROM state_override WHERE thread_key = ?', params: [threadKey] }])
+  }
+
+  async addSentLink(threadKey: string, at: string) {
+    await this.db.batch([{
+      sql: `INSERT INTO sent_link (thread_key, at) VALUES (?, ?)
+            ON CONFLICT (thread_key) DO UPDATE SET at = excluded.at`,
+      params: [threadKey, at],
     }])
   }
 

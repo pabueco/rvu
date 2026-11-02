@@ -1,0 +1,99 @@
+import { deriveState, threadMessages, type DerivedState, type StateOverride, type StatePolicy } from './threadState'
+import { isDirectlyRequested } from './roles'
+import type { ConvEvent, PullRequest, PullSnapshot, ThreadRecord, Viewer } from './types'
+
+/** What only this machine knows. Keyed by thread key. */
+export interface LocalState {
+  repoAddedAt: Record<string, string>
+  readThrough: Record<string, string>
+  overrides: Record<string, StateOverride>
+  sentReplies: Record<string, string>
+}
+
+export const emptyLocalState = (): LocalState => ({
+  repoAddedAt: {},
+  readThrough: {},
+  overrides: {},
+  sentReplies: {},
+})
+
+/** A thread plus everything derived about it. Never stored. */
+export interface ThreadView extends DerivedState {
+  thread: ThreadRecord
+  pr: PullRequest
+  /** Messages, oldest first. */
+  messages: ConvEvent[]
+  lastMessage: ConvEvent | null
+  unread: boolean
+}
+
+export interface DeriveInput {
+  snapshots: Iterable<PullSnapshot>
+  viewer: Viewer
+  local: LocalState
+  policy?: StatePolicy
+}
+
+function isUnread(thread: ThreadRecord, pr: PullRequest, messages: ConvEvent[], viewer: Viewer, local: LocalState): boolean {
+  const incoming = messages.filter(m => m.actor?.login.toLowerCase() !== viewer.login.toLowerCase())
+  const latest = incoming.at(-1)
+  if (!latest) return false
+  // Anything older than adding the repo starts as read, or a big repo would
+  // arrive with thousands of unread threads.
+  const seen = local.readThrough[thread.key] ?? local.repoAddedAt[pr.repo]
+  return seen === undefined || latest.at > seen
+}
+
+function reviewRequestView(s: PullSnapshot, local: LocalState): ThreadView {
+  const key = `${s.pr.key}:review_request`
+  const override = local.overrides[key]
+  const thread: ThreadRecord = {
+    key,
+    prKey: s.pr.key,
+    kind: 'review_request',
+    remoteId: null,
+    isResolved: false,
+    isOutdated: false,
+    path: null,
+    lineRange: null,
+    diffHunk: null,
+    can: { reply: false, resolve: false, unresolve: false },
+    url: s.pr.url,
+  }
+  return {
+    thread,
+    pr: s.pr,
+    messages: [],
+    lastMessage: null,
+    unread: !local.readThrough[key],
+    ...(override
+      ? { state: override.state, reason: 'You set this yourself.', awaitingSince: null }
+      : { state: 'needs_you', reason: 'Your review was requested.', awaitingSince: s.pr.createdAt }),
+  }
+}
+
+/** Every thread on every open PR, with its state. The input to all thread views. */
+export function deriveThreadViews({ snapshots, viewer, local, policy }: DeriveInput): ThreadView[] {
+  const views: ThreadView[] = []
+  for (const s of snapshots) {
+    if (s.pr.status !== 'open') continue
+    if (isDirectlyRequested(s, viewer)) views.push(reviewRequestView(s, local))
+    for (const thread of s.threads) {
+      const messages = threadMessages(s, thread, policy)
+      views.push({
+        thread,
+        pr: s.pr,
+        messages,
+        lastMessage: messages.at(-1) ?? null,
+        unread: isUnread(thread, s.pr, messages, viewer, local),
+        ...deriveState(s, thread, {
+          viewer,
+          override: local.overrides[thread.key],
+          sentReplyAt: local.sentReplies[thread.key],
+          policy,
+        }),
+      })
+    }
+  }
+  return views
+}

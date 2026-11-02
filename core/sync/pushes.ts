@@ -35,12 +35,3 @@ export function buildPushEvents(s: PullSnapshot, activity: PushActivity[]): Conv
   }
   return [...others, ...timed.reverse()]
 }
-
-/** The time of the most recent push, used to tell whether a thread moved on since. */
-export function latestPushAt(events: ConvEvent[]): string | null {
-  let latest: string | null = null
-  for (const e of events) {
-    if ((e.kind === 'push' || e.kind === 'force_push') && (latest === null || e.at > latest)) latest = e.at
-  }
-  return latest
-}

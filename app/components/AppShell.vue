@@ -1,26 +1,25 @@
 <script setup lang="ts">
-const { snapshots, selectedPrKey } = useWorkspace()
-const selected = computed(() => selectedPrKey.value ? snapshots.value.get(selectedPrKey.value) : null)
+import { STATE_LABELS } from '@core/domain/threadState'
+
+const { selectedThread } = useWorkspace()
 </script>
 
 <template>
-  <div class="h-full grid grid-cols-[300px_360px_1fr] divide-x divide-default">
+  <div class="h-full grid grid-cols-[300px_380px_minmax(0,1fr)] divide-x divide-default">
     <SidebarAppSidebar />
-    <section class="p-3 text-sm text-muted min-w-0">
-      <template v-if="selected">
-        <p class="font-medium text-default truncate">
-          #{{ selected.pr.number }} {{ selected.pr.title }}
+    <ThreadsThreadList />
+    <section class="min-w-0 p-3 text-sm" aria-label="Thread detail">
+      <template v-if="selectedThread">
+        <p class="font-medium text-highlighted truncate">
+          #{{ selectedThread.pr.number }} {{ selectedThread.pr.title }}
         </p>
-        <p class="text-xs">
-          {{ selected.threads.length }} threads, {{ selected.events.length }} events
+        <p class="mt-1 text-xs text-muted">
+          {{ STATE_LABELS[selectedThread.state] }}: {{ selectedThread.reason }}
         </p>
       </template>
-      <template v-else>
-        Threads
-      </template>
-    </section>
-    <section class="p-3 text-sm text-muted min-w-0">
-      Thread detail
+      <p v-else class="text-muted">
+        Select a thread.
+      </p>
     </section>
   </div>
 </template>

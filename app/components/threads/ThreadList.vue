@@ -1,0 +1,60 @@
+<script setup lang="ts">
+const { currentView, currentGroups, selection, repos } = useWorkspace()
+const { isCollapsed, toggle } = useCollapsed()
+
+const now = ref(Date.now())
+let timer: ReturnType<typeof setInterval>
+onMounted(() => { timer = setInterval(() => { now.value = Date.now() }, 60_000) })
+onUnmounted(() => clearInterval(timer))
+
+const isFolder = computed(() => selection.value.kind === 'folder')
+const isEmpty = computed(() => currentGroups.value.every(g => g.threads.length === 0))
+const groupKey = (key: string) => `threads:${key}`
+
+const emptyMessage = computed(() => {
+  if (!repos.value.length) return 'Add a repo to see its threads.'
+  if (selection.value.kind === 'pr') return 'No threads on this PR yet.'
+  if (selection.value.id === 'inbox') return 'Nothing needs you right now.'
+  if (selection.value.id === 'waiting') return 'You aren’t waiting on anyone.'
+  return 'No drafts.'
+})
+</script>
+
+<template>
+  <section class="h-full min-h-0 flex flex-col min-w-0" aria-label="Threads">
+    <header class="px-3 py-2.5 border-b border-default">
+      <h1 class="truncate text-sm font-semibold text-highlighted">
+        {{ currentView?.title ?? 'Drafts' }}
+      </h1>
+    </header>
+
+    <div class="flex-1 min-h-0 overflow-y-auto p-1.5 space-y-2">
+      <p v-if="isEmpty" class="px-2 py-6 text-center text-sm text-muted">
+        {{ emptyMessage }}
+      </p>
+
+      <template v-for="group in currentGroups" :key="group.key">
+        <div v-if="group.threads.length" class="space-y-0.5">
+          <SidebarCollapseHeader
+            v-if="group.label"
+            :collapsed="isCollapsed(groupKey(group.key), group.collapsedByDefault ?? false)"
+            @toggle="toggle(groupKey(group.key), group.collapsedByDefault ?? false)"
+          >
+            <span class="text-xs font-medium text-muted">{{ group.label }}</span>
+            <span class="text-xs text-dimmed tabular-nums">{{ group.threads.length }}</span>
+          </SidebarCollapseHeader>
+          <template v-if="!group.label || !isCollapsed(groupKey(group.key), group.collapsedByDefault ?? false)">
+            <ThreadsThreadCard
+              v-for="view in group.threads"
+              :key="view.thread.key"
+              :view="view"
+              :show-pr="isFolder"
+              :now="now"
+              :dimmed="group.dimmed"
+            />
+          </template>
+        </div>
+      </template>
+    </div>
+  </section>
+</template>

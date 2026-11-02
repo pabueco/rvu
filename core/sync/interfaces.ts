@@ -1,4 +1,6 @@
+import type { StateOverride } from '../domain/threadState'
 import type { PullRequest, PullSnapshot, PushActivity, Viewer } from '../domain/types'
+import type { LocalState } from '../domain/threadView'
 
 export type HostErrorKind = 'auth' | 'not_found' | 'rate_limited' | 'server' | 'network' | 'query'
 
@@ -67,4 +69,8 @@ export interface Store {
   putSnapshots(snapshots: PullSnapshot[]): Promise<void>
   getSyncMeta(repo: string): Promise<SyncMeta>
   setSyncMeta(repo: string, meta: SyncMeta): Promise<void>
+  loadLocalState(): Promise<LocalState>
+  markRead(threadKey: string, readThrough: string): Promise<void>
+  setOverride(threadKey: string, override: StateOverride | null): Promise<void>
+  addSentLink(threadKey: string, at: string): Promise<void>
 }

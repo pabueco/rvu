@@ -1,0 +1,69 @@
+<script setup lang="ts">
+import { previewOf, shortAgo } from '@core/domain/preview'
+import type { ThreadView } from '@core/domain/threadView'
+
+const props = defineProps<{ view: ThreadView, showPr: boolean, now: number, dimmed?: boolean }>()
+const { selectedThreadKey, openThread } = useWorkspace()
+
+const selected = computed(() => selectedThreadKey.value === props.view.thread.key)
+
+const where = computed(() => {
+  const { thread } = props.view
+  switch (thread.kind) {
+    case 'main': return 'main thread'
+    case 'review_request': return 'review requested'
+    case 'review_summary': return 'review'
+    case 'code': {
+      const file = thread.path?.split('/').pop() ?? 'file'
+      const line = thread.lineRange?.end
+      return line ? `${file}:${line}` : file
+    }
+    default: return ''
+  }
+})
+
+const who = computed(() => {
+  const actor = props.view.lastMessage?.actor ?? props.view.pr.author
+  return actor ? `@${actor.login}` : ''
+})
+
+const preview = computed(() =>
+  props.view.thread.kind === 'review_request'
+    ? props.view.pr.title
+    : previewOf(props.view.lastMessage?.body) || 'No messages yet')
+
+const time = computed(() => {
+  const at = props.view.lastMessage?.at ?? props.view.awaitingSince
+  return at ? shortAgo(at, props.now) : ''
+})
+</script>
+
+<template>
+  <button
+    type="button"
+    class="relative w-full rounded-md border px-2.5 py-2 text-left transition-colors"
+    :class="[
+      selected ? 'border-primary/60 bg-primary/10' : 'border-transparent hover:bg-elevated',
+      dimmed ? 'opacity-60' : '',
+    ]"
+    :aria-current="selected ? 'true' : undefined"
+    :title="view.reason"
+    @click="openThread(view)"
+  >
+    <span class="flex items-center gap-1.5 text-xs">
+      <span
+        v-if="view.unread"
+        class="size-1.5 shrink-0 rounded-full bg-primary"
+        aria-label="Unread"
+        role="img"
+      />
+      <span class="truncate" :class="view.unread ? 'font-semibold text-highlighted' : 'font-medium text-default'">
+        <template v-if="showPr">#{{ view.pr.number }} · </template>{{ where }} · {{ who }}
+      </span>
+      <span class="flex-1" />
+      <UIcon v-if="view.thread.isOutdated" name="i-lucide-history" class="size-3 shrink-0 text-dimmed" aria-label="Outdated" />
+      <span class="shrink-0 text-dimmed tabular-nums">{{ time }}</span>
+    </span>
+    <span class="mt-0.5 block truncate text-[13px] text-muted">{{ preview }}</span>
+  </button>
+</template>

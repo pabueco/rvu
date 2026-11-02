@@ -1,0 +1,230 @@
+import { describe, expect, it } from 'vitest'
+import { emptyLocalState, deriveThreadViews, type LocalState } from '../domain/threadView'
+import { previewOf, shortAgo } from '../domain/preview'
+import type { ConvEvent, PullRequest, PullSnapshot, ThreadRecord, Viewer } from '../domain/types'
+import { inboxView, needsYouByPr, prView, runView, waitingView } from './threadViews'
+
+const viewer: Viewer = { login: 'me', teams: [] }
+
+function pr(number: number, extra: Partial<PullRequest> = {}): PullRequest {
+  return {
+    key: `o/r#${number}`,
+    nodeId: `n${number}`,
+    repo: 'o/r',
+    number,
+    title: '',
+    url: '',
+    author: { login: 'me', kind: 'user' },
+    isDraft: false,
+    isCrossRepository: false,
+    baseRef: 'main',
+    headRef: 'x',
+    headOid: 'x',
+    createdAt: 't0',
+    updatedAt: 't9',
+    assignees: [],
+    reviewRequests: [],
+    status: 'open',
+    stats: null,
+    ...extra,
+  }
+}
+
+function thread(prKey: string, id: string, extra: Partial<ThreadRecord> = {}): ThreadRecord {
+  return {
+    key: `${prKey}:t:${id}`,
+    prKey,
+    kind: 'code',
+    remoteId: id,
+    isResolved: false,
+    isOutdated: false,
+    path: 'a.ts',
+    lineRange: null,
+    diffHunk: null,
+    can: { reply: true, resolve: true, unresolve: false },
+    url: '',
+    ...extra,
+  }
+}
+
+const main = (prKey: string) => thread(prKey, 'main', { key: `${prKey}:main`, kind: 'main', path: null })
+
+const message = (t: ThreadRecord, at: string, login = 'anna'): ConvEvent => ({
+  id: `${t.key}:${at}`,
+  kind: 'comment',
+  prKey: t.prKey,
+  threadKey: t.key,
+  at,
+  actor: { login, kind: 'user' },
+  body: 'hi',
+})
+
+function snap(p: PullRequest, threads: ThreadRecord[], events: ConvEvent[] = []): PullSnapshot {
+  return { pr: p, threads, events, detailUpdatedAt: p.updatedAt, pushActivity: [], pushActivityHead: null }
+}
+
+const derive = (snapshots: PullSnapshot[], local: LocalState = emptyLocalState()) =>
+  deriveThreadViews({ snapshots, viewer, local })
+
+describe('deriveThreadViews', () => {
+  it('skips closed PRs', () => {
+    const t = thread('o/r#1', 'a')
+    expect(derive([snap(pr(1, { status: 'closed' }), [t], [message(t, 't1')])])).toEqual([])
+  })
+
+  it('adds a review request pseudo-thread for direct requests only', () => {
+    const others = { author: { login: 'anna', kind: 'user' as const } }
+    const direct = derive([snap(pr(1, { ...others, reviewRequests: [{ kind: 'user', login: 'me' }] }), [])])
+    expect(direct.map(v => [v.thread.kind, v.state])).toEqual([['review_request', 'needs_you']])
+
+    const team = derive([snap(pr(1, { ...others, reviewRequests: [{ kind: 'team', slug: 'o/core' }] }), [])])
+    expect(team).toEqual([])
+  })
+
+  it('clears a review request marked done', () => {
+    const local = emptyLocalState()
+    local.overrides['o/r#1:review_request'] = { state: 'resolved', at: 't1' }
+    const [view] = derive([snap(pr(1, { reviewRequests: [{ kind: 'user', login: 'me' }] }), [])], local)
+    expect(view!.state).toBe('resolved')
+  })
+
+  it('applies overrides and sent replies from local state', () => {
+    const a = thread('o/r#1', 'a')
+    const b = thread('o/r#1', 'b', { kind: 'review_summary' })
+    const local = emptyLocalState()
+    local.overrides[a.key] = { state: 'resolved', at: 't9' }
+    local.sentReplies[b.key] = 't9'
+    const views = derive([snap(pr(1), [a, b], [message(a, 't1'), message(b, 't1')])], local)
+    expect(views.map(v => v.state)).toEqual(['resolved', 'waiting'])
+  })
+
+  describe('unread', () => {
+    const t = thread('o/r#1', 'a')
+    const events = [message(t, '2026-01-02T00:00:00Z')]
+
+    it('messages older than adding the repo start as read', () => {
+      const local = emptyLocalState()
+      local.repoAddedAt['o/r'] = '2026-02-01T00:00:00Z'
+      expect(derive([snap(pr(1), [t], events)], local)[0]!.unread).toBe(false)
+    })
+
+    it('messages newer than adding the repo are unread', () => {
+      const local = emptyLocalState()
+      local.repoAddedAt['o/r'] = '2026-01-01T00:00:00Z'
+      expect(derive([snap(pr(1), [t], events)], local)[0]!.unread).toBe(true)
+    })
+
+    it('reading marks it, and a new message unmarks it', () => {
+      const local = emptyLocalState()
+      local.readThrough[t.key] = '2026-01-02T00:00:00Z'
+      expect(derive([snap(pr(1), [t], events)], local)[0]!.unread).toBe(false)
+      const newer = [...events, message(t, '2026-01-03T00:00:00Z')]
+      expect(derive([snap(pr(1), [t], newer)], local)[0]!.unread).toBe(true)
+    })
+
+    it('the viewer\'s own messages never make a thread unread', () => {
+      const own = [message(t, '2026-01-02T00:00:00Z', 'me')]
+      expect(derive([snap(pr(1), [t], own)])[0]!.unread).toBe(false)
+    })
+  })
+})
+
+describe('views', () => {
+  const a = thread('o/r#1', 'a')
+  const b = thread('o/r#1', 'b')
+  const c = thread('o/r#2', 'c')
+  const resolved = thread('o/r#1', 'r', { isResolved: true })
+  const quiet = thread('o/r#1', 'q')
+  const views = derive([
+    snap(pr(1), [main('o/r#1'), a, b, resolved, quiet], [
+      message(a, 't5'), message(b, 't2'), message(resolved, 't1'),
+    ]),
+    snap(pr(2), [c], [message(c, 't3'), message(c, 't4', 'me')]),
+  ])
+
+  it('inbox holds only needs-you threads, oldest first, across PRs', () => {
+    const [group] = runView(inboxView, views)
+    expect(group!.threads.map(t => t.thread.key)).toEqual([b.key, a.key])
+  })
+
+  it('waiting holds the viewer\'s turn-taken threads', () => {
+    const [group] = runView(waitingView, views)
+    expect(group!.threads.map(t => t.thread.key)).toEqual([c.key])
+  })
+
+  it('a PR pins its main conversation, then groups by state in spec order', () => {
+    const groups = runView(prView('o/r#1', 'PR'), views)
+    expect(groups.map(g => g.key)).toEqual(['main', 'needs_you', 'quiet', 'resolved'])
+    expect(groups[0]!.threads[0]!.thread.kind).toBe('main')
+    expect(groups.at(-1)).toMatchObject({ collapsedByDefault: true, dimmed: true })
+  })
+
+  it('a PR only shows its own threads', () => {
+    const groups = runView(prView('o/r#2', 'PR'), views)
+    expect(groups.flatMap(g => g.threads).every(t => t.pr.number === 2)).toBe(true)
+  })
+
+  it('counts needs-you per PR', () => {
+    expect(Object.fromEntries(needsYouByPr(views))).toEqual({ 'o/r#1': 2 })
+  })
+
+  it('stays fast at the size of a real repo', () => {
+    const snapshots = Array.from({ length: 500 }, (_, i) => {
+      const p = pr(i + 1)
+      const threads = Array.from({ length: 3 }, (_, j) => thread(p.key, String(j)))
+      const events = threads.flatMap(t => Array.from({ length: 6 }, (_, k) => message(t, `t${k}`)))
+      return snap(p, threads, events)
+    })
+    const started = performance.now()
+    const all = derive(snapshots)
+    runView(inboxView, all)
+    needsYouByPr(all)
+    const elapsed = performance.now() - started
+    console.log({ threads: all.length, derivedInMs: Math.round(elapsed) })
+    expect(all).toHaveLength(1500)
+    expect(elapsed).toBeLessThan(100)
+  })
+})
+
+describe('previewOf', () => {
+  it.each([
+    ['**bold** and `code`', 'bold and code'],
+    ['# Heading\nbody', 'Heading body'],
+    ['- one\n- two', 'one two'],
+    ['> quoted', 'quoted'],
+    ['see [the docs](https://x.y)', 'see the docs'],
+    ['![shot](https://x.y/a.png) done', '[image] done'],
+    ['```ts\nconst a = 1\n```\nlook', '[code] look'],
+    ['<!-- hidden --> text', 'text'],
+    ['<details>x</details>', 'x'],
+  ])('%s', (input, expected) => {
+    expect(previewOf(input)).toBe(expected)
+  })
+
+  it('truncates', () => {
+    expect(previewOf('a'.repeat(200), 10)).toHaveLength(10)
+  })
+
+  it('handles missing bodies', () => {
+    expect(previewOf(undefined)).toBe('')
+  })
+})
+
+describe('shortAgo', () => {
+  const now = new Date('2026-01-10T00:00:00Z').getTime()
+  it.each([
+    ['2026-01-10T00:00:00Z', 'now'],
+    ['2026-01-09T23:30:00Z', '30m'],
+    ['2026-01-09T21:00:00Z', '3h'],
+    ['2026-01-08T00:00:00Z', '2d'],
+    ['2025-12-20T00:00:00Z', '3w'],
+    ['2025-10-01T00:00:00Z', '3mo'],
+    ['2024-01-01T00:00:00Z', '2y'],
+  ])('%s → %s', (iso, expected) => {
+    expect(shortAgo(iso, now)).toBe(expected)
+  })
+
+  it('never goes negative when clocks disagree', () => {
+    expect(shortAgo('2026-01-11T00:00:00Z', now)).toBe('now')
+  })
+})

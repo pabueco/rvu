@@ -1,0 +1,361 @@
+import { describe, expect, it } from 'vitest'
+import { DEFAULT_POLICY, deriveState, isMessage, type StateContext } from './threadState'
+import type { Actor, ConvEvent, PullSnapshot, ThreadKind, ThreadRecord, Viewer } from './types'
+
+const viewer: Viewer = { login: 'me', teams: [] }
+const me: Actor = { login: 'me', kind: 'user' }
+const anna: Actor = { login: 'anna', kind: 'user' }
+const bot: Actor = { login: 'cursor', kind: 'bot' }
+
+function thread(extra: Partial<ThreadRecord> = {}): ThreadRecord {
+  return {
+    key: 'T',
+    prKey: 'o/r#1',
+    kind: 'code' as ThreadKind,
+    remoteId: 'T',
+    isResolved: false,
+    isOutdated: false,
+    path: 'a.ts',
+    lineRange: null,
+    diffHunk: null,
+    can: { reply: true, resolve: true, unresolve: false },
+    url: '',
+    ...extra,
+  }
+}
+
+let nextId = 0
+const say = (actor: Actor | null, at: string, body = 'hi', extra: Partial<ConvEvent> = {}): ConvEvent => ({
+  id: `e${nextId++}`, kind: 'comment', prKey: 'o/r#1', threadKey: 'T', at, actor, body, ...extra,
+})
+const push = (at: string, kind: 'push' | 'force_push' = 'push'): ConvEvent => ({
+  id: `p${nextId++}`, kind, prKey: 'o/r#1', at, actor: anna,
+})
+
+function snap(events: ConvEvent[], author: Actor | null = anna): PullSnapshot {
+  return {
+    pr: {
+      key: 'o/r#1',
+      nodeId: 'n',
+      repo: 'o/r',
+      number: 1,
+      title: '',
+      url: '',
+      author,
+      isDraft: false,
+      isCrossRepository: false,
+      baseRef: 'main',
+      headRef: 'x',
+      headOid: 'x',
+      createdAt: '',
+      updatedAt: '',
+      assignees: [],
+      reviewRequests: [],
+      status: 'open',
+      stats: null,
+    },
+    threads: [],
+    events,
+    detailUpdatedAt: null,
+    pushActivity: [],
+    pushActivityHead: null,
+  }
+}
+
+const state = (
+  events: ConvEvent[],
+  { author = anna as Actor | null, t = thread(), ctx = {} as Partial<StateContext> } = {},
+) => deriveState(snap(events, author), t, { viewer, ...ctx }).state
+
+describe('the spec table', () => {
+  it('needs you: someone wrote after the viewer, who participates', () => {
+    expect(state([say(me, 't1'), say(anna, 't2')])).toBe('needs_you')
+  })
+
+  it('needs you: the viewer authored the PR, even without having spoken', () => {
+    expect(state([say(anna, 't1')], { author: me })).toBe('needs_you')
+  })
+
+  it('needs you: mentioned by someone', () => {
+    expect(state([say(anna, 't1', 'cc @me')])).toBe('needs_you')
+  })
+
+  it('waiting: the viewer wrote last', () => {
+    expect(state([say(anna, 't1'), say(me, 't2')])).toBe('waiting')
+  })
+
+  it('waiting: a reply sent from this app, where GitHub can\'t link it', () => {
+    const t = thread({ kind: 'review_summary' })
+    expect(state([say(anna, 't1', 'cc @me')], { t, ctx: { sentReplyAt: 't2' } })).toBe('waiting')
+  })
+
+  it('needs you again when someone answers that app-sent reply', () => {
+    const t = thread({ kind: 'review_summary' })
+    expect(state([say(anna, 't1'), say(anna, 't3')], { t, ctx: { sentReplyAt: 't2' } })).toBe('needs_you')
+  })
+
+  it('addressed: outdated and nobody wrote since the push', () => {
+    expect(state([say(anna, 't1'), push('t2')], { author: me, t: thread({ isOutdated: true }) })).toBe('addressed')
+  })
+
+  it('resolved: GitHub says so', () => {
+    expect(state([say(anna, 't1')], { author: me, t: thread({ isResolved: true }) })).toBe('resolved')
+  })
+
+  it('quiet: not author, participant or mentioned', () => {
+    expect(state([say(anna, 't1', 'hello @ben')])).toBe('quiet')
+  })
+})
+
+describe('outdated threads: the newer message wins', () => {
+  const outdated = thread({ isOutdated: true })
+
+  it('someone writing after the push means needs you', () => {
+    expect(state([say(anna, 't1'), push('t2'), say(anna, 't3')], { author: me, t: outdated })).toBe('needs_you')
+  })
+
+  it('the viewer writing after the push means waiting', () => {
+    expect(state([say(anna, 't1'), push('t2'), say(me, 't3')], { author: me, t: outdated })).toBe('waiting')
+  })
+
+  it('a reviewer sees their own thread as addressed once the author pushed', () => {
+    expect(state([say(me, 't1'), push('t2')], { t: outdated })).toBe('addressed')
+  })
+
+  it('a force-push counts as a push', () => {
+    expect(state([say(anna, 't1'), push('t2', 'force_push')], { author: me, t: outdated })).toBe('addressed')
+  })
+
+  it('treats a message at the same moment as the push as before it', () => {
+    expect(state([say(anna, 't2'), push('t2')], { author: me, t: outdated })).toBe('addressed')
+  })
+
+  it('without a known push, the message decides rather than hiding the thread', () => {
+    expect(state([say(anna, 't1')], { author: me, t: outdated })).toBe('needs_you')
+  })
+
+  it('stays quiet for an uninvolved viewer', () => {
+    expect(state([say(anna, 't1'), push('t2')], { t: outdated })).toBe('quiet')
+  })
+
+  it('a thread that isn\'t outdated ignores pushes', () => {
+    expect(state([say(anna, 't1'), push('t2')], { author: me })).toBe('needs_you')
+  })
+})
+
+describe('overrides', () => {
+  const override = { state: 'resolved' as const, at: 't5' }
+
+  it('beat derived state, including GitHub resolving', () => {
+    expect(state([say(anna, 't1')], { author: me, ctx: { override } })).toBe('resolved')
+    const reopened = { state: 'needs_you' as const, at: 't5' }
+    expect(state([say(anna, 't1')], { author: me, t: thread({ isResolved: true }), ctx: { override: reopened } })).toBe('needs_you')
+  })
+
+  it('stop applying once a new message arrives', () => {
+    expect(state([say(anna, 't6')], { author: me, ctx: { override } })).toBe('needs_you')
+  })
+
+  it('survive a message from the same moment and a push', () => {
+    expect(state([say(anna, 't5'), push('t9')], { author: me, ctx: { override } })).toBe('resolved')
+  })
+
+  it('apply on a thread with no messages', () => {
+    expect(state([], { ctx: { override } })).toBe('resolved')
+  })
+
+  it('are not cleared by a bot in the main conversation, which doesn\'t count', () => {
+    const t = thread({ kind: 'main' })
+    expect(state([say(bot, 't9')], { author: me, t, ctx: { override } })).toBe('resolved')
+  })
+})
+
+describe('bots and ignored people', () => {
+  it('bot code review counts', () => {
+    expect(state([say(bot, 't1')], { author: me })).toBe('needs_you')
+  })
+
+  it('bot comments in the main conversation don\'t', () => {
+    expect(state([say(bot, 't1')], { author: me, t: thread({ kind: 'main' }) })).toBe('quiet')
+  })
+
+  it('bot review summaries don\'t', () => {
+    expect(state([say(bot, 't1')], { author: me, t: thread({ kind: 'review_summary' }) })).toBe('quiet')
+  })
+
+  it('a bot speaking after the viewer doesn\'t reopen the main conversation', () => {
+    expect(state([say(me, 't1'), say(bot, 't2')], { author: me, t: thread({ kind: 'main' }) })).toBe('waiting')
+  })
+
+  it('ignored logins never count, in any spelling', () => {
+    const ctx = { policy: { ...DEFAULT_POLICY, ignoredLogins: ['ANNA'] } }
+    expect(state([say(anna, 't1')], { author: me, ctx })).toBe('quiet')
+  })
+})
+
+describe('edge cases', () => {
+  it('hidden comments don\'t count', () => {
+    expect(state([say(me, 't1'), say(anna, 't2', 'x', { minimized: true })])).toBe('waiting')
+  })
+
+  it('compares logins without regard to case', () => {
+    const viewerUpper: Actor = { login: 'ME', kind: 'user' }
+    expect(state([say(viewerUpper, 't1')])).toBe('waiting')
+  })
+
+  it('tolerates deleted accounts', () => {
+    expect(state([say(null, 't1')], { author: me })).toBe('needs_you')
+    expect(state([say(anna, 't1')], { author: null })).toBe('quiet')
+  })
+
+  it('an empty thread on the viewer\'s own PR is quiet, not waiting', () => {
+    expect(state([], { author: me, t: thread({ kind: 'main' }) })).toBe('quiet')
+  })
+
+  it('the viewer\'s own description isn\'t them taking a turn', () => {
+    const description = say(me, 't0', 'my PR', { kind: 'description' })
+    expect(state([description], { author: me, t: thread({ kind: 'main' }) })).toBe('quiet')
+  })
+
+  it('someone else\'s description mentioning the viewer needs them', () => {
+    const description = say(anna, 't0', 'please look @me', { kind: 'description' })
+    expect(state([description], { t: thread({ kind: 'main' }) })).toBe('needs_you')
+  })
+
+  it('someone else\'s description alone stays quiet', () => {
+    const description = say(anna, 't0', 'just a PR', { kind: 'description' })
+    expect(state([description], { t: thread({ kind: 'main' }) })).toBe('quiet')
+  })
+
+  it('events on other threads don\'t count', () => {
+    expect(state([say(anna, 't1', 'hi', { threadKey: 'OTHER' })], { author: me })).toBe('quiet')
+  })
+
+  it('sorts by time rather than trusting the order they arrived in', () => {
+    expect(state([say(anna, 't2'), say(me, 't1')])).toBe('needs_you')
+  })
+})
+
+describe('comments tools post under a person\'s account', () => {
+  const stackList = '* **#16932** <a href="https://app.graphite.com/github/pr/o/r/16932?utm_source=stack-comment-icon">x</a>'
+  const mergeWarning = '> [!WARNING]\n> <b>This pull request is not mergeable via GitHub because a downstack PR is open. Once'
+  const main = thread({ kind: 'main' })
+
+  it.each([[stackList], [mergeWarning]])('don\'t count as the viewer waiting: %s', (body) => {
+    expect(state([say(me, 't1', body)], { author: me, t: main })).toBe('quiet')
+  })
+
+  it.each([[stackList], [mergeWarning]])('don\'t count as someone else needing the viewer: %s', (body) => {
+    expect(state([say(anna, 't1', body)], { author: me, t: main })).toBe('quiet')
+  })
+
+  it('don\'t hide real comments around them', () => {
+    expect(state([say(me, 't1', stackList), say(anna, 't2', 'thoughts?')], { author: me, t: main })).toBe('needs_you')
+    expect(state([say(anna, 't1', 'thoughts?'), say(me, 't2', stackList)], { author: me, t: main })).toBe('needs_you')
+  })
+
+  it('don\'t answer a review summary', () => {
+    const summary = thread({ kind: 'review_summary' })
+    const tool = say(me, 't2', stackList, { threadKey: 'o/r#1:main' })
+    const s = snap([say(anna, 't1'), tool], me)
+    s.threads = [thread({ key: 'o/r#1:main', kind: 'main' }), summary]
+    expect(deriveState(s, summary, { viewer }).state).toBe('needs_you')
+  })
+})
+
+describe('reviews as taking a turn', () => {
+  const review = (actor: Actor, at: string, reviewState = 'APPROVED', extra: Partial<ConvEvent> = {}) =>
+    say(actor, at, 'text', { kind: 'review', reviewState, ...extra })
+  const main = thread({ kind: 'main', key: 'o/r#1:main' })
+  const onMain = { threadKey: 'o/r#1:main' }
+
+  it('the viewer\'s approval needs no reply and is quiet', () => {
+    const summary = thread({ kind: 'review_summary' })
+    expect(state([review(me, 't1')], { t: summary })).toBe('quiet')
+  })
+
+  it('the viewer\'s other reviews do wait on an answer', () => {
+    const summary = thread({ kind: 'review_summary' })
+    expect(state([review(me, 't1', 'COMMENTED')], { t: summary })).toBe('waiting')
+    expect(state([review(me, 't1', 'CHANGES_REQUESTED')], { t: summary })).toBe('waiting')
+  })
+
+  it('someone else\'s approval with text still needs the PR author', () => {
+    const summary = thread({ kind: 'review_summary' })
+    expect(state([review(anna, 't1')], { author: me, t: summary })).toBe('needs_you')
+  })
+
+  it('reviewing after a main-thread comment counts as answering it', () => {
+    const events = [say(me, 't1', 'x', onMain), say(anna, 't2', 'x', onMain), review(me, 't3', 'APPROVED', { threadKey: undefined })]
+    expect(state(events, { t: main })).toBe('waiting')
+  })
+
+  it('reviewing before the comment does not', () => {
+    const events = [say(me, 't1', 'x', onMain), review(me, 't2', 'APPROVED', { threadKey: undefined }), say(anna, 't3', 'x', onMain)]
+    expect(state(events, { t: main })).toBe('needs_you')
+  })
+
+  it('reviewing doesn\'t answer a code thread, which has its own replies', () => {
+    const events = [say(anna, 't1'), review(me, 't2', 'APPROVED', { threadKey: undefined })]
+    expect(state(events, { author: me })).toBe('needs_you')
+  })
+})
+
+describe('review summaries, which GitHub has no reply for', () => {
+  const summary = thread({ kind: 'review_summary' })
+
+  it('a bot summary stays quiet even after the viewer comments elsewhere', () => {
+    const later = say(me, 't2', 'x', { threadKey: 'o/r#1:main' })
+    expect(state([say(bot, 't1'), later], { author: me, t: summary })).toBe('quiet')
+  })
+
+  it('count a later comment in the main conversation as the answer', () => {
+    const answer = say(me, 't2', 'thanks', { threadKey: 'o/r#1:main' })
+    expect(state([say(anna, 't1'), answer], { author: me, t: summary })).toBe('waiting')
+  })
+
+  it('don\'t count an earlier one', () => {
+    const earlier = say(me, 't0', 'hello', { threadKey: 'o/r#1:main' })
+    expect(state([say(anna, 't1'), earlier], { author: me, t: summary })).toBe('needs_you')
+  })
+
+  it('other kinds of thread don\'t borrow from the main conversation', () => {
+    const elsewhere = say(me, 't2', 'x', { threadKey: 'o/r#1:main' })
+    expect(state([say(anna, 't1'), elsewhere], { author: me })).toBe('needs_you')
+  })
+})
+
+describe('inbox ordering and reasons', () => {
+  const derive = (events: ConvEvent[], t = thread()) =>
+    deriveState(snap(events, me), t, { viewer })
+
+  it('awaitingSince is the first message not yet answered', () => {
+    expect(derive([say(anna, 't1'), say(me, 't2'), say(anna, 't3'), say(anna, 't4')]).awaitingSince).toBe('t3')
+  })
+
+  it('is empty when nothing is awaited', () => {
+    expect(derive([say(me, 't1')]).awaitingSince).toBeNull()
+  })
+
+  it('every state explains itself', () => {
+    const reasons = [
+      derive([say(anna, 't1')]),
+      derive([say(me, 't1')]),
+      derive([say(anna, 't1'), push('t2')], thread({ isOutdated: true })),
+      derive([], thread({ isResolved: true })),
+      derive([]),
+    ]
+    for (const r of reasons) expect(r.reason.length).toBeGreaterThan(0)
+    expect(new Set(reasons.map(r => r.state)).size).toBe(5)
+  })
+
+  it('names who wrote', () => {
+    expect(derive([say(anna, 't1')]).reason).toContain('@anna')
+  })
+})
+
+describe('isMessage', () => {
+  it('rejects pushes', () => {
+    expect(isMessage(push('t'), thread())).toBe(false)
+  })
+})

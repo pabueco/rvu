@@ -1,11 +1,13 @@
 import { GitHubAdapter } from '@adapters/github/adapter'
 import { migrate } from '@adapters/store/migrations'
 import { SqliteStore } from '@adapters/store/sqliteStore'
+import { deriveThreadViews, emptyLocalState, type LocalState, type ThreadView } from '@core/domain/threadView'
 import type { PullSnapshot, Viewer } from '@core/domain/types'
 import { SyncEngine } from '@core/sync/engine'
 import { HostError } from '@core/sync/interfaces'
 import { nextDelayMs } from '@core/sync/schedule'
 import { buildSidebarRepo, type SidebarRepo } from '@core/views/sidebar'
+import { inboxView, needsYouByPr, prView, runView, waitingView, type ViewDefinition, type ViewGroup } from '@core/views/threadViews'
 import { tauriDb, tauriTransport } from '~/platform/tauri'
 
 const VIEWER_SETTING = 'viewer'
@@ -28,7 +30,14 @@ const viewer = shallowRef<Viewer | null>(null)
 const repos = ref<string[]>([])
 const snapshots = shallowRef(new Map<string, PullSnapshot>())
 const syncStates = ref<Record<string, RepoSyncState>>({})
-const selectedPrKey = ref<string | null>(null)
+const local = shallowRef<LocalState>(emptyLocalState())
+
+export type Selection =
+  | { kind: 'folder', id: 'inbox' | 'waiting' | 'drafts' }
+  | { kind: 'pr', prKey: string }
+
+const selection = shallowRef<Selection>({ kind: 'folder', id: 'inbox' })
+const selectedThreadKey = ref<string | null>(null)
 
 let host: GitHubAdapter
 let store: SqliteStore
@@ -134,6 +143,7 @@ async function start() {
       onProgress: ({ repo, pending }) => { stateOf(repo).pending = pending },
     })
 
+    local.value = await store.loadLocalState()
     publish(await engine.load())
     repos.value = await store.listRepos()
     phase.value = 'ready'
@@ -166,6 +176,7 @@ async function addRepo(input: string): Promise<string | null> {
     const info = await host.repoInfo(parsed)
     if (!repos.value.includes(info.key)) {
       await store.addRepo(info.key)
+      local.value = await store.loadLocalState()
       repos.value = [...repos.value, info.key]
       void syncRepo(info.key)
     }
@@ -191,9 +202,20 @@ async function removeRepo(repo: string) {
     if (s.pr.repo === repo) next.delete(key)
   }
   snapshots.value = next
-  if (selectedPrKey.value && !next.has(selectedPrKey.value)) selectedPrKey.value = null
+  if (selection.value.kind === 'pr' && !next.has(selection.value.prKey)) {
+    selection.value = { kind: 'folder', id: 'inbox' }
+  }
   delete syncStates.value[repo]
 }
+
+/** Every thread with its state. Everything the panes show is a view over this. */
+const threads = computed<ThreadView[]>(() => {
+  const me = viewer.value
+  if (!me) return []
+  return deriveThreadViews({ snapshots: snapshots.value.values(), viewer: me, local: local.value })
+})
+
+const needsYouCounts = computed(() => needsYouByPr(threads.value))
 
 const sidebar = computed<SidebarRepo[]>(() => {
   const me = viewer.value
@@ -204,8 +226,54 @@ const sidebar = computed<SidebarRepo[]>(() => {
     if (list) list.push(s)
     else byRepo.set(s.pr.repo, [s])
   }
-  return repos.value.map(repo => buildSidebarRepo({ repo, snapshots: byRepo.get(repo) ?? [], viewer: me }))
+  const counts = needsYouCounts.value
+  return repos.value.map(repo => buildSidebarRepo({
+    repo,
+    snapshots: byRepo.get(repo) ?? [],
+    viewer: me,
+    needsYou: key => counts.get(key) ?? 0,
+  }))
 })
+
+const currentView = computed<ViewDefinition | null>(() => {
+  const current = selection.value
+  if (current.kind === 'pr') {
+    const pr = snapshots.value.get(current.prKey)?.pr
+    return pr ? prView(pr.key, `#${pr.number} ${pr.title}`) : null
+  }
+  if (current.id === 'inbox') return inboxView
+  if (current.id === 'waiting') return waitingView
+  return null
+})
+
+const currentGroups = computed<ViewGroup[]>(() =>
+  currentView.value ? runView(currentView.value, threads.value) : [])
+
+const folderCounts = computed(() => ({
+  inbox: runView(inboxView, threads.value)[0]!.threads.length,
+  waiting: runView(waitingView, threads.value)[0]!.threads.length,
+  drafts: 0,
+}))
+
+const selectedThread = computed<ThreadView | null>(() =>
+  threads.value.find(t => t.thread.key === selectedThreadKey.value) ?? null)
+
+function select(next: Selection) {
+  selection.value = next
+  selectedThreadKey.value = null
+}
+
+async function openThread(view: ThreadView) {
+  selectedThreadKey.value = view.thread.key
+  if (!view.unread) return
+  // The host's clock, not ours, so a skewed clock can't hide a new message.
+  const readThrough = view.lastMessage?.at ?? new Date().toISOString()
+  local.value = {
+    ...local.value,
+    readThrough: { ...local.value.readThrough, [view.thread.key]: readThrough },
+  }
+  await store.markRead(view.thread.key, readThrough)
+}
 
 export function useWorkspace() {
   return {
@@ -215,11 +283,19 @@ export function useWorkspace() {
     repos,
     snapshots,
     syncStates,
-    selectedPrKey,
+    selection,
+    selectedThreadKey,
+    selectedThread,
     sidebar,
+    threads,
+    currentView,
+    currentGroups,
+    folderCounts,
     start,
     addRepo,
     removeRepo,
+    select,
+    openThread,
     syncNow: syncRepo,
   }
 }

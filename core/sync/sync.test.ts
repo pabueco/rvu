@@ -3,7 +3,7 @@ import type { ConvEvent, PullRequest, PullSnapshot, PushActivity, Viewer } from 
 import { diffIndex } from './diffIndex'
 import { patchThreadStates, SyncEngine } from './engine'
 import { HostError, type HostAdapter, type PullIndexPage, type PullThreadStates, type Store, type SyncMeta } from './interfaces'
-import { buildPushEvents, latestPushAt, wantsPushActivity } from './pushes'
+import { buildPushEvents, wantsPushActivity } from './pushes'
 import { FOCUSED_INTERVAL_MS, nextDelayMs, UNFOCUSED_INTERVAL_MS } from './schedule'
 
 const viewer: Viewer = { login: 'me', teams: [] }
@@ -123,14 +123,6 @@ describe('wantsPushActivity', () => {
   })
 })
 
-describe('latestPushAt', () => {
-  it('considers both kinds of push and nothing else', () => {
-    const e = (kind: ConvEvent['kind'], at: string): ConvEvent => ({ id: at, kind, prKey: 'k', at, actor: null })
-    expect(latestPushAt([e('push', 't1'), e('force_push', 't3'), e('comment', 't9')])).toBe('t3')
-    expect(latestPushAt([e('comment', 't9')])).toBeNull()
-  })
-})
-
 describe('nextDelayMs', () => {
   const base = { focused: true, consecutiveFailures: 0, lastError: null, budget: null, now: 0 }
 
@@ -167,6 +159,10 @@ class MemoryStore implements Store {
   putSnapshots = async (list: PullSnapshot[]) => { for (const s of list) this.snapshots.set(s.pr.key, s) }
   getSyncMeta = async (r: string) => this.meta.get(r) ?? { etag: null, lastFullAt: 0 }
   setSyncMeta = async (r: string, m: SyncMeta) => { this.meta.set(r, m) }
+  loadLocalState = async () => ({ repoAddedAt: {}, readThrough: {}, overrides: {}, sentReplies: {} })
+  markRead = async () => {}
+  setOverride = async () => {}
+  addSentLink = async () => {}
 }
 
 class FakeHost implements HostAdapter {

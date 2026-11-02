@@ -2,8 +2,9 @@
 import type { SidebarPr } from '@core/views/sidebar'
 
 const props = defineProps<{ item: SidebarPr, nested?: boolean }>()
-const { selectedPrKey } = useWorkspace()
-const selected = computed(() => selectedPrKey.value === props.item.pr.key)
+const { selection, select } = useWorkspace()
+const selected = computed(() =>
+  selection.value.kind === 'pr' && selection.value.prKey === props.item.pr.key)
 </script>
 
 <template>
@@ -13,7 +14,8 @@ const selected = computed(() => selectedPrKey.value === props.item.pr.key)
     :class="selected ? 'bg-accented text-highlighted' : 'text-default'"
     :style="{ marginLeft: `${item.branchDepth * 10}px`, width: `calc(100% - ${item.branchDepth * 10}px)` }"
     :title="`#${item.pr.number} ${item.pr.title}`"
-    @click="selectedPrKey = item.pr.key"
+    :aria-current="selected ? 'true' : undefined"
+    @click="select({ kind: 'pr', prKey: item.pr.key })"
   >
     <UIcon
       :name="item.pr.isDraft ? 'i-lucide-git-pull-request-draft' : 'i-lucide-git-pull-request'"

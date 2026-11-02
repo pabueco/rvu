@@ -62,6 +62,16 @@ Pushes carry no `threadKey` and are merged into a thread's view at read time, so
 6. **Waiting**, if the user wrote last, or a local sent-reply link exists.
 7. Otherwise **Quiet**.
 
+What counts as a message was tuned against a real repo, and all of it is checked when deriving, so changing a rule needs no migration or refetch:
+
+- **Tool comments don't count.** Graphite posts its stack comments under each person's own account, so `StatePolicy.automatedBodies` matches them by body.
+- **Bots** count on code threads, where they review code, but not in the main conversation or review summaries.
+- **The viewer's own approval** is Quiet, because nobody owes them a reply to it.
+- **Submitting a review** counts as the viewer's turn in the main conversation and in review summaries. A main-thread comment counts as answering a review summary, since GitHub has no reply for those.
+- **Someone else's approval with text** is Needs you on the viewer's PR, as the spec's rule says. This is the likeliest rule to tune.
+
+`tests/e2e/audit.e2e.ts` dumps what a copy of the database derives, for checking against GitHub by hand.
+
 ## Local persistence
 
 SQLite through a small `rusqlite` layer, not `tauri-plugin-sql`: that plugin uses a connection pool, so a `BEGIN` from the webview isn't guaranteed to stay on one connection, and sync needs atomic writes. `db_batch` runs a list of statements in one real transaction. Two tiers with different rules:
@@ -87,6 +97,12 @@ Intervals: 30 s focused, 60 s unfocused, with backoff on 5xx, secondary limits o
 ## How views get data
 
 Snapshots live in a `shallowRef` map. One `computed` derives all `ThreadView`s, and panes call `runView(definition, threads)`. Adding a view means adding a definition, with no store or schema change.
+
+## Testing
+
+- `pnpm test`: pure domain, sync and adapter tests. No UI, no network.
+- `pnpm test:e2e`: real GitHub. Writes go only to `pabueco/codecomms-sandbox` (`pnpm sandbox:seed`), guarded by `tests/e2e/guard.ts`. `CODECOMMS_E2E_REPO=owner/name` adds read-only checks on a real repo.
+- `scripts/drive.sh`: runs JS in a debug build, because Tauri has no WebDriver on macOS. The driver is behind `cfg(debug_assertions)` and isn't in release builds.
 
 ## Key trade-offs
 

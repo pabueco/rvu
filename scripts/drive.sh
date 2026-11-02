@@ -1,0 +1,31 @@
+#!/bin/sh
+# Drives a debug build for testing. Build it with `pnpm tauri build --debug`.
+#   scripts/drive.sh start            launch it with the driver on
+#   scripts/drive.sh eval '<js>'      run JS in the page and print the result
+#   scripts/drive.sh shot <file.png>  capture the window
+#   scripts/drive.sh stop
+DIR="${CODECOMMS_DRIVE_DIR:-${TMPDIR:-/tmp}/codecomms-drive}"
+APP="$(cd "$(dirname "$0")/.." && pwd)/src-tauri/target/debug/bundle/macos/CodeComms.app/Contents/MacOS/codecomms"
+
+case "$1" in
+  start)
+    mkdir -p "$DIR"; rm -f "$DIR/in.js" "$DIR/out.json"
+    CODECOMMS_DRIVE_DIR="$DIR" "$APP" >"$DIR/app.log" 2>&1 &
+    ;;
+  eval)
+    rm -f "$DIR/out.json"
+    printf '%s' "$2" >"$DIR/in.js.tmp" && mv "$DIR/in.js.tmp" "$DIR/in.js"
+    i=0
+    while [ ! -f "$DIR/out.json" ]; do
+      i=$((i + 1))
+      [ "$i" -gt 300 ] && { echo '{"ok":false,"error":"timed out"}'; exit 1; }
+      perl -e 'select(undef,undef,undef,0.1)'
+    done
+    cat "$DIR/out.json"; echo
+    ;;
+  shot)
+    screencapture -x -o -l "$("$(dirname "$0")/window-id.swift" codecomms)" "$2"
+    ;;
+  stop)
+    pkill -f 'target/debug/bundle/macos/CodeComms.app' ;;
+esac

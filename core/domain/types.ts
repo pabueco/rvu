@@ -40,7 +40,7 @@ export interface PullRequest {
   stats: { additions: number, deletions: number, changedFiles: number } | null
 }
 
-export type ThreadKind = 'main' | 'code' | 'review_summary'
+export type ThreadKind = 'main' | 'code' | 'review_summary' | 'review_request'
 
 export interface ThreadRecord {
   /** "owner/name#123:main", "...:t:<id>" or "...:r:<id>" */

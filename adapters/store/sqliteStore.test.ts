@@ -151,6 +151,22 @@ describe('SqliteStore', () => {
     expect(await store.getSyncMeta('o/r')).toEqual({ etag: null, lastFullAt: 6 })
   })
 
+  it('round-trips local state', async () => {
+    await store.addRepo('o/r')
+    await store.markRead('T', 't1')
+    await store.markRead('T', 't2')
+    await store.setOverride('T', { state: 'resolved', at: 't3' })
+    await store.setOverride('U', { state: 'quiet', at: 't4' })
+    await store.setOverride('U', null)
+    await store.addSentLink('T', 't5')
+    expect(await store.loadLocalState()).toEqual({
+      repoAddedAt: { 'o/r': new Date(42).toISOString() },
+      readThrough: { T: 't2' },
+      overrides: { T: { state: 'resolved', at: 't3' } },
+      sentReplies: { T: 't5' },
+    })
+  })
+
   it('round-trips settings', async () => {
     expect(await store.getSetting('x')).toBeNull()
     await store.setSetting('x', { a: 1 })

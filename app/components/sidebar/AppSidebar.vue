@@ -1,11 +1,13 @@
 <script setup lang="ts">
-const { sidebar, repos } = useWorkspace()
+const { sidebar, repos, selection, select, folderCounts } = useWorkspace()
 
 const folders = [
-  { key: 'inbox', label: 'Inbox', icon: 'i-lucide-inbox' },
-  { key: 'waiting', label: 'Waiting', icon: 'i-lucide-hourglass' },
-  { key: 'drafts', label: 'Drafts', icon: 'i-lucide-file-pen-line' },
-]
+  { id: 'inbox', label: 'Inbox', icon: 'i-lucide-inbox' },
+  { id: 'waiting', label: 'Waiting', icon: 'i-lucide-hourglass' },
+  { id: 'drafts', label: 'Drafts', icon: 'i-lucide-file-pen-line' },
+] as const
+
+const isCurrent = (id: string) => selection.value.kind === 'folder' && selection.value.id === id
 </script>
 
 <template>
@@ -13,12 +15,16 @@ const folders = [
     <div class="p-2 space-y-px border-b border-default">
       <button
         v-for="folder in folders"
-        :key="folder.key"
+        :key="folder.id"
         type="button"
-        class="w-full flex items-center gap-2 rounded px-2 py-1 text-[13px] text-default hover:bg-elevated"
+        class="w-full flex items-center gap-2 rounded px-2 py-1 text-[13px] hover:bg-elevated"
+        :class="isCurrent(folder.id) ? 'bg-accented text-highlighted' : 'text-default'"
+        :aria-current="isCurrent(folder.id) ? 'page' : undefined"
+        @click="select({ kind: 'folder', id: folder.id })"
       >
         <UIcon :name="folder.icon" class="size-4 text-muted" />
         <span class="flex-1 text-left">{{ folder.label }}</span>
+        <span v-if="folderCounts[folder.id]" class="text-xs text-muted tabular-nums">{{ folderCounts[folder.id] }}</span>
       </button>
     </div>
 

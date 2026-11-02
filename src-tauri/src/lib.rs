@@ -1,4 +1,6 @@
 mod db;
+#[cfg(debug_assertions)]
+mod drive;
 mod github;
 mod tools;
 
@@ -43,6 +45,22 @@ async fn db_batch(db: State<'_, Db>, statements: Vec<Statement>) -> Result<(), S
         .map_err(|e| e.to_string())?
 }
 
+#[cfg(debug_assertions)]
+fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
+    tauri::generate_handler![
+        gh_status,
+        github_request,
+        db_select,
+        db_batch,
+        drive::drive_result
+    ]
+}
+
+#[cfg(not(debug_assertions))]
+fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
+    tauri::generate_handler![gh_status, github_request, db_select, db_batch]
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -51,14 +69,11 @@ pub fn run() {
             let db = Db::open(&dir.join("codecomms.db"))?;
             app.manage(db);
             app.manage(GitHub::new());
+            #[cfg(debug_assertions)]
+            drive::start(app.handle());
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![
-            gh_status,
-            github_request,
-            db_select,
-            db_batch
-        ])
+        .invoke_handler(handlers())
         .run(tauri::generate_context!())
         .expect("error while running CodeComms");
 }
