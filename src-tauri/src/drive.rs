@@ -21,6 +21,20 @@ pub fn drive_result(dir: tauri::State<'_, DriveDir>, text: String) -> Result<(),
     std::fs::rename(tmp, dir.join("out.json")).map_err(|e| e.to_string())
 }
 
+/// Closes the window the way the title bar's button does.
+#[tauri::command]
+pub fn drive_close(app: AppHandle) -> Result<(), String> {
+    let window = app.get_webview_window("main").ok_or("no window")?;
+    window.close().map_err(|e| e.to_string())
+}
+
+/// Brings a hidden window back, as clicking the dock icon does.
+#[tauri::command]
+pub fn drive_reopen(app: AppHandle) -> Result<(), String> {
+    let window = app.get_webview_window("main").ok_or("no window")?;
+    window.show().map_err(|e| e.to_string())
+}
+
 pub fn start(app: &AppHandle) {
     let Some(dir) = std::env::var_os("CODECOMMS_DRIVE_DIR").map(PathBuf::from) else {
         app.manage(DriveDir(Mutex::new(None)));

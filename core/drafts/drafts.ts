@@ -1,5 +1,5 @@
 import { replyTarget, type ReplyTarget } from '../actions/reply'
-import { needsDetail, type PullRequest, type PullSnapshot, type Viewer } from '../domain/types'
+import { canToggleResolved, needsDetail, type PullRequest, type PullSnapshot, type Viewer } from '../domain/types'
 
 export type DraftMode = 'manual' | 'after_push'
 export type DraftStatus = 'held' | 'queued' | 'sending' | 'failed'
@@ -85,7 +85,7 @@ export function planSend(draft: Draft, snapshot: PullSnapshot | undefined): Send
     if (!target) return { ok: false, error: 'This thread can’t be replied to.' }
   }
 
-  const resolveThreadId = draft.resolveOnSend && thread.can.resolve && !thread.isResolved ? thread.remoteId : null
+  const resolveThreadId = draft.resolveOnSend && canToggleResolved(thread) && !thread.isResolved ? thread.remoteId : null
   return { ok: true, target, resolveThreadId }
 }
 

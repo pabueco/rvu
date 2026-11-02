@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { ThreadView } from '@core/domain/threadView'
+import { canToggleResolved } from '@core/domain/types'
 
 const props = defineProps<{ view: ThreadView }>()
 const { setResolved, markDone, clearOverride } = useWorkspace()
@@ -21,7 +22,8 @@ const canReply = computed(() =>
 const hasText = computed(() => body.value.trim().length > 0)
 const isQueued = computed(() => draft.value?.status === 'queued')
 const canSend = computed(() => hasText.value && !busy.value)
-const resolvable = computed(() => props.view.thread.can.resolve && !props.view.thread.isResolved)
+const canToggle = computed(() => canToggleResolved(props.view.thread))
+const resolvable = computed(() => canToggle.value && !props.view.thread.isResolved)
 const error = computed(() => actionError.value ?? draft.value?.error ?? null)
 const replyHint = computed(() =>
   props.view.thread.kind === 'review_summary' ? 'Posts to the main conversation, quoting this review.' : null)
@@ -71,7 +73,8 @@ const queue = () => {
 const toggleResolved = () => run('resolve', () => setResolved(props.view, !props.view.thread.isResolved))
 const toggleDone = () => run('done', () => props.view.overridden ? clearOverride(props.view) : markDone(props.view))
 
-defineExpose({ focus: () => editor.value?.focus() })
+const { focusRequest } = useThreadNavigation()
+watch(focusRequest, () => editor.value?.focus())
 </script>
 
 <template>
@@ -138,8 +141,9 @@ defineExpose({ focus: () => editor.value?.focus() })
         @click="discard(key)"
       />
       <UButton
-        v-if="view.thread.can.resolve || view.thread.can.unresolve"
+        v-if="canToggle"
         :label="view.thread.isResolved ? 'Unresolve' : 'Resolve'"
+        title="Resolve or unresolve (e)"
         size="sm"
         variant="outline"
         color="neutral"
@@ -148,6 +152,7 @@ defineExpose({ focus: () => editor.value?.focus() })
       />
       <UButton
         :label="view.overridden ? 'Undo done' : 'Mark done'"
+        title="Mark done (d)"
         size="sm"
         variant="ghost"
         color="neutral"

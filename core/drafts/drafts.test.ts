@@ -101,6 +101,11 @@ describe('planSend', () => {
     expect(planSend(draft({ resolveOnSend: true }), snap(pr(), [thread({ isResolved: true })]))).toMatchObject({ resolveThreadId: null })
   })
 
+  it('resolves a thread that was unresolved since the flags were fetched', () => {
+    const stale = thread({ can: { reply: true, resolve: false, unresolve: true } })
+    expect(planSend(draft({ resolveOnSend: true }), snap(pr(), [stale]))).toMatchObject({ resolveThreadId: 'RT' })
+  })
+
   it('never plans a second post once one succeeded', () => {
     const plan = planSend(draft({ postedAt: 't', resolveOnSend: true }), snap())
     expect(plan).toEqual({ ok: true, target: null, resolveThreadId: 'RT' })

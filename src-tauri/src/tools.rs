@@ -123,6 +123,63 @@ pub fn gh_token() -> Result<String, String> {
     read_token(&gh)
 }
 
+/// Runs a command, giving up after a timeout, so a stuck CLI can't hang a poll.
+fn output_within(mut cmd: Command, timeout: Duration) -> Option<std::process::Output> {
+    let mut child = cmd
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    let started = Instant::now();
+    loop {
+        match child.try_wait().ok()? {
+            Some(_) => return child.wait_with_output().ok(),
+            None if started.elapsed() > timeout => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return None;
+            }
+            None => thread::sleep(Duration::from_millis(25)),
+        }
+    }
+}
+
+/// True if the user has set Graphite up in this checkout. `gt` initializes a repo
+/// on first use, even with `--no-interactive`, writing into its `.git`. The app
+/// must never cause that, so `gt` only runs where this is already true.
+fn graphite_initialized(checkout: &Path) -> bool {
+    let mut cmd = Command::new("git");
+    cmd.env("PATH", child_path())
+        .stdin(Stdio::null())
+        .arg("-C")
+        .arg(checkout)
+        .args(["rev-parse", "--path-format=absolute", "--git-common-dir"]);
+    let Some(out) = output_within(cmd, Duration::from_secs(5)) else {
+        return false;
+    };
+    if !out.status.success() {
+        return false;
+    }
+    let common_dir = String::from_utf8_lossy(&out.stdout).trim().to_owned();
+    Path::new(&common_dir).join(".graphite_repo_config").is_file()
+}
+
+/// The raw JSON from `gt state`, or None if `gt` is missing, the checkout hasn't
+/// been set up for Graphite, or anything goes wrong. `gt` is always optional.
+pub fn gt_state(checkout: &str) -> Option<String> {
+    let checkout = Path::new(checkout);
+    if !checkout.is_dir() || !graphite_initialized(checkout) {
+        return None;
+    }
+    let gt = resolve("gt")?;
+    let mut cmd = command(&gt);
+    cmd.arg("state").arg("--cwd").arg(checkout).arg("--no-interactive");
+    let out = output_within(cmd, Duration::from_secs(10))?;
+    out.status
+        .success()
+        .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
 pub fn gh_status() -> GhStatus {
     let Some(path) = resolve("gh") else {
         return GhStatus {

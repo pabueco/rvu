@@ -101,6 +101,13 @@ export interface PullSnapshot {
   pushActivityHead: string | null
 }
 
+/**
+ * GitHub says a thread can't be resolved while it's already resolved, and the
+ * other way around, so permission is either flag being true. Those flags are also
+ * out of date right after a toggle, which is why nothing should read them alone.
+ */
+export const canToggleResolved = (t: Pick<ThreadRecord, 'can'>) => t.can.resolve || t.can.unresolve
+
 export const repoOfPrKey = (prKey: string) => prKey.slice(0, prKey.lastIndexOf('#'))
 export const makePrKey = (repo: string, number: number) => `${repo}#${number}`
 

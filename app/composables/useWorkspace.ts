@@ -3,6 +3,7 @@ import { migrate } from '@adapters/store/migrations'
 import { SqliteStore } from '@adapters/store/sqliteStore'
 import type { MentionableUser } from '@core/actions/editing'
 import { overrideTime } from '@core/actions/reply'
+import { DEFAULT_POLICY } from '@core/domain/threadState'
 import { deriveThreadViews, emptyLocalState, type LocalState, type ThreadView } from '@core/domain/threadView'
 import type { PullSnapshot, Viewer } from '@core/domain/types'
 import { SyncEngine } from '@core/sync/engine'
@@ -10,7 +11,8 @@ import { HostError } from '@core/sync/interfaces'
 import { nextDelayMs } from '@core/sync/schedule'
 import { buildSidebarRepo, type SidebarRepo } from '@core/views/sidebar'
 import { inboxView, needsYouByPr, prView, runView, waitingView, type ViewDefinition, type ViewGroup } from '@core/views/threadViews'
-import { tauriDb, tauriTransport } from '~/platform/tauri'
+import { localBranchesFromGtState } from '@adapters/graphite/state'
+import { gtState, tauriDb, tauriTransport } from '~/platform/tauri'
 
 const VIEWER_SETTING = 'viewer'
 const CHECKOUTS_SETTING = 'checkouts'
@@ -34,6 +36,12 @@ const repos = ref<string[]>([])
 const snapshots = shallowRef(new Map<string, PullSnapshot>())
 const syncStates = ref<Record<string, RepoSyncState>>({})
 const local = shallowRef<LocalState>(emptyLocalState())
+const localBranches = shallowRef<Record<string, string[]>>({})
+const branchesCheckedAt = new Map<string, number>()
+const BRANCHES_INTERVAL_MS = 5 * 60_000
+const POLICY_SETTING = 'ignoredLogins'
+const CLOSED_RETENTION_MS = 30 * 24 * 60 * 60_000
+const ignoredLogins = shallowRef<string[]>([])
 
 /** Applies a local link for a reply GitHub can't connect to its thread. */
 async function linkReply(threadKey: string, at: string) {
@@ -82,8 +90,25 @@ function schedule(repo: string, error: unknown = null) {
   timers.set(repo, setTimeout(() => void syncRepo(repo), delay))
 }
 
+/** Optional, and only for a repo with a checkout set up for Graphite. */
+async function refreshLocalBranches(repo: string, force = false) {
+  // `gt` is a whole process, and local branches don't change that often.
+  const last = branchesCheckedAt.get(repo) ?? 0
+  if (!force && Date.now() - last < BRANCHES_INTERVAL_MS) return
+  branchesCheckedAt.set(repo, Date.now())
+
+  const checkout = checkouts.value[repo]
+  const raw = checkout ? await gtState(checkout).catch(() => null) : null
+  const branches = localBranchesFromGtState(raw)
+  const existing = localBranches.value[repo] ?? []
+  if (branches.join() !== existing.join()) {
+    localBranches.value = { ...localBranches.value, [repo]: branches }
+  }
+}
+
 async function syncRepo(repo: string) {
   if (!repos.value.includes(repo)) return
+  void refreshLocalBranches(repo)
   const state = stateOf(repo)
   state.syncing = true
   let error: unknown = null
@@ -134,11 +159,11 @@ async function loadViewer(): Promise<Viewer> {
   }
 }
 
-let onReady: (() => Promise<void>) | null = null
+const readyCallbacks: (() => Promise<void>)[] = []
 
 /** Lets other composables load their state once the services exist. */
 export function whenReady(callback: () => Promise<void>) {
-  onReady = callback
+  readyCallbacks.push(callback)
 }
 
 async function start() {
@@ -162,13 +187,15 @@ async function start() {
 
     local.value = await store.loadLocalState()
     checkouts.value = await store.getSetting<Record<string, string>>(CHECKOUTS_SETTING) ?? {}
+    ignoredLogins.value = await store.getSetting<string[]>(POLICY_SETTING) ?? []
+    await store.pruneClosed(new Date(Date.now() - CLOSED_RETENTION_MS).toISOString())
     publish(await engine.load())
     repos.value = await store.listRepos()
     phase.value = 'ready'
 
     window.addEventListener('focus', () => onFocusChange(true))
     window.addEventListener('blur', () => onFocusChange(false))
-    await onReady?.()
+    for (const callback of readyCallbacks) await callback()
     for (const repo of repos.value) void syncRepo(repo)
   }
   catch (e) {
@@ -231,7 +258,12 @@ async function removeRepo(repo: string) {
 const threads = computed<ThreadView[]>(() => {
   const me = viewer.value
   if (!me) return []
-  return deriveThreadViews({ snapshots: snapshots.value.values(), viewer: me, local: local.value })
+  return deriveThreadViews({
+    snapshots: snapshots.value.values(),
+    viewer: me,
+    local: local.value,
+    policy: { ...DEFAULT_POLICY, ignoredLogins: ignoredLogins.value },
+  })
 })
 
 const needsYouCounts = computed(() => needsYouByPr(threads.value))
@@ -251,6 +283,7 @@ const sidebar = computed<SidebarRepo[]>(() => {
     snapshots: byRepo.get(repo) ?? [],
     viewer: me,
     needsYou: key => counts.get(key) ?? 0,
+    localBranches: localBranches.value[repo],
   }))
 })
 
@@ -280,6 +313,13 @@ const selectedThread = computed<ThreadView | null>(() =>
 function select(next: Selection) {
   selection.value = next
   selectedThreadKey.value = null
+}
+
+/** From a notification: the inbox, with that thread open if it still exists. */
+async function openFromOutside(threadKey: string | null) {
+  select({ kind: 'folder', id: 'inbox' })
+  const view = threadKey ? threads.value.find(t => t.thread.key === threadKey) : null
+  if (view) await openThread(view)
 }
 
 async function openThread(view: ThreadView) {
@@ -368,6 +408,12 @@ async function setCheckout(repo: string, path: string | null) {
   else delete next[repo]
   checkouts.value = next
   await store.setSetting(CHECKOUTS_SETTING, next)
+  void refreshLocalBranches(repo, true)
+}
+
+async function setIgnoredLogins(logins: string[]) {
+  ignoredLogins.value = logins
+  await store.setSetting(POLICY_SETTING, logins)
 }
 
 export function useWorkspace() {
@@ -388,11 +434,14 @@ export function useWorkspace() {
     folderCounts,
     checkouts,
     setCheckout,
+    ignoredLogins,
+    setIgnoredLogins,
     start,
     addRepo,
     removeRepo,
     select,
     openThread,
+    openFromOutside,
     mentionables,
     loadMentionables,
     renderPreview,

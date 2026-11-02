@@ -18,6 +18,13 @@ async fn gh_status() -> Result<GhStatus, String> {
 }
 
 #[tauri::command]
+async fn gt_state(checkout: String) -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || tools::gt_state(&checkout))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 async fn github_request(
     github: State<'_, GitHub>,
     request: GithubRequest,
@@ -49,22 +56,26 @@ async fn db_batch(db: State<'_, Db>, statements: Vec<Statement>) -> Result<(), S
 fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
         gh_status,
+        gt_state,
         github_request,
         db_select,
         db_batch,
-        drive::drive_result
+        drive::drive_result,
+        drive::drive_close,
+        drive::drive_reopen
     ]
 }
 
 #[cfg(not(debug_assertions))]
 fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![gh_status, github_request, db_select, db_batch]
+    tauri::generate_handler![gh_status, gt_state, github_request, db_select, db_batch]
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
@@ -75,7 +86,24 @@ pub fn run() {
             drive::start(app.handle());
             Ok(())
         })
+        // Closing hides the window, so polling and notifications keep going.
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                let _ = window.hide();
+            }
+        })
         .invoke_handler(handlers())
-        .run(tauri::generate_context!())
-        .expect("error while running CodeComms");
+        .build(tauri::generate_context!())
+        .expect("error while building CodeComms")
+        .run(|_app, _event| {
+            // Clicking the dock icon brings the hidden window back.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = _event {
+                if let Some(window) = _app.get_webview_window("main") {
+                    let _ = window.show();
+                    let _ = window.set_focus();
+                }
+            }
+        });
 }

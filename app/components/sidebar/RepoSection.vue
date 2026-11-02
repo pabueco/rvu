@@ -6,6 +6,7 @@ const props = defineProps<{ section: SidebarRepo }>()
 const { removeRepo } = useWorkspace()
 const { isCollapsed, toggle } = useCollapsed()
 
+const branchesKey = computed(() => `branches:${props.section.repo}`)
 const groupKey = (role: PrRole) => `group:${props.section.repo}:${role}`
 const defaultCollapsed = (role: PrRole) => role === 'other'
 const visibleGroups = computed(() => props.section.groups.filter(g => g.count > 0))
@@ -66,6 +67,26 @@ const menu = computed(() => [[{
           <SidebarPrRow v-else :item="item.item" />
         </template>
       </div>
+    </div>
+
+    <div v-if="section.localBranches.length">
+      <SidebarCollapseHeader
+        :collapsed="isCollapsed(branchesKey, true)"
+        @toggle="toggle(branchesKey, true)"
+      >
+        <span class="text-xs text-muted">Local, no open PR</span>
+        <span class="text-xs text-dimmed tabular-nums">{{ section.localBranches.length }}</span>
+      </SidebarCollapseHeader>
+      <ul v-if="!isCollapsed(branchesKey, true)" class="ml-[11px] border-l border-default pl-2.5 space-y-0.5">
+        <li
+          v-for="branch in section.localBranches"
+          :key="branch"
+          class="truncate font-mono text-xs text-muted select-text"
+          :title="branch"
+        >
+          {{ branch }}
+        </li>
+      </ul>
     </div>
   </section>
 </template>

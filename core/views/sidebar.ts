@@ -23,6 +23,8 @@ export interface SidebarGroup {
 export interface SidebarRepo {
   repo: string
   groups: SidebarGroup[]
+  /** Branches `gt` knows about locally that have no open PR. */
+  localBranches: string[]
 }
 
 export interface SidebarInput {
@@ -31,13 +33,15 @@ export interface SidebarInput {
   viewer: Viewer
   /** Needs you count per PR. */
   needsYou?: (prKey: string) => number
+  /** From `gt`, when it's available. */
+  localBranches?: string[]
 }
 
 const newestNumber = (item: SidebarItem) =>
   item.kind === 'pr' ? item.item.pr.number : Math.max(...item.members.map(m => m.pr.number))
 
 /** One repo's left-pane section. Plain data, so layout changes don't touch sync. */
-export function buildSidebarRepo({ repo, snapshots, viewer, needsYou = () => 0 }: SidebarInput): SidebarRepo {
+export function buildSidebarRepo({ repo, snapshots, viewer, needsYou = () => 0, localBranches = [] }: SidebarInput): SidebarRepo {
   const open = snapshots.filter(s => s.pr.status === 'open')
   const byKey = new Map(open.map(s => [s.pr.key, s]))
   const roles = new Map(open.map(s => [s.pr.key, deriveRole(s, viewer)]))
@@ -76,8 +80,11 @@ export function buildSidebarRepo({ repo, snapshots, viewer, needsYou = () => 0 }
     })
   }
 
+  const openHeads = new Set(open.filter(s => !s.pr.isCrossRepository).map(s => s.pr.headRef))
+
   return {
     repo,
+    localBranches: localBranches.filter(branch => !openHeads.has(branch)),
     groups: ROLE_ORDER.map((role) => {
       const items = grouped.get(role)!.sort((a, b) => newestNumber(b) - newestNumber(a))
       return {

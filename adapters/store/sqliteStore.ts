@@ -52,6 +52,19 @@ export class SqliteStore implements Store {
     })))
   }
 
+  /**
+   * Forgets closed PRs nobody needs any more. Keeps those with a draft, so an
+   * unsent reply stays visible rather than vanishing.
+   */
+  async pruneClosed(before: string) {
+    await this.db.batch([{
+      sql: `DELETE FROM pr_snapshot
+            WHERE status = 'closed' AND updated_at < ?
+              AND pr_key NOT IN (SELECT pr_key FROM draft)`,
+      params: [before],
+    }])
+  }
+
   async getSyncMeta(repo: string): Promise<SyncMeta> {
     const [row] = await this.db.select('SELECT etag, last_full_at FROM sync_meta WHERE repo = ?', [repo])
     if (!row) return { etag: null, lastFullAt: 0 }
@@ -145,6 +158,20 @@ export class SqliteStore implements Store {
 
   async deleteDraft(threadKey: string) {
     await this.db.batch([{ sql: 'DELETE FROM draft WHERE thread_key = ?', params: [threadKey] }])
+  }
+
+  async loadNotified(): Promise<Record<string, string>> {
+    const rows = await this.db.select('SELECT thread_key, fingerprint FROM notified')
+    return Object.fromEntries(rows.map(r => [String(r.thread_key), String(r.fingerprint)]))
+  }
+
+  async recordNotified(entries: Record<string, string>) {
+    const statements = Object.entries(entries).map(([threadKey, fingerprint]) => ({
+      sql: `INSERT INTO notified (thread_key, fingerprint) VALUES (?, ?)
+            ON CONFLICT (thread_key) DO UPDATE SET fingerprint = excluded.fingerprint`,
+      params: [threadKey, fingerprint],
+    }))
+    if (statements.length) await this.db.batch(statements)
   }
 
   async getSetting<T>(key: string): Promise<T | null> {

@@ -29,7 +29,7 @@ Nearly everything is TypeScript. Rust is a thin capability layer: it resolves `g
 - Views and state rules change most, and they run under Vitest in Node with no compile step.
 - State derivation has to feed the UI anyway, so a Rust sync engine would mean two models or a heavy bridge.
 - The Tauri-free code runs in plain Node through a second `Transport`, which keeps end-to-end tests simple.
-- The token never enters the webview. PR comments are untrusted HTML rendered next to IPC, so `github_request` injects the token on the Rust side.
+- The token never enters the webview. PR comments are untrusted HTML rendered next to IPC, so `github_request` injects the token on the Rust side and only reaches api.github.com. Comments are sanitized anyway, and the CSP blocks inline script. The webview can run SQL, but the database holds nothing that isn't already visible in the app.
 - Cost: polling runs in the webview and depends on `backgroundThrottling: "disabled"` (macOS 14+). If that proves unreliable, a Rust ticker is a contained change.
 
 ## Core data structures
@@ -128,8 +128,10 @@ Prompts are derived. `pendingAfterPush` compares each queued draft's saved head 
 - **Restacks:** any head change prompts. If additions, deletions and changed-file counts are all unchanged, the prompt says "looks like a restack" and auto-send holds.
 - **Team review requests** place a PR in Reviewing but don't create an inbox item. Direct requests do. Mentions match `@login` only.
 - **Spec's open questions:** polling only, no checkout watching. Resolve is offered when `viewerCanResolve` is true. No virtualization unless measured to be needed.
-- **Window close** hides the window and the app keeps running. `Cmd+Q` quits.
+- **Window close** hides the window and the app keeps running. Clicking the dock icon brings it back, and `Cmd+Q` quits.
 - **First sync:** older messages start as read and don't notify.
 - **Inbox order:** "oldest first" uses the time of the message awaiting a reply.
-- **`gt`:** `gt state` JSON is read behind a validator and fails soft. It isn't documented. No "submit stack" in the MVP, because `gt submit` has no machine-readable output.
+- **`gt`:** adds a "Local, no open PR" list, read from `gt state`. Its JSON isn't documented, so it's read behind a validator and fails soft. **`gt` initializes any repo it runs in, writing into `.git`, even with `--no-interactive`**, so the app only runs it where `.graphite_repo_config` already exists. It runs at most every 5 minutes, and not at all without a checkout path. No "submit stack" in the MVP, because `gt submit` has no machine-readable output.
+- **Notifications** are a diff of derived state against a `notified` table of what was last announced. A repo's first sync records without notifying, and more than three at once become one summary.
+- **Closed PRs** stay cached for 30 days, longer if they hold a draft, so an unsent reply stays visible.
 - **Platform:** built and tested on macOS only.

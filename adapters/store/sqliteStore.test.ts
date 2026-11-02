@@ -194,6 +194,31 @@ describe('SqliteStore', () => {
     expect((await store.listDrafts()).map(d => d.threadKey)).toEqual(['A', 'B'])
   })
 
+  it('prunes old closed PRs, unless they have a draft', async () => {
+    const closed = (n: number, updatedAt: string) => {
+      const s = snapshot(n)
+      return { ...s, pr: { ...s.pr, status: 'closed' as const, updatedAt } }
+    }
+    await store.putSnapshots([
+      closed(1, '2026-01-01'),
+      closed(2, '2026-09-01'),
+      closed(3, '2026-01-01'),
+      { ...snapshot(4), pr: { ...snapshot(4).pr, updatedAt: '2026-01-01' } },
+    ])
+    await store.saveDraft(newDraft('T', 'o/r#3', 't'))
+
+    await store.pruneClosed('2026-06-01')
+
+    expect((await store.loadSnapshots()).map(s => s.pr.number).sort()).toEqual([2, 3, 4])
+  })
+
+  it('remembers what it has notified about', async () => {
+    await store.recordNotified({ A: 'm1', B: 'm2' })
+    await store.recordNotified({ A: 'm3' })
+    await store.recordNotified({})
+    expect(await store.loadNotified()).toEqual({ A: 'm3', B: 'm2' })
+  })
+
   it('round-trips settings', async () => {
     expect(await store.getSetting('x')).toBeNull()
     await store.setSetting('x', { a: 1 })

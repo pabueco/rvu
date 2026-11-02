@@ -42,6 +42,9 @@ export const MIGRATIONS: string[][] = [
       updated_at TEXT NOT NULL
     )`,
   ],
+  [
+    `CREATE TABLE notified (thread_key TEXT PRIMARY KEY, fingerprint TEXT NOT NULL)`,
+  ],
 ]
 
 /**

@@ -1,3 +1,7 @@
+<script setup lang="ts">
+useKeyboardShortcuts()
+</script>
+
 <template>
   <div class="h-full flex flex-col min-h-0">
     <PushPrompts />

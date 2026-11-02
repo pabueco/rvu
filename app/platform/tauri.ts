@@ -38,3 +38,8 @@ export async function openExternal(url: string) {
 export function copyText(text: string) {
   return writeText(text)
 }
+
+/** Raw `gt state` output, or null when Graphite isn't available for this checkout. */
+export function gtState(checkout: string): Promise<string | null> {
+  return invoke<string | null>('gt_state', { checkout })
+}

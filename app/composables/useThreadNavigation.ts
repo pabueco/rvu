@@ -1,0 +1,44 @@
+import type { ThreadView } from '@core/domain/threadView'
+import { nextNeedingYou, stepThread } from '@core/views/navigation'
+
+const focusRequest = ref(0)
+let lastIndex = 0
+
+export function useThreadNavigation() {
+  const { currentGroups, selectedThreadKey, openThread, select, threads } = useWorkspace()
+  const { isCollapsed } = useCollapsed()
+
+  /** What's on screen in the middle pane, in order. */
+  const visibleThreads = computed<ThreadView[]>(() => currentGroups.value.flatMap(group =>
+    group.label && isCollapsed(`threads:${group.key}`, group.collapsedByDefault ?? false) ? [] : group.threads))
+
+  function open(view: ThreadView | null) {
+    if (!view) return
+    lastIndex = visibleThreads.value.findIndex(t => t.thread.key === view.thread.key)
+    void openThread(view)
+  }
+
+  return {
+    visibleThreads,
+    focusRequest,
+    step(direction: 1 | -1) {
+      open(stepThread({
+        threads: visibleThreads.value,
+        currentKey: selectedThreadKey.value,
+        lastIndex,
+      }, direction))
+    },
+    /** In this list if it has one, otherwise from the inbox. */
+    nextNeedingYou() {
+      const here = nextNeedingYou(visibleThreads.value, selectedThreadKey.value)
+      if (here) return open(here)
+      const anywhere = nextNeedingYou(threads.value, selectedThreadKey.value)
+      if (!anywhere) return
+      select({ kind: 'folder', id: 'inbox' })
+      void nextTick(() => open(nextNeedingYou(visibleThreads.value, null)))
+    },
+    requestReplyFocus() {
+      focusRequest.value++
+    },
+  }
+}

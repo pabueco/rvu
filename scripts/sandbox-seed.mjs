@@ -2,9 +2,9 @@
 // Creates the private test repo and seeds it with PRs, a stack with a side
 // branch, and threads. Safe to rerun: it skips what already exists.
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 
 const REPO = 'pabueco/codecomms-sandbox'
 
@@ -39,6 +39,36 @@ try {
     git('push', '-u', 'origin', 'main')
   }
   git('fetch', 'origin')
+
+  // One account can't be "someone else", but a bot on a code thread counts as
+  // another person. This posts as github-actions[bot] on request.
+  git('checkout', '-B', 'main', 'origin/main')
+  const workflow = join(dir, '.github/workflows/bot-reply.yml')
+  if (!existsSync(workflow)) {
+    mkdirSync(dirname(workflow), { recursive: true })
+    writeFileSync(workflow, `name: bot-reply
+on:
+  workflow_dispatch:
+    inputs:
+      comment_id: { required: true }
+      pr: { required: true }
+      body: { required: true }
+permissions:
+  pull-requests: write
+jobs:
+  reply:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: \${{ github.token }}
+          BODY: \${{ inputs.body }}
+        run: gh api "repos/\${{ github.repository }}/pulls/\${{ inputs.pr }}/comments/\${{ inputs.comment_id }}/replies" -f body="$BODY"
+`)
+    git('add', '.')
+    git('commit', '-m', 'Add bot-reply workflow')
+    git('push', 'origin', 'main')
+    git('fetch', 'origin')
+  }
 
   const open = JSON.parse(gh('pr', 'list', '--repo', REPO, '--state', 'open', '--limit', '100', '--json', 'headRefName,number'))
   const ensurePr = (branch, base, title, file, line) => {

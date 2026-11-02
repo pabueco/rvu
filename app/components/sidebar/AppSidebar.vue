@@ -12,6 +12,8 @@ const folders = [
   { id: 'drafts', label: 'Drafts', icon: 'i-lucide-file-pen-line' },
 ] as const
 
+const settingsOpen = ref(false)
+
 const isCurrent = (id: string) => selection.value.kind === 'folder' && selection.value.id === id
 </script>
 
@@ -42,7 +44,20 @@ const isCurrent = (id: string) => selection.value.kind === 'folder' && selection
 
     <div class="p-2 space-y-1.5 border-t border-default">
       <SidebarAddRepo />
-      <SidebarSyncStatus />
+      <div class="flex items-center gap-1">
+        <div class="flex-1 min-w-0">
+          <SidebarSyncStatus />
+        </div>
+        <UButton
+          icon="i-lucide-settings"
+          size="xs"
+          variant="ghost"
+          color="neutral"
+          aria-label="Settings"
+          @click="settingsOpen = true"
+        />
+      </div>
+      <SidebarSettingsDialog v-model:open="settingsOpen" />
     </div>
   </nav>
 </template>

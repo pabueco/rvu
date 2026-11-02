@@ -2,8 +2,9 @@
 import { ghStatus, insideTauri, openExternal, type GhStatus } from '~/platform/tauri'
 
 const { phase, failure, start } = useWorkspace()
-// Loading it registers its startup work, which has to happen before `start`.
+// Loading these registers their startup work, which has to happen before `start`.
 useDrafts()
+useNotifications()
 
 const status = ref<GhStatus | null>(null)
 const checking = ref(false)

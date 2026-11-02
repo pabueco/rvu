@@ -85,6 +85,8 @@ onMounted(() => {
         keymap.of([
           { key: 'Mod-Enter', preventDefault: true, run: () => { emit('submit'); return true } },
           { key: 'Mod-Shift-Enter', preventDefault: true, run: () => { emit('submitAfterPush'); return true } },
+          // Leaves the editor, so the single-key shortcuts work again.
+          { key: 'Escape', run: (target) => { target.contentDOM.blur(); return true } },
           ...historyKeymap,
           ...defaultKeymap,
         ]),

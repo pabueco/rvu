@@ -112,6 +112,20 @@ describe('buildSidebarRepo', () => {
     expect(items[0]!.kind).toBe('pr')
   })
 
+  it('lists local branches that have no open PR', () => {
+    const repo = buildSidebarRepo({
+      repo: 'o/r',
+      snapshots: [snap(1, 'submitted', 'main')],
+      viewer,
+      localBranches: ['submitted', 'not-yet'],
+    })
+    expect(repo.localBranches).toEqual(['not-yet'])
+  })
+
+  it('has no local branches without gt', () => {
+    expect(buildSidebarRepo({ repo: 'o/r', snapshots: [], viewer }).localBranches).toEqual([])
+  })
+
   it('sorts newest first', () => {
     const repo = buildSidebarRepo({
       repo: 'o/r',

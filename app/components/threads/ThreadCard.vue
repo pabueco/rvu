@@ -8,6 +8,12 @@ const { selectedThreadKey, openThread } = useWorkspace()
 
 const selected = computed(() => selectedThreadKey.value === props.view.thread.key)
 
+// Keyboard navigation can land outside the visible part of the list.
+const element = ref<HTMLElement | null>(null)
+watch(selected, (isSelected) => {
+  if (isSelected) element.value?.scrollIntoView({ block: 'nearest' })
+})
+
 const where = computed(() => {
   const { thread } = props.view
   switch (thread.kind) {
@@ -41,6 +47,7 @@ const time = computed(() => {
 
 <template>
   <button
+    ref="element"
     type="button"
     class="relative w-full rounded-md border px-2.5 py-2 text-left transition-colors"
     :class="[
