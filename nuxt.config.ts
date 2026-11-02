@@ -1,0 +1,27 @@
+import { fileURLToPath } from 'node:url'
+
+export default defineNuxtConfig({
+  compatibilityDate: '2026-10-01',
+  ssr: false,
+  telemetry: false,
+  modules: ['@nuxt/ui'],
+  css: ['~/assets/css/main.css'],
+  // Everything has to work offline: no remote fonts, icons bundled at build time.
+  ui: { fonts: false },
+  icon: {
+    provider: 'none',
+    fallbackToApi: false,
+    clientBundle: { scan: true },
+  },
+  alias: {
+    '@core': fileURLToPath(new URL('./core', import.meta.url)),
+    '@adapters': fileURLToPath(new URL('./adapters', import.meta.url)),
+  },
+  devServer: { host: '127.0.0.1', port: 1420 },
+  ignore: ['**/src-tauri/**'],
+  vite: {
+    clearScreen: false,
+    envPrefix: ['VITE_', 'TAURI_'],
+    server: { strictPort: true },
+  },
+})

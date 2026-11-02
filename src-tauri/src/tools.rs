@@ -1,0 +1,165 @@
+//! Finds and runs the external CLIs.
+//!
+//! Apps launched from Finder inherit launchd's minimal PATH, not the user's
+//! shell PATH, so `gh` usually can't be found by name. We look in the usual
+//! install locations first, then ask the user's login shell.
+
+use serde::Serialize;
+use std::env;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::thread;
+use std::time::{Duration, Instant};
+
+const SHELL_LOOKUP_TIMEOUT: Duration = Duration::from_secs(5);
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GhStatus {
+    pub installed: bool,
+    pub version: Option<String>,
+    pub path: Option<String>,
+    pub logged_in: bool,
+    pub message: Option<String>,
+}
+
+fn known_dirs() -> Vec<PathBuf> {
+    let mut dirs: Vec<PathBuf> = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"]
+        .iter()
+        .map(PathBuf::from)
+        .collect();
+    if let Some(home) = env::var_os("HOME").map(PathBuf::from) {
+        for sub in [
+            ".local/bin",
+            ".local/share/mise/shims",
+            ".nix-profile/bin",
+            "bin",
+        ] {
+            dirs.push(home.join(sub));
+        }
+    }
+    dirs
+}
+
+/// PATH for child processes, so tools that shell out (`gt` needs `git`) work
+/// under a Finder launch too.
+fn child_path() -> String {
+    let inherited = env::var_os("PATH").unwrap_or_default();
+    let dirs = known_dirs()
+        .into_iter()
+        .chain(env::split_paths(&inherited));
+    env::join_paths(dirs)
+        .map(|p| p.to_string_lossy().into_owned())
+        .unwrap_or_default()
+}
+
+fn is_executable(path: &Path) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    path.metadata()
+        .map(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+        .unwrap_or(false)
+}
+
+/// Asks the login shell where a tool is. Shell startup files can hang or print
+/// noise, so this has a timeout and only trusts the last line of output.
+fn ask_login_shell(name: &str) -> Option<PathBuf> {
+    let shell = env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".into());
+    let mut child = Command::new(shell)
+        .args(["-l", "-c", &format!("command -v {name}")])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+
+    let started = Instant::now();
+    loop {
+        match child.try_wait().ok()? {
+            Some(_) => break,
+            None if started.elapsed() > SHELL_LOOKUP_TIMEOUT => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return None;
+            }
+            None => thread::sleep(Duration::from_millis(25)),
+        }
+    }
+
+    let output = child.wait_with_output().ok()?;
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let path = PathBuf::from(stdout.lines().last()?.trim());
+    is_executable(&path).then_some(path)
+}
+
+pub fn resolve(name: &str) -> Option<PathBuf> {
+    known_dirs()
+        .into_iter()
+        .map(|dir| dir.join(name))
+        .find(|path| is_executable(path))
+        .or_else(|| ask_login_shell(name))
+}
+
+pub fn command(path: &Path) -> Command {
+    let mut cmd = Command::new(path);
+    cmd.env("PATH", child_path()).stdin(Stdio::null());
+    cmd
+}
+
+pub fn gh_status() -> GhStatus {
+    let Some(path) = resolve("gh") else {
+        return GhStatus {
+            installed: false,
+            version: None,
+            path: None,
+            logged_in: false,
+            message: None,
+        };
+    };
+    let path_text = Some(path.display().to_string());
+
+    let version = match command(&path).arg("--version").output() {
+        Ok(out) if out.status.success() => String::from_utf8_lossy(&out.stdout)
+            .lines()
+            .next()
+            .map(str::to_owned),
+        Ok(out) => {
+            return GhStatus {
+                installed: false,
+                version: None,
+                path: path_text,
+                logged_in: false,
+                message: Some(String::from_utf8_lossy(&out.stderr).trim().to_owned()),
+            }
+        }
+        Err(e) => {
+            return GhStatus {
+                installed: false,
+                version: None,
+                path: path_text,
+                logged_in: false,
+                message: Some(e.to_string()),
+            }
+        }
+    };
+
+    let auth = command(&path)
+        .args(["auth", "status", "--hostname", "github.com"])
+        .output();
+    let (logged_in, message) = match auth {
+        Ok(out) if out.status.success() => (true, None),
+        Ok(out) => {
+            let stderr = String::from_utf8_lossy(&out.stderr).trim().to_owned();
+            let stdout = String::from_utf8_lossy(&out.stdout).trim().to_owned();
+            (false, Some(if stderr.is_empty() { stdout } else { stderr }))
+        }
+        Err(e) => (false, Some(e.to_string())),
+    };
+
+    GhStatus {
+        installed: true,
+        version,
+        path: path_text,
+        logged_in,
+        message,
+    }
+}

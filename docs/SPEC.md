@@ -1,0 +1,243 @@
+# PR Threads Desktop App: MVP Spec
+
+Nov 2, 2026 · @Pascal
+
+## Overview
+
+A small desktop app that turns GitHub PR conversations into a mail-client-style workspace, organized by threads and by whose turn it is to act.
+
+**Problem.** On GitHub, review conversations are organized around diffs, notifications arrive without their context, and with several (often stacked) PRs open there is no overview of which threads need a reply, which are waiting on someone else, and which are effectively done.
+
+**Goal.** Make PR communication more direct, transparent and convenient for one person working in a team across a few repos.
+
+**Core idea.** The unit of work is the *thread*, not the file or the PR. Every thread carries a derived state saying who needs to act next. The inbox, the grouping, the notifications and the overview all follow from that state.
+
+## Scope
+
+The MVP is a single-user desktop app covering all open PRs in a few manually added repos, with the full three-pane layout, replies, resolving and batched drafts.
+
+**User.** One developer working in a team. No shared or team views.
+
+**Repos.** Added manually by the user, typically one to three.
+
+**PRs.** All open PRs in those repos, not only the user's own. They are grouped by the user's role (see Concepts).
+
+**Hosts.** GitHub, with Graphite stacks supported. Auth comes from the installed `gh` CLI; the app has no login of its own.
+
+**In the MVP**
+
+- Three-pane, mail-client-style layout with smart folders
+- Threads grouped by derived state, with code context and pushes in between
+- Reply, resolve and unresolve from inside the app
+- Markdown editor with preview and @-mentions
+- Local drafts, sent now or after the next push
+- Desktop notifications when a thread moves into the inbox
+- Attachments handed off to the browser
+
+**Not in the MVP**
+
+- Per-PR and global timeline views
+- People view and board view
+- In-app file uploads
+- Team or shared features
+- Other hosts (GitLab, Bitbucket)
+
+## Concepts
+
+Four concepts drive the app: the user's role on a PR, the thread and its state, the stack, and the draft. The rules below are starting heuristics; expect to tune them during use.
+
+### PR roles
+
+Each open PR is placed in one group, first match wins:
+
+1. **Mine:** the user authored it.
+2. **Reviewing:** the user is a requested reviewer, or has submitted a review.
+3. **Involved:** the user commented, was mentioned, or is assigned.
+4. **Other open:** everything else in the repo, collapsed by default.
+
+A stack stays together: the whole stack sits in the highest-priority group of any of its PRs.
+
+### Threads
+
+A thread is any conversation the user can act on:
+
+- the PR's main conversation (issue comments)
+- each review thread on code, with its diff hunk
+- review summaries that contain text
+
+A PR with a pending review request for the user also appears in the inbox as a pseudo-thread ("Review requested").
+
+### Thread states
+
+| State | Meaning | Derived when |
+| --- | --- | --- |
+| Needs you | It's the user's turn | Someone else wrote after the user's last message, and the user is the PR author, a participant, or mentioned |
+| Waiting | The other side's turn | The user wrote the last message, or the user's draft for it was sent |
+| Addressed? | Probably fixed, not confirmed | The thread is outdated (code under it changed) and not resolved |
+| Resolved | Done | GitHub marks it resolved |
+| Quiet | No action expected | The user is neither author, participant nor mentioned |
+
+The user can override a thread's state manually (for example "mark as done" without resolving on GitHub); overrides are stored locally and cleared when a new message arrives.
+
+### Stacks
+
+A stack is a chain of PRs where each PR's base branch is the head branch of another open PR. Stacks are detected from base branches, so they work for Graphite, other stacking tools, manual stacks, and PRs by other people. When `gt` is available, it adds local information, such as branches not yet submitted.
+
+### Drafts
+
+A draft is a reply (or new top-level comment) stored locally until sent. Each draft has a target thread, a body, a send mode (now, or after the next push to that PR) and an optional "resolve when sent" flag. Drafts can contain a `{commit}` placeholder, filled in at send time with a link to the PR's newest commit.
+
+## UI
+
+The whole app is one window with three panes, modelled on a mail client; the inbox is a smart folder in it, not a separate screen.
+
+&#91;embedded content: main window · three panes, Inbox selected\]
+
+Selecting a smart folder lists threads across all PRs; selecting a PR lists only its threads, grouped by state. The right pane is the same either way.
+
+**Left pane: folders and PRs**
+
+- Smart folders at the top: Inbox, Waiting, Drafts, each with a count.
+- Below, one section per repo, with PRs grouped as Mine, Reviewing, Involved and Other open (collapsed).
+- Each stack renders as one collapsible group listing all its PRs flat, with a placeholder name (for example "Stack #2", later generated by a small LLM layer) and a PR count. Side branches in a stack may get a small indent.
+- Each PR shows a badge with its number of Needs you threads.
+
+**Middle pane: threads**
+
+- In a smart folder: threads from all PRs, each card showing PR number, file and line (or "main thread"), last author and a one-line preview.
+- In a PR: the main conversation pinned on top, then sections Needs you, Waiting, Addressed?, Quiet, and Resolved (collapsed, greyed out).
+- Unread threads are marked; opening a thread marks it read locally.
+
+**Right pane: thread detail**
+
+- Header with PR, file and line range; the diff hunk below it.
+- Comments in order, with pushes between them shown as inline markers.
+- The editor at the bottom with Send now, Send after push, and Resolve.
+
+Light and dark themes follow the system setting.
+
+## Features
+
+### Inbox and smart folders
+
+- **Inbox:** every thread in state Needs you, plus review requests, across all repos, oldest first.
+- **Waiting:** threads in state Waiting, so the user can see what to nudge.
+- **Drafts:** all unsent drafts grouped by PR, showing their send mode.
+- Clearing the inbox means replying, resolving, or marking a thread done locally.
+
+### Thread detail
+
+- Diff hunk with file path and line range, plus a marker when the thread is outdated.
+- All comments with author, relative time, and rendered markdown.
+- Pushes (new commits, force-pushes) that happened between comments, shown inline in the thread.
+- Actions: reply, resolve or unresolve, mark done locally, open on GitHub, open the file in the editor (e.g. a `vscode://` link when a local checkout path is configured).
+- Resolved threads render collapsed and greyed out.
+
+### Editor
+
+- CodeMirror 6 with markdown mode, as a source editor (no WYSIWYG).
+- Preview tab rendered via GitHub's markdown endpoint (`gh api markdown` with the repo as context), so it matches GitHub exactly.
+- @-mention autocomplete fed by the repo's mentionable users, cached per repo.
+- Suggestion blocks (```` ```suggestion ````) inserted from the diff hunk for review threads.
+
+### Drafts and send-after-push
+
+- **Send now** posts immediately.
+- **Save draft** stores locally; drafts survive app restarts.
+- **Send after next push** marks a draft as queued on its PR. When polling sees the PR's head commit change, the app shows "Push detected on #482, send 4 drafts?" with an option to send automatically in future.
+- On send, `{commit}` placeholders are filled with a link to the new head commit, drafts are posted one by one, and "resolve when sent" is applied.
+- Failures keep the draft and show the error; nothing is lost silently.
+- Drafts are not sent as a GitHub pending review, because that would add a "commented" review entry to the PR timeline on every batch.
+
+### Notifications
+
+- A desktop notification when a thread moves into Needs you, or a review is requested. Nothing else notifies.
+- Clicking it opens the app on that thread.
+- The app badge shows the inbox count.
+
+### Attachments
+
+The app does not upload files. When the user pastes or drops a file into the editor, the app offers "Continue on GitHub": it copies the draft text to the clipboard and opens the thread on github.com, where the user pastes the text and adds the file.
+
+### Keyboard
+
+- `j` / `k` move between threads, `n` jumps to the next thread that needs you.
+- `r` reply, `e` resolve, `d` mark done, `o` open on GitHub.
+- `Cmd/Ctrl+Enter` sends, `Cmd/Ctrl+Shift+Enter` saves as "send after next push".
+
+## Integrations
+
+The app requires `gh` (installed and logged in) and uses `gt` when present; it never asks for credentials itself.
+
+### GitHub via gh
+
+- On startup, check `gh --version` and `gh auth status`; show a clear setup screen if either fails.
+- Get the token once with `gh auth token` and call the GitHub GraphQL and REST APIs directly from the backend, rather than spawning a `gh` process per request. Fall back to `gh api` if that proves simpler.
+- Data needed, all available through GraphQL:
+  - open PRs per repo with author, base and head branch, head commit, review requests, reviews
+  - `reviewThreads` with `isResolved`, `isOutdated`, path, line range, and comments including `diffHunk`
+  - issue comments (main conversation)
+  - `timelineItems` for pushes and force-pushes between comments
+  - mentionable users per repo
+- Mutations: `addPullRequestReviewThreadReply`, `addComment`, `resolveReviewThread`, `unresolveReviewThread`.
+- Markdown preview: `POST /markdown` with `gfm` mode and the repo as context.
+
+### Graphite via gt
+
+- Optional. Detected with `gt --version`.
+- Stack structure comes from PR base branches, which works without `gt`.
+- `gt` adds: unsubmitted branches in a local stack, and actions such as submitting a stack from the app (MVP: optional, only if the CLI exposes machine-readable output; verify before relying on it).
+
+### Sync
+
+- Poll each repo on an interval (default 60 s, faster while the window is focused), using conditional requests where possible to stay within rate limits.
+- Refetch only PRs whose `updatedAt` changed.
+- Compare each PR's head commit with the cached value to detect pushes (triggers send-after-push drafts).
+- Cache everything locally so the app opens instantly and works read-only offline.
+- Store local-only state in the same local database: read markers, manual state overrides, drafts, settings.
+
+## Tech stack and architecture
+
+The stack is fixed; the internal architecture is left to the implementer, guided by the principles below.
+
+| Layer | Choice |
+| --- | --- |
+| Desktop shell | Tauri |
+| Frontend framework | Nuxt (SPA / static mode), Vue 3 |
+| Language | TypeScript |
+| UI components | Nuxt UI |
+| Editor | CodeMirror 6 |
+| External tools | `gh` (required), `gt` (optional) |
+
+**Principles**
+
+- **Separate the layers.** Fetching from GitHub, the local cache, the domain model (PRs, threads, states, stacks, drafts) and the views should not know each other's details.
+- **Derive, don't store.** Thread states, inbox membership and groupings are computed from cached raw data plus local overrides, so rules can change without migrations.
+- **Views are queries.** Smart folders, per-PR lists and future timelines should be definitions over the same model (filter, group, sort), so adding a view is cheap.
+- **Normalized events.** Comments, replies, pushes and reviews should be representable as one event type with a common shape, so timelines can be added later without reworking the model.
+- **Host-agnostic core.** Keep GitHub and Graphite specifics behind an adapter so the domain model doesn't depend on them.
+- **Testable logic.** State derivation, stack detection and draft sending should be pure, unit-tested functions.
+
+## Risks, open questions and later
+
+### Risks
+
+- **Thread-state accuracy.** If "Needs you" is wrong, the inbox loses trust. Mitigation: simple rules, manual overrides, and a quick way to see why a thread is in a state.
+- **Rate limits and freshness.** Polling many PRs can hit limits. Mitigation: refetch only changed PRs, back off when unfocused.
+- **gt output format.** Relying on human-readable `gt` output is fragile. Mitigation: base stacks on GitHub data; treat `gt` as optional.
+- **Push detection timing.** A push seen late delays queued drafts by one poll interval. Acceptable for the MVP.
+
+### Open questions
+
+- Should the app watch the local repo checkout to detect pushes immediately, instead of waiting for the next poll?
+- Should resolving be offered on threads the user didn't start? GitHub allows it for anyone with write access.
+- How should very large PRs (hundreds of threads) be paginated in the middle pane?
+
+### After the MVP
+
+- Per-PR timeline with all events, and a global timeline across PRs.
+- "Since last visit" view per PR.
+- Stack view showing review state per level and what blocks merging.
+- People view grouped by reviewer.
+- Board view with a column per thread state.
+- In-app file uploads if GitHub adds a public API for comment attachments.

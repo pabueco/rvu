@@ -1,0 +1,110 @@
+# CodeComms architecture
+
+CodeComms is a local desktop app for GitHub PR conversations. Every thread has a derived state saying whose turn it is, and the inbox, grouping and notifications follow from that state. `docs/SPEC.md` is the product spec.
+
+## Layers
+
+```
+ Vue UI (panes, editor)       renders view results, dispatches actions
+        │
+ app/composables              reactive glue: holds snapshots, runs views
+        │
+ core/                        pure TS, no I/O, no Vue, no GitHub types
+   domain/  state, roles, stacks, events, unread, transitions
+   views/   ViewDefinition + runView (filter, group, sort)
+   drafts/  send planning, placeholders, push classification
+   sync/    orchestrator, written against the two interfaces below
+        │ HostAdapter                │ Store
+ adapters/github, graphite    adapters/store (SQLite)
+        │ Transport                  │
+ src-tauri (Rust): token, HTTP, process spawning, SQLite plugin, OS integration
+```
+
+Dependencies only point downward. ESLint stops `core/` importing anything outside itself.
+
+## Rust or TypeScript
+
+Nearly everything is TypeScript. Rust is a thin capability layer: it resolves `gh` and `gt`, holds the token, proxies HTTP, and hosts the SQL, notification, opener and clipboard plugins.
+
+- Views and state rules change most, and they run under Vitest in Node with no compile step.
+- State derivation has to feed the UI anyway, so a Rust sync engine would mean two models or a heavy bridge.
+- The Tauri-free code runs in plain Node through a second `Transport`, which keeps end-to-end tests simple.
+- The token never enters the webview. PR comments are untrusted HTML rendered next to IPC, so `github_request` injects the token on the Rust side.
+- Cost: polling runs in the webview and depends on `backgroundThrottling: "disabled"` (macOS 14+). If that proves unreliable, a Rust ticker is a contained change.
+
+## Core data structures
+
+```ts
+PullSnapshot  = { pr: PullRequest; threads: ThreadRecord[]; events: ConvEvent[] }  // host-agnostic
+ConvEvent     = { id, kind: 'comment'|'review'|'push'|'force_push', prKey, threadKey?,
+                  at, atApprox?, actor: {login, kind:'user'|'bot'}, body?, bodyHtml?, url?, commit? }
+ThreadRecord  = { key, kind: 'main'|'code'|'review_summary', isResolved, isOutdated, path?, lineRange?,
+                  diffHunk?, can: {reply, resolve, unresolve}, url }
+ThreadView    = ThreadRecord + { state, reason, unread, lastEvent, pr }     // derived, never stored
+Draft         = { id, threadKey, body, mode: 'manual'|'after_push', resolveOnSend,
+                  queuedAtHeadOid?, status: 'held'|'queued'|'sending'|'failed',
+                  postedEventId?, error? }
+Stack         = { key, rootPrKey, members: {prKey, parentKey?, position, branchDepth}[] }  // derived from base branches
+ViewDefinition = { filter(t), groupBy?(t), sort(a, b) }   // Inbox, Waiting and PR view are plain data
+```
+
+Pushes carry no `threadKey` and are merged into a thread's view at read time, so a later timeline is only a new `ViewDefinition`.
+
+## State derivation
+
+`deriveState(thread, ctx) → {state, reason}`. The first match wins, and `reason` powers the "why is this here?" affordance.
+
+1. **Override**, if no message is newer than it. Clearing is derived, so nothing is deleted.
+2. **Resolved**, if GitHub says so.
+3. **Quiet**, if the user isn't the PR author, a thread participant or mentioned.
+4. **Outdated (newer message wins):** if the latest counted message is after the latest push, its author decides (others → Needs you, the user → Waiting). Otherwise → **Addressed?**.
+5. **Needs you**, if someone else wrote after the user's last message.
+6. **Waiting**, if the user wrote last, or a local sent-reply link exists.
+7. Otherwise **Quiet**.
+
+## Local persistence
+
+SQLite, in two tiers with different rules:
+
+- **Remote cache:** `pr_snapshot(repo, number, updated_at, head_oid, status, doc JSON)`, `mentionable`, `sync_meta` (ETags). JSON documents, disposable: a shape change wipes and refetches, so no migrations.
+- **Local-only state:** `repo`, `draft`, `read_marker`, `override`, `sent_link`, `notified`, `setting`. Relational, with real migrations, because it can't be refetched.
+
+`notified` is the one stored piece of derived-adjacent state. Without it, every restart would notify again.
+
+## Sync, per repo
+
+1. **Probe:** REST `pulls?state=open&sort=updated&direction=desc&per_page=100` with `If-None-Match`. A `304` means stop.
+2. **Diff:** pure `diffIndex(cached, listed)` gives new, changed and pushed PRs. A full page walk every 15 min catches old PRs that closed.
+3. **Fetch:** `nodes(ids:)` batches of up to 25, split in half on 502s, nested connections paginated. On first sync Mine and Reviewing go first.
+4. **Pushes:** REST `/activity` only for PRs whose head changed, because GraphQL has no timestamp for plain pushes (`Commit.pushedDate` is dead). Forks fall back to commit date, marked approximate.
+5. **Commit:** write in one transaction, re-derive, then diff states to produce notifications and push-triggered drafts.
+
+Intervals: 30 s focused, 60 s unfocused, with backoff on 5xx, secondary limits or low remaining budget. The app opens from cache and stays read-only offline.
+
+## How views get data
+
+Snapshots live in a `shallowRef` map. One `computed` derives all `ThreadView`s, and panes call `runView(definition, threads)`. Adding a view means adding a definition, with no store or schema change.
+
+## Key trade-offs
+
+| Choice | Benefit | Cost |
+|---|---|---|
+| JSON snapshots over normalized tables | Rules and views change with no migration | Everything loads into memory at startup |
+| Store `bodyHtml` | Offline rendering that matches GitHub exactly | Roughly doubles cache size; private image URLs can expire |
+| Plain composables, no Pinia | One derived model, less code | Revisit if the action surface grows |
+| REST probe + GraphQL detail | Idle polling costs no quota | Two API styles inside the adapter |
+
+## Decisions
+
+- **Stacks** are one collapsible group listing all their PRs flat, top of the stack first. Side branches get one small indent. The whole stack sits in the highest-priority role of any member. The placeholder name "Stack #2" comes from one `stackTitle(stack)` function, so an LLM layer can replace it later.
+- **Non-resolvable threads:** a reply to a review summary posts to the main conversation with a quote, and a local `sent_link` moves it to Waiting. `e` on a thread that can't be resolved offers "mark done".
+- **Bots:** bot review threads count as messages. Bot main-thread comments and bot review summaries don't. A setting lists extra ignored logins.
+- **Drafts** autosave as you type, which covers "Save draft".
+- **Restacks:** any head change prompts. If additions, deletions and changed-file counts are all unchanged, the prompt says "looks like a restack" and auto-send holds.
+- **Team review requests** place a PR in Reviewing but don't create an inbox item. Direct requests do. Mentions match `@login` only.
+- **Spec's open questions:** polling only, no checkout watching. Resolve is offered when `viewerCanResolve` is true. No virtualization unless measured to be needed.
+- **Window close** hides the window and the app keeps running. `Cmd+Q` quits.
+- **First sync:** older messages start as read and don't notify.
+- **Inbox order:** "oldest first" uses the time of the message awaiting a reply.
+- **`gt`:** `gt state` JSON is read behind a validator and fails soft. It isn't documented. No "submit stack" in the MVP, because `gt submit` has no machine-readable output.
+- **Platform:** built and tested on macOS only.
