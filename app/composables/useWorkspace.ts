@@ -1,6 +1,7 @@
 import { GitHubAdapter } from '@adapters/github/adapter'
 import { migrate } from '@adapters/store/migrations'
 import { SqliteStore } from '@adapters/store/sqliteStore'
+import type { MentionableUser } from '@core/actions/editing'
 import { overrideTime, replyTarget } from '@core/actions/reply'
 import { deriveThreadViews, emptyLocalState, type LocalState, type ThreadView } from '@core/domain/threadView'
 import type { PullSnapshot, Viewer } from '@core/domain/types'
@@ -332,6 +333,33 @@ async function clearOverride(view: ThreadView) {
   await store.setOverride(view.thread.key, null)
 }
 
+const MENTIONS_MAX_AGE_MS = 24 * 60 * 60_000
+const mentionables = shallowRef<Record<string, MentionableUser[]>>({})
+const mentionsInFlight = new Set<string>()
+
+/** Mentionable users per repo: from the cache at once, refreshed daily behind it. */
+async function loadMentionables(repo: string) {
+  if (mentionsInFlight.has(repo)) return
+  mentionsInFlight.add(repo)
+  try {
+    const key = `mentionable:${repo}`
+    const cached = await store.getSetting<{ at: number, users: MentionableUser[] }>(key)
+    if (cached) mentionables.value = { ...mentionables.value, [repo]: cached.users }
+    if (cached && Date.now() - cached.at < MENTIONS_MAX_AGE_MS) return
+    const users = await host.mentionableUsers(repo)
+    mentionables.value = { ...mentionables.value, [repo]: users }
+    await store.setSetting(key, { at: Date.now(), users })
+  }
+  catch {
+    // Without the list, typing an @login by hand still works.
+  }
+  finally {
+    mentionsInFlight.delete(repo)
+  }
+}
+
+const renderPreview = (repo: string, text: string) => host.renderMarkdown(repo, text)
+
 async function setCheckout(repo: string, path: string | null) {
   const next = { ...checkouts.value }
   if (path) next[repo] = path
@@ -364,6 +392,9 @@ export function useWorkspace() {
     select,
     openThread,
     sendReply,
+    mentionables,
+    loadMentionables,
+    renderPreview,
     setResolved,
     markDone,
     clearOverride,

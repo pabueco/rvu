@@ -79,3 +79,12 @@ export const RESOLVE_THREAD = `mutation($id: ID!) {
 export const UNRESOLVE_THREAD = `mutation($id: ID!) {
   unresolveReviewThread(input: { threadId: $id }) { thread { isResolved } }
 }`
+
+export const MENTIONABLE_USERS = `query($owner: String!, $name: String!, $after: String) {
+  repository(owner: $owner, name: $name) {
+    mentionableUsers(first: 100, after: $after) {
+      pageInfo { hasNextPage endCursor }
+      nodes { login name }
+    }
+  }
+}`

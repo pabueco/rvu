@@ -1,4 +1,5 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
+import { writeText } from '@tauri-apps/plugin-clipboard-manager'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import type { Transport } from '@adapters/github/transport'
 import type { Db } from '@adapters/store/db'
@@ -32,4 +33,8 @@ export const tauriDb: Db = {
 export async function openExternal(url: string) {
   if (!/^(https?|vscode):/.test(url)) return
   await openUrl(url)
+}
+
+export function copyText(text: string) {
+  return writeText(text)
 }

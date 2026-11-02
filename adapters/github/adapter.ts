@@ -1,3 +1,4 @@
+import type { MentionableUser } from '../../core/actions/editing'
 import type { PullSnapshot, PushActivity, Viewer } from '../../core/domain/types'
 import { HostError, type HostAdapter, type PullIndexPage, type PullThreadStates, type RateBudget, type RepoInfo } from '../../core/sync/interfaces'
 import {
@@ -5,7 +6,7 @@ import {
   type RawActivity, type RawConnection, type RawPull, type RawRestPull, type RawThread,
 } from './mapping'
 import {
-  ADD_COMMENT, MORE_COMMENTS, MORE_REVIEWS, MORE_THREAD_COMMENTS, MORE_THREADS, PULLS_BY_ID, REPLY_TO_THREAD,
+  ADD_COMMENT, MENTIONABLE_USERS, MORE_COMMENTS, MORE_REVIEWS, MORE_THREAD_COMMENTS, MORE_THREADS, PULLS_BY_ID, REPLY_TO_THREAD,
   RESOLVE_THREAD, THREAD_STATES_BY_ID, UNRESOLVE_THREAD,
 } from './queries'
 import type { Transport, TransportResponse } from './transport'
@@ -175,6 +176,37 @@ export class GitHubAdapter implements HostAdapter {
     }
     const data = await this.graphql<{ unresolveReviewThread: { thread: { isResolved: boolean } } }>(UNRESOLVE_THREAD, { id: threadId })
     return data.unresolveReviewThread.thread.isResolved
+  }
+
+  async renderMarkdown(repo: string, text: string): Promise<string> {
+    const res = await this.send({
+      method: 'POST',
+      path: '/markdown',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, mode: 'gfm', context: repo }),
+    })
+    if (res.status !== 200) throw errorFrom(res)
+    return res.body
+  }
+
+  async mentionableUsers(repo: string): Promise<MentionableUser[]> {
+    const [owner, name] = repo.split('/')
+    const users: MentionableUser[] = []
+    let after: string | null = null
+    do {
+      type Page = { repository: { mentionableUsers: {
+        pageInfo: { hasNextPage: boolean, endCursor: string | null }
+        nodes: ({ login: string, name: string | null } | null)[]
+      } } | null }
+      const data: Page = await this.graphql<Page>(MENTIONABLE_USERS, { owner, name, after })
+      const page = data.repository?.mentionableUsers
+      if (!page) break
+      for (const node of page.nodes) {
+        if (node) users.push({ login: node.login, name: node.name || null })
+      }
+      after = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null
+    } while (after)
+    return users
   }
 
   /** Reads any connection that didn't fit in the batch query, in place. */

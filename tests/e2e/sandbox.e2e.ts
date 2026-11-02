@@ -32,6 +32,18 @@ describe('sandbox', () => {
     adapter = new GitHubAdapter(transport)
   })
 
+  it('renders markdown the way GitHub does, with the repo as context', async () => {
+    const html = await adapter.renderMarkdown(SANDBOX, '**bold** #1 @pabueco')
+    expect(html).toContain('<strong>bold</strong>')
+    expect(html).toContain('/pull/1')
+    expect(html).toContain('user-mention')
+  })
+
+  it('lists mentionable users', async () => {
+    const users = await adapter.mentionableUsers(SANDBOX)
+    expect(users.map(u => u.login)).toContain('pabueco')
+  })
+
   it('finds the seeded stack from base branches, including the side branch', async () => {
     const page = await adapter.listOpenPulls(SANDBOX, 1, null)
     if (page.kind !== 'page') throw new Error('expected a page')

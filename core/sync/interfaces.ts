@@ -1,3 +1,4 @@
+import type { MentionableUser } from '../actions/editing'
 import type { StateOverride } from '../domain/threadState'
 import type { PullRequest, PullSnapshot, PushActivity, Viewer } from '../domain/types'
 import type { LocalState } from '../domain/threadView'
@@ -56,6 +57,9 @@ export interface HostAdapter {
   addComment(prNodeId: string, body: string): Promise<void>
   /** Returns the new resolved state. */
   setThreadResolved(threadId: string, resolved: boolean): Promise<boolean>
+  /** The host's own rendering, so a preview matches what gets posted. */
+  renderMarkdown(repo: string, text: string): Promise<string>
+  mentionableUsers(repo: string): Promise<MentionableUser[]>
   /** The lowest budget seen in recent responses, if any. */
   budget(): RateBudget | null
 }

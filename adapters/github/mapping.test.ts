@@ -327,6 +327,29 @@ describe('GitHubAdapter', () => {
     expect(requests).toHaveLength(3)
   })
 
+  it('renders markdown with the repo as context', async () => {
+    const { adapter, requests } = adapterWith(() => ({ body: '<p>hi</p>' }))
+    expect(await adapter.renderMarkdown('o/r', 'hi')).toBe('<p>hi</p>')
+    expect(requests[0]).toMatchObject({ method: 'POST', path: '/markdown' })
+    expect(JSON.parse(requests[0]!.body!)).toEqual({ text: 'hi', mode: 'gfm', context: 'o/r' })
+  })
+
+  it('reads every page of mentionable users, tolerating empty names', async () => {
+    let call = 0
+    const { adapter } = adapterWith(() => {
+      call++
+      const nodes = call === 1 ? [{ login: 'a', name: '' }] : [{ login: 'b', name: 'Bea' }, null]
+      return { body: JSON.stringify({ data: { repository: { mentionableUsers: {
+        pageInfo: { hasNextPage: call === 1, endCursor: 'c' },
+        nodes,
+      } } } }) }
+    })
+    expect(await adapter.mentionableUsers('o/r')).toEqual([
+      { login: 'a', name: null },
+      { login: 'b', name: 'Bea' },
+    ])
+  })
+
   it('tracks the lowest rate budget across APIs', async () => {
     const { adapter } = adapterWith(req => ({
       body: req.path === '/graphql' ? '{"data":{"nodes":[]}}' : '{"full_name":"o/r"}',

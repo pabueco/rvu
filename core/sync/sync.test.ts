@@ -191,6 +191,8 @@ class FakeHost implements HostAdapter {
     return this.threadStates.filter(s => ids.includes(s.nodeId))
   }
 
+  renderMarkdown = async () => ''
+  mentionableUsers = async () => []
   replyToThread = async () => {}
   addComment = async () => {}
   setThreadResolved = async (_id: string, resolved: boolean) => resolved

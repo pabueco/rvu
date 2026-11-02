@@ -20,6 +20,7 @@
           "url": "vscode://**"
         }
       ]
-    }
+    },
+    "clipboard-manager:allow-write-text"
   ]
 }

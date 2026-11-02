@@ -32,10 +32,13 @@ async function run(what: 'send' | 'resolve' | 'done', action: () => Promise<void
   }
 }
 
-const send = () => run('send', async () => {
-  await sendReply(props.view, body.value)
-  body.value = ''
-})
+const send = () => {
+  if (!canSend.value) return
+  return run('send', async () => {
+    await sendReply(props.view, body.value)
+    body.value = ''
+  })
+}
 const toggleResolved = () => run('resolve', () => setResolved(props.view, !props.view.thread.isResolved))
 const toggleDone = () => run('done', () => props.view.overridden ? clearOverride(props.view) : markDone(props.view))
 </script>
@@ -43,15 +46,7 @@ const toggleDone = () => run('done', () => props.view.overridden ? clearOverride
 <template>
   <footer class="border-t border-default p-3 space-y-2">
     <template v-if="canReply">
-      <UTextarea
-        v-model="body"
-        class="w-full"
-        :rows="3"
-        autoresize
-        :maxrows="12"
-        placeholder="Write a reply…"
-        aria-label="Reply"
-      />
+      <EditorReplyEditor ref="editor" v-model="body" :view="view" @submit="send" />
       <p v-if="replyHint" class="text-xs text-muted">
         {{ replyHint }}
       </p>
