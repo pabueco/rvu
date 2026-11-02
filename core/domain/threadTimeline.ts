@@ -1,0 +1,78 @@
+import { isMessage, type StatePolicy } from './threadState'
+import type { ConvEvent, PullSnapshot, ThreadRecord } from './types'
+
+export type TimelineItem =
+  | { kind: 'message', key: string, event: ConvEvent, counted: boolean }
+  | {
+    kind: 'pushes'
+    key: string
+    count: number
+    forced: number
+    at: string
+    approx: boolean
+    actor: string | null
+    commit: string | null
+  }
+
+const isPush = (e: ConvEvent) => e.kind === 'push' || e.kind === 'force_push'
+
+/**
+ * A thread's comments in order, with the pushes between them. Consecutive
+ * pushes collapse into one marker, because restacking a stack can force-push a
+ * PR many times between two comments. Pushes before the first comment are left
+ * out: they don't belong to this conversation. Everything else is shown,
+ * including bot comments, with `counted` saying whether it affected the state.
+ */
+export function buildThreadTimeline(s: PullSnapshot, thread: ThreadRecord, policy?: StatePolicy): TimelineItem[] {
+  const own = s.events.filter(e => e.threadKey === thread.key)
+  if (!own.length) return []
+  const start = own.reduce((min, e) => (e.at < min ? e.at : min), own[0]!.at)
+
+  const merged = [...own, ...s.events.filter(e => isPush(e) && e.at > start)]
+    .sort((a, b) => a.at.localeCompare(b.at))
+
+  const items: TimelineItem[] = []
+  for (const event of merged) {
+    if (!isPush(event)) {
+      items.push({ kind: 'message', key: event.id, event, counted: isMessage(event, thread, policy) })
+      continue
+    }
+    const previous = items.at(-1)
+    if (previous?.kind === 'pushes') {
+      previous.count++
+      if (event.kind === 'force_push') previous.forced++
+      previous.at = event.at
+      previous.approx ||= event.atApprox ?? false
+      previous.actor = event.actor?.login ?? previous.actor
+      previous.commit = event.commit ?? previous.commit
+    }
+    else {
+      items.push({
+        kind: 'pushes',
+        key: `pushes:${event.id}`,
+        count: 1,
+        forced: event.kind === 'force_push' ? 1 : 0,
+        at: event.at,
+        approx: event.atApprox ?? false,
+        actor: event.actor?.login ?? null,
+        commit: event.commit ?? null,
+      })
+    }
+  }
+  return items
+}
+
+/**
+ * Plain pushes reach us as commits, and one push can carry several, so these
+ * are counted as commits. Force-pushes each are one event.
+ */
+export function pushLabel(item: Extract<TimelineItem, { kind: 'pushes' }>): string {
+  const short = item.commit?.slice(0, 7)
+  const commits = item.count - item.forced
+  const parts: string[] = []
+  if (item.forced) parts.push(item.forced === 1 ? 'force-pushed' : `force-pushed ${item.forced} times`)
+  if (commits) parts.push(commits === 1 ? 'pushed' : `pushed ${commits} commits`)
+  const label = parts.join(' and ')
+  if (!short) return label
+  return item.count === 1 ? `${label} ${short}` : `${label}, now at ${short}`
+}

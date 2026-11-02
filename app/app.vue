@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ghStatus, insideTauri, type GhStatus } from '~/platform/tauri'
+import { ghStatus, insideTauri, openExternal, type GhStatus } from '~/platform/tauri'
 
 const { phase, failure, start } = useWorkspace()
 
@@ -24,7 +24,17 @@ async function check() {
   }
 }
 
+// Rendered comments are full of links, and following one inside the app would
+// replace the app with a web page. Every link goes to the system browser.
+function onDocumentClick(event: MouseEvent) {
+  const link = (event.target as Element | null)?.closest?.('a[href]')
+  if (!link) return
+  event.preventDefault()
+  void openExternal((link as HTMLAnchorElement).href)
+}
+
 onMounted(() => {
+  document.addEventListener('click', onDocumentClick)
   if (insideTauri()) void check()
   else error.value = 'CodeComms needs the desktop shell. Start it with `pnpm dev`.'
 })

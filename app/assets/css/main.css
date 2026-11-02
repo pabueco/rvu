@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "@nuxt/ui";
+@import "github-markdown-css/github-markdown.css";
 
 @source "../../../core";
 
@@ -15,4 +16,25 @@ html, body, #__nuxt {
   user-select: none;
   -webkit-user-select: none;
   cursor: default;
+}
+
+.markdown-body {
+  background: transparent;
+  color: var(--ui-text);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.markdown-body img {
+  background: transparent;
+}
+/* Tailwind's reset removes list markers, and the GitHub stylesheet assumes them. */
+.markdown-body ul {
+  list-style: disc;
+}
+.markdown-body ol {
+  list-style: decimal;
+}
+.markdown-body .contains-task-list {
+  list-style: none;
 }

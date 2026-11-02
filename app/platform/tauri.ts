@@ -1,4 +1,5 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
+import { openUrl } from '@tauri-apps/plugin-opener'
 import type { Transport } from '@adapters/github/transport'
 import type { Db } from '@adapters/store/db'
 
@@ -25,4 +26,10 @@ export const tauriDb: Db = {
   batch: statements => invoke('db_batch', {
     statements: statements.map(s => ({ sql: s.sql, params: s.params ?? [] })),
   }),
+}
+
+/** Opens web and editor links outside the app. Nothing else may open. */
+export async function openExternal(url: string) {
+  if (!/^(https?|vscode):/.test(url)) return
+  await openUrl(url)
 }

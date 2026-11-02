@@ -11,6 +11,7 @@ import { inboxView, needsYouByPr, prView, runView, waitingView, type ViewDefinit
 import { tauriDb, tauriTransport } from '~/platform/tauri'
 
 const VIEWER_SETTING = 'viewer'
+const CHECKOUTS_SETTING = 'checkouts'
 const REFOCUS_SYNC_AFTER_MS = 10_000
 
 export interface RepoSyncState {
@@ -31,6 +32,7 @@ const repos = ref<string[]>([])
 const snapshots = shallowRef(new Map<string, PullSnapshot>())
 const syncStates = ref<Record<string, RepoSyncState>>({})
 const local = shallowRef<LocalState>(emptyLocalState())
+const checkouts = shallowRef<Record<string, string>>({})
 
 export type Selection =
   | { kind: 'folder', id: 'inbox' | 'waiting' | 'drafts' }
@@ -144,6 +146,7 @@ async function start() {
     })
 
     local.value = await store.loadLocalState()
+    checkouts.value = await store.getSetting<Record<string, string>>(CHECKOUTS_SETTING) ?? {}
     publish(await engine.load())
     repos.value = await store.listRepos()
     phase.value = 'ready'
@@ -275,6 +278,14 @@ async function openThread(view: ThreadView) {
   await store.markRead(view.thread.key, readThrough)
 }
 
+async function setCheckout(repo: string, path: string | null) {
+  const next = { ...checkouts.value }
+  if (path) next[repo] = path
+  else delete next[repo]
+  checkouts.value = next
+  await store.setSetting(CHECKOUTS_SETTING, next)
+}
+
 export function useWorkspace() {
   return {
     phase,
@@ -291,6 +302,8 @@ export function useWorkspace() {
     currentView,
     currentGroups,
     folderCounts,
+    checkouts,
+    setCheckout,
     start,
     addRepo,
     removeRepo,

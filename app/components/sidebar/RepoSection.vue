@@ -10,7 +10,13 @@ const groupKey = (role: PrRole) => `group:${props.section.repo}:${role}`
 const defaultCollapsed = (role: PrRole) => role === 'other'
 const visibleGroups = computed(() => props.section.groups.filter(g => g.count > 0))
 
+const checkoutOpen = ref(false)
+
 const menu = computed(() => [[{
+  label: 'Set local checkout…',
+  icon: 'i-lucide-folder-code',
+  onSelect: () => { checkoutOpen.value = true },
+}, {
   label: 'Remove repo',
   icon: 'i-lucide-trash-2',
   onSelect: () => void removeRepo(props.section.repo),
@@ -34,6 +40,8 @@ const menu = computed(() => [[{
         />
       </UDropdownMenu>
     </div>
+
+    <SidebarCheckoutDialog v-model:open="checkoutOpen" :repo="section.repo" />
 
     <p v-if="!visibleGroups.length" class="px-1 text-xs text-dimmed">
       No open PRs yet.
