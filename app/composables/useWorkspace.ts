@@ -124,10 +124,7 @@ async function syncRepo(repo: string) {
     failures.set(repo, (failures.get(repo) ?? 0) + 1)
     state.offline = e instanceof HostError && e.kind === 'network'
     state.error = e instanceof Error ? e.message : String(e)
-    if (e instanceof HostError && e.kind === 'auth') {
-      phase.value = 'auth_failed'
-      failure.value = e.message
-    }
+    if (e instanceof HostError && e.kind === 'auth') authFailed(e.message)
   }
   finally {
     state.syncing = false
@@ -144,19 +141,24 @@ function onFocusChange(isFocused: boolean) {
   }
 }
 
+function authFailed(message: string) {
+  phase.value = 'auth_failed'
+  failure.value = message
+}
+
+/** Who's using the app. A saved answer lets it open at once, even offline. */
 async function loadViewer(): Promise<Viewer> {
   const cached = await store.getSetting<Viewer>(VIEWER_SETTING)
-  try {
-    const fresh = await host.viewer()
+  const refresh = host.viewer().then(async (fresh) => {
     await store.setSetting(VIEWER_SETTING, fresh)
     return fresh
-  }
-  catch (e) {
-    if (e instanceof HostError && e.kind === 'auth') throw e
-    // Offline is fine as long as we've been online once.
-    if (cached) return cached
-    throw e
-  }
+  })
+  if (!cached) return refresh
+
+  refresh.catch((e) => {
+    if (e instanceof HostError && e.kind === 'auth') authFailed(e.message)
+  })
+  return cached
 }
 
 const readyCallbacks: (() => Promise<void>)[] = []

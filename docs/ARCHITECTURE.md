@@ -10,21 +10,22 @@ CodeComms is a local desktop app for GitHub PR conversations. Every thread has a
  app/composables              reactive glue: holds snapshots, runs views
         │
  core/                        pure TS, no I/O, no Vue, no GitHub types
-   domain/  state, roles, stacks, events, unread, transitions
-   views/   ViewDefinition + runView (filter, group, sort)
-   drafts/  send planning, placeholders, push classification
+   domain/  state, roles, stacks, thread views, timeline, notifications
+   views/   ViewDefinition + runView, sidebar, keyboard navigation
+   actions/ where a reply goes, mention ranking, suggestion blocks
+   drafts/  send planning and running, placeholders, push prompts
    sync/    orchestrator, written against the two interfaces below
         │ HostAdapter                │ Store
  adapters/github, graphite    adapters/store (SQLite)
         │ Transport                  │
- src-tauri (Rust): token, HTTP, process spawning, SQLite plugin, OS integration
+ src-tauri (Rust): token, HTTP, process spawning, SQLite, OS integration
 ```
 
 Dependencies only point downward. ESLint stops `core/` importing anything outside itself.
 
 ## Rust or TypeScript
 
-Nearly everything is TypeScript. Rust is a thin capability layer: it resolves `gh` and `gt`, holds the token, proxies HTTP, and hosts the SQL, notification, opener and clipboard plugins.
+Nearly everything is TypeScript. Rust is a thin capability layer: it resolves `gh` and `gt`, holds the token, proxies HTTP, serves SQLite, and hosts the notification, opener and clipboard plugins.
 
 - Views and state rules change most, and they run under Vitest in Node with no compile step.
 - State derivation has to feed the UI anyway, so a Rust sync engine would mean two models or a heavy bridge.
@@ -36,16 +37,16 @@ Nearly everything is TypeScript. Rust is a thin capability layer: it resolves `g
 
 ```ts
 PullSnapshot  = { pr: PullRequest; threads: ThreadRecord[]; events: ConvEvent[] }  // host-agnostic
-ConvEvent     = { id, kind: 'comment'|'review'|'push'|'force_push', prKey, threadKey?,
-                  at, atApprox?, actor: {login, kind:'user'|'bot'}, body?, bodyHtml?, url?, commit? }
-ThreadRecord  = { key, kind: 'main'|'code'|'review_summary', isResolved, isOutdated, path?, lineRange?,
-                  diffHunk?, can: {reply, resolve, unresolve}, url }
-ThreadView    = ThreadRecord + { state, reason, unread, lastEvent, pr }     // derived, never stored
-Draft         = { id, threadKey, body, mode: 'manual'|'after_push', resolveOnSend,
-                  queuedAtHeadOid?, status: 'held'|'queued'|'sending'|'failed',
-                  postedEventId?, error? }
-Stack         = { key, rootPrKey, members: {prKey, parentKey?, position, branchDepth}[] }  // derived from base branches
-ViewDefinition = { filter(t), groupBy?(t), sort(a, b) }   // Inbox, Waiting and PR view are plain data
+ConvEvent     = { id, kind: 'description'|'comment'|'review'|'push'|'force_push', prKey, threadKey?, at, atApprox?,
+                  actor: {login, kind:'user'|'bot'}, body?, bodyHtml?, url?, commit?, reviewState?, minimized? }
+ThreadRecord  = { key, prKey, kind: 'main'|'code'|'review_summary'|'review_request', remoteId?, isResolved,
+                  isOutdated, path?, lineRange?, diffHunk?, can: {reply, resolve, unresolve}, url }
+ThreadView    = { thread, pr, state, reason, awaitingSince, messages, lastMessage, unread, overridden }  // derived, never stored
+Draft         = { threadKey, prKey, body, mode: 'manual'|'after_push', resolveOnSend,
+                  status: 'held'|'queued'|'sending'|'failed',
+                  queuedAtHead?, queuedAtStats?, sendingAt?, postedAt?, error?, createdAt, updatedAt }
+Stack         = { key, repo, rootPrKey, ordinal, members: {prKey, parentKey?, position, branchDepth}[] }  // derived from base branches
+ViewDefinition = { id, title, filter(t), sort(a, b), group?(threads) }   // Inbox, Waiting and PR view are plain data
 ```
 
 Pushes carry no `threadKey` and are merged into a thread's view at read time, so a later timeline is only a new `ViewDefinition`.
@@ -76,10 +77,10 @@ What counts as a message was tuned against a real repo, and all of it is checked
 
 SQLite through a small `rusqlite` layer, not `tauri-plugin-sql`: that plugin uses a connection pool, so a `BEGIN` from the webview isn't guaranteed to stay on one connection, and sync needs atomic writes. `db_batch` runs a list of statements in one real transaction. Two tiers with different rules:
 
-- **Remote cache:** `pr_snapshot(repo, number, updated_at, head_oid, status, doc JSON)`, `mentionable`, `sync_meta` (ETags). JSON documents, disposable: a shape change wipes and refetches, so no migrations.
-- **Local-only state:** `repo`, `draft`, `read_marker`, `override`, `sent_link`, `notified`, `setting`. Relational, with real migrations, because it can't be refetched.
+- **Remote cache:** `pr_snapshot(repo, number, updated_at, head_oid, status, doc JSON)`, `sync_meta` (ETags). JSON documents, disposable: a shape change wipes and refetches, so no migrations.
+- **Local-only state:** `repo`, `draft`, `read_marker`, `state_override`, `sent_link`, `notified`, `setting`. Relational, with real migrations, because it can't be refetched.
 
-`notified` is the one stored piece of derived-adjacent state. Without it, every restart would notify again.
+Mentionable users are cached in `setting` per repo and refreshed daily. `notified` is the one stored piece of derived-adjacent state. Without it, every restart would notify again.
 
 ## Sync, per repo
 
