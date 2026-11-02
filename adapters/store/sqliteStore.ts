@@ -1,8 +1,11 @@
 import type { StateOverride, ThreadState } from '../../core/domain/threadState'
 import type { LocalState } from '../../core/domain/threadView'
+import type { Draft, DraftMode, DraftStatus, PrStats } from '../../core/drafts/drafts'
 import type { PullSnapshot } from '../../core/domain/types'
 import type { Store, SyncMeta } from '../../core/sync/interfaces'
-import type { Db } from './db'
+import type { Db, SqlValue } from './db'
+
+const text = (v: SqlValue | undefined) => (v === null || v === undefined ? null : String(v))
 
 export class SqliteStore implements Store {
   constructor(
@@ -105,6 +108,43 @@ export class SqliteStore implements Store {
             ON CONFLICT (thread_key) DO UPDATE SET at = excluded.at`,
       params: [threadKey, at],
     }])
+  }
+
+  async listDrafts(): Promise<Draft[]> {
+    const rows = await this.db.select('SELECT * FROM draft ORDER BY created_at')
+    return rows.map(r => ({
+      threadKey: String(r.thread_key),
+      prKey: String(r.pr_key),
+      body: String(r.body),
+      mode: String(r.mode) as DraftMode,
+      resolveOnSend: Number(r.resolve_on_send) === 1,
+      status: String(r.status) as DraftStatus,
+      queuedAtHead: text(r.queued_at_head),
+      queuedAtStats: r.queued_at_stats ? JSON.parse(String(r.queued_at_stats)) as PrStats : null,
+      sendingAt: text(r.sending_at),
+      postedAt: text(r.posted_at),
+      error: text(r.error),
+      createdAt: String(r.created_at),
+      updatedAt: String(r.updated_at),
+    }))
+  }
+
+  async saveDraft(d: Draft) {
+    await this.db.batch([{
+      sql: `INSERT OR REPLACE INTO draft (
+              thread_key, pr_key, body, mode, resolve_on_send, status, queued_at_head,
+              queued_at_stats, sending_at, posted_at, error, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      params: [
+        d.threadKey, d.prKey, d.body, d.mode, d.resolveOnSend ? 1 : 0, d.status, d.queuedAtHead,
+        d.queuedAtStats ? JSON.stringify(d.queuedAtStats) : null, d.sendingAt, d.postedAt, d.error,
+        d.createdAt, d.updatedAt,
+      ],
+    }])
+  }
+
+  async deleteDraft(threadKey: string) {
+    await this.db.batch([{ sql: 'DELETE FROM draft WHERE thread_key = ?', params: [threadKey] }])
   }
 
   async getSetting<T>(key: string): Promise<T | null> {

@@ -163,6 +163,9 @@ class MemoryStore implements Store {
   markRead = async () => {}
   setOverride = async () => {}
   addSentLink = async () => {}
+  listDrafts = async () => []
+  saveDraft = async () => {}
+  deleteDraft = async () => {}
 }
 
 class FakeHost implements HostAdapter {

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { suggestionBlock } from '@core/actions/editing'
 import type { ThreadView } from '@core/domain/threadView'
-import { HostError } from '@core/sync/interfaces'
 import { sanitizeHtml } from '~/platform/sanitize'
 import { copyText, openExternal } from '~/platform/tauri'
 
@@ -48,9 +47,7 @@ async function showPreview() {
     preview.value = { source, html: sanitizeHtml(html) }
   }
   catch (e) {
-    previewError.value = e instanceof HostError && e.kind === 'network'
-      ? 'The preview comes from GitHub, and GitHub can’t be reached right now.'
-      : e instanceof Error ? e.message : String(e)
+    previewError.value = e instanceof Error ? e.message : String(e)
   }
   finally {
     previewLoading.value = false

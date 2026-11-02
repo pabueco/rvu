@@ -104,6 +104,12 @@ Snapshots live in a `shallowRef` map. One `computed` derives all `ThreadView`s, 
 - `pnpm test:e2e`: real GitHub. Writes go only to `pabueco/codecomms-sandbox` (`pnpm sandbox:seed`), guarded by `tests/e2e/guard.ts`. `CODECOMMS_E2E_REPO=owner/name` adds read-only checks on a real repo.
 - `scripts/drive.sh`: runs JS in a debug build, because Tauri has no WebDriver on macOS. The driver is behind `cfg(debug_assertions)` and isn't in release builds.
 
+## Drafts
+
+There's one draft per thread, autosaved as you type. `planSend` is pure, and `sendDraft` saves progress before and after each step that can't be undone: `sending` before the post, `postedAt` right after it. A retry skips what's done, so a failed resolve can't post twice. A draft found in `sending` at startup means the app died partway. `reconcileInterrupted` looks for the comment on GitHub and never resends: if it isn't there, the draft becomes `failed` for the person to check.
+
+Prompts are derived. `pendingAfterPush` compares each queued draft's saved head with the PR's head, so a push made while the app was closed still prompts. Force-pushes vastly outnumber real changes in a Graphite repo, so a new head with the same diff size counts as a restack: the prompt says so and auto-send holds.
+
 ## Key trade-offs
 
 | Choice | Benefit | Cost |

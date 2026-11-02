@@ -1,31 +1,55 @@
 <script setup lang="ts">
 import type { ThreadView } from '@core/domain/threadView'
-import { HostError } from '@core/sync/interfaces'
 
 const props = defineProps<{ view: ThreadView }>()
-const { sendReply, setResolved, markDone, clearOverride } = useWorkspace()
+const { setResolved, markDone, clearOverride } = useWorkspace()
+const {
+  drafts, updateText, flushText, sendThreadDraft, queueThreadDraft, unqueueThreadDraft, setResolveOnSend, discard,
+} = useDrafts()
 
-const body = ref('')
-const busy = ref<'send' | 'resolve' | 'done' | null>(null)
-const error = ref<string | null>(null)
+const key = computed(() => props.view.thread.key)
+const draft = computed(() => drafts.value.get(key.value) ?? null)
+
+// The box is rebuilt per thread, so this picks up the saved draft.
+const body = ref(draft.value?.body ?? '')
+const busy = ref<'send' | 'queue' | 'resolve' | 'done' | null>(null)
+const actionError = ref<string | null>(null)
+const editor = ref<{ focus(): void } | null>(null)
 
 const canReply = computed(() =>
   props.view.thread.can.reply && props.view.thread.kind !== 'review_request')
-const canSend = computed(() => body.value.trim().length > 0 && !busy.value)
+const hasText = computed(() => body.value.trim().length > 0)
+const isQueued = computed(() => draft.value?.status === 'queued')
+const canSend = computed(() => hasText.value && !busy.value)
+const resolvable = computed(() => props.view.thread.can.resolve && !props.view.thread.isResolved)
+const error = computed(() => actionError.value ?? draft.value?.error ?? null)
 const replyHint = computed(() =>
   props.view.thread.kind === 'review_summary' ? 'Posts to the main conversation, quoting this review.' : null)
 
-async function run(what: 'send' | 'resolve' | 'done', action: () => Promise<void>) {
+// A send that finished elsewhere, like the push prompt, empties the editor here too.
+watch(draft, (current, previous) => {
+  if (!current && previous) body.value = ''
+  else if (current && current.body !== body.value && !pendingEdit.value) body.value = current.body
+})
+
+const pendingEdit = ref(false)
+watch(body, (value) => {
+  if (value === (draft.value?.body ?? '')) return
+  pendingEdit.value = true
+  updateText(props.view, value)
+  setTimeout(() => { pendingEdit.value = false }, 500)
+})
+
+onBeforeUnmount(() => void flushText(key.value))
+
+async function run(what: NonNullable<typeof busy.value>, action: () => Promise<void>) {
   busy.value = what
-  error.value = null
+  actionError.value = null
   try {
     await action()
   }
   catch (e) {
-    // Whatever was typed stays in the box, so nothing is lost.
-    error.value = e instanceof HostError && e.kind === 'network'
-      ? 'Couldn’t reach GitHub, so nothing was changed. Try again when you’re back online.'
-      : e instanceof Error ? e.message : String(e)
+    actionError.value = e instanceof Error ? e.message : String(e)
   }
   finally {
     busy.value = null
@@ -35,20 +59,40 @@ async function run(what: 'send' | 'resolve' | 'done', action: () => Promise<void
 const send = () => {
   if (!canSend.value) return
   return run('send', async () => {
-    await sendReply(props.view, body.value)
-    body.value = ''
+    await sendThreadDraft(props.view)
   })
 }
+
+const queue = () => {
+  if (!canSend.value) return
+  return run('queue', () => queueThreadDraft(props.view))
+}
+
 const toggleResolved = () => run('resolve', () => setResolved(props.view, !props.view.thread.isResolved))
 const toggleDone = () => run('done', () => props.view.overridden ? clearOverride(props.view) : markDone(props.view))
+
+defineExpose({ focus: () => editor.value?.focus() })
 </script>
 
 <template>
   <footer class="border-t border-default p-3 space-y-2">
     <template v-if="canReply">
-      <EditorReplyEditor ref="editor" v-model="body" :view="view" @submit="send" />
+      <EditorReplyEditor
+        ref="editor"
+        v-model="body"
+        :view="view"
+        @submit="send"
+        @submit-after-push="queue"
+      />
       <p v-if="replyHint" class="text-xs text-muted">
         {{ replyHint }}
+      </p>
+      <p v-if="isQueued" class="flex items-center gap-1.5 text-xs text-primary" role="status">
+        <UIcon name="i-lucide-clock" class="size-3.5" />
+        Sends after the next push to #{{ view.pr.number }}.
+        <button type="button" class="underline hover:text-default" @click="unqueueThreadDraft(view)">
+          Don’t wait
+        </button>
       </p>
     </template>
 
@@ -56,16 +100,43 @@ const toggleDone = () => run('done', () => props.view.overridden ? clearOverride
       {{ error }}
     </p>
 
-    <div class="flex items-center gap-2">
-      <UButton
-        v-if="canReply"
-        label="Send now"
-        size="sm"
-        :loading="busy === 'send'"
-        :disabled="!canSend"
-        @click="send"
-      />
+    <div class="flex flex-wrap items-center gap-2">
+      <template v-if="canReply">
+        <UButton
+          label="Send now"
+          size="sm"
+          title="Send now (⌘↵)"
+          :loading="busy === 'send'"
+          :disabled="!canSend"
+          @click="send"
+        />
+        <UButton
+          v-if="!isQueued"
+          label="Send after push"
+          size="sm"
+          variant="soft"
+          title="Send after the next push (⌘⇧↵). Use {commit} to link the new commit."
+          :loading="busy === 'queue'"
+          :disabled="!canSend"
+          @click="queue"
+        />
+        <UCheckbox
+          v-if="resolvable"
+          :model-value="draft?.resolveOnSend ?? false"
+          label="Resolve when sent"
+          size="sm"
+          @update:model-value="setResolveOnSend(view, $event === true)"
+        />
+      </template>
       <span class="flex-1" />
+      <UButton
+        v-if="draft && canReply"
+        label="Discard"
+        size="sm"
+        variant="ghost"
+        color="neutral"
+        @click="discard(key)"
+      />
       <UButton
         v-if="view.thread.can.resolve || view.thread.can.unresolve"
         :label="view.thread.isResolved ? 'Unresolve' : 'Resolve'"

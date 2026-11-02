@@ -1,0 +1,158 @@
+import { replyTarget, type ReplyTarget } from '../actions/reply'
+import { needsDetail, type PullRequest, type PullSnapshot, type Viewer } from '../domain/types'
+
+export type DraftMode = 'manual' | 'after_push'
+export type DraftStatus = 'held' | 'queued' | 'sending' | 'failed'
+export type PrStats = NonNullable<PullRequest['stats']>
+
+/** One per thread, keyed by the thread. A new top-level comment is a draft on the main thread. */
+export interface Draft {
+  threadKey: string
+  prKey: string
+  body: string
+  mode: DraftMode
+  resolveOnSend: boolean
+  status: DraftStatus
+  /** Head commit when queued, so the next push is any other commit. */
+  queuedAtHead: string | null
+  /** Diff size when queued, to tell a restack from new code. */
+  queuedAtStats: PrStats | null
+  /** When sending began, to find its comment if the app dies partway. */
+  sendingAt: string | null
+  /** Set the moment the comment is posted, so a retry can't post it twice. */
+  postedAt: string | null
+  error: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export function newDraft(threadKey: string, prKey: string, now: string): Draft {
+  return {
+    threadKey,
+    prKey,
+    body: '',
+    mode: 'manual',
+    resolveOnSend: false,
+    status: 'held',
+    queuedAtHead: null,
+    queuedAtStats: null,
+    sendingAt: null,
+    postedAt: null,
+    error: null,
+    createdAt: now,
+    updatedAt: now,
+  }
+}
+
+export function queueForPush(draft: Draft, pr: PullRequest, now: string): Draft {
+  return {
+    ...draft,
+    mode: 'after_push',
+    status: 'queued',
+    queuedAtHead: pr.headOid,
+    queuedAtStats: pr.stats,
+    error: null,
+    updatedAt: now,
+  }
+}
+
+export function holdDraft(draft: Draft, now: string): Draft {
+  return { ...draft, mode: 'manual', status: 'held', queuedAtHead: null, queuedAtStats: null, error: null, updatedAt: now }
+}
+
+/** Fills `{commit}` with a link to the PR's newest commit. */
+export function fillPlaceholders(body: string, pr: Pick<PullRequest, 'url' | 'headOid'>): string {
+  return body.replaceAll('{commit}', `${pr.url}/commits/${pr.headOid}`)
+}
+
+export type SendPlan =
+  | { ok: true, target: ReplyTarget | null, resolveThreadId: string | null }
+  | { ok: false, error: string }
+
+/** What sending a draft involves. Skips the post if an earlier attempt got that far. */
+export function planSend(draft: Draft, snapshot: PullSnapshot | undefined): SendPlan {
+  if (!snapshot) return { ok: false, error: 'This PR is no longer available.' }
+  const thread = snapshot.threads.find(t => t.key === draft.threadKey)
+  if (!thread) return { ok: false, error: 'This thread is no longer available.' }
+
+  let target: ReplyTarget | null = null
+  if (!draft.postedAt) {
+    if (!draft.body.trim()) return { ok: false, error: 'This draft is empty.' }
+    const messages = snapshot.events
+      .filter(e => e.threadKey === thread.key)
+      .sort((a, b) => a.at.localeCompare(b.at))
+    target = replyTarget(thread, snapshot.pr.nodeId, fillPlaceholders(draft.body, snapshot.pr), messages.at(-1) ?? null)
+    if (!target) return { ok: false, error: 'This thread can’t be replied to.' }
+  }
+
+  const resolveThreadId = draft.resolveOnSend && thread.can.resolve && !thread.isResolved ? thread.remoteId : null
+  return { ok: true, target, resolveThreadId }
+}
+
+export interface PushPrompt {
+  prKey: string
+  pr: PullRequest
+  /** Oldest first, the order they get posted. */
+  drafts: Draft[]
+  /** Nothing in the diff changed, so this is probably a restack, not the fix. */
+  looksLikeRestack: boolean
+}
+
+function sameStats(a: PrStats | null, b: PrStats | null): boolean {
+  if (!a || !b) return false
+  return a.additions === b.additions && a.deletions === b.deletions && a.changedFiles === b.changedFiles
+}
+
+/**
+ * Queued drafts whose PR has a new head. Derived from data that's already saved,
+ * so a push that happened while the app was closed is still noticed. Waits for
+ * the detail fetch, because the diff stats only arrive with it.
+ */
+export function pendingAfterPush(drafts: Iterable<Draft>, snapshots: Map<string, PullSnapshot>): PushPrompt[] {
+  const byPr = new Map<string, Draft[]>()
+  for (const draft of drafts) {
+    if (draft.status !== 'queued') continue
+    const list = byPr.get(draft.prKey)
+    if (list) list.push(draft)
+    else byPr.set(draft.prKey, [draft])
+  }
+
+  const prompts: PushPrompt[] = []
+  for (const [prKey, list] of byPr) {
+    const snapshot = snapshots.get(prKey)
+    if (!snapshot || snapshot.pr.status !== 'open' || needsDetail(snapshot)) continue
+    const moved = list.filter(d => d.queuedAtHead !== snapshot.pr.headOid)
+    if (!moved.length) continue
+    prompts.push({
+      prKey,
+      pr: snapshot.pr,
+      drafts: [...moved].sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+      looksLikeRestack: moved.every(d => sameStats(d.queuedAtStats, snapshot.pr.stats)),
+    })
+  }
+  return prompts
+}
+
+export type Reconciled =
+  | { kind: 'posted', at: string }
+  | { kind: 'not_found' }
+
+/**
+ * For a draft left in `sending`, because the app died partway through. Looks for
+ * the viewer's comment with this text since sending began. Never resends: the
+ * worst case is the person looks and sends again, not a duplicate comment.
+ */
+export function reconcileInterrupted(draft: Draft, snapshot: PullSnapshot, viewer: Viewer): Reconciled {
+  if (draft.postedAt) return { kind: 'posted', at: draft.postedAt }
+  const body = fillPlaceholders(draft.body, snapshot.pr).trim()
+  const thread = snapshot.threads.find(t => t.key === draft.threadKey)
+  // A review summary's reply lives in the main conversation.
+  const where = thread?.kind === 'review_summary' ? `${snapshot.pr.key}:main` : draft.threadKey
+  const found = snapshot.events.find(e =>
+    e.threadKey === where
+    && e.kind === 'comment'
+    && e.actor?.login.toLowerCase() === viewer.login.toLowerCase()
+    && (!draft.sendingAt || e.at >= draft.sendingAt.slice(0, 19))
+    && (e.body ?? '').trim().endsWith(body))
+  return found ? { kind: 'posted', at: found.at } : { kind: 'not_found' }
+}

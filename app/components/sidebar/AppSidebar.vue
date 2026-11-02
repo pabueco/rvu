@@ -1,5 +1,10 @@
 <script setup lang="ts">
 const { sidebar, repos, selection, select, folderCounts } = useWorkspace()
+const { drafts } = useDrafts()
+const counts = computed(() => ({
+  ...folderCounts.value,
+  drafts: [...drafts.value.values()].filter(d => d.body.trim()).length,
+}))
 
 const folders = [
   { id: 'inbox', label: 'Inbox', icon: 'i-lucide-inbox' },
@@ -24,7 +29,7 @@ const isCurrent = (id: string) => selection.value.kind === 'folder' && selection
       >
         <UIcon :name="folder.icon" class="size-4 text-muted" />
         <span class="flex-1 text-left">{{ folder.label }}</span>
-        <span v-if="folderCounts[folder.id]" class="text-xs text-muted tabular-nums">{{ folderCounts[folder.id] }}</span>
+        <span v-if="counts[folder.id]" class="text-xs text-muted tabular-nums">{{ counts[folder.id] }}</span>
       </button>
     </div>
 

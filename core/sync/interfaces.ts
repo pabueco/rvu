@@ -1,4 +1,5 @@
 import type { MentionableUser } from '../actions/editing'
+import type { Draft } from '../drafts/drafts'
 import type { StateOverride } from '../domain/threadState'
 import type { PullRequest, PullSnapshot, PushActivity, Viewer } from '../domain/types'
 import type { LocalState } from '../domain/threadView'
@@ -83,4 +84,7 @@ export interface Store {
   markRead(threadKey: string, readThrough: string): Promise<void>
   setOverride(threadKey: string, override: StateOverride | null): Promise<void>
   addSentLink(threadKey: string, at: string): Promise<void>
+  listDrafts(): Promise<Draft[]>
+  saveDraft(draft: Draft): Promise<void>
+  deleteDraft(threadKey: string): Promise<void>
 }

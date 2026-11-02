@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { previewOf, shortAgo } from '@core/domain/preview'
 import type { ThreadView } from '@core/domain/threadView'
+import type { DraftStatus } from '@core/drafts/drafts'
 
-const props = defineProps<{ view: ThreadView, showPr: boolean, now: number, dimmed?: boolean }>()
+const props = defineProps<{ view: ThreadView, showPr: boolean, now: number, dimmed?: boolean, draft?: DraftStatus }>()
 const { selectedThreadKey, openThread } = useWorkspace()
 
 const selected = computed(() => selectedThreadKey.value === props.view.thread.key)
@@ -61,6 +62,13 @@ const time = computed(() => {
         <template v-if="showPr">#{{ view.pr.number }} · </template>{{ where }} · {{ who }}
       </span>
       <span class="flex-1" />
+      <UIcon
+        v-if="draft"
+        :name="draft === 'queued' ? 'i-lucide-clock' : draft === 'failed' ? 'i-lucide-triangle-alert' : 'i-lucide-pencil'"
+        class="size-3 shrink-0"
+        :class="draft === 'failed' ? 'text-error' : 'text-primary'"
+        :aria-label="draft === 'queued' ? 'Queued until next push' : draft === 'failed' ? 'Draft failed to send' : 'Has a draft'"
+      />
       <UIcon v-if="view.thread.isOutdated" name="i-lucide-history" class="size-3 shrink-0 text-dimmed" aria-label="Outdated" />
       <span class="shrink-0 text-dimmed tabular-nums">{{ time }}</span>
     </span>

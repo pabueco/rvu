@@ -1,0 +1,208 @@
+import {
+  holdDraft, newDraft, pendingAfterPush, queueForPush, reconcileInterrupted, type Draft, type PushPrompt,
+} from '@core/drafts/drafts'
+import { sendDraft } from '@core/drafts/runner'
+import type { ThreadView } from '@core/domain/threadView'
+import { services, whenReady } from './useWorkspace'
+
+const AUTO_SEND_SETTING = 'autoSendAfterPush'
+const SAVE_DELAY_MS = 400
+
+const drafts = shallowRef(new Map<string, Draft>())
+const autoSend = ref(false)
+const sendingPrs = ref<Record<string, boolean>>({})
+const dismissing = new Set<string>()
+
+const nowIso = () => new Date().toISOString()
+
+function apply(draft: Draft | null, threadKey: string) {
+  const next = new Map(drafts.value)
+  if (draft) next.set(threadKey, draft)
+  else next.delete(threadKey)
+  drafts.value = next
+}
+
+async function persist(draft: Draft) {
+  apply(draft, draft.threadKey)
+  await services().store.saveDraft(draft)
+}
+
+async function remove(threadKey: string) {
+  apply(null, threadKey)
+  await services().store.deleteDraft(threadKey)
+}
+
+const timers = new Map<string, ReturnType<typeof setTimeout>>()
+const pendingText = new Map<string, { view: ThreadView, body: string }>()
+
+/** Writes what's been typed. An emptied editor deletes a plain draft. */
+async function flushText(threadKey: string) {
+  clearTimeout(timers.get(threadKey))
+  timers.delete(threadKey)
+  const pending = pendingText.get(threadKey)
+  if (!pending) return
+  pendingText.delete(threadKey)
+
+  const existing = drafts.value.get(threadKey)
+  if (!pending.body.trim() && !existing?.resolveOnSend && existing?.status !== 'queued') {
+    if (existing) await remove(threadKey)
+    return
+  }
+  const base = existing ?? newDraft(threadKey, pending.view.pr.key, nowIso())
+  if (base.body === pending.body) return
+  await persist({ ...base, body: pending.body, updatedAt: nowIso() })
+}
+
+/** Autosaves as you type, so a draft survives a crash or a restart. */
+function updateText(view: ThreadView, body: string) {
+  const key = view.thread.key
+  pendingText.set(key, { view, body })
+  clearTimeout(timers.get(key))
+  timers.set(key, setTimeout(() => void flushText(key), SAVE_DELAY_MS))
+}
+
+async function ensureDraft(view: ThreadView): Promise<Draft> {
+  await flushText(view.thread.key)
+  return drafts.value.get(view.thread.key) ?? newDraft(view.thread.key, view.pr.key, nowIso())
+}
+
+/** Sends now. Failure stays on the draft, so nothing is lost silently. */
+async function send(draft: Draft): Promise<boolean> {
+  const { host, engine } = services()
+  const { linkReply, snapshots } = useWorkspace()
+  const result = await sendDraft(draft, snapshots.value.get(draft.prKey), {
+    host,
+    saveDraft: persist,
+    removeDraft: remove,
+    linkReply,
+    now: nowIso,
+  })
+  if (!result.ok) return false
+  // A failed refresh only delays what the next poll will bring anyway.
+  await engine.refresh(draft.prKey).catch(() => null)
+  return true
+}
+
+async function sendThreadDraft(view: ThreadView): Promise<boolean> {
+  return send(await ensureDraft(view))
+}
+
+async function queueThreadDraft(view: ThreadView) {
+  const draft = await ensureDraft(view)
+  await persist(queueForPush(draft, view.pr, nowIso()))
+}
+
+async function unqueueThreadDraft(view: ThreadView) {
+  const draft = await ensureDraft(view)
+  await persist(holdDraft(draft, nowIso()))
+}
+
+async function setResolveOnSend(view: ThreadView, resolveOnSend: boolean) {
+  const draft = await ensureDraft(view)
+  await persist({ ...draft, resolveOnSend, updatedAt: nowIso() })
+}
+
+async function discard(threadKey: string) {
+  clearTimeout(timers.get(threadKey))
+  timers.delete(threadKey)
+  pendingText.delete(threadKey)
+  await remove(threadKey)
+}
+
+const prompts = computed<PushPrompt[]>(() => {
+  const { snapshots } = useWorkspace()
+  return pendingAfterPush(drafts.value.values(), snapshots.value)
+})
+
+/** Posts a PR's queued drafts one at a time. Stops being "queued" as each one goes. */
+async function sendPrompt(prompt: PushPrompt) {
+  if (sendingPrs.value[prompt.prKey]) return
+  sendingPrs.value[prompt.prKey] = true
+  try {
+    for (const draft of prompt.drafts) await send(draft)
+  }
+  finally {
+    delete sendingPrs.value[prompt.prKey]
+  }
+}
+
+/** "Not now": they stay queued, for the push after this one. */
+async function dismissPrompt(prompt: PushPrompt) {
+  if (dismissing.has(prompt.prKey)) return
+  dismissing.add(prompt.prKey)
+  try {
+    for (const draft of prompt.drafts) await persist(queueForPush(draft, prompt.pr, nowIso()))
+  }
+  finally {
+    dismissing.delete(prompt.prKey)
+  }
+}
+
+async function setAutoSend(value: boolean) {
+  autoSend.value = value
+  await services().store.setSetting(AUTO_SEND_SETTING, value)
+}
+
+/** A draft left in `sending` means the app died partway. See what really happened. */
+async function recoverInterrupted(draft: Draft) {
+  const { engine } = services()
+  const { viewer } = useWorkspace()
+  const snapshot = await engine.refresh(draft.prKey).catch(() => null)
+  if (!snapshot) {
+    await persist({
+      ...draft,
+      status: 'failed',
+      error: 'The app closed while sending this, and GitHub can’t be reached to check. Look on GitHub before sending again.',
+    })
+    return
+  }
+  const result = reconcileInterrupted(draft, snapshot, viewer.value!)
+  if (result.kind === 'posted') {
+    // The comment made it. Finish what's left, which can't repeat the post.
+    await send({ ...draft, postedAt: result.at })
+    return
+  }
+  await persist({
+    ...draft,
+    status: 'failed',
+    error: 'The app closed while sending this, and it doesn’t look like it was posted. Check, then send again.',
+  })
+}
+
+whenReady(async () => {
+  const { store } = services()
+  const list = await store.listDrafts()
+  drafts.value = new Map(list.map(d => [d.threadKey, d]))
+  autoSend.value = await store.getSetting<boolean>(AUTO_SEND_SETTING) ?? false
+  for (const draft of list) {
+    if (draft.status === 'sending') void recoverInterrupted(draft)
+  }
+})
+
+// Restacks wait for the person even with auto-send on: the fix may not be in yet.
+watch(prompts, (list) => {
+  if (!autoSend.value) return
+  for (const prompt of list) {
+    if (!prompt.looksLikeRestack) void sendPrompt(prompt)
+  }
+})
+
+export function useDrafts() {
+  return {
+    drafts,
+    prompts,
+    autoSend,
+    sendingPrs,
+    updateText,
+    flushText,
+    sendThreadDraft,
+    queueThreadDraft,
+    unqueueThreadDraft,
+    setResolveOnSend,
+    discard,
+    send,
+    sendPrompt,
+    dismissPrompt,
+    setAutoSend,
+  }
+}

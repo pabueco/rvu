@@ -1,5 +1,6 @@
 <script setup lang="ts">
 const { currentView, currentGroups, selection, repos } = useWorkspace()
+const { drafts } = useDrafts()
 const { isCollapsed, toggle } = useCollapsed()
 
 const now = ref(Date.now())
@@ -8,7 +9,10 @@ onMounted(() => { timer = setInterval(() => { now.value = Date.now() }, 60_000) 
 onUnmounted(() => clearInterval(timer))
 
 const isFolder = computed(() => selection.value.kind === 'folder')
-const isEmpty = computed(() => currentGroups.value.every(g => g.threads.length === 0))
+const inDrafts = computed(() => selection.value.kind === 'folder' && selection.value.id === 'drafts')
+const isEmpty = computed(() => inDrafts.value
+  ? ![...drafts.value.values()].some(d => d.body.trim())
+  : currentGroups.value.every(g => g.threads.length === 0))
 const groupKey = (key: string) => `threads:${key}`
 
 const emptyMessage = computed(() => {
@@ -33,6 +37,8 @@ const emptyMessage = computed(() => {
         {{ emptyMessage }}
       </p>
 
+      <ThreadsDraftsList v-if="inDrafts" />
+
       <template v-for="group in currentGroups" :key="group.key">
         <div v-if="group.threads.length" class="space-y-0.5">
           <SidebarCollapseHeader
@@ -51,6 +57,7 @@ const emptyMessage = computed(() => {
               :show-pr="isFolder"
               :now="now"
               :dimmed="group.dimmed"
+              :draft="drafts.get(view.thread.key)?.status"
             />
           </template>
         </div>

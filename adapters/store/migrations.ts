@@ -25,6 +25,23 @@ export const MIGRATIONS: string[][] = [
     `CREATE TABLE state_override (thread_key TEXT PRIMARY KEY, state TEXT NOT NULL, at TEXT NOT NULL)`,
     `CREATE TABLE sent_link (thread_key TEXT PRIMARY KEY, at TEXT NOT NULL)`,
   ],
+  [
+    `CREATE TABLE draft (
+      thread_key TEXT PRIMARY KEY,
+      pr_key TEXT NOT NULL,
+      body TEXT NOT NULL,
+      mode TEXT NOT NULL,
+      resolve_on_send INTEGER NOT NULL,
+      status TEXT NOT NULL,
+      queued_at_head TEXT,
+      queued_at_stats TEXT,
+      sending_at TEXT,
+      posted_at TEXT,
+      error TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`,
+  ],
 ]
 
 /**

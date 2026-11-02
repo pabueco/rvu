@@ -1,0 +1,302 @@
+import { describe, expect, it, vi } from 'vitest'
+import type { ConvEvent, PullRequest, PullSnapshot, ThreadRecord, Viewer } from '../domain/types'
+import { HostError } from '../sync/interfaces'
+import {
+  fillPlaceholders, holdDraft, newDraft, pendingAfterPush, planSend, queueForPush, reconcileInterrupted, type Draft,
+} from './drafts'
+import { sendDraft, type SendDeps } from './runner'
+
+const viewer: Viewer = { login: 'me', teams: [] }
+const stats = { additions: 1, deletions: 2, changedFiles: 3 }
+
+function pr(extra: Partial<PullRequest> = {}): PullRequest {
+  return {
+    key: 'o/r#1',
+    nodeId: 'PR',
+    repo: 'o/r',
+    number: 1,
+    title: '',
+    url: 'https://github.com/o/r/pull/1',
+    author: null,
+    isDraft: false,
+    isCrossRepository: false,
+    baseRef: 'main',
+    headRef: 'x',
+    headOid: 'head1',
+    createdAt: '',
+    updatedAt: 'u',
+    assignees: [],
+    reviewRequests: [],
+    status: 'open',
+    stats,
+    ...extra,
+  }
+}
+
+function thread(extra: Partial<ThreadRecord> = {}): ThreadRecord {
+  return {
+    key: 'T',
+    prKey: 'o/r#1',
+    kind: 'code',
+    remoteId: 'RT',
+    isResolved: false,
+    isOutdated: false,
+    path: null,
+    lineRange: null,
+    diffHunk: null,
+    can: { reply: true, resolve: true, unresolve: false },
+    url: '',
+    ...extra,
+  }
+}
+
+function snap(p = pr(), threads = [thread()], events: ConvEvent[] = []): PullSnapshot {
+  return { pr: p, threads, events, detailUpdatedAt: p.updatedAt, pushActivity: [], pushActivityHead: null }
+}
+
+const draft = (extra: Partial<Draft> = {}): Draft => ({ ...newDraft('T', 'o/r#1', '2026-01-01T00:00:00Z'), body: 'hello', ...extra })
+
+describe('fillPlaceholders', () => {
+  it('replaces every {commit} with a link to the newest commit', () => {
+    expect(fillPlaceholders('Done in {commit}, see {commit}', pr())).toBe(
+      'Done in https://github.com/o/r/pull/1/commits/head1, see https://github.com/o/r/pull/1/commits/head1',
+    )
+  })
+
+  it('leaves other text alone', () => {
+    expect(fillPlaceholders('no placeholder {other}', pr())).toBe('no placeholder {other}')
+  })
+})
+
+describe('queueing', () => {
+  it('remembers the head and diff size at queue time', () => {
+    const q = queueForPush(draft({ error: 'old' }), pr(), 't')
+    expect(q).toMatchObject({ mode: 'after_push', status: 'queued', queuedAtHead: 'head1', queuedAtStats: stats, error: null })
+  })
+
+  it('holding forgets them', () => {
+    expect(holdDraft(queueForPush(draft(), pr(), 't'), 't2')).toMatchObject({
+      mode: 'manual', status: 'held', queuedAtHead: null, queuedAtStats: null,
+    })
+  })
+})
+
+describe('planSend', () => {
+  it('plans a thread reply with placeholders filled', () => {
+    expect(planSend(draft({ body: 'in {commit}' }), snap())).toEqual({
+      ok: true,
+      target: { kind: 'thread', threadId: 'RT', body: 'in https://github.com/o/r/pull/1/commits/head1' },
+      resolveThreadId: null,
+    })
+  })
+
+  it('adds the resolve step when asked and allowed', () => {
+    const plan = planSend(draft({ resolveOnSend: true }), snap())
+    expect(plan).toMatchObject({ ok: true, resolveThreadId: 'RT' })
+  })
+
+  it('skips resolving when not allowed or already done', () => {
+    const noPermission = thread({ can: { reply: true, resolve: false, unresolve: false } })
+    expect(planSend(draft({ resolveOnSend: true }), snap(pr(), [noPermission]))).toMatchObject({ resolveThreadId: null })
+    expect(planSend(draft({ resolveOnSend: true }), snap(pr(), [thread({ isResolved: true })]))).toMatchObject({ resolveThreadId: null })
+  })
+
+  it('never plans a second post once one succeeded', () => {
+    const plan = planSend(draft({ postedAt: 't', resolveOnSend: true }), snap())
+    expect(plan).toEqual({ ok: true, target: null, resolveThreadId: 'RT' })
+  })
+
+  it('quotes a review summary, using the newest message', () => {
+    const t = thread({ kind: 'review_summary' })
+    const review: ConvEvent = { id: 'r', kind: 'review', prKey: 'o/r#1', threadKey: 'T', at: 't', actor: { login: 'anna', kind: 'user' }, body: 'nit' }
+    expect(planSend(draft(), snap(pr(), [t], [review]))).toMatchObject({
+      ok: true,
+      target: { kind: 'comment', body: '@anna wrote:\n> nit\n\nhello', linkTo: 'T' },
+    })
+  })
+
+  it.each([
+    ['a missing PR', undefined, 'PR is no longer'],
+    ['a missing thread', snap(pr(), []), 'thread is no longer'],
+    ['a locked thread', snap(pr(), [thread({ can: { reply: false, resolve: false, unresolve: false } })]), 'replied to'],
+  ])('refuses %s', (_name, snapshot, message) => {
+    const plan = planSend(draft(), snapshot)
+    expect(plan.ok).toBe(false)
+    if (!plan.ok) expect(plan.error).toContain(message)
+  })
+
+  it('refuses an empty draft', () => {
+    expect(planSend(draft({ body: '  \n' }), snap())).toMatchObject({ ok: false })
+  })
+})
+
+describe('pendingAfterPush', () => {
+  const queued = (key: string, createdAt: string, atStats = stats) => ({
+    ...queueForPush(draft({ threadKey: key, createdAt }), pr(), 't'),
+    queuedAtStats: atStats,
+  })
+  const map = (s: PullSnapshot) => new Map([[s.pr.key, s]])
+
+  it('stays quiet until the head moves', () => {
+    expect(pendingAfterPush([queued('A', 't1')], map(snap()))).toEqual([])
+  })
+
+  it('prompts once it does, oldest draft first', () => {
+    const moved = snap(pr({ headOid: 'head2', stats: { ...stats, additions: 9 } }))
+    const [prompt] = pendingAfterPush([queued('B', 't2'), queued('A', 't1')], map(moved))
+    expect(prompt!.drafts.map(d => d.threadKey)).toEqual(['A', 'B'])
+    expect(prompt!.looksLikeRestack).toBe(false)
+  })
+
+  it('flags a restack: new head, same diff size', () => {
+    const [prompt] = pendingAfterPush([queued('A', 't1')], map(snap(pr({ headOid: 'head2' }))))
+    expect(prompt!.looksLikeRestack).toBe(true)
+  })
+
+  it('doesn\'t call it a restack without numbers to compare', () => {
+    const [prompt] = pendingAfterPush([queued('A', 't1', null as never)], map(snap(pr({ headOid: 'head2' }))))
+    expect(prompt!.looksLikeRestack).toBe(false)
+  })
+
+  it('waits for the detail fetch, because stats arrive with it', () => {
+    const stale = snap(pr({ headOid: 'head2', updatedAt: 'newer' }))
+    stale.detailUpdatedAt = 'u'
+    expect(pendingAfterPush([queued('A', 't1')], map(stale))).toEqual([])
+  })
+
+  it('ignores closed PRs and drafts that aren\'t queued', () => {
+    expect(pendingAfterPush([queued('A', 't1')], map(snap(pr({ headOid: 'h2', status: 'closed' }))))).toEqual([])
+    expect(pendingAfterPush([draft()], map(snap(pr({ headOid: 'h2' }))))).toEqual([])
+    const failed = { ...queued('A', 't1'), status: 'failed' as const }
+    expect(pendingAfterPush([failed], map(snap(pr({ headOid: 'h2' }))))).toEqual([])
+  })
+
+  it('only includes drafts queued before this head', () => {
+    const old = queued('A', 't1')
+    const fresh = { ...queued('B', 't2'), queuedAtHead: 'head2' }
+    const [prompt] = pendingAfterPush([old, fresh], map(snap(pr({ headOid: 'head2' }))))
+    expect(prompt!.drafts.map(d => d.threadKey)).toEqual(['A'])
+  })
+})
+
+describe('reconcileInterrupted', () => {
+  const comment = (extra: Partial<ConvEvent> = {}): ConvEvent => ({
+    id: 'c', kind: 'comment', prKey: 'o/r#1', threadKey: 'T', at: '2026-01-01T00:00:05Z',
+    actor: { login: 'ME', kind: 'user' }, body: 'hello', ...extra,
+  })
+  const sending = draft({ status: 'sending', sendingAt: '2026-01-01T00:00:00.123Z' })
+
+  it('finds the comment if it made it', () => {
+    expect(reconcileInterrupted(sending, snap(pr(), [thread()], [comment()]), viewer)).toEqual({ kind: 'posted', at: '2026-01-01T00:00:05Z' })
+  })
+
+  it('reports not found when it didn\'t', () => {
+    expect(reconcileInterrupted(sending, snap(), viewer)).toEqual({ kind: 'not_found' })
+  })
+
+  it('doesn\'t mistake an older identical comment for it', () => {
+    const old = comment({ at: '2025-12-31T00:00:00Z' })
+    expect(reconcileInterrupted(sending, snap(pr(), [thread()], [old]), viewer)).toEqual({ kind: 'not_found' })
+  })
+
+  it('doesn\'t mistake someone else\'s comment for it', () => {
+    const theirs = comment({ actor: { login: 'anna', kind: 'user' } })
+    expect(reconcileInterrupted(sending, snap(pr(), [thread()], [theirs]), viewer)).toEqual({ kind: 'not_found' })
+  })
+
+  it('counts a comment posted in the same second sending began', () => {
+    const sameSecond = comment({ at: '2026-01-01T00:00:00Z' })
+    expect(reconcileInterrupted(sending, snap(pr(), [thread()], [sameSecond]), viewer).kind).toBe('posted')
+  })
+
+  it('compares with placeholders filled in', () => {
+    const d = { ...sending, body: 'in {commit}' }
+    const filled = comment({ body: 'in https://github.com/o/r/pull/1/commits/head1' })
+    expect(reconcileInterrupted(d, snap(pr(), [thread()], [filled]), viewer).kind).toBe('posted')
+  })
+
+  it('looks in the main conversation for a review summary, past the quote', () => {
+    const t = thread({ kind: 'review_summary' })
+    const posted = comment({ threadKey: 'o/r#1:main', body: '@anna wrote:\n> nit\n\nhello' })
+    expect(reconcileInterrupted(sending, snap(pr(), [t], [posted]), viewer).kind).toBe('posted')
+  })
+
+  it('trusts a recorded post', () => {
+    expect(reconcileInterrupted(draft({ postedAt: 'p' }), snap(), viewer)).toEqual({ kind: 'posted', at: 'p' })
+  })
+})
+
+function deps(overrides: Partial<SendDeps['host']> = {}) {
+  const saved: Draft[] = []
+  const calls: string[] = []
+  const value: SendDeps = {
+    host: {
+      replyToThread: vi.fn(async () => { calls.push('reply') }),
+      addComment: vi.fn(async () => { calls.push('comment') }),
+      setThreadResolved: vi.fn(async () => { calls.push('resolve'); return true }),
+      ...overrides,
+    },
+    saveDraft: async (d) => { saved.push(d) },
+    removeDraft: async () => { calls.push('removed') },
+    linkReply: async () => { calls.push('linked') },
+    now: () => '2026-01-01T00:00:00Z',
+  }
+  return { value, saved, calls }
+}
+
+describe('sendDraft', () => {
+  it('posts, resolves and removes, in that order', async () => {
+    const { value, calls } = deps()
+    expect(await sendDraft(draft({ resolveOnSend: true }), snap(), value)).toEqual({ ok: true })
+    expect(calls).toEqual(['reply', 'resolve', 'removed'])
+  })
+
+  it('saves "sending" before posting and "posted" right after', async () => {
+    const order: string[] = []
+    const { value } = deps({ replyToThread: async () => { order.push('POST') } })
+    value.saveDraft = async (d) => { order.push(d.postedAt ? 'saved:posted' : `saved:${d.status}`) }
+    await sendDraft(draft(), snap(), value)
+    expect(order).toEqual(['saved:sending', 'POST', 'saved:posted'])
+  })
+
+  it('keeps the draft with the error when posting fails', async () => {
+    const { value, calls } = deps({ replyToThread: async () => { throw new HostError('server', 'GitHub is down') } })
+    const result = await sendDraft(draft(), snap(), value)
+    expect(result).toMatchObject({ ok: false, draft: { status: 'failed', error: 'GitHub is down', body: 'hello', postedAt: null } })
+    expect(calls).not.toContain('removed')
+  })
+
+  it('a failed resolve keeps the record that the comment went out', async () => {
+    const { value, calls } = deps({ setThreadResolved: async () => { throw new Error('nope') } })
+    const result = await sendDraft(draft({ resolveOnSend: true }), snap(), value)
+    expect(result).toMatchObject({ ok: false, draft: { postedAt: '2026-01-01T00:00:00Z', error: 'nope' } })
+    expect(calls).toEqual(['reply'])
+  })
+
+  it('retrying after a failed resolve doesn\'t post again', async () => {
+    const { value, calls } = deps()
+    await sendDraft(draft({ resolveOnSend: true, postedAt: 'earlier', status: 'failed' }), snap(), value)
+    expect(calls).toEqual(['resolve', 'removed'])
+  })
+
+  it('fails without posting when the plan is impossible', async () => {
+    const { value, calls, saved } = deps()
+    const result = await sendDraft(draft(), undefined, value)
+    expect(result.ok).toBe(false)
+    expect(calls).toEqual([])
+    expect(saved.at(-1)).toMatchObject({ status: 'failed' })
+  })
+
+  it('links a reply to a review summary', async () => {
+    const { value, calls } = deps()
+    const t = thread({ kind: 'review_summary' })
+    await sendDraft(draft(), snap(pr(), [t]), value)
+    expect(calls).toEqual(['comment', 'linked', 'removed'])
+  })
+
+  it('clears an old error on retry', async () => {
+    const { value, saved } = deps()
+    await sendDraft(draft({ status: 'failed', error: 'old' }), snap(), value)
+    expect(saved[0]).toMatchObject({ status: 'sending', error: null })
+  })
+})

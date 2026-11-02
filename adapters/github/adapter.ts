@@ -54,8 +54,9 @@ export class GitHubAdapter implements HostAdapter {
     try {
       res = await this.transport.request(req)
     }
-    catch (e) {
-      throw new HostError('network', String(e))
+    catch {
+      // Transport errors are technical. All that matters here is the outcome.
+      throw new HostError('network', 'Couldn’t reach GitHub.')
     }
     const limit = Number(res.headers['x-ratelimit-limit'])
     if (limit > 0) {

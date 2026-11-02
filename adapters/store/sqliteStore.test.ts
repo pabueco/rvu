@@ -1,5 +1,6 @@
 import { DatabaseSync } from 'node:sqlite'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { newDraft } from '../../core/drafts/drafts'
 import type { PullSnapshot } from '../../core/domain/types'
 import type { Db, Row, SqlValue } from './db'
 import { CACHE_VERSION, migrate, MIGRATIONS } from './migrations'
@@ -165,6 +166,32 @@ describe('SqliteStore', () => {
       overrides: { T: { state: 'resolved', at: 't3' } },
       sentReplies: { T: 't5' },
     })
+  })
+
+  it('round-trips drafts, and they survive a restart of the store', async () => {
+    const draft = {
+      ...newDraft('T', 'o/r#1', 't1'),
+      body: 'hello',
+      resolveOnSend: true,
+      status: 'queued' as const,
+      mode: 'after_push' as const,
+      queuedAtHead: 'h',
+      queuedAtStats: { additions: 1, deletions: 2, changedFiles: 3 },
+    }
+    await store.saveDraft(draft)
+    expect(await new SqliteStore(db).listDrafts()).toEqual([draft])
+
+    await store.saveDraft({ ...draft, body: 'changed', error: 'oops', queuedAtStats: null })
+    expect(await store.listDrafts()).toEqual([{ ...draft, body: 'changed', error: 'oops', queuedAtStats: null }])
+
+    await store.deleteDraft('T')
+    expect(await store.listDrafts()).toEqual([])
+  })
+
+  it('lists drafts oldest first', async () => {
+    await store.saveDraft(newDraft('B', 'p', 't2'))
+    await store.saveDraft(newDraft('A', 'p', 't1'))
+    expect((await store.listDrafts()).map(d => d.threadKey)).toEqual(['A', 'B'])
   })
 
   it('round-trips settings', async () => {

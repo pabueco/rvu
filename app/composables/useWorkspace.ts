@@ -2,7 +2,7 @@ import { GitHubAdapter } from '@adapters/github/adapter'
 import { migrate } from '@adapters/store/migrations'
 import { SqliteStore } from '@adapters/store/sqliteStore'
 import type { MentionableUser } from '@core/actions/editing'
-import { overrideTime, replyTarget } from '@core/actions/reply'
+import { overrideTime } from '@core/actions/reply'
 import { deriveThreadViews, emptyLocalState, type LocalState, type ThreadView } from '@core/domain/threadView'
 import type { PullSnapshot, Viewer } from '@core/domain/types'
 import { SyncEngine } from '@core/sync/engine'
@@ -34,6 +34,12 @@ const repos = ref<string[]>([])
 const snapshots = shallowRef(new Map<string, PullSnapshot>())
 const syncStates = ref<Record<string, RepoSyncState>>({})
 const local = shallowRef<LocalState>(emptyLocalState())
+
+/** Applies a local link for a reply GitHub can't connect to its thread. */
+async function linkReply(threadKey: string, at: string) {
+  local.value = { ...local.value, sentReplies: { ...local.value.sentReplies, [threadKey]: at } }
+  await store.addSentLink(threadKey, at)
+}
 const checkouts = shallowRef<Record<string, string>>({})
 
 export type Selection =
@@ -128,6 +134,13 @@ async function loadViewer(): Promise<Viewer> {
   }
 }
 
+let onReady: (() => Promise<void>) | null = null
+
+/** Lets other composables load their state once the services exist. */
+export function whenReady(callback: () => Promise<void>) {
+  onReady = callback
+}
+
 async function start() {
   if (started) return
   started = true
@@ -155,6 +168,7 @@ async function start() {
 
     window.addEventListener('focus', () => onFocusChange(true))
     window.addEventListener('blur', () => onFocusChange(false))
+    await onReady?.()
     for (const repo of repos.value) void syncRepo(repo)
   }
   catch (e) {
@@ -296,21 +310,6 @@ function refreshExpiringImages(view: ThreadView) {
   void engine.refresh(key).catch(() => {})
 }
 
-/** Posts a reply. Throws on failure, so the caller can keep the text. */
-async function sendReply(view: ThreadView, body: string) {
-  const target = replyTarget(view.thread, view.pr.nodeId, body, view.lastMessage)
-  if (!target) throw new Error('This thread can’t be replied to.')
-  if (target.kind === 'thread') await host.replyToThread(target.threadId, target.body)
-  else await host.addComment(target.prNodeId, target.body)
-
-  if (target.kind === 'comment' && target.linkTo) {
-    const at = new Date().toISOString()
-    local.value = { ...local.value, sentReplies: { ...local.value.sentReplies, [target.linkTo]: at } }
-    await store.addSentLink(target.linkTo, at)
-  }
-  await engine.refresh(view.pr.key)
-}
-
 async function setResolved(view: ThreadView, resolved: boolean) {
   if (!view.thread.remoteId) throw new Error('This thread can’t be resolved.')
   const isResolved = await host.setThreadResolved(view.thread.remoteId, resolved)
@@ -360,6 +359,9 @@ async function loadMentionables(repo: string) {
 
 const renderPreview = (repo: string, text: string) => host.renderMarkdown(repo, text)
 
+/** For the composables built on top of this one. */
+export const services = () => ({ host, store, engine })
+
 async function setCheckout(repo: string, path: string | null) {
   const next = { ...checkouts.value }
   if (path) next[repo] = path
@@ -391,10 +393,10 @@ export function useWorkspace() {
     removeRepo,
     select,
     openThread,
-    sendReply,
     mentionables,
     loadMentionables,
     renderPreview,
+    linkReply,
     setResolved,
     markDone,
     clearOverride,
