@@ -26,22 +26,22 @@ export function runView(view: ViewDefinition, threads: ThreadView[]): ViewGroup[
   return view.group ? view.group(selected) : [{ key: 'all', label: null, threads: selected }]
 }
 
+/** The time a thread's card shows, so lists read in the order they look. */
 const lastActivity = (t: ThreadView) => t.lastMessage?.at ?? t.awaitingSince ?? t.pr.updatedAt
+const newestFirst = (a: ThreadView, b: ThreadView) => lastActivity(b).localeCompare(lastActivity(a))
 
 export const inboxView: ViewDefinition = {
   id: 'inbox',
   title: 'Inbox',
   filter: t => t.state === 'needs_you',
-  // Oldest first: what's been waiting on the viewer longest comes up first.
-  sort: (a, b) => (a.awaitingSince ?? '').localeCompare(b.awaitingSince ?? ''),
+  sort: newestFirst,
 }
 
 export const waitingView: ViewDefinition = {
   id: 'waiting',
   title: 'Waiting',
   filter: t => t.state === 'waiting',
-  // Oldest first, because the longest silence is what's worth a nudge.
-  sort: (a, b) => lastActivity(a).localeCompare(lastActivity(b)),
+  sort: newestFirst,
 }
 
 /** The main conversation pinned on top, then one section per state. */
@@ -50,7 +50,7 @@ export function prView(prKey: string, title: string): ViewDefinition {
     id: `pr:${prKey}`,
     title,
     filter: t => t.pr.key === prKey,
-    sort: (a, b) => lastActivity(b).localeCompare(lastActivity(a)),
+    sort: newestFirst,
     group(threads) {
       const pinned = threads.filter(t => t.thread.kind === 'main')
       const rest = threads.filter(t => t.thread.kind !== 'main')

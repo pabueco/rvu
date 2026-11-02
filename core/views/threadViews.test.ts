@@ -142,9 +142,34 @@ describe('views', () => {
     snap(pr(2), [c], [message(c, 't3'), message(c, 't4', 'me')]),
   ])
 
-  it('inbox holds only needs-you threads, oldest first, across PRs', () => {
+  it('inbox holds only needs-you threads, newest first, across PRs', () => {
     const [group] = runView(inboxView, views)
-    expect(group!.threads.map(t => t.thread.key)).toEqual([b.key, a.key])
+    expect(group!.threads.map(t => t.thread.key)).toEqual([a.key, b.key])
+  })
+
+  it('inbox orders by the time on the card, not when the wait began', () => {
+    const early = thread('o/r#3', 'early')
+    const late = thread('o/r#3', 'late')
+    const [group] = runView(inboxView, derive([snap(pr(3), [early, late], [
+      message(early, 't1'), message(early, 't8'), message(late, 't5'),
+    ])]))
+    expect(group!.threads.map(t => t.thread.key)).toEqual([early.key, late.key])
+  })
+
+  it('inbox places a review request by its time among the others', () => {
+    const t = thread('o/r#3', 't')
+    const request = snap(pr(4, { author: { login: 'anna', kind: 'user' }, createdAt: 't5', reviewRequests: [{ kind: 'user', login: 'me' }] }), [])
+    const [group] = runView(inboxView, derive([snap(pr(3), [t], [message(t, 't1')]), request]))
+    expect(group!.threads.map(v => v.thread.kind)).toEqual(['review_request', 'code'])
+  })
+
+  it('waiting is newest first too', () => {
+    const older = thread('o/r#3', 'older')
+    const newer = thread('o/r#3', 'newer')
+    const [group] = runView(waitingView, derive([snap(pr(3), [older, newer], [
+      message(older, 't1', 'me'), message(newer, 't2', 'me'),
+    ])]))
+    expect(group!.threads.map(t => t.thread.key)).toEqual([newer.key, older.key])
   })
 
   it('waiting holds the viewer\'s turn-taken threads', () => {

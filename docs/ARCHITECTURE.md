@@ -131,7 +131,7 @@ Prompts are derived. `pendingAfterPush` compares each queued draft's saved head 
 - **Spec's open questions:** polling only, no checkout watching. Resolve is offered when `viewerCanResolve` is true. No virtualization unless measured to be needed.
 - **Window close** hides the window and the app keeps running. Clicking the dock icon brings it back, and `Cmd+Q` quits.
 - **First sync:** older messages start as read and don't notify.
-- **Inbox order:** "oldest first" uses the time of the message awaiting a reply.
+- **List order:** the Inbox, Waiting, Drafts and a PR's sections are newest first, by the time shown on the card. A review request's time is when the PR opened, since requests aren't fetched with a time.
 - **`gt`:** adds a "Local, no open PR" list, read from `gt state`. Its JSON isn't documented, so it's read behind a validator and fails soft. **`gt` initializes any repo it runs in, writing into `.git`, even with `--no-interactive`**, so the app only runs it where `.graphite_repo_config` already exists. It runs at most every 5 minutes, and not at all without a checkout path. No "submit stack" in the MVP, because `gt submit` has no machine-readable output.
 - **Notifications** are a diff of derived state against a `notified` table of what was last announced. A repo's first sync records without notifying, and more than three at once become one summary.
 - **Closed PRs** stay cached for 30 days, longer if they hold a draft, so an unsent reply stays visible.

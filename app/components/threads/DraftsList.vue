@@ -7,7 +7,8 @@ const { snapshots, threads, openThread } = useWorkspace()
 
 const groups = computed(() => {
   const byPr = new Map<string, Draft[]>()
-  for (const draft of drafts.value.values()) {
+  const newestFirst = [...drafts.value.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+  for (const draft of newestFirst) {
     if (!draft.body.trim()) continue
     const group = byPr.get(draft.prKey)
     if (group) group.push(draft)

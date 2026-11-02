@@ -120,7 +120,7 @@ Light and dark themes follow the system setting.
 
 ### Inbox and smart folders
 
-- **Inbox:** every thread in state Needs you, plus review requests, across all repos, oldest first.
+- **Inbox:** every thread in state Needs you, plus review requests, across all repos, newest first.
 - **Waiting:** threads in state Waiting, so the user can see what to nudge.
 - **Drafts:** all unsent drafts grouped by PR, showing their send mode.
 - Clearing the inbox means replying, resolving, or marking a thread done locally.
