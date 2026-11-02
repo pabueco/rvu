@@ -140,6 +140,8 @@ const folded = computed(() => selectedThread.value?.thread.isResolved && !showRe
           </p>
         </template>
       </div>
+
+      <DetailReplyBox :key="selectedThread.thread.key" :view="selectedThread" />
     </template>
   </section>
 </template>

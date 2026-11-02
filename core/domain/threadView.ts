@@ -1,4 +1,4 @@
-import { deriveState, threadMessages, type DerivedState, type StateOverride, type StatePolicy } from './threadState'
+import { deriveState, OVERRIDE_REASON, threadMessages, type DerivedState, type StateOverride, type StatePolicy } from './threadState'
 import { isDirectlyRequested } from './roles'
 import type { ConvEvent, PullRequest, PullSnapshot, ThreadRecord, Viewer } from './types'
 
@@ -25,6 +25,8 @@ export interface ThreadView extends DerivedState {
   messages: ConvEvent[]
   lastMessage: ConvEvent | null
   unread: boolean
+  /** A manual state is currently in effect. */
+  overridden: boolean
 }
 
 export interface DeriveInput {
@@ -66,8 +68,9 @@ function reviewRequestView(s: PullSnapshot, local: LocalState): ThreadView {
     messages: [],
     lastMessage: null,
     unread: !local.readThrough[key],
+    overridden: Boolean(override),
     ...(override
-      ? { state: override.state, reason: 'You set this yourself.', awaitingSince: null }
+      ? { state: override.state, reason: OVERRIDE_REASON, awaitingSince: null }
       : { state: 'needs_you', reason: 'Your review was requested.', awaitingSince: s.pr.createdAt }),
   }
 }
@@ -80,18 +83,23 @@ export function deriveThreadViews({ snapshots, viewer, local, policy }: DeriveIn
     if (isDirectlyRequested(s, viewer)) views.push(reviewRequestView(s, local))
     for (const thread of s.threads) {
       const messages = threadMessages(s, thread, policy)
+      const derived = deriveState(s, thread, {
+        viewer,
+        override: local.overrides[thread.key],
+        sentReplyAt: local.sentReplies[thread.key],
+        policy,
+      })
+      // An override only counts while it's what decided the state.
+      const override = local.overrides[thread.key]
+      const overridden = Boolean(override) && (derived.reason === OVERRIDE_REASON)
       views.push({
         thread,
         pr: s.pr,
         messages,
         lastMessage: messages.at(-1) ?? null,
         unread: isUnread(thread, s.pr, messages, viewer, local),
-        ...deriveState(s, thread, {
-          viewer,
-          override: local.overrides[thread.key],
-          sentReplyAt: local.sentReplies[thread.key],
-          policy,
-        }),
+        overridden,
+        ...derived,
       })
     }
   }

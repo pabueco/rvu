@@ -39,6 +39,8 @@ const AUTOMATED_BODIES: RegExp[] = [
 
 export const DEFAULT_POLICY: StatePolicy = { ignoredLogins: [], automatedBodies: AUTOMATED_BODIES }
 
+export const OVERRIDE_REASON = 'You set this yourself. A new message clears it.'
+
 export interface StateContext {
   viewer: Viewer
   override?: StateOverride | null
@@ -103,7 +105,7 @@ export function deriveState(s: PullSnapshot, thread: ThreadRecord, ctx: StateCon
   if (override && (latestAt === null || latestAt <= override.at)) {
     return {
       state: override.state,
-      reason: 'You set this yourself. A new message clears it.',
+      reason: OVERRIDE_REASON,
       awaitingSince: null,
     }
   }

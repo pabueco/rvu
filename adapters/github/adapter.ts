@@ -4,7 +4,10 @@ import {
   mapActivity, mapPull, mapRestPull,
   type RawActivity, type RawConnection, type RawPull, type RawRestPull, type RawThread,
 } from './mapping'
-import { MORE_COMMENTS, MORE_REVIEWS, MORE_THREAD_COMMENTS, MORE_THREADS, PULLS_BY_ID, THREAD_STATES_BY_ID } from './queries'
+import {
+  ADD_COMMENT, MORE_COMMENTS, MORE_REVIEWS, MORE_THREAD_COMMENTS, MORE_THREADS, PULLS_BY_ID, REPLY_TO_THREAD,
+  RESOLVE_THREAD, THREAD_STATES_BY_ID, UNRESOLVE_THREAD,
+} from './queries'
 import type { Transport, TransportResponse } from './transport'
 
 function errorFrom(res: TransportResponse): HostError {
@@ -155,6 +158,23 @@ export class GitHubAdapter implements HostAdapter {
       `/repos/${repo}/activity?ref=${encodeURIComponent(headRef)}&per_page=100`,
     )
     return mapActivity(raw)
+  }
+
+  async replyToThread(threadId: string, body: string) {
+    await this.graphql(REPLY_TO_THREAD, { id: threadId, body })
+  }
+
+  async addComment(prNodeId: string, body: string) {
+    await this.graphql(ADD_COMMENT, { id: prNodeId, body })
+  }
+
+  async setThreadResolved(threadId: string, resolved: boolean): Promise<boolean> {
+    if (resolved) {
+      const data = await this.graphql<{ resolveReviewThread: { thread: { isResolved: boolean } } }>(RESOLVE_THREAD, { id: threadId })
+      return data.resolveReviewThread.thread.isResolved
+    }
+    const data = await this.graphql<{ unresolveReviewThread: { thread: { isResolved: boolean } } }>(UNRESOLVE_THREAD, { id: threadId })
+    return data.unresolveReviewThread.thread.isResolved
   }
 
   /** Reads any connection that didn't fit in the batch query, in place. */

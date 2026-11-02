@@ -50,6 +50,12 @@ export interface HostAdapter {
    */
   fetchThreadStates(repo: string, nodeIds: string[]): Promise<PullThreadStates[]>
   fetchPushActivity(repo: string, headRef: string): Promise<PushActivity[]>
+  /** Replies in a code thread. */
+  replyToThread(threadId: string, body: string): Promise<void>
+  /** Comments in a PR's main conversation. */
+  addComment(prNodeId: string, body: string): Promise<void>
+  /** Returns the new resolved state. */
+  setThreadResolved(threadId: string, resolved: boolean): Promise<boolean>
   /** The lowest budget seen in recent responses, if any. */
   budget(): RateBudget | null
 }

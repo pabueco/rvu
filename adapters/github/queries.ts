@@ -63,3 +63,19 @@ export const THREAD_STATES_BY_ID = `query($ids: [ID!]!) {
     reviewThreads(first: 100) { nodes { id isResolved isOutdated } }
   } }
 }`
+
+export const REPLY_TO_THREAD = `mutation($id: ID!, $body: String!) {
+  addPullRequestReviewThreadReply(input: { pullRequestReviewThreadId: $id, body: $body }) { comment { id } }
+}`
+
+export const ADD_COMMENT = `mutation($id: ID!, $body: String!) {
+  addComment(input: { subjectId: $id, body: $body }) { clientMutationId }
+}`
+
+export const RESOLVE_THREAD = `mutation($id: ID!) {
+  resolveReviewThread(input: { threadId: $id }) { thread { isResolved } }
+}`
+
+export const UNRESOLVE_THREAD = `mutation($id: ID!) {
+  unresolveReviewThread(input: { threadId: $id }) { thread { isResolved } }
+}`

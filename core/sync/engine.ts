@@ -75,6 +75,35 @@ export class SyncEngine {
     }
   }
 
+  /**
+   * Refetches one PR now, rather than waiting for the index. `updatedAt` lags a
+   * few seconds behind a change, while the change itself is readable at once.
+   */
+  async refresh(prKey: string): Promise<PullSnapshot | null> {
+    const prior = this.snapshots.get(prKey)
+    if (!prior) return null
+    const [fetched] = await this.options.host.fetchPulls(prior.pr.repo, [prior.pr.nodeId])
+    if (!fetched) return null
+    const [merged] = await this.withPushes(prior.pr.repo, [fetched])
+    this.snapshots.set(prKey, merged!)
+    await this.options.store.putSnapshots([merged!])
+    this.options.onChange?.([merged!])
+    return merged!
+  }
+
+  /** Records a thread's resolved state right after changing it on the host. */
+  async applyResolved(prKey: string, threadKey: string, isResolved: boolean) {
+    const prior = this.snapshots.get(prKey)
+    if (!prior) return
+    const updated: PullSnapshot = {
+      ...prior,
+      threads: prior.threads.map(t => t.key === threadKey ? { ...t, isResolved } : t),
+    }
+    this.snapshots.set(prKey, updated)
+    await this.options.store.putSnapshots([updated])
+    this.options.onChange?.([updated])
+  }
+
   /** At most one sync per repo; a concurrent call joins the running one. */
   sync(repo: string): Promise<SyncResult> {
     const existing = this.running.get(repo)

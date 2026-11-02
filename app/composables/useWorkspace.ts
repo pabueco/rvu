@@ -1,6 +1,7 @@
 import { GitHubAdapter } from '@adapters/github/adapter'
 import { migrate } from '@adapters/store/migrations'
 import { SqliteStore } from '@adapters/store/sqliteStore'
+import { overrideTime, replyTarget } from '@core/actions/reply'
 import { deriveThreadViews, emptyLocalState, type LocalState, type ThreadView } from '@core/domain/threadView'
 import type { PullSnapshot, Viewer } from '@core/domain/types'
 import { SyncEngine } from '@core/sync/engine'
@@ -268,6 +269,7 @@ function select(next: Selection) {
 
 async function openThread(view: ThreadView) {
   selectedThreadKey.value = view.thread.key
+  refreshExpiringImages(view)
   if (!view.unread) return
   // The host's clock, not ours, so a skewed clock can't hide a new message.
   const readThrough = view.lastMessage?.at ?? new Date().toISOString()
@@ -276,6 +278,58 @@ async function openThread(view: ThreadView) {
     readThrough: { ...local.value.readThrough, [view.thread.key]: readThrough },
   }
   await store.markRead(view.thread.key, readThrough)
+}
+
+const REFRESH_AFTER_MS = 4 * 60_000
+const lastRefreshed = new Map<string, number>()
+
+/**
+ * Pasted images on private repos use links that expire after a few minutes, so
+ * a thread showing one gets fresh HTML when it's opened.
+ */
+function refreshExpiringImages(view: ThreadView) {
+  if (!view.messages.some(m => m.bodyHtml?.includes('private-user-images'))) return
+  const key = view.pr.key
+  if (Date.now() - (lastRefreshed.get(key) ?? 0) < REFRESH_AFTER_MS) return
+  lastRefreshed.set(key, Date.now())
+  void engine.refresh(key).catch(() => {})
+}
+
+/** Posts a reply. Throws on failure, so the caller can keep the text. */
+async function sendReply(view: ThreadView, body: string) {
+  const target = replyTarget(view.thread, view.pr.nodeId, body, view.lastMessage)
+  if (!target) throw new Error('This thread can’t be replied to.')
+  if (target.kind === 'thread') await host.replyToThread(target.threadId, target.body)
+  else await host.addComment(target.prNodeId, target.body)
+
+  if (target.kind === 'comment' && target.linkTo) {
+    const at = new Date().toISOString()
+    local.value = { ...local.value, sentReplies: { ...local.value.sentReplies, [target.linkTo]: at } }
+    await store.addSentLink(target.linkTo, at)
+  }
+  await engine.refresh(view.pr.key)
+}
+
+async function setResolved(view: ThreadView, resolved: boolean) {
+  if (!view.thread.remoteId) throw new Error('This thread can’t be resolved.')
+  const isResolved = await host.setThreadResolved(view.thread.remoteId, resolved)
+  await engine.applyResolved(view.pr.key, view.thread.key, isResolved)
+}
+
+async function markDone(view: ThreadView) {
+  const override = {
+    state: 'resolved' as const,
+    at: overrideTime(new Date().toISOString(), view.lastMessage?.at),
+  }
+  local.value = { ...local.value, overrides: { ...local.value.overrides, [view.thread.key]: override } }
+  await store.setOverride(view.thread.key, override)
+}
+
+async function clearOverride(view: ThreadView) {
+  const overrides = { ...local.value.overrides }
+  delete overrides[view.thread.key]
+  local.value = { ...local.value, overrides }
+  await store.setOverride(view.thread.key, null)
 }
 
 async function setCheckout(repo: string, path: string | null) {
@@ -309,6 +363,10 @@ export function useWorkspace() {
     removeRepo,
     select,
     openThread,
+    sendReply,
+    setResolved,
+    markDone,
+    clearOverride,
     syncNow: syncRepo,
   }
 }

@@ -191,6 +191,10 @@ class FakeHost implements HostAdapter {
     return this.threadStates.filter(s => ids.includes(s.nodeId))
   }
 
+  replyToThread = async () => {}
+  addComment = async () => {}
+  setThreadResolved = async (_id: string, resolved: boolean) => resolved
+
   listOpenPulls = async (_repo: string, page: number, etag: string | null): Promise<PullIndexPage> => {
     this.listCalls.push({ page, etag })
     if (etag === this.etag) return { kind: 'not_modified' }
