@@ -12,6 +12,7 @@ import { nextDelayMs } from '@core/sync/schedule'
 import { DEFAULT_TITLE_FORMAT, titleParserFor } from '@core/domain/prTitle'
 import { findStackName, type SavedStackName } from '@core/domain/stackNames'
 import { buildSidebarRepo, type SidebarRepo } from '@core/views/sidebar'
+import { defaultThreadForPr } from '@core/views/navigation'
 import { inboxView, needsYouByPr, prView, runView, waitingView, type ViewDefinition, type ViewGroup } from '@core/views/threadViews'
 import { localBranchesFromGtState } from '@adapters/graphite/state'
 import { gtState, tauriDb, tauriTransport } from '~/platform/tauri'
@@ -352,7 +353,27 @@ watch(() => {
 function select(next: Selection) {
   selection.value = next
   selectedThreadKey.value = null
-  if (next.kind === 'pr') void loadPr(next.prKey)
+  autoOpened = null
+  if (next.kind === 'pr') void openPr(next.prKey)
+}
+
+/** The thread that selecting a PR opened, until the viewer picks one themselves. */
+let autoOpened: string | null = null
+
+function openDefaultThread(prKey: string) {
+  const view = defaultThreadForPr(threads.value, prKey)
+  if (!view || view.thread.key === selectedThreadKey.value) return
+  void openThread(view)
+  autoOpened = view.thread.key
+}
+
+/** Opens what's known at once, then looks again with the PR's fresh threads. */
+async function openPr(prKey: string) {
+  openDefaultThread(prKey)
+  await loadPr(prKey)
+  const current = selection.value
+  if (current.kind !== 'pr' || current.prKey !== prKey) return
+  if (autoOpened === selectedThreadKey.value) openDefaultThread(prKey)
 }
 
 /** Most PRs only get their threads once they're opened. */
@@ -375,6 +396,7 @@ async function openFromOutside(threadKey: string | null) {
 }
 
 async function openThread(view: ThreadView) {
+  autoOpened = null
   selectedThreadKey.value = view.thread.key
   refreshExpiringImages(view)
   if (!view.unread) return
@@ -500,6 +522,7 @@ export function useWorkspace() {
     ignoredLogins,
     setIgnoredLogins,
     titleFormat,
+    titleParser,
     setTitleFormat,
     prListDensity,
     setPrListDensity,

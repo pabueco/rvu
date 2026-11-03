@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ThreadState } from '../domain/threadState'
 import type { ThreadView } from '../domain/threadView'
-import { nextNeedingYou, stepThread } from './navigation'
+import { defaultThreadForPr, nextNeedingYou, stepThread } from './navigation'
 
 const t = (key: string, state: ThreadState = 'needs_you') => ({ state, thread: { key } }) as unknown as ThreadView
 const list = [t('a'), t('b'), t('c')]
@@ -51,5 +51,42 @@ describe('nextNeedingYou', () => {
     expect(nextNeedingYou([t('a', 'waiting')], 'a')).toBeNull()
     expect(nextNeedingYou([t('a')], 'a')).toBeNull()
     expect(nextNeedingYou([], null)).toBeNull()
+  })
+})
+
+describe('defaultThreadForPr', () => {
+  const on = (threadKey: string, state: ThreadState, kind: string, at: string, prKey = 'o/r#1') => ({
+    state,
+    thread: { key: threadKey, kind },
+    pr: { key: prKey, updatedAt: at },
+    lastMessage: { at },
+  }) as unknown as ThreadView
+
+  it('picks the newest thread that needs the viewer', () => {
+    const threads = [
+      on('main', 'waiting', 'main', '3'),
+      on('old', 'needs_you', 'code', '1'),
+      on('new', 'needs_you', 'code', '2'),
+    ]
+    expect(key(defaultThreadForPr(threads, 'o/r#1'))).toBe('new')
+  })
+
+  it('prefers the main thread if that\'s what needs the viewer', () => {
+    const threads = [on('main', 'needs_you', 'main', '2'), on('code', 'needs_you', 'code', '1')]
+    expect(key(defaultThreadForPr(threads, 'o/r#1'))).toBe('main')
+  })
+
+  it('falls back to the main thread', () => {
+    const threads = [on('code', 'waiting', 'code', '2'), on('main', 'quiet', 'main', '1')]
+    expect(key(defaultThreadForPr(threads, 'o/r#1'))).toBe('main')
+  })
+
+  it('ignores other PRs', () => {
+    const threads = [on('elsewhere', 'needs_you', 'code', '9', 'o/r#2'), on('main', 'quiet', 'main', '1')]
+    expect(key(defaultThreadForPr(threads, 'o/r#1'))).toBe('main')
+  })
+
+  it('finds nothing on a PR whose threads haven\'t loaded', () => {
+    expect(defaultThreadForPr([], 'o/r#1')).toBeNull()
   })
 })

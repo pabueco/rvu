@@ -1,4 +1,5 @@
 import type { ThreadView } from '../domain/threadView'
+import { newestFirst } from './threadViews'
 
 export interface StepInput {
   threads: ThreadView[]
@@ -28,4 +29,11 @@ export function nextNeedingYou(threads: ThreadView[], currentKey: string | null)
     if (candidate.state === 'needs_you' && candidate.thread.key !== currentKey) return candidate
   }
   return null
+}
+
+/** What selecting a PR opens: the newest thread that needs the viewer, otherwise the main one. */
+export function defaultThreadForPr(threads: ThreadView[], prKey: string): ThreadView | null {
+  const onPr = threads.filter(t => t.pr.key === prKey)
+  const [newest] = onPr.filter(t => t.state === 'needs_you').sort(newestFirst)
+  return newest ?? onPr.find(t => t.thread.kind === 'main') ?? null
 }
