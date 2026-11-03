@@ -95,6 +95,8 @@ The whole app is one window with three panes, modelled on a mail client; the inb
 
 Selecting a smart folder lists threads across all PRs; selecting a PR lists only its threads, grouped by state, and opens the newest thread that needs you, otherwise the main one.
 
+Each smart folder can be flat or grouped, and remembers which. Flat lists everything newest first. Grouped nests threads under their PR, and PRs under their stack with the same name as in the left pane, with groups ordered by their newest thread. Inbox and Waiting start flat, and Drafts starts grouped.
+
 The PR header shows the type, scope and number above the title, then PR state, review, checks and conflicts, branch and target, author, size and update time. It has menus for opening the PR and copying its link, title, branch and checkout command. In a PR it spans the middle and right panes. In a smart folder the middle pane keeps its own heading, and the header sits on top of the right pane once a thread is open.
 
 **Left pane: folders and PRs**

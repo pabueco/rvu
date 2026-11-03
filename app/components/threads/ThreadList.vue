@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const { currentView, currentGroups, selection, repos, prLoad } = useWorkspace()
+const { currentView, currentGroups, currentThreadTree, selection, repos, prLoad, folderViews, setFolderView } = useWorkspace()
 const { drafts } = useDrafts()
 const { isCollapsed, toggle } = useCollapsed()
 
@@ -19,6 +19,13 @@ const count = computed(() => inDrafts.value
   ? [...drafts.value.values()].filter(d => d.body.trim()).length
   : currentGroups.value.reduce((total, g) => total + g.threads.length, 0))
 
+const folderView = computed(() => selection.value.kind === 'folder' ? folderViews.value[selection.value.id] : null)
+
+function toggleFolderView() {
+  if (selection.value.kind !== 'folder') return
+  void setFolderView(selection.value.id, folderView.value === 'grouped' ? 'flat' : 'grouped')
+}
+
 const emptyMessage = computed(() => {
   if (!repos.value.length) return 'Add a repo to see its threads.'
   if (selection.value.kind === 'pr') {
@@ -35,11 +42,21 @@ const emptyMessage = computed(() => {
 
 <template>
   <section class="h-full min-h-0 flex flex-col min-w-0" aria-label="Threads">
-    <header v-if="isFolder" class="flex items-baseline gap-2 px-3 py-2.5 border-b border-default">
+    <header v-if="isFolder" class="flex items-center gap-2 px-3 py-1.5 border-b border-default">
       <h1 class="text-sm font-semibold text-highlighted">
         {{ currentView?.title ?? 'Drafts' }}
       </h1>
       <span v-if="count" class="text-xs text-dimmed tabular-nums">{{ count }}</span>
+      <span class="flex-1" />
+      <UButton
+        :icon="folderView === 'grouped' ? 'i-lucide-list' : 'i-lucide-list-tree'"
+        size="xs"
+        variant="ghost"
+        color="neutral"
+        :aria-label="folderView === 'grouped' ? 'Show as a flat list' : 'Group by stack and PR'"
+        :title="folderView === 'grouped' ? 'Show as a flat list' : 'Group by stack and PR'"
+        @click="toggleFolderView"
+      />
     </header>
 
     <div class="flex-1 min-h-0 overflow-y-auto p-1.5 space-y-2">
@@ -49,29 +66,46 @@ const emptyMessage = computed(() => {
 
       <ThreadsDraftsList v-if="inDrafts" />
 
-      <template v-for="group in currentGroups" :key="group.key">
-        <div v-if="group.threads.length" class="space-y-0.5">
-          <SidebarCollapseHeader
-            v-if="group.label"
-            :collapsed="isCollapsed(groupKey(group.key), group.collapsedByDefault ?? false)"
-            @toggle="toggle(groupKey(group.key), group.collapsedByDefault ?? false)"
-          >
-            <span class="text-xs font-medium text-muted">{{ group.label }}</span>
-            <span class="text-xs text-dimmed tabular-nums">{{ group.threads.length }}</span>
-          </SidebarCollapseHeader>
-          <template v-if="!group.label || !isCollapsed(groupKey(group.key), group.collapsedByDefault ?? false)">
-            <ThreadsThreadCard
-              v-for="view in group.threads"
-              :key="view.thread.key"
-              :view="view"
-              :show-pr="isFolder"
-              :now="now"
-              :dimmed="group.dimmed"
-              :show-state="!isFolder && !group.label"
-              :draft="drafts.get(view.thread.key)?.status"
-            />
-          </template>
-        </div>
+      <ThreadsGroupTree
+        v-else-if="currentThreadTree"
+        :nodes="currentThreadTree"
+        :item-key="view => view.thread.key"
+      >
+        <template #item="{ item: view }">
+          <ThreadsThreadCard
+            :view="view"
+            :show-pr="false"
+            :now="now"
+            :draft="drafts.get(view.thread.key)?.status"
+          />
+        </template>
+      </ThreadsGroupTree>
+
+      <template v-else>
+        <template v-for="group in currentGroups" :key="group.key">
+          <div v-if="group.threads.length" class="space-y-0.5">
+            <SidebarCollapseHeader
+              v-if="group.label"
+              :collapsed="isCollapsed(groupKey(group.key), group.collapsedByDefault ?? false)"
+              @toggle="toggle(groupKey(group.key), group.collapsedByDefault ?? false)"
+            >
+              <span class="text-xs font-medium text-muted">{{ group.label }}</span>
+              <span class="text-xs text-dimmed tabular-nums">{{ group.threads.length }}</span>
+            </SidebarCollapseHeader>
+            <template v-if="!group.label || !isCollapsed(groupKey(group.key), group.collapsedByDefault ?? false)">
+              <ThreadsThreadCard
+                v-for="view in group.threads"
+                :key="view.thread.key"
+                :view="view"
+                :show-pr="isFolder"
+                :now="now"
+                :dimmed="group.dimmed"
+                :show-state="!isFolder && !group.label"
+                :draft="drafts.get(view.thread.key)?.status"
+              />
+            </template>
+          </div>
+        </template>
       </template>
     </div>
   </section>
