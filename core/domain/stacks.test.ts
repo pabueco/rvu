@@ -21,7 +21,9 @@ function pr(number: number, head: string, base: string, extra: Partial<PullReque
     assignees: [],
     reviewRequests: [],
     status: 'open',
+    merged: false,
     stats: null,
+    signals: null,
     ...extra,
   }
 }

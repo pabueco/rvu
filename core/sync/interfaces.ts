@@ -1,7 +1,7 @@
 import type { MentionableUser } from '../actions/editing'
 import type { Draft } from '../drafts/drafts'
 import type { StateOverride } from '../domain/threadState'
-import type { PullRequest, PullSnapshot, PushActivity, Viewer } from '../domain/types'
+import type { PrSignals, PullRequest, PullSnapshot, PushActivity, Viewer } from '../domain/types'
 import type { LocalState } from '../domain/threadView'
 
 export type HostErrorKind = 'auth' | 'not_found' | 'rate_limited' | 'server' | 'network' | 'query'
@@ -30,6 +30,7 @@ export type PullIndexPage =
 export interface PullThreadStates {
   nodeId: string
   threads: { remoteId: string, isResolved: boolean, isOutdated: boolean }[]
+  signals: PrSignals
 }
 
 export interface RateBudget {
@@ -54,8 +55,9 @@ export interface HostAdapter {
   /** Full threads and events. Missing or deleted PRs are left out of the result. */
   fetchPulls(repo: string, nodeIds: string[]): Promise<PullSnapshot[]>
   /**
-   * Just the resolved and outdated flags. Resolving doesn't bump `updatedAt` or
-   * show up in any feed, so this is the only way to notice it cheaply.
+   * Just the resolved and outdated flags, and the PR's signals. Resolving or checks
+   * finishing doesn't bump `updatedAt` or show up in any feed, so this is the only
+   * way to notice them cheaply.
    */
   fetchThreadStates(repo: string, nodeIds: string[]): Promise<PullThreadStates[]>
   fetchPushActivity(repo: string, headRef: string): Promise<PushActivity[]>

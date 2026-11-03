@@ -17,6 +17,24 @@ export type ReviewRequest =
 
 export type PrStatus = 'open' | 'closed'
 
+export type ReviewDecision = 'approved' | 'changes_requested' | 'review_required'
+export type Mergeable = 'mergeable' | 'conflicting' | 'unknown'
+
+export interface CheckSummary {
+  state: 'success' | 'failure' | 'pending'
+  total: number
+  failed: number
+  pending: number
+}
+
+/** What the host says about a PR as a whole. Checks finishing leave `updatedAt` alone. */
+export interface PrSignals {
+  reviewDecision: ReviewDecision | null
+  mergeable: Mergeable
+  /** Null for a head commit with no checks at all. */
+  checks: CheckSummary | null
+}
+
 export interface PullRequest {
   /** "owner/name#123" */
   key: string
@@ -36,8 +54,12 @@ export interface PullRequest {
   assignees: string[]
   reviewRequests: ReviewRequest[]
   status: PrStatus
+  /** Only the detail fetch can tell a merged PR from a closed one. */
+  merged: boolean
   /** Unknown until the detail fetch has run. Used to spot restacks. */
   stats: { additions: number, deletions: number, changedFiles: number } | null
+  /** Unknown until the detail fetch has run. */
+  signals: PrSignals | null
 }
 
 export type ThreadKind = 'main' | 'code' | 'review_summary' | 'review_request'

@@ -2,8 +2,8 @@ import type { MentionableUser } from '../../core/actions/editing'
 import type { PullSnapshot, PushActivity, Viewer } from '../../core/domain/types'
 import { HostError, type HostAdapter, type PullIndexPage, type PullThreadStates, type RateBudget, type RepoInfo } from '../../core/sync/interfaces'
 import {
-  mapActivity, mapPull, mapRestPull,
-  type RawActivity, type RawConnection, type RawPull, type RawRestPull, type RawThread,
+  mapActivity, mapPull, mapRestPull, mapSignals,
+  type RawActivity, type RawConnection, type RawPull, type RawRestPull, type RawSignals, type RawThread,
 } from './mapping'
 import {
   ADD_COMMENT, MENTIONABLE_USERS, MORE_COMMENTS, MORE_REVIEWS, MORE_THREAD_COMMENTS, MORE_THREADS, PULLS_BY_ID, REPLY_TO_THREAD, SEARCH_PULL_NUMBERS,
@@ -164,13 +164,14 @@ export class GitHubAdapter implements HostAdapter {
   }
 
   async fetchThreadStates(_repo: string, nodeIds: string[]): Promise<PullThreadStates[]> {
-    type Raw = { id?: string, reviewThreads?: { nodes: ({ id: string, isResolved: boolean, isOutdated: boolean } | null)[] } } | null
+    type Raw = (Partial<RawSignals> & { id?: string, reviewThreads?: { nodes: ({ id: string, isResolved: boolean, isOutdated: boolean } | null)[] } }) | null
     const { nodes } = await this.graphql<{ nodes: Raw[] }>(THREAD_STATES_BY_ID, { ids: nodeIds })
     const states: PullThreadStates[] = []
     for (const raw of nodes) {
       if (!raw?.id || !raw.reviewThreads) continue
       states.push({
         nodeId: raw.id,
+        signals: mapSignals(raw as RawSignals),
         threads: raw.reviewThreads.nodes
           .filter(t => t !== null)
           .map(t => ({ remoteId: t.id, isResolved: t.isResolved, isOutdated: t.isOutdated })),

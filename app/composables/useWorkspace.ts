@@ -5,7 +5,7 @@ import type { MentionableUser } from '@core/actions/editing'
 import { overrideTime } from '@core/actions/reply'
 import { DEFAULT_POLICY } from '@core/domain/threadState'
 import { deriveThreadViews, emptyLocalState, type LocalState, type ThreadView } from '@core/domain/threadView'
-import type { PullSnapshot, Viewer } from '@core/domain/types'
+import type { PullRequest, PullSnapshot, Viewer } from '@core/domain/types'
 import { SyncEngine } from '@core/sync/engine'
 import { HostError } from '@core/sync/interfaces'
 import { nextDelayMs } from '@core/sync/schedule'
@@ -124,6 +124,8 @@ async function syncRepo(repo: string) {
   let error: unknown = null
   try {
     await engine.sync(repo)
+    // Checks on the PR being looked at shouldn't wait for the slower sweep.
+    if (currentPr.value?.repo === repo) await engine.refreshSignals(currentPr.value.key)
     failures.delete(repo)
     state.lastSyncedAt = Date.now()
     state.error = null
@@ -331,6 +333,22 @@ const folderCounts = computed(() => ({
 const selectedThread = computed<ThreadView | null>(() =>
   threads.value.find(t => t.thread.key === selectedThreadKey.value) ?? null)
 
+/** The PR the panes are about: the selected one, or the one the open thread is on. */
+const currentPr = computed<PullRequest | null>(() => {
+  const current = selection.value
+  if (current.kind === 'pr') return snapshots.value.get(current.prKey)?.pr ?? null
+  return selectedThread.value?.pr ?? null
+})
+
+// The list only has open PRs, so a PR leaving it just looks closed. It could as well
+// be merged, and the PR's own details are what can tell.
+watch(() => {
+  const pr = currentPr.value
+  return pr?.status === 'closed' && !pr.merged ? pr.key : null
+}, (key) => {
+  if (key) void engine.refresh(key).catch(() => {})
+})
+
 function select(next: Selection) {
   selection.value = next
   selectedThreadKey.value = null
@@ -471,6 +489,7 @@ export function useWorkspace() {
     selection,
     selectedThreadKey,
     selectedThread,
+    currentPr,
     sidebar,
     threads,
     currentView,

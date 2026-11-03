@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import type { ConvEvent, PullRequest, PullSnapshot, PushActivity, Viewer } from '../domain/types'
+import type { ConvEvent, PrSignals, PullRequest, PullSnapshot, PushActivity, Viewer } from '../domain/types'
 import { diffIndex } from './diffIndex'
-import { patchThreadStates, SyncEngine } from './engine'
+import { patchSignals, patchThreadStates, SyncEngine } from './engine'
 import { HostError, type HostAdapter, type PullIndexPage, type PullThreadStates, type Store, type SyncMeta } from './interfaces'
 import { buildPushEvents, wantsPushActivity } from './pushes'
 import { FOCUSED_INTERVAL_MS, INVOLVED_CHECK_INTERVAL_MS, nextDelayMs, UNFOCUSED_INTERVAL_MS } from './schedule'
 
 const viewer: Viewer = { login: 'me', teams: [] }
+const signals: PrSignals = { reviewDecision: null, mergeable: 'unknown', checks: null }
 
 function pr(number: number, updatedAt = 't1', extra: Partial<PullRequest> = {}): PullRequest {
   return {
@@ -27,7 +28,9 @@ function pr(number: number, updatedAt = 't1', extra: Partial<PullRequest> = {}):
     assignees: [],
     reviewRequests: [],
     status: 'open',
+    merged: false,
     stats: null,
+    signals: null,
     ...extra,
   }
 }
@@ -432,7 +435,7 @@ describe('SyncEngine', () => {
       await engine.sync('o/r')
       expect(engine.all()[0]!.threads[0]!.isResolved).toBe(false)
 
-      host.threadStates = [{ nodeId: 'n1', threads: [{ remoteId: 'T1', isResolved: true, isOutdated: false }] }]
+      host.threadStates = [{ nodeId: 'n1', threads: [{ remoteId: 'T1', isResolved: true, isOutdated: false }], signals }]
       clock.now = 1 + 5 * 60_000
       const result = await engine.sync('o/r')
 
@@ -454,11 +457,35 @@ describe('SyncEngine', () => {
       expect(host.sweepCalls).toEqual([['n1']])
     })
 
-    it('skips PRs with no code threads and costs nothing without any', async () => {
-      const { host, engine } = setup(1)
+    it('covers PRs without code threads, for their checks', async () => {
+      const { host, engine, clock } = setup(1)
       host.pulls = [pr(1)]
       await engine.sync('o/r')
+      host.sweepCalls = []
+      clock.now = 1 + 5 * 60_000
+      await engine.sync('o/r')
+      expect(host.sweepCalls).toEqual([['n1']])
+    })
+
+    it('skips PRs whose details were never fetched', async () => {
+      const { host, engine } = setup(1)
+      host.involved = []
+      host.pulls = [{ ...pr(1), author: { login: 'someone', kind: 'user' } }]
+      await engine.sync('o/r')
       expect(host.sweepCalls).toEqual([])
+    })
+
+    it('picks up finished checks when the index reports no change', async () => {
+      const { host, engine, clock } = setup(1)
+      host.pulls = [pr(1)]
+      await engine.sync('o/r')
+
+      const done = { ...signals, checks: { state: 'success', total: 2, failed: 0, pending: 0 } } as const
+      host.threadStates = [{ nodeId: 'n1', threads: [], signals: done }]
+      clock.now = 1 + 5 * 60_000
+      await engine.sync('o/r')
+
+      expect(engine.all()[0]!.pr.signals).toEqual(done)
     })
 
     it('notifies and saves only when a flag changed', async () => {
@@ -468,16 +495,16 @@ describe('SyncEngine', () => {
       const clock = { now: 1 }
       const engine = new SyncEngine({ host, store, viewer, now: () => clock.now, onChange: () => { notified++ } })
       host.detail = () => ({ threads: [code('T1')] })
-      host.pulls = [pr(1)]
+      host.pulls = [pr(1, 't1', { signals })]
       await engine.sync('o/r')
 
       notified = 0
-      host.threadStates = [{ nodeId: 'n1', threads: [{ remoteId: 'T1', isResolved: false, isOutdated: false }] }]
+      host.threadStates = [{ nodeId: 'n1', threads: [{ remoteId: 'T1', isResolved: false, isOutdated: false }], signals }]
       clock.now = 1 + 5 * 60_000
       await engine.sync('o/r')
       expect(notified).toBe(0)
 
-      host.threadStates = [{ nodeId: 'n1', threads: [{ remoteId: 'T1', isResolved: true, isOutdated: false }] }]
+      host.threadStates = [{ nodeId: 'n1', threads: [{ remoteId: 'T1', isResolved: true, isOutdated: false }], signals }]
       clock.now = 1 + 10 * 60_000
       await engine.sync('o/r')
       expect(notified).toBe(1)
@@ -635,6 +662,77 @@ describe('fetching only what the viewer is involved in', () => {
       await engine.open('o/r#404')
       expect(host.fetchCalls).toEqual([])
     })
+  })
+})
+
+describe('patchSignals', () => {
+  it('returns null when nothing differs', () => {
+    expect(patchSignals(snapshot({ ...pr(1), signals }), { ...signals })).toBeNull()
+  })
+
+  it('replaces the signals when they differ', () => {
+    const patched = patchSignals(snapshot(pr(1)), signals)
+    expect(patched!.pr.signals).toEqual(signals)
+  })
+})
+
+describe('signals across index updates', () => {
+  const known = {
+    reviewDecision: 'approved',
+    mergeable: 'mergeable',
+    checks: { state: 'success', total: 1, failed: 0, pending: 0 },
+  } as const
+
+  async function syncedWith(next: Partial<PullRequest>) {
+    const { host, engine } = setup(1)
+    host.involved = []
+    const other = { login: 'someone', kind: 'user' } as const
+    host.pulls = [{ ...pr(1), author: other, signals: known }]
+    await engine.sync('o/r')
+    // The list endpoint never has signals.
+    host.pulls = [{ ...pr(1), author: other, signals: null, updatedAt: 'later', ...next }]
+    host.etag = 'changed'
+    await engine.sync('o/r')
+    return engine.all()[0]!.pr.signals
+  }
+
+  it('survive an update to the same commit', async () => {
+    expect(await syncedWith({})).toEqual(known)
+  })
+
+  it('forget checks and conflicts when the head moves, but not the review', async () => {
+    expect(await syncedWith({ headOid: 'moved' })).toEqual({ reviewDecision: 'approved', mergeable: 'unknown', checks: null })
+  })
+})
+
+describe('refreshSignals', () => {
+  it('updates a PR that has details, and tells the UI', async () => {
+    const { host, engine } = setup(1)
+    host.pulls = [pr(1)]
+    await engine.sync('o/r')
+
+    host.threadStates = [{ nodeId: 'n1', threads: [], signals }]
+    await engine.refreshSignals('o/r#1')
+
+    expect(engine.all()[0]!.pr.signals).toEqual(signals)
+  })
+
+  it('asks nothing for a PR without details', async () => {
+    const { host, engine } = setup(1)
+    host.involved = []
+    host.pulls = [{ ...pr(1), author: { login: 'someone', kind: 'user' } }]
+    await engine.sync('o/r')
+    host.sweepCalls = []
+    await engine.refreshSignals('o/r#1')
+    expect(host.sweepCalls).toEqual([])
+  })
+
+  it('doesn\'t fail opening a PR when it fails', async () => {
+    const { host, engine } = setup(1)
+    host.pulls = [pr(1)]
+    await engine.sync('o/r')
+    host.fetchThreadStates = async () => { throw new Error('boom') }
+    await expect(engine.open('o/r#1')).resolves.toBeUndefined()
   })
 })
 

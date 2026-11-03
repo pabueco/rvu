@@ -14,6 +14,9 @@ function rawPull(extra: Partial<RawPull> = {}): RawPull {
     isCrossRepository: false,
     state: 'OPEN',
     merged: false,
+    reviewDecision: null,
+    mergeable: 'UNKNOWN',
+    statusCheckRollup: null,
     createdAt: '2026-01-01T00:00:00Z',
     updatedAt: '2026-01-02T00:00:00Z',
     body: '',
@@ -93,6 +96,40 @@ describe('mapPull', () => {
       status: 'open',
     })
     expect(detailUpdatedAt).toBe(pr.updatedAt)
+  })
+
+  it('keeps whether a closed PR was merged', () => {
+    expect(mapPull(rawPull({ state: 'MERGED', merged: true })).pr).toMatchObject({ status: 'closed', merged: true })
+    expect(mapPull(rawPull({ state: 'CLOSED' })).pr).toMatchObject({ status: 'closed', merged: false })
+  })
+
+  it('maps review, conflicts and checks', () => {
+    const { pr } = mapPull(rawPull({
+      reviewDecision: 'CHANGES_REQUESTED',
+      mergeable: 'CONFLICTING',
+      statusCheckRollup: {
+        state: 'FAILURE',
+        contexts: {
+          totalCount: 9,
+          checkRunCountsByState: [
+            { state: 'SUCCESS', count: 3 },
+            { state: 'FAILURE', count: 2 },
+            { state: 'IN_PROGRESS', count: 1 },
+            { state: 'SKIPPED', count: 1 },
+          ],
+          statusContextCountsByState: [{ state: 'ERROR', count: 1 }, { state: 'PENDING', count: 1 }],
+        },
+      },
+    }))
+    expect(pr.signals).toEqual({
+      reviewDecision: 'changes_requested',
+      mergeable: 'conflicting',
+      checks: { state: 'failure', total: 9, failed: 3, pending: 2 },
+    })
+  })
+
+  it('has no check summary without checks, and doesn\'t guess at unknown values', () => {
+    expect(mapPull(rawPull()).pr.signals).toEqual({ reviewDecision: null, mergeable: 'unknown', checks: null })
   })
 
   it('adds a description event only when there is a description', () => {

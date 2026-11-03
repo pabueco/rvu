@@ -25,7 +25,9 @@ function pr(number: number, extra: Partial<PullRequest> = {}): PullRequest {
     assignees: [],
     reviewRequests: [],
     status: 'open',
+    merged: false,
     stats: null,
+    signals: null,
     ...extra,
   }
 }

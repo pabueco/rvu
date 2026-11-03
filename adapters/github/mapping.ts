@@ -1,6 +1,7 @@
 // Pure translation from GitHub's shapes to the domain model. No I/O.
 import type {
-  Actor, ConvEvent, PullRequest, PullSnapshot, PushActivity, ReviewRequest, ThreadRecord,
+  Actor, CheckSummary, ConvEvent, Mergeable, PrSignals, PullRequest, PullSnapshot, PushActivity, ReviewDecision,
+  ReviewRequest, ThreadRecord,
 } from '../../core/domain/types'
 import { makePrKey } from '../../core/domain/types'
 
@@ -61,7 +62,20 @@ export interface RawReviewRequestEvent {
   createdAt: string
   requestedReviewer: { login?: string, combinedSlug?: string } | null
 }
-export interface RawPull {
+export interface RawCheckRollup {
+  state: string
+  contexts: {
+    totalCount: number
+    checkRunCountsByState: { state: string, count: number }[] | null
+    statusContextCountsByState: { state: string, count: number }[] | null
+  }
+}
+export interface RawSignals {
+  reviewDecision: string | null
+  mergeable: string
+  statusCheckRollup: RawCheckRollup | null
+}
+export interface RawPull extends RawSignals {
   id: string
   number: number
   title: string
@@ -119,6 +133,39 @@ function mapReviewRequestTimes(raw: RawPull): Record<string, string> {
     if (who) times[who.toLowerCase()] = event.createdAt
   }
   return times
+}
+
+const FAILED_CHECKS = new Set(['FAILURE', 'ERROR', 'TIMED_OUT', 'CANCELLED', 'STARTUP_FAILURE', 'ACTION_REQUIRED'])
+const PENDING_CHECKS = new Set(['PENDING', 'EXPECTED', 'QUEUED', 'IN_PROGRESS', 'WAITING', 'REQUESTED'])
+
+function mapChecks(rollup: RawCheckRollup | null): CheckSummary | null {
+  if (!rollup) return null
+  const counts = [
+    ...(rollup.contexts.checkRunCountsByState ?? []),
+    ...(rollup.contexts.statusContextCountsByState ?? []),
+  ]
+  const sum = (states: Set<string>) => counts.reduce((n, c) => states.has(c.state) ? n + c.count : n, 0)
+  return {
+    state: rollup.state === 'SUCCESS' ? 'success' : rollup.state === 'FAILURE' || rollup.state === 'ERROR' ? 'failure' : 'pending',
+    total: rollup.contexts.totalCount,
+    failed: sum(FAILED_CHECKS),
+    pending: sum(PENDING_CHECKS),
+  }
+}
+
+const REVIEW_DECISIONS: Record<string, ReviewDecision> = {
+  APPROVED: 'approved',
+  CHANGES_REQUESTED: 'changes_requested',
+  REVIEW_REQUIRED: 'review_required',
+}
+const MERGEABLE: Record<string, Mergeable> = { MERGEABLE: 'mergeable', CONFLICTING: 'conflicting' }
+
+export function mapSignals(raw: RawSignals): PrSignals {
+  return {
+    reviewDecision: (raw.reviewDecision && REVIEW_DECISIONS[raw.reviewDecision]) || null,
+    mergeable: MERGEABLE[raw.mergeable] ?? 'unknown',
+    checks: mapChecks(raw.statusCheckRollup),
+  }
 }
 
 export function mapPull(raw: RawPull): PullSnapshot {
@@ -287,7 +334,9 @@ export function mapPull(raw: RawPull): PullSnapshot {
     assignees: present(raw.assignees.nodes).map(a => a.login),
     reviewRequests: mapReviewRequests(raw.reviewRequests),
     status: raw.state === 'OPEN' ? 'open' : 'closed',
+    merged: raw.merged,
     stats: { additions: raw.additions, deletions: raw.deletions, changedFiles: raw.changedFiles },
+    signals: mapSignals(raw),
   }
 
   return {
@@ -343,7 +392,9 @@ export function mapRestPull(raw: RawRestPull): PullRequest {
       ...(raw.requested_teams ?? []).map((t): ReviewRequest => ({ kind: 'team', slug: `${owner}/${t.slug}` })),
     ],
     status: raw.state === 'open' ? 'open' : 'closed',
+    merged: false,
     stats: null,
+    signals: null,
   }
 }
 

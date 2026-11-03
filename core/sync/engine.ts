@@ -1,5 +1,5 @@
 import { deriveRole, ROLE_ORDER } from '../domain/roles'
-import { needsDetail, type PullRequest, type PullSnapshot, type Viewer } from '../domain/types'
+import { needsDetail, type PrSignals, type PullRequest, type PullSnapshot, type Viewer } from '../domain/types'
 import { diffIndex } from './diffIndex'
 import { HostError, type HostAdapter, type PullThreadStates, type Store } from './interfaces'
 import { buildPushEvents, wantsPushActivity } from './pushes'
@@ -45,6 +45,24 @@ export function patchThreadStates(
     return { ...thread, isResolved: state.isResolved, isOutdated: state.isOutdated }
   })
   return changed ? { ...s, threads } : null
+}
+
+/** Returns a new snapshot if the signals differ, otherwise null. */
+export function patchSignals(s: PullSnapshot, signals: PrSignals): PullSnapshot | null {
+  if (JSON.stringify(s.pr.signals) === JSON.stringify(signals)) return null
+  return { ...s, pr: { ...s.pr, signals } }
+}
+
+/** A PR's next snapshot after a sweep, or null if nothing changed. */
+function applySweep(s: PullSnapshot, state: PullThreadStates): PullSnapshot | null {
+  const threads = patchThreadStates(s, state.threads)
+  return patchSignals(threads ?? s, state.signals) ?? threads
+}
+
+/** Checks and conflicts belong to a commit, so a new head makes them unknown again. */
+function signalsAfterIndex(prior: PullRequest, next: PullRequest): PrSignals | null {
+  if (!prior.signals || prior.headOid === next.headOid) return prior.signals
+  return { ...prior.signals, checks: null, mergeable: 'unknown' }
 }
 
 /** Runs sync against the two interfaces. Knows nothing about GitHub or SQL. */
@@ -107,7 +125,26 @@ export class SyncEngine {
       this.snapshots.set(prKey, current)
       await this.options.store.putSnapshots([current])
     }
-    if (needsDetail(current)) await this.refresh(prKey)
+    if (needsDetail(current)) {
+      await this.refresh(prKey)
+      return
+    }
+    // Nothing else is wrong with the PR if this fails, and the next poll tries again.
+    await this.refreshSignals(prKey).catch(() => {})
+  }
+
+  /** Checks finish without touching `updatedAt`, so a PR on screen asks directly. */
+  async refreshSignals(prKey: string) {
+    const prior = this.snapshots.get(prKey)
+    if (!prior || prior.pr.status !== 'open' || prior.detailUpdatedAt === null) return
+    const [state] = await this.options.host.fetchThreadStates(prior.pr.repo, [prior.pr.nodeId])
+    // A sync may have replaced the snapshot while this was out.
+    const current = this.snapshots.get(prKey)
+    const patched = state && current && applySweep(current, state)
+    if (!patched) return
+    this.snapshots.set(prKey, patched)
+    await this.options.store.putSnapshots([patched])
+    this.options.onChange?.([patched])
   }
 
   /** Records a thread's resolved state right after changing it on the host. */
@@ -198,14 +235,14 @@ export class SyncEngine {
     return { repo, notModified: false, pushed: diff.pushed.map(p => p.key) }
   }
 
-  /** Catches resolves and unresolves, which leave `updatedAt` alone. */
+  /** Catches resolves, unresolves and finished checks, which leave `updatedAt` alone. */
   private async sweepThreadStates(repo: string) {
     const now = this.now()
     const last = this.lastSweepAt.get(repo)
     if (last !== undefined && now - last < THREAD_SWEEP_INTERVAL_MS) return
 
     const candidates = this.forRepo(repo).filter(s =>
-      s.pr.status === 'open' && s.threads.some(t => t.kind === 'code'))
+      s.pr.status === 'open' && s.detailUpdatedAt !== null)
     const byNodeId = new Map(candidates.map(s => [s.pr.nodeId, s]))
     const ids = [...byNodeId.keys()]
 
@@ -214,7 +251,7 @@ export class SyncEngine {
       const states = await this.options.host.fetchThreadStates(repo, ids.slice(i, i + SWEEP_BATCH_SIZE))
       for (const state of states) {
         const snapshot = byNodeId.get(state.nodeId)
-        const patched = snapshot && patchThreadStates(snapshot, state.threads)
+        const patched = snapshot && applySweep(snapshot, state)
         if (patched) {
           this.snapshots.set(patched.pr.key, patched)
           changed.push(patched)
@@ -233,7 +270,7 @@ export class SyncEngine {
   private mergeIndexEntry(pr: PullRequest): PullSnapshot {
     const prior = this.snapshots.get(pr.key)
     const merged: PullSnapshot = prior
-      ? { ...prior, pr: { ...pr, stats: prior.pr.stats } }
+      ? { ...prior, pr: { ...pr, stats: prior.pr.stats, signals: signalsAfterIndex(prior.pr, pr) } }
       : { pr, threads: [], events: [], detailUpdatedAt: null, pushActivity: [], pushActivityHead: null }
     this.snapshots.set(pr.key, merged)
     return merged
