@@ -32,10 +32,16 @@ export interface StatePolicy {
  * user says nothing. Checked when deriving, so changing this list needs no
  * refetch. Graphite's stack comment comes in two forms.
  */
-const AUTOMATED_BODIES: RegExp[] = [
+const GRAPHITE_BODIES: RegExp[] = [
   /utm_source=stack-comment/,
   /not mergeable via GitHub because a downstack PR is open/,
 ]
+const AUTOMATED_BODIES = GRAPHITE_BODIES
+
+/** Its stack comments say a repo uses Graphite, even without a local checkout. */
+export function hasGraphiteComment({ events }: Pick<PullSnapshot, 'events'>): boolean {
+  return events.some(e => e.kind === 'comment' && GRAPHITE_BODIES.some(body => body.test(e.body ?? '')))
+}
 
 export const DEFAULT_POLICY: StatePolicy = { ignoredLogins: [], automatedBodies: AUTOMATED_BODIES }
 

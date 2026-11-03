@@ -3,7 +3,8 @@ import { migrate } from '@adapters/store/migrations'
 import { SqliteStore } from '@adapters/store/sqliteStore'
 import type { MentionableUser } from '@core/actions/editing'
 import { overrideTime } from '@core/actions/reply'
-import { DEFAULT_POLICY } from '@core/domain/threadState'
+import { resolveGraphite, type GraphiteMode } from '@core/domain/prLinks'
+import { DEFAULT_POLICY, hasGraphiteComment } from '@core/domain/threadState'
 import { deriveThreadViews, emptyLocalState, type LocalState, type ThreadView } from '@core/domain/threadView'
 import type { PullRequest, PullSnapshot, Viewer } from '@core/domain/types'
 import { SyncEngine } from '@core/sync/engine'
@@ -53,6 +54,10 @@ const prListDensity = shallowRef<PrListDensity>('default')
 const prLoad = shallowRef<Record<string, 'loading' | 'done' | 'failed'>>({})
 const savedStackNames = shallowRef<Record<string, SavedStackName[]>>({})
 const stackNamesEnabled = shallowRef(true)
+const GRAPHITE_SETTING = 'graphiteModes'
+/** Only what the viewer chose. A repo that isn't here is on auto. */
+const graphiteModes = shallowRef<Record<string, Exclude<GraphiteMode, 'auto'>>>({})
+const graphiteCheckouts = shallowRef<Record<string, boolean>>({})
 
 /** Applies a local link for a reply GitHub can't connect to its thread. */
 async function linkReply(threadKey: string, at: string) {
@@ -110,6 +115,9 @@ async function refreshLocalBranches(repo: string, force = false) {
 
   const checkout = checkouts.value[repo]
   const raw = checkout ? await gtState(checkout).catch(() => null) : null
+  if (Boolean(raw) !== Boolean(graphiteCheckouts.value[repo])) {
+    graphiteCheckouts.value = { ...graphiteCheckouts.value, [repo]: Boolean(raw) }
+  }
   const branches = localBranchesFromGtState(raw)
   const existing = localBranches.value[repo] ?? []
   if (branches.join() !== existing.join()) {
@@ -202,6 +210,7 @@ async function start() {
 
     local.value = await store.loadLocalState()
     checkouts.value = await store.getSetting<Record<string, string>>(CHECKOUTS_SETTING) ?? {}
+    graphiteModes.value = await store.getSetting<typeof graphiteModes.value>(GRAPHITE_SETTING) ?? {}
     ignoredLogins.value = await store.getSetting<string[]>(POLICY_SETTING) ?? []
     titleFormat.value = await store.getSetting<string>(TITLE_FORMAT_SETTING) ?? DEFAULT_TITLE_FORMAT
     prListDensity.value = await store.getSetting<PrListDensity>(DENSITY_SETTING) ?? 'default'
@@ -270,6 +279,7 @@ async function removeRepo(repo: string) {
   }
   delete syncStates.value[repo]
   savedStackNames.value = Object.fromEntries(Object.entries(savedStackNames.value).filter(([key]) => key !== repo))
+  await setGraphiteMode(repo, 'auto')
 }
 
 /** Every thread with its state. Everything the panes show is a view over this. */
@@ -485,6 +495,30 @@ async function setCheckout(repo: string, path: string | null) {
   void refreshLocalBranches(repo, true)
 }
 
+/** Repos where some PR carries a Graphite stack comment. */
+const reposWithGraphiteComments = computed(() => {
+  const found = new Set<string>()
+  for (const s of snapshots.value.values()) {
+    if (!found.has(s.pr.repo) && hasGraphiteComment(s)) found.add(s.pr.repo)
+  }
+  return found
+})
+
+const graphiteModeOf = (repo: string): GraphiteMode => graphiteModes.value[repo] ?? 'auto'
+
+const graphiteDetected = (repo: string) =>
+  Boolean(graphiteCheckouts.value[repo]) || reposWithGraphiteComments.value.has(repo)
+
+const usesGraphite = (repo: string) => resolveGraphite(graphiteModeOf(repo), graphiteDetected(repo))
+
+async function setGraphiteMode(repo: string, mode: GraphiteMode) {
+  const next = { ...graphiteModes.value }
+  if (mode === 'auto') delete next[repo]
+  else next[repo] = mode
+  graphiteModes.value = next
+  await store.setSetting(GRAPHITE_SETTING, next)
+}
+
 async function setIgnoredLogins(logins: string[]) {
   ignoredLogins.value = logins
   await store.setSetting(POLICY_SETTING, logins)
@@ -519,6 +553,10 @@ export function useWorkspace() {
     folderCounts,
     checkouts,
     setCheckout,
+    graphiteModeOf,
+    graphiteDetected,
+    usesGraphite,
+    setGraphiteMode,
     ignoredLogins,
     setIgnoredLogins,
     titleFormat,

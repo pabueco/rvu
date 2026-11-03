@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import type { GraphiteMode } from '@core/domain/prLinks'
 import { ROLE_LABELS, type PrRole } from '@core/domain/roles'
 import type { SidebarRepo } from '@core/views/sidebar'
 
 const props = defineProps<{ section: SidebarRepo }>()
-const { removeRepo } = useWorkspace()
+const { removeRepo, graphiteModeOf, graphiteDetected, setGraphiteMode } = useWorkspace()
 const { isCollapsed, toggle } = useCollapsed()
 
 const branchesKey = computed(() => `branches:${props.section.repo}`)
@@ -13,10 +14,32 @@ const visibleGroups = computed(() => props.section.groups.filter(g => g.count > 
 
 const checkoutOpen = ref(false)
 
+const graphiteLabel = computed(() => {
+  const mode = graphiteModeOf(props.section.repo)
+  if (mode === 'on') return 'Graphite: on'
+  if (mode === 'off') return 'Graphite: off'
+  return `Graphite: auto (${graphiteDetected(props.section.repo) ? 'on' : 'off'})`
+})
+
+const graphiteModeItem = (label: string, mode: GraphiteMode) => ({
+  label,
+  type: 'checkbox' as const,
+  checked: graphiteModeOf(props.section.repo) === mode,
+  onSelect: () => void setGraphiteMode(props.section.repo, mode),
+})
+
 const menu = computed(() => [[{
   label: 'Set local checkout…',
   icon: 'i-lucide-folder-code',
   onSelect: () => { checkoutOpen.value = true },
+}, {
+  label: graphiteLabel.value,
+  icon: 'i-lucide-layers',
+  children: [[
+    graphiteModeItem('Auto-detect', 'auto'),
+    graphiteModeItem('On', 'on'),
+    graphiteModeItem('Off', 'off'),
+  ]],
 }, {
   label: 'Remove repo',
   icon: 'i-lucide-trash-2',

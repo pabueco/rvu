@@ -15,7 +15,7 @@ async function save() {
 </script>
 
 <template>
-  <UModal v-model:open="open" :title="`Local checkout of ${repo}`" description="Used to open a thread's file in VS Code. Leave empty to turn this off.">
+  <UModal v-model:open="open" :title="`Local checkout of ${repo}`" description="Used to open a thread's file in VS Code, and to detect Graphite. Leave empty to turn this off.">
     <template #body>
       <form class="space-y-3" @submit.prevent="save">
         <UInput

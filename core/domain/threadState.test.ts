@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_POLICY, deriveState, isMessage, type StateContext } from './threadState'
+import { DEFAULT_POLICY, deriveState, hasGraphiteComment, isMessage, type StateContext } from './threadState'
 import type { Actor, ConvEvent, PullSnapshot, ThreadKind, ThreadRecord, Viewer } from './types'
 
 const viewer: Viewer = { login: 'me', teams: [] }
@@ -450,5 +450,19 @@ describe('inbox ordering and reasons', () => {
 describe('isMessage', () => {
   it('rejects pushes', () => {
     expect(isMessage(push('t'), thread())).toBe(false)
+  })
+})
+
+describe('hasGraphiteComment', () => {
+  const comment = (body: string) => ({ kind: 'comment', body }) as ConvEvent
+
+  it('spots either form of the stack comment', () => {
+    expect(hasGraphiteComment({ events: [comment('<a href="https://app.graphite.com/x?utm_source=stack-comment-icon">x</a>')] })).toBe(true)
+    expect(hasGraphiteComment({ events: [comment('not mergeable via GitHub because a downstack PR is open')] })).toBe(true)
+  })
+
+  it('isn\'t fooled by ordinary comments or other kinds of event', () => {
+    expect(hasGraphiteComment({ events: [comment('We should try Graphite')] })).toBe(false)
+    expect(hasGraphiteComment({ events: [{ kind: 'description', body: 'utm_source=stack-comment' } as ConvEvent] })).toBe(false)
   })
 })
