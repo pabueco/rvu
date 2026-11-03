@@ -43,10 +43,6 @@ const editorUrl = computed(() => {
   return vscodeLink(checkout, view.thread.path, view.thread.lineRange?.end)
 })
 
-// A resolved thread starts folded, like on GitHub.
-const showResolved = ref(false)
-watch(() => selectedThread.value?.thread.key, () => { showResolved.value = false })
-const folded = computed(() => selectedThread.value?.thread.isResolved && !showResolved.value)
 </script>
 
 <template>
@@ -98,37 +94,25 @@ const folded = computed(() => selectedThread.value?.thread.isResolved && !showRe
           <DetailDiffHunk :hunk="selectedThread.thread.diffHunk" :range="selectedThread.thread.lineRange" />
         </div>
 
-        <button
-          v-if="folded"
-          type="button"
-          class="w-full rounded-md border border-default px-3 py-2 text-left text-xs text-muted hover:bg-elevated"
-          :aria-expanded="false"
-          @click="showResolved = true"
-        >
-          Resolved. Show {{ timeline.length }} {{ timeline.length === 1 ? 'item' : 'items' }}.
-        </button>
-
-        <template v-else>
-          <template v-for="item in timeline" :key="item.key">
-            <DetailMessageItem
-              v-if="item.kind === 'message'"
-              :event="item.event"
-              :counted="item.counted"
-              :now="now"
-            />
-            <div v-else class="flex items-center gap-2 text-xs text-dimmed" role="note">
-              <span class="h-px flex-1 border-t border-dashed border-default" />
-              <UIcon name="i-lucide-git-commit-horizontal" class="size-3.5" />
-              <span :title="item.approx ? 'Time is the commit date, not when it was pushed' : new Date(item.at).toLocaleString()">
-                {{ item.actor ? `@${item.actor} ` : '' }}{{ pushLabel(item) }} · {{ item.approx ? '~' : '' }}{{ shortAgo(item.at, now) }}
-              </span>
-              <span class="h-px flex-1 border-t border-dashed border-default" />
-            </div>
-          </template>
-          <p v-if="!timeline.length" class="text-sm text-muted">
-            {{ selectedThread.thread.kind === 'main' ? 'No description or comments yet.' : 'No messages yet.' }}
-          </p>
+        <template v-for="item in timeline" :key="item.key">
+          <DetailMessageItem
+            v-if="item.kind === 'message'"
+            :event="item.event"
+            :counted="item.counted"
+            :now="now"
+          />
+          <div v-else class="flex items-center gap-2 text-xs text-dimmed" role="note">
+            <span class="h-px flex-1 border-t border-dashed border-default" />
+            <UIcon name="i-lucide-git-commit-horizontal" class="size-3.5" />
+            <span :title="item.approx ? 'Time is the commit date, not when it was pushed' : new Date(item.at).toLocaleString()">
+              {{ item.actor ? `@${item.actor} ` : '' }}{{ pushLabel(item) }} · {{ item.approx ? '~' : '' }}{{ shortAgo(item.at, now) }}
+            </span>
+            <span class="h-px flex-1 border-t border-dashed border-default" />
+          </div>
         </template>
+        <p v-if="!timeline.length" class="text-sm text-muted">
+          {{ selectedThread.thread.kind === 'main' ? 'No description or comments yet.' : 'No messages yet.' }}
+        </p>
       </div>
 
       <DetailReplyBox :key="selectedThread.thread.key" :view="selectedThread" />

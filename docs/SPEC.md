@@ -134,7 +134,7 @@ Light and dark themes follow the system setting.
 - All comments with author, relative time, and rendered markdown.
 - Pushes (new commits, force-pushes) that happened between comments, shown inline in the thread.
 - Actions: reply, resolve or unresolve, mark done locally, open on GitHub, open the file in the editor (e.g. a `vscode://` link when a local checkout path is configured).
-- Resolved threads render collapsed and greyed out.
+- Resolved threads render greyed out, and open in full when selected.
 
 ### Editor
 
