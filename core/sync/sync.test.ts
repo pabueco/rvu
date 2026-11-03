@@ -201,6 +201,13 @@ class FakeHost implements HostAdapter {
     return []
   }
 
+  signals: PrSignals | null = null
+  signalCalls: string[] = []
+  fetchSignals = async (nodeId: string) => {
+    this.signalCalls.push(nodeId)
+    return this.signals
+  }
+
   fetchThreadStates = async (_repo: string, ids: string[]) => {
     this.sweepCalls.push(ids)
     return this.threadStates.filter(s => ids.includes(s.nodeId))
@@ -435,7 +442,7 @@ describe('SyncEngine', () => {
       await engine.sync('o/r')
       expect(engine.all()[0]!.threads[0]!.isResolved).toBe(false)
 
-      host.threadStates = [{ nodeId: 'n1', threads: [{ remoteId: 'T1', isResolved: true, isOutdated: false }], signals }]
+      host.threadStates = [{ nodeId: 'n1', threads: [{ remoteId: 'T1', isResolved: true, isOutdated: false }] }]
       clock.now = 1 + 5 * 60_000
       const result = await engine.sync('o/r')
 
@@ -457,35 +464,11 @@ describe('SyncEngine', () => {
       expect(host.sweepCalls).toEqual([['n1']])
     })
 
-    it('covers PRs without code threads, for their checks', async () => {
-      const { host, engine, clock } = setup(1)
-      host.pulls = [pr(1)]
-      await engine.sync('o/r')
-      host.sweepCalls = []
-      clock.now = 1 + 5 * 60_000
-      await engine.sync('o/r')
-      expect(host.sweepCalls).toEqual([['n1']])
-    })
-
-    it('skips PRs whose details were never fetched', async () => {
+    it('skips PRs with no code threads and costs nothing without any', async () => {
       const { host, engine } = setup(1)
-      host.involved = []
-      host.pulls = [{ ...pr(1), author: { login: 'someone', kind: 'user' } }]
+      host.pulls = [pr(1)]
       await engine.sync('o/r')
       expect(host.sweepCalls).toEqual([])
-    })
-
-    it('picks up finished checks when the index reports no change', async () => {
-      const { host, engine, clock } = setup(1)
-      host.pulls = [pr(1)]
-      await engine.sync('o/r')
-
-      const done = { ...signals, checks: { state: 'success', total: 2, failed: 0, pending: 0 } } as const
-      host.threadStates = [{ nodeId: 'n1', threads: [], signals: done }]
-      clock.now = 1 + 5 * 60_000
-      await engine.sync('o/r')
-
-      expect(engine.all()[0]!.pr.signals).toEqual(done)
     })
 
     it('notifies and saves only when a flag changed', async () => {
@@ -495,16 +478,16 @@ describe('SyncEngine', () => {
       const clock = { now: 1 }
       const engine = new SyncEngine({ host, store, viewer, now: () => clock.now, onChange: () => { notified++ } })
       host.detail = () => ({ threads: [code('T1')] })
-      host.pulls = [pr(1, 't1', { signals })]
+      host.pulls = [pr(1)]
       await engine.sync('o/r')
 
       notified = 0
-      host.threadStates = [{ nodeId: 'n1', threads: [{ remoteId: 'T1', isResolved: false, isOutdated: false }], signals }]
+      host.threadStates = [{ nodeId: 'n1', threads: [{ remoteId: 'T1', isResolved: false, isOutdated: false }] }]
       clock.now = 1 + 5 * 60_000
       await engine.sync('o/r')
       expect(notified).toBe(0)
 
-      host.threadStates = [{ nodeId: 'n1', threads: [{ remoteId: 'T1', isResolved: true, isOutdated: false }], signals }]
+      host.threadStates = [{ nodeId: 'n1', threads: [{ remoteId: 'T1', isResolved: true, isOutdated: false }] }]
       clock.now = 1 + 10 * 60_000
       await engine.sync('o/r')
       expect(notified).toBe(1)
@@ -680,7 +663,7 @@ describe('signals across index updates', () => {
   const known = {
     reviewDecision: 'approved',
     mergeable: 'mergeable',
-    checks: { state: 'success', total: 1, failed: 0, pending: 0 },
+    checks: { state: 'success', total: 1, passed: 1, failed: 0, cancelled: 0, pending: 0 },
   } as const
 
   async function syncedWith(next: Partial<PullRequest>) {
@@ -700,39 +683,92 @@ describe('signals across index updates', () => {
     expect(await syncedWith({})).toEqual(known)
   })
 
+  it('survive a detail fetch, which doesn\'t have them', async () => {
+    const { host, engine } = setup(1)
+    host.pulls = [pr(1, 't1')]
+    await engine.sync('o/r')
+    host.signals = known
+    await engine.refreshSignals('o/r#1')
+
+    host.pulls = [pr(1, 't2')]
+    host.etag = 'changed'
+    await engine.sync('o/r')
+
+    expect(host.fetchCalls.flat().filter(id => id === 'n1')).toHaveLength(2)
+    expect(engine.all()[0]!.pr.signals).toEqual(known)
+  })
+
   it('forget checks and conflicts when the head moves, but not the review', async () => {
     expect(await syncedWith({ headOid: 'moved' })).toEqual({ reviewDecision: 'approved', mergeable: 'unknown', checks: null })
   })
 })
 
 describe('refreshSignals', () => {
-  it('updates a PR that has details, and tells the UI', async () => {
-    const { host, engine } = setup(1)
+  it('updates the PR, saves it and tells the UI', async () => {
+    const host = new FakeHost()
+    const store = new MemoryStore()
+    const changed: string[] = []
+    const engine = new SyncEngine({ host, store, viewer, onChange: c => changed.push(...c.map(s => s.pr.key)) })
     host.pulls = [pr(1)]
     await engine.sync('o/r')
+    changed.length = 0
 
-    host.threadStates = [{ nodeId: 'n1', threads: [], signals }]
+    host.signals = signals
+    await engine.refreshSignals('o/r#1')
+
+    expect(engine.all()[0]!.pr.signals).toEqual(signals)
+    expect(store.snapshots.get('o/r#1')!.pr.signals).toEqual(signals)
+    expect(changed).toEqual(['o/r#1'])
+  })
+
+  it('stays quiet when nothing changed', async () => {
+    const host = new FakeHost()
+    let notified = 0
+    const engine = new SyncEngine({ host, store: new MemoryStore(), viewer, onChange: () => { notified++ } })
+    host.pulls = [pr(1, 't1', { signals })]
+    await engine.sync('o/r')
+    notified = 0
+
+    host.signals = { ...signals }
+    await engine.refreshSignals('o/r#1')
+
+    expect(notified).toBe(0)
+  })
+
+  it('works before the PR\'s details have been fetched', async () => {
+    const { host, engine } = setup(1)
+    host.involved = []
+    host.pulls = [{ ...pr(1), author: { login: 'someone', kind: 'user' } }]
+    await engine.sync('o/r')
+
+    host.signals = signals
     await engine.refreshSignals('o/r#1')
 
     expect(engine.all()[0]!.pr.signals).toEqual(signals)
   })
 
-  it('asks nothing for a PR without details', async () => {
-    const { host, engine } = setup(1)
-    host.involved = []
-    host.pulls = [{ ...pr(1), author: { login: 'someone', kind: 'user' } }]
-    await engine.sync('o/r')
-    host.sweepCalls = []
-    await engine.refreshSignals('o/r#1')
-    expect(host.sweepCalls).toEqual([])
-  })
-
-  it('doesn\'t fail opening a PR when it fails', async () => {
+  it('leaves a closed PR alone, and survives one that has gone', async () => {
     const { host, engine } = setup(1)
     host.pulls = [pr(1)]
     await engine.sync('o/r')
-    host.fetchThreadStates = async () => { throw new Error('boom') }
-    await expect(engine.open('o/r#1')).resolves.toBeUndefined()
+
+    host.signalCalls = []
+    host.pulls = []
+    host.etag = 'changed'
+    await engine.sync('o/r')
+    await engine.refreshSignals('o/r#1')
+    expect(host.signalCalls).toEqual([])
+
+    await expect(engine.refreshSignals('o/r#unknown')).resolves.toBeUndefined()
+  })
+
+  it('isn\'t something opening a PR waits on or fails from', async () => {
+    const { host, engine } = setup(1)
+    host.pulls = [pr(1)]
+    await engine.sync('o/r')
+    host.signalCalls = []
+    await engine.open('o/r#1')
+    expect(host.signalCalls).toEqual([])
   })
 })
 

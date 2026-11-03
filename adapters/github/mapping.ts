@@ -62,20 +62,21 @@ export interface RawReviewRequestEvent {
   createdAt: string
   requestedReviewer: { login?: string, combinedSlug?: string } | null
 }
-export interface RawCheckRollup {
-  state: string
-  contexts: {
-    totalCount: number
-    checkRunCountsByState: { state: string, count: number }[] | null
-    statusContextCountsByState: { state: string, count: number }[] | null
+export type RawCheckContext =
+  | {
+    __typename: 'CheckRun'
+    name: string
+    status: string
+    conclusion: string | null
+    startedAt: string | null
+    checkSuite: { app: { slug: string } | null, workflowRun: { workflow: { name: string } } | null }
   }
-}
+  | { __typename: 'StatusContext', context: string, state: string }
 export interface RawSignals {
   reviewDecision: string | null
   mergeable: string
-  statusCheckRollup: RawCheckRollup | null
 }
-export interface RawPull extends RawSignals {
+export interface RawPull {
   id: string
   number: number
   title: string
@@ -135,21 +136,56 @@ function mapReviewRequestTimes(raw: RawPull): Record<string, string> {
   return times
 }
 
-const FAILED_CHECKS = new Set(['FAILURE', 'ERROR', 'TIMED_OUT', 'CANCELLED', 'STARTUP_FAILURE', 'ACTION_REQUIRED'])
+const PASSED_CHECKS = new Set(['SUCCESS'])
+const FAILED_CHECKS = new Set(['FAILURE', 'ERROR', 'TIMED_OUT', 'STARTUP_FAILURE', 'ACTION_REQUIRED'])
+const CANCELLED_CHECKS = new Set(['CANCELLED'])
 const PENDING_CHECKS = new Set(['PENDING', 'EXPECTED', 'QUEUED', 'IN_PROGRESS', 'WAITING', 'REQUESTED'])
 
-function mapChecks(rollup: RawCheckRollup | null): CheckSummary | null {
-  if (!rollup) return null
-  const counts = [
-    ...(rollup.contexts.checkRunCountsByState ?? []),
-    ...(rollup.contexts.statusContextCountsByState ?? []),
-  ]
-  const sum = (states: Set<string>) => counts.reduce((n, c) => states.has(c.state) ? n + c.count : n, 0)
+/**
+ * Graphite's own gate, which stays in progress while a downstack PR is open. It says
+ * nothing about this PR's code, and would keep a green PR "running" for days.
+ */
+const IGNORED_CHECKS = new Set(['Graphite / mergeability_check'])
+
+/**
+ * The host lists every run on the head commit, including ones a re-run replaced, and
+ * its rollup state and counts include them too. One cancelled run re-triggered a minute
+ * later turned 1 cancelled check into 40 and a green PR into a failure. So the summary
+ * reads the checks themselves, keeping each job's latest run. Job names repeat across
+ * workflows, so a job is the pair of them.
+ */
+function latestChecks(contexts: RawCheckContext[]): string[] {
+  const latest = new Map<string, { at: string, state: string }>()
+  for (const context of contexts) {
+    if (context.__typename === 'StatusContext') {
+      latest.set(`status:${context.context}`, { at: '', state: context.state })
+      continue
+    }
+    if (IGNORED_CHECKS.has(context.name)) continue
+    const suite = context.checkSuite
+    const key = `${suite.workflowRun?.workflow.name ?? suite.app?.slug ?? ''}:${context.name}`
+    // A run that hasn't started yet is the newest one there is.
+    const at = context.startedAt ?? '\uffff'
+    const prior = latest.get(key)
+    if (!prior || at >= prior.at) latest.set(key, { at, state: context.conclusion ?? context.status })
+  }
+  return [...latest.values()].map(check => check.state)
+}
+
+export function mapChecks(contexts: RawCheckContext[]): CheckSummary | null {
+  const states = latestChecks(contexts)
+  if (!states.length) return null
+  const count = (group: Set<string>) => states.filter(state => group.has(state)).length
+  const failed = count(FAILED_CHECKS)
+  const cancelled = count(CANCELLED_CHECKS)
+  const pending = count(PENDING_CHECKS)
   return {
-    state: rollup.state === 'SUCCESS' ? 'success' : rollup.state === 'FAILURE' || rollup.state === 'ERROR' ? 'failure' : 'pending',
-    total: rollup.contexts.totalCount,
-    failed: sum(FAILED_CHECKS),
-    pending: sum(PENDING_CHECKS),
+    state: failed ? 'failure' : cancelled ? 'cancelled' : pending ? 'pending' : 'success',
+    total: states.length,
+    passed: count(PASSED_CHECKS),
+    failed,
+    cancelled,
+    pending,
   }
 }
 
@@ -160,11 +196,11 @@ const REVIEW_DECISIONS: Record<string, ReviewDecision> = {
 }
 const MERGEABLE: Record<string, Mergeable> = { MERGEABLE: 'mergeable', CONFLICTING: 'conflicting' }
 
-export function mapSignals(raw: RawSignals): PrSignals {
+export function mapSignals(raw: RawSignals, contexts: RawCheckContext[]): PrSignals {
   return {
     reviewDecision: (raw.reviewDecision && REVIEW_DECISIONS[raw.reviewDecision]) || null,
     mergeable: MERGEABLE[raw.mergeable] ?? 'unknown',
-    checks: mapChecks(raw.statusCheckRollup),
+    checks: mapChecks(contexts),
   }
 }
 
@@ -336,7 +372,7 @@ export function mapPull(raw: RawPull): PullSnapshot {
     status: raw.state === 'OPEN' ? 'open' : 'closed',
     merged: raw.merged,
     stats: { additions: raw.additions, deletions: raw.deletions, changedFiles: raw.changedFiles },
-    signals: mapSignals(raw),
+    signals: null,
   }
 
   return {

@@ -48,7 +48,23 @@ export function reviewStatus({ pr, events }: Pick<PullSnapshot, 'pr' | 'events'>
 const plural = (count: number, one: string) => `${count} ${one}${count === 1 ? '' : 's'}`
 
 export function checksLabel(checks: CheckSummary): string {
-  if (checks.state === 'success') return plural(checks.total, 'check') + ' passed'
-  if (checks.state === 'failure') return checks.failed ? `${checks.failed} failing` : 'Checks failing'
-  return checks.pending ? `${checks.pending} running` : 'Checks running'
+  switch (checks.state) {
+    // Every check can have been skipped, which leaves nothing to count.
+    case 'success': return checks.passed ? `${plural(checks.passed, 'check')} passed` : 'Checks passed'
+    case 'failure': return `${checks.failed} failing`
+    case 'cancelled': return `${checks.cancelled} cancelled`
+    case 'pending': return `${checks.pending} running`
+  }
+}
+
+/** Everything the label leaves out, such as "40 passed, 40 cancelled, 7 skipped". */
+export function checksBreakdown({ total, passed, failed, cancelled, pending }: CheckSummary): string {
+  const skipped = total - passed - failed - cancelled - pending
+  return [
+    failed && `${failed} failing`,
+    pending && `${pending} running`,
+    passed && `${passed} passed`,
+    cancelled && `${cancelled} cancelled`,
+    skipped > 0 && `${skipped} skipped`,
+  ].filter(Boolean).join(', ')
 }

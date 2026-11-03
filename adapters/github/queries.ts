@@ -9,18 +9,10 @@ const THREAD = `id isResolved isOutdated path line startLine originalLine origin
 const ISSUE_COMMENT = `id ${ACTOR} createdAt body bodyHTML url isMinimized`
 const REVIEW = `id state ${ACTOR} submittedAt createdAt body bodyHTML url isMinimized`
 
-const SIGNALS = `reviewDecision mergeable
-  statusCheckRollup { state contexts(first: 1) {
-    totalCount
-    checkRunCountsByState { state count }
-    statusContextCountsByState { state count }
-  } }`
-
 export const PULL_FIELDS = `
   id number title url isDraft isCrossRepository state merged createdAt updatedAt
   body bodyHTML additions deletions changedFiles locked
   baseRefName headRefName headRefOid
-  ${SIGNALS}
   ${ACTOR}
   repository { nameWithOwner }
   assignees(first: 20) { nodes { login } }
@@ -80,8 +72,24 @@ export const MORE_REVIEWS = `query($id: ID!, $after: String) {
 export const THREAD_STATES_BY_ID = `query($ids: [ID!]!) {
   nodes(ids: $ids) { ... on PullRequest {
     id
-    ${SIGNALS}
     reviewThreads(first: 100) { nodes { id isResolved isOutdated } }
+  } }
+}`
+
+export const PULL_SIGNALS = `query($id: ID!, $after: String) {
+  node(id: $id) { ... on PullRequest {
+    reviewDecision mergeable
+    statusCheckRollup { contexts(first: 100, after: $after) {
+      pageInfo { hasNextPage endCursor }
+      nodes {
+        __typename
+        ... on CheckRun {
+          name status conclusion startedAt
+          checkSuite { app { slug } workflowRun { workflow { name } } }
+        }
+        ... on StatusContext { context state }
+      }
+    } }
   } }
 }`
 

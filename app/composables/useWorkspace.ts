@@ -133,8 +133,8 @@ async function syncRepo(repo: string) {
   let error: unknown = null
   try {
     await engine.sync(repo)
-    // Checks on the PR being looked at shouldn't wait for the slower sweep.
-    if (currentPr.value?.repo === repo) await engine.refreshSignals(currentPr.value.key)
+    // Nothing is wrong with the sync if this fails, and the next poll tries again.
+    if (currentPr.value?.repo === repo) await engine.refreshSignals(currentPr.value.key).catch(() => {})
     failures.delete(repo)
     state.lastSyncedAt = Date.now()
     state.error = null
@@ -349,6 +349,10 @@ const currentPr = computed<PullRequest | null>(() => {
   const current = selection.value
   if (current.kind === 'pr') return snapshots.value.get(current.prKey)?.pr ?? null
   return selectedThread.value?.pr ?? null
+})
+
+watch(() => currentPr.value?.key, (key) => {
+  if (key) void engine.refreshSignals(key).catch(() => {})
 })
 
 // The list only has open PRs, so a PR leaving it just looks closed. It could as well

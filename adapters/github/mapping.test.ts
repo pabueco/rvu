@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { HostError } from '../../core/sync/interfaces'
 import { GitHubAdapter } from './adapter'
-import { mapActivity, mapActor, mapPull, mapRestPull, type RawPull, type RawRestPull, type RawThread } from './mapping'
+import { mapActivity, mapActor, mapChecks, mapPull, mapRestPull, mapSignals, type RawCheckContext, type RawPull, type RawRestPull, type RawThread } from './mapping'
 import type { Transport, TransportRequest, TransportResponse } from './transport'
 
 function rawPull(extra: Partial<RawPull> = {}): RawPull {
@@ -14,9 +14,6 @@ function rawPull(extra: Partial<RawPull> = {}): RawPull {
     isCrossRepository: false,
     state: 'OPEN',
     merged: false,
-    reviewDecision: null,
-    mergeable: 'UNKNOWN',
-    statusCheckRollup: null,
     createdAt: '2026-01-01T00:00:00Z',
     updatedAt: '2026-01-02T00:00:00Z',
     body: '',
@@ -101,35 +98,6 @@ describe('mapPull', () => {
   it('keeps whether a closed PR was merged', () => {
     expect(mapPull(rawPull({ state: 'MERGED', merged: true })).pr).toMatchObject({ status: 'closed', merged: true })
     expect(mapPull(rawPull({ state: 'CLOSED' })).pr).toMatchObject({ status: 'closed', merged: false })
-  })
-
-  it('maps review, conflicts and checks', () => {
-    const { pr } = mapPull(rawPull({
-      reviewDecision: 'CHANGES_REQUESTED',
-      mergeable: 'CONFLICTING',
-      statusCheckRollup: {
-        state: 'FAILURE',
-        contexts: {
-          totalCount: 9,
-          checkRunCountsByState: [
-            { state: 'SUCCESS', count: 3 },
-            { state: 'FAILURE', count: 2 },
-            { state: 'IN_PROGRESS', count: 1 },
-            { state: 'SKIPPED', count: 1 },
-          ],
-          statusContextCountsByState: [{ state: 'ERROR', count: 1 }, { state: 'PENDING', count: 1 }],
-        },
-      },
-    }))
-    expect(pr.signals).toEqual({
-      reviewDecision: 'changes_requested',
-      mergeable: 'conflicting',
-      checks: { state: 'failure', total: 9, failed: 3, pending: 2 },
-    })
-  })
-
-  it('has no check summary without checks, and doesn\'t guess at unknown values', () => {
-    expect(mapPull(rawPull()).pr.signals).toEqual({ reviewDecision: null, mergeable: 'unknown', checks: null })
   })
 
   it('adds a description event only when there is a description', () => {
@@ -294,11 +262,120 @@ const statusOf = async (p: Promise<unknown>) => {
   }
 }
 
+describe('mapSignals', () => {
+  const run = (workflow: string | null, name: string, conclusion: string | null, startedAt: string | null = '2026-01-01T00:00:00Z', status = 'COMPLETED'): RawCheckContext => ({
+    __typename: 'CheckRun',
+    name,
+    status,
+    conclusion,
+    startedAt,
+    checkSuite: { app: { slug: 'github-actions' }, workflowRun: workflow ? { workflow: { name: workflow } } : null },
+  })
+  const earlier = '2026-01-01T00:00:00Z'
+  const later = '2026-01-01T00:01:00Z'
+  const nobody = { reviewDecision: null, mergeable: 'UNKNOWN' }
+
+  it('maps review and conflicts, and doesn\'t guess at unknown values', () => {
+    expect(mapSignals({ reviewDecision: 'CHANGES_REQUESTED', mergeable: 'CONFLICTING' }, []))
+      .toEqual({ reviewDecision: 'changes_requested', mergeable: 'conflicting', checks: null })
+    expect(mapSignals(nobody, [])).toEqual({ reviewDecision: null, mergeable: 'unknown', checks: null })
+  })
+
+  it('counts each state, for check runs and commit statuses alike', () => {
+    const checks = mapChecks([
+      run('a', 'ok', 'SUCCESS'),
+      run('a', 'bad', 'FAILURE'),
+      run('a', 'skip', 'SKIPPED'),
+      run('a', 'stop', 'CANCELLED'),
+      run('a', 'busy', null, earlier, 'IN_PROGRESS'),
+      { __typename: 'StatusContext', context: 'ci/old', state: 'ERROR' },
+      { __typename: 'StatusContext', context: 'ci/wait', state: 'PENDING' },
+    ])
+    expect(checks).toEqual({ state: 'failure', total: 7, passed: 1, failed: 2, cancelled: 1, pending: 2 })
+  })
+
+  it('keeps only the latest run of a job, in whichever order they come', () => {
+    expect(mapChecks([run('a', 'test', 'CANCELLED', earlier), run('a', 'test', 'SUCCESS', later)]))
+      .toEqual({ state: 'success', total: 1, passed: 1, failed: 0, cancelled: 0, pending: 0 })
+    expect(mapChecks([run('a', 'test', 'SUCCESS', later), run('a', 'test', 'CANCELLED', earlier)]))
+      .toMatchObject({ state: 'success', cancelled: 0 })
+  })
+
+  it('takes a run that hasn\'t started as the newest', () => {
+    expect(mapChecks([run('a', 'test', 'FAILURE', earlier), run('a', 'test', null, null, 'QUEUED')]))
+      .toMatchObject({ state: 'pending', failed: 0, pending: 1 })
+  })
+
+  it('treats jobs of the same name in different workflows as different jobs', () => {
+    expect(mapChecks([run('a', 'lint', 'SUCCESS'), run('b', 'lint', 'FAILURE')]))
+      .toMatchObject({ total: 2, passed: 1, failed: 1 })
+  })
+
+  it('tells jobs without a workflow apart by their app', () => {
+    const other: RawCheckContext = { ...run(null, 'lint', 'FAILURE'), checkSuite: { app: { slug: 'other' }, workflowRun: null } }
+    expect(mapChecks([run(null, 'lint', 'SUCCESS'), other])).toMatchObject({ total: 2 })
+  })
+
+  it('summarises a real PR the way the host\'s own UI does', () => {
+    // Everything was cancelled and re-triggered a minute later, and one job was
+    // cancelled both times. The rollup called this a failure with 40 cancelled.
+    const jobs = Array.from({ length: 38 }, (_, i) => `job-${i}`)
+    const skipped = Array.from({ length: 4 }, (_, i) => `skipped-${i}`)
+    const checks = mapChecks([
+      ...[...jobs, ...skipped].map(job => run(job, 'lint-and-test', 'CANCELLED', earlier)),
+      ...jobs.map(job => run(job, 'lint-and-test', 'SUCCESS', later)),
+      ...skipped.map(job => run(job, 'lint-and-test', 'SKIPPED', later)),
+      run('api', 'lint-and-test', 'CANCELLED', earlier),
+      run('api', 'lint-and-test', 'CANCELLED', later),
+      run(null, 'Graphite / mergeability_check', null, earlier, 'IN_PROGRESS'),
+    ])
+    expect(checks).toEqual({ state: 'cancelled', total: 43, passed: 38, failed: 0, cancelled: 1, pending: 0 })
+  })
+
+  it('leaves out Graphite\'s mergeability check', () => {
+    const gate = run(null, 'Graphite / mergeability_check', null, earlier, 'IN_PROGRESS')
+    expect(mapChecks([run('a', 'test', 'SUCCESS'), gate])).toMatchObject({ state: 'success', total: 1, pending: 0 })
+    expect(mapChecks([gate])).toBeNull()
+  })
+
+  it('has no summary without checks', () => {
+    expect(mapChecks([])).toBeNull()
+  })
+})
+
 describe('GitHubAdapter', () => {
   it('sends the etag and reports a 304', async () => {
     const { adapter, requests } = adapterWith(() => ({ status: 304 }))
     expect(await adapter.listOpenPulls('o/r', 1, 'W/"x"')).toEqual({ kind: 'not_modified' })
     expect(requests[0]!.headers).toEqual({ 'If-None-Match': 'W/"x"' })
+  })
+
+  it('reads every page of a PR\'s checks', async () => {
+    const check = (name: string): RawCheckContext => ({ __typename: 'StatusContext', context: name, state: 'SUCCESS' })
+    const pages = [
+      { pageInfo: { hasNextPage: true, endCursor: 'c1' }, nodes: [check('a')] },
+      { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [check('b'), null] },
+    ]
+    let page = 0
+    const { adapter, requests } = adapterWith(() => ({
+      body: JSON.stringify({ data: { node: {
+        reviewDecision: 'APPROVED',
+        mergeable: 'MERGEABLE',
+        statusCheckRollup: { contexts: pages[page++] },
+      } } }),
+    }))
+    expect(await adapter.fetchSignals('PR1')).toEqual({
+      reviewDecision: 'approved',
+      mergeable: 'mergeable',
+      checks: { state: 'success', total: 2, passed: 2, failed: 0, cancelled: 0, pending: 0 },
+    })
+    expect(requests).toHaveLength(2)
+    expect(requests[1]!.body).toContain('"after":"c1"')
+  })
+
+  it('has no signals for a PR that isn\'t there', async () => {
+    const { adapter } = adapterWith(() => ({ body: JSON.stringify({ data: { node: null } }) }))
+    expect(await adapter.fetchSignals('gone')).toBeNull()
   })
 
   it('reads the next page from the Link header', async () => {

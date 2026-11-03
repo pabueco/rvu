@@ -21,9 +21,11 @@ export type ReviewDecision = 'approved' | 'changes_requested' | 'review_required
 export type Mergeable = 'mergeable' | 'conflicting' | 'unknown'
 
 export interface CheckSummary {
-  state: 'success' | 'failure' | 'pending'
+  state: 'success' | 'failure' | 'cancelled' | 'pending'
   total: number
+  passed: number
   failed: number
+  cancelled: number
   pending: number
 }
 

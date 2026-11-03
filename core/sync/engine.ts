@@ -53,14 +53,8 @@ export function patchSignals(s: PullSnapshot, signals: PrSignals): PullSnapshot 
   return { ...s, pr: { ...s.pr, signals } }
 }
 
-/** A PR's next snapshot after a sweep, or null if nothing changed. */
-function applySweep(s: PullSnapshot, state: PullThreadStates): PullSnapshot | null {
-  const threads = patchThreadStates(s, state.threads)
-  return patchSignals(threads ?? s, state.signals) ?? threads
-}
-
 /** Checks and conflicts belong to a commit, so a new head makes them unknown again. */
-function signalsAfterIndex(prior: PullRequest, next: PullRequest): PrSignals | null {
+function carriedSignals(prior: PullRequest, next: PullRequest): PrSignals | null {
   if (!prior.signals || prior.headOid === next.headOid) return prior.signals
   return { ...prior.signals, checks: null, mergeable: 'unknown' }
 }
@@ -125,22 +119,17 @@ export class SyncEngine {
       this.snapshots.set(prKey, current)
       await this.options.store.putSnapshots([current])
     }
-    if (needsDetail(current)) {
-      await this.refresh(prKey)
-      return
-    }
-    // Nothing else is wrong with the PR if this fails, and the next poll tries again.
-    await this.refreshSignals(prKey).catch(() => {})
+    if (needsDetail(current)) await this.refresh(prKey)
   }
 
-  /** Checks finish without touching `updatedAt`, so a PR on screen asks directly. */
+  /** Checks finish without touching `updatedAt`, and only the PR on screen shows them. */
   async refreshSignals(prKey: string) {
     const prior = this.snapshots.get(prKey)
-    if (!prior || prior.pr.status !== 'open' || prior.detailUpdatedAt === null) return
-    const [state] = await this.options.host.fetchThreadStates(prior.pr.repo, [prior.pr.nodeId])
+    if (prior?.pr.status !== 'open') return
+    const signals = await this.options.host.fetchSignals(prior.pr.nodeId)
     // A sync may have replaced the snapshot while this was out.
     const current = this.snapshots.get(prKey)
-    const patched = state && current && applySweep(current, state)
+    const patched = signals && current && patchSignals(current, signals)
     if (!patched) return
     this.snapshots.set(prKey, patched)
     await this.options.store.putSnapshots([patched])
@@ -235,14 +224,14 @@ export class SyncEngine {
     return { repo, notModified: false, pushed: diff.pushed.map(p => p.key) }
   }
 
-  /** Catches resolves, unresolves and finished checks, which leave `updatedAt` alone. */
+  /** Catches resolves and unresolves, which leave `updatedAt` alone. */
   private async sweepThreadStates(repo: string) {
     const now = this.now()
     const last = this.lastSweepAt.get(repo)
     if (last !== undefined && now - last < THREAD_SWEEP_INTERVAL_MS) return
 
     const candidates = this.forRepo(repo).filter(s =>
-      s.pr.status === 'open' && s.detailUpdatedAt !== null)
+      s.pr.status === 'open' && s.threads.some(t => t.kind === 'code'))
     const byNodeId = new Map(candidates.map(s => [s.pr.nodeId, s]))
     const ids = [...byNodeId.keys()]
 
@@ -251,7 +240,7 @@ export class SyncEngine {
       const states = await this.options.host.fetchThreadStates(repo, ids.slice(i, i + SWEEP_BATCH_SIZE))
       for (const state of states) {
         const snapshot = byNodeId.get(state.nodeId)
-        const patched = snapshot && applySweep(snapshot, state)
+        const patched = snapshot && patchThreadStates(snapshot, state.threads)
         if (patched) {
           this.snapshots.set(patched.pr.key, patched)
           changed.push(patched)
@@ -270,7 +259,7 @@ export class SyncEngine {
   private mergeIndexEntry(pr: PullRequest): PullSnapshot {
     const prior = this.snapshots.get(pr.key)
     const merged: PullSnapshot = prior
-      ? { ...prior, pr: { ...pr, stats: prior.pr.stats, signals: signalsAfterIndex(prior.pr, pr) } }
+      ? { ...prior, pr: { ...pr, stats: prior.pr.stats, signals: carriedSignals(prior.pr, pr) } }
       : { pr, threads: [], events: [], detailUpdatedAt: null, pushActivity: [], pushActivityHead: null }
     this.snapshots.set(pr.key, merged)
     return merged
@@ -375,6 +364,7 @@ export class SyncEngine {
 
       result.push({
         ...incoming,
+        pr: { ...incoming.pr, signals: prior ? carriedSignals(prior.pr, incoming.pr) : null },
         followed: prior?.followed,
         events: buildPushEvents(incoming, activity ?? []),
         pushActivity: activity ?? [],

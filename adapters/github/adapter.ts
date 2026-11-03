@@ -1,12 +1,12 @@
 import type { MentionableUser } from '../../core/actions/editing'
-import type { PullSnapshot, PushActivity, Viewer } from '../../core/domain/types'
+import type { PrSignals, PullSnapshot, PushActivity, Viewer } from '../../core/domain/types'
 import { HostError, type HostAdapter, type PullIndexPage, type PullThreadStates, type RateBudget, type RepoInfo } from '../../core/sync/interfaces'
 import {
   mapActivity, mapPull, mapRestPull, mapSignals,
-  type RawActivity, type RawConnection, type RawPull, type RawRestPull, type RawSignals, type RawThread,
+  type RawActivity, type RawCheckContext, type RawConnection, type RawPull, type RawRestPull, type RawSignals, type RawThread,
 } from './mapping'
 import {
-  ADD_COMMENT, MENTIONABLE_USERS, MORE_COMMENTS, MORE_REVIEWS, MORE_THREAD_COMMENTS, MORE_THREADS, PULLS_BY_ID, REPLY_TO_THREAD, SEARCH_PULL_NUMBERS,
+  ADD_COMMENT, MENTIONABLE_USERS, MORE_COMMENTS, MORE_REVIEWS, MORE_THREAD_COMMENTS, MORE_THREADS, PULL_SIGNALS, PULLS_BY_ID, REPLY_TO_THREAD, SEARCH_PULL_NUMBERS,
   RESOLVE_THREAD, THREAD_STATES_BY_ID, UNRESOLVE_THREAD,
 } from './queries'
 import type { Transport, TransportResponse } from './transport'
@@ -164,20 +164,36 @@ export class GitHubAdapter implements HostAdapter {
   }
 
   async fetchThreadStates(_repo: string, nodeIds: string[]): Promise<PullThreadStates[]> {
-    type Raw = (Partial<RawSignals> & { id?: string, reviewThreads?: { nodes: ({ id: string, isResolved: boolean, isOutdated: boolean } | null)[] } }) | null
+    type Raw = { id?: string, reviewThreads?: { nodes: ({ id: string, isResolved: boolean, isOutdated: boolean } | null)[] } } | null
     const { nodes } = await this.graphql<{ nodes: Raw[] }>(THREAD_STATES_BY_ID, { ids: nodeIds })
     const states: PullThreadStates[] = []
     for (const raw of nodes) {
       if (!raw?.id || !raw.reviewThreads) continue
       states.push({
         nodeId: raw.id,
-        signals: mapSignals(raw as RawSignals),
         threads: raw.reviewThreads.nodes
           .filter(t => t !== null)
           .map(t => ({ remoteId: t.id, isResolved: t.isResolved, isOutdated: t.isOutdated })),
       })
     }
     return states
+  }
+
+  async fetchSignals(nodeId: string): Promise<PrSignals | null> {
+    type Raw = RawSignals & { statusCheckRollup: { contexts: RawConnection<RawCheckContext> } | null }
+    const contexts: RawCheckContext[] = []
+    let first: Raw | null = null
+    let after: string | null = null
+    do {
+      const { node }: { node: Raw | null } = await this.graphql<{ node: Raw | null }>(PULL_SIGNALS, { id: nodeId, after })
+      // `node` returns an empty object for an id of another type.
+      if (!node?.mergeable) return null
+      first ??= node
+      const page: RawConnection<RawCheckContext> | undefined = node.statusCheckRollup?.contexts
+      contexts.push(...(page?.nodes ?? []).filter(c => c !== null))
+      after = page?.pageInfo?.hasNextPage ? page.pageInfo.endCursor : null
+    } while (after)
+    return mapSignals(first, contexts)
   }
 
   async fetchPushActivity(repo: string, headRef: string): Promise<PushActivity[]> {

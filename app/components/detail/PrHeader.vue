@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { shortAgo } from '@core/domain/preview'
 import {
-  checksLabel, PR_STATE_LABELS, prState, REVIEW_STATUS_LABELS, reviewStatus, type PrState, type ReviewStatus,
+  checksBreakdown, checksLabel, PR_STATE_LABELS, prState, REVIEW_STATUS_LABELS, reviewStatus, type PrState, type ReviewStatus,
 } from '@core/domain/prStatus'
 import type { CheckSummary } from '@core/domain/types'
 import { shortcutHint, shortcutKeys, type ShortcutId } from '~/shortcuts'
@@ -33,6 +33,7 @@ const REVIEW_BADGES: Record<ReviewStatus, { icon: string, color: BadgeColor }> =
 const CHECK_BADGES: Record<CheckSummary['state'], { icon: string, color: BadgeColor }> = {
   success: { icon: 'i-lucide-circle-check', color: 'success' },
   failure: { icon: 'i-lucide-circle-x', color: 'error' },
+  cancelled: { icon: 'i-lucide-circle-slash', color: 'neutral' },
   pending: { icon: 'i-lucide-circle-dashed', color: 'warning' },
 }
 
@@ -101,11 +102,20 @@ const actionsMenu = computed(() => {
   <header v-if="currentPr && state" class="px-4 py-2.5 border-b border-default space-y-1.5" aria-label="Pull request">
     <div class="flex items-start gap-2">
       <div class="flex-1 min-w-0">
-        <p class="truncate text-xs text-dimmed select-text" :title="kicker">
-          {{ kicker }}
-        </p>
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-dimmed">
+          <p class="min-w-0 truncate select-text" :title="kicker">
+            {{ kicker }}
+          </p>
+          <span v-if="currentPr.author" class="select-text">@{{ currentPr.author.login }}</span>
+          <span v-if="stats" class="flex items-center gap-1.5 tabular-nums">
+            <span>{{ fileCount }}</span>
+            <span class="text-success">+{{ stats.additions }}</span>
+            <span class="text-error">−{{ stats.deletions }}</span>
+          </span>
+          <span v-if="updatedAt" :title="new Date(updatedAt).toLocaleString()">{{ updatedAgo }}</span>
+        </div>
         <h2
-          class="text-lg font-semibold leading-snug text-highlighted break-words select-text"
+          class="mt-1.5 text-lg font-semibold leading-snug text-highlighted break-words select-text"
           :class="{ 'first-letter:uppercase': parsed?.type }"
         >
           {{ parsed?.description }}
@@ -151,7 +161,7 @@ const actionsMenu = computed(() => {
           v-if="checks"
           type="button"
           class="inline-flex rounded-md"
-          :title="`${checks.total} ${checks.total === 1 ? 'check' : 'checks'}. Open them on GitHub.`"
+          :title="`${checksBreakdown(checks)}. Open them on GitHub.`"
           @click="actions.openChecks"
         >
           <UBadge size="sm" variant="subtle" v-bind="CHECK_BADGES[checks.state]" :label="checksLabel(checks)" />
@@ -182,16 +192,6 @@ const actionsMenu = computed(() => {
         <UIcon name="i-lucide-arrow-right" class="size-3 shrink-0 text-dimmed" aria-label="into" />
         <span class="truncate font-mono select-text" :title="currentPr.baseRef">{{ currentPr.baseRef }}</span>
       </span>
-
-      <span v-if="currentPr.author" class="select-text">@{{ currentPr.author.login }}</span>
-
-      <span v-if="stats" class="flex items-center gap-1.5 tabular-nums">
-        <span>{{ fileCount }}</span>
-        <span class="text-success">+{{ stats.additions }}</span>
-        <span class="text-error">−{{ stats.deletions }}</span>
-      </span>
-
-      <span v-if="updatedAt" :title="new Date(updatedAt).toLocaleString()">{{ updatedAgo }}</span>
     </div>
   </header>
 </template>

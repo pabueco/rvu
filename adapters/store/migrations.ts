@@ -51,7 +51,7 @@ export const MIGRATIONS: string[][] = [
  * The remote cache is disposable. When the snapshot shape changes, bump this:
  * the cache is wiped and refetched, with no data migration to write.
  */
-export const CACHE_VERSION = 4
+export const CACHE_VERSION = 5
 
 export async function migrate(db: Db) {
   const [row] = await db.select('PRAGMA user_version')

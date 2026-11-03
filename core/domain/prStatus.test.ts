@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checksLabel, prState, reviewStatus } from './prStatus'
+import { checksBreakdown, checksLabel, prState, reviewStatus } from './prStatus'
 import type { ConvEvent, PrSignals, PullRequest } from './types'
 
 describe('prState', () => {
@@ -60,15 +60,28 @@ describe('reviewStatus', () => {
 })
 
 describe('checksLabel', () => {
+  const none = { total: 12, passed: 0, failed: 0, cancelled: 0, pending: 0 }
+
   it('says what\'s most useful for each state', () => {
-    expect(checksLabel({ state: 'success', total: 1, failed: 0, pending: 0 })).toBe('1 check passed')
-    expect(checksLabel({ state: 'success', total: 12, failed: 0, pending: 0 })).toBe('12 checks passed')
-    expect(checksLabel({ state: 'failure', total: 12, failed: 2, pending: 3 })).toBe('2 failing')
-    expect(checksLabel({ state: 'pending', total: 12, failed: 0, pending: 3 })).toBe('3 running')
+    expect(checksLabel({ ...none, state: 'success', passed: 1 })).toBe('1 check passed')
+    expect(checksLabel({ ...none, state: 'success', passed: 12 })).toBe('12 checks passed')
+    expect(checksLabel({ ...none, state: 'failure', failed: 2, pending: 3 })).toBe('2 failing')
+    expect(checksLabel({ ...none, state: 'cancelled', cancelled: 1 })).toBe('1 cancelled')
+    expect(checksLabel({ ...none, state: 'pending', pending: 3 })).toBe('3 running')
   })
 
-  it('stays honest when the counts don\'t explain the state', () => {
-    expect(checksLabel({ state: 'failure', total: 1, failed: 0, pending: 0 })).toBe('Checks failing')
-    expect(checksLabel({ state: 'pending', total: 1, failed: 0, pending: 0 })).toBe('Checks running')
+  it('has something to say when every check was skipped', () => {
+    expect(checksLabel({ ...none, state: 'success', total: 3 })).toBe('Checks passed')
+  })
+})
+
+describe('checksBreakdown', () => {
+  it('lists every kind of result there is, working out the skipped ones', () => {
+    expect(checksBreakdown({ state: 'cancelled', total: 43, passed: 38, failed: 0, cancelled: 1, pending: 0 }))
+      .toBe('38 passed, 1 cancelled, 4 skipped')
+  })
+
+  it('leaves out what didn\'t happen', () => {
+    expect(checksBreakdown({ state: 'success', total: 2, passed: 2, failed: 0, cancelled: 0, pending: 0 })).toBe('2 passed')
   })
 })

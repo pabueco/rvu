@@ -30,7 +30,6 @@ export type PullIndexPage =
 export interface PullThreadStates {
   nodeId: string
   threads: { remoteId: string, isResolved: boolean, isOutdated: boolean }[]
-  signals: PrSignals
 }
 
 export interface RateBudget {
@@ -55,11 +54,15 @@ export interface HostAdapter {
   /** Full threads and events. Missing or deleted PRs are left out of the result. */
   fetchPulls(repo: string, nodeIds: string[]): Promise<PullSnapshot[]>
   /**
-   * Just the resolved and outdated flags, and the PR's signals. Resolving or checks
-   * finishing doesn't bump `updatedAt` or show up in any feed, so this is the only
-   * way to notice them cheaply.
+   * Just the resolved and outdated flags. Resolving doesn't bump `updatedAt` or
+   * show up in any feed, so this is the only way to notice it cheaply.
    */
   fetchThreadStates(repo: string, nodeIds: string[]): Promise<PullThreadStates[]>
+  /**
+   * Review decision, conflicts and checks of one PR, or null if it's gone. Summing up
+   * checks takes reading every one of them, so this is for the PR on screen.
+   */
+  fetchSignals(nodeId: string): Promise<PrSignals | null>
   fetchPushActivity(repo: string, headRef: string): Promise<PushActivity[]>
   /** Replies in a code thread. */
   replyToThread(threadId: string, body: string): Promise<void>
