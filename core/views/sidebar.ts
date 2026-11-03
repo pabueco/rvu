@@ -2,6 +2,7 @@ import { deriveRole, highestRole, ROLE_ORDER, type PrRole } from '../domain/role
 import { defaultTitleParser, type ParsedTitle, type TitleParser } from '../domain/prTitle'
 import { detectStacks, stackTitle, type Stack } from '../domain/stacks'
 import type { PullRequest, PullSnapshot, Viewer } from '../domain/types'
+import type { StackRef } from './threadGroups'
 
 export interface SidebarPr {
   pr: PullRequest
@@ -109,4 +110,20 @@ export function buildSidebarRepo({
       }
     }),
   }
+}
+
+/** Which stack each PR is in, from the sidebar's own stacks, so names and order match it. */
+export function stackMembership(repos: SidebarRepo[]): Map<string, StackRef> {
+  const membership = new Map<string, StackRef>()
+  for (const { groups } of repos) {
+    for (const { items } of groups) {
+      for (const item of items) {
+        if (item.kind !== 'stack') continue
+        item.members.forEach((member, position) => {
+          membership.set(member.pr.key, { key: item.key, title: item.title, position })
+        })
+      }
+    }
+  }
+  return membership
 }

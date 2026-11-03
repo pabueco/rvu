@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PullRequest, PullSnapshot, Viewer } from '../domain/types'
-import { buildSidebarRepo } from './sidebar'
+import { buildSidebarRepo, stackMembership } from './sidebar'
 
 const viewer: Viewer = { login: 'me', teams: [] }
 
@@ -180,5 +180,46 @@ describe('buildSidebarRepo', () => {
     expect(titleOf()).toBe('Stack #1')
     expect(titleOf(() => null)).toBe('Stack #1')
     expect(titleOf(keys => `${keys.length} PRs`)).toBe('2 PRs')
+  })
+})
+
+describe('stackMembership', () => {
+  const build = (stackName?: (keys: string[]) => string | null) => buildSidebarRepo({
+    repo: 'o/r',
+    snapshots: [snap(1, 'a', 'main'), snap(2, 'b', 'a'), snap(3, 'c', 'b'), snap(9, 'z', 'main')],
+    viewer,
+    stackName,
+  })
+
+  it('places each PR in its stack, in the sidebar\'s order', () => {
+    const repo = build()
+    const stack = group(repo, 'other').items.find(i => i.kind === 'stack')!
+    if (stack.kind !== 'stack') throw new Error('expected a stack')
+    const membership = stackMembership([repo])
+
+    expect(stack.members.map(m => membership.get(m.pr.key)?.position)).toEqual([0, 1, 2])
+    expect(membership.get('o/r#1')).toMatchObject({ key: stack.key, title: stack.title })
+  })
+
+  it('uses the same name the sidebar shows, generated or not', () => {
+    expect(stackMembership([build()]).get('o/r#2')?.title).toBe('Stack #1')
+    expect(stackMembership([build(() => 'Export errors')]).get('o/r#2')?.title).toBe('Export errors')
+  })
+
+  it('leaves out PRs that aren\'t in a stack', () => {
+    expect(stackMembership([build()]).has('o/r#9')).toBe(false)
+  })
+
+  it('covers every repo', () => {
+    const other = buildSidebarRepo({
+      repo: 'o/x',
+      snapshots: [
+        snap(1, 'a', 'main', { key: 'o/x#1', repo: 'o/x' }),
+        snap(2, 'b', 'a', { key: 'o/x#2', repo: 'o/x' }),
+      ],
+      viewer,
+    })
+    const membership = stackMembership([build(), other])
+    expect(membership.get('o/r#1')?.key).not.toBe(membership.get('o/x#1')?.key)
   })
 })

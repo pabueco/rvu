@@ -12,7 +12,8 @@ import { HostError } from '@core/sync/interfaces'
 import { nextDelayMs } from '@core/sync/schedule'
 import { DEFAULT_TITLE_FORMAT, titleParserFor } from '@core/domain/prTitle'
 import { findStackName, type SavedStackName } from '@core/domain/stackNames'
-import { buildSidebarRepo, type SidebarRepo } from '@core/views/sidebar'
+import { buildSidebarRepo, stackMembership, type SidebarRepo } from '@core/views/sidebar'
+import { groupByStackAndPr, type GroupNode, type StackRef } from '@core/views/threadGroups'
 import { defaultThreadForPr } from '@core/views/navigation'
 import { inboxView, needsYouByPr, prView, runView, waitingView, type ViewDefinition, type ViewGroup } from '@core/views/threadViews'
 import { localBranchesFromGtState } from '@adapters/graphite/state'
@@ -66,9 +67,16 @@ async function linkReply(threadKey: string, at: string) {
 }
 const checkouts = shallowRef<Record<string, string>>({})
 
+export type FolderId = 'inbox' | 'waiting' | 'drafts'
+export type FolderView = 'flat' | 'grouped'
+
 export type Selection =
-  | { kind: 'folder', id: 'inbox' | 'waiting' | 'drafts' }
+  | { kind: 'folder', id: FolderId }
   | { kind: 'pr', prKey: string }
+
+const FOLDER_VIEWS_SETTING = 'folderViews'
+const DEFAULT_FOLDER_VIEWS: Record<FolderId, FolderView> = { inbox: 'flat', waiting: 'flat', drafts: 'grouped' }
+const folderViews = shallowRef(DEFAULT_FOLDER_VIEWS)
 
 const selection = shallowRef<Selection>({ kind: 'folder', id: 'inbox' })
 const selectedThreadKey = ref<string | null>(null)
@@ -211,6 +219,7 @@ async function start() {
     local.value = await store.loadLocalState()
     checkouts.value = await store.getSetting<Record<string, string>>(CHECKOUTS_SETTING) ?? {}
     providerModes.value = await store.getSetting<Record<string, Provider>>(PROVIDERS_SETTING) ?? {}
+    folderViews.value = { ...DEFAULT_FOLDER_VIEWS, ...await store.getSetting<Partial<Record<FolderId, FolderView>>>(FOLDER_VIEWS_SETTING) }
     ignoredLogins.value = await store.getSetting<string[]>(POLICY_SETTING) ?? []
     titleFormat.value = await store.getSetting<string>(TITLE_FORMAT_SETTING) ?? DEFAULT_TITLE_FORMAT
     prListDensity.value = await store.getSetting<PrListDensity>(DENSITY_SETTING) ?? 'default'
@@ -334,6 +343,18 @@ const currentView = computed<ViewDefinition | null>(() => {
 
 const currentGroups = computed<ViewGroup[]>(() =>
   currentView.value ? runView(currentView.value, threads.value) : [])
+
+const stackOf = computed(() => {
+  const membership = stackMembership(sidebar.value)
+  return (prKey: string): StackRef | null => membership.get(prKey) ?? null
+})
+
+/** The thread list as a tree, when it's a folder of threads in its grouped view. */
+const currentThreadTree = computed<GroupNode<ThreadView>[] | null>(() => {
+  const current = selection.value
+  if (current.kind !== 'folder' || current.id === 'drafts' || folderViews.value[current.id] !== 'grouped') return null
+  return groupByStackAndPr(currentGroups.value.flatMap(g => g.threads), t => t.pr.key, stackOf.value)
+})
 
 const folderCounts = computed(() => ({
   inbox: runView(inboxView, threads.value)[0]!.threads.length,
@@ -523,6 +544,11 @@ async function setProviderMode(repo: string, mode: ProviderMode) {
   await store.setSetting(PROVIDERS_SETTING, next)
 }
 
+async function setFolderView(folder: FolderId, view: FolderView) {
+  folderViews.value = { ...folderViews.value, [folder]: view }
+  await store.setSetting(FOLDER_VIEWS_SETTING, folderViews.value)
+}
+
 async function setIgnoredLogins(logins: string[]) {
   ignoredLogins.value = logins
   await store.setSetting(POLICY_SETTING, logins)
@@ -554,6 +580,10 @@ export function useWorkspace() {
     threads,
     currentView,
     currentGroups,
+    currentThreadTree,
+    stackOf,
+    folderViews,
+    setFolderView,
     folderCounts,
     checkouts,
     setCheckout,
