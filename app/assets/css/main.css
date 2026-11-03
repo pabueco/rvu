@@ -38,3 +38,74 @@ html, body, #__nuxt {
 .markdown-body .contains-task-list {
   list-style: none;
 }
+
+/*
+ * Suggested changes and code permalinks arrive as GitHub's own markup, which
+ * expects GitHub's own diff styles. These match DiffHunk.vue. Without them, the
+ * markdown table styles apply, and Tailwind's `border` draws the outer line.
+ */
+.markdown-body .js-suggested-changes-blob,
+.markdown-body .Box {
+  @apply my-2 overflow-hidden rounded-md border border-default;
+}
+.markdown-body .js-suggested-changes-blob > .border-bottom,
+.markdown-body .Box-header {
+  @apply border-b border-default px-2 py-1 text-xs text-muted;
+}
+.markdown-body .Box-header p {
+  margin: 0;
+}
+.markdown-body .blob-wrapper {
+  overflow-x: auto;
+}
+.markdown-body .blob-wrapper table {
+  @apply m-0 w-full border-collapse font-mono text-xs leading-5;
+  display: table;
+  max-width: none;
+  overflow: visible;
+}
+.markdown-body .blob-wrapper table tr:nth-child(n) {
+  background: transparent;
+  border: 0;
+}
+.markdown-body .blob-wrapper table td {
+  border: 0;
+  padding: 0;
+  line-height: inherit;
+}
+.markdown-body .blob-wrapper table td.blob-num {
+  @apply w-px select-none whitespace-nowrap px-1.5 text-right text-dimmed tabular-nums;
+}
+.markdown-body .blob-num::before {
+  content: attr(data-line-number);
+}
+.markdown-body .blob-wrapper table td.blob-code-inner {
+  @apply whitespace-pre pr-3 select-text;
+}
+.markdown-body .blob-code-marker-addition::before,
+.markdown-body .blob-code-marker-deletion::before {
+  display: inline-block;
+  width: 1.5ch;
+  user-select: none;
+}
+.markdown-body .blob-code-marker-addition::before {
+  content: "+";
+}
+.markdown-body .blob-code-marker-deletion::before {
+  content: "-";
+}
+.markdown-body .blob-wrapper table td.blob-num-addition,
+.markdown-body .blob-wrapper table td.blob-code-addition {
+  @apply bg-success/15;
+}
+.markdown-body .blob-wrapper table td.blob-num-deletion,
+.markdown-body .blob-wrapper table td.blob-code-deletion {
+  @apply bg-error/15;
+}
+/* The words that changed within a line. */
+.markdown-body .blob-code-addition .x {
+  @apply rounded-sm bg-success/30;
+}
+.markdown-body .blob-code-deletion .x {
+  @apply rounded-sm bg-error/30;
+}
