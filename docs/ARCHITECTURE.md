@@ -41,7 +41,7 @@ ConvEvent     = { id, kind: 'description'|'comment'|'review'|'push'|'force_push'
                   actor: {login, kind:'user'|'bot'}, body?, bodyHtml?, url?, commit?, reviewState?, minimized? }
 ThreadRecord  = { key, prKey, kind: 'main'|'code'|'review_summary'|'review_request', remoteId?, isResolved,
                   isOutdated, path?, lineRange?, diffHunk?, can: {reply, resolve, unresolve}, url }
-ThreadView    = { thread, pr, state, reason, awaitingSince, messages, lastMessage, unread, overridden }  // derived, never stored
+ThreadView    = { thread, pr, state, reason, awaitingSince, messages, lastMessage, review, unread, overridden }  // derived, never stored
 Draft         = { threadKey, prKey, body, mode: 'manual'|'after_push', resolveOnSend,
                   status: 'held'|'queued'|'sending'|'failed',
                   queuedAtHead?, queuedAtStats?, sendingAt?, postedAt?, error?, createdAt, updatedAt }
@@ -70,6 +70,9 @@ What counts as a message was tuned against a real repo, and all of it is checked
 - **The viewer's own approval** is Quiet, because nobody owes them a reply to it.
 - **Submitting a review** counts as the viewer's turn in the main conversation and in review summaries. A main-thread comment counts as answering a review summary, since GitHub has no reply for those.
 - **Someone else's approval with text** is Needs you on the viewer's PR, as the spec's rule says. This is the likeliest rule to tune.
+- **An approval without text** is Quiet, because there's nothing to answer. It still gets a thread, so it shows up in the PR.
+- **A dismissed review** is Quiet, whoever wrote it.
+- **Each review is its own thread.** A later approval doesn't settle an earlier review, because that review may hold a question nobody has answered.
 
 `tests/e2e/audit.e2e.ts` dumps what a copy of the database derives, for checking against GitHub by hand.
 

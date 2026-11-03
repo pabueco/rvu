@@ -123,21 +123,38 @@ describe('mapPull', () => {
     expect(events).toEqual([])
   })
 
-  it('makes a thread only for reviews with text, but records all of them', () => {
-    const review = (id: string, body: string, state = 'COMMENTED') => ({
-      id, state, body, bodyHTML: body, author: { login: 'anna' }, submittedAt: 't', createdAt: 't0', url: 'u', isMinimized: false,
-    })
+  const review = (id: string, body: string, state = 'COMMENTED', extra = {}) => ({
+    id, state, body, bodyHTML: body, author: { login: 'anna' }, submittedAt: 't', createdAt: 't0', url: 'u', isMinimized: false, ...extra,
+  })
+
+  it('makes a thread for each review with text, and for each verdict without any', () => {
     const { threads, events } = mapPull(rawPull({ reviews: { nodes: [
       review('R1', 'looks off'),
-      review('R2', '   ', 'APPROVED'),
-      review('R3', 'draft', 'PENDING'),
+      review('R2', 'ship it', 'APPROVED'),
+      review('R3', '   ', 'APPROVED'),
+      review('R4', '', 'CHANGES_REQUESTED'),
+      review('R5', '', 'DISMISSED'),
     ] } }))
-    expect(threads.map(t => t.kind)).toEqual(['main', 'review_summary'])
-    expect(threads[1]!.can.resolve).toBe(false)
-    expect(events.map(e => [e.id, e.threadKey])).toEqual([
-      ['R1', 'o/r#7:r:R1'],
-      ['R2', undefined],
+    expect(threads.filter(t => t.kind === 'review_summary').map(t => t.key)).toEqual([
+      'o/r#7:r:R1', 'o/r#7:r:R2', 'o/r#7:r:R3', 'o/r#7:r:R4', 'o/r#7:r:R5',
     ])
+    expect(threads[1]!.can.resolve).toBe(false)
+    expect(events.map(e => e.reviewState)).toEqual(['COMMENTED', 'APPROVED', 'APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'])
+  })
+
+  it('records but makes no thread for a review that only wraps inline comments', () => {
+    const { threads, events } = mapPull(rawPull({ reviews: { nodes: [review('R1', '  ')] } }))
+    expect(threads.map(t => t.kind)).toEqual(['main'])
+    expect(events.map(e => [e.id, e.threadKey])).toEqual([['R1', undefined]])
+  })
+
+  it('leaves out pending reviews, and makes no thread for hidden ones', () => {
+    const { threads, events } = mapPull(rawPull({ reviews: { nodes: [
+      review('R1', 'draft', 'PENDING'),
+      review('R2', 'spam', 'APPROVED', { isMinimized: true }),
+    ] } }))
+    expect(threads.map(t => t.kind)).toEqual(['main'])
+    expect(events.map(e => [e.id, e.threadKey])).toEqual([['R2', undefined]])
   })
 
   it('maps commits and force-pushes as PR-wide events', () => {

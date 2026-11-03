@@ -63,7 +63,7 @@ A thread is any conversation the user can act on:
 
 - the PR's main conversation (issue comments)
 - each review thread on code, with its diff hunk
-- review summaries that contain text
+- each review that has text, plus each approval, request for changes or dismissal without text. A comment review with no text only wraps its inline comments, which are review threads of their own.
 
 A PR with a pending review request for the user also appears in the inbox as a pseudo-thread ("Review requested").
 
@@ -105,6 +105,7 @@ Selecting a smart folder lists threads across all PRs; selecting a PR lists only
 **Middle pane: threads**
 
 - In a smart folder: threads from all PRs, each card showing PR number, file and line (or "main thread"), last author and a one-line preview.
+- A review's card, and its message in the right pane, show a badge with its verdict: Approved, Changes requested, Commented or Dismissed.
 - In a PR: the main conversation pinned on top, then sections Needs you, Waiting, Addressed?, Quiet, and Resolved (collapsed, greyed out).
 - Unread threads are marked; opening a thread marks it read locally.
 

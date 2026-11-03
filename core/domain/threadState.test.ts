@@ -285,6 +285,37 @@ describe('reviews as taking a turn', () => {
     expect(state([review(anna, 't1')], { author: me, t: summary })).toBe('needs_you')
   })
 
+  it('an approval without text has nothing to answer, even on the viewer\'s PR', () => {
+    const summary = thread({ kind: 'review_summary' })
+    const approved = say(anna, 't1', '  ', { kind: 'review', reviewState: 'APPROVED' })
+    const result = deriveState(snap([approved], me), summary, { viewer })
+    expect(result.state).toBe('quiet')
+    expect(result.reason).toContain('@anna approved')
+    expect(result.awaitingSince).toBeNull()
+  })
+
+  it('a request for changes without text still needs the PR author', () => {
+    const summary = thread({ kind: 'review_summary' })
+    const requested = say(anna, 't1', '', { kind: 'review', reviewState: 'CHANGES_REQUESTED' })
+    expect(state([requested], { author: me, t: summary })).toBe('needs_you')
+  })
+
+  it('a dismissed review is quiet, whoever wrote it and whatever it says', () => {
+    const summary = thread({ kind: 'review_summary' })
+    expect(state([review(anna, 't1', 'DISMISSED')], { author: me, t: summary })).toBe('quiet')
+    expect(state([review(me, 't1', 'DISMISSED')], { t: summary })).toBe('quiet')
+  })
+
+  it('a later approval leaves an earlier unanswered review needing the author', () => {
+    const first = thread({ kind: 'review_summary', key: 'first' })
+    const events = [
+      review(anna, 't1', 'COMMENTED', { threadKey: 'first' }),
+      review(anna, 't2', 'APPROVED', { threadKey: 'second', body: '' }),
+    ]
+    expect(state(events, { author: me, t: first })).toBe('needs_you')
+    expect(state(events, { author: me, t: thread({ kind: 'review_summary', key: 'second' }) })).toBe('quiet')
+  })
+
   it('reviewing after a main-thread comment counts as answering it', () => {
     const events = [say(me, 't1', 'x', onMain), say(anna, 't2', 'x', onMain), review(me, 't3', 'APPROVED', { threadKey: undefined })]
     expect(state(events, { t: main })).toBe('waiting')

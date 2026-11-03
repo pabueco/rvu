@@ -24,6 +24,8 @@ export interface ThreadView extends DerivedState {
   /** Messages, oldest first. */
   messages: ConvEvent[]
   lastMessage: ConvEvent | null
+  /** The review behind a review thread, including a bot's, which isn't a message. */
+  review: ConvEvent | null
   unread: boolean
   /** A manual state is currently in effect. */
   overridden: boolean
@@ -67,6 +69,7 @@ function reviewRequestView(s: PullSnapshot, local: LocalState): ThreadView {
     pr: s.pr,
     messages: [],
     lastMessage: null,
+    review: null,
     unread: !local.readThrough[key],
     overridden: Boolean(override),
     ...(override
@@ -97,6 +100,9 @@ export function deriveThreadViews({ snapshots, viewer, local, policy }: DeriveIn
         pr: s.pr,
         messages,
         lastMessage: messages.at(-1) ?? null,
+        review: thread.kind === 'review_summary'
+          ? s.events.find(e => e.kind === 'review' && e.threadKey === thread.key) ?? null
+          : null,
         unread: isUnread(thread, s.pr, messages, viewer, local),
         overridden,
         ...derived,

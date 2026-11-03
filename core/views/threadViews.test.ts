@@ -253,3 +253,55 @@ describe('shortAgo', () => {
     expect(shortAgo('2026-01-11T00:00:00Z', now)).toBe('now')
   })
 })
+
+describe('review threads', () => {
+  const key = 'o/r#1:r:R'
+  const summary = (extra: Partial<ConvEvent> = {}): PullSnapshot => ({
+    pr: pr(1),
+    threads: [thread('o/r#1', 'R', { key, kind: 'review_summary', path: null })],
+    events: [{
+      id: 'R', kind: 'review', prKey: 'o/r#1', threadKey: key, at: 't5', reviewState: 'APPROVED',
+      actor: { login: 'anna', kind: 'user' }, body: '', ...extra,
+    }],
+    detailUpdatedAt: null,
+    pushActivity: [],
+    pushActivityHead: null,
+  })
+  const derive = (s: PullSnapshot) => deriveThreadViews({ snapshots: [s], viewer, local: emptyLocalState() })
+
+  it('carries the review, so a card can show its verdict', () => {
+    const [view] = derive(summary())
+    expect(view!.review?.reviewState).toBe('APPROVED')
+    expect(view!.lastMessage?.id).toBe('R')
+  })
+
+  it('carries a bot\'s review, which isn\'t a message', () => {
+    const [view] = derive(summary({ actor: { login: 'cursor', kind: 'bot' }, reviewState: 'CHANGES_REQUESTED' }))
+    expect(view!.lastMessage).toBeNull()
+    expect(view!.review?.reviewState).toBe('CHANGES_REQUESTED')
+  })
+
+  it('has no review on other threads', () => {
+    const s = summary()
+    s.threads = [main('o/r#1')]
+    expect(derive(s)[0]!.review).toBeNull()
+  })
+
+  it('shows a textless approval in its PR, under Quiet and not in the inbox', () => {
+    const views = derive(summary())
+    expect(runView(inboxView, views).flatMap(g => g.threads)).toEqual([])
+    const quiet = runView(prView('o/r#1', ''), views).find(g => g.key === 'quiet')
+    expect(quiet?.threads.map(t => t.thread.key)).toEqual([key])
+  })
+
+  it('sorts a bot\'s review by when it was submitted', () => {
+    const bot = summary({ actor: { login: 'cursor', kind: 'bot' }, at: 't2' })
+    const human = summary({ at: 't3' })
+    human.pr = pr(2)
+    human.threads = [thread('o/r#2', 'H', { key: 'o/r#2:r:H', kind: 'review_summary', path: null, prKey: 'o/r#2' })]
+    human.events = [{ ...human.events[0]!, id: 'H', prKey: 'o/r#2', threadKey: 'o/r#2:r:H', body: 'fine' }]
+    const views = deriveThreadViews({ snapshots: [bot, human], viewer, local: emptyLocalState() })
+    const sorted = [...views].sort(prView('x', '').sort)
+    expect(sorted.map(t => t.review?.id)).toEqual(['H', 'R'])
+  })
+})

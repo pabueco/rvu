@@ -27,7 +27,7 @@ export function runView(view: ViewDefinition, threads: ThreadView[]): ViewGroup[
 }
 
 /** The time a thread's card shows, so lists read in the order they look. */
-const lastActivity = (t: ThreadView) => t.lastMessage?.at ?? t.awaitingSince ?? t.pr.updatedAt
+const lastActivity = (t: ThreadView) => t.lastMessage?.at ?? t.review?.at ?? t.awaitingSince ?? t.pr.updatedAt
 const newestFirst = (a: ThreadView, b: ThreadView) => lastActivity(b).localeCompare(lastActivity(a))
 
 export const inboxView: ViewDefinition = {

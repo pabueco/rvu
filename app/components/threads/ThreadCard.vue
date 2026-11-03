@@ -19,7 +19,7 @@ const where = computed(() => {
   switch (thread.kind) {
     case 'main': return 'main thread'
     case 'review_request': return 'review requested'
-    case 'review_summary': return 'review'
+    case 'review_summary': return ''
     case 'code': {
       const file = thread.path?.split('/').pop() ?? 'file'
       const line = thread.lineRange?.end
@@ -29,18 +29,27 @@ const where = computed(() => {
   }
 })
 
+// A bot's review isn't a message, but it's still what the card is about.
+const shown = computed(() => props.view.lastMessage ?? props.view.review)
+
 const who = computed(() => {
-  const actor = props.view.lastMessage?.actor ?? props.view.pr.author
+  const actor = shown.value?.actor ?? props.view.pr.author
   return actor ? `@${actor.login}` : ''
 })
 
-const preview = computed(() =>
-  props.view.thread.kind === 'review_request'
-    ? props.view.pr.title
-    : previewOf(props.view.lastMessage?.body) || 'No messages yet')
+const heading = computed(() => [
+  props.showPr ? `#${props.view.pr.number}` : '',
+  where.value,
+  who.value,
+].filter(Boolean).join(' · '))
+
+const preview = computed(() => {
+  if (props.view.thread.kind === 'review_request') return props.view.pr.title
+  return previewOf(shown.value?.body) || (props.view.review ? 'No comment' : 'No messages yet')
+})
 
 const time = computed(() => {
-  const at = props.view.lastMessage?.at ?? props.view.awaitingSince
+  const at = shown.value?.at ?? props.view.awaitingSince
   return at ? shortAgo(at, props.now) : ''
 })
 </script>
@@ -66,8 +75,9 @@ const time = computed(() => {
         role="img"
       />
       <span class="truncate" :class="view.unread ? 'font-semibold text-highlighted' : 'font-medium text-default'">
-        <template v-if="showPr">#{{ view.pr.number }} · </template>{{ where }} · {{ who }}
+        {{ heading }}
       </span>
+      <ReviewBadge v-if="view.review?.reviewState" :state="view.review.reviewState" class="shrink-0" />
       <span class="flex-1" />
       <UIcon
         v-if="draft"

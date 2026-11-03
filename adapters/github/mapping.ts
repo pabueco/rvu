@@ -196,8 +196,10 @@ export function mapPull(raw: RawPull): PullSnapshot {
 
   for (const r of present(raw.reviews.nodes)) {
     if (r.state === 'PENDING') continue
-    const hasText = r.body.trim().length > 0 && !r.isMinimized
-    const threadKey = hasText ? `${prKey}:r:${r.id}` : undefined
+    // A verdict is worth showing on its own. A comment review without text is
+    // only the wrapper around its inline comments, which have their own threads.
+    const isShown = !r.isMinimized && (r.body.trim().length > 0 || r.state !== 'COMMENTED')
+    const threadKey = isShown ? `${prKey}:r:${r.id}` : undefined
     if (threadKey) {
       threads.push({
         key: threadKey,

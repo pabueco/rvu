@@ -114,9 +114,23 @@ export function deriveState(s: PullSnapshot, thread: ThreadRecord, ctx: StateCon
     return { state: 'resolved', reason: 'Resolved on GitHub.', awaitingSince: null }
   }
 
-  // Approving ends the viewer's part. Nobody owes them a reply to that.
-  if (thread.kind === 'review_summary' && latest && isViewer(latest) && latest.reviewState === 'APPROVED') {
-    return { state: 'quiet', reason: 'You approved, so nothing is expected here.', awaitingSince: null }
+  if (thread.kind === 'review_summary' && latest) {
+    if (latest.reviewState === 'DISMISSED') {
+      return { state: 'quiet', reason: 'This review was dismissed.', awaitingSince: null }
+    }
+    if (latest.reviewState === 'APPROVED') {
+      // Approving ends the viewer's part. Nobody owes them a reply to that.
+      if (isViewer(latest)) {
+        return { state: 'quiet', reason: 'You approved, so nothing is expected here.', awaitingSince: null }
+      }
+      if (!latest.body?.trim()) {
+        return {
+          state: 'quiet',
+          reason: `@${latest.actor?.login ?? 'someone'} approved without a comment, so there’s nothing to answer.`,
+          awaitingSince: null,
+        }
+      }
+    }
   }
 
   const isAuthor = sameLogin(s.pr.author?.login, viewer.login)

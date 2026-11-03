@@ -29,7 +29,7 @@ const location = computed(() => {
   const thread = selectedThread.value?.thread
   if (!thread) return ''
   if (thread.kind === 'main') return 'Main conversation'
-  if (thread.kind === 'review_summary') return 'Review summary'
+  if (thread.kind === 'review_summary') return 'Review'
   if (thread.kind === 'review_request') return 'Review requested'
   const range = thread.lineRange
   if (!range?.end) return thread.path ?? ''
