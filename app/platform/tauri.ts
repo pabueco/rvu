@@ -2,6 +2,7 @@ import { invoke, isTauri } from '@tauri-apps/api/core'
 import { writeText } from '@tauri-apps/plugin-clipboard-manager'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import type { Transport } from '@adapters/github/transport'
+import type { ApfelTransport } from '@adapters/llm/apfel'
 import type { Db } from '@adapters/store/db'
 
 export interface GhStatus {
@@ -42,4 +43,9 @@ export function copyText(text: string) {
 /** Raw `gt state` output, or null when Graphite isn't available for this checkout. */
 export function gtState(checkout: string): Promise<string | null> {
   return invoke<string | null>('gt_state', { checkout })
+}
+
+export const tauriApfel: ApfelTransport = {
+  modelInfo: () => invoke('apfel_info'),
+  generate: ({ system, prompt, maxTokens }) => invoke('apfel_generate', { system, prompt, maxTokens }),
 }

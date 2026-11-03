@@ -6,6 +6,7 @@
 
 use serde::Serialize;
 use std::env;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::thread;
@@ -178,6 +179,109 @@ pub fn gt_state(checkout: &str) -> Option<String> {
     out.status
         .success()
         .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+/// One finished run of `apfel`, for the TypeScript side to interpret.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ApfelRun {
+    pub code: Option<i32>,
+    pub stdout: String,
+    pub stderr: String,
+    pub timed_out: bool,
+}
+
+const APFEL_TIMEOUT: Duration = Duration::from_secs(60);
+const APFEL_MAX_INPUT_BYTES: usize = 64 * 1024;
+const APFEL_MAX_TOKENS: u32 = 2048;
+
+/// `apfel` configured from the environment could attach tools or a different
+/// prompt. The model reads text other people wrote, so it runs with neither.
+fn apfel_command(path: &Path) -> Command {
+    let mut cmd = command(path);
+    for name in [
+        "APFEL_MCP",
+        "APFEL_MCP_TOKEN",
+        "APFEL_SYSTEM_PROMPT",
+        "APFEL_TEMPERATURE",
+        "APFEL_MAX_TOKENS",
+        "APFEL_CONTEXT_STRATEGY",
+    ] {
+        cmd.env_remove(name);
+    }
+    cmd
+}
+
+/// Runs a command with `input` on stdin. Writing happens on its own thread, so a
+/// child that stops reading can't block the timeout.
+fn run_with_input(mut cmd: Command, input: Vec<u8>, timeout: Duration) -> Result<ApfelRun, String> {
+    let mut child = cmd
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| e.to_string())?;
+
+    if let Some(mut stdin) = child.stdin.take() {
+        thread::spawn(move || {
+            // A child that exits early closes the pipe, which isn't an error here.
+            let _ = stdin.write_all(&input);
+        });
+    }
+
+    let started = Instant::now();
+    let mut timed_out = false;
+    while child.try_wait().map_err(|e| e.to_string())?.is_none() {
+        if started.elapsed() > timeout {
+            timed_out = true;
+            let _ = child.kill();
+            break;
+        }
+        thread::sleep(Duration::from_millis(25));
+    }
+
+    let output = child.wait_with_output().map_err(|e| e.to_string())?;
+    Ok(ApfelRun {
+        code: output.status.code(),
+        stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
+        stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
+        timed_out,
+    })
+}
+
+/// `apfel --model-info`, or None when `apfel` isn't installed.
+pub fn apfel_info() -> Result<Option<ApfelRun>, String> {
+    let Some(path) = resolve("apfel") else {
+        return Ok(None);
+    };
+    let mut cmd = apfel_command(&path);
+    cmd.arg("--model-info");
+    run_with_input(cmd, Vec::new(), Duration::from_secs(10)).map(Some)
+}
+
+/// Asks the on-device model. The prompt goes over stdin, so text that looks like
+/// a flag stays text, and nothing here passes through a shell. Callers choose the
+/// text but not the binary or its options.
+pub fn apfel_generate(
+    system: &str,
+    prompt: &str,
+    max_tokens: u32,
+) -> Result<Option<ApfelRun>, String> {
+    if system.len() + prompt.len() > APFEL_MAX_INPUT_BYTES {
+        return Err("That prompt is too long.".to_owned());
+    }
+    let Some(path) = resolve("apfel") else {
+        return Ok(None);
+    };
+    let mut cmd = apfel_command(&path);
+    // Permissive, because the default guardrails block ordinary engineering words
+    // such as "kill". Temperature 0, so the same titles give the same name.
+    cmd.args(["-q", "--no-color", "--permissive", "--temperature", "0"])
+        .arg("--max-tokens")
+        .arg(max_tokens.clamp(1, APFEL_MAX_TOKENS).to_string())
+        .arg("--system")
+        .arg(system);
+    run_with_input(cmd, prompt.as_bytes().to_vec(), APFEL_TIMEOUT).map(Some)
 }
 
 pub fn gh_status() -> GhStatus {
