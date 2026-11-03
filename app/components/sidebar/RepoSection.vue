@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import type { GraphiteMode } from '@core/domain/prLinks'
+import { PROVIDER_LABELS, type ProviderMode } from '@core/domain/prLinks'
 import { ROLE_LABELS, type PrRole } from '@core/domain/roles'
 import type { SidebarRepo } from '@core/views/sidebar'
 
 const props = defineProps<{ section: SidebarRepo }>()
-const { removeRepo, graphiteModeOf, graphiteDetected, setGraphiteMode } = useWorkspace()
+const { removeRepo, providerModeOf, providerOf, setProviderMode } = useWorkspace()
 const { isCollapsed, toggle } = useCollapsed()
 
 const branchesKey = computed(() => `branches:${props.section.repo}`)
@@ -14,18 +14,16 @@ const visibleGroups = computed(() => props.section.groups.filter(g => g.count > 
 
 const checkoutOpen = ref(false)
 
-const graphiteLabel = computed(() => {
-  const mode = graphiteModeOf(props.section.repo)
-  if (mode === 'on') return 'Graphite: on'
-  if (mode === 'off') return 'Graphite: off'
-  return `Graphite: auto (${graphiteDetected(props.section.repo) ? 'on' : 'off'})`
+const providerLabel = computed(() => {
+  const name = PROVIDER_LABELS[providerOf(props.section.repo)]
+  return providerModeOf(props.section.repo) === 'auto' ? `Provider: auto (${name})` : `Provider: ${name}`
 })
 
-const graphiteModeItem = (label: string, mode: GraphiteMode) => ({
+const providerItem = (label: string, mode: ProviderMode) => ({
   label,
   type: 'checkbox' as const,
-  checked: graphiteModeOf(props.section.repo) === mode,
-  onSelect: () => void setGraphiteMode(props.section.repo, mode),
+  checked: providerModeOf(props.section.repo) === mode,
+  onSelect: () => void setProviderMode(props.section.repo, mode),
 })
 
 const menu = computed(() => [[{
@@ -33,12 +31,12 @@ const menu = computed(() => [[{
   icon: 'i-lucide-folder-code',
   onSelect: () => { checkoutOpen.value = true },
 }, {
-  label: graphiteLabel.value,
-  icon: 'i-lucide-layers',
+  label: providerLabel.value,
+  icon: 'i-lucide-git-pull-request',
   children: [[
-    graphiteModeItem('Auto-detect', 'auto'),
-    graphiteModeItem('On', 'on'),
-    graphiteModeItem('Off', 'off'),
+    providerItem('Auto-detect', 'auto'),
+    providerItem(PROVIDER_LABELS.graphite, 'graphite'),
+    providerItem(PROVIDER_LABELS.github, 'github'),
   ]],
 }, {
   label: 'Remove repo',

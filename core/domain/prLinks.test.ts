@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { checkoutCommand, firstCommentId, prWebUrl, resolveGraphite, threadWebUrl } from './prLinks'
+import { checkoutCommand, firstCommentId, prWebUrl, resolveProvider, threadWebUrl } from './prLinks'
 import type { ConvEvent } from './types'
 
-describe('resolveGraphite', () => {
+describe('resolveProvider', () => {
   it('follows detection on auto', () => {
-    expect(resolveGraphite('auto', true)).toBe(true)
-    expect(resolveGraphite('auto', false)).toBe(false)
+    expect(resolveProvider('auto', true)).toBe('graphite')
+    expect(resolveProvider('auto', false)).toBe('github')
   })
 
   it('lets the viewer overrule detection', () => {
-    expect(resolveGraphite('on', false)).toBe(true)
-    expect(resolveGraphite('off', true)).toBe(false)
+    expect(resolveProvider('graphite', false)).toBe('graphite')
+    expect(resolveProvider('github', true)).toBe('github')
   })
 })
 
@@ -18,8 +18,8 @@ describe('prWebUrl', () => {
   const pr = { repo: 'acme/site', number: 4272, url: 'https://github.com/acme/site/pull/4272' }
 
   it('leads to the right host', () => {
-    expect(prWebUrl(pr, false)).toBe(pr.url)
-    expect(prWebUrl(pr, true)).toBe('https://app.graphite.com/github/pr/acme/site/4272')
+    expect(prWebUrl(pr, 'github')).toBe(pr.url)
+    expect(prWebUrl(pr, 'graphite')).toBe('https://app.graphite.com/github/pr/acme/site/4272')
   })
 })
 
@@ -33,22 +33,22 @@ describe('threadWebUrl', () => {
   const github = 'https://github.com/acme/site/pull/4272#discussion_r1'
 
   it('links a code thread to its comment on Graphite', () => {
-    expect(threadWebUrl({ thread: { kind: 'code', url: github }, pr, commentId, graphite: true })).toBe(
+    expect(threadWebUrl({ thread: { kind: 'code', url: github }, pr, commentId, provider: 'graphite' })).toBe(
       'https://app.graphite.com/github/pr/acme/site/4272/feat(ui-forms)-improve-field-validation-message#comment-PRRC_kwDOAcMeSt8AAAABCbXpPA',
     )
   })
 
   it('keeps the thread\'s own link without Graphite', () => {
-    expect(threadWebUrl({ thread: { kind: 'code', url: github }, pr, commentId, graphite: false })).toBe(github)
+    expect(threadWebUrl({ thread: { kind: 'code', url: github }, pr, commentId, provider: 'github' })).toBe(github)
   })
 
   it.each(['main', 'review_summary', 'review_request'] as const)('opens the PR on Graphite for a %s thread', (kind) => {
-    expect(threadWebUrl({ thread: { kind, url: github }, pr, graphite: true }))
+    expect(threadWebUrl({ thread: { kind, url: github }, pr, provider: 'graphite' }))
       .toBe('https://app.graphite.com/github/pr/acme/site/4272')
   })
 
   it('falls back to the PR for a code thread without a known comment', () => {
-    expect(threadWebUrl({ thread: { kind: 'code', url: github }, pr, graphite: true }))
+    expect(threadWebUrl({ thread: { kind: 'code', url: github }, pr, provider: 'graphite' }))
       .toBe('https://app.graphite.com/github/pr/acme/site/4272')
   })
 
@@ -57,7 +57,7 @@ describe('threadWebUrl', () => {
       thread: { kind: 'code', url: github },
       pr: { ...pr, title: 'fix: a/b?c=d#e & "f" ' },
       commentId,
-      graphite: true,
+      provider: 'graphite',
     })
     expect(url).toBe(`https://app.graphite.com/github/pr/acme/site/4272/fix-a-b-c-d-e-f#comment-${commentId}`)
   })
@@ -80,12 +80,12 @@ describe('checkoutCommand', () => {
   const pr = { number: 7, headRef: 'pb/feat-1', isCrossRepository: false }
 
   it('uses the tool the repo uses', () => {
-    expect(checkoutCommand(pr, false)).toBe('gh pr checkout 7')
-    expect(checkoutCommand(pr, true)).toBe('gt get pb/feat-1')
+    expect(checkoutCommand(pr, 'github')).toBe('gh pr checkout 7')
+    expect(checkoutCommand(pr, 'graphite')).toBe('gt get pb/feat-1')
   })
 
   it('uses gh for a fork, whose branch isn\'t on origin', () => {
-    expect(checkoutCommand({ ...pr, isCrossRepository: true }, true)).toBe('gh pr checkout 7')
+    expect(checkoutCommand({ ...pr, isCrossRepository: true }, 'graphite')).toBe('gh pr checkout 7')
   })
 
   it.each([
@@ -94,6 +94,6 @@ describe('checkoutCommand', () => {
     ['`whoami`', `gt get '\`whoami\`'`],
     [`it's`, `gt get 'it'\\''s'`],
   ])('quotes a branch named %s so pasting it can\'t run anything', (headRef, expected) => {
-    expect(checkoutCommand({ ...pr, headRef }, true)).toBe(expected)
+    expect(checkoutCommand({ ...pr, headRef }, 'graphite')).toBe(expected)
   })
 })

@@ -5,7 +5,7 @@ A small desktop app for GitHub pull request conversations, laid out like a mail 
 - **Three panes:** smart folders and PRs, then threads, then the thread itself.
 - **States:** Needs you, Waiting, Addressed?, Resolved and Quiet. Hover over one to see why it applies.
 - **PR header:** branch, size, author, PR state, review, checks and conflicts, with menus for opening and copying.
-- **Graphite:** detected per repo, or set by hand. When it's on, links lead to Graphite and the checkout command uses `gt get`.
+- **Provider:** GitHub or Graphite per repo, detected or set by hand. With Graphite, links lead there and the checkout command uses `gt get`.
 - **Stacks:** detected from base branches, so they work for Graphite, other tools and hand-made stacks. Named from their PR titles by the model built into macOS, when it's available.
 - **Replying:** a markdown editor with GitHub's own preview, @-mentions and suggestion blocks. You can also resolve threads, or mark them done locally.
 - **Drafts:** saved as you type, sent now or after your next push, with `{commit}` filled in.
@@ -52,7 +52,7 @@ Add a repo with **File > Add Repo…** (`Cmd/Ctrl+N`). Only PRs you're involved 
 | `r` | Reply |
 | `e` | Resolve or unresolve |
 | `d` | Mark done locally, or undo it |
-| `o b` | Open PR in the browser, on Graphite when it's on |
+| `o b` | Open PR in the browser, on the repo's provider |
 | `o t` | Open thread in the browser |
 | `o g` | Open PR on GitHub |
 | `o e` | Open file in editor |

@@ -3,7 +3,7 @@ import { migrate } from '@adapters/store/migrations'
 import { SqliteStore } from '@adapters/store/sqliteStore'
 import type { MentionableUser } from '@core/actions/editing'
 import { overrideTime } from '@core/actions/reply'
-import { resolveGraphite, type GraphiteMode } from '@core/domain/prLinks'
+import { resolveProvider, type Provider, type ProviderMode } from '@core/domain/prLinks'
 import { DEFAULT_POLICY, hasGraphiteComment } from '@core/domain/threadState'
 import { deriveThreadViews, emptyLocalState, type LocalState, type ThreadView } from '@core/domain/threadView'
 import type { PullRequest, PullSnapshot, Viewer } from '@core/domain/types'
@@ -54,9 +54,9 @@ const prListDensity = shallowRef<PrListDensity>('default')
 const prLoad = shallowRef<Record<string, 'loading' | 'done' | 'failed'>>({})
 const savedStackNames = shallowRef<Record<string, SavedStackName[]>>({})
 const stackNamesEnabled = shallowRef(true)
-const GRAPHITE_SETTING = 'graphiteModes'
+const PROVIDERS_SETTING = 'providers'
 /** Only what the viewer chose. A repo that isn't here is on auto. */
-const graphiteModes = shallowRef<Record<string, Exclude<GraphiteMode, 'auto'>>>({})
+const providerModes = shallowRef<Record<string, Provider>>({})
 const graphiteCheckouts = shallowRef<Record<string, boolean>>({})
 
 /** Applies a local link for a reply GitHub can't connect to its thread. */
@@ -210,7 +210,7 @@ async function start() {
 
     local.value = await store.loadLocalState()
     checkouts.value = await store.getSetting<Record<string, string>>(CHECKOUTS_SETTING) ?? {}
-    graphiteModes.value = await store.getSetting<typeof graphiteModes.value>(GRAPHITE_SETTING) ?? {}
+    providerModes.value = await store.getSetting<Record<string, Provider>>(PROVIDERS_SETTING) ?? {}
     ignoredLogins.value = await store.getSetting<string[]>(POLICY_SETTING) ?? []
     titleFormat.value = await store.getSetting<string>(TITLE_FORMAT_SETTING) ?? DEFAULT_TITLE_FORMAT
     prListDensity.value = await store.getSetting<PrListDensity>(DENSITY_SETTING) ?? 'default'
@@ -279,7 +279,7 @@ async function removeRepo(repo: string) {
   }
   delete syncStates.value[repo]
   savedStackNames.value = Object.fromEntries(Object.entries(savedStackNames.value).filter(([key]) => key !== repo))
-  await setGraphiteMode(repo, 'auto')
+  await setProviderMode(repo, 'auto')
 }
 
 /** Every thread with its state. Everything the panes show is a view over this. */
@@ -508,19 +508,19 @@ const reposWithGraphiteComments = computed(() => {
   return found
 })
 
-const graphiteModeOf = (repo: string): GraphiteMode => graphiteModes.value[repo] ?? 'auto'
+const providerModeOf = (repo: string): ProviderMode => providerModes.value[repo] ?? 'auto'
 
 const graphiteDetected = (repo: string) =>
   Boolean(graphiteCheckouts.value[repo]) || reposWithGraphiteComments.value.has(repo)
 
-const usesGraphite = (repo: string) => resolveGraphite(graphiteModeOf(repo), graphiteDetected(repo))
+const providerOf = (repo: string): Provider => resolveProvider(providerModeOf(repo), graphiteDetected(repo))
 
-async function setGraphiteMode(repo: string, mode: GraphiteMode) {
-  const next = { ...graphiteModes.value }
+async function setProviderMode(repo: string, mode: ProviderMode) {
+  const next = { ...providerModes.value }
   if (mode === 'auto') delete next[repo]
   else next[repo] = mode
-  graphiteModes.value = next
-  await store.setSetting(GRAPHITE_SETTING, next)
+  providerModes.value = next
+  await store.setSetting(PROVIDERS_SETTING, next)
 }
 
 async function setIgnoredLogins(logins: string[]) {
@@ -557,10 +557,9 @@ export function useWorkspace() {
     folderCounts,
     checkouts,
     setCheckout,
-    graphiteModeOf,
-    graphiteDetected,
-    usesGraphite,
-    setGraphiteMode,
+    providerModeOf,
+    providerOf,
+    setProviderMode,
     ignoredLogins,
     setIgnoredLogins,
     titleFormat,

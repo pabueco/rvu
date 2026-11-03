@@ -81,7 +81,7 @@ const branchMenu = computed(() => [[
 ]])
 
 const actionsMenu = computed(() => {
-  const onGraphite = actions.graphite.value
+  const onGraphite = actions.provider.value === 'graphite'
   return [
     [
       item('openPr', `Open on ${actions.hostName.value}`, 'i-lucide-external-link', actions.openPr),

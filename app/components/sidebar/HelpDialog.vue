@@ -38,7 +38,7 @@ function showShortcuts() {
               <code class="font-mono text-xs">gt</code> set up there, it also lists your unsubmitted branches.
             </li>
             <li>
-              <strong class="font-medium">Graphite:</strong> detected from your checkout or from Graphite’s stack comments on PRs, and you can overrule that in a repo’s ⋯ menu. When it’s on, links lead to Graphite and the checkout command uses
+              <strong class="font-medium">Provider:</strong> where a repo’s PRs get reviewed. Graphite is detected from your checkout or from its stack comments on PRs, and you can overrule that in a repo’s ⋯ menu. With Graphite, links lead there and the checkout command uses
               <code class="font-mono text-xs">gt get</code>.
             </li>
             <li>

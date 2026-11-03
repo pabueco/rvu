@@ -193,8 +193,8 @@ The app requires `gh` (installed and logged in) and uses `gt` when present; it n
 
 - Optional. Detected with `gt --version`.
 - Stack structure comes from PR base branches, which works without `gt`.
-- Per repo, Graphite is on, off or auto. Auto means on if `gt` works in the local checkout or any PR has Graphite's stack comment.
-- When it's on, PR links and the checkout command lead to Graphite. A code thread links to its comment there, and other threads open the PR. The checks link and "Continue on GitHub" stay on GitHub.
+- Each repo has a provider: auto, Graphite or GitHub. Auto means Graphite if `gt` works in the local checkout or any PR has Graphite's stack comment, and GitHub otherwise.
+- With Graphite, PR links and the checkout command lead there. A code thread links to its comment there, and other threads open the PR. The checks link and "Continue on GitHub" stay on GitHub.
 - `gt` adds: unsubmitted branches in a local stack, and actions such as submitting a stack from the app (MVP: optional, only if the CLI exposes machine-readable output; verify before relying on it).
 
 ### On-device model via apfel

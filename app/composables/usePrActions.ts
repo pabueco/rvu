@@ -1,16 +1,16 @@
 import { vscodeLink } from '@core/domain/editorLink'
-import { checkoutCommand, firstCommentId, prWebUrl, threadWebUrl } from '@core/domain/prLinks'
+import { checkoutCommand, firstCommentId, prWebUrl, PROVIDER_LABELS, threadWebUrl, type Provider } from '@core/domain/prLinks'
 import { copyText, openExternal } from '~/platform/tauri'
 
 /** Opening and copying things about the current PR, for its header, menus and shortcuts. */
 export function usePrActions() {
-  const { currentPr, selectedThread, snapshots, checkouts, usesGraphite } = useWorkspace()
+  const { currentPr, selectedThread, snapshots, checkouts, providerOf } = useWorkspace()
   const toast = useToast()
 
-  const graphite = computed(() => currentPr.value ? usesGraphite(currentPr.value.repo) : false)
-  const hostName = computed(() => graphite.value ? 'Graphite' : 'GitHub')
-  const prUrl = computed(() => currentPr.value ? prWebUrl(currentPr.value, graphite.value) : null)
-  const checkout = computed(() => currentPr.value ? checkoutCommand(currentPr.value, graphite.value) : null)
+  const provider = computed<Provider>(() => currentPr.value ? providerOf(currentPr.value.repo) : 'github')
+  const hostName = computed(() => PROVIDER_LABELS[provider.value])
+  const prUrl = computed(() => currentPr.value ? prWebUrl(currentPr.value, provider.value) : null)
+  const checkout = computed(() => currentPr.value ? checkoutCommand(currentPr.value, provider.value) : null)
 
   const threadUrl = computed(() => {
     const view = selectedThread.value
@@ -20,7 +20,7 @@ export function usePrActions() {
       thread: view.thread,
       pr: view.pr,
       commentId: snapshot && firstCommentId(snapshot, view.thread.key),
-      graphite: graphite.value,
+      provider: provider.value,
     })
   })
 
@@ -47,7 +47,7 @@ export function usePrActions() {
   }
 
   return {
-    graphite,
+    provider,
     hostName,
     prUrl,
     checkout,
