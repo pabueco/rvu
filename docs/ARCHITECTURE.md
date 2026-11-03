@@ -73,7 +73,7 @@ What counts as a message was tuned against a real repo, and all of it is checked
 - **Someone else's approval with text** is Needs you on the viewer's PR, as the spec's rule says. This is the likeliest rule to tune.
 - **An approval without text** is Quiet, because there's nothing to answer. It still gets a thread, so it shows up in the PR.
 - **A dismissed review** is Quiet, whoever wrote it.
-- **Each review is its own thread.** A later approval doesn't settle an earlier review, because that review may hold a question nobody has answered.
+- **A later approval settles an earlier review from the same person**, which goes Quiet. Their standing verdict decides, so asking for changes afterwards, or the approval being dismissed, brings it back. The cost is that an unanswered question in the earlier review stops asking for attention, though it stays visible in the PR. Code threads aren't affected.
 
 `tests/e2e/audit.e2e.ts` dumps what a copy of the database derives, for checking against GitHub by hand.
 
@@ -90,10 +90,11 @@ Mentionable users are cached in `setting` per repo and refreshed daily. `notifie
 
 1. **Probe:** REST `pulls?state=open&sort=updated&direction=desc&per_page=100` with `If-None-Match`. A `304` means stop.
 2. **Diff:** pure `diffIndex(cached, listed)` gives new, changed and pushed PRs. A full page walk every 15 min catches old PRs that closed.
-3. **Fetch:** `nodes(ids:)` batches of up to 25, split in half on 502s, nested connections paginated. On first sync Mine and Reviewing go first.
-4. **Pushes:** REST `/activity` only for PRs whose head changed, because GraphQL has no timestamp for plain pushes (`Commit.pushedDate` is dead). Forks fall back to commit date, marked approximate.
-5. **Sweep:** every 5 min, read only the resolved and outdated flags of PRs with code threads, and patch what differs. Resolving doesn't bump `updatedAt`, change the list's ETag or appear in the repo event feed, so nothing else would notice it. Costs about 1 point per 100 PRs.
-6. **Commit:** write in one transaction, re-derive, then diff states to produce notifications and push-triggered drafts.
+3. **Who's involved:** GraphQL `search` with `involves:` and `reviewed-by:` says which open PRs the viewer has a part in, for 2 points. In a repo with 468 open PRs that was 31. It runs when an uninvolved PR shows activity, and otherwise every 5 min, since search can lag behind a change.
+4. **Fetch:** `nodes(ids:)` batches of up to 25, split in half on 502s, nested connections paginated, only for PRs the viewer is involved in or has opened. Mine and Reviewing go first. Opening any other PR loads it and keeps it fresh from then on. All open PRs stay listed, because stacks are detected from the index.
+5. **Pushes:** REST `/activity` only for PRs whose head changed, because GraphQL has no timestamp for plain pushes (`Commit.pushedDate` is dead). Forks fall back to commit date, marked approximate.
+6. **Sweep:** every 5 min, read only the resolved and outdated flags of PRs with code threads, and patch what differs. Resolving doesn't bump `updatedAt`, change the list's ETag or appear in the repo event feed, so nothing else would notice it. Costs about 1 point per 100 PRs.
+7. **Commit:** write in one transaction, re-derive, then diff states to produce notifications and push-triggered drafts.
 
 `updatedAt` moves 3–15 s after a reply, while the comment itself is readable at once. So after its own mutations the app refetches that PR directly rather than waiting for the index.
 

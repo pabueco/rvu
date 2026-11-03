@@ -39,7 +39,7 @@ The app isn't signed, so on another Mac you may need to right-click it and choos
 
 ## Use
 
-Add a repo with **File > Add Repo…** (`Cmd/Ctrl+N`). A big repo takes a few minutes the first time: 470 open PRs took about three minutes. Your own PRs come first, and the app is usable while it runs.
+Add a repo with **File > Add Repo…** (`Cmd/Ctrl+N`). Only PRs you're involved in load their threads up front, so even a repo with hundreds of open PRs is ready quickly. Every other open PR is listed under Other open, and loads when you open it.
 
 | Key | Action |
 | --- | --- |

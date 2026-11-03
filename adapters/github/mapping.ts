@@ -57,6 +57,10 @@ export interface RawReview {
 export type RawTimelineItem =
   | { __typename: 'PullRequestCommit', commit: { oid: string, committedDate: string } }
   | { __typename: 'HeadRefForcePushedEvent', createdAt: string, actor: RawActor | null, afterCommit: { oid: string } | null }
+export interface RawReviewRequestEvent {
+  createdAt: string
+  requestedReviewer: { login?: string, combinedSlug?: string } | null
+}
 export interface RawPull {
   id: string
   number: number
@@ -85,6 +89,7 @@ export interface RawPull {
   comments: RawConnection<RawIssueComment>
   reviews: RawConnection<RawReview>
   timelineItems: RawConnection<RawTimelineItem>
+  reviewRequestEvents?: { nodes: (RawReviewRequestEvent | null)[] }
 }
 
 const present = <T>(items: (T | null)[]): T[] => items.filter((x): x is T => x !== null)
@@ -104,6 +109,16 @@ function mapReviewRequests(raw: RawPull['reviewRequests']): ReviewRequest[] {
     else if (r?.combinedSlug) out.push({ kind: 'team', slug: r.combinedSlug })
   }
   return out
+}
+
+/** Oldest first, so someone asked twice ends up with the later time. */
+function mapReviewRequestTimes(raw: RawPull): Record<string, string> {
+  const times: Record<string, string> = {}
+  for (const event of present(raw.reviewRequestEvents?.nodes ?? [])) {
+    const who = event.requestedReviewer?.login ?? event.requestedReviewer?.combinedSlug
+    if (who) times[who.toLowerCase()] = event.createdAt
+  }
+  return times
 }
 
 export function mapPull(raw: RawPull): PullSnapshot {
@@ -275,7 +290,15 @@ export function mapPull(raw: RawPull): PullSnapshot {
     stats: { additions: raw.additions, deletions: raw.deletions, changedFiles: raw.changedFiles },
   }
 
-  return { pr, threads, events, detailUpdatedAt: raw.updatedAt, pushActivity: [], pushActivityHead: null }
+  return {
+    pr,
+    threads,
+    events,
+    detailUpdatedAt: raw.updatedAt,
+    pushActivity: [],
+    pushActivityHead: null,
+    reviewRequestedAt: mapReviewRequestTimes(raw),
+  }
 }
 
 export interface RawRestPull {

@@ -306,14 +306,74 @@ describe('reviews as taking a turn', () => {
     expect(state([review(me, 't1', 'DISMISSED')], { t: summary })).toBe('quiet')
   })
 
-  it('a later approval leaves an earlier unanswered review needing the author', () => {
+  describe('a later verdict from the same reviewer', () => {
     const first = thread({ kind: 'review_summary', key: 'first' })
-    const events = [
-      review(anna, 't1', 'COMMENTED', { threadKey: 'first' }),
-      review(anna, 't2', 'APPROVED', { threadKey: 'second', body: '' }),
-    ]
-    expect(state(events, { author: me, t: first })).toBe('needs_you')
-    expect(state(events, { author: me, t: thread({ kind: 'review_summary', key: 'second' }) })).toBe('quiet')
+    const second = thread({ kind: 'review_summary', key: 'second' })
+    const earlier = (reviewState = 'COMMENTED') => review(anna, 't1', reviewState, { threadKey: 'first' })
+
+    it.each(['COMMENTED', 'CHANGES_REQUESTED'])('approving settles an earlier %s review', (reviewState) => {
+      const events = [earlier(reviewState), review(anna, 't2', 'APPROVED', { threadKey: 'second' })]
+      const result = deriveState(snap(events, me), first, { viewer })
+      expect(result.state).toBe('quiet')
+      expect(result.reason).toContain('@anna approved after this')
+    })
+
+    it('an approval with no thread of its own settles it too', () => {
+      const events = [earlier(), review(anna, 't2', 'APPROVED', { threadKey: undefined, body: '' })]
+      expect(state(events, { author: me, t: first })).toBe('quiet')
+    })
+
+    it('leaves the approval\'s own text needing the author', () => {
+      const events = [earlier(), review(anna, 't2', 'APPROVED', { threadKey: 'second' })]
+      expect(state(events, { author: me, t: second })).toBe('needs_you')
+    })
+
+    it('another reviewer\'s approval settles nothing', () => {
+      const events = [earlier(), review(bot, 't2', 'APPROVED', { threadKey: undefined }), review({ login: 'ben', kind: 'user' }, 't3', 'APPROVED', { threadKey: undefined })]
+      expect(state(events, { author: me, t: first })).toBe('needs_you')
+    })
+
+    it('an approval before the review settles nothing', () => {
+      const events = [review(anna, 't0', 'APPROVED', { threadKey: undefined }), earlier()]
+      expect(state(events, { author: me, t: first })).toBe('needs_you')
+    })
+
+    it('asking for changes after approving takes it back', () => {
+      const events = [
+        earlier(),
+        review(anna, 't2', 'APPROVED', { threadKey: undefined }),
+        review(anna, 't3', 'CHANGES_REQUESTED', { threadKey: 'second' }),
+      ]
+      expect(state(events, { author: me, t: first })).toBe('needs_you')
+    })
+
+    it('a dismissed approval settles nothing', () => {
+      const events = [earlier(), review(anna, 't2', 'DISMISSED', { threadKey: undefined })]
+      expect(state(events, { author: me, t: first })).toBe('needs_you')
+    })
+
+    it('a comment after the approval leaves the approval standing', () => {
+      const events = [
+        earlier(),
+        review(anna, 't2', 'APPROVED', { threadKey: undefined }),
+        review(anna, 't3', 'COMMENTED', { threadKey: 'second' }),
+      ]
+      expect(state(events, { author: me, t: first })).toBe('quiet')
+      expect(state(events, { author: me, t: second })).toBe('needs_you')
+    })
+
+    it('settles the viewer\'s own earlier review', () => {
+      const events = [
+        review(me, 't1', 'COMMENTED', { threadKey: 'first' }),
+        review(me, 't2', 'APPROVED', { threadKey: undefined }),
+      ]
+      expect(deriveState(snap(events), first, { viewer }).reason).toContain('You approved after this')
+    })
+
+    it('still leaves a manual state in charge', () => {
+      const events = [earlier(), review(anna, 't2', 'APPROVED', { threadKey: undefined })]
+      expect(state(events, { author: me, t: first, ctx: { override: { state: 'resolved', at: 't9' } } })).toBe('resolved')
+    })
   })
 
   it('reviewing after a main-thread comment counts as answering it', () => {

@@ -157,6 +157,17 @@ describe('mapPull', () => {
     expect(events.map(e => [e.id, e.threadKey])).toEqual([['R2', undefined]])
   })
 
+  it('keeps the latest time each reviewer was asked, by lowercase login', () => {
+    const { reviewRequestedAt } = mapPull(rawPull({ reviewRequestEvents: { nodes: [
+      { createdAt: 't1', requestedReviewer: { login: 'Anna' } },
+      { createdAt: 't2', requestedReviewer: { combinedSlug: 'o/Team' } },
+      { createdAt: 't3', requestedReviewer: { login: 'anna' } },
+      { createdAt: 't4', requestedReviewer: null },
+      null,
+    ] } }))
+    expect(reviewRequestedAt).toEqual({ 'anna': 't3', 'o/team': 't2' })
+  })
+
   it('maps commits and force-pushes as PR-wide events', () => {
     const { events } = mapPull(rawPull({ timelineItems: { nodes: [
       { __typename: 'PullRequestCommit', commit: { oid: 'a', committedDate: 't1' } },

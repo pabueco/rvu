@@ -4,7 +4,7 @@ import { diffIndex } from './diffIndex'
 import { patchThreadStates, SyncEngine } from './engine'
 import { HostError, type HostAdapter, type PullIndexPage, type PullThreadStates, type Store, type SyncMeta } from './interfaces'
 import { buildPushEvents, wantsPushActivity } from './pushes'
-import { FOCUSED_INTERVAL_MS, nextDelayMs, UNFOCUSED_INTERVAL_MS } from './schedule'
+import { FOCUSED_INTERVAL_MS, INVOLVED_CHECK_INTERVAL_MS, nextDelayMs, UNFOCUSED_INTERVAL_MS } from './schedule'
 
 const viewer: Viewer = { login: 'me', teams: [] }
 
@@ -180,6 +180,15 @@ class FakeHost implements HostAdapter {
   failOverSize: number | null = null
   dropped = new Set<string>()
   detail: (p: PullRequest) => Partial<PullSnapshot> = () => ({})
+  /** Which PRs search reports. Everything by default, so other tests see all of them. */
+  involved: number[] | null = null
+  involvedCalls = 0
+  involvedError: Error | null = null
+  listInvolvedPulls = async () => {
+    this.involvedCalls++
+    if (this.involvedError) throw this.involvedError
+    return new Set(this.involved ?? this.pulls.map(p => p.number))
+  }
 
   viewer = async () => viewer
   repoInfo = async (repo: string) => ({ key: repo, canPush: true })
@@ -473,6 +482,158 @@ describe('SyncEngine', () => {
       await engine.sync('o/r')
       expect(notified).toBe(1)
       expect(store.snapshots.get('o/r#1')!.threads[0]!.isResolved).toBe(true)
+    })
+  })
+})
+
+describe('fetching only what the viewer is involved in', () => {
+  const fetched = (host: FakeHost) => host.fetchCalls.flat().sort()
+
+  it('lists every open PR, and fetches threads only for involved ones', async () => {
+    const { host, engine } = setup()
+    host.pulls = [pr(1), pr(2), pr(3)]
+    host.involved = [2]
+    await engine.sync('o/r')
+    expect(engine.all().map(s => s.pr.number).sort()).toEqual([1, 2, 3])
+    expect(fetched(host)).toEqual(['n2'])
+  })
+
+  it.each([
+    ['wrote it', { author: { login: 'me', kind: 'user' as const } }],
+    ['was asked to review', { reviewRequests: [{ kind: 'user' as const, login: 'me' }] }],
+    ['was assigned', { assignees: ['me'] }],
+  ])('fetches a PR the viewer %s, without waiting for search to catch up', async (_, extra) => {
+    const { host, engine } = setup()
+    host.pulls = [pr(1), pr(2, 't1', extra)]
+    host.involved = []
+    await engine.sync('o/r')
+    expect(fetched(host)).toEqual(['n2'])
+  })
+
+  it('leaves an uninvolved PR alone when it changes, but asks search again', async () => {
+    const { host, engine, clock } = setup(1)
+    host.pulls = [pr(1)]
+    host.involved = []
+    await engine.sync('o/r')
+    expect(host.involvedCalls).toBe(1)
+
+    host.etag = 'e2'
+    host.pulls = [pr(1, 't2')]
+    clock.now = 2
+    await engine.sync('o/r')
+    expect(host.fetchCalls).toEqual([])
+    expect(host.involvedCalls).toBe(2)
+  })
+
+  it('fetches a PR as soon as search says the viewer was pulled in', async () => {
+    const { host, engine, clock } = setup(1)
+    host.pulls = [pr(1)]
+    host.involved = []
+    await engine.sync('o/r')
+
+    host.etag = 'e2'
+    host.pulls = [pr(1, 't2')]
+    host.involved = [1]
+    clock.now = 2
+    await engine.sync('o/r')
+    expect(fetched(host)).toEqual(['n1'])
+  })
+
+  it('doesn\'t search again for activity on a PR it already follows', async () => {
+    const { host, engine, clock } = setup(1)
+    host.pulls = [pr(1)]
+    host.involved = [1]
+    await engine.sync('o/r')
+
+    host.etag = 'e2'
+    host.pulls = [pr(1, 't2')]
+    clock.now = 2
+    await engine.sync('o/r')
+    expect(host.involvedCalls).toBe(1)
+    expect(host.fetchCalls.flat()).toEqual(['n1', 'n1'])
+  })
+
+  it('checks search now and then when nothing has changed, since it can lag', async () => {
+    const { host, engine, clock } = setup(1)
+    host.pulls = [pr(1)]
+    host.involved = []
+    await engine.sync('o/r')
+    clock.now = 2
+    await engine.sync('o/r')
+    expect(host.involvedCalls).toBe(1)
+
+    host.involved = [1]
+    clock.now = 1 + INVOLVED_CHECK_INTERVAL_MS
+    await engine.sync('o/r')
+    expect(host.involvedCalls).toBe(2)
+    expect(fetched(host)).toEqual(['n1'])
+  })
+
+  it('carries on when search fails, and tries again on the next poll', async () => {
+    const { host, engine, clock } = setup(1)
+    host.pulls = [pr(1), pr(2, 't1', { author: { login: 'me', kind: 'user' } })]
+    host.involvedError = new HostError('server', 'boom')
+    await engine.sync('o/r')
+    expect(fetched(host)).toEqual(['n2'])
+
+    host.involvedError = null
+    host.involved = [1]
+    clock.now = 2
+    await engine.sync('o/r')
+    expect(fetched(host)).toEqual(['n1', 'n2'])
+  })
+
+  it('stops on auth and rate limit errors from search', async () => {
+    const { host, engine } = setup()
+    host.pulls = [pr(1)]
+    host.involvedError = new HostError('rate_limited', 'slow down')
+    await expect(engine.sync('o/r')).rejects.toThrow('slow down')
+  })
+
+  describe('opening a PR', () => {
+    it('loads it, and keeps it fresh from then on', async () => {
+      const { host, engine, clock } = setup(1)
+      host.pulls = [pr(1), pr(2)]
+      host.involved = []
+      await engine.sync('o/r')
+
+      await engine.open('o/r#1')
+      expect(fetched(host)).toEqual(['n1'])
+      expect(engine.all().find(s => s.pr.number === 1)?.followed).toBe(true)
+
+      host.etag = 'e2'
+      host.pulls = [pr(1, 't2'), pr(2, 't2')]
+      clock.now = 2
+      await engine.sync('o/r')
+      expect(host.fetchCalls.flat()).toEqual(['n1', 'n1'])
+    })
+
+    it('remembers across a restart', async () => {
+      const { host, store, engine } = setup()
+      host.pulls = [pr(1)]
+      host.involved = []
+      await engine.sync('o/r')
+      await engine.open('o/r#1')
+
+      const restarted = new SyncEngine({ host, store, viewer })
+      await restarted.load()
+      expect(restarted.all()[0]?.followed).toBe(true)
+    })
+
+    it('fetches nothing when it\'s already current', async () => {
+      const { host, engine } = setup()
+      host.pulls = [pr(1)]
+      host.involved = [1]
+      await engine.sync('o/r')
+      host.fetchCalls = []
+      await engine.open('o/r#1')
+      expect(host.fetchCalls).toEqual([])
+    })
+
+    it('does nothing for a PR it doesn\'t know', async () => {
+      const { host, engine } = setup()
+      await engine.open('o/r#404')
+      expect(host.fetchCalls).toEqual([])
     })
   })
 })

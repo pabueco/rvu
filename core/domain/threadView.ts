@@ -48,7 +48,7 @@ function isUnread(thread: ThreadRecord, pr: PullRequest, messages: ConvEvent[], 
   return seen === undefined || latest.at > seen
 }
 
-function reviewRequestView(s: PullSnapshot, local: LocalState): ThreadView {
+function reviewRequestView(s: PullSnapshot, viewer: Viewer, local: LocalState): ThreadView {
   const key = `${s.pr.key}:review_request`
   const override = local.overrides[key]
   const thread: ThreadRecord = {
@@ -74,7 +74,12 @@ function reviewRequestView(s: PullSnapshot, local: LocalState): ThreadView {
     overridden: Boolean(override),
     ...(override
       ? { state: override.state, reason: OVERRIDE_REASON, awaitingSince: null }
-      : { state: 'needs_you', reason: 'Your review was requested.', awaitingSince: s.pr.createdAt }),
+      : {
+          state: 'needs_you',
+          reason: 'Your review was requested.',
+          // Until the details arrive, the PR's own age is the best guess.
+          awaitingSince: s.reviewRequestedAt?.[viewer.login.toLowerCase()] ?? s.pr.createdAt,
+        }),
   }
 }
 
@@ -83,7 +88,7 @@ export function deriveThreadViews({ snapshots, viewer, local, policy }: DeriveIn
   const views: ThreadView[] = []
   for (const s of snapshots) {
     if (s.pr.status !== 'open') continue
-    if (isDirectlyRequested(s, viewer)) views.push(reviewRequestView(s, local))
+    if (isDirectlyRequested(s, viewer)) views.push(reviewRequestView(s, viewer, local))
     for (const thread of s.threads) {
       const messages = threadMessages(s, thread, policy)
       const derived = deriveState(s, thread, {

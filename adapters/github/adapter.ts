@@ -6,7 +6,7 @@ import {
   type RawActivity, type RawConnection, type RawPull, type RawRestPull, type RawThread,
 } from './mapping'
 import {
-  ADD_COMMENT, MENTIONABLE_USERS, MORE_COMMENTS, MORE_REVIEWS, MORE_THREAD_COMMENTS, MORE_THREADS, PULLS_BY_ID, REPLY_TO_THREAD,
+  ADD_COMMENT, MENTIONABLE_USERS, MORE_COMMENTS, MORE_REVIEWS, MORE_THREAD_COMMENTS, MORE_THREADS, PULLS_BY_ID, REPLY_TO_THREAD, SEARCH_PULL_NUMBERS,
   RESOLVE_THREAD, THREAD_STATES_BY_ID, UNRESOLVE_THREAD,
 } from './queries'
 import type { Transport, TransportResponse } from './transport'
@@ -125,6 +125,30 @@ export class GitHubAdapter implements HostAdapter {
       etag: res.headers['etag'] ?? null,
       hasNext: /<[^>]+>;\s*rel="next"/.test(res.headers['link'] ?? ''),
     }
+  }
+
+  async listInvolvedPulls(repo: string, login: string): Promise<Set<number>> {
+    type Page = {
+      search: {
+        pageInfo: { hasNextPage: boolean, endCursor: string | null }
+        nodes: ({ number?: number } | null)[]
+      }
+    }
+    const numbers = new Set<number>()
+    const base = `repo:${repo} is:pr is:open`
+    // `involves` covers author, assignee, mentions and commenter. A review without
+    // text isn't a comment, so that takes a second search.
+    for (const q of [`${base} involves:${login}`, `${base} reviewed-by:${login}`]) {
+      let after: string | null = null
+      do {
+        const { search }: Page = await this.graphql<Page>(SEARCH_PULL_NUMBERS, { q, after })
+        for (const node of search.nodes) {
+          if (node?.number !== undefined) numbers.add(node.number)
+        }
+        after = search.pageInfo.hasNextPage ? search.pageInfo.endCursor : null
+      } while (after)
+    }
+    return numbers
   }
 
   async fetchPulls(_repo: string, nodeIds: string[]): Promise<PullSnapshot[]> {

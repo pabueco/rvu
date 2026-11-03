@@ -49,6 +49,7 @@ const DENSITY_SETTING = 'prListDensity'
 const titleFormat = shallowRef(DEFAULT_TITLE_FORMAT)
 export type PrListDensity = 'default' | 'compact'
 const prListDensity = shallowRef<PrListDensity>('default')
+const prLoad = shallowRef<Record<string, 'loading' | 'done' | 'failed'>>({})
 const savedStackNames = shallowRef<Record<string, SavedStackName[]>>({})
 const stackNamesEnabled = shallowRef(true)
 
@@ -333,6 +334,19 @@ const selectedThread = computed<ThreadView | null>(() =>
 function select(next: Selection) {
   selection.value = next
   selectedThreadKey.value = null
+  if (next.kind === 'pr') void loadPr(next.prKey)
+}
+
+/** Most PRs only get their threads once they're opened. */
+async function loadPr(prKey: string) {
+  prLoad.value = { ...prLoad.value, [prKey]: 'loading' }
+  try {
+    await engine.open(prKey)
+    prLoad.value = { ...prLoad.value, [prKey]: 'done' }
+  }
+  catch {
+    prLoad.value = { ...prLoad.value, [prKey]: 'failed' }
+  }
 }
 
 /** From a notification: the inbox, with that thread open if it still exists. */
@@ -470,6 +484,7 @@ export function useWorkspace() {
     setTitleFormat,
     prListDensity,
     setPrListDensity,
+    prLoad,
     savedStackNames,
     stackNamesEnabled,
     start,

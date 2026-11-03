@@ -3,7 +3,7 @@ import { needsDetail, type PullRequest, type PullSnapshot, type Viewer } from '.
 import { diffIndex } from './diffIndex'
 import { HostError, type HostAdapter, type PullThreadStates, type Store } from './interfaces'
 import { buildPushEvents, wantsPushActivity } from './pushes'
-import { FULL_WALK_INTERVAL_MS, THREAD_SWEEP_INTERVAL_MS } from './schedule'
+import { FULL_WALK_INTERVAL_MS, INVOLVED_CHECK_INTERVAL_MS, THREAD_SWEEP_INTERVAL_MS } from './schedule'
 
 const BATCH_SIZE = 25
 const SWEEP_BATCH_SIZE = 100
@@ -52,6 +52,9 @@ export class SyncEngine {
   private readonly snapshots = new Map<string, PullSnapshot>()
   private readonly running = new Map<string, Promise<SyncResult>>()
   private readonly lastSweepAt = new Map<string, number>()
+  /** PR numbers the host says involve the viewer. */
+  private readonly involved = new Map<string, Set<number>>()
+  private readonly lastInvolvedAt = new Map<string, number>()
   private readonly now: () => number
 
   constructor(private readonly options: EngineOptions) {
@@ -91,6 +94,22 @@ export class SyncEngine {
     return merged!
   }
 
+  /**
+   * The viewer opened a PR they may not be involved in, so it needs its details
+   * now, and it stays fresh from here on. That's also what lets a draft on it send.
+   */
+  async open(prKey: string) {
+    const prior = this.snapshots.get(prKey)
+    if (!prior) return
+    let current = prior
+    if (!this.wantsDetail(prior)) {
+      current = { ...prior, followed: true }
+      this.snapshots.set(prKey, current)
+      await this.options.store.putSnapshots([current])
+    }
+    if (needsDetail(current)) await this.refresh(prKey)
+  }
+
   /** Records a thread's resolved state right after changing it on the host. */
   async applyResolved(prKey: string, threadKey: string, isResolved: boolean) {
     const prior = this.snapshots.get(prKey)
@@ -126,6 +145,7 @@ export class SyncEngine {
     // A full walk has to read every page, so it can't stop on the probe.
     const first = await host.listOpenPulls(repo, 1, fullWalk ? null : meta.etag)
     if (first.kind === 'not_modified') {
+      await this.refreshInvolved(repo, false)
       // Still finish anything an earlier run left behind.
       await this.fetchPendingDetails(repo)
       await this.sweepThreadStates(repo)
@@ -169,6 +189,9 @@ export class SyncEngine {
       lastFullAt: !hasNext ? now : meta.lastFullAt,
     })
 
+    // Activity on a PR the viewer isn't part of may be someone mentioning them.
+    const news = [...diff.added, ...diff.updated].some(p => !this.wantsDetail(this.snapshots.get(p.key)!))
+    await this.refreshInvolved(repo, news)
     await this.fetchPendingDetails(repo)
     await this.sweepThreadStates(repo)
 
@@ -216,12 +239,37 @@ export class SyncEngine {
     return merged
   }
 
+  /**
+   * Only PRs the viewer has a part in get their threads fetched. The rest are
+   * listed from the index, and load when opened. Roles count too, because the
+   * index alone shows a new review request or assignment before search does.
+   */
+  private wantsDetail(s: PullSnapshot): boolean {
+    return Boolean(s.followed)
+      || Boolean(this.involved.get(s.pr.repo)?.has(s.pr.number))
+      || deriveRole(s, this.options.viewer) !== 'other'
+  }
+
+  private async refreshInvolved(repo: string, force: boolean) {
+    const now = this.now()
+    const last = this.lastInvolvedAt.get(repo)
+    if (!force && last !== undefined && now - last < INVOLVED_CHECK_INTERVAL_MS) return
+    try {
+      this.involved.set(repo, await this.options.host.listInvolvedPulls(repo, this.options.viewer.login))
+      this.lastInvolvedAt.set(repo, now)
+    }
+    catch (e) {
+      // The last answer stays good enough, and this asks again on the next poll.
+      if (e instanceof HostError && (e.kind === 'rate_limited' || e.kind === 'auth')) throw e
+    }
+  }
+
   /** Fetches what's stale, the viewer's own PRs first, so they show up soonest. */
   private async fetchPendingDetails(repo: string) {
     const { store, viewer, onChange, onProgress } = this.options
     const rank = (s: PullSnapshot) => ROLE_ORDER.indexOf(deriveRole(s, viewer))
     const queue = this.forRepo(repo)
-      .filter(needsDetail)
+      .filter(s => needsDetail(s) && this.wantsDetail(s))
       .sort((a, b) => rank(a) - rank(b) || b.pr.updatedAt.localeCompare(a.pr.updatedAt))
 
     let pending = queue.length
@@ -290,6 +338,7 @@ export class SyncEngine {
 
       result.push({
         ...incoming,
+        followed: prior?.followed,
         events: buildPushEvents(incoming, activity ?? []),
         pushActivity: activity ?? [],
         pushActivityHead: activityHead,

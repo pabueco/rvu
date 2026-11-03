@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const { currentView, currentGroups, selection, repos } = useWorkspace()
+const { currentView, currentGroups, selection, repos, prLoad } = useWorkspace()
 const { drafts } = useDrafts()
 const { isCollapsed, toggle } = useCollapsed()
 
@@ -17,7 +17,12 @@ const groupKey = (key: string) => `threads:${key}`
 
 const emptyMessage = computed(() => {
   if (!repos.value.length) return 'Add a repo to see its threads.'
-  if (selection.value.kind === 'pr') return 'No threads on this PR yet.'
+  if (selection.value.kind === 'pr') {
+    const load = prLoad.value[selection.value.prKey]
+    if (load === 'loading') return 'Loading threads…'
+    if (load === 'failed') return 'Couldn’t load this PR’s threads. Select it again to retry.'
+    return 'No threads on this PR yet.'
+  }
   if (selection.value.id === 'inbox') return 'Nothing needs you right now.'
   if (selection.value.id === 'waiting') return 'You aren’t waiting on anyone.'
   return 'No drafts.'

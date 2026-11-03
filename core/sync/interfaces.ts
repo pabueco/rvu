@@ -44,6 +44,13 @@ export interface HostAdapter {
   repoInfo(repo: string): Promise<RepoInfo>
   /** Open PRs, most recently updated first. */
   listOpenPulls(repo: string, page: number, etag: string | null): Promise<PullIndexPage>
+  /**
+   * Numbers of the open PRs the host says involve this person: they wrote it, were
+   * mentioned, commented, reviewed or are assigned. Answers cheaply what would
+   * otherwise take reading every PR's comments. The host's search can lag behind a
+   * change by a little.
+   */
+  listInvolvedPulls(repo: string, login: string): Promise<Set<number>>
   /** Full threads and events. Missing or deleted PRs are left out of the result. */
   fetchPulls(repo: string, nodeIds: string[]): Promise<PullSnapshot[]>
   /**

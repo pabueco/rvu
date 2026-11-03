@@ -27,10 +27,22 @@ export const PULL_FIELDS = `
     ... on PullRequestCommit { commit { oid committedDate } }
     ... on HeadRefForcePushedEvent { createdAt actor { login __typename } afterCommit { oid } }
   } }
+  reviewRequestEvents: timelineItems(last: 30, itemTypes: [REVIEW_REQUESTED_EVENT]) { nodes {
+    ... on ReviewRequestedEvent { createdAt requestedReviewer {
+      __typename ... on User { login } ... on Team { combinedSlug }
+    } }
+  } }
 `
 
 export const PULLS_BY_ID = `query($ids: [ID!]!) {
   nodes(ids: $ids) { ... on PullRequest { ${PULL_FIELDS} } }
+}`
+
+export const SEARCH_PULL_NUMBERS = `query($q: String!, $after: String) {
+  search(query: $q, type: ISSUE, first: 100, after: $after) {
+    pageInfo { hasNextPage endCursor }
+    nodes { ... on PullRequest { number } }
+  }
 }`
 
 export const MORE_THREADS = `query($id: ID!, $after: String) {

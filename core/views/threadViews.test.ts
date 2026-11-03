@@ -305,3 +305,25 @@ describe('review threads', () => {
     expect(sorted.map(t => t.review?.id)).toEqual(['H', 'R'])
   })
 })
+
+describe('review requests', () => {
+  const requested = (extra: Partial<PullSnapshot>): PullSnapshot => ({
+    pr: pr(1, { author: { login: 'anna', kind: 'user' }, createdAt: 't1', reviewRequests: [{ kind: 'user', login: 'me' }] }),
+    threads: [],
+    events: [],
+    detailUpdatedAt: null,
+    pushActivity: [],
+    pushActivityHead: null,
+    ...extra,
+  })
+  const since = (s: PullSnapshot) =>
+    deriveThreadViews({ snapshots: [s], viewer: { login: 'ME', teams: [] }, local: emptyLocalState() })[0]!.awaitingSince
+
+  it('date from when you were asked, not from when the PR opened', () => {
+    expect(since(requested({ reviewRequestedAt: { me: 't8' } }))).toBe('t8')
+  })
+
+  it('fall back to the PR\'s age until the details arrive', () => {
+    expect(since(requested({}))).toBe('t1')
+  })
+})

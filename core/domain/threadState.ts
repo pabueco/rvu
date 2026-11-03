@@ -80,6 +80,19 @@ export function threadMessages(s: PullSnapshot, thread: ThreadRecord, policy?: S
     .sort((a, b) => a.at.localeCompare(b.at))
 }
 
+/**
+ * Whether the reviewer's standing verdict is an approval given after this review.
+ * Comment reviews say nothing about that, and a verdict can be taken back by a
+ * later request for changes, or by the approval being dismissed.
+ */
+function approvedSince(s: PullSnapshot, review: ConvEvent): boolean {
+  const verdict = s.events
+    .filter(e => e.kind === 'review' && e.reviewState !== 'COMMENTED' && sameLogin(e.actor?.login, review.actor?.login ?? ''))
+    .sort((a, b) => a.at.localeCompare(b.at))
+    .at(-1)
+  return verdict?.reviewState === 'APPROVED' && verdict.at > review.at
+}
+
 export function latestPushTime(s: PullSnapshot): string | null {
   let latest: string | null = null
   for (const e of s.events) {
@@ -117,6 +130,10 @@ export function deriveState(s: PullSnapshot, thread: ThreadRecord, ctx: StateCon
   if (thread.kind === 'review_summary' && latest) {
     if (latest.reviewState === 'DISMISSED') {
       return { state: 'quiet', reason: 'This review was dismissed.', awaitingSince: null }
+    }
+    if (approvedSince(s, latest)) {
+      const who = isViewer(latest) ? 'You' : `@${latest.actor?.login ?? 'someone'}`
+      return { state: 'quiet', reason: `${who} approved after this, which settles it.`, awaitingSince: null }
     }
     if (latest.reviewState === 'APPROVED') {
       // Approving ends the viewer's part. Nobody owes them a reply to that.

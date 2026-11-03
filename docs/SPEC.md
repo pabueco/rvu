@@ -75,7 +75,7 @@ A PR with a pending review request for the user also appears in the inbox as a p
 | Waiting | The other side's turn | The user wrote the last message, or the user's draft for it was sent |
 | Addressed? | Probably fixed, not confirmed | The thread is outdated (code under it changed) and not resolved |
 | Resolved | Done | GitHub marks it resolved |
-| Quiet | No action expected | The user is neither author, participant nor mentioned |
+| Quiet | No action expected | The user is neither author, participant nor mentioned, or a review has nothing left to answer: its reviewer approved later, it was dismissed, or it's an approval without text |
 
 The user can override a thread's state manually (for example "mark as done" without resolving on GitHub); overrides are stored locally and cleared when a new message arrives.
 
@@ -201,6 +201,7 @@ The app requires `gh` (installed and logged in) and uses `gt` when present; it n
 
 - Poll each repo on an interval (default 60 s, faster while the window is focused), using conditional requests where possible to stay within rate limits.
 - Refetch only PRs whose `updatedAt` changed.
+- Fetch threads only for PRs the user is involved in: they wrote it, were asked to review or are assigned, or search says they commented, reviewed or were mentioned. Every open PR is still listed, and the others load their threads when opened.
 - Compare each PR's head commit with the cached value to detect pushes (triggers send-after-push drafts).
 - Cache everything locally so the app opens instantly and works read-only offline.
 - Store local-only state in the same local database: read markers, manual state overrides, drafts, settings.
