@@ -1,0 +1,9 @@
+<script setup lang="ts">
+defineProps<{ count: number }>()
+</script>
+
+<template>
+  <span class="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-primary px-1.5 text-[11px] leading-none font-medium text-inverted tabular-nums">
+    {{ count }}
+  </span>
+</template>

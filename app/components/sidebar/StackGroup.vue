@@ -14,7 +14,7 @@ const { prListDensity } = useWorkspace()
 
 <template>
   <div>
-    <SidebarCollapseHeader :collapsed="collapsed" @toggle="toggle(key, collapsedByDefault)">
+    <SidebarCollapseHeader :collapsed="collapsed" chevron-end @toggle="toggle(key, collapsedByDefault)">
       <UIcon name="i-lucide-layers" class="size-3.5 shrink-0 text-success" />
       <span
         class="min-w-0 text-[13px] leading-tight font-medium text-default"
@@ -23,12 +23,9 @@ const { prListDensity } = useWorkspace()
       >{{ stack.title }}</span>
       <span class="shrink-0 rounded bg-elevated px-1 text-[11px] text-muted tabular-nums">{{ stack.members.length }}</span>
       <span class="flex-1" />
-      <span
-        v-if="stack.needsYou"
-        class="shrink-0 rounded-full bg-primary px-1.5 text-[11px] font-medium text-inverted tabular-nums"
-      >{{ stack.needsYou }}</span>
+      <SidebarCountBadge v-if="stack.needsYou" :count="stack.needsYou" />
     </SidebarCollapseHeader>
-    <div v-if="!collapsed" class="ml-[11px] border-l border-default pl-1.5">
+    <div v-if="!collapsed" class="ml-[12px] border-l border-default pl-1.5">
       <SidebarPrRow v-for="member in stack.members" :key="member.pr.key" :item="member" nested />
     </div>
   </div>
