@@ -10,6 +10,7 @@ import { SyncEngine } from '@core/sync/engine'
 import { HostError } from '@core/sync/interfaces'
 import { nextDelayMs } from '@core/sync/schedule'
 import { DEFAULT_TITLE_FORMAT, titleParserFor } from '@core/domain/prTitle'
+import { findStackName, type SavedStackName } from '@core/domain/stackNames'
 import { buildSidebarRepo, type SidebarRepo } from '@core/views/sidebar'
 import { inboxView, needsYouByPr, prView, runView, waitingView, type ViewDefinition, type ViewGroup } from '@core/views/threadViews'
 import { localBranchesFromGtState } from '@adapters/graphite/state'
@@ -48,6 +49,8 @@ const DENSITY_SETTING = 'prListDensity'
 const titleFormat = shallowRef(DEFAULT_TITLE_FORMAT)
 export type PrListDensity = 'default' | 'compact'
 const prListDensity = shallowRef<PrListDensity>('default')
+const savedStackNames = shallowRef<Record<string, SavedStackName[]>>({})
+const stackNamesEnabled = shallowRef(true)
 
 /** Applies a local link for a reply GitHub can't connect to its thread. */
 async function linkReply(threadKey: string, at: string) {
@@ -262,6 +265,7 @@ async function removeRepo(repo: string) {
     selection.value = { kind: 'folder', id: 'inbox' }
   }
   delete syncStates.value[repo]
+  savedStackNames.value = Object.fromEntries(Object.entries(savedStackNames.value).filter(([key]) => key !== repo))
 }
 
 /** Every thread with its state. Everything the panes show is a view over this. */
@@ -297,6 +301,9 @@ const sidebar = computed<SidebarRepo[]>(() => {
     needsYou: key => counts.get(key) ?? 0,
     localBranches: localBranches.value[repo],
     titleParser: titleParser.value,
+    stackName: stackNamesEnabled.value
+      ? keys => findStackName(keys, savedStackNames.value[repo] ?? [])?.name ?? null
+      : undefined,
   }))
 })
 
@@ -463,6 +470,8 @@ export function useWorkspace() {
     setTitleFormat,
     prListDensity,
     setPrListDensity,
+    savedStackNames,
+    stackNamesEnabled,
     start,
     addRepo,
     removeRepo,

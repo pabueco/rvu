@@ -19,6 +19,7 @@ const { prListDensity } = useWorkspace()
       <span
         class="min-w-0 text-[13px] leading-tight font-medium text-default"
         :class="prListDensity === 'compact' ? 'truncate' : 'break-words'"
+        :title="stack.title"
       >{{ stack.title }}</span>
       <span class="shrink-0 rounded bg-elevated px-1 text-[11px] text-muted tabular-nums">{{ stack.members.length }}</span>
       <span class="flex-1" />

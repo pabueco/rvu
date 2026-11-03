@@ -38,6 +38,8 @@ export interface SidebarInput {
   /** From `gt`, when it's available. */
   localBranches?: string[]
   titleParser?: TitleParser
+  /** A better name than the placeholder, when there is one. */
+  stackName?: (prKeys: string[]) => string | null
 }
 
 const newestNumber = (item: SidebarItem) =>
@@ -51,6 +53,7 @@ export function buildSidebarRepo({
   needsYou = () => 0,
   localBranches = [],
   titleParser = defaultTitleParser,
+  stackName = () => null,
 }: SidebarInput): SidebarRepo {
   const open = snapshots.filter(s => s.pr.status === 'open')
   const byKey = new Map(open.map(s => [s.pr.key, s]))
@@ -75,7 +78,7 @@ export function buildSidebarRepo({
     grouped.get(highestRole(members.map(m => m.role)))!.push({
       kind: 'stack',
       key: stack.key,
-      title: stackTitle(stack),
+      title: stackName(stack.members.map(m => m.prKey)) ?? stackTitle(stack),
       stack,
       members,
       needsYou: members.reduce((n, m) => n + m.needsYou, 0),

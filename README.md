@@ -4,7 +4,7 @@ A small desktop app for GitHub pull request conversations, laid out like a mail 
 
 - **Three panes:** smart folders and PRs, then threads, then the thread itself.
 - **States:** Needs you, Waiting, Addressed?, Resolved and Quiet. Each one says why it applies.
-- **Stacks:** detected from base branches, so they work for Graphite, other tools and hand-made stacks.
+- **Stacks:** detected from base branches, so they work for Graphite, other tools and hand-made stacks. Named from their PR titles by the model built into macOS, when it's available.
 - **Replying:** a markdown editor with GitHub's own preview, @-mentions and suggestion blocks. You can also resolve threads, or mark them done locally.
 - **Drafts:** saved as you type, sent now or after your next push, with `{commit}` filled in.
 
@@ -16,6 +16,7 @@ Built with Tauri, Nuxt, Vue 3, TypeScript, Nuxt UI and CodeMirror 6. `docs/SPEC.
 | --- | --- | --- |
 | [`gh`](https://cli.github.com) | Everything. The app has no login of its own. | `brew install gh`, then `gh auth login` |
 | [`gt`](https://graphite.com/docs/command-line) | Optional. Lists your unsubmitted branches. | Without it, stacks still work. |
+| [`apfel`](https://apfel.franzai.com) | Optional. Names your stacks with the model built into macOS, on this Mac. | `brew install apfel`, then turn on Apple Intelligence in System Settings. Needs macOS 26 on Apple Silicon. Without it, stacks are called "Stack #2". |
 | [`mise`](https://mise.jdx.dev) | Building. Installs the pinned Rust, Node and pnpm. | `mise install` in this folder |
 
 Without `mise`, you need Rust, Node 26 and pnpm 12, plus Xcode Command Line Tools on macOS. It's built and tested on macOS only.
@@ -56,6 +57,12 @@ Drag the lines between panes to resize them, and double-click one to reset it. T
 
 To open a thread's file in VS Code, choose **Set local checkout…** from a repo's `…` menu.
 
+Settings (the gear at the bottom left) has:
+
+- **PR list:** two-line cards, or compact one-line rows.
+- **PR title format:** how titles split into type, scope and description. The default is conventional commits, `<type>[(<scope>)][!]: <description>`. Square brackets mark an optional part, and a backslash makes the next character literal. Titles that don't match are shown in full.
+- **AI provider:** Apple on-device or Off. Only PR titles are sent to the model, and they stay on this Mac.
+
 ## Test
 
 ```sh
@@ -76,4 +83,4 @@ To change which repo that is, edit `tests/e2e/guard.ts` and the two sandbox scri
 
 ## Data
 
-Everything stays on this machine, in `~/Library/Application Support/dev.pabueco.codecomms/codecomms.db`. Your GitHub token stays with `gh`, and the app only holds it in memory on the Rust side. Removing a repo deletes its cached data.
+Everything stays on this machine, in `~/Library/Application Support/dev.pabueco.codecomms/codecomms.db`. Your GitHub token stays with `gh`, and the app only holds it in memory on the Rust side. Removing a repo deletes its cached data and stack names.

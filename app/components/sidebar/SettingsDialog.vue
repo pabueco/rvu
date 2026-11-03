@@ -6,6 +6,8 @@ import type { PrListDensity } from '~/composables/useWorkspace'
 const open = defineModel<boolean>('open', { required: true })
 const { ignoredLogins, setIgnoredLogins, titleFormat, setTitleFormat, prListDensity, setPrListDensity, snapshots } = useWorkspace()
 const { autoSend, setAutoSend } = useDrafts()
+const { providers, providerId, status, ready, setProvider, refreshStatus } = useLlm()
+const { regenerateStackNames } = useStackNames()
 
 const ignored = ref('')
 const format = ref('')
@@ -13,6 +15,23 @@ watch(open, (isOpen) => {
   if (!isOpen) return
   ignored.value = ignoredLogins.value.join('\n')
   format.value = titleFormat.value
+  // It may have been installed or turned on since the app started.
+  void refreshStatus()
+})
+
+const providerOptions = computed(() => [
+  ...providers.map(p => ({ label: p.label, value: p.id })),
+  { label: 'Off', value: LLM_OFF },
+])
+
+const providerHelp = computed(() => {
+  if (providerId.value === LLM_OFF) return 'Stacks keep their numbered names.'
+  switch (status.value?.kind) {
+    case 'ready': return 'Names stacks from their PR titles. Titles stay on this Mac.'
+    case 'not_installed': return `Needs the apfel tool. ${status.value.hint}`
+    case 'unavailable': return status.value.reason
+    default: return 'Checking…'
+  }
 })
 
 const densityOptions: { label: string, value: PrListDensity, description: string }[] = [
@@ -86,6 +105,24 @@ async function save() {
             <div class="flex gap-2"><dt class="w-20 text-muted">Scope</dt><dd class="min-w-0 truncate">{{ preview.scope ?? '–' }}</dd></div>
             <div class="flex gap-2"><dt class="w-20 text-muted">Description</dt><dd class="min-w-0 truncate">{{ preview.description }}</dd></div>
           </dl>
+        </UFormField>
+        <UFormField label="AI provider" :help="providerHelp">
+          <div class="flex gap-2">
+            <USelect
+              :model-value="providerId"
+              :items="providerOptions"
+              class="flex-1"
+              @update:model-value="setProvider($event as string)"
+            />
+            <UButton
+              v-if="ready && providerId !== LLM_OFF"
+              type="button"
+              color="neutral"
+              variant="ghost"
+              label="Regenerate stack names"
+              @click="regenerateStackNames"
+            />
+          </div>
         </UFormField>
         <UFormField
           label="Ignored people"

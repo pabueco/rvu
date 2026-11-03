@@ -30,6 +30,7 @@ export class SqliteStore implements Store {
       { sql: 'DELETE FROM repo WHERE key = ?', params: [repo] },
       { sql: 'DELETE FROM pr_snapshot WHERE repo = ?', params: [repo] },
       { sql: 'DELETE FROM sync_meta WHERE repo = ?', params: [repo] },
+      { sql: 'DELETE FROM setting WHERE key = ?', params: [`stackNames:${repo}`] },
     ])
   }
 

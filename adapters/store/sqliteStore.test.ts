@@ -137,12 +137,16 @@ describe('SqliteStore', () => {
     await store.addRepo('o/other')
     await store.putSnapshots([snapshot(1), snapshot(2, 'o/other')])
     await store.setSyncMeta('o/r', { etag: 'e', lastFullAt: 1 })
+    await store.setSetting('stackNames:o/r', [{ name: 'A', prKeys: ['o/r#1'] }])
+    await store.setSetting('stackNames:o/other', [{ name: 'B', prKeys: ['o/other#2'] }])
 
     await store.removeRepo('o/r')
 
     expect(await store.listRepos()).toEqual(['o/other'])
     expect((await store.loadSnapshots()).map(s => s.pr.repo)).toEqual(['o/other'])
     expect(await store.getSyncMeta('o/r')).toEqual({ etag: null, lastFullAt: 0 })
+    expect(await store.getSetting('stackNames:o/r')).toBeNull()
+    expect(await store.getSetting('stackNames:o/other')).toEqual([{ name: 'B', prKeys: ['o/other#2'] }])
   })
 
   it('defaults sync meta and updates it', async () => {

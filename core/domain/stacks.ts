@@ -20,7 +20,7 @@ export interface Stack {
   members: StackMember[]
 }
 
-/** The one place a stack gets its name, so an LLM layer can replace it later. */
+/** The name a stack has until a better one exists. See `stackNames.ts`. */
 export function stackTitle(stack: Pick<Stack, 'ordinal'>): string {
   return `Stack #${stack.ordinal}`
 }

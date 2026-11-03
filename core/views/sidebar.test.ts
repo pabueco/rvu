@@ -167,4 +167,16 @@ describe('buildSidebarRepo', () => {
     if (item?.kind !== 'pr') throw new Error('expected a PR')
     expect(item.item.title.description).toBe('FIX(X): ONE')
   })
+
+  it('names a stack when it can, and falls back to the placeholder', () => {
+    const snapshots = [snap(1, 'a', 'main'), snap(2, 'b', 'a')]
+    const titleOf = (stackName?: (keys: string[]) => string | null) => {
+      const stack = group(buildSidebarRepo({ repo: 'o/r', snapshots, viewer, stackName }), 'other').items[0]!
+      if (stack.kind !== 'stack') throw new Error('expected a stack')
+      return stack.title
+    }
+    expect(titleOf()).toBe('Stack #1')
+    expect(titleOf(() => null)).toBe('Stack #1')
+    expect(titleOf(keys => `${keys.length} PRs`)).toBe('2 PRs')
+  })
 })

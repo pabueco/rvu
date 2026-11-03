@@ -5,6 +5,7 @@ const { phase, failure, start } = useWorkspace()
 // Loading these registers their startup work, which has to happen before `start`.
 useDrafts()
 useNotifications()
+useStackNames()
 
 const status = ref<GhStatus | null>(null)
 const checking = ref(false)

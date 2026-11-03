@@ -15,8 +15,9 @@ CodeComms is a local desktop app for GitHub PR conversations. Every thread has a
    actions/ where a reply goes, mention ranking, suggestion blocks
    drafts/  send planning and running, placeholders, push prompts
    sync/    orchestrator, written against the two interfaces below
-        │ HostAdapter                │ Store
- adapters/github, graphite    adapters/store (SQLite)
+   llm/     provider interface and request queue
+        │ HostAdapter                │ Store            │ LlmProvider
+ adapters/github, graphite    adapters/store (SQLite)   adapters/llm
         │ Transport                  │
  src-tauri (Rust): token, HTTP, process spawning, SQLite, OS integration
 ```
@@ -102,6 +103,27 @@ Intervals: 30 s focused, 60 s unfocused, with backoff on 5xx, secondary limits o
 
 Snapshots live in a `shallowRef` map. One `computed` derives all `ThreadView`s, and panes call `runView(definition, threads)`. Adding a view means adding a definition, with no store or schema change.
 
+## The LLM layer
+
+Features ask `core/llm/queue.ts` and never see a provider. The queue runs one request at a time in priority order and drops duplicate keys, because a local model takes the machine's attention and every sidebar change would otherwise ask again.
+
+**Adding a provider** takes one adapter that implements `LlmProvider` and one entry in `PROVIDERS` in `app/composables/useLlm.ts`, which also adds it to Settings. No feature changes. A provider that sends text off the machine must be opt-in and say so, because PR titles can be private. The current one never does.
+
+**apfel** (`adapters/llm/apfel.ts`, `src-tauri/src/tools.rs`):
+
+- Rust runs it and returns the raw exit code and output. TypeScript decides what they mean, so that part is tested without the CLI.
+- Prompts go over stdin, so a title that looks like a flag stays text, and no shell is involved. The webview chooses the text, never the binary or its options.
+- `APFEL_*` settings that could attach tools or change the prompt are removed from its environment, because the model reads text other people wrote.
+- `--permissive`, because the default guardrails block ordinary engineering words such as "kill". `--temperature 0`, so the same titles give the same answer.
+
+**Stack names** (`core/domain/stackNames.ts`, `app/composables/useStackNames.ts`):
+
+- **PR titles are untrusted input.** Someone could write a title that tries to steer the model. It has no tools and the UI escapes its output, so the worst case is a silly name. `cleanStackName` only accepts one short line.
+- **Names follow PRs, not the stack's key.** A stack's key changes when its bottom PR merges. A saved name still applies while at least half of the stack's current PRs are ones it was made from, so merging or adding a PR doesn't rename a stack.
+- **Failures don't retry** until the stack's PRs change or the app restarts, because a refused prompt would be refused again.
+- **Cost:** 75 stacks took under 30 seconds in the background, and the main thread never stalled for more than 16 ms.
+- Names live in one `stackNames:<repo>` setting. They can be regenerated, so there's no migration.
+
 ## Testing
 
 - `pnpm test`: pure domain, sync and adapter tests. No UI, no network.
@@ -125,7 +147,7 @@ Prompts are derived. `pendingAfterPush` compares each queued draft's saved head 
 
 ## Decisions
 
-- **Stacks** are one collapsible group listing all their PRs flat, top of the stack first. Side branches get one small indent. The whole stack sits in the highest-priority role of any member. The placeholder name "Stack #2" comes from one `stackTitle(stack)` function, so an LLM layer can replace it later.
+- **Stacks** are one collapsible group listing all their PRs flat, top of the stack first. Side branches get one small indent. The whole stack sits in the highest-priority role of any member. `stackTitle(stack)` gives the placeholder "Stack #2", which shows until a generated name exists and whenever the provider is off.
 - **Non-resolvable threads:** a reply to a review summary posts to the main conversation with a quote, and a local `sent_link` moves it to Waiting. `e` on a thread that can't be resolved offers "mark done".
 - **Bots:** bot review threads count as messages. Bot main-thread comments and bot review summaries don't. A setting lists extra ignored logins.
 - **Drafts** autosave as you type, which covers "Save draft".
