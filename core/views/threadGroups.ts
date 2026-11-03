@@ -68,14 +68,18 @@ export function groupByStackAndPr<T>(
   return nodes
 }
 
+/** One thread needs no header over it, because its own card can say which PR it's on. */
+export const prHasHeader = (group: PrGroup<unknown>) => group.items.length > 1
+
 /** The key a group remembers being collapsed under. */
 export const groupCollapseKey = (node: GroupNode<unknown>) => `threads:${node.kind}:${node.key}`
 
 /** What's on screen, in order, for keyboard navigation to walk. */
 export function visibleItems<T>(nodes: GroupNode<T>[], isCollapsed: (node: GroupNode<T>) => boolean): T[] {
+  // A PR collapsed earlier and since down to one thread has no header to reopen it with.
+  const itemsOf = (pr: PrGroup<T>) => prHasHeader(pr) && isCollapsed(pr) ? [] : pr.items
   return nodes.flatMap((node) => {
-    if (isCollapsed(node)) return []
-    if (node.kind === 'pr') return node.items
-    return node.prs.flatMap(pr => isCollapsed(pr) ? [] : pr.items)
+    if (node.kind === 'pr') return itemsOf(node)
+    return isCollapsed(node) ? [] : node.prs.flatMap(itemsOf)
   })
 }

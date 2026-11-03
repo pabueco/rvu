@@ -71,10 +71,10 @@ const emptyMessage = computed(() => {
         :nodes="currentThreadTree"
         :item-key="view => view.thread.key"
       >
-        <template #item="{ item: view }">
+        <template #item="{ item: view, withTitle }">
           <ThreadsThreadCard
             :view="view"
-            :show-pr="false"
+            :with-title="withTitle"
             :now="now"
             :draft="drafts.get(view.thread.key)?.status"
           />
@@ -97,7 +97,7 @@ const emptyMessage = computed(() => {
                 v-for="view in group.threads"
                 :key="view.thread.key"
                 :view="view"
-                :show-pr="isFolder"
+                :with-title="isFolder"
                 :now="now"
                 :dimmed="group.dimmed"
                 :show-state="!isFolder && !group.label"

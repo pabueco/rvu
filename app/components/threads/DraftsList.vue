@@ -17,11 +17,11 @@ const nodes = computed(() => groupByStackAndPr(written.value, draft => draft.prK
     :nodes="nodes"
     :item-key="draft => draft.threadKey"
   >
-    <template #item="{ item: draft }">
-      <ThreadsDraftCard :draft="draft" />
+    <template #item="{ item: draft, withTitle }">
+      <ThreadsDraftCard :draft="draft" :with-title="withTitle" />
     </template>
   </ThreadsGroupTree>
   <div v-else class="space-y-0.5">
-    <ThreadsDraftCard v-for="draft in written" :key="draft.threadKey" :draft="draft" show-pr />
+    <ThreadsDraftCard v-for="draft in written" :key="draft.threadKey" :draft="draft" with-title />
   </div>
 </template>

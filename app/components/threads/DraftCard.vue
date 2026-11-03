@@ -5,7 +5,7 @@ import type { Draft } from '@core/drafts/drafts'
 const props = defineProps<{
   draft: Draft
   /** For a card outside a PR's group, which can't otherwise say which PR it's on. */
-  showPr?: boolean
+  withTitle?: boolean
 }>()
 
 const { send, discard } = useDrafts()
@@ -22,10 +22,7 @@ const where = computed(() => {
   return thread.path?.split('/').pop() ?? 'thread'
 })
 
-const heading = computed(() => {
-  if (!props.showPr) return where.value
-  return `${pr.value ? `#${pr.value.number}` : props.draft.prKey} · ${where.value}`
-})
+const preview = computed(() => previewOf(props.draft.body))
 
 const statusLabel = {
   held: 'Draft',
@@ -39,13 +36,24 @@ const statusColor = { held: 'neutral', queued: 'primary', sending: 'primary', fa
 <template>
   <div class="rounded-md px-2.5 py-2 hover:bg-elevated space-y-1">
     <button type="button" class="block w-full text-left" @click="view && openThread(view)">
-      <span class="flex items-center gap-1.5 text-xs">
-        <span class="truncate font-medium text-default">{{ heading }}</span>
-        <span v-if="showPr && pr && pr.status !== 'open'" class="shrink-0 text-warning">(closed)</span>
+      <template v-if="withTitle">
+        <ThreadsPrTitleRow v-if="pr" :pr="pr">
+          <span v-if="pr.status !== 'open'" class="shrink-0 text-xs text-warning">(closed)</span>
+        </ThreadsPrTitleRow>
+        <span v-else class="block truncate text-[13px] leading-tight text-default">{{ draft.prKey }}</span>
+      </template>
+
+      <span class="flex items-center gap-1.5 text-xs" :class="{ 'mt-1': withTitle }">
+        <UIcon name="i-lucide-pencil" class="size-3.5 shrink-0 text-dimmed" aria-hidden="true" />
+        <span v-if="withTitle" class="truncate text-muted">
+          {{ where }}: <span class="text-dimmed">{{ preview }}</span>
+        </span>
+        <span v-else class="truncate font-medium text-default">{{ where }}</span>
         <span class="flex-1" />
-        <UBadge size="sm" variant="subtle" :color="statusColor[draft.status]" :label="statusLabel[draft.status]" />
+        <UBadge size="sm" variant="subtle" :color="statusColor[draft.status]" :label="statusLabel[draft.status]" class="shrink-0" />
       </span>
-      <span class="mt-0.5 block truncate text-[13px] text-muted">{{ previewOf(draft.body) }}</span>
+
+      <span v-if="!withTitle" class="mt-0.5 block truncate pl-5 text-[13px] text-muted">{{ preview }}</span>
     </button>
     <p v-if="draft.error" class="text-xs text-error select-text" role="alert">
       {{ draft.error }}

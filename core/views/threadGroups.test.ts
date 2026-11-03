@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { groupByStackAndPr, groupCollapseKey, visibleItems, type GroupNode, type StackRef } from './threadGroups'
+import { groupByStackAndPr, groupCollapseKey, prHasHeader, visibleItems, type GroupNode, type StackRef } from './threadGroups'
 
 interface Item { id: string, pr: string }
 
@@ -72,21 +72,40 @@ describe('groupByStackAndPr', () => {
   })
 })
 
+describe('prHasHeader', () => {
+  it('gives a PR a header only once it has more than one item', () => {
+    expect(prHasHeader({ kind: 'pr', key: 'a', items: [1] })).toBe(false)
+    expect(prHasHeader({ kind: 'pr', key: 'a', items: [1, 2] })).toBe(true)
+  })
+})
+
 describe('visibleItems', () => {
   const stackOf = stacked({ a: inStack(0), b: inStack(1) })
-  const nodes = groupByStackAndPr([item('1', 'a'), item('2', 'b'), item('3', 'solo'), item('4', 'a')], prKeyOf, stackOf)
+  const nodes = groupByStackAndPr(
+    [item('1', 'a'), item('2', 'b'), item('3', 'solo'), item('4', 'a'), item('5', 'solo')],
+    prKeyOf,
+    stackOf,
+  )
   const ids = (collapsed: string[]) => visibleItems(nodes, node => collapsed.includes(groupCollapseKey(node))).map(i => i.id)
 
   it('walks everything in the order it\'s shown', () => {
-    expect(ids([])).toEqual(['1', '4', '2', '3'])
+    expect(ids([])).toEqual(['1', '4', '2', '3', '5'])
   })
 
   it('skips a collapsed stack', () => {
-    expect(ids(['threads:stack:stack-a'])).toEqual(['3'])
+    expect(ids(['threads:stack:stack-a'])).toEqual(['3', '5'])
   })
 
   it('skips a collapsed PR, inside a stack or not', () => {
-    expect(ids(['threads:pr:a'])).toEqual(['2', '3'])
+    expect(ids(['threads:pr:a'])).toEqual(['2', '3', '5'])
     expect(ids(['threads:pr:solo'])).toEqual(['1', '4', '2'])
+  })
+
+  it('still walks a PR with one thread left, which has no header to reopen it with', () => {
+    expect(ids(['threads:pr:b'])).toEqual(['1', '4', '2', '3', '5'])
+  })
+
+  it('doesn\'t walk that PR inside a collapsed stack', () => {
+    expect(ids(['threads:pr:b', 'threads:stack:stack-a'])).toEqual(['3', '5'])
   })
 })

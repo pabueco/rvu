@@ -110,8 +110,10 @@ The PR header shows the type, scope and number above the title, then PR state, r
 
 **Middle pane: threads**
 
-- In a smart folder: threads from all PRs, each card showing PR number, file and line (or "main thread"), last author and a one-line preview.
-- A review's card, and its message in the right pane, show a badge with its verdict: Approved, Changes requested, Commented or Dismissed.
+- Every card says what happened and why it's there, with an icon per kind of activity, such as "evan replied in icons.ts:42" or "lucy requested your review", plus a preview of what was said.
+- In a smart folder's flat view: threads from all PRs, each card leading with its PR's title and number, like the left pane.
+- In a smart folder's grouped view: a PR with one thread is that same card. A PR with more gets a header with its title and number, and its cards only show the activity.
+- A review's message in the right pane shows a badge with its verdict: Approved, Changes requested, Commented or Dismissed.
 - In a PR: the main conversation pinned on top, with a badge for its state unless it's Quiet, then sections Needs you, Waiting, Addressed?, Quiet, and Resolved (collapsed, greyed out).
 - Unread threads are marked; opening a thread marks it read locally.
 

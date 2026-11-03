@@ -1,11 +1,11 @@
 <script setup lang="ts" generic="T">
-import { groupCollapseKey, type GroupNode, type PrGroup } from '@core/views/threadGroups'
+import { groupCollapseKey, prHasHeader, type GroupNode, type PrGroup } from '@core/views/threadGroups'
 
 defineProps<{
   nodes: GroupNode<T>[]
   itemKey: (item: T) => string
 }>()
-defineSlots<{ item(props: { item: T }): unknown }>()
+defineSlots<{ item(props: { item: T, withTitle: boolean }): unknown }>()
 
 const { snapshots, titleParser } = useWorkspace()
 const { isCollapsed, toggle } = useCollapsed()
@@ -45,31 +45,37 @@ const fullTitle = (group: PrGroup<T>) => {
         :class="{ 'ml-[12px] border-l border-default pl-1.5': node.kind === 'stack' }"
       >
         <div v-for="group in prsOf(node)" :key="group.key" class="space-y-0.5">
-          <SidebarCollapseHeader
-            :collapsed="collapsed(group)"
-            chevron-end
-            @toggle="toggle(groupCollapseKey(group), false)"
-          >
-            <span class="min-w-0 flex items-baseline gap-1.5 text-xs" :title="fullTitle(group)">
-              <template v-if="prOf(group)">
-                <span class="shrink-0 text-dimmed tabular-nums">#{{ prOf(group)!.number }}</span>
-                <span
-                  class="truncate font-medium text-muted"
-                  :class="{ 'first-letter:uppercase': parsedTitle(group)?.type }"
-                >{{ parsedTitle(group)?.description }}</span>
-                <span v-if="prOf(group)!.status !== 'open'" class="shrink-0 text-warning">(closed)</span>
-              </template>
-              <span v-else class="truncate font-medium text-muted">{{ group.key }}</span>
-            </span>
-            <span class="shrink-0 rounded bg-elevated px-1 text-[11px] text-muted tabular-nums">{{ group.items.length }}</span>
-            <span class="flex-1" />
-          </SidebarCollapseHeader>
+          <template v-if="prHasHeader(group)">
+            <SidebarCollapseHeader
+              :collapsed="collapsed(group)"
+              chevron-end
+              @toggle="toggle(groupCollapseKey(group), false)"
+            >
+              <span class="min-w-0 flex items-baseline gap-1.5 text-xs" :title="fullTitle(group)">
+                <template v-if="prOf(group)">
+                  <span
+                    class="truncate font-medium text-default"
+                    :class="{ 'first-letter:uppercase': parsedTitle(group)?.type }"
+                  >{{ parsedTitle(group)?.description }}</span>
+                  <span class="shrink-0 text-dimmed tabular-nums">#{{ prOf(group)!.number }}</span>
+                  <span v-if="prOf(group)!.status !== 'open'" class="shrink-0 text-warning">(closed)</span>
+                </template>
+                <span v-else class="truncate font-medium text-default">{{ group.key }}</span>
+              </span>
+              <span class="shrink-0 rounded bg-elevated px-1 text-[11px] text-muted tabular-nums">{{ group.items.length }}</span>
+              <span class="flex-1" />
+            </SidebarCollapseHeader>
 
-          <template v-if="!collapsed(group)">
-            <div v-for="item in group.items" :key="itemKey(item)">
-              <slot name="item" :item="item" />
-            </div>
+            <template v-if="!collapsed(group)">
+              <div v-for="item in group.items" :key="itemKey(item)">
+                <slot name="item" :item="item" :with-title="false" />
+              </div>
+            </template>
           </template>
+
+          <div v-for="item in group.items" v-else :key="itemKey(item)">
+            <slot name="item" :item="item" :with-title="true" />
+          </div>
         </div>
       </div>
     </div>
