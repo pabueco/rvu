@@ -134,4 +134,37 @@ describe('buildSidebarRepo', () => {
     })
     expect(group(repo, 'other').items.map(i => i.key)).toEqual(['o/r#5', 'o/r#3', 'o/r#1'])
   })
+
+  it('parses PR titles, in stacks and out', () => {
+    const repo = buildSidebarRepo({
+      repo: 'o/r',
+      snapshots: [
+        snap(1, 'a', 'main', { title: 'fix(x): one' }),
+        snap(2, 'b', 'a', { title: 'feat: two' }),
+        snap(3, 'c', 'main', { title: 'just a title' }),
+      ],
+      viewer,
+    })
+    const items = group(repo, 'other').items
+    const stack = items.find(i => i.kind === 'stack')!
+    const lone = items.find(i => i.kind === 'pr')!
+    if (stack.kind !== 'stack' || lone.kind !== 'pr') throw new Error('expected both')
+    expect(stack.members.map(m => m.title)).toEqual([
+      { type: 'feat', scope: null, description: 'two' },
+      { type: 'fix', scope: 'x', description: 'one' },
+    ])
+    expect(lone.item.title).toEqual({ type: null, scope: null, description: 'just a title' })
+  })
+
+  it('uses the parser it\'s given', () => {
+    const repo = buildSidebarRepo({
+      repo: 'o/r',
+      snapshots: [snap(1, 'a', 'main', { title: 'fix(x): one' })],
+      viewer,
+      titleParser: title => ({ type: 'custom', scope: null, description: title.toUpperCase() }),
+    })
+    const [item] = group(repo, 'other').items
+    if (item?.kind !== 'pr') throw new Error('expected a PR')
+    expect(item.item.title.description).toBe('FIX(X): ONE')
+  })
 })

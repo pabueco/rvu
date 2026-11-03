@@ -1,9 +1,11 @@
 import { deriveRole, highestRole, ROLE_ORDER, type PrRole } from '../domain/roles'
+import { defaultTitleParser, type ParsedTitle, type TitleParser } from '../domain/prTitle'
 import { detectStacks, stackTitle, type Stack } from '../domain/stacks'
 import type { PullRequest, PullSnapshot, Viewer } from '../domain/types'
 
 export interface SidebarPr {
   pr: PullRequest
+  title: ParsedTitle
   role: PrRole
   needsYou: number
   branchDepth: number
@@ -35,13 +37,21 @@ export interface SidebarInput {
   needsYou?: (prKey: string) => number
   /** From `gt`, when it's available. */
   localBranches?: string[]
+  titleParser?: TitleParser
 }
 
 const newestNumber = (item: SidebarItem) =>
   item.kind === 'pr' ? item.item.pr.number : Math.max(...item.members.map(m => m.pr.number))
 
 /** One repo's left-pane section. Plain data, so layout changes don't touch sync. */
-export function buildSidebarRepo({ repo, snapshots, viewer, needsYou = () => 0, localBranches = [] }: SidebarInput): SidebarRepo {
+export function buildSidebarRepo({
+  repo,
+  snapshots,
+  viewer,
+  needsYou = () => 0,
+  localBranches = [],
+  titleParser = defaultTitleParser,
+}: SidebarInput): SidebarRepo {
   const open = snapshots.filter(s => s.pr.status === 'open')
   const byKey = new Map(open.map(s => [s.pr.key, s]))
   const roles = new Map(open.map(s => [s.pr.key, deriveRole(s, viewer)]))
@@ -53,8 +63,10 @@ export function buildSidebarRepo({ repo, snapshots, viewer, needsYou = () => 0, 
   for (const stack of stacks) {
     const members: SidebarPr[] = stack.members.map((m) => {
       inStack.add(m.prKey)
+      const { pr } = byKey.get(m.prKey)!
       return {
-        pr: byKey.get(m.prKey)!.pr,
+        pr,
+        title: titleParser(pr.title),
         role: roles.get(m.prKey)!,
         needsYou: needsYou(m.prKey),
         branchDepth: m.branchDepth,
@@ -76,7 +88,7 @@ export function buildSidebarRepo({ repo, snapshots, viewer, needsYou = () => 0, 
     grouped.get(role)!.push({
       kind: 'pr',
       key: s.pr.key,
-      item: { pr: s.pr, role, needsYou: needsYou(s.pr.key), branchDepth: 0 },
+      item: { pr: s.pr, title: titleParser(s.pr.title), role, needsYou: needsYou(s.pr.key), branchDepth: 0 },
     })
   }
 

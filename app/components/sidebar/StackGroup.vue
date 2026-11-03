@@ -9,13 +9,17 @@ const props = defineProps<{
 const { isCollapsed, toggle } = useCollapsed()
 const key = computed(() => `stack:${props.stack.key}`)
 const collapsed = computed(() => isCollapsed(key.value, props.collapsedByDefault))
+const { prListDensity } = useWorkspace()
 </script>
 
 <template>
   <div>
     <SidebarCollapseHeader :collapsed="collapsed" @toggle="toggle(key, collapsedByDefault)">
       <UIcon name="i-lucide-layers" class="size-3.5 shrink-0 text-success" />
-      <span class="truncate text-[13px] font-medium text-default">{{ stack.title }}</span>
+      <span
+        class="min-w-0 text-[13px] leading-tight font-medium text-default"
+        :class="prListDensity === 'compact' ? 'truncate' : 'break-words'"
+      >{{ stack.title }}</span>
       <span class="shrink-0 rounded bg-elevated px-1 text-[11px] text-muted tabular-nums">{{ stack.members.length }}</span>
       <span class="flex-1" />
       <span

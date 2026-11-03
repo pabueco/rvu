@@ -9,6 +9,7 @@ import type { PullSnapshot, Viewer } from '@core/domain/types'
 import { SyncEngine } from '@core/sync/engine'
 import { HostError } from '@core/sync/interfaces'
 import { nextDelayMs } from '@core/sync/schedule'
+import { DEFAULT_TITLE_FORMAT, titleParserFor } from '@core/domain/prTitle'
 import { buildSidebarRepo, type SidebarRepo } from '@core/views/sidebar'
 import { inboxView, needsYouByPr, prView, runView, waitingView, type ViewDefinition, type ViewGroup } from '@core/views/threadViews'
 import { localBranchesFromGtState } from '@adapters/graphite/state'
@@ -42,6 +43,11 @@ const BRANCHES_INTERVAL_MS = 5 * 60_000
 const POLICY_SETTING = 'ignoredLogins'
 const CLOSED_RETENTION_MS = 30 * 24 * 60 * 60_000
 const ignoredLogins = shallowRef<string[]>([])
+const TITLE_FORMAT_SETTING = 'prTitleFormat'
+const DENSITY_SETTING = 'prListDensity'
+const titleFormat = shallowRef(DEFAULT_TITLE_FORMAT)
+export type PrListDensity = 'default' | 'compact'
+const prListDensity = shallowRef<PrListDensity>('default')
 
 /** Applies a local link for a reply GitHub can't connect to its thread. */
 async function linkReply(threadKey: string, at: string) {
@@ -190,6 +196,8 @@ async function start() {
     local.value = await store.loadLocalState()
     checkouts.value = await store.getSetting<Record<string, string>>(CHECKOUTS_SETTING) ?? {}
     ignoredLogins.value = await store.getSetting<string[]>(POLICY_SETTING) ?? []
+    titleFormat.value = await store.getSetting<string>(TITLE_FORMAT_SETTING) ?? DEFAULT_TITLE_FORMAT
+    prListDensity.value = await store.getSetting<PrListDensity>(DENSITY_SETTING) ?? 'default'
     await store.pruneClosed(new Date(Date.now() - CLOSED_RETENTION_MS).toISOString())
     publish(await engine.load())
     repos.value = await store.listRepos()
@@ -270,6 +278,8 @@ const threads = computed<ThreadView[]>(() => {
 
 const needsYouCounts = computed(() => needsYouByPr(threads.value))
 
+const titleParser = computed(() => titleParserFor(titleFormat.value))
+
 const sidebar = computed<SidebarRepo[]>(() => {
   const me = viewer.value
   if (!me) return []
@@ -286,6 +296,7 @@ const sidebar = computed<SidebarRepo[]>(() => {
     viewer: me,
     needsYou: key => counts.get(key) ?? 0,
     localBranches: localBranches.value[repo],
+    titleParser: titleParser.value,
   }))
 })
 
@@ -418,6 +429,16 @@ async function setIgnoredLogins(logins: string[]) {
   await store.setSetting(POLICY_SETTING, logins)
 }
 
+async function setTitleFormat(format: string) {
+  titleFormat.value = format
+  await store.setSetting(TITLE_FORMAT_SETTING, format)
+}
+
+async function setPrListDensity(density: PrListDensity) {
+  prListDensity.value = density
+  await store.setSetting(DENSITY_SETTING, density)
+}
+
 export function useWorkspace() {
   return {
     phase,
@@ -438,6 +459,10 @@ export function useWorkspace() {
     setCheckout,
     ignoredLogins,
     setIgnoredLogins,
+    titleFormat,
+    setTitleFormat,
+    prListDensity,
+    setPrListDensity,
     start,
     addRepo,
     removeRepo,

@@ -1,17 +1,42 @@
 <script setup lang="ts">
 import { parseLogins } from '@core/actions/editing'
+import { compileTitleFormat, DEFAULT_TITLE_FORMAT } from '@core/domain/prTitle'
+import type { PrListDensity } from '~/composables/useWorkspace'
 
 const open = defineModel<boolean>('open', { required: true })
-const { ignoredLogins, setIgnoredLogins } = useWorkspace()
+const { ignoredLogins, setIgnoredLogins, titleFormat, setTitleFormat, prListDensity, setPrListDensity, snapshots } = useWorkspace()
 const { autoSend, setAutoSend } = useDrafts()
 
 const ignored = ref('')
+const format = ref('')
 watch(open, (isOpen) => {
-  if (isOpen) ignored.value = ignoredLogins.value.join('\n')
+  if (!isOpen) return
+  ignored.value = ignoredLogins.value.join('\n')
+  format.value = titleFormat.value
 })
 
+const densityOptions: { label: string, value: PrListDensity, description: string }[] = [
+  { label: 'Default', value: 'default', description: 'Two lines, with the full title' },
+  { label: 'Compact', value: 'compact', description: 'One line, cut off if it’s long' },
+]
+
+const compiled = computed(() => compileTitleFormat(format.value))
+
+/** Your newest PR title, so the preview shows what the format does to real data. */
+const sampleTitle = computed(() => {
+  let newest: { number: number, title: string } | null = null
+  for (const { pr } of snapshots.value.values()) {
+    if (pr.status === 'open' && (!newest || pr.number > newest.number)) newest = pr
+  }
+  return newest?.title ?? 'fix(login): keep the session after a reload'
+})
+
+const preview = computed(() => compiled.value.ok ? compiled.value.parser(sampleTitle.value) : null)
+
 async function save() {
+  if (!compiled.value.ok) return
   await setIgnoredLogins(parseLogins(ignored.value))
+  await setTitleFormat(format.value)
   open.value = false
 }
 </script>
@@ -26,6 +51,42 @@ async function save() {
           description="Pushes that look like a restack still ask first."
           @update:model-value="setAutoSend($event === true)"
         />
+        <UFormField label="PR list">
+          <URadioGroup
+            :model-value="prListDensity"
+            :items="densityOptions"
+            @update:model-value="setPrListDensity($event as PrListDensity)"
+          />
+        </UFormField>
+        <UFormField
+          label="PR title format"
+          :error="compiled.ok ? undefined : compiled.error"
+          help="Use <type>, <scope> and <description>. Square brackets mark an optional part. Titles that don’t match are shown in full."
+        >
+          <div class="flex gap-2">
+            <UInput
+              v-model="format"
+              class="flex-1 font-mono"
+              autocapitalize="off"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <UButton
+              type="button"
+              color="neutral"
+              variant="ghost"
+              label="Reset"
+              :disabled="format === DEFAULT_TITLE_FORMAT"
+              @click="format = DEFAULT_TITLE_FORMAT"
+            />
+          </div>
+          <dl v-if="preview" class="mt-2 rounded-md border border-default px-2.5 py-2 text-xs space-y-1">
+            <div class="truncate text-dimmed" :title="sampleTitle">{{ sampleTitle }}</div>
+            <div class="flex gap-2"><dt class="w-20 text-muted">Type</dt><dd class="min-w-0 truncate">{{ preview.type ?? '–' }}</dd></div>
+            <div class="flex gap-2"><dt class="w-20 text-muted">Scope</dt><dd class="min-w-0 truncate">{{ preview.scope ?? '–' }}</dd></div>
+            <div class="flex gap-2"><dt class="w-20 text-muted">Description</dt><dd class="min-w-0 truncate">{{ preview.description }}</dd></div>
+          </dl>
+        </UFormField>
         <UFormField
           label="Ignored people"
           help="Their comments never put a thread in your inbox. One login per line."
@@ -43,7 +104,7 @@ async function save() {
           />
         </UFormField>
         <div class="flex justify-end">
-          <UButton type="submit" label="Save" />
+          <UButton type="submit" label="Save" :disabled="!compiled.ok" />
         </div>
       </form>
     </template>
