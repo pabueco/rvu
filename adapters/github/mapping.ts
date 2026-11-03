@@ -60,6 +60,7 @@ export type RawTimelineItem =
   | { __typename: 'HeadRefForcePushedEvent', createdAt: string, actor: RawActor | null, afterCommit: { oid: string } | null }
 export interface RawReviewRequestEvent {
   createdAt: string
+  actor?: RawActor | null
   requestedReviewer: { login?: string, combinedSlug?: string } | null
 }
 export type RawCheckContext =
@@ -134,6 +135,17 @@ function mapReviewRequestTimes(raw: RawPull): Record<string, string> {
     if (who) times[who.toLowerCase()] = event.createdAt
   }
   return times
+}
+
+/** Oldest first, so someone asked twice ends up with who asked last. */
+function mapReviewRequesters(raw: RawPull): Record<string, string> {
+  const requesters: Record<string, string> = {}
+  for (const event of present(raw.reviewRequestEvents?.nodes ?? [])) {
+    const who = event.requestedReviewer?.login ?? event.requestedReviewer?.combinedSlug
+    const by = mapActor(event.actor ?? null)?.login
+    if (who && by) requesters[who.toLowerCase()] = by
+  }
+  return requesters
 }
 
 const PASSED_CHECKS = new Set(['SUCCESS'])
@@ -383,6 +395,7 @@ export function mapPull(raw: RawPull): PullSnapshot {
     pushActivity: [],
     pushActivityHead: null,
     reviewRequestedAt: mapReviewRequestTimes(raw),
+    reviewRequestedBy: mapReviewRequesters(raw),
   }
 }
 

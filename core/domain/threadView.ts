@@ -29,6 +29,8 @@ export interface ThreadView extends DerivedState {
   unread: boolean
   /** A manual state is currently in effect. */
   overridden: boolean
+  /** Who asked for the viewer's review, on a review request where that's known. */
+  requestedBy?: string
 }
 
 export interface DeriveInput {
@@ -72,6 +74,7 @@ function reviewRequestView(s: PullSnapshot, viewer: Viewer, local: LocalState): 
     review: null,
     unread: !local.readThrough[key],
     overridden: Boolean(override),
+    requestedBy: s.reviewRequestedBy?.[viewer.login.toLowerCase()],
     ...(override
       ? { state: override.state, reason: OVERRIDE_REASON, awaitingSince: null }
       : {

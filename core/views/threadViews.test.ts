@@ -328,4 +328,11 @@ describe('review requests', () => {
   it('fall back to the PR\'s age until the details arrive', () => {
     expect(since(requested({}))).toBe('t1')
   })
+
+  it('say who asked, by the viewer\'s lowercase login', () => {
+    const view = (extra: Partial<PullSnapshot>) =>
+      deriveThreadViews({ snapshots: [requested(extra)], viewer: { login: 'ME', teams: [] }, local: emptyLocalState() })[0]!
+    expect(view({ reviewRequestedBy: { me: 'evan', other: 'lucy' } }).requestedBy).toBe('evan')
+    expect(view({}).requestedBy).toBeUndefined()
+  })
 })

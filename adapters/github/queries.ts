@@ -28,7 +28,7 @@ export const PULL_FIELDS = `
     ... on HeadRefForcePushedEvent { createdAt actor { login __typename } afterCommit { oid } }
   } }
   reviewRequestEvents: timelineItems(last: 30, itemTypes: [REVIEW_REQUESTED_EVENT]) { nodes {
-    ... on ReviewRequestedEvent { createdAt requestedReviewer {
+    ... on ReviewRequestedEvent { createdAt actor { login } requestedReviewer {
       __typename ... on User { login } ... on Team { combinedSlug }
     } }
   } }

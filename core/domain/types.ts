@@ -125,6 +125,8 @@ export interface PullSnapshot {
   pushActivityHead: string | null
   /** When each reviewer was last asked, by lowercase login or team slug. */
   reviewRequestedAt?: Record<string, string>
+  /** Who last asked each reviewer, by the same keys. */
+  reviewRequestedBy?: Record<string, string>
   /** The viewer opened this PR, so it stays fresh even though they aren't involved. */
   followed?: boolean
 }

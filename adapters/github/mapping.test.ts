@@ -173,6 +173,18 @@ describe('mapPull', () => {
     expect(reviewRequestedAt).toEqual({ 'anna': 't3', 'o/team': 't2' })
   })
 
+  it('keeps who last asked each reviewer, if anyone is known to have', () => {
+    const { reviewRequestedBy } = mapPull(rawPull({ reviewRequestEvents: { nodes: [
+      { createdAt: 't1', actor: { login: 'lucy' }, requestedReviewer: { login: 'Anna' } },
+      { createdAt: 't2', actor: { login: 'evan' }, requestedReviewer: { login: 'anna' } },
+      { createdAt: 't3', actor: { login: 'renovate[bot]' }, requestedReviewer: { combinedSlug: 'o/Team' } },
+      { createdAt: 't4', actor: null, requestedReviewer: { login: 'ben' } },
+      { createdAt: 't5', requestedReviewer: { login: 'carla' } },
+      { createdAt: 't6', actor: { login: 'evan' }, requestedReviewer: null },
+    ] } }))
+    expect(reviewRequestedBy).toEqual({ 'anna': 'evan', 'o/team': 'renovate' })
+  })
+
   it('maps commits and force-pushes as PR-wide events', () => {
     const { events } = mapPull(rawPull({ timelineItems: { nodes: [
       { __typename: 'PullRequestCommit', commit: { oid: 'a', committedDate: 't1' } },
