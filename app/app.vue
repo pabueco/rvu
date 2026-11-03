@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { HotkeysProvider } from '@tanstack/vue-hotkeys'
 import { ghStatus, insideTauri, openExternal, type GhStatus } from '~/platform/tauri'
 
 const { phase, failure, start } = useWorkspace()
@@ -51,17 +52,19 @@ const rejected = computed<GhStatus | null>(() =>
 </script>
 
 <template>
-  <UApp>
-    <main v-if="error" class="h-full flex items-center justify-center p-8 text-sm text-muted select-text">
-      {{ error }}
-    </main>
-    <template v-else-if="status">
-      <SetupScreen v-if="!ready" :status="status" :checking="checking" @retry="check" />
-      <SetupScreen v-else-if="rejected" :status="rejected" :checking="checking" @retry="check" />
-      <main v-else-if="phase === 'failed'" class="h-full flex items-center justify-center p-8 text-sm text-muted select-text">
-        {{ failure }}
+  <HotkeysProvider :default-options="{ hotkey: { timeout: 1500 } }">
+    <UApp>
+      <main v-if="error" class="h-full flex items-center justify-center p-8 text-sm text-muted select-text">
+        {{ error }}
       </main>
-      <AppShell v-else-if="phase === 'ready'" />
-    </template>
-  </UApp>
+      <template v-else-if="status">
+        <SetupScreen v-if="!ready" :status="status" :checking="checking" @retry="check" />
+        <SetupScreen v-else-if="rejected" :status="rejected" :checking="checking" @retry="check" />
+        <main v-else-if="phase === 'failed'" class="h-full flex items-center justify-center p-8 text-sm text-muted select-text">
+          {{ failure }}
+        </main>
+        <AppShell v-else-if="phase === 'ready'" />
+      </template>
+    </UApp>
+  </HotkeysProvider>
 </template>

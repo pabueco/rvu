@@ -3,7 +3,9 @@
 A small desktop app for GitHub pull request conversations, laid out like a mail client. Every thread has a derived state saying whose turn it is, and the inbox, grouping and notifications all follow from that state.
 
 - **Three panes:** smart folders and PRs, then threads, then the thread itself.
-- **States:** Needs you, Waiting, Addressed?, Resolved and Quiet. Each one says why it applies.
+- **States:** Needs you, Waiting, Addressed?, Resolved and Quiet. Hover over one to see why it applies.
+- **PR header:** branch, size, author, PR state, review, checks and conflicts, with menus for opening and copying.
+- **Graphite:** detected per repo, or set by hand. When it's on, links lead to Graphite and the checkout command uses `gt get`.
 - **Stacks:** detected from base branches, so they work for Graphite, other tools and hand-made stacks. Named from their PR titles by the model built into macOS, when it's available.
 - **Replying:** a markdown editor with GitHub's own preview, @-mentions and suggestion blocks. You can also resolve threads, or mark them done locally.
 - **Drafts:** saved as you type, sent now or after your next push, with `{commit}` filled in.
@@ -15,7 +17,7 @@ Built with Tauri, Nuxt, Vue 3, TypeScript, Nuxt UI and CodeMirror 6. `docs/SPEC.
 | Tool | Needed for | Setup |
 | --- | --- | --- |
 | [`gh`](https://cli.github.com) | Everything. The app has no login of its own. | `brew install gh`, then `gh auth login` |
-| [`gt`](https://graphite.com/docs/command-line) | Optional. Lists your unsubmitted branches. | Without it, stacks still work. |
+| [`gt`](https://graphite.com/docs/command-line) | Optional. Lists your unsubmitted branches, and helps detect Graphite. | Without it, stacks still work. |
 | [`apfel`](https://apfel.franzai.com) | Optional. Names your stacks with the model built into macOS, on this Mac. | `brew install apfel`, then turn on Apple Intelligence in System Settings. Needs macOS 26 on Apple Silicon. Without it, stacks are called "Stack #2". |
 | [`mise`](https://mise.jdx.dev) | Building. Installs the pinned Rust, Node and pnpm. | `mise install` in this folder |
 
@@ -45,10 +47,22 @@ Add a repo with **File > Add Repo…** (`Cmd/Ctrl+N`). Only PRs you're involved 
 | --- | --- |
 | `j` / `k` | Next or previous thread |
 | `n` | Next thread that needs you |
+| `g i` / `g w` / `g d` | Go to Inbox, Waiting or Drafts |
+| `g m` | Go to the PR's main thread |
 | `r` | Reply |
 | `e` | Resolve or unresolve |
 | `d` | Mark done locally, or undo it |
-| `o` | Open on GitHub |
+| `o b` | Open PR in the browser, on Graphite when it's on |
+| `o t` | Open thread in the browser |
+| `o g` | Open PR on GitHub |
+| `o e` | Open file in editor |
+| `c b` | Copy branch name |
+| `c c` | Copy checkout command |
+| `c l` | Copy link to PR |
+| `c g` | Copy link to GitHub |
+| `c t` | Copy title |
+| `?` | Show keyboard shortcuts |
+| `Cmd/Ctrl+,` | Open settings |
 | `Cmd/Ctrl+Enter` | Send |
 | `Cmd/Ctrl+Shift+Enter` | Send after the next push |
 | `Esc` | Leave the editor |

@@ -93,7 +93,9 @@ The whole app is one window with three panes, modelled on a mail client; the inb
 
 &#91;embedded content: main window · three panes, Inbox selected\]
 
-Selecting a smart folder lists threads across all PRs; selecting a PR lists only its threads, grouped by state. The right pane is the same either way.
+Selecting a smart folder lists threads across all PRs; selecting a PR lists only its threads, grouped by state, and opens the newest thread that needs you, otherwise the main one.
+
+The PR header shows the type, scope and number above the title, then PR state, review, checks and conflicts, branch and target, author, size and update time. It has menus for opening the PR and copying its link, title, branch and checkout command. In a PR it spans the middle and right panes. In a smart folder the middle pane keeps its own heading, and the header sits on top of the right pane once a thread is open.
 
 **Left pane: folders and PRs**
 
@@ -102,7 +104,7 @@ Selecting a smart folder lists threads across all PRs; selecting a PR lists only
 - Each stack renders as one collapsible group listing all its PRs flat, with a name and a PR count. The name is generated on-device from its PR titles when that's available, and otherwise a placeholder such as "Stack #2". Side branches in a stack may get a small indent.
 - Each PR shows a badge with its number of Needs you threads.
 - Each PR is a small two-line card by default: the description in full, then type, scope and PR number smaller below. A setting switches the list to compact one-line rows.
-- PR titles are split with a format the user can change, which defaults to conventional commits (`<type>[(<scope>)][!]: <description>`). A title that doesn't match is shown in full. Panes 2 and 3 keep the raw title.
+- PR titles are split with a format the user can change, which defaults to conventional commits (`<type>[(<scope>)][!]: <description>`). A title that doesn't match is shown in full. The PR header splits titles the same way.
 
 **Middle pane: threads**
 
@@ -113,7 +115,7 @@ Selecting a smart folder lists threads across all PRs; selecting a PR lists only
 
 **Right pane: thread detail**
 
-- Header with PR, file and line range; the diff hunk below it.
+- A bar with the thread's state, its file and line range, and buttons to open it; the diff hunk below it.
 - Comments in order, with pushes between them shown as inline markers.
 - The editor at the bottom with Send now, Send after push, and Resolve.
 
@@ -133,7 +135,7 @@ Light and dark themes follow the system setting.
 - Diff hunk with file path and line range, plus a marker when the thread is outdated.
 - All comments with author, relative time, and rendered markdown.
 - Pushes (new commits, force-pushes) that happened between comments, shown inline in the thread.
-- Actions: reply, resolve or unresolve, mark done locally, open on GitHub, open the file in the editor (e.g. a `vscode://` link when a local checkout path is configured).
+- Actions: reply, resolve or unresolve, mark done locally, open in the browser, open the file in the editor (e.g. a `vscode://` link when a local checkout path is configured).
 - Resolved threads render greyed out, and open in full when selected.
 
 ### Editor
@@ -165,7 +167,9 @@ The app does not upload files. When the user pastes or drops a file into the edi
 ### Keyboard
 
 - `j` / `k` move between threads, `n` jumps to the next thread that needs you.
-- `r` reply, `e` resolve, `d` mark done, `o` open on GitHub.
+- `r` reply, `e` resolve, `d` mark done.
+- Sequences for the rest: `g` to go somewhere, `o` to open something, `c` to copy something.
+- `?` shows them all, and the help button explains setup.
 - `Cmd/Ctrl+Enter` sends, `Cmd/Ctrl+Shift+Enter` saves as "send after next push".
 
 ## Integrations
@@ -189,6 +193,8 @@ The app requires `gh` (installed and logged in) and uses `gt` when present; it n
 
 - Optional. Detected with `gt --version`.
 - Stack structure comes from PR base branches, which works without `gt`.
+- Per repo, Graphite is on, off or auto. Auto means on if `gt` works in the local checkout or any PR has Graphite's stack comment.
+- When it's on, PR links and the checkout command lead to Graphite. A code thread links to its comment there, and other threads open the PR. The checks link and "Continue on GitHub" stay on GitHub.
 - `gt` adds: unsubmitted branches in a local stack, and actions such as submitting a stack from the app (MVP: optional, only if the CLI exposes machine-readable output; verify before relying on it).
 
 ### On-device model via apfel

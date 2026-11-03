@@ -14,7 +14,7 @@ const folders = [
   { id: 'drafts', label: 'Drafts', icon: 'i-lucide-file-pen-line' },
 ] as const
 
-const settingsOpen = ref(false)
+const { settingsOpen, helpOpen, shortcutsOpen } = useAppDialogs()
 const addRepoOpen = ref(false)
 
 let stopListening: (() => void) | undefined
@@ -60,6 +60,15 @@ const isCurrent = (id: string) => selection.value.kind === 'folder' && selection
           <SidebarSyncStatus />
         </div>
         <UButton
+          icon="i-lucide-circle-help"
+          size="xs"
+          variant="ghost"
+          color="neutral"
+          aria-label="Help"
+          title="Help"
+          @click="helpOpen = true"
+        />
+        <UButton
           icon="i-lucide-settings"
           size="xs"
           variant="ghost"
@@ -69,6 +78,8 @@ const isCurrent = (id: string) => selection.value.kind === 'folder' && selection
         />
       </div>
       <SidebarSettingsDialog v-model:open="settingsOpen" />
+      <SidebarHelpDialog v-model:open="helpOpen" />
+      <ShortcutsDialog v-model:open="shortcutsOpen" />
       <SidebarAddRepoDialog v-model:open="addRepoOpen" />
     </div>
   </nav>

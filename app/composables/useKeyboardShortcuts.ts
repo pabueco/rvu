@@ -1,13 +1,17 @@
+import { useHotkeys } from '@tanstack/vue-hotkeys'
 import { canToggleResolved } from '@core/domain/types'
-import { openExternal } from '~/platform/tauri'
+import { SHORTCUTS, type ShortcutId } from '~/shortcuts'
 
-/** The single-key shortcuts. They're off while typing, and `Esc` leaves the editor. */
+/** The global shortcuts. They're off while typing, and `Esc` leaves the editor. */
 export function useKeyboardShortcuts() {
-  const { selectedThread, setResolved, markDone, clearOverride } = useWorkspace()
+  const { selectedThread, currentPr, threads, setResolved, markDone, clearOverride, select, openThread } = useWorkspace()
   const navigation = useThreadNavigation()
+  const actions = usePrActions()
+  const { settingsOpen, shortcutsOpen } = useAppDialogs()
   const toast = useToast()
 
-  const modalOpen = () => Boolean(document.querySelector('[role="dialog"]'))
+  // A key meant for an open dialog or menu shouldn't also act on what's behind it.
+  const overlayOpen = () => Boolean(document.querySelector('[role="dialog"], [role="menu"]'))
 
   /** Runs an action on the open thread, reporting failures instead of hiding them. */
   async function attempt(action: () => Promise<void>) {
@@ -19,25 +23,21 @@ export function useKeyboardShortcuts() {
     }
   }
 
-  const when = (handler: () => void) => () => {
-    if (!modalOpen()) handler()
-  }
-
-  defineShortcuts({
-    j: when(() => navigation.step(1)),
-    k: when(() => navigation.step(-1)),
-    n: when(() => navigation.nextNeedingYou()),
-    r: when(() => {
+  const handlers: Record<ShortcutId, () => void> = {
+    nextThread: () => navigation.step(1),
+    previousThread: () => navigation.step(-1),
+    nextNeedingYou: () => navigation.nextNeedingYou(),
+    goInbox: () => select({ kind: 'folder', id: 'inbox' }),
+    goWaiting: () => select({ kind: 'folder', id: 'waiting' }),
+    goDrafts: () => select({ kind: 'folder', id: 'drafts' }),
+    goMainThread: () => {
+      const main = threads.value.find(t => t.pr.key === currentPr.value?.key && t.thread.kind === 'main')
+      if (main) void openThread(main)
+    },
+    reply: () => {
       if (selectedThread.value) navigation.requestReplyFocus()
-    }),
-    o: when(() => {
-      if (selectedThread.value) void openExternal(selectedThread.value.thread.url)
-    }),
-    d: when(() => {
-      const view = selectedThread.value
-      if (view) void attempt(() => view.overridden ? clearOverride(view) : markDone(view))
-    }),
-    e: when(() => {
+    },
+    resolve: () => {
       const view = selectedThread.value
       if (!view) return
       if (canToggleResolved(view.thread)) {
@@ -49,6 +49,28 @@ export function useKeyboardShortcuts() {
         title: 'This thread can’t be resolved on GitHub.',
         actions: [{ label: 'Mark done', onClick: () => void attempt(() => markDone(view)) }],
       })
-    }),
-  })
+    },
+    markDone: () => {
+      const view = selectedThread.value
+      if (view) void attempt(() => view.overridden ? clearOverride(view) : markDone(view))
+    },
+    openPr: actions.openPr,
+    openThread: actions.openThread,
+    openOnGitHub: actions.openOnGitHub,
+    openInEditor: actions.openInEditor,
+    copyBranch: () => void actions.copyBranch(),
+    copyCheckout: () => void actions.copyCheckout(),
+    copyPrLink: () => void actions.copyPrLink(),
+    copyGitHubLink: () => void actions.copyGitHubLink(),
+    copyTitle: () => void actions.copyTitle(),
+    showShortcuts: () => { shortcutsOpen.value = true },
+    openSettings: () => { settingsOpen.value = true },
+  }
+
+  useHotkeys(SHORTCUTS.map(shortcut => ({
+    hotkey: shortcut.keys,
+    callback: () => {
+      if (!overlayOpen()) handlers[shortcut.id]()
+    },
+  })))
 }
