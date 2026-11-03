@@ -29,6 +29,9 @@ importers:
       '@nuxt/ui':
         specifier: ^4.12.0
         version: 4.12.0(6184ee3e28ebb44b62631cd8eedfc1d6)
+      '@tanstack/vue-hotkeys':
+        specifier: 0.21.1
+        version: 0.21.1(vue@3.5.44(typescript@6.0.3))
       '@tauri-apps/api':
         specifier: ^2.12.4
         version: 2.12.4
@@ -1489,12 +1492,22 @@ packages:
     peerDependencies:
       vite: ^5.2.0 || ^6 || ^7 || ^8
 
+  '@tanstack/hotkeys@0.24.0':
+    resolution: {integrity: sha512-w8J7neUNPTDTwHh3WlpgFnER+B0au5WRr9lCFvmWJDq9S1KuaktdQpJYxs1IkL3arQLrgTcIi81BFkY05Zrv0Q==}
+    engines: {node: '>=20'}
+
   '@tanstack/table-core@8.21.3':
     resolution: {integrity: sha512-ldZXEhOBb8Is7xLs01fR3YEc3DERiz5silj8tnGkFZytt1abEvl/GhUmCE0PMLaMPTa3Jk4HbKmRlHmu+gCftg==}
     engines: {node: '>=12'}
 
   '@tanstack/virtual-core@3.19.10':
     resolution: {integrity: sha512-/ltpH0qUCs5XQYE7fIhgA+aqgC5NzSfLTDQkC+N1wOOdvIYx1FH/kz2LGfSeanNbekqy3WBu6mNIbqXhxE/pew==}
+
+  '@tanstack/vue-hotkeys@0.21.1':
+    resolution: {integrity: sha512-EVIgUy1vj1y3LymR62I8ShgIiHQRZIdOgBSJ70w4eWxlJWEXsggUbnDKTftJvm05bmSctTMovehhachOKlC+4Q==}
+    engines: {node: '>=20'}
+    peerDependencies:
+      vue: '>=3.3.0'
 
   '@tanstack/vue-table@8.21.3':
     resolution: {integrity: sha512-rusRyd77c5tDPloPskctMyPLFEQUeBzxdQ+2Eow4F7gDPlPOB1UnnhzfpdvqZ8ZyX2rRNGmqNnQWm87OI2OQPw==}
@@ -6460,9 +6473,16 @@ snapshots:
       tailwindcss: 4.3.3
       vite: 8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)
 
+  '@tanstack/hotkeys@0.24.0': {}
+
   '@tanstack/table-core@8.21.3': {}
 
   '@tanstack/virtual-core@3.19.10': {}
+
+  '@tanstack/vue-hotkeys@0.21.1(vue@3.5.44(typescript@6.0.3))':
+    dependencies:
+      '@tanstack/hotkeys': 0.24.0
+      vue: 3.5.44(typescript@6.0.3)
 
   '@tanstack/vue-table@8.21.3(vue@3.5.44(typescript@6.0.3))':
     dependencies:

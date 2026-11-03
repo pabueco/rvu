@@ -15,6 +15,10 @@ const isEmpty = computed(() => inDrafts.value
   : currentGroups.value.every(g => g.threads.length === 0))
 const groupKey = (key: string) => `threads:${key}`
 
+const count = computed(() => inDrafts.value
+  ? [...drafts.value.values()].filter(d => d.body.trim()).length
+  : currentGroups.value.reduce((total, g) => total + g.threads.length, 0))
+
 const emptyMessage = computed(() => {
   if (!repos.value.length) return 'Add a repo to see its threads.'
   if (selection.value.kind === 'pr') {
@@ -31,10 +35,11 @@ const emptyMessage = computed(() => {
 
 <template>
   <section class="h-full min-h-0 flex flex-col min-w-0" aria-label="Threads">
-    <header class="px-3 py-2.5 border-b border-default">
-      <h1 class="text-sm font-semibold text-highlighted break-words select-text">
+    <header v-if="isFolder" class="flex items-baseline gap-2 px-3 py-2.5 border-b border-default">
+      <h1 class="text-sm font-semibold text-highlighted">
         {{ currentView?.title ?? 'Drafts' }}
       </h1>
+      <span v-if="count" class="text-xs text-dimmed tabular-nums">{{ count }}</span>
     </header>
 
     <div class="flex-1 min-h-0 overflow-y-auto p-1.5 space-y-2">

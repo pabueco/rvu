@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { vscodeLink } from '@core/domain/editorLink'
 import { buildThreadTimeline, pushLabel } from '@core/domain/threadTimeline'
 import { shortAgo } from '@core/domain/preview'
-import { openExternal } from '~/platform/tauri'
+import { shortcutHint } from '~/shortcuts'
 
-const { selectedThread, snapshots, checkouts } = useWorkspace()
+const { selectedThread, selection, snapshots, currentPr, prLoad } = useWorkspace()
+const actions = usePrActions()
 
 const now = ref(Date.now())
 let timer: ReturnType<typeof setInterval>
@@ -36,54 +36,50 @@ const location = computed(() => {
   return `${thread.path} ${lines}`
 })
 
-const editorUrl = computed(() => {
-  const view = selectedThread.value
-  const checkout = view && checkouts.value[view.pr.repo]
-  if (!view?.thread.path || !checkout) return null
-  return vscodeLink(checkout, view.thread.path, view.thread.lineRange?.end)
+const emptyMessage = computed(() => {
+  const pr = currentPr.value
+  if (pr?.status === 'closed') return pr.merged ? 'This PR was merged.' : 'This PR was closed.'
+  if (selection.value.kind === 'pr' && prLoad.value[selection.value.prKey] === 'loading') return 'Loading…'
+  return 'Select a thread.'
 })
-
 </script>
 
 <template>
   <section class="h-full min-h-0 flex flex-col min-w-0" aria-label="Thread detail">
+    <DetailPrHeader v-if="selection.kind === 'folder' && selectedThread" />
+
     <div v-if="!selectedThread" class="flex-1 flex items-center justify-center text-sm text-muted">
-      Select a thread.
+      {{ emptyMessage }}
     </div>
 
     <template v-else>
-      <header class="px-4 py-2.5 border-b border-default space-y-1">
-        <div class="flex items-start gap-2">
-          <h2 class="flex-1 min-w-0 text-sm font-semibold text-highlighted break-words select-text">
-            #{{ selectedThread.pr.number }} {{ selectedThread.pr.title }}
-          </h2>
-          <UButton
-            v-if="editorUrl"
-            icon="i-lucide-code"
-            size="xs"
-            variant="ghost"
-            color="neutral"
-            label="Open in editor"
-            @click="openExternal(editorUrl!)"
-          />
-          <UButton
-            icon="i-lucide-external-link"
-            size="xs"
-            variant="ghost"
-            color="neutral"
-            label="GitHub"
-            title="Open on GitHub (o)"
-            @click="openExternal(selectedThread!.thread.url)"
-          />
-        </div>
-        <p class="truncate font-mono text-xs text-muted select-text" :title="location">
+      <div class="flex items-center gap-2 px-4 py-1.5 border-b border-default">
+        <StateBadge :state="selectedThread.state" class="shrink-0" :title="selectedThread.reason" />
+        <p class="flex-1 min-w-0 truncate font-mono text-xs text-muted select-text" :title="location">
           {{ location }}
         </p>
-        <p class="flex items-center gap-1.5 text-xs text-muted">
-          <StateBadge :state="selectedThread.state" />
-          <span class="truncate" :title="selectedThread.reason">{{ selectedThread.reason }}</span>
-        </p>
-      </header>
+        <UButton
+          v-if="actions.editorUrl.value"
+          icon="i-lucide-code"
+          size="xs"
+          variant="ghost"
+          color="neutral"
+          label="Open in editor"
+          :title="`Open in editor (${shortcutHint('openInEditor')})`"
+          class="shrink-0"
+          @click="actions.openInEditor"
+        />
+        <UButton
+          icon="i-lucide-external-link"
+          size="xs"
+          variant="ghost"
+          color="neutral"
+          label="Open thread"
+          :title="`Open this thread on ${actions.hostName.value} (${shortcutHint('openThread')})`"
+          class="shrink-0"
+          @click="actions.openThread"
+        />
+      </div>
 
       <div class="flex-1 min-h-0 overflow-y-auto p-4 space-y-4" :class="{ 'opacity-70': selectedThread.thread.isResolved }">
         <div v-if="selectedThread.thread.diffHunk" class="space-y-1">

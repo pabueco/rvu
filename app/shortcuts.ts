@@ -1,0 +1,69 @@
+import type { RegisterableHotkey } from '@tanstack/vue-hotkeys'
+
+export type ShortcutId =
+  | 'nextThread' | 'previousThread' | 'nextNeedingYou'
+  | 'goInbox' | 'goWaiting' | 'goDrafts' | 'goMainThread'
+  | 'reply' | 'resolve' | 'markDone'
+  | 'openPr' | 'openThread' | 'openOnGitHub' | 'openInEditor'
+  | 'copyBranch' | 'copyCheckout' | 'copyPrLink' | 'copyGitHubLink' | 'copyTitle'
+  | 'showShortcuts' | 'openSettings'
+
+export type ShortcutKeys = string | string[]
+
+export interface Shortcut {
+  id: ShortcutId
+  /** A chord, or an array for a sequence pressed one key after another. */
+  keys: RegisterableHotkey
+  label: string
+  group: string
+}
+
+/**
+ * Every global shortcut, for registering them and for showing them. A sequence's
+ * first key also fires any shortcut on that key alone, so a key that starts a
+ * sequence can't have one (`shortcuts.test.ts` holds this).
+ */
+export const SHORTCUTS: Shortcut[] = [
+  { id: 'nextThread', keys: 'J', label: 'Next thread', group: 'Navigate' },
+  { id: 'previousThread', keys: 'K', label: 'Previous thread', group: 'Navigate' },
+  { id: 'nextNeedingYou', keys: 'N', label: 'Next thread that needs you', group: 'Navigate' },
+  { id: 'goInbox', keys: ['G', 'I'], label: 'Go to Inbox', group: 'Navigate' },
+  { id: 'goWaiting', keys: ['G', 'W'], label: 'Go to Waiting', group: 'Navigate' },
+  { id: 'goDrafts', keys: ['G', 'D'], label: 'Go to Drafts', group: 'Navigate' },
+  { id: 'goMainThread', keys: ['G', 'M'], label: 'Go to the PR’s main thread', group: 'Navigate' },
+
+  { id: 'reply', keys: 'R', label: 'Reply', group: 'Thread' },
+  { id: 'resolve', keys: 'E', label: 'Resolve or unresolve', group: 'Thread' },
+  { id: 'markDone', keys: 'D', label: 'Mark done locally, or undo it', group: 'Thread' },
+
+  { id: 'openPr', keys: ['O', 'B'], label: 'Open PR in the browser', group: 'Open' },
+  { id: 'openThread', keys: ['O', 'T'], label: 'Open thread in the browser', group: 'Open' },
+  { id: 'openOnGitHub', keys: ['O', 'G'], label: 'Open PR on GitHub', group: 'Open' },
+  { id: 'openInEditor', keys: ['O', 'E'], label: 'Open file in editor', group: 'Open' },
+
+  { id: 'copyBranch', keys: ['C', 'B'], label: 'Copy branch name', group: 'Copy' },
+  { id: 'copyCheckout', keys: ['C', 'C'], label: 'Copy checkout command', group: 'Copy' },
+  { id: 'copyPrLink', keys: ['C', 'L'], label: 'Copy link to PR', group: 'Copy' },
+  { id: 'copyGitHubLink', keys: ['C', 'G'], label: 'Copy link to GitHub', group: 'Copy' },
+  { id: 'copyTitle', keys: ['C', 'T'], label: 'Copy title', group: 'Copy' },
+
+  { id: 'showShortcuts', keys: '?', label: 'Show keyboard shortcuts', group: 'App' },
+  { id: 'openSettings', keys: 'Mod+,', label: 'Open settings', group: 'App' },
+]
+
+/** Handled by the editor itself, and listed so the reference is complete. */
+export const EDITOR_SHORTCUTS: { keys: ShortcutKeys, label: string }[] = [
+  { keys: 'Mod+Enter', label: 'Send' },
+  { keys: 'Mod+Shift+Enter', label: 'Send after the next push' },
+  { keys: 'Escape', label: 'Leave the editor' },
+]
+
+export function shortcutKeys(id: ShortcutId): ShortcutKeys {
+  return SHORTCUTS.find(s => s.id === id)!.keys as ShortcutKeys
+}
+
+/** "c then b", for tooltips. */
+export function shortcutHint(id: ShortcutId): string {
+  const keys = shortcutKeys(id)
+  return Array.isArray(keys) ? keys.map(k => k.toLowerCase()).join(' then ') : keys.toLowerCase()
+}

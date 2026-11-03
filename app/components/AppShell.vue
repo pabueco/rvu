@@ -1,7 +1,13 @@
 <script setup lang="ts">
 useKeyboardShortcuts()
 
+const { selection, currentPr } = useWorkspace()
+
 const handle = 'before:transition-colors hover:before:bg-primary/40 active:before:bg-primary/60'
+// The theme sizes panels to the viewport, which is too tall below the PR's header.
+const root = 'min-h-0'
+
+const headerSpansLanes = computed(() => selection.value.kind === 'pr' && currentPr.value !== null)
 </script>
 
 <template>
@@ -23,19 +29,24 @@ const handle = 'before:transition-colors hover:before:bg-primary/40 active:befor
       >
         <SidebarAppSidebar />
       </UDashboardPanel>
-      <UDashboardPanel
-        id="threads"
-        resizable
-        :default-size="380"
-        :min-size="260"
-        :max-size="680"
-        :ui="{ handle }"
-      >
-        <ThreadsThreadList />
-      </UDashboardPanel>
-      <UDashboardPanel id="detail">
-        <DetailThreadDetail />
-      </UDashboardPanel>
+      <div class="flex-1 min-w-0 min-h-0 flex flex-col">
+        <DetailPrHeader v-if="headerSpansLanes" />
+        <div class="flex-1 min-h-0 flex">
+          <UDashboardPanel
+            id="threads"
+            resizable
+            :default-size="380"
+            :min-size="260"
+            :max-size="680"
+            :ui="{ root, handle }"
+          >
+            <ThreadsThreadList />
+          </UDashboardPanel>
+          <UDashboardPanel id="detail" :ui="{ root }">
+            <DetailThreadDetail />
+          </UDashboardPanel>
+        </div>
+      </div>
     </UDashboardGroup>
   </div>
 </template>
