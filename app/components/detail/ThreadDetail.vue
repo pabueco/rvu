@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { vscodeLink } from '@core/domain/editorLink'
-import { STATE_LABELS } from '@core/domain/threadState'
 import { buildThreadTimeline, pushLabel } from '@core/domain/threadTimeline'
 import { shortAgo } from '@core/domain/preview'
 import { openExternal } from '~/platform/tauri'
@@ -44,15 +43,6 @@ const editorUrl = computed(() => {
   return vscodeLink(checkout, view.thread.path, view.thread.lineRange?.end)
 })
 
-const stateColor = computed(() => {
-  switch (selectedThread.value?.state) {
-    case 'needs_you': return 'primary' as const
-    case 'addressed': return 'warning' as const
-    case 'resolved': return 'success' as const
-    default: return 'neutral' as const
-  }
-})
-
 // A resolved thread starts folded, like on GitHub.
 const showResolved = ref(false)
 watch(() => selectedThread.value?.thread.key, () => { showResolved.value = false })
@@ -94,7 +84,7 @@ const folded = computed(() => selectedThread.value?.thread.isResolved && !showRe
           {{ location }}
         </p>
         <p class="flex items-center gap-1.5 text-xs text-muted">
-          <UBadge size="sm" variant="subtle" :color="stateColor" :label="STATE_LABELS[selectedThread.state]" />
+          <StateBadge :state="selectedThread.state" />
           <span class="truncate" :title="selectedThread.reason">{{ selectedThread.reason }}</span>
         </p>
       </header>

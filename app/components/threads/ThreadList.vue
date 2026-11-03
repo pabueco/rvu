@@ -62,6 +62,7 @@ const emptyMessage = computed(() => {
               :show-pr="isFolder"
               :now="now"
               :dimmed="group.dimmed"
+              :show-state="!isFolder && !group.label"
               :draft="drafts.get(view.thread.key)?.status"
             />
           </template>

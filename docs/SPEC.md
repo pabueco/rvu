@@ -108,7 +108,7 @@ Selecting a smart folder lists threads across all PRs; selecting a PR lists only
 
 - In a smart folder: threads from all PRs, each card showing PR number, file and line (or "main thread"), last author and a one-line preview.
 - A review's card, and its message in the right pane, show a badge with its verdict: Approved, Changes requested, Commented or Dismissed.
-- In a PR: the main conversation pinned on top, then sections Needs you, Waiting, Addressed?, Quiet, and Resolved (collapsed, greyed out).
+- In a PR: the main conversation pinned on top, with a badge for its state unless it's Quiet, then sections Needs you, Waiting, Addressed?, Quiet, and Resolved (collapsed, greyed out).
 - Unread threads are marked; opening a thread marks it read locally.
 
 **Right pane: thread detail**

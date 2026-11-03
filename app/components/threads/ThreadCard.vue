@@ -3,7 +3,15 @@ import { previewOf, shortAgo } from '@core/domain/preview'
 import type { ThreadView } from '@core/domain/threadView'
 import type { DraftStatus } from '@core/drafts/drafts'
 
-const props = defineProps<{ view: ThreadView, showPr: boolean, now: number, dimmed?: boolean, draft?: DraftStatus }>()
+const props = defineProps<{
+  view: ThreadView
+  showPr: boolean
+  now: number
+  dimmed?: boolean
+  draft?: DraftStatus
+  /** For a card outside the state sections, which can't otherwise say its state. */
+  showState?: boolean
+}>()
 const { selectedThreadKey, openThread } = useWorkspace()
 
 const selected = computed(() => selectedThreadKey.value === props.view.thread.key)
@@ -78,6 +86,7 @@ const time = computed(() => {
         {{ heading }}
       </span>
       <ReviewBadge v-if="view.review?.reviewState" :state="view.review.reviewState" class="shrink-0" />
+      <StateBadge v-if="showState && view.state !== 'quiet'" :state="view.state" class="shrink-0" />
       <span class="flex-1" />
       <UIcon
         v-if="draft"
