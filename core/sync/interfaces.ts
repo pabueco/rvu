@@ -63,6 +63,8 @@ export interface HostAdapter {
    * checks takes reading every one of them, so this is for the PR on screen.
    */
   fetchSignals(nodeId: string): Promise<PrSignals | null>
+  /** The same for a batch of PRs. Any that are gone are left out of the result. */
+  fetchManySignals(nodeIds: string[]): Promise<{ nodeId: string, signals: PrSignals }[]>
   fetchPushActivity(repo: string, headRef: string): Promise<PushActivity[]>
   /** Replies in a code thread. */
   replyToThread(threadId: string, body: string): Promise<void>

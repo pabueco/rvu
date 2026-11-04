@@ -1,4 +1,5 @@
 import { deriveRole, ROLE_ORDER, type PrRole } from '../domain/roles'
+import { sidebarReview, threadProgress, type ReviewStatus, type ThreadProgress } from '../domain/prStatus'
 import { defaultTitleParser, type ParsedTitle, type TitleParser } from '../domain/prTitle'
 import { detectStacks, stackTitle, type Stack } from '../domain/stacks'
 import type { LocalBranch, PullRequest, PullSnapshot, Viewer } from '../domain/types'
@@ -9,6 +10,8 @@ export interface SidebarPr {
   title: ParsedTitle
   role: PrRole
   needsYou: number
+  review: ReviewStatus | null
+  threads: ThreadProgress | null
   branchDepth: number
 }
 
@@ -83,17 +86,20 @@ export function buildSidebarRepo({
   const grouped = new Map<PrRole, SidebarItem[]>(ROLE_ORDER.map(r => [r, []]))
   const inStack = new Set<string>()
 
+  const sidebarPr = (s: PullSnapshot, branchDepth: number): SidebarPr => ({
+    pr: s.pr,
+    title: titleParser(s.pr.title),
+    role: roles.get(s.pr.key)!,
+    needsYou: needsYou(s.pr.key),
+    review: sidebarReview(s),
+    threads: threadProgress(s),
+    branchDepth,
+  })
+
   for (const stack of stacks) {
     const allMembers: SidebarPr[] = stack.members.map((m) => {
       inStack.add(m.prKey)
-      const { pr } = byKey.get(m.prKey)!
-      return {
-        pr,
-        title: titleParser(pr.title),
-        role: roles.get(m.prKey)!,
-        needsYou: needsYou(m.prKey),
-        branchDepth: m.branchDepth,
-      }
+      return sidebarPr(byKey.get(m.prKey)!, m.branchDepth)
     })
     const title = stackName(stack.members.map(m => m.prKey)) ?? stackTitle(stack)
     for (const role of new Set(allMembers.map(m => m.role))) {
@@ -116,7 +122,7 @@ export function buildSidebarRepo({
     grouped.get(role)!.push({
       kind: 'pr',
       key: s.pr.key,
-      item: { pr: s.pr, title: titleParser(s.pr.title), role, needsYou: needsYou(s.pr.key), branchDepth: 0 },
+      item: sidebarPr(s, 0),
     })
   }
 

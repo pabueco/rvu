@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { checksBreakdown, checksLabel, prState, reviewStatus } from './prStatus'
-import type { ConvEvent, PrSignals, PullRequest } from './types'
+import { checksBreakdown, checksLabel, prState, reviewStatus, sidebarReview, threadProgress } from './prStatus'
+import type { ConvEvent, PrSignals, PullRequest, ThreadRecord } from './types'
 
 describe('prState', () => {
   const pr = (extra: Partial<PullRequest>) => ({ status: 'open', merged: false, isDraft: false, ...extra }) as PullRequest
@@ -14,6 +14,42 @@ describe('prState', () => {
 
   it('doesn\'t call a merged PR a draft', () => {
     expect(prState(pr({ status: 'closed', merged: true, isDraft: true }))).toBe('merged')
+  })
+})
+
+describe('sidebarReview', () => {
+  const requested = { reviewRequests: [{ kind: 'user', login: 'ben' }], signals: null } as unknown as PullRequest
+
+  it('says nothing about a PR that isn’t loaded, even with reviewers requested', () => {
+    expect(sidebarReview({ pr: requested, events: [], detailUpdatedAt: null })).toBeNull()
+  })
+
+  it('reads a loaded PR', () => {
+    expect(sidebarReview({ pr: requested, events: [], detailUpdatedAt: 't' })).toBe('review_requested')
+  })
+
+  it('trusts the host’s decision on a PR without details', () => {
+    const signals: PrSignals = { reviewDecision: 'approved', mergeable: 'unknown', checks: null }
+    expect(sidebarReview({ pr: { ...requested, signals }, events: [], detailUpdatedAt: null })).toBe('approved')
+  })
+})
+
+describe('threadProgress', () => {
+  const thread = (kind: ThreadRecord['kind'], isResolved = false) => ({ kind, isResolved }) as ThreadRecord
+
+  it('counts resolved code threads out of all of them', () => {
+    expect(threadProgress({ threads: [thread('code', true), thread('code'), thread('code', true)] }))
+      .toEqual({ resolved: 2, total: 3 })
+  })
+
+  it('leaves out threads that can’t be resolved', () => {
+    expect(threadProgress({ threads: [thread('main'), thread('review_summary'), thread('code', true)] }))
+      .toEqual({ resolved: 1, total: 1 })
+  })
+
+  it('has no count without code threads, which is all an unloaded PR looks like', () => {
+    expect(threadProgress({ threads: [thread('main')] })).toBeNull()
+    expect(threadProgress({ threads: [] })).toBeNull()
   })
 })
 

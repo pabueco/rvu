@@ -80,20 +80,29 @@ export const THREAD_STATES_BY_ID = `query($ids: [ID!]!) {
   } }
 }`
 
+const CHECK_CONTEXTS = `
+  pageInfo { hasNextPage endCursor }
+  nodes {
+    __typename
+    ... on CheckRun {
+      name status conclusion startedAt
+      checkSuite { app { slug } workflowRun { workflow { name } } }
+    }
+    ... on StatusContext { context state }
+  }
+`
+
 export const PULL_SIGNALS = `query($id: ID!, $after: String) {
   node(id: $id) { ... on PullRequest {
     reviewDecision mergeable
-    statusCheckRollup { contexts(first: 100, after: $after) {
-      pageInfo { hasNextPage endCursor }
-      nodes {
-        __typename
-        ... on CheckRun {
-          name status conclusion startedAt
-          checkSuite { app { slug } workflowRun { workflow { name } } }
-        }
-        ... on StatusContext { context state }
-      }
-    } }
+    statusCheckRollup { contexts(first: 100, after: $after) { ${CHECK_CONTEXTS} } }
+  } }
+}`
+
+export const PULLS_SIGNALS = `query($ids: [ID!]!) {
+  nodes(ids: $ids) { ... on PullRequest {
+    id reviewDecision mergeable
+    statusCheckRollup { contexts(first: 100) { ${CHECK_CONTEXTS} } }
   } }
 }`
 

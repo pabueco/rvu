@@ -7,6 +7,22 @@ import { detectStacks } from '../../core/domain/stacks'
 const repo = process.env.CODECOMMS_E2E_REPO
 
 describe.runIf(repo)('read-only against a real repo', () => {
+  it('reads a batch of signals the same as one at a time', async () => {
+    const adapter = new GitHubAdapter(await createNodeTransport())
+    const page = await adapter.listOpenPulls(repo!, 1, null)
+    if (page.kind !== 'page') throw new Error('expected a page')
+    const ids = page.pulls.slice(0, 25).map(p => p.nodeId)
+
+    const results = await adapter.fetchManySignals(ids)
+    expect(results.map(r => r.nodeId).sort()).toEqual([...ids].sort())
+
+    // Checks can finish between the two reads, so only what's stable is compared.
+    const [sample] = results
+    const single = await adapter.fetchSignals(sample!.nodeId)
+    expect(single?.reviewDecision).toBe(sample!.signals.reviewDecision)
+    expect(single?.checks?.total).toBe(sample!.signals.checks?.total)
+  })
+
   it('maps real PRs without losing anything', async () => {
     const adapter = new GitHubAdapter(await createNodeTransport())
     const page = await adapter.listOpenPulls(repo!, 1, null)

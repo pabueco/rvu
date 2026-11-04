@@ -203,6 +203,14 @@ class FakeHost implements HostAdapter {
 
   signals: PrSignals | null = null
   signalCalls: string[] = []
+  manySignalsCalls: string[][] = []
+  manySignalsError: Error | null = null
+  fetchManySignals = async (ids: string[]) => {
+    this.manySignalsCalls.push(ids)
+    if (this.manySignalsError) throw this.manySignalsError
+    return this.signals ? ids.map(nodeId => ({ nodeId, signals: this.signals! })) : []
+  }
+
   fetchSignals = async (nodeId: string) => {
     this.signalCalls.push(nodeId)
     return this.signals
@@ -659,6 +667,130 @@ describe('patchSignals', () => {
   it('replaces the signals when they differ', () => {
     const patched = patchSignals(snapshot(pr(1)), signals)
     expect(patched!.pr.signals).toEqual(signals)
+  })
+})
+
+describe('sweepSignals', () => {
+  const someoneElse = { author: { login: 'anna', kind: 'user' as const } }
+
+  it('reads the PRs the viewer has a part in, and not the rest', async () => {
+    const { host, engine } = setup(1)
+    host.pulls = [pr(1), { ...pr(2), ...someoneElse }]
+    host.involved = [1]
+    host.signals = signals
+    await engine.sync('o/r')
+
+    await engine.sweepSignals('o/r')
+
+    expect(host.manySignalsCalls).toEqual([['n1']])
+    expect(engine.all().find(s => s.pr.number === 1)!.pr.signals).toEqual(signals)
+    expect(engine.all().find(s => s.pr.number === 2)!.pr.signals).toBeNull()
+  })
+
+  it('reads a PR once the viewer has opened it', async () => {
+    const { host, engine, clock } = setup(1)
+    host.pulls = [{ ...pr(2), ...someoneElse }]
+    host.involved = []
+    await engine.sync('o/r')
+    await engine.open('o/r#2')
+
+    clock.now = 1 + 5 * 60_000
+    await engine.sweepSignals('o/r')
+
+    expect(host.manySignalsCalls).toEqual([['n2']])
+  })
+
+  it('waits five minutes between sweeps', async () => {
+    const { host, engine, clock } = setup(1)
+    host.pulls = [pr(1)]
+    await engine.sync('o/r')
+    await engine.sweepSignals('o/r')
+    clock.now = 1 + 4 * 60_000
+    await engine.sweepSignals('o/r')
+    expect(host.manySignalsCalls).toHaveLength(1)
+    clock.now = 1 + 5 * 60_000
+    await engine.sweepSignals('o/r')
+    expect(host.manySignalsCalls).toHaveLength(2)
+  })
+
+  it('reads in batches of 25', async () => {
+    const { host, engine } = setup(1)
+    host.pulls = Array.from({ length: 30 }, (_, i) => pr(i + 1))
+    await engine.sync('o/r')
+    await engine.sweepSignals('o/r')
+    expect(host.manySignalsCalls.map(ids => ids.length)).toEqual([25, 5])
+  })
+
+  it('joins a sweep that is already running', async () => {
+    const { host, engine } = setup(1)
+    host.pulls = [pr(1)]
+    await engine.sync('o/r')
+    await Promise.all([engine.sweepSignals('o/r'), engine.sweepSignals('o/r')])
+    expect(host.manySignalsCalls).toHaveLength(1)
+  })
+
+  it('saves and announces only what changed', async () => {
+    const host = new FakeHost()
+    const store = new MemoryStore()
+    const clock = { now: 1 }
+    let changes: string[] = []
+    const engine = new SyncEngine({ host, store, viewer, now: () => clock.now, onChange: c => changes.push(...c.map(s => s.pr.key)) })
+    host.pulls = [pr(1)]
+    host.signals = signals
+    await engine.sync('o/r')
+    changes = []
+
+    await engine.sweepSignals('o/r')
+    expect(changes).toEqual(['o/r#1'])
+    expect(store.snapshots.get('o/r#1')!.pr.signals).toEqual(signals)
+
+    changes = []
+    clock.now += 5 * 60_000
+    await engine.sweepSignals('o/r')
+    expect(changes).toEqual([])
+  })
+
+  it('keeps what changed on the PR while it was reading', async () => {
+    const { host, engine } = setup(1)
+    const thread = { key: 'o/r#1:t:T1', kind: 'code', remoteId: 'T1', isResolved: false } as PullSnapshot['threads'][number]
+    host.detail = () => ({ threads: [thread] })
+    host.pulls = [pr(1)]
+    await engine.sync('o/r')
+    host.signals = signals
+    const read = host.fetchManySignals
+    host.fetchManySignals = async (ids) => {
+      await engine.applyResolved('o/r#1', thread.key, true)
+      return read(ids)
+    }
+
+    await engine.sweepSignals('o/r')
+
+    expect(engine.all()[0]!.pr.signals).toEqual(signals)
+    expect(engine.all()[0]!.threads[0]!.isResolved).toBe(true)
+  })
+
+  it('doesn’t try again right after a failure', async () => {
+    const { host, engine, clock } = setup(1)
+    host.pulls = [pr(1)]
+    await engine.sync('o/r')
+    host.manySignalsError = new HostError('server', '502')
+
+    await expect(engine.sweepSignals('o/r')).rejects.toThrow('502')
+    clock.now = 1 + 60_000
+    await engine.sweepSignals('o/r')
+    expect(host.manySignalsCalls).toHaveLength(1)
+
+    host.manySignalsError = null
+    clock.now = 1 + 5 * 60_000
+    await engine.sweepSignals('o/r')
+    expect(host.manySignalsCalls).toHaveLength(2)
+  })
+
+  it('never runs as part of a sync, which it would slow down', async () => {
+    const { host, engine } = setup(1)
+    host.pulls = [pr(1)]
+    await engine.sync('o/r')
+    expect(host.manySignalsCalls).toEqual([])
   })
 })
 

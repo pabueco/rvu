@@ -7,7 +7,7 @@ import {
 } from './mapping'
 import {
   ADD_COMMENT, ADD_REACTION, DELETE_ISSUE_COMMENT, DELETE_REVIEW_COMMENT, MENTIONABLE_USERS, MORE_COMMENTS, MORE_REVIEWS, MORE_THREAD_COMMENTS, MORE_THREADS, PULL_SIGNALS,
-  PULLS_BY_ID, REMOVE_REACTION, REPLY_TO_THREAD, RESOLVE_THREAD, SEARCH_PULL_NUMBERS, THREAD_STATES_BY_ID, UNRESOLVE_THREAD, UPDATE_ISSUE_COMMENT, UPDATE_PULL, UPDATE_REVIEW,
+  PULLS_BY_ID, PULLS_SIGNALS, REMOVE_REACTION, REPLY_TO_THREAD, RESOLVE_THREAD, SEARCH_PULL_NUMBERS, THREAD_STATES_BY_ID, UNRESOLVE_THREAD, UPDATE_ISSUE_COMMENT, UPDATE_PULL, UPDATE_REVIEW,
   UPDATE_REVIEW_COMMENT,
 } from './queries'
 import type { Transport, TransportResponse } from './transport'
@@ -207,6 +207,22 @@ export class GitHubAdapter implements HostAdapter {
       after = page?.pageInfo?.hasNextPage ? page.pageInfo.endCursor : null
     } while (after)
     return mapSignals(first, contexts)
+  }
+
+  async fetchManySignals(nodeIds: string[]): Promise<{ nodeId: string, signals: PrSignals }[]> {
+    type Raw = (RawSignals & { id?: string, statusCheckRollup: { contexts: RawConnection<RawCheckContext> } | null }) | null
+    const { nodes } = await this.graphql<{ nodes: Raw[] }>(PULLS_SIGNALS, { ids: nodeIds })
+    const results: { nodeId: string, signals: PrSignals }[] = []
+    for (const raw of nodes) {
+      // `nodes` returns an empty object for an id of another type.
+      if (!raw?.id) continue
+      const page = raw.statusCheckRollup?.contexts
+      const signals = page?.pageInfo?.hasNextPage
+        ? await this.fetchSignals(raw.id)
+        : mapSignals(raw, (page?.nodes ?? []).filter(c => c !== null))
+      if (signals) results.push({ nodeId: raw.id, signals })
+    }
+    return results
   }
 
   async fetchPushActivity(repo: string, headRef: string): Promise<PushActivity[]> {

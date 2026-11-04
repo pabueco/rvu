@@ -3,10 +3,11 @@ import { needsDetail, type PrSignals, type PullRequest, type PullSnapshot, type 
 import { diffIndex } from './diffIndex'
 import { HostError, type HostAdapter, type PullThreadStates, type Store } from './interfaces'
 import { buildPushEvents, wantsPushActivity } from './pushes'
-import { FULL_WALK_INTERVAL_MS, INVOLVED_CHECK_INTERVAL_MS, THREAD_SWEEP_INTERVAL_MS } from './schedule'
+import { FULL_WALK_INTERVAL_MS, INVOLVED_CHECK_INTERVAL_MS, SIGNALS_SWEEP_INTERVAL_MS, THREAD_SWEEP_INTERVAL_MS } from './schedule'
 
 const BATCH_SIZE = 25
 const SWEEP_BATCH_SIZE = 100
+const SIGNALS_BATCH_SIZE = 25
 
 export interface SyncProgress {
   repo: string
@@ -64,6 +65,8 @@ export class SyncEngine {
   private readonly snapshots = new Map<string, PullSnapshot>()
   private readonly running = new Map<string, Promise<SyncResult>>()
   private readonly lastSweepAt = new Map<string, number>()
+  private readonly lastSignalsSweepAt = new Map<string, number>()
+  private readonly sweepingSignals = new Map<string, Promise<void>>()
   /** PR numbers the host says involve the viewer. */
   private readonly involved = new Map<string, Set<number>>()
   private readonly lastInvolvedAt = new Map<string, number>()
@@ -134,6 +137,50 @@ export class SyncEngine {
     this.snapshots.set(prKey, patched)
     await this.options.store.putSnapshots([patched])
     this.options.onChange?.([patched])
+  }
+
+  /**
+   * Keeps review decisions and checks current for the PRs the viewer has a part in.
+   * Separate from `sync`, because reading every check takes seconds, which shouldn't
+   * hold up new comments, and a failure here says nothing about the sync.
+   */
+  sweepSignals(repo: string): Promise<void> {
+    const existing = this.sweepingSignals.get(repo)
+    if (existing) return existing
+    const run = this.runSignalsSweep(repo).finally(() => this.sweepingSignals.delete(repo))
+    this.sweepingSignals.set(repo, run)
+    return run
+  }
+
+  private async runSignalsSweep(repo: string) {
+    const now = this.now()
+    const last = this.lastSignalsSweepAt.get(repo)
+    if (last !== undefined && now - last < SIGNALS_SWEEP_INTERVAL_MS) return
+    // Set before reading, so a failure waits its turn rather than retrying on every poll.
+    this.lastSignalsSweepAt.set(repo, now)
+
+    const keys = new Map(this.forRepo(repo)
+      .filter(s => s.pr.status === 'open' && this.wantsDetail(s))
+      .map(s => [s.pr.nodeId, s.pr.key]))
+    const ids = [...keys.keys()]
+
+    for (let i = 0; i < ids.length; i += SIGNALS_BATCH_SIZE) {
+      const results = await this.options.host.fetchManySignals(ids.slice(i, i + SIGNALS_BATCH_SIZE))
+      const changed: PullSnapshot[] = []
+      for (const { nodeId, signals } of results) {
+        // A sync may have replaced the snapshot while this was out.
+        const current = this.snapshots.get(keys.get(nodeId)!)
+        const patched = current?.pr.status === 'open' ? patchSignals(current, signals) : null
+        if (patched) {
+          this.snapshots.set(patched.pr.key, patched)
+          changed.push(patched)
+        }
+      }
+      if (changed.length) {
+        await this.options.store.putSnapshots(changed)
+        this.options.onChange?.(changed)
+      }
+    }
   }
 
   /** Records a thread's resolved state right after changing it on the host. */

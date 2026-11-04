@@ -4,6 +4,7 @@ export const FOCUSED_INTERVAL_MS = 30_000
 export const UNFOCUSED_INTERVAL_MS = 60_000
 export const FULL_WALK_INTERVAL_MS = 15 * 60_000
 export const THREAD_SWEEP_INTERVAL_MS = 5 * 60_000
+export const SIGNALS_SWEEP_INTERVAL_MS = 5 * 60_000
 /** How often to ask who's involved when nothing else prompts it. */
 export const INVOLVED_CHECK_INTERVAL_MS = 5 * 60_000
 const MAX_BACKOFF_MS = 15 * 60_000

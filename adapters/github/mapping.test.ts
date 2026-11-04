@@ -450,6 +450,54 @@ describe('GitHubAdapter', () => {
     expect(await adapter.fetchSignals('gone')).toBeNull()
   })
 
+  describe('fetchManySignals', () => {
+    const check = (name: string): RawCheckContext => ({ __typename: 'StatusContext', context: name, state: 'FAILURE' })
+    const pull = (id: string, nodes: (RawCheckContext | null)[], hasNextPage = false) => ({
+      id,
+      reviewDecision: 'APPROVED',
+      mergeable: 'MERGEABLE',
+      statusCheckRollup: { contexts: { pageInfo: { hasNextPage, endCursor: hasNextPage ? 'c1' : null }, nodes } },
+    })
+
+    it('reads a batch in one request, skipping what isn\'t there', async () => {
+      const { adapter, requests } = adapterWith(() => ({
+        body: JSON.stringify({ data: { nodes: [
+          pull('A', [check('a'), null]),
+          null,
+          {},
+          { id: 'B', reviewDecision: null, mergeable: 'UNKNOWN', statusCheckRollup: null },
+        ] } }),
+      }))
+      expect(await adapter.fetchManySignals(['A', 'gone', 'other', 'B'])).toEqual([
+        {
+          nodeId: 'A',
+          signals: {
+            reviewDecision: 'approved',
+            mergeable: 'mergeable',
+            checks: { state: 'failure', total: 1, passed: 0, failed: 1, cancelled: 0, pending: 0 },
+          },
+        },
+        { nodeId: 'B', signals: { reviewDecision: null, mergeable: 'unknown', checks: null } },
+      ])
+      expect(requests).toHaveLength(1)
+    })
+
+    it('reads a PR with too many checks for the batch by itself', async () => {
+      const { adapter, requests } = adapterWith(request => ({
+        body: JSON.stringify(request.body!.includes('"ids"')
+          ? { data: { nodes: [pull('A', [check('a')], true)] } }
+          : { data: { node: {
+              reviewDecision: 'APPROVED',
+              mergeable: 'MERGEABLE',
+              statusCheckRollup: { contexts: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [check('a'), check('b')] } },
+            } } }),
+      }))
+      const [result] = await adapter.fetchManySignals(['A'])
+      expect(result!.signals.checks).toMatchObject({ state: 'failure', total: 2, failed: 2 })
+      expect(requests).toHaveLength(2)
+    })
+  })
+
   it('reads the next page from the Link header', async () => {
     const { adapter } = adapterWith(() => ({
       body: '[]',

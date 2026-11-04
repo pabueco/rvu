@@ -39,9 +39,10 @@ const meta = computed(() => [props.item.title.type, props.item.title.scope].filt
         <span class="flex-1 min-w-0 break-words" :class="{ 'first-letter:uppercase': item.title.type }">{{ item.title.description }}</span>
         <SidebarCountBadge v-if="item.needsYou" :count="item.needsYou" />
       </span>
-      <span class="flex items-baseline gap-2 text-[11px] text-dimmed">
-        <span class="truncate flex-1">{{ meta }}</span>
-        <span class="shrink-0 tabular-nums">#{{ item.pr.number }}</span>
+      <span class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-dimmed">
+        <span v-if="meta" class="min-w-0 max-w-full truncate">{{ meta }}</span>
+        <SidebarPrStatus :item="item" />
+        <span class="ms-auto shrink-0 tabular-nums">#{{ item.pr.number }}</span>
       </span>
     </span>
   </button>

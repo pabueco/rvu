@@ -45,6 +45,25 @@ export function reviewStatus({ pr, events }: Pick<PullSnapshot, 'pr' | 'events'>
   return pr.reviewRequests.length ? 'review_requested' : null
 }
 
+/**
+ * For a list, where a PR may not be loaded. Without its reviews, an approved PR with
+ * reviewers still requested would read as "review requested", so this says nothing.
+ */
+export function sidebarReview(snapshot: Pick<PullSnapshot, 'pr' | 'events' | 'detailUpdatedAt'>): ReviewStatus | null {
+  return snapshot.detailUpdatedAt === null && !snapshot.pr.signals ? null : reviewStatus(snapshot)
+}
+
+export interface ThreadProgress {
+  resolved: number
+  total: number
+}
+
+/** Only code threads can be resolved. A PR not loaded yet doesn't have any, so has no count. */
+export function threadProgress({ threads }: Pick<PullSnapshot, 'threads'>): ThreadProgress | null {
+  const code = threads.filter(t => t.kind === 'code')
+  return code.length ? { resolved: code.filter(t => t.isResolved).length, total: code.length } : null
+}
+
 const plural = (count: number, one: string) => `${count} ${one}${count === 1 ? '' : 's'}`
 
 export function checksLabel(checks: CheckSummary): string {

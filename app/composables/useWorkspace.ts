@@ -151,6 +151,7 @@ async function syncRepo(repo: string) {
     await engine.sync(repo)
     // Nothing is wrong with the sync if this fails, and the next poll tries again.
     if (currentPr.value?.repo === repo) await engine.refreshSignals(currentPr.value.key).catch(() => {})
+    void engine.sweepSignals(repo).catch(() => {})
     failures.delete(repo)
     state.lastSyncedAt = Date.now()
     state.error = null

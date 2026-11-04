@@ -43,6 +43,41 @@ const group = (repo: ReturnType<typeof buildSidebarRepo>, role: string) =>
   repo.groups.find(g => g.role === role)!
 
 describe('buildSidebarRepo', () => {
+  it('gives plain PRs and stack members their review state and thread count', () => {
+    const code = { kind: 'code', isResolved: true } as PullSnapshot['threads'][number]
+    const loaded = (s: PullSnapshot): PullSnapshot => ({ ...s, threads: [code], detailUpdatedAt: 't' })
+    const requested = { reviewRequests: [{ kind: 'user' as const, login: 'ben' }] }
+    const repo = buildSidebarRepo({
+      repo: 'o/r',
+      viewer,
+      snapshots: [
+        loaded(snap(1, 'plain', 'main', requested)),
+        loaded(snap(2, 'a', 'main', requested)),
+        loaded(snap(3, 'b', 'a', requested)),
+      ],
+    })
+    const items = repo.groups.flatMap(g => g.items)
+    const plain = items.find(i => i.kind === 'pr')
+    const stack = items.find(i => i.kind === 'stack')
+    if (plain?.kind !== 'pr' || stack?.kind !== 'stack') throw new Error('expected a PR and a stack')
+    for (const item of [plain.item, ...stack.allMembers]) {
+      expect(item.review).toBe('review_requested')
+      expect(item.threads).toEqual({ resolved: 1, total: 1 })
+    }
+  })
+
+  it('leaves both blank for a PR that isn’t loaded', () => {
+    const repo = buildSidebarRepo({
+      repo: 'o/r',
+      viewer,
+      snapshots: [snap(1, 'plain', 'main', { reviewRequests: [{ kind: 'user', login: 'ben' }] })],
+    })
+    const item = repo.groups.flatMap(g => g.items)[0]
+    if (item?.kind !== 'pr') throw new Error('expected a PR')
+    expect(item.item.review).toBeNull()
+    expect(item.item.threads).toBeNull()
+  })
+
   it('always returns the groups in role order', () => {
     const repo = buildSidebarRepo({ repo: 'o/r', snapshots: [], viewer })
     expect(repo.groups.map(g => g.role)).toEqual(['mine', 'reviewing', 'involved', 'other'])
