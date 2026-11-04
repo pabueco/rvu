@@ -40,6 +40,12 @@ export function rankMentions(
     .map(x => x.u)
 }
 
+/** Text as a Markdown quote, with a blank line after it for the reply to start on. */
+export function quoteBlock(text: string): string {
+  const lines = text.trim().split(/\r?\n/).map(line => line ? `> ${line}` : '>')
+  return `${lines.join('\n')}\n\n`
+}
+
 /**
  * A suggestion block holding the lines the thread is about. GitHub only applies
  * suggestions to the current version of a line, so there's none for an outdated

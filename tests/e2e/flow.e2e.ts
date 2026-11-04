@@ -109,4 +109,66 @@ describe('reply and resolve, end to end', () => {
     await engine.refresh(view.pr.key)
     expect(plain(threadsFor(login), 'code').state).toBe('waiting')
   })
+
+  const messageNamed = (kind: 'code' | 'main', body: string) =>
+    plain(threadsFor(login), kind).messages.find(m => m.body === body)
+
+  /** Reacts, edits and deletes a comment made for this, so the sandbox ends up as it was. */
+  async function exerciseComment(kind: 'code' | 'main', post: (view: ThreadView, body: string) => Promise<void>, remoteKind: string) {
+    const view = plain(threadsFor(login), kind)
+    const body = `e2e actions ${Date.now()}`
+    await post(view, body)
+    await engine.refresh(view.pr.key)
+    const posted = messageNamed(kind, body)!
+    expect(posted.remote).toMatchObject({ kind: remoteKind, can: { edit: true, delete: true, react: true } })
+    expect(posted.reactions).toEqual([])
+    expect(posted.editedAt).toBeUndefined()
+
+    try {
+      const added = await adapter.setReaction(posted.remote!.id, 'ROCKET', true)
+      expect(added).toEqual([{ content: 'ROCKET', count: 1, viewerReacted: true }])
+      await engine.refresh(view.pr.key)
+      expect(messageNamed(kind, body)!.reactions).toEqual(added)
+      expect(await adapter.setReaction(posted.remote!.id, 'ROCKET', false)).toEqual([])
+
+      const edited = `${body} edited`
+      await adapter.editMessage(posted.remote!, edited)
+      await engine.refresh(view.pr.key)
+      const after = messageNamed(kind, edited)!
+      expect(after.id).toBe(posted.id)
+      expect(after.bodyHtml).toContain('edited')
+      expect(after.editedAt).toBeTruthy()
+    }
+    finally {
+      await adapter.deleteMessage(posted.remote!)
+    }
+    await engine.refresh(view.pr.key)
+    expect(plain(threadsFor(login), kind).messages.some(m => m.id === posted.id)).toBe(false)
+  }
+
+  it('reacts to, edits and deletes a main-thread comment', () =>
+    exerciseComment('main', (view, body) => adapter.addComment(view.pr.nodeId, body), 'issue_comment'))
+
+  it('reacts to, edits and deletes a comment in a code thread', () =>
+    exerciseComment('code', (view, body) => adapter.replyToThread(view.thread.remoteId!, body), 'review_comment'))
+
+  it('reacts to and edits a PR’s description, which it acts on through the PR', async () => {
+    const view = plain(threadsFor(login), 'main')
+    const description = view.messages.find(m => m.kind === 'description')!
+    expect(description.remote).toMatchObject({ kind: 'pull', id: view.pr.nodeId, can: { delete: false } })
+
+    const reactions = await adapter.setReaction(description.remote!.id, 'EYES', true)
+    expect(reactions).toContainEqual({ content: 'EYES', count: 1, viewerReacted: true })
+    await adapter.setReaction(description.remote!.id, 'EYES', false)
+
+    // Saving the same text still goes through the mutation, and leaves the sandbox as it was.
+    await adapter.editMessage(description.remote!, description.body!)
+    await engine.refresh(view.pr.key)
+    expect(plain(threadsFor(login), 'main').messages.find(m => m.kind === 'description')!.body).toBe(description.body)
+  })
+
+  it('refuses to delete what the host can’t delete', async () => {
+    const description = plain(threadsFor(login), 'main').messages.find(m => m.kind === 'description')!
+    await expect(adapter.deleteMessage(description.remote!)).rejects.toThrow('can’t be deleted')
+  })
 })

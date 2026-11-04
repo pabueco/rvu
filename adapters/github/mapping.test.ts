@@ -4,6 +4,13 @@ import { GitHubAdapter } from './adapter'
 import { mapActivity, mapActor, mapChecks, mapPull, mapRestPull, mapSignals, type RawCheckContext, type RawPull, type RawRestPull, type RawThread } from './mapping'
 import type { Transport, TransportRequest, TransportResponse } from './transport'
 
+const rawMessage = {
+  viewerCanUpdate: true,
+  viewerCanReact: true,
+  lastEditedAt: null,
+  reactionGroups: null,
+}
+
 function rawPull(extra: Partial<RawPull> = {}): RawPull {
   return {
     id: 'PR1',
@@ -37,6 +44,7 @@ function rawPull(extra: Partial<RawPull> = {}): RawPull {
     comments: { nodes: [] },
     reviews: { nodes: [] },
     timelineItems: { nodes: [] },
+    ...rawMessage,
     ...extra,
   }
 }
@@ -63,6 +71,8 @@ const rawThread = (extra: Partial<RawThread> = {}): RawThread => ({
     url: 'u',
     state: 'SUBMITTED',
     isMinimized: false,
+    viewerCanDelete: true,
+    ...rawMessage,
   }] },
   ...extra,
 })
@@ -129,7 +139,57 @@ describe('mapPull', () => {
   })
 
   const review = (id: string, body: string, state = 'COMMENTED', extra = {}) => ({
-    id, state, body, bodyHTML: body, author: { login: 'anna' }, submittedAt: 't', createdAt: 't0', url: 'u', isMinimized: false, ...extra,
+    id, state, body, bodyHTML: body, author: { login: 'anna' }, submittedAt: 't', createdAt: 't0', url: 'u', isMinimized: false, ...rawMessage, ...extra,
+  })
+
+  describe('what a message can be acted on with', () => {
+    const issueComment = {
+      id: 'IC1',
+      author: { login: 'anna' },
+      createdAt: 't',
+      body: 'hi',
+      bodyHTML: 'hi',
+      url: 'u',
+      isMinimized: false,
+      viewerCanDelete: true,
+      ...rawMessage,
+    }
+
+    it('acts on the PR for its description, which can’t be deleted', () => {
+      const { events } = mapPull(rawPull({ body: 'hi', bodyHTML: 'hi' }))
+      expect(events[0]!.remote).toEqual({ kind: 'pull', id: 'PR1', can: { edit: true, delete: false, react: true } })
+    })
+
+    it('tells issue comments from review comments, which change differently', () => {
+      const { events } = mapPull(rawPull({ comments: { nodes: [issueComment] }, reviewThreads: { nodes: [rawThread()] } }))
+      expect(events.map(e => [e.id, e.remote?.kind])).toEqual([['IC1', 'issue_comment'], ['C1', 'review_comment']])
+      expect(events.every(e => e.remote?.can.delete)).toBe(true)
+    })
+
+    it('never offers to delete a submitted review, whatever the host says', () => {
+      const { events } = mapPull(rawPull({ reviews: { nodes: [review('R1', 'text', 'APPROVED', { viewerCanDelete: true })] } }))
+      expect(events[0]!.remote).toEqual({ kind: 'review', id: 'R1', can: { edit: true, delete: false, react: true } })
+    })
+
+    it('follows the host on what the viewer may do', () => {
+      const comment = { ...issueComment, viewerCanUpdate: false, viewerCanDelete: false, viewerCanReact: false }
+      const { events } = mapPull(rawPull({ comments: { nodes: [comment] } }))
+      expect(events[0]!.remote?.can).toEqual({ edit: false, delete: false, react: false })
+    })
+
+    it('keeps only reactions someone used, and when it was edited', () => {
+      const comment = {
+        ...issueComment,
+        lastEditedAt: '2026-01-03T00:00:00Z',
+        reactionGroups: [
+          { content: 'THUMBS_UP' as const, viewerHasReacted: true, reactors: { totalCount: 2 } },
+          { content: 'HEART' as const, viewerHasReacted: false, reactors: { totalCount: 0 } },
+        ],
+      }
+      const { events } = mapPull(rawPull({ comments: { nodes: [comment] } }))
+      expect(events[0]!.reactions).toEqual([{ content: 'THUMBS_UP', count: 2, viewerReacted: true }])
+      expect(events[0]!.editedAt).toBe('2026-01-03T00:00:00Z')
+    })
   })
 
   it('makes a thread for each review with text, and for each verdict without any', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkoutCommand, firstCommentId, prWebUrl, resolveProvider, threadWebUrl } from './prLinks'
+import { checkoutCommand, firstCommentId, messageWebUrl, prWebUrl, resolveProvider, threadWebUrl } from './prLinks'
 import type { ConvEvent } from './types'
 
 describe('resolveProvider', () => {
@@ -20,6 +20,30 @@ describe('prWebUrl', () => {
   it('leads to the right host', () => {
     expect(prWebUrl(pr, 'github')).toBe(pr.url)
     expect(prWebUrl(pr, 'graphite')).toBe('https://app.graphite.com/github/pr/acme/site/4272')
+  })
+})
+
+describe('messageWebUrl', () => {
+  const pr = { repo: 'o/r', number: 7, title: 'fix: a thing', url: 'https://github.com/o/r/pull/7' }
+  const graphite = 'https://app.graphite.com/github/pr/o/r/7'
+  const permalink = 'https://github.com/o/r/pull/7#issuecomment-1'
+
+  it('is the message’s own link on GitHub', () => {
+    expect(messageWebUrl({ id: 'IC1', kind: 'comment', url: permalink }, pr, 'github')).toBe(permalink)
+  })
+
+  it('falls back to the PR on GitHub without one', () => {
+    expect(messageWebUrl({ id: 'IC1', kind: 'comment' }, pr, 'github')).toBe(pr.url)
+  })
+
+  it('anchors any comment on Graphite', () => {
+    expect(messageWebUrl({ id: 'IC1', kind: 'comment', url: permalink }, pr, 'graphite')).toBe(`${graphite}/fix-a-thing#comment-IC1`)
+    expect(messageWebUrl({ id: 'PRRC1', kind: 'comment', url: permalink }, pr, 'graphite')).toBe(`${graphite}/fix-a-thing#comment-PRRC1`)
+  })
+
+  it('opens the PR on Graphite for what isn’t a comment', () => {
+    expect(messageWebUrl({ id: 'x', kind: 'description', url: pr.url }, pr, 'graphite')).toBe(graphite)
+    expect(messageWebUrl({ id: 'R1', kind: 'review', url: 'u' }, pr, 'graphite')).toBe(graphite)
   })
 })
 

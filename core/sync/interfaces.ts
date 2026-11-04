@@ -1,7 +1,7 @@
 import type { MentionableUser } from '../actions/editing'
 import type { Draft } from '../drafts/drafts'
 import type { StateOverride } from '../domain/threadState'
-import type { PrSignals, PullRequest, PullSnapshot, PushActivity, Viewer } from '../domain/types'
+import type { MessageRemote, PrSignals, PullRequest, PullSnapshot, PushActivity, Reaction, ReactionContent, Viewer } from '../domain/types'
 import type { LocalState } from '../domain/threadView'
 
 export type HostErrorKind = 'auth' | 'not_found' | 'rate_limited' | 'server' | 'network' | 'query'
@@ -70,6 +70,10 @@ export interface HostAdapter {
   addComment(prNodeId: string, body: string): Promise<void>
   /** Returns the new resolved state. */
   setThreadResolved(threadId: string, resolved: boolean): Promise<boolean>
+  /** Adds or takes back the viewer's reaction, and returns the message's reactions after it. */
+  setReaction(subjectId: string, content: ReactionContent, on: boolean): Promise<Reaction[]>
+  editMessage(message: MessageRemote, body: string): Promise<void>
+  deleteMessage(message: MessageRemote): Promise<void>
   /** The host's own rendering, so a preview matches what gets posted. */
   renderMarkdown(repo: string, text: string): Promise<string>
   mentionableUsers(repo: string): Promise<MentionableUser[]>

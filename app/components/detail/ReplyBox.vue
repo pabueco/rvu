@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { ThreadView } from '@core/domain/threadView'
-import { canToggleResolved } from '@core/domain/types'
+import { quoteBlock } from '@core/actions/editing'
+import { canReplyIn, canToggleResolved } from '@core/domain/types'
 
 const props = defineProps<{ view: ThreadView }>()
 const { setResolved, markDone, clearOverride } = useWorkspace()
@@ -15,10 +16,9 @@ const draft = computed(() => drafts.value.get(key.value) ?? null)
 const body = ref(draft.value?.body ?? '')
 const busy = ref<'send' | 'queue' | 'resolve' | 'done' | null>(null)
 const actionError = ref<string | null>(null)
-const editor = ref<{ focus(): void } | null>(null)
+const editor = ref<{ focus(): void, appendBlock(text: string): void } | null>(null)
 
-const canReply = computed(() =>
-  props.view.thread.can.reply && props.view.thread.kind !== 'review_request')
+const canReply = computed(() => canReplyIn(props.view.thread))
 const hasText = computed(() => body.value.trim().length > 0)
 const isQueued = computed(() => draft.value?.status === 'queued')
 const canSend = computed(() => hasText.value && !busy.value)
@@ -73,8 +73,11 @@ const queue = () => {
 const toggleResolved = () => run('resolve', () => setResolved(props.view, !props.view.thread.isResolved))
 const toggleDone = () => run('done', () => props.view.overridden ? clearOverride(props.view) : markDone(props.view))
 
-const { focusRequest } = useThreadNavigation()
+const { focusRequest, quoteRequest } = useThreadNavigation()
 watch(focusRequest, () => editor.value?.focus())
+watch(quoteRequest, (request) => {
+  if (request) editor.value?.appendBlock(quoteBlock(request.text))
+})
 </script>
 
 <template>

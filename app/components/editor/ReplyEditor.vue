@@ -3,7 +3,7 @@ import { suggestionBlock } from '@core/actions/editing'
 import type { ThreadView } from '@core/domain/threadView'
 import { copyText, openExternal } from '~/platform/tauri'
 
-const props = defineProps<{ view: ThreadView, modelValue: string }>()
+const props = defineProps<{ view: ThreadView, modelValue: string, placeholder?: string }>()
 const emit = defineEmits<{
   'update:modelValue': [value: string]
   'submit': []
@@ -18,7 +18,12 @@ const text = computed({
 })
 
 const tab = ref<'write' | 'preview'>('write')
-const editor = ref<{ focus(): void, insertBlock(text: string): void } | null>(null)
+const editor = ref<{
+  focus(): void
+  focusEnd(): void
+  insertBlock(text: string): void
+  appendBlock(text: string): void
+} | null>(null)
 
 onMounted(() => void loadMentionables(props.view.pr.repo))
 
@@ -76,7 +81,14 @@ async function continueOnGitHub() {
   }
 }
 
-defineExpose({ focus: () => editor.value?.focus() })
+defineExpose({
+  focus: () => editor.value?.focus(),
+  focusEnd: () => editor.value?.focusEnd(),
+  appendBlock(text: string) {
+    tab.value = 'write'
+    void nextTick(() => editor.value?.appendBlock(text))
+  },
+})
 </script>
 
 <template>
@@ -118,7 +130,7 @@ defineExpose({ focus: () => editor.value?.focus() })
       <EditorMarkdownEditor
         ref="editor"
         v-model="text"
-        placeholder="Write a reply… Use @ to mention someone."
+        :placeholder="placeholder ?? 'Write a reply… Use @ to mention someone.'"
         :mentions="mentions"
         :participants="participants"
         @submit="emit('submit')"

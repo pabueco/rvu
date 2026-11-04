@@ -1,4 +1,4 @@
-import type { PullRequest, PullSnapshot, ThreadRecord } from './types'
+import type { ConvEvent, PullRequest, PullSnapshot, ThreadRecord } from './types'
 
 const GRAPHITE_PRS = 'https://app.graphite.com/github/pr'
 
@@ -32,12 +32,24 @@ export interface ThreadLink {
   provider: Provider
 }
 
+const graphiteCommentUrl = (pr: ThreadLink['pr'], commentId: string) =>
+  `${graphitePrUrl(pr)}/${graphiteSlug(pr.title)}#comment-${commentId}`
+
 /** Only code threads have their own place on Graphite. The rest open the PR there. */
 export function threadWebUrl({ thread, pr, commentId, provider }: ThreadLink): string {
   if (provider !== 'graphite') return thread.url
-  const url = graphitePrUrl(pr)
-  if (thread.kind !== 'code' || !commentId) return url
-  return `${url}/${graphiteSlug(pr.title)}#comment-${commentId}`
+  if (thread.kind !== 'code' || !commentId) return graphitePrUrl(pr)
+  return graphiteCommentUrl(pr, commentId)
+}
+
+/** Comments have their own place on Graphite, wherever they are. The rest open the PR there. */
+export function messageWebUrl(
+  event: Pick<ConvEvent, 'id' | 'kind' | 'url'>,
+  pr: ThreadLink['pr'] & Pick<PullRequest, 'url'>,
+  provider: Provider,
+): string {
+  if (provider !== 'graphite') return event.url ?? pr.url
+  return event.kind === 'comment' ? graphiteCommentUrl(pr, event.id) : graphitePrUrl(pr)
 }
 
 export function firstCommentId({ events }: Pick<PullSnapshot, 'events'>, threadKey: string): string | undefined {

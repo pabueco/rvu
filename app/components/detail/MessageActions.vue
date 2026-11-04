@@ -1,0 +1,159 @@
+<script setup lang="ts">
+import { messageWebUrl, PROVIDER_LABELS } from '@core/domain/prLinks'
+import { REACTIONS } from '@core/domain/reactions'
+import type { ThreadView } from '@core/domain/threadView'
+import { canReplyIn, type ConvEvent, type ReactionContent } from '@core/domain/types'
+import { openExternal } from '~/platform/tauri'
+
+const props = defineProps<{ event: ConvEvent, view: ThreadView }>()
+const emit = defineEmits<{ edit: [] }>()
+
+const { providerOf } = useWorkspace()
+const { requestQuote } = useThreadNavigation()
+const { react, remove } = useMessageActions()
+const copy = useCopy()
+
+const root = ref<HTMLElement | null>(null)
+const pickerOpen = ref(false)
+const confirmOpen = ref(false)
+const deleting = ref(false)
+
+const noun = computed(() => {
+  if (props.event.kind === 'description') return 'description'
+  return props.event.kind === 'review' ? 'review' : 'comment'
+})
+
+const reacted = (content: ReactionContent) =>
+  Boolean(props.event.reactions?.some(r => r.content === content && r.viewerReacted))
+
+async function pick(content: ReactionContent) {
+  pickerOpen.value = false
+  const message = root.value?.closest('article')
+  if (!await react(props.event, content)) return
+  // A first reaction adds a row under the message, which can land below the pane.
+  await nextTick()
+  message?.scrollIntoView({ block: 'nearest' })
+}
+
+/** Clicking the menu's button can clear the selection, so this reads it first. */
+let selectedText = ''
+function rememberSelection() {
+  const selection = window.getSelection()
+  const message = root.value?.closest('article')
+  const inside = selection && !selection.isCollapsed && message
+    && message.contains(selection.anchorNode) && message.contains(selection.focusNode)
+  selectedText = inside ? selection.toString() : ''
+}
+
+/**
+ * What moves focus has to wait for the menu to close. It holds on to focus until
+ * then, and afterwards would hand it back to its button.
+ */
+let afterClose: (() => void) | null = null
+const whenClosed = (action: () => void) => () => { afterClose = action }
+
+function onMenuClosed(focus: Event) {
+  if (!afterClose) return
+  focus.preventDefault()
+  afterClose()
+  afterClose = null
+}
+
+const menu = computed(() => {
+  const { event, view } = props
+  const provider = providerOf(view.pr.repo)
+  const host = PROVIDER_LABELS[provider]
+  const url = messageWebUrl(event, view.pr, provider)
+  const onGraphite = provider === 'graphite'
+  const github = event.url ?? view.pr.url
+  const open = (target: string) => () => void openExternal(target)
+
+  return [
+    [
+      { label: 'Copy link', icon: 'i-lucide-link', onSelect: () => void copy(url, 'link') },
+      ...onGraphite ? [{ label: 'Copy link to GitHub', icon: 'i-lucide-github', onSelect: () => void copy(github, 'link to GitHub') }] : [],
+      ...event.body ? [{ label: 'Copy text', icon: 'i-lucide-text-cursor', onSelect: () => void copy(event.body, 'text', { showText: false }) }] : [],
+      { label: `Open on ${host}`, icon: 'i-lucide-external-link', onSelect: open(url) },
+      ...onGraphite ? [{ label: 'Open on GitHub', icon: 'i-lucide-github', onSelect: open(github) }] : [],
+    ],
+    ...event.body && canReplyIn(view.thread)
+      ? [[{ label: 'Quote reply', icon: 'i-lucide-quote', onSelect: whenClosed(() => requestQuote(selectedText || event.body!)) }]]
+      : [],
+    [
+      ...event.body && event.remote?.can.edit
+        ? [{ label: 'Edit', icon: 'i-lucide-pencil', onSelect: whenClosed(() => emit('edit')) }]
+        : [],
+      ...event.remote?.can.delete
+        ? [{ label: 'Delete', icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: whenClosed(() => { confirmOpen.value = true }) }]
+        : [],
+    ],
+  ].filter(group => group.length)
+})
+
+async function confirmDelete() {
+  deleting.value = true
+  const removed = await remove(props.event)
+  deleting.value = false
+  if (removed) confirmOpen.value = false
+}
+</script>
+
+<template>
+  <div
+    ref="root"
+    class="ms-auto -my-1 flex shrink-0 items-center opacity-0 transition-opacity group-hover/message:opacity-100 focus-within:opacity-100 has-[[data-state=open]]:opacity-100"
+  >
+    <UPopover v-if="event.remote?.can.react" v-model:open="pickerOpen" :content="{ align: 'end' }">
+      <UButton
+        icon="i-lucide-smile-plus"
+        size="xs"
+        variant="ghost"
+        color="neutral"
+        :aria-label="`React to this ${noun}`"
+        title="React"
+      />
+      <template #content>
+        <div class="flex gap-0.5 p-1">
+          <button
+            v-for="reaction in REACTIONS"
+            :key="reaction.content"
+            type="button"
+            class="size-8 rounded-md text-base transition-colors hover:bg-elevated"
+            :class="{ 'bg-primary/10 ring-1 ring-primary/60': reacted(reaction.content) }"
+            :title="reaction.label"
+            :aria-label="reaction.label"
+            :aria-pressed="reacted(reaction.content)"
+            @click="pick(reaction.content)"
+          >
+            {{ reaction.emoji }}
+          </button>
+        </div>
+      </template>
+    </UPopover>
+
+    <UDropdownMenu :items="menu" :content="{ align: 'end', onCloseAutoFocus: onMenuClosed }">
+      <UButton
+        icon="i-lucide-ellipsis"
+        size="xs"
+        variant="ghost"
+        color="neutral"
+        :aria-label="`Actions for this ${noun}`"
+        title="More actions"
+        @pointerdown.capture="rememberSelection"
+      />
+    </UDropdownMenu>
+
+    <UModal
+      v-model:open="confirmOpen"
+      :title="`Delete this ${noun}?`"
+      description="It’s removed from GitHub for everyone. This can’t be undone."
+    >
+      <template #body>
+        <div class="flex justify-end gap-2">
+          <UButton label="Cancel" variant="ghost" color="neutral" :disabled="deleting" @click="confirmOpen = false" />
+          <UButton label="Delete" color="error" :loading="deleting" @click="confirmDelete" />
+        </div>
+      </template>
+    </UModal>
+  </div>
+</template>

@@ -169,6 +169,24 @@ onBeforeUnmount(() => {
 
 defineExpose({
   focus: () => view?.focus(),
+  focusEnd() {
+    if (!view) return
+    view.dispatch({ selection: { anchor: view.state.doc.length } })
+    view.focus()
+  },
+  /** Adds to the end, after a blank line, and leaves the cursor there. */
+  appendBlock(text: string) {
+    if (!view) return
+    const doc = view.state.doc.toString()
+    const gap = !doc || doc.endsWith('\n\n') ? '' : doc.endsWith('\n') ? '\n' : '\n\n'
+    const insert = gap + text
+    view.dispatch({
+      changes: { from: doc.length, insert },
+      selection: { anchor: doc.length + insert.length },
+      scrollIntoView: true,
+    })
+    view.focus()
+  },
   /** Inserts at the cursor, on its own line. */
   insertBlock(text: string) {
     if (!view) return

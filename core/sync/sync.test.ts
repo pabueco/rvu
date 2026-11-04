@@ -218,6 +218,9 @@ class FakeHost implements HostAdapter {
   replyToThread = async () => {}
   addComment = async () => {}
   setThreadResolved = async (_id: string, resolved: boolean) => resolved
+  setReaction = async () => []
+  editMessage = async () => {}
+  deleteMessage = async () => {}
 
   listOpenPulls = async (_repo: string, page: number, etag: string | null): Promise<PullIndexPage> => {
     this.listCalls.push({ page, etag })
@@ -700,6 +703,34 @@ describe('signals across index updates', () => {
 
   it('forget checks and conflicts when the head moves, but not the review', async () => {
     expect(await syncedWith({ headOid: 'moved' })).toEqual({ reviewDecision: 'approved', mergeable: 'unknown', checks: null })
+  })
+})
+
+describe('applyReactions', () => {
+  it('changes only that message, saves it and tells the UI', async () => {
+    const host = new FakeHost()
+    const store = new MemoryStore()
+    const changed: string[] = []
+    const engine = new SyncEngine({ host, store, viewer, onChange: c => changed.push(...c.map(s => s.pr.key)) })
+    const message = (id: string) => ({ id, kind: 'comment' as const, prKey: 'o/r#1', at: 't', actor: null })
+    host.pulls = [pr(1)]
+    host.detail = () => ({ events: [message('a'), message('b')] })
+    await engine.sync('o/r')
+    changed.length = 0
+
+    const reactions = [{ content: 'HEART' as const, count: 1, viewerReacted: true }]
+    await engine.applyReactions('o/r#1', 'b', reactions)
+
+    const events = () => store.snapshots.get('o/r#1')!.events
+    expect(engine.all()[0]!.events.map(e => e.reactions)).toEqual([undefined, reactions])
+    expect(events().map(e => e.reactions)).toEqual([undefined, reactions])
+    expect(changed).toEqual(['o/r#1'])
+  })
+
+  it('does nothing for a PR it doesn’t know', async () => {
+    const { engine, store } = setup()
+    await engine.applyReactions('o/r#404', 'a', [])
+    expect(store.snapshots.size).toBe(0)
   })
 })
 

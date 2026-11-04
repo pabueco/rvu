@@ -1,15 +1,28 @@
 import type { MentionableUser } from '../../core/actions/editing'
-import type { PrSignals, PullSnapshot, PushActivity, Viewer } from '../../core/domain/types'
+import type { MessageRemote, PrSignals, PullSnapshot, PushActivity, Reaction, ReactionContent, Viewer } from '../../core/domain/types'
 import { HostError, type HostAdapter, type PullIndexPage, type PullThreadStates, type RateBudget, type RepoInfo } from '../../core/sync/interfaces'
 import {
-  mapActivity, mapPull, mapRestPull, mapSignals,
-  type RawActivity, type RawCheckContext, type RawConnection, type RawPull, type RawRestPull, type RawSignals, type RawThread,
+  mapActivity, mapPull, mapReactions, mapRestPull, mapSignals,
+  type RawActivity, type RawCheckContext, type RawConnection, type RawPull, type RawReactionGroup, type RawRestPull, type RawSignals, type RawThread,
 } from './mapping'
 import {
-  ADD_COMMENT, MENTIONABLE_USERS, MORE_COMMENTS, MORE_REVIEWS, MORE_THREAD_COMMENTS, MORE_THREADS, PULL_SIGNALS, PULLS_BY_ID, REPLY_TO_THREAD, SEARCH_PULL_NUMBERS,
-  RESOLVE_THREAD, THREAD_STATES_BY_ID, UNRESOLVE_THREAD,
+  ADD_COMMENT, ADD_REACTION, DELETE_ISSUE_COMMENT, DELETE_REVIEW_COMMENT, MENTIONABLE_USERS, MORE_COMMENTS, MORE_REVIEWS, MORE_THREAD_COMMENTS, MORE_THREADS, PULL_SIGNALS,
+  PULLS_BY_ID, REMOVE_REACTION, REPLY_TO_THREAD, RESOLVE_THREAD, SEARCH_PULL_NUMBERS, THREAD_STATES_BY_ID, UNRESOLVE_THREAD, UPDATE_ISSUE_COMMENT, UPDATE_PULL, UPDATE_REVIEW,
+  UPDATE_REVIEW_COMMENT,
 } from './queries'
 import type { Transport, TransportResponse } from './transport'
+
+const EDIT_MESSAGE: Record<MessageRemote['kind'], string> = {
+  pull: UPDATE_PULL,
+  issue_comment: UPDATE_ISSUE_COMMENT,
+  review_comment: UPDATE_REVIEW_COMMENT,
+  review: UPDATE_REVIEW,
+}
+
+const DELETE_MESSAGE: Partial<Record<MessageRemote['kind'], string>> = {
+  issue_comment: DELETE_ISSUE_COMMENT,
+  review_comment: DELETE_REVIEW_COMMENT,
+}
 
 function errorFrom(res: TransportResponse): HostError {
   let message = `GitHub returned ${res.status}`
@@ -218,6 +231,27 @@ export class GitHubAdapter implements HostAdapter {
     }
     const data = await this.graphql<{ unresolveReviewThread: { thread: { isResolved: boolean } } }>(UNRESOLVE_THREAD, { id: threadId })
     return data.unresolveReviewThread.thread.isResolved
+  }
+
+  async setReaction(subjectId: string, content: ReactionContent, on: boolean): Promise<Reaction[]> {
+    type Payload = { reactionGroups: RawReactionGroup[] | null }
+    const variables = { id: subjectId, content }
+    if (on) {
+      const data = await this.graphql<{ addReaction: Payload }>(ADD_REACTION, variables)
+      return mapReactions(data.addReaction.reactionGroups)
+    }
+    const data = await this.graphql<{ removeReaction: Payload }>(REMOVE_REACTION, variables)
+    return mapReactions(data.removeReaction.reactionGroups)
+  }
+
+  async editMessage(message: MessageRemote, body: string) {
+    await this.graphql(EDIT_MESSAGE[message.kind], { id: message.id, body })
+  }
+
+  async deleteMessage(message: MessageRemote) {
+    const mutation = DELETE_MESSAGE[message.kind]
+    if (!mutation) throw new Error('This can’t be deleted.')
+    await this.graphql(mutation, { id: message.id })
   }
 
   async renderMarkdown(repo: string, text: string): Promise<string> {

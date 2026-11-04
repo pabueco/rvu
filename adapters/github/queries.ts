@@ -2,16 +2,20 @@
 // follow-up queries, see `completePull` in adapter.ts.
 const ACTOR = 'author { login __typename }'
 
-const THREAD_COMMENT = `id ${ACTOR} createdAt body bodyHTML diffHunk url state isMinimized`
+// Without `first`, `reactors` adds nothing to a query's cost. `first: 0` multiplies it.
+const REACTIONS = 'reactionGroups { content viewerHasReacted reactors { totalCount } }'
+const MESSAGE = `viewerCanUpdate viewerCanReact lastEditedAt ${REACTIONS}`
+
+const THREAD_COMMENT = `id ${ACTOR} createdAt body bodyHTML diffHunk url state isMinimized viewerCanDelete ${MESSAGE}`
 const THREAD = `id isResolved isOutdated path line startLine originalLine originalStartLine
   viewerCanReply viewerCanResolve viewerCanUnresolve
   comments(first: 50) { pageInfo { hasNextPage endCursor } nodes { ${THREAD_COMMENT} } }`
-const ISSUE_COMMENT = `id ${ACTOR} createdAt body bodyHTML url isMinimized`
-const REVIEW = `id state ${ACTOR} submittedAt createdAt body bodyHTML url isMinimized`
+const ISSUE_COMMENT = `id ${ACTOR} createdAt body bodyHTML url isMinimized viewerCanDelete ${MESSAGE}`
+const REVIEW = `id state ${ACTOR} submittedAt createdAt body bodyHTML url isMinimized ${MESSAGE}`
 
 export const PULL_FIELDS = `
   id number title url isDraft isCrossRepository state merged createdAt updatedAt
-  body bodyHTML additions deletions changedFiles locked
+  body bodyHTML additions deletions changedFiles locked ${MESSAGE}
   baseRefName headRefName headRefOid
   ${ACTOR}
   repository { nameWithOwner }
@@ -107,6 +111,38 @@ export const RESOLVE_THREAD = `mutation($id: ID!) {
 
 export const UNRESOLVE_THREAD = `mutation($id: ID!) {
   unresolveReviewThread(input: { threadId: $id }) { thread { isResolved } }
+}`
+
+export const ADD_REACTION = `mutation($id: ID!, $content: ReactionContent!) {
+  addReaction(input: { subjectId: $id, content: $content }) { ${REACTIONS} }
+}`
+
+export const REMOVE_REACTION = `mutation($id: ID!, $content: ReactionContent!) {
+  removeReaction(input: { subjectId: $id, content: $content }) { ${REACTIONS} }
+}`
+
+export const UPDATE_PULL = `mutation($id: ID!, $body: String!) {
+  updatePullRequest(input: { pullRequestId: $id, body: $body }) { clientMutationId }
+}`
+
+export const UPDATE_ISSUE_COMMENT = `mutation($id: ID!, $body: String!) {
+  updateIssueComment(input: { id: $id, body: $body }) { clientMutationId }
+}`
+
+export const UPDATE_REVIEW_COMMENT = `mutation($id: ID!, $body: String!) {
+  updatePullRequestReviewComment(input: { pullRequestReviewCommentId: $id, body: $body }) { clientMutationId }
+}`
+
+export const UPDATE_REVIEW = `mutation($id: ID!, $body: String!) {
+  updatePullRequestReview(input: { pullRequestReviewId: $id, body: $body }) { clientMutationId }
+}`
+
+export const DELETE_ISSUE_COMMENT = `mutation($id: ID!) {
+  deleteIssueComment(input: { id: $id }) { clientMutationId }
+}`
+
+export const DELETE_REVIEW_COMMENT = `mutation($id: ID!) {
+  deletePullRequestReviewComment(input: { id: $id }) { clientMutationId }
 }`
 
 export const MENTIONABLE_USERS = `query($owner: String!, $name: String!, $after: String) {

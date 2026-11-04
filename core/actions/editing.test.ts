@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseLogins, rankMentions, suggestionBlock, type MentionableUser } from './editing'
+import { parseLogins, quoteBlock, rankMentions, suggestionBlock, type MentionableUser } from './editing'
 
 const users: MentionableUser[] = [
   { login: 'anna', name: 'Anna Smith' },
@@ -54,6 +54,20 @@ describe('rankMentions', () => {
 
   it('returns nothing without a match', () => {
     expect(rankMentions('zzz', users)).toEqual([])
+  })
+})
+
+describe('quoteBlock', () => {
+  it('quotes a line and leaves room for the reply', () => {
+    expect(quoteBlock('hello')).toBe('> hello\n\n')
+  })
+
+  it('keeps every line in the quote, including blank ones', () => {
+    expect(quoteBlock('one\n\ntwo')).toBe('> one\n>\n> two\n\n')
+  })
+
+  it('handles the line endings GitHub stores and stray space around the text', () => {
+    expect(quoteBlock('\n one\r\ntwo\n')).toBe('> one\n> two\n\n')
   })
 })
 

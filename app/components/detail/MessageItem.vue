@@ -1,18 +1,52 @@
 <script setup lang="ts">
 import { shortAgo } from '@core/domain/preview'
+import { REACTIONS } from '@core/domain/reactions'
+import type { ThreadView } from '@core/domain/threadView'
 import type { ConvEvent } from '@core/domain/types'
 
-const props = defineProps<{ event: ConvEvent, counted: boolean, now: number }>()
+const props = defineProps<{ event: ConvEvent, view: ThreadView, counted: boolean, now: number }>()
+const { react, edit } = useMessageActions()
 
 // Tool and bot output starts folded, because it isn't part of the conversation.
 const open = ref(props.counted)
 watch(() => props.counted, (counted) => { open.value = counted })
 
 const absolute = computed(() => new Date(props.event.at).toLocaleString())
+
+const chips = computed(() => (props.event.reactions ?? []).map(reaction => ({
+  ...reaction,
+  ...REACTIONS.find(r => r.content === reaction.content)!,
+})))
+
+const editing = ref(false)
+const saving = ref(false)
+const editText = ref('')
+const editor = ref<{ focusEnd(): void } | null>(null)
+
+async function startEdit() {
+  editText.value = props.event.body ?? ''
+  open.value = true
+  editing.value = true
+  await nextTick()
+  editor.value?.focusEnd()
+}
+
+async function saveEdit() {
+  const body = editText.value
+  if (!body.trim() || saving.value) return
+  if (body === props.event.body) {
+    editing.value = false
+    return
+  }
+  saving.value = true
+  // A failure keeps the editor open, so what was typed isn't lost.
+  if (await edit(props.event, body)) editing.value = false
+  saving.value = false
+}
 </script>
 
 <template>
-  <article class="space-y-1" :class="{ 'opacity-70': !counted }">
+  <article class="group/message space-y-1" :class="{ 'opacity-70': !counted }">
     <header class="flex items-center gap-1.5 text-xs">
       <span class="font-semibold text-highlighted select-text">
         @{{ event.actor?.login ?? 'ghost' }}
@@ -21,6 +55,7 @@ const absolute = computed(() => new Date(props.event.at).toLocaleString())
       <span v-if="event.kind === 'description'" class="text-muted">opened this PR</span>
       <ReviewBadge v-if="event.reviewState" :state="event.reviewState" />
       <time :datetime="event.at" :title="absolute" class="text-dimmed">{{ shortAgo(event.at, now) }}</time>
+      <span v-if="event.editedAt" class="text-dimmed" :title="`Edited ${new Date(event.editedAt).toLocaleString()}`">edited</span>
       <button
         v-if="!counted"
         type="button"
@@ -30,10 +65,42 @@ const absolute = computed(() => new Date(props.event.at).toLocaleString())
       >
         {{ open ? 'Hide' : 'Show' }}
       </button>
+      <DetailMessageActions v-if="!editing" :event="event" :view="view" @edit="startEdit" />
     </header>
-    <MarkdownBody v-if="open && event.bodyHtml" :html="event.bodyHtml" />
-    <p v-else-if="event.reviewState && !event.bodyHtml" class="text-sm text-muted">
-      No comment.
-    </p>
+    <div v-if="editing" class="space-y-2">
+      <EditorReplyEditor
+        ref="editor"
+        v-model="editText"
+        :view="view"
+        placeholder="Write something… Use @ to mention someone."
+        @submit="saveEdit"
+      />
+      <div class="flex justify-end gap-2">
+        <UButton label="Cancel" size="sm" variant="ghost" color="neutral" :disabled="saving" @click="editing = false" />
+        <UButton label="Save" size="sm" title="Save (⌘↵)" :loading="saving" :disabled="!editText.trim()" @click="saveEdit" />
+      </div>
+    </div>
+    <template v-else>
+      <MarkdownBody v-if="open && event.bodyHtml" :html="event.bodyHtml" />
+      <p v-else-if="event.reviewState && !event.bodyHtml" class="text-sm text-muted">
+        No comment.
+      </p>
+      <div v-if="open && chips.length" class="flex flex-wrap gap-1 pt-0.5">
+        <button
+          v-for="chip in chips"
+          :key="chip.content"
+          type="button"
+          class="inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-xs tabular-nums transition-colors enabled:hover:bg-elevated"
+          :class="chip.viewerReacted ? 'border-primary/60 bg-primary/10 text-highlighted' : 'border-default text-muted'"
+          :aria-label="`${chip.label}: ${chip.count}`"
+          :aria-pressed="chip.viewerReacted"
+          :disabled="!event.remote?.can.react"
+          @click="react(event, chip.content)"
+        >
+          <span aria-hidden="true">{{ chip.emoji }}</span>
+          <span>{{ chip.count }}</span>
+        </button>
+      </div>
+    </template>
   </article>
 </template>

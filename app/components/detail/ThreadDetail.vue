@@ -149,6 +149,7 @@ const emptyMessage = computed(() => {
             v-if="item.kind === 'message'"
             :data-message-id="item.event.id"
             :event="item.event"
+            :view="selectedThread"
             :counted="item.counted"
             :now="now"
           />

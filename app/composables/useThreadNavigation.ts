@@ -3,6 +3,8 @@ import { nextNeedingYou, stepThread } from '@core/views/navigation'
 import { groupCollapseKey, visibleItems } from '@core/views/threadGroups'
 
 const focusRequest = ref(0)
+/** A new object each time, so quoting the same text twice still counts. */
+const quoteRequest = shallowRef<{ text: string } | null>(null)
 let lastIndex = 0
 
 export function useThreadNavigation() {
@@ -27,6 +29,7 @@ export function useThreadNavigation() {
   return {
     visibleThreads,
     focusRequest,
+    quoteRequest,
     step(direction: 1 | -1) {
       open(stepThread({
         threads: visibleThreads.value,
@@ -45,6 +48,9 @@ export function useThreadNavigation() {
     },
     requestReplyFocus() {
       focusRequest.value++
+    },
+    requestQuote(text: string) {
+      quoteRequest.value = { text }
     },
   }
 }

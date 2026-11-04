@@ -100,6 +100,25 @@ export interface ThreadRecord {
 
 export type ConvEventKind = 'description' | 'comment' | 'review' | 'push' | 'force_push'
 
+export type ReactionContent =
+  | 'THUMBS_UP' | 'THUMBS_DOWN' | 'LAUGH' | 'HOORAY' | 'CONFUSED' | 'HEART' | 'ROCKET' | 'EYES'
+
+export interface Reaction {
+  content: ReactionContent
+  count: number
+  viewerReacted: boolean
+}
+
+/**
+ * What the host needs to act on a message. Its id isn't always the event's, as a PR's
+ * description belongs to the PR, and each kind has its own way of being changed.
+ */
+export interface MessageRemote {
+  kind: 'pull' | 'issue_comment' | 'review_comment' | 'review'
+  id: string
+  can: { edit: boolean, delete: boolean, react: boolean }
+}
+
 /**
  * One thing that happened on a PR. Comments, reviews and pushes share this
  * shape, so a timeline is only another view over the same list.
@@ -120,6 +139,10 @@ export interface ConvEvent {
   commit?: string
   reviewState?: string
   minimized?: boolean
+  /** Absent on what isn't a message, such as a push. */
+  remote?: MessageRemote
+  reactions?: Reaction[]
+  editedAt?: string
 }
 
 export interface PushActivity {
@@ -153,6 +176,8 @@ export interface PullSnapshot {
  * out of date right after a toggle, which is why nothing should read them alone.
  */
 export const canToggleResolved = (t: Pick<ThreadRecord, 'can'>) => t.can.resolve || t.can.unresolve
+
+export const canReplyIn = (t: Pick<ThreadRecord, 'can' | 'kind'>) => t.can.reply && t.kind !== 'review_request'
 
 export const repoOfPrKey = (prKey: string) => prKey.slice(0, prKey.lastIndexOf('#'))
 export const makePrKey = (repo: string, number: number) => `${repo}#${number}`

@@ -1,7 +1,7 @@
 // Pure translation from GitHub's shapes to the domain model. No I/O.
 import type {
-  Actor, CheckSummary, ConvEvent, Mergeable, PrSignals, PullRequest, PullSnapshot, PushActivity, ReviewDecision,
-  ReviewRequest, ThreadRecord,
+  Actor, CheckSummary, ConvEvent, Mergeable, MessageRemote, PrSignals, PullRequest, PullSnapshot, PushActivity, Reaction,
+  ReactionContent, ReviewDecision, ReviewRequest, ThreadRecord,
 } from '../../core/domain/types'
 import { makePrKey } from '../../core/domain/types'
 
@@ -10,7 +10,18 @@ export interface RawConnection<T> {
   pageInfo?: { hasNextPage: boolean, endCursor: string | null }
   nodes: (T | null)[]
 }
-export interface RawThreadComment {
+export interface RawReactionGroup {
+  content: ReactionContent
+  viewerHasReacted: boolean
+  reactors: { totalCount: number }
+}
+export interface RawMessage {
+  viewerCanUpdate: boolean
+  viewerCanReact: boolean
+  lastEditedAt: string | null
+  reactionGroups: RawReactionGroup[] | null
+}
+export interface RawThreadComment extends RawMessage {
   id: string
   author: RawActor | null
   createdAt: string
@@ -20,6 +31,7 @@ export interface RawThreadComment {
   url: string
   state: string
   isMinimized: boolean
+  viewerCanDelete: boolean
 }
 export interface RawThread {
   id: string
@@ -35,7 +47,7 @@ export interface RawThread {
   viewerCanUnresolve: boolean
   comments: RawConnection<RawThreadComment>
 }
-export interface RawIssueComment {
+export interface RawIssueComment extends RawMessage {
   id: string
   author: RawActor | null
   createdAt: string
@@ -43,8 +55,9 @@ export interface RawIssueComment {
   bodyHTML: string
   url: string
   isMinimized: boolean
+  viewerCanDelete: boolean
 }
-export interface RawReview {
+export interface RawReview extends RawMessage {
   id: string
   state: string
   author: RawActor | null
@@ -77,7 +90,7 @@ export interface RawSignals {
   reviewDecision: string | null
   mergeable: string
 }
-export interface RawPull {
+export interface RawPull extends RawMessage {
   id: string
   number: number
   title: string
@@ -115,6 +128,22 @@ export function mapActor(raw: { login: string, __typename?: string, type?: strin
   if (!raw) return null
   const isBot = raw.__typename === 'Bot' || raw.type === 'Bot' || raw.login.endsWith('[bot]')
   return { login: raw.login.replace(/\[bot\]$/, ''), kind: isBot ? 'bot' : 'user' }
+}
+
+/** The host lists every kind of reaction, even with nobody using it. */
+export function mapReactions(groups: RawReactionGroup[] | null): Reaction[] {
+  return (groups ?? [])
+    .filter(group => group.reactors.totalCount > 0)
+    .map(group => ({ content: group.content, count: group.reactors.totalCount, viewerReacted: group.viewerHasReacted }))
+}
+
+/** A PR's description and a submitted review can't be deleted, so only comments pass `canDelete`. */
+function messageFields(kind: MessageRemote['kind'], id: string, raw: RawMessage, canDelete = false) {
+  return {
+    remote: { kind, id, can: { edit: raw.viewerCanUpdate, delete: canDelete, react: raw.viewerCanReact } },
+    reactions: mapReactions(raw.reactionGroups),
+    editedAt: raw.lastEditedAt ?? undefined,
+  }
 }
 
 function mapReviewRequests(raw: RawPull['reviewRequests']): ReviewRequest[] {
@@ -248,6 +277,7 @@ export function mapPull(raw: RawPull): PullSnapshot {
       body: raw.body,
       bodyHtml: raw.bodyHTML,
       url: raw.url,
+      ...messageFields('pull', raw.id, raw),
     })
   }
 
@@ -263,6 +293,7 @@ export function mapPull(raw: RawPull): PullSnapshot {
       bodyHtml: c.bodyHTML,
       url: c.url,
       minimized: c.isMinimized,
+      ...messageFields('issue_comment', c.id, c, c.viewerCanDelete),
     })
   }
 
@@ -300,6 +331,7 @@ export function mapPull(raw: RawPull): PullSnapshot {
         bodyHtml: c.bodyHTML,
         url: c.url,
         minimized: c.isMinimized,
+        ...messageFields('review_comment', c.id, c, c.viewerCanDelete),
       })
     }
   }
@@ -337,6 +369,7 @@ export function mapPull(raw: RawPull): PullSnapshot {
       url: r.url,
       reviewState: r.state,
       minimized: r.isMinimized,
+      ...messageFields('review', r.id, r),
     })
   }
 
