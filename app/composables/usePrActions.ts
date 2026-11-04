@@ -4,7 +4,7 @@ import { openExternal } from '~/platform/tauri'
 
 /** Opening and copying things about the current PR, for its header, menus and shortcuts. */
 export function usePrActions() {
-  const { currentPr, selectedThread, snapshots, checkouts, providerOf } = useWorkspace()
+  const { currentPr, selectedThread, selection, snapshots, checkouts, providerOf, openInPrView } = useWorkspace()
   const copy = useCopy()
 
   const provider = computed<Provider>(() => currentPr.value ? providerOf(currentPr.value.repo) : 'github')
@@ -36,6 +36,9 @@ export function usePrActions() {
   }
 
   return {
+    openPrView: () => {
+      if (selection.value.kind === 'folder' && selectedThread.value) void openInPrView(selectedThread.value)
+    },
     provider,
     hostName,
     prUrl,

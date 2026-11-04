@@ -34,6 +34,7 @@ export function useKeyboardShortcuts() {
       const main = threads.value.find(t => t.pr.key === currentPr.value?.key && t.thread.kind === 'main')
       if (main) void openThread(main)
     },
+    goPrView: actions.openPrView,
     reply: () => {
       if (selectedThread.value) navigation.requestReplyFocus()
     },

@@ -8,7 +8,7 @@ import { shortcutHint, shortcutKeys, type ShortcutId } from '~/shortcuts'
 
 type BadgeColor = 'primary' | 'secondary' | 'success' | 'info' | 'warning' | 'error' | 'neutral'
 
-const { currentPr, snapshots, titleParser } = useWorkspace()
+const { currentPr, selection, snapshots, titleParser } = useWorkspace()
 const actions = usePrActions()
 
 const now = ref(Date.now())
@@ -74,9 +74,12 @@ const branchMenu = computed(() => [[
   item('copyCheckout', 'Copy checkout command', 'i-lucide-terminal', actions.copyCheckout, actions.checkout.value ?? undefined),
 ]])
 
+const inFolder = computed(() => selection.value.kind === 'folder')
+
 const actionsMenu = computed(() => {
   const onGraphite = actions.provider.value === 'graphite'
   return [
+    ...inFolder.value ? [[item('goPrView', 'Open in PR view', 'i-lucide-git-pull-request', actions.openPrView)]] : [],
     [
       item('openPr', `Open on ${actions.hostName.value}`, 'i-lucide-external-link', actions.openPr),
       ...onGraphite ? [item('openOnGitHub', 'Open on GitHub', 'i-lucide-github', actions.openOnGitHub)] : [],
@@ -111,6 +114,17 @@ const actionsMenu = computed(() => {
           {{ parsed?.description }}
         </h2>
       </div>
+      <UButton
+        v-if="inFolder"
+        icon="i-lucide-git-pull-request"
+        size="xs"
+        variant="soft"
+        color="neutral"
+        label="PR view"
+        :title="`Open in PR view (${shortcutHint('goPrView')})`"
+        class="shrink-0"
+        @click="actions.openPrView"
+      />
       <UButton
         icon="i-lucide-external-link"
         size="xs"

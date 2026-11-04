@@ -2,7 +2,7 @@ import type { RegisterableHotkey } from '@tanstack/vue-hotkeys'
 
 export type ShortcutId =
   | 'nextThread' | 'previousThread' | 'nextNeedingYou'
-  | 'goInbox' | 'goWaiting' | 'goDrafts' | 'goMainThread'
+  | 'goInbox' | 'goWaiting' | 'goDrafts' | 'goMainThread' | 'goPrView'
   | 'reply' | 'resolve' | 'markDone'
   | 'openPr' | 'openThread' | 'openOnGitHub' | 'openInEditor'
   | 'copyBranch' | 'copyCheckout' | 'copyPrLink' | 'copyGitHubLink' | 'copyTitle'
@@ -31,6 +31,7 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'goWaiting', keys: ['G', 'W'], label: 'Go to Waiting', group: 'Navigate' },
   { id: 'goDrafts', keys: ['G', 'D'], label: 'Go to Drafts', group: 'Navigate' },
   { id: 'goMainThread', keys: ['G', 'M'], label: 'Go to the PR’s main thread', group: 'Navigate' },
+  { id: 'goPrView', keys: ['G', 'P'], label: 'Open the thread in PR view', group: 'Navigate' },
 
   { id: 'reply', keys: 'R', label: 'Reply', group: 'Thread' },
   { id: 'resolve', keys: 'E', label: 'Resolve or unresolve', group: 'Thread' },

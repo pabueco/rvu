@@ -419,6 +419,17 @@ async function openPr(prKey: string) {
   if (autoOpened === selectedThreadKey.value) openDefaultThread(prKey)
 }
 
+/**
+ * Shows a thread among the rest of its PR. Not through `select`, which would open the
+ * PR's default thread on the way, and with that mark an unrelated thread read.
+ */
+async function openInPrView(view: ThreadView) {
+  selection.value = { kind: 'pr', prKey: view.pr.key }
+  autoOpened = null
+  if (selectedThreadKey.value !== view.thread.key) await openThread(view)
+  await loadPr(view.pr.key)
+}
+
 /** Most PRs only get their threads once they're opened. */
 async function loadPr(prKey: string) {
   prLoad.value = { ...prLoad.value, [prKey]: 'loading' }
@@ -625,6 +636,7 @@ export function useWorkspace() {
     removeRepo,
     select,
     openThread,
+    openInPrView,
     openedAt,
     markRead,
     markUnread,

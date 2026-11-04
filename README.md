@@ -49,6 +49,7 @@ Add a repo with **File > Add Repo…** (`Cmd/Ctrl+N`). Only PRs you're involved 
 | `n` | Next thread that needs you |
 | `g i` / `g w` / `g d` | Go to Inbox, Waiting or Drafts |
 | `g m` | Go to the PR's main thread |
+| `g p` | Open the thread in PR view |
 | `r` | Reply |
 | `e` | Resolve or unresolve |
 | `d` | Mark done locally, or undo it |

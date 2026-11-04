@@ -14,7 +14,7 @@ const props = defineProps<{
   /** For a card outside the state sections, which can't otherwise say its state. */
   showState?: boolean
 }>()
-const { selectedThreadKey, openThread, markRead, markUnread, viewer } = useWorkspace()
+const { selectedThreadKey, selection, openThread, openInPrView, markRead, markUnread, viewer } = useWorkspace()
 
 const selected = computed(() => selectedThreadKey.value === props.view.thread.key)
 
@@ -30,10 +30,15 @@ const time = computed(() => activity.value.at ? shortAgo(activity.value.at, prop
 // How big a review is decides when to do it, and there's no message to preview instead.
 const reviewStats = computed(() => activity.value.kind === 'review_requested' ? props.view.pr.stats : null)
 
-const menu = computed(() => [[props.view.unread
-  ? { label: 'Mark as read', icon: 'i-lucide-mail-open', onSelect: () => void markRead(props.view) }
-  : { label: 'Mark as unread', icon: 'i-lucide-mail', onSelect: () => void markUnread(props.view) },
-]])
+const menu = computed(() => [
+  ...selection.value.kind === 'folder'
+    ? [[{ label: 'Open in PR view', icon: 'i-lucide-git-pull-request', onSelect: () => void openInPrView(props.view) }]]
+    : [],
+  [props.view.unread
+    ? { label: 'Mark as read', icon: 'i-lucide-mail-open', onSelect: () => void markRead(props.view) }
+    : { label: 'Mark as unread', icon: 'i-lucide-mail', onSelect: () => void markUnread(props.view) },
+  ],
+])
 </script>
 
 <template>
