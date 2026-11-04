@@ -2,16 +2,13 @@ import { useHotkeys } from '@tanstack/vue-hotkeys'
 import { canToggleResolved } from '@core/domain/types'
 import { SHORTCUTS, type ShortcutId } from '~/shortcuts'
 
-/** The global shortcuts. They're off while typing, and `Esc` leaves the editor. */
-export function useKeyboardShortcuts() {
+/** What each shortcut does, for the keys themselves and for the command bar. */
+export function useShortcutActions(): Record<ShortcutId, () => void> {
   const { selectedThread, currentPr, threads, setResolved, markDone, clearOverride, select, openThread, reload } = useWorkspace()
   const navigation = useThreadNavigation()
   const actions = usePrActions()
-  const { settingsOpen, shortcutsOpen } = useAppDialogs()
+  const { settingsOpen, shortcutsOpen, commandBarOpen } = useAppDialogs()
   const toast = useToast()
-
-  // A key meant for an open dialog or menu shouldn't also act on what's behind it.
-  const overlayOpen = () => Boolean(document.querySelector('[role="dialog"], [role="menu"]'))
 
   /** Runs an action on the open thread, reporting failures instead of hiding them. */
   async function attempt(action: () => Promise<void>) {
@@ -23,7 +20,7 @@ export function useKeyboardShortcuts() {
     }
   }
 
-  const handlers: Record<ShortcutId, () => void> = {
+  return {
     nextThread: () => navigation.step(1),
     previousThread: () => navigation.step(-1),
     nextNeedingYou: () => navigation.nextNeedingYou(),
@@ -64,10 +61,19 @@ export function useKeyboardShortcuts() {
     copyPrLink: () => void actions.copyPrLink(),
     copyGitHubLink: () => void actions.copyGitHubLink(),
     copyTitle: () => void actions.copyTitle(),
+    commandBar: () => { commandBarOpen.value = true },
     showShortcuts: () => { shortcutsOpen.value = true },
     openSettings: () => { settingsOpen.value = true },
     reload: () => void reload(),
   }
+}
+
+/** The global shortcuts. They're off while typing, and `Esc` leaves the editor. */
+export function useKeyboardShortcuts() {
+  const handlers = useShortcutActions()
+
+  // A key meant for an open dialog or menu shouldn't also act on what's behind it.
+  const overlayOpen = () => Boolean(document.querySelector('[role="dialog"], [role="menu"]'))
 
   useHotkeys(SHORTCUTS.map(shortcut => ({
     hotkey: shortcut.keys,

@@ -11,7 +11,7 @@ CodeComms is a local desktop app for GitHub PR conversations. Every thread has a
         │
  core/                        pure TS, no I/O, no Vue, no GitHub types
    domain/  state, roles, stacks, thread views, timeline, notifications
-   views/   ViewDefinition + runView, sidebar, keyboard navigation
+   views/   ViewDefinition + runView, sidebar, keyboard navigation, command bar search
    actions/ where a reply goes, mention ranking, suggestion blocks
    drafts/  send planning and running, placeholders, push prompts
    sync/    orchestrator, written against the two interfaces below

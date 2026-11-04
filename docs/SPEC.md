@@ -178,12 +178,23 @@ Pasting or dropping an image or video into the editor uploads it, as on github.c
 
 For other file types, or without write access, the app offers "Continue on GitHub": it copies the draft text to the clipboard and opens the thread on github.com, where the user pastes the text and adds the file.
 
+### Command bar
+
+`Cmd/Ctrl+K` opens a search over what's already synced, so it answers on every keystroke without asking GitHub.
+
+- **PRs:** by number, part of the title, branch, author or repo. Every word has to match, so `evan popover` narrows to one person's PRs. The viewer's own PRs come first, then other open PRs, then recently closed ones.
+- **Links:** a GitHub or Graphite link, or `owner/name#123`, goes straight to that PR.
+- **People:** a PR author's login lists their PRs.
+- **Commands:** going to a smart folder, reloading, settings and, with a PR open, opening and copying its links, each with its shortcut.
+- **Nothing found:** one row opens GitHub's PR search in the browser, limited to the added repos, or the PR itself for a link that isn't stored locally.
+
 ### Keyboard
 
 - `j` / `k` move between threads, `n` jumps to the next thread that needs you.
 - `r` reply, `e` resolve, `d` mark done.
 - Sequences for the rest: `g` to go somewhere, `o` to open something, `c` to copy something.
 - `?` shows them all, and the help button explains setup.
+- `Cmd/Ctrl+K` opens the command bar.
 - `Cmd/Ctrl+Enter` sends, `Cmd/Ctrl+Shift+Enter` saves as "send after next push".
 
 ## Integrations

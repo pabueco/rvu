@@ -48,5 +48,6 @@ const headerSpansLanes = computed(() => selection.value.kind === 'pr' && current
         </div>
       </div>
     </UDashboardGroup>
+    <CommandBar />
   </div>
 </template>

@@ -17,7 +17,13 @@ export default defineNuxtConfig({
     clientBundle: {
       scan: true,
       // The scan doesn't read `.ts` files, so icons named only there go here.
-      icons: ['lucide:clipboard-check'],
+      icons: [
+        'lucide:clipboard-check',
+        'lucide:git-pull-request-draft',
+        'lucide:git-pull-request',
+        'lucide:git-merge',
+        'lucide:git-pull-request-closed',
+      ],
     },
   },
   alias: {

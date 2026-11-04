@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { shortAgo } from '@core/domain/preview'
 import {
-  checksBreakdown, checksLabel, PR_STATE_LABELS, prState, REVIEW_STATUS_LABELS, reviewStatus, type PrState, type ReviewStatus,
+  checksBreakdown, checksLabel, PR_STATE_LABELS, prState, REVIEW_STATUS_LABELS, reviewStatus, type ReviewStatus,
 } from '@core/domain/prStatus'
 import type { CheckSummary } from '@core/domain/types'
+import { PR_STATE_BADGES } from '~/prStateBadges'
 import { shortcutHint, shortcutKeys, type ShortcutId } from '~/shortcuts'
 
 type BadgeColor = 'primary' | 'secondary' | 'success' | 'info' | 'warning' | 'caution' | 'error' | 'neutral'
@@ -15,13 +16,6 @@ const now = ref(Date.now())
 let timer: ReturnType<typeof setInterval>
 onMounted(() => { timer = setInterval(() => { now.value = Date.now() }, 60_000) })
 onUnmounted(() => clearInterval(timer))
-
-const STATE_BADGES: Record<PrState, { icon: string, color: BadgeColor }> = {
-  draft: { icon: 'i-lucide-git-pull-request-draft', color: 'neutral' },
-  open: { icon: 'i-lucide-git-pull-request', color: 'success' },
-  merged: { icon: 'i-lucide-git-merge', color: 'secondary' },
-  closed: { icon: 'i-lucide-git-pull-request-closed', color: 'error' },
-}
 
 const REVIEW_BADGES: Record<ReviewStatus, { icon: string, color: BadgeColor }> = {
   approved: { icon: 'i-lucide-check', color: 'success' },
@@ -152,7 +146,13 @@ const actionsMenu = computed(() => {
 
     <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
       <span class="flex flex-wrap items-center gap-1.5">
-        <UBadge size="sm" variant="subtle" v-bind="STATE_BADGES[state]" :label="PR_STATE_LABELS[state]" />
+        <UBadge
+          size="sm"
+          variant="subtle"
+          :icon="PR_STATE_BADGES[state].icon"
+          :color="PR_STATE_BADGES[state].color"
+          :label="PR_STATE_LABELS[state]"
+        />
         <UBadge
           v-if="review"
           size="sm"

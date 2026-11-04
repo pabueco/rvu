@@ -6,7 +6,7 @@ export type ShortcutId =
   | 'reply' | 'resolve' | 'markDone'
   | 'openPr' | 'openThread' | 'openOnGitHub' | 'openInEditor'
   | 'copyBranch' | 'copyCheckout' | 'copyPrLink' | 'copyGitHubLink' | 'copyTitle'
-  | 'showShortcuts' | 'openSettings' | 'reload'
+  | 'commandBar' | 'showShortcuts' | 'openSettings' | 'reload'
 
 export type ShortcutKeys = string | string[]
 
@@ -48,9 +48,18 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'copyGitHubLink', keys: ['C', 'G'], label: 'Copy link to GitHub', group: 'Copy' },
   { id: 'copyTitle', keys: ['C', 'T'], label: 'Copy title', group: 'Copy' },
 
+  { id: 'commandBar', keys: 'Mod+K', label: 'Open the command bar', group: 'App' },
   { id: 'showShortcuts', keys: '?', label: 'Show keyboard shortcuts', group: 'App' },
   { id: 'openSettings', keys: 'Mod+,', label: 'Open settings', group: 'App' },
   { id: 'reload', keys: 'Mod+R', label: 'Reload', group: 'App' },
+]
+
+/** What the command bar offers at any time. Keys like `j` only make sense as keys. */
+export const APP_COMMANDS: ShortcutId[] = ['goInbox', 'goWaiting', 'goDrafts', 'reload', 'openSettings', 'showShortcuts']
+
+/** What it offers with a PR open. */
+export const PR_COMMANDS: ShortcutId[] = [
+  'goMainThread', 'openPr', 'openOnGitHub', 'copyBranch', 'copyCheckout', 'copyPrLink', 'copyGitHubLink', 'copyTitle',
 ]
 
 /** Handled by the editor itself, and listed so the reference is complete. */

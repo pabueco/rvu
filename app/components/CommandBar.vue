@@ -1,0 +1,93 @@
+<script setup lang="ts">
+import { capitalize } from 'vue'
+import { prState } from '@core/domain/prStatus'
+import { commandBarPrs, githubFallback, searchCommandBar, type CommandBarPerson, type CommandBarPr } from '@core/views/commandBar'
+import { openExternal } from '~/platform/tauri'
+import { PR_STATE_BADGES } from '~/prStateBadges'
+import { APP_COMMANDS, PR_COMMANDS, SHORTCUTS, type ShortcutId } from '~/shortcuts'
+
+const { commandBarOpen: open } = useAppDialogs()
+const { snapshots, viewer, repos, currentPr, select, titleParser } = useWorkspace()
+const actions = useShortcutActions()
+
+const term = ref('')
+
+// Only the palette reads these, so nothing is worked out while it's closed.
+const entries = computed(() => viewer.value ? commandBarPrs(snapshots.value.values(), viewer.value) : [])
+const results = computed(() => searchCommandBar(entries.value, term.value))
+
+/** Closes first, so what the item opens isn't behind this. */
+function run(action: () => void) {
+  open.value = false
+  action()
+}
+
+function prItem({ pr }: CommandBarPr) {
+  const badge = PR_STATE_BADGES[prState(pr)]
+  const title = titleParser.value(pr.title)
+  return {
+    label: title.type ? capitalize(title.description) : title.description,
+    // On its own line, since a long title would cut it off.
+    description: [`#${pr.number}`, pr.repo, pr.author?.login].filter(Boolean).join(' · '),
+    icon: badge.icon,
+    ui: { itemLeadingIcon: badge.text },
+    onSelect: () => run(() => select({ kind: 'pr', prKey: pr.key })),
+  }
+}
+
+const personItem = (person: CommandBarPerson) => ({
+  label: person.login,
+  suffix: `${person.openCount} open`,
+  icon: 'i-lucide-user',
+  placeholder: `Search ${person.login}’s PRs…`,
+  children: person.prs.map(prItem),
+})
+
+function commandItem(id: ShortcutId) {
+  const { label, keys } = SHORTCUTS.find(shortcut => shortcut.id === id)!
+  return { label, keys, slot: 'command' as const, onSelect: () => run(actions[id]) }
+}
+
+const fallback = computed(() => {
+  const { people, involved, other, closed } = results.value
+  if (!term.value.trim() || people.length || involved.length || other.length || closed.length) return []
+  const { label, url } = githubFallback(term.value, repos.value)
+  return [{ label, icon: 'i-lucide-external-link', onSelect: () => run(() => void openExternal(url)) }]
+})
+
+// The PR groups are already searched, and only the commands use the palette's own filter.
+const groups = computed(() => [
+  { id: 'people', label: 'People', ignoreFilter: true, items: results.value.people.map(personItem) },
+  { id: 'yours', label: 'Yours', ignoreFilter: true, items: results.value.involved.map(prItem) },
+  { id: 'other', label: 'Other open', ignoreFilter: true, items: results.value.other.map(prItem) },
+  { id: 'closed', label: 'Recently closed', ignoreFilter: true, items: results.value.closed.map(prItem) },
+  { id: 'pr-commands', label: 'Current PR', items: currentPr.value ? PR_COMMANDS.map(commandItem) : [] },
+  { id: 'app-commands', label: 'App', items: APP_COMMANDS.map(commandItem) },
+  // Last, so Enter runs a matching command rather than leaving for the browser.
+  { id: 'github', label: 'GitHub', ignoreFilter: true, items: fallback.value },
+])
+</script>
+
+<template>
+  <UModal
+    v-model:open="open"
+    title="Command bar"
+    description="Search pull requests and people, or run a command."
+    @after:leave="term = ''"
+  >
+    <template #content>
+      <UCommandPalette
+        v-model:search-term="term"
+        :groups="groups"
+        :fuse="{ resultLimit: 200 }"
+        preserve-group-order
+        placeholder="Search PRs, people, commands…"
+        class="h-96"
+      >
+        <template #command-trailing="{ item }">
+          <ShortcutKeys :keys="item.keys" class="ms-auto shrink-0" />
+        </template>
+      </UCommandPalette>
+    </template>
+  </UModal>
+</template>
