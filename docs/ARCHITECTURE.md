@@ -151,6 +151,7 @@ Prompts are derived. `pendingAfterPush` compares each queued draft's saved head 
 ## Decisions
 
 - **Stacks** are one collapsible group per role they have PRs in, listing that role's PRs flat, top of the stack first. Side branches get one small indent. Names and positions still come from the whole stack, and each role's part collapses on its own. `stackTitle(stack)` gives the placeholder "Stack #2", which shows until a generated name exists and whenever the provider is off.
+- **Reload** (`Cmd+R`, File > Reload) fetches now, past every interval, plus the open PR outright, since reactions and edits move nothing a poll would notice. It leaves the page alone, so an open editor keeps its state.
 - **Marking a thread unread** stores `MARKED_UNREAD` in `read_marker` rather than removing the row. Without a row, threads older than adding the repo count as read, and threads with only the viewer's messages are never unread, so marking them would do nothing. It stays until the thread is opened or marked read, including when the thread is open at the time.
 - **Markdown** is rendered by GitHub, so mentions, suggestions, permalinks and alerts match it, and only styled here. `github-markdown-css` stays, with its color variables pointed at the app's theme, because its own palette is tinted blue. Syntax highlighting and alerts keep GitHub's colors.
 - **Non-resolvable threads:** a reply to a review summary posts to the main conversation with a quote, and a local `sent_link` moves it to Waiting. `e` on a thread that can't be resolved offers "mark done".

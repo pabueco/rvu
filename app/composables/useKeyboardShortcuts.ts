@@ -4,7 +4,7 @@ import { SHORTCUTS, type ShortcutId } from '~/shortcuts'
 
 /** The global shortcuts. They're off while typing, and `Esc` leaves the editor. */
 export function useKeyboardShortcuts() {
-  const { selectedThread, currentPr, threads, setResolved, markDone, clearOverride, select, openThread } = useWorkspace()
+  const { selectedThread, currentPr, threads, setResolved, markDone, clearOverride, select, openThread, reload } = useWorkspace()
   const navigation = useThreadNavigation()
   const actions = usePrActions()
   const { settingsOpen, shortcutsOpen } = useAppDialogs()
@@ -66,6 +66,7 @@ export function useKeyboardShortcuts() {
     copyTitle: () => void actions.copyTitle(),
     showShortcuts: () => { shortcutsOpen.value = true },
     openSettings: () => { settingsOpen.value = true },
+    reload: () => void reload(),
   }
 
   useHotkeys(SHORTCUTS.map(shortcut => ({

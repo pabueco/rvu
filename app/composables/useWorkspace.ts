@@ -141,9 +141,9 @@ async function refreshLocalBranches(repo: string, force = false) {
   }
 }
 
-async function syncRepo(repo: string) {
+async function syncRepo(repo: string, force = false) {
   if (!repos.value.includes(repo)) return
-  void refreshLocalBranches(repo)
+  void refreshLocalBranches(repo, force)
   const state = stateOf(repo)
   state.syncing = true
   let error: unknown = null
@@ -168,6 +168,32 @@ async function syncRepo(repo: string) {
     state.syncing = false
   }
   schedule(repo, error)
+}
+
+const reloading = ref(false)
+
+/**
+ * Everything now, rather than when its interval comes up. Fetches data and leaves the
+ * page alone, so an open editor keeps its state. The open PR is read outright, since
+ * reactions and edits move nothing a poll would notice.
+ */
+async function reload() {
+  if (reloading.value) return
+  reloading.value = true
+  const open = currentPr.value?.key
+  try {
+    await Promise.all([
+      open ? engine.refresh(open).catch(() => {}) : null,
+      ...repos.value.map(async (repo) => {
+        engine.expireSweeps(repo)
+        await syncRepo(repo, true)
+        await engine.sweepSignals(repo).catch(() => {})
+      }),
+    ])
+  }
+  finally {
+    reloading.value = false
+  }
 }
 
 function onFocusChange(isFocused: boolean) {
@@ -633,6 +659,8 @@ export function useWorkspace() {
     savedStackNames,
     stackNamesEnabled,
     start,
+    reload,
+    reloading,
     addRepo,
     removeRepo,
     select,

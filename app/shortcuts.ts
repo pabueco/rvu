@@ -6,7 +6,7 @@ export type ShortcutId =
   | 'reply' | 'resolve' | 'markDone'
   | 'openPr' | 'openThread' | 'openOnGitHub' | 'openInEditor'
   | 'copyBranch' | 'copyCheckout' | 'copyPrLink' | 'copyGitHubLink' | 'copyTitle'
-  | 'showShortcuts' | 'openSettings'
+  | 'showShortcuts' | 'openSettings' | 'reload'
 
 export type ShortcutKeys = string | string[]
 
@@ -50,6 +50,7 @@ export const SHORTCUTS: Shortcut[] = [
 
   { id: 'showShortcuts', keys: '?', label: 'Show keyboard shortcuts', group: 'App' },
   { id: 'openSettings', keys: 'Mod+,', label: 'Open settings', group: 'App' },
+  { id: 'reload', keys: 'Mod+R', label: 'Reload', group: 'App' },
 ]
 
 /** Handled by the editor itself, and listed so the reference is complete. */

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { listen } from '@tauri-apps/api/event'
 
-const { sidebar, repos, selection, select, folderCounts } = useWorkspace()
+const { sidebar, repos, selection, select, folderCounts, reload } = useWorkspace()
 const { drafts } = useDrafts()
 const counts = computed(() => ({
   ...folderCounts.value,
@@ -17,11 +17,14 @@ const folders = [
 const { settingsOpen, helpOpen, shortcutsOpen } = useAppDialogs()
 const addRepoOpen = ref(false)
 
-let stopListening: (() => void) | undefined
+let stopListening: (() => void)[] = []
 onMounted(async () => {
-  stopListening = await listen('menu-add-repo', () => { addRepoOpen.value = true })
+  stopListening = await Promise.all([
+    listen('menu-add-repo', () => { addRepoOpen.value = true }),
+    listen('menu-reload', () => void reload()),
+  ])
 })
-onUnmounted(() => stopListening?.())
+onUnmounted(() => stopListening.forEach(stop => stop()))
 
 const isCurrent = (id: string) => selection.value.kind === 'folder' && selection.value.id === id
 </script>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const { repos, syncStates } = useWorkspace()
+const { repos, syncStates, reloading } = useWorkspace()
 
 const now = ref(Date.now())
 let timer: ReturnType<typeof setInterval>
@@ -9,6 +9,7 @@ onUnmounted(() => clearInterval(timer))
 const text = computed(() => {
   const states = repos.value.map(r => syncStates.value[r]).filter(s => s !== undefined)
   if (!states.length) return null
+  if (reloading.value) return 'Reloading…'
   if (states.some(s => s.offline)) return 'Offline, showing saved data'
   const failed = states.find(s => s.error)
   if (failed) return `Sync problem: ${failed.error}`

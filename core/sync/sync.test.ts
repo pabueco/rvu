@@ -475,6 +475,22 @@ describe('SyncEngine', () => {
       expect(host.sweepCalls).toEqual([['n1']])
     })
 
+    it('runs at once after being expired', async () => {
+      const { host, engine } = setup(1)
+      host.detail = () => ({ threads: [code('T1')] })
+      host.pulls = [pr(1)]
+      await engine.sync('o/r')
+      host.sweepCalls = []
+      await engine.sync('o/r')
+      expect(host.sweepCalls).toEqual([])
+
+      const involvedBefore = host.involvedCalls
+      engine.expireSweeps('o/r')
+      await engine.sync('o/r')
+      expect(host.sweepCalls).toEqual([['n1']])
+      expect(host.involvedCalls).toBe(involvedBefore + 1)
+    })
+
     it('skips PRs with no code threads and costs nothing without any', async () => {
       const { host, engine } = setup(1)
       host.pulls = [pr(1)]
@@ -782,6 +798,19 @@ describe('sweepSignals', () => {
 
     host.manySignalsError = null
     clock.now = 1 + 5 * 60_000
+    await engine.sweepSignals('o/r')
+    expect(host.manySignalsCalls).toHaveLength(2)
+  })
+
+  it('runs at once after being expired', async () => {
+    const { host, engine } = setup(1)
+    host.pulls = [pr(1)]
+    await engine.sync('o/r')
+    await engine.sweepSignals('o/r')
+    await engine.sweepSignals('o/r')
+    expect(host.manySignalsCalls).toHaveLength(1)
+
+    engine.expireSweeps('o/r')
     await engine.sweepSignals('o/r')
     expect(host.manySignalsCalls).toHaveLength(2)
   })

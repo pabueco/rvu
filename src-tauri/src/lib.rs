@@ -87,6 +87,7 @@ async fn db_batch(db: State<'_, Db>, statements: Vec<Statement>) -> Result<(), S
 }
 
 const ADD_REPO_MENU_ID: &str = "add-repo";
+const RELOAD_MENU_ID: &str = "reload";
 
 /// The platform's standard menu, plus our own items in File.
 fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
@@ -98,28 +99,31 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         true,
         Some("CmdOrCtrl+N"),
     )?;
+    let reload = MenuItem::with_id(app, RELOAD_MENU_ID, "Reload", true, Some("CmdOrCtrl+R"))?;
 
     let file = menu.items()?.into_iter().find_map(|item| {
         let submenu = item.as_submenu()?.clone();
         (submenu.text().ok()? == "File").then_some(submenu)
     });
     match file {
-        Some(file) => file.prepend(&add_repo)?,
-        None => menu.insert(&Submenu::with_items(app, "File", true, &[&add_repo])?, 1)?,
+        Some(file) => file.prepend_items(&[&add_repo, &reload])?,
+        None => menu.insert(&Submenu::with_items(app, "File", true, &[&add_repo, &reload])?, 1)?,
     }
     Ok(menu)
 }
 
 /// Menu items still work while the window is hidden, so they bring it back.
 fn on_menu(app: &AppHandle, id: &str) {
-    if id != ADD_REPO_MENU_ID {
-        return;
-    }
+    let event = match id {
+        ADD_REPO_MENU_ID => "menu-add-repo",
+        RELOAD_MENU_ID => "menu-reload",
+        _ => return,
+    };
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.show();
         let _ = window.set_focus();
     }
-    let _ = app.emit("menu-add-repo", ());
+    let _ = app.emit(event, ());
 }
 
 #[cfg(debug_assertions)]

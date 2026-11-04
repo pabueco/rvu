@@ -139,6 +139,13 @@ export class SyncEngine {
     this.options.onChange?.([patched])
   }
 
+  /** For when the viewer asks: whatever waits for an interval runs next time it's called. */
+  expireSweeps(repo: string) {
+    this.lastSweepAt.delete(repo)
+    this.lastSignalsSweepAt.delete(repo)
+    this.lastInvolvedAt.delete(repo)
+  }
+
   /**
    * Keeps review decisions and checks current for the PRs the viewer has a part in.
    * Separate from `sync`, because reading every check takes seconds, which shouldn't
