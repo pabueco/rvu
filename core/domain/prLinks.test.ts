@@ -24,26 +24,38 @@ describe('prWebUrl', () => {
 })
 
 describe('messageWebUrl', () => {
-  const pr = { repo: 'o/r', number: 7, title: 'fix: a thing', url: 'https://github.com/o/r/pull/7' }
-  const graphite = 'https://app.graphite.com/github/pr/o/r/7'
-  const permalink = 'https://github.com/o/r/pull/7#issuecomment-1'
+  const pr = {
+    repo: 'acme/site',
+    number: 4315,
+    title: 'fix(app): keep hover popover open while using a nested dropdown menu',
+    url: 'https://github.com/acme/site/pull/4315',
+  }
+  const graphite = 'https://app.graphite.com/github/pr/acme/site/4315'
+  const page = `${graphite}/fix(app)-keep-hover-popover-open-while-using-a-nested-dropdown-menu`
+  const permalink = `${pr.url}#issuecomment-1`
 
   it('is the message’s own link on GitHub', () => {
-    expect(messageWebUrl({ id: 'IC1', kind: 'comment', url: permalink }, pr, 'github')).toBe(permalink)
+    expect(messageWebUrl({ url: permalink, remote: { kind: 'issue_comment', id: 'IC_1' } }, pr, 'github')).toBe(permalink)
   })
 
   it('falls back to the PR on GitHub without one', () => {
-    expect(messageWebUrl({ id: 'IC1', kind: 'comment' }, pr, 'github')).toBe(pr.url)
+    expect(messageWebUrl({}, pr, 'github')).toBe(pr.url)
   })
 
-  it('anchors any comment on Graphite', () => {
-    expect(messageWebUrl({ id: 'IC1', kind: 'comment', url: permalink }, pr, 'graphite')).toBe(`${graphite}/fix-a-thing#comment-IC1`)
-    expect(messageWebUrl({ id: 'PRRC1', kind: 'comment', url: permalink }, pr, 'graphite')).toBe(`${graphite}/fix-a-thing#comment-PRRC1`)
+  it.each([
+    ['issue_comment', 'IC_kwDOAcMeSt8AAAABiyTsCg', 'discussion'],
+    ['review', 'PRR_kwDOAcMeSt8AAAABV8dWfA', 'review'],
+    ['review_comment', 'PRRC_kwDOAcMeSt8AAAABCbXpPA', 'comment'],
+  ] as const)('anchors a %s the way Graphite does', (kind, id, anchor) => {
+    expect(messageWebUrl({ url: permalink, remote: { kind, id } }, pr, 'graphite')).toBe(`${page}#${anchor}-${id}`)
   })
 
-  it('opens the PR on Graphite for what isn’t a comment', () => {
-    expect(messageWebUrl({ id: 'x', kind: 'description', url: pr.url }, pr, 'graphite')).toBe(graphite)
-    expect(messageWebUrl({ id: 'R1', kind: 'review', url: 'u' }, pr, 'graphite')).toBe(graphite)
+  it('opens the PR on Graphite for a description', () => {
+    expect(messageWebUrl({ url: pr.url, remote: { kind: 'pull', id: 'PR_1' } }, pr, 'graphite')).toBe(graphite)
+  })
+
+  it('opens the PR on Graphite for what has no remote', () => {
+    expect(messageWebUrl({ url: pr.url }, pr, 'graphite')).toBe(graphite)
   })
 })
 
@@ -57,28 +69,34 @@ describe('threadWebUrl', () => {
   const github = 'https://github.com/acme/site/pull/4272#discussion_r1'
 
   it('links a code thread to its comment on Graphite', () => {
-    expect(threadWebUrl({ thread: { kind: 'code', url: github }, pr, commentId, provider: 'graphite' })).toBe(
+    expect(threadWebUrl({ thread: { kind: 'code', url: github, remoteId: 'T1' }, pr, commentId, provider: 'graphite' })).toBe(
       'https://app.graphite.com/github/pr/acme/site/4272/feat(ui-forms)-improve-field-validation-message#comment-PRRC_kwDOAcMeSt8AAAABCbXpPA',
     )
   })
 
   it('keeps the thread\'s own link without Graphite', () => {
-    expect(threadWebUrl({ thread: { kind: 'code', url: github }, pr, commentId, provider: 'github' })).toBe(github)
+    expect(threadWebUrl({ thread: { kind: 'code', url: github, remoteId: 'T1' }, pr, commentId, provider: 'github' })).toBe(github)
   })
 
-  it.each(['main', 'review_summary', 'review_request'] as const)('opens the PR on Graphite for a %s thread', (kind) => {
-    expect(threadWebUrl({ thread: { kind, url: github }, pr, provider: 'graphite' }))
+  it('links a review thread to its review on Graphite', () => {
+    expect(threadWebUrl({ thread: { kind: 'review_summary', url: github, remoteId: 'PRR_1' }, pr, provider: 'graphite' })).toBe(
+      'https://app.graphite.com/github/pr/acme/site/4272/feat(ui-forms)-improve-field-validation-message#review-PRR_1',
+    )
+  })
+
+  it.each(['main', 'review_request'] as const)('opens the PR on Graphite for a %s thread', (kind) => {
+    expect(threadWebUrl({ thread: { kind, url: github, remoteId: 'PR_1' }, pr, provider: 'graphite' }))
       .toBe('https://app.graphite.com/github/pr/acme/site/4272')
   })
 
   it('falls back to the PR for a code thread without a known comment', () => {
-    expect(threadWebUrl({ thread: { kind: 'code', url: github }, pr, provider: 'graphite' }))
+    expect(threadWebUrl({ thread: { kind: 'code', url: github, remoteId: 'T1' }, pr, provider: 'graphite' }))
       .toBe('https://app.graphite.com/github/pr/acme/site/4272')
   })
 
   it('leaves nothing in the slug that could break out of the path', () => {
     const url = threadWebUrl({
-      thread: { kind: 'code', url: github },
+      thread: { kind: 'code', url: github, remoteId: 'T1' },
       pr: { ...pr, title: 'fix: a/b?c=d#e & "f" ' },
       commentId,
       provider: 'graphite',

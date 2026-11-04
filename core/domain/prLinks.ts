@@ -1,4 +1,4 @@
-import type { ConvEvent, PullRequest, PullSnapshot, ThreadRecord } from './types'
+import type { ConvEvent, MessageRemote, PullRequest, PullSnapshot, ThreadRecord } from './types'
 
 const GRAPHITE_PRS = 'https://app.graphite.com/github/pr'
 
@@ -25,31 +25,40 @@ export function prWebUrl(pr: Pick<PullRequest, 'repo' | 'number' | 'url'>, provi
 const graphiteSlug = (title: string) => title.replace(/[^\w()-]+/g, '-').replace(/^-+|-+$/g, '')
 
 export interface ThreadLink {
-  thread: Pick<ThreadRecord, 'kind' | 'url'>
+  thread: Pick<ThreadRecord, 'kind' | 'url' | 'remoteId'>
   pr: Pick<PullRequest, 'repo' | 'number' | 'title'>
   /** The thread's first comment, which is what a code thread links to. */
   commentId?: string
   provider: Provider
 }
 
-const graphiteCommentUrl = (pr: ThreadLink['pr'], commentId: string) =>
-  `${graphitePrUrl(pr)}/${graphiteSlug(pr.title)}#comment-${commentId}`
-
-/** Only code threads have their own place on Graphite. The rest open the PR there. */
-export function threadWebUrl({ thread, pr, commentId, provider }: ThreadLink): string {
-  if (provider !== 'graphite') return thread.url
-  if (thread.kind !== 'code' || !commentId) return graphitePrUrl(pr)
-  return graphiteCommentUrl(pr, commentId)
+/** Graphite has its own anchor for each kind of message. A description is just the PR. */
+const GRAPHITE_ANCHORS: Partial<Record<MessageRemote['kind'], string>> = {
+  review_comment: 'comment',
+  issue_comment: 'discussion',
+  review: 'review',
 }
 
-/** Comments have their own place on Graphite, wherever they are. The rest open the PR there. */
+function graphiteMessageUrl(pr: ThreadLink['pr'], kind: MessageRemote['kind'], id: string): string {
+  const anchor = GRAPHITE_ANCHORS[kind]
+  return anchor ? `${graphitePrUrl(pr)}/${graphiteSlug(pr.title)}#${anchor}-${id}` : graphitePrUrl(pr)
+}
+
+/** Code threads and reviews have their own place on Graphite. The rest open the PR there. */
+export function threadWebUrl({ thread, pr, commentId, provider }: ThreadLink): string {
+  if (provider !== 'graphite') return thread.url
+  if (thread.kind === 'code' && commentId) return graphiteMessageUrl(pr, 'review_comment', commentId)
+  if (thread.kind === 'review_summary' && thread.remoteId) return graphiteMessageUrl(pr, 'review', thread.remoteId)
+  return graphitePrUrl(pr)
+}
+
 export function messageWebUrl(
-  event: Pick<ConvEvent, 'id' | 'kind' | 'url'>,
+  event: Pick<ConvEvent, 'url'> & { remote?: Pick<MessageRemote, 'kind' | 'id'> },
   pr: ThreadLink['pr'] & Pick<PullRequest, 'url'>,
   provider: Provider,
 ): string {
   if (provider !== 'graphite') return event.url ?? pr.url
-  return event.kind === 'comment' ? graphiteCommentUrl(pr, event.id) : graphitePrUrl(pr)
+  return event.remote ? graphiteMessageUrl(pr, event.remote.kind, event.remote.id) : graphitePrUrl(pr)
 }
 
 export function firstCommentId({ events }: Pick<PullSnapshot, 'events'>, threadKey: string): string | undefined {
