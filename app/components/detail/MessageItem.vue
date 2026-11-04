@@ -83,7 +83,9 @@ async function saveEdit() {
       </p>
       <div class="flex justify-end gap-2">
         <UButton label="Cancel" size="sm" variant="ghost" color="neutral" :disabled="saving" @click="editing = false" />
-        <UButton label="Save" size="sm" title="Save (⌘↵)" :loading="saving" :disabled="!editText.trim() || uploading" @click="saveEdit" />
+        <AppTooltip shortcut="send" text="Save">
+          <UButton label="Save" size="sm" :loading="saving" :disabled="!editText.trim() || uploading" @click="saveEdit" />
+        </AppTooltip>
       </div>
     </div>
     <template v-else>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SHORTCUTS, shortcutHint, type ShortcutKeys } from './shortcuts'
+import { EDITOR_SHORTCUTS, findShortcut, SHORTCUTS, type ShortcutKeys } from './shortcuts'
 
 const steps = (keys: unknown) => keys as ShortcutKeys
 
@@ -7,7 +7,7 @@ describe('SHORTCUTS', () => {
   it('has no duplicates', () => {
     const keys = SHORTCUTS.map(s => JSON.stringify(s.keys))
     expect(new Set(keys).size).toBe(keys.length)
-    const ids = SHORTCUTS.map(s => s.id)
+    const ids = [...SHORTCUTS, ...EDITOR_SHORTCUTS].map(s => s.id)
     expect(new Set(ids).size).toBe(ids.length)
   })
 
@@ -18,9 +18,9 @@ describe('SHORTCUTS', () => {
   })
 })
 
-describe('shortcutHint', () => {
-  it('spells out sequences and single keys', () => {
-    expect(shortcutHint('copyBranch')).toBe('c then b')
-    expect(shortcutHint('reply')).toBe('r')
+describe('findShortcut', () => {
+  it('finds global and editor shortcuts', () => {
+    expect(findShortcut('copyBranch')).toEqual({ label: 'Copy branch name', keys: ['C', 'B'] })
+    expect(findShortcut('send')).toEqual({ label: 'Send', keys: 'Mod+Enter' })
   })
 })

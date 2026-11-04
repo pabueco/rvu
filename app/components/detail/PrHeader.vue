@@ -5,7 +5,7 @@ import {
 } from '@core/domain/prStatus'
 import type { CheckSummary } from '@core/domain/types'
 import { PR_STATE_BADGES } from '~/prStateBadges'
-import { shortcutHint, shortcutKeys, type ShortcutId } from '~/shortcuts'
+import { shortcutKeys, type ShortcutId } from '~/shortcuts'
 
 type BadgeColor = 'primary' | 'secondary' | 'success' | 'info' | 'warning' | 'caution' | 'error' | 'neutral'
 
@@ -108,36 +108,39 @@ const actionsMenu = computed(() => {
           {{ parsed?.description }}
         </h2>
       </div>
-      <UButton
-        v-if="inFolder"
-        icon="i-lucide-git-pull-request"
-        size="xs"
-        variant="soft"
-        color="neutral"
-        label="PR view"
-        :title="`Open in PR view (${shortcutHint('goPrView')})`"
-        class="shrink-0"
-        @click="actions.openPrView"
-      />
-      <UButton
-        icon="i-lucide-external-link"
-        size="xs"
-        variant="soft"
-        color="neutral"
-        :label="actions.hostName.value"
-        :title="`Open PR on ${actions.hostName.value} (${shortcutHint('openPr')})`"
-        class="shrink-0"
-        @click="actions.openPr"
-      />
-      <UDropdownMenu :items="actionsMenu" :content="{ align: 'end' }">
+      <AppTooltip v-if="inFolder" shortcut="goPrView" text="Open in PR view">
         <UButton
-          icon="i-lucide-ellipsis"
+          icon="i-lucide-git-pull-request"
           size="xs"
-          variant="ghost"
+          variant="soft"
           color="neutral"
+          label="PR view"
           class="shrink-0"
-          aria-label="PR actions"
+          @click="actions.openPrView"
         />
+      </AppTooltip>
+      <AppTooltip shortcut="openPr" :text="`Open PR on ${actions.hostName.value}`">
+        <UButton
+          icon="i-lucide-external-link"
+          size="xs"
+          variant="soft"
+          color="neutral"
+          :label="actions.hostName.value"
+          class="shrink-0"
+          @click="actions.openPr"
+        />
+      </AppTooltip>
+      <UDropdownMenu :items="actionsMenu" :content="{ align: 'end' }">
+        <AppTooltip text="PR actions">
+          <UButton
+            icon="i-lucide-ellipsis"
+            size="xs"
+            variant="ghost"
+            color="neutral"
+            class="shrink-0"
+            aria-label="PR actions"
+          />
+        </AppTooltip>
         <template #item-trailing="{ item: entry }">
           <ShortcutKeys v-if="entry.shortcut" :keys="shortcutKeys(entry.shortcut)" class="ms-4" />
         </template>
@@ -153,23 +156,23 @@ const actionsMenu = computed(() => {
           :color="PR_STATE_BADGES[state].color"
           :label="PR_STATE_LABELS[state]"
         />
-        <UBadge
-          v-if="review"
-          size="sm"
-          variant="subtle"
-          v-bind="REVIEW_BADGES[review]"
-          :label="REVIEW_STATUS_LABELS[review]"
-          :title="reviewTitle"
-        />
-        <button
-          v-if="checks"
-          type="button"
-          class="inline-flex rounded-md"
-          :title="`${checksBreakdown(checks)}. Open them on GitHub.`"
-          @click="actions.openChecks"
-        >
-          <UBadge size="sm" variant="subtle" v-bind="CHECK_BADGES[checks.state]" :label="checksLabel(checks)" />
-        </button>
+        <AppTooltip v-if="review" :text="reviewTitle">
+          <UBadge
+            size="sm"
+            variant="subtle"
+            v-bind="REVIEW_BADGES[review]"
+            :label="REVIEW_STATUS_LABELS[review]"
+          />
+        </AppTooltip>
+        <AppTooltip v-if="checks" :text="`${checksBreakdown(checks)}. Open them on GitHub.`">
+          <button
+            type="button"
+            class="inline-flex rounded-md"
+            @click="actions.openChecks"
+          >
+            <UBadge size="sm" variant="subtle" v-bind="CHECK_BADGES[checks.state]" :label="checksLabel(checks)" />
+          </button>
+        </AppTooltip>
         <UBadge v-if="conflicting" size="sm" variant="subtle" color="error" icon="i-lucide-triangle-alert" label="Conflicts" />
       </span>
 

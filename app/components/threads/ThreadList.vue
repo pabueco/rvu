@@ -48,15 +48,16 @@ const emptyMessage = computed(() => {
       </h1>
       <span v-if="count" class="text-xs text-dimmed tabular-nums">{{ count }}</span>
       <span class="flex-1" />
-      <UButton
-        :icon="folderView === 'grouped' ? 'i-lucide-list' : 'i-lucide-list-tree'"
-        size="xs"
-        variant="ghost"
-        color="neutral"
-        :aria-label="folderView === 'grouped' ? 'Show as a flat list' : 'Group by stack and PR'"
-        :title="folderView === 'grouped' ? 'Show as a flat list' : 'Group by stack and PR'"
-        @click="toggleFolderView"
-      />
+      <AppTooltip :text="folderView === 'grouped' ? 'Show as a flat list' : 'Group by stack and PR'">
+        <UButton
+          :icon="folderView === 'grouped' ? 'i-lucide-list' : 'i-lucide-list-tree'"
+          size="xs"
+          variant="ghost"
+          color="neutral"
+          :aria-label="folderView === 'grouped' ? 'Show as a flat list' : 'Group by stack and PR'"
+          @click="toggleFolderView"
+        />
+      </AppTooltip>
     </header>
 
     <div class="flex-1 min-h-0 overflow-y-auto p-1.5 space-y-2">

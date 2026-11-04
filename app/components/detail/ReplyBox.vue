@@ -114,24 +114,29 @@ watch(quoteRequest, (request) => {
 
     <div class="flex flex-wrap items-center gap-2">
       <template v-if="canReply">
-        <UButton
-          label="Send now"
-          size="sm"
-          title="Send now (⌘↵)"
-          :loading="busy === 'send'"
-          :disabled="!canSend"
-          @click="send"
-        />
-        <UButton
+        <AppTooltip shortcut="send" text="Send now">
+          <UButton
+            label="Send now"
+            size="sm"
+            :loading="busy === 'send'"
+            :disabled="!canSend"
+            @click="send"
+          />
+        </AppTooltip>
+        <AppTooltip
           v-if="!isQueued"
-          label="Send after push"
-          size="sm"
-          variant="soft"
-          title="Send after the next push (⌘⇧↵). Use {commit} to link the new commit."
-          :loading="busy === 'queue'"
-          :disabled="!canSend"
-          @click="queue"
-        />
+          shortcut="sendAfterPush"
+          text="Send after the next push. Use {commit} to link the new commit."
+        >
+          <UButton
+            label="Send after push"
+            size="sm"
+            variant="soft"
+            :loading="busy === 'queue'"
+            :disabled="!canSend"
+            @click="queue"
+          />
+        </AppTooltip>
         <UCheckbox
           v-if="resolvable"
           :model-value="draft?.resolveOnSend ?? false"
@@ -149,25 +154,26 @@ watch(quoteRequest, (request) => {
         color="neutral"
         @click="discard(key)"
       />
-      <UButton
-        v-if="canToggle"
-        :label="view.thread.isResolved ? 'Unresolve' : 'Resolve'"
-        title="Resolve or unresolve (e)"
-        size="sm"
-        variant="outline"
-        color="neutral"
-        :loading="busy === 'resolve'"
-        @click="toggleResolved"
-      />
-      <UButton
-        :label="view.overridden ? 'Undo done' : 'Mark done'"
-        title="Mark done (d)"
-        size="sm"
-        variant="ghost"
-        color="neutral"
-        :loading="busy === 'done'"
-        @click="toggleDone"
-      />
+      <AppTooltip v-if="canToggle" shortcut="resolve">
+        <UButton
+          :label="view.thread.isResolved ? 'Unresolve' : 'Resolve'"
+          size="sm"
+          variant="outline"
+          color="neutral"
+          :loading="busy === 'resolve'"
+          @click="toggleResolved"
+        />
+      </AppTooltip>
+      <AppTooltip shortcut="markDone">
+        <UButton
+          :label="view.overridden ? 'Undo done' : 'Mark done'"
+          size="sm"
+          variant="ghost"
+          color="neutral"
+          :loading="busy === 'done'"
+          @click="toggleDone"
+        />
+      </AppTooltip>
     </div>
   </footer>
 </template>

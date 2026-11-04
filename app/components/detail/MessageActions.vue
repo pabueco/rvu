@@ -101,46 +101,47 @@ async function confirmDelete() {
 <template>
   <div
     ref="root"
-    class="ms-auto -my-1 flex shrink-0 items-center opacity-0 transition-opacity group-hover/message:opacity-100 focus-within:opacity-100 has-[[data-state=open]]:opacity-100"
+    class="ms-auto -my-1 flex shrink-0 items-center opacity-0 transition-opacity group-hover/message:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100"
   >
     <UPopover v-if="event.remote?.can.react" v-model:open="pickerOpen" :content="{ align: 'end' }">
-      <UButton
-        icon="i-lucide-smile-plus"
-        size="xs"
-        variant="ghost"
-        color="neutral"
-        :aria-label="`React to this ${noun}`"
-        title="React"
-      />
+      <AppTooltip text="React">
+        <UButton
+          icon="i-lucide-smile-plus"
+          size="xs"
+          variant="ghost"
+          color="neutral"
+          :aria-label="`React to this ${noun}`"
+        />
+      </AppTooltip>
       <template #content>
         <div class="flex gap-0.5 p-1">
-          <button
-            v-for="reaction in REACTIONS"
-            :key="reaction.content"
-            type="button"
-            class="size-8 rounded-md text-base transition-colors hover:bg-elevated"
-            :class="{ 'bg-primary/10 ring-1 ring-primary/60': reacted(reaction.content) }"
-            :title="reaction.label"
-            :aria-label="reaction.label"
-            :aria-pressed="reacted(reaction.content)"
-            @click="pick(reaction.content)"
-          >
-            {{ reaction.emoji }}
-          </button>
+          <AppTooltip v-for="reaction in REACTIONS" :key="reaction.content" :text="reaction.label">
+            <button
+              type="button"
+              class="size-8 rounded-md text-base transition-colors hover:bg-elevated"
+              :class="{ 'bg-primary/10 ring-1 ring-primary/60': reacted(reaction.content) }"
+              :aria-label="reaction.label"
+              :aria-pressed="reacted(reaction.content)"
+              @click="pick(reaction.content)"
+            >
+              {{ reaction.emoji }}
+            </button>
+          </AppTooltip>
         </div>
       </template>
     </UPopover>
 
     <UDropdownMenu :items="menu" :content="{ align: 'end', onCloseAutoFocus: onMenuClosed }">
-      <UButton
-        icon="i-lucide-ellipsis"
-        size="xs"
-        variant="ghost"
-        color="neutral"
-        :aria-label="`Actions for this ${noun}`"
-        title="More actions"
-        @pointerdown.capture="rememberSelection"
-      />
+      <AppTooltip text="More actions">
+        <UButton
+          icon="i-lucide-ellipsis"
+          size="xs"
+          variant="ghost"
+          color="neutral"
+          :aria-label="`Actions for this ${noun}`"
+          @pointerdown.capture="rememberSelection"
+        />
+      </AppTooltip>
     </UDropdownMenu>
 
     <UModal

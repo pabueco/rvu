@@ -12,9 +12,9 @@ const meta = computed(() => [props.item.title.type, props.item.title.scope].filt
 <template>
   <button
     type="button"
-    class="relative w-full flex gap-1.5 rounded px-1.5 text-left text-[13px] leading-tight hover:bg-elevated"
+    class="relative w-full flex gap-1.5 rounded px-1.5 text-left text-[13px] leading-tight"
     :class="[
-      selected ? 'bg-accented text-highlighted' : 'text-default',
+      selected ? 'bg-accented text-highlighted' : 'text-default hover:bg-elevated',
       compact ? 'items-center py-1' : 'items-start py-1.5',
     ]"
     :style="{ marginLeft: `${item.branchDepth * 10}px`, width: `calc(100% - ${item.branchDepth * 10}px)` }"

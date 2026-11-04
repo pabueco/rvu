@@ -59,14 +59,16 @@ const menu = computed(() => [[{
         </SidebarCollapseHeader>
       </h2>
       <UDropdownMenu :items="menu">
-        <UButton
-          icon="i-lucide-ellipsis"
-          size="xs"
-          variant="ghost"
-          color="neutral"
-          class="absolute right-5 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 focus:opacity-100"
-          :aria-label="`Options for ${section.repo}`"
-        />
+        <AppTooltip text="Repo options">
+          <UButton
+            icon="i-lucide-ellipsis"
+            size="xs"
+            variant="ghost"
+            color="neutral"
+            class="absolute right-5 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 focus:opacity-100"
+            :aria-label="`Options for ${section.repo}`"
+          />
+        </AppTooltip>
       </UDropdownMenu>
     </div>
 

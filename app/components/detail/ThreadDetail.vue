@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { buildThreadTimeline, inlineCommentsLabel, pushLabel } from '@core/domain/threadTimeline'
 import { shortAgo } from '@core/domain/preview'
-import { shortcutHint } from '~/shortcuts'
 
 const { selectedThread, selection, snapshots, currentPr, prLoad, openedAt, policy } = useWorkspace()
 const actions = usePrActions()
@@ -101,31 +100,34 @@ const emptyMessage = computed(() => {
 
     <template v-else>
       <div class="flex items-center gap-2 px-4 py-1.5 border-b border-default">
-        <StateBadge :state="selectedThread.state" class="shrink-0" :title="selectedThread.reason" />
+        <AppTooltip :text="selectedThread.reason">
+          <StateBadge :state="selectedThread.state" class="shrink-0" />
+        </AppTooltip>
         <p class="flex-1 min-w-0 truncate font-mono text-xs text-muted select-text" :title="location">
           {{ location }}
         </p>
-        <UButton
-          v-if="actions.editorUrl.value"
-          icon="i-lucide-code"
-          size="xs"
-          variant="ghost"
-          color="neutral"
-          label="Open in editor"
-          :title="`Open in editor (${shortcutHint('openInEditor')})`"
-          class="shrink-0"
-          @click="actions.openInEditor"
-        />
-        <UButton
-          icon="i-lucide-external-link"
-          size="xs"
-          variant="ghost"
-          color="neutral"
-          label="Open thread"
-          :title="`Open this thread on ${actions.hostName.value} (${shortcutHint('openThread')})`"
-          class="shrink-0"
-          @click="actions.openThread"
-        />
+        <AppTooltip v-if="actions.editorUrl.value" shortcut="openInEditor" text="Open in editor">
+          <UButton
+            icon="i-lucide-code"
+            size="xs"
+            variant="ghost"
+            color="neutral"
+            label="Open in editor"
+            class="shrink-0"
+            @click="actions.openInEditor"
+          />
+        </AppTooltip>
+        <AppTooltip shortcut="openThread" :text="`Open this thread on ${actions.hostName.value}`">
+          <UButton
+            icon="i-lucide-external-link"
+            size="xs"
+            variant="ghost"
+            color="neutral"
+            label="Open thread"
+            class="shrink-0"
+            @click="actions.openThread"
+          />
+        </AppTooltip>
       </div>
 
       <div

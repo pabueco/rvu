@@ -80,15 +80,16 @@ watch(failedPromptSend, (failed) => {
           class="shrink-0 whitespace-nowrap"
           @update:model-value="setAutoSend($event === true)"
         />
-        <UButton
-          label="Not now"
-          size="xs"
-          variant="ghost"
-          color="neutral"
-          class="shrink-0"
-          title="Ask again after the next push"
-          @click="dismissPrompt(prompt)"
-        />
+        <AppTooltip text="Ask again after the next push">
+          <UButton
+            label="Not now"
+            size="xs"
+            variant="ghost"
+            color="neutral"
+            class="shrink-0"
+            @click="dismissPrompt(prompt)"
+          />
+        </AppTooltip>
         <UButton label="Send" size="xs" class="shrink-0" :loading="sendingPrs[prompt.prKey]" @click="sendPrompt(prompt)" />
       </div>
       <p v-if="prompt.looksLikeRestack" class="mt-1 pl-7 text-xs text-warning">

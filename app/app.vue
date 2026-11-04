@@ -53,7 +53,7 @@ const rejected = computed<GhStatus | null>(() =>
 
 <template>
   <HotkeysProvider :default-options="{ hotkey: { timeout: 1500 } }">
-    <UApp>
+    <UApp :tooltip="{ delayDuration: 400 }">
       <main v-if="error" class="h-full flex items-center justify-center p-8 text-sm text-muted select-text">
         {{ error }}
       </main>

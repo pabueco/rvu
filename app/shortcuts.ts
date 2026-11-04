@@ -62,19 +62,20 @@ export const PR_COMMANDS: ShortcutId[] = [
   'goMainThread', 'openPr', 'openOnGitHub', 'copyBranch', 'copyCheckout', 'copyPrLink', 'copyGitHubLink', 'copyTitle',
 ]
 
+export type EditorShortcutId = 'send' | 'sendAfterPush' | 'leaveEditor'
+
 /** Handled by the editor itself, and listed so the reference is complete. */
-export const EDITOR_SHORTCUTS: { keys: ShortcutKeys, label: string }[] = [
-  { keys: 'Mod+Enter', label: 'Send' },
-  { keys: 'Mod+Shift+Enter', label: 'Send after the next push' },
-  { keys: 'Escape', label: 'Leave the editor' },
+export const EDITOR_SHORTCUTS: { id: EditorShortcutId, keys: ShortcutKeys, label: string }[] = [
+  { id: 'send', keys: 'Mod+Enter', label: 'Send' },
+  { id: 'sendAfterPush', keys: 'Mod+Shift+Enter', label: 'Send after the next push' },
+  { id: 'leaveEditor', keys: 'Escape', label: 'Leave the editor' },
 ]
 
-export function shortcutKeys(id: ShortcutId): ShortcutKeys {
-  return SHORTCUTS.find(s => s.id === id)!.keys as ShortcutKeys
+export function findShortcut(id: ShortcutId | EditorShortcutId): { label: string, keys: ShortcutKeys } {
+  const { label, keys } = [...SHORTCUTS, ...EDITOR_SHORTCUTS].find(s => s.id === id)!
+  return { label, keys: keys as ShortcutKeys }
 }
 
-/** "c then b", for tooltips. */
-export function shortcutHint(id: ShortcutId): string {
-  const keys = shortcutKeys(id)
-  return Array.isArray(keys) ? keys.map(k => k.toLowerCase()).join(' then ') : keys.toLowerCase()
+export function shortcutKeys(id: ShortcutId | EditorShortcutId): ShortcutKeys {
+  return findShortcut(id).keys
 }

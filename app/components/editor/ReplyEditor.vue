@@ -174,16 +174,16 @@ defineExpose({
         @click="showPreview"
       />
       <span class="flex-1" />
-      <UButton
-        v-if="suggestion"
-        icon="i-lucide-file-diff"
-        label="Suggest change"
-        size="xs"
-        variant="ghost"
-        color="neutral"
-        title="Insert a suggestion block with these lines"
-        @click="insertSuggestion"
-      />
+      <AppTooltip v-if="suggestion" text="Insert a suggestion block with these lines">
+        <UButton
+          icon="i-lucide-file-diff"
+          label="Suggest change"
+          size="xs"
+          variant="ghost"
+          color="neutral"
+          @click="insertSuggestion"
+        />
+      </AppTooltip>
     </div>
 
     <!-- Kept mounted, so the cursor and undo history survive a look at the preview. -->
