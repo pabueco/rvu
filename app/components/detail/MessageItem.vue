@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { shortAgo } from '@core/domain/preview'
 import type { ConvEvent } from '@core/domain/types'
-import { sanitizeHtml } from '~/platform/sanitize'
 
 const props = defineProps<{ event: ConvEvent, counted: boolean, now: number }>()
 
@@ -9,7 +8,6 @@ const props = defineProps<{ event: ConvEvent, counted: boolean, now: number }>()
 const open = ref(props.counted)
 watch(() => props.counted, (counted) => { open.value = counted })
 
-const html = computed(() => sanitizeHtml(props.event.bodyHtml ?? ''))
 const absolute = computed(() => new Date(props.event.at).toLocaleString())
 </script>
 
@@ -33,9 +31,8 @@ const absolute = computed(() => new Date(props.event.at).toLocaleString())
         {{ open ? 'Hide' : 'Show' }}
       </button>
     </header>
-    <!-- eslint-disable-next-line vue/no-v-html -- sanitized above -->
-    <div v-if="open && html" class="markdown-body select-text" v-html="html" />
-    <p v-else-if="event.reviewState && !html" class="text-sm text-muted">
+    <MarkdownBody v-if="open && event.bodyHtml" :html="event.bodyHtml" />
+    <p v-else-if="event.reviewState && !event.bodyHtml" class="text-sm text-muted">
       No comment.
     </p>
   </article>

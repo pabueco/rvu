@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { suggestionBlock } from '@core/actions/editing'
 import type { ThreadView } from '@core/domain/threadView'
-import { sanitizeHtml } from '~/platform/sanitize'
 import { copyText, openExternal } from '~/platform/tauri'
 
 const props = defineProps<{ view: ThreadView, modelValue: string }>()
@@ -44,7 +43,7 @@ async function showPreview() {
   const source = text.value
   try {
     const html = await renderPreview(props.view.pr.repo, source)
-    preview.value = { source, html: sanitizeHtml(html) }
+    preview.value = { source, html }
   }
   catch (e) {
     previewError.value = e instanceof Error ? e.message : String(e)
@@ -142,8 +141,7 @@ defineExpose({ focus: () => editor.value?.focus() })
       <p v-else-if="!preview?.html" class="text-xs text-muted">
         Nothing to preview.
       </p>
-      <!-- eslint-disable-next-line vue/no-v-html -- sanitized when rendered -->
-      <div v-else class="markdown-body select-text" v-html="preview.html" />
+      <MarkdownBody v-else :html="preview.html" />
     </div>
 
     <UModal v-model:open="handoffOpen" title="Continue on GitHub" description="CodeComms can’t upload files, because GitHub has no API for comment attachments.">

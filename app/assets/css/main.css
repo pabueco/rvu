@@ -50,6 +50,18 @@ html, body, #__nuxt {
   list-style: none;
 }
 
+/* Outside the `<pre>`, so it stays in the corner when long lines scroll. */
+.markdown-body .code-block {
+  position: relative;
+}
+.markdown-body .code-copy {
+  @apply absolute top-1.5 right-1.5 flex size-6 items-center justify-center rounded border border-default bg-elevated text-muted opacity-0 hover:text-default;
+}
+.markdown-body .code-block:hover .code-copy,
+.markdown-body .code-copy:focus-visible {
+  opacity: 1;
+}
+
 /*
  * Suggested changes and code permalinks arrive as GitHub's own markup, which
  * expects GitHub's own diff styles. These match DiffHunk.vue. Without them, the
