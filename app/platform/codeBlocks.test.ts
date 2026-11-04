@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
-import { addCodeCopyButtons, codeToCopy } from './codeBlocks'
+import { addCodeCopyButtons, codeToCopy, inlineCodeToCopy } from './codeBlocks'
 
 function render(html: string) {
   const root = document.createElement('div')
@@ -55,5 +55,29 @@ describe('codeToCopy', () => {
     const root = document.createElement('div')
     root.innerHTML = '<button class="code-copy">x</button>'
     expect(codeToCopy(root.querySelector('button')!)).toBeNull()
+  })
+})
+
+describe('inlineCodeToCopy', () => {
+  function clickTarget(html: string) {
+    const root = document.createElement('div')
+    root.innerHTML = html
+    return root.querySelector('[data-target]')!
+  }
+
+  it.each([
+    ['inline code', '<p><code data-target>a</code></p>'],
+    ['an element inside inline code', '<p><code><span data-target>a</span></code></p>'],
+  ])('copies the text of %s', (_name, html) => {
+    expect(inlineCodeToCopy(clickTarget(html))).toBe('a')
+  })
+
+  it.each([
+    ['code in a block', '<pre><code data-target>a</code></pre>'],
+    ['code in a link', '<a href="#"><code data-target>a</code></a>'],
+    ['code in a summary', '<details><summary><code data-target>a</code></summary></details>'],
+    ['text outside code', '<p data-target>a <code>b</code></p>'],
+  ])('finds nothing for %s', (_name, html) => {
+    expect(inlineCodeToCopy(clickTarget(html))).toBeNull()
   })
 })

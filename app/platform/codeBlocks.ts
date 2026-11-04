@@ -25,3 +25,9 @@ export function codeToCopy(button: Element): string | null {
   const code = button.closest('.code-block')?.querySelector('pre')?.textContent
   return code ? code.replace(/\n$/, '') : null
 }
+
+/** The inline code a click landed on. Code in a block has its own button, and links and summaries keep their click. */
+export function inlineCodeToCopy(target: Element): string | null {
+  const code = target.closest('code')
+  return code && !code.closest('pre, a, summary') ? code.textContent : null
+}

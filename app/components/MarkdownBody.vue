@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { addCodeCopyButtons, codeToCopy } from '~/platform/codeBlocks'
+import { addCodeCopyButtons, codeToCopy, inlineCodeToCopy } from '~/platform/codeBlocks'
 import { sanitizeHtml } from '~/platform/sanitize'
 
 const props = defineProps<{ html: string }>()
@@ -12,8 +12,11 @@ watch(clean, () => { if (root.value) addCodeCopyButtons(root.value) }, { flush: 
 onMounted(() => { if (root.value) addCodeCopyButtons(root.value) })
 
 function onClick(event: MouseEvent) {
-  const button = (event.target as Element).closest('.code-copy')
-  if (button) void copy(codeToCopy(button), 'code', { showText: false })
+  const target = event.target as Element
+  const button = target.closest('.code-copy')
+  if (button) return void copy(codeToCopy(button), 'code', { showText: false })
+  // Dragging across code to select part of it also ends in a click.
+  if (window.getSelection()?.isCollapsed) void copy(inlineCodeToCopy(target), 'code', { showText: false })
 }
 </script>
 

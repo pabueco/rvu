@@ -89,6 +89,11 @@ html, body, #__nuxt {
   opacity: 1;
 }
 
+/* Click to copy. Matches `inlineCodeToCopy`. */
+.markdown-body code:not(pre code, a code, summary code) {
+  cursor: pointer;
+}
+
 /*
  * Suggested changes and code permalinks arrive as GitHub's own markup, which
  * expects GitHub's own diff styles. These match DiffHunk.vue. Without them, the
