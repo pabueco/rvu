@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { ConvEvent, PullRequest, PullSnapshot, ThreadRecord, Viewer } from '../domain/types'
 import { HostError } from '../sync/interfaces'
 import {
-  fillPlaceholders, holdDraft, newDraft, pendingAfterPush, planSend, queueForPush, reconcileInterrupted, type Draft,
+  draftLocation, fillPlaceholders, holdDraft, newDraft, pendingAfterPush, planSend, queueForPush, reconcileInterrupted, type Draft,
 } from './drafts'
 import { sendDraft, type SendDeps } from './runner'
 
@@ -58,6 +58,18 @@ function snap(p = pr(), threads = [thread()], events: ConvEvent[] = []): PullSna
 }
 
 const draft = (extra: Partial<Draft> = {}): Draft => ({ ...newDraft('T', 'o/r#1', '2026-01-01T00:00:00Z'), body: 'hello', ...extra })
+
+describe('draftLocation', () => {
+  it.each([
+    [thread({ kind: 'main' }), 'main thread'],
+    [thread({ kind: 'review_summary' }), 'review'],
+    [thread({ path: 'src/forms/field.ts' }), 'field.ts'],
+    [thread({ path: null }), 'thread'],
+    [null, 'thread'],
+  ])('names where it goes', (t, expected) => {
+    expect(draftLocation(t)).toBe(expected)
+  })
+})
 
 describe('fillPlaceholders', () => {
   it('replaces every {commit} with a link to the newest commit', () => {

@@ -12,6 +12,8 @@ const SAVE_DELAY_MS = 400
 const drafts = shallowRef(new Map<string, Draft>())
 const autoSend = ref(false)
 const sendingPrs = ref<Record<string, boolean>>({})
+/** A new object each time, so the same count failing twice still counts. */
+const failedPromptSend = ref<{ count: number } | null>(null)
 const dismissing = new Set<string>()
 
 const nowIso = () => new Date().toISOString()
@@ -130,12 +132,17 @@ const prompts = computed<PushPrompt[]>(() => {
 async function sendPrompt(prompt: PushPrompt) {
   if (sendingPrs.value[prompt.prKey]) return
   sendingPrs.value[prompt.prKey] = true
+  let failed = 0
   try {
-    for (const draft of prompt.drafts) await send(draft)
+    for (const draft of prompt.drafts) {
+      if (!await send(draft)) failed++
+    }
   }
   finally {
     delete sendingPrs.value[prompt.prKey]
   }
+  // A failed draft leaves the prompt, which would otherwise look like it was sent.
+  if (failed) failedPromptSend.value = { count: failed }
 }
 
 /** "Not now": they stay queued, for the push after this one. */
@@ -205,6 +212,7 @@ export function useDrafts() {
     prompts,
     autoSend,
     sendingPrs,
+    failedPromptSend,
     updateText,
     flushText,
     replaceInDraft,

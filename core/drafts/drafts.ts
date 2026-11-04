@@ -1,6 +1,6 @@
 import { hasUploadPlaceholder, UPLOAD_PENDING_MESSAGE } from '../actions/attachments'
 import { replyTarget, type ReplyTarget } from '../actions/reply'
-import { canToggleResolved, needsDetail, type PullRequest, type PullSnapshot, type Viewer } from '../domain/types'
+import { canToggleResolved, needsDetail, type PullRequest, type PullSnapshot, type ThreadRecord, type Viewer } from '../domain/types'
 
 export type DraftMode = 'manual' | 'after_push'
 export type DraftStatus = 'held' | 'queued' | 'sending' | 'failed'
@@ -59,6 +59,14 @@ export function queueForPush(draft: Draft, pr: PullRequest, now: string): Draft 
 
 export function holdDraft(draft: Draft, now: string): Draft {
   return { ...draft, mode: 'manual', status: 'held', queuedAtHead: null, queuedAtStats: null, error: null, updatedAt: now }
+}
+
+/** Says where a draft goes, in a few words. */
+export function draftLocation(thread: ThreadRecord | null | undefined): string {
+  if (!thread) return 'thread'
+  if (thread.kind === 'main') return 'main thread'
+  if (thread.kind === 'review_summary') return 'review'
+  return thread.path?.split('/').pop() ?? 'thread'
 }
 
 /** Fills `{commit}` with a link to the PR's newest commit. */

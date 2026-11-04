@@ -157,7 +157,7 @@ Light and dark themes follow the system setting.
 
 - **Send now** posts immediately.
 - **Save draft** stores locally; drafts survive app restarts.
-- **Send after next push** marks a draft as queued on its PR. When polling sees the PR's head commit change, the app shows "Push detected on #482, send 4 drafts?" with an option to send automatically in future.
+- **Send after next push** marks a draft as queued on its PR. When polling sees the PR's head commit change, the app shows "Push detected on {PR title}, send 4 drafts?", with a one-line preview of what will be posted and an option to send automatically in future.
 - On send, `{commit}` placeholders are filled with a link to the new head commit, drafts are posted one by one, and "resolve when sent" is applied.
 - Failures keep the draft and show the error; nothing is lost silently.
 - Drafts are not sent as a GitHub pending review, because that would add a "commented" review entry to the PR timeline on every batch.

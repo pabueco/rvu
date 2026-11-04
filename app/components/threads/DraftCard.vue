@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { previewOf } from '@core/domain/preview'
-import type { Draft } from '@core/drafts/drafts'
+import { draftLocation, type Draft } from '@core/drafts/drafts'
 
 const props = defineProps<{
   draft: Draft
@@ -14,13 +14,7 @@ const { snapshots, threads, openThread } = useWorkspace()
 const view = computed(() => threads.value.find(t => t.thread.key === props.draft.threadKey) ?? null)
 const pr = computed(() => snapshots.value.get(props.draft.prKey)?.pr ?? null)
 
-const where = computed(() => {
-  const thread = view.value?.thread
-  if (!thread) return 'thread'
-  if (thread.kind === 'main') return 'main thread'
-  if (thread.kind === 'review_summary') return 'review'
-  return thread.path?.split('/').pop() ?? 'thread'
-})
+const where = computed(() => draftLocation(view.value?.thread))
 
 const preview = computed(() => previewOf(props.draft.body))
 
