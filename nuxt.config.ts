@@ -7,7 +7,10 @@ export default defineNuxtConfig({
   modules: ['@nuxt/ui'],
   css: ['~/assets/css/main.css'],
   // Everything has to work offline: no remote fonts, icons bundled at build time.
-  ui: { fonts: false },
+  ui: {
+    fonts: false,
+    theme: { colors: ['primary', 'secondary', 'success', 'info', 'warning', 'caution', 'error'] },
+  },
   icon: {
     provider: 'none',
     fallbackToApi: false,

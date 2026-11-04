@@ -6,7 +6,7 @@ defineProps<{ kind: ActivityKind }>()
 const ICONS: Record<ActivityKind, { name: string, color: string }> = {
   review_requested: { name: 'i-lucide-eye', color: 'text-dimmed' },
   approved: { name: 'i-lucide-check', color: 'text-success' },
-  changes_requested: { name: 'i-lucide-file-diff', color: 'text-error' },
+  changes_requested: { name: 'i-lucide-file-diff', color: 'text-caution' },
   reviewed: { name: 'i-lucide-message-square-text', color: 'text-dimmed' },
   code_changed: { name: 'i-lucide-git-commit-horizontal', color: 'text-dimmed' },
   own: { name: 'i-lucide-corner-down-right', color: 'text-dimmed' },

@@ -6,7 +6,7 @@ const props = defineProps<{ item: SidebarPr }>()
 
 const REVIEW: Record<ReviewStatus, { icon: string, color: string }> = {
   approved: { icon: 'i-lucide-check', color: 'text-success' },
-  changes_requested: { icon: 'i-lucide-file-diff', color: 'text-error' },
+  changes_requested: { icon: 'i-lucide-file-diff', color: 'text-caution' },
   review_required: { icon: 'i-lucide-eye', color: 'text-warning' },
   review_requested: { icon: 'i-lucide-eye', color: 'text-dimmed' },
 }

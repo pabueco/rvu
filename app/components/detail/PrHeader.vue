@@ -6,7 +6,7 @@ import {
 import type { CheckSummary } from '@core/domain/types'
 import { shortcutHint, shortcutKeys, type ShortcutId } from '~/shortcuts'
 
-type BadgeColor = 'primary' | 'secondary' | 'success' | 'info' | 'warning' | 'error' | 'neutral'
+type BadgeColor = 'primary' | 'secondary' | 'success' | 'info' | 'warning' | 'caution' | 'error' | 'neutral'
 
 const { currentPr, selection, snapshots, titleParser } = useWorkspace()
 const actions = usePrActions()
@@ -25,7 +25,7 @@ const STATE_BADGES: Record<PrState, { icon: string, color: BadgeColor }> = {
 
 const REVIEW_BADGES: Record<ReviewStatus, { icon: string, color: BadgeColor }> = {
   approved: { icon: 'i-lucide-check', color: 'success' },
-  changes_requested: { icon: 'i-lucide-file-diff', color: 'error' },
+  changes_requested: { icon: 'i-lucide-file-diff', color: 'caution' },
   review_required: { icon: 'i-lucide-eye', color: 'warning' },
   review_requested: { icon: 'i-lucide-eye', color: 'neutral' },
 }
