@@ -4,16 +4,18 @@ import { compileTitleFormat, DEFAULT_TITLE_FORMAT } from '@core/domain/prTitle'
 import type { PrListDensity } from '~/composables/useWorkspace'
 
 const open = defineModel<boolean>('open', { required: true })
-const { ignoredLogins, setIgnoredLogins, titleFormat, setTitleFormat, prListDensity, setPrListDensity, snapshots } = useWorkspace()
+const { ignoredLogins, setIgnoredLogins, countedBots, setCountedBots, titleFormat, setTitleFormat, prListDensity, setPrListDensity, snapshots } = useWorkspace()
 const { autoSend, setAutoSend } = useDrafts()
 const { providers, providerId, status, ready, setProvider, refreshStatus } = useLlm()
 const { regenerateStackNames } = useStackNames()
 
 const ignored = ref('')
+const bots = ref('')
 const format = ref('')
 watch(open, (isOpen) => {
   if (!isOpen) return
   ignored.value = ignoredLogins.value.join('\n')
+  bots.value = countedBots.value.join('\n')
   format.value = titleFormat.value
   // It may have been installed or turned on since the app started.
   void refreshStatus()
@@ -55,6 +57,7 @@ const preview = computed(() => compiled.value.ok ? compiled.value.parser(sampleT
 async function save() {
   if (!compiled.value.ok) return
   await setIgnoredLogins(parseLogins(ignored.value))
+  await setCountedBots(parseLogins(bots.value))
   await setTitleFormat(format.value)
   open.value = false
 }
@@ -135,6 +138,22 @@ async function save() {
             autoresize
             :maxrows="10"
             placeholder="some-bot&#10;another-login"
+            autocapitalize="off"
+            autocomplete="off"
+            spellcheck="false"
+          />
+        </UFormField>
+        <UFormField
+          label="Bots to treat as people"
+          help="Their comments and review summaries count like anyone else’s, so they can put a thread in your inbox. One login per line, as shown on their comments."
+        >
+          <UTextarea
+            v-model="bots"
+            class="w-full"
+            :rows="2"
+            autoresize
+            :maxrows="10"
+            placeholder="some-review-bot"
             autocapitalize="off"
             autocomplete="off"
             spellcheck="false"

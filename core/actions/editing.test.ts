@@ -24,6 +24,10 @@ describe('parseLogins', () => {
     expect(parseLogins('anna\n\n@anna\n  ')).toEqual(['anna'])
     expect(parseLogins('')).toEqual([])
   })
+
+  it('drops a bot\'s suffix', () => {
+    expect(parseLogins('cursor[bot]\n@ci[bot]')).toEqual(['cursor', 'ci'])
+  })
 })
 
 describe('rankMentions', () => {

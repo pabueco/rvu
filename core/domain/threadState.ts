@@ -23,6 +23,8 @@ export interface StateOverride {
 export interface StatePolicy {
   /** Logins never treated as messages, on top of the bot rules. */
   ignoredLogins: string[]
+  /** Bots whose main conversation comments and review summaries count like a person's. */
+  countedBots: string[]
   /** Comment bodies that are tool output, whoever's account posted them. */
   automatedBodies: RegExp[]
 }
@@ -43,7 +45,7 @@ export function hasGraphiteComment({ events }: Pick<PullSnapshot, 'events'>): bo
   return events.some(e => e.kind === 'comment' && GRAPHITE_BODIES.some(body => body.test(e.body ?? '')))
 }
 
-export const DEFAULT_POLICY: StatePolicy = { ignoredLogins: [], automatedBodies: AUTOMATED_BODIES }
+export const DEFAULT_POLICY: StatePolicy = { ignoredLogins: [], countedBots: [], automatedBodies: AUTOMATED_BODIES }
 
 export const OVERRIDE_REASON = 'You set this yourself. A new message clears it.'
 
@@ -68,14 +70,17 @@ const sameLogin = (a: string | undefined, b: string) => a?.toLowerCase() === b.t
 /**
  * Whether an event counts as someone speaking in a thread. Pushes and hidden
  * comments don't. Bots count on code threads, where they review the code, but
- * not in the main conversation or review summaries, where they post CI noise.
+ * not in the main conversation or review summaries, where they post CI noise,
+ * unless the viewer listed them.
  */
 export function isMessage(event: ConvEvent, thread: ThreadRecord, policy: StatePolicy = DEFAULT_POLICY): boolean {
   if (event.kind === 'push' || event.kind === 'force_push') return false
   if (event.minimized) return false
   if (event.kind === 'comment' && policy.automatedBodies.some(re => re.test(event.body ?? ''))) return false
   if (event.actor && policy.ignoredLogins.some(l => sameLogin(l, event.actor!.login))) return false
-  if (event.actor?.kind === 'bot' && thread.kind !== 'code') return false
+  if (event.actor?.kind === 'bot' && thread.kind !== 'code') {
+    return policy.countedBots.some(l => sameLogin(l, event.actor!.login))
+  }
   return true
 }
 

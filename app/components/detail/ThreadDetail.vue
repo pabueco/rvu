@@ -3,7 +3,7 @@ import { buildThreadTimeline, inlineCommentsLabel, pushLabel } from '@core/domai
 import { shortAgo } from '@core/domain/preview'
 import { shortcutHint } from '~/shortcuts'
 
-const { selectedThread, selection, snapshots, currentPr, prLoad, openedAt } = useWorkspace()
+const { selectedThread, selection, snapshots, currentPr, prLoad, openedAt, policy } = useWorkspace()
 const actions = usePrActions()
 
 const PANE_PADDING = 16
@@ -21,9 +21,9 @@ const timeline = computed(() => {
   if (!view || !snapshot.value) return []
   if (view.thread.kind === 'review_request') {
     const main = snapshot.value.threads.find(t => t.kind === 'main')
-    return main ? buildThreadTimeline(snapshot.value, main).filter(i => i.kind === 'message' && i.event.kind === 'description') : []
+    return main ? buildThreadTimeline(snapshot.value, main, policy.value).filter(i => i.kind === 'message' && i.event.kind === 'description') : []
   }
-  return buildThreadTimeline(snapshot.value, view.thread)
+  return buildThreadTimeline(snapshot.value, view.thread, policy.value)
 })
 
 const location = computed(() => {

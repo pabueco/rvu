@@ -6,9 +6,12 @@ export interface MentionableUser {
   name: string | null
 }
 
-/** Logins typed by hand: one per line, or with commas, with or without the @. */
+/**
+ * Logins typed by hand: one per line, or with commas, with or without the @. A bot's
+ * `[bot]` goes too, since logins are stored without it.
+ */
 export function parseLogins(text: string): string[] {
-  const logins = text.split(/[\s,]+/).map(login => login.replace(/^@/, '')).filter(Boolean)
+  const logins = text.split(/[\s,]+/).map(login => login.replace(/^@/, '').replace(/\[bot\]$/i, '')).filter(Boolean)
   return [...new Set(logins)]
 }
 

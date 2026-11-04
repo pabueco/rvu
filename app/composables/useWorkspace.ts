@@ -5,7 +5,7 @@ import type { AttachmentFile } from '@core/actions/attachments'
 import type { MentionableUser } from '@core/actions/editing'
 import { overrideTime } from '@core/actions/reply'
 import { resolveProvider, type Provider, type ProviderMode } from '@core/domain/prLinks'
-import { DEFAULT_POLICY, hasGraphiteComment } from '@core/domain/threadState'
+import { DEFAULT_POLICY, hasGraphiteComment, type StatePolicy } from '@core/domain/threadState'
 import { deriveThreadViews, emptyLocalState, MARKED_UNREAD, messageToOpenAt, type LocalState, type ThreadView } from '@core/domain/threadView'
 import type { LocalBranch, PullRequest, PullSnapshot, Viewer } from '@core/domain/types'
 import { SyncEngine } from '@core/sync/engine'
@@ -49,6 +49,8 @@ const BRANCHES_INTERVAL_MS = 5 * 60_000
 const POLICY_SETTING = 'ignoredLogins'
 const CLOSED_RETENTION_MS = 30 * 24 * 60 * 60_000
 const ignoredLogins = shallowRef<string[]>([])
+const COUNTED_BOTS_SETTING = 'countedBots'
+const countedBots = shallowRef<string[]>([])
 const TITLE_FORMAT_SETTING = 'prTitleFormat'
 const DENSITY_SETTING = 'prListDensity'
 const titleFormat = shallowRef(DEFAULT_TITLE_FORMAT)
@@ -257,6 +259,7 @@ async function start() {
     providerModes.value = await store.getSetting<Record<string, Provider>>(PROVIDERS_SETTING) ?? {}
     folderViews.value = { ...DEFAULT_FOLDER_VIEWS, ...await store.getSetting<Partial<Record<FolderId, FolderView>>>(FOLDER_VIEWS_SETTING) }
     ignoredLogins.value = await store.getSetting<string[]>(POLICY_SETTING) ?? []
+    countedBots.value = await store.getSetting<string[]>(COUNTED_BOTS_SETTING) ?? []
     titleFormat.value = await store.getSetting<string>(TITLE_FORMAT_SETTING) ?? DEFAULT_TITLE_FORMAT
     prListDensity.value = await store.getSetting<PrListDensity>(DENSITY_SETTING) ?? 'default'
     await store.pruneClosed(new Date(Date.now() - CLOSED_RETENTION_MS).toISOString())
@@ -327,6 +330,12 @@ async function removeRepo(repo: string) {
   await setProviderMode(repo, 'auto')
 }
 
+const policy = computed<StatePolicy>(() => ({
+  ...DEFAULT_POLICY,
+  ignoredLogins: ignoredLogins.value,
+  countedBots: countedBots.value,
+}))
+
 /** Every thread with its state. Everything the panes show is a view over this. */
 const threads = computed<ThreadView[]>(() => {
   const me = viewer.value
@@ -335,7 +344,7 @@ const threads = computed<ThreadView[]>(() => {
     snapshots: snapshots.value.values(),
     viewer: me,
     local: local.value,
-    policy: { ...DEFAULT_POLICY, ignoredLogins: ignoredLogins.value },
+    policy: policy.value,
   })
 })
 
@@ -614,6 +623,11 @@ async function setIgnoredLogins(logins: string[]) {
   await store.setSetting(POLICY_SETTING, logins)
 }
 
+async function setCountedBots(logins: string[]) {
+  countedBots.value = logins
+  await store.setSetting(COUNTED_BOTS_SETTING, logins)
+}
+
 async function setTitleFormat(format: string) {
   titleFormat.value = format
   await store.setSetting(TITLE_FORMAT_SETTING, format)
@@ -650,8 +664,11 @@ export function useWorkspace() {
     providerModeOf,
     providerOf,
     setProviderMode,
+    policy,
     ignoredLogins,
     setIgnoredLogins,
+    countedBots,
+    setCountedBots,
     titleFormat,
     titleParser,
     setTitleFormat,

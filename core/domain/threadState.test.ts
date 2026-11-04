@@ -193,6 +193,29 @@ describe('bots and ignored people', () => {
     const ctx = { policy: { ...DEFAULT_POLICY, ignoredLogins: ['ANNA'] } }
     expect(state([say(anna, 't1')], { author: me, ctx })).toBe('quiet')
   })
+
+  describe('bots the viewer listed', () => {
+    const ctx = { policy: { ...DEFAULT_POLICY, countedBots: ['CURSOR'] } }
+
+    it.each(['main', 'review_summary'] as const)('count in a %s thread, in any spelling', (kind) => {
+      expect(state([say(bot, 't1')], { author: me, t: thread({ kind }), ctx })).toBe('needs_you')
+    })
+
+    it('leave other bots out', () => {
+      const other: Actor = { login: 'ci', kind: 'bot' }
+      expect(state([say(other, 't1')], { author: me, t: thread({ kind: 'main' }), ctx })).toBe('quiet')
+    })
+
+    it('still don\'t count if they\'re ignored too', () => {
+      const both = { policy: { ...ctx.policy, ignoredLogins: ['cursor'] } }
+      expect(state([say(bot, 't1')], { author: me, t: thread({ kind: 'main' }), ctx: both })).toBe('quiet')
+    })
+
+    it('still don\'t count for automated comments', () => {
+      const stack = say(bot, 't1', 'see utm_source=stack-comment')
+      expect(state([stack], { author: me, t: thread({ kind: 'main' }), ctx })).toBe('quiet')
+    })
+  })
 })
 
 describe('edge cases', () => {

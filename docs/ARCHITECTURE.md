@@ -67,7 +67,7 @@ Pushes carry no `threadKey` and are merged into a thread's view at read time, so
 What counts as a message was tuned against a real repo, and all of it is checked when deriving, so changing a rule needs no migration or refetch:
 
 - **Tool comments don't count.** Graphite posts its stack comments under each person's own account, so `StatePolicy.automatedBodies` matches them by body.
-- **Bots** count on code threads, where they review code, but not in the main conversation or review summaries.
+- **Bots** count on code threads, where they review code, but not in the main conversation or review summaries, unless `StatePolicy.countedBots` lists them.
 - **The viewer's own approval** is Quiet, because nobody owes them a reply to it.
 - **Submitting a review** counts as the viewer's turn in the main conversation and in review summaries. A main-thread comment counts as answering a review summary, since GitHub has no reply for those.
 - **Someone else's approval with text** is Needs you on the viewer's PR, as the spec's rule says. This is the likeliest rule to tune.
@@ -155,7 +155,7 @@ Prompts are derived. `pendingAfterPush` compares each queued draft's saved head 
 - **Marking a thread unread** stores `MARKED_UNREAD` in `read_marker` rather than removing the row. Without a row, threads older than adding the repo count as read, and threads with only the viewer's messages are never unread, so marking them would do nothing. It stays until the thread is opened or marked read, including when the thread is open at the time.
 - **Markdown** is rendered by GitHub, so mentions, suggestions, permalinks and alerts match it, and only styled here. `github-markdown-css` stays, with its color variables pointed at the app's theme, because its own palette is tinted blue. Syntax highlighting and alerts keep GitHub's colors.
 - **Non-resolvable threads:** a reply to a review summary posts to the main conversation, and a local `sent_link` moves it to Waiting. `e` on a thread that can't be resolved offers "mark done".
-- **Bots:** bot review threads count as messages. Bot main-thread comments and bot review summaries don't. A setting lists extra ignored logins.
+- **Bots:** bot review threads count as messages. Bot main-thread comments and bot review summaries don't. One setting lists extra ignored logins, and another lists bots to treat as people, such as review bots.
 - **Drafts** autosave as you type, which covers "Save draft".
 - **Restacks:** any head change prompts. If additions, deletions and changed-file counts are all unchanged, the prompt says "looks like a restack" and auto-send holds.
 - **Team review requests** place a PR in Reviewing but don't create an inbox item. Direct requests do. Mentions match `@login` only.

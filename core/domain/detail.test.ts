@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { lastLines, parseDiffHunk } from './diffHunk'
 import { vscodeLink } from './editorLink'
+import { DEFAULT_POLICY, type StatePolicy } from './threadState'
 import { buildThreadTimeline, pushLabel, type TimelineItem } from './threadTimeline'
 import type { ConvEvent, PullSnapshot, ThreadRecord } from './types'
 
@@ -106,6 +107,15 @@ describe('buildThreadTimeline', () => {
     const bot = say('t1', { actor: { login: 'ci', kind: 'bot' } })
     const [item] = buildThreadTimeline({ events: [bot] } as PullSnapshot, main)
     expect(item).toMatchObject({ kind: 'message', counted: false })
+  })
+
+  it('follows the policy on what counts', () => {
+    const main = { key: 'T', kind: 'main' } as ThreadRecord
+    const bot = say('t1', { actor: { login: 'ci', kind: 'bot' } })
+    const counted = (policy: StatePolicy, event: ConvEvent) =>
+      buildThreadTimeline({ events: [event] } as PullSnapshot, main, policy)[0]
+    expect(counted({ ...DEFAULT_POLICY, countedBots: ['ci'] }, bot)).toMatchObject({ counted: true })
+    expect(counted({ ...DEFAULT_POLICY, ignoredLogins: ['anna'] }, say('t1'))).toMatchObject({ counted: false })
   })
 
   describe('reviews in the main thread', () => {
