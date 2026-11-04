@@ -13,8 +13,13 @@ export type TimelineItem =
     actor: string | null
     commit: string | null
   }
+  | { kind: 'inline', key: string, actor: string | null, count: number, at: string }
 
 const isPush = (e: ConvEvent) => e.kind === 'push' || e.kind === 'force_push'
+
+/** A comment review with no text, which only wraps its inline comments and so has no thread. */
+const isInlineOnly = (e: ConvEvent) =>
+  e.kind === 'review' && !e.threadKey && !e.minimized && (e.inlineCommentCount ?? 0) > 0
 
 /**
  * A thread's comments in order, with the pushes between them. Consecutive
@@ -22,9 +27,16 @@ const isPush = (e: ConvEvent) => e.kind === 'push' || e.kind === 'force_push'
  * PR many times between two comments. Pushes before the first comment are left
  * out: they don't belong to this conversation. Everything else is shown,
  * including bot comments, with `counted` saying whether it affected the state.
+ *
+ * The main thread also shows the PR's reviews, so a comment answering one has
+ * its context. This is display only: they still count on their own threads. A
+ * review that only wraps inline comments is a marker, because GitHub can make
+ * one for every single comment, and consecutive ones from a person collapse.
  */
 export function buildThreadTimeline(s: PullSnapshot, thread: ThreadRecord, policy?: StatePolicy): TimelineItem[] {
-  const own = s.events.filter(e => e.threadKey === thread.key)
+  const own = s.events.filter(e => e.threadKey === thread.key || (
+    thread.kind === 'main' && e.kind === 'review' && (Boolean(e.threadKey) || isInlineOnly(e))
+  ))
   if (!own.length) return []
   const start = own.reduce((min, e) => (e.at < min ? e.at : min), own[0]!.at)
 
@@ -33,11 +45,22 @@ export function buildThreadTimeline(s: PullSnapshot, thread: ThreadRecord, polic
 
   const items: TimelineItem[] = []
   for (const event of merged) {
+    const previous = items.at(-1)
+    if (isInlineOnly(event)) {
+      const actor = event.actor?.login ?? null
+      if (previous?.kind === 'inline' && previous.actor === actor) {
+        previous.count += event.inlineCommentCount!
+        previous.at = event.at
+      }
+      else {
+        items.push({ kind: 'inline', key: `inline:${event.id}`, actor, count: event.inlineCommentCount!, at: event.at })
+      }
+      continue
+    }
     if (!isPush(event)) {
       items.push({ kind: 'message', key: event.id, event, counted: isMessage(event, thread, policy) })
       continue
     }
-    const previous = items.at(-1)
     if (previous?.kind === 'pushes') {
       previous.count++
       if (event.kind === 'force_push') previous.forced++
@@ -61,6 +84,8 @@ export function buildThreadTimeline(s: PullSnapshot, thread: ThreadRecord, polic
   }
   return items
 }
+
+export const inlineCommentsLabel = (count: number) => `${count} inline ${count === 1 ? 'comment' : 'comments'}`
 
 /**
  * Plain pushes reach us as commits, and one push can carry several, so these

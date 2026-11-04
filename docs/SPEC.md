@@ -61,7 +61,7 @@ A stack can span groups: it appears in each group it has PRs in, showing only th
 
 A thread is any conversation the user can act on:
 
-- the PR's main conversation (issue comments)
+- the PR's main conversation (issue comments). Its view also shows the PR's reviews for context, with comment reviews without text as a compact "left N inline comments" marker, but only its own comments decide its state.
 - each review thread on code, with its diff hunk
 - each review that has text, plus each approval, request for changes or dismissal without text. A comment review with no text only wraps its inline comments, which are review threads of their own.
 

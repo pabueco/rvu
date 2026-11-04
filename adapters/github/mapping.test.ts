@@ -139,7 +139,12 @@ describe('mapPull', () => {
   })
 
   const review = (id: string, body: string, state = 'COMMENTED', extra = {}) => ({
-    id, state, body, bodyHTML: body, author: { login: 'anna' }, submittedAt: 't', createdAt: 't0', url: 'u', isMinimized: false, ...rawMessage, ...extra,
+    id, state, body, bodyHTML: body, author: { login: 'anna' }, submittedAt: 't', createdAt: 't0', url: 'u', isMinimized: false, comments: { totalCount: 0 }, ...rawMessage, ...extra,
+  })
+
+  it('keeps how many inline comments a review has', () => {
+    const { events } = mapPull(rawPull({ reviews: { nodes: [review('R1', '', 'COMMENTED', { comments: { totalCount: 3 } })] } }))
+    expect(events[0]!.inlineCommentCount).toBe(3)
   })
 
   describe('what a message can be acted on with', () => {

@@ -67,6 +67,7 @@ export interface RawReview extends RawMessage {
   bodyHTML: string
   url: string
   isMinimized: boolean
+  comments: { totalCount: number }
 }
 export type RawTimelineItem =
   | { __typename: 'PullRequestCommit', commit: { oid: string, committedDate: string } }
@@ -369,6 +370,7 @@ export function mapPull(raw: RawPull): PullSnapshot {
       url: r.url,
       reviewState: r.state,
       minimized: r.isMinimized,
+      inlineCommentCount: r.comments.totalCount,
       ...messageFields('review', r.id, r),
     })
   }

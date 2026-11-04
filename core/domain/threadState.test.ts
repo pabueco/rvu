@@ -271,6 +271,11 @@ describe('reviews as taking a turn', () => {
   const main = thread({ kind: 'main', key: 'o/r#1:main' })
   const onMain = { threadKey: 'o/r#1:main' }
 
+  it('someone else\'s review doesn\'t change the main thread\'s state, though it shows there', () => {
+    const answered = say(me, 't1', 'hi', onMain)
+    expect(state([answered, review(anna, 't2', 'CHANGES_REQUESTED', { threadKey: 'o/r#1:r:R' })], { author: me, t: main })).toBe('waiting')
+  })
+
   it('the viewer\'s approval needs no reply and is quiet', () => {
     const summary = thread({ kind: 'review_summary' })
     expect(state([review(me, 't1')], { t: summary })).toBe('quiet')

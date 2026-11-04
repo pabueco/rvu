@@ -108,6 +108,62 @@ describe('buildThreadTimeline', () => {
     expect(item).toMatchObject({ kind: 'message', counted: false })
   })
 
+  describe('reviews in the main thread', () => {
+    const main = { key: 'T', kind: 'main' } as ThreadRecord
+    const anna = { login: 'anna', kind: 'user' as const }
+    const ben = { login: 'ben', kind: 'user' as const }
+    const review = (at: string, extra: Partial<ConvEvent> = {}) =>
+      say(at, { id: `r${at}`, kind: 'review', threadKey: `T:r:${at}`, reviewState: 'CHANGES_REQUESTED', ...extra })
+    const inlineOnly = (at: string, count: number, actor = anna) =>
+      review(at, { threadKey: undefined, reviewState: 'COMMENTED', body: '', inlineCommentCount: count, actor })
+    const onMain = (events: ConvEvent[]) => buildThreadTimeline({ events } as PullSnapshot, main)
+    const brief = (items: TimelineItem[]) => items.map((i) => {
+      if (i.kind === 'inline') return `${i.actor}×${i.count}`
+      return i.kind === 'message' ? i.event.at : 'push'
+    })
+
+    it('merges them with the comments, in time order', () => {
+      const items = onMain([say('t3'), review('t2'), say('t1')])
+      expect(brief(items)).toEqual(['t1', 't2', 't3'])
+      expect(items[1]).toMatchObject({ kind: 'message', counted: true, event: { kind: 'review' } })
+    })
+
+    it('leaves them out of other threads', () => {
+      expect(shape(build([say('t1'), review('t2'), inlineOnly('t3', 2)]))).toEqual(['t1'])
+      const summary = { key: 'T:r:t2', kind: 'review_summary' } as ThreadRecord
+      const own = buildThreadTimeline({ events: [review('t1'), review('t2')] } as PullSnapshot, summary)
+      expect(own.map(i => i.key)).toEqual(['rt2'])
+    })
+
+    it('shows a review that only wraps inline comments as a marker', () => {
+      expect(onMain([say('t1'), inlineOnly('t2', 3)])[1]).toEqual({
+        kind: 'inline', key: 'inline:rt2', actor: 'anna', count: 3, at: 't2',
+      })
+    })
+
+    it('collapses consecutive markers from one person, keeping the newest time', () => {
+      const items = onMain([inlineOnly('t1', 1), inlineOnly('t2', 2)])
+      expect(items).toHaveLength(1)
+      expect(items[0]).toMatchObject({ actor: 'anna', count: 3, at: 't2' })
+    })
+
+    it('keeps markers apart across another person, a message or a push', () => {
+      expect(brief(onMain([inlineOnly('t1', 1), inlineOnly('t2', 1, ben)]))).toEqual(['anna×1', 'ben×1'])
+      expect(brief(onMain([inlineOnly('t1', 1), say('t2'), inlineOnly('t3', 1)]))).toEqual(['anna×1', 't2', 'anna×1'])
+      expect(brief(onMain([inlineOnly('t1', 1), push('t2'), inlineOnly('t3', 1)]))).toEqual(['anna×1', 'push', 'anna×1'])
+    })
+
+    it('leaves out hidden reviews and ones with nothing to show', () => {
+      const hidden = review('t2', { threadKey: undefined, minimized: true, inlineCommentCount: 2 })
+      expect(brief(onMain([say('t1'), hidden, inlineOnly('t3', 0)]))).toEqual(['t1'])
+    })
+
+    it('marks a bot\'s review as not counted', () => {
+      const [item] = onMain([review('t1', { actor: { login: 'ci', kind: 'bot' } })])
+      expect(item).toMatchObject({ kind: 'message', counted: false })
+    })
+  })
+
   it('flags approximate times', () => {
     const [, marker] = build([say('t1'), { ...push('t2'), atApprox: true }])
     expect(marker).toMatchObject({ approx: true })

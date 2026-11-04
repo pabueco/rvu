@@ -11,7 +11,7 @@ const THREAD = `id isResolved isOutdated path line startLine originalLine origin
   viewerCanReply viewerCanResolve viewerCanUnresolve
   comments(first: 50) { pageInfo { hasNextPage endCursor } nodes { ${THREAD_COMMENT} } }`
 const ISSUE_COMMENT = `id ${ACTOR} createdAt body bodyHTML url isMinimized viewerCanDelete ${MESSAGE}`
-const REVIEW = `id state ${ACTOR} submittedAt createdAt body bodyHTML url isMinimized ${MESSAGE}`
+const REVIEW = `id state ${ACTOR} submittedAt createdAt body bodyHTML url isMinimized comments { totalCount } ${MESSAGE}`
 
 export const PULL_FIELDS = `
   id number title url isDraft isCrossRepository state merged createdAt updatedAt

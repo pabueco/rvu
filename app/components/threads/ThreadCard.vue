@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { shortAgo } from '@core/domain/preview'
 import { threadActivity } from '@core/domain/threadActivity'
+import { inlineCommentsLabel } from '@core/domain/threadTimeline'
 import type { ThreadView } from '@core/domain/threadView'
 import type { DraftStatus } from '@core/drafts/drafts'
 
@@ -29,6 +30,8 @@ const time = computed(() => activity.value.at ? shortAgo(activity.value.at, prop
 
 // How big a review is decides when to do it, and there's no message to preview instead.
 const reviewStats = computed(() => activity.value.kind === 'review_requested' ? props.view.pr.stats : null)
+
+const inlineComments = computed(() => props.view.review?.inlineCommentCount ?? 0)
 
 const menu = computed(() => [
   ...selection.value.kind === 'folder'
@@ -81,6 +84,10 @@ const menu = computed(() => [
         <template v-if="reviewStats">
           <span class="shrink-0 text-dimmed" aria-hidden="true">·</span>
           <PrStats :stats="reviewStats" class="shrink-0 text-muted" />
+        </template>
+        <template v-if="inlineComments">
+          <span class="shrink-0 text-dimmed" aria-hidden="true">·</span>
+          <span class="shrink-0 text-muted">{{ inlineCommentsLabel(inlineComments) }}</span>
         </template>
         <span class="flex-1" />
         <UIcon

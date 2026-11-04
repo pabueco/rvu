@@ -138,6 +138,8 @@ export interface ConvEvent {
   url?: string
   commit?: string
   reviewState?: string
+  /** On a review, how many inline comments it was submitted with. */
+  inlineCommentCount?: number
   minimized?: boolean
   /** Absent on what isn't a message, such as a push. */
   remote?: MessageRemote

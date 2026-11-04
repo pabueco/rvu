@@ -2,6 +2,7 @@
 import { hasUploadPlaceholder, UPLOAD_PENDING_MESSAGE } from '@core/actions/attachments'
 import { shortAgo } from '@core/domain/preview'
 import { REACTIONS } from '@core/domain/reactions'
+import { inlineCommentsLabel } from '@core/domain/threadTimeline'
 import type { ThreadView } from '@core/domain/threadView'
 import type { ConvEvent } from '@core/domain/types'
 
@@ -87,8 +88,11 @@ async function saveEdit() {
     </div>
     <template v-else>
       <MarkdownBody v-if="open && event.bodyHtml" :html="event.bodyHtml" />
-      <p v-else-if="event.reviewState && !event.bodyHtml" class="text-sm text-muted">
+      <p v-else-if="event.reviewState && !event.bodyHtml && !event.inlineCommentCount" class="text-sm text-muted">
         No comment.
+      </p>
+      <p v-if="open && event.inlineCommentCount" class="text-xs text-muted">
+        {{ inlineCommentsLabel(event.inlineCommentCount) }}
       </p>
       <div v-if="open && chips.length" class="flex flex-wrap gap-1 pt-0.5">
         <button

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { buildThreadTimeline, pushLabel } from '@core/domain/threadTimeline'
+import { buildThreadTimeline, inlineCommentsLabel, pushLabel } from '@core/domain/threadTimeline'
 import { shortAgo } from '@core/domain/preview'
 import { shortcutHint } from '~/shortcuts'
 
@@ -153,6 +153,14 @@ const emptyMessage = computed(() => {
             :counted="item.counted"
             :now="now"
           />
+          <div v-else-if="item.kind === 'inline'" class="flex items-center gap-2 text-xs text-dimmed" role="note">
+            <span class="h-px flex-1 border-t border-dashed border-default" />
+            <UIcon name="i-lucide-message-square" class="size-3.5" />
+            <span :title="new Date(item.at).toLocaleString()">
+              @{{ item.actor ?? 'ghost' }} left {{ inlineCommentsLabel(item.count) }} · {{ shortAgo(item.at, now) }}
+            </span>
+            <span class="h-px flex-1 border-t border-dashed border-default" />
+          </div>
           <div v-else class="flex items-center gap-2 text-xs text-dimmed" role="note">
             <span class="h-px flex-1 border-t border-dashed border-default" />
             <UIcon name="i-lucide-git-commit-horizontal" class="size-3.5" />
