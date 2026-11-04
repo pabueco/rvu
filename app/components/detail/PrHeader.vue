@@ -96,7 +96,7 @@ const actionsMenu = computed(() => {
 </script>
 
 <template>
-  <header v-if="currentPr && state" class="px-4 py-2.5 border-b border-default space-y-1.5" aria-label="Pull request">
+  <header v-if="currentPr && state" class="px-4 py-2.75 border-b border-default space-y-2" aria-label="Pull request">
     <div class="flex items-start gap-2">
       <div class="flex-1 min-w-0">
         <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-dimmed">
