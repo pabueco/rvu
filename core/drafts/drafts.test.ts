@@ -119,12 +119,12 @@ describe('planSend', () => {
     expect(plan).toEqual({ ok: true, target: null, resolveThreadId: 'RT' })
   })
 
-  it('quotes a review summary, using the newest message', () => {
+  it('posts a reply to a review summary exactly as written', () => {
     const t = thread({ kind: 'review_summary' })
     const review: ConvEvent = { id: 'r', kind: 'review', prKey: 'o/r#1', threadKey: 'T', at: 't', actor: { login: 'anna', kind: 'user' }, body: 'nit' }
     expect(planSend(draft(), snap(pr(), [t], [review]))).toMatchObject({
       ok: true,
-      target: { kind: 'comment', body: '@anna wrote:\n> nit\n\nhello', linkTo: 'T' },
+      target: { kind: 'comment', body: 'hello', linkTo: 'T' },
     })
   })
 
@@ -228,10 +228,15 @@ describe('reconcileInterrupted', () => {
     expect(reconcileInterrupted(d, snap(pr(), [thread()], [filled]), viewer).kind).toBe('posted')
   })
 
-  it('looks in the main conversation for a review summary, past the quote', () => {
+  it('looks in the main conversation for a review summary', () => {
     const t = thread({ kind: 'review_summary' })
-    const posted = comment({ threadKey: 'o/r#1:main', body: '@anna wrote:\n> nit\n\nhello' })
+    const posted = comment({ threadKey: 'o/r#1:main', body: 'hello' })
     expect(reconcileInterrupted(sending, snap(pr(), [t], [posted]), viewer).kind).toBe('posted')
+  })
+
+  it('doesn\'t mistake a longer comment for the draft', () => {
+    const longer = comment({ body: 'something else, hello' })
+    expect(reconcileInterrupted(sending, snap(pr(), [thread()], [longer]), viewer).kind).toBe('not_found')
   })
 
   it('trusts a recorded post', () => {

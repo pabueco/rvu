@@ -28,7 +28,7 @@ const canToggle = computed(() => canToggleResolved(props.view.thread))
 const resolvable = computed(() => canToggle.value && !props.view.thread.isResolved)
 const error = computed(() => actionError.value ?? draft.value?.error ?? null)
 const replyHint = computed(() =>
-  props.view.thread.kind === 'review_summary' ? 'Posts to the main conversation, quoting this review.' : null)
+  props.view.thread.kind === 'review_summary' ? 'Posts to the main conversation.' : null)
 
 // A send that finished elsewhere, like the push prompt, empties the editor here too.
 watch(draft, (current, previous) => {

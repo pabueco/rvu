@@ -154,7 +154,7 @@ Prompts are derived. `pendingAfterPush` compares each queued draft's saved head 
 - **Reload** (`Cmd+R`, File > Reload) fetches now, past every interval, plus the open PR outright, since reactions and edits move nothing a poll would notice. It leaves the page alone, so an open editor keeps its state.
 - **Marking a thread unread** stores `MARKED_UNREAD` in `read_marker` rather than removing the row. Without a row, threads older than adding the repo count as read, and threads with only the viewer's messages are never unread, so marking them would do nothing. It stays until the thread is opened or marked read, including when the thread is open at the time.
 - **Markdown** is rendered by GitHub, so mentions, suggestions, permalinks and alerts match it, and only styled here. `github-markdown-css` stays, with its color variables pointed at the app's theme, because its own palette is tinted blue. Syntax highlighting and alerts keep GitHub's colors.
-- **Non-resolvable threads:** a reply to a review summary posts to the main conversation with a quote, and a local `sent_link` moves it to Waiting. `e` on a thread that can't be resolved offers "mark done".
+- **Non-resolvable threads:** a reply to a review summary posts to the main conversation, and a local `sent_link` moves it to Waiting. `e` on a thread that can't be resolved offers "mark done".
 - **Bots:** bot review threads count as messages. Bot main-thread comments and bot review summaries don't. A setting lists extra ignored logins.
 - **Drafts** autosave as you type, which covers "Save draft".
 - **Restacks:** any head change prompts. If additions, deletions and changed-file counts are all unchanged, the prompt says "looks like a restack" and auto-send holds.

@@ -80,10 +80,7 @@ export function planSend(draft: Draft, snapshot: PullSnapshot | undefined): Send
   if (!draft.postedAt) {
     if (!draft.body.trim()) return { ok: false, error: 'This draft is empty.' }
     if (hasUploadPlaceholder(draft.body)) return { ok: false, error: UPLOAD_PENDING_MESSAGE }
-    const messages = snapshot.events
-      .filter(e => e.threadKey === thread.key)
-      .sort((a, b) => a.at.localeCompare(b.at))
-    target = replyTarget(thread, snapshot.pr.nodeId, fillPlaceholders(draft.body, snapshot.pr), messages.at(-1) ?? null)
+    target = replyTarget(thread, snapshot.pr.nodeId, fillPlaceholders(draft.body, snapshot.pr))
     if (!target) return { ok: false, error: 'This thread can’t be replied to.' }
   }
 
@@ -155,6 +152,6 @@ export function reconcileInterrupted(draft: Draft, snapshot: PullSnapshot, viewe
     && e.kind === 'comment'
     && e.actor?.login.toLowerCase() === viewer.login.toLowerCase()
     && (!draft.sendingAt || e.at >= draft.sendingAt.slice(0, 19))
-    && (e.body ?? '').trim().endsWith(body))
+    && (e.body ?? '').trim() === body)
   return found ? { kind: 'posted', at: found.at } : { kind: 'not_found' }
 }
