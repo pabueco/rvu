@@ -5,7 +5,7 @@ import type { MentionableUser } from '@core/actions/editing'
 import { overrideTime } from '@core/actions/reply'
 import { resolveProvider, type Provider, type ProviderMode } from '@core/domain/prLinks'
 import { DEFAULT_POLICY, hasGraphiteComment } from '@core/domain/threadState'
-import { deriveThreadViews, emptyLocalState, type LocalState, type ThreadView } from '@core/domain/threadView'
+import { deriveThreadViews, emptyLocalState, MARKED_UNREAD, type LocalState, type ThreadView } from '@core/domain/threadView'
 import type { LocalBranch, PullRequest, PullSnapshot, Viewer } from '@core/domain/types'
 import { SyncEngine } from '@core/sync/engine'
 import { HostError } from '@core/sync/interfaces'
@@ -442,15 +442,22 @@ async function openThread(view: ThreadView) {
   autoOpened = null
   selectedThreadKey.value = view.thread.key
   refreshExpiringImages(view)
-  if (!view.unread) return
-  // The host's clock, not ours, so a skewed clock can't hide a new message.
-  const readThrough = view.lastMessage?.at ?? new Date().toISOString()
+  if (view.unread) await markRead(view)
+}
+
+async function setReadThrough(threadKey: string, readThrough: string) {
   local.value = {
     ...local.value,
-    readThrough: { ...local.value.readThrough, [view.thread.key]: readThrough },
+    readThrough: { ...local.value.readThrough, [threadKey]: readThrough },
   }
-  await store.markRead(view.thread.key, readThrough)
+  await store.markRead(threadKey, readThrough)
 }
+
+// The host's clock, not ours, so a skewed clock can't hide a new message.
+const markRead = (view: ThreadView) =>
+  setReadThrough(view.thread.key, view.lastMessage?.at ?? new Date().toISOString())
+
+const markUnread = (view: ThreadView) => setReadThrough(view.thread.key, MARKED_UNREAD)
 
 const REFRESH_AFTER_MS = 4 * 60_000
 const lastRefreshed = new Map<string, number>()
@@ -613,6 +620,8 @@ export function useWorkspace() {
     removeRepo,
     select,
     openThread,
+    markRead,
+    markUnread,
     openFromOutside,
     mentionables,
     loadMentionables,

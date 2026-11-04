@@ -17,6 +17,12 @@ export const emptyLocalState = (): LocalState => ({
   sentReplies: {},
 })
 
+/**
+ * A `readThrough` value for a thread the viewer marked unread. Having no value isn't
+ * the same: that leaves old threads read, as they are when a repo is added.
+ */
+export const MARKED_UNREAD = ''
+
 /** A thread plus everything derived about it. Never stored. */
 export interface ThreadView extends DerivedState {
   thread: ThreadRecord
@@ -41,6 +47,7 @@ export interface DeriveInput {
 }
 
 function isUnread(thread: ThreadRecord, pr: PullRequest, messages: ConvEvent[], viewer: Viewer, local: LocalState): boolean {
+  if (local.readThrough[thread.key] === MARKED_UNREAD) return true
   const incoming = messages.filter(m => m.actor?.login.toLowerCase() !== viewer.login.toLowerCase())
   const latest = incoming.at(-1)
   if (!latest) return false

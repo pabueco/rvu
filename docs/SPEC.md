@@ -119,7 +119,7 @@ The PR header shows the type, scope and number above the title, then PR state, r
 - Code blocks in messages and reply previews have a copy button, which appears on hover or keyboard focus. Suggested changes don't.
 - A review's message in the right pane shows a badge with its verdict: Approved, Changes requested, Commented or Dismissed.
 - In a PR: the main conversation pinned on top, with a badge for its state unless it's Quiet, then sections Needs you, Waiting, Addressed?, Quiet, and Resolved (collapsed, greyed out).
-- Unread threads are marked; opening a thread marks it read locally.
+- Unread threads are marked; opening a thread marks it read locally. Right-clicking a thread's card marks it unread, or read if it's unread.
 
 **Right pane: thread detail**
 

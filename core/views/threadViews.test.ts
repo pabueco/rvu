@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { emptyLocalState, deriveThreadViews, type LocalState } from '../domain/threadView'
+import { emptyLocalState, deriveThreadViews, MARKED_UNREAD, type LocalState } from '../domain/threadView'
 import { previewOf, shortAgo } from '../domain/preview'
 import type { ConvEvent, PullRequest, PullSnapshot, ThreadRecord, Viewer } from '../domain/types'
 import { inboxView, needsYouByPr, prView, runView, waitingView } from './threadViews'
@@ -127,6 +127,45 @@ describe('deriveThreadViews', () => {
     it('the viewer\'s own messages never make a thread unread', () => {
       const own = [message(t, '2026-01-02T00:00:00Z', 'me')]
       expect(derive([snap(pr(1), [t], own)])[0]!.unread).toBe(false)
+    })
+
+    describe('marked unread', () => {
+      const marked = () => {
+        const local = emptyLocalState()
+        local.readThrough[t.key] = MARKED_UNREAD
+        return local
+      }
+
+      it('holds for a thread already read', () => {
+        expect(derive([snap(pr(1), [t], events)], marked())[0]!.unread).toBe(true)
+      })
+
+      it('holds for messages older than adding the repo', () => {
+        const local = marked()
+        local.repoAddedAt['o/r'] = '2026-02-01T00:00:00Z'
+        expect(derive([snap(pr(1), [t], events)], local)[0]!.unread).toBe(true)
+      })
+
+      it('holds for a thread with only the viewer\'s own messages', () => {
+        const own = [message(t, '2026-01-02T00:00:00Z', 'me')]
+        expect(derive([snap(pr(1), [t], own)], marked())[0]!.unread).toBe(true)
+      })
+
+      it('ends once the thread is read again', () => {
+        const local = marked()
+        local.readThrough[t.key] = '2026-01-02T00:00:00Z'
+        expect(derive([snap(pr(1), [t], events)], local)[0]!.unread).toBe(false)
+      })
+
+      it('works on a review request', () => {
+        const requested = snap(pr(1, { author: { login: 'anna', kind: 'user' }, reviewRequests: [{ kind: 'user', login: 'me' }] }), [])
+        const key = 'o/r#1:review_request'
+        const local = emptyLocalState()
+        local.readThrough[key] = 'read'
+        expect(derive([requested], local)[0]!.unread).toBe(false)
+        local.readThrough[key] = MARKED_UNREAD
+        expect(derive([requested], local)[0]!.unread).toBe(true)
+      })
     })
   })
 })

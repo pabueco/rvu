@@ -1,6 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { newDraft } from '../../core/drafts/drafts'
+import { MARKED_UNREAD } from '../../core/domain/threadView'
 import type { PullSnapshot } from '../../core/domain/types'
 import type { Db, Row, SqlValue } from './db'
 import { CACHE_VERSION, migrate, MIGRATIONS } from './migrations'
@@ -156,6 +157,12 @@ describe('SqliteStore', () => {
     await store.setSyncMeta('o/r', { etag: 'e', lastFullAt: 5 })
     await store.setSyncMeta('o/r', { etag: null, lastFullAt: 6 })
     expect(await store.getSyncMeta('o/r')).toEqual({ etag: null, lastFullAt: 6 })
+  })
+
+  it('keeps a thread marked unread as such', async () => {
+    await store.markRead('T', 't1')
+    await store.markRead('T', MARKED_UNREAD)
+    expect((await store.loadLocalState()).readThrough).toEqual({ T: MARKED_UNREAD })
   })
 
   it('round-trips local state', async () => {
