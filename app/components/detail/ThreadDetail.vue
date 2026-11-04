@@ -45,20 +45,35 @@ const scroller = ref<HTMLElement | null>(null)
  */
 let following = false
 
+function openedMessage() {
+  const id = openedAt.value.messageId
+  return id ? scroller.value?.querySelector(`[data-message-id="${CSS.escape(id)}"]`) ?? null : null
+}
+
 function scrollToOpened() {
   const pane = scroller.value
   if (!pane) return
-  const id = openedAt.value.messageId
-  const target = id ? pane.querySelector(`[data-message-id="${CSS.escape(id)}"]`) : null
+  const target = openedMessage()
   // Not `scrollIntoView`, which can also move the page behind the pane.
   pane.scrollTop = target
     ? pane.scrollTop + target.getBoundingClientRect().top - pane.getBoundingClientRect().top - PANE_PADDING
     : 0
 }
 
+/** Removing the class first, with a layout between, restarts it on a thread opened again. */
+function highlightOpened() {
+  scroller.value?.querySelector('.message-highlight')?.classList.remove('message-highlight')
+  const target = openedMessage()
+  if (!target) return
+  void target.getBoundingClientRect()
+  target.classList.add('message-highlight')
+  target.addEventListener('animationend', () => target.classList.remove('message-highlight'), { once: true })
+}
+
 watch(openedAt, () => {
   following = true
   scrollToOpened()
+  highlightOpened()
 }, { flush: 'post', immediate: true })
 
 const paneSize = new ResizeObserver(() => following && scrollToOpened())

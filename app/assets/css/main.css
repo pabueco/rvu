@@ -50,6 +50,26 @@ html, body, #__nuxt {
   list-style: none;
 }
 
+/* Says which message a thread opened at, in the colors of the selected card. */
+.message-highlight {
+  border-radius: 2px;
+  outline: 1px solid transparent;
+  outline-offset: 6px;
+  animation: message-highlight 2s ease-out;
+}
+@keyframes message-highlight {
+  0%, 35% {
+    background-color: color-mix(in oklab, var(--ui-primary) 8%, transparent);
+    box-shadow: 0 0 0 6px color-mix(in oklab, var(--ui-primary) 8%, transparent);
+    outline-color: color-mix(in oklab, var(--ui-primary) 45%, transparent);
+  }
+  100% {
+    background-color: transparent;
+    box-shadow: 0 0 0 6px transparent;
+    outline-color: transparent;
+  }
+}
+
 /* Outside the `<pre>`, so it stays in the corner when long lines scroll. */
 .markdown-body .code-block {
   position: relative;
