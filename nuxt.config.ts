@@ -11,7 +11,11 @@ export default defineNuxtConfig({
   icon: {
     provider: 'none',
     fallbackToApi: false,
-    clientBundle: { scan: true },
+    clientBundle: {
+      scan: true,
+      // The scan doesn't read `.ts` files, so icons named only there go here.
+      icons: ['lucide:clipboard-check'],
+    },
   },
   alias: {
     '@core': fileURLToPath(new URL('./core', import.meta.url)),
