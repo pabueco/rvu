@@ -18,9 +18,20 @@ html, body, #__nuxt {
   cursor: default;
 }
 
+/*
+ * The GitHub stylesheet brings its own palette, which is tinted blue. Pointing its
+ * variables at the app's theme keeps markdown in step with it, in both color modes.
+ * Syntax highlighting and alerts keep GitHub's colors, which carry meaning.
+ */
 .markdown-body {
-  background: transparent;
-  color: var(--ui-text);
+  --bgColor-default: transparent;
+  --bgColor-muted: color-mix(in oklab, var(--ui-bg-elevated) 60%, transparent);
+  --bgColor-neutral-muted: var(--ui-bg-elevated);
+  --borderColor-default: var(--ui-border-accented);
+  --borderColor-muted: var(--ui-border);
+  --fgColor-default: var(--ui-text);
+  --fgColor-muted: var(--ui-text-muted);
+  --fgColor-accent: var(--ui-primary);
   font-family: inherit;
   font-size: 13px;
   line-height: 1.5;
