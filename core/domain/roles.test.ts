@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { mentionsLogin } from './mentions'
-import { deriveRole, highestRole } from './roles'
+import { deriveRole } from './roles'
 import type { ConvEvent, PullRequest, PullSnapshot, Viewer } from './types'
 
 const viewer: Viewer = { login: 'me', teams: ['acme/core'] }
@@ -81,14 +81,6 @@ describe('deriveRole', () => {
 
   it('tolerates a deleted author', () => {
     expect(deriveRole(snap({ author: null }), viewer)).toBe('other')
-  })
-})
-
-describe('highestRole', () => {
-  it('picks the highest priority present', () => {
-    expect(highestRole(['other', 'involved', 'reviewing'])).toBe('reviewing')
-    expect(highestRole(['other', 'mine'])).toBe('mine')
-    expect(highestRole(['other'])).toBe('other')
   })
 })
 

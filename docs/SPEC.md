@@ -55,7 +55,7 @@ Each open PR is placed in one group, first match wins:
 3. **Involved:** the user commented, was mentioned, or is assigned.
 4. **Other open:** everything else in the repo, collapsed by default.
 
-A stack stays together: the whole stack sits in the highest-priority group of any of its PRs.
+A stack can span groups: it appears in each group it has PRs in, showing only the PRs of that group.
 
 ### Threads
 
@@ -103,7 +103,7 @@ The PR header shows the type, scope and number above the title, then PR state, r
 
 - Smart folders at the top: Inbox, Waiting, Drafts, each with a count.
 - Below, one section per repo, with PRs grouped as Mine, Reviewing, Involved and Other open (collapsed).
-- Each stack renders as one collapsible group listing all its PRs flat, with a name and a PR count. The name is generated on-device from its PR titles when that's available, and otherwise a placeholder such as "Stack #2". Side branches in a stack may get a small indent.
+- In each role group, a stack renders as one collapsible group listing its PRs of that role flat, with a name and a PR count. The name is generated on-device from its PR titles when that's available, and otherwise a placeholder such as "Stack #2". Side branches in a stack may get a small indent.
 - Each PR shows a badge with its number of Needs you threads.
 - Each PR is a small two-line card by default: the description in full, then type, scope and PR number smaller below. A setting switches the list to compact one-line rows.
 - PR titles are split with a format the user can change, which defaults to conventional commits (`<type>[(<scope>)][!]: <description>`). A title that doesn't match is shown in full. The PR header splits titles the same way.

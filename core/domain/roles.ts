@@ -39,10 +39,3 @@ export function deriveRole(s: PullSnapshot, viewer: Viewer): PrRole {
 
   return 'other'
 }
-
-/** A stack sits in the highest-priority role of any member. */
-export function highestRole(roles: Iterable<PrRole>): PrRole {
-  let best = ROLE_ORDER.length - 1
-  for (const role of roles) best = Math.min(best, ROLE_ORDER.indexOf(role))
-  return ROLE_ORDER[best]!
-}

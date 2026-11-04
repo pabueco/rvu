@@ -56,27 +56,77 @@ describe('buildSidebarRepo', () => {
     expect(group(repo, 'other').items.map(i => i.key)).toEqual(['o/r#2'])
   })
 
-  it('keeps a stack whole in the highest role of any member', () => {
+  it('shows a stack in each role it has PRs in, with only the PRs of that role', () => {
     const repo = buildSidebarRepo({
       repo: 'o/r',
       snapshots: [
         snap(1, 'a', 'main'),
-        snap(2, 'b', 'a', { reviewRequests: [{ kind: 'user', login: 'me' }] }),
-        snap(3, 'c', 'b'),
+        snap(2, 'b', 'a', { author: { login: 'me', kind: 'user' } }),
+        snap(3, 'c', 'b', { reviewRequests: [{ kind: 'user', login: 'me' }] }),
+        snap(4, 'd', 'c'),
       ],
       viewer,
     })
-    const reviewing = group(repo, 'reviewing')
-    expect(reviewing.items).toHaveLength(1)
-    expect(reviewing.count).toBe(3)
-    expect(group(repo, 'other').count).toBe(0)
+    const numbersIn = (role: string) => {
+      const [stack, ...rest] = group(repo, role).items
+      if (stack?.kind !== 'stack' || rest.length) throw new Error('expected one stack')
+      return stack.members.map(m => m.pr.number)
+    }
+    expect(numbersIn('mine')).toEqual([2])
+    expect(numbersIn('reviewing')).toEqual([3])
+    expect(numbersIn('other')).toEqual([4, 1])
+    expect(group(repo, 'involved').items).toEqual([])
+    expect(repo.groups.map(g => g.count)).toEqual([1, 1, 0, 2])
+  })
 
-    const stack = reviewing.items[0]!
-    if (stack.kind !== 'stack') throw new Error('expected a stack')
-    expect(stack.title).toBe('Stack #1')
-    expect(stack.members.map(m => m.pr.number)).toEqual([3, 2, 1])
-    // Each member still knows its own role, even though the group is shared.
-    expect(stack.members.map(m => m.role)).toEqual(['other', 'reviewing', 'other'])
+  it('names and describes a split stack by all of its PRs', () => {
+    const prKeysSeen: string[][] = []
+    const repo = buildSidebarRepo({
+      repo: 'o/r',
+      snapshots: [snap(1, 'a', 'main', { author: { login: 'me', kind: 'user' } }), snap(2, 'b', 'a')],
+      viewer,
+      stackName: (keys) => {
+        prKeysSeen.push(keys)
+        return 'Export errors'
+      },
+    })
+    const parts = [group(repo, 'mine').items[0]!, group(repo, 'other').items[0]!]
+    for (const part of parts) {
+      if (part.kind !== 'stack') throw new Error('expected a stack')
+      expect(part.title).toBe('Export errors')
+      expect(part.allMembers.map(m => m.pr.number)).toEqual([2, 1])
+    }
+    expect(prKeysSeen).toEqual([['o/r#2', 'o/r#1']])
+  })
+
+  it('counts only the needs-you threads of the PRs a role shows', () => {
+    const repo = buildSidebarRepo({
+      repo: 'o/r',
+      snapshots: [snap(1, 'a', 'main', { author: { login: 'me', kind: 'user' } }), snap(2, 'b', 'a')],
+      viewer,
+      needsYou: key => (key === 'o/r#1' ? 2 : 1),
+    })
+    const needsYouIn = (role: string) => {
+      const stack = group(repo, role).items[0]!
+      if (stack.kind !== 'stack') throw new Error('expected a stack')
+      return stack.needsYou
+    }
+    expect(needsYouIn('mine')).toBe(2)
+    expect(needsYouIn('other')).toBe(1)
+  })
+
+  it('sorts a part of a stack by the PRs it shows', () => {
+    const repo = buildSidebarRepo({
+      repo: 'o/r',
+      snapshots: [
+        snap(1, 'a', 'main'),
+        snap(2, 'b', 'a'),
+        snap(9, 'c', 'b', { author: { login: 'me', kind: 'user' } }),
+        snap(5, 'lone', 'main'),
+      ],
+      viewer,
+    })
+    expect(group(repo, 'other').items.map(i => i.key)).toEqual(['o/r#5', 'o/r#1'])
   })
 
   it('adds up needs-you counts for a stack', () => {
@@ -199,6 +249,20 @@ describe('stackMembership', () => {
 
     expect(stack.members.map(m => membership.get(m.pr.key)?.position)).toEqual([0, 1, 2])
     expect(membership.get('o/r#1')).toMatchObject({ key: stack.key, title: stack.title })
+  })
+
+  it('keeps a PR\'s place in the whole stack when the stack is split by role', () => {
+    const repo = buildSidebarRepo({
+      repo: 'o/r',
+      snapshots: [
+        snap(1, 'a', 'main'),
+        snap(2, 'b', 'a', { author: { login: 'me', kind: 'user' } }),
+        snap(3, 'c', 'b'),
+      ],
+      viewer,
+    })
+    const membership = stackMembership([repo])
+    expect(['o/r#3', 'o/r#2', 'o/r#1'].map(key => membership.get(key)?.position)).toEqual([0, 1, 2])
   })
 
   it('uses the same name the sidebar shows, generated or not', () => {

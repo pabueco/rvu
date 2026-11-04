@@ -83,6 +83,7 @@ const menu = computed(() => [[{
           <SidebarStackGroup
             v-if="item.kind === 'stack'"
             :stack="item"
+            :role="group.role"
             :collapsed-by-default="group.role === 'other'"
           />
           <SidebarPrRow v-else :item="item.item" />

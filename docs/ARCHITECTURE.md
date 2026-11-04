@@ -150,7 +150,7 @@ Prompts are derived. `pendingAfterPush` compares each queued draft's saved head 
 
 ## Decisions
 
-- **Stacks** are one collapsible group listing all their PRs flat, top of the stack first. Side branches get one small indent. The whole stack sits in the highest-priority role of any member. `stackTitle(stack)` gives the placeholder "Stack #2", which shows until a generated name exists and whenever the provider is off.
+- **Stacks** are one collapsible group per role they have PRs in, listing that role's PRs flat, top of the stack first. Side branches get one small indent. Names and positions still come from the whole stack, and each role's part collapses on its own. `stackTitle(stack)` gives the placeholder "Stack #2", which shows until a generated name exists and whenever the provider is off.
 - **Non-resolvable threads:** a reply to a review summary posts to the main conversation with a quote, and a local `sent_link` moves it to Waiting. `e` on a thread that can't be resolved offers "mark done".
 - **Bots:** bot review threads count as messages. Bot main-thread comments and bot review summaries don't. A setting lists extra ignored logins.
 - **Drafts** autosave as you type, which covers "Save draft".

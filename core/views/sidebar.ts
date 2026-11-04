@@ -1,4 +1,4 @@
-import { deriveRole, highestRole, ROLE_ORDER, type PrRole } from '../domain/roles'
+import { deriveRole, ROLE_ORDER, type PrRole } from '../domain/roles'
 import { defaultTitleParser, type ParsedTitle, type TitleParser } from '../domain/prTitle'
 import { detectStacks, stackTitle, type Stack } from '../domain/stacks'
 import type { PullRequest, PullSnapshot, Viewer } from '../domain/types'
@@ -14,7 +14,17 @@ export interface SidebarPr {
 
 export type SidebarItem =
   | { kind: 'pr', key: string, item: SidebarPr }
-  | { kind: 'stack', key: string, title: string, stack: Stack, members: SidebarPr[], needsYou: number }
+  | {
+    kind: 'stack'
+    key: string
+    title: string
+    stack: Stack
+    /** The stack's PRs in this item's role. */
+    members: SidebarPr[]
+    /** Every PR in the stack, whatever its role. */
+    allMembers: SidebarPr[]
+    needsYou: number
+  }
 
 export interface SidebarGroup {
   role: PrRole
@@ -65,7 +75,7 @@ export function buildSidebarRepo({
   const inStack = new Set<string>()
 
   for (const stack of stacks) {
-    const members: SidebarPr[] = stack.members.map((m) => {
+    const allMembers: SidebarPr[] = stack.members.map((m) => {
       inStack.add(m.prKey)
       const { pr } = byKey.get(m.prKey)!
       return {
@@ -76,14 +86,19 @@ export function buildSidebarRepo({
         branchDepth: m.branchDepth,
       }
     })
-    grouped.get(highestRole(members.map(m => m.role)))!.push({
-      kind: 'stack',
-      key: stack.key,
-      title: stackName(stack.members.map(m => m.prKey)) ?? stackTitle(stack),
-      stack,
-      members,
-      needsYou: members.reduce((n, m) => n + m.needsYou, 0),
-    })
+    const title = stackName(stack.members.map(m => m.prKey)) ?? stackTitle(stack)
+    for (const role of new Set(allMembers.map(m => m.role))) {
+      const members = allMembers.filter(m => m.role === role)
+      grouped.get(role)!.push({
+        kind: 'stack',
+        key: stack.key,
+        title,
+        stack,
+        members,
+        allMembers,
+        needsYou: members.reduce((n, m) => n + m.needsYou, 0),
+      })
+    }
   }
 
   for (const s of open) {
@@ -119,7 +134,7 @@ export function stackMembership(repos: SidebarRepo[]): Map<string, StackRef> {
     for (const { items } of groups) {
       for (const item of items) {
         if (item.kind !== 'stack') continue
-        item.members.forEach((member, position) => {
+        item.allMembers.forEach((member, position) => {
           membership.set(member.pr.key, { key: item.key, title: item.title, position })
         })
       }

@@ -1,13 +1,15 @@
 <script setup lang="ts">
+import type { PrRole } from '@core/domain/roles'
 import type { SidebarItem } from '@core/views/sidebar'
 
 const props = defineProps<{
   stack: Extract<SidebarItem, { kind: 'stack' }>
+  role: PrRole
   collapsedByDefault: boolean
 }>()
 
 const { isCollapsed, toggle } = useCollapsed()
-const key = computed(() => `stack:${props.stack.key}`)
+const key = computed(() => `stack:${props.role}:${props.stack.key}`)
 const collapsed = computed(() => isCollapsed(key.value, props.collapsedByDefault))
 const { prListDensity } = useWorkspace()
 </script>

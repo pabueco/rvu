@@ -17,7 +17,7 @@ const failed = new Set<string>()
 const asking = new Set<string>()
 let initialized = false
 
-const fingerprint = (stack: SidebarStack) => stack.members.map(m => `${m.pr.key}=${m.pr.title}`).join('\n')
+const fingerprint = (stack: SidebarStack) => stack.allMembers.map(m => `${m.pr.key}=${m.pr.title}`).join('\n')
 
 async function nameStack(repo: string, stack: SidebarStack, priority: number) {
   const { savedStackNames, snapshots, stackNamesEnabled } = useWorkspace()
@@ -25,7 +25,7 @@ async function nameStack(repo: string, stack: SidebarStack, priority: number) {
   if (asking.has(key)) return
   asking.add(key)
   try {
-    const answer = await llmQueue.request(key, stackNameRequest(stack.members.map(m => m.title)), priority)
+    const answer = await llmQueue.request(key, stackNameRequest(stack.allMembers.map(m => m.title)), priority)
     const name = cleanStackName(answer)
     if (!name) {
       failed.add(key)
@@ -39,7 +39,7 @@ async function nameStack(repo: string, stack: SidebarStack, priority: number) {
     }
     const next = withStackName(
       savedStackNames.value[repo] ?? [],
-      { name, prKeys: stack.members.map(m => m.pr.key) },
+      { name, prKeys: stack.allMembers.map(m => m.pr.key) },
       open,
     )
     savedStackNames.value = { ...savedStackNames.value, [repo]: next }
@@ -56,7 +56,10 @@ async function nameStack(repo: string, stack: SidebarStack, priority: number) {
   }
 }
 
-/** Queues every stack without a name, your own first. Never blocks anything. */
+/**
+ * Queues every stack without a name, your own first. A stack split across roles
+ * is only asked about once, because `asking` already has it.
+ */
 function nameMissing() {
   const { sidebar, savedStackNames, stackNamesEnabled } = useWorkspace()
   const { ready } = useLlm()
@@ -67,7 +70,7 @@ function nameMissing() {
       const priority = ROLE_ORDER.indexOf(group.role)
       for (const item of group.items) {
         if (item.kind !== 'stack') continue
-        if (findStackName(item.members.map(m => m.pr.key), saved)) continue
+        if (findStackName(item.allMembers.map(m => m.pr.key), saved)) continue
         if (failed.has(fingerprint(item))) continue
         void nameStack(repo.repo, item, priority)
       }
