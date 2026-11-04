@@ -124,7 +124,7 @@ The PR header shows the type, scope and number above the title, then PR state, r
 **Right pane: thread detail**
 
 - A bar with the thread's state, its file and line range, and buttons to open it; the diff hunk below it.
-- Comments in order, with pushes between them shown as inline markers.
+- Comments in order, with pushes between them shown as inline markers. A thread opens at its first unread message, otherwise its newest. If that's the first message, it opens at the top, so the diff hunk stays in view.
 - The editor at the bottom with Send now, Send after push, and Resolve.
 
 Light and dark themes follow the system setting.

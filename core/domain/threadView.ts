@@ -33,6 +33,8 @@ export interface ThreadView extends DerivedState {
   /** The review behind a review thread, including a bot's, which isn't a message. */
   review: ConvEvent | null
   unread: boolean
+  /** Where reading should pick up. Null if the thread was marked unread by hand. */
+  firstUnread: ConvEvent | null
   /** A manual state is currently in effect. */
   overridden: boolean
   /** Who asked for the viewer's review, on a review request where that's known. */
@@ -46,15 +48,23 @@ export interface DeriveInput {
   policy?: StatePolicy
 }
 
-function isUnread(thread: ThreadRecord, pr: PullRequest, messages: ConvEvent[], viewer: Viewer, local: LocalState): boolean {
-  if (local.readThrough[thread.key] === MARKED_UNREAD) return true
-  const incoming = messages.filter(m => m.actor?.login.toLowerCase() !== viewer.login.toLowerCase())
-  const latest = incoming.at(-1)
-  if (!latest) return false
+function firstUnreadOf(thread: ThreadRecord, pr: PullRequest, messages: ConvEvent[], viewer: Viewer, local: LocalState): ConvEvent | null {
+  if (local.readThrough[thread.key] === MARKED_UNREAD) return null
   // Anything older than adding the repo starts as read, or a big repo would
   // arrive with thousands of unread threads.
   const seen = local.readThrough[thread.key] ?? local.repoAddedAt[pr.repo]
-  return seen === undefined || latest.at > seen
+  return messages.find(m =>
+    m.actor?.login.toLowerCase() !== viewer.login.toLowerCase() && (seen === undefined || m.at > seen)) ?? null
+}
+
+/**
+ * The message a thread opens at: where reading picks up, otherwise the newest,
+ * which is what its card describes. Null means the top, for a thread's first
+ * message, so a code thread's diff stays in view above it.
+ */
+export function messageToOpenAt(view: ThreadView): string | null {
+  const target = view.firstUnread ?? view.lastMessage
+  return target && target.id !== view.messages[0]?.id ? target.id : null
 }
 
 function reviewRequestView(s: PullSnapshot, viewer: Viewer, local: LocalState): ThreadView {
@@ -80,6 +90,7 @@ function reviewRequestView(s: PullSnapshot, viewer: Viewer, local: LocalState): 
     lastMessage: null,
     review: null,
     unread: !local.readThrough[key],
+    firstUnread: null,
     overridden: Boolean(override),
     requestedBy: s.reviewRequestedBy?.[viewer.login.toLowerCase()],
     ...(override
@@ -110,6 +121,7 @@ export function deriveThreadViews({ snapshots, viewer, local, policy }: DeriveIn
       // An override only counts while it's what decided the state.
       const override = local.overrides[thread.key]
       const overridden = Boolean(override) && (derived.reason === OVERRIDE_REASON)
+      const firstUnread = firstUnreadOf(thread, s.pr, messages, viewer, local)
       views.push({
         thread,
         pr: s.pr,
@@ -118,7 +130,8 @@ export function deriveThreadViews({ snapshots, viewer, local, policy }: DeriveIn
         review: thread.kind === 'review_summary'
           ? s.events.find(e => e.kind === 'review' && e.threadKey === thread.key) ?? null
           : null,
-        unread: isUnread(thread, s.pr, messages, viewer, local),
+        unread: local.readThrough[thread.key] === MARKED_UNREAD || firstUnread !== null,
+        firstUnread,
         overridden,
         ...derived,
       })

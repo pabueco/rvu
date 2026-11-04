@@ -3,8 +3,10 @@ import { buildThreadTimeline, pushLabel } from '@core/domain/threadTimeline'
 import { shortAgo } from '@core/domain/preview'
 import { shortcutHint } from '~/shortcuts'
 
-const { selectedThread, selection, snapshots, currentPr, prLoad } = useWorkspace()
+const { selectedThread, selection, snapshots, currentPr, prLoad, openedAt } = useWorkspace()
 const actions = usePrActions()
+
+const PANE_PADDING = 16
 
 const now = ref(Date.now())
 let timer: ReturnType<typeof setInterval>
@@ -35,6 +37,36 @@ const location = computed(() => {
   const lines = range.start && range.start !== range.end ? `L${range.start}–${range.end}` : `L${range.end}`
   return `${thread.path} ${lines}`
 })
+
+const scroller = ref<HTMLElement | null>(null)
+/**
+ * Images load late and push the message down, and a draft's editor grows and shrinks
+ * the pane, so this stays on the message until the viewer takes over.
+ */
+let following = false
+
+function scrollToOpened() {
+  const pane = scroller.value
+  if (!pane) return
+  const id = openedAt.value.messageId
+  const target = id ? pane.querySelector(`[data-message-id="${CSS.escape(id)}"]`) : null
+  // Not `scrollIntoView`, which can also move the page behind the pane.
+  pane.scrollTop = target
+    ? pane.scrollTop + target.getBoundingClientRect().top - pane.getBoundingClientRect().top - PANE_PADDING
+    : 0
+}
+
+watch(openedAt, () => {
+  following = true
+  scrollToOpened()
+}, { flush: 'post', immediate: true })
+
+const paneSize = new ResizeObserver(() => following && scrollToOpened())
+watch(scroller, (pane, previous) => {
+  if (previous) paneSize.unobserve(previous)
+  if (pane) paneSize.observe(pane)
+})
+onUnmounted(() => paneSize.disconnect())
 
 const emptyMessage = computed(() => {
   const pr = currentPr.value
@@ -81,7 +113,14 @@ const emptyMessage = computed(() => {
         />
       </div>
 
-      <div class="flex-1 min-h-0 overflow-y-auto p-4 space-y-4" :class="{ 'opacity-70': selectedThread.thread.isResolved }">
+      <div
+        ref="scroller"
+        class="flex-1 min-h-0 overflow-y-auto p-4 space-y-4"
+        :class="{ 'opacity-70': selectedThread.thread.isResolved }"
+        @load.capture="following && scrollToOpened()"
+        @wheel.passive="following = false"
+        @pointerdown="following = false"
+      >
         <div v-if="selectedThread.thread.diffHunk" class="space-y-1">
           <p v-if="selectedThread.thread.isOutdated" class="flex items-center gap-1 text-xs text-warning">
             <UIcon name="i-lucide-history" class="size-3.5" />
@@ -93,6 +132,7 @@ const emptyMessage = computed(() => {
         <template v-for="item in timeline" :key="item.key">
           <DetailMessageItem
             v-if="item.kind === 'message'"
+            :data-message-id="item.event.id"
             :event="item.event"
             :counted="item.counted"
             :now="now"

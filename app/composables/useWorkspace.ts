@@ -5,7 +5,7 @@ import type { MentionableUser } from '@core/actions/editing'
 import { overrideTime } from '@core/actions/reply'
 import { resolveProvider, type Provider, type ProviderMode } from '@core/domain/prLinks'
 import { DEFAULT_POLICY, hasGraphiteComment } from '@core/domain/threadState'
-import { deriveThreadViews, emptyLocalState, MARKED_UNREAD, type LocalState, type ThreadView } from '@core/domain/threadView'
+import { deriveThreadViews, emptyLocalState, MARKED_UNREAD, messageToOpenAt, type LocalState, type ThreadView } from '@core/domain/threadView'
 import type { LocalBranch, PullRequest, PullSnapshot, Viewer } from '@core/domain/types'
 import { SyncEngine } from '@core/sync/engine'
 import { HostError } from '@core/sync/interfaces'
@@ -438,9 +438,14 @@ async function openFromOutside(threadKey: string | null) {
   if (view) await openThread(view)
 }
 
+/** Where the open thread starts. A new object each time, so reopening goes back there. */
+const openedAt = shallowRef<{ messageId: string | null }>({ messageId: null })
+
 async function openThread(view: ThreadView) {
   autoOpened = null
   selectedThreadKey.value = view.thread.key
+  // Before marking it read, which is what says where reading picks up.
+  openedAt.value = { messageId: messageToOpenAt(view) }
   refreshExpiringImages(view)
   if (view.unread) await markRead(view)
 }
@@ -620,6 +625,7 @@ export function useWorkspace() {
     removeRepo,
     select,
     openThread,
+    openedAt,
     markRead,
     markUnread,
     openFromOutside,

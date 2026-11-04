@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { emptyLocalState, deriveThreadViews, MARKED_UNREAD, type LocalState } from '../domain/threadView'
+import { emptyLocalState, deriveThreadViews, MARKED_UNREAD, messageToOpenAt, type LocalState } from '../domain/threadView'
 import { previewOf, shortAgo } from '../domain/preview'
 import type { ConvEvent, PullRequest, PullSnapshot, ThreadRecord, Viewer } from '../domain/types'
 import { inboxView, needsYouByPr, prView, runView, waitingView } from './threadViews'
@@ -344,6 +344,52 @@ describe('review threads', () => {
     const views = deriveThreadViews({ snapshots: [bot, human], viewer, local: emptyLocalState() })
     const sorted = [...views].sort(prView('x', '').sort)
     expect(sorted.map(t => t.review?.id)).toEqual(['H', 'R'])
+  })
+})
+
+describe('messageToOpenAt', () => {
+  const t = thread('o/r#1', 'a')
+  const say = (id: string, day: number, login = 'anna') =>
+    ({ ...message(t, `2026-01-0${day}T00:00:00Z`, login), id })
+  const conversation = [say('one', 1), say('two', 2, 'me'), say('three', 3), say('four', 4)]
+  const open = (events: ConvEvent[], readThrough?: string) => {
+    const local = emptyLocalState()
+    if (readThrough !== undefined) local.readThrough[t.key] = readThrough
+    return messageToOpenAt(derive([snap(pr(1), [t], events)], local)[0]!)
+  }
+
+  it('is the first message that hasn\'t been read', () => {
+    expect(open(conversation, '2026-01-02T00:00:00Z')).toBe('three')
+  })
+
+  it('skips the viewer\'s own messages when looking for it', () => {
+    expect(open([say('one', 1), say('mine', 2, 'me'), say('two', 3)], '2026-01-01T00:00:00Z')).toBe('two')
+  })
+
+  it('is the newest message once everything has been read', () => {
+    expect(open(conversation, '2026-01-04T00:00:00Z')).toBe('four')
+  })
+
+  it('is the newest message when that\'s the viewer\'s own', () => {
+    expect(open([say('one', 1), say('mine', 2, 'me')], '2026-01-02T00:00:00Z')).toBe('mine')
+  })
+
+  it('is the newest message on a thread marked unread, since nothing says where reading stopped', () => {
+    expect(open(conversation, MARKED_UNREAD)).toBe('four')
+  })
+
+  it('is nothing when the first message is the one, so what\'s above it stays visible', () => {
+    expect(open([say('only', 1)], '2026-01-01T00:00:00Z')).toBeNull()
+    expect(open(conversation)).toBeNull()
+  })
+
+  it('is nothing on a thread with no messages', () => {
+    expect(open([])).toBeNull()
+  })
+
+  it('is nothing on a review request', () => {
+    const requested = snap(pr(1, { author: { login: 'anna', kind: 'user' }, reviewRequests: [{ kind: 'user', login: 'me' }] }), [])
+    expect(messageToOpenAt(derive([requested])[0]!)).toBeNull()
   })
 })
 
