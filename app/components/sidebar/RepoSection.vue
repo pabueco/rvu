@@ -7,6 +7,7 @@ const props = defineProps<{ section: SidebarRepo }>()
 const { removeRepo, providerModeOf, providerOf, setProviderMode } = useWorkspace()
 const { isCollapsed, toggle } = useCollapsed()
 
+const repoKey = computed(() => `repo:${props.section.repo}`)
 const branchesKey = computed(() => `branches:${props.section.repo}`)
 const groupKey = (role: PrRole) => `group:${props.section.repo}:${role}`
 const defaultCollapsed = (role: PrRole) => role === 'other'
@@ -46,10 +47,16 @@ const menu = computed(() => [[{
 </script>
 
 <template>
-  <section class="space-y-1">
-    <div class="group flex items-center gap-1 px-1 pt-2">
-      <h2 class="truncate flex-1 text-xs font-semibold text-highlighted select-text">
-        {{ section.repo }}
+  <section class="pt-2 space-y-1">
+    <div class="group relative">
+      <h2>
+        <SidebarCollapseHeader
+          :collapsed="isCollapsed(repoKey, false)"
+          chevron-end
+          @toggle="toggle(repoKey, false)"
+        >
+          <span class="truncate flex-1 pe-6 text-sm font-semibold text-highlighted">{{ section.repo }}</span>
+        </SidebarCollapseHeader>
       </h2>
       <UDropdownMenu :items="menu">
         <UButton
@@ -57,7 +64,7 @@ const menu = computed(() => [[{
           size="xs"
           variant="ghost"
           color="neutral"
-          class="opacity-0 group-hover:opacity-100 focus:opacity-100"
+          class="absolute right-5 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 focus:opacity-100"
           :aria-label="`Options for ${section.repo}`"
         />
       </UDropdownMenu>
@@ -65,43 +72,43 @@ const menu = computed(() => [[{
 
     <SidebarCheckoutDialog v-model:open="checkoutOpen" :repo="section.repo" />
 
-    <p v-if="!visibleGroups.length" class="px-1 text-xs text-dimmed">
-      No open PRs yet.
-    </p>
+    <template v-if="!isCollapsed(repoKey, false)">
+      <p v-if="!visibleGroups.length" class="px-1 text-xs text-dimmed">
+        No open PRs yet.
+      </p>
 
-    <div v-for="group in visibleGroups" :key="group.role">
-      <SidebarCollapseHeader
-        :collapsed="isCollapsed(groupKey(group.role), defaultCollapsed(group.role))"
-        @toggle="toggle(groupKey(group.role), defaultCollapsed(group.role))"
-      >
-        <span class="text-xs text-muted">{{ ROLE_LABELS[group.role] }}</span>
-        <span class="text-xs text-dimmed tabular-nums">{{ group.count }}</span>
-      </SidebarCollapseHeader>
+      <div v-for="group in visibleGroups" :key="group.role" class="pt-1">
+        <SidebarSectionHeader
+          :label="ROLE_LABELS[group.role]"
+          :count="group.count"
+          :collapsed="isCollapsed(groupKey(group.role), defaultCollapsed(group.role))"
+          @toggle="toggle(groupKey(group.role), defaultCollapsed(group.role))"
+        />
 
-      <div v-if="!isCollapsed(groupKey(group.role), defaultCollapsed(group.role))" class="space-y-px">
-        <template v-for="item in group.items" :key="item.key">
-          <SidebarStackGroup
-            v-if="item.kind === 'stack'"
-            :stack="item"
-            :role="group.role"
-            :collapsed-by-default="group.role === 'other'"
-          />
-          <SidebarPrRow v-else :item="item.item" />
-        </template>
+        <div v-if="!isCollapsed(groupKey(group.role), defaultCollapsed(group.role))" class="space-y-px">
+          <template v-for="item in group.items" :key="item.key">
+            <SidebarStackGroup
+              v-if="item.kind === 'stack'"
+              :stack="item"
+              :role="group.role"
+              :collapsed-by-default="group.role === 'other'"
+            />
+            <SidebarPrRow v-else :item="item.item" />
+          </template>
+        </div>
       </div>
-    </div>
 
-    <div v-if="section.localBranches.length">
-      <SidebarCollapseHeader
-        :collapsed="isCollapsed(branchesKey, true)"
-        @toggle="toggle(branchesKey, true)"
-      >
-        <span class="text-xs text-muted">Local, no open PR</span>
-        <span class="text-xs text-dimmed tabular-nums">{{ section.localBranches.length }}</span>
-      </SidebarCollapseHeader>
-      <div v-if="!isCollapsed(branchesKey, true)" class="space-y-px">
-        <SidebarLocalBranchRow v-for="branch in section.localBranches" :key="branch.name" :branch="branch" />
+      <div v-if="section.localBranches.length" class="pt-1">
+        <SidebarSectionHeader
+          label="Local, no open PR"
+          :count="section.localBranches.length"
+          :collapsed="isCollapsed(branchesKey, true)"
+          @toggle="toggle(branchesKey, true)"
+        />
+        <div v-if="!isCollapsed(branchesKey, true)" class="space-y-px">
+          <SidebarLocalBranchRow v-for="branch in section.localBranches" :key="branch.name" :branch="branch" />
+        </div>
       </div>
-    </div>
+    </template>
   </section>
 </template>

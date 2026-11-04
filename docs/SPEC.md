@@ -102,7 +102,7 @@ The PR header shows the type, scope and number above the title, then PR state, r
 **Left pane: folders and PRs**
 
 - Smart folders at the top: Inbox, Waiting, Drafts, each with a count.
-- Below, one section per repo, with PRs grouped as Mine, Reviewing, Involved and Other open (collapsed).
+- Below, one collapsible section per repo, with PRs grouped as Mine, Reviewing, Involved and Other open (collapsed).
 - In each role group, a stack renders as one collapsible group listing its PRs of that role flat, with a name and a PR count. The name is generated on-device from its PR titles when that's available, and otherwise a placeholder such as "Stack #2". Side branches in a stack may get a small indent.
 - Each PR shows a badge with its number of Needs you threads.
 - Local branches with no open PR are cards too: the branch name, then when it was created and last updated, and its diff size. Clicking one copies its name. Compact rows show the name and last update.
