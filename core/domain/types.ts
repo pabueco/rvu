@@ -37,6 +37,22 @@ export interface PrSignals {
   checks: CheckSummary | null
 }
 
+export interface DiffStats {
+  additions: number
+  deletions: number
+  changedFiles: number
+}
+
+/** A branch in the local checkout. Details are null when `git` couldn't supply them. */
+export interface LocalBranch {
+  name: string
+  /** When the branch's first commit was written. */
+  createdAt: string | null
+  /** When its newest commit last changed, which a restack counts as. */
+  updatedAt: string | null
+  stats: DiffStats | null
+}
+
 export interface PullRequest {
   /** "owner/name#123" */
   key: string
@@ -59,7 +75,7 @@ export interface PullRequest {
   /** Only the detail fetch can tell a merged PR from a closed one. */
   merged: boolean
   /** Unknown until the detail fetch has run. Used to spot restacks. */
-  stats: { additions: number, deletions: number, changedFiles: number } | null
+  stats: DiffStats | null
   /** Unknown until the detail fetch has run. */
   signals: PrSignals | null
 }

@@ -1,11 +1,11 @@
 import { vscodeLink } from '@core/domain/editorLink'
 import { checkoutCommand, firstCommentId, prWebUrl, PROVIDER_LABELS, threadWebUrl, type Provider } from '@core/domain/prLinks'
-import { copyText, openExternal } from '~/platform/tauri'
+import { openExternal } from '~/platform/tauri'
 
 /** Opening and copying things about the current PR, for its header, menus and shortcuts. */
 export function usePrActions() {
   const { currentPr, selectedThread, snapshots, checkouts, providerOf } = useWorkspace()
-  const toast = useToast()
+  const copy = useCopy()
 
   const provider = computed<Provider>(() => currentPr.value ? providerOf(currentPr.value.repo) : 'github')
   const hostName = computed(() => PROVIDER_LABELS[provider.value])
@@ -30,17 +30,6 @@ export function usePrActions() {
     if (!view?.thread.path || !path) return null
     return vscodeLink(path, view.thread.path, view.thread.lineRange?.end)
   })
-
-  async function copy(text: string | null | undefined, what: string) {
-    if (!text) return
-    try {
-      await copyText(text)
-      toast.add({ title: `Copied ${what}`, description: text, icon: 'i-lucide-clipboard-check', duration: 2000 })
-    }
-    catch (e) {
-      toast.add({ title: e instanceof Error ? e.message : String(e), color: 'error' })
-    }
-  }
 
   const open = (url: string | null | undefined) => {
     if (url) void openExternal(url)

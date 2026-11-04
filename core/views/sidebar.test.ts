@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { PullRequest, PullSnapshot, Viewer } from '../domain/types'
+import type { LocalBranch, PullRequest, PullSnapshot, Viewer } from '../domain/types'
 import { buildSidebarRepo, stackMembership } from './sidebar'
 
 const viewer: Viewer = { login: 'me', teams: [] }
@@ -36,6 +36,8 @@ function snap(number: number, head: string, base: string, extra: Partial<PullReq
     pushActivityHead: null,
   }
 }
+
+const branch = (name: string): LocalBranch => ({ name, createdAt: null, updatedAt: null, stats: null })
 
 const group = (repo: ReturnType<typeof buildSidebarRepo>, role: string) =>
   repo.groups.find(g => g.role === role)!
@@ -169,9 +171,22 @@ describe('buildSidebarRepo', () => {
       repo: 'o/r',
       snapshots: [snap(1, 'submitted', 'main')],
       viewer,
-      localBranches: ['submitted', 'not-yet'],
+      localBranches: [branch('submitted'), branch('not-yet')],
     })
-    expect(repo.localBranches).toEqual(['not-yet'])
+    expect(repo.localBranches).toEqual([branch('not-yet')])
+  })
+
+  it('still lists a branch whose PR is from a fork, or closed', () => {
+    const repo = buildSidebarRepo({
+      repo: 'o/r',
+      snapshots: [
+        snap(1, 'forked', 'main', { isCrossRepository: true }),
+        snap(2, 'closed', 'main', { status: 'closed' }),
+      ],
+      viewer,
+      localBranches: [branch('forked'), branch('closed')],
+    })
+    expect(repo.localBranches.map(b => b.name)).toEqual(['forked', 'closed'])
   })
 
   it('has no local branches without gt', () => {

@@ -99,16 +99,9 @@ const menu = computed(() => [[{
         <span class="text-xs text-muted">Local, no open PR</span>
         <span class="text-xs text-dimmed tabular-nums">{{ section.localBranches.length }}</span>
       </SidebarCollapseHeader>
-      <ul v-if="!isCollapsed(branchesKey, true)" class="ml-[11px] border-l border-default pl-2.5 space-y-0.5">
-        <li
-          v-for="branch in section.localBranches"
-          :key="branch"
-          class="truncate font-mono text-xs text-muted select-text"
-          :title="branch"
-        >
-          {{ branch }}
-        </li>
-      </ul>
+      <div v-if="!isCollapsed(branchesKey, true)" class="space-y-px">
+        <SidebarLocalBranchRow v-for="branch in section.localBranches" :key="branch.name" :branch="branch" />
+      </div>
     </div>
   </section>
 </template>

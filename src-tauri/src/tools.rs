@@ -181,6 +181,60 @@ pub fn gt_state(checkout: &str) -> Option<String> {
         .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
+/// What `git` says about a local branch's own commits, for the TypeScript side to
+/// interpret. `log` is a line of `<author date>\t<committer date>` per commit, newest
+/// first.
+#[derive(Debug, Serialize)]
+pub struct BranchSummary {
+    pub log: String,
+    pub shortstat: String,
+}
+
+/// `git` with the checkout set, and with English output, because the summary is parsed.
+fn git_in(checkout: &str, args: &[&str]) -> Option<String> {
+    let mut cmd = Command::new("git");
+    cmd.env("PATH", child_path())
+        .env("LC_ALL", "C")
+        .stdin(Stdio::null())
+        .arg("-C")
+        .arg(checkout)
+        .args(args);
+    let out = output_within(cmd, Duration::from_secs(5))?;
+    out.status
+        .success()
+        .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+/// Reads a branch's commits since `base`, the commit `gt` says it's based on. Both
+/// are read only. Or None if `git` can't, such as when `base` is no longer there.
+pub fn git_branch_summary(checkout: &str, branch: &str, base: &str) -> Option<BranchSummary> {
+    // Both end up in a range, so neither can be taken for an option.
+    if base.is_empty() || !base.chars().all(|c| c.is_ascii_hexdigit()) {
+        return None;
+    }
+    let log = git_in(
+        checkout,
+        &[
+            "log",
+            "--first-parent",
+            "--no-show-signature",
+            "--format=%aI%x09%cI",
+            &format!("{base}..refs/heads/{branch}"),
+        ],
+    )?;
+    let shortstat = git_in(
+        checkout,
+        &[
+            "diff",
+            "--shortstat",
+            "--no-ext-diff",
+            "--no-textconv",
+            &format!("{base}...refs/heads/{branch}"),
+        ],
+    )?;
+    Some(BranchSummary { log, shortstat })
+}
+
 /// One finished run of `apfel`, for the TypeScript side to interpret.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]

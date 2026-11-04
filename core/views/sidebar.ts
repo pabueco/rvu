@@ -1,7 +1,7 @@
 import { deriveRole, ROLE_ORDER, type PrRole } from '../domain/roles'
 import { defaultTitleParser, type ParsedTitle, type TitleParser } from '../domain/prTitle'
 import { detectStacks, stackTitle, type Stack } from '../domain/stacks'
-import type { PullRequest, PullSnapshot, Viewer } from '../domain/types'
+import type { LocalBranch, PullRequest, PullSnapshot, Viewer } from '../domain/types'
 import type { StackRef } from './threadGroups'
 
 export interface SidebarPr {
@@ -37,7 +37,7 @@ export interface SidebarRepo {
   repo: string
   groups: SidebarGroup[]
   /** Branches `gt` knows about locally that have no open PR. */
-  localBranches: string[]
+  localBranches: LocalBranch[]
 }
 
 export interface SidebarInput {
@@ -47,10 +47,19 @@ export interface SidebarInput {
   /** Needs you count per PR. */
   needsYou?: (prKey: string) => number
   /** From `gt`, when it's available. */
-  localBranches?: string[]
+  localBranches?: LocalBranch[]
   titleParser?: TitleParser
   /** A better name than the placeholder, when there is one. */
   stackName?: (prKeys: string[]) => string | null
+}
+
+/** The branches that have an open PR, and so aren't listed as local. */
+export function openHeadRefs(snapshots: Iterable<PullSnapshot>): Set<string> {
+  const heads = new Set<string>()
+  for (const { pr } of snapshots) {
+    if (pr.status === 'open' && !pr.isCrossRepository) heads.add(pr.headRef)
+  }
+  return heads
 }
 
 const newestNumber = (item: SidebarItem) =>
@@ -111,11 +120,11 @@ export function buildSidebarRepo({
     })
   }
 
-  const openHeads = new Set(open.filter(s => !s.pr.isCrossRepository).map(s => s.pr.headRef))
+  const openHeads = openHeadRefs(open)
 
   return {
     repo,
-    localBranches: localBranches.filter(branch => !openHeads.has(branch)),
+    localBranches: localBranches.filter(branch => !openHeads.has(branch.name)),
     groups: ROLE_ORDER.map((role) => {
       const items = grouped.get(role)!.sort((a, b) => newestNumber(b) - newestNumber(a))
       return {

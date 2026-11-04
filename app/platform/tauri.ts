@@ -2,6 +2,7 @@ import { invoke, isTauri } from '@tauri-apps/api/core'
 import { writeText } from '@tauri-apps/plugin-clipboard-manager'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import type { Transport } from '@adapters/github/transport'
+import type { RawBranchSummary } from '@adapters/git/branchSummary'
 import type { ApfelTransport } from '@adapters/llm/apfel'
 import type { Db } from '@adapters/store/db'
 
@@ -43,6 +44,11 @@ export function copyText(text: string) {
 /** Raw `gt state` output, or null when Graphite isn't available for this checkout. */
 export function gtState(checkout: string): Promise<string | null> {
   return invoke<string | null>('gt_state', { checkout })
+}
+
+/** What `git` says about a branch since `base`, or null when it can't say. */
+export function gitBranchSummary(checkout: string, branch: string, base: string): Promise<RawBranchSummary | null> {
+  return invoke<RawBranchSummary | null>('git_branch_summary', { checkout, branch, base })
 }
 
 export const tauriApfel: ApfelTransport = {

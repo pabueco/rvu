@@ -6,18 +6,19 @@ import { overrideTime } from '@core/actions/reply'
 import { resolveProvider, type Provider, type ProviderMode } from '@core/domain/prLinks'
 import { DEFAULT_POLICY, hasGraphiteComment } from '@core/domain/threadState'
 import { deriveThreadViews, emptyLocalState, type LocalState, type ThreadView } from '@core/domain/threadView'
-import type { PullRequest, PullSnapshot, Viewer } from '@core/domain/types'
+import type { LocalBranch, PullRequest, PullSnapshot, Viewer } from '@core/domain/types'
 import { SyncEngine } from '@core/sync/engine'
 import { HostError } from '@core/sync/interfaces'
 import { nextDelayMs } from '@core/sync/schedule'
 import { DEFAULT_TITLE_FORMAT, titleParserFor } from '@core/domain/prTitle'
 import { findStackName, type SavedStackName } from '@core/domain/stackNames'
-import { buildSidebarRepo, stackMembership, type SidebarRepo } from '@core/views/sidebar'
+import { buildSidebarRepo, openHeadRefs, stackMembership, type SidebarRepo } from '@core/views/sidebar'
 import { groupByStackAndPr, type GroupNode, type StackRef } from '@core/views/threadGroups'
 import { defaultThreadForPr } from '@core/views/navigation'
 import { inboxView, needsYouByPr, prView, runView, waitingView, type ViewDefinition, type ViewGroup } from '@core/views/threadViews'
+import { parseBranchSummary } from '@adapters/git/branchSummary'
 import { localBranchesFromGtState } from '@adapters/graphite/state'
-import { gtState, tauriDb, tauriTransport } from '~/platform/tauri'
+import { gitBranchSummary, gtState, tauriDb, tauriTransport } from '~/platform/tauri'
 
 const VIEWER_SETTING = 'viewer'
 const CHECKOUTS_SETTING = 'checkouts'
@@ -41,7 +42,7 @@ const repos = ref<string[]>([])
 const snapshots = shallowRef(new Map<string, PullSnapshot>())
 const syncStates = ref<Record<string, RepoSyncState>>({})
 const local = shallowRef<LocalState>(emptyLocalState())
-const localBranches = shallowRef<Record<string, string[]>>({})
+const localBranches = shallowRef<Record<string, LocalBranch[]>>({})
 const branchesCheckedAt = new Map<string, number>()
 const BRANCHES_INTERVAL_MS = 5 * 60_000
 const POLICY_SETTING = 'ignoredLogins'
@@ -126,9 +127,16 @@ async function refreshLocalBranches(repo: string, force = false) {
   if (Boolean(raw) !== Boolean(graphiteCheckouts.value[repo])) {
     graphiteCheckouts.value = { ...graphiteCheckouts.value, [repo]: Boolean(raw) }
   }
-  const branches = localBranchesFromGtState(raw)
-  const existing = localBranches.value[repo] ?? []
-  if (branches.join() !== existing.join()) {
+  const openHeads = openHeadRefs([...snapshots.value.values()].filter(s => s.pr.repo === repo))
+  const branches: LocalBranch[] = []
+  // One at a time, because each is two `git` processes and most repos have few of these.
+  for (const { name, base } of localBranchesFromGtState(raw)) {
+    const summary = checkout && base && !openHeads.has(name)
+      ? await gitBranchSummary(checkout, name, base).catch(() => null)
+      : null
+    branches.push({ name, ...parseBranchSummary(summary) })
+  }
+  if (JSON.stringify(branches) !== JSON.stringify(localBranches.value[repo] ?? [])) {
     localBranches.value = { ...localBranches.value, [repo]: branches }
   }
 }

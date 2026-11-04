@@ -9,7 +9,7 @@ use github::{GitHub, GithubRequest, GithubResponse};
 use serde_json::{Map, Value};
 use tauri::menu::{Menu, MenuItem, Submenu};
 use tauri::{AppHandle, Emitter, Manager, State};
-use tools::{ApfelRun, GhStatus};
+use tools::{ApfelRun, BranchSummary, GhStatus};
 
 #[tauri::command]
 async fn gh_status() -> Result<GhStatus, String> {
@@ -23,6 +23,19 @@ async fn gt_state(checkout: String) -> Result<Option<String>, String> {
     tauri::async_runtime::spawn_blocking(move || tools::gt_state(&checkout))
         .await
         .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn git_branch_summary(
+    checkout: String,
+    branch: String,
+    base: String,
+) -> Result<Option<BranchSummary>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        tools::git_branch_summary(&checkout, &branch, &base)
+    })
+    .await
+    .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -114,6 +127,7 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
         gh_status,
         gt_state,
+        git_branch_summary,
         apfel_info,
         apfel_generate,
         github_request,
@@ -132,6 +146,7 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
         gh_status,
         gt_state,
+        git_branch_summary,
         apfel_info,
         apfel_generate,
         github_request,
