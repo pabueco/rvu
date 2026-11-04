@@ -16,4 +16,6 @@ export interface TransportResponse {
 /** How requests reach GitHub. The Tauri one keeps the token out of the webview. */
 export interface Transport {
   request(req: TransportRequest): Promise<TransportResponse>
+  /** Sends a file to uploads.github.com/user-attachments/assets, with this query string. */
+  upload(query: string, bytes: Uint8Array): Promise<TransportResponse>
 }

@@ -66,6 +66,24 @@ async fn github_request(
     github.request(request).await
 }
 
+/// The file arrives as the raw request body, because a JSON array of bytes would
+/// be slow and many times the size.
+#[tauri::command]
+async fn github_upload(
+    github: State<'_, GitHub>,
+    request: tauri::ipc::Request<'_>,
+) -> Result<GithubResponse, String> {
+    let tauri::ipc::InvokeBody::Raw(body) = request.body() else {
+        return Err("expected the file as raw bytes".into());
+    };
+    let query = request
+        .headers()
+        .get("x-upload-query")
+        .and_then(|value| value.to_str().ok())
+        .ok_or("the upload has no query")?;
+    github.upload(query, bytes::Bytes::copy_from_slice(body)).await
+}
+
 #[tauri::command]
 async fn db_select(
     db: State<'_, Db>,
@@ -135,6 +153,7 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         apfel_info,
         apfel_generate,
         github_request,
+        github_upload,
         db_select,
         db_batch,
         drive::drive_result,
@@ -154,6 +173,7 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         apfel_info,
         apfel_generate,
         github_request,
+        github_upload,
         db_select,
         db_batch
     ]

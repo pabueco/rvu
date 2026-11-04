@@ -1,3 +1,4 @@
+import { placeholderEdit } from '@core/actions/attachments'
 import {
   holdDraft, newDraft, pendingAfterPush, queueForPush, reconcileInterrupted, type Draft, type PushPrompt,
 } from '@core/drafts/drafts'
@@ -59,6 +60,17 @@ function updateText(view: ThreadView, body: string) {
   pendingText.set(key, { view, body })
   clearTimeout(timers.get(key))
   timers.set(key, setTimeout(() => void flushText(key), SAVE_DELAY_MS))
+}
+
+/** Finishes an upload whose editor has gone, such as after moving to another thread. */
+async function replaceInDraft(view: ThreadView, placeholder: string, insert: string) {
+  const key = view.thread.key
+  await flushText(key)
+  const body = drafts.value.get(key)?.body
+  const edit = body === undefined ? null : placeholderEdit(body, placeholder, insert)
+  if (body === undefined || !edit) return
+  updateText(view, body.slice(0, edit.from) + edit.insert + body.slice(edit.to))
+  await flushText(key)
 }
 
 async function ensureDraft(view: ThreadView): Promise<Draft> {
@@ -195,6 +207,7 @@ export function useDrafts() {
     sendingPrs,
     updateText,
     flushText,
+    replaceInDraft,
     sendThreadDraft,
     queueThreadDraft,
     unqueueThreadDraft,

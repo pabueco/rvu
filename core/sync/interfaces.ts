@@ -1,3 +1,4 @@
+import type { AttachmentFile } from '../actions/attachments'
 import type { MentionableUser } from '../actions/editing'
 import type { Draft } from '../drafts/drafts'
 import type { StateOverride } from '../domain/threadState'
@@ -78,6 +79,8 @@ export interface HostAdapter {
   deleteMessage(message: MessageRemote): Promise<void>
   /** The host's own rendering, so a preview matches what gets posted. */
   renderMarkdown(repo: string, text: string): Promise<string>
+  /** Returns the URL to reference. Throws `not_found` if the viewer can't upload to this repo. */
+  uploadAttachment(repo: string, file: AttachmentFile): Promise<string>
   mentionableUsers(repo: string): Promise<MentionableUser[]>
   /** The lowest budget seen in recent responses, if any. */
   budget(): RateBudget | null

@@ -320,6 +320,7 @@ function adapterWith(handler: (req: TransportRequest) => Partial<TransportRespon
       requests.push(req)
       return { status: 200, headers: {}, body: '{}', ...handler(req) }
     },
+    upload: async () => { throw new Error('unexpected upload') },
   }
   return { adapter: new GitHubAdapter(transport), requests }
 }
@@ -412,6 +413,91 @@ describe('mapSignals', () => {
 
   it('has no summary without checks', () => {
     expect(mapChecks([])).toBeNull()
+  })
+})
+
+describe('uploadAttachment', () => {
+  const file = { name: 'my shot.png', contentType: 'image/png', bytes: new Uint8Array([1, 2]) }
+  const repoBody = (push: boolean) => JSON.stringify({ id: 42, permissions: { push } })
+
+  function setup(response: Partial<TransportResponse>, push = true) {
+    const gets: string[] = []
+    const uploads: { query: URLSearchParams, bytes: Uint8Array }[] = []
+    const transport: Transport = {
+      request: async (req) => {
+        gets.push(req.path)
+        return { status: 200, headers: {}, body: repoBody(push) }
+      },
+      upload: async (query, bytes) => {
+        uploads.push({ query: new URLSearchParams(query), bytes })
+        return { status: 201, headers: {}, body: '{}', ...response }
+      },
+    }
+    return { adapter: new GitHubAdapter(transport), gets, uploads }
+  }
+
+  const url = 'https://github.com/user-attachments/assets/1'
+
+  it('sends the file with the repo’s numeric id, and returns the link', async () => {
+    const { adapter, uploads } = setup({ body: JSON.stringify({ url }) })
+    expect(await adapter.uploadAttachment('o/r', file)).toBe(url)
+    expect(Object.fromEntries(uploads[0]!.query)).toEqual({ name: 'my shot.png', content_type: 'image/png', repository_id: '42' })
+    expect(uploads[0]!.bytes).toBe(file.bytes)
+  })
+
+  it('looks the repo up once', async () => {
+    const { adapter, gets } = setup({ body: JSON.stringify({ url }) })
+    await adapter.uploadAttachment('o/r', file)
+    await adapter.uploadAttachment('o/r', file)
+    expect(gets).toEqual(['/repos/o/r'])
+  })
+
+  it('sends nothing when the viewer can’t push, and checks again next time', async () => {
+    const { adapter, gets, uploads } = setup({}, false)
+    expect((await statusOf(adapter.uploadAttachment('o/r', file)))?.kind).toBe('not_found')
+    await statusOf(adapter.uploadAttachment('o/r', file))
+    expect(uploads).toEqual([])
+    expect(gets).toHaveLength(2)
+  })
+
+  it('reads a 404 as no write access', async () => {
+    const { adapter } = setup({ status: 404 })
+    const error = await statusOf(adapter.uploadAttachment('o/r', file))
+    expect(error?.kind).toBe('not_found')
+    expect(error?.message).toContain('write access')
+  })
+
+  it('gives the reasons behind a 422', async () => {
+    const { adapter } = setup({
+      status: 422,
+      body: JSON.stringify({ message: 'Validation Failed', errors: [{ message: 'first reason' }, { message: 'second reason' }] }),
+    })
+    const error = await statusOf(adapter.uploadAttachment('o/r', file))
+    expect(error?.kind).toBe('query')
+    expect(error?.message).toBe('first reason; second reason')
+  })
+
+  it('passes on being rate limited', async () => {
+    const { adapter } = setup({ status: 429, headers: { 'retry-after': '30' } })
+    const error = await statusOf(adapter.uploadAttachment('o/r', file))
+    expect(error?.kind).toBe('rate_limited')
+    expect(error?.retryAfterMs).toBe(30_000)
+  })
+
+  it.each([
+    ['no link', '{}'],
+    ['a link that isn’t https', JSON.stringify({ url: 'javascript:alert(1)' })],
+    ['something other than JSON', '<html>'],
+  ])('refuses a response with %s', async (_, body) => {
+    const { adapter } = setup({ body })
+    expect((await statusOf(adapter.uploadAttachment('o/r', file)))?.kind).toBe('server')
+  })
+
+  it('reports a failed connection as such', async () => {
+    const { adapter } = setup({})
+    const transport = (adapter as unknown as { transport: Transport }).transport
+    transport.upload = async () => { throw new Error('socket closed') }
+    expect((await statusOf(adapter.uploadAttachment('o/r', file)))?.kind).toBe('network')
   })
 })
 

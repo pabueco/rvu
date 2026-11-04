@@ -1,3 +1,4 @@
+import { hasUploadPlaceholder, UPLOAD_PENDING_MESSAGE } from '../actions/attachments'
 import { replyTarget, type ReplyTarget } from '../actions/reply'
 import { canToggleResolved, needsDetail, type PullRequest, type PullSnapshot, type Viewer } from '../domain/types'
 
@@ -78,6 +79,7 @@ export function planSend(draft: Draft, snapshot: PullSnapshot | undefined): Send
   let target: ReplyTarget | null = null
   if (!draft.postedAt) {
     if (!draft.body.trim()) return { ok: false, error: 'This draft is empty.' }
+    if (hasUploadPlaceholder(draft.body)) return { ok: false, error: UPLOAD_PENDING_MESSAGE }
     const messages = snapshot.events
       .filter(e => e.threadKey === thread.key)
       .sort((a, b) => a.at.localeCompare(b.at))

@@ -31,7 +31,7 @@ Nearly everything is TypeScript. Rust is a thin capability layer: it resolves `g
 - Views and state rules change most, and they run under Vitest in Node with no compile step.
 - State derivation has to feed the UI anyway, so a Rust sync engine would mean two models or a heavy bridge.
 - The Tauri-free code runs in plain Node through a second `Transport`, which keeps end-to-end tests simple.
-- The token never enters the webview. PR comments are untrusted HTML rendered next to IPC, so `github_request` injects the token on the Rust side and only reaches api.github.com. Comments are sanitized anyway, and the CSP blocks inline script. The webview can run SQL, but the database holds nothing that isn't already visible in the app.
+- The token never enters the webview. PR comments are untrusted HTML rendered next to IPC, so `github_request` injects the token on the Rust side and only reaches api.github.com. `github_upload` does the same for GitHub's one upload endpoint, `uploads.github.com/user-attachments/assets`, which is undocumented but is what `gh --attach` uses. Comments are sanitized anyway, and the CSP blocks inline script. The webview can run SQL, but the database holds nothing that isn't already visible in the app.
 - Cost: polling runs in the webview and depends on `backgroundThrottling: "disabled"` (macOS 14+). If that proves unreliable, a Rust ticker is a contained change.
 
 ## Core data structures

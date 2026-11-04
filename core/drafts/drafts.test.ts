@@ -1,3 +1,4 @@
+import { uploadPlaceholder, UPLOAD_PENDING_MESSAGE } from '../actions/attachments'
 import { describe, expect, it, vi } from 'vitest'
 import type { ConvEvent, PullRequest, PullSnapshot, ThreadRecord, Viewer } from '../domain/types'
 import { HostError } from '../sync/interfaces'
@@ -90,6 +91,11 @@ describe('planSend', () => {
       target: { kind: 'thread', threadId: 'RT', body: 'in https://github.com/o/r/pull/1/commits/head1' },
       resolveThreadId: null,
     })
+  })
+
+  it('refuses to post an upload’s placeholder', () => {
+    const body = `look\n\n${uploadPlaceholder('a.png', 'id')}`
+    expect(planSend(draft({ body }), snap())).toEqual({ ok: false, error: UPLOAD_PENDING_MESSAGE })
   })
 
   it('adds the resolve step when asked and allowed', () => {

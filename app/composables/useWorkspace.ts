@@ -1,6 +1,7 @@
 import { GitHubAdapter } from '@adapters/github/adapter'
 import { migrate } from '@adapters/store/migrations'
 import { SqliteStore } from '@adapters/store/sqliteStore'
+import type { AttachmentFile } from '@core/actions/attachments'
 import type { MentionableUser } from '@core/actions/editing'
 import { overrideTime } from '@core/actions/reply'
 import { resolveProvider, type Provider, type ProviderMode } from '@core/domain/prLinks'
@@ -565,6 +566,7 @@ async function loadMentionables(repo: string) {
 }
 
 const renderPreview = (repo: string, text: string) => host.renderMarkdown(repo, text)
+const uploadAttachment = (repo: string, file: AttachmentFile) => host.uploadAttachment(repo, file)
 
 /** For the composables built on top of this one. */
 export const services = () => ({ host, store, engine })
@@ -673,6 +675,7 @@ export function useWorkspace() {
     mentionables,
     loadMentionables,
     renderPreview,
+    uploadAttachment,
     linkReply,
     setResolved,
     markDone,

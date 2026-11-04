@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { hasUploadPlaceholder, UPLOAD_PENDING_MESSAGE } from '@core/actions/attachments'
 import { shortAgo } from '@core/domain/preview'
 import { REACTIONS } from '@core/domain/reactions'
 import type { ThreadView } from '@core/domain/threadView'
@@ -22,6 +23,7 @@ const editing = ref(false)
 const saving = ref(false)
 const editText = ref('')
 const editor = ref<{ focusEnd(): void } | null>(null)
+const uploading = computed(() => hasUploadPlaceholder(editText.value))
 
 async function startEdit() {
   editText.value = props.event.body ?? ''
@@ -33,7 +35,7 @@ async function startEdit() {
 
 async function saveEdit() {
   const body = editText.value
-  if (!body.trim() || saving.value) return
+  if (!body.trim() || saving.value || uploading.value) return
   if (body === props.event.body) {
     editing.value = false
     return
@@ -75,9 +77,12 @@ async function saveEdit() {
         placeholder="Write something… Use @ to mention someone."
         @submit="saveEdit"
       />
+      <p v-if="uploading" class="text-xs text-muted" role="status">
+        {{ UPLOAD_PENDING_MESSAGE }}
+      </p>
       <div class="flex justify-end gap-2">
         <UButton label="Cancel" size="sm" variant="ghost" color="neutral" :disabled="saving" @click="editing = false" />
-        <UButton label="Save" size="sm" title="Save (⌘↵)" :loading="saving" :disabled="!editText.trim()" @click="saveEdit" />
+        <UButton label="Save" size="sm" title="Save (⌘↵)" :loading="saving" :disabled="!editText.trim() || uploading" @click="saveEdit" />
       </div>
     </div>
     <template v-else>

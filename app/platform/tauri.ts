@@ -22,6 +22,7 @@ export function ghStatus(): Promise<GhStatus> {
 
 export const tauriTransport: Transport = {
   request: request => invoke('github_request', { request }),
+  upload: (query, bytes) => invoke('github_upload', bytes, { headers: { 'x-upload-query': query } }),
 }
 
 export const tauriDb: Db = {

@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import type { ThreadView } from '@core/domain/threadView'
+import { hasUploadPlaceholder, UPLOAD_PENDING_MESSAGE } from '@core/actions/attachments'
 import { quoteBlock } from '@core/actions/editing'
 import { canReplyIn, canToggleResolved } from '@core/domain/types'
 
 const props = defineProps<{ view: ThreadView }>()
 const { setResolved, markDone, clearOverride } = useWorkspace()
 const {
-  drafts, updateText, flushText, sendThreadDraft, queueThreadDraft, unqueueThreadDraft, setResolveOnSend, discard,
+  drafts, updateText, flushText, replaceInDraft, sendThreadDraft, queueThreadDraft, unqueueThreadDraft, setResolveOnSend, discard,
 } = useDrafts()
 
 const key = computed(() => props.view.thread.key)
@@ -21,7 +22,8 @@ const editor = ref<{ focus(): void, appendBlock(text: string): void } | null>(nu
 const canReply = computed(() => canReplyIn(props.view.thread))
 const hasText = computed(() => body.value.trim().length > 0)
 const isQueued = computed(() => draft.value?.status === 'queued')
-const canSend = computed(() => hasText.value && !busy.value)
+const uploading = computed(() => hasUploadPlaceholder(body.value))
+const canSend = computed(() => hasText.value && !busy.value && !uploading.value)
 const canToggle = computed(() => canToggleResolved(props.view.thread))
 const resolvable = computed(() => canToggle.value && !props.view.thread.isResolved)
 const error = computed(() => actionError.value ?? draft.value?.error ?? null)
@@ -87,11 +89,15 @@ watch(quoteRequest, (request) => {
         ref="editor"
         v-model="body"
         :view="view"
+        :replace-detached="(placeholder, insert) => replaceInDraft(view, placeholder, insert)"
         @submit="send"
         @submit-after-push="queue"
       />
       <p v-if="replyHint" class="text-xs text-muted">
         {{ replyHint }}
+      </p>
+      <p v-if="uploading" class="text-xs text-muted" role="status">
+        {{ UPLOAD_PENDING_MESSAGE }}
       </p>
       <p v-if="isQueued" class="flex items-center gap-1.5 text-xs text-primary" role="status">
         <UIcon name="i-lucide-clock" class="size-3.5" />

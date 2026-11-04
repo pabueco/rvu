@@ -1,3 +1,4 @@
+import type { AttachmentFile } from '../../core/actions/attachments'
 import type { MentionableUser } from '../../core/actions/editing'
 import type { MessageRemote, PrSignals, PullSnapshot, PushActivity, Reaction, ReactionContent, Viewer } from '../../core/domain/types'
 import { HostError, type HostAdapter, type PullIndexPage, type PullThreadStates, type RateBudget, type RepoInfo } from '../../core/sync/interfaces'
@@ -11,6 +12,8 @@ import {
   UPDATE_REVIEW_COMMENT,
 } from './queries'
 import type { Transport, TransportResponse } from './transport'
+
+const NO_UPLOAD_ACCESS = 'Uploading files takes write access to this repo.'
 
 const EDIT_MESSAGE: Record<MessageRemote['kind'], string> = {
   pull: UPDATE_PULL,
@@ -27,8 +30,13 @@ const DELETE_MESSAGE: Partial<Record<MessageRemote['kind'], string>> = {
 function errorFrom(res: TransportResponse): HostError {
   let message = `GitHub returned ${res.status}`
   try {
-    const parsed = JSON.parse(res.body) as { message?: string }
+    const parsed = JSON.parse(res.body) as { message?: string, errors?: unknown }
     if (parsed.message) message = parsed.message
+    // "Validation Failed" says nothing. The reasons are in here.
+    if (Array.isArray(parsed.errors)) {
+      const reasons = parsed.errors.flatMap((e: { message?: unknown } | null) => typeof e?.message === 'string' ? [e.message] : [])
+      if (reasons.length) message = reasons.join('; ')
+    }
   }
   catch {
     // Not JSON, such as an HTML error page. The status is all we have.
@@ -51,6 +59,8 @@ function errorFrom(res: TransportResponse): HostError {
 
 export class GitHubAdapter implements HostAdapter {
   private readonly budgets = new Map<string, RateBudget>()
+  /** Numeric ids of repos the viewer can push to. Losing access shows up as a 404 later. */
+  private readonly uploadRepoIds = new Map<string, number>()
 
   constructor(private readonly transport: Transport) {}
 
@@ -279,6 +289,42 @@ export class GitHubAdapter implements HostAdapter {
     })
     if (res.status !== 200) throw errorFrom(res)
     return res.body
+  }
+
+  private async uploadRepoId(repo: string): Promise<number> {
+    const cached = this.uploadRepoIds.get(repo)
+    if (cached) return cached
+    const raw = await this.get<{ id: number, permissions?: { push?: boolean } }>(`/repos/${repo}`)
+    if (!raw.permissions?.push) throw new HostError('not_found', NO_UPLOAD_ACCESS)
+    this.uploadRepoIds.set(repo, raw.id)
+    return raw.id
+  }
+
+  /** The endpoint `gh --attach` uses. It isn't in the REST docs. */
+  async uploadAttachment(repo: string, file: AttachmentFile): Promise<string> {
+    const id = await this.uploadRepoId(repo)
+    const query = new URLSearchParams({ name: file.name, content_type: file.contentType, repository_id: String(id) })
+
+    let res: TransportResponse
+    try {
+      res = await this.transport.upload(query.toString(), file.bytes)
+    }
+    catch {
+      throw new HostError('network', 'Couldn’t reach GitHub.')
+    }
+    // It answers 404 rather than 403 when the viewer can't write.
+    if (res.status === 404) throw new HostError('not_found', NO_UPLOAD_ACCESS)
+    if (res.status !== 200 && res.status !== 201) throw errorFrom(res)
+
+    let url: string | undefined
+    try {
+      url = (JSON.parse(res.body) as { url?: string }).url
+    }
+    catch {
+      // Handled below, along with a response that has no URL.
+    }
+    if (!url?.startsWith('https://')) throw new HostError('server', 'GitHub didn’t return a link for the upload.')
+    return url
   }
 
   async mentionableUsers(repo: string): Promise<MentionableUser[]> {

@@ -26,5 +26,22 @@ export async function createNodeTransport(): Promise<Transport> {
         body: await response.text(),
       }
     },
+    async upload(query, bytes) {
+      const response = await fetch(`https://uploads.github.com/user-attachments/assets?${query}`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Accept': 'application/vnd.github+json',
+          'Content-Type': 'application/octet-stream',
+          'User-Agent': 'CodeComms',
+        },
+        body: bytes as Uint8Array<ArrayBuffer>,
+      })
+      return {
+        status: response.status,
+        headers: Object.fromEntries(response.headers),
+        body: await response.text(),
+      }
+    },
   }
 }

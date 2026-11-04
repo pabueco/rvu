@@ -2,8 +2,9 @@
 import { autocompletion, closeBrackets, type CompletionContext, type CompletionResult } from '@codemirror/autocomplete'
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
 import { markdown } from '@codemirror/lang-markdown'
-import { EditorState } from '@codemirror/state'
-import { EditorView, keymap, placeholder as placeholderExtension } from '@codemirror/view'
+import { EditorState, Transaction } from '@codemirror/state'
+import { dropCursor, EditorView, keymap, placeholder as placeholderExtension } from '@codemirror/view'
+import { blockAt, placeholderEdit } from '@core/actions/attachments'
 import { rankMentions, type MentionableUser } from '@core/actions/editing'
 
 const props = defineProps<{
@@ -17,7 +18,8 @@ const emit = defineEmits<{
   'update:modelValue': [value: string]
   'submit': []
   'submitAfterPush': []
-  'attachment': []
+  /** Files pasted or dropped, and the part of the document they go in place of. */
+  'files': [files: File[], from: number, to: number]
 }>()
 
 const host = ref<HTMLElement | null>(null)
@@ -39,10 +41,14 @@ function mentionSource(context: CompletionContext): CompletionResult | null {
   }
 }
 
-/** Files can't be uploaded through GitHub's API, so these go to the handoff. */
 function hasFiles(data: DataTransfer | null) {
   return Boolean(data && [...data.items].some(item => item.kind === 'file'))
 }
+
+const filesIn = (data: DataTransfer) => [...data.items].flatMap((item) => {
+  const file = item.kind === 'file' ? item.getAsFile() : null
+  return file ? [file] : []
+})
 
 const theme = EditorView.theme({
   '&': { fontSize: '13px', backgroundColor: 'transparent', color: 'var(--ui-text)', maxHeight: '320px' },
@@ -116,6 +122,7 @@ onMounted(() => {
         history(),
         markdown(),
         closeBrackets(),
+        dropCursor(),
         EditorView.lineWrapping,
         placeholderExtension(props.placeholder ?? ''),
         autocompletion({ override: [mentionSource], icons: false, activateOnTyping: true }),
@@ -132,21 +139,27 @@ onMounted(() => {
           if (update.docChanged) emit('update:modelValue', update.state.doc.toString())
         }),
         EditorView.domEventHandlers({
-          paste(event) {
+          paste(event, target) {
             if (!hasFiles(event.clipboardData)) return false
             event.preventDefault()
-            emit('attachment')
+            const { from, to } = target.state.selection.main
+            emit('files', filesIn(event.clipboardData!), from, to)
             return true
           },
           dragover(event) {
             if (!hasFiles(event.dataTransfer)) return false
             event.preventDefault()
+            event.dataTransfer!.dropEffect = 'copy'
             return true
           },
-          drop(event) {
+          drop(event, target) {
             if (!hasFiles(event.dataTransfer)) return false
             event.preventDefault()
-            emit('attachment')
+            // After the line, because a file gets its own paragraph, and landing inside
+            // the line would split whatever's there, even an image that's already in.
+            const doc = target.state.doc
+            const at = doc.lineAt(target.posAtCoords({ x: event.clientX, y: event.clientY }) ?? doc.length).to
+            emit('files', filesIn(event.dataTransfer!), at, at)
             return true
           },
         }),
@@ -198,6 +211,30 @@ defineExpose({
       selection: { anchor: from + prefix.length + text.length },
     })
     view.focus()
+  },
+  /** Puts text in its own paragraph, in place of a range. Returns where the text ends. */
+  insertParagraph(text: string, from: number, to: number): number {
+    if (!view) return from
+    const doc = view.state.doc
+    const { insert, end } = blockAt(doc.sliceString(0, from), doc.sliceString(to), text)
+    view.dispatch({
+      changes: { from, to, insert },
+      selection: { anchor: from + end },
+      scrollIntoView: true,
+    })
+    view.focus()
+    return from + end
+  },
+  /**
+   * Swaps an upload's placeholder for its result, or says it isn't here. Undo skips
+   * this, so it can't bring back a placeholder whose upload has finished.
+   */
+  replacePlaceholder(placeholder: string, insert: string): boolean {
+    if (!view) return false
+    const changes = placeholderEdit(view.state.doc.toString(), placeholder, insert)
+    if (!changes) return false
+    view.dispatch({ changes, annotations: Transaction.addToHistory.of(false) })
+    return true
   },
 })
 </script>

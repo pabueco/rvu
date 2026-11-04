@@ -1,16 +1,27 @@
 <script setup lang="ts">
+import {
+  attachmentMarkdown, attachmentSizeError, classifyAttachment, uploadPlaceholder, withoutUploadPlaceholders, type AttachmentInfo,
+} from '@core/actions/attachments'
 import { suggestionBlock } from '@core/actions/editing'
 import type { ThreadView } from '@core/domain/threadView'
+import { HostError } from '@core/sync/interfaces'
 import { copyText, openExternal } from '~/platform/tauri'
 
-const props = defineProps<{ view: ThreadView, modelValue: string, placeholder?: string }>()
+const props = defineProps<{
+  view: ThreadView
+  modelValue: string
+  placeholder?: string
+  /** Where an upload's result goes if this editor is gone by the time it finishes. */
+  replaceDetached?: (placeholder: string, insert: string) => void
+}>()
 const emit = defineEmits<{
   'update:modelValue': [value: string]
   'submit': []
   'submitAfterPush': []
 }>()
 
-const { mentionables, loadMentionables, renderPreview } = useWorkspace()
+const { mentionables, loadMentionables, renderPreview, uploadAttachment } = useWorkspace()
+const toast = useToast()
 
 const text = computed({
   get: () => props.modelValue,
@@ -23,6 +34,8 @@ const editor = ref<{
   focusEnd(): void
   insertBlock(text: string): void
   appendBlock(text: string): void
+  insertParagraph(text: string, from: number, to: number): number
+  replacePlaceholder(placeholder: string, insert: string): boolean
 } | null>(null)
 
 onMounted(() => void loadMentionables(props.view.pr.repo))
@@ -65,12 +78,60 @@ function insertSuggestion() {
 }
 
 const handoffOpen = ref(false)
+const handoffReason = ref('')
 const handoffError = ref<string | null>(null)
+
+function offerHandoff(reason: string) {
+  handoffReason.value = reason
+  handoffError.value = null
+  handoffOpen.value = true
+}
+
+function finishUpload(placeholder: string, insert: string) {
+  if (!editor.value?.replacePlaceholder(placeholder, insert)) props.replaceDetached?.(placeholder, insert)
+}
+
+async function upload(file: File, info: AttachmentInfo, placeholder: string) {
+  const repo = props.view.pr.repo
+  try {
+    const bytes = new Uint8Array(await file.arrayBuffer())
+    const url = await uploadAttachment(repo, { name: info.name, contentType: info.contentType, bytes })
+    finishUpload(placeholder, attachmentMarkdown(info.kind, info.name, url))
+  }
+  catch (e) {
+    finishUpload(placeholder, '')
+    const message = e instanceof Error ? e.message : String(e)
+    // The website lets anyone who can comment upload, so the handoff still works.
+    if (e instanceof HostError && e.kind === 'not_found' && editor.value) offerHandoff(message)
+    else toast.add({ title: `Couldn’t upload ${file.name}`, description: message, color: 'error' })
+  }
+}
+
+function attach(files: File[], from: number, to: number) {
+  let unsupported = false
+  for (const file of files) {
+    const info = classifyAttachment(file.name, file.type)
+    if (!info) {
+      unsupported = true
+      continue
+    }
+    const sizeError = attachmentSizeError(file.name, info.kind, file.size)
+    if (sizeError) {
+      toast.add({ title: sizeError, color: 'error' })
+      continue
+    }
+    const placeholder = uploadPlaceholder(info.name, crypto.randomUUID())
+    // The next file goes after this one, and only the first replaces a selection.
+    from = to = editor.value?.insertParagraph(placeholder, from, to) ?? from
+    void upload(file, info, placeholder)
+  }
+  if (unsupported) offerHandoff('CodeComms can upload images and videos, but not this kind of file.')
+}
 
 async function continueOnGitHub() {
   handoffError.value = null
   try {
-    await copyText(text.value)
+    await copyText(withoutUploadPlaceholders(text.value))
     // Starting a browser can take a while, and there's nothing left to do here.
     handoffOpen.value = false
     await openExternal(props.view.thread.url)
@@ -135,7 +196,7 @@ defineExpose({
         :participants="participants"
         @submit="emit('submit')"
         @submit-after-push="emit('submitAfterPush')"
-        @attachment="handoffOpen = true"
+        @files="attach"
       />
     </div>
 
@@ -156,7 +217,7 @@ defineExpose({
       <MarkdownBody v-else :html="preview.html" />
     </div>
 
-    <UModal v-model:open="handoffOpen" title="Continue on GitHub" description="CodeComms can’t upload files, because GitHub has no API for comment attachments.">
+    <UModal v-model:open="handoffOpen" title="Continue on GitHub" :description="handoffReason">
       <template #body>
         <div class="space-y-3 text-sm">
           <p>Your text gets copied, and this thread opens on GitHub. Paste the text there and add your file.</p>

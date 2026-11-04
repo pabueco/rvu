@@ -32,13 +32,13 @@ The MVP is a single-user desktop app covering all open PRs in a few manually add
 - Markdown editor with preview and @-mentions
 - Local drafts, sent now or after the next push
 - Desktop notifications when a thread moves into the inbox
-- Attachments handed off to the browser
+- Image and video uploads, with other files handed off to the browser
 
 **Not in the MVP**
 
 - Per-PR and global timeline views
 - People view and board view
-- In-app file uploads
+- In-app uploads of other file types
 - Team or shared features
 - Other hosts (GitLab, Bitbucket)
 
@@ -170,7 +170,13 @@ Light and dark themes follow the system setting.
 
 ### Attachments
 
-The app does not upload files. When the user pastes or drops a file into the editor, the app offers "Continue on GitHub": it copies the draft text to the clipboard and opens the thread on github.com, where the user pastes the text and adds the file.
+Pasting or dropping an image or video into the editor uploads it, as on github.com. A placeholder appears at once and becomes the file's link when the upload finishes. Anything with a placeholder in it can't be sent, and deleting the placeholder cancels the insert. Uploaded files can't be deleted from GitHub, even if the draft is never sent.
+
+- **Types:** PNG, JPEG, GIF, WebP, SVG, MP4, MOV and WebM.
+- **Sizes:** images up to 10 MB, and videos up to 100 MB. GitHub's limit for videos is lower on Free plans.
+- **Access:** uploading takes write access to the repo.
+
+For other file types, or without write access, the app offers "Continue on GitHub": it copies the draft text to the clipboard and opens the thread on github.com, where the user pastes the text and adds the file.
 
 ### Keyboard
 
@@ -264,4 +270,4 @@ The stack is fixed; the internal architecture is left to the implementer, guided
 - Stack view showing review state per level and what blocks merging.
 - People view grouped by reviewer.
 - Board view with a column per thread state.
-- In-app file uploads if GitHub adds a public API for comment attachments.
+- In-app uploads of other file types, such as putting text files inline or in a gist.

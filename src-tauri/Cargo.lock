@@ -569,6 +569,7 @@ dependencies = [
 name = "codecomms"
 version = "0.1.0"
 dependencies = [
+ "bytes",
  "reqwest",
  "rusqlite",
  "serde",
