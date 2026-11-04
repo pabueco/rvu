@@ -30,6 +30,7 @@ describe('threadActivity', () => {
       expect(activity(view('review_request', [], { requestedBy: 'evan', awaitingSince: 't5' }))).toEqual({
         kind: 'review_requested',
         text: 'evan requested your review',
+        compactText: 'evan requested your review',
         preview: '',
         at: 't5',
       })
@@ -65,6 +66,7 @@ describe('threadActivity', () => {
       expect(activity(view('review_summary', [], { review: event }))).toEqual({
         kind: 'reviewed',
         text: 'copilot reviewed',
+        compactText: 'copilot reviewed',
         preview: 'Looks fine',
         at: 't3',
       })
@@ -120,6 +122,36 @@ describe('threadActivity', () => {
 
     it('copes with a deleted account', () => {
       expect(activity(view('main', [{ ...message('x'), actor: null }])).text).toBe('Someone commented')
+    })
+  })
+
+  describe('compactText', () => {
+    it('leads with the file on a code thread', () => {
+      expect(activity(view('code', [message('me'), message('evan')])).compactText).toBe('icons.ts:42 · evan replied')
+    })
+
+    it('labels the main thread, which the sentence leaves out', () => {
+      const thread = activity(view('main', [message('lucy', '@me look')]))
+      expect(thread.compactText).toBe('Main thread · lucy mentioned you')
+      expect(thread.text).toBe('lucy mentioned you')
+    })
+
+    it('leaves the line out for a code thread without one', () => {
+      const thread = view('code', [message('evan')])
+      thread.thread.lineRange = null
+      expect(activity(thread).compactText).toBe('icons.ts · evan commented')
+    })
+
+    it('has no place for reviews and review requests, which aren\'t anywhere', () => {
+      const event = message('evan', '', { kind: 'review', reviewState: 'APPROVED' })
+      expect(activity(view('review_summary', [event], { review: event })).compactText).toBe('evan approved')
+      expect(activity(view('review_request')).compactText).toBe('Your review was requested')
+    })
+
+    it('says the code changed, in both forms', () => {
+      const thread = activity(view('code', [message('evan')], { state: 'addressed' }))
+      expect(thread.text).toBe('Code changed in icons.ts:42')
+      expect(thread.compactText).toBe('icons.ts:42 · Code changed')
     })
   })
 

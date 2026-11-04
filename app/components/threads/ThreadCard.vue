@@ -26,6 +26,9 @@ watch(selected, (isSelected) => {
 
 const activity = computed(() => threadActivity(props.view, viewer.value?.login ?? ''))
 const time = computed(() => activity.value.at ? shortAgo(activity.value.at, props.now) : '')
+
+// How big a review is decides when to do it, and there's no message to preview instead.
+const reviewStats = computed(() => activity.value.kind === 'review_requested' ? props.view.pr.stats : null)
 </script>
 
 <template>
@@ -41,14 +44,18 @@ const time = computed(() => activity.value.at ? shortAgo(activity.value.at, prop
     :title="view.reason"
     @click="openThread(view)"
   >
-    <ThreadsPrTitleRow v-if="withTitle" :pr="view.pr" :unread="view.unread" />
+    <ThreadsPrTitleRow v-if="withTitle" :pr="view.pr" :unread="view.unread">
+      <template #icon>
+        <ThreadsActivityIcon :kind="activity.kind" />
+      </template>
+    </ThreadsPrTitleRow>
 
-    <span class="flex items-center gap-1.5 text-xs" :class="{ 'mt-1': withTitle }">
-      <ThreadsActivityIcon :kind="activity.kind" />
+    <span class="flex items-center gap-1.5 text-xs" :class="{ 'mt-1 pl-5': withTitle }">
       <span v-if="withTitle" class="truncate text-muted">
         {{ activity.text }}<template v-if="activity.preview">: <span class="text-dimmed">{{ activity.preview }}</span></template>
       </span>
       <template v-else>
+        <ThreadsActivityIcon :kind="activity.kind" />
         <span
           v-if="view.unread"
           class="size-1.5 shrink-0 rounded-full bg-primary"
@@ -56,9 +63,13 @@ const time = computed(() => activity.value.at ? shortAgo(activity.value.at, prop
           role="img"
         />
         <span class="truncate" :class="view.unread ? 'font-semibold text-highlighted' : 'font-medium text-default'">
-          {{ activity.text }}
+          {{ activity.compactText }}
         </span>
         <StateBadge v-if="showState && view.state !== 'quiet'" :state="view.state" class="shrink-0" />
+      </template>
+      <template v-if="reviewStats">
+        <span class="shrink-0 text-dimmed" aria-hidden="true">·</span>
+        <PrStats :stats="reviewStats" class="shrink-0 text-muted" />
       </template>
       <span class="flex-1" />
       <UIcon

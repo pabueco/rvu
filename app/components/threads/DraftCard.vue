@@ -24,13 +24,15 @@ const where = computed(() => {
 
 const preview = computed(() => previewOf(props.draft.body))
 
-const statusLabel = {
-  held: 'Draft',
-  queued: 'After next push',
-  sending: 'Sending…',
-  failed: 'Failed',
+const STATES = {
+  held: { label: 'Draft', icon: 'i-lucide-pencil', color: 'text-dimmed' },
+  queued: { label: 'After next push', icon: 'i-lucide-clock', color: 'text-primary' },
+  sending: { label: 'Sending…', icon: 'i-lucide-loader-circle', color: 'text-primary animate-spin' },
+  failed: { label: 'Failed', icon: 'i-lucide-triangle-alert', color: 'text-error' },
 }
-const statusColor = { held: 'neutral', queued: 'primary', sending: 'primary', failed: 'error' } as const
+const state = computed(() => STATES[props.draft.status])
+// Everything here is a draft, so saying so on a held one adds nothing.
+const stateLabel = computed(() => props.draft.status === 'held' ? null : state.value.label)
 </script>
 
 <template>
@@ -38,22 +40,29 @@ const statusColor = { held: 'neutral', queued: 'primary', sending: 'primary', fa
     <button type="button" class="block w-full text-left" @click="view && openThread(view)">
       <template v-if="withTitle">
         <ThreadsPrTitleRow v-if="pr" :pr="pr">
+          <template #icon>
+            <UIcon :name="state.icon" class="size-3.5 shrink-0" :class="state.color" :aria-label="state.label" />
+          </template>
           <span v-if="pr.status !== 'open'" class="shrink-0 text-xs text-warning">(closed)</span>
         </ThreadsPrTitleRow>
-        <span v-else class="block truncate text-[13px] leading-tight text-default">{{ draft.prKey }}</span>
+        <span v-else class="flex items-center gap-1.5 text-[13px] leading-tight text-default">
+          <UIcon :name="state.icon" class="size-3.5 shrink-0" :class="state.color" :aria-label="state.label" />
+          <span class="truncate">{{ draft.prKey }}</span>
+        </span>
+        <span class="mt-1 block truncate pl-5 text-xs text-muted">
+          <template v-if="stateLabel"><span :class="{ 'text-error': draft.status === 'failed' }">{{ stateLabel }}</span> · </template>{{ where }}: <span class="text-dimmed">{{ preview }}</span>
+        </span>
       </template>
 
-      <span class="flex items-center gap-1.5 text-xs" :class="{ 'mt-1': withTitle }">
-        <UIcon name="i-lucide-pencil" class="size-3.5 shrink-0 text-dimmed" aria-hidden="true" />
-        <span v-if="withTitle" class="truncate text-muted">
-          {{ where }}: <span class="text-dimmed">{{ preview }}</span>
+      <template v-else>
+        <span class="flex items-center gap-1.5 text-xs">
+          <UIcon :name="state.icon" class="size-3.5 shrink-0" :class="state.color" :aria-label="state.label" />
+          <span class="truncate font-medium text-default">
+            <template v-if="stateLabel"><span :class="{ 'text-error': draft.status === 'failed' }">{{ stateLabel }}</span> · </template>{{ where }}
+          </span>
         </span>
-        <span v-else class="truncate font-medium text-default">{{ where }}</span>
-        <span class="flex-1" />
-        <UBadge size="sm" variant="subtle" :color="statusColor[draft.status]" :label="statusLabel[draft.status]" class="shrink-0" />
-      </span>
-
-      <span v-if="!withTitle" class="mt-0.5 block truncate pl-5 text-[13px] text-muted">{{ preview }}</span>
+        <span class="mt-0.5 block truncate pl-5 text-[13px] text-muted">{{ preview }}</span>
+      </template>
     </button>
     <p v-if="draft.error" class="text-xs text-error select-text" role="alert">
       {{ draft.error }}

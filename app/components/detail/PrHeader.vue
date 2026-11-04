@@ -60,12 +60,6 @@ const reviewTitle = computed(() => reviewers.value.length ? `Requested: ${review
 const checks = computed(() => currentPr.value?.signals?.checks ?? null)
 const conflicting = computed(() => currentPr.value?.signals?.mergeable === 'conflicting')
 
-const stats = computed(() => currentPr.value?.stats ?? null)
-const fileCount = computed(() => {
-  const count = stats.value?.changedFiles ?? 0
-  return `${count} ${count === 1 ? 'file' : 'files'}`
-})
-
 const updatedAt = computed(() => currentPr.value?.updatedAt ?? null)
 const updatedAgo = computed(() => {
   const ago = updatedAt.value ? shortAgo(updatedAt.value, now.value) : ''
@@ -107,11 +101,7 @@ const actionsMenu = computed(() => {
             {{ kicker }}
           </p>
           <span v-if="currentPr.author" class="select-text">@{{ currentPr.author.login }}</span>
-          <span v-if="stats" class="flex items-center gap-1.5 tabular-nums">
-            <span>{{ fileCount }}</span>
-            <span class="text-success">+{{ stats.additions }}</span>
-            <span class="text-error">−{{ stats.deletions }}</span>
-          </span>
+          <PrStats :stats="currentPr.stats" />
           <span v-if="updatedAt" :title="new Date(updatedAt).toLocaleString()">{{ updatedAgo }}</span>
         </div>
         <h2

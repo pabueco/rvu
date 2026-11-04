@@ -9,11 +9,7 @@ const parsed = computed(() => titleParser.value(props.pr.title))
 
 <template>
   <span class="flex items-center gap-1.5 text-[13px] leading-tight">
-    <UIcon
-      :name="pr.isDraft ? 'i-lucide-git-pull-request-draft' : 'i-lucide-git-pull-request'"
-      class="size-3.5 shrink-0"
-      :class="pr.isDraft ? 'text-dimmed' : 'text-success'"
-    />
+    <slot name="icon" />
     <span v-if="unread" class="size-1.5 shrink-0 rounded-full bg-primary" aria-label="Unread" role="img" />
     <span
       class="truncate"
