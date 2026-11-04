@@ -11,7 +11,7 @@ const headerSpansLanes = computed(() => selection.value.kind === 'pr' && current
 </script>
 
 <template>
-  <div class="h-full flex flex-col min-h-0">
+  <div class="h-full flex flex-col min-h-0 border-t border-default">
     <PushPrompts />
     <UDashboardGroup
       class="relative flex-1 min-h-0"
