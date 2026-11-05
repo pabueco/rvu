@@ -1,7 +1,7 @@
 // Pure translation from GitHub's shapes to the domain model. No I/O.
 import type {
   Actor, CheckSummary, ConvEvent, Mergeable, MessageRemote, PrSignals, PullRequest, PullSnapshot, PushActivity, Reaction,
-  ReactionContent, ReviewDecision, ReviewRequest, ThreadRecord,
+  ReactionContent, ReactorLists, ReviewDecision, ReviewRequest, ThreadRecord,
 } from '../../core/domain/types'
 import { makePrKey } from '../../core/domain/types'
 
@@ -14,6 +14,10 @@ export interface RawReactionGroup {
   content: ReactionContent
   viewerHasReacted: boolean
   reactors: { totalCount: number }
+}
+export interface RawReactorGroup {
+  content: ReactionContent
+  reactors: { nodes: ({ login?: string } | null)[] | null }
 }
 export interface RawMessage {
   viewerCanUpdate: boolean
@@ -136,6 +140,13 @@ export function mapReactions(groups: RawReactionGroup[] | null): Reaction[] {
   return (groups ?? [])
     .filter(group => group.reactors.totalCount > 0)
     .map(group => ({ content: group.content, count: group.reactors.totalCount, viewerReacted: group.viewerHasReacted }))
+}
+
+export function mapReactors(groups: RawReactorGroup[] | null): ReactorLists {
+  return Object.fromEntries((groups ?? []).map(group => [
+    group.content,
+    (group.reactors.nodes ?? []).flatMap(node => node?.login ? [node.login] : []),
+  ]))
 }
 
 /** A PR's description and a submitted review can't be deleted, so only comments pass `canDelete`. */

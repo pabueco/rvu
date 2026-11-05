@@ -11,3 +11,13 @@ export const REACTIONS: { content: ReactionContent, emoji: string, label: string
   { content: 'ROCKET', emoji: '🚀', label: 'Rocket' },
   { content: 'EYES', emoji: '👀', label: 'Eyes' },
 ]
+
+/** Who reacted, for a reaction with `count` people behind it and only some of them known. */
+export function reactorsLabel(logins: string[], count: number): string | null {
+  if (!logins.length) return null
+  const names = logins.map(login => `@${login}`)
+  const more = count - names.length
+  if (more > 0) return `${names.join(', ')} and ${more} more`
+  if (names.length === 1) return names[0]!
+  return `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
+}

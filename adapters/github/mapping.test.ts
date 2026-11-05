@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { HostError } from '../../core/sync/interfaces'
 import { GitHubAdapter } from './adapter'
-import { mapActivity, mapActor, mapChecks, mapPull, mapRestPull, mapSignals, type RawCheckContext, type RawPull, type RawRestPull, type RawThread } from './mapping'
+import { mapActivity, mapActor, mapChecks, mapPull, mapReactors, mapRestPull, mapSignals, type RawCheckContext, type RawPull, type RawRestPull, type RawThread } from './mapping'
 import type { Transport, TransportRequest, TransportResponse } from './transport'
 
 const rawMessage = {
@@ -83,6 +83,19 @@ describe('mapActor', () => {
     expect(mapActor({ login: 'cursor[bot]', type: 'Bot' })).toEqual({ login: 'cursor', kind: 'bot' })
     expect(mapActor({ login: 'anna', type: 'User' })).toEqual({ login: 'anna', kind: 'user' })
     expect(mapActor(null)).toBeNull()
+  })
+})
+
+describe('mapReactors', () => {
+  it('lists logins per reaction, skipping reactors with none to show', () => {
+    expect(mapReactors([
+      { content: 'THUMBS_UP', reactors: { nodes: [{ login: 'ada' }, null, {}, { login: 'github-actions' }] } },
+      { content: 'HEART', reactors: { nodes: null } },
+    ])).toEqual({ THUMBS_UP: ['ada', 'github-actions'], HEART: [] })
+  })
+
+  it('has nothing for a message that\'s gone', () => {
+    expect(mapReactors(null)).toEqual({})
   })
 })
 

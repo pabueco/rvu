@@ -122,6 +122,14 @@ export const UNRESOLVE_THREAD = `mutation($id: ID!) {
   unresolveReviewThread(input: { threadId: $id }) { thread { isResolved } }
 }`
 
+/** Fetched when asked for, since `first` would be too costly on every message in a sync. */
+export const REACTORS = `query($id: ID!) {
+  node(id: $id) { ... on Reactable { reactionGroups {
+    content
+    reactors(first: 10) { nodes { ... on Actor { login } } }
+  } } }
+}`
+
 export const ADD_REACTION = `mutation($id: ID!, $content: ReactionContent!) {
   addReaction(input: { subjectId: $id, content: $content }) { ${REACTIONS} }
 }`

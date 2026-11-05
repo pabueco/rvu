@@ -1,14 +1,14 @@
 import type { AttachmentFile } from '../../core/actions/attachments'
 import type { MentionableUser } from '../../core/actions/editing'
-import type { MessageRemote, PrSignals, PullSnapshot, PushActivity, Reaction, ReactionContent, Viewer } from '../../core/domain/types'
+import type { MessageRemote, PrSignals, PullSnapshot, PushActivity, Reaction, ReactionContent, ReactorLists, Viewer } from '../../core/domain/types'
 import { HostError, type HostAdapter, type PullIndexPage, type PullThreadStates, type RateBudget, type RepoInfo } from '../../core/sync/interfaces'
 import {
-  mapActivity, mapPull, mapReactions, mapRestPull, mapSignals,
-  type RawActivity, type RawCheckContext, type RawConnection, type RawPull, type RawReactionGroup, type RawRestPull, type RawSignals, type RawThread,
+  mapActivity, mapPull, mapReactions, mapReactors, mapRestPull, mapSignals,
+  type RawActivity, type RawCheckContext, type RawConnection, type RawPull, type RawReactionGroup, type RawReactorGroup, type RawRestPull, type RawSignals, type RawThread,
 } from './mapping'
 import {
   ADD_COMMENT, ADD_REACTION, DELETE_ISSUE_COMMENT, DELETE_REVIEW_COMMENT, MENTIONABLE_USERS, MORE_COMMENTS, MORE_REVIEWS, MORE_THREAD_COMMENTS, MORE_THREADS, PULL_SIGNALS,
-  PULLS_BY_ID, PULLS_SIGNALS, REMOVE_REACTION, REPLY_TO_THREAD, RESOLVE_THREAD, SEARCH_PULL_NUMBERS, THREAD_STATES_BY_ID, UNRESOLVE_THREAD, UPDATE_ISSUE_COMMENT, UPDATE_PULL, UPDATE_REVIEW,
+  PULLS_BY_ID, PULLS_SIGNALS, REACTORS, REMOVE_REACTION, REPLY_TO_THREAD, RESOLVE_THREAD, SEARCH_PULL_NUMBERS, THREAD_STATES_BY_ID, UNRESOLVE_THREAD, UPDATE_ISSUE_COMMENT, UPDATE_PULL, UPDATE_REVIEW,
   UPDATE_REVIEW_COMMENT,
 } from './queries'
 import type { Transport, TransportResponse } from './transport'
@@ -268,6 +268,11 @@ export class GitHubAdapter implements HostAdapter {
     }
     const data = await this.graphql<{ removeReaction: Payload }>(REMOVE_REACTION, variables)
     return mapReactions(data.removeReaction.reactionGroups)
+  }
+
+  async reactors(subjectId: string): Promise<ReactorLists> {
+    const data = await this.graphql<{ node: { reactionGroups: RawReactorGroup[] | null } | null }>(REACTORS, { id: subjectId })
+    return mapReactors(data.node?.reactionGroups ?? null)
   }
 
   async editMessage(message: MessageRemote, body: string) {

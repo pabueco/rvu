@@ -109,6 +109,9 @@ export interface Reaction {
   viewerReacted: boolean
 }
 
+/** The logins behind a message's reactions. Only the first few of a popular one. */
+export type ReactorLists = Partial<Record<ReactionContent, string[]>>
+
 /**
  * What the host needs to act on a message. Its id isn't always the event's, as a PR's
  * description belongs to the PR, and each kind has its own way of being changed.

@@ -2,7 +2,7 @@ import type { AttachmentFile } from '../actions/attachments'
 import type { MentionableUser } from '../actions/editing'
 import type { Draft } from '../drafts/drafts'
 import type { StateOverride } from '../domain/threadState'
-import type { MessageRemote, PrSignals, PullRequest, PullSnapshot, PushActivity, Reaction, ReactionContent, Viewer } from '../domain/types'
+import type { MessageRemote, PrSignals, PullRequest, PullSnapshot, PushActivity, Reaction, ReactionContent, ReactorLists, Viewer } from '../domain/types'
 import type { LocalState } from '../domain/threadView'
 
 export type HostErrorKind = 'auth' | 'not_found' | 'rate_limited' | 'server' | 'network' | 'query'
@@ -75,6 +75,8 @@ export interface HostAdapter {
   setThreadResolved(threadId: string, resolved: boolean): Promise<boolean>
   /** Adds or takes back the viewer's reaction, and returns the message's reactions after it. */
   setReaction(subjectId: string, content: ReactionContent, on: boolean): Promise<Reaction[]>
+  /** Who's behind a message's reactions, which syncing doesn't fetch. */
+  reactors(subjectId: string): Promise<ReactorLists>
   editMessage(message: MessageRemote, body: string): Promise<void>
   deleteMessage(message: MessageRemote): Promise<void>
   /** The host's own rendering, so a preview matches what gets posted. */

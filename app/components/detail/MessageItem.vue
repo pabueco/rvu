@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { hasUploadPlaceholder, UPLOAD_PENDING_MESSAGE } from '@core/actions/attachments'
 import { shortAgo } from '@core/domain/preview'
-import { REACTIONS } from '@core/domain/reactions'
+import { REACTIONS, reactorsLabel } from '@core/domain/reactions'
 import { inlineCommentsLabel } from '@core/domain/threadTimeline'
 import type { ThreadView } from '@core/domain/threadView'
-import type { ConvEvent } from '@core/domain/types'
+import type { ConvEvent, ReactorLists } from '@core/domain/types'
 
 const props = defineProps<{ event: ConvEvent, view: ThreadView, counted: boolean, now: number }>()
-const { react, edit } = useMessageActions()
+const { react, edit, reactorsOf } = useMessageActions()
 
 // Tool and bot output starts folded, because it isn't part of the conversation.
 const open = ref(props.counted)
@@ -19,6 +19,29 @@ const chips = computed(() => (props.event.reactions ?? []).map(reaction => ({
   ...reaction,
   ...REACTIONS.find(r => r.content === reaction.content)!,
 })))
+
+const reactors = shallowRef<ReactorLists | null>(null)
+const reactorsFailed = ref(false)
+let latestReactors = 0
+
+async function loadReactors() {
+  const request = ++latestReactors
+  reactorsFailed.value = false
+  const lists = await reactorsOf(props.event)
+  if (request !== latestReactors) return
+  reactors.value = lists ?? reactors.value
+  reactorsFailed.value = !lists
+}
+
+// Only once someone has looked. A pill being hovered would otherwise show the old names.
+watch(() => props.event.reactions, () => {
+  if (reactors.value) void loadReactors()
+})
+
+function reactorsText(chip: typeof chips.value[number]) {
+  if (!reactors.value) return reactorsFailed.value ? chip.label : 'Loading…'
+  return reactorsLabel(reactors.value[chip.content] ?? [], chip.count) ?? chip.label
+}
 
 const editing = ref(false)
 const saving = ref(false)
@@ -97,20 +120,23 @@ async function saveEdit() {
         {{ inlineCommentsLabel(event.inlineCommentCount) }}
       </p>
       <div v-if="open && chips.length" class="flex flex-wrap gap-1 pt-0.5">
-        <button
-          v-for="chip in chips"
-          :key="chip.content"
-          type="button"
-          class="inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-xs tabular-nums transition-colors enabled:hover:bg-elevated"
-          :class="chip.viewerReacted ? 'border-primary/60 bg-primary/10 text-highlighted' : 'border-default text-muted'"
-          :aria-label="`${chip.label}: ${chip.count}`"
-          :aria-pressed="chip.viewerReacted"
-          :disabled="!event.remote?.can.react"
-          @click="react(event, chip.content)"
-        >
-          <span aria-hidden="true">{{ chip.emoji }}</span>
-          <span>{{ chip.count }}</span>
-        </button>
+        <AppTooltip v-for="chip in chips" :key="chip.content" :text="reactorsText(chip)">
+          <!-- The tooltip goes on this, because a disabled button gets no pointer events. -->
+          <span class="inline-flex" @pointerenter="loadReactors" @focusin="loadReactors">
+            <button
+              type="button"
+              class="inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-xs tabular-nums transition-colors enabled:hover:bg-elevated disabled:pointer-events-none"
+              :class="chip.viewerReacted ? 'border-primary/60 bg-primary/10 text-highlighted' : 'border-default text-muted'"
+              :aria-label="`${chip.label}: ${chip.count}`"
+              :aria-pressed="chip.viewerReacted"
+              :disabled="!event.remote?.can.react"
+              @click="react(event, chip.content)"
+            >
+              <span aria-hidden="true">{{ chip.emoji }}</span>
+              <span>{{ chip.count }}</span>
+            </button>
+          </span>
+        </AppTooltip>
       </div>
     </template>
   </article>

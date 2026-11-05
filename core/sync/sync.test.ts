@@ -227,6 +227,7 @@ class FakeHost implements HostAdapter {
   addComment = async () => {}
   setThreadResolved = async (_id: string, resolved: boolean) => resolved
   setReaction = async () => []
+  reactors = async () => ({})
   editMessage = async () => {}
   deleteMessage = async () => {}
 
