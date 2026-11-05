@@ -1,4 +1,5 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
+import { getCurrentWebview } from '@tauri-apps/api/webview'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { disable as disableAutostart, enable as enableAutostart, isEnabled as autostartEnabled } from '@tauri-apps/plugin-autostart'
 import { writeText } from '@tauri-apps/plugin-clipboard-manager'
@@ -27,6 +28,11 @@ export async function showMainWindow() {
   await window.unminimize()
   await window.show()
   await window.setFocus()
+}
+
+/** Scales this window's whole page, where 1 is its normal size. */
+export function setWebviewZoom(factor: number): Promise<void> {
+  return getCurrentWebview().setZoom(factor)
 }
 
 /** Puts the menu bar item in place or takes it away, with this count on it. */

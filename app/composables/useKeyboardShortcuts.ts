@@ -1,6 +1,7 @@
 import { useHotkeys } from '@tanstack/vue-hotkeys'
 import { canToggleResolved } from '@core/domain/types'
 import type { RoleFilter } from '@core/views/roleFilter'
+import { UI_ZOOM } from '~/displaySize'
 import { SHORTCUTS, type ShortcutId } from '~/shortcuts'
 
 /** What each shortcut does, for the keys themselves and for the command bar. */
@@ -8,6 +9,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
   const {
     selectedThread, currentPr, threads, setResolved, markDone, clearOverride, select, openThread, reload,
     replyPlacement, setReplyPlacement, splitPreview, setSplitPreview, filterableFolder, setFolderFilter,
+    uiZoom, setUiZoom,
   } = useWorkspace()
   const navigation = useThreadNavigation()
   const actions = usePrActions()
@@ -78,6 +80,9 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     showShortcuts: () => { shortcutsOpen.value = true },
     openSettings: () => { settingsOpen.value = true },
     reload: () => void reload(),
+    zoomIn: () => void setUiZoom(uiZoom.value + UI_ZOOM.step),
+    zoomOut: () => void setUiZoom(uiZoom.value - UI_ZOOM.step),
+    zoomReset: () => void setUiZoom(UI_ZOOM.default),
   }
 }
 
@@ -88,10 +93,10 @@ export function useKeyboardShortcuts() {
   // A key meant for an open dialog or menu shouldn't also act on what's behind it.
   const overlayOpen = () => Boolean(document.querySelector('[role="dialog"], [role="menu"]'))
 
-  useHotkeys(SHORTCUTS.map(shortcut => ({
-    hotkey: shortcut.keys,
+  useHotkeys(SHORTCUTS.flatMap(({ id, keys, aliases = [] }) => [keys, ...aliases].map(hotkey => ({
+    hotkey,
     callback: () => {
-      if (!overlayOpen()) handlers[shortcut.id]()
+      if (!overlayOpen()) handlers[id]()
     },
-  })))
+  }))))
 }

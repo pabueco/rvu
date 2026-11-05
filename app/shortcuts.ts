@@ -8,6 +8,7 @@ export type ShortcutId =
   | 'openPr' | 'openThread' | 'openOnGitHub' | 'openInEditor'
   | 'copyBranch' | 'copyCheckout' | 'copyPrLink' | 'copyGitHubLink' | 'copyTitle'
   | 'commandBar' | 'showShortcuts' | 'openSettings' | 'reload'
+  | 'zoomIn' | 'zoomOut' | 'zoomReset'
 
 export type ShortcutKeys = string | string[]
 
@@ -15,6 +16,8 @@ export interface Shortcut {
   id: ShortcutId
   /** A chord, or an array for a sequence pressed one key after another. */
   keys: RegisterableHotkey
+  /** Also trigger it, without being shown. For a key that differs between keyboard layouts. */
+  aliases?: RegisterableHotkey[]
   label: string
   group: string
 }
@@ -58,11 +61,16 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'showShortcuts', keys: '?', label: 'Show keyboard shortcuts', group: 'App' },
   { id: 'openSettings', keys: 'Mod+,', label: 'Open settings', group: 'App' },
   { id: 'reload', keys: 'Mod+R', label: 'Reload', group: 'App' },
+  // The alias covers what this key types elsewhere: a German keyboard has `+`.
+  { id: 'zoomIn', keys: 'Mod+=', aliases: ['Mod++'], label: 'Zoom in', group: 'App' },
+  { id: 'zoomOut', keys: 'Mod+-', label: 'Zoom out', group: 'App' },
+  { id: 'zoomReset', keys: 'Mod+0', label: 'Reset zoom', group: 'App' },
 ]
 
 /** What the command bar offers at any time. Keys like `j` only make sense as keys. */
 export const APP_COMMANDS: ShortcutId[] = [
   'goInbox', 'goWaiting', 'goDrafts', 'toggleReplyPlacement', 'toggleSplitPreview', 'reload', 'openSettings', 'showShortcuts',
+  'zoomIn', 'zoomOut', 'zoomReset',
 ]
 
 /** What it offers with a PR open. */

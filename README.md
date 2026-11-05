@@ -70,6 +70,7 @@ Add a repo with **File > Add Repo…** (`Cmd/Ctrl+N`). Only PRs you're involved 
 | `?` | Show keyboard shortcuts |
 | `Cmd/Ctrl+,` | Open settings |
 | `Cmd/Ctrl+R` | Reload: fetch everything now, keeping what you're typing |
+| `Cmd/Ctrl+=` / `Cmd/Ctrl+-` / `Cmd/Ctrl+0` | Zoom the whole window in or out, or reset it |
 | `Cmd/Ctrl+Enter` | Send |
 | `Cmd/Ctrl+Shift+Enter` | Send after the next push |
 | `Esc` | Leave the editor |

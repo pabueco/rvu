@@ -22,6 +22,7 @@ import { defaultThreadForPr } from '@core/views/navigation'
 import { inboxView, needsYouByPr, prView, runView, waitingView, type ViewDefinition, type ViewGroup } from '@core/views/threadViews'
 import { parseBranchSummary } from '@adapters/git/branchSummary'
 import { localBranchesFromGtState } from '@adapters/graphite/state'
+import { clampSize, UI_ZOOM } from '~/displaySize'
 import { gitBranchSummary, gtState, tauriDb, tauriTransport } from '~/platform/tauri'
 
 const VIEWER_SETTING = 'viewer'
@@ -64,6 +65,8 @@ export type ReplyPlacement = 'bottom' | 'right'
 const replyPlacement = shallowRef<ReplyPlacement>('bottom')
 const SPLIT_PREVIEW_SETTING = 'splitPreview'
 const splitPreview = shallowRef(false)
+const UI_ZOOM_SETTING = 'uiZoom'
+const uiZoom = shallowRef(UI_ZOOM.default)
 const MENU_BAR_SETTING = 'showInMenuBar'
 const showInMenuBar = shallowRef(true)
 const prLoad = shallowRef<Record<string, 'loading' | 'done' | 'failed'>>({})
@@ -282,6 +285,7 @@ async function start() {
     prListDensity.value = await store.getSetting<PrListDensity>(DENSITY_SETTING) ?? 'default'
     replyPlacement.value = await store.getSetting<ReplyPlacement>(REPLY_PLACEMENT_SETTING) ?? 'bottom'
     splitPreview.value = await store.getSetting<boolean>(SPLIT_PREVIEW_SETTING) ?? false
+    uiZoom.value = await store.getSetting<number>(UI_ZOOM_SETTING) ?? UI_ZOOM.default
     showInMenuBar.value = await store.getSetting<boolean>(MENU_BAR_SETTING) ?? true
     await store.pruneClosed(new Date(Date.now() - CLOSED_RETENTION_MS).toISOString())
     publish(await engine.load())
@@ -729,6 +733,11 @@ async function setSplitPreview(split: boolean) {
   await store.setSetting(SPLIT_PREVIEW_SETTING, split)
 }
 
+async function setUiZoom(percent: number) {
+  uiZoom.value = clampSize(percent, UI_ZOOM)
+  await store.setSetting(UI_ZOOM_SETTING, uiZoom.value)
+}
+
 async function setShowInMenuBar(show: boolean) {
   showInMenuBar.value = show
   await store.setSetting(MENU_BAR_SETTING, show)
@@ -779,6 +788,8 @@ export function useWorkspace() {
     setReplyPlacement,
     splitPreview,
     setSplitPreview,
+    uiZoom,
+    setUiZoom,
     showInMenuBar,
     setShowInMenuBar,
     refreshIfStale,

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 useKeyboardShortcuts()
+useDisplaySize()
 
 const { selection, currentPr } = useWorkspace()
 

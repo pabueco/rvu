@@ -1,0 +1,13 @@
+export interface SizeRange {
+  min: number
+  max: number
+  step: number
+  default: number
+}
+
+/** The whole window, in percent. Whole numbers, so stepping can't drift like 1.1 + 0.1 does. */
+export const UI_ZOOM: SizeRange = { min: 70, max: 150, step: 10, default: 100 }
+
+export function clampSize(value: number, { min, max }: SizeRange): number {
+  return Math.min(max, Math.max(min, value))
+}
