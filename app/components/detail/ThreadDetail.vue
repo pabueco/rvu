@@ -28,7 +28,7 @@ const snapshot = computed(() =>
 const timeline = computed(() => {
   const view = selectedThread.value
   if (!view || !snapshot.value) return []
-  if (view.thread.kind === 'review_request') {
+  if (view.thread.kind === 'review_request' || view.thread.kind === 'description') {
     const main = snapshot.value.threads.find(t => t.kind === 'main')
     return main ? buildThreadTimeline(snapshot.value, main, policy.value).filter(i => i.kind === 'message' && i.event.kind === 'description') : []
   }
@@ -41,6 +41,7 @@ const location = computed(() => {
   if (thread.kind === 'main') return 'Main conversation'
   if (thread.kind === 'review_summary') return 'Review'
   if (thread.kind === 'review_request') return 'Review requested'
+  if (thread.kind === 'description') return 'Description'
   const range = thread.lineRange
   if (!range?.end) return thread.path ?? ''
   const lines = range.start && range.start !== range.end ? `L${range.start}–${range.end}` : `L${range.end}`
@@ -110,7 +111,7 @@ const emptyMessage = computed(() => {
 
     <template v-else>
       <div class="flex items-center gap-2 px-4 py-1.5 border-b border-default">
-        <AppTooltip :text="selectedThread.reason">
+        <AppTooltip v-if="selectedThread.thread.kind !== 'description'" :text="selectedThread.reason">
           <StateBadge :state="selectedThread.state" class="shrink-0" />
         </AppTooltip>
         <p class="flex-1 min-w-0 truncate font-mono text-xs text-muted select-text" :title="location">

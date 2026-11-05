@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { parseLogins } from '@core/actions/editing'
+import { draftFromRule, type LinkRule } from '@core/domain/commentLinks'
 import { compileTitleFormat, DEFAULT_TITLE_FORMAT } from '@core/domain/prTitle'
 import type { PrListDensity, ReplyPlacement } from '~/composables/useWorkspace'
 import { CONTENT_TEXT_SIZE } from '~/displaySize'
@@ -9,7 +10,7 @@ const open = defineModel<boolean>('open', { required: true })
 const {
   ignoredLogins, setIgnoredLogins, countedBots, setCountedBots, titleFormat, setTitleFormat, prListDensity, setPrListDensity,
   replyPlacement, setReplyPlacement, splitPreview, setSplitPreview, showInMenuBar, setShowInMenuBar, snapshots,
-  contentTextSize, setContentTextSize,
+  contentTextSize, setContentTextSize, linkRules, setLinkRules,
 } = useWorkspace()
 const { autoSend, setAutoSend } = useDrafts()
 const { providers, providerId, status, ready, setProvider, refreshStatus } = useLlm()
@@ -77,6 +78,32 @@ const sampleTitle = computed(() => {
 })
 
 const preview = computed(() => compiled.value.ok ? compiled.value.parser(sampleTitle.value) : null)
+
+const { linkRuleEdit } = useAppDialogs()
+
+type ListedRule = LinkRule & { builtIn?: boolean }
+const LINEAR: ListedRule = { id: 'linear', label: 'Linear issues', repo: null, author: 'linear-code', marker: '', links: [{ label: null }], builtIn: true }
+
+/** Rules for every repo first, then one group per repo. */
+const linkRuleGroups = computed(() => {
+  const byRepo = new Map<string, ListedRule[]>([['All repos', [LINEAR]]])
+  for (const rule of [...linkRules.value].sort((a, b) => a.label.localeCompare(b.label))) {
+    const key = rule.repo ?? 'All repos'
+    byRepo.set(key, [...byRepo.get(key) ?? [], rule])
+  }
+  const [all, ...repos] = [...byRepo.entries()]
+  return [all!, ...repos.sort(([a], [b]) => a.localeCompare(b))].map(([label, rules]) => ({ label, rules }))
+})
+
+const linksLabel = (count: number) => count === 1 ? '1 link' : `${count} links`
+
+function editLinkRule(rule: LinkRule) {
+  linkRuleEdit.value = { draft: draftFromRule(rule), ruleId: rule.id }
+}
+
+async function removeLinkRule(id: string) {
+  await setLinkRules(linkRules.value.filter(rule => rule.id !== id))
+}
 
 async function save() {
   if (!compiled.value.ok) return
@@ -219,6 +246,33 @@ async function save() {
             autocomplete="off"
             spellcheck="false"
           />
+        </UFormField>
+        <UFormField
+          label="PR links"
+          help="Links that tools post as comments, shown above a PR’s threads. Add one from a bot’s comment in the main thread."
+        >
+          <div class="space-y-2">
+            <section v-for="group in linkRuleGroups" :key="group.label">
+              <h3 class="mb-1 text-xs font-medium text-muted">
+                {{ group.label }}
+              </h3>
+              <ul class="divide-y divide-default rounded-md border border-default">
+                <li v-for="rule in group.rules" :key="rule.id" class="flex items-center gap-2 px-2.5 py-1.5 text-sm">
+                  <span class="min-w-0 flex-1 truncate">
+                    <span class="font-medium">{{ rule.label }}</span>
+                    <span class="text-muted"> · @{{ rule.author }} · {{ rule.builtIn ? 'every linked issue' : linksLabel(rule.links.length) }}</span>
+                  </span>
+                  <template v-if="rule.builtIn">
+                    <span class="text-xs text-dimmed">Built in</span>
+                  </template>
+                  <template v-else>
+                    <UButton icon="i-lucide-pencil" size="xs" variant="ghost" color="neutral" :aria-label="`Edit ${rule.label}`" @click="editLinkRule(rule)" />
+                    <UButton icon="i-lucide-trash-2" size="xs" variant="ghost" color="neutral" :aria-label="`Remove ${rule.label}`" @click="removeLinkRule(rule.id)" />
+                  </template>
+                </li>
+              </ul>
+            </section>
+          </div>
         </UFormField>
         <div class="flex justify-end">
           <UButton type="submit" label="Save" :disabled="!compiled.ok" />

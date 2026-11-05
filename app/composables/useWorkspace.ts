@@ -9,6 +9,7 @@ import { deriveRole, type PrRole } from '@core/domain/roles'
 import { filterByRole, matchesRole, roleCounts, type FilterableFolder, type RoleCounts, type RoleFilter } from '@core/views/roleFilter'
 import { prGroupHeader, type PrGroupHeader } from '@core/views/threadCard'
 import { DEFAULT_POLICY, hasGraphiteComment, type StatePolicy } from '@core/domain/threadState'
+import { compileRule, linkSourceEvents, linkSources, resolvePrLinks, type LinkRule, type PrLinkGroup } from '@core/domain/commentLinks'
 import { deriveThreadViews, emptyLocalState, MARKED_UNREAD, messageToOpenAt, type LocalState, type ThreadView } from '@core/domain/threadView'
 import type { LocalBranch, PullRequest, PullSnapshot, Viewer } from '@core/domain/types'
 import { SyncEngine } from '@core/sync/engine'
@@ -24,6 +25,7 @@ import { parseBranchSummary } from '@adapters/git/branchSummary'
 import { localBranchesFromGtState } from '@adapters/graphite/state'
 import { clampSize, CONTENT_TEXT_SIZE, UI_ZOOM } from '~/displaySize'
 import { gitBranchSummary, gtState, tauriDb, tauriTransport } from '~/platform/tauri'
+import { pruneCollapsedGroups } from './useCollapsed'
 
 const VIEWER_SETTING = 'viewer'
 const CHECKOUTS_SETTING = 'checkouts'
@@ -55,6 +57,8 @@ const CLOSED_RETENTION_MS = 30 * 24 * 60 * 60_000
 const ignoredLogins = shallowRef<string[]>([])
 const COUNTED_BOTS_SETTING = 'countedBots'
 const countedBots = shallowRef<string[]>([])
+const LINK_RULES_SETTING = 'linkRules'
+const linkRules = shallowRef<LinkRule[]>([])
 const TITLE_FORMAT_SETTING = 'prTitleFormat'
 const DENSITY_SETTING = 'prListDensity'
 const titleFormat = shallowRef(DEFAULT_TITLE_FORMAT)
@@ -162,6 +166,16 @@ async function refreshLocalBranches(repo: string, force = false) {
   }
 }
 
+/** Only after a sync worked, so a failed load can't make every PR look closed. */
+function forgetClosedGroups(syncedRepo?: string) {
+  const openPrKeys = new Map<string, Set<string>>()
+  if (syncedRepo) {
+    const open = [...snapshots.value.values()].filter(s => s.pr.repo === syncedRepo && s.pr.status === 'open')
+    openPrKeys.set(syncedRepo, new Set(open.map(s => s.pr.key)))
+  }
+  pruneCollapsedGroups({ repos: repos.value, openPrKeys })
+}
+
 async function syncRepo(repo: string, force = false) {
   if (!repos.value.includes(repo)) return
   void refreshLocalBranches(repo, force)
@@ -170,6 +184,7 @@ async function syncRepo(repo: string, force = false) {
   let error: unknown = null
   try {
     await engine.sync(repo)
+    forgetClosedGroups(repo)
     // Nothing is wrong with the sync if this fails, and the next poll tries again.
     if (currentPr.value?.repo === repo) await engine.refreshSignals(currentPr.value.key).catch(() => {})
     void engine.sweepSignals(repo).catch(() => {})
@@ -283,6 +298,7 @@ async function start() {
     folderFilters.value = { ...DEFAULT_FOLDER_FILTERS, ...await store.getSetting<Partial<Record<FilterableFolder, RoleFilter>>>(FOLDER_FILTERS_SETTING) }
     ignoredLogins.value = await store.getSetting<string[]>(POLICY_SETTING) ?? []
     countedBots.value = await store.getSetting<string[]>(COUNTED_BOTS_SETTING) ?? []
+    linkRules.value = await store.getSetting<LinkRule[]>(LINK_RULES_SETTING) ?? []
     titleFormat.value = await store.getSetting<string>(TITLE_FORMAT_SETTING) ?? DEFAULT_TITLE_FORMAT
     prListDensity.value = await store.getSetting<PrListDensity>(DENSITY_SETTING) ?? 'default'
     replyPlacement.value = await store.getSetting<ReplyPlacement>(REPLY_PLACEMENT_SETTING) ?? 'bottom'
@@ -355,6 +371,7 @@ async function removeRepo(repo: string) {
   }
   delete syncStates.value[repo]
   savedStackNames.value = Object.fromEntries(Object.entries(savedStackNames.value).filter(([key]) => key !== repo))
+  forgetClosedGroups()
   await setProviderMode(repo, 'auto')
 }
 
@@ -481,6 +498,26 @@ const currentPr = computed<PullRequest | null>(() => {
   return selectedThread.value?.pr ?? null
 })
 
+const sources = computed(() => linkSources(linkRules.value))
+
+const currentSnapshot = computed(() => currentPr.value ? snapshots.value.get(currentPr.value.key) ?? null : null)
+
+/** Links that tools posted on the current PR, such as its Linear issues. */
+const currentPrLinks = computed<PrLinkGroup[]>(() =>
+  currentSnapshot.value ? resolvePrLinks(currentSnapshot.value, sources.value) : [])
+
+/** Comments on the current PR that its links come from, with the label of their group. */
+const currentLinkComments = computed(() =>
+  currentSnapshot.value ? linkSourceEvents(currentSnapshot.value, sources.value) : new Map<string, string>())
+
+/** How many open PRs a rule would show links on, so a new one can be judged before saving. */
+function linkRuleReach(rule: LinkRule): number {
+  const source = compileRule(rule)
+  return [...snapshots.value.values()]
+    .filter(s => s.pr.status === 'open' && resolvePrLinks(s, [source]).length > 0)
+    .length
+}
+
 watch(() => currentPr.value?.key, (key) => {
   if (key) void engine.refreshSignals(key).catch(() => {})
 })
@@ -556,11 +593,12 @@ async function openFromOutside(threadKey: string | null) {
 /** Where the open thread starts. A new object each time, so reopening goes back there. */
 const openedAt = shallowRef<{ messageId: string | null }>({ messageId: null })
 
-async function openThread(view: ThreadView) {
+/** Opens where reading picks up, or at `messageId`, such as the comment a link came from. */
+async function openThread(view: ThreadView, messageId?: string) {
   autoOpened = null
   selectedThreadKey.value = view.thread.key
   // Before marking it read, which is what says where reading picks up.
-  openedAt.value = { messageId: messageToOpenAt(view) }
+  openedAt.value = { messageId: messageId ?? messageToOpenAt(view) }
   refreshExpiringImages(view)
   if (view.unread) await markRead(view)
 }
@@ -601,8 +639,8 @@ async function setResolved(view: ThreadView, resolved: boolean) {
 }
 
 async function markDone(view: ThreadView) {
-  // Already settled for everyone, so done would add nothing.
-  if (view.thread.isResolved) return
+  // Already settled for everyone, so done would add nothing. A description has no turns.
+  if (view.thread.isResolved || view.thread.kind === 'description') return
   const override = {
     state: 'done' as const,
     at: overrideTime(new Date().toISOString(), view.lastMessage?.at),
@@ -713,6 +751,11 @@ async function setIgnoredLogins(logins: string[]) {
   await store.setSetting(POLICY_SETTING, logins)
 }
 
+async function setLinkRules(rules: LinkRule[]) {
+  linkRules.value = rules
+  await store.setSetting(LINK_RULES_SETTING, rules)
+}
+
 async function setCountedBots(logins: string[]) {
   countedBots.value = logins
   await store.setSetting(COUNTED_BOTS_SETTING, logins)
@@ -789,6 +832,11 @@ export function useWorkspace() {
     setIgnoredLogins,
     countedBots,
     setCountedBots,
+    linkRules,
+    setLinkRules,
+    linkRuleReach,
+    currentPrLinks,
+    currentLinkComments,
     titleFormat,
     titleParser,
     setTitleFormat,

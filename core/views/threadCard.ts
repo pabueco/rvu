@@ -20,6 +20,8 @@ export interface ThreadCardModel {
   text: string
   compactText: string
   preview: string
+  /** What a card in a PR's own list previews instead. */
+  compactPreview: string
   at: string | null
   unread: boolean
   state: ThreadState
@@ -44,6 +46,7 @@ export function threadCard(view: ThreadView, viewerLogin: string, parseTitle: Ti
     text: activity.text,
     compactText: activity.compactText,
     preview: activity.preview,
+    compactPreview: activity.compactPreview ?? activity.preview,
     at: activity.at,
     unread: view.unread,
     state: view.state,

@@ -1,3 +1,5 @@
+import { collapseKeys } from './collapseKeys'
+
 /** Where a PR sits in a stack. */
 export interface StackRef {
   key: string
@@ -72,7 +74,7 @@ export function groupByStackAndPr<T>(
 export const prHasHeader = (group: PrGroup<unknown>) => group.items.length > 1
 
 /** The key a group remembers being collapsed under. */
-export const groupCollapseKey = (node: GroupNode<unknown>) => `threads:${node.kind}:${node.key}`
+export const groupCollapseKey = (node: GroupNode<unknown>) => collapseKeys.threadGroup(node.kind, node.key)
 
 /** What's on screen, in order, for keyboard navigation to walk. */
 export function visibleItems<T>(nodes: GroupNode<T>[], isCollapsed: (node: GroupNode<T>) => boolean): T[] {

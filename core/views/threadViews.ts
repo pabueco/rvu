@@ -44,7 +44,10 @@ export const waitingView: ViewDefinition = {
   sort: newestFirst,
 }
 
-/** The main conversation pinned on top, then one section per state. */
+/** The group a PR's list draws as its overview: the description, then links. */
+export const OVERVIEW_GROUP = 'overview'
+
+/** The description and the main conversation pinned on top, then one section per state. */
 export function prView(prKey: string, title: string): ViewDefinition {
   return {
     id: `pr:${prKey}`,
@@ -52,8 +55,9 @@ export function prView(prKey: string, title: string): ViewDefinition {
     filter: t => t.pr.key === prKey,
     sort: newestFirst,
     group(threads) {
+      const overview = threads.filter(t => t.thread.kind === 'description')
       const pinned = threads.filter(t => t.thread.kind === 'main')
-      const rest = threads.filter(t => t.thread.kind !== 'main')
+      const rest = threads.filter(t => t.thread.kind !== 'main' && t.thread.kind !== 'description')
       const section = (state: ThreadState): ViewGroup => {
         const settled = state === 'done' || state === 'resolved'
         return {
@@ -65,6 +69,7 @@ export function prView(prKey: string, title: string): ViewDefinition {
         }
       }
       return [
+        { key: OVERVIEW_GROUP, label: null, threads: overview },
         { key: 'main', label: null, threads: pinned },
         ...STATE_ORDER.map(section).filter(g => g.threads.length > 0),
       ]

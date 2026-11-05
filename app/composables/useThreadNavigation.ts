@@ -1,5 +1,6 @@
 import type { ThreadView } from '@core/domain/threadView'
 import { nextNeedingYou, stepThread } from '@core/views/navigation'
+import { collapseKeys } from '@core/views/collapseKeys'
 import { groupCollapseKey, visibleItems } from '@core/views/threadGroups'
 
 const focusRequest = ref(0)
@@ -17,7 +18,7 @@ export function useThreadNavigation() {
       return visibleItems(currentThreadTree.value, node => isCollapsed(groupCollapseKey(node), false))
     }
     return currentGroups.value.flatMap(group =>
-      group.label && isCollapsed(`threads:${group.key}`, group.collapsedByDefault ?? false) ? [] : group.threads)
+      group.label && isCollapsed(collapseKeys.threadSection(group.key), group.collapsedByDefault ?? false) ? [] : group.threads)
   })
 
   function open(view: ThreadView | null) {

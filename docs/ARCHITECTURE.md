@@ -102,6 +102,20 @@ A PR's signals (review decision, conflicts, checks) don't bump `updatedAt` when 
 
 Intervals: 30 s focused, 60 s unfocused, with backoff on 5xx, secondary limits or low remaining budget. The app opens from cache and stays read-only offline.
 
+## PR links from comments
+
+`core/domain/commentLinks.ts` reads links that tools post as conversation comments, such as Linear's linkback or a deployed preview. It works on bodies already in the snapshot, so a new rule needs no fetch.
+
+- **A `LinkSource`** has a bot login, a marker the comment must contain, and `extract(body)`. Built-ins, which are only Linear for now, are code. A user's `LinkRule` is plain data in the `linkRules` setting, compiled into a source.
+- **The author must be a bot with that login.** A marker is invisible text, so anyone who can comment could copy it and point a row anywhere.
+- **Rules use literal text, never regex,** because bodies are other people's text. Only `http` and `https` links come out. A link shows only when a selector picks it, so the rest of a comment is ignored.
+- **Linear** takes HTML links to `/issue/KEY/` whose text starts with the key. An issue's own text is markdown, so issues mentioned there aren't counted as linked.
+- **Every matching comment counts.** Links with the same URL show once, under the newest comment.
+
+## Collapse state
+
+`useCollapsed` keeps groups in `localStorage`, which the menu bar's panel shares, as it has no database. Keys come from `core/views/collapseKeys.ts`, and each ends in what it belongs to: a PR key, which also names a stack, or a repo. Once a repo syncs, keys of its PRs that aren't open are dropped, and removing a repo drops all of its keys. Keys that end in neither, such as `links:linear`, are kept.
+
 ## How views get data
 
 Snapshots live in a `shallowRef` map. One `computed` derives all `ThreadView`s, and panes call `runView(definition, threads)`. Adding a view means adding a definition, with no store or schema change.

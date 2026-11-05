@@ -1,3 +1,5 @@
+import { pruneCollapsed, type PruneInput } from '@core/views/collapseKeys'
+
 const STORAGE_KEY = 'codecomms.collapsed'
 
 function read(): Record<string, boolean> {
@@ -11,18 +13,33 @@ function read(): Record<string, boolean> {
 
 const overrides = ref<Record<string, boolean>>(read())
 
-/** Remembers what the user opened or closed. Only a convenience, so it stays per-browser. */
+function save() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(overrides.value))
+  }
+  catch {
+    // Not being able to remember this is harmless.
+  }
+}
+
+/**
+ * Remembers what the user opened or closed, under the keys in `collapseKeys`. Kept in
+ * local storage, which the menu bar's panel shares, as it has no database of its own.
+ */
 export function useCollapsed() {
   return {
     isCollapsed: (key: string, byDefault: boolean) => overrides.value[key] ?? byDefault,
     toggle(key: string, byDefault: boolean) {
       overrides.value[key] = !(overrides.value[key] ?? byDefault)
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(overrides.value))
-      }
-      catch {
-        // Not being able to remember this is harmless.
-      }
+      save()
     },
   }
+}
+
+/** Forgets groups of PRs that closed and repos that were removed. */
+export function pruneCollapsedGroups(input: PruneInput) {
+  const pruned = pruneCollapsed(overrides.value, input)
+  if (pruned === overrides.value) return
+  overrides.value = pruned
+  save()
 }

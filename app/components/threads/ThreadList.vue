@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { collapseKeys } from '@core/views/collapseKeys'
 import { folderEmptyMessage } from '@core/views/roleFilter'
+import { OVERVIEW_GROUP } from '@core/views/threadViews'
 
 const {
   currentView, currentGroups, currentThreadTree, selection, repos, prLoad, folderViews, setFolderView, prHeaderOf,
@@ -18,7 +20,7 @@ const inDrafts = computed(() => selection.value.kind === 'folder' && selection.v
 const isEmpty = computed(() => inDrafts.value
   ? ![...drafts.value.values()].some(d => d.body.trim())
   : currentGroups.value.every(g => g.threads.length === 0))
-const groupKey = (key: string) => `threads:${key}`
+const groupKey = collapseKeys.threadSection
 
 const count = computed(() => inDrafts.value
   ? [...drafts.value.values()].filter(d => d.body.trim()).length
@@ -91,7 +93,8 @@ const emptyMessage = computed(() => {
 
       <template v-else>
         <template v-for="group in currentGroups" :key="group.key">
-          <div v-if="group.threads.length" class="space-y-0.5">
+          <ThreadsPrOverview v-if="group.key === OVERVIEW_GROUP" :description="group.threads[0] ?? null" />
+          <div v-else-if="group.threads.length" class="space-y-0.5">
             <SidebarCollapseHeader
               v-if="group.label"
               :collapsed="isCollapsed(groupKey(group.key), group.collapsedByDefault ?? false)"

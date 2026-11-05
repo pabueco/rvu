@@ -24,6 +24,8 @@ export interface ThreadActivity {
   compactText: string
   /** One line of what was said. Empty when there's nothing to add to the text. */
   preview: string
+  /** The preview in a PR's own list, where it differs, such as nothing under the description shown above. */
+  compactPreview?: string
   /** When it happened, if that's known. */
   at: string | null
 }
@@ -76,7 +78,12 @@ export function threadActivity(view: ThreadView, viewerLogin: string): ThreadAct
   if (!lastMessage) return describe('none', 'No messages yet', '')
 
   const who = nameOf(lastMessage.actor?.login)
-  if (lastMessage.kind === 'description') return describe('opened', `${who} opened this PR`)
+  if (lastMessage.kind === 'description') {
+    const opened = describe('opened', `${who} opened this PR`)
+    // A PR's own list shows the description above, so only a mention in it is news here.
+    if (view.thread.kind !== 'main' || view.state === 'needs_you') return opened
+    return { ...opened, compactText: 'Main thread · No comments yet', compactPreview: '' }
+  }
 
   const answersSomeone = view.messages.slice(0, -1).some(m => m.kind !== 'description')
   const verb = answersSomeone ? 'replied' : 'commented'

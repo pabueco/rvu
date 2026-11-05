@@ -8,10 +8,16 @@ import type { ConvEvent, ReactorLists } from '@core/domain/types'
 
 const props = defineProps<{ event: ConvEvent, view: ThreadView, counted: boolean, now: number }>()
 const { react, edit, reactorsOf } = useMessageActions()
+const { openedAt, currentLinkComments } = useWorkspace()
+
+/** The group of PR links this comment feeds, such as "Storybook". */
+const linkGroup = computed(() => currentLinkComments.value.get(props.event.id))
 
 // Tool and bot output starts folded, because it isn't part of the conversation.
 const open = ref(props.counted)
 watch(() => props.counted, (counted) => { open.value = counted })
+// Unless it's what was asked for, such as the comment behind a PR link.
+watch(openedAt, ({ messageId }) => { if (messageId === props.event.id) open.value = true }, { immediate: true })
 
 const absolute = computed(() => new Date(props.event.at).toLocaleString())
 
@@ -78,6 +84,9 @@ async function saveEdit() {
         @{{ event.actor?.login ?? 'ghost' }}
       </span>
       <span v-if="event.actor?.kind === 'bot'" class="rounded border border-default px-1 text-[10px] text-muted">bot</span>
+      <span v-if="linkGroup" class="flex items-center gap-1 text-muted" :title="`Shown as ${linkGroup} above the threads`">
+        <UIcon name="i-lucide-link" class="size-3" />{{ linkGroup }}
+      </span>
       <span v-if="event.kind === 'description'" class="text-muted">opened this PR</span>
       <ReviewBadge v-if="event.reviewState" :state="event.reviewState" />
       <time :datetime="event.at" :title="absolute" class="text-dimmed">{{ shortAgo(event.at, now) }}</time>

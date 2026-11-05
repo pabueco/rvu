@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { draftRule } from '@core/domain/commentLinks'
 import { messageWebUrl, PROVIDER_LABELS } from '@core/domain/prLinks'
 import { REACTIONS } from '@core/domain/reactions'
 import type { ThreadView } from '@core/domain/threadView'
@@ -8,7 +9,8 @@ import { openExternal } from '~/platform/tauri'
 const props = defineProps<{ event: ConvEvent, view: ThreadView }>()
 const emit = defineEmits<{ edit: [] }>()
 
-const { providerOf } = useWorkspace()
+const { providerOf, currentLinkComments } = useWorkspace()
+const { linkRuleEdit } = useAppDialogs()
 const { requestQuote } = useThreadNavigation()
 const { react, remove } = useMessageActions()
 const copy = useCopy()
@@ -76,6 +78,10 @@ const menu = computed(() => {
       { label: `Open on ${host}`, icon: 'i-lucide-external-link', onSelect: open(url) },
       ...onGraphite ? [{ label: 'Open on GitHub', icon: 'i-lucide-github', onSelect: open(github) }] : [],
     ],
+    // Tools post links as conversation comments, such as a deployed preview.
+    ...event.actor?.kind === 'bot' && event.remote?.kind === 'issue_comment' && !currentLinkComments.value.has(event.id)
+      ? [[{ label: 'Add to PR links…', icon: 'i-lucide-link-2', onSelect: whenClosed(() => { linkRuleEdit.value = { draft: draftRule(event, view.pr.repo), ruleId: null } }) }]]
+      : [],
     ...event.body && canReplyIn(view.thread)
       ? [[{ label: 'Quote reply', icon: 'i-lucide-quote', onSelect: whenClosed(() => requestQuote(selectedText || event.body!)) }]]
       : [],

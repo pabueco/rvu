@@ -68,6 +68,36 @@ function snap(p: PullRequest, threads: ThreadRecord[], events: ConvEvent[] = [])
 const derive = (snapshots: PullSnapshot[], local: LocalState = emptyLocalState()) =>
   deriveThreadViews({ snapshots, viewer, local })
 
+const description = (p: PullRequest, login: string, body: string): ConvEvent => ({
+  id: `${p.key}:description`,
+  kind: 'description',
+  prKey: p.key,
+  threadKey: `${p.key}:main`,
+  at: 't1',
+  actor: { login, kind: 'user' },
+  body,
+})
+
+describe('the description view', () => {
+  const others = pr(4, { author: { login: 'anna', kind: 'user' } })
+  const views = derive([snap(others, [main(others.key)], [description(others, 'anna', 'Hey @me, have a look')])])
+
+  it('is pinned above the main thread, quiet and read', () => {
+    const [overview, pinned] = runView(prView(others.key, 'PR'), views)
+    expect(overview!.threads.map(t => [t.thread.kind, t.state, t.unread])).toEqual([['description', 'quiet', false]])
+    expect(pinned!.threads.map(t => t.thread.kind)).toEqual(['main'])
+  })
+
+  it('leaves a mention to the main thread, so it shows up once in the inbox', () => {
+    const [inbox] = runView(inboxView, views)
+    expect(inbox!.threads.map(t => t.thread.kind)).toEqual(['main'])
+  })
+
+  it('isn’t there without a description', () => {
+    expect(derive([snap(others, [main(others.key)])]).map(v => v.thread.kind)).toEqual(['main'])
+  })
+})
+
 describe('deriveThreadViews', () => {
   it('skips closed PRs', () => {
     const t = thread('o/r#1', 'a')
@@ -229,8 +259,8 @@ describe('views', () => {
 
   it('a PR pins its main conversation, then groups by state in spec order', () => {
     const groups = runView(prView('o/r#1', 'PR'), views)
-    expect(groups.map(g => g.key)).toEqual(['main', 'needs_you', 'quiet', 'resolved'])
-    expect(groups[0]!.threads[0]!.thread.kind).toBe('main')
+    expect(groups.map(g => g.key)).toEqual(['overview', 'main', 'needs_you', 'quiet', 'resolved'])
+    expect(groups[1]!.threads[0]!.thread.kind).toBe('main')
     expect(groups.at(-1)).toMatchObject({ collapsedByDefault: true, dimmed: true })
   })
 

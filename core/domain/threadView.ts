@@ -104,12 +104,46 @@ function reviewRequestView(s: PullSnapshot, viewer: Viewer, local: LocalState): 
   }
 }
 
+/**
+ * The PR's description on its own, above its threads. It also stays in the main thread,
+ * which keeps deriving its state from it, so this one is always quiet and read.
+ */
+function descriptionView(s: PullSnapshot, description: ConvEvent): ThreadView {
+  return {
+    thread: {
+      key: `${s.pr.key}:description`,
+      prKey: s.pr.key,
+      kind: 'description',
+      remoteId: null,
+      isResolved: false,
+      isOutdated: false,
+      path: null,
+      lineRange: null,
+      diffHunk: null,
+      can: { reply: false, resolve: false, unresolve: false },
+      url: s.pr.url,
+    },
+    pr: s.pr,
+    messages: [description],
+    lastMessage: description,
+    review: null,
+    unread: false,
+    firstUnread: null,
+    overridden: false,
+    state: 'quiet',
+    reason: 'The PR’s description. Replies go in the main thread.',
+    awaitingSince: null,
+  }
+}
+
 /** Every thread on every open PR, with its state. The input to all thread views. */
 export function deriveThreadViews({ snapshots, viewer, local, policy }: DeriveInput): ThreadView[] {
   const views: ThreadView[] = []
   for (const s of snapshots) {
     if (s.pr.status !== 'open') continue
     if (isDirectlyRequested(s, viewer)) views.push(reviewRequestView(s, viewer, local))
+    const description = s.events.find(e => e.kind === 'description')
+    if (description) views.push(descriptionView(s, description))
     for (const thread of s.threads) {
       const messages = threadMessages(s, thread, policy)
       const derived = deriveState(s, thread, {

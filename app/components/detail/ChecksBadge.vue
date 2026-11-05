@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { CHECK_FAILURE_LABELS, checkSections, checksBreakdown, checksLabel } from '@core/domain/prStatus'
 import type { CheckItem, CheckKind, CheckSummary } from '@core/domain/types'
+import { collapseKeys } from '@core/views/collapseKeys'
 
 const props = defineProps<{ checks: CheckSummary }>()
 
@@ -25,13 +26,15 @@ const ROW_ICONS: Record<CheckKind, { name: string, class: string }> = {
 const sections = computed(() => checkSections(props.checks))
 
 // There can be dozens of these, and they rarely need a look.
-const collapsed = reactive<Record<CheckKind, boolean>>({
+const COLLAPSED_BY_DEFAULT: Record<CheckKind, boolean> = {
   failed: false,
   cancelled: false,
   running: false,
   passed: true,
   skipped: true,
-})
+}
+const { isCollapsed, toggle } = useCollapsed()
+const collapsed = (kind: CheckKind) => isCollapsed(collapseKeys.checks(kind), COLLAPSED_BY_DEFAULT[kind])
 
 const detailOf = (check: CheckItem) => check.id ? details.value[check.id] : undefined
 </script>
@@ -54,13 +57,13 @@ const detailOf = (check: CheckItem) => check.id ? details.value[check.id] : unde
         <div v-else class="max-h-96 overflow-y-auto p-1">
           <section v-for="section in sections" :key="section.kind">
             <SidebarCollapseHeader
-              :collapsed="collapsed[section.kind]"
-              @toggle="collapsed[section.kind] = !collapsed[section.kind]"
+              :collapsed="collapsed(section.kind)"
+              @toggle="toggle(collapseKeys.checks(section.kind), COLLAPSED_BY_DEFAULT[section.kind])"
             >
               <span class="font-medium">{{ section.label }}</span>
               <span class="text-muted">{{ section.checks.length }}</span>
             </SidebarCollapseHeader>
-            <ul v-if="!collapsed[section.kind]">
+            <ul v-if="!collapsed(section.kind)">
               <li v-for="check in section.checks" :key="check.id ?? check.name">
                 <button
                   type="button"

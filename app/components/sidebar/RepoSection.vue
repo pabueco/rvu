@@ -1,15 +1,16 @@
 <script setup lang="ts">
 import { PROVIDER_LABELS, type ProviderMode } from '@core/domain/prLinks'
 import { ROLE_LABELS, type PrRole } from '@core/domain/roles'
+import { collapseKeys } from '@core/views/collapseKeys'
 import type { SidebarRepo } from '@core/views/sidebar'
 
 const props = defineProps<{ section: SidebarRepo }>()
 const { removeRepo, providerModeOf, providerOf, setProviderMode } = useWorkspace()
 const { isCollapsed, toggle } = useCollapsed()
 
-const repoKey = computed(() => `repo:${props.section.repo}`)
-const branchesKey = computed(() => `branches:${props.section.repo}`)
-const groupKey = (role: PrRole) => `group:${props.section.repo}:${role}`
+const repoKey = computed(() => collapseKeys.repo(props.section.repo))
+const branchesKey = computed(() => collapseKeys.branches(props.section.repo))
+const groupKey = (role: PrRole) => collapseKeys.role(props.section.repo, role)
 const defaultCollapsed = (role: PrRole) => role === 'other'
 const visibleGroups = computed(() => props.section.groups.filter(g => g.count > 0))
 
