@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { parseLogins } from '@core/actions/editing'
 import { compileTitleFormat, DEFAULT_TITLE_FORMAT } from '@core/domain/prTitle'
-import type { PrListDensity } from '~/composables/useWorkspace'
+import type { PrListDensity, ReplyPlacement } from '~/composables/useWorkspace'
 
 const open = defineModel<boolean>('open', { required: true })
-const { ignoredLogins, setIgnoredLogins, countedBots, setCountedBots, titleFormat, setTitleFormat, prListDensity, setPrListDensity, snapshots } = useWorkspace()
+const {
+  ignoredLogins, setIgnoredLogins, countedBots, setCountedBots, titleFormat, setTitleFormat, prListDensity, setPrListDensity,
+  replyPlacement, setReplyPlacement, splitPreview, setSplitPreview, snapshots,
+} = useWorkspace()
 const { autoSend, setAutoSend } = useDrafts()
 const { providers, providerId, status, ready, setProvider, refreshStatus } = useLlm()
 const { regenerateStackNames } = useStackNames()
@@ -39,6 +42,11 @@ const providerHelp = computed(() => {
 const densityOptions: { label: string, value: PrListDensity, description: string }[] = [
   { label: 'Default', value: 'default', description: 'Two lines, with the full title' },
   { label: 'Compact', value: 'compact', description: 'One line, cut off if it’s long' },
+]
+
+const placementOptions: { label: string, value: ReplyPlacement, description: string }[] = [
+  { label: 'Below the thread', value: 'bottom', description: 'The preview sits to the right of the editor' },
+  { label: 'Right of the thread', value: 'right', description: 'A taller editor, with the preview below it' },
 ]
 
 const compiled = computed(() => compileTitleFormat(format.value))
@@ -80,6 +88,19 @@ async function save() {
             @update:model-value="setPrListDensity($event as PrListDensity)"
           />
         </UFormField>
+        <UFormField label="Reply section">
+          <URadioGroup
+            :model-value="replyPlacement"
+            :items="placementOptions"
+            @update:model-value="setReplyPlacement($event as ReplyPlacement)"
+          />
+        </UFormField>
+        <UCheckbox
+          :model-value="splitPreview"
+          label="Show the preview next to the editor"
+          description="You can still switch to just the editor or just the preview."
+          @update:model-value="setSplitPreview($event === true)"
+        />
         <UFormField
           label="PR title format"
           :error="compiled.ok ? undefined : compiled.error"

@@ -12,6 +12,8 @@ const props = defineProps<{
   placeholder?: string
   mentions: MentionableUser[]
   participants: string[]
+  /** Fills the height it's given, instead of growing with the text up to a limit. */
+  fill?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -20,6 +22,8 @@ const emit = defineEmits<{
   'submitAfterPush': []
   /** Files pasted or dropped, and the part of the document they go in place of. */
   'files': [files: File[], from: number, to: number]
+  /** How far through the text the writer is, from 0 to 1. */
+  'position': [position: number]
 }>()
 
 const host = ref<HTMLElement | null>(null)
@@ -51,7 +55,7 @@ const filesIn = (data: DataTransfer) => [...data.items].flatMap((item) => {
 })
 
 const theme = EditorView.theme({
-  '&': { fontSize: '13px', backgroundColor: 'transparent', color: 'var(--ui-text)', maxHeight: '320px' },
+  '&': { fontSize: '13px', backgroundColor: 'transparent', color: 'var(--ui-text)', height: '100%', maxHeight: 'var(--editor-max-height, 320px)' },
   '&.cm-focused': { outline: 'none' },
   '.cm-scroller': { fontFamily: 'var(--font-mono)', lineHeight: '1.5', overflow: 'auto' },
   '.cm-content': { caretColor: 'var(--ui-text-highlighted)', minHeight: '72px', padding: '8px 0' },
@@ -137,6 +141,9 @@ onMounted(() => {
         ]),
         EditorView.updateListener.of((update) => {
           if (update.docChanged) emit('update:modelValue', update.state.doc.toString())
+          if (update.docChanged || update.selectionSet) {
+            emit('position', update.state.selection.main.head / Math.max(update.state.doc.length, 1))
+          }
         }),
         EditorView.domEventHandlers({
           paste(event, target) {
@@ -166,6 +173,11 @@ onMounted(() => {
         theme,
       ],
     }),
+  })
+  const scroller = view.scrollDOM
+  scroller.addEventListener('scroll', () => {
+    const { scrollTop, scrollHeight, clientHeight } = scroller
+    if (scrollHeight > clientHeight) emit('position', scrollTop / (scrollHeight - clientHeight))
   })
 })
 
@@ -240,5 +252,9 @@ defineExpose({
 </script>
 
 <template>
-  <div ref="host" class="rounded-md border border-default bg-default focus-within:border-primary" />
+  <div
+    ref="host"
+    class="h-full rounded-md border border-default bg-default focus-within:border-primary"
+    :class="{ '[--editor-max-height:none]': fill }"
+  />
 </template>

@@ -53,6 +53,8 @@ Add a repo with **File > Add Repo…** (`Cmd/Ctrl+N`). Only PRs you're involved 
 | `r` | Reply |
 | `e` | Resolve or unresolve |
 | `d` | Mark done locally, or undo it |
+| `Cmd/Ctrl+\` | Move the reply section below or next to the thread |
+| `Cmd/Ctrl+Shift+P` | Show or hide the preview next to the editor |
 | `o b` | Open PR in the browser, on the repo's provider |
 | `o t` | Open thread in the browser |
 | `o g` | Open PR on GitHub |
@@ -70,6 +72,8 @@ Add a repo with **File > Add Repo…** (`Cmd/Ctrl+N`). Only PRs you're involved 
 | `Esc` | Leave the editor |
 
 Drag the lines between panes to resize them, and double-click one to reset it. The sizes are remembered.
+
+The reply section can sit below the thread or to its right, where the editor is taller. The editor shows Write, Split or Preview. Split shows the live preview beside the editor when the reply is below the thread, and under it when the reply is on the right.
 
 To open a thread's file in VS Code, choose **Set local checkout…** from a repo's `…` menu.
 

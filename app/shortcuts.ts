@@ -3,7 +3,7 @@ import type { RegisterableHotkey } from '@tanstack/vue-hotkeys'
 export type ShortcutId =
   | 'nextThread' | 'previousThread' | 'nextNeedingYou'
   | 'goInbox' | 'goWaiting' | 'goDrafts' | 'goMainThread' | 'goPrView'
-  | 'reply' | 'resolve' | 'markDone'
+  | 'reply' | 'resolve' | 'markDone' | 'toggleReplyPlacement' | 'toggleSplitPreview'
   | 'openPr' | 'openThread' | 'openOnGitHub' | 'openInEditor'
   | 'copyBranch' | 'copyCheckout' | 'copyPrLink' | 'copyGitHubLink' | 'copyTitle'
   | 'commandBar' | 'showShortcuts' | 'openSettings' | 'reload'
@@ -36,6 +36,8 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'reply', keys: 'R', label: 'Reply', group: 'Thread' },
   { id: 'resolve', keys: 'E', label: 'Resolve or unresolve', group: 'Thread' },
   { id: 'markDone', keys: 'D', label: 'Mark done locally, or undo it', group: 'Thread' },
+  { id: 'toggleReplyPlacement', keys: 'Mod+\\', label: 'Move the reply section', group: 'Thread' },
+  { id: 'toggleSplitPreview', keys: 'Mod+Shift+P', label: 'Show or hide the preview next to the editor', group: 'Thread' },
 
   { id: 'openPr', keys: ['O', 'B'], label: 'Open PR in the browser', group: 'Open' },
   { id: 'openThread', keys: ['O', 'T'], label: 'Open thread in the browser', group: 'Open' },
@@ -55,7 +57,9 @@ export const SHORTCUTS: Shortcut[] = [
 ]
 
 /** What the command bar offers at any time. Keys like `j` only make sense as keys. */
-export const APP_COMMANDS: ShortcutId[] = ['goInbox', 'goWaiting', 'goDrafts', 'reload', 'openSettings', 'showShortcuts']
+export const APP_COMMANDS: ShortcutId[] = [
+  'goInbox', 'goWaiting', 'goDrafts', 'toggleReplyPlacement', 'toggleSplitPreview', 'reload', 'openSettings', 'showShortcuts',
+]
 
 /** What it offers with a PR open. */
 export const PR_COMMANDS: ShortcutId[] = [

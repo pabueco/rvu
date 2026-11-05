@@ -56,6 +56,11 @@ const DENSITY_SETTING = 'prListDensity'
 const titleFormat = shallowRef(DEFAULT_TITLE_FORMAT)
 export type PrListDensity = 'default' | 'compact'
 const prListDensity = shallowRef<PrListDensity>('default')
+const REPLY_PLACEMENT_SETTING = 'replyPlacement'
+export type ReplyPlacement = 'bottom' | 'right'
+const replyPlacement = shallowRef<ReplyPlacement>('bottom')
+const SPLIT_PREVIEW_SETTING = 'splitPreview'
+const splitPreview = shallowRef(false)
 const prLoad = shallowRef<Record<string, 'loading' | 'done' | 'failed'>>({})
 const savedStackNames = shallowRef<Record<string, SavedStackName[]>>({})
 const stackNamesEnabled = shallowRef(true)
@@ -262,6 +267,8 @@ async function start() {
     countedBots.value = await store.getSetting<string[]>(COUNTED_BOTS_SETTING) ?? []
     titleFormat.value = await store.getSetting<string>(TITLE_FORMAT_SETTING) ?? DEFAULT_TITLE_FORMAT
     prListDensity.value = await store.getSetting<PrListDensity>(DENSITY_SETTING) ?? 'default'
+    replyPlacement.value = await store.getSetting<ReplyPlacement>(REPLY_PLACEMENT_SETTING) ?? 'bottom'
+    splitPreview.value = await store.getSetting<boolean>(SPLIT_PREVIEW_SETTING) ?? false
     await store.pruneClosed(new Date(Date.now() - CLOSED_RETENTION_MS).toISOString())
     publish(await engine.load())
     repos.value = await store.listRepos()
@@ -638,6 +645,16 @@ async function setPrListDensity(density: PrListDensity) {
   await store.setSetting(DENSITY_SETTING, density)
 }
 
+async function setReplyPlacement(placement: ReplyPlacement) {
+  replyPlacement.value = placement
+  await store.setSetting(REPLY_PLACEMENT_SETTING, placement)
+}
+
+async function setSplitPreview(split: boolean) {
+  splitPreview.value = split
+  await store.setSetting(SPLIT_PREVIEW_SETTING, split)
+}
+
 export function useWorkspace() {
   return {
     phase,
@@ -674,6 +691,10 @@ export function useWorkspace() {
     setTitleFormat,
     prListDensity,
     setPrListDensity,
+    replyPlacement,
+    setReplyPlacement,
+    splitPreview,
+    setSplitPreview,
     prLoad,
     savedStackNames,
     stackNamesEnabled,

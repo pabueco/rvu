@@ -13,6 +13,8 @@ const props = defineProps<{
   placeholder?: string
   /** Where an upload's result goes if this editor is gone by the time it finishes. */
   replaceDetached?: (placeholder: string, insert: string) => void
+  /** Fills the height it's given, for the reply section next to the thread. */
+  fill?: boolean
 }>()
 const emit = defineEmits<{
   'update:modelValue': [value: string]
@@ -20,7 +22,7 @@ const emit = defineEmits<{
   'submitAfterPush': []
 }>()
 
-const { mentionables, loadMentionables, renderPreview, uploadAttachment } = useWorkspace()
+const { mentionables, loadMentionables, renderPreview, uploadAttachment, replyPlacement, splitPreview, setSplitPreview } = useWorkspace()
 const toast = useToast()
 
 const text = computed({
@@ -28,7 +30,19 @@ const text = computed({
   set: value => emit('update:modelValue', value),
 })
 
-const tab = ref<'write' | 'preview'>('write')
+// Only Write and Split are remembered. A thread opened on just the preview would hide
+// the editor from whoever came to reply.
+const savedMode = computed(() => splitPreview.value ? 'split' : 'write')
+const mode = ref<'write' | 'split' | 'preview'>(savedMode.value)
+watch(savedMode, (saved) => { mode.value = saved })
+
+function chooseMode(next: 'write' | 'split') {
+  mode.value = next
+  void setSplitPreview(next === 'split')
+}
+
+const sideBySide = computed(() => mode.value === 'split' && replyPlacement.value === 'bottom')
+
 const editor = ref<{
   focus(): void
   focusEnd(): void
@@ -49,32 +63,73 @@ const preview = ref<{ source: string, html: string } | null>(null)
 const previewError = ref<string | null>(null)
 const previewLoading = ref(false)
 
-async function showPreview() {
-  tab.value = 'preview'
+/** Each render is a call to GitHub, so Split waits for a pause in the typing. */
+const LIVE_PREVIEW_DELAY_MS = 500
+let latestRender = 0
+let renderTimer: ReturnType<typeof setTimeout> | undefined
+
+async function render() {
+  const request = ++latestRender
+  const source = text.value
   previewError.value = null
-  if (preview.value?.source === text.value) return
-  if (!text.value.trim()) {
-    preview.value = { source: text.value, html: '' }
+  previewLoading.value = false
+  if (preview.value?.source === source) return
+  if (!source.trim()) {
+    preview.value = { source, html: '' }
     return
   }
   previewLoading.value = true
-  const source = text.value
   try {
     const html = await renderPreview(props.view.pr.repo, source)
-    preview.value = { source, html }
+    if (request === latestRender) preview.value = { source, html }
   }
   catch (e) {
-    previewError.value = e instanceof Error ? e.message : String(e)
+    if (request === latestRender) previewError.value = e instanceof Error ? e.message : String(e)
   }
   finally {
-    previewLoading.value = false
+    if (request === latestRender) previewLoading.value = false
   }
+}
+
+watch(mode, (current) => {
+  clearTimeout(renderTimer)
+  if (current !== 'write') void render()
+}, { immediate: true })
+
+watch(text, () => {
+  clearTimeout(renderTimer)
+  if (mode.value === 'split') renderTimer = setTimeout(render, LIVE_PREVIEW_DELAY_MS)
+  else if (mode.value === 'preview') void render()
+})
+
+onBeforeUnmount(() => clearTimeout(renderTimer))
+
+const previewPane = ref<HTMLElement | null>(null)
+let writerPosition = 0
+
+/** Keeps the preview on the part being written. Only until the next edit if scrolled by hand. */
+function followWriter() {
+  const pane = previewPane.value
+  if (pane && mode.value === 'split') pane.scrollTop = writerPosition * (pane.scrollHeight - pane.clientHeight)
+}
+
+function onWriterPosition(position: number) {
+  writerPosition = position
+  followWriter()
+}
+
+// A hidden pane has no height to scroll, so switching to Split has to catch up too.
+watch([preview, mode], followWriter, { flush: 'post' })
+
+/** Back from just the preview, so whatever comes next happens in a visible editor. */
+function inEditor(action: () => void) {
+  if (mode.value === 'preview') mode.value = savedMode.value
+  void nextTick(action)
 }
 
 const suggestion = computed(() => suggestionBlock(props.view.thread))
 function insertSuggestion() {
-  tab.value = 'write'
-  nextTick(() => editor.value?.insertBlock(suggestion.value!))
+  inEditor(() => editor.value?.insertBlock(suggestion.value!))
 }
 
 const handoffOpen = ref(false)
@@ -143,35 +198,43 @@ async function continueOnGitHub() {
 }
 
 defineExpose({
-  focus: () => editor.value?.focus(),
-  focusEnd: () => editor.value?.focusEnd(),
-  appendBlock(text: string) {
-    tab.value = 'write'
-    void nextTick(() => editor.value?.appendBlock(text))
-  },
+  focus: () => inEditor(() => editor.value?.focus()),
+  focusEnd: () => inEditor(() => editor.value?.focusEnd()),
+  appendBlock: (text: string) => inEditor(() => editor.value?.appendBlock(text)),
 })
 </script>
 
 <template>
-  <div class="space-y-1.5">
+  <div class="flex flex-col gap-1.5" :class="{ 'h-full min-h-0': fill }">
     <div class="flex items-center gap-1" role="tablist" aria-label="Editor mode">
       <UButton
         label="Write"
         size="xs"
         role="tab"
-        :aria-selected="tab === 'write'"
-        :variant="tab === 'write' ? 'soft' : 'ghost'"
+        :aria-selected="mode === 'write'"
+        :variant="mode === 'write' ? 'soft' : 'ghost'"
         color="neutral"
-        @click="tab = 'write'"
+        @click="chooseMode('write')"
       />
+      <AppTooltip shortcut="toggleSplitPreview" text="Show the preview next to the editor">
+        <UButton
+          label="Split"
+          size="xs"
+          role="tab"
+          :aria-selected="mode === 'split'"
+          :variant="mode === 'split' ? 'soft' : 'ghost'"
+          color="neutral"
+          @click="chooseMode('split')"
+        />
+      </AppTooltip>
       <UButton
         label="Preview"
         size="xs"
         role="tab"
-        :aria-selected="tab === 'preview'"
-        :variant="tab === 'preview' ? 'soft' : 'ghost'"
+        :aria-selected="mode === 'preview'"
+        :variant="mode === 'preview' ? 'soft' : 'ghost'"
         color="neutral"
-        @click="showPreview"
+        @click="mode = 'preview'"
       />
       <span class="flex-1" />
       <AppTooltip v-if="suggestion" text="Insert a suggestion block with these lines">
@@ -184,37 +247,46 @@ defineExpose({
           @click="insertSuggestion"
         />
       </AppTooltip>
+      <slot name="tools" />
     </div>
 
-    <!-- Kept mounted, so the cursor and undo history survive a look at the preview. -->
-    <div v-show="tab === 'write'">
-      <EditorMarkdownEditor
-        ref="editor"
-        v-model="text"
-        :placeholder="placeholder ?? 'Write a reply… Use @ to mention someone.'"
-        :mentions="mentions"
-        :participants="participants"
-        @submit="emit('submit')"
-        @submit-after-push="emit('submitAfterPush')"
-        @files="attach"
-      />
-    </div>
+    <div class="gap-2" :class="[sideBySide ? 'grid grid-cols-2' : 'flex flex-col', { 'flex-1 min-h-0': fill }]">
+      <!-- Kept mounted, so the cursor and undo history survive a look at the preview. -->
+      <div v-show="mode !== 'preview'" class="min-w-0" :class="{ 'flex-1 basis-0 min-h-0': fill }">
+        <EditorMarkdownEditor
+          ref="editor"
+          v-model="text"
+          :placeholder="placeholder ?? 'Write a reply… Use @ to mention someone.'"
+          :mentions="mentions"
+          :participants="participants"
+          :fill="fill"
+          @submit="emit('submit')"
+          @submit-after-push="emit('submitAfterPush')"
+          @files="attach"
+          @position="onWriterPosition"
+        />
+      </div>
 
-    <div
-      v-show="tab === 'preview'"
-      class="max-h-80 min-h-[90px] overflow-y-auto rounded-md border border-default p-2.5"
-      aria-label="Preview"
-    >
-      <p v-if="previewLoading" class="text-xs text-muted">
-        Rendering…
-      </p>
-      <p v-else-if="previewError" class="text-xs text-error" role="alert">
-        {{ previewError }}
-      </p>
-      <p v-else-if="!preview?.html" class="text-xs text-muted">
-        Nothing to preview.
-      </p>
-      <MarkdownBody v-else :html="preview.html" />
+      <div
+        v-show="mode !== 'write'"
+        ref="previewPane"
+        class="min-w-0 overflow-y-auto rounded-md border border-default p-2.5"
+        :class="fill ? 'flex-1 basis-0 min-h-0' : 'max-h-80 min-h-[90px]'"
+        aria-label="Preview"
+        @load.capture="followWriter"
+      >
+        <!-- Split keeps the last render up, so the text doesn't flicker on each pause. -->
+        <p v-if="previewLoading && (mode === 'preview' || !preview?.html)" class="text-xs text-muted">
+          Rendering…
+        </p>
+        <p v-else-if="previewError" class="text-xs text-error" role="alert">
+          {{ previewError }}
+        </p>
+        <p v-else-if="!preview?.html" class="text-xs text-muted">
+          Nothing to preview.
+        </p>
+        <MarkdownBody v-else :html="preview.html" />
+      </div>
     </div>
 
     <UModal v-model:open="handoffOpen" title="Continue on GitHub" :description="handoffReason">

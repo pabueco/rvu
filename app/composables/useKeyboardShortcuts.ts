@@ -4,7 +4,10 @@ import { SHORTCUTS, type ShortcutId } from '~/shortcuts'
 
 /** What each shortcut does, for the keys themselves and for the command bar. */
 export function useShortcutActions(): Record<ShortcutId, () => void> {
-  const { selectedThread, currentPr, threads, setResolved, markDone, clearOverride, select, openThread, reload } = useWorkspace()
+  const {
+    selectedThread, currentPr, threads, setResolved, markDone, clearOverride, select, openThread, reload,
+    replyPlacement, setReplyPlacement, splitPreview, setSplitPreview,
+  } = useWorkspace()
   const navigation = useThreadNavigation()
   const actions = usePrActions()
   const { settingsOpen, shortcutsOpen, commandBarOpen } = useAppDialogs()
@@ -52,6 +55,8 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
       const view = selectedThread.value
       if (view) void attempt(() => view.overridden ? clearOverride(view) : markDone(view))
     },
+    toggleReplyPlacement: () => void setReplyPlacement(replyPlacement.value === 'right' ? 'bottom' : 'right'),
+    toggleSplitPreview: () => void setSplitPreview(!splitPreview.value),
     openPr: actions.openPr,
     openThread: actions.openThread,
     openOnGitHub: actions.openOnGitHub,

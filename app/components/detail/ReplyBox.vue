@@ -4,8 +4,12 @@ import { hasUploadPlaceholder, UPLOAD_PENDING_MESSAGE } from '@core/actions/atta
 import { quoteBlock } from '@core/actions/editing'
 import { canReplyIn, canToggleResolved } from '@core/domain/types'
 
-const props = defineProps<{ view: ThreadView }>()
-const { setResolved, markDone, clearOverride } = useWorkspace()
+const props = defineProps<{
+  view: ThreadView
+  /** Next to the thread rather than below it. */
+  side?: boolean
+}>()
+const { setResolved, markDone, clearOverride, setReplyPlacement } = useWorkspace()
 const {
   drafts, updateText, flushText, replaceInDraft, sendThreadDraft, queueThreadDraft, unqueueThreadDraft, setResolveOnSend, discard,
 } = useDrafts()
@@ -83,16 +87,31 @@ watch(quoteRequest, (request) => {
 </script>
 
 <template>
-  <footer class="border-t border-default p-3 space-y-2">
+  <footer class="flex flex-col gap-2 border-default p-3" :class="side ? 'h-full border-l' : 'border-t'">
     <template v-if="canReply">
       <EditorReplyEditor
         ref="editor"
         v-model="body"
         :view="view"
+        :fill="side"
+        :class="{ 'flex-1 min-h-0': side }"
         :replace-detached="(placeholder, insert) => replaceInDraft(view, placeholder, insert)"
         @submit="send"
         @submit-after-push="queue"
-      />
+      >
+        <template #tools>
+          <AppTooltip shortcut="toggleReplyPlacement" :text="side ? 'Move reply below the thread' : 'Move reply to the right'">
+            <UButton
+              :icon="side ? 'i-lucide-panel-bottom' : 'i-lucide-panel-right'"
+              size="xs"
+              variant="ghost"
+              color="neutral"
+              :aria-label="side ? 'Move reply below the thread' : 'Move reply to the right'"
+              @click="setReplyPlacement(side ? 'bottom' : 'right')"
+            />
+          </AppTooltip>
+        </template>
+      </EditorReplyEditor>
       <p v-if="replyHint" class="text-xs text-muted">
         {{ replyHint }}
       </p>

@@ -29,7 +29,7 @@ The MVP is a single-user desktop app covering all open PRs in a few manually add
 - Three-pane, mail-client-style layout with smart folders
 - Threads grouped by derived state, with code context and pushes in between
 - Reply, resolve and unresolve from inside the app
-- Markdown editor with preview and @-mentions
+- Markdown editor with @-mentions and a preview, on its own or beside the text, in a reply section below or next to the thread
 - Local drafts, sent now or after the next push
 - Desktop notifications when a thread moves into the inbox
 - Image and video uploads, with other files handed off to the browser

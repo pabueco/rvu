@@ -1,11 +1,21 @@
 <script setup lang="ts">
 import { buildThreadTimeline, inlineCommentsLabel, pushLabel } from '@core/domain/threadTimeline'
 import { shortAgo } from '@core/domain/preview'
+import { canReplyIn } from '@core/domain/types'
 
-const { selectedThread, selection, snapshots, currentPr, prLoad, openedAt, policy } = useWorkspace()
+const { selectedThread, selection, snapshots, currentPr, prLoad, openedAt, policy, replyPlacement } = useWorkspace()
 const actions = usePrActions()
 
 const PANE_PADDING = 16
+const RESIZE_HANDLE = 'before:transition-colors hover:before:bg-primary/40 active:before:bg-primary/60'
+
+// With nothing to write, there'd be only a few buttons next to the thread.
+const replyOnSide = computed(() =>
+  replyPlacement.value === 'right' && selectedThread.value !== null && canReplyIn(selectedThread.value.thread))
+
+const {
+  el: replyPane, size: replyWidth, onMouseDown, onTouchStart, onDoubleClick,
+} = useResizable('codecomms-reply', { side: 'right', unit: 'px', storage: 'local', defaultSize: 420, minSize: 320, maxSize: 900 })
 
 const now = ref(Date.now())
 let timer: ReturnType<typeof setInterval>
@@ -130,54 +140,71 @@ const emptyMessage = computed(() => {
         </AppTooltip>
       </div>
 
-      <div
-        ref="scroller"
-        class="flex-1 min-h-0 overflow-y-auto p-4 space-y-4"
-        :class="{ 'opacity-70': selectedThread.thread.isResolved }"
-        @load.capture="following && scrollToOpened()"
-        @wheel.passive="following = false"
-        @pointerdown="following = false"
-      >
-        <div v-if="selectedThread.thread.diffHunk" class="space-y-1">
-          <p v-if="selectedThread.thread.isOutdated" class="flex items-center gap-1 text-xs text-warning">
-            <UIcon name="i-lucide-history" class="size-3.5" />
-            Outdated: the code here has changed since this comment.
+      <!-- Only the classes change between placements, so the editor isn't rebuilt and keeps its state. -->
+      <div class="flex-1 min-h-0 flex" :class="replyOnSide ? 'flex-row' : 'flex-col'">
+        <div
+          ref="scroller"
+          class="flex-1 min-w-0 min-h-0 overflow-y-auto p-4 space-y-4"
+          :class="{ 'opacity-70': selectedThread.thread.isResolved }"
+          @load.capture="following && scrollToOpened()"
+          @wheel.passive="following = false"
+          @pointerdown="following = false"
+        >
+          <div v-if="selectedThread.thread.diffHunk" class="space-y-1">
+            <p v-if="selectedThread.thread.isOutdated" class="flex items-center gap-1 text-xs text-warning">
+              <UIcon name="i-lucide-history" class="size-3.5" />
+              Outdated: the code here has changed since this comment.
+            </p>
+            <DetailDiffHunk :hunk="selectedThread.thread.diffHunk" :range="selectedThread.thread.lineRange" />
+          </div>
+
+          <template v-for="item in timeline" :key="item.key">
+            <DetailMessageItem
+              v-if="item.kind === 'message'"
+              :data-message-id="item.event.id"
+              :event="item.event"
+              :view="selectedThread"
+              :counted="item.counted"
+              :now="now"
+            />
+            <div v-else-if="item.kind === 'inline'" class="flex items-center gap-2 text-xs text-dimmed" role="note">
+              <span class="h-px flex-1 border-t border-dashed border-default" />
+              <UIcon name="i-lucide-message-square" class="size-3.5" />
+              <span :title="new Date(item.at).toLocaleString()">
+                @{{ item.actor ?? 'ghost' }} left {{ inlineCommentsLabel(item.count) }} · {{ shortAgo(item.at, now) }}
+              </span>
+              <span class="h-px flex-1 border-t border-dashed border-default" />
+            </div>
+            <div v-else class="flex items-center gap-2 text-xs text-dimmed" role="note">
+              <span class="h-px flex-1 border-t border-dashed border-default" />
+              <UIcon name="i-lucide-git-commit-horizontal" class="size-3.5" />
+              <span :title="item.approx ? 'Time is the commit date, not when it was pushed' : new Date(item.at).toLocaleString()">
+                {{ item.actor ? `@${item.actor} ` : '' }}{{ pushLabel(item) }} · {{ item.approx ? '~' : '' }}{{ shortAgo(item.at, now) }}
+              </span>
+              <span class="h-px flex-1 border-t border-dashed border-default" />
+            </div>
+          </template>
+          <p v-if="!timeline.length" class="text-sm text-muted">
+            {{ selectedThread.thread.kind === 'main' ? 'No description or comments yet.' : 'No messages yet.' }}
           </p>
-          <DetailDiffHunk :hunk="selectedThread.thread.diffHunk" :range="selectedThread.thread.lineRange" />
         </div>
 
-        <template v-for="item in timeline" :key="item.key">
-          <DetailMessageItem
-            v-if="item.kind === 'message'"
-            :data-message-id="item.event.id"
-            :event="item.event"
-            :view="selectedThread"
-            :counted="item.counted"
-            :now="now"
-          />
-          <div v-else-if="item.kind === 'inline'" class="flex items-center gap-2 text-xs text-dimmed" role="note">
-            <span class="h-px flex-1 border-t border-dashed border-default" />
-            <UIcon name="i-lucide-message-square" class="size-3.5" />
-            <span :title="new Date(item.at).toLocaleString()">
-              @{{ item.actor ?? 'ghost' }} left {{ inlineCommentsLabel(item.count) }} · {{ shortAgo(item.at, now) }}
-            </span>
-            <span class="h-px flex-1 border-t border-dashed border-default" />
-          </div>
-          <div v-else class="flex items-center gap-2 text-xs text-dimmed" role="note">
-            <span class="h-px flex-1 border-t border-dashed border-default" />
-            <UIcon name="i-lucide-git-commit-horizontal" class="size-3.5" />
-            <span :title="item.approx ? 'Time is the commit date, not when it was pushed' : new Date(item.at).toLocaleString()">
-              {{ item.actor ? `@${item.actor} ` : '' }}{{ pushLabel(item) }} · {{ item.approx ? '~' : '' }}{{ shortAgo(item.at, now) }}
-            </span>
-            <span class="h-px flex-1 border-t border-dashed border-default" />
-          </div>
-        </template>
-        <p v-if="!timeline.length" class="text-sm text-muted">
-          {{ selectedThread.thread.kind === 'main' ? 'No description or comments yet.' : 'No messages yet.' }}
-        </p>
+        <UDashboardResizeHandle
+          v-if="replyOnSide"
+          :class="RESIZE_HANDLE"
+          @mousedown="onMouseDown"
+          @touchstart="onTouchStart"
+          @dblclick="onDoubleClick"
+        />
+        <div
+          ref="replyPane"
+          class="min-w-0 shrink-0"
+          :class="{ 'w-(--width) max-w-[calc(100%-280px)]': replyOnSide }"
+          :style="replyOnSide ? { '--width': `${replyWidth}px` } : undefined"
+        >
+          <DetailReplyBox :key="selectedThread.thread.key" :view="selectedThread" :side="replyOnSide" />
+        </div>
       </div>
-
-      <DetailReplyBox :key="selectedThread.thread.key" :view="selectedThread" />
     </template>
   </section>
 </template>
