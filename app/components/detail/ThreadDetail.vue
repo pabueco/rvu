@@ -158,7 +158,9 @@ const emptyMessage = computed(() => {
             <DetailDiffHunk :hunk="selectedThread.thread.diffHunk" :range="selectedThread.thread.lineRange" />
           </div>
 
-          <template v-for="item in timeline" :key="item.key">
+          <template v-for="(item, index) in timeline" :key="item.key">
+            <!-- The other items carry their own lines. -->
+            <hr v-if="item.kind === 'message' && timeline[index - 1]?.kind === 'message'" class="border-default">
             <DetailMessageItem
               v-if="item.kind === 'message'"
               :data-message-id="item.event.id"

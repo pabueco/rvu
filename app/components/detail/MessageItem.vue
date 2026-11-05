@@ -119,13 +119,13 @@ async function saveEdit() {
       <p v-if="open && event.inlineCommentCount" class="text-xs text-muted">
         {{ inlineCommentsLabel(event.inlineCommentCount) }}
       </p>
-      <div v-if="open && chips.length" class="flex flex-wrap gap-1 pt-0.5">
+      <div v-if="open && chips.length" class="flex flex-wrap gap-1 pt-2">
         <AppTooltip v-for="chip in chips" :key="chip.content" :text="reactorsText(chip)">
           <!-- The tooltip goes on this, because a disabled button gets no pointer events. -->
           <span class="inline-flex" @pointerenter="loadReactors" @focusin="loadReactors">
             <button
               type="button"
-              class="inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-xs tabular-nums transition-colors enabled:hover:bg-elevated disabled:pointer-events-none"
+              class="inline-flex h-6 items-center gap-1 rounded-full border px-2 text-xs tabular-nums transition-colors enabled:hover:bg-elevated disabled:pointer-events-none"
               :class="chip.viewerReacted ? 'border-primary/60 bg-primary/10 text-highlighted' : 'border-default text-muted'"
               :aria-label="`${chip.label}: ${chip.count}`"
               :aria-pressed="chip.viewerReacted"
