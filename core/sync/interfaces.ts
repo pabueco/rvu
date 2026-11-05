@@ -1,8 +1,9 @@
 import type { AttachmentFile } from '../actions/attachments'
 import type { MentionableUser } from '../actions/editing'
 import type { Draft } from '../drafts/drafts'
+import type { PrStateChange } from '../domain/prStatus'
 import type { StateOverride } from '../domain/threadState'
-import type { MessageRemote, PrSignals, PullRequest, PullSnapshot, PushActivity, Reaction, ReactionContent, ReactorLists, Viewer } from '../domain/types'
+import type { CheckDetail, MessageRemote, PrSignals, PullRequest, PullSnapshot, PushActivity, Reaction, ReactionContent, ReactorLists, Viewer } from '../domain/types'
 import type { LocalState } from '../domain/threadView'
 
 export type HostErrorKind = 'auth' | 'not_found' | 'rate_limited' | 'server' | 'network' | 'query'
@@ -66,6 +67,8 @@ export interface HostAdapter {
   fetchSignals(nodeId: string): Promise<PrSignals | null>
   /** The same for a batch of PRs. Any that are gone are left out of the result. */
   fetchManySignals(nodeIds: string[]): Promise<{ nodeId: string, signals: PrSignals }[]>
+  /** What went wrong in these check runs, by id, which syncing doesn't fetch. */
+  fetchCheckDetails(runIds: string[]): Promise<Record<string, CheckDetail>>
   fetchPushActivity(repo: string, headRef: string): Promise<PushActivity[]>
   /** Replies in a code thread. */
   replyToThread(threadId: string, body: string): Promise<void>
@@ -79,6 +82,7 @@ export interface HostAdapter {
   reactors(subjectId: string): Promise<ReactorLists>
   editMessage(message: MessageRemote, body: string): Promise<void>
   deleteMessage(message: MessageRemote): Promise<void>
+  changePrState(prNodeId: string, change: PrStateChange): Promise<void>
   /** The host's own rendering, so a preview matches what gets posted. */
   renderMarkdown(repo: string, text: string): Promise<string>
   /** Returns the URL to reference. Throws `not_found` if the viewer can't upload to this repo. */

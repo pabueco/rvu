@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { checksBreakdown, checksLabel, prState, reviewStatus, sidebarReview, threadProgress } from './prStatus'
-import type { ConvEvent, PrSignals, PullRequest, ThreadRecord } from './types'
+import { checkSections, checksBreakdown, checksLabel, prState, prStateChanges, reviewStatus, sidebarReview, threadProgress } from './prStatus'
+import type { CheckItem, CheckKind, ConvEvent, PrSignals, PullRequest, ThreadRecord } from './types'
 
 describe('prState', () => {
   const pr = (extra: Partial<PullRequest>) => ({ status: 'open', merged: false, isDraft: false, ...extra }) as PullRequest
@@ -14,6 +14,68 @@ describe('prState', () => {
 
   it('doesn\'t call a merged PR a draft', () => {
     expect(prState(pr({ status: 'closed', merged: true, isDraft: true }))).toBe('merged')
+  })
+})
+
+describe('prStateChanges', () => {
+  const open = { status: 'open', isDraft: false } as const
+  const draft = { status: 'open', isDraft: true } as const
+  const closed = { status: 'closed', isDraft: false } as const
+  const closedDraft = { status: 'closed', isDraft: true } as const
+
+  it.each([
+    [open, 'draft', ['draft']],
+    [open, 'closed', ['close']],
+    [draft, 'open', ['ready']],
+    [draft, 'closed', ['close']],
+    [closed, 'open', ['reopen']],
+    [closed, 'draft', ['reopen', 'draft']],
+    [closedDraft, 'draft', ['reopen']],
+    [closedDraft, 'open', ['reopen', 'ready']],
+  ] as const)('takes %o to %s with %j', (pr, target, changes) => {
+    expect(prStateChanges(pr, target)).toEqual(changes)
+  })
+
+  it.each([
+    [open, 'open'],
+    [draft, 'draft'],
+    [closed, 'closed'],
+    [closedDraft, 'closed'],
+  ] as const)('does nothing for %o already %s', (pr, target) => {
+    expect(prStateChanges(pr, target)).toEqual([])
+  })
+})
+
+describe('checkSections', () => {
+  const item = (name: string, kind: CheckKind): CheckItem => ({ id: name, name, url: null, kind })
+  const summary = (sections: ReturnType<typeof checkSections>) =>
+    sections.map(section => [section.label, section.checks.map(check => check.name)])
+
+  it('puts what needs a look first, and keeps the host\'s order within a section', () => {
+    const items = [
+      item('a', 'passed'),
+      item('b', 'skipped'),
+      item('c', 'running'),
+      item('d', 'failed'),
+      item('e', 'passed'),
+      item('f', 'cancelled'),
+      item('g', 'failed'),
+    ]
+    expect(summary(checkSections({ items }))).toEqual([
+      ['Failing', ['d', 'g']],
+      ['Cancelled', ['f']],
+      ['Running', ['c']],
+      ['Passed', ['a', 'e']],
+      ['Skipped', ['b']],
+    ])
+  })
+
+  it('leaves out kinds there are none of', () => {
+    expect(summary(checkSections({ items: [item('a', 'passed')] }))).toEqual([['Passed', ['a']]])
+  })
+
+  it('has nothing to list for a summary cached before it held the checks', () => {
+    expect(checkSections({})).toEqual([])
   })
 })
 

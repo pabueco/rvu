@@ -1,19 +1,23 @@
 import type { AttachmentFile } from '../../core/actions/attachments'
 import type { MentionableUser } from '../../core/actions/editing'
-import type { MessageRemote, PrSignals, PullSnapshot, PushActivity, Reaction, ReactionContent, ReactorLists, Viewer } from '../../core/domain/types'
+import type { PrStateChange } from '../../core/domain/prStatus'
+import type { CheckDetail, MessageRemote, PrSignals, PullSnapshot, PushActivity, Reaction, ReactionContent, ReactorLists, Viewer } from '../../core/domain/types'
 import { HostError, type HostAdapter, type PullIndexPage, type PullThreadStates, type RateBudget, type RepoInfo } from '../../core/sync/interfaces'
 import {
-  mapActivity, mapPull, mapReactions, mapReactors, mapRestPull, mapSignals,
-  type RawActivity, type RawCheckContext, type RawConnection, type RawPull, type RawReactionGroup, type RawReactorGroup, type RawRestPull, type RawSignals, type RawThread,
+  mapActivity, mapCheckDetail, mapPull, mapReactions, mapReactors, mapRestPull, mapSignals,
+  type RawActivity, type RawCheckContext, type RawCheckDetail, type RawConnection, type RawPull, type RawReactionGroup, type RawReactorGroup, type RawRestPull, type RawSignals, type RawThread,
 } from './mapping'
 import {
-  ADD_COMMENT, ADD_REACTION, DELETE_ISSUE_COMMENT, DELETE_REVIEW_COMMENT, MENTIONABLE_USERS, MORE_COMMENTS, MORE_REVIEWS, MORE_THREAD_COMMENTS, MORE_THREADS, PULL_SIGNALS,
-  PULLS_BY_ID, PULLS_SIGNALS, REACTORS, REMOVE_REACTION, REPLY_TO_THREAD, RESOLVE_THREAD, SEARCH_PULL_NUMBERS, THREAD_STATES_BY_ID, UNRESOLVE_THREAD, UPDATE_ISSUE_COMMENT, UPDATE_PULL, UPDATE_REVIEW,
+  ADD_COMMENT, ADD_REACTION, CHECK_DETAILS, CLOSE_PULL, CONVERT_PULL_TO_DRAFT, DELETE_ISSUE_COMMENT, DELETE_REVIEW_COMMENT, MARK_PULL_READY, MENTIONABLE_USERS, MORE_COMMENTS, MORE_REVIEWS, MORE_THREAD_COMMENTS, MORE_THREADS, PULL_SIGNALS,
+  PULLS_BY_ID, PULLS_SIGNALS, REACTORS, REMOVE_REACTION, REOPEN_PULL, REPLY_TO_THREAD, RESOLVE_THREAD, SEARCH_PULL_NUMBERS, THREAD_STATES_BY_ID, UNRESOLVE_THREAD, UPDATE_ISSUE_COMMENT, UPDATE_PULL, UPDATE_REVIEW,
   UPDATE_REVIEW_COMMENT,
 } from './queries'
 import type { Transport, TransportResponse } from './transport'
 
 const NO_UPLOAD_ACCESS = 'Uploading files takes write access to this repo.'
+
+/** The most GraphQL's `nodes` takes at once. */
+const MAX_NODES = 100
 
 const EDIT_MESSAGE: Record<MessageRemote['kind'], string> = {
   pull: UPDATE_PULL,
@@ -25,6 +29,13 @@ const EDIT_MESSAGE: Record<MessageRemote['kind'], string> = {
 const DELETE_MESSAGE: Partial<Record<MessageRemote['kind'], string>> = {
   issue_comment: DELETE_ISSUE_COMMENT,
   review_comment: DELETE_REVIEW_COMMENT,
+}
+
+const PR_STATE_CHANGES: Record<PrStateChange, string> = {
+  close: CLOSE_PULL,
+  reopen: REOPEN_PULL,
+  ready: MARK_PULL_READY,
+  draft: CONVERT_PULL_TO_DRAFT,
 }
 
 function errorFrom(res: TransportResponse): HostError {
@@ -235,6 +246,15 @@ export class GitHubAdapter implements HostAdapter {
     return results
   }
 
+  async fetchCheckDetails(runIds: string[]): Promise<Record<string, CheckDetail>> {
+    const { nodes } = await this.graphql<{ nodes: (RawCheckDetail | null)[] }>(CHECK_DETAILS, { ids: runIds.slice(0, MAX_NODES) })
+    const details: Record<string, CheckDetail> = {}
+    for (const raw of nodes) {
+      if (raw?.id) details[raw.id] = mapCheckDetail(raw)
+    }
+    return details
+  }
+
   async fetchPushActivity(repo: string, headRef: string): Promise<PushActivity[]> {
     const raw = await this.get<RawActivity[]>(
       `/repos/${repo}/activity?ref=${encodeURIComponent(headRef)}&per_page=100`,
@@ -283,6 +303,10 @@ export class GitHubAdapter implements HostAdapter {
     const mutation = DELETE_MESSAGE[message.kind]
     if (!mutation) throw new Error('This can’t be deleted.')
     await this.graphql(mutation, { id: message.id })
+  }
+
+  async changePrState(prNodeId: string, change: PrStateChange) {
+    await this.graphql(PR_STATE_CHANGES[change], { id: prNodeId })
   }
 
   async renderMarkdown(repo: string, text: string): Promise<string> {

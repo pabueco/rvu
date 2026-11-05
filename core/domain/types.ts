@@ -20,6 +20,27 @@ export type PrStatus = 'open' | 'closed'
 export type ReviewDecision = 'approved' | 'changes_requested' | 'review_required'
 export type Mergeable = 'mergeable' | 'conflicting' | 'unknown'
 
+export type CheckKind = 'failed' | 'cancelled' | 'running' | 'passed' | 'skipped'
+
+/** A failure that says something beyond the check not passing. */
+export type CheckFailure = 'timed_out' | 'startup_failure' | 'action_required' | 'error'
+
+export interface CheckItem {
+  /** Null for a commit status, which has no details to fetch. */
+  id: string | null
+  name: string
+  /** Null for a status that doesn't link anywhere. */
+  url: string | null
+  kind: CheckKind
+  failure?: CheckFailure
+}
+
+/** What went wrong in a failed check run, as far as it says. */
+export interface CheckDetail {
+  failedStep: string | null
+  message: { location: string, text: string } | null
+}
+
 export interface CheckSummary {
   state: 'success' | 'failure' | 'cancelled' | 'pending'
   total: number
@@ -27,6 +48,8 @@ export interface CheckSummary {
   failed: number
   cancelled: number
   pending: number
+  /** Missing from summaries cached before this was added, until the PR is next read. */
+  items?: CheckItem[]
 }
 
 /** What the host says about a PR as a whole. Checks finishing leave `updatedAt` alone. */

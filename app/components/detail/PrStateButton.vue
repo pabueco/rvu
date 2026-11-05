@@ -1,0 +1,40 @@
+<script setup lang="ts">
+import { CHANGEABLE_PR_STATES, PR_STATE_LABELS, type ChangeablePrState } from '@core/domain/prStatus'
+import { PR_STATE_BADGES } from '~/prStateBadges'
+
+const props = defineProps<{ state: ChangeablePrState }>()
+
+const { setPrState } = usePrActions()
+
+const changing = ref(false)
+
+async function change(target: ChangeablePrState) {
+  changing.value = true
+  await setPrState(target)
+  changing.value = false
+}
+
+const menu = computed(() => [CHANGEABLE_PR_STATES.map(target => ({
+  label: PR_STATE_LABELS[target],
+  icon: PR_STATE_BADGES[target].icon,
+  type: 'checkbox' as const,
+  checked: target === props.state,
+  onSelect: () => change(target),
+}))])
+</script>
+
+<template>
+  <UDropdownMenu :items="menu" :content="{ align: 'start' }" :disabled="changing">
+    <AppTooltip text="Change PR state">
+      <UButton
+        size="xs"
+        variant="subtle"
+        trailing-icon="i-lucide-chevron-down"
+        :icon="PR_STATE_BADGES[state].icon"
+        :color="PR_STATE_BADGES[state].color"
+        :label="PR_STATE_LABELS[state]"
+        :loading="changing"
+      />
+    </AppTooltip>
+  </UDropdownMenu>
+</template>

@@ -230,6 +230,8 @@ class FakeHost implements HostAdapter {
   reactors = async () => ({})
   editMessage = async () => {}
   deleteMessage = async () => {}
+  changePrState = async () => {}
+  fetchCheckDetails = async () => ({})
 
   listOpenPulls = async (_repo: string, page: number, etag: string | null): Promise<PullIndexPage> => {
     this.listCalls.push({ page, etag })

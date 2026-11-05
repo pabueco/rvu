@@ -226,7 +226,7 @@ The app requires `gh` (installed and logged in) and uses `gt` when present; it n
   - issue comments (main conversation)
   - `timelineItems` for pushes and force-pushes between comments
   - mentionable users per repo
-- Mutations: `addPullRequestReviewThreadReply`, `addComment`, `resolveReviewThread`, `unresolveReviewThread`.
+- Mutations: `addPullRequestReviewThreadReply`, `addComment`, `resolveReviewThread`, `unresolveReviewThread`, `closePullRequest`, `reopenPullRequest`, `markPullRequestReadyForReview`, `convertPullRequestToDraft`.
 - Markdown preview: `POST /markdown` with `gfm` mode and the repo as context.
 
 ### Graphite via gt

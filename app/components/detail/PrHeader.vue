@@ -1,15 +1,12 @@
 <script setup lang="ts">
 import { shortAgo } from "@core/domain/preview";
 import {
-  checksBreakdown,
-  checksLabel,
   PR_STATE_LABELS,
   prState,
   REVIEW_STATUS_LABELS,
   reviewStatus,
   type ReviewStatus,
 } from "@core/domain/prStatus";
-import type { CheckSummary } from "@core/domain/types";
 import { PR_STATE_BADGES } from "~/prStateBadges";
 import { shortcutKeys, type ShortcutId } from "~/shortcuts";
 
@@ -42,16 +39,6 @@ const REVIEW_BADGES: Record<ReviewStatus, { icon: string; color: BadgeColor }> =
     review_required: { icon: "i-lucide-eye", color: "warning" },
     review_requested: { icon: "i-lucide-eye", color: "neutral" },
   };
-
-const CHECK_BADGES: Record<
-  CheckSummary["state"],
-  { icon: string; color: BadgeColor }
-> = {
-  success: { icon: "i-lucide-circle-check", color: "success" },
-  failure: { icon: "i-lucide-circle-x", color: "error" },
-  cancelled: { icon: "i-lucide-circle-slash", color: "neutral" },
-  pending: { icon: "i-lucide-circle-dashed", color: "warning" },
-};
 
 const parsed = computed(() =>
   currentPr.value ? titleParser.value(currentPr.value.title) : null,
@@ -276,40 +263,26 @@ const actionsMenu = computed(() => {
     <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
       <span class="flex flex-wrap items-center gap-1.5">
         <UBadge
-          size="sm"
+          v-if="state === 'merged'"
+          size="md"
           variant="subtle"
           :icon="PR_STATE_BADGES[state].icon"
           :color="PR_STATE_BADGES[state].color"
           :label="PR_STATE_LABELS[state]"
         />
+        <DetailPrStateButton v-else :state="state" />
         <AppTooltip v-if="review" :text="reviewTitle">
           <UBadge
-            size="sm"
+            size="md"
             variant="subtle"
             v-bind="REVIEW_BADGES[review]"
             :label="REVIEW_STATUS_LABELS[review]"
           />
         </AppTooltip>
-        <AppTooltip
-          v-if="checks"
-          :text="`${checksBreakdown(checks)}. Open them on GitHub.`"
-        >
-          <button
-            type="button"
-            class="inline-flex rounded-md"
-            @click="actions.openChecks"
-          >
-            <UBadge
-              size="sm"
-              variant="subtle"
-              v-bind="CHECK_BADGES[checks.state]"
-              :label="checksLabel(checks)"
-            />
-          </button>
-        </AppTooltip>
+        <DetailChecksBadge v-if="checks" :checks="checks" />
         <UBadge
           v-if="conflicting"
-          size="sm"
+          size="md"
           variant="subtle"
           color="error"
           icon="i-lucide-triangle-alert"

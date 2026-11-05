@@ -1,11 +1,14 @@
 import { vscodeLink } from '@core/domain/editorLink'
 import { checkoutCommand, prWebUrl, PROVIDER_LABELS, type Provider } from '@core/domain/prLinks'
+import { prStateChanges, type ChangeablePrState } from '@core/domain/prStatus'
 import { openExternal } from '~/platform/tauri'
+import { services } from './useWorkspace'
 
 /** Opening and copying things about the current PR, for its header, menus and shortcuts. */
 export function usePrActions() {
   const { currentPr, selectedThread, selection, checkouts, providerOf, openInPrView, threadUrlFor } = useWorkspace()
   const copy = useCopy()
+  const toast = useToast()
 
   const provider = computed<Provider>(() => currentPr.value ? providerOf(currentPr.value.repo) : 'github')
   const hostName = computed(() => PROVIDER_LABELS[provider.value])
@@ -25,6 +28,22 @@ export function usePrActions() {
     if (url) void openExternal(url)
   }
 
+  const checksUrl = () => currentPr.value && `${currentPr.value.url}/checks`
+
+  async function setPrState(target: ChangeablePrState) {
+    const pr = currentPr.value
+    if (!pr) return
+    const { host, engine } = services()
+    try {
+      for (const change of prStateChanges(pr, target)) await host.changePrState(pr.nodeId, change)
+    }
+    catch (e) {
+      toast.add({ title: e instanceof Error ? e.message : String(e), color: 'error' })
+    }
+    // Also after a failure, since one of two steps may have gone through.
+    await engine.refresh(pr.key).catch(() => null)
+  }
+
   return {
     openPrView: () => {
       if (selection.value.kind === 'folder' && selectedThread.value) void openInPrView(selectedThread.value)
@@ -38,7 +57,9 @@ export function usePrActions() {
     openPr: () => open(prUrl.value),
     openThread: () => open(threadUrl.value),
     openOnGitHub: () => open(currentPr.value?.url),
-    openChecks: () => open(currentPr.value && `${currentPr.value.url}/checks`),
+    openChecks: () => open(checksUrl()),
+    openCheck: (url: string | null) => open(url ?? checksUrl()),
+    setPrState,
     openInEditor: () => open(editorUrl.value),
     copyBranch: () => copy(currentPr.value?.headRef, 'branch name'),
     copyCheckout: () => copy(checkout.value, 'checkout command'),

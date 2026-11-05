@@ -85,10 +85,10 @@ const CHECK_CONTEXTS = `
   nodes {
     __typename
     ... on CheckRun {
-      name status conclusion startedAt
+      id name status conclusion startedAt url
       checkSuite { app { slug } workflowRun { workflow { name } } }
     }
-    ... on StatusContext { context state }
+    ... on StatusContext { context state targetUrl }
   }
 `
 
@@ -106,7 +106,16 @@ export const PULLS_SIGNALS = `query($ids: [ID!]!) {
   } }
 }`
 
-export const REPLY_TO_THREAD = `mutation($id: ID!, $body: String!) {
+/** Fetched when asked for, since `first` on every check would be too costly in a sync. */
+export const CHECK_DETAILS = `query($ids: [ID!]!) {
+  nodes(ids: $ids) { ... on CheckRun {
+    id
+    steps(first: 50) { nodes { name conclusion } }
+    annotations(first: 20) { nodes { path message annotationLevel location { start { line } } } }
+  } }
+}`
+
+export const REPLY_TO_THREAD =`mutation($id: ID!, $body: String!) {
   addPullRequestReviewThreadReply(input: { pullRequestReviewThreadId: $id, body: $body }) { comment { id } }
 }`
 
@@ -154,7 +163,23 @@ export const UPDATE_REVIEW = `mutation($id: ID!, $body: String!) {
   updatePullRequestReview(input: { pullRequestReviewId: $id, body: $body }) { clientMutationId }
 }`
 
-export const DELETE_ISSUE_COMMENT = `mutation($id: ID!) {
+export const CLOSE_PULL = `mutation($id: ID!) {
+  closePullRequest(input: { pullRequestId: $id }) { clientMutationId }
+}`
+
+export const REOPEN_PULL = `mutation($id: ID!) {
+  reopenPullRequest(input: { pullRequestId: $id }) { clientMutationId }
+}`
+
+export const MARK_PULL_READY = `mutation($id: ID!) {
+  markPullRequestReadyForReview(input: { pullRequestId: $id }) { clientMutationId }
+}`
+
+export const CONVERT_PULL_TO_DRAFT = `mutation($id: ID!) {
+  convertPullRequestToDraft(input: { pullRequestId: $id }) { clientMutationId }
+}`
+
+export const DELETE_ISSUE_COMMENT =`mutation($id: ID!) {
   deleteIssueComment(input: { id: $id }) { clientMutationId }
 }`
 

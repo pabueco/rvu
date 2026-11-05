@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { HostError } from '../../core/sync/interfaces'
 import { GitHubAdapter } from './adapter'
-import { mapActivity, mapActor, mapChecks, mapPull, mapReactors, mapRestPull, mapSignals, type RawCheckContext, type RawPull, type RawRestPull, type RawThread } from './mapping'
+import { mapActivity, mapActor, mapCheckDetail, mapChecks, mapPull, mapReactors, mapRestPull, mapSignals, type RawCheckContext, type RawPull, type RawRestPull, type RawThread } from './mapping'
 import type { Transport, TransportRequest, TransportResponse } from './transport'
 
 const rawMessage = {
@@ -356,10 +356,12 @@ const statusOf = async (p: Promise<unknown>) => {
 describe('mapSignals', () => {
   const run = (workflow: string | null, name: string, conclusion: string | null, startedAt: string | null = '2026-01-01T00:00:00Z', status = 'COMPLETED'): RawCheckContext => ({
     __typename: 'CheckRun',
+    id: `run-${name}`,
     name,
     status,
     conclusion,
     startedAt,
+    url: `https://github.com/o/r/runs/${name}`,
     checkSuite: { app: { slug: 'github-actions' }, workflowRun: workflow ? { workflow: { name: workflow } } : null },
   })
   const earlier = '2026-01-01T00:00:00Z'
@@ -379,17 +381,55 @@ describe('mapSignals', () => {
       run('a', 'skip', 'SKIPPED'),
       run('a', 'stop', 'CANCELLED'),
       run('a', 'busy', null, earlier, 'IN_PROGRESS'),
-      { __typename: 'StatusContext', context: 'ci/old', state: 'ERROR' },
-      { __typename: 'StatusContext', context: 'ci/wait', state: 'PENDING' },
+      { __typename: 'StatusContext', context: 'ci/old', state: 'ERROR', targetUrl: null },
+      { __typename: 'StatusContext', context: 'ci/wait', state: 'PENDING', targetUrl: null },
     ])
-    expect(checks).toEqual({ state: 'failure', total: 7, passed: 1, failed: 2, cancelled: 1, pending: 2 })
+    expect(checks).toMatchObject({ state: 'failure', total: 7, passed: 1, failed: 2, cancelled: 1, pending: 2 })
   })
 
   it('keeps only the latest run of a job, in whichever order they come', () => {
     expect(mapChecks([run('a', 'test', 'CANCELLED', earlier), run('a', 'test', 'SUCCESS', later)]))
-      .toEqual({ state: 'success', total: 1, passed: 1, failed: 0, cancelled: 0, pending: 0 })
+      .toMatchObject({ state: 'success', total: 1, passed: 1, failed: 0, cancelled: 0, pending: 0 })
     expect(mapChecks([run('a', 'test', 'SUCCESS', later), run('a', 'test', 'CANCELLED', earlier)]))
       .toMatchObject({ state: 'success', cancelled: 0 })
+  })
+
+  it('lists every check, with a link where there is one', () => {
+    const checks = mapChecks([
+      run('ci', 'lint', 'FAILURE'),
+      run(null, 'vercel', 'SUCCESS'),
+      run('ci', 'stop', 'CANCELLED'),
+      run('ci', 'busy', null, null, 'QUEUED'),
+      run('ci', 'skip', 'SKIPPED'),
+      { __typename: 'StatusContext', context: 'ci/linked', state: 'PENDING', targetUrl: 'https://ci.example/1' },
+      { __typename: 'StatusContext', context: 'ci/unlinked', state: 'SUCCESS', targetUrl: null },
+    ])
+    expect(checks!.items!.map(({ id, name, url, kind }) => ({ id, name, url, kind }))).toEqual([
+      { id: 'run-lint', name: 'ci / lint', url: 'https://github.com/o/r/runs/lint', kind: 'failed' },
+      { id: 'run-vercel', name: 'vercel', url: 'https://github.com/o/r/runs/vercel', kind: 'passed' },
+      { id: 'run-stop', name: 'ci / stop', url: 'https://github.com/o/r/runs/stop', kind: 'cancelled' },
+      { id: 'run-busy', name: 'ci / busy', url: 'https://github.com/o/r/runs/busy', kind: 'running' },
+      { id: 'run-skip', name: 'ci / skip', url: 'https://github.com/o/r/runs/skip', kind: 'skipped' },
+      { id: null, name: 'ci/linked', url: 'https://ci.example/1', kind: 'running' },
+      { id: null, name: 'ci/unlinked', url: null, kind: 'passed' },
+    ])
+  })
+
+  it.each([
+    ['TIMED_OUT', 'timed_out'],
+    ['STARTUP_FAILURE', 'startup_failure'],
+    ['ACTION_REQUIRED', 'action_required'],
+    ['ERROR', 'error'],
+    ['FAILURE', undefined],
+  ])('reads %s as failure type %s', (conclusion, failure) => {
+    expect(mapChecks([run('a', 'test', conclusion)])!.items![0]).toMatchObject({ kind: 'failed', failure })
+  })
+
+  it('lists only the latest run of a job', () => {
+    const retried = { ...run('a', 'test', 'FAILURE', later), id: 'run-2' }
+    expect(mapChecks([run('a', 'test', 'FAILURE', earlier), retried])!.items!.map(check => check.id)).toEqual(['run-2'])
+    expect(mapChecks([run('a', 'test', 'FAILURE', earlier), run('a', 'test', 'SUCCESS', later)])!.items!.map(check => check.kind))
+      .toEqual(['passed'])
   })
 
   it('takes a run that hasn\'t started as the newest', () => {
@@ -420,7 +460,7 @@ describe('mapSignals', () => {
       run('api', 'lint-and-test', 'CANCELLED', later),
       run(null, 'Graphite / mergeability_check', null, earlier, 'IN_PROGRESS'),
     ])
-    expect(checks).toEqual({ state: 'cancelled', total: 43, passed: 38, failed: 0, cancelled: 1, pending: 0 })
+    expect(checks).toMatchObject({ state: 'cancelled', total: 43, passed: 38, failed: 0, cancelled: 1, pending: 0 })
   })
 
   it('leaves out Graphite\'s mergeability check', () => {
@@ -431,6 +471,42 @@ describe('mapSignals', () => {
 
   it('has no summary without checks', () => {
     expect(mapChecks([])).toBeNull()
+  })
+})
+
+describe('mapCheckDetail', () => {
+  const annotation = (message: string, annotationLevel = 'FAILURE', path = 'packages/vue/Transition.spec.ts', line = 1942) =>
+    ({ path, message, annotationLevel, location: { start: { line } } })
+  const generic = annotation('Process completed with exit code 1.', 'FAILURE', '.github', 160)
+
+  it('takes the first failed step, which is the one that broke', () => {
+    const detail = mapCheckDetail({
+      steps: { nodes: [
+        { name: 'Install', conclusion: 'SUCCESS' },
+        null,
+        { name: 'Test (types)', conclusion: 'FAILURE' },
+        { name: 'Parallel group', conclusion: 'FAILURE' },
+      ] },
+      annotations: null,
+    })
+    expect(detail).toEqual({ failedStep: 'Test (types)', message: null })
+  })
+
+  it('counts a step that timed out as failed', () => {
+    const detail = mapCheckDetail({ steps: { nodes: [{ name: 'Slow', conclusion: 'TIMED_OUT' }] }, annotations: null })
+    expect(detail.failedStep).toBe('Slow')
+  })
+
+  it('skips the generic exit code and notices to find the real message', () => {
+    const detail = mapCheckDetail({
+      steps: null,
+      annotations: { nodes: [generic, annotation('The ubuntu-latest label will migrate', 'NOTICE'), annotation('AssertionError: expected\n\nExpected: "a"')] },
+    })
+    expect(detail.message).toEqual({ location: 'Transition.spec.ts:1942', text: 'AssertionError: expected' })
+  })
+
+  it('has no message when the generic one is all there is', () => {
+    expect(mapCheckDetail({ steps: null, annotations: { nodes: [generic] } }).message).toBeNull()
   })
 })
 
@@ -527,7 +603,7 @@ describe('GitHubAdapter', () => {
   })
 
   it('reads every page of a PR\'s checks', async () => {
-    const check = (name: string): RawCheckContext => ({ __typename: 'StatusContext', context: name, state: 'SUCCESS' })
+    const check = (name: string): RawCheckContext => ({ __typename: 'StatusContext', context: name, state: 'SUCCESS', targetUrl: null })
     const pages = [
       { pageInfo: { hasNextPage: true, endCursor: 'c1' }, nodes: [check('a')] },
       { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [check('b'), null] },
@@ -540,7 +616,7 @@ describe('GitHubAdapter', () => {
         statusCheckRollup: { contexts: pages[page++] },
       } } }),
     }))
-    expect(await adapter.fetchSignals('PR1')).toEqual({
+    expect(await adapter.fetchSignals('PR1')).toMatchObject({
       reviewDecision: 'approved',
       mergeable: 'mergeable',
       checks: { state: 'success', total: 2, passed: 2, failed: 0, cancelled: 0, pending: 0 },
@@ -549,13 +625,26 @@ describe('GitHubAdapter', () => {
     expect(requests[1]!.body).toContain('"after":"c1"')
   })
 
+  it('reads check details by run, skipping what isn\'t there, up to what one query takes', async () => {
+    const { adapter, requests } = adapterWith(() => ({
+      body: JSON.stringify({ data: { nodes: [
+        { id: 'R1', steps: { nodes: [{ name: 'Typecheck', conclusion: 'FAILURE' }] }, annotations: { nodes: [] } },
+        null,
+        {},
+      ] } }),
+    }))
+    const ids = Array.from({ length: 120 }, (_, i) => `R${i}`)
+    expect(await adapter.fetchCheckDetails(ids)).toEqual({ R1: { failedStep: 'Typecheck', message: null } })
+    expect(JSON.parse(requests[0]!.body!).variables.ids).toHaveLength(100)
+  })
+
   it('has no signals for a PR that isn\'t there', async () => {
     const { adapter } = adapterWith(() => ({ body: JSON.stringify({ data: { node: null } }) }))
     expect(await adapter.fetchSignals('gone')).toBeNull()
   })
 
   describe('fetchManySignals', () => {
-    const check = (name: string): RawCheckContext => ({ __typename: 'StatusContext', context: name, state: 'FAILURE' })
+    const check = (name: string): RawCheckContext => ({ __typename: 'StatusContext', context: name, state: 'FAILURE', targetUrl: null })
     const pull = (id: string, nodes: (RawCheckContext | null)[], hasNextPage = false) => ({
       id,
       reviewDecision: 'APPROVED',
@@ -572,7 +661,7 @@ describe('GitHubAdapter', () => {
           { id: 'B', reviewDecision: null, mergeable: 'UNKNOWN', statusCheckRollup: null },
         ] } }),
       }))
-      expect(await adapter.fetchManySignals(['A', 'gone', 'other', 'B'])).toEqual([
+      expect(await adapter.fetchManySignals(['A', 'gone', 'other', 'B'])).toMatchObject([
         {
           nodeId: 'A',
           signals: {
@@ -600,6 +689,24 @@ describe('GitHubAdapter', () => {
       expect(result!.signals.checks).toMatchObject({ state: 'failure', total: 2, failed: 2 })
       expect(requests).toHaveLength(2)
     })
+  })
+
+  it.each([
+    ['close', 'closePullRequest'],
+    ['reopen', 'reopenPullRequest'],
+    ['ready', 'markPullRequestReadyForReview'],
+    ['draft', 'convertPullRequestToDraft'],
+  ] as const)('sends %s as %s', async (change, mutation) => {
+    const { adapter, requests } = adapterWith(() => ({ body: JSON.stringify({ data: {} }) }))
+    await adapter.changePrState('PR1', change)
+    expect(requests).toHaveLength(1)
+    expect(requests[0]!.body).toContain(mutation)
+    expect(requests[0]!.body).toContain('"id":"PR1"')
+  })
+
+  it('passes on the host\'s reason for refusing a state change', async () => {
+    const { adapter } = adapterWith(() => ({ body: JSON.stringify({ data: null, errors: [{ type: 'FORBIDDEN', message: 'Not allowed' }] }) }))
+    await expect(adapter.changePrState('PR1', 'close')).rejects.toThrow('Not allowed')
   })
 
   it('reads the next page from the Link header', async () => {

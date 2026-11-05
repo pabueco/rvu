@@ -1,6 +1,6 @@
 // Pure translation from GitHub's shapes to the domain model. No I/O.
 import type {
-  Actor, CheckSummary, ConvEvent, Mergeable, MessageRemote, PrSignals, PullRequest, PullSnapshot, PushActivity, Reaction,
+  Actor, CheckDetail, CheckFailure, CheckItem, CheckKind, CheckSummary, ConvEvent, Mergeable, MessageRemote, PrSignals, PullRequest, PullSnapshot, PushActivity, Reaction,
   ReactionContent, ReactorLists, ReviewDecision, ReviewRequest, ThreadRecord,
 } from '../../core/domain/types'
 import { makePrKey } from '../../core/domain/types'
@@ -84,13 +84,20 @@ export interface RawReviewRequestEvent {
 export type RawCheckContext =
   | {
     __typename: 'CheckRun'
+    id: string
     name: string
     status: string
     conclusion: string | null
     startedAt: string | null
+    url: string
     checkSuite: { app: { slug: string } | null, workflowRun: { workflow: { name: string } } | null }
   }
-  | { __typename: 'StatusContext', context: string, state: string }
+  | { __typename: 'StatusContext', context: string, state: string, targetUrl: string | null }
+export interface RawCheckDetail {
+  id?: string
+  steps: { nodes: ({ name: string, conclusion: string | null } | null)[] | null } | null
+  annotations: { nodes: ({ path: string, message: string, annotationLevel: string | null, location: { start: { line: number } } } | null)[] | null } | null
+}
 export interface RawSignals {
   reviewDecision: string | null
   mergeable: string
@@ -200,6 +207,31 @@ const PENDING_CHECKS = new Set(['PENDING', 'EXPECTED', 'QUEUED', 'IN_PROGRESS', 
  */
 const IGNORED_CHECKS = new Set(['Graphite / mergeability_check'])
 
+const CHECK_FAILURES: Record<string, CheckFailure> = {
+  TIMED_OUT: 'timed_out',
+  STARTUP_FAILURE: 'startup_failure',
+  ACTION_REQUIRED: 'action_required',
+  ERROR: 'error',
+}
+
+/** What Actions adds to every failed job. It says nothing that the failure doesn't. */
+const GENERIC_FAILURE = /^Process completed with exit code \d+\.?$/
+
+interface LatestCheck {
+  at: string
+  state: string
+  id: string | null
+  name: string
+  url: string | null
+}
+
+function checkKind(state: string): CheckKind {
+  if (FAILED_CHECKS.has(state)) return 'failed'
+  if (CANCELLED_CHECKS.has(state)) return 'cancelled'
+  if (PENDING_CHECKS.has(state)) return 'running'
+  return PASSED_CHECKS.has(state) ? 'passed' : 'skipped'
+}
+
 /**
  * The host lists every run on the head commit, including ones a re-run replaced, and
  * its rollup state and counts include them too. One cancelled run re-triggered a minute
@@ -207,38 +239,69 @@ const IGNORED_CHECKS = new Set(['Graphite / mergeability_check'])
  * reads the checks themselves, keeping each job's latest run. Job names repeat across
  * workflows, so a job is the pair of them.
  */
-function latestChecks(contexts: RawCheckContext[]): string[] {
-  const latest = new Map<string, { at: string, state: string }>()
+function latestChecks(contexts: RawCheckContext[]): LatestCheck[] {
+  const latest = new Map<string, LatestCheck>()
   for (const context of contexts) {
     if (context.__typename === 'StatusContext') {
-      latest.set(`status:${context.context}`, { at: '', state: context.state })
+      latest.set(`status:${context.context}`, { at: '', state: context.state, id: null, name: context.context, url: context.targetUrl })
       continue
     }
     if (IGNORED_CHECKS.has(context.name)) continue
     const suite = context.checkSuite
-    const key = `${suite.workflowRun?.workflow.name ?? suite.app?.slug ?? ''}:${context.name}`
+    const workflow = suite.workflowRun?.workflow.name
+    const key = `${workflow ?? suite.app?.slug ?? ''}:${context.name}`
     // A run that hasn't started yet is the newest one there is.
     const at = context.startedAt ?? '\uffff'
     const prior = latest.get(key)
-    if (!prior || at >= prior.at) latest.set(key, { at, state: context.conclusion ?? context.status })
+    if (!prior || at >= prior.at) {
+      latest.set(key, {
+        at,
+        state: context.conclusion ?? context.status,
+        id: context.id,
+        name: workflow ? `${workflow} / ${context.name}` : context.name,
+        url: context.url,
+      })
+    }
   }
-  return [...latest.values()].map(check => check.state)
+  return [...latest.values()]
 }
 
 export function mapChecks(contexts: RawCheckContext[]): CheckSummary | null {
-  const states = latestChecks(contexts)
-  if (!states.length) return null
-  const count = (group: Set<string>) => states.filter(state => group.has(state)).length
-  const failed = count(FAILED_CHECKS)
-  const cancelled = count(CANCELLED_CHECKS)
-  const pending = count(PENDING_CHECKS)
+  const items = latestChecks(contexts).map(({ state, id, name, url }): CheckItem => ({
+    id,
+    name,
+    url,
+    kind: checkKind(state),
+    failure: CHECK_FAILURES[state],
+  }))
+  if (!items.length) return null
+  const count = (kind: CheckKind) => items.filter(item => item.kind === kind).length
+  const failed = count('failed')
+  const cancelled = count('cancelled')
+  const pending = count('running')
   return {
     state: failed ? 'failure' : cancelled ? 'cancelled' : pending ? 'pending' : 'success',
-    total: states.length,
-    passed: count(PASSED_CHECKS),
+    total: items.length,
+    passed: count('passed'),
     failed,
     cancelled,
     pending,
+    items,
+  }
+}
+
+export function mapCheckDetail(raw: RawCheckDetail): CheckDetail {
+  const failedStep = present(raw.steps?.nodes ?? []).find(step => step.conclusion && FAILED_CHECKS.has(step.conclusion))
+  const annotation = present(raw.annotations?.nodes ?? []).find(a =>
+    a.annotationLevel === 'FAILURE' && a.message.trim() && !GENERIC_FAILURE.test(a.message.trim()))
+  return {
+    failedStep: failedStep?.name ?? null,
+    message: annotation
+      ? {
+          location: `${annotation.path.split('/').at(-1)}:${annotation.location.start.line}`,
+          text: annotation.message.trim().split('\n')[0]!,
+        }
+      : null,
   }
 }
 

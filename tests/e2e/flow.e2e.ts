@@ -6,6 +6,7 @@ import type { Db, Row, SqlValue } from '../../adapters/store/db'
 import { migrate } from '../../adapters/store/migrations'
 import { SqliteStore } from '../../adapters/store/sqliteStore'
 import { replyTarget } from '../../core/actions/reply'
+import { prState, prStateChanges, type ChangeablePrState } from '../../core/domain/prStatus'
 import { deriveThreadViews, emptyLocalState, type ThreadView } from '../../core/domain/threadView'
 import { SyncEngine } from '../../core/sync/engine'
 import { assertSandbox, SANDBOX } from './guard'
@@ -170,5 +171,26 @@ describe('reply and resolve, end to end', () => {
   it('refuses to delete what the host can’t delete', async () => {
     const description = plain(threadsFor(login), 'main').messages.find(m => m.kind === 'description')!
     await expect(adapter.deleteMessage(description.remote!)).rejects.toThrow('can’t be deleted')
+  })
+
+  it('moves a PR between draft, open and closed, and ends up open', async () => {
+    const { key, nodeId } = plain(threadsFor(login), 'main').pr
+    const current = () => engine.all().find(s => s.pr.key === key)!.pr
+    const moveTo = async (target: ChangeablePrState) => {
+      for (const change of prStateChanges(current(), target)) await adapter.changePrState(nodeId, change)
+      await engine.refresh(key)
+    }
+
+    try {
+      // Each step of `prStateChanges`, including both ways out of closed.
+      for (const target of ['draft', 'closed', 'open', 'closed', 'draft', 'open'] as const) {
+        await moveTo(target)
+        expect(prState(current())).toBe(target)
+      }
+    }
+    finally {
+      await engine.refresh(key)
+      await moveTo('open')
+    }
   })
 })
