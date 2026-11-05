@@ -2,15 +2,28 @@
 import { parseLogins } from '@core/actions/editing'
 import { compileTitleFormat, DEFAULT_TITLE_FORMAT } from '@core/domain/prTitle'
 import type { PrListDensity, ReplyPlacement } from '~/composables/useWorkspace'
+import { openAtLogin } from '~/platform/tauri'
 
 const open = defineModel<boolean>('open', { required: true })
 const {
   ignoredLogins, setIgnoredLogins, countedBots, setCountedBots, titleFormat, setTitleFormat, prListDensity, setPrListDensity,
-  replyPlacement, setReplyPlacement, splitPreview, setSplitPreview, snapshots,
+  replyPlacement, setReplyPlacement, splitPreview, setSplitPreview, showInMenuBar, setShowInMenuBar, snapshots,
 } = useWorkspace()
 const { autoSend, setAutoSend } = useDrafts()
 const { providers, providerId, status, ready, setProvider, refreshStatus } = useLlm()
 const { regenerateStackNames } = useStackNames()
+const toast = useToast()
+
+const startsAtLogin = ref(false)
+async function setStartsAtLogin(on: boolean) {
+  try {
+    await openAtLogin.set(on)
+    startsAtLogin.value = on
+  }
+  catch (e) {
+    toast.add({ title: `Couldn’t change this: ${e instanceof Error ? e.message : String(e)}`, color: 'error' })
+  }
+}
 
 const ignored = ref('')
 const bots = ref('')
@@ -20,6 +33,7 @@ watch(open, (isOpen) => {
   ignored.value = ignoredLogins.value.join('\n')
   bots.value = countedBots.value.join('\n')
   format.value = titleFormat.value
+  void openAtLogin.get().then((on) => { startsAtLogin.value = on })
   // It may have been installed or turned on since the app started.
   void refreshStatus()
 })
@@ -80,6 +94,18 @@ async function save() {
           label="Send queued drafts automatically after a push"
           description="Pushes that look like a restack still ask first."
           @update:model-value="setAutoSend($event === true)"
+        />
+        <UCheckbox
+          :model-value="showInMenuBar"
+          label="Show in the menu bar"
+          description="The inbox and its count, a click away from any app."
+          @update:model-value="setShowInMenuBar($event === true)"
+        />
+        <UCheckbox
+          :model-value="startsAtLogin"
+          label="Open at login"
+          description="Starts in the background, without opening the window."
+          @update:model-value="setStartsAtLogin($event === true)"
         />
         <UFormField label="PR list">
           <URadioGroup

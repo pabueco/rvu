@@ -2,6 +2,7 @@
 # Drives a debug build for testing. Build it with `pnpm tauri build --debug`.
 #   scripts/drive.sh start            launch it with the driver on
 #   scripts/drive.sh eval '<js>'      run JS in the page and print the result
+#   scripts/drive.sh panel '<js>'     the same, in the menu bar's panel
 #   scripts/drive.sh shot <file.png>  capture the window
 #   scripts/drive.sh stop
 DIR="${CODECOMMS_DRIVE_DIR:-${TMPDIR:-/tmp}/codecomms-drive}"
@@ -12,9 +13,10 @@ case "$1" in
     mkdir -p "$DIR"; rm -f "$DIR/in.js" "$DIR/out.json"
     CODECOMMS_DRIVE_DIR="$DIR" "$APP" >"$DIR/app.log" 2>&1 &
     ;;
-  eval)
+  eval|panel)
+    [ "$1" = panel ] && IN=in.panel.js || IN=in.js
     rm -f "$DIR/out.json"
-    printf '%s' "$2" >"$DIR/in.js.tmp" && mv "$DIR/in.js.tmp" "$DIR/in.js"
+    printf '%s' "$2" >"$DIR/$IN.tmp" && mv "$DIR/$IN.tmp" "$DIR/$IN"
     i=0
     while [ ! -f "$DIR/out.json" ]; do
       i=$((i + 1))

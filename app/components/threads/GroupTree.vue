@@ -1,27 +1,19 @@
 <script setup lang="ts" generic="T">
 import { groupCollapseKey, prHasHeader, type GroupNode, type PrGroup } from '@core/views/threadGroups'
+import type { PrGroupHeader } from '@core/views/threadCard'
 
 defineProps<{
   nodes: GroupNode<T>[]
   itemKey: (item: T) => string
+  /** Asked for rather than looked up, because the menu bar's panel has no workspace to look in. */
+  headerOf: (prKey: string) => PrGroupHeader | null
 }>()
 defineSlots<{ item(props: { item: T, withTitle: boolean }): unknown }>()
 
-const { snapshots, titleParser } = useWorkspace()
 const { isCollapsed, toggle } = useCollapsed()
 
 const collapsed = (node: GroupNode<T>) => isCollapsed(groupCollapseKey(node), false)
 const prsOf = (node: GroupNode<T>): PrGroup<T>[] => node.kind === 'pr' ? [node] : node.prs
-
-const prOf = (group: PrGroup<T>) => snapshots.value.get(group.key)?.pr ?? null
-const parsedTitle = (group: PrGroup<T>) => {
-  const pr = prOf(group)
-  return pr ? titleParser.value(pr.title) : null
-}
-const fullTitle = (group: PrGroup<T>) => {
-  const pr = prOf(group)
-  return pr ? `${pr.repo} #${pr.number} ${pr.title}` : group.key
-}
 </script>
 
 <template>
@@ -51,14 +43,14 @@ const fullTitle = (group: PrGroup<T>) => {
               chevron-end
               @toggle="toggle(groupCollapseKey(group), false)"
             >
-              <span class="min-w-0 flex items-baseline gap-1.5 text-xs" :title="fullTitle(group)">
-                <template v-if="prOf(group)">
+              <span class="min-w-0 flex items-baseline gap-1.5 text-xs" :title="headerOf(group.key)?.fullTitle ?? group.key">
+                <template v-if="headerOf(group.key)">
                   <span
                     class="truncate font-medium text-default"
-                    :class="{ 'first-letter:uppercase': parsedTitle(group)?.type }"
-                  >{{ parsedTitle(group)?.description }}</span>
-                  <span class="shrink-0 text-dimmed tabular-nums">#{{ prOf(group)!.number }}</span>
-                  <span v-if="prOf(group)!.status !== 'open'" class="shrink-0 text-warning">(closed)</span>
+                    :class="{ 'first-letter:uppercase': headerOf(group.key)!.capitalize }"
+                  >{{ headerOf(group.key)!.title }}</span>
+                  <span class="shrink-0 text-dimmed tabular-nums">#{{ headerOf(group.key)!.number }}</span>
+                  <span v-if="headerOf(group.key)!.closed" class="shrink-0 text-warning">(closed)</span>
                 </template>
                 <span v-else class="truncate font-medium text-default">{{ group.key }}</span>
               </span>

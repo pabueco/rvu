@@ -1,0 +1,81 @@
+<script setup lang="ts">
+import { shortAgo } from '@core/domain/preview'
+import { inlineCommentsLabel } from '@core/domain/threadTimeline'
+import type { ThreadCardModel } from '@core/views/threadCard'
+
+// Only draws what it's given, so the app and the menu bar's panel show the same card.
+defineProps<{
+  card: ThreadCardModel
+  /** For a card outside a PR's own list, which can't otherwise say which PR it's on. */
+  withTitle: boolean
+  now: number
+  selected?: boolean
+  dimmed?: boolean
+  /** For a card outside the state sections, which can't otherwise say its state. */
+  showState?: boolean
+}>()
+</script>
+
+<template>
+  <button
+    type="button"
+    class="relative w-full rounded-md border px-2.5 py-2 text-left transition-colors"
+    :class="[
+      selected ? 'border-primary/60 bg-primary/10' : 'border-transparent hover:bg-elevated',
+      dimmed ? 'opacity-60' : '',
+    ]"
+    :aria-current="selected ? 'true' : undefined"
+    :title="card.reason"
+  >
+    <ThreadsPrTitleRow
+      v-if="withTitle"
+      :title="card.title"
+      :capitalize="card.capitalize"
+      :number="card.number"
+      :unread="card.unread"
+    >
+      <template #icon>
+        <ThreadsActivityIcon :kind="card.kind" />
+      </template>
+    </ThreadsPrTitleRow>
+
+    <span class="flex items-center gap-1.5 text-xs" :class="{ 'mt-1 pl-5': withTitle }">
+      <span v-if="withTitle" class="truncate text-muted">
+        {{ card.text }}<template v-if="card.preview">: <span class="text-dimmed">{{ card.preview }}</span></template>
+      </span>
+      <template v-else>
+        <ThreadsActivityIcon :kind="card.kind" />
+        <span
+          v-if="card.unread"
+          class="size-1.5 shrink-0 rounded-full bg-primary"
+          aria-label="Unread"
+          role="img"
+        />
+        <span class="truncate" :class="card.unread ? 'font-semibold text-highlighted' : 'font-medium text-default'">
+          {{ card.compactText }}
+        </span>
+        <StateBadge v-if="showState && card.state !== 'quiet'" :state="card.state" class="shrink-0" />
+      </template>
+      <template v-if="card.reviewStats">
+        <span class="shrink-0 text-dimmed" aria-hidden="true">·</span>
+        <PrStats :stats="card.reviewStats" class="shrink-0 text-muted" />
+      </template>
+      <template v-if="card.inlineComments">
+        <span class="shrink-0 text-dimmed" aria-hidden="true">·</span>
+        <span class="shrink-0 text-muted">{{ inlineCommentsLabel(card.inlineComments) }}</span>
+      </template>
+      <span class="flex-1" />
+      <UIcon
+        v-if="card.draft"
+        :name="card.draft === 'queued' ? 'i-lucide-clock' : card.draft === 'failed' ? 'i-lucide-triangle-alert' : 'i-lucide-pencil'"
+        class="size-3 shrink-0"
+        :class="card.draft === 'failed' ? 'text-error' : 'text-primary'"
+        :aria-label="card.draft === 'queued' ? 'Queued until next push' : card.draft === 'failed' ? 'Draft failed to send' : 'Has a draft'"
+      />
+      <UIcon v-if="card.outdated" name="i-lucide-history" class="size-3 shrink-0 text-dimmed" aria-label="Outdated" />
+      <span v-if="card.at" class="shrink-0 text-dimmed tabular-nums">{{ shortAgo(card.at, now) }}</span>
+    </span>
+
+    <span v-if="!withTitle && card.preview" class="mt-0.5 block truncate pl-5 text-[13px] text-muted">{{ card.preview }}</span>
+  </button>
+</template>

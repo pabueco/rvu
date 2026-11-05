@@ -1,0 +1,76 @@
+import type { TitleParser } from '../domain/prTitle'
+import { threadActivity, type ActivityKind } from '../domain/threadActivity'
+import type { ThreadState } from '../domain/threadState'
+import type { ThreadView } from '../domain/threadView'
+import type { PullRequest } from '../domain/types'
+import type { DraftStatus } from '../drafts/drafts'
+
+/**
+ * What a thread's card shows. Plain data, so the same card can draw in the app and in
+ * the menu bar's panel, which is another webview and only gets what it's sent.
+ */
+export interface ThreadCardModel {
+  threadKey: string
+  prKey: string
+  title: string
+  /** The format took a type off the front, so the rest starts mid-sentence. */
+  capitalize: boolean
+  number: number
+  kind: ActivityKind
+  text: string
+  compactText: string
+  preview: string
+  at: string | null
+  unread: boolean
+  state: ThreadState
+  reason: string
+  outdated: boolean
+  inlineComments: number
+  /** How big a review is decides when to do it, and there's no message to preview instead. */
+  reviewStats: PullRequest['stats']
+  draft?: DraftStatus
+}
+
+export function threadCard(view: ThreadView, viewerLogin: string, parseTitle: TitleParser, draft?: DraftStatus): ThreadCardModel {
+  const activity = threadActivity(view, viewerLogin)
+  const parsed = parseTitle(view.pr.title)
+  return {
+    threadKey: view.thread.key,
+    prKey: view.pr.key,
+    title: parsed.description,
+    capitalize: parsed.type !== null,
+    number: view.pr.number,
+    kind: activity.kind,
+    text: activity.text,
+    compactText: activity.compactText,
+    preview: activity.preview,
+    at: activity.at,
+    unread: view.unread,
+    state: view.state,
+    reason: view.reason,
+    outdated: view.thread.isOutdated,
+    inlineComments: view.review?.inlineCommentCount ?? 0,
+    reviewStats: activity.kind === 'review_requested' ? view.pr.stats : null,
+    draft,
+  }
+}
+
+/** What the header over a PR's threads shows. */
+export interface PrGroupHeader {
+  title: string
+  capitalize: boolean
+  number: number
+  closed: boolean
+  fullTitle: string
+}
+
+export function prGroupHeader(pr: PullRequest, parseTitle: TitleParser): PrGroupHeader {
+  const parsed = parseTitle(pr.title)
+  return {
+    title: parsed.description,
+    capitalize: parsed.type !== null,
+    number: pr.number,
+    closed: pr.status !== 'open',
+    fullTitle: `${pr.repo} #${pr.number} ${pr.title}`,
+  }
+}

@@ -1,10 +1,13 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
+import { getCurrentWindow } from '@tauri-apps/api/window'
+import { disable as disableAutostart, enable as enableAutostart, isEnabled as autostartEnabled } from '@tauri-apps/plugin-autostart'
 import { writeText } from '@tauri-apps/plugin-clipboard-manager'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import type { Transport } from '@adapters/github/transport'
 import type { RawBranchSummary } from '@adapters/git/branchSummary'
 import type { ApfelTransport } from '@adapters/llm/apfel'
 import type { Db } from '@adapters/store/db'
+import { MENU_BAR_PANEL } from '~/menuBar'
 
 export interface GhStatus {
   installed: boolean
@@ -15,6 +18,27 @@ export interface GhStatus {
 }
 
 export const insideTauri = () => isTauri()
+
+export const insideMenuBarPanel = () => isTauri() && getCurrentWindow().label === MENU_BAR_PANEL
+
+/** For the main window to bring itself back, from hidden or minimized. */
+export async function showMainWindow() {
+  const window = getCurrentWindow()
+  await window.unminimize()
+  await window.show()
+  await window.setFocus()
+}
+
+/** Puts the menu bar item in place or takes it away, with this count on it. */
+export function menuBarConfigure(visible: boolean, count: number): Promise<void> {
+  return invoke('menu_bar_configure', { visible, count })
+}
+
+/** macOS keeps this, so it stays right if it's changed in System Settings. */
+export const openAtLogin = {
+  get: () => autostartEnabled(),
+  set: (on: boolean) => on ? enableAutostart() : disableAutostart(),
+}
 
 export function ghStatus(): Promise<GhStatus> {
   return invoke<GhStatus>('gh_status')

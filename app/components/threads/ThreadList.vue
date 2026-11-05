@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const { currentView, currentGroups, currentThreadTree, selection, repos, prLoad, folderViews, setFolderView } = useWorkspace()
+const { currentView, currentGroups, currentThreadTree, selection, repos, prLoad, folderViews, setFolderView, prHeaderOf } = useWorkspace()
 const { drafts } = useDrafts()
 const { isCollapsed, toggle } = useCollapsed()
 
@@ -48,16 +48,7 @@ const emptyMessage = computed(() => {
       </h1>
       <span v-if="count" class="text-xs text-dimmed tabular-nums">{{ count }}</span>
       <span class="flex-1" />
-      <AppTooltip :text="folderView === 'grouped' ? 'Show as a flat list' : 'Group by stack and PR'">
-        <UButton
-          :icon="folderView === 'grouped' ? 'i-lucide-list' : 'i-lucide-list-tree'"
-          size="xs"
-          variant="ghost"
-          color="neutral"
-          :aria-label="folderView === 'grouped' ? 'Show as a flat list' : 'Group by stack and PR'"
-          @click="toggleFolderView"
-        />
-      </AppTooltip>
+      <ThreadsGroupToggle :grouped="folderView === 'grouped'" @toggle="toggleFolderView" />
     </header>
 
     <div class="flex-1 min-h-0 overflow-y-auto p-1.5 space-y-2">
@@ -71,6 +62,7 @@ const emptyMessage = computed(() => {
         v-else-if="currentThreadTree"
         :nodes="currentThreadTree"
         :item-key="view => view.thread.key"
+        :header-of="prHeaderOf"
       >
         <template #item="{ item: view, withTitle }">
           <ThreadsThreadCard

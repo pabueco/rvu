@@ -1,12 +1,16 @@
 <script setup lang="ts">
 import { HotkeysProvider } from '@tanstack/vue-hotkeys'
-import { ghStatus, insideTauri, openExternal, type GhStatus } from '~/platform/tauri'
+import { ghStatus, insideMenuBarPanel, insideTauri, openExternal, type GhStatus } from '~/platform/tauri'
 
 const { phase, failure, start } = useWorkspace()
 // Loading these registers their startup work, which has to happen before `start`.
 useDrafts()
 useNotifications()
 useStackNames()
+useMenuBar()
+
+// The panel only shows what the main window sends it, so it never starts anything.
+const isPanel = insideMenuBarPanel()
 
 const status = ref<GhStatus | null>(null)
 const checking = ref(false)
@@ -40,6 +44,7 @@ function onDocumentClick(event: MouseEvent) {
 
 onMounted(() => {
   document.addEventListener('click', onDocumentClick)
+  if (isPanel) return
   if (insideTauri()) void check()
   else error.value = 'CodeComms needs the desktop shell. Start it with `pnpm dev`.'
 })
@@ -54,7 +59,8 @@ const rejected = computed<GhStatus | null>(() =>
 <template>
   <HotkeysProvider :default-options="{ hotkey: { timeout: 1500 } }">
     <UApp :tooltip="{ delayDuration: 400 }">
-      <main v-if="error" class="h-full flex items-center justify-center p-8 text-sm text-muted select-text">
+      <LazyMenubarTrayPanel v-if="isPanel" />
+      <main v-else-if="error" class="h-full flex items-center justify-center p-8 text-sm text-muted select-text">
         {{ error }}
       </main>
       <template v-else-if="status">
@@ -63,7 +69,7 @@ const rejected = computed<GhStatus | null>(() =>
         <main v-else-if="phase === 'failed'" class="h-full flex items-center justify-center p-8 text-sm text-muted select-text">
           {{ failure }}
         </main>
-        <AppShell v-else-if="phase === 'ready'" />
+        <LazyAppShell v-else-if="phase === 'ready'" />
       </template>
     </UApp>
   </HotkeysProvider>

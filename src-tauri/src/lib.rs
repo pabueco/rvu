@@ -3,6 +3,15 @@ mod db;
 mod drive;
 mod github;
 mod tools;
+#[cfg(target_os = "macos")]
+mod tray;
+
+/// The menu bar item is macOS's, and nothing calling this needs to know that.
+#[cfg(not(target_os = "macos"))]
+mod tray {
+    #[tauri::command]
+    pub fn menu_bar_configure() {}
+}
 
 use db::{Db, Statement};
 use github::{GitHub, GithubRequest, GithubResponse};
@@ -104,6 +113,10 @@ async fn db_batch(db: State<'_, Db>, statements: Vec<Statement>) -> Result<(), S
         .map_err(|e| e.to_string())?
 }
 
+pub(crate) const MAIN_WINDOW: &str = "main";
+/// Launch at login passes this, and the window then waits to be asked for.
+const BACKGROUND_ARG: &str = "--background";
+
 const ADD_REPO_MENU_ID: &str = "add-repo";
 const RELOAD_MENU_ID: &str = "reload";
 
@@ -130,6 +143,14 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     Ok(menu)
 }
 
+pub(crate) fn show_main_window(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
 /// Menu items still work while the window is hidden, so they bring it back.
 fn on_menu(app: &AppHandle, id: &str) {
     let event = match id {
@@ -137,10 +158,7 @@ fn on_menu(app: &AppHandle, id: &str) {
         RELOAD_MENU_ID => "menu-reload",
         _ => return,
     };
-    if let Some(window) = app.get_webview_window("main") {
-        let _ = window.show();
-        let _ = window.set_focus();
-    }
+    show_main_window(app);
     let _ = app.emit(event, ());
 }
 
@@ -156,11 +174,15 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         github_upload,
         db_select,
         db_batch,
+        tray::menu_bar_configure,
         drive::drive_result,
         drive::drive_close,
         drive::drive_reopen,
         drive::drive_file_menu,
-        drive::drive_menu_click
+        drive::drive_menu_click,
+        drive::drive_panel_show,
+        drive::drive_panel_hide,
+        drive::drive_tray_exists
     ]
 }
 
@@ -175,13 +197,20 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         github_request,
         github_upload,
         db_select,
-        db_batch
+        db_batch,
+        tray::menu_bar_configure
     ]
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "macos")]
+    let builder = builder.plugin(tauri_nspanel::init()).plugin(tauri_plugin_autostart::init(
+        tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+        Some(vec![BACKGROUND_ARG]),
+    ));
+    builder
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_clipboard_manager::init())
@@ -190,6 +219,11 @@ pub fn run() {
             let db = Db::open(&dir.join("codecomms.db"))?;
             app.manage(db);
             app.manage(GitHub::new());
+            if std::env::args().any(|arg| arg == BACKGROUND_ARG) {
+                if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
+                    let _ = window.hide();
+                }
+            }
             #[cfg(debug_assertions)]
             drive::start(app.handle());
             Ok(())
@@ -210,10 +244,7 @@ pub fn run() {
             // Clicking the dock icon brings the hidden window back.
             #[cfg(target_os = "macos")]
             if let tauri::RunEvent::Reopen { .. } = _event {
-                if let Some(window) = _app.get_webview_window("main") {
-                    let _ = window.show();
-                    let _ = window.set_focus();
-                }
+                show_main_window(_app);
             }
         });
 }

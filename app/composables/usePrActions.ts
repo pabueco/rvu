@@ -1,10 +1,10 @@
 import { vscodeLink } from '@core/domain/editorLink'
-import { checkoutCommand, firstCommentId, prWebUrl, PROVIDER_LABELS, threadWebUrl, type Provider } from '@core/domain/prLinks'
+import { checkoutCommand, prWebUrl, PROVIDER_LABELS, type Provider } from '@core/domain/prLinks'
 import { openExternal } from '~/platform/tauri'
 
 /** Opening and copying things about the current PR, for its header, menus and shortcuts. */
 export function usePrActions() {
-  const { currentPr, selectedThread, selection, snapshots, checkouts, providerOf, openInPrView } = useWorkspace()
+  const { currentPr, selectedThread, selection, checkouts, providerOf, openInPrView, threadUrlFor } = useWorkspace()
   const copy = useCopy()
 
   const provider = computed<Provider>(() => currentPr.value ? providerOf(currentPr.value.repo) : 'github')
@@ -12,17 +12,7 @@ export function usePrActions() {
   const prUrl = computed(() => currentPr.value ? prWebUrl(currentPr.value, provider.value) : null)
   const checkout = computed(() => currentPr.value ? checkoutCommand(currentPr.value, provider.value) : null)
 
-  const threadUrl = computed(() => {
-    const view = selectedThread.value
-    if (!view) return null
-    const snapshot = snapshots.value.get(view.pr.key)
-    return threadWebUrl({
-      thread: view.thread,
-      pr: view.pr,
-      commentId: snapshot && firstCommentId(snapshot, view.thread.key),
-      provider: provider.value,
-    })
-  })
+  const threadUrl = computed(() => selectedThread.value ? threadUrlFor(selectedThread.value) : null)
 
   const editorUrl = computed(() => {
     const view = selectedThread.value

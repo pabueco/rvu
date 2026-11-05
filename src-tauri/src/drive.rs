@@ -1,7 +1,7 @@
 //! Test driver for debug builds only. Tauri has no WebDriver on macOS, so this
-//! runs JavaScript from `<dir>/in.js` in the webview and writes the JSON result
-//! to `<dir>/out.json`. Enabled by setting CODECOMMS_DRIVE_DIR. It isn't compiled
-//! into release builds at all.
+//! runs JavaScript from `<dir>/in.js` in the webview, or from `<dir>/in.panel.js`
+//! in the menu bar's panel, and writes the JSON result to `<dir>/out.json`. Enabled
+//! by setting CODECOMMS_DRIVE_DIR. It isn't compiled into release builds at all.
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -63,6 +63,24 @@ pub fn drive_menu_click(app: AppHandle, id: String) {
     crate::on_menu(&app, &id);
 }
 
+/// Opens the menu bar's panel, as far as it can be without a real click on the icon.
+#[tauri::command]
+pub fn drive_panel_show(app: AppHandle) {
+    crate::tray::show_panel(&app);
+}
+
+#[tauri::command]
+pub fn drive_panel_hide(app: AppHandle) -> Result<(), String> {
+    let window = app.get_webview_window("menu-bar-panel").ok_or("no panel")?;
+    window.hide().map_err(|e| e.to_string())
+}
+
+/// Whether the menu bar item is there.
+#[tauri::command]
+pub fn drive_tray_exists(app: AppHandle) -> bool {
+    app.tray_by_id("menu-bar").is_some()
+}
+
 pub fn start(app: &AppHandle) {
     let Some(dir) = std::env::var_os("CODECOMMS_DRIVE_DIR").map(PathBuf::from) else {
         app.manage(DriveDir(Mutex::new(None)));
@@ -73,12 +91,18 @@ pub fn start(app: &AppHandle) {
     let app = app.clone();
     std::thread::spawn(move || loop {
         std::thread::sleep(Duration::from_millis(100));
-        let path = dir.join("in.js");
-        let Ok(js) = std::fs::read_to_string(&path) else {
+        let Some((js, label)) = [("in.js", "main"), ("in.panel.js", "menu-bar-panel")]
+            .into_iter()
+            .find_map(|(file, label)| {
+                let path = dir.join(file);
+                let js = std::fs::read_to_string(&path).ok()?;
+                let _ = std::fs::remove_file(&path);
+                Some((js, label))
+            })
+        else {
             continue;
         };
-        let _ = std::fs::remove_file(&path);
-        let Some(window) = app.get_webview_window("main") else {
+        let Some(window) = app.get_webview_window(label) else {
             continue;
         };
         let wrapped = format!(

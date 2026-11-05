@@ -9,6 +9,7 @@ A small desktop app for GitHub pull request conversations, laid out like a mail 
 - **Stacks:** detected from base branches, so they work for Graphite, other tools and hand-made stacks. Named from their PR titles by the model built into macOS, when it's available.
 - **Replying:** a markdown editor with GitHub's own preview, @-mentions and suggestion blocks. You can also resolve threads, or mark them done locally.
 - **Drafts:** saved as you type, sent now or after your next push, with `{commit}` filled in.
+- **Menu bar:** an icon with the inbox count, opening the inbox from any app. Click a thread to open it here, `Cmd`-click to open it in the browser, and right-click to mark it read or done. Settings can turn it off, or open the app in the background at login.
 
 Built with Tauri, Nuxt, Vue 3, TypeScript, Nuxt UI and CodeMirror 6. `docs/SPEC.md` is the product spec, and `docs/ARCHITECTURE.md` explains how it works.
 

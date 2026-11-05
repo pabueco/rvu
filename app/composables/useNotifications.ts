@@ -1,6 +1,7 @@
 import { diffInbox, notificationsFor } from '@core/domain/notifications'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { isPermissionGranted, onAction, requestPermission, sendNotification } from '@tauri-apps/plugin-notification'
+import { showMainWindow } from '~/platform/tauri'
 import { services, whenReady } from './useWorkspace'
 
 const BASELINE_SETTING = 'notifyBaseline'
@@ -34,8 +35,7 @@ async function setup() {
     const threadKey = id !== undefined && threadByNotification.has(id)
       ? threadByNotification.get(id) ?? null
       : lastThreadKey
-    const window = getCurrentWindow()
-    void window.unminimize().then(() => window.show()).then(() => window.setFocus())
+    void showMainWindow()
     void openFromOutside(threadKey)
   })
 

@@ -2,7 +2,7 @@
 import { groupByStackAndPr } from '@core/views/threadGroups'
 
 const { drafts } = useDrafts()
-const { folderViews, stackOf } = useWorkspace()
+const { folderViews, stackOf, prHeaderOf } = useWorkspace()
 
 const written = computed(() => [...drafts.value.values()]
   .filter(draft => draft.body.trim())
@@ -16,6 +16,7 @@ const nodes = computed(() => groupByStackAndPr(written.value, draft => draft.prK
     v-if="folderViews.drafts === 'grouped'"
     :nodes="nodes"
     :item-key="draft => draft.threadKey"
+    :header-of="prHeaderOf"
   >
     <template #item="{ item: draft, withTitle }">
       <ThreadsDraftCard :draft="draft" :with-title="withTitle" />

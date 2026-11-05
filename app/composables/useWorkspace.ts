@@ -4,7 +4,8 @@ import { SqliteStore } from '@adapters/store/sqliteStore'
 import type { AttachmentFile } from '@core/actions/attachments'
 import type { MentionableUser } from '@core/actions/editing'
 import { overrideTime } from '@core/actions/reply'
-import { resolveProvider, type Provider, type ProviderMode } from '@core/domain/prLinks'
+import { firstCommentId, resolveProvider, threadWebUrl, type Provider, type ProviderMode } from '@core/domain/prLinks'
+import { prGroupHeader, type PrGroupHeader } from '@core/views/threadCard'
 import { DEFAULT_POLICY, hasGraphiteComment, type StatePolicy } from '@core/domain/threadState'
 import { deriveThreadViews, emptyLocalState, MARKED_UNREAD, messageToOpenAt, type LocalState, type ThreadView } from '@core/domain/threadView'
 import type { LocalBranch, PullRequest, PullSnapshot, Viewer } from '@core/domain/types'
@@ -61,6 +62,8 @@ export type ReplyPlacement = 'bottom' | 'right'
 const replyPlacement = shallowRef<ReplyPlacement>('bottom')
 const SPLIT_PREVIEW_SETTING = 'splitPreview'
 const splitPreview = shallowRef(false)
+const MENU_BAR_SETTING = 'showInMenuBar'
+const showInMenuBar = shallowRef(true)
 const prLoad = shallowRef<Record<string, 'loading' | 'done' | 'failed'>>({})
 const savedStackNames = shallowRef<Record<string, SavedStackName[]>>({})
 const stackNamesEnabled = shallowRef(true)
@@ -204,13 +207,17 @@ async function reload() {
   }
 }
 
-function onFocusChange(isFocused: boolean) {
-  focused = isFocused
-  if (!isFocused) return
+/** For when someone has just looked, and old data would be misleading. */
+function refreshIfStale() {
   for (const repo of repos.value) {
     const last = stateOf(repo).lastSyncedAt ?? 0
     if (Date.now() - last > REFOCUS_SYNC_AFTER_MS) void syncRepo(repo)
   }
+}
+
+function onFocusChange(isFocused: boolean) {
+  focused = isFocused
+  if (isFocused) refreshIfStale()
 }
 
 function authFailed(message: string) {
@@ -269,6 +276,7 @@ async function start() {
     prListDensity.value = await store.getSetting<PrListDensity>(DENSITY_SETTING) ?? 'default'
     replyPlacement.value = await store.getSetting<ReplyPlacement>(REPLY_PLACEMENT_SETTING) ?? 'bottom'
     splitPreview.value = await store.getSetting<boolean>(SPLIT_PREVIEW_SETTING) ?? false
+    showInMenuBar.value = await store.getSetting<boolean>(MENU_BAR_SETTING) ?? true
     await store.pruneClosed(new Date(Date.now() - CLOSED_RETENTION_MS).toISOString())
     publish(await engine.load())
     repos.value = await store.listRepos()
@@ -612,6 +620,22 @@ const graphiteDetected = (repo: string) =>
 
 const providerOf = (repo: string): Provider => resolveProvider(providerModeOf(repo), graphiteDetected(repo))
 
+const prHeaderOf = (prKey: string): PrGroupHeader | null => {
+  const pr = snapshots.value.get(prKey)?.pr
+  return pr ? prGroupHeader(pr, titleParser.value) : null
+}
+
+/** Where a thread lives on the web, on its repo's provider. */
+function threadUrlFor(view: ThreadView): string {
+  const snapshot = snapshots.value.get(view.pr.key)
+  return threadWebUrl({
+    thread: view.thread,
+    pr: view.pr,
+    commentId: snapshot && firstCommentId(snapshot, view.thread.key),
+    provider: providerOf(view.pr.repo),
+  })
+}
+
 async function setProviderMode(repo: string, mode: ProviderMode) {
   const next = { ...providerModes.value }
   if (mode === 'auto') delete next[repo]
@@ -655,6 +679,11 @@ async function setSplitPreview(split: boolean) {
   await store.setSetting(SPLIT_PREVIEW_SETTING, split)
 }
 
+async function setShowInMenuBar(show: boolean) {
+  showInMenuBar.value = show
+  await store.setSetting(MENU_BAR_SETTING, show)
+}
+
 export function useWorkspace() {
   return {
     phase,
@@ -695,6 +724,11 @@ export function useWorkspace() {
     setReplyPlacement,
     splitPreview,
     setSplitPreview,
+    showInMenuBar,
+    setShowInMenuBar,
+    refreshIfStale,
+    threadUrlFor,
+    prHeaderOf,
     prLoad,
     savedStackNames,
     stackNamesEnabled,

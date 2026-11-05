@@ -131,7 +131,7 @@ Features ask `core/llm/queue.ts` and never see a provider. The queue runs one re
 
 - `pnpm test`: pure domain, sync and adapter tests. No UI, no network.
 - `pnpm test:e2e`: real GitHub. Writes go only to `pabueco/codecomms-sandbox` (`pnpm sandbox:seed`), guarded by `tests/e2e/guard.ts`. `CODECOMMS_E2E_REPO=owner/name` adds read-only checks on a real repo.
-- `scripts/drive.sh`: runs JS in a debug build, because Tauri has no WebDriver on macOS. The driver is behind `cfg(debug_assertions)` and isn't in release builds.
+- `scripts/drive.sh`: runs JS in a debug build, in the main window or the menu bar's panel, because Tauri has no WebDriver on macOS. The driver is behind `cfg(debug_assertions)` and isn't in release builds.
 
 ## Drafts
 
@@ -161,6 +161,7 @@ Prompts are derived. `pendingAfterPush` compares each queued draft's saved head 
 - **Team review requests** place a PR in Reviewing but don't create an inbox item. Direct requests do. Mentions match `@login` only.
 - **Spec's open questions:** polling only, no checkout watching. Resolve is offered when `viewerCanResolve` is true. No virtualization unless measured to be needed.
 - **Window close** hides the window and the app keeps running. Clicking the dock icon brings it back, and `Cmd+Q` quits.
+- **Menu bar panel:** a second webview that only displays. The main webview keeps running while hidden and owns all state, so it sends the panel plain items by event, and the panel sends actions back. The panel draws them with the app's own components (`ThreadCardButton`, `GroupTree`, `GroupToggle`), which take plain props for this reason. A second engine would mean duplicate polling and two copies of state, and the panel never sees message bodies. It's an `NSPanel` through `tauri-nspanel`, because activating the app would bring the main window forward each time, and a normal window can't appear over a full-screen app. The icon only appears once the main webview asks for it, so the setup and sign-in screens have none.
 - **First sync:** older messages start as read and don't notify.
 - **List order:** the Inbox, Waiting, Drafts and a PR's sections are newest first, by the time shown on the card. A review request's time is when the PR opened, since requests aren't fetched with a time.
 - **`gt`:** adds a "Local, no open PR" list, read from `gt state`. Its JSON isn't documented, so it's read behind a validator and fails soft. **`gt` initializes any repo it runs in, writing into `.git`, even with `--no-interactive`**, so the app only runs it where `.graphite_repo_config` already exists. It runs at most every 5 minutes, and not at all without a checkout path. No "submit stack" in the MVP, because `gt submit` has no machine-readable output.

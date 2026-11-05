@@ -32,6 +32,7 @@ The MVP is a single-user desktop app covering all open PRs in a few manually add
 - Markdown editor with @-mentions and a preview, on its own or beside the text, in a reply section below or next to the thread
 - Local drafts, sent now or after the next push
 - Desktop notifications when a thread moves into the inbox
+- A menu bar item with the inbox count and a panel listing the inbox
 - Image and video uploads, with other files handed off to the browser
 
 **Not in the MVP**
@@ -167,6 +168,18 @@ Light and dark themes follow the system setting.
 - A desktop notification when a thread moves into Needs you, or a review is requested. Nothing else notifies.
 - Clicking it opens the app on that thread.
 - The app badge shows the inbox count.
+
+### Menu bar
+
+An icon in the menu bar shows the inbox's count, and it can be turned off in Settings. Clicking it opens a panel with the inbox, in the same order as the app, over whatever is on screen. It has the same toggle for grouping by stack and PR, and shares that choice with the app's Inbox. It closes when you click elsewhere or press `Esc`.
+
+- Clicking a thread opens the app in the inbox with that thread selected.
+- `Cmd`-clicking a thread opens it in the browser, on the repo's provider.
+- Right-clicking a thread offers Open in PR view, Open in browser, Mark as read or unread, and Mark done. The last two keep the panel open, so you can go through several.
+- The footer says how current the list is, with buttons to reload and to open the app.
+- Right-clicking the icon offers Open CodeComms and Quit.
+
+Settings can also open the app at login. It then starts in the background, with only the menu bar item and notifications until you open the window.
 
 ### Attachments
 
