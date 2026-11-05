@@ -7,7 +7,7 @@ import { openExternal } from '~/platform/tauri'
 
 // What a PR is about, above its conversation: its description, then the links that
 // tools posted as comments, such as its Linear issues or a deployed preview.
-const props = defineProps<{ description: ThreadView | null }>()
+const props = defineProps<{ description: ThreadView | null, threadCount: number }>()
 
 const { selectedThreadKey, openThread, threads, currentPr, currentPrLinks } = useWorkspace()
 const { isCollapsed, toggle } = useCollapsed()
@@ -35,7 +35,8 @@ const menuOf = (link: PrLink) => [[
   { label: 'Show source comment', icon: 'i-lucide-message-square', onSelect: () => showSource(link) },
 ]]
 
-const hasLinks = computed(() => currentPrLinks.value.length > 0)
+const { hasLinks, hasThreadsHeader, linksCollapsed, threadsCollapsed, toggleLinks, toggleThreads } = usePrParts()
+const linkCount = computed(() => currentPrLinks.value.reduce((total, g) => total + g.links.length, 0))
 
 const collapsed = (group: PrLinkGroup) => isCollapsed(collapseKeys.links(group.sourceId), false)
 </script>
@@ -58,19 +59,26 @@ const collapsed = (group: PrLinkGroup) => isCollapsed(collapseKeys.links(group.s
       <span v-if="preview" class="mt-0.5 block truncate pl-5 text-[13px] text-muted">{{ preview }}</span>
     </button>
 
-    <div v-if="hasLinks" class="flex items-center gap-2 px-2.5 pt-2 pb-0.5 text-xs text-dimmed" role="separator">
-      <span>Links</span>
-      <span class="flex-1 border-t border-default" />
-    </div>
+    <ThreadsSectionHeader
+      v-if="hasLinks"
+      label="Links"
+      rule
+      class="mt-1.5"
+      :count="linksCollapsed ? linkCount : undefined"
+      :collapsed="linksCollapsed"
+      @toggle="toggleLinks"
+    />
 
-    <template v-for="group in currentPrLinks" :key="group.sourceId">
+    <template v-for="group in linksCollapsed ? [] : currentPrLinks" :key="group.sourceId">
       <template v-if="group.links.length > 1">
-        <SidebarCollapseHeader :collapsed="collapsed(group)" @toggle="toggle(collapseKeys.links(group.sourceId), false)">
-          <span class="text-xs font-medium text-muted">{{ group.label }}</span>
-          <span class="text-xs text-dimmed tabular-nums">{{ group.links.length }}</span>
-        </SidebarCollapseHeader>
-        <!-- The line says where the group ends, as for a stack in the sidebar. -->
-        <div v-if="!collapsed(group)" class="ml-[12px] border-l border-default pl-1.5">
+        <ThreadsSectionHeader
+          :label="group.label"
+          :count="group.links.length"
+          :collapsed="collapsed(group)"
+          @toggle="toggle(collapseKeys.links(group.sourceId), false)"
+        />
+        <!-- The line, under the header's start, says where the group ends, as for a stack in the sidebar. -->
+        <div v-if="!collapsed(group)" class="ml-[17px] border-l border-default pl-1">
           <ThreadsPrLinkRow v-for="link in group.links" :key="link.url" :link="link" :icon="iconOf(group)" :menu="menuOf(link)" />
         </div>
       </template>
@@ -83,9 +91,14 @@ const collapsed = (group: PrLinkGroup) => isCollapsed(collapseKeys.links(group.s
       />
     </template>
 
-    <div v-if="description || hasLinks" class="flex items-center gap-2 px-2.5 pt-2 pb-0.5 text-xs text-dimmed" role="separator">
-      <span>Threads</span>
-      <span class="flex-1 border-t border-default" />
-    </div>
+    <ThreadsSectionHeader
+      v-if="hasThreadsHeader"
+      label="Threads"
+      rule
+      class="mt-1.5"
+      :count="threadsCollapsed ? threadCount : undefined"
+      :collapsed="threadsCollapsed"
+      @toggle="toggleThreads"
+    />
   </div>
 </template>

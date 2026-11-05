@@ -17,6 +17,7 @@ async function change(target: ChangeablePrState) {
 const menu = computed(() => [CHANGEABLE_PR_STATES.map(target => ({
   label: PR_STATE_LABELS[target],
   icon: PR_STATE_BADGES[target].icon,
+  ui: { itemLeadingIcon: PR_STATE_BADGES[target].text },
   type: 'checkbox' as const,
   checked: target === props.state,
   onSelect: () => change(target),
