@@ -55,7 +55,7 @@ const filesIn = (data: DataTransfer) => [...data.items].flatMap((item) => {
 })
 
 const theme = EditorView.theme({
-  '&': { fontSize: '13px', backgroundColor: 'transparent', color: 'var(--ui-text)', height: '100%', maxHeight: 'var(--editor-max-height, 320px)' },
+  '&': { fontSize: 'var(--content-font-size)', backgroundColor: 'transparent', color: 'var(--ui-text)', height: '100%', maxHeight: 'var(--editor-max-height, 320px)' },
   '&.cm-focused': { outline: 'none' },
   // Lines wrap, so sideways scrolling is never needed. Allowing it makes an empty editor
   // start a scrollbar taller, from the wide line CodeMirror briefly adds to measure text.
@@ -188,6 +188,10 @@ watch(() => props.modelValue, (value) => {
   if (!view || value === view.state.doc.toString()) return
   view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: value } })
 })
+
+// CodeMirror caches line heights, and a fixed-height editor doesn't resize to tell it.
+const { contentTextSize } = useWorkspace()
+watch(contentTextSize, () => view?.requestMeasure(), { flush: 'post' })
 
 onBeforeUnmount(() => {
   view?.destroy()

@@ -2,12 +2,14 @@
 import { parseLogins } from '@core/actions/editing'
 import { compileTitleFormat, DEFAULT_TITLE_FORMAT } from '@core/domain/prTitle'
 import type { PrListDensity, ReplyPlacement } from '~/composables/useWorkspace'
+import { CONTENT_TEXT_SIZE } from '~/displaySize'
 import { openAtLogin } from '~/platform/tauri'
 
 const open = defineModel<boolean>('open', { required: true })
 const {
   ignoredLogins, setIgnoredLogins, countedBots, setCountedBots, titleFormat, setTitleFormat, prListDensity, setPrListDensity,
   replyPlacement, setReplyPlacement, splitPreview, setSplitPreview, showInMenuBar, setShowInMenuBar, snapshots,
+  contentTextSize, setContentTextSize,
 } = useWorkspace()
 const { autoSend, setAutoSend } = useDrafts()
 const { providers, providerId, status, ready, setProvider, refreshStatus } = useLlm()
@@ -127,6 +129,18 @@ async function save() {
           description="You can still switch to just the editor or just the preview."
           @update:model-value="setSplitPreview($event === true)"
         />
+        <UFormField
+          label="Thread text size"
+          help="Comments, code and the editor, in pixels. The rest of the app stays the same."
+        >
+          <UInputNumber
+            :model-value="contentTextSize"
+            :min="CONTENT_TEXT_SIZE.min"
+            :max="CONTENT_TEXT_SIZE.max"
+            :step="CONTENT_TEXT_SIZE.step"
+            @update:model-value="setContentTextSize($event ?? CONTENT_TEXT_SIZE.default)"
+          />
+        </UFormField>
         <UFormField
           label="PR title format"
           :error="compiled.ok ? undefined : compiled.error"

@@ -8,6 +8,9 @@ export interface SizeRange {
 /** The whole window, in percent. Whole numbers, so stepping can't drift like 1.1 + 0.1 does. */
 export const UI_ZOOM: SizeRange = { min: 70, max: 150, step: 10, default: 100 }
 
+/** Thread text, code and the editors, in pixels. */
+export const CONTENT_TEXT_SIZE: SizeRange = { min: 11, max: 20, step: 1, default: 13 }
+
 export function clampSize(value: number, { min, max }: SizeRange): number {
   return Math.min(max, Math.max(min, value))
 }

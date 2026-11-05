@@ -1,7 +1,7 @@
 import { useHotkeys } from '@tanstack/vue-hotkeys'
 import { canToggleResolved } from '@core/domain/types'
 import type { RoleFilter } from '@core/views/roleFilter'
-import { UI_ZOOM } from '~/displaySize'
+import { CONTENT_TEXT_SIZE, UI_ZOOM } from '~/displaySize'
 import { SHORTCUTS, type ShortcutId } from '~/shortcuts'
 
 /** What each shortcut does, for the keys themselves and for the command bar. */
@@ -9,7 +9,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
   const {
     selectedThread, currentPr, threads, setResolved, markDone, clearOverride, select, openThread, reload,
     replyPlacement, setReplyPlacement, splitPreview, setSplitPreview, filterableFolder, setFolderFilter,
-    uiZoom, setUiZoom,
+    uiZoom, setUiZoom, contentTextSize, setContentTextSize,
   } = useWorkspace()
   const navigation = useThreadNavigation()
   const actions = usePrActions()
@@ -83,6 +83,8 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     zoomIn: () => void setUiZoom(uiZoom.value + UI_ZOOM.step),
     zoomOut: () => void setUiZoom(uiZoom.value - UI_ZOOM.step),
     zoomReset: () => void setUiZoom(UI_ZOOM.default),
+    contentTextLarger: () => void setContentTextSize(contentTextSize.value + CONTENT_TEXT_SIZE.step),
+    contentTextSmaller: () => void setContentTextSize(contentTextSize.value - CONTENT_TEXT_SIZE.step),
   }
 }
 

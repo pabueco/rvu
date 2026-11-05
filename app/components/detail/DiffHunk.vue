@@ -39,7 +39,7 @@ const sign = { hunk: '', context: ' ', add: '+', del: '-' }
       {{ expanded ? 'Show fewer lines' : `Show all ${bodyCount} lines` }}
     </button>
     <div class="overflow-x-auto">
-      <table class="w-full border-collapse font-mono text-xs leading-5">
+      <table class="content-code-lines w-full border-collapse font-mono">
         <tbody>
           <tr
             v-for="(line, i) in lines"

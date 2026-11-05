@@ -38,7 +38,7 @@ html, body, #__nuxt {
   --fgColor-muted: var(--ui-text-muted);
   --fgColor-accent: var(--ui-primary);
   font-family: inherit;
-  font-size: 13px;
+  font-size: var(--content-font-size);
   line-height: 1.5;
 }
 .markdown-body img {
@@ -118,8 +118,14 @@ html, body, #__nuxt {
 .markdown-body .blob-wrapper {
   overflow-x: auto;
 }
+/* Lines of code in a thread, sized with the content's text. */
+.content-code-lines,
 .markdown-body .blob-wrapper table {
-  @apply m-0 w-full border-collapse font-mono text-xs leading-5;
+  font-size: calc(var(--content-font-size) - 1px);
+  line-height: 1.67;
+}
+.markdown-body .blob-wrapper table {
+  @apply m-0 w-full border-collapse font-mono;
   display: table;
   max-width: none;
   overflow: visible;

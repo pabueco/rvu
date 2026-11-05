@@ -8,7 +8,7 @@ export type ShortcutId =
   | 'openPr' | 'openThread' | 'openOnGitHub' | 'openInEditor'
   | 'copyBranch' | 'copyCheckout' | 'copyPrLink' | 'copyGitHubLink' | 'copyTitle'
   | 'commandBar' | 'showShortcuts' | 'openSettings' | 'reload'
-  | 'zoomIn' | 'zoomOut' | 'zoomReset'
+  | 'zoomIn' | 'zoomOut' | 'zoomReset' | 'contentTextLarger' | 'contentTextSmaller'
 
 export type ShortcutKeys = string | string[]
 
@@ -61,16 +61,19 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'showShortcuts', keys: '?', label: 'Show keyboard shortcuts', group: 'App' },
   { id: 'openSettings', keys: 'Mod+,', label: 'Open settings', group: 'App' },
   { id: 'reload', keys: 'Mod+R', label: 'Reload', group: 'App' },
-  // The alias covers what this key types elsewhere: a German keyboard has `+`.
+  // The aliases cover what these keys type elsewhere. Unshifted, a German keyboard has
+  // `+`. With Shift, a US keyboard types `+` and `_`, and a German one `*` and `_`.
   { id: 'zoomIn', keys: 'Mod+=', aliases: ['Mod++'], label: 'Zoom in', group: 'App' },
   { id: 'zoomOut', keys: 'Mod+-', label: 'Zoom out', group: 'App' },
   { id: 'zoomReset', keys: 'Mod+0', label: 'Reset zoom', group: 'App' },
+  { id: 'contentTextLarger', keys: 'Mod+Shift+=', aliases: ['Mod+Shift++', 'Mod+Shift+*'], label: 'Make thread text larger', group: 'App' },
+  { id: 'contentTextSmaller', keys: 'Mod+Shift+-', aliases: ['Mod+Shift+_'], label: 'Make thread text smaller', group: 'App' },
 ]
 
 /** What the command bar offers at any time. Keys like `j` only make sense as keys. */
 export const APP_COMMANDS: ShortcutId[] = [
   'goInbox', 'goWaiting', 'goDrafts', 'toggleReplyPlacement', 'toggleSplitPreview', 'reload', 'openSettings', 'showShortcuts',
-  'zoomIn', 'zoomOut', 'zoomReset',
+  'zoomIn', 'zoomOut', 'zoomReset', 'contentTextLarger', 'contentTextSmaller',
 ]
 
 /** What it offers with a PR open. */

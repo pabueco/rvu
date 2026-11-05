@@ -22,7 +22,7 @@ import { defaultThreadForPr } from '@core/views/navigation'
 import { inboxView, needsYouByPr, prView, runView, waitingView, type ViewDefinition, type ViewGroup } from '@core/views/threadViews'
 import { parseBranchSummary } from '@adapters/git/branchSummary'
 import { localBranchesFromGtState } from '@adapters/graphite/state'
-import { clampSize, UI_ZOOM } from '~/displaySize'
+import { clampSize, CONTENT_TEXT_SIZE, UI_ZOOM } from '~/displaySize'
 import { gitBranchSummary, gtState, tauriDb, tauriTransport } from '~/platform/tauri'
 
 const VIEWER_SETTING = 'viewer'
@@ -67,6 +67,8 @@ const SPLIT_PREVIEW_SETTING = 'splitPreview'
 const splitPreview = shallowRef(false)
 const UI_ZOOM_SETTING = 'uiZoom'
 const uiZoom = shallowRef(UI_ZOOM.default)
+const CONTENT_TEXT_SIZE_SETTING = 'contentTextSize'
+const contentTextSize = shallowRef(CONTENT_TEXT_SIZE.default)
 const MENU_BAR_SETTING = 'showInMenuBar'
 const showInMenuBar = shallowRef(true)
 const prLoad = shallowRef<Record<string, 'loading' | 'done' | 'failed'>>({})
@@ -286,6 +288,7 @@ async function start() {
     replyPlacement.value = await store.getSetting<ReplyPlacement>(REPLY_PLACEMENT_SETTING) ?? 'bottom'
     splitPreview.value = await store.getSetting<boolean>(SPLIT_PREVIEW_SETTING) ?? false
     uiZoom.value = await store.getSetting<number>(UI_ZOOM_SETTING) ?? UI_ZOOM.default
+    contentTextSize.value = await store.getSetting<number>(CONTENT_TEXT_SIZE_SETTING) ?? CONTENT_TEXT_SIZE.default
     showInMenuBar.value = await store.getSetting<boolean>(MENU_BAR_SETTING) ?? true
     await store.pruneClosed(new Date(Date.now() - CLOSED_RETENTION_MS).toISOString())
     publish(await engine.load())
@@ -738,6 +741,11 @@ async function setUiZoom(percent: number) {
   await store.setSetting(UI_ZOOM_SETTING, uiZoom.value)
 }
 
+async function setContentTextSize(size: number) {
+  contentTextSize.value = clampSize(size, CONTENT_TEXT_SIZE)
+  await store.setSetting(CONTENT_TEXT_SIZE_SETTING, contentTextSize.value)
+}
+
 async function setShowInMenuBar(show: boolean) {
   showInMenuBar.value = show
   await store.setSetting(MENU_BAR_SETTING, show)
@@ -790,6 +798,8 @@ export function useWorkspace() {
     setSplitPreview,
     uiZoom,
     setUiZoom,
+    contentTextSize,
+    setContentTextSize,
     showInMenuBar,
     setShowInMenuBar,
     refreshIfStale,
