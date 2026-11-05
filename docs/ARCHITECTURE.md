@@ -56,7 +56,7 @@ Pushes carry no `threadKey` and are merged into a thread's view at read time, so
 
 `deriveState(thread, ctx) → {state, reason}`. The first match wins, and `reason` powers the "why is this here?" affordance.
 
-1. **Override**, if no message is newer than it. Clearing is derived, so nothing is deleted.
+1. **Override**, if no message is newer than it. Clearing is derived, so nothing is deleted. A Done override also gives way while GitHub says the thread is resolved, and applies again if it's unresolved.
 2. **Resolved**, if GitHub says so.
 3. **Quiet**, if the user isn't the PR author, a thread participant or mentioned.
 4. **Outdated (newer message wins):** if the latest counted message is after the latest push, its author decides (others → Needs you, the user → Waiting). Otherwise → **Addressed?**.

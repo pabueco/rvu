@@ -75,10 +75,11 @@ A PR with a pending review request for the user also appears in the inbox as a p
 | Needs you | It's the user's turn | Someone else wrote after the user's last message, and the user is the PR author, a participant, or mentioned |
 | Waiting | The other side's turn | The user wrote the last message, or the user's draft for it was sent |
 | Addressed? | Probably fixed, not confirmed | The thread is outdated (code under it changed) and not resolved |
-| Resolved | Done | GitHub marks it resolved |
+| Done | Finished for the user, still open on GitHub | The user marked it done, and no newer message has arrived |
+| Resolved | Settled for everyone | GitHub marks it resolved |
 | Quiet | No action expected | The user is neither author, participant nor mentioned, or a review has nothing left to answer: its reviewer approved later, it was dismissed, or it's an approval without text |
 
-The user can override a thread's state manually (for example "mark as done" without resolving on GitHub); overrides are stored locally and cleared when a new message arrives.
+The user can mark a thread done without resolving it on GitHub. This is stored locally and cleared when a new message arrives. If GitHub resolves the thread, it shows as Resolved, and goes back to Done if it's unresolved with no newer message.
 
 ### Stacks
 

@@ -54,13 +54,16 @@ export function prView(prKey: string, title: string): ViewDefinition {
     group(threads) {
       const pinned = threads.filter(t => t.thread.kind === 'main')
       const rest = threads.filter(t => t.thread.kind !== 'main')
-      const section = (state: ThreadState): ViewGroup => ({
-        key: state,
-        label: STATE_LABELS[state],
-        threads: rest.filter(t => t.state === state),
-        collapsedByDefault: state === 'resolved',
-        dimmed: state === 'resolved',
-      })
+      const section = (state: ThreadState): ViewGroup => {
+        const settled = state === 'done' || state === 'resolved'
+        return {
+          key: state,
+          label: STATE_LABELS[state],
+          threads: rest.filter(t => t.state === state),
+          collapsedByDefault: settled,
+          dimmed: settled,
+        }
+      }
       return [
         { key: 'main', label: null, threads: pinned },
         ...STATE_ORDER.map(section).filter(g => g.threads.length > 0),

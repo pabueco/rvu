@@ -1,18 +1,19 @@
 import { mentionsLogin } from './mentions'
 import type { ConvEvent, PullSnapshot, ThreadRecord, Viewer } from './types'
 
-export type ThreadState = 'needs_you' | 'waiting' | 'addressed' | 'resolved' | 'quiet'
+export type ThreadState = 'needs_you' | 'waiting' | 'addressed' | 'done' | 'resolved' | 'quiet'
 
 export const STATE_LABELS: Record<ThreadState, string> = {
   needs_you: 'Needs you',
   waiting: 'Waiting',
   addressed: 'Addressed?',
+  done: 'Done',
   resolved: 'Resolved',
   quiet: 'Quiet',
 }
 
 /** The order sections appear in a PR's thread list. */
-export const STATE_ORDER: ThreadState[] = ['needs_you', 'waiting', 'addressed', 'quiet', 'resolved']
+export const STATE_ORDER: ThreadState[] = ['needs_you', 'waiting', 'addressed', 'quiet', 'done', 'resolved']
 
 export interface StateOverride {
   state: ThreadState
@@ -47,7 +48,7 @@ export function hasGraphiteComment({ events }: Pick<PullSnapshot, 'events'>): bo
 
 export const DEFAULT_POLICY: StatePolicy = { ignoredLogins: [], countedBots: [], automatedBodies: AUTOMATED_BODIES }
 
-export const OVERRIDE_REASON = 'You set this yourself. A new message clears it.'
+export const OVERRIDE_REASON = 'You marked this done here, not on GitHub. A new message brings it back.'
 
 export interface StateContext {
   viewer: Viewer
@@ -126,7 +127,9 @@ export function deriveState(s: PullSnapshot, thread: ThreadRecord, ctx: StateCon
   const latest = spoken.at(-1) ?? null
   const latestAt = latest?.at ?? null
 
-  if (override && (latestAt === null || latestAt <= override.at)) {
+  // Done only speaks for this machine, so it gives way to GitHub actually resolving.
+  const yieldsToGitHub = override?.state === 'done' && thread.isResolved
+  if (override && !yieldsToGitHub && (latestAt === null || latestAt <= override.at)) {
     return {
       state: override.state,
       reason: OVERRIDE_REASON,

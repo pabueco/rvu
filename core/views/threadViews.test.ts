@@ -85,19 +85,28 @@ describe('deriveThreadViews', () => {
 
   it('clears a review request marked done', () => {
     const local = emptyLocalState()
-    local.overrides['o/r#1:review_request'] = { state: 'resolved', at: 't1' }
+    local.overrides['o/r#1:review_request'] = { state: 'done', at: 't1' }
     const [view] = derive([snap(pr(1, { reviewRequests: [{ kind: 'user', login: 'me' }] }), [])], local)
-    expect(view!.state).toBe('resolved')
+    expect(view!.state).toBe('done')
   })
 
   it('applies overrides and sent replies from local state', () => {
     const a = thread('o/r#1', 'a')
     const b = thread('o/r#1', 'b', { kind: 'review_summary' })
     const local = emptyLocalState()
-    local.overrides[a.key] = { state: 'resolved', at: 't9' }
+    local.overrides[a.key] = { state: 'done', at: 't9' }
     local.sentReplies[b.key] = 't9'
     const views = derive([snap(pr(1), [a, b], [message(a, 't1'), message(b, 't1')])], local)
-    expect(views.map(v => v.state)).toEqual(['resolved', 'waiting'])
+    expect(views.map(v => v.state)).toEqual(['done', 'waiting'])
+    expect(views[0]!.overridden).toBe(true)
+  })
+
+  it('doesn\'t count a thread as overridden once GitHub has resolved it', () => {
+    const t = thread('o/r#1', 'a', { isResolved: true })
+    const local = emptyLocalState()
+    local.overrides[t.key] = { state: 'done', at: 't9' }
+    const [view] = derive([snap(pr(1), [t], [message(t, 't1')])], local)
+    expect(view).toMatchObject({ state: 'resolved', overridden: false })
   })
 
   describe('unread', () => {
@@ -223,6 +232,18 @@ describe('views', () => {
     expect(groups.map(g => g.key)).toEqual(['main', 'needs_you', 'quiet', 'resolved'])
     expect(groups[0]!.threads[0]!.thread.kind).toBe('main')
     expect(groups.at(-1)).toMatchObject({ collapsedByDefault: true, dimmed: true })
+  })
+
+  it('a PR puts done threads above resolved ones, both collapsed and dimmed', () => {
+    const done = thread('o/r#3', 'done')
+    const gone = thread('o/r#3', 'gone', { isResolved: true })
+    const local = emptyLocalState()
+    local.overrides[done.key] = { state: 'done', at: 't9' }
+    const groups = runView(prView('o/r#3', 'PR'), derive([snap(pr(3), [done, gone], [message(done, 't1'), message(gone, 't1')])], local))
+    expect(groups.filter(g => g.threads.length).map(g => g.key)).toEqual(['done', 'resolved'])
+    for (const group of groups.filter(g => g.threads.length)) {
+      expect(group).toMatchObject({ collapsedByDefault: true, dimmed: true })
+    }
   })
 
   it('a PR only shows its own threads', () => {

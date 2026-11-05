@@ -45,6 +45,10 @@ export const MIGRATIONS: string[][] = [
   [
     `CREATE TABLE notified (thread_key TEXT PRIMARY KEY, fingerprint TEXT NOT NULL)`,
   ],
+  [
+    // "Mark done" used to store 'resolved', and it's the only thing that wrote overrides.
+    `UPDATE state_override SET state = 'done' WHERE state = 'resolved'`,
+  ],
 ]
 
 /**

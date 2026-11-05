@@ -38,7 +38,7 @@ describe('diffInbox', () => {
   })
 
   it('ignores every other state', () => {
-    const states: ThreadState[] = ['waiting', 'addressed', 'resolved', 'quiet']
+    const states: ThreadState[] = ['waiting', 'addressed', 'done', 'resolved', 'quiet']
     expect(diffInbox(states.map(s => view(s, s)), {}, ready)).toEqual({ fresh: [], record: {} })
   })
 

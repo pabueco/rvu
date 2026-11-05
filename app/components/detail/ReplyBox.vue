@@ -183,7 +183,7 @@ watch(quoteRequest, (request) => {
           @click="toggleResolved"
         />
       </AppTooltip>
-      <AppTooltip shortcut="markDone">
+      <AppTooltip v-if="!view.thread.isResolved" shortcut="markDone">
         <UButton
           :label="view.overridden ? 'Undo done' : 'Mark done'"
           size="sm"

@@ -146,12 +146,21 @@ describe('outdated threads: the newer message wins', () => {
 })
 
 describe('overrides', () => {
-  const override = { state: 'resolved' as const, at: 't5' }
+  const override = { state: 'done' as const, at: 't5' }
 
   it('beat derived state, including GitHub resolving', () => {
-    expect(state([say(anna, 't1')], { author: me, ctx: { override } })).toBe('resolved')
+    expect(state([say(anna, 't1')], { author: me, ctx: { override } })).toBe('done')
     const reopened = { state: 'needs_you' as const, at: 't5' }
     expect(state([say(anna, 't1')], { author: me, t: thread({ isResolved: true }), ctx: { override: reopened } })).toBe('needs_you')
+  })
+
+  it('give way to GitHub when marked done, since resolved is the stronger fact', () => {
+    const derived = deriveState(snap([say(anna, 't1')], me), thread({ isResolved: true }), { viewer, override })
+    expect(derived).toMatchObject({ state: 'resolved', reason: 'Resolved on GitHub.' })
+  })
+
+  it('return to done when the thread is unresolved with nothing newer', () => {
+    expect(state([say(anna, 't1')], { author: me, t: thread({ isResolved: false }), ctx: { override } })).toBe('done')
   })
 
   it('stop applying once a new message arrives', () => {
@@ -159,16 +168,16 @@ describe('overrides', () => {
   })
 
   it('survive a message from the same moment and a push', () => {
-    expect(state([say(anna, 't5'), push('t9')], { author: me, ctx: { override } })).toBe('resolved')
+    expect(state([say(anna, 't5'), push('t9')], { author: me, ctx: { override } })).toBe('done')
   })
 
   it('apply on a thread with no messages', () => {
-    expect(state([], { ctx: { override } })).toBe('resolved')
+    expect(state([], { ctx: { override } })).toBe('done')
   })
 
   it('are not cleared by a bot in the main conversation, which doesn\'t count', () => {
     const t = thread({ kind: 'main' })
-    expect(state([say(bot, 't9')], { author: me, t, ctx: { override } })).toBe('resolved')
+    expect(state([say(bot, 't9')], { author: me, t, ctx: { override } })).toBe('done')
   })
 })
 
@@ -402,7 +411,7 @@ describe('reviews as taking a turn', () => {
 
     it('still leaves a manual state in charge', () => {
       const events = [earlier(), review(anna, 't2', 'APPROVED', { threadKey: undefined })]
-      expect(state(events, { author: me, t: first, ctx: { override: { state: 'resolved', at: 't9' } } })).toBe('resolved')
+      expect(state(events, { author: me, t: first, ctx: { override: { state: 'done', at: 't9' } } })).toBe('done')
     })
   })
 
@@ -465,9 +474,10 @@ describe('inbox ordering and reasons', () => {
       derive([say(anna, 't1'), push('t2')], thread({ isOutdated: true })),
       derive([], thread({ isResolved: true })),
       derive([]),
+      deriveState(snap([]), thread(), { viewer, override: { state: 'done', at: 't5' } }),
     ]
     for (const r of reasons) expect(r.reason.length).toBeGreaterThan(0)
-    expect(new Set(reasons.map(r => r.state)).size).toBe(5)
+    expect(new Set(reasons.map(r => r.state)).size).toBe(6)
   })
 
   it('names who wrote', () => {

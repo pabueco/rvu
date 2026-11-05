@@ -601,8 +601,10 @@ async function setResolved(view: ThreadView, resolved: boolean) {
 }
 
 async function markDone(view: ThreadView) {
+  // Already settled for everyone, so done would add nothing.
+  if (view.thread.isResolved) return
   const override = {
-    state: 'resolved' as const,
+    state: 'done' as const,
     at: overrideTime(new Date().toISOString(), view.lastMessage?.at),
   }
   local.value = { ...local.value, overrides: { ...local.value.overrides, [view.thread.key]: override } }

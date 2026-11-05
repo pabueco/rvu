@@ -76,6 +76,19 @@ describe('migrations', () => {
     expect(row!.user_version).toBe(MIGRATIONS.length)
   })
 
+  it('turns threads marked done as resolved into done', async () => {
+    const db = nodeDb()
+    for (const statements of MIGRATIONS.slice(0, 4)) await db.batch(statements.map(sql => ({ sql })))
+    await db.batch([
+      { sql: 'PRAGMA user_version = 4' },
+      { sql: `INSERT INTO state_override (thread_key, state, at) VALUES ('T', 'resolved', 't1')` },
+    ])
+
+    await migrate(db)
+
+    expect((await new SqliteStore(db).loadLocalState()).overrides).toEqual({ T: { state: 'done', at: 't1' } })
+  })
+
   it('wipes the cache on a new cache version but keeps local state', async () => {
     const db = nodeDb()
     await migrate(db)
@@ -169,14 +182,14 @@ describe('SqliteStore', () => {
     await store.addRepo('o/r')
     await store.markRead('T', 't1')
     await store.markRead('T', 't2')
-    await store.setOverride('T', { state: 'resolved', at: 't3' })
+    await store.setOverride('T', { state: 'done', at: 't3' })
     await store.setOverride('U', { state: 'quiet', at: 't4' })
     await store.setOverride('U', null)
     await store.addSentLink('T', 't5')
     expect(await store.loadLocalState()).toEqual({
       repoAddedAt: { 'o/r': new Date(42).toISOString() },
       readThrough: { T: 't2' },
-      overrides: { T: { state: 'resolved', at: 't3' } },
+      overrides: { T: { state: 'done', at: 't3' } },
       sentReplies: { T: 't5' },
     })
   })
