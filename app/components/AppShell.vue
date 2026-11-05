@@ -6,6 +6,10 @@ const { selection, currentPr } = useWorkspace()
 const handle = 'before:transition-colors hover:before:bg-primary/40 active:before:bg-primary/60'
 // The theme sizes panels to the viewport, which is too tall below the PR's header.
 const root = 'min-h-0'
+// Panes keep their chosen widths while there's room. When there isn't, as at a high
+// zoom, they all give way in proportion, so the thread is never squeezed out.
+const detailBasis = 'flex-[1_1_420px]'
+const lanesBasis = 'flex-[1_1_800px]'
 
 const headerSpansLanes = computed(() => selection.value.kind === 'pr' && currentPr.value !== null)
 </script>
@@ -25,11 +29,11 @@ const headerSpansLanes = computed(() => selection.value.kind === 'pr' && current
         :default-size="300"
         :min-size="220"
         :max-size="520"
-        :ui="{ handle }"
+        :ui="{ root: 'shrink', handle }"
       >
         <SidebarAppSidebar />
       </UDashboardPanel>
-      <div class="flex-1 min-w-0 min-h-0 flex flex-col">
+      <div class="min-w-0 min-h-0 flex flex-col" :class="lanesBasis">
         <DetailPrHeader v-if="headerSpansLanes" />
         <div class="flex-1 min-h-0 flex">
           <UDashboardPanel
@@ -38,11 +42,11 @@ const headerSpansLanes = computed(() => selection.value.kind === 'pr' && current
             :default-size="380"
             :min-size="260"
             :max-size="680"
-            :ui="{ root, handle }"
+            :ui="{ root: [root, 'shrink'], handle }"
           >
             <ThreadsThreadList />
           </UDashboardPanel>
-          <UDashboardPanel id="detail" :ui="{ root }">
+          <UDashboardPanel id="detail" :ui="{ root: [root, detailBasis] }">
             <DetailThreadDetail />
           </UDashboardPanel>
         </div>
