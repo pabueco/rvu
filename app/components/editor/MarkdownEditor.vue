@@ -57,7 +57,9 @@ const filesIn = (data: DataTransfer) => [...data.items].flatMap((item) => {
 const theme = EditorView.theme({
   '&': { fontSize: '13px', backgroundColor: 'transparent', color: 'var(--ui-text)', height: '100%', maxHeight: 'var(--editor-max-height, 320px)' },
   '&.cm-focused': { outline: 'none' },
-  '.cm-scroller': { fontFamily: 'var(--font-mono)', lineHeight: '1.5', overflow: 'auto' },
+  // Lines wrap, so sideways scrolling is never needed. Allowing it makes an empty editor
+  // start a scrollbar taller, from the wide line CodeMirror briefly adds to measure text.
+  '.cm-scroller': { fontFamily: 'var(--font-mono)', lineHeight: '1.5', overflowX: 'hidden', overflowY: 'auto' },
   '.cm-content': { caretColor: 'var(--ui-text-highlighted)', minHeight: '72px', padding: '8px 0' },
   '.cm-line': { padding: '0 10px' },
   '.cm-cursor': { borderLeftColor: 'var(--ui-text-highlighted)' },
