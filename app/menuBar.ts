@@ -1,3 +1,4 @@
+import type { RoleCounts, RoleFilter } from '@core/views/roleFilter'
 import type { SyncStatusInput } from '@core/views/syncStatus'
 import type { PrGroupHeader, ThreadCardModel } from '@core/views/threadCard'
 import type { GroupNode } from '@core/views/threadGroups'
@@ -15,6 +16,9 @@ export const MENU_BAR_ACTION = 'menu-bar-action'
 export const MENU_BAR_OPENED = 'menu-bar-opened'
 
 export interface MenuBarState {
+  filter: RoleFilter
+  /** Counted before filtering, so each tab says what it would show. */
+  counts: RoleCounts
   items: ThreadCardModel[]
   /** The same items nested under their PRs and stacks, when the inbox is set to group them. */
   tree: GroupNode<ThreadCardModel>[] | null
@@ -28,5 +32,6 @@ export interface MenuBarState {
 export type MenuBarAction =
   | { kind: 'open' | 'browser' | 'prView' | 'read' | 'unread' | 'done', threadKey: string }
   | { kind: 'toggleGrouped' }
+  | { kind: 'setFilter', filter: RoleFilter }
   | { kind: 'reload' }
   | { kind: 'openApp' }

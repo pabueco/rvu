@@ -137,6 +137,7 @@ Light and dark themes follow the system setting.
 - **Inbox:** every thread in state Needs you, plus review requests, across all repos, newest first.
 - **Waiting:** threads in state Waiting, so the user can see what to nudge.
 - **Drafts:** all unsent drafts grouped by PR, showing their send mode.
+- **Filter:** Inbox and Waiting have All, Mine and Reviewing at the top, with a count on each, going by the PR's role. Threads on PRs that are only Involved or Other show under All. Each folder remembers its choice. The badge, menu bar and sidebar counts and notifications always cover the whole inbox, so a filter can't make it look clear. Opening a thread from a notification or the menu bar, or `n` running out of threads, switches a filter that would hide what's next to All.
 - Clearing the inbox means replying, resolving, or marking a thread done locally.
 
 ### Thread detail
@@ -171,7 +172,7 @@ Light and dark themes follow the system setting.
 
 ### Menu bar
 
-An icon in the menu bar shows the inbox's count, and it can be turned off in Settings. Clicking it opens a panel with the inbox, in the same order as the app, over whatever is on screen. It has the same toggle for grouping by stack and PR, and shares that choice with the app's Inbox. It closes when you click elsewhere or press `Esc`.
+An icon in the menu bar shows the inbox's count, and it can be turned off in Settings. Clicking it opens a panel with the inbox, in the same order as the app, over whatever is on screen. It has the same filter and the same toggle for grouping by stack and PR, and shares those choices with the app's Inbox. It closes when you click elsewhere or press `Esc`.
 
 - Clicking a thread opens the app in the inbox with that thread selected.
 - `Cmd`-clicking a thread opens it in the browser, on the repo's provider.

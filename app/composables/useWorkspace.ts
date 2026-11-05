@@ -5,6 +5,8 @@ import type { AttachmentFile } from '@core/actions/attachments'
 import type { MentionableUser } from '@core/actions/editing'
 import { overrideTime } from '@core/actions/reply'
 import { firstCommentId, resolveProvider, threadWebUrl, type Provider, type ProviderMode } from '@core/domain/prLinks'
+import { deriveRole, type PrRole } from '@core/domain/roles'
+import { filterByRole, matchesRole, roleCounts, type FilterableFolder, type RoleCounts, type RoleFilter } from '@core/views/roleFilter'
 import { prGroupHeader, type PrGroupHeader } from '@core/views/threadCard'
 import { DEFAULT_POLICY, hasGraphiteComment, type StatePolicy } from '@core/domain/threadState'
 import { deriveThreadViews, emptyLocalState, MARKED_UNREAD, messageToOpenAt, type LocalState, type ThreadView } from '@core/domain/threadView'
@@ -89,6 +91,9 @@ export type Selection =
 const FOLDER_VIEWS_SETTING = 'folderViews'
 const DEFAULT_FOLDER_VIEWS: Record<FolderId, FolderView> = { inbox: 'flat', waiting: 'flat', drafts: 'grouped' }
 const folderViews = shallowRef(DEFAULT_FOLDER_VIEWS)
+const FOLDER_FILTERS_SETTING = 'folderFilters'
+const DEFAULT_FOLDER_FILTERS: Record<FilterableFolder, RoleFilter> = { inbox: 'all', waiting: 'all' }
+const folderFilters = shallowRef(DEFAULT_FOLDER_FILTERS)
 
 const selection = shallowRef<Selection>({ kind: 'folder', id: 'inbox' })
 const selectedThreadKey = ref<string | null>(null)
@@ -270,6 +275,7 @@ async function start() {
     checkouts.value = await store.getSetting<Record<string, string>>(CHECKOUTS_SETTING) ?? {}
     providerModes.value = await store.getSetting<Record<string, Provider>>(PROVIDERS_SETTING) ?? {}
     folderViews.value = { ...DEFAULT_FOLDER_VIEWS, ...await store.getSetting<Partial<Record<FolderId, FolderView>>>(FOLDER_VIEWS_SETTING) }
+    folderFilters.value = { ...DEFAULT_FOLDER_FILTERS, ...await store.getSetting<Partial<Record<FilterableFolder, RoleFilter>>>(FOLDER_FILTERS_SETTING) }
     ignoredLogins.value = await store.getSetting<string[]>(POLICY_SETTING) ?? []
     countedBots.value = await store.getSetting<string[]>(COUNTED_BOTS_SETTING) ?? []
     titleFormat.value = await store.getSetting<string>(TITLE_FORMAT_SETTING) ?? DEFAULT_TITLE_FORMAT
@@ -401,8 +407,44 @@ const currentView = computed<ViewDefinition | null>(() => {
   return null
 })
 
-const currentGroups = computed<ViewGroup[]>(() =>
-  currentView.value ? runView(currentView.value, threads.value) : [])
+/**
+ * A PR's role, worked out when asked for. Most PRs are never in these lists, and working
+ * one out reads all of its messages for mentions.
+ */
+const roleOf = computed(() => {
+  const all = snapshots.value
+  const me = viewer.value
+  const known = new Map<string, PrRole>()
+  return (prKey: string): PrRole => {
+    let role = known.get(prKey)
+    if (!role) {
+      const snapshot = all.get(prKey)
+      role = snapshot && me ? deriveRole(snapshot, me) : 'other'
+      known.set(prKey, role)
+    }
+    return role
+  }
+})
+
+/** The folder on screen, if it's one that can be filtered. */
+const filterableFolder = computed<FilterableFolder | null>(() => {
+  const current = selection.value
+  return current.kind === 'folder' && current.id !== 'drafts' ? current.id : null
+})
+
+const currentGroups = computed<ViewGroup[]>(() => {
+  const view = currentView.value
+  if (!view) return []
+  const folder = filterableFolder.value
+  return runView(view, folder ? filterByRole(threads.value, folderFilters.value[folder], roleOf.value) : threads.value)
+})
+
+/** Counted before filtering, so each tab says what it would show. */
+const currentRoleCounts = computed<RoleCounts | null>(() => {
+  const view = currentView.value
+  if (!view || !filterableFolder.value) return null
+  return roleCounts(runView(view, threads.value).flatMap(g => g.threads), roleOf.value)
+})
 
 const stackOf = computed(() => {
   const membership = stackMembership(sidebar.value)
@@ -498,7 +540,10 @@ async function loadPr(prKey: string) {
 async function openFromOutside(threadKey: string | null) {
   select({ kind: 'folder', id: 'inbox' })
   const view = threadKey ? threads.value.find(t => t.thread.key === threadKey) : null
-  if (view) await openThread(view)
+  if (!view) return
+  // It was asked for, so the list shouldn't hide it.
+  if (!matchesRole(folderFilters.value.inbox, roleOf.value(view.pr.key))) await setFolderFilter('inbox', 'all')
+  await openThread(view)
 }
 
 /** Where the open thread starts. A new object each time, so reopening goes back there. */
@@ -644,6 +689,11 @@ async function setProviderMode(repo: string, mode: ProviderMode) {
   await store.setSetting(PROVIDERS_SETTING, next)
 }
 
+async function setFolderFilter(folder: FilterableFolder, filter: RoleFilter) {
+  folderFilters.value = { ...folderFilters.value, [folder]: filter }
+  await store.setSetting(FOLDER_FILTERS_SETTING, folderFilters.value)
+}
+
 async function setFolderView(folder: FolderId, view: FolderView) {
   folderViews.value = { ...folderViews.value, [folder]: view }
   await store.setSetting(FOLDER_VIEWS_SETTING, folderViews.value)
@@ -703,6 +753,11 @@ export function useWorkspace() {
     currentThreadTree,
     stackOf,
     folderViews,
+    folderFilters,
+    setFolderFilter,
+    filterableFolder,
+    currentRoleCounts,
+    roleOf,
     setFolderView,
     folderCounts,
     checkouts,

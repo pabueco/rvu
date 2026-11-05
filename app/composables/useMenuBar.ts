@@ -1,3 +1,4 @@
+import { filterByRole, roleCounts } from '@core/views/roleFilter'
 import { prGroupHeader, threadCard, type PrGroupHeader } from '@core/views/threadCard'
 import { groupByStackAndPr } from '@core/views/threadGroups'
 import { inboxView, runView } from '@core/views/threadViews'
@@ -8,7 +9,7 @@ import { whenReady } from './useWorkspace'
 
 async function setup() {
   const {
-    threads, viewer, titleParser, repos, syncStates, reloading, folderCounts, showInMenuBar, folderViews, setFolderView, stackOf,
+    threads, viewer, titleParser, repos, syncStates, reloading, folderCounts, showInMenuBar, folderViews, setFolderView, stackOf, folderFilters, setFolderFilter, roleOf,
     openFromOutside, openInPrView, markRead, markUnread, markDone, reload, refreshIfStale, threadUrlFor,
   } = useWorkspace()
   const { drafts } = useDrafts()
@@ -16,12 +17,16 @@ async function setup() {
   const error = ref<string | null>(null)
 
   const state = computed<MenuBarState>(() => {
-    const views = runView(inboxView, threads.value)[0]!.threads
+    const inbox = runView(inboxView, threads.value)[0]!.threads
+    const filter = folderFilters.value.inbox
+    const views = filterByRole(inbox, filter, roleOf.value)
     const items = views.map(view =>
       threadCard(view, viewer.value?.login ?? '', titleParser.value, drafts.value.get(view.thread.key)?.status))
     const headers: Record<string, PrGroupHeader> = {}
     for (const { pr } of views) headers[pr.key] ??= prGroupHeader(pr, titleParser.value)
     return {
+      filter,
+      counts: roleCounts(inbox, roleOf.value),
       items,
       tree: folderViews.value.inbox === 'grouped' ? groupByStackAndPr(items, item => item.prKey, stackOf.value) : null,
       headers,
@@ -40,6 +45,7 @@ async function setup() {
 
   async function run(action: MenuBarAction) {
     if (action.kind === 'toggleGrouped') return setFolderView('inbox', folderViews.value.inbox === 'grouped' ? 'flat' : 'grouped')
+    if (action.kind === 'setFilter') return setFolderFilter('inbox', action.filter)
     if (action.kind === 'reload') return reload()
     if (action.kind === 'openApp') return showMainWindow()
     // Ahead of the lookup, because if the thread has moved on this still opens the inbox.

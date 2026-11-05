@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { folderEmptyMessage } from '@core/views/roleFilter'
 import { syncStatusText } from '@core/views/syncStatus'
 import type { ThreadCardModel } from '@core/views/threadCard'
 import { emitTo, listen, type UnlistenFn } from '@tauri-apps/api/event'
@@ -65,18 +66,25 @@ onUnmounted(() => {
 
 <template>
   <section class="h-full flex flex-col overflow-hidden rounded-[10px] border border-default bg-default" aria-label="Inbox">
-    <header class="flex items-center gap-2 px-3 py-1.5 border-b border-default">
+    <header class="@container grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 py-1.5 border-b border-default">
       <h1 class="text-sm font-semibold text-highlighted">
         Inbox
       </h1>
-      <span v-if="state?.items.length" class="text-xs text-dimmed tabular-nums">{{ state.items.length }}</span>
-      <span class="flex-1" />
-      <ThreadsGroupToggle :grouped="state?.tree != null" @toggle="send({ kind: 'toggleGrouped' })" />
+      <ThreadsRoleFilter
+        v-if="state"
+        :model-value="state.filter"
+        :counts="state.counts"
+        @update:model-value="send({ kind: 'setFilter', filter: $event })"
+      />
+      <span v-else />
+      <div class="justify-self-end">
+        <ThreadsGroupToggle :grouped="state?.tree != null" @toggle="send({ kind: 'toggleGrouped' })" />
+      </div>
     </header>
 
     <div class="flex-1 min-h-0 overflow-y-auto p-1.5 space-y-2">
       <p v-if="state && !state.items.length" class="px-2 py-6 text-center text-sm text-muted">
-        Nothing needs you right now.
+        {{ folderEmptyMessage('inbox', state.filter) }}
       </p>
 
       <ThreadsGroupTree

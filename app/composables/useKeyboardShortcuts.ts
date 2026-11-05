@@ -1,12 +1,13 @@
 import { useHotkeys } from '@tanstack/vue-hotkeys'
 import { canToggleResolved } from '@core/domain/types'
+import type { RoleFilter } from '@core/views/roleFilter'
 import { SHORTCUTS, type ShortcutId } from '~/shortcuts'
 
 /** What each shortcut does, for the keys themselves and for the command bar. */
 export function useShortcutActions(): Record<ShortcutId, () => void> {
   const {
     selectedThread, currentPr, threads, setResolved, markDone, clearOverride, select, openThread, reload,
-    replyPlacement, setReplyPlacement, splitPreview, setSplitPreview,
+    replyPlacement, setReplyPlacement, splitPreview, setSplitPreview, filterableFolder, setFolderFilter,
   } = useWorkspace()
   const navigation = useThreadNavigation()
   const actions = usePrActions()
@@ -23,6 +24,10 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     }
   }
 
+  const filterBy = (filter: RoleFilter) => {
+    if (filterableFolder.value) void setFolderFilter(filterableFolder.value, filter)
+  }
+
   return {
     nextThread: () => navigation.step(1),
     previousThread: () => navigation.step(-1),
@@ -35,6 +40,9 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
       if (main) void openThread(main)
     },
     goPrView: actions.openPrView,
+    filterAll: () => filterBy('all'),
+    filterMine: () => filterBy('mine'),
+    filterReviewing: () => filterBy('reviewing'),
     reply: () => {
       if (selectedThread.value) navigation.requestReplyFocus()
     },

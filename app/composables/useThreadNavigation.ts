@@ -8,7 +8,7 @@ const quoteRequest = shallowRef<{ text: string } | null>(null)
 let lastIndex = 0
 
 export function useThreadNavigation() {
-  const { currentGroups, currentThreadTree, selectedThreadKey, openThread, select, threads } = useWorkspace()
+  const { currentGroups, currentThreadTree, selectedThreadKey, openThread, select, threads, setFolderFilter } = useWorkspace()
   const { isCollapsed } = useCollapsed()
 
   /** What's on screen in the middle pane, in order. */
@@ -43,8 +43,16 @@ export function useThreadNavigation() {
       if (here) return open(here)
       const anywhere = nextNeedingYou(threads.value, selectedThreadKey.value)
       if (!anywhere) return
+      // Selecting clears this, and with a filter the open thread can be all that's left to see.
+      const from = selectedThreadKey.value
       select({ kind: 'folder', id: 'inbox' })
-      void nextTick(() => open(nextNeedingYou(visibleThreads.value, null)))
+      void nextTick(() => {
+        const next = nextNeedingYou(visibleThreads.value, from)
+        if (next) return open(next)
+        // What's left is behind the inbox's filter, and this key is for reaching everything.
+        void setFolderFilter('inbox', 'all')
+        void nextTick(() => open(nextNeedingYou(visibleThreads.value, from)))
+      })
     },
     requestReplyFocus() {
       focusRequest.value++

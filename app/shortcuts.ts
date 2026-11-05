@@ -3,6 +3,7 @@ import type { RegisterableHotkey } from '@tanstack/vue-hotkeys'
 export type ShortcutId =
   | 'nextThread' | 'previousThread' | 'nextNeedingYou'
   | 'goInbox' | 'goWaiting' | 'goDrafts' | 'goMainThread' | 'goPrView'
+  | 'filterAll' | 'filterMine' | 'filterReviewing'
   | 'reply' | 'resolve' | 'markDone' | 'toggleReplyPlacement' | 'toggleSplitPreview'
   | 'openPr' | 'openThread' | 'openOnGitHub' | 'openInEditor'
   | 'copyBranch' | 'copyCheckout' | 'copyPrLink' | 'copyGitHubLink' | 'copyTitle'
@@ -32,6 +33,9 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'goDrafts', keys: ['G', 'D'], label: 'Go to Drafts', group: 'Navigate' },
   { id: 'goMainThread', keys: ['G', 'M'], label: 'Go to the PR’s main thread', group: 'Navigate' },
   { id: 'goPrView', keys: ['G', 'P'], label: 'Open the thread in PR view', group: 'Navigate' },
+  { id: 'filterAll', keys: ['F', 'A'], label: 'Show all threads', group: 'Navigate' },
+  { id: 'filterMine', keys: ['F', 'M'], label: 'Show threads on my PRs', group: 'Navigate' },
+  { id: 'filterReviewing', keys: ['F', 'R'], label: 'Show threads on PRs I’m reviewing', group: 'Navigate' },
 
   { id: 'reply', keys: 'R', label: 'Reply', group: 'Thread' },
   { id: 'resolve', keys: 'E', label: 'Resolve or unresolve', group: 'Thread' },

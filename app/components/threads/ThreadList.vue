@@ -1,5 +1,10 @@
 <script setup lang="ts">
-const { currentView, currentGroups, currentThreadTree, selection, repos, prLoad, folderViews, setFolderView, prHeaderOf } = useWorkspace()
+import { folderEmptyMessage } from '@core/views/roleFilter'
+
+const {
+  currentView, currentGroups, currentThreadTree, selection, repos, prLoad, folderViews, setFolderView, prHeaderOf,
+  filterableFolder, folderFilters, setFolderFilter, currentRoleCounts,
+} = useWorkspace()
 const { drafts } = useDrafts()
 const { isCollapsed, toggle } = useCollapsed()
 
@@ -34,21 +39,31 @@ const emptyMessage = computed(() => {
     if (load === 'failed') return 'Couldn’t load this PR’s threads. Select it again to retry.'
     return 'No threads on this PR yet.'
   }
-  if (selection.value.id === 'inbox') return 'Nothing needs you right now.'
-  if (selection.value.id === 'waiting') return 'You aren’t waiting on anyone.'
-  return 'No drafts.'
+  const folder = filterableFolder.value
+  return folder ? folderEmptyMessage(folder, folderFilters.value[folder]) : 'No drafts.'
 })
 </script>
 
 <template>
   <section class="h-full min-h-0 flex flex-col min-w-0" aria-label="Threads">
-    <header v-if="isFolder" class="flex items-center gap-2 px-3 py-1.5 border-b border-default">
-      <h1 class="text-sm font-semibold text-highlighted">
-        {{ currentView?.title ?? 'Drafts' }}
-      </h1>
-      <span v-if="count" class="text-xs text-dimmed tabular-nums">{{ count }}</span>
-      <span class="flex-1" />
-      <ThreadsGroupToggle :grouped="folderView === 'grouped'" @toggle="toggleFolderView" />
+    <header v-if="isFolder" class="@container grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 py-1.5 border-b border-default">
+      <div class="flex items-center gap-2">
+        <h1 class="text-sm font-semibold text-highlighted">
+          {{ currentView?.title ?? 'Drafts' }}
+        </h1>
+        <span v-if="count && !filterableFolder" class="text-xs text-dimmed tabular-nums">{{ count }}</span>
+      </div>
+      <ThreadsRoleFilter
+        v-if="filterableFolder && currentRoleCounts"
+        :model-value="folderFilters[filterableFolder]"
+        :counts="currentRoleCounts"
+        keyed
+        @update:model-value="setFolderFilter(filterableFolder!, $event)"
+      />
+      <span v-else />
+      <div class="justify-self-end">
+        <ThreadsGroupToggle :grouped="folderView === 'grouped'" @toggle="toggleFolderView" />
+      </div>
     </header>
 
     <div class="flex-1 min-h-0 overflow-y-auto p-1.5 space-y-2">
