@@ -9,6 +9,9 @@ const actions = usePrActions()
 const PANE_PADDING = 16
 const RESIZE_HANDLE = 'before:transition-colors hover:before:bg-primary/40 active:before:bg-primary/60'
 
+// The description can't be answered or marked done, so it has no reply box at all.
+const hasReplyBox = computed(() => selectedThread.value?.thread.kind !== 'description')
+
 // With nothing to write, there'd be only a few buttons next to the thread.
 const replyOnSide = computed(() =>
   replyPlacement.value === 'right' && selectedThread.value !== null && canReplyIn(selectedThread.value.thread))
@@ -200,6 +203,7 @@ const emptyMessage = computed(() => {
           @dblclick="onDoubleClick"
         />
         <div
+          v-if="hasReplyBox"
           ref="replyPane"
           class="min-w-0 shrink-0"
           :class="{ 'w-(--width) max-w-[calc(100%-280px)]': replyOnSide }"

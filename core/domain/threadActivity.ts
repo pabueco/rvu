@@ -81,8 +81,9 @@ export function threadActivity(view: ThreadView, viewerLogin: string): ThreadAct
   if (lastMessage.kind === 'description') {
     const opened = describe('opened', `${who} opened this PR`)
     // A PR's own list shows the description above, so only a mention in it is news here.
+    // Reviews, inline comments and bot comments live elsewhere, so the row just names itself.
     if (view.thread.kind !== 'main' || view.state === 'needs_you') return opened
-    return { ...opened, compactText: 'Main thread · No comments yet', compactPreview: '' }
+    return { ...opened, compactText: 'Main thread', compactPreview: '' }
   }
 
   const answersSomeone = view.messages.slice(0, -1).some(m => m.kind !== 'description')

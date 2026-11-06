@@ -155,11 +155,11 @@ describe('threadActivity', () => {
     })
   })
 
-  it('says a main thread with only the description has no comments, in the PR’s own list', () => {
+  it('names a main thread with only the description plainly, in the PR’s own list', () => {
     const description = message('evan', 'What this does', { kind: 'description' })
     expect(activity(view('main', [description], { state: 'quiet' }))).toMatchObject({
       text: 'evan opened this PR',
-      compactText: 'Main thread · No comments yet',
+      compactText: 'Main thread',
       compactPreview: '',
     })
     expect(activity(view('main', [description], { state: 'needs_you' })).compactPreview).toBeUndefined()
