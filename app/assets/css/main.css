@@ -43,12 +43,14 @@ html, body, #__nuxt {
 }
 .markdown-body img {
   background: transparent;
+  max-width: min(100%, var(--content-image-max-width));
 }
 /* GitHub wraps an uploaded video in this, relying on its own `border` class. */
 .markdown-body details:has(> video) {
   border-color: var(--borderColor-default);
 }
-.markdown-body details > video {
+.markdown-body details > video,
+.markdown-body video.video-link {
   width: 100%;
 }
 /* Tailwind's reset removes list markers, and the GitHub stylesheet assumes them. */

@@ -3,14 +3,14 @@ import { parseLogins } from '@core/actions/editing'
 import { draftFromRule, type LinkRule } from '@core/domain/commentLinks'
 import { compileTitleFormat, DEFAULT_TITLE_FORMAT } from '@core/domain/prTitle'
 import type { PrListDensity, ReplyPlacement } from '~/composables/useWorkspace'
-import { CONTENT_TEXT_SIZE } from '~/displaySize'
+import { CONTENT_TEXT_SIZE, IMAGE_MAX_WIDTH } from '~/displaySize'
 import { openAtLogin } from '~/platform/tauri'
 
 const open = defineModel<boolean>('open', { required: true })
 const {
   ignoredLogins, setIgnoredLogins, countedBots, setCountedBots, reviewBots, setReviewBots, titleFormat, setTitleFormat, prListDensity, setPrListDensity,
   replyPlacement, setReplyPlacement, splitPreview, setSplitPreview, showInMenuBar, setShowInMenuBar, snapshots,
-  contentTextSize, setContentTextSize, linkRules, setLinkRules,
+  contentTextSize, setContentTextSize, imageMaxWidth, setImageMaxWidth, linkRules, setLinkRules,
 } = useWorkspace()
 const { autoSend, setAutoSend } = useDrafts()
 const { providers, providerId, status, ready, setProvider, refreshStatus } = useLlm()
@@ -169,6 +169,18 @@ async function save() {
             :max="CONTENT_TEXT_SIZE.max"
             :step="CONTENT_TEXT_SIZE.step"
             @update:model-value="setContentTextSize($event ?? CONTENT_TEXT_SIZE.default)"
+          />
+        </UFormField>
+        <UFormField
+          label="Image max width"
+          help="The widest an image in a comment gets, in pixels. Click an image to see it full size."
+        >
+          <UInputNumber
+            :model-value="imageMaxWidth"
+            :min="IMAGE_MAX_WIDTH.min"
+            :max="IMAGE_MAX_WIDTH.max"
+            :step="IMAGE_MAX_WIDTH.step"
+            @update:model-value="setImageMaxWidth($event ?? IMAGE_MAX_WIDTH.default)"
           />
         </UFormField>
         <UFormField

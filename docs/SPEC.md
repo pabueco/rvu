@@ -134,6 +134,7 @@ The PR header shows the type, scope and number above the title, then PR state, r
 **Right pane: thread detail**
 
 - A bar with the thread's state, its file and line range, and buttons to open it; the diff hunk below it.
+- Images are no wider than a setting allows, 750px by default. Clicking one opens it full screen, where the mouse wheel or a pinch zooms, dragging pans, and a double-click switches between fit and 2×. Links to video files play inline, like uploaded videos.
 - Comments in order, with pushes between them shown as inline markers. A thread opens at its first unread message, otherwise its newest. If that's the first message, it opens at the top, so the diff hunk stays in view. Otherwise a highlight on the message fades away after a couple of seconds.
 - The editor at the bottom with Send now, Send after push, and Resolve.
 

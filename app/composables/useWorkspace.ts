@@ -23,7 +23,7 @@ import { defaultThreadForPr } from '@core/views/navigation'
 import { inboxView, needsYouByPr, prView, runView, waitingView, type ViewDefinition, type ViewGroup } from '@core/views/threadViews'
 import { parseBranchSummary } from '@adapters/git/branchSummary'
 import { localBranchesFromGtState } from '@adapters/graphite/state'
-import { clampSize, CONTENT_TEXT_SIZE, UI_ZOOM } from '~/displaySize'
+import { clampSize, CONTENT_TEXT_SIZE, IMAGE_MAX_WIDTH, UI_ZOOM } from '~/displaySize'
 import { gitBranchSummary, gtState, tauriDb, tauriTransport } from '~/platform/tauri'
 import { pruneCollapsedGroups } from './useCollapsed'
 
@@ -82,6 +82,8 @@ const UI_ZOOM_SETTING = 'uiZoom'
 const uiZoom = shallowRef(UI_ZOOM.default)
 const CONTENT_TEXT_SIZE_SETTING = 'contentTextSize'
 const contentTextSize = shallowRef(CONTENT_TEXT_SIZE.default)
+const IMAGE_MAX_WIDTH_SETTING = 'imageMaxWidth'
+const imageMaxWidth = shallowRef(IMAGE_MAX_WIDTH.default)
 const MENU_BAR_SETTING = 'showInMenuBar'
 const showInMenuBar = shallowRef(true)
 const prLoad = shallowRef<Record<string, 'loading' | 'done' | 'failed'>>({})
@@ -322,6 +324,7 @@ async function start() {
     sidebarHidden.value = await store.getSetting<boolean>(SIDEBAR_HIDDEN_SETTING) ?? false
     uiZoom.value = await store.getSetting<number>(UI_ZOOM_SETTING) ?? UI_ZOOM.default
     contentTextSize.value = await store.getSetting<number>(CONTENT_TEXT_SIZE_SETTING) ?? CONTENT_TEXT_SIZE.default
+    imageMaxWidth.value = await store.getSetting<number>(IMAGE_MAX_WIDTH_SETTING) ?? IMAGE_MAX_WIDTH.default
     showInMenuBar.value = await store.getSetting<boolean>(MENU_BAR_SETTING) ?? true
     await store.pruneClosed(new Date(Date.now() - CLOSED_RETENTION_MS).toISOString())
     publish(await engine.load())
@@ -847,6 +850,11 @@ async function setContentTextSize(size: number) {
   await store.setSetting(CONTENT_TEXT_SIZE_SETTING, contentTextSize.value)
 }
 
+async function setImageMaxWidth(width: number) {
+  imageMaxWidth.value = clampSize(width, IMAGE_MAX_WIDTH)
+  await store.setSetting(IMAGE_MAX_WIDTH_SETTING, imageMaxWidth.value)
+}
+
 async function setShowInMenuBar(show: boolean) {
   showInMenuBar.value = show
   await store.setSetting(MENU_BAR_SETTING, show)
@@ -911,6 +919,8 @@ export function useWorkspace() {
     setUiZoom,
     contentTextSize,
     setContentTextSize,
+    imageMaxWidth,
+    setImageMaxWidth,
     showInMenuBar,
     setShowInMenuBar,
     refreshIfStale,
