@@ -107,6 +107,10 @@ const folderFilters = shallowRef(DEFAULT_FOLDER_FILTERS)
 const selection = shallowRef<Selection>({ kind: 'folder', id: 'inbox' })
 const selectedThreadKey = ref<string | null>(null)
 
+/** Where the viewer was, so a restart opens there again. */
+const LAST_VIEW_SETTING = 'lastView'
+interface LastView { selection: Selection, threadKey: string | null }
+
 let host: GitHubAdapter
 let store: SqliteStore
 let engine: SyncEngine
@@ -309,6 +313,7 @@ async function start() {
     await store.pruneClosed(new Date(Date.now() - CLOSED_RETENTION_MS).toISOString())
     publish(await engine.load())
     repos.value = await store.listRepos()
+    await restoreLastView()
     phase.value = 'ready'
 
     window.addEventListener('focus', () => onFocusChange(true))
@@ -536,6 +541,33 @@ function select(next: Selection) {
   selectedThreadKey.value = null
   autoOpened = null
   if (next.kind === 'pr') void openPr(next.prKey)
+}
+
+async function restoreLastView() {
+  const last = await store.getSetting<LastView>(LAST_VIEW_SETTING)
+  const saved = last?.selection
+  const valid = saved?.kind === 'pr'
+    ? snapshots.value.has(saved.prKey)
+    : saved?.kind === 'folder' && saved.id in DEFAULT_FOLDER_VIEWS
+  if (saved && valid) {
+    const view = threads.value.find(t => t.thread.key === last.threadKey)
+    // A thread with news since stays unread until the viewer opens it themselves.
+    if (view && !view.unread && (saved.kind === 'folder' || view.pr.key === saved.prKey)) {
+      if (saved.kind === 'pr') {
+        void openInPrView(view)
+      }
+      else {
+        selection.value = saved
+        void openThread(view)
+      }
+    }
+    else {
+      select(saved)
+    }
+  }
+  watch([selection, selectedThreadKey], ([next, threadKey]) => {
+    void store.setSetting(LAST_VIEW_SETTING, { selection: next, threadKey } satisfies LastView)
+  })
 }
 
 /** The thread that selecting a PR opened, until the viewer picks one themselves. */
