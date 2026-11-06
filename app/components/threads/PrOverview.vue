@@ -7,7 +7,7 @@ import { openExternal } from '~/platform/tauri'
 
 // What a PR is about, above its conversation: its description, then the links that
 // tools posted as comments, such as its Linear issues or a deployed preview.
-const props = defineProps<{ description: ThreadView | null, threadCount: number }>()
+const props = defineProps<{ description: ThreadView | null }>()
 
 const { selectedThreadKey, openThread, threads, currentPr, currentPrLinks } = useWorkspace()
 const { isCollapsed, toggle } = useCollapsed()
@@ -35,8 +35,6 @@ const menuOf = (link: PrLink) => [[
   { label: 'Show source comment', icon: 'i-lucide-message-square', onSelect: () => showSource(link) },
 ]]
 
-const { hasLinks, hasThreadsHeader, linksCollapsed, threadsCollapsed, toggleLinks, toggleThreads } = usePrParts()
-const linkCount = computed(() => currentPrLinks.value.reduce((total, g) => total + g.links.length, 0))
 
 const collapsed = (group: PrLinkGroup) => isCollapsed(collapseKeys.links(group.sourceId), false)
 </script>
@@ -59,17 +57,7 @@ const collapsed = (group: PrLinkGroup) => isCollapsed(collapseKeys.links(group.s
       <span v-if="preview" class="mt-0.5 block truncate pl-5 text-[13px] text-muted">{{ preview }}</span>
     </button>
 
-    <ThreadsSectionHeader
-      v-if="hasLinks"
-      label="Links"
-      rule
-      class="mt-1.5"
-      :count="linksCollapsed ? linkCount : undefined"
-      :collapsed="linksCollapsed"
-      @toggle="toggleLinks"
-    />
-
-    <template v-for="group in linksCollapsed ? [] : currentPrLinks" :key="group.sourceId">
+    <template v-for="group in currentPrLinks" :key="group.sourceId">
       <template v-if="group.links.length > 1">
         <ThreadsSectionHeader
           :label="group.label"
@@ -91,14 +79,7 @@ const collapsed = (group: PrLinkGroup) => isCollapsed(collapseKeys.links(group.s
       />
     </template>
 
-    <ThreadsSectionHeader
-      v-if="hasThreadsHeader"
-      label="Threads"
-      rule
-      class="mt-1.5"
-      :count="threadsCollapsed ? threadCount : undefined"
-      :collapsed="threadsCollapsed"
-      @toggle="toggleThreads"
-    />
+    <!-- Where the threads start. -->
+    <hr v-if="description || currentPrLinks.length" class="mx-2.5 !my-2 border-default">
   </div>
 </template>

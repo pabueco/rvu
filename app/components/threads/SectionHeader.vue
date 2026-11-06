@@ -6,8 +6,6 @@ defineProps<{
   count?: number
   /** Leave out for a header that can't be collapsed. */
   collapsed?: boolean
-  /** A line after the label, for the list's top-level parts. */
-  rule?: boolean
 }>()
 defineEmits<{ toggle: [] }>()
 </script>
@@ -21,10 +19,9 @@ defineEmits<{ toggle: [] }>()
     :aria-expanded="collapsed === undefined ? undefined : !collapsed"
     @click="collapsed !== undefined && $emit('toggle')"
   >
-    <span class="font-medium" :class="rule ? 'text-dimmed' : 'text-muted'">{{ label }}</span>
+    <span class="font-medium text-muted">{{ label }}</span>
     <span v-if="count !== undefined" class="text-dimmed tabular-nums">{{ count }}</span>
-    <span v-if="rule" class="flex-1 border-t border-default" />
-    <span v-else class="flex-1" />
+    <span class="flex-1" />
     <UIcon
       v-if="collapsed !== undefined"
       name="i-lucide-chevron-right"

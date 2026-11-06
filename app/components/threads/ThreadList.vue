@@ -9,8 +9,6 @@ const {
 } = useWorkspace()
 const { drafts } = useDrafts()
 const { isCollapsed, toggle } = useCollapsed()
-const { threadsCollapsed } = usePrParts()
-const prThreadCount = computed(() => currentGroups.value.reduce((total, g) => g.key === OVERVIEW_GROUP ? total : total + g.threads.length, 0))
 
 const now = ref(Date.now())
 let timer: ReturnType<typeof setInterval>
@@ -95,8 +93,8 @@ const emptyMessage = computed(() => {
 
       <template v-else>
         <template v-for="group in currentGroups" :key="group.key">
-          <ThreadsPrOverview v-if="group.key === OVERVIEW_GROUP" :description="group.threads[0] ?? null" :thread-count="prThreadCount" />
-          <div v-else-if="group.threads.length && !threadsCollapsed" class="space-y-0.5">
+          <ThreadsPrOverview v-if="group.key === OVERVIEW_GROUP" :description="group.threads[0] ?? null" />
+          <div v-else-if="group.threads.length" class="space-y-0.5">
             <ThreadsSectionHeader
               v-if="group.label"
               :label="group.label"

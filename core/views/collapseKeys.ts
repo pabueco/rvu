@@ -13,8 +13,6 @@ export const collapseKeys = {
   /** A state section in a PR's thread list. The same on every PR. */
   threadSection: (section: string) => `threads:${section}`,
   threadGroup: (kind: 'pr' | 'stack', key: string) => `threads:${kind}:${key}`,
-  /** The Links or Threads part of a PR's list, the same on every PR. */
-  prPart: (part: 'links' | 'threads') => `pr-part:${part}`,
   /** A group of links, the same on every PR. */
   links: (sourceId: string) => `links:${sourceId}`,
   checks: (kind: CheckKind) => `checks:${kind}`,
