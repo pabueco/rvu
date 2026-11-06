@@ -1,0 +1,69 @@
+import { describe, expect, it } from 'vitest'
+import { reviewLabel } from './prStatus'
+import { reviewers, type Reviewer } from './reviewers'
+import type { ConvEvent, PullRequest, ReviewRequest } from './types'
+
+const pr = (reviewRequests: ReviewRequest[] = []) =>
+  ({ author: { login: 'Author', kind: 'user' }, reviewRequests, signals: null }) as unknown as PullRequest
+const review = (login: string, reviewState: string, at: string, kind: 'user' | 'bot' = 'user') =>
+  ({ kind: 'review', actor: { login, kind }, reviewState, at }) as ConvEvent
+
+const states = (list: Reviewer[]) => list.map(r => `${r.name}:${r.state}`)
+
+describe('reviewers', () => {
+  it('lists pending requests and everyone who reviewed, blocking first', () => {
+    const { people } = reviewers({
+      pr: pr([{ kind: 'user', login: 'c' }, { kind: 'team', slug: 'o/devs' }]),
+      events: [review('a', 'APPROVED', '1'), review('b', 'CHANGES_REQUESTED', '2')],
+      reviewRequestedAt: { c: 't' },
+      reviewRequestedBy: { c: 'author' },
+    })
+    expect(states(people)).toEqual(['b:changes_requested', 'c:requested', 'o/devs:requested', 'a:approved'])
+    expect(people.find(r => r.name === 'c')).toMatchObject({ kind: 'user', at: 't', requestedBy: 'author' })
+    expect(people.find(r => r.name === 'o/devs')).toMatchObject({ kind: 'team' })
+  })
+
+  it('leaves out the author, whose thread replies are reviews too', () => {
+    expect(reviewers({ pr: pr(), events: [review('author', 'COMMENTED', '1')] }).people).toEqual([])
+  })
+
+  it('keeps a verdict over a later comment, but not over a later verdict', () => {
+    const events = [review('a', 'APPROVED', '1'), review('a', 'COMMENTED', '2'), review('b', 'APPROVED', '1'), review('b', 'CHANGES_REQUESTED', '3')]
+    expect(states(reviewers({ pr: pr(), events }).people)).toEqual(['b:changes_requested', 'a:approved'])
+  })
+
+  it('shows someone asked again as pending', () => {
+    const { people } = reviewers({ pr: pr([{ kind: 'user', login: 'A' }]), events: [review('a', 'APPROVED', '1')] })
+    expect(states(people)).toEqual(['a:requested'])
+  })
+
+  it('sets bots apart, unless they count', () => {
+    const events = [review('coderabbit', 'CHANGES_REQUESTED', '1', 'bot')]
+    expect(reviewers({ pr: pr(), events })).toMatchObject({ people: [], bots: [{ name: 'coderabbit' }] })
+    expect(reviewers({ pr: pr(), events }, ['CodeRabbit'])).toMatchObject({ people: [{ name: 'coderabbit' }], bots: [] })
+  })
+})
+
+describe('reviewLabel', () => {
+  const r = (state: Reviewer['state']): Reviewer => ({ name: state, kind: 'user', state, at: null })
+
+  it('keeps the plain status for a single reviewer', () => {
+    expect(reviewLabel('approved', [r('approved')])).toBe('Approved')
+    expect(reviewLabel('review_requested', [r('requested')])).toBe('Review requested')
+  })
+
+  it('counts approvals among several reviewers', () => {
+    expect(reviewLabel('review_required', [r('approved'), r('requested')])).toBe('1/2 approved')
+    expect(reviewLabel('approved', [r('approved'), r('approved')])).toBe('2/2 approved')
+  })
+
+  it('only counts reviews when verdicts disagree', () => {
+    expect(reviewLabel('changes_requested', [r('approved'), r('changes_requested'), r('requested')])).toBe('2 reviews')
+    expect(reviewLabel('changes_requested', [r('changes_requested'), r('requested')])).toBe('Changes requested')
+  })
+
+  it('counts plain comments when there\'s no status', () => {
+    expect(reviewLabel(null, [r('commented')])).toBe('1 review')
+    expect(reviewLabel(null, [])).toBeNull()
+  })
+})

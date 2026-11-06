@@ -233,7 +233,7 @@ async function save() {
         </UFormField>
         <UFormField
           label="Bots to treat as people"
-          help="Their comments and review summaries count like anyone else’s, so they can put a thread in your inbox. One login per line, as shown on their comments."
+          help="Their comments, review summaries and reviews count like anyone else’s, so they can put a thread in your inbox and count toward a PR’s approvals. One login per line, as shown on their comments."
         >
           <UTextarea
             v-model="bots"

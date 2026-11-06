@@ -419,6 +419,7 @@ const sidebar = computed<SidebarRepo[]>(() => {
     needsYou: key => counts.get(key) ?? 0,
     localBranches: localBranches.value[repo],
     titleParser: titleParser.value,
+    countedBots: countedBots.value,
     stackName: stackNamesEnabled.value
       ? keys => findStackName(keys, savedStackNames.value[repo] ?? [])?.name ?? null
       : undefined,

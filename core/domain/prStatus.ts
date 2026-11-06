@@ -1,3 +1,4 @@
+import { reviewers, type Reviewer } from './reviewers'
 import type { CheckFailure, CheckItem, CheckKind, CheckSummary, PullRequest, PullSnapshot } from './types'
 
 export type PrState = 'draft' | 'open' | 'merged' | 'closed'
@@ -29,6 +30,10 @@ export function prStateChanges(pr: Pick<PullRequest, 'status' | 'isDraft'>, targ
   return changes
 }
 
+const plural = (count: number, one: string) => `${count} ${one}${count === 1 ? '' : 's'}`
+
+type ReviewInput = Pick<PullSnapshot, 'pr' | 'events' | 'reviewRequestedAt' | 'reviewRequestedBy'>
+
 export type ReviewStatus = 'approved' | 'changes_requested' | 'review_required' | 'review_requested'
 
 export const REVIEW_STATUS_LABELS: Record<ReviewStatus, string> = {
@@ -40,32 +45,40 @@ export const REVIEW_STATUS_LABELS: Record<ReviewStatus, string> = {
 
 /**
  * The host's decision if it has one. It only does for repos that require reviews,
- * so otherwise this reads each reviewer's latest verdict. A plain comment isn't a
- * verdict, so it doesn't overturn one.
+ * so otherwise this reads each reviewer's latest verdict. Bots only count if
+ * they're listed as counted.
  */
-export function reviewStatus({ pr, events }: Pick<PullSnapshot, 'pr' | 'events'>): ReviewStatus | null {
-  if (pr.signals?.reviewDecision) return pr.signals.reviewDecision
-
-  const latest = new Map<string, { at: string, state: string }>()
-  for (const event of events) {
-    const login = event.actor?.login
-    const state = event.reviewState
-    if (event.kind !== 'review' || !login || !state || state === 'COMMENTED') continue
-    const prior = latest.get(login)
-    if (!prior || event.at >= prior.at) latest.set(login, { at: event.at, state })
-  }
-  const verdicts = [...latest.values()].map(v => v.state)
-  if (verdicts.includes('CHANGES_REQUESTED')) return 'changes_requested'
-  if (verdicts.includes('APPROVED')) return 'approved'
-  return pr.reviewRequests.length ? 'review_requested' : null
+export function reviewStatus(snapshot: ReviewInput, countedBots: string[] = []): ReviewStatus | null {
+  if (snapshot.pr.signals?.reviewDecision) return snapshot.pr.signals.reviewDecision
+  const { people } = reviewers(snapshot, countedBots)
+  if (people.some(r => r.state === 'changes_requested')) return 'changes_requested'
+  if (people.some(r => r.state === 'approved')) return 'approved'
+  return snapshot.pr.reviewRequests.length ? 'review_requested' : null
 }
 
 /**
  * For a list, where a PR may not be loaded. Without its reviews, an approved PR with
  * reviewers still requested would read as "review requested", so this says nothing.
  */
-export function sidebarReview(snapshot: Pick<PullSnapshot, 'pr' | 'events' | 'detailUpdatedAt'>): ReviewStatus | null {
-  return snapshot.detailUpdatedAt === null && !snapshot.pr.signals ? null : reviewStatus(snapshot)
+export function sidebarReview(snapshot: ReviewInput & Pick<PullSnapshot, 'detailUpdatedAt'>, countedBots: string[] = []): ReviewStatus | null {
+  return snapshot.detailUpdatedAt === null && !snapshot.pr.signals ? null : reviewStatus(snapshot, countedBots)
+}
+
+/**
+ * What the review badge says. With more than one reviewer it counts approvals,
+ * unless verdicts disagree, which only the list of reviewers can explain.
+ */
+export function reviewLabel(status: ReviewStatus | null, people: Reviewer[]): string | null {
+  const reviewed = people.filter(r => r.state !== 'requested').length
+  if (!status) return reviewed ? plural(reviewed, 'review') : null
+  if (people.length < 2) return REVIEW_STATUS_LABELS[status]
+
+  const approved = people.filter(r => r.state === 'approved').length
+  const changes = people.some(r => r.state === 'changes_requested')
+  if (approved && changes) return plural(reviewed, 'review')
+  if (changes) return REVIEW_STATUS_LABELS.changes_requested
+  if (approved) return `${approved}/${people.length} approved`
+  return REVIEW_STATUS_LABELS[status]
 }
 
 export interface ThreadProgress {
@@ -78,8 +91,6 @@ export function threadProgress({ threads }: Pick<PullSnapshot, 'threads'>): Thre
   const code = threads.filter(t => t.kind === 'code')
   return code.length ? { resolved: code.filter(t => t.isResolved).length, total: code.length } : null
 }
-
-const plural = (count: number, one: string) => `${count} ${one}${count === 1 ? '' : 's'}`
 
 export function checksLabel(checks: CheckSummary): string {
   switch (checks.state) {

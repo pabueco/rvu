@@ -1,24 +1,8 @@
 <script setup lang="ts">
 import { shortAgo } from "@core/domain/preview";
-import {
-  PR_STATE_LABELS,
-  prState,
-  REVIEW_STATUS_LABELS,
-  reviewStatus,
-  type ReviewStatus,
-} from "@core/domain/prStatus";
+import { PR_STATE_LABELS, prState } from "@core/domain/prStatus";
 import { PR_STATE_BADGES } from "~/prStateBadges";
 import { shortcutKeys, type ShortcutId } from "~/shortcuts";
-
-type BadgeColor =
-  | "primary"
-  | "secondary"
-  | "success"
-  | "info"
-  | "warning"
-  | "caution"
-  | "error"
-  | "neutral";
 
 const { currentPr, selection, snapshots, titleParser } = useWorkspace();
 const actions = usePrActions();
@@ -31,14 +15,6 @@ onMounted(() => {
   }, 60_000);
 });
 onUnmounted(() => clearInterval(timer));
-
-const REVIEW_BADGES: Record<ReviewStatus, { icon: string; color: BadgeColor }> =
-  {
-    approved: { icon: "i-lucide-check", color: "success" },
-    changes_requested: { icon: "i-lucide-file-diff", color: "caution" },
-    review_required: { icon: "i-lucide-eye", color: "warning" },
-    review_requested: { icon: "i-lucide-eye", color: "neutral" },
-  };
 
 const parsed = computed(() =>
   currentPr.value ? titleParser.value(currentPr.value.title) : null,
@@ -56,21 +32,8 @@ const state = computed(() =>
   currentPr.value ? prState(currentPr.value) : null,
 );
 
-const review = computed(() => {
-  const snapshot = currentPr.value && snapshots.value.get(currentPr.value.key);
-  return snapshot ? reviewStatus(snapshot) : null;
-});
-
-const reviewers = computed(() =>
-  (currentPr.value?.reviewRequests ?? []).map((r) =>
-    r.kind === "user" ? `@${r.login}` : r.slug,
-  ),
-);
-
-const reviewTitle = computed(() =>
-  reviewers.value.length
-    ? `Requested: ${reviewers.value.join(", ")}`
-    : undefined,
+const snapshot = computed(() =>
+  currentPr.value ? (snapshots.value.get(currentPr.value.key) ?? null) : null,
 );
 
 const checks = computed(() => currentPr.value?.signals?.checks ?? null);
@@ -271,14 +234,7 @@ const actionsMenu = computed(() => {
           :label="PR_STATE_LABELS[state]"
         />
         <DetailPrStateButton v-else :state="state" />
-        <AppTooltip v-if="review" :text="reviewTitle">
-          <UBadge
-            size="md"
-            variant="subtle"
-            v-bind="REVIEW_BADGES[review]"
-            :label="REVIEW_STATUS_LABELS[review]"
-          />
-        </AppTooltip>
+        <DetailReviewersBadge v-if="snapshot" :snapshot="snapshot" :now="now" />
         <DetailChecksBadge v-if="checks" :checks="checks" />
         <UBadge
           v-if="conflicting"

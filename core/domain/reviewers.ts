@@ -1,0 +1,81 @@
+import type { PullSnapshot } from './types'
+
+export type ReviewerState = 'changes_requested' | 'requested' | 'approved' | 'commented' | 'dismissed'
+
+export const REVIEWER_STATE_LABELS: Record<ReviewerState, string> = {
+  changes_requested: 'Changes requested',
+  requested: 'Requested',
+  approved: 'Approved',
+  commented: 'Commented',
+  dismissed: 'Dismissed',
+}
+
+export interface Reviewer {
+  /** A login, or a team's "org/team". */
+  name: string
+  kind: 'user' | 'team' | 'bot'
+  state: ReviewerState
+  /** When they last reviewed, or were asked to. */
+  at: string | null
+  requestedBy?: string
+}
+
+export interface Reviewers {
+  /** Everyone whose verdict counts, blocking first. */
+  people: Reviewer[]
+  /** Bots that reviewed but aren't counted like people. */
+  bots: Reviewer[]
+}
+
+const VERDICTS: Record<string, ReviewerState> = {
+  APPROVED: 'approved',
+  CHANGES_REQUESTED: 'changes_requested',
+  COMMENTED: 'commented',
+  DISMISSED: 'dismissed',
+}
+
+const ORDER = Object.keys(REVIEWER_STATE_LABELS) as ReviewerState[]
+
+const lower = (s: string) => s.toLowerCase()
+
+/**
+ * Who was asked to review and who did, like the host's own reviewer list. Each one's
+ * latest verdict wins, but a comment doesn't take back an approval or a change
+ * request. Being asked again makes them pending, whatever they said before. The
+ * author is left out, as replying in a code thread files a review of their own.
+ */
+export function reviewers(
+  { pr, events, reviewRequestedAt, reviewRequestedBy }: Pick<PullSnapshot, 'pr' | 'events' | 'reviewRequestedAt' | 'reviewRequestedBy'>,
+  countedBots: string[] = [],
+): Reviewers {
+  const author = pr.author ? lower(pr.author.login) : null
+  const counted = new Set(countedBots.map(lower))
+  const byName = new Map<string, Reviewer>()
+
+  const sorted = events.filter(e => e.kind === 'review').sort((a, b) => a.at.localeCompare(b.at))
+  for (const event of sorted) {
+    const state = event.reviewState && VERDICTS[event.reviewState]
+    if (!event.actor || !state) continue
+    const key = lower(event.actor.login)
+    if (key === author) continue
+    const prior = byName.get(key)
+    if (state === 'commented' && prior && prior.state !== 'dismissed') continue
+    const kind = event.actor.kind === 'bot' && !counted.has(key) ? 'bot' : 'user'
+    byName.set(key, { name: event.actor.login, kind, state, at: event.at })
+  }
+
+  for (const request of pr.reviewRequests) {
+    const name = request.kind === 'user' ? request.login : request.slug
+    const key = lower(name)
+    byName.set(key, {
+      name: byName.get(key)?.name ?? name,
+      kind: request.kind,
+      state: 'requested',
+      at: reviewRequestedAt?.[key] ?? null,
+      requestedBy: reviewRequestedBy?.[key],
+    })
+  }
+
+  const all = [...byName.values()].sort((a, b) => ORDER.indexOf(a.state) - ORDER.indexOf(b.state))
+  return { people: all.filter(r => r.kind !== 'bot'), bots: all.filter(r => r.kind === 'bot') }
+}
