@@ -6,6 +6,8 @@ defineProps<{
   count?: number
   /** Leave out for a header that can't be collapsed. */
   collapsed?: boolean
+  /** In the primary color, for the section that's the viewer's turn. */
+  highlight?: boolean
 }>()
 defineEmits<{ toggle: [] }>()
 </script>
@@ -19,8 +21,8 @@ defineEmits<{ toggle: [] }>()
     :aria-expanded="collapsed === undefined ? undefined : !collapsed"
     @click="collapsed !== undefined && $emit('toggle')"
   >
-    <span class="font-medium text-muted">{{ label }}</span>
-    <span v-if="count !== undefined" class="text-dimmed tabular-nums">{{ count }}</span>
+    <span class="font-medium" :class="highlight ? 'text-primary' : 'text-muted'">{{ label }}</span>
+    <span v-if="count !== undefined" class="tabular-nums" :class="highlight ? 'text-primary/70' : 'text-dimmed'">{{ count }}</span>
     <span class="flex-1" />
     <UIcon
       v-if="collapsed !== undefined"

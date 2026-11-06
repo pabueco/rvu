@@ -99,6 +99,7 @@ const emptyMessage = computed(() => {
               v-if="group.label"
               :label="group.label"
               :count="group.threads.length"
+              :highlight="group.key === 'needs_you'"
               :collapsed="isCollapsed(groupKey(group.key), group.collapsedByDefault ?? false)"
               @toggle="toggle(groupKey(group.key), group.collapsedByDefault ?? false)"
             />
