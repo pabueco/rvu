@@ -225,6 +225,15 @@ export function deriveState(s: PullSnapshot, thread: ThreadRecord, ctx: StateCon
     }
   }
 
+  // An approval is the reviewer's last word, so once it's answered nobody owes anything.
+  if (thread.kind === 'review_summary' && latest?.reviewState === 'APPROVED' && !isViewer(latest)) {
+    return {
+      state: 'quiet',
+      reason: `@${latest.actor?.login ?? 'someone'} approved and you answered, so nothing more is expected.`,
+      awaitingSince: null,
+    }
+  }
+
   // Needs something said here: a bot's summary doesn't count as a message, so
   // there would be nothing for the viewer's later comment to have answered.
   if (lastMineAt !== null && (spoken.length > 0 || sentReplyAt)) {

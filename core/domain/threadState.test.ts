@@ -324,6 +324,13 @@ describe('reviews as taking a turn', () => {
     expect(state([review(anna, 't1')], { author: me, t: summary })).toBe('needs_you')
   })
 
+  it('someone else\'s approval with text goes quiet once the PR author answers, not waiting', () => {
+    const summary = thread({ kind: 'review_summary' })
+    const result = deriveState(snap([review(anna, 't1'), say(me, 't2', 'thanks', onMain)], me), summary, { viewer })
+    expect(result.state).toBe('quiet')
+    expect(result.reason).toContain('@anna approved')
+  })
+
   it('an approval without text has nothing to answer, even on the viewer\'s PR', () => {
     const summary = thread({ kind: 'review_summary' })
     const approved = say(anna, 't1', '  ', { kind: 'review', reviewState: 'APPROVED' })

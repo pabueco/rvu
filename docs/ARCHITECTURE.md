@@ -70,7 +70,7 @@ What counts as a message was tuned against a real repo, and all of it is checked
 - **Bots** count on code threads, where they review code, but not in the main conversation or review summaries, unless `StatePolicy.countedBots` lists them.
 - **The viewer's own approval** is Quiet, because nobody owes them a reply to it.
 - **Submitting a review** counts as the viewer's turn in the main conversation and in review summaries. A main-thread comment counts as answering a review summary, since GitHub has no reply for those.
-- **Someone else's approval with text** is Needs you on the viewer's PR, as the spec's rule says. This is the likeliest rule to tune.
+- **Someone else's approval with text** is Needs you on the viewer's PR, as the spec's rule says. Once answered it goes Quiet, not Waiting, because an approval is the reviewer's last word. This is the likeliest rule to tune.
 - **An approval without text** is Quiet, because there's nothing to answer. It still gets a thread, so it shows up in the PR.
 - **A dismissed review** is Quiet, whoever wrote it.
 - **A later approval settles an earlier review from the same person**, which goes Quiet. Their standing verdict decides, so asking for changes afterwards, or the approval being dismissed, brings it back. The cost is that an unanswered question in the earlier review stops asking for attention, though it stays visible in the PR. Code threads aren't affected.

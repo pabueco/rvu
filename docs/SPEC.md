@@ -77,7 +77,7 @@ A PR with a pending review request for the user also appears in the inbox as a p
 | Addressed? | Probably fixed, not confirmed | The thread is outdated (code under it changed) and not resolved |
 | Done | Finished for the user, still open on GitHub | The user marked it done, and no newer message has arrived |
 | Resolved | Settled for everyone | GitHub marks it resolved |
-| Quiet | No action expected | The user is neither author, participant nor mentioned, or a review has nothing left to answer: its reviewer approved later, it was dismissed, or it's an approval without text |
+| Quiet | No action expected | The user is neither author, participant nor mentioned, or a review has nothing left to answer: its reviewer approved later, it was dismissed, or it's an approval without text or one already answered |
 
 The user can mark a thread done without resolving it on GitHub. This is stored locally and cleared when a new message arrives. If GitHub resolves the thread, it shows as Resolved, and goes back to Done if it's unresolved with no newer message.
 
