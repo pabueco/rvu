@@ -42,7 +42,7 @@ function detail(r: Reviewer) {
   <UPopover v-if="label" mode="hover" :open-delay="150" :close-delay="150" :content="{ align: 'start' }">
     <UBadge size="md" variant="subtle" v-bind="badge" :label="label" />
     <template #content>
-      <div class="w-72 max-w-full p-1 text-sm">
+      <div class="w-max min-w-72 max-w-[min(28rem,90vw)] p-1 text-sm">
         <p v-if="!list.people.length" class="px-2 py-1 text-muted">
           No reviewers yet.
         </p>
@@ -50,7 +50,7 @@ function detail(r: Reviewer) {
           <li v-for="r in list.people" :key="r.name" class="flex items-center gap-1.5 px-2 py-1">
             <UIcon :name="ROW_ICONS[r.state].name" class="size-4 shrink-0" :class="ROW_ICONS[r.state].class" />
             <span class="min-w-0 flex-1 truncate select-text" :title="name(r)">{{ name(r) }}</span>
-            <span class="shrink-0 text-xs text-muted" :title="r.at ? new Date(r.at).toLocaleString() : undefined">{{ detail(r) }}</span>
+            <span class="ml-4 shrink-0 text-xs text-muted" :title="r.at ? new Date(r.at).toLocaleString() : undefined">{{ detail(r) }}</span>
           </li>
         </ul>
         <template v-if="list.bots.length">
@@ -61,7 +61,7 @@ function detail(r: Reviewer) {
             <li v-for="r in list.bots" :key="r.name" class="flex items-center gap-1.5 px-2 py-1">
               <UIcon :name="ROW_ICONS[r.state].name" class="size-4 shrink-0" :class="ROW_ICONS[r.state].class" />
               <span class="min-w-0 flex-1 truncate select-text">@{{ r.name }}</span>
-              <span class="shrink-0 text-xs text-muted">{{ detail(r) }}</span>
+              <span class="ml-4 shrink-0 text-xs text-muted">{{ detail(r) }}</span>
             </li>
           </ul>
         </template>
