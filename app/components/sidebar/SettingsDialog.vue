@@ -8,7 +8,7 @@ import { openAtLogin } from '~/platform/tauri'
 
 const open = defineModel<boolean>('open', { required: true })
 const {
-  ignoredLogins, setIgnoredLogins, countedBots, setCountedBots, titleFormat, setTitleFormat, prListDensity, setPrListDensity,
+  ignoredLogins, setIgnoredLogins, countedBots, setCountedBots, reviewBots, setReviewBots, titleFormat, setTitleFormat, prListDensity, setPrListDensity,
   replyPlacement, setReplyPlacement, splitPreview, setSplitPreview, showInMenuBar, setShowInMenuBar, snapshots,
   contentTextSize, setContentTextSize, linkRules, setLinkRules,
 } = useWorkspace()
@@ -30,11 +30,13 @@ async function setStartsAtLogin(on: boolean) {
 
 const ignored = ref('')
 const bots = ref('')
+const verdictBots = ref('')
 const format = ref('')
 watch(open, (isOpen) => {
   if (!isOpen) return
   ignored.value = ignoredLogins.value.join('\n')
   bots.value = countedBots.value.join('\n')
+  verdictBots.value = reviewBots.value.join('\n')
   format.value = titleFormat.value
   void openAtLogin.get().then((on) => { startsAtLogin.value = on })
   // It may have been installed or turned on since the app started.
@@ -109,6 +111,7 @@ async function save() {
   if (!compiled.value.ok) return
   await setIgnoredLogins(parseLogins(ignored.value))
   await setCountedBots(parseLogins(bots.value))
+  await setReviewBots(parseLogins(verdictBots.value))
   await setTitleFormat(format.value)
   open.value = false
 }
@@ -233,10 +236,26 @@ async function save() {
         </UFormField>
         <UFormField
           label="Bots to treat as people"
-          help="Their comments, review summaries and reviews count like anyone else’s, so they can put a thread in your inbox and count toward a PR’s approvals. One login per line, as shown on their comments."
+          help="Their comments and review summaries count like anyone else’s, so they can put a thread in your inbox. One login per line, as shown on their comments."
         >
           <UTextarea
             v-model="bots"
+            class="w-full"
+            :rows="2"
+            autoresize
+            :maxrows="10"
+            placeholder="some-review-bot"
+            autocapitalize="off"
+            autocomplete="off"
+            spellcheck="false"
+          />
+        </UFormField>
+        <UFormField
+          label="Bots whose reviews count"
+          help="Their approvals and change requests count toward a PR’s review state like a person’s. Other bot reviews are only listed. One login per line."
+        >
+          <UTextarea
+            v-model="verdictBots"
             class="w-full"
             :rows="2"
             autoresize

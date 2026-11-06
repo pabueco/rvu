@@ -57,6 +57,9 @@ const CLOSED_RETENTION_MS = 30 * 24 * 60 * 60_000
 const ignoredLogins = shallowRef<string[]>([])
 const COUNTED_BOTS_SETTING = 'countedBots'
 const countedBots = shallowRef<string[]>([])
+const REVIEW_BOTS_SETTING = 'reviewBots'
+/** Bots whose reviews count toward a PR's approvals. Apart from `countedBots`, as a bot's comments can be worth reading while its verdict isn't one anyone waits for. */
+const reviewBots = shallowRef<string[]>([])
 const LINK_RULES_SETTING = 'linkRules'
 const linkRules = shallowRef<LinkRule[]>([])
 const TITLE_FORMAT_SETTING = 'prTitleFormat'
@@ -302,6 +305,7 @@ async function start() {
     folderFilters.value = { ...DEFAULT_FOLDER_FILTERS, ...await store.getSetting<Partial<Record<FilterableFolder, RoleFilter>>>(FOLDER_FILTERS_SETTING) }
     ignoredLogins.value = await store.getSetting<string[]>(POLICY_SETTING) ?? []
     countedBots.value = await store.getSetting<string[]>(COUNTED_BOTS_SETTING) ?? []
+    reviewBots.value = await store.getSetting<string[]>(REVIEW_BOTS_SETTING) ?? []
     linkRules.value = await store.getSetting<LinkRule[]>(LINK_RULES_SETTING) ?? []
     titleFormat.value = await store.getSetting<string>(TITLE_FORMAT_SETTING) ?? DEFAULT_TITLE_FORMAT
     prListDensity.value = await store.getSetting<PrListDensity>(DENSITY_SETTING) ?? 'default'
@@ -419,7 +423,7 @@ const sidebar = computed<SidebarRepo[]>(() => {
     needsYou: key => counts.get(key) ?? 0,
     localBranches: localBranches.value[repo],
     titleParser: titleParser.value,
-    countedBots: countedBots.value,
+    reviewBots: reviewBots.value,
     stackName: stackNamesEnabled.value
       ? keys => findStackName(keys, savedStackNames.value[repo] ?? [])?.name ?? null
       : undefined,
@@ -794,6 +798,11 @@ async function setCountedBots(logins: string[]) {
   await store.setSetting(COUNTED_BOTS_SETTING, logins)
 }
 
+async function setReviewBots(logins: string[]) {
+  reviewBots.value = logins
+  await store.setSetting(REVIEW_BOTS_SETTING, logins)
+}
+
 async function setTitleFormat(format: string) {
   titleFormat.value = format
   await store.setSetting(TITLE_FORMAT_SETTING, format)
@@ -864,6 +873,8 @@ export function useWorkspace() {
     ignoredLogins,
     setIgnoredLogins,
     countedBots,
+    reviewBots,
+    setReviewBots,
     setCountedBots,
     linkRules,
     setLinkRules,

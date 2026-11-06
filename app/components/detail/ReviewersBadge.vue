@@ -6,7 +6,7 @@ import type { PullSnapshot } from '@core/domain/types'
 
 const props = defineProps<{ snapshot: PullSnapshot, now: number }>()
 
-const { countedBots } = useWorkspace()
+const { reviewBots } = useWorkspace()
 
 const BADGES = {
   approved: { icon: 'i-lucide-check', color: 'success' },
@@ -24,8 +24,8 @@ const ROW_ICONS: Record<ReviewerState, { name: string, class: string }> = {
   dismissed: { name: 'i-lucide-circle-slash', class: 'text-dimmed' },
 }
 
-const list = computed(() => reviewers(props.snapshot, countedBots.value))
-const status = computed(() => reviewStatus(props.snapshot, countedBots.value))
+const list = computed(() => reviewers(props.snapshot, reviewBots.value))
+const status = computed(() => reviewStatus(props.snapshot, reviewBots.value))
 const label = computed(() => reviewLabel(status.value, list.value.people))
 const badge = computed(() => status.value ? BADGES[status.value] : ONLY_COMMENTS)
 
@@ -65,7 +65,7 @@ function detail(r: Reviewer) {
             </li>
           </ul>
           <p class="px-2 pt-1 pb-1.5 text-xs text-dimmed">
-            To count one, add it under “Bots to treat as people” in Settings.
+            To count one, add it under “Bots whose reviews count” in Settings.
           </p>
         </template>
       </div>

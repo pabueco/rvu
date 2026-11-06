@@ -45,12 +45,12 @@ export const REVIEW_STATUS_LABELS: Record<ReviewStatus, string> = {
 
 /**
  * The host's decision if it has one. It only does for repos that require reviews,
- * so otherwise this reads each reviewer's latest verdict. Bots only count if
- * they're listed as counted.
+ * so otherwise this reads each reviewer's latest verdict. A bot's verdict only
+ * counts if it's one of `reviewBots`.
  */
-export function reviewStatus(snapshot: ReviewInput, countedBots: string[] = []): ReviewStatus | null {
+export function reviewStatus(snapshot: ReviewInput, reviewBots: string[] = []): ReviewStatus | null {
   if (snapshot.pr.signals?.reviewDecision) return snapshot.pr.signals.reviewDecision
-  const { people } = reviewers(snapshot, countedBots)
+  const { people } = reviewers(snapshot, reviewBots)
   if (people.some(r => r.state === 'changes_requested')) return 'changes_requested'
   if (people.some(r => r.state === 'approved')) return 'approved'
   return snapshot.pr.reviewRequests.length ? 'review_requested' : null
@@ -60,8 +60,8 @@ export function reviewStatus(snapshot: ReviewInput, countedBots: string[] = []):
  * For a list, where a PR may not be loaded. Without its reviews, an approved PR with
  * reviewers still requested would read as "review requested", so this says nothing.
  */
-export function sidebarReview(snapshot: ReviewInput & Pick<PullSnapshot, 'detailUpdatedAt'>, countedBots: string[] = []): ReviewStatus | null {
-  return snapshot.detailUpdatedAt === null && !snapshot.pr.signals ? null : reviewStatus(snapshot, countedBots)
+export function sidebarReview(snapshot: ReviewInput & Pick<PullSnapshot, 'detailUpdatedAt'>, reviewBots: string[] = []): ReviewStatus | null {
+  return snapshot.detailUpdatedAt === null && !snapshot.pr.signals ? null : reviewStatus(snapshot, reviewBots)
 }
 
 /**

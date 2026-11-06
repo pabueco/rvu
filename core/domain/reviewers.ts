@@ -46,10 +46,10 @@ const lower = (s: string) => s.toLowerCase()
  */
 export function reviewers(
   { pr, events, reviewRequestedAt, reviewRequestedBy }: Pick<PullSnapshot, 'pr' | 'events' | 'reviewRequestedAt' | 'reviewRequestedBy'>,
-  countedBots: string[] = [],
+  reviewBots: string[] = [],
 ): Reviewers {
   const author = pr.author ? lower(pr.author.login) : null
-  const counted = new Set(countedBots.map(lower))
+  const counted = new Set(reviewBots.map(lower))
   const byName = new Map<string, Reviewer>()
 
   const sorted = events.filter(e => e.kind === 'review').sort((a, b) => a.at.localeCompare(b.at))

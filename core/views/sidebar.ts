@@ -55,7 +55,7 @@ export interface SidebarInput {
   /** A better name than the placeholder, when there is one. */
   stackName?: (prKeys: string[]) => string | null
   /** Bots whose reviews count like a person's. */
-  countedBots?: string[]
+  reviewBots?: string[]
 }
 
 /** The branches that have an open PR, and so aren't listed as local. */
@@ -79,7 +79,7 @@ export function buildSidebarRepo({
   localBranches = [],
   titleParser = defaultTitleParser,
   stackName = () => null,
-  countedBots = [],
+  reviewBots = [],
 }: SidebarInput): SidebarRepo {
   const open = snapshots.filter(s => s.pr.status === 'open')
   const byKey = new Map(open.map(s => [s.pr.key, s]))
@@ -94,7 +94,7 @@ export function buildSidebarRepo({
     title: titleParser(s.pr.title),
     role: roles.get(s.pr.key)!,
     needsYou: needsYou(s.pr.key),
-    review: sidebarReview(s, countedBots),
+    review: sidebarReview(s, reviewBots),
     threads: threadProgress(s),
     branchDepth,
   })
