@@ -8,7 +8,7 @@ export const SIGNALS_SWEEP_INTERVAL_MS = 5 * 60_000
 /** How often to ask who's involved when nothing else prompts it. */
 export const INVOLVED_CHECK_INTERVAL_MS = 5 * 60_000
 const MAX_BACKOFF_MS = 15 * 60_000
-const LOW_BUDGET_RATIO = 0.1
+export const LOW_BUDGET_RATIO = 0.1
 
 export interface DelayInput {
   focused: boolean

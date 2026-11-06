@@ -13,7 +13,7 @@ import { compileRule, linkSourceEvents, linkSources, resolvePrLinks, type LinkRu
 import { deriveThreadViews, emptyLocalState, MARKED_UNREAD, messageToOpenAt, type LocalState, type ThreadView } from '@core/domain/threadView'
 import type { LocalBranch, PullRequest, PullSnapshot, Viewer } from '@core/domain/types'
 import { SyncEngine } from '@core/sync/engine'
-import { HostError } from '@core/sync/interfaces'
+import { HostError, type RateBudget } from '@core/sync/interfaces'
 import { nextDelayMs } from '@core/sync/schedule'
 import { DEFAULT_TITLE_FORMAT, titleParserFor } from '@core/domain/prTitle'
 import { findStackName, type SavedStackName } from '@core/domain/stackNames'
@@ -37,9 +37,11 @@ export interface RepoSyncState {
   lastSyncedAt: number | null
   error: string | null
   offline: boolean
+  /** When the next poll is due. */
+  nextSyncAt: number | null
 }
 
-const idleState = (): RepoSyncState => ({ syncing: false, pending: 0, lastSyncedAt: null, error: null, offline: false })
+const idleState = (): RepoSyncState => ({ syncing: false, pending: 0, lastSyncedAt: null, error: null, offline: false, nextSyncAt: null })
 
 // A desktop app has one workspace, so a single shared instance is the simple choice.
 const phase = ref<'loading' | 'ready' | 'auth_failed' | 'failed'>('loading')
@@ -48,6 +50,8 @@ const viewer = shallowRef<Viewer | null>(null)
 const repos = ref<string[]>([])
 const snapshots = shallowRef(new Map<string, PullSnapshot>())
 const syncStates = ref<Record<string, RepoSyncState>>({})
+/** GitHub's rate limits by resource, as of the last sync. */
+const rateBudgets = shallowRef<Record<string, RateBudget>>({})
 const local = shallowRef<LocalState>(emptyLocalState())
 const localBranches = shallowRef<Record<string, LocalBranch[]>>({})
 const branchesCheckedAt = new Map<string, number>()
@@ -72,6 +76,8 @@ export type ReplyPlacement = 'bottom' | 'right'
 const replyPlacement = shallowRef<ReplyPlacement>('bottom')
 const SPLIT_PREVIEW_SETTING = 'splitPreview'
 const splitPreview = shallowRef(false)
+const SIDEBAR_HIDDEN_SETTING = 'sidebarHidden'
+const sidebarHidden = shallowRef(false)
 const UI_ZOOM_SETTING = 'uiZoom'
 const uiZoom = shallowRef(UI_ZOOM.default)
 const CONTENT_TEXT_SIZE_SETTING = 'contentTextSize'
@@ -145,6 +151,7 @@ function schedule(repo: string, error: unknown = null) {
     now: Date.now(),
   })
   timers.set(repo, setTimeout(() => void syncRepo(repo), delay))
+  stateOf(repo).nextSyncAt = Date.now() + delay
 }
 
 /** Optional, and only for a repo with a checkout set up for Graphite. */
@@ -209,6 +216,7 @@ async function syncRepo(repo: string, force = false) {
   }
   finally {
     state.syncing = false
+    rateBudgets.value = host.allBudgets()
   }
   schedule(repo, error)
 }
@@ -311,6 +319,7 @@ async function start() {
     prListDensity.value = await store.getSetting<PrListDensity>(DENSITY_SETTING) ?? 'default'
     replyPlacement.value = await store.getSetting<ReplyPlacement>(REPLY_PLACEMENT_SETTING) ?? 'bottom'
     splitPreview.value = await store.getSetting<boolean>(SPLIT_PREVIEW_SETTING) ?? false
+    sidebarHidden.value = await store.getSetting<boolean>(SIDEBAR_HIDDEN_SETTING) ?? false
     uiZoom.value = await store.getSetting<number>(UI_ZOOM_SETTING) ?? UI_ZOOM.default
     contentTextSize.value = await store.getSetting<number>(CONTENT_TEXT_SIZE_SETTING) ?? CONTENT_TEXT_SIZE.default
     showInMenuBar.value = await store.getSetting<boolean>(MENU_BAR_SETTING) ?? true
@@ -823,6 +832,11 @@ async function setSplitPreview(split: boolean) {
   await store.setSetting(SPLIT_PREVIEW_SETTING, split)
 }
 
+async function setSidebarHidden(hidden: boolean) {
+  sidebarHidden.value = hidden
+  await store.setSetting(SIDEBAR_HIDDEN_SETTING, hidden)
+}
+
 async function setUiZoom(percent: number) {
   uiZoom.value = clampSize(percent, UI_ZOOM)
   await store.setSetting(UI_ZOOM_SETTING, uiZoom.value)
@@ -846,6 +860,7 @@ export function useWorkspace() {
     repos,
     snapshots,
     syncStates,
+    rateBudgets,
     selection,
     selectedThreadKey,
     selectedThread,
@@ -890,6 +905,8 @@ export function useWorkspace() {
     setReplyPlacement,
     splitPreview,
     setSplitPreview,
+    sidebarHidden,
+    setSidebarHidden,
     uiZoom,
     setUiZoom,
     contentTextSize,

@@ -1,14 +1,18 @@
 <script setup lang="ts">
 import { findShortcut, type EditorShortcutId, type ShortcutId } from '~/shortcuts'
 
+type Id = ShortcutId | EditorShortcutId
+
 const props = defineProps<{
   /** Defaults to the shortcut's label. No text and no shortcut shows nothing. */
   text?: string
-  shortcut?: ShortcutId | EditorShortcutId
+  /** Several are listed under the text, one per line. */
+  shortcut?: Id | Id[]
   side?: 'top' | 'right' | 'bottom' | 'left'
 }>()
 
-const entry = computed(() => props.shortcut ? findShortcut(props.shortcut) : null)
+const entry = computed(() => typeof props.shortcut === 'string' ? findShortcut(props.shortcut) : null)
+const list = computed(() => Array.isArray(props.shortcut) ? props.shortcut.map(findShortcut) : [])
 const label = computed(() => props.text ?? entry.value?.label)
 </script>
 
@@ -17,8 +21,17 @@ const label = computed(() => props.text ?? entry.value?.label)
   <UTooltip :disabled="!label" :content="side ? { side } : undefined" ignore-non-keyboard-focus>
     <slot />
     <template #content>
-      <span>{{ label }}</span>
-      <ShortcutKeys v-if="entry" :keys="entry.keys" size="sm" class="ms-1 shrink-0" />
+      <div v-if="list.length" class="space-y-1">
+        <p>{{ label }}</p>
+        <p v-for="item in list" :key="item.label" class="flex items-center justify-between gap-3">
+          <span class="text-muted">{{ item.label }}</span>
+          <ShortcutKeys :keys="item.keys" size="sm" class="shrink-0" />
+        </p>
+      </div>
+      <template v-else>
+        <span>{{ label }}</span>
+        <ShortcutKeys v-if="entry" :keys="entry.keys" size="sm" class="ms-1 shrink-0" />
+      </template>
     </template>
   </UTooltip>
 </template>

@@ -21,13 +21,20 @@ const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
   ['day', 86_400],
   ['hour', 3_600],
   ['minute', 60],
+  ['second', 1],
 ]
 
-/** "3h", "2d", "just now". Compact, for narrow cards. */
-export function shortAgo(iso: string, now: number): string {
-  const seconds = Math.max(0, (now - new Date(iso).getTime()) / 1000)
+/** "40s", "3h", "2d". Compact, for narrow places. */
+export function shortDuration(ms: number): string {
+  const seconds = Math.max(0, ms / 1000)
   for (const [unit, size] of UNITS) {
     if (seconds >= size) return `${Math.floor(seconds / size)}${unit === 'month' ? 'mo' : unit[0]}`
   }
-  return 'now'
+  return '0s'
+}
+
+/** "3h", "2d", "now". Compact, for narrow cards. */
+export function shortAgo(iso: string, now: number): string {
+  const ms = now - new Date(iso).getTime()
+  return ms < 60_000 ? 'now' : shortDuration(ms)
 }

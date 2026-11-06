@@ -1,7 +1,5 @@
 <script setup lang="ts">
-import { listen } from '@tauri-apps/api/event'
-
-const { sidebar, repos, selection, select, folderCounts, reload } = useWorkspace()
+const { sidebar, repos, selection, select, folderCounts, setSidebarHidden } = useWorkspace()
 const { drafts } = useDrafts()
 const counts = computed(() => ({
   ...folderCounts.value,
@@ -14,17 +12,7 @@ const folders = [
   { id: 'drafts', label: 'Drafts', icon: 'i-lucide-file-pen-line', shortcut: 'goDrafts' },
 ] as const
 
-const { settingsOpen, helpOpen, shortcutsOpen } = useAppDialogs()
-const addRepoOpen = ref(false)
-
-let stopListening: (() => void)[] = []
-onMounted(async () => {
-  stopListening = await Promise.all([
-    listen('menu-add-repo', () => { addRepoOpen.value = true }),
-    listen('menu-reload', () => void reload()),
-  ])
-})
-onUnmounted(() => stopListening.forEach(stop => stop()))
+const { settingsOpen, helpOpen, addRepoOpen } = useAppDialogs()
 
 const isCurrent = (id: string) => selection.value.kind === 'folder' && selection.value.id === id
 </script>
@@ -57,11 +45,23 @@ const isCurrent = (id: string) => selection.value.kind === 'folder' && selection
       <SidebarRepoSection v-for="section in sidebar" :key="section.repo" :section="section" />
     </div>
 
-    <div class="p-2 space-y-1.5 border-t border-default">
-      <div class="flex items-center gap-1">
-        <div class="flex-1 min-w-0">
-          <SidebarSyncStatus />
-        </div>
+    <!-- Wraps only when it must. Reversed, so the buttons go on top and the status stays at the bottom. -->
+    <div class="p-2 flex flex-wrap-reverse items-center gap-1 border-t border-default">
+      <div class="flex-1 basis-32 min-w-0">
+        <SidebarSyncStatus />
+      </div>
+      <div class="ms-auto flex items-center">
+        <AppTooltip shortcut="toggleSidebar">
+          <UButton
+            icon="i-lucide-panel-left-close"
+            size="xs"
+            variant="ghost"
+            color="neutral"
+            aria-label="Hide the sidebar"
+            @click="setSidebarHidden(true)"
+          />
+        </AppTooltip>
+        <SidebarDisplaySize />
         <AppTooltip text="Help">
           <UButton
             icon="i-lucide-circle-help"
@@ -83,10 +83,6 @@ const isCurrent = (id: string) => selection.value.kind === 'folder' && selection
           />
         </AppTooltip>
       </div>
-      <SidebarSettingsDialog v-model:open="settingsOpen" />
-      <SidebarHelpDialog v-model:open="helpOpen" />
-      <ShortcutsDialog v-model:open="shortcutsOpen" />
-      <SidebarAddRepoDialog v-model:open="addRepoOpen" />
     </div>
   </nav>
 </template>

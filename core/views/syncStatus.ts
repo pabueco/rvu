@@ -1,3 +1,6 @@
+import { shortDuration } from '../domain/preview'
+import { LOW_BUDGET_RATIO } from '../sync/schedule'
+
 export interface SyncStatusInput {
   syncing: boolean
   pending: number
@@ -20,4 +23,62 @@ export function syncStatusText(states: SyncStatusInput[], reloading: boolean, no
   if (!last) return null
   const seconds = Math.max(0, Math.round((now - last) / 1000))
   return seconds < 60 ? 'Up to date' : `Updated ${Math.round(seconds / 60)} min ago`
+}
+
+export interface RateBudgetInput {
+  remaining: number
+  limit: number
+  resetAt: number
+}
+
+export interface RateLimitRow {
+  label: string
+  used: number
+  limit: number
+  /** Share used, from 0 to 1. */
+  ratio: number
+  /** Low enough that syncing slows down. */
+  low: boolean
+  resetsIn: string
+}
+
+const RESOURCE_LABELS: Record<string, string> = { graphql: 'GraphQL', core: 'REST', search: 'Search' }
+
+/** GitHub's rate limits by resource, the most used first. */
+export function rateLimitRows(budgets: Record<string, RateBudgetInput>, now: number): RateLimitRow[] {
+  return Object.entries(budgets)
+    .map(([resource, { remaining, limit, resetAt }]) => ({
+      label: RESOURCE_LABELS[resource] ?? resource,
+      used: limit - remaining,
+      limit,
+      ratio: (limit - remaining) / limit,
+      low: remaining < limit * LOW_BUDGET_RATIO,
+      resetsIn: shortDuration(resetAt - now),
+    }))
+    .sort((a, b) => b.ratio - a.ratio)
+}
+
+export interface RepoSyncRow {
+  repo: string
+  openPrs: number
+  /** "2m ago", or "never". */
+  synced: string
+  /** "in 40s", or null while a sync runs or before one is planned. */
+  next: string | null
+  error: string | null
+}
+
+export function repoSyncRow(
+  repo: string,
+  state: SyncStatusInput & { nextSyncAt: number | null },
+  openPrs: number,
+  now: number,
+): RepoSyncRow {
+  return {
+    repo,
+    openPrs,
+    synced: state.lastSyncedAt === null ? 'never' : `${shortDuration(now - state.lastSyncedAt)} ago`,
+    next: state.syncing || state.nextSyncAt === null ? null : `in ${shortDuration(state.nextSyncAt - now)}`,
+    error: state.error,
+  }
 }

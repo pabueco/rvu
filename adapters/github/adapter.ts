@@ -89,6 +89,11 @@ export class GitHubAdapter implements HostAdapter {
     return lowest
   }
 
+  /** Every budget seen, by GitHub's name for its resource, such as `graphql` or `core`. */
+  allBudgets(): Record<string, RateBudget> {
+    return Object.fromEntries(this.budgets.entries())
+  }
+
   private async send(req: Parameters<Transport['request']>[0]): Promise<TransportResponse> {
     let res: TransportResponse
     try {

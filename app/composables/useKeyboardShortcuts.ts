@@ -8,7 +8,7 @@ import { SHORTCUTS, type ShortcutId } from '~/shortcuts'
 export function useShortcutActions(): Record<ShortcutId, () => void> {
   const {
     selectedThread, currentPr, threads, setResolved, markDone, clearOverride, select, openThread, reload,
-    replyPlacement, setReplyPlacement, splitPreview, setSplitPreview, filterableFolder, setFolderFilter,
+    replyPlacement, setReplyPlacement, splitPreview, setSplitPreview, sidebarHidden, setSidebarHidden, filterableFolder, setFolderFilter,
     uiZoom, setUiZoom, contentTextSize, setContentTextSize,
   } = useWorkspace()
   const navigation = useThreadNavigation()
@@ -83,6 +83,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     showShortcuts: () => { shortcutsOpen.value = true },
     openSettings: () => { settingsOpen.value = true },
     reload: () => void reload(),
+    toggleSidebar: () => void setSidebarHidden(!sidebarHidden.value),
     zoomIn: () => void setUiZoom(uiZoom.value + UI_ZOOM.step),
     zoomOut: () => void setUiZoom(uiZoom.value - UI_ZOOM.step),
     zoomReset: () => void setUiZoom(UI_ZOOM.default),

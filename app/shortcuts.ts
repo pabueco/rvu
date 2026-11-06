@@ -7,7 +7,7 @@ export type ShortcutId =
   | 'reply' | 'reviewComment' | 'reviewApprove' | 'reviewRequestChanges' | 'resolve' | 'markDone' | 'toggleReplyPlacement' | 'toggleSplitPreview'
   | 'openPr' | 'openThread' | 'openOnGitHub' | 'openInEditor'
   | 'copyBranch' | 'copyCheckout' | 'copyPrLink' | 'copyGitHubLink' | 'copyTitle'
-  | 'commandBar' | 'showShortcuts' | 'openSettings' | 'reload'
+  | 'commandBar' | 'showShortcuts' | 'openSettings' | 'reload' | 'toggleSidebar'
   | 'zoomIn' | 'zoomOut' | 'zoomReset' | 'contentTextLarger' | 'contentTextSmaller'
 
 export type ShortcutKeys = string | string[]
@@ -64,6 +64,7 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'showShortcuts', keys: '?', label: 'Show keyboard shortcuts', group: 'App' },
   { id: 'openSettings', keys: 'Mod+,', label: 'Open settings', group: 'App' },
   { id: 'reload', keys: 'Mod+R', label: 'Reload', group: 'App' },
+  { id: 'toggleSidebar', keys: 'Mod+B', label: 'Show or hide the sidebar', group: 'App' },
   // The aliases cover what these keys type elsewhere. Unshifted, a German keyboard has
   // `+`. With Shift, a US keyboard types `+` and `_`, and a German one `*` and `_`.
   { id: 'zoomIn', keys: 'Mod+=', aliases: ['Mod++'], label: 'Zoom in', group: 'App' },
@@ -75,7 +76,7 @@ export const SHORTCUTS: Shortcut[] = [
 
 /** What the command bar offers at any time. Keys like `j` only make sense as keys. */
 export const APP_COMMANDS: ShortcutId[] = [
-  'goInbox', 'goWaiting', 'goDrafts', 'toggleReplyPlacement', 'toggleSplitPreview', 'reload', 'openSettings', 'showShortcuts',
+  'goInbox', 'goWaiting', 'goDrafts', 'toggleReplyPlacement', 'toggleSplitPreview', 'toggleSidebar', 'reload', 'openSettings', 'showShortcuts',
   'zoomIn', 'zoomOut', 'zoomReset', 'contentTextLarger', 'contentTextSmaller',
 ]
 

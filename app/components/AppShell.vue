@@ -1,8 +1,21 @@
 <script setup lang="ts">
+import { listen } from '@tauri-apps/api/event'
+
 useKeyboardShortcuts()
 useDisplaySize()
 
-const { selection, currentPr } = useWorkspace()
+const { selection, currentPr, reload, sidebarHidden, setSidebarHidden } = useWorkspace()
+// Up here rather than in the sidebar, so they work while it's hidden.
+const { settingsOpen, helpOpen, shortcutsOpen, addRepoOpen } = useAppDialogs()
+
+let stopListening: (() => void)[] = []
+onMounted(async () => {
+  stopListening = await Promise.all([
+    listen('menu-add-repo', () => { addRepoOpen.value = true }),
+    listen('menu-reload', () => void reload()),
+  ])
+})
+onUnmounted(() => stopListening.forEach(stop => stop()))
 
 const handle = 'before:transition-colors hover:before:bg-primary/40 active:before:bg-primary/60'
 // The theme sizes panels to the viewport, which is too tall below the PR's header.
@@ -25,6 +38,7 @@ const headerSpansLanes = computed(() => selection.value.kind === 'pr' && current
       unit="px"
     >
       <UDashboardPanel
+        v-if="!sidebarHidden"
         id="folders"
         resizable
         :default-size="300"
@@ -34,6 +48,17 @@ const headerSpansLanes = computed(() => selection.value.kind === 'pr' && current
       >
         <SidebarAppSidebar />
       </UDashboardPanel>
+      <AppTooltip v-else shortcut="toggleSidebar" side="right">
+        <UButton
+          icon="i-lucide-panel-left-open"
+          size="xs"
+          variant="ghost"
+          color="neutral"
+          class="absolute bottom-2 left-2 z-10"
+          aria-label="Show the sidebar"
+          @click="setSidebarHidden(false)"
+        />
+      </AppTooltip>
       <div class="min-w-0 min-h-0 flex flex-col" :class="lanesBasis">
         <DetailPrHeader v-if="headerSpansLanes" />
         <div class="flex-1 min-h-0 flex">
@@ -55,5 +80,9 @@ const headerSpansLanes = computed(() => selection.value.kind === 'pr' && current
     </UDashboardGroup>
     <CommandBar />
     <DetailAddLinkDialog />
+    <SidebarSettingsDialog v-model:open="settingsOpen" />
+    <SidebarHelpDialog v-model:open="helpOpen" />
+    <ShortcutsDialog v-model:open="shortcutsOpen" />
+    <SidebarAddRepoDialog v-model:open="addRepoOpen" />
   </div>
 </template>
