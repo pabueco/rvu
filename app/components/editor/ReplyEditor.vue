@@ -105,6 +105,20 @@ watch(text, () => {
 onBeforeUnmount(() => clearTimeout(renderTimer))
 
 const previewPane = ref<HTMLElement | null>(null)
+
+/** The editor's last height while it was showing, which the preview alone takes over. */
+const writerPane = ref<HTMLElement | null>(null)
+const writerHeight = ref(0)
+const writerSize = new ResizeObserver(([entry]) => {
+  // Hidden for the preview, it measures nothing, and the last height should stay.
+  const height = entry?.borderBoxSize[0]?.blockSize ?? 0
+  if (height) writerHeight.value = height
+})
+watch(writerPane, (pane, previous) => {
+  if (previous) writerSize.unobserve(previous)
+  if (pane) writerSize.observe(pane)
+})
+onUnmounted(() => writerSize.disconnect())
 let writerPosition = 0
 
 /** Keeps the preview on the part being written. Only until the next edit if scrolled by hand. */
@@ -209,19 +223,23 @@ defineExpose({
     <!-- With something to choose on the left, such as comment or review, the modes move right. -->
     <div class="flex flex-wrap items-center gap-1">
       <slot name="intent" />
-      <div class="flex items-center gap-1" :class="{ 'ms-auto': $slots.intent }" role="tablist" aria-label="Editor mode">
-        <UButton
-          label="Write"
-          size="xs"
-          role="tab"
-          :aria-selected="mode === 'write'"
-          :variant="mode === 'write' ? 'soft' : 'ghost'"
-          color="neutral"
-          @click="chooseMode('write')"
-        />
+      <div class="flex items-center gap-0.5" :class="{ 'ms-auto': $slots.intent }" role="tablist" aria-label="Editor mode">
+        <AppTooltip text="Write">
+          <UButton
+            icon="i-lucide-pencil"
+            aria-label="Write"
+            size="xs"
+            role="tab"
+            :aria-selected="mode === 'write'"
+            :variant="mode === 'write' ? 'soft' : 'ghost'"
+            color="neutral"
+            @click="chooseMode('write')"
+          />
+        </AppTooltip>
         <AppTooltip shortcut="toggleSplitPreview" text="Show the preview next to the editor">
           <UButton
-            label="Split"
+            icon="i-lucide-columns-2"
+            aria-label="Split"
             size="xs"
             role="tab"
             :aria-selected="mode === 'split'"
@@ -230,15 +248,18 @@ defineExpose({
             @click="chooseMode('split')"
           />
         </AppTooltip>
-        <UButton
-          label="Preview"
-          size="xs"
-          role="tab"
-          :aria-selected="mode === 'preview'"
-          :variant="mode === 'preview' ? 'soft' : 'ghost'"
-          color="neutral"
-          @click="mode = 'preview'"
-        />
+        <AppTooltip text="Preview">
+          <UButton
+            icon="i-lucide-eye"
+            aria-label="Preview"
+            size="xs"
+            role="tab"
+            :aria-selected="mode === 'preview'"
+            :variant="mode === 'preview' ? 'soft' : 'ghost'"
+            color="neutral"
+            @click="mode = 'preview'"
+          />
+        </AppTooltip>
       </div>
       <span v-if="!$slots.intent" class="flex-1" />
       <AppTooltip v-if="suggestion" text="Insert a suggestion block with these lines">
@@ -256,7 +277,7 @@ defineExpose({
 
     <div class="gap-2" :class="[sideBySide ? 'grid grid-cols-2' : 'flex flex-col', { 'flex-1 min-h-0': fill }]">
       <!-- Kept mounted, so the cursor and undo history survive a look at the preview. -->
-      <div v-show="mode !== 'preview'" class="min-w-0" :class="{ 'flex-1 basis-0 min-h-0': fill }">
+      <div v-show="mode !== 'preview'" ref="writerPane" class="min-w-0" :class="{ 'flex-1 basis-0 min-h-0': fill }">
         <EditorMarkdownEditor
           ref="editor"
           v-model="text"
@@ -271,25 +292,35 @@ defineExpose({
         />
       </div>
 
+      <!--
+        Below the thread, the editor alone sets the height, and the preview scrolls within
+        it, so switching modes doesn't make the reply section jump.
+      -->
       <div
         v-show="mode !== 'write'"
-        ref="previewPane"
-        class="min-w-0 overflow-y-auto rounded-md border border-default p-2.5"
-        :class="fill ? 'flex-1 basis-0 min-h-0' : 'max-h-80 min-h-[90px]'"
-        aria-label="Preview"
-        @load.capture="followWriter"
+        class="min-w-0"
+        :class="fill ? 'flex-1 basis-0 min-h-0 flex flex-col' : 'relative'"
+        :style="!fill && mode === 'preview' && writerHeight ? { height: `${writerHeight}px` } : undefined"
       >
-        <!-- Split keeps the last render up, so the text doesn't flicker on each pause. -->
-        <p v-if="previewLoading && (mode === 'preview' || !preview?.html)" class="text-xs text-muted">
-          Rendering…
-        </p>
-        <p v-else-if="previewError" class="text-xs text-error" role="alert">
-          {{ previewError }}
-        </p>
-        <p v-else-if="!preview?.html" class="text-xs text-muted">
-          Nothing to preview.
-        </p>
-        <MarkdownBody v-else :html="preview.html" />
+        <div
+          ref="previewPane"
+          class="overflow-y-auto rounded-md border border-default p-2.5"
+          :class="fill ? 'flex-1 min-h-0' : 'absolute inset-0'"
+          aria-label="Preview"
+          @load.capture="followWriter"
+        >
+          <!-- Split keeps the last render up, so the text doesn't flicker on each pause. -->
+          <p v-if="previewLoading && (mode === 'preview' || !preview?.html)" class="text-xs text-muted">
+            Rendering…
+          </p>
+          <p v-else-if="previewError" class="text-xs text-error" role="alert">
+            {{ previewError }}
+          </p>
+          <p v-else-if="!preview?.html" class="text-xs text-muted">
+            Nothing to preview.
+          </p>
+          <MarkdownBody v-else :html="preview.html" />
+        </div>
       </div>
     </div>
 
