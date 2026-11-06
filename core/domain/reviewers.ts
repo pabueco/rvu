@@ -1,4 +1,4 @@
-import type { PullSnapshot } from './types'
+import type { PullSnapshot, ReviewRequest } from './types'
 
 export type ReviewerState = 'changes_requested' | 'requested' | 'approved' | 'commented' | 'dismissed'
 
@@ -39,6 +39,31 @@ const ORDER = Object.keys(REVIEWER_STATE_LABELS) as ReviewerState[]
 const lower = (s: string) => s.toLowerCase()
 
 /**
+ * The review requests still open. Submitting a review answers that person's request,
+ * but right after, the host can still list it for a while. So a request older than
+ * the person's latest review is already answered, while asking again is newer than it.
+ * Without a time for the request, it counts as open.
+ */
+export function openReviewRequests(
+  { pr, events, reviewRequestedAt }: Pick<PullSnapshot, 'pr' | 'events' | 'reviewRequestedAt'>,
+): ReviewRequest[] {
+  const reviewedAt = new Map<string, string>()
+  for (const event of events) {
+    if (event.kind !== 'review' || !event.actor || !(event.reviewState && VERDICTS[event.reviewState])) continue
+    const key = lower(event.actor.login)
+    const prior = reviewedAt.get(key)
+    if (!prior || event.at > prior) reviewedAt.set(key, event.at)
+  }
+  return pr.reviewRequests.filter((request) => {
+    if (request.kind !== 'user') return true
+    const key = lower(request.login)
+    const asked = reviewRequestedAt?.[key]
+    const reviewed = reviewedAt.get(key)
+    return !asked || !reviewed || asked > reviewed
+  })
+}
+
+/**
  * Who was asked to review and who did, like the host's own reviewer list. Each one's
  * latest verdict wins, but a comment doesn't take back an approval or a change
  * request. Being asked again makes them pending, whatever they said before. The
@@ -64,7 +89,7 @@ export function reviewers(
     byName.set(key, { name: event.actor.login, kind, state, at: event.at })
   }
 
-  for (const request of pr.reviewRequests) {
+  for (const request of openReviewRequests({ pr, events, reviewRequestedAt })) {
     const name = request.kind === 'user' ? request.login : request.slug
     const key = lower(name)
     byName.set(key, {

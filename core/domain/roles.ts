@@ -1,4 +1,5 @@
 import { mentionsLogin } from './mentions'
+import { openReviewRequests } from './reviewers'
 import type { PullRequest, PullSnapshot, Viewer } from './types'
 
 export type PrRole = 'mine' | 'reviewing' | 'involved' | 'other'
@@ -17,8 +18,8 @@ const same = (a: string | undefined, b: string) => a?.toLowerCase() === b.toLowe
 
 export const isAuthor = (pr: Pick<PullRequest, 'author'>, viewer: Pick<Viewer, 'login'>) => same(pr.author?.login, viewer.login)
 
-export function isDirectlyRequested(s: PullSnapshot, viewer: Viewer): boolean {
-  return s.pr.reviewRequests.some(r => r.kind === 'user' && same(r.login, viewer.login))
+export function isDirectlyRequested(s: Pick<PullSnapshot, 'pr' | 'events' | 'reviewRequestedAt'>, viewer: Viewer): boolean {
+  return openReviewRequests(s).some(r => r.kind === 'user' && same(r.login, viewer.login))
 }
 
 export function isRequestedViaTeam(s: Pick<PullSnapshot, 'pr'>, viewer: Viewer): boolean {

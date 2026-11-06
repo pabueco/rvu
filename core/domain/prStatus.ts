@@ -1,4 +1,4 @@
-import { reviewers, type Reviewer } from './reviewers'
+import { openReviewRequests, reviewers, type Reviewer } from './reviewers'
 import type { CheckFailure, CheckItem, CheckKind, CheckSummary, PullRequest, PullSnapshot } from './types'
 
 export type PrState = 'draft' | 'open' | 'merged' | 'closed'
@@ -53,7 +53,7 @@ export function reviewStatus(snapshot: ReviewInput, reviewBots: string[] = []): 
   const { people } = reviewers(snapshot, reviewBots)
   if (people.some(r => r.state === 'changes_requested')) return 'changes_requested'
   if (people.some(r => r.state === 'approved')) return 'approved'
-  return snapshot.pr.reviewRequests.length ? 'review_requested' : null
+  return openReviewRequests(snapshot).length ? 'review_requested' : null
 }
 
 /**

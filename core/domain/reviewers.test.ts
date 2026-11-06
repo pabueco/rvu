@@ -35,6 +35,13 @@ describe('reviewers', () => {
   it('shows someone asked again as pending', () => {
     const { people } = reviewers({ pr: pr([{ kind: 'user', login: 'A' }]), events: [review('a', 'APPROVED', '1')] })
     expect(states(people)).toEqual(['a:requested'])
+    const again = reviewers({ pr: pr([{ kind: 'user', login: 'A' }]), events: [review('a', 'APPROVED', '1')], reviewRequestedAt: { a: '2' } })
+    expect(states(again.people)).toEqual(['a:requested'])
+  })
+
+  it('takes a request older than the review as answered, though the host still lists it', () => {
+    const { people } = reviewers({ pr: pr([{ kind: 'user', login: 'A' }]), events: [review('a', 'APPROVED', '2')], reviewRequestedAt: { a: '1' } })
+    expect(states(people)).toEqual(['a:approved'])
   })
 
   it('sets bots apart, unless they count', () => {

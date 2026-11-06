@@ -18,13 +18,14 @@ const failing: CheckSummary = { state: 'failure', total: 1, passed: 0, failed: 1
 interface Case {
   author?: string
   requests?: ReviewRequest[]
+  requestedAt?: Record<string, string>
   events?: ConvEvent[]
   signals?: Partial<PrSignals> | null
   isDraft?: boolean
   loaded?: boolean
 }
 
-function snapshot({ author = 'me', requests = [], events = [], signals = {}, isDraft = false, loaded = true }: Case) {
+function snapshot({ author = 'me', requests = [], requestedAt, events = [], signals = {}, isDraft = false, loaded = true }: Case) {
   return {
     pr: {
       author: { login: author, kind: 'user' },
@@ -35,6 +36,7 @@ function snapshot({ author = 'me', requests = [], events = [], signals = {}, isD
       signals: signals && { ...noSignals, ...signals },
     } as unknown as PullRequest,
     events,
+    reviewRequestedAt: requestedAt,
     detailUpdatedAt: loaded ? 't' : null,
   } satisfies Partial<PullSnapshot>
 }
@@ -129,6 +131,12 @@ describe('prProgress for a reviewer', () => {
   it('tells a second request apart from the first', () => {
     const events = [review('me', 'CHANGES_REQUESTED', '1')]
     expect(reviewing({ events, requests: [user('me')] })).toMatchObject({ tone: 'action', label: 'Re-review requested' })
+    expect(reviewing({ events, requests: [user('me')], requestedAt: { me: '2' } })?.label).toBe('Re-review requested')
+  })
+
+  it('shows an approval at once, while the host still lists the answered request', () => {
+    const events = [review('me', 'APPROVED', '2')]
+    expect(reviewing({ events, requests: [user('me')], requestedAt: { me: '1' } })).toMatchObject({ tone: 'done', label: 'Approved' })
   })
 
   it('goes by the viewer’s own review once a team request is answered', () => {
