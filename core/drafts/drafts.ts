@@ -77,8 +77,9 @@ export function fillPlaceholders(body: string, pr: Pick<PullRequest, 'url' | 'he
   return body.replaceAll('{commit}', `${pr.url}/commits/${pr.headOid}`)
 }
 
-/** Only an approval goes without saying anything. */
-export const canBeEmpty = (draft: Pick<Draft, 'review'>) => draft.review === 'approve'
+/** An approval goes without saying anything, and so does a review with comments of its own. */
+export const canBeEmpty = (draft: Pick<Draft, 'review'>, pendingComments = 0) =>
+  draft.review === 'approve' || (draft.review !== null && pendingComments > 0)
 
 export type SendPlan =
   | { ok: true, target: ReplyTarget | null, resolveThreadId: string | null }
@@ -92,9 +93,10 @@ export function planSend(draft: Draft, snapshot: PullSnapshot | undefined): Send
 
   let target: ReplyTarget | null = null
   if (!draft.postedAt) {
-    if (!draft.body.trim() && !canBeEmpty(draft)) return { ok: false, error: 'This draft is empty.' }
+    const pending = snapshot.pendingReview ?? null
+    if (!draft.body.trim() && !canBeEmpty(draft, pending?.comments.length)) return { ok: false, error: 'This draft is empty.' }
     if (hasUploadPlaceholder(draft.body)) return { ok: false, error: UPLOAD_PENDING_MESSAGE }
-    target = replyTarget(thread, snapshot.pr.nodeId, fillPlaceholders(draft.body, snapshot.pr), draft.review)
+    target = replyTarget(thread, snapshot.pr.nodeId, fillPlaceholders(draft.body, snapshot.pr), draft.review, pending?.id ?? null)
     if (!target) return { ok: false, error: 'This thread can’t be replied to.' }
   }
 

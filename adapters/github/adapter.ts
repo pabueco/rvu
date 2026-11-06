@@ -8,7 +8,7 @@ import {
   type RawActivity, type RawCheckContext, type RawCheckDetail, type RawConnection, type RawPull, type RawReactionGroup, type RawReactorGroup, type RawRestPull, type RawSignals, type RawThread,
 } from './mapping'
 import {
-  ADD_COMMENT, ADD_REACTION, SUBMIT_REVIEW, CHECK_DETAILS, CLOSE_PULL, CONVERT_PULL_TO_DRAFT, DELETE_ISSUE_COMMENT, DELETE_REVIEW_COMMENT, MARK_PULL_READY, MENTIONABLE_USERS, MORE_COMMENTS, MORE_REVIEWS, MORE_THREAD_COMMENTS, MORE_THREADS, PULL_SIGNALS,
+  ADD_COMMENT, ADD_REACTION, SUBMIT_PENDING_REVIEW, SUBMIT_REVIEW, CHECK_DETAILS, CLOSE_PULL, CONVERT_PULL_TO_DRAFT, DELETE_ISSUE_COMMENT, DELETE_REVIEW_COMMENT, MARK_PULL_READY, MENTIONABLE_USERS, MORE_COMMENTS, MORE_REVIEWS, MORE_THREAD_COMMENTS, MORE_THREADS, PULL_SIGNALS,
   PULLS_BY_ID, PULLS_SIGNALS, REACTORS, REMOVE_REACTION, REOPEN_PULL, REPLY_TO_THREAD, RESOLVE_THREAD, SEARCH_PULL_NUMBERS, THREAD_STATES_BY_ID, UNRESOLVE_THREAD, UPDATE_ISSUE_COMMENT, UPDATE_PULL, UPDATE_REVIEW,
   UPDATE_REVIEW_COMMENT,
 } from './queries'
@@ -276,8 +276,11 @@ export class GitHubAdapter implements HostAdapter {
     await this.graphql(ADD_COMMENT, { id: prNodeId, body })
   }
 
-  async submitReview(prNodeId: string, verdict: ReviewVerdict, body: string) {
-    await this.graphql(SUBMIT_REVIEW, { id: prNodeId, event: REVIEW_EVENTS[verdict], body: body || null })
+  async submitReview(prNodeId: string, verdict: ReviewVerdict, body: string, pendingReviewId: string | null) {
+    const event = REVIEW_EVENTS[verdict]
+    // Without text, a pending review keeps any it was given on GitHub.
+    if (pendingReviewId) await this.graphql(SUBMIT_PENDING_REVIEW, { id: pendingReviewId, event, body: body || null })
+    else await this.graphql(SUBMIT_REVIEW, { id: prNodeId, event, body: body || null })
   }
 
   async setThreadResolved(threadId: string, resolved: boolean): Promise<boolean> {

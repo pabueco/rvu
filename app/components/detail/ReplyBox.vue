@@ -4,13 +4,14 @@ import { hasUploadPlaceholder, UPLOAD_PENDING_MESSAGE } from '@core/actions/atta
 import { quoteBlock } from '@core/actions/editing'
 import { canReplyIn, canToggleResolved, type ReviewVerdict } from '@core/domain/types'
 import { canBeEmpty } from '@core/drafts/drafts'
+import { services } from '~/composables/useWorkspace'
 
 const props = defineProps<{
   view: ThreadView
   /** Next to the thread rather than below it. */
   side?: boolean
 }>()
-const { setResolved, markDone, clearOverride, setReplyPlacement } = useWorkspace()
+const { setResolved, markDone, clearOverride, setReplyPlacement, snapshots } = useWorkspace()
 const {
   drafts, updateText, flushText, replaceInDraft, sendThreadDraft, queueThreadDraft, unqueueThreadDraft, setResolveOnSend, setReview, discard,
 } = useDrafts()
@@ -30,7 +31,16 @@ const hasText = computed(() => body.value.trim().length > 0)
 const isQueued = computed(() => draft.value?.status === 'queued')
 const uploading = computed(() => hasUploadPlaceholder(body.value))
 const review = computed(() => draft.value?.review ?? null)
-const canSend = computed(() => (hasText.value || canBeEmpty({ review: review.value })) && !busy.value && !uploading.value)
+/** Comments the viewer started a review with on GitHub, which go out with theirs. */
+const pendingComments = computed(() =>
+  review.value ? snapshots.value.get(props.view.pr.key)?.pendingReview?.comments ?? [] : [])
+const canSend = computed(() =>
+  (hasText.value || canBeEmpty({ review: review.value }, pendingComments.value.length)) && !busy.value && !uploading.value)
+
+// Starting a pending review on GitHub doesn't change the PR, so syncing doesn't notice it.
+watch(() => review.value !== null, (reviewing) => {
+  if (reviewing) void services().engine.refresh(props.view.pr.key).catch(() => {})
+}, { immediate: true })
 const canToggle = computed(() => canToggleResolved(props.view.thread))
 const resolvable = computed(() => canToggle.value && !props.view.thread.isResolved)
 const error = computed(() => actionError.value ?? draft.value?.error ?? null)
@@ -53,7 +63,7 @@ const verdictMenu = computed(() => [VERDICTS.map(option => ({
 }))])
 
 const placeholder = computed(() => {
-  if (review.value === 'approve') return 'Optional comment…'
+  if (review.value === 'approve' || (review.value && pendingComments.value.length)) return 'Optional comment…'
   if (review.value) return 'Write your review…'
   return undefined
 })
@@ -153,6 +163,10 @@ watch(quoteRequest, (request) => {
               </AppTooltip>
             </UDropdownMenu>
           </div>
+          <template v-if="pendingComments.length">
+            <span class="text-dimmed" aria-hidden="true">·</span>
+            <DetailPendingComments :comments="pendingComments" />
+          </template>
         </template>
         <template #tools>
           <AppTooltip shortcut="toggleReplyPlacement" :text="side ? 'Move reply below the thread' : 'Move reply to the right'">

@@ -114,6 +114,16 @@ describe('planSend', () => {
     expect(planSend(draft({ body: '', review: 'request_changes' }), snap(pr(), [main]))).toMatchObject({ ok: false })
   })
 
+  it('submits the pending review, which lets a review without text go out with its comments', () => {
+    const main = thread({ key: 'T', kind: 'main' })
+    const comment = { id: 'c', path: 'a.ts', line: 1, body: 'nit', url: '' }
+    const withPending = { ...snap(pr(), [main]), pendingReview: { id: 'PRR', comments: [comment] } }
+    expect(planSend(draft({ body: '', review: 'request_changes' }), withPending)).toMatchObject({
+      ok: true,
+      target: { kind: 'review', verdict: 'request_changes', pendingReviewId: 'PRR' },
+    })
+  })
+
   it('refuses to post an upload’s placeholder', () => {
     const body = `look\n\n${uploadPlaceholder('a.png', 'id')}`
     expect(planSend(draft({ body }), snap())).toEqual({ ok: false, error: UPLOAD_PENDING_MESSAGE })

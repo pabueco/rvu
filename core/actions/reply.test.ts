@@ -36,7 +36,8 @@ describe('replyTarget', () => {
   })
 
   it('submits a review from the main thread, and only there', () => {
-    expect(replyTarget(thread({ kind: 'main' }), 'PR', '', 'approve')).toEqual({ kind: 'review', prNodeId: 'PR', verdict: 'approve', body: '' })
+    expect(replyTarget(thread({ kind: 'main' }), 'PR', '', 'approve')).toEqual({ kind: 'review', prNodeId: 'PR', verdict: 'approve', body: '', pendingReviewId: null })
+    expect(replyTarget(thread({ kind: 'main' }), 'PR', '', 'comment', 'PRR')).toMatchObject({ kind: 'review', pendingReviewId: 'PRR' })
     expect(replyTarget(thread({}), 'PR', 'hi', 'approve')).toBeNull()
   })
 

@@ -1,6 +1,6 @@
 // Pure translation from GitHub's shapes to the domain model. No I/O.
 import type {
-  Actor, CheckDetail, CheckFailure, CheckItem, CheckKind, CheckSummary, ConvEvent, Mergeable, MessageRemote, PrSignals, PullRequest, PullSnapshot, PushActivity, Reaction,
+  Actor, CheckDetail, CheckFailure, CheckItem, CheckKind, CheckSummary, ConvEvent, Mergeable, MessageRemote, PendingReview, PendingReviewComment, PrSignals, PullRequest, PullSnapshot, PushActivity, Reaction,
   ReactionContent, ReactorLists, ReviewDecision, ReviewRequest, ThreadRecord,
 } from '../../core/domain/types'
 import { makePrKey } from '../../core/domain/types'
@@ -372,9 +372,16 @@ export function mapPull(raw: RawPull): PullSnapshot {
     })
   }
 
+  // Only the viewer sees a pending review, so any here is theirs.
+  const pendingComments: PendingReviewComment[] = []
+
   for (const t of present(raw.reviewThreads.nodes)) {
+    const all = present(t.comments.nodes)
+    for (const c of all.filter(c => c.state === 'PENDING')) {
+      pendingComments.push({ id: c.id, path: t.path, line: t.line ?? t.originalLine, body: c.body, url: c.url })
+    }
     // Comments in a pending review are only visible to their author so far.
-    const comments = present(t.comments.nodes).filter(c => c.state !== 'PENDING')
+    const comments = all.filter(c => c.state !== 'PENDING')
     const first = comments[0]
     if (!first) continue
     const key = `${prKey}:t:${t.id}`
@@ -411,8 +418,12 @@ export function mapPull(raw: RawPull): PullSnapshot {
     }
   }
 
+  let pendingReview: PendingReview | null = null
   for (const r of present(raw.reviews.nodes)) {
-    if (r.state === 'PENDING') continue
+    if (r.state === 'PENDING') {
+      pendingReview = { id: r.id, comments: pendingComments }
+      continue
+    }
     // A verdict is worth showing on its own. A comment review without text is
     // only the wrapper around its inline comments, which have their own threads.
     const isShown = !r.isMinimized && (r.body.trim().length > 0 || r.state !== 'COMMENTED')
@@ -505,6 +516,7 @@ export function mapPull(raw: RawPull): PullSnapshot {
     pushActivityHead: null,
     reviewRequestedAt: mapReviewRequestTimes(raw),
     reviewRequestedBy: mapReviewRequesters(raw),
+    pendingReview,
   }
 }
 

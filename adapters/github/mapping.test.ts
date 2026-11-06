@@ -231,6 +231,14 @@ describe('mapPull', () => {
     expect(events.map(e => [e.id, e.threadKey])).toEqual([['R1', undefined]])
   })
 
+  it('keeps the viewer\'s pending review apart, with its comments', () => {
+    const pending = rawThread()
+    pending.comments.nodes[0]!.state = 'PENDING'
+    const { pendingReview } = mapPull(rawPull({ reviewThreads: { nodes: [pending] }, reviews: { nodes: [review('R1', '', 'PENDING')] } }))
+    expect(pendingReview).toMatchObject({ id: 'R1', comments: [{ path: pending.path, body: pending.comments.nodes[0]!.body }] })
+    expect(mapPull(rawPull({})).pendingReview).toBeNull()
+  })
+
   it('leaves out pending reviews, and makes no thread for hidden ones', () => {
     const { threads, events } = mapPull(rawPull({ reviews: { nodes: [
       review('R1', 'draft', 'PENDING'),

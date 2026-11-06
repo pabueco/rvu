@@ -127,6 +127,10 @@ export const SUBMIT_REVIEW = `mutation($id: ID!, $event: PullRequestReviewEvent!
   addPullRequestReview(input: { pullRequestId: $id, event: $event, body: $body }) { clientMutationId }
 }`
 
+export const SUBMIT_PENDING_REVIEW = `mutation($id: ID!, $event: PullRequestReviewEvent!, $body: String) {
+  submitPullRequestReview(input: { pullRequestReviewId: $id, event: $event, body: $body }) { clientMutationId }
+}`
+
 export const RESOLVE_THREAD = `mutation($id: ID!) {
   resolveReviewThread(input: { threadId: $id }) { thread { isResolved } }
 }`

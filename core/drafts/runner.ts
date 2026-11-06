@@ -36,7 +36,7 @@ export async function sendDraft(draft: Draft, snapshot: PullSnapshot | undefined
     if (plan.target) {
       const target = plan.target
       if (target.kind === 'thread') await deps.host.replyToThread(target.threadId, target.body)
-      else if (target.kind === 'review') await deps.host.submitReview(target.prNodeId, target.verdict, target.body)
+      else if (target.kind === 'review') await deps.host.submitReview(target.prNodeId, target.verdict, target.body, target.pendingReviewId)
       else await deps.host.addComment(target.prNodeId, target.body)
 
       const at = deps.now()

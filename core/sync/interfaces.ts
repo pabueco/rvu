@@ -74,8 +74,11 @@ export interface HostAdapter {
   replyToThread(threadId: string, body: string): Promise<void>
   /** Comments in a PR's main conversation. */
   addComment(prNodeId: string, body: string): Promise<void>
-  /** Submits a review of the whole PR. An approval's body may be empty. */
-  submitReview(prNodeId: string, verdict: ReviewVerdict, body: string): Promise<void>
+  /**
+   * Submits a review of the whole PR. An approval's body may be empty. With the id
+   * of the viewer's pending review, that one is submitted, with its comments.
+   */
+  submitReview(prNodeId: string, verdict: ReviewVerdict, body: string, pendingReviewId: string | null): Promise<void>
   /** Returns the new resolved state. */
   setThreadResolved(threadId: string, resolved: boolean): Promise<boolean>
   /** Adds or takes back the viewer's reaction, and returns the message's reactions after it. */

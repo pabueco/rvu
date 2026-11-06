@@ -177,6 +177,21 @@ export interface ConvEvent {
   editedAt?: string
 }
 
+/** A comment in the viewer's own review that isn't submitted yet, which only they can see. */
+export interface PendingReviewComment {
+  id: string
+  path: string
+  line: number | null
+  body: string
+  url: string
+}
+
+/** The viewer's unsubmitted review, started on the host. Submitting a review sends it. */
+export interface PendingReview {
+  id: string
+  comments: PendingReviewComment[]
+}
+
 export interface PushActivity {
   at: string
   after: string
@@ -198,6 +213,8 @@ export interface PullSnapshot {
   reviewRequestedAt?: Record<string, string>
   /** Who last asked each reviewer, by the same keys. */
   reviewRequestedBy?: Record<string, string>
+  /** Missing on snapshots saved before this was added, until the PR is next read. */
+  pendingReview?: PendingReview | null
   /** The viewer opened this PR, so it stays fresh even though they aren't involved. */
   followed?: boolean
 }
