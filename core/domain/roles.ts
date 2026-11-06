@@ -1,5 +1,5 @@
 import { mentionsLogin } from './mentions'
-import type { PullSnapshot, Viewer } from './types'
+import type { PullRequest, PullSnapshot, Viewer } from './types'
 
 export type PrRole = 'mine' | 'reviewing' | 'involved' | 'other'
 
@@ -15,6 +15,8 @@ export const ROLE_LABELS: Record<PrRole, string> = {
 
 const same = (a: string | undefined, b: string) => a?.toLowerCase() === b.toLowerCase()
 
+export const isAuthor = (pr: Pick<PullRequest, 'author'>, viewer: Pick<Viewer, 'login'>) => same(pr.author?.login, viewer.login)
+
 export function isDirectlyRequested(s: PullSnapshot, viewer: Viewer): boolean {
   return s.pr.reviewRequests.some(r => r.kind === 'user' && same(r.login, viewer.login))
 }
@@ -26,7 +28,7 @@ function isRequestedViaTeam(s: PullSnapshot, viewer: Viewer): boolean {
 
 /** The first match wins, in the order of the spec's role list. */
 export function deriveRole(s: PullSnapshot, viewer: Viewer): PrRole {
-  if (same(s.pr.author?.login, viewer.login)) return 'mine'
+  if (isAuthor(s.pr, viewer)) return 'mine'
 
   const mine = (actor: { login: string } | null) => same(actor?.login, viewer.login)
   const hasReviewed = s.events.some(e => e.kind === 'review' && mine(e.actor))

@@ -1,12 +1,13 @@
 import { vscodeLink } from '@core/domain/editorLink'
 import { checkoutCommand, prWebUrl, PROVIDER_LABELS, type Provider } from '@core/domain/prLinks'
 import { prStateChanges, type ChangeablePrState } from '@core/domain/prStatus'
+import { isAuthor } from '@core/domain/roles'
 import { openExternal } from '~/platform/tauri'
 import { services } from './useWorkspace'
 
 /** Opening and copying things about the current PR, for its header, menus and shortcuts. */
 export function usePrActions() {
-  const { currentPr, selectedThread, selection, checkouts, providerOf, openInPrView, threadUrlFor } = useWorkspace()
+  const { currentPr, selectedThread, selection, checkouts, providerOf, openInPrView, threadUrlFor, viewer } = useWorkspace()
   const copy = useCopy()
   const toast = useToast()
 
@@ -27,6 +28,8 @@ export function usePrActions() {
   const open = (url: string | null | undefined) => {
     if (url) void openExternal(url)
   }
+
+  const isMine = computed(() => Boolean(currentPr.value && viewer.value && isAuthor(currentPr.value, viewer.value)))
 
   const checksUrl = () => currentPr.value && `${currentPr.value.url}/checks`
 
@@ -60,6 +63,7 @@ export function usePrActions() {
     openChecks: () => open(checksUrl()),
     openCheck: (url: string | null) => open(url ?? checksUrl()),
     setPrState,
+    isMine,
     openInEditor: () => open(editorUrl.value),
     copyBranch: () => copy(currentPr.value?.headRef, 'branch name'),
     copyCheckout: () => copy(checkout.value, 'checkout command'),

@@ -225,8 +225,9 @@ const actionsMenu = computed(() => {
 
     <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
       <span class="flex flex-wrap items-center gap-1.5">
+        <!-- Only the author changes the state here, and nobody changes a merged PR's. -->
         <UBadge
-          v-if="state === 'merged'"
+          v-if="state === 'merged' || !actions.isMine.value"
           size="md"
           variant="subtle"
           :icon="PR_STATE_BADGES[state].icon"
