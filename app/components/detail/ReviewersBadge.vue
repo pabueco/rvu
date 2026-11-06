@@ -55,7 +55,7 @@ function detail(r: Reviewer) {
         </ul>
         <template v-if="list.bots.length">
           <p class="mt-1 border-t border-default px-2 pt-2 pb-1 text-xs font-medium text-muted">
-            Bots · not counted
+            Bots
           </p>
           <ul class="opacity-70">
             <li v-for="r in list.bots" :key="r.name" class="flex items-center gap-1.5 px-2 py-1">
@@ -64,9 +64,6 @@ function detail(r: Reviewer) {
               <span class="shrink-0 text-xs text-muted">{{ detail(r) }}</span>
             </li>
           </ul>
-          <p class="px-2 pt-1 pb-1.5 text-xs text-dimmed">
-            To count one, add it under “Bots whose reviews count” in Settings.
-          </p>
         </template>
       </div>
     </template>

@@ -62,6 +62,11 @@ describe('prProgress for the author', () => {
     expect(mine({ requests: [user('ben')] }, { needsYou: 1 })?.label).toBe('New feedback')
   })
 
+  it('stays ready to merge when an approval\'s message needs a reply', () => {
+    const events = [review('evan', 'APPROVED', '1'), review('bot', 'COMMENTED', '1', 'bot')]
+    expect(mine({ events }, { needsYou: 1 })).toMatchObject({ tone: 'done', label: 'Ready to merge' })
+  })
+
   it('asks for reviewers when there are none', () => {
     expect(mine({})).toMatchObject({ tone: 'action', label: 'No reviewers yet' })
   })

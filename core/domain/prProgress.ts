@@ -74,22 +74,24 @@ function forAuthor(s: ProgressInput, people: Reviewer[], ctx: ProgressContext, s
   const changes = people.filter(r => r.state === 'changes_requested')
   if (changes.length) return status('blocked', `Changes requested by ${names(changes)}`)
 
-  if (ctx.needsYou) {
-    const commented = people.filter(r => r.state === 'commented')
-    return status('action', commented.length ? `Feedback from ${names(commented)}` : 'New feedback')
-  }
-
   const decision = s.pr.signals?.reviewDecision ?? null
-  if (!people.length && decision !== 'approved') return status('action', 'No reviewers yet')
-
   const pending = people.filter(isPending)
   const approved = people.filter(r => r.state === 'approved').length
 
+  // Before replies: a thanks in an approval is worth answering, but the PR is still
+  // ready, and the card's dot already says something needs a reply.
   if (!pending.length && (decision === 'approved' || (decision === null && approved))) {
     const checks = s.pr.signals?.checks?.state
     const clear = (!checks || checks === 'success') && s.pr.signals?.mergeable !== 'conflicting'
     return status('done', clear ? 'Ready to merge' : 'Approved')
   }
+
+  if (ctx.needsYou) {
+    const commented = people.filter(r => r.state === 'commented')
+    return status('action', commented.length ? `Feedback from ${names(commented)}` : 'New feedback')
+  }
+
+  if (!people.length) return status('action', 'No reviewers yet')
   if (pending.length) {
     const count = approved ? ` · ${approved}/${people.length} approved` : ''
     return status('waiting', `Waiting for ${names(pending)}${count}`)
