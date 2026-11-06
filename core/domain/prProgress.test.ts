@@ -1,0 +1,180 @@
+import { describe, expect, it } from 'vitest'
+import { prProgress, type ProgressContext } from './prProgress'
+import type { PrRole } from './roles'
+import type { CheckSummary, ConvEvent, PrSignals, PullRequest, PullSnapshot, ReviewRequest } from './types'
+
+const viewer = { login: 'me', teams: ['o/devs'] }
+
+const review = (login: string, reviewState: string, at: string, kind: 'user' | 'bot' = 'user') =>
+  ({ kind: 'review', actor: { login, kind }, reviewState, at }) as ConvEvent
+const push = (at: string) => ({ kind: 'push', at, actor: null }) as ConvEvent
+const user = (login: string): ReviewRequest => ({ kind: 'user', login })
+const team = (slug: string): ReviewRequest => ({ kind: 'team', slug })
+
+const noSignals: PrSignals = { reviewDecision: null, mergeable: 'mergeable', checks: null }
+const passing: CheckSummary = { state: 'success', total: 1, passed: 1, failed: 0, cancelled: 0, pending: 0 }
+const failing: CheckSummary = { state: 'failure', total: 1, passed: 0, failed: 1, cancelled: 0, pending: 0 }
+
+interface Case {
+  author?: string
+  requests?: ReviewRequest[]
+  events?: ConvEvent[]
+  signals?: Partial<PrSignals> | null
+  isDraft?: boolean
+  loaded?: boolean
+}
+
+function snapshot({ author = 'me', requests = [], events = [], signals = {}, isDraft = false, loaded = true }: Case) {
+  return {
+    pr: {
+      author: { login: author, kind: 'user' },
+      isDraft,
+      status: 'open',
+      merged: false,
+      reviewRequests: requests,
+      signals: signals && { ...noSignals, ...signals },
+    } as unknown as PullRequest,
+    events,
+    detailUpdatedAt: loaded ? 't' : null,
+  } satisfies Partial<PullSnapshot>
+}
+
+const label = (c: Case, role: PrRole, extra: Partial<ProgressContext> = {}) =>
+  prProgress(snapshot(c), { viewer, role, needsYou: 0, ...extra })
+
+const mine = (c: Case, extra?: Partial<ProgressContext>) => label(c, 'mine', extra)
+const reviewing = (c: Case, extra?: Partial<ProgressContext>) => label({ author: 'evan', ...c }, 'reviewing', extra)
+const other = (c: Case) => label({ author: 'evan', ...c }, 'other')
+
+describe('prProgress for the author', () => {
+  it('calls a draft a draft, whatever else is going on', () => {
+    expect(mine({ isDraft: true, events: [review('lucy', 'CHANGES_REQUESTED', '1')] })).toMatchObject({ tone: 'draft', label: 'Draft' })
+  })
+
+  it('puts changes requested first, over any approval', () => {
+    const events = [review('lucy', 'APPROVED', '1'), review('ben', 'CHANGES_REQUESTED', '2')]
+    expect(mine({ events })).toMatchObject({ tone: 'blocked', label: 'Changes requested by ben' })
+  })
+
+  it('names who left feedback that needs a reply', () => {
+    const events = [review('lucy', 'COMMENTED', '1')]
+    expect(mine({ events, requests: [user('ben')] }, { needsYou: 2 })).toMatchObject({ tone: 'action', label: 'Feedback from lucy' })
+    expect(mine({ requests: [user('ben')] }, { needsYou: 1 })?.label).toBe('New feedback')
+  })
+
+  it('asks for reviewers when there are none', () => {
+    expect(mine({})).toMatchObject({ tone: 'action', label: 'No reviewers yet' })
+  })
+
+  it('waits for everyone asked, and anyone who only commented', () => {
+    expect(mine({ requests: [user('lucy'), user('ben')] })).toMatchObject({ tone: 'waiting', label: 'Waiting for lucy, ben' })
+    expect(mine({ requests: [user('ben')], events: [review('lucy', 'COMMENTED', '1')] })?.label).toBe('Waiting for ben, lucy')
+    expect(mine({ requests: [user('a'), user('b'), user('c')] })?.label).toBe('Waiting for 3 reviewers')
+  })
+
+  it('names a team without its org', () => {
+    expect(mine({ requests: [team('o/devs')] })?.label).toBe('Waiting for devs')
+  })
+
+  it('counts approvals while others are still to answer', () => {
+    const events = [review('lucy', 'APPROVED', '1')]
+    expect(mine({ events, requests: [user('ben')] })).toMatchObject({ tone: 'waiting', label: 'Waiting for ben · 1/2 approved' })
+  })
+
+  it('waits again for someone asked to look again after requesting changes', () => {
+    const events = [review('lucy', 'CHANGES_REQUESTED', '1')]
+    expect(mine({ events, requests: [user('lucy')] })?.label).toBe('Waiting for lucy')
+  })
+
+  it('is ready to merge once approved with nothing in the way', () => {
+    const events = [review('lucy', 'APPROVED', '1')]
+    expect(mine({ events, signals: { checks: passing } })).toMatchObject({ tone: 'done', label: 'Ready to merge' })
+    expect(mine({ events })?.label).toBe('Ready to merge')
+  })
+
+  it('is only approved while checks fail or the branch conflicts', () => {
+    const events = [review('lucy', 'APPROVED', '1')]
+    expect(mine({ events, signals: { checks: failing } })).toMatchObject({ tone: 'done', label: 'Approved' })
+    expect(mine({ events, signals: { mergeable: 'conflicting' } })?.label).toBe('Approved')
+  })
+
+  it('trusts the host when it wants more approvals', () => {
+    const events = [review('lucy', 'APPROVED', '1')]
+    expect(mine({ events, signals: { reviewDecision: 'review_required' } })).toMatchObject({ tone: 'action', label: 'Needs another approval' })
+  })
+
+  it('leaves out bot reviews, unless they count', () => {
+    const events = [review('bot', 'APPROVED', '1', 'bot')]
+    expect(mine({ events })?.label).toBe('No reviewers yet')
+    expect(mine({ events }, { reviewBots: ['bot'] })?.label).toBe('Ready to merge')
+  })
+
+  it('lists everyone for the tooltip', () => {
+    const progress = mine({ events: [review('lucy', 'APPROVED', '1')], requests: [user('ben')] })
+    expect(progress?.people.map(r => `${r.name}:${r.state}`)).toEqual(['ben:requested', 'lucy:approved'])
+  })
+})
+
+describe('prProgress for a reviewer', () => {
+  it('asks for a first review, directly or through a team', () => {
+    expect(reviewing({ requests: [user('me')] })).toMatchObject({ tone: 'action', label: 'Your review' })
+    expect(reviewing({ requests: [team('o/devs')] })?.label).toBe('Your review')
+  })
+
+  it('tells a second request apart from the first', () => {
+    const events = [review('me', 'CHANGES_REQUESTED', '1')]
+    expect(reviewing({ events, requests: [user('me')] })).toMatchObject({ tone: 'action', label: 'Re-review requested' })
+  })
+
+  it('goes by the viewer’s own review once a team request is answered', () => {
+    const events = [review('me', 'APPROVED', '1')]
+    expect(reviewing({ events, requests: [team('o/devs')] })?.label).toBe('You approved · waiting for devs')
+  })
+
+  it('says the author replied when a thread needs the viewer', () => {
+    const events = [review('me', 'COMMENTED', '1')]
+    expect(reviewing({ events }, { needsYou: 1 })).toMatchObject({ tone: 'action', label: 'evan replied' })
+  })
+
+  it('waits for the author after asking for changes, until they push', () => {
+    const asked = [review('me', 'CHANGES_REQUESTED', '2')]
+    expect(reviewing({ events: [push('1'), ...asked] })).toMatchObject({ tone: 'waiting', label: 'Waiting for evan' })
+    expect(reviewing({ events: [...asked, push('3')] })).toMatchObject({ tone: 'action', label: 'Updated since your review' })
+  })
+
+  it('treats a comment review the same way', () => {
+    expect(reviewing({ events: [review('me', 'COMMENTED', '1')] })?.label).toBe('Waiting for evan')
+    expect(reviewing({ events: [review('me', 'COMMENTED', '1'), push('2')] })?.label).toBe('Updated since your review')
+  })
+
+  it('is done after approving, saying who is still to answer', () => {
+    const events = [review('me', 'APPROVED', '1')]
+    expect(reviewing({ events, requests: [user('ben')] })).toMatchObject({ tone: 'done', label: 'You approved · waiting for ben' })
+    expect(reviewing({ events })).toMatchObject({ tone: 'done', label: 'Approved' })
+    expect(reviewing({ events: [...events, push('2')] })?.label).toBe('Approved')
+  })
+})
+
+describe('prProgress for someone following along', () => {
+  it('states facts, never the viewer’s move', () => {
+    expect(other({ requests: [user('ben')] })).toMatchObject({ tone: 'waiting', label: 'Waiting for review' })
+    expect(other({ events: [review('lucy', 'CHANGES_REQUESTED', '1')] })).toMatchObject({ tone: 'blocked', label: 'Changes requested by lucy' })
+    expect(other({ events: [review('lucy', 'APPROVED', '1')], requests: [user('ben')] })?.label).toBe('1/2 approved')
+    expect(other({ events: [review('lucy', 'APPROVED', '1')] })?.label).toBe('Approved')
+    expect(other({})).toBeNull()
+  })
+})
+
+describe('prProgress before a PR is loaded', () => {
+  it('only says what’s certain', () => {
+    expect(reviewing({ loaded: false, signals: null, requests: [user('me')] })?.label).toBe('Your review')
+    expect(other({ loaded: false, signals: null, isDraft: true })?.label).toBe('Draft')
+    expect(other({ loaded: false, signals: null, requests: [user('ben')] })).toBeNull()
+  })
+
+  it('goes by the host’s decision and requests when it has them', () => {
+    expect(mine({ loaded: false, signals: { reviewDecision: 'approved' } })?.label).toBe('Approved')
+    expect(mine({ loaded: false, signals: { reviewDecision: 'changes_requested' } })?.label).toBe('Changes requested')
+    expect(mine({ loaded: false, requests: [user('ben')] })?.label).toBe('Waiting for ben')
+  })
+})

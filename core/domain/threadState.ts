@@ -105,7 +105,7 @@ function approvedSince(s: PullSnapshot, review: ConvEvent): boolean {
   return verdict?.reviewState === 'APPROVED' && verdict.at > review.at
 }
 
-export function latestPushTime(s: PullSnapshot): string | null {
+export function latestPushTime(s: Pick<PullSnapshot, 'events'>): string | null {
   let latest: string | null = null
   for (const e of s.events) {
     if ((e.kind === 'push' || e.kind === 'force_push') && (latest === null || e.at > latest)) latest = e.at

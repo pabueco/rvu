@@ -1,19 +1,25 @@
 <script setup lang="ts">
-import { checksBreakdown, checksLabel, REVIEW_STATUS_LABELS, type ReviewStatus } from '@core/domain/prStatus'
+import type { ProgressTone } from '@core/domain/prProgress'
+import { checksBreakdown, checksLabel } from '@core/domain/prStatus'
+import { REVIEWER_STATE_LABELS } from '@core/domain/reviewers'
 import type { SidebarPr } from '@core/views/sidebar'
 
 const props = defineProps<{ item: SidebarPr }>()
 
-const REVIEW: Record<ReviewStatus, { icon: string, color: string }> = {
-  approved: { icon: 'i-lucide-check', color: 'text-success' },
-  changes_requested: { icon: 'i-lucide-file-diff', color: 'text-caution' },
-  review_required: { icon: 'i-lucide-eye', color: 'text-warning' },
-  review_requested: { icon: 'i-lucide-eye', color: 'text-dimmed' },
+// The color says whose move it is, as thread states do.
+const TONES: Record<ProgressTone, { icon: string, color: string }> = {
+  action: { icon: 'i-lucide-circle-dot', color: 'text-warning' },
+  waiting: { icon: 'i-lucide-hourglass', color: 'text-dimmed' },
+  blocked: { icon: 'i-lucide-file-diff', color: 'text-caution' },
+  done: { icon: 'i-lucide-check', color: 'text-success' },
+  draft: { icon: 'i-lucide-circle-dashed', color: 'text-dimmed' },
 }
 
-const reviewTitle = computed(() => {
-  const reviewers = props.item.pr.reviewRequests.map(r => r.kind === 'user' ? `@${r.login}` : r.slug)
-  return reviewers.length ? `Requested: ${reviewers.join(', ')}` : undefined
+const progressTitle = computed(() => {
+  const people = props.item.progress?.people ?? []
+  return people.length
+    ? people.map(r => `${r.kind === 'team' ? r.name : `@${r.name}`}: ${REVIEWER_STATE_LABELS[r.state]}`).join('\n')
+    : undefined
 })
 
 // Running and passing checks stay quiet, so a failure stands out.
@@ -25,13 +31,13 @@ const failing = computed(() => {
 
 <template>
   <span
-    v-if="item.review"
+    v-if="item.progress"
     class="inline-flex items-center gap-0.5 whitespace-nowrap"
-    :class="REVIEW[item.review].color"
-    :title="reviewTitle"
+    :class="TONES[item.progress.tone].color"
+    :title="progressTitle"
   >
-    <UIcon :name="REVIEW[item.review].icon" class="size-3 shrink-0" />
-    {{ REVIEW_STATUS_LABELS[item.review] }}
+    <UIcon :name="TONES[item.progress.tone].icon" class="size-3 shrink-0" />
+    {{ item.progress.label }}
   </span>
   <span
     v-if="failing"
@@ -40,6 +46,14 @@ const failing = computed(() => {
   >
     <UIcon name="i-lucide-circle-x" class="size-3 shrink-0" />
     {{ checksLabel(failing) }}
+  </span>
+  <span
+    v-if="item.conflicts"
+    class="inline-flex items-center gap-0.5 whitespace-nowrap text-error"
+    title="Has conflicts with the base branch"
+  >
+    <UIcon name="i-lucide-git-merge" class="size-3 shrink-0" />
+    Conflicts
   </span>
   <span
     v-if="item.threads"

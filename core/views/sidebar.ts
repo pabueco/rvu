@@ -1,5 +1,6 @@
 import { deriveRole, ROLE_ORDER, type PrRole } from '../domain/roles'
-import { sidebarReview, threadProgress, type ReviewStatus, type ThreadProgress } from '../domain/prStatus'
+import { prProgress, type PrProgress } from '../domain/prProgress'
+import { threadProgress, type ThreadProgress } from '../domain/prStatus'
 import { defaultTitleParser, type ParsedTitle, type TitleParser } from '../domain/prTitle'
 import { detectStacks, stackTitle, type Stack } from '../domain/stacks'
 import type { LocalBranch, PullRequest, PullSnapshot, Viewer } from '../domain/types'
@@ -10,7 +11,10 @@ export interface SidebarPr {
   title: ParsedTitle
   role: PrRole
   needsYou: number
-  review: ReviewStatus | null
+  /** Where it stands, from the viewer's side. */
+  progress: PrProgress | null
+  /** Only flagged on the viewer's own PRs, as only they can fix it. */
+  conflicts: boolean
   threads: ThreadProgress | null
   branchDepth: number
 }
@@ -89,15 +93,20 @@ export function buildSidebarRepo({
   const grouped = new Map<PrRole, SidebarItem[]>(ROLE_ORDER.map(r => [r, []]))
   const inStack = new Set<string>()
 
-  const sidebarPr = (s: PullSnapshot, branchDepth: number): SidebarPr => ({
-    pr: s.pr,
-    title: titleParser(s.pr.title),
-    role: roles.get(s.pr.key)!,
-    needsYou: needsYou(s.pr.key),
-    review: sidebarReview(s, reviewBots),
-    threads: threadProgress(s),
-    branchDepth,
-  })
+  const sidebarPr = (s: PullSnapshot, branchDepth: number): SidebarPr => {
+    const role = roles.get(s.pr.key)!
+    const count = needsYou(s.pr.key)
+    return {
+      pr: s.pr,
+      title: titleParser(s.pr.title),
+      role,
+      needsYou: count,
+      progress: prProgress(s, { viewer, role, needsYou: count, reviewBots }),
+      conflicts: role === 'mine' && s.pr.signals?.mergeable === 'conflicting',
+      threads: threadProgress(s),
+      branchDepth,
+    }
+  }
 
   for (const stack of stacks) {
     const allMembers: SidebarPr[] = stack.members.map((m) => {

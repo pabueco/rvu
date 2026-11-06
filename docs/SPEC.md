@@ -108,7 +108,12 @@ The PR header shows the type, scope and number above the title, then PR state, r
 - In each role group, a stack renders as one collapsible group listing its PRs of that role flat, with a name and a PR count. The name is generated on-device from its PR titles when that's available, and otherwise a placeholder such as "Stack #2". Side branches in a stack may get a small indent.
 - Each PR shows a badge with its number of Needs you threads.
 - Local branches with no open PR are cards too: the branch name, then when it was created and last updated, and its diff size. Clicking one copies its name. Compact rows show the name and last update.
-- Each PR is a small two-line card by default: the description in full, then type, scope and PR number smaller below. A setting switches the list to compact one-line rows.
+- Each PR is a small two-line card by default: the description in full, then smaller below: its status, failing checks, conflicts (on the user's own PRs), resolved threads, type and scope, and the PR number. A setting switches the list to compact one-line rows.
+- The status says whose move it is, from the user's side, and its color follows: the user's turn, waiting on someone else, changes requested, approved, or draft. Its tooltip lists every reviewer with their verdict. Someone who only commented, or whose verdict was dismissed, still owes a decision. Names are logins, a team's without its org, and "3 reviewers" past two. The first matching rule wins:
+  - **Mine:** Draft · Changes requested by lucy · Feedback from lucy (threads need a reply) · No reviewers yet · Ready to merge (approved, nobody left to answer, checks passing, no conflicts), else Approved · Waiting for ben · 1/2 approved · Waiting for lucy, ben · Needs another approval (the host wants more).
+  - **Reviewing:** Draft · Your review (asked directly or through a team) · Re-review requested · evan replied (threads need a reply) · Updated since your review (the author pushed after the user requested changes or commented) · Waiting for evan · You approved · waiting for ben · Approved.
+  - **Involved and Other open:** only facts, never the user's move: Draft · Changes requested by lucy · 1/2 approved · Approved · Waiting for review.
+  - Before a PR's details are loaded, it only says what's certain: Draft, Your review for a direct request, the host's decision, or who is requested.
 - PR titles are split with a format the user can change, which defaults to conventional commits (`<type>[(<scope>)][!]: <description>`). A title that doesn't match is shown in full. The PR header splits titles the same way.
 
 **Middle pane: threads**

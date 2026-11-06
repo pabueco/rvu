@@ -40,8 +40,8 @@ const meta = computed(() => [props.item.title.type, props.item.title.scope].filt
         <SidebarCountBadge v-if="item.needsYou" :count="item.needsYou" />
       </span>
       <span class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-dimmed">
-        <span v-if="meta" class="min-w-0 max-w-full truncate">{{ meta }}</span>
         <SidebarPrStatus :item="item" />
+        <span v-if="meta" class="min-w-0 max-w-full truncate">{{ meta }}</span>
         <span class="ms-auto shrink-0 tabular-nums">#{{ item.pr.number }}</span>
       </span>
     </span>

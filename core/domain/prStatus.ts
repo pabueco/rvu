@@ -57,14 +57,6 @@ export function reviewStatus(snapshot: ReviewInput, reviewBots: string[] = []): 
 }
 
 /**
- * For a list, where a PR may not be loaded. Without its reviews, an approved PR with
- * reviewers still requested would read as "review requested", so this says nothing.
- */
-export function sidebarReview(snapshot: ReviewInput & Pick<PullSnapshot, 'detailUpdatedAt'>, reviewBots: string[] = []): ReviewStatus | null {
-  return snapshot.detailUpdatedAt === null && !snapshot.pr.signals ? null : reviewStatus(snapshot, reviewBots)
-}
-
-/**
  * What the review badge says. With more than one reviewer it counts approvals,
  * unless verdicts disagree, which only the list of reviewers can explain.
  */

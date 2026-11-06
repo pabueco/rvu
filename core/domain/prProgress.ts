@@ -1,0 +1,139 @@
+import { prState } from './prStatus'
+import { reviewers, type Reviewer } from './reviewers'
+import { isRequestedViaTeam, type PrRole } from './roles'
+import { latestPushTime } from './threadState'
+import type { PullSnapshot, Viewer } from './types'
+
+/** Whose move it is, which sets how a status looks. */
+export type ProgressTone = 'action' | 'waiting' | 'blocked' | 'done' | 'draft'
+
+export interface PrProgress {
+  tone: ProgressTone
+  label: string
+  /** Everyone whose verdict counts, for a tooltip. */
+  people: Reviewer[]
+}
+
+export interface ProgressContext {
+  viewer: Viewer
+  role: PrRole
+  /** Threads waiting on the viewer's reply. */
+  needsYou: number
+  /** Bots whose reviews count like a person's. */
+  reviewBots?: string[]
+}
+
+type ProgressInput = Pick<PullSnapshot, 'pr' | 'events' | 'detailUpdatedAt' | 'reviewRequestedAt' | 'reviewRequestedBy'>
+
+const lower = (s: string) => s.toLowerCase()
+
+/** A team goes by its own name, without the org. */
+const shortName = (r: Reviewer) => r.kind === 'team' ? r.name.slice(r.name.indexOf('/') + 1) : r.name
+
+/** "lucy", "lucy, ben", or "3 reviewers" once a list gets long. */
+export function names(list: Reviewer[]): string {
+  return list.length > 2 ? `${list.length} reviewers` : list.map(shortName).join(', ')
+}
+
+/** Still owe a decision: asked and not answered, only commented, or had their verdict dismissed. */
+const isPending = (r: Reviewer) => r.state === 'requested' || r.state === 'commented' || r.state === 'dismissed'
+
+/**
+ * One short phrase for where a PR stands, from the viewer's side: what they have
+ * to do, or who they're waiting for. The first matching rule wins. See "Left pane"
+ * in docs/SPEC.md.
+ */
+export function prProgress(s: ProgressInput, ctx: ProgressContext): PrProgress | null {
+  const { people } = reviewers(s, ctx.reviewBots)
+  const status = (tone: ProgressTone, label: string): PrProgress => ({ tone, label, people })
+
+  if (prState(s.pr) === 'draft') return status('draft', 'Draft')
+  if (s.detailUpdatedAt === null) return unloaded(s, ctx, status)
+  if (ctx.role === 'mine') return forAuthor(s, people, ctx, status)
+  if (ctx.role === 'reviewing') return forReviewer(s, people, ctx, status) ?? overview(s, people, status)
+  return overview(s, people, status)
+}
+
+type Status = (tone: ProgressTone, label: string) => PrProgress
+
+/** Without reviews loaded, only what the request list and the host's decision say for sure. */
+function unloaded(s: ProgressInput, ctx: ProgressContext, status: Status): PrProgress | null {
+  const viewer = lower(ctx.viewer.login)
+  const direct = s.pr.reviewRequests.some(r => r.kind === 'user' && lower(r.login) === viewer)
+  if (ctx.role === 'reviewing' && direct) return status('action', 'Your review')
+
+  const decision = s.pr.signals?.reviewDecision
+  if (decision === 'changes_requested') return status('blocked', 'Changes requested')
+  if (decision === 'approved') return status('done', 'Approved')
+  if (!s.pr.signals) return null
+  const { people } = reviewers({ ...s, events: [] }, ctx.reviewBots)
+  return people.length ? status('waiting', `Waiting for ${names(people)}`) : null
+}
+
+function forAuthor(s: ProgressInput, people: Reviewer[], ctx: ProgressContext, status: Status): PrProgress {
+  const changes = people.filter(r => r.state === 'changes_requested')
+  if (changes.length) return status('blocked', `Changes requested by ${names(changes)}`)
+
+  if (ctx.needsYou) {
+    const commented = people.filter(r => r.state === 'commented')
+    return status('action', commented.length ? `Feedback from ${names(commented)}` : 'New feedback')
+  }
+
+  const decision = s.pr.signals?.reviewDecision ?? null
+  if (!people.length && decision !== 'approved') return status('action', 'No reviewers yet')
+
+  const pending = people.filter(isPending)
+  const approved = people.filter(r => r.state === 'approved').length
+
+  if (!pending.length && (decision === 'approved' || (decision === null && approved))) {
+    const checks = s.pr.signals?.checks?.state
+    const clear = (!checks || checks === 'success') && s.pr.signals?.mergeable !== 'conflicting'
+    return status('done', clear ? 'Ready to merge' : 'Approved')
+  }
+  if (pending.length) {
+    const count = approved ? ` · ${approved}/${people.length} approved` : ''
+    return status('waiting', `Waiting for ${names(pending)}${count}`)
+  }
+  return status('action', 'Needs another approval')
+}
+
+function forReviewer(s: ProgressInput, people: Reviewer[], ctx: ProgressContext, status: Status): PrProgress | null {
+  const viewer = lower(ctx.viewer.login)
+  const author = s.pr.author?.login ?? null
+  const myReviews = s.events
+    .filter(e => e.kind === 'review' && e.actor && lower(e.actor.login) === viewer)
+    .sort((a, b) => a.at.localeCompare(b.at))
+  const me = people.find(r => r.kind === 'user' && lower(r.name) === viewer)
+
+  const viaTeam = isRequestedViaTeam(s, ctx.viewer) && !myReviews.length
+  if (me?.state === 'requested' || viaTeam) {
+    return status('action', myReviews.length ? 'Re-review requested' : 'Your review')
+  }
+
+  if (ctx.needsYou) return status('action', author ? `${author} replied` : 'New replies')
+  if (!me) return null
+
+  if (me.state === 'approved') {
+    const others = people.filter(isPending)
+    return status('done', others.length ? `You approved · waiting for ${names(others)}` : 'Approved')
+  }
+
+  // Changes requested, a comment, or a dismissed approval: the author's move, until they push.
+  const lastReview = myReviews.at(-1)?.at ?? null
+  const pushed = latestPushTime(s)
+  if (lastReview && pushed && pushed > lastReview) return status('action', 'Updated since your review')
+  return status('waiting', author ? `Waiting for ${author}` : 'Waiting for the author')
+}
+
+/** For a PR the viewer only follows: plain facts, never their move. */
+function overview(s: ProgressInput, people: Reviewer[], status: Status): PrProgress | null {
+  const changes = people.filter(r => r.state === 'changes_requested')
+  if (changes.length) return status('blocked', `Changes requested by ${names(changes)}`)
+
+  const pending = people.filter(isPending)
+  const approved = people.filter(r => r.state === 'approved').length
+  if (approved && pending.length) return status('done', `${approved}/${people.length} approved`)
+  if (approved || s.pr.signals?.reviewDecision === 'approved') return status('done', 'Approved')
+  if (pending.length) return status('waiting', 'Waiting for review')
+  return null
+}

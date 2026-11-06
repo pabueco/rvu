@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkSections, checksBreakdown, checksLabel, prState, prStateChanges, reviewStatus, sidebarReview, threadProgress } from './prStatus'
+import { checkSections, checksBreakdown, checksLabel, prState, prStateChanges, reviewStatus, threadProgress } from './prStatus'
 import type { CheckItem, CheckKind, ConvEvent, PrSignals, PullRequest, ThreadRecord } from './types'
 
 describe('prState', () => {
@@ -76,23 +76,6 @@ describe('checkSections', () => {
 
   it('has nothing to list for a summary cached before it held the checks', () => {
     expect(checkSections({})).toEqual([])
-  })
-})
-
-describe('sidebarReview', () => {
-  const requested = { reviewRequests: [{ kind: 'user', login: 'ben' }], signals: null } as unknown as PullRequest
-
-  it('says nothing about a PR that isn’t loaded, even with reviewers requested', () => {
-    expect(sidebarReview({ pr: requested, events: [], detailUpdatedAt: null })).toBeNull()
-  })
-
-  it('reads a loaded PR', () => {
-    expect(sidebarReview({ pr: requested, events: [], detailUpdatedAt: 't' })).toBe('review_requested')
-  })
-
-  it('trusts the host’s decision on a PR without details', () => {
-    const signals: PrSignals = { reviewDecision: 'approved', mergeable: 'unknown', checks: null }
-    expect(sidebarReview({ pr: { ...requested, signals }, events: [], detailUpdatedAt: null })).toBe('approved')
   })
 })
 

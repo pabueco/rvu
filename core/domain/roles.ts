@@ -21,7 +21,7 @@ export function isDirectlyRequested(s: PullSnapshot, viewer: Viewer): boolean {
   return s.pr.reviewRequests.some(r => r.kind === 'user' && same(r.login, viewer.login))
 }
 
-function isRequestedViaTeam(s: PullSnapshot, viewer: Viewer): boolean {
+export function isRequestedViaTeam(s: Pick<PullSnapshot, 'pr'>, viewer: Viewer): boolean {
   return s.pr.reviewRequests.some(r =>
     r.kind === 'team' && viewer.teams.some(t => same(t, r.slug)))
 }
