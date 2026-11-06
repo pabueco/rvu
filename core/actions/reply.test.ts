@@ -35,6 +35,11 @@ describe('replyTarget', () => {
     })
   })
 
+  it('submits a review from the main thread, and only there', () => {
+    expect(replyTarget(thread({ kind: 'main' }), 'PR', '', 'approve')).toEqual({ kind: 'review', prNodeId: 'PR', verdict: 'approve', body: '' })
+    expect(replyTarget(thread({}), 'PR', 'hi', 'approve')).toBeNull()
+  })
+
   it('refuses when replying isn\'t possible', () => {
     expect(replyTarget(thread({ can: { reply: false, resolve: false, unresolve: false } }), 'PR', 'hi')).toBeNull()
     expect(replyTarget(thread({ kind: 'review_request' }), 'PR', 'hi')).toBeNull()

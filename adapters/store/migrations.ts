@@ -49,6 +49,9 @@ export const MIGRATIONS: string[][] = [
     // "Mark done" used to store 'resolved', and it's the only thing that wrote overrides.
     `UPDATE state_override SET state = 'done' WHERE state = 'resolved'`,
   ],
+  [
+    `ALTER TABLE draft ADD COLUMN review TEXT`,
+  ],
 ]
 
 /**

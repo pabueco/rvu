@@ -105,6 +105,15 @@ describe('planSend', () => {
     })
   })
 
+  it('sends an empty approval, but not an empty change request', () => {
+    const main = thread({ key: 'T', kind: 'main' })
+    expect(planSend(draft({ body: ' ', review: 'approve' }), snap(pr(), [main]))).toMatchObject({
+      ok: true,
+      target: { kind: 'review', verdict: 'approve' },
+    })
+    expect(planSend(draft({ body: '', review: 'request_changes' }), snap(pr(), [main]))).toMatchObject({ ok: false })
+  })
+
   it('refuses to post an upload’s placeholder', () => {
     const body = `look\n\n${uploadPlaceholder('a.png', 'id')}`
     expect(planSend(draft({ body }), snap())).toEqual({ ok: false, error: UPLOAD_PENDING_MESSAGE })
@@ -251,6 +260,13 @@ describe('reconcileInterrupted', () => {
     expect(reconcileInterrupted(sending, snap(pr(), [thread()], [longer]), viewer).kind).toBe('not_found')
   })
 
+  it('finds a review if it made it, wherever its thread is', () => {
+    const review = comment({ kind: 'review', threadKey: 'o/r#1:r:1', body: '', reviewState: 'APPROVED' })
+    const approval = draft({ status: 'sending', sendingAt: '2026-01-01T00:00:00Z', body: '', review: 'approve' })
+    expect(reconcileInterrupted(approval, snap(pr(), [thread()], [review]), viewer).kind).toBe('posted')
+    expect(reconcileInterrupted(approval, snap(pr(), [thread()], [comment({ body: '' })]), viewer).kind).toBe('not_found')
+  })
+
   it('trusts a recorded post', () => {
     expect(reconcileInterrupted(draft({ postedAt: 'p' }), snap(), viewer)).toEqual({ kind: 'posted', at: 'p' })
   })
@@ -263,6 +279,7 @@ function deps(overrides: Partial<SendDeps['host']> = {}) {
     host: {
       replyToThread: vi.fn(async () => { calls.push('reply') }),
       addComment: vi.fn(async () => { calls.push('comment') }),
+      submitReview: vi.fn(async () => { calls.push('review') }),
       setThreadResolved: vi.fn(async () => { calls.push('resolve'); return true }),
       ...overrides,
     },
@@ -322,6 +339,12 @@ describe('sendDraft', () => {
     const t = thread({ kind: 'review_summary' })
     await sendDraft(draft(), snap(pr(), [t]), value)
     expect(calls).toEqual(['comment', 'linked', 'removed'])
+  })
+
+  it('submits a review instead of commenting', async () => {
+    const { value, calls } = deps()
+    await sendDraft(draft({ review: 'request_changes' }), snap(pr(), [thread({ kind: 'main' })]), value)
+    expect(calls).toEqual(['review', 'removed'])
   })
 
   it('clears an old error on retry', async () => {

@@ -199,6 +199,7 @@ describe('SqliteStore', () => {
       ...newDraft('T', 'o/r#1', 't1'),
       body: 'hello',
       resolveOnSend: true,
+      review: 'approve' as const,
       status: 'queued' as const,
       mode: 'after_push' as const,
       queuedAtHead: 'h',

@@ -17,6 +17,9 @@ export type ReviewRequest =
 
 export type PrStatus = 'open' | 'closed'
 
+/** The kinds of review the viewer can submit. */
+export type ReviewVerdict = 'comment' | 'approve' | 'request_changes'
+
 export type ReviewDecision = 'approved' | 'changes_requested' | 'review_required'
 export type Mergeable = 'mergeable' | 'conflicting' | 'unknown'
 

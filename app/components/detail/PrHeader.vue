@@ -177,6 +177,25 @@ const actionsMenu = computed(() => {
           {{ parsed?.description }}
         </h2>
       </div>
+      <AppTooltip
+        v-if="actions.canReview.value"
+        shortcut="reviewComment"
+        :text="
+          actions.reviewRequested.value
+            ? 'Your review was requested. Write it in the main thread.'
+            : 'Write a review in the main thread'
+        "
+      >
+        <UButton
+          icon="i-lucide-list-checks"
+          size="xs"
+          :variant="actions.reviewRequested.value ? 'solid' : 'soft'"
+          :color="actions.reviewRequested.value ? 'primary' : 'neutral'"
+          label="Review"
+          class="shrink-0"
+          @click="actions.startReview()"
+        />
+      </AppTooltip>
       <AppTooltip v-if="inFolder" shortcut="goPrView" text="Open in PR view">
         <UButton
           icon="i-lucide-git-pull-request"

@@ -225,6 +225,7 @@ class FakeHost implements HostAdapter {
   mentionableUsers = async () => []
   replyToThread = async () => {}
   addComment = async () => {}
+  submitReview = async () => {}
   setThreadResolved = async (_id: string, resolved: boolean) => resolved
   setReaction = async () => []
   reactors = async () => ({})

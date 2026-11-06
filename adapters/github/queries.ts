@@ -123,6 +123,10 @@ export const ADD_COMMENT = `mutation($id: ID!, $body: String!) {
   addComment(input: { subjectId: $id, body: $body }) { clientMutationId }
 }`
 
+export const SUBMIT_REVIEW = `mutation($id: ID!, $event: PullRequestReviewEvent!, $body: String) {
+  addPullRequestReview(input: { pullRequestId: $id, event: $event, body: $body }) { clientMutationId }
+}`
+
 export const RESOLVE_THREAD = `mutation($id: ID!) {
   resolveReviewThread(input: { threadId: $id }) { thread { isResolved } }
 }`

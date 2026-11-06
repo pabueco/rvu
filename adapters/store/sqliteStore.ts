@@ -1,7 +1,7 @@
 import type { StateOverride, ThreadState } from '../../core/domain/threadState'
 import type { LocalState } from '../../core/domain/threadView'
 import type { Draft, DraftMode, DraftStatus, PrStats } from '../../core/drafts/drafts'
-import type { PullSnapshot } from '../../core/domain/types'
+import type { PullSnapshot, ReviewVerdict } from '../../core/domain/types'
 import type { Store, SyncMeta } from '../../core/sync/interfaces'
 import type { Db, SqlValue } from './db'
 
@@ -132,6 +132,7 @@ export class SqliteStore implements Store {
       body: String(r.body),
       mode: String(r.mode) as DraftMode,
       resolveOnSend: Number(r.resolve_on_send) === 1,
+      review: text(r.review) as ReviewVerdict | null,
       status: String(r.status) as DraftStatus,
       queuedAtHead: text(r.queued_at_head),
       queuedAtStats: r.queued_at_stats ? JSON.parse(String(r.queued_at_stats)) as PrStats : null,
@@ -146,11 +147,11 @@ export class SqliteStore implements Store {
   async saveDraft(d: Draft) {
     await this.db.batch([{
       sql: `INSERT OR REPLACE INTO draft (
-              thread_key, pr_key, body, mode, resolve_on_send, status, queued_at_head,
+              thread_key, pr_key, body, mode, resolve_on_send, review, status, queued_at_head,
               queued_at_stats, sending_at, posted_at, error, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       params: [
-        d.threadKey, d.prKey, d.body, d.mode, d.resolveOnSend ? 1 : 0, d.status, d.queuedAtHead,
+        d.threadKey, d.prKey, d.body, d.mode, d.resolveOnSend ? 1 : 0, d.review, d.status, d.queuedAtHead,
         d.queuedAtStats ? JSON.stringify(d.queuedAtStats) : null, d.sendingAt, d.postedAt, d.error,
         d.createdAt, d.updatedAt,
       ],

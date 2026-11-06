@@ -206,37 +206,41 @@ defineExpose({
 
 <template>
   <div class="flex flex-col gap-1.5" :class="{ 'h-full min-h-0': fill }">
-    <div class="flex items-center gap-1" role="tablist" aria-label="Editor mode">
-      <UButton
-        label="Write"
-        size="xs"
-        role="tab"
-        :aria-selected="mode === 'write'"
-        :variant="mode === 'write' ? 'soft' : 'ghost'"
-        color="neutral"
-        @click="chooseMode('write')"
-      />
-      <AppTooltip shortcut="toggleSplitPreview" text="Show the preview next to the editor">
+    <!-- With something to choose on the left, such as comment or review, the modes move right. -->
+    <div class="flex flex-wrap items-center gap-1">
+      <slot name="intent" />
+      <div class="flex items-center gap-1" :class="{ 'ms-auto': $slots.intent }" role="tablist" aria-label="Editor mode">
         <UButton
-          label="Split"
+          label="Write"
           size="xs"
           role="tab"
-          :aria-selected="mode === 'split'"
-          :variant="mode === 'split' ? 'soft' : 'ghost'"
+          :aria-selected="mode === 'write'"
+          :variant="mode === 'write' ? 'soft' : 'ghost'"
           color="neutral"
-          @click="chooseMode('split')"
+          @click="chooseMode('write')"
         />
-      </AppTooltip>
-      <UButton
-        label="Preview"
-        size="xs"
-        role="tab"
-        :aria-selected="mode === 'preview'"
-        :variant="mode === 'preview' ? 'soft' : 'ghost'"
-        color="neutral"
-        @click="mode = 'preview'"
-      />
-      <span class="flex-1" />
+        <AppTooltip shortcut="toggleSplitPreview" text="Show the preview next to the editor">
+          <UButton
+            label="Split"
+            size="xs"
+            role="tab"
+            :aria-selected="mode === 'split'"
+            :variant="mode === 'split' ? 'soft' : 'ghost'"
+            color="neutral"
+            @click="chooseMode('split')"
+          />
+        </AppTooltip>
+        <UButton
+          label="Preview"
+          size="xs"
+          role="tab"
+          :aria-selected="mode === 'preview'"
+          :variant="mode === 'preview' ? 'soft' : 'ghost'"
+          color="neutral"
+          @click="mode = 'preview'"
+        />
+      </div>
+      <span v-if="!$slots.intent" class="flex-1" />
       <AppTooltip v-if="suggestion" text="Insert a suggestion block with these lines">
         <UButton
           icon="i-lucide-file-diff"

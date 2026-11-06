@@ -1,6 +1,6 @@
 import { hasUploadPlaceholder, UPLOAD_PENDING_MESSAGE } from '../actions/attachments'
 import { replyTarget, type ReplyTarget } from '../actions/reply'
-import { canToggleResolved, needsDetail, type PullRequest, type PullSnapshot, type ThreadRecord, type Viewer } from '../domain/types'
+import { canToggleResolved, needsDetail, type PullRequest, type PullSnapshot, type ReviewVerdict, type ThreadRecord, type Viewer } from '../domain/types'
 
 export type DraftMode = 'manual' | 'after_push'
 export type DraftStatus = 'held' | 'queued' | 'sending' | 'failed'
@@ -13,6 +13,8 @@ export interface Draft {
   body: string
   mode: DraftMode
   resolveOnSend: boolean
+  /** Sent as a review of this kind instead of a comment. Only on a main thread. */
+  review: ReviewVerdict | null
   status: DraftStatus
   /** Head commit when queued, so the next push is any other commit. */
   queuedAtHead: string | null
@@ -34,6 +36,7 @@ export function newDraft(threadKey: string, prKey: string, now: string): Draft {
     body: '',
     mode: 'manual',
     resolveOnSend: false,
+    review: null,
     status: 'held',
     queuedAtHead: null,
     queuedAtStats: null,
@@ -74,6 +77,9 @@ export function fillPlaceholders(body: string, pr: Pick<PullRequest, 'url' | 'he
   return body.replaceAll('{commit}', `${pr.url}/commits/${pr.headOid}`)
 }
 
+/** Only an approval goes without saying anything. */
+export const canBeEmpty = (draft: Pick<Draft, 'review'>) => draft.review === 'approve'
+
 export type SendPlan =
   | { ok: true, target: ReplyTarget | null, resolveThreadId: string | null }
   | { ok: false, error: string }
@@ -86,9 +92,9 @@ export function planSend(draft: Draft, snapshot: PullSnapshot | undefined): Send
 
   let target: ReplyTarget | null = null
   if (!draft.postedAt) {
-    if (!draft.body.trim()) return { ok: false, error: 'This draft is empty.' }
+    if (!draft.body.trim() && !canBeEmpty(draft)) return { ok: false, error: 'This draft is empty.' }
     if (hasUploadPlaceholder(draft.body)) return { ok: false, error: UPLOAD_PENDING_MESSAGE }
-    target = replyTarget(thread, snapshot.pr.nodeId, fillPlaceholders(draft.body, snapshot.pr))
+    target = replyTarget(thread, snapshot.pr.nodeId, fillPlaceholders(draft.body, snapshot.pr), draft.review)
     if (!target) return { ok: false, error: 'This thread can’t be replied to.' }
   }
 
@@ -153,11 +159,10 @@ export function reconcileInterrupted(draft: Draft, snapshot: PullSnapshot, viewe
   if (draft.postedAt) return { kind: 'posted', at: draft.postedAt }
   const body = fillPlaceholders(draft.body, snapshot.pr).trim()
   const thread = snapshot.threads.find(t => t.key === draft.threadKey)
-  // A review summary's reply lives in the main conversation.
+  // A review summary's reply lives in the main conversation. A review is a thread of its own.
   const where = thread?.kind === 'review_summary' ? `${snapshot.pr.key}:main` : draft.threadKey
   const found = snapshot.events.find(e =>
-    e.threadKey === where
-    && e.kind === 'comment'
+    (draft.review ? e.kind === 'review' : e.threadKey === where && e.kind === 'comment')
     && e.actor?.login.toLowerCase() === viewer.login.toLowerCase()
     && (!draft.sendingAt || e.at >= draft.sendingAt.slice(0, 19))
     && (e.body ?? '').trim() === body)

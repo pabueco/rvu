@@ -4,6 +4,7 @@ import {
 } from '@core/drafts/drafts'
 import { sendDraft } from '@core/drafts/runner'
 import type { ThreadView } from '@core/domain/threadView'
+import type { ReviewVerdict } from '@core/domain/types'
 import { services, whenReady } from './useWorkspace'
 
 const AUTO_SEND_SETTING = 'autoSendAfterPush'
@@ -38,7 +39,7 @@ async function remove(threadKey: string) {
 const timers = new Map<string, ReturnType<typeof setTimeout>>()
 const pendingText = new Map<string, { view: ThreadView, body: string }>()
 
-/** Writes what's been typed. An emptied editor deletes a plain draft. */
+/** Writes what's been typed. An emptied editor deletes a plain draft, but not a review being written. */
 async function flushText(threadKey: string) {
   clearTimeout(timers.get(threadKey))
   timers.delete(threadKey)
@@ -47,7 +48,7 @@ async function flushText(threadKey: string) {
   pendingText.delete(threadKey)
 
   const existing = drafts.value.get(threadKey)
-  if (!pending.body.trim() && !existing?.resolveOnSend && existing?.status !== 'queued') {
+  if (!pending.body.trim() && !existing?.resolveOnSend && !existing?.review && existing?.status !== 'queued') {
     if (existing) await remove(threadKey)
     return
   }
@@ -114,6 +115,14 @@ async function unqueueThreadDraft(view: ThreadView) {
 async function setResolveOnSend(view: ThreadView, resolveOnSend: boolean) {
   const draft = await ensureDraft(view)
   await persist({ ...draft, resolveOnSend, updatedAt: nowIso() })
+}
+
+/** Null writes a plain comment again. */
+async function setReview(view: ThreadView, review: ReviewVerdict | null) {
+  const draft = await ensureDraft(view)
+  if (draft.review === review) return
+  if (!review && !draft.body.trim() && !draft.resolveOnSend && draft.status !== 'queued') return remove(view.thread.key)
+  await persist({ ...draft, review, updatedAt: nowIso() })
 }
 
 async function discard(threadKey: string) {
@@ -220,6 +229,7 @@ export function useDrafts() {
     queueThreadDraft,
     unqueueThreadDraft,
     setResolveOnSend,
+    setReview,
     discard,
     send,
     sendPrompt,

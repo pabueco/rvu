@@ -2,7 +2,7 @@
 import { autocompletion, closeBrackets, type CompletionContext, type CompletionResult } from '@codemirror/autocomplete'
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
 import { markdown } from '@codemirror/lang-markdown'
-import { EditorState, Transaction } from '@codemirror/state'
+import { Compartment, EditorState, Transaction } from '@codemirror/state'
 import { dropCursor, EditorView, keymap, placeholder as placeholderExtension } from '@codemirror/view'
 import { blockAt, placeholderEdit } from '@core/actions/attachments'
 import { rankMentions, type MentionableUser } from '@core/actions/editing'
@@ -119,6 +119,9 @@ const theme = EditorView.theme({
   },
 })
 
+/** The placeholder can change while the editor lives, such as when choosing to review. */
+const placeholderSlot = new Compartment()
+
 onMounted(() => {
   view = new EditorView({
     parent: host.value!,
@@ -130,7 +133,7 @@ onMounted(() => {
         closeBrackets(),
         dropCursor(),
         EditorView.lineWrapping,
-        placeholderExtension(props.placeholder ?? ''),
+        placeholderSlot.of(placeholderExtension(props.placeholder ?? '')),
         autocompletion({ override: [mentionSource], icons: false, activateOnTyping: true }),
         // Before the default keymap, so Mod-Enter doesn't insert a line.
         keymap.of([
@@ -181,6 +184,10 @@ onMounted(() => {
     const { scrollTop, scrollHeight, clientHeight } = scroller
     if (scrollHeight > clientHeight) emit('position', scrollTop / (scrollHeight - clientHeight))
   })
+})
+
+watch(() => props.placeholder, (text) => {
+  view?.dispatch({ effects: placeholderSlot.reconfigure(placeholderExtension(text ?? '')) })
 })
 
 // Outside changes, such as clearing after a send.

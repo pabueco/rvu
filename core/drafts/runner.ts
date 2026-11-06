@@ -3,7 +3,7 @@ import type { PullSnapshot } from '../domain/types'
 import { planSend, type Draft } from './drafts'
 
 export interface SendDeps {
-  host: Pick<HostAdapter, 'replyToThread' | 'addComment' | 'setThreadResolved'>
+  host: Pick<HostAdapter, 'replyToThread' | 'addComment' | 'submitReview' | 'setThreadResolved'>
   saveDraft(draft: Draft): Promise<void>
   removeDraft(threadKey: string): Promise<void>
   /** Links a reply to a thread GitHub has no link for. */
@@ -34,8 +34,10 @@ export async function sendDraft(draft: Draft, snapshot: PullSnapshot | undefined
 
   try {
     if (plan.target) {
-      if (plan.target.kind === 'thread') await deps.host.replyToThread(plan.target.threadId, plan.target.body)
-      else await deps.host.addComment(plan.target.prNodeId, plan.target.body)
+      const target = plan.target
+      if (target.kind === 'thread') await deps.host.replyToThread(target.threadId, target.body)
+      else if (target.kind === 'review') await deps.host.submitReview(target.prNodeId, target.verdict, target.body)
+      else await deps.host.addComment(target.prNodeId, target.body)
 
       const at = deps.now()
       current = { ...current, postedAt: at, updatedAt: at }

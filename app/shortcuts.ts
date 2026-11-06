@@ -4,7 +4,7 @@ export type ShortcutId =
   | 'nextThread' | 'previousThread' | 'nextNeedingYou'
   | 'goInbox' | 'goWaiting' | 'goDrafts' | 'goMainThread' | 'goPrView'
   | 'filterAll' | 'filterMine' | 'filterReviewing'
-  | 'reply' | 'resolve' | 'markDone' | 'toggleReplyPlacement' | 'toggleSplitPreview'
+  | 'reply' | 'reviewComment' | 'reviewApprove' | 'reviewRequestChanges' | 'resolve' | 'markDone' | 'toggleReplyPlacement' | 'toggleSplitPreview'
   | 'openPr' | 'openThread' | 'openOnGitHub' | 'openInEditor'
   | 'copyBranch' | 'copyCheckout' | 'copyPrLink' | 'copyGitHubLink' | 'copyTitle'
   | 'commandBar' | 'showShortcuts' | 'openSettings' | 'reload'
@@ -40,7 +40,10 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'filterMine', keys: ['F', 'M'], label: 'Show threads on my PRs', group: 'Navigate' },
   { id: 'filterReviewing', keys: ['F', 'R'], label: 'Show threads on PRs I’m reviewing', group: 'Navigate' },
 
-  { id: 'reply', keys: 'R', label: 'Reply', group: 'Thread' },
+  { id: 'reply', keys: ['R', 'R'], label: 'Reply', group: 'Thread' },
+  { id: 'reviewComment', keys: ['R', 'C'], label: 'Review the PR with a comment', group: 'Thread' },
+  { id: 'reviewApprove', keys: ['R', 'A'], label: 'Review the PR with an approval', group: 'Thread' },
+  { id: 'reviewRequestChanges', keys: ['R', 'X'], label: 'Review the PR and request changes', group: 'Thread' },
   { id: 'resolve', keys: 'E', label: 'Resolve or unresolve', group: 'Thread' },
   { id: 'markDone', keys: 'D', label: 'Mark done locally, or undo it', group: 'Thread' },
   { id: 'toggleReplyPlacement', keys: 'Mod+\\', label: 'Move the reply section', group: 'Thread' },
