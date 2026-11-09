@@ -3,7 +3,7 @@
 A small desktop app for GitHub pull request conversations, laid out like a mail client. Every thread has a derived state saying whose turn it is, and the inbox, grouping and notifications all follow from that state.
 
 - **Three panes:** smart folders and PRs, then threads, then the thread itself.
-- **States:** Needs you, Waiting, Addressed?, Done, Resolved and Quiet. Done is yours alone, and Resolved means GitHub says so. Hover over one to see why it applies.
+- **States:** Needs you, Waiting, Addressed?, Done, Resolved and Quiet. Done is yours alone, and Resolved means GitHub says so. Hover over one to see why it applies. A PR's Done and Addressed? sections mark the threads still open on GitHub, and can resolve them all at once.
 - **PR header:** branch, size, author, PR state, review, checks and conflicts, with menus for opening and copying. You can switch a PR between draft, open and closed, and hovering over the checks lists them all, failing first with what went wrong, each linking to its run.
 - **Provider:** GitHub or Graphite per repo, detected or set by hand. With Graphite, links lead there and the checkout command uses `gt get`.
 - **Stacks:** detected from base branches, so they work for Graphite, other tools and hand-made stacks. Named from their PR titles by the model built into macOS, when it's available.

@@ -230,6 +230,10 @@ export interface PullSnapshot {
  */
 export const canToggleResolved = (t: Pick<ThreadRecord, 'can'>) => t.can.resolve || t.can.unresolve
 
+/** Still open on the host, and the viewer may resolve it. */
+export const canResolve = (t: Pick<ThreadRecord, 'can' | 'isResolved' | 'remoteId'>) =>
+  t.can.resolve && !t.isResolved && t.remoteId !== null
+
 export const canReplyIn = (t: Pick<ThreadRecord, 'can' | 'kind'>) => t.can.reply && t.kind !== 'review_request' && t.kind !== 'description'
 
 export const repoOfPrKey = (prKey: string) => prKey.slice(0, prKey.lastIndexOf('#'))

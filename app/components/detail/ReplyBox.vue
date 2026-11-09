@@ -2,7 +2,7 @@
 import type { ThreadView } from '@core/domain/threadView'
 import { hasUploadPlaceholder, UPLOAD_PENDING_MESSAGE } from '@core/actions/attachments'
 import { quoteBlock } from '@core/actions/editing'
-import { canReplyIn, canToggleResolved, type ReviewVerdict } from '@core/domain/types'
+import { canReplyIn, canResolve, canToggleResolved, type ReviewVerdict } from '@core/domain/types'
 import { canBeEmpty } from '@core/drafts/drafts'
 import { services } from '~/composables/useWorkspace'
 
@@ -44,7 +44,7 @@ watch(reviewMatters, (matters) => {
   if (matters) void services().engine.refresh(props.view.pr.key).catch(() => {})
 }, { immediate: true })
 const canToggle = computed(() => canToggleResolved(props.view.thread))
-const resolvable = computed(() => canToggle.value && !props.view.thread.isResolved)
+const resolvable = computed(() => canResolve(props.view.thread))
 const error = computed(() => actionError.value ?? draft.value?.error ?? null)
 // A review chosen before the PR closed stays visible, so it's clear what sending does.
 const reviewable = computed(() => props.view.thread.kind === 'main' && (actions.canReview.value || review.value !== null))

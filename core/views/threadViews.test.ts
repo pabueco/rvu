@@ -276,6 +276,18 @@ describe('views', () => {
     }
   })
 
+  it('offers resolving in a PR\'s done and addressed sections only', () => {
+    const groups = runView(prView('o/r#1', 'PR'), views)
+    expect(groups.filter(g => g.resolvable).map(g => g.key)).toEqual([])
+    const done = thread('o/r#3', 'done')
+    const outdated = thread('o/r#3', 'outdated', { isOutdated: true })
+    const local = emptyLocalState()
+    local.overrides[done.key] = { state: 'done', at: 't9' }
+    const push: ConvEvent = { id: 'p', kind: 'push', prKey: 'o/r#3', at: 't2', actor: null }
+    const withBoth = runView(prView('o/r#3', 'PR'), derive([snap(pr(3), [done, outdated], [message(done, 't1'), message(outdated, 't1'), push])], local))
+    expect(withBoth.filter(g => g.resolvable).map(g => g.key)).toEqual(['addressed', 'done'])
+  })
+
   it('a PR only shows its own threads', () => {
     const groups = runView(prView('o/r#2', 'PR'), views)
     expect(groups.flatMap(g => g.threads).every(t => t.pr.number === 2)).toBe(true)

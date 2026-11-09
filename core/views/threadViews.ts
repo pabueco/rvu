@@ -7,6 +7,8 @@ export interface ViewGroup {
   threads: ThreadView[]
   collapsedByDefault?: boolean
   dimmed?: boolean
+  /** Its threads are finished with, so those still open on the host can be resolved from here. */
+  resolvable?: boolean
 }
 
 /**
@@ -66,6 +68,7 @@ export function prView(prKey: string, title: string): ViewDefinition {
           threads: rest.filter(t => t.state === state),
           collapsedByDefault: settled,
           dimmed: settled,
+          resolvable: state === 'done' || state === 'addressed',
         }
       }
       return [

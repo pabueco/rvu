@@ -13,6 +13,8 @@ defineProps<{
   dimmed?: boolean
   /** For a card outside the state sections, which can't otherwise say its state. */
   showState?: boolean
+  /** Done here, but not resolved on the host yet. */
+  openOnHost?: boolean
 }>()
 </script>
 
@@ -77,6 +79,12 @@ defineProps<{
         name="i-lucide-list-checks"
         class="size-3 shrink-0 text-primary"
         aria-label="Reply pending in your review"
+      />
+      <UIcon
+        v-if="openOnHost"
+        name="i-lucide-circle-dashed"
+        class="size-3 shrink-0 text-dimmed"
+        aria-label="Still open on GitHub"
       />
       <UIcon v-if="card.outdated" name="i-lucide-history" class="size-3 shrink-0 text-dimmed" aria-label="Outdated" />
       <span v-if="card.at" class="shrink-0 text-dimmed tabular-nums">{{ shortAgo(card.at, now) }}</span>

@@ -128,6 +128,7 @@ The PR header shows the type, scope and number above the title, then PR state, r
 - Code blocks in messages and reply previews have a copy button, which appears on hover or keyboard focus. Suggested changes don't.
 - A review's message in the right pane shows a badge with its verdict: Approved, Changes requested, Commented or Dismissed.
 - In a PR: an overview on top, then the main conversation pinned below it, with a badge for its state unless it's Quiet, then sections Needs you, Waiting, Addressed?, Quiet, and Resolved (collapsed, greyed out).
+- In Done and Addressed?, a thread the user can resolve on GitHub has a dashed-circle marker. The section's header has "Resolve 3" for all of them at once. It needs no confirmation, since Unresolve takes it back, and a toast says if any failed.
 - The overview starts with Description, which opens the PR's description on its own. The description also stays at the top of the main thread, which then reads just "Main thread" when that's all it has.
 - Below it are links that tools posted as comments. Linear issues show without setup. Other links are added from a bot's comment in the main thread with "Add to PR links…". Settings lists them by repo, where they can be edited or removed. A kind with several links, such as two Linear issues, gets a collapsible header with a line beside its links, as stacks have in the sidebar. A divider marks where the threads start. A click opens the link, and right-clicking offers copying it or showing the comment it came from. That comment stays folded in the main thread, labelled with its link.
 - Collapsed groups are remembered across restarts. Those of a closed PR or a removed repo are forgotten after the next sync.
@@ -150,7 +151,7 @@ Light and dark themes follow the system setting.
 - **Waiting:** threads in state Waiting, so the user can see what to nudge.
 - **Drafts:** all unsent drafts grouped by PR, showing their send mode.
 - **Filter:** Inbox and Waiting have All, Mine and Reviewing at the top, with a count on each, going by the PR's role. Threads on PRs that are only Involved or Other show under All. Each folder remembers its choice. The badge, menu bar and sidebar counts and notifications always cover the whole inbox, so a filter can't make it look clear. Opening a thread from a notification or the menu bar, or `n` running out of threads, switches a filter that would hide what's next to All.
-- Clearing the inbox means replying, resolving, or marking a thread done locally.
+- Clearing the inbox means replying, resolving, or marking a thread done locally. Done threads can be resolved on GitHub later, one by one or a section at a time.
 
 ### Thread detail
 

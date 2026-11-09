@@ -687,6 +687,22 @@ async function setResolved(view: ThreadView, resolved: boolean) {
   await engine.applyResolved(view.pr.key, view.thread.key, isResolved)
 }
 
+/** One at a time, going on past failures, which it counts with the first error. */
+async function resolveThreads(views: ThreadView[]): Promise<{ failed: number, error: string | null }> {
+  let failed = 0
+  let error: string | null = null
+  for (const view of views) {
+    try {
+      await setResolved(view, true)
+    }
+    catch (e) {
+      failed++
+      error ??= e instanceof Error ? e.message : String(e)
+    }
+  }
+  return { failed, error }
+}
+
 async function markDone(view: ThreadView) {
   // Already settled for everyone, so done would add nothing. A description has no turns.
   if (view.thread.isResolved || view.thread.kind === 'description') return
@@ -947,6 +963,7 @@ export function useWorkspace() {
     uploadAttachment,
     linkReply,
     setResolved,
+    resolveThreads,
     markDone,
     clearOverride,
     syncNow: syncRepo,

@@ -12,6 +12,8 @@ const props = defineProps<{
   draft?: DraftStatus
   /** For a card outside the state sections, which can't otherwise say its state. */
   showState?: boolean
+  /** Finished with, but still open on the host. */
+  resolvable?: boolean
 }>()
 const { selectedThreadKey, selection, openThread, openInPrView, markRead, markUnread, viewer, titleParser } = useWorkspace()
 
@@ -46,6 +48,7 @@ const menu = computed(() => [
       :selected="selected"
       :dimmed="dimmed"
       :show-state="showState"
+      :open-on-host="resolvable"
       @click="openThread(view)"
     />
   </UContextMenu>

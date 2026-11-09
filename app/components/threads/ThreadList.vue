@@ -1,12 +1,14 @@
 <script setup lang="ts">
+import { canResolve } from '@core/domain/types'
 import { collapseKeys } from '@core/views/collapseKeys'
 import { folderEmptyMessage } from '@core/views/roleFilter'
-import { OVERVIEW_GROUP } from '@core/views/threadViews'
+import { OVERVIEW_GROUP, type ViewGroup } from '@core/views/threadViews'
 
 const {
   currentView, currentGroups, currentThreadTree, selection, repos, prLoad, folderViews, setFolderView, prHeaderOf,
-  filterableFolder, folderFilters, setFolderFilter, currentRoleCounts,
+  filterableFolder, folderFilters, setFolderFilter, currentRoleCounts, resolveThreads,
 } = useWorkspace()
+const toast = useToast()
 const { drafts } = useDrafts()
 const { isCollapsed, toggle } = useCollapsed()
 
@@ -31,6 +33,20 @@ const folderView = computed(() => selection.value.kind === 'folder' ? folderView
 function toggleFolderView() {
   if (selection.value.kind !== 'folder') return
   void setFolderView(selection.value.id, folderView.value === 'grouped' ? 'flat' : 'grouped')
+}
+
+const toResolve = (group: ViewGroup) => group.resolvable ? group.threads.filter(view => canResolve(view.thread)) : []
+
+const resolvingGroup = ref<string | null>(null)
+async function resolveGroup(group: ViewGroup) {
+  resolvingGroup.value = group.key
+  try {
+    const { failed, error } = await resolveThreads(toResolve(group))
+    if (failed) toast.add({ title: `Couldn’t resolve ${failed === 1 ? '1 thread' : `${failed} threads`}: ${error}`, color: 'error' })
+  }
+  finally {
+    resolvingGroup.value = null
+  }
 }
 
 const emptyMessage = computed(() => {
@@ -102,7 +118,20 @@ const emptyMessage = computed(() => {
               :highlight="group.key === 'needs_you'"
               :collapsed="isCollapsed(groupKey(group.key), group.collapsedByDefault ?? false)"
               @toggle="toggle(groupKey(group.key), group.collapsedByDefault ?? false)"
-            />
+            >
+              <template v-if="toResolve(group).length" #actions>
+                <AppTooltip text="Resolve these threads on GitHub">
+                  <UButton
+                    :label="`Resolve ${toResolve(group).length}`"
+                    size="xs"
+                    variant="ghost"
+                    color="neutral"
+                    :loading="resolvingGroup === group.key"
+                    @click="resolveGroup(group)"
+                  />
+                </AppTooltip>
+              </template>
+            </ThreadsSectionHeader>
             <template v-if="!group.label || !isCollapsed(groupKey(group.key), group.collapsedByDefault ?? false)">
               <ThreadsThreadCard
                 v-for="view in group.threads"
@@ -113,6 +142,7 @@ const emptyMessage = computed(() => {
                 :dimmed="group.dimmed"
                 :show-state="!isFolder && !group.label"
                 :draft="drafts.get(view.thread.key)?.status"
+                :resolvable="group.resolvable && canResolve(view.thread)"
               />
             </template>
           </div>
