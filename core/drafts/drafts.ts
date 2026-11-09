@@ -1,5 +1,5 @@
-import { hasUploadPlaceholder, UPLOAD_PENDING_MESSAGE } from '../actions/attachments'
-import { replyTarget, type ReplyHow, type ReplyTarget } from '../actions/reply'
+import { hasUploadPlaceholder, UPLOAD_PENDING_MESSAGE } from '../compose/attachments'
+import { replyTarget, type ReplyHow, type ReplyTarget } from '../compose/reply'
 import { canToggleResolved, needsDetail, type PullRequest, type PullSnapshot, type ReviewVerdict, type ThreadRecord, type Viewer } from '../domain/types'
 
 export type DraftMode = 'manual' | 'after_push'

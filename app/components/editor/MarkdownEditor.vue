@@ -4,8 +4,8 @@ import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
 import { markdown } from '@codemirror/lang-markdown'
 import { Compartment, EditorState, Transaction } from '@codemirror/state'
 import { dropCursor, EditorView, keymap, placeholder as placeholderExtension } from '@codemirror/view'
-import { blockAt, placeholderEdit } from '@core/actions/attachments'
-import { rankMentions, type MentionableUser } from '@core/actions/editing'
+import { blockAt, placeholderEdit } from '@core/compose/attachments'
+import { rankMentions, type MentionableUser } from '@core/compose/editing'
 
 const props = defineProps<{
   modelValue: string

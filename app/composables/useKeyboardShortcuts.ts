@@ -12,7 +12,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     uiZoom, setUiZoom, contentTextSize, setContentTextSize,
   } = useWorkspace()
   const navigation = useThreadNavigation()
-  const actions = usePrActions()
+  const commands = usePrCommands()
   const { settingsOpen, shortcutsOpen, commandBarOpen } = useAppDialogs()
   const toast = useToast()
 
@@ -41,7 +41,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
       const main = threads.value.find(t => t.pr.key === currentPr.value?.key && t.thread.kind === 'main')
       if (main) void openThread(main)
     },
-    goPrView: actions.openPrView,
+    goPrView: commands.openPrView,
     filterAll: () => filterBy('all'),
     filterMine: () => filterBy('mine'),
     filterReviewing: () => filterBy('reviewing'),
@@ -61,24 +61,24 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
         actions: [{ label: 'Mark done', onClick: () => void attempt(() => markDone(view)) }],
       })
     },
-    reviewComment: () => void actions.startReview('comment'),
-    reviewApprove: () => void actions.startReview('approve'),
-    reviewRequestChanges: () => void actions.startReview('request_changes'),
+    reviewComment: () => void commands.startReview('comment'),
+    reviewApprove: () => void commands.startReview('approve'),
+    reviewRequestChanges: () => void commands.startReview('request_changes'),
     markDone: () => {
       const view = selectedThread.value
       if (view) void attempt(() => view.overridden ? clearOverride(view) : markDone(view))
     },
     toggleReplyPlacement: () => void setReplyPlacement(replyPlacement.value === 'right' ? 'bottom' : 'right'),
     toggleSplitPreview: () => void setSplitPreview(!splitPreview.value),
-    openPr: actions.openPr,
-    openThread: actions.openThread,
-    openOnGitHub: actions.openOnGitHub,
-    openInEditor: actions.openInEditor,
-    copyBranch: () => void actions.copyBranch(),
-    copyCheckout: () => void actions.copyCheckout(),
-    copyPrLink: () => void actions.copyPrLink(),
-    copyGitHubLink: () => void actions.copyGitHubLink(),
-    copyTitle: () => void actions.copyTitle(),
+    openPr: commands.openPr,
+    openThread: commands.openThread,
+    openOnGitHub: commands.openOnGitHub,
+    openInEditor: commands.openInEditor,
+    copyBranch: () => void commands.copyBranch(),
+    copyCheckout: () => void commands.copyCheckout(),
+    copyPrLink: () => void commands.copyPrLink(),
+    copyGitHubLink: () => void commands.copyGitHubLink(),
+    copyTitle: () => void commands.copyTitle(),
     commandBar: () => { commandBarOpen.value = true },
     showShortcuts: () => { shortcutsOpen.value = true },
     openSettings: () => { settingsOpen.value = true },

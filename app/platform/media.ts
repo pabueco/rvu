@@ -1,4 +1,4 @@
-import { classifyAttachment } from '@core/actions/attachments'
+import { classifyAttachment } from '@core/compose/attachments'
 
 export interface ViewableImage {
   src: string

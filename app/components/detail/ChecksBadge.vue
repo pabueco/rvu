@@ -5,7 +5,7 @@ import { collapseKeys } from '@core/views/collapseKeys'
 
 const props = defineProps<{ checks: CheckSummary }>()
 
-const actions = usePrActions()
+const commands = usePrCommands()
 const { details, load } = useCheckDetails()
 
 const BADGES = {
@@ -47,7 +47,7 @@ const detailOf = (check: CheckItem) => check.id ? details.value[check.id] : unde
     :content="{ align: 'start' }"
     @update:open="(open: boolean) => open && load(checks)"
   >
-    <UButton size="xs" variant="subtle" v-bind="BADGES[checks.state]" :label="checksLabel(checks)" @click="actions.openChecks" />
+    <UButton size="xs" variant="subtle" v-bind="BADGES[checks.state]" :label="checksLabel(checks)" @click="commands.openChecks" />
     <template #content>
       <div class="w-md max-w-full text-sm">
         <!-- A summary cached before it held the checks has only its counts. -->
@@ -69,7 +69,7 @@ const detailOf = (check: CheckItem) => check.id ? details.value[check.id] : unde
                   type="button"
                   class="w-full rounded-sm px-2 py-1 text-start transition-colors hover:bg-elevated"
                   :title="check.name"
-                  @click="actions.openCheck(check.url)"
+                  @click="commands.openCheck(check.url)"
                 >
                   <span class="flex items-center gap-1.5">
                     <UIcon :name="ROW_ICONS[check.kind].name" class="size-4 shrink-0" :class="ROW_ICONS[check.kind].class" />

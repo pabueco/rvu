@@ -1,5 +1,5 @@
-import { placeholderEdit } from '@core/actions/attachments'
-import type { ReplyHow } from '@core/actions/reply'
+import { placeholderEdit } from '@core/compose/attachments'
+import type { ReplyHow } from '@core/compose/reply'
 import {
   holdDraft, newDraft, pendingAfterPush, queueForPush, reconcileInterrupted, type Draft, type PushPrompt,
 } from '@core/drafts/drafts'

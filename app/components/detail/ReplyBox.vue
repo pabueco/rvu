@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { ThreadView } from '@core/domain/threadView'
-import { hasUploadPlaceholder, UPLOAD_PENDING_MESSAGE } from '@core/actions/attachments'
-import { quoteBlock } from '@core/actions/editing'
+import { hasUploadPlaceholder, UPLOAD_PENDING_MESSAGE } from '@core/compose/attachments'
+import { quoteBlock } from '@core/compose/editing'
 import { canReplyIn, canResolve, canToggleResolved, type ReviewVerdict } from '@core/domain/types'
 import { canBeEmpty } from '@core/drafts/drafts'
 import { services } from '~/composables/useWorkspace'
@@ -15,7 +15,7 @@ const { setResolved, markDone, clearOverride, setReplyPlacement, snapshots } = u
 const {
   drafts, updateText, flushText, replaceInDraft, sendThreadDraft, queueThreadDraft, unqueueThreadDraft, setResolveOnSend, setReview, discard,
 } = useDrafts()
-const actions = usePrActions()
+const commands = usePrCommands()
 
 const key = computed(() => props.view.thread.key)
 const draft = computed(() => drafts.value.get(key.value) ?? null)
@@ -39,7 +39,7 @@ const canSend = computed(() =>
 
 // Starting a pending review on GitHub doesn't change the PR, so syncing doesn't notice
 // it. Writing a review sends it along, and a reply on code can only join it.
-const reviewMatters = computed(() => review.value !== null || (props.view.thread.kind === 'code' && actions.canReview.value))
+const reviewMatters = computed(() => review.value !== null || (props.view.thread.kind === 'code' && commands.canReview.value))
 watch(reviewMatters, (matters) => {
   if (matters) void services().engine.refresh(props.view.pr.key).catch(() => {})
 }, { immediate: true })
@@ -47,7 +47,7 @@ const canToggle = computed(() => canToggleResolved(props.view.thread))
 const resolvable = computed(() => canResolve(props.view.thread))
 const error = computed(() => actionError.value ?? draft.value?.error ?? null)
 // A review chosen before the PR closed stays visible, so it's clear what sending does.
-const reviewable = computed(() => props.view.thread.kind === 'main' && (actions.canReview.value || review.value !== null))
+const reviewable = computed(() => props.view.thread.kind === 'main' && (commands.canReview.value || review.value !== null))
 
 const VERDICTS: { value: ReviewVerdict, label: string, icon: string, color: 'neutral' | 'success' | 'caution', send: string }[] = [
   { value: 'comment', label: 'Comment', icon: 'i-lucide-message-square', color: 'neutral', send: 'Submit review' },
@@ -145,7 +145,7 @@ const replyActions = computed<[ReplyAction, ReplyAction | null]>(() => {
     return [{ id: 'review', label: 'Add to review', tooltip: 'Add to your pending review. Nobody sees it until you submit the review.', run: addToReview }, null]
   }
   const sendNow: ReplyAction = { id: 'send', label: verdict.value?.send ?? 'Send now', tooltip: 'Send now', run: send }
-  if (!actions.canReview.value) {
+  if (!commands.canReview.value) {
     if (isQueued.value) return [sendNow, null]
     return [sendNow, { id: 'queue', label: 'Send after push', tooltip: 'Send after the next push. Use {commit} to link the new commit.', run: queue }]
   }
@@ -271,12 +271,12 @@ watch(quoteRequest, (request) => {
           @update:model-value="setResolveOnSend(view, $event === true)"
         />
       </template>
-      <AppTooltip v-if="view.thread.kind === 'review_request' && actions.canReview.value" text="Write your review in the main thread">
+      <AppTooltip v-if="view.thread.kind === 'review_request' && commands.canReview.value" text="Write your review in the main thread">
         <UButton
           label="Review"
           icon="i-lucide-list-checks"
           size="sm"
-          @click="actions.startReview()"
+          @click="commands.startReview()"
         />
       </AppTooltip>
       <span class="flex-1" />

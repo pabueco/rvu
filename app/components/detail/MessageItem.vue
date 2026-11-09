@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { hasUploadPlaceholder, UPLOAD_PENDING_MESSAGE } from '@core/actions/attachments'
+import { hasUploadPlaceholder, UPLOAD_PENDING_MESSAGE } from '@core/compose/attachments'
 import { shortAgo } from '@core/domain/preview'
 import { REACTIONS, reactorsLabel } from '@core/domain/reactions'
 import { inlineCommentsLabel } from '@core/domain/threadTimeline'

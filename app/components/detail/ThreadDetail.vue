@@ -4,7 +4,7 @@ import { shortAgo } from '@core/domain/preview'
 import { canReplyIn } from '@core/domain/types'
 
 const { selectedThread, selection, snapshots, currentPr, prLoad, openedAt, policy, replyPlacement, viewer } = useWorkspace()
-const actions = usePrActions()
+const commands = usePrCommands()
 
 const PANE_PADDING = 16
 const RESIZE_HANDLE = 'before:transition-colors hover:before:bg-primary/40 active:before:bg-primary/60'
@@ -141,7 +141,7 @@ const emptyMessage = computed(() => {
         <p class="flex-1 min-w-0 truncate font-mono text-xs text-muted select-text" :title="location">
           {{ location }}
         </p>
-        <AppTooltip v-if="actions.editorUrl.value" shortcut="openInEditor" text="Open in editor">
+        <AppTooltip v-if="commands.editorUrl.value" shortcut="openInEditor" text="Open in editor">
           <UButton
             icon="i-lucide-code"
             size="xs"
@@ -149,10 +149,10 @@ const emptyMessage = computed(() => {
             color="neutral"
             label="Open in editor"
             class="shrink-0"
-            @click="actions.openInEditor"
+            @click="commands.openInEditor"
           />
         </AppTooltip>
-        <AppTooltip shortcut="openThread" :text="`Open this thread on ${actions.hostName.value}`">
+        <AppTooltip shortcut="openThread" :text="`Open this thread on ${commands.hostName.value}`">
           <UButton
             icon="i-lucide-external-link"
             size="xs"
@@ -160,7 +160,7 @@ const emptyMessage = computed(() => {
             color="neutral"
             label="Open thread"
             class="shrink-0"
-            @click="actions.openThread"
+            @click="commands.openThread"
           />
         </AppTooltip>
       </div>

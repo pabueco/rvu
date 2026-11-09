@@ -5,7 +5,7 @@ import { PR_STATE_BADGES } from "~/prStateBadges";
 import { shortcutKeys, type ShortcutId } from "~/shortcuts";
 
 const { currentPr, selection, snapshots, titleParser } = useWorkspace();
-const actions = usePrActions();
+const commands = usePrCommands();
 
 const now = ref(Date.now());
 let timer: ReturnType<typeof setInterval>;
@@ -60,13 +60,13 @@ const branchMenu = computed(() => [
       "copyBranch",
       "Copy branch name",
       "i-lucide-git-branch",
-      actions.copyBranch,
+      commands.copyBranch,
     ),
     item(
       "copyCheckout",
       "Copy checkout command",
       "i-lucide-terminal",
-      actions.copyCheckout,
+      commands.copyCheckout,
     ),
   ],
 ]);
@@ -74,7 +74,7 @@ const branchMenu = computed(() => [
 const inFolder = computed(() => selection.value.kind === "folder");
 
 const actionsMenu = computed(() => {
-  const onGraphite = actions.provider.value === "graphite";
+  const onGraphite = commands.provider.value === "graphite";
   return [
     ...(inFolder.value
       ? [
@@ -83,7 +83,7 @@ const actionsMenu = computed(() => {
               "goPrView",
               "Open in PR view",
               "i-lucide-git-pull-request",
-              actions.openPrView,
+              commands.openPrView,
             ),
           ],
         ]
@@ -91,9 +91,9 @@ const actionsMenu = computed(() => {
     [
       item(
         "openPr",
-        `Open on ${actions.hostName.value}`,
+        `Open on ${commands.hostName.value}`,
         "i-lucide-external-link",
-        actions.openPr,
+        commands.openPr,
       ),
       ...(onGraphite
         ? [
@@ -101,7 +101,7 @@ const actionsMenu = computed(() => {
               "openOnGitHub",
               "Open on GitHub",
               "i-lucide-github",
-              actions.openOnGitHub,
+              commands.openOnGitHub,
             ),
           ]
         : []),
@@ -111,7 +111,7 @@ const actionsMenu = computed(() => {
         "copyPrLink",
         "Copy link to PR",
         "i-lucide-link",
-        actions.copyPrLink,
+        commands.copyPrLink,
       ),
       ...(onGraphite
         ? [
@@ -119,7 +119,7 @@ const actionsMenu = computed(() => {
               "copyGitHubLink",
               "Copy link to GitHub",
               "i-lucide-github",
-              actions.copyGitHubLink,
+              commands.copyGitHubLink,
             ),
           ]
         : []),
@@ -127,19 +127,19 @@ const actionsMenu = computed(() => {
         "copyTitle",
         "Copy title",
         "i-lucide-text-cursor",
-        actions.copyTitle,
+        commands.copyTitle,
       ),
       item(
         "copyBranch",
         "Copy branch name",
         "i-lucide-git-branch",
-        actions.copyBranch,
+        commands.copyBranch,
       ),
       item(
         "copyCheckout",
         "Copy checkout command",
         "i-lucide-terminal",
-        actions.copyCheckout,
+        commands.copyCheckout,
       ),
     ],
   ];
@@ -177,7 +177,7 @@ const actionsMenu = computed(() => {
           {{ parsed?.description }}
         </h2>
       </div>
-      <DetailReviewButton v-if="actions.canReview.value" />
+      <DetailReviewButton v-if="commands.canReview.value" />
       <AppTooltip v-if="inFolder" shortcut="goPrView" text="Open in PR view">
         <UButton
           icon="i-lucide-git-pull-request"
@@ -186,32 +186,32 @@ const actionsMenu = computed(() => {
           color="neutral"
           label="PR view"
           class="shrink-0"
-          @click="actions.openPrView"
+          @click="commands.openPrView"
         />
       </AppTooltip>
       <AppTooltip
         shortcut="openPr"
-        :text="`Open PR on ${actions.hostName.value}`"
+        :text="`Open PR on ${commands.hostName.value}`"
       >
         <UButton
           icon="i-lucide-external-link"
           size="xs"
           variant="soft"
           color="neutral"
-          :label="actions.hostName.value"
+          :label="commands.hostName.value"
           class="shrink-0"
-          @click="actions.openPr"
+          @click="commands.openPr"
         />
       </AppTooltip>
       <UDropdownMenu :items="actionsMenu" :content="{ align: 'end' }">
-        <AppTooltip text="PR actions">
+        <AppTooltip text="More">
           <UButton
             icon="i-lucide-ellipsis"
             size="xs"
             variant="ghost"
             color="neutral"
             class="shrink-0"
-            aria-label="PR actions"
+            aria-label="More"
           />
         </AppTooltip>
         <template #item-trailing="{ item: entry }">
@@ -228,7 +228,7 @@ const actionsMenu = computed(() => {
       <span class="flex flex-wrap items-center gap-1.5">
         <!-- Only the author changes the state here, and nobody changes a merged PR's. -->
         <UBadge
-          v-if="state === 'merged' || !actions.isMine.value"
+          v-if="state === 'merged' || !commands.isMine.value"
           size="md"
           variant="subtle"
           :icon="PR_STATE_BADGES[state].icon"

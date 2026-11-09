@@ -1,5 +1,5 @@
-import type { AttachmentFile } from '../../core/actions/attachments'
-import type { MentionableUser } from '../../core/actions/editing'
+import type { AttachmentFile } from '../../core/compose/attachments'
+import type { MentionableUser } from '../../core/compose/editing'
 import type { PrStateChange } from '../../core/domain/prStatus'
 import type { CheckDetail, MessageRemote, PrSignals, PullSnapshot, PushActivity, Reaction, ReactionContent, ReactorLists, ReviewVerdict, Viewer } from '../../core/domain/types'
 import { HostError, type HostAdapter, type PullIndexPage, type PullThreadStates, type RateBudget, type RepoInfo } from '../../core/sync/interfaces'

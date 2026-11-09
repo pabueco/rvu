@@ -1,4 +1,4 @@
-import { uploadPlaceholder, UPLOAD_PENDING_MESSAGE } from '../actions/attachments'
+import { uploadPlaceholder, UPLOAD_PENDING_MESSAGE } from '../compose/attachments'
 import { describe, expect, it, vi } from 'vitest'
 import type { ConvEvent, PullRequest, PullSnapshot, ThreadRecord, Viewer } from '../domain/types'
 import { HostError } from '../sync/interfaces'

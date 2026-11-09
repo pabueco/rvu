@@ -2,7 +2,7 @@
 import type { PendingReviewComment } from '@core/domain/types'
 
 defineProps<{ comments: PendingReviewComment[] }>()
-const { openPendingComment } = usePrActions()
+const { openPendingComment } = usePrCommands()
 const open = ref(false)
 
 function show(comment: PendingReviewComment) {

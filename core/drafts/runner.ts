@@ -1,4 +1,4 @@
-import type { ReplyHow } from '../actions/reply'
+import type { ReplyHow } from '../compose/reply'
 import type { HostAdapter } from '../sync/interfaces'
 import type { PullSnapshot } from '../domain/types'
 import { planSend, type Draft } from './drafts'

@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import type { PendingReviewComment } from '@core/domain/types'
 
-const actions = usePrActions()
+const commands = usePrCommands()
 
-const comments = computed(() => actions.pendingReview.value?.comments ?? [])
+const comments = computed(() => commands.pendingReview.value?.comments ?? [])
 
 const tooltip = computed(() => {
   const count = comments.value.length
   if (count) return `${count === 1 ? '1 comment' : `${count} comments`} pending in your review. Submit it in the main thread.`
-  return actions.reviewRequested.value ? 'Your review was requested. Write it in the main thread.' : 'Write a review in the main thread'
+  return commands.reviewRequested.value ? 'Your review was requested. Write it in the main thread.' : 'Write a review in the main thread'
 })
 
 const fileLabel = (c: PendingReviewComment) => `${c.path.split('/').pop()}${c.line ? `:${c.line}` : ''}`
@@ -33,7 +33,7 @@ const menu = computed(() => [
       label: fileLabel(comment),
       description: comment.body.trim().split('\n')[0],
       icon: 'i-lucide-message-square',
-      onSelect: () => void actions.openPendingComment(comment),
+      onSelect: () => void commands.openPendingComment(comment),
     })),
   ],
   [{
@@ -47,7 +47,7 @@ const menu = computed(() => [
 const discarding = ref(false)
 async function discard() {
   discarding.value = true
-  await actions.discardPendingReview()
+  await commands.discardPendingReview()
   discarding.value = false
   confirmOpen.value = false
 }
@@ -58,10 +58,10 @@ async function discard() {
     <AppTooltip shortcut="reviewComment" :text="tooltip">
       <UButton
         icon="i-lucide-list-checks"
-        :variant="actions.reviewRequested.value ? 'solid' : 'soft'"
-        :color="actions.reviewRequested.value ? 'primary' : 'neutral'"
+        :variant="commands.reviewRequested.value ? 'solid' : 'soft'"
+        :color="commands.reviewRequested.value ? 'primary' : 'neutral'"
         label="Review"
-        @click="actions.startReview()"
+        @click="commands.startReview()"
       >
         <template v-if="comments.length" #trailing>
           <UBadge :label="String(comments.length)" size="sm" variant="subtle" color="primary" class="tabular-nums" />
@@ -76,8 +76,8 @@ async function discard() {
     >
       <UButton
         icon="i-lucide-chevron-down"
-        :variant="actions.reviewRequested.value ? 'solid' : 'soft'"
-        :color="actions.reviewRequested.value ? 'primary' : 'neutral'"
+        :variant="commands.reviewRequested.value ? 'solid' : 'soft'"
+        :color="commands.reviewRequested.value ? 'primary' : 'neutral'"
         aria-label="Pending comments"
       />
     </UDropdownMenu>

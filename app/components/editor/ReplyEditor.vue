@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import {
   attachmentMarkdown, attachmentSizeError, classifyAttachment, uploadPlaceholder, withoutUploadPlaceholders, type AttachmentInfo,
-} from '@core/actions/attachments'
-import { suggestionBlock } from '@core/actions/editing'
+} from '@core/compose/attachments'
+import { suggestionBlock } from '@core/compose/editing'
 import type { ThreadView } from '@core/domain/threadView'
 import { HostError } from '@core/sync/interfaces'
 import { copyText, openExternal } from '~/platform/tauri'

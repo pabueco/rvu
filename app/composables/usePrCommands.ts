@@ -7,7 +7,7 @@ import { openExternal } from '~/platform/tauri'
 import { services } from './useWorkspace'
 
 /** Opening and copying things about the current PR, for its header, menus and shortcuts. */
-export function usePrActions() {
+export function usePrCommands() {
   const { currentPr, selectedThread, selection, checkouts, providerOf, openInPrView, threadUrlFor, viewer, snapshots, threads, openThread } = useWorkspace()
   const copy = useCopy()
   const toast = useToast()

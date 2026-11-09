@@ -4,7 +4,7 @@ import { PR_STATE_BADGES } from '~/prStateBadges'
 
 const props = defineProps<{ state: ChangeablePrState }>()
 
-const { setPrState } = usePrActions()
+const { setPrState } = usePrCommands()
 
 const changing = ref(false)
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { parseLogins } from '@core/actions/editing'
+import { parseLogins } from '@core/compose/editing'
 import { draftFromRule, type LinkRule } from '@core/domain/commentLinks'
 import { compileTitleFormat, DEFAULT_TITLE_FORMAT } from '@core/domain/prTitle'
 import type { PrListDensity, ReplyPlacement } from '~/composables/useWorkspace'

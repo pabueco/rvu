@@ -1,5 +1,5 @@
-import type { AttachmentFile } from '../actions/attachments'
-import type { MentionableUser } from '../actions/editing'
+import type { AttachmentFile } from '../compose/attachments'
+import type { MentionableUser } from '../compose/editing'
 import type { Draft } from '../drafts/drafts'
 import type { PrStateChange } from '../domain/prStatus'
 import type { StateOverride } from '../domain/threadState'

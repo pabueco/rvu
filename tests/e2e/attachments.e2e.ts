@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { GitHubAdapter } from '../../adapters/github/adapter'
 import { createNodeTransport } from '../../adapters/github/nodeTransport'
-import { attachmentMarkdown, classifyAttachment } from '../../core/actions/attachments'
+import { attachmentMarkdown, classifyAttachment } from '../../core/compose/attachments'
 import { HostError } from '../../core/sync/interfaces'
 import { assertSandbox, SANDBOX } from './guard'
 
