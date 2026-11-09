@@ -1,0 +1,80 @@
+<script setup lang="ts">
+import { WebglAddon } from '@xterm/addon-webgl'
+import { isRunning, type ActionRun } from '@core/actions/run'
+import { refreshTerminalThemes, setTerminalFontSize, terminalFor, type TerminalEntry } from './terminals'
+
+// A host borrows the run's terminal while it's on screen, and leaves it intact when it goes.
+const props = defineProps<{ run: ActionRun }>()
+
+const { runs, focusRequest } = useActionRuns()
+const { contentTextSize } = useWorkspace()
+
+const host = ref<HTMLElement | null>(null)
+let entry: TerminalEntry | null = null
+let webgl: WebglAddon | null = null
+let observer: ResizeObserver | null = null
+const scheme = window.matchMedia('(prefers-color-scheme: dark)')
+
+const fit = () => {
+  if (host.value?.offsetWidth) entry?.fit.fit()
+}
+
+/** WebKit allows only about 16 WebGL contexts, so only a shown terminal holds one. */
+function loadWebgl(target: TerminalEntry) {
+  try {
+    const addon = new WebglAddon()
+    addon.onContextLoss(() => {
+      addon.dispose()
+      webgl = null
+    })
+    target.term.loadAddon(addon)
+    webgl = addon
+  }
+  catch {
+    // The default renderer still works.
+  }
+}
+
+onMounted(() => {
+  if (!host.value) return
+  const runId = props.run.id
+  setTerminalFontSize(contentTextSize.value)
+  entry = terminalFor(runId, props.run.mode === 'interactive', () => {
+    const current = runs.value.find(run => run.id === runId)
+    return Boolean(current && isRunning(current))
+  })
+  if (entry.term.element) host.value.appendChild(entry.term.element)
+  else entry.term.open(host.value)
+  loadWebgl(entry)
+  fit()
+  observer = new ResizeObserver(fit)
+  observer.observe(host.value)
+  scheme.addEventListener('change', refreshTerminalThemes)
+  takeFocus()
+})
+
+onBeforeUnmount(() => {
+  observer?.disconnect()
+  scheme.removeEventListener('change', refreshTerminalThemes)
+  webgl?.dispose()
+  webgl = null
+})
+
+watch(contentTextSize, (size) => {
+  setTerminalFontSize(size)
+  fit()
+})
+
+/** Once, so showing the run again later doesn't take the keyboard again. */
+function takeFocus() {
+  if (focusRequest.value?.runId !== props.run.id) return
+  focusRequest.value = null
+  entry?.term.focus()
+}
+
+watch(focusRequest, takeFocus)
+</script>
+
+<template>
+  <div ref="host" class="h-full w-full min-h-0 overflow-hidden" />
+</template>

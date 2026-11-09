@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isRunning, isUnread } from '@core/actions/run'
 import { folderById } from '@core/views/folders'
 import { listen } from '@tauri-apps/api/event'
 
@@ -8,6 +9,13 @@ useDisplaySize()
 const { selection, currentPr, reload, sidebarHidden, setSidebarHidden } = useWorkspace()
 // Up here rather than in the sidebar, so they work while it's hidden.
 const { settingsOpen, helpOpen, shortcutsOpen, addRepoOpen } = useAppDialogs()
+const { currentPrRuns, panelVisible, setPanelCollapsed } = useActionRuns()
+
+/** For the button that brings the runs back: whether one is going, or is news. */
+const hiddenRuns = computed(() => ({
+  running: currentPrRuns.value.some(isRunning),
+  unread: currentPrRuns.value.some(isUnread),
+}))
 
 let stopListening: (() => void)[] = []
 onMounted(async () => {
@@ -80,6 +88,23 @@ const list = computed(() => selection.value.kind === 'folder' ? folderById(selec
           </UDashboardPanel>
         </div>
       </div>
+      <ActionsRunPanel v-if="panelVisible" />
+      <AppTooltip v-else-if="currentPrRuns.length" shortcut="toggleRunPanel" side="left">
+        <UButton
+          :icon="hiddenRuns.running ? 'i-lucide-loader-circle' : 'i-lucide-panel-right-open'"
+          size="xs"
+          variant="ghost"
+          color="neutral"
+          class="absolute bottom-2 right-2 z-10"
+          :ui="{ leadingIcon: hiddenRuns.running ? 'animate-spin' : '' }"
+          aria-label="Show the runs"
+          @click="setPanelCollapsed(false)"
+        >
+          <template v-if="hiddenRuns.unread" #trailing>
+            <UnreadDot />
+          </template>
+        </UButton>
+      </AppTooltip>
     </UDashboardGroup>
     <CommandBar />
     <DetailAddLinkDialog />

@@ -2,6 +2,8 @@ mod db;
 #[cfg(debug_assertions)]
 mod drive;
 mod github;
+mod runs;
+mod shell_env;
 mod tools;
 #[cfg(target_os = "macos")]
 mod tray;
@@ -15,8 +17,10 @@ mod tray {
 
 use db::{Db, Statement};
 use github::{GitHub, GithubRequest, GithubResponse};
+use runs::{RunSpec, RunStatus, Runs};
 use serde_json::{Map, Value};
 use tauri::menu::{Menu, MenuItem, Submenu};
+use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, Emitter, Manager, State};
 use tools::{ApfelRun, BranchSummary, GhStatus};
 
@@ -113,6 +117,57 @@ async fn db_batch(db: State<'_, Db>, statements: Vec<Statement>) -> Result<(), S
         .map_err(|e| e.to_string())?
 }
 
+/// Blocking, because the first run waits for the login environment to resolve.
+#[tauri::command]
+async fn run_start(app: AppHandle, spec: RunSpec) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let handle = app.clone();
+        app.state::<Runs>().start(spec, &shell_env::shell(), shell_env::login_env(), move |ended| {
+            let _ = handle.emit("run-ended", ended);
+        })
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn run_attach(
+    runs: State<'_, Runs>,
+    run_id: String,
+    channel: Channel<InvokeResponseBody>,
+) -> Result<(), String> {
+    runs.attach(&run_id, channel)
+}
+
+#[tauri::command]
+async fn run_input(runs: State<'_, Runs>, run_id: String, data: String) -> Result<(), String> {
+    runs.input(&run_id, &data)
+}
+
+#[tauri::command]
+async fn run_resize(runs: State<'_, Runs>, run_id: String, cols: u16, rows: u16) -> Result<(), String> {
+    runs.resize(&run_id, cols, rows)
+}
+
+/// Blocking, for up to the grace period a run gets to stop.
+#[tauri::command]
+async fn run_cancel(app: AppHandle, run_id: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || app.state::<Runs>().cancel(&run_id))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn runs_list(runs: State<'_, Runs>) -> Result<Vec<RunStatus>, String> {
+    Ok(runs.list())
+}
+
+#[tauri::command]
+async fn runs_prune(runs: State<'_, Runs>, keep: Vec<String>) -> Result<(), String> {
+    runs.prune(&keep);
+    Ok(())
+}
+
 pub(crate) const MAIN_WINDOW: &str = "main";
 /// Launch at login passes this, and the window then waits to be asked for.
 const BACKGROUND_ARG: &str = "--background";
@@ -174,6 +229,13 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         github_upload,
         db_select,
         db_batch,
+        run_start,
+        run_attach,
+        run_input,
+        run_resize,
+        run_cancel,
+        runs_list,
+        runs_prune,
         tray::menu_bar_configure,
         drive::drive_result,
         drive::drive_close,
@@ -198,6 +260,13 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         github_upload,
         db_select,
         db_batch,
+        run_start,
+        run_attach,
+        run_input,
+        run_resize,
+        run_cancel,
+        runs_list,
+        runs_prune,
         tray::menu_bar_configure
     ]
 }
@@ -219,6 +288,7 @@ pub fn run() {
             let db = Db::open(&dir.join("codecomms.db"))?;
             app.manage(db);
             app.manage(GitHub::new());
+            app.manage(Runs::new(dir.join("runs")));
             if std::env::args().any(|arg| arg == BACKGROUND_ARG) {
                 if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
                     let _ = window.hide();

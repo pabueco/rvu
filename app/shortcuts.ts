@@ -7,7 +7,7 @@ export type ShortcutId =
   | 'reply' | 'reviewComment' | 'reviewApprove' | 'reviewRequestChanges' | 'resolve' | 'markDone' | 'toggleReplyPlacement' | 'toggleSplitPreview'
   | 'openPr' | 'openThread' | 'openOnGitHub' | 'openInEditor'
   | 'copyBranch' | 'copyCheckout' | 'copyPrLink' | 'copyGitHubLink' | 'copyTitle'
-  | 'commandBar' | 'showShortcuts' | 'openSettings' | 'reload' | 'toggleSidebar'
+  | 'commandBar' | 'showShortcuts' | 'openSettings' | 'reload' | 'toggleSidebar' | 'toggleRunPanel'
   | 'zoomIn' | 'zoomOut' | 'zoomReset' | 'contentTextLarger' | 'contentTextSmaller'
 
 export type ShortcutKeys = string | string[]
@@ -65,6 +65,7 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'openSettings', keys: 'Mod+,', label: 'Open settings', group: 'App' },
   { id: 'reload', keys: 'Mod+R', label: 'Reload', group: 'App' },
   { id: 'toggleSidebar', keys: 'Mod+B', label: 'Show or hide the sidebar', group: 'App' },
+  { id: 'toggleRunPanel', keys: 'Mod+J', label: 'Show or hide the runs', group: 'App' },
   // The aliases cover what these keys type elsewhere. Unshifted, a German keyboard has
   // `+`. With Shift, a US keyboard types `+` and `_`, and a German one `*` and `_`.
   { id: 'zoomIn', keys: 'Mod+=', aliases: ['Mod++'], label: 'Zoom in', group: 'App' },

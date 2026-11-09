@@ -52,6 +52,24 @@ export const MIGRATIONS: string[][] = [
   [
     `ALTER TABLE draft ADD COLUMN review TEXT`,
   ],
+  [
+    `CREATE TABLE action_run (
+      id TEXT PRIMARY KEY,
+      action_id TEXT NOT NULL,
+      action_name TEXT NOT NULL,
+      command TEXT NOT NULL,
+      mode TEXT NOT NULL,
+      pr_key TEXT NOT NULL,
+      pr_title TEXT NOT NULL,
+      started_at TEXT NOT NULL,
+      end_status TEXT,
+      ended_at TEXT,
+      exit_code INTEGER,
+      error TEXT,
+      read_at TEXT,
+      dismissed INTEGER NOT NULL DEFAULT 0
+    )`,
+  ],
 ]
 
 /**

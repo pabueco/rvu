@@ -1,3 +1,5 @@
+import type { ActionMode } from '../../core/actions/action'
+import type { ActionRun, RunEnd } from '../../core/actions/run'
 import type { StateOverride, ThreadState } from '../../core/domain/threadState'
 import type { LocalState } from '../../core/domain/threadView'
 import type { Draft, DraftMode, DraftStatus, PrStats } from '../../core/drafts/drafts'
@@ -6,6 +8,18 @@ import type { Store, SyncMeta } from '../../core/sync/interfaces'
 import type { Db, SqlValue } from './db'
 
 const text = (v: SqlValue | undefined) => (v === null || v === undefined ? null : String(v))
+
+/** A run's end is spread over columns, so each status only reads the ones it has. */
+function runEnd(row: Record<string, SqlValue>): RunEnd | null {
+  const at = String(row.ended_at)
+  switch (row.end_status) {
+    case 'succeeded': return { status: 'succeeded', at }
+    case 'cancelled': return { status: 'cancelled', at }
+    case 'interrupted': return { status: 'interrupted', at }
+    case 'failed': return { status: 'failed', at, exitCode: row.exit_code === null ? null : Number(row.exit_code), error: text(row.error) }
+    default: return null
+  }
+}
 
 export class SqliteStore implements Store {
   constructor(
@@ -174,6 +188,45 @@ export class SqliteStore implements Store {
       params: [threadKey, fingerprint],
     }))
     if (statements.length) await this.db.batch(statements)
+  }
+
+  async listRuns(): Promise<ActionRun[]> {
+    const rows = await this.db.select('SELECT * FROM action_run ORDER BY started_at DESC')
+    return rows.map(r => ({
+      id: String(r.id),
+      actionId: String(r.action_id),
+      actionName: String(r.action_name),
+      command: String(r.command),
+      mode: String(r.mode) as ActionMode,
+      prKey: String(r.pr_key),
+      prTitle: String(r.pr_title),
+      startedAt: String(r.started_at),
+      end: runEnd(r),
+      readAt: text(r.read_at),
+      dismissed: Number(r.dismissed) === 1,
+    }))
+  }
+
+  async saveRuns(runs: ActionRun[]) {
+    if (!runs.length) return
+    await this.db.batch(runs.map(r => ({
+      sql: `INSERT OR REPLACE INTO action_run (
+              id, action_id, action_name, command, mode, pr_key, pr_title, started_at,
+              end_status, ended_at, exit_code, error, read_at, dismissed
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      params: [
+        r.id, r.actionId, r.actionName, r.command, r.mode, r.prKey, r.prTitle, r.startedAt,
+        r.end?.status ?? null, r.end?.at ?? null,
+        r.end?.status === 'failed' ? r.end.exitCode : null,
+        r.end?.status === 'failed' ? r.end.error : null,
+        r.readAt, r.dismissed ? 1 : 0,
+      ],
+    })))
+  }
+
+  async deleteRuns(ids: string[]) {
+    if (!ids.length) return
+    await this.db.batch(ids.map(id => ({ sql: 'DELETE FROM action_run WHERE id = ?', params: [id] })))
   }
 
   async getSetting<T>(key: string): Promise<T | null> {

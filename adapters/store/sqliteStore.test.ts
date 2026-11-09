@@ -1,5 +1,6 @@
 import { DatabaseSync } from 'node:sqlite'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { endRun, startRun } from '../../core/actions/run'
 import { newDraft } from '../../core/drafts/drafts'
 import { MARKED_UNREAD } from '../../core/domain/threadView'
 import type { PullSnapshot } from '../../core/domain/types'
@@ -244,6 +245,31 @@ describe('SqliteStore', () => {
     await store.recordNotified({ A: 'm3' })
     await store.recordNotified({})
     expect(await store.loadNotified()).toEqual({ A: 'm3', B: 'm2' })
+  })
+
+  it('round-trips runs in every state, newest first', async () => {
+    const action = { id: 'a', name: 'Test', command: 'pnpm test', mode: 'interactive' as const }
+    const pr = { key: 'o/r#1', title: 'Fix it' }
+    const running = startRun(action, pr, 'r1', '2026-11-09T10:00:00Z')
+    const failed = endRun(startRun(action, pr, 'r2', '2026-11-09T10:01:00Z'), { status: 'failed', at: '2026-11-09T10:02:00Z', exitCode: 2, error: null }, false)
+    const unstarted = endRun(startRun(action, pr, 'r3', '2026-11-09T10:03:00Z'), { status: 'failed', at: '2026-11-09T10:03:00Z', exitCode: null, error: 'no folder' }, false)
+    const cancelled = { ...endRun(startRun(action, pr, 'r4', '2026-11-09T10:04:00Z'), { status: 'cancelled', at: '2026-11-09T10:05:00Z' }, false), dismissed: true }
+
+    await store.saveRuns([running, failed, unstarted, cancelled])
+
+    expect(await store.listRuns()).toEqual([cancelled, unstarted, failed, running])
+  })
+
+  it('updates and deletes runs', async () => {
+    const run = startRun({ id: 'a', name: 'Test', command: 'true', mode: 'background' }, { key: 'o/r#1', title: 'T' }, 'r1', '2026-11-09T10:00:00Z')
+    await store.saveRuns([run])
+    const ended = endRun(run, { status: 'succeeded', at: '2026-11-09T10:01:00Z' }, true)
+    await store.saveRuns([ended])
+    expect(await store.listRuns()).toEqual([ended])
+
+    await store.deleteRuns(['r1'])
+    await store.deleteRuns([])
+    expect(await store.listRuns()).toEqual([])
   })
 
   it('round-trips settings', async () => {

@@ -44,7 +44,7 @@ fn known_dirs() -> Vec<PathBuf> {
 
 /// PATH for child processes, so tools that shell out (`gt` needs `git`) work
 /// under a Finder launch too.
-fn child_path() -> String {
+pub(crate) fn child_path() -> String {
     let inherited = env::var_os("PATH").unwrap_or_default();
     let dirs = known_dirs()
         .into_iter()

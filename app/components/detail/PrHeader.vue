@@ -177,6 +177,7 @@ const actionsMenu = computed(() => {
           {{ parsed?.description }}
         </h2>
       </div>
+      <ActionsActionMenu :pr="currentPr" />
       <DetailReviewButton v-if="commands.canReview.value" />
       <AppTooltip v-if="inFolder" shortcut="goPrView" text="Open in PR view">
         <UButton

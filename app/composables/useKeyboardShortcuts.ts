@@ -14,6 +14,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
   const navigation = useThreadNavigation()
   const commands = usePrCommands()
   const { settingsOpen, shortcutsOpen, commandBarOpen } = useAppDialogs()
+  const { panelCollapsed, setPanelCollapsed } = useActionRuns()
   const toast = useToast()
 
   /** Runs an action on the open thread, reporting failures instead of hiding them. */
@@ -84,6 +85,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     openSettings: () => { settingsOpen.value = true },
     reload: () => void reload(),
     toggleSidebar: () => void setSidebarHidden(!sidebarHidden.value),
+    toggleRunPanel: () => void setPanelCollapsed(!panelCollapsed.value),
     zoomIn: () => void setUiZoom(uiZoom.value + UI_ZOOM.step),
     zoomOut: () => void setUiZoom(uiZoom.value - UI_ZOOM.step),
     zoomReset: () => void setUiZoom(UI_ZOOM.default),

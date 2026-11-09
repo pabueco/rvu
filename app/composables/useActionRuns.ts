@@ -1,17 +1,140 @@
 import type { Action } from '@core/actions/action'
+import { BACKGROUND_ENV, prEnv } from '@core/actions/env'
+import {
+  endRun, failedToStart, isRunning, isUnread, outcomeOf, reconcile, runsToPrune, staleRuns, startRun, type ActionRun,
+} from '@core/actions/run'
+import type { PullRequest } from '@core/domain/types'
+import { panelRuns } from '@core/views/runList'
+import { disposeTerminal, lastTerminalSize } from '~/components/actions/terminals'
+import { onRunEnded, runCancel, runsList, runsPrune, runStart, type RunEnded } from '~/platform/runs'
 import { services, whenReady } from './useWorkspace'
 
 const ACTIONS_SETTING = 'actions'
+const PANEL_COLLAPSED_SETTING = 'runPanelCollapsed'
 
 const actions = shallowRef<Action[]>([])
+/** Every run in the history, newest first. */
+const runs = shallowRef<ActionRun[]>([])
+/** One for the whole app: only that run's terminal is on screen. */
+const selectedRunId = ref<string | null>(null)
+const panelCollapsed = shallowRef(false)
+/**
+ * Runs saved but not yet spawned. The first one waits for the login environment.
+ * A terminal attaching before the host knows the run would get nothing.
+ */
+const starting = shallowRef(new Set<string>())
+/** Runs the viewer asked to stop, until they have. */
+const cancelling = shallowRef(new Set<string>())
+/** A new object each time, so asking twice for the same run still counts. */
+const focusRequest = shallowRef<{ runId: string } | null>(null)
+const windowFocused = ref(true)
+
+const nowIso = () => new Date().toISOString()
+const errorText = (e: unknown) => e instanceof Error ? e.message : String(e)
+
+function apply(changed: ActionRun[]) {
+  const byId = new Map(runs.value.map(run => [run.id, run]))
+  for (const run of changed) byId.set(run.id, run)
+  runs.value = [...byId.values()].sort((a, b) => b.startedAt.localeCompare(a.startedAt))
+}
+
+async function save(changed: ActionRun[]) {
+  if (!changed.length) return
+  apply(changed)
+  await services().store.saveRuns(changed)
+}
+
+const findRun = (id: string | null) => runs.value.find(run => run.id === id) ?? null
+
+/** The PR on screen's runs, for the panel. */
+const currentPrRuns = computed(() => {
+  const pr = useWorkspace().currentPr.value
+  return pr ? panelRuns(runs.value, pr.key) : []
+})
+
+const panelVisible = computed(() => currentPrRuns.value.length > 0 && !panelCollapsed.value)
+
+/** The run whose terminal is in front of the viewer, if any. Its ending is no news to them. */
+const watchedRunId = computed(() =>
+  panelVisible.value && windowFocused.value && currentPrRuns.value.some(run => run.id === selectedRunId.value)
+    ? selectedRunId.value
+    : null)
 
 async function setActions(next: Action[]) {
   actions.value = next
   await services().store.setSetting(ACTIONS_SETTING, next)
 }
 
+async function setPanelCollapsed(collapsed: boolean) {
+  panelCollapsed.value = collapsed
+  await services().store.setSetting(PANEL_COLLAPSED_SETTING, collapsed)
+}
+
+/** Selects the run and brings the panel back, which is where it shows. */
+function showRun(run: ActionRun) {
+  selectedRunId.value = run.id
+  if (panelCollapsed.value) void setPanelCollapsed(false)
+}
+
+const markRead = (run: ActionRun) => save([{ ...run, readAt: nowIso() }])
+const markUnread = (run: ActionRun) => save([{ ...run, readAt: null }])
+
+async function dismiss(run: ActionRun) {
+  if (isRunning(run)) return
+  await save([{ ...run, dismissed: true }])
+  disposeTerminal(run.id)
+}
+
+async function clearFinished(prKey: string) {
+  const finished = panelRuns(runs.value, prKey).filter(run => !isRunning(run))
+  await save(finished.map(run => ({ ...run, dismissed: true })))
+  for (const run of finished) disposeTerminal(run.id)
+}
+
+async function onEnded({ runId, exitCode, signal }: RunEnded) {
+  const run = findRun(runId)
+  if (!run || !isRunning(run)) return
+  const end = outcomeOf({ exitCode, signal }, cancelling.value.has(runId), nowIso())
+  await save([endRun(run, end, watchedRunId.value === runId)])
+  const next = new Set(cancelling.value)
+  next.delete(runId)
+  cancelling.value = next
+}
+
+/** Pulls in what happened while the page wasn't there, and trims the history. */
 async function load() {
-  actions.value = await services().store.getSetting<Action[]>(ACTIONS_SETTING) ?? []
+  const { store } = services()
+  actions.value = await store.getSetting<Action[]>(ACTIONS_SETTING) ?? []
+  panelCollapsed.value = await store.getSetting<boolean>(PANEL_COLLAPSED_SETTING) ?? false
+
+  // Before listing, so an end between the two isn't missed. One before it is in the list.
+  await onRunEnded(ended => void onEnded(ended))
+  runs.value = await store.listRuns()
+  const reconciled = reconcile(runs.value, await runsList(), nowIso())
+  apply(reconciled)
+  // Panels open with only what's news.
+  await save([...reconciled, ...staleRuns(runs.value).map(run => ({ ...run, dismissed: true }))])
+
+  const pruned = runsToPrune(runs.value)
+  await store.deleteRuns(pruned)
+  runs.value = runs.value.filter(run => !pruned.includes(run.id))
+  await runsPrune(runs.value.map(run => run.id))
+
+  watchSelection()
+  window.addEventListener('focus', () => { windowFocused.value = true })
+  window.addEventListener('blur', () => { windowFocused.value = false })
+}
+
+function watchSelection() {
+  // A new PR on screen, or the selected run leaving its list, selects the newest one there.
+  watch(currentPrRuns, (list) => {
+    if (!list.some(run => run.id === selectedRunId.value)) selectedRunId.value = list[0]?.id ?? null
+  }, { immediate: true })
+  // Coming into view is reading it.
+  watch(watchedRunId, (id) => {
+    const run = findRun(id)
+    if (run && isUnread(run)) void markRead(run)
+  })
 }
 
 let initialized = false
@@ -22,5 +145,116 @@ export function useActionRuns() {
     initialized = true
     whenReady(load)
   }
-  return { actions, setActions }
+  const { checkouts, snapshots } = useWorkspace()
+  const toast = useToast()
+
+  /**
+   * Selects it, unless that would take the viewer away from a program they're typing
+   * into. An interactive run opens the panel and takes the keyboard. A background one
+   * stays out of the way, with a toast if its panel is closed.
+   */
+  function reveal(run: ActionRun) {
+    const selected = findRun(selectedRunId.value)
+    const busy = selected && isRunning(selected) && selected.mode === 'interactive'
+    if (run.mode === 'interactive') {
+      showRun(run)
+      focusRequest.value = { runId: run.id }
+      return
+    }
+    if (!busy) selectedRunId.value = run.id
+    if (panelCollapsed.value) {
+      toast.add({ title: `Started ${run.actionName}`, actions: [{ label: 'Show', onClick: () => showRun(run) }] })
+    }
+  }
+
+  async function launch(action: Pick<Action, 'id' | 'name' | 'command' | 'mode'>, pr: PullRequest) {
+    const run = startRun(action, pr, crypto.randomUUID(), nowIso())
+    // Before it's listed, since being listed can put its terminal on screen.
+    starting.value = new Set([...starting.value, run.id])
+    try {
+      // Saved before starting, so a run that starts can't go unrecorded.
+      await save([run])
+    }
+    catch (e) {
+      starting.value = new Set([...starting.value].filter(id => id !== run.id))
+      toast.add({ title: `Couldn’t start ${run.actionName}: ${errorText(e)}`, color: 'error' })
+      return
+    }
+    reveal(run)
+    const cwd = checkouts.value[pr.repo]
+    try {
+      if (!cwd) throw new Error(`Set a checkout for ${pr.repo} to run actions.`)
+      const { cols, rows } = lastTerminalSize()
+      await runStart({
+        runId: run.id,
+        command: run.command,
+        cwd,
+        env: { ...prEnv(pr), ...run.mode === 'background' ? BACKGROUND_ENV : {} },
+        cols,
+        rows,
+      })
+    }
+    catch (e) {
+      await save([failedToStart(run, errorText(e), nowIso())])
+    }
+    finally {
+      starting.value = new Set([...starting.value].filter(id => id !== run.id))
+    }
+  }
+
+  /** Picking an action that's already running on the PR shows that run rather than starting another. */
+  async function start(action: Action, pr: PullRequest) {
+    const running = runs.value.find(run => run.actionId === action.id && run.prKey === pr.key && isRunning(run))
+    if (running) {
+      if (running.dismissed) await save([{ ...running, dismissed: false }])
+      showRun(running)
+      if (running.mode === 'interactive') focusRequest.value = { runId: running.id }
+      return
+    }
+    await launch(action, pr)
+  }
+
+  /** The action as it's defined now, so a fixed command takes effect, or as it ran if it's gone. */
+  async function runAgain(run: ActionRun) {
+    const pr = snapshots.value.get(run.prKey)?.pr
+    if (!pr) {
+      toast.add({ title: 'That PR isn’t stored any more, so it can’t run again.', color: 'error' })
+      return
+    }
+    const action = actions.value.find(a => a.id === run.actionId)
+      ?? { id: run.actionId, name: run.actionName, command: run.command, mode: run.mode }
+    await launch(action, pr)
+  }
+
+  async function cancel(run: ActionRun) {
+    if (!isRunning(run)) return
+    cancelling.value = new Set([...cancelling.value, run.id])
+    try {
+      await runCancel(run.id)
+    }
+    catch (e) {
+      toast.add({ title: `Couldn’t cancel ${run.actionName}: ${errorText(e)}`, color: 'error' })
+    }
+  }
+
+  return {
+    actions,
+    setActions,
+    runs,
+    currentPrRuns,
+    selectedRunId,
+    panelCollapsed,
+    setPanelCollapsed,
+    panelVisible,
+    starting,
+    cancelling,
+    focusRequest,
+    start,
+    runAgain,
+    cancel,
+    dismiss,
+    clearFinished,
+    markRead,
+    markUnread,
+  }
 }
