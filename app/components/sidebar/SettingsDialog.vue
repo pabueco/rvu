@@ -305,6 +305,12 @@ async function save() {
             </section>
           </div>
         </UFormField>
+        <UFormField
+          label="Actions"
+          help="Commands to run on a PR from its header, in the repo’s local checkout."
+        >
+          <SidebarActionsSettings />
+        </UFormField>
         <div class="flex justify-end">
           <UButton type="submit" label="Save" :disabled="!compiled.ok" />
         </div>

@@ -84,6 +84,8 @@ const list = computed(() => selection.value.kind === 'folder' ? folderById(selec
     <CommandBar />
     <DetailAddLinkDialog />
     <SidebarSettingsDialog v-model:open="settingsOpen" />
+    <!-- After Settings, which opens it, so it stacks on top. -->
+    <SidebarActionEditDialog />
     <SidebarHelpDialog v-model:open="helpOpen" />
     <ShortcutsDialog v-model:open="shortcutsOpen" />
     <SidebarAddRepoDialog v-model:open="addRepoOpen" />

@@ -8,6 +8,7 @@ useDrafts()
 useNotifications()
 useStackNames()
 useMenuBar()
+useActionRuns()
 
 // The panel only shows what the main window sends it, so it never starts anything.
 const isPanel = insideMenuBarPanel()
