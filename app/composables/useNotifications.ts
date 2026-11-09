@@ -2,6 +2,7 @@ import { diffInbox, notificationsFor, type NotificationContent, type Notificatio
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { isPermissionGranted, onAction, requestPermission, sendNotification } from '@tauri-apps/plugin-notification'
 import { showMainWindow } from '~/platform/tauri'
+import { openRun } from './useActionRuns'
 import { services, whenReady } from './useWorkspace'
 
 const BASELINE_SETTING = 'notifyBaseline'
@@ -43,7 +44,8 @@ async function setup() {
     const id = event.notification?.id
     const target = (id !== undefined && targets.get(id)) || lastTarget
     void showMainWindow()
-    void openFromOutside(target.kind === 'thread' ? target.threadKey : null)
+    if (target.kind === 'run') void openRun(target.runId)
+    else void openFromOutside(target.kind === 'thread' ? target.threadKey : null)
   })
 
   async function check() {

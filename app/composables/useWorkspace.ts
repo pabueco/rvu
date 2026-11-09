@@ -19,7 +19,6 @@ import { nextDelayMs } from '@core/sync/schedule'
 import { DEFAULT_TITLE_FORMAT, titleParserFor } from '@core/domain/prTitle'
 import { findStackName, type SavedStackName } from '@core/domain/stackNames'
 import { buildSidebarRepo, openHeadRefs, stackMembership, type SidebarRepo } from '@core/views/sidebar'
-import { unreadMarks } from '@core/views/unread'
 import { groupByStackAndPr, type GroupNode, type StackRef } from '@core/views/threadGroups'
 import { defaultThreadForPr } from '@core/views/navigation'
 import { inboxView, needsYouByPr, prView, runView, waitingView, type ViewDefinition, type ViewGroup } from '@core/views/threadViews'
@@ -510,8 +509,6 @@ const folderCounts = computed(() => ({
   drafts: 0,
 }))
 
-const unread = computed(() => unreadMarks(inboxThreads.value))
-
 const selectedThread = computed<ThreadView | null>(() =>
   threads.value.find(t => t.thread.key === selectedThreadKey.value) ?? null)
 
@@ -905,7 +902,7 @@ export function useWorkspace() {
     roleOf,
     setFolderView,
     folderCounts,
-    unread,
+    inboxThreads,
     checkouts,
     setCheckout,
     providerModeOf,

@@ -38,6 +38,7 @@ export function diffInbox(
 export type NotificationTarget =
   | { kind: 'thread', threadKey: string }
   | { kind: 'inbox' }
+  | { kind: 'run', runId: string }
 
 export interface NotificationContent {
   title: string

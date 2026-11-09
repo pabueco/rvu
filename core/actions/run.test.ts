@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { endRun, failedToStart, isUnread, outcomeOf, reconcile, runsToPrune, staleRuns, startRun, type ActionRun } from './run'
+import { endRun, failedToStart, isUnread, outcomeOf, reconcile, runNotification, runsToPrune, staleRuns, startRun, type ActionRun } from './run'
 
 const action = { id: 'a', name: 'Run tests', command: 'pnpm test', mode: 'background' as const }
 const pr = { key: 'o/r#1', title: 'Fix it' }
@@ -51,7 +51,7 @@ describe('endRun and isUnread', () => {
   })
 
   it('says why a run couldn\'t start', () => {
-    expect(failedToStart(running(), 'no checkout', T1).end).toEqual({ status: 'failed', at: T1, exitCode: null, error: 'no checkout' })
+    expect(failedToStart(running(), 'no checkout', T1, false).end).toEqual({ status: 'failed', at: T1, exitCode: null, error: 'no checkout' })
   })
 })
 
@@ -97,5 +97,25 @@ describe('runsToPrune', () => {
 
   it('drops nothing under the limit', () => {
     expect(runsToPrune([finished('a', 1)], 2)).toEqual([])
+  })
+})
+
+describe('runNotification', () => {
+  it('says it worked', () => {
+    expect(runNotification(endRun(running(), { status: 'succeeded', at: T1 }, false), 1234)).toEqual({
+      title: '✓ Run tests', body: '#1234 Fix it', target: { kind: 'run', runId: 'r1' },
+    })
+  })
+
+  it('says how it failed', () => {
+    const failed = endRun(running(), { status: 'failed', at: T1, exitCode: 1, error: null }, false)
+    expect(runNotification(failed, 1)!.title).toBe('✗ Run tests failed (exit 1)')
+    const killed = endRun(running(), { status: 'failed', at: T1, exitCode: null, error: null }, false)
+    expect(runNotification(killed, 1)!.title).toBe('✗ Run tests failed')
+  })
+
+  it('says nothing about a run the viewer cancelled, or one still going', () => {
+    expect(runNotification(endRun(running(), { status: 'cancelled', at: T1 }, false), 1)).toBeNull()
+    expect(runNotification(running(), 1)).toBeNull()
   })
 })

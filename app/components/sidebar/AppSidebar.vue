@@ -2,9 +2,9 @@
 import { isRunning } from '@core/actions/run'
 import { FOLDERS } from '@core/views/folders'
 
-const { sidebar, repos, selection, select, folderCounts, unread, setSidebarHidden } = useWorkspace()
+const { sidebar, repos, selection, select, folderCounts, setSidebarHidden } = useWorkspace()
 const { drafts } = useDrafts()
-const { runs } = useActionRuns()
+const { runs, unread } = useActionRuns()
 const counts = computed(() => ({
   ...folderCounts.value,
   drafts: [...drafts.value.values()].filter(d => d.body.trim()).length,

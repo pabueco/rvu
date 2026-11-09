@@ -1,3 +1,4 @@
+import type { NotificationContent } from '../domain/notifications'
 import type { Action } from './action'
 
 export type RunEnd =
@@ -86,8 +87,22 @@ export function endRun(run: ActionRun, end: RunEnd, watched: boolean): ActionRun
   return { ...run, end, readAt: known ? end.at : null }
 }
 
-export const failedToStart = (run: ActionRun, error: string, at: string): ActionRun =>
-  endRun(run, { status: 'failed', at, exitCode: null, error }, false)
+export const failedToStart = (run: ActionRun, error: string, at: string, watched: boolean): ActionRun =>
+  endRun(run, { status: 'failed', at, exitCode: null, error }, watched)
+
+/**
+ * What to say when a run ends, or null when there's nothing to say: the viewer
+ * cancelled it, or it's still going. Each gets its own, because each answers
+ * something the viewer started.
+ */
+export function runNotification(run: ActionRun, prNumber: number): NotificationContent | null {
+  const end = run.end
+  if (!end || end.status === 'cancelled' || end.status === 'interrupted') return null
+  const title = end.status === 'succeeded'
+    ? `✓ ${run.actionName}`
+    : `✗ ${run.actionName} failed${end.exitCode === null ? '' : ` (exit ${end.exitCode})`}`
+  return { title, body: `#${prNumber} ${run.prTitle}`, target: { kind: 'run', runId: run.id } }
+}
 
 /**
  * Brings stored runs in line with what the host knows, after a restart or a reload of

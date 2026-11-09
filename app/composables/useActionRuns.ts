@@ -1,12 +1,15 @@
 import type { Action } from '@core/actions/action'
 import { BACKGROUND_ENV, prEnv } from '@core/actions/env'
 import {
-  endRun, failedToStart, isRunning, isUnread, outcomeOf, reconcile, runsToPrune, staleRuns, startRun, type ActionRun,
+  endRun, failedToStart, isRunning, isUnread, outcomeOf, reconcile, runNotification, runsToPrune, staleRuns, startRun, type ActionRun,
 } from '@core/actions/run'
 import type { PullRequest } from '@core/domain/types'
-import { panelRuns } from '@core/views/runList'
+import { matchesRole } from '@core/views/roleFilter'
+import { panelRuns, prNumberOf } from '@core/views/runList'
+import { unreadMarks } from '@core/views/unread'
 import { disposeTerminal, lastTerminalSize } from '~/components/actions/terminals'
 import { onRunEnded, runCancel, runsList, runsPrune, runStart, type RunEnded } from '~/platform/runs'
+import { notify } from './useNotifications'
 import { services, whenReady } from './useWorkspace'
 
 const ACTIONS_SETTING = 'actions'
@@ -69,6 +72,9 @@ const shownRunId = computed(() => {
 /** The run in front of the viewer, if any. Its ending is no news to them. */
 const watchedRunId = computed(() => windowFocused.value ? shownRunId.value : null)
 
+/** Where unread dots show: the Inbox for threads, and Actions and PR rows for runs. */
+const unread = computed(() => unreadMarks(useWorkspace().inboxThreads.value, runs.value))
+
 async function setActions(next: Action[]) {
   actions.value = next
   await services().store.setSetting(ACTIONS_SETTING, next)
@@ -104,7 +110,11 @@ async function onEnded({ runId, exitCode, signal }: RunEnded) {
   const run = findRun(runId)
   if (!run || !isRunning(run)) return
   const end = outcomeOf({ exitCode, signal }, cancelling.value.has(runId), nowIso())
-  await save([endRun(run, end, watchedRunId.value === runId)])
+  const watched = watchedRunId.value === runId
+  const ended = endRun(run, end, watched)
+  await save([ended])
+  const notification = watched ? null : runNotification(ended, useWorkspace().snapshots.value.get(run.prKey)?.pr.number ?? prNumberOf(run.prKey))
+  if (notification) notify(notification)
   const next = new Set(cancelling.value)
   next.delete(runId)
   cancelling.value = next
@@ -130,6 +140,7 @@ async function load() {
   await runsPrune(runs.value.map(run => run.id))
 
   watchSelection()
+  windowFocused.value = document.hasFocus()
   window.addEventListener('focus', () => { windowFocused.value = true })
   window.addEventListener('blur', () => { windowFocused.value = false })
 }
@@ -146,6 +157,17 @@ function watchSelection() {
     const run = findRun(id)
     if (run && isUnread(run)) void markRead(run)
   })
+}
+
+/** From a notification: the Actions folder with that run selected, which works even once its PR has closed. */
+export async function openRun(runId: string) {
+  const { select, folderFilters, setFolderFilter, roleOf } = useWorkspace()
+  select({ kind: 'folder', id: 'actions' })
+  const run = findRun(runId)
+  if (!run) return
+  // It was asked for, so the list shouldn't hide it.
+  if (!matchesRole(folderFilters.value.actions, roleOf.value(run.prKey))) await setFolderFilter('actions', 'all')
+  selectedRunId.value = run.id
 }
 
 let initialized = false
@@ -206,7 +228,7 @@ export function useActionRuns() {
       })
     }
     catch (e) {
-      await save([failedToStart(run, errorText(e), nowIso())])
+      await save([failedToStart(run, errorText(e), nowIso(), watchedRunId.value === run.id)])
     }
     finally {
       starting.value = new Set([...starting.value].filter(id => id !== run.id))
@@ -258,6 +280,7 @@ export function useActionRuns() {
     setPanelCollapsed,
     panelVisible,
     inActionsFolder,
+    unread,
     starting,
     cancelling,
     focusRequest,

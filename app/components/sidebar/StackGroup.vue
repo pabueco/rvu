@@ -13,6 +13,9 @@ const { isCollapsed, toggle } = useCollapsed()
 const key = computed(() => collapseKeys.sidebarStack(props.role, props.stack.key))
 const collapsed = computed(() => isCollapsed(key.value, props.collapsedByDefault))
 const { prListDensity } = useWorkspace()
+const { unread } = useActionRuns()
+/** So a collapsed stack still shows that one of its PRs has news. */
+const hasUnreadRun = computed(() => props.stack.members.some(member => unread.value.prs.has(member.pr.key)))
 </script>
 
 <template>
@@ -26,6 +29,7 @@ const { prListDensity } = useWorkspace()
       >{{ stack.title }}</span>
       <span class="shrink-0 rounded bg-elevated px-1 text-[11px] text-muted tabular-nums">{{ stack.members.length }}</span>
       <span class="flex-1" />
+      <UnreadDot v-if="hasUnreadRun" />
       <SidebarCountBadge v-if="stack.needsYou" :count="stack.needsYou" />
     </SidebarCollapseHeader>
     <div v-if="!collapsed" class="ml-[12px] border-l border-default pl-1.5">
