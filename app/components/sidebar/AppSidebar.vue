@@ -1,16 +1,12 @@
 <script setup lang="ts">
-const { sidebar, repos, selection, select, folderCounts, setSidebarHidden } = useWorkspace()
+import { FOLDERS } from '@core/views/folders'
+
+const { sidebar, repos, selection, select, folderCounts, unread, setSidebarHidden } = useWorkspace()
 const { drafts } = useDrafts()
 const counts = computed(() => ({
   ...folderCounts.value,
   drafts: [...drafts.value.values()].filter(d => d.body.trim()).length,
 }))
-
-const folders = [
-  { id: 'inbox', label: 'Inbox', icon: 'i-lucide-inbox', shortcut: 'goInbox' },
-  { id: 'waiting', label: 'Waiting', icon: 'i-lucide-hourglass', shortcut: 'goWaiting' },
-  { id: 'drafts', label: 'Drafts', icon: 'i-lucide-file-pen-line', shortcut: 'goDrafts' },
-] as const
 
 const { settingsOpen, helpOpen, addRepoOpen } = useAppDialogs()
 
@@ -20,7 +16,7 @@ const isCurrent = (id: string) => selection.value.kind === 'folder' && selection
 <template>
   <nav class="h-full min-h-0 flex flex-col" aria-label="Folders and pull requests">
     <div class="p-2 space-y-px border-b border-default">
-      <AppTooltip v-for="folder in folders" :key="folder.id" :shortcut="folder.shortcut" side="right">
+      <AppTooltip v-for="folder in FOLDERS" :key="folder.id" :shortcut="folder.shortcut" side="right">
         <button
           type="button"
           class="w-full flex items-center gap-2 rounded px-2 py-1 text-[13px] hover:bg-elevated"
@@ -30,6 +26,7 @@ const isCurrent = (id: string) => selection.value.kind === 'folder' && selection
         >
           <UIcon :name="folder.icon" class="size-4 text-muted" />
           <span class="flex-1 text-left">{{ folder.label }}</span>
+          <UnreadDot v-if="unread.folders.has(folder.id)" />
           <span v-if="counts[folder.id]" class="text-xs text-muted tabular-nums">{{ counts[folder.id] }}</span>
         </button>
       </AppTooltip>

@@ -1,4 +1,4 @@
-import { diffInbox, notificationsFor } from '@core/domain/notifications'
+import { diffInbox, notificationsFor, type NotificationContent, type NotificationTarget } from '@core/domain/notifications'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { isPermissionGranted, onAction, requestPermission, sendNotification } from '@tauri-apps/plugin-notification'
 import { showMainWindow } from '~/platform/tauri'
@@ -11,8 +11,17 @@ let notified: Record<string, string> = {}
 let baselined = new Set<string>()
 let permitted = false
 let nextId = 1
-let lastThreadKey: string | null = null
-const threadByNotification = new Map<number, string | null>()
+let lastTarget: NotificationTarget = { kind: 'inbox' }
+const targets = new Map<number, NotificationTarget>()
+
+/** Sends one notification, remembering what clicking it opens. */
+export function notify(content: NotificationContent) {
+  if (!permitted) return
+  const id = nextId++
+  targets.set(id, content.target)
+  lastTarget = content.target
+  sendNotification({ id, title: content.title, body: content.body })
+}
 
 let initialized = false
 
@@ -32,11 +41,9 @@ async function setup() {
   // Has to exist before the first notification, or its clicks aren't reported.
   await onAction((event) => {
     const id = event.notification?.id
-    const threadKey = id !== undefined && threadByNotification.has(id)
-      ? threadByNotification.get(id) ?? null
-      : lastThreadKey
+    const target = (id !== undefined && targets.get(id)) || lastTarget
     void showMainWindow()
-    void openFromOutside(threadKey)
+    void openFromOutside(target.kind === 'thread' ? target.threadKey : null)
   })
 
   async function check() {
@@ -58,13 +65,7 @@ async function setup() {
     notified = { ...notified, ...record }
     await store.recordNotified(record)
 
-    if (!permitted) return
-    for (const content of notificationsFor(fresh)) {
-      const id = nextId++
-      threadByNotification.set(id, content.threadKey)
-      lastThreadKey = content.threadKey
-      sendNotification({ id, title: content.title, body: content.body })
-    }
+    for (const content of notificationsFor(fresh)) notify(content)
   }
 
   let timer: ReturnType<typeof setTimeout> | null = null

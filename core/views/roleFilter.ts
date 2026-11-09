@@ -1,8 +1,6 @@
 import { ROLE_LABELS, type PrRole } from '../domain/roles'
 
 export type RoleFilter = 'all' | 'mine' | 'reviewing'
-/** The lists that can be filtered. A PR's own list is one role already, and drafts are few. */
-export type FilterableFolder = 'inbox' | 'waiting'
 export type RoleCounts = Record<RoleFilter, number>
 
 export const ROLE_FILTERS: { value: RoleFilter, label: string }[] = [
@@ -26,18 +24,3 @@ export function roleCounts(threads: { pr: { key: string } }[], roleOf: (prKey: s
   }
   return counts
 }
-
-const EMPTY_MESSAGES: Record<FilterableFolder, Record<RoleFilter, string>> = {
-  inbox: {
-    all: 'Nothing needs you right now.',
-    mine: 'Nothing on your PRs needs you right now.',
-    reviewing: 'Nothing you’re reviewing needs you right now.',
-  },
-  waiting: {
-    all: 'You aren’t waiting on anyone.',
-    mine: 'You aren’t waiting on anyone on your PRs.',
-    reviewing: 'You aren’t waiting on anyone on PRs you’re reviewing.',
-  },
-}
-
-export const folderEmptyMessage = (folder: FilterableFolder, filter: RoleFilter) => EMPTY_MESSAGES[folder][filter]

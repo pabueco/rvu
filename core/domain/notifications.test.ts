@@ -65,13 +65,13 @@ describe('notificationsFor', () => {
     expect(notificationsFor([view('A')])).toEqual([{
       title: '#7 · client.ts:42',
       body: '@anna: please look',
-      threadKey: 'A',
+      target: { kind: 'thread', threadKey: 'A' },
     }])
   })
 
   it('describes a review request', () => {
     const request = view('R', 'needs_you', null, { thread: { key: 'R', kind: 'review_request' } })
-    expect(notificationsFor([request])[0]).toEqual({ title: 'Review requested: #7', body: 'Add retry', threadKey: 'R' })
+    expect(notificationsFor([request])[0]).toEqual({ title: 'Review requested: #7', body: 'Add retry', target: { kind: 'thread', threadKey: 'R' } })
   })
 
   it('describes the main thread', () => {
@@ -95,7 +95,7 @@ describe('notificationsFor', () => {
     expect(notificationsFor([view('A'), view('B'), view('C'), view('D')])).toEqual([{
       title: '4 threads need you',
       body: 'Open your inbox to see them.',
-      threadKey: null,
+      target: { kind: 'inbox' },
     }])
   })
 

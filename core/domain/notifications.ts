@@ -34,20 +34,24 @@ export function diffInbox(
   return { fresh, record }
 }
 
+/** What clicking a notification opens. */
+export type NotificationTarget =
+  | { kind: 'thread', threadKey: string }
+  | { kind: 'inbox' }
+
 export interface NotificationContent {
   title: string
   body: string
-  /** The thread to open on click. Null for a summary, which opens the inbox. */
-  threadKey: string | null
+  target: NotificationTarget
 }
 
 const MAX_SEPARATE = 3
 
 function describe(view: ThreadView): NotificationContent {
   const { thread, pr, lastMessage } = view
-  const threadKey = thread.key
+  const target = { kind: 'thread', threadKey: thread.key } as const
   if (thread.kind === 'review_request') {
-    return { title: `Review requested: #${pr.number}`, body: pr.title, threadKey }
+    return { title: `Review requested: #${pr.number}`, body: pr.title, target }
   }
   const where = thread.kind === 'code'
     ? `${thread.path?.split('/').pop() ?? 'file'}${thread.lineRange?.end ? `:${thread.lineRange.end}` : ''}`
@@ -57,14 +61,14 @@ function describe(view: ThreadView): NotificationContent {
   return {
     title: `#${pr.number} · ${where}`,
     body: `${who}${text.length > 120 ? `${text.slice(0, 119)}…` : text}`,
-    threadKey,
+    target,
   }
 }
 
 /** A few get their own notification. More than that becomes one summary. */
 export function notificationsFor(fresh: ThreadView[]): NotificationContent[] {
   if (fresh.length > MAX_SEPARATE) {
-    return [{ title: `${fresh.length} threads need you`, body: 'Open your inbox to see them.', threadKey: null }]
+    return [{ title: `${fresh.length} threads need you`, body: 'Open your inbox to see them.', target: { kind: 'inbox' } }]
   }
   return fresh.map(describe)
 }

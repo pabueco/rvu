@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { folderById } from '@core/views/folders'
 import { listen } from '@tauri-apps/api/event'
 
 useKeyboardShortcuts()
@@ -26,6 +27,7 @@ const detailBasis = 'flex-[1_1_420px]'
 const lanesBasis = 'flex-[1_1_800px]'
 
 const headerSpansLanes = computed(() => selection.value.kind === 'pr' && currentPr.value !== null)
+const list = computed(() => selection.value.kind === 'folder' ? folderById(selection.value.id).list : 'threads')
 </script>
 
 <template>
@@ -70,7 +72,8 @@ const headerSpansLanes = computed(() => selection.value.kind === 'pr' && current
             :max-size="680"
             :ui="{ root: [root, 'shrink'], handle }"
           >
-            <ThreadsThreadList />
+            <ThreadsDraftsList v-if="list === 'drafts'" />
+            <ThreadsThreadList v-else />
           </UDashboardPanel>
           <UDashboardPanel id="detail" :ui="{ root: [root, detailBasis] }">
             <DetailThreadDetail />

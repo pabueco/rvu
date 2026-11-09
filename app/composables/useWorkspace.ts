@@ -6,7 +6,8 @@ import type { MentionableUser } from '@core/compose/editing'
 import { overrideTime } from '@core/compose/reply'
 import { firstCommentId, resolveProvider, threadWebUrl, type Provider, type ProviderMode } from '@core/domain/prLinks'
 import { deriveRole, type PrRole } from '@core/domain/roles'
-import { filterByRole, matchesRole, roleCounts, type FilterableFolder, type RoleCounts, type RoleFilter } from '@core/views/roleFilter'
+import { DEFAULT_FOLDER_VIEWS, folderById, isFilterable, isFolderId, type FilterableFolder, type FolderId, type FolderView } from '@core/views/folders'
+import { filterByRole, matchesRole, roleCounts, type RoleCounts, type RoleFilter } from '@core/views/roleFilter'
 import { prGroupHeader, type PrGroupHeader } from '@core/views/threadCard'
 import { DEFAULT_POLICY, hasGraphiteComment, type StatePolicy } from '@core/domain/threadState'
 import { compileRule, linkSourceEvents, linkSources, resolvePrLinks, type LinkRule, type PrLinkGroup } from '@core/domain/commentLinks'
@@ -18,6 +19,7 @@ import { nextDelayMs } from '@core/sync/schedule'
 import { DEFAULT_TITLE_FORMAT, titleParserFor } from '@core/domain/prTitle'
 import { findStackName, type SavedStackName } from '@core/domain/stackNames'
 import { buildSidebarRepo, openHeadRefs, stackMembership, type SidebarRepo } from '@core/views/sidebar'
+import { unreadMarks } from '@core/views/unread'
 import { groupByStackAndPr, type GroupNode, type StackRef } from '@core/views/threadGroups'
 import { defaultThreadForPr } from '@core/views/navigation'
 import { inboxView, needsYouByPr, prView, runView, waitingView, type ViewDefinition, type ViewGroup } from '@core/views/threadViews'
@@ -101,15 +103,11 @@ async function linkReply(threadKey: string, at: string) {
 }
 const checkouts = shallowRef<Record<string, string>>({})
 
-export type FolderId = 'inbox' | 'waiting' | 'drafts'
-export type FolderView = 'flat' | 'grouped'
-
 export type Selection =
   | { kind: 'folder', id: FolderId }
   | { kind: 'pr', prKey: string }
 
 const FOLDER_VIEWS_SETTING = 'folderViews'
-const DEFAULT_FOLDER_VIEWS: Record<FolderId, FolderView> = { inbox: 'flat', waiting: 'flat', drafts: 'grouped' }
 const folderViews = shallowRef(DEFAULT_FOLDER_VIEWS)
 const FOLDER_FILTERS_SETTING = 'folderFilters'
 const DEFAULT_FOLDER_FILTERS: Record<FilterableFolder, RoleFilter> = { inbox: 'all', waiting: 'all' }
@@ -475,7 +473,7 @@ const roleOf = computed(() => {
 /** The folder on screen, if it's one that can be filtered. */
 const filterableFolder = computed<FilterableFolder | null>(() => {
   const current = selection.value
-  return current.kind === 'folder' && current.id !== 'drafts' ? current.id : null
+  return current.kind === 'folder' && isFilterable(current.id) ? current.id : null
 })
 
 const currentGroups = computed<ViewGroup[]>(() => {
@@ -500,15 +498,19 @@ const stackOf = computed(() => {
 /** The thread list as a tree, when it's a folder of threads in its grouped view. */
 const currentThreadTree = computed<GroupNode<ThreadView>[] | null>(() => {
   const current = selection.value
-  if (current.kind !== 'folder' || current.id === 'drafts' || folderViews.value[current.id] !== 'grouped') return null
+  if (current.kind !== 'folder' || folderById(current.id).list !== 'threads' || folderViews.value[current.id] !== 'grouped') return null
   return groupByStackAndPr(currentGroups.value.flatMap(g => g.threads), t => t.pr.key, stackOf.value)
 })
 
+const inboxThreads = computed(() => runView(inboxView, threads.value)[0]!.threads)
+
 const folderCounts = computed(() => ({
-  inbox: runView(inboxView, threads.value)[0]!.threads.length,
+  inbox: inboxThreads.value.length,
   waiting: runView(waitingView, threads.value)[0]!.threads.length,
   drafts: 0,
 }))
+
+const unread = computed(() => unreadMarks(inboxThreads.value))
 
 const selectedThread = computed<ThreadView | null>(() =>
   threads.value.find(t => t.thread.key === selectedThreadKey.value) ?? null)
@@ -565,7 +567,7 @@ async function restoreLastView() {
   const saved = last?.selection
   const valid = saved?.kind === 'pr'
     ? snapshots.value.has(saved.prKey)
-    : saved?.kind === 'folder' && saved.id in DEFAULT_FOLDER_VIEWS
+    : saved?.kind === 'folder' && isFolderId(saved.id)
   if (saved && valid) {
     const view = threads.value.find(t => t.thread.key === last.threadKey)
     // A thread with news since stays unread until the viewer opens it themselves.
@@ -903,6 +905,7 @@ export function useWorkspace() {
     roleOf,
     setFolderView,
     folderCounts,
+    unread,
     checkouts,
     setCheckout,
     providerModeOf,

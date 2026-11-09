@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PrRole } from '../domain/roles'
-import { filterByRole, folderEmptyMessage, matchesRole, roleCounts } from './roleFilter'
+import { filterByRole, matchesRole, roleCounts } from './roleFilter'
 
 const roles: Record<string, PrRole> = { m: 'mine', r: 'reviewing', i: 'involved', o: 'other' }
 const roleOf = (prKey: string) => roles[prKey]!
@@ -46,17 +46,5 @@ describe('matchesRole', () => {
     expect(matchesRole('mine', 'mine')).toBe(true)
     expect(matchesRole('mine', 'reviewing')).toBe(false)
     expect(matchesRole('reviewing', 'involved')).toBe(false)
-  })
-})
-
-describe('folderEmptyMessage', () => {
-  it('keeps the plain wording for All', () => {
-    expect(folderEmptyMessage('inbox', 'all')).toBe('Nothing needs you right now.')
-    expect(folderEmptyMessage('waiting', 'all')).toBe('You aren’t waiting on anyone.')
-  })
-
-  it('says it\'s only about this tab otherwise', () => {
-    expect(folderEmptyMessage('inbox', 'mine')).toContain('your PRs')
-    expect(folderEmptyMessage('waiting', 'reviewing')).toContain('reviewing')
   })
 })

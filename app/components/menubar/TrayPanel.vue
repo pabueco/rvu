@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { folderEmptyMessage } from '@core/views/roleFilter'
+import { folderEmptyMessage } from '@core/views/folders'
 import { syncStatusText } from '@core/views/syncStatus'
 import type { ThreadCardModel } from '@core/views/threadCard'
 import { emitTo, listen, type UnlistenFn } from '@tauri-apps/api/event'

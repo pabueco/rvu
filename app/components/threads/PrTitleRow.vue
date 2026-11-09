@@ -5,7 +5,7 @@ defineProps<{ title: string, capitalize: boolean, number: number, unread?: boole
 <template>
   <span class="flex items-center gap-1.5 text-[13px] leading-tight">
     <slot name="icon" />
-    <span v-if="unread" class="size-1.5 shrink-0 rounded-full bg-primary" aria-label="Unread" role="img" />
+    <UnreadDot v-if="unread" />
     <span
       class="truncate"
       :class="[unread ? 'font-semibold text-highlighted' : 'text-default', { 'first-letter:uppercase': capitalize }]"

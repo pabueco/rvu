@@ -47,12 +47,7 @@ defineProps<{
       </span>
       <template v-else>
         <ThreadsActivityIcon :kind="card.kind" />
-        <span
-          v-if="card.unread"
-          class="size-1.5 shrink-0 rounded-full bg-primary"
-          aria-label="Unread"
-          role="img"
-        />
+        <UnreadDot v-if="card.unread" />
         <span class="truncate" :class="card.unread ? 'font-semibold text-highlighted' : 'font-medium text-default'">
           {{ card.compactText }}
         </span>

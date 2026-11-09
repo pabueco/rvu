@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { canResolve } from '@core/domain/types'
 import { collapseKeys } from '@core/views/collapseKeys'
-import { folderEmptyMessage } from '@core/views/roleFilter'
+import { folderEmptyMessage } from '@core/views/folders'
 import { OVERVIEW_GROUP, type ViewGroup } from '@core/views/threadViews'
 
 const {
-  currentView, currentGroups, currentThreadTree, selection, repos, prLoad, folderViews, setFolderView, prHeaderOf,
-  filterableFolder, folderFilters, setFolderFilter, currentRoleCounts, resolveThreads,
+  currentGroups, currentThreadTree, selection, repos, prLoad, prHeaderOf, filterableFolder, folderFilters, currentRoleCounts, resolveThreads,
 } = useWorkspace()
 const toast = useToast()
 const { drafts } = useDrafts()
@@ -17,23 +16,10 @@ let timer: ReturnType<typeof setInterval>
 onMounted(() => { timer = setInterval(() => { now.value = Date.now() }, 60_000) })
 onUnmounted(() => clearInterval(timer))
 
-const isFolder = computed(() => selection.value.kind === 'folder')
-const inDrafts = computed(() => selection.value.kind === 'folder' && selection.value.id === 'drafts')
-const isEmpty = computed(() => inDrafts.value
-  ? ![...drafts.value.values()].some(d => d.body.trim())
-  : currentGroups.value.every(g => g.threads.length === 0))
+const folderId = computed(() => selection.value.kind === 'folder' ? selection.value.id : null)
+const isFolder = computed(() => folderId.value !== null)
+const count = computed(() => currentGroups.value.reduce((total, g) => total + g.threads.length, 0))
 const groupKey = collapseKeys.threadSection
-
-const count = computed(() => inDrafts.value
-  ? [...drafts.value.values()].filter(d => d.body.trim()).length
-  : currentGroups.value.reduce((total, g) => total + g.threads.length, 0))
-
-const folderView = computed(() => selection.value.kind === 'folder' ? folderViews.value[selection.value.id] : null)
-
-function toggleFolderView() {
-  if (selection.value.kind !== 'folder') return
-  void setFolderView(selection.value.id, folderView.value === 'grouped' ? 'flat' : 'grouped')
-}
 
 const toResolve = (group: ViewGroup) => group.resolvable ? group.threads.filter(view => canResolve(view.thread)) : []
 
@@ -58,41 +44,21 @@ const emptyMessage = computed(() => {
     return 'No threads on this PR yet.'
   }
   const folder = filterableFolder.value
-  return folder ? folderEmptyMessage(folder, folderFilters.value[folder]) : 'No drafts.'
+  return folder ? folderEmptyMessage(folder, folderFilters.value[folder]) : ''
 })
 </script>
 
 <template>
   <section class="h-full min-h-0 flex flex-col min-w-0" aria-label="Threads">
-    <header v-if="isFolder" class="@container grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 py-1.5 border-b border-default">
-      <div class="flex items-center gap-2">
-        <h1 class="text-sm font-semibold text-highlighted">
-          {{ currentView?.title ?? 'Drafts' }}
-        </h1>
-        <span v-if="count && !filterableFolder" class="text-xs text-dimmed tabular-nums">{{ count }}</span>
-      </div>
-      <ThreadsRoleFilter
-        v-if="filterableFolder && currentRoleCounts"
-        :model-value="folderFilters[filterableFolder]"
-        :counts="currentRoleCounts"
-        keyed
-        @update:model-value="setFolderFilter(filterableFolder!, $event)"
-      />
-      <span v-else />
-      <div class="justify-self-end">
-        <ThreadsGroupToggle :grouped="folderView === 'grouped'" @toggle="toggleFolderView" />
-      </div>
-    </header>
+    <ThreadsFolderHeader v-if="folderId" :folder-id="folderId" :count="count" :role-counts="currentRoleCounts" />
 
     <div class="flex-1 min-h-0 overflow-y-auto p-1.5 space-y-2">
-      <p v-if="isEmpty" class="px-2 py-6 text-center text-sm text-muted">
+      <p v-if="!count" class="px-2 py-6 text-center text-sm text-muted">
         {{ emptyMessage }}
       </p>
 
-      <ThreadsDraftsList v-if="inDrafts" />
-
       <ThreadsGroupTree
-        v-else-if="currentThreadTree"
+        v-if="currentThreadTree"
         :nodes="currentThreadTree"
         :item-key="view => view.thread.key"
         :header-of="prHeaderOf"
