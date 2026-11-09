@@ -3,7 +3,7 @@ import { buildThreadTimeline, inlineCommentsLabel, pushLabel } from '@core/domai
 import { shortAgo } from '@core/domain/preview'
 import { canReplyIn } from '@core/domain/types'
 
-const { selectedThread, selection, snapshots, currentPr, prLoad, openedAt, policy, replyPlacement } = useWorkspace()
+const { selectedThread, selection, snapshots, currentPr, prLoad, openedAt, policy, replyPlacement, viewer } = useWorkspace()
 const actions = usePrActions()
 
 const PANE_PADDING = 16
@@ -57,39 +57,60 @@ const scroller = ref<HTMLElement | null>(null)
  * the pane, so this stays on the message until the viewer takes over.
  */
 let following = false
+/** Where the thread was opened, or the viewer's reply once it shows up. Null is the top. */
+let followedId: string | null = null
 
-function openedMessage() {
-  const id = openedAt.value.messageId
+function messageElement(id: string | null) {
   return id ? scroller.value?.querySelector(`[data-message-id="${CSS.escape(id)}"]`) ?? null : null
 }
 
-function scrollToOpened() {
+function scrollToFollowed() {
   const pane = scroller.value
   if (!pane) return
-  const target = openedMessage()
+  const target = messageElement(followedId)
   // Not `scrollIntoView`, which can also move the page behind the pane.
   pane.scrollTop = target
     ? pane.scrollTop + target.getBoundingClientRect().top - pane.getBoundingClientRect().top - PANE_PADDING
     : 0
 }
 
+function follow(messageId: string | null) {
+  followedId = messageId
+  following = true
+  scrollToFollowed()
+}
+
 /** Removing the class first, with a layout between, restarts it on a thread opened again. */
 function highlightOpened() {
   scroller.value?.querySelector('.message-highlight')?.classList.remove('message-highlight')
-  const target = openedMessage()
+  const target = messageElement(openedAt.value.messageId)
   if (!target) return
   void target.getBoundingClientRect()
   target.classList.add('message-highlight')
   target.addEventListener('animationend', () => target.classList.remove('message-highlight'), { once: true })
 }
 
-watch(openedAt, () => {
-  following = true
-  scrollToOpened()
+watch(openedAt, ({ messageId }) => {
+  follow(messageId)
   highlightOpened()
 }, { flush: 'post', immediate: true })
 
-const paneSize = new ResizeObserver(() => following && scrollToOpened())
+const ownMessageIds = computed(() => {
+  const login = viewer.value?.login
+  if (!login) return []
+  return timeline.value.flatMap(item => item.kind === 'message' && item.event.actor?.login === login ? [item.event.id] : [])
+})
+
+// A reply lands after the refresh that follows sending it. Messages arriving in an
+// empty timeline are a thread loading, not new.
+const threadState = computed(() => ({ key: selectedThread.value?.thread.key, loaded: timeline.value.length > 0 }))
+watch([threadState, ownMessageIds], ([thread, ids], [previousThread, previousIds]) => {
+  if (thread.key !== previousThread.key || !previousThread.loaded) return
+  const added = ids.find(id => !previousIds.includes(id))
+  if (added) follow(added)
+}, { flush: 'post' })
+
+const paneSize = new ResizeObserver(() => following && scrollToFollowed())
 watch(scroller, (pane, previous) => {
   if (previous) paneSize.unobserve(previous)
   if (pane) paneSize.observe(pane)
@@ -148,9 +169,9 @@ const emptyMessage = computed(() => {
       <div class="flex-1 min-h-0 flex" :class="replyOnSide ? 'flex-row' : 'flex-col'">
         <div
           ref="scroller"
-          class="flex-1 min-w-0 min-h-0 overflow-y-auto p-4 space-y-4"
+          class="flex-1 min-w-0 min-h-0 overflow-y-auto p-4 pb-16 space-y-4"
           :class="{ 'opacity-70': selectedThread.thread.isResolved }"
-          @load.capture="following && scrollToOpened()"
+          @load.capture="following && scrollToFollowed()"
           @wheel.passive="following = false"
           @pointerdown="following = false"
         >
