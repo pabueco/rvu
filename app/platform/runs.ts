@@ -47,3 +47,10 @@ export const runsPrune = (keep: string[]): Promise<void> => invoke('runs_prune',
 /** For every run, whether or not a terminal ever showed it. */
 export const onRunEnded = (handler: (ended: RunEnded) => void): Promise<UnlistenFn> =>
   listen<RunEnded>('run-ended', event => handler(event.payload))
+
+/** Stops every run, then exits. For after the person confirmed quitting. */
+export const appQuit = (): Promise<void> => invoke('app_quit')
+
+/** Quitting with runs going asks first. The payload is how many are running. */
+export const onQuitRequested = (handler: (running: number) => void): Promise<UnlistenFn> =>
+  listen<number>('quit-requested', event => handler(event.payload))

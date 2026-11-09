@@ -172,7 +172,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id().as_ref() {
             OPEN_MENU_ID => crate::show_main_window(app),
-            QUIT_MENU_ID => app.exit(0),
+            QUIT_MENU_ID => crate::request_quit(app),
             _ => {}
         })
         .on_tray_icon_event(|tray, event| {

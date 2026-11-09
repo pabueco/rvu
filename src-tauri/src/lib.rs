@@ -19,7 +19,7 @@ use db::{Db, Statement};
 use github::{GitHub, GithubRequest, GithubResponse};
 use runs::{RunSpec, RunStatus, Runs};
 use serde_json::{Map, Value};
-use tauri::menu::{Menu, MenuItem, Submenu};
+use tauri::menu::{Menu, MenuItem, MenuItemKind, Submenu};
 use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, Emitter, Manager, State};
 use tools::{ApfelRun, BranchSummary, GhStatus};
@@ -162,6 +162,17 @@ async fn runs_list(runs: State<'_, Runs>) -> Result<Vec<RunStatus>, String> {
     Ok(runs.list())
 }
 
+/// After the person confirmed quitting with runs going. Waits for them to stop, then exits.
+#[tauri::command]
+async fn app_quit(app: AppHandle) -> Result<(), String> {
+    let handle = app.clone();
+    tauri::async_runtime::spawn_blocking(move || handle.state::<Runs>().cancel_all())
+        .await
+        .map_err(|e| e.to_string())?;
+    app.exit(0);
+    Ok(())
+}
+
 #[tauri::command]
 async fn runs_prune(runs: State<'_, Runs>, keep: Vec<String>) -> Result<(), String> {
     runs.prune(&keep);
@@ -174,6 +185,43 @@ const BACKGROUND_ARG: &str = "--background";
 
 const ADD_REPO_MENU_ID: &str = "add-repo";
 const RELOAD_MENU_ID: &str = "reload";
+const QUIT_MENU_ID: &str = "quit";
+
+/// Where every way to quit leads. With runs going, the window asks first, and its
+/// Quit calls `app_quit`. Closing the window only hides it, so runs keep going then.
+pub(crate) fn request_quit(app: &AppHandle) {
+    let running = app.state::<Runs>().running_count();
+    if running == 0 {
+        app.exit(0);
+        return;
+    }
+    show_main_window(app);
+    let _ = app.emit_to(MAIN_WINDOW, "quit-requested", running);
+}
+
+/// The standard Quit terminates the app directly, which can't be stopped to ask
+/// first, so it's swapped for one that goes through `request_quit`.
+fn replace_quit(app: &AppHandle, menu: &Menu<tauri::Wry>) -> tauri::Result<()> {
+    let quit = MenuItem::with_id(
+        app,
+        QUIT_MENU_ID,
+        format!("Quit {}", app.package_info().name),
+        true,
+        Some("CmdOrCtrl+Q"),
+    )?;
+    for item in menu.items()? {
+        let Some(submenu) = item.as_submenu() else { continue };
+        for (index, entry) in submenu.items()?.iter().enumerate() {
+            if let MenuItemKind::Predefined(predefined) = entry {
+                if predefined.text()?.starts_with("Quit") {
+                    submenu.remove(predefined)?;
+                    return submenu.insert(&quit, index);
+                }
+            }
+        }
+    }
+    Ok(())
+}
 
 /// The platform's standard menu, plus our own items in File.
 fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
@@ -195,6 +243,7 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         Some(file) => file.prepend_items(&[&add_repo, &reload])?,
         None => menu.insert(&Submenu::with_items(app, "File", true, &[&add_repo, &reload])?, 1)?,
     }
+    replace_quit(app, &menu)?;
     Ok(menu)
 }
 
@@ -209,6 +258,7 @@ pub(crate) fn show_main_window(app: &AppHandle) {
 /// Menu items still work while the window is hidden, so they bring it back.
 fn on_menu(app: &AppHandle, id: &str) {
     let event = match id {
+        QUIT_MENU_ID => return request_quit(app),
         ADD_REPO_MENU_ID => "menu-add-repo",
         RELOAD_MENU_ID => "menu-reload",
         _ => return,
@@ -236,6 +286,7 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         run_cancel,
         runs_list,
         runs_prune,
+        app_quit,
         tray::menu_bar_configure,
         drive::drive_result,
         drive::drive_close,
@@ -267,6 +318,7 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         run_cancel,
         runs_list,
         runs_prune,
+        app_quit,
         tray::menu_bar_configure
     ]
 }

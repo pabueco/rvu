@@ -78,7 +78,7 @@ export const SHORTCUTS: Shortcut[] = [
 
 /** What the command bar offers at any time. Keys like `j` only make sense as keys. */
 export const APP_COMMANDS: ShortcutId[] = [
-  'goInbox', 'goWaiting', 'goDrafts', 'toggleReplyPlacement', 'toggleSplitPreview', 'toggleSidebar', 'reload', 'openSettings', 'showShortcuts',
+  'goInbox', 'goWaiting', 'goDrafts', 'goActions', 'toggleRunPanel', 'toggleReplyPlacement', 'toggleSplitPreview', 'toggleSidebar', 'reload', 'openSettings', 'showShortcuts',
   'zoomIn', 'zoomOut', 'zoomReset', 'contentTextLarger', 'contentTextSmaller',
 ]
 

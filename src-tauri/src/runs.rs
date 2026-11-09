@@ -248,6 +248,27 @@ impl Runs {
         }
     }
 
+    pub fn running_count(&self) -> usize {
+        self.runs().values().filter(|run| run.is_running()).count()
+    }
+
+    /// Stops every run, for quitting: all asked at once, then killed together after the grace period.
+    pub fn cancel_all(&self) {
+        let running: Vec<Arc<Run>> = self.runs().values().filter(|run| run.is_running()).cloned().collect();
+        let signal_all = |signal| {
+            for pid in running.iter().filter(|run| run.is_running()).filter_map(|run| run.pid) {
+                // SAFETY: signals the process group of a child this started.
+                unsafe { libc::killpg(pid as libc::pid_t, signal) };
+            }
+        };
+        signal_all(libc::SIGTERM);
+        let started = Instant::now();
+        while running.iter().any(|run| run.is_running()) && started.elapsed() < CANCEL_GRACE {
+            thread::sleep(Duration::from_millis(50));
+        }
+        signal_all(libc::SIGKILL);
+    }
+
     pub fn list(&self) -> Vec<RunStatus> {
         self.runs()
             .iter()
@@ -420,6 +441,21 @@ mod tests {
         // SAFETY: signal 0 only asks whether the process exists.
         let alive = unsafe { libc::kill(sleep_pid, 0) } == 0;
         assert!(!alive, "sleep {sleep_pid} survived");
+    }
+
+    #[test]
+    fn cancel_all_stops_every_run() {
+        let dir = temp_dir("cancel-all");
+        let runs = Runs::new(dir.join("logs"));
+        let first = start(&runs, spec("one", "sleep 100", &dir, &[]));
+        let second = start(&runs, spec("two", "trap '' TERM; sleep 100", &dir, &[]));
+        thread::sleep(Duration::from_millis(200));
+        assert_eq!(runs.running_count(), 2);
+
+        runs.cancel_all();
+        first.recv_timeout(Duration::from_secs(10)).unwrap();
+        second.recv_timeout(Duration::from_secs(10)).unwrap();
+        assert_eq!(runs.running_count(), 0);
     }
 
     #[test]

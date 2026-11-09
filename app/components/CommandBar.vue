@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { capitalize } from 'vue'
+import { actionsForRepo } from '@core/actions/action'
 import { prState } from '@core/domain/prStatus'
 import { commandBarPrs, githubFallback, searchCommandBar, type CommandBarPerson, type CommandBarPr } from '@core/views/commandBar'
 import { openExternal } from '~/platform/tauri'
@@ -7,7 +8,9 @@ import { PR_STATE_BADGES } from '~/prStateBadges'
 import { APP_COMMANDS, PR_COMMANDS, SHORTCUTS, type ShortcutId } from '~/shortcuts'
 
 const { commandBarOpen: open } = useAppDialogs()
-const { snapshots, viewer, repos, currentPr, select, titleParser } = useWorkspace()
+const { snapshots, viewer, repos, currentPr, select, titleParser, checkouts } = useWorkspace()
+const { actions: prActions, start } = useActionRuns()
+const checkoutRepo = ref<string | null>(null)
 const actions = useShortcutActions()
 
 const term = ref('')
@@ -48,6 +51,22 @@ function commandItem(id: ShortcutId) {
   return { label, keys, slot: 'command' as const, onSelect: () => run(actions[id]) }
 }
 
+/** The actions for the PR on screen, or the way to set up its checkout first. */
+const runItems = computed(() => {
+  const pr = currentPr.value
+  if (!pr) return []
+  const forRepo = actionsForRepo(prActions.value, pr.repo)
+  if (!forRepo.length) return []
+  if (!checkouts.value[pr.repo]) {
+    return [{ label: `Set a checkout for ${pr.repo} to run actions`, icon: 'i-lucide-folder-git-2', onSelect: () => run(() => { checkoutRepo.value = pr.repo }) }]
+  }
+  return forRepo.map(action => ({
+    label: `Run: ${action.name}`,
+    icon: action.mode === 'interactive' ? 'i-lucide-square-terminal' : 'i-lucide-play',
+    onSelect: () => run(() => void start(action, pr)),
+  }))
+})
+
 const fallback = computed(() => {
   const { people, involved, other, closed } = results.value
   if (!term.value.trim() || people.length || involved.length || other.length || closed.length) return []
@@ -62,6 +81,7 @@ const groups = computed(() => [
   { id: 'other', label: 'Other open', ignoreFilter: true, items: results.value.other.map(prItem) },
   { id: 'closed', label: 'Recently closed', ignoreFilter: true, items: results.value.closed.map(prItem) },
   { id: 'pr-commands', label: 'Current PR', items: currentPr.value ? PR_COMMANDS.map(commandItem) : [] },
+  { id: 'pr-actions', label: 'Run on this PR', items: runItems.value },
   { id: 'app-commands', label: 'App', items: APP_COMMANDS.map(commandItem) },
   // Last, so Enter runs a matching command rather than leaving for the browser.
   { id: 'github', label: 'GitHub', ignoreFilter: true, items: fallback.value },
@@ -90,4 +110,10 @@ const groups = computed(() => [
       </UCommandPalette>
     </template>
   </UModal>
+  <SidebarCheckoutDialog
+    v-if="checkoutRepo"
+    :open="true"
+    :repo="checkoutRepo"
+    @update:open="checkoutRepo = null"
+  />
 </template>

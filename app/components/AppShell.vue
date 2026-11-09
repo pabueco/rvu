@@ -116,5 +116,6 @@ const list = computed(() => selection.value.kind === 'folder' ? folderById(selec
     <SidebarHelpDialog v-model:open="helpOpen" />
     <ShortcutsDialog v-model:open="shortcutsOpen" />
     <SidebarAddRepoDialog v-model:open="addRepoOpen" />
+    <ActionsQuitDialog />
   </div>
 </template>
