@@ -6,6 +6,11 @@ const props = defineProps<{
   run: ActionRun
   now: number
   selected: boolean
+  /**
+   * The folder lists every run, so it has no dismissing, which only hides one from
+   * the panel. It also takes the terminal away, which the folder may be showing.
+   */
+  inFolder?: boolean
 }>()
 defineEmits<{ select: [] }>()
 
@@ -23,7 +28,7 @@ const menu = computed(() => [
       : { label: 'Mark as unread', icon: 'i-lucide-mail', disabled: isRunning(props.run), onSelect: () => void markUnread(props.run) },
     { label: 'Copy command', icon: 'i-lucide-copy', onSelect: () => void copy(props.run.command, 'command', { showText: false }) },
   ],
-  [{ label: 'Dismiss', icon: 'i-lucide-x', disabled: isRunning(props.run), onSelect: () => void dismiss(props.run) }],
+  ...props.inFolder ? [] : [[{ label: 'Dismiss', icon: 'i-lucide-x', disabled: isRunning(props.run), onSelect: () => void dismiss(props.run) }]],
 ])
 
 // Keyboard navigation and new runs can select one outside the visible part of the list.
@@ -69,7 +74,7 @@ watch(() => props.selected, (selected) => {
           @click="cancel(run)"
         />
       </AppTooltip>
-      <AppTooltip v-else text="Dismiss">
+      <AppTooltip v-else-if="!inFolder" text="Dismiss">
         <UButton
           icon="i-lucide-x"
           size="xs"

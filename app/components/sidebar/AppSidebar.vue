@@ -1,11 +1,14 @@
 <script setup lang="ts">
+import { isRunning } from '@core/actions/run'
 import { FOLDERS } from '@core/views/folders'
 
 const { sidebar, repos, selection, select, folderCounts, unread, setSidebarHidden } = useWorkspace()
 const { drafts } = useDrafts()
+const { runs } = useActionRuns()
 const counts = computed(() => ({
   ...folderCounts.value,
   drafts: [...drafts.value.values()].filter(d => d.body.trim()).length,
+  actions: runs.value.filter(isRunning).length,
 }))
 
 const { settingsOpen, helpOpen, addRepoOpen } = useAppDialogs()

@@ -2,7 +2,7 @@ import type { RegisterableHotkey } from '@tanstack/vue-hotkeys'
 
 export type ShortcutId =
   | 'nextThread' | 'previousThread' | 'nextNeedingYou'
-  | 'goInbox' | 'goWaiting' | 'goDrafts' | 'goMainThread' | 'goPrView'
+  | 'goInbox' | 'goWaiting' | 'goDrafts' | 'goActions' | 'goMainThread' | 'goPrView'
   | 'filterAll' | 'filterMine' | 'filterReviewing'
   | 'reply' | 'reviewComment' | 'reviewApprove' | 'reviewRequestChanges' | 'resolve' | 'markDone' | 'toggleReplyPlacement' | 'toggleSplitPreview'
   | 'openPr' | 'openThread' | 'openOnGitHub' | 'openInEditor'
@@ -34,6 +34,7 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'goInbox', keys: ['G', 'I'], label: 'Go to Inbox', group: 'Navigate' },
   { id: 'goWaiting', keys: ['G', 'W'], label: 'Go to Waiting', group: 'Navigate' },
   { id: 'goDrafts', keys: ['G', 'D'], label: 'Go to Drafts', group: 'Navigate' },
+  { id: 'goActions', keys: ['G', 'A'], label: 'Go to Actions', group: 'Navigate' },
   { id: 'goMainThread', keys: ['G', 'M'], label: 'Go to the PR’s main thread', group: 'Navigate' },
   { id: 'goPrView', keys: ['G', 'P'], label: 'Open the thread in PR view', group: 'Navigate' },
   { id: 'filterAll', keys: ['F', 'A'], label: 'Show all threads', group: 'Navigate' },

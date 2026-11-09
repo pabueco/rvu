@@ -9,7 +9,7 @@ useDisplaySize()
 const { selection, currentPr, reload, sidebarHidden, setSidebarHidden } = useWorkspace()
 // Up here rather than in the sidebar, so they work while it's hidden.
 const { settingsOpen, helpOpen, shortcutsOpen, addRepoOpen } = useAppDialogs()
-const { currentPrRuns, panelVisible, setPanelCollapsed } = useActionRuns()
+const { currentPrRuns, panelVisible, setPanelCollapsed, inActionsFolder } = useActionRuns()
 
 /** For the button that brings the runs back: whether one is going, or is news. */
 const hiddenRuns = computed(() => ({
@@ -80,16 +80,18 @@ const list = computed(() => selection.value.kind === 'folder' ? folderById(selec
             :max-size="680"
             :ui="{ root: [root, 'shrink'], handle }"
           >
-            <ThreadsDraftsList v-if="list === 'drafts'" />
+            <ActionsRunList v-if="list === 'runs'" />
+            <ThreadsDraftsList v-else-if="list === 'drafts'" />
             <ThreadsThreadList v-else />
           </UDashboardPanel>
           <UDashboardPanel id="detail" :ui="{ root: [root, detailBasis] }">
-            <DetailThreadDetail />
+            <ActionsRunDetail v-if="list === 'runs'" />
+            <DetailThreadDetail v-else />
           </UDashboardPanel>
         </div>
       </div>
       <ActionsRunPanel v-if="panelVisible" />
-      <AppTooltip v-else-if="currentPrRuns.length" shortcut="toggleRunPanel" side="left">
+      <AppTooltip v-else-if="currentPrRuns.length && !inActionsFolder" shortcut="toggleRunPanel" side="left">
         <UButton
           :icon="hiddenRuns.running ? 'i-lucide-loader-circle' : 'i-lucide-panel-right-open'"
           size="xs"

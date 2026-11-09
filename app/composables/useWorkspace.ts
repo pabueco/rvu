@@ -110,7 +110,7 @@ export type Selection =
 const FOLDER_VIEWS_SETTING = 'folderViews'
 const folderViews = shallowRef(DEFAULT_FOLDER_VIEWS)
 const FOLDER_FILTERS_SETTING = 'folderFilters'
-const DEFAULT_FOLDER_FILTERS: Record<FilterableFolder, RoleFilter> = { inbox: 'all', waiting: 'all' }
+const DEFAULT_FOLDER_FILTERS: Record<FilterableFolder, RoleFilter> = { inbox: 'all', waiting: 'all', actions: 'all' }
 const folderFilters = shallowRef(DEFAULT_FOLDER_FILTERS)
 
 const selection = shallowRef<Selection>({ kind: 'folder', id: 'inbox' })

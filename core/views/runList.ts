@@ -1,11 +1,27 @@
 import { shortAgo } from '../domain/preview'
+import type { PrRole } from '../domain/roles'
 import { isUnread, runStatus, type ActionRun, type RunStatus } from '../actions/run'
+import { filterByRole, roleCounts, type RoleCounts, type RoleFilter } from './roleFilter'
 
 const newestFirst = (a: ActionRun, b: ActionRun) => b.startedAt.localeCompare(a.startedAt)
 
 /** The runs the panel shows for a PR, newest first. */
 export const panelRuns = (runs: readonly ActionRun[], prKey: string): ActionRun[] =>
   runs.filter(run => run.prKey === prKey && !run.dismissed).sort(newestFirst)
+
+/** Shaped like a thread for the role filter, which goes by `pr.key`. */
+const byPr = (run: ActionRun) => ({ run, pr: { key: run.prKey } })
+
+/** The Actions folder: every run in the history, newest first, by the viewer's role on its PR. */
+export const folderRuns = (runs: readonly ActionRun[], filter: RoleFilter, roleOf: (prKey: string) => PrRole): ActionRun[] =>
+  filterByRole([...runs].sort(newestFirst).map(byPr), filter, roleOf).map(entry => entry.run)
+
+/** Counted before filtering, so each tab says what it would show. */
+export const runRoleCounts = (runs: readonly ActionRun[], roleOf: (prKey: string) => PrRole): RoleCounts =>
+  roleCounts(runs.map(byPr), roleOf)
+
+/** The number in a PR key, "owner/name#123", for a run whose PR is no longer cached. */
+export const prNumberOf = (prKey: string) => Number(prKey.slice(prKey.lastIndexOf('#') + 1))
 
 export interface RunCardModel {
   status: RunStatus

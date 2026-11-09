@@ -26,6 +26,7 @@ export default defineNuxtConfig({
         'lucide:inbox',
         'lucide:hourglass',
         'lucide:file-pen-line',
+        'lucide:square-terminal',
       ],
     },
   },

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { endRun, startRun, type ActionRun } from '../actions/run'
-import { formatElapsed, panelRuns, runCard } from './runList'
+import type { PrRole } from '../domain/roles'
+import { folderRuns, formatElapsed, panelRuns, prNumberOf, runCard, runRoleCounts } from './runList'
 
 const action = { id: 'a', name: 'Run tests', command: 'pnpm test', mode: 'background' as const }
 const at = (minute: number) => `2026-11-09T10:${String(minute).padStart(2, '0')}:00.000Z`
@@ -34,5 +35,29 @@ describe('runCard', () => {
     expect(runCard(failed, now)).toMatchObject({ status: 'failed', detail: 'exit 1', time: '5m', unread: true })
     const unstarted = endRun(run('r', 'p', 1), { status: 'failed', at: at(5), exitCode: null, error: 'no such folder' }, false)
     expect(runCard(unstarted, now).detail).toBe('couldn’t start')
+  })
+})
+
+describe('folderRuns and runRoleCounts', () => {
+  const roles: Record<string, PrRole> = { m: 'mine', r: 'reviewing', o: 'other' }
+  const roleOf = (prKey: string) => roles[prKey]!
+  const runs = [run('a', 'm', 1), run('b', 'r', 3), { ...run('c', 'm', 2), dismissed: true }, run('d', 'o', 4)]
+
+  it('keeps every run, dismissed or not, newest first', () => {
+    expect(folderRuns(runs, 'all', roleOf).map(r => r.id)).toEqual(['d', 'b', 'c', 'a'])
+  })
+
+  it('filters by the viewer\'s role on the run\'s PR', () => {
+    expect(folderRuns(runs, 'mine', roleOf).map(r => r.id)).toEqual(['c', 'a'])
+  })
+
+  it('counts each tab', () => {
+    expect(runRoleCounts(runs, roleOf)).toEqual({ all: 4, mine: 2, reviewing: 1 })
+  })
+})
+
+describe('prNumberOf', () => {
+  it('reads the number from a PR key', () => {
+    expect(prNumberOf('acme/web#1234')).toBe(1234)
   })
 })

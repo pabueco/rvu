@@ -52,13 +52,22 @@ const currentPrRuns = computed(() => {
   return pr ? panelRuns(runs.value, pr.key) : []
 })
 
-const panelVisible = computed(() => currentPrRuns.value.length > 0 && !panelCollapsed.value)
+/** The folder shows the selected run's terminal in its own detail pane, so the panel would show it twice. */
+const inActionsFolder = computed(() => {
+  const selection = useWorkspace().selection.value
+  return selection.kind === 'folder' && selection.id === 'actions'
+})
 
-/** The run whose terminal is in front of the viewer, if any. Its ending is no news to them. */
-const watchedRunId = computed(() =>
-  panelVisible.value && windowFocused.value && currentPrRuns.value.some(run => run.id === selectedRunId.value)
-    ? selectedRunId.value
-    : null)
+const panelVisible = computed(() => currentPrRuns.value.length > 0 && !panelCollapsed.value && !inActionsFolder.value)
+
+/** The run whose terminal is on screen, if any. */
+const shownRunId = computed(() => {
+  const list = inActionsFolder.value ? runs.value : panelVisible.value ? currentPrRuns.value : []
+  return list.some(run => run.id === selectedRunId.value) ? selectedRunId.value : null
+})
+
+/** The run in front of the viewer, if any. Its ending is no news to them. */
+const watchedRunId = computed(() => windowFocused.value ? shownRunId.value : null)
 
 async function setActions(next: Action[]) {
   actions.value = next
@@ -70,10 +79,10 @@ async function setPanelCollapsed(collapsed: boolean) {
   await services().store.setSetting(PANEL_COLLAPSED_SETTING, collapsed)
 }
 
-/** Selects the run and brings the panel back, which is where it shows. */
+/** Selects the run and brings the panel back, which is where it shows outside the Actions folder. */
 function showRun(run: ActionRun) {
   selectedRunId.value = run.id
-  if (panelCollapsed.value) void setPanelCollapsed(false)
+  if (panelCollapsed.value && !inActionsFolder.value) void setPanelCollapsed(false)
 }
 
 const markRead = (run: ActionRun) => save([{ ...run, readAt: nowIso() }])
@@ -127,8 +136,10 @@ async function load() {
 
 function watchSelection() {
   // A new PR on screen, or the selected run leaving its list, selects the newest one there.
-  watch(currentPrRuns, (list) => {
-    if (!list.some(run => run.id === selectedRunId.value)) selectedRunId.value = list[0]?.id ?? null
+  // The Actions folder lists every run, and its selection is the viewer's.
+  watch([currentPrRuns, inActionsFolder], ([list, inFolder]) => {
+    if (inFolder || list.some(run => run.id === selectedRunId.value)) return
+    selectedRunId.value = list[0]?.id ?? null
   }, { immediate: true })
   // Coming into view is reading it.
   watch(watchedRunId, (id) => {
@@ -162,7 +173,7 @@ export function useActionRuns() {
       return
     }
     if (!busy) selectedRunId.value = run.id
-    if (panelCollapsed.value) {
+    if (panelCollapsed.value && !inActionsFolder.value) {
       toast.add({ title: `Started ${run.actionName}`, actions: [{ label: 'Show', onClick: () => showRun(run) }] })
     }
   }
@@ -246,6 +257,7 @@ export function useActionRuns() {
     panelCollapsed,
     setPanelCollapsed,
     panelVisible,
+    inActionsFolder,
     starting,
     cancelling,
     focusRequest,

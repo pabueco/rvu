@@ -38,6 +38,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     goInbox: () => select({ kind: 'folder', id: 'inbox' }),
     goWaiting: () => select({ kind: 'folder', id: 'waiting' }),
     goDrafts: () => select({ kind: 'folder', id: 'drafts' }),
+    goActions: () => select({ kind: 'folder', id: 'actions' }),
     goMainThread: () => {
       const main = threads.value.find(t => t.pr.key === currentPr.value?.key && t.thread.kind === 'main')
       if (main) void openThread(main)

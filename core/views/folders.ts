@@ -3,7 +3,7 @@ import type { RoleFilter } from './roleFilter'
 export type FolderView = 'flat' | 'grouped'
 
 /** What a folder's list holds, which decides what draws it. */
-export type FolderList = 'threads' | 'drafts'
+export type FolderList = 'threads' | 'drafts' | 'runs'
 
 interface FolderDefinition {
   id: string
@@ -22,6 +22,7 @@ export const FOLDERS = [
   { id: 'inbox', label: 'Inbox', icon: 'i-lucide-inbox', shortcut: 'goInbox', defaultView: 'flat', filterable: true, list: 'threads' },
   { id: 'waiting', label: 'Waiting', icon: 'i-lucide-hourglass', shortcut: 'goWaiting', defaultView: 'flat', filterable: true, list: 'threads' },
   { id: 'drafts', label: 'Drafts', icon: 'i-lucide-file-pen-line', shortcut: 'goDrafts', defaultView: 'grouped', filterable: false, list: 'drafts' },
+  { id: 'actions', label: 'Actions', icon: 'i-lucide-square-terminal', shortcut: 'goActions', defaultView: 'flat', filterable: true, list: 'runs' },
 ] as const satisfies readonly FolderDefinition[]
 
 export type Folder = typeof FOLDERS[number]
@@ -46,6 +47,11 @@ const EMPTY_MESSAGES: Record<FilterableFolder, Record<RoleFilter, string>> = {
     all: 'You aren’t waiting on anyone.',
     mine: 'You aren’t waiting on anyone on your PRs.',
     reviewing: 'You aren’t waiting on anyone on PRs you’re reviewing.',
+  },
+  actions: {
+    all: 'No runs yet. Run an action from a PR’s header.',
+    mine: 'No runs on your PRs.',
+    reviewing: 'No runs on PRs you’re reviewing.',
   },
 }
 

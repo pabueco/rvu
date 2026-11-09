@@ -8,7 +8,7 @@ describe('FOLDERS', () => {
   })
 
   it('gives every folder a default view', () => {
-    expect(DEFAULT_FOLDER_VIEWS).toEqual({ inbox: 'flat', waiting: 'flat', drafts: 'grouped' })
+    expect(DEFAULT_FOLDER_VIEWS).toEqual({ inbox: 'flat', waiting: 'flat', drafts: 'grouped', actions: 'flat' })
   })
 })
 
@@ -23,6 +23,7 @@ describe('isFilterable', () => {
   it('filters the long lists, not drafts', () => {
     expect(isFilterable('inbox')).toBe(true)
     expect(isFilterable('waiting')).toBe(true)
+    expect(isFilterable('actions')).toBe(true)
     expect(isFilterable('drafts')).toBe(false)
   })
 })
