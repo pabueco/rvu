@@ -69,14 +69,14 @@ export interface DerivedState {
 const sameLogin = (a: string | undefined, b: string) => a?.toLowerCase() === b.toLowerCase()
 
 /**
- * Whether an event counts as someone speaking in a thread. Pushes and hidden
- * comments don't. Bots count on code threads, where they review the code, but
+ * Whether an event counts as someone speaking in a thread. Pushes, hidden
+ * comments and the viewer's pending ones, which nobody else has seen, don't. Bots count on code threads, where they review the code, but
  * not in the main conversation or review summaries, where they post CI noise,
  * unless the viewer listed them.
  */
 export function isMessage(event: ConvEvent, thread: ThreadRecord, policy: StatePolicy = DEFAULT_POLICY): boolean {
   if (event.kind === 'push' || event.kind === 'force_push') return false
-  if (event.minimized) return false
+  if (event.minimized || event.pending) return false
   if (event.kind === 'comment' && policy.automatedBodies.some(re => re.test(event.body ?? ''))) return false
   if (event.actor && policy.ignoredLogins.some(l => sameLogin(l, event.actor!.login))) return false
   if (event.actor?.kind === 'bot' && thread.kind !== 'code') {

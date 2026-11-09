@@ -100,8 +100,19 @@ describe('planSend', () => {
   it('plans a thread reply with placeholders filled', () => {
     expect(planSend(draft({ body: 'in {commit}' }), snap())).toEqual({
       ok: true,
-      target: { kind: 'thread', threadId: 'RT', body: 'in https://github.com/o/r/pull/1/commits/head1' },
+      target: { kind: 'thread', threadId: 'RT', body: 'in https://github.com/o/r/pull/1/commits/head1', review: null },
       resolveThreadId: null,
+    })
+  })
+
+  it('adds a reply to the pending review, or to a new one', () => {
+    expect(planSend(draft(), snap(), 'review')).toMatchObject({
+      ok: true,
+      target: { kind: 'thread', review: { prNodeId: 'PR', pendingReviewId: null } },
+    })
+    const withPending = { ...snap(), pendingReview: { id: 'PRR', comments: [] } }
+    expect(planSend(draft(), withPending, 'review')).toMatchObject({
+      target: { kind: 'thread', review: { pendingReviewId: 'PRR' } },
     })
   })
 
@@ -287,7 +298,8 @@ function deps(overrides: Partial<SendDeps['host']> = {}) {
   const calls: string[] = []
   const value: SendDeps = {
     host: {
-      replyToThread: vi.fn(async () => { calls.push('reply') }),
+      replyToThread: vi.fn(async (_id: string, _body: string, reviewId?: string | null) => { calls.push(reviewId ? `reply:${reviewId}` : 'reply') }),
+      startPendingReview: vi.fn(async () => { calls.push('start'); return 'NEW' }),
       addComment: vi.fn(async () => { calls.push('comment') }),
       submitReview: vi.fn(async () => { calls.push('review') }),
       setThreadResolved: vi.fn(async () => { calls.push('resolve'); return true }),
@@ -355,6 +367,18 @@ describe('sendDraft', () => {
     const { value, calls } = deps()
     await sendDraft(draft({ review: 'request_changes' }), snap(pr(), [thread({ kind: 'main' })]), value)
     expect(calls).toEqual(['review', 'removed'])
+  })
+
+  it('starts a pending review for a reply that goes into one', async () => {
+    const { value, calls } = deps()
+    await sendDraft(draft(), snap(), value, 'review')
+    expect(calls).toEqual(['start', 'reply:NEW', 'removed'])
+  })
+
+  it('adds a reply to the pending review there is', async () => {
+    const { value, calls } = deps()
+    await sendDraft(draft(), { ...snap(), pendingReview: { id: 'PRR', comments: [] } }, value, 'review')
+    expect(calls).toEqual(['reply:PRR', 'removed'])
   })
 
   it('clears an old error on retry', async () => {

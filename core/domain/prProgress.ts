@@ -23,7 +23,7 @@ export interface ProgressContext {
   reviewBots?: string[]
 }
 
-type ProgressInput = Pick<PullSnapshot, 'pr' | 'events' | 'detailUpdatedAt' | 'reviewRequestedAt' | 'reviewRequestedBy'>
+type ProgressInput = Pick<PullSnapshot, 'pr' | 'events' | 'detailUpdatedAt' | 'reviewRequestedAt' | 'reviewRequestedBy' | 'pendingReview'>
 
 const lower = (s: string) => s.toLowerCase()
 
@@ -100,6 +100,10 @@ function forAuthor(s: ProgressInput, people: Reviewer[], ctx: ProgressContext, s
 }
 
 function forReviewer(s: ProgressInput, people: Reviewer[], ctx: ProgressContext, status: Status): PrProgress | null {
+  // Nobody else can see these, so only a reminder here keeps them from going stale.
+  const unsent = s.pendingReview?.comments.length ?? 0
+  if (unsent) return status('action', `${unsent} pending, not submitted`)
+
   const viewer = lower(ctx.viewer.login)
   const author = s.pr.author?.login ?? null
   const myReviews = s.events

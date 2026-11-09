@@ -2,6 +2,13 @@
 import type { PendingReviewComment } from '@core/domain/types'
 
 defineProps<{ comments: PendingReviewComment[] }>()
+const { openPendingComment } = usePrActions()
+const open = ref(false)
+
+function show(comment: PendingReviewComment) {
+  open.value = false
+  void openPendingComment(comment)
+}
 
 const location = (c: PendingReviewComment) => `${c.path}${c.line ? `:${c.line}` : ''}`
 
@@ -18,8 +25,8 @@ const firstLine = (body: string) => body.trim().split('\n')[0]!.trim()
 </script>
 
 <template>
-  <UPopover :content="{ align: 'start' }">
-    <AppTooltip text="Comments you started a review with on GitHub. They go out with this review.">
+  <UPopover v-model:open="open" :content="{ align: 'start' }">
+    <AppTooltip text="Comments in your pending review. They go out with this review.">
       <UButton
         size="xs"
         variant="ghost"
@@ -30,13 +37,18 @@ const firstLine = (body: string) => body.trim().split('\n')[0]!.trim()
     <template #content>
       <ul class="w-96 max-w-full max-h-80 overflow-y-auto p-1 text-sm" aria-label="Pending comments">
         <li v-for="comment in comments" :key="comment.id">
-          <a :href="comment.url" class="block rounded-sm px-2 py-1.5 hover:bg-elevated" :title="`${location(comment)}\n\n${comment.body.trim()}`">
+          <button
+            type="button"
+            class="block w-full rounded-sm px-2 py-1.5 text-left hover:bg-elevated"
+            :title="`${location(comment)}\n\n${comment.body.trim()}`"
+            @click="show(comment)"
+          >
             <span class="flex min-w-0 items-baseline gap-1.5 font-mono text-xs">
               <span class="max-w-full shrink-0 truncate text-muted">{{ split(comment).file }}</span>
               <span class="min-w-0 truncate text-dimmed">{{ split(comment).folder }}</span>
             </span>
             <span class="block truncate">{{ firstLine(comment.body) }}</span>
-          </a>
+          </button>
         </li>
       </ul>
     </template>

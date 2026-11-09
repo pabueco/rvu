@@ -1,4 +1,5 @@
 import { placeholderEdit } from '@core/actions/attachments'
+import type { ReplyHow } from '@core/actions/reply'
 import {
   holdDraft, newDraft, pendingAfterPush, queueForPush, reconcileInterrupted, type Draft, type PushPrompt,
 } from '@core/drafts/drafts'
@@ -82,7 +83,7 @@ async function ensureDraft(view: ThreadView): Promise<Draft> {
 }
 
 /** Sends now. Failure stays on the draft, so nothing is lost silently. */
-async function send(draft: Draft): Promise<boolean> {
+async function send(draft: Draft, how: ReplyHow = 'comment'): Promise<boolean> {
   const { host, engine } = services()
   const { linkReply, snapshots } = useWorkspace()
   const result = await sendDraft(draft, snapshots.value.get(draft.prKey), {
@@ -91,15 +92,16 @@ async function send(draft: Draft): Promise<boolean> {
     removeDraft: remove,
     linkReply,
     now: nowIso,
-  })
+  }, how)
   if (!result.ok) return false
   // A failed refresh only delays what the next poll will bring anyway.
   await engine.refresh(draft.prKey).catch(() => null)
   return true
 }
 
-async function sendThreadDraft(view: ThreadView): Promise<boolean> {
-  return send(await ensureDraft(view))
+/** With `review`, a code-thread reply goes into the viewer's pending review instead. */
+async function sendThreadDraft(view: ThreadView, how: ReplyHow = 'comment'): Promise<boolean> {
+  return send(await ensureDraft(view), how)
 }
 
 async function queueThreadDraft(view: ThreadView) {

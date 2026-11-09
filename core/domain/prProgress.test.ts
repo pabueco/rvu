@@ -23,9 +23,10 @@ interface Case {
   signals?: Partial<PrSignals> | null
   isDraft?: boolean
   loaded?: boolean
+  pendingComments?: number
 }
 
-function snapshot({ author = 'me', requests = [], requestedAt, events = [], signals = {}, isDraft = false, loaded = true }: Case) {
+function snapshot({ author = 'me', requests = [], requestedAt, events = [], signals = {}, isDraft = false, loaded = true, pendingComments = 0 }: Case) {
   return {
     pr: {
       author: { login: author, kind: 'user' },
@@ -38,6 +39,9 @@ function snapshot({ author = 'me', requests = [], requestedAt, events = [], sign
     events,
     reviewRequestedAt: requestedAt,
     detailUpdatedAt: loaded ? 't' : null,
+    pendingReview: pendingComments
+      ? { id: 'PRR', comments: Array.from({ length: pendingComments }, (_, i) => ({ id: `c${i}`, threadKey: null, path: 'a.ts', line: 1, body: '', url: '' })) }
+      : null,
   } satisfies Partial<PullSnapshot>
 }
 
@@ -123,6 +127,11 @@ describe('prProgress for the author', () => {
 })
 
 describe('prProgress for a reviewer', () => {
+  it('reminds of a review with comments that isn\'t submitted, before anything else', () => {
+    expect(reviewing({ requests: [user('me')], pendingComments: 2 })).toMatchObject({ tone: 'action', label: '2 pending, not submitted' })
+    expect(reviewing({ events: [review('me', 'APPROVED', '1')], pendingComments: 1 })?.label).toBe('1 pending, not submitted')
+  })
+
   it('asks for a first review, directly or through a team', () => {
     expect(reviewing({ requests: [user('me')] })).toMatchObject({ tone: 'action', label: 'Your review' })
     expect(reviewing({ requests: [team('o/devs')] })?.label).toBe('Your review')

@@ -72,6 +72,12 @@ defineProps<{
         :class="card.draft === 'failed' ? 'text-error' : 'text-primary'"
         :aria-label="card.draft === 'queued' ? 'Queued until next push' : card.draft === 'failed' ? 'Draft failed to send' : 'Has a draft'"
       />
+      <UIcon
+        v-if="card.inReview"
+        name="i-lucide-list-checks"
+        class="size-3 shrink-0 text-primary"
+        aria-label="Reply pending in your review"
+      />
       <UIcon v-if="card.outdated" name="i-lucide-history" class="size-3 shrink-0 text-dimmed" aria-label="Outdated" />
       <span v-if="card.at" class="shrink-0 text-dimmed tabular-nums">{{ shortAgo(card.at, now) }}</span>
     </span>

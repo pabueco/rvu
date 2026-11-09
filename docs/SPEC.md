@@ -30,7 +30,7 @@ The MVP is a single-user desktop app covering all open PRs in a few manually add
 - Threads grouped by derived state, with code context and pushes in between
 - Reply, resolve and unresolve from inside the app
 - Markdown editor with @-mentions and a preview, on its own or beside the text, in a reply section below or next to the thread
-- Local drafts, sent now or after the next push
+- Local drafts, sent now, after the next push, or into the user's pending review
 - Desktop notifications when a thread moves into the inbox
 - A menu bar item with the inbox count and a panel listing the inbox
 - Image and video uploads, with other files handed off to the browser
@@ -89,6 +89,8 @@ A stack is a chain of PRs where each PR's base branch is the head branch of anot
 
 A draft is a reply (or new top-level comment) stored locally until sent. Each draft has a target thread, a body, a send mode (now, or after the next push to that PR) and an optional "resolve when sent" flag. Drafts can contain a `{commit}` placeholder, filled in at send time with a link to the PR's newest commit.
 
+On a PR the user reviews, a reply on code can instead go into their pending review on GitHub, which nobody else sees until it's submitted. The pending review lives on GitHub, not in the app, so one started in the browser and one started here are the same.
+
 ## UI
 
 The whole app is one window with three panes, modelled on a mail client; the inbox is a smart folder in it, not a separate screen.
@@ -99,7 +101,7 @@ Selecting a smart folder lists threads across all PRs; selecting a PR lists only
 
 Each smart folder can be flat or grouped, and remembers which. Flat lists everything newest first. Grouped nests threads under their PR, and PRs under their stack with the same name as in the left pane, with groups ordered by their newest thread. Inbox and Waiting start flat, and Drafts starts grouped.
 
-The PR header shows the type, scope and number above the title, then PR state, review, checks and conflicts, branch and target, author, size and update time. It has menus for opening the PR and copying its link, title, branch and checkout command. Only the author can change the PR state there; for anyone else it's a plain badge. The review badge counts approvals when several people reviewed ("1/2 approved"), says "N reviews" when their verdicts disagree, and lists every reviewer with their verdict on hover. Bot reviews don't count unless the bot is under "Bots whose reviews count", a setting apart from "Bots to treat as people", which is about their comments. On someone else's open PR, a Review button opens the main thread with its reply box set to write a review: Comment, Approve or Request changes, sent now or after the next push like any draft. A review the user started on GitHub, with comments still pending, is submitted with it: the reply box lists those comments, and they let a review go out without text of its own. In a PR it spans the middle and right panes. In a smart folder the middle pane keeps its own heading, and the header sits on top of the right pane once a thread is open.
+The PR header shows the type, scope and number above the title, then PR state, review, checks and conflicts, branch and target, author, size and update time. It has menus for opening the PR and copying its link, title, branch and checkout command. Only the author can change the PR state there; for anyone else it's a plain badge. The review badge counts approvals when several people reviewed ("1/2 approved"), says "N reviews" when their verdicts disagree, and lists every reviewer with their verdict on hover. Bot reviews don't count unless the bot is under "Bots whose reviews count", a setting apart from "Bots to treat as people", which is about their comments. On someone else's open PR, a Review button opens the main thread with its reply box set to write a review: Comment, Approve or Request changes. It shows how many comments are pending in the user's review. When there are any, a menu beside it lists them, each opening its thread, and can discard the pending review after asking. The pending review is submitted with the review written in the main thread: the reply box lists its comments, and they let a review go out without text of its own. In a PR it spans the middle and right panes. In a smart folder the middle pane keeps its own heading, and the header sits on top of the right pane once a thread is open.
 
 **Left pane: folders and PRs**
 
@@ -111,7 +113,7 @@ The PR header shows the type, scope and number above the title, then PR state, r
 - Each PR is a small two-line card by default: the description in full, then smaller below: its status, failing checks, conflicts (on the user's own PRs), resolved threads, type and scope, and the PR number. A setting switches the list to compact one-line rows.
 - The status says whose move it is, from the user's side, and its color follows: the user's turn, waiting on someone else, changes requested, approved, or draft. Its tooltip lists every reviewer with their verdict. Someone who only commented, or whose verdict was dismissed, still owes a decision. Names are logins, a team's without its org, and "3 reviewers" past two. The first matching rule wins:
   - **Mine:** Draft · Changes requested by lucy · Ready to merge (approved, nobody left to answer, checks passing, no conflicts), else Approved, even with threads to reply to, which the card's dot shows · Feedback from lucy (threads need a reply) · No reviewers yet · Waiting for ben · 1/2 approved · Waiting for lucy, ben · Needs another approval (the host wants more).
-  - **Reviewing:** Draft · Your review (asked directly or through a team) · Re-review requested · evan replied (threads need a reply) · Updated since your review (the author pushed after the user requested changes or commented) · Waiting for evan · You approved · waiting for ben · Approved.
+  - **Reviewing:** Draft · 2 pending, not submitted (comments in the user's review that nobody has seen) · Your review (asked directly or through a team) · Re-review requested · evan replied (threads need a reply) · Updated since your review (the author pushed after the user requested changes or commented) · Waiting for evan · You approved · waiting for ben · Approved.
   - **Involved and Other open:** only facts, never the user's move: Draft · Changes requested by lucy · 1/2 approved · Approved · Waiting for review.
   - Before a PR's details are loaded, it only says what's certain: Draft, Your review for a direct request, the host's decision, or who is requested.
 - PR titles are split with a format the user can change, which defaults to conventional commits (`<type>[(<scope>)][!]: <description>`). A title that doesn't match is shown in full. The PR header splits titles the same way.
@@ -136,7 +138,7 @@ The PR header shows the type, scope and number above the title, then PR state, r
 - A bar with the thread's state, its file and line range, and buttons to open it; the diff hunk below it.
 - Images are no wider than a setting allows, 750px by default. Clicking one opens it full screen, where the mouse wheel or a pinch zooms, dragging pans, and a double-click switches between fit and 2×. Links to video files play inline, like uploaded videos.
 - Comments in order, with pushes between them shown as inline markers. A thread opens at its first unread message, otherwise its newest. If that's the first message, it opens at the top, so the diff hunk stays in view. Otherwise a highlight on the message fades away after a couple of seconds.
-- The editor at the bottom with Send now, Send after push, and Resolve.
+- The editor at the bottom, with up to two ways to send, then Resolve. On the user's own PR: Send now and Send after push. On a PR they review: Send now, and on code also Start review. Once a review is pending, a reply on code can only be added to it, because GitHub puts every one there, so the only button is Add to review. Such a reply shows in its thread marked Pending, and can be edited or deleted. It doesn't change the thread's state, since nobody has seen it, and the thread's card shows that it's in the review.
 
 Light and dark themes follow the system setting.
 
@@ -172,7 +174,8 @@ Light and dark themes follow the system setting.
 - **Send after next push** marks a draft as queued on its PR. When polling sees the PR's head commit change, the app shows "Push detected on {PR title}, send 4 drafts?", with a one-line preview of what will be posted and an option to send automatically in future.
 - On send, `{commit}` placeholders are filled with a link to the new head commit, drafts are posted one by one, and "resolve when sent" is applied.
 - Failures keep the draft and show the error; nothing is lost silently.
-- Drafts are not sent as a GitHub pending review, because that would add a "commented" review entry to the PR timeline on every batch.
+- Drafts on the user's own PRs are not sent as a GitHub pending review, because that would add a "commented" review entry to the PR timeline on every batch.
+- **Start review** and **Add to review**, on a PR the user reviews, put a reply on code into their pending review on GitHub right away. `{commit}` is filled in the same way.
 
 ### Notifications
 

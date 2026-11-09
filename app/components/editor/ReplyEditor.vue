@@ -19,7 +19,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   'update:modelValue': [value: string]
   'submit': []
-  'submitAfterPush': []
+  'submitAlternative': []
 }>()
 
 const { mentionables, loadMentionables, renderPreview, uploadAttachment, replyPlacement, splitPreview, setSplitPreview } = useWorkspace()
@@ -286,7 +286,7 @@ defineExpose({
           :participants="participants"
           :fill="fill"
           @submit="emit('submit')"
-          @submit-after-push="emit('submitAfterPush')"
+          @submit-alternative="emit('submitAlternative')"
           @files="attach"
           @position="onWriterPosition"
         />

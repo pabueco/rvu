@@ -19,7 +19,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   'update:modelValue': [value: string]
   'submit': []
-  'submitAfterPush': []
+  'submitAlternative': []
   /** Files pasted or dropped, and the part of the document they go in place of. */
   'files': [files: File[], from: number, to: number]
   /** How far through the text the writer is, from 0 to 1. */
@@ -138,7 +138,7 @@ onMounted(() => {
         // Before the default keymap, so Mod-Enter doesn't insert a line.
         keymap.of([
           { key: 'Mod-Enter', preventDefault: true, run: () => { emit('submit'); return true } },
-          { key: 'Mod-Shift-Enter', preventDefault: true, run: () => { emit('submitAfterPush'); return true } },
+          { key: 'Mod-Shift-Enter', preventDefault: true, run: () => { emit('submitAlternative'); return true } },
           // Leaves the editor, so the single-key shortcuts work again.
           { key: 'Escape', run: (target) => { target.contentDOM.blur(); return true } },
           ...historyKeymap,

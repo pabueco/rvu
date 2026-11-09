@@ -374,17 +374,18 @@ export function mapPull(raw: RawPull): PullSnapshot {
 
   // Only the viewer sees a pending review, so any here is theirs.
   const pendingComments: PendingReviewComment[] = []
+  // A discarded review's comments linger in their threads for a moment, still pending.
+  const hasPendingReview = present(raw.reviews.nodes).some(r => r.state === 'PENDING')
 
   for (const t of present(raw.reviewThreads.nodes)) {
-    const all = present(t.comments.nodes)
-    for (const c of all.filter(c => c.state === 'PENDING')) {
-      pendingComments.push({ id: c.id, path: t.path, line: t.line ?? t.originalLine, body: c.body, url: c.url })
+    const comments = present(t.comments.nodes).filter(c => hasPendingReview || c.state !== 'PENDING')
+    // A thread made only of pending comments isn't one anybody else can see yet.
+    const first = comments.find(c => c.state !== 'PENDING')
+    const key = first ? `${prKey}:t:${t.id}` : null
+    for (const c of comments.filter(c => c.state === 'PENDING')) {
+      pendingComments.push({ id: c.id, threadKey: key, path: t.path, line: t.line ?? t.originalLine, body: c.body, url: c.url })
     }
-    // Comments in a pending review are only visible to their author so far.
-    const comments = all.filter(c => c.state !== 'PENDING')
-    const first = comments[0]
-    if (!first) continue
-    const key = `${prKey}:t:${t.id}`
+    if (!first || !key) continue
     threads.push({
       key,
       prKey,
@@ -402,6 +403,8 @@ export function mapPull(raw: RawPull): PullSnapshot {
       url: first.url,
     })
     for (const c of comments) {
+      const fields = messageFields('review_comment', c.id, c, c.viewerCanDelete)
+      const pending = c.state === 'PENDING'
       events.push({
         id: c.id,
         kind: 'comment',
@@ -413,7 +416,9 @@ export function mapPull(raw: RawPull): PullSnapshot {
         bodyHtml: c.bodyHTML,
         url: c.url,
         minimized: c.isMinimized,
-        ...messageFields('review_comment', c.id, c, c.viewerCanDelete),
+        ...fields,
+        // Nobody can react to what only its author sees.
+        ...(pending ? { pending, remote: { ...fields.remote, can: { ...fields.remote.can, react: false } } } : {}),
       })
     }
   }

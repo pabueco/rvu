@@ -82,6 +82,10 @@ describe('the spec table', () => {
     expect(state([say(anna, 't1', 'cc @me')])).toBe('needs_you')
   })
 
+  it('still needs you with a reply pending in the viewer\'s review', () => {
+    expect(state([say(me, 't1'), say(anna, 't2'), say(me, 't3', 'ok', { pending: true })])).toBe('needs_you')
+  })
+
   it('waiting: the viewer wrote last', () => {
     expect(state([say(anna, 't1'), say(me, 't2')])).toBe('waiting')
   })

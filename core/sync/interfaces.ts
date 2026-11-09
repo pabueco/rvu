@@ -70,8 +70,12 @@ export interface HostAdapter {
   /** What went wrong in these check runs, by id, which syncing doesn't fetch. */
   fetchCheckDetails(runIds: string[]): Promise<Record<string, CheckDetail>>
   fetchPushActivity(repo: string, headRef: string): Promise<PushActivity[]>
-  /** Replies in a code thread. */
-  replyToThread(threadId: string, body: string): Promise<void>
+  /** Replies in a code thread. With a pending review's id, the reply joins that review instead. */
+  replyToThread(threadId: string, body: string, pendingReviewId?: string | null): Promise<void>
+  /** Starts a review that stays pending, visible only to the viewer, and returns its id. */
+  startPendingReview(prNodeId: string): Promise<string>
+  /** Throws away the viewer's pending review and every comment in it. */
+  deletePendingReview(reviewId: string): Promise<void>
   /** Comments in a PR's main conversation. */
   addComment(prNodeId: string, body: string): Promise<void>
   /**

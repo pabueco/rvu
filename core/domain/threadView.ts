@@ -39,6 +39,8 @@ export interface ThreadView extends DerivedState {
   overridden: boolean
   /** Who asked for the viewer's review, on a review request where that's known. */
   requestedBy?: string
+  /** The viewer replied in their review, which isn't submitted, so nobody has seen it yet. */
+  inReview?: boolean
 }
 
 export interface DeriveInput {
@@ -167,6 +169,7 @@ export function deriveThreadViews({ snapshots, viewer, local, policy }: DeriveIn
         unread: local.readThrough[thread.key] === MARKED_UNREAD || firstUnread !== null,
         firstUnread,
         overridden,
+        inReview: s.pendingReview?.comments.some(c => c.threadKey === thread.key) ?? false,
         ...derived,
       })
     }

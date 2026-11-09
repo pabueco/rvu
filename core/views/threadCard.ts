@@ -31,6 +31,7 @@ export interface ThreadCardModel {
   /** How big a review is decides when to do it, and there's no message to preview instead. */
   reviewStats: PullRequest['stats']
   draft?: DraftStatus
+  inReview: boolean
 }
 
 export function threadCard(view: ThreadView, viewerLogin: string, parseTitle: TitleParser, draft?: DraftStatus): ThreadCardModel {
@@ -55,6 +56,7 @@ export function threadCard(view: ThreadView, viewerLogin: string, parseTitle: Ti
     inlineComments: view.review?.inlineCommentCount ?? 0,
     reviewStats: activity.kind === 'review_requested' ? view.pr.stats : null,
     draft,
+    inReview: view.inReview ?? false,
   }
 }
 

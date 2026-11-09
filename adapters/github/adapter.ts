@@ -8,7 +8,7 @@ import {
   type RawActivity, type RawCheckContext, type RawCheckDetail, type RawConnection, type RawPull, type RawReactionGroup, type RawReactorGroup, type RawRestPull, type RawSignals, type RawThread,
 } from './mapping'
 import {
-  ADD_COMMENT, ADD_REACTION, SUBMIT_PENDING_REVIEW, SUBMIT_REVIEW, CHECK_DETAILS, CLOSE_PULL, CONVERT_PULL_TO_DRAFT, DELETE_ISSUE_COMMENT, DELETE_REVIEW_COMMENT, MARK_PULL_READY, MENTIONABLE_USERS, MORE_COMMENTS, MORE_REVIEWS, MORE_THREAD_COMMENTS, MORE_THREADS, PULL_SIGNALS,
+  ADD_COMMENT, ADD_REACTION, DELETE_PENDING_REVIEW, START_PENDING_REVIEW, SUBMIT_PENDING_REVIEW, SUBMIT_REVIEW, CHECK_DETAILS, CLOSE_PULL, CONVERT_PULL_TO_DRAFT, DELETE_ISSUE_COMMENT, DELETE_REVIEW_COMMENT, MARK_PULL_READY, MENTIONABLE_USERS, MORE_COMMENTS, MORE_REVIEWS, MORE_THREAD_COMMENTS, MORE_THREADS, PULL_SIGNALS,
   PULLS_BY_ID, PULLS_SIGNALS, REACTORS, REMOVE_REACTION, REOPEN_PULL, REPLY_TO_THREAD, RESOLVE_THREAD, SEARCH_PULL_NUMBERS, THREAD_STATES_BY_ID, UNRESOLVE_THREAD, UPDATE_ISSUE_COMMENT, UPDATE_PULL, UPDATE_REVIEW,
   UPDATE_REVIEW_COMMENT,
 } from './queries'
@@ -273,8 +273,17 @@ export class GitHubAdapter implements HostAdapter {
     return mapActivity(raw)
   }
 
-  async replyToThread(threadId: string, body: string) {
-    await this.graphql(REPLY_TO_THREAD, { id: threadId, body })
+  async replyToThread(threadId: string, body: string, pendingReviewId: string | null = null) {
+    await this.graphql(REPLY_TO_THREAD, { id: threadId, body, reviewId: pendingReviewId })
+  }
+
+  async startPendingReview(prNodeId: string): Promise<string> {
+    const data = await this.graphql<{ addPullRequestReview: { pullRequestReview: { id: string } } }>(START_PENDING_REVIEW, { id: prNodeId })
+    return data.addPullRequestReview.pullRequestReview.id
+  }
+
+  async deletePendingReview(reviewId: string) {
+    await this.graphql(DELETE_PENDING_REVIEW, { id: reviewId })
   }
 
   async addComment(prNodeId: string, body: string) {

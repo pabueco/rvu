@@ -85,12 +85,12 @@ export const PR_COMMANDS: ShortcutId[] = [
   'goMainThread', 'openPr', 'openOnGitHub', 'copyBranch', 'copyCheckout', 'copyPrLink', 'copyGitHubLink', 'copyTitle',
 ]
 
-export type EditorShortcutId = 'send' | 'sendAfterPush' | 'leaveEditor'
+export type EditorShortcutId = 'send' | 'sendAlternative' | 'leaveEditor'
 
 /** Handled by the editor itself, and listed so the reference is complete. */
 export const EDITOR_SHORTCUTS: { id: EditorShortcutId, keys: ShortcutKeys, label: string }[] = [
-  { id: 'send', keys: 'Mod+Enter', label: 'Send' },
-  { id: 'sendAfterPush', keys: 'Mod+Shift+Enter', label: 'Send after the next push' },
+  { id: 'send', keys: 'Mod+Enter', label: 'Send, or add to your review' },
+  { id: 'sendAlternative', keys: 'Mod+Shift+Enter', label: 'The other way: after the next push, as a review, or now' },
   { id: 'leaveEditor', keys: 'Escape', label: 'Leave the editor' },
 ]
 

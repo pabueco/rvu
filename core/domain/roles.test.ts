@@ -65,6 +65,12 @@ describe('deriveRole', () => {
     expect(deriveRole(snap({ reviewRequests: [{ kind: 'team', slug: 'acme/web' }] }), viewer)).toBe('other')
   })
 
+  it('reviewing with comments pending in a review the viewer started', () => {
+    const comment = { id: 'c', threadKey: null, path: 'a.ts', line: 1, body: '', url: '' }
+    expect(deriveRole({ ...snap(), pendingReview: { id: 'R', comments: [comment] } }, viewer)).toBe('reviewing')
+    expect(deriveRole({ ...snap(), pendingReview: { id: 'R', comments: [] } }, viewer)).toBe('other')
+  })
+
   it('reviewing after submitting a review, even without a request', () => {
     expect(deriveRole(snap({}, [{ kind: 'review', actor: { login: 'me', kind: 'user' } }]), viewer)).toBe('reviewing')
   })

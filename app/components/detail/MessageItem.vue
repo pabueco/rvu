@@ -14,8 +14,10 @@ const { openedAt, currentLinkComments } = useWorkspace()
 const linkGroup = computed(() => currentLinkComments.value.get(props.event.id))
 
 // Tool and bot output starts folded, because it isn't part of the conversation.
-const open = ref(props.counted)
-watch(() => props.counted, (counted) => { open.value = counted })
+// A pending reply doesn't count yet either, but it's the viewer's own words.
+const folds = computed(() => !props.counted && !props.event.pending)
+const open = ref(!folds.value)
+watch(folds, (folded) => { open.value = !folded })
 // Unless it's what was asked for, such as the comment behind a PR link.
 watch(openedAt, ({ messageId }) => { if (messageId === props.event.id) open.value = true }, { immediate: true })
 
@@ -89,10 +91,13 @@ async function saveEdit() {
       </span>
       <span v-if="event.kind === 'description'" class="text-muted">opened this PR</span>
       <ReviewBadge v-if="event.reviewState" :state="event.reviewState" />
+      <AppTooltip v-if="event.pending" text="In your review. Nobody sees it until you submit the review.">
+        <UBadge label="Pending" size="sm" variant="subtle" color="primary" />
+      </AppTooltip>
       <time :datetime="event.at" :title="absolute" class="text-dimmed">{{ shortAgo(event.at, now) }}</time>
       <span v-if="event.editedAt" class="text-dimmed" :title="`Edited ${new Date(event.editedAt).toLocaleString()}`">edited</span>
       <button
-        v-if="!counted"
+        v-if="folds"
         type="button"
         class="text-muted hover:text-default underline"
         :aria-expanded="open"

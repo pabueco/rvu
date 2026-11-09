@@ -21,6 +21,6 @@ describe('SHORTCUTS', () => {
 describe('findShortcut', () => {
   it('finds global and editor shortcuts', () => {
     expect(findShortcut('copyBranch')).toEqual({ label: 'Copy branch name', keys: ['C', 'B'] })
-    expect(findShortcut('send')).toEqual({ label: 'Send', keys: 'Mod+Enter' })
+    expect(findShortcut('send')).toEqual({ label: 'Send, or add to your review', keys: 'Mod+Enter' })
   })
 })

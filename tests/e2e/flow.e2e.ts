@@ -60,7 +60,7 @@ describe('reply and resolve, end to end', () => {
 
   it('a reply in a code thread moves it to Waiting, and to Needs you for a colleague', async () => {
     const before = plain(threadsFor(login), 'code')
-    const target = replyTarget(before.thread, before.pr.nodeId, `e2e reply ${Date.now()}`, before.lastMessage)
+    const target = replyTarget(before.thread, before.pr.nodeId, `e2e reply ${Date.now()}`)
     if (target?.kind !== 'thread') throw new Error('expected a thread reply')
     await adapter.replyToThread(target.threadId, target.body)
     await engine.refresh(before.pr.key)
@@ -84,6 +84,29 @@ describe('reply and resolve, end to end', () => {
     expect(theirs.unread).toBe(true)
     expect(theirs.reason).toContain(`@${login}`)
     expect(plain(threadsFor(login), 'code').state).toBe('waiting')
+  })
+
+  it('a reply added to a review stays pending in its thread, and goes with the review', async () => {
+    const view = plain(threadsFor(login), 'code')
+    const reviewId = await adapter.startPendingReview(view.pr.nodeId)
+    try {
+      const body = `e2e pending ${Date.now()}`
+      await adapter.replyToThread(view.thread.remoteId!, body, reviewId)
+      const pending = await engine.refresh(view.pr.key)
+      expect(pending?.pendingReview).toMatchObject({ id: reviewId, comments: [{ threadKey: view.thread.key, body }] })
+      expect(pending?.events.find(e => e.body === body)).toMatchObject({ threadKey: view.thread.key, pending: true })
+
+      const after = plain(threadsFor(login), 'code')
+      expect(after.messages.length).toBe(view.messages.length)
+      expect(after.state).toBe(view.state)
+      expect(after.inReview).toBe(true)
+    }
+    finally {
+      await adapter.deletePendingReview(reviewId)
+    }
+    const discarded = await engine.refresh(view.pr.key)
+    expect(discarded?.pendingReview ?? null).toBeNull()
+    expect(discarded?.events.some(e => e.pending)).toBe(false)
   })
 
   it('a main-thread comment shows up as the viewer waiting', async () => {

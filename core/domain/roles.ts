@@ -32,7 +32,7 @@ export function deriveRole(s: PullSnapshot, viewer: Viewer): PrRole {
   if (isAuthor(s.pr, viewer)) return 'mine'
 
   const mine = (actor: { login: string } | null) => same(actor?.login, viewer.login)
-  const hasReviewed = s.events.some(e => e.kind === 'review' && mine(e.actor))
+  const hasReviewed = s.events.some(e => e.kind === 'review' && mine(e.actor)) || Boolean(s.pendingReview?.comments.length)
   if (isDirectlyRequested(s, viewer) || isRequestedViaTeam(s, viewer) || hasReviewed) return 'reviewing'
 
   const assigned = s.pr.assignees.some(a => same(a, viewer.login))

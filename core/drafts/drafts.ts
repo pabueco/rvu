@@ -1,5 +1,5 @@
 import { hasUploadPlaceholder, UPLOAD_PENDING_MESSAGE } from '../actions/attachments'
-import { replyTarget, type ReplyTarget } from '../actions/reply'
+import { replyTarget, type ReplyHow, type ReplyTarget } from '../actions/reply'
 import { canToggleResolved, needsDetail, type PullRequest, type PullSnapshot, type ReviewVerdict, type ThreadRecord, type Viewer } from '../domain/types'
 
 export type DraftMode = 'manual' | 'after_push'
@@ -85,8 +85,11 @@ export type SendPlan =
   | { ok: true, target: ReplyTarget | null, resolveThreadId: string | null }
   | { ok: false, error: string }
 
-/** What sending a draft involves. Skips the post if an earlier attempt got that far. */
-export function planSend(draft: Draft, snapshot: PullSnapshot | undefined): SendPlan {
+/**
+ * What sending a draft involves. Skips the post if an earlier attempt got that far.
+ * `how` says whether a code-thread reply goes into the viewer's pending review.
+ */
+export function planSend(draft: Draft, snapshot: PullSnapshot | undefined, how: ReplyHow = 'comment'): SendPlan {
   if (!snapshot) return { ok: false, error: 'This PR is no longer available.' }
   const thread = snapshot.threads.find(t => t.key === draft.threadKey)
   if (!thread) return { ok: false, error: 'This thread is no longer available.' }
@@ -96,7 +99,11 @@ export function planSend(draft: Draft, snapshot: PullSnapshot | undefined): Send
     const pending = snapshot.pendingReview ?? null
     if (!draft.body.trim() && !canBeEmpty(draft, pending?.comments.length)) return { ok: false, error: 'This draft is empty.' }
     if (hasUploadPlaceholder(draft.body)) return { ok: false, error: UPLOAD_PENDING_MESSAGE }
-    target = replyTarget(thread, snapshot.pr.nodeId, fillPlaceholders(draft.body, snapshot.pr), draft.review, pending?.id ?? null)
+    target = replyTarget(thread, snapshot.pr.nodeId, fillPlaceholders(draft.body, snapshot.pr), {
+      verdict: draft.review,
+      pendingReviewId: pending?.id ?? null,
+      how,
+    })
     if (!target) return { ok: false, error: 'This thread can’t be replied to.' }
   }
 

@@ -2,7 +2,7 @@ import { vscodeLink } from '@core/domain/editorLink'
 import { checkoutCommand, prWebUrl, PROVIDER_LABELS, type Provider } from '@core/domain/prLinks'
 import { prStateChanges, type ChangeablePrState } from '@core/domain/prStatus'
 import { isAuthor, isDirectlyRequested } from '@core/domain/roles'
-import type { ReviewVerdict } from '@core/domain/types'
+import type { PendingReviewComment, ReviewVerdict } from '@core/domain/types'
 import { openExternal } from '~/platform/tauri'
 import { services } from './useWorkspace'
 
@@ -37,6 +37,8 @@ export function usePrActions() {
     const snapshot = currentPr.value && snapshots.value.get(currentPr.value.key)
     return Boolean(snapshot && viewer.value && isDirectlyRequested(snapshot, viewer.value))
   })
+  /** The viewer's review that isn't submitted yet, started here or on the host. */
+  const pendingReview = computed(() => (currentPr.value && snapshots.value.get(currentPr.value.key)?.pendingReview) || null)
 
   /**
    * Opens the main thread, among the rest of the PR, with its reply box set to write a
@@ -54,6 +56,30 @@ export function usePrActions() {
     // The reply box for that thread only exists after the next render.
     await nextTick()
     useThreadNavigation().requestReplyFocus()
+  }
+
+  /** Opens a pending comment where it is: its thread here, or the host for a thread that's only in the review. */
+  async function openPendingComment(comment: PendingReviewComment) {
+    const view = comment.threadKey ? threads.value.find(t => t.thread.key === comment.threadKey) : undefined
+    if (!view) return open(comment.url)
+    if (selection.value.kind === 'folder') await openInPrView(view)
+    await openThread(view, comment.id)
+  }
+
+  /** Throws the pending review away on the host, with every comment in it. */
+  async function discardPendingReview() {
+    const pr = currentPr.value
+    const review = pendingReview.value
+    if (!pr || !review) return
+    const { host, engine } = services()
+    try {
+      await host.deletePendingReview(review.id)
+    }
+    catch (e) {
+      toast.add({ title: e instanceof Error ? e.message : String(e), color: 'error' })
+      return
+    }
+    await engine.refresh(pr.key).catch(() => null)
   }
 
   const checksUrl = () => currentPr.value && `${currentPr.value.url}/checks`
@@ -91,7 +117,10 @@ export function usePrActions() {
     isMine,
     canReview,
     reviewRequested,
+    pendingReview,
     startReview,
+    openPendingComment,
+    discardPendingReview,
     openInEditor: () => open(editorUrl.value),
     copyBranch: () => copy(currentPr.value?.headRef, 'branch name'),
     copyCheckout: () => copy(checkout.value, 'checkout command'),

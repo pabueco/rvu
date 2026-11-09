@@ -22,7 +22,7 @@ const draft = computed(() => drafts.value.get(key.value) ?? null)
 
 // The box is rebuilt per thread, so this picks up the saved draft.
 const body = ref(draft.value?.body ?? '')
-const busy = ref<'send' | 'queue' | 'resolve' | 'done' | null>(null)
+const busy = ref<'send' | 'queue' | 'review' | 'resolve' | 'done' | null>(null)
 const actionError = ref<string | null>(null)
 const editor = ref<{ focus(): void, appendBlock(text: string): void } | null>(null)
 
@@ -31,15 +31,17 @@ const hasText = computed(() => body.value.trim().length > 0)
 const isQueued = computed(() => draft.value?.status === 'queued')
 const uploading = computed(() => hasUploadPlaceholder(body.value))
 const review = computed(() => draft.value?.review ?? null)
-/** Comments the viewer started a review with on GitHub, which go out with theirs. */
-const pendingComments = computed(() =>
-  review.value ? snapshots.value.get(props.view.pr.key)?.pendingReview?.comments ?? [] : [])
+const pendingReview = computed(() => snapshots.value.get(props.view.pr.key)?.pendingReview ?? null)
+/** Comments already in the viewer's pending review, which go out with the review written here. */
+const pendingComments = computed(() => review.value ? pendingReview.value?.comments ?? [] : [])
 const canSend = computed(() =>
   (hasText.value || canBeEmpty({ review: review.value }, pendingComments.value.length)) && !busy.value && !uploading.value)
 
-// Starting a pending review on GitHub doesn't change the PR, so syncing doesn't notice it.
-watch(() => review.value !== null, (reviewing) => {
-  if (reviewing) void services().engine.refresh(props.view.pr.key).catch(() => {})
+// Starting a pending review on GitHub doesn't change the PR, so syncing doesn't notice
+// it. Writing a review sends it along, and a reply on code can only join it.
+const reviewMatters = computed(() => review.value !== null || (props.view.thread.kind === 'code' && actions.canReview.value))
+watch(reviewMatters, (matters) => {
+  if (matters) void services().engine.refresh(props.view.pr.key).catch(() => {})
 }, { immediate: true })
 const canToggle = computed(() => canToggleResolved(props.view.thread))
 const resolvable = computed(() => canToggle.value && !props.view.thread.isResolved)
@@ -68,8 +70,11 @@ const placeholder = computed(() => {
   return undefined
 })
 
-const replyHint = computed(() =>
-  props.view.thread.kind === 'review_summary' ? 'Posts to the main conversation.' : null)
+const replyHint = computed(() => {
+  if (props.view.thread.kind === 'review_summary') return 'Posts to the main conversation.'
+  if (joinsReview.value) return 'Your review is pending, so GitHub adds replies on code to it. Submit it from the main thread.'
+  return null
+})
 
 // A send that finished elsewhere, like the push prompt, empties the editor here too.
 watch(draft, (current, previous) => {
@@ -113,6 +118,43 @@ const queue = () => {
   return run('queue', () => queueThreadDraft(props.view))
 }
 
+const addToReview = () => {
+  if (!canSend.value) return
+  return run('review', async () => {
+    await sendThreadDraft(props.view, 'review')
+  })
+}
+
+interface ReplyAction {
+  id: 'send' | 'queue' | 'review'
+  label: string
+  tooltip: string
+  run: () => Promise<void> | undefined
+}
+
+/** While a review is pending, GitHub puts every reply on code into it, so there's no other way to send. */
+const joinsReview = computed(() => props.view.thread.kind === 'code' && pendingReview.value !== null)
+
+/**
+ * Up to two ways to send, the first on Cmd+Enter and the second on Cmd+Shift+Enter.
+ * On your own PR a reply can wait for your push. On a PR you review, a code-thread
+ * reply can start a review instead, as on GitHub.
+ */
+const replyActions = computed<[ReplyAction, ReplyAction | null]>(() => {
+  if (joinsReview.value) {
+    return [{ id: 'review', label: 'Add to review', tooltip: 'Add to your pending review. Nobody sees it until you submit the review.', run: addToReview }, null]
+  }
+  const sendNow: ReplyAction = { id: 'send', label: verdict.value?.send ?? 'Send now', tooltip: 'Send now', run: send }
+  if (!actions.canReview.value) {
+    if (isQueued.value) return [sendNow, null]
+    return [sendNow, { id: 'queue', label: 'Send after push', tooltip: 'Send after the next push. Use {commit} to link the new commit.', run: queue }]
+  }
+  if (props.view.thread.kind !== 'code') return [sendNow, null]
+  return [sendNow, { id: 'review', label: 'Start review', tooltip: 'Start a review with this reply. Nobody sees it until you submit the review.', run: addToReview }]
+})
+const primary = computed(() => replyActions.value[0])
+const secondary = computed(() => replyActions.value[1])
+
 const toggleResolved = () => run('resolve', () => setResolved(props.view, !props.view.thread.isResolved))
 const toggleDone = () => run('done', () => props.view.overridden ? clearOverride(props.view) : markDone(props.view))
 
@@ -134,8 +176,8 @@ watch(quoteRequest, (request) => {
         :fill="side"
         :class="{ 'flex-1 min-h-0': side }"
         :replace-detached="(placeholder, insert) => replaceInDraft(view, placeholder, insert)"
-        @submit="send"
-        @submit-after-push="queue"
+        @submit="primary.run()"
+        @submit-alternative="secondary?.run()"
       >
         <template v-if="reviewable" #intent>
           <div class="flex items-center gap-1" role="tablist" aria-label="Comment or review">
@@ -202,27 +244,23 @@ watch(quoteRequest, (request) => {
 
     <div class="flex flex-wrap items-center gap-2">
       <template v-if="canReply">
-        <AppTooltip shortcut="send" text="Send now">
+        <AppTooltip shortcut="send" :text="primary.tooltip">
           <UButton
-            :label="verdict?.send ?? 'Send now'"
+            :label="primary.label"
             size="sm"
-            :loading="busy === 'send'"
+            :loading="busy === primary.id"
             :disabled="!canSend"
-            @click="send"
+            @click="primary.run()"
           />
         </AppTooltip>
-        <AppTooltip
-          v-if="!isQueued"
-          shortcut="sendAfterPush"
-          text="Send after the next push. Use {commit} to link the new commit."
-        >
+        <AppTooltip v-if="secondary" shortcut="sendAlternative" :text="secondary.tooltip">
           <UButton
-            label="Send after push"
+            :label="secondary.label"
             size="sm"
             variant="soft"
-            :loading="busy === 'queue'"
+            :loading="busy === secondary.id"
             :disabled="!canSend"
-            @click="queue"
+            @click="secondary.run()"
           />
         </AppTooltip>
         <UCheckbox

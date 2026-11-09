@@ -8,6 +8,7 @@ A small desktop app for GitHub pull request conversations, laid out like a mail 
 - **Provider:** GitHub or Graphite per repo, detected or set by hand. With Graphite, links lead there and the checkout command uses `gt get`.
 - **Stacks:** detected from base branches, so they work for Graphite, other tools and hand-made stacks. Named from their PR titles by the model built into macOS, when it's available.
 - **Replying:** a markdown editor with GitHub's own preview, @-mentions and suggestion blocks. You can also resolve threads, or mark them done locally.
+- **Reviewing:** on someone else's PR, replies on code can start a review or be added to it, as on GitHub. Pending comments show in their threads, on the header's Review button, and in the sidebar, so a review you haven't submitted doesn't go stale.
 - **Drafts:** saved as you type, sent now or after your next push, with `{commit}` filled in.
 - **Filter:** Inbox and Waiting can show all threads, those on your PRs, or those on PRs you're reviewing.
 - **PR overview:** above a PR's threads, its description and the links that tools posted as comments. Linear issues show without setup, and others, such as previews or test reports, are added from a bot's comment.
@@ -73,8 +74,8 @@ Add a repo with **File > Add Repo…** (`Cmd/Ctrl+N`). Only PRs you're involved 
 | `Cmd/Ctrl+R` | Reload: fetch everything now, keeping what you're typing |
 | `Cmd/Ctrl+=` / `Cmd/Ctrl+-` / `Cmd/Ctrl+0` | Zoom the whole window in or out, or reset it |
 | `Cmd/Ctrl+Shift+=` / `Cmd/Ctrl+Shift+-` | Make thread text and the editor larger or smaller, leaving the rest of the app alone |
-| `Cmd/Ctrl+Enter` | Send |
-| `Cmd/Ctrl+Shift+Enter` | Send after the next push |
+| `Cmd/Ctrl+Enter` | Send, or add to your pending review |
+| `Cmd/Ctrl+Shift+Enter` | The other way: after the next push on your PR, or start a review on someone else's |
 | `Esc` | Leave the editor |
 
 Drag the lines between panes to resize them, and double-click one to reset it. The sizes are remembered.

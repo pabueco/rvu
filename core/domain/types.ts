@@ -170,6 +170,8 @@ export interface ConvEvent {
   reviewState?: string
   /** On a review, how many inline comments it was submitted with. */
   inlineCommentCount?: number
+  /** In the viewer's unsubmitted review, so nobody else has seen it. */
+  pending?: boolean
   minimized?: boolean
   /** Absent on what isn't a message, such as a push. */
   remote?: MessageRemote
@@ -180,6 +182,8 @@ export interface ConvEvent {
 /** A comment in the viewer's own review that isn't submitted yet, which only they can see. */
 export interface PendingReviewComment {
   id: string
+  /** Null when its thread so far exists only in the pending review. */
+  threadKey: string | null
   path: string
   line: number | null
   body: string

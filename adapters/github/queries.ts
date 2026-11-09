@@ -115,8 +115,17 @@ export const CHECK_DETAILS = `query($ids: [ID!]!) {
   } }
 }`
 
-export const REPLY_TO_THREAD =`mutation($id: ID!, $body: String!) {
-  addPullRequestReviewThreadReply(input: { pullRequestReviewThreadId: $id, body: $body }) { comment { id } }
+export const REPLY_TO_THREAD = `mutation($id: ID!, $body: String!, $reviewId: ID) {
+  addPullRequestReviewThreadReply(input: { pullRequestReviewThreadId: $id, body: $body, pullRequestReviewId: $reviewId }) { comment { id } }
+}`
+
+/** Without an event, the review stays pending. */
+export const START_PENDING_REVIEW = `mutation($id: ID!) {
+  addPullRequestReview(input: { pullRequestId: $id }) { pullRequestReview { id } }
+}`
+
+export const DELETE_PENDING_REVIEW = `mutation($id: ID!) {
+  deletePullRequestReview(input: { pullRequestReviewId: $id }) { clientMutationId }
 }`
 
 export const ADD_COMMENT = `mutation($id: ID!, $body: String!) {

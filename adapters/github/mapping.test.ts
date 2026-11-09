@@ -143,12 +143,30 @@ describe('mapPull', () => {
     expect(events[0]).toMatchObject({ threadKey: thread.key, actor: { login: 'cursor', kind: 'bot' } })
   })
 
-  it('leaves out pending comments and threads made only of them', () => {
+  it('leaves out threads made only of pending comments', () => {
     const pending = rawThread()
     pending.comments.nodes[0]!.state = 'PENDING'
     const { threads, events } = mapPull(rawPull({ reviewThreads: { nodes: [pending] } }))
     expect(threads.filter(t => t.kind === 'code')).toEqual([])
     expect(events).toEqual([])
+  })
+
+  it('keeps a pending reply in its thread, marked, with no reactions', () => {
+    const t = rawThread()
+    const reply = { ...t.comments.nodes[0]!, id: 'C2', state: 'PENDING', createdAt: '2026-01-02T10:00:00Z' }
+    t.comments.nodes.push(reply)
+    const { threads, events } = mapPull(rawPull({ reviewThreads: { nodes: [t] }, reviews: { nodes: [review('R1', '', 'PENDING')] } }))
+    expect(threads.filter(th => th.kind === 'code')).toHaveLength(1)
+    expect(events.map(e => [e.id, e.pending ?? false])).toEqual([['C1', false], ['C2', true]])
+    expect(events[1]!.remote?.can.react).toBe(false)
+  })
+
+  it('drops pending comments a discarded review left behind', () => {
+    const t = rawThread()
+    t.comments.nodes.push({ ...t.comments.nodes[0]!, id: 'C2', state: 'PENDING' })
+    const { events, pendingReview } = mapPull(rawPull({ reviewThreads: { nodes: [t] } }))
+    expect(events.map(e => e.id)).toEqual(['C1'])
+    expect(pendingReview).toBeNull()
   })
 
   const review = (id: string, body: string, state = 'COMMENTED', extra = {}) => ({
@@ -235,7 +253,7 @@ describe('mapPull', () => {
     const pending = rawThread()
     pending.comments.nodes[0]!.state = 'PENDING'
     const { pendingReview } = mapPull(rawPull({ reviewThreads: { nodes: [pending] }, reviews: { nodes: [review('R1', '', 'PENDING')] } }))
-    expect(pendingReview).toMatchObject({ id: 'R1', comments: [{ path: pending.path, body: pending.comments.nodes[0]!.body }] })
+    expect(pendingReview).toMatchObject({ id: 'R1', comments: [{ threadKey: null, path: pending.path, body: pending.comments.nodes[0]!.body }] })
     expect(mapPull(rawPull({})).pendingReview).toBeNull()
   })
 
