@@ -12,6 +12,7 @@ A small desktop app for GitHub pull request conversations, laid out like a mail 
 - **Drafts:** saved as you type, sent now or after your next push, with `{commit}` filled in.
 - **Filter:** Inbox and Waiting can show all threads, those on your PRs, or those on PRs you're reviewing.
 - **PR overview:** above a PR's threads, its description and the links that tools posted as comments. Linear issues show without setup, and others, such as previews or test reports, are added from a bot's comment.
+- **PR actions:** shell commands you define once in Settings and run on a PR from its header, such as checking it out in a worktree, running its tests or opening an agent on it. They run in the repo's checkout with your terminal's environment, and get the PR's number, branch and so on as `CODECOMMS_*` variables. A background run tells you when it's done, and an interactive one opens a terminal you type into. A panel on the right shows the PR's runs, and the Actions folder lists them all.
 - **Menu bar:** an icon with the inbox count, opening the inbox from any app. Click a thread to open it here, `Cmd`-click to open it in the browser, and right-click to mark it read or done. Settings can turn it off, or open the app in the background at login.
 
 Built with Tauri, Nuxt, Vue 3, TypeScript, Nuxt UI and CodeMirror 6. `docs/SPEC.md` is the product spec, and `docs/ARCHITECTURE.md` explains how it works.
@@ -51,10 +52,10 @@ Add a repo with **File > Add Repo…** (`Cmd/Ctrl+N`). Only PRs you're involved 
 | --- | --- |
 | `j` / `k` | Next or previous thread |
 | `n` | Next thread that needs you |
-| `g i` / `g w` / `g d` | Go to Inbox, Waiting or Drafts |
+| `g i` / `g w` / `g d` / `g a` | Go to Inbox, Waiting, Drafts or Actions |
 | `g m` | Go to the PR's main thread |
 | `g p` | Open the thread in PR view |
-| `f a` / `f m` / `f r` | Show all threads, those on your PRs, or those on PRs you're reviewing |
+| `f a` / `f m` / `f r` | Show all threads or runs, those on your PRs, or those on PRs you're reviewing |
 | `r` | Reply |
 | `e` | Resolve or unresolve |
 | `d` | Mark done locally, or undo it |
@@ -71,6 +72,7 @@ Add a repo with **File > Add Repo…** (`Cmd/Ctrl+N`). Only PRs you're involved 
 | `c t` | Copy title |
 | `?` | Show keyboard shortcuts |
 | `Cmd/Ctrl+,` | Open settings |
+| `Cmd/Ctrl+J` | Show or hide the runs of the PR on screen, also from inside a terminal |
 | `Cmd/Ctrl+R` | Reload: fetch everything now, keeping what you're typing |
 | `Cmd/Ctrl+=` / `Cmd/Ctrl+-` / `Cmd/Ctrl+0` | Zoom the whole window in or out, or reset it |
 | `Cmd/Ctrl+Shift+=` / `Cmd/Ctrl+Shift+-` | Make thread text and the editor larger or smaller, leaving the rest of the app alone |

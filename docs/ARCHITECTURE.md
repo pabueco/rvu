@@ -13,25 +13,27 @@ CodeComms is a local desktop app for GitHub PR conversations. Every thread has a
    domain/  state, roles, stacks, thread views, timeline, notifications
    views/   ViewDefinition + runView, sidebar, keyboard navigation, command bar search
    compose/ where a reply goes, mention ranking, suggestion blocks
+   actions/ PR actions: definitions, the PR's variables, run state and its rules
    drafts/  send planning and running, placeholders, push prompts
    sync/    orchestrator, written against the two interfaces below
    llm/     provider interface and request queue
         │ HostAdapter                │ Store            │ LlmProvider
  adapters/github, graphite    adapters/store (SQLite)   adapters/llm
         │ Transport                  │
- src-tauri (Rust): token, HTTP, process spawning, SQLite, OS integration
+ src-tauri (Rust): token, HTTP, process spawning, PTYs, SQLite, OS integration
 ```
 
 Dependencies only point downward. ESLint stops `core/` importing anything outside itself.
 
 ## Rust or TypeScript
 
-Nearly everything is TypeScript. Rust is a thin capability layer: it resolves `gh` and `gt`, holds the token, proxies HTTP, serves SQLite, and hosts the notification, opener and clipboard plugins.
+Nearly everything is TypeScript. Rust is a thin capability layer: it resolves `gh` and `gt`, holds the token, proxies HTTP, serves SQLite, runs PR actions in PTYs, and hosts the notification, opener and clipboard plugins.
 
 - Views and state rules change most, and they run under Vitest in Node with no compile step.
 - State derivation has to feed the UI anyway, so a Rust sync engine would mean two models or a heavy bridge.
 - The Tauri-free code runs in plain Node through a second `Transport`, which keeps end-to-end tests simple.
 - The token never enters the webview. PR comments are untrusted HTML rendered next to IPC, so `github_request` injects the token on the Rust side and only reaches api.github.com. `github_upload` does the same for GitHub's one upload endpoint, `uploads.github.com/user-attachments/assets`, which is undocumented but is what `gh --attach` uses. Comments are sanitized anyway, and the CSP blocks inline script. The webview can run SQL, but the database holds nothing that isn't already visible in the app.
+- **The webview can run commands, which is an accepted trade-off.** `run_start` takes a command, a folder and variables from the webview and runs them, so script running in the webview could run anything. That would take a DOMPurify bypass and a way past the CSP together, a payload written for this app's IPC, and the content landing in a repo the user added: a targeted attack on a niche, single-user app. The realistic threat, other people's text, is covered by passing it only as environment variables (see PR actions). A guard later would be contained: keep action definitions in a file only Rust writes, confirm new or changed commands in a native dialog script can't click, and have `run_start` take an action id. Even then, script could type into an interactive run that's open at the time.
 - Cost: polling runs in the webview and depends on `backgroundThrottling: "disabled"` (macOS 14+). If that proves unreliable, a Rust ticker is a contained change.
 
 ## Core data structures
@@ -82,7 +84,7 @@ What counts as a message was tuned against a real repo, and all of it is checked
 SQLite through a small `rusqlite` layer, not `tauri-plugin-sql`: that plugin uses a connection pool, so a `BEGIN` from the webview isn't guaranteed to stay on one connection, and sync needs atomic writes. `db_batch` runs a list of statements in one real transaction. Two tiers with different rules:
 
 - **Remote cache:** `pr_snapshot(repo, number, updated_at, head_oid, status, doc JSON)`, `sync_meta` (ETags). JSON documents, disposable: a shape change wipes and refetches, so no migrations.
-- **Local-only state:** `repo`, `draft`, `read_marker`, `state_override`, `sent_link`, `notified`, `setting`. Relational, with real migrations, because it can't be refetched.
+- **Local-only state:** `repo`, `draft`, `read_marker`, `state_override`, `sent_link`, `notified`, `action_run`, `setting`. Relational, with real migrations, because it can't be refetched.
 
 Mentionable users are cached in `setting` per repo and refreshed daily. `notified` is the one stored piece of derived-adjacent state. Without it, every restart would notify again.
 
@@ -141,6 +143,24 @@ Features ask `core/llm/queue.ts` and never see a provider. The queue runs one re
 - **Cost:** 75 stacks took under 30 seconds in the background, and the main thread never stalled for more than 16 ms.
 - Names live in one `stackNames:<repo>` setting. They can be regenerated, so there's no migration.
 
+## PR actions
+
+An action is a command in the `actions` setting. A run is one execution of it on one PR, kept in the `action_run` table. `core/actions/` holds the rules, `useActionRuns` the reactive glue, and `src-tauri/src/runs.rs` the processes. The workspace never reads from `useActionRuns`.
+
+**The PR as variables, never as text.** The checkout is usually on some other branch, so a command can't work out which PR it runs on by itself. Every run gets `CODECOMMS_*` variables from `core/actions/env.ts`, and the command text runs exactly as written. A branch name is other people's text and may contain `$(…)`, but a shell never runs an expanded variable as code, so there's no injection by construction, and `"$NAME"` reads the same in every shell.
+
+**The login environment.** An app opened from Finder gets launchd's minimal environment, which lacks what mise, nvm or `AWS_PROFILE` set up. `shell_env.rs` asks the login shell once, the way VS Code does: `$SHELL -l -i -c` prints a marker and then `env -0`, so rc-file noise before the marker is skipped and NUL separators keep values with newlines whole. It has a 10 s timeout and falls back to the app's own environment with the usual tool folders on `PATH`. Commands then run in a plain `$SHELL -c`, which skips the rc files' time on every run. That's also why aliases aren't loaded.
+
+**A PTY for every run.** Colours, progress bars and line buffering behave as in a terminal, and both modes share one pipeline. A background run differs only in the webview: it never sends input, and it sets `GIT_TERMINAL_PROMPT=0` so a credential prompt fails at once rather than waiting where nobody sees it. The PTY's child leads its own session, so cancelling signals the whole process group, which also stops what the command started, such as test workers. `SIGTERM` comes first and `SIGKILL` 3 s later.
+
+**Rust keeps the output, and terminals attach.** Each run keeps its last 8 MiB of raw output in memory, and writes it to `<app data>/runs/<id>.log` when it ends. `run_attach` sends that backlog and then live chunks under one lock, so nothing between them is lost or sent twice, and a finished run from before a restart is read from its log. Terminals are made the first time they're shown, history survives restarts, and reloading the page loses nothing. Chunks stay raw bytes over a `Channel`, because one can end partway through a UTF-8 character. A run's ending is a global event, so it's recorded even if no terminal ever showed it. At startup, `reconcile` asks Rust what it knows: a run still marked running that Rust doesn't know was cut off, and one Rust saw end gets its real outcome. The cap's cost: a run past 8 MiB loses its start, so an interactive program replayed from it can start in the wrong modes.
+
+**Saved before it runs**, as drafts are: a run is stored as running before `run_start`, and ends as failed with the error if that throws. A run's terminal only appears once its process exists, because attaching earlier would find nothing to attach to.
+
+**xterm.js, one terminal per run.** It's VS Code's terminal: a stable API, a WebGL renderer, Unicode and screen-reader support, no WASM and no CSP change. Each run keeps its own terminal in `terminals.ts`, so a hidden one keeps its exact state and switching costs nothing. Replaying output into one shared terminal would send a program's terminal queries' answers again and garble full-screen programs at another size. The run panel and the Actions folder's detail pane are never on screen together, so one host holds a terminal at a time, and moves its element when another takes over. Only a shown terminal holds a WebGL context, since WebKit allows about 16. `ghostty-web` would emulate more, but needs `'wasm-unsafe-eval'`, redraws every frame and is pre-1.0. It copies xterm's API, so switching later stays inside `terminals.ts` and `RunTerminal.vue`.
+
+**Unread** follows threads: a run that ends while nobody watches its terminal, with the window focused, is news. `core/views/unread.ts` works out every unread dot outside the lists, threads and runs together.
+
 ## Testing
 
 - `pnpm test`: pure domain, sync and adapter tests. No UI, no network.
@@ -174,7 +194,8 @@ Prompts are derived. `pendingAfterPush` compares each queued draft's saved head 
 - **Restacks:** any head change prompts. If additions, deletions and changed-file counts are all unchanged, the prompt says "looks like a restack" and auto-send holds.
 - **Team review requests** place a PR in Reviewing but don't create an inbox item. Direct requests do. Mentions match `@login` only.
 - **Spec's open questions:** polling only, no checkout watching. Resolve is offered when `viewerCanResolve` is true. No virtualization unless measured to be needed.
-- **Window close** hides the window and the app keeps running. Clicking the dock icon brings it back, and `Cmd+Q` quits.
+- **Window close** hides the window and the app keeps running, runs included. Clicking the dock icon brings it back, and `Cmd+Q` quits.
+- **Quitting** goes through `request_quit`, which quits at once with no runs going, and otherwise shows the window and asks. Its Quit calls `app_quit`, which stops every run first. The standard app-menu Quit terminates the app directly, and tao gives no way to stop that, so the app menu has its own Quit instead. The menu bar's Quit goes the same way.
 - **Menu bar panel:** a second webview that only displays. The main webview keeps running while hidden and owns all state, so it sends the panel plain items by event, and the panel sends actions back. The panel draws them with the app's own components (`ThreadCardButton`, `GroupTree`, `GroupToggle`), which take plain props for this reason. A second engine would mean duplicate polling and two copies of state, and the panel never sees message bodies. It's an `NSPanel` through `tauri-nspanel`, because activating the app would bring the main window forward each time, and a normal window can't appear over a full-screen app. The icon only appears once the main webview asks for it, so the setup and sign-in screens have none.
 - **First sync:** older messages start as read and don't notify.
 - **List order:** the Inbox, Waiting, Drafts and a PR's sections are newest first, by the time shown on the card. A review request's time is when the PR opened, since requests aren't fetched with a time.

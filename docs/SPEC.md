@@ -34,6 +34,7 @@ The MVP is a single-user desktop app covering all open PRs in a few manually add
 - Desktop notifications when a thread moves into the inbox
 - A menu bar item with the inbox count and a panel listing the inbox
 - Image and video uploads, with other files handed off to the browser
+- PR actions: shell commands defined once and run on a PR from its header, in a terminal
 
 **Not in the MVP**
 
@@ -99,13 +100,16 @@ The whole app is one window with three panes, modelled on a mail client; the inb
 
 Selecting a smart folder lists threads across all PRs; selecting a PR lists only its threads, grouped by state, and opens the newest thread that needs you, otherwise the main one.
 
-Each smart folder can be flat or grouped, and remembers which. Flat lists everything newest first. Grouped nests threads under their PR, and PRs under their stack with the same name as in the left pane, with groups ordered by their newest thread. Inbox and Waiting start flat, and Drafts starts grouped.
+Each smart folder can be flat or grouped, and remembers which. Flat lists everything newest first. Grouped nests threads under their PR, and PRs under their stack with the same name as in the left pane, with groups ordered by their newest thread. Inbox, Waiting and Actions start flat, and Drafts starts grouped.
 
-The PR header shows the type, scope and number above the title, then PR state, review, checks and conflicts, branch and target, author, size and update time. It has menus for opening the PR and copying its link, title, branch and checkout command. Only the author can change the PR state there; for anyone else it's a plain badge. The review badge counts approvals when several people reviewed ("1/2 approved"), says "N reviews" when their verdicts disagree, and lists every reviewer with their verdict on hover. Bot reviews don't count unless the bot is under "Bots whose reviews count", a setting apart from "Bots to treat as people", which is about their comments. On someone else's open PR, a Review button opens the main thread with its reply box set to write a review: Comment, Approve or Request changes. It shows how many comments are pending in the user's review. When there are any, a menu beside it lists them, each opening its thread, and can discard the pending review after asking. The pending review is submitted with the review written in the main thread: the reply box lists its comments, and they let a review go out without text of its own. In a PR it spans the middle and right panes. In a smart folder the middle pane keeps its own heading, and the header sits on top of the right pane once a thread is open.
+A fourth pane on the right shows the runs of the PR on screen, when it has any (see PR actions).
+
+The PR header shows the type, scope and number above the title, then PR state, review, checks and conflicts, branch and target, author, size and update time. It has a Run menu for the PR's actions, and menus for opening the PR and copying its link, title, branch and checkout command. Only the author can change the PR state there; for anyone else it's a plain badge. The review badge counts approvals when several people reviewed ("1/2 approved"), says "N reviews" when their verdicts disagree, and lists every reviewer with their verdict on hover. Bot reviews don't count unless the bot is under "Bots whose reviews count", a setting apart from "Bots to treat as people", which is about their comments. On someone else's open PR, a Review button opens the main thread with its reply box set to write a review: Comment, Approve or Request changes. It shows how many comments are pending in the user's review. When there are any, a menu beside it lists them, each opening its thread, and can discard the pending review after asking. The pending review is submitted with the review written in the main thread: the reply box lists its comments, and they let a review go out without text of its own. In a PR it spans the middle and right panes. In a smart folder the middle pane keeps its own heading, and the header sits on top of the right pane once a thread is open.
 
 **Left pane: folders and PRs**
 
-- Smart folders at the top: Inbox, Waiting, Drafts, each with a count.
+- Smart folders at the top: Inbox, Waiting, Drafts and Actions, each with a count. Actions counts the runs going. Inbox shows a dot while any of its threads is unread, and Actions while any run is.
+- A PR's row shows a dot while it has an unread run, and so does the header of its stack, so a collapsed stack still shows it. Unread threads don't add a dot: the badge already says what needs the user.
 - Below, one collapsible section per repo, with PRs grouped as Mine, Reviewing, Involved and Other open (collapsed).
 - In each role group, a stack renders as one collapsible group listing its PRs of that role flat, with a name and a PR count. The name is generated on-device from its PR titles when that's available, and otherwise a placeholder such as "Stack #2". Side branches in a stack may get a small indent.
 - Each PR shows a badge with its number of Needs you threads.
@@ -180,8 +184,9 @@ Light and dark themes follow the system setting.
 
 ### Notifications
 
-- A desktop notification when a thread moves into Needs you, or a review is requested. Nothing else notifies.
+- A desktop notification when a thread moves into Needs you, or a review is requested.
 - Clicking it opens the app on that thread.
+- A notification when a run ends, such as "✓ Run tests" or "✗ Run tests failed (exit 1)", unless the user was watching it or cancelled it. These aren't batched, since each answers something the user started. Clicking one opens the run in the Actions folder.
 - The app badge shows the inbox count.
 
 ### Menu bar
@@ -195,6 +200,21 @@ An icon in the menu bar shows the inbox's count, and it can be turned off in Set
 - Right-clicking the icon offers Open CodeComms and Quit.
 
 Settings can also open the app at login. It then starts in the background, with only the menu bar item and notifications until you open the window.
+
+### PR actions
+
+An action is a shell command the user defines once in Settings, with a name, a mode and the repos it's for. Settings lists them, and an editor adds or changes one. Changes save at once.
+
+- **Running one.** The PR header's Run menu lists the actions for the PR's repo, each with its mode's icon. A repo with no checkout set offers to set one instead. Picking an action that's already running on the PR shows that run rather than starting another; Run again starts another on purpose.
+- **Where it runs.** In the repo's checkout, with the user's shell and their terminal's environment, as their login shell sets it up. Aliases aren't loaded. The app never changes the checkout's branch, so an action that needs the PR's code checks it out itself or uses a worktree.
+- **What it knows.** Every run gets the PR as environment variables: `CODECOMMS_PR_NUMBER`, `CODECOMMS_PR_URL`, `CODECOMMS_BRANCH`, `CODECOMMS_BASE_BRANCH`, `CODECOMMS_HEAD_SHA` and `CODECOMMS_REPO`. The command runs exactly as written: nothing is put into it, so a branch name is only ever data. The editor lists the variables with their values for the open PR, and inserts one at the cursor.
+- **Modes.** A background run's terminal is read-only, and it says when it's done. An interactive run opens and focuses a terminal the user types into, and `Esc` goes to the program.
+- **The panel.** The right pane lists the runs of the PR on screen, newest first, with the selected run's terminal below. Each card shows the run's status, its action, how long it has been running or how long ago it ended, and a dot while it's unread. A running card can be cancelled and a finished one dismissed, which hides it from the panel only. Right-clicking offers Run again, Mark as read or unread, Copy command and Dismiss, and Clear finished dismisses all of the PR's finished runs. `Cmd/Ctrl+J` or a button hides the panel, and a button on the right edge brings it back, with a spinner while a run is going and a dot when one is unread. Read runs from before a restart are dismissed, so the panel opens with only what's news.
+- **The Actions folder** lists every run, flat or grouped by stack and PR, with the same filter as Inbox. Its right pane shows the selected run, its PR and command, and its terminal, so there's no panel there.
+- **Unread.** A run that ends while the user isn't looking at its terminal, with the window focused, is unread. One they cancelled, or one stopped by quitting, never is.
+- **Cancelling** stops the command and everything it started. A program that ignores that is killed after 3 seconds.
+- **History.** The newest 200 runs are kept, each with the last 8 MB of its output.
+- **Quitting** with runs going asks first, and stopping them is part of quitting. Closing the window only hides it, so runs keep going.
 
 ### Attachments
 
@@ -214,6 +234,7 @@ For other file types, or without write access, the app offers "Continue on GitHu
 - **Links:** a GitHub or Graphite link, or `owner/name#123`, goes straight to that PR.
 - **People:** a PR author's login lists their PRs.
 - **Commands:** going to a smart folder, reloading, settings and, with a PR open, opening and copying its links, each with its shortcut.
+- **Run on this PR:** with a PR open, its actions, or setting its checkout when there's none.
 - **Nothing found:** one row opens GitHub's PR search in the browser, limited to the added repos, or the PR itself for a link that isn't stored locally.
 
 ### Keyboard
@@ -222,7 +243,8 @@ For other file types, or without write access, the app offers "Continue on GitHu
 - `r` reply, `e` resolve, `d` mark done.
 - Sequences for the rest: `g` to go somewhere, `o` to open something, `c` to copy something.
 - `?` shows them all, and the help button explains setup.
-- `Cmd/Ctrl+K` opens the command bar.
+- `Cmd/Ctrl+K` opens the command bar, and `Cmd/Ctrl+J` shows or hides the runs.
+- In a terminal, keys go to the program. Only `Cmd/Ctrl+J`, `K`, `B`, `,` and `R` still reach the app.
 - `Cmd/Ctrl+Enter` sends, `Cmd/Ctrl+Shift+Enter` saves as "send after next push".
 
 ## Integrations
