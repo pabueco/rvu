@@ -64,7 +64,18 @@ async function discard() {
         @click="commands.startReview()"
       >
         <template v-if="comments.length" #trailing>
-          <UBadge :label="String(comments.length)" size="sm" variant="subtle" color="primary" class="tabular-nums" />
+          <!--
+            A primary badge would vanish on the solid primary button. The badge also takes
+            the field group's corners as if it were one of its buttons, hence the forced round.
+          -->
+          <UBadge
+            :label="String(comments.length)"
+            size="sm"
+            :variant="commands.reviewRequested.value ? 'solid' : 'subtle'"
+            :color="commands.reviewRequested.value ? 'neutral' : 'primary'"
+            class="ms-1 h-4 min-w-4 justify-center px-1 py-0 rounded-full! tabular-nums"
+            :class="{ 'bg-inverted/70': commands.reviewRequested.value }"
+          />
         </template>
       </UButton>
     </AppTooltip>

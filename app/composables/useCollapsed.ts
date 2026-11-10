@@ -33,6 +33,11 @@ export function useCollapsed() {
       overrides.value[key] = !(overrides.value[key] ?? byDefault)
       save()
     },
+    expand(key: string) {
+      if (overrides.value[key] === false) return
+      overrides.value[key] = false
+      save()
+    },
   }
 }
 

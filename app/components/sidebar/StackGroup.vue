@@ -9,10 +9,16 @@ const props = defineProps<{
   collapsedByDefault: boolean
 }>()
 
-const { isCollapsed, toggle } = useCollapsed()
+const { isCollapsed, toggle, expand } = useCollapsed()
 const key = computed(() => collapseKeys.sidebarStack(props.role, props.stack.key))
 const collapsed = computed(() => isCollapsed(key.value, props.collapsedByDefault))
-const { prListDensity } = useWorkspace()
+const { prListDensity, selection } = useWorkspace()
+
+// Reveals a PR opened from elsewhere, like the inbox. Only when the selection changes,
+// so a stack the viewer collapses again stays that way.
+watch(() => selection.value.kind === 'pr' ? selection.value.prKey : null, (prKey) => {
+  if (prKey && props.stack.members.some(member => member.pr.key === prKey)) expand(key.value)
+})
 const { unread } = useActionRuns()
 /** So a collapsed stack still shows that one of its PRs has news. */
 const hasUnreadRun = computed(() => props.stack.members.some(member => unread.value.prs.has(member.pr.key)))
