@@ -52,6 +52,7 @@ Add a repo with **File > Add Repo…** (`Cmd/Ctrl+N`). Only PRs you're involved 
 | --- | --- |
 | `j` / `k` | Next or previous thread |
 | `n` | Next thread that needs you |
+| `Cmd/Ctrl+←` / `Cmd/Ctrl+→`, or `Cmd/Ctrl+[` / `Cmd/Ctrl+]` | Go back or forward, as in a browser. The mouse's back and forward buttons do the same. `j`, `k` and `n` don't add steps of their own |
 | `g i` / `g w` / `g d` / `g a` | Go to Inbox, Waiting, Drafts or Actions |
 | `g m` | Go to the PR's main thread |
 | `g p` | Open the thread in PR view |

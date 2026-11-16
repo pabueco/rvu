@@ -589,8 +589,10 @@ dependencies = [
 name = "codecomms"
 version = "0.1.0"
 dependencies = [
+ "block2",
  "bytes",
  "libc",
+ "objc2-app-kit",
  "portable-pty",
  "reqwest",
  "rusqlite",

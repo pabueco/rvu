@@ -6,7 +6,7 @@ import { listen } from '@tauri-apps/api/event'
 useKeyboardShortcuts()
 useDisplaySize()
 
-const { selection, currentPr, reload, sidebarHidden, setSidebarHidden } = useWorkspace()
+const { selection, currentPr, reload, goBack, goForward, sidebarHidden, setSidebarHidden } = useWorkspace()
 // Up here rather than in the sidebar, so they work while it's hidden.
 const { settingsOpen, helpOpen, shortcutsOpen, addRepoOpen } = useAppDialogs()
 const { currentPrRuns, panelVisible, setPanelCollapsed, inActionsFolder } = useActionRuns()
@@ -22,6 +22,8 @@ onMounted(async () => {
   stopListening = await Promise.all([
     listen('menu-add-repo', () => { addRepoOpen.value = true }),
     listen('menu-reload', () => void reload()),
+    // The mouse's back and forward buttons, which only the native side can see.
+    listen<'back' | 'forward'>('navigate', ({ payload }) => payload === 'back' ? goBack() : goForward()),
   ])
 })
 onUnmounted(() => stopListening.forEach(stop => stop()))

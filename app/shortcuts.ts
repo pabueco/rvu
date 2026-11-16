@@ -1,7 +1,7 @@
 import type { RegisterableHotkey } from '@tanstack/vue-hotkeys'
 
 export type ShortcutId =
-  | 'nextThread' | 'previousThread' | 'nextNeedingYou'
+  | 'nextThread' | 'previousThread' | 'nextNeedingYou' | 'goBack' | 'goForward'
   | 'goInbox' | 'goWaiting' | 'goDrafts' | 'goActions' | 'goMainThread' | 'goPrView'
   | 'filterAll' | 'filterMine' | 'filterReviewing'
   | 'reply' | 'reviewComment' | 'reviewApprove' | 'reviewRequestChanges' | 'resolve' | 'markDone' | 'toggleReplyPlacement' | 'toggleSplitPreview'
@@ -18,6 +18,8 @@ export interface Shortcut {
   keys: RegisterableHotkey
   /** Also trigger it, without being shown. For a key that differs between keyboard layouts. */
   aliases?: RegisterableHotkey[]
+  /** Leave it to a focused editor or terminal, where the key already means something. */
+  ignoreInputs?: boolean
   label: string
   group: string
 }
@@ -31,6 +33,9 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'nextThread', keys: 'J', label: 'Next thread', group: 'Navigate' },
   { id: 'previousThread', keys: 'K', label: 'Previous thread', group: 'Navigate' },
   { id: 'nextNeedingYou', keys: 'N', label: 'Next thread that needs you', group: 'Navigate' },
+  // As in a browser. Cmd+← and Cmd+[ also move the cursor and outdent in the editor.
+  { id: 'goBack', keys: 'Mod+ArrowLeft', aliases: ['Mod+['], ignoreInputs: true, label: 'Go back', group: 'Navigate' },
+  { id: 'goForward', keys: 'Mod+ArrowRight', aliases: ['Mod+]'], ignoreInputs: true, label: 'Go forward', group: 'Navigate' },
   { id: 'goInbox', keys: ['G', 'I'], label: 'Go to Inbox', group: 'Navigate' },
   { id: 'goWaiting', keys: ['G', 'W'], label: 'Go to Waiting', group: 'Navigate' },
   { id: 'goDrafts', keys: ['G', 'D'], label: 'Go to Drafts', group: 'Navigate' },

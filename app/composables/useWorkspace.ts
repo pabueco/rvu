@@ -20,6 +20,7 @@ import { DEFAULT_TITLE_FORMAT, titleParserFor } from '@core/domain/prTitle'
 import { findStackName, type SavedStackName } from '@core/domain/stackNames'
 import { buildSidebarRepo, openHeadRefs, stackMembership, type SidebarRepo } from '@core/views/sidebar'
 import { groupByStackAndPr, type GroupNode, type StackRef } from '@core/views/threadGroups'
+import { move, startHistory, visit, type History } from '@core/views/history'
 import { defaultThreadForPr } from '@core/views/navigation'
 import { inboxView, needsYouByPr, prView, runView, waitingView, type ViewDefinition, type ViewGroup } from '@core/views/threadViews'
 import { parseBranchSummary } from '@adapters/git/branchSummary'
@@ -115,9 +116,15 @@ const folderFilters = shallowRef(DEFAULT_FOLDER_FILTERS)
 const selection = shallowRef<Selection>({ kind: 'folder', id: 'inbox' })
 const selectedThreadKey = ref<string | null>(null)
 
-/** Where the viewer was, so a restart opens there again. */
+/** Where the viewer is, for going back there, and for a restart to open there again. */
+interface Place { selection: Selection, threadKey: string | null }
 const LAST_VIEW_SETTING = 'lastView'
-interface LastView { selection: Selection, threadKey: string | null }
+
+const sameSelection = (a: Selection, b: Selection) =>
+  a.kind === 'folder' ? b.kind === 'folder' && a.id === b.id : b.kind === 'pr' && a.prKey === b.prKey
+
+/** Starts once the last view is back, so restoring it isn't a step to go back through. */
+let history: History<Place> | null = null
 
 let host: GitHubAdapter
 let store: SqliteStore
@@ -559,31 +566,68 @@ function select(next: Selection) {
   if (next.kind === 'pr') void openPr(next.prKey)
 }
 
+const findThread = (threadKey: string | null) => threads.value.find(t => t.thread.key === threadKey) ?? null
+
+/** Shows a selection again, with `view` open in it if that thread is still there. */
+function showPlace(place: Selection, view: ThreadView | null) {
+  if (!view || (place.kind === 'pr' && view.pr.key !== place.prKey)) return select(place)
+  if (place.kind === 'pr') return void openInPrView(view)
+  selection.value = place
+  void openThread(view)
+}
+
 async function restoreLastView() {
-  const last = await store.getSetting<LastView>(LAST_VIEW_SETTING)
+  const last = await store.getSetting<Place>(LAST_VIEW_SETTING)
   const saved = last?.selection
   const valid = saved?.kind === 'pr'
     ? snapshots.value.has(saved.prKey)
     : saved?.kind === 'folder' && isFolderId(saved.id)
   if (saved && valid) {
-    const view = threads.value.find(t => t.thread.key === last.threadKey)
+    const view = findThread(last.threadKey)
     // A thread with news since stays unread until the viewer opens it themselves.
-    if (view && !view.unread && (saved.kind === 'folder' || view.pr.key === saved.prKey)) {
-      if (saved.kind === 'pr') {
-        void openInPrView(view)
-      }
-      else {
-        selection.value = saved
-        void openThread(view)
-      }
-    }
-    else {
-      select(saved)
-    }
+    showPlace(saved, view && !view.unread ? view : null)
   }
+  history = startHistory({ selection: selection.value, threadKey: selectedThreadKey.value })
   watch([selection, selectedThreadKey], ([next, threadKey]) => {
-    void store.setSetting(LAST_VIEW_SETTING, { selection: next, threadKey } satisfies LastView)
+    const place: Place = { selection: next, threadKey }
+    void store.setSetting(LAST_VIEW_SETTING, place)
+    recordVisit(place)
   })
+}
+
+/** A new step to go back to, unless the viewer is still where they were. */
+function recordVisit(place: Place) {
+  if (!history) return
+  const current = history.entries[history.index]!
+  const samePlaceSelected = sameSelection(current.selection, place.selection)
+  // Going back or forward lands exactly on the entry it went to.
+  if (samePlaceSelected && current.threadKey === place.threadKey) return
+  // A PR's default thread is part of selecting it, and J/K skim within one place.
+  const passing = place.threadKey !== null && (place.threadKey === autoOpened || place.threadKey === steppedTo)
+  history = visit(history, place, samePlaceSelected && passing ? 'replace' : 'push')
+}
+
+function goBy(delta: 1 | -1) {
+  if (!history) return
+  const target = move(history, delta, ({ selection: place }) =>
+    place.kind === 'folder' || snapshots.value.has(place.prKey))
+  if (!target) return
+  const { selection: place, threadKey } = target.entry
+  const view = findThread(threadKey)
+  // As it will be shown, so a thread that's gone since doesn't make showing it a new step.
+  history = visit(target.history, { selection: place, threadKey: view ? threadKey : null }, 'replace')
+  showPlace(place, view)
+}
+
+const goBack = () => goBy(-1)
+const goForward = () => goBy(1)
+
+/** The thread J/K/N opened, which doesn't count as a step of its own. */
+let steppedTo: string | null = null
+
+function stepToThread(view: ThreadView) {
+  void openThread(view)
+  steppedTo = view.thread.key
 }
 
 /** The thread that selecting a PR opened, until the viewer picks one themselves. */
@@ -644,6 +688,7 @@ const openedAt = shallowRef<{ messageId: string | null }>({ messageId: null })
 /** Opens where reading picks up, or at `messageId`, such as the comment a link came from. */
 async function openThread(view: ThreadView, messageId?: string) {
   autoOpened = null
+  steppedTo = null
   selectedThreadKey.value = view.thread.key
   // Before marking it read, which is what says where reading picks up.
   openedAt.value = { messageId: messageId ?? messageToOpenAt(view) }
@@ -952,6 +997,9 @@ export function useWorkspace() {
     removeRepo,
     select,
     openThread,
+    stepToThread,
+    goBack,
+    goForward,
     openInPrView,
     openedAt,
     markRead,

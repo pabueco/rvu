@@ -2,6 +2,8 @@ mod db;
 #[cfg(debug_assertions)]
 mod drive;
 mod github;
+#[cfg(target_os = "macos")]
+mod mouse_nav;
 mod runs;
 mod shell_env;
 mod tools;
@@ -346,6 +348,8 @@ pub fn run() {
                     let _ = window.hide();
                 }
             }
+            #[cfg(target_os = "macos")]
+            mouse_nav::install(app.handle());
             #[cfg(debug_assertions)]
             drive::start(app.handle());
             Ok(())

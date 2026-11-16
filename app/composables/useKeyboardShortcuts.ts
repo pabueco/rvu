@@ -7,7 +7,7 @@ import { SHORTCUTS, type ShortcutId } from '~/shortcuts'
 /** What each shortcut does, for the keys themselves and for the command bar. */
 export function useShortcutActions(): Record<ShortcutId, () => void> {
   const {
-    selectedThread, currentPr, threads, setResolved, markDone, clearOverride, select, openThread, reload,
+    selectedThread, currentPr, threads, setResolved, markDone, clearOverride, select, openThread, goBack, goForward, reload,
     replyPlacement, setReplyPlacement, splitPreview, setSplitPreview, sidebarHidden, setSidebarHidden, filterableFolder, setFolderFilter,
     uiZoom, setUiZoom, contentTextSize, setContentTextSize,
   } = useWorkspace()
@@ -35,6 +35,8 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     nextThread: () => navigation.step(1),
     previousThread: () => navigation.step(-1),
     nextNeedingYou: () => navigation.nextNeedingYou(),
+    goBack,
+    goForward,
     goInbox: () => select({ kind: 'folder', id: 'inbox' }),
     goWaiting: () => select({ kind: 'folder', id: 'waiting' }),
     goDrafts: () => select({ kind: 'folder', id: 'drafts' }),
@@ -102,10 +104,11 @@ export function useKeyboardShortcuts() {
   // A key meant for an open dialog or menu shouldn't also act on what's behind it.
   const overlayOpen = () => Boolean(document.querySelector('[role="dialog"], [role="menu"]'))
 
-  useHotkeys(SHORTCUTS.flatMap(({ id, keys, aliases = [] }) => [keys, ...aliases].map(hotkey => ({
+  useHotkeys(SHORTCUTS.flatMap(({ id, keys, aliases = [], ignoreInputs }) => [keys, ...aliases].map(hotkey => ({
     hotkey,
     callback: () => {
       if (!overlayOpen()) handlers[id]()
     },
+    options: { ignoreInputs: ignoreInputs ?? 'auto' },
   }))))
 }

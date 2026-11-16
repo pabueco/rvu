@@ -9,7 +9,7 @@ const quoteRequest = shallowRef<{ text: string } | null>(null)
 let lastIndex = 0
 
 export function useThreadNavigation() {
-  const { currentGroups, currentThreadTree, selectedThreadKey, openThread, select, threads, setFolderFilter } = useWorkspace()
+  const { currentGroups, currentThreadTree, selectedThreadKey, stepToThread, select, threads, setFolderFilter } = useWorkspace()
   const { isCollapsed } = useCollapsed()
 
   /** What's on screen in the middle pane, in order. */
@@ -24,7 +24,7 @@ export function useThreadNavigation() {
   function open(view: ThreadView | null) {
     if (!view) return
     lastIndex = visibleThreads.value.findIndex(t => t.thread.key === view.thread.key)
-    void openThread(view)
+    stepToThread(view)
   }
 
   return {
