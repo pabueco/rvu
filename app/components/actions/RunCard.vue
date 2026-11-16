@@ -42,8 +42,8 @@ watch(() => props.selected, (selected) => {
   <UContextMenu :items="menu">
     <div
       ref="root"
-      class="flex items-center rounded-md border transition-colors"
-      :class="selected ? 'border-primary/60 bg-primary/10' : 'border-transparent hover:bg-elevated'"
+      class="flex items-center rounded-md border border-transparent transition-colors"
+      :class="selected ? 'list-item-selected' : 'hover:bg-elevated/50'"
     >
       <button
         type="button"
@@ -59,7 +59,7 @@ watch(() => props.selected, (selected) => {
           <span v-if="isCancelling" class="shrink-0 text-muted">Cancelling…</span>
           <span v-else-if="card.detail" class="shrink-0 text-error">{{ card.detail }}</span>
           <span class="flex-1" />
-          <span class="shrink-0 text-dimmed tabular-nums">{{ card.time }}</span>
+          <span class="shrink-0 text-muted tabular-nums">{{ card.time }}</span>
         </span>
       </button>
       <AppTooltip v-if="card.status === 'running'" text="Cancel">

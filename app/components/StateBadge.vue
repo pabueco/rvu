@@ -14,5 +14,5 @@ const color = computed(() => {
 </script>
 
 <template>
-  <UBadge size="sm" variant="subtle" :color="color" :label="STATE_LABELS[state]" />
+  <UBadge size="sm" variant="soft" :color="color" :label="STATE_LABELS[state]" />
 </template>

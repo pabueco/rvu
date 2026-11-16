@@ -76,11 +76,11 @@ const menu = computed(() => [[{
     <SidebarCheckoutDialog v-model:open="checkoutOpen" :repo="section.repo" />
 
     <template v-if="!isCollapsed(repoKey, false)">
-      <p v-if="!visibleGroups.length" class="px-1 text-xs text-dimmed">
+      <p v-if="!visibleGroups.length" class="px-2 text-xs text-muted">
         No open PRs yet.
       </p>
 
-      <div v-for="group in visibleGroups" :key="group.role" class="pt-1">
+      <div v-for="group in visibleGroups" :key="group.role" class="pt-2">
         <SidebarSectionHeader
           :label="ROLE_LABELS[group.role]"
           :count="group.count"
@@ -101,7 +101,7 @@ const menu = computed(() => [[{
         </div>
       </div>
 
-      <div v-if="section.localBranches.length" class="pt-1">
+      <div v-if="section.localBranches.length" class="pt-2">
         <SidebarSectionHeader
           label="Local, no open PR"
           :count="section.localBranches.length"

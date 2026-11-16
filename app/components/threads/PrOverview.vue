@@ -45,8 +45,8 @@ const collapsed = (group: PrLinkGroup) => isCollapsed(collapseKeys.links(group.s
       v-if="description"
       ref="button"
       type="button"
-      class="w-full rounded-md border px-2.5 py-2 text-left transition-colors"
-      :class="selected ? 'border-primary/60 bg-primary/10' : 'border-transparent hover:bg-elevated'"
+      class="w-full rounded-md border border-transparent px-2.5 py-2 text-left transition-colors"
+      :class="selected ? 'list-item-selected' : 'hover:bg-elevated/50'"
       :aria-current="selected ? 'true' : undefined"
       @click="openThread(description)"
     >

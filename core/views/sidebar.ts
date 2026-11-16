@@ -31,6 +31,8 @@ export type SidebarItem =
     /** Every PR in the stack, whatever its role. */
     allMembers: SidebarPr[]
     needsYou: number
+    /** Its PRs' scopes, said once on its header rather than on each PR. Empty past two. */
+    scopes: string[]
   }
 
 export interface SidebarGroup {
@@ -69,6 +71,12 @@ export function openHeadRefs(snapshots: Iterable<PullSnapshot>): Set<string> {
     if (pr.status === 'open' && !pr.isCrossRepository) heads.add(pr.headRef)
   }
   return heads
+}
+
+/** More than two scopes don't fit on a header, and say little about the stack anyway. */
+function stackScopes(members: SidebarPr[]): string[] {
+  const scopes = [...new Set(members.flatMap(m => m.title.scope ?? []))]
+  return scopes.length <= 2 ? scopes : []
 }
 
 const newestNumber = (item: SidebarItem) =>
@@ -124,6 +132,7 @@ export function buildSidebarRepo({
         members,
         allMembers,
         needsYou: members.reduce((n, m) => n + m.needsYou, 0),
+        scopes: stackScopes(members),
       })
     }
   }

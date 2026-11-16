@@ -59,8 +59,8 @@ const providerHelp = computed(() => {
 })
 
 const densityOptions: { label: string, value: PrListDensity, description: string }[] = [
-  { label: 'Default', value: 'default', description: 'Two lines, with the full title' },
-  { label: 'Compact', value: 'compact', description: 'One line, cut off if it’s long' },
+  { label: 'Default', value: 'default', description: 'Two lines: the title, then its status' },
+  { label: 'Compact', value: 'compact', description: 'One line, without the status text' },
 ]
 
 const placementOptions: { label: string, value: ReplyPlacement, description: string }[] = [

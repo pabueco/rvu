@@ -10,7 +10,7 @@ defineProps<{ title: string, capitalize: boolean, number: number, unread?: boole
       class="truncate"
       :class="[unread ? 'font-semibold text-highlighted' : 'text-default', { 'first-letter:uppercase': capitalize }]"
     >{{ title }}</span>
-    <span class="shrink-0 text-xs text-dimmed tabular-nums">#{{ number }}</span>
+    <span class="shrink-0 text-xs text-muted tabular-nums">#{{ number }}</span>
     <slot />
   </span>
 </template>

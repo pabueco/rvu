@@ -109,6 +109,7 @@ const emptyMessage = computed(() => {
                 :show-state="!isFolder && !group.label"
                 :draft="drafts.get(view.thread.key)?.status"
                 :resolvable="group.resolvable && canResolve(view.thread)"
+                :hide-review-size="!isFolder"
               />
             </template>
           </div>

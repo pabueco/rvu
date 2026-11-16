@@ -30,24 +30,24 @@ const tooltip = computed(() => {
 <template>
   <button
     type="button"
-    class="w-full flex gap-1.5 rounded px-1.5 text-left leading-tight text-default hover:bg-elevated"
+    class="w-full flex gap-2 rounded-md px-2 text-left leading-tight text-default hover:bg-elevated/50"
     :class="compact ? 'items-center py-1' : 'items-start py-1.5'"
     :title="tooltip"
     :aria-label="`Copy branch name ${branch.name}`"
     @click="copy(branch.name, 'branch name')"
   >
-    <UIcon name="i-lucide-git-branch" class="size-3.5 shrink-0 text-dimmed" :class="compact ? '' : 'mt-px'" />
+    <UIcon name="i-lucide-git-branch" class="size-3.5 shrink-0 text-muted" :class="compact ? '' : 'mt-px'" />
 
     <template v-if="compact">
       <span class="truncate flex-1 font-mono text-xs">{{ branch.name }}</span>
-      <span v-if="updated" class="shrink-0 text-xs text-dimmed tabular-nums">{{ updated }}</span>
+      <span v-if="updated" class="shrink-0 text-xs text-muted tabular-nums">{{ updated }}</span>
     </template>
 
     <span v-else class="flex-1 min-w-0 space-y-0.5">
-      <span class="block break-words font-mono text-xs">{{ branch.name }}</span>
-      <span v-if="created || branch.stats" class="flex flex-wrap items-baseline justify-between gap-x-2 text-[11px] text-dimmed">
-        <span v-if="created" class="tabular-nums">created {{ created }} · updated {{ updated }}</span>
-        <PrStats :stats="branch.stats" />
+      <span class="block truncate font-mono text-xs">{{ branch.name }}</span>
+      <span v-if="created || branch.stats" class="flex items-center gap-2 whitespace-nowrap text-xs text-muted">
+        <span v-if="created" class="min-w-0 truncate tabular-nums">created {{ created }} · updated {{ updated }}</span>
+        <PrStats :stats="branch.stats" class="ms-auto shrink-0" />
       </span>
     </span>
   </button>

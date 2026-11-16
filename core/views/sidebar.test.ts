@@ -178,6 +178,23 @@ describe('buildSidebarRepo', () => {
     expect(stack.needsYou).toBe(3)
   })
 
+  it('names up to two scopes on a stack, and none past that', () => {
+    const scopesOf = (titles: string[]) => {
+      const repo = buildSidebarRepo({
+        repo: 'o/r',
+        snapshots: titles.map((title, i) => snap(i + 1, `b${i + 1}`, i ? `b${i}` : 'main', { title })),
+        viewer,
+      })
+      const stack = group(repo, 'other').items[0]!
+      if (stack.kind !== 'stack') throw new Error('expected a stack')
+      return [...stack.scopes].sort()
+    }
+    expect(scopesOf(['feat(app): one', 'fix(app): two'])).toEqual(['app'])
+    expect(scopesOf(['feat(app): one', 'feat: two', 'fix(api): three'])).toEqual(['api', 'app'])
+    expect(scopesOf(['feat(a): one', 'feat(b): two', 'feat(c): three'])).toEqual([])
+    expect(scopesOf(['feat: one', 'just a title'])).toEqual([])
+  })
+
   it('carries side-branch depth through for indenting', () => {
     const repo = buildSidebarRepo({
       repo: 'o/r',

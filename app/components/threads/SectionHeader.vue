@@ -19,12 +19,12 @@ defineEmits<{ toggle: [] }>()
       :is="collapsed === undefined ? 'div' : 'button'"
       :type="collapsed === undefined ? undefined : 'button'"
       class="w-full flex items-center gap-1.5 rounded-md border border-transparent px-2.5 py-1 text-left text-xs"
-      :class="{ 'hover:bg-elevated': collapsed !== undefined }"
+      :class="{ 'hover:bg-elevated/50': collapsed !== undefined }"
       :aria-expanded="collapsed === undefined ? undefined : !collapsed"
       @click="collapsed !== undefined && $emit('toggle')"
     >
       <span class="font-medium" :class="highlight ? 'text-primary' : 'text-muted'">{{ label }}</span>
-      <span v-if="count !== undefined" class="tabular-nums" :class="highlight ? 'text-primary/70' : 'text-dimmed'">{{ count }}</span>
+      <span v-if="count !== undefined" class="tabular-nums" :class="highlight ? 'text-primary' : 'text-muted'">{{ count }}</span>
       <span class="flex-1" />
       <UIcon
         v-if="collapsed !== undefined"

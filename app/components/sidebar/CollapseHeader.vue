@@ -6,8 +6,8 @@ defineEmits<{ toggle: [] }>()
 <template>
   <button
     type="button"
-    class="w-full flex items-center gap-1 rounded px-1 py-1 text-left hover:bg-elevated"
-    :class="{ 'pl-1.5 gap-1.5': chevronEnd }"
+    class="w-full flex items-center gap-1 rounded-md px-1 py-1 text-left hover:bg-elevated/50"
+    :class="{ 'px-2 gap-1.5': chevronEnd }"
     :aria-expanded="!collapsed"
     @click="$emit('toggle')"
   >

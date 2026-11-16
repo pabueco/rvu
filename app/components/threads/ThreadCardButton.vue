@@ -15,15 +15,17 @@ defineProps<{
   showState?: boolean
   /** Done here, but not resolved on the host yet. */
   openOnHost?: boolean
+  /** For a card under its PR's header, which already says how big the PR is. */
+  hideReviewSize?: boolean
 }>()
 </script>
 
 <template>
   <button
     type="button"
-    class="relative w-full rounded-md border px-2.5 py-2 text-left transition-colors"
+    class="relative w-full rounded-md border border-transparent px-2.5 py-2 text-left transition-colors"
     :class="[
-      selected ? 'border-primary/60 bg-primary/10' : 'border-transparent hover:bg-elevated',
+      selected ? 'list-item-selected' : 'hover:bg-elevated/50',
       dimmed ? 'opacity-60' : '',
     ]"
     :aria-current="selected ? 'true' : undefined"
@@ -42,8 +44,8 @@ defineProps<{
     </ThreadsPrTitleRow>
 
     <span class="flex items-center gap-1.5 text-xs" :class="{ 'mt-1 pl-5': withTitle }">
-      <span v-if="withTitle" class="truncate text-muted">
-        {{ card.text }}<template v-if="card.preview">: <span class="text-dimmed">{{ card.preview }}</span></template>
+      <span v-if="withTitle" class="truncate text-toned">
+        {{ card.text }}<template v-if="card.preview">: <span class="text-muted">{{ card.preview }}</span></template>
       </span>
       <template v-else>
         <ThreadsActivityIcon :kind="card.kind" />
@@ -53,7 +55,7 @@ defineProps<{
         </span>
         <StateBadge v-if="showState && card.state !== 'quiet'" :state="card.state" class="shrink-0" />
       </template>
-      <template v-if="card.reviewStats">
+      <template v-if="card.reviewStats && !hideReviewSize">
         <span class="shrink-0 text-dimmed" aria-hidden="true">·</span>
         <PrStats :stats="card.reviewStats" class="shrink-0 text-muted" />
       </template>
@@ -78,13 +80,13 @@ defineProps<{
       <UIcon
         v-if="openOnHost"
         name="i-lucide-circle-dashed"
-        class="size-3 shrink-0 text-dimmed"
+        class="size-3 shrink-0 text-muted"
         aria-label="Still open on GitHub"
       />
-      <UIcon v-if="card.outdated" name="i-lucide-history" class="size-3 shrink-0 text-dimmed" aria-label="Outdated" />
-      <span v-if="card.at" class="shrink-0 text-dimmed tabular-nums">{{ shortAgo(card.at, now) }}</span>
+      <UIcon v-if="card.outdated" name="i-lucide-history" class="size-3 shrink-0 text-muted" aria-label="Outdated" />
+      <span v-if="card.at" class="shrink-0 text-muted tabular-nums">{{ shortAgo(card.at, now) }}</span>
     </span>
 
-    <span v-if="!withTitle && card.compactPreview" class="mt-0.5 block truncate pl-5 text-[13px] text-muted">{{ card.compactPreview }}</span>
+    <span v-if="!withTitle && card.compactPreview" class="mt-0.5 line-clamp-2 pl-5 text-[13px] text-muted">{{ card.compactPreview }}</span>
   </button>
 </template>

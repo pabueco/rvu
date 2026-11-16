@@ -70,7 +70,7 @@ describe('prProgress for the author', () => {
 
   it('stays ready to merge when an approval\'s message needs a reply', () => {
     const events = [review('evan', 'APPROVED', '1'), review('bot', 'COMMENTED', '1', 'bot')]
-    expect(mine({ events }, { needsYou: 1 })).toMatchObject({ tone: 'done', label: 'Ready to merge' })
+    expect(mine({ events }, { needsYou: 1 })).toMatchObject({ tone: 'ready', label: 'Ready to merge' })
   })
 
   it('asks for reviewers when there are none', () => {
@@ -99,7 +99,7 @@ describe('prProgress for the author', () => {
 
   it('is ready to merge once approved with nothing in the way', () => {
     const events = [review('lucy', 'APPROVED', '1')]
-    expect(mine({ events, signals: { checks: passing } })).toMatchObject({ tone: 'done', label: 'Ready to merge' })
+    expect(mine({ events, signals: { checks: passing } })).toMatchObject({ tone: 'ready', label: 'Ready to merge' })
     expect(mine({ events })?.label).toBe('Ready to merge')
   })
 

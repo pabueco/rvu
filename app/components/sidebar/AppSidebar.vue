@@ -22,8 +22,8 @@ const isCurrent = (id: string) => selection.value.kind === 'folder' && selection
       <AppTooltip v-for="folder in FOLDERS" :key="folder.id" :shortcut="folder.shortcut" side="right">
         <button
           type="button"
-          class="w-full flex items-center gap-2 rounded px-2 py-1 text-[13px] hover:bg-elevated"
-          :class="isCurrent(folder.id) ? 'bg-accented text-highlighted' : 'text-default'"
+          class="w-full flex items-center gap-2 rounded-md px-2 py-1 text-[13px]"
+          :class="isCurrent(folder.id) ? 'list-item-selected text-highlighted' : 'text-default hover:bg-elevated/50'"
           :aria-current="isCurrent(folder.id) ? 'page' : undefined"
           @click="select({ kind: 'folder', id: folder.id })"
         >

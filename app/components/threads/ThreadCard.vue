@@ -14,6 +14,8 @@ const props = defineProps<{
   showState?: boolean
   /** Finished with, but still open on the host. */
   resolvable?: boolean
+  /** For a card under its PR's header, which already says how big the PR is. */
+  hideReviewSize?: boolean
 }>()
 const { selectedThreadKey, selection, openThread, openInPrView, markRead, markUnread, viewer, titleParser } = useWorkspace()
 
@@ -49,6 +51,7 @@ const menu = computed(() => [
       :dimmed="dimmed"
       :show-state="showState"
       :open-on-host="resolvable"
+      :hide-review-size="hideReviewSize"
       @click="openThread(view)"
     />
   </UContextMenu>

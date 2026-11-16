@@ -4,8 +4,11 @@ import { isRequestedViaTeam, type PrRole } from './roles'
 import { latestPushTime } from './threadState'
 import type { PullSnapshot, Viewer } from './types'
 
-/** Whose move it is, which sets how a status looks. */
-export type ProgressTone = 'action' | 'waiting' | 'blocked' | 'done' | 'draft'
+/**
+ * Whose move it is, which sets how a status looks. `ready` is the author's own
+ * PR with nothing left in the way, which is their move too, but a happy one.
+ */
+export type ProgressTone = 'action' | 'ready' | 'waiting' | 'blocked' | 'done' | 'draft'
 
 export interface PrProgress {
   tone: ProgressTone
@@ -83,7 +86,7 @@ function forAuthor(s: ProgressInput, people: Reviewer[], ctx: ProgressContext, s
   if (!pending.length && (decision === 'approved' || (decision === null && approved))) {
     const checks = s.pr.signals?.checks?.state
     const clear = (!checks || checks === 'success') && s.pr.signals?.mergeable !== 'conflicting'
-    return status('done', clear ? 'Ready to merge' : 'Approved')
+    return clear ? status('ready', 'Ready to merge') : status('done', 'Approved')
   }
 
   if (ctx.needsYou) {

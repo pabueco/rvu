@@ -4,17 +4,19 @@ import type { ActivityKind } from '@core/domain/threadActivity'
 defineProps<{ kind: ActivityKind }>()
 
 const ICONS: Record<ActivityKind, { name: string, color: string }> = {
-  review_requested: { name: 'i-lucide-eye', color: 'text-dimmed' },
-  approved: { name: 'i-lucide-check', color: 'text-success' },
+  review_requested: { name: 'i-lucide-eye', color: 'text-muted' },
+  // As a PR's approval in the sidebar.
+  approved: { name: 'i-lucide-circle-check', color: 'text-success' },
   changes_requested: { name: 'i-lucide-file-diff', color: 'text-caution' },
-  reviewed: { name: 'i-lucide-message-square-text', color: 'text-dimmed' },
-  code_changed: { name: 'i-lucide-git-commit-horizontal', color: 'text-dimmed' },
-  own: { name: 'i-lucide-corner-down-right', color: 'text-dimmed' },
+  reviewed: { name: 'i-lucide-message-square-text', color: 'text-muted' },
+  code_changed: { name: 'i-lucide-git-commit-horizontal', color: 'text-muted' },
+  // Sent: the next move is someone else's.
+  own: { name: 'i-lucide-send-horizontal', color: 'text-muted' },
   mention: { name: 'i-lucide-at-sign', color: 'text-primary' },
-  reply: { name: 'i-lucide-quote', color: 'text-dimmed' },
-  comment: { name: 'i-lucide-message-square', color: 'text-dimmed' },
-  opened: { name: 'i-lucide-git-pull-request', color: 'text-dimmed' },
-  none: { name: 'i-lucide-message-square', color: 'text-dimmed' },
+  reply: { name: 'i-lucide-message-square-reply', color: 'text-muted' },
+  comment: { name: 'i-lucide-message-square', color: 'text-muted' },
+  opened: { name: 'i-lucide-git-pull-request', color: 'text-muted' },
+  none: { name: 'i-lucide-message-square', color: 'text-muted' },
 }
 </script>
 
