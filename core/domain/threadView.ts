@@ -1,5 +1,5 @@
 import { deriveState, OVERRIDE_REASON, threadMessages, type DerivedState, type StateOverride, type StatePolicy } from './threadState'
-import { isDirectlyRequested } from './roles'
+import { directRequest, type DirectRequest } from './roles'
 import type { ConvEvent, PullRequest, PullSnapshot, ThreadRecord, Viewer } from './types'
 
 /** What only this machine knows. Keyed by thread key. */
@@ -37,8 +37,8 @@ export interface ThreadView extends DerivedState {
   firstUnread: ConvEvent | null
   /** A manual state is currently in effect. */
   overridden: boolean
-  /** Who asked for the viewer's review, on a review request where that's known. */
-  requestedBy?: string
+  /** The viewer's open review request, on the main thread, where reviews are written. */
+  reviewRequest?: DirectRequest
   /** The viewer replied in their review, which isn't submitted, so nobody has seen it yet. */
   inReview?: boolean
 }
@@ -50,13 +50,23 @@ export interface DeriveInput {
   policy?: StatePolicy
 }
 
+/** Anything older than adding the repo starts as read, or a big repo would arrive with thousands of unread threads. */
+const seenThrough = (thread: ThreadRecord, pr: PullRequest, local: LocalState): string | undefined =>
+  local.readThrough[thread.key] ?? local.repoAddedAt[pr.repo]
+
 function firstUnreadOf(thread: ThreadRecord, pr: PullRequest, messages: ConvEvent[], viewer: Viewer, local: LocalState): ConvEvent | null {
   if (local.readThrough[thread.key] === MARKED_UNREAD) return null
-  // Anything older than adding the repo starts as read, or a big repo would
-  // arrive with thousands of unread threads.
-  const seen = local.readThrough[thread.key] ?? local.repoAddedAt[pr.repo]
+  const seen = seenThrough(thread, pr, local)
   return messages.find(m =>
     m.actor?.login.toLowerCase() !== viewer.login.toLowerCase() && (seen === undefined || m.at > seen)) ?? null
+}
+
+/** The newest thing on a thread: its last message, or being asked to review after it. */
+export function latestActivityAt(view: Pick<ThreadView, 'lastMessage' | 'reviewRequest'>): string | null {
+  const messageAt = view.lastMessage?.at ?? null
+  const requestAt = view.reviewRequest?.at ?? null
+  if (messageAt === null || (requestAt !== null && requestAt > messageAt)) return requestAt
+  return messageAt
 }
 
 /**
@@ -69,40 +79,23 @@ export function messageToOpenAt(view: ThreadView): string | null {
   return target && target.id !== view.messages[0]?.id ? target.id : null
 }
 
-function reviewRequestView(s: PullSnapshot, viewer: Viewer, local: LocalState): ThreadView {
-  const key = `${s.pr.key}:review_request`
-  const override = local.overrides[key]
-  const thread: ThreadRecord = {
-    key,
-    prKey: s.pr.key,
-    kind: 'review_request',
-    remoteId: null,
+/**
+ * The main thread of a PR whose details haven't arrived, with the key the real one
+ * will have. A review request is known from the PR list alone, and needs somewhere to show.
+ */
+function mainThreadBeforeDetails(pr: PullRequest): ThreadRecord {
+  return {
+    key: `${pr.key}:main`,
+    prKey: pr.key,
+    kind: 'main',
+    remoteId: pr.nodeId,
     isResolved: false,
     isOutdated: false,
     path: null,
     lineRange: null,
     diffHunk: null,
     can: { reply: false, resolve: false, unresolve: false },
-    url: s.pr.url,
-  }
-  return {
-    thread,
-    pr: s.pr,
-    messages: [],
-    lastMessage: null,
-    review: null,
-    unread: !local.readThrough[key],
-    firstUnread: null,
-    overridden: Boolean(override),
-    requestedBy: s.reviewRequestedBy?.[viewer.login.toLowerCase()],
-    ...(override
-      ? { state: override.state, reason: OVERRIDE_REASON, awaitingSince: null }
-      : {
-          state: 'needs_you',
-          reason: 'Your review was requested.',
-          // Until the details arrive, the PR's own age is the best guess.
-          awaitingSince: s.reviewRequestedAt?.[viewer.login.toLowerCase()] ?? s.pr.createdAt,
-        }),
+    url: pr.url,
   }
 }
 
@@ -143,21 +136,26 @@ export function deriveThreadViews({ snapshots, viewer, local, policy }: DeriveIn
   const views: ThreadView[] = []
   for (const s of snapshots) {
     if (s.pr.status !== 'open') continue
-    if (isDirectlyRequested(s, viewer)) views.push(reviewRequestView(s, viewer, local))
+    const request = directRequest(s, viewer)
     const description = s.events.find(e => e.kind === 'description')
     if (description) views.push(descriptionView(s, description))
-    for (const thread of s.threads) {
+    const threads = request && !s.threads.some(t => t.kind === 'main') ? [mainThreadBeforeDetails(s.pr), ...s.threads] : s.threads
+    for (const thread of threads) {
       const messages = threadMessages(s, thread, policy)
       const derived = deriveState(s, thread, {
         viewer,
         override: local.overrides[thread.key],
         sentReplyAt: local.sentReplies[thread.key],
+        reviewRequest: request,
         policy,
       })
       // An override only counts while it's what decided the state.
       const override = local.overrides[thread.key]
       const overridden = Boolean(override) && (derived.reason === OVERRIDE_REASON)
       const firstUnread = firstUnreadOf(thread, s.pr, messages, viewer, local)
+      const reviewRequest = thread.kind === 'main' ? request ?? undefined : undefined
+      const seen = seenThrough(thread, s.pr, local)
+      const unreadRequest = reviewRequest !== undefined && (seen === undefined || reviewRequest.at > seen)
       views.push({
         thread,
         pr: s.pr,
@@ -166,10 +164,11 @@ export function deriveThreadViews({ snapshots, viewer, local, policy }: DeriveIn
         review: thread.kind === 'review_summary'
           ? s.events.find(e => e.kind === 'review' && e.threadKey === thread.key) ?? null
           : null,
-        unread: local.readThrough[thread.key] === MARKED_UNREAD || firstUnread !== null,
+        unread: local.readThrough[thread.key] === MARKED_UNREAD || firstUnread !== null || unreadRequest,
         firstUnread,
         overridden,
         inReview: s.pendingReview?.comments.some(c => c.threadKey === thread.key) ?? false,
+        reviewRequest,
         ...derived,
       })
     }

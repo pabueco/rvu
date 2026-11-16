@@ -11,7 +11,7 @@ import { filterByRole, matchesRole, roleCounts, type RoleCounts, type RoleFilter
 import { prGroupHeader, type PrGroupHeader } from '@core/views/threadCard'
 import { DEFAULT_POLICY, hasGraphiteComment, type StatePolicy } from '@core/domain/threadState'
 import { compileRule, linkSourceEvents, linkSources, resolvePrLinks, type LinkRule, type PrLinkGroup } from '@core/domain/commentLinks'
-import { deriveThreadViews, emptyLocalState, MARKED_UNREAD, messageToOpenAt, type LocalState, type ThreadView } from '@core/domain/threadView'
+import { deriveThreadViews, emptyLocalState, latestActivityAt, MARKED_UNREAD, messageToOpenAt, type LocalState, type ThreadView } from '@core/domain/threadView'
 import type { LocalBranch, PullRequest, PullSnapshot, Viewer } from '@core/domain/types'
 import { SyncEngine } from '@core/sync/engine'
 import { HostError, type RateBudget } from '@core/sync/interfaces'
@@ -661,7 +661,7 @@ async function setReadThrough(threadKey: string, readThrough: string) {
 
 // The host's clock, not ours, so a skewed clock can't hide a new message.
 const markRead = (view: ThreadView) =>
-  setReadThrough(view.thread.key, view.lastMessage?.at ?? new Date().toISOString())
+  setReadThrough(view.thread.key, latestActivityAt(view) ?? new Date().toISOString())
 
 const markUnread = (view: ThreadView) => setReadThrough(view.thread.key, MARKED_UNREAD)
 
@@ -707,7 +707,7 @@ async function markDone(view: ThreadView) {
   if (view.thread.isResolved || view.thread.kind === 'description') return
   const override = {
     state: 'done' as const,
-    at: overrideTime(new Date().toISOString(), view.lastMessage?.at),
+    at: overrideTime(new Date().toISOString(), latestActivityAt(view)),
   }
   local.value = { ...local.value, overrides: { ...local.value.overrides, [view.thread.key]: override } }
   await store.setOverride(view.thread.key, override)

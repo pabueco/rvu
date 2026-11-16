@@ -22,6 +22,25 @@ export function isDirectlyRequested(s: Pick<PullSnapshot, 'pr' | 'events' | 'rev
   return openReviewRequests(s).some(r => r.kind === 'user' && same(r.login, viewer.login))
 }
 
+export interface DirectRequest {
+  at: string
+  by: string | null
+  /** The viewer reviewed before, so this asks them to look again. */
+  again: boolean
+}
+
+/** The viewer's open review request, if they were asked directly. */
+export function directRequest(s: Pick<PullSnapshot, 'pr' | 'events' | 'reviewRequestedAt' | 'reviewRequestedBy'>, viewer: Viewer): DirectRequest | null {
+  if (!isDirectlyRequested(s, viewer)) return null
+  const key = viewer.login.toLowerCase()
+  return {
+    // Until the details arrive, the PR's own age is the best guess.
+    at: s.reviewRequestedAt?.[key] ?? s.pr.createdAt,
+    by: s.reviewRequestedBy?.[key] ?? null,
+    again: s.events.some(e => e.kind === 'review' && same(e.actor?.login, viewer.login)),
+  }
+}
+
 export function isRequestedViaTeam(s: Pick<PullSnapshot, 'pr'>, viewer: Viewer): boolean {
   return s.pr.reviewRequests.some(r =>
     r.kind === 'team' && viewer.teams.some(t => same(t, r.slug)))

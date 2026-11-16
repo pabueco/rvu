@@ -1,6 +1,6 @@
 import { mentionsLogin } from './mentions'
 import { previewOf } from './preview'
-import type { ThreadView } from './threadView'
+import { latestActivityAt, type ThreadView } from './threadView'
 
 export type ActivityKind =
   | 'review_requested'
@@ -53,7 +53,7 @@ export function threadActivity(view: ThreadView, viewerLogin: string): ThreadAct
   }
   // A bot's review isn't a message, but it's still what the card is about.
   const shown = lastMessage ?? review
-  const at = shown?.at ?? view.awaitingSince ?? null
+  const at = latestActivityAt(view) ?? review?.at ?? view.awaitingSince ?? null
   const file = fileOf(view)
   const place = file ?? (view.thread.kind === 'main' ? 'Main thread' : null)
   const describe = (kind: ActivityKind, summary: string, preview = previewOf(shown?.body)): ThreadActivity => ({
@@ -64,8 +64,12 @@ export function threadActivity(view: ThreadView, viewerLogin: string): ThreadAct
     at,
   })
 
-  if (view.thread.kind === 'review_request') {
-    return describe('review_requested', view.requestedBy ? `${view.requestedBy} requested your review` : 'Your review was requested', '')
+  const request = view.reviewRequest
+  if (request && view.state === 'needs_you') {
+    const asked = request.again ? 'asked for your review again' : 'requested your review'
+    // The description is shown above, so only something said since is worth a preview.
+    const preview = lastMessage?.kind === 'description' ? '' : previewOf(lastMessage?.body)
+    return describe('review_requested', request.by ? `${request.by} ${asked}` : 'Your review was requested', preview)
   }
 
   if (view.thread.kind === 'review_summary' && review) {

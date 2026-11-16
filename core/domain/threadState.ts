@@ -1,4 +1,5 @@
 import { mentionsLogin } from './mentions'
+import type { DirectRequest } from './roles'
 import type { ConvEvent, PullSnapshot, ThreadRecord, Viewer } from './types'
 
 export type ThreadState = 'needs_you' | 'waiting' | 'addressed' | 'done' | 'resolved' | 'quiet'
@@ -55,6 +56,8 @@ export interface StateContext {
   override?: StateOverride | null
   /** A reply this app posted for the thread, where GitHub can't link them. */
   sentReplyAt?: string | null
+  /** The viewer's open review request. Reviews are written in the main thread, so it's that thread's turn. */
+  reviewRequest?: Pick<DirectRequest, 'at' | 'by'> | null
   policy?: StatePolicy
 }
 
@@ -120,16 +123,19 @@ export function latestPushTime(s: Pick<PullSnapshot, 'events'>): string | null {
 export function deriveState(s: PullSnapshot, thread: ThreadRecord, ctx: StateContext): DerivedState {
   const { viewer, override, sentReplyAt, policy } = ctx
   const isViewer = (e: ConvEvent) => sameLogin(e.actor?.login, viewer.login)
+  const reviewRequest = thread.kind === 'main' ? ctx.reviewRequest ?? null : null
 
   const messages = threadMessages(s, thread, policy)
   // A PR description isn't the author taking a turn in the conversation.
   const spoken = messages.filter(m => m.kind !== 'description' || !isViewer(m))
   const latest = spoken.at(-1) ?? null
   const latestAt = latest?.at ?? null
+  // Being asked to review again is news too, so it brings back a thread marked done.
+  const activityAt = latestOf(reviewRequest ? [reviewRequest.at] : [], latestAt)
 
   // Done only speaks for this machine, so it gives way to GitHub actually resolving.
   const yieldsToGitHub = override?.state === 'done' && thread.isResolved
-  if (override && !yieldsToGitHub && (latestAt === null || latestAt <= override.at)) {
+  if (override && !yieldsToGitHub && (activityAt === null || activityAt <= override.at)) {
     return {
       state: override.state,
       reason: OVERRIDE_REASON,
@@ -162,17 +168,31 @@ export function deriveState(s: PullSnapshot, thread: ThreadRecord, ctx: StateCon
         }
       }
     }
+    if (isViewer(latest)) {
+      // GitHub has no replies to a review, so what follows the viewer's own review is
+      // their next review, or the author asking for one.
+      if (s.events.some(e => e.kind === 'review' && isViewer(e) && e.at > latest.at)) {
+        return { state: 'quiet', reason: 'You reviewed again after this, which takes over from it.', awaitingSince: null }
+      }
+      const viewerKey = viewer.login.toLowerCase()
+      const askedAgainAt = s.reviewRequestedAt?.[viewerKey]
+      if (askedAgainAt && askedAgainAt > latest.at) {
+        const by = s.reviewRequestedBy?.[viewerKey]
+        return { state: 'addressed', reason: `@${by ?? 'someone'} asked for your review again.`, awaitingSince: null }
+      }
+    }
   }
 
   const isAuthor = sameLogin(s.pr.author?.login, viewer.login)
   const participated = messages.some(m => isViewer(m) && m.kind !== 'description')
   const mentioned = messages.some(m => mentionsLogin(m.body, viewer.login))
-  if (!isAuthor && !participated && !mentioned && !sentReplyAt) {
+  if (!isAuthor && !participated && !mentioned && !sentReplyAt && !reviewRequest) {
     return { state: 'quiet', reason: 'You aren’t the author, a participant or mentioned here.', awaitingSince: null }
   }
 
   // A review summary has no reply on GitHub, and the main conversation has no
-  // link to reviews, so these count as the viewer's turn in those threads.
+  // link to reviews, so these count as the viewer's turn in those threads. So does
+  // the author asking the reviewer to look again.
   const mainKey = `${s.pr.key}:main`
   const mainThread = s.threads.find(t => t.key === mainKey)
   const answersElsewhere = thread.kind === 'code'
@@ -187,12 +207,26 @@ export function deriveState(s: PullSnapshot, thread: ThreadRecord, ctx: StateCon
             && isMessage(e, mainThread ?? thread, policy)
         })
         .map(e => e.at)
+  const reviewer = thread.kind === 'review_summary' ? latest?.actor?.login.toLowerCase() : undefined
+  const askedReviewerAgainAt = reviewer && sameLogin(s.reviewRequestedBy?.[reviewer], viewer.login)
+    ? s.reviewRequestedAt?.[reviewer] ?? null
+    : null
+  if (askedReviewerAgainAt) answersElsewhere.push(askedReviewerAgainAt)
   const lastMineAt = latestOf([...spoken.filter(isViewer).map(m => m.at), ...answersElsewhere], sentReplyAt ?? null)
   const others = spoken.filter(m => !isViewer(m))
   // Only messages since the viewer's last one are waiting on an answer.
   const unanswered = others.filter(m => lastMineAt === null || m.at > lastMineAt)
   const firstUnanswered = unanswered[0] ?? null
   const lastOther = others.at(-1) ?? null
+
+  // Open until the viewer reviews, whoever wrote last.
+  if (reviewRequest) {
+    return {
+      state: 'needs_you',
+      reason: reviewRequest.by ? `@${reviewRequest.by} requested your review.` : 'Your review was requested.',
+      awaitingSince: firstUnanswered && firstUnanswered.at < reviewRequest.at ? firstUnanswered.at : reviewRequest.at,
+    }
+  }
 
   if (thread.isOutdated) {
     const pushedAt = latestPushTime(s)
@@ -239,7 +273,9 @@ export function deriveState(s: PullSnapshot, thread: ThreadRecord, ctx: StateCon
   if (lastMineAt !== null && (spoken.length > 0 || sentReplyAt)) {
     return {
       state: 'waiting',
-      reason: latest && isViewer(latest) ? 'You wrote last.' : 'You replied after this.',
+      reason: latest && isViewer(latest)
+        ? 'You wrote last.'
+        : lastMineAt === askedReviewerAgainAt ? 'You asked for their review again.' : 'You replied after this.',
       awaitingSince: null,
     }
   }

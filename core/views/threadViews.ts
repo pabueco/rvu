@@ -1,5 +1,5 @@
 import { STATE_LABELS, STATE_ORDER, type ThreadState } from '../domain/threadState'
-import type { ThreadView } from '../domain/threadView'
+import { latestActivityAt, type ThreadView } from '../domain/threadView'
 
 export interface ViewGroup {
   key: string
@@ -29,7 +29,7 @@ export function runView(view: ViewDefinition, threads: ThreadView[]): ViewGroup[
 }
 
 /** The time a thread's card shows, so lists read in the order they look. */
-const lastActivity = (t: ThreadView) => t.lastMessage?.at ?? t.review?.at ?? t.awaitingSince ?? t.pr.updatedAt
+const lastActivity = (t: ThreadView) => latestActivityAt(t) ?? t.review?.at ?? t.awaitingSince ?? t.pr.updatedAt
 export const newestFirst = (a: ThreadView, b: ThreadView) => lastActivity(b).localeCompare(lastActivity(a))
 
 export const inboxView: ViewDefinition = {

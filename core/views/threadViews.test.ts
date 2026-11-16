@@ -104,10 +104,13 @@ describe('deriveThreadViews', () => {
     expect(derive([snap(pr(1, { status: 'closed' }), [t], [message(t, 't1')])])).toEqual([])
   })
 
-  it('adds a review request pseudo-thread for direct requests only', () => {
+  it('puts a direct review request on the main thread, before the details arrive too', () => {
     const others = { author: { login: 'anna', kind: 'user' as const } }
     const direct = derive([snap(pr(1, { ...others, reviewRequests: [{ kind: 'user', login: 'me' }] }), [])])
-    expect(direct.map(v => [v.thread.kind, v.state])).toEqual([['review_request', 'needs_you']])
+    expect(direct.map(v => [v.thread.key, v.state])).toEqual([['o/r#1:main', 'needs_you']])
+
+    const loaded = derive([snap(pr(1, { ...others, reviewRequests: [{ kind: 'user', login: 'me' }] }), [main('o/r#1')])])
+    expect(loaded.map(v => [v.thread.key, v.state, v.reviewRequest?.at])).toEqual([['o/r#1:main', 'needs_you', 't0']])
 
     const team = derive([snap(pr(1, { ...others, reviewRequests: [{ kind: 'team', slug: 'o/core' }] }), [])])
     expect(team).toEqual([])
@@ -115,7 +118,7 @@ describe('deriveThreadViews', () => {
 
   it('clears a review request marked done', () => {
     const local = emptyLocalState()
-    local.overrides['o/r#1:review_request'] = { state: 'done', at: 't1' }
+    local.overrides['o/r#1:main'] = { state: 'done', at: 't1' }
     const [view] = derive([snap(pr(1, { reviewRequests: [{ kind: 'user', login: 'me' }] }), [])], local)
     expect(view!.state).toBe('done')
   })
@@ -198,12 +201,20 @@ describe('deriveThreadViews', () => {
 
       it('works on a review request', () => {
         const requested = snap(pr(1, { author: { login: 'anna', kind: 'user' }, reviewRequests: [{ kind: 'user', login: 'me' }] }), [])
-        const key = 'o/r#1:review_request'
+        const key = 'o/r#1:main'
         const local = emptyLocalState()
-        local.readThrough[key] = 'read'
+        local.readThrough[key] = 't1'
         expect(derive([requested], local)[0]!.unread).toBe(false)
         local.readThrough[key] = MARKED_UNREAD
         expect(derive([requested], local)[0]!.unread).toBe(true)
+      })
+
+      it('comes back when the viewer is asked to review again', () => {
+        const requested = snap(pr(1, { author: { login: 'anna', kind: 'user' }, reviewRequests: [{ kind: 'user', login: 'me' }] }), [])
+        const local = emptyLocalState()
+        local.readThrough['o/r#1:main'] = 't5'
+        expect(derive([{ ...requested, reviewRequestedAt: { me: 't3' } }], local)[0]!.unread).toBe(false)
+        expect(derive([{ ...requested, reviewRequestedAt: { me: 't7' } }], local)[0]!.unread).toBe(true)
       })
     })
   })
@@ -240,7 +251,7 @@ describe('views', () => {
     const t = thread('o/r#3', 't')
     const request = snap(pr(4, { author: { login: 'anna', kind: 'user' }, createdAt: 't5', reviewRequests: [{ kind: 'user', login: 'me' }] }), [])
     const [group] = runView(inboxView, derive([snap(pr(3), [t], [message(t, 't1')]), request]))
-    expect(group!.threads.map(v => v.thread.kind)).toEqual(['review_request', 'code'])
+    expect(group!.threads.map(v => v.thread.kind)).toEqual(['main', 'code'])
   })
 
   it('waiting is newest first too', () => {
@@ -480,7 +491,7 @@ describe('review requests', () => {
   it('say who asked, by the viewer\'s lowercase login', () => {
     const view = (extra: Partial<PullSnapshot>) =>
       deriveThreadViews({ snapshots: [requested(extra)], viewer: { login: 'ME', teams: [] }, local: emptyLocalState() })[0]!
-    expect(view({ reviewRequestedBy: { me: 'evan', other: 'lucy' } }).requestedBy).toBe('evan')
-    expect(view({}).requestedBy).toBeUndefined()
+    expect(view({ reviewRequestedBy: { me: 'evan', other: 'lucy' } }).reviewRequest?.by).toBe('evan')
+    expect(view({}).reviewRequest?.by).toBeNull()
   })
 })

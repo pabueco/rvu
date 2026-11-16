@@ -31,7 +31,7 @@ const snapshot = computed(() =>
 const timeline = computed(() => {
   const view = selectedThread.value
   if (!view || !snapshot.value) return []
-  if (view.thread.kind === 'review_request' || view.thread.kind === 'description') {
+  if (view.thread.kind === 'description') {
     const main = snapshot.value.threads.find(t => t.kind === 'main')
     return main ? buildThreadTimeline(snapshot.value, main, policy.value).filter(i => i.kind === 'message' && i.event.kind === 'description') : []
   }
@@ -43,7 +43,6 @@ const location = computed(() => {
   if (!thread) return ''
   if (thread.kind === 'main') return 'Main conversation'
   if (thread.kind === 'review_summary') return 'Review'
-  if (thread.kind === 'review_request') return 'Review requested'
   if (thread.kind === 'description') return 'Description'
   const range = thread.lineRange
   if (!range?.end) return thread.path ?? ''

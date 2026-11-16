@@ -50,7 +50,11 @@ describe('threadCard', () => {
   })
 
   it('gives a review request its size, in place of a preview', () => {
-    const card = threadCard(view('x', { lastMessage: null, thread: { key: 'A', kind: 'review_request', isOutdated: false } }), 'me', parse)
+    const card = threadCard(view('x', {
+      lastMessage: null,
+      thread: { key: 'A', kind: 'main', isOutdated: false },
+      reviewRequest: { at: 't1', by: 'anna', again: false },
+    }), 'me', parse)
     expect(card.kind).toBe('review_requested')
     expect(card.reviewStats).toEqual({ additions: 1, deletions: 2, changedFiles: 3 })
   })

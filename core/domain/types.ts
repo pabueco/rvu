@@ -106,8 +106,8 @@ export interface PullRequest {
   signals: PrSignals | null
 }
 
-/** `review_request` and `description` aren't conversations on the host, only views of the PR. */
-export type ThreadKind = 'main' | 'code' | 'review_summary' | 'review_request' | 'description'
+/** `description` isn't a conversation on the host, only a view of the PR. */
+export type ThreadKind = 'main' | 'code' | 'review_summary' | 'description'
 
 export interface ThreadRecord {
   /** "owner/name#123:main", "...:t:<id>" or "...:r:<id>" */
@@ -234,7 +234,7 @@ export const canToggleResolved = (t: Pick<ThreadRecord, 'can'>) => t.can.resolve
 export const canResolve = (t: Pick<ThreadRecord, 'can' | 'isResolved' | 'remoteId'>) =>
   t.can.resolve && !t.isResolved && t.remoteId !== null
 
-export const canReplyIn = (t: Pick<ThreadRecord, 'can' | 'kind'>) => t.can.reply && t.kind !== 'review_request' && t.kind !== 'description'
+export const canReplyIn = (t: Pick<ThreadRecord, 'can' | 'kind'>) => t.can.reply && t.kind !== 'description'
 
 export const repoOfPrKey = (prKey: string) => prKey.slice(0, prKey.lastIndexOf('#'))
 export const makePrKey = (repo: string, number: number) => `${repo}#${number}`

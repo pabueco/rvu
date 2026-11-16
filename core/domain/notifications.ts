@@ -1,8 +1,9 @@
 import type { ThreadView } from './threadView'
 
-/** What a notification was about. A new message means a new notification. */
+/** What a notification was about. A new message, or being asked to review again, means a new notification. */
 export function notificationFingerprint(view: ThreadView): string {
-  return view.lastMessage?.id ?? view.thread.kind
+  const fingerprint = view.lastMessage?.id ?? view.thread.kind
+  return view.reviewRequest ? `${fingerprint}@${view.reviewRequest.at}` : fingerprint
 }
 
 export interface InboxDiff {
@@ -51,7 +52,7 @@ const MAX_SEPARATE = 3
 function describe(view: ThreadView): NotificationContent {
   const { thread, pr, lastMessage } = view
   const target = { kind: 'thread', threadKey: thread.key } as const
-  if (thread.kind === 'review_request') {
+  if (view.reviewRequest) {
     return { title: `Review requested: #${pr.number}`, body: pr.title, target }
   }
   const where = thread.kind === 'code'

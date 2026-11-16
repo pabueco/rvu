@@ -42,9 +42,9 @@ Nearly everything is TypeScript. Rust is a thin capability layer: it resolves `g
 PullSnapshot  = { pr: PullRequest; threads: ThreadRecord[]; events: ConvEvent[] }  // host-agnostic
 ConvEvent     = { id, kind: 'description'|'comment'|'review'|'push'|'force_push', prKey, threadKey?, at, atApprox?,
                   actor: {login, kind:'user'|'bot'}, body?, bodyHtml?, url?, commit?, reviewState?, minimized? }
-ThreadRecord  = { key, prKey, kind: 'main'|'code'|'review_summary'|'review_request', remoteId?, isResolved,
+ThreadRecord  = { key, prKey, kind: 'main'|'code'|'review_summary'|'description', remoteId?, isResolved,
                   isOutdated, path?, lineRange?, diffHunk?, can: {reply, resolve, unresolve}, url }
-ThreadView    = { thread, pr, state, reason, awaitingSince, messages, lastMessage, review, unread, overridden }  // derived, never stored
+ThreadView    = { thread, pr, state, reason, awaitingSince, messages, lastMessage, review, unread, overridden, reviewRequest? }  // derived, never stored
 Draft         = { threadKey, prKey, body, mode: 'manual'|'after_push', resolveOnSend,
                   status: 'held'|'queued'|'sending'|'failed',
                   queuedAtHead?, queuedAtStats?, sendingAt?, postedAt?, error?, createdAt, updatedAt }
@@ -75,6 +75,8 @@ What counts as a message was tuned against a real repo, and all of it is checked
 - **Someone else's approval with text** is Needs you on the viewer's PR, as the spec's rule says. Once answered it goes Quiet, not Waiting, because an approval is the reviewer's last word. This is the likeliest rule to tune.
 - **An approval without text** is Quiet, because there's nothing to answer. It still gets a thread, so it shows up in the PR.
 - **A dismissed review** is Quiet, whoever wrote it.
+- **A direct review request is the main thread's turn**, since reviews are written there. While it's open, the main thread is Needs you, whoever wrote last, and the request counts as news: it marks the thread unread, notifies, and brings back one marked done. Before a PR's details arrive, the main thread stands in with the key the real one will have.
+- **Asking for a review again answers that reviewer's review.** After the viewer's own review, the author asking again makes it **Addressed?**, and the viewer's next review makes it Quiet, since that one takes over. On the viewer's PR, asking a reviewer again counts as the viewer's turn in that reviewer's review, so it goes to Waiting.
 - **A later approval settles an earlier review from the same person**, which goes Quiet. Their standing verdict decides, so asking for changes afterwards, or the approval being dismissed, brings it back. The cost is that an unanswered question in the earlier review stops asking for attention, though it stays visible in the PR. Code threads aren't affected.
 
 `tests/e2e/audit.e2e.ts` dumps what a copy of the database derives, for checking against GitHub by hand.
@@ -192,13 +194,13 @@ Prompts are derived. `pendingAfterPush` compares each queued draft's saved head 
 - **Bots:** bot review threads count as messages. Bot main-thread comments and bot review summaries don't. One setting lists extra ignored logins, and another lists bots to treat as people, such as review bots.
 - **Drafts** autosave as you type, which covers "Save draft".
 - **Restacks:** any head change prompts. If additions, deletions and changed-file counts are all unchanged, the prompt says "looks like a restack" and auto-send holds.
-- **Team review requests** place a PR in Reviewing but don't create an inbox item. Direct requests do. Mentions match `@login` only.
+- **Team review requests** place a PR in Reviewing but don't create an inbox item. Direct requests put the main thread there. Mentions match `@login` only.
 - **Spec's open questions:** polling only, no checkout watching. Resolve is offered when `viewerCanResolve` is true. No virtualization unless measured to be needed.
 - **Window close** hides the window and the app keeps running, runs included. Clicking the dock icon brings it back, and `Cmd+Q` quits.
 - **Quitting** goes through `request_quit`, which quits at once with no runs going, and otherwise shows the window and asks. Its Quit calls `app_quit`, which stops every run first. The standard app-menu Quit terminates the app directly, and tao gives no way to stop that, so the app menu has its own Quit instead. The menu bar's Quit goes the same way.
 - **Menu bar panel:** a second webview that only displays. The main webview keeps running while hidden and owns all state, so it sends the panel plain items by event, and the panel sends actions back. The panel draws them with the app's own components (`ThreadCardButton`, `GroupTree`, `GroupToggle`), which take plain props for this reason. A second engine would mean duplicate polling and two copies of state, and the panel never sees message bodies. It's an `NSPanel` through `tauri-nspanel`, because activating the app would bring the main window forward each time, and a normal window can't appear over a full-screen app. The icon only appears once the main webview asks for it, so the setup and sign-in screens have none.
 - **First sync:** older messages start as read and don't notify.
-- **List order:** the Inbox, Waiting, Drafts and a PR's sections are newest first, by the time shown on the card. A review request's time is when the PR opened, since requests aren't fetched with a time.
+- **List order:** the Inbox, Waiting, Drafts and a PR's sections are newest first, by the time shown on the card. A review request's time is when it was asked, or when the PR opened until the details arrive.
 - **`gt`:** adds a "Local, no open PR" list, read from `gt state`. Its JSON isn't documented, so it's read behind a validator and fails soft. **`gt` initializes any repo it runs in, writing into `.git`, even with `--no-interactive`**, so the app only runs it where `.graphite_repo_config` already exists. It runs at most every 5 minutes, and not at all without a checkout path. No "submit stack" in the MVP, because `gt submit` has no machine-readable output.
 - **Local branch details** come from `git`, counted from the commit `gt state` says a branch sits on. That commit stays put when the parent is amended, unlike the parent's branch, so a stacked branch only counts its own changes. Git doesn't record when a branch was created, so "created" is the author date of its first commit, which restacks keep. Reflogs are exact but expire, and then they're silently wrong. "Updated" is the newest commit's committer date, because amending keeps the author date, so a restack counts as an update.
 - **Notifications** are a diff of derived state against a `notified` table of what was last announced. A repo's first sync records without notifying, and more than three at once become one summary.

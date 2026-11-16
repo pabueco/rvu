@@ -26,18 +26,34 @@ const activity = (v: ThreadView) => threadActivity(v, 'me')
 
 describe('threadActivity', () => {
   describe('review requests', () => {
-    it('says who asked, and doesn\'t repeat the title as a preview', () => {
-      expect(activity(view('review_request', [], { requestedBy: 'evan', awaitingSince: 't5' }))).toEqual({
+    const request = (extra: Partial<ThreadView['reviewRequest']> = {}) => ({ at: 't5', by: 'evan', again: false, ...extra })
+    const description = message('anna', 'What this does', { kind: 'description', at: 't0' })
+
+    it('says who asked on the main thread, without repeating the description', () => {
+      expect(activity(view('main', [description], { reviewRequest: request() }))).toEqual({
         kind: 'review_requested',
         text: 'evan requested your review',
-        compactText: 'evan requested your review',
+        compactText: 'Main thread · evan requested your review',
         preview: '',
         at: 't5',
       })
     })
 
+    it('says when it\'s a second look, previewing what was said since', () => {
+      const reply = message('evan', 'Addressed everything', { at: 't4' })
+      expect(activity(view('main', [description, reply], { reviewRequest: request({ again: true }) }))).toMatchObject({
+        text: 'evan asked for your review again',
+        preview: 'Addressed everything',
+        at: 't5',
+      })
+    })
+
     it('makes no claim about who asked when that isn\'t known', () => {
-      expect(activity(view('review_request')).text).toBe('Your review was requested')
+      expect(activity(view('main', [], { reviewRequest: request({ by: null }) })).text).toBe('Your review was requested')
+    })
+
+    it('describes the thread as usual once it\'s no longer the viewer\'s turn', () => {
+      expect(activity(view('main', [message('anna')], { state: 'done', reviewRequest: request() })).kind).toBe('comment')
     })
   })
 
@@ -142,10 +158,9 @@ describe('threadActivity', () => {
       expect(activity(thread).compactText).toBe('icons.ts · evan commented')
     })
 
-    it('has no place for reviews and review requests, which aren\'t anywhere', () => {
+    it('has no place for reviews, which aren\'t anywhere', () => {
       const event = message('evan', '', { kind: 'review', reviewState: 'APPROVED' })
       expect(activity(view('review_summary', [event], { review: event })).compactText).toBe('evan approved')
-      expect(activity(view('review_request')).compactText).toBe('Your review was requested')
     })
 
     it('says the code changed, in both forms', () => {

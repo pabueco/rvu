@@ -67,18 +67,18 @@ A thread is any conversation the user can act on:
 - each review thread on code, with its diff hunk
 - each review that has text, plus each approval, request for changes or dismissal without text. A comment review with no text only wraps its inline comments, which are review threads of their own.
 
-A PR with a pending review request for the user also appears in the inbox as a pseudo-thread ("Review requested").
+A pending review request for the user makes the PR's main thread Needs you, as reviews are written there. Its card says who asked, or that they asked again, and how big the review is.
 
 ### Thread states
 
 | State | Meaning | Derived when |
 | --- | --- | --- |
-| Needs you | It's the user's turn | Someone else wrote after the user's last message, and the user is the PR author, a participant, or mentioned |
+| Needs you | It's the user's turn | Someone else wrote after the user's last message, and the user is the PR author, a participant, or mentioned. Also the main thread while the user's review is requested |
 | Waiting | The other side's turn | The user wrote the last message, or the user's draft for it was sent |
-| Addressed? | Probably fixed, not confirmed | The thread is outdated (code under it changed) and not resolved |
+| Addressed? | Probably fixed, not confirmed | The thread is outdated (code under it changed) and not resolved, or the author asked the user to review again after the user's review |
 | Done | Finished for the user, still open on GitHub | The user marked it done, and no newer message has arrived |
 | Resolved | Settled for everyone | GitHub marks it resolved |
-| Quiet | No action expected | The user is neither author, participant nor mentioned, or a review has nothing left to answer: its reviewer approved later, it was dismissed, or it's an approval without text or one already answered |
+| Quiet | No action expected | The user is neither author, participant nor mentioned, or a review has nothing left to answer: its reviewer approved or the user reviewed again later, it was dismissed, or it's an approval without text or one already answered |
 
 The user can mark a thread done without resolving it on GitHub. This is stored locally and cleared when a new message arrives. If GitHub resolves the thread, it shows as Resolved, and goes back to Done if it's unresolved with no newer message.
 
@@ -151,7 +151,7 @@ Light and dark themes follow the system setting.
 
 ### Inbox and smart folders
 
-- **Inbox:** every thread in state Needs you, plus review requests, across all repos, newest first.
+- **Inbox:** every thread in state Needs you, including main threads with a review request, across all repos, newest first.
 - **Waiting:** threads in state Waiting, so the user can see what to nudge.
 - **Drafts:** all unsent drafts grouped by PR, showing their send mode.
 - **Filter:** Inbox and Waiting have All, Mine and Reviewing at the top, with a count on each, going by the PR's role. Threads on PRs that are only Involved or Other show under All. Each folder remembers its choice. The badge, menu bar and sidebar counts and notifications always cover the whole inbox, so a filter can't make it look clear. Opening a thread from a notification or the menu bar, or `n` running out of threads, switches a filter that would hide what's next to All.

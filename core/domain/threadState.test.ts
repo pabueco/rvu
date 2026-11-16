@@ -466,6 +466,90 @@ describe('review summaries, which GitHub has no reply for', () => {
   })
 })
 
+describe('asking for a review again', () => {
+  const review = (actor: Actor, at: string, reviewState: string, threadKey?: string) =>
+    say(actor, at, 'text', { kind: 'review', reviewState, threadKey })
+  const first = thread({ kind: 'review_summary', key: 'first' })
+  const second = thread({ kind: 'review_summary', key: 'second' })
+  const main = thread({ kind: 'main', key: 'o/r#1:main' })
+  const derive = (events: ConvEvent[], t: ThreadRecord, extra: Partial<PullSnapshot> = {}, ctx: Partial<StateContext> = {}) =>
+    deriveState({ ...snap(events), ...extra }, t, { viewer, ...ctx })
+  const askedAgain = (at: string, by = 'anna') => ({ reviewRequestedAt: { me: at }, reviewRequestedBy: { me: by } })
+
+  describe('of the viewer', () => {
+    const changes = review(me, 't1', 'CHANGES_REQUESTED', 'first')
+
+    it('stays waiting on the viewer\'s request for changes until the author does something', () => {
+      expect(derive([changes], first).state).toBe('waiting')
+    })
+
+    it('makes it addressed once they ask again', () => {
+      expect(derive([changes], first, askedAgain('t2'))).toMatchObject({ state: 'addressed', reason: '@anna asked for your review again.' })
+    })
+
+    it('ignores a request from before the review', () => {
+      expect(derive([changes], first, askedAgain('t0')).state).toBe('waiting')
+    })
+
+    it('hands over to a newer request for changes, which waits in turn', () => {
+      const again = review(me, 't3', 'CHANGES_REQUESTED', 'second')
+      expect(derive([changes, again], first, askedAgain('t2')).state).toBe('quiet')
+      expect(derive([changes, again], second, askedAgain('t2')).state).toBe('waiting')
+    })
+
+    it('settles it with an approval', () => {
+      expect(derive([changes, review(me, 't3', 'APPROVED')], first, askedAgain('t2')).state).toBe('quiet')
+    })
+  })
+
+  describe('by the viewer, of a reviewer on their PR', () => {
+    const changes = review(anna, 't1', 'CHANGES_REQUESTED', 'first')
+    const asked = (at: string, by = 'me') => ({ reviewRequestedAt: { anna: at }, reviewRequestedBy: { anna: by } })
+    const ofMine = (events: ConvEvent[], extra: Partial<PullSnapshot>) => deriveState({ ...snap(events, me), ...extra }, first, { viewer })
+
+    it('counts as the viewer\'s answer', () => {
+      expect(ofMine([changes], asked('t2'))).toMatchObject({ state: 'waiting', reason: 'You asked for their review again.' })
+    })
+
+    it('doesn\'t when someone else asked', () => {
+      expect(ofMine([changes], asked('t2', 'ben')).state).toBe('needs_you')
+    })
+
+    it('doesn\'t when the request came before the review', () => {
+      expect(ofMine([changes], asked('t0')).state).toBe('needs_you')
+    })
+  })
+
+  describe('on the main thread, where the viewer reviews', () => {
+    const request = { at: 't5', by: 'anna' }
+
+    it('needs the viewer even when they wrote last', () => {
+      const events = [say(anna, 't1', 'x', { threadKey: main.key }), say(me, 't2', 'x', { threadKey: main.key })]
+      expect(derive(events, main, {}, { reviewRequest: request })).toMatchObject({
+        state: 'needs_you', reason: '@anna requested your review.', awaitingSince: 't5',
+      })
+    })
+
+    it('waits from the earlier of the request and what was said', () => {
+      const events = [say(me, 't1', 'x', { threadKey: main.key }), say(anna, 't3', 'x', { threadKey: main.key })]
+      expect(derive(events, main, {}, { reviewRequest: request }).awaitingSince).toBe('t3')
+    })
+
+    it('needs a viewer who otherwise has no part in the PR', () => {
+      expect(derive([], main, {}, { reviewRequest: { at: 't5', by: null } }).reason).toBe('Your review was requested.')
+    })
+
+    it('brings back a thread marked done before it', () => {
+      expect(derive([], main, {}, { reviewRequest: request, override: { state: 'done', at: 't4' } }).state).toBe('needs_you')
+      expect(derive([], main, {}, { reviewRequest: request, override: { state: 'done', at: 't6' } }).state).toBe('done')
+    })
+
+    it('is only the main thread\'s', () => {
+      expect(derive([say(anna, 't1')], thread(), {}, { reviewRequest: request }).state).toBe('quiet')
+    })
+  })
+})
+
 describe('inbox ordering and reasons', () => {
   const derive = (events: ConvEvent[], t = thread()) =>
     deriveState(snap(events, me), t, { viewer })

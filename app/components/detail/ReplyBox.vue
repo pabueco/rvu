@@ -271,14 +271,6 @@ watch(quoteRequest, (request) => {
           @update:model-value="setResolveOnSend(view, $event === true)"
         />
       </template>
-      <AppTooltip v-if="view.thread.kind === 'review_request' && commands.canReview.value" text="Write your review in the main thread">
-        <UButton
-          label="Review"
-          icon="i-lucide-list-checks"
-          size="sm"
-          @click="commands.startReview()"
-        />
-      </AppTooltip>
       <span class="flex-1" />
       <UButton
         v-if="draft && canReply"

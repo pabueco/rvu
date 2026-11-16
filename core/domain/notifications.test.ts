@@ -52,11 +52,11 @@ describe('diffInbox', () => {
     expect(diffInbox([view('A')], { A: 'm1' }, ready).fresh).toEqual([])
   })
 
-  it('uses a stable fingerprint for a review request', () => {
-    const request = view('R', 'needs_you', null, { thread: { key: 'R', kind: 'review_request' } })
-    expect(notificationFingerprint(request)).toBe('review_request')
-    expect(diffInbox([request], {}, ready).fresh).toHaveLength(1)
-    expect(diffInbox([request], { R: 'review_request' }, ready).fresh).toEqual([])
+  it('notifies again when the viewer is asked to review again', () => {
+    const request = (at: string) => view('M', 'needs_you', 'm1', { thread: { key: 'M', kind: 'main' }, reviewRequest: { at, by: 'anna', again: true } })
+    expect(notificationFingerprint(request('t1'))).toBe('m1@t1')
+    expect(diffInbox([request('t1')], { M: 'm1@t1' }, ready).fresh).toEqual([])
+    expect(diffInbox([request('t2')], { M: 'm1@t1' }, ready).fresh).toHaveLength(1)
   })
 })
 
@@ -70,8 +70,8 @@ describe('notificationsFor', () => {
   })
 
   it('describes a review request', () => {
-    const request = view('R', 'needs_you', null, { thread: { key: 'R', kind: 'review_request' } })
-    expect(notificationsFor([request])[0]).toEqual({ title: 'Review requested: #7', body: 'Add retry', target: { kind: 'thread', threadKey: 'R' } })
+    const request = view('M', 'needs_you', null, { thread: { key: 'M', kind: 'main' }, reviewRequest: { at: 't1', by: 'anna', again: false } })
+    expect(notificationsFor([request])[0]).toEqual({ title: 'Review requested: #7', body: 'Add retry', target: { kind: 'thread', threadKey: 'M' } })
   })
 
   it('describes the main thread', () => {
