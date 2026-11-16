@@ -20,13 +20,10 @@ const parsed = computed(() =>
   currentPr.value ? titleParser.value(currentPr.value.title) : null,
 );
 
-const kicker = computed(() => {
-  const pr = currentPr.value;
-  if (!pr) return "";
-  return [parsed.value?.type, parsed.value?.scope, `#${pr.number}`, pr.repo]
-    .filter(Boolean)
-    .join(" · ");
-});
+/** What the PR is about leads; where it lives follows. */
+const kind = computed(() =>
+  [parsed.value?.type, parsed.value?.scope].filter(Boolean).join(" · "),
+);
 
 const state = computed(() =>
   currentPr.value ? prState(currentPr.value) : null,
@@ -146,110 +143,108 @@ const actionsMenu = computed(() => {
 });
 </script>
 
+
 <template>
   <header
     v-if="currentPr && state"
-    class="px-4 py-2.75 border-b border-default space-y-2"
+    class="px-4 py-2.5 border-b border-default"
     aria-label="Pull request"
   >
-    <div class="flex items-start gap-2">
-      <div class="flex-1 min-w-0">
-        <div
-          class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-dimmed"
-        >
-          <p class="min-w-0 truncate select-text" :title="kicker">
-            {{ kicker }}
-          </p>
-          <span v-if="currentPr.author" class="select-text"
-            >@{{ currentPr.author.login }}</span
-          >
-          <PrStats :stats="currentPr.stats" />
-          <span
-            v-if="updatedAt"
-            :title="new Date(updatedAt).toLocaleString()"
-            >{{ updatedAgo }}</span
-          >
-        </div>
-        <h2
-          class="mt-1.5 text-lg font-semibold leading-snug text-highlighted break-words select-text"
-          :class="{ 'first-letter:uppercase': parsed?.type }"
-        >
-          {{ parsed?.description }}
-        </h2>
-      </div>
-      <ActionsActionMenu :pr="currentPr" />
-      <DetailReviewButton v-if="commands.canReview.value" />
-      <AppTooltip v-if="inFolder" shortcut="goPrView" text="Open in PR view">
-        <UButton
-          icon="i-lucide-git-pull-request"
-          size="xs"
-          variant="soft"
-          color="neutral"
-          label="PR view"
-          class="shrink-0"
-          @click="commands.openPrView"
-        />
-      </AppTooltip>
-      <AppTooltip
-        shortcut="openPr"
-        :text="`Open PR on ${commands.hostName.value}`"
+    <div class="flex items-center gap-3">
+      <!-- One line: what doesn't fit wraps out of sight, last items first. -->
+      <p
+        class="flex h-4 min-w-0 flex-1 flex-wrap overflow-hidden text-xs leading-4 whitespace-nowrap text-muted *:min-w-0 *:truncate *:select-text *:not-first:before:mx-1.5 *:not-first:before:text-dimmed *:not-first:before:content-['·']"
       >
-        <UButton
-          icon="i-lucide-external-link"
-          size="xs"
-          variant="soft"
-          color="neutral"
-          :label="commands.hostName.value"
-          class="shrink-0"
-          @click="commands.openPr"
-        />
-      </AppTooltip>
-      <UDropdownMenu :items="actionsMenu" :content="{ align: 'end' }">
-        <AppTooltip text="More">
+        <span v-if="kind" class="text-toned" :title="kind">{{ kind }}</span>
+        <span>{{ currentPr.repo }} #{{ currentPr.number }}</span>
+        <span v-if="currentPr.author">@{{ currentPr.author.login }}</span>
+        <PrStats :stats="currentPr.stats" />
+        <span v-if="updatedAt" :title="new Date(updatedAt).toLocaleString()">{{
+          updatedAgo
+        }}</span>
+      </p>
+      <div class="flex shrink-0 items-center gap-1.5">
+        <ActionsActionMenu :pr="currentPr" />
+        <DetailReviewButton v-if="commands.canReview.value" />
+        <AppTooltip v-if="inFolder" shortcut="goPrView" text="Open in PR view">
           <UButton
-            icon="i-lucide-ellipsis"
+            icon="i-lucide-git-pull-request"
             size="xs"
             variant="ghost"
             color="neutral"
-            class="shrink-0"
-            aria-label="More"
+            aria-label="Open in PR view"
+            @click="commands.openPrView"
           />
         </AppTooltip>
-        <template #item-trailing="{ item: entry }">
-          <ShortcutKeys
-            v-if="entry.shortcut"
-            :keys="shortcutKeys(entry.shortcut)"
-            class="ms-4"
+        <AppTooltip
+          shortcut="openPr"
+          :text="`Open PR on ${commands.hostName.value}`"
+        >
+          <UButton
+            icon="i-lucide-external-link"
+            size="xs"
+            variant="ghost"
+            color="neutral"
+            :aria-label="`Open PR on ${commands.hostName.value}`"
+            @click="commands.openPr"
           />
-        </template>
-      </UDropdownMenu>
+        </AppTooltip>
+        <UDropdownMenu :items="actionsMenu" :content="{ align: 'end' }">
+          <AppTooltip text="More">
+            <UButton
+              icon="i-lucide-ellipsis"
+              size="xs"
+              variant="ghost"
+              color="neutral"
+              aria-label="More"
+            />
+          </AppTooltip>
+          <template #item-trailing="{ item: entry }">
+            <ShortcutKeys
+              v-if="entry.shortcut"
+              :keys="shortcutKeys(entry.shortcut)"
+              class="ms-4"
+            />
+          </template>
+        </UDropdownMenu>
+      </div>
     </div>
 
-    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
-      <span class="flex flex-wrap items-center gap-1.5">
-        <!-- Only the author changes the state here, and nobody changes a merged PR's. -->
-        <UBadge
-          v-if="state === 'merged' || !commands.isMine.value"
-          size="md"
-          variant="subtle"
-          :icon="PR_STATE_BADGES[state].icon"
-          :color="PR_STATE_BADGES[state].color"
-          :label="PR_STATE_LABELS[state]"
-        />
-        <DetailPrStateButton v-else :state="state" />
-        <DetailReviewersBadge v-if="snapshot" :snapshot="snapshot" :now="now" />
-        <DetailChecksBadge v-if="checks" :checks="checks" />
-        <UBadge
-          v-if="conflicting"
-          size="md"
-          variant="subtle"
-          color="error"
-          icon="i-lucide-triangle-alert"
-          label="Conflicts"
-        />
-      </span>
+    <h2
+      class="mt-0.5 text-lg font-semibold leading-snug text-highlighted break-words select-text"
+      :class="{ 'first-letter:uppercase': parsed?.type }"
+    >
+      {{ parsed?.description }}
+    </h2>
 
-      <span class="flex min-w-0 items-center gap-1">
+    <div class="mt-2 flex items-center gap-1.5 text-xs">
+      <!-- Only the author changes the state here, and nobody changes a merged PR's. -->
+      <UBadge
+        v-if="state === 'merged' || !commands.isMine.value"
+        size="md"
+        variant="soft"
+        :icon="PR_STATE_BADGES[state].icon"
+        :color="PR_STATE_BADGES[state].color"
+        :label="PR_STATE_LABELS[state]"
+        class="shrink-0"
+      />
+      <DetailPrStateButton v-else :state="state" />
+      <DetailReviewersBadge v-if="snapshot" :snapshot="snapshot" :now="now" />
+      <DetailChecksBadge v-if="checks" :checks="checks" />
+      <UBadge
+        v-if="conflicting"
+        size="md"
+        variant="soft"
+        color="error"
+        icon="i-lucide-git-merge-conflict"
+        label="Conflicts"
+        class="shrink-0"
+      />
+
+      <span class="mx-1.5 h-3.5 shrink-0 border-l border-default" aria-hidden="true" />
+
+      <!-- The head branch is the one people copy, so the base gives up its room first. -->
+      <span class="flex min-w-0 flex-1 items-center gap-1 font-mono text-muted">
         <UDropdownMenu
           :items="branchMenu"
           :content="{ align: 'start' }"
@@ -263,8 +258,8 @@ const actionsMenu = computed(() => {
             color="neutral"
             :label="currentPr.headRef"
             :title="currentPr.headRef"
-            class="min-w-0 max-w-72 font-mono"
-            :ui="{ label: 'truncate' }"
+            class="-ms-1.5 min-w-0 font-mono font-normal text-toned"
+            :ui="{ label: 'truncate', trailingIcon: 'text-dimmed' }"
           />
           <template #content-top>
             <p
@@ -287,7 +282,7 @@ const actionsMenu = computed(() => {
           aria-label="into"
         />
         <span
-          class="truncate font-mono select-text"
+          class="min-w-20 shrink-[100] truncate select-text"
           :title="currentPr.baseRef"
           >{{ currentPr.baseRef }}</span
         >

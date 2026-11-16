@@ -29,12 +29,13 @@ const menu = computed(() => [CHANGEABLE_PR_STATES.map(target => ({
     <AppTooltip text="Change PR state">
       <UButton
         size="xs"
-        variant="subtle"
+        variant="soft"
         trailing-icon="i-lucide-chevron-down"
         :icon="PR_STATE_BADGES[state].icon"
         :color="PR_STATE_BADGES[state].color"
         :label="PR_STATE_LABELS[state]"
         :loading="changing"
+        class="shrink-0"
       />
     </AppTooltip>
   </UDropdownMenu>

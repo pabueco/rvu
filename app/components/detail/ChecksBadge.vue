@@ -47,7 +47,7 @@ const detailOf = (check: CheckItem) => check.id ? details.value[check.id] : unde
     :content="{ align: 'start' }"
     @update:open="(open: boolean) => open && load(checks)"
   >
-    <UButton size="xs" variant="subtle" v-bind="BADGES[checks.state]" :label="checksLabel(checks)" @click="commands.openChecks" />
+    <UButton size="xs" variant="soft" v-bind="BADGES[checks.state]" class="shrink-0" :label="checksLabel(checks)" @click="commands.openChecks" />
     <template #content>
       <div class="w-md max-w-full text-sm">
         <!-- A summary cached before it held the checks has only its counts. -->

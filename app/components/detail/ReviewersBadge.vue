@@ -9,7 +9,7 @@ const props = defineProps<{ snapshot: PullSnapshot, now: number }>()
 const { reviewBots } = useWorkspace()
 
 const BADGES = {
-  approved: { icon: 'i-lucide-check', color: 'success' },
+  approved: { icon: 'i-lucide-circle-check', color: 'success' },
   changes_requested: { icon: 'i-lucide-file-diff', color: 'caution' },
   review_required: { icon: 'i-lucide-eye', color: 'warning' },
   review_requested: { icon: 'i-lucide-eye', color: 'neutral' },
@@ -40,7 +40,7 @@ function detail(r: Reviewer) {
 
 <template>
   <UPopover v-if="label" mode="hover" :open-delay="150" :close-delay="150" :content="{ align: 'start' }">
-    <UBadge size="md" variant="subtle" v-bind="badge" :label="label" />
+    <UBadge size="md" variant="soft" v-bind="badge" :label="label" class="shrink-0" />
     <template #content>
       <div class="w-max min-w-72 max-w-[min(28rem,90vw)] p-1 text-sm">
         <p v-if="!list.people.length" class="px-2 py-1 text-muted">
