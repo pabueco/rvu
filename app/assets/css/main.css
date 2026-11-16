@@ -94,6 +94,54 @@ html, body, #__nuxt {
 }
 
 /* Says which message a thread opened at, in the colors of the selected card. */
+/*
+ * A thread hangs off one line down its avatars, so each message starts at a face and its
+ * text sits clearly under it. Folded messages stack tight, events sit on the line.
+ */
+.thread-timeline {
+  position: relative;
+}
+.thread-timeline::before {
+  content: "";
+  position: absolute;
+  inset-block: 12px;
+  left: calc(0.75rem - 0.5px);
+  width: 1px;
+  background-color: var(--ui-border-accented);
+}
+.thread-timeline > * + * {
+  margin-top: 1rem;
+}
+.thread-timeline > [data-event],
+.thread-timeline > [data-event] + * {
+  margin-top: 0.75rem;
+}
+.thread-timeline > [data-collapsed] + [data-collapsed] {
+  margin-top: 2px;
+}
+
+/* A comment is part of a conversation, not a page, so its headings stay near the text's size. */
+.thread-markdown .markdown-body :is(h1, h2, h3, h4, h5, h6) {
+  margin-top: 1em;
+  margin-bottom: 0.5em;
+  padding-bottom: 0;
+  border-bottom: 0;
+  font-size: 1em;
+}
+.thread-markdown .markdown-body h1 {
+  font-size: 1.2em;
+}
+.thread-markdown .markdown-body h2 {
+  font-size: 1.1em;
+}
+.thread-markdown .markdown-body > :first-child {
+  margin-top: 0;
+}
+.thread-markdown .markdown-body hr {
+  height: 1px;
+  margin: 1em 0;
+}
+
 .message-highlight {
   border-radius: 2px;
   outline: 1px solid transparent;
@@ -126,6 +174,10 @@ html, body, #__nuxt {
 }
 
 /* Click to copy. Matches `inlineCodeToCopy`. */
+/* A long path in a sentence breaks rather than push the thread sideways. */
+.markdown-body :not(pre) > code {
+  overflow-wrap: anywhere;
+}
 .markdown-body code:not(pre code, a code, summary code) {
   cursor: pointer;
 }

@@ -78,6 +78,8 @@ export type ReplyPlacement = 'bottom' | 'right'
 const replyPlacement = shallowRef<ReplyPlacement>('bottom')
 const SPLIT_PREVIEW_SETTING = 'splitPreview'
 const splitPreview = shallowRef(false)
+const SHOW_AVATARS_SETTING = 'showAvatars'
+const showAvatars = shallowRef(true)
 const SIDEBAR_HIDDEN_SETTING = 'sidebarHidden'
 const sidebarHidden = shallowRef(false)
 const UI_ZOOM_SETTING = 'uiZoom'
@@ -325,6 +327,7 @@ async function start() {
     prListDensity.value = await store.getSetting<PrListDensity>(DENSITY_SETTING) ?? 'default'
     replyPlacement.value = await store.getSetting<ReplyPlacement>(REPLY_PLACEMENT_SETTING) ?? 'bottom'
     splitPreview.value = await store.getSetting<boolean>(SPLIT_PREVIEW_SETTING) ?? false
+    showAvatars.value = await store.getSetting<boolean>(SHOW_AVATARS_SETTING) ?? true
     sidebarHidden.value = await store.getSetting<boolean>(SIDEBAR_HIDDEN_SETTING) ?? false
     uiZoom.value = await store.getSetting<number>(UI_ZOOM_SETTING) ?? UI_ZOOM.default
     contentTextSize.value = await store.getSetting<number>(CONTENT_TEXT_SIZE_SETTING) ?? CONTENT_TEXT_SIZE.default
@@ -895,6 +898,11 @@ async function setSplitPreview(split: boolean) {
   await store.setSetting(SPLIT_PREVIEW_SETTING, split)
 }
 
+async function setShowAvatars(show: boolean) {
+  showAvatars.value = show
+  await store.setSetting(SHOW_AVATARS_SETTING, show)
+}
+
 async function setSidebarHidden(hidden: boolean) {
   sidebarHidden.value = hidden
   await store.setSetting(SIDEBAR_HIDDEN_SETTING, hidden)
@@ -973,6 +981,8 @@ export function useWorkspace() {
     replyPlacement,
     setReplyPlacement,
     splitPreview,
+    showAvatars,
+    setShowAvatars,
     setSplitPreview,
     sidebarHidden,
     setSidebarHidden,

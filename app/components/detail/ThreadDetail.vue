@@ -137,7 +137,12 @@ const emptyMessage = computed(() => {
         <AppTooltip v-if="selectedThread.thread.kind !== 'description'" :text="selectedThread.reason">
           <StateBadge :state="selectedThread.state" class="shrink-0" />
         </AppTooltip>
-        <p class="flex-1 min-w-0 truncate font-mono text-xs text-muted select-text" :title="location">
+        <!-- A file's path is code; the other threads are named in words. -->
+        <p
+          class="flex-1 min-w-0 truncate text-xs select-text"
+          :class="selectedThread.thread.path ? 'font-mono text-muted' : 'font-medium text-toned'"
+          :title="location"
+        >
           {{ location }}
         </p>
         <AppTooltip v-if="commands.editorUrl.value" shortcut="openInEditor" text="Open in editor">
@@ -169,7 +174,6 @@ const emptyMessage = computed(() => {
         <div
           ref="scroller"
           class="flex-1 min-w-0 min-h-0 overflow-y-auto p-4 pb-16 space-y-4"
-          :class="{ 'opacity-70': selectedThread.thread.isResolved }"
           @load.capture="following && scrollToFollowed()"
           @wheel.passive="following = false"
           @pointerdown="following = false"
@@ -182,35 +186,37 @@ const emptyMessage = computed(() => {
             <DetailDiffHunk :hunk="selectedThread.thread.diffHunk" :range="selectedThread.thread.lineRange" />
           </div>
 
-          <template v-for="(item, index) in timeline" :key="item.key">
-            <!-- The other items carry their own lines. -->
-            <hr v-if="item.kind === 'message' && timeline[index - 1]?.kind === 'message'" class="border-default">
-            <DetailMessageItem
-              v-if="item.kind === 'message'"
-              :data-message-id="item.event.id"
-              :event="item.event"
-              :view="selectedThread"
-              :counted="item.counted"
-              :now="now"
-            />
-            <div v-else-if="item.kind === 'inline'" class="flex items-center gap-2 text-xs text-dimmed" role="note">
-              <span class="h-px flex-1 border-t border-dashed border-default" />
-              <UIcon name="i-lucide-message-square" class="size-3.5" />
-              <span :title="new Date(item.at).toLocaleString()">
-                @{{ item.actor ?? 'ghost' }} left {{ inlineCommentsLabel(item.count) }} · {{ shortAgo(item.at, now) }}
-              </span>
-              <span class="h-px flex-1 border-t border-dashed border-default" />
-            </div>
-            <div v-else class="flex items-center gap-2 text-xs text-dimmed" role="note">
-              <span class="h-px flex-1 border-t border-dashed border-default" />
-              <UIcon name="i-lucide-git-commit-horizontal" class="size-3.5" />
-              <span :title="item.approx ? 'Time is the commit date, not when it was pushed' : new Date(item.at).toLocaleString()">
-                {{ item.actor ? `@${item.actor} ` : '' }}{{ pushLabel(item) }} · {{ item.approx ? '~' : '' }}{{ shortAgo(item.at, now) }}
-              </span>
-              <span class="h-px flex-1 border-t border-dashed border-default" />
-            </div>
-          </template>
-          <p v-if="!timeline.length" class="text-sm text-muted">
+          <!-- The description on its own keeps its headings at full size, as on GitHub. -->
+          <div
+            v-if="timeline.length"
+            class="thread-timeline"
+            :class="{ 'thread-markdown': selectedThread.thread.kind !== 'description' }"
+          >
+            <template v-for="item in timeline" :key="item.key">
+              <DetailMessageItem
+                v-if="item.kind === 'message'"
+                :data-message-id="item.event.id"
+                :event="item.event"
+                :view="selectedThread"
+                :counted="item.counted"
+                :now="now"
+                :clamped="selectedThread.thread.kind === 'main' && item.event.kind === 'description'"
+              />
+              <div v-else data-event class="grid grid-cols-[1.5rem_minmax(0,1fr)] items-start gap-x-2.5 text-xs text-muted" role="note">
+                <span class="flex h-4 justify-center bg-default">
+                  <UIcon :name="item.kind === 'inline' ? 'i-lucide-message-square' : 'i-lucide-git-commit-horizontal'" class="size-3.5 self-center" />
+                </span>
+                <span v-if="item.kind === 'inline'" :title="new Date(item.at).toLocaleString()">
+                  <span class="font-medium text-toned">{{ item.actor ?? 'ghost' }}</span>
+                  left {{ inlineCommentsLabel(item.count) }} · {{ shortAgo(item.at, now) }}
+                </span>
+                <span v-else :title="item.approx ? 'Time is the commit date, not when it was pushed' : new Date(item.at).toLocaleString()">
+                  <span v-if="item.actor" class="font-medium text-toned">{{ item.actor }}</span> {{ pushLabel(item) }} · {{ item.approx ? '~' : '' }}{{ shortAgo(item.at, now) }}
+                </span>
+              </div>
+            </template>
+          </div>
+          <p v-else class="text-sm text-muted">
             {{ selectedThread.thread.kind === 'main' ? 'No description or comments yet.' : 'No messages yet.' }}
           </p>
         </div>

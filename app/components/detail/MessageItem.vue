@@ -1,25 +1,46 @@
 <script setup lang="ts">
 import { hasUploadPlaceholder, UPLOAD_PENDING_MESSAGE } from '@core/compose/attachments'
-import { shortAgo } from '@core/domain/preview'
+import { previewOf, shortAgo } from '@core/domain/preview'
 import { REACTIONS, reactorsLabel } from '@core/domain/reactions'
 import { inlineCommentsLabel } from '@core/domain/threadTimeline'
 import type { ThreadView } from '@core/domain/threadView'
 import type { ConvEvent, ReactorLists } from '@core/domain/types'
 
-const props = defineProps<{ event: ConvEvent, view: ThreadView, counted: boolean, now: number }>()
+/** `clamped` cuts a long text short until asked for the rest, as the description is in the main thread. */
+const props = defineProps<{ event: ConvEvent, view: ThreadView, counted: boolean, now: number, clamped?: boolean }>()
 const { react, edit, reactorsOf } = useMessageActions()
 const { openedAt, currentLinkComments } = useWorkspace()
 
 /** The group of PR links this comment feeds, such as "Storybook". */
 const linkGroup = computed(() => currentLinkComments.value.get(props.event.id))
 
-// Tool and bot output starts folded, because it isn't part of the conversation.
-// A pending reply doesn't count yet either, but it's the viewer's own words.
-const folds = computed(() => !props.counted && !props.event.pending)
-const open = ref(!folds.value)
-watch(folds, (folded) => { open.value = !folded })
+// Any message folds to one line. Tool and bot output starts folded, because it isn't part
+// of the conversation. A pending reply doesn't count yet either, but it's the viewer's own words.
+const startsFolded = computed(() => !props.counted && !props.event.pending)
+const open = ref(!startsFolded.value)
+watch(startsFolded, (folded) => { open.value = !folded })
 // Unless it's what was asked for, such as the comment behind a PR link.
 watch(openedAt, ({ messageId }) => { if (messageId === props.event.id) open.value = true }, { immediate: true })
+
+const author = computed(() => props.event.actor?.login ?? 'ghost')
+const isBot = computed(() => props.event.actor?.kind === 'bot')
+const preview = computed(() => previewOf(props.event.body)
+  || (props.event.inlineCommentCount ? inlineCommentsLabel(props.event.inlineCommentCount) : ''))
+
+const clampBox = ref<HTMLElement | null>(null)
+const showsAll = ref(false)
+const overflows = ref(false)
+// Images load late, so this watches the text grow as well as the box.
+const clampSize = new ResizeObserver(() => {
+  const box = clampBox.value
+  overflows.value = Boolean(box && box.scrollHeight > box.clientHeight + 1)
+})
+watch(clampBox, (box) => {
+  clampSize.disconnect()
+  if (box && props.clamped) [box, ...box.children].forEach(el => clampSize.observe(el))
+}, { flush: 'post' })
+onUnmounted(() => clampSize.disconnect())
+const clamps = computed(() => props.clamped && !showsAll.value)
 
 const absolute = computed(() => new Date(props.event.at).toLocaleString())
 
@@ -80,77 +101,114 @@ async function saveEdit() {
 </script>
 
 <template>
-  <article class="group/message space-y-1" :class="{ 'opacity-70': !counted }">
-    <header class="flex items-center gap-1.5 text-xs">
-      <span class="font-semibold text-highlighted select-text">
-        @{{ event.actor?.login ?? 'ghost' }}
+  <article
+    class="group/message grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-2.5"
+    :data-collapsed="open ? undefined : ''"
+  >
+    <button
+      v-if="!open"
+      type="button"
+      class="col-span-2 grid h-7 min-w-0 grid-cols-subgrid items-center rounded-md text-left transition-colors hover:bg-elevated/50"
+      :aria-expanded="false"
+      @click="open = true"
+    >
+      <DetailMessageAvatar :actor="event.actor" small class="justify-self-center" />
+      <span class="flex min-w-0 items-center gap-1.5 pe-1.5 text-[13px] whitespace-nowrap">
+        <span class="font-medium text-toned">{{ author }}</span>
+        <span v-if="isBot" class="rounded bg-elevated px-1 text-xs text-muted">bot</span>
+        <ReviewBadge v-if="event.reviewState" :state="event.reviewState" />
+        <span class="min-w-0 flex-1 truncate text-muted">{{ preview }}</span>
+        <time :datetime="event.at" :title="absolute" class="text-xs text-muted">{{ shortAgo(event.at, now) }}</time>
+        <UIcon name="i-lucide-chevron-right" class="size-3 shrink-0 text-dimmed" />
       </span>
-      <span v-if="event.actor?.kind === 'bot'" class="rounded border border-default px-1 text-[10px] text-muted">bot</span>
-      <span v-if="linkGroup" class="flex items-center gap-1 text-muted" :title="`Shown as ${linkGroup} above the threads`">
-        <UIcon name="i-lucide-link" class="size-3" />{{ linkGroup }}
-      </span>
-      <span v-if="event.kind === 'description'" class="text-muted">opened this PR</span>
-      <ReviewBadge v-if="event.reviewState" :state="event.reviewState" />
-      <AppTooltip v-if="event.pending" text="In your review. Nobody sees it until you submit the review.">
-        <UBadge label="Pending" size="sm" variant="subtle" color="primary" />
-      </AppTooltip>
-      <time :datetime="event.at" :title="absolute" class="text-dimmed">{{ shortAgo(event.at, now) }}</time>
-      <span v-if="event.editedAt" class="text-dimmed" :title="`Edited ${new Date(event.editedAt).toLocaleString()}`">edited</span>
-      <button
-        v-if="folds"
-        type="button"
-        class="text-muted hover:text-default underline"
-        :aria-expanded="open"
-        @click="open = !open"
-      >
-        {{ open ? 'Hide' : 'Show' }}
-      </button>
-      <DetailMessageActions v-if="!editing" :event="event" :view="view" @edit="startEdit" />
-    </header>
-    <div v-if="editing" class="space-y-2">
-      <EditorReplyEditor
-        ref="editor"
-        v-model="editText"
-        :view="view"
-        placeholder="Write something… Use @ to mention someone."
-        @submit="saveEdit"
-      />
-      <p v-if="uploading" class="text-xs text-muted" role="status">
-        {{ UPLOAD_PENDING_MESSAGE }}
-      </p>
-      <div class="flex justify-end gap-2">
-        <UButton label="Cancel" size="sm" variant="ghost" color="neutral" :disabled="saving" @click="editing = false" />
-        <AppTooltip shortcut="send" text="Save">
-          <UButton label="Save" size="sm" :loading="saving" :disabled="!editText.trim() || uploading" @click="saveEdit" />
-        </AppTooltip>
-      </div>
-    </div>
+    </button>
+
     <template v-else>
-      <MarkdownBody v-if="open && event.bodyHtml" :html="event.bodyHtml" />
-      <p v-else-if="event.reviewState && !event.bodyHtml && !event.inlineCommentCount" class="text-sm text-muted">
-        No comment.
-      </p>
-      <p v-if="open && event.inlineCommentCount" class="text-xs text-muted">
-        {{ inlineCommentsLabel(event.inlineCommentCount) }}
-      </p>
-      <div v-if="open && chips.length" class="flex flex-wrap gap-1 pt-2">
-        <AppTooltip v-for="chip in chips" :key="chip.content" :text="reactorsText(chip)">
-          <!-- The tooltip goes on this, because a disabled button gets no pointer events. -->
-          <span class="inline-flex" @pointerenter="loadReactors" @focusin="loadReactors">
-            <button
-              type="button"
-              class="inline-flex h-6 items-center gap-1 rounded-full border px-2 text-xs tabular-nums transition-colors enabled:hover:bg-elevated disabled:pointer-events-none"
-              :class="chip.viewerReacted ? 'border-primary/60 bg-primary/10 text-highlighted' : 'border-default text-muted'"
-              :aria-label="`${chip.label}: ${chip.count}`"
-              :aria-pressed="chip.viewerReacted"
-              :disabled="!event.remote?.can.react"
-              @click="react(event, chip.content)"
-            >
-              <span aria-hidden="true">{{ chip.emoji }}</span>
-              <span>{{ chip.count }}</span>
-            </button>
+      <DetailMessageAvatar :actor="event.actor" />
+      <div class="min-w-0">
+        <header class="flex h-6 items-center gap-1.5 text-[13px] whitespace-nowrap">
+          <span class="min-w-0 truncate font-semibold text-highlighted select-text">{{ author }}</span>
+          <span v-if="isBot" class="shrink-0 rounded bg-elevated px-1 text-xs text-muted">bot</span>
+          <span v-if="linkGroup" class="flex min-w-0 items-center gap-1 text-muted" :title="`Shown as ${linkGroup} above the threads`">
+            <UIcon name="i-lucide-link" class="size-3" />{{ linkGroup }}
           </span>
-        </AppTooltip>
+          <span v-if="event.kind === 'description'" class="min-w-0 truncate text-muted">opened this PR</span>
+          <ReviewBadge v-if="event.reviewState" :state="event.reviewState" />
+          <AppTooltip v-if="event.pending" text="In your review. Nobody sees it until you submit the review.">
+            <UBadge label="Pending" size="sm" variant="soft" color="primary" />
+          </AppTooltip>
+          <span class="min-w-0 truncate text-xs text-muted">
+            <time :datetime="event.at" :title="absolute">{{ shortAgo(event.at, now) }}</time>
+            <span v-if="event.editedAt" :title="`Edited ${new Date(event.editedAt).toLocaleString()}`"> · edited</span>
+          </span>
+          <AppTooltip text="Collapse">
+            <UButton
+              icon="i-lucide-chevron-up"
+              size="xs"
+              variant="ghost"
+              color="neutral"
+              aria-label="Collapse"
+              :aria-expanded="true"
+              class="-my-1 opacity-0 transition-opacity group-hover/message:opacity-100 focus-visible:opacity-100"
+              @click="open = false"
+            />
+          </AppTooltip>
+          <DetailMessageActions v-if="!editing" :event="event" :view="view" @edit="startEdit" />
+        </header>
+        <div v-if="editing" class="mt-1 space-y-2">
+          <EditorReplyEditor
+            ref="editor"
+            v-model="editText"
+            :view="view"
+            placeholder="Write something… Use @ to mention someone."
+            @submit="saveEdit"
+          />
+          <p v-if="uploading" class="text-xs text-muted" role="status">
+            {{ UPLOAD_PENDING_MESSAGE }}
+          </p>
+          <div class="flex justify-end gap-2">
+            <UButton label="Cancel" size="sm" variant="ghost" color="neutral" :disabled="saving" @click="editing = false" />
+            <AppTooltip shortcut="send" text="Save">
+              <UButton label="Save" size="sm" :loading="saving" :disabled="!editText.trim() || uploading" @click="saveEdit" />
+            </AppTooltip>
+          </div>
+        </div>
+        <div v-else class="mt-0.5" :class="{ 'border-l-2 border-dashed border-primary/50 ps-2.5': event.pending }">
+          <div v-if="event.bodyHtml" ref="clampBox" class="relative" :class="{ 'max-h-48 overflow-hidden': clamps }">
+            <MarkdownBody :html="event.bodyHtml" />
+            <div
+              v-if="clamps && overflows"
+              class="absolute inset-x-0 bottom-0 bg-linear-to-b from-transparent to-(--ui-bg) to-60% pt-8"
+            >
+              <UButton label="Show full description" size="xs" variant="link" color="neutral" class="px-0" @click="showsAll = true" />
+            </div>
+          </div>
+          <p v-else-if="event.reviewState && !event.inlineCommentCount" class="text-sm text-muted">
+            No comment.
+          </p>
+          <p v-if="event.inlineCommentCount" class="mt-1 text-xs text-muted">
+            {{ inlineCommentsLabel(event.inlineCommentCount) }}
+          </p>
+          <div v-if="chips.length" class="flex flex-wrap gap-1 pt-2">
+            <AppTooltip v-for="chip in chips" :key="chip.content" :text="reactorsText(chip)">
+              <!-- The tooltip goes on this, because a disabled button gets no pointer events. -->
+              <span class="inline-flex" @pointerenter="loadReactors" @focusin="loadReactors">
+                <button
+                  type="button"
+                  class="inline-flex h-6 items-center gap-1 rounded-full border px-2 text-xs tabular-nums transition-colors enabled:hover:bg-elevated disabled:pointer-events-none"
+                  :class="chip.viewerReacted ? 'border-primary/60 bg-primary/10 text-highlighted' : 'border-default text-muted'"
+                  :aria-label="`${chip.label}: ${chip.count}`"
+                  :aria-pressed="chip.viewerReacted"
+                  :disabled="!event.remote?.can.react"
+                  @click="react(event, chip.content)"
+                >
+                  <span aria-hidden="true">{{ chip.emoji }}</span>
+                  <span>{{ chip.count }}</span>
+                </button>
+              </span>
+            </AppTooltip>
+          </div>
+        </div>
       </div>
     </template>
   </article>

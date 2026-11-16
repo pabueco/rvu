@@ -9,7 +9,7 @@ import { openAtLogin } from '~/platform/tauri'
 const open = defineModel<boolean>('open', { required: true })
 const {
   ignoredLogins, setIgnoredLogins, countedBots, setCountedBots, reviewBots, setReviewBots, titleFormat, setTitleFormat, prListDensity, setPrListDensity,
-  replyPlacement, setReplyPlacement, splitPreview, setSplitPreview, showInMenuBar, setShowInMenuBar, snapshots,
+  replyPlacement, setReplyPlacement, splitPreview, setSplitPreview, showAvatars, setShowAvatars, showInMenuBar, setShowInMenuBar, snapshots,
   contentTextSize, setContentTextSize, imageMaxWidth, setImageMaxWidth, linkRules, setLinkRules,
 } = useWorkspace()
 const { autoSend, setAutoSend } = useDrafts()
@@ -158,6 +158,12 @@ async function save() {
           label="Show the preview next to the editor"
           description="You can still switch to just the editor or just the preview."
           @update:model-value="setSplitPreview($event === true)"
+        />
+        <UCheckbox
+          :model-value="showAvatars"
+          label="Show profile pictures in threads"
+          description="Loaded from GitHub. Without them, each person gets their initial."
+          @update:model-value="setShowAvatars($event === true)"
         />
         <UFormField
           label="Thread text size"
