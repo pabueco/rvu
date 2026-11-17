@@ -1,5 +1,5 @@
 import { deriveRole, ROLE_ORDER, type PrRole } from '../domain/roles'
-import { prProgress, type PrProgress } from '../domain/prProgress'
+import { prProgress, weakestTone, type PrProgress, type ProgressTone } from '../domain/prProgress'
 import { threadProgress, type ThreadProgress } from '../domain/prStatus'
 import { defaultTitleParser, type ParsedTitle, type TitleParser } from '../domain/prTitle'
 import { detectStacks, stackTitle, type Stack } from '../domain/stacks'
@@ -31,6 +31,8 @@ export type SidebarItem =
     /** Every PR in the stack, whatever its role. */
     allMembers: SidebarPr[]
     needsYou: number
+    /** Its least-advanced PR's tone, in this item's role. */
+    tone: ProgressTone | null
     /** Its PRs' scopes, said once on its header rather than on each PR. Empty past two. */
     scopes: string[]
   }
@@ -132,6 +134,7 @@ export function buildSidebarRepo({
         members,
         allMembers,
         needsYou: members.reduce((n, m) => n + m.needsYou, 0),
+        tone: weakestTone(members.map(m => m.progress?.tone ?? null)),
         scopes: stackScopes(members),
       })
     }

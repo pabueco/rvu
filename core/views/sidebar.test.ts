@@ -166,6 +166,19 @@ describe('buildSidebarRepo', () => {
     expect(group(repo, 'other').items.map(i => i.key)).toEqual(['o/r#5', 'o/r#1'])
   })
 
+  it('gives a stack the tone of its least-advanced PR', () => {
+    const requested = { reviewRequests: [{ kind: 'user' as const, login: 'ben' }] }
+    const loaded = (s: PullSnapshot): PullSnapshot => ({ ...s, detailUpdatedAt: 't' })
+    const repo = buildSidebarRepo({
+      repo: 'o/r',
+      viewer,
+      snapshots: [loaded(snap(1, 'a', 'main', requested)), loaded(snap(2, 'b', 'a', { isDraft: true }))],
+    })
+    const stack = group(repo, 'other').items[0]!
+    if (stack.kind !== 'stack') throw new Error('expected a stack')
+    expect(stack.tone).toBe('draft')
+  })
+
   it('adds up needs-you counts for a stack', () => {
     const repo = buildSidebarRepo({
       repo: 'o/r',

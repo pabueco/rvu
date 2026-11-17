@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { ProgressTone } from '@core/domain/prProgress'
 import type { PrRole } from '@core/domain/roles'
 import { collapseKeys } from '@core/views/collapseKeys'
 import type { SidebarItem } from '@core/views/sidebar'
@@ -19,6 +20,19 @@ const { selection } = useWorkspace()
 watch(() => selection.value.kind === 'pr' ? selection.value.prKey : null, (prKey) => {
   if (prKey && props.stack.members.some(member => member.pr.key === prKey)) expand(key.value)
 })
+
+// Colored like its least-advanced PR's glyph, so a stack says how far along it is
+// even with its PRs out of sight.
+const ICON_COLORS: Record<ProgressTone, string> = {
+  action: 'text-warning',
+  ready: 'text-success',
+  done: 'text-success',
+  blocked: 'text-caution',
+  draft: 'text-dimmed',
+  waiting: 'text-muted',
+}
+const iconColor = computed(() => props.stack.tone ? ICON_COLORS[props.stack.tone] : 'text-muted')
+
 const { unread } = useActionRuns()
 /** So a collapsed stack still shows that one of its PRs has news. */
 const hasUnreadRun = computed(() => props.stack.members.some(member => unread.value.prs.has(member.pr.key)))
@@ -27,7 +41,7 @@ const hasUnreadRun = computed(() => props.stack.members.some(member => unread.va
 <template>
   <div>
     <SidebarCollapseHeader :collapsed="collapsed" chevron-end @toggle="toggle(key, collapsedByDefault)">
-      <UIcon name="i-lucide-layers" class="size-3.5 shrink-0 text-muted" />
+      <UIcon name="i-lucide-layers" class="size-3.5 shrink-0" :class="iconColor" />
       <!-- A cut-off scope says nothing, so one that doesn't fit wraps out of sight. -->
       <span class="flex h-[18px] min-w-0 flex-1 flex-wrap items-baseline gap-x-1.5 overflow-hidden leading-[18px]">
         <span class="min-w-0 truncate text-[13px] font-medium text-toned" :title="stack.title">{{ stack.title }}</span>

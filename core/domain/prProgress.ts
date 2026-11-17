@@ -10,6 +10,18 @@ import type { PullSnapshot, Viewer } from './types'
  */
 export type ProgressTone = 'action' | 'ready' | 'waiting' | 'blocked' | 'done' | 'draft'
 
+/** From furthest from merging to closest, for summing up a stack by its weakest PR. */
+const TONE_ORDER: ProgressTone[] = ['draft', 'blocked', 'action', 'waiting', 'done', 'ready']
+
+/**
+ * The tone of the least-advanced PR. Null while any PR's status isn't known, as
+ * that one could be anywhere.
+ */
+export function weakestTone(tones: (ProgressTone | null)[]): ProgressTone | null {
+  if (!tones.length || tones.includes(null)) return null
+  return TONE_ORDER.find(tone => tones.includes(tone)) ?? null
+}
+
 export interface PrProgress {
   tone: ProgressTone
   label: string

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { prProgress, type ProgressContext } from './prProgress'
+import { prProgress, weakestTone, type ProgressContext } from './prProgress'
 import type { PrRole } from './roles'
 import type { CheckSummary, ConvEvent, PrSignals, PullRequest, PullSnapshot, ReviewRequest } from './types'
 
@@ -198,5 +198,18 @@ describe('prProgress before a PR is loaded', () => {
     expect(mine({ loaded: false, signals: { reviewDecision: 'approved' } })?.label).toBe('Approved')
     expect(mine({ loaded: false, signals: { reviewDecision: 'changes_requested' } })?.label).toBe('Changes requested')
     expect(mine({ loaded: false, requests: [user('ben')] })?.label).toBe('Waiting for ben')
+  })
+})
+
+describe('weakestTone', () => {
+  it('picks the PR furthest from merging', () => {
+    expect(weakestTone(['ready', 'done', 'ready'])).toBe('done')
+    expect(weakestTone(['ready', 'draft', 'waiting'])).toBe('draft')
+    expect(weakestTone(['waiting', 'action'])).toBe('action')
+  })
+
+  it('claims nothing while any PR is unknown, or there are none', () => {
+    expect(weakestTone(['ready', null])).toBeNull()
+    expect(weakestTone([])).toBeNull()
   })
 })
