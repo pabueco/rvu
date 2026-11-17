@@ -139,6 +139,14 @@ const actionsMenu = computed(() => {
         commands.copyCheckout,
       ),
     ],
+    [
+      item(
+        "refreshPr",
+        "Refresh",
+        "i-lucide-refresh-cw",
+        commands.refresh,
+      ),
+    ],
   ];
 });
 </script>

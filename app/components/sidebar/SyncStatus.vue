@@ -1,16 +1,21 @@
 <script setup lang="ts">
-import { rateLimitRows, repoSyncRow, syncStatusText } from '@core/views/syncStatus'
+import { rateLimitRows, repoSyncRow, syncStatusText, type Reloading } from '@core/views/syncStatus'
 
-const { repos, syncStates, reloading, reload, viewer, snapshots, rateBudgets } = useWorkspace()
+const { repos, syncStates, reloading, refreshingPr, reload, viewer, snapshots, rateBudgets } = useWorkspace()
 
 const now = ref(Date.now())
 let timer: ReturnType<typeof setInterval>
 onMounted(() => { timer = setInterval(() => { now.value = Date.now() }, 15_000) })
 onUnmounted(() => clearInterval(timer))
 
+const reloadingWhat = computed<Reloading>(() => {
+  if (reloading.value) return 'everything'
+  return refreshingPr.value === null ? null : { prNumber: refreshingPr.value }
+})
+
 const text = computed(() => syncStatusText(
   repos.value.map(r => syncStates.value[r]).filter(s => s !== undefined),
-  reloading.value,
+  reloadingWhat.value,
   now.value,
 ))
 
@@ -29,14 +34,23 @@ const limitRows = computed(() => rateLimitRows(rateBudgets.value, now.value))
 </script>
 
 <template>
-  <UPopover v-if="text" :content="{ side: 'top', align: 'start' }" @update:open="(open: boolean) => open && (now = Date.now())">
-    <button
-      type="button"
-      class="block max-w-full truncate rounded px-1 text-start text-xs text-dimmed hover:text-default"
+  <UPopover
+    v-if="text"
+    mode="hover"
+    :open-delay="300"
+    :close-delay="150"
+    :content="{ side: 'top', align: 'start' }"
+    @update:open="(open: boolean) => open && (now = Date.now())"
+  >
+    <UButton
+      :label="text"
+      size="xs"
+      variant="ghost"
+      color="neutral"
+      class="max-w-full text-dimmed hover:text-default"
+      :ui="{ label: 'truncate' }"
       aria-live="polite"
-    >
-      {{ text }}
-    </button>
+    />
     <template #content>
       <div class="w-72 divide-y divide-default text-xs">
         <div class="flex items-start gap-2 p-3">

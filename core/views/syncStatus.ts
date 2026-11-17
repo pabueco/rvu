@@ -9,10 +9,14 @@ export interface SyncStatusInput {
   error: string | null
 }
 
+/** What's being read again on request: every repo, or one PR, by its number. */
+export type Reloading = 'everything' | { prNumber: number } | null
+
 /** One line on where syncing stands across all repos, or null with nothing to say yet. */
-export function syncStatusText(states: SyncStatusInput[], reloading: boolean, now: number): string | null {
+export function syncStatusText(states: SyncStatusInput[], reloading: Reloading, now: number): string | null {
   if (!states.length) return null
-  if (reloading) return 'Reloading…'
+  if (reloading === 'everything') return 'Reloading…'
+  if (reloading) return `Refreshing #${reloading.prNumber}…`
   if (states.some(s => s.offline)) return 'Offline, showing saved data'
   const failed = states.find(s => s.error)
   if (failed) return `Sync problem: ${failed.error}`

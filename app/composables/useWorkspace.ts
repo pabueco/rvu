@@ -255,13 +255,23 @@ async function reload() {
   }
 }
 
+/** The number of the PR being refreshed on its own, for the status line. */
+const refreshingPr = ref<number | null>(null)
+
 /** What's on screen, now: the open PR's threads, checks and review state. Everything without one. */
 async function refreshCurrentPr() {
-  const key = currentPr.value?.key
-  if (!key) return reload()
-  await engine.refresh(key)
-  // After the refresh, so the snapshot it writes can't overwrite fresher signals.
-  await engine.refreshSignals(key)
+  const pr = currentPr.value
+  if (!pr) return reload()
+  if (refreshingPr.value !== null) return
+  refreshingPr.value = pr.number
+  try {
+    await engine.refresh(pr.key)
+    // After the refresh, so the snapshot it writes can't overwrite fresher signals.
+    await engine.refreshSignals(pr.key)
+  }
+  finally {
+    refreshingPr.value = null
+  }
 }
 
 /** For when someone has just looked, and old data would be misleading. */
@@ -1012,6 +1022,7 @@ export function useWorkspace() {
     start,
     reload,
     refreshCurrentPr,
+    refreshingPr,
     reloading,
     addRepo,
     removeRepo,

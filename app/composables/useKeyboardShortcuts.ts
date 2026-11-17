@@ -7,7 +7,7 @@ import { SHORTCUTS, type ShortcutId } from '~/shortcuts'
 /** What each shortcut does, for the keys themselves and for the command bar. */
 export function useShortcutActions(): Record<ShortcutId, () => void> {
   const {
-    selectedThread, currentPr, threads, setResolved, markDone, clearOverride, select, openThread, goBack, goForward, reload, refreshCurrentPr,
+    selectedThread, currentPr, threads, setResolved, markDone, clearOverride, select, openThread, goBack, goForward, reload,
     replyPlacement, setReplyPlacement, splitPreview, setSplitPreview, sidebarHidden, setSidebarHidden, filterableFolder, setFolderFilter,
     uiZoom, setUiZoom, contentTextSize, setContentTextSize,
   } = useWorkspace()
@@ -87,7 +87,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     showShortcuts: () => { shortcutsOpen.value = true },
     openSettings: () => { settingsOpen.value = true },
     reload: () => void reload(),
-    refreshPr: () => void attempt(refreshCurrentPr),
+    refreshPr: () => void commands.refresh(),
     toggleSidebar: () => void setSidebarHidden(!sidebarHidden.value),
     toggleRunPanel: () => void setPanelCollapsed(!panelCollapsed.value),
     zoomIn: () => void setUiZoom(uiZoom.value + UI_ZOOM.step),

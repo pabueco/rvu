@@ -37,7 +37,7 @@ const menuFor = ({ threadKey, unread }: ThreadCardModel) => [
   ],
 ]
 
-const status = computed(() => state.value?.error ?? (state.value ? syncStatusText(state.value.sync, state.value.reloading, now.value) : null))
+const status = computed(() => state.value?.error ?? (state.value ? syncStatusText(state.value.sync, state.value.reloading ? 'everything' : null, now.value) : null))
 
 // `Esc` in an open context menu is for the menu.
 function onKeydown(event: KeyboardEvent) {

@@ -8,22 +8,23 @@ const state = (extra: Partial<SyncStatusInput> = {}): SyncStatusInput => ({
 
 describe('syncStatusText', () => {
   it('has nothing to say without repos, or before a first sync', () => {
-    expect(syncStatusText([], false, NOW)).toBeNull()
-    expect(syncStatusText([state({ lastSyncedAt: null })], false, NOW)).toBeNull()
+    expect(syncStatusText([], null, NOW)).toBeNull()
+    expect(syncStatusText([state({ lastSyncedAt: null })], null, NOW)).toBeNull()
   })
 
   it('goes by the most recent sync', () => {
-    expect(syncStatusText([state({ lastSyncedAt: NOW - 30_000 })], false, NOW)).toBe('Up to date')
-    expect(syncStatusText([state({ lastSyncedAt: NOW - 300_000 }), state({ lastSyncedAt: NOW - 120_000 })], false, NOW))
+    expect(syncStatusText([state({ lastSyncedAt: NOW - 30_000 })], null, NOW)).toBe('Up to date')
+    expect(syncStatusText([state({ lastSyncedAt: NOW - 300_000 }), state({ lastSyncedAt: NOW - 120_000 })], null, NOW))
       .toBe('Updated 2 min ago')
   })
 
   it('puts what\'s wrong or underway ahead of the time', () => {
-    expect(syncStatusText([state()], true, NOW)).toBe('Reloading…')
-    expect(syncStatusText([state({ offline: true, error: 'x' })], false, NOW)).toBe('Offline, showing saved data')
-    expect(syncStatusText([state(), state({ error: 'rate limited' })], false, NOW)).toBe('Sync problem: rate limited')
-    expect(syncStatusText([state({ pending: 2 }), state({ pending: 3 })], false, NOW)).toBe('Fetching threads, 5 PRs left')
-    expect(syncStatusText([state({ syncing: true, lastSyncedAt: null })], false, NOW)).toBe('Fetching PRs…')
+    expect(syncStatusText([state()], 'everything', NOW)).toBe('Reloading…')
+    expect(syncStatusText([state()], { prNumber: 42 }, NOW)).toBe('Refreshing #42…')
+    expect(syncStatusText([state({ offline: true, error: 'x' })], null, NOW)).toBe('Offline, showing saved data')
+    expect(syncStatusText([state(), state({ error: 'rate limited' })], null, NOW)).toBe('Sync problem: rate limited')
+    expect(syncStatusText([state({ pending: 2 }), state({ pending: 3 })], null, NOW)).toBe('Fetching threads, 5 PRs left')
+    expect(syncStatusText([state({ syncing: true, lastSyncedAt: null })], null, NOW)).toBe('Fetching PRs…')
   })
 })
 

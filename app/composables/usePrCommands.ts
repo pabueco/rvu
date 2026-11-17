@@ -8,7 +8,7 @@ import { services } from './useWorkspace'
 
 /** Opening and copying things about the current PR, for its header, menus and shortcuts. */
 export function usePrCommands() {
-  const { currentPr, selectedThread, selection, checkouts, providerOf, openInPrView, threadUrlFor, viewer, snapshots, threads, openThread } = useWorkspace()
+  const { currentPr, selectedThread, selection, checkouts, providerOf, openInPrView, threadUrlFor, viewer, snapshots, threads, openThread, refreshCurrentPr } = useWorkspace()
   const copy = useCopy()
   const toast = useToast()
 
@@ -98,6 +98,16 @@ export function usePrCommands() {
     await engine.refresh(pr.key).catch(() => null)
   }
 
+  /** Reads the PR again now, rather than when a sync gets to it. */
+  async function refresh() {
+    try {
+      await refreshCurrentPr()
+    }
+    catch (e) {
+      toast.add({ title: e instanceof Error ? e.message : String(e), color: 'error' })
+    }
+  }
+
   return {
     openPrView: () => {
       if (selection.value.kind === 'folder' && selectedThread.value) void openInPrView(selectedThread.value)
@@ -114,6 +124,7 @@ export function usePrCommands() {
     openChecks: () => open(checksUrl()),
     openCheck: (url: string | null) => open(url ?? checksUrl()),
     setPrState,
+    refresh,
     isMine,
     canReview,
     reviewRequested,
