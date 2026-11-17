@@ -60,14 +60,15 @@ const reviewersTitle = computed(() => {
       <!-- Never grows: the label truncates rather than wrap, so every row is as tall. -->
       <span class="flex h-4 items-center gap-2 whitespace-nowrap text-xs text-muted">
         <!-- As on a stack's header, a scope that doesn't fit wraps out of sight. -->
-        <span class="flex h-4 min-w-0 flex-1 flex-wrap gap-x-2 overflow-hidden">
+        <span class="flex h-4 min-w-0 flex-1 flex-wrap gap-x-1 overflow-hidden">
           <span
             v-if="item.progress"
             class="min-w-0 truncate"
             :class="LABEL_COLORS[item.progress.tone]"
             :title="reviewersTitle"
           >{{ item.progress.label }}</span>
-          <span v-if="scope">{{ scope }}</span>
+          <!-- The dot rides with the scope, so it wraps out of sight along with it. -->
+          <span v-if="scope">{{ item.progress ? '· ' : '' }}{{ scope }}</span>
         </span>
         <SidebarPrSignals :item="item" />
       </span>
