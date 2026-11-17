@@ -7,7 +7,7 @@ export type ShortcutId =
   | 'reply' | 'reviewComment' | 'reviewApprove' | 'reviewRequestChanges' | 'resolve' | 'markDone' | 'toggleReplyPlacement' | 'toggleSplitPreview'
   | 'openPr' | 'openThread' | 'openOnGitHub' | 'openInEditor'
   | 'copyBranch' | 'copyCheckout' | 'copyPrLink' | 'copyGitHubLink' | 'copyTitle'
-  | 'commandBar' | 'showShortcuts' | 'openSettings' | 'reload' | 'toggleSidebar' | 'toggleRunPanel'
+  | 'commandBar' | 'showShortcuts' | 'openSettings' | 'reload' | 'refreshPr' | 'toggleSidebar' | 'toggleRunPanel'
   | 'zoomIn' | 'zoomOut' | 'zoomReset' | 'contentTextLarger' | 'contentTextSmaller'
 
 export type ShortcutKeys = string | string[]
@@ -69,7 +69,9 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'commandBar', keys: 'Mod+K', label: 'Open the command bar', group: 'App' },
   { id: 'showShortcuts', keys: '?', label: 'Show keyboard shortcuts', group: 'App' },
   { id: 'openSettings', keys: 'Mod+,', label: 'Open settings', group: 'App' },
-  { id: 'reload', keys: 'Mod+R', label: 'Reload', group: 'App' },
+  // As in a browser: what's on screen, or with Shift, everything.
+  { id: 'refreshPr', keys: 'Mod+R', label: 'Refresh this PR', group: 'App' },
+  { id: 'reload', keys: 'Mod+Shift+R', label: 'Reload everything', group: 'App' },
   { id: 'toggleSidebar', keys: 'Mod+B', label: 'Show or hide the sidebar', group: 'App' },
   { id: 'toggleRunPanel', keys: 'Mod+J', label: 'Show or hide the runs', group: 'App' },
   // The aliases cover what these keys type elsewhere. Unshifted, a German keyboard has
@@ -89,7 +91,7 @@ export const APP_COMMANDS: ShortcutId[] = [
 
 /** What it offers with a PR open. */
 export const PR_COMMANDS: ShortcutId[] = [
-  'goMainThread', 'openPr', 'openOnGitHub', 'copyBranch', 'copyCheckout', 'copyPrLink', 'copyGitHubLink', 'copyTitle',
+  'goMainThread', 'refreshPr', 'openPr', 'openOnGitHub', 'copyBranch', 'copyCheckout', 'copyPrLink', 'copyGitHubLink', 'copyTitle',
 ]
 
 export type EditorShortcutId = 'send' | 'sendAlternative' | 'leaveEditor'

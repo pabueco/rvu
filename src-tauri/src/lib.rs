@@ -235,7 +235,14 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         true,
         Some("CmdOrCtrl+N"),
     )?;
-    let reload = MenuItem::with_id(app, RELOAD_MENU_ID, "Reload", true, Some("CmdOrCtrl+R"))?;
+    // Cmd+R stays with the webview, where it refreshes just the open PR, as in a browser.
+    let reload = MenuItem::with_id(
+        app,
+        RELOAD_MENU_ID,
+        "Reload Everything",
+        true,
+        Some("CmdOrCtrl+Shift+R"),
+    )?;
 
     let file = menu.items()?.into_iter().find_map(|item| {
         let submenu = item.as_submenu()?.clone();

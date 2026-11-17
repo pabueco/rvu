@@ -246,6 +246,7 @@ For other file types, or without write access, the app offers "Continue on GitHu
 - Sequences for the rest: `g` to go somewhere, `o` to open something, `c` to copy something.
 - `?` shows them all, and the help button explains setup.
 - `Cmd/Ctrl+K` opens the command bar, and `Cmd/Ctrl+J` shows or hides the runs.
+- `Cmd/Ctrl+R` refreshes the open PR, or everything when none is open. `Cmd/Ctrl+Shift+R` reloads everything.
 - In a terminal, keys go to the program. Only `Cmd/Ctrl+J`, `K`, `B`, `,` and `R` still reach the app.
 - `Cmd/Ctrl+Enter` sends, `Cmd/Ctrl+Shift+Enter` saves as "send after next push".
 

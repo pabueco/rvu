@@ -255,6 +255,15 @@ async function reload() {
   }
 }
 
+/** What's on screen, now: the open PR's threads, checks and review state. Everything without one. */
+async function refreshCurrentPr() {
+  const key = currentPr.value?.key
+  if (!key) return reload()
+  await engine.refresh(key)
+  // After the refresh, so the snapshot it writes can't overwrite fresher signals.
+  await engine.refreshSignals(key)
+}
+
 /** For when someone has just looked, and old data would be misleading. */
 function refreshIfStale() {
   for (const repo of repos.value) {
@@ -1002,6 +1011,7 @@ export function useWorkspace() {
     stackNamesEnabled,
     start,
     reload,
+    refreshCurrentPr,
     reloading,
     addRepo,
     removeRepo,
