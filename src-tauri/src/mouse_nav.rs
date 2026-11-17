@@ -1,5 +1,6 @@
-//! The mouse's back and forward buttons, and swipes. WKWebView doesn't pass either to
-//! the page, so they're caught here and sent on as a `navigate` event.
+//! The mouse's back and forward buttons, and swipes, caught here and sent on as a
+//! `navigate` event. WKWebView doesn't pass swipes to the page, and the side buttons
+//! only reach it through wry, which gets them wrong.
 
 use std::ptr::NonNull;
 
@@ -28,13 +29,19 @@ pub fn install(app: &AppHandle) {
                 let _ = app.emit_to(MAIN_WINDOW, "navigate", direction);
             }
         }
-        // Passed on unchanged: the page may still want a click of its own.
+        // wry answers side buttons with a script of its own that calls `history.back()`
+        // and throws when the page is zoomed, as it looks up the element under the
+        // pointer in unzoomed coordinates. Swallowed, so `navigate` is the only answer.
+        if is_side_button(event_ref) {
+            return std::ptr::null_mut();
+        }
         event.as_ptr()
     });
-    // SAFETY: the handler returns the event it was given, which is a valid pointer.
+    // SAFETY: the handler returns the event it was given, a valid pointer, or null,
+    // which AppKit takes as the event being consumed.
     let monitor = unsafe {
         NSEvent::addLocalMonitorForEventsMatchingMask_handler(
-            NSEventMask::OtherMouseUp | NSEventMask::Swipe,
+            NSEventMask::OtherMouseDown | NSEventMask::OtherMouseUp | NSEventMask::Swipe,
             &handler,
         )
     };
@@ -48,6 +55,11 @@ fn main_window_number(app: &AppHandle) -> Option<isize> {
     // only ever hides, so the number stays its own.
     let window = unsafe { &*pointer.cast::<NSWindow>() };
     Some(window.windowNumber())
+}
+
+fn is_side_button(event: &NSEvent) -> bool {
+    matches!(event.r#type(), NSEventType::OtherMouseDown | NSEventType::OtherMouseUp)
+        && matches!(event.buttonNumber(), BACK_BUTTON | FORWARD_BUTTON)
 }
 
 fn direction(event: &NSEvent) -> Option<&'static str> {
