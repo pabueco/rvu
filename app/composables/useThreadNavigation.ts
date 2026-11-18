@@ -1,5 +1,5 @@
 import type { ThreadView } from '@core/domain/threadView'
-import { nextNeedingYou, stepThread } from '@core/views/navigation'
+import { nextNeedingYou, stepItem, threadKeyOf } from '@core/views/navigation'
 import { collapseKeys } from '@core/views/collapseKeys'
 import { groupCollapseKey, visibleItems } from '@core/views/threadGroups'
 
@@ -32,8 +32,9 @@ export function useThreadNavigation() {
     focusRequest,
     quoteRequest,
     step(direction: 1 | -1) {
-      open(stepThread({
-        threads: visibleThreads.value,
+      open(stepItem({
+        items: visibleThreads.value,
+        keyOf: threadKeyOf,
         currentKey: selectedThreadKey.value,
         lastIndex,
       }, direction))

@@ -5,6 +5,7 @@ describe('collapseOwner', () => {
   it('reads the PR a key belongs to', () => {
     expect(collapseOwner(collapseKeys.sidebarStack('mine', 'o/r.js#12'))).toEqual({ repo: 'o/r.js', prKey: 'o/r.js#12' })
     expect(collapseOwner(collapseKeys.threadGroup('pr', 'o/r#3'))).toEqual({ repo: 'o/r', prKey: 'o/r#3' })
+    expect(collapseOwner(collapseKeys.fileFolder('o/r#3', 'app/components'))).toEqual({ repo: 'o/r', prKey: 'o/r#3' })
   })
 
   it('reads the repo of a repo’s own sections', () => {
