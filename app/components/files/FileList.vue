@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import { shortAgo } from '@core/domain/preview'
 import type { FileChange, SyncStatus } from '@core/domain/prFiles'
 import type { LocalUnavailable } from '~/composables/usePrFiles'
 
-const { currentPr } = useWorkspace()
+const { currentPr, snapshots } = useWorkspace()
 const files = usePrFiles()
 const { isCollapsed, toggle } = useCollapsed()
 const toast = useToast()
@@ -18,25 +19,38 @@ const UNAVAILABLE: Record<LocalUnavailable, string> = {
 }
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
+const short = (sha: string) => sha.slice(0, 7)
+const now = useNow()
 
-function syncText(status: SyncStatus, differing: number): string {
-  const differ = differing ? ` · ${plural(differing, 'file')} differ${differing === 1 ? 's' : ''}` : ''
+/** How the local branch stands, which leads the line in Local. */
+function syncLead(status: SyncStatus): string {
   switch (status.kind) {
-    case 'in_sync': return 'Local matches GitHub.'
-    case 'ahead': return `${plural(status.commits, 'commit')} not pushed${differ}`
-    case 'behind': return `GitHub has ${plural(status.commits, 'commit')} you haven’t pulled${differ}`
-    case 'diverged': return `Rebased or amended since the last push${differ}`
-    case 'unknown': return `Local differs from GitHub${differ}`
+    case 'in_sync': return 'Local matches GitHub'
+    case 'ahead': return `${plural(status.commits, 'commit')} not pushed`
+    case 'behind': return `GitHub has ${plural(status.commits, 'commit')} you haven’t pulled`
+    case 'diverged': return 'Rebased or amended since the last push'
+    case 'unknown': return 'Differs from GitHub'
   }
 }
 
-/** One line under the switch, saying what's shown and how local stands. */
-const status = computed(() => {
+const differCount = computed(() => {
+  const count = files.differing.value.size
+  return count ? `${plural(count, 'file')} differ${count === 1 ? 's' : ''}` : ''
+})
+
+/** When GitHub's head arrived, if the PR's push history has it. */
+const pushedAgo = computed(() => {
+  const pr = currentPr.value
+  const push = pr && snapshots.value.get(pr.key)?.pushActivity.find(activity => activity.after === pr.headOid)
+  return push ? shortAgo(push.at, now.value) : null
+})
+
+/** Why Local can't be shown, under the line, whichever source is picked. */
+const localProblem = computed(() => {
   const current = local.value
   if (current?.status === 'unavailable') return UNAVAILABLE[current.reason]
   if (current?.status === 'failed') return `Couldn’t read the local branch: ${current.error}`
-  if (!sync.value) return ''
-  return syncText(sync.value, files.differing.value.size)
+  return null
 })
 
 const localDisabled = computed(() => local.value?.status === 'unavailable' || local.value?.status === 'failed')
@@ -103,8 +117,29 @@ async function toggleSeen(file: FileChange) {
           <span v-if="item.count" class="font-normal text-dimmed tabular-nums">{{ item.count }}</span>
         </template>
       </UTabs>
-      <p v-if="status" class="flex items-center gap-1.5 text-xs text-muted">
-        <span class="truncate" :title="status">{{ status }}</span>
+      <!-- What's shown: GitHub's head, how the local branch stands, or what's compared. -->
+      <p class="flex min-h-4 items-center gap-1.5 text-xs text-muted">
+        <template v-if="files.source.value === 'remote' && currentPr">
+          <UIcon name="i-lucide-cloud" class="size-3 shrink-0" />
+          <span class="truncate">
+            GitHub at <span class="font-mono">{{ short(currentPr.headOid) }}</span><template v-if="pushedAgo">, pushed {{ pushedAgo === 'now' ? 'just now' : `${pushedAgo} ago` }}</template>
+          </span>
+        </template>
+        <template v-else-if="files.source.value === 'local' && sync">
+          <UIcon name="i-lucide-laptop" class="size-3 shrink-0" />
+          <span class="truncate">
+            <span class="font-medium text-toned">{{ syncLead(sync) }}</span><template v-if="differCount"> · {{ differCount }}</template>
+          </span>
+        </template>
+        <template v-else-if="files.source.value === 'difference' && files.localVersion.value && currentPr">
+          <UIcon name="i-lucide-git-compare" class="size-3 shrink-0" />
+          <span class="truncate">
+            Local <span class="font-mono">{{ short(files.localVersion.value.tip) }}</span> compared with GitHub <span class="font-mono">{{ short(currentPr.headOid) }}</span>
+          </span>
+        </template>
+      </p>
+      <p v-if="localProblem" class="flex items-center gap-1.5 text-xs text-muted">
+        <span class="truncate" :title="localProblem">{{ localProblem }}</span>
         <UButton
           v-if="local?.status === 'unavailable' && local.reason === 'no_checkout'"
           label="Set local checkout…"
@@ -126,7 +161,7 @@ async function toggleSeen(file: FileChange) {
         />
         <UButton
           v-if="files.source.value !== 'difference'"
-          icon="i-lucide-eye-off"
+          icon="i-lucide-eye"
           label="Hide seen"
           size="xs"
           color="neutral"

@@ -20,6 +20,7 @@ export type Loaded<T> =
 export type LocalUnavailable = 'no_checkout' | 'no_branch' | 'no_base'
 
 export interface LocalVersion {
+  tip: string
   files: FileChange[]
   sync: SyncStatus
   /** How the local branch differs from the host's head, which may first take a fetch. */
@@ -127,7 +128,7 @@ async function loadLocal(pr: PullRequest, load: number): Promise<LocalResult | n
     const sync = syncStatus(local.tip, pr.headOid, local.counts)
     // Loading again keeps what's on screen until the new difference is there.
     const previous = state.value?.local.status === 'ready' ? state.value.local.value.difference : null
-    update(load, { local: { status: 'ready', value: { files, sync, difference: previous ?? { status: 'loading' } } } })
+    update(load, { local: { status: 'ready', value: { tip: local.tip, files, sync, difference: previous ?? { status: 'loading' } } } })
     return { checkout, tip: local.tip, files, sync, fetchError }
   }
   catch (e) {
