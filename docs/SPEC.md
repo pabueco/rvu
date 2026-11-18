@@ -35,6 +35,7 @@ The MVP is a single-user desktop app covering all open PRs in a few manually add
 - A menu bar item with the inbox count and a panel listing the inbox
 - Image and video uploads, with other files handed off to the browser
 - PR actions: shell commands defined once and run on a PR from its header, in a terminal
+- A Files tab with the PR's changed files and their diffs, as GitHub has them or as the local branch has them
 
 **Not in the MVP**
 
@@ -228,6 +229,17 @@ Pasting or dropping an image or video into the editor uploads it, as on github.c
 
 For other file types, or without write access, the app offers "Continue on GitHub": it copies the draft text to the clipboard and opens the thread on github.com, where the user pastes the text and adds the file.
 
+### Files
+
+PR view has two tabs under the header: Conversation, which is the threads, and Files, which shows the changed files with how many of them the user has seen ("Files 3/8"). The tab stays as the user moves between PRs, so a stack can be read file by file. Opening a thread switches to Conversation. Back, forward and a restart remember the tab.
+
+- **Middle pane:** a switch between Remote, Local and Difference, a line saying how the local branch stands against GitHub, a path filter and Hide seen. Below that, the files grouped by folder, each folder collapsible. A row has an icon for added, removed, modified or renamed, the file's name, `+a −d` and a seen toggle. A marker says when the file's local version differs from GitHub's, and another when it changed since the user saw it.
+- **Right pane:** the file's path and size, Mark seen, which goes on to the next file left to see, Open in editor and a menu with Open on GitHub and Copy path. Below that, every hunk of the file. Binary files and files GitHub sends without a diff say so. Lockfiles and other generated files start folded, with Show diff.
+- **Remote** is the PR on GitHub, and works without a checkout. **Local** is the PR as the local branch of the same name has it, committed changes only, from where it left its base branch. **Difference** is how Local differs from Remote, file by file, from GitHub's head to the local tip. Local and Difference need the repo's checkout and the branch in it, and say what's missing otherwise. The switch remembers the last choice.
+- The line under the switch says: Local matches GitHub, 2 commits not pushed, GitHub has 1 commit you haven't pulled, or rebased or amended since the last push, with how many files differ.
+- **Seen** is GitHub's Viewed checkbox for GitHub's version of a file, so it's the same in the browser. GitHub resets it when the file changes, which shows as changed since seen. A local version GitHub doesn't have is marked on this machine, and once a push puts that version on GitHub, the mark goes there.
+- When GitHub's latest commit isn't in the checkout, the app fetches that one commit. It only adds objects to the repo: no branch, tag or working tree changes.
+
 ### Command bar
 
 `Cmd/Ctrl+K` opens a search over what's already synced, so it answers on every keystroke without asking GitHub.
@@ -241,7 +253,8 @@ For other file types, or without write access, the app offers "Continue on GitHu
 
 ### Keyboard
 
-- `j` / `k` move between threads, `n` jumps to the next thread that needs you.
+- `j` / `k` move between threads, `n` jumps to the next thread that needs you. In the Files tab they move between files, and `n` goes to the next file not seen yet.
+- `g c` / `g f` show the PR's conversation or its files, and `v` marks the open file seen, or not.
 - `r` reply, `e` resolve, `d` mark done.
 - Sequences for the rest: `g` to go somewhere, `o` to open something, `c` to copy something.
 - `?` shows them all, and the help button explains setup.

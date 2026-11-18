@@ -163,6 +163,16 @@ An action is a command in the `actions` setting. A run is one execution of it on
 
 **Unread** follows threads: a run that ends while nobody watches its terminal, with the window focused, is news. `core/views/unread.ts` works out every unread dot outside the lists, threads and runs together.
 
+## Files tab
+
+`core/domain/prFiles.ts` and `fileSeen.ts` hold the rules, `core/views/fileTree.ts` the grouping, `adapters/git/localPr.ts` reads `git`, and `usePrFiles` is the reactive glue. Like `useActionRuns`, it reads the workspace, which only knows the tab.
+
+- **Remote** comes from REST `pulls/{n}/files`, which has each file's patch and blob id. GraphQL's `files` only adds the viewer's Viewed state. A head's files never change, so they're kept in memory by head SHA, while Viewed is read on every load. Loading starts when the tab is shown, never in a sync.
+- **Local** is `git diff --raw -p` from the merge base to the local branch's tip. The raw lines give each file's status and blob, which a patch leaves out for a pure rename. The base is the local base branch and every remote's copy of it, all passed to one `git merge-base`, which picks the newest. That's right for a stale local `main` and for a parent restacked locally.
+- **Which files differ** is a blob id comparison, so it needs no fetch. **The difference itself** is `git diff <remote head> <tip>`, limited to the PR's files on either side, so a rebase onto a newer base doesn't bring in the base's changes. It and the ahead/behind count need the remote head locally. When it's missing, `git_fetch_commit` fetches that one commit from the remote that points at the repo. `--no-write-fetch-head` and fetching by id mean only objects are added. It runs in the login shell's environment, which has the SSH agent and credential helpers a terminal would.
+- **The git commands** are fixed in `tools.rs`: refs are prefixed, ids checked as hex, paths come after `--` with `--literal-pathspecs`, and external diff tools and textconv are off. Output is read while the command writes it, since a large diff would otherwise fill the pipe and stall until the timeout.
+- **Seen** lives where the content does. For GitHub's version of a file, it's GitHub's Viewed state, which GitHub dismisses when the file changes. A version only on this machine gets a row in `file_seen`, one per path, keyed by blob id. `pushedSeenMarks` hands those over once a push puts that blob on GitHub. Marking on GitHub is optimistic and reverts with a toast if it fails.
+
 ## Testing
 
 - `pnpm test`: pure domain, sync and adapter tests. No UI, no network.
