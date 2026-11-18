@@ -73,8 +73,9 @@ async function toggleSeen() {
     <template v-else>
       <div class="flex items-center gap-2 px-4 py-1.5 border-b border-default">
         <FilesFileIcon :status="file.status" />
-        <p class="flex-1 min-w-0 truncate font-mono text-xs text-muted select-text" :title="file.path">
-          <template v-if="dirOf(file.path)">{{ dirOf(file.path) }}/</template><span class="text-highlighted">{{ nameOf(file.path) }}</span>
+        <!-- The folder gives way first, so the file's name stays readable. -->
+        <p class="flex-1 min-w-0 flex font-mono text-xs text-muted select-text" :title="file.path">
+          <span v-if="dirOf(file.path)" class="truncate">{{ dirOf(file.path) }}/</span><span class="shrink-0 text-highlighted">{{ nameOf(file.path) }}</span>
         </p>
         <PrStats :stats="{ additions: file.additions, deletions: file.deletions, changedFiles: 1 }" hide-files class="shrink-0 text-xs" />
         <AppTooltip v-if="seen" :text="seen === 'seen' ? 'Mark not seen' : 'Mark seen, and go to the next file'">
