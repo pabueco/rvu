@@ -10,6 +10,8 @@ const props = defineProps<{
   /** Its local content isn't GitHub's. */
   differs: boolean
   selected: boolean
+  /** How far in it starts, in pixels. */
+  indent: number
 }>()
 defineEmits<{ select: [], toggleSeen: [] }>()
 
@@ -17,12 +19,15 @@ const title = computed(() => props.file.previousPath ? `${props.file.path}\nRena
 </script>
 
 <template>
-  <!-- The seen toggle floats over the row, since a button can't hold another. -->
-  <div class="relative">
+  <!-- Two buttons side by side, since a button can't hold the seen toggle. -->
+  <div
+    class="relative flex items-center gap-1.5 rounded-md pr-2 transition-colors"
+    :class="selected ? 'list-item-selected' : 'hover:bg-elevated/50'"
+    :style="{ paddingInlineStart: `${indent}px` }"
+  >
     <button
       type="button"
-      class="relative w-full flex items-center gap-1.5 rounded-md border border-transparent py-1.5 pl-2.5 pr-8 text-left text-xs transition-colors"
-      :class="selected ? 'list-item-selected' : 'hover:bg-elevated/50'"
+      class="flex-1 min-w-0 flex items-center gap-1.5 py-1.5 text-left"
       :aria-current="selected ? 'true' : undefined"
       :title="title"
       @click="$emit('select')"
@@ -36,21 +41,20 @@ const title = computed(() => props.file.previousPath ? `${props.file.path}\nRena
       <PrStats
         :stats="{ additions: file.additions, deletions: file.deletions, changedFiles: 1 }"
         hide-files
-        class="shrink-0"
+        class="shrink-0 text-[11.5px]"
         :class="{ 'opacity-60': seen === 'seen' }"
       />
     </button>
-    <div v-if="seen" class="absolute inset-y-0 right-1 flex items-center">
-      <UButton
-        :icon="seen === 'seen' ? 'i-lucide-circle-check' : 'i-lucide-circle'"
-        size="xs"
-        variant="ghost"
-        :color="seen === 'seen' ? 'success' : 'neutral'"
-        :aria-label="seen === 'seen' ? 'Seen. Mark it not seen' : 'Mark seen'"
-        :aria-pressed="seen === 'seen'"
-        :ui="{ leadingIcon: seen === 'seen' ? '' : 'text-dimmed' }"
-        @click="$emit('toggleSeen')"
-      />
-    </div>
+    <button
+      v-if="seen"
+      type="button"
+      class="shrink-0 flex rounded p-0.5 transition-colors hover:bg-elevated"
+      :class="seen === 'seen' ? 'text-success' : 'text-dimmed hover:text-highlighted'"
+      :aria-label="seen === 'seen' ? 'Seen. Mark it not seen' : 'Mark seen'"
+      :aria-pressed="seen === 'seen'"
+      @click="$emit('toggleSeen')"
+    >
+      <UIcon :name="seen === 'seen' ? 'i-lucide-circle-check' : 'i-lucide-circle'" class="size-3.5" />
+    </button>
   </div>
 </template>

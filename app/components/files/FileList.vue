@@ -63,6 +63,9 @@ const emptyMessage = computed(() => {
   return files.source.value === 'difference' ? 'Local matches GitHub.' : 'No files changed.'
 })
 
+/** A file's icon sits under its folder's icon, one chevron in. */
+const indent = (depth: number) => 8 + depth * 18
+
 async function toggleSeen(file: FileChange) {
   try {
     await files.toggleSeen(file, { advance: false })
@@ -116,30 +119,29 @@ async function toggleSeen(file: FileChange) {
       </div>
     </header>
 
-    <div class="flex-1 min-h-0 overflow-y-auto p-1.5 space-y-0.5">
-      <p v-if="!files.groups.value.length" class="px-2 py-6 text-center text-sm text-muted">
+    <div class="flex-1 min-h-0 overflow-y-auto p-1.5">
+      <p v-if="!files.rows.value.length" class="px-2 py-6 text-center text-sm text-muted">
         {{ emptyMessage }}
       </p>
-      <template v-for="group in files.groups.value" :key="group.dir">
-        <ThreadsSectionHeader
-          v-if="group.dir"
-          :label="group.dir"
-          :count="group.files.length"
-          :collapsed="isCollapsed(files.folderKey(group.dir), false)"
-          @toggle="toggle(files.folderKey(group.dir), false)"
+      <template v-for="{ node, depth } in files.rows.value" :key="node.kind === 'file' ? node.file.path : `${node.path}/`">
+        <FilesFolderRow
+          v-if="node.kind === 'folder'"
+          :name="node.name"
+          :count="node.fileCount"
+          :indent="indent(depth)"
+          :collapsed="isCollapsed(files.folderKey(node.path), false)"
+          @toggle="toggle(files.folderKey(node.path), false)"
         />
-        <template v-if="!group.dir || !isCollapsed(files.folderKey(group.dir), false)">
-          <FilesFileRow
-            v-for="file in group.files"
-            :key="file.path"
-            :file="file"
-            :seen="files.seenOf(file)"
-            :differs="files.source.value !== 'difference' && files.differing.value.has(file.path)"
-            :selected="file.path === files.selectedFile.value?.path"
-            @select="files.select(file.path)"
-            @toggle-seen="toggleSeen(file)"
-          />
-        </template>
+        <FilesFileRow
+          v-else
+          :file="node.file"
+          :indent="indent(depth)"
+          :seen="files.seenOf(node.file)"
+          :differs="files.source.value !== 'difference' && files.differing.value.has(node.file.path)"
+          :selected="node.file.path === files.selectedFile.value?.path"
+          @select="files.select(node.file.path)"
+          @toggle-seen="toggleSeen(node.file)"
+        />
       </template>
     </div>
     <SidebarCheckoutDialog v-if="currentPr" v-model:open="checkoutOpen" :repo="currentPr.repo" />

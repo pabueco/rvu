@@ -3,7 +3,7 @@ import { onHost, pushedSeenMarks, seenState, type SeenContext, type SeenState, t
 import { contentKey, differingPaths, syncStatus, type FileChange, type FileSource, type SyncStatus } from '@core/domain/prFiles'
 import type { PullRequest } from '@core/domain/types'
 import { collapseKeys } from '@core/views/collapseKeys'
-import { fileGroups, seenProgress, visibleFiles } from '@core/views/fileTree'
+import { filesOf, fileTree, seenProgress, treeRows } from '@core/views/fileTree'
 import { nextMatching, stepItem } from '@core/views/navigation'
 import { gitDiff, gitFetchCommit, gitLocalPr } from '~/platform/tauri'
 import { services, useWorkspace, whenReady } from './useWorkspace'
@@ -232,25 +232,32 @@ function seenOf(file: FileChange): SeenState | null {
   return source.value === 'difference' ? null : seenState(file, seenContext.value)
 }
 
-const progress = computed(() => seenProgress(source.value === 'difference' ? [] : files.value, file => seenOf(file) ?? 'unseen'))
+/** Of the version being reviewed: GitHub's, or the local one, which the difference is about too. */
+const progress = computed(() => {
+  const reviewed = source.value === 'remote' ? files.value : localVersion.value?.files ?? []
+  return seenProgress(reviewed, file => seenState(file, seenContext.value))
+})
 
-function folderKey(dir: string) {
-  return collapseKeys.fileFolder(state.value?.prKey ?? '', dir)
+function folderKey(path: string) {
+  return collapseKeys.fileFolder(state.value?.prKey ?? '', path)
 }
 
 const pickedPath = computed(() => (state.value && pickedPaths.value[state.value.prKey]) ?? null)
 
-const groups = computed(() => fileGroups(files.value, {
+const tree = computed(() => fileTree(files.value, {
   filter: filter.value,
   hideSeen: hideSeen.value && source.value !== 'difference',
   seenOf: file => seenOf(file) ?? 'unseen',
   keepPath: pickedPath.value,
 }))
 
-const listedFiles = computed(() => {
+/** What the list shows, top to bottom. */
+const rows = computed(() => {
   const { isCollapsed } = useCollapsed()
-  return visibleFiles(groups.value, dir => isCollapsed(folderKey(dir), false))
+  return treeRows(tree.value, path => isCollapsed(folderKey(path), false))
 })
+
+const listedFiles = computed(() => filesOf(rows.value))
 
 /** The one picked, or else the first one left to see. */
 const selectedFile = computed<FileChange | null>(() => {
@@ -357,8 +364,7 @@ export function usePrFiles() {
     sourceFiles,
     localVersion,
     differing,
-    groups,
-    listedFiles,
+    rows,
     selectedFile,
     progress,
     filter,
