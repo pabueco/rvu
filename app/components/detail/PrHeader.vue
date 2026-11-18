@@ -3,9 +3,12 @@ import { shortAgo } from "@core/domain/preview";
 import { PR_STATE_LABELS, prState } from "@core/domain/prStatus";
 import { PR_STATE_BADGES } from "~/prStateBadges";
 import { shortcutKeys, type ShortcutId } from "~/shortcuts";
+import type { TabOption } from "~/components/TabButtons.vue";
+import type { PrTab } from "~/composables/useWorkspace";
 
-const { currentPr, selection, snapshots, titleParser } = useWorkspace();
+const { currentPr, selection, snapshots, titleParser, prTab } = useWorkspace();
 const commands = usePrCommands();
+const files = usePrFiles();
 
 const now = ref(Date.now());
 let timer: ReturnType<typeof setInterval>;
@@ -69,6 +72,14 @@ const branchMenu = computed(() => [
 ]);
 
 const inFolder = computed(() => selection.value.kind === "folder");
+
+const tabs = computed<TabOption<PrTab>[]>(() => {
+  const { seen, total } = files.progress.value;
+  return [
+    { value: "conversation", label: "Conversation", shortcut: "goConversation" },
+    { value: "files", label: "Files", shortcut: "goFiles", count: total ? `${seen}/${total}` : currentPr.value?.stats?.changedFiles },
+  ];
+});
 
 const actionsMenu = computed(() => {
   const onGraphite = commands.provider.value === "graphite";
@@ -296,5 +307,14 @@ const actionsMenu = computed(() => {
         >
       </span>
     </div>
+
+    <!-- Tabs only in PR view: a smart folder lists threads, so it's always the conversation there. -->
+    <TabButtons
+      v-if="!inFolder"
+      v-model="prTab"
+      :options="tabs"
+      label="What to show of the PR"
+      class="mt-2 -ms-1.5"
+    />
   </header>
 </template>

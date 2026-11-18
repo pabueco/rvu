@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { contentKey, differingPaths, isGenerated, syncStatus, type FileChange } from './prFiles'
+import { contentKey, differingPaths, firstChangedLine, isGenerated, syncStatus, type FileChange } from './prFiles'
 
 const file = (path: string, blobSha: string | null, status: FileChange['status'] = 'modified'): FileChange =>
   ({ path, previousPath: null, status, additions: 1, deletions: 0, blobSha, patch: '' })
@@ -52,5 +52,20 @@ describe('isGenerated', () => {
   it('leaves source alone', () => {
     expect(isGenerated('core/domain/prFiles.ts')).toBe(false)
     expect(isGenerated('docs/lock.md')).toBe(false)
+  })
+})
+
+describe('firstChangedLine', () => {
+  it('finds the first added line', () => {
+    expect(firstChangedLine({ ...file('a', '1'), patch: '@@ -10,3 +10,4 @@\n ctx\n-old\n+new\n ctx' })).toBe(11)
+  })
+
+  it('falls back to where the hunk starts when lines are only removed', () => {
+    expect(firstChangedLine({ ...file('a', '1'), patch: '@@ -10,2 +10,1 @@\n ctx\n-old' })).toBe(10)
+  })
+
+  it('has nothing for a removed file, or one without a patch', () => {
+    expect(firstChangedLine(file('a', null, 'removed'))).toBeNull()
+    expect(firstChangedLine({ ...file('a', '1'), patch: null })).toBeNull()
   })
 })

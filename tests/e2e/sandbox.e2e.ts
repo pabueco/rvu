@@ -57,6 +57,19 @@ describe('sandbox', () => {
     expect(side.branchDepth).toBe(1)
   })
 
+  it('reads a PR\'s files, and sets and clears the viewer\'s Viewed checkbox', async () => {
+    const pr = await plainPr()
+    const files = await adapter.fetchPrFiles(SANDBOX, pr.number)
+    expect(files.map(f => f.path).sort()).toEqual(['changes.txt', 'plain.txt'])
+    expect(files.every(f => f.blobSha && f.patch?.startsWith('@@'))).toBe(true)
+
+    assertSandbox(SANDBOX)
+    await adapter.setFileViewed(pr.nodeId, 'plain.txt', true)
+    expect((await adapter.fetchViewedFiles(pr.nodeId))['plain.txt']).toBe('viewed')
+    await adapter.setFileViewed(pr.nodeId, 'plain.txt', false)
+    expect((await adapter.fetchViewedFiles(pr.nodeId))['plain.txt']).toBe('unviewed')
+  })
+
   it('maps a real code thread and the main conversation', async () => {
     const pr = await plainPr()
     const [snapshot] = await adapter.fetchPulls(SANDBOX, [pr.nodeId])

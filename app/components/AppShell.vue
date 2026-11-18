@@ -6,7 +6,7 @@ import { listen } from '@tauri-apps/api/event'
 useKeyboardShortcuts()
 useDisplaySize()
 
-const { selection, currentPr, reload, goBack, goForward, sidebarHidden, setSidebarHidden } = useWorkspace()
+const { selection, currentPr, prTab, reload, goBack, goForward, sidebarHidden, setSidebarHidden } = useWorkspace()
 // Up here rather than in the sidebar, so they work while it's hidden.
 const { settingsOpen, helpOpen, shortcutsOpen, addRepoOpen } = useAppDialogs()
 const { currentPrRuns, panelVisible, setPanelCollapsed, inActionsFolder } = useActionRuns()
@@ -37,7 +37,10 @@ const detailBasis = 'flex-[1_1_420px]'
 const lanesBasis = 'flex-[1_1_800px]'
 
 const headerSpansLanes = computed(() => selection.value.kind === 'pr' && currentPr.value !== null)
-const list = computed(() => selection.value.kind === 'folder' ? folderById(selection.value.id).list : 'threads')
+const list = computed(() => {
+  if (selection.value.kind === 'folder') return folderById(selection.value.id).list
+  return prTab.value === 'files' ? 'files' : 'threads'
+})
 </script>
 
 <template>
@@ -84,10 +87,12 @@ const list = computed(() => selection.value.kind === 'folder' ? folderById(selec
           >
             <ActionsRunList v-if="list === 'runs'" />
             <ThreadsDraftsList v-else-if="list === 'drafts'" />
+            <FilesFileList v-else-if="list === 'files'" />
             <ThreadsThreadList v-else />
           </UDashboardPanel>
           <UDashboardPanel id="detail" :ui="{ root: [root, detailBasis] }">
             <ActionsRunDetail v-if="list === 'runs'" />
+            <FilesFileDiff v-else-if="list === 'files'" />
             <DetailThreadDetail v-else />
           </UDashboardPanel>
         </div>

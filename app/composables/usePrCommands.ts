@@ -1,4 +1,5 @@
 import { vscodeLink } from '@core/domain/editorLink'
+import { firstChangedLine } from '@core/domain/prFiles'
 import { checkoutCommand, prWebUrl, PROVIDER_LABELS, type Provider } from '@core/domain/prLinks'
 import { prStateChanges, type ChangeablePrState } from '@core/domain/prStatus'
 import { isAuthor, isDirectlyRequested } from '@core/domain/roles'
@@ -19,12 +20,31 @@ export function usePrCommands() {
 
   const threadUrl = computed(() => selectedThread.value ? threadUrlFor(selectedThread.value) : null)
 
-  const editorUrl = computed(() => {
-    const view = selectedThread.value
-    const path = checkouts.value[view?.pr.repo ?? '']
-    if (!view?.thread.path || !path) return null
-    return vscodeLink(path, view.thread.path, view.thread.lineRange?.end)
+  const files = usePrFiles()
+
+  /** The file in the Files tab, otherwise the open thread's. */
+  const editorTarget = computed(() => {
+    const file = files.shown.value ? files.selectedFile.value : null
+    if (file) return file.status === 'removed' ? null : { path: file.path, line: firstChangedLine(file) }
+    const thread = files.shown.value ? null : selectedThread.value?.thread
+    return thread?.path ? { path: thread.path, line: thread.lineRange?.end ?? null } : null
   })
+
+  const editorUrl = computed(() => {
+    const checkout = checkouts.value[currentPr.value?.repo ?? '']
+    const target = editorTarget.value
+    return checkout && target ? vscodeLink(checkout, target.path, target.line) : null
+  })
+
+  /** GitHub anchors a file in a PR's diff by its path's SHA-256. */
+  async function openFileOnGitHub() {
+    const pr = currentPr.value
+    const path = files.selectedFile.value?.path
+    if (!pr || !path) return
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(path))
+    const hex = [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('')
+    open(`${pr.url}/files#diff-${hex}`)
+  }
 
   const open = (url: string | null | undefined) => {
     if (url) void openExternal(url)
@@ -100,6 +120,7 @@ export function usePrCommands() {
 
   /** Reads the PR again now, rather than when a sync gets to it. */
   async function refresh() {
+    files.reload()
     try {
       await refreshCurrentPr()
     }
@@ -133,6 +154,8 @@ export function usePrCommands() {
     openPendingComment,
     discardPendingReview,
     openInEditor: () => open(editorUrl.value),
+    openFileOnGitHub: () => void openFileOnGitHub(),
+    copyPath: () => copy(files.selectedFile.value?.path, 'path'),
     copyBranch: () => copy(currentPr.value?.headRef, 'branch name'),
     copyCheckout: () => copy(checkout.value, 'checkout command'),
     copyPrLink: () => copy(prUrl.value, 'link to PR'),

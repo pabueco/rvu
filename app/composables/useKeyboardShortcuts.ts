@@ -1,5 +1,6 @@
 import { useHotkeys } from '@tanstack/vue-hotkeys'
 import { canToggleResolved } from '@core/domain/types'
+import type { PrTab } from './useWorkspace'
 import type { RoleFilter } from '@core/views/roleFilter'
 import { CONTENT_TEXT_SIZE, UI_ZOOM } from '~/displaySize'
 import { SHORTCUTS, type ShortcutId } from '~/shortcuts'
@@ -7,11 +8,12 @@ import { SHORTCUTS, type ShortcutId } from '~/shortcuts'
 /** What each shortcut does, for the keys themselves and for the command bar. */
 export function useShortcutActions(): Record<ShortcutId, () => void> {
   const {
-    selectedThread, currentPr, threads, setResolved, markDone, clearOverride, select, openThread, goBack, goForward, reload,
+    selectedThread, currentPr, threads, setResolved, markDone, clearOverride, select, openThread, goBack, goForward, reload, prTab, selection,
     replyPlacement, setReplyPlacement, splitPreview, setSplitPreview, sidebarHidden, setSidebarHidden, filterableFolder, setFolderFilter,
     uiZoom, setUiZoom, contentTextSize, setContentTextSize,
   } = useWorkspace()
   const navigation = useThreadNavigation()
+  const files = usePrFiles()
   const commands = usePrCommands()
   const { settingsOpen, shortcutsOpen, commandBarOpen } = useAppDialogs()
   const { panelCollapsed, setPanelCollapsed } = useActionRuns()
@@ -27,14 +29,23 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     }
   }
 
+  /** From a smart folder, the open thread's PR comes up in PR view with that tab. */
+  function showTab(tab: PrTab) {
+    if (selection.value.kind === 'folder') {
+      if (!selectedThread.value) return
+      commands.openPrView()
+    }
+    prTab.value = tab
+  }
+
   const filterBy = (filter: RoleFilter) => {
     if (filterableFolder.value) void setFolderFilter(filterableFolder.value, filter)
   }
 
   return {
-    nextThread: () => navigation.step(1),
-    previousThread: () => navigation.step(-1),
-    nextNeedingYou: () => navigation.nextNeedingYou(),
+    nextThread: () => files.shown.value ? files.step(1) : navigation.step(1),
+    previousThread: () => files.shown.value ? files.step(-1) : navigation.step(-1),
+    nextNeedingYou: () => files.shown.value ? files.selectNextUnseen() : navigation.nextNeedingYou(),
     goBack,
     goForward,
     goInbox: () => select({ kind: 'folder', id: 'inbox' }),
@@ -46,6 +57,12 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
       if (main) void openThread(main)
     },
     goPrView: commands.openPrView,
+    goConversation: () => showTab('conversation'),
+    goFiles: () => showTab('files'),
+    toggleSeen: () => {
+      const file = files.selectedFile.value
+      if (files.shown.value && file && files.seenOf(file) !== null) void attempt(() => files.toggleSeen(file, { advance: true }))
+    },
     filterAll: () => filterBy('all'),
     filterMine: () => filterBy('mine'),
     filterReviewing: () => filterBy('reviewing'),

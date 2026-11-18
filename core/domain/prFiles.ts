@@ -1,4 +1,5 @@
 // The files a PR changes, as GitHub has them (remote) or as the local branch has them.
+import { parseDiffHunk } from './diffHunk'
 
 export type FileStatus = 'added' | 'removed' | 'modified' | 'renamed'
 
@@ -70,4 +71,12 @@ const GENERATED_PATTERN = /(\.min\.(js|css)|\.map|\.snap)$|(^|\/)__snapshots__\/
 /** Files people rarely read line by line, whose diff starts folded. */
 export function isGenerated(path: string): boolean {
   return GENERATED_NAMES.has(path.slice(path.lastIndexOf('/') + 1)) || GENERATED_PATTERN.test(path)
+}
+
+/** Where an editor should open the file: its first added line, else where its first hunk starts. */
+export function firstChangedLine(file: FileChange): number | null {
+  if (file.status === 'removed') return null
+  const lines = parseDiffHunk(file.patch)
+  const added = lines.find(line => line.type === 'add')
+  return added?.newLine ?? lines.find(line => line.newLine !== null)?.newLine ?? null
 }

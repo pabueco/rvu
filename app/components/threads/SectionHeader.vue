@@ -23,8 +23,9 @@ defineEmits<{ toggle: [] }>()
       :aria-expanded="collapsed === undefined ? undefined : !collapsed"
       @click="collapsed !== undefined && $emit('toggle')"
     >
-      <span class="font-medium" :class="highlight ? 'text-primary' : 'text-muted'">{{ label }}</span>
-      <span v-if="count !== undefined" class="tabular-nums" :class="highlight ? 'text-primary' : 'text-muted'">{{ count }}</span>
+      <!-- A long label, such as a folder's path, gives way before the count. -->
+      <span class="truncate font-medium" :class="highlight ? 'text-primary' : 'text-muted'" :title="label">{{ label }}</span>
+      <span v-if="count !== undefined" class="shrink-0 tabular-nums" :class="highlight ? 'text-primary' : 'text-muted'">{{ count }}</span>
       <span class="flex-1" />
       <UIcon
         v-if="collapsed !== undefined"

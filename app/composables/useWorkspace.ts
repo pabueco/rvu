@@ -118,8 +118,17 @@ const folderFilters = shallowRef(DEFAULT_FOLDER_FILTERS)
 const selection = shallowRef<Selection>({ kind: 'folder', id: 'inbox' })
 const selectedThreadKey = ref<string | null>(null)
 
+/** What PR view shows. It stays as PRs change, so a stack can be read file by file. */
+export type PrTab = 'conversation' | 'files'
+const prTab = ref<PrTab>('conversation')
+
 /** Where the viewer is, for going back there, and for a restart to open there again. */
-interface Place { selection: Selection, threadKey: string | null }
+interface Place {
+  selection: Selection
+  threadKey: string | null
+  /** Missing from places saved before there were tabs. */
+  prTab?: PrTab
+}
 const LAST_VIEW_SETTING = 'lastView'
 
 const sameSelection = (a: Selection, b: Selection) =>
@@ -308,10 +317,12 @@ async function loadViewer(): Promise<Viewer> {
 }
 
 const readyCallbacks: (() => Promise<void>)[] = []
+let ready = false
 
-/** Lets other composables load their state once the services exist. */
+/** Lets other composables load their state once the services exist, or at once if they do. */
 export function whenReady(callback: () => Promise<void>) {
-  readyCallbacks.push(callback)
+  if (ready) void callback()
+  else readyCallbacks.push(callback)
 }
 
 async function start() {
@@ -361,6 +372,7 @@ async function start() {
     window.addEventListener('focus', () => onFocusChange(true))
     window.addEventListener('blur', () => onFocusChange(false))
     for (const callback of readyCallbacks) await callback()
+    ready = true
     for (const repo of repos.value) void syncRepo(repo)
   }
   catch (e) {
@@ -608,10 +620,11 @@ async function restoreLastView() {
     const view = findThread(last.threadKey)
     // A thread with news since stays unread until the viewer opens it themselves.
     showPlace(saved, view && !view.unread ? view : null)
+    prTab.value = last.prTab ?? 'conversation'
   }
-  history = startHistory({ selection: selection.value, threadKey: selectedThreadKey.value })
-  watch([selection, selectedThreadKey], ([next, threadKey]) => {
-    const place: Place = { selection: next, threadKey }
+  history = startHistory({ selection: selection.value, threadKey: selectedThreadKey.value, prTab: prTab.value })
+  watch([selection, selectedThreadKey, prTab], ([next, threadKey, tab]) => {
+    const place: Place = { selection: next, threadKey, prTab: tab }
     void store.setSetting(LAST_VIEW_SETTING, place)
     recordVisit(place)
   })
@@ -622,11 +635,12 @@ function recordVisit(place: Place) {
   if (!history) return
   const current = history.entries[history.index]!
   const samePlaceSelected = sameSelection(current.selection, place.selection)
+  const sameTab = (current.prTab ?? 'conversation') === place.prTab
   // Going back or forward lands exactly on the entry it went to.
-  if (samePlaceSelected && current.threadKey === place.threadKey) return
+  if (samePlaceSelected && sameTab && current.threadKey === place.threadKey) return
   // A PR's default thread is part of selecting it, and J/K skim within one place.
   const passing = place.threadKey !== null && (place.threadKey === autoOpened || place.threadKey === steppedTo)
-  history = visit(history, place, samePlaceSelected && passing ? 'replace' : 'push')
+  history = visit(history, place, samePlaceSelected && sameTab && passing ? 'replace' : 'push')
 }
 
 function goBy(delta: 1 | -1) {
@@ -634,11 +648,12 @@ function goBy(delta: 1 | -1) {
   const target = move(history, delta, ({ selection: place }) =>
     place.kind === 'folder' || snapshots.value.has(place.prKey))
   if (!target) return
-  const { selection: place, threadKey } = target.entry
+  const { selection: place, threadKey, prTab: tab = 'conversation' } = target.entry
   const view = findThread(threadKey)
   // As it will be shown, so a thread that's gone since doesn't make showing it a new step.
-  history = visit(target.history, { selection: place, threadKey: view ? threadKey : null }, 'replace')
+  history = visit(target.history, { selection: place, threadKey: view ? threadKey : null, prTab: tab }, 'replace')
   showPlace(place, view)
+  prTab.value = tab
 }
 
 const goBack = () => goBy(-1)
@@ -648,7 +663,7 @@ const goForward = () => goBy(1)
 let steppedTo: string | null = null
 
 function stepToThread(view: ThreadView) {
-  void openThread(view)
+  void showThread(view)
   steppedTo = view.thread.key
 }
 
@@ -658,7 +673,7 @@ let autoOpened: string | null = null
 function openDefaultThread(prKey: string) {
   const view = defaultThreadForPr(threads.value, prKey)
   if (!view || view.thread.key === selectedThreadKey.value) return
-  void openThread(view)
+  void showThread(view)
   autoOpened = view.thread.key
 }
 
@@ -707,8 +722,17 @@ async function openFromOutside(threadKey: string | null) {
 /** Where the open thread starts. A new object each time, so reopening goes back there. */
 const openedAt = shallowRef<{ messageId: string | null }>({ messageId: null })
 
-/** Opens where reading picks up, or at `messageId`, such as the comment a link came from. */
-async function openThread(view: ThreadView, messageId?: string) {
+/**
+ * Opens where reading picks up, or at `messageId`, such as the comment a link came from.
+ * A thread someone asked for is in the conversation, so that's what PR view shows.
+ */
+function openThread(view: ThreadView, messageId?: string) {
+  prTab.value = 'conversation'
+  return showThread(view, messageId)
+}
+
+/** Opens a thread without leaving the PR's tab, as selecting a PR or J/K does. */
+async function showThread(view: ThreadView, messageId?: string) {
   autoOpened = null
   steppedTo = null
   selectedThreadKey.value = view.thread.key
@@ -959,6 +983,7 @@ export function useWorkspace() {
     selection,
     selectedThreadKey,
     selectedThread,
+    prTab,
     currentPr,
     sidebar,
     threads,
