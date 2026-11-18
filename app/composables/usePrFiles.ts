@@ -125,7 +125,9 @@ async function loadLocal(pr: PullRequest, load: number): Promise<LocalResult | n
     if (diff === null) throw new Error('git couldn’t compare the branch with its base.')
     const files = parseGitDiff(diff)
     const sync = syncStatus(local.tip, pr.headOid, local.counts)
-    update(load, { local: { status: 'ready', value: { files, sync, difference: { status: 'loading' } } } })
+    // Loading again keeps what's on screen until the new difference is there.
+    const previous = state.value?.local.status === 'ready' ? state.value.local.value.difference : null
+    update(load, { local: { status: 'ready', value: { files, sync, difference: previous ?? { status: 'loading' } } } })
     return { checkout, tip: local.tip, files, sync, fetchError }
   }
   catch (e) {
