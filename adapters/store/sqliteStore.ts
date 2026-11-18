@@ -45,6 +45,7 @@ export class SqliteStore implements Store {
       { sql: 'DELETE FROM pr_snapshot WHERE repo = ?', params: [repo] },
       { sql: 'DELETE FROM sync_meta WHERE repo = ?', params: [repo] },
       { sql: 'DELETE FROM setting WHERE key = ?', params: [`stackNames:${repo}`] },
+      { sql: 'DELETE FROM file_seen WHERE substr(pr_key, 1, ?) = ?', params: [repo.length + 1, `${repo}#`] },
     ])
   }
 
@@ -72,12 +73,30 @@ export class SqliteStore implements Store {
    * unsent reply stays visible rather than vanishing.
    */
   async pruneClosed(before: string) {
-    await this.db.batch([{
-      sql: `DELETE FROM pr_snapshot
-            WHERE status = 'closed' AND updated_at < ?
-              AND pr_key NOT IN (SELECT pr_key FROM draft)`,
-      params: [before],
-    }])
+    const pruned = `SELECT pr_key FROM pr_snapshot
+                    WHERE status = 'closed' AND updated_at < ?
+                      AND pr_key NOT IN (SELECT pr_key FROM draft)`
+    await this.db.batch([
+      { sql: `DELETE FROM file_seen WHERE pr_key IN (${pruned})`, params: [before] },
+      { sql: `DELETE FROM pr_snapshot WHERE pr_key IN (${pruned})`, params: [before] },
+    ])
+  }
+
+  /** The content each path was marked seen at, for content the host doesn't have. */
+  async listFileSeen(prKey: string): Promise<Record<string, string>> {
+    const rows = await this.db.select('SELECT path, content_key FROM file_seen WHERE pr_key = ?', [prKey])
+    return Object.fromEntries(rows.map(r => [String(r.path), String(r.content_key)]))
+  }
+
+  /** Null forgets the path's mark. */
+  async setFileSeen(prKey: string, path: string, contentKey: string | null) {
+    await this.db.batch([contentKey
+      ? {
+          sql: `INSERT INTO file_seen (pr_key, path, content_key, seen_at) VALUES (?, ?, ?, ?)
+                ON CONFLICT (pr_key, path) DO UPDATE SET content_key = excluded.content_key, seen_at = excluded.seen_at`,
+          params: [prKey, path, contentKey, this.now()],
+        }
+      : { sql: 'DELETE FROM file_seen WHERE pr_key = ? AND path = ?', params: [prKey, path] }])
   }
 
   async getSyncMeta(repo: string): Promise<SyncMeta> {

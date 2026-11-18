@@ -156,6 +156,8 @@ describe('SqliteStore', () => {
     await store.setSyncMeta('o/r', { etag: 'e', lastFullAt: 1 })
     await store.setSetting('stackNames:o/r', [{ name: 'A', prKeys: ['o/r#1'] }])
     await store.setSetting('stackNames:o/other', [{ name: 'B', prKeys: ['o/other#2'] }])
+    await store.setFileSeen('o/r#1', 'a.ts', 'blob')
+    await store.setFileSeen('o/other#2', 'a.ts', 'blob')
 
     await store.removeRepo('o/r')
 
@@ -164,6 +166,17 @@ describe('SqliteStore', () => {
     expect(await store.getSyncMeta('o/r')).toEqual({ etag: null, lastFullAt: 0 })
     expect(await store.getSetting('stackNames:o/r')).toBeNull()
     expect(await store.getSetting('stackNames:o/other')).toEqual([{ name: 'B', prKeys: ['o/other#2'] }])
+    expect(await store.listFileSeen('o/r#1')).toEqual({})
+    expect(await store.listFileSeen('o/other#2')).toEqual({ 'a.ts': 'blob' })
+  })
+
+  it('keeps one seen mark per file, and forgets it', async () => {
+    await store.setFileSeen('o/r#1', 'a.ts', 'one')
+    await store.setFileSeen('o/r#1', 'a.ts', 'two')
+    await store.setFileSeen('o/r#1', 'b.ts', 'removed')
+    expect(await store.listFileSeen('o/r#1')).toEqual({ 'a.ts': 'two', 'b.ts': 'removed' })
+    await store.setFileSeen('o/r#1', 'a.ts', null)
+    expect(await store.listFileSeen('o/r#1')).toEqual({ 'b.ts': 'removed' })
   })
 
   it('defaults sync meta and updates it', async () => {
@@ -234,10 +247,14 @@ describe('SqliteStore', () => {
       { ...snapshot(4), pr: { ...snapshot(4).pr, updatedAt: '2026-01-01' } },
     ])
     await store.saveDraft(newDraft('T', 'o/r#3', 't'))
+    await store.setFileSeen('o/r#1', 'a.ts', 'blob')
+    await store.setFileSeen('o/r#2', 'a.ts', 'blob')
 
     await store.pruneClosed('2026-06-01')
 
     expect((await store.loadSnapshots()).map(s => s.pr.number).sort()).toEqual([2, 3, 4])
+    expect(await store.listFileSeen('o/r#1')).toEqual({})
+    expect(await store.listFileSeen('o/r#2')).toEqual({ 'a.ts': 'blob' })
   })
 
   it('remembers what it has notified about', async () => {

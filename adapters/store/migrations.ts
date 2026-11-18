@@ -70,12 +70,18 @@ export const MIGRATIONS: string[][] = [
       dismissed INTEGER NOT NULL DEFAULT 0
     )`,
   ],
+  [
+    // Seen marks on content that's only local. GitHub keeps them for its own version.
+    `CREATE TABLE file_seen (
+      pr_key TEXT NOT NULL,
+      path TEXT NOT NULL,
+      content_key TEXT NOT NULL,
+      seen_at INTEGER NOT NULL,
+      PRIMARY KEY (pr_key, path)
+    )`,
+  ],
 ]
 
-/**
- * The remote cache is disposable. When the snapshot shape changes, bump this:
- * the cache is wiped and refetched, with no data migration to write.
- */
 export const CACHE_VERSION = 8
 
 export async function migrate(db: Db) {
