@@ -3,10 +3,8 @@ import { shortAgo } from "@core/domain/preview";
 import { PR_STATE_LABELS, prState } from "@core/domain/prStatus";
 import { PR_STATE_BADGES } from "~/prStateBadges";
 import { shortcutKeys, type ShortcutId } from "~/shortcuts";
-import type { TabOption } from "~/components/TabButtons.vue";
-import type { PrTab } from "~/composables/useWorkspace";
 
-const { currentPr, selection, snapshots, titleParser, prTab } = useWorkspace();
+const { currentPr, selection, snapshots, titleParser, prTab, threads } = useWorkspace();
 const commands = usePrCommands();
 const files = usePrFiles();
 
@@ -73,13 +71,21 @@ const branchMenu = computed(() => [
 
 const inFolder = computed(() => selection.value.kind === "folder");
 
-const tabs = computed<TabOption<PrTab>[]>(() => {
+const tabs = computed(() => {
+  const pr = currentPr.value;
   const { seen, total } = files.progress.value;
+  const threadCount = threads.value.filter(
+    (view) => view.pr.key === pr?.key && view.thread.kind !== "description",
+  ).length;
   return [
-    { value: "conversation", label: "Conversation", shortcut: "goConversation" },
-    { value: "files", label: "Files", shortcut: "goFiles", count: total ? `${seen}/${total}` : currentPr.value?.stats?.changedFiles },
+    { value: "conversation", label: "Conversation", shortcut: "goConversation" as const, count: threadCount },
+    { value: "files", label: "Files", shortcut: "goFiles" as const, count: total ? `${seen}/${total}` : pr?.stats?.changedFiles },
   ];
 });
+
+function showTab(value: string | number) {
+  if (value === "conversation" || value === "files") prTab.value = value;
+}
 
 const actionsMenu = computed(() => {
   const onGraphite = commands.provider.value === "graphite";
@@ -166,7 +172,8 @@ const actionsMenu = computed(() => {
 <template>
   <header
     v-if="currentPr && state"
-    class="px-4 py-2.5 border-b border-default"
+    class="px-4 pt-2.5 border-b border-default"
+    :class="inFolder ? 'pb-2.5' : 'pb-0'"
     aria-label="Pull request"
   >
     <div class="flex items-center gap-3">
@@ -309,12 +316,28 @@ const actionsMenu = computed(() => {
     </div>
 
     <!-- Tabs only in PR view: a smart folder lists threads, so it's always the conversation there. -->
-    <TabButtons
+    <!-- On the header's bottom edge, so the selected tab's line sits on its border. -->
+    <UTabs
       v-if="!inFolder"
-      v-model="prTab"
-      :options="tabs"
-      label="What to show of the PR"
-      class="mt-2 -ms-1.5"
-    />
+      :model-value="prTab"
+      :items="tabs"
+      :content="false"
+      variant="link"
+      color="neutral"
+      size="xs"
+      class="mt-1.5 -ms-2"
+      :ui="{ list: 'w-auto border-b-0 p-0', trigger: 'px-2 pt-1 pb-2' }"
+      aria-label="What to show of the PR"
+      @update:model-value="showTab"
+    >
+      <template #default="{ item }">
+        <AppTooltip :shortcut="item.shortcut">
+          <span>{{ item.label }}</span>
+        </AppTooltip>
+      </template>
+      <template #trailing="{ item }">
+        <span v-if="item.count" class="font-normal text-dimmed tabular-nums">{{ item.count }}</span>
+      </template>
+    </UTabs>
   </header>
 </template>

@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import type { FileChange, FileSource, SyncStatus } from '@core/domain/prFiles'
-import type { TabOption } from '~/components/TabButtons.vue'
+import type { FileChange, SyncStatus } from '@core/domain/prFiles'
 import type { LocalUnavailable } from '~/composables/usePrFiles'
 
 const { currentPr } = useWorkspace()
@@ -42,11 +41,11 @@ const status = computed(() => {
 
 const localDisabled = computed(() => local.value?.status === 'unavailable' || local.value?.status === 'failed')
 
-const options = computed<TabOption<FileSource>[]>(() => [
-  { value: 'remote', label: 'Remote', icon: 'i-lucide-cloud', tooltip: 'The PR as GitHub has it' },
-  { value: 'local', label: 'Local', icon: 'i-lucide-laptop', tooltip: 'The PR as your local branch has it, pushed or not', disabled: localDisabled.value },
+const options = computed(() => [
+  { value: 'remote' as const, label: 'Remote', icon: 'i-lucide-cloud', tooltip: 'The PR as GitHub has it', count: 0, disabled: false },
+  { value: 'local' as const, label: 'Local', icon: 'i-lucide-laptop', tooltip: 'The PR as your local branch has it, pushed or not', count: 0, disabled: localDisabled.value },
   {
-    value: 'difference',
+    value: 'difference' as const,
     label: 'Difference',
     icon: 'i-lucide-git-compare',
     count: files.differing.value.size,
@@ -62,6 +61,10 @@ const emptyMessage = computed(() => {
   if (files.filter.value || files.hideSeen.value) return 'No files match.'
   return files.source.value === 'difference' ? 'Local matches GitHub.' : 'No files changed.'
 })
+
+function setSource(value: string | number) {
+  if (value === 'remote' || value === 'local' || value === 'difference') void files.setSource(value)
+}
 
 /** A file's icon sits under its folder's icon, one chevron in. */
 const indent = (depth: number) => 8 + depth * 18
@@ -79,12 +82,27 @@ async function toggleSeen(file: FileChange) {
 <template>
   <section class="@container h-full min-h-0 flex flex-col min-w-0" aria-label="Changed files">
     <header class="space-y-1.5 px-3 py-2 border-b border-default">
-      <TabButtons
+      <!-- A segmented control: equal parts on a grey track, the selected one raised. -->
+      <UTabs
         :model-value="files.source.value"
-        :options="options"
-        label="Which version of the PR to show"
-        @update:model-value="files.setSource($event)"
-      />
+        :items="options"
+        :content="false"
+        variant="pill"
+        color="neutral"
+        size="xs"
+        :ui="{ list: 'p-0.5', indicator: 'inset-y-0.5', trigger: 'py-1', leadingIcon: 'size-3' }"
+        aria-label="Which version of the PR to show"
+        @update:model-value="setSource"
+      >
+        <template #default="{ item }">
+          <AppTooltip :text="item.tooltip">
+            <span>{{ item.label }}</span>
+          </AppTooltip>
+        </template>
+        <template #trailing="{ item }">
+          <span v-if="item.count" class="font-normal text-dimmed tabular-nums">{{ item.count }}</span>
+        </template>
+      </UTabs>
       <p v-if="status" class="flex items-center gap-1.5 text-xs text-muted">
         <span class="truncate" :title="status">{{ status }}</span>
         <UButton
