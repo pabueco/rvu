@@ -4,7 +4,8 @@ import { PR_STATE_LABELS, prState } from "@core/domain/prStatus";
 import { PR_STATE_BADGES } from "~/prStateBadges";
 import { shortcutKeys, type ShortcutId } from "~/shortcuts";
 
-const { currentPr, selection, snapshots, titleParser, prTab, threads } = useWorkspace();
+const { currentPr, selection, snapshots, titleParser, prTab, threads } =
+  useWorkspace();
 const commands = usePrCommands();
 const files = usePrFiles();
 
@@ -78,8 +79,18 @@ const tabs = computed(() => {
     (view) => view.pr.key === pr?.key && view.thread.kind !== "description",
   ).length;
   return [
-    { value: "conversation", label: "Conversation", shortcut: "goConversation" as const, count: threadCount },
-    { value: "files", label: "Files", shortcut: "goFiles" as const, count: total ? `${seen}/${total}` : pr?.stats?.changedFiles },
+    {
+      value: "conversation",
+      label: "Conversation",
+      shortcut: "goConversation" as const,
+      count: threadCount,
+    },
+    {
+      value: "files",
+      label: "Files",
+      shortcut: "goFiles" as const,
+      count: total ? `${seen}/${total}` : pr?.stats?.changedFiles,
+    },
   ];
 });
 
@@ -156,18 +167,10 @@ const actionsMenu = computed(() => {
         commands.copyCheckout,
       ),
     ],
-    [
-      item(
-        "refreshPr",
-        "Refresh",
-        "i-lucide-refresh-cw",
-        commands.refresh,
-      ),
-    ],
+    [item("refreshPr", "Refresh", "i-lucide-refresh-cw", commands.refresh)],
   ];
 });
 </script>
-
 
 <template>
   <header
@@ -267,7 +270,10 @@ const actionsMenu = computed(() => {
         class="shrink-0"
       />
 
-      <span class="mx-1.5 h-3.5 shrink-0 border-l border-default" aria-hidden="true" />
+      <span
+        class="mx-1.5 h-3.5 shrink-0 border-l border-default"
+        aria-hidden="true"
+      />
 
       <!-- The head branch is the one people copy, so the base gives up its room first. -->
       <span class="flex min-w-0 flex-1 items-center gap-1 font-mono text-muted">
@@ -325,8 +331,12 @@ const actionsMenu = computed(() => {
       variant="link"
       color="neutral"
       size="xs"
-      class="mt-2.25 -ms-2"
-      :ui="{ root: 'items-start', list: 'w-auto border-b-0 p-0', trigger: 'px-2 pt-1 pb-2' }"
+      class="mt-[8.5px] -ms-2"
+      :ui="{
+        root: 'items-start',
+        list: 'w-auto border-b-0 p-0',
+        trigger: 'px-2 pt-1 pb-2',
+      }"
       aria-label="What to show of the PR"
       @update:model-value="showTab"
     >
@@ -336,7 +346,9 @@ const actionsMenu = computed(() => {
         </AppTooltip>
       </template>
       <template #trailing="{ item }">
-        <span v-if="item.count" class="font-normal text-dimmed tabular-nums">{{ item.count }}</span>
+        <span v-if="item.count" class="font-normal text-dimmed tabular-nums">{{
+          item.count
+        }}</span>
       </template>
     </UTabs>
   </header>
