@@ -325,7 +325,7 @@ const actionsMenu = computed(() => {
       variant="link"
       color="neutral"
       size="xs"
-      class="mt-2 -ms-2"
+      class="mt-2.25 -ms-2"
       :ui="{ root: 'items-start', list: 'w-auto border-b-0 p-0', trigger: 'px-2 pt-1 pb-2' }"
       aria-label="What to show of the PR"
       @update:model-value="showTab"
