@@ -6,6 +6,7 @@ import { writeText } from '@tauri-apps/plugin-clipboard-manager'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import type { Transport } from '@adapters/github/transport'
 import type { RawBranchSummary } from '@adapters/git/branchSummary'
+import type { RawLocalPr } from '@adapters/git/localPr'
 import type { ApfelTransport } from '@adapters/llm/apfel'
 import type { Db } from '@adapters/store/db'
 import { MENU_BAR_PANEL } from '~/menuBar'
@@ -80,6 +81,21 @@ export function gtState(checkout: string): Promise<string | null> {
 /** What `git` says about a branch since `base`, or null when it can't say. */
 export function gitBranchSummary(checkout: string, branch: string, base: string): Promise<RawBranchSummary | null> {
   return invoke<RawBranchSummary | null>('git_branch_summary', { checkout, branch, base })
+}
+
+/** Where a PR's local branch stands, or null when there's no such branch. */
+export function gitLocalPr(checkout: string, branch: string, base: string, remoteHead: string): Promise<RawLocalPr | null> {
+  return invoke<RawLocalPr | null>('git_local_pr', { checkout, branch, base, remoteHead })
+}
+
+/** `git diff --raw -p` between two commits, or null when `git` can't say. */
+export function gitDiff(checkout: string, from: string, to: string, paths: string[] = []): Promise<string | null> {
+  return invoke<string | null>('git_diff', { checkout, from, to, paths })
+}
+
+/** Fetches one commit into the checkout's objects, and nothing else. Throws what `git` said. */
+export function gitFetchCommit(checkout: string, remote: string, commit: string): Promise<void> {
+  return invoke('git_fetch_commit', { checkout, remote, commit })
 }
 
 export const tauriApfel: ApfelTransport = {

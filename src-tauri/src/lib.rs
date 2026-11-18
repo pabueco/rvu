@@ -24,7 +24,7 @@ use serde_json::{Map, Value};
 use tauri::menu::{Menu, MenuItem, MenuItemKind, Submenu};
 use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, Emitter, Manager, State};
-use tools::{ApfelRun, BranchSummary, GhStatus};
+use tools::{ApfelRun, BranchSummary, GhStatus, LocalPr};
 
 #[tauri::command]
 async fn gh_status() -> Result<GhStatus, String> {
@@ -51,6 +51,39 @@ async fn git_branch_summary(
     })
     .await
     .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn git_local_pr(
+    checkout: String,
+    branch: String,
+    base: String,
+    remote_head: String,
+) -> Result<Option<LocalPr>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        tools::git_local_pr(&checkout, &branch, &base, &remote_head)
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn git_diff(
+    checkout: String,
+    from: String,
+    to: String,
+    paths: Vec<String>,
+) -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || tools::git_diff(&checkout, &from, &to, &paths))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn git_fetch_commit(checkout: String, remote: String, commit: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || tools::git_fetch_commit(&checkout, &remote, &commit))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -282,6 +315,9 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         gh_status,
         gt_state,
         git_branch_summary,
+        git_local_pr,
+        git_diff,
+        git_fetch_commit,
         apfel_info,
         apfel_generate,
         github_request,
@@ -314,6 +350,9 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         gh_status,
         gt_state,
         git_branch_summary,
+        git_local_pr,
+        git_diff,
+        git_fetch_commit,
         apfel_info,
         apfel_generate,
         github_request,

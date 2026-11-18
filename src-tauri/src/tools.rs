@@ -6,9 +6,9 @@
 
 use serde::Serialize;
 use std::env;
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Command, Output, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -125,16 +125,19 @@ pub fn gh_token() -> Result<String, String> {
 }
 
 /// Runs a command, giving up after a timeout, so a stuck CLI can't hang a poll.
-fn output_within(mut cmd: Command, timeout: Duration) -> Option<std::process::Output> {
+fn output_within(mut cmd: Command, timeout: Duration) -> Option<Output> {
     let mut child = cmd
         .stdout(Stdio::piped())
-        .stderr(Stdio::null())
+        .stderr(Stdio::piped())
         .spawn()
         .ok()?;
+    // Read as the command writes: a full pipe would stall it until the timeout.
+    let stdout = drain(child.stdout.take());
+    let stderr = drain(child.stderr.take());
     let started = Instant::now();
-    loop {
+    let status = loop {
         match child.try_wait().ok()? {
-            Some(_) => return child.wait_with_output().ok(),
+            Some(status) => break status,
             None if started.elapsed() > timeout => {
                 let _ = child.kill();
                 let _ = child.wait();
@@ -142,7 +145,22 @@ fn output_within(mut cmd: Command, timeout: Duration) -> Option<std::process::Ou
             }
             None => thread::sleep(Duration::from_millis(25)),
         }
-    }
+    };
+    Some(Output {
+        status,
+        stdout: stdout.join().unwrap_or_default(),
+        stderr: stderr.join().unwrap_or_default(),
+    })
+}
+
+fn drain(pipe: Option<impl Read + Send + 'static>) -> thread::JoinHandle<Vec<u8>> {
+    thread::spawn(move || {
+        let mut bytes = Vec::new();
+        if let Some(mut pipe) = pipe {
+            let _ = pipe.read_to_end(&mut bytes);
+        }
+        bytes
+    })
 }
 
 /// True if the user has set Graphite up in this checkout. `gt` initializes a repo
@@ -190,19 +208,34 @@ pub struct BranchSummary {
     pub shortstat: String,
 }
 
-/// `git` with the checkout set, and with English output, because the summary is parsed.
-fn git_in(checkout: &str, args: &[&str]) -> Option<String> {
+const GIT_TIMEOUT: Duration = Duration::from_secs(5);
+const GIT_DIFF_TIMEOUT: Duration = Duration::from_secs(20);
+const GIT_FETCH_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// `git` with the checkout set, and with English output, because it's parsed.
+fn git_command(checkout: &str) -> Command {
     let mut cmd = Command::new("git");
     cmd.env("PATH", child_path())
         .env("LC_ALL", "C")
         .stdin(Stdio::null())
         .arg("-C")
-        .arg(checkout)
-        .args(args);
-    let out = output_within(cmd, Duration::from_secs(5))?;
+        .arg(checkout);
+    cmd
+}
+
+/// What `git` printed, or None if it failed or took too long.
+fn git_in(checkout: &str, args: &[&str], timeout: Duration) -> Option<String> {
+    let mut cmd = git_command(checkout);
+    cmd.args(args);
+    let out = output_within(cmd, timeout)?;
     out.status
         .success()
         .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+/// A full commit id, so it can't be taken for an option or a range.
+fn is_commit_id(text: &str) -> bool {
+    matches!(text.len(), 40 | 64) && text.chars().all(|c| c.is_ascii_hexdigit())
 }
 
 /// Reads a branch's commits since `base`, the commit `gt` says it's based on. Both
@@ -221,6 +254,7 @@ pub fn git_branch_summary(checkout: &str, branch: &str, base: &str) -> Option<Br
             "--format=%aI%x09%cI",
             &format!("{base}..refs/heads/{branch}"),
         ],
+        GIT_TIMEOUT,
     )?;
     let shortstat = git_in(
         checkout,
@@ -231,8 +265,131 @@ pub fn git_branch_summary(checkout: &str, branch: &str, base: &str) -> Option<Br
             "--no-textconv",
             &format!("{base}...refs/heads/{branch}"),
         ],
+        GIT_TIMEOUT,
     )?;
     Some(BranchSummary { log, shortstat })
+}
+
+/// What `git` says about a PR's local branch, for the TypeScript side to interpret.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LocalPr {
+    pub tip: String,
+    pub merge_base: Option<String>,
+    /// `rev-list --left-right --count <remote head>...<tip>`, if the remote head is here.
+    pub counts: Option<String>,
+    /// `git remote -v`.
+    pub remotes: String,
+}
+
+/// Reads where the local `branch` stands, or None if there's no such branch. Only reads.
+pub fn git_local_pr(checkout: &str, branch: &str, base: &str, remote_head: &str) -> Option<LocalPr> {
+    if branch.is_empty() || base.is_empty() || !is_commit_id(remote_head) {
+        return None;
+    }
+    let tip = git_in(
+        checkout,
+        &["rev-parse", "--verify", "--quiet", &format!("refs/heads/{branch}^{{commit}}")],
+        GIT_TIMEOUT,
+    )?
+    .trim()
+    .to_owned();
+    let merge_base = merge_base(checkout, &tip, base);
+    let has_remote_head = git_in(checkout, &["cat-file", "-e", &format!("{remote_head}^{{commit}}")], GIT_TIMEOUT).is_some();
+    let counts = has_remote_head
+        .then(|| {
+            git_in(
+                checkout,
+                &["rev-list", "--left-right", "--count", &format!("{remote_head}...{tip}")],
+                GIT_TIMEOUT,
+            )
+        })
+        .flatten();
+    let remotes = git_in(checkout, &["remote", "-v"], GIT_TIMEOUT).unwrap_or_default();
+    Some(LocalPr { tip, merge_base, counts, remotes })
+}
+
+/// Where `tip` left its base. The base is the local branch and every remote's copy
+/// of it, and `merge-base` picks the newest of those on its own. That's right both
+/// for a local `main` that's behind and for a parent restacked here but not pushed.
+fn merge_base(checkout: &str, tip: &str, base: &str) -> Option<String> {
+    let refs = git_in(
+        checkout,
+        &["for-each-ref", "--format=%(objectname) %(refname)", "refs/heads/", "refs/remotes/"],
+        GIT_TIMEOUT,
+    )?;
+    let local = format!("refs/heads/{base}");
+    let candidates: Vec<&str> = refs
+        .lines()
+        .filter_map(|line| line.split_once(' '))
+        .filter(|(_, name)| {
+            *name == local
+                || name
+                    .strip_prefix("refs/remotes/")
+                    .and_then(|rest| rest.split_once('/'))
+                    .is_some_and(|(_, branch)| branch == base)
+        })
+        .map(|(id, _)| id)
+        .collect();
+    if candidates.is_empty() {
+        return None;
+    }
+    let mut args = vec!["merge-base", tip];
+    args.extend(candidates);
+    Some(git_in(checkout, &args, GIT_TIMEOUT)?.trim().to_owned())
+}
+
+/// `git diff --raw -p` between two commits, limited to `paths` when there are any.
+/// Read as written: no pager, no external diff, no textconv, literal paths.
+pub fn git_diff(checkout: &str, from: &str, to: &str, paths: &[String]) -> Option<String> {
+    if !is_commit_id(from) || !is_commit_id(to) {
+        return None;
+    }
+    let mut args = vec![
+        "--literal-pathspecs",
+        "-c",
+        "core.quotePath=false",
+        "diff",
+        "--no-color",
+        "--no-ext-diff",
+        "--no-textconv",
+        "--no-relative",
+        "--raw",
+        "--no-abbrev",
+        "-p",
+        "-M",
+        "--src-prefix=a/",
+        "--dst-prefix=b/",
+        from,
+        to,
+        "--",
+    ];
+    args.extend(paths.iter().map(String::as_str));
+    git_in(checkout, &args, GIT_DIFF_TIMEOUT)
+}
+
+/// Fetches one commit by id. It only adds objects: no branch, tag or `FETCH_HEAD`
+/// changes, and nothing in the working tree. It runs with the login shell's
+/// environment, which has the SSH agent and credential helpers a terminal would.
+pub fn git_fetch_commit(checkout: &str, remote: &str, commit: &str) -> Result<(), String> {
+    if !is_commit_id(commit) {
+        return Err("Not a commit id.".into());
+    }
+    let remotes = git_in(checkout, &["remote"], GIT_TIMEOUT).unwrap_or_default();
+    if !remotes.lines().any(|name| name == remote) {
+        return Err(format!("No remote called {remote}."));
+    }
+    let mut cmd = git_command(checkout);
+    cmd.envs(crate::shell_env::login_env())
+        .env("LC_ALL", "C")
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .args(["fetch", "--no-tags", "--no-write-fetch-head", "--no-recurse-submodules", "--quiet", remote, commit]);
+    let out = output_within(cmd, GIT_FETCH_TIMEOUT).ok_or("Fetching took too long.")?;
+    if out.status.success() {
+        return Ok(());
+    }
+    let error = String::from_utf8_lossy(&out.stderr).trim().to_owned();
+    Err(if error.is_empty() { "Fetching failed.".into() } else { error })
 }
 
 /// One finished run of `apfel`, for the TypeScript side to interpret.
@@ -402,5 +559,80 @@ pub fn gh_status() -> GhStatus {
         path: path_text,
         logged_in,
         message,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    /// A throwaway repo: `main` with one commit, and `feature` one commit ahead.
+    fn repo(name: &str) -> String {
+        let dir = env::temp_dir().join(format!("codecomms-git-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.to_string_lossy().into_owned();
+        let git = |args: &[&str]| {
+            let ok = Command::new("git")
+                .arg("-C")
+                .arg(&path)
+                .args(["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"])
+                .args(args)
+                .output()
+                .unwrap()
+                .status
+                .success();
+            assert!(ok, "git {args:?}");
+        };
+        git(&["init", "-q", "-b", "main"]);
+        fs::write(dir.join("a.txt"), "one\n").unwrap();
+        git(&["add", "-A"]);
+        git(&["commit", "-qm", "base"]);
+        git(&["checkout", "-qb", "feature"]);
+        fs::write(dir.join("a.txt"), "two\n").unwrap();
+        fs::write(dir.join("*.txt"), "star\n").unwrap();
+        git(&["add", "-A"]);
+        git(&["commit", "-qm", "change"]);
+        path
+    }
+
+    fn rev(checkout: &str, name: &str) -> String {
+        git_in(checkout, &["rev-parse", name], GIT_TIMEOUT).unwrap().trim().to_owned()
+    }
+
+    #[test]
+    fn reads_a_local_branch_against_its_base() {
+        let checkout = repo("local");
+        let main = rev(&checkout, "main");
+        let tip = rev(&checkout, "feature");
+        let local = git_local_pr(&checkout, "feature", "main", &main).unwrap();
+        assert_eq!(local.tip, tip);
+        assert_eq!(local.merge_base.as_deref(), Some(main.as_str()));
+        // The "remote head" here is main: nothing behind, one ahead.
+        assert_eq!(local.counts.as_deref().map(str::trim), Some("0\t1"));
+        assert!(git_local_pr(&checkout, "missing", "main", &main).is_none());
+        let unknown = "0".repeat(40);
+        assert!(git_local_pr(&checkout, "feature", "main", &unknown).unwrap().counts.is_none());
+    }
+
+    #[test]
+    fn diffs_literal_paths_only() {
+        let checkout = repo("diff");
+        let (main, tip) = (rev(&checkout, "main"), rev(&checkout, "feature"));
+        let all = git_diff(&checkout, &main, &tip, &[]).unwrap();
+        assert!(all.contains("\ta.txt\n") && all.contains("\t*.txt\n"));
+        // A glob in a path is a file name, not a pattern matching every .txt.
+        let star = git_diff(&checkout, &main, &tip, &["*.txt".to_owned()]).unwrap();
+        assert!(star.contains("\t*.txt\n") && !star.contains("\ta.txt\n"));
+        assert!(git_diff(&checkout, "--output=x", &tip, &[]).is_none());
+    }
+
+    #[test]
+    fn fetches_only_from_a_configured_remote() {
+        let checkout = repo("fetch");
+        let tip = rev(&checkout, "feature");
+        assert!(git_fetch_commit(&checkout, "--upload-pack=x", &tip).is_err());
+        assert!(git_fetch_commit(&checkout, "origin", "not-a-commit").is_err());
     }
 }
