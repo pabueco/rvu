@@ -223,6 +223,9 @@ class FakeHost implements HostAdapter {
 
   renderMarkdown = async () => ''
   mentionableUsers = async () => []
+  fetchPrFiles = async () => []
+  fetchViewedFiles = async () => ({})
+  setFileViewed = async () => {}
   replyToThread = async () => {}
   startPendingReview = async () => 'PRR'
   deletePendingReview = async () => {}

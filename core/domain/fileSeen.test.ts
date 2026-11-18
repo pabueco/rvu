@@ -8,12 +8,8 @@ const file = (path: string, blobSha: string | null): FileChange =>
 const context = (
   remote: FileChange[],
   viewed: Record<string, ViewedState> = {},
-  marks: Record<string, string[]> = {},
-): SeenContext => ({
-  remote: new Map(remote.map(f => [f.path, f])),
-  viewed,
-  localMarks: new Map(Object.entries(marks).map(([path, keys]) => [path, new Set(keys)])),
-})
+  localMarks: Record<string, string> = {},
+): SeenContext => ({ remote: new Map(remote.map(f => [f.path, f])), viewed, localMarks })
 
 describe('seenState', () => {
   it('follows the host for the host\'s own content', () => {
@@ -26,19 +22,19 @@ describe('seenState', () => {
 
   it('uses local marks for content the host doesn\'t have', () => {
     const remote = [file('a', '1')]
-    expect(seenState(file('a', '2'), context(remote, {}, { a: ['2'] }))).toBe('seen')
-    expect(seenState(file('b', '9'), context(remote, {}, { b: ['9'] }))).toBe('seen')
+    expect(seenState(file('a', '2'), context(remote, {}, { a: '2' }))).toBe('seen')
+    expect(seenState(file('b', '9'), context(remote, {}, { b: '9' }))).toBe('seen')
     expect(seenState(file('b', '9'), context(remote))).toBe('unseen')
   })
 
   it('says changed when another version was seen', () => {
     const remote = [file('a', '1')]
     expect(seenState(file('a', '2'), context(remote, { a: 'viewed' }))).toBe('changed')
-    expect(seenState(file('a', '3'), context(remote, {}, { a: ['2'] }))).toBe('changed')
+    expect(seenState(file('a', '3'), context(remote, {}, { a: '2' }))).toBe('changed')
   })
 
   it('counts a local mark that a push has made the host\'s content', () => {
-    expect(seenState(file('a', '2'), context([file('a', '2')], { a: 'dismissed' }, { a: ['2'] }))).toBe('seen')
+    expect(seenState(file('a', '2'), context([file('a', '2')], { a: 'dismissed' }, { a: '2' }))).toBe('seen')
   })
 
   it('handles removed files by their removal', () => {
@@ -48,10 +44,10 @@ describe('seenState', () => {
 
 describe('pushedSeenMarks', () => {
   it('lists local marks on content the host now has', () => {
-    const ctx = context([file('a', '2'), file('b', '5')], { b: 'viewed' }, { a: ['1', '2'], b: ['5'], c: ['7'] })
+    const ctx = context([file('a', '2'), file('b', '5'), file('d', '1')], { b: 'viewed' }, { a: '2', b: '5', c: '7', d: '0' })
     expect(pushedSeenMarks(ctx)).toEqual([
-      { path: 'a', contentKey: '2', viewedOnHost: false },
-      { path: 'b', contentKey: '5', viewedOnHost: true },
+      { path: 'a', viewedOnHost: false },
+      { path: 'b', viewedOnHost: true },
     ])
   })
 })

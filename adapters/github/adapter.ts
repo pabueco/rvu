@@ -1,18 +1,22 @@
 import type { AttachmentFile } from '../../core/compose/attachments'
 import type { MentionableUser } from '../../core/compose/editing'
+import type { ViewedState } from '../../core/domain/fileSeen'
+import type { FileChange } from '../../core/domain/prFiles'
 import type { PrStateChange } from '../../core/domain/prStatus'
 import type { CheckDetail, MessageRemote, PrSignals, PullSnapshot, PushActivity, Reaction, ReactionContent, ReactorLists, ReviewVerdict, Viewer } from '../../core/domain/types'
 import { HostError, type HostAdapter, type PullIndexPage, type PullThreadStates, type RateBudget, type RepoInfo } from '../../core/sync/interfaces'
 import {
-  mapActivity, mapCheckDetail, mapPull, mapReactions, mapReactors, mapRestPull, mapSignals,
-  type RawActivity, type RawCheckContext, type RawCheckDetail, type RawConnection, type RawPull, type RawReactionGroup, type RawReactorGroup, type RawRestPull, type RawSignals, type RawThread,
+  mapActivity, mapCheckDetail, mapPull, mapPullFile, mapReactions, mapReactors, mapRestPull, mapSignals, mapViewedFiles,
+  type RawActivity, type RawCheckContext, type RawCheckDetail, type RawConnection, type RawPull, type RawPullFile, type RawReactionGroup, type RawReactorGroup, type RawRestPull, type RawSignals, type RawThread,
 } from './mapping'
 import {
   ADD_COMMENT, ADD_REACTION, DELETE_PENDING_REVIEW, START_PENDING_REVIEW, SUBMIT_PENDING_REVIEW, SUBMIT_REVIEW, CHECK_DETAILS, CLOSE_PULL, CONVERT_PULL_TO_DRAFT, DELETE_ISSUE_COMMENT, DELETE_REVIEW_COMMENT, MARK_PULL_READY, MENTIONABLE_USERS, MORE_COMMENTS, MORE_REVIEWS, MORE_THREAD_COMMENTS, MORE_THREADS, PULL_SIGNALS,
   PULLS_BY_ID, PULLS_SIGNALS, REACTORS, REMOVE_REACTION, REOPEN_PULL, REPLY_TO_THREAD, RESOLVE_THREAD, SEARCH_PULL_NUMBERS, THREAD_STATES_BY_ID, UNRESOLVE_THREAD, UPDATE_ISSUE_COMMENT, UPDATE_PULL, UPDATE_REVIEW,
-  UPDATE_REVIEW_COMMENT,
+  UPDATE_REVIEW_COMMENT, MARK_FILE_VIEWED, UNMARK_FILE_VIEWED, VIEWED_FILES,
 } from './queries'
 import type { Transport, TransportResponse } from './transport'
+
+const hasNextLink = (res: TransportResponse) => /<[^>]+>;\s*rel="next"/.test(res.headers['link'] ?? '')
 
 const NO_UPLOAD_ACCESS = 'Uploading files takes write access to this repo.'
 
@@ -168,7 +172,7 @@ export class GitHubAdapter implements HostAdapter {
       kind: 'page',
       pulls: (JSON.parse(res.body) as RawRestPull[]).map(mapRestPull),
       etag: res.headers['etag'] ?? null,
-      hasNext: /<[^>]+>;\s*rel="next"/.test(res.headers['link'] ?? ''),
+      hasNext: hasNextLink(res),
     }
   }
 
@@ -271,6 +275,35 @@ export class GitHubAdapter implements HostAdapter {
       `/repos/${repo}/activity?ref=${encodeURIComponent(headRef)}&per_page=100`,
     )
     return mapActivity(raw)
+  }
+
+  async fetchPrFiles(repo: string, number: number): Promise<FileChange[]> {
+    const files: FileChange[] = []
+    let hasNext = true
+    for (let page = 1; hasNext; page++) {
+      const res = await this.send({ method: 'GET', path: `/repos/${repo}/pulls/${number}/files?per_page=100&page=${page}` })
+      if (res.status !== 200) throw errorFrom(res)
+      files.push(...(JSON.parse(res.body) as RawPullFile[]).map(mapPullFile))
+      hasNext = hasNextLink(res)
+    }
+    return files
+  }
+
+  async fetchViewedFiles(prNodeId: string): Promise<Record<string, ViewedState>> {
+    type Page = { node: { files: RawConnection<{ path: string, viewerViewedState: string }> | null } | null }
+    const viewed: Record<string, ViewedState> = {}
+    let after: string | null = null
+    do {
+      const { node }: Page = await this.graphql<Page>(VIEWED_FILES, { id: prNodeId, after })
+      if (!node?.files) break
+      Object.assign(viewed, mapViewedFiles(node.files.nodes))
+      after = node.files.pageInfo?.hasNextPage ? node.files.pageInfo.endCursor : null
+    } while (after)
+    return viewed
+  }
+
+  async setFileViewed(prNodeId: string, path: string, viewed: boolean) {
+    await this.graphql(viewed ? MARK_FILE_VIEWED : UNMARK_FILE_VIEWED, { id: prNodeId, path })
   }
 
   async replyToThread(threadId: string, body: string, pendingReviewId: string | null = null) {

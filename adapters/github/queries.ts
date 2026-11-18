@@ -212,3 +212,21 @@ export const MENTIONABLE_USERS = `query($owner: String!, $name: String!, $after:
     }
   }
 }`
+
+/** Only the viewer's Viewed checkbox per file. The files themselves come from REST, which has their patches. */
+export const VIEWED_FILES = `query($id: ID!, $after: String) {
+  node(id: $id) { ... on PullRequest {
+    files(first: 100, after: $after) {
+      pageInfo { hasNextPage endCursor }
+      nodes { path viewerViewedState }
+    }
+  } }
+}`
+
+export const MARK_FILE_VIEWED = `mutation($id: ID!, $path: String!) {
+  markFileAsViewed(input: { pullRequestId: $id, path: $path }) { clientMutationId }
+}`
+
+export const UNMARK_FILE_VIEWED = `mutation($id: ID!, $path: String!) {
+  unmarkFileAsViewed(input: { pullRequestId: $id, path: $path }) { clientMutationId }
+}`

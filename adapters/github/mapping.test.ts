@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { HostError } from '../../core/sync/interfaces'
 import { GitHubAdapter } from './adapter'
-import { mapActivity, mapActor, mapCheckDetail, mapChecks, mapPull, mapReactors, mapRestPull, mapSignals, type RawCheckContext, type RawPull, type RawRestPull, type RawThread } from './mapping'
+import { mapActivity, mapActor, mapCheckDetail, mapChecks, mapPull, mapPullFile, mapReactors, mapRestPull, mapSignals, mapViewedFiles, type RawCheckContext, type RawPull, type RawRestPull, type RawThread } from './mapping'
 import type { Transport, TransportRequest, TransportResponse } from './transport'
 
 const rawMessage = {
@@ -357,6 +357,34 @@ describe('mapActivity', () => {
   })
 })
 
+describe('mapPullFile', () => {
+  const raw = { filename: 'b.ts', status: 'modified', additions: 2, deletions: 1, sha: 'abc', patch: '@@ -1 +1 @@' }
+
+  it('maps a changed file', () => {
+    expect(mapPullFile(raw)).toEqual({ path: 'b.ts', previousPath: null, status: 'modified', additions: 2, deletions: 1, blobSha: 'abc', patch: '@@ -1 +1 @@' })
+  })
+
+  it('keeps where a renamed file was', () => {
+    expect(mapPullFile({ ...raw, status: 'renamed', previous_filename: 'a.ts' })).toMatchObject({ status: 'renamed', previousPath: 'a.ts' })
+  })
+
+  it('has no blob for a removed file, and no patch where GitHub left it out', () => {
+    expect(mapPullFile({ ...raw, patch: undefined, status: 'removed' })).toMatchObject({ status: 'removed', blobSha: null, patch: null })
+  })
+
+  it('counts a copy as added and a mode change as modified', () => {
+    expect(mapPullFile({ ...raw, status: 'copied' }).status).toBe('added')
+    expect(mapPullFile({ ...raw, status: 'changed' }).status).toBe('modified')
+  })
+})
+
+describe('mapViewedFiles', () => {
+  it('reads each path\'s state, skipping missing nodes', () => {
+    expect(mapViewedFiles([{ path: 'a', viewerViewedState: 'VIEWED' }, null, { path: 'b', viewerViewedState: 'DISMISSED' }, { path: 'c', viewerViewedState: 'UNVIEWED' }]))
+      .toEqual({ a: 'viewed', b: 'dismissed', c: 'unviewed' })
+  })
+})
+
 function adapterWith(handler: (req: TransportRequest) => Partial<TransportResponse>) {
   const requests: TransportRequest[] = []
   const transport: Transport = {
@@ -622,6 +650,18 @@ describe('uploadAttachment', () => {
 })
 
 describe('GitHubAdapter', () => {
+  it('reads every page of a PR\'s files', async () => {
+    const file = (filename: string) => ({ filename, status: 'added', additions: 1, deletions: 0, sha: 'x', patch: '@@' })
+    const pages = [
+      { headers: { link: '<https://api.github.com/x?page=2>; rel="next"' }, body: JSON.stringify([file('a')]) },
+      { headers: {}, body: JSON.stringify([file('b')]) },
+    ]
+    let page = 0
+    const { adapter, requests } = adapterWith(() => pages[page++]!)
+    expect((await adapter.fetchPrFiles('o/r', 7)).map(f => f.path)).toEqual(['a', 'b'])
+    expect(requests.map(r => r.path)).toEqual(['/repos/o/r/pulls/7/files?per_page=100&page=1', '/repos/o/r/pulls/7/files?per_page=100&page=2'])
+  })
+
   it('sends the etag and reports a 304', async () => {
     const { adapter, requests } = adapterWith(() => ({ status: 304 }))
     expect(await adapter.listOpenPulls('o/r', 1, 'W/"x"')).toEqual({ kind: 'not_modified' })

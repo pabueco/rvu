@@ -14,8 +14,8 @@ export interface SeenContext {
   remote: ReadonlyMap<string, FileChange>
   /** Paths missing here count as unviewed. */
   viewed: Readonly<Record<string, ViewedState>>
-  /** Content marked seen on this machine: each path's content keys. */
-  localMarks: ReadonlyMap<string, ReadonlySet<string>>
+  /** Content marked seen on this machine, by path. A newer mark replaces an older one. */
+  localMarks: Readonly<Record<string, string>>
 }
 
 /** Whether the host has this very content, so its viewed state is about it. */
@@ -26,33 +26,24 @@ export function onHost(file: FileChange, remote: SeenContext['remote']): boolean
 
 export function seenState(file: FileChange, { remote, viewed, localMarks }: SeenContext): SeenState {
   const host = viewed[file.path] ?? 'unviewed'
-  const marks = localMarks.get(file.path)
+  const mark = localMarks[file.path]
   // A local mark on the host's content is one a push hasn't handed over yet.
-  if (marks?.has(contentKey(file))) return 'seen'
+  if (mark === contentKey(file)) return 'seen'
   if (onHost(file, remote)) {
     if (host === 'viewed') return 'seen'
     return host === 'dismissed' ? 'changed' : 'unseen'
   }
   // The host's verdict is about its version, which differs from this one.
-  return host !== 'unviewed' || marks?.size ? 'changed' : 'unseen'
-}
-
-export interface LocalMark {
-  path: string
-  contentKey: string
+  return host !== 'unviewed' || mark !== undefined ? 'changed' : 'unseen'
 }
 
 /**
- * Local marks on content the host has now, after a push. Each goes to the host once,
- * where it isn't viewed already, and is then dropped here.
+ * Paths whose local mark is on content the host has now, after a push. Each mark goes
+ * to the host once, where it isn't viewed already, and is then dropped here.
  */
-export function pushedSeenMarks({ remote, viewed, localMarks }: SeenContext): (LocalMark & { viewedOnHost: boolean })[] {
-  const pushed: (LocalMark & { viewedOnHost: boolean })[] = []
-  for (const [path, keys] of localMarks) {
+export function pushedSeenMarks({ remote, viewed, localMarks }: SeenContext): { path: string, viewedOnHost: boolean }[] {
+  return Object.entries(localMarks).flatMap(([path, mark]) => {
     const hosted = remote.get(path)
-    if (hosted && keys.has(contentKey(hosted))) {
-      pushed.push({ path, contentKey: contentKey(hosted), viewedOnHost: viewed[path] === 'viewed' })
-    }
-  }
-  return pushed
+    return hosted && contentKey(hosted) === mark ? [{ path, viewedOnHost: viewed[path] === 'viewed' }] : []
+  })
 }

@@ -1,6 +1,8 @@
 import type { AttachmentFile } from '../compose/attachments'
 import type { MentionableUser } from '../compose/editing'
 import type { Draft } from '../drafts/drafts'
+import type { ViewedState } from '../domain/fileSeen'
+import type { FileChange } from '../domain/prFiles'
 import type { PrStateChange } from '../domain/prStatus'
 import type { StateOverride } from '../domain/threadState'
 import type { CheckDetail, MessageRemote, PrSignals, PullRequest, PullSnapshot, PushActivity, Reaction, ReactionContent, ReactorLists, ReviewVerdict, Viewer } from '../domain/types'
@@ -70,6 +72,11 @@ export interface HostAdapter {
   /** What went wrong in these check runs, by id, which syncing doesn't fetch. */
   fetchCheckDetails(runIds: string[]): Promise<Record<string, CheckDetail>>
   fetchPushActivity(repo: string, headRef: string): Promise<PushActivity[]>
+  /** The files a PR changes at its head, with their patches. */
+  fetchPrFiles(repo: string, number: number): Promise<FileChange[]>
+  /** The viewer's Viewed checkbox per path. Paths left out are unviewed. */
+  fetchViewedFiles(prNodeId: string): Promise<Record<string, ViewedState>>
+  setFileViewed(prNodeId: string, path: string, viewed: boolean): Promise<void>
   /** Replies in a code thread. With a pending review's id, the reply joins that review instead. */
   replyToThread(threadId: string, body: string, pendingReviewId?: string | null): Promise<void>
   /** Starts a review that stays pending, visible only to the viewer, and returns its id. */

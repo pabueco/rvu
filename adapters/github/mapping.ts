@@ -1,4 +1,6 @@
 // Pure translation from GitHub's shapes to the domain model. No I/O.
+import type { ViewedState } from '../../core/domain/fileSeen'
+import type { FileChange, FileStatus } from '../../core/domain/prFiles'
 import type {
   Actor, CheckDetail, CheckFailure, CheckItem, CheckKind, CheckSummary, ConvEvent, Mergeable, MessageRemote, PendingReview, PendingReviewComment, PrSignals, PullRequest, PullSnapshot, PushActivity, Reaction,
   ReactionContent, ReactorLists, ReviewDecision, ReviewRequest, ThreadRecord,
@@ -589,4 +591,38 @@ export function mapActivity(items: RawActivity[]): PushActivity[] {
       actor: a.actor?.login ?? null,
       forced: a.activity_type === 'force_push',
     }))
+}
+
+export interface RawPullFile {
+  filename: string
+  previous_filename?: string
+  /** added, removed, modified, renamed, copied, changed (mode only) or unchanged. */
+  status: string
+  additions: number
+  deletions: number
+  /** The blob after the change. */
+  sha: string | null
+  /** Left out for binary files and very large diffs. */
+  patch?: string
+}
+
+const FILE_STATUSES: Record<string, FileStatus> = { added: 'added', copied: 'added', removed: 'removed', renamed: 'renamed' }
+
+export function mapPullFile(raw: RawPullFile): FileChange {
+  const status = FILE_STATUSES[raw.status] ?? 'modified'
+  return {
+    path: raw.filename,
+    previousPath: raw.previous_filename ?? null,
+    status,
+    additions: raw.additions,
+    deletions: raw.deletions,
+    blobSha: status === 'removed' ? null : raw.sha,
+    patch: raw.patch ?? null,
+  }
+}
+
+const VIEWED_STATES: Record<string, ViewedState> = { VIEWED: 'viewed', DISMISSED: 'dismissed' }
+
+export function mapViewedFiles(nodes: ({ path: string, viewerViewedState: string } | null)[]): Record<string, ViewedState> {
+  return Object.fromEntries(present(nodes).map(node => [node.path, VIEWED_STATES[node.viewerViewedState] ?? 'unviewed']))
 }
