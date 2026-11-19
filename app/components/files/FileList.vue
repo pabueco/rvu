@@ -53,18 +53,22 @@ const localProblem = computed(() => {
   return null
 })
 
-const localDisabled = computed(() => local.value?.status === 'unavailable' || local.value?.status === 'failed')
+/** Said instead of the choice of version when Local has the same files as Remote. */
+const sameAsRemote = computed(() => {
+  if (!sync.value || files.state.value?.remote.status !== 'ready' || files.localDiffers.value) return null
+  return sync.value.kind === 'in_sync' ? 'Local matches remote' : 'Local has the same changes as remote'
+})
 
 const options = computed(() => [
-  { value: 'remote' as const, label: 'Remote', icon: 'i-lucide-cloud', tooltip: 'The PR as GitHub has it', count: 0, disabled: false },
-  { value: 'local' as const, label: 'Local', icon: 'i-lucide-laptop', tooltip: 'The PR as your local branch has it, pushed or not', count: 0, disabled: localDisabled.value },
+  { value: 'remote' as const, label: 'Remote', icon: 'i-lucide-cloud', tooltip: 'The PR as GitHub has it', count: 0 },
+  { value: 'local' as const, label: 'Local', icon: 'i-lucide-laptop', tooltip: 'The PR as your local branch has it, pushed or not', count: 0 },
   {
     value: 'difference' as const,
     label: 'Difference',
     icon: 'i-lucide-git-compare',
     count: files.differing.value.size,
     tooltip: 'How your local branch differs from GitHub',
-    disabled: localDisabled.value || sync.value?.kind === 'in_sync',
+    disabled: sync.value?.kind === 'in_sync',
   },
 ])
 
@@ -98,6 +102,7 @@ async function toggleSeen(file: FileChange) {
     <header class="space-y-1.5 px-3 py-2 border-b border-default">
       <!-- A segmented control: equal parts on a grey track, the selected one raised. -->
       <UTabs
+        v-if="files.localDiffers.value"
         :model-value="files.source.value"
         :items="options"
         :content="false"
@@ -137,6 +142,10 @@ async function toggleSeen(file: FileChange) {
             Local <span class="font-mono">{{ short(files.localVersion.value.tip) }}</span> compared with GitHub <span class="font-mono">{{ short(currentPr.headOid) }}</span>
           </span>
         </template>
+      </p>
+      <p v-if="sameAsRemote" class="flex items-center gap-1.5 text-xs text-muted">
+        <UIcon name="i-lucide-check" class="size-3 shrink-0" />
+        <span class="truncate">{{ sameAsRemote }}</span>
       </p>
       <p v-if="localProblem" class="flex items-center gap-1.5 text-xs text-muted">
         <span class="truncate" :title="localProblem">{{ localProblem }}</span>

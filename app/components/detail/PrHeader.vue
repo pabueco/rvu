@@ -193,18 +193,21 @@ const actionsMenu = computed(() => {
         }}</span>
       </p>
       <div class="flex shrink-0 items-center gap-1.5">
-        <ActionsActionMenu :pr="currentPr" />
-        <DetailReviewButton v-if="commands.canReview.value" />
+        <!-- A folder shows one thread, so working on the PR happens in PR view, which this leads to. -->
         <AppTooltip v-if="inFolder" shortcut="goPrView" text="Open in PR view">
           <UButton
             icon="i-lucide-git-pull-request"
+            label="Open in PR view"
             size="xs"
-            variant="ghost"
+            variant="soft"
             color="neutral"
-            aria-label="Open in PR view"
             @click="commands.openPrView"
           />
         </AppTooltip>
+        <template v-else>
+          <ActionsActionMenu :pr="currentPr" />
+          <DetailReviewButton v-if="commands.canReview.value" />
+        </template>
         <AppTooltip
           shortcut="openPr"
           :text="`Open PR on ${commands.hostName.value}`"
@@ -243,7 +246,16 @@ const actionsMenu = computed(() => {
       class="mt-0.5 text-lg font-semibold leading-snug text-highlighted break-words select-text"
       :class="{ 'first-letter:uppercase': parsed?.type }"
     >
-      {{ parsed?.description }}
+      <button
+        v-if="inFolder"
+        type="button"
+        class="cursor-pointer text-start hover:underline"
+        :class="{ 'first-letter:uppercase': parsed?.type }"
+        @click="commands.openPrView"
+      >
+        {{ parsed?.description }}
+      </button>
+      <template v-else>{{ parsed?.description }}</template>
     </h2>
 
     <div class="mt-2 flex items-center gap-1.5 text-xs">

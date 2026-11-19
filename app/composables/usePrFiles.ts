@@ -9,8 +9,8 @@ import { gitDiff, gitFetchCommit, gitLocalPr } from '~/platform/tauri'
 import { services, useWorkspace, whenReady } from './useWorkspace'
 
 const SOURCE_SETTING = 'filesSource'
-/** Remote files never change for a head, so they're kept for the last few PRs looked at. */
-const REMOTE_CACHE_SIZE = 20
+/** How many PRs looked at last are kept, to show again at once while they reload. */
+const RECENT_SIZE = 20
 
 export type Loaded<T> =
   | { status: 'loading' }
@@ -45,7 +45,8 @@ const filter = ref('')
 const hideSeen = ref(false)
 /** The file picked on each PR, by PR key. */
 const pickedPaths = shallowRef<Record<string, string>>({})
-const remoteCache = new Map<string, FileChange[]>()
+/** The state of PRs left behind, by PR key and head. */
+const recent = new Map<string, PrFiles>()
 /** Only the newest load may write, so a slow one for a PR left behind can't. */
 let loadCount = 0
 let lastIndex = 0
@@ -57,14 +58,26 @@ function update(load: number, changes: Partial<PrFiles>) {
   if (load === loadCount && state.value) state.value = { ...state.value, ...changes }
 }
 
+const recentKey = (prKey: string, headOid: string) => `${prKey}@${headOid}`
+
+/** Remote files never change for a head, so ones already loaded for it are kept. */
 async function remoteFiles(pr: PullRequest): Promise<FileChange[]> {
-  const key = `${pr.key}@${pr.headOid}`
-  const cached = remoteCache.get(key)
-  if (cached) return cached
-  const files = await services().host.fetchPrFiles(pr.repo, pr.number)
-  remoteCache.set(key, files)
-  if (remoteCache.size > REMOTE_CACHE_SIZE) remoteCache.delete(remoteCache.keys().next().value!)
-  return files
+  const current = state.value
+  if (current?.prKey === pr.key && current.headOid === pr.headOid && current.remote.status === 'ready') return current.remote.value
+  return services().host.fetchPrFiles(pr.repo, pr.number)
+}
+
+/** Puts the PR on screen aside and brings back what was last known of this one, so it doesn't flash empty while it reloads. */
+function switchTo(pr: PullRequest) {
+  const leaving = state.value
+  if (leaving) {
+    recent.set(recentKey(leaving.prKey, leaving.headOid), leaving)
+    if (recent.size > RECENT_SIZE) recent.delete(recent.keys().next().value!)
+  }
+  const key = recentKey(pr.key, pr.headOid)
+  state.value = recent.get(key)
+    ?? { prKey: pr.key, headOid: pr.headOid, remote: { status: 'loading' }, local: { status: 'loading' }, viewed: {}, localMarks: {} }
+  recent.delete(key)
 }
 
 async function loadRemote(pr: PullRequest, load: number): Promise<FileChange[] | null> {
@@ -183,9 +196,7 @@ async function handOverPushedMarks(pr: PullRequest, load: number) {
 
 async function load(pr: PullRequest) {
   const current = ++loadCount
-  if (state.value?.prKey !== pr.key || state.value.headOid !== pr.headOid) {
-    state.value = { prKey: pr.key, headOid: pr.headOid, remote: { status: 'loading' }, local: { status: 'loading' }, viewed: {}, localMarks: {} }
-  }
+  if (state.value?.prKey !== pr.key || state.value.headOid !== pr.headOid) switchTo(pr)
   const [remote, local] = await Promise.all([loadRemote(pr, current), loadLocal(pr, current)])
   if (local) {
     const result = await difference(pr, local, remote).catch((e): Loaded<FileChange[]> => ({ status: 'failed', error: errorText(e) }))
@@ -202,11 +213,24 @@ const shown = computed(() => {
 
 const localVersion = computed(() => state.value?.local.status === 'ready' ? state.value.local.value : null)
 
-/** What the viewer picked, unless the local branch can't show it. */
+/** Paths whose local content differs from the host's, which needs no fetch: blob ids say it. */
+const differing = computed(() => {
+  const remote = state.value?.remote
+  const local = localVersion.value
+  return remote?.status === 'ready' && local ? differingPaths(remote.value, local.files) : new Set<string>()
+})
+
+/** Local and the difference only show something Remote doesn't when a file differs. */
+const localDiffers = computed(() => differing.value.size > 0)
+
+/** What the viewer picked, unless the local branch has nothing else to show. */
 const source = computed<FileSource>(() => {
   const preferred = preferredSource.value
-  const local = state.value?.local
-  if (preferred === 'remote' || local?.status === 'unavailable') return 'remote'
+  const current = state.value
+  if (current?.local.status === 'unavailable' || current?.local.status === 'failed') return 'remote'
+  // Until both are in, it isn't known yet, and the pick stays rather than jumping once it is.
+  if (!current || current.remote.status === 'loading' || current.local.status === 'loading') return preferred
+  if (!localDiffers.value) return 'remote'
   if (preferred === 'difference' && localVersion.value?.sync.kind === 'in_sync') return 'local'
   return preferred
 })
@@ -220,13 +244,6 @@ const sourceFiles = computed<Loaded<FileChange[]>>(() => {
 })
 
 const files = computed(() => sourceFiles.value.status === 'ready' ? sourceFiles.value.value : [])
-
-/** Paths whose local content differs from the host's, which needs no fetch: blob ids say it. */
-const differing = computed(() => {
-  const remote = state.value?.remote
-  const local = localVersion.value
-  return remote?.status === 'ready' && local ? differingPaths(remote.value, local.files) : new Set<string>()
-})
 
 /** The difference describes a change, not a version, so nothing in it is seen or not. */
 function seenOf(file: FileChange): SeenState | null {
@@ -365,6 +382,7 @@ export function usePrFiles() {
     sourceFiles,
     localVersion,
     differing,
+    localDiffers,
     rows,
     selectedFile,
     progress,
