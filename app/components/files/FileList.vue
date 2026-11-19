@@ -136,7 +136,7 @@ async function toggleSeen(file: FileChange) {
           <span class="truncate" :title="syncLine">{{ syncLine }}</span>
         </template>
       </p>
-      <div class="flex items-center gap-1.5">
+      <div class="flex items-center gap-1.5 pt-1">
         <UInput
           v-model="files.filter.value"
           icon="i-lucide-search"
