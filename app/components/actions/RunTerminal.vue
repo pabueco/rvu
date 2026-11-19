@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { WebglAddon } from '@xterm/addon-webgl'
 import { isRunning, type ActionRun } from '@core/actions/run'
-import { refreshTerminalThemes, setTerminalFontSize, terminalFor, type TerminalEntry } from './terminals'
+import { refreshTerminalThemes, setTerminalFont, terminalFor, type TerminalEntry } from './terminals'
 
 // A host borrows the run's terminal while it's on screen, and leaves it intact when it goes.
 const props = defineProps<{ run: ActionRun }>()
 
 const { runs, focusRequest } = useActionRuns()
 const { contentTextSize } = useWorkspace()
+const { codeDisplay } = useCodeDisplay()
+const fontFamily = computed(() => codeDisplay.value.font.trim())
 
 const host = ref<HTMLElement | null>(null)
 let entry: TerminalEntry | null = null
@@ -38,7 +40,7 @@ function loadWebgl(target: TerminalEntry) {
 onMounted(() => {
   if (!host.value) return
   const runId = props.run.id
-  setTerminalFontSize(contentTextSize.value)
+  setTerminalFont(contentTextSize.value, fontFamily.value)
   entry = terminalFor(runId, props.run.mode === 'interactive', () => {
     const current = runs.value.find(run => run.id === runId)
     return Boolean(current && isRunning(current))
@@ -60,8 +62,8 @@ onBeforeUnmount(() => {
   webgl = null
 })
 
-watch(contentTextSize, (size) => {
-  setTerminalFontSize(size)
+watch([contentTextSize, fontFamily], ([size, family]) => {
+  setTerminalFont(size, family)
   fit()
 })
 

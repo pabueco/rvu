@@ -258,7 +258,7 @@ async function save() {
         />
         <UFormField
           label="Code font"
-          help="Used for code everywhere: diffs, comments, descriptions and the editor. A CSS font list, such as “JetBrains Mono”, monospace."
+          help="Used for code everywhere: diffs, comments, descriptions, the editor and run output. A CSS font list, such as “JetBrains Mono”, monospace."
         >
           <UInput
             v-model="codeFont"

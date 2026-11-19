@@ -24,7 +24,12 @@ const APP_KEYS = new Set(['j', 'k', 'b', ',', 'r'])
 
 /** What a new run starts at: the size the last shown terminal measured. */
 let lastSize = { cols: 100, rows: 30 }
-let fontSize = 13
+/**
+ * The code font, or Menlo, which xterm measures reliably. Not its feature settings: the
+ * terminal draws a grid of cells, which ligatures would break.
+ */
+const DEFAULT_FONT_FAMILY = 'Menlo, monospace'
+let font = { size: 13, family: DEFAULT_FONT_FAMILY }
 
 export const lastTerminalSize = () => lastSize
 
@@ -69,8 +74,8 @@ export function terminalFor(runId: string, interactive: boolean, isRunning: () =
     disableStdin: !interactive,
     cursorBlink: interactive,
     cursorInactiveStyle: 'none',
-    fontFamily: 'Menlo, monospace',
-    fontSize,
+    fontFamily: font.family,
+    fontSize: font.size,
     scrollback: 10_000,
     macOptionIsMeta: false,
     theme: theme(),
@@ -102,9 +107,13 @@ export function disposeTerminal(runId: string) {
   entries.delete(runId)
 }
 
-export function setTerminalFontSize(size: number) {
-  fontSize = size
-  for (const { term } of entries.values()) term.options.fontSize = size
+/** `family` is a CSS font-family list, or empty for the default. */
+export function setTerminalFont(size: number, family: string) {
+  font = { size, family: family || DEFAULT_FONT_FAMILY }
+  for (const { term } of entries.values()) {
+    term.options.fontSize = font.size
+    term.options.fontFamily = font.family
+  }
 }
 
 export function refreshTerminalThemes() {
