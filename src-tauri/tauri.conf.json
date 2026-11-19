@@ -29,7 +29,7 @@
         "img-src": "'self' https: data:",
         "style-src": "'self' 'unsafe-inline'",
         "font-src": "'self' data:",
-        "script-src": "'self'",
+        "script-src": "'self' 'wasm-unsafe-eval'",
         "object-src": "'none'",
         "base-uri": "'none'",
         "media-src": "'self' https:"
