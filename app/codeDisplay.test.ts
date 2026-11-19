@@ -1,0 +1,53 @@
+import { processFile } from '@pierre/diffs'
+import { describe, expect, it } from 'vitest'
+import { filePatch } from '@core/domain/prFiles'
+import { DEFAULT_CODE_DISPLAY, diffOptions, diffStyleFor, SPLIT_MIN_WIDTH } from './codeDisplay'
+
+describe('diffStyleFor', () => {
+  it('splits on auto only when there is room', () => {
+    expect(diffStyleFor('auto', SPLIT_MIN_WIDTH)).toBe('split')
+    expect(diffStyleFor('auto', SPLIT_MIN_WIDTH - 1)).toBe('unified')
+  })
+
+  it('keeps a fixed layout at any width', () => {
+    expect(diffStyleFor('split', 100)).toBe('split')
+    expect(diffStyleFor('stacked', 5000)).toBe('unified')
+  })
+})
+
+describe('diffOptions', () => {
+  it('maps the settings', () => {
+    const options = diffOptions({ ...DEFAULT_CODE_DISPLAY, wrap: false, backgrounds: false, lineNumbers: false }, 'split', 'dark', true)
+    expect(options).toMatchObject({
+      diffStyle: 'split',
+      themeType: 'dark',
+      diffIndicators: 'bars',
+      lineDiffType: 'word-alt',
+      overflow: 'scroll',
+      disableBackground: true,
+      disableLineNumbers: true,
+      hunkSeparators: 'line-info',
+    })
+  })
+
+  it('offers to show hidden lines only where they can be loaded', () => {
+    expect(diffOptions(DEFAULT_CODE_DISPLAY, 'unified', 'light', false).hunkSeparators).toBe('simple')
+  })
+})
+
+// The renderer has to read what `filePatch` writes, or every diff would lose its name and kind.
+describe('filePatch, as the renderer reads it', () => {
+  const hunks = '@@ -1,2 +1,2 @@\n a\n-b\n+c'
+  const read = (file: Parameters<typeof filePatch>[0]) => processFile(filePatch(file), { isGitDiff: true, throwOnError: true })
+
+  it('reads a change, an addition, a removal and a rename', () => {
+    expect(read({ path: 'src/a b.ts', previousPath: null, status: 'modified', patch: hunks })).toMatchObject({ name: 'src/a b.ts', type: 'change' })
+    expect(read({ path: 'n.ts', previousPath: null, status: 'added', patch: '@@ -0,0 +1 @@\n+x' })).toMatchObject({ name: 'n.ts', type: 'new' })
+    expect(read({ path: 'o.ts', previousPath: null, status: 'removed', patch: '@@ -1 +0,0 @@\n-x' })).toMatchObject({ name: 'o.ts', type: 'deleted' })
+    expect(read({ path: 'new.ts', previousPath: 'old.ts', status: 'renamed', patch: hunks })).toMatchObject({ name: 'new.ts', prevName: 'old.ts', type: 'rename-changed' })
+  })
+
+  it('keeps every hunk', () => {
+    expect(read({ path: 'a.ts', previousPath: null, status: 'modified', patch: `${hunks}\n@@ -20,2 +20,3 @@\n x\n+y\n z` })?.hunks).toHaveLength(2)
+  })
+})

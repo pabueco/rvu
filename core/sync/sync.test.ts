@@ -224,6 +224,8 @@ class FakeHost implements HostAdapter {
   renderMarkdown = async () => ''
   mentionableUsers = async () => []
   fetchPrFiles = async () => []
+  fetchMergeBase = async () => 'base'
+  fetchFileText = async () => null
   fetchViewedFiles = async () => ({})
   setFileViewed = async () => {}
   replyToThread = async () => {}

@@ -80,6 +80,13 @@ async fn git_diff(
 }
 
 #[tauri::command]
+async fn git_show_file(checkout: String, commit: String, path: String) -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || tools::git_show_file(&checkout, &commit, &path))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 async fn git_fetch_commit(checkout: String, remote: String, commit: String) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || tools::git_fetch_commit(&checkout, &remote, &commit))
         .await
@@ -318,6 +325,7 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         git_local_pr,
         git_diff,
         git_fetch_commit,
+        git_show_file,
         apfel_info,
         apfel_generate,
         github_request,
@@ -353,6 +361,7 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         git_local_pr,
         git_diff,
         git_fetch_commit,
+        git_show_file,
         apfel_info,
         apfel_generate,
         github_request,

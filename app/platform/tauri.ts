@@ -93,6 +93,11 @@ export function gitDiff(checkout: string, from: string, to: string, paths: strin
   return invoke<string | null>('git_diff', { checkout, from, to, paths })
 }
 
+/** A file's content at a commit, or null when it isn't there or `git` can't read it. */
+export function gitShowFile(checkout: string, commit: string, path: string): Promise<string | null> {
+  return invoke<string | null>('git_show_file', { checkout, commit, path })
+}
+
 /** Fetches one commit into the checkout's objects, and nothing else. Throws what `git` said. */
 export function gitFetchCommit(checkout: string, remote: string, commit: string): Promise<void> {
   return invoke('git_fetch_commit', { checkout, remote, commit })

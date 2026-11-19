@@ -2,6 +2,7 @@
 import { parseLogins } from '@core/compose/editing'
 import { draftFromRule, type LinkRule } from '@core/domain/commentLinks'
 import { compileTitleFormat, DEFAULT_TITLE_FORMAT } from '@core/domain/prTitle'
+import type { ChangedWords, ChangeMarkers, DiffLayout } from '~/codeDisplay'
 import type { PrListDensity, ReplyPlacement } from '~/composables/useWorkspace'
 import { CONTENT_TEXT_SIZE, IMAGE_MAX_WIDTH } from '~/displaySize'
 import { openAtLogin } from '~/platform/tauri'
@@ -13,6 +14,7 @@ const {
   contentTextSize, setContentTextSize, imageMaxWidth, setImageMaxWidth, linkRules, setLinkRules,
 } = useWorkspace()
 const { autoSend, setAutoSend } = useDrafts()
+const { codeDisplay, setCodeDisplay } = useCodeDisplay()
 const { providers, providerId, status, ready, setProvider, refreshStatus } = useLlm()
 const { regenerateStackNames } = useStackNames()
 const toast = useToast()
@@ -32,12 +34,16 @@ const ignored = ref('')
 const bots = ref('')
 const verdictBots = ref('')
 const format = ref('')
+const codeFont = ref('')
+const codeFontFeatures = ref('')
 watch(open, (isOpen) => {
   if (!isOpen) return
   ignored.value = ignoredLogins.value.join('\n')
   bots.value = countedBots.value.join('\n')
   verdictBots.value = reviewBots.value.join('\n')
   format.value = titleFormat.value
+  codeFont.value = codeDisplay.value.font
+  codeFontFeatures.value = codeDisplay.value.fontFeatures
   void openAtLogin.get().then((on) => { startsAtLogin.value = on })
   // It may have been installed or turned on since the app started.
   void refreshStatus()
@@ -66,6 +72,24 @@ const densityOptions: { label: string, value: PrListDensity, description: string
 const placementOptions: { label: string, value: ReplyPlacement, description: string }[] = [
   { label: 'Below the thread', value: 'bottom', description: 'The preview sits to the right of the editor' },
   { label: 'Right of the thread', value: 'right', description: 'A taller editor, with the preview below it' },
+]
+
+const layoutOptions: { label: string, value: DiffLayout, description: string }[] = [
+  { label: 'Auto', value: 'auto', description: 'Side by side, stacked when the diff gets narrow' },
+  { label: 'Side by side', value: 'split', description: 'The old version left, the new one right' },
+  { label: 'Stacked', value: 'stacked', description: 'One column, removed lines above added ones' },
+]
+
+const markerOptions: { label: string, value: ChangeMarkers }[] = [
+  { label: 'Bars', value: 'bars' },
+  { label: '+ and − signs', value: 'classic' },
+  { label: 'None', value: 'none' },
+]
+
+const changedWordsOptions: { label: string, value: ChangedWords }[] = [
+  { label: 'Words', value: 'word-alt' },
+  { label: 'Characters', value: 'char' },
+  { label: 'Off', value: 'none' },
 ]
 
 const compiled = computed(() => compileTitleFormat(format.value))
@@ -113,6 +137,7 @@ async function save() {
   await setCountedBots(parseLogins(bots.value))
   await setReviewBots(parseLogins(verdictBots.value))
   await setTitleFormat(format.value)
+  await setCodeDisplay({ font: codeFont.value.trim(), fontFeatures: codeFontFeatures.value.trim() })
   open.value = false
 }
 </script>
@@ -189,6 +214,81 @@ async function save() {
             @update:model-value="setImageMaxWidth($event ?? IMAGE_MAX_WIDTH.default)"
           />
         </UFormField>
+        <USeparator label="Code" />
+        <UFormField label="Diff layout">
+          <URadioGroup
+            :model-value="codeDisplay.layout"
+            :items="layoutOptions"
+            @update:model-value="setCodeDisplay({ layout: $event as DiffLayout })"
+          />
+        </UFormField>
+        <div class="grid grid-cols-2 gap-4">
+          <UFormField label="Changed lines marked with">
+            <USelect
+              :model-value="codeDisplay.markers"
+              :items="markerOptions"
+              class="w-full"
+              @update:model-value="setCodeDisplay({ markers: $event as ChangeMarkers })"
+            />
+          </UFormField>
+          <UFormField label="Changes within a line">
+            <USelect
+              :model-value="codeDisplay.changedWords"
+              :items="changedWordsOptions"
+              class="w-full"
+              @update:model-value="setCodeDisplay({ changedWords: $event as ChangedWords })"
+            />
+          </UFormField>
+        </div>
+        <UCheckbox
+          :model-value="codeDisplay.wrap"
+          label="Wrap long lines"
+          description="Otherwise they scroll sideways."
+          @update:model-value="setCodeDisplay({ wrap: $event === true })"
+        />
+        <UCheckbox
+          :model-value="codeDisplay.backgrounds"
+          label="Color the background of changed lines"
+          @update:model-value="setCodeDisplay({ backgrounds: $event === true })"
+        />
+        <UCheckbox
+          :model-value="codeDisplay.lineNumbers"
+          label="Show line numbers"
+          @update:model-value="setCodeDisplay({ lineNumbers: $event === true })"
+        />
+        <UFormField
+          label="Code font"
+          help="Used for code everywhere: diffs, comments, descriptions and the editor. A CSS font list, such as “JetBrains Mono”, monospace."
+        >
+          <UInput
+            v-model="codeFont"
+            class="w-full font-mono"
+            placeholder="The system’s monospace font"
+            autocapitalize="off"
+            autocomplete="off"
+            spellcheck="false"
+          />
+        </UFormField>
+        <UFormField
+          label="Font features"
+          help="OpenType features of the code font, as CSS font-feature-settings. For example, “calt” 0 turns ligatures off."
+        >
+          <UInput
+            v-model="codeFontFeatures"
+            class="w-full font-mono"
+            placeholder="normal"
+            autocapitalize="off"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <p
+            class="mt-2 rounded-md border border-default px-2.5 py-2 font-mono text-sm"
+            :style="{ fontFamily: codeFont.trim() || undefined, fontFeatureSettings: codeFontFeatures.trim() || undefined }"
+          >
+            const ok = (a, b) => a !== b &amp;&amp; a &lt;= b // 0O 1lI
+          </p>
+        </UFormField>
+        <USeparator />
         <UFormField
           label="PR title format"
           :error="compiled.ok ? undefined : compiled.error"

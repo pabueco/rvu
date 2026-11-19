@@ -1,23 +1,32 @@
 <script setup lang="ts">
-import { lastLines, parseDiffHunk, type DiffLine } from '@core/domain/diffHunk'
+import { parseDiffHunk, tailHunk } from '@core/domain/diffHunk'
+import { filePatch } from '@core/domain/prFiles'
 
 const VISIBLE_LINES = 8
 
-const props = defineProps<{ hunk: string, range: { start: number | null, end: number | null } | null }>()
+const props = defineProps<{
+  hunk: string
+  /** The file, so its code is highlighted as its language. */
+  path: string | null
+  range: { start: number | null, end: number | null } | null
+}>()
 
-const all = computed(() => parseDiffHunk(props.hunk))
-const bodyCount = computed(() => all.value.filter(l => l.type !== 'hunk').length)
+const bodyCount = computed(() => parseDiffHunk(props.hunk).filter(l => l.type !== 'hunk').length)
 const expanded = ref(false)
 watch(() => props.hunk, () => { expanded.value = false })
-const lines = computed(() => expanded.value ? all.value : lastLines(all.value, VISIBLE_LINES))
 
-function inRange(line: DiffLine) {
+const patch = computed(() => filePatch({
+  path: props.path ?? 'file',
+  previousPath: null,
+  status: 'modified',
+  patch: expanded.value ? props.hunk : tailHunk(props.hunk, VISIBLE_LINES),
+}))
+
+/** The lines the thread is about. */
+const selected = computed(() => {
   const end = props.range?.end
-  if (!end) return false
-  const start = props.range?.start ?? end
-  const number = line.newLine ?? line.oldLine
-  return number !== null && number >= start && number <= end
-}
+  return end ? { start: props.range?.start ?? end, end } : null
+})
 </script>
 
 <template>
@@ -30,6 +39,6 @@ function inRange(line: DiffLine) {
     >
       {{ expanded ? 'Show fewer lines' : `Show all ${bodyCount} lines` }}
     </button>
-    <DiffLines :lines="lines" :highlight="inRange" />
+    <CodeDiff :patch="patch" :selected="selected" />
   </figure>
 </template>

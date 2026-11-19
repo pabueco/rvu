@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { HostError } from '../../core/sync/interfaces'
 import { GitHubAdapter } from './adapter'
-import { mapActivity, mapActor, mapCheckDetail, mapChecks, mapPull, mapPullFile, mapReactors, mapRestPull, mapSignals, mapViewedFiles, type RawCheckContext, type RawPull, type RawRestPull, type RawThread } from './mapping'
+import { decodeFileContent, mapActivity, mapActor, mapCheckDetail, mapChecks, mapPull, mapPullFile, mapReactors, mapRestPull, mapSignals, mapViewedFiles, type RawCheckContext, type RawPull, type RawRestPull, type RawThread } from './mapping'
 import type { Transport, TransportRequest, TransportResponse } from './transport'
 
 const rawMessage = {
@@ -375,6 +375,36 @@ describe('mapPullFile', () => {
   it('counts a copy as added and a mode change as modified', () => {
     expect(mapPullFile({ ...raw, status: 'copied' }).status).toBe('added')
     expect(mapPullFile({ ...raw, status: 'changed' }).status).toBe('modified')
+  })
+})
+
+describe('decodeFileContent', () => {
+  it('decodes UTF-8 from GitHub\'s line-wrapped base64', () => {
+    const content = btoa(String.fromCharCode(...new TextEncoder().encode('const é = 1\n'))).replace(/(.{8})/g, '$1\n')
+    expect(decodeFileContent({ encoding: 'base64', content })).toBe('const é = 1\n')
+  })
+
+  it('is null for a file GitHub sends without content', () => {
+    expect(decodeFileContent({ encoding: 'none', content: '' })).toBeNull()
+  })
+})
+
+describe('file contents', () => {
+  it('reads a file at a commit, encoding its path', async () => {
+    const { adapter, requests } = adapterWith(() => ({ body: JSON.stringify({ encoding: 'base64', content: btoa('hi') }) }))
+    expect(await adapter.fetchFileText('o/r', 'abc', 'src/a b#.ts')).toBe('hi')
+    expect(requests[0]!.path).toBe('/repos/o/r/contents/src/a%20b%23.ts?ref=abc')
+  })
+
+  it('is null for a file that isn\'t there', async () => {
+    const { adapter } = adapterWith(() => ({ status: 404, body: '{"message":"Not Found"}' }))
+    expect(await adapter.fetchFileText('o/r', 'abc', 'a.ts')).toBeNull()
+  })
+
+  it('reads the merge base of a branch and a head', async () => {
+    const { adapter, requests } = adapterWith(() => ({ body: JSON.stringify({ merge_base_commit: { sha: 'mb' } }) }))
+    expect(await adapter.fetchMergeBase('o/r', 'release/1', 'head')).toBe('mb')
+    expect(requests[0]!.path).toBe('/repos/o/r/compare/release%2F1...head?per_page=1')
   })
 })
 

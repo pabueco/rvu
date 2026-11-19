@@ -42,3 +42,21 @@ export function lastLines(lines: DiffLine[], count: number): DiffLine[] {
   const body = lines.filter(l => l.type !== 'hunk')
   return body.slice(Math.max(0, body.length - count))
 }
+
+/**
+ * The last `count` lines of a hunk, as a hunk of their own. Its header counts only
+ * what's kept, so a renderer numbers the lines as the full hunk does.
+ */
+export function tailHunk(hunk: string, count: number): string {
+  const lines = lastLines(parseDiffHunk(hunk), count)
+  const first = lines[0]
+  if (!first) return ''
+  const oldCount = lines.filter(l => l.type !== 'add').length
+  const newCount = lines.filter(l => l.type !== 'del').length
+  // A line on one side only says nothing about where the other side is.
+  const oldStart = first.oldLine ?? lines.find(l => l.oldLine !== null)?.oldLine ?? 1
+  const newStart = first.newLine ?? lines.find(l => l.newLine !== null)?.newLine ?? 1
+  const sign = { hunk: '', context: ' ', add: '+', del: '-' }
+  const body = lines.map(l => sign[l.type] + l.text)
+  return [`@@ -${oldStart},${oldCount} +${newStart},${newCount} @@`, ...body].join('\n')
+}

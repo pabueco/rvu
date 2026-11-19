@@ -183,7 +183,7 @@ const emptyMessage = computed(() => {
               <UIcon name="i-lucide-history" class="size-3.5" />
               Outdated: the code here has changed since this comment.
             </p>
-            <DetailDiffHunk :hunk="selectedThread.thread.diffHunk" :range="selectedThread.thread.lineRange" />
+            <DetailDiffHunk :hunk="selectedThread.thread.diffHunk" :path="selectedThread.thread.path" :range="selectedThread.thread.lineRange" />
           </div>
 
           <!-- The description on its own keeps its headings at full size, as on GitHub. -->

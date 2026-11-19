@@ -59,7 +59,7 @@ const theme = EditorView.theme({
   '&.cm-focused': { outline: 'none' },
   // Lines wrap, so sideways scrolling is never needed. Allowing it makes an empty editor
   // start a scrollbar taller, from the wide line CodeMirror briefly adds to measure text.
-  '.cm-scroller': { fontFamily: 'var(--font-mono)', lineHeight: '1.5', overflowX: 'hidden', overflowY: 'auto' },
+  '.cm-scroller': { fontFamily: 'var(--font-mono)', fontFeatureSettings: 'var(--font-mono--font-feature-settings)', lineHeight: '1.5', overflowX: 'hidden', overflowY: 'auto' },
   '.cm-content': { caretColor: 'var(--ui-text-highlighted)', minHeight: '72px', padding: '8px 0' },
   '.cm-line': { padding: '0 10px' },
   '.cm-cursor': { borderLeftColor: 'var(--ui-text-highlighted)' },
@@ -79,6 +79,7 @@ const theme = EditorView.theme({
   },
   '.cm-tooltip.cm-tooltip-autocomplete > ul': {
     fontFamily: 'var(--font-mono)',
+    fontFeatureSettings: 'var(--font-mono--font-feature-settings)',
     fontSize: '13px',
     width: '340px',
     maxWidth: 'min(340px, 90vw)',

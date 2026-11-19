@@ -7,11 +7,22 @@
 @theme {
   --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  /* Defined so `font-mono` and `code` set it, which lets Settings change it at runtime. */
+  --font-mono--font-feature-settings: normal;
   /*
    * Zooming narrows the page, and the dashboard's panels collapse below `lg`. This
    * stays under the smallest window at the highest zoom: 1024px at 150% is 683px.
    */
   --breakpoint-lg: 40rem;
+}
+
+/* Diffs render in a shadow root, which these reach as inherited custom properties. */
+:root {
+  --diffs-font-family: var(--font-mono);
+  --diffs-font-features: var(--font-mono--font-feature-settings);
+  --diffs-font-size: calc(var(--content-font-size) - 1px);
+  --diffs-line-height: 1.67;
+  --diffs-header-font-family: var(--font-sans);
 }
 
 /*
@@ -66,6 +77,7 @@ html, body, #__nuxt {
   --fgColor-default: var(--ui-text);
   --fgColor-muted: var(--ui-text-muted);
   --fgColor-accent: var(--ui-primary);
+  --fontStack-monospace: var(--font-mono);
   font-family: inherit;
   font-size: var(--content-font-size);
   line-height: 1.5;
@@ -81,6 +93,9 @@ html, body, #__nuxt {
 .markdown-body details > video,
 .markdown-body video.video-link {
   width: 100%;
+}
+.markdown-body :is(code, kbd, pre, samp, tt) {
+  font-feature-settings: var(--font-mono--font-feature-settings);
 }
 /* Tailwind's reset removes list markers, and the GitHub stylesheet assumes them. */
 .markdown-body ul {
@@ -184,7 +199,7 @@ html, body, #__nuxt {
 
 /*
  * Suggested changes and code permalinks arrive as GitHub's own markup, which
- * expects GitHub's own diff styles. These match DiffHunk.vue. Without them, the
+ * expects GitHub's own diff styles. These follow the app's colors. Without them, the
  * markdown table styles apply, and Tailwind's `border` draws the outer line.
  */
 .markdown-body .js-suggested-changes-blob,
@@ -202,7 +217,6 @@ html, body, #__nuxt {
   overflow-x: auto;
 }
 /* Lines of code in a thread, sized with the content's text. */
-.content-code-lines,
 .markdown-body .blob-wrapper table {
   font-size: calc(var(--content-font-size) - 1px);
   line-height: 1.67;

@@ -80,3 +80,19 @@ export function firstChangedLine(file: FileChange): number | null {
   const added = lines.find(line => line.type === 'add')
   return added?.newLine ?? lines.find(line => line.newLine !== null)?.newLine ?? null
 }
+
+/**
+ * A file's change as a whole git patch. The host and `parseGitDiff` keep only the hunks,
+ * and a renderer needs the header to know the file's name and whether it's new, removed or renamed.
+ */
+export function filePatch(file: Pick<FileChange, 'path' | 'previousPath' | 'status' | 'patch'>): string {
+  const oldPath = file.previousPath ?? file.path
+  const header = [`diff --git a/${oldPath} b/${file.path}`]
+  if (file.status === 'added') header.push('new file mode 100644')
+  if (file.status === 'removed') header.push('deleted file mode 100644')
+  // The similarity is unknown here. The renderer only needs to see that it's a rename.
+  if (file.status === 'renamed') header.push('similarity index 50%', `rename from ${oldPath}`, `rename to ${file.path}`)
+  header.push(file.status === 'added' ? '--- /dev/null' : `--- a/${oldPath}`)
+  header.push(file.status === 'removed' ? '+++ /dev/null' : `+++ b/${file.path}`)
+  return [...header, file.patch ?? ''].join('\n')
+}

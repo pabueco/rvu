@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { lastLines, parseDiffHunk } from './diffHunk'
+import { lastLines, parseDiffHunk, tailHunk } from './diffHunk'
 import { vscodeLink } from './editorLink'
 import { DEFAULT_POLICY, type StatePolicy } from './threadState'
 import { buildThreadTimeline, pushLabel, type TimelineItem } from './threadTimeline'
@@ -41,6 +41,17 @@ describe('parseDiffHunk', () => {
   it('lastLines leaves out the header', () => {
     expect(lastLines(parseDiffHunk(hunk), 2).map(l => l.text)).toEqual(['d', 'e'])
     expect(lastLines(parseDiffHunk(hunk), 99)).toHaveLength(5)
+  })
+
+  it('tailHunk keeps the last lines, numbered as before', () => {
+    const tail = tailHunk(hunk, 3)
+    expect(tail).toBe('@@ -12,1 +21,3 @@\n+c\n+d\n e')
+    expect(parseDiffHunk(tail).slice(1)).toEqual(parseDiffHunk(hunk).slice(-3))
+  })
+
+  it('tailHunk counts both sides', () => {
+    expect(tailHunk(hunk, 99)).toBe('@@ -10,3 +20,4 @@\n a\n-b\n+c\n+d\n e')
+    expect(tailHunk('', 3)).toBe('')
   })
 })
 

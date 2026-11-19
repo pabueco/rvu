@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { parseDiffHunk } from '@core/domain/diffHunk'
-import { isGenerated } from '@core/domain/prFiles'
+import { filePatch, isGenerated } from '@core/domain/prFiles'
 import { dirOf, nameOf } from '@core/views/fileTree'
 import { shortcutKeys } from '~/shortcuts'
 
@@ -10,7 +9,12 @@ const toast = useToast()
 
 const file = computed(() => files.selectedFile.value)
 const seen = computed(() => file.value ? files.seenOf(file.value) : null)
-const lines = computed(() => parseDiffHunk(file.value?.patch))
+const patch = computed(() => file.value && filePatch(file.value))
+/** One function per file, so the diff isn't set up again whenever this renders. */
+const loadContents = computed(() => {
+  const shownFile = file.value
+  return shownFile ? () => files.loadContents(shownFile) : undefined
+})
 const differs = computed(() => Boolean(file.value && files.differing.value.has(file.value.path)))
 
 /** Says whose version was seen, when that's GitHub's and this one is the local one. */
@@ -139,8 +143,9 @@ async function toggleSeen() {
         <p v-else-if="noLines" class="rounded-md border border-dashed border-accented px-4 py-6 text-center text-sm text-muted">
           {{ noLines }}
         </p>
-        <figure v-else class="rounded-md border border-default overflow-hidden" :aria-label="`Changes in ${file.path}`">
-          <DiffLines :lines="lines" />
+        <figure v-else-if="patch" class="rounded-md border border-default overflow-hidden" :aria-label="`Changes in ${file.path}`">
+          <!-- Each version gets its own diff: the same patch can sit in different files, and lines shown are loaded from one. -->
+          <CodeDiff :key="`${files.source.value}:${file.path}`" :patch="patch" :load-contents="loadContents" />
         </figure>
       </div>
     </template>

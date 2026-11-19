@@ -6,8 +6,8 @@ import type { PrStateChange } from '../../core/domain/prStatus'
 import type { CheckDetail, MessageRemote, PrSignals, PullSnapshot, PushActivity, Reaction, ReactionContent, ReactorLists, ReviewVerdict, Viewer } from '../../core/domain/types'
 import { HostError, type HostAdapter, type PullIndexPage, type PullThreadStates, type RateBudget, type RepoInfo } from '../../core/sync/interfaces'
 import {
-  mapActivity, mapCheckDetail, mapPull, mapPullFile, mapReactions, mapReactors, mapRestPull, mapSignals, mapViewedFiles,
-  type RawActivity, type RawCheckContext, type RawCheckDetail, type RawConnection, type RawPull, type RawPullFile, type RawReactionGroup, type RawReactorGroup, type RawRestPull, type RawSignals, type RawThread,
+  decodeFileContent, mapActivity, mapCheckDetail, mapPull, mapPullFile, mapReactions, mapReactors, mapRestPull, mapSignals, mapViewedFiles,
+  type RawActivity, type RawCheckContext, type RawCheckDetail, type RawConnection, type RawFileContent, type RawPull, type RawPullFile, type RawReactionGroup, type RawReactorGroup, type RawRestPull, type RawSignals, type RawThread,
 } from './mapping'
 import {
   ADD_COMMENT, ADD_REACTION, DELETE_PENDING_REVIEW, START_PENDING_REVIEW, SUBMIT_PENDING_REVIEW, SUBMIT_REVIEW, CHECK_DETAILS, CLOSE_PULL, CONVERT_PULL_TO_DRAFT, DELETE_ISSUE_COMMENT, DELETE_REVIEW_COMMENT, MARK_PULL_READY, MENTIONABLE_USERS, MORE_COMMENTS, MORE_REVIEWS, MORE_THREAD_COMMENTS, MORE_THREADS, PULL_SIGNALS,
@@ -287,6 +287,24 @@ export class GitHubAdapter implements HostAdapter {
       hasNext = hasNextLink(res)
     }
     return files
+  }
+
+  async fetchMergeBase(repo: string, base: string, head: string): Promise<string> {
+    // One commit is enough: only the merge base is read, and the commits come paged.
+    const compare = await this.get<{ merge_base_commit: { sha: string } }>(
+      `/repos/${repo}/compare/${encodeURIComponent(base)}...${head}?per_page=1`,
+    )
+    return compare.merge_base_commit.sha
+  }
+
+  async fetchFileText(repo: string, commit: string, path: string): Promise<string | null> {
+    const encodedPath = path.split('/').map(encodeURIComponent).join('/')
+    const res = await this.send({ method: 'GET', path: `/repos/${repo}/contents/${encodedPath}?ref=${commit}` })
+    if (res.status === 404) return null
+    if (res.status !== 200) throw errorFrom(res)
+    const text = decodeFileContent(JSON.parse(res.body) as RawFileContent)
+    if (text === null) throw new HostError('query', `${path} is too large to load from GitHub.`)
+    return text
   }
 
   async fetchViewedFiles(prNodeId: string): Promise<Record<string, ViewedState>> {

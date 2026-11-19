@@ -5,7 +5,7 @@ import type { PullRequest } from '@core/domain/types'
 import { collapseKeys } from '@core/views/collapseKeys'
 import { filesOf, fileTree, seenProgress, treeRows } from '@core/views/fileTree'
 import { nextMatching, stepItem } from '@core/views/navigation'
-import { gitDiff, gitFetchCommit, gitLocalPr } from '~/platform/tauri'
+import { gitDiff, gitFetchCommit, gitLocalPr, gitShowFile } from '~/platform/tauri'
 import { services, useWorkspace, whenReady } from './useWorkspace'
 
 const SOURCE_SETTING = 'filesSource'
@@ -21,6 +21,8 @@ export type LocalUnavailable = 'no_checkout' | 'no_branch' | 'no_base'
 
 export interface LocalVersion {
   tip: string
+  /** What the local branch is compared with. */
+  mergeBase: string
   files: FileChange[]
   sync: SyncStatus
   /** How the local branch differs from the host's head, which may first take a fetch. */
@@ -141,7 +143,7 @@ async function loadLocal(pr: PullRequest, load: number): Promise<LocalResult | n
     const sync = syncStatus(local.tip, pr.headOid, local.counts)
     // Loading again keeps what's on screen until the new difference is there.
     const previous = state.value?.local.status === 'ready' ? state.value.local.value.difference : null
-    update(load, { local: { status: 'ready', value: { tip: local.tip, files, sync, difference: previous ?? { status: 'loading' } } } })
+    update(load, { local: { status: 'ready', value: { tip: local.tip, mergeBase: local.mergeBase, files, sync, difference: previous ?? { status: 'loading' } } } })
     return { checkout, tip: local.tip, files, sync, fetchError }
   }
   catch (e) {
@@ -344,6 +346,50 @@ async function toggleSeen(file: FileChange, { advance }: { advance: boolean }) {
   await setSeen(file, !seen)
 }
 
+/** Where both versions of a file come from: a commit to read each at, and how to read one. */
+interface Versions {
+  read: (commit: string, path: string) => Promise<string | null>
+  from: string
+  to: string
+}
+
+/** The merge bases GitHub's patches compare with. A PR's head fixes its merge base, so they're kept by both. */
+const remoteBases = new Map<string, Promise<string>>()
+
+function remoteBase(pr: PullRequest): Promise<string> {
+  const key = recentKey(pr.key, pr.headOid)
+  const known = remoteBases.get(key)
+  if (known) return known
+  const base = services().host.fetchMergeBase(pr.repo, pr.baseRef, pr.headOid)
+  remoteBases.set(key, base)
+  base.catch(() => remoteBases.delete(key))
+  return base
+}
+
+async function versionsOf(pr: PullRequest, from: FileSource): Promise<Versions> {
+  if (from === 'remote') {
+    const { host } = services()
+    return { read: (commit, path) => host.fetchFileText(pr.repo, commit, path), from: await remoteBase(pr), to: pr.headOid }
+  }
+  const local = localVersion.value
+  const checkout = useWorkspace().checkouts.value[pr.repo]
+  if (!local || !checkout) throw new Error('The local branch isn’t loaded.')
+  const read = (commit: string, path: string) => gitShowFile(checkout, commit, path)
+  return from === 'local' ? { read, from: local.mergeBase, to: local.tip } : { read, from: pr.headOid, to: local.tip }
+}
+
+/** Both versions of a changed file in full, for the version on screen, so its diff can show the lines around the changes. */
+async function loadContents(file: FileChange): Promise<{ old: string, new: string }> {
+  const pr = useWorkspace().currentPr.value
+  if (!pr || pr.key !== state.value?.prKey) throw new Error('This PR is no longer open.')
+  const { read, from, to } = await versionsOf(pr, source.value)
+  const oldPath = file.previousPath ?? file.path
+  const [old, next] = await Promise.all([read(from, oldPath), read(to, file.path)])
+  if (old === null) throw new Error(`${oldPath} isn’t at ${from.slice(0, 7)}.`)
+  if (next === null) throw new Error(`${file.path} isn’t at ${to.slice(0, 7)}.`)
+  return { old, new: next }
+}
+
 async function setSource(next: FileSource) {
   preferredSource.value = next
   await services().store.setSetting(SOURCE_SETTING, next)
@@ -394,6 +440,7 @@ export function usePrFiles() {
     step,
     selectNextUnseen,
     toggleSeen,
+    loadContents,
     reload,
   }
 }
