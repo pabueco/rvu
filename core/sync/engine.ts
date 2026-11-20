@@ -125,6 +125,21 @@ export class SyncEngine {
     if (needsDetail(current)) await this.refresh(prKey)
   }
 
+  /**
+   * Opens a repo's PRs together, as a stack is shown: each loads and stays fresh, as
+   * with `open`. Signals are only read where none are known, as sweeps keep the rest.
+   */
+  async openMany(repo: string, prKeys: string[]) {
+    const current = () => prKeys.flatMap(key => this.snapshots.get(key) ?? [])
+    const followed = current().filter(s => !this.wantsDetail(s)).map(s => ({ ...s, followed: true }))
+    if (followed.length) {
+      for (const s of followed) this.snapshots.set(s.pr.key, s)
+      await this.options.store.putSnapshots(followed)
+    }
+    await this.fetchDetailsFor(repo, current().filter(needsDetail))
+    await this.fetchSignalsFor(current().filter(s => s.pr.status === 'open' && !s.pr.signals))
+  }
+
   /** Checks finish without touching `updatedAt`, and only the PR on screen shows them. */
   async refreshSignals(prKey: string) {
     const prior = this.snapshots.get(prKey)
@@ -166,9 +181,11 @@ export class SyncEngine {
     // Set before reading, so a failure waits its turn rather than retrying on every poll.
     this.lastSignalsSweepAt.set(repo, now)
 
-    const keys = new Map(this.forRepo(repo)
-      .filter(s => s.pr.status === 'open' && this.wantsDetail(s))
-      .map(s => [s.pr.nodeId, s.pr.key]))
+    await this.fetchSignalsFor(this.forRepo(repo).filter(s => s.pr.status === 'open' && this.wantsDetail(s)))
+  }
+
+  private async fetchSignalsFor(snapshots: PullSnapshot[]) {
+    const keys = new Map(snapshots.map(s => [s.pr.nodeId, s.pr.key]))
     const ids = [...keys.keys()]
 
     for (let i = 0; i < ids.length; i += SIGNALS_BATCH_SIZE) {
@@ -359,15 +376,20 @@ export class SyncEngine {
 
   /** Fetches what's stale, the viewer's own PRs first, so they show up soonest. */
   private async fetchPendingDetails(repo: string) {
-    const { store, viewer, onChange, onProgress } = this.options
+    const { viewer, onProgress } = this.options
     const rank = (s: PullSnapshot) => ROLE_ORDER.indexOf(deriveRole(s, viewer))
     const queue = this.forRepo(repo)
       .filter(s => needsDetail(s) && this.wantsDetail(s))
       .sort((a, b) => rank(a) - rank(b) || b.pr.updatedAt.localeCompare(a.pr.updatedAt))
 
-    let pending = queue.length
-    if (pending) onProgress?.({ repo, pending })
+    if (queue.length) onProgress?.({ repo, pending: queue.length })
+    await this.fetchDetailsFor(repo, queue, pending => onProgress?.({ repo, pending }))
+  }
 
+  /** Fetches in batches, in the given order, saving each batch as it arrives. */
+  private async fetchDetailsFor(repo: string, snapshots: PullSnapshot[], onBatch?: (pending: number) => void) {
+    const { store, onChange } = this.options
+    const queue = [...snapshots]
     while (queue.length) {
       const batch = queue.splice(0, BATCH_SIZE)
       const fetched = await this.fetchBatch(repo, batch.map(s => s.pr.nodeId))
@@ -381,9 +403,7 @@ export class SyncEngine {
       const returned = new Set(merged.map(s => s.pr.nodeId))
       const missing = batch.filter(s => !returned.has(s.pr.nodeId))
       if (missing.length) await this.markUnavailable(missing)
-
-      pending = queue.length
-      onProgress?.({ repo, pending })
+      onBatch?.(queue.length)
     }
   }
 

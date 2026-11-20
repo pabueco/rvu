@@ -684,6 +684,32 @@ describe('fetching only what the viewer is involved in', () => {
       expect(host.fetchCalls).toEqual([])
     })
   })
+
+  describe('opening several PRs, as a stack', () => {
+    it('loads them in one batch, and keeps them fresh from then on', async () => {
+      const { host, engine } = setup(1)
+      host.pulls = [pr(1), pr(2), pr(3)]
+      host.involved = []
+      await engine.sync('o/r')
+
+      await engine.openMany('o/r', ['o/r#1', 'o/r#2', 'o/r#404'])
+      expect(host.fetchCalls).toEqual([['n1', 'n2']])
+      expect(engine.all().filter(s => s.followed).map(s => s.pr.number).sort()).toEqual([1, 2])
+    })
+
+    it('reads signals only where none are known yet', async () => {
+      const { host, engine } = setup(1)
+      host.pulls = [pr(1), { ...pr(2), signals }]
+      host.signals = signals
+      await engine.sync('o/r')
+      host.fetchCalls = []
+
+      await engine.openMany('o/r', ['o/r#1', 'o/r#2'])
+      expect(host.fetchCalls).toEqual([])
+      expect(host.manySignalsCalls).toEqual([['n1']])
+      expect(engine.all().find(s => s.pr.number === 1)!.pr.signals).toEqual(signals)
+    })
+  })
 })
 
 describe('patchSignals', () => {
