@@ -29,7 +29,7 @@ const label = computed(() => props.text ?? entry.value?.label)
         </p>
       </div>
       <template v-else>
-        <span>{{ label }}</span>
+        <span class="whitespace-pre-line">{{ label }}</span>
         <ShortcutKeys v-if="entry" :keys="entry.keys" size="sm" class="ms-1 shrink-0" />
       </template>
     </template>

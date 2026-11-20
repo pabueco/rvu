@@ -20,6 +20,11 @@ export interface Reviewer {
   requestedBy?: string
 }
 
+/** Every reviewer with their verdict, one per line, for a tooltip. */
+export function describeReviewers(people: Reviewer[]): string {
+  return people.map(r => `${r.kind === 'team' ? r.name : `@${r.name}`}: ${REVIEWER_STATE_LABELS[r.state]}`).join('\n')
+}
+
 export interface Reviewers {
   /** Everyone whose verdict counts, blocking first. */
   people: Reviewer[]

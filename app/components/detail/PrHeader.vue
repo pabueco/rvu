@@ -4,7 +4,7 @@ import { PR_STATE_LABELS, prState } from "@core/domain/prStatus";
 import { PR_STATE_BADGES } from "~/prStateBadges";
 import { shortcutKeys, type ShortcutId } from "~/shortcuts";
 
-const { currentPr, selection, snapshots, titleParser, prTab, threads } =
+const { currentPr, currentStack, selection, snapshots, titleParser, prTab, threads } =
   useWorkspace();
 const commands = usePrCommands();
 const files = usePrFiles();
@@ -98,11 +98,23 @@ const tabs = computed(() => {
       shortcut: "goFiles" as const,
       count: filesCount,
     },
+    // Only a PR in a stack has one.
+    ...(currentStack.value
+      ? [
+          {
+            value: "stack",
+            label: "Stack",
+            shortcut: "goStack" as const,
+            count: currentStack.value.members.length,
+          },
+        ]
+      : []),
   ];
 });
 
 function showTab(value: string | number) {
-  if (value === "conversation" || value === "files") prTab.value = value;
+  if (value === "conversation" || value === "files" || value === "stack")
+    prTab.value = value;
 }
 
 const actionsMenu = computed(() => {

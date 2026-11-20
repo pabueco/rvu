@@ -8,12 +8,13 @@ import { SHORTCUTS, type ShortcutId } from '~/shortcuts'
 /** What each shortcut does, for the keys themselves and for the command bar. */
 export function useShortcutActions(): Record<ShortcutId, () => void> {
   const {
-    selectedThread, currentPr, threads, setResolved, markDone, clearOverride, select, openThread, goBack, goForward, reload, prTab, selection,
+    selectedThread, currentPr, currentStack, threads, setResolved, markDone, clearOverride, select, openThread, goBack, goForward, reload, prTab, selection,
     replyPlacement, setReplyPlacement, splitPreview, setSplitPreview, sidebarHidden, setSidebarHidden, filterableFolder, setFolderFilter,
     uiZoom, setUiZoom, contentTextSize, setContentTextSize,
   } = useWorkspace()
   const navigation = useThreadNavigation()
   const files = usePrFiles()
+  const stacks = useStacks()
   const commands = usePrCommands()
   const { settingsOpen, shortcutsOpen, commandBarOpen } = useAppDialogs()
   const { panelCollapsed, setPanelCollapsed } = useActionRuns()
@@ -31,6 +32,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
 
   /** From a smart folder, the open thread's PR comes up in PR view with that tab. */
   function showTab(tab: PrTab) {
+    if (tab === 'stack' && !currentStack.value) return
     if (selection.value.kind === 'folder') {
       if (!selectedThread.value) return
       commands.openPrView()
@@ -43,9 +45,9 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
   }
 
   return {
-    nextThread: () => files.shown.value ? files.step(1) : navigation.step(1),
-    previousThread: () => files.shown.value ? files.step(-1) : navigation.step(-1),
-    nextNeedingYou: () => files.shown.value ? files.selectNextUnseen() : navigation.nextNeedingYou(),
+    nextThread: () => stacks.shown.value ? stacks.step(1) : files.shown.value ? files.step(1) : navigation.step(1),
+    previousThread: () => stacks.shown.value ? stacks.step(-1) : files.shown.value ? files.step(-1) : navigation.step(-1),
+    nextNeedingYou: () => stacks.shown.value ? stacks.nextYours() : files.shown.value ? files.selectNextUnseen() : navigation.nextNeedingYou(),
     goBack,
     goForward,
     goInbox: () => select({ kind: 'folder', id: 'inbox' }),
@@ -59,6 +61,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     goPrView: commands.openPrView,
     goConversation: () => showTab('conversation'),
     goFiles: () => showTab('files'),
+    goStack: () => showTab('stack'),
     toggleSeen: () => {
       const file = files.selectedFile.value
       if (files.shown.value && file && files.seenOf(file) !== null) void attempt(() => files.toggleSeen(file, { advance: true }))

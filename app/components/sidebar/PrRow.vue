@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { ProgressTone } from '@core/domain/prProgress'
-import { REVIEWER_STATE_LABELS } from '@core/domain/reviewers'
+import { describeReviewers } from '@core/domain/reviewers'
 import type { SidebarPr } from '@core/views/sidebar'
+import { PROGRESS_LABEL_CLASSES } from '~/progressStyles'
 
 const props = defineProps<{ item: SidebarPr, nested?: boolean }>()
 const { selection, select, prListDensity } = useWorkspace()
@@ -12,21 +12,10 @@ const selected = computed(() =>
 const compact = computed(() => prListDensity.value === 'compact')
 const tone = computed(() => props.item.progress?.tone ?? null)
 
-/** Only what the viewer can do something about right now takes a color. */
-const LABEL_COLORS: Partial<Record<ProgressTone, string>> = {
-  action: 'font-medium text-warning',
-  ready: 'font-medium text-success',
-}
-
 // A stack's header names its scopes, so only a PR on its own shows one.
 const scope = computed(() => props.nested ? null : props.item.title.scope)
 
-const reviewersTitle = computed(() => {
-  const people = props.item.progress?.people ?? []
-  return people.length
-    ? people.map(r => `${r.kind === 'team' ? r.name : `@${r.name}`}: ${REVIEWER_STATE_LABELS[r.state]}`).join('\n')
-    : undefined
-})
+const reviewersTitle = computed(() => describeReviewers(props.item.progress?.people ?? []) || undefined)
 </script>
 
 <template>
@@ -64,7 +53,7 @@ const reviewersTitle = computed(() => {
           <span
             v-if="item.progress"
             class="min-w-0 truncate"
-            :class="LABEL_COLORS[item.progress.tone]"
+            :class="PROGRESS_LABEL_CLASSES[item.progress.tone]"
             :title="reviewersTitle"
           >{{ item.progress.label }}</span>
           <!-- The dot rides with the scope, so it wraps out of sight along with it. -->

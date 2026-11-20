@@ -2,7 +2,7 @@ import type { RegisterableHotkey } from '@tanstack/vue-hotkeys'
 
 export type ShortcutId =
   | 'nextThread' | 'previousThread' | 'nextNeedingYou' | 'goBack' | 'goForward'
-  | 'goInbox' | 'goWaiting' | 'goDrafts' | 'goActions' | 'goMainThread' | 'goPrView' | 'goConversation' | 'goFiles' | 'toggleSeen'
+  | 'goInbox' | 'goWaiting' | 'goDrafts' | 'goActions' | 'goMainThread' | 'goPrView' | 'goConversation' | 'goFiles' | 'goStack' | 'toggleSeen'
   | 'filterAll' | 'filterMine' | 'filterReviewing'
   | 'reply' | 'reviewComment' | 'reviewApprove' | 'reviewRequestChanges' | 'resolve' | 'markDone' | 'toggleReplyPlacement' | 'toggleSplitPreview'
   | 'openPr' | 'openThread' | 'openOnGitHub' | 'openInEditor'
@@ -30,9 +30,9 @@ export interface Shortcut {
  * sequence can't have one (`shortcuts.test.ts` holds this).
  */
 export const SHORTCUTS: Shortcut[] = [
-  { id: 'nextThread', keys: 'J', label: 'Next thread or file', group: 'Navigate' },
-  { id: 'previousThread', keys: 'K', label: 'Previous thread or file', group: 'Navigate' },
-  { id: 'nextNeedingYou', keys: 'N', label: 'Next thread that needs you, or file you haven’t seen', group: 'Navigate' },
+  { id: 'nextThread', keys: 'J', label: 'Next thread, file or PR in the stack', group: 'Navigate' },
+  { id: 'previousThread', keys: 'K', label: 'Previous thread, file or PR in the stack', group: 'Navigate' },
+  { id: 'nextNeedingYou', keys: 'N', label: 'Next thread that needs you, file you haven’t seen, or PR that’s your move', group: 'Navigate' },
   // As in a browser. Cmd+← and Cmd+[ also move the cursor and outdent in the editor.
   { id: 'goBack', keys: 'Mod+ArrowLeft', aliases: ['Mod+['], ignoreInputs: true, label: 'Go back', group: 'Navigate' },
   { id: 'goForward', keys: 'Mod+ArrowRight', aliases: ['Mod+]'], ignoreInputs: true, label: 'Go forward', group: 'Navigate' },
@@ -44,6 +44,7 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'goPrView', keys: ['G', 'P'], label: 'Open the thread in PR view', group: 'Navigate' },
   { id: 'goConversation', keys: ['G', 'C'], label: 'Show the PR’s conversation', group: 'Navigate' },
   { id: 'goFiles', keys: ['G', 'F'], label: 'Show the PR’s changed files', group: 'Navigate' },
+  { id: 'goStack', keys: ['G', 'S'], label: 'Show the PR’s stack', group: 'Navigate' },
   { id: 'filterAll', keys: ['F', 'A'], label: 'Show all threads', group: 'Navigate' },
   { id: 'filterMine', keys: ['F', 'M'], label: 'Show threads on my PRs', group: 'Navigate' },
   { id: 'filterReviewing', keys: ['F', 'R'], label: 'Show threads on PRs I’m reviewing', group: 'Navigate' },
@@ -94,7 +95,7 @@ export const APP_COMMANDS: ShortcutId[] = [
 
 /** What it offers with a PR open. */
 export const PR_COMMANDS: ShortcutId[] = [
-  'goMainThread', 'goConversation', 'goFiles', 'refreshPr', 'openPr', 'openOnGitHub', 'copyBranch', 'copyCheckout', 'copyPrLink', 'copyGitHubLink', 'copyTitle',
+  'goMainThread', 'goConversation', 'goFiles', 'goStack', 'refreshPr', 'openPr', 'openOnGitHub', 'copyBranch', 'copyCheckout', 'copyPrLink', 'copyGitHubLink', 'copyTitle',
 ]
 
 export type EditorShortcutId = 'send' | 'sendAlternative' | 'leaveEditor'

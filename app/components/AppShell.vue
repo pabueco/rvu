@@ -10,6 +10,7 @@ const { selection, currentPr, prTab, reload, goBack, goForward, sidebarHidden, s
 // Up here rather than in the sidebar, so they work while it's hidden.
 const { settingsOpen, helpOpen, shortcutsOpen, addRepoOpen } = useAppDialogs()
 const { currentPrRuns, panelVisible, setPanelCollapsed, inActionsFolder } = useActionRuns()
+const { shown: stackShown } = useStacks()
 
 /** For the button that brings the runs back: whether one is going, or is news. */
 const hiddenRuns = computed(() => ({
@@ -76,7 +77,9 @@ const list = computed(() => {
       </AppTooltip>
       <div class="min-w-0 min-h-0 flex flex-col" :class="lanesBasis">
         <DetailPrHeader v-if="headerSpansLanes" />
-        <div class="flex-1 min-h-0 flex">
+        <!-- The Stack tab compares a stack's PRs side by side, so it takes both panes. -->
+        <StacksTab v-if="stackShown" />
+        <div v-else class="flex-1 min-h-0 flex">
           <UDashboardPanel
             id="threads"
             resizable

@@ -18,7 +18,8 @@ import { HostError, type RateBudget } from '@core/sync/interfaces'
 import { nextDelayMs } from '@core/sync/schedule'
 import { DEFAULT_TITLE_FORMAT, titleParserFor } from '@core/domain/prTitle'
 import { findStackName, type SavedStackName } from '@core/domain/stackNames'
-import { buildSidebarRepo, openHeadRefs, stackMembership, type SidebarRepo } from '@core/views/sidebar'
+import { buildSidebarRepo, openHeadRefs, stackMembership, type SidebarInput, type SidebarRepo } from '@core/views/sidebar'
+import { buildStackViews, type StackView } from '@core/views/stacks'
 import { groupByStackAndPr, type GroupNode, type StackRef } from '@core/views/threadGroups'
 import { move, startHistory, visit, type History } from '@core/views/history'
 import { defaultThreadForPr } from '@core/views/navigation'
@@ -119,7 +120,7 @@ const selection = shallowRef<Selection>({ kind: 'folder', id: 'inbox' })
 const selectedThreadKey = ref<string | null>(null)
 
 /** What PR view shows. It stays as PRs change, so a stack can be read file by file. */
-export type PrTab = 'conversation' | 'files'
+export type PrTab = 'conversation' | 'files' | 'stack'
 const prTab = ref<PrTab>('conversation')
 
 /** Where the viewer is, for going back there, and for a restart to open there again. */
@@ -456,7 +457,8 @@ const needsYouCounts = computed(() => needsYouByPr(threads.value))
 
 const titleParser = computed(() => titleParserFor(titleFormat.value))
 
-const sidebar = computed<SidebarRepo[]>(() => {
+/** What each repo's sidebar section and stacks are built from, so both say the same. */
+const repoInputs = computed<SidebarInput[]>(() => {
   const me = viewer.value
   if (!me) return []
   const byRepo = new Map<string, PullSnapshot[]>()
@@ -466,7 +468,7 @@ const sidebar = computed<SidebarRepo[]>(() => {
     else byRepo.set(s.pr.repo, [s])
   }
   const counts = needsYouCounts.value
-  return repos.value.map(repo => buildSidebarRepo({
+  return repos.value.map(repo => ({
     repo,
     snapshots: byRepo.get(repo) ?? [],
     viewer: me,
@@ -479,6 +481,12 @@ const sidebar = computed<SidebarRepo[]>(() => {
       : undefined,
   }))
 })
+
+const sidebar = computed<SidebarRepo[]>(() => repoInputs.value.map(buildSidebarRepo))
+
+/** Every stack by repo, with everyone's PRs together. */
+const stackViews = computed(() => new Map<string, StackView[]>(
+  repoInputs.value.map(input => [input.repo, buildStackViews(input)])))
 
 const currentView = computed<ViewDefinition | null>(() => {
   const current = selection.value
@@ -560,6 +568,13 @@ const currentPr = computed<PullRequest | null>(() => {
   return selectedThread.value?.pr ?? null
 })
 
+/** The stack the current PR is in. */
+const currentStack = computed<StackView | null>(() => {
+  const pr = currentPr.value
+  if (!pr) return null
+  return stackViews.value.get(pr.repo)?.find(stack => stack.members.some(m => m.pr.key === pr.key)) ?? null
+})
+
 const sources = computed(() => linkSources(linkRules.value))
 
 const currentSnapshot = computed(() => currentPr.value ? snapshots.value.get(currentPr.value.key) ?? null : null)
@@ -592,6 +607,12 @@ watch(() => {
 }, (key) => {
   if (key) void engine.refresh(key).catch(() => {})
 })
+
+// Only a PR in a stack has a Stack tab. Synchronous, so history records the PR and
+// the tab it lands on as one step.
+watch(() => prTab.value === 'stack' && selection.value.kind === 'pr' && !currentStack.value, (lost) => {
+  if (lost) prTab.value = 'conversation'
+}, { flush: 'sync' })
 
 function select(next: Selection) {
   selection.value = next
@@ -706,6 +727,21 @@ async function loadPr(prKey: string) {
   }
   catch {
     prLoad.value = { ...prLoad.value, [prKey]: 'failed' }
+  }
+}
+
+/** Loads a repo's PRs together, as a stack shows them. */
+async function loadPrs(repo: string, prKeys: string[]) {
+  const mark = (state: 'loading' | 'done' | 'failed') => {
+    prLoad.value = { ...prLoad.value, ...Object.fromEntries(prKeys.map(key => [key, state])) }
+  }
+  mark('loading')
+  try {
+    await engine.openMany(repo, prKeys)
+    mark('done')
+  }
+  catch {
+    mark('failed')
   }
 }
 
@@ -986,6 +1022,9 @@ export function useWorkspace() {
     prTab,
     currentPr,
     sidebar,
+    stackViews,
+    currentStack,
+    loadPrs,
     threads,
     currentView,
     currentGroups,
