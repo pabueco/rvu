@@ -27,6 +27,8 @@ export interface PrProgress {
   label: string
   /** Everyone whose verdict counts, for a tooltip. */
   people: Reviewer[]
+  /** Who has the next move when it isn't the viewer, by the names the label uses. */
+  waitingOn: string[]
 }
 
 export interface ProgressContext {
@@ -36,6 +38,11 @@ export interface ProgressContext {
   needsYou: number
   /** Bots whose reviews count like a person's. */
   reviewBots?: string[]
+  /**
+   * Names who a PR the viewer only follows is waiting for. A stack shows everyone's
+   * PRs together, where "Waiting for review" wouldn't say whose move it is.
+   */
+  namesWaiting?: boolean
 }
 
 type ProgressInput = Pick<PullSnapshot, 'pr' | 'events' | 'detailUpdatedAt' | 'reviewRequestedAt' | 'reviewRequestedBy' | 'pendingReview'>
@@ -44,6 +51,7 @@ const lower = (s: string) => s.toLowerCase()
 
 /** A team goes by its own name, without the org. */
 const shortName = (r: Reviewer) => r.kind === 'team' ? r.name.slice(r.name.indexOf('/') + 1) : r.name
+const shortNames = (list: Reviewer[]) => list.map(shortName)
 
 /** "lucy", "lucy, ben", or "3 reviewers" once a list gets long. */
 export function names(list: Reviewer[]): string {
@@ -60,16 +68,19 @@ const isPending = (r: Reviewer) => r.state === 'requested' || r.state === 'comme
  */
 export function prProgress(s: ProgressInput, ctx: ProgressContext): PrProgress | null {
   const { people } = reviewers(s, ctx.reviewBots)
-  const status = (tone: ProgressTone, label: string): PrProgress => ({ tone, label, people })
+  const status: Status = (tone, label, waitingOn = []) => ({ tone, label, people, waitingOn })
 
   if (prState(s.pr) === 'draft') return status('draft', 'Draft')
   if (s.detailUpdatedAt === null) return unloaded(s, ctx, status)
   if (ctx.role === 'mine') return forAuthor(s, people, ctx, status)
-  if (ctx.role === 'reviewing') return forReviewer(s, people, ctx, status) ?? overview(s, people, status)
-  return overview(s, people, status)
+  if (ctx.role === 'reviewing') return forReviewer(s, people, ctx, status) ?? overview(s, people, ctx, status)
+  return overview(s, people, ctx, status)
 }
 
-type Status = (tone: ProgressTone, label: string) => PrProgress
+type Status = (tone: ProgressTone, label: string, waitingOn?: string[]) => PrProgress
+
+/** Someone else's PR with changes requested is its author's move. */
+const authorOf = (s: ProgressInput) => s.pr.author ? [s.pr.author.login] : []
 
 /** Without reviews loaded, only what the request list and the host's decision say for sure. */
 function unloaded(s: ProgressInput, ctx: ProgressContext, status: Status): PrProgress | null {
@@ -78,11 +89,11 @@ function unloaded(s: ProgressInput, ctx: ProgressContext, status: Status): PrPro
   if (ctx.role === 'reviewing' && direct) return status('action', 'Your review')
 
   const decision = s.pr.signals?.reviewDecision
-  if (decision === 'changes_requested') return status('blocked', 'Changes requested')
+  if (decision === 'changes_requested') return status('blocked', 'Changes requested', ctx.role === 'mine' ? [] : authorOf(s))
   if (decision === 'approved') return status('done', 'Approved')
   if (!s.pr.signals) return null
   const { people } = reviewers({ ...s, events: [] }, ctx.reviewBots)
-  return people.length ? status('waiting', `Waiting for ${names(people)}`) : null
+  return people.length ? status('waiting', `Waiting for ${names(people)}`, shortNames(people)) : null
 }
 
 function forAuthor(s: ProgressInput, people: Reviewer[], ctx: ProgressContext, status: Status): PrProgress {
@@ -109,7 +120,7 @@ function forAuthor(s: ProgressInput, people: Reviewer[], ctx: ProgressContext, s
   if (!people.length) return status('action', 'No reviewers yet')
   if (pending.length) {
     const count = approved ? ` · ${approved}/${people.length} approved` : ''
-    return status('waiting', `Waiting for ${names(pending)}${count}`)
+    return status('waiting', `Waiting for ${names(pending)}${count}`, shortNames(pending))
   }
   return status('action', 'Needs another approval')
 }
@@ -136,25 +147,27 @@ function forReviewer(s: ProgressInput, people: Reviewer[], ctx: ProgressContext,
 
   if (me.state === 'approved') {
     const others = people.filter(isPending)
-    return status('done', others.length ? `You approved · waiting for ${names(others)}` : 'Approved')
+    return status('done', others.length ? `You approved · waiting for ${names(others)}` : 'Approved', shortNames(others))
   }
 
   // Changes requested, a comment, or a dismissed approval: the author's move, until they push.
   const lastReview = myReviews.at(-1)?.at ?? null
   const pushed = latestPushTime(s)
   if (lastReview && pushed && pushed > lastReview) return status('action', 'Updated since your review')
-  return status('waiting', author ? `Waiting for ${author}` : 'Waiting for the author')
+  return status('waiting', author ? `Waiting for ${author}` : 'Waiting for the author', author ? [author] : [])
 }
 
 /** For a PR the viewer only follows: plain facts, never their move. */
-function overview(s: ProgressInput, people: Reviewer[], status: Status): PrProgress | null {
+function overview(s: ProgressInput, people: Reviewer[], ctx: ProgressContext, status: Status): PrProgress | null {
   const changes = people.filter(r => r.state === 'changes_requested')
-  if (changes.length) return status('blocked', `Changes requested by ${names(changes)}`)
+  if (changes.length) return status('blocked', `Changes requested by ${names(changes)}`, authorOf(s))
 
   const pending = people.filter(isPending)
   const approved = people.filter(r => r.state === 'approved').length
-  if (approved && pending.length) return status('done', `${approved}/${people.length} approved`)
+  if (approved && pending.length) return status('done', `${approved}/${people.length} approved`, shortNames(pending))
   if (approved || s.pr.signals?.reviewDecision === 'approved') return status('done', 'Approved')
-  if (pending.length) return status('waiting', 'Waiting for review')
+  if (pending.length) {
+    return status('waiting', ctx.namesWaiting ? `Waiting for ${names(pending)}` : 'Waiting for review', shortNames(pending))
+  }
   return null
 }

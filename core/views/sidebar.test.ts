@@ -166,7 +166,7 @@ describe('buildSidebarRepo', () => {
     expect(group(repo, 'other').items.map(i => i.key)).toEqual(['o/r#5', 'o/r#1'])
   })
 
-  it('gives a stack the tone of its least-advanced PR', () => {
+  it('gives a stack the tone of its most relevant PRs, so a draft on top doesn\'t hide the rest', () => {
     const requested = { reviewRequests: [{ kind: 'user' as const, login: 'ben' }] }
     const loaded = (s: PullSnapshot): PullSnapshot => ({ ...s, detailUpdatedAt: 't' })
     const repo = buildSidebarRepo({
@@ -176,7 +176,7 @@ describe('buildSidebarRepo', () => {
     })
     const stack = group(repo, 'other').items[0]!
     if (stack.kind !== 'stack') throw new Error('expected a stack')
-    expect(stack.tone).toBe('draft')
+    expect(stack.tone).toBe('waiting')
   })
 
   it('adds up needs-you counts for a stack', () => {

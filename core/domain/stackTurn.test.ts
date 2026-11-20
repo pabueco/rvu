@@ -1,0 +1,106 @@
+import { describe, expect, it } from 'vitest'
+import type { PrProgress, ProgressTone } from './prProgress'
+import type { PrRole } from './roles'
+import { leadingTone, memberTurns, turnBuckets, turnHeadline, type TurnMember } from './stackTurn'
+
+interface Case {
+  tone?: ProgressTone
+  label?: string
+  waitingOn?: string[]
+  role?: PrRole
+  loaded?: boolean
+}
+
+/** A chain, bottom first: each PR is stacked on the one before it. */
+function chain(...cases: Case[]): TurnMember[] {
+  return cases.map(({ tone, label = tone ?? '', waitingOn = [], role = 'other', loaded = true }, i) => ({
+    pr: { key: `o/r#${i + 1}`, number: i + 1 },
+    parentKey: i ? `o/r#${i}` : null,
+    role,
+    progress: tone ? ({ tone, label, people: [], waitingOn } satisfies PrProgress) : null,
+    loaded,
+  }))
+}
+
+const turnsOf = (members: TurnMember[]) => [...memberTurns(members).values()]
+
+describe('memberTurns', () => {
+  it('makes action the viewer\'s move, and changes requested too on their own PR', () => {
+    expect(turnsOf(chain({ tone: 'action' }, { tone: 'blocked', role: 'mine' }, { tone: 'blocked' })))
+      .toEqual(['yours', 'yours', 'waiting'])
+  })
+
+  it('lets a ready PR merge only when everything under it can', () => {
+    expect(turnsOf(chain({ tone: 'ready' }, { tone: 'ready' }, { tone: 'waiting' }, { tone: 'ready' })))
+      .toEqual(['merge', 'merge', 'waiting', 'waiting'])
+  })
+
+  it('knows nothing about a PR whose status isn\'t loaded, and treats a loaded one without status as waiting', () => {
+    expect(turnsOf(chain({ loaded: false }, {}))).toEqual([null, 'waiting'])
+  })
+
+  it('keeps drafts apart', () => {
+    expect(turnsOf(chain({ tone: 'draft' }))).toEqual(['draft'])
+  })
+})
+
+describe('turnBuckets', () => {
+  const bucketsOf = (...cases: Case[]) => {
+    const members = chain(...cases)
+    return turnBuckets(members, memberTurns(members))
+  }
+
+  it('orders turns by relevance, leaving out empty ones', () => {
+    expect(bucketsOf({ tone: 'ready' }, { tone: 'draft' }, { tone: 'action' }).map(b => b.turn))
+      .toEqual(['yours', 'merge', 'draft'])
+  })
+
+  it('uses the shared label for the viewer\'s move, and says "Your move" when they differ', () => {
+    expect(bucketsOf({ tone: 'action', label: 'Your review' })[0]).toMatchObject({ label: 'Your review', detail: '#1' })
+    expect(bucketsOf({ tone: 'action', label: 'Your review' }, { tone: 'action', label: 'New feedback' })[0])
+      .toMatchObject({ label: 'Your move', detail: '#1, #2' })
+  })
+
+  it('counts PRs past two', () => {
+    expect(bucketsOf({ tone: 'draft' }, { tone: 'draft' }, { tone: 'draft' })[0]!.detail).toBe('3 PRs')
+  })
+
+  it('names everyone it waits for once', () => {
+    expect(bucketsOf({ tone: 'waiting', waitingOn: ['lucy'] }, { tone: 'waiting', waitingOn: ['lucy', 'ben'] })[0])
+      .toMatchObject({ label: 'Waiting for', detail: 'lucy, ben' })
+  })
+})
+
+describe('turnHeadline', () => {
+  const headline = (...cases: Case[]) => {
+    const members = chain(...cases)
+    return turnHeadline(turnBuckets(members, memberTurns(members))[0]!)
+  }
+
+  it('says each turn as one line', () => {
+    expect(headline({ tone: 'action', label: 'Your review' })).toBe('Your review on #1')
+    expect(headline({ tone: 'ready' })).toBe('#1 can merge now')
+    expect(headline({ tone: 'waiting', waitingOn: ['lucy'] })).toBe('Waiting for lucy')
+    expect(headline({ tone: 'draft' }, { tone: 'draft' })).toBe('2 drafts')
+  })
+})
+
+describe('leadingTone', () => {
+  const toneOf = (...cases: Case[]) => {
+    const members = chain(...cases)
+    return leadingTone(members, memberTurns(members))
+  }
+
+  it('goes by the most relevant turn, so drafts on top don\'t hide feedback below', () => {
+    expect(toneOf({ tone: 'action' }, { tone: 'draft' }, { tone: 'draft' })).toBe('action')
+  })
+
+  it('takes the least advanced PR within that turn', () => {
+    expect(toneOf({ tone: 'waiting' }, { tone: 'done' })).toBe('waiting')
+    expect(toneOf({ tone: 'action' }, { tone: 'blocked', role: 'mine' })).toBe('blocked')
+  })
+
+  it('claims nothing while any PR is unknown', () => {
+    expect(toneOf({ tone: 'ready' }, { loaded: false })).toBeNull()
+  })
+})

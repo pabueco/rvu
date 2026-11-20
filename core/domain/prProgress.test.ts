@@ -187,6 +187,32 @@ describe('prProgress for someone following along', () => {
   })
 })
 
+describe('who a PR waits for', () => {
+  it('names the reviewers an author waits for', () => {
+    expect(mine({ requests: [user('lucy'), team('o/devs')] })?.waitingOn).toEqual(['lucy', 'devs'])
+  })
+
+  it('names the author when a reviewer waits for a push', () => {
+    expect(reviewing({ events: [review('me', 'CHANGES_REQUESTED', '1')] })?.waitingOn).toEqual(['evan'])
+  })
+
+  it('names the author of someone else\'s PR with changes requested, but not the viewer', () => {
+    const events = [review('lucy', 'CHANGES_REQUESTED', '1')]
+    expect(other({ events })?.waitingOn).toEqual(['evan'])
+    expect(mine({ events })?.waitingOn).toEqual([])
+  })
+
+  it('names who a followed PR waits for when asked to, as stacks do', () => {
+    expect(other({ requests: [user('ben')] })?.waitingOn).toEqual(['ben'])
+    const named = label({ author: 'evan', requests: [user('ben')] }, 'other', { namesWaiting: true })
+    expect(named).toMatchObject({ tone: 'waiting', label: 'Waiting for ben' })
+  })
+
+  it('is empty when it\'s the viewer\'s move', () => {
+    expect(reviewing({ requests: [user('me')] })?.waitingOn).toEqual([])
+  })
+})
+
 describe('prProgress before a PR is loaded', () => {
   it('only says what’s certain', () => {
     expect(reviewing({ loaded: false, signals: null, requests: [user('me')] })?.label).toBe('Your review')

@@ -1,5 +1,6 @@
 import { deriveRole, ROLE_ORDER, type PrRole } from '../domain/roles'
-import { prProgress, weakestTone, type PrProgress, type ProgressTone } from '../domain/prProgress'
+import { prProgress, type PrProgress, type ProgressTone } from '../domain/prProgress'
+import { leadingTone, memberTurns } from '../domain/stackTurn'
 import { threadProgress, type ThreadProgress } from '../domain/prStatus'
 import { defaultTitleParser, type ParsedTitle, type TitleParser } from '../domain/prTitle'
 import { detectStacks, stackTitle, type Stack } from '../domain/stacks'
@@ -16,6 +17,10 @@ export interface SidebarPr {
   /** Only flagged on the viewer's own PRs, as only they can fix it. */
   conflicts: boolean
   threads: ThreadProgress | null
+  /** Its details were fetched at least once. */
+  loaded: boolean
+  /** The PR it's stacked on, if any. */
+  parentKey: string | null
   branchDepth: number
 }
 
@@ -31,7 +36,7 @@ export type SidebarItem =
     /** Every PR in the stack, whatever its role. */
     allMembers: SidebarPr[]
     needsYou: number
-    /** Its least-advanced PR's tone, in this item's role. */
+    /** The tone that sums up this item's PRs, see `leadingTone`. */
     tone: ProgressTone | null
     /** Its PRs' scopes, said once on its header rather than on each PR. Empty past two. */
     scopes: string[]
@@ -76,13 +81,41 @@ export function openHeadRefs(snapshots: Iterable<PullSnapshot>): Set<string> {
 }
 
 /** More than two scopes don't fit on a header, and say little about the stack anyway. */
-function stackScopes(members: SidebarPr[]): string[] {
+export function stackScopes(members: SidebarPr[]): string[] {
   const scopes = [...new Set(members.flatMap(m => m.title.scope ?? []))]
   return scopes.length <= 2 ? scopes : []
 }
 
 const newestNumber = (item: SidebarItem) =>
   item.kind === 'pr' ? item.item.pr.number : Math.max(...item.members.map(m => m.pr.number))
+
+export interface SidebarPrContext {
+  viewer: Viewer
+  role: PrRole
+  needsYou: number
+  titleParser: TitleParser
+  reviewBots: string[]
+  namesWaiting?: boolean
+}
+
+/** A PR as lists of PRs show it. `parentKey` and `branchDepth` place it in its stack. */
+export function toSidebarPr(
+  s: PullSnapshot,
+  { viewer, role, needsYou, titleParser, reviewBots, namesWaiting }: SidebarPrContext,
+  place: { parentKey: string | null, branchDepth: number } = { parentKey: null, branchDepth: 0 },
+): SidebarPr {
+  return {
+    pr: s.pr,
+    title: titleParser(s.pr.title),
+    role,
+    needsYou,
+    progress: prProgress(s, { viewer, role, needsYou, reviewBots, namesWaiting }),
+    conflicts: role === 'mine' && s.pr.signals?.mergeable === 'conflicting',
+    threads: threadProgress(s),
+    loaded: s.detailUpdatedAt !== null,
+    ...place,
+  }
+}
 
 /** One repo's left-pane section. Plain data, so layout changes don't touch sync. */
 export function buildSidebarRepo({
@@ -103,26 +136,15 @@ export function buildSidebarRepo({
   const grouped = new Map<PrRole, SidebarItem[]>(ROLE_ORDER.map(r => [r, []]))
   const inStack = new Set<string>()
 
-  const sidebarPr = (s: PullSnapshot, branchDepth: number): SidebarPr => {
-    const role = roles.get(s.pr.key)!
-    const count = needsYou(s.pr.key)
-    return {
-      pr: s.pr,
-      title: titleParser(s.pr.title),
-      role,
-      needsYou: count,
-      progress: prProgress(s, { viewer, role, needsYou: count, reviewBots }),
-      conflicts: role === 'mine' && s.pr.signals?.mergeable === 'conflicting',
-      threads: threadProgress(s),
-      branchDepth,
-    }
-  }
+  const sidebarPr = (s: PullSnapshot, place?: { parentKey: string | null, branchDepth: number }) =>
+    toSidebarPr(s, { viewer, role: roles.get(s.pr.key)!, needsYou: needsYou(s.pr.key), titleParser, reviewBots }, place)
 
   for (const stack of stacks) {
     const allMembers: SidebarPr[] = stack.members.map((m) => {
       inStack.add(m.prKey)
-      return sidebarPr(byKey.get(m.prKey)!, m.branchDepth)
+      return sidebarPr(byKey.get(m.prKey)!, { parentKey: m.parentKey, branchDepth: m.branchDepth })
     })
+    const turns = memberTurns(allMembers)
     const title = stackName(stack.members.map(m => m.prKey)) ?? stackTitle(stack)
     for (const role of new Set(allMembers.map(m => m.role))) {
       const members = allMembers.filter(m => m.role === role)
@@ -134,7 +156,7 @@ export function buildSidebarRepo({
         members,
         allMembers,
         needsYou: members.reduce((n, m) => n + m.needsYou, 0),
-        tone: weakestTone(members.map(m => m.progress?.tone ?? null)),
+        tone: leadingTone(members, turns),
         scopes: stackScopes(members),
       })
     }
@@ -146,7 +168,7 @@ export function buildSidebarRepo({
     grouped.get(role)!.push({
       kind: 'pr',
       key: s.pr.key,
-      item: sidebarPr(s, 0),
+      item: sidebarPr(s),
     })
   }
 
