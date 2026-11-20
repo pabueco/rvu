@@ -208,6 +208,11 @@ describe('who a PR waits for', () => {
     expect(named).toMatchObject({ tone: 'waiting', label: 'Waiting for ben' })
   })
 
+  it('makes asking for reviewers the author\'s move, when asked to name who it waits for', () => {
+    expect(other({})).toBeNull()
+    expect(label({ author: 'evan' }, 'other', { namesWaiting: true })).toMatchObject({ tone: 'waiting', label: 'No reviewers yet', waitingOn: ['evan'] })
+  })
+
   it('is empty when it\'s the viewer\'s move', () => {
     expect(reviewing({ requests: [user('me')] })?.waitingOn).toEqual([])
   })

@@ -99,9 +99,10 @@ const RUN_LENGTH = 3
 
 /**
  * A stack drawn left to right, trunk first. Runs always collapse, rather than only
- * when space runs out, so a strip keeps its shape whatever the width.
+ * when space runs out, so a strip keeps its shape whatever the width. The PR on
+ * screen stays a mark of its own, so it can be marked.
  */
-export function stripLayout(members: StackPr[]): StripLayout {
+export function stripLayout(members: StackPr[], currentKey: string | null = null): StripLayout {
   const byKey = new Map(members.map(m => [m.pr.key, m]))
   // Members come top first, and every PR after the ones stacked on it, so reversed,
   // each PR comes after the one it's based on.
@@ -120,16 +121,15 @@ export function stripLayout(members: StackPr[]): StripLayout {
     sides.set(attach, [...(sides.get(attach) ?? []), m])
   }
 
+  /** PRs still loading never collapse either, so each keeps its own placeholder. */
+  const runKey = (m: StackPr) => (m.pr.key === currentKey ? null : m.progress?.tone ?? (m.loaded ? 'none' : null))
   return {
-    main: collapseRuns(bottomFirst.filter(m => m.branchDepth === 0)),
-    branches: [...sides].map(([parentKey, prs]) => ({ parentKey, marks: collapseRuns(prs) })),
+    main: collapseRuns(bottomFirst.filter(m => m.branchDepth === 0), runKey),
+    branches: [...sides].map(([parentKey, prs]) => ({ parentKey, marks: collapseRuns(prs, runKey) })),
   }
 }
 
-/** PRs still loading never collapse, so each keeps its own placeholder. */
-const runKey = (m: StackPr) => m.progress?.tone ?? (m.loaded ? 'none' : null)
-
-function collapseRuns(prs: StackPr[]): StripMark[] {
+function collapseRuns(prs: StackPr[], runKey: (m: StackPr) => string | null): StripMark[] {
   const marks: StripMark[] = []
   let i = 0
   while (i < prs.length) {

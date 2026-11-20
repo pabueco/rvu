@@ -77,7 +77,7 @@ const kindOf = (m: StackPr) => [m.title.type, m.title.scope].filter(Boolean).joi
       <li
         v-for="member in members"
         :key="member.pr.key"
-        class="relative grid h-11 cursor-default grid-cols-[var(--rail)_minmax(0,1fr)_120px_200px_76px_64px_88px] items-center gap-x-3 rounded-md pe-3 text-[13px] transition-opacity"
+        class="relative grid h-11 cursor-default grid-cols-[var(--rail)_minmax(0,3fr)_120px_minmax(0,2fr)_64px_64px_84px] items-center gap-x-3 rounded-md pe-3 text-[13px] transition-opacity"
         :class="[
           member.pr.key === currentPrKey ? 'list-item-selected' : 'hover:bg-elevated/50',
           highlight && member.turn !== highlight ? 'opacity-30' : '',

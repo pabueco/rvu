@@ -79,22 +79,24 @@ function bucket(turn: Turn, members: TurnMember[]): TurnBucket {
   const prKeys = members.map(m => m.pr.key)
   const refs = members.length > 2 ? `${members.length} PRs` : members.map(m => `#${m.pr.number}`).join(', ')
   switch (turn) {
-    case 'yours': {
-      const labels = new Set(members.map(m => m.progress?.label))
-      const shared = labels.size === 1 ? [...labels][0] : undefined
-      return { turn, prKeys, label: shared ?? TURN_LABELS.yours, detail: refs }
-    }
+    case 'yours':
+      return { turn, prKeys, label: sharedLabel(members) ?? TURN_LABELS.yours, detail: refs }
     case 'merge':
       return { turn, prKeys, label: 'Can merge', detail: refs }
     case 'waiting': {
       const people = [...new Set(members.flatMap(m => m.progress?.waitingOn ?? []))]
-      return people.length
-        ? { turn, prKeys, label: 'Waiting for', detail: peopleList(people) }
-        : { turn, prKeys, label: 'Waiting', detail: refs }
+      if (people.length) return { turn, prKeys, label: 'Waiting for', detail: peopleList(people) }
+      return { turn, prKeys, label: sharedLabel(members) ?? 'Waiting', detail: refs }
     }
     case 'draft':
       return { turn, prKeys, label: 'Draft', detail: refs }
   }
+}
+
+/** The status the PRs all have, if they agree. */
+function sharedLabel(members: TurnMember[]): string | undefined {
+  const labels = new Set(members.map(m => m.progress?.label))
+  return labels.size === 1 ? [...labels][0] : undefined
 }
 
 const peopleList = (people: string[]) =>
@@ -105,7 +107,7 @@ export function turnHeadline({ turn, label, detail, prKeys }: TurnBucket): strin
   switch (turn) {
     case 'yours': return `${label} on ${detail}`
     case 'merge': return `${detail} can merge now`
-    case 'waiting': return label === 'Waiting for' ? `Waiting for ${detail}` : `${detail} waiting`
+    case 'waiting': return label === 'Waiting for' ? `Waiting for ${detail}` : `${label} · ${detail}`
     case 'draft': return prKeys.length === 1 ? 'Draft' : `${prKeys.length} drafts`
   }
 }

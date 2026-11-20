@@ -99,6 +99,11 @@ describe('stripLayout', () => {
     expect(numbersOf(stripLayout(stack.members).main)).toEqual([[1, 2, 3, 4], 5])
   })
 
+  it('keeps the PR on screen apart from a run', () => {
+    const stack = stackOf(5, () => asksBen)
+    expect(numbersOf(stripLayout(stack.members, 'o/r#2').main)).toEqual([1, 2, [3, 4, 5]])
+  })
+
   it('leaves two in a row, and PRs still loading, apart', () => {
     expect(numbersOf(stripLayout(stackOf(2, () => asksBen).members).main)).toEqual([1, 2])
     const loading = stackOf(3).members.map((m): StackPr => ({ ...m, loaded: false, progress: null }))
@@ -106,7 +111,7 @@ describe('stripLayout', () => {
   })
 
   it('draws a side branch from the main-line PR it starts at', () => {
-    const stack = only([snap(1, 'a', 'main'), snap(2, 'b', 'a', asksBen), snap(3, 'c', 'b'), snap(4, 'side', 'a')])
+    const stack = only([snap(1, 'a', 'main'), snap(2, 'b', 'a', { isDraft: true }), snap(3, 'c', 'b'), snap(4, 'side', 'a')])
     const layout = stripLayout(stack.members)
     expect(numbersOf(layout.main)).toEqual([1, 2, 3])
     expect(layout.branches.map(b => [b.parentKey, numbersOf(b.marks)])).toEqual([['o/r#1', [4]]])

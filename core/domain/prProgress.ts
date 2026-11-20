@@ -169,5 +169,6 @@ function overview(s: ProgressInput, people: Reviewer[], ctx: ProgressContext, st
   if (pending.length) {
     return status('waiting', ctx.namesWaiting ? `Waiting for ${names(pending)}` : 'Waiting for review', shortNames(pending))
   }
-  return null
+  // Asking for reviews is the author's move, which is worth saying where everyone's PRs are together.
+  return ctx.namesWaiting ? status('waiting', 'No reviewers yet', authorOf(s)) : null
 }

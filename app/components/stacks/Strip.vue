@@ -26,7 +26,7 @@ const prsOf = (mark: StripMark): StackPr[] => (mark.kind === 'pr' ? [mark.pr] : 
 const spanOf = (mark: StripMark) => (mark.kind === 'pr' ? 1 : String(mark.prs.length).length + 1)
 
 const layout = computed(() => {
-  const { main, branches } = stripLayout(props.stack.members)
+  const { main, branches } = stripLayout(props.stack.members, props.currentPrKey ?? null)
   const mainRow = branches.length ? 2 : 1
   const placed: Placed[] = []
   const colOf = new Map<string, Placed>()

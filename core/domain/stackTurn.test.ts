@@ -65,6 +65,12 @@ describe('turnBuckets', () => {
     expect(bucketsOf({ tone: 'draft' }, { tone: 'draft' }, { tone: 'draft' })[0]!.detail).toBe('3 PRs')
   })
 
+  it('says the shared status of PRs that wait without anyone named', () => {
+    const members = chain({ tone: 'done', label: 'Approved' }, { tone: 'done', label: 'Approved' })
+    const [bucket] = turnBuckets(members, memberTurns(members))
+    expect(turnHeadline(bucket!)).toBe('Approved · #1, #2')
+  })
+
   it('names everyone it waits for once', () => {
     expect(bucketsOf({ tone: 'waiting', waitingOn: ['lucy'] }, { tone: 'waiting', waitingOn: ['lucy', 'ben'] })[0])
       .toMatchObject({ label: 'Waiting for', detail: 'lucy, ben' })
