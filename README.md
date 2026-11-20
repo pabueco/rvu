@@ -6,7 +6,7 @@ A small desktop app for GitHub pull request conversations, laid out like a mail 
 - **States:** Needs you, Waiting, Addressed?, Done, Resolved and Quiet. Done is yours alone, and Resolved means GitHub says so. Hover over one to see why it applies. A PR's Done and Addressed? sections mark the threads still open on GitHub, and can resolve them all at once.
 - **PR header:** branch, size, author, PR state, review, checks and conflicts, with menus for opening and copying. You can switch a PR between draft, open and closed, and hovering over the checks lists them all, failing first with what went wrong, each linking to its run.
 - **Provider:** GitHub or Graphite per repo, detected or set by hand. With Graphite, links lead there and the checkout command uses `gt get`.
-- **Stacks:** detected from base branches, so they work for Graphite, other tools and hand-made stacks. Named from their PR titles by the model built into macOS, when it's available.
+- **Stacks:** detected from base branches, so they work for Graphite, other tools and hand-made stacks. Named from their PR titles by the model built into macOS, when it's available. A PR in a stack has a Stack tab with all of the stack's PRs, everyone's, and whose move each one is. Each repo's Stacks page lists the stacks you're part of, grouped by whose move it is.
 - **Replying:** a markdown editor with GitHub's own preview, @-mentions and suggestion blocks. You can also resolve threads, or mark them done locally.
 - **Reviewing:** on someone else's PR, replies on code can start a review or be added to it, as on GitHub. Pending comments show in their threads, on the header's Review button, and in the sidebar, so a review you haven't submitted doesn't go stale.
 - **Drafts:** saved as you type, sent now or after your next push, with `{commit}` filled in.
@@ -51,14 +51,14 @@ Add a repo with **File > Add Repo…** (`Cmd/Ctrl+N`). Only PRs you're involved 
 
 | Key | Action |
 | --- | --- |
-| `j` / `k` | Next or previous thread, or file in the Files tab |
-| `n` | Next thread that needs you, or file you haven't seen |
+| `j` / `k` | Next or previous thread, file in the Files tab, or PR in the Stack tab |
+| `n` | Next thread that needs you, file you haven't seen, or PR in the stack that's your move |
 | `v` | Mark the file seen, or not |
 | `Cmd/Ctrl+←` / `Cmd/Ctrl+→`, or `Cmd/Ctrl+[` / `Cmd/Ctrl+]` | Go back or forward, as in a browser. The mouse's back and forward buttons do the same. `j`, `k` and `n` don't add steps of their own |
 | `g i` / `g w` / `g d` / `g a` | Go to Inbox, Waiting, Drafts or Actions |
 | `g m` | Go to the PR's main thread |
 | `g p` | Open the thread in PR view |
-| `g c` / `g f` | Show the PR's conversation, or its changed files |
+| `g c` / `g f` / `g s` | Show the PR's conversation, its changed files, or its stack |
 | `f a` / `f m` / `f r` | Show all threads or runs, those on your PRs, or those on PRs you're reviewing |
 | `r` | Reply |
 | `e` | Resolve or unresolve |

@@ -87,6 +87,15 @@ The user can mark a thread done without resolving it on GitHub. This is stored l
 
 A stack is a chain of PRs where each PR's base branch is the head branch of another open PR. Stacks are detected from base branches, so they work for Graphite, other stacking tools, manual stacks, and PRs by other people. When `gt` is available, it adds local information, such as branches not yet submitted.
 
+Each PR in a stack has a turn, from the user's side, which takes the stack into account:
+
+1. **Your move:** the user's turn on it, or changes requested on their own PR.
+2. **Ready to merge:** ready, with every PR under it ready too. A ready PR above one that isn't waits.
+3. **Waiting:** on a reviewer or the author.
+4. **Draft.**
+
+A stack goes by the first of these any of its PRs has, most relevant first, so a draft on top doesn't hide feedback below it.
+
 ### Drafts
 
 A draft is a reply (or new top-level comment) stored locally until sent. Each draft has a target thread, a body, a send mode (now, or after the next push to that PR) and an optional "resolve when sent" flag. Drafts can contain a `{commit}` placeholder, filled in at send time with a link to the PR's newest commit.
@@ -111,8 +120,8 @@ The PR header has one line above the title: the type and scope first, then repo 
 
 - Smart folders at the top: Inbox, Waiting, Drafts and Actions, each with a count. Actions counts the runs going. Inbox shows a dot while any of its threads is unread, and Actions while any run is.
 - A PR's row shows a dot while it has an unread run. Unread threads don't add a dot: the badge already says what needs the user.
-- Below, one collapsible section per repo, with PRs grouped as Mine, Reviewing, Involved and Other open (collapsed).
-- In each role group, a stack renders as one collapsible group listing its PRs of that role flat, with a name, its PRs' scopes when there are one or two, and a PR count. The name is generated on-device from its PR titles when that's available, and otherwise a placeholder such as "Stack #2". Side branches in a stack may get a small indent. A collapsed stack's header shows its PRs' needs-you badge and unread-run dot; an open one leaves them to its PRs.
+- Below, one collapsible section per repo, with PRs grouped as Mine, Reviewing, Involved and Other open (collapsed). Under the repo's name, Stacks opens the repo's Stacks page, with a badge counting stacks where it's the user's move. It's left out when no stack has a PR the user is part of.
+- In each role group, a stack renders as one collapsible group listing its PRs of that role flat, with a name, its PRs' scopes when there are one or two, and a PR count. Its icon is colored by its PRs of that group's turn (see Stacks). The name is generated on-device from its PR titles when that's available, and otherwise a placeholder such as "Stack #2". Side branches in a stack may get a small indent. A collapsed stack's header shows its PRs' needs-you badge and unread-run dot; an open one leaves them to its PRs.
 - Each PR shows a badge with its number of Needs you threads, tinted rather than solid, as is the state badge on a thread.
 - Local branches with no open PR are cards too: the branch name, then when it was created and last updated, and its diff size. Clicking one copies its name. Compact rows show the name and last update.
 - Each PR is a small two-line card by default, always two lines high: a glyph for its status and the description, then smaller below its status, its scope (only outside a stack, whose header says it), and on the right whatever still needs doing: unresolved threads, conflicts (on the user's own PRs), and failing checks. Long text truncates instead of wrapping. The PR number and the title's type aren't shown; the number is in the tooltip. A setting switches the list to compact one-line rows: the glyph, the description, and the same signals.
@@ -231,7 +240,7 @@ For other file types, or without write access, the app offers "Continue on GitHu
 
 ### Files
 
-PR view has two tabs on the header's bottom edge: Conversation, with how many threads the PR has, and Files, with how many of the reviewed version's files the user has seen ("Files 3/8", or "?/8" until the files are in). A PR looked at recently shows what was last known of its files at once while they reload. The tab stays as the user moves between PRs, so a stack can be read file by file. Opening a thread switches to Conversation. Back, forward and a restart remember the tab.
+PR view has tabs on the header's bottom edge: Conversation, with how many threads the PR has, Files, with how many of the reviewed version's files the user has seen ("Files 3/8", or "?/8" until the files are in), and on a PR in a stack, Stack, with how many PRs the stack has. A PR looked at recently shows what was last known of its files at once while they reload. The tab stays as the user moves between PRs, so a stack can be read file by file. Opening a thread switches to Conversation. Back, forward and a restart remember the tab.
 
 - **Middle pane:** a segmented switch between Remote, Local and Difference, only when a file's local version differs from GitHub's; otherwise Remote is shown. Then one line, the most relevant: why Local isn't available, which two commits are compared, or how the local branch stands against the remote. Below that, a path filter and Hide seen, then the files as a tree: folders first, each with a folder icon, a chevron and how many files it holds, then files, indented by depth. A chain of folders with nothing else in it is one row, `a/b/c`. A file row has an icon for added, removed, modified or renamed, the file's name, `+a −d` and a seen toggle. A marker says when the file's local version differs from GitHub's, and another when it changed since the user saw it.
 - **Right pane:** the file's path and size, Mark seen with its key, which goes on to the next file left to see, Open in editor and a menu with Open on GitHub and Copy path. Below that, every hunk of the file. Binary files and files GitHub sends without a diff say so. Lockfiles and other generated files start folded, with Show diff.
@@ -239,6 +248,21 @@ PR view has two tabs on the header's bottom edge: Conversation, with how many th
 - How the local branch stands is worded to fit anyone's PR: Local matches remote, Local has the same changes as remote, or Local is 2 commits ahead of / 1 commit behind / diverged from remote, with how many files differ.
 - **Seen** is GitHub's Viewed checkbox for GitHub's version of a file, so it's the same in the browser. GitHub resets it when the file changes, which shows as changed since seen. A local version GitHub doesn't have is marked on this machine, and once a push puts that version on GitHub, the mark goes there.
 - When GitHub's latest commit isn't in the checkout, the app fetches that one commit. It only adds objects to the repo: no branch, tag or working tree changes.
+
+### Stacks
+
+**Stack tab.** Only a PR in a stack has it. Moving to a PR without one shows its Conversation. It takes both panes, as it compares the stack's PRs side by side.
+
+- **Header:** the stack's name, how many PRs, who wrote them and the branch it goes into, with the strip on the right. Below, one chip per turn, most relevant first, such as "Your review #17832", "Can merge #17829", "Waiting for lucy, ben" and "Draft #17841". Hovering a chip dims the PRs it doesn't cover.
+- **Strip:** the stack left to right, trunk first, one status glyph per PR in the sidebar's glyphs. A side branch is drawn above the PR it starts from. Three or more PRs in a row with the same status become one pill with a count, always, so a strip keeps its shape. Each glyph has a tooltip with the PR's title, author and status, and a pill lists its PRs. The PR on screen is ringed.
+- **List:** every PR of the stack, everyone's, top first. Its status glyph sits on a rail that shows what it's stacked on, with a lane per side branch whose line curves into its parent. Then the description, below it its number, type and scope (the number copies the link to the PR), the author ("You" for the user), the status, the reviewers with their verdicts, unresolved threads, conflicts and failing checks, and `+a −d`. A PR the user only follows names who it waits for ("Waiting for lucy") rather than "Waiting for review". Clicking a PR opens it and stays on the tab.
+- **Loading:** opening the tab loads every PR in the stack, which then stays fresh like any PR the user opened. Rows show at once, and what isn't known yet is a placeholder of the same size, so nothing moves when it arrives.
+
+**Stacks page.** One per repo, listing every stack with a PR the user is part of, grouped by the stack's turn: Your move, Ready to merge, Waiting on others and Drafts (collapsed). Within a group, the newest activity comes first.
+
+- **A stack's row:** its status glyph, the name with how many PRs and their scopes, then its most relevant turn as one line ("Your review on #17832", "#17781 can merge now", "Waiting for lucy", "2 drafts"). Then, each in its own column, the strip, the authors, conflicts and failing checks, the needs-you badge and when it last changed.
+- **Expanding:** a stack opens to the Stack tab's list. Every stack starts collapsed and remembers its own state. Expand all and Collapse all are in the header. A PR opened from here shows its Conversation.
+- **Loading:** opening the page loads every PR of the stacks it lists.
 
 ### Command bar
 
@@ -254,7 +278,8 @@ PR view has two tabs on the header's bottom edge: Conversation, with how many th
 ### Keyboard
 
 - `j` / `k` move between threads, `n` jumps to the next thread that needs you. In the Files tab they move between files, and `n` goes to the next file not seen yet.
-- `g c` / `g f` show the PR's conversation or its files, and `v` marks the open file seen, or not.
+- In the Stack tab, `j` / `k` move to the next or previous PR in the stack, and `n` to the next one that's the user's move.
+- `g c` / `g f` / `g s` show the PR's conversation, its files or its stack, and `v` marks the open file seen, or not.
 - `r` reply, `e` resolve, `d` mark done.
 - Sequences for the rest: `g` to go somewhere, `o` to open something, `c` to copy something.
 - `?` shows them all, and the help button explains setup.
@@ -344,7 +369,8 @@ The stack is fixed; the internal architecture is left to the implementer, guided
 
 - Per-PR timeline with all events, and a global timeline across PRs.
 - "Since last visit" view per PR.
-- Stack view showing review state per level and what blocks merging.
+- Keyboard navigation on a repo's Stacks page.
+- Files seen per PR in the Stack tab.
 - People view grouped by reviewer.
 - Board view with a column per thread state.
 - In-app uploads of other file types, such as putting text files inline or in a gist.
