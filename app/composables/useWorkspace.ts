@@ -109,6 +109,8 @@ const checkouts = shallowRef<Record<string, string>>({})
 export type Selection =
   | { kind: 'folder', id: FolderId }
   | { kind: 'pr', prKey: string }
+  /** A repo's stacks, the ones the viewer has a part in. */
+  | { kind: 'stacks', repo: string }
 
 const FOLDER_VIEWS_SETTING = 'folderViews'
 const folderViews = shallowRef(DEFAULT_FOLDER_VIEWS)
@@ -132,8 +134,22 @@ interface Place {
 }
 const LAST_VIEW_SETTING = 'lastView'
 
-const sameSelection = (a: Selection, b: Selection) =>
-  a.kind === 'folder' ? b.kind === 'folder' && a.id === b.id : b.kind === 'pr' && a.prKey === b.prKey
+function sameSelection(a: Selection, b: Selection): boolean {
+  switch (a.kind) {
+    case 'folder': return b.kind === 'folder' && a.id === b.id
+    case 'pr': return b.kind === 'pr' && a.prKey === b.prKey
+    case 'stacks': return b.kind === 'stacks' && a.repo === b.repo
+  }
+}
+
+/** Whether a place can still be shown: its PR or repo is still there. */
+function isAvailable(place: Selection): boolean {
+  switch (place.kind) {
+    case 'folder': return isFolderId(place.id)
+    case 'pr': return snapshots.value.has(place.prKey)
+    case 'stacks': return repos.value.includes(place.repo)
+  }
+}
 
 /** Starts once the last view is back, so restoring it isn't a step to go back through. */
 let history: History<Place> | null = null
@@ -426,7 +442,7 @@ async function removeRepo(repo: string) {
     if (s.pr.repo === repo) next.delete(key)
   }
   snapshots.value = next
-  if (selection.value.kind === 'pr' && !next.has(selection.value.prKey)) {
+  if (!isAvailable(selection.value)) {
     selection.value = { kind: 'folder', id: 'inbox' }
   }
   delete syncStates.value[repo]
@@ -494,6 +510,7 @@ const currentView = computed<ViewDefinition | null>(() => {
     const pr = snapshots.value.get(current.prKey)?.pr
     return pr ? prView(pr.key, `#${pr.number} ${pr.title}`) : null
   }
+  if (current.kind === 'stacks') return null
   if (current.id === 'inbox') return inboxView
   if (current.id === 'waiting') return waitingView
   return null
@@ -565,6 +582,7 @@ const selectedThread = computed<ThreadView | null>(() =>
 const currentPr = computed<PullRequest | null>(() => {
   const current = selection.value
   if (current.kind === 'pr') return snapshots.value.get(current.prKey)?.pr ?? null
+  if (current.kind === 'stacks') return null
   return selectedThread.value?.pr ?? null
 })
 
@@ -625,7 +643,7 @@ const findThread = (threadKey: string | null) => threads.value.find(t => t.threa
 
 /** Shows a selection again, with `view` open in it if that thread is still there. */
 function showPlace(place: Selection, view: ThreadView | null) {
-  if (!view || (place.kind === 'pr' && view.pr.key !== place.prKey)) return select(place)
+  if (!view || place.kind === 'stacks' || (place.kind === 'pr' && view.pr.key !== place.prKey)) return select(place)
   if (place.kind === 'pr') return void openInPrView(view)
   selection.value = place
   void openThread(view)
@@ -634,10 +652,7 @@ function showPlace(place: Selection, view: ThreadView | null) {
 async function restoreLastView() {
   const last = await store.getSetting<Place>(LAST_VIEW_SETTING)
   const saved = last?.selection
-  const valid = saved?.kind === 'pr'
-    ? snapshots.value.has(saved.prKey)
-    : saved?.kind === 'folder' && isFolderId(saved.id)
-  if (saved && valid) {
+  if (saved && isAvailable(saved)) {
     const view = findThread(last.threadKey)
     // A thread with news since stays unread until the viewer opens it themselves.
     showPlace(saved, view && !view.unread ? view : null)
@@ -666,8 +681,7 @@ function recordVisit(place: Place) {
 
 function goBy(delta: 1 | -1) {
   if (!history) return
-  const target = move(history, delta, ({ selection: place }) =>
-    place.kind === 'folder' || snapshots.value.has(place.prKey))
+  const target = move(history, delta, ({ selection: place }) => isAvailable(place))
   if (!target) return
   const { selection: place, threadKey, prTab: tab = 'conversation' } = target.entry
   const view = findThread(threadKey)

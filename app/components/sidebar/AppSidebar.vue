@@ -20,18 +20,15 @@ const isCurrent = (id: string) => selection.value.kind === 'folder' && selection
   <nav class="h-full min-h-0 flex flex-col" aria-label="Folders and pull requests">
     <div class="p-2 space-y-px border-b border-default">
       <AppTooltip v-for="folder in FOLDERS" :key="folder.id" :shortcut="folder.shortcut" side="right">
-        <button
-          type="button"
-          class="w-full flex items-center gap-2 rounded-md px-2 py-1 text-[13px]"
-          :class="isCurrent(folder.id) ? 'list-item-selected text-highlighted' : 'text-default hover:bg-elevated/50'"
-          :aria-current="isCurrent(folder.id) ? 'page' : undefined"
-          @click="select({ kind: 'folder', id: folder.id })"
+        <SidebarNavRow
+          :icon="folder.icon"
+          :label="folder.label"
+          :current="isCurrent(folder.id)"
+          @select="select({ kind: 'folder', id: folder.id })"
         >
-          <UIcon :name="folder.icon" class="size-4 text-muted" />
-          <span class="flex-1 text-left">{{ folder.label }}</span>
           <UnreadDot v-if="unread.folders.has(folder.id)" />
           <span v-if="counts[folder.id]" class="text-xs text-muted tabular-nums">{{ counts[folder.id] }}</span>
-        </button>
+        </SidebarNavRow>
       </AppTooltip>
     </div>
 

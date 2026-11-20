@@ -32,7 +32,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
 
   /** From a smart folder, the open thread's PR comes up in PR view with that tab. */
   function showTab(tab: PrTab) {
-    if (tab === 'stack' && !currentStack.value) return
+    if (selection.value.kind === 'stacks' || (tab === 'stack' && !currentStack.value)) return
     if (selection.value.kind === 'folder') {
       if (!selectedThread.value) return
       commands.openPrView()

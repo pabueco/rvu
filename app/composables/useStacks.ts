@@ -9,8 +9,10 @@ const shown = computed(() => {
 
 /** The stacks on screen, whose PRs are loaded together. */
 const visibleStacks = computed<StackView[]>(() => {
-  const { currentStack } = useWorkspace()
-  return shown.value && currentStack.value ? [currentStack.value] : []
+  const { selection, currentStack, stackViews } = useWorkspace()
+  if (shown.value && currentStack.value) return [currentStack.value]
+  const current = selection.value
+  return current.kind === 'stacks' ? (stackViews.value.get(current.repo) ?? []).filter(s => s.involved) : []
 })
 
 const keyOf = (member: StackPr) => member.pr.key
@@ -45,16 +47,18 @@ function init() {
     const { loadPrs } = useWorkspace()
     // Keyed by the PRs, so a sync that changes their details doesn't load them again.
     watch(
-      () => visibleStacks.value.map(stack => `${stack.repo}:${stack.members.map(keyOf).join(',')}`).join('\n'),
+      () => visibleStacks.value.map(stack => stack.members.map(keyOf).join(',')).join('\n'),
       () => {
-        for (const stack of visibleStacks.value) void loadPrs(stack.repo, stack.members.map(keyOf))
+        const byRepo = new Map<string, string[]>()
+        for (const stack of visibleStacks.value) byRepo.set(stack.repo, [...byRepo.get(stack.repo) ?? [], ...stack.members.map(keyOf)])
+        for (const [repo, keys] of byRepo) void loadPrs(repo, keys)
       },
       { immediate: true },
     )
   })
 }
 
-/** The Stack tab: the current PR's stack, moving through it, and loading all of it. */
+/** The Stack tab and a repo's Stacks page: what's shown, moving through it, and loading all of it. */
 export function useStacks() {
   if (!initialized) init()
   return { shown, open, step, nextYours }
