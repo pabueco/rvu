@@ -32,25 +32,29 @@ export type Turns = Map<string, Turn | null>
 export function memberTurns(members: TurnMember[]): Turns {
   const byKey = new Map(members.map(m => [m.pr.key, m]))
   const turns: Turns = new Map()
-  const turnOf = (member: TurnMember): Turn | null => {
-    const known = turns.get(member.pr.key)
-    if (known !== undefined) return known
-    const parent = member.parentKey ? byKey.get(member.parentKey) : undefined
-    const turn = ownTurn(member, () => !parent || turnOf(parent) === 'merge')
-    turns.set(member.pr.key, turn)
-    return turn
+  for (const member of members) {
+    // Down from the nearest PR already worked out, as stacks can be thousands deep.
+    const chain: TurnMember[] = []
+    let current: TurnMember | undefined = member
+    while (current && !turns.has(current.pr.key)) {
+      chain.push(current)
+      current = current.parentKey ? byKey.get(current.parentKey) : undefined
+    }
+    for (const m of chain.reverse()) {
+      const parent = m.parentKey ? byKey.get(m.parentKey) : undefined
+      turns.set(m.pr.key, ownTurn(m, !parent || turns.get(parent.pr.key) === 'merge'))
+    }
   }
-  members.forEach(turnOf)
   return turns
 }
 
-function ownTurn(member: TurnMember, clearBelow: () => boolean): Turn | null {
+function ownTurn(member: TurnMember, clearBelow: boolean): Turn | null {
   const tone = member.progress?.tone
   if (!tone) return member.loaded ? 'waiting' : null
   if (tone === 'draft') return 'draft'
   // Changes requested on the viewer's own PR wait for them to push.
   if (tone === 'action' || (tone === 'blocked' && member.role === 'mine')) return 'yours'
-  if (tone === 'ready') return clearBelow() ? 'merge' : 'waiting'
+  if (tone === 'ready') return clearBelow ? 'merge' : 'waiting'
   return 'waiting'
 }
 

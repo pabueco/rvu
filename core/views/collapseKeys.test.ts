@@ -6,12 +6,14 @@ describe('collapseOwner', () => {
     expect(collapseOwner(collapseKeys.sidebarStack('mine', 'o/r.js#12'))).toEqual({ repo: 'o/r.js', prKey: 'o/r.js#12' })
     expect(collapseOwner(collapseKeys.threadGroup('pr', 'o/r#3'))).toEqual({ repo: 'o/r', prKey: 'o/r#3' })
     expect(collapseOwner(collapseKeys.fileFolder('o/r#3', 'app/components'))).toEqual({ repo: 'o/r', prKey: 'o/r#3' })
+    expect(collapseOwner(collapseKeys.dashboardStack('o/r#4'))).toEqual({ repo: 'o/r', prKey: 'o/r#4' })
   })
 
   it('reads the repo of a repo’s own sections', () => {
     expect(collapseOwner(collapseKeys.repo('o/r'))).toEqual({ repo: 'o/r', prKey: null })
     expect(collapseOwner(collapseKeys.role('o/r', 'other'))).toEqual({ repo: 'o/r', prKey: null })
     expect(collapseOwner(collapseKeys.branches('o/r'))).toEqual({ repo: 'o/r', prKey: null })
+    expect(collapseOwner(collapseKeys.dashboardGroup('o/r', 'draft'))).toEqual({ repo: 'o/r', prKey: null })
   })
 
   it('leaves keys that are the same everywhere alone', () => {
