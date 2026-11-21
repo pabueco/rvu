@@ -1,9 +1,9 @@
 import type { ProgressTone } from '../domain/prProgress'
 import { defaultTitleParser } from '../domain/prTitle'
 import { deriveRole } from '../domain/roles'
-import { leadingTone, memberTurns, turnBuckets, TURN_ORDER, type Turn, type TurnBucket } from '../domain/stackTurn'
+import { leadingTone, memberTurns, turnBuckets, type Turn, type TurnBucket } from '../domain/stackTurn'
 import { detectStacks, stackTitle } from '../domain/stacks'
-import type { Actor, Viewer } from '../domain/types'
+import type { Actor, PullSnapshot, Viewer } from '../domain/types'
 import { stackScopes, toSidebarPr, type SidebarInput, type SidebarPr } from './sidebar'
 
 export interface StackPr extends SidebarPr {
@@ -11,7 +11,7 @@ export interface StackPr extends SidebarPr {
   turn: Turn | null
 }
 
-/** A whole stack, everyone's PRs together, as the Stack tab and a repo's Stacks page show it. */
+/** A whole stack, everyone's PRs together, as the Stack tab and the Dashboard show it. */
 export interface StackView {
   key: string
   repo: string
@@ -36,24 +36,28 @@ export interface StackView {
   updatedAt: string
 }
 
+/**
+ * A PR as the Stack tab and the Dashboard show it. With everyone's PRs together,
+ * "Waiting for review" wouldn't say whose move it is, so it names who.
+ */
+export function toStackViewPr(
+  s: PullSnapshot,
+  { viewer, needsYou = () => 0, titleParser = defaultTitleParser, reviewBots = [] }: SidebarInput,
+  place?: { parentKey: string | null, branchDepth: number },
+): SidebarPr {
+  const ctx = { viewer, role: deriveRole(s, viewer), needsYou: needsYou(s.pr.key), titleParser, reviewBots, namesWaiting: true }
+  return toSidebarPr(s, ctx, place)
+}
+
 /** Every stack of one repo's open PRs. Takes the sidebar's input, so names and order match it. */
-export function buildStackViews({
-  snapshots,
-  viewer,
-  needsYou = () => 0,
-  titleParser = defaultTitleParser,
-  stackName = () => null,
-  reviewBots = [],
-}: SidebarInput): StackView[] {
+export function buildStackViews(input: SidebarInput): StackView[] {
+  const { snapshots, viewer, stackName = () => null } = input
   const open = snapshots.filter(s => s.pr.status === 'open')
   const byKey = new Map(open.map(s => [s.pr.key, s]))
 
   return detectStacks(open.map(s => s.pr)).map((stack) => {
-    const prs = stack.members.map((m) => {
-      const s = byKey.get(m.prKey)!
-      const ctx = { viewer, role: deriveRole(s, viewer), needsYou: needsYou(m.prKey), titleParser, reviewBots, namesWaiting: true }
-      return toSidebarPr(s, ctx, { parentKey: m.parentKey, branchDepth: m.branchDepth })
-    })
+    const prs = stack.members.map(m =>
+      toStackViewPr(byKey.get(m.prKey)!, input, { parentKey: m.parentKey, branchDepth: m.branchDepth }))
     const turns = memberTurns(prs)
     const members: StackPr[] = prs.map(m => ({ ...m, turn: turns.get(m.pr.key) ?? null }))
     return {
@@ -141,22 +145,4 @@ function collapseRuns(prs: StackPr[], runKey: (m: StackPr) => string | null): St
     i = end
   }
   return marks
-}
-
-export interface TurnGroup {
-  turn: Turn
-  stacks: StackView[]
-}
-
-/**
- * The stacks the viewer has a part in, by their most relevant turn, newest activity
- * first. One that isn't loaded yet waits with the others until it is.
- */
-export function groupByTurn(stacks: StackView[]): TurnGroup[] {
-  const involved = stacks
-    .filter(s => s.involved)
-    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-  return TURN_ORDER
-    .map(turn => ({ turn, stacks: involved.filter(s => (s.buckets[0]?.turn ?? 'waiting') === turn) }))
-    .filter(group => group.stacks.length)
 }

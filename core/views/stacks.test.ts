@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CheckSummary, PullRequest, PullSnapshot, Viewer } from '../domain/types'
-import { buildStackViews, groupByTurn, stripLayout, type StackPr, type StackView } from './stacks'
+import { buildStackViews, stripLayout, type StackPr } from './stacks'
 
 const viewer: Viewer = { login: 'me', teams: [] }
 const failing: CheckSummary = { state: 'failure', total: 1, passed: 0, failed: 1, cancelled: 0, pending: 0 }
@@ -115,25 +115,5 @@ describe('stripLayout', () => {
     const layout = stripLayout(stack.members)
     expect(numbersOf(layout.main)).toEqual([1, 2, 3])
     expect(layout.branches.map(b => [b.parentKey, numbersOf(b.marks)])).toEqual([['o/r#1', [4]]])
-  })
-})
-
-describe('groupByTurn', () => {
-  const view = (key: string, turn: 'yours' | 'merge' | null, extra: Partial<StackView> = {}) => ({
-    key,
-    involved: true,
-    updatedAt: '1',
-    buckets: turn ? [{ turn, label: '', prKeys: [], refs: '', waitingFor: null }] : [],
-    ...extra,
-  }) as StackView
-
-  it('groups the viewer\'s stacks by their leading turn, most relevant first, newest first within', () => {
-    const groups = groupByTurn([view('a', 'merge'), view('b', 'yours'), view('c', 'yours', { updatedAt: '2' })])
-    expect(groups.map(g => [g.turn, g.stacks.map(s => s.key)])).toEqual([['yours', ['c', 'b']], ['merge', ['a']]])
-  })
-
-  it('leaves out stacks the viewer has no part in, and waits with ones not loaded yet', () => {
-    const groups = groupByTurn([view('a', 'yours', { involved: false }), view('b', null)])
-    expect(groups.map(g => [g.turn, g.stacks.map(s => s.key)])).toEqual([['waiting', ['b']]])
   })
 })

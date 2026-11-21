@@ -19,6 +19,7 @@ import { nextDelayMs } from '@core/sync/schedule'
 import { DEFAULT_TITLE_FORMAT, titleParserFor } from '@core/domain/prTitle'
 import { findStackName, type SavedStackName } from '@core/domain/stackNames'
 import { buildSidebarRepo, openHeadRefs, stackMembership, type SidebarInput, type SidebarRepo } from '@core/views/sidebar'
+import { buildDashboardItems, type DashboardItem } from '@core/views/dashboard'
 import { buildStackViews, type StackView } from '@core/views/stacks'
 import { groupByStackAndPr, type GroupNode, type StackRef } from '@core/views/threadGroups'
 import { move, startHistory, visit, type History } from '@core/views/history'
@@ -109,19 +110,19 @@ const checkouts = shallowRef<Record<string, string>>({})
 export type Selection =
   | { kind: 'folder', id: FolderId }
   | { kind: 'pr', prKey: string }
-  /** The stacks the viewer has a part in, of the repo `stacksRepo` picks. */
-  | { kind: 'stacks' }
+  /** The stacks and PRs the viewer has a part in, of the repo `dashboardRepo` picks. */
+  | { kind: 'dashboard' }
 
 const FOLDER_VIEWS_SETTING = 'folderViews'
 const folderViews = shallowRef(DEFAULT_FOLDER_VIEWS)
 const FOLDER_FILTERS_SETTING = 'folderFilters'
 const DEFAULT_FOLDER_FILTERS: Record<FilterableFolder, RoleFilter> = { inbox: 'all', waiting: 'all', actions: 'all' }
 const folderFilters = shallowRef(DEFAULT_FOLDER_FILTERS)
-const STACKS_REPO_SETTING = 'stacksRepo'
-const stacksRepoSetting = shallowRef<string | null>(null)
-/** The repo the Stacks page shows, or null for all of them, as for one that's been removed. */
-const stacksRepo = computed(() => {
-  const repo = stacksRepoSetting.value
+const DASHBOARD_REPO_SETTING = 'dashboardRepo'
+const dashboardRepoSetting = shallowRef<string | null>(null)
+/** The repo the Dashboard shows, or null for all of them, as for one that's been removed. */
+const dashboardRepo = computed(() => {
+  const repo = dashboardRepoSetting.value
   return repo && repos.value.includes(repo) ? repo : null
 })
 
@@ -145,7 +146,7 @@ function sameSelection(a: Selection, b: Selection): boolean {
   switch (a.kind) {
     case 'folder': return b.kind === 'folder' && a.id === b.id
     case 'pr': return b.kind === 'pr' && a.prKey === b.prKey
-    case 'stacks': return b.kind === 'stacks'
+    case 'dashboard': return b.kind === 'dashboard'
   }
 }
 
@@ -154,7 +155,7 @@ function isAvailable(place: Selection): boolean {
   switch (place.kind) {
     case 'folder': return isFolderId(place.id)
     case 'pr': return snapshots.value.has(place.prKey)
-    case 'stacks': return true
+    case 'dashboard': return true
   }
 }
 
@@ -373,7 +374,7 @@ async function start() {
     providerModes.value = await store.getSetting<Record<string, Provider>>(PROVIDERS_SETTING) ?? {}
     folderViews.value = { ...DEFAULT_FOLDER_VIEWS, ...await store.getSetting<Partial<Record<FolderId, FolderView>>>(FOLDER_VIEWS_SETTING) }
     folderFilters.value = { ...DEFAULT_FOLDER_FILTERS, ...await store.getSetting<Partial<Record<FilterableFolder, RoleFilter>>>(FOLDER_FILTERS_SETTING) }
-    stacksRepoSetting.value = await store.getSetting<string>(STACKS_REPO_SETTING) ?? null
+    dashboardRepoSetting.value = await store.getSetting<string>(DASHBOARD_REPO_SETTING) ?? null
     ignoredLogins.value = await store.getSetting<string[]>(POLICY_SETTING) ?? []
     countedBots.value = await store.getSetting<string[]>(COUNTED_BOTS_SETTING) ?? []
     reviewBots.value = await store.getSetting<string[]>(REVIEW_BOTS_SETTING) ?? []
@@ -512,13 +513,17 @@ const sidebar = computed<SidebarRepo[]>(() => repoInputs.value.map(buildSidebarR
 const stackViews = computed(() => new Map<string, StackView[]>(
   repoInputs.value.map(input => [input.repo, buildStackViews(input)])))
 
+/** What the Dashboard can list, by repo. */
+const dashboardItems = computed(() => new Map<string, DashboardItem[]>(
+  repoInputs.value.map(input => [input.repo, buildDashboardItems(input, stackViews.value.get(input.repo) ?? [])])))
+
 const currentView = computed<ViewDefinition | null>(() => {
   const current = selection.value
   if (current.kind === 'pr') {
     const pr = snapshots.value.get(current.prKey)?.pr
     return pr ? prView(pr.key, `#${pr.number} ${pr.title}`) : null
   }
-  if (current.kind === 'stacks') return null
+  if (current.kind === 'dashboard') return null
   if (current.id === 'inbox') return inboxView
   if (current.id === 'waiting') return waitingView
   return null
@@ -590,7 +595,7 @@ const selectedThread = computed<ThreadView | null>(() =>
 const currentPr = computed<PullRequest | null>(() => {
   const current = selection.value
   if (current.kind === 'pr') return snapshots.value.get(current.prKey)?.pr ?? null
-  if (current.kind === 'stacks') return null
+  if (current.kind === 'dashboard') return null
   return selectedThread.value?.pr ?? null
 })
 
@@ -651,7 +656,7 @@ const findThread = (threadKey: string | null) => threads.value.find(t => t.threa
 
 /** Shows a selection again, with `view` open in it if that thread is still there. */
 function showPlace(place: Selection, view: ThreadView | null) {
-  if (!view || place.kind === 'stacks' || (place.kind === 'pr' && view.pr.key !== place.prKey)) return select(place)
+  if (!view || place.kind === 'dashboard' || (place.kind === 'pr' && view.pr.key !== place.prKey)) return select(place)
   if (place.kind === 'pr') return void openInPrView(view)
   selection.value = place
   void openThread(view)
@@ -954,9 +959,9 @@ async function setFolderFilter(folder: FilterableFolder, filter: RoleFilter) {
   await store.setSetting(FOLDER_FILTERS_SETTING, folderFilters.value)
 }
 
-async function setStacksRepo(repo: string | null) {
-  stacksRepoSetting.value = repo
-  await store.setSetting(STACKS_REPO_SETTING, repo)
+async function setDashboardRepo(repo: string | null) {
+  dashboardRepoSetting.value = repo
+  await store.setSetting(DASHBOARD_REPO_SETTING, repo)
 }
 
 async function setFolderView(folder: FolderId, view: FolderView) {
@@ -1050,6 +1055,7 @@ export function useWorkspace() {
     currentPr,
     sidebar,
     stackViews,
+    dashboardItems,
     currentStack,
     loadPrs,
     threads,
@@ -1060,8 +1066,8 @@ export function useWorkspace() {
     folderViews,
     folderFilters,
     setFolderFilter,
-    stacksRepo,
-    setStacksRepo,
+    dashboardRepo,
+    setDashboardRepo,
     filterableFolder,
     currentRoleCounts,
     roleOf,

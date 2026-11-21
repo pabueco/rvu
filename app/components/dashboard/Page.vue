@@ -1,21 +1,22 @@
 <script setup lang="ts">
 import { TURN_LABELS, type Turn } from '@core/domain/stackTurn'
 import { collapseKeys } from '@core/views/collapseKeys'
-import { groupByTurn, type StackView } from '@core/views/stacks'
+import { groupByTurn } from '@core/views/dashboard'
+import type { StackView } from '@core/views/stacks'
 
-// The Stacks page: every stack the viewer has a part in, of one repo or all of them,
-// grouped by whose move it is. Stacks start collapsed, and open to the same list as the
-// Stack tab.
-const { repos, stacksRepo, setStacksRepo } = useWorkspace()
-const { pageStacks, openPr } = useStacks()
+// The Dashboard: every open stack and PR the viewer has a part in, of one repo or all
+// of them, grouped by whose move it is. Stacks start collapsed, and open to the same
+// list as the Stack tab.
+const { repos, dashboardRepo, setDashboardRepo } = useWorkspace()
+const { dashboardItems, openPr } = useStacks()
 const { isCollapsed, toggle, setCollapsed } = useCollapsed()
 
 /** Reka's select can't hold null, and no repo is called this, as repos are `owner/name`. */
 const ALL_REPOS = 'all'
 const repoItems = computed(() => [{ label: 'All repos', value: ALL_REPOS }, ...repos.value.map(repo => ({ label: repo, value: repo }))])
-const pickRepo = (value: string) => void setStacksRepo(value === ALL_REPOS ? null : value)
+const pickRepo = (value: string) => void setDashboardRepo(value === ALL_REPOS ? null : value)
 
-const groups = computed(() => groupByTurn(pageStacks.value))
+const groups = computed(() => groupByTurn(dashboardItems.value))
 
 const stackKey = (stack: StackView) => collapseKeys.dashboardStack(stack.key)
 const isOpen = (stack: StackView) => !isCollapsed(stackKey(stack), true)
@@ -23,21 +24,21 @@ const isOpen = (stack: StackView) => !isCollapsed(stackKey(stack), true)
 const groupCollapsedByDefault = (turn: Turn) => turn === 'draft'
 const groupCollapsed = (turn: Turn) => isCollapsed(collapseKeys.dashboardGroup(turn), groupCollapsedByDefault(turn))
 
-const stacks = computed(() => groups.value.flatMap(g => g.stacks))
+const stacks = computed(() => groups.value.flatMap(g => g.items.flatMap(item => (item.kind === 'stack' ? [item.stack] : []))))
 const allOpen = computed(() => stacks.value.length > 0 && stacks.value.every(isOpen))
 const toggleAll = () => setCollapsed(stacks.value.map(stackKey), allOpen.value)
 </script>
 
 <template>
-  <section class="flex-1 min-h-0 overflow-y-auto px-5 py-4" aria-label="Stacks">
+  <section class="flex-1 min-h-0 overflow-y-auto px-5 py-4" aria-label="Dashboard">
     <header class="flex items-center gap-2.5 pb-1">
-      <h2 class="text-lg font-semibold text-highlighted">Stacks</h2>
+      <h2 class="text-lg font-semibold text-highlighted">Dashboard</h2>
       <USelect
         v-if="repos.length > 1"
-        :model-value="stacksRepo ?? ALL_REPOS"
+        :model-value="dashboardRepo ?? ALL_REPOS"
         :items="repoItems"
         size="xs"
-        variant="ghost"
+        variant="soft"
         :ui="{ content: 'min-w-fit' }"
         aria-label="Repo"
         @update:model-value="pickRepo($event as string)"
@@ -55,27 +56,31 @@ const toggleAll = () => setCollapsed(stacks.value.map(stackKey), allOpen.value)
     </header>
 
     <p v-if="!groups.length" class="py-6 text-center text-sm text-muted">
-      {{ stacksRepo ? 'None of this repo’s stacks has a PR you’re part of.' : 'No stack has a PR you’re part of.' }}
+      {{ dashboardRepo ? 'Nothing open in this repo has you in it.' : 'Nothing open has you in it.' }}
     </p>
 
     <div v-for="group in groups" :key="group.turn" class="pt-3">
       <ThreadsSectionHeader
         :label="TURN_LABELS[group.turn]"
-        :count="group.stacks.length"
+        :count="group.items.length"
         :collapsed="groupCollapsed(group.turn)"
         :highlight="group.turn === 'yours'"
         @toggle="toggle(collapseKeys.dashboardGroup(group.turn), groupCollapsedByDefault(group.turn))"
       />
       <div v-if="!groupCollapsed(group.turn)">
-        <template v-for="stack in group.stacks" :key="stack.key">
-          <StacksRow
-            :stack="stack"
-            :open="isOpen(stack)"
-            :show-repo="!stacksRepo"
-            @toggle="toggle(stackKey(stack), true)"
-            @open="openPr"
-          />
-          <StacksPrList v-if="isOpen(stack)" :members="stack.members" class="mb-3 ms-9 mt-1" @open="openPr" />
+        <template v-for="item in group.items" :key="item.key">
+          <template v-if="item.kind === 'stack'">
+            <DashboardStackRow
+              :stack="item.stack"
+              :open="isOpen(item.stack)"
+              :show-repo="!dashboardRepo"
+              @toggle="toggle(stackKey(item.stack), true)"
+              @open="openPr"
+            />
+            <!-- Indented so the rail's glyphs sit right under the stack's own. -->
+            <StacksPrList v-if="isOpen(item.stack)" :members="item.stack.members" class="mb-3 ms-[31px] mt-1" @open="openPr" />
+          </template>
+          <DashboardPrRow v-else :item="item.pr" :show-repo="!dashboardRepo" @open="openPr(item.key)" />
         </template>
       </div>
     </div>

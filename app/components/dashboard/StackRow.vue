@@ -2,10 +2,11 @@
 import { shortAgo } from '@core/domain/preview'
 import { turnHeadline } from '@core/domain/stackTurn'
 import type { StackView } from '@core/views/stacks'
+import { DASHBOARD_ROW } from '~/dashboardStyles'
 import { PROGRESS_LABEL_CLASSES } from '~/progressStyles'
 
-// A stack on a repo's Stacks page, as one row: what it is and its most relevant turn,
-// then its strip and the facts, each in a column of its own so they line up.
+// A stack on the Dashboard, as one row: what it is and its most relevant turn, then
+// its strip and the facts, each in a column of its own so they line up.
 const props = defineProps<{
   stack: StackView
   open: boolean
@@ -29,10 +30,7 @@ const updated = computed(() => (props.stack.updatedAt ? shortAgo(props.stack.upd
 </script>
 
 <template>
-  <div
-    class="grid min-h-[52px] cursor-default grid-cols-[16px_16px_minmax(0,1fr)_220px_64px_56px_24px_36px] items-center gap-x-3 rounded-md px-2 py-1.5 text-[13px] hover:bg-elevated/50"
-    @click="$emit('toggle')"
-  >
+  <div :class="[DASHBOARD_ROW, 'cursor-default hover:bg-elevated/50']" @click="$emit('toggle')">
     <button
       type="button"
       class="flex size-4 items-center justify-center rounded text-dimmed"

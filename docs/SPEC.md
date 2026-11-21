@@ -118,7 +118,7 @@ The PR header has one line above the title: the type and scope first, then repo 
 
 **Left pane: folders and PRs**
 
-- Smart folders at the top: Inbox, Waiting, Drafts and Actions, each with a count. Actions counts the runs going. Inbox shows a dot while any of its threads is unread, and Actions while any run is. Below them, Stacks opens the Stacks page, with a badge counting stacks where it's the user's move, across all repos.
+- Smart folders at the top: Inbox, Waiting, Drafts and Actions, each with a count. Actions counts the runs going. Inbox shows a dot while any of its threads is unread, and Actions while any run is. Below them, Dashboard, with a badge counting the stacks and PRs where it's the user's move, across all repos.
 - A PR's row shows a dot while it has an unread run. Unread threads don't add a dot: the badge already says what needs the user.
 - Below, one collapsible section per repo, with PRs grouped as Mine, Reviewing, Involved and Other open (collapsed).
 - In each role group, a stack renders as one collapsible group listing its PRs of that role flat, with a name, its PRs' scopes when there are one or two, and a PR count. Its icon is colored by its PRs of that group's turn (see Stacks). The name is generated on-device from its PR titles when that's available, and otherwise a placeholder such as "Stack #2". Side branches in a stack may get a small indent. A collapsed stack's header shows its PRs' needs-you badge and unread-run dot; an open one leaves them to its PRs.
@@ -258,11 +258,12 @@ PR view has tabs on the header's bottom edge: Conversation, with how many thread
 - **List:** every PR of the stack, everyone's, top first. Its status glyph sits on a rail that shows what it's stacked on, with a lane per side branch whose line curves into its parent. Then the description, below it its number, type and scope (the number copies the link to the PR), the author ("You" for the user), the status, the reviewers with their verdicts, unresolved threads, conflicts and failing checks (hovering them lists the checks, as in the PR header), and `+a −d`. A PR the user only follows names who it waits for ("Waiting for lucy") rather than "Waiting for review". Clicking a PR opens its Conversation; `j`, `k` and `n` move through the stack and stay on the tab.
 - **Loading:** opening the tab loads every PR in the stack, which then stays fresh like any PR the user opened. Rows show at once, and what isn't known yet is a placeholder of the same size, so nothing moves when it arrives.
 
-**Stacks page.** Lists every stack with a PR the user is part of, in the repo picked beside its title or in all repos (each row then names its repo), remembered across restarts. Stacks are grouped by the stack's turn: Your move, Ready to merge, Waiting on others and Drafts (collapsed). Within a group, the newest activity comes first.
+**Dashboard.** Lists every open stack with a PR the user is part of, and every open PR outside a stack they're part of, in the repo picked beside its title or in all repos (each row then names its repo), remembered across restarts. They're grouped by turn, a stack's being its most relevant one: Your move, Ready to merge, Waiting on others and Drafts (collapsed). Within a group, stacks and PRs mix, the newest activity first.
 
 - **A stack's row:** its status glyph, the name with how many PRs and their scopes, then its most relevant turn as one line ("Your review on #17832", "#17781 can merge now", "Waiting for lucy", "2 drafts"). Then, each in its own column, the strip, the authors, conflicts and failing checks, the needs-you badge and when it last changed.
+- **A PR's row:** on the same columns, its status glyph, the description with its type and scope, then its status. The strip's column stays empty; then its author, unresolved threads, conflicts and failing checks (hovering them lists the checks), the needs-you badge and when it last changed. Clicking it opens its Conversation.
 - **Expanding:** a stack opens to the Stack tab's list. Every stack starts collapsed and remembers its own state. Expand all and Collapse all are in the header. A PR opened from here shows its Conversation.
-- **Loading:** opening the page loads every PR of the stacks it lists.
+- **Loading:** opening the page loads every PR it lists, and every PR of the stacks it lists.
 
 ### Command bar
 
@@ -369,7 +370,7 @@ The stack is fixed; the internal architecture is left to the implementer, guided
 
 - Per-PR timeline with all events, and a global timeline across PRs.
 - "Since last visit" view per PR.
-- Keyboard navigation on the Stacks page.
+- Keyboard navigation on the Dashboard.
 - Files seen per PR in the Stack tab.
 - People view grouped by reviewer.
 - Board view with a column per thread state.

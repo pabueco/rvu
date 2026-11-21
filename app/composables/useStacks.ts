@@ -1,5 +1,6 @@
 import { nextMatching, stepItem } from '@core/views/navigation'
-import type { StackPr, StackView } from '@core/views/stacks'
+import type { DashboardItem } from '@core/views/dashboard'
+import type { StackPr } from '@core/views/stacks'
 import { useWorkspace, whenReady } from './useWorkspace'
 
 const shown = computed(() => {
@@ -7,17 +8,18 @@ const shown = computed(() => {
   return selection.value.kind === 'pr' && prTab.value === 'stack' && currentStack.value !== null
 })
 
-/** What the Stacks page lists from: the picked repo's stacks, or every repo's. */
-const pageStacks = computed<StackView[]>(() => {
-  const { stackViews, stacksRepo } = useWorkspace()
-  return stacksRepo.value ? stackViews.value.get(stacksRepo.value) ?? [] : [...stackViews.value.values()].flat()
+/** What the Dashboard lists: the picked repo's stacks and PRs, or every repo's. */
+const dashboardItems = computed<DashboardItem[]>(() => {
+  const { dashboardItems: byRepo, dashboardRepo } = useWorkspace()
+  return dashboardRepo.value ? byRepo.value.get(dashboardRepo.value) ?? [] : [...byRepo.value.values()].flat()
 })
 
-/** The stacks on screen, whose PRs are loaded together. */
-const visibleStacks = computed<StackView[]>(() => {
+/** The PRs on screen, which are loaded together. */
+const visiblePrs = computed<StackPr[]>(() => {
   const { selection, currentStack } = useWorkspace()
-  if (shown.value && currentStack.value) return [currentStack.value]
-  return selection.value.kind === 'stacks' ? pageStacks.value.filter(s => s.involved) : []
+  if (shown.value && currentStack.value) return currentStack.value.members
+  if (selection.value.kind !== 'dashboard') return []
+  return dashboardItems.value.flatMap(item => (item.kind === 'stack' ? item.stack.members : [item.pr]))
 })
 
 const keyOf = (member: StackPr) => member.pr.key
@@ -31,7 +33,7 @@ function open(prKey: string) {
   useWorkspace().select({ kind: 'pr', prKey })
 }
 
-/** A PR clicked in a stack is opened to work on, so it opens on its conversation. */
+/** A PR clicked in a stack or on the Dashboard is opened to work on, so it opens on its conversation. */
 function openPr(prKey: string) {
   const { prTab, select } = useWorkspace()
   prTab.value = 'conversation'
@@ -59,10 +61,10 @@ function init() {
     const { loadPrs } = useWorkspace()
     // Keyed by the PRs, so a sync that changes their details doesn't load them again.
     watch(
-      () => visibleStacks.value.map(stack => stack.members.map(keyOf).join(',')).join('\n'),
+      () => visiblePrs.value.map(keyOf).join(','),
       () => {
         const byRepo = new Map<string, string[]>()
-        for (const stack of visibleStacks.value) byRepo.set(stack.repo, [...byRepo.get(stack.repo) ?? [], ...stack.members.map(keyOf)])
+        for (const { pr } of visiblePrs.value) byRepo.set(pr.repo, [...byRepo.get(pr.repo) ?? [], pr.key])
         for (const [repo, keys] of byRepo) void loadPrs(repo, keys)
       },
       { immediate: true },
@@ -70,8 +72,8 @@ function init() {
   })
 }
 
-/** The Stack tab and the Stacks page: what's shown, moving through it, and loading all of it. */
+/** The Stack tab and the Dashboard: what's shown, moving through it, and loading all of it. */
 export function useStacks() {
   if (!initialized) init()
-  return { shown, pageStacks, openPr, step, nextYours }
+  return { shown, dashboardItems, openPr, step, nextYours }
 }
