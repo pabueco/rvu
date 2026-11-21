@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { shortAgo } from '@core/domain/preview'
-import { describeReviewers, type Reviewer } from '@core/domain/reviewers'
+import { describeReviewers, verdictGroups, type Reviewer, type Verdict } from '@core/domain/reviewers'
 import { isLongWait, prWaitingSince } from '@core/views/dashboard'
 import type { StackPr } from '@core/views/stacks'
 import { PROGRESS_LABEL_CLASSES } from '~/progressStyles'
@@ -38,10 +38,18 @@ const byViewer = computed(() => isViewer(props.item.pr.author?.login))
 
 /** People get their picture, teams the team icon. */
 const reviewerActor = (r: Reviewer) => ({ login: r.name, kind: r.kind === 'bot' ? 'bot' as const : 'user' as const })
-const VERDICT_DOTS: Partial<Record<Reviewer['state'], string>> = {
-  approved: 'bg-success',
-  changes_requested: 'bg-caution',
+
+// Each verdict is said once, in the status glyphs' shapes, followed by whoever gave it,
+// so faces can overlap without hiding what anyone said.
+const VERDICT_GLYPHS: Record<Verdict, { icon: string, color: string }> = {
+  changes_requested: { icon: 'i-lucide-file-diff', color: 'text-caution' },
+  approved: { icon: 'i-lucide-circle-check', color: 'text-success' },
+  commented: { icon: 'i-lucide-message-square', color: 'text-muted' },
+  pending: { icon: 'i-lucide-hourglass', color: 'text-muted' },
 }
+/** Faces per verdict before the rest become a count. */
+const FACES = 3
+const reviewerGroups = computed(() => verdictGroups(props.item.progress?.people ?? []))
 
 const since = computed(() => (props.time === 'waiting' ? prWaitingSince(props.item) : props.item.pr.updatedAt))
 /** A draft waits on nobody but its author. */
@@ -97,18 +105,19 @@ const longWait = computed(() => props.time === 'waiting' && props.item.turn !== 
       </AppTooltip>
     </span>
 
-    <span class="min-w-0 items-center" :class="WIDE_ONLY">
+    <span class="min-w-0 items-center overflow-hidden" :class="WIDE_ONLY">
       <USkeleton v-if="pending && !item.loaded" class="h-3 w-12" />
       <AppTooltip v-else-if="item.progress?.people.length" :text="describeReviewers(item.progress.people)">
-        <span class="flex -space-x-1">
-          <span v-for="r in item.progress.people.slice(0, 4)" :key="r.name" class="relative">
-            <UIcon v-if="r.kind === 'team'" name="i-lucide-users" class="size-[18px] text-muted" />
-            <DetailMessageAvatar v-else :actor="reviewerActor(r)" small />
-            <span
-              v-if="VERDICT_DOTS[r.state]"
-              class="absolute -bottom-0.5 -right-0.5 size-2 rounded-full ring-2 ring-(--ui-bg)"
-              :class="VERDICT_DOTS[r.state]"
-            />
+        <span class="flex items-center gap-2.5">
+          <span v-for="group in reviewerGroups" :key="group.verdict" class="flex shrink-0 items-center gap-1">
+            <UIcon :name="VERDICT_GLYPHS[group.verdict].icon" class="size-3.5 shrink-0" :class="VERDICT_GLYPHS[group.verdict].color" />
+            <span class="flex -space-x-1">
+              <template v-for="r in group.people.slice(0, FACES)" :key="r.name">
+                <UIcon v-if="r.kind === 'team'" name="i-lucide-users" class="size-[18px] text-muted" />
+                <DetailMessageAvatar v-else :actor="reviewerActor(r)" small />
+              </template>
+            </span>
+            <span v-if="group.people.length > FACES" class="text-xs text-muted tabular-nums">+{{ group.people.length - FACES }}</span>
           </span>
         </span>
       </AppTooltip>

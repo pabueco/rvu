@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { reviewLabel } from './prStatus'
-import { reviewers, type Reviewer } from './reviewers'
+import { reviewers, verdictGroups, type Reviewer } from './reviewers'
 import type { ConvEvent, PullRequest, ReviewRequest } from './types'
 
 const pr = (reviewRequests: ReviewRequest[] = []) =>
@@ -72,5 +72,30 @@ describe('reviewLabel', () => {
   it('counts plain comments when there\'s no status', () => {
     expect(reviewLabel(null, [r('commented')])).toBe('1 review')
     expect(reviewLabel(null, [])).toBeNull()
+  })
+})
+
+describe('verdictGroups', () => {
+  const person = (name: string, state: Reviewer['state']): Reviewer => ({ name, kind: 'user', state, at: null })
+
+  it('groups reviewers by verdict, blocking first, with anyone asked or dismissed still to answer', () => {
+    const groups = verdictGroups([
+      person('a', 'requested'),
+      person('b', 'approved'),
+      person('c', 'dismissed'),
+      person('d', 'changes_requested'),
+      person('e', 'approved'),
+      person('f', 'commented'),
+    ])
+    expect(groups.map(g => [g.verdict, g.people.map(p => p.name)])).toEqual([
+      ['changes_requested', ['d']],
+      ['approved', ['b', 'e']],
+      ['commented', ['f']],
+      ['pending', ['a', 'c']],
+    ])
+  })
+
+  it('leaves out verdicts nobody gave', () => {
+    expect(verdictGroups([person('a', 'approved')]).map(g => g.verdict)).toEqual(['approved'])
   })
 })
