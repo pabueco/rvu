@@ -87,3 +87,14 @@ export function needsYouByPr(threads: ThreadView[]): Map<string, number> {
   }
   return counts
 }
+
+/** When each PR's longest-waiting needs-you thread started waiting. */
+export function needsYouSinceByPr(threads: ThreadView[]): Map<string, string> {
+  const since = new Map<string, string>()
+  for (const t of threads) {
+    if (t.state !== 'needs_you' || !t.awaitingSince) continue
+    const prior = since.get(t.pr.key)
+    if (!prior || t.awaitingSince < prior) since.set(t.pr.key, t.awaitingSince)
+  }
+  return since
+}

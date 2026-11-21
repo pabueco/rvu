@@ -1,7 +1,7 @@
 /**
  * The columns every row on the Dashboard and the Stack tab shares, so a stack, its PRs
  * and a PR on its own line up: chevron, glyph, what it is, its status, the strip or the
- * reviewers, the people, signals, size, needs-you badge and when it last changed. The
+ * reviewers, signals, the people, size, needs-you badge and its time. The
  * title stops growing where most titles end, so the status follows it closely. Room
  * left is shared evenly by the status and the strip; rows that line up must be as wide.
  *
@@ -10,8 +10,8 @@
  */
 export const ROW_COLUMNS = [
   'grid items-center gap-x-3 px-2',
-  'grid-cols-[16px_16px_minmax(12rem,28rem)_minmax(9rem,1fr)_140px_72px_24px_36px]',
-  '@5xl:grid-cols-[16px_16px_minmax(12rem,28rem)_minmax(9rem,1fr)_minmax(160px,1fr)_140px_72px_80px_24px_36px]',
+  'grid-cols-[16px_16px_minmax(12rem,28rem)_minmax(9rem,1fr)_72px_140px_24px_48px]',
+  '@5xl:grid-cols-[16px_16px_minmax(12rem,28rem)_minmax(9rem,1fr)_minmax(160px,1fr)_72px_140px_80px_24px_48px]',
 ].join(' ')
 
 /** A cell only wide rows have, see `ROW_COLUMNS`. */

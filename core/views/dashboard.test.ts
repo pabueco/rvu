@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PullRequest, PullSnapshot, Viewer } from '../domain/types'
-import { buildDashboardItems, groupByTurn, type DashboardItem } from './dashboard'
+import { buildDashboardItems, dashboardRoleCounts, filterDashboard, groupByTurn, isLongWait, type DashboardItem } from './dashboard'
 import { buildStackViews, type StackPr, type StackView } from './stacks'
 
 const viewer: Viewer = { login: 'me', teams: [] }
@@ -68,24 +68,63 @@ describe('buildDashboardItems', () => {
   })
 })
 
+describe('filterDashboard', () => {
+  // A stack of the viewer's own PR with someone else's on it that asks for their review,
+  // and a PR on its own that only asks for it.
+  const items = () => itemsOf([
+    snap(1, 'a', 'main', mine),
+    snap(2, 'b', 'a', asksMe),
+    snap(3, 'c', 'main', asksMe),
+  ])
+
+  it('keeps what has a PR of the viewer\'s in that role', () => {
+    expect(filterDashboard(items(), 'mine').map(i => i.key)).toEqual(['o/r#1'])
+    expect(filterDashboard(items(), 'reviewing').map(i => i.key)).toEqual(['o/r#1', 'o/r#3'])
+    expect(filterDashboard(items(), 'all')).toHaveLength(2)
+  })
+
+  it('sums a stack up by its PRs in that role', () => {
+    const [stack] = filterDashboard(items(), 'reviewing')
+    expect(stack?.kind === 'stack' && stack.stack.buckets.map(b => b.prKeys)).toEqual([['o/r#2']])
+  })
+
+  it('counts what each filter would show', () => {
+    expect(dashboardRoleCounts(items())).toEqual({ all: 2, mine: 1, reviewing: 2 })
+  })
+})
+
 describe('groupByTurn', () => {
-  const stack = (key: string, turn: 'yours' | 'merge' | null, updatedAt = '1'): DashboardItem => ({
+  const stack = (key: string, turn: 'yours' | 'merge' | null, updatedAt = '1', since: string | null = null): DashboardItem => ({
     kind: 'stack',
     key,
-    stack: { updatedAt, buckets: turn ? [{ turn, label: '', prKeys: [], refs: '', waitingFor: null }] : [] } as unknown as StackView,
+    stack: { updatedAt, buckets: turn ? [{ turn, label: '', prKeys: [], waitingFor: null, since }] : [] } as unknown as StackView,
   })
-  const pr = (key: string, turn: 'yours' | 'draft' | null, updatedAt = '1'): DashboardItem => ({
+  const pr = (key: string, turn: 'yours' | 'draft' | null, updatedAt = '1', since: string | null = null): DashboardItem => ({
     kind: 'pr',
     key,
-    pr: { turn, pr: { updatedAt } } as unknown as StackPr,
+    pr: { turn, pr: { updatedAt }, progress: { since } } as unknown as StackPr,
   })
 
   it('groups stacks and PRs by their turn, most relevant first, newest first within', () => {
-    const groups = groupByTurn([stack('a', 'merge'), pr('b', 'yours', '3'), stack('c', 'yours', '2'), pr('d', 'draft')])
+    const groups = groupByTurn([stack('a', 'merge'), pr('b', 'yours', '3'), stack('c', 'yours', '2'), pr('d', 'draft')], 'activity')
     expect(groups.map(g => [g.turn, g.items.map(i => i.key)])).toEqual([['yours', ['b', 'c']], ['merge', ['a']], ['draft', ['d']]])
   })
 
+  it('puts what has waited longest first, going by its last change where its status can\'t say', () => {
+    const groups = groupByTurn([pr('a', 'yours', '9', '5'), stack('b', 'yours', '9', '2'), pr('c', 'yours', '3')], 'waiting')
+    expect(groups[0]!.items.map(i => i.key)).toEqual(['b', 'c', 'a'])
+  })
+
   it('waits with what isn\'t loaded yet', () => {
-    expect(groupByTurn([stack('a', null), pr('b', null)]).map(g => [g.turn, g.items.length])).toEqual([['waiting', 2]])
+    expect(groupByTurn([stack('a', null), pr('b', null)], 'activity').map(g => [g.turn, g.items.length])).toEqual([['waiting', 2]])
+  })
+})
+
+describe('isLongWait', () => {
+  const now = new Date('2026-01-10T12:00:00Z').getTime()
+
+  it('starts at two days', () => {
+    expect(isLongWait('2026-01-08T12:00:00Z', now)).toBe(true)
+    expect(isLongWait('2026-01-08T13:00:00Z', now)).toBe(false)
   })
 })

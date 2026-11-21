@@ -9,15 +9,16 @@ interface Case {
   waitingOn?: string[]
   role?: PrRole
   loaded?: boolean
+  since?: string | null
 }
 
 /** A chain, bottom first: each PR is stacked on the one before it. */
 function chain(...cases: Case[]): TurnMember[] {
-  return cases.map(({ tone, label = tone ?? '', waitingOn = [], role = 'other', loaded = true }, i) => ({
-    pr: { key: `o/r#${i + 1}`, number: i + 1 },
+  return cases.map(({ tone, label = tone ?? '', waitingOn = [], role = 'other', loaded = true, since = null }, i) => ({
+    pr: { key: `o/r#${i + 1}` },
     parentKey: i ? `o/r#${i}` : null,
     role,
-    progress: tone ? ({ tone, label, people: [], waitingOn } satisfies PrProgress) : null,
+    progress: tone ? ({ tone, label, people: [], waitingOn, since } satisfies PrProgress) : null,
     loaded,
   }))
 }
@@ -56,19 +57,20 @@ describe('turnBuckets', () => {
   })
 
   it('uses the shared label for the viewer\'s move, and says "Your move" when they differ', () => {
-    expect(bucketsOf({ tone: 'action', label: 'Your review' })[0]).toMatchObject({ label: 'Your review', refs: '#1' })
+    expect(bucketsOf({ tone: 'action', label: 'Your review' })[0]).toMatchObject({ label: 'Your review' })
     expect(bucketsOf({ tone: 'action', label: 'Your review' }, { tone: 'action', label: 'New feedback' })[0])
-      .toMatchObject({ label: 'Your move', refs: '#1, #2' })
+      .toMatchObject({ label: 'Your move' })
   })
 
-  it('counts PRs past two', () => {
-    expect(bucketsOf({ tone: 'draft' }, { tone: 'draft' }, { tone: 'draft' })[0]!.refs).toBe('3 PRs')
+  it('waits since its longest-waiting PR came to it', () => {
+    expect(bucketsOf({ tone: 'action', since: 't2' }, { tone: 'action', since: 't1' }, { tone: 'action' })[0]!.since).toBe('t1')
+    expect(bucketsOf({ tone: 'action' })[0]!.since).toBeNull()
   })
 
   it('says the shared status of PRs that wait without anyone named', () => {
     const members = chain({ tone: 'done', label: 'Approved' }, { tone: 'done', label: 'Approved' })
     const [bucket] = turnBuckets(members, memberTurns(members))
-    expect(turnHeadline(bucket!)).toBe('Approved · #1, #2')
+    expect(turnHeadline(bucket!)).toBe('Approved · 2 PRs')
   })
 
   it('names everyone it waits for once', () => {
@@ -83,9 +85,10 @@ describe('turnHeadline', () => {
     return turnHeadline(turnBuckets(members, memberTurns(members))[0]!)
   }
 
-  it('says each turn as one line', () => {
-    expect(headline({ tone: 'action', label: 'Your review' })).toBe('Your review on #1')
-    expect(headline({ tone: 'ready' })).toBe('#1 can merge now')
+  it('says each turn as one line, counting its PRs rather than naming them', () => {
+    expect(headline({ tone: 'action', label: 'Your review' })).toBe('Your review on 1 PR')
+    expect(headline({ tone: 'action', label: 'Your review' }, { tone: 'action', label: 'Your review' })).toBe('Your review on 2 PRs')
+    expect(headline({ tone: 'ready' })).toBe('1 PR can merge now')
     expect(headline({ tone: 'waiting', waitingOn: ['lucy'] })).toBe('Waiting for lucy')
     expect(headline({ tone: 'draft' }, { tone: 'draft' })).toBe('2 drafts')
   })

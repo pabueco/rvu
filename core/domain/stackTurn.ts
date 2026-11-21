@@ -18,7 +18,7 @@ export const TURN_LABELS: Record<Turn, string> = {
 }
 
 export interface TurnMember {
-  pr: { key: string, number: number }
+  pr: { key: string }
   parentKey: string | null
   role: PrRole
   progress: PrProgress | null
@@ -63,10 +63,10 @@ export interface TurnBucket {
   turn: Turn
   label: string
   prKeys: string[]
-  /** The PRs as "#1, #2", or "3 PRs" past two. */
-  refs: string
   /** Who it's waiting for, when the label says so. */
   waitingFor: string | null
+  /** When the longest-waiting of its PRs came to this, if any of them says. */
+  since: string | null
 }
 
 /** The turns the stack's PRs are in, most relevant first. */
@@ -81,8 +81,8 @@ function bucket(turn: Turn, members: TurnMember[]): TurnBucket {
   const base = {
     turn,
     prKeys: members.map(m => m.pr.key),
-    refs: members.length > 2 ? `${members.length} PRs` : members.map(m => `#${m.pr.number}`).join(', '),
     waitingFor: null,
+    since: members.flatMap(m => m.progress?.since ?? []).sort().at(0) ?? null,
   }
   switch (turn) {
     case 'yours':
@@ -108,12 +108,18 @@ function sharedLabel(members: TurnMember[]): string | undefined {
 const peopleList = (people: string[]) =>
   people.length > 3 ? `${people.slice(0, 2).join(', ')} +${people.length - 2}` : people.join(', ')
 
-/** A bucket as one line, for where a stack shows only its most relevant turn. */
-export function turnHeadline({ turn, label, refs, waitingFor, prKeys }: TurnBucket): string {
+const prCount = (count: number) => (count === 1 ? '1 PR' : `${count} PRs`)
+
+/**
+ * A bucket as one line, for where a stack shows only its most relevant turn. It says
+ * how many PRs rather than which, as the strip beside it shows where they are.
+ */
+export function turnHeadline({ turn, label, waitingFor, prKeys }: TurnBucket): string {
+  const count = prCount(prKeys.length)
   switch (turn) {
-    case 'yours': return `${label} on ${refs}`
-    case 'merge': return `${refs} can merge now`
-    case 'waiting': return waitingFor ? `Waiting for ${waitingFor}` : `${label} · ${refs}`
+    case 'yours': return `${label} on ${count}`
+    case 'merge': return `${count} can merge now`
+    case 'waiting': return waitingFor ? `Waiting for ${waitingFor}` : `${label} · ${count}`
     case 'draft': return prKeys.length === 1 ? 'Draft' : `${prKeys.length} drafts`
   }
 }

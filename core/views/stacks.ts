@@ -46,10 +46,18 @@ export interface StackView {
  */
 export function toStackViewPr(
   s: PullSnapshot,
-  { viewer, needsYou = () => 0, titleParser = defaultTitleParser, reviewBots = [] }: SidebarInput,
+  { viewer, needsYou = () => 0, needsYouSince = () => null, titleParser = defaultTitleParser, reviewBots = [] }: SidebarInput,
   place?: { parentKey: string | null, branchDepth: number },
 ): SidebarPr {
-  const ctx = { viewer, role: deriveRole(s, viewer), needsYou: needsYou(s.pr.key), titleParser, reviewBots, namesWaiting: true }
+  const ctx = {
+    viewer,
+    role: deriveRole(s, viewer),
+    needsYou: needsYou(s.pr.key),
+    needsYouSince: needsYouSince(s.pr.key),
+    titleParser,
+    reviewBots,
+    namesWaiting: true,
+  }
   return toSidebarPr(s, ctx, place)
 }
 

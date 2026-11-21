@@ -59,7 +59,7 @@ Add a repo with **File > Add Repo…** (`Cmd/Ctrl+N`). Only PRs you're involved 
 | `g m` | Go to the PR's main thread |
 | `g p` | Open the thread in PR view |
 | `g c` / `g f` / `g s` | Show the PR's conversation, its changed files, or its stack |
-| `f a` / `f m` / `f r` | Show all threads or runs, those on your PRs, or those on PRs you're reviewing |
+| `f a` / `f m` / `f r` | Show all threads, runs or Dashboard items, those on your PRs, or those on PRs you're reviewing |
 | `r` | Reply |
 | `e` | Resolve or unresolve |
 | `d` | Mark done locally, or undo it |

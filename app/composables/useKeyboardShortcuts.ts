@@ -9,7 +9,7 @@ import { SHORTCUTS, type ShortcutId } from '~/shortcuts'
 export function useShortcutActions(): Record<ShortcutId, () => void> {
   const {
     selectedThread, currentPr, currentStack, threads, setResolved, markDone, clearOverride, select, openThread, goBack, goForward, reload, prTab, selection,
-    replyPlacement, setReplyPlacement, splitPreview, setSplitPreview, sidebarHidden, setSidebarHidden, filterableFolder, setFolderFilter,
+    replyPlacement, setReplyPlacement, splitPreview, setSplitPreview, sidebarHidden, setSidebarHidden, filterableFolder, setFolderFilter, setDashboardFilter,
     uiZoom, setUiZoom, contentTextSize, setContentTextSize,
   } = useWorkspace()
   const navigation = useThreadNavigation()
@@ -41,7 +41,8 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
   }
 
   const filterBy = (filter: RoleFilter) => {
-    if (filterableFolder.value) void setFolderFilter(filterableFolder.value, filter)
+    if (selection.value.kind === 'dashboard') void setDashboardFilter(filter)
+    else if (filterableFolder.value) void setFolderFilter(filterableFolder.value, filter)
   }
 
   return {

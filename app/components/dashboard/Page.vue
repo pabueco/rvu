@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { TURN_LABELS, type Turn } from '@core/domain/stackTurn'
 import { collapseKeys } from '@core/views/collapseKeys'
-import { groupByTurn } from '@core/views/dashboard'
+import { DASHBOARD_SORTS, dashboardRoleCounts, filterDashboard, groupByTurn, type DashboardSort } from '@core/views/dashboard'
 import type { StackView } from '@core/views/stacks'
+import { ROW_COLUMNS, WIDE_ONLY } from '~/rowColumns'
 
 // The Dashboard: every open stack and PR the viewer has a part in, of one repo or all
 // of them, grouped by whose move it is. Stacks start collapsed, and open to the same
 // list as the Stack tab.
-const { repos, dashboardRepo, setDashboardRepo } = useWorkspace()
+const { repos, dashboardRepo, setDashboardRepo, dashboardFilter, setDashboardFilter, dashboardSort, setDashboardSort } = useWorkspace()
 const { dashboardItems, openPr } = useStacks()
 const { isCollapsed, toggle, setCollapsed } = useCollapsed()
 
@@ -16,7 +17,19 @@ const ALL_REPOS = 'all'
 const repoItems = computed(() => [{ label: 'All repos', value: ALL_REPOS }, ...repos.value.map(repo => ({ label: repo, value: repo }))])
 const pickRepo = (value: string) => void setDashboardRepo(value === ALL_REPOS ? null : value)
 
-const groups = computed(() => groupByTurn(dashboardItems.value))
+const roleCounts = computed(() => dashboardRoleCounts(dashboardItems.value))
+const groups = computed(() => groupByTurn(filterDashboard(dashboardItems.value, dashboardFilter.value), dashboardSort.value))
+/** Sorted by waiting, the rows say how long each has waited, so the order can be read off them. */
+const time = computed(() => (dashboardSort.value === 'waiting' ? 'waiting' : 'updated'))
+
+const emptyMessage = computed(() => {
+  const where = dashboardRepo.value ? ' in this repo' : ''
+  switch (dashboardFilter.value) {
+    case 'mine': return `None of your PRs are open${where}.`
+    case 'reviewing': return `You aren’t reviewing anything open${where}.`
+    case 'all': return `Nothing open${where} has you in it.`
+  }
+})
 
 const stackKey = (stack: StackView) => collapseKeys.dashboardStack(stack.key)
 const isOpen = (stack: StackView) => !isCollapsed(stackKey(stack), true)
@@ -44,7 +57,17 @@ const toggleAll = () => setCollapsed(stacks.value.map(stackKey), allOpen.value)
         aria-label="Repo"
         @update:model-value="pickRepo($event as string)"
       />
+      <ThreadsRoleFilter class="ml-2" :model-value="dashboardFilter" :counts="roleCounts" keyed @update:model-value="setDashboardFilter" />
       <span class="flex-1" />
+      <USelect
+        :model-value="dashboardSort"
+        :items="DASHBOARD_SORTS"
+        size="xs"
+        variant="soft"
+        :ui="{ content: 'min-w-fit' }"
+        aria-label="Sort"
+        @update:model-value="setDashboardSort($event as DashboardSort)"
+      />
       <UButton
         v-if="stacks.length"
         size="xs"
@@ -57,8 +80,21 @@ const toggleAll = () => setCollapsed(stacks.value.map(stackKey), allOpen.value)
     </header>
 
     <p v-if="!groups.length" class="py-6 text-center text-sm text-muted">
-      {{ dashboardRepo ? 'Nothing open in this repo has you in it.' : 'Nothing open has you in it.' }}
+      {{ emptyMessage }}
     </p>
+
+    <!-- Stays in view while scrolling, above the rows' glyphs and rails. Sticking stops
+         short of the page's padding, so it's offset by that padding to reach the top edge. -->
+    <div v-else :class="[ROW_COLUMNS, 'sticky -top-4 z-30 h-8 border-b border-default bg-default text-xs text-muted']">
+      <span class="col-start-3">Stack or PR</span>
+      <span>Status</span>
+      <span :class="WIDE_ONLY">Progress</span>
+      <span>Signals</span>
+      <span>Author</span>
+      <span class="justify-end" :class="WIDE_ONLY">Size</span>
+      <span />
+      <span class="text-right">{{ time === 'waiting' ? 'Waiting' : 'Updated' }}</span>
+    </div>
 
     <div v-for="group in groups" :key="group.turn" class="pt-3">
       <ThreadsSectionHeader
@@ -82,12 +118,13 @@ const toggleAll = () => setCollapsed(stacks.value.map(stackKey), allOpen.value)
               :stack="item.stack"
               :open="isOpen(item.stack)"
               :show-repo="!dashboardRepo"
+              :time="time"
               @toggle="toggle(stackKey(item.stack), true)"
               @open="openPr"
             />
-            <StacksPrList v-if="isOpen(item.stack)" :members="item.stack.members" @open="openPr" />
+            <StacksPrList v-if="isOpen(item.stack)" :members="item.stack.members" :time="time" @open="openPr" />
           </div>
-          <PrRow v-else :item="item.pr" :show-repo="!dashboardRepo" @open="openPr(item.key)" />
+          <PrRow v-else :item="item.pr" :show-repo="!dashboardRepo" :time="time" @open="openPr(item.key)" />
         </template>
       </div>
     </div>

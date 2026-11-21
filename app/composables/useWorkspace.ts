@@ -19,12 +19,12 @@ import { nextDelayMs } from '@core/sync/schedule'
 import { DEFAULT_TITLE_FORMAT, titleParserFor } from '@core/domain/prTitle'
 import { findStackName, type SavedStackName } from '@core/domain/stackNames'
 import { buildSidebarRepo, openHeadRefs, stackMembership, type SidebarInput, type SidebarRepo } from '@core/views/sidebar'
-import { buildDashboardItems, type DashboardItem } from '@core/views/dashboard'
+import { buildDashboardItems, type DashboardItem, type DashboardSort } from '@core/views/dashboard'
 import { buildStackViews, type StackView } from '@core/views/stacks'
 import { groupByStackAndPr, type GroupNode, type StackRef } from '@core/views/threadGroups'
 import { move, startHistory, visit, type History } from '@core/views/history'
 import { defaultThreadForPr } from '@core/views/navigation'
-import { inboxView, needsYouByPr, prView, runView, waitingView, type ViewDefinition, type ViewGroup } from '@core/views/threadViews'
+import { inboxView, needsYouByPr, needsYouSinceByPr, prView, runView, waitingView, type ViewDefinition, type ViewGroup } from '@core/views/threadViews'
 import { parseBranchSummary } from '@adapters/git/branchSummary'
 import { localBranchesFromGtState } from '@adapters/graphite/state'
 import { clampSize, CONTENT_TEXT_SIZE, IMAGE_MAX_WIDTH, UI_ZOOM } from '~/displaySize'
@@ -125,6 +125,10 @@ const dashboardRepo = computed(() => {
   const repo = dashboardRepoSetting.value
   return repo && repos.value.includes(repo) ? repo : null
 })
+const DASHBOARD_FILTER_SETTING = 'dashboardFilter'
+const dashboardFilter = shallowRef<RoleFilter>('all')
+const DASHBOARD_SORT_SETTING = 'dashboardSort'
+const dashboardSort = shallowRef<DashboardSort>('waiting')
 
 const selection = shallowRef<Selection>({ kind: 'folder', id: 'inbox' })
 const selectedThreadKey = ref<string | null>(null)
@@ -375,6 +379,8 @@ async function start() {
     folderViews.value = { ...DEFAULT_FOLDER_VIEWS, ...await store.getSetting<Partial<Record<FolderId, FolderView>>>(FOLDER_VIEWS_SETTING) }
     folderFilters.value = { ...DEFAULT_FOLDER_FILTERS, ...await store.getSetting<Partial<Record<FilterableFolder, RoleFilter>>>(FOLDER_FILTERS_SETTING) }
     dashboardRepoSetting.value = await store.getSetting<string>(DASHBOARD_REPO_SETTING) ?? null
+    dashboardFilter.value = await store.getSetting<RoleFilter>(DASHBOARD_FILTER_SETTING) ?? 'all'
+    dashboardSort.value = await store.getSetting<DashboardSort>(DASHBOARD_SORT_SETTING) ?? 'waiting'
     ignoredLogins.value = await store.getSetting<string[]>(POLICY_SETTING) ?? []
     countedBots.value = await store.getSetting<string[]>(COUNTED_BOTS_SETTING) ?? []
     reviewBots.value = await store.getSetting<string[]>(REVIEW_BOTS_SETTING) ?? []
@@ -479,6 +485,7 @@ const threads = computed<ThreadView[]>(() => {
 })
 
 const needsYouCounts = computed(() => needsYouByPr(threads.value))
+const needsYouSince = computed(() => needsYouSinceByPr(threads.value))
 
 const titleParser = computed(() => titleParserFor(titleFormat.value))
 
@@ -493,11 +500,13 @@ const repoInputs = computed<SidebarInput[]>(() => {
     else byRepo.set(s.pr.repo, [s])
   }
   const counts = needsYouCounts.value
+  const since = needsYouSince.value
   return repos.value.map(repo => ({
     repo,
     snapshots: byRepo.get(repo) ?? [],
     viewer: me,
     needsYou: key => counts.get(key) ?? 0,
+    needsYouSince: key => since.get(key) ?? null,
     localBranches: localBranches.value[repo],
     titleParser: titleParser.value,
     reviewBots: reviewBots.value,
@@ -964,6 +973,16 @@ async function setDashboardRepo(repo: string | null) {
   await store.setSetting(DASHBOARD_REPO_SETTING, repo)
 }
 
+async function setDashboardFilter(filter: RoleFilter) {
+  dashboardFilter.value = filter
+  await store.setSetting(DASHBOARD_FILTER_SETTING, filter)
+}
+
+async function setDashboardSort(sort: DashboardSort) {
+  dashboardSort.value = sort
+  await store.setSetting(DASHBOARD_SORT_SETTING, sort)
+}
+
 async function setFolderView(folder: FolderId, view: FolderView) {
   folderViews.value = { ...folderViews.value, [folder]: view }
   await store.setSetting(FOLDER_VIEWS_SETTING, folderViews.value)
@@ -1068,6 +1087,10 @@ export function useWorkspace() {
     setFolderFilter,
     dashboardRepo,
     setDashboardRepo,
+    dashboardFilter,
+    setDashboardFilter,
+    dashboardSort,
+    setDashboardSort,
     filterableFolder,
     currentRoleCounts,
     roleOf,

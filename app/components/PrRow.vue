@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { shortAgo } from '@core/domain/preview'
 import { describeReviewers, type Reviewer } from '@core/domain/reviewers'
+import { isLongWait, prWaitingSince } from '@core/views/dashboard'
 import type { StackPr } from '@core/views/stacks'
 import { PROGRESS_LABEL_CLASSES } from '~/progressStyles'
 import { LANE, ROW_COLUMNS, WIDE_ONLY } from '~/rowColumns'
@@ -16,6 +17,8 @@ const props = defineProps<{
   current?: boolean
   /** Out of focus, as while a turn chip covering other PRs is hovered. */
   dimmed?: boolean
+  /** Whether its time says when it last changed, or how long it has waited where it stands. */
+  time?: 'updated' | 'waiting'
 }>()
 const emit = defineEmits<{ open: [] }>()
 const { viewer, prLoad } = useWorkspace()
@@ -40,7 +43,9 @@ const VERDICT_DOTS: Partial<Record<Reviewer['state'], string>> = {
   changes_requested: 'bg-caution',
 }
 
-const updated = computed(() => shortAgo(props.item.pr.updatedAt, now.value))
+const since = computed(() => (props.time === 'waiting' ? prWaitingSince(props.item) : props.item.pr.updatedAt))
+/** A draft waits on nobody but its author. */
+const longWait = computed(() => props.time === 'waiting' && props.item.turn !== 'draft' && isLongWait(since.value, now.value))
 </script>
 
 <template>
@@ -109,16 +114,16 @@ const updated = computed(() => shortAgo(props.item.pr.updatedAt, now.value))
       </AppTooltip>
     </span>
 
+    <span class="flex items-center text-xs">
+      <USkeleton v-if="pending && !item.pr.signals" class="h-3 w-10" />
+      <SidebarPrSignals v-else :item="item" checks-popover />
+    </span>
+
     <span class="flex min-w-0 items-center gap-1.5">
       <DetailMessageAvatar :actor="item.pr.author" small />
       <span class="truncate" :class="byViewer ? 'font-medium text-highlighted' : 'text-default'">
         {{ byViewer ? 'You' : item.pr.author?.login ?? 'ghost' }}
       </span>
-    </span>
-
-    <span class="flex items-center text-xs">
-      <USkeleton v-if="pending && !item.pr.signals" class="h-3 w-10" />
-      <SidebarPrSignals v-else :item="item" checks-popover />
     </span>
 
     <span class="justify-end text-xs" :class="WIDE_ONLY">
@@ -130,6 +135,6 @@ const updated = computed(() => shortAgo(props.item.pr.updatedAt, now.value))
       <SidebarCountBadge v-if="item.needsYou" :count="item.needsYou" />
     </span>
 
-    <span class="text-right text-xs text-muted tabular-nums">{{ updated }}</span>
+    <span class="text-right text-xs tabular-nums" :class="longWait ? 'text-caution' : 'text-muted'">{{ shortAgo(since, now) }}</span>
   </div>
 </template>

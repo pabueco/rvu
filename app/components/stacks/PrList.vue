@@ -11,6 +11,8 @@ const props = defineProps<{
   currentPrKey?: string | null
   /** Dims the PRs in other turns. */
   highlight?: Turn | null
+  /** What the rows' time says, see `PrRow`. */
+  time?: 'updated' | 'waiting'
 }>()
 const emit = defineEmits<{ open: [prKey: string] }>()
 
@@ -62,6 +64,7 @@ const paths = computed(() => {
           :item="member"
           :current="member.pr.key === currentPrKey"
           :dimmed="Boolean(highlight && member.turn !== highlight)"
+          :time="time"
           @open="emit('open', member.pr.key)"
         />
       </li>

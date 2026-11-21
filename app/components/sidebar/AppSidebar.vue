@@ -18,7 +18,7 @@ const isCurrent = (id: string) => selection.value.kind === 'folder' && selection
 
 /** Stacks and PRs in every repo where it's the viewer's move. */
 const yourMoves = computed(() =>
-  groupByTurn([...dashboardItems.value.values()].flat()).find(g => g.turn === 'yours')?.items.length ?? 0)
+  groupByTurn([...dashboardItems.value.values()].flat(), 'activity').find(g => g.turn === 'yours')?.items.length ?? 0)
 </script>
 
 <template>

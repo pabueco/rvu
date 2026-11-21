@@ -218,6 +218,31 @@ describe('who a PR waits for', () => {
   })
 })
 
+describe('since when a PR has stood where it is', () => {
+  it('goes by when the reviewer was asked', () => {
+    expect(reviewing({ requests: [user('me')], requestedAt: { me: 't3' } })?.since).toBe('t3')
+    expect(mine({ requests: [user('lucy'), user('ben')], requestedAt: { lucy: 't4', ben: 't2' } })?.since).toBe('t2')
+  })
+
+  it('goes by the verdict that brought it there', () => {
+    expect(mine({ events: [review('lucy', 'APPROVED', 't1'), review('ben', 'APPROVED', 't5')] })?.since).toBe('t5')
+    expect(mine({ events: [review('lucy', 'CHANGES_REQUESTED', 't2')] })?.since).toBe('t2')
+    expect(reviewing({ events: [review('me', 'CHANGES_REQUESTED', 't3')] })?.since).toBe('t3')
+  })
+
+  it('goes by the push that wants another look', () => {
+    expect(reviewing({ events: [review('me', 'CHANGES_REQUESTED', 't3'), push('t6')] })?.since).toBe('t6')
+  })
+
+  it('goes by the longest-waiting thread when replies are the viewer\'s move', () => {
+    expect(mine({ requests: [user('ben')] }, { needsYou: 2, needsYouSince: 't1' })?.since).toBe('t1')
+  })
+
+  it('says nothing for a draft', () => {
+    expect(mine({ isDraft: true })?.since).toBeNull()
+  })
+})
+
 describe('prProgress before a PR is loaded', () => {
   it('only says what’s certain', () => {
     expect(reviewing({ loaded: false, signals: null, requests: [user('me')] })?.label).toBe('Your review')

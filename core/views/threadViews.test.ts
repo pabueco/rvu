@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { emptyLocalState, deriveThreadViews, MARKED_UNREAD, messageToOpenAt, type LocalState } from '../domain/threadView'
+import { emptyLocalState, deriveThreadViews, MARKED_UNREAD, messageToOpenAt, type LocalState, type ThreadView } from '../domain/threadView'
 import { previewOf, shortAgo } from '../domain/preview'
 import type { ConvEvent, PullRequest, PullSnapshot, ThreadRecord, Viewer } from '../domain/types'
-import { inboxView, needsYouByPr, prView, runView, waitingView } from './threadViews'
+import { inboxView, needsYouByPr, needsYouSinceByPr, prView, runView, waitingView } from './threadViews'
 
 const viewer: Viewer = { login: 'me', teams: [] }
 
@@ -306,6 +306,18 @@ describe('views', () => {
 
   it('counts needs-you per PR', () => {
     expect(Object.fromEntries(needsYouByPr(views))).toEqual({ 'o/r#1': 2 })
+  })
+
+  it('says since when each PR\'s longest-waiting needs-you thread waits', () => {
+    const waiting = (prKey: string, state: ThreadView['state'], awaitingSince: string | null) =>
+      ({ pr: { key: prKey }, state, awaitingSince }) as ThreadView
+    const since = needsYouSinceByPr([
+      waiting('o/r#1', 'needs_you', 't3'),
+      waiting('o/r#1', 'needs_you', 't1'),
+      waiting('o/r#1', 'waiting', 't0'),
+      waiting('o/r#2', 'needs_you', null),
+    ])
+    expect(Object.fromEntries(since)).toEqual({ 'o/r#1': 't1' })
   })
 
   it('stays fast at the size of a real repo', () => {

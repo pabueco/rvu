@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { shortAgo } from '@core/domain/preview'
 import { turnHeadline } from '@core/domain/stackTurn'
+import { isLongWait, stackWaitingSince } from '@core/views/dashboard'
 import type { StackView } from '@core/views/stacks'
 import { PROGRESS_LABEL_CLASSES, STACK_ICON_CLASSES } from '~/progressStyles'
 import { ROW_COLUMNS, WIDE_ONLY } from '~/rowColumns'
@@ -12,6 +13,8 @@ const props = defineProps<{
   open: boolean
   /** When stacks of several repos are listed together. */
   showRepo?: boolean
+  /** Whether its time says when it last changed, or how long it has waited where it stands. */
+  time?: 'updated' | 'waiting'
 }>()
 defineEmits<{ toggle: [], open: [prKey: string] }>()
 const { viewer } = useWorkspace()
@@ -26,7 +29,10 @@ const about = computed(() => [
 const authors = computed(() => props.stack.authors
   .map(a => (a.login.toLowerCase() === viewer.value?.login.toLowerCase() ? 'You' : a.login))
   .join(', '))
-const updated = computed(() => (props.stack.updatedAt ? shortAgo(props.stack.updatedAt, now.value) : ''))
+const since = computed(() => (props.time === 'waiting' ? stackWaitingSince(props.stack) : props.stack.updatedAt))
+const ago = computed(() => (since.value ? shortAgo(since.value, now.value) : ''))
+/** A draft waits on nobody but its author. */
+const longWait = computed(() => props.time === 'waiting' && lead.value?.turn !== 'draft' && Boolean(since.value) && isLongWait(since.value, now.value))
 </script>
 
 <template>
@@ -66,16 +72,6 @@ const updated = computed(() => (props.stack.updatedAt ? shortAgo(props.stack.upd
       <StacksStrip :stack="stack" @open="$emit('open', $event)" />
     </span>
 
-    <!-- One author is named, as on a PR's row. Several are only faces, named on hover. -->
-    <AppTooltip :text="authors">
-      <span class="flex min-w-0 items-center gap-1.5">
-        <span class="flex shrink-0 -space-x-1">
-          <DetailMessageAvatar v-for="author in stack.authors.slice(0, 4)" :key="author.login" :actor="author" small />
-        </span>
-        <span v-if="stack.authors.length === 1" class="truncate">{{ authors }}</span>
-      </span>
-    </AppTooltip>
-
     <span class="flex items-center gap-2.5 text-xs tabular-nums">
       <AppTooltip v-if="stack.openThreads" :text="`${stack.openThreads} threads unresolved`">
         <span class="inline-flex items-center gap-0.5 text-muted">
@@ -97,6 +93,16 @@ const updated = computed(() => (props.stack.updatedAt ? shortAgo(props.stack.upd
       </AppTooltip>
     </span>
 
+    <!-- One author is named, as on a PR's row. Several are only faces, named on hover. -->
+    <AppTooltip :text="authors">
+      <span class="flex min-w-0 items-center gap-1.5">
+        <span class="flex shrink-0 -space-x-1">
+          <DetailMessageAvatar v-for="author in stack.authors.slice(0, 4)" :key="author.login" :actor="author" small />
+        </span>
+        <span v-if="stack.authors.length === 1" class="truncate">{{ authors }}</span>
+      </span>
+    </AppTooltip>
+
     <span class="justify-end text-xs" :class="WIDE_ONLY">
       <PrStats :stats="stack.stats" hide-files />
     </span>
@@ -105,6 +111,6 @@ const updated = computed(() => (props.stack.updatedAt ? shortAgo(props.stack.upd
       <SidebarCountBadge v-if="stack.needsYou" :count="stack.needsYou" />
     </span>
 
-    <span class="text-right text-xs text-muted tabular-nums">{{ updated }}</span>
+    <span class="text-right text-xs tabular-nums" :class="longWait ? 'text-caution' : 'text-muted'">{{ ago }}</span>
   </div>
 </template>

@@ -62,6 +62,8 @@ export interface SidebarInput {
   viewer: Viewer
   /** Needs you count per PR. */
   needsYou?: (prKey: string) => number
+  /** When a PR's longest-waiting needs-you thread started waiting. */
+  needsYouSince?: (prKey: string) => string | null
   /** From `gt`, when it's available. */
   localBranches?: LocalBranch[]
   titleParser?: TitleParser
@@ -93,6 +95,7 @@ export interface SidebarPrContext {
   viewer: Viewer
   role: PrRole
   needsYou: number
+  needsYouSince?: string | null
   titleParser: TitleParser
   reviewBots: string[]
   namesWaiting?: boolean
@@ -101,7 +104,7 @@ export interface SidebarPrContext {
 /** A PR as lists of PRs show it. `parentKey` and `branchDepth` place it in its stack. */
 export function toSidebarPr(
   s: PullSnapshot,
-  { viewer, role, needsYou, titleParser, reviewBots, namesWaiting }: SidebarPrContext,
+  { viewer, role, needsYou, needsYouSince, titleParser, reviewBots, namesWaiting }: SidebarPrContext,
   place: { parentKey: string | null, branchDepth: number } = { parentKey: null, branchDepth: 0 },
 ): SidebarPr {
   return {
@@ -109,7 +112,7 @@ export function toSidebarPr(
     title: titleParser(s.pr.title),
     role,
     needsYou,
-    progress: prProgress(s, { viewer, role, needsYou, reviewBots, namesWaiting }),
+    progress: prProgress(s, { viewer, role, needsYou, needsYouSince, reviewBots, namesWaiting }),
     conflicts: role === 'mine' && s.pr.signals?.mergeable === 'conflicting',
     threads: threadProgress(s),
     loaded: s.detailUpdatedAt !== null,

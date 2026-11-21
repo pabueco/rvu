@@ -45,9 +45,9 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'goConversation', keys: ['G', 'C'], label: 'Show the PR’s conversation', group: 'Navigate' },
   { id: 'goFiles', keys: ['G', 'F'], label: 'Show the PR’s changed files', group: 'Navigate' },
   { id: 'goStack', keys: ['G', 'S'], label: 'Show the PR’s stack', group: 'Navigate' },
-  { id: 'filterAll', keys: ['F', 'A'], label: 'Show all threads', group: 'Navigate' },
-  { id: 'filterMine', keys: ['F', 'M'], label: 'Show threads on my PRs', group: 'Navigate' },
-  { id: 'filterReviewing', keys: ['F', 'R'], label: 'Show threads on PRs I’m reviewing', group: 'Navigate' },
+  { id: 'filterAll', keys: ['F', 'A'], label: 'Show everything', group: 'Navigate' },
+  { id: 'filterMine', keys: ['F', 'M'], label: 'Show only my PRs', group: 'Navigate' },
+  { id: 'filterReviewing', keys: ['F', 'R'], label: 'Show only PRs I’m reviewing', group: 'Navigate' },
 
   { id: 'reply', keys: ['R', 'R'], label: 'Reply', group: 'Thread' },
   { id: 'reviewComment', keys: ['R', 'C'], label: 'Review the PR with a comment', group: 'Thread' },
