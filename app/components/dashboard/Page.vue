@@ -69,7 +69,9 @@ const toggleAll = () => setCollapsed(stacks.value.map(stackKey), allOpen.value)
       />
       <div v-if="!groupCollapsed(group.turn)">
         <template v-for="item in group.items" :key="item.key">
-          <template v-if="item.kind === 'stack'">
+          <!-- An open stack and its PRs sit in one ring, so it's clear where the stack ends.
+               A ring takes no room, so the rows inside keep the columns of those outside. -->
+          <div v-if="item.kind === 'stack'" :class="{ 'my-2 rounded-lg ring ring-default': isOpen(item.stack) }">
             <DashboardStackRow
               :stack="item.stack"
               :open="isOpen(item.stack)"
@@ -77,10 +79,9 @@ const toggleAll = () => setCollapsed(stacks.value.map(stackKey), allOpen.value)
               @toggle="toggle(stackKey(item.stack), true)"
               @open="openPr"
             />
-            <!-- Indented so the rail's glyphs sit right under the stack's own. -->
-            <StacksPrList v-if="isOpen(item.stack)" :members="item.stack.members" class="mb-3 ms-[31px] mt-1" @open="openPr" />
-          </template>
-          <DashboardPrRow v-else :item="item.pr" :show-repo="!dashboardRepo" @open="openPr(item.key)" />
+            <StacksPrList v-if="isOpen(item.stack)" :members="item.stack.members" @open="openPr" />
+          </div>
+          <PrRow v-else :item="item.pr" :show-repo="!dashboardRepo" @open="openPr(item.key)" />
         </template>
       </div>
     </div>

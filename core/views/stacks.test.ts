@@ -79,6 +79,13 @@ describe('buildStackViews', () => {
     expect(stack).toMatchObject({ failing: 2, conflicts: 1, updatedAt: '2' })
   })
 
+  it('adds up the changes of the PRs whose size is known', () => {
+    const sized = (additions: number, deletions: number) => ({ stats: { additions, deletions, changedFiles: 1 } })
+    expect(only([snap(1, 'a', 'main', sized(10, 2)), snap(2, 'b', 'a', sized(5, 1)), snap(3, 'c', 'b')]).stats)
+      .toEqual({ additions: 15, deletions: 3, changedFiles: 2 })
+    expect(only([snap(1, 'a', 'main'), snap(2, 'b', 'a')]).stats).toBeNull()
+  })
+
   it('isn\'t the viewer\'s when they have no part in any of its PRs', () => {
     expect(only([snap(1, 'a', 'main'), snap(2, 'b', 'a')]).involved).toBe(false)
   })

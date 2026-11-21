@@ -2,11 +2,11 @@
 import { shortAgo } from '@core/domain/preview'
 import { turnHeadline } from '@core/domain/stackTurn'
 import type { StackView } from '@core/views/stacks'
-import { DASHBOARD_ROW } from '~/dashboardStyles'
-import { PROGRESS_LABEL_CLASSES } from '~/progressStyles'
+import { PROGRESS_LABEL_CLASSES, STACK_ICON_CLASSES } from '~/progressStyles'
+import { ROW_COLUMNS } from '~/rowColumns'
 
-// A stack on the Dashboard, as one row: what it is and its most relevant turn, then
-// its strip and the facts, each in a column of its own so they line up.
+// A stack on the Dashboard, on the PR rows' columns: what it is, its most relevant turn
+// as its status, its strip where a PR has its reviewers, then its PRs' facts added up.
 const props = defineProps<{
   stack: StackView
   open: boolean
@@ -30,7 +30,7 @@ const updated = computed(() => (props.stack.updatedAt ? shortAgo(props.stack.upd
 </script>
 
 <template>
-  <div :class="[DASHBOARD_ROW, 'cursor-default hover:bg-elevated/50']" @click="$emit('toggle')">
+  <div :class="[ROW_COLUMNS, 'h-13 cursor-default rounded-md text-[13px] hover:bg-elevated/50']" @click="$emit('toggle')">
     <button
       type="button"
       class="flex size-4 items-center justify-center rounded text-dimmed"
@@ -40,21 +40,22 @@ const updated = computed(() => (props.stack.updatedAt ? shortAgo(props.stack.upd
     >
       <UIcon name="i-lucide-chevron-right" class="size-3.5 transition-transform" :class="{ 'rotate-90': open }" />
     </button>
-    <SidebarPrGlyph :tone="stack.tone" />
+    <UIcon name="i-lucide-layers" class="size-3.5" :class="stack.tone ? STACK_ICON_CLASSES[stack.tone] : 'text-muted'" />
 
-    <span class="min-w-0 space-y-0.5">
-      <span class="flex min-w-0 items-baseline gap-2">
-        <AppTooltip :text="stack.title">
-          <span class="truncate font-medium text-highlighted">{{ stack.title }}</span>
-        </AppTooltip>
-        <span class="truncate text-xs text-muted">{{ about }}</span>
-      </span>
+    <span class="min-w-0">
+      <AppTooltip :text="stack.title">
+        <span class="block truncate font-medium leading-[18px] text-highlighted">{{ stack.title }}</span>
+      </AppTooltip>
+      <span class="block truncate text-xs text-muted">{{ about }}</span>
+    </span>
+
+    <span class="min-w-0">
       <span
         v-if="lead"
         class="block truncate"
         :class="stack.tone ? PROGRESS_LABEL_CLASSES[stack.tone] ?? 'text-muted' : 'text-muted'"
       >{{ turnHeadline(lead) }}</span>
-      <USkeleton v-else class="h-3 w-40" />
+      <USkeleton v-else class="h-3 w-32" />
     </span>
 
     <span class="overflow-hidden">
@@ -62,24 +63,37 @@ const updated = computed(() => (props.stack.updatedAt ? shortAgo(props.stack.upd
     </span>
 
     <AppTooltip :text="authors">
-      <span class="flex -space-x-1">
-        <DetailMessageAvatar v-for="author in stack.authors.slice(0, 3)" :key="author.login" :actor="author" small />
+      <span class="flex min-w-0 items-center gap-1.5">
+        <span class="flex shrink-0 -space-x-1">
+          <DetailMessageAvatar v-for="author in stack.authors.slice(0, 3)" :key="author.login" :actor="author" small />
+        </span>
+        <span class="truncate">{{ authors }}</span>
       </span>
     </AppTooltip>
 
-    <span class="flex items-center gap-2.5 text-xs text-error tabular-nums">
+    <span class="flex items-center gap-2.5 text-xs tabular-nums">
+      <AppTooltip v-if="stack.openThreads" :text="`${stack.openThreads} threads unresolved`">
+        <span class="inline-flex items-center gap-0.5 text-muted">
+          <UIcon name="i-lucide-message-square" class="size-3" aria-hidden="true" />
+          {{ stack.openThreads }}<span class="sr-only"> unresolved</span>
+        </span>
+      </AppTooltip>
       <AppTooltip v-if="stack.conflicts" :text="`${stack.conflicts} with conflicts`">
-        <span class="inline-flex items-center">
+        <span class="inline-flex items-center text-error">
           <UIcon name="i-lucide-git-merge-conflict" class="size-3" aria-hidden="true" />
           <span class="sr-only">{{ stack.conflicts }} with conflicts</span>
         </span>
       </AppTooltip>
       <AppTooltip v-if="stack.failing" :text="`${stack.failing} with failing checks`">
-        <span class="inline-flex items-center gap-0.5">
+        <span class="inline-flex items-center gap-0.5 text-error">
           <UIcon name="i-lucide-circle-x" class="size-3" aria-hidden="true" />
           {{ stack.failing }}<span class="sr-only"> with failing checks</span>
         </span>
       </AppTooltip>
+    </span>
+
+    <span class="flex justify-end text-xs">
+      <PrStats :stats="stack.stats" hide-files />
     </span>
 
     <span class="flex justify-center">

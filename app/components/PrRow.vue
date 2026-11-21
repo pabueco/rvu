@@ -1,0 +1,135 @@
+<script setup lang="ts">
+import { shortAgo } from '@core/domain/preview'
+import { describeReviewers, type Reviewer } from '@core/domain/reviewers'
+import type { StackPr } from '@core/views/stacks'
+import { PROGRESS_LABEL_CLASSES } from '~/progressStyles'
+import { LANE, ROW_COLUMNS } from '~/rowColumns'
+
+// A PR as one row on the Dashboard and the Stack tab, on a stack row's columns, whether
+// it's in a stack or on its own. A side branch's glyph and title move right a lane per
+// level, so a stack's rail can draw it.
+const props = defineProps<{
+  item: StackPr
+  /** When PRs of several repos are listed together. */
+  showRepo?: boolean
+  /** The PR on screen. */
+  current?: boolean
+  /** Out of focus, as while a turn chip covering other PRs is hovered. */
+  dimmed?: boolean
+}>()
+const emit = defineEmits<{ open: [] }>()
+const { viewer, prLoad } = useWorkspace()
+const copy = useCopy()
+const now = useNow()
+
+const indent = computed(() => `${props.item.branchDepth * LANE}px`)
+const pending = computed(() => prLoad.value[props.item.pr.key] === 'loading')
+/** Placeholders while a PR whose status isn't known yet loads. */
+const unknown = computed(() => pending.value && !props.item.loaded && !props.item.progress)
+
+/** What the PR is about, after its number: "#12 · feat · app". */
+const kind = computed(() => [props.item.title.type, props.item.title.scope].filter(Boolean).join(' · '))
+
+const isViewer = (login: string | undefined) => login?.toLowerCase() === viewer.value?.login.toLowerCase()
+const byViewer = computed(() => isViewer(props.item.pr.author?.login))
+
+/** People get their picture, teams the team icon. */
+const reviewerActor = (r: Reviewer) => ({ login: r.name, kind: r.kind === 'bot' ? 'bot' as const : 'user' as const })
+const VERDICT_DOTS: Partial<Record<Reviewer['state'], string>> = {
+  approved: 'bg-success',
+  changes_requested: 'bg-caution',
+}
+
+const updated = computed(() => shortAgo(props.item.pr.updatedAt, now.value))
+</script>
+
+<template>
+  <div
+    :class="[
+      ROW_COLUMNS,
+      'h-13 cursor-default rounded-md text-[13px] transition-opacity',
+      current ? 'list-item-selected' : 'hover:bg-elevated/50',
+      { 'opacity-30': dimmed },
+    ]"
+    @click="emit('open')"
+  >
+    <span />
+    <span class="relative z-20 flex" :style="{ marginLeft: indent }">
+      <USkeleton v-if="unknown" class="size-3.5 rounded-full" />
+      <SidebarPrGlyph v-else :tone="item.progress?.tone ?? null" />
+    </span>
+
+    <span class="min-w-0" :style="{ paddingLeft: indent }">
+      <AppTooltip :text="item.pr.title">
+        <button
+          type="button"
+          class="block w-full truncate text-left font-medium leading-[18px]"
+          :class="[item.pr.isDraft ? 'text-muted' : 'text-highlighted', { 'first-letter:uppercase': item.title.type }]"
+          :aria-current="current ? 'page' : undefined"
+          @click.stop="emit('open')"
+        >
+          {{ item.title.description }}
+        </button>
+      </AppTooltip>
+      <span class="flex min-w-0 items-center gap-1 text-xs text-muted">
+        <span v-if="showRepo" class="shrink-0">{{ item.pr.repo }} ·</span>
+        <AppTooltip text="Copy link to PR">
+          <button type="button" class="tabular-nums hover:text-default" @click.stop="copy(item.pr.url, 'link to PR')">
+            #{{ item.pr.number }}
+          </button>
+        </AppTooltip>
+        <span v-if="kind" class="truncate">· {{ kind }}</span>
+      </span>
+    </span>
+
+    <span class="min-w-0">
+      <USkeleton v-if="unknown" class="h-3 w-32" />
+      <AppTooltip v-else :text="item.progress?.label">
+        <span
+          class="block truncate"
+          :class="item.progress ? PROGRESS_LABEL_CLASSES[item.progress.tone] ?? 'text-muted' : 'text-dimmed'"
+        >{{ item.progress?.label ?? '—' }}</span>
+      </AppTooltip>
+    </span>
+
+    <span class="flex min-w-0 items-center">
+      <USkeleton v-if="pending && !item.loaded" class="h-3 w-12" />
+      <AppTooltip v-else-if="item.progress?.people.length" :text="describeReviewers(item.progress.people)">
+        <span class="flex -space-x-1">
+          <span v-for="r in item.progress.people.slice(0, 4)" :key="r.name" class="relative">
+            <UIcon v-if="r.kind === 'team'" name="i-lucide-users" class="size-[18px] text-muted" />
+            <DetailMessageAvatar v-else :actor="reviewerActor(r)" small />
+            <span
+              v-if="VERDICT_DOTS[r.state]"
+              class="absolute -bottom-0.5 -right-0.5 size-2 rounded-full ring-2 ring-(--ui-bg)"
+              :class="VERDICT_DOTS[r.state]"
+            />
+          </span>
+        </span>
+      </AppTooltip>
+    </span>
+
+    <span class="flex min-w-0 items-center gap-1.5">
+      <DetailMessageAvatar :actor="item.pr.author" small />
+      <span class="truncate" :class="byViewer ? 'font-medium text-highlighted' : 'text-default'">
+        {{ byViewer ? 'You' : item.pr.author?.login ?? 'ghost' }}
+      </span>
+    </span>
+
+    <span class="flex items-center text-xs">
+      <USkeleton v-if="pending && !item.pr.signals" class="h-3 w-10" />
+      <SidebarPrSignals v-else :item="item" checks-popover />
+    </span>
+
+    <span class="flex justify-end text-xs">
+      <USkeleton v-if="pending && !item.pr.stats" class="h-3 w-14" />
+      <PrStats v-else :stats="item.pr.stats" hide-files />
+    </span>
+
+    <span class="flex justify-center">
+      <SidebarCountBadge v-if="item.needsYou" :count="item.needsYou" />
+    </span>
+
+    <span class="text-right text-xs text-muted tabular-nums">{{ updated }}</span>
+  </div>
+</template>

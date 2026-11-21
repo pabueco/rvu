@@ -3,7 +3,7 @@ import { defaultTitleParser } from '../domain/prTitle'
 import { deriveRole } from '../domain/roles'
 import { leadingTone, memberTurns, turnBuckets, type Turn, type TurnBucket } from '../domain/stackTurn'
 import { detectStacks, stackTitle } from '../domain/stacks'
-import type { Actor, PullSnapshot, Viewer } from '../domain/types'
+import type { Actor, DiffStats, PullSnapshot, Viewer } from '../domain/types'
 import { stackScopes, toSidebarPr, type SidebarInput, type SidebarPr } from './sidebar'
 
 export interface StackPr extends SidebarPr {
@@ -33,6 +33,10 @@ export interface StackView {
   failing: number
   /** The viewer's PRs with conflicts. */
   conflicts: number
+  /** Unresolved threads, across its PRs. */
+  openThreads: number
+  /** Its PRs' changes added up, or null while none of them is known. */
+  stats: DiffStats | null
   updatedAt: string
 }
 
@@ -74,9 +78,21 @@ export function buildStackViews(input: SidebarInput): StackView[] {
       needsYou: members.reduce((n, m) => n + m.needsYou, 0),
       failing: members.filter(m => m.pr.signals?.checks?.state === 'failure').length,
       conflicts: members.filter(m => m.conflicts).length,
+      openThreads: members.reduce((n, m) => n + (m.threads ? m.threads.total - m.threads.resolved : 0), 0),
+      stats: totalStats(members),
       updatedAt: members.reduce((latest, m) => (m.pr.updatedAt > latest ? m.pr.updatedAt : latest), ''),
     }
   })
+}
+
+function totalStats(members: StackPr[]): DiffStats | null {
+  const known = members.flatMap(m => (m.pr.stats ? [m.pr.stats] : []))
+  if (!known.length) return null
+  return known.reduce((sum, s) => ({
+    additions: sum.additions + s.additions,
+    deletions: sum.deletions + s.deletions,
+    changedFiles: sum.changedFiles + s.changedFiles,
+  }))
 }
 
 function authorsOf(members: StackPr[], viewer: Viewer): Actor[] {

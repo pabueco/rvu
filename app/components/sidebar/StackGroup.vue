@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import type { ProgressTone } from '@core/domain/prProgress'
 import type { PrRole } from '@core/domain/roles'
 import { collapseKeys } from '@core/views/collapseKeys'
 import type { SidebarItem } from '@core/views/sidebar'
+import { STACK_ICON_CLASSES } from '~/progressStyles'
 
 const props = defineProps<{
   stack: Extract<SidebarItem, { kind: 'stack' }>
@@ -21,17 +21,7 @@ watch(() => selection.value.kind === 'pr' ? selection.value.prKey : null, (prKey
   if (prKey && props.stack.members.some(member => member.pr.key === prKey)) expand(key.value)
 })
 
-// Colored like its least-advanced PR's glyph, so a stack says how far along it is
-// even with its PRs out of sight.
-const ICON_COLORS: Record<ProgressTone, string> = {
-  action: 'text-warning',
-  ready: 'text-success',
-  done: 'text-success',
-  blocked: 'text-caution',
-  draft: 'text-dimmed',
-  waiting: 'text-muted',
-}
-const iconColor = computed(() => props.stack.tone ? ICON_COLORS[props.stack.tone] : 'text-muted')
+const iconColor = computed(() => props.stack.tone ? STACK_ICON_CLASSES[props.stack.tone] : 'text-muted')
 
 const { unread } = useActionRuns()
 /** So a collapsed stack still shows that one of its PRs has news. */
