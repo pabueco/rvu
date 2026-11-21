@@ -67,11 +67,16 @@ const toggleAll = () => setCollapsed(stacks.value.map(stackKey), allOpen.value)
         :highlight="group.turn === 'yours'"
         @toggle="toggle(collapseKeys.dashboardGroup(group.turn), groupCollapsedByDefault(group.turn))"
       />
-      <div v-if="!groupCollapsed(group.turn)">
+      <!-- Items are always this far apart, so opening a stack only adds rows below it. -->
+      <div v-if="!groupCollapsed(group.turn)" class="space-y-1">
         <template v-for="item in group.items" :key="item.key">
-          <!-- An open stack and its PRs sit in one ring, so it's clear where the stack ends.
-               A ring takes no room, so the rows inside keep the columns of those outside. -->
-          <div v-if="item.kind === 'stack'" :class="{ 'my-2 rounded-lg ring ring-default': isOpen(item.stack) }">
+          <!-- An open stack and its PRs share a frame, so it's clear where the stack ends.
+               An outline takes no room and draws over the rows, so their columns and hover
+               stay as they are. -->
+          <div
+            v-if="item.kind === 'stack'"
+            :class="{ 'overflow-hidden rounded-lg outline outline-(--ui-border) -outline-offset-1': isOpen(item.stack) }"
+          >
             <DashboardStackRow
               :stack="item.stack"
               :open="isOpen(item.stack)"

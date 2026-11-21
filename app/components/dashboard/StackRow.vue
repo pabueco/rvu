@@ -30,7 +30,11 @@ const updated = computed(() => (props.stack.updatedAt ? shortAgo(props.stack.upd
 </script>
 
 <template>
-  <div :class="[ROW_COLUMNS, 'h-13 cursor-default rounded-md text-[13px] hover:bg-elevated/50']" @click="$emit('toggle')">
+  <!-- Open, it heads its PRs: tinted, and square, as its frame rounds the corners. -->
+  <div
+    :class="[ROW_COLUMNS, 'h-13 cursor-default text-[13px]', open ? 'bg-elevated/50 hover:bg-elevated/70' : 'rounded-md hover:bg-elevated/50']"
+    @click="$emit('toggle')"
+  >
     <button
       type="button"
       class="flex size-4 items-center justify-center rounded text-dimmed"
@@ -62,12 +66,13 @@ const updated = computed(() => (props.stack.updatedAt ? shortAgo(props.stack.upd
       <StacksStrip :stack="stack" @open="$emit('open', $event)" />
     </span>
 
+    <!-- One author is named, as on a PR's row. Several are only faces, named on hover. -->
     <AppTooltip :text="authors">
       <span class="flex min-w-0 items-center gap-1.5">
         <span class="flex shrink-0 -space-x-1">
-          <DetailMessageAvatar v-for="author in stack.authors.slice(0, 3)" :key="author.login" :actor="author" small />
+          <DetailMessageAvatar v-for="author in stack.authors.slice(0, 4)" :key="author.login" :actor="author" small />
         </span>
-        <span class="truncate">{{ authors }}</span>
+        <span v-if="stack.authors.length === 1" class="truncate">{{ authors }}</span>
       </span>
     </AppTooltip>
 
