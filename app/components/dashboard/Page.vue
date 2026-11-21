@@ -75,7 +75,7 @@ const toggleAll = () => setCollapsed(stacks.value.map(stackKey), allOpen.value)
                stay as they are. -->
           <div
             v-if="item.kind === 'stack'"
-            :class="{ 'overflow-hidden rounded-lg outline outline-(--ui-border) -outline-offset-1': isOpen(item.stack) }"
+            :class="{ 'overflow-hidden rounded-lg pb-2 outline outline-(--ui-border) -outline-offset-1': isOpen(item.stack) }"
           >
             <DashboardStackRow
               :stack="item.stack"
