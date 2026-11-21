@@ -90,16 +90,17 @@ const kindOf = (m: StackPr) => [m.title.type, m.title.scope].filter(Boolean).joi
         </span>
 
         <span class="min-w-0">
-          <button
-            type="button"
-            class="block w-full truncate text-left leading-[18px]"
-            :class="[member.pr.isDraft ? 'text-muted' : 'text-highlighted', { 'first-letter:uppercase': member.title.type }]"
-            :title="member.pr.title"
-            :aria-current="member.pr.key === currentPrKey ? 'page' : undefined"
-            @click.stop="emit('open', member.pr.key)"
-          >
-            {{ member.title.description }}
-          </button>
+          <AppTooltip :text="member.pr.title">
+            <button
+              type="button"
+              class="block w-full truncate text-left leading-[18px]"
+              :class="[member.pr.isDraft ? 'text-muted' : 'text-highlighted', { 'first-letter:uppercase': member.title.type }]"
+              :aria-current="member.pr.key === currentPrKey ? 'page' : undefined"
+              @click.stop="emit('open', member.pr.key)"
+            >
+              {{ member.title.description }}
+            </button>
+          </AppTooltip>
           <span class="flex items-center gap-1 text-xs text-muted">
             <AppTooltip text="Copy link to PR">
               <button type="button" class="tabular-nums hover:text-default" @click.stop="copy(member.pr.url, 'link to PR')">
@@ -119,12 +120,12 @@ const kindOf = (m: StackPr) => [m.title.type, m.title.scope].filter(Boolean).joi
 
         <span class="min-w-0">
           <USkeleton v-if="pending(member) && !member.loaded && !member.progress" class="h-3 w-32" />
-          <span
-            v-else
-            class="block truncate"
-            :class="member.progress ? PROGRESS_LABEL_CLASSES[member.progress.tone] ?? 'text-muted' : 'text-dimmed'"
-            :title="member.progress?.label"
-          >{{ member.progress?.label ?? '—' }}</span>
+          <AppTooltip v-else :text="member.progress?.label">
+            <span
+              class="block truncate"
+              :class="member.progress ? PROGRESS_LABEL_CLASSES[member.progress.tone] ?? 'text-muted' : 'text-dimmed'"
+            >{{ member.progress?.label ?? '—' }}</span>
+          </AppTooltip>
         </span>
 
         <span class="flex min-w-0 items-center">
@@ -146,7 +147,7 @@ const kindOf = (m: StackPr) => [m.title.type, m.title.scope].filter(Boolean).joi
 
         <span class="flex items-center text-xs">
           <USkeleton v-if="pending(member) && !member.pr.signals" class="h-3 w-10" />
-          <SidebarPrSignals v-else :item="member" />
+          <SidebarPrSignals v-else :item="member" checks-popover />
         </span>
 
         <span class="flex justify-end text-xs">

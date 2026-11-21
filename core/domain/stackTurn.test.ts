@@ -56,13 +56,13 @@ describe('turnBuckets', () => {
   })
 
   it('uses the shared label for the viewer\'s move, and says "Your move" when they differ', () => {
-    expect(bucketsOf({ tone: 'action', label: 'Your review' })[0]).toMatchObject({ label: 'Your review', detail: '#1' })
+    expect(bucketsOf({ tone: 'action', label: 'Your review' })[0]).toMatchObject({ label: 'Your review', refs: '#1' })
     expect(bucketsOf({ tone: 'action', label: 'Your review' }, { tone: 'action', label: 'New feedback' })[0])
-      .toMatchObject({ label: 'Your move', detail: '#1, #2' })
+      .toMatchObject({ label: 'Your move', refs: '#1, #2' })
   })
 
   it('counts PRs past two', () => {
-    expect(bucketsOf({ tone: 'draft' }, { tone: 'draft' }, { tone: 'draft' })[0]!.detail).toBe('3 PRs')
+    expect(bucketsOf({ tone: 'draft' }, { tone: 'draft' }, { tone: 'draft' })[0]!.refs).toBe('3 PRs')
   })
 
   it('says the shared status of PRs that wait without anyone named', () => {
@@ -73,7 +73,7 @@ describe('turnBuckets', () => {
 
   it('names everyone it waits for once', () => {
     expect(bucketsOf({ tone: 'waiting', waitingOn: ['lucy'] }, { tone: 'waiting', waitingOn: ['lucy', 'ben'] })[0])
-      .toMatchObject({ label: 'Waiting for', detail: 'lucy, ben' })
+      .toMatchObject({ label: 'Waiting for', waitingFor: 'lucy, ben' })
   })
 })
 

@@ -109,14 +109,21 @@ const checkouts = shallowRef<Record<string, string>>({})
 export type Selection =
   | { kind: 'folder', id: FolderId }
   | { kind: 'pr', prKey: string }
-  /** A repo's stacks, the ones the viewer has a part in. */
-  | { kind: 'stacks', repo: string }
+  /** The stacks the viewer has a part in, of the repo `stacksRepo` picks. */
+  | { kind: 'stacks' }
 
 const FOLDER_VIEWS_SETTING = 'folderViews'
 const folderViews = shallowRef(DEFAULT_FOLDER_VIEWS)
 const FOLDER_FILTERS_SETTING = 'folderFilters'
 const DEFAULT_FOLDER_FILTERS: Record<FilterableFolder, RoleFilter> = { inbox: 'all', waiting: 'all', actions: 'all' }
 const folderFilters = shallowRef(DEFAULT_FOLDER_FILTERS)
+const STACKS_REPO_SETTING = 'stacksRepo'
+const stacksRepoSetting = shallowRef<string | null>(null)
+/** The repo the Stacks page shows, or null for all of them, as for one that's been removed. */
+const stacksRepo = computed(() => {
+  const repo = stacksRepoSetting.value
+  return repo && repos.value.includes(repo) ? repo : null
+})
 
 const selection = shallowRef<Selection>({ kind: 'folder', id: 'inbox' })
 const selectedThreadKey = ref<string | null>(null)
@@ -138,7 +145,7 @@ function sameSelection(a: Selection, b: Selection): boolean {
   switch (a.kind) {
     case 'folder': return b.kind === 'folder' && a.id === b.id
     case 'pr': return b.kind === 'pr' && a.prKey === b.prKey
-    case 'stacks': return b.kind === 'stacks' && a.repo === b.repo
+    case 'stacks': return b.kind === 'stacks'
   }
 }
 
@@ -147,7 +154,7 @@ function isAvailable(place: Selection): boolean {
   switch (place.kind) {
     case 'folder': return isFolderId(place.id)
     case 'pr': return snapshots.value.has(place.prKey)
-    case 'stacks': return repos.value.includes(place.repo)
+    case 'stacks': return true
   }
 }
 
@@ -366,6 +373,7 @@ async function start() {
     providerModes.value = await store.getSetting<Record<string, Provider>>(PROVIDERS_SETTING) ?? {}
     folderViews.value = { ...DEFAULT_FOLDER_VIEWS, ...await store.getSetting<Partial<Record<FolderId, FolderView>>>(FOLDER_VIEWS_SETTING) }
     folderFilters.value = { ...DEFAULT_FOLDER_FILTERS, ...await store.getSetting<Partial<Record<FilterableFolder, RoleFilter>>>(FOLDER_FILTERS_SETTING) }
+    stacksRepoSetting.value = await store.getSetting<string>(STACKS_REPO_SETTING) ?? null
     ignoredLogins.value = await store.getSetting<string[]>(POLICY_SETTING) ?? []
     countedBots.value = await store.getSetting<string[]>(COUNTED_BOTS_SETTING) ?? []
     reviewBots.value = await store.getSetting<string[]>(REVIEW_BOTS_SETTING) ?? []
@@ -946,6 +954,11 @@ async function setFolderFilter(folder: FilterableFolder, filter: RoleFilter) {
   await store.setSetting(FOLDER_FILTERS_SETTING, folderFilters.value)
 }
 
+async function setStacksRepo(repo: string | null) {
+  stacksRepoSetting.value = repo
+  await store.setSetting(STACKS_REPO_SETTING, repo)
+}
+
 async function setFolderView(folder: FolderId, view: FolderView) {
   folderViews.value = { ...folderViews.value, [folder]: view }
   await store.setSetting(FOLDER_VIEWS_SETTING, folderViews.value)
@@ -1047,6 +1060,8 @@ export function useWorkspace() {
     folderViews,
     folderFilters,
     setFolderFilter,
+    stacksRepo,
+    setStacksRepo,
     filterableFolder,
     currentRoleCounts,
     roleOf,

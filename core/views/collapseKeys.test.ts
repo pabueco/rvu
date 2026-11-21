@@ -13,13 +13,13 @@ describe('collapseOwner', () => {
     expect(collapseOwner(collapseKeys.repo('o/r'))).toEqual({ repo: 'o/r', prKey: null })
     expect(collapseOwner(collapseKeys.role('o/r', 'other'))).toEqual({ repo: 'o/r', prKey: null })
     expect(collapseOwner(collapseKeys.branches('o/r'))).toEqual({ repo: 'o/r', prKey: null })
-    expect(collapseOwner(collapseKeys.dashboardGroup('o/r', 'draft'))).toEqual({ repo: 'o/r', prKey: null })
   })
 
   it('leaves keys that are the same everywhere alone', () => {
     expect(collapseOwner(collapseKeys.links('linear'))).toBeNull()
     expect(collapseOwner(collapseKeys.threadSection('resolved'))).toBeNull()
     expect(collapseOwner(collapseKeys.checks('passed'))).toBeNull()
+    expect(collapseOwner(collapseKeys.dashboardGroup('draft'))).toBeNull()
   })
 })
 

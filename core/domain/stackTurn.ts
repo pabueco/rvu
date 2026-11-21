@@ -62,9 +62,11 @@ function ownTurn(member: TurnMember, clearBelow: boolean): Turn | null {
 export interface TurnBucket {
   turn: Turn
   label: string
-  /** PR numbers, or who it's waiting for. */
-  detail: string
   prKeys: string[]
+  /** The PRs as "#1, #2", or "3 PRs" past two. */
+  refs: string
+  /** Who it's waiting for, when the label says so. */
+  waitingFor: string | null
 }
 
 /** The turns the stack's PRs are in, most relevant first. */
@@ -76,20 +78,24 @@ export function turnBuckets(members: TurnMember[], turns: Turns): TurnBucket[] {
 }
 
 function bucket(turn: Turn, members: TurnMember[]): TurnBucket {
-  const prKeys = members.map(m => m.pr.key)
-  const refs = members.length > 2 ? `${members.length} PRs` : members.map(m => `#${m.pr.number}`).join(', ')
+  const base = {
+    turn,
+    prKeys: members.map(m => m.pr.key),
+    refs: members.length > 2 ? `${members.length} PRs` : members.map(m => `#${m.pr.number}`).join(', '),
+    waitingFor: null,
+  }
   switch (turn) {
     case 'yours':
-      return { turn, prKeys, label: sharedLabel(members) ?? TURN_LABELS.yours, detail: refs }
+      return { ...base, label: sharedLabel(members) ?? TURN_LABELS.yours }
     case 'merge':
-      return { turn, prKeys, label: 'Can merge', detail: refs }
+      return { ...base, label: 'Can merge' }
     case 'waiting': {
       const people = [...new Set(members.flatMap(m => m.progress?.waitingOn ?? []))]
-      if (people.length) return { turn, prKeys, label: 'Waiting for', detail: peopleList(people) }
-      return { turn, prKeys, label: sharedLabel(members) ?? 'Waiting', detail: refs }
+      if (people.length) return { ...base, label: 'Waiting for', waitingFor: peopleList(people) }
+      return { ...base, label: sharedLabel(members) ?? 'Waiting' }
     }
     case 'draft':
-      return { turn, prKeys, label: 'Draft', detail: refs }
+      return { ...base, label: 'Draft' }
   }
 }
 
@@ -103,11 +109,11 @@ const peopleList = (people: string[]) =>
   people.length > 3 ? `${people.slice(0, 2).join(', ')} +${people.length - 2}` : people.join(', ')
 
 /** A bucket as one line, for where a stack shows only its most relevant turn. */
-export function turnHeadline({ turn, label, detail, prKeys }: TurnBucket): string {
+export function turnHeadline({ turn, label, refs, waitingFor, prKeys }: TurnBucket): string {
   switch (turn) {
-    case 'yours': return `${label} on ${detail}`
-    case 'merge': return `${detail} can merge now`
-    case 'waiting': return label === 'Waiting for' ? `Waiting for ${detail}` : `${label} · ${detail}`
+    case 'yours': return `${label} on ${refs}`
+    case 'merge': return `${refs} can merge now`
+    case 'waiting': return waitingFor ? `Waiting for ${waitingFor}` : `${label} · ${refs}`
     case 'draft': return prKeys.length === 1 ? 'Draft' : `${prKeys.length} drafts`
   }
 }

@@ -1,134 +1,138 @@
 <script setup lang="ts">
 import { stripLayout, type StackPr, type StackView, type StripMark } from '@core/views/stacks'
 
-// A stack left to right, trunk first, one glyph per PR. Marks sit on a grid of equal
-// columns, so the lines between them follow from column numbers alone.
+// A stack left to right, trunk first, one glyph per PR. Each mark is only as wide as
+// it needs, a run's pill growing with its count, and the lines run between their edges.
 const props = defineProps<{ stack: StackView, currentPrKey?: string | null }>()
-const { viewer, prLoad } = useWorkspace()
+const emit = defineEmits<{ open: [prKey: string] }>()
+const { prLoad } = useWorkspace()
 
 const SLOT = 14
 const GAP = 4
 const ROW = 16
 const ROW_GAP = 4
-/** How far a line stays clear of a mark's center. */
-const CLEAR = SLOT / 2 + 1.5
+/** How far a line stays clear of a mark. */
+const CLEAR = 1.5
+/** A run's pill: its border, padding and glyph, then a tabular digit at 10px. */
+const RUN_BASE = 22
+const DIGIT = 6
 
 interface Placed {
   mark: StripMark
   key: string
-  col: number
-  /** Columns it takes: one for a PR, more for a run's count. */
-  span: number
+  left: number
+  width: number
   row: number
 }
 
 const prsOf = (mark: StripMark): StackPr[] => (mark.kind === 'pr' ? [mark.pr] : mark.prs)
-const spanOf = (mark: StripMark) => (mark.kind === 'pr' ? 1 : String(mark.prs.length).length + 1)
+const widthOf = (mark: StripMark) => (mark.kind === 'pr' ? SLOT : RUN_BASE + String(mark.prs.length).length * DIGIT)
+
+/** The trunk takes the first slot. */
+const FIRST_LEFT = SLOT + GAP
 
 const layout = computed(() => {
   const { main, branches } = stripLayout(props.stack.members, props.currentPrKey ?? null)
   const mainRow = branches.length ? 2 : 1
+  const place = (mark: StripMark, left: number, row: number): Placed =>
+    ({ mark, key: prsOf(mark)[0]!.pr.key, left, width: widthOf(mark), row })
+  const after = (p: Placed) => p.left + p.width + GAP
+
   const placed: Placed[] = []
-  const colOf = new Map<string, Placed>()
-  let col = 2 // The trunk takes the first.
+  const markOf = new Map<string, Placed>()
+  let left = FIRST_LEFT
   for (const mark of main) {
-    const item = { mark, key: prsOf(mark)[0]!.pr.key, col, span: spanOf(mark), row: mainRow }
+    const item = place(mark, left, mainRow)
     placed.push(item)
-    for (const pr of prsOf(mark)) colOf.set(pr.pr.key, item)
-    col += item.span
+    for (const pr of prsOf(mark)) markOf.set(pr.pr.key, item)
+    left = after(item)
   }
   const mainMarks = [...placed]
   const sides: Placed[][] = []
   let branchEnd = 0
   for (const branch of branches) {
-    const parent = colOf.get(branch.parentKey)
-    let next = Math.max(parent ? parent.col + parent.span : 2, branchEnd)
+    const parent = markOf.get(branch.parentKey)
+    let next = Math.max(parent ? after(parent) : FIRST_LEFT, branchEnd)
     const marks = branch.marks.map((mark) => {
-      const item = { mark, key: prsOf(mark)[0]!.pr.key, col: next, span: spanOf(mark), row: 1 }
-      next += item.span
+      const item = place(mark, next, 1)
+      next = after(item)
       return item
     })
     branchEnd = next
     placed.push(...marks)
     if (parent) sides.push([parent, ...marks])
   }
-  const columns = Math.max(...placed.map(p => p.col + p.span - 1), 1)
-  return { placed, mainMarks, sides, mainRow, columns, rows: mainRow }
+  const width = Math.max(SLOT, ...placed.map(p => p.left + p.width))
+  return { placed, mainMarks, sides, mainRow, width }
 })
 
-const x = (p: Pick<Placed, 'col' | 'span'>) => (p.col - 1) * (SLOT + GAP) + (p.span * SLOT + (p.span - 1) * GAP) / 2
-const y = (row: number) => (row - 1) * (ROW + ROW_GAP) + ROW / 2
-const halfWidth = (p: Placed) => (p.span * SLOT + (p.span - 1) * GAP) / 2 + 1.5
+const centerX = (p: Placed) => p.left + p.width / 2
+const top = (row: number) => (row - 1) * (ROW + ROW_GAP)
+const y = (row: number) => top(row) + ROW / 2
+const trunkX = SLOT / 2
 
-const width = computed(() => layout.value.columns * SLOT + (layout.value.columns - 1) * GAP)
-const height = computed(() => layout.value.rows * ROW + (layout.value.rows - 1) * ROW_GAP)
+const height = computed(() => layout.value.mainRow * ROW + (layout.value.mainRow - 1) * ROW_GAP)
 
 /** Line segments between neighbouring marks, so no line runs under a glyph. */
 const paths = computed(() => {
   const { mainMarks, sides, mainRow } = layout.value
-  const trunk = { col: 1, span: 1 }
   const segments: string[] = []
-  let fromX = x(trunk) + 4
+  let fromX = trunkX + 4
   for (const mark of mainMarks) {
-    segments.push(`M${fromX} ${y(mainRow)} H${x(mark) - halfWidth(mark)}`)
-    fromX = x(mark) + halfWidth(mark)
+    segments.push(`M${fromX} ${y(mainRow)} H${mark.left - CLEAR}`)
+    fromX = mark.left + mark.width + CLEAR
   }
   for (const [parent, ...marks] of sides) {
     const first = marks[0]!
+    const x = centerX(parent!)
     // Up out of the parent, then along to the first mark of the branch.
-    segments.push(`M${x(parent!)} ${y(mainRow) - CLEAR} C${x(parent!)} ${y(1)} ${x(parent!)} ${y(1)} ${x(first) - halfWidth(first)} ${y(1)}`)
+    segments.push(`M${x} ${y(mainRow) - SLOT / 2 - CLEAR} C${x} ${y(1)} ${x} ${y(1)} ${first.left - CLEAR} ${y(1)}`)
     marks.slice(1).forEach((mark, i) => {
-      segments.push(`M${x(marks[i]!) + halfWidth(marks[i]!)} ${y(1)} H${x(mark) - halfWidth(mark)}`)
+      segments.push(`M${marks[i]!.left + marks[i]!.width + CLEAR} ${y(1)} H${mark.left - CLEAR}`)
     })
   }
   return segments
 })
 
-const isViewer = (login: string | undefined) => login?.toLowerCase() === viewer.value?.login.toLowerCase()
-const authorOf = (pr: StackPr) => (isViewer(pr.pr.author?.login) ? 'You' : pr.pr.author?.login ?? 'ghost')
-const statusOf = (pr: StackPr) => pr.progress?.label ?? (pr.loaded ? 'No status' : 'Loading…')
-
-function tooltip(mark: StripMark): string {
-  if (mark.kind === 'pr') return `#${mark.pr.pr.number} ${mark.pr.pr.title}\n${authorOf(mark.pr)} · ${statusOf(mark.pr)}`
-  const shown = mark.prs.slice(0, 5).map(p => `#${p.pr.number} ${p.pr.title}`)
-  const more = mark.prs.length > 5 ? [`+${mark.prs.length - 5} more`] : []
-  return [`${mark.prs.length} PRs · ${statusOf(mark.prs[0]!)}`, ...shown, ...more].join('\n')
-}
-
 const loading = (pr: StackPr) => !pr.loaded && !pr.progress && prLoad.value[pr.pr.key] === 'loading'
 </script>
 
 <template>
-  <div class="relative shrink-0" :style="{ width: `${width}px`, height: `${height}px` }">
-    <svg class="absolute inset-0 overflow-visible text-(--ui-border-accented)" :width="width" :height="height" aria-hidden="true">
+  <div class="relative shrink-0" :style="{ width: `${layout.width}px`, height: `${height}px` }">
+    <svg class="absolute inset-0 overflow-visible text-(--ui-border-accented)" :width="layout.width" :height="height" aria-hidden="true">
       <path v-for="(d, i) in paths" :key="i" :d="d" fill="none" stroke="currentColor" stroke-width="1.5" />
-      <rect :x="x({ col: 1, span: 1 }) - 4" :y="y(layout.mainRow) - 4" width="8" height="8" rx="2" class="fill-(--ui-text-dimmed)" />
+      <rect :x="trunkX - 4" :y="y(layout.mainRow) - 4" width="8" height="8" rx="2" class="fill-(--ui-text-dimmed)" />
     </svg>
-    <div
-      class="relative grid"
-      :style="{ gridTemplateColumns: `repeat(${layout.columns}, ${SLOT}px)`, gridAutoRows: `${ROW}px`, gap: `${ROW_GAP}px ${GAP}px` }"
+    <StacksMarkPopover
+      v-for="item in layout.placed"
+      :key="item.key"
+      :prs="prsOf(item.mark)"
+      @open="emit('open', $event)"
     >
-      <AppTooltip v-for="item in layout.placed" :key="item.key" :text="tooltip(item.mark)">
+      <span
+        class="absolute flex items-center justify-center"
+        :style="{ left: `${item.left}px`, top: `${top(item.row)}px`, width: `${item.width}px`, height: `${ROW}px` }"
+      >
         <span
-          class="flex items-center justify-center"
-          :style="{ gridColumn: `${item.col} / span ${item.span}`, gridRow: item.row }"
+          v-if="item.mark.kind === 'run'"
+          class="flex h-4 w-full items-center justify-center gap-0.5 rounded-full border border-accented text-[10px] text-muted tabular-nums"
         >
-          <span
-            v-if="item.mark.kind === 'run'"
-            class="flex h-4 w-full items-center justify-center gap-0.5 rounded-full border border-accented text-[10px] text-muted tabular-nums"
-          >
-            <SidebarPrGlyph :tone="item.mark.prs[0]!.progress?.tone ?? null" class="scale-75" />{{ item.mark.prs.length }}
-          </span>
-          <USkeleton v-else-if="loading(item.mark.pr)" class="size-3 rounded-full" />
-          <span
-            v-else
-            class="flex rounded-full"
-            :class="{ 'ring-[1.5px] ring-offset-1 ring-offset-(--ui-bg) ring-(--ui-text-highlighted)': item.mark.pr.pr.key === currentPrKey }"
-          >
-            <SidebarPrGlyph :tone="item.mark.pr.progress?.tone ?? null" />
-          </span>
+          <!-- Scaled, so the box is narrowed to match and the pill stays tight. -->
+          <span class="flex w-2.5 justify-center"><SidebarPrGlyph :tone="item.mark.prs[0]!.progress?.tone ?? null" class="scale-75" /></span>
+          {{ item.mark.prs.length }}
         </span>
-      </AppTooltip>
-    </div>
+        <USkeleton v-else-if="loading(item.mark.pr)" class="size-3 rounded-full" />
+        <button
+          v-else
+          type="button"
+          class="flex rounded-full"
+          :class="{ 'ring-[1.5px] ring-offset-1 ring-offset-(--ui-bg) ring-(--ui-text-highlighted)': item.mark.pr.pr.key === currentPrKey }"
+          :aria-label="item.mark.pr.title.description"
+          @click.stop="emit('open', item.mark.pr.pr.key)"
+        >
+          <SidebarPrGlyph :tone="item.mark.pr.progress?.tone ?? null" />
+        </button>
+      </span>
+    </StacksMarkPopover>
   </div>
 </template>

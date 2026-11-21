@@ -6,13 +6,22 @@ import { PROGRESS_LABEL_CLASSES } from '~/progressStyles'
 
 // A stack on a repo's Stacks page, as one row: what it is and its most relevant turn,
 // then its strip and the facts, each in a column of its own so they line up.
-const props = defineProps<{ stack: StackView, open: boolean }>()
-defineEmits<{ toggle: [] }>()
+const props = defineProps<{
+  stack: StackView
+  open: boolean
+  /** When stacks of several repos are listed together. */
+  showRepo?: boolean
+}>()
+defineEmits<{ toggle: [], open: [prKey: string] }>()
 const { viewer } = useWorkspace()
 const now = useNow()
 
 const lead = computed(() => props.stack.buckets[0] ?? null)
-const about = computed(() => [`${props.stack.members.length} PRs`, ...props.stack.scopes].join(' · '))
+const about = computed(() => [
+  ...(props.showRepo ? [props.stack.repo] : []),
+  `${props.stack.members.length} PRs`,
+  ...props.stack.scopes,
+].join(' · '))
 const authors = computed(() => props.stack.authors
   .map(a => (a.login.toLowerCase() === viewer.value?.login.toLowerCase() ? 'You' : a.login))
   .join(', '))
@@ -37,7 +46,9 @@ const updated = computed(() => (props.stack.updatedAt ? shortAgo(props.stack.upd
 
     <span class="min-w-0 space-y-0.5">
       <span class="flex min-w-0 items-baseline gap-2">
-        <span class="truncate font-medium text-highlighted" :title="stack.title">{{ stack.title }}</span>
+        <AppTooltip :text="stack.title">
+          <span class="truncate font-medium text-highlighted">{{ stack.title }}</span>
+        </AppTooltip>
         <span class="truncate text-xs text-muted">{{ about }}</span>
       </span>
       <span
@@ -49,7 +60,7 @@ const updated = computed(() => (props.stack.updatedAt ? shortAgo(props.stack.upd
     </span>
 
     <span class="overflow-hidden">
-      <StacksStrip :stack="stack" />
+      <StacksStrip :stack="stack" @open="$emit('open', $event)" />
     </span>
 
     <AppTooltip :text="authors">
@@ -59,14 +70,18 @@ const updated = computed(() => (props.stack.updatedAt ? shortAgo(props.stack.upd
     </AppTooltip>
 
     <span class="flex items-center gap-2.5 text-xs text-error tabular-nums">
-      <span v-if="stack.conflicts" class="inline-flex items-center" :title="`${stack.conflicts} with conflicts`">
-        <UIcon name="i-lucide-git-merge-conflict" class="size-3" aria-hidden="true" />
-        <span class="sr-only">{{ stack.conflicts }} with conflicts</span>
-      </span>
-      <span v-if="stack.failing" class="inline-flex items-center gap-0.5" :title="`${stack.failing} with failing checks`">
-        <UIcon name="i-lucide-circle-x" class="size-3" aria-hidden="true" />
-        {{ stack.failing }}<span class="sr-only"> with failing checks</span>
-      </span>
+      <AppTooltip v-if="stack.conflicts" :text="`${stack.conflicts} with conflicts`">
+        <span class="inline-flex items-center">
+          <UIcon name="i-lucide-git-merge-conflict" class="size-3" aria-hidden="true" />
+          <span class="sr-only">{{ stack.conflicts }} with conflicts</span>
+        </span>
+      </AppTooltip>
+      <AppTooltip v-if="stack.failing" :text="`${stack.failing} with failing checks`">
+        <span class="inline-flex items-center gap-0.5">
+          <UIcon name="i-lucide-circle-x" class="size-3" aria-hidden="true" />
+          {{ stack.failing }}<span class="sr-only"> with failing checks</span>
+        </span>
+      </AppTooltip>
     </span>
 
     <span class="flex justify-center">

@@ -143,7 +143,6 @@ export function usePrCommands() {
     openThread: () => open(threadUrl.value),
     openOnGitHub: () => open(currentPr.value?.url),
     openChecks: () => open(checksUrl()),
-    openCheck: (url: string | null) => open(url ?? checksUrl()),
     setPrState,
     refresh,
     isMine,

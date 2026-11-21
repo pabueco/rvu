@@ -4,9 +4,10 @@ import type { Turn } from '@core/domain/stackTurn'
 import type { StackView } from '@core/views/stacks'
 
 // Which stack this is and how far along, then where it stands as one chip per turn,
-// most relevant first. The chips use the strip's glyphs, so they double as its legend.
+// most relevant first, with how many PRs each covers. The chips use the strip's
+// glyphs, so they double as its legend.
 const props = defineProps<{ stack: StackView, currentPrKey?: string | null }>()
-const emit = defineEmits<{ highlight: [turn: Turn | null] }>()
+const emit = defineEmits<{ highlight: [turn: Turn | null], open: [prKey: string] }>()
 const { viewer, prLoad } = useWorkspace()
 
 const TURN_GLYPHS: Record<Turn, ProgressTone> = { yours: 'action', merge: 'ready', waiting: 'waiting', draft: 'draft' }
@@ -30,7 +31,7 @@ const loading = computed(() => props.stack.members.some(m => !m.loaded && !m.pro
           {{ count }} · {{ authors }} · into <code class="font-mono">{{ stack.baseRef }}</code>
         </p>
       </div>
-      <StacksStrip :stack="stack" :current-pr-key="currentPrKey" />
+      <StacksStrip :stack="stack" :current-pr-key="currentPrKey" @open="emit('open', $event)" />
     </div>
     <ul class="flex flex-wrap gap-1.5" @mouseleave="emit('highlight', null)">
       <li
@@ -42,7 +43,8 @@ const loading = computed(() => props.stack.members.some(m => !m.loaded && !m.pro
       >
         <SidebarPrGlyph :tone="TURN_GLYPHS[bucket.turn]" class="scale-90" />
         <span class="font-semibold">{{ bucket.label }}</span>
-        <span class="opacity-80">{{ bucket.detail }}</span>
+        <span v-if="bucket.waitingFor" class="opacity-80">{{ bucket.waitingFor }}</span>
+        <span class="ms-0.5 tabular-nums opacity-70" :aria-label="`${bucket.prKeys.length} PRs`">{{ bucket.prKeys.length }}</span>
       </li>
       <li v-if="loading">
         <USkeleton class="h-[22px] w-28 rounded-md" />

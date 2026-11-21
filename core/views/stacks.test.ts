@@ -123,7 +123,7 @@ describe('groupByTurn', () => {
     key,
     involved: true,
     updatedAt: '1',
-    buckets: turn ? [{ turn, label: '', detail: '', prKeys: [] }] : [],
+    buckets: turn ? [{ turn, label: '', prKeys: [], refs: '', waitingFor: null }] : [],
     ...extra,
   }) as StackView
 

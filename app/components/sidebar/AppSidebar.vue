@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { isRunning } from '@core/actions/run'
 import { FOLDERS } from '@core/views/folders'
+import { groupByTurn } from '@core/views/stacks'
 
-const { sidebar, repos, selection, select, folderCounts, setSidebarHidden } = useWorkspace()
+const { sidebar, repos, selection, select, folderCounts, setSidebarHidden, stackViews } = useWorkspace()
 const { drafts } = useDrafts()
 const { runs, unread } = useActionRuns()
 const counts = computed(() => ({
@@ -14,6 +15,10 @@ const counts = computed(() => ({
 const { settingsOpen, helpOpen, addRepoOpen } = useAppDialogs()
 
 const isCurrent = (id: string) => selection.value.kind === 'folder' && selection.value.id === id
+
+/** Stacks in every repo where it's the viewer's move. */
+const yourStacks = computed(() =>
+  groupByTurn([...stackViews.value.values()].flat()).find(g => g.turn === 'yours')?.stacks.length ?? 0)
 </script>
 
 <template>
@@ -30,6 +35,14 @@ const isCurrent = (id: string) => selection.value.kind === 'folder' && selection
           <span v-if="counts[folder.id]" class="text-xs text-muted tabular-nums">{{ counts[folder.id] }}</span>
         </SidebarNavRow>
       </AppTooltip>
+      <SidebarNavRow
+        icon="i-lucide-layers"
+        label="Stacks"
+        :current="selection.kind === 'stacks'"
+        @select="select({ kind: 'stacks' })"
+      >
+        <SidebarCountBadge v-if="yourStacks" :count="yourStacks" />
+      </SidebarNavRow>
     </div>
 
     <div class="flex-1 min-h-0 overflow-y-auto px-2 pb-2">
