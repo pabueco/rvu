@@ -3,7 +3,7 @@ import { shortAgo } from '@core/domain/preview'
 import { turnHeadline } from '@core/domain/stackTurn'
 import type { StackView } from '@core/views/stacks'
 import { PROGRESS_LABEL_CLASSES, STACK_ICON_CLASSES } from '~/progressStyles'
-import { ROW_COLUMNS } from '~/rowColumns'
+import { ROW_COLUMNS, WIDE_ONLY } from '~/rowColumns'
 
 // A stack on the Dashboard, on the PR rows' columns: what it is, its most relevant turn
 // as its status, its strip where a PR has its reviewers, then its PRs' facts added up.
@@ -62,7 +62,7 @@ const updated = computed(() => (props.stack.updatedAt ? shortAgo(props.stack.upd
       <USkeleton v-else class="h-3 w-32" />
     </span>
 
-    <span class="overflow-hidden">
+    <span class="overflow-hidden" :class="WIDE_ONLY">
       <StacksStrip :stack="stack" @open="$emit('open', $event)" />
     </span>
 
@@ -97,7 +97,7 @@ const updated = computed(() => (props.stack.updatedAt ? shortAgo(props.stack.upd
       </AppTooltip>
     </span>
 
-    <span class="flex justify-end text-xs">
+    <span class="justify-end text-xs" :class="WIDE_ONLY">
       <PrStats :stats="stack.stats" hide-files />
     </span>
 

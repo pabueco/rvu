@@ -9,7 +9,8 @@ const highlight = ref<Turn | null>(null)
 </script>
 
 <template>
-  <section v-if="currentStack" class="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-4" aria-label="Stack">
+  <!-- A container, as its rows drop columns by its width, see `ROW_COLUMNS`. -->
+  <section v-if="currentStack" class="@container flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-4" aria-label="Stack">
     <StacksHeader :stack="currentStack" :current-pr-key="currentPr?.key" @highlight="highlight = $event" @open="stacks.openPr" />
     <StacksPrList
       :members="currentStack.members"

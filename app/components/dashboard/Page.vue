@@ -30,7 +30,8 @@ const toggleAll = () => setCollapsed(stacks.value.map(stackKey), allOpen.value)
 </script>
 
 <template>
-  <section class="flex-1 min-h-0 overflow-y-auto px-5 py-4" aria-label="Dashboard">
+  <!-- A container, as its rows drop columns by its width, see `ROW_COLUMNS`. -->
+  <section class="@container flex-1 min-h-0 overflow-y-auto px-5 py-4" aria-label="Dashboard">
     <header class="flex items-center gap-2.5 pb-1">
       <h2 class="text-lg font-semibold text-highlighted">Dashboard</h2>
       <USelect

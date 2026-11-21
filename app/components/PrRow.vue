@@ -3,7 +3,7 @@ import { shortAgo } from '@core/domain/preview'
 import { describeReviewers, type Reviewer } from '@core/domain/reviewers'
 import type { StackPr } from '@core/views/stacks'
 import { PROGRESS_LABEL_CLASSES } from '~/progressStyles'
-import { LANE, ROW_COLUMNS } from '~/rowColumns'
+import { LANE, ROW_COLUMNS, WIDE_ONLY } from '~/rowColumns'
 
 // A PR as one row on the Dashboard and the Stack tab, on a stack row's columns, whether
 // it's in a stack or on its own. A side branch's glyph and title move right a lane per
@@ -92,7 +92,7 @@ const updated = computed(() => shortAgo(props.item.pr.updatedAt, now.value))
       </AppTooltip>
     </span>
 
-    <span class="flex min-w-0 items-center">
+    <span class="min-w-0 items-center" :class="WIDE_ONLY">
       <USkeleton v-if="pending && !item.loaded" class="h-3 w-12" />
       <AppTooltip v-else-if="item.progress?.people.length" :text="describeReviewers(item.progress.people)">
         <span class="flex -space-x-1">
@@ -121,7 +121,7 @@ const updated = computed(() => shortAgo(props.item.pr.updatedAt, now.value))
       <SidebarPrSignals v-else :item="item" checks-popover />
     </span>
 
-    <span class="flex justify-end text-xs">
+    <span class="justify-end text-xs" :class="WIDE_ONLY">
       <USkeleton v-if="pending && !item.pr.stats" class="h-3 w-14" />
       <PrStats v-else :stats="item.pr.stats" hide-files />
     </span>
