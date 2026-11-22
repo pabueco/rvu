@@ -63,7 +63,6 @@ function startResize(event: PointerEvent) {
       <UButton
         v-if="hasFinished"
         label="Clear finished"
-        size="xs"
         variant="ghost"
         color="neutral"
         @click="currentPr && clearFinished(currentPr.key)"
@@ -71,7 +70,6 @@ function startResize(event: PointerEvent) {
       <AppTooltip shortcut="toggleRunPanel">
         <UButton
           icon="i-lucide-panel-right-close"
-          size="xs"
           variant="ghost"
           color="neutral"
           aria-label="Hide the runs"

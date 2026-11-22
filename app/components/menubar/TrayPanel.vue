@@ -74,11 +74,12 @@ onUnmounted(() => {
         v-if="state"
         :model-value="state.filter"
         :counts="state.counts"
+        size="xs"
         @update:model-value="send({ kind: 'setFilter', filter: $event })"
       />
       <span v-else />
       <div class="justify-self-end">
-        <ThreadsGroupToggle :grouped="state?.tree != null" @toggle="send({ kind: 'toggleGrouped' })" />
+        <ThreadsGroupToggle size="xs" :grouped="state?.tree != null" @toggle="send({ kind: 'toggleGrouped' })" />
       </div>
     </header>
 

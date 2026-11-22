@@ -28,7 +28,7 @@ const menu = computed(() => [CHANGEABLE_PR_STATES.map(target => ({
   <UDropdownMenu :items="menu" :content="{ align: 'start' }" :disabled="changing">
     <AppTooltip text="Change PR state">
       <UButton
-        size="xs"
+        size="sm"
         variant="soft"
         trailing-icon="i-lucide-chevron-down"
         :icon="PR_STATE_BADGES[state].icon"

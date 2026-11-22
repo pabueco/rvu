@@ -224,7 +224,6 @@ const actionsMenu = computed(() => {
           <UButton
             icon="i-lucide-git-pull-request"
             label="Open in PR view"
-            size="xs"
             variant="soft"
             color="neutral"
             @click="commands.openPrView"
@@ -240,7 +239,6 @@ const actionsMenu = computed(() => {
         >
           <UButton
             icon="i-lucide-external-link"
-            size="xs"
             variant="ghost"
             color="neutral"
             :aria-label="`Open PR on ${commands.hostName.value}`"
@@ -251,7 +249,6 @@ const actionsMenu = computed(() => {
           <AppTooltip text="More">
             <UButton
               icon="i-lucide-ellipsis"
-              size="xs"
               variant="ghost"
               color="neutral"
               aria-label="More"
@@ -299,6 +296,7 @@ const actionsMenu = computed(() => {
         <DetailPrStateButton :state="state" />
         <ReviewerSelect
           v-if="state !== 'closed'"
+          size="sm"
           :repo="currentPr.repo"
           :chosen="commands.requestedReviewers.value"
           :exclude="currentPr.author ? [currentPr.author.login] : []"
@@ -332,7 +330,7 @@ const actionsMenu = computed(() => {
           <UButton
             icon="i-lucide-git-branch"
             trailing-icon="i-lucide-chevron-down"
-            size="xs"
+            size="sm"
             variant="ghost"
             color="neutral"
             :label="currentPr.headRef"
@@ -377,7 +375,6 @@ const actionsMenu = computed(() => {
       :content="false"
       variant="link"
       color="neutral"
-      size="xs"
       class="mt-5 -ms-2"
       :ui="{
         root: 'items-start',

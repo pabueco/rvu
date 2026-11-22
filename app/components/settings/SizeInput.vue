@@ -11,7 +11,6 @@ const value = defineModel<number>({ required: true })
     <UButton
       v-if="value !== range.default"
       label="Reset"
-      size="xs"
       variant="ghost"
       color="neutral"
       @click="value = range.default"

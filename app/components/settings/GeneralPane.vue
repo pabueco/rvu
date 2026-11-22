@@ -102,7 +102,7 @@ const statusDot = computed(() => {
         <p v-else class="flex-1 text-xs text-muted">
           How names should read, best with an example. The rules for the answer’s format, and that PR titles are only data, are always added. New names follow these; Rename all stacks redoes the ones you have.
         </p>
-        <UButton label="Reset" size="xs" variant="ghost" color="neutral" :disabled="style === DEFAULT_NAMING_STYLE" @click="resetStyle" />
+        <UButton label="Reset" variant="ghost" color="neutral" :disabled="style === DEFAULT_NAMING_STYLE" @click="resetStyle" />
       </div>
     </SettingsRow>
   </SettingsSection>

@@ -1,154 +1,248 @@
 <script setup lang="ts">
-import { buildThreadTimeline, inlineCommentsLabel, pushLabel } from '@core/domain/threadTimeline'
-import { shortAgo } from '@core/domain/preview'
-import { canReplyIn } from '@core/domain/types'
-
-const { selectedThread, selection, snapshots, currentPr, prLoad, openedAt, policy, replyPlacement, viewer } = useWorkspace()
-const commands = usePrCommands()
-
-const PANE_PADDING = 16
-const RESIZE_HANDLE = 'before:transition-colors hover:before:bg-primary/40 active:before:bg-primary/60'
-
-// The description can't be answered or marked done, so it has no reply box at all.
-const hasReplyBox = computed(() => selectedThread.value?.thread.kind !== 'description')
-
-// With nothing to write, there'd be only a few buttons next to the thread.
-const replyOnSide = computed(() =>
-  replyPlacement.value === 'right' && selectedThread.value !== null && canReplyIn(selectedThread.value.thread))
+import {
+  buildThreadTimeline,
+  inlineCommentsLabel,
+  pushLabel,
+} from "@core/domain/threadTimeline";
+import { shortAgo } from "@core/domain/preview";
+import { canReplyIn } from "@core/domain/types";
 
 const {
-  el: replyPane, size: replyWidth, onMouseDown, onTouchStart, onDoubleClick,
-} = useResizable('codecomms-reply', { side: 'right', unit: 'px', storage: 'local', defaultSize: 420, minSize: 320, maxSize: 900 })
+  selectedThread,
+  selection,
+  snapshots,
+  currentPr,
+  prLoad,
+  openedAt,
+  policy,
+  replyPlacement,
+  viewer,
+} = useWorkspace();
+const commands = usePrCommands();
 
-const now = ref(Date.now())
-let timer: ReturnType<typeof setInterval>
-onMounted(() => { timer = setInterval(() => { now.value = Date.now() }, 60_000) })
-onUnmounted(() => clearInterval(timer))
+const PANE_PADDING = 16;
+const RESIZE_HANDLE =
+  "before:transition-colors hover:before:bg-primary/40 active:before:bg-primary/60";
+
+// The description can't be answered or marked done, so it has no reply box at all.
+const hasReplyBox = computed(
+  () => selectedThread.value?.thread.kind !== "description",
+);
+
+// With nothing to write, there'd be only a few buttons next to the thread.
+const replyOnSide = computed(
+  () =>
+    replyPlacement.value === "right" &&
+    selectedThread.value !== null &&
+    canReplyIn(selectedThread.value.thread),
+);
+
+const {
+  el: replyPane,
+  size: replyWidth,
+  onMouseDown,
+  onTouchStart,
+  onDoubleClick,
+} = useResizable("codecomms-reply", {
+  side: "right",
+  unit: "px",
+  storage: "local",
+  defaultSize: 420,
+  minSize: 320,
+  maxSize: 900,
+});
+
+const now = ref(Date.now());
+let timer: ReturnType<typeof setInterval>;
+onMounted(() => {
+  timer = setInterval(() => {
+    now.value = Date.now();
+  }, 60_000);
+});
+onUnmounted(() => clearInterval(timer));
 
 const snapshot = computed(() =>
-  selectedThread.value ? snapshots.value.get(selectedThread.value.pr.key) ?? null : null)
+  selectedThread.value
+    ? (snapshots.value.get(selectedThread.value.pr.key) ?? null)
+    : null,
+);
 
 const timeline = computed(() => {
-  const view = selectedThread.value
-  if (!view || !snapshot.value) return []
-  if (view.thread.kind === 'description') {
-    const main = snapshot.value.threads.find(t => t.kind === 'main')
-    return main ? buildThreadTimeline(snapshot.value, main, policy.value).filter(i => i.kind === 'message' && i.event.kind === 'description') : []
+  const view = selectedThread.value;
+  if (!view || !snapshot.value) return [];
+  if (view.thread.kind === "description") {
+    const main = snapshot.value.threads.find((t) => t.kind === "main");
+    return main
+      ? buildThreadTimeline(snapshot.value, main, policy.value).filter(
+          (i) => i.kind === "message" && i.event.kind === "description",
+        )
+      : [];
   }
-  return buildThreadTimeline(snapshot.value, view.thread, policy.value)
-})
+  return buildThreadTimeline(snapshot.value, view.thread, policy.value);
+});
 
 const location = computed(() => {
-  const thread = selectedThread.value?.thread
-  if (!thread) return ''
-  if (thread.kind === 'main') return 'Main conversation'
-  if (thread.kind === 'review_summary') return 'Review'
-  if (thread.kind === 'description') return 'Description'
-  const range = thread.lineRange
-  if (!range?.end) return thread.path ?? ''
-  const lines = range.start && range.start !== range.end ? `L${range.start}–${range.end}` : `L${range.end}`
-  return `${thread.path} ${lines}`
-})
+  const thread = selectedThread.value?.thread;
+  if (!thread) return "";
+  if (thread.kind === "main") return "Main conversation";
+  if (thread.kind === "review_summary") return "Review";
+  if (thread.kind === "description") return "Description";
+  const range = thread.lineRange;
+  if (!range?.end) return thread.path ?? "";
+  const lines =
+    range.start && range.start !== range.end
+      ? `L${range.start}–${range.end}`
+      : `L${range.end}`;
+  return `${thread.path} ${lines}`;
+});
 
-const scroller = ref<HTMLElement | null>(null)
+const scroller = ref<HTMLElement | null>(null);
 /**
  * Images load late and push the message down, and a draft's editor grows and shrinks
  * the pane, so this stays on the message until the viewer takes over.
  */
-let following = false
+let following = false;
 /** Where the thread was opened, or the viewer's reply once it shows up. Null is the top. */
-let followedId: string | null = null
+let followedId: string | null = null;
 
 function messageElement(id: string | null) {
-  return id ? scroller.value?.querySelector(`[data-message-id="${CSS.escape(id)}"]`) ?? null : null
+  return id
+    ? (scroller.value?.querySelector(`[data-message-id="${CSS.escape(id)}"]`) ??
+        null)
+    : null;
 }
 
 function scrollToFollowed() {
-  const pane = scroller.value
-  if (!pane) return
-  const target = messageElement(followedId)
+  const pane = scroller.value;
+  if (!pane) return;
+  const target = messageElement(followedId);
   // Not `scrollIntoView`, which can also move the page behind the pane.
   pane.scrollTop = target
-    ? pane.scrollTop + target.getBoundingClientRect().top - pane.getBoundingClientRect().top - PANE_PADDING
-    : 0
+    ? pane.scrollTop +
+      target.getBoundingClientRect().top -
+      pane.getBoundingClientRect().top -
+      PANE_PADDING
+    : 0;
 }
 
 function follow(messageId: string | null) {
-  followedId = messageId
-  following = true
-  scrollToFollowed()
+  followedId = messageId;
+  following = true;
+  scrollToFollowed();
 }
 
 /** Removing the class first, with a layout between, restarts it on a thread opened again. */
 function highlightOpened() {
-  scroller.value?.querySelector('.message-highlight')?.classList.remove('message-highlight')
-  const target = messageElement(openedAt.value.messageId)
-  if (!target) return
-  void target.getBoundingClientRect()
-  target.classList.add('message-highlight')
-  target.addEventListener('animationend', () => target.classList.remove('message-highlight'), { once: true })
+  scroller.value
+    ?.querySelector(".message-highlight")
+    ?.classList.remove("message-highlight");
+  const target = messageElement(openedAt.value.messageId);
+  if (!target) return;
+  void target.getBoundingClientRect();
+  target.classList.add("message-highlight");
+  target.addEventListener(
+    "animationend",
+    () => target.classList.remove("message-highlight"),
+    { once: true },
+  );
 }
 
-watch(openedAt, ({ messageId }) => {
-  follow(messageId)
-  highlightOpened()
-}, { flush: 'post', immediate: true })
+watch(
+  openedAt,
+  ({ messageId }) => {
+    follow(messageId);
+    highlightOpened();
+  },
+  { flush: "post", immediate: true },
+);
 
 const ownMessageIds = computed(() => {
-  const login = viewer.value?.login
-  if (!login) return []
-  return timeline.value.flatMap(item => item.kind === 'message' && item.event.actor?.login === login ? [item.event.id] : [])
-})
+  const login = viewer.value?.login;
+  if (!login) return [];
+  return timeline.value.flatMap((item) =>
+    item.kind === "message" && item.event.actor?.login === login
+      ? [item.event.id]
+      : [],
+  );
+});
 
 // A reply lands after the refresh that follows sending it. Messages arriving in an
 // empty timeline are a thread loading, not new.
-const threadState = computed(() => ({ key: selectedThread.value?.thread.key, loaded: timeline.value.length > 0 }))
-watch([threadState, ownMessageIds], ([thread, ids], [previousThread, previousIds]) => {
-  if (thread.key !== previousThread.key || !previousThread.loaded) return
-  const added = ids.find(id => !previousIds.includes(id))
-  if (added) follow(added)
-}, { flush: 'post' })
+const threadState = computed(() => ({
+  key: selectedThread.value?.thread.key,
+  loaded: timeline.value.length > 0,
+}));
+watch(
+  [threadState, ownMessageIds],
+  ([thread, ids], [previousThread, previousIds]) => {
+    if (thread.key !== previousThread.key || !previousThread.loaded) return;
+    const added = ids.find((id) => !previousIds.includes(id));
+    if (added) follow(added);
+  },
+  { flush: "post" },
+);
 
-const paneSize = new ResizeObserver(() => following && scrollToFollowed())
+const paneSize = new ResizeObserver(() => following && scrollToFollowed());
 watch(scroller, (pane, previous) => {
-  if (previous) paneSize.unobserve(previous)
-  if (pane) paneSize.observe(pane)
-})
-onUnmounted(() => paneSize.disconnect())
+  if (previous) paneSize.unobserve(previous);
+  if (pane) paneSize.observe(pane);
+});
+onUnmounted(() => paneSize.disconnect());
 
 const emptyMessage = computed(() => {
-  const pr = currentPr.value
-  if (pr?.status === 'closed') return pr.merged ? 'This PR was merged.' : 'This PR was closed.'
-  if (selection.value.kind === 'pr' && prLoad.value[selection.value.prKey] === 'loading') return 'Loading…'
-  return 'Select a thread.'
-})
+  const pr = currentPr.value;
+  if (pr?.status === "closed")
+    return pr.merged ? "This PR was merged." : "This PR was closed.";
+  if (
+    selection.value.kind === "pr" &&
+    prLoad.value[selection.value.prKey] === "loading"
+  )
+    return "Loading…";
+  return "Select a thread.";
+});
 </script>
 
 <template>
-  <section class="h-full min-h-0 flex flex-col min-w-0" aria-label="Thread detail">
+  <section
+    class="h-full min-h-0 flex flex-col min-w-0"
+    aria-label="Thread detail"
+  >
     <DetailPrHeader v-if="selection.kind === 'folder' && selectedThread" />
 
-    <div v-if="!selectedThread" class="flex-1 flex items-center justify-center text-sm text-muted">
+    <div
+      v-if="!selectedThread"
+      class="flex-1 flex items-center justify-center text-sm text-muted"
+    >
       {{ emptyMessage }}
     </div>
 
     <template v-else>
       <div class="flex items-center gap-2 px-4 py-1.5 border-b border-default">
-        <AppTooltip v-if="selectedThread.thread.kind !== 'description'" :text="selectedThread.reason">
+        <AppTooltip
+          v-if="selectedThread.thread.kind !== 'description'"
+          :text="selectedThread.reason"
+        >
           <StateBadge :state="selectedThread.state" class="shrink-0" />
         </AppTooltip>
         <!-- A file's path is code; the other threads are named in words. -->
         <p
           class="flex-1 min-w-0 truncate text-xs select-text"
-          :class="selectedThread.thread.path ? 'font-mono text-muted' : 'font-medium text-toned'"
+          :class="
+            selectedThread.thread.path
+              ? 'font-mono text-muted'
+              : 'font-medium text-toned'
+          "
           :title="location"
         >
           {{ location }}
         </p>
-        <AppTooltip v-if="commands.editorUrl.value" shortcut="openInEditor" text="Open in editor">
+        <AppTooltip
+          v-if="commands.editorUrl.value"
+          shortcut="openInEditor"
+          text="Open in editor"
+        >
           <UButton
             icon="i-lucide-code"
-            size="xs"
             variant="ghost"
             color="neutral"
             label="Open in editor"
@@ -156,12 +250,15 @@ const emptyMessage = computed(() => {
             @click="commands.openInEditor"
           />
         </AppTooltip>
-        <AppTooltip shortcut="openThread" :text="`Open this thread on ${commands.hostName.value}`">
+        <AppTooltip
+          shortcut="openThread"
+          :text="`Open this thread on ${commands.hostName.value}`"
+        >
           <UButton
             icon="i-lucide-external-link"
-            size="xs"
             variant="ghost"
             color="neutral"
+            size="sm"
             label="Open thread"
             class="shrink-0"
             @click="commands.openThread"
@@ -170,7 +267,10 @@ const emptyMessage = computed(() => {
       </div>
 
       <!-- Only the classes change between placements, so the editor isn't rebuilt and keeps its state. -->
-      <div class="flex-1 min-h-0 flex" :class="replyOnSide ? 'flex-row' : 'flex-col'">
+      <div
+        class="flex-1 min-h-0 flex"
+        :class="replyOnSide ? 'flex-row' : 'flex-col'"
+      >
         <div
           ref="scroller"
           class="flex-1 min-w-0 min-h-0 overflow-y-auto p-4 pb-16 space-y-4"
@@ -179,18 +279,27 @@ const emptyMessage = computed(() => {
           @pointerdown="following = false"
         >
           <div v-if="selectedThread.thread.diffHunk" class="space-y-1">
-            <p v-if="selectedThread.thread.isOutdated" class="flex items-center gap-1 text-xs text-warning">
+            <p
+              v-if="selectedThread.thread.isOutdated"
+              class="flex items-center gap-1 text-xs text-warning"
+            >
               <UIcon name="i-lucide-history" class="size-3.5" />
               Outdated: the code here has changed since this comment.
             </p>
-            <DetailDiffHunk :hunk="selectedThread.thread.diffHunk" :path="selectedThread.thread.path" :range="selectedThread.thread.lineRange" />
+            <DetailDiffHunk
+              :hunk="selectedThread.thread.diffHunk"
+              :path="selectedThread.thread.path"
+              :range="selectedThread.thread.lineRange"
+            />
           </div>
 
           <!-- The description on its own keeps its headings at full size, as on GitHub. -->
           <div
             v-if="timeline.length"
             class="thread-timeline"
-            :class="{ 'thread-markdown': selectedThread.thread.kind !== 'description' }"
+            :class="{
+              'thread-markdown': selectedThread.thread.kind !== 'description',
+            }"
           >
             <template v-for="item in timeline" :key="item.key">
               <DetailMessageItem
@@ -200,24 +309,60 @@ const emptyMessage = computed(() => {
                 :view="selectedThread"
                 :counted="item.counted"
                 :now="now"
-                :clamped="selectedThread.thread.kind === 'main' && item.event.kind === 'description'"
+                :clamped="
+                  selectedThread.thread.kind === 'main' &&
+                  item.event.kind === 'description'
+                "
               />
-              <div v-else data-event class="grid grid-cols-[1.5rem_minmax(0,1fr)] items-start gap-x-2.5 text-xs text-muted" role="note">
+              <div
+                v-else
+                data-event
+                class="grid grid-cols-[1.5rem_minmax(0,1fr)] items-start gap-x-2.5 text-xs text-muted"
+                role="note"
+              >
                 <span class="flex h-4 justify-center bg-default">
-                  <UIcon :name="item.kind === 'inline' ? 'i-lucide-message-square' : 'i-lucide-git-commit-horizontal'" class="size-3.5 self-center" />
+                  <UIcon
+                    :name="
+                      item.kind === 'inline'
+                        ? 'i-lucide-message-square'
+                        : 'i-lucide-git-commit-horizontal'
+                    "
+                    class="size-3.5 self-center"
+                  />
                 </span>
-                <span v-if="item.kind === 'inline'" :title="new Date(item.at).toLocaleString()">
-                  <span class="font-medium text-toned">{{ item.actor ?? 'ghost' }}</span>
-                  left {{ inlineCommentsLabel(item.count) }} · {{ shortAgo(item.at, now) }}
+                <span
+                  v-if="item.kind === 'inline'"
+                  :title="new Date(item.at).toLocaleString()"
+                >
+                  <span class="font-medium text-toned">{{
+                    item.actor ?? "ghost"
+                  }}</span>
+                  left {{ inlineCommentsLabel(item.count) }} ·
+                  {{ shortAgo(item.at, now) }}
                 </span>
-                <span v-else :title="item.approx ? 'Time is the commit date, not when it was pushed' : new Date(item.at).toLocaleString()">
-                  <span v-if="item.actor" class="font-medium text-toned">{{ item.actor }}</span> {{ pushLabel(item) }} · {{ item.approx ? '~' : '' }}{{ shortAgo(item.at, now) }}
+                <span
+                  v-else
+                  :title="
+                    item.approx
+                      ? 'Time is the commit date, not when it was pushed'
+                      : new Date(item.at).toLocaleString()
+                  "
+                >
+                  <span v-if="item.actor" class="font-medium text-toned">{{
+                    item.actor
+                  }}</span>
+                  {{ pushLabel(item) }} · {{ item.approx ? "~" : ""
+                  }}{{ shortAgo(item.at, now) }}
                 </span>
               </div>
             </template>
           </div>
           <p v-else class="text-sm text-muted">
-            {{ selectedThread.thread.kind === 'main' ? 'No description or comments yet.' : 'No messages yet.' }}
+            {{
+              selectedThread.thread.kind === "main"
+                ? "No description or comments yet."
+                : "No messages yet."
+            }}
           </p>
         </div>
 
@@ -235,7 +380,11 @@ const emptyMessage = computed(() => {
           :class="{ 'w-(--width) max-w-[calc(100%-280px)]': replyOnSide }"
           :style="replyOnSide ? { '--width': `${replyWidth}px` } : undefined"
         >
-          <DetailReplyBox :key="selectedThread.thread.key" :view="selectedThread" :side="replyOnSide" />
+          <DetailReplyBox
+            :key="selectedThread.thread.key"
+            :view="selectedThread"
+            :side="replyOnSide"
+          />
         </div>
       </div>
     </template>

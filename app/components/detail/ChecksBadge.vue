@@ -17,6 +17,6 @@ const BADGES = {
 
 <template>
   <DetailChecksPopover v-if="currentPr" :checks="checks" :pr-url="currentPr.url">
-    <UButton size="xs" variant="soft" v-bind="BADGES[checks.state]" class="shrink-0" :label="checksLabel(checks)" @click="commands.openChecks" />
+    <UButton size="sm" variant="soft" v-bind="BADGES[checks.state]" class="shrink-0" :label="checksLabel(checks)" @click="commands.openChecks" />
   </DetailChecksPopover>
 </template>

@@ -266,7 +266,6 @@ defineExpose({
         <UButton
           icon="i-lucide-file-diff"
           label="Suggest change"
-          size="xs"
           variant="ghost"
           color="neutral"
           @click="insertSuggestion"

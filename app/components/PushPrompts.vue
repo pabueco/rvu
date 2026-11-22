@@ -83,14 +83,13 @@ watch(failedPromptSend, (failed) => {
         <AppTooltip text="Ask again after the next push">
           <UButton
             label="Not now"
-            size="xs"
             variant="ghost"
             color="neutral"
             class="shrink-0"
             @click="dismissPrompt(prompt)"
           />
         </AppTooltip>
-        <UButton label="Send" size="xs" class="shrink-0" :loading="sendingPrs[prompt.prKey]" @click="sendPrompt(prompt)" />
+        <UButton label="Send" class="shrink-0" :loading="sendingPrs[prompt.prKey]" @click="sendPrompt(prompt)" />
       </div>
       <p v-if="prompt.looksLikeRestack" class="mt-1 pl-7 text-xs text-warning">
         This looks like a restack: the diff is the same size, so your fix may not be in yet.

@@ -54,7 +54,7 @@ async function discard() {
 </script>
 
 <template>
-  <UFieldGroup size="xs" class="shrink-0">
+  <UFieldGroup class="shrink-0">
     <AppTooltip shortcut="reviewComment" :text="tooltip">
       <UButton
         icon="i-lucide-list-checks"

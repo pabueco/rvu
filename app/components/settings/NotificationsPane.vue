@@ -36,7 +36,6 @@ const pickRuns = whenPicked(runOptions, runs => setNotificationSettings({ runs }
         :content="false"
         variant="pill"
         color="neutral"
-        size="xs"
         :ui="{ list: 'w-auto' }"
         aria-label="Notify when an action finishes"
         @update:model-value="pickRuns"

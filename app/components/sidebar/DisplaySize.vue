@@ -12,7 +12,6 @@ const tone = (changed: boolean) => changed ? 'text-default' : 'text-dimmed'
     <UButton
       icon="i-lucide-zoom-in"
       :label="`${uiZoom}%`"
-      size="xs"
       variant="ghost"
       color="neutral"
       class="tabular-nums"
@@ -25,7 +24,6 @@ const tone = (changed: boolean) => changed ? 'text-default' : 'text-dimmed'
     <UButton
       icon="i-lucide-type"
       :label="`${contentTextSize}px`"
-      size="xs"
       variant="ghost"
       color="neutral"
       class="tabular-nums"

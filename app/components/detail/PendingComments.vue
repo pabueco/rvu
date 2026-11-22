@@ -28,7 +28,6 @@ const firstLine = (body: string) => body.trim().split('\n')[0]!.trim()
   <UPopover v-model:open="open" :content="{ align: 'start' }">
     <AppTooltip text="Comments in your pending review. They go out with this review.">
       <UButton
-        size="xs"
         variant="ghost"
         color="neutral"
         :label="comments.length === 1 ? '1 pending comment' : `${comments.length} pending comments`"

@@ -1,9 +1,12 @@
 <script setup lang="ts">
+import type { SelectMenuProps } from '@nuxt/ui'
+
 // Picks people to review, searching the repo's mentionable users by login and name.
 // Picks are applied together when the menu closes, as on GitHub, so choosing several
 // makes one change rather than one per click.
 const props = defineProps<{
   repo: string
+  size?: SelectMenuProps['size']
   /** Who's asked now. */
   chosen: string[]
   /** People who can't be asked, such as the PR's author. */
@@ -47,7 +50,7 @@ function setOpen(value: boolean) {
     :search-input="{ placeholder: 'Search people…' }"
     :disabled="disabled"
     icon="i-lucide-user-plus"
-    size="xs"
+    :size="size"
     variant="soft"
     color="neutral"
     class="shrink-0"

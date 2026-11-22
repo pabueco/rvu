@@ -25,10 +25,10 @@ const error = computed(() => props.run.end?.status === 'failed' ? props.run.end.
       </span>
       <span class="flex-1" />
       <AppTooltip v-if="isRunning(run)" text="Cancel">
-        <UButton icon="i-lucide-square" size="xs" variant="ghost" color="neutral" aria-label="Cancel" :loading="cancelling.has(run.id)" @click="cancel(run)" />
+        <UButton icon="i-lucide-square" variant="ghost" color="neutral" aria-label="Cancel" :loading="cancelling.has(run.id)" @click="cancel(run)" />
       </AppTooltip>
       <AppTooltip text="Run again">
-        <UButton icon="i-lucide-rotate-cw" size="xs" variant="ghost" color="neutral" aria-label="Run again" @click="runAgain(run)" />
+        <UButton icon="i-lucide-rotate-cw" variant="ghost" color="neutral" aria-label="Run again" @click="runAgain(run)" />
       </AppTooltip>
     </div>
     <slot />

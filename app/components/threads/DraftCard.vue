@@ -68,8 +68,8 @@ const stateLabel = computed(() => props.draft.status === 'held' ? null : state.v
       {{ draft.error }}
     </p>
     <div class="flex gap-1">
-      <UButton label="Send now" size="xs" variant="soft" :disabled="draft.status === 'sending'" @click="send(draft)" />
-      <UButton label="Discard" size="xs" variant="ghost" color="neutral" @click="discard(draft.threadKey)" />
+      <UButton label="Send now" variant="soft" :disabled="draft.status === 'sending'" @click="send(draft)" />
+      <UButton label="Discard" variant="ghost" color="neutral" @click="discard(draft.threadKey)" />
     </div>
   </div>
 </template>

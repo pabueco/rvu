@@ -119,7 +119,6 @@ const toggleRow = (prKey: string, range: boolean) =>
         <div class="flex-1 grid place-items-center">
           <RoleFilter
             class="ml-2"
-            size="md"
             :model-value="dashboardFilter"
             :counts="roleCounts"
             keyed

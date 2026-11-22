@@ -86,7 +86,6 @@ async function toggleSeen() {
           <UButton
             :icon="seen === 'seen' ? 'i-lucide-circle-check' : 'i-lucide-circle'"
             :label="seen === 'seen' ? 'Seen' : 'Mark seen'"
-            size="xs"
             :variant="seen === 'seen' ? 'soft' : 'ghost'"
             :color="seen === 'seen' ? 'success' : 'neutral'"
             class="shrink-0"
@@ -105,7 +104,6 @@ async function toggleSeen() {
           <UButton
             icon="i-lucide-code"
             label="Open in editor"
-            size="xs"
             variant="ghost"
             color="neutral"
             class="shrink-0"
@@ -114,7 +112,7 @@ async function toggleSeen() {
         </AppTooltip>
         <UDropdownMenu :items="menu" :content="{ align: 'end' }">
           <AppTooltip text="More">
-            <UButton icon="i-lucide-ellipsis" size="xs" variant="ghost" color="neutral" aria-label="More" class="shrink-0" />
+            <UButton icon="i-lucide-ellipsis" variant="ghost" color="neutral" aria-label="More" class="shrink-0" />
           </AppTooltip>
         </UDropdownMenu>
       </div>
@@ -138,7 +136,7 @@ async function toggleSeen() {
 
         <div v-if="folded" class="rounded-md border border-dashed border-accented px-4 py-6 text-center text-sm text-muted space-y-2">
           <p>Generated file. Its diff is hidden.</p>
-          <UButton label="Show diff" size="xs" variant="soft" color="neutral" @click="shownGenerated = new Set([...shownGenerated, file.path])" />
+          <UButton label="Show diff" variant="soft" color="neutral" @click="shownGenerated = new Set([...shownGenerated, file.path])" />
         </div>
         <p v-else-if="noLines" class="rounded-md border border-dashed border-accented px-4 py-6 text-center text-sm text-muted">
           {{ noLines }}

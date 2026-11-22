@@ -38,7 +38,7 @@ function pick(value: string | number) {
     :content="false"
     variant="pill"
     color="neutral"
-    :size="size ?? 'xs'"
+    :size="size"
     :ui="{ list: 'w-auto' }"
     aria-label="Filter by your role on the PR"
     @update:model-value="pick"

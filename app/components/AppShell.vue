@@ -67,7 +67,6 @@ const list = computed(() => {
       <AppTooltip v-else shortcut="toggleSidebar" side="right">
         <UButton
           icon="i-lucide-panel-left-open"
-          size="xs"
           variant="ghost"
           color="neutral"
           class="absolute bottom-2 left-2 z-10"
@@ -105,7 +104,6 @@ const list = computed(() => {
       <AppTooltip v-else-if="currentPrRuns.length && !inActionsFolder" shortcut="toggleRunPanel" side="left">
         <UButton
           :icon="hiddenRuns.running ? 'i-lucide-loader-circle' : 'i-lucide-panel-right-open'"
-          size="xs"
           variant="ghost"
           color="neutral"
           class="absolute bottom-2 right-2 z-10"

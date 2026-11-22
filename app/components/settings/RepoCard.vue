@@ -32,7 +32,7 @@ const providerNote = computed(() => {
         {{ repo }}
       </h3>
       <span class="text-xs text-muted">{{ providerNote }}</span>
-      <UButton label="Remove repo" size="xs" variant="ghost" color="error" @click="removeRepo(repo)" />
+      <UButton label="Remove repo" variant="ghost" color="error" @click="removeRepo(repo)" />
     </div>
     <SettingsRow
       v-slot="{ id }"
@@ -59,7 +59,6 @@ const providerNote = computed(() => {
         :content="false"
         variant="pill"
         color="neutral"
-        size="xs"
         :ui="{ list: 'w-auto' }"
         :aria-label="`Provider for ${repo}`"
         @update:model-value="pickProvider"

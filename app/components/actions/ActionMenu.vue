@@ -57,7 +57,6 @@ const items = computed(() => {
     <UButton
       icon="i-lucide-play"
       trailing-icon="i-lucide-chevron-down"
-      size="xs"
       variant="soft"
       color="neutral"
       label="Run"

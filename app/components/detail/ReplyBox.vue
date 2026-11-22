@@ -183,7 +183,6 @@ watch(quoteRequest, (request) => {
           <div class="flex items-center gap-1" role="tablist" aria-label="Comment or review">
             <UButton
               label="Comment"
-              size="xs"
               role="tab"
               color="neutral"
               :aria-selected="!review"
@@ -196,7 +195,6 @@ watch(quoteRequest, (request) => {
                   :label="verdict ? `Review · ${verdict.label}` : 'Review'"
                   :icon="verdict?.icon"
                   trailing-icon="i-lucide-chevron-down"
-                  size="xs"
                   role="tab"
                   :aria-selected="Boolean(verdict)"
                   :color="verdict?.color ?? 'neutral'"

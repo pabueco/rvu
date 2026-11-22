@@ -22,7 +22,6 @@ const run = computed(() => runs.value.find(r => r.id === selectedRunId.value) ??
             <UButton
               label="Open PR"
               icon="i-lucide-git-pull-request"
-              size="xs"
               variant="soft"
               color="neutral"
               class="shrink-0"
@@ -34,7 +33,6 @@ const run = computed(() => runs.value.find(r => r.id === selectedRunId.value) ??
             <AppTooltip text="Copy command">
               <UButton
                 icon="i-lucide-copy"
-                size="xs"
                 variant="ghost"
                 color="neutral"
                 aria-label="Copy command"

@@ -97,8 +97,6 @@ async function toggleSeen(file: FileChange) {
         :content="false"
         variant="pill"
         color="neutral"
-        size="xs"
-        :ui="{ leadingIcon: 'size-3' }"
         aria-label="Which version of the PR to show"
         @update:model-value="setSource"
       >
@@ -140,7 +138,6 @@ async function toggleSeen(file: FileChange) {
         <UInput
           v-model="files.filter.value"
           icon="i-lucide-search"
-          size="xs"
           placeholder="Filter files"
           class="flex-1 min-w-0"
           aria-label="Filter files by path"
@@ -149,7 +146,6 @@ async function toggleSeen(file: FileChange) {
           v-if="files.source.value !== 'difference'"
           icon="i-lucide-eye"
           label="Hide seen"
-          size="xs"
           color="neutral"
           :variant="files.hideSeen.value ? 'soft' : 'ghost'"
           :aria-pressed="files.hideSeen.value"

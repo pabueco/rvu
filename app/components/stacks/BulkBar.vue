@@ -54,7 +54,7 @@ useHotkeys([{
       @update:model-value="toggleAll"
     />
     <UDropdownMenu :items="stateMenu" :content="{ align: 'start', side: 'top' }" :disabled="!count || busy">
-      <UButton size="xs" variant="soft" color="neutral" label="Status" trailing-icon="i-lucide-chevron-down" :loading="busy" />
+      <UButton variant="soft" color="neutral" label="Status" trailing-icon="i-lucide-chevron-down" :loading="busy" />
     </UDropdownMenu>
     <AppTooltip :text="repos.length > 1 ? 'Pick PRs of one repo to ask for review' : undefined">
       <ReviewerSelect
@@ -64,6 +64,6 @@ useHotkeys([{
         @apply="requestReviewers"
       />
     </AppTooltip>
-    <UButton size="xs" variant="ghost" color="neutral" label="Done" class="ms-2" @click="setSelecting(false)" />
+    <UButton variant="ghost" color="neutral" label="Done" class="ms-2" @click="setSelecting(false)" />
   </div>
 </template>

@@ -34,8 +34,8 @@ async function remove(id: string) {
         <span class="text-muted"> · {{ scopeLabel(action) }}</span>
       </span>
       <UBadge size="sm" variant="subtle" color="neutral" :label="action.mode === 'interactive' ? 'Interactive' : 'Background'" />
-      <UButton icon="i-lucide-pencil" size="xs" variant="ghost" color="neutral" :aria-label="`Edit ${action.name}`" @click="actionEdit = { action }" />
-      <UButton icon="i-lucide-trash-2" size="xs" variant="ghost" color="neutral" :aria-label="`Remove ${action.name}`" @click="remove(action.id)" />
+      <UButton icon="i-lucide-pencil" variant="ghost" color="neutral" :aria-label="`Edit ${action.name}`" @click="actionEdit = { action }" />
+      <UButton icon="i-lucide-trash-2" variant="ghost" color="neutral" :aria-label="`Remove ${action.name}`" @click="remove(action.id)" />
     </div>
   </SettingsSection>
   <p v-else class="text-sm text-muted">

@@ -1,5 +1,7 @@
 <script setup lang="ts">
-const props = defineProps<{ grouped: boolean }>()
+import type { ButtonProps } from '@nuxt/ui'
+
+const props = defineProps<{ grouped: boolean, size?: ButtonProps['size'] }>()
 defineEmits<{ toggle: [] }>()
 
 const label = computed(() => props.grouped ? 'Show as a flat list' : 'Group by stack and PR')
@@ -9,7 +11,7 @@ const label = computed(() => props.grouped ? 'Show as a flat list' : 'Group by s
   <AppTooltip :text="label">
     <UButton
       :icon="grouped ? 'i-lucide-list' : 'i-lucide-list-tree'"
-      size="xs"
+      :size="size"
       variant="ghost"
       color="neutral"
       :aria-label="label"

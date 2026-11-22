@@ -65,7 +65,6 @@ const limitRows = computed(() => rateLimitRows(rateBudgets.value, now.value))
           <AppTooltip shortcut="reload">
             <UButton
               icon="i-lucide-refresh-cw"
-              size="xs"
               variant="ghost"
               color="neutral"
               aria-label="Reload"

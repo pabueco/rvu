@@ -39,8 +39,8 @@ async function remove(id: string) {
       </span>
       <span v-if="rule.builtIn" class="text-xs text-dimmed">Built in</span>
       <template v-else>
-        <UButton icon="i-lucide-pencil" size="xs" variant="ghost" color="neutral" :aria-label="`Edit ${rule.label}`" @click="edit(rule)" />
-        <UButton icon="i-lucide-trash-2" size="xs" variant="ghost" color="neutral" :aria-label="`Remove ${rule.label}`" @click="remove(rule.id)" />
+        <UButton icon="i-lucide-pencil" variant="ghost" color="neutral" :aria-label="`Edit ${rule.label}`" @click="edit(rule)" />
+        <UButton icon="i-lucide-trash-2" variant="ghost" color="neutral" :aria-label="`Remove ${rule.label}`" @click="remove(rule.id)" />
       </template>
     </div>
   </SettingsSection>

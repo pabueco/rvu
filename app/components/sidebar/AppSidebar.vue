@@ -50,7 +50,7 @@ const yourMoves = computed(() =>
         <p class="text-xs text-muted">
           No repos yet. Add one from the File menu, or here.
         </p>
-        <UButton label="Add repo…" size="xs" variant="soft" @click="addRepoOpen = true" />
+        <UButton label="Add repo…" variant="soft" @click="addRepoOpen = true" />
       </div>
       <SidebarRepoSection v-for="section in sidebar" :key="section.repo" :section="section" />
     </div>
@@ -64,7 +64,6 @@ const yourMoves = computed(() =>
         <AppTooltip shortcut="toggleSidebar">
           <UButton
             icon="i-lucide-panel-left-close"
-            size="xs"
             variant="ghost"
             color="neutral"
             aria-label="Hide the sidebar"
@@ -75,7 +74,6 @@ const yourMoves = computed(() =>
         <AppTooltip text="Help">
           <UButton
             icon="i-lucide-circle-help"
-            size="xs"
             variant="ghost"
             color="neutral"
             aria-label="Help"
@@ -85,7 +83,6 @@ const yourMoves = computed(() =>
         <AppTooltip shortcut="openSettings">
           <UButton
             icon="i-lucide-settings"
-            size="xs"
             variant="ghost"
             color="neutral"
             aria-label="Settings"

@@ -180,7 +180,7 @@ async function saveEdit() {
               v-if="clamps && overflows"
               class="absolute inset-x-0 bottom-0 bg-linear-to-b from-transparent to-(--ui-bg) to-60% pt-8"
             >
-              <UButton label="Show full description" size="xs" variant="link" color="neutral" class="px-0" @click="showsAll = true" />
+              <UButton label="Show full description" variant="link" color="neutral" class="px-0" @click="showsAll = true" />
             </div>
           </div>
           <p v-else-if="event.reviewState && !event.inlineCommentCount" class="text-sm text-muted">
