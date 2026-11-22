@@ -387,6 +387,25 @@ export class GitHubAdapter implements HostAdapter {
     await this.graphql(PR_STATE_CHANGES[change], { id: prNodeId })
   }
 
+  // REST, because it takes logins, and GraphQL's `requestReviews` wants node ids.
+  async requestReviewers(repo: string, number: number, logins: string[]) {
+    await this.sendReviewRequests('POST', repo, number, logins)
+  }
+
+  async removeReviewRequests(repo: string, number: number, logins: string[]) {
+    await this.sendReviewRequests('DELETE', repo, number, logins)
+  }
+
+  private async sendReviewRequests(method: 'POST' | 'DELETE', repo: string, number: number, logins: string[]) {
+    const res = await this.send({
+      method,
+      path: `/repos/${repo}/pulls/${number}/requested_reviewers`,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reviewers: logins }),
+    })
+    if (res.status !== 200 && res.status !== 201) throw errorFrom(res)
+  }
+
   async renderMarkdown(repo: string, text: string): Promise<string> {
     const res = await this.send({
       method: 'POST',

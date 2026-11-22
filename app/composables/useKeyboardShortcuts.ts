@@ -16,6 +16,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
   const files = usePrFiles()
   const stacks = useStacks()
   const commands = usePrCommands()
+  const prSelection = usePrSelection()
   const { settingsOpen, shortcutsOpen, commandBarOpen } = useAppDialogs()
   const { panelCollapsed, setPanelCollapsed } = useActionRuns()
   const toast = useToast()
@@ -63,6 +64,9 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     goConversation: () => showTab('conversation'),
     goFiles: () => showTab('files'),
     goStack: () => showTab('stack'),
+    toggleSelecting: () => {
+      if (prSelection.canSelect.value) prSelection.setSelecting(!prSelection.selecting.value)
+    },
     toggleSeen: () => {
       const file = files.selectedFile.value
       if (files.shown.value && file && files.seenOf(file) !== null) void attempt(() => files.toggleSeen(file, { advance: true }))

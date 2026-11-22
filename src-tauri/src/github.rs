@@ -17,6 +17,34 @@ const ALLOWED_HEADERS: [&str; 3] = ["if-none-match", "content-type", "accept"];
 /// Long enough for the largest video GitHub takes on a slow connection.
 const UPLOAD_TIMEOUT: Duration = Duration::from_secs(600);
 
+/// GET and POST, plus DELETE only where the app takes back a review request, so
+/// script in the webview couldn't delete anything else, such as a repo or a branch.
+fn method_for(method: &str, path: &str) -> Result<reqwest::Method, String> {
+    match method {
+        "GET" => Ok(reqwest::Method::GET),
+        "POST" => Ok(reqwest::Method::POST),
+        "DELETE" if is_review_requests_path(path) => Ok(reqwest::Method::DELETE),
+        other => Err(format!("method {other} is not allowed here")),
+    }
+}
+
+/// `/repos/{owner}/{name}/pulls/{number}/requested_reviewers`, and nothing more.
+fn is_review_requests_path(path: &str) -> bool {
+    // Owner and repo names only use these, and "." or ".." would walk up the path.
+    let is_name = |s: &str| {
+        !s.is_empty()
+            && s != "."
+            && s != ".."
+            && s.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c))
+    };
+    let parts: Vec<&str> = path.split('/').collect();
+    matches!(
+        parts.as_slice(),
+        ["", "repos", owner, name, "pulls", number, "requested_reviewers"]
+            if is_name(owner) && is_name(name) && !number.is_empty() && number.chars().all(|c| c.is_ascii_digit())
+    )
+}
+
 pub struct GitHub {
     client: reqwest::Client,
     token: Mutex<Option<String>>,
@@ -101,11 +129,7 @@ impl GitHub {
     }
 
     async fn send(&self, req: &GithubRequest, token: &str) -> Result<reqwest::Response, String> {
-        let method = match req.method.as_str() {
-            "GET" => reqwest::Method::GET,
-            "POST" => reqwest::Method::POST,
-            other => return Err(format!("method {other} is not allowed")),
-        };
+        let method = method_for(&req.method, &req.path)?;
         let mut builder = self
             .client
             .request(method, format!("{API}{}", req.path))
@@ -153,5 +177,41 @@ impl GitHub {
                 .map_err(|e| e.to_string())
         })
         .await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn allows_get_and_post_anywhere() {
+        assert_eq!(method_for("GET", "/repos/o/r").unwrap(), reqwest::Method::GET);
+        assert_eq!(method_for("POST", "/graphql").unwrap(), reqwest::Method::POST);
+    }
+
+    #[test]
+    fn allows_delete_only_on_review_requests() {
+        assert_eq!(
+            method_for("DELETE", "/repos/o/r/pulls/12/requested_reviewers").unwrap(),
+            reqwest::Method::DELETE
+        );
+        for path in [
+            "/repos/o/r",
+            "/repos/o/r/git/refs/heads/main",
+            "/repos/o/r/pulls/12/requested_reviewers/extra",
+            "/repos/o/r/pulls/x/requested_reviewers",
+            "/repos/o/../pulls/12/requested_reviewers",
+            "/repos/o/r?x=1/pulls/12/requested_reviewers",
+            "/repos//r/pulls/12/requested_reviewers",
+        ] {
+            assert!(method_for("DELETE", path).is_err(), "{path}");
+        }
+    }
+
+    #[test]
+    fn refuses_other_methods() {
+        assert!(method_for("PUT", "/repos/o/r/pulls/12/requested_reviewers").is_err());
+        assert!(method_for("PATCH", "/repos/o/r").is_err());
     }
 }

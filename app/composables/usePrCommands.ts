@@ -1,7 +1,9 @@
+import { reviewerChanges } from '@core/domain/bulkEdit'
 import { vscodeLink } from '@core/domain/editorLink'
 import { firstChangedLine } from '@core/domain/prFiles'
 import { checkoutCommand, prWebUrl, PROVIDER_LABELS, type Provider } from '@core/domain/prLinks'
 import { prStateChanges, type ChangeablePrState } from '@core/domain/prStatus'
+import { openReviewRequests } from '@core/domain/reviewers'
 import { isAuthor, isDirectlyRequested } from '@core/domain/roles'
 import type { PendingReviewComment, ReviewVerdict } from '@core/domain/types'
 import { openExternal } from '~/platform/tauri'
@@ -118,6 +120,29 @@ export function usePrCommands() {
     await engine.refresh(pr.key).catch(() => null)
   }
 
+  /** The people asked to review whose request is still open. Teams aren't picked here, so they're left as they are. */
+  const requestedReviewers = computed(() => {
+    const snapshot = currentPr.value && snapshots.value.get(currentPr.value.key)
+    return snapshot ? openReviewRequests(snapshot).flatMap(r => (r.kind === 'user' ? [r.login] : [])) : []
+  })
+
+  /** Asks the newly chosen people and takes back the requests of those no longer chosen. */
+  async function setReviewers(chosen: string[]) {
+    const pr = currentPr.value
+    const { added, removed } = reviewerChanges(requestedReviewers.value, chosen)
+    if (!pr || (!added.length && !removed.length)) return
+    const { host, engine } = services()
+    try {
+      if (added.length) await host.requestReviewers(pr.repo, pr.number, added)
+      if (removed.length) await host.removeReviewRequests(pr.repo, pr.number, removed)
+    }
+    catch (e) {
+      toast.add({ title: e instanceof Error ? e.message : String(e), color: 'error' })
+    }
+    // Also after a failure, since asking may have gone through before taking back failed.
+    await engine.refresh(pr.key).catch(() => null)
+  }
+
   /** Reads the PR again now, rather than when a sync gets to it. */
   async function refresh() {
     files.reload()
@@ -144,6 +169,8 @@ export function usePrCommands() {
     openOnGitHub: () => open(currentPr.value?.url),
     openChecks: () => open(checksUrl()),
     setPrState,
+    requestedReviewers,
+    setReviewers,
     refresh,
     isMine,
     canReview,

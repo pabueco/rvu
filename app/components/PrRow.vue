@@ -19,8 +19,12 @@ const props = defineProps<{
   dimmed?: boolean
   /** Whether its time says when it last changed, or how long it has waited where it stands. */
   time?: 'updated' | 'waiting'
+  /** Picking PRs to change together: a click selects it rather than opening it. */
+  selecting?: boolean
+  selected?: boolean
 }>()
-const emit = defineEmits<{ open: [] }>()
+/** `range` when Shift was held, to select every row from the last one clicked. */
+const emit = defineEmits<{ open: [], toggle: [range: boolean] }>()
 const { viewer, prLoad } = useWorkspace()
 const copy = useCopy()
 const now = useNow()
@@ -54,6 +58,12 @@ const reviewerGroups = computed(() => verdictGroups(props.item.progress?.people 
 const since = computed(() => (props.time === 'waiting' ? prWaitingSince(props.item) : props.item.pr.updatedAt))
 /** A draft waits on nobody but its author. */
 const longWait = computed(() => props.time === 'waiting' && props.item.turn !== 'draft' && isLongWait(since.value, now.value))
+
+const click = (event: MouseEvent) => (props.selecting ? emit('toggle', event.shiftKey) : emit('open'))
+const background = computed(() => {
+  if (props.selecting && props.selected) return 'bg-primary/10 hover:bg-primary/15'
+  return props.current ? 'list-item-selected' : 'hover:bg-elevated/50'
+})
 </script>
 
 <template>
@@ -61,12 +71,17 @@ const longWait = computed(() => props.time === 'waiting' && props.item.turn !== 
     :class="[
       ROW_COLUMNS,
       'h-13 cursor-default rounded-md text-[13px] transition-opacity',
-      current ? 'list-item-selected' : 'hover:bg-elevated/50',
+      background,
+      // So a shift+click selects rows, not the text between them.
+      { 'select-none': selecting },
       { 'opacity-30': dimmed },
     ]"
-    @click="emit('open')"
+    @click="click"
   >
-    <span />
+    <!-- The checkbox's click toggles here, where Shift can be read, rather than through its own update. -->
+    <span class="flex" @click.stop="click">
+      <UCheckbox v-if="selecting" :model-value="selected" :aria-label="`Select ${item.pr.title}`" />
+    </span>
     <span class="relative z-20 flex" :style="{ marginLeft: indent }">
       <USkeleton v-if="unknown" class="size-3.5 rounded-full" />
       <SidebarPrGlyph v-else :tone="item.progress?.tone ?? null" />
@@ -79,7 +94,7 @@ const longWait = computed(() => props.time === 'waiting' && props.item.turn !== 
           class="block w-full truncate text-left font-medium leading-[18px]"
           :class="[item.pr.isDraft ? 'text-muted' : 'text-highlighted', { 'first-letter:uppercase': item.title.type }]"
           :aria-current="current ? 'page' : undefined"
-          @click.stop="emit('open')"
+          @click.stop="click"
         >
           {{ item.title.description }}
         </button>

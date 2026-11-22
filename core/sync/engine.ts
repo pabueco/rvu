@@ -140,6 +140,11 @@ export class SyncEngine {
     await this.fetchSignalsFor(current().filter(s => s.pr.status === 'open' && !s.pr.signals))
   }
 
+  /** Reads PRs of one repo again now, in batches, as after the app changed them. */
+  async refreshMany(repo: string, prKeys: string[]) {
+    await this.fetchDetailsFor(repo, prKeys.flatMap(key => this.snapshots.get(key) ?? []))
+  }
+
   /** Checks finish without touching `updatedAt`, and only the PR on screen shows them. */
   async refreshSignals(prKey: string) {
     const prior = this.snapshots.get(prKey)

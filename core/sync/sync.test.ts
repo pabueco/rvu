@@ -239,6 +239,8 @@ class FakeHost implements HostAdapter {
   editMessage = async () => {}
   deleteMessage = async () => {}
   changePrState = async () => {}
+  requestReviewers = async () => {}
+  removeReviewRequests = async () => {}
   fetchCheckDetails = async () => ({})
 
   listOpenPulls = async (_repo: string, page: number, etag: string | null): Promise<PullIndexPage> => {

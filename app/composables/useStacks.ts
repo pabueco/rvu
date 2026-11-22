@@ -75,5 +75,5 @@ function init() {
 /** The Stack tab and the Dashboard: what's shown, moving through it, and loading all of it. */
 export function useStacks() {
   if (!initialized) init()
-  return { shown, dashboardItems, openPr, step, nextYours }
+  return { shown, dashboardItems, visiblePrs, openPr, step, nextYours }
 }

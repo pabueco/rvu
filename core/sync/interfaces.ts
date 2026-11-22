@@ -103,6 +103,10 @@ export interface HostAdapter {
   editMessage(message: MessageRemote, body: string): Promise<void>
   deleteMessage(message: MessageRemote): Promise<void>
   changePrState(prNodeId: string, change: PrStateChange): Promise<void>
+  /** Asks these people to review, or to review again if they already did. */
+  requestReviewers(repo: string, number: number, logins: string[]): Promise<void>
+  /** Takes back review requests that are still open. */
+  removeReviewRequests(repo: string, number: number, logins: string[]): Promise<void>
   /** The host's own rendering, so a preview matches what gets posted. */
   renderMarkdown(repo: string, text: string): Promise<string>
   /** Returns the URL to reference. Throws `not_found` if the viewer can't upload to this repo. */

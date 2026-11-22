@@ -805,6 +805,24 @@ describe('GitHubAdapter', () => {
     await expect(adapter.changePrState('PR1', 'close')).rejects.toThrow('Not allowed')
   })
 
+  it.each([
+    ['requestReviewers', 'POST'],
+    ['removeReviewRequests', 'DELETE'],
+  ] as const)('%s sends %s with the logins', async (method, httpMethod) => {
+    const { adapter, requests } = adapterWith(() => ({ status: httpMethod === 'POST' ? 201 : 200 }))
+    await adapter[method]('o/r', 12, ['ann', 'bob'])
+    expect(requests).toEqual([expect.objectContaining({
+      method: httpMethod,
+      path: '/repos/o/r/pulls/12/requested_reviewers',
+      body: JSON.stringify({ reviewers: ['ann', 'bob'] }),
+    })])
+  })
+
+  it('passes on why a review request was refused', async () => {
+    const { adapter } = adapterWith(() => ({ status: 422, body: JSON.stringify({ message: 'Validation Failed', errors: [{ message: 'Reviews may only be requested from collaborators.' }] }) }))
+    await expect(adapter.requestReviewers('o/r', 12, ['x'])).rejects.toThrow('Reviews may only be requested from collaborators.')
+  })
+
   it('reads the next page from the Link header', async () => {
     const { adapter } = adapterWith(() => ({
       body: '[]',

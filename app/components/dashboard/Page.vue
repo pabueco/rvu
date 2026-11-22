@@ -7,9 +7,10 @@ import { ROW_COLUMNS, WIDE_ONLY } from '~/rowColumns'
 
 // The Dashboard: every open stack and PR the viewer has a part in, of one repo or all
 // of them, grouped by whose move it is. Stacks start collapsed, and open to the same
-// list as the Stack tab.
+// list as the Stack tab. While selecting, a click picks PRs to change together.
 const { repos, dashboardRepo, setDashboardRepo, dashboardFilter, setDashboardFilter, dashboardSort, setDashboardSort } = useWorkspace()
 const { dashboardItems, openPr } = useStacks()
+const { selecting, selectedKeys, toggle: toggleSelected } = usePrSelection()
 const { isCollapsed, toggle, setCollapsed } = useCollapsed()
 
 /** Reka's select can't hold null, and no repo is called this, as repos are `owner/name`. */
@@ -40,93 +41,125 @@ const groupCollapsed = (turn: Turn) => isCollapsed(collapseKeys.dashboardGroup(t
 const stacks = computed(() => groups.value.flatMap(g => g.items.flatMap(item => (item.kind === 'stack' ? [item.stack] : []))))
 const allOpen = computed(() => stacks.value.length > 0 && stacks.value.every(isOpen))
 const toggleAll = () => setCollapsed(stacks.value.map(stackKey), allOpen.value)
+
+/** The PR rows on the page, which selecting all picks: none in a collapsed group or stack. */
+const shownPrs = computed(() => groups.value
+  .filter(g => !groupCollapsed(g.turn))
+  .flatMap(g => g.items.flatMap((item) => {
+    if (item.kind === 'pr') return [item.pr]
+    return isOpen(item.stack) ? item.stack.members : []
+  })))
+const shownKeys = computed(() => shownPrs.value.map(m => m.pr.key))
+const toggleRow = (prKey: string, range: boolean) => toggleSelected(prKey, range ? shownKeys.value : undefined)
 </script>
 
 <template>
-  <!-- A container, as its rows drop columns by its width, see `ROW_COLUMNS`. -->
-  <section class="@container flex-1 min-h-0 overflow-y-auto px-5 py-4" aria-label="Dashboard">
-    <header class="flex items-center gap-2.5 pb-1">
-      <h2 class="text-lg font-semibold text-highlighted">Dashboard</h2>
-      <USelect
-        v-if="repos.length > 1"
-        :model-value="dashboardRepo ?? ALL_REPOS"
-        :items="repoItems"
-        size="xs"
-        variant="soft"
-        :ui="{ content: 'min-w-fit' }"
-        aria-label="Repo"
-        @update:model-value="pickRepo($event as string)"
-      />
-      <ThreadsRoleFilter class="ml-2" :model-value="dashboardFilter" :counts="roleCounts" keyed @update:model-value="setDashboardFilter" />
-      <span class="flex-1" />
-      <USelect
-        :model-value="dashboardSort"
-        :items="DASHBOARD_SORTS"
-        size="xs"
-        variant="soft"
-        :ui="{ content: 'min-w-fit' }"
-        aria-label="Sort"
-        @update:model-value="setDashboardSort($event as DashboardSort)"
-      />
-      <UButton
-        v-if="stacks.length"
-        size="xs"
-        variant="outline"
-        color="neutral"
-        :icon="allOpen ? 'i-lucide-chevrons-down-up' : 'i-lucide-chevrons-up-down'"
-        :label="allOpen ? 'Collapse all' : 'Expand all'"
-        @click="toggleAll"
-      />
-    </header>
+  <!-- The bar floats over the bottom of the scrolling list, which leaves room for it below its last row. -->
+  <div class="relative flex min-h-0 flex-1 flex-col">
+    <!-- A container, as its rows drop columns by its width, see `ROW_COLUMNS`. -->
+    <section class="@container min-h-0 flex-1 overflow-y-auto px-5 py-4" :class="{ 'pb-20': selecting }" aria-label="Dashboard">
+      <header class="flex items-center gap-2.5 pb-1">
+        <h2 class="text-lg font-semibold text-highlighted">Dashboard</h2>
+        <USelect
+          v-if="repos.length > 1"
+          :model-value="dashboardRepo ?? ALL_REPOS"
+          :items="repoItems"
+          size="xs"
+          variant="soft"
+          :ui="{ content: 'min-w-fit' }"
+          aria-label="Repo"
+          @update:model-value="pickRepo($event as string)"
+        />
+        <ThreadsRoleFilter class="ml-2" :model-value="dashboardFilter" :counts="roleCounts" keyed @update:model-value="setDashboardFilter" />
+        <span class="flex-1" />
+        <USelect
+          :model-value="dashboardSort"
+          :items="DASHBOARD_SORTS"
+          size="xs"
+          variant="soft"
+          :ui="{ content: 'min-w-fit' }"
+          aria-label="Sort"
+          @update:model-value="setDashboardSort($event as DashboardSort)"
+        />
+        <UButton
+          v-if="stacks.length"
+          size="xs"
+          variant="outline"
+          color="neutral"
+          :icon="allOpen ? 'i-lucide-chevrons-down-up' : 'i-lucide-chevrons-up-down'"
+          :label="allOpen ? 'Collapse all' : 'Expand all'"
+          @click="toggleAll"
+        />
+        <StacksSelectButton v-if="groups.length" />
+      </header>
 
-    <p v-if="!groups.length" class="py-6 text-center text-sm text-muted">
-      {{ emptyMessage }}
-    </p>
+      <p v-if="!groups.length" class="py-6 text-center text-sm text-muted">
+        {{ emptyMessage }}
+      </p>
 
-    <!-- Stays in view while scrolling, above the rows' glyphs and rails. Sticking stops
-         short of the page's padding, so it's offset by that padding to reach the top edge. -->
-    <div v-else :class="[ROW_COLUMNS, 'sticky -top-4 z-30 h-8 border-b border-default bg-default text-xs text-muted']">
-      <span class="col-start-3">Stack or PR</span>
-      <span>Status</span>
-      <span :class="WIDE_ONLY">Progress</span>
-      <span>Signals</span>
-      <span>Author</span>
-      <span class="justify-end" :class="WIDE_ONLY">Size</span>
-      <span />
-      <span class="text-right">{{ time === 'waiting' ? 'Waiting' : 'Updated' }}</span>
-    </div>
+      <!-- Stays in view while scrolling, above the rows' glyphs and rails. Sticking stops
+           short of the page's padding, so it's offset by that padding to reach the top edge. -->
+      <div v-else :class="[ROW_COLUMNS, 'sticky -top-4 z-30 h-8 border-b border-default bg-default text-xs text-muted']">
+        <span class="col-start-3">Stack or PR</span>
+        <span>Status</span>
+        <span :class="WIDE_ONLY">Progress</span>
+        <span>Signals</span>
+        <span>Author</span>
+        <span class="justify-end" :class="WIDE_ONLY">Size</span>
+        <span />
+        <span class="text-right">{{ time === 'waiting' ? 'Waiting' : 'Updated' }}</span>
+      </div>
 
-    <div v-for="group in groups" :key="group.turn" class="pt-3">
-      <ThreadsSectionHeader
-        :label="TURN_LABELS[group.turn]"
-        :count="group.items.length"
-        :collapsed="groupCollapsed(group.turn)"
-        :highlight="group.turn === 'yours'"
-        @toggle="toggle(collapseKeys.dashboardGroup(group.turn), groupCollapsedByDefault(group.turn))"
-      />
-      <!-- Items are always this far apart, so opening a stack only adds rows below it. -->
-      <div v-if="!groupCollapsed(group.turn)" class="space-y-1">
-        <template v-for="item in group.items" :key="item.key">
-          <!-- An open stack and its PRs share a frame, so it's clear where the stack ends.
-               An outline takes no room and draws over the rows, so their columns and hover
-               stay as they are. -->
-          <div
-            v-if="item.kind === 'stack'"
-            :class="{ 'overflow-hidden rounded-lg pb-2 outline outline-(--ui-border) -outline-offset-1': isOpen(item.stack) }"
-          >
-            <DashboardStackRow
-              :stack="item.stack"
-              :open="isOpen(item.stack)"
+      <div v-for="group in groups" :key="group.turn" class="pt-3">
+        <ThreadsSectionHeader
+          :label="TURN_LABELS[group.turn]"
+          :count="group.items.length"
+          :collapsed="groupCollapsed(group.turn)"
+          :highlight="group.turn === 'yours'"
+          @toggle="toggle(collapseKeys.dashboardGroup(group.turn), groupCollapsedByDefault(group.turn))"
+        />
+        <!-- Items are always this far apart, so opening a stack only adds rows below it. -->
+        <div v-if="!groupCollapsed(group.turn)" class="space-y-1">
+          <template v-for="item in group.items" :key="item.key">
+            <!-- An open stack and its PRs share a frame, so it's clear where the stack ends.
+                 An outline takes no room and draws over the rows, so their columns and hover
+                 stay as they are. -->
+            <div
+              v-if="item.kind === 'stack'"
+              :class="{ 'overflow-hidden rounded-lg pb-2 outline outline-(--ui-border) -outline-offset-1': isOpen(item.stack) }"
+            >
+              <DashboardStackRow
+                :stack="item.stack"
+                :open="isOpen(item.stack)"
+                :show-repo="!dashboardRepo"
+                :time="time"
+                @toggle="toggle(stackKey(item.stack), true)"
+                @open="openPr"
+              />
+              <StacksPrList
+                v-if="isOpen(item.stack)"
+                :members="item.stack.members"
+                :time="time"
+                :selecting="selecting"
+                :selected-keys="selectedKeys"
+                @open="openPr"
+                @toggle="toggleRow"
+              />
+            </div>
+            <PrRow
+              v-else
+              :item="item.pr"
               :show-repo="!dashboardRepo"
               :time="time"
-              @toggle="toggle(stackKey(item.stack), true)"
-              @open="openPr"
+              :selecting="selecting"
+              :selected="selectedKeys.has(item.pr.pr.key)"
+              @open="openPr(item.key)"
+              @toggle="toggleRow(item.pr.pr.key, $event)"
             />
-            <StacksPrList v-if="isOpen(item.stack)" :members="item.stack.members" :time="time" @open="openPr" />
-          </div>
-          <PrRow v-else :item="item.pr" :show-repo="!dashboardRepo" :time="time" @open="openPr(item.key)" />
-        </template>
+          </template>
+        </div>
       </div>
-    </div>
-  </section>
+    </section>
+    <StacksBulkBar :shown="shownPrs" class="absolute inset-x-0 bottom-4 mx-auto w-fit" />
+  </div>
 </template>

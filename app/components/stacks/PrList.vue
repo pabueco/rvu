@@ -13,8 +13,11 @@ const props = defineProps<{
   highlight?: Turn | null
   /** What the rows' time says, see `PrRow`. */
   time?: 'updated' | 'waiting'
+  /** Picking PRs to change together, see `PrRow`. */
+  selecting?: boolean
+  selectedKeys?: ReadonlySet<string>
 }>()
-const emit = defineEmits<{ open: [prKey: string] }>()
+const emit = defineEmits<{ open: [prKey: string], toggle: [prKey: string, range: boolean] }>()
 
 const TRUNK = 24
 /** How far a line stays clear of a glyph's center. */
@@ -65,7 +68,10 @@ const paths = computed(() => {
           :current="member.pr.key === currentPrKey"
           :dimmed="Boolean(highlight && member.turn !== highlight)"
           :time="time"
+          :selecting="selecting"
+          :selected="selectedKeys?.has(member.pr.key)"
           @open="emit('open', member.pr.key)"
+          @toggle="emit('toggle', member.pr.key, $event)"
         />
       </li>
     </ol>

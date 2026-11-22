@@ -1,5 +1,5 @@
 export interface TransportRequest {
-  method: 'GET' | 'POST'
+  method: 'GET' | 'POST' | 'DELETE'
   /** Path on api.github.com, starting with a slash. */
   path: string
   headers?: Record<string, string>
