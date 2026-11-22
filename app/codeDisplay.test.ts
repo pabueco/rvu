@@ -1,7 +1,7 @@
 import { processFile } from '@pierre/diffs'
 import { describe, expect, it } from 'vitest'
 import { filePatch } from '@core/domain/prFiles'
-import { DEFAULT_CODE_DISPLAY, diffOptions, diffStyleFor, SPLIT_MIN_WIDTH } from './codeDisplay'
+import { DEFAULT_CODE_DISPLAY, diffOptions, diffStyleFor, ligaturesOn, SPLIT_MIN_WIDTH, withLigatures } from './codeDisplay'
 
 describe('diffStyleFor', () => {
   it('splits on auto only when there is room', () => {
@@ -49,5 +49,22 @@ describe('filePatch, as the renderer reads it', () => {
 
   it('keeps every hunk', () => {
     expect(read({ path: 'a.ts', previousPath: null, status: 'modified', patch: `${hunks}\n@@ -20,2 +20,3 @@\n x\n+y\n z` })?.hunks).toHaveLength(2)
+  })
+})
+
+describe('ligatures', () => {
+  it('are on unless calt is turned off', () => {
+    expect(ligaturesOn('')).toBe(true)
+    expect(ligaturesOn('"ss01"')).toBe(true)
+    expect(ligaturesOn('"calt" 1')).toBe(true)
+    expect(ligaturesOn('"calt" 0')).toBe(false)
+    expect(ligaturesOn("'ss01', 'calt' off")).toBe(false)
+  })
+
+  it('turn off and on again, keeping the other features', () => {
+    expect(withLigatures('"ss01", "zero"', false)).toBe('"calt" 0, "ss01", "zero"')
+    expect(withLigatures('"calt" 0, "ss01"', true)).toBe('"ss01"')
+    expect(withLigatures('normal', false)).toBe('"calt" 0')
+    expect(withLigatures('"calt" 0', true)).toBe('')
   })
 })

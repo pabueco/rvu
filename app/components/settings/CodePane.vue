@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ChangedWords, ChangeMarkers, DiffLayout } from '~/codeDisplay'
+import { ligaturesOn, withLigatures, type ChangedWords, type ChangeMarkers, type DiffLayout } from '~/codeDisplay'
 import { useEditedText } from './editedText'
 import { whenPicked } from './options'
 
@@ -26,9 +26,32 @@ const pickChangedWords = whenPicked(changedWordsOptions, changedWords => setCode
 
 const { text: font, commit: commitFont } = useEditedText(() => codeDisplay.value.font, text => setCodeDisplay({ font: text.trim() }))
 const { text: features, commit: commitFeatures } = useEditedText(() => codeDisplay.value.fontFeatures, text => setCodeDisplay({ fontFeatures: text.trim() }))
+
+const ligatures = computed(() => ligaturesOn(codeDisplay.value.fontFeatures))
+const setLigatures = (on: boolean) => setCodeDisplay({ fontFeatures: withLigatures(codeDisplay.value.fontFeatures, on) })
+
+/** A small real diff, so the preview is drawn by the same renderer with the settings above. */
+const SAMPLE_PATCH = `diff --git a/src/retry.ts b/src/retry.ts
+--- a/src/retry.ts
++++ b/src/retry.ts
+@@ -1,7 +1,7 @@
+ export function retry<T>(task: () => T | null, attempts = 3): T | null {
+-  for (let i = 0; i < attempts; i++) {
++  for (let i = 0; i <= attempts; i++) {
+     const result = task()
+-    if (result != null) return result
++    if (result !== null) return result // null means this try failed, so the loop goes on to the next one
+   }
+   return null
+ }
+`
 </script>
 
 <template>
+  <figure class="overflow-hidden rounded-md border border-default" aria-label="Preview">
+    <CodeDiff :patch="SAMPLE_PATCH" />
+  </figure>
+
   <SettingsSection label="Diffs">
     <SettingsRow label="Layout" description="Auto shows side by side when there’s room, and stacked when the diff is narrow.">
       <UTabs
@@ -99,29 +122,38 @@ const { text: features, commit: commitFeatures } = useEditedText(() => codeDispl
         @change="commitFont"
       />
     </SettingsRow>
-    <SettingsRow
-      v-slot="{ id }"
-      label="Font features"
-      description="OpenType features of the code font, as CSS font-feature-settings. For example, “calt” 0 turns ligatures off."
-      stacked
-    >
-      <UInput
-        :id="id"
-        v-model="features"
-        class="w-full"
-        :ui="{ base: 'font-mono' }"
-        placeholder="normal"
-        autocapitalize="off"
-        autocomplete="off"
-        spellcheck="false"
-        @change="commitFeatures"
-      />
-      <p
-        class="rounded-md border border-default px-2.5 py-2 font-mono text-sm"
-        :style="{ fontFamily: font.trim() || undefined, fontFeatureSettings: features.trim() || undefined }"
-      >
-        const ok = (a, b) => a !== b &amp;&amp; a &lt;= b // 0O 1lI
-      </p>
+    <SettingsRow v-slot="{ id }" label="Ligatures" description="Joins pairs like != and => into one glyph, if the font has them.">
+      <USwitch :id="id" :model-value="ligatures" @update:model-value="setLigatures" />
+    </SettingsRow>
+    <SettingsRow v-slot="{ id }" stacked>
+      <UCollapsible :ui="{ content: 'space-y-2 pt-2' }">
+        <UButton
+          label="More font features"
+          icon="i-lucide-chevron-right"
+          size="xs"
+          variant="ghost"
+          color="neutral"
+          class="group -ms-2"
+          :ui="{ leadingIcon: 'transition-transform group-data-[state=open]:rotate-90' }"
+        />
+        <template #content>
+          <UInput
+            :id="id"
+            v-model="features"
+            class="w-full"
+            :ui="{ base: 'font-mono' }"
+            placeholder="normal"
+            aria-label="Font features"
+            autocapitalize="off"
+            autocomplete="off"
+            spellcheck="false"
+            @change="commitFeatures"
+          />
+          <p class="text-xs text-muted">
+            OpenType features of the code font, as CSS font-feature-settings, such as “ss01” for a stylistic set.
+          </p>
+        </template>
+      </UCollapsible>
     </SettingsRow>
   </SettingsSection>
 </template>

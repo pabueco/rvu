@@ -29,6 +29,24 @@ export const DEFAULT_CODE_DISPLAY: CodeDisplay = {
   fontFeatures: '',
 }
 
+const CALT = /^["']calt["']/
+const LIGATURES_OFF = '"calt" 0'
+
+/** Whether a font-feature-settings value leaves the code font's ligatures on. */
+export function ligaturesOn(features: string): boolean {
+  return !featureList(features).some(feature => CALT.test(feature) && /\s(0|off)$/.test(feature))
+}
+
+/** The same value with ligatures turned on or off, keeping every other feature. */
+export function withLigatures(features: string, on: boolean): string {
+  const others = featureList(features).filter(feature => !CALT.test(feature))
+  return (on ? others : [LIGATURES_OFF, ...others]).join(', ')
+}
+
+/** `normal` means no features, so it goes once there are others. */
+const featureList = (features: string) =>
+  features.split(',').map(feature => feature.trim()).filter(feature => feature && feature !== 'normal')
+
 /** Below this, in CSS pixels, two columns of code get too narrow to read, so `auto` stacks them. */
 export const SPLIT_MIN_WIDTH = 880
 
