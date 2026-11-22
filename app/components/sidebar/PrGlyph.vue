@@ -6,7 +6,7 @@ import type { ProgressTone } from '@core/domain/prProgress'
 const props = defineProps<{ tone: ProgressTone | null }>()
 
 const ICONS: Record<Exclude<ProgressTone, 'action' | 'ready'>, { name: string, color: string }> = {
-  waiting: { name: 'i-lucide-hourglass', color: 'text-muted' },
+  waiting: { name: 'i-lucide-clock', color: 'text-muted' },
   blocked: { name: 'i-lucide-file-diff', color: 'text-caution' },
   done: { name: 'i-lucide-circle-check', color: 'text-success' },
   draft: { name: 'i-lucide-git-pull-request-draft', color: 'text-dimmed' },

@@ -46,7 +46,7 @@ Status: agreed design, Nov 9, 2026. Built on the `pr-actions` branch; SPEC.md an
 | Tooltips with keys | `<AppTooltip shortcut="…">` |
 | Card context menus | `UContextMenu` around the card (see `app/components/threads/ThreadCard.vue`) |
 | Grouped lists | `groupByStackAndPr` (`core/views/threadGroups.ts`) plus `<ThreadsGroupTree>`. Its collapse keys are shared with the Inbox and Waiting grouped views, which is the existing behavior and fine. |
-| Role filter | `filterByRole`, `roleCounts` and `matchesRole` (`core/views/roleFilter.ts`) plus `<ThreadsRoleFilter>` |
+| Role filter | `filterByRole`, `roleCounts` and `matchesRole` (`core/views/roleFilter.ts`) plus `<RoleFilter>` |
 | Notifications | `app/composables/useNotifications.ts` and `core/domain/notifications.ts` |
 | PR on screen | `useWorkspace().currentPr`: the selected PR, or the open thread's PR |
 | Local checkout per repo | `useWorkspace().checkouts` (`Record<repo, path>`), set through `CheckoutDialog.vue` |

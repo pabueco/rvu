@@ -20,7 +20,7 @@ interface FolderDefinition {
 /** The sidebar's folders, in order. */
 export const FOLDERS = [
   { id: 'inbox', label: 'Inbox', icon: 'i-lucide-inbox', shortcut: 'goInbox', defaultView: 'flat', filterable: true, list: 'threads' },
-  { id: 'waiting', label: 'Waiting', icon: 'i-lucide-hourglass', shortcut: 'goWaiting', defaultView: 'flat', filterable: true, list: 'threads' },
+  { id: 'waiting', label: 'Waiting', icon: 'i-lucide-clock', shortcut: 'goWaiting', defaultView: 'flat', filterable: true, list: 'threads' },
   { id: 'drafts', label: 'Drafts', icon: 'i-lucide-file-pen-line', shortcut: 'goDrafts', defaultView: 'grouped', filterable: false, list: 'drafts' },
   { id: 'actions', label: 'Actions', icon: 'i-lucide-square-terminal', shortcut: 'goActions', defaultView: 'flat', filterable: true, list: 'runs' },
 ] as const satisfies readonly FolderDefinition[]

@@ -8,11 +8,14 @@ const emit = defineEmits<{ open: [prKey: string] }>()
 const { prLoad } = useWorkspace()
 
 const SLOT = 14
-const GAP = 4
 const ROW = 16
 const ROW_GAP = 4
-/** How far a line stays clear of a mark. */
-const CLEAR = 1.5
+/** How far a line stays clear of a mark, enough to clear the current PR's ring. */
+const CLEAR = 2
+/** Every line between two marks is this long, however wide they are, so none shrinks out of sight. */
+const LINE = 4
+const GAP = CLEAR + LINE + CLEAR
+const TRUNK = 8
 /** A run's pill: its border, padding and glyph, then a tabular digit at 10px. */
 const RUN_BASE = 22
 const DIGIT = 6
@@ -28,8 +31,9 @@ interface Placed {
 const prsOf = (mark: StripMark): StackPr[] => (mark.kind === 'pr' ? [mark.pr] : mark.prs)
 const widthOf = (mark: StripMark) => (mark.kind === 'pr' ? SLOT : RUN_BASE + String(mark.prs.length).length * DIGIT)
 
-/** The trunk takes the first slot. */
-const FIRST_LEFT = SLOT + GAP
+/** The trunk sits centered in the first slot. */
+const trunkX = SLOT / 2
+const FIRST_LEFT = trunkX + TRUNK / 2 + GAP
 
 const layout = computed(() => {
   const { main, branches } = stripLayout(props.stack.members, props.currentPrKey ?? null)
@@ -69,7 +73,6 @@ const layout = computed(() => {
 const centerX = (p: Placed) => p.left + p.width / 2
 const top = (row: number) => (row - 1) * (ROW + ROW_GAP)
 const y = (row: number) => top(row) + ROW / 2
-const trunkX = SLOT / 2
 
 const height = computed(() => layout.value.mainRow * ROW + (layout.value.mainRow - 1) * ROW_GAP)
 
@@ -77,7 +80,7 @@ const height = computed(() => layout.value.mainRow * ROW + (layout.value.mainRow
 const paths = computed(() => {
   const { mainMarks, sides, mainRow } = layout.value
   const segments: string[] = []
-  let fromX = trunkX + 4
+  let fromX = trunkX + TRUNK / 2 + CLEAR
   for (const mark of mainMarks) {
     segments.push(`M${fromX} ${y(mainRow)} H${mark.left - CLEAR}`)
     fromX = mark.left + mark.width + CLEAR
@@ -101,7 +104,7 @@ const loading = (pr: StackPr) => !pr.loaded && !pr.progress && prLoad.value[pr.p
   <div class="relative shrink-0" :style="{ width: `${layout.width}px`, height: `${height}px` }">
     <svg class="absolute inset-0 overflow-visible text-(--ui-border-accented)" :width="layout.width" :height="height" aria-hidden="true">
       <path v-for="(d, i) in paths" :key="i" :d="d" fill="none" stroke="currentColor" stroke-width="1.5" />
-      <rect :x="trunkX - 4" :y="y(layout.mainRow) - 4" width="8" height="8" rx="2" class="fill-(--ui-text-dimmed)" />
+      <rect :x="trunkX - TRUNK / 2" :y="y(layout.mainRow) - TRUNK / 2" :width="TRUNK" :height="TRUNK" rx="2" class="fill-(--ui-text-dimmed)" />
     </svg>
     <StacksMarkPopover
       v-for="item in layout.placed"

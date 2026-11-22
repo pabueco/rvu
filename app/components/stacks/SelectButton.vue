@@ -6,13 +6,14 @@ const { selecting, setSelecting } = usePrSelection()
 <template>
   <AppTooltip shortcut="toggleSelecting">
     <UButton
-      size="xs"
-      variant="outline"
+      size="md"
+      variant="ghost"
       color="neutral"
       active-variant="soft"
       :active="selecting"
       icon="i-lucide-square-check"
-      label="Select"
+      aria-label="Select PRs"
+      :aria-pressed="selecting"
       class="shrink-0"
       @click="setSelecting(!selecting)"
     />

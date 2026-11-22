@@ -25,7 +25,7 @@ const grouped = computed(() => folderViews.value[props.folderId] === 'grouped')
       </h1>
       <span v-if="count && !filterable" class="text-xs text-dimmed tabular-nums">{{ count }}</span>
     </div>
-    <ThreadsRoleFilter
+    <RoleFilter
       v-if="filterable && roleCounts"
       :model-value="folderFilters[filterable]"
       :counts="roleCounts"

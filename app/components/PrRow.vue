@@ -49,7 +49,7 @@ const VERDICT_GLYPHS: Record<Verdict, { icon: string, color: string }> = {
   changes_requested: { icon: 'i-lucide-file-diff', color: 'text-caution' },
   approved: { icon: 'i-lucide-circle-check', color: 'text-success' },
   commented: { icon: 'i-lucide-message-square', color: 'text-muted' },
-  pending: { icon: 'i-lucide-hourglass', color: 'text-muted' },
+  pending: { icon: 'i-lucide-clock', color: 'text-muted' },
 }
 /** Faces per verdict before the rest become a count. */
 const FACES = 3

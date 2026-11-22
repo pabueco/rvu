@@ -98,7 +98,7 @@ async function toggleSeen(file: FileChange) {
         variant="pill"
         color="neutral"
         size="xs"
-        :ui="{ list: 'p-0.5', indicator: 'inset-y-0.5', trigger: 'py-1', leadingIcon: 'size-3' }"
+        :ui="{ leadingIcon: 'size-3' }"
         aria-label="Which version of the PR to show"
         @update:model-value="setSource"
       >

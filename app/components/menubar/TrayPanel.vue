@@ -70,7 +70,7 @@ onUnmounted(() => {
       <h1 class="text-sm font-semibold text-highlighted">
         Inbox
       </h1>
-      <ThreadsRoleFilter
+      <RoleFilter
         v-if="state"
         :model-value="state.filter"
         :counts="state.counts"
