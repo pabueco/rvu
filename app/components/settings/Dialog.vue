@@ -18,7 +18,7 @@ const groups = computed<{ label?: string, panes: PaneEntry[] }[]>(() => [
   {
     panes: [
       { id: 'general', label: 'General', icon: 'i-lucide-sliders-horizontal', description: 'How the app starts, and how it names stacks.' },
-      { id: 'appearance', label: 'Appearance', icon: 'i-lucide-type', description: 'Sizes, the PR list and threads.' },
+      { id: 'appearance', label: 'Appearance', icon: 'i-lucide-type', description: 'The theme, sizes, the PR list and threads.' },
       { id: 'replying', label: 'Replying', icon: 'i-lucide-message-square', description: 'Where you write replies, and when drafts go out.' },
       { id: 'code', label: 'Code', icon: 'i-lucide-code', description: 'How diffs look, and the font for code everywhere.' },
     ],

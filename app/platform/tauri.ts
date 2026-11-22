@@ -1,3 +1,4 @@
+import { setTheme } from '@tauri-apps/api/app'
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { getCurrentWebview } from '@tauri-apps/api/webview'
 import { getCurrentWindow } from '@tauri-apps/api/window'
@@ -34,6 +35,14 @@ export async function showMainWindow() {
 /** Scales this window's whole page, where 1 is its normal size. */
 export function setWebviewZoom(factor: number): Promise<void> {
   return getCurrentWebview().setZoom(factor)
+}
+
+/**
+ * Sets every window's appearance, where `null` follows macOS. The pages follow it through
+ * `prefers-color-scheme`, so the menu bar's panel needs nothing of its own.
+ */
+export function setAppTheme(theme: 'light' | 'dark' | null): Promise<void> {
+  return setTheme(theme)
 }
 
 /** Puts the menu bar item in place or takes it away, with this count on it. */
