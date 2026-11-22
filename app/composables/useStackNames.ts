@@ -7,6 +7,7 @@ import { services, whenReady } from './useWorkspace'
 type SidebarStack = Extract<SidebarItem, { kind: 'stack' }>
 
 const SETTING_PREFIX = 'stackNames:'
+const STYLE_SETTING = 'stackNameStyle'
 const DEBOUNCE_MS = 1000
 
 /**
@@ -17,6 +18,9 @@ const failed = new Set<string>()
 const asking = new Set<string>()
 let initialized = false
 
+/** How names should read, from Settings. Empty means the default. */
+const namingStyle = shallowRef('')
+
 const fingerprint = (stack: SidebarStack) => stack.allMembers.map(m => `${m.pr.key}=${m.pr.title}`).join('\n')
 
 async function nameStack(repo: string, stack: SidebarStack, priority: number) {
@@ -25,7 +29,7 @@ async function nameStack(repo: string, stack: SidebarStack, priority: number) {
   if (asking.has(key)) return
   asking.add(key)
   try {
-    const answer = await llmQueue.request(key, stackNameRequest(stack.allMembers.map(m => m.title)), priority)
+    const answer = await llmQueue.request(key, stackNameRequest(stack.allMembers.map(m => m.title), namingStyle.value), priority)
     const name = cleanStackName(answer)
     if (!name) {
       failed.add(key)
@@ -99,14 +103,24 @@ async function regenerateStackNames() {
   nameMissing()
 }
 
+/** Names already made stay. Stacks the old style failed on get another try. */
+async function setNamingStyle(style: string) {
+  namingStyle.value = style
+  await services().store.setSetting(STYLE_SETTING, style)
+  failed.clear()
+  nameMissing()
+}
+
 /** Keeps stacks named in the background. Call once, from the shell. */
 export function useStackNames() {
-  if (initialized) return { regenerateStackNames }
+  const api = { regenerateStackNames, namingStyle, setNamingStyle }
+  if (initialized) return api
   initialized = true
 
   whenReady(async () => {
     const { sidebar, stackNamesEnabled } = useWorkspace()
     const { providerId, ready, loadProvider } = useLlm()
+    namingStyle.value = await services().store.getSetting<string>(STYLE_SETTING) ?? ''
     await loadSaved()
     await loadProvider()
 
@@ -119,5 +133,5 @@ export function useStackNames() {
     }, { immediate: true })
   })
 
-  return { regenerateStackNames }
+  return api
 }

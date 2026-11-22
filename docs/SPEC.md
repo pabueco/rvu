@@ -200,7 +200,7 @@ Light and dark themes follow the system setting, unless Settings picks one. The 
 - Clicking it opens the app on that thread.
 - A notification when a run ends, such as "✓ Run tests" or "✗ Run tests failed (exit 1)", unless the user was watching it or cancelled it. These aren't batched, since each answers something the user started. Clicking one opens the run in the Actions folder.
 - The app badge shows the inbox count.
-- Settings turns threads that need you, review requests and the badge on or off, and notifies about runs always, only when they fail, or never. What's turned off is still recorded as told, so turning it back on doesn't bring up old news. Settings says when macOS has notifications turned off, and links to System Settings, since the app can only ask once.
+- Settings turns threads that need you, review requests and the badge on or off, and notifies about runs always, only when they fail, or never. What's turned off is still recorded as told, so turning it back on doesn't bring up old news. Settings can send a test notification and links to System Settings, since macOS doesn't tell the app whether its notifications show.
 
 ### Menu bar
 
@@ -342,6 +342,7 @@ The app requires `gh` (installed and logged in) and uses `gt` when present; it n
 - Optional. `apfel` is a CLI for the model built into macOS 26 and later. It needs Apple Silicon and Apple Intelligence turned on.
 - Names stacks from their PR titles. Only titles are sent, and they stay on the machine.
 - Sits behind a provider interface, so other providers can be added. Settings chooses the provider or turns it off.
+- Settings can change how names should read, as instructions with an example. The answer's format, and that PR titles are only data, are always added. Reset brings back the default.
 
 ### Sync
 

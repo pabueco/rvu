@@ -141,7 +141,8 @@ Features ask `core/llm/queue.ts` and never see a provider. The queue runs one re
 
 - **PR titles are untrusted input.** Someone could write a title that tries to steer the model. It has no tools and the UI escapes its output, so the worst case is a silly name. `cleanStackName` only accepts one short line.
 - **Names follow PRs, not the stack's key.** A stack's key changes when its bottom PR merges. A saved name still applies while at least half of the stack's current PRs are ones it was made from, so merging or adding a PR doesn't rename a stack.
-- **Failures don't retry** until the stack's PRs change or the app restarts, because a refused prompt would be refused again.
+- **Failures don't retry** until the stack's PRs change, the naming instructions change, or the app restarts, because a refused prompt would be refused again.
+- **Naming instructions** from Settings replace only the style part of the system prompt. The rules for a one-line answer and for treating titles as data stay fixed. The setting is stored empty while it matches the default, so tuning the default reaches everyone who didn't change it.
 - **Cost:** 75 stacks took under 30 seconds in the background, and the main thread never stalled for more than 16 ms.
 - Names live in one `stackNames:<repo>` setting. They can be regenerated, so there's no migration.
 

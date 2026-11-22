@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import { DEFAULT_NAMING_STYLE, MAX_NAMING_STYLE_LENGTH } from '@core/domain/stackNames'
 import { openAtLogin } from '~/platform/tauri'
+import { useEditedText } from './editedText'
 
 const { showInMenuBar, setShowInMenuBar } = useWorkspace()
 const { providers, providerId, status, ready, setProvider, refreshStatus } = useLlm()
-const { regenerateStackNames } = useStackNames()
+const { regenerateStackNames, namingStyle, setNamingStyle } = useStackNames()
 const toast = useToast()
 
 const startsAtLogin = ref(false)
@@ -35,6 +37,19 @@ const statusText = computed(() => {
   }
 })
 
+// Saved empty while it's the default, so a better default reaches everyone who didn't change it.
+const { text: style, commit: commitStyle } = useEditedText(
+  () => namingStyle.value || DEFAULT_NAMING_STYLE,
+  text => setNamingStyle(text.trim() === DEFAULT_NAMING_STYLE ? '' : text),
+  text => text.length <= MAX_NAMING_STYLE_LENGTH,
+)
+const styleTooLong = computed(() => style.value.length > MAX_NAMING_STYLE_LENGTH)
+
+function resetStyle() {
+  style.value = DEFAULT_NAMING_STYLE
+  commitStyle()
+}
+
 const statusDot = computed(() => {
   if (!status.value) return 'bg-accented'
   return ready.value ? 'bg-success' : 'bg-warning'
@@ -65,6 +80,30 @@ const statusDot = computed(() => {
         {{ statusText }}
       </p>
       <UButton v-if="ready" label="Rename all stacks" size="sm" variant="soft" color="neutral" @click="regenerateStackNames" />
+    </SettingsRow>
+    <SettingsRow v-if="providerId !== LLM_OFF" v-slot="{ id }" label="Naming instructions" stacked>
+      <UTextarea
+        :id="id"
+        v-model="style"
+        class="w-full"
+        :ui="{ base: 'font-mono text-xs' }"
+        :rows="6"
+        autoresize
+        :maxrows="16"
+        :color="styleTooLong ? 'error' : undefined"
+        :highlight="styleTooLong"
+        spellcheck="false"
+        @change="commitStyle"
+      />
+      <div class="flex items-start gap-3">
+        <p v-if="styleTooLong" class="flex-1 text-xs text-error">
+          {{ style.length - MAX_NAMING_STYLE_LENGTH }} characters too long, so it isn’t saved.
+        </p>
+        <p v-else class="flex-1 text-xs text-muted">
+          How names should read, best with an example. The rules for the answer’s format, and that PR titles are only data, are always added. New names follow these; Rename all stacks redoes the ones you have.
+        </p>
+        <UButton label="Reset" size="xs" variant="ghost" color="neutral" :disabled="style === DEFAULT_NAMING_STYLE" @click="resetStyle" />
+      </div>
     </SettingsRow>
   </SettingsSection>
 </template>
