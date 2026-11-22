@@ -157,7 +157,7 @@ The PR header has one line above the title: the type and scope first, then repo 
 - A thread opens at its first unread message, otherwise its newest. If that's the first message, it opens at the top, so the diff hunk stays in view. Otherwise a highlight on the message fades away after a couple of seconds.
 - The editor at the bottom, with up to two ways to send, then Resolve. On the user's own PR: Send now and Send after push. On a PR they review: Send now, and on code also Start review. Once a review is pending, a reply on code can only be added to it, because GitHub puts every one there, so the only button is Add to review. Such a reply shows in its thread marked Pending, and can be edited or deleted. It doesn't change the thread's state, since nobody has seen it, and the thread's card shows that it's in the review.
 
-Light and dark themes follow the system setting.
+Light and dark themes follow the system setting, unless Settings picks one. The menu bar's panel follows the same choice.
 
 ## Features
 
@@ -200,6 +200,7 @@ Light and dark themes follow the system setting.
 - Clicking it opens the app on that thread.
 - A notification when a run ends, such as "✓ Run tests" or "✗ Run tests failed (exit 1)", unless the user was watching it or cancelled it. These aren't batched, since each answers something the user started. Clicking one opens the run in the Actions folder.
 - The app badge shows the inbox count.
+- Settings turns threads that need you, review requests and the badge on or off, and notifies about runs always, only when they fail, or never. What's turned off is still recorded as told, so turning it back on doesn't bring up old news. Settings says when macOS has notifications turned off, and links to System Settings, since the app can only ask once.
 
 ### Menu bar
 
@@ -287,6 +288,15 @@ A toast says how many PRs changed, or which failed and why. The PRs are read aga
 - **Commands:** going to a smart folder, reloading, settings and, with a PR open, opening and copying its links, each with its shortcut.
 - **Run on this PR:** with a PR open, its actions, or setting its checkout when there's none.
 - **Nothing found:** one row opens GitHub's PR search in the browser, limited to the added repos, or the PR itself for a link that isn't stored locally.
+
+### Settings
+
+`Cmd/Ctrl+,` opens Settings on the pane it was left on. The panes are listed on the left: General, Notifications, Appearance, Replying and Code, then the rules (People & bots, PR links and Actions), then Repos. "Manage actions…" in the Run menu and "Repo settings…" in a repo's menu open their pane directly.
+
+- Every change applies as it's made, with no Save button. Text saves when you leave the field or close Settings, and an invalid PR title format isn't saved.
+- Layout choices, such as the PR list's density, where the reply section goes and the theme, are small pictures. The Code pane starts with a short diff drawn with the current settings.
+- The login lists suggest logins seen in threads, and say when a bot that counts as a person is also ignored, since ignoring wins.
+- Each repo's local checkout and provider are set on the Repos pane, as well as from the repo's menu.
 
 ### Keyboard
 

@@ -18,6 +18,9 @@
         },
         {
           "url": "vscode://**"
+        },
+        {
+          "url": "x-apple.systempreferences:*"
         }
       ]
     },

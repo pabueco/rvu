@@ -35,6 +35,22 @@ export function diffInbox(
   return { fresh, record }
 }
 
+/** What the app notifies about. Everything is on until it's turned off in Settings. */
+export interface NotificationSettings {
+  threads: boolean
+  reviewRequests: boolean
+  runs: 'always' | 'failures' | 'never'
+  /** The inbox count on the Dock icon. */
+  dockBadge: boolean
+}
+
+export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = { threads: true, reviewRequests: true, runs: 'always', dockBadge: true }
+
+/** The threads whose kind of notification is on. A review request is its own kind. */
+export function wantedThreads(fresh: ThreadView[], settings: NotificationSettings): ThreadView[] {
+  return fresh.filter(view => view.reviewRequest ? settings.reviewRequests : settings.threads)
+}
+
 /** What clicking a notification opens. */
 export type NotificationTarget =
   | { kind: 'thread', threadKey: string }

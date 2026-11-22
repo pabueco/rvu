@@ -18,6 +18,7 @@ const groups = computed<{ label?: string, panes: PaneEntry[] }[]>(() => [
   {
     panes: [
       { id: 'general', label: 'General', icon: 'i-lucide-sliders-horizontal', description: 'How the app starts, and how it names stacks.' },
+      { id: 'notifications', label: 'Notifications', icon: 'i-lucide-bell', description: 'What CodeComms tells you about while you’re in another app.' },
       { id: 'appearance', label: 'Appearance', icon: 'i-lucide-type', description: 'The theme, sizes, the PR list and threads.' },
       { id: 'replying', label: 'Replying', icon: 'i-lucide-message-square', description: 'Where you write replies, and when drafts go out.' },
       { id: 'code', label: 'Code', icon: 'i-lucide-code', description: 'How diffs look, and the font for code everywhere.' },
@@ -94,6 +95,7 @@ const current = computed(() => groups.value.flatMap(group => group.panes).find(p
           <!-- Keyed, so each pane opens scrolled to its top. -->
           <div :key="settingsPane" class="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 pt-4 pb-6">
             <SettingsGeneralPane v-if="settingsPane === 'general'" />
+            <SettingsNotificationsPane v-else-if="settingsPane === 'notifications'" />
             <SettingsAppearancePane v-else-if="settingsPane === 'appearance'" />
             <SettingsReplyingPane v-else-if="settingsPane === 'replying'" />
             <SettingsCodePane v-else-if="settingsPane === 'code'" />

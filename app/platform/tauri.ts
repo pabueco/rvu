@@ -72,6 +72,11 @@ export const tauriDb: Db = {
   }),
 }
 
+/** macOS's notification settings, for turning on what the app can't ask for twice. */
+export function openNotificationSettings(): Promise<void> {
+  return openUrl('x-apple.systempreferences:com.apple.Notifications-Settings.extension')
+}
+
 /** Opens web and editor links outside the app. Nothing else may open. */
 export async function openExternal(url: string) {
   if (!/^(https?|vscode):/.test(url)) return

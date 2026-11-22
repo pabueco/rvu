@@ -1,4 +1,4 @@
-import type { NotificationContent } from '../domain/notifications'
+import type { NotificationContent, NotificationSettings } from '../domain/notifications'
 import type { Action } from './action'
 
 export type RunEnd =
@@ -92,12 +92,13 @@ export const failedToStart = (run: ActionRun, error: string, at: string, watched
 
 /**
  * What to say when a run ends, or null when there's nothing to say: the viewer
- * cancelled it, or it's still going. Each gets its own, because each answers
- * something the viewer started.
+ * cancelled it, it's still going, or Settings asks for quiet. Each gets its own,
+ * because each answers something the viewer started.
  */
-export function runNotification(run: ActionRun, prNumber: number): NotificationContent | null {
+export function runNotification(run: ActionRun, prNumber: number, runs: NotificationSettings['runs']): NotificationContent | null {
   const end = run.end
   if (!end || end.status === 'cancelled' || end.status === 'interrupted') return null
+  if (runs === 'never' || (runs === 'failures' && end.status === 'succeeded')) return null
   const title = end.status === 'succeeded'
     ? `✓ ${run.actionName}`
     : `✗ ${run.actionName} failed${end.exitCode === null ? '' : ` (exit ${end.exitCode})`}`

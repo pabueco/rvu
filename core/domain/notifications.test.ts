@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { diffInbox, notificationFingerprint, notificationsFor } from './notifications'
+import { DEFAULT_NOTIFICATION_SETTINGS, diffInbox, notificationFingerprint, notificationsFor, wantedThreads } from './notifications'
 import type { ThreadState } from './threadState'
 import type { ThreadView } from './threadView'
 
@@ -101,5 +101,19 @@ describe('notificationsFor', () => {
 
   it('handles nothing', () => {
     expect(notificationsFor([])).toEqual([])
+  })
+})
+
+describe('wantedThreads', () => {
+  const reply = view('A')
+  const request = view('M', 'needs_you', 'm1', { reviewRequest: { at: 't1', by: 'anna', again: false } })
+
+  it('keeps every thread by default', () => {
+    expect(wantedThreads([reply, request], DEFAULT_NOTIFICATION_SETTINGS)).toEqual([reply, request])
+  })
+
+  it('treats review requests and replies as separate kinds', () => {
+    expect(wantedThreads([reply, request], { ...DEFAULT_NOTIFICATION_SETTINGS, reviewRequests: false })).toEqual([reply])
+    expect(wantedThreads([reply, request], { ...DEFAULT_NOTIFICATION_SETTINGS, threads: false })).toEqual([request])
   })
 })

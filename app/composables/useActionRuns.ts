@@ -9,7 +9,7 @@ import { panelRuns, prNumberOf } from '@core/views/runList'
 import { unreadMarks } from '@core/views/unread'
 import { disposeTerminal, lastTerminalSize } from '~/components/actions/terminals'
 import { onRunEnded, runCancel, runsList, runsPrune, runStart, type RunEnded } from '~/platform/runs'
-import { notify } from './useNotifications'
+import { notificationSettings, notify } from './useNotifications'
 import { services, whenReady } from './useWorkspace'
 
 const ACTIONS_SETTING = 'actions'
@@ -113,7 +113,7 @@ async function onEnded({ runId, exitCode, signal }: RunEnded) {
   const watched = watchedRunId.value === runId
   const ended = endRun(run, end, watched)
   await save([ended])
-  const notification = watched ? null : runNotification(ended, useWorkspace().snapshots.value.get(run.prKey)?.pr.number ?? prNumberOf(run.prKey))
+  const notification = watched ? null : runNotification(ended, useWorkspace().snapshots.value.get(run.prKey)?.pr.number ?? prNumberOf(run.prKey), notificationSettings.value.runs)
   if (notification) notify(notification)
   const next = new Set(cancelling.value)
   next.delete(runId)

@@ -102,20 +102,28 @@ describe('runsToPrune', () => {
 
 describe('runNotification', () => {
   it('says it worked', () => {
-    expect(runNotification(endRun(running(), { status: 'succeeded', at: T1 }, false), 1234)).toEqual({
+    expect(runNotification(endRun(running(), { status: 'succeeded', at: T1 }, false), 1234, 'always')).toEqual({
       title: '✓ Run tests', body: '#1234 Fix it', target: { kind: 'run', runId: 'r1' },
     })
   })
 
   it('says how it failed', () => {
     const failed = endRun(running(), { status: 'failed', at: T1, exitCode: 1, error: null }, false)
-    expect(runNotification(failed, 1)!.title).toBe('✗ Run tests failed (exit 1)')
+    expect(runNotification(failed, 1, 'always')!.title).toBe('✗ Run tests failed (exit 1)')
     const killed = endRun(running(), { status: 'failed', at: T1, exitCode: null, error: null }, false)
-    expect(runNotification(killed, 1)!.title).toBe('✗ Run tests failed')
+    expect(runNotification(killed, 1, 'always')!.title).toBe('✗ Run tests failed')
+  })
+
+  it('keeps quiet as Settings asks', () => {
+    const succeeded = endRun(running(), { status: 'succeeded', at: T1 }, false)
+    const failed = endRun(running(), { status: 'failed', at: T1, exitCode: 1, error: null }, false)
+    expect(runNotification(succeeded, 1, 'failures')).toBeNull()
+    expect(runNotification(failed, 1, 'failures')).not.toBeNull()
+    expect(runNotification(failed, 1, 'never')).toBeNull()
   })
 
   it('says nothing about a run the viewer cancelled, or one still going', () => {
-    expect(runNotification(endRun(running(), { status: 'cancelled', at: T1 }, false), 1)).toBeNull()
-    expect(runNotification(running(), 1)).toBeNull()
+    expect(runNotification(endRun(running(), { status: 'cancelled', at: T1 }, false), 1, 'always')).toBeNull()
+    expect(runNotification(running(), 1, 'always')).toBeNull()
   })
 })
