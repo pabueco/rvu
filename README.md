@@ -6,7 +6,7 @@ A small desktop app for GitHub pull request conversations, laid out like a mail 
 - **States:** Needs you, Waiting, Addressed?, Done, Resolved and Quiet. Done is yours alone, and Resolved means GitHub says so. Hover over one to see why it applies. A PR's Done and Addressed? sections mark the threads still open on GitHub, and can resolve them all at once.
 - **PR header:** branch, size, author, PR state, review, checks and conflicts, with menus for opening and copying. You can switch a PR between draft, open and closed, and hovering over the checks lists them all, failing first with what went wrong, each linking to its run.
 - **Provider:** GitHub or Graphite per repo, detected or set by hand. With Graphite, links lead there and the checkout command uses `gt get`.
-- **Stacks:** detected from base branches, so they work for Graphite, other tools and hand-made stacks. Named from their PR titles by the model built into macOS, when it's available. A PR in a stack has a Stack tab with all of the stack's PRs, everyone's, and whose move each one is. The Dashboard lists the stacks and PRs you're part of, in one repo or all of them, grouped by whose move it is. On both you can select PRs and mark them ready, make them drafts or ask someone to review all of them at once.
+- **Stacks:** detected from base branches, so they work for Graphite, other tools and hand-made stacks. Named from their PR titles by the model built into macOS, when it's available. A PR in a stack has a Stack tab with all of the stack's PRs, everyone's, and whose move each one is. The Overview lists the stacks and PRs you're part of, in one repo or all of them, grouped by whose move it is. On both you can select PRs and mark them ready, make them drafts or ask someone to review all of them at once.
 - **Replying:** a markdown editor with GitHub's own preview, @-mentions and suggestion blocks. You can also resolve threads, or mark them done locally.
 - **Reviewing:** on someone else's PR, replies on code can start a review or be added to it, as on GitHub. Pending comments show in their threads, on the header's Review button, and in the sidebar, so a review you haven't submitted doesn't go stale.
 - **Drafts:** saved as you type, sent now or after your next push, with `{commit}` filled in.
@@ -59,8 +59,8 @@ Add a repo with **File > Add Repo…** (`Cmd/Ctrl+N`). Only PRs you're involved 
 | `g m` | Go to the PR's main thread |
 | `g p` | Open the thread in PR view |
 | `g c` / `g f` / `g s` | Show the PR's conversation, its changed files, or its stack |
-| `f a` / `f m` / `f r` | Show all threads, runs or Dashboard items, those on your PRs, or those on PRs you're reviewing |
-| `x` | Select PRs in the Stack tab or on the Dashboard, to change their status or ask for reviews on all of them at once |
+| `f a` / `f m` / `f r` | Show all threads, runs or Overview items, those on your PRs, or those on PRs you're reviewing |
+| `x` | Select PRs in the Stack tab or on the Overview, to change their status or ask for reviews on all of them at once |
 | `r` | Reply |
 | `e` | Resolve or unresolve |
 | `d` | Mark done locally, or undo it |

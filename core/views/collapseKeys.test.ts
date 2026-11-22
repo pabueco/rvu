@@ -6,7 +6,7 @@ describe('collapseOwner', () => {
     expect(collapseOwner(collapseKeys.sidebarStack('mine', 'o/r.js#12'))).toEqual({ repo: 'o/r.js', prKey: 'o/r.js#12' })
     expect(collapseOwner(collapseKeys.threadGroup('pr', 'o/r#3'))).toEqual({ repo: 'o/r', prKey: 'o/r#3' })
     expect(collapseOwner(collapseKeys.fileFolder('o/r#3', 'app/components'))).toEqual({ repo: 'o/r', prKey: 'o/r#3' })
-    expect(collapseOwner(collapseKeys.dashboardStack('o/r#4'))).toEqual({ repo: 'o/r', prKey: 'o/r#4' })
+    expect(collapseOwner(collapseKeys.overviewStack('o/r#4'))).toEqual({ repo: 'o/r', prKey: 'o/r#4' })
   })
 
   it('reads the repo of a repo’s own sections', () => {
@@ -19,7 +19,7 @@ describe('collapseOwner', () => {
     expect(collapseOwner(collapseKeys.links('linear'))).toBeNull()
     expect(collapseOwner(collapseKeys.threadSection('resolved'))).toBeNull()
     expect(collapseOwner(collapseKeys.checks('passed'))).toBeNull()
-    expect(collapseOwner(collapseKeys.dashboardGroup('draft'))).toBeNull()
+    expect(collapseOwner(collapseKeys.overviewGroup('draft'))).toBeNull()
   })
 })
 

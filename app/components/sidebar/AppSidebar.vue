@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { isRunning } from '@core/actions/run'
 import { FOLDERS } from '@core/views/folders'
-import { groupByTurn } from '@core/views/dashboard'
+import { groupByTurn } from '@core/views/overview'
 
-const { sidebar, repos, selection, select, folderCounts, setSidebarHidden, dashboardItems } = useWorkspace()
+const { sidebar, repos, selection, select, folderCounts, setSidebarHidden, overviewItems } = useWorkspace()
 const { drafts } = useDrafts()
 const { runs, unread } = useActionRuns()
 const counts = computed(() => ({
@@ -18,7 +18,7 @@ const isCurrent = (id: string) => selection.value.kind === 'folder' && selection
 
 /** Stacks and PRs in every repo where it's the viewer's move. */
 const yourMoves = computed(() =>
-  groupByTurn([...dashboardItems.value.values()].flat(), 'activity').find(g => g.turn === 'yours')?.items.length ?? 0)
+  groupByTurn([...overviewItems.value.values()].flat(), 'activity').find(g => g.turn === 'yours')?.items.length ?? 0)
 </script>
 
 <template>
@@ -37,9 +37,9 @@ const yourMoves = computed(() =>
       </AppTooltip>
       <SidebarNavRow
         icon="i-lucide-layout-dashboard"
-        label="Dashboard"
-        :current="selection.kind === 'dashboard'"
-        @select="select({ kind: 'dashboard' })"
+        label="Overview"
+        :current="selection.kind === 'overview'"
+        @select="select({ kind: 'overview' })"
       >
         <SidebarCountBadge v-if="yourMoves" :count="yourMoves" />
       </SidebarNavRow>

@@ -8,7 +8,7 @@ import {
 import type { ShortcutId } from "~/shortcuts";
 
 // All, Mine or Reviewing, as the app's segmented control, wherever a list can be narrowed
-// by the viewer's role: the Dashboard, the filterable folders and the menu bar's panel.
+// by the viewer's role: the Overview, the filterable folders and the menu bar's panel.
 defineProps<{
   modelValue: RoleFilter;
   counts: RoleCounts;

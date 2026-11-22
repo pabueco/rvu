@@ -118,7 +118,7 @@ The PR header has one line above the title: the type and scope first, then repo 
 
 **Left pane: folders and PRs**
 
-- Smart folders at the top: Inbox, Waiting, Drafts and Actions, each with a count. Actions counts the runs going. Inbox shows a dot while any of its threads is unread, and Actions while any run is. Below them, Dashboard, with a badge counting the stacks and PRs where it's the user's move, across all repos.
+- Smart folders at the top: Inbox, Waiting, Drafts and Actions, each with a count. Actions counts the runs going. Inbox shows a dot while any of its threads is unread, and Actions while any run is. Below them, Overview, with a badge counting the stacks and PRs where it's the user's move, across all repos.
 - A PR's row shows a dot while it has an unread run. Unread threads don't add a dot: the badge already says what needs the user.
 - Below, one collapsible section per repo, with PRs grouped as Mine, Reviewing, Involved and Other open (collapsed).
 - In each role group, a stack renders as one collapsible group listing its PRs of that role flat, with a name, its PRs' scopes when there are one or two, and a PR count. Its icon is colored by its PRs of that group's turn (see Stacks). The name is generated on-device from its PR titles when that's available, and otherwise a placeholder such as "Stack #2". Side branches in a stack may get a small indent. A collapsed stack's header shows its PRs' needs-you badge and unread-run dot; an open one leaves them to its PRs.
@@ -260,7 +260,7 @@ PR view has tabs on the header's bottom edge: Conversation, with how many thread
 - **Loading:** opening the tab loads every PR in the stack, which then stays fresh like any PR the user opened. Rows show at once, and what isn't known yet is a placeholder of the same size, so nothing moves when it arrives.
 - **Selecting:** see Changing PRs together below.
 
-**Dashboard.** Lists every open stack with a PR the user is part of, and every open PR outside a stack they're part of, in the repo picked beside its title or in all repos (each row then names its repo), remembered across restarts. They're grouped by turn, a stack's being its most relevant one: Your move, Ready to merge, Waiting on others and Drafts (collapsed). Within a group, stacks and PRs mix, sorted as the header says: Longest waiting (the default) or Newest activity, remembered across restarts.
+**Overview.** Lists every open stack with a PR the user is part of, and every open PR outside a stack they're part of, in the repo picked beside its title or in all repos (each row then names its repo), remembered across restarts. They're grouped by turn, a stack's being its most relevant one: Your move, Ready to merge, Waiting on others and Drafts (collapsed). Within a group, stacks and PRs mix, sorted as the header says: Longest waiting (the default) or Newest activity, remembered across restarts.
 
 - **Filter:** All, Mine and Reviewing, as in the Inbox and with the same keys, each with how many items it would show, remembered across restarts. Mine and Reviewing keep the stacks and PRs where the user has a PR in that role, and a stack then goes by those PRs alone, for its group, status and icon.
 - **Waiting:** how long an item has stood where it is: since the user's review was asked for, the oldest thread waiting on them, a verdict, a push asking for another look, or the reviewers it waits for being asked. A stack goes by its longest-waiting PR in its most relevant turn. Where its status can't say, its last change stands in. From two days, the time turns orange, except on drafts.
@@ -271,7 +271,7 @@ PR view has tabs on the header's bottom edge: Conversation, with how many thread
 - **Expanding:** a stack opens to the Stack tab's list, and the stack and its PRs share a thin frame, headed by the stack's tinted row, so it's clear where the stack ends. Opening a stack moves nothing above or beside it. Every stack starts collapsed and remembers its own state. Expand all and Collapse all are in the header. A PR opened from here shows its Conversation.
 - **Loading:** opening the page loads every PR it lists, and every PR of the stacks it lists.
 
-**Changing PRs together.** On the Stack tab and the Dashboard, Select in the header, or `x`, starts selecting: each PR row gets a checkbox in front, and a click ticks it rather than opening it. Shift+click ticks or clears every row from the last one clicked. A bar floats over the bottom of the page with how many are selected (its checkbox selects all or none), then one control per change, which applies to every selected PR:
+**Changing PRs together.** On the Stack tab and the Overview, Select in the header, or `x`, starts selecting: each PR row gets a checkbox in front, and a click ticks it rather than opening it. Shift+click ticks or clears every row from the last one clicked. A bar floats over the bottom of the page with how many are selected (its checkbox selects all or none), then one control per change, which applies to every selected PR:
 
 - **Status:** Ready for review or Convert to draft. Only the author changes a PR's state, as in its header, so others' PRs are left out and the toast says how many.
 - **Request review:** the header's searchable menu. On closing it, the people picked are asked on every selected PR, except its author and anyone already asked. It's off while the selection spans several repos, as who can be asked depends on the repo.
@@ -302,7 +302,7 @@ A toast says how many PRs changed, or which failed and why. The PRs are read aga
 
 - `j` / `k` move between threads, `n` jumps to the next thread that needs you. In the Files tab they move between files, and `n` goes to the next file not seen yet.
 - In the Stack tab, `j` / `k` move to the next or previous PR in the stack, and `n` to the next one that's the user's move.
-- On the Stack tab and the Dashboard, `x` starts or ends selecting PRs to change together.
+- On the Stack tab and the Overview, `x` starts or ends selecting PRs to change together.
 - `g c` / `g f` / `g s` show the PR's conversation, its files or its stack, and `v` marks the open file seen, or not.
 - `r` reply, `e` resolve, `d` mark done.
 - Sequences for the rest: `g` to go somewhere, `o` to open something, `c` to copy something.
@@ -394,7 +394,7 @@ The stack is fixed; the internal architecture is left to the implementer, guided
 
 - Per-PR timeline with all events, and a global timeline across PRs.
 - "Since last visit" view per PR.
-- Keyboard navigation on the Dashboard.
+- Keyboard navigation on the Overview.
 - Files seen per PR in the Stack tab.
 - People view grouped by reviewer.
 - Board view with a column per thread state.

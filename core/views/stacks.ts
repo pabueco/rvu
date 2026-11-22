@@ -11,7 +11,7 @@ export interface StackPr extends SidebarPr {
   turn: Turn | null
 }
 
-/** A whole stack, everyone's PRs together, as the Stack tab and the Dashboard show it. */
+/** A whole stack, everyone's PRs together, as the Stack tab and the Overview show it. */
 export interface StackView {
   key: string
   repo: string
@@ -41,7 +41,7 @@ export interface StackView {
 }
 
 /**
- * A PR as the Stack tab and the Dashboard show it. With everyone's PRs together,
+ * A PR as the Stack tab and the Overview show it. With everyone's PRs together,
  * "Waiting for review" wouldn't say whose move it is, so it names who.
  */
 export function toStackViewPr(

@@ -3,8 +3,8 @@ import type { RoleCounts, RoleFilter } from './roleFilter'
 import type { SidebarInput } from './sidebar'
 import { toStackViewPr, type StackPr, type StackView } from './stacks'
 
-/** What the Dashboard lists: a stack, or a PR that isn't in one. */
-export type DashboardItem =
+/** What the Overview lists: a stack, or a PR that isn't in one. */
+export type OverviewItem =
   | { kind: 'stack', key: string, stack: StackView }
   | { kind: 'pr', key: string, pr: StackPr }
 
@@ -12,7 +12,7 @@ export type DashboardItem =
  * One repo's open work the viewer has a part in: its stacks, and its PRs outside them.
  * `stacks` are the repo's stack views, so a PR in one isn't listed again.
  */
-export function buildDashboardItems(input: SidebarInput, stacks: StackView[]): DashboardItem[] {
+export function buildOverviewItems(input: SidebarInput, stacks: StackView[]): OverviewItem[] {
   const stacked = new Set(stacks.flatMap(stack => stack.members.map(m => m.pr.key)))
   const prs = input.snapshots
     .filter(s => s.pr.status === 'open' && !stacked.has(s.pr.key))
@@ -28,9 +28,9 @@ export function buildDashboardItems(input: SidebarInput, stacks: StackView[]): D
  * The items with a PR of the viewer's in that role. A stack then goes by those PRs'
  * turns alone, so filtering to Reviewing doesn't show it by the viewer's own PRs in it.
  */
-export function filterDashboard(items: DashboardItem[], filter: RoleFilter): DashboardItem[] {
+export function filterOverview(items: OverviewItem[], filter: RoleFilter): OverviewItem[] {
   if (filter === 'all') return items
-  return items.flatMap((item): DashboardItem[] => {
+  return items.flatMap((item): OverviewItem[] => {
     if (item.kind === 'pr') return item.pr.role === filter ? [item] : []
     const members = item.stack.members.filter(m => m.role === filter)
     if (!members.length) return []
@@ -40,17 +40,17 @@ export function filterDashboard(items: DashboardItem[], filter: RoleFilter): Das
 }
 
 /** How many items each filter would show. */
-export function dashboardRoleCounts(items: DashboardItem[]): RoleCounts {
+export function overviewRoleCounts(items: OverviewItem[]): RoleCounts {
   return {
     all: items.length,
-    mine: filterDashboard(items, 'mine').length,
-    reviewing: filterDashboard(items, 'reviewing').length,
+    mine: filterOverview(items, 'mine').length,
+    reviewing: filterOverview(items, 'reviewing').length,
   }
 }
 
-export type DashboardSort = 'waiting' | 'activity'
+export type OverviewSort = 'waiting' | 'activity'
 
-export const DASHBOARD_SORTS: { value: DashboardSort, label: string }[] = [
+export const OVERVIEW_SORTS: { value: OverviewSort, label: string }[] = [
   { value: 'waiting', label: 'Longest waiting' },
   { value: 'activity', label: 'Newest activity' },
 ]
@@ -66,24 +66,24 @@ const LONG_WAIT_MS = 2 * 24 * 60 * 60 * 1000
 export const isLongWait = (since: string, now: number) => now - new Date(since).getTime() >= LONG_WAIT_MS
 
 /** A stack goes by its most relevant turn. One not loaded yet waits until it is. */
-const turnOf = (item: DashboardItem): Turn =>
+const turnOf = (item: OverviewItem): Turn =>
   (item.kind === 'stack' ? item.stack.buckets[0]?.turn : item.pr.turn) ?? 'waiting'
 
-const updatedAt = (item: DashboardItem) => (item.kind === 'stack' ? item.stack.updatedAt : item.pr.pr.updatedAt)
-const waitingSince = (item: DashboardItem) => (item.kind === 'stack' ? stackWaitingSince(item.stack) : prWaitingSince(item.pr))
+const updatedAt = (item: OverviewItem) => (item.kind === 'stack' ? item.stack.updatedAt : item.pr.pr.updatedAt)
+const waitingSince = (item: OverviewItem) => (item.kind === 'stack' ? stackWaitingSince(item.stack) : prWaitingSince(item.pr))
 
-const COMPARE: Record<DashboardSort, (a: DashboardItem, b: DashboardItem) => number> = {
+const COMPARE: Record<OverviewSort, (a: OverviewItem, b: OverviewItem) => number> = {
   waiting: (a, b) => waitingSince(a).localeCompare(waitingSince(b)),
   activity: (a, b) => updatedAt(b).localeCompare(updatedAt(a)),
 }
 
 export interface TurnGroup {
   turn: Turn
-  items: DashboardItem[]
+  items: OverviewItem[]
 }
 
 /** Items by their turn, most relevant first, and in the given order within each. */
-export function groupByTurn(items: DashboardItem[], sort: DashboardSort): TurnGroup[] {
+export function groupByTurn(items: OverviewItem[], sort: OverviewSort): TurnGroup[] {
   const sorted = [...items].sort(COMPARE[sort])
   return TURN_ORDER
     .map(turn => ({ turn, items: sorted.filter(item => turnOf(item) === turn) }))

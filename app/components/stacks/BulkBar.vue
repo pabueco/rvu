@@ -4,7 +4,7 @@ import type { StackPr } from '@core/views/stacks'
 import { useHotkeys } from '@tanstack/vue-hotkeys'
 import { PR_STATE_BADGES } from '~/prStateBadges'
 
-// Floats over the bottom of the Stack tab or the Dashboard while PRs are being picked,
+// Floats over the bottom of the Stack tab or the Overview while PRs are being picked,
 // with one control per change that can be made to all of them.
 const props = defineProps<{
   /** The rows shown, which its checkbox selects. PRs in a collapsed stack aren't. */

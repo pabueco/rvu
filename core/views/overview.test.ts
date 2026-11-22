@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PullRequest, PullSnapshot, Viewer } from '../domain/types'
-import { buildDashboardItems, dashboardRoleCounts, filterDashboard, groupByTurn, isLongWait, type DashboardItem } from './dashboard'
+import { buildOverviewItems, overviewRoleCounts, filterOverview, groupByTurn, isLongWait, type OverviewItem } from './overview'
 import { buildStackViews, type StackPr, type StackView } from './stacks'
 
 const viewer: Viewer = { login: 'me', teams: [] }
@@ -43,10 +43,10 @@ const asksMe = { reviewRequests: [{ kind: 'user' as const, login: 'me' }] }
 
 function itemsOf(snapshots: PullSnapshot[]) {
   const input = { repo: 'o/r', snapshots, viewer }
-  return buildDashboardItems(input, buildStackViews(input))
+  return buildOverviewItems(input, buildStackViews(input))
 }
 
-describe('buildDashboardItems', () => {
+describe('buildOverviewItems', () => {
   it('lists the viewer\'s stacks, and their PRs outside a stack on their own', () => {
     const items = itemsOf([
       snap(1, 'a', 'main', mine),
@@ -68,7 +68,7 @@ describe('buildDashboardItems', () => {
   })
 })
 
-describe('filterDashboard', () => {
+describe('filterOverview', () => {
   // A stack of the viewer's own PR with someone else's on it that asks for their review,
   // and a PR on its own that only asks for it.
   const items = () => itemsOf([
@@ -78,28 +78,28 @@ describe('filterDashboard', () => {
   ])
 
   it('keeps what has a PR of the viewer\'s in that role', () => {
-    expect(filterDashboard(items(), 'mine').map(i => i.key)).toEqual(['o/r#1'])
-    expect(filterDashboard(items(), 'reviewing').map(i => i.key)).toEqual(['o/r#1', 'o/r#3'])
-    expect(filterDashboard(items(), 'all')).toHaveLength(2)
+    expect(filterOverview(items(), 'mine').map(i => i.key)).toEqual(['o/r#1'])
+    expect(filterOverview(items(), 'reviewing').map(i => i.key)).toEqual(['o/r#1', 'o/r#3'])
+    expect(filterOverview(items(), 'all')).toHaveLength(2)
   })
 
   it('sums a stack up by its PRs in that role', () => {
-    const [stack] = filterDashboard(items(), 'reviewing')
+    const [stack] = filterOverview(items(), 'reviewing')
     expect(stack?.kind === 'stack' && stack.stack.buckets.map(b => b.prKeys)).toEqual([['o/r#2']])
   })
 
   it('counts what each filter would show', () => {
-    expect(dashboardRoleCounts(items())).toEqual({ all: 2, mine: 1, reviewing: 2 })
+    expect(overviewRoleCounts(items())).toEqual({ all: 2, mine: 1, reviewing: 2 })
   })
 })
 
 describe('groupByTurn', () => {
-  const stack = (key: string, turn: 'yours' | 'merge' | null, updatedAt = '1', since: string | null = null): DashboardItem => ({
+  const stack = (key: string, turn: 'yours' | 'merge' | null, updatedAt = '1', since: string | null = null): OverviewItem => ({
     kind: 'stack',
     key,
     stack: { updatedAt, buckets: turn ? [{ turn, label: '', prKeys: [], waitingFor: null, since }] : [] } as unknown as StackView,
   })
-  const pr = (key: string, turn: 'yours' | 'draft' | null, updatedAt = '1', since: string | null = null): DashboardItem => ({
+  const pr = (key: string, turn: 'yours' | 'draft' | null, updatedAt = '1', since: string | null = null): OverviewItem => ({
     kind: 'pr',
     key,
     pr: { turn, pr: { updatedAt }, progress: { since } } as unknown as StackPr,

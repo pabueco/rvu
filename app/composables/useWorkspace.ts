@@ -19,7 +19,7 @@ import { nextDelayMs } from '@core/sync/schedule'
 import { DEFAULT_TITLE_FORMAT, titleParserFor } from '@core/domain/prTitle'
 import { findStackName, type SavedStackName } from '@core/domain/stackNames'
 import { buildSidebarRepo, openHeadRefs, stackMembership, type SidebarInput, type SidebarRepo } from '@core/views/sidebar'
-import { buildDashboardItems, type DashboardItem, type DashboardSort } from '@core/views/dashboard'
+import { buildOverviewItems, type OverviewItem, type OverviewSort } from '@core/views/overview'
 import { buildStackViews, type StackView } from '@core/views/stacks'
 import { groupByStackAndPr, type GroupNode, type StackRef } from '@core/views/threadGroups'
 import { move, startHistory, visit, type History } from '@core/views/history'
@@ -110,25 +110,25 @@ const checkouts = shallowRef<Record<string, string>>({})
 export type Selection =
   | { kind: 'folder', id: FolderId }
   | { kind: 'pr', prKey: string }
-  /** The stacks and PRs the viewer has a part in, of the repo `dashboardRepo` picks. */
-  | { kind: 'dashboard' }
+  /** The stacks and PRs the viewer has a part in, of the repo `overviewRepo` picks. */
+  | { kind: 'overview' }
 
 const FOLDER_VIEWS_SETTING = 'folderViews'
 const folderViews = shallowRef(DEFAULT_FOLDER_VIEWS)
 const FOLDER_FILTERS_SETTING = 'folderFilters'
 const DEFAULT_FOLDER_FILTERS: Record<FilterableFolder, RoleFilter> = { inbox: 'all', waiting: 'all', actions: 'all' }
 const folderFilters = shallowRef(DEFAULT_FOLDER_FILTERS)
-const DASHBOARD_REPO_SETTING = 'dashboardRepo'
-const dashboardRepoSetting = shallowRef<string | null>(null)
-/** The repo the Dashboard shows, or null for all of them, as for one that's been removed. */
-const dashboardRepo = computed(() => {
-  const repo = dashboardRepoSetting.value
+const OVERVIEW_REPO_SETTING = 'overviewRepo'
+const overviewRepoSetting = shallowRef<string | null>(null)
+/** The repo the Overview shows, or null for all of them, as for one that's been removed. */
+const overviewRepo = computed(() => {
+  const repo = overviewRepoSetting.value
   return repo && repos.value.includes(repo) ? repo : null
 })
-const DASHBOARD_FILTER_SETTING = 'dashboardFilter'
-const dashboardFilter = shallowRef<RoleFilter>('all')
-const DASHBOARD_SORT_SETTING = 'dashboardSort'
-const dashboardSort = shallowRef<DashboardSort>('waiting')
+const OVERVIEW_FILTER_SETTING = 'overviewFilter'
+const overviewFilter = shallowRef<RoleFilter>('all')
+const OVERVIEW_SORT_SETTING = 'overviewSort'
+const overviewSort = shallowRef<OverviewSort>('waiting')
 
 const selection = shallowRef<Selection>({ kind: 'folder', id: 'inbox' })
 const selectedThreadKey = ref<string | null>(null)
@@ -150,7 +150,7 @@ function sameSelection(a: Selection, b: Selection): boolean {
   switch (a.kind) {
     case 'folder': return b.kind === 'folder' && a.id === b.id
     case 'pr': return b.kind === 'pr' && a.prKey === b.prKey
-    case 'dashboard': return b.kind === 'dashboard'
+    case 'overview': return b.kind === 'overview'
   }
 }
 
@@ -159,7 +159,7 @@ function isAvailable(place: Selection): boolean {
   switch (place.kind) {
     case 'folder': return isFolderId(place.id)
     case 'pr': return snapshots.value.has(place.prKey)
-    case 'dashboard': return true
+    case 'overview': return true
   }
 }
 
@@ -378,9 +378,9 @@ async function start() {
     providerModes.value = await store.getSetting<Record<string, Provider>>(PROVIDERS_SETTING) ?? {}
     folderViews.value = { ...DEFAULT_FOLDER_VIEWS, ...await store.getSetting<Partial<Record<FolderId, FolderView>>>(FOLDER_VIEWS_SETTING) }
     folderFilters.value = { ...DEFAULT_FOLDER_FILTERS, ...await store.getSetting<Partial<Record<FilterableFolder, RoleFilter>>>(FOLDER_FILTERS_SETTING) }
-    dashboardRepoSetting.value = await store.getSetting<string>(DASHBOARD_REPO_SETTING) ?? null
-    dashboardFilter.value = await store.getSetting<RoleFilter>(DASHBOARD_FILTER_SETTING) ?? 'all'
-    dashboardSort.value = await store.getSetting<DashboardSort>(DASHBOARD_SORT_SETTING) ?? 'waiting'
+    overviewRepoSetting.value = await store.getSetting<string>(OVERVIEW_REPO_SETTING) ?? null
+    overviewFilter.value = await store.getSetting<RoleFilter>(OVERVIEW_FILTER_SETTING) ?? 'all'
+    overviewSort.value = await store.getSetting<OverviewSort>(OVERVIEW_SORT_SETTING) ?? 'waiting'
     ignoredLogins.value = await store.getSetting<string[]>(POLICY_SETTING) ?? []
     countedBots.value = await store.getSetting<string[]>(COUNTED_BOTS_SETTING) ?? []
     reviewBots.value = await store.getSetting<string[]>(REVIEW_BOTS_SETTING) ?? []
@@ -522,9 +522,9 @@ const sidebar = computed<SidebarRepo[]>(() => repoInputs.value.map(buildSidebarR
 const stackViews = computed(() => new Map<string, StackView[]>(
   repoInputs.value.map(input => [input.repo, buildStackViews(input)])))
 
-/** What the Dashboard can list, by repo. */
-const dashboardItems = computed(() => new Map<string, DashboardItem[]>(
-  repoInputs.value.map(input => [input.repo, buildDashboardItems(input, stackViews.value.get(input.repo) ?? [])])))
+/** What the Overview can list, by repo. */
+const overviewItems = computed(() => new Map<string, OverviewItem[]>(
+  repoInputs.value.map(input => [input.repo, buildOverviewItems(input, stackViews.value.get(input.repo) ?? [])])))
 
 const currentView = computed<ViewDefinition | null>(() => {
   const current = selection.value
@@ -532,7 +532,7 @@ const currentView = computed<ViewDefinition | null>(() => {
     const pr = snapshots.value.get(current.prKey)?.pr
     return pr ? prView(pr.key, `#${pr.number} ${pr.title}`) : null
   }
-  if (current.kind === 'dashboard') return null
+  if (current.kind === 'overview') return null
   if (current.id === 'inbox') return inboxView
   if (current.id === 'waiting') return waitingView
   return null
@@ -604,7 +604,7 @@ const selectedThread = computed<ThreadView | null>(() =>
 const currentPr = computed<PullRequest | null>(() => {
   const current = selection.value
   if (current.kind === 'pr') return snapshots.value.get(current.prKey)?.pr ?? null
-  if (current.kind === 'dashboard') return null
+  if (current.kind === 'overview') return null
   return selectedThread.value?.pr ?? null
 })
 
@@ -665,7 +665,7 @@ const findThread = (threadKey: string | null) => threads.value.find(t => t.threa
 
 /** Shows a selection again, with `view` open in it if that thread is still there. */
 function showPlace(place: Selection, view: ThreadView | null) {
-  if (!view || place.kind === 'dashboard' || (place.kind === 'pr' && view.pr.key !== place.prKey)) return select(place)
+  if (!view || place.kind === 'overview' || (place.kind === 'pr' && view.pr.key !== place.prKey)) return select(place)
   if (place.kind === 'pr') return void openInPrView(view)
   selection.value = place
   void openThread(view)
@@ -968,19 +968,19 @@ async function setFolderFilter(folder: FilterableFolder, filter: RoleFilter) {
   await store.setSetting(FOLDER_FILTERS_SETTING, folderFilters.value)
 }
 
-async function setDashboardRepo(repo: string | null) {
-  dashboardRepoSetting.value = repo
-  await store.setSetting(DASHBOARD_REPO_SETTING, repo)
+async function setOverviewRepo(repo: string | null) {
+  overviewRepoSetting.value = repo
+  await store.setSetting(OVERVIEW_REPO_SETTING, repo)
 }
 
-async function setDashboardFilter(filter: RoleFilter) {
-  dashboardFilter.value = filter
-  await store.setSetting(DASHBOARD_FILTER_SETTING, filter)
+async function setOverviewFilter(filter: RoleFilter) {
+  overviewFilter.value = filter
+  await store.setSetting(OVERVIEW_FILTER_SETTING, filter)
 }
 
-async function setDashboardSort(sort: DashboardSort) {
-  dashboardSort.value = sort
-  await store.setSetting(DASHBOARD_SORT_SETTING, sort)
+async function setOverviewSort(sort: OverviewSort) {
+  overviewSort.value = sort
+  await store.setSetting(OVERVIEW_SORT_SETTING, sort)
 }
 
 async function setFolderView(folder: FolderId, view: FolderView) {
@@ -1074,7 +1074,7 @@ export function useWorkspace() {
     currentPr,
     sidebar,
     stackViews,
-    dashboardItems,
+    overviewItems,
     currentStack,
     loadPrs,
     threads,
@@ -1085,12 +1085,12 @@ export function useWorkspace() {
     folderViews,
     folderFilters,
     setFolderFilter,
-    dashboardRepo,
-    setDashboardRepo,
-    dashboardFilter,
-    setDashboardFilter,
-    dashboardSort,
-    setDashboardSort,
+    overviewRepo,
+    setOverviewRepo,
+    overviewFilter,
+    setOverviewFilter,
+    overviewSort,
+    setOverviewSort,
     filterableFolder,
     currentRoleCounts,
     roleOf,

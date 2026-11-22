@@ -1,5 +1,5 @@
 import { nextMatching, stepItem } from '@core/views/navigation'
-import type { DashboardItem } from '@core/views/dashboard'
+import type { OverviewItem } from '@core/views/overview'
 import type { StackPr } from '@core/views/stacks'
 import { useWorkspace, whenReady } from './useWorkspace'
 
@@ -8,18 +8,18 @@ const shown = computed(() => {
   return selection.value.kind === 'pr' && prTab.value === 'stack' && currentStack.value !== null
 })
 
-/** What the Dashboard lists: the picked repo's stacks and PRs, or every repo's. */
-const dashboardItems = computed<DashboardItem[]>(() => {
-  const { dashboardItems: byRepo, dashboardRepo } = useWorkspace()
-  return dashboardRepo.value ? byRepo.value.get(dashboardRepo.value) ?? [] : [...byRepo.value.values()].flat()
+/** What the Overview lists: the picked repo's stacks and PRs, or every repo's. */
+const overviewItems = computed<OverviewItem[]>(() => {
+  const { overviewItems: byRepo, overviewRepo } = useWorkspace()
+  return overviewRepo.value ? byRepo.value.get(overviewRepo.value) ?? [] : [...byRepo.value.values()].flat()
 })
 
 /** The PRs on screen, which are loaded together. */
 const visiblePrs = computed<StackPr[]>(() => {
   const { selection, currentStack } = useWorkspace()
   if (shown.value && currentStack.value) return currentStack.value.members
-  if (selection.value.kind !== 'dashboard') return []
-  return dashboardItems.value.flatMap(item => (item.kind === 'stack' ? item.stack.members : [item.pr]))
+  if (selection.value.kind !== 'overview') return []
+  return overviewItems.value.flatMap(item => (item.kind === 'stack' ? item.stack.members : [item.pr]))
 })
 
 const keyOf = (member: StackPr) => member.pr.key
@@ -33,7 +33,7 @@ function open(prKey: string) {
   useWorkspace().select({ kind: 'pr', prKey })
 }
 
-/** A PR clicked in a stack or on the Dashboard is opened to work on, so it opens on its conversation. */
+/** A PR clicked in a stack or on the Overview is opened to work on, so it opens on its conversation. */
 function openPr(prKey: string) {
   const { prTab, select } = useWorkspace()
   prTab.value = 'conversation'
@@ -72,8 +72,8 @@ function init() {
   })
 }
 
-/** The Stack tab and the Dashboard: what's shown, moving through it, and loading all of it. */
+/** The Stack tab and the Overview: what's shown, moving through it, and loading all of it. */
 export function useStacks() {
   if (!initialized) init()
-  return { shown, dashboardItems, visiblePrs, openPr, step, nextYours }
+  return { shown, overviewItems, visiblePrs, openPr, step, nextYours }
 }

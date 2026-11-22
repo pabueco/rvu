@@ -78,7 +78,7 @@ const list = computed(() => {
         <DetailPrHeader v-if="headerSpansLanes" />
         <!-- The Stack tab compares a stack's PRs side by side, so it takes both panes. -->
         <StacksTab v-if="stackShown" />
-        <DashboardPage v-else-if="selection.kind === 'dashboard'" />
+        <OverviewPage v-else-if="selection.kind === 'overview'" />
         <div v-else class="flex-1 min-h-0 flex">
           <UDashboardPanel
             id="threads"

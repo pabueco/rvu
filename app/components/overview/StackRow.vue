@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { shortAgo } from '@core/domain/preview'
 import { turnHeadline } from '@core/domain/stackTurn'
-import { isLongWait, stackWaitingSince } from '@core/views/dashboard'
+import { isLongWait, stackWaitingSince } from '@core/views/overview'
 import type { StackView } from '@core/views/stacks'
 import { PROGRESS_LABEL_CLASSES, STACK_ICON_CLASSES } from '~/progressStyles'
 import { ROW_COLUMNS, WIDE_ONLY } from '~/rowColumns'
 
-// A stack on the Dashboard, on the PR rows' columns: what it is, its most relevant turn
+// A stack on the Overview, on the PR rows' columns: what it is, its most relevant turn
 // as its status, its strip where a PR has its reviewers, then its PRs' facts added up.
 const props = defineProps<{
   stack: StackView

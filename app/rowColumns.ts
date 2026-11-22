@@ -1,5 +1,5 @@
 /**
- * The columns every row on the Dashboard and the Stack tab shares, so a stack, its PRs
+ * The columns every row on the Overview and the Stack tab shares, so a stack, its PRs
  * and a PR on its own line up: chevron, glyph, what it is, its status, the strip or the
  * reviewers, signals, the people, size, needs-you badge and its time. The
  * title stops growing where most titles end, so the status follows it closely. Room

@@ -9,7 +9,7 @@ import { SHORTCUTS, type ShortcutId } from '~/shortcuts'
 export function useShortcutActions(): Record<ShortcutId, () => void> {
   const {
     selectedThread, currentPr, currentStack, threads, setResolved, markDone, clearOverride, select, openThread, goBack, goForward, reload, prTab, selection,
-    replyPlacement, setReplyPlacement, splitPreview, setSplitPreview, sidebarHidden, setSidebarHidden, filterableFolder, setFolderFilter, setDashboardFilter,
+    replyPlacement, setReplyPlacement, splitPreview, setSplitPreview, sidebarHidden, setSidebarHidden, filterableFolder, setFolderFilter, setOverviewFilter,
     uiZoom, setUiZoom, contentTextSize, setContentTextSize,
   } = useWorkspace()
   const navigation = useThreadNavigation()
@@ -33,7 +33,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
 
   /** From a smart folder, the open thread's PR comes up in PR view with that tab. */
   function showTab(tab: PrTab) {
-    if (selection.value.kind === 'dashboard' || (tab === 'stack' && !currentStack.value)) return
+    if (selection.value.kind === 'overview' || (tab === 'stack' && !currentStack.value)) return
     if (selection.value.kind === 'folder') {
       if (!selectedThread.value) return
       commands.openPrView()
@@ -42,7 +42,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
   }
 
   const filterBy = (filter: RoleFilter) => {
-    if (selection.value.kind === 'dashboard') void setDashboardFilter(filter)
+    if (selection.value.kind === 'overview') void setOverviewFilter(filter)
     else if (filterableFolder.value) void setFolderFilter(filterableFolder.value, filter)
   }
 

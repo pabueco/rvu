@@ -2,28 +2,28 @@
 import { TURN_LABELS, type Turn } from "@core/domain/stackTurn";
 import { collapseKeys } from "@core/views/collapseKeys";
 import {
-  DASHBOARD_SORTS,
-  dashboardRoleCounts,
-  filterDashboard,
+  OVERVIEW_SORTS,
+  overviewRoleCounts,
+  filterOverview,
   groupByTurn,
-  type DashboardSort,
-} from "@core/views/dashboard";
+  type OverviewSort,
+} from "@core/views/overview";
 import type { StackView } from "@core/views/stacks";
 import { ROW_COLUMNS, WIDE_ONLY } from "~/rowColumns";
 
-// The Dashboard: every open stack and PR the viewer has a part in, of one repo or all
+// The Overview: every open stack and PR the viewer has a part in, of one repo or all
 // of them, grouped by whose move it is. Stacks start collapsed, and open to the same
 // list as the Stack tab. While selecting, a click picks PRs to change together.
 const {
   repos,
-  dashboardRepo,
-  setDashboardRepo,
-  dashboardFilter,
-  setDashboardFilter,
-  dashboardSort,
-  setDashboardSort,
+  overviewRepo,
+  setOverviewRepo,
+  overviewFilter,
+  setOverviewFilter,
+  overviewSort,
+  setOverviewSort,
 } = useWorkspace();
-const { dashboardItems, openPr } = useStacks();
+const { overviewItems, openPr } = useStacks();
 const { selecting, selectedKeys, toggle: toggleSelected } = usePrSelection();
 const { isCollapsed, toggle, setCollapsed } = useCollapsed();
 
@@ -34,23 +34,23 @@ const repoItems = computed(() => [
   ...repos.value.map((repo) => ({ label: repo, value: repo })),
 ]);
 const pickRepo = (value: string) =>
-  void setDashboardRepo(value === ALL_REPOS ? null : value);
+  void setOverviewRepo(value === ALL_REPOS ? null : value);
 
-const roleCounts = computed(() => dashboardRoleCounts(dashboardItems.value));
+const roleCounts = computed(() => overviewRoleCounts(overviewItems.value));
 const groups = computed(() =>
   groupByTurn(
-    filterDashboard(dashboardItems.value, dashboardFilter.value),
-    dashboardSort.value,
+    filterOverview(overviewItems.value, overviewFilter.value),
+    overviewSort.value,
   ),
 );
 /** Sorted by waiting, the rows say how long each has waited, so the order can be read off them. */
 const time = computed(() =>
-  dashboardSort.value === "waiting" ? "waiting" : "updated",
+  overviewSort.value === "waiting" ? "waiting" : "updated",
 );
 
 const emptyMessage = computed(() => {
-  const where = dashboardRepo.value ? " in this repo" : "";
-  switch (dashboardFilter.value) {
+  const where = overviewRepo.value ? " in this repo" : "";
+  switch (overviewFilter.value) {
     case "mine":
       return `None of your PRs are open${where}.`;
     case "reviewing":
@@ -60,12 +60,12 @@ const emptyMessage = computed(() => {
   }
 });
 
-const stackKey = (stack: StackView) => collapseKeys.dashboardStack(stack.key);
+const stackKey = (stack: StackView) => collapseKeys.overviewStack(stack.key);
 const isOpen = (stack: StackView) => !isCollapsed(stackKey(stack), true);
 
 const groupCollapsedByDefault = (turn: Turn) => turn === "draft";
 const groupCollapsed = (turn: Turn) =>
-  isCollapsed(collapseKeys.dashboardGroup(turn), groupCollapsedByDefault(turn));
+  isCollapsed(collapseKeys.overviewGroup(turn), groupCollapsedByDefault(turn));
 
 const stacks = computed(() =>
   groups.value.flatMap((g) =>
@@ -100,15 +100,15 @@ const toggleRow = (prKey: string, range: boolean) =>
     <section
       class="@container min-h-0 flex-1 overflow-y-auto px-5 py-4"
       :class="{ 'pb-20': selecting }"
-      aria-label="Dashboard"
+      aria-label="Overview"
     >
       <!-- One quiet style throughout: the repo reads as the title's subtitle, and the
            actions rarely used are icons, their names in tooltips. -->
       <header class="flex items-center gap-2 pb-1 mb-6">
-        <h2 class="text-xl font-semibold text-highlighted mr-4">Dashboard</h2>
+        <h2 class="text-xl font-semibold text-highlighted mr-4">Overview</h2>
         <USelect
           v-if="repos.length > 1"
-          :model-value="dashboardRepo ?? ALL_REPOS"
+          :model-value="overviewRepo ?? ALL_REPOS"
           :items="repoItems"
           size="md"
           variant="ghost"
@@ -119,21 +119,21 @@ const toggleRow = (prKey: string, range: boolean) =>
         <div class="flex-1 grid place-items-center">
           <RoleFilter
             class="ml-2"
-            :model-value="dashboardFilter"
+            :model-value="overviewFilter"
             :counts="roleCounts"
             keyed
-            @update:model-value="setDashboardFilter"
+            @update:model-value="setOverviewFilter"
           />
         </div>
         <USelect
-          :model-value="dashboardSort"
-          :items="DASHBOARD_SORTS"
+          :model-value="overviewSort"
+          :items="OVERVIEW_SORTS"
           size="md"
           variant="ghost"
           icon="i-lucide-arrow-down-wide-narrow"
           :ui="{ base: 'text-muted', content: 'min-w-fit' }"
           aria-label="Sort"
-          @update:model-value="setDashboardSort($event as DashboardSort)"
+          @update:model-value="setOverviewSort($event as OverviewSort)"
         />
         <template v-if="groups.length">
           <span class="h-5 w-px bg-(--ui-border-accented)" aria-hidden="true" />
@@ -191,7 +191,7 @@ const toggleRow = (prKey: string, range: boolean) =>
           :highlight="group.turn === 'yours'"
           @toggle="
             toggle(
-              collapseKeys.dashboardGroup(group.turn),
+              collapseKeys.overviewGroup(group.turn),
               groupCollapsedByDefault(group.turn),
             )
           "
@@ -209,10 +209,10 @@ const toggleRow = (prKey: string, range: boolean) =>
                   isOpen(item.stack),
               }"
             >
-              <DashboardStackRow
+              <OverviewStackRow
                 :stack="item.stack"
                 :open="isOpen(item.stack)"
-                :show-repo="!dashboardRepo"
+                :show-repo="!overviewRepo"
                 :time="time"
                 @toggle="toggle(stackKey(item.stack), true)"
                 @open="openPr"
@@ -230,7 +230,7 @@ const toggleRow = (prKey: string, range: boolean) =>
             <PrRow
               v-else
               :item="item.pr"
-              :show-repo="!dashboardRepo"
+              :show-repo="!overviewRepo"
               :time="time"
               :selecting="selecting"
               :selected="selectedKeys.has(item.pr.pr.key)"

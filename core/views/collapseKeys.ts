@@ -11,9 +11,9 @@ export const collapseKeys = {
   branches: (repo: string) => `branches:${repo}`,
   role: (repo: string, role: PrRole) => `group:${repo}:${role}`,
   sidebarStack: (role: PrRole, stackKey: string) => `stack:${role}:${stackKey}`,
-  /** A stack, and a turn's group, on the Dashboard. A group's is the same for every repo. */
-  dashboardStack: (stackKey: string) => `stacks:${stackKey}`,
-  dashboardGroup: (turn: Turn) => `stacks:group:${turn}`,
+  /** A stack, and a turn's group, on the Overview. A group's is the same for every repo. */
+  overviewStack: (stackKey: string) => `stacks:${stackKey}`,
+  overviewGroup: (turn: Turn) => `stacks:group:${turn}`,
   /** A state section in a PR's thread list. The same on every PR. */
   threadSection: (section: string) => `threads:${section}`,
   threadGroup: (kind: 'pr' | 'stack', key: string) => `threads:${kind}:${key}`,

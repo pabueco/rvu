@@ -9,11 +9,11 @@ const busy = ref(false)
 /** The PR clicked last, where a shift+click's range starts. */
 let anchor: string | null = null
 
-/** The Stack tab of one stack, or the Dashboard: where PRs can be selected, and leaving it ends selecting. */
+/** The Stack tab of one stack, or the Overview: where PRs can be selected, and leaving it ends selecting. */
 const screen = computed(() => {
   const { selection, currentStack } = useWorkspace()
   if (useStacks().shown.value) return `stack:${currentStack.value?.key}`
-  return selection.value.kind === 'dashboard' ? 'dashboard' : null
+  return selection.value.kind === 'overview' ? 'overview' : null
 })
 
 /** Only PRs still on screen count, so one that merged or was filtered out drops out. */
@@ -113,7 +113,7 @@ function init() {
   watch(screen, () => setSelecting(false))
 }
 
-/** Selecting PRs on the Stack tab or the Dashboard, and changing them together. */
+/** Selecting PRs on the Stack tab or the Overview, and changing them together. */
 export function usePrSelection() {
   if (!initialized) init()
   return {

@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { shortAgo } from '@core/domain/preview'
 import { describeReviewers, verdictGroups, type Reviewer, type Verdict } from '@core/domain/reviewers'
-import { isLongWait, prWaitingSince } from '@core/views/dashboard'
+import { isLongWait, prWaitingSince } from '@core/views/overview'
 import type { StackPr } from '@core/views/stacks'
 import { PROGRESS_LABEL_CLASSES } from '~/progressStyles'
 import { LANE, ROW_COLUMNS, WIDE_ONLY } from '~/rowColumns'
 
-// A PR as one row on the Dashboard and the Stack tab, on a stack row's columns, whether
+// A PR as one row on the Overview and the Stack tab, on a stack row's columns, whether
 // it's in a stack or on its own. A side branch's glyph and title move right a lane per
 // level, so a stack's rail can draw it.
 const props = defineProps<{
