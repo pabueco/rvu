@@ -3,7 +3,7 @@ import type { SettingsPane } from '~/composables/useAppDialogs'
 
 const open = defineModel<boolean>('open', { required: true })
 const { settingsPane } = useAppDialogs()
-const { linkRules } = useWorkspace()
+const { linkRules, repos } = useWorkspace()
 const { actions } = useActionRuns()
 
 interface PaneEntry {
@@ -29,6 +29,11 @@ const groups = computed<{ label?: string, panes: PaneEntry[] }[]>(() => [
       { id: 'people', label: 'People & bots', icon: 'i-lucide-users', description: 'Whose comments and reviews count toward a thread’s state.' },
       { id: 'links', label: 'PR links', icon: 'i-lucide-link', description: 'Links that tools post as comments, shown above a PR’s threads.', count: linkRules.value.length },
       { id: 'actions', label: 'Actions', icon: 'i-lucide-play', description: 'Commands to run on a PR from its header, in the repo’s checkout.', count: actions.value.length },
+    ],
+  },
+  {
+    panes: [
+      { id: 'repos', label: 'Repos', icon: 'i-lucide-folder-git-2', description: 'Where each repo is checked out, and where its links lead.', count: repos.value.length },
     ],
   },
 ])
@@ -95,6 +100,7 @@ const current = computed(() => groups.value.flatMap(group => group.panes).find(p
             <SettingsPeoplePane v-else-if="settingsPane === 'people'" />
             <SettingsLinksPane v-else-if="settingsPane === 'links'" />
             <SettingsActionsPane v-else-if="settingsPane === 'actions'" />
+            <SettingsReposPane v-else-if="settingsPane === 'repos'" />
           </div>
         </section>
       </div>

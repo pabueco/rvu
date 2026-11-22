@@ -7,6 +7,7 @@ import type { SidebarRepo } from '@core/views/sidebar'
 const props = defineProps<{ section: SidebarRepo }>()
 const { removeRepo, providerModeOf, providerOf, setProviderMode } = useWorkspace()
 const { isCollapsed, toggle } = useCollapsed()
+const { openSettings } = useAppDialogs()
 
 const repoKey = computed(() => collapseKeys.repo(props.section.repo))
 const branchesKey = computed(() => collapseKeys.branches(props.section.repo))
@@ -40,6 +41,10 @@ const menu = computed(() => [[{
     providerItem(PROVIDER_LABELS.graphite, 'graphite'),
     providerItem(PROVIDER_LABELS.github, 'github'),
   ]],
+}, {
+  label: 'Repo settings…',
+  icon: 'i-lucide-settings',
+  onSelect: () => openSettings('repos'),
 }, {
   label: 'Remove repo',
   icon: 'i-lucide-trash-2',
