@@ -14,8 +14,7 @@ const DEBOUNCE_MS = 500
 
 let notified: Record<string, string> = {}
 let baselined = new Set<string>()
-/** Whether macOS lets the app notify. It only asks once, so after that it's changed in System Settings. */
-const permitted = ref(false)
+let permitted = false
 /** What to notify about, from Settings. Loaded in `setup`, where newer settings fall back to their defaults. */
 export const notificationSettings = shallowRef<NotificationSettings>(DEFAULT_NOTIFICATION_SETTINGS)
 let nextId = 1
@@ -24,7 +23,7 @@ const targets = new Map<number, NotificationTarget>()
 
 /** Sends one notification, remembering what clicking it opens. */
 export function notify(content: NotificationContent) {
-  if (!permitted.value) return
+  if (!permitted) return
   const id = nextId++
   targets.set(id, content.target)
   lastTarget = content.target
@@ -34,10 +33,6 @@ export function notify(content: NotificationContent) {
 async function setNotificationSettings(changes: Partial<NotificationSettings>) {
   notificationSettings.value = { ...notificationSettings.value, ...changes }
   await services().store.setSetting(SETTINGS_SETTING, notificationSettings.value)
-}
-
-async function refreshPermission() {
-  permitted.value = await isPermissionGranted()
 }
 
 function sendTest() {
@@ -56,8 +51,8 @@ async function setup() {
 
   // Not awaited: macOS may wait on a person answering, and sync shouldn't.
   void (async () => {
-    permitted.value = await isPermissionGranted()
-    if (!permitted.value) permitted.value = await requestPermission() === 'granted'
+    permitted = await isPermissionGranted()
+    if (!permitted) permitted = await requestPermission() === 'granted'
   })()
 
   // Has to exist before the first notification, or its clicks aren't reported.
@@ -111,5 +106,5 @@ export function useNotifications() {
     initialized = true
     whenReady(setup)
   }
-  return { settings: notificationSettings, setNotificationSettings, permitted, refreshPermission, sendTest }
+  return { settings: notificationSettings, setNotificationSettings, sendTest }
 }

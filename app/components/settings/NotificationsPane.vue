@@ -3,10 +3,7 @@ import type { NotificationSettings } from '@core/domain/notifications'
 import { openNotificationSettings } from '~/platform/tauri'
 import { whenPicked } from './options'
 
-const { settings, setNotificationSettings, permitted, refreshPermission, sendTest } = useNotifications()
-
-// It may have been turned on in System Settings since the app asked.
-void refreshPermission()
+const { settings, setNotificationSettings, sendTest } = useNotifications()
 
 const runOptions: { label: string, value: NotificationSettings['runs'] }[] = [
   { label: 'Always', value: 'always' },
@@ -18,13 +15,10 @@ const pickRuns = whenPicked(runOptions, runs => setNotificationSettings({ runs }
 
 <template>
   <SettingsSection>
-    <SettingsRow>
-      <p class="flex min-w-0 flex-1 items-center gap-2 text-sm text-muted" role="status">
-        <span class="size-2 shrink-0 rounded-full" :class="permitted ? 'bg-success' : 'bg-warning'" />
-        {{ permitted ? 'Allowed in System Settings' : 'Turned off in System Settings' }}
-      </p>
-      <UButton v-if="permitted" label="Send a test" size="sm" variant="soft" color="neutral" @click="sendTest" />
-      <UButton v-else label="Open System Settings" size="sm" variant="soft" color="neutral" @click="openNotificationSettings" />
+    <!-- macOS doesn't tell the app whether its notifications show, so this lets you look. -->
+    <SettingsRow label="Test notification" description="If nothing appears, CodeComms is probably turned off in System Settings.">
+      <UButton label="Open System Settings" size="sm" variant="ghost" color="neutral" @click="openNotificationSettings" />
+      <UButton label="Send a test" size="sm" variant="soft" color="neutral" @click="sendTest" />
     </SettingsRow>
   </SettingsSection>
 

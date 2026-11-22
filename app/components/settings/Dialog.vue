@@ -46,12 +46,12 @@ const current = computed(() => groups.value.flatMap(group => group.panes).find(p
   <UModal
     v-model:open="open"
     title="Settings"
-    description="Changes apply right away and stay on this Mac."
-    :ui="{ content: 'max-w-4xl h-[min(37.5rem,calc(100dvh-4rem))] overflow-hidden' }"
+    description="Changes are saved automatically, on this device."
+    :ui="{ content: 'max-w-6xl h-[min(52rem,calc(100dvh-4rem))] overflow-hidden' }"
   >
     <template #content>
       <div class="grid h-full grid-cols-[12.5rem_1fr]">
-        <nav aria-label="Settings" class="flex min-h-0 flex-col gap-3 overflow-y-auto border-e border-default bg-muted p-2">
+        <nav aria-label="Settings" class="flex min-h-0 flex-col gap-3 overflow-y-auto border-e border-default p-2">
           <h2 class="px-2 pt-1.5 text-base font-semibold text-highlighted">
             Settings
           </h2>
@@ -76,7 +76,7 @@ const current = computed(() => groups.value.flatMap(group => group.panes).find(p
             </SidebarNavRow>
           </div>
           <p class="mt-auto px-2 pb-1 text-xs text-dimmed">
-            Changes apply right away and stay on this Mac.
+            Changes are saved automatically, on this device.
           </p>
         </nav>
 
@@ -93,7 +93,7 @@ const current = computed(() => groups.value.flatMap(group => group.panes).find(p
             <UButton icon="i-lucide-x" variant="ghost" color="neutral" aria-label="Close" @click="open = false" />
           </header>
           <!-- Keyed, so each pane opens scrolled to its top. -->
-          <div :key="settingsPane" class="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 pt-4 pb-6">
+          <div :key="settingsPane" class="@container min-h-0 flex-1 space-y-5 overflow-y-auto px-5 pt-4 pb-6">
             <SettingsGeneralPane v-if="settingsPane === 'general'" />
             <SettingsNotificationsPane v-else-if="settingsPane === 'notifications'" />
             <SettingsAppearancePane v-else-if="settingsPane === 'appearance'" />
