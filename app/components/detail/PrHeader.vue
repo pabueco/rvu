@@ -269,7 +269,7 @@ const actionsMenu = computed(() => {
     </div>
 
     <h2
-      class="mt-0.5 text-xl font-semibold leading-snug text-highlighted break-words select-text"
+      class="mt-1 text-2xl font-semibold leading-snug text-highlighted break-words select-text"
       :class="{ 'first-letter:uppercase': parsed?.type }"
     >
       <button
@@ -284,7 +284,7 @@ const actionsMenu = computed(() => {
       <template v-else>{{ parsed?.description }}</template>
     </h2>
 
-    <div class="mt-2 flex items-center gap-1.5 text-xs">
+    <div class="mt-3.5 flex items-center gap-1.5 text-xs">
       <!-- Only the author changes the state here, and nobody changes a merged PR's. -->
       <UBadge
         v-if="state === 'merged' || !commands.isMine.value"
@@ -378,7 +378,7 @@ const actionsMenu = computed(() => {
       variant="link"
       color="neutral"
       size="xs"
-      class="mt-[8.5px] -ms-2"
+      class="mt-5 -ms-2"
       :ui="{
         root: 'items-start',
         list: 'w-auto border-b-0 p-0',
