@@ -45,7 +45,7 @@ const stateLabel = computed(() => props.draft.status === 'held' ? null : state.v
           </template>
           <span v-if="pr.status !== 'open'" class="shrink-0 text-xs text-warning">(closed)</span>
         </ThreadsPrTitleRow>
-        <span v-else class="flex items-center gap-1.5 text-[13px] leading-tight text-default">
+        <span v-else class="flex items-center gap-1.5 text-sm leading-tight text-default">
           <UIcon :name="state.icon" class="size-3.5 shrink-0" :class="state.color" :aria-label="state.label" />
           <span class="truncate">{{ draft.prKey }}</span>
         </span>
@@ -61,7 +61,7 @@ const stateLabel = computed(() => props.draft.status === 'held' ? null : state.v
             <template v-if="stateLabel"><span :class="{ 'text-error': draft.status === 'failed' }">{{ stateLabel }}</span> · </template>{{ where }}
           </span>
         </span>
-        <span class="mt-0.5 block truncate pl-5 text-[13px] text-muted">{{ preview }}</span>
+        <span class="mt-0.5 block truncate pl-5 text-sm text-muted">{{ preview }}</span>
       </template>
     </button>
     <p v-if="draft.error" class="text-xs text-error select-text" role="alert">

@@ -40,7 +40,7 @@ watch(failedPromptSend, (failed) => {
     <div
       v-for="{ prompt, title, conventional, drafts, more } in visible"
       :key="prompt.prKey"
-      class="bg-primary/10 px-3 py-2 text-[13px]"
+      class="bg-primary/10 px-3 py-2 text-sm"
       role="alert"
     >
       <div class="flex items-center gap-3">

@@ -21,7 +21,7 @@ const reviewersTitle = computed(() => describeReviewers(props.item.progress?.peo
 <template>
   <button
     type="button"
-    class="relative w-full flex gap-2 rounded-md px-2 text-left text-[13px] leading-[18px]"
+    class="relative w-full flex gap-2 rounded-md px-2 text-left text-sm"
     :class="[
       selected ? 'list-item-selected text-highlighted' : 'text-default hover:bg-elevated/50',
       compact ? 'items-center py-1' : 'items-start py-1.5',

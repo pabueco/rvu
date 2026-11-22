@@ -16,9 +16,9 @@ const CLEAR = 2
 const LINE = 4
 const GAP = CLEAR + LINE + CLEAR
 const TRUNK = 8
-/** A run's pill: its border, padding and glyph, then a tabular digit at 10px. */
+/** A run's pill: its border, padding and glyph, then a tabular digit at `text-xs`. */
 const RUN_BASE = 22
-const DIGIT = 6
+const DIGIT = 7
 
 interface Placed {
   mark: StripMark
@@ -118,7 +118,7 @@ const loading = (pr: StackPr) => !pr.loaded && !pr.progress && prLoad.value[pr.p
       >
         <span
           v-if="item.mark.kind === 'run'"
-          class="flex h-4 w-full items-center justify-center gap-0.5 rounded-full border border-accented text-[10px] text-muted tabular-nums"
+          class="flex h-4 w-full items-center justify-center gap-0.5 rounded-full border border-accented text-xs text-muted tabular-nums"
         >
           <!-- Scaled, so the box is narrowed to match and the pill stays tight. -->
           <span class="flex w-2.5 justify-center"><SidebarPrGlyph :tone="item.mark.prs[0]!.progress?.tone ?? null" class="scale-75" /></span>

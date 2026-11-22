@@ -26,8 +26,8 @@ const prsOf = (node: GroupNode<T>): PrGroup<T>[] => node.kind === 'pr' ? [node] 
         @toggle="toggle(groupCollapseKey(node), false)"
       >
         <UIcon name="i-lucide-layers" class="size-3.5 shrink-0 text-success" />
-        <span class="min-w-0 truncate text-[13px] leading-tight font-medium text-default" :title="node.title">{{ node.title }}</span>
-        <span class="shrink-0 rounded bg-elevated px-1 text-[11px] text-muted tabular-nums">{{ node.count }}</span>
+        <span class="min-w-0 truncate text-sm leading-tight font-medium text-default" :title="node.title">{{ node.title }}</span>
+        <span class="shrink-0 rounded bg-elevated px-1 text-xs text-muted tabular-nums">{{ node.count }}</span>
         <span class="flex-1" />
       </SidebarCollapseHeader>
 
@@ -54,7 +54,7 @@ const prsOf = (node: GroupNode<T>): PrGroup<T>[] => node.kind === 'pr' ? [node] 
                 </template>
                 <span v-else class="truncate font-medium text-default">{{ group.key }}</span>
               </span>
-              <span class="shrink-0 rounded bg-elevated px-1 text-[11px] text-muted tabular-nums">{{ group.items.length }}</span>
+              <span class="shrink-0 rounded bg-elevated px-1 text-xs text-muted tabular-nums">{{ group.items.length }}</span>
               <span class="flex-1" />
             </SidebarCollapseHeader>
 

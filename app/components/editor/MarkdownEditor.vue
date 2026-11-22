@@ -80,7 +80,7 @@ const theme = EditorView.theme({
   '.cm-tooltip.cm-tooltip-autocomplete > ul': {
     fontFamily: 'var(--font-mono)',
     fontFeatureSettings: 'var(--font-mono--font-feature-settings)',
-    fontSize: '13px',
+    fontSize: 'var(--text-sm)',
     width: '340px',
     maxWidth: 'min(340px, 90vw)',
     maxHeight: 'none',
@@ -114,7 +114,7 @@ const theme = EditorView.theme({
     overflow: 'hidden',
     textOverflow: 'ellipsis',
     fontFamily: 'var(--font-sans)',
-    fontSize: '12px',
+    fontSize: 'var(--text-xs)',
     fontStyle: 'normal',
     color: 'var(--ui-text-muted)',
   },

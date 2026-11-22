@@ -4,8 +4,15 @@ import { PR_STATE_LABELS, prState } from "@core/domain/prStatus";
 import { PR_STATE_BADGES } from "~/prStateBadges";
 import { shortcutKeys, type ShortcutId } from "~/shortcuts";
 
-const { currentPr, currentStack, selection, snapshots, titleParser, prTab, threads } =
-  useWorkspace();
+const {
+  currentPr,
+  currentStack,
+  selection,
+  snapshots,
+  titleParser,
+  prTab,
+  threads,
+} = useWorkspace();
 const commands = usePrCommands();
 const files = usePrFiles();
 
@@ -262,7 +269,7 @@ const actionsMenu = computed(() => {
     </div>
 
     <h2
-      class="mt-0.5 text-lg font-semibold leading-snug text-highlighted break-words select-text"
+      class="mt-0.5 text-xl font-semibold leading-snug text-highlighted break-words select-text"
       :class="{ 'first-letter:uppercase': parsed?.type }"
     >
       <button

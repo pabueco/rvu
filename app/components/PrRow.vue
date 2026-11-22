@@ -70,7 +70,7 @@ const background = computed(() => {
   <div
     :class="[
       ROW_COLUMNS,
-      'h-13 cursor-default rounded-md text-[13px] transition-opacity',
+      'h-13 cursor-default rounded-md text-sm transition-opacity',
       background,
       // So a shift+click selects rows, not the text between them.
       { 'select-none': selecting },
@@ -91,7 +91,7 @@ const background = computed(() => {
       <AppTooltip :text="item.pr.title">
         <button
           type="button"
-          class="block w-full truncate text-left font-medium leading-[18px]"
+          class="block w-full truncate text-left font-medium"
           :class="[item.pr.isDraft ? 'text-muted' : 'text-highlighted', { 'first-letter:uppercase': item.title.type }]"
           :aria-current="current ? 'page' : undefined"
           @click.stop="click"

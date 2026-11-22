@@ -3,7 +3,7 @@ defineProps<{ title: string, capitalize: boolean, number: number, unread?: boole
 </script>
 
 <template>
-  <span class="flex items-center gap-1.5 text-[13px] leading-tight">
+  <span class="flex items-center gap-1.5 text-sm leading-tight">
     <slot name="icon" />
     <UnreadDot v-if="unread" />
     <span

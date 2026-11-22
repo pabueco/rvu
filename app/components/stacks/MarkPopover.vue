@@ -22,7 +22,7 @@ const authorOf = (m: StackPr) => {
   <UPopover mode="hover" :open-delay="150" :close-delay="150">
     <slot />
     <template #content>
-      <div class="w-80 max-w-full p-1 text-[13px]">
+      <div class="w-80 max-w-full p-1 text-sm">
         <p class="flex items-center gap-1.5 px-2 pt-1 pb-1.5 text-xs text-muted">
           <SidebarPrGlyph :tone="lead.progress?.tone ?? null" />
           <span :class="lead.progress && PROGRESS_LABEL_CLASSES[lead.progress.tone]">{{ status }}</span>

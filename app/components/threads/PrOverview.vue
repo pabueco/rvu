@@ -54,7 +54,7 @@ const collapsed = (group: PrLinkGroup) => isCollapsed(collapseKeys.links(group.s
         <UIcon name="i-lucide-file-text" class="size-3.5 shrink-0 text-muted" />
         <span class="font-medium text-default">Description</span>
       </span>
-      <span v-if="preview" class="mt-0.5 block truncate pl-5 text-[13px] text-muted">{{ preview }}</span>
+      <span v-if="preview" class="mt-0.5 block truncate pl-5 text-sm text-muted">{{ preview }}</span>
     </button>
 
     <template v-for="group in currentPrLinks" :key="group.sourceId">

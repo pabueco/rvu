@@ -33,7 +33,7 @@ const title = computed(() => props.file.previousPath ? `${props.file.path}\nRena
       @click="$emit('select')"
     >
       <FilesFileIcon :status="file.status" :class="{ 'opacity-60': seen === 'seen' }" />
-      <span class="flex-1 truncate text-[13px]" :class="seen === 'seen' ? 'text-muted' : 'font-medium text-default'">
+      <span class="flex-1 truncate text-sm" :class="seen === 'seen' ? 'text-muted' : 'font-medium text-default'">
         {{ nameOf(file.path) }}
       </span>
       <UIcon v-if="differs" name="i-lucide-git-compare" class="size-3 shrink-0 text-muted" aria-label="Differs between local and GitHub" />
@@ -41,7 +41,7 @@ const title = computed(() => props.file.previousPath ? `${props.file.path}\nRena
       <PrStats
         :stats="{ additions: file.additions, deletions: file.deletions, changedFiles: 1 }"
         hide-files
-        class="shrink-0 text-[11.5px]"
+        class="shrink-0 text-xs"
         :class="{ 'opacity-60': seen === 'seen' }"
       />
     </button>

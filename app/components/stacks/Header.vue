@@ -26,7 +26,7 @@ const loading = computed(() => props.stack.members.some(m => !m.loaded && !m.pro
   <header class="space-y-2.5">
     <div class="flex items-center justify-between gap-6">
       <div class="flex min-w-0 flex-wrap items-baseline gap-x-2.5">
-        <h3 class="truncate text-[15px] font-semibold text-highlighted">{{ stack.title }}</h3>
+        <h3 class="truncate text-base font-semibold text-highlighted">{{ stack.title }}</h3>
         <p class="text-xs text-muted">
           {{ count }} · {{ authors }} · into <code class="font-mono">{{ stack.baseRef }}</code>
         </p>

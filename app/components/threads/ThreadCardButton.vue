@@ -87,6 +87,6 @@ defineProps<{
       <span v-if="card.at" class="shrink-0 text-muted tabular-nums">{{ shortAgo(card.at, now) }}</span>
     </span>
 
-    <span v-if="!withTitle && card.compactPreview" class="mt-0.5 line-clamp-2 pl-5 text-[13px] text-muted">{{ card.compactPreview }}</span>
+    <span v-if="!withTitle && card.compactPreview" class="mt-0.5 line-clamp-2 pl-5 text-sm text-muted">{{ card.compactPreview }}</span>
   </button>
 </template>

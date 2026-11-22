@@ -38,7 +38,7 @@ const longWait = computed(() => props.time === 'waiting' && lead.value?.turn !==
 <template>
   <!-- Open, it heads its PRs: tinted, and square, as its frame rounds the corners. -->
   <div
-    :class="[ROW_COLUMNS, 'h-13 cursor-default text-[13px]', open ? 'bg-elevated/50 hover:bg-elevated/70' : 'rounded-md hover:bg-elevated/50']"
+    :class="[ROW_COLUMNS, 'h-13 cursor-default text-sm', open ? 'bg-elevated/50 hover:bg-elevated/70' : 'rounded-md hover:bg-elevated/50']"
     @click="$emit('toggle')"
   >
     <button
@@ -54,7 +54,7 @@ const longWait = computed(() => props.time === 'waiting' && lead.value?.turn !==
 
     <span class="min-w-0">
       <AppTooltip :text="stack.title">
-        <span class="block truncate font-medium leading-[18px] text-highlighted">{{ stack.title }}</span>
+        <span class="block truncate font-medium text-highlighted">{{ stack.title }}</span>
       </AppTooltip>
       <span class="block truncate text-xs text-muted">{{ about }}</span>
     </span>

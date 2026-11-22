@@ -113,7 +113,7 @@ async function saveEdit() {
       @click="open = true"
     >
       <DetailMessageAvatar :actor="event.actor" small class="justify-self-center" />
-      <span class="flex min-w-0 items-center gap-1.5 pe-1.5 text-[13px] whitespace-nowrap">
+      <span class="flex min-w-0 items-center gap-1.5 pe-1.5 text-sm whitespace-nowrap">
         <span class="font-medium text-toned">{{ author }}</span>
         <span v-if="isBot" class="rounded bg-elevated px-1 text-xs text-muted">bot</span>
         <ReviewBadge v-if="event.reviewState" :state="event.reviewState" />
@@ -126,7 +126,7 @@ async function saveEdit() {
     <template v-else>
       <DetailMessageAvatar :actor="event.actor" />
       <div class="min-w-0">
-        <header class="flex h-6 items-center gap-1.5 text-[13px] whitespace-nowrap">
+        <header class="flex h-6 items-center gap-1.5 text-sm whitespace-nowrap">
           <span class="min-w-0 truncate font-semibold text-highlighted select-text">{{ author }}</span>
           <span v-if="isBot" class="shrink-0 rounded bg-elevated px-1 text-xs text-muted">bot</span>
           <span v-if="linkGroup" class="flex min-w-0 items-center gap-1 text-muted" :title="`Shown as ${linkGroup} above the threads`">

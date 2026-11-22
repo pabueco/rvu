@@ -21,7 +21,7 @@ defineEmits<{ toggle: [] }>()
   >
     <UIcon name="i-lucide-chevron-right" class="size-3 shrink-0 text-dimmed transition-transform" :class="{ 'rotate-90': !collapsed }" />
     <UIcon name="i-lucide-folder" class="size-3 shrink-0" />
-    <span class="flex-1 truncate font-mono text-[11.5px]">{{ name }}</span>
+    <span class="flex-1 truncate font-mono text-xs">{{ name }}</span>
     <span class="shrink-0 tabular-nums text-dimmed">{{ count }}</span>
   </button>
 </template>
