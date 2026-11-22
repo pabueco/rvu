@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_POLICY, deriveState, hasGraphiteComment, isMessage, type StateContext } from './threadState'
+import { DEFAULT_POLICY, deriveState, hasGraphiteComment, isMessage, seenActors, type StateContext } from './threadState'
 import type { Actor, ConvEvent, PullSnapshot, ThreadKind, ThreadRecord, Viewer } from './types'
 
 const viewer: Viewer = { login: 'me', teams: [] }
@@ -597,5 +597,17 @@ describe('hasGraphiteComment', () => {
   it('isn\'t fooled by ordinary comments or other kinds of event', () => {
     expect(hasGraphiteComment({ events: [comment('We should try Graphite')] })).toBe(false)
     expect(hasGraphiteComment({ events: [{ kind: 'description', body: 'utm_source=stack-comment' } as ConvEvent] })).toBe(false)
+  })
+})
+
+describe('seenActors', () => {
+  it('lists each author once, by login, whatever the case', () => {
+    const shouting: Actor = { login: 'Anna', kind: 'user' }
+    expect(seenActors([snap([say(bot, 't1'), say(anna, 't2')]), snap([say(shouting, 't3')])]))
+      .toEqual([shouting, bot])
+  })
+
+  it('skips events without an author', () => {
+    expect(seenActors([snap([say(null, 't1')])])).toEqual([])
   })
 })

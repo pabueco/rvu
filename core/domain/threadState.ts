@@ -1,6 +1,6 @@
 import { mentionsLogin } from './mentions'
 import type { DirectRequest } from './roles'
-import type { ConvEvent, PullSnapshot, ThreadRecord, Viewer } from './types'
+import type { Actor, ConvEvent, PullSnapshot, ThreadRecord, Viewer } from './types'
 
 export type ThreadState = 'needs_you' | 'waiting' | 'addressed' | 'done' | 'resolved' | 'quiet'
 
@@ -69,7 +69,18 @@ export interface DerivedState {
   awaitingSince: string | null
 }
 
-const sameLogin = (a: string | undefined, b: string) => a?.toLowerCase() === b.toLowerCase()
+export const sameLogin = (a: string | undefined, b: string) => a?.toLowerCase() === b.toLowerCase()
+
+/** Everyone who wrote on these PRs, once each and by login, for picking logins in Settings. */
+export function seenActors(snapshots: Iterable<Pick<PullSnapshot, 'events'>>): Actor[] {
+  const byLogin = new Map<string, Actor>()
+  for (const { events } of snapshots) {
+    for (const { actor } of events) {
+      if (actor) byLogin.set(actor.login.toLowerCase(), actor)
+    }
+  }
+  return [...byLogin.values()].sort((a, b) => a.login.localeCompare(b.login))
+}
 
 /**
  * Whether an event counts as someone speaking in a thread. Pushes, hidden

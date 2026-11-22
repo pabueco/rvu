@@ -17,7 +17,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
   const stacks = useStacks()
   const commands = usePrCommands()
   const prSelection = usePrSelection()
-  const { settingsOpen, shortcutsOpen, commandBarOpen } = useAppDialogs()
+  const { openSettings, shortcutsOpen, commandBarOpen } = useAppDialogs()
   const { panelCollapsed, setPanelCollapsed } = useActionRuns()
   const toast = useToast()
 
@@ -110,7 +110,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     copyTitle: () => void commands.copyTitle(),
     commandBar: () => { commandBarOpen.value = true },
     showShortcuts: () => { shortcutsOpen.value = true },
-    openSettings: () => { settingsOpen.value = true },
+    openSettings: () => openSettings(),
     reload: () => void reload(),
     refreshPr: () => void commands.refresh(),
     toggleSidebar: () => void setSidebarHidden(!sidebarHidden.value),

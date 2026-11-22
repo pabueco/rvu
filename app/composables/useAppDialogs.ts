@@ -1,7 +1,11 @@
 import type { Action } from '@core/actions/action'
 import type { RuleDraft } from '@core/domain/commentLinks'
 
+export type SettingsPane = 'general' | 'notifications' | 'appearance' | 'replying' | 'code' | 'people' | 'links' | 'actions' | 'repos'
+
 const settingsOpen = ref(false)
+/** Kept while Settings is closed, so it opens where it was left. */
+const settingsPane = ref<SettingsPane>('general')
 const helpOpen = ref(false)
 const shortcutsOpen = ref(false)
 const commandBarOpen = ref(false)
@@ -11,7 +15,12 @@ const linkRuleEdit = shallowRef<{ draft: RuleDraft, ruleId: string | null } | nu
 /** An action being made, or changed when there is one. */
 const actionEdit = shallowRef<{ action: Action | null } | null>(null)
 
+function openSettings(pane?: SettingsPane) {
+  if (pane) settingsPane.value = pane
+  settingsOpen.value = true
+}
+
 /** Dialogs that shortcuts and buttons in different places all need to reach. */
 export function useAppDialogs() {
-  return { settingsOpen, helpOpen, shortcutsOpen, commandBarOpen, addRepoOpen, linkRuleEdit, actionEdit }
+  return { settingsOpen, settingsPane, openSettings, helpOpen, shortcutsOpen, commandBarOpen, addRepoOpen, linkRuleEdit, actionEdit }
 }

@@ -12,7 +12,7 @@ const counts = computed(() => ({
   actions: runs.value.filter(isRunning).length,
 }))
 
-const { settingsOpen, helpOpen, addRepoOpen } = useAppDialogs()
+const { openSettings, helpOpen, addRepoOpen } = useAppDialogs()
 
 const isCurrent = (id: string) => selection.value.kind === 'folder' && selection.value.id === id
 
@@ -89,7 +89,7 @@ const yourMoves = computed(() =>
             variant="ghost"
             color="neutral"
             aria-label="Settings"
-            @click="settingsOpen = true"
+            @click="openSettings()"
           />
         </AppTooltip>
       </div>

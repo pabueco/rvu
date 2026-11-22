@@ -121,7 +121,7 @@ const list = computed(() => {
     </UDashboardGroup>
     <CommandBar />
     <DetailAddLinkDialog />
-    <SidebarSettingsDialog v-model:open="settingsOpen" />
+    <SettingsDialog v-model:open="settingsOpen" />
     <!-- After Settings, which opens it, so it stacks on top. -->
     <SidebarActionEditDialog />
     <SidebarHelpDialog v-model:open="helpOpen" />

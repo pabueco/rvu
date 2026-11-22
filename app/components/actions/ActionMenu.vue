@@ -8,7 +8,7 @@ const props = defineProps<{ pr: PullRequest }>()
 
 const { actions, runs, start } = useActionRuns()
 const { checkouts } = useWorkspace()
-const { actionEdit, settingsOpen } = useAppDialogs()
+const { actionEdit, openSettings } = useAppDialogs()
 
 const checkoutOpen = ref(false)
 /** A closing menu hands focus back to its button, which would take it from a terminal just opened. */
@@ -30,7 +30,7 @@ const items = computed(() => {
   if (!actions.value.length) {
     return [[{ label: 'Create an action…', icon: 'i-lucide-plus', onSelect: () => { actionEdit.value = { action: null } } }]]
   }
-  const manage = [{ label: 'Manage actions…', icon: 'i-lucide-settings', onSelect: () => { settingsOpen.value = true } }]
+  const manage = [{ label: 'Manage actions…', icon: 'i-lucide-settings', onSelect: () => openSettings('actions') }]
   if (!forRepo.value.length) {
     return [[{ label: `No actions for ${props.pr.repo}`, disabled: true }], manage]
   }
