@@ -62,8 +62,14 @@ const SAMPLE_PATCH = `diff --git a/src/retry.ts b/src/retry.ts
     for the whole pane.
   -->
   <div class="flex flex-col gap-5 @3xl:grid @3xl:grid-cols-2 @3xl:items-start">
-    <figure class="sticky top-0 z-10 overflow-hidden rounded-md border border-default bg-default @3xl:col-start-2 @3xl:row-start-1" aria-label="Preview">
-      <CodeDiff :patch="SAMPLE_PATCH" />
+    <figure class="sticky top-0 z-10 space-y-1.5 bg-default @3xl:col-start-2 @3xl:row-start-1">
+      <!-- Labelled like the sections beside it. -->
+      <figcaption class="px-0.5 text-xs font-medium text-muted">
+        Preview
+      </figcaption>
+      <div class="overflow-hidden rounded-md border border-default">
+        <CodeDiff :patch="SAMPLE_PATCH" />
+      </div>
     </figure>
     <div class="min-w-0 space-y-5 @3xl:col-start-1 @3xl:row-start-1">
       <SettingsSection label="Diffs">
