@@ -30,17 +30,25 @@ const { text: features, commit: commitFeatures } = useEditedText(() => codeDispl
 const ligatures = computed(() => ligaturesOn(codeDisplay.value.fontFeatures))
 const setLigatures = (on: boolean) => setCodeDisplay({ fontFeatures: withLigatures(codeDisplay.value.fontFeatures, on) })
 
-/** A small real diff, so the preview is drawn by the same renderer with the settings above. */
+/**
+ * A small real diff, drawn by the same renderer with these settings. Its lines are short,
+ * since the preview may only get half the pane.
+ */
 const SAMPLE_PATCH = `diff --git a/src/retry.ts b/src/retry.ts
 --- a/src/retry.ts
 +++ b/src/retry.ts
-@@ -1,7 +1,7 @@
- export function retry<T>(task: () => T | null, attempts = 3): T | null {
--  for (let i = 0; i < attempts; i++) {
-+  for (let i = 0; i <= attempts; i++) {
-     const result = task()
--    if (result != null) return result
-+    if (result !== null) return result // null means this try failed, so the loop goes on to the next one
+@@ -1,10 +1,12 @@
+ import { sleep } from './time'
+ async function retry(task, n) {
+-  for (let i = 0; i < n; i++) {
++  for (let i = 0; i <= n; i++) {
+     const result = await task()
+-    if (result != null) {
++    if (result !== null) {
+       return result
+     }
++    // Back off a bit longer
++    await sleep(100 * 2 ** i)
    }
    return null
  }
@@ -66,7 +74,6 @@ const SAMPLE_PATCH = `diff --git a/src/retry.ts b/src/retry.ts
             :content="false"
             variant="pill"
             color="neutral"
-            size="xs"
             :ui="{ list: 'w-auto' }"
             aria-label="Diff layout"
             @update:model-value="pickLayout"
@@ -79,7 +86,6 @@ const SAMPLE_PATCH = `diff --git a/src/retry.ts b/src/retry.ts
             :content="false"
             variant="pill"
             color="neutral"
-            size="xs"
             :ui="{ list: 'w-auto' }"
             aria-label="Mark changed lines with"
             @update:model-value="pickMarkers"
@@ -92,7 +98,6 @@ const SAMPLE_PATCH = `diff --git a/src/retry.ts b/src/retry.ts
             :content="false"
             variant="pill"
             color="neutral"
-            size="xs"
             :ui="{ list: 'w-auto' }"
             aria-label="Highlight changes within a line"
             @update:model-value="pickChangedWords"
@@ -136,7 +141,6 @@ const SAMPLE_PATCH = `diff --git a/src/retry.ts b/src/retry.ts
             <UButton
               label="More font features"
               icon="i-lucide-chevron-right"
-              size="xs"
               variant="ghost"
               color="neutral"
               class="group -ms-2"
