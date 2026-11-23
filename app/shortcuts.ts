@@ -71,7 +71,7 @@ export const SHORTCUTS: Shortcut[] = [
 
   { id: 'copyBranch', keys: ['C', 'B'], label: 'Copy branch name', group: 'Copy' },
   { id: 'copyCheckout', keys: ['C', 'C'], label: 'Copy checkout command', group: 'Copy' },
-  { id: 'copyPrLink', keys: ['C', 'P'], label: 'Copy link to PR', group: 'Copy' },
+  { id: 'copyPrLink', keys: ['C', 'L'], label: 'Copy link to PR', group: 'Copy' },
   { id: 'copyGitHubLink', keys: ['C', 'G'], label: 'Copy link to GitHub', group: 'Copy' },
   { id: 'copyTitle', keys: ['C', 'T'], label: 'Copy title', group: 'Copy' },
 
