@@ -1,5 +1,6 @@
 import { openReviewRequests, reviewers, type Reviewer } from './reviewers'
 import type { CheckFailure, CheckItem, CheckKind, CheckSummary, PullRequest, PullSnapshot } from './types'
+import { plural } from './words'
 
 export type PrState = 'draft' | 'open' | 'merged' | 'closed'
 
@@ -30,7 +31,6 @@ export function prStateChanges(pr: Pick<PullRequest, 'status' | 'isDraft'>, targ
   return changes
 }
 
-const plural = (count: number, one: string) => `${count} ${one}${count === 1 ? '' : 's'}`
 
 type ReviewInput = Pick<PullSnapshot, 'pr' | 'events' | 'reviewRequestedAt' | 'reviewRequestedBy'>
 

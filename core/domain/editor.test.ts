@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { editorEnv, editorLabel, editorLaunch, vscodeLink } from './editor'
+import { DEFAULT_EDITOR, editorEnv, editorLabel, editorLaunch, editorSettingFrom, vscodeLink } from './editor'
 
 const file = { folder: '/w/site3', file: 'src/a.ts', line: 12 }
 const folder = { folder: '/w/site3' }
@@ -26,6 +26,19 @@ describe('editorEnv', () => {
 
   it('leaves the file and line empty for a folder', () => {
     expect(editorEnv(folder)).toEqual({ CODECOMMS_FOLDER: '/w/site3', CODECOMMS_FILE: '', CODECOMMS_LINE: '' })
+  })
+})
+
+describe('editorSettingFrom', () => {
+  it('keeps a setting it knows', () => {
+    expect(editorSettingFrom({ kind: 'preset', id: 'zed' })).toEqual({ kind: 'preset', id: 'zed' })
+    expect(editorSettingFrom({ kind: 'custom', command: 'subl .' })).toEqual({ kind: 'custom', command: 'subl .' })
+  })
+
+  it('falls back to the default for anything else', () => {
+    expect(editorSettingFrom({ kind: 'preset', id: 'atom' })).toEqual(DEFAULT_EDITOR)
+    expect(editorSettingFrom({ kind: 'custom' })).toEqual(DEFAULT_EDITOR)
+    expect(editorSettingFrom(null)).toEqual(DEFAULT_EDITOR)
   })
 })
 

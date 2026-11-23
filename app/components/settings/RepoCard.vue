@@ -37,7 +37,7 @@ const providerNote = computed(() => {
     <SettingsRow
       v-slot="{ id }"
       label="Local checkout"
-      description="Opens a thread’s file in VS Code, runs actions, and helps detect Graphite. Leave it empty to turn this off."
+      description="Opens a thread’s file in your editor, runs actions, lists the repo’s worktrees and helps detect Graphite. Leave it empty to turn this off."
       stacked
     >
       <UInput

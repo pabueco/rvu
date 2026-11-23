@@ -1,6 +1,5 @@
 import type { CommitCounts, SyncStatus } from '../domain/prFiles'
-
-export const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
+import { plural } from '../domain/words'
 
 /** How the local branch stands against the remote, in words that fit anyone's PR, not only the user's own. */
 export function syncLead(status: SyncStatus): string {

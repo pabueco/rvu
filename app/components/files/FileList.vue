@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { FileChange } from '@core/domain/prFiles'
-import { plural, syncLead } from '@core/views/localSync'
+import { plural } from '@core/domain/words'
+import { syncLead } from '@core/views/localSync'
 import type { LocalUnavailable } from '~/composables/usePrFiles'
 
 const { currentPr } = useWorkspace()

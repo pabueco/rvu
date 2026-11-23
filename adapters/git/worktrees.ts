@@ -1,3 +1,4 @@
+import type { CommitCounts } from '../../core/domain/prFiles'
 import type { Worktree } from '../../core/domain/worktrees'
 import { parseCounts } from './localPr'
 
@@ -50,7 +51,7 @@ export interface RawWorktreeStatus {
 
 export interface WorktreeStatus {
   changes: number | null
-  counts: ReturnType<typeof parseCounts>
+  counts: CommitCounts | null
   lastCommitAt: string | null
 }
 

@@ -43,6 +43,15 @@ export const EDITOR_PRESETS: EditorPreset[] = [
 
 const presetOf = (id: EditorId) => EDITOR_PRESETS.find(preset => preset.id === id)!
 
+/** The stored setting, if it's still one this knows, as a preset can be dropped. Otherwise the default. */
+export function editorSettingFrom(stored: unknown): EditorSetting {
+  if (typeof stored !== 'object' || stored === null) return DEFAULT_EDITOR
+  const value = stored as { kind?: unknown, id?: unknown, command?: unknown }
+  if (value.kind === 'custom' && typeof value.command === 'string') return { kind: 'custom', command: value.command }
+  const preset = value.kind === 'preset' ? EDITOR_PRESETS.find(p => p.id === value.id) : undefined
+  return preset ? { kind: 'preset', id: preset.id } : DEFAULT_EDITOR
+}
+
 export const editorLabel = (setting: EditorSetting) => (setting.kind === 'preset' ? presetOf(setting.id).label : 'your editor')
 
 /** The command a preset runs, to name it when it isn't installed. */

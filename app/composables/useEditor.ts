@@ -1,4 +1,4 @@
-import { DEFAULT_EDITOR, editorEnv, editorLabel, editorLaunch, editorProgram, vscodeLink, type EditorSetting, type EditorTarget } from '@core/domain/editor'
+import { DEFAULT_EDITOR, editorEnv, editorLabel, editorLaunch, editorProgram, editorSettingFrom, vscodeLink, type EditorSetting, type EditorTarget } from '@core/domain/editor'
 import { EDITOR_NOT_FOUND, editorOpen, openExternal } from '~/platform/tauri'
 import { services, whenReady } from './useWorkspace'
 
@@ -7,7 +7,7 @@ const EDITOR_SETTING = 'editor'
 const setting = shallowRef<EditorSetting>(DEFAULT_EDITOR)
 
 whenReady(async () => {
-  setting.value = await services().store.getSetting<EditorSetting>(EDITOR_SETTING) ?? DEFAULT_EDITOR
+  setting.value = editorSettingFrom(await services().store.getSetting<unknown>(EDITOR_SETTING))
 })
 
 async function setEditor(next: EditorSetting) {
