@@ -300,7 +300,9 @@ const emptyMessage = computed(() => {
       >
         <div
           ref="scroller"
-          class="flex-1 min-w-0 min-h-0 overflow-y-auto p-4 pb-16 space-y-4"
+          tabindex="-1"
+          data-arrow-scroll
+          class="flex-1 min-w-0 min-h-0 overflow-y-auto p-4 pb-16 space-y-4 outline-none"
           @load.capture="following && scrollToFollowed()"
           @wheel.passive="following = false"
           @pointerdown="following = false"

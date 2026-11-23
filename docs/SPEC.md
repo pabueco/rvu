@@ -315,6 +315,7 @@ A repo's checkout is often one of several folders it's checked out in. The app r
 
 ### Keyboard
 
+- `↓` / `↑` do what `j` / `k` do, wherever those move through a list. In a thread or diff the user has clicked into, they scroll it instead.
 - `j` / `k` move between threads, `n` jumps to the next thread that needs you. In the Files tab they move between files, and `n` goes to the next file not seen yet.
 - In the Stack tab, `j` / `k` move to the next or previous PR in the stack, and `n` to the next one that's the user's move.
 - In Drafts they move between drafts, and in Actions between runs, where `n` goes to the next unread run.

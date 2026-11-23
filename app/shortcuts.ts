@@ -21,6 +21,8 @@ export interface Shortcut {
   aliases?: RegisterableHotkey[]
   /** Leave it to a focused editor or terminal, where the key already means something. */
   ignoreInputs?: boolean
+  /** An arrow key that does it too, except in a pane the user clicked into to scroll it. */
+  arrowKey?: 'ArrowUp' | 'ArrowDown'
   label: string
   group: string
 }
@@ -31,8 +33,8 @@ export interface Shortcut {
  * sequence can't have one (`shortcuts.test.ts` holds this).
  */
 export const SHORTCUTS: Shortcut[] = [
-  { id: 'nextThread', keys: 'J', label: 'Next item in the list', group: 'Navigate' },
-  { id: 'previousThread', keys: 'K', label: 'Previous item in the list', group: 'Navigate' },
+  { id: 'nextThread', keys: 'J', arrowKey: 'ArrowDown', label: 'Next item in the list', group: 'Navigate' },
+  { id: 'previousThread', keys: 'K', arrowKey: 'ArrowUp', label: 'Previous item in the list', group: 'Navigate' },
   { id: 'nextNeedingYou', keys: 'N', label: 'Next thread that needs you, file you haven’t seen, run you haven’t read, or PR that’s your move', group: 'Navigate' },
   { id: 'openHighlighted', keys: 'Enter', label: 'Open the highlighted row on the Overview or Worktrees', group: 'Navigate' },
   // As in a browser. Cmd+← and Cmd+[ also move the cursor and outdent in the editor.

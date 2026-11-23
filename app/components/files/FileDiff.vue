@@ -170,7 +170,9 @@ async function toggleSeen() {
 
       <div
         ref="scroller"
-        class="flex-1 min-h-0 overflow-y-auto p-4 pb-16 space-y-2"
+        tabindex="-1"
+        data-arrow-scroll
+        class="flex-1 min-h-0 overflow-y-auto p-4 pb-16 space-y-2 outline-none"
       >
         <CodeNote
           v-if="seen === 'changed'"

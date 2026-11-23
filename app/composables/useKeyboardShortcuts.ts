@@ -1,4 +1,4 @@
-import { useHotkeys } from '@tanstack/vue-hotkeys'
+import { useHotkeys, type UseHotkeyDefinition } from '@tanstack/vue-hotkeys'
 import { canToggleResolved } from '@core/domain/types'
 import { isPage, type PrTab } from './useWorkspace'
 import type { RoleFilter } from '@core/views/roleFilter'
@@ -153,12 +153,26 @@ export function useKeyboardShortcuts() {
   // Every key in a terminal is the program's. Cmd combos would otherwise get through,
   // since only single keys are left to a focused text field, which xterm's input is.
   const inTerminal = () => Boolean(document.activeElement?.closest('.xterm'))
+  // Clicking into a thread or diff focuses it, and there the arrow keys scroll it.
+  const inScrollPane = () => Boolean(document.activeElement?.closest('[data-arrow-scroll]'))
 
-  useHotkeys(SHORTCUTS.flatMap(({ id, keys, aliases = [], ignoreInputs }) => [keys, ...aliases].map(hotkey => ({
+  const shortcuts: UseHotkeyDefinition[] = SHORTCUTS.flatMap(({ id, keys, aliases = [], ignoreInputs }) => [keys, ...aliases].map(hotkey => ({
     hotkey,
     callback: () => {
       if (!overlayOpen() && !inTerminal()) handlers[id]()
     },
     options: { ignoreInputs: ignoreInputs ?? 'auto' },
-  }))))
+  })))
+  // Taken only when they act, so everywhere else they still scroll as usual.
+  const arrowKeys: UseHotkeyDefinition[] = SHORTCUTS.flatMap(({ id, arrowKey }) => arrowKey ? [{
+    hotkey: arrowKey,
+    callback: (event: KeyboardEvent) => {
+      if (overlayOpen() || inTerminal() || inScrollPane()) return
+      event.preventDefault()
+      handlers[id]()
+    },
+    options: { preventDefault: false },
+  }] : [])
+
+  useHotkeys([...shortcuts, ...arrowKeys])
 }

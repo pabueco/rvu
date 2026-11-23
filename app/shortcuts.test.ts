@@ -5,7 +5,7 @@ const steps = (keys: unknown) => keys as ShortcutKeys
 
 describe('SHORTCUTS', () => {
   it('has no duplicates', () => {
-    const keys = SHORTCUTS.flatMap(s => [s.keys, ...s.aliases ?? []]).map(k => JSON.stringify(k))
+    const keys = SHORTCUTS.flatMap(s => [s.keys, ...s.aliases ?? [], ...s.arrowKey ? [s.arrowKey] : []]).map(k => JSON.stringify(k))
     expect(new Set(keys).size).toBe(keys.length)
     const ids = [...SHORTCUTS, ...EDITOR_SHORTCUTS].map(s => s.id)
     expect(new Set(ids).size).toBe(ids.length)
