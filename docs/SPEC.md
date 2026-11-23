@@ -310,7 +310,7 @@ A toast says how many PRs changed, or which failed and why. The PRs are read aga
 - `?` shows them all, and the help button explains setup.
 - `Cmd/Ctrl+K` opens the command bar, and `Cmd/Ctrl+J` shows or hides the runs.
 - `Cmd/Ctrl+R` refreshes the open PR, or everything when none is open. `Cmd/Ctrl+Shift+R` reloads everything. The sidebar's status line says what's being refreshed, and shows the sync details on hover.
-- In a terminal, keys go to the program. Only `Cmd/Ctrl+J`, `K`, `B`, `,` and `R` still reach the app.
+- In a terminal, every key goes to the program, and the app's shortcuts are off until focus leaves it. Only the native menu's keys still work there: Add Repo, Reload Everything, Quit, and copy and paste.
 - `Cmd/Ctrl+Enter` sends, `Cmd/Ctrl+Shift+Enter` saves as "send after next push".
 
 ## Integrations

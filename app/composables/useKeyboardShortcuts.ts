@@ -123,17 +123,20 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
   }
 }
 
-/** The global shortcuts. They're off while typing, and `Esc` leaves the editor. */
+/** The global shortcuts. They're off while typing and in a terminal, and `Esc` leaves the editor. */
 export function useKeyboardShortcuts() {
   const handlers = useShortcutActions()
 
   // A key meant for an open dialog or menu shouldn't also act on what's behind it.
   const overlayOpen = () => Boolean(document.querySelector('[role="dialog"], [role="menu"]'))
+  // Every key in a terminal is the program's. Cmd combos would otherwise get through,
+  // since only single keys are left to a focused text field, which xterm's input is.
+  const inTerminal = () => Boolean(document.activeElement?.closest('.xterm'))
 
   useHotkeys(SHORTCUTS.flatMap(({ id, keys, aliases = [], ignoreInputs }) => [keys, ...aliases].map(hotkey => ({
     hotkey,
     callback: () => {
-      if (!overlayOpen()) handlers[id]()
+      if (!overlayOpen() && !inTerminal()) handlers[id]()
     },
     options: { ignoreInputs: ignoreInputs ?? 'auto' },
   }))))

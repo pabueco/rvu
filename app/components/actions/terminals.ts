@@ -19,9 +19,6 @@ export interface TerminalEntry {
 
 const entries = new Map<string, TerminalEntry>()
 
-/** Cmd shortcuts the app keeps while a terminal has focus. Copy and paste stay with the terminal. */
-const APP_KEYS = new Set(['j', 'k', 'b', ',', 'r'])
-
 /** What a new run starts at: the size the last shown terminal measured. */
 let lastSize = { cols: 100, rows: 30 }
 /**
@@ -85,7 +82,6 @@ export function terminalFor(runId: string, interactive: boolean, isRunning: () =
   term.loadAddon(new Unicode11Addon())
   term.unicode.activeVersion = '11'
   term.loadAddon(new WebLinksAddon((_event, uri) => void openExternal(uri)))
-  term.attachCustomKeyEventHandler(event => !(event.metaKey && APP_KEYS.has(event.key.toLowerCase())))
   term.onData((data) => {
     if (interactive && isRunning()) void runInput(runId, data)
   })

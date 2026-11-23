@@ -77,7 +77,7 @@ Add a repo with **File > Add Repo…** (`Cmd/Ctrl+N`). Only PRs you're involved 
 | `c t` | Copy title |
 | `?` | Show keyboard shortcuts |
 | `Cmd/Ctrl+,` | Open settings |
-| `Cmd/Ctrl+J` | Show or hide the runs of the PR on screen, also from inside a terminal |
+| `Cmd/Ctrl+J` | Show or hide the runs of the PR on screen |
 | `Cmd/Ctrl+R` | Reload: fetch everything now, keeping what you're typing |
 | `Cmd/Ctrl+=` / `Cmd/Ctrl+-` / `Cmd/Ctrl+0` | Zoom the whole window in or out, or reset it |
 | `Cmd/Ctrl+Shift+=` / `Cmd/Ctrl+Shift+-` | Make thread text and the editor larger or smaller, leaving the rest of the app alone |
