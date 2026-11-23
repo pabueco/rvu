@@ -1,4 +1,4 @@
-import type { Turn } from '@core/domain/stackTurn'
+import { isYourMove, type Turn } from '@core/domain/stackTurn'
 import { collapseKeys } from '@core/views/collapseKeys'
 import { nextMatching, stepItem } from '@core/views/navigation'
 import { filterOverview, groupByTurn, overviewRows, type OverviewItem, type OverviewRow } from '@core/views/overview'
@@ -50,7 +50,7 @@ const overview = {
     currentKey: overviewCursor.value,
     lastIndex: overviewLastIndex,
   }, direction)),
-  nextYours: () => highlight(nextMatching(overviewRowList.value, row => row.key, overviewCursor.value, row => row.turn === 'yours')),
+  nextYours: () => highlight(nextMatching(overviewRowList.value, row => row.key, overviewCursor.value, row => isYourMove(row.turn))),
   /** A PR opens, or while picking PRs is picked. A stack opens or closes. */
   openHighlighted() {
     const row = overviewRowList.value.find(r => r.key === overviewCursor.value)
@@ -97,7 +97,7 @@ function step(direction: 1 | -1) {
 /** The next PR of the stack that's the viewer's move, wrapping around. */
 function nextYours() {
   const currentKey = useWorkspace().currentPr.value?.key ?? null
-  const next = nextMatching(members(), keyOf, currentKey, m => m.turn === 'yours')
+  const next = nextMatching(members(), keyOf, currentKey, m => isYourMove(m.turn))
   if (next) open(next.pr.key)
 }
 

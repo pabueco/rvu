@@ -1,3 +1,4 @@
+import { DEFAULT_APPROVAL_RULES } from '../domain/approval'
 import type { ProgressTone } from '../domain/prProgress'
 import { defaultTitleParser } from '../domain/prTitle'
 import { deriveRole } from '../domain/roles'
@@ -40,7 +41,7 @@ export interface StackView extends StackSignals {
  */
 export function toStackViewPr(
   s: PullSnapshot,
-  { viewer, needsYou = () => 0, needsYouSince = () => null, titleParser = defaultTitleParser, reviewBots = [] }: SidebarInput,
+  { viewer, needsYou = () => 0, needsYouSince = () => null, titleParser = defaultTitleParser, reviewBots = [], requireAllApprovals = DEFAULT_APPROVAL_RULES.requireAllApprovals }: SidebarInput,
   place?: { parentKey: string | null, branchDepth: number },
 ): SidebarPr {
   const ctx = {
@@ -50,6 +51,7 @@ export function toStackViewPr(
     needsYouSince: needsYouSince(s.pr.key),
     titleParser,
     reviewBots,
+    requireAllApprovals,
     namesWaiting: true,
   }
   return toSidebarPr(s, ctx, place)

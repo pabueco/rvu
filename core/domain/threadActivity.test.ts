@@ -15,6 +15,7 @@ function view(kind: ThreadKind, messages: ConvEvent[] = [], extra: Partial<Threa
     },
     messages,
     lastMessage: messages.at(-1) ?? null,
+    lastFromOthers: messages.findLast(m => m.actor?.login !== 'me') ?? null,
     review: null,
     state: 'needs_you',
     awaitingSince: null,
@@ -54,6 +55,35 @@ describe('threadActivity', () => {
 
     it('describes the thread as usual once it\'s no longer the viewer\'s turn', () => {
       expect(activity(view('main', [message('anna')], { state: 'done', reviewRequest: request() })).kind).toBe('comment')
+    })
+  })
+
+  describe('the viewer\'s approved PR', () => {
+    const approval = { stage: 'checks_failing' as const, at: 't5', headOid: 'h' }
+
+    it('says what it asks of them on the main thread', () => {
+      expect(activity(view('main', [message('anna', 'thoughts?')], { mergeTurn: approval }))).toMatchObject({
+        kind: 'approved',
+        text: 'Approved · checks failing',
+        compactText: 'Main thread · Approved · checks failing',
+        preview: '',
+        at: 't5',
+      })
+    })
+
+    it('describes what someone said since the approval', () => {
+      const asked = message('anna', 'one more question?', { at: 't6' })
+      expect(activity(view('main', [asked], { mergeTurn: approval, lastFromOthers: asked })).text).toBe('anna commented')
+    })
+
+    it('goes back to the approval once the viewer has answered what was said since', () => {
+      const asked = message('anna', 'one more question?', { at: 't6' })
+      const answered = message('me', 'Sounds good', { at: 't7' })
+      expect(activity(view('main', [asked, answered], { mergeTurn: approval })).text).toBe('Approved · checks failing')
+    })
+
+    it('describes the thread as usual when it isn\'t what puts it in the inbox', () => {
+      expect(activity(view('main', [message('anna', 'thoughts?')], { mergeTurn: approval, state: 'waiting' })).text).not.toContain('Approved')
     })
   })
 

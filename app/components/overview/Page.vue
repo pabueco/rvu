@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { TURN_LABELS } from "@core/domain/stackTurn";
+import { isYourMove, TURN_LABELS } from "@core/domain/stackTurn";
 import {
   OVERVIEW_SORTS,
   overviewRoleCounts,
@@ -188,7 +188,7 @@ const toggleStackRow = (stack: StackView) => {
           :label="TURN_LABELS[group.turn]"
           :count="group.items.length"
           :collapsed="isGroupCollapsed(group.turn)"
-          :highlight="group.turn === 'yours'"
+          :highlight="isYourMove(group.turn)"
           @toggle="toggleGroup(group.turn)"
         />
         <!-- Items are always this far apart, so opening a stack only adds rows below it. -->

@@ -1,3 +1,4 @@
+import type { MergeStage, MergeTurn } from './approval'
 import { mentionsLogin } from './mentions'
 import type { DirectRequest } from './roles'
 import type { Actor, ConvEvent, PullSnapshot, ThreadRecord, Viewer } from './types'
@@ -49,6 +50,13 @@ export function hasGraphiteComment({ events }: Pick<PullSnapshot, 'events'>): bo
 
 export const DEFAULT_POLICY: StatePolicy = { ignoredLogins: [], countedBots: [], automatedBodies: AUTOMATED_BODIES }
 
+/** Why the author's approved PR is theirs to act on. */
+const MERGE_REASONS: Record<MergeStage, string> = {
+  ready: 'Approved and checks pass, so it’s ready to merge.',
+  checks_failing: 'Approved, but checks are failing.',
+  conflicts: 'Approved, but it has conflicts to resolve.',
+}
+
 export const OVERRIDE_REASON = 'You marked this done here, not on GitHub. A new message brings it back.'
 
 export interface StateContext {
@@ -58,6 +66,10 @@ export interface StateContext {
   sentReplyAt?: string | null
   /** The viewer's open review request. Reviews are written in the main thread, so it's that thread's turn. */
   reviewRequest?: Pick<DirectRequest, 'at' | 'by'> | null
+  /** The viewer's own PR is approved, so an approval's text needs no reply. */
+  approved?: boolean
+  /** Merging the viewer's approved PR, or clearing its way, is their move, which the main thread carries. */
+  mergeTurn?: Pick<MergeTurn, 'stage' | 'at'> | null
   policy?: StatePolicy
 }
 
@@ -135,14 +147,15 @@ export function deriveState(s: PullSnapshot, thread: ThreadRecord, ctx: StateCon
   const { viewer, override, sentReplyAt, policy } = ctx
   const isViewer = (e: ConvEvent) => sameLogin(e.actor?.login, viewer.login)
   const reviewRequest = thread.kind === 'main' ? ctx.reviewRequest ?? null : null
+  const mergeTurn = thread.kind === 'main' ? ctx.mergeTurn ?? null : null
 
   const messages = threadMessages(s, thread, policy)
   // A PR description isn't the author taking a turn in the conversation.
   const spoken = messages.filter(m => m.kind !== 'description' || !isViewer(m))
   const latest = spoken.at(-1) ?? null
   const latestAt = latest?.at ?? null
-  // Being asked to review again is news too, so it brings back a thread marked done.
-  const activityAt = latestOf(reviewRequest ? [reviewRequest.at] : [], latestAt)
+  // Being asked to review again is news too, so it brings back a thread marked done. So is a newer approval.
+  const activityAt = latestOf([reviewRequest, mergeTurn].flatMap(news => news ? [news.at] : []), latestAt)
 
   // Done only speaks for this machine, so it gives way to GitHub actually resolving.
   const yieldsToGitHub = override?.state === 'done' && thread.isResolved
@@ -171,6 +184,10 @@ export function deriveState(s: PullSnapshot, thread: ThreadRecord, ctx: StateCon
       if (isViewer(latest)) {
         return { state: 'quiet', reason: 'You approved, so nothing is expected here.', awaitingSince: null }
       }
+      // Merging is what's next, and the main thread says so. One item per PR is enough.
+      if (ctx.approved) {
+        return { state: 'quiet', reason: 'Your PR is approved, so this needs no reply.', awaitingSince: null }
+      }
       if (!latest.body?.trim()) {
         return {
           state: 'quiet',
@@ -197,7 +214,10 @@ export function deriveState(s: PullSnapshot, thread: ThreadRecord, ctx: StateCon
   const isAuthor = sameLogin(s.pr.author?.login, viewer.login)
   const participated = messages.some(m => isViewer(m) && m.kind !== 'description')
   const mentioned = messages.some(m => mentionsLogin(m.body, viewer.login))
-  if (!isAuthor && !participated && !mentioned && !sentReplyAt && !reviewRequest) {
+  const outsider = !isAuthor && !participated && !mentioned && !sentReplyAt && !reviewRequest
+  // Answers to a review can only go in the main thread, so reviewing joins it, for what's said after.
+  const reviewed = thread.kind === 'main' && s.events.some(e => e.kind === 'review' && !e.pending && isViewer(e))
+  if (outsider && !reviewed) {
     return { state: 'quiet', reason: 'You aren’t the author, a participant or mentioned here.', awaitingSince: null }
   }
 
@@ -230,6 +250,15 @@ export function deriveState(s: PullSnapshot, thread: ThreadRecord, ctx: StateCon
   const firstUnanswered = unanswered[0] ?? null
   const lastOther = others.at(-1) ?? null
 
+  // Open until the PR merges, whoever wrote last.
+  if (mergeTurn) {
+    return {
+      state: 'needs_you',
+      reason: MERGE_REASONS[mergeTurn.stage],
+      awaitingSince: firstUnanswered && firstUnanswered.at < mergeTurn.at ? firstUnanswered.at : mergeTurn.at,
+    }
+  }
+
   // Open until the viewer reviews, whoever wrote last.
   if (reviewRequest) {
     return {
@@ -260,14 +289,20 @@ export function deriveState(s: PullSnapshot, thread: ThreadRecord, ctx: StateCon
   }
 
   if (firstUnanswered) {
+    const who = `@${lastOther!.actor?.login ?? 'someone'}`
     const why = isAuthor ? 'on your PR' : participated ? 'in a thread you’re part of' : 'and mentioned you'
     return {
       state: 'needs_you',
-      reason: lastMineAt === null
-        ? `@${lastOther!.actor?.login ?? 'someone'} wrote ${why}.`
-        : `@${lastOther!.actor?.login ?? 'someone'} wrote after your last message.`,
+      reason: outsider
+        ? `${who} wrote after your review.`
+        : lastMineAt === null ? `${who} wrote ${why}.` : `${who} wrote after your last message.`,
       awaitingSince: firstUnanswered.at,
     }
+  }
+
+  // Reviewing only joins the main thread for what's said after it, so it isn't waiting on anyone.
+  if (outsider) {
+    return { state: 'quiet', reason: 'Nobody has written here since your review.', awaitingSince: null }
   }
 
   // An approval is the reviewer's last word, so once it's answered nobody owes anything.

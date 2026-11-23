@@ -4,6 +4,9 @@ import type { ThreadState } from './threadState'
 import type { ThreadView } from './threadView'
 
 function view(key: string, state: ThreadState = 'needs_you', messageId: string | null = 'm1', extra: object = {}): ThreadView {
+  const lastMessage = messageId
+    ? { id: messageId, kind: 'comment', prKey: 'p', at: 't', actor: { login: 'anna', kind: 'user' }, body: 'please look' }
+    : null
   return {
     state,
     reason: '',
@@ -11,9 +14,8 @@ function view(key: string, state: ThreadState = 'needs_you', messageId: string |
     unread: true,
     overridden: false,
     messages: [],
-    lastMessage: messageId
-      ? { id: messageId, kind: 'comment', prKey: 'p', at: 't', actor: { login: 'anna', kind: 'user' }, body: 'please look' }
-      : null,
+    lastMessage,
+    lastFromOthers: lastMessage,
     pr: { repo: 'o/r', number: 7, title: 'Add retry' },
     thread: { key, kind: 'code', path: 'src/client.ts', lineRange: { start: null, end: 42 } },
     ...extra,
@@ -60,6 +62,36 @@ describe('diffInbox', () => {
   })
 })
 
+describe('the viewer\'s approved PR', () => {
+  const approved = (stage: string, { at = 't1', headOid = 'h1', extra = {} as object } = {}) =>
+    view('M', 'needs_you', 'm1', { thread: { key: 'M', kind: 'main' }, mergeTurn: { stage, at, headOid }, ...extra })
+  const mine = { id: 'm2', kind: 'comment', at: 't3', actor: { login: 'me', kind: 'user' }, body: 'merging after lunch' }
+  const annas = { id: 'm3', kind: 'comment', at: 't3', actor: { login: 'anna', kind: 'user' }, body: 'one more question?' }
+
+  it('notifies once per approval, stage and commit', () => {
+    expect(notificationFingerprint(approved('ready'))).toBe('m1@t1:ready:h1')
+    expect(diffInbox([approved('ready')], { M: 'm1@t1:ready:h1' }, ready).fresh).toEqual([])
+    expect(diffInbox([approved('ready')], { M: 'm1@t1:checks_failing:h1' }, ready).fresh).toHaveLength(1)
+    expect(diffInbox([approved('checks_failing', { headOid: 'h2' })], { M: 'm1@t1:checks_failing:h1' }, ready).fresh).toHaveLength(1)
+  })
+
+  it('notifies again when approved again on the same commit', () => {
+    expect(diffInbox([approved('ready', { at: 't4' })], { M: 'm1@t1:ready:h1' }, ready).fresh).toHaveLength(1)
+  })
+
+  it('stays silent about the viewer\'s own comment', () => {
+    const commented = approved('ready', { extra: { lastMessage: mine } })
+    expect(diffInbox([commented], { M: 'm1@t1:ready:h1' }, ready).fresh).toEqual([])
+  })
+
+  it('tells about a message said since as a message, under threads', () => {
+    const asked = approved('ready', { extra: { lastMessage: annas, lastFromOthers: annas } })
+    expect(diffInbox([asked], { M: 'm1@t1:ready:h1' }, ready).fresh).toHaveLength(1)
+    expect(notificationsFor([asked])[0]).toMatchObject({ title: '#7 · main thread', body: '@anna: one more question?' })
+    expect(wantedThreads([asked], { ...DEFAULT_NOTIFICATION_SETTINGS, approvals: false })).toEqual([asked])
+  })
+})
+
 describe('notificationsFor', () => {
   it('describes a code thread', () => {
     expect(notificationsFor([view('A')])).toEqual([{
@@ -72,6 +104,22 @@ describe('notificationsFor', () => {
   it('describes a review request', () => {
     const request = view('M', 'needs_you', null, { thread: { key: 'M', kind: 'main' }, reviewRequest: { at: 't1', by: 'anna', again: false } })
     expect(notificationsFor([request])[0]).toEqual({ title: 'Review requested: #7', body: 'Add retry', target: { kind: 'thread', threadKey: 'M' } })
+  })
+
+  it('describes the viewer\'s approved PR', () => {
+    const approved = view('M', 'needs_you', 'm1', { thread: { key: 'M', kind: 'main' }, mergeTurn: { stage: 'checks_failing', at: 't1', headOid: 'h' } })
+    expect(notificationsFor([approved])[0]).toEqual({ title: '#7 · Approved · checks failing', body: 'Add retry', target: { kind: 'thread', threadKey: 'M' } })
+  })
+
+  it('leads a review with its verdict, falling back to the PR without text', () => {
+    const reviewed = (reviewState: string, body: string) => view('R', 'needs_you', 'm1', {
+      thread: { key: 'R', kind: 'review_summary' },
+      review: { reviewState, actor: { login: 'anna', kind: 'user' } },
+      lastMessage: { id: 'm1', kind: 'review', at: 't', actor: { login: 'anna', kind: 'user' }, body },
+    })
+    expect(notificationsFor([reviewed('CHANGES_REQUESTED', '')])[0]).toMatchObject({ title: '#7 · anna requested changes', body: 'Add retry' })
+    expect(notificationsFor([reviewed('APPROVED', 'nice')])[0]).toMatchObject({ title: '#7 · anna approved', body: 'nice' })
+    expect(notificationsFor([reviewed('COMMENTED', 'why?')])[0]!.title).toBe('#7 · anna reviewed')
   })
 
   it('describes the main thread', () => {
@@ -115,5 +163,11 @@ describe('wantedThreads', () => {
   it('treats review requests and replies as separate kinds', () => {
     expect(wantedThreads([reply, request], { ...DEFAULT_NOTIFICATION_SETTINGS, reviewRequests: false })).toEqual([reply])
     expect(wantedThreads([reply, request], { ...DEFAULT_NOTIFICATION_SETTINGS, threads: false })).toEqual([request])
+  })
+
+  it('treats the viewer\'s approved PR as a kind of its own', () => {
+    const approved = view('P', 'needs_you', 'm1', { mergeTurn: { stage: 'ready', at: 't1', headOid: 'h' } })
+    expect(wantedThreads([reply, approved], { ...DEFAULT_NOTIFICATION_SETTINGS, approvals: false })).toEqual([reply])
+    expect(wantedThreads([reply, approved], { ...DEFAULT_NOTIFICATION_SETTINGS, threads: false })).toEqual([approved])
   })
 })

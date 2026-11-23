@@ -30,6 +30,9 @@ export type Verdict = 'changes_requested' | 'approved' | 'commented' | 'pending'
 
 const VERDICT_ORDER: Verdict[] = ['changes_requested', 'approved', 'commented', 'pending']
 
+/** Still owe a decision: asked and not answered, only commented, or had their verdict dismissed. */
+export const owesVerdict = (r: Reviewer) => r.state === 'requested' || r.state === 'commented' || r.state === 'dismissed'
+
 const verdictOf = (r: Reviewer): Verdict =>
   r.state === 'requested' || r.state === 'dismissed' ? 'pending' : r.state
 

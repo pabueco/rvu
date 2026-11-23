@@ -1,6 +1,7 @@
+import { DEFAULT_APPROVAL_RULES } from '../domain/approval'
 import { deriveRole, ROLE_ORDER, type PrRole } from '../domain/roles'
 import { prProgress, type PrProgress, type ProgressTone } from '../domain/prProgress'
-import { leadingTone, memberTurns, turnBuckets, type Turn, type TurnBucket } from '../domain/stackTurn'
+import { isYourMove, leadingTone, memberTurns, turnBuckets, type Turn, type TurnBucket } from '../domain/stackTurn'
 import { threadProgress, type ThreadProgress } from '../domain/prStatus'
 import { defaultTitleParser, type ParsedTitle, type TitleParser } from '../domain/prTitle'
 import { detectStacks, stackTitle, type Stack } from '../domain/stacks'
@@ -92,6 +93,8 @@ export interface SidebarInput {
   stackName?: (prKeys: string[]) => string | null
   /** Bots whose reviews count like a person's. */
   reviewBots?: string[]
+  /** The viewer's PR only counts as approved once everyone who reviewed or was asked has approved. */
+  requireAllApprovals?: boolean
 }
 
 /** The branches that have an open PR, and so aren't listed as local. */
@@ -129,7 +132,7 @@ const sidebarOrder = (a: SidebarItem, b: SidebarItem) =>
 function rollup(items: SidebarItem[]): Rollup {
   return {
     needsYou: items.reduce((n, item) => n + (item.kind === 'pr' ? item.item.needsYou : item.needsYou), 0),
-    yourMove: items.some(item => turnOf(item) === 'yours'),
+    yourMove: items.some(item => isYourMove(turnOf(item))),
   }
 }
 
@@ -140,13 +143,14 @@ export interface SidebarPrContext {
   needsYouSince?: string | null
   titleParser: TitleParser
   reviewBots: string[]
+  requireAllApprovals: boolean
   namesWaiting?: boolean
 }
 
 /** A PR as lists of PRs show it. `parentKey` and `branchDepth` place it in its stack. */
 export function toSidebarPr(
   s: PullSnapshot,
-  { viewer, role, needsYou, needsYouSince, titleParser, reviewBots, namesWaiting }: SidebarPrContext,
+  { viewer, role, needsYou, needsYouSince, titleParser, reviewBots, requireAllApprovals, namesWaiting }: SidebarPrContext,
   place: { parentKey: string | null, branchDepth: number } = { parentKey: null, branchDepth: 0 },
 ): SidebarPr {
   return {
@@ -154,7 +158,7 @@ export function toSidebarPr(
     title: titleParser(s.pr.title),
     role,
     needsYou,
-    progress: prProgress(s, { viewer, role, needsYou, needsYouSince, reviewBots, namesWaiting }),
+    progress: prProgress(s, { viewer, role, needsYou, needsYouSince, reviewBots, requireAllApprovals, namesWaiting }),
     conflicts: role === 'mine' && s.pr.signals?.mergeable === 'conflicting',
     threads: threadProgress(s),
     loaded: s.detailUpdatedAt !== null,
@@ -173,6 +177,7 @@ export function buildSidebarRepo({
   titleParser = defaultTitleParser,
   stackName = () => null,
   reviewBots = [],
+  requireAllApprovals = DEFAULT_APPROVAL_RULES.requireAllApprovals,
 }: SidebarInput): SidebarRepo {
   const open = snapshots.filter(s => s.pr.status === 'open')
   const byKey = new Map(open.map(s => [s.pr.key, s]))
@@ -190,6 +195,7 @@ export function buildSidebarRepo({
       needsYouSince: needsYouSince(s.pr.key),
       titleParser,
       reviewBots,
+      requireAllApprovals,
     }, place)
 
   for (const stack of stacks) {

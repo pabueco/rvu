@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { sameLogin, seenActors } from '@core/domain/threadState'
 
-const { ignoredLogins, setIgnoredLogins, countedBots, setCountedBots, reviewBots, setReviewBots, snapshots } = useWorkspace()
+const {
+  ignoredLogins, setIgnoredLogins, countedBots, setCountedBots, reviewBots, setReviewBots,
+  requireAllApprovals, setRequireAllApprovals, snapshots,
+} = useWorkspace()
 
 const seen = computed(() => seenActors(snapshots.value.values()))
 const everyone = computed(() => seen.value.map(actor => actor.login))
@@ -30,6 +33,12 @@ const alsoIgnored = computed(() => countedBots.value.filter(bot => ignoredLogins
   <SettingsSection label="Bots whose reviews count">
     <SettingsRow description="Their approvals and change requests count toward a PR’s review state like a person’s. Other bot reviews are only listed." stacked>
       <SettingsLoginsInput :model-value="reviewBots" :suggestions="bots" placeholder="Add a bot…" @update:model-value="setReviewBots" />
+    </SettingsRow>
+  </SettingsSection>
+
+  <SettingsSection label="Approvals">
+    <SettingsRow v-slot="{ id }" label="Wait for every reviewer" description="Your PR counts as approved once everyone who reviewed or was asked has approved. Turned off, GitHub calling it approved is enough, or a single approval where reviews aren’t required.">
+      <USwitch :id="id" :model-value="requireAllApprovals" @update:model-value="setRequireAllApprovals" />
     </SettingsRow>
   </SettingsSection>
 </template>

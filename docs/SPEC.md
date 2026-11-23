@@ -74,7 +74,7 @@ A pending review request for the user makes the PR's main thread Needs you, as r
 
 | State | Meaning | Derived when |
 | --- | --- | --- |
-| Needs you | It's the user's turn | Someone else wrote after the user's last message, and the user is the PR author, a participant, or mentioned. Also the main thread while the user's review is requested |
+| Needs you | It's the user's turn | Someone else wrote after the user's last message, and the user is the PR author, a participant, or mentioned. Reviewing a PR makes the user a participant in its main thread, where answers to a review go, for what's said after the review. Also the main thread while the user's review is requested, or while their approved PR is theirs to merge or unblock |
 | Waiting | The other side's turn | The user wrote the last message, or the user's draft for it was sent |
 | Addressed? | Probably fixed, not confirmed | The thread is outdated (code under it changed) and not resolved, or the author asked the user to review again after the user's review |
 | Done | Finished for the user, still open on GitHub | The user marked it done, and no newer message has arrived |
@@ -89,8 +89,8 @@ A stack is a chain of PRs where each PR's base branch is the head branch of anot
 
 Each PR in a stack has a turn, from the user's side, which takes the stack into account:
 
-1. **Your move:** the user's turn on it, or changes requested on their own PR.
-2. **Ready to merge:** ready, with every PR under it ready too. A ready PR above one that isn't waits.
+1. **Your move:** the user's turn on it, changes requested on their own PR, or their PR approved but held up by failing checks or conflicts.
+2. **Ready to merge:** ready, with every PR under it ready too. A ready PR above one that isn't waits. Merging is the user's move too, so wherever "the user's move" is counted or jumped to, it includes this.
 3. **Waiting:** on a reviewer or the author.
 4. **Draft.**
 
@@ -128,9 +128,10 @@ The PR header has one line above the title: the type and scope first, then repo 
 - Each PR is a small two-line card by default, always two lines high: a glyph for its status and the description, then smaller below its status, its scope (only outside a stack, whose header says it), and on the right whatever still needs doing: unresolved threads, conflicts (on the user's own PRs), and failing checks. Long text truncates instead of wrapping. The PR number and the title's type aren't shown; the number is in the tooltip. A setting switches the list to compact one-line rows: the glyph, the description, and the same signals. A stack's header is one line there too, without its status.
 - Color is kept for what matters: the status glyph, a status the user can act on now (amber for their move, green for Ready to merge), and red for failures. The selected item of any list is marked with a neutral tint and a bar at its start, so blue only says something needs the user.
 - The status says whose move it is, from the user's side, and its glyph and color follow: the user's turn (amber ring), ready to merge (filled green check), approved (green check), changes requested (orange diff), waiting on someone else (clock), or draft (draft PR icon). Its tooltip lists every reviewer with their verdict. Someone who only commented, or whose verdict was dismissed, still owes a decision. Names are logins, a team's without its org, and "3 reviewers" past two. The first matching rule wins:
-  - **Mine:** Draft · Changes requested by lucy · Ready to merge (approved, nobody left to answer, checks passing, no conflicts), else Approved, even with threads to reply to, which the card's dot shows · Feedback from lucy (threads need a reply) · No reviewers yet · Waiting for ben · 1/2 approved · Waiting for lucy, ben · Needs another approval (the host wants more).
+  - **Mine:** Draft · Changes requested by lucy · once approved, even with threads to reply to, which the card's dot shows: Approved · conflicts, Approved · checks failing (both the user's move), Approved · checks running, or Ready to merge · Feedback from lucy (threads need a reply) · No reviewers yet · Waiting for ben · 1/2 approved · Waiting for lucy, ben · Needs another approval (the host wants more).
   - **Reviewing:** Draft · 2 pending, not submitted (comments in the user's review that nobody has seen) · Your review (asked directly or through a team) · Re-review requested · evan replied (threads need a reply) · Updated since your review (the author pushed after the user requested changes or commented) · Waiting for evan · You approved · waiting for ben · Approved.
   - **Involved and Other open:** only facts, never the user's move: Draft · Changes requested by lucy · 1/2 approved · Approved · Waiting for review.
+  - Approved means nobody who reviewed or was asked is left to answer and the host is satisfied. "Wait for every reviewer" in Settings, on by default, can be turned off, and then the host calling a PR approved is enough, or a single approval where the repo doesn't require reviews, even with someone still to answer.
   - Before a PR's details are loaded, it only says what's certain: Draft, Your review for a direct request, the host's decision, or who is requested.
 - PR titles are split with a format the user can change, which defaults to conventional commits (`<type>[(<scope>)][!]: <description>`). A title that doesn't match is shown in full. The PR header splits titles the same way.
 
@@ -164,7 +165,8 @@ Light and dark themes follow the system setting, unless Settings picks one. The 
 
 ### Inbox and smart folders
 
-- **Inbox:** every thread in state Needs you, including main threads with a review request, across all repos, newest first.
+- **Inbox:** every thread in state Needs you, including main threads with a review request, or of the user's approved PR that's theirs to merge or unblock, across all repos, newest first.
+- An approved PR is one item: its main thread says "Ready to merge", "Approved · checks failing" or "Approved · conflicts", and an approval's text no longer asks for a reply. As in the Overview, a ready PR waits while one under it in its stack isn't ready. Something said on the main thread since the approval shows as usual. Merging clears it. Marking it done holds until a newer approval.
 - **Waiting:** threads in state Waiting, so the user can see what to nudge.
 - **Drafts:** all unsent drafts grouped by PR, showing their send mode.
 - **Filter:** Inbox and Waiting have All, Mine and Reviewing at the top, with a count on each, going by the PR's role. Threads on PRs that are only Involved or Other show under All. Each folder remembers its choice. The badge, menu bar and sidebar counts and notifications always cover the whole inbox, so a filter can't make it look clear. Opening a thread from a notification or the menu bar, or `n` running out of threads, switches a filter that would hide what's next to All.
@@ -197,11 +199,11 @@ Light and dark themes follow the system setting, unless Settings picks one. The 
 
 ### Notifications
 
-- A desktop notification when a thread moves into Needs you, or a review is requested.
+- A desktop notification when a thread moves into Needs you, a review is requested, or the user's PR is approved and ready to merge or held up by checks or conflicts. An approved PR is announced once for each approval, stage and commit, and something said on its main thread since is announced as a message. The user's own messages never notify. A review's notification leads with its verdict, such as "#12 · anna requested changes", and shows the PR's title when the review has no text.
 - Clicking it opens the app on that thread.
 - A notification when a run ends, such as "✓ Run tests" or "✗ Run tests failed (exit 1)", unless the user was watching it or cancelled it. These aren't batched, since each answers something the user started. Clicking one opens the run in the Actions folder.
 - The app badge shows the inbox count.
-- Settings turns threads that need you, review requests and the badge on or off, and notifies about runs always, only when they fail, or never. What's turned off is still recorded as told, so turning it back on doesn't bring up old news. Settings can send a test notification and links to System Settings, since macOS doesn't tell the app whether its notifications show.
+- Settings turns threads that need you, review requests, approved PRs and the badge on or off, and notifies about runs always, only when they fail, or never. What's turned off is still recorded as told, so turning it back on doesn't bring up old news. Settings can send a test notification and links to System Settings, since macOS doesn't tell the app whether its notifications show.
 
 ### Menu bar
 
@@ -297,6 +299,7 @@ A toast says how many PRs changed, or which failed and why. The PRs are read aga
 - Every change applies as it's made, with no Save button. Text saves when you leave the field or close Settings, and an invalid PR title format isn't saved.
 - Layout choices, such as the PR list's density, where the reply section goes and the theme, are small pictures. The Code pane starts with a short diff drawn with the current settings.
 - The login lists suggest logins seen in threads, and say when a bot that counts as a person is also ignored, since ignoring wins.
+- People & bots also has "Wait for every reviewer", which decides when the user's PR counts as approved (see Left pane).
 - Each repo's local checkout and provider are set on the Repos pane, as well as from the repo's menu.
 
 ### Keyboard

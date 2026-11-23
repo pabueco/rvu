@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { emptyLocalState, deriveThreadViews, MARKED_UNREAD, messageToOpenAt, type LocalState, type ThreadView } from '../domain/threadView'
 import { previewOf, shortAgo } from '../domain/preview'
 import type { ConvEvent, PullRequest, PullSnapshot, ThreadRecord, Viewer } from '../domain/types'
+import { buildSidebarRepo } from './sidebar'
 import { inboxView, needsYouByPr, needsYouSinceByPr, prView, runView, waitingView } from './threadViews'
 
 const viewer: Viewer = { login: 'me', teams: [] }
@@ -505,5 +506,48 @@ describe('review requests', () => {
       deriveThreadViews({ snapshots: [requested(extra)], viewer: { login: 'ME', teams: [] }, local: emptyLocalState() })[0]!
     expect(view({ reviewRequestedBy: { me: 'evan', other: 'lucy' } }).reviewRequest?.by).toBe('evan')
     expect(view({}).reviewRequest?.by).toBeNull()
+  })
+})
+
+describe('the viewer\'s approved PR', () => {
+  const p = (checks: 'success' | 'pending') => pr(1, {
+    headOid: 'h1',
+    signals: { reviewDecision: 'approved', mergeable: 'mergeable', checks: { state: checks, total: 1, passed: 0, failed: 0, cancelled: 0, pending: 0 } },
+  })
+  const approval: ConvEvent = { id: 'r1', kind: 'review', prKey: 'o/r#1', threadKey: 'o/r#1:r:1', at: 't5', actor: { login: 'anna', kind: 'user' }, body: '', reviewState: 'APPROVED' }
+  const mainOf = (s: PullSnapshot) => derive([s]).find(v => v.thread.kind === 'main')!
+
+  it('puts its main thread in the inbox as news', () => {
+    const view = mainOf(snap(p('success'), [main('o/r#1')], [approval]))
+    expect(view).toMatchObject({ state: 'needs_you', unread: true, mergeTurn: { stage: 'ready', at: 't5', headOid: 'h1' } })
+  })
+
+  it('knows the newest message by someone else, apart from the viewer\'s own', () => {
+    const view = mainOf(snap(p('success'), [main('o/r#1')], [approval, message(main('o/r#1'), 't6'), message(main('o/r#1'), 't7', 'me')]))
+    expect(view.lastFromOthers?.at).toBe('t6')
+    expect(view.lastMessage?.at).toBe('t7')
+  })
+
+  it('leaves the main thread to its messages while checks run', () => {
+    const view = mainOf(snap(p('pending'), [main('o/r#1')], [approval, message(main('o/r#1'), 't6')]))
+    expect(view.state).toBe('needs_you')
+    expect(view.mergeTurn).toBeUndefined()
+  })
+})
+
+describe('a ready PR stacked on one that isn\'t', () => {
+  const below = pr(1, { headRef: 'b1', reviewRequests: [{ kind: 'user', login: 'ben' }] })
+  const above = pr(2, { baseRef: 'b1', headRef: 'b2', signals: { reviewDecision: 'approved', mergeable: 'mergeable', checks: null } })
+  const approval: ConvEvent = { id: 'r2', kind: 'review', prKey: above.key, threadKey: `${above.key}:r:1`, at: 't5', actor: { login: 'anna', kind: 'user' }, body: '', reviewState: 'APPROVED' }
+  const snapshots = [snap(below, [main(below.key)]), snap(above, [main(above.key)], [approval])]
+
+  it('waits in the Inbox as it does in the Overview', () => {
+    const aboveMain = derive(snapshots).find(v => v.thread.key === `${above.key}:main`)!
+    expect(aboveMain.state).not.toBe('needs_you')
+    expect(aboveMain.mergeTurn).toBeUndefined()
+
+    const stack = buildSidebarRepo({ repo: 'o/r', snapshots, viewer }).groups.flatMap(g => g.items).find(i => i.kind === 'stack')
+    if (stack?.kind !== 'stack') throw new Error('expected a stack')
+    expect(stack.buckets.find(b => b.prKeys.includes(above.key))?.turn).toBe('waiting')
   })
 })

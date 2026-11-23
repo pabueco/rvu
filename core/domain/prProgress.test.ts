@@ -14,6 +14,7 @@ const team = (slug: string): ReviewRequest => ({ kind: 'team', slug })
 const noSignals: PrSignals = { reviewDecision: null, mergeable: 'mergeable', checks: null }
 const passing: CheckSummary = { state: 'success', total: 1, passed: 1, failed: 0, cancelled: 0, pending: 0 }
 const failing: CheckSummary = { state: 'failure', total: 1, passed: 0, failed: 1, cancelled: 0, pending: 0 }
+const running: CheckSummary = { state: 'pending', total: 1, passed: 0, failed: 0, cancelled: 0, pending: 1 }
 
 interface Case {
   author?: string
@@ -103,10 +104,21 @@ describe('prProgress for the author', () => {
     expect(mine({ events })?.label).toBe('Ready to merge')
   })
 
-  it('is only approved while checks fail or the branch conflicts', () => {
+  it('is the author\'s move when approved but checks fail or the branch conflicts', () => {
     const events = [review('lucy', 'APPROVED', '1')]
-    expect(mine({ events, signals: { checks: failing } })).toMatchObject({ tone: 'done', label: 'Approved' })
-    expect(mine({ events, signals: { mergeable: 'conflicting' } })?.label).toBe('Approved')
+    expect(mine({ events, signals: { checks: failing } })).toMatchObject({ tone: 'action', label: 'Approved · checks failing' })
+    expect(mine({ events, signals: { mergeable: 'conflicting' } })).toMatchObject({ tone: 'action', label: 'Approved · conflicts' })
+  })
+
+  it('waits on checks still running once approved', () => {
+    const events = [review('lucy', 'APPROVED', '1')]
+    expect(mine({ events, signals: { checks: running } })).toMatchObject({ tone: 'waiting', label: 'Approved · checks running', waitingOn: [] })
+  })
+
+  it('goes by the host\'s approval without waiting for everyone, when told not to', () => {
+    const c = { events: [review('lucy', 'APPROVED', '1')], requests: [user('ben')], signals: { reviewDecision: 'approved' as const } }
+    expect(mine(c)?.label).toBe('Waiting for ben · 1/2 approved')
+    expect(mine(c, { requireAllApprovals: false })?.label).toBe('Ready to merge')
   })
 
   it('trusts the host when it wants more approvals', () => {
@@ -251,7 +263,9 @@ describe('prProgress before a PR is loaded', () => {
   })
 
   it('goes by the host’s decision and requests when it has them', () => {
-    expect(mine({ loaded: false, signals: { reviewDecision: 'approved' } })?.label).toBe('Approved')
+    expect(mine({ loaded: false, signals: { reviewDecision: 'approved' } })?.label).toBe('Ready to merge')
+    expect(mine({ loaded: false, signals: { reviewDecision: 'approved', checks: failing } })?.label).toBe('Approved · checks failing')
+    expect(other({ loaded: false, signals: { reviewDecision: 'approved' } })?.label).toBe('Approved')
     expect(mine({ loaded: false, signals: { reviewDecision: 'changes_requested' } })?.label).toBe('Changes requested')
     expect(mine({ loaded: false, requests: [user('ben')] })?.label).toBe('Waiting for ben')
   })

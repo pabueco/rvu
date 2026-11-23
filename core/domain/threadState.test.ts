@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { MergeStage } from './approval'
 import { DEFAULT_POLICY, deriveState, hasGraphiteComment, isMessage, seenActors, type StateContext } from './threadState'
 import type { Actor, ConvEvent, PullSnapshot, ThreadKind, ThreadRecord, Viewer } from './types'
 
@@ -547,6 +548,80 @@ describe('asking for a review again', () => {
     it('is only the main thread\'s', () => {
       expect(derive([say(anna, 't1')], thread(), {}, { reviewRequest: request }).state).toBe('quiet')
     })
+  })
+})
+
+describe('reviewing joins the main thread', () => {
+  const main = thread({ kind: 'main', key: 'o/r#1:main' })
+  const onMain = { threadKey: main.key }
+  const description = say(anna, 't0', 'What this does', { kind: 'description', ...onMain })
+  const review = (at: string, reviewState = 'APPROVED', extra: Partial<ConvEvent> = {}) =>
+    say(me, at, '', { kind: 'review', reviewState, threadKey: 'o/r#1:r:R', ...extra })
+  const derive = (events: ConvEvent[]) => deriveState(snap(events), main, { viewer })
+
+  it('so what the author says after the viewer\'s review needs them', () => {
+    for (const reviewState of ['APPROVED', 'CHANGES_REQUESTED', 'COMMENTED']) {
+      expect(derive([description, review('t1', reviewState), say(anna, 't2', 'Good point, changed it', onMain)])).toMatchObject({
+        state: 'needs_you', reason: '@anna wrote after your review.', awaitingSince: 't2',
+      })
+    }
+  })
+
+  it('but stays quiet, not waiting, until someone writes after it', () => {
+    expect(derive([description, review('t1')])).toMatchObject({ state: 'quiet', reason: 'Nobody has written here since your review.' })
+    expect(derive([description, say(anna, 't1', 'before', onMain), review('t2')]).state).toBe('quiet')
+  })
+
+  it('leaves bots in the main thread out of it', () => {
+    expect(derive([description, review('t1'), say(bot, 't2', 'Storybook deployed', onMain)]).state).toBe('quiet')
+  })
+
+  it('doesn\'t count a review nobody has seen yet', () => {
+    expect(derive([description, review('t1', 'COMMENTED', { pending: true }), say(anna, 't2', 'hi', onMain)]).state).toBe('quiet')
+  })
+
+  it('leaves code threads the viewer isn\'t in alone', () => {
+    expect(deriveState(snap([review('t1'), say(anna, 't2')]), thread(), { viewer }).state).toBe('quiet')
+  })
+})
+
+describe('the viewer\'s approved PR', () => {
+  const main = thread({ kind: 'main', key: 'o/r#1:main' })
+  const summary = thread({ kind: 'review_summary', key: 'o/r#1:r:R' })
+  const approvedWithText = say(anna, 't2', 'nice work', { kind: 'review', reviewState: 'APPROVED', threadKey: summary.key })
+  const approval = (stage: MergeStage, at = 't2'): Partial<StateContext> => ({ approved: true, mergeTurn: { stage, at } })
+  const derive = (events: ConvEvent[], t: ThreadRecord, ctx: Partial<StateContext> = {}) =>
+    deriveState(snap(events, me), t, { viewer, ...ctx })
+
+  it('puts the main thread in the inbox, whoever wrote last', () => {
+    const events = [say(me, 't3', 'merging soon', { threadKey: main.key })]
+    expect(derive(events, main, approval('ready'))).toMatchObject({
+      state: 'needs_you', reason: 'Approved and checks pass, so it’s ready to merge.', awaitingSince: 't2',
+    })
+    expect(derive([], main, approval('checks_failing')).reason).toBe('Approved, but checks are failing.')
+    expect(derive([], main, approval('conflicts')).reason).toBe('Approved, but it has conflicts to resolve.')
+  })
+
+  it('leaves the main thread alone when it isn\'t the viewer\'s move yet', () => {
+    expect(derive([], main, { approved: true }).state).toBe('quiet')
+  })
+
+  it('stays done until a newer approval', () => {
+    expect(derive([], main, { ...approval('ready'), override: { state: 'done', at: 't3' } }).state).toBe('done')
+    expect(derive([], main, { ...approval('ready', 't4'), override: { state: 'done', at: 't3' } }).state).toBe('needs_you')
+  })
+
+  it('needs no reply to an approval\'s text once the PR is approved, whatever stage it\'s at', () => {
+    expect(derive([approvedWithText], summary).state).toBe('needs_you')
+    for (const ctx of [approval('ready'), { approved: true }]) {
+      expect(derive([approvedWithText], summary, ctx)).toMatchObject({
+        state: 'quiet', reason: 'Your PR is approved, so this needs no reply.',
+      })
+    }
+  })
+
+  it('leaves code threads alone', () => {
+    expect(derive([say(anna, 't1')], thread(), approval('ready')).state).toBe('needs_you')
   })
 })
 

@@ -1,5 +1,6 @@
+import { APPROVAL_LABELS, approvalStage, DEFAULT_APPROVAL_RULES, type ApprovalStage } from './approval'
 import { prState } from './prStatus'
-import { reviewers, type Reviewer } from './reviewers'
+import { owesVerdict, reviewers, type Reviewer } from './reviewers'
 import { isRequestedViaTeam, type PrRole } from './roles'
 import { latestPushTime } from './threadState'
 import type { PullSnapshot, Viewer } from './types'
@@ -42,6 +43,8 @@ export interface ProgressContext {
   needsYouSince?: string | null
   /** Bots whose reviews count like a person's. */
   reviewBots?: string[]
+  /** The author's PR only counts as approved once everyone who reviewed or was asked has approved. */
+  requireAllApprovals?: boolean
   /**
    * Names who a PR the viewer only follows is waiting for. A stack shows everyone's
    * PRs together, where "Waiting for review" wouldn't say whose move it is.
@@ -61,9 +64,6 @@ const shortNames = (list: Reviewer[]) => list.map(shortName)
 export function names(list: Reviewer[]): string {
   return list.length > 2 ? `${list.length} reviewers` : list.map(shortName).join(', ')
 }
-
-/** Still owe a decision: asked and not answered, only commented, or had their verdict dismissed. */
-const isPending = (r: Reviewer) => r.state === 'requested' || r.state === 'commented' || r.state === 'dismissed'
 
 /**
  * One short phrase for where a PR stands, from the viewer's side: what they have
@@ -98,28 +98,40 @@ function unloaded(s: ProgressInput, ctx: ProgressContext, status: Status): PrPro
 
   const decision = s.pr.signals?.reviewDecision
   if (decision === 'changes_requested') return status('blocked', 'Changes requested', null, ctx.role === 'mine' ? [] : authorOf(s))
-  if (decision === 'approved') return status('done', 'Approved', null)
   if (!s.pr.signals) return null
   const { people } = reviewers({ ...s, events: [] }, ctx.reviewBots)
+  const stage = ctx.role === 'mine' ? approvalStage(s, people, requiresAll(ctx)) : null
+  if (stage) return approvedStatus(stage, null, status)
+  if (decision === 'approved') return status('done', 'Approved', null)
   return people.length ? status('waiting', `Waiting for ${names(people)}`, earliestAt(people), shortNames(people)) : null
+}
+
+const requiresAll = (ctx: ProgressContext) => ctx.requireAllApprovals ?? DEFAULT_APPROVAL_RULES.requireAllApprovals
+
+/** The author's approved PR is theirs to merge, or to get past what's in the way. While checks run, it waits. */
+const APPROVED_TONES: Record<ApprovalStage, ProgressTone> = {
+  ready: 'ready',
+  checks_running: 'waiting',
+  checks_failing: 'action',
+  conflicts: 'action',
+}
+
+function approvedStatus(stage: ApprovalStage, since: string | null, status: Status): PrProgress {
+  return status(APPROVED_TONES[stage], APPROVAL_LABELS[stage], since)
 }
 
 function forAuthor(s: ProgressInput, people: Reviewer[], ctx: ProgressContext, status: Status): PrProgress {
   const changes = people.filter(r => r.state === 'changes_requested')
   if (changes.length) return status('blocked', `Changes requested by ${names(changes)}`, earliestAt(changes))
 
-  const decision = s.pr.signals?.reviewDecision ?? null
-  const pending = people.filter(isPending)
+  const pending = people.filter(owesVerdict)
   const approvals = people.filter(r => r.state === 'approved')
   const approved = approvals.length
 
-  // Before replies: a thanks in an approval is worth answering, but the PR is still
-  // ready, and the card's dot already says something needs a reply.
-  if (!pending.length && (decision === 'approved' || (decision === null && approved))) {
-    const checks = s.pr.signals?.checks?.state
-    const clear = (!checks || checks === 'success') && s.pr.signals?.mergeable !== 'conflicting'
-    return clear ? status('ready', 'Ready to merge', latestAt(approvals)) : status('done', 'Approved', latestAt(approvals))
-  }
+  // Before replies: the PR is the author's to merge, and the card's dot already
+  // says if something still needs a reply.
+  const stage = approvalStage(s, people, requiresAll(ctx))
+  if (stage) return approvedStatus(stage, latestAt(approvals), status)
 
   if (ctx.needsYou) {
     const commented = people.filter(r => r.state === 'commented')
@@ -156,7 +168,7 @@ function forReviewer(s: ProgressInput, people: Reviewer[], ctx: ProgressContext,
   if (!me) return null
 
   if (me.state === 'approved') {
-    const others = people.filter(isPending)
+    const others = people.filter(owesVerdict)
     return status('done', others.length ? `You approved · waiting for ${names(others)}` : 'Approved', me.at, shortNames(others))
   }
 
@@ -172,7 +184,7 @@ function overview(s: ProgressInput, people: Reviewer[], ctx: ProgressContext, st
   const changes = people.filter(r => r.state === 'changes_requested')
   if (changes.length) return status('blocked', `Changes requested by ${names(changes)}`, earliestAt(changes), authorOf(s))
 
-  const pending = people.filter(isPending)
+  const pending = people.filter(owesVerdict)
   const approvals = people.filter(r => r.state === 'approved')
   const approved = approvals.length
   if (approved && pending.length) return status('done', `${approved}/${people.length} approved`, earliestAt(pending), shortNames(pending))

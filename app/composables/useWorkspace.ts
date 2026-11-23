@@ -4,6 +4,7 @@ import { SqliteStore } from '@adapters/store/sqliteStore'
 import type { AttachmentFile } from '@core/compose/attachments'
 import type { MentionableUser } from '@core/compose/editing'
 import { overrideTime } from '@core/compose/reply'
+import { DEFAULT_APPROVAL_RULES } from '@core/domain/approval'
 import { firstCommentId, resolveProvider, threadWebUrl, type Provider, type ProviderMode } from '@core/domain/prLinks'
 import { deriveRole, type PrRole } from '@core/domain/roles'
 import { DEFAULT_FOLDER_VIEWS, folderById, isFilterable, isFolderId, type FilterableFolder, type FolderId, type FolderView } from '@core/views/folders'
@@ -69,6 +70,8 @@ const countedBots = shallowRef<string[]>([])
 const REVIEW_BOTS_SETTING = 'reviewBots'
 /** Bots whose reviews count toward a PR's approvals. Apart from `countedBots`, as a bot's comments can be worth reading while its verdict isn't one anyone waits for. */
 const reviewBots = shallowRef<string[]>([])
+const REQUIRE_ALL_APPROVALS_SETTING = 'requireAllApprovals'
+const requireAllApprovals = shallowRef(DEFAULT_APPROVAL_RULES.requireAllApprovals)
 const LINK_RULES_SETTING = 'linkRules'
 const linkRules = shallowRef<LinkRule[]>([])
 const TITLE_FORMAT_SETTING = 'prTitleFormat'
@@ -385,6 +388,7 @@ async function start() {
     ignoredLogins.value = await store.getSetting<string[]>(POLICY_SETTING) ?? []
     countedBots.value = await store.getSetting<string[]>(COUNTED_BOTS_SETTING) ?? []
     reviewBots.value = await store.getSetting<string[]>(REVIEW_BOTS_SETTING) ?? []
+    requireAllApprovals.value = await store.getSetting<boolean>(REQUIRE_ALL_APPROVALS_SETTING) ?? DEFAULT_APPROVAL_RULES.requireAllApprovals
     linkRules.value = await store.getSetting<LinkRule[]>(LINK_RULES_SETTING) ?? []
     titleFormat.value = await store.getSetting<string>(TITLE_FORMAT_SETTING) ?? DEFAULT_TITLE_FORMAT
     prListDensity.value = await store.getSetting<PrListDensity>(DENSITY_SETTING) ?? 'default'
@@ -482,6 +486,7 @@ const threads = computed<ThreadView[]>(() => {
     viewer: me,
     local: local.value,
     policy: policy.value,
+    approvalRules: { reviewBots: reviewBots.value, requireAllApprovals: requireAllApprovals.value },
   })
 })
 
@@ -511,6 +516,7 @@ const repoInputs = computed<SidebarInput[]>(() => {
     localBranches: localBranches.value[repo],
     titleParser: titleParser.value,
     reviewBots: reviewBots.value,
+    requireAllApprovals: requireAllApprovals.value,
     stackName: stackNamesEnabled.value
       ? keys => findStackName(keys, savedStackNames.value[repo] ?? [])?.name ?? null
       : undefined,
@@ -1021,6 +1027,11 @@ async function setReviewBots(logins: string[]) {
   await store.setSetting(REVIEW_BOTS_SETTING, logins)
 }
 
+async function setRequireAllApprovals(required: boolean) {
+  requireAllApprovals.value = required
+  await store.setSetting(REQUIRE_ALL_APPROVALS_SETTING, required)
+}
+
 async function setTitleFormat(format: string) {
   titleFormat.value = format
   await store.setSetting(TITLE_FORMAT_SETTING, format)
@@ -1122,6 +1133,8 @@ export function useWorkspace() {
     countedBots,
     reviewBots,
     setReviewBots,
+    requireAllApprovals,
+    setRequireAllApprovals,
     setCountedBots,
     linkRules,
     setLinkRules,

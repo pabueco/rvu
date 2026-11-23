@@ -368,6 +368,13 @@ describe('buildSidebarRepo: what a row shows', () => {
     expect(group(repo, 'other')).toMatchObject({ needsYou: 0, yourMove: false })
     expect(repo).toMatchObject({ needsYou: 2, yourMove: true })
   })
+
+  it('counts a PR ready to merge as the viewer\'s move', () => {
+    const approved = { ...me, signals: { reviewDecision: 'approved' as const, mergeable: 'mergeable' as const, checks: null } }
+    const repo = buildSidebarRepo({ repo: 'o/r', snapshots: [loaded(snap(1, 'a', 'main', approved))], viewer })
+    expect(onlyItem(group(repo, 'mine').items)).toMatchObject({ turn: 'merge' })
+    expect(repo).toMatchObject({ yourMove: true })
+  })
 })
 
 describe('stackMembership', () => {

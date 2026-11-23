@@ -10,6 +10,9 @@ export type Turn = 'yours' | 'merge' | 'waiting' | 'draft'
 /** Most relevant first. A stack goes by the first of these any of its PRs has. */
 export const TURN_ORDER: Turn[] = ['yours', 'merge', 'waiting', 'draft']
 
+/** Merging is the viewer's move too, just a happy one. */
+export const isYourMove = (turn: Turn | null | undefined) => turn === 'yours' || turn === 'merge'
+
 export const TURN_LABELS: Record<Turn, string> = {
   yours: 'Your move',
   merge: 'Ready to merge',

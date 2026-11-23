@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { isRunning } from '@core/actions/run'
 import { FOLDERS } from '@core/views/folders'
+import { isYourMove } from '@core/domain/stackTurn'
 import { groupByTurn } from '@core/views/overview'
 
 const { sidebar, repos, selection, select, folderCounts, setSidebarHidden, overviewItems } = useWorkspace()
@@ -16,9 +17,10 @@ const { openSettings, helpOpen, addRepoOpen } = useAppDialogs()
 
 const isCurrent = (id: string) => selection.value.kind === 'folder' && selection.value.id === id
 
-/** Stacks and PRs in every repo where it's the viewer's move. */
-const yourMoves = computed(() =>
-  groupByTurn([...overviewItems.value.values()].flat(), 'activity').find(g => g.turn === 'yours')?.items.length ?? 0)
+/** Stacks and PRs in every repo where it's the viewer's move, merging included. */
+const yourMoves = computed(() => groupByTurn([...overviewItems.value.values()].flat(), 'activity')
+  .filter(g => isYourMove(g.turn))
+  .reduce((count, g) => count + g.items.length, 0))
 </script>
 
 <template>

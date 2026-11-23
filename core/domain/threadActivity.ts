@@ -1,6 +1,8 @@
+import { APPROVAL_LABELS } from './approval'
 import { mentionsLogin } from './mentions'
 import { previewOf } from './preview'
-import { latestActivityAt, type ThreadView } from './threadView'
+import { approvalNews, latestActivityAt, type ThreadView } from './threadView'
+import type { ConvEvent } from './types'
 
 export type ActivityKind =
   | 'review_requested'
@@ -34,6 +36,10 @@ const REVIEW_VERDICTS: Record<string, { kind: ActivityKind, verb: string }> = {
   APPROVED: { kind: 'approved', verb: 'approved' },
   CHANGES_REQUESTED: { kind: 'changes_requested', verb: 'requested changes' },
 }
+
+/** What a review said, in a word: approved, requested changes, or anything else as reviewed. */
+export const reviewVerdict = (review: Pick<ConvEvent, 'reviewState'> | null): { kind: ActivityKind, verb: string } =>
+  REVIEW_VERDICTS[review?.reviewState ?? ''] ?? { kind: 'reviewed', verb: 'reviewed' }
 
 /** "icons.ts:42", for a code thread. */
 function fileOf({ thread }: Pick<ThreadView, 'thread'>): string | null {
@@ -72,8 +78,13 @@ export function threadActivity(view: ThreadView, viewerLogin: string): ThreadAct
     return describe('review_requested', request.by ? `${request.by} ${asked}` : 'Your review was requested', preview)
   }
 
+  const approval = approvalNews(view)
+  if (approval && view.state === 'needs_you') {
+    return describe('approved', APPROVAL_LABELS[approval.stage], '')
+  }
+
   if (view.thread.kind === 'review_summary' && review) {
-    const verdict = REVIEW_VERDICTS[review.reviewState ?? ''] ?? { kind: 'reviewed' as const, verb: 'reviewed' }
+    const verdict = reviewVerdict(review)
     return describe(verdict.kind, `${nameOf(shown?.actor?.login)} ${verdict.verb}`)
   }
 

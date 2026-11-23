@@ -29,6 +29,9 @@ const pickRuns = whenPicked(runOptions, runs => setNotificationSettings({ runs }
     <SettingsRow v-slot="{ id }" label="Someone asks for your review" description="Also when they ask again after you’ve reviewed.">
       <USwitch :id="id" :model-value="settings.reviewRequests" @update:model-value="setNotificationSettings({ reviewRequests: $event })" />
     </SettingsRow>
+    <SettingsRow v-slot="{ id }" label="Your PR is approved" description="When it’s ready to merge, or approved but held up by failing checks or conflicts.">
+      <USwitch :id="id" :model-value="settings.approvals" @update:model-value="setNotificationSettings({ approvals: $event })" />
+    </SettingsRow>
     <SettingsRow label="An action finishes" description="Runs that are on screen when they end stay quiet.">
       <UTabs
         :model-value="settings.runs"

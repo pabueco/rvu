@@ -1,3 +1,4 @@
+import { DEFAULT_APPROVAL_RULES, viewerApprovals, type ApprovalRules, type MergeTurn } from './approval'
 import { deriveState, OVERRIDE_REASON, threadMessages, type DerivedState, type StateOverride, type StatePolicy } from './threadState'
 import { directRequest, type DirectRequest } from './roles'
 import type { ConvEvent, PullRequest, PullSnapshot, ThreadRecord, Viewer } from './types'
@@ -30,6 +31,8 @@ export interface ThreadView extends DerivedState {
   /** Messages, oldest first. */
   messages: ConvEvent[]
   lastMessage: ConvEvent | null
+  /** The newest message by someone other than the viewer, which is what's news to them. */
+  lastFromOthers: ConvEvent | null
   /** The review behind a review thread, including a bot's, which isn't a message. */
   review: ConvEvent | null
   unread: boolean
@@ -39,6 +42,8 @@ export interface ThreadView extends DerivedState {
   overridden: boolean
   /** The viewer's open review request, on the main thread, where reviews are written. */
   reviewRequest?: DirectRequest
+  /** The viewer's approved PR is theirs to merge or unblock, on the main thread, which carries that. */
+  mergeTurn?: MergeTurn
   /** The viewer replied in their review, which isn't submitted, so nobody has seen it yet. */
   inReview?: boolean
 }
@@ -48,25 +53,36 @@ export interface DeriveInput {
   viewer: Viewer
   local: LocalState
   policy?: StatePolicy
+  approvalRules?: ApprovalRules
 }
 
 /** Anything older than adding the repo starts as read, or a big repo would arrive with thousands of unread threads. */
 const seenThrough = (thread: ThreadRecord, pr: PullRequest, local: LocalState): string | undefined =>
   local.readThrough[thread.key] ?? local.repoAddedAt[pr.repo]
 
+const byViewer = (m: ConvEvent, viewer: Viewer) => m.actor?.login.toLowerCase() === viewer.login.toLowerCase()
+
 function firstUnreadOf(thread: ThreadRecord, pr: PullRequest, messages: ConvEvent[], viewer: Viewer, local: LocalState): ConvEvent | null {
   if (local.readThrough[thread.key] === MARKED_UNREAD) return null
   const seen = seenThrough(thread, pr, local)
-  return messages.find(m =>
-    m.actor?.login.toLowerCase() !== viewer.login.toLowerCase() && (seen === undefined || m.at > seen)) ?? null
+  return messages.find(m => !byViewer(m, viewer) && (seen === undefined || m.at > seen)) ?? null
 }
 
-/** The newest thing on a thread: its last message, or being asked to review after it. */
-export function latestActivityAt(view: Pick<ThreadView, 'lastMessage' | 'reviewRequest'>): string | null {
-  const messageAt = view.lastMessage?.at ?? null
-  const requestAt = view.reviewRequest?.at ?? null
-  if (messageAt === null || (requestAt !== null && requestAt > messageAt)) return requestAt
-  return messageAt
+/** The newest thing on a thread: its last message, or being asked to review or approved after it. */
+export function latestActivityAt(view: Pick<ThreadView, 'lastMessage' | 'reviewRequest' | 'mergeTurn'>): string | null {
+  const times = [view.lastMessage, view.reviewRequest, view.mergeTurn].flatMap(news => news ? [news.at] : [])
+  return times.sort().at(-1) ?? null
+}
+
+/**
+ * The merge turn, unless something someone said since the approval is still waiting on
+ * the viewer. Once they've answered it, the approval is what's left to do.
+ */
+export function approvalNews(view: Pick<ThreadView, 'mergeTurn' | 'lastMessage' | 'lastFromOthers'>): MergeTurn | null {
+  const { mergeTurn, lastMessage, lastFromOthers } = view
+  if (!mergeTurn) return null
+  const unanswered = lastFromOthers !== null && lastFromOthers === lastMessage
+  return unanswered && lastFromOthers.at > mergeTurn.at ? null : mergeTurn
 }
 
 /**
@@ -103,7 +119,7 @@ function mainThreadBeforeDetails(pr: PullRequest): ThreadRecord {
  * The PR's description on its own, above its threads. It also stays in the main thread,
  * which keeps deriving its state from it, so this one is always quiet and read.
  */
-function descriptionView(s: PullSnapshot, description: ConvEvent): ThreadView {
+function descriptionView(s: PullSnapshot, description: ConvEvent, viewer: Viewer): ThreadView {
   return {
     thread: {
       key: `${s.pr.key}:description`,
@@ -121,6 +137,7 @@ function descriptionView(s: PullSnapshot, description: ConvEvent): ThreadView {
     pr: s.pr,
     messages: [description],
     lastMessage: description,
+    lastFromOthers: byViewer(description, viewer) ? null : description,
     review: null,
     unread: false,
     firstUnread: null,
@@ -132,13 +149,15 @@ function descriptionView(s: PullSnapshot, description: ConvEvent): ThreadView {
 }
 
 /** Every thread on every open PR, with its state. The input to all thread views. */
-export function deriveThreadViews({ snapshots, viewer, local, policy }: DeriveInput): ThreadView[] {
+export function deriveThreadViews({ snapshots, viewer, local, policy, approvalRules = DEFAULT_APPROVAL_RULES }: DeriveInput): ThreadView[] {
   const views: ThreadView[] = []
-  for (const s of snapshots) {
-    if (s.pr.status !== 'open') continue
+  const open = [...snapshots].filter(s => s.pr.status === 'open')
+  const approvals = viewerApprovals(open, viewer, approvalRules)
+  for (const s of open) {
     const request = directRequest(s, viewer)
+    const approved = approvals.get(s.pr.key)
     const description = s.events.find(e => e.kind === 'description')
-    if (description) views.push(descriptionView(s, description))
+    if (description) views.push(descriptionView(s, description, viewer))
     const threads = request && !s.threads.some(t => t.kind === 'main') ? [mainThreadBeforeDetails(s.pr), ...s.threads] : s.threads
     for (const thread of threads) {
       const messages = threadMessages(s, thread, policy)
@@ -147,6 +166,8 @@ export function deriveThreadViews({ snapshots, viewer, local, policy }: DeriveIn
         override: local.overrides[thread.key],
         sentReplyAt: local.sentReplies[thread.key],
         reviewRequest: request,
+        approved: approved !== undefined,
+        mergeTurn: approved?.mergeTurn,
         policy,
       })
       // An override only counts while it's what decided the state.
@@ -154,21 +175,27 @@ export function deriveThreadViews({ snapshots, viewer, local, policy }: DeriveIn
       const overridden = Boolean(override) && (derived.reason === OVERRIDE_REASON)
       const firstUnread = firstUnreadOf(thread, s.pr, messages, viewer, local)
       const reviewRequest = thread.kind === 'main' ? request ?? undefined : undefined
+      const mergeTurn = thread.kind === 'main' ? approved?.mergeTurn ?? undefined : undefined
       const seen = seenThrough(thread, s.pr, local)
-      const unreadRequest = reviewRequest !== undefined && (seen === undefined || reviewRequest.at > seen)
+      // Being asked to review, or the PR being approved, is news even without a message.
+      // A PR is either the viewer's to review or theirs to merge, never both.
+      const newsAt = reviewRequest?.at ?? mergeTurn?.at
+      const unreadNews = newsAt !== undefined && (seen === undefined || newsAt > seen)
       views.push({
         thread,
         pr: s.pr,
         messages,
         lastMessage: messages.at(-1) ?? null,
+        lastFromOthers: messages.findLast(m => !byViewer(m, viewer)) ?? null,
         review: thread.kind === 'review_summary'
           ? s.events.find(e => e.kind === 'review' && e.threadKey === thread.key) ?? null
           : null,
-        unread: local.readThrough[thread.key] === MARKED_UNREAD || firstUnread !== null || unreadRequest,
+        unread: local.readThrough[thread.key] === MARKED_UNREAD || firstUnread !== null || unreadNews,
         firstUnread,
         overridden,
         inReview: s.pendingReview?.comments.some(c => c.threadKey === thread.key) ?? false,
         reviewRequest,
+        mergeTurn,
         ...derived,
       })
     }
