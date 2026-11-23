@@ -49,7 +49,7 @@ describe.runIf(repo)('read-only against a real repo', () => {
     }
 
     const bytes = JSON.stringify(snapshots).length
-    const stacks = detectStacks(page.pulls)
+    const stacks = detectStacks(page.pulls.map(pr => ({ pr, events: [] })))
     console.log({
       listed: page.pulls.length,
       hasNext: page.hasNext,

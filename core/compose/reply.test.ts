@@ -63,7 +63,7 @@ describe('replyTarget', () => {
 
   it('refuses when replying isn\'t possible', () => {
     expect(replyTarget(thread({ can: { reply: false, resolve: false, unresolve: false } }), 'PR', 'hi')).toBeNull()
-    expect(replyTarget(thread({ kind: 'review_request' }), 'PR', 'hi')).toBeNull()
+    expect(replyTarget(thread({ kind: 'description' }), 'PR', 'hi')).toBeNull()
     expect(replyTarget(thread({ remoteId: null }), 'PR', 'hi')).toBeNull()
   })
 })

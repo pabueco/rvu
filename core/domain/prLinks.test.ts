@@ -84,7 +84,7 @@ describe('threadWebUrl', () => {
     )
   })
 
-  it.each(['main', 'review_request'] as const)('opens the PR on Graphite for a %s thread', (kind) => {
+  it.each(['main', 'description'] as const)('opens the PR on Graphite for a %s thread', (kind) => {
     expect(threadWebUrl({ thread: { kind, url: github, remoteId: 'PR_1' }, pr, provider: 'graphite' }))
       .toBe('https://app.graphite.com/github/pr/acme/site/4272')
   })

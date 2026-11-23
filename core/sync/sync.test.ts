@@ -243,6 +243,7 @@ class FakeHost implements HostAdapter {
   requestReviewers = async () => {}
   removeReviewRequests = async () => {}
   fetchCheckDetails = async () => ({})
+  uploadAttachment = async () => 'https://example.com/attachment.png'
 
   listOpenPulls = async (_repo: string, page: number, etag: string | null): Promise<PullIndexPage> => {
     this.listCalls.push({ page, etag })

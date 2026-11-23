@@ -47,7 +47,7 @@ describe('sandbox', () => {
   it('finds the seeded stack from base branches, including the side branch', async () => {
     const page = await adapter.listOpenPulls(SANDBOX, 1, null)
     if (page.kind !== 'page') throw new Error('expected a page')
-    const stacks = detectStacks(page.pulls)
+    const stacks = detectStacks(page.pulls.map(pr => ({ pr, events: [] })))
     expect(stacks).toHaveLength(1)
     const members = stacks[0]!.members
     expect(members).toHaveLength(4)

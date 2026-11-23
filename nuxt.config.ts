@@ -36,7 +36,12 @@ export default defineNuxtConfig({
   },
   typescript: {
     // Catches a misspelled component, which would otherwise render as nothing.
-    tsConfig: { vueCompilerOptions: { checkUnknownComponents: true } },
+    tsConfig: {
+      vueCompilerOptions: { checkUnknownComponents: true },
+      // Nuxt only includes app/, so core/ and adapters/ were checked only where
+      // the app imports them. Tests and their fakes were never checked at all.
+      include: ['../core/**/*', '../adapters/**/*', '../tests/**/*', '../vitest*.config.ts'],
+    },
   },
   devServer: { host: '127.0.0.1', port: 1420 },
   ignore: ['**/src-tauri/**'],

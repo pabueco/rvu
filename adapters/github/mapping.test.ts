@@ -29,6 +29,7 @@ function rawPull(extra: Partial<RawPull> = {}): RawPull {
     deletions: 2,
     changedFiles: 3,
     locked: false,
+    closedAt: null,
     baseRefName: 'main',
     baseRefOid: 'def',
     headRefName: 'feat',
@@ -473,7 +474,7 @@ const statusOf = async (p: Promise<unknown>) => {
 }
 
 describe('mapSignals', () => {
-  const run = (workflow: string | null, name: string, conclusion: string | null, startedAt: string | null = '2026-01-01T00:00:00Z', status = 'COMPLETED'): RawCheckContext => ({
+  const run = (workflow: string | null, name: string, conclusion: string | null, startedAt: string | null = '2026-01-01T00:00:00Z', status = 'COMPLETED'): Extract<RawCheckContext, { __typename: 'CheckRun' }> => ({
     __typename: 'CheckRun',
     id: `run-${name}`,
     name,
@@ -717,7 +718,7 @@ describe('uploadAttachment', () => {
 describe('GitHubAdapter', () => {
   it('reads every page of a PR\'s files', async () => {
     const file = (filename: string) => ({ filename, status: 'added', additions: 1, deletions: 0, sha: 'x', patch: '@@' })
-    const pages = [
+    const pages: Partial<TransportResponse>[] = [
       { headers: { link: '<https://api.github.com/x?page=2>; rel="next"' }, body: JSON.stringify([file('a')]) },
       { headers: {}, body: JSON.stringify([file('b')]) },
     ]
@@ -893,7 +894,7 @@ describe('GitHubAdapter', () => {
   })
 
   it('reports transport failures as network errors', async () => {
-    const adapter = new GitHubAdapter({ request: async () => { throw new Error('offline') } })
+    const adapter = new GitHubAdapter({ request: async () => { throw new Error('offline') }, upload: async () => { throw new Error('offline') } })
     expect((await statusOf(adapter.repoInfo('o/r')))?.kind).toBe('network')
   })
 
