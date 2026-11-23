@@ -21,7 +21,7 @@ const groups = computed<{ label?: string, panes: PaneEntry[] }[]>(() => [
       { id: 'notifications', label: 'Notifications', icon: 'i-lucide-bell', description: 'What CodeComms tells you about while you’re in another app.' },
       { id: 'appearance', label: 'Appearance', icon: 'i-lucide-type', description: 'The theme, sizes, the PR list and threads.' },
       { id: 'replying', label: 'Replying', icon: 'i-lucide-message-square', description: 'Where you write replies, and when drafts go out.' },
-      { id: 'code', label: 'Code', icon: 'i-lucide-code', description: 'How diffs look, and the font for code everywhere.' },
+      { id: 'code', label: 'Code', icon: 'i-lucide-code', description: 'How diffs look, the font for code everywhere, and your editor.' },
     ],
   },
   {

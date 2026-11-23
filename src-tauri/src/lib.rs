@@ -1,6 +1,7 @@
 mod db;
 #[cfg(debug_assertions)]
 mod drive;
+mod editor;
 mod github;
 #[cfg(target_os = "macos")]
 mod mouse_nav;
@@ -96,6 +97,18 @@ async fn git_worktrees(checkout: String) -> Result<Option<String>, String> {
 #[tauri::command]
 async fn git_fetch_commit(checkout: String, remote: String, commit: String) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || tools::git_fetch_commit(&checkout, &remote, &commit))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Blocking, because the first open waits for the login environment to resolve.
+#[tauri::command]
+async fn editor_open(
+    launch: editor::Launch,
+    folder: String,
+    env: std::collections::HashMap<String, String>,
+) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || editor::open(&launch, &folder, &env))
         .await
         .map_err(|e| e.to_string())?
 }
@@ -334,6 +347,7 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         git_fetch_commit,
         git_show_file,
         git_worktrees,
+        editor_open,
         apfel_info,
         apfel_generate,
         github_request,
@@ -371,6 +385,7 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         git_fetch_commit,
         git_show_file,
         git_worktrees,
+        editor_open,
         apfel_info,
         apfel_generate,
         github_request,

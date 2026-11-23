@@ -1,5 +1,4 @@
 import { reviewerChanges } from '@core/domain/bulkEdit'
-import { vscodeLink } from '@core/domain/editorLink'
 import { firstChangedLine } from '@core/domain/prFiles'
 import { checkoutCommand, prWebUrl, PROVIDER_LABELS, type Provider } from '@core/domain/prLinks'
 import { prStateChanges, type ChangeablePrState } from '@core/domain/prStatus'
@@ -23,6 +22,7 @@ export function usePrCommands() {
   const threadUrl = computed(() => selectedThread.value ? threadUrlFor(selectedThread.value) : null)
 
   const files = usePrFiles()
+  const editor = useEditor()
 
   /** The file in the Files tab, otherwise the open thread's. */
   const editorTarget = computed(() => {
@@ -38,7 +38,7 @@ export function usePrCommands() {
     const pr = currentPr.value
     const target = editorTarget.value
     const folder = pr && target ? await prFolder(pr) : null
-    if (folder && target) open(vscodeLink(folder, target.path, target.line))
+    if (folder && target) await editor.open({ folder, file: target.path, line: target.line })
   }
 
   /** GitHub anchors a file in a PR's diff by its path's SHA-256. */

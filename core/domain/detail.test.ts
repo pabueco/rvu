@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { lastLines, parseDiffHunk, tailHunk } from './diffHunk'
-import { vscodeLink } from './editorLink'
 import { DEFAULT_POLICY, type StatePolicy } from './threadState'
 import { buildThreadTimeline, pushLabel, type TimelineItem } from './threadTimeline'
 import type { ConvEvent, PullSnapshot, ThreadRecord } from './types'
@@ -52,20 +51,6 @@ describe('parseDiffHunk', () => {
   it('tailHunk counts both sides', () => {
     expect(tailHunk(hunk, 99)).toBe('@@ -10,3 +20,4 @@\n a\n-b\n+c\n+d\n e')
     expect(tailHunk('', 3)).toBe('')
-  })
-})
-
-describe('vscodeLink', () => {
-  it('builds a link with a line', () => {
-    expect(vscodeLink('/Users/me/code', 'src/a.ts', 12)).toBe('vscode://file/Users/me/code/src/a.ts:12')
-  })
-
-  it('tolerates a trailing slash and no line', () => {
-    expect(vscodeLink('/code/', 'a.ts', null)).toBe('vscode://file/code/a.ts')
-  })
-
-  it('encodes characters a URL can\'t hold', () => {
-    expect(vscodeLink('/my code', 'a#b.ts', 1)).toBe('vscode://file/my%20code/a%23b.ts:1')
   })
 })
 

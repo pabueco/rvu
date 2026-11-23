@@ -4,11 +4,12 @@ import { getCurrentWebview } from '@tauri-apps/api/webview'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { disable as disableAutostart, enable as enableAutostart, isEnabled as autostartEnabled } from '@tauri-apps/plugin-autostart'
 import { writeText } from '@tauri-apps/plugin-clipboard-manager'
-import { openUrl } from '@tauri-apps/plugin-opener'
+import { openUrl, revealItemInDir } from '@tauri-apps/plugin-opener'
 import type { Transport } from '@adapters/github/transport'
 import type { RawBranchSummary } from '@adapters/git/branchSummary'
 import type { RawLocalPr } from '@adapters/git/localPr'
 import type { ApfelTransport } from '@adapters/llm/apfel'
+import type { EditorLaunch } from '@core/domain/editor'
 import type { Db } from '@adapters/store/db'
 import { MENU_BAR_PANEL } from '~/menuBar'
 
@@ -81,6 +82,19 @@ export function openNotificationSettings(): Promise<void> {
 export async function openExternal(url: string) {
   if (!/^(https?|vscode):/.test(url)) return
   await openUrl(url)
+}
+
+/** Shows a file or folder in Finder. */
+export function revealInFinder(path: string) {
+  return revealItemInDir(path)
+}
+
+/** What `editorOpen` throws when the editor's command isn't installed. */
+export const EDITOR_NOT_FOUND = 'not_found'
+
+/** Starts the editor in `folder`. Throws what its command said when it fails. */
+export function editorOpen(launch: EditorLaunch, folder: string, env: Record<string, string>): Promise<void> {
+  return invoke('editor_open', { launch, folder, env })
 }
 
 export function copyText(text: string) {
