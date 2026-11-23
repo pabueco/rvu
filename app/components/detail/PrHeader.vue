@@ -358,13 +358,20 @@ const actionsMenu = computed(() => {
           class="size-3 shrink-0 text-dimmed"
           aria-label="into"
         />
+        <!-- Keeps four characters, all of `main`, so a short base leaves no gap before what follows. -->
         <span
-          class="min-w-20 shrink-[100] truncate select-text"
+          class="min-w-[4ch] shrink-[100] truncate select-text"
           :title="currentPr.baseRef"
           >{{ currentPr.baseRef }}</span
         >
         <!-- Right after the base, which gives up its room first, so where it's checked out stays in sight. -->
-        <DetailWorktreeBadge />
+        <template v-if="commands.worktree.value">
+          <span
+            class="mx-1.5 h-3.5 shrink-0 border-l border-default"
+            aria-hidden="true"
+          />
+          <DetailWorktreeBadge />
+        </template>
       </span>
     </div>
 

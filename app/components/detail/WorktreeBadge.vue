@@ -4,7 +4,8 @@ import { changesNote, commitsMark, syncLead } from '@core/views/localSync'
 import { shortcutKeys } from '~/shortcuts'
 
 // Where the PR on screen is checked out. A click opens it in the editor, and the
-// chevron or a right-click offers the rest. Nothing shows when it isn't checked out.
+// chevron or a right-click offers the rest. The header only shows it when the PR is
+// checked out, along with the divider before it; the guard below is for the types.
 const { currentPr } = useWorkspace()
 const commands = usePrCommands()
 const { editorLabel, menuFor } = useWorktreeActions()
@@ -26,7 +27,7 @@ const menu = computed(() => (worktree.value ? menuFor(worktree.value.path, 'open
 
 <template>
   <UContextMenu v-if="worktree" :items="menu">
-    <UFieldGroup size="sm" class="ms-2 shrink-0">
+    <UFieldGroup size="sm" class="shrink-0">
       <AppTooltip :text="tooltip" shortcut="openWorktree">
         <UButton icon="i-lucide-folder" variant="soft" color="neutral" class="font-mono font-normal" @click="commands.openWorktree">
           {{ folderName(worktree.path) }}
