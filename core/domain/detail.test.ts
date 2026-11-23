@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { lastLines, parseDiffHunk, tailHunk } from './diffHunk'
+import { isNewFileHunk, lastLines, parseDiffHunk, tailHunk } from './diffHunk'
 import { DEFAULT_POLICY, type StatePolicy } from './threadState'
 import { buildThreadTimeline, pushLabel, type TimelineItem } from './threadTimeline'
 import type { ConvEvent, PullSnapshot, ThreadRecord } from './types'
@@ -51,6 +51,11 @@ describe('parseDiffHunk', () => {
   it('tailHunk counts both sides', () => {
     expect(tailHunk(hunk, 99)).toBe('@@ -10,3 +20,4 @@\n a\n-b\n+c\n+d\n e')
     expect(tailHunk('', 3)).toBe('')
+  })
+
+  it('isNewFileHunk tells a new file by its empty old side', () => {
+    expect(isNewFileHunk('@@ -0,0 +1,22 @@\n+a')).toBe(true)
+    expect(isNewFileHunk(hunk)).toBe(false)
   })
 })
 

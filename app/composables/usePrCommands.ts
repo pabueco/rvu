@@ -1,4 +1,5 @@
 import { reviewerChanges } from '@core/domain/bulkEdit'
+import { lineSpan, pathWithLines } from '@core/domain/codeLocation'
 import { firstChangedLine } from '@core/domain/prFiles'
 import { checkoutCommand, prWebUrl, PROVIDER_LABELS, type Provider } from '@core/domain/prLinks'
 import { prStateChanges, type ChangeablePrState } from '@core/domain/prStatus'
@@ -32,6 +33,23 @@ export function usePrCommands() {
     const thread = files.shown.value ? null : selectedThread.value?.thread
     return thread?.path ? { path: thread.path, line: thread.lineRange?.end ?? null } : null
   })
+
+  /** The file on screen: the Files tab's, otherwise the open thread's, with the lines it's about. */
+  const shownLocation = computed(() => {
+    if (files.shown.value) {
+      const path = files.selectedFile.value?.path
+      return path ? { path, lines: null } : null
+    }
+    const thread = selectedThread.value?.thread
+    return thread?.path ? { path: thread.path, lines: lineSpan(thread.lineRange) } : null
+  })
+
+  function copyPath({ withLines }: { withLines: boolean }) {
+    const location = shownLocation.value
+    if (!location) return
+    if (withLines && location.lines) void copy(pathWithLines(location.path, location.lines), 'path and lines')
+    else void copy(location.path, 'path')
+  }
 
   const canOpenInEditor = computed(() => Boolean(editorTarget.value && checkouts.value[currentPr.value?.repo ?? '']))
 
@@ -198,7 +216,9 @@ export function usePrCommands() {
     openFileOnGitHub: () => void openFileOnGitHub(),
     worktree,
     openWorktree: () => void openWorktree(),
-    copyPath: () => copy(files.selectedFile.value?.path, 'path'),
+    copyPath: () => copyPath({ withLines: true }),
+    copyPlainPath: () => copyPath({ withLines: false }),
+    copyThreadLink: () => copy(threadUrl.value, 'link to thread'),
     copyBranch: () => copy(currentPr.value?.headRef, 'branch name'),
     copyCheckout: () => copy(checkout.value, 'checkout command'),
     copyPrLink: () => copy(prUrl.value, 'link to PR'),

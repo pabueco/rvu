@@ -5,6 +5,7 @@ import {
   pushLabel,
 } from "@core/domain/threadTimeline";
 import { shortAgo } from "@core/domain/preview";
+import { lineSpan } from "@core/domain/codeLocation";
 import { canReplyIn } from "@core/domain/types";
 
 const {
@@ -81,20 +82,33 @@ const timeline = computed(() => {
   return buildThreadTimeline(snapshot.value, view.thread, policy.value);
 });
 
-const location = computed(() => {
-  const thread = selectedThread.value?.thread;
-  if (!thread) return "";
-  if (thread.kind === "main") return "Main conversation";
-  if (thread.kind === "review_summary") return "Review";
-  if (thread.kind === "description") return "Description";
-  const range = thread.lineRange;
-  if (!range?.end) return thread.path ?? "";
-  const lines =
-    range.start && range.start !== range.end
-      ? `L${range.start}–${range.end}`
-      : `L${range.end}`;
-  return `${thread.path} ${lines}`;
+/** What a thread that isn't on a file is about. */
+const subject = computed(() => {
+  const kind = selectedThread.value?.thread.kind;
+  if (kind === "main") return "Main conversation";
+  if (kind === "review_summary") return "Review";
+  if (kind === "description") return "Description";
+  return "";
 });
+
+const lines = computed(() =>
+  lineSpan(selectedThread.value?.thread.lineRange ?? null),
+);
+
+const menu = [
+  [
+    {
+      label: "Copy path",
+      icon: "i-lucide-copy",
+      onSelect: commands.copyPlainPath,
+    },
+    {
+      label: "Copy link to thread",
+      icon: "i-lucide-link",
+      onSelect: commands.copyThreadLink,
+    },
+  ],
+];
 
 const scroller = ref<HTMLElement | null>(null);
 /**
@@ -224,18 +238,17 @@ const emptyMessage = computed(() => {
         >
           <StateBadge :state="selectedThread.state" class="shrink-0" />
         </AppTooltip>
-        <!-- A file's path is code; the other threads are named in words. -->
-        <p
-          class="flex-1 min-w-0 truncate text-xs select-text"
-          :class="
-            selectedThread.thread.path
-              ? 'font-mono text-muted'
-              : 'font-medium text-toned'
-          "
-          :title="location"
-        >
-          {{ location }}
-        </p>
+        <div class="flex-1 min-w-0 flex">
+          <CodePath
+            v-if="selectedThread.thread.path"
+            :path="selectedThread.thread.path"
+            :lines="lines"
+            @copy="commands.copyPath"
+          />
+          <p v-else class="truncate text-xs font-medium text-toned">
+            {{ subject }}
+          </p>
+        </div>
         <AppTooltip
           v-if="commands.canOpenInEditor.value"
           shortcut="openInEditor"
@@ -258,12 +271,26 @@ const emptyMessage = computed(() => {
             icon="i-lucide-external-link"
             variant="ghost"
             color="neutral"
-            size="sm"
             label="Open thread"
             class="shrink-0"
             @click="commands.openThread"
           />
         </AppTooltip>
+        <UDropdownMenu
+          v-if="selectedThread.thread.path"
+          :items="menu"
+          :content="{ align: 'end' }"
+        >
+          <AppTooltip text="More">
+            <UButton
+              icon="i-lucide-ellipsis"
+              variant="ghost"
+              color="neutral"
+              aria-label="More"
+              class="shrink-0"
+            />
+          </AppTooltip>
+        </UDropdownMenu>
       </div>
 
       <!-- Only the classes change between placements, so the editor isn't rebuilt and keeps its state. -->
@@ -278,14 +305,14 @@ const emptyMessage = computed(() => {
           @wheel.passive="following = false"
           @pointerdown="following = false"
         >
-          <div v-if="selectedThread.thread.diffHunk" class="space-y-1">
-            <p
+          <div v-if="selectedThread.thread.diffHunk" class="space-y-2">
+            <CodeNote
               v-if="selectedThread.thread.isOutdated"
-              class="flex items-center gap-1 text-xs text-warning"
+              icon="i-lucide-history"
+              tone="warning"
             >
-              <UIcon name="i-lucide-history" class="size-3.5" />
               Outdated: the code here has changed since this comment.
-            </p>
+            </CodeNote>
             <DetailDiffHunk
               :hunk="selectedThread.thread.diffHunk"
               :path="selectedThread.thread.path"

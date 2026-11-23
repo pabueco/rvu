@@ -90,9 +90,7 @@ const SAMPLE_PATCH = `diff --git a/src/retry.ts b/src/retry.ts
       <figcaption class="px-0.5 text-xs font-medium text-muted">
         Preview
       </figcaption>
-      <div class="overflow-hidden rounded-md border border-default">
-        <CodeDiff :patch="SAMPLE_PATCH" />
-      </div>
+      <CodeDiff label="Sample diff" :patch="SAMPLE_PATCH" />
     </figure>
     <div class="min-w-0 space-y-5 @3xl:col-start-1 @3xl:row-start-1">
       <SettingsSection label="Diffs">

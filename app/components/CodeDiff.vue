@@ -5,6 +5,8 @@ import { diffOptions, diffStyleFor } from '~/codeDisplay'
 type LoadContents = () => Promise<{ old: string, new: string }>
 
 const props = defineProps<{
+  /** Names the code for screen readers. */
+  label: string
   /** One file's whole git patch, as `filePatch` writes it. */
   patch: string
   /** Loads both versions in full, which showing the hidden lines needs. Without it they stay hidden. */
@@ -92,5 +94,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div ref="host" />
+  <figure class="rounded-md border border-default overflow-hidden" :aria-label="label">
+    <slot />
+    <div ref="host" />
+  </figure>
 </template>

@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { parseDiffHunk, tailHunk } from '@core/domain/diffHunk'
+import { lineSpan } from '@core/domain/codeLocation'
+import { isNewFileHunk, parseDiffHunk, tailHunk } from '@core/domain/diffHunk'
 import { filePatch } from '@core/domain/prFiles'
+import type { ThreadRecord } from '@core/domain/types'
 
 const VISIBLE_LINES = 8
 
@@ -8,37 +10,35 @@ const props = defineProps<{
   hunk: string
   /** The file, so its code is highlighted as its language. */
   path: string | null
-  range: { start: number | null, end: number | null } | null
+  range: ThreadRecord['lineRange']
 }>()
 
 const bodyCount = computed(() => parseDiffHunk(props.hunk).filter(l => l.type !== 'hunk').length)
 const expanded = ref(false)
 watch(() => props.hunk, () => { expanded.value = false })
 
+// A new file has no old side, which a split diff would leave as an empty column.
 const patch = computed(() => filePatch({
   path: props.path ?? 'file',
   previousPath: null,
-  status: 'modified',
+  status: isNewFileHunk(props.hunk) ? 'added' : 'modified',
   patch: expanded.value ? props.hunk : tailHunk(props.hunk, VISIBLE_LINES),
 }))
 
-/** The lines the thread is about. */
-const selected = computed(() => {
-  const end = props.range?.end
-  return end ? { start: props.range?.start ?? end, end } : null
-})
+const selected = computed(() => lineSpan(props.range))
 </script>
 
 <template>
-  <figure class="rounded-md border border-default overflow-hidden" aria-label="Code this thread is about">
+  <CodeDiff label="Code this thread is about" :patch="patch" :selected="selected">
+    <!-- Looks like the diff's own separators, which show hidden lines in the Files tab. -->
     <button
       v-if="bodyCount > VISIBLE_LINES"
       type="button"
-      class="w-full px-2 py-1 text-left text-xs text-muted hover:bg-elevated border-b border-default"
+      class="w-full flex items-center gap-1.5 px-2 py-1 text-left text-xs bg-elevated text-dimmed hover:text-toned"
       @click="expanded = !expanded"
     >
+      <UIcon :name="expanded ? 'i-lucide-fold-vertical' : 'i-lucide-unfold-vertical'" class="size-3.5 shrink-0" />
       {{ expanded ? 'Show fewer lines' : `Show all ${bodyCount} lines` }}
     </button>
-    <CodeDiff :patch="patch" :selected="selected" />
-  </figure>
+  </CodeDiff>
 </template>

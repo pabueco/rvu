@@ -37,6 +37,11 @@ export function parseDiffHunk(hunk: string | null | undefined): DiffLine[] {
   return lines
 }
 
+/** Whether a hunk is from a file the change adds, whose old side is empty. */
+export function isNewFileHunk(hunk: string): boolean {
+  return /^@@ -0,0 /.test(hunk)
+}
+
 /** The lines a thread talks about, which GitHub puts at the end of its hunk. */
 export function lastLines(lines: DiffLine[], count: number): DiffLine[] {
   const body = lines.filter(l => l.type !== 'hunk')

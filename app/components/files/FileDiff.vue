@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { filePatch, isGenerated } from "@core/domain/prFiles";
-import { dirOf, nameOf } from "@core/views/fileTree";
 import { shortcutKeys } from "~/shortcuts";
 
 const files = usePrFiles();
@@ -103,31 +102,18 @@ async function toggleSeen() {
     <template v-else>
       <div class="flex items-center gap-2 px-4 py-1.5 border-b border-default">
         <FilesFileIcon :status="file.status" />
-        <div class="flex-1 min-w-0 flex">
-          <AppTooltip text="Copy path" side="top">
-            <!-- The folder gives way first, so the file's name stays readable. -->
-            <button
-              type="button"
-              class="min-w-0 flex -mx-1.5 px-1.5 py-0.5 rounded-md font-mono text-sm text-muted hover:bg-elevated cursor-pointer"
-              @click="commands.copyPath"
-            >
-              <span v-if="dirOf(file.path)" class="truncate"
-                >{{ dirOf(file.path) }}/</span
-              ><span class="shrink-0 text-highlighted">{{
-                nameOf(file.path)
-              }}</span>
-            </button>
-          </AppTooltip>
+        <div class="flex-1 min-w-0 flex items-center gap-3">
+          <CodePath :path="file.path" @copy="commands.copyPath" />
+          <PrStats
+            :stats="{
+              additions: file.additions,
+              deletions: file.deletions,
+              changedFiles: 1,
+            }"
+            hide-files
+            class="shrink-0 text-xs"
+          />
         </div>
-        <PrStats
-          :stats="{
-            additions: file.additions,
-            deletions: file.deletions,
-            changedFiles: 1,
-          }"
-          hide-files
-          class="shrink-0 text-xs"
-        />
         <AppTooltip
           v-if="seen"
           :text="
@@ -186,30 +172,28 @@ async function toggleSeen() {
         ref="scroller"
         class="flex-1 min-h-0 overflow-y-auto p-4 pb-16 space-y-2"
       >
-        <p
+        <CodeNote
           v-if="seen === 'changed'"
-          class="flex items-center gap-1 text-xs text-warning"
+          icon="i-lucide-history"
+          tone="warning"
         >
-          <UIcon name="i-lucide-history" class="size-3.5 shrink-0" />
           {{ changedNote }}
-        </p>
-        <p
+        </CodeNote>
+        <CodeNote
           v-if="files.source.value === 'remote' && differs"
-          class="flex items-center gap-1 text-xs text-muted"
+          icon="i-lucide-git-compare"
         >
-          <UIcon name="i-lucide-git-compare" class="size-3.5" />
           Your local branch has a different version of this file.
-        </p>
-        <p
+        </CodeNote>
+        <CodeNote
           v-if="files.source.value === 'difference'"
-          class="flex items-center gap-1 text-xs text-muted"
+          icon="i-lucide-git-compare"
         >
-          <UIcon name="i-lucide-git-compare" class="size-3.5 shrink-0" />
           {{ differenceNote }}
-        </p>
-        <p v-if="file.previousPath && file.patch" class="text-xs text-muted">
+        </CodeNote>
+        <CodeNote v-if="file.previousPath && file.patch">
           Renamed from <span class="font-mono">{{ file.previousPath }}</span>
-        </p>
+        </CodeNote>
 
         <div
           v-if="folded"
@@ -229,18 +213,14 @@ async function toggleSeen() {
         >
           {{ noLines }}
         </p>
-        <figure
+        <!-- Each version gets its own diff: the same patch can sit in different files, and lines shown are loaded from one. -->
+        <CodeDiff
           v-else-if="patch"
-          class="rounded-md border border-default overflow-hidden"
-          :aria-label="`Changes in ${file.path}`"
-        >
-          <!-- Each version gets its own diff: the same patch can sit in different files, and lines shown are loaded from one. -->
-          <CodeDiff
-            :key="`${files.source.value}:${file.path}`"
-            :patch="patch"
-            :load-contents="loadContents"
-          />
-        </figure>
+          :key="`${files.source.value}:${file.path}`"
+          :label="`Changes in ${file.path}`"
+          :patch="patch"
+          :load-contents="loadContents"
+        />
       </div>
     </template>
   </section>
