@@ -9,7 +9,7 @@ withDefaults(defineProps<{
   collapsed?: boolean
   /** In the primary color, for the section that's the viewer's turn. */
   highlight?: boolean
-}>(), { collapsed: undefined })
+}>(), { count: undefined, collapsed: undefined })
 defineEmits<{ toggle: [] }>()
 </script>
 

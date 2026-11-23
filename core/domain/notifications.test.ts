@@ -63,7 +63,7 @@ describe('diffInbox', () => {
 })
 
 describe('the viewer\'s approved PR', () => {
-  const approved = (stage: string, { at = 't1', headOid = 'h1', extra = {} as object } = {}) =>
+  const approved = (stage: string, { at = 't1', headOid = 'h1', extra = {} } = {}) =>
     view('M', 'needs_you', 'm1', { thread: { key: 'M', kind: 'main' }, mergeTurn: { stage, at, headOid }, ...extra })
   const mine = { id: 'm2', kind: 'comment', at: 't3', actor: { login: 'me', kind: 'user' }, body: 'merging after lunch' }
   const annas = { id: 'm3', kind: 'comment', at: 't3', actor: { login: 'anna', kind: 'user' }, body: 'one more question?' }

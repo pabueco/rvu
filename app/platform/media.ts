@@ -13,7 +13,7 @@ export interface ViewableImage {
 export function imageToView(target: Element): ViewableImage | null {
   const img = target.closest('img')
   if (!img?.src || img.closest('g-emoji')) return null
-  const link = img.closest('a[href]') as HTMLAnchorElement | null
+  const link = img.closest<HTMLAnchorElement>('a[href]')
   if (link && link.href !== img.src) return null
   return { src: img.src, alt: img.alt }
 }
@@ -46,7 +46,7 @@ export function addVideoPlayers(root: Element) {
       link.hidden = false
     }, { once: true })
     video.src = link.href
-    link.hidden = link.textContent?.trim() === link.href
+    link.hidden = link.textContent.trim() === link.href
     link.after(video)
   }
 }

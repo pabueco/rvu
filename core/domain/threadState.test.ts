@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { MergeStage } from './approval'
 import { DEFAULT_POLICY, deriveState, hasGraphiteComment, isMessage, seenActors, type StateContext } from './threadState'
-import type { Actor, ConvEvent, PullSnapshot, ThreadKind, ThreadRecord, Viewer } from './types'
+import type { Actor, ConvEvent, PullSnapshot, ThreadRecord, Viewer } from './types'
 
 const viewer: Viewer = { login: 'me', teams: [] }
 const me: Actor = { login: 'me', kind: 'user' }
@@ -12,7 +12,7 @@ function thread(extra: Partial<ThreadRecord> = {}): ThreadRecord {
   return {
     key: 'T',
     prKey: 'o/r#1',
-    kind: 'code' as ThreadKind,
+    kind: 'code',
     remoteId: 'T',
     isResolved: false,
     isOutdated: false,
@@ -68,7 +68,7 @@ function snap(events: ConvEvent[], author: Actor | null = anna): PullSnapshot {
 
 const state = (
   events: ConvEvent[],
-  { author = anna as Actor | null, t = thread(), ctx = {} as Partial<StateContext> } = {},
+  { author = anna, t = thread(), ctx = {} }: { author?: Actor | null, t?: ThreadRecord, ctx?: Partial<StateContext> } = {},
 ) => deriveState(snap(events, author), t, { viewer, ...ctx }).state
 
 describe('the spec table', () => {

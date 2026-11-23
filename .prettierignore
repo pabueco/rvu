@@ -1,0 +1,4 @@
+pnpm-lock.yaml
+src-tauri/gen
+# Prose. Prettier pads tables to their widest cell and rewrites code spans.
+*.md

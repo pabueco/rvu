@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { HostError } from '../../core/sync/interfaces'
+import type { HostError } from '../../core/sync/interfaces'
 import { GitHubAdapter } from './adapter'
 import { decodeFileContent, mapActivity, mapActor, mapCheckDetail, mapChecks, mapPull, mapPullFile, mapReactors, mapRestPull, mapSignals, mapViewedFiles, type RawCheckContext, type RawPull, type RawRestPull, type RawThread } from './mapping'
 import type { Transport, TransportRequest, TransportResponse } from './transport'
@@ -767,7 +767,7 @@ describe('GitHubAdapter', () => {
     }))
     const ids = Array.from({ length: 120 }, (_, i) => `R${i}`)
     expect(await adapter.fetchCheckDetails(ids)).toEqual({ R1: { failedStep: 'Typecheck', message: null } })
-    expect(JSON.parse(requests[0]!.body!).variables.ids).toHaveLength(100)
+    expect((JSON.parse(requests[0]!.body!) as { variables: { ids: string[] } }).variables.ids).toHaveLength(100)
   })
 
   it('has no signals for a PR that isn\'t there', async () => {

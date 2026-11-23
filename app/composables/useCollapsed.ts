@@ -4,7 +4,7 @@ const STORAGE_KEY = 'codecomms.collapsed'
 
 function read(): Record<string, boolean> {
   try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}')
+    return JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as Record<string, boolean>
   }
   catch {
     return {}
@@ -29,16 +29,16 @@ function save() {
 export function useCollapsed() {
   return {
     isCollapsed: (key: string, byDefault: boolean) => overrides.value[key] ?? byDefault,
-    toggle(key: string, byDefault: boolean) {
+    toggle: (key: string, byDefault: boolean) => {
       overrides.value[key] = !(overrides.value[key] ?? byDefault)
       save()
     },
     /** All at once, as Expand all and Collapse all do. */
-    setCollapsed(keys: string[], collapsed: boolean) {
+    setCollapsed: (keys: string[], collapsed: boolean) => {
       for (const key of keys) overrides.value[key] = collapsed
       save()
     },
-    expand(key: string) {
+    expand: (key: string) => {
       if (overrides.value[key] === false) return
       overrides.value[key] = false
       save()

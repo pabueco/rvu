@@ -38,7 +38,8 @@ async function check() {
 // Rendered comments are full of links, and following one inside the app would
 // replace the app with a web page. Every link goes to the system browser.
 function onDocumentClick(event: MouseEvent) {
-  const link = (event.target as Element | null)?.closest?.('a[href]')
+  if (!(event.target instanceof Element)) return
+  const link = event.target.closest('a[href]')
   if (!link) return
   event.preventDefault()
   void openExternal((link as HTMLAnchorElement).href)

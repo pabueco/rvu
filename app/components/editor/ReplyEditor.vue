@@ -99,7 +99,7 @@ watch(mode, (current) => {
 
 watch(text, () => {
   clearTimeout(renderTimer)
-  if (mode.value === 'split') renderTimer = setTimeout(render, LIVE_PREVIEW_DELAY_MS)
+  if (mode.value === 'split') renderTimer = setTimeout(() => void render(), LIVE_PREVIEW_DELAY_MS)
   else if (mode.value === 'preview') void render()
 })
 

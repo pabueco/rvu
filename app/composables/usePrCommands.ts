@@ -116,7 +116,10 @@ export function usePrCommands() {
   /** Opens a pending comment where it is: its thread here, or the host for a thread that's only in the review. */
   async function openPendingComment(comment: PendingReviewComment) {
     const view = comment.threadKey ? threads.value.find(t => t.thread.key === comment.threadKey) : undefined
-    if (!view) return open(comment.url)
+    if (!view) {
+      open(comment.url)
+      return
+    }
     if (selection.value.kind === 'folder') await openInPrView(view)
     await openThread(view, comment.id)
   }

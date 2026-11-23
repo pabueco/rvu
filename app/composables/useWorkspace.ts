@@ -349,17 +349,17 @@ async function loadViewer(): Promise<Viewer> {
   })
   if (!cached) return refresh
 
-  refresh.catch((e) => {
+  refresh.catch((e: unknown) => {
     if (e instanceof HostError && e.kind === 'auth') authFailed(e.message)
   })
   return cached
 }
 
-const readyCallbacks: (() => Promise<void>)[] = []
+const readyCallbacks: (() => void | Promise<void>)[] = []
 let ready = false
 
 /** Lets other composables load their state once the services exist, or at once if they do. */
-export function whenReady(callback: () => Promise<void>) {
+export function whenReady(callback: () => void | Promise<void>) {
   if (ready) void callback()
   else readyCallbacks.push(callback)
 }
@@ -678,8 +678,14 @@ const findThread = (threadKey: string | null) => threads.value.find(t => t.threa
 
 /** Shows a selection again, with `view` open in it if that thread is still there. */
 function showPlace(place: Selection, view: ThreadView | null) {
-  if (!view || isPage(place) || (place.kind === 'pr' && view.pr.key !== place.prKey)) return select(place)
-  if (place.kind === 'pr') return void openInPrView(view)
+  if (!view || isPage(place) || (place.kind === 'pr' && view.pr.key !== place.prKey)) {
+    select(place)
+    return
+  }
+  if (place.kind === 'pr') {
+    void openInPrView(view)
+    return
+  }
   selection.value = place
   void openThread(view)
 }

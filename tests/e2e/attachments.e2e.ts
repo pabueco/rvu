@@ -40,7 +40,7 @@ describe('attachments', () => {
   })
 
   it('gives a readable reason when GitHub refuses a file', async () => {
-    const error = await adapter.uploadAttachment(SANDBOX, { name: 'e.pdf', contentType: 'application/pdf', bytes: PNG }).catch(e => e as HostError)
+    const error = await adapter.uploadAttachment(SANDBOX, { name: 'e.pdf', contentType: 'application/pdf', bytes: PNG }).catch((e: unknown) => e)
     expect(error).toBeInstanceOf(HostError)
     expect((error as HostError).kind).toBe('query')
     expect((error as HostError).message).toContain('allowed content types')

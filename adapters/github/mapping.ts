@@ -512,7 +512,7 @@ export function mapPull(raw: RawPull): PullSnapshot {
         replacedCommit: item.beforeCommit?.oid,
       })
     }
-    else if (item.__typename === 'PullRequestCommit') {
+    else {
       events.push({
         id: `${prKey}:commit:${item.commit.oid}`,
         kind: 'push',

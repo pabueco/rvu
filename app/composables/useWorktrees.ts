@@ -44,7 +44,7 @@ async function refreshAll() {
 }
 
 // Not awaited, so the first sync doesn't wait for `git`.
-whenReady(async () => {
+whenReady(() => {
   void refreshAll()
   watch(useWorkspace().checkouts, () => void refreshAll())
   // Commits and checkouts made in a terminal show up when the viewer comes back.

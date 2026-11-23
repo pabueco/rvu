@@ -1,8 +1,22 @@
-import tseslint from 'typescript-eslint'
+import prettier from 'eslint-config-prettier/flat'
+import withNuxt from './.nuxt/eslint.config.mjs'
 
-export default tseslint.config(
-  { ignores: ['.nuxt', '.output', 'node_modules', 'src-tauri/target', 'src-tauri/gen'] },
-  ...tseslint.configs.recommended,
+export default withNuxt(
+  { ignores: ['src-tauri/target', 'src-tauri/gen'] },
+  {
+    files: ['**/*.ts', '**/*.vue'],
+    rules: {
+      // Numbers read fine in a template, and the code builds paths and keys from them everywhere.
+      '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true }],
+      // `() => emit('close')` is clear enough. Braces around every handler add nothing.
+      '@typescript-eslint/no-confusing-void-expression': ['error', { ignoreArrowShorthand: true }],
+    },
+  },
+  {
+    // Fakes implement async interfaces with plain values, and `async` says so.
+    files: ['**/*.test.ts', 'tests/**'],
+    rules: { '@typescript-eslint/require-await': 'off' },
+  },
   {
     // Layer boundaries from docs/ARCHITECTURE.md. Core stays pure, so it can't
     // reach adapters, the UI, Vue, or the Tauri runtime.
@@ -29,4 +43,6 @@ export default tseslint.config(
       }],
     },
   },
+  // Last, so it switches off every rule that would fight Prettier.
+  prettier,
 )

@@ -38,14 +38,12 @@ export function patchThreadStates(
   states: PullThreadStates['threads'],
 ): PullSnapshot | null {
   const byId = new Map(states.map(t => [t.remoteId, t]))
-  let changed = false
   const threads = s.threads.map((thread) => {
     const state = thread.kind === 'code' && thread.remoteId ? byId.get(thread.remoteId) : undefined
     if (!state || (state.isResolved === thread.isResolved && state.isOutdated === thread.isOutdated)) return thread
-    changed = true
     return { ...thread, isResolved: state.isResolved, isOutdated: state.isOutdated }
   })
-  return changed ? { ...s, threads } : null
+  return threads.some((thread, i) => thread !== s.threads[i]) ? { ...s, threads } : null
 }
 
 /** Returns a new snapshot if the signals differ, otherwise null. */

@@ -8,8 +8,8 @@ export interface LineSpan {
 
 /** The lines a thread is about. GitHub leaves out the start for one line, and both for a whole file. */
 export function lineSpan(range: ThreadRecord['lineRange']): LineSpan | null {
-  const end = range?.end
-  return end ? { start: range?.start ?? end, end } : null
+  if (!range?.end) return null
+  return { start: range.start ?? range.end, end: range.end }
 }
 
 /** How the lines are shown: `L17`, or `L17–22`. */

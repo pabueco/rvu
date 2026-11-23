@@ -99,7 +99,7 @@ describe('suggestionBlock', () => {
 
   it('offers nothing where GitHub wouldn\'t apply it', () => {
     expect(suggestionBlock({ ...thread, isOutdated: true })).toBeNull()
-    expect(suggestionBlock({ ...thread, kind: 'main' as never })).toBeNull()
+    expect(suggestionBlock({ ...thread, kind: 'main' })).toBeNull()
     expect(suggestionBlock({ ...thread, diffHunk: null })).toBeNull()
     expect(suggestionBlock({ ...thread, lineRange: null })).toBeNull()
     expect(suggestionBlock({ ...thread, lineRange: { start: 90, end: 91 } })).toBeNull()

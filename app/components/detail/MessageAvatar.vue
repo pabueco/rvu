@@ -19,7 +19,7 @@ const src = computed(() => {
 })
 
 /** The same person always gets the same color. */
-const hue = computed(() => [...login.value].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7))
+const hue = computed(() => Array.from(login.value, c => c.charCodeAt(0)).reduce((h, code) => (h * 31 + code) % 360, 7))
 </script>
 
 <template>

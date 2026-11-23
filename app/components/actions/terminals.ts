@@ -92,7 +92,7 @@ export function terminalFor(runId: string, interactive: boolean, isRunning: () =
 
   const entry = { term, fit }
   entries.set(runId, entry)
-  void runAttach(runId, bytes => term.write(bytes)).catch((e) => {
+  void runAttach(runId, bytes => term.write(bytes)).catch((e: unknown) => {
     term.write(`\r\n[Couldn’t show this run’s output: ${e instanceof Error ? e.message : String(e)}]\r\n`)
   })
   return entry

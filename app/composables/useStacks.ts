@@ -55,7 +55,10 @@ const overview = {
   openHighlighted() {
     const row = overviewRowList.value.find(r => r.key === overviewCursor.value)
     if (!row) return
-    if (row.kind === 'stack') return toggleStack(row.stack)
+    if (row.kind === 'stack') {
+      toggleStack(row.stack)
+      return
+    }
     const selection = usePrSelection()
     if (selection.selecting.value) selection.toggle(row.key)
     else openPr(row.key)
@@ -105,7 +108,7 @@ let initialized = false
 
 function init() {
   initialized = true
-  whenReady(async () => {
+  whenReady(() => {
     const { loadPrs } = useWorkspace()
     // Keyed by the PRs, so a sync that changes their details doesn't load them again.
     watch(

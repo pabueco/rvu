@@ -57,7 +57,7 @@ describe('prApproval and viewerApprovals', () => {
   const rules = { reviewBots: [], requireAllApprovals: true }
   const approve = (login: string, at: string, kind: 'user' | 'bot' = 'user') =>
     ({ id: `${login}${at}`, kind: 'review', actor: { login, kind }, reviewState: 'APPROVED', at }) as ConvEvent
-  const snapshot = ({ number = 1, author = 'me', events = [] as ConvEvent[], isDraft = false, signals = {} as Partial<PrSignals>, base = 'main' } = {}) => ({
+  const snapshot = ({ number = 1, author = 'me', events = [], isDraft = false, signals = {}, base = 'main' }: { number?: number, author?: string, events?: ConvEvent[], isDraft?: boolean, signals?: Partial<PrSignals>, base?: string } = {}) => ({
     pr: {
       key: `o/r#${number}`,
       repo: 'o/r',

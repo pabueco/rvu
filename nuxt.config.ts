@@ -4,7 +4,10 @@ export default defineNuxtConfig({
   compatibilityDate: '2026-10-01',
   ssr: false,
   telemetry: false,
-  modules: ['@nuxt/ui'],
+  modules: ['@nuxt/ui', '@nuxt/eslint'],
+  // A tsconfig turns on the type-aware rules. Prettier owns formatting, so the
+  // stylistic rules stay off.
+  eslint: { config: { typescript: { tsconfigPath: './tsconfig.json' } } },
   css: ['~/assets/css/main.css'],
   // Everything has to work offline: no remote fonts, icons bundled at build time.
   ui: {

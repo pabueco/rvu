@@ -53,22 +53,22 @@ const updatedAgo = computed(() => {
   return ago === "now" ? "updated just now" : `updated ${ago} ago`;
 });
 
-const item = (
+const menuItem = (
   shortcut: ShortcutId,
   label: string,
   icon: string,
-  onSelect: () => void,
-) => ({ label, icon, shortcut, onSelect });
+  onSelect: () => void | Promise<void>,
+) => ({ label, icon, shortcut, onSelect: () => void onSelect() });
 
 const branchMenu = computed(() => [
   [
-    item(
+    menuItem(
       "copyBranch",
       "Copy branch name",
       "i-lucide-git-branch",
       commands.copyBranch,
     ),
-    item(
+    menuItem(
       "copyCheckout",
       "Copy checkout command",
       "i-lucide-terminal",
@@ -130,7 +130,7 @@ const actionsMenu = computed(() => {
     ...(inFolder.value
       ? [
           [
-            item(
+            menuItem(
               "goPrView",
               "Open in PR view",
               "i-lucide-git-pull-request",
@@ -140,7 +140,7 @@ const actionsMenu = computed(() => {
         ]
       : []),
     [
-      item(
+      menuItem(
         "openPr",
         `Open on ${commands.hostName.value}`,
         "i-lucide-external-link",
@@ -148,7 +148,7 @@ const actionsMenu = computed(() => {
       ),
       ...(onGraphite
         ? [
-            item(
+            menuItem(
               "openOnGitHub",
               "Open on GitHub",
               "i-lucide-github",
@@ -158,7 +158,7 @@ const actionsMenu = computed(() => {
         : []),
     ],
     [
-      item(
+      menuItem(
         "copyPrLink",
         "Copy link to PR",
         "i-lucide-link",
@@ -166,7 +166,7 @@ const actionsMenu = computed(() => {
       ),
       ...(onGraphite
         ? [
-            item(
+            menuItem(
               "copyGitHubLink",
               "Copy link to GitHub",
               "i-lucide-github",
@@ -174,26 +174,26 @@ const actionsMenu = computed(() => {
             ),
           ]
         : []),
-      item(
+      menuItem(
         "copyTitle",
         "Copy title",
         "i-lucide-text-cursor",
         commands.copyTitle,
       ),
-      item(
+      menuItem(
         "copyBranch",
         "Copy branch name",
         "i-lucide-git-branch",
         commands.copyBranch,
       ),
-      item(
+      menuItem(
         "copyCheckout",
         "Copy checkout command",
         "i-lucide-terminal",
         commands.copyCheckout,
       ),
     ],
-    [item("refreshPr", "Refresh", "i-lucide-refresh-cw", commands.refresh)],
+    [menuItem("refreshPr", "Refresh", "i-lucide-refresh-cw", commands.refresh)],
   ];
 });
 </script>

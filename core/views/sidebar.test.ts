@@ -281,7 +281,6 @@ describe('buildSidebarRepo', () => {
     const items = group(repo, 'other').items
     const stack = items.find(i => i.kind === 'stack')!
     const lone = items.find(i => i.kind === 'pr')!
-    if (stack.kind !== 'stack' || lone.kind !== 'pr') throw new Error('expected both')
     expect(stack.members.map(m => m.title)).toEqual([
       { type: 'feat', scope: null, description: 'two' },
       { type: 'fix', scope: 'x', description: 'one' },
@@ -389,7 +388,6 @@ describe('stackMembership', () => {
   it('places each PR in its stack, in the sidebar\'s order', () => {
     const repo = build()
     const stack = group(repo, 'other').items.find(i => i.kind === 'stack')!
-    if (stack.kind !== 'stack') throw new Error('expected a stack')
     const membership = stackMembership([repo])
 
     expect(stack.members.map(m => membership.get(m.pr.key)?.position)).toEqual([0, 1, 2])

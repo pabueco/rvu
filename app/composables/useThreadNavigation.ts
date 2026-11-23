@@ -42,7 +42,7 @@ export function useThreadNavigation() {
     visibleThreads,
     focusRequest,
     quoteRequest,
-    step(direction: 1 | -1) {
+    step: (direction: 1 | -1) => {
       open(stepItem({
         items: visibleThreads.value,
         keyOf: threadKeyOf,
@@ -51,9 +51,12 @@ export function useThreadNavigation() {
       }, direction))
     },
     /** In this list if it has one, otherwise from the inbox. */
-    nextNeedingYou() {
+    nextNeedingYou: () => {
       const here = nextNeedingYou(visibleThreads.value, selectedThreadKey.value)
-      if (here) return open(here)
+      if (here) {
+        open(here)
+        return
+      }
       const anywhere = nextNeedingYou(threads.value, selectedThreadKey.value)
       if (!anywhere) return
       // Selecting clears this, and with a filter the open thread can be all that's left to see.
@@ -61,28 +64,31 @@ export function useThreadNavigation() {
       select({ kind: 'folder', id: 'inbox' })
       void nextTick(() => {
         const next = nextNeedingYou(visibleThreads.value, from)
-        if (next) return open(next)
+        if (next) {
+          open(next)
+          return
+        }
         // What's left is behind the inbox's filter, and this key is for reaching everything.
         void setFolderFilter('inbox', 'all')
         void nextTick(() => open(nextNeedingYou(visibleThreads.value, from)))
       })
     },
-    stepDraft(direction: 1 | -1) {
+    stepDraft: (direction: 1 | -1) => {
       const next = stepItem({ items: visibleDraftThreads.value, keyOf: threadKeyOf, currentKey: selectedThreadKey.value, lastIndex: 0 }, direction)
       if (next) stepToThread(next)
     },
-    stepRun(direction: 1 | -1) {
+    stepRun: (direction: 1 | -1) => {
       const next = stepItem({ items: visibleRuns.value, keyOf: run => run.id, currentKey: selectedRunId.value, lastIndex: 0 }, direction)
       if (next) selectedRunId.value = next.id
     },
-    nextUnreadRun() {
+    nextUnreadRun: () => {
       const next = nextMatching(visibleRuns.value, run => run.id, selectedRunId.value, isUnread)
       if (next) selectedRunId.value = next.id
     },
-    requestReplyFocus() {
+    requestReplyFocus: () => {
       focusRequest.value++
     },
-    requestQuote(text: string) {
+    requestQuote: (text: string) => {
       quoteRequest.value = { text }
     },
   }

@@ -36,8 +36,8 @@ describe('status', () => {
     ['exits as unavailable', run({ code: 5 })],
   ])('asks to turn on Apple Intelligence when it %s', async (_, info) => {
     const status = await provider(info).status()
-    expect(status.kind).toBe('unavailable')
-    expect(status).toMatchObject({ reason: expect.stringContaining('Apple Intelligence') })
+    if (status.kind !== 'unavailable') throw new Error(`expected unavailable, got ${status.kind}`)
+    expect(status.reason).toContain('Apple Intelligence')
   })
 
   it('passes on any other failure', async () => {

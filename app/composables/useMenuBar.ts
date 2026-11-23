@@ -67,15 +67,17 @@ async function setup() {
     }
   }
 
-  await listen<MenuBarAction>(MENU_BAR_ACTION, async ({ payload }) => {
+  async function runReportingError(action: MenuBarAction) {
     error.value = null
     try {
-      await run(payload)
+      await run(action)
     }
     catch (e) {
       error.value = e instanceof Error ? e.message : String(e)
     }
-  })
+  }
+
+  await listen<MenuBarAction>(MENU_BAR_ACTION, ({ payload }) => void runReportingError(payload))
   // Before the panel can exist, so its first request can't be missed.
   await listen(MENU_BAR_READY, send)
   await listen(MENU_BAR_OPENED, refreshIfStale)

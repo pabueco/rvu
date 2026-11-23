@@ -201,7 +201,7 @@ async function load(pr: PullRequest) {
   if (state.value?.prKey !== pr.key || state.value.headOid !== pr.headOid) switchTo(pr)
   const [remote, local] = await Promise.all([loadRemote(pr, current), loadLocal(pr, current)])
   if (local) {
-    const result = await difference(pr, local, remote).catch((e): Loaded<FileChange[]> => ({ status: 'failed', error: errorText(e) }))
+    const result = await difference(pr, local, remote).catch((e: unknown): Loaded<FileChange[]> => ({ status: 'failed', error: errorText(e) }))
     const now = state.value?.local
     if (now?.status === 'ready') update(current, { local: { status: 'ready', value: { ...now.value, difference: result } } })
   }
@@ -334,6 +334,8 @@ async function setSeen(file: FileChange, seen: boolean) {
     await host.setFileViewed(pr.nodeId, file.path, seen)
   }
   catch (e) {
+    // The PR can have closed while this was waiting, which narrowing from before the await can't know.
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
     if (state.value?.prKey === pr.key) state.value = { ...state.value, viewed: { ...state.value.viewed, [file.path]: before } }
     throw e
   }

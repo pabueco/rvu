@@ -18,9 +18,9 @@ export interface ViewGroup {
 export interface ViewDefinition {
   id: string
   title: string
-  filter(t: ThreadView): boolean
-  sort(a: ThreadView, b: ThreadView): number
-  group?(threads: ThreadView[]): ViewGroup[]
+  filter: (t: ThreadView) => boolean
+  sort: (a: ThreadView, b: ThreadView) => number
+  group?: (threads: ThreadView[]) => ViewGroup[]
 }
 
 export function runView(view: ViewDefinition, threads: ThreadView[]): ViewGroup[] {
