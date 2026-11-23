@@ -24,24 +24,27 @@ export interface WorktreeGroup {
 
 const inRepo = (prs: PullRequest[], worktree: LocalWorktree) => prs.filter(pr => pr.repo === worktree.repo)
 
-const time = (iso: string | null) => (iso ? Date.parse(iso) : Number.NaN)
+/** As a time, since git writes each commit's date in its committer's time zone. Without a commit, the earliest. */
+const commitTime = (worktree: LocalWorktree) => (worktree.lastCommitAt ? Date.parse(worktree.lastCommitAt) : 0)
 
 /**
  * Nothing in the worktree would be lost by checking out something else: its PR is
- * done, nothing is uncommitted, and nothing was committed since the PR closed. The
+ * done, nothing is uncommitted, and nothing was committed since the PR closed. Older
+ * commits went into it, or were replaced by what went in, as after a rebase. The
  * repo's own checkout is never offered, nor is a detached one, which has no PR's
  * branch to go back to.
  */
 export function isFree({ worktree, pr }: Pick<WorktreeRow, 'worktree' | 'pr'>): boolean {
   if (worktree.isMain || worktree.branch === null || worktree.changes !== 0) return false
   if (pr?.status !== 'closed') return false
-  return worktree.head === pr.headOid || time(worktree.lastCommitAt) <= time(pr.updatedAt)
+  // Until its close time is read, a PR goes by its last change, which is no earlier.
+  const closedAt = Date.parse(pr.closedAt ?? pr.updatedAt)
+  return worktree.head === pr.headOid || commitTime(worktree) <= closedAt
 }
 
 /** The repo's own checkout first, then the most recently committed to. */
 const byPlace = (a: WorktreeRow, b: WorktreeRow) =>
-  Number(b.worktree.isMain) - Number(a.worktree.isMain)
-  || (b.worktree.lastCommitAt ?? '').localeCompare(a.worktree.lastCommitAt ?? '')
+  Number(b.worktree.isMain) - Number(a.worktree.isMain) || commitTime(b.worktree) - commitTime(a.worktree)
 
 /**
  * Every worktree with the PR checked out in it, grouped by whether it's free to reuse.

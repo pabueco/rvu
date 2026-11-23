@@ -41,6 +41,12 @@ describe('isFree', () => {
     expect(isFree({ worktree: earlier, pr: merged })).toBe(true)
   })
 
+  it('goes by when the PR closed, not by a comment on it since', () => {
+    const commented = pr('feat', { status: 'closed', merged: true, closedAt: '2026-11-01T00:00:00Z', updatedAt: '2026-11-30T00:00:00Z' })
+    const sinceClosing = tree('feat', { head: 'b'.repeat(40), lastCommitAt: '2026-11-20T10:00:00+01:00' })
+    expect(isFree({ worktree: sinceClosing, pr: commented })).toBe(false)
+  })
+
   it('never offers the repo’s own checkout, or a detached worktree', () => {
     expect(isFree({ worktree: tree('feat', { isMain: true }), pr: merged })).toBe(false)
     expect(isFree({ worktree: tree('feat', { branch: null }), pr: merged })).toBe(false)
@@ -53,9 +59,17 @@ describe('worktreeGroups', () => {
       tree('old', { lastCommitAt: '2026-09-01T00:00:00Z' }),
       tree('main', { isMain: true, lastCommitAt: '2026-08-01T00:00:00Z' }),
       tree('new', { lastCommitAt: '2026-11-20T00:00:00Z' }),
+      tree('empty', { lastCommitAt: null }),
     ]
     const [inUse] = worktreeGroups(worktrees, [], [])
-    expect(inUse!.rows.map(row => row.key)).toEqual(['/w/main', '/w/new', '/w/old'])
+    expect(inUse!.rows.map(row => row.key)).toEqual(['/w/main', '/w/new', '/w/old', '/w/empty'])
+  })
+
+  it('compares commit times across time zones', () => {
+    // 17:00 UTC, written in California, is later than 09:00 UTC written in Berlin.
+    const worktrees = [tree('berlin', { lastCommitAt: '2026-11-20T10:00:00+01:00' }), tree('sf', { lastCommitAt: '2026-11-20T09:00:00-08:00' })]
+    const [inUse] = worktreeGroups(worktrees, [], [])
+    expect(inUse!.rows.map(row => row.key)).toEqual(['/w/sf', '/w/berlin'])
   })
 
   it('takes the app’s PR before one looked up, and says which it is', () => {
