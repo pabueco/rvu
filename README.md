@@ -110,9 +110,14 @@ Settings (the gear at the bottom left) has:
 ## Test
 
 ```sh
+pnpm check        # everything below, in order. Run it before a commit.
+
+pnpm format:check # Prettier and rustfmt. `pnpm format` fixes it.
+pnpm lint         # ESLint with type information, including the layer boundaries. `pnpm lint:fix` fixes what it can.
+pnpm lint:rust    # clippy, failing on warnings
+pnpm typecheck    # the app, core, adapters and all tests
 pnpm test         # domain, sync and adapter logic. No UI, no network.
-pnpm lint         # includes the layer boundaries
-pnpm typecheck
+pnpm test:rust
 ```
 
 The end-to-end tests talk to real GitHub and only write to a private test repo:

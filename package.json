@@ -18,6 +18,7 @@
     "format": "prettier --write . && cargo fmt --manifest-path src-tauri/Cargo.toml",
     "format:check": "prettier --check . && cargo fmt --manifest-path src-tauri/Cargo.toml --check",
     "typecheck": "nuxt typecheck",
+    "check": "pnpm format:check && pnpm lint && pnpm lint:rust && pnpm typecheck && pnpm test && pnpm test:rust",
     "postinstall": "nuxt prepare",
     "test:e2e": "vitest run --config vitest.e2e.config.ts",
     "sandbox:seed": "node scripts/sandbox-seed.mjs"

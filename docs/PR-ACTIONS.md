@@ -27,9 +27,11 @@ Status: agreed design, Nov 9, 2026. Built on the `pr-actions` branch; SPEC.md an
 
 | Task | Command |
 |---|---|
+| Everything below, before a commit | `pnpm check` |
+| Formatting | `pnpm format:check`, fixed with `pnpm format` |
 | Unit tests (core, adapters) | `pnpm test` |
-| Lint, types | `pnpm lint`, `pnpm typecheck` |
-| Rust tests | `cd src-tauri && cargo test` |
+| Lint, types | `pnpm lint`, `pnpm lint:rust`, `pnpm typecheck` |
+| Rust tests | `pnpm test:rust` |
 | Run the app | `pnpm dev` |
 | Drive a debug build | `pnpm tauri build --debug`, then `scripts/drive.sh start / eval '<js>' / shot f.png / stop` |
 
@@ -53,7 +55,7 @@ Status: agreed design, Nov 9, 2026. Built on the `pr-actions` branch; SPEC.md an
 
 ### 0.4 Working rules
 
-- **Order and commits.** Follow §8 in order. Each step is one commit or a few. Run `pnpm test`, `pnpm lint`, `pnpm typecheck` and `cargo test` before each commit. Don't push.
+- **Order and commits.** Follow §8 in order. Each step is one commit or a few. Run `pnpm check` before each commit. Don't push.
 - **Stopping processes.** When testing runs, stop only processes you started, by their recorded PID. **Never `pkill`, `killall` or kill by name pattern**: that has taken down the user's own apps before.
 - **End-to-end tests** (`pnpm test:e2e`) write to GitHub. Only run them if a step needs it. They are guarded to a sandbox repo.
 - **Docs.** Update `docs/SPEC.md` and `docs/ARCHITECTURE.md` in the last step, in their existing voice: plain, short, and explaining why.
