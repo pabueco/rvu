@@ -45,7 +45,8 @@ watch(() => props.current, (current) => {
           <span class="truncate">{{ folderName(worktree.path) }}</span>
           <UBadge v-if="worktree.isMain" label="main checkout" size="sm" variant="soft" color="neutral" class="shrink-0 font-sans" />
         </span>
-        <span class="block truncate font-mono text-xs text-dimmed" :title="worktree.path">{{ worktree.path }}</span>
+        <!-- Cut at the start, as the end is what tells worktrees apart. -->
+        <span class="block truncate text-left font-mono text-xs text-dimmed [direction:rtl]" :title="worktree.path"><bdi>{{ worktree.path }}</bdi></span>
       </span>
 
       <span class="min-w-0">
