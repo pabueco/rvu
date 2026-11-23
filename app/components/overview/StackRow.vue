@@ -72,26 +72,7 @@ const longWait = computed(() => props.time === 'waiting' && lead.value?.turn !==
       <StacksStrip :stack="stack" @open="$emit('open', $event)" />
     </span>
 
-    <span class="flex items-center gap-2.5 text-xs tabular-nums">
-      <AppTooltip v-if="stack.openThreads" :text="`${stack.openThreads} threads unresolved`">
-        <span class="inline-flex items-center gap-0.5 text-muted">
-          <UIcon name="i-lucide-message-square" class="size-3" aria-hidden="true" />
-          {{ stack.openThreads }}<span class="sr-only"> unresolved</span>
-        </span>
-      </AppTooltip>
-      <AppTooltip v-if="stack.conflicts" :text="`${stack.conflicts} with conflicts`">
-        <span class="inline-flex items-center text-error">
-          <UIcon name="i-lucide-git-merge-conflict" class="size-3" aria-hidden="true" />
-          <span class="sr-only">{{ stack.conflicts }} with conflicts</span>
-        </span>
-      </AppTooltip>
-      <AppTooltip v-if="stack.failing" :text="`${stack.failing} with failing checks`">
-        <span class="inline-flex items-center gap-0.5 text-error">
-          <UIcon name="i-lucide-circle-x" class="size-3" aria-hidden="true" />
-          {{ stack.failing }}<span class="sr-only"> with failing checks</span>
-        </span>
-      </AppTooltip>
-    </span>
+    <StackSignals :signals="stack" />
 
     <!-- One author is named, as on a PR's row. Several are only faces, named on hover. -->
     <AppTooltip :text="authors">

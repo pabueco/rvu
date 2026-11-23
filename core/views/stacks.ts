@@ -4,7 +4,7 @@ import { deriveRole } from '../domain/roles'
 import { leadingTone, memberTurns, turnBuckets, type Turn, type TurnBucket } from '../domain/stackTurn'
 import { detectStacks, stackTitle } from '../domain/stacks'
 import type { Actor, DiffStats, PullSnapshot, Viewer } from '../domain/types'
-import { stackScopes, toSidebarPr, type SidebarInput, type SidebarPr } from './sidebar'
+import { stackScopes, stackSignals, toSidebarPr, type SidebarInput, type SidebarPr, type StackSignals } from './sidebar'
 
 export interface StackPr extends SidebarPr {
   /** Null while its status isn't known. */
@@ -12,7 +12,7 @@ export interface StackPr extends SidebarPr {
 }
 
 /** A whole stack, everyone's PRs together, as the Stack tab and the Overview show it. */
-export interface StackView {
+export interface StackView extends StackSignals {
   key: string
   repo: string
   title: string
@@ -29,12 +29,6 @@ export interface StackView {
   /** The viewer has a part in at least one of its PRs. */
   involved: boolean
   needsYou: number
-  /** PRs with failing checks. */
-  failing: number
-  /** The viewer's PRs with conflicts. */
-  conflicts: number
-  /** Unresolved threads, across its PRs. */
-  openThreads: number
   /** Its PRs' changes added up, or null while none of them is known. */
   stats: DiffStats | null
   updatedAt: string
@@ -84,9 +78,7 @@ export function buildStackViews(input: SidebarInput): StackView[] {
       authors: authorsOf(members, viewer),
       involved: members.some(m => m.role !== 'other'),
       needsYou: members.reduce((n, m) => n + m.needsYou, 0),
-      failing: members.filter(m => m.pr.signals?.checks?.state === 'failure').length,
-      conflicts: members.filter(m => m.conflicts).length,
-      openThreads: members.reduce((n, m) => n + (m.threads ? m.threads.total - m.threads.resolved : 0), 0),
+      ...stackSignals(members),
       stats: totalStats(members),
       updatedAt: members.reduce((latest, m) => (m.pr.updatedAt > latest ? m.pr.updatedAt : latest), ''),
     }

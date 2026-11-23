@@ -1,6 +1,6 @@
 import { deriveRole, ROLE_ORDER, type PrRole } from '../domain/roles'
 import { prProgress, type PrProgress, type ProgressTone } from '../domain/prProgress'
-import { leadingTone, memberTurns } from '../domain/stackTurn'
+import { leadingTone, memberTurns, turnBuckets, type Turn, type TurnBucket } from '../domain/stackTurn'
 import { threadProgress, type ThreadProgress } from '../domain/prStatus'
 import { defaultTitleParser, type ParsedTitle, type TitleParser } from '../domain/prTitle'
 import { detectStacks, stackTitle, type Stack } from '../domain/stacks'
@@ -24,32 +24,53 @@ export interface SidebarPr {
   branchDepth: number
 }
 
-export type SidebarItem =
-  | { kind: 'pr', key: string, item: SidebarPr }
-  | {
-    kind: 'stack'
-    key: string
-    title: string
-    stack: Stack
-    /** The stack's PRs in this item's role. */
-    members: SidebarPr[]
-    /** Every PR in the stack, whatever its role. */
-    allMembers: SidebarPr[]
-    needsYou: number
-    /** The tone that sums up this item's PRs, see `leadingTone`. */
-    tone: ProgressTone | null
-    /** Its PRs' scopes, said once on its header rather than on each PR. Empty past two. */
-    scopes: string[]
-  }
+/** What still needs doing across a stack's PRs, added up. */
+export interface StackSignals {
+  /** PRs with failing checks. */
+  failing: number
+  /** The viewer's PRs with conflicts. */
+  conflicts: number
+  /** Unresolved threads, across its PRs. */
+  openThreads: number
+}
 
-export interface SidebarGroup {
+export interface SidebarStack extends StackSignals {
+  kind: 'stack'
+  key: string
+  title: string
+  stack: Stack
+  /** The stack's PRs in this item's role. */
+  members: SidebarPr[]
+  /** Every PR in the stack, whatever its role. */
+  allMembers: SidebarPr[]
+  needsYou: number
+  /** The tone that sums up this item's PRs, see `leadingTone`. */
+  tone: ProgressTone | null
+  /** Its PRs' scopes, said once on its header rather than on each PR. Empty past two. */
+  scopes: string[]
+  /** The turns of this item's PRs, most relevant first, as a stack's on the Overview. */
+  buckets: TurnBucket[]
+}
+
+export type SidebarItem =
+  | { kind: 'pr', key: string, item: SidebarPr, turn: Turn | null }
+  | SidebarStack
+
+/** What a collapsed section still says, so collapsing it never hides the viewer's move. */
+export interface Rollup {
+  needsYou: number
+  /** Something in it is the viewer's move. */
+  yourMove: boolean
+}
+
+export interface SidebarGroup extends Rollup {
   role: PrRole
   /** PRs in this group, counting each stack member. */
   count: number
   items: SidebarItem[]
 }
 
-export interface SidebarRepo {
+export interface SidebarRepo extends Rollup {
   repo: string
   groups: SidebarGroup[]
   /** Branches `gt` knows about locally that have no open PR. */
@@ -88,8 +109,29 @@ export function stackScopes(members: SidebarPr[]): string[] {
   return scopes.length <= 2 ? scopes : []
 }
 
+export function stackSignals(members: SidebarPr[]): StackSignals {
+  return {
+    failing: members.filter(m => m.pr.signals?.checks?.state === 'failure').length,
+    conflicts: members.filter(m => m.conflicts).length,
+    openThreads: members.reduce((n, m) => n + (m.threads ? m.threads.total - m.threads.resolved : 0), 0),
+  }
+}
+
 const newestNumber = (item: SidebarItem) =>
   item.kind === 'pr' ? item.item.pr.number : Math.max(...item.members.map(m => m.pr.number))
+
+const turnOf = (item: SidebarItem) => (item.kind === 'pr' ? item.turn : item.buckets[0]?.turn ?? null)
+
+/** Drafts are parked, so they go after the rest. Otherwise newest first, so nothing moves around. */
+const sidebarOrder = (a: SidebarItem, b: SidebarItem) =>
+  Number(turnOf(a) === 'draft') - Number(turnOf(b) === 'draft') || newestNumber(b) - newestNumber(a)
+
+function rollup(items: SidebarItem[]): Rollup {
+  return {
+    needsYou: items.reduce((n, item) => n + (item.kind === 'pr' ? item.item.needsYou : item.needsYou), 0),
+    yourMove: items.some(item => turnOf(item) === 'yours'),
+  }
+}
 
 export interface SidebarPrContext {
   viewer: Viewer
@@ -126,6 +168,7 @@ export function buildSidebarRepo({
   snapshots,
   viewer,
   needsYou = () => 0,
+  needsYouSince = () => null,
   localBranches = [],
   titleParser = defaultTitleParser,
   stackName = () => null,
@@ -140,7 +183,14 @@ export function buildSidebarRepo({
   const inStack = new Set<string>()
 
   const sidebarPr = (s: PullSnapshot, place?: { parentKey: string | null, branchDepth: number }) =>
-    toSidebarPr(s, { viewer, role: roles.get(s.pr.key)!, needsYou: needsYou(s.pr.key), titleParser, reviewBots }, place)
+    toSidebarPr(s, {
+      viewer,
+      role: roles.get(s.pr.key)!,
+      needsYou: needsYou(s.pr.key),
+      needsYouSince: needsYouSince(s.pr.key),
+      titleParser,
+      reviewBots,
+    }, place)
 
   for (const stack of stacks) {
     const allMembers: SidebarPr[] = stack.members.map((m) => {
@@ -161,33 +211,36 @@ export function buildSidebarRepo({
         needsYou: members.reduce((n, m) => n + m.needsYou, 0),
         tone: leadingTone(members, turns),
         scopes: stackScopes(members),
+        buckets: turnBuckets(members, turns),
+        ...stackSignals(members),
       })
     }
   }
 
   for (const s of open) {
     if (inStack.has(s.pr.key)) continue
-    const role = roles.get(s.pr.key)!
-    grouped.get(role)!.push({
-      kind: 'pr',
-      key: s.pr.key,
-      item: sidebarPr(s),
-    })
+    const item = sidebarPr(s)
+    grouped.get(item.role)!.push({ kind: 'pr', key: s.pr.key, item, turn: memberTurns([item]).get(s.pr.key) ?? null })
   }
 
   const openHeads = openHeadRefs(open)
 
+  const groups = ROLE_ORDER.map((role): SidebarGroup => {
+    const items = grouped.get(role)!.sort(sidebarOrder)
+    return {
+      role,
+      items,
+      count: items.reduce((n, i) => n + (i.kind === 'pr' ? 1 : i.members.length), 0),
+      ...rollup(items),
+    }
+  })
+
   return {
     repo,
     localBranches: localBranches.filter(branch => !openHeads.has(branch.name)),
-    groups: ROLE_ORDER.map((role) => {
-      const items = grouped.get(role)!.sort((a, b) => newestNumber(b) - newestNumber(a))
-      return {
-        role,
-        items,
-        count: items.reduce((n, i) => n + (i.kind === 'pr' ? 1 : i.members.length), 0),
-      }
-    }),
+    groups,
+    needsYou: groups.reduce((n, g) => n + g.needsYou, 0),
+    yourMove: groups.some(g => g.yourMove),
   }
 }
 

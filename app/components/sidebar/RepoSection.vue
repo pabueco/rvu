@@ -59,9 +59,17 @@ const menu = computed(() => [[{
         <SidebarCollapseHeader
           :collapsed="isCollapsed(repoKey, false)"
           chevron-end
+          quiet-chevron
           @toggle="toggle(repoKey, false)"
         >
-          <span class="truncate flex-1 pe-6 text-sm font-semibold text-highlighted">{{ section.repo }}</span>
+          <span class="truncate flex-1 text-sm font-semibold text-highlighted">{{ section.repo }}</span>
+          <!-- Collapsed, it still says when something in it needs the viewer. -->
+          <template v-if="isCollapsed(repoKey, false)">
+            <SidebarPrGlyph v-if="section.yourMove" tone="action" title="Your move" />
+            <SidebarCountBadge v-if="section.needsYou" :count="section.needsYou" />
+          </template>
+          <!-- Room for the options button. -->
+          <span class="w-5 shrink-0" />
         </SidebarCollapseHeader>
       </h2>
       <UDropdownMenu :items="menu">
@@ -89,6 +97,7 @@ const menu = computed(() => [[{
         <SidebarSectionHeader
           :label="ROLE_LABELS[group.role]"
           :count="group.count"
+          :rollup="group"
           :collapsed="isCollapsed(groupKey(group.role), defaultCollapsed(group.role))"
           @toggle="toggle(groupKey(group.role), defaultCollapsed(group.role))"
         />

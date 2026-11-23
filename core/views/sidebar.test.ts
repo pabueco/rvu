@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { LocalBranch, PullRequest, PullSnapshot, Viewer } from '../domain/types'
-import { buildSidebarRepo, stackMembership } from './sidebar'
+import { buildSidebarRepo, stackMembership, type SidebarItem } from './sidebar'
 
 const viewer: Viewer = { login: 'me', teams: [] }
 
@@ -310,6 +310,63 @@ describe('buildSidebarRepo', () => {
     expect(titleOf()).toBe('Stack #1')
     expect(titleOf(() => null)).toBe('Stack #1')
     expect(titleOf(keys => `${keys.length} PRs`)).toBe('2 PRs')
+  })
+})
+
+describe('buildSidebarRepo: what a row shows', () => {
+  const me = { author: { login: 'me', kind: 'user' as const } }
+  const loaded = (s: PullSnapshot): PullSnapshot => ({ ...s, detailUpdatedAt: 't' })
+  const onlyItem = (items: SidebarItem[]) => {
+    expect(items).toHaveLength(1)
+    return items[0]!
+  }
+
+  it('puts drafts last, and otherwise keeps newest first', () => {
+    const repo = buildSidebarRepo({
+      repo: 'o/r',
+      snapshots: [snap(1, 'a', 'main'), snap(5, 'e', 'main', { isDraft: true }), snap(3, 'c', 'main')],
+      viewer,
+    })
+    expect(group(repo, 'other').items.map(i => i.key)).toEqual(['o/r#3', 'o/r#1', 'o/r#5'])
+  })
+
+  it('says since when a PR has needed the viewer', () => {
+    const repo = buildSidebarRepo({
+      repo: 'o/r',
+      snapshots: [loaded(snap(1, 'a', 'main', me))],
+      viewer,
+      needsYou: () => 1,
+      needsYouSince: () => '2026-01-01',
+    })
+    const item = onlyItem(group(repo, 'mine').items)
+    if (item.kind !== 'pr') throw new Error('expected a PR')
+    expect(item.item.progress?.since).toBe('2026-01-01')
+    expect(item.turn).toBe('yours')
+  })
+
+  it('gives a stack its turns and what needs doing', () => {
+    const conflicting = { ...me, signals: { reviewDecision: null, mergeable: 'conflicting' as const, checks: null } }
+    const repo = buildSidebarRepo({
+      repo: 'o/r',
+      snapshots: [loaded(snap(1, 'a', 'main', conflicting)), loaded(snap(2, 'b', 'a', me))],
+      viewer,
+    })
+    const stack = onlyItem(group(repo, 'mine').items)
+    if (stack.kind !== 'stack') throw new Error('expected a stack')
+    expect(stack.buckets.map(b => [b.turn, b.prKeys.length])).toEqual([['yours', 2]])
+    expect(stack).toMatchObject({ conflicts: 1, failing: 0, openThreads: 0 })
+  })
+
+  it('rolls up what needs the viewer, so a collapsed group or repo still says so', () => {
+    const repo = buildSidebarRepo({
+      repo: 'o/r',
+      snapshots: [loaded(snap(1, 'a', 'main', me)), snap(2, 'b', 'main')],
+      viewer,
+      needsYou: key => (key === 'o/r#1' ? 2 : 0),
+    })
+    expect(group(repo, 'mine')).toMatchObject({ needsYou: 2, yourMove: true })
+    expect(group(repo, 'other')).toMatchObject({ needsYou: 0, yourMove: false })
+    expect(repo).toMatchObject({ needsYou: 2, yourMove: true })
   })
 })
 
