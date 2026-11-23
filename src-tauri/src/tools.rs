@@ -368,6 +368,12 @@ pub fn git_diff(checkout: &str, from: &str, to: &str, paths: &[String]) -> Optio
     git_in(checkout, &args, GIT_DIFF_TIMEOUT)
 }
 
+/// `git worktree list --porcelain -z`: every folder the repo is checked out in,
+/// with the branch each has. Only reads. None if `git` can't say.
+pub fn git_worktrees(checkout: &str) -> Option<String> {
+    git_in(checkout, &["worktree", "list", "--porcelain", "-z"], GIT_TIMEOUT)
+}
+
 /// A file's content at a commit, as stored: `cat-file` applies no textconv or filters.
 /// None when the file isn't there, or `git` can't read it.
 pub fn git_show_file(checkout: &str, commit: &str, path: &str) -> Option<String> {

@@ -149,7 +149,7 @@ async function save() {
             spellcheck="false"
           />
           <template #help>
-            Runs with your shell in the repo’s checkout, with your terminal’s environment.
+            Runs with your shell where the PR is checked out, or else in the repo’s checkout, with your terminal’s environment.
             Aliases aren’t loaded; use <code class="font-mono">zsh -ic '…'</code> if you need them.
           </template>
         </UFormField>

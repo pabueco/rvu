@@ -237,7 +237,7 @@ const emptyMessage = computed(() => {
           {{ location }}
         </p>
         <AppTooltip
-          v-if="commands.editorUrl.value"
+          v-if="commands.canOpenInEditor.value"
           shortcut="openInEditor"
           text="Open in editor"
         >

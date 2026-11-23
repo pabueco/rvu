@@ -175,7 +175,7 @@ Light and dark themes follow the system setting, unless Settings picks one. The 
 - Diff hunk with file path and line range, plus a marker when the thread is outdated.
 - All comments with author, relative time, and rendered markdown.
 - Pushes (new commits, force-pushes) that happened between comments, shown inline in the thread.
-- Actions: reply, resolve or unresolve, mark done locally, open in the browser, open the file in the editor (e.g. a `vscode://` link when a local checkout path is configured).
+- Actions: reply, resolve or unresolve, mark done locally, open in the browser, open the file in the editor (e.g. a `vscode://` link when a local checkout path is configured). The file opens in the worktree that has the PR checked out, the same way an action picks where to run.
 - Resolved threads render greyed out, and open in full when selected.
 
 ### Editor
@@ -220,7 +220,7 @@ Settings can also open the app at login. It then starts in the background, with 
 An action is a shell command the user defines once in Settings, with a name, a mode and the repos it's for. Settings lists them, and an editor adds or changes one. Changes save at once.
 
 - **Running one.** The PR header's Run menu lists the actions for the PR's repo, each with its mode's icon. A repo with no checkout set offers to set one instead. Picking an action that's already running on the PR shows that run rather than starting another; Run again starts another on purpose.
-- **Where it runs.** In the repo's checkout, with the user's shell and their terminal's environment, as their login shell sets it up. Aliases aren't loaded. The app never changes the checkout's branch, so an action that needs the PR's code checks it out itself or uses a worktree.
+- **Where it runs.** In the worktree that has the PR's branch checked out, or a detached one at its head commit, and otherwise in the repo's checkout. It runs with the user's shell and their terminal's environment, as their login shell sets it up. Aliases aren't loaded. The app never changes a checkout's branch, so an action that needs the PR's code and finds itself elsewhere checks it out itself or makes a worktree.
 - **What it knows.** Every run gets the PR as environment variables: `CODECOMMS_PR_NUMBER`, `CODECOMMS_PR_URL`, `CODECOMMS_BRANCH`, `CODECOMMS_BASE_BRANCH`, `CODECOMMS_HEAD_SHA` and `CODECOMMS_REPO`. The command runs exactly as written: nothing is put into it, so a branch name is only ever data. The editor lists the variables with their values for the open PR, and inserts one at the cursor.
 - **Modes.** A background run's terminal is read-only, and it says when it's done. An interactive run opens and focuses a terminal the user types into, and `Esc` goes to the program.
 - **The panel.** The right pane lists the runs of the PR on screen, newest first, with the selected run's terminal below. Each card shows the run's status, its action, how long it has been running or how long ago it ended, and a dot while it's unread. A running card can be cancelled and a finished one dismissed, which hides it from the panel only. Right-clicking offers Run again, Mark as read or unread, Copy command and Dismiss, and Clear finished dismisses all of the PR's finished runs. `Cmd/Ctrl+J` or a button hides the panel, and a button on the right edge brings it back, with a spinner while a run is going and a dot when one is unread. Read runs from before a restart are dismissed, so the panel opens with only what's news.

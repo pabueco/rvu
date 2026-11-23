@@ -11,7 +11,7 @@ import { services } from './useWorkspace'
 
 /** Opening and copying things about the current PR, for its header, menus and shortcuts. */
 export function usePrCommands() {
-  const { currentPr, selectedThread, selection, checkouts, providerOf, openInPrView, threadUrlFor, viewer, snapshots, threads, openThread, refreshCurrentPr } = useWorkspace()
+  const { currentPr, selectedThread, selection, checkouts, prFolder, providerOf, openInPrView, threadUrlFor, viewer, snapshots, threads, openThread, refreshCurrentPr } = useWorkspace()
   const copy = useCopy()
   const toast = useToast()
 
@@ -32,11 +32,14 @@ export function usePrCommands() {
     return thread?.path ? { path: thread.path, line: thread.lineRange?.end ?? null } : null
   })
 
-  const editorUrl = computed(() => {
-    const checkout = checkouts.value[currentPr.value?.repo ?? '']
+  const canOpenInEditor = computed(() => Boolean(editorTarget.value && checkouts.value[currentPr.value?.repo ?? '']))
+
+  async function openInEditor() {
+    const pr = currentPr.value
     const target = editorTarget.value
-    return checkout && target ? vscodeLink(checkout, target.path, target.line) : null
-  })
+    const folder = pr && target ? await prFolder(pr) : null
+    if (folder && target) open(vscodeLink(folder, target.path, target.line))
+  }
 
   /** GitHub anchors a file in a PR's diff by its path's SHA-256. */
   async function openFileOnGitHub() {
@@ -163,7 +166,7 @@ export function usePrCommands() {
     prUrl,
     checkout,
     threadUrl,
-    editorUrl,
+    canOpenInEditor,
     openPr: () => open(prUrl.value),
     openThread: () => open(threadUrl.value),
     openOnGitHub: () => open(currentPr.value?.url),
@@ -179,7 +182,7 @@ export function usePrCommands() {
     startReview,
     openPendingComment,
     discardPendingReview,
-    openInEditor: () => open(editorUrl.value),
+    openInEditor: () => void openInEditor(),
     openFileOnGitHub: () => void openFileOnGitHub(),
     copyPath: () => copy(files.selectedFile.value?.path, 'path'),
     copyBranch: () => copy(currentPr.value?.headRef, 'branch name'),

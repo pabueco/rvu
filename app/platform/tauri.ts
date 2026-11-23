@@ -112,6 +112,11 @@ export function gitShowFile(checkout: string, commit: string, path: string): Pro
   return invoke<string | null>('git_show_file', { checkout, commit, path })
 }
 
+/** `git worktree list --porcelain -z`, or null when `git` can't say. */
+export function gitWorktrees(checkout: string): Promise<string | null> {
+  return invoke<string | null>('git_worktrees', { checkout })
+}
+
 /** Fetches one commit into the checkout's objects, and nothing else. Throws what `git` said. */
 export function gitFetchCommit(checkout: string, remote: string, commit: string): Promise<void> {
   return invoke('git_fetch_commit', { checkout, remote, commit })

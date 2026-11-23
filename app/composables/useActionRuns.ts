@@ -191,7 +191,7 @@ export function useActionRuns() {
     initialized = true
     whenReady(load)
   }
-  const { checkouts, snapshots } = useWorkspace()
+  const { prFolder, snapshots } = useWorkspace()
   const toast = useToast()
 
   /**
@@ -227,8 +227,8 @@ export function useActionRuns() {
       return
     }
     reveal(run)
-    const cwd = checkouts.value[pr.repo]
     try {
+      const cwd = await prFolder(pr)
       if (!cwd) throw new Error(`Set a checkout for ${pr.repo} to run actions.`)
       const { cols, rows } = lastTerminalSize()
       await runStart({
