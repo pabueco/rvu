@@ -20,7 +20,7 @@ const groups = computed(() => {
   <UModal
     v-model:open="open"
     title="Keyboard shortcuts"
-    description="For keys with “then”, press them one after the other. They’re off while you’re typing."
+    description="For keys with “then”, press them one after the other. Single keys are off while you’re typing, and in a terminal every key goes to the program."
     :ui="{ content: 'sm:max-w-3xl' }"
   >
     <template #body>

@@ -286,7 +286,7 @@ A toast says how many PRs changed, or which failed and why. The PRs are read aga
 - **PRs:** by number, part of the title, branch, author or repo. Every word has to match, so `evan popover` narrows to one person's PRs. The viewer's own PRs come first, then other open PRs, then recently closed ones.
 - **Links:** a GitHub or Graphite link, or `owner/name#123`, goes straight to that PR.
 - **People:** a PR author's login lists their PRs.
-- **Commands:** going to a smart folder, reloading, settings and, with a PR open, opening and copying its links, each with its shortcut.
+- **Commands:** going to a smart folder or the Overview, filtering, selecting, the layout, adding a repo, reloading, settings and, with a PR open, its tabs, reviewing it, and opening and copying its links, each with its shortcut. A command that would do nothing where you are, such as reviewing your own PR, isn't offered.
 - **Run on this PR:** with a PR open, its actions, or setting its checkout when there's none.
 - **Nothing found:** one row opens GitHub's PR search in the browser, limited to the added repos, or the PR itself for a link that isn't stored locally.
 
@@ -303,9 +303,11 @@ A toast says how many PRs changed, or which failed and why. The PRs are read aga
 
 - `j` / `k` move between threads, `n` jumps to the next thread that needs you. In the Files tab they move between files, and `n` goes to the next file not seen yet.
 - In the Stack tab, `j` / `k` move to the next or previous PR in the stack, and `n` to the next one that's the user's move.
+- In Drafts they move between drafts, and in Actions between runs, where `n` goes to the next unread run.
+- On the Overview they move a highlighted row, `n` goes to the next one that's the user's move, and `Enter` opens it: a PR opens, a stack opens or closes, and while selecting the PR is picked.
 - On the Stack tab and the Overview, `x` starts or ends selecting PRs to change together.
 - `g c` / `g f` / `g s` show the PR's conversation, its files or its stack, and `v` marks the open file seen, or not.
-- `r` reply, `e` resolve, `d` mark done.
+- `r r` reply, `r c` / `r a` / `r x` review with a comment, an approval or requested changes, `e` resolve, `d` mark done.
 - Sequences for the rest: `g` to go somewhere, `o` to open something, `c` to copy something.
 - `?` shows them all, and the help button explains setup.
 - `Cmd/Ctrl+K` opens the command bar, and `Cmd/Ctrl+J` shows or hides the runs.

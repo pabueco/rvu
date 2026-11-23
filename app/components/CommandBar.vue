@@ -8,10 +8,12 @@ import { PR_STATE_BADGES } from '~/prStateBadges'
 import { APP_COMMANDS, PR_COMMANDS, SHORTCUTS, type ShortcutId } from '~/shortcuts'
 
 const { commandBarOpen: open } = useAppDialogs()
-const { snapshots, viewer, repos, currentPr, select, titleParser, checkouts } = useWorkspace()
+const { snapshots, viewer, repos, currentPr, select, titleParser, checkouts, selection, selectedThread, filterableFolder, currentStack } = useWorkspace()
 const { actions: prActions, start } = useActionRuns()
 const checkoutRepo = ref<string | null>(null)
 const actions = useShortcutActions()
+const commands = usePrCommands()
+const { canSelect } = usePrSelection()
 
 const term = ref('')
 
@@ -45,6 +47,34 @@ const personItem = (person: CommandBarPerson) => ({
   placeholder: `Search ${person.login}’s PRs…`,
   children: person.prs.map(prItem),
 })
+
+/** Commands that would do nothing here aren't offered. */
+function isAvailable(id: ShortcutId): boolean {
+  switch (id) {
+    case 'reviewComment':
+    case 'reviewApprove':
+    case 'reviewRequestChanges':
+      return commands.canReview.value
+    case 'goPrView':
+      return selection.value.kind === 'folder' && selectedThread.value !== null
+    case 'goStack':
+      return currentStack.value !== null
+    case 'openThread':
+      return commands.threadUrl.value !== null
+    case 'openInEditor':
+      return commands.editorUrl.value !== null
+    case 'filterAll':
+    case 'filterMine':
+    case 'filterReviewing':
+      return selection.value.kind === 'overview' || filterableFolder.value !== null
+    case 'toggleSelecting':
+      return canSelect.value
+    default:
+      return true
+  }
+}
+
+const commandItems = (ids: ShortcutId[]) => ids.filter(isAvailable).map(commandItem)
 
 function commandItem(id: ShortcutId) {
   const { label, keys } = SHORTCUTS.find(shortcut => shortcut.id === id)!
@@ -80,9 +110,9 @@ const groups = computed(() => [
   { id: 'yours', label: 'Yours', ignoreFilter: true, items: results.value.involved.map(prItem) },
   { id: 'other', label: 'Other open', ignoreFilter: true, items: results.value.other.map(prItem) },
   { id: 'closed', label: 'Recently closed', ignoreFilter: true, items: results.value.closed.map(prItem) },
-  { id: 'pr-commands', label: 'Current PR', items: currentPr.value ? PR_COMMANDS.map(commandItem) : [] },
+  { id: 'pr-commands', label: 'Current PR', items: currentPr.value ? commandItems(PR_COMMANDS) : [] },
   { id: 'pr-actions', label: 'Run on this PR', items: runItems.value },
-  { id: 'app-commands', label: 'App', items: APP_COMMANDS.map(commandItem) },
+  { id: 'app-commands', label: 'App', items: commandItems(APP_COMMANDS) },
   // Last, so Enter runs a matching command rather than leaving for the browser.
   { id: 'github', label: 'GitHub', ignoreFilter: true, items: fallback.value },
 ])

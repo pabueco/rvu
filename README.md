@@ -51,39 +51,47 @@ Add a repo with **File > Add Repo…** (`Cmd/Ctrl+N`). Only PRs you're involved 
 
 | Key | Action |
 | --- | --- |
-| `j` / `k` | Next or previous thread, file in the Files tab, or PR in the Stack tab |
-| `n` | Next thread that needs you, file you haven't seen, or PR in the stack that's your move |
+| `j` / `k` | Next or previous item in the list: thread, draft, run, file in the Files tab, PR in the Stack tab, or row on the Overview |
+| `n` | Next thread that needs you, file you haven't seen, run you haven't read, or PR in the stack or row on the Overview that's your move |
+| `Enter` | Open the highlighted row on the Overview: a PR opens, a stack opens or closes, and while selecting the PR is picked |
 | `v` | Mark the file seen, or not |
 | `Cmd/Ctrl+←` / `Cmd/Ctrl+→`, or `Cmd/Ctrl+[` / `Cmd/Ctrl+]` | Go back or forward, as in a browser. The mouse's back and forward buttons do the same. `j`, `k` and `n` don't add steps of their own |
-| `g i` / `g w` / `g d` / `g a` | Go to Inbox, Waiting, Drafts or Actions |
+| `g i` / `g w` / `g d` / `g a` / `g o` | Go to Inbox, Waiting, Drafts, Actions or the Overview |
 | `g m` | Go to the PR's main thread |
 | `g p` | Open the thread in PR view |
 | `g c` / `g f` / `g s` | Show the PR's conversation, its changed files, or its stack |
 | `f a` / `f m` / `f r` | Show all threads, runs or Overview items, those on your PRs, or those on PRs you're reviewing |
 | `x` | Select PRs in the Stack tab or on the Overview, to change their status or ask for reviews on all of them at once |
-| `r` | Reply |
+| `r r` | Reply |
+| `r c` / `r a` / `r x` | Review the PR with a comment, an approval, or requested changes |
 | `e` | Resolve or unresolve |
 | `d` | Mark done locally, or undo it |
 | `Cmd/Ctrl+\` | Move the reply section below or next to the thread |
 | `Cmd/Ctrl+Shift+P` | Show or hide the preview next to the editor |
-| `o b` | Open PR in the browser, on the repo's provider |
+| `o p` | Open PR in the browser, on the repo's provider |
 | `o t` | Open thread in the browser |
 | `o g` | Open PR on GitHub |
 | `o e` | Open file in editor |
 | `c b` | Copy branch name |
 | `c c` | Copy checkout command |
-| `c l` | Copy link to PR |
+| `c p` | Copy link to PR |
 | `c g` | Copy link to GitHub |
 | `c t` | Copy title |
+| `Cmd/Ctrl+K` | Open the command bar |
 | `?` | Show keyboard shortcuts |
 | `Cmd/Ctrl+,` | Open settings |
+| `Cmd/Ctrl+B` | Show or hide the sidebar |
 | `Cmd/Ctrl+J` | Show or hide the runs of the PR on screen |
-| `Cmd/Ctrl+R` | Reload: fetch everything now, keeping what you're typing |
+| `Cmd/Ctrl+R` | Refresh the PR on screen, or everything when none is open |
+| `Cmd/Ctrl+Shift+R` | Reload: fetch everything now, keeping what you're typing |
+| `Cmd/Ctrl+N` | Add a repo |
 | `Cmd/Ctrl+=` / `Cmd/Ctrl+-` / `Cmd/Ctrl+0` | Zoom the whole window in or out, or reset it |
 | `Cmd/Ctrl+Shift+=` / `Cmd/Ctrl+Shift+-` | Make thread text and the editor larger or smaller, leaving the rest of the app alone |
 | `Cmd/Ctrl+Enter` | Send, or add to your pending review |
 | `Cmd/Ctrl+Shift+Enter` | The other way: after the next push on your PR, or start a review on someone else's |
 | `Esc` | Leave the editor |
+
+Single keys are off while you're typing. In a terminal, every key goes to the program.
 
 Drag the lines between panes to resize them, and double-click one to reset it. The sizes are remembered.
 
