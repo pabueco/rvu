@@ -31,6 +31,10 @@ describe('worktreeOf', () => {
   it('doesn’t take a fork’s branch for this repo’s branch of the same name', () => {
     expect(worktreeOf(worktrees, pr({ headRef: 'main', headOid: 'c'.repeat(40), isCrossRepository: true }))).toBeNull()
   })
+
+  it('finds a fork’s PR at its head, on whatever branch it was checked out as', () => {
+    expect(worktreeOf(worktrees, pr({ headRef: 'patch-1', isCrossRepository: true }))?.path).toBe('/w/site3')
+  })
 })
 
 describe('prOf', () => {

@@ -25,11 +25,14 @@ type PrPlace = Pick<PullRequest, 'headRef' | 'headOid' | 'isCrossRepository'>
 
 export const folderName = (path: string) => path.replace(/\/+$/, '').split('/').pop() ?? path
 
-/** A fork's branch name says nothing about this repo's branches, so its PR is only found by commit. */
+/**
+ * A fork's branch name says nothing about this repo's branches, so its PR is found by
+ * commit, on whichever branch `gh pr checkout` made for it.
+ */
 const holds = (worktree: Worktree, pr: PrPlace) =>
-  worktree.branch === null
+  worktree.branch === null || pr.isCrossRepository
     ? worktree.head === pr.headOid
-    : !pr.isCrossRepository && worktree.branch === pr.headRef
+    : worktree.branch === pr.headRef
 
 /** Where the PR is checked out: on its branch, or else detached at its head, as `gh pr checkout --detach` leaves it. */
 export function worktreeOf<T extends Worktree>(worktrees: T[], pr: PrPlace): T | null {
