@@ -6,7 +6,8 @@ import {
 import { sendDraft } from '@core/drafts/runner'
 import type { ThreadView } from '@core/domain/threadView'
 import type { ReviewVerdict } from '@core/domain/types'
-import { services, whenReady } from './useWorkspace'
+import { groupByStackAndPr } from '@core/views/threadGroups'
+import { services, useWorkspace, whenReady } from './useWorkspace'
 
 const AUTO_SEND_SETTING = 'autoSendAfterPush'
 const SAVE_DELAY_MS = 400
@@ -19,6 +20,17 @@ const failedPromptSend = ref<{ count: number } | null>(null)
 const dismissing = new Set<string>()
 
 const nowIso = () => new Date().toISOString()
+
+/** What the Drafts folder lists: drafts with text, newest first. */
+const writtenDrafts = computed(() => [...drafts.value.values()]
+  .filter(draft => draft.body.trim())
+  .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)))
+
+/** The same, by stack and PR, while the folder is grouped. */
+const draftTree = computed(() => {
+  const { folderViews, stackOf } = useWorkspace()
+  return folderViews.value.drafts === 'grouped' ? groupByStackAndPr(writtenDrafts.value, draft => draft.prKey, stackOf.value) : null
+})
 
 function apply(draft: Draft | null, threadKey: string) {
   const next = new Map(drafts.value)
@@ -220,6 +232,8 @@ watch(prompts, (list) => {
 export function useDrafts() {
   return {
     drafts,
+    writtenDrafts,
+    draftTree,
     prompts,
     autoSend,
     sendingPrs,

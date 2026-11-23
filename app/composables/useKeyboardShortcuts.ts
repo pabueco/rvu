@@ -41,21 +41,35 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     prTab.value = tab
   }
 
+  /** The list in front of the viewer, which `j`, `k` and `n` move through. */
+  function listOnScreen(): { step: (direction: 1 | -1) => void, next: () => void } {
+    if (stacks.shown.value) return { step: stacks.step, next: stacks.nextYours }
+    if (files.shown.value) return { step: files.step, next: files.selectNextUnseen }
+    if (selection.value.kind === 'overview') return { step: stacks.overview.step, next: stacks.overview.nextYours }
+    if (selection.value.kind === 'folder' && selection.value.id === 'drafts') return { step: navigation.stepDraft, next: navigation.nextNeedingYou }
+    if (selection.value.kind === 'folder' && selection.value.id === 'actions') return { step: navigation.stepRun, next: navigation.nextUnreadRun }
+    return { step: navigation.step, next: navigation.nextNeedingYou }
+  }
+
   const filterBy = (filter: RoleFilter) => {
     if (selection.value.kind === 'overview') void setOverviewFilter(filter)
     else if (filterableFolder.value) void setFolderFilter(filterableFolder.value, filter)
   }
 
   return {
-    nextThread: () => stacks.shown.value ? stacks.step(1) : files.shown.value ? files.step(1) : navigation.step(1),
-    previousThread: () => stacks.shown.value ? stacks.step(-1) : files.shown.value ? files.step(-1) : navigation.step(-1),
-    nextNeedingYou: () => stacks.shown.value ? stacks.nextYours() : files.shown.value ? files.selectNextUnseen() : navigation.nextNeedingYou(),
+    nextThread: () => listOnScreen().step(1),
+    previousThread: () => listOnScreen().step(-1),
+    nextNeedingYou: () => listOnScreen().next(),
     goBack,
     goForward,
     goInbox: () => select({ kind: 'folder', id: 'inbox' }),
     goWaiting: () => select({ kind: 'folder', id: 'waiting' }),
     goDrafts: () => select({ kind: 'folder', id: 'drafts' }),
     goActions: () => select({ kind: 'folder', id: 'actions' }),
+    goOverview: () => select({ kind: 'overview' }),
+    openHighlighted: () => {
+      if (selection.value.kind === 'overview') stacks.overview.openHighlighted()
+    },
     goMainThread: () => {
       const main = threads.value.find(t => t.pr.key === currentPr.value?.key && t.thread.kind === 'main')
       if (main) void openThread(main)

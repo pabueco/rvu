@@ -1,7 +1,8 @@
+import { isUnread } from '@core/actions/run'
 import type { ThreadView } from '@core/domain/threadView'
-import { nextNeedingYou, stepItem, threadKeyOf } from '@core/views/navigation'
+import { nextMatching, nextNeedingYou, stepItem, threadKeyOf } from '@core/views/navigation'
 import { collapseKeys } from '@core/views/collapseKeys'
-import { groupCollapseKey, visibleItems } from '@core/views/threadGroups'
+import { groupCollapseKey, visibleItems, type GroupNode } from '@core/views/threadGroups'
 
 const focusRequest = ref(0)
 /** A new object each time, so quoting the same text twice still counts. */
@@ -11,15 +12,25 @@ let lastIndex = 0
 export function useThreadNavigation() {
   const { currentGroups, currentThreadTree, selectedThreadKey, stepToThread, select, threads, setFolderFilter } = useWorkspace()
   const { isCollapsed } = useCollapsed()
+  const { writtenDrafts, draftTree } = useDrafts()
+  const { folderRunList, folderRunTree, selectedRunId } = useActionRuns()
+
+  const shownOf = <T>(tree: GroupNode<T>[]) => visibleItems(tree, node => isCollapsed(groupCollapseKey(node), false))
 
   /** What's on screen in the middle pane, in order. */
   const visibleThreads = computed<ThreadView[]>(() => {
-    if (currentThreadTree.value) {
-      return visibleItems(currentThreadTree.value, node => isCollapsed(groupCollapseKey(node), false))
-    }
+    if (currentThreadTree.value) return shownOf(currentThreadTree.value)
     return currentGroups.value.flatMap(group =>
       group.label && isCollapsed(collapseKeys.threadSection(group.key), group.collapsedByDefault ?? false) ? [] : group.threads)
   })
+
+  /** The Drafts folder's, as threads, since opening a draft opens its thread. */
+  const visibleDraftThreads = computed<ThreadView[]>(() => {
+    const drafts = draftTree.value ? shownOf(draftTree.value) : writtenDrafts.value
+    return drafts.flatMap(draft => threads.value.find(t => t.thread.key === draft.threadKey) ?? [])
+  })
+
+  const visibleRuns = computed(() => folderRunTree.value ? shownOf(folderRunTree.value) : folderRunList.value)
 
   function open(view: ThreadView | null) {
     if (!view) return
@@ -55,6 +66,18 @@ export function useThreadNavigation() {
         void setFolderFilter('inbox', 'all')
         void nextTick(() => open(nextNeedingYou(visibleThreads.value, from)))
       })
+    },
+    stepDraft(direction: 1 | -1) {
+      const next = stepItem({ items: visibleDraftThreads.value, keyOf: threadKeyOf, currentKey: selectedThreadKey.value, lastIndex: 0 }, direction)
+      if (next) stepToThread(next)
+    },
+    stepRun(direction: 1 | -1) {
+      const next = stepItem({ items: visibleRuns.value, keyOf: run => run.id, currentKey: selectedRunId.value, lastIndex: 0 }, direction)
+      if (next) selectedRunId.value = next.id
+    },
+    nextUnreadRun() {
+      const next = nextMatching(visibleRuns.value, run => run.id, selectedRunId.value, isUnread)
+      if (next) selectedRunId.value = next.id
     },
     requestReplyFocus() {
       focusRequest.value++

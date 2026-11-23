@@ -2,7 +2,7 @@ import type { RegisterableHotkey } from '@tanstack/vue-hotkeys'
 
 export type ShortcutId =
   | 'nextThread' | 'previousThread' | 'nextNeedingYou' | 'goBack' | 'goForward'
-  | 'goInbox' | 'goWaiting' | 'goDrafts' | 'goActions' | 'goMainThread' | 'goPrView' | 'goConversation' | 'goFiles' | 'goStack' | 'toggleSeen' | 'toggleSelecting'
+  | 'goInbox' | 'goWaiting' | 'goDrafts' | 'goActions' | 'goOverview' | 'openHighlighted' | 'goMainThread' | 'goPrView' | 'goConversation' | 'goFiles' | 'goStack' | 'toggleSeen' | 'toggleSelecting'
   | 'filterAll' | 'filterMine' | 'filterReviewing'
   | 'reply' | 'reviewComment' | 'reviewApprove' | 'reviewRequestChanges' | 'resolve' | 'markDone' | 'toggleReplyPlacement' | 'toggleSplitPreview'
   | 'openPr' | 'openThread' | 'openOnGitHub' | 'openInEditor'
@@ -30,9 +30,9 @@ export interface Shortcut {
  * sequence can't have one (`shortcuts.test.ts` holds this).
  */
 export const SHORTCUTS: Shortcut[] = [
-  { id: 'nextThread', keys: 'J', label: 'Next thread, file or PR in the stack', group: 'Navigate' },
-  { id: 'previousThread', keys: 'K', label: 'Previous thread, file or PR in the stack', group: 'Navigate' },
-  { id: 'nextNeedingYou', keys: 'N', label: 'Next thread that needs you, file you haven’t seen, or PR that’s your move', group: 'Navigate' },
+  { id: 'nextThread', keys: 'J', label: 'Next item in the list', group: 'Navigate' },
+  { id: 'previousThread', keys: 'K', label: 'Previous item in the list', group: 'Navigate' },
+  { id: 'nextNeedingYou', keys: 'N', label: 'Next thread that needs you, file you haven’t seen, run you haven’t read, or PR that’s your move', group: 'Navigate' },
   // As in a browser. Cmd+← and Cmd+[ also move the cursor and outdent in the editor.
   { id: 'goBack', keys: 'Mod+ArrowLeft', aliases: ['Mod+['], ignoreInputs: true, label: 'Go back', group: 'Navigate' },
   { id: 'goForward', keys: 'Mod+ArrowRight', aliases: ['Mod+]'], ignoreInputs: true, label: 'Go forward', group: 'Navigate' },
@@ -40,6 +40,8 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'goWaiting', keys: ['G', 'W'], label: 'Go to Waiting', group: 'Navigate' },
   { id: 'goDrafts', keys: ['G', 'D'], label: 'Go to Drafts', group: 'Navigate' },
   { id: 'goActions', keys: ['G', 'A'], label: 'Go to Actions', group: 'Navigate' },
+  { id: 'goOverview', keys: ['G', 'O'], label: 'Go to the Overview', group: 'Navigate' },
+  { id: 'openHighlighted', keys: 'Enter', label: 'Open the highlighted row on the Overview', group: 'Navigate' },
   { id: 'goMainThread', keys: ['G', 'M'], label: 'Go to the PR’s main thread', group: 'Navigate' },
   { id: 'goPrView', keys: ['G', 'P'], label: 'Open the thread in PR view', group: 'Navigate' },
   { id: 'goConversation', keys: ['G', 'C'], label: 'Show the PR’s conversation', group: 'Navigate' },

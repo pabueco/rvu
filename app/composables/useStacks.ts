@@ -1,6 +1,8 @@
+import type { Turn } from '@core/domain/stackTurn'
+import { collapseKeys } from '@core/views/collapseKeys'
 import { nextMatching, stepItem } from '@core/views/navigation'
-import type { OverviewItem } from '@core/views/overview'
-import type { StackPr } from '@core/views/stacks'
+import { filterOverview, groupByTurn, overviewRows, type OverviewItem, type OverviewRow } from '@core/views/overview'
+import type { StackPr, StackView } from '@core/views/stacks'
 import { useWorkspace, whenReady } from './useWorkspace'
 
 const shown = computed(() => {
@@ -13,6 +15,52 @@ const overviewItems = computed<OverviewItem[]>(() => {
   const { overviewItems: byRepo, overviewRepo } = useWorkspace()
   return overviewRepo.value ? byRepo.value.get(overviewRepo.value) ?? [] : [...byRepo.value.values()].flat()
 })
+
+/** The Overview's items by whose move it is, as its filter and sort have them. */
+const overviewGroups = computed(() => {
+  const { overviewFilter, overviewSort } = useWorkspace()
+  return groupByTurn(filterOverview(overviewItems.value, overviewFilter.value), overviewSort.value)
+})
+
+const stackCollapseKey = (stack: StackView) => collapseKeys.overviewStack(stack.key)
+/** Stacks start collapsed, and so does the Draft group, which is the viewer's least urgent. */
+const isStackOpen = (stack: StackView) => !useCollapsed().isCollapsed(stackCollapseKey(stack), true)
+const groupCollapsedByDefault = (turn: Turn) => turn === 'draft'
+const isGroupCollapsed = (turn: Turn) => useCollapsed().isCollapsed(collapseKeys.overviewGroup(turn), groupCollapsedByDefault(turn))
+const toggleStack = (stack: StackView) => useCollapsed().toggle(stackCollapseKey(stack), true)
+const toggleGroup = (turn: Turn) => useCollapsed().toggle(collapseKeys.overviewGroup(turn), groupCollapsedByDefault(turn))
+const setStacksOpen = (stacks: StackView[], open: boolean) => useCollapsed().setCollapsed(stacks.map(stackCollapseKey), !open)
+
+const overviewRowList = computed(() => overviewRows(overviewGroups.value, isGroupCollapsed, isStackOpen))
+
+/** The Overview's highlighted row, which the keys move and open. Clicking a row moves it too. */
+const overviewCursor = ref<string | null>(null)
+let overviewLastIndex = 0
+
+function highlight(row: OverviewRow | null) {
+  if (!row) return
+  overviewLastIndex = overviewRowList.value.findIndex(r => r.key === row.key)
+  overviewCursor.value = row.key
+}
+
+const overview = {
+  step: (direction: 1 | -1) => highlight(stepItem({
+    items: overviewRowList.value,
+    keyOf: row => row.key,
+    currentKey: overviewCursor.value,
+    lastIndex: overviewLastIndex,
+  }, direction)),
+  nextYours: () => highlight(nextMatching(overviewRowList.value, row => row.key, overviewCursor.value, row => row.turn === 'yours')),
+  /** A PR opens, or while picking PRs is picked. A stack opens or closes. */
+  openHighlighted() {
+    const row = overviewRowList.value.find(r => r.key === overviewCursor.value)
+    if (!row) return
+    if (row.kind === 'stack') return toggleStack(row.stack)
+    const selection = usePrSelection()
+    if (selection.selecting.value) selection.toggle(row.key)
+    else openPr(row.key)
+  },
+}
 
 /** The PRs on screen, which are loaded together. */
 const visiblePrs = computed<StackPr[]>(() => {
@@ -75,5 +123,9 @@ function init() {
 /** The Stack tab and the Overview: what's shown, moving through it, and loading all of it. */
 export function useStacks() {
   if (!initialized) init()
-  return { shown, overviewItems, visiblePrs, openPr, step, nextYours }
+  return {
+    shown, overviewItems, visiblePrs, openPr, step, nextYours,
+    overviewGroups, overviewRows: overviewRowList, overviewCursor, overview,
+    isStackOpen, isGroupCollapsed, toggleStack, toggleGroup, setStacksOpen,
+  }
 }

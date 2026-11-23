@@ -4,11 +4,11 @@ import { FOLDERS } from '@core/views/folders'
 import { groupByTurn } from '@core/views/overview'
 
 const { sidebar, repos, selection, select, folderCounts, setSidebarHidden, overviewItems } = useWorkspace()
-const { drafts } = useDrafts()
+const { writtenDrafts } = useDrafts()
 const { runs, unread } = useActionRuns()
 const counts = computed(() => ({
   ...folderCounts.value,
-  drafts: [...drafts.value.values()].filter(d => d.body.trim()).length,
+  drafts: writtenDrafts.value.length,
   actions: runs.value.filter(isRunning).length,
 }))
 
@@ -35,14 +35,16 @@ const yourMoves = computed(() =>
           <span v-if="counts[folder.id]" class="text-xs text-muted tabular-nums">{{ counts[folder.id] }}</span>
         </SidebarNavRow>
       </AppTooltip>
-      <SidebarNavRow
-        icon="i-lucide-layout-dashboard"
-        label="Overview"
-        :current="selection.kind === 'overview'"
-        @select="select({ kind: 'overview' })"
-      >
-        <SidebarCountBadge v-if="yourMoves" :count="yourMoves" />
-      </SidebarNavRow>
+      <AppTooltip shortcut="goOverview" side="right">
+        <SidebarNavRow
+          icon="i-lucide-layout-dashboard"
+          label="Overview"
+          :current="selection.kind === 'overview'"
+          @select="select({ kind: 'overview' })"
+        >
+          <SidebarCountBadge v-if="yourMoves" :count="yourMoves" />
+        </SidebarNavRow>
+      </AppTooltip>
     </div>
 
     <div class="flex-1 min-h-0 overflow-y-auto px-2 pb-2">

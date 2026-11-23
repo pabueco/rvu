@@ -1,11 +1,9 @@
 <script setup lang="ts">
-import { TURN_LABELS, type Turn } from "@core/domain/stackTurn";
-import { collapseKeys } from "@core/views/collapseKeys";
+import { TURN_LABELS } from "@core/domain/stackTurn";
 import {
   OVERVIEW_SORTS,
   overviewRoleCounts,
-  filterOverview,
-  groupByTurn,
+  stackRowKey,
   type OverviewSort,
 } from "@core/views/overview";
 import type { StackView } from "@core/views/stacks";
@@ -23,9 +21,19 @@ const {
   overviewSort,
   setOverviewSort,
 } = useWorkspace();
-const { overviewItems, openPr } = useStacks();
+const {
+  overviewItems,
+  overviewGroups: groups,
+  overviewRows,
+  overviewCursor,
+  openPr,
+  isStackOpen,
+  isGroupCollapsed,
+  toggleStack,
+  toggleGroup,
+  setStacksOpen,
+} = useStacks();
 const { selecting, selectedKeys, toggle: toggleSelected } = usePrSelection();
-const { isCollapsed, toggle, setCollapsed } = useCollapsed();
 
 /** Reka's select can't hold null, and no repo is called this, as repos are `owner/name`. */
 const ALL_REPOS = "all";
@@ -37,12 +45,6 @@ const pickRepo = (value: string) =>
   void setOverviewRepo(value === ALL_REPOS ? null : value);
 
 const roleCounts = computed(() => overviewRoleCounts(overviewItems.value));
-const groups = computed(() =>
-  groupByTurn(
-    filterOverview(overviewItems.value, overviewFilter.value),
-    overviewSort.value,
-  ),
-);
 /** Sorted by waiting, the rows say how long each has waited, so the order can be read off them. */
 const time = computed(() =>
   overviewSort.value === "waiting" ? "waiting" : "updated",
@@ -60,37 +62,35 @@ const emptyMessage = computed(() => {
   }
 });
 
-const stackKey = (stack: StackView) => collapseKeys.overviewStack(stack.key);
-const isOpen = (stack: StackView) => !isCollapsed(stackKey(stack), true);
-
-const groupCollapsedByDefault = (turn: Turn) => turn === "draft";
-const groupCollapsed = (turn: Turn) =>
-  isCollapsed(collapseKeys.overviewGroup(turn), groupCollapsedByDefault(turn));
-
 const stacks = computed(() =>
   groups.value.flatMap((g) =>
     g.items.flatMap((item) => (item.kind === "stack" ? [item.stack] : [])),
   ),
 );
 const allOpen = computed(
-  () => stacks.value.length > 0 && stacks.value.every(isOpen),
+  () => stacks.value.length > 0 && stacks.value.every(isStackOpen),
 );
-const toggleAll = () => setCollapsed(stacks.value.map(stackKey), allOpen.value);
+const toggleAll = () => setStacksOpen(stacks.value, !allOpen.value);
 
 /** The PR rows on the page, which selecting all picks: none in a collapsed group or stack. */
 const shownPrs = computed(() =>
-  groups.value
-    .filter((g) => !groupCollapsed(g.turn))
-    .flatMap((g) =>
-      g.items.flatMap((item) => {
-        if (item.kind === "pr") return [item.pr];
-        return isOpen(item.stack) ? item.stack.members : [];
-      }),
-    ),
+  overviewRows.value.flatMap((row) => (row.kind === "pr" ? [row.pr] : [])),
 );
 const shownKeys = computed(() => shownPrs.value.map((m) => m.pr.key));
-const toggleRow = (prKey: string, range: boolean) =>
+
+// A row clicked is also the highlighted one, so coming back lands on it.
+const open = (prKey: string) => {
+  overviewCursor.value = prKey;
+  openPr(prKey);
+};
+const toggleRow = (prKey: string, range: boolean) => {
+  overviewCursor.value = prKey;
   toggleSelected(prKey, range ? shownKeys.value : undefined);
+};
+const toggleStackRow = (stack: StackView) => {
+  overviewCursor.value = stackRowKey(stack);
+  toggleStack(stack);
+};
 </script>
 
 <template>
@@ -187,17 +187,12 @@ const toggleRow = (prKey: string, range: boolean) =>
         <ThreadsSectionHeader
           :label="TURN_LABELS[group.turn]"
           :count="group.items.length"
-          :collapsed="groupCollapsed(group.turn)"
+          :collapsed="isGroupCollapsed(group.turn)"
           :highlight="group.turn === 'yours'"
-          @toggle="
-            toggle(
-              collapseKeys.overviewGroup(group.turn),
-              groupCollapsedByDefault(group.turn),
-            )
-          "
+          @toggle="toggleGroup(group.turn)"
         />
         <!-- Items are always this far apart, so opening a stack only adds rows below it. -->
-        <div v-if="!groupCollapsed(group.turn)" class="space-y-1">
+        <div v-if="!isGroupCollapsed(group.turn)" class="space-y-1">
           <template v-for="item in group.items" :key="item.key">
             <!-- An open stack and its PRs share a frame, so it's clear where the stack ends.
                  An outline takes no room and draws over the rows, so their columns and hover
@@ -206,24 +201,26 @@ const toggleRow = (prKey: string, range: boolean) =>
               v-if="item.kind === 'stack'"
               :class="{
                 'overflow-hidden rounded-lg pb-2 outline outline-(--ui-border) -outline-offset-1':
-                  isOpen(item.stack),
+                  isStackOpen(item.stack),
               }"
             >
               <OverviewStackRow
                 :stack="item.stack"
-                :open="isOpen(item.stack)"
+                :open="isStackOpen(item.stack)"
+                :current="overviewCursor === stackRowKey(item.stack)"
                 :show-repo="!overviewRepo"
                 :time="time"
-                @toggle="toggle(stackKey(item.stack), true)"
-                @open="openPr"
+                @toggle="toggleStackRow(item.stack)"
+                @open="open"
               />
               <StacksPrList
-                v-if="isOpen(item.stack)"
+                v-if="isStackOpen(item.stack)"
                 :members="item.stack.members"
+                :current-pr-key="overviewCursor"
                 :time="time"
                 :selecting="selecting"
                 :selected-keys="selectedKeys"
-                @open="openPr"
+                @open="open"
                 @toggle="toggleRow"
               />
             </div>
@@ -233,8 +230,9 @@ const toggleRow = (prKey: string, range: boolean) =>
               :show-repo="!overviewRepo"
               :time="time"
               :selecting="selecting"
+              :current="overviewCursor === item.key"
               :selected="selectedKeys.has(item.pr.pr.key)"
-              @open="openPr(item.key)"
+              @open="open(item.key)"
               @toggle="toggleRow(item.pr.pr.key, $event)"
             />
           </template>

@@ -5,7 +5,8 @@ import {
 } from '@core/actions/run'
 import type { PullRequest } from '@core/domain/types'
 import { matchesRole } from '@core/views/roleFilter'
-import { panelRuns, prNumberOf } from '@core/views/runList'
+import { folderRuns, panelRuns, prNumberOf } from '@core/views/runList'
+import { groupByStackAndPr } from '@core/views/threadGroups'
 import { unreadMarks } from '@core/views/unread'
 import { disposeTerminal, lastTerminalSize } from '~/components/actions/terminals'
 import { onRunEnded, runCancel, runsList, runsPrune, runStart, type RunEnded } from '~/platform/runs'
@@ -59,6 +60,18 @@ const currentPrRuns = computed(() => {
 const inActionsFolder = computed(() => {
   const selection = useWorkspace().selection.value
   return selection.kind === 'folder' && selection.id === 'actions'
+})
+
+/** What the Actions folder lists, as its filter has it. */
+const folderRunList = computed(() => {
+  const { folderFilters, roleOf } = useWorkspace()
+  return folderRuns(runs.value, folderFilters.value.actions, roleOf.value)
+})
+
+/** The same, by stack and PR, while the folder is grouped. */
+const folderRunTree = computed(() => {
+  const { folderViews, stackOf } = useWorkspace()
+  return folderViews.value.actions === 'grouped' ? groupByStackAndPr(folderRunList.value, run => run.prKey, stackOf.value) : null
 })
 
 const panelVisible = computed(() => currentPrRuns.value.length > 0 && !panelCollapsed.value && !inActionsFolder.value)
@@ -275,6 +288,8 @@ export function useActionRuns() {
     setActions,
     runs,
     currentPrRuns,
+    folderRunList,
+    folderRunTree,
     selectedRunId,
     panelCollapsed,
     setPanelCollapsed,

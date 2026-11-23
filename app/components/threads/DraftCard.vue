@@ -9,9 +9,15 @@ const props = defineProps<{
 }>()
 
 const { send, discard } = useDrafts()
-const { snapshots, threads, openThread, titleParser } = useWorkspace()
+const { snapshots, threads, openThread, titleParser, selectedThreadKey } = useWorkspace()
 
 const view = computed(() => threads.value.find(t => t.thread.key === props.draft.threadKey) ?? null)
+const selected = computed(() => selectedThreadKey.value === props.draft.threadKey)
+
+const root = ref<HTMLElement>()
+watch(selected, (isSelected) => {
+  if (isSelected) root.value?.scrollIntoView({ block: 'nearest' })
+})
 const pr = computed(() => snapshots.value.get(props.draft.prKey)?.pr ?? null)
 const parsedTitle = computed(() => pr.value ? titleParser.value(pr.value.title) : null)
 
@@ -31,8 +37,8 @@ const stateLabel = computed(() => props.draft.status === 'held' ? null : state.v
 </script>
 
 <template>
-  <div class="rounded-md px-2.5 py-2 hover:bg-elevated space-y-1">
-    <button type="button" class="block w-full text-left" @click="view && openThread(view)">
+  <div ref="root" class="rounded-md px-2.5 py-2 space-y-1" :class="selected ? 'list-item-selected' : 'hover:bg-elevated'">
+    <button type="button" class="block w-full text-left" :aria-current="selected ? 'true' : undefined" @click="view && openThread(view)">
       <template v-if="withTitle">
         <ThreadsPrTitleRow
           v-if="pr"

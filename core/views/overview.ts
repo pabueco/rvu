@@ -89,3 +89,25 @@ export function groupByTurn(items: OverviewItem[], sort: OverviewSort): TurnGrou
     .map(turn => ({ turn, items: sorted.filter(item => turnOf(item) === turn) }))
     .filter(group => group.items.length)
 }
+
+/** A row on the Overview: a stack's own row, or a PR's, in a stack or not. */
+export type OverviewRow =
+  | { kind: 'stack', key: string, stack: StackView, turn: Turn }
+  | { kind: 'pr', key: string, pr: StackPr, turn: Turn | null }
+
+/** A stack is keyed by its bottom PR, so its own row needs a key of its own. */
+export const stackRowKey = (stack: StackView) => `stack:${stack.key}`
+
+/** The rows on screen, in order: none in a collapsed group, and a stack's PRs only while it's open. */
+export function overviewRows(
+  groups: TurnGroup[],
+  isGroupCollapsed: (turn: Turn) => boolean,
+  isStackOpen: (stack: StackView) => boolean,
+): OverviewRow[] {
+  const prRow = (pr: StackPr): OverviewRow => ({ kind: 'pr', key: pr.pr.key, pr, turn: pr.turn })
+  return groups.filter(group => !isGroupCollapsed(group.turn)).flatMap(group => group.items.flatMap((item) => {
+    if (item.kind === 'pr') return [prRow(item.pr)]
+    const stackRow: OverviewRow = { kind: 'stack', key: stackRowKey(item.stack), stack: item.stack, turn: group.turn }
+    return [stackRow, ...isStackOpen(item.stack) ? item.stack.members.map(prRow) : []]
+  }))
+}

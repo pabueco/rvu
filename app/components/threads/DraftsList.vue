@@ -1,14 +1,6 @@
 <script setup lang="ts">
-import { groupByStackAndPr } from '@core/views/threadGroups'
-
-const { drafts } = useDrafts()
-const { folderViews, stackOf, prHeaderOf, repos } = useWorkspace()
-
-const written = computed(() => [...drafts.value.values()]
-  .filter(draft => draft.body.trim())
-  .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)))
-
-const nodes = computed(() => groupByStackAndPr(written.value, draft => draft.prKey, stackOf.value))
+const { writtenDrafts: written, draftTree: nodes } = useDrafts()
+const { prHeaderOf, repos } = useWorkspace()
 </script>
 
 <template>
@@ -19,7 +11,7 @@ const nodes = computed(() => groupByStackAndPr(written.value, draft => draft.prK
         {{ repos.length ? 'No drafts.' : 'Add a repo to see its threads.' }}
       </p>
       <ThreadsGroupTree
-        v-else-if="folderViews.drafts === 'grouped'"
+        v-else-if="nodes"
         :nodes="nodes"
         :item-key="draft => draft.threadKey"
         :header-of="prHeaderOf"

@@ -61,13 +61,20 @@ const longWait = computed(() => props.time === 'waiting' && props.item.turn !== 
 
 const click = (event: MouseEvent) => (props.selecting ? emit('toggle', event.shiftKey) : emit('open'))
 const background = computed(() => {
-  if (props.selecting && props.selected) return 'bg-primary/10 hover:bg-primary/15'
+  if (props.selecting && props.selected) return props.current ? 'bg-primary/20' : 'bg-primary/10 hover:bg-primary/15'
   return props.current ? 'list-item-selected' : 'hover:bg-elevated/50'
+})
+
+// The keys move which row is current, and it shouldn't move out of sight.
+const root = ref<HTMLElement>()
+watch(() => props.current, (current) => {
+  if (current) root.value?.scrollIntoView({ block: 'nearest' })
 })
 </script>
 
 <template>
   <div
+    ref="root"
     :class="[
       ROW_COLUMNS,
       'h-13 cursor-default rounded-md text-sm transition-opacity',

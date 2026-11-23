@@ -11,6 +11,8 @@ import { ROW_COLUMNS, WIDE_ONLY } from '~/rowColumns'
 const props = defineProps<{
   stack: StackView
   open: boolean
+  /** The Overview's highlighted row. */
+  current?: boolean
   /** When stacks of several repos are listed together. */
   showRepo?: boolean
   /** Whether its time says when it last changed, or how long it has waited where it stands. */
@@ -33,12 +35,23 @@ const since = computed(() => (props.time === 'waiting' ? stackWaitingSince(props
 const ago = computed(() => (since.value ? shortAgo(since.value, now.value) : ''))
 /** A draft waits on nobody but its author. */
 const longWait = computed(() => props.time === 'waiting' && lead.value?.turn !== 'draft' && Boolean(since.value) && isLongWait(since.value, now.value))
+
+const background = computed(() => {
+  if (props.current) return 'list-item-selected'
+  return props.open ? 'bg-elevated/50 hover:bg-elevated/70' : 'hover:bg-elevated/50'
+})
+
+const root = ref<HTMLElement>()
+watch(() => props.current, (current) => {
+  if (current) root.value?.scrollIntoView({ block: 'nearest' })
+})
 </script>
 
 <template>
   <!-- Open, it heads its PRs: tinted, and square, as its frame rounds the corners. -->
   <div
-    :class="[ROW_COLUMNS, 'h-13 cursor-default text-sm', open ? 'bg-elevated/50 hover:bg-elevated/70' : 'rounded-md hover:bg-elevated/50']"
+    ref="root"
+    :class="[ROW_COLUMNS, 'h-13 cursor-default text-sm', background, { 'rounded-md': !open }]"
     @click="$emit('toggle')"
   >
     <button

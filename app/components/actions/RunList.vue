@@ -1,19 +1,14 @@
 <script setup lang="ts">
 import { folderEmptyMessage } from '@core/views/folders'
-import { folderRuns, runRoleCounts } from '@core/views/runList'
-import { groupByStackAndPr } from '@core/views/threadGroups'
+import { runRoleCounts } from '@core/views/runList'
 
 // The Actions folder's middle pane: every run in the history.
-const { runs, selectedRunId } = useActionRuns()
-const { folderViews, folderFilters, roleOf, stackOf, prHeaderOf } = useWorkspace()
+const { runs, folderRunList: listed, folderRunTree: nodes, selectedRunId } = useActionRuns()
+const { folderFilters, roleOf, prHeaderOf } = useWorkspace()
 
 const now = useNow()
 
-const listed = computed(() => folderRuns(runs.value, folderFilters.value.actions, roleOf.value))
 const counts = computed(() => runRoleCounts(runs.value, roleOf.value))
-const nodes = computed(() => folderViews.value.actions === 'grouped'
-  ? groupByStackAndPr(listed.value, run => run.prKey, stackOf.value)
-  : null)
 </script>
 
 <template>

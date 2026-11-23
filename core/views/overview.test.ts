@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PullRequest, PullSnapshot, Viewer } from '../domain/types'
-import { buildOverviewItems, overviewRoleCounts, filterOverview, groupByTurn, isLongWait, type OverviewItem } from './overview'
+import { buildOverviewItems, overviewRoleCounts, filterOverview, groupByTurn, isLongWait, overviewRows, type OverviewItem, type TurnGroup } from './overview'
 import { buildStackViews, type StackPr, type StackView } from './stacks'
 
 const viewer: Viewer = { login: 'me', teams: [] }
@@ -117,6 +117,27 @@ describe('groupByTurn', () => {
 
   it('waits with what isn\'t loaded yet', () => {
     expect(groupByTurn([stack('a', null), pr('b', null)], 'activity').map(g => [g.turn, g.items.length])).toEqual([['waiting', 2]])
+  })
+})
+
+describe('overviewRows', () => {
+  const member = (number: number, turn: 'yours' | 'merge' | null) => ({ pr: { key: `o/r#${number}` }, turn }) as unknown as StackPr
+  const stack: OverviewItem = { kind: 'stack', key: 'o/r#1', stack: { key: 'o/r#1', members: [member(1, 'merge'), member(2, 'yours')] } as unknown as StackView }
+  const lone: OverviewItem = { kind: 'pr', key: 'o/r#3', pr: member(3, 'yours') }
+  const groups: TurnGroup[] = [{ turn: 'yours', items: [stack, lone] }, { turn: 'draft', items: [{ kind: 'pr', key: 'o/r#4', pr: member(4, null) }] }]
+  const rowsOf = (collapsed: string[], open: boolean) =>
+    overviewRows(groups, turn => collapsed.includes(turn), () => open).map(r => [r.key, r.turn])
+
+  it('lists a closed stack\'s own row, and the PRs outside stacks', () => {
+    expect(rowsOf(['draft'], false)).toEqual([['stack:o/r#1', 'yours'], ['o/r#3', 'yours']])
+  })
+
+  it('lists an open stack\'s PRs under it, each with its own turn', () => {
+    expect(rowsOf(['draft'], true)).toEqual([['stack:o/r#1', 'yours'], ['o/r#1', 'merge'], ['o/r#2', 'yours'], ['o/r#3', 'yours']])
+  })
+
+  it('leaves out the rows of a collapsed group', () => {
+    expect(rowsOf(['yours'], false)).toEqual([['o/r#4', null]])
   })
 })
 
