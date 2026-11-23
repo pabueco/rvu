@@ -110,7 +110,8 @@ fn clean(mut env: HashMap<String, String>) -> HashMap<String, String> {
     env.insert("TERM".into(), "xterm-256color".into());
     env.insert("COLORTERM".into(), "truecolor".into());
     env.insert("CODECOMMS".into(), "1".into());
-    env.entry("LANG".into()).or_insert_with(|| "en_US.UTF-8".into());
+    env.entry("LANG".into())
+        .or_insert_with(|| "en_US.UTF-8".into());
     env
 }
 

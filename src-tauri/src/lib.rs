@@ -22,8 +22,8 @@ use db::{Db, Statement};
 use github::{GitHub, GithubRequest, GithubResponse};
 use runs::{RunSpec, RunStatus, Runs};
 use serde_json::{Map, Value};
-use tauri::menu::{Menu, MenuItem, MenuItemKind, Submenu};
 use tauri::ipc::{Channel, InvokeResponseBody};
+use tauri::menu::{Menu, MenuItem, MenuItemKind, Submenu};
 use tauri::{AppHandle, Emitter, Manager, State};
 use tools::{ApfelRun, BranchSummary, GhStatus, LocalPr, WorktreeStatus};
 
@@ -81,7 +81,11 @@ async fn git_diff(
 }
 
 #[tauri::command]
-async fn git_show_file(checkout: String, commit: String, path: String) -> Result<Option<String>, String> {
+async fn git_show_file(
+    checkout: String,
+    commit: String,
+    path: String,
+) -> Result<Option<String>, String> {
     tauri::async_runtime::spawn_blocking(move || tools::git_show_file(&checkout, &commit, &path))
         .await
         .map_err(|e| e.to_string())
@@ -96,16 +100,23 @@ async fn git_worktrees(checkout: String) -> Result<Option<String>, String> {
 
 #[tauri::command]
 async fn git_fetch_commit(checkout: String, remote: String, commit: String) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || tools::git_fetch_commit(&checkout, &remote, &commit))
-        .await
-        .map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || {
+        tools::git_fetch_commit(&checkout, &remote, &commit)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-async fn git_worktree_status(folder: String, remote_head: Option<String>) -> Result<Option<WorktreeStatus>, String> {
-    tauri::async_runtime::spawn_blocking(move || tools::git_worktree_status(&folder, remote_head.as_deref()))
-        .await
-        .map_err(|e| e.to_string())
+async fn git_worktree_status(
+    folder: String,
+    remote_head: Option<String>,
+) -> Result<Option<WorktreeStatus>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        tools::git_worktree_status(&folder, remote_head.as_deref())
+    })
+    .await
+    .map_err(|e| e.to_string())
 }
 
 /// Blocking, because the first open waits for the login environment to resolve.
@@ -163,7 +174,9 @@ async fn github_upload(
         .get("x-upload-query")
         .and_then(|value| value.to_str().ok())
         .ok_or("the upload has no query")?;
-    github.upload(query, bytes::Bytes::copy_from_slice(body)).await
+    github
+        .upload(query, bytes::Bytes::copy_from_slice(body))
+        .await
 }
 
 #[tauri::command]
@@ -191,9 +204,14 @@ async fn db_batch(db: State<'_, Db>, statements: Vec<Statement>) -> Result<(), S
 async fn run_start(app: AppHandle, spec: RunSpec) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
         let handle = app.clone();
-        app.state::<Runs>().start(spec, &shell_env::shell(), shell_env::login_env(), move |ended| {
-            let _ = handle.emit("run-ended", ended);
-        })
+        app.state::<Runs>().start(
+            spec,
+            &shell_env::shell(),
+            shell_env::login_env(),
+            move |ended| {
+                let _ = handle.emit("run-ended", ended);
+            },
+        )
     })
     .await
     .map_err(|e| e.to_string())?
@@ -214,7 +232,12 @@ async fn run_input(runs: State<'_, Runs>, run_id: String, data: String) -> Resul
 }
 
 #[tauri::command]
-async fn run_resize(runs: State<'_, Runs>, run_id: String, cols: u16, rows: u16) -> Result<(), String> {
+async fn run_resize(
+    runs: State<'_, Runs>,
+    run_id: String,
+    cols: u16,
+    rows: u16,
+) -> Result<(), String> {
     runs.resize(&run_id, cols, rows)
 }
 
@@ -279,7 +302,9 @@ fn replace_quit(app: &AppHandle, menu: &Menu<tauri::Wry>) -> tauri::Result<()> {
         Some("CmdOrCtrl+Q"),
     )?;
     for item in menu.items()? {
-        let Some(submenu) = item.as_submenu() else { continue };
+        let Some(submenu) = item.as_submenu() else {
+            continue;
+        };
         for (index, entry) in submenu.items()?.iter().enumerate() {
             if let MenuItemKind::Predefined(predefined) = entry {
                 if predefined.text()?.starts_with("Quit") {
@@ -317,7 +342,10 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     });
     match file {
         Some(file) => file.prepend_items(&[&add_repo, &reload])?,
-        None => menu.insert(&Submenu::with_items(app, "File", true, &[&add_repo, &reload])?, 1)?,
+        None => menu.insert(
+            &Submenu::with_items(app, "File", true, &[&add_repo, &reload])?,
+            1,
+        )?,
     }
     replace_quit(app, &menu)?;
     Ok(menu)
@@ -417,10 +445,12 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
 pub fn run() {
     let builder = tauri::Builder::default();
     #[cfg(target_os = "macos")]
-    let builder = builder.plugin(tauri_nspanel::init()).plugin(tauri_plugin_autostart::init(
-        tauri_plugin_autostart::MacosLauncher::LaunchAgent,
-        Some(vec![BACKGROUND_ARG]),
-    ));
+    let builder = builder
+        .plugin(tauri_nspanel::init())
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            Some(vec![BACKGROUND_ARG]),
+        ));
     builder
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())

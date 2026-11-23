@@ -46,9 +46,7 @@ fn known_dirs() -> Vec<PathBuf> {
 /// under a Finder launch too.
 pub(crate) fn child_path() -> String {
     let inherited = env::var_os("PATH").unwrap_or_default();
-    let dirs = known_dirs()
-        .into_iter()
-        .chain(env::split_paths(&inherited));
+    let dirs = known_dirs().into_iter().chain(env::split_paths(&inherited));
     env::join_paths(dirs)
         .map(|p| p.to_string_lossy().into_owned())
         .unwrap_or_default()
@@ -180,7 +178,9 @@ fn graphite_initialized(checkout: &Path) -> bool {
         return false;
     }
     let common_dir = String::from_utf8_lossy(&out.stdout).trim().to_owned();
-    Path::new(&common_dir).join(".graphite_repo_config").is_file()
+    Path::new(&common_dir)
+        .join(".graphite_repo_config")
+        .is_file()
 }
 
 /// The raw JSON from `gt state`, or None if `gt` is missing, the checkout hasn't
@@ -192,7 +192,10 @@ pub fn gt_state(checkout: &str) -> Option<String> {
     }
     let gt = resolve("gt")?;
     let mut cmd = command(&gt);
-    cmd.arg("state").arg("--cwd").arg(checkout).arg("--no-interactive");
+    cmd.arg("state")
+        .arg("--cwd")
+        .arg(checkout)
+        .arg("--no-interactive");
     let out = output_within(cmd, Duration::from_secs(10))?;
     out.status
         .success()
@@ -283,13 +286,23 @@ pub struct LocalPr {
 }
 
 /// Reads where the local `branch` stands, or None if there's no such branch. Only reads.
-pub fn git_local_pr(checkout: &str, branch: &str, base: &str, remote_head: &str) -> Option<LocalPr> {
+pub fn git_local_pr(
+    checkout: &str,
+    branch: &str,
+    base: &str,
+    remote_head: &str,
+) -> Option<LocalPr> {
     if branch.is_empty() || base.is_empty() || !is_commit_id(remote_head) {
         return None;
     }
     let tip = git_in(
         checkout,
-        &["rev-parse", "--verify", "--quiet", &format!("refs/heads/{branch}^{{commit}}")],
+        &[
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            &format!("refs/heads/{branch}^{{commit}}"),
+        ],
         GIT_TIMEOUT,
     )?
     .trim()
@@ -297,16 +310,30 @@ pub fn git_local_pr(checkout: &str, branch: &str, base: &str, remote_head: &str)
     let merge_base = merge_base(checkout, &tip, base);
     let counts = counts_against(checkout, remote_head, &tip);
     let remotes = git_in(checkout, &["remote", "-v"], GIT_TIMEOUT).unwrap_or_default();
-    Some(LocalPr { tip, merge_base, counts, remotes })
+    Some(LocalPr {
+        tip,
+        merge_base,
+        counts,
+        remotes,
+    })
 }
 
 /// `rev-list --left-right --count <remote_head>...<tip>`: how many commits `tip` is
 /// behind and ahead. None when the remote head isn't here, so they can't be counted.
 fn counts_against(checkout: &str, remote_head: &str, tip: &str) -> Option<String> {
-    git_in(checkout, &["cat-file", "-e", &format!("{remote_head}^{{commit}}")], GIT_TIMEOUT)?;
     git_in(
         checkout,
-        &["rev-list", "--left-right", "--count", &format!("{remote_head}...{tip}")],
+        &["cat-file", "-e", &format!("{remote_head}^{{commit}}")],
+        GIT_TIMEOUT,
+    )?;
+    git_in(
+        checkout,
+        &[
+            "rev-list",
+            "--left-right",
+            "--count",
+            &format!("{remote_head}...{tip}"),
+        ],
         GIT_TIMEOUT,
     )
 }
@@ -326,12 +353,21 @@ pub struct WorktreeStatus {
 /// What's uncommitted in a worktree, and where its HEAD is. Only reads, and without
 /// `status` refreshing the index, which takes the lock a commit made meanwhile needs.
 pub fn git_worktree_status(folder: &str, remote_head: Option<&str>) -> Option<WorktreeStatus> {
-    let status = git_in(folder, &["--no-optional-locks", "status", "--porcelain=v2", "-z"], GIT_TIMEOUT)?;
-    let last_commit = git_in(folder, &["log", "-1", "--format=%cI"], GIT_TIMEOUT).unwrap_or_default();
+    let status = git_in(
+        folder,
+        &["--no-optional-locks", "status", "--porcelain=v2", "-z"],
+        GIT_TIMEOUT,
+    )?;
+    let last_commit =
+        git_in(folder, &["log", "-1", "--format=%cI"], GIT_TIMEOUT).unwrap_or_default();
     let counts = remote_head
         .filter(|head| is_commit_id(head))
         .and_then(|head| counts_against(folder, head, "HEAD"));
-    Some(WorktreeStatus { status, last_commit: last_commit.trim().to_owned(), counts })
+    Some(WorktreeStatus {
+        status,
+        last_commit: last_commit.trim().to_owned(),
+        counts,
+    })
 }
 
 /// Where `tip` left its base. The base is the local branch and every remote's copy
@@ -340,7 +376,12 @@ pub fn git_worktree_status(folder: &str, remote_head: Option<&str>) -> Option<Wo
 fn merge_base(checkout: &str, tip: &str, base: &str) -> Option<String> {
     let refs = git_in(
         checkout,
-        &["for-each-ref", "--format=%(objectname) %(refname)", "refs/heads/", "refs/remotes/"],
+        &[
+            "for-each-ref",
+            "--format=%(objectname) %(refname)",
+            "refs/heads/",
+            "refs/remotes/",
+        ],
         GIT_TIMEOUT,
     )?;
     let local = format!("refs/heads/{base}");
@@ -396,7 +437,11 @@ pub fn git_diff(checkout: &str, from: &str, to: &str, paths: &[String]) -> Optio
 /// `git worktree list --porcelain -z`: every folder the repo is checked out in,
 /// with the branch each has. Only reads. None if `git` can't say.
 pub fn git_worktrees(checkout: &str) -> Option<String> {
-    git_in(checkout, &["worktree", "list", "--porcelain", "-z"], GIT_TIMEOUT)
+    git_in(
+        checkout,
+        &["worktree", "list", "--porcelain", "-z"],
+        GIT_TIMEOUT,
+    )
 }
 
 /// A file's content at a commit, as stored: `cat-file` applies no textconv or filters.
@@ -405,7 +450,11 @@ pub fn git_show_file(checkout: &str, commit: &str, path: &str) -> Option<String>
     if !is_commit_id(commit) {
         return None;
     }
-    git_in(checkout, &["cat-file", "blob", &format!("{commit}:{path}")], GIT_DIFF_TIMEOUT)
+    git_in(
+        checkout,
+        &["cat-file", "blob", &format!("{commit}:{path}")],
+        GIT_DIFF_TIMEOUT,
+    )
 }
 
 /// Fetches one commit by id. It only adds objects: no branch, tag or `FETCH_HEAD`
@@ -423,13 +472,25 @@ pub fn git_fetch_commit(checkout: &str, remote: &str, commit: &str) -> Result<()
     cmd.envs(crate::shell_env::login_env())
         .env("LC_ALL", "C")
         .env("GIT_TERMINAL_PROMPT", "0")
-        .args(["fetch", "--no-tags", "--no-write-fetch-head", "--no-recurse-submodules", "--quiet", remote, commit]);
+        .args([
+            "fetch",
+            "--no-tags",
+            "--no-write-fetch-head",
+            "--no-recurse-submodules",
+            "--quiet",
+            remote,
+            commit,
+        ]);
     let out = output_within(cmd, GIT_FETCH_TIMEOUT).ok_or("Fetching took too long.")?;
     if out.status.success() {
         return Ok(());
     }
     let error = String::from_utf8_lossy(&out.stderr).trim().to_owned();
-    Err(if error.is_empty() { "Fetching failed.".into() } else { error })
+    Err(if error.is_empty() {
+        "Fetching failed.".into()
+    } else {
+        error
+    })
 }
 
 /// One finished run of `apfel`, for the TypeScript side to interpret.
@@ -617,7 +678,14 @@ mod tests {
             let ok = Command::new("git")
                 .arg("-C")
                 .arg(&path)
-                .args(["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"])
+                .args([
+                    "-c",
+                    "user.name=t",
+                    "-c",
+                    "user.email=t@t",
+                    "-c",
+                    "commit.gpgsign=false",
+                ])
                 .args(args)
                 .output()
                 .unwrap()
@@ -638,7 +706,10 @@ mod tests {
     }
 
     fn rev(checkout: &str, name: &str) -> String {
-        git_in(checkout, &["rev-parse", name], GIT_TIMEOUT).unwrap().trim().to_owned()
+        git_in(checkout, &["rev-parse", name], GIT_TIMEOUT)
+            .unwrap()
+            .trim()
+            .to_owned()
     }
 
     #[test]
@@ -653,7 +724,10 @@ mod tests {
         assert_eq!(local.counts.as_deref().map(str::trim), Some("0\t1"));
         assert!(git_local_pr(&checkout, "missing", "main", &main).is_none());
         let unknown = "0".repeat(40);
-        assert!(git_local_pr(&checkout, "feature", "main", &unknown).unwrap().counts.is_none());
+        assert!(git_local_pr(&checkout, "feature", "main", &unknown)
+            .unwrap()
+            .counts
+            .is_none());
     }
 
     #[test]
@@ -687,8 +761,14 @@ mod tests {
     fn shows_a_file_at_a_commit() {
         let checkout = repo("show");
         let (main, tip) = (rev(&checkout, "main"), rev(&checkout, "feature"));
-        assert_eq!(git_show_file(&checkout, &main, "a.txt").as_deref(), Some("one\n"));
-        assert_eq!(git_show_file(&checkout, &tip, "*.txt").as_deref(), Some("star\n"));
+        assert_eq!(
+            git_show_file(&checkout, &main, "a.txt").as_deref(),
+            Some("one\n")
+        );
+        assert_eq!(
+            git_show_file(&checkout, &tip, "*.txt").as_deref(),
+            Some("star\n")
+        );
         assert!(git_show_file(&checkout, &main, "*.txt").is_none());
         assert!(git_show_file(&checkout, "main", "a.txt").is_none());
     }

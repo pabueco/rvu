@@ -35,7 +35,8 @@ fn is_review_requests_path(path: &str) -> bool {
         !s.is_empty()
             && s != "."
             && s != ".."
-            && s.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c))
+            && s.chars()
+                .all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c))
     };
     let parts: Vec<&str> = path.split('/').collect();
     matches!(
@@ -186,8 +187,14 @@ mod tests {
 
     #[test]
     fn allows_get_and_post_anywhere() {
-        assert_eq!(method_for("GET", "/repos/o/r").unwrap(), reqwest::Method::GET);
-        assert_eq!(method_for("POST", "/graphql").unwrap(), reqwest::Method::POST);
+        assert_eq!(
+            method_for("GET", "/repos/o/r").unwrap(),
+            reqwest::Method::GET
+        );
+        assert_eq!(
+            method_for("POST", "/graphql").unwrap(),
+            reqwest::Method::POST
+        );
     }
 
     #[test]

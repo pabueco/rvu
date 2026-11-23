@@ -69,7 +69,9 @@ struct Run {
 
 impl Run {
     fn output(&self) -> MutexGuard<'_, Output> {
-        self.output.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+        self.output
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
     fn append(&self, bytes: &[u8]) {
@@ -102,7 +104,9 @@ impl Runs {
     }
 
     fn runs(&self) -> MutexGuard<'_, HashMap<String, Arc<Run>>> {
-        self.runs.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+        self.runs
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
     fn get(&self, run_id: &str) -> Option<Arc<Run>> {
@@ -123,7 +127,12 @@ impl Runs {
         on_end: impl FnOnce(RunEnded) + Send + 'static,
     ) -> Result<(), String> {
         // The id names a log file, so it can't be allowed to name a path.
-        if spec.run_id.is_empty() || !spec.run_id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+        if spec.run_id.is_empty()
+            || !spec
+                .run_id
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '-')
+        {
             return Err("invalid run id".into());
         }
         if !Path::new(&spec.cwd).is_dir() {
@@ -193,7 +202,9 @@ impl Runs {
     pub fn attach(&self, run_id: &str, channel: Channel<InvokeResponseBody>) -> Result<(), String> {
         let Some(run) = self.get(run_id) else {
             return match std::fs::read(self.log_path(run_id)) {
-                Ok(log) => channel.send(InvokeResponseBody::Raw(log)).map_err(|e| e.to_string()),
+                Ok(log) => channel
+                    .send(InvokeResponseBody::Raw(log))
+                    .map_err(|e| e.to_string()),
                 Err(_) => Ok(()),
             };
         };
@@ -209,7 +220,9 @@ impl Runs {
     pub fn input(&self, run_id: &str, data: &str) -> Result<(), String> {
         let run = self.get(run_id).ok_or("no such run")?;
         let mut writer = run.writer.lock().map_err(|e| e.to_string())?;
-        writer.write_all(data.as_bytes()).map_err(|e| e.to_string())?;
+        writer
+            .write_all(data.as_bytes())
+            .map_err(|e| e.to_string())?;
         writer.flush().map_err(|e| e.to_string())
     }
 
@@ -254,9 +267,18 @@ impl Runs {
 
     /// Stops every run, for quitting: all asked at once, then killed together after the grace period.
     pub fn cancel_all(&self) {
-        let running: Vec<Arc<Run>> = self.runs().values().filter(|run| run.is_running()).cloned().collect();
+        let running: Vec<Arc<Run>> = self
+            .runs()
+            .values()
+            .filter(|run| run.is_running())
+            .cloned()
+            .collect();
         let signal_all = |signal| {
-            for pid in running.iter().filter(|run| run.is_running()).filter_map(|run| run.pid) {
+            for pid in running
+                .iter()
+                .filter(|run| run.is_running())
+                .filter_map(|run| run.pid)
+            {
                 // SAFETY: signals the process group of a child this started.
                 unsafe { libc::killpg(pid as libc::pid_t, signal) };
             }
@@ -289,10 +311,15 @@ impl Runs {
         let keep: HashSet<&str> = keep.iter().map(String::as_str).collect();
         self.runs()
             .retain(|run_id, run| keep.contains(run_id.as_str()) || run.is_running());
-        let Ok(entries) = std::fs::read_dir(&self.log_dir) else { return };
+        let Ok(entries) = std::fs::read_dir(&self.log_dir) else {
+            return;
+        };
         for entry in entries.flatten() {
             let path = entry.path();
-            let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or_default();
+            let stem = path
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or_default();
             if path.extension().is_some_and(|ext| ext == "log") && !keep.contains(stem) {
                 let _ = std::fs::remove_file(path);
             }
@@ -345,7 +372,8 @@ mod tests {
     use std::sync::mpsc::Receiver;
 
     fn temp_dir(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("codecomms-runs-{name}-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("codecomms-runs-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
@@ -356,7 +384,10 @@ mod tests {
             run_id: run_id.into(),
             command: command.into(),
             cwd: cwd.display().to_string(),
-            env: env.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(),
+            env: env
+                .iter()
+                .map(|(k, v)| (k.to_string(), v.to_string()))
+                .collect(),
             cols: 80,
             rows: 24,
         }
@@ -393,7 +424,12 @@ mod tests {
         let runs = Runs::new(dir.join("logs"));
         let ended = start(
             &runs,
-            spec("data", r#"echo "$CODECOMMS_BRANCH""#, &dir, &[("CODECOMMS_BRANCH", "$(touch pwned)")]),
+            spec(
+                "data",
+                r#"echo "$CODECOMMS_BRANCH""#,
+                &dir,
+                &[("CODECOMMS_BRANCH", "$(touch pwned)")],
+            ),
         );
         let ended = ended.recv_timeout(Duration::from_secs(10)).unwrap();
         assert_eq!(ended.exit_code, Some(0));
@@ -407,7 +443,13 @@ mod tests {
         let dir = temp_dir("exit");
         let runs = Runs::new(dir.join("logs"));
         let ended = start(&runs, spec("exit", "exit 3", &dir, &[]));
-        assert_eq!(ended.recv_timeout(Duration::from_secs(10)).unwrap().exit_code, Some(3));
+        assert_eq!(
+            ended
+                .recv_timeout(Duration::from_secs(10))
+                .unwrap()
+                .exit_code,
+            Some(3)
+        );
         assert!(!runs.list()[0].running);
     }
 
@@ -415,7 +457,12 @@ mod tests {
     fn refuses_a_checkout_that_isnt_there() {
         let dir = temp_dir("cwd");
         let runs = Runs::new(dir.join("logs"));
-        let result = runs.start(spec("cwd", "true", &dir.join("missing"), &[]), "/bin/sh", &base_env(), |_| {});
+        let result = runs.start(
+            spec("cwd", "true", &dir.join("missing"), &[]),
+            "/bin/sh",
+            &base_env(),
+            |_| {},
+        );
         assert!(result.is_err());
     }
 
@@ -432,11 +479,18 @@ mod tests {
             thread::sleep(Duration::from_millis(20));
         }
         thread::sleep(Duration::from_millis(100));
-        let sleep_pid: i32 = std::fs::read_to_string(&pid_file).unwrap().trim().parse().unwrap();
+        let sleep_pid: i32 = std::fs::read_to_string(&pid_file)
+            .unwrap()
+            .trim()
+            .parse()
+            .unwrap();
 
         runs.cancel("cancel");
         let ended = ended.recv_timeout(Duration::from_secs(10)).unwrap();
-        assert!(ended.signal.is_some() || ended.exit_code != Some(0), "{ended:?}");
+        assert!(
+            ended.signal.is_some() || ended.exit_code != Some(0),
+            "{ended:?}"
+        );
         thread::sleep(Duration::from_millis(200));
         // SAFETY: signal 0 only asks whether the process exists.
         let alive = unsafe { libc::kill(sleep_pid, 0) } == 0;
@@ -464,7 +518,12 @@ mod tests {
         let runs = Runs::new(dir.join("logs"));
         let ended = start(
             &runs,
-            spec("attach", "for i in 1 2 3 4 5 6 7 8 9 10; do echo line$i; sleep 0.05; done", &dir, &[]),
+            spec(
+                "attach",
+                "for i in 1 2 3 4 5 6 7 8 9 10; do echo line$i; sleep 0.05; done",
+                &dir,
+                &[],
+            ),
         );
         thread::sleep(Duration::from_millis(200));
         let (channel, seen) = collecting_channel();
@@ -472,7 +531,11 @@ mod tests {
         ended.recv_timeout(Duration::from_secs(10)).unwrap();
 
         let text = String::from_utf8(seen.lock().unwrap().clone()).unwrap();
-        let lines: Vec<&str> = text.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
+        let lines: Vec<&str> = text
+            .lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty())
+            .collect();
         let expected: Vec<String> = (1..=10).map(|i| format!("line{i}")).collect();
         assert_eq!(lines, expected);
     }

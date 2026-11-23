@@ -40,7 +40,9 @@ pub fn drive_reopen(app: AppHandle) -> Result<(), String> {
 pub fn drive_file_menu(app: AppHandle) -> Result<Vec<String>, String> {
     let menu = app.menu().ok_or("no menu")?;
     for item in menu.items().map_err(|e| e.to_string())? {
-        let Some(submenu) = item.as_submenu() else { continue };
+        let Some(submenu) = item.as_submenu() else {
+            continue;
+        };
         if submenu.text().map_err(|e| e.to_string())? != "File" {
             continue;
         }

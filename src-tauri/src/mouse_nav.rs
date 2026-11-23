@@ -58,8 +58,10 @@ fn main_window_number(app: &AppHandle) -> Option<isize> {
 }
 
 fn is_side_button(event: &NSEvent) -> bool {
-    matches!(event.r#type(), NSEventType::OtherMouseDown | NSEventType::OtherMouseUp)
-        && matches!(event.buttonNumber(), BACK_BUTTON | FORWARD_BUTTON)
+    matches!(
+        event.r#type(),
+        NSEventType::OtherMouseDown | NSEventType::OtherMouseUp
+    ) && matches!(event.buttonNumber(), BACK_BUTTON | FORWARD_BUTTON)
 }
 
 fn direction(event: &NSEvent) -> Option<&'static str> {

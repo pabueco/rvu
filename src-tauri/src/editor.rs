@@ -94,7 +94,11 @@ fn start(
         Ok(Ok(status)) if !status.success() => {
             let said = said.recv_timeout(STDERR_WAIT).unwrap_or_default();
             let said = String::from_utf8_lossy(&said).trim().to_owned();
-            Err(if said.is_empty() { status.to_string() } else { said })
+            Err(if said.is_empty() {
+                status.to_string()
+            } else {
+                said
+            })
         }
         Ok(Err(e)) => Err(e.to_string()),
         _ => Ok(()),
@@ -115,26 +119,46 @@ mod tests {
 
     #[test]
     fn says_when_the_program_is_missing() {
-        let launch = Launch::Program { program: "codecomms-no-such-editor".into(), args: vec![] };
-        assert_eq!(start(&launch, &folder(), &base_env(), &HashMap::new()), Err(NOT_FOUND.to_owned()));
+        let launch = Launch::Program {
+            program: "codecomms-no-such-editor".into(),
+            args: vec![],
+        };
+        assert_eq!(
+            start(&launch, &folder(), &base_env(), &HashMap::new()),
+            Err(NOT_FOUND.to_owned())
+        );
     }
 
     #[test]
     fn starts_a_program_in_the_folder() {
-        let launch = Launch::Program { program: "true".into(), args: vec![] };
-        assert_eq!(start(&launch, &folder(), &base_env(), &HashMap::new()), Ok(()));
+        let launch = Launch::Program {
+            program: "true".into(),
+            args: vec![],
+        };
+        assert_eq!(
+            start(&launch, &folder(), &base_env(), &HashMap::new()),
+            Ok(())
+        );
     }
 
     #[test]
     fn reports_what_a_failing_command_said() {
-        let launch = Launch::Shell { command: "echo oops >&2; exit 3".into() };
-        assert_eq!(start(&launch, &folder(), &base_env(), &HashMap::new()), Err("oops".to_owned()));
+        let launch = Launch::Shell {
+            command: "echo oops >&2; exit 3".into(),
+        };
+        assert_eq!(
+            start(&launch, &folder(), &base_env(), &HashMap::new()),
+            Err("oops".to_owned())
+        );
     }
 
     #[test]
     fn doesnt_wait_on_what_a_failed_command_left_running() {
         // The background `sleep` keeps stderr open after the shell has failed.
-        let launch = Launch::Program { program: "sh".into(), args: vec!["-c".into(), "sleep 5 & exit 1".into()] };
+        let launch = Launch::Program {
+            program: "sh".into(),
+            args: vec!["-c".into(), "sleep 5 & exit 1".into()],
+        };
         let started = std::time::Instant::now();
         let result = start(&launch, &folder(), &base_env(), &HashMap::new());
         assert!(started.elapsed() < Duration::from_secs(4));
@@ -143,14 +167,19 @@ mod tests {
 
     #[test]
     fn passes_the_variables() {
-        let launch = Launch::Shell { command: r#"test "$CODECOMMS_LINE" = 12"#.into() };
+        let launch = Launch::Shell {
+            command: r#"test "$CODECOMMS_LINE" = 12"#.into(),
+        };
         let env = HashMap::from([("CODECOMMS_LINE".to_owned(), "12".to_owned())]);
         assert_eq!(start(&launch, &folder(), &base_env(), &env), Ok(()));
     }
 
     #[test]
     fn needs_a_folder() {
-        let launch = Launch::Program { program: "true".into(), args: vec![] };
+        let launch = Launch::Program {
+            program: "true".into(),
+            args: vec![],
+        };
         assert!(start(&launch, "/no/such/folder", &base_env(), &HashMap::new()).is_err());
     }
 }
