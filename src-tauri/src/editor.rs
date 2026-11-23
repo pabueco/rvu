@@ -6,7 +6,7 @@
 
 use serde::Deserialize;
 use std::collections::HashMap;
-use std::io::ErrorKind;
+use std::io::{ErrorKind, Read};
 use std::os::unix::process::CommandExt;
 use std::path::Path;
 use std::process::{Command, Stdio};
@@ -20,6 +20,9 @@ pub const NOT_FOUND: &str = "not_found";
 /// Editor commands hand the folder to the app and exit at once. One that fails
 /// does so within this; one still running after it is left to run.
 const FAILURE_WINDOW: Duration = Duration::from_secs(2);
+/// How long a failed command's error output is waited for. Something it started in
+/// the background can keep that open, and then only the exit status is said.
+const STDERR_WAIT: Duration = Duration::from_millis(500);
 
 #[derive(Debug, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
@@ -74,14 +77,23 @@ fn start(
         _ => e.to_string(),
     })?;
 
-    let stderr = crate::tools::drain(child.stderr.take());
+    let stderr = child.stderr.take();
+    let (said_sender, said) = mpsc::channel();
+    thread::spawn(move || {
+        let mut bytes = Vec::new();
+        if let Some(mut pipe) = stderr {
+            let _ = pipe.read_to_end(&mut bytes);
+        }
+        let _ = said_sender.send(bytes);
+    });
     let (sender, exited) = mpsc::channel();
     thread::spawn(move || {
         let _ = sender.send(child.wait());
     });
     match exited.recv_timeout(FAILURE_WINDOW) {
         Ok(Ok(status)) if !status.success() => {
-            let said = String::from_utf8_lossy(&stderr.join().unwrap_or_default()).trim().to_owned();
+            let said = said.recv_timeout(STDERR_WAIT).unwrap_or_default();
+            let said = String::from_utf8_lossy(&said).trim().to_owned();
             Err(if said.is_empty() { status.to_string() } else { said })
         }
         Ok(Err(e)) => Err(e.to_string()),
@@ -117,6 +129,16 @@ mod tests {
     fn reports_what_a_failing_command_said() {
         let launch = Launch::Shell { command: "echo oops >&2; exit 3".into() };
         assert_eq!(start(&launch, &folder(), &base_env(), &HashMap::new()), Err("oops".to_owned()));
+    }
+
+    #[test]
+    fn doesnt_wait_on_what_a_failed_command_left_running() {
+        // The background `sleep` keeps stderr open after the shell has failed.
+        let launch = Launch::Program { program: "sh".into(), args: vec!["-c".into(), "sleep 5 & exit 1".into()] };
+        let started = std::time::Instant::now();
+        let result = start(&launch, &folder(), &base_env(), &HashMap::new());
+        assert!(started.elapsed() < Duration::from_secs(4));
+        assert!(result.unwrap_err().contains('1'));
     }
 
     #[test]
