@@ -5,7 +5,7 @@ export type ShortcutId =
   | 'openHighlighted' | 'goInbox' | 'goWaiting' | 'goDrafts' | 'goActions' | 'goOverview' | 'goMainThread' | 'goPrView' | 'goConversation' | 'goFiles' | 'goStack'
   | 'filterAll' | 'filterMine' | 'filterReviewing' | 'toggleSelecting'
   | 'reply' | 'reviewComment' | 'reviewApprove' | 'reviewRequestChanges' | 'resolve' | 'markDone' | 'toggleSeen'
-  | 'openPr' | 'openThread' | 'openOnGitHub' | 'openInEditor'
+  | 'openPr' | 'openThread' | 'openOnGitHub' | 'openInEditor' | 'openWorktree'
   | 'copyBranch' | 'copyCheckout' | 'copyPrLink' | 'copyGitHubLink' | 'copyTitle'
   | 'toggleSidebar' | 'toggleRunPanel' | 'toggleReplyPlacement' | 'toggleSplitPreview'
   | 'zoomIn' | 'zoomOut' | 'zoomReset' | 'contentTextLarger' | 'contentTextSmaller'
@@ -66,6 +66,7 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'openThread', keys: ['O', 'T'], label: 'Open thread in the browser', group: 'Open' },
   { id: 'openOnGitHub', keys: ['O', 'G'], label: 'Open PR on GitHub', group: 'Open' },
   { id: 'openInEditor', keys: ['O', 'E'], label: 'Open file in editor', group: 'Open' },
+  { id: 'openWorktree', keys: ['O', 'W'], label: 'Open the folder the PR is checked out in, in the editor', group: 'Open' },
 
   { id: 'copyBranch', keys: ['C', 'B'], label: 'Copy branch name', group: 'Copy' },
   { id: 'copyCheckout', keys: ['C', 'C'], label: 'Copy checkout command', group: 'Copy' },
@@ -105,7 +106,7 @@ export const APP_COMMANDS: ShortcutId[] = [
 /** What it offers with a PR open. */
 export const PR_COMMANDS: ShortcutId[] = [
   'goMainThread', 'goPrView', 'goConversation', 'goFiles', 'goStack', 'reviewComment', 'reviewApprove', 'reviewRequestChanges', 'refreshPr',
-  'openPr', 'openOnGitHub', 'openThread', 'openInEditor', 'copyBranch', 'copyCheckout', 'copyPrLink', 'copyGitHubLink', 'copyTitle',
+  'openPr', 'openOnGitHub', 'openThread', 'openInEditor', 'openWorktree', 'copyBranch', 'copyCheckout', 'copyPrLink', 'copyGitHubLink', 'copyTitle',
 ]
 
 export type EditorShortcutId = 'send' | 'sendAlternative' | 'leaveEditor'

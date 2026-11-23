@@ -5,7 +5,7 @@ import { prStateChanges, type ChangeablePrState } from '@core/domain/prStatus'
 import { openReviewRequests } from '@core/domain/reviewers'
 import { isAuthor, isDirectlyRequested } from '@core/domain/roles'
 import type { PendingReviewComment, ReviewVerdict } from '@core/domain/types'
-import { openExternal } from '~/platform/tauri'
+import { openExternal, revealInFinder } from '~/platform/tauri'
 import { services } from './useWorkspace'
 
 /** Opening and copying things about the current PR, for its header, menus and shortcuts. */
@@ -23,7 +23,7 @@ export function usePrCommands() {
 
   const files = usePrFiles()
   const editor = useEditor()
-  const { folderOf } = useWorktrees()
+  const worktrees = useWorktrees()
 
   /** The file in the Files tab, otherwise the open thread's. */
   const editorTarget = computed(() => {
@@ -38,8 +38,17 @@ export function usePrCommands() {
   async function openInEditor() {
     const pr = currentPr.value
     const target = editorTarget.value
-    const folder = pr && target ? await folderOf(pr) : null
+    const folder = pr && target ? await worktrees.folderOf(pr) : null
     if (folder && target) await editor.open({ folder, file: target.path, line: target.line })
+  }
+
+  /** Where the PR on screen is checked out, as last read. */
+  const worktree = computed(() => currentPr.value ? worktrees.of(currentPr.value) : null)
+
+  /** Says so rather than open nothing, as `O W` works wherever the PR is. */
+  function openWorktree() {
+    if (worktree.value) void editor.open({ folder: worktree.value.path })
+    else toast.add({ title: 'This PR isn’t checked out on this machine.' })
   }
 
   /** GitHub anchors a file in a PR's diff by its path's SHA-256. */
@@ -185,6 +194,12 @@ export function usePrCommands() {
     discardPendingReview,
     openInEditor: () => void openInEditor(),
     openFileOnGitHub: () => void openFileOnGitHub(),
+    worktree,
+    openWorktree,
+    revealWorktree: () => {
+      if (worktree.value) void revealInFinder(worktree.value.path)
+    },
+    copyWorktreePath: () => copy(worktree.value?.path, 'path'),
     copyPath: () => copy(files.selectedFile.value?.path, 'path'),
     copyBranch: () => copy(currentPr.value?.headRef, 'branch name'),
     copyCheckout: () => copy(checkout.value, 'checkout command'),

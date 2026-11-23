@@ -63,6 +63,8 @@ function isAvailable(id: ShortcutId): boolean {
       return commands.threadUrl.value !== null
     case 'openInEditor':
       return commands.canOpenInEditor.value
+    case 'openWorktree':
+      return commands.worktree.value !== null
     case 'filterAll':
     case 'filterMine':
     case 'filterReviewing':

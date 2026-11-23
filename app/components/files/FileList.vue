@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { FileChange, SyncStatus } from '@core/domain/prFiles'
+import type { FileChange } from '@core/domain/prFiles'
+import { plural, syncLead } from '@core/views/localSync'
 import type { LocalUnavailable } from '~/composables/usePrFiles'
 
 const { currentPr } = useWorkspace()
@@ -17,19 +18,7 @@ const UNAVAILABLE: Record<LocalUnavailable, string> = {
   no_base: 'The base branch isn’t in the local checkout.',
 }
 
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
 const short = (sha: string) => sha.slice(0, 7)
-
-/** How the local branch stands against the remote, in words that fit anyone's PR, not only the user's own. */
-function syncLead(status: SyncStatus): string {
-  switch (status.kind) {
-    case 'in_sync': return 'Local is on the remote commit'
-    case 'ahead': return `Local is ${plural(status.commits, 'commit')} ahead of remote`
-    case 'behind': return `Local is ${plural(status.commits, 'commit')} behind remote`
-    case 'diverged': return 'Local and remote have diverged'
-    case 'unknown': return 'Local differs from remote'
-  }
-}
 
 /** How Local stands, once both versions are in: with how many files differ, or that none do. */
 const syncLine = computed(() => {

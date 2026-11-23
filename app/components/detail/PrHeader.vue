@@ -363,6 +363,8 @@ const actionsMenu = computed(() => {
           :title="currentPr.baseRef"
           >{{ currentPr.baseRef }}</span
         >
+        <!-- Right after the base, which gives up its room first, so where it's checked out stays in sight. -->
+        <DetailWorktreeBadge />
       </span>
     </div>
 
