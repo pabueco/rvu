@@ -31,6 +31,16 @@ const worktreeCount = computed(() => Object.values(worktrees.value).flat().lengt
 <template>
   <nav class="h-full min-h-0 flex flex-col" aria-label="Folders and pull requests">
     <div class="p-2 space-y-px border-b border-default">
+      <AppTooltip shortcut="goOverview" side="right">
+        <SidebarNavRow
+          icon="i-lucide-layout-dashboard"
+          label="Overview"
+          :current="selection.kind === 'overview'"
+          @select="select({ kind: 'overview' })"
+        >
+          <SidebarCountBadge v-if="yourMoves" :count="yourMoves" />
+        </SidebarNavRow>
+      </AppTooltip>
       <AppTooltip v-for="folder in FOLDERS" :key="folder.id" :shortcut="folder.shortcut" side="right">
         <SidebarNavRow
           :icon="folder.icon"
@@ -40,16 +50,6 @@ const worktreeCount = computed(() => Object.values(worktrees.value).flat().lengt
         >
           <UnreadDot v-if="unread.folders.has(folder.id)" />
           <span v-if="counts[folder.id]" class="text-xs text-muted tabular-nums">{{ counts[folder.id] }}</span>
-        </SidebarNavRow>
-      </AppTooltip>
-      <AppTooltip shortcut="goOverview" side="right">
-        <SidebarNavRow
-          icon="i-lucide-layout-dashboard"
-          label="Overview"
-          :current="selection.kind === 'overview'"
-          @select="select({ kind: 'overview' })"
-        >
-          <SidebarCountBadge v-if="yourMoves" :count="yourMoves" />
         </SidebarNavRow>
       </AppTooltip>
       <AppTooltip v-if="hasCheckout" shortcut="goWorktrees" side="right">
