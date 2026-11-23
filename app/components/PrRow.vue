@@ -114,6 +114,7 @@ watch(() => props.current, (current) => {
           </button>
         </AppTooltip>
         <span v-if="kind" class="truncate">· {{ kind }}</span>
+        <WorktreeTag :pr="item.pr" />
       </span>
     </span>
 

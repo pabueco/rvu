@@ -61,6 +61,8 @@ const reviewersTitle = computed(() => describeReviewers(props.item.progress?.peo
           <!-- The dot rides with the scope, so it wraps out of sight along with it. -->
           <span v-if="scope">{{ item.progress ? '· ' : '' }}{{ scope }}</span>
         </span>
+        <!-- Outside what wraps away, so where it's checked out stays in sight. -->
+        <WorktreeTag :pr="item.pr" />
         <SidebarPrSignals :item="item" />
       </span>
     </span>
