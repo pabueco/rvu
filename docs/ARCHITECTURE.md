@@ -155,7 +155,7 @@ An action is a command in the `actions` setting. A run is one execution of it on
 
 **The PR as variables, never as text.** The checkout is usually on some other branch, so a command can't work out which PR it runs on by itself. Every run gets `CODECOMMS_*` variables from `core/actions/env.ts`, and the command text runs exactly as written. A branch name is other people's text and may contain `$(…)`, but a shell never runs an expanded variable as code, so there's no injection by construction, and `"$NAME"` reads the same in every shell.
 
-**Where a run happens.** `prFolder` in the workspace reads `git worktree list` each time, so a worktree made or removed outside the app counts at once. It picks the worktree on the PR's branch, or a detached one at its head, and falls back to the configured checkout. Opening a file in the editor uses the same. Git reads for the Local view stay on the configured checkout, as branches and objects are shared by every worktree of a repo.
+**Where a run happens.** In the PR's worktree, from `folderOf` in `useWorktrees` (see Worktrees), and otherwise in the configured checkout.
 
 **The login environment.** An app opened from Finder gets launchd's minimal environment, which lacks what mise, nvm or `AWS_PROFILE` set up. `shell_env.rs` asks the login shell once, the way VS Code does: `$SHELL -l -i -c` prints a marker and then `env -0`, so rc-file noise before the marker is skipped and NUL separators keep values with newlines whole. It has a 10 s timeout and falls back to the app's own environment with the usual tool folders on `PATH`. Commands then run in a plain `$SHELL -c`, which skips the rc files' time on every run. That's also why aliases aren't loaded.
 
@@ -168,6 +168,18 @@ An action is a command in the `actions` setting. A run is one execution of it on
 **xterm.js, one terminal per run.** It's VS Code's terminal: a stable API, a WebGL renderer, Unicode and screen-reader support, and no WASM. Each run keeps its own terminal in `terminals.ts`, so a hidden one keeps its exact state and switching costs nothing. Replaying output into one shared terminal would send a program's terminal queries' answers again and garble full-screen programs at another size. The run panel and the Actions folder's detail pane are never on screen together, so one host holds a terminal at a time, and moves its element when another takes over. Only a shown terminal holds a WebGL context, since WebKit allows about 16. `ghostty-web` would emulate more, but redraws every frame and is pre-1.0. It copies xterm's API, so switching later stays inside `terminals.ts` and `RunTerminal.vue`.
 
 **Unread** follows threads: a run that ends while nobody watches its terminal, with the window focused, is news. `core/views/unread.ts` works out every unread dot outside the lists, threads and runs together.
+
+## Worktrees
+
+`core/domain/worktrees.ts` holds the rules: which worktree holds a PR, and how it stands against it. `core/views/worktrees.ts` groups the Worktrees page, `adapters/git/worktrees.ts` reads `git`, and two composables are the glue. `useWorktrees` keeps every repo's worktrees, and `useWorktreesPage` the page's look-ups and cursor. Both read the workspace, which never reads them.
+
+- **Reading them:** `git worktree list --porcelain -z`, then `git status --porcelain=v2 -z` and the last commit's date in each, in parallel. That's about 80 ms a worktree in a repo of 15,000 files. `status` runs with `--no-optional-locks`: otherwise it refreshes the index, which takes `index.lock`, and a commit the user makes at that moment would fail.
+- **Counting commits:** against the head of the worktree's PR on GitHub, with the same `rev-list` as the Files tab, not against the branch's upstream. An upstream can be another branch, as `main` for a new branch, or stale until the next fetch, and the two places would then disagree.
+- **When:** at start, when a checkout changes, when the window gains focus, when an action ends (actions often add worktrees or commit in them), and when the page opens. A refresh asked for while one runs gets that one. Opening a file, `o w` and starting an action refresh first, so a worktree made a moment ago counts.
+- **Matching a PR:** by branch, except for a fork's PR, whose branch name says nothing about this repo's. Then a detached worktree at its head, as `gh pr checkout --detach` leaves one.
+- **PRs the app doesn't have:** one GraphQL query per repo asks for each unknown branch's newest closed or merged PRs, an alias per branch with the names as variables. Only ids and whether they're from a fork come back, then the PR itself is read by id as in a sync. Open PRs never need this, as a sync has them all. The answers aren't stored: they only label the page's rows.
+
+**The editor.** `core/domain/editor.ts` turns the setting and what to open into a program and its arguments, or the custom command and its `CODECOMMS_*` variables, and `editor.rs` starts it. It runs with the login environment, so the editor's command is found as in a terminal, in its own process group, so it outlives the app. Presets run the editor's own command rather than opening a `vscode://` link, because the command opens the folder's window, while a link opens the file in whichever window was used last, often another worktree's. The custom command gets paths as variables, never as text, as actions do. A command that fails within 2 s says why; one still running then is left to run.
 
 ## Files tab
 

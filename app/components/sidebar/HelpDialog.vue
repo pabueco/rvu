@@ -35,7 +35,7 @@ function showShortcuts() {
             </li>
             <li><strong class="font-medium">Repos:</strong> add one with File › Add Repo… Only PRs you’re involved in load up front. The rest load when you open them.</li>
             <li>
-              <strong class="font-medium">Local checkout:</strong> set it from a repo’s ⋯ menu to open a thread’s file in VS Code. With
+              <strong class="font-medium">Local checkout:</strong> set it from a repo’s ⋯ menu to open a thread’s file in your editor and see the repo’s worktrees. With
               <code class="font-mono text-xs">gt</code> set up there, it also lists your unsubmitted branches.
             </li>
             <li>

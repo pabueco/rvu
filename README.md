@@ -4,7 +4,7 @@ A small desktop app for GitHub pull request conversations, laid out like a mail 
 
 - **Three panes:** smart folders and PRs, then threads, then the thread itself.
 - **States:** Needs you, Waiting, Addressed?, Done, Resolved and Quiet. Done is yours alone, and Resolved means GitHub says so. Hover over one to see why it applies. A PR's Done and Addressed? sections mark the threads still open on GitHub, and can resolve them all at once.
-- **PR header:** branch, size, author, PR state, review, checks and conflicts, with menus for opening and copying. You can switch a PR between draft, open and closed, and hovering over the checks lists them all, failing first with what went wrong, each linking to its run.
+- **PR header:** branch, size, author, PR state, review, checks and conflicts, and which folder the PR is checked out in, with menus for opening and copying. You can switch a PR between draft, open and closed, and hovering over the checks lists them all, failing first with what went wrong, each linking to its run.
 - **Provider:** GitHub or Graphite per repo, detected or set by hand. With Graphite, links lead there and the checkout command uses `gt get`.
 - **Stacks:** detected from base branches, so they work for Graphite, other tools and hand-made stacks. Named from their PR titles by the model built into macOS, when it's available. A PR in a stack has a Stack tab with all of the stack's PRs, everyone's, and whose move each one is. The Overview lists the stacks and PRs you're part of, in one repo or all of them, grouped by whose move it is. On both you can select PRs and mark them ready, make them drafts or ask someone to review all of them at once.
 - **Replying:** a markdown editor with GitHub's own preview, @-mentions and suggestion blocks. You can also resolve threads, or mark them done locally.
@@ -13,6 +13,7 @@ A small desktop app for GitHub pull request conversations, laid out like a mail 
 - **Filter:** Inbox and Waiting can show all threads, those on your PRs, or those on PRs you're reviewing.
 - **PR overview:** above a PR's threads, its description and the links that tools posted as comments. Linear issues show without setup, and others, such as previews or test reports, are added from a bot's comment.
 - **Files:** a PR's changed files and their diffs, in a tab beside the conversation. Switch between Remote (the PR on GitHub), Local (your local branch, pushed or not) and Difference (how the two differ). Marking a file seen is GitHub's Viewed checkbox, and says when a file changed since. Lockfiles start folded.
+- **Worktrees:** every folder your repos are checked out in, with what's checked out, what isn't committed and which ones are free to reuse because their PR is done. PRs show where they're checked out in the sidebar and on the Overview, and open there in your editor: VS Code, Cursor, Windsurf, Zed, VSCodium or a command of your own.
 - **PR actions:** shell commands you define once in Settings and run on a PR from its header, such as checking it out in a worktree, running its tests or opening an agent on it. They run in the worktree that has the PR checked out, or else the repo's checkout, with your terminal's environment, and get the PR's number, branch and so on as `CODECOMMS_*` variables. A background run tells you when it's done, and an interactive one opens a terminal you type into. A panel on the right shows the PR's runs, and the Actions folder lists them all.
 - **Menu bar:** an icon with the inbox count, opening the inbox from any app. Click a thread to open it here, `Cmd`-click to open it in the browser, and right-click to mark it read or done. Settings can turn it off, or open the app in the background at login.
 
@@ -51,12 +52,12 @@ Add a repo with **File > Add Repo…** (`Cmd/Ctrl+N`). Only PRs you're involved 
 
 | Key | Action |
 | --- | --- |
-| `j` / `k` | Next or previous item in the list: thread, draft, run, file in the Files tab, PR in the Stack tab, or row on the Overview |
+| `j` / `k` | Next or previous item in the list: thread, draft, run, file in the Files tab, PR in the Stack tab, or row on the Overview or Worktrees |
 | `n` | Next thread that needs you, file you haven't seen, run you haven't read, or PR in the stack or row on the Overview that's your move |
 | `Enter` | Open the highlighted row on the Overview: a PR opens, a stack opens or closes, and while selecting the PR is picked |
 | `v` | Mark the file seen, or not |
 | `Cmd/Ctrl+←` / `Cmd/Ctrl+→`, or `Cmd/Ctrl+[` / `Cmd/Ctrl+]` | Go back or forward, as in a browser. The mouse's back and forward buttons do the same. `j`, `k` and `n` don't add steps of their own |
-| `g i` / `g w` / `g d` / `g a` / `g o` | Go to Inbox, Waiting, Drafts, Actions or the Overview |
+| `g i` / `g w` / `g d` / `g a` / `g o` / `g t` | Go to Inbox, Waiting, Drafts, Actions, the Overview or Worktrees |
 | `g m` | Go to the PR's main thread |
 | `g p` | Open the thread in PR view |
 | `g c` / `g f` / `g s` | Show the PR's conversation, its changed files, or its stack |
@@ -72,6 +73,7 @@ Add a repo with **File > Add Repo…** (`Cmd/Ctrl+N`). Only PRs you're involved 
 | `o t` | Open thread in the browser |
 | `o g` | Open PR on GitHub |
 | `o e` | Open file in editor |
+| `o w` | Open the folder the PR is checked out in, in the editor |
 | `c b` | Copy branch name |
 | `c c` | Copy checkout command |
 | `c p` | Copy link to PR |
@@ -97,7 +99,7 @@ Drag the lines between panes to resize them, and double-click one to reset it. T
 
 The reply section can sit below the thread or to its right, where the editor is taller. The editor shows Write, Split or Preview. Split shows the live preview beside the editor when the reply is below the thread, and under it when the reply is on the right.
 
-To open a thread's file in VS Code, or to see a PR's local branch in the Files tab, choose **Set local checkout…** from a repo's `…` menu.
+To open a thread's file in your editor, see a PR's local branch in the Files tab or list the repo's worktrees, choose **Set local checkout…** from a repo's `…` menu. Pick the editor in **Settings › Code**.
 
 Settings (the gear at the bottom left) has:
 
