@@ -239,9 +239,8 @@ const actionsMenu = computed(() => {
         >
           <UButton
             icon="i-lucide-external-link"
-            variant="ghost"
             color="neutral"
-            :aria-label="`Open PR on ${commands.hostName.value}`"
+            :label="commands.hostName.value"
             @click="commands.openPr"
           />
         </AppTooltip>
