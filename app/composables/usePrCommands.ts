@@ -45,9 +45,11 @@ export function usePrCommands() {
   /** Where the PR on screen is checked out, as last read. */
   const worktree = computed(() => currentPr.value ? worktrees.of(currentPr.value) : null)
 
-  /** Says so rather than open nothing, as `O W` works wherever the PR is. */
-  function openWorktree() {
-    if (worktree.value) void editor.open({ folder: worktree.value.path })
+  /** Looks again, as it may have just been checked out, and says so rather than open nothing. */
+  async function openWorktree() {
+    const pr = currentPr.value
+    const folder = pr ? await worktrees.checkedOutIn(pr) : null
+    if (folder) await editor.open({ folder })
     else toast.add({ title: 'This PR isn’t checked out on this machine.' })
   }
 
@@ -195,7 +197,7 @@ export function usePrCommands() {
     openInEditor: () => void openInEditor(),
     openFileOnGitHub: () => void openFileOnGitHub(),
     worktree,
-    openWorktree,
+    openWorktree: () => void openWorktree(),
     copyPath: () => copy(files.selectedFile.value?.path, 'path'),
     copyBranch: () => copy(currentPr.value?.headRef, 'branch name'),
     copyCheckout: () => copy(checkout.value, 'checkout command'),

@@ -8,6 +8,9 @@ import { useWorkspace, whenReady } from './useWorkspace'
 const worktrees = shallowRef<Record<string, LocalWorktree[]>>({})
 /** A refresh asked for while one runs gets that one, as both would read the same. */
 const refreshing = new Map<string, Promise<void>>()
+/** Switching apps back and forth shouldn't read every worktree each time. */
+const FOCUS_REFRESH_GAP_MS = 10_000
+let focusRefreshedAt = 0
 
 /** Each worktree's commits are counted against its PR's head, as the Files tab counts them. */
 async function readWorktrees(repo: string): Promise<LocalWorktree[]> {
@@ -45,23 +48,33 @@ whenReady(async () => {
   void refreshAll()
   watch(useWorkspace().checkouts, () => void refreshAll())
   // Commits and checkouts made in a terminal show up when the viewer comes back.
-  window.addEventListener('focus', () => void refreshAll())
+  window.addEventListener('focus', () => {
+    if (Date.now() - focusRefreshedAt < FOCUS_REFRESH_GAP_MS) return
+    focusRefreshedAt = Date.now()
+    void refreshAll()
+  })
 })
 
 const of = (pr: PullRequest) => worktreeOf(worktrees.value[pr.repo] ?? [], pr)
 
 /**
- * Where the PR's code is: the worktree it's checked out in, read anew, or else the
- * repo's checkout. Null without a checkout.
+ * The worktree the PR is checked out in, read anew, as one may have been made a moment
+ * ago. Finding it only takes the list. What's in them is read after, in the background.
  */
-async function folderOf(pr: PullRequest): Promise<string | null> {
+async function checkedOutIn(pr: PullRequest): Promise<string | null> {
   const checkout = useWorkspace().checkouts.value[pr.repo]
   if (!checkout) return null
-  await refresh(pr.repo)
-  return of(pr)?.path ?? checkout
+  const raw = await gitWorktrees(checkout).catch(() => null)
+  void refresh(pr.repo)
+  return worktreeOf(parseWorktrees(raw ?? ''), pr)?.path ?? null
+}
+
+/** Where the PR's code is: the worktree it's checked out in, or else the repo's checkout. Null without a checkout. */
+async function folderOf(pr: PullRequest): Promise<string | null> {
+  return await checkedOutIn(pr) ?? useWorkspace().checkouts.value[pr.repo] ?? null
 }
 
 /** Where PRs are checked out. Reads the workspace, which never reads this. */
 export function useWorktrees() {
-  return { worktrees, of, folderOf, refresh, refreshAll }
+  return { worktrees, of, checkedOutIn, folderOf, refresh, refreshAll }
 }
