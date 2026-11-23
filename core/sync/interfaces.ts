@@ -58,6 +58,12 @@ export interface HostAdapter {
   /** Full threads and events. Missing or deleted PRs are left out of the result. */
   fetchPulls(repo: string, nodeIds: string[]): Promise<PullSnapshot[]>
   /**
+   * The newest closed or merged PR of each branch, from this repo rather than a fork.
+   * Branches without one are left out. Open PRs come with the sync, so these are the
+   * ones it doesn't have.
+   */
+  findPullsByBranch(repo: string, branches: string[]): Promise<PullSnapshot[]>
+  /**
    * Just the resolved and outdated flags. Resolving doesn't bump `updatedAt` or
    * show up in any feed, so this is the only way to notice it cheaply.
    */

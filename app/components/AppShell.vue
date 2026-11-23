@@ -79,6 +79,7 @@ const list = computed(() => {
         <!-- The Stack tab compares a stack's PRs side by side, so it takes both panes. -->
         <StacksTab v-if="stackShown" />
         <OverviewPage v-else-if="selection.kind === 'overview'" />
+        <WorktreesPage v-else-if="selection.kind === 'worktrees'" />
         <div v-else class="flex-1 min-h-0 flex">
           <UDashboardPanel
             id="threads"

@@ -1,6 +1,6 @@
 import { useHotkeys } from '@tanstack/vue-hotkeys'
 import { canToggleResolved } from '@core/domain/types'
-import type { PrTab } from './useWorkspace'
+import { isPage, type PrTab } from './useWorkspace'
 import type { RoleFilter } from '@core/views/roleFilter'
 import { CONTENT_TEXT_SIZE, UI_ZOOM } from '~/displaySize'
 import { SHORTCUTS, type ShortcutId } from '~/shortcuts'
@@ -15,6 +15,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
   const navigation = useThreadNavigation()
   const files = usePrFiles()
   const stacks = useStacks()
+  const worktreesPage = useWorktreesPage()
   const commands = usePrCommands()
   const prSelection = usePrSelection()
   const { openSettings, shortcutsOpen, commandBarOpen, addRepoOpen } = useAppDialogs()
@@ -33,7 +34,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
 
   /** From a smart folder, the open thread's PR comes up in PR view with that tab. */
   function showTab(tab: PrTab) {
-    if (selection.value.kind === 'overview' || (tab === 'stack' && !currentStack.value)) return
+    if (isPage(selection.value) || (tab === 'stack' && !currentStack.value)) return
     if (selection.value.kind === 'folder') {
       if (!selectedThread.value) return
       commands.openPrView()
@@ -46,6 +47,8 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     if (stacks.shown.value) return { step: stacks.step, next: stacks.nextYours }
     if (files.shown.value) return { step: files.step, next: files.selectNextUnseen }
     if (selection.value.kind === 'overview') return { step: stacks.overview.step, next: stacks.overview.nextYours }
+    // Nothing there needs the viewer, so `n` has nothing to go to.
+    if (selection.value.kind === 'worktrees') return { step: worktreesPage.step, next: () => {} }
     if (selection.value.kind === 'folder' && selection.value.id === 'drafts') return { step: navigation.stepDraft, next: navigation.nextNeedingYou }
     if (selection.value.kind === 'folder' && selection.value.id === 'actions') return { step: navigation.stepRun, next: navigation.nextUnreadRun }
     return { step: navigation.step, next: navigation.nextNeedingYou }
@@ -67,8 +70,10 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     goDrafts: () => select({ kind: 'folder', id: 'drafts' }),
     goActions: () => select({ kind: 'folder', id: 'actions' }),
     goOverview: () => select({ kind: 'overview' }),
+    goWorktrees: () => select({ kind: 'worktrees' }),
     openHighlighted: () => {
       if (selection.value.kind === 'overview') stacks.overview.openHighlighted()
+      if (selection.value.kind === 'worktrees') worktreesPage.openHighlighted()
     },
     goMainThread: () => {
       const main = threads.value.find(t => t.pr.key === currentPr.value?.key && t.thread.kind === 'main')

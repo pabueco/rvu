@@ -408,6 +408,30 @@ describe('file contents', () => {
   })
 })
 
+describe('findPullsByBranch', () => {
+  it('asks for each branch by variable, and reads only this repo\'s PRs', async () => {
+    const { adapter, requests } = adapterWith((req) => {
+      const { query } = JSON.parse(req.body!) as { query: string }
+      if (query.includes('nodes(ids')) return { body: JSON.stringify({ data: { nodes: [] } }) }
+      return { body: JSON.stringify({ data: { repository: {
+        b0: { nodes: [{ id: 'FORK', isCrossRepository: true }, { id: 'OURS', isCrossRepository: false }] },
+        b1: { nodes: [] },
+      } } }) }
+    })
+    expect(await adapter.findPullsByBranch('o/r', ['feat/$(x)', 'none'])).toEqual([])
+    const lookup = JSON.parse(requests[0]!.body!) as { query: string, variables: Record<string, string> }
+    expect(lookup.variables).toEqual({ owner: 'o', name: 'r', b0: 'feat/$(x)', b1: 'none' })
+    expect(lookup.query).not.toContain('feat/')
+    expect(JSON.parse(requests[1]!.body!).variables).toEqual({ ids: ['OURS'] })
+  })
+
+  it('asks nothing for no branches', async () => {
+    const { adapter, requests } = adapterWith(() => ({}))
+    expect(await adapter.findPullsByBranch('o/r', [])).toEqual([])
+    expect(requests).toHaveLength(0)
+  })
+})
+
 describe('mapViewedFiles', () => {
   it('reads each path\'s state, skipping missing nodes', () => {
     expect(mapViewedFiles([{ path: 'a', viewerViewedState: 'VIEWED' }, null, { path: 'b', viewerViewedState: 'DISMISSED' }, { path: 'c', viewerViewedState: 'UNVIEWED' }]))

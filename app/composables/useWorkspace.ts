@@ -115,6 +115,11 @@ export type Selection =
   | { kind: 'pr', prKey: string }
   /** The stacks and PRs the viewer has a part in, of the repo `overviewRepo` picks. */
   | { kind: 'overview' }
+  /** Every folder the repos are checked out in. */
+  | { kind: 'worktrees' }
+
+/** A page of its own across both panes, with no threads to open. */
+export const isPage = (place: Selection) => place.kind === 'overview' || place.kind === 'worktrees'
 
 const FOLDER_VIEWS_SETTING = 'folderViews'
 const folderViews = shallowRef(DEFAULT_FOLDER_VIEWS)
@@ -154,6 +159,7 @@ function sameSelection(a: Selection, b: Selection): boolean {
     case 'folder': return b.kind === 'folder' && a.id === b.id
     case 'pr': return b.kind === 'pr' && a.prKey === b.prKey
     case 'overview': return b.kind === 'overview'
+    case 'worktrees': return b.kind === 'worktrees'
   }
 }
 
@@ -163,6 +169,7 @@ function isAvailable(place: Selection): boolean {
     case 'folder': return isFolderId(place.id)
     case 'pr': return snapshots.value.has(place.prKey)
     case 'overview': return true
+    case 'worktrees': return true
   }
 }
 
@@ -538,7 +545,7 @@ const currentView = computed<ViewDefinition | null>(() => {
     const pr = snapshots.value.get(current.prKey)?.pr
     return pr ? prView(pr.key, `#${pr.number} ${pr.title}`) : null
   }
-  if (current.kind === 'overview') return null
+  if (isPage(current)) return null
   if (current.id === 'inbox') return inboxView
   if (current.id === 'waiting') return waitingView
   return null
@@ -610,7 +617,7 @@ const selectedThread = computed<ThreadView | null>(() =>
 const currentPr = computed<PullRequest | null>(() => {
   const current = selection.value
   if (current.kind === 'pr') return snapshots.value.get(current.prKey)?.pr ?? null
-  if (current.kind === 'overview') return null
+  if (isPage(current)) return null
   return selectedThread.value?.pr ?? null
 })
 
@@ -671,7 +678,7 @@ const findThread = (threadKey: string | null) => threads.value.find(t => t.threa
 
 /** Shows a selection again, with `view` open in it if that thread is still there. */
 function showPlace(place: Selection, view: ThreadView | null) {
-  if (!view || place.kind === 'overview' || (place.kind === 'pr' && view.pr.key !== place.prKey)) return select(place)
+  if (!view || isPage(place) || (place.kind === 'pr' && view.pr.key !== place.prKey)) return select(place)
   if (place.kind === 'pr') return void openInPrView(view)
   selection.value = place
   void openThread(view)

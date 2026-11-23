@@ -42,6 +42,22 @@ export const PULLS_BY_ID = `query($ids: [ID!]!) {
   nodes(ids: $ids) { ... on PullRequest { ${PULL_FIELDS} } }
 }`
 
+/**
+ * Each branch's closed and merged PRs, newest first, under the alias `b<index>`. Only
+ * what tells this repo's PRs from forks', as the full PR is read by id afterwards.
+ * Branch names are variables, never put into the query's text.
+ */
+export function pullsByBranchQuery(branchCount: number): string {
+  const indexes = Array.from({ length: branchCount }, (_, i) => i)
+  const variables = indexes.map(i => `$b${i}: String!`).join(', ')
+  const fields = indexes.map(i => `b${i}: pullRequests(headRefName: $b${i}, first: 5, states: [CLOSED, MERGED], orderBy: { field: CREATED_AT, direction: DESC }) { nodes { id isCrossRepository } }`)
+  return `query($owner: String!, $name: String!, ${variables}) {
+  repository(owner: $owner, name: $name) {
+    ${fields.join('\n    ')}
+  }
+}`
+}
+
 export const SEARCH_PULL_NUMBERS = `query($q: String!, $after: String) {
   search(query: $q, type: ISSUE, first: 100, after: $after) {
     pageInfo { hasNextPage endCursor }

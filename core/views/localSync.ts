@@ -1,4 +1,4 @@
-import type { SyncStatus } from '../domain/prFiles'
+import type { CommitCounts, SyncStatus } from '../domain/prFiles'
 
 export const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
 
@@ -11,6 +11,12 @@ export function syncLead(status: SyncStatus): string {
     case 'diverged': return 'Local and remote have diverged'
     case 'unknown': return 'Local differs from remote'
   }
+}
+
+/** Commits only one side has, as `↑1 ↓2`, or null when they're the same or can't be counted. */
+export function commitsMark(counts: CommitCounts | null, sync: SyncStatus | null): string | null {
+  if (!counts || sync?.kind === 'in_sync') return null
+  return [counts.ahead ? `↑${counts.ahead}` : '', counts.behind ? `↓${counts.behind}` : ''].filter(Boolean).join(' ') || null
 }
 
 /** What isn't committed in a worktree, or nothing when `git` couldn't say. */

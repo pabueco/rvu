@@ -5,7 +5,7 @@ import { prStateChanges, type ChangeablePrState } from '@core/domain/prStatus'
 import { openReviewRequests } from '@core/domain/reviewers'
 import { isAuthor, isDirectlyRequested } from '@core/domain/roles'
 import type { PendingReviewComment, ReviewVerdict } from '@core/domain/types'
-import { openExternal, revealInFinder } from '~/platform/tauri'
+import { openExternal } from '~/platform/tauri'
 import { services } from './useWorkspace'
 
 /** Opening and copying things about the current PR, for its header, menus and shortcuts. */
@@ -196,10 +196,6 @@ export function usePrCommands() {
     openFileOnGitHub: () => void openFileOnGitHub(),
     worktree,
     openWorktree,
-    revealWorktree: () => {
-      if (worktree.value) void revealInFinder(worktree.value.path)
-    },
-    copyWorktreePath: () => copy(worktree.value?.path, 'path'),
     copyPath: () => copy(files.selectedFile.value?.path, 'path'),
     copyBranch: () => copy(currentPr.value?.headRef, 'branch name'),
     copyCheckout: () => copy(checkout.value, 'checkout command'),

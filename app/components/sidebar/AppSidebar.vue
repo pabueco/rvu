@@ -4,7 +4,8 @@ import { FOLDERS } from '@core/views/folders'
 import { isYourMove } from '@core/domain/stackTurn'
 import { groupByTurn } from '@core/views/overview'
 
-const { sidebar, repos, selection, select, folderCounts, setSidebarHidden, overviewItems } = useWorkspace()
+const { sidebar, repos, selection, select, folderCounts, setSidebarHidden, overviewItems, checkouts } = useWorkspace()
+const { worktrees } = useWorktrees()
 const { writtenDrafts } = useDrafts()
 const { runs, unread } = useActionRuns()
 const counts = computed(() => ({
@@ -21,6 +22,10 @@ const isCurrent = (id: string) => selection.value.kind === 'folder' && selection
 const yourMoves = computed(() => groupByTurn([...overviewItems.value.values()].flat(), 'activity')
   .filter(g => isYourMove(g.turn))
   .reduce((count, g) => count + g.items.length, 0))
+
+/** Only with a checkout is there anything to list. */
+const hasCheckout = computed(() => Object.keys(checkouts.value).length > 0)
+const worktreeCount = computed(() => Object.values(worktrees.value).flat().length)
 </script>
 
 <template>
@@ -45,6 +50,16 @@ const yourMoves = computed(() => groupByTurn([...overviewItems.value.values()].f
           @select="select({ kind: 'overview' })"
         >
           <SidebarCountBadge v-if="yourMoves" :count="yourMoves" />
+        </SidebarNavRow>
+      </AppTooltip>
+      <AppTooltip v-if="hasCheckout" shortcut="goWorktrees" side="right">
+        <SidebarNavRow
+          icon="i-lucide-folders"
+          label="Worktrees"
+          :current="selection.kind === 'worktrees'"
+          @select="select({ kind: 'worktrees' })"
+        >
+          <span v-if="worktreeCount" class="text-xs text-muted tabular-nums">{{ worktreeCount }}</span>
         </SidebarNavRow>
       </AppTooltip>
     </div>

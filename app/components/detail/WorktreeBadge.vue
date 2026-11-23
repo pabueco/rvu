@@ -1,37 +1,27 @@
 <script setup lang="ts">
 import { folderName, worktreeSync } from '@core/domain/worktrees'
-import { changesNote, syncLead } from '@core/views/localSync'
-import { shortcutKeys, type ShortcutId } from '~/shortcuts'
+import { changesNote, commitsMark, syncLead } from '@core/views/localSync'
+import { shortcutKeys } from '~/shortcuts'
 
 // Where the PR on screen is checked out. A click opens it in the editor, and the
 // chevron or a right-click offers the rest. Nothing shows when it isn't checked out.
 const { currentPr } = useWorkspace()
 const commands = usePrCommands()
-const { label: editorName } = useEditor()
+const { editorLabel, menuFor } = useWorktreeActions()
 
 const worktree = commands.worktree
 const sync = computed(() => (worktree.value && currentPr.value ? worktreeSync(worktree.value, currentPr.value) : null))
-
-/** Commits only one side has, shown on the badge when it isn't where GitHub is. */
-const commits = computed(() => {
-  const counts = worktree.value?.counts
-  if (!counts || sync.value?.kind === 'in_sync') return null
-  return [counts.ahead ? `↑${counts.ahead}` : '', counts.behind ? `↓${counts.behind}` : ''].filter(Boolean).join(' ') || null
-})
+const commits = computed(() => commitsMark(worktree.value?.counts ?? null, sync.value))
 
 const tooltip = computed(() => {
   const current = worktree.value
   if (!current) return ''
   const where = current.isMain ? ', the repo’s own checkout' : current.branch ? '' : ', detached at the PR’s head'
   const state = [changesNote(current.changes), sync.value && syncLead(sync.value)].filter(Boolean).join(' · ')
-  return [`Checked out in ${current.path}${where}`, state, `Open in ${editorName.value}`].filter(Boolean).join('\n')
+  return [`Checked out in ${current.path}${where}`, state, `Open in ${editorLabel.value}`].filter(Boolean).join('\n')
 })
 
-const menu = computed(() => [[
-  { label: `Open in ${editorName.value}`, icon: 'i-lucide-code', shortcut: 'openWorktree' as ShortcutId, onSelect: commands.openWorktree },
-  { label: 'Reveal in Finder', icon: 'i-lucide-folder-open', onSelect: commands.revealWorktree },
-  { label: 'Copy path', icon: 'i-lucide-copy', onSelect: commands.copyWorktreePath },
-]])
+const menu = computed(() => (worktree.value ? menuFor(worktree.value.path, 'openWorktree') : []))
 </script>
 
 <template>

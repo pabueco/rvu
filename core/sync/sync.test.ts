@@ -256,6 +256,8 @@ class FakeHost implements HostAdapter {
     }
   }
 
+  findPullsByBranch = async () => []
+
   fetchPulls = async (_repo: string, ids: string[]) => {
     this.fetchCalls.push(ids)
     if (this.failOverSize !== null && ids.length > this.failOverSize) throw new HostError('server', '502')

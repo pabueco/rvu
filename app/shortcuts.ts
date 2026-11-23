@@ -2,7 +2,7 @@ import type { RegisterableHotkey } from '@tanstack/vue-hotkeys'
 
 export type ShortcutId =
   | 'nextThread' | 'previousThread' | 'nextNeedingYou' | 'goBack' | 'goForward'
-  | 'openHighlighted' | 'goInbox' | 'goWaiting' | 'goDrafts' | 'goActions' | 'goOverview' | 'goMainThread' | 'goPrView' | 'goConversation' | 'goFiles' | 'goStack'
+  | 'openHighlighted' | 'goInbox' | 'goWaiting' | 'goDrafts' | 'goActions' | 'goOverview' | 'goWorktrees' | 'goMainThread' | 'goPrView' | 'goConversation' | 'goFiles' | 'goStack'
   | 'filterAll' | 'filterMine' | 'filterReviewing' | 'toggleSelecting'
   | 'reply' | 'reviewComment' | 'reviewApprove' | 'reviewRequestChanges' | 'resolve' | 'markDone' | 'toggleSeen'
   | 'openPr' | 'openThread' | 'openOnGitHub' | 'openInEditor' | 'openWorktree'
@@ -34,7 +34,7 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'nextThread', keys: 'J', label: 'Next item in the list', group: 'Navigate' },
   { id: 'previousThread', keys: 'K', label: 'Previous item in the list', group: 'Navigate' },
   { id: 'nextNeedingYou', keys: 'N', label: 'Next thread that needs you, file you haven’t seen, run you haven’t read, or PR that’s your move', group: 'Navigate' },
-  { id: 'openHighlighted', keys: 'Enter', label: 'Open the highlighted row on the Overview', group: 'Navigate' },
+  { id: 'openHighlighted', keys: 'Enter', label: 'Open the highlighted row on the Overview or Worktrees', group: 'Navigate' },
   // As in a browser. Cmd+← and Cmd+[ also move the cursor and outdent in the editor.
   { id: 'goBack', keys: 'Mod+ArrowLeft', aliases: ['Mod+['], ignoreInputs: true, label: 'Go back', group: 'Navigate' },
   { id: 'goForward', keys: 'Mod+ArrowRight', aliases: ['Mod+]'], ignoreInputs: true, label: 'Go forward', group: 'Navigate' },
@@ -43,6 +43,7 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'goDrafts', keys: ['G', 'D'], label: 'Go to Drafts', group: 'Navigate' },
   { id: 'goActions', keys: ['G', 'A'], label: 'Go to Actions', group: 'Navigate' },
   { id: 'goOverview', keys: ['G', 'O'], label: 'Go to the Overview', group: 'Navigate' },
+  { id: 'goWorktrees', keys: ['G', 'T'], label: 'Go to Worktrees', group: 'Navigate' },
   { id: 'goMainThread', keys: ['G', 'M'], label: 'Go to the PR’s main thread', group: 'Navigate' },
   { id: 'goPrView', keys: ['G', 'P'], label: 'Open the thread in PR view', group: 'Navigate' },
   { id: 'goConversation', keys: ['G', 'C'], label: 'Show the PR’s conversation', group: 'Navigate' },
@@ -98,7 +99,7 @@ export const SHORTCUTS: Shortcut[] = [
 
 /** What the command bar offers at any time. Keys like `j` only make sense as keys. */
 export const APP_COMMANDS: ShortcutId[] = [
-  'goInbox', 'goWaiting', 'goDrafts', 'goActions', 'goOverview', 'filterAll', 'filterMine', 'filterReviewing', 'toggleSelecting',
+  'goInbox', 'goWaiting', 'goDrafts', 'goActions', 'goOverview', 'goWorktrees', 'filterAll', 'filterMine', 'filterReviewing', 'toggleSelecting',
   'toggleRunPanel', 'toggleReplyPlacement', 'toggleSplitPreview', 'toggleSidebar', 'addRepo', 'reload', 'openSettings', 'showShortcuts',
   'zoomIn', 'zoomOut', 'zoomReset', 'contentTextLarger', 'contentTextSmaller',
 ]

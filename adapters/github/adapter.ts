@@ -12,7 +12,7 @@ import {
 import {
   ADD_COMMENT, ADD_REACTION, DELETE_PENDING_REVIEW, START_PENDING_REVIEW, SUBMIT_PENDING_REVIEW, SUBMIT_REVIEW, CHECK_DETAILS, CLOSE_PULL, CONVERT_PULL_TO_DRAFT, DELETE_ISSUE_COMMENT, DELETE_REVIEW_COMMENT, MARK_PULL_READY, MENTIONABLE_USERS, MORE_COMMENTS, MORE_REVIEWS, MORE_THREAD_COMMENTS, MORE_THREADS, PULL_SIGNALS,
   PULLS_BY_ID, PULLS_SIGNALS, REACTORS, REMOVE_REACTION, REOPEN_PULL, REPLY_TO_THREAD, RESOLVE_THREAD, SEARCH_PULL_NUMBERS, THREAD_STATES_BY_ID, UNRESOLVE_THREAD, UPDATE_ISSUE_COMMENT, UPDATE_PULL, UPDATE_REVIEW,
-  UPDATE_REVIEW_COMMENT, MARK_FILE_VIEWED, UNMARK_FILE_VIEWED, VIEWED_FILES,
+  UPDATE_REVIEW_COMMENT, MARK_FILE_VIEWED, UNMARK_FILE_VIEWED, VIEWED_FILES, pullsByBranchQuery,
 } from './queries'
 import type { Transport, TransportResponse } from './transport'
 
@@ -210,6 +210,20 @@ export class GitHubAdapter implements HostAdapter {
       snapshots.push(mapPull(raw))
     }
     return snapshots
+  }
+
+  async findPullsByBranch(repo: string, branches: string[]): Promise<PullSnapshot[]> {
+    if (!branches.length) return []
+    const [owner, name] = repo.split('/')
+    type Found = { nodes: { id: string, isCrossRepository: boolean }[] }
+    const variables = Object.fromEntries(branches.map((branch, i) => [`b${i}`, branch]))
+    const { repository } = await this.graphql<{ repository: Record<string, Found> | null }>(
+      pullsByBranchQuery(branches.length),
+      { owner, name, ...variables },
+    )
+    // A fork's branch of the same name is someone else's.
+    const ids = branches.flatMap((_, i) => repository?.[`b${i}`]?.nodes.find(pr => !pr.isCrossRepository)?.id ?? [])
+    return ids.length ? this.fetchPulls(repo, ids) : []
   }
 
   async fetchThreadStates(_repo: string, nodeIds: string[]): Promise<PullThreadStates[]> {
