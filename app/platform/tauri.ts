@@ -8,6 +8,7 @@ import { openUrl, revealItemInDir } from '@tauri-apps/plugin-opener'
 import type { Transport } from '@adapters/github/transport'
 import type { RawBranchSummary } from '@adapters/git/branchSummary'
 import type { RawLocalPr } from '@adapters/git/localPr'
+import type { RawWorktreeStatus } from '@adapters/git/worktrees'
 import type { ApfelTransport } from '@adapters/llm/apfel'
 import type { EditorLaunch } from '@core/domain/editor'
 import type { Db } from '@adapters/store/db'
@@ -129,6 +130,11 @@ export function gitShowFile(checkout: string, commit: string, path: string): Pro
 /** `git worktree list --porcelain -z`, or null when `git` can't say. */
 export function gitWorktrees(checkout: string): Promise<string | null> {
   return invoke<string | null>('git_worktrees', { checkout })
+}
+
+/** What's uncommitted in a worktree, and how its HEAD stands against `remoteHead`. Null when `git` can't say. */
+export function gitWorktreeStatus(folder: string, remoteHead: string | null): Promise<RawWorktreeStatus | null> {
+  return invoke<RawWorktreeStatus | null>('git_worktree_status', { folder, remoteHead })
 }
 
 /** Fetches one commit into the checkout's objects, and nothing else. Throws what `git` said. */

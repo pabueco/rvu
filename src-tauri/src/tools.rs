@@ -295,18 +295,43 @@ pub fn git_local_pr(checkout: &str, branch: &str, base: &str, remote_head: &str)
     .trim()
     .to_owned();
     let merge_base = merge_base(checkout, &tip, base);
-    let has_remote_head = git_in(checkout, &["cat-file", "-e", &format!("{remote_head}^{{commit}}")], GIT_TIMEOUT).is_some();
-    let counts = has_remote_head
-        .then(|| {
-            git_in(
-                checkout,
-                &["rev-list", "--left-right", "--count", &format!("{remote_head}...{tip}")],
-                GIT_TIMEOUT,
-            )
-        })
-        .flatten();
+    let counts = counts_against(checkout, remote_head, &tip);
     let remotes = git_in(checkout, &["remote", "-v"], GIT_TIMEOUT).unwrap_or_default();
     Some(LocalPr { tip, merge_base, counts, remotes })
+}
+
+/// `rev-list --left-right --count <remote_head>...<tip>`: how many commits `tip` is
+/// behind and ahead. None when the remote head isn't here, so they can't be counted.
+fn counts_against(checkout: &str, remote_head: &str, tip: &str) -> Option<String> {
+    git_in(checkout, &["cat-file", "-e", &format!("{remote_head}^{{commit}}")], GIT_TIMEOUT)?;
+    git_in(
+        checkout,
+        &["rev-list", "--left-right", "--count", &format!("{remote_head}...{tip}")],
+        GIT_TIMEOUT,
+    )
+}
+
+/// What `git` says about a worktree, for the TypeScript side to interpret.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorktreeStatus {
+    /// `git status --porcelain=v2 -z`.
+    pub status: String,
+    /// When its newest commit was made, or empty without one.
+    pub last_commit: String,
+    /// How its HEAD stands against `remote_head`, as in `LocalPr`.
+    pub counts: Option<String>,
+}
+
+/// What's uncommitted in a worktree, and where its HEAD is. Only reads, and without
+/// `status` refreshing the index, which takes the lock a commit made meanwhile needs.
+pub fn git_worktree_status(folder: &str, remote_head: Option<&str>) -> Option<WorktreeStatus> {
+    let status = git_in(folder, &["--no-optional-locks", "status", "--porcelain=v2", "-z"], GIT_TIMEOUT)?;
+    let last_commit = git_in(folder, &["log", "-1", "--format=%cI"], GIT_TIMEOUT).unwrap_or_default();
+    let counts = remote_head
+        .filter(|head| is_commit_id(head))
+        .and_then(|head| counts_against(folder, head, "HEAD"));
+    Some(WorktreeStatus { status, last_commit: last_commit.trim().to_owned(), counts })
 }
 
 /// Where `tip` left its base. The base is the local branch and every remote's copy
@@ -629,6 +654,21 @@ mod tests {
         assert!(git_local_pr(&checkout, "missing", "main", &main).is_none());
         let unknown = "0".repeat(40);
         assert!(git_local_pr(&checkout, "feature", "main", &unknown).unwrap().counts.is_none());
+    }
+
+    #[test]
+    fn reads_what_a_worktree_has_uncommitted() {
+        let checkout = repo("status");
+        let main = rev(&checkout, "main");
+        let clean = git_worktree_status(&checkout, Some(&main)).unwrap();
+        assert_eq!(clean.status, "");
+        assert!(!clean.last_commit.is_empty());
+        assert_eq!(clean.counts.as_deref().map(str::trim), Some("0\t1"));
+
+        fs::write(Path::new(&checkout).join("new.txt"), "new\n").unwrap();
+        let dirty = git_worktree_status(&checkout, None).unwrap();
+        assert!(dirty.status.starts_with("? new.txt\0"));
+        assert!(dirty.counts.is_none());
     }
 
     #[test]

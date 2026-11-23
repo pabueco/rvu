@@ -25,7 +25,7 @@ use serde_json::{Map, Value};
 use tauri::menu::{Menu, MenuItem, MenuItemKind, Submenu};
 use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, Emitter, Manager, State};
-use tools::{ApfelRun, BranchSummary, GhStatus, LocalPr};
+use tools::{ApfelRun, BranchSummary, GhStatus, LocalPr, WorktreeStatus};
 
 #[tauri::command]
 async fn gh_status() -> Result<GhStatus, String> {
@@ -99,6 +99,13 @@ async fn git_fetch_commit(checkout: String, remote: String, commit: String) -> R
     tauri::async_runtime::spawn_blocking(move || tools::git_fetch_commit(&checkout, &remote, &commit))
         .await
         .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn git_worktree_status(folder: String, remote_head: Option<String>) -> Result<Option<WorktreeStatus>, String> {
+    tauri::async_runtime::spawn_blocking(move || tools::git_worktree_status(&folder, remote_head.as_deref()))
+        .await
+        .map_err(|e| e.to_string())
 }
 
 /// Blocking, because the first open waits for the login environment to resolve.
@@ -347,6 +354,7 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         git_fetch_commit,
         git_show_file,
         git_worktrees,
+        git_worktree_status,
         editor_open,
         apfel_info,
         apfel_generate,
@@ -385,6 +393,7 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         git_fetch_commit,
         git_show_file,
         git_worktrees,
+        git_worktree_status,
         editor_open,
         apfel_info,
         apfel_generate,

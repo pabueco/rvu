@@ -27,10 +27,9 @@ import { move, startHistory, visit, type History } from '@core/views/history'
 import { defaultThreadForPr } from '@core/views/navigation'
 import { inboxView, needsYouByPr, needsYouSinceByPr, prView, runView, waitingView, type ViewDefinition, type ViewGroup } from '@core/views/threadViews'
 import { parseBranchSummary } from '@adapters/git/branchSummary'
-import { parseWorktrees, worktreeFor } from '@adapters/git/worktrees'
 import { localBranchesFromGtState } from '@adapters/graphite/state'
 import { clampSize, CONTENT_TEXT_SIZE, IMAGE_MAX_WIDTH, UI_ZOOM } from '~/displaySize'
-import { gitBranchSummary, gitWorktrees, gtState, tauriDb, tauriTransport } from '~/platform/tauri'
+import { gitBranchSummary, gtState, tauriDb, tauriTransport } from '~/platform/tauri'
 import { pruneCollapsedGroups } from './useCollapsed'
 
 const VIEWER_SETTING = 'viewer'
@@ -930,18 +929,6 @@ async function setCheckout(repo: string, path: string | null) {
   void refreshLocalBranches(repo, true)
 }
 
-/**
- * Where the PR's code is: the worktree its branch is checked out in, read anew each
- * time as worktrees come and go outside the app, or else the repo's checkout.
- * Null without a checkout.
- */
-async function prFolder(pr: PullRequest): Promise<string | null> {
-  const checkout = checkouts.value[pr.repo]
-  if (!checkout) return null
-  const raw = await gitWorktrees(checkout).catch(() => null)
-  return worktreeFor(parseWorktrees(raw ?? ''), pr.headRef, pr.headOid) ?? checkout
-}
-
 /** Repos where some PR carries a Graphite stack comment. */
 const reposWithGraphiteComments = computed(() => {
   const found = new Set<string>()
@@ -1123,7 +1110,6 @@ export function useWorkspace() {
     inboxThreads,
     checkouts,
     setCheckout,
-    prFolder,
     providerModeOf,
     providerOf,
     setProviderMode,

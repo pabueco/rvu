@@ -17,13 +17,17 @@ export interface LocalPr {
   counts: CommitCounts | null
 }
 
+/** Reads `rev-list --left-right --count <remote head>...<tip>`: behind, then ahead. */
+export function parseCounts(raw: string | null): CommitCounts | null {
+  const [behind, ahead] = (raw ?? '').trim().split(/\s+/).map(Number)
+  return Number.isInteger(ahead) && Number.isInteger(behind) ? { ahead: ahead!, behind: behind! } : null
+}
+
 export function parseLocalPr(raw: RawLocalPr): LocalPr {
-  const [behind, ahead] = (raw.counts ?? '').trim().split(/\s+/).map(Number)
-  const counted = Number.isInteger(ahead) && Number.isInteger(behind)
   return {
     tip: raw.tip.trim(),
     mergeBase: raw.mergeBase?.trim() || null,
-    counts: counted ? { ahead: ahead!, behind: behind! } : null,
+    counts: parseCounts(raw.counts),
   }
 }
 

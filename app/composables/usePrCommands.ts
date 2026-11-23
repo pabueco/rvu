@@ -10,7 +10,7 @@ import { services } from './useWorkspace'
 
 /** Opening and copying things about the current PR, for its header, menus and shortcuts. */
 export function usePrCommands() {
-  const { currentPr, selectedThread, selection, checkouts, prFolder, providerOf, openInPrView, threadUrlFor, viewer, snapshots, threads, openThread, refreshCurrentPr } = useWorkspace()
+  const { currentPr, selectedThread, selection, checkouts, providerOf, openInPrView, threadUrlFor, viewer, snapshots, threads, openThread, refreshCurrentPr } = useWorkspace()
   const copy = useCopy()
   const toast = useToast()
 
@@ -23,6 +23,7 @@ export function usePrCommands() {
 
   const files = usePrFiles()
   const editor = useEditor()
+  const { folderOf } = useWorktrees()
 
   /** The file in the Files tab, otherwise the open thread's. */
   const editorTarget = computed(() => {
@@ -37,7 +38,7 @@ export function usePrCommands() {
   async function openInEditor() {
     const pr = currentPr.value
     const target = editorTarget.value
-    const folder = pr && target ? await prFolder(pr) : null
+    const folder = pr && target ? await folderOf(pr) : null
     if (folder && target) await editor.open({ folder, file: target.path, line: target.line })
   }
 

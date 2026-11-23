@@ -3,7 +3,7 @@ import { BACKGROUND_ENV, prEnv } from '@core/actions/env'
 import {
   endRun, failedToStart, isRunning, isUnread, outcomeOf, reconcile, runNotification, runsToPrune, staleRuns, startRun, type ActionRun,
 } from '@core/actions/run'
-import type { PullRequest } from '@core/domain/types'
+import { repoOfPrKey, type PullRequest } from '@core/domain/types'
 import { matchesRole } from '@core/views/roleFilter'
 import { folderRuns, panelRuns, prNumberOf } from '@core/views/runList'
 import { groupByStackAndPr } from '@core/views/threadGroups'
@@ -12,6 +12,7 @@ import { disposeTerminal, lastTerminalSize } from '~/components/actions/terminal
 import { onRunEnded, runCancel, runsList, runsPrune, runStart, type RunEnded } from '~/platform/runs'
 import { notificationSettings, notify } from './useNotifications'
 import { services, whenReady } from './useWorkspace'
+import { useWorktrees } from './useWorktrees'
 
 const ACTIONS_SETTING = 'actions'
 const PANEL_COLLAPSED_SETTING = 'runPanelCollapsed'
@@ -131,6 +132,8 @@ async function onEnded({ runId, exitCode, signal }: RunEnded) {
   const next = new Set(cancelling.value)
   next.delete(runId)
   cancelling.value = next
+  // Actions often add worktrees, or commit in them.
+  void useWorktrees().refresh(repoOfPrKey(run.prKey))
 }
 
 /** Pulls in what happened while the page wasn't there, and trims the history. */
@@ -191,7 +194,8 @@ export function useActionRuns() {
     initialized = true
     whenReady(load)
   }
-  const { prFolder, snapshots } = useWorkspace()
+  const { snapshots } = useWorkspace()
+  const { folderOf } = useWorktrees()
   const toast = useToast()
 
   /**
@@ -228,7 +232,7 @@ export function useActionRuns() {
     }
     reveal(run)
     try {
-      const cwd = await prFolder(pr)
+      const cwd = await folderOf(pr)
       if (!cwd) throw new Error(`Set a checkout for ${pr.repo} to run actions.`)
       const { cols, rows } = lastTerminalSize()
       await runStart({
