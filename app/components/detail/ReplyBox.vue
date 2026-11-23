@@ -28,6 +28,8 @@ const editor = ref<{ focus(): void, appendBlock(text: string): void } | null>(nu
 
 const canReply = computed(() => canReplyIn(props.view.thread))
 const hasText = computed(() => body.value.trim().length > 0)
+// What's typed during a send would be lost, or left on screen but not in the draft.
+const sending = computed(() => draft.value?.status === 'sending')
 const isQueued = computed(() => draft.value?.status === 'queued')
 const uploading = computed(() => hasUploadPlaceholder(body.value))
 const review = computed(() => draft.value?.review ?? null)
@@ -172,6 +174,7 @@ watch(quoteRequest, (request) => {
         :view="view"
         :placeholder="placeholder"
         :fill="side"
+        :read-only="sending"
         :class="{ 'flex-1 min-h-0': side }"
         :replace-detached="(placeholder, insert) => replaceInDraft(view, placeholder, insert)"
         @submit="primary.run()"

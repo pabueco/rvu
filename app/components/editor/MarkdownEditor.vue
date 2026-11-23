@@ -14,6 +14,7 @@ const props = defineProps<{
   participants: string[]
   /** Fills the height it's given, instead of growing with the text up to a limit. */
   fill?: boolean
+  readOnly?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -122,6 +123,7 @@ const theme = EditorView.theme({
 
 /** The placeholder can change while the editor lives, such as when choosing to review. */
 const placeholderSlot = new Compartment()
+const readOnlySlot = new Compartment()
 
 onMounted(() => {
   view = new EditorView({
@@ -135,6 +137,7 @@ onMounted(() => {
         dropCursor(),
         EditorView.lineWrapping,
         placeholderSlot.of(placeholderExtension(props.placeholder ?? '')),
+        readOnlySlot.of(EditorState.readOnly.of(props.readOnly)),
         autocompletion({ override: [mentionSource], icons: false, activateOnTyping: true }),
         // Before the default keymap, so Mod-Enter doesn't insert a line.
         keymap.of([
@@ -153,7 +156,7 @@ onMounted(() => {
         }),
         EditorView.domEventHandlers({
           paste(event, target) {
-            if (!hasFiles(event.clipboardData)) return false
+            if (target.state.readOnly || !hasFiles(event.clipboardData)) return false
             event.preventDefault()
             const { from, to } = target.state.selection.main
             emit('files', filesIn(event.clipboardData!), from, to)
@@ -166,7 +169,7 @@ onMounted(() => {
             return true
           },
           drop(event, target) {
-            if (!hasFiles(event.dataTransfer)) return false
+            if (target.state.readOnly || !hasFiles(event.dataTransfer)) return false
             event.preventDefault()
             // After the line, because a file gets its own paragraph, and landing inside
             // the line would split whatever's there, even an image that's already in.
@@ -189,6 +192,10 @@ onMounted(() => {
 
 watch(() => props.placeholder, (text) => {
   view?.dispatch({ effects: placeholderSlot.reconfigure(placeholderExtension(text ?? '')) })
+})
+
+watch(() => props.readOnly, (readOnly) => {
+  view?.dispatch({ effects: readOnlySlot.reconfigure(EditorState.readOnly.of(readOnly)) })
 })
 
 // Outside changes, such as clearing after a send.

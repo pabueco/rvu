@@ -15,6 +15,7 @@ const props = defineProps<{
   replaceDetached?: (placeholder: string, insert: string) => void
   /** Fills the height it's given, for the reply section next to the thread. */
   fill?: boolean
+  readOnly?: boolean
 }>()
 const emit = defineEmits<{
   'update:modelValue': [value: string]
@@ -284,6 +285,7 @@ defineExpose({
           :mentions="mentions"
           :participants="participants"
           :fill="fill"
+          :read-only="readOnly"
           @submit="emit('submit')"
           @submit-alternative="emit('submitAlternative')"
           @files="attach"
