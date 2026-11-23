@@ -2,14 +2,36 @@
 import type { ViewedState } from '../../core/domain/fileSeen'
 import type { FileChange, FileStatus } from '../../core/domain/prFiles'
 import type {
-  Actor, CheckDetail, CheckFailure, CheckItem, CheckKind, CheckSummary, ConvEvent, Mergeable, MessageRemote, PendingReview, PendingReviewComment, PrSignals, PullRequest, PullSnapshot, PushActivity, Reaction,
-  ReactionContent, ReactorLists, ReviewDecision, ReviewRequest, ThreadRecord,
+  Actor,
+  CheckDetail,
+  CheckFailure,
+  CheckItem,
+  CheckKind,
+  CheckSummary,
+  ConvEvent,
+  Mergeable,
+  MessageRemote,
+  PendingReview,
+  PendingReviewComment,
+  PrSignals,
+  PullRequest,
+  PullSnapshot,
+  PushActivity,
+  Reaction,
+  ReactionContent,
+  ReactorLists,
+  ReviewDecision,
+  ReviewRequest,
+  ThreadRecord,
 } from '../../core/domain/types'
 import { makePrKey } from '../../core/domain/types'
 
-export interface RawActor { login: string, __typename?: string }
+export interface RawActor {
+  login: string
+  __typename?: string
+}
 export interface RawConnection<T> {
-  pageInfo?: { hasNextPage: boolean, endCursor: string | null }
+  pageInfo?: { hasNextPage: boolean; endCursor: string | null }
   nodes: (T | null)[]
 }
 export interface RawReactionGroup {
@@ -76,29 +98,44 @@ export interface RawReview extends RawMessage {
   comments: { totalCount: number }
 }
 export type RawTimelineItem =
-  | { __typename: 'PullRequestCommit', commit: { oid: string, committedDate: string } }
-  | { __typename: 'HeadRefForcePushedEvent', createdAt: string, actor: RawActor | null, beforeCommit: { oid: string } | null, afterCommit: { oid: string } | null }
+  | { __typename: 'PullRequestCommit'; commit: { oid: string; committedDate: string } }
+  | {
+      __typename: 'HeadRefForcePushedEvent'
+      createdAt: string
+      actor: RawActor | null
+      beforeCommit: { oid: string } | null
+      afterCommit: { oid: string } | null
+    }
 export interface RawReviewRequestEvent {
   createdAt: string
   actor?: RawActor | null
-  requestedReviewer: { login?: string, combinedSlug?: string } | null
+  requestedReviewer: { login?: string; combinedSlug?: string } | null
 }
 export type RawCheckContext =
   | {
-    __typename: 'CheckRun'
-    id: string
-    name: string
-    status: string
-    conclusion: string | null
-    startedAt: string | null
-    url: string
-    checkSuite: { app: { slug: string } | null, workflowRun: { workflow: { name: string } } | null }
-  }
-  | { __typename: 'StatusContext', context: string, state: string, targetUrl: string | null }
+      __typename: 'CheckRun'
+      id: string
+      name: string
+      status: string
+      conclusion: string | null
+      startedAt: string | null
+      url: string
+      checkSuite: { app: { slug: string } | null; workflowRun: { workflow: { name: string } } | null }
+    }
+  | { __typename: 'StatusContext'; context: string; state: string; targetUrl: string | null }
 export interface RawCheckDetail {
   id?: string
-  steps: { nodes: ({ name: string, conclusion: string | null } | null)[] | null } | null
-  annotations: { nodes: ({ path: string, message: string, annotationLevel: string | null, location: { start: { line: number } } } | null)[] | null } | null
+  steps: { nodes: ({ name: string; conclusion: string | null } | null)[] | null } | null
+  annotations: {
+    nodes:
+      | ({
+          path: string
+          message: string
+          annotationLevel: string | null
+          location: { start: { line: number } }
+        } | null)[]
+      | null
+  } | null
 }
 export interface RawSignals {
   reviewDecision: string | null
@@ -127,7 +164,9 @@ export interface RawPullSummary {
   author: RawActor | null
   repository: { nameWithOwner: string }
   assignees: RawConnection<{ login: string }>
-  reviewRequests: RawConnection<{ requestedReviewer: { __typename: string, login?: string, combinedSlug?: string } | null }>
+  reviewRequests: RawConnection<{
+    requestedReviewer: { __typename: string; login?: string; combinedSlug?: string } | null
+  }>
 }
 export interface RawPull extends RawMessage, RawPullSummary {
   body: string
@@ -171,7 +210,7 @@ export function mapPullRequest(raw: RawPullSummary): PullRequest {
 }
 
 /** GraphQL says "cursor" with type Bot, REST says "cursor[bot]". One spelling here. */
-export function mapActor(raw: { login: string, __typename?: string, type?: string } | null): Actor | null {
+export function mapActor(raw: { login: string; __typename?: string; type?: string } | null): Actor | null {
   if (!raw) return null
   const isBot = raw.__typename === 'Bot' || raw.type === 'Bot' || raw.login.endsWith('[bot]')
   return { login: raw.login.replace(/\[bot\]$/, ''), kind: isBot ? 'bot' : 'user' }
@@ -185,10 +224,12 @@ export function mapReactions(groups: RawReactionGroup[] | null): Reaction[] {
 }
 
 export function mapReactors(groups: RawReactorGroup[] | null): ReactorLists {
-  return Object.fromEntries((groups ?? []).map(group => [
-    group.content,
-    (group.reactors.nodes ?? []).flatMap(node => node?.login ? [node.login] : []),
-  ]))
+  return Object.fromEntries(
+    (groups ?? []).map(group => [
+      group.content,
+      (group.reactors.nodes ?? []).flatMap(node => (node?.login ? [node.login] : [])),
+    ]),
+  )
 }
 
 /** A PR's description and a submitted review can't be deleted, so only comments pass `canDelete`. */
@@ -278,7 +319,13 @@ function latestChecks(contexts: RawCheckContext[]): LatestCheck[] {
   const latest = new Map<string, LatestCheck>()
   for (const context of contexts) {
     if (context.__typename === 'StatusContext') {
-      latest.set(`status:${context.context}`, { at: '', state: context.state, id: null, name: context.context, url: context.targetUrl })
+      latest.set(`status:${context.context}`, {
+        at: '',
+        state: context.state,
+        id: null,
+        name: context.context,
+        url: context.targetUrl,
+      })
       continue
     }
     if (IGNORED_CHECKS.has(context.name)) continue
@@ -327,8 +374,9 @@ export function mapChecks(contexts: RawCheckContext[]): CheckSummary | null {
 
 export function mapCheckDetail(raw: RawCheckDetail): CheckDetail {
   const failedStep = present(raw.steps?.nodes ?? []).find(step => step.conclusion && FAILED_CHECKS.has(step.conclusion))
-  const annotation = present(raw.annotations?.nodes ?? []).find(a =>
-    a.annotationLevel === 'FAILURE' && a.message.trim() && !GENERIC_FAILURE.test(a.message.trim()))
+  const annotation = present(raw.annotations?.nodes ?? []).find(
+    a => a.annotationLevel === 'FAILURE' && a.message.trim() && !GENERIC_FAILURE.test(a.message.trim()),
+  )
   return {
     failedStep: failedStep?.name ?? null,
     message: annotation
@@ -418,7 +466,14 @@ export function mapPull(raw: RawPull): PullSnapshot {
     const first = comments.find(c => c.state !== 'PENDING')
     const key = first ? `${prKey}:t:${t.id}` : null
     for (const c of comments.filter(c => c.state === 'PENDING')) {
-      pendingComments.push({ id: c.id, threadKey: key, path: t.path, line: t.line ?? t.originalLine, body: c.body, url: c.url })
+      pendingComments.push({
+        id: c.id,
+        threadKey: key,
+        path: t.path,
+        line: t.line ?? t.originalLine,
+        body: c.body,
+        url: c.url,
+      })
     }
     if (!first || !key) continue
     threads.push({
@@ -511,8 +566,7 @@ export function mapPull(raw: RawPull): PullSnapshot {
         commit: item.afterCommit?.oid,
         replacedCommit: item.beforeCommit?.oid,
       })
-    }
-    else {
+    } else {
       events.push({
         id: `${prKey}:commit:${item.commit.oid}`,
         kind: 'push',
@@ -547,12 +601,12 @@ export interface RawRestPull {
   state: string
   created_at: string
   updated_at: string
-  user: { login: string, type?: string } | null
+  user: { login: string; type?: string } | null
   assignees?: { login: string }[] | null
   requested_reviewers?: { login: string }[] | null
   requested_teams?: { slug: string }[] | null
-  head: { ref: string, sha: string, repo: { full_name: string } | null }
-  base: { ref: string, sha: string, repo: { full_name: string } }
+  head: { ref: string; sha: string; repo: { full_name: string } | null }
+  base: { ref: string; sha: string; repo: { full_name: string } }
 }
 
 /** The list endpoint's view of a PR: enough to place it, without threads. */
@@ -618,7 +672,12 @@ export interface RawPullFile {
   patch?: string
 }
 
-const FILE_STATUSES: Record<string, FileStatus> = { added: 'added', copied: 'added', removed: 'removed', renamed: 'renamed' }
+const FILE_STATUSES: Record<string, FileStatus> = {
+  added: 'added',
+  copied: 'added',
+  removed: 'removed',
+  renamed: 'renamed',
+}
 
 export function mapPullFile(raw: RawPullFile): FileChange {
   const status = FILE_STATUSES[raw.status] ?? 'modified'
@@ -648,6 +707,10 @@ export function decodeFileContent(raw: RawFileContent): string | null {
 
 const VIEWED_STATES: Record<string, ViewedState> = { VIEWED: 'viewed', DISMISSED: 'dismissed' }
 
-export function mapViewedFiles(nodes: ({ path: string, viewerViewedState: string } | null)[]): Record<string, ViewedState> {
-  return Object.fromEntries(present(nodes).map(node => [node.path, VIEWED_STATES[node.viewerViewedState] ?? 'unviewed']))
+export function mapViewedFiles(
+  nodes: ({ path: string; viewerViewedState: string } | null)[],
+): Record<string, ViewedState> {
+  return Object.fromEntries(
+    present(nodes).map(node => [node.path, VIEWED_STATES[node.viewerViewedState] ?? 'unviewed']),
+  )
 }

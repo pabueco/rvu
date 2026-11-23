@@ -32,13 +32,13 @@ export interface ThreadActivity {
   at: string | null
 }
 
-const REVIEW_VERDICTS: Record<string, { kind: ActivityKind, verb: string }> = {
+const REVIEW_VERDICTS: Record<string, { kind: ActivityKind; verb: string }> = {
   APPROVED: { kind: 'approved', verb: 'approved' },
   CHANGES_REQUESTED: { kind: 'changes_requested', verb: 'requested changes' },
 }
 
 /** What a review said, in a word: approved, requested changes, or anything else as reviewed. */
-export const reviewVerdict = (review: Pick<ConvEvent, 'reviewState'> | null): { kind: ActivityKind, verb: string } =>
+export const reviewVerdict = (review: Pick<ConvEvent, 'reviewState'> | null): { kind: ActivityKind; verb: string } =>
   REVIEW_VERDICTS[review?.reviewState ?? ''] ?? { kind: 'reviewed', verb: 'reviewed' }
 
 /** "icons.ts:42", for a code thread. */

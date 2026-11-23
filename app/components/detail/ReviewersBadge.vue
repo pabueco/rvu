@@ -4,7 +4,7 @@ import { reviewLabel, reviewStatus, type ReviewStatus } from '@core/domain/prSta
 import { REVIEWER_STATE_LABELS, reviewers, type Reviewer, type ReviewerState } from '@core/domain/reviewers'
 import type { PullSnapshot } from '@core/domain/types'
 
-const props = defineProps<{ snapshot: PullSnapshot, now: number }>()
+const props = defineProps<{ snapshot: PullSnapshot; now: number }>()
 
 const { reviewBots } = useWorkspace()
 
@@ -13,10 +13,10 @@ const BADGES = {
   changes_requested: { icon: 'i-lucide-file-diff', color: 'caution' },
   review_required: { icon: 'i-lucide-eye', color: 'warning' },
   review_requested: { icon: 'i-lucide-eye', color: 'neutral' },
-} as const satisfies Record<ReviewStatus, { icon: string, color: string }>
+} as const satisfies Record<ReviewStatus, { icon: string; color: string }>
 const ONLY_COMMENTS = { icon: 'i-lucide-message-square', color: 'neutral' } as const
 
-const ROW_ICONS: Record<ReviewerState, { name: string, class: string }> = {
+const ROW_ICONS: Record<ReviewerState, { name: string; class: string }> = {
   changes_requested: { name: 'i-lucide-file-diff', class: 'text-caution' },
   requested: { name: 'i-lucide-circle-dashed', class: 'text-dimmed' },
   approved: { name: 'i-lucide-check', class: 'text-success' },
@@ -27,9 +27,9 @@ const ROW_ICONS: Record<ReviewerState, { name: string, class: string }> = {
 const list = computed(() => reviewers(props.snapshot, reviewBots.value))
 const status = computed(() => reviewStatus(props.snapshot, reviewBots.value))
 const label = computed(() => reviewLabel(status.value, list.value.people))
-const badge = computed(() => status.value ? BADGES[status.value] : ONLY_COMMENTS)
+const badge = computed(() => (status.value ? BADGES[status.value] : ONLY_COMMENTS))
 
-const name = (r: Reviewer) => r.kind === 'team' ? r.name : `@${r.name}`
+const name = (r: Reviewer) => (r.kind === 'team' ? r.name : `@${r.name}`)
 
 function detail(r: Reviewer) {
   const by = r.requestedBy ? ` by @${r.requestedBy}` : ''
@@ -43,20 +43,20 @@ function detail(r: Reviewer) {
     <UBadge size="md" variant="soft" v-bind="badge" :label="label" class="shrink-0" />
     <template #content>
       <div class="w-max min-w-72 max-w-[min(28rem,90vw)] p-1 text-sm">
-        <p v-if="!list.people.length" class="px-2 py-1 text-muted">
-          No reviewers yet.
-        </p>
+        <p v-if="!list.people.length" class="px-2 py-1 text-muted">No reviewers yet.</p>
         <ul v-else>
           <li v-for="r in list.people" :key="r.name" class="flex items-center gap-1.5 px-2 py-1">
             <UIcon :name="ROW_ICONS[r.state].name" class="size-4 shrink-0" :class="ROW_ICONS[r.state].class" />
             <span class="min-w-0 flex-1 truncate select-text" :title="name(r)">{{ name(r) }}</span>
-            <span class="ml-4 shrink-0 text-xs text-muted" :title="r.at ? new Date(r.at).toLocaleString() : undefined">{{ detail(r) }}</span>
+            <span
+              class="ml-4 shrink-0 text-xs text-muted"
+              :title="r.at ? new Date(r.at).toLocaleString() : undefined"
+              >{{ detail(r) }}</span
+            >
           </li>
         </ul>
         <template v-if="list.bots.length">
-          <p class="mt-1 border-t border-default px-2 pt-2 pb-1 text-xs font-medium text-muted">
-            Bots
-          </p>
+          <p class="mt-1 border-t border-default px-2 pt-2 pb-1 text-xs font-medium text-muted">Bots</p>
           <ul class="opacity-70">
             <li v-for="r in list.bots" :key="r.name" class="flex items-center gap-1.5 px-2 py-1">
               <UIcon :name="ROW_ICONS[r.state].name" class="size-4 shrink-0" :class="ROW_ICONS[r.state].class" />

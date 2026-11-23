@@ -13,7 +13,16 @@ const props = defineProps<{
 }>()
 const { setResolved, markDone, clearOverride, setReplyPlacement, snapshots } = useWorkspace()
 const {
-  drafts, updateText, flushText, replaceInDraft, sendThreadDraft, queueThreadDraft, unqueueThreadDraft, setResolveOnSend, setReview, discard,
+  drafts,
+  updateText,
+  flushText,
+  replaceInDraft,
+  sendThreadDraft,
+  queueThreadDraft,
+  unqueueThreadDraft,
+  setResolveOnSend,
+  setReview,
+  discard,
 } = useDrafts()
 const commands = usePrCommands()
 
@@ -24,7 +33,7 @@ const draft = computed(() => drafts.value.get(key.value) ?? null)
 const body = ref(draft.value?.body ?? '')
 const busy = ref<'send' | 'queue' | 'review' | 'resolve' | 'done' | null>(null)
 const actionError = ref<string | null>(null)
-const editor = ref<{ focus(): void, appendBlock(text: string): void } | null>(null)
+const editor = ref<{ focus(): void; appendBlock(text: string): void } | null>(null)
 
 const canReply = computed(() => canReplyIn(props.view.thread))
 const hasText = computed(() => body.value.trim().length > 0)
@@ -35,36 +44,65 @@ const uploading = computed(() => hasUploadPlaceholder(body.value))
 const review = computed(() => draft.value?.review ?? null)
 const pendingReview = computed(() => snapshots.value.get(props.view.pr.key)?.pendingReview ?? null)
 /** Comments already in the viewer's pending review, which go out with the review written here. */
-const pendingComments = computed(() => review.value ? pendingReview.value?.comments ?? [] : [])
-const canSend = computed(() =>
-  (hasText.value || canBeEmpty({ review: review.value }, pendingComments.value.length)) && !busy.value && !uploading.value)
+const pendingComments = computed(() => (review.value ? (pendingReview.value?.comments ?? []) : []))
+const canSend = computed(
+  () =>
+    (hasText.value || canBeEmpty({ review: review.value }, pendingComments.value.length)) &&
+    !busy.value &&
+    !uploading.value,
+)
 
 // Starting a pending review on GitHub doesn't change the PR, so syncing doesn't notice
 // it. Writing a review sends it along, and a reply on code can only join it.
-const reviewMatters = computed(() => review.value !== null || (props.view.thread.kind === 'code' && commands.canReview.value))
-watch(reviewMatters, (matters) => {
-  if (matters) void services().engine.refresh(props.view.pr.key).catch(() => {})
-}, { immediate: true })
+const reviewMatters = computed(
+  () => review.value !== null || (props.view.thread.kind === 'code' && commands.canReview.value),
+)
+watch(
+  reviewMatters,
+  matters => {
+    if (matters)
+      void services()
+        .engine.refresh(props.view.pr.key)
+        .catch(() => {})
+  },
+  { immediate: true },
+)
 const canToggle = computed(() => canToggleResolved(props.view.thread))
 const resolvable = computed(() => canResolve(props.view.thread))
 const error = computed(() => actionError.value ?? draft.value?.error ?? null)
 // A review chosen before the PR closed stays visible, so it's clear what sending does.
-const reviewable = computed(() => props.view.thread.kind === 'main' && (commands.canReview.value || review.value !== null))
+const reviewable = computed(
+  () => props.view.thread.kind === 'main' && (commands.canReview.value || review.value !== null),
+)
 
-const VERDICTS: { value: ReviewVerdict, label: string, icon: string, color: 'neutral' | 'success' | 'caution', send: string }[] = [
+const VERDICTS: {
+  value: ReviewVerdict
+  label: string
+  icon: string
+  color: 'neutral' | 'success' | 'caution'
+  send: string
+}[] = [
   { value: 'comment', label: 'Comment', icon: 'i-lucide-message-square', color: 'neutral', send: 'Submit review' },
   { value: 'approve', label: 'Approve', icon: 'i-lucide-check', color: 'success', send: 'Approve' },
-  { value: 'request_changes', label: 'Request changes', icon: 'i-lucide-file-diff', color: 'caution', send: 'Request changes' },
+  {
+    value: 'request_changes',
+    label: 'Request changes',
+    icon: 'i-lucide-file-diff',
+    color: 'caution',
+    send: 'Request changes',
+  },
 ]
 const verdict = computed(() => VERDICTS.find(v => v.value === review.value) ?? null)
-const verdictMenu = computed(() => [VERDICTS.map(option => ({
-  label: option.label,
-  icon: option.icon,
-  ui: { itemLeadingIcon: option.color === 'neutral' ? undefined : `text-${option.color}` },
-  type: 'checkbox' as const,
-  checked: option.value === review.value,
-  onSelect: () => setReview(props.view, option.value),
-}))])
+const verdictMenu = computed(() => [
+  VERDICTS.map(option => ({
+    label: option.label,
+    icon: option.icon,
+    ui: { itemLeadingIcon: option.color === 'neutral' ? undefined : `text-${option.color}` },
+    type: 'checkbox' as const,
+    checked: option.value === review.value,
+    onSelect: () => setReview(props.view, option.value),
+  })),
+])
 
 const placeholder = computed(() => {
   if (review.value === 'approve' || (review.value && pendingComments.value.length)) return 'Optional comment…'
@@ -74,7 +112,8 @@ const placeholder = computed(() => {
 
 const replyHint = computed(() => {
   if (props.view.thread.kind === 'review_summary') return 'Posts to the main conversation.'
-  if (joinsReview.value) return 'Your review is pending, so GitHub adds replies on code to it. Submit it from the main thread.'
+  if (joinsReview.value)
+    return 'Your review is pending, so GitHub adds replies on code to it. Submit it from the main thread.'
   return null
 })
 
@@ -85,7 +124,7 @@ watch(draft, (current, previous) => {
   if (!current && previous) body.value = ''
 })
 
-watch(body, (value) => {
+watch(body, value => {
   if (value === (draft.value?.body ?? '')) return
   updateText(props.view, value)
 })
@@ -97,11 +136,9 @@ async function run(what: NonNullable<typeof busy.value>, action: () => Promise<v
   actionError.value = null
   try {
     await action()
-  }
-  catch (e) {
+  } catch (e) {
     actionError.value = e instanceof Error ? e.message : String(e)
-  }
-  finally {
+  } finally {
     busy.value = null
   }
 }
@@ -142,25 +179,49 @@ const joinsReview = computed(() => props.view.thread.kind === 'code' && pendingR
  */
 const replyActions = computed<[ReplyAction, ReplyAction | null]>(() => {
   if (joinsReview.value) {
-    return [{ id: 'review', label: 'Add to review', tooltip: 'Add to your pending review. Nobody sees it until you submit the review.', run: addToReview }, null]
+    return [
+      {
+        id: 'review',
+        label: 'Add to review',
+        tooltip: 'Add to your pending review. Nobody sees it until you submit the review.',
+        run: addToReview,
+      },
+      null,
+    ]
   }
   const sendNow: ReplyAction = { id: 'send', label: verdict.value?.send ?? 'Send now', tooltip: 'Send now', run: send }
   if (!commands.canReview.value) {
     if (isQueued.value) return [sendNow, null]
-    return [sendNow, { id: 'queue', label: 'Send after push', tooltip: 'Send after the next push. Use {commit} to link the new commit.', run: queue }]
+    return [
+      sendNow,
+      {
+        id: 'queue',
+        label: 'Send after push',
+        tooltip: 'Send after the next push. Use {commit} to link the new commit.',
+        run: queue,
+      },
+    ]
   }
   if (props.view.thread.kind !== 'code') return [sendNow, null]
-  return [sendNow, { id: 'review', label: 'Start review', tooltip: 'Start a review with this reply. Nobody sees it until you submit the review.', run: addToReview }]
+  return [
+    sendNow,
+    {
+      id: 'review',
+      label: 'Start review',
+      tooltip: 'Start a review with this reply. Nobody sees it until you submit the review.',
+      run: addToReview,
+    },
+  ]
 })
 const primary = computed(() => replyActions.value[0])
 const secondary = computed(() => replyActions.value[1])
 
 const toggleResolved = () => run('resolve', () => setResolved(props.view, !props.view.thread.isResolved))
-const toggleDone = () => run('done', () => props.view.overridden ? clearOverride(props.view) : markDone(props.view))
+const toggleDone = () => run('done', () => (props.view.overridden ? clearOverride(props.view) : markDone(props.view)))
 
 const { focusRequest, quoteRequest } = useThreadNavigation()
 watch(focusRequest, () => editor.value?.focus())
-watch(quoteRequest, (request) => {
+watch(quoteRequest, request => {
   if (request) editor.value?.appendBlock(quoteBlock(request.text))
 })
 </script>
@@ -210,7 +271,10 @@ watch(quoteRequest, (request) => {
           </template>
         </template>
         <template #tools>
-          <AppTooltip shortcut="toggleReplyPlacement" :text="side ? 'Move reply below the thread' : 'Move reply to the right'">
+          <AppTooltip
+            shortcut="toggleReplyPlacement"
+            :text="side ? 'Move reply below the thread' : 'Move reply to the right'"
+          >
             <UButton
               :icon="side ? 'i-lucide-panel-bottom' : 'i-lucide-panel-right'"
               size="xs"
@@ -231,9 +295,7 @@ watch(quoteRequest, (request) => {
       <p v-if="isQueued" class="flex items-center gap-1.5 text-xs text-primary" role="status">
         <UIcon name="i-lucide-clock" class="size-3.5" />
         Sends after the next push to #{{ view.pr.number }}.
-        <button type="button" class="underline hover:text-default" @click="unqueueThreadDraft(view)">
-          Don’t wait
-        </button>
+        <button type="button" class="underline hover:text-default" @click="unqueueThreadDraft(view)">Don’t wait</button>
       </p>
     </template>
 

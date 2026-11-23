@@ -1,6 +1,11 @@
 import {
-  DEFAULT_NOTIFICATION_SETTINGS, diffInbox, notificationsFor, wantedThreads,
-  type NotificationContent, type NotificationSettings, type NotificationTarget,
+  DEFAULT_NOTIFICATION_SETTINGS,
+  diffInbox,
+  notificationsFor,
+  wantedThreads,
+  type NotificationContent,
+  type NotificationSettings,
+  type NotificationTarget,
 } from '@core/domain/notifications'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { isPermissionGranted, onAction, requestPermission, sendNotification } from '@tauri-apps/plugin-notification'
@@ -46,17 +51,20 @@ async function setup() {
   const { store } = services()
 
   notified = await store.loadNotified()
-  baselined = new Set(await store.getSetting<string[]>(BASELINE_SETTING) ?? [])
-  notificationSettings.value = { ...DEFAULT_NOTIFICATION_SETTINGS, ...await store.getSetting<Partial<NotificationSettings>>(SETTINGS_SETTING) }
+  baselined = new Set((await store.getSetting<string[]>(BASELINE_SETTING)) ?? [])
+  notificationSettings.value = {
+    ...DEFAULT_NOTIFICATION_SETTINGS,
+    ...(await store.getSetting<Partial<NotificationSettings>>(SETTINGS_SETTING)),
+  }
 
   // Not awaited: macOS may wait on a person answering, and sync shouldn't.
   void (async () => {
     permitted = await isPermissionGranted()
-    if (!permitted) permitted = await requestPermission() === 'granted'
+    if (!permitted) permitted = (await requestPermission()) === 'granted'
   })()
 
   // Has to exist before the first notification, or its clicks aren't reported.
-  await onAction((event) => {
+  await onAction(event => {
     const id = event.notification?.id
     const target = (id !== undefined && targets.get(id)) || lastTarget
     void showMainWindow()
@@ -69,7 +77,11 @@ async function setup() {
     for (const repo of repos.value) {
       const state = syncStates.value[repo]
       if (state?.lastSyncedAt && state.pending === 0 && !baselined.has(repo)) {
-        const { record } = diffInbox(threads.value.filter(t => t.pr.repo === repo), notified, new Set())
+        const { record } = diffInbox(
+          threads.value.filter(t => t.pr.repo === repo),
+          notified,
+          new Set(),
+        )
         notified = { ...notified, ...record }
         await store.recordNotified(record)
         baselined = new Set([...baselined, repo])
@@ -95,9 +107,13 @@ async function setup() {
   watch(threads, scheduleCheck)
   watch(syncStates, scheduleCheck, { deep: true })
 
-  watch(() => notificationSettings.value.dockBadge ? folderCounts.value.inbox : 0, (count) => {
-    void getCurrentWindow().setBadgeCount(count > 0 ? count : undefined)
-  }, { immediate: true })
+  watch(
+    () => (notificationSettings.value.dockBadge ? folderCounts.value.inbox : 0),
+    count => {
+      void getCurrentWindow().setBadgeCount(count > 0 ? count : undefined)
+    },
+    { immediate: true },
+  )
 }
 
 /** Call once from the app to start notifying. Settings uses the rest. */

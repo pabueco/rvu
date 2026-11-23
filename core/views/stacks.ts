@@ -41,8 +41,15 @@ export interface StackView extends StackSignals {
  */
 export function toStackViewPr(
   s: PullSnapshot,
-  { viewer, needsYou = () => 0, needsYouSince = () => null, titleParser = defaultTitleParser, reviewBots = [], requireAllApprovals = DEFAULT_APPROVAL_RULES.requireAllApprovals }: SidebarInput,
-  place?: { parentKey: string | null, branchDepth: number },
+  {
+    viewer,
+    needsYou = () => 0,
+    needsYouSince = () => null,
+    titleParser = defaultTitleParser,
+    reviewBots = [],
+    requireAllApprovals = DEFAULT_APPROVAL_RULES.requireAllApprovals,
+  }: SidebarInput,
+  place?: { parentKey: string | null; branchDepth: number },
 ): SidebarPr {
   const ctx = {
     viewer,
@@ -63,9 +70,10 @@ export function buildStackViews(input: SidebarInput): StackView[] {
   const open = snapshots.filter(s => s.pr.status === 'open')
   const byKey = new Map(open.map(s => [s.pr.key, s]))
 
-  return detectStacks(open).map((stack) => {
+  return detectStacks(open).map(stack => {
     const prs = stack.members.map(m =>
-      toStackViewPr(byKey.get(m.prKey)!, input, { parentKey: m.parentKey, branchDepth: m.branchDepth }))
+      toStackViewPr(byKey.get(m.prKey)!, input, { parentKey: m.parentKey, branchDepth: m.branchDepth }),
+    )
     const turns = memberTurns(prs)
     const members: StackPr[] = prs.map(m => ({ ...m, turn: turns.get(m.pr.key) ?? null }))
     return {
@@ -107,13 +115,13 @@ function authorsOf(members: StackPr[], viewer: Viewer): Actor[] {
 }
 
 /** One glyph in a stack's strip, or several in a row with the same status. */
-export type StripMark = { kind: 'pr', pr: StackPr } | { kind: 'run', prs: StackPr[] }
+export type StripMark = { kind: 'pr'; pr: StackPr } | { kind: 'run'; prs: StackPr[] }
 
 export interface StripLayout {
   /** The main line, closest to trunk first. */
   main: StripMark[]
   /** Side branches, each drawn from the main-line PR it starts at. */
-  branches: { parentKey: string, marks: StripMark[] }[]
+  branches: { parentKey: string; marks: StripMark[] }[]
 }
 
 /** This many PRs in a row with the same status become one counted mark. */
@@ -133,7 +141,8 @@ export function stripLayout(members: StackPr[], currentKey: string | null = null
   /** The main-line PR a side branch starts from. */
   const attachOf = (m: StackPr): string => {
     let current = m
-    while (current.branchDepth > 0 && current.parentKey && byKey.has(current.parentKey)) current = byKey.get(current.parentKey)!
+    while (current.branchDepth > 0 && current.parentKey && byKey.has(current.parentKey))
+      current = byKey.get(current.parentKey)!
     return current.pr.key
   }
   const sides = new Map<string, StackPr[]>()
@@ -144,9 +153,12 @@ export function stripLayout(members: StackPr[], currentKey: string | null = null
   }
 
   /** PRs still loading never collapse either, so each keeps its own placeholder. */
-  const runKey = (m: StackPr) => (m.pr.key === currentKey ? null : m.progress?.tone ?? (m.loaded ? 'none' : null))
+  const runKey = (m: StackPr) => (m.pr.key === currentKey ? null : (m.progress?.tone ?? (m.loaded ? 'none' : null)))
   return {
-    main: collapseRuns(bottomFirst.filter(m => m.branchDepth === 0), runKey),
+    main: collapseRuns(
+      bottomFirst.filter(m => m.branchDepth === 0),
+      runKey,
+    ),
     branches: [...sides].map(([parentKey, prs]) => ({ parentKey, marks: collapseRuns(prs, runKey) })),
   }
 }

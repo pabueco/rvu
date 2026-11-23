@@ -16,10 +16,12 @@ const editing = computed(() => linkRuleEdit.value?.ruleId != null)
 
 const open = computed({
   get: () => linkRuleEdit.value !== null,
-  set: (value) => { if (!value) linkRuleEdit.value = null },
+  set: value => {
+    if (!value) linkRuleEdit.value = null
+  },
 })
 
-watch(linkRuleEdit, (edit) => {
+watch(linkRuleEdit, edit => {
   if (!edit) return
   // A copy, so closing without saving leaves the rule as it was.
   draft.value = structuredClone(toRaw(edit.draft))
@@ -32,33 +34,41 @@ const scopeItems = computed(() => {
   return [{ label: 'All repos', value: ALL_REPOS }, ...[...known].sort().map(repo => ({ label: repo, value: repo }))]
 })
 
-const matchItems = [{ label: 'Text has', value: 'text' }, { label: 'Address has', value: 'url' }]
-const matchKind = (link: DraftLink) => link.selector.urlIncludes !== undefined ? 'url' : 'text'
+const matchItems = [
+  { label: 'Text has', value: 'text' },
+  { label: 'Address has', value: 'url' },
+]
+const matchKind = (link: DraftLink) => (link.selector.urlIncludes !== undefined ? 'url' : 'text')
 const matchValue = (link: DraftLink) => link.selector.urlIncludes ?? link.selector.textIncludes ?? ''
 function setMatch(link: DraftLink, kind: string, value: string) {
   link.selector = kind === 'url' ? { urlIncludes: value } : { textIncludes: value }
 }
 
-const rule = computed(() => draft.value
-  ? ruleFromDraft({ ...draft.value, repo: scope.value === ALL_REPOS ? null : scope.value }, linkRuleEdit.value?.ruleId ?? 'draft')
-  : null)
+const rule = computed(() =>
+  draft.value
+    ? ruleFromDraft(
+        { ...draft.value, repo: scope.value === ALL_REPOS ? null : scope.value },
+        linkRuleEdit.value?.ruleId ?? 'draft',
+      )
+    : null,
+)
 
-const reach = computed(() => rule.value ? linkRuleReach(rule.value) : 0)
+const reach = computed(() => (rule.value ? linkRuleReach(rule.value) : 0))
 
 async function save() {
   if (!rule.value || saving.value) return
   saving.value = true
   try {
     const id = linkRuleEdit.value?.ruleId
-    await setLinkRules(id
-      ? linkRules.value.map(r => r.id === id ? rule.value! : r)
-      : [...linkRules.value, { ...rule.value, id: `rule-${Date.now().toString(36)}` }])
+    await setLinkRules(
+      id
+        ? linkRules.value.map(r => (r.id === id ? rule.value! : r))
+        : [...linkRules.value, { ...rule.value, id: `rule-${Date.now().toString(36)}` }],
+    )
     linkRuleEdit.value = null
-  }
-  catch (e) {
+  } catch (e) {
     toast.add({ title: e instanceof Error ? e.message : String(e), color: 'error' })
-  }
-  finally {
+  } finally {
     saving.value = false
   }
 }
@@ -77,14 +87,18 @@ async function save() {
         </UFormField>
 
         <UFormField label="Links" help="Only ticked links show, each found by what its text or address contains.">
-          <p v-if="!draft.links.length" class="text-sm text-muted">
-            This comment has no links.
-          </p>
+          <p v-if="!draft.links.length" class="text-sm text-muted">This comment has no links.</p>
           <ul class="space-y-3">
             <li v-for="(link, index) in draft.links" :key="index" class="flex items-start gap-2">
               <UCheckbox v-model="link.picked" class="mt-1.5" :aria-label="`Show ${link.text}`" />
               <div class="min-w-0 flex-1 space-y-1">
-                <UInput v-model="link.label" size="sm" class="w-full" :placeholder="draft.label || link.text" :disabled="!link.picked" />
+                <UInput
+                  v-model="link.label"
+                  size="sm"
+                  class="w-full"
+                  :placeholder="draft.label || link.text"
+                  :disabled="!link.picked"
+                />
                 <div class="flex gap-1">
                   <USelect
                     :model-value="matchKind(link)"
@@ -117,7 +131,13 @@ async function save() {
           label="Recognized by"
           :help="`Text that comments by @${draft.author} have to contain. It should be the same on every PR.`"
         >
-          <UInput v-model="draft.marker" class="w-full font-mono" autocapitalize="off" autocomplete="off" spellcheck="false" />
+          <UInput
+            v-model="draft.marker"
+            class="w-full font-mono"
+            autocapitalize="off"
+            autocomplete="off"
+            spellcheck="false"
+          />
         </UFormField>
 
         <UFormField label="Repos">
@@ -126,7 +146,11 @@ async function save() {
 
         <div class="flex items-center justify-between gap-3">
           <p class="text-xs text-muted" role="status">
-            {{ rule ? `Would show on ${reach} open ${reach === 1 ? 'PR' : 'PRs'}.` : 'Needs a name, the text to recognize, and ticked links that say what they match.' }}
+            {{
+              rule
+                ? `Would show on ${reach} open ${reach === 1 ? 'PR' : 'PRs'}.`
+                : 'Needs a name, the text to recognize, and ticked links that say what they match.'
+            }}
           </p>
           <UButton type="submit" :label="editing ? 'Save' : 'Add'" :loading="saving" :disabled="!rule" />
         </div>

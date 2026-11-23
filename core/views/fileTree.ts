@@ -3,16 +3,16 @@ import type { FileChange } from '../domain/prFiles'
 
 export type FileTreeNode =
   | {
-    kind: 'folder'
-    /** The whole path, which also names it for collapsing. */
-    path: string
-    /** Folders that hold nothing but one folder are shown as one, so this can be `a/b/c`. */
-    name: string
-    /** Every file underneath, however deep. */
-    fileCount: number
-    children: FileTreeNode[]
-  }
-  | { kind: 'file', file: FileChange }
+      kind: 'folder'
+      /** The whole path, which also names it for collapsing. */
+      path: string
+      /** Folders that hold nothing but one folder are shown as one, so this can be `a/b/c`. */
+      name: string
+      /** Every file underneath, however deep. */
+      fileCount: number
+      children: FileTreeNode[]
+    }
+  | { kind: 'file'; file: FileChange }
 
 export interface FileTreeRow {
   node: FileTreeNode
@@ -28,7 +28,7 @@ export interface FileTreeOptions {
   keepPath: string | null
 }
 
-export const dirOf = (path: string) => path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : ''
+export const dirOf = (path: string) => (path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '')
 export const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1)
 
 interface Dir {
@@ -46,7 +46,7 @@ export function fileTree(files: FileChange[], { filter, hideSeen, seenOf, keepPa
     let dir = root
     for (const part of file.path.split('/').slice(0, -1)) {
       let next = dir.dirs.get(part)
-      if (!next) dir.dirs.set(part, next = { dirs: new Map(), files: [] })
+      if (!next) dir.dirs.set(part, (next = { dirs: new Map(), files: [] }))
       dir = next
     }
     dir.files.push(file)
@@ -78,14 +78,16 @@ function folderNode(path: string, name: string, dir: Dir): FileTreeNode {
 
 /** What's on screen, top to bottom: collapsed folders hide what's in them. */
 export function treeRows(nodes: FileTreeNode[], isCollapsed: (path: string) => boolean, depth = 0): FileTreeRow[] {
-  return nodes.flatMap(node => node.kind === 'file' || isCollapsed(node.path)
-    ? [{ node, depth }]
-    : [{ node, depth }, ...treeRows(node.children, isCollapsed, depth + 1)])
+  return nodes.flatMap(node =>
+    node.kind === 'file' || isCollapsed(node.path)
+      ? [{ node, depth }]
+      : [{ node, depth }, ...treeRows(node.children, isCollapsed, depth + 1)],
+  )
 }
 
 /** The files among the rows, in order, for moving through them with the keyboard. */
 export function filesOf(rows: FileTreeRow[]): FileChange[] {
-  return rows.flatMap(({ node }) => node.kind === 'file' ? [node.file] : [])
+  return rows.flatMap(({ node }) => (node.kind === 'file' ? [node.file] : []))
 }
 
 export function seenProgress(files: FileChange[], seenOf: (file: FileChange) => SeenState) {

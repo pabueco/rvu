@@ -27,7 +27,16 @@ interface Case {
   pendingComments?: number
 }
 
-function snapshot({ author = 'me', requests = [], requestedAt, events = [], signals = {}, isDraft = false, loaded = true, pendingComments = 0 }: Case) {
+function snapshot({
+  author = 'me',
+  requests = [],
+  requestedAt,
+  events = [],
+  signals = {},
+  isDraft = false,
+  loaded = true,
+  pendingComments = 0,
+}: Case) {
   return {
     pr: {
       author: { login: author, kind: 'user' },
@@ -41,7 +50,17 @@ function snapshot({ author = 'me', requests = [], requestedAt, events = [], sign
     reviewRequestedAt: requestedAt,
     detailUpdatedAt: loaded ? 't' : null,
     pendingReview: pendingComments
-      ? { id: 'PRR', comments: Array.from({ length: pendingComments }, (_, i) => ({ id: `c${i}`, threadKey: null, path: 'a.ts', line: 1, body: '', url: '' })) }
+      ? {
+          id: 'PRR',
+          comments: Array.from({ length: pendingComments }, (_, i) => ({
+            id: `c${i}`,
+            threadKey: null,
+            path: 'a.ts',
+            line: 1,
+            body: '',
+            url: '',
+          })),
+        }
       : null,
   } satisfies Partial<PullSnapshot>
 }
@@ -55,7 +74,10 @@ const other = (c: Case) => label({ author: 'evan', ...c }, 'other')
 
 describe('prProgress for the author', () => {
   it('calls a draft a draft, whatever else is going on', () => {
-    expect(mine({ isDraft: true, events: [review('lucy', 'CHANGES_REQUESTED', '1')] })).toMatchObject({ tone: 'draft', label: 'Draft' })
+    expect(mine({ isDraft: true, events: [review('lucy', 'CHANGES_REQUESTED', '1')] })).toMatchObject({
+      tone: 'draft',
+      label: 'Draft',
+    })
   })
 
   it('puts changes requested first, over any approval', () => {
@@ -65,11 +87,14 @@ describe('prProgress for the author', () => {
 
   it('names who left feedback that needs a reply', () => {
     const events = [review('lucy', 'COMMENTED', '1')]
-    expect(mine({ events, requests: [user('ben')] }, { needsYou: 2 })).toMatchObject({ tone: 'action', label: 'Feedback from lucy' })
+    expect(mine({ events, requests: [user('ben')] }, { needsYou: 2 })).toMatchObject({
+      tone: 'action',
+      label: 'Feedback from lucy',
+    })
     expect(mine({ requests: [user('ben')] }, { needsYou: 1 })?.label).toBe('New feedback')
   })
 
-  it('stays ready to merge when an approval\'s message needs a reply', () => {
+  it("stays ready to merge when an approval's message needs a reply", () => {
     const events = [review('evan', 'APPROVED', '1'), review('bot', 'COMMENTED', '1', 'bot')]
     expect(mine({ events }, { needsYou: 1 })).toMatchObject({ tone: 'ready', label: 'Ready to merge' })
   })
@@ -79,8 +104,13 @@ describe('prProgress for the author', () => {
   })
 
   it('waits for everyone asked, and anyone who only commented', () => {
-    expect(mine({ requests: [user('lucy'), user('ben')] })).toMatchObject({ tone: 'waiting', label: 'Waiting for lucy, ben' })
-    expect(mine({ requests: [user('ben')], events: [review('lucy', 'COMMENTED', '1')] })?.label).toBe('Waiting for ben, lucy')
+    expect(mine({ requests: [user('lucy'), user('ben')] })).toMatchObject({
+      tone: 'waiting',
+      label: 'Waiting for lucy, ben',
+    })
+    expect(mine({ requests: [user('ben')], events: [review('lucy', 'COMMENTED', '1')] })?.label).toBe(
+      'Waiting for ben, lucy',
+    )
     expect(mine({ requests: [user('a'), user('b'), user('c')] })?.label).toBe('Waiting for 3 reviewers')
   })
 
@@ -90,7 +120,10 @@ describe('prProgress for the author', () => {
 
   it('counts approvals while others are still to answer', () => {
     const events = [review('lucy', 'APPROVED', '1')]
-    expect(mine({ events, requests: [user('ben')] })).toMatchObject({ tone: 'waiting', label: 'Waiting for ben · 1/2 approved' })
+    expect(mine({ events, requests: [user('ben')] })).toMatchObject({
+      tone: 'waiting',
+      label: 'Waiting for ben · 1/2 approved',
+    })
   })
 
   it('waits again for someone asked to look again after requesting changes', () => {
@@ -104,26 +137,43 @@ describe('prProgress for the author', () => {
     expect(mine({ events })?.label).toBe('Ready to merge')
   })
 
-  it('is the author\'s move when approved but checks fail or the branch conflicts', () => {
+  it("is the author's move when approved but checks fail or the branch conflicts", () => {
     const events = [review('lucy', 'APPROVED', '1')]
-    expect(mine({ events, signals: { checks: failing } })).toMatchObject({ tone: 'action', label: 'Approved · checks failing' })
-    expect(mine({ events, signals: { mergeable: 'conflicting' } })).toMatchObject({ tone: 'action', label: 'Approved · conflicts' })
+    expect(mine({ events, signals: { checks: failing } })).toMatchObject({
+      tone: 'action',
+      label: 'Approved · checks failing',
+    })
+    expect(mine({ events, signals: { mergeable: 'conflicting' } })).toMatchObject({
+      tone: 'action',
+      label: 'Approved · conflicts',
+    })
   })
 
   it('waits on checks still running once approved', () => {
     const events = [review('lucy', 'APPROVED', '1')]
-    expect(mine({ events, signals: { checks: running } })).toMatchObject({ tone: 'waiting', label: 'Approved · checks running', waitingOn: [] })
+    expect(mine({ events, signals: { checks: running } })).toMatchObject({
+      tone: 'waiting',
+      label: 'Approved · checks running',
+      waitingOn: [],
+    })
   })
 
-  it('goes by the host\'s approval without waiting for everyone, when told not to', () => {
-    const c = { events: [review('lucy', 'APPROVED', '1')], requests: [user('ben')], signals: { reviewDecision: 'approved' as const } }
+  it("goes by the host's approval without waiting for everyone, when told not to", () => {
+    const c = {
+      events: [review('lucy', 'APPROVED', '1')],
+      requests: [user('ben')],
+      signals: { reviewDecision: 'approved' as const },
+    }
     expect(mine(c)?.label).toBe('Waiting for ben · 1/2 approved')
     expect(mine(c, { requireAllApprovals: false })?.label).toBe('Ready to merge')
   })
 
   it('trusts the host when it wants more approvals', () => {
     const events = [review('lucy', 'APPROVED', '1')]
-    expect(mine({ events, signals: { reviewDecision: 'review_required' } })).toMatchObject({ tone: 'action', label: 'Needs another approval' })
+    expect(mine({ events, signals: { reviewDecision: 'review_required' } })).toMatchObject({
+      tone: 'action',
+      label: 'Needs another approval',
+    })
   })
 
   it('leaves out bot reviews, unless they count', () => {
@@ -139,9 +189,14 @@ describe('prProgress for the author', () => {
 })
 
 describe('prProgress for a reviewer', () => {
-  it('reminds of a review with comments that isn\'t submitted, before anything else', () => {
-    expect(reviewing({ requests: [user('me')], pendingComments: 2 })).toMatchObject({ tone: 'action', label: '2 pending, not submitted' })
-    expect(reviewing({ events: [review('me', 'APPROVED', '1')], pendingComments: 1 })?.label).toBe('1 pending, not submitted')
+  it("reminds of a review with comments that isn't submitted, before anything else", () => {
+    expect(reviewing({ requests: [user('me')], pendingComments: 2 })).toMatchObject({
+      tone: 'action',
+      label: '2 pending, not submitted',
+    })
+    expect(reviewing({ events: [review('me', 'APPROVED', '1')], pendingComments: 1 })?.label).toBe(
+      '1 pending, not submitted',
+    )
   })
 
   it('asks for a first review, directly or through a team', () => {
@@ -151,13 +206,19 @@ describe('prProgress for a reviewer', () => {
 
   it('tells a second request apart from the first', () => {
     const events = [review('me', 'CHANGES_REQUESTED', '1')]
-    expect(reviewing({ events, requests: [user('me')] })).toMatchObject({ tone: 'action', label: 'Re-review requested' })
+    expect(reviewing({ events, requests: [user('me')] })).toMatchObject({
+      tone: 'action',
+      label: 'Re-review requested',
+    })
     expect(reviewing({ events, requests: [user('me')], requestedAt: { me: '2' } })?.label).toBe('Re-review requested')
   })
 
   it('shows an approval at once, while the host still lists the answered request', () => {
     const events = [review('me', 'APPROVED', '2')]
-    expect(reviewing({ events, requests: [user('me')], requestedAt: { me: '1' } })).toMatchObject({ tone: 'done', label: 'Approved' })
+    expect(reviewing({ events, requests: [user('me')], requestedAt: { me: '1' } })).toMatchObject({
+      tone: 'done',
+      label: 'Approved',
+    })
   })
 
   it('goes by the viewer’s own review once a team request is answered', () => {
@@ -173,7 +234,10 @@ describe('prProgress for a reviewer', () => {
   it('waits for the author after asking for changes, until they push', () => {
     const asked = [review('me', 'CHANGES_REQUESTED', '2')]
     expect(reviewing({ events: [push('1'), ...asked] })).toMatchObject({ tone: 'waiting', label: 'Waiting for evan' })
-    expect(reviewing({ events: [...asked, push('3')] })).toMatchObject({ tone: 'action', label: 'Updated since your review' })
+    expect(reviewing({ events: [...asked, push('3')] })).toMatchObject({
+      tone: 'action',
+      label: 'Updated since your review',
+    })
   })
 
   it('treats a comment review the same way', () => {
@@ -183,7 +247,10 @@ describe('prProgress for a reviewer', () => {
 
   it('is done after approving, saying who is still to answer', () => {
     const events = [review('me', 'APPROVED', '1')]
-    expect(reviewing({ events, requests: [user('ben')] })).toMatchObject({ tone: 'done', label: 'You approved · waiting for ben' })
+    expect(reviewing({ events, requests: [user('ben')] })).toMatchObject({
+      tone: 'done',
+      label: 'You approved · waiting for ben',
+    })
     expect(reviewing({ events })).toMatchObject({ tone: 'done', label: 'Approved' })
     expect(reviewing({ events: [...events, push('2')] })?.label).toBe('Approved')
   })
@@ -192,7 +259,10 @@ describe('prProgress for a reviewer', () => {
 describe('prProgress for someone following along', () => {
   it('states facts, never the viewer’s move', () => {
     expect(other({ requests: [user('ben')] })).toMatchObject({ tone: 'waiting', label: 'Waiting for review' })
-    expect(other({ events: [review('lucy', 'CHANGES_REQUESTED', '1')] })).toMatchObject({ tone: 'blocked', label: 'Changes requested by lucy' })
+    expect(other({ events: [review('lucy', 'CHANGES_REQUESTED', '1')] })).toMatchObject({
+      tone: 'blocked',
+      label: 'Changes requested by lucy',
+    })
     expect(other({ events: [review('lucy', 'APPROVED', '1')], requests: [user('ben')] })?.label).toBe('1/2 approved')
     expect(other({ events: [review('lucy', 'APPROVED', '1')] })?.label).toBe('Approved')
     expect(other({})).toBeNull()
@@ -208,7 +278,7 @@ describe('who a PR waits for', () => {
     expect(reviewing({ events: [review('me', 'CHANGES_REQUESTED', '1')] })?.waitingOn).toEqual(['evan'])
   })
 
-  it('names the author of someone else\'s PR with changes requested, but not the viewer', () => {
+  it("names the author of someone else's PR with changes requested, but not the viewer", () => {
     const events = [review('lucy', 'CHANGES_REQUESTED', '1')]
     expect(other({ events })?.waitingOn).toEqual(['evan'])
     expect(mine({ events })?.waitingOn).toEqual([])
@@ -220,12 +290,16 @@ describe('who a PR waits for', () => {
     expect(named).toMatchObject({ tone: 'waiting', label: 'Waiting for ben' })
   })
 
-  it('makes asking for reviewers the author\'s move, when asked to name who it waits for', () => {
+  it("makes asking for reviewers the author's move, when asked to name who it waits for", () => {
     expect(other({})).toBeNull()
-    expect(label({ author: 'evan' }, 'other', { namesWaiting: true })).toMatchObject({ tone: 'waiting', label: 'No reviewers yet', waitingOn: ['evan'] })
+    expect(label({ author: 'evan' }, 'other', { namesWaiting: true })).toMatchObject({
+      tone: 'waiting',
+      label: 'No reviewers yet',
+      waitingOn: ['evan'],
+    })
   })
 
-  it('is empty when it\'s the viewer\'s move', () => {
+  it("is empty when it's the viewer's move", () => {
     expect(reviewing({ requests: [user('me')] })?.waitingOn).toEqual([])
   })
 })
@@ -246,7 +320,7 @@ describe('since when a PR has stood where it is', () => {
     expect(reviewing({ events: [review('me', 'CHANGES_REQUESTED', 't3'), push('t6')] })?.since).toBe('t6')
   })
 
-  it('goes by the longest-waiting thread when replies are the viewer\'s move', () => {
+  it("goes by the longest-waiting thread when replies are the viewer's move", () => {
     expect(mine({ requests: [user('ben')] }, { needsYou: 2, needsYouSince: 't1' })?.since).toBe('t1')
   })
 
@@ -264,7 +338,9 @@ describe('prProgress before a PR is loaded', () => {
 
   it('goes by the host’s decision and requests when it has them', () => {
     expect(mine({ loaded: false, signals: { reviewDecision: 'approved' } })?.label).toBe('Ready to merge')
-    expect(mine({ loaded: false, signals: { reviewDecision: 'approved', checks: failing } })?.label).toBe('Approved · checks failing')
+    expect(mine({ loaded: false, signals: { reviewDecision: 'approved', checks: failing } })?.label).toBe(
+      'Approved · checks failing',
+    )
     expect(other({ loaded: false, signals: { reviewDecision: 'approved' } })?.label).toBe('Approved')
     expect(mine({ loaded: false, signals: { reviewDecision: 'changes_requested' } })?.label).toBe('Changes requested')
     expect(mine({ loaded: false, requests: [user('ben')] })?.label).toBe('Waiting for ben')

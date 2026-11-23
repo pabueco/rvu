@@ -29,7 +29,14 @@ async function nameStack(repo: string, stack: SidebarStack, priority: number) {
   if (asking.has(key)) return
   asking.add(key)
   try {
-    const answer = await llmQueue.request(key, stackNameRequest(stack.allMembers.map(m => m.title), namingStyle.value), priority)
+    const answer = await llmQueue.request(
+      key,
+      stackNameRequest(
+        stack.allMembers.map(m => m.title),
+        namingStyle.value,
+      ),
+      priority,
+    )
     const name = cleanStackName(answer)
     if (!name) {
       failed.add(key)
@@ -48,14 +55,12 @@ async function nameStack(repo: string, stack: SidebarStack, priority: number) {
     )
     savedStackNames.value = { ...savedStackNames.value, [repo]: next }
     await services().store.setSetting(`${SETTING_PREFIX}${repo}`, next)
-  }
-  catch (error) {
+  } catch (error) {
     const kind = (error as { kind?: string }).kind
     // Neither says anything about this stack, so it can be asked again.
     if (kind === 'unavailable') void useLlm().refreshStatus()
     else if (kind !== 'cancelled') failed.add(key)
-  }
-  finally {
+  } finally {
     asking.delete(key)
   }
 }
@@ -74,7 +79,13 @@ function nameMissing() {
       const priority = ROLE_ORDER.indexOf(group.role)
       for (const item of group.items) {
         if (item.kind !== 'stack') continue
-        if (findStackName(item.allMembers.map(m => m.pr.key), saved)) continue
+        if (
+          findStackName(
+            item.allMembers.map(m => m.pr.key),
+            saved,
+          )
+        )
+          continue
         if (failed.has(fingerprint(item))) continue
         void nameStack(repo.repo, item, priority)
       }
@@ -87,7 +98,7 @@ async function loadSaved() {
   const { store } = services()
   const loaded: typeof savedStackNames.value = {}
   for (const repo of repos.value) {
-    loaded[repo] = await store.getSetting(`${SETTING_PREFIX}${repo}`) ?? []
+    loaded[repo] = (await store.getSetting(`${SETTING_PREFIX}${repo}`)) ?? []
   }
   savedStackNames.value = loaded
 }
@@ -120,17 +131,27 @@ export function useStackNames() {
   whenReady(async () => {
     const { sidebar, stackNamesEnabled } = useWorkspace()
     const { providerId, ready, loadProvider } = useLlm()
-    namingStyle.value = await services().store.getSetting<string>(STYLE_SETTING) ?? ''
+    namingStyle.value = (await services().store.getSetting<string>(STYLE_SETTING)) ?? ''
     await loadSaved()
     await loadProvider()
 
-    watch(providerId, (id) => { stackNamesEnabled.value = id !== LLM_OFF }, { immediate: true })
+    watch(
+      providerId,
+      id => {
+        stackNamesEnabled.value = id !== LLM_OFF
+      },
+      { immediate: true },
+    )
 
     let timer: ReturnType<typeof setTimeout> | undefined
-    watch([sidebar, ready, stackNamesEnabled], () => {
-      clearTimeout(timer)
-      timer = setTimeout(nameMissing, DEBOUNCE_MS)
-    }, { immediate: true })
+    watch(
+      [sidebar, ready, stackNamesEnabled],
+      () => {
+        clearTimeout(timer)
+        timer = setTimeout(nameMissing, DEBOUNCE_MS)
+      },
+      { immediate: true },
+    )
   })
 
   return api

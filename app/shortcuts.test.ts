@@ -5,14 +5,20 @@ const steps = (keys: unknown) => keys as ShortcutKeys
 
 describe('SHORTCUTS', () => {
   it('has no duplicates', () => {
-    const keys = SHORTCUTS.flatMap(s => [s.keys, ...s.aliases ?? [], ...s.arrowKey ? [s.arrowKey] : []]).map(k => JSON.stringify(k))
+    const keys = SHORTCUTS.flatMap(s => [s.keys, ...(s.aliases ?? []), ...(s.arrowKey ? [s.arrowKey] : [])]).map(k =>
+      JSON.stringify(k),
+    )
     expect(new Set(keys).size).toBe(keys.length)
     const ids = [...SHORTCUTS, ...EDITOR_SHORTCUTS].map(s => s.id)
     expect(new Set(ids).size).toBe(ids.length)
   })
 
-  it('doesn\'t bind a key that also starts a sequence', () => {
-    const starts = new Set(SHORTCUTS.map(s => steps(s.keys)).filter(k => Array.isArray(k)).map(k => k[0]))
+  it("doesn't bind a key that also starts a sequence", () => {
+    const starts = new Set(
+      SHORTCUTS.map(s => steps(s.keys))
+        .filter(k => Array.isArray(k))
+        .map(k => k[0]),
+    )
     const singles = SHORTCUTS.map(s => steps(s.keys)).filter(k => typeof k === 'string')
     expect(singles.filter(k => starts.has(k))).toEqual([])
   })

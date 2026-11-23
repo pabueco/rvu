@@ -12,8 +12,8 @@ export async function createNodeTransport(): Promise<Transport> {
       const response = await fetch(`https://api.github.com${req.path}`, {
         method: req.method,
         headers: {
-          'Authorization': `Bearer ${token}`,
-          'Accept': 'application/vnd.github+json',
+          Authorization: `Bearer ${token}`,
+          Accept: 'application/vnd.github+json',
           'User-Agent': 'CodeComms',
           'X-GitHub-Api-Version': '2022-11-28',
           ...req.headers,
@@ -30,8 +30,8 @@ export async function createNodeTransport(): Promise<Transport> {
       const response = await fetch(`https://uploads.github.com/user-attachments/assets?${query}`, {
         method: 'POST',
         headers: {
-          'Authorization': `Bearer ${token}`,
-          'Accept': 'application/vnd.github+json',
+          Authorization: `Bearer ${token}`,
+          Accept: 'application/vnd.github+json',
           'Content-Type': 'application/octet-stream',
           'User-Agent': 'CodeComms',
         },

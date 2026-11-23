@@ -1,101 +1,88 @@
 <script setup lang="ts">
-import { filePatch, isGenerated } from "@core/domain/prFiles";
-import { shortcutKeys } from "~/shortcuts";
+import { filePatch, isGenerated } from '@core/domain/prFiles'
+import { shortcutKeys } from '~/shortcuts'
 
-const files = usePrFiles();
-const commands = usePrCommands();
-const toast = useToast();
+const files = usePrFiles()
+const commands = usePrCommands()
+const toast = useToast()
 
-const file = computed(() => files.selectedFile.value);
-const seen = computed(() => (file.value ? files.seenOf(file.value) : null));
-const patch = computed(() => file.value && filePatch(file.value));
+const file = computed(() => files.selectedFile.value)
+const seen = computed(() => (file.value ? files.seenOf(file.value) : null))
+const patch = computed(() => file.value && filePatch(file.value))
 /** One function per file, so the diff isn't set up again whenever this renders. */
 const loadContents = computed(() => {
-  const shownFile = file.value;
-  return shownFile ? () => files.loadContents(shownFile) : undefined;
-});
-const differs = computed(() =>
-  Boolean(file.value && files.differing.value.has(file.value.path)),
-);
+  const shownFile = file.value
+  return shownFile ? () => files.loadContents(shownFile) : undefined
+})
+const differs = computed(() => Boolean(file.value && files.differing.value.has(file.value.path)))
 
 /** Says whose version was seen, when that's GitHub's and this one is the local one. */
 const changedNote = computed(() => {
-  const viewedOnGitHub =
-    file.value && files.state.value?.viewed[file.value.path] === "viewed";
-  return files.source.value === "local" && differs.value && viewedOnGitHub
-    ? "Changed since you saw it: you marked GitHub’s version seen, and yours differs."
-    : "Changed since you saw it.";
-});
+  const viewedOnGitHub = file.value && files.state.value?.viewed[file.value.path] === 'viewed'
+  return files.source.value === 'local' && differs.value && viewedOnGitHub
+    ? 'Changed since you saw it: you marked GitHub’s version seen, and yours differs.'
+    : 'Changed since you saw it.'
+})
 
 /** What the lines of the difference mean, which a file only one side has says more plainly. */
 const differenceNote = computed(() => {
-  if (file.value?.status === "added")
-    return "This file exists only on your machine.";
-  if (file.value?.status === "removed")
-    return "Your local branch doesn’t have this file. GitHub’s version does.";
-  return "How your local version differs from GitHub’s: + only yours, − only on GitHub.";
-});
+  if (file.value?.status === 'added') return 'This file exists only on your machine.'
+  if (file.value?.status === 'removed') return 'Your local branch doesn’t have this file. GitHub’s version does.'
+  return 'How your local version differs from GitHub’s: + only yours, − only on GitHub.'
+})
 
 /** Generated files the viewer asked to see anyway, for as long as the app runs. */
-const shownGenerated = ref(new Set<string>());
+const shownGenerated = ref(new Set<string>())
 const folded = computed(() =>
-  Boolean(
-    file.value &&
-    isGenerated(file.value.path) &&
-    !shownGenerated.value.has(file.value.path),
-  ),
-);
+  Boolean(file.value && isGenerated(file.value.path) && !shownGenerated.value.has(file.value.path)),
+)
 
-const scroller = ref<HTMLElement | null>(null);
+const scroller = ref<HTMLElement | null>(null)
 watch(
   () => file.value?.path,
   () => scroller.value?.scrollTo({ top: 0 }),
-);
+)
 
 const emptyMessage = computed(() => {
-  const loaded = files.sourceFiles.value;
-  if (loaded.status === "loading") return "Loading…";
-  return loaded.status === "failed" ? "" : "Select a file.";
-});
+  const loaded = files.sourceFiles.value
+  if (loaded.status === 'loading') return 'Loading…'
+  return loaded.status === 'failed' ? '' : 'Select a file.'
+})
 
 /** Why there are no lines to show, or null when there are. */
 const noLines = computed(() => {
-  if (!file.value || file.value.patch) return null;
-  if (file.value.status === "renamed")
-    return `Renamed from ${file.value.previousPath}, with no changes.`;
-  return "No diff to show. It’s a binary file, or too large.";
-});
+  if (!file.value || file.value.patch) return null
+  if (file.value.status === 'renamed') return `Renamed from ${file.value.previousPath}, with no changes.`
+  return 'No diff to show. It’s a binary file, or too large.'
+})
 
 const menu = computed(() => [
   [
     {
-      label: "Open on GitHub",
-      icon: "i-lucide-github",
+      label: 'Open on GitHub',
+      icon: 'i-lucide-github',
       onSelect: commands.openFileOnGitHub,
     },
-    { label: "Copy path", icon: "i-lucide-copy", onSelect: commands.copyPath },
+    { label: 'Copy path', icon: 'i-lucide-copy', onSelect: commands.copyPath },
   ],
-]);
+])
 
 async function toggleSeen() {
-  if (!file.value) return;
+  if (!file.value) return
   try {
-    await files.toggleSeen(file.value, { advance: true });
+    await files.toggleSeen(file.value, { advance: true })
   } catch (e) {
     toast.add({
       title: e instanceof Error ? e.message : String(e),
-      color: "error",
-    });
+      color: 'error',
+    })
   }
 }
 </script>
 
 <template>
   <section class="h-full min-h-0 flex flex-col min-w-0" aria-label="File diff">
-    <div
-      v-if="!file"
-      class="flex-1 flex items-center justify-center text-sm text-muted"
-    >
+    <div v-if="!file" class="flex-1 flex items-center justify-center text-sm text-muted">
       {{ emptyMessage }}
     </div>
 
@@ -114,18 +101,9 @@ async function toggleSeen() {
             class="shrink-0 text-xs"
           />
         </div>
-        <AppTooltip
-          v-if="seen"
-          :text="
-            seen === 'seen'
-              ? 'Mark not seen'
-              : 'Mark seen, and go to the next file'
-          "
-        >
+        <AppTooltip v-if="seen" :text="seen === 'seen' ? 'Mark not seen' : 'Mark seen, and go to the next file'">
           <UButton
-            :icon="
-              seen === 'seen' ? 'i-lucide-circle-check' : 'i-lucide-circle'
-            "
+            :icon="seen === 'seen' ? 'i-lucide-circle-check' : 'i-lucide-circle'"
             :label="seen === 'seen' ? 'Seen' : 'Mark seen'"
             :variant="seen === 'seen' ? 'soft' : 'ghost'"
             :color="seen === 'seen' ? 'success' : 'neutral'"
@@ -157,13 +135,7 @@ async function toggleSeen() {
         </AppTooltip>
         <UDropdownMenu :items="menu" :content="{ align: 'end' }">
           <AppTooltip text="More">
-            <UButton
-              icon="i-lucide-ellipsis"
-              variant="ghost"
-              color="neutral"
-              aria-label="More"
-              class="shrink-0"
-            />
+            <UButton icon="i-lucide-ellipsis" variant="ghost" color="neutral" aria-label="More" class="shrink-0" />
           </AppTooltip>
         </UDropdownMenu>
       </div>
@@ -174,23 +146,13 @@ async function toggleSeen() {
         data-arrow-scroll
         class="flex-1 min-h-0 overflow-y-auto p-4 pb-16 space-y-2 outline-none"
       >
-        <CodeNote
-          v-if="seen === 'changed'"
-          icon="i-lucide-history"
-          tone="warning"
-        >
+        <CodeNote v-if="seen === 'changed'" icon="i-lucide-history" tone="warning">
           {{ changedNote }}
         </CodeNote>
-        <CodeNote
-          v-if="files.source.value === 'remote' && differs"
-          icon="i-lucide-git-compare"
-        >
+        <CodeNote v-if="files.source.value === 'remote' && differs" icon="i-lucide-git-compare">
           Your local branch has a different version of this file.
         </CodeNote>
-        <CodeNote
-          v-if="files.source.value === 'difference'"
-          icon="i-lucide-git-compare"
-        >
+        <CodeNote v-if="files.source.value === 'difference'" icon="i-lucide-git-compare">
           {{ differenceNote }}
         </CodeNote>
         <CodeNote v-if="file.previousPath && file.patch">

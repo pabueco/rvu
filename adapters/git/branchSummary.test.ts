@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { parseBranchSummary } from './branchSummary'
 
 describe('parseBranchSummary', () => {
-  it('takes created from the oldest commit\'s author, and updated from the newest commit\'s committer', () => {
+  it("takes created from the oldest commit's author, and updated from the newest commit's committer", () => {
     const log = '2026-03-01T00:00:00Z\t2026-03-09T00:00:00Z\n2026-01-01T00:00:00Z\t2026-02-01T00:00:00Z\n'
     const { createdAt, updatedAt } = parseBranchSummary({ log, shortstat: '' })
     expect(createdAt).toBe('2026-01-01T00:00:00Z')
@@ -27,7 +27,7 @@ describe('parseBranchSummary', () => {
     expect(parseBranchSummary({ log: '', shortstat: '' })).toMatchObject({ createdAt: null, updatedAt: null })
   })
 
-  it.each([[null], [undefined]])('has no details for %s', (raw) => {
+  it.each([[null], [undefined]])('has no details for %s', raw => {
     expect(parseBranchSummary(raw)).toEqual({ createdAt: null, updatedAt: null, stats: null })
   })
 })

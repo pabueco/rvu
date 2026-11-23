@@ -5,15 +5,23 @@ import type { PullRequest } from './types'
 const MAIN = 'a'.repeat(40)
 const FEAT = 'b'.repeat(40)
 
-const tree = (path: string, branch: string | null, head: string, isMain = false): Worktree => ({ path, branch, head, isMain })
-const worktrees = [
-  tree('/w/code', 'main', MAIN, true),
-  tree('/w/detached', null, FEAT),
-  tree('/w/site3', 'feat', FEAT),
-]
+const tree = (path: string, branch: string | null, head: string, isMain = false): Worktree => ({
+  path,
+  branch,
+  head,
+  isMain,
+})
+const worktrees = [tree('/w/code', 'main', MAIN, true), tree('/w/detached', null, FEAT), tree('/w/site3', 'feat', FEAT)]
 
 const pr = (extra: Partial<PullRequest> = {}) =>
-  ({ headRef: 'feat', headOid: FEAT, isCrossRepository: false, status: 'open', updatedAt: '2026-11-01T00:00:00Z', ...extra }) as PullRequest
+  ({
+    headRef: 'feat',
+    headOid: FEAT,
+    isCrossRepository: false,
+    status: 'open',
+    updatedAt: '2026-11-01T00:00:00Z',
+    ...extra,
+  }) as PullRequest
 
 describe('worktreeOf', () => {
   it('finds the worktree on the PR’s branch before a detached one at its head', () => {
@@ -57,8 +65,13 @@ describe('prOf', () => {
 })
 
 describe('worktreeSync', () => {
-  const local = (head: string, counts: LocalWorktree['counts']): LocalWorktree =>
-    ({ ...tree('/w/site3', 'feat', head), repo: 'o/r', changes: 0, counts, lastCommitAt: null })
+  const local = (head: string, counts: LocalWorktree['counts']): LocalWorktree => ({
+    ...tree('/w/site3', 'feat', head),
+    repo: 'o/r',
+    changes: 0,
+    counts,
+    lastCommitAt: null,
+  })
 
   it('matches when HEAD is the PR’s head', () => {
     expect(worktreeSync(local(FEAT, null), pr())).toEqual({ kind: 'in_sync' })

@@ -24,10 +24,7 @@ defineProps<{
   <button
     type="button"
     class="relative w-full rounded-md border border-transparent px-2.5 py-2 text-left transition-colors"
-    :class="[
-      selected ? 'list-item-selected' : 'hover:bg-elevated/50',
-      dimmed ? 'opacity-60' : '',
-    ]"
+    :class="[selected ? 'list-item-selected' : 'hover:bg-elevated/50', dimmed ? 'opacity-60' : '']"
     :aria-current="selected ? 'true' : undefined"
     :title="card.reason"
   >
@@ -45,7 +42,10 @@ defineProps<{
 
     <span class="flex items-center gap-1.5 text-xs" :class="{ 'mt-1 pl-5': withTitle }">
       <span v-if="withTitle" class="truncate text-toned">
-        {{ card.text }}<template v-if="card.preview">: <span class="text-muted">{{ card.preview }}</span></template>
+        {{ card.text
+        }}<template v-if="card.preview"
+          >: <span class="text-muted">{{ card.preview }}</span></template
+        >
       </span>
       <template v-else>
         <ThreadsActivityIcon :kind="card.kind" />
@@ -66,10 +66,22 @@ defineProps<{
       <span class="flex-1" />
       <UIcon
         v-if="card.draft"
-        :name="card.draft === 'queued' ? 'i-lucide-clock' : card.draft === 'failed' ? 'i-lucide-triangle-alert' : 'i-lucide-pencil'"
+        :name="
+          card.draft === 'queued'
+            ? 'i-lucide-clock'
+            : card.draft === 'failed'
+              ? 'i-lucide-triangle-alert'
+              : 'i-lucide-pencil'
+        "
         class="size-3 shrink-0"
         :class="card.draft === 'failed' ? 'text-error' : 'text-primary'"
-        :aria-label="card.draft === 'queued' ? 'Queued until next push' : card.draft === 'failed' ? 'Draft failed to send' : 'Has a draft'"
+        :aria-label="
+          card.draft === 'queued'
+            ? 'Queued until next push'
+            : card.draft === 'failed'
+              ? 'Draft failed to send'
+              : 'Has a draft'
+        "
       />
       <UIcon
         v-if="card.inReview"
@@ -87,6 +99,8 @@ defineProps<{
       <span v-if="card.at" class="shrink-0 text-muted tabular-nums">{{ shortAgo(card.at, now) }}</span>
     </span>
 
-    <span v-if="!withTitle && card.compactPreview" class="mt-0.5 line-clamp-2 pl-5 text-sm text-muted">{{ card.compactPreview }}</span>
+    <span v-if="!withTitle && card.compactPreview" class="mt-0.5 line-clamp-2 pl-5 text-sm text-muted">{{
+      card.compactPreview
+    }}</span>
   </button>
 </template>

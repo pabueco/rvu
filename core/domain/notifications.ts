@@ -57,11 +57,17 @@ export interface NotificationSettings {
   dockBadge: boolean
 }
 
-export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = { threads: true, reviewRequests: true, approvals: true, runs: 'always', dockBadge: true }
+export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
+  threads: true,
+  reviewRequests: true,
+  approvals: true,
+  runs: 'always',
+  dockBadge: true,
+}
 
 /** The threads whose kind of notification is on. A review request and an approved PR are kinds of their own. */
 export function wantedThreads(fresh: ThreadView[], settings: NotificationSettings): ThreadView[] {
-  return fresh.filter((view) => {
+  return fresh.filter(view => {
     if (view.reviewRequest) return settings.reviewRequests
     if (approvalNews(view)) return settings.approvals
     return settings.threads
@@ -70,9 +76,7 @@ export function wantedThreads(fresh: ThreadView[], settings: NotificationSetting
 
 /** What clicking a notification opens. */
 export type NotificationTarget =
-  | { kind: 'thread', threadKey: string }
-  | { kind: 'inbox' }
-  | { kind: 'run', runId: string }
+  { kind: 'thread'; threadKey: string } | { kind: 'inbox' } | { kind: 'run'; runId: string }
 
 export interface NotificationContent {
   title: string
@@ -100,9 +104,10 @@ function describe(view: ThreadView): NotificationContent {
     const who = view.review?.actor?.login ?? lastMessage?.actor?.login ?? 'Someone'
     return { title: `#${pr.number} · ${who} ${verb}`, body: said || pr.title, target }
   }
-  const where = thread.kind === 'code'
-    ? `${thread.path?.split('/').pop() ?? 'file'}${thread.lineRange?.end ? `:${thread.lineRange.end}` : ''}`
-    : 'main thread'
+  const where =
+    thread.kind === 'code'
+      ? `${thread.path?.split('/').pop() ?? 'file'}${thread.lineRange?.end ? `:${thread.lineRange.end}` : ''}`
+      : 'main thread'
   const who = lastMessage?.actor ? `@${lastMessage.actor.login}: ` : ''
   return { title: `#${pr.number} · ${where}`, body: `${who}${said}`, target }
 }
@@ -110,7 +115,9 @@ function describe(view: ThreadView): NotificationContent {
 /** A few get their own notification. More than that becomes one summary. */
 export function notificationsFor(fresh: ThreadView[]): NotificationContent[] {
   if (fresh.length > MAX_SEPARATE) {
-    return [{ title: `${fresh.length} threads need you`, body: 'Open your inbox to see them.', target: { kind: 'inbox' } }]
+    return [
+      { title: `${fresh.length} threads need you`, body: 'Open your inbox to see them.', target: { kind: 'inbox' } },
+    ]
   }
   return fresh.map(describe)
 }

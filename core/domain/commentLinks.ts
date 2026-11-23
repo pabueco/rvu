@@ -58,7 +58,7 @@ export interface ExtractedLink {
   form: 'markdown' | 'html' | 'bare'
 }
 
-const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: '\'', '#39': '\'' }
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", '#39': "'" }
 const decode = (text: string) => text.replace(/&(amp|lt|gt|quot|apos|#39);/g, (_, name: string) => ENTITIES[name]!)
 
 /** Only web links. Anything else, such as `javascript:`, is dropped. */
@@ -66,16 +66,19 @@ function webUrl(raw: string): string | null {
   try {
     const url = new URL(decode(raw.trim()))
     return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : null
-  }
-  catch {
+  } catch {
     return null
   }
 }
 
-const plainText = (html: string) => decode(html.replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim()
+const plainText = (html: string) =>
+  decode(html.replace(/<[^>]*>/g, ' '))
+    .replace(/\s+/g, ' ')
+    .trim()
 
 /** Markdown links, `<a href>` links and bare URLs, in that order of trying at each place. */
-const LINK = /\[([^\]\n]*)\]\(<?(https?:\/\/[^\s)>]+)>?\)|<a\s[^>]*?href="([^"]*)"[^>]*>([\s\S]*?)<\/a>|(https?:\/\/[^\s<>"'`\])]+)/gi
+const LINK =
+  /\[([^\]\n]*)\]\(<?(https?:\/\/[^\s)>]+)>?\)|<a\s[^>]*?href="([^"]*)"[^>]*>([\s\S]*?)<\/a>|(https?:\/\/[^\s<>"'`\])]+)/gi
 
 /** Punctuation that ends a sentence rather than a bare URL, such as "deployed to …/4417/!". */
 const TRAILING = /[.,!?:;]+$/
@@ -98,8 +101,10 @@ export function extractLinks(body: string): ExtractedLink[] {
 const isUrlText = (link: ExtractedLink) => /^https?:\/\//i.test(link.text)
 
 function picks(selector: LinkSelector, link: ExtractedLink): boolean {
-  return (selector.textIncludes === undefined || link.text.includes(selector.textIncludes))
-    && (selector.urlIncludes === undefined || link.url.includes(selector.urlIncludes))
+  return (
+    (selector.textIncludes === undefined || link.text.includes(selector.textIncludes)) &&
+    (selector.urlIncludes === undefined || link.url.includes(selector.urlIncludes))
+  )
 }
 
 export function compileRule(rule: LinkRule): LinkSource {
@@ -111,7 +116,7 @@ export function compileRule(rule: LinkRule): LinkSource {
     marker: rule.marker,
     extract(body) {
       const links = extractLinks(body)
-      return rule.links.flatMap((selector) => {
+      return rule.links.flatMap(selector => {
         const link = links.find(l => picks(selector, l))
         if (!link) return []
         return [{ label: selector.label || (isUrlText(link) ? rule.label : link.text), url: link.url }]
@@ -133,11 +138,12 @@ export const linearSource: LinkSource = {
   repo: null,
   author: 'linear-code',
   marker: '<!-- linear-linkback -->',
-  extract: body => extractLinks(body).flatMap((link) => {
-    if (link.form !== 'html') return []
-    const key = LINEAR_ISSUE.exec(new URL(link.url).pathname)?.[1]
-    return key && link.text.startsWith(key) ? [{ label: link.text, url: link.url }] : []
-  }),
+  extract: body =>
+    extractLinks(body).flatMap(link => {
+      if (link.form !== 'html') return []
+      const key = LINEAR_ISSUE.exec(new URL(link.url).pathname)?.[1]
+      return key && link.text.startsWith(key) ? [{ label: link.text, url: link.url }] : []
+    }),
 }
 
 export const BUILT_IN_SOURCES: LinkSource[] = [linearSource]
@@ -146,13 +152,15 @@ export const linkSources = (rules: LinkRule[]): LinkSource[] => [...BUILT_IN_SOU
 
 /** Whether a source reads this comment. Only the conversation's own comments count. */
 export function readsComment(source: LinkSource, event: ConvEvent, repo: string): boolean {
-  return event.kind === 'comment'
-    && event.remote?.kind === 'issue_comment'
-    && !event.minimized
-    && event.actor?.kind === 'bot'
-    && event.actor.login.toLowerCase() === source.author.toLowerCase()
-    && (source.repo === null || source.repo === repo)
-    && (event.body ?? '').includes(source.marker)
+  return (
+    event.kind === 'comment' &&
+    event.remote?.kind === 'issue_comment' &&
+    !event.minimized &&
+    event.actor?.kind === 'bot' &&
+    event.actor.login.toLowerCase() === source.author.toLowerCase() &&
+    (source.repo === null || source.repo === repo) &&
+    (event.body ?? '').includes(source.marker)
+  )
 }
 
 const oldestFirst = (events: ConvEvent[]) => [...events].sort((a, b) => a.at.localeCompare(b.at))
@@ -181,7 +189,10 @@ export function resolvePrLinks(snapshot: Pick<PullSnapshot, 'pr' | 'events'>, so
 }
 
 /** The comments a source reads, with its label, so the conversation can fold them away. */
-export function linkSourceEvents(snapshot: Pick<PullSnapshot, 'pr' | 'events'>, sources: LinkSource[]): Map<string, string> {
+export function linkSourceEvents(
+  snapshot: Pick<PullSnapshot, 'pr' | 'events'>,
+  sources: LinkSource[],
+): Map<string, string> {
   const labels = new Map<string, string>()
   for (const event of snapshot.events) {
     const source = sources.find(s => readsComment(s, event, snapshot.pr.repo))
@@ -205,11 +216,12 @@ export interface RuleDraft {
 }
 
 /** Removes emoji and `:emoji:` codes, which a heading often carries. */
-const withoutEmoji = (text: string) => text
-  .replace(/:[a-z0-9_+-]+:/g, '')
-  .replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, '')
-  .replace(/\s+/g, ' ')
-  .trim()
+const withoutEmoji = (text: string) =>
+  text
+    .replace(/:[a-z0-9_+-]+:/g, '')
+    .replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim()
 
 function draftLabel(body: string): string {
   const visible = body.replace(/<!--[\s\S]*?-->/g, '')
@@ -231,9 +243,13 @@ function stableSelector(link: ExtractedLink): Omit<LinkSelector, 'label'> {
 /** A starting point for a rule made from a comment. The user still checks every field. */
 export function draftRule(comment: Pick<ConvEvent, 'body' | 'actor'>, repo: string): RuleDraft {
   const body = comment.body ?? ''
-  const marker = /<!--[\s\S]*?-->/.exec(body)?.[0]
-    ?? body.split('\n').map(line => line.trim()).find(Boolean)
-    ?? ''
+  const marker =
+    /<!--[\s\S]*?-->/.exec(body)?.[0] ??
+    body
+      .split('\n')
+      .map(line => line.trim())
+      .find(Boolean) ??
+    ''
   const label = draftLabel(body)
   const seen = new Set<string>()
   const links = extractLinks(body)
@@ -270,13 +286,13 @@ function cleanSelector({ textIncludes, urlIncludes }: Omit<LinkSelector, 'label'
   const text = textIncludes?.trim()
   const url = urlIncludes?.trim()
   if (!text && !url) return null
-  return { ...text ? { textIncludes: text } : {}, ...url ? { urlIncludes: url } : {} }
+  return { ...(text ? { textIncludes: text } : {}), ...(url ? { urlIncludes: url } : {}) }
 }
 
 /** Null when there's nothing to save: no name, marker, author, or picked link that says what it matches. */
 export function ruleFromDraft(draft: RuleDraft, id: string): LinkRule | null {
   const picked = draft.links.filter(link => link.picked)
-  const links = picked.flatMap((link) => {
+  const links = picked.flatMap(link => {
     const selector = cleanSelector(link.selector)
     return selector ? [{ label: link.label.trim() || null, ...selector }] : []
   })

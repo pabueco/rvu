@@ -7,9 +7,7 @@ export interface ParsedTitle {
 
 export type TitleParser = (title: string) => ParsedTitle
 
-export type CompiledFormat =
-  | { ok: true, parser: TitleParser }
-  | { ok: false, error: string }
+export type CompiledFormat = { ok: true; parser: TitleParser } | { ok: false; error: string }
 
 /** Conventional commits, which is what most repos use. */
 export const DEFAULT_TITLE_FORMAT = '<type>[(<scope>)][!]: <description>'
@@ -36,7 +34,8 @@ const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\/-]/g, '\\$
  */
 export function compileTitleFormat(format: string): CompiledFormat {
   const fail = (error: string): CompiledFormat => ({ ok: false, error })
-  if (format.length > MAX_FORMAT_LENGTH) return fail(`That format is too long. Keep it under ${MAX_FORMAT_LENGTH} characters.`)
+  if (format.length > MAX_FORMAT_LENGTH)
+    return fail(`That format is too long. Keep it under ${MAX_FORMAT_LENGTH} characters.`)
 
   const used = new Set<string>()
   let source = ''
@@ -49,17 +48,14 @@ export function compileTitleFormat(format: string): CompiledFormat {
       const next = format[++i]
       if (next === undefined) return fail('A backslash has nothing after it.')
       source += escapeRegex(next)
-    }
-    else if (char === '[') {
+    } else if (char === '[') {
       source += '(?:'
       depth++
-    }
-    else if (char === ']') {
+    } else if (char === ']') {
       if (depth === 0) return fail('There’s a ] without an opening [.')
       source += ')?'
       depth--
-    }
-    else if (char === '<') {
+    } else if (char === '<') {
       const end = format.indexOf('>', i)
       if (end === -1) return fail('There’s a < without a closing >.')
       const name = format.slice(i + 1, end)
@@ -70,8 +66,7 @@ export function compileTitleFormat(format: string): CompiledFormat {
       if (name === 'description' && depth > 0) descriptionOptional = true
       source += pattern
       i = end
-    }
-    else {
+    } else {
       source += escapeRegex(char)
     }
   }

@@ -45,7 +45,10 @@ export function withLigatures(features: string, on: boolean): string {
 
 /** `normal` means no features, so it goes once there are others. */
 const featureList = (features: string) =>
-  features.split(',').map(feature => feature.trim()).filter(feature => feature && feature !== 'normal')
+  features
+    .split(',')
+    .map(feature => feature.trim())
+    .filter(feature => feature && feature !== 'normal')
 
 /** Below this, in CSS pixels, two columns of code get too narrow to read, so `auto` stacks them. */
 export const SPLIT_MIN_WIDTH = 880
@@ -65,7 +68,12 @@ const highlighter = canUseWASM() ? 'highlights' : 'shiki-js'
  * The renderer's options for these settings. Everything else about a diff is fixed here.
  * The hidden lines' separator offers to show them, so it's only that one where it can.
  */
-export function diffOptions(display: CodeDisplay, diffStyle: 'split' | 'unified', themeType: ThemeTypes, canExpand: boolean): FileDiffOptions<undefined, undefined> {
+export function diffOptions(
+  display: CodeDisplay,
+  diffStyle: 'split' | 'unified',
+  themeType: ThemeTypes,
+  canExpand: boolean,
+): FileDiffOptions<undefined, undefined> {
   return {
     theme: { dark: 'pierre-dark', light: 'pierre-light' },
     themeType,

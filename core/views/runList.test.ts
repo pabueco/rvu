@@ -5,11 +5,17 @@ import { folderRuns, formatElapsed, panelRuns, prNumberOf, runCard, runRoleCount
 
 const action = { id: 'a', name: 'Run tests', command: 'pnpm test', mode: 'background' as const }
 const at = (minute: number) => `2026-11-09T10:${String(minute).padStart(2, '0')}:00.000Z`
-const run = (id: string, prKey: string, minute: number): ActionRun => startRun(action, { key: prKey, title: 'T' }, id, at(minute))
+const run = (id: string, prKey: string, minute: number): ActionRun =>
+  startRun(action, { key: prKey, title: 'T' }, id, at(minute))
 
 describe('panelRuns', () => {
-  it('lists the PR\'s runs that aren\'t dismissed, newest first', () => {
-    const runs = [run('old', 'p', 1), run('other', 'q', 5), run('new', 'p', 3), { ...run('hidden', 'p', 4), dismissed: true }]
+  it("lists the PR's runs that aren't dismissed, newest first", () => {
+    const runs = [
+      run('old', 'p', 1),
+      run('other', 'q', 5),
+      run('new', 'p', 3),
+      { ...run('hidden', 'p', 4), dismissed: true },
+    ]
     expect(panelRuns(runs, 'p').map(r => r.id)).toEqual(['new', 'old'])
   })
 })
@@ -27,13 +33,23 @@ describe('runCard', () => {
   const now = new Date(at(10)).getTime()
 
   it('counts up while running', () => {
-    expect(runCard(run('r', 'p', 9), now)).toEqual({ status: 'running', name: 'Run tests', detail: null, time: '1:00', unread: false })
+    expect(runCard(run('r', 'p', 9), now)).toEqual({
+      status: 'running',
+      name: 'Run tests',
+      detail: null,
+      time: '1:00',
+      unread: false,
+    })
   })
 
   it('says how a failure ended, and when', () => {
     const failed = endRun(run('r', 'p', 1), { status: 'failed', at: at(5), exitCode: 1, error: null }, false)
     expect(runCard(failed, now)).toMatchObject({ status: 'failed', detail: 'exit 1', time: '5m', unread: true })
-    const unstarted = endRun(run('r', 'p', 1), { status: 'failed', at: at(5), exitCode: null, error: 'no such folder' }, false)
+    const unstarted = endRun(
+      run('r', 'p', 1),
+      { status: 'failed', at: at(5), exitCode: null, error: 'no such folder' },
+      false,
+    )
     expect(runCard(unstarted, now).detail).toBe('couldn’t start')
   })
 })
@@ -47,7 +63,7 @@ describe('folderRuns and runRoleCounts', () => {
     expect(folderRuns(runs, 'all', roleOf).map(r => r.id)).toEqual(['d', 'b', 'c', 'a'])
   })
 
-  it('filters by the viewer\'s role on the run\'s PR', () => {
+  it("filters by the viewer's role on the run's PR", () => {
     expect(folderRuns(runs, 'mine', roleOf).map(r => r.id)).toEqual(['c', 'a'])
   })
 

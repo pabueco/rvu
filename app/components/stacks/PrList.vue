@@ -17,7 +17,7 @@ const props = defineProps<{
   selecting?: boolean
   selectedKeys?: ReadonlySet<string>
 }>()
-const emit = defineEmits<{ open: [prKey: string], toggle: [prKey: string, range: boolean] }>()
+const emit = defineEmits<{ open: [prKey: string]; toggle: [prKey: string, range: boolean] }>()
 
 const TRUNK = 24
 /** How far a line stays clear of a glyph's center. */

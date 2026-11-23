@@ -2,12 +2,12 @@ import type { NotificationContent, NotificationSettings } from '../domain/notifi
 import type { Action } from './action'
 
 export type RunEnd =
-  | { status: 'succeeded', at: string }
+  | { status: 'succeeded'; at: string }
   /** `error` says why it couldn't start, and is null when the command itself failed. */
-  | { status: 'failed', at: string, exitCode: number | null, error: string | null }
-  | { status: 'cancelled', at: string }
+  | { status: 'failed'; at: string; exitCode: number | null; error: string | null }
+  | { status: 'cancelled'; at: string }
   /** The app quit or crashed while it ran, so how it ended is unknown. */
-  | { status: 'interrupted', at: string }
+  | { status: 'interrupted'; at: string }
 
 export type RunStatus = 'running' | RunEnd['status']
 
@@ -46,7 +46,7 @@ export const MAX_RUNS = 200
 
 export function startRun(
   action: Pick<Action, 'id' | 'name' | 'command' | 'mode'>,
-  pr: { key: string, title: string },
+  pr: { key: string; title: string },
   id: string,
   at: string,
 ): ActionRun {
@@ -95,13 +95,18 @@ export const failedToStart = (run: ActionRun, error: string, at: string, watched
  * cancelled it, it's still going, or Settings asks for quiet. Each gets its own,
  * because each answers something the viewer started.
  */
-export function runNotification(run: ActionRun, prNumber: number, runs: NotificationSettings['runs']): NotificationContent | null {
+export function runNotification(
+  run: ActionRun,
+  prNumber: number,
+  runs: NotificationSettings['runs'],
+): NotificationContent | null {
   const end = run.end
   if (!end || end.status === 'cancelled' || end.status === 'interrupted') return null
   if (runs === 'never' || (runs === 'failures' && end.status === 'succeeded')) return null
-  const title = end.status === 'succeeded'
-    ? `✓ ${run.actionName}`
-    : `✗ ${run.actionName} failed${end.exitCode === null ? '' : ` (exit ${end.exitCode})`}`
+  const title =
+    end.status === 'succeeded'
+      ? `✓ ${run.actionName}`
+      : `✗ ${run.actionName} failed${end.exitCode === null ? '' : ` (exit ${end.exitCode})`}`
   return { title, body: `#${prNumber} ${run.prTitle}`, target: { kind: 'run', runId: run.id } }
 }
 
@@ -112,7 +117,7 @@ export function runNotification(run: ActionRun, prNumber: number, runs: Notifica
  */
 export function reconcile(runs: ActionRun[], live: LiveRun[], at: string): ActionRun[] {
   const known = new Map(live.map(run => [run.runId, run]))
-  return runs.filter(isRunning).flatMap((run) => {
+  return runs.filter(isRunning).flatMap(run => {
     const host = known.get(run.id)
     if (!host) return [endRun(run, { status: 'interrupted', at }, false)]
     if (host.running) return []

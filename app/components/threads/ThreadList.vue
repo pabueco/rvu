@@ -5,7 +5,16 @@ import { folderEmptyMessage } from '@core/views/folders'
 import { OVERVIEW_GROUP, type ViewGroup } from '@core/views/threadViews'
 
 const {
-  currentGroups, currentThreadTree, selection, repos, prLoad, prHeaderOf, filterableFolder, folderFilters, currentRoleCounts, resolveThreads,
+  currentGroups,
+  currentThreadTree,
+  selection,
+  repos,
+  prLoad,
+  prHeaderOf,
+  filterableFolder,
+  folderFilters,
+  currentRoleCounts,
+  resolveThreads,
 } = useWorkspace()
 const toast = useToast()
 const { drafts } = useDrafts()
@@ -13,24 +22,31 @@ const { isCollapsed, toggle } = useCollapsed()
 
 const now = ref(Date.now())
 let timer: ReturnType<typeof setInterval>
-onMounted(() => { timer = setInterval(() => { now.value = Date.now() }, 60_000) })
+onMounted(() => {
+  timer = setInterval(() => {
+    now.value = Date.now()
+  }, 60_000)
+})
 onUnmounted(() => clearInterval(timer))
 
-const folderId = computed(() => selection.value.kind === 'folder' ? selection.value.id : null)
+const folderId = computed(() => (selection.value.kind === 'folder' ? selection.value.id : null))
 const isFolder = computed(() => folderId.value !== null)
 const count = computed(() => currentGroups.value.reduce((total, g) => total + g.threads.length, 0))
 const groupKey = collapseKeys.threadSection
 
-const toResolve = (group: ViewGroup) => group.resolvable ? group.threads.filter(view => canResolve(view.thread)) : []
+const toResolve = (group: ViewGroup) => (group.resolvable ? group.threads.filter(view => canResolve(view.thread)) : [])
 
 const resolvingGroup = ref<string | null>(null)
 async function resolveGroup(group: ViewGroup) {
   resolvingGroup.value = group.key
   try {
     const { failed, error } = await resolveThreads(toResolve(group))
-    if (failed) toast.add({ title: `Couldn’t resolve ${failed === 1 ? '1 thread' : `${failed} threads`}: ${error}`, color: 'error' })
-  }
-  finally {
+    if (failed)
+      toast.add({
+        title: `Couldn’t resolve ${failed === 1 ? '1 thread' : `${failed} threads`}: ${error}`,
+        color: 'error',
+      })
+  } finally {
     resolvingGroup.value = null
   }
 }

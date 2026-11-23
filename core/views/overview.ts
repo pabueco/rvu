@@ -4,9 +4,7 @@ import type { SidebarInput } from './sidebar'
 import { toStackViewPr, type StackPr, type StackView } from './stacks'
 
 /** What the Overview lists: a stack, or a PR that isn't in one. */
-export type OverviewItem =
-  | { kind: 'stack', key: string, stack: StackView }
-  | { kind: 'pr', key: string, pr: StackPr }
+export type OverviewItem = { kind: 'stack'; key: string; stack: StackView } | { kind: 'pr'; key: string; pr: StackPr }
 
 /**
  * One repo's open work the viewer has a part in: its stacks, and its PRs outside them.
@@ -20,7 +18,11 @@ export function buildOverviewItems(input: SidebarInput, stacks: StackView[]): Ov
     .filter(pr => pr.role !== 'other')
   return [
     ...stacks.filter(stack => stack.involved).map(stack => ({ kind: 'stack' as const, key: stack.key, stack })),
-    ...prs.map(pr => ({ kind: 'pr' as const, key: pr.pr.key, pr: { ...pr, turn: memberTurns([pr]).get(pr.pr.key) ?? null } })),
+    ...prs.map(pr => ({
+      kind: 'pr' as const,
+      key: pr.pr.key,
+      pr: { ...pr, turn: memberTurns([pr]).get(pr.pr.key) ?? null },
+    })),
   ]
 }
 
@@ -35,7 +37,9 @@ export function filterOverview(items: OverviewItem[], filter: RoleFilter): Overv
     const members = item.stack.members.filter(m => m.role === filter)
     if (!members.length) return []
     const turns: Turns = new Map(members.map(m => [m.pr.key, m.turn]))
-    return [{ ...item, stack: { ...item.stack, buckets: turnBuckets(members, turns), tone: leadingTone(members, turns) } }]
+    return [
+      { ...item, stack: { ...item.stack, buckets: turnBuckets(members, turns), tone: leadingTone(members, turns) } },
+    ]
   })
 }
 
@@ -50,7 +54,7 @@ export function overviewRoleCounts(items: OverviewItem[]): RoleCounts {
 
 export type OverviewSort = 'waiting' | 'activity'
 
-export const OVERVIEW_SORTS: { value: OverviewSort, label: string }[] = [
+export const OVERVIEW_SORTS: { value: OverviewSort; label: string }[] = [
   { value: 'waiting', label: 'Longest waiting' },
   { value: 'activity', label: 'Newest activity' },
 ]
@@ -70,7 +74,8 @@ const turnOf = (item: OverviewItem): Turn =>
   (item.kind === 'stack' ? item.stack.buckets[0]?.turn : item.pr.turn) ?? 'waiting'
 
 const updatedAt = (item: OverviewItem) => (item.kind === 'stack' ? item.stack.updatedAt : item.pr.pr.updatedAt)
-const waitingSince = (item: OverviewItem) => (item.kind === 'stack' ? stackWaitingSince(item.stack) : prWaitingSince(item.pr))
+const waitingSince = (item: OverviewItem) =>
+  item.kind === 'stack' ? stackWaitingSince(item.stack) : prWaitingSince(item.pr)
 
 const COMPARE: Record<OverviewSort, (a: OverviewItem, b: OverviewItem) => number> = {
   waiting: (a, b) => waitingSince(a).localeCompare(waitingSince(b)),
@@ -85,15 +90,15 @@ export interface TurnGroup {
 /** Items by their turn, most relevant first, and in the given order within each. */
 export function groupByTurn(items: OverviewItem[], sort: OverviewSort): TurnGroup[] {
   const sorted = [...items].sort(COMPARE[sort])
-  return TURN_ORDER
-    .map(turn => ({ turn, items: sorted.filter(item => turnOf(item) === turn) }))
-    .filter(group => group.items.length)
+  return TURN_ORDER.map(turn => ({ turn, items: sorted.filter(item => turnOf(item) === turn) })).filter(
+    group => group.items.length,
+  )
 }
 
 /** A row on the Overview: a stack's own row, or a PR's, in a stack or not. */
 export type OverviewRow =
-  | { kind: 'stack', key: string, stack: StackView, turn: Turn }
-  | { kind: 'pr', key: string, pr: StackPr, turn: Turn | null }
+  | { kind: 'stack'; key: string; stack: StackView; turn: Turn }
+  | { kind: 'pr'; key: string; pr: StackPr; turn: Turn | null }
 
 /** A stack is keyed by its bottom PR, so its own row needs a key of its own. */
 export const stackRowKey = (stack: StackView) => `stack:${stack.key}`
@@ -105,9 +110,18 @@ export function overviewRows(
   isStackOpen: (stack: StackView) => boolean,
 ): OverviewRow[] {
   const prRow = (pr: StackPr): OverviewRow => ({ kind: 'pr', key: pr.pr.key, pr, turn: pr.turn })
-  return groups.filter(group => !isGroupCollapsed(group.turn)).flatMap(group => group.items.flatMap((item) => {
-    if (item.kind === 'pr') return [prRow(item.pr)]
-    const stackRow: OverviewRow = { kind: 'stack', key: stackRowKey(item.stack), stack: item.stack, turn: group.turn }
-    return [stackRow, ...isStackOpen(item.stack) ? item.stack.members.map(prRow) : []]
-  }))
+  return groups
+    .filter(group => !isGroupCollapsed(group.turn))
+    .flatMap(group =>
+      group.items.flatMap(item => {
+        if (item.kind === 'pr') return [prRow(item.pr)]
+        const stackRow: OverviewRow = {
+          kind: 'stack',
+          key: stackRowKey(item.stack),
+          stack: item.stack,
+          turn: group.turn,
+        }
+        return [stackRow, ...(isStackOpen(item.stack) ? item.stack.members.map(prRow) : [])]
+      }),
+    )
 }

@@ -23,8 +23,8 @@ export function useCheckDetails() {
   const details = shallowRef<Record<string, CheckDetail>>({})
 
   async function load(checks: CheckSummary) {
-    const ids = (checks.items ?? []).flatMap(check => check.kind === 'failed' && check.id ? [check.id] : [])
-    if (ids.length) details.value = { ...details.value, ...await detailsOf(ids) }
+    const ids = (checks.items ?? []).flatMap(check => (check.kind === 'failed' && check.id ? [check.id] : []))
+    if (ids.length) details.value = { ...details.value, ...(await detailsOf(ids)) }
   }
 
   return { details, load }

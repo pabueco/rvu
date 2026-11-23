@@ -13,7 +13,10 @@ const checks = (state: CheckSummary['state']): CheckSummary => ({
   pending: state === 'pending' ? 1 : 0,
 })
 const pr = (signals: Partial<PrSignals> = {}) =>
-  ({ pr: { signals: { reviewDecision: null, mergeable: 'mergeable', checks: null, ...signals } } }) as Pick<PullSnapshot, 'pr'>
+  ({ pr: { signals: { reviewDecision: null, mergeable: 'mergeable', checks: null, ...signals } } }) as Pick<
+    PullSnapshot,
+    'pr'
+  >
 
 describe('approvalStage', () => {
   const approved = [person('lucy', 'approved')]
@@ -30,16 +33,18 @@ describe('approvalStage', () => {
     expect(approvalStage(pr({ mergeable: 'conflicting', checks: checks('failure') }), approved, true)).toBe('conflicts')
   })
 
-  it('isn\'t approved while anyone asks for changes', () => {
-    expect(approvalStage(pr({ reviewDecision: 'approved' }), [...approved, person('ben', 'changes_requested')], true)).toBeNull()
+  it("isn't approved while anyone asks for changes", () => {
+    expect(
+      approvalStage(pr({ reviewDecision: 'approved' }), [...approved, person('ben', 'changes_requested')], true),
+    ).toBeNull()
   })
 
-  it('isn\'t approved when the host wants more, or nobody approved', () => {
+  it("isn't approved when the host wants more, or nobody approved", () => {
     expect(approvalStage(pr({ reviewDecision: 'review_required' }), approved, true)).toBeNull()
     expect(approvalStage(pr(), [person('ben', 'commented')], false)).toBeNull()
   })
 
-  it('waits for everyone asked, unless told the host\'s word is enough', () => {
+  it("waits for everyone asked, unless told the host's word is enough", () => {
     const someoneLeft = [...approved, person('ben', 'requested')]
     expect(approvalStage(pr({ reviewDecision: 'approved' }), someoneLeft, true)).toBeNull()
     expect(approvalStage(pr({ reviewDecision: 'approved' }), someoneLeft, false)).toBe('ready')
@@ -57,46 +62,64 @@ describe('prApproval and viewerApprovals', () => {
   const rules = { reviewBots: [], requireAllApprovals: true }
   const approve = (login: string, at: string, kind: 'user' | 'bot' = 'user') =>
     ({ id: `${login}${at}`, kind: 'review', actor: { login, kind }, reviewState: 'APPROVED', at }) as ConvEvent
-  const snapshot = ({ number = 1, author = 'me', events = [], isDraft = false, signals = {}, base = 'main' }: { number?: number, author?: string, events?: ConvEvent[], isDraft?: boolean, signals?: Partial<PrSignals>, base?: string } = {}) => ({
-    pr: {
-      key: `o/r#${number}`,
-      repo: 'o/r',
-      number,
-      author: { login: author, kind: 'user' },
-      isDraft,
-      isCrossRepository: false,
-      status: 'open',
-      merged: false,
-      reviewRequests: [],
-      baseRef: base,
-      baseOid: 'base',
-      headRef: `b${number}`,
-      headOid: 'h1',
-      createdAt: 't0',
-      updatedAt: 't9',
-      signals: { reviewDecision: null, mergeable: 'mergeable', checks: null, ...signals },
-    },
-    events,
-  }) as unknown as PullSnapshot
+  const snapshot = ({
+    number = 1,
+    author = 'me',
+    events = [],
+    isDraft = false,
+    signals = {},
+    base = 'main',
+  }: {
+    number?: number
+    author?: string
+    events?: ConvEvent[]
+    isDraft?: boolean
+    signals?: Partial<PrSignals>
+    base?: string
+  } = {}) =>
+    ({
+      pr: {
+        key: `o/r#${number}`,
+        repo: 'o/r',
+        number,
+        author: { login: author, kind: 'user' },
+        isDraft,
+        isCrossRepository: false,
+        status: 'open',
+        merged: false,
+        reviewRequests: [],
+        baseRef: base,
+        baseOid: 'base',
+        headRef: `b${number}`,
+        headOid: 'h1',
+        createdAt: 't0',
+        updatedAt: 't9',
+        signals: { reviewDecision: null, mergeable: 'mergeable', checks: null, ...signals },
+      },
+      events,
+    }) as unknown as PullSnapshot
 
-  it('dates the viewer\'s approved PR by its latest approval', () => {
-    expect(prApproval(snapshot({ events: [approve('lucy', 't1'), approve('ben', 't3')] }), viewer, rules))
-      .toEqual({ stage: 'ready', at: 't3', headOid: 'h1' })
+  it("dates the viewer's approved PR by its latest approval", () => {
+    expect(prApproval(snapshot({ events: [approve('lucy', 't1'), approve('ben', 't3')] }), viewer, rules)).toEqual({
+      stage: 'ready',
+      at: 't3',
+      headOid: 'h1',
+    })
   })
 
-  it('dates it by an approval that isn\'t counted, or the PR\'s opening, never its last update', () => {
+  it("dates it by an approval that isn't counted, or the PR's opening, never its last update", () => {
     const byBot = snapshot({ events: [approve('bot', 't2', 'bot')], signals: { reviewDecision: 'approved' } })
     expect(prApproval(byBot, viewer, rules)?.at).toBe('t2')
     expect(prApproval(snapshot({ signals: { reviewDecision: 'approved' } }), viewer, rules)?.at).toBe('t0')
   })
 
-  it('is only for the viewer\'s own open PRs', () => {
+  it("is only for the viewer's own open PRs", () => {
     const events = [approve('lucy', 't1')]
     expect(prApproval(snapshot({ author: 'evan', events }), viewer, rules)).toBeNull()
     expect(prApproval(snapshot({ events, isDraft: true }), viewer, rules)).toBeNull()
   })
 
-  it('makes it the viewer\'s move unless checks are running', () => {
+  it("makes it the viewer's move unless checks are running", () => {
     const running = snapshot({ events: [approve('lucy', 't1')], signals: { checks: checks('pending') } })
     const failing = snapshot({ number: 2, events: [approve('lucy', 't1')], signals: { checks: checks('failure') } })
     const approvals = viewerApprovals([running, failing], viewer, rules)
@@ -107,15 +130,21 @@ describe('prApproval and viewerApprovals', () => {
   it('lets a ready PR wait for the PRs under it, as the Overview does', () => {
     const below = (signals: Partial<PrSignals>) => snapshot({ number: 1, events: [approve('lucy', 't1')], signals })
     const above = snapshot({ number: 2, base: 'b1', events: [approve('lucy', 't1')] })
-    const turnAbove = (under: PullSnapshot) => viewerApprovals([under, above], viewer, rules).get('o/r#2')?.mergeTurn?.stage ?? null
+    const turnAbove = (under: PullSnapshot) =>
+      viewerApprovals([under, above], viewer, rules).get('o/r#2')?.mergeTurn?.stage ?? null
     expect(turnAbove(below({}))).toBe('ready')
     expect(turnAbove(below({ checks: checks('pending') }))).toBeNull()
     expect(turnAbove(snapshot({ number: 1, author: 'evan', events: [approve('lucy', 't1')] }))).toBeNull()
   })
 
-  it('still makes a stacked PR\'s failing checks the viewer\'s move', () => {
+  it("still makes a stacked PR's failing checks the viewer's move", () => {
     const below = snapshot({ number: 1 })
-    const above = snapshot({ number: 2, base: 'b1', events: [approve('lucy', 't1')], signals: { checks: checks('failure') } })
+    const above = snapshot({
+      number: 2,
+      base: 'b1',
+      events: [approve('lucy', 't1')],
+      signals: { checks: checks('failure') },
+    })
     expect(viewerApprovals([below, above], viewer, rules).get('o/r#2')?.mergeTurn?.stage).toBe('checks_failing')
   })
 })

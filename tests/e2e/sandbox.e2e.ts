@@ -18,7 +18,7 @@ describe('sandbox', () => {
 
   const pull = async (number: number) => {
     const res = await transport.request({ method: 'GET', path: `/repos/${SANDBOX}/pulls/${number}` })
-    return JSON.parse(res.body) as { updated_at: string, node_id: string, head: { sha: string, ref: string } }
+    return JSON.parse(res.body) as { updated_at: string; node_id: string; head: { sha: string; ref: string } }
   }
 
   const plainPr = async () => {
@@ -57,7 +57,7 @@ describe('sandbox', () => {
     expect(side.branchDepth).toBe(1)
   })
 
-  it('reads a PR\'s files, and sets and clears the viewer\'s Viewed checkbox', async () => {
+  it("reads a PR's files, and sets and clears the viewer's Viewed checkbox", async () => {
     const pr = await plainPr()
     const files = await adapter.fetchPrFiles(SANDBOX, pr.number)
     expect(files.map(f => f.path).sort()).toEqual(['changes.txt', 'plain.txt'])
@@ -113,15 +113,23 @@ describe('sandbox', () => {
       return false
     }
 
-    expect(await bumpedWithin(45_000, () => adapter.graphql(
-      `mutation($id: ID!, $body: String!) { addPullRequestReviewThreadReply(input: { pullRequestReviewThreadId: $id, body: $body }) { comment { id } } }`,
-      { id: thread.remoteId, body: `e2e reply ${Date.now()}` },
-    ))).toBe(true)
+    expect(
+      await bumpedWithin(45_000, () =>
+        adapter.graphql(
+          `mutation($id: ID!, $body: String!) { addPullRequestReviewThreadReply(input: { pullRequestReviewThreadId: $id, body: $body }) { comment { id } } }`,
+          { id: thread.remoteId, body: `e2e reply ${Date.now()}` },
+        ),
+      ),
+    ).toBe(true)
 
-    expect(await bumpedWithin(45_000, () => adapter.graphql(
-      `mutation($id: ID!) { resolveReviewThread(input: { threadId: $id }) { thread { isResolved } } }`,
-      { id: thread.remoteId },
-    ))).toBe(false)
+    expect(
+      await bumpedWithin(45_000, () =>
+        adapter.graphql(
+          `mutation($id: ID!) { resolveReviewThread(input: { threadId: $id }) { thread { isResolved } } }`,
+          { id: thread.remoteId },
+        ),
+      ),
+    ).toBe(false)
 
     const [state] = await adapter.fetchThreadStates(SANDBOX, [pr.nodeId])
     expect(state!.threads.find(t => t.remoteId === thread.remoteId)!.isResolved).toBe(true)

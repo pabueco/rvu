@@ -13,9 +13,11 @@ const props = defineProps<{
   /** How far in it starts, in pixels. */
   indent: number
 }>()
-defineEmits<{ select: [], toggleSeen: [] }>()
+defineEmits<{ select: []; toggleSeen: [] }>()
 
-const title = computed(() => props.file.previousPath ? `${props.file.path}\nRenamed from ${props.file.previousPath}` : props.file.path)
+const title = computed(() =>
+  props.file.previousPath ? `${props.file.path}\nRenamed from ${props.file.previousPath}` : props.file.path,
+)
 </script>
 
 <template>
@@ -36,8 +38,18 @@ const title = computed(() => props.file.previousPath ? `${props.file.path}\nRena
       <span class="flex-1 truncate text-sm" :class="seen === 'seen' ? 'text-muted' : 'font-medium text-default'">
         {{ nameOf(file.path) }}
       </span>
-      <UIcon v-if="differs" name="i-lucide-git-compare" class="size-3 shrink-0 text-muted" aria-label="Differs between local and GitHub" />
-      <UIcon v-if="seen === 'changed'" name="i-lucide-history" class="size-3 shrink-0 text-warning" aria-label="Changed since you saw it" />
+      <UIcon
+        v-if="differs"
+        name="i-lucide-git-compare"
+        class="size-3 shrink-0 text-muted"
+        aria-label="Differs between local and GitHub"
+      />
+      <UIcon
+        v-if="seen === 'changed'"
+        name="i-lucide-history"
+        class="size-3 shrink-0 text-warning"
+        aria-label="Changed since you saw it"
+      />
       <PrStats
         :stats="{ additions: file.additions, deletions: file.deletions, changedFiles: 1 }"
         hide-files

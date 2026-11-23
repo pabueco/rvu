@@ -1,26 +1,14 @@
 <script setup lang="ts">
-import { isYourMove, TURN_LABELS } from "@core/domain/stackTurn";
-import {
-  OVERVIEW_SORTS,
-  overviewRoleCounts,
-  stackRowKey,
-  type OverviewSort,
-} from "@core/views/overview";
-import type { StackView } from "@core/views/stacks";
-import { ROW_COLUMNS, WIDE_ONLY } from "~/rowColumns";
+import { isYourMove, TURN_LABELS } from '@core/domain/stackTurn'
+import { OVERVIEW_SORTS, overviewRoleCounts, stackRowKey, type OverviewSort } from '@core/views/overview'
+import type { StackView } from '@core/views/stacks'
+import { ROW_COLUMNS, WIDE_ONLY } from '~/rowColumns'
 
 // The Overview: every open stack and PR the viewer has a part in, of one repo or all
 // of them, grouped by whose move it is. Stacks start collapsed, and open to the same
 // list as the Stack tab. While selecting, a click picks PRs to change together.
-const {
-  repos,
-  overviewRepo,
-  setOverviewRepo,
-  overviewFilter,
-  setOverviewFilter,
-  overviewSort,
-  setOverviewSort,
-} = useWorkspace();
+const { repos, overviewRepo, setOverviewRepo, overviewFilter, setOverviewFilter, overviewSort, setOverviewSort } =
+  useWorkspace()
 const {
   overviewItems,
   overviewGroups: groups,
@@ -32,65 +20,56 @@ const {
   toggleStack,
   toggleGroup,
   setStacksOpen,
-} = useStacks();
-const { selecting, selectedKeys, toggle: toggleSelected } = usePrSelection();
+} = useStacks()
+const { selecting, selectedKeys, toggle: toggleSelected } = usePrSelection()
 
 /** Reka's select can't hold null, and no repo is called this, as repos are `owner/name`. */
-const ALL_REPOS = "all";
+const ALL_REPOS = 'all'
 const repoItems = computed(() => [
-  { label: "All repos", value: ALL_REPOS },
-  ...repos.value.map((repo) => ({ label: repo, value: repo })),
-]);
-const pickRepo = (value: string) =>
-  void setOverviewRepo(value === ALL_REPOS ? null : value);
+  { label: 'All repos', value: ALL_REPOS },
+  ...repos.value.map(repo => ({ label: repo, value: repo })),
+])
+const pickRepo = (value: string) => void setOverviewRepo(value === ALL_REPOS ? null : value)
 
-const roleCounts = computed(() => overviewRoleCounts(overviewItems.value));
+const roleCounts = computed(() => overviewRoleCounts(overviewItems.value))
 /** Sorted by waiting, the rows say how long each has waited, so the order can be read off them. */
-const time = computed(() =>
-  overviewSort.value === "waiting" ? "waiting" : "updated",
-);
+const time = computed(() => (overviewSort.value === 'waiting' ? 'waiting' : 'updated'))
 
 const emptyMessage = computed(() => {
-  const where = overviewRepo.value ? " in this repo" : "";
+  const where = overviewRepo.value ? ' in this repo' : ''
   switch (overviewFilter.value) {
-    case "mine":
-      return `None of your PRs are open${where}.`;
-    case "reviewing":
-      return `You aren’t reviewing anything open${where}.`;
-    case "all":
-      return `Nothing open${where} has you in it.`;
+    case 'mine':
+      return `None of your PRs are open${where}.`
+    case 'reviewing':
+      return `You aren’t reviewing anything open${where}.`
+    case 'all':
+      return `Nothing open${where} has you in it.`
   }
-});
+})
 
 const stacks = computed(() =>
-  groups.value.flatMap((g) =>
-    g.items.flatMap((item) => (item.kind === "stack" ? [item.stack] : [])),
-  ),
-);
-const allOpen = computed(
-  () => stacks.value.length > 0 && stacks.value.every(isStackOpen),
-);
-const toggleAll = () => setStacksOpen(stacks.value, !allOpen.value);
+  groups.value.flatMap(g => g.items.flatMap(item => (item.kind === 'stack' ? [item.stack] : []))),
+)
+const allOpen = computed(() => stacks.value.length > 0 && stacks.value.every(isStackOpen))
+const toggleAll = () => setStacksOpen(stacks.value, !allOpen.value)
 
 /** The PR rows on the page, which selecting all picks: none in a collapsed group or stack. */
-const shownPrs = computed(() =>
-  overviewRows.value.flatMap((row) => (row.kind === "pr" ? [row.pr] : [])),
-);
-const shownKeys = computed(() => shownPrs.value.map((m) => m.pr.key));
+const shownPrs = computed(() => overviewRows.value.flatMap(row => (row.kind === 'pr' ? [row.pr] : [])))
+const shownKeys = computed(() => shownPrs.value.map(m => m.pr.key))
 
 // A row clicked is also the highlighted one, so coming back lands on it.
 const open = (prKey: string) => {
-  overviewCursor.value = prKey;
-  openPr(prKey);
-};
+  overviewCursor.value = prKey
+  openPr(prKey)
+}
 const toggleRow = (prKey: string, range: boolean) => {
-  overviewCursor.value = prKey;
-  toggleSelected(prKey, range ? shownKeys.value : undefined);
-};
+  overviewCursor.value = prKey
+  toggleSelected(prKey, range ? shownKeys.value : undefined)
+}
 const toggleStackRow = (stack: StackView) => {
-  overviewCursor.value = stackRowKey(stack);
-  toggleStack(stack);
-};
+  overviewCursor.value = stackRowKey(stack)
+  toggleStack(stack)
+}
 </script>
 
 <template>
@@ -137,19 +116,12 @@ const toggleStackRow = (stack: StackView) => {
         />
         <template v-if="groups.length">
           <span class="h-5 w-px bg-(--ui-border-accented)" aria-hidden="true" />
-          <AppTooltip
-            v-if="stacks.length"
-            :text="allOpen ? 'Collapse all' : 'Expand all'"
-          >
+          <AppTooltip v-if="stacks.length" :text="allOpen ? 'Collapse all' : 'Expand all'">
             <UButton
               size="md"
               variant="ghost"
               color="neutral"
-              :icon="
-                allOpen
-                  ? 'i-lucide-chevrons-down-up'
-                  : 'i-lucide-chevrons-up-down'
-              "
+              :icon="allOpen ? 'i-lucide-chevrons-down-up' : 'i-lucide-chevrons-up-down'"
               :aria-label="allOpen ? 'Collapse all' : 'Expand all'"
               @click="toggleAll"
             />
@@ -166,10 +138,7 @@ const toggleStackRow = (stack: StackView) => {
            short of the page's padding, so it's offset by that padding to reach the top edge. -->
       <div
         v-else
-        :class="[
-          ROW_COLUMNS,
-          'sticky -top-4 z-30 h-8 border-b border-default bg-default text-xs text-muted',
-        ]"
+        :class="[ROW_COLUMNS, 'sticky -top-4 z-30 h-8 border-b border-default bg-default text-xs text-muted']"
       >
         <span class="col-start-3">Stack or PR</span>
         <span>Status</span>
@@ -178,9 +147,7 @@ const toggleStackRow = (stack: StackView) => {
         <span>Author</span>
         <span class="justify-end" :class="WIDE_ONLY">Size</span>
         <span />
-        <span class="text-right">{{
-          time === "waiting" ? "Waiting" : "Updated"
-        }}</span>
+        <span class="text-right">{{ time === 'waiting' ? 'Waiting' : 'Updated' }}</span>
       </div>
 
       <div v-for="group in groups" :key="group.turn" class="pt-3">
@@ -200,8 +167,9 @@ const toggleStackRow = (stack: StackView) => {
             <div
               v-if="item.kind === 'stack'"
               :class="{
-                'overflow-hidden rounded-lg pb-2 outline outline-(--ui-border) -outline-offset-1':
-                  isStackOpen(item.stack),
+                'overflow-hidden rounded-lg pb-2 outline outline-(--ui-border) -outline-offset-1': isStackOpen(
+                  item.stack,
+                ),
               }"
             >
               <OverviewStackRow
@@ -239,9 +207,6 @@ const toggleStackRow = (stack: StackView) => {
         </div>
       </div>
     </section>
-    <StacksBulkBar
-      :shown="shownPrs"
-      class="absolute inset-x-0 bottom-4 mx-auto w-fit"
-    />
+    <StacksBulkBar :shown="shownPrs" class="absolute inset-x-0 bottom-4 mx-auto w-fit" />
   </div>
 </template>

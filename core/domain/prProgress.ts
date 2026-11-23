@@ -52,12 +52,15 @@ export interface ProgressContext {
   namesWaiting?: boolean
 }
 
-type ProgressInput = Pick<PullSnapshot, 'pr' | 'events' | 'detailUpdatedAt' | 'reviewRequestedAt' | 'reviewRequestedBy' | 'pendingReview'>
+type ProgressInput = Pick<
+  PullSnapshot,
+  'pr' | 'events' | 'detailUpdatedAt' | 'reviewRequestedAt' | 'reviewRequestedBy' | 'pendingReview'
+>
 
 const lower = (s: string) => s.toLowerCase()
 
 /** A team goes by its own name, without the org. */
-const shortName = (r: Reviewer) => r.kind === 'team' ? r.name.slice(r.name.indexOf('/') + 1) : r.name
+const shortName = (r: Reviewer) => (r.kind === 'team' ? r.name.slice(r.name.indexOf('/') + 1) : r.name)
 const shortNames = (list: Reviewer[]) => list.map(shortName)
 
 /** "lucy", "lucy, ben", or "3 reviewers" once a list gets long. */
@@ -84,11 +87,19 @@ export function prProgress(s: ProgressInput, ctx: ProgressContext): PrProgress |
 type Status = (tone: ProgressTone, label: string, since: string | null, waitingOn?: string[]) => PrProgress
 
 /** The first or the last time any of them was asked or answered. */
-const earliestAt = (list: Reviewer[]) => list.flatMap(r => r.at ?? []).sort().at(0) ?? null
-const latestAt = (list: Reviewer[]) => list.flatMap(r => r.at ?? []).sort().at(-1) ?? null
+const earliestAt = (list: Reviewer[]) =>
+  list
+    .flatMap(r => r.at ?? [])
+    .sort()
+    .at(0) ?? null
+const latestAt = (list: Reviewer[]) =>
+  list
+    .flatMap(r => r.at ?? [])
+    .sort()
+    .at(-1) ?? null
 
 /** Someone else's PR with changes requested is its author's move. */
-const authorOf = (s: ProgressInput) => s.pr.author ? [s.pr.author.login] : []
+const authorOf = (s: ProgressInput) => (s.pr.author ? [s.pr.author.login] : [])
 
 /** Without reviews loaded, only what the request list and the host's decision say for sure. */
 function unloaded(s: ProgressInput, ctx: ProgressContext, status: Status): PrProgress | null {
@@ -97,13 +108,16 @@ function unloaded(s: ProgressInput, ctx: ProgressContext, status: Status): PrPro
   if (ctx.role === 'reviewing' && direct) return status('action', 'Your review', s.reviewRequestedAt?.[viewer] ?? null)
 
   const decision = s.pr.signals?.reviewDecision
-  if (decision === 'changes_requested') return status('blocked', 'Changes requested', null, ctx.role === 'mine' ? [] : authorOf(s))
+  if (decision === 'changes_requested')
+    return status('blocked', 'Changes requested', null, ctx.role === 'mine' ? [] : authorOf(s))
   if (!s.pr.signals) return null
   const { people } = reviewers({ ...s, events: [] }, ctx.reviewBots)
   const stage = ctx.role === 'mine' ? approvalStage(s, people, requiresAll(ctx)) : null
   if (stage) return approvedStatus(stage, null, status)
   if (decision === 'approved') return status('done', 'Approved', null)
-  return people.length ? status('waiting', `Waiting for ${names(people)}`, earliestAt(people), shortNames(people)) : null
+  return people.length
+    ? status('waiting', `Waiting for ${names(people)}`, earliestAt(people), shortNames(people))
+    : null
 }
 
 const requiresAll = (ctx: ProgressContext) => ctx.requireAllApprovals ?? DEFAULT_APPROVAL_RULES.requireAllApprovals
@@ -135,7 +149,11 @@ function forAuthor(s: ProgressInput, people: Reviewer[], ctx: ProgressContext, s
 
   if (ctx.needsYou) {
     const commented = people.filter(r => r.state === 'commented')
-    return status('action', commented.length ? `Feedback from ${names(commented)}` : 'New feedback', ctx.needsYouSince ?? null)
+    return status(
+      'action',
+      commented.length ? `Feedback from ${names(commented)}` : 'New feedback',
+      ctx.needsYouSince ?? null,
+    )
   }
 
   if (!people.length) return status('action', 'No reviewers yet', s.pr.createdAt)
@@ -169,28 +187,45 @@ function forReviewer(s: ProgressInput, people: Reviewer[], ctx: ProgressContext,
 
   if (me.state === 'approved') {
     const others = people.filter(owesVerdict)
-    return status('done', others.length ? `You approved · waiting for ${names(others)}` : 'Approved', me.at, shortNames(others))
+    return status(
+      'done',
+      others.length ? `You approved · waiting for ${names(others)}` : 'Approved',
+      me.at,
+      shortNames(others),
+    )
   }
 
   // Changes requested, a comment, or a dismissed approval: the author's move, until they push.
   const lastReview = myReviews.at(-1)?.at ?? null
   const pushed = latestPushTime(s)
   if (lastReview && pushed && pushed > lastReview) return status('action', 'Updated since your review', pushed)
-  return status('waiting', author ? `Waiting for ${author}` : 'Waiting for the author', lastReview, author ? [author] : [])
+  return status(
+    'waiting',
+    author ? `Waiting for ${author}` : 'Waiting for the author',
+    lastReview,
+    author ? [author] : [],
+  )
 }
 
 /** For a PR the viewer only follows: plain facts, never their move. */
 function overview(s: ProgressInput, people: Reviewer[], ctx: ProgressContext, status: Status): PrProgress | null {
   const changes = people.filter(r => r.state === 'changes_requested')
-  if (changes.length) return status('blocked', `Changes requested by ${names(changes)}`, earliestAt(changes), authorOf(s))
+  if (changes.length)
+    return status('blocked', `Changes requested by ${names(changes)}`, earliestAt(changes), authorOf(s))
 
   const pending = people.filter(owesVerdict)
   const approvals = people.filter(r => r.state === 'approved')
   const approved = approvals.length
-  if (approved && pending.length) return status('done', `${approved}/${people.length} approved`, earliestAt(pending), shortNames(pending))
+  if (approved && pending.length)
+    return status('done', `${approved}/${people.length} approved`, earliestAt(pending), shortNames(pending))
   if (approved || s.pr.signals?.reviewDecision === 'approved') return status('done', 'Approved', latestAt(approvals))
   if (pending.length) {
-    return status('waiting', ctx.namesWaiting ? `Waiting for ${names(pending)}` : 'Waiting for review', earliestAt(pending), shortNames(pending))
+    return status(
+      'waiting',
+      ctx.namesWaiting ? `Waiting for ${names(pending)}` : 'Waiting for review',
+      earliestAt(pending),
+      shortNames(pending),
+    )
   }
   // Asking for reviews is the author's move, which is worth saying where everyone's PRs are together.
   return ctx.namesWaiting ? status('waiting', 'No reviewers yet', s.pr.createdAt, authorOf(s)) : null

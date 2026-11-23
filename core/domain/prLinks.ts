@@ -66,9 +66,14 @@ export function firstCommentId({ events }: Pick<PullSnapshot, 'events'>, threadK
 }
 
 /** PR authors choose branch names, and they can contain `;`, `$` and backticks. */
-const shellQuote = (text: string) => /^[\w./-]+$/.test(text) ? text : `'${text.replace(/'/g, `'\\''`)}'`
+const shellQuote = (text: string) => (/^[\w./-]+$/.test(text) ? text : `'${text.replace(/'/g, `'\\''`)}'`)
 
 /** What gets this PR's branch locally. A fork's branch isn't on origin, so `gt` can't reach it. */
-export function checkoutCommand(pr: Pick<PullRequest, 'number' | 'headRef' | 'isCrossRepository'>, provider: Provider): string {
-  return provider === 'graphite' && !pr.isCrossRepository ? `gt get ${shellQuote(pr.headRef)}` : `gh pr checkout ${pr.number}`
+export function checkoutCommand(
+  pr: Pick<PullRequest, 'number' | 'headRef' | 'isCrossRepository'>,
+  provider: Provider,
+): string {
+  return provider === 'graphite' && !pr.isCrossRepository
+    ? `gt get ${shellQuote(pr.headRef)}`
+    : `gh pr checkout ${pr.number}`
 }

@@ -1,4 +1,14 @@
-import { DEFAULT_EDITOR, editorEnv, editorLabel, editorLaunch, editorProgram, editorSettingFrom, vscodeLink, type EditorSetting, type EditorTarget } from '@core/domain/editor'
+import {
+  DEFAULT_EDITOR,
+  editorEnv,
+  editorLabel,
+  editorLaunch,
+  editorProgram,
+  editorSettingFrom,
+  vscodeLink,
+  type EditorSetting,
+  type EditorTarget,
+} from '@core/domain/editor'
 import { EDITOR_NOT_FOUND, editorOpen, openExternal } from '~/platform/tauri'
 import { services, whenReady } from './useWorkspace'
 
@@ -31,17 +41,17 @@ export function useEditor() {
     }
     try {
       await editorOpen(editorLaunch(current, target), target.folder, editorEnv(target))
-    }
-    catch (e) {
+    } catch (e) {
       const message = errorText(e)
       // VS Code opens links even without its `code` command, just not always in the folder's window.
       if (message === EDITOR_NOT_FOUND && current.kind === 'preset' && current.id === 'vscode') {
         await openExternal(vscodeLink(target))
         return
       }
-      const title = message === EDITOR_NOT_FOUND
-        ? `Couldn’t find the ${editorProgram(current)} command. Install it from ${label.value}, or pick another editor in Settings › Code.`
-        : `Couldn’t open ${label.value}: ${message}`
+      const title =
+        message === EDITOR_NOT_FOUND
+          ? `Couldn’t find the ${editorProgram(current)} command. Install it from ${label.value}, or pick another editor in Settings › Code.`
+          : `Couldn’t open ${label.value}: ${message}`
       toast.add({ title, color: 'error' })
     }
   }

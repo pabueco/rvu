@@ -1,8 +1,23 @@
 import { describe, expect, it } from 'vitest'
-import { contentKey, differingPaths, filePatch, firstChangedLine, isGenerated, syncStatus, type FileChange } from './prFiles'
+import {
+  contentKey,
+  differingPaths,
+  filePatch,
+  firstChangedLine,
+  isGenerated,
+  syncStatus,
+  type FileChange,
+} from './prFiles'
 
-const file = (path: string, blobSha: string | null, status: FileChange['status'] = 'modified'): FileChange =>
-  ({ path, previousPath: null, status, additions: 1, deletions: 0, blobSha, patch: '' })
+const file = (path: string, blobSha: string | null, status: FileChange['status'] = 'modified'): FileChange => ({
+  path,
+  previousPath: null,
+  status,
+  additions: 1,
+  deletions: 0,
+  blobSha,
+  patch: '',
+})
 
 describe('contentKey', () => {
   it('is the blob, or a fixed key for a removed file', () => {
@@ -17,7 +32,9 @@ describe('differingPaths', () => {
   })
 
   it('counts a file only one side changes', () => {
-    expect(differingPaths([file('remote-only', '1')], [file('local-only', '2')])).toEqual(new Set(['remote-only', 'local-only']))
+    expect(differingPaths([file('remote-only', '1')], [file('local-only', '2')])).toEqual(
+      new Set(['remote-only', 'local-only']),
+    )
   })
 
   it('treats two removals as the same', () => {
@@ -74,19 +91,23 @@ describe('filePatch', () => {
   const hunks = '@@ -1 +1 @@\n-a\n+b'
 
   it('puts a git header on the hunks', () => {
-    expect(filePatch({ path: 'src/a b.ts', previousPath: null, status: 'modified', patch: hunks }))
-      .toBe(`diff --git a/src/a b.ts b/src/a b.ts\n--- a/src/a b.ts\n+++ b/src/a b.ts\n${hunks}`)
+    expect(filePatch({ path: 'src/a b.ts', previousPath: null, status: 'modified', patch: hunks })).toBe(
+      `diff --git a/src/a b.ts b/src/a b.ts\n--- a/src/a b.ts\n+++ b/src/a b.ts\n${hunks}`,
+    )
   })
 
   it('says when a file is new or removed', () => {
-    expect(filePatch({ path: 'n.ts', previousPath: null, status: 'added', patch: '@@ -0,0 +1 @@\n+x' }))
-      .toContain('new file mode 100644\n--- /dev/null\n+++ b/n.ts')
-    expect(filePatch({ path: 'o.ts', previousPath: null, status: 'removed', patch: '@@ -1 +0,0 @@\n-x' }))
-      .toContain('deleted file mode 100644\n--- a/o.ts\n+++ /dev/null')
+    expect(filePatch({ path: 'n.ts', previousPath: null, status: 'added', patch: '@@ -0,0 +1 @@\n+x' })).toContain(
+      'new file mode 100644\n--- /dev/null\n+++ b/n.ts',
+    )
+    expect(filePatch({ path: 'o.ts', previousPath: null, status: 'removed', patch: '@@ -1 +0,0 @@\n-x' })).toContain(
+      'deleted file mode 100644\n--- a/o.ts\n+++ /dev/null',
+    )
   })
 
   it('names both paths of a rename', () => {
-    expect(filePatch({ path: 'new.ts', previousPath: 'old.ts', status: 'renamed', patch: hunks }))
-      .toContain('rename from old.ts\nrename to new.ts\n--- a/old.ts\n+++ b/new.ts')
+    expect(filePatch({ path: 'new.ts', previousPath: 'old.ts', status: 'renamed', patch: hunks })).toContain(
+      'rename from old.ts\nrename to new.ts\n--- a/old.ts\n+++ b/new.ts',
+    )
   })
 })

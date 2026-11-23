@@ -18,7 +18,16 @@ const tree = (name: string, extra: Partial<LocalWorktree> = {}): LocalWorktree =
 })
 
 const pr = (headRef: string, extra: Partial<PullRequest> = {}) =>
-  ({ key: `o/r#${headRef}`, repo: 'o/r', headRef, headOid: HEAD, isCrossRepository: false, status: 'open', updatedAt: '2026-11-01T00:00:00Z', ...extra }) as PullRequest
+  ({
+    key: `o/r#${headRef}`,
+    repo: 'o/r',
+    headRef,
+    headOid: HEAD,
+    isCrossRepository: false,
+    status: 'open',
+    updatedAt: '2026-11-01T00:00:00Z',
+    ...extra,
+  }) as PullRequest
 
 describe('isFree', () => {
   const merged = pr('feat', { status: 'closed', merged: true })
@@ -42,7 +51,12 @@ describe('isFree', () => {
   })
 
   it('goes by when the PR closed, not by a comment on it since', () => {
-    const commented = pr('feat', { status: 'closed', merged: true, closedAt: '2026-11-01T00:00:00Z', updatedAt: '2026-11-30T00:00:00Z' })
+    const commented = pr('feat', {
+      status: 'closed',
+      merged: true,
+      closedAt: '2026-11-01T00:00:00Z',
+      updatedAt: '2026-11-30T00:00:00Z',
+    })
     const sinceClosing = tree('feat', { head: 'b'.repeat(40), lastCommitAt: '2026-11-20T10:00:00+01:00' })
     expect(isFree({ worktree: sinceClosing, pr: commented })).toBe(false)
   })
@@ -67,7 +81,10 @@ describe('worktreeGroups', () => {
 
   it('compares commit times across time zones', () => {
     // 17:00 UTC, written in California, is later than 09:00 UTC written in Berlin.
-    const worktrees = [tree('berlin', { lastCommitAt: '2026-11-20T10:00:00+01:00' }), tree('sf', { lastCommitAt: '2026-11-20T09:00:00-08:00' })]
+    const worktrees = [
+      tree('berlin', { lastCommitAt: '2026-11-20T10:00:00+01:00' }),
+      tree('sf', { lastCommitAt: '2026-11-20T09:00:00-08:00' }),
+    ]
     const [inUse] = worktreeGroups(worktrees, [], [])
     expect(inUse!.rows.map(row => row.key)).toEqual(['/w/sf', '/w/berlin'])
   })
@@ -94,7 +111,12 @@ describe('worktreeGroups', () => {
 
 describe('branchesToLookUp', () => {
   it('asks about linked worktrees whose branch the app has no PR for', () => {
-    const worktrees = [tree('main', { isMain: true }), tree('known'), tree('unknown'), tree('detached', { branch: null })]
+    const worktrees = [
+      tree('main', { isMain: true }),
+      tree('known'),
+      tree('unknown'),
+      tree('detached', { branch: null }),
+    ]
     expect(branchesToLookUp(worktrees, [pr('known', { status: 'closed' })])).toEqual(['unknown'])
   })
 })

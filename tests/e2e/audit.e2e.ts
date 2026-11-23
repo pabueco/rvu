@@ -13,7 +13,11 @@ describe.runIf(dbPath)('audit', () => {
     const db = new DatabaseSync(dbPath!)
     const rows = db.prepare('SELECT doc FROM pr_snapshot').all() as { doc: string }[]
     const snapshots = rows.map(r => JSON.parse(r.doc) as PullSnapshot)
-    const views = deriveThreadViews({ snapshots, viewer: { login: 'pabueco', teams: ['acme/developers'] }, local: emptyLocalState() })
+    const views = deriveThreadViews({
+      snapshots,
+      viewer: { login: 'pabueco', teams: ['acme/developers'] },
+      local: emptyLocalState(),
+    })
 
     const tally: Record<string, number> = {}
     for (const v of views) {
@@ -21,10 +25,14 @@ describe.runIf(dbPath)('audit', () => {
       tally[k] = (tally[k] ?? 0) + 1
     }
     const lines = [JSON.stringify(tally, null, 1)]
-    for (const v of views.filter(x => (x.state === 'needs_you' || x.state === 'waiting') && x.pr.repo !== 'pabueco/codecomms-sandbox')) {
+    for (const v of views.filter(
+      x => (x.state === 'needs_you' || x.state === 'waiting') && x.pr.repo !== 'pabueco/codecomms-sandbox',
+    )) {
       const last = v.lastMessage
       const review = last?.reviewState ?? ''
-      lines.push(`${v.state.padEnd(9)} #${v.pr.number} ${v.thread.kind.padEnd(14)} author=${v.pr.author?.login} last=${last?.actor?.login ?? '-'} ${review} ${last?.at ?? ''} :: ${v.reason}`)
+      lines.push(
+        `${v.state.padEnd(9)} #${v.pr.number} ${v.thread.kind.padEnd(14)} author=${v.pr.author?.login} last=${last?.actor?.login ?? '-'} ${review} ${last?.at ?? ''} :: ${v.reason}`,
+      )
     }
     writeFileSync(`${dbPath}.txt`, `${lines.join('\n')}\n`)
   })

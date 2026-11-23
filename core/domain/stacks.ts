@@ -118,7 +118,7 @@ export function detectStacks(sources: StackSource[]): Stack[] {
 
     const members: StackMember[] = []
     // Iterative, because depth is only limited by what people push.
-    const walk: { pr: PullRequest, position: number, branchDepth: number, expanded: boolean }[] = [
+    const walk: { pr: PullRequest; position: number; branchDepth: number; expanded: boolean }[] = [
       { pr: root, position: 1, branchDepth: 0, expanded: false },
     ]
     while (walk.length) {
@@ -135,8 +135,9 @@ export function detectStacks(sources: StackSource[]): Stack[] {
       }
       walk.push({ ...frame, expanded: true })
       // The longest child continues the main line; the others are side branches.
-      const kids = [...(children.get(pr.key) ?? [])].sort((a, b) =>
-        subtreeSize(b.key, children) - subtreeSize(a.key, children) || a.number - b.number)
+      const kids = [...(children.get(pr.key) ?? [])].sort(
+        (a, b) => subtreeSize(b.key, children) - subtreeSize(a.key, children) || a.number - b.number,
+      )
       // Pushed last, so the main line comes out first, which puts it on top.
       kids.reverse().forEach((kid, i) => {
         const isMainLine = i === kids.length - 1
@@ -153,7 +154,5 @@ export function detectStacks(sources: StackSource[]): Stack[] {
 
   const lowestNumber = (s: Omit<Stack, 'ordinal'>) =>
     Math.min(...s.members.map(m => Number(m.prKey.slice(m.prKey.lastIndexOf('#') + 1))))
-  return stacks
-    .sort((a, b) => lowestNumber(a) - lowestNumber(b))
-    .map((stack, i) => ({ ...stack, ordinal: i + 1 }))
+  return stacks.sort((a, b) => lowestNumber(a) - lowestNumber(b)).map((stack, i) => ({ ...stack, ordinal: i + 1 }))
 }

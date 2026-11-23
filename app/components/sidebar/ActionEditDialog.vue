@@ -21,18 +21,20 @@ const editing = computed(() => actionEdit.value?.action != null)
 
 const open = computed({
   get: () => actionEdit.value !== null,
-  set: (value) => { if (!value) actionEdit.value = null },
+  set: value => {
+    if (!value) actionEdit.value = null
+  },
 })
 
-watch(actionEdit, (edit) => {
+watch(actionEdit, edit => {
   if (!edit) return
   name.value = edit.action?.name ?? ''
   command.value = edit.action?.command ?? ''
   mode.value = edit.action?.mode ?? 'background'
-  scope.value = [...edit.action?.repos ?? []]
+  scope.value = [...(edit.action?.repos ?? [])]
 })
 
-const modeItems: { label: string, value: ActionMode, description: string }[] = [
+const modeItems: { label: string; value: ActionMode; description: string }[] = [
   { label: 'Background', value: 'background', description: 'Runs quietly, and tells you when it’s done' },
   { label: 'Interactive terminal', value: 'interactive', description: 'Opens a terminal you type into' },
 ]
@@ -77,15 +79,15 @@ async function save() {
     repos: scope.value.length ? [...scope.value] : null,
   }
   try {
-    await setActions(editing.value
-      ? actions.value.map(existing => existing.id === id ? action : existing)
-      : [...actions.value, action])
+    await setActions(
+      editing.value
+        ? actions.value.map(existing => (existing.id === id ? action : existing))
+        : [...actions.value, action],
+    )
     actionEdit.value = null
-  }
-  catch (e) {
+  } catch (e) {
     toast.add({ title: e instanceof Error ? e.message : String(e), color: 'error' })
-  }
-  finally {
+  } finally {
     saving.value = false
   }
 }
@@ -107,13 +109,7 @@ async function save() {
         <UFormField label="Command">
           <template #hint>
             <UPopover :content="{ align: 'end' }">
-              <UButton
-                icon="i-lucide-info"
-                size="xs"
-                variant="ghost"
-                color="neutral"
-                label="Variables"
-              />
+              <UButton icon="i-lucide-info" size="xs" variant="ghost" color="neutral" label="Variables" />
               <template #content>
                 <div class="w-[30rem] max-w-[90vw] p-2 space-y-1">
                   <p class="px-1 text-xs text-muted">
@@ -127,8 +123,14 @@ async function save() {
                     @click="insertVariable(variable.name)"
                   >
                     <span class="font-mono text-highlighted">${{ variable.name }}</span>
-                    <span class="min-w-0 truncate text-right text-muted" :title="samplePr ? variable.value(samplePr) : undefined">
-                      {{ variable.description }}<template v-if="samplePr"> · <span class="font-mono text-dimmed">{{ variable.value(samplePr) }}</span></template>
+                    <span
+                      class="min-w-0 truncate text-right text-muted"
+                      :title="samplePr ? variable.value(samplePr) : undefined"
+                    >
+                      {{ variable.description
+                      }}<template v-if="samplePr">
+                        · <span class="font-mono text-dimmed">{{ variable.value(samplePr) }}</span></template
+                      >
                     </span>
                   </button>
                 </div>
@@ -143,14 +145,14 @@ async function save() {
             :rows="3"
             autoresize
             :maxrows="10"
-            placeholder="gh pr checkout &quot;$CODECOMMS_PR_NUMBER&quot; &amp;&amp; pnpm test"
+            placeholder='gh pr checkout "$CODECOMMS_PR_NUMBER" &amp;&amp; pnpm test'
             autocapitalize="off"
             autocomplete="off"
             spellcheck="false"
           />
           <template #help>
-            Runs with your shell where the PR is checked out, or else in the repo’s checkout, with your terminal’s environment.
-            Aliases aren’t loaded; use <code class="font-mono">zsh -ic '…'</code> if you need them.
+            Runs with your shell where the PR is checked out, or else in the repo’s checkout, with your terminal’s
+            environment. Aliases aren’t loaded; use <code class="font-mono">zsh -ic '…'</code> if you need them.
           </template>
         </UFormField>
 

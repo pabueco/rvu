@@ -17,8 +17,7 @@ const width = ref(readWidth())
 function readWidth(): number {
   try {
     return Math.max(MIN_WIDTH, Number(localStorage.getItem(WIDTH_KEY)) || 460)
-  }
-  catch {
+  } catch {
     return 460
   }
 }
@@ -29,13 +28,14 @@ function startResize(event: PointerEvent) {
   const startWidth = width.value
   const target = event.currentTarget as HTMLElement
   target.setPointerCapture(event.pointerId)
-  const move = (e: PointerEvent) => { width.value = Math.max(MIN_WIDTH, startWidth + startX - e.clientX) }
+  const move = (e: PointerEvent) => {
+    width.value = Math.max(MIN_WIDTH, startWidth + startX - e.clientX)
+  }
   const stop = () => {
     target.removeEventListener('pointermove', move)
     try {
       localStorage.setItem(WIDTH_KEY, String(width.value))
-    }
-    catch {
+    } catch {
       // It keeps this width until the app restarts.
     }
   }
@@ -57,9 +57,7 @@ function startResize(event: PointerEvent) {
       @pointerdown="startResize"
     />
     <header class="flex items-center gap-2 px-3 py-1.5 border-b border-default">
-      <h2 class="flex-1 text-sm font-semibold text-highlighted">
-        Runs on #{{ currentPr?.number }}
-      </h2>
+      <h2 class="flex-1 text-sm font-semibold text-highlighted">Runs on #{{ currentPr?.number }}</h2>
       <UButton
         v-if="hasFinished"
         label="Clear finished"
@@ -92,9 +90,7 @@ function startResize(event: PointerEvent) {
     <template v-if="selected">
       <ActionsRunHeader :run="selected" :now="now" />
       <div class="flex-1 min-h-0 px-2 pb-2">
-        <p v-if="starting.has(selected.id)" class="px-1 text-xs text-muted">
-          Starting…
-        </p>
+        <p v-if="starting.has(selected.id)" class="px-1 text-xs text-muted">Starting…</p>
         <ActionsRunTerminal v-else :key="selected.id" :run="selected" />
       </div>
     </template>

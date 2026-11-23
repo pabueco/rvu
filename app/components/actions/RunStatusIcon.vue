@@ -22,5 +22,11 @@ const COLORS: Record<RunStatus, string> = {
 </script>
 
 <template>
-  <UIcon :name="ICONS[status]" class="size-3.5 shrink-0" :class="COLORS[status]" role="img" :aria-label="STATUS_LABELS[status]" />
+  <UIcon
+    :name="ICONS[status]"
+    class="size-3.5 shrink-0"
+    :class="COLORS[status]"
+    role="img"
+    :aria-label="STATUS_LABELS[status]"
+  />
 </template>

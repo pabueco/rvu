@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { emptyLocalState, deriveThreadViews, MARKED_UNREAD, messageToOpenAt, type LocalState, type ThreadView } from '../domain/threadView'
+import {
+  emptyLocalState,
+  deriveThreadViews,
+  MARKED_UNREAD,
+  messageToOpenAt,
+  type LocalState,
+  type ThreadView,
+} from '../domain/threadView'
 import { previewOf, shortAgo } from '../domain/preview'
 import type { ConvEvent, PullRequest, PullSnapshot, ThreadRecord, Viewer } from '../domain/types'
 import { buildSidebarRepo } from './sidebar'
@@ -111,7 +118,9 @@ describe('deriveThreadViews', () => {
     const direct = derive([snap(pr(1, { ...others, reviewRequests: [{ kind: 'user', login: 'me' }] }), [])])
     expect(direct.map(v => [v.thread.key, v.state])).toEqual([['o/r#1:main', 'needs_you']])
 
-    const loaded = derive([snap(pr(1, { ...others, reviewRequests: [{ kind: 'user', login: 'me' }] }), [main('o/r#1')])])
+    const loaded = derive([
+      snap(pr(1, { ...others, reviewRequests: [{ kind: 'user', login: 'me' }] }), [main('o/r#1')]),
+    ])
     expect(loaded.map(v => [v.thread.key, v.state, v.reviewRequest?.at])).toEqual([['o/r#1:main', 'needs_you', 't0']])
 
     const team = derive([snap(pr(1, { ...others, reviewRequests: [{ kind: 'team', slug: 'o/core' }] }), [])])
@@ -136,7 +145,7 @@ describe('deriveThreadViews', () => {
     expect(views[0]!.overridden).toBe(true)
   })
 
-  it('doesn\'t count a thread as overridden once GitHub has resolved it', () => {
+  it("doesn't count a thread as overridden once GitHub has resolved it", () => {
     const t = thread('o/r#1', 'a', { isResolved: true })
     const local = emptyLocalState()
     local.overrides[t.key] = { state: 'done', at: 't9' }
@@ -168,7 +177,7 @@ describe('deriveThreadViews', () => {
       expect(derive([snap(pr(1), [t], newer)], local)[0]!.unread).toBe(true)
     })
 
-    it('the viewer\'s own messages never make a thread unread', () => {
+    it("the viewer's own messages never make a thread unread", () => {
       const own = [message(t, '2026-01-02T00:00:00Z', 'me')]
       expect(derive([snap(pr(1), [t], own)])[0]!.unread).toBe(false)
     })
@@ -190,7 +199,7 @@ describe('deriveThreadViews', () => {
         expect(derive([snap(pr(1), [t], events)], local)[0]!.unread).toBe(true)
       })
 
-      it('holds for a thread with only the viewer\'s own messages', () => {
+      it("holds for a thread with only the viewer's own messages", () => {
         const own = [message(t, '2026-01-02T00:00:00Z', 'me')]
         expect(derive([snap(pr(1), [t], own)], marked())[0]!.unread).toBe(true)
       })
@@ -202,7 +211,10 @@ describe('deriveThreadViews', () => {
       })
 
       it('works on a review request', () => {
-        const requested = snap(pr(1, { author: { login: 'anna', kind: 'user' }, reviewRequests: [{ kind: 'user', login: 'me' }] }), [])
+        const requested = snap(
+          pr(1, { author: { login: 'anna', kind: 'user' }, reviewRequests: [{ kind: 'user', login: 'me' }] }),
+          [],
+        )
         const key = 'o/r#1:main'
         const local = emptyLocalState()
         local.readThrough[key] = 't1'
@@ -212,7 +224,10 @@ describe('deriveThreadViews', () => {
       })
 
       it('comes back when the viewer is asked to review again', () => {
-        const requested = snap(pr(1, { author: { login: 'anna', kind: 'user' }, reviewRequests: [{ kind: 'user', login: 'me' }] }), [])
+        const requested = snap(
+          pr(1, { author: { login: 'anna', kind: 'user' }, reviewRequests: [{ kind: 'user', login: 'me' }] }),
+          [],
+        )
         const local = emptyLocalState()
         local.readThrough['o/r#1:main'] = 't5'
         expect(derive([{ ...requested, reviewRequestedAt: { me: 't3' } }], local)[0]!.unread).toBe(false)
@@ -229,9 +244,7 @@ describe('views', () => {
   const resolved = thread('o/r#1', 'r', { isResolved: true })
   const quiet = thread('o/r#1', 'q')
   const views = derive([
-    snap(pr(1), [main('o/r#1'), a, b, resolved, quiet], [
-      message(a, 't5'), message(b, 't2'), message(resolved, 't1'),
-    ]),
+    snap(pr(1), [main('o/r#1'), a, b, resolved, quiet], [message(a, 't5'), message(b, 't2'), message(resolved, 't1')]),
     snap(pr(2), [c], [message(c, 't3'), message(c, 't4', 'me')]),
   ])
 
@@ -243,15 +256,23 @@ describe('views', () => {
   it('inbox orders by the time on the card, not when the wait began', () => {
     const early = thread('o/r#3', 'early')
     const late = thread('o/r#3', 'late')
-    const [group] = runView(inboxView, derive([snap(pr(3), [early, late], [
-      message(early, 't1'), message(early, 't8'), message(late, 't5'),
-    ])]))
+    const [group] = runView(
+      inboxView,
+      derive([snap(pr(3), [early, late], [message(early, 't1'), message(early, 't8'), message(late, 't5')])]),
+    )
     expect(group!.threads.map(t => t.thread.key)).toEqual([early.key, late.key])
   })
 
   it('inbox places a review request by its time among the others', () => {
     const t = thread('o/r#3', 't')
-    const request = snap(pr(4, { author: { login: 'anna', kind: 'user' }, createdAt: 't5', reviewRequests: [{ kind: 'user', login: 'me' }] }), [])
+    const request = snap(
+      pr(4, {
+        author: { login: 'anna', kind: 'user' },
+        createdAt: 't5',
+        reviewRequests: [{ kind: 'user', login: 'me' }],
+      }),
+      [],
+    )
     const [group] = runView(inboxView, derive([snap(pr(3), [t], [message(t, 't1')]), request]))
     expect(group!.threads.map(v => v.thread.kind)).toEqual(['main', 'code'])
   })
@@ -259,13 +280,14 @@ describe('views', () => {
   it('waiting is newest first too', () => {
     const older = thread('o/r#3', 'older')
     const newer = thread('o/r#3', 'newer')
-    const [group] = runView(waitingView, derive([snap(pr(3), [older, newer], [
-      message(older, 't1', 'me'), message(newer, 't2', 'me'),
-    ])]))
+    const [group] = runView(
+      waitingView,
+      derive([snap(pr(3), [older, newer], [message(older, 't1', 'me'), message(newer, 't2', 'me')])]),
+    )
     expect(group!.threads.map(t => t.thread.key)).toEqual([newer.key, older.key])
   })
 
-  it('waiting holds the viewer\'s turn-taken threads', () => {
+  it("waiting holds the viewer's turn-taken threads", () => {
     const [group] = runView(waitingView, views)
     expect(group!.threads.map(t => t.thread.key)).toEqual([c.key])
   })
@@ -282,14 +304,17 @@ describe('views', () => {
     const gone = thread('o/r#3', 'gone', { isResolved: true })
     const local = emptyLocalState()
     local.overrides[done.key] = { state: 'done', at: 't9' }
-    const groups = runView(prView('o/r#3', 'PR'), derive([snap(pr(3), [done, gone], [message(done, 't1'), message(gone, 't1')])], local))
+    const groups = runView(
+      prView('o/r#3', 'PR'),
+      derive([snap(pr(3), [done, gone], [message(done, 't1'), message(gone, 't1')])], local),
+    )
     expect(groups.filter(g => g.threads.length).map(g => g.key)).toEqual(['done', 'resolved'])
     for (const group of groups.filter(g => g.threads.length)) {
       expect(group).toMatchObject({ collapsedByDefault: true, dimmed: true })
     }
   })
 
-  it('offers resolving in a PR\'s done and addressed sections only', () => {
+  it("offers resolving in a PR's done and addressed sections only", () => {
     const groups = runView(prView('o/r#1', 'PR'), views)
     expect(groups.filter(g => g.resolvable).map(g => g.key)).toEqual([])
     const done = thread('o/r#3', 'done')
@@ -297,7 +322,10 @@ describe('views', () => {
     const local = emptyLocalState()
     local.overrides[done.key] = { state: 'done', at: 't9' }
     const push: ConvEvent = { id: 'p', kind: 'push', prKey: 'o/r#3', at: 't2', actor: null }
-    const withBoth = runView(prView('o/r#3', 'PR'), derive([snap(pr(3), [done, outdated], [message(done, 't1'), message(outdated, 't1'), push])], local))
+    const withBoth = runView(
+      prView('o/r#3', 'PR'),
+      derive([snap(pr(3), [done, outdated], [message(done, 't1'), message(outdated, 't1'), push])], local),
+    )
     expect(withBoth.filter(g => g.resolvable).map(g => g.key)).toEqual(['addressed', 'done'])
   })
 
@@ -310,7 +338,7 @@ describe('views', () => {
     expect(Object.fromEntries(needsYouByPr(views))).toEqual({ 'o/r#1': 2 })
   })
 
-  it('says since when each PR\'s longest-waiting needs-you thread waits', () => {
+  it("says since when each PR's longest-waiting needs-you thread waits", () => {
     const waiting = (prKey: string, state: ThreadView['state'], awaitingSince: string | null) =>
       ({ pr: { key: prKey }, state, awaitingSince }) as ThreadView
     const since = needsYouSinceByPr([
@@ -388,10 +416,19 @@ describe('review threads', () => {
   const summary = (extra: Partial<ConvEvent> = {}): PullSnapshot => ({
     pr: pr(1),
     threads: [thread('o/r#1', 'R', { key, kind: 'review_summary', path: null })],
-    events: [{
-      id: 'R', kind: 'review', prKey: 'o/r#1', threadKey: key, at: 't5', reviewState: 'APPROVED',
-      actor: { login: 'anna', kind: 'user' }, body: '', ...extra,
-    }],
+    events: [
+      {
+        id: 'R',
+        kind: 'review',
+        prKey: 'o/r#1',
+        threadKey: key,
+        at: 't5',
+        reviewState: 'APPROVED',
+        actor: { login: 'anna', kind: 'user' },
+        body: '',
+        ...extra,
+      },
+    ],
     detailUpdatedAt: null,
     pushActivity: [],
     pushActivityHead: null,
@@ -404,7 +441,7 @@ describe('review threads', () => {
     expect(view!.lastMessage?.id).toBe('R')
   })
 
-  it('carries a bot\'s review, which isn\'t a message', () => {
+  it("carries a bot's review, which isn't a message", () => {
     const [view] = derive(summary({ actor: { login: 'cursor', kind: 'bot' }, reviewState: 'CHANGES_REQUESTED' }))
     expect(view!.lastMessage).toBeNull()
     expect(view!.review?.reviewState).toBe('CHANGES_REQUESTED')
@@ -423,7 +460,7 @@ describe('review threads', () => {
     expect(quiet?.threads.map(t => t.thread.key)).toEqual([key])
   })
 
-  it('sorts a bot\'s review by when it was submitted', () => {
+  it("sorts a bot's review by when it was submitted", () => {
     const bot = summary({ actor: { login: 'cursor', kind: 'bot' }, at: 't2' })
     const human = summary({ at: 't3' })
     human.pr = pr(2)
@@ -437,8 +474,7 @@ describe('review threads', () => {
 
 describe('messageToOpenAt', () => {
   const t = thread('o/r#1', 'a')
-  const say = (id: string, day: number, login = 'anna') =>
-    ({ ...message(t, `2026-01-0${day}T00:00:00Z`, login), id })
+  const say = (id: string, day: number, login = 'anna') => ({ ...message(t, `2026-01-0${day}T00:00:00Z`, login), id })
   const conversation = [say('one', 1), say('two', 2, 'me'), say('three', 3), say('four', 4)]
   const open = (events: ConvEvent[], readThrough?: string) => {
     const local = emptyLocalState()
@@ -446,11 +482,11 @@ describe('messageToOpenAt', () => {
     return messageToOpenAt(derive([snap(pr(1), [t], events)], local)[0]!)
   }
 
-  it('is the first message that hasn\'t been read', () => {
+  it("is the first message that hasn't been read", () => {
     expect(open(conversation, '2026-01-02T00:00:00Z')).toBe('three')
   })
 
-  it('skips the viewer\'s own messages when looking for it', () => {
+  it("skips the viewer's own messages when looking for it", () => {
     expect(open([say('one', 1), say('mine', 2, 'me'), say('two', 3)], '2026-01-01T00:00:00Z')).toBe('two')
   })
 
@@ -458,7 +494,7 @@ describe('messageToOpenAt', () => {
     expect(open(conversation, '2026-01-04T00:00:00Z')).toBe('four')
   })
 
-  it('is the newest message when that\'s the viewer\'s own', () => {
+  it("is the newest message when that's the viewer's own", () => {
     expect(open([say('one', 1), say('mine', 2, 'me')], '2026-01-02T00:00:00Z')).toBe('mine')
   })
 
@@ -466,7 +502,7 @@ describe('messageToOpenAt', () => {
     expect(open(conversation, MARKED_UNREAD)).toBe('four')
   })
 
-  it('is nothing when the first message is the one, so what\'s above it stays visible', () => {
+  it("is nothing when the first message is the one, so what's above it stays visible", () => {
     expect(open([say('only', 1)], '2026-01-01T00:00:00Z')).toBeNull()
     expect(open(conversation)).toBeNull()
   })
@@ -476,14 +512,21 @@ describe('messageToOpenAt', () => {
   })
 
   it('is nothing on a review request', () => {
-    const requested = snap(pr(1, { author: { login: 'anna', kind: 'user' }, reviewRequests: [{ kind: 'user', login: 'me' }] }), [])
+    const requested = snap(
+      pr(1, { author: { login: 'anna', kind: 'user' }, reviewRequests: [{ kind: 'user', login: 'me' }] }),
+      [],
+    )
     expect(messageToOpenAt(derive([requested])[0]!)).toBeNull()
   })
 })
 
 describe('review requests', () => {
   const requested = (extra: Partial<PullSnapshot>): PullSnapshot => ({
-    pr: pr(1, { author: { login: 'anna', kind: 'user' }, createdAt: 't1', reviewRequests: [{ kind: 'user', login: 'me' }] }),
+    pr: pr(1, {
+      author: { login: 'anna', kind: 'user' },
+      createdAt: 't1',
+      reviewRequests: [{ kind: 'user', login: 'me' }],
+    }),
     threads: [],
     events: [],
     detailUpdatedAt: null,
@@ -492,39 +535,64 @@ describe('review requests', () => {
     ...extra,
   })
   const since = (s: PullSnapshot) =>
-    deriveThreadViews({ snapshots: [s], viewer: { login: 'ME', teams: [] }, local: emptyLocalState() })[0]!.awaitingSince
+    deriveThreadViews({ snapshots: [s], viewer: { login: 'ME', teams: [] }, local: emptyLocalState() })[0]!
+      .awaitingSince
 
   it('date from when you were asked, not from when the PR opened', () => {
     expect(since(requested({ reviewRequestedAt: { me: 't8' } }))).toBe('t8')
   })
 
-  it('fall back to the PR\'s age until the details arrive', () => {
+  it("fall back to the PR's age until the details arrive", () => {
     expect(since(requested({}))).toBe('t1')
   })
 
-  it('say who asked, by the viewer\'s lowercase login', () => {
+  it("say who asked, by the viewer's lowercase login", () => {
     const view = (extra: Partial<PullSnapshot>) =>
-      deriveThreadViews({ snapshots: [requested(extra)], viewer: { login: 'ME', teams: [] }, local: emptyLocalState() })[0]!
+      deriveThreadViews({
+        snapshots: [requested(extra)],
+        viewer: { login: 'ME', teams: [] },
+        local: emptyLocalState(),
+      })[0]!
     expect(view({ reviewRequestedBy: { me: 'evan', other: 'lucy' } }).reviewRequest?.by).toBe('evan')
     expect(view({}).reviewRequest?.by).toBeNull()
   })
 })
 
-describe('the viewer\'s approved PR', () => {
-  const p = (checks: 'success' | 'pending') => pr(1, {
-    headOid: 'h1',
-    signals: { reviewDecision: 'approved', mergeable: 'mergeable', checks: { state: checks, total: 1, passed: 0, failed: 0, cancelled: 0, pending: 0 } },
-  })
-  const approval: ConvEvent = { id: 'r1', kind: 'review', prKey: 'o/r#1', threadKey: 'o/r#1:r:1', at: 't5', actor: { login: 'anna', kind: 'user' }, body: '', reviewState: 'APPROVED' }
+describe("the viewer's approved PR", () => {
+  const p = (checks: 'success' | 'pending') =>
+    pr(1, {
+      headOid: 'h1',
+      signals: {
+        reviewDecision: 'approved',
+        mergeable: 'mergeable',
+        checks: { state: checks, total: 1, passed: 0, failed: 0, cancelled: 0, pending: 0 },
+      },
+    })
+  const approval: ConvEvent = {
+    id: 'r1',
+    kind: 'review',
+    prKey: 'o/r#1',
+    threadKey: 'o/r#1:r:1',
+    at: 't5',
+    actor: { login: 'anna', kind: 'user' },
+    body: '',
+    reviewState: 'APPROVED',
+  }
   const mainOf = (s: PullSnapshot) => derive([s]).find(v => v.thread.kind === 'main')!
 
   it('puts its main thread in the inbox as news', () => {
     const view = mainOf(snap(p('success'), [main('o/r#1')], [approval]))
-    expect(view).toMatchObject({ state: 'needs_you', unread: true, mergeTurn: { stage: 'ready', at: 't5', headOid: 'h1' } })
+    expect(view).toMatchObject({
+      state: 'needs_you',
+      unread: true,
+      mergeTurn: { stage: 'ready', at: 't5', headOid: 'h1' },
+    })
   })
 
-  it('knows the newest message by someone else, apart from the viewer\'s own', () => {
-    const view = mainOf(snap(p('success'), [main('o/r#1')], [approval, message(main('o/r#1'), 't6'), message(main('o/r#1'), 't7', 'me')]))
+  it("knows the newest message by someone else, apart from the viewer's own", () => {
+    const view = mainOf(
+      snap(p('success'), [main('o/r#1')], [approval, message(main('o/r#1'), 't6'), message(main('o/r#1'), 't7', 'me')]),
+    )
     expect(view.lastFromOthers?.at).toBe('t6')
     expect(view.lastMessage?.at).toBe('t7')
   })
@@ -536,10 +604,23 @@ describe('the viewer\'s approved PR', () => {
   })
 })
 
-describe('a ready PR stacked on one that isn\'t', () => {
+describe("a ready PR stacked on one that isn't", () => {
   const below = pr(1, { headRef: 'b1', reviewRequests: [{ kind: 'user', login: 'ben' }] })
-  const above = pr(2, { baseRef: 'b1', headRef: 'b2', signals: { reviewDecision: 'approved', mergeable: 'mergeable', checks: null } })
-  const approval: ConvEvent = { id: 'r2', kind: 'review', prKey: above.key, threadKey: `${above.key}:r:1`, at: 't5', actor: { login: 'anna', kind: 'user' }, body: '', reviewState: 'APPROVED' }
+  const above = pr(2, {
+    baseRef: 'b1',
+    headRef: 'b2',
+    signals: { reviewDecision: 'approved', mergeable: 'mergeable', checks: null },
+  })
+  const approval: ConvEvent = {
+    id: 'r2',
+    kind: 'review',
+    prKey: above.key,
+    threadKey: `${above.key}:r:1`,
+    at: 't5',
+    actor: { login: 'anna', kind: 'user' },
+    body: '',
+    reviewState: 'APPROVED',
+  }
   const snapshots = [snap(below, [main(below.key)]), snap(above, [main(above.key)], [approval])]
 
   it('waits in the Inbox as it does in the Overview', () => {
@@ -547,7 +628,9 @@ describe('a ready PR stacked on one that isn\'t', () => {
     expect(aboveMain.state).not.toBe('needs_you')
     expect(aboveMain.mergeTurn).toBeUndefined()
 
-    const stack = buildSidebarRepo({ repo: 'o/r', snapshots, viewer }).groups.flatMap(g => g.items).find(i => i.kind === 'stack')
+    const stack = buildSidebarRepo({ repo: 'o/r', snapshots, viewer })
+      .groups.flatMap(g => g.items)
+      .find(i => i.kind === 'stack')
     if (stack?.kind !== 'stack') throw new Error('expected a stack')
     expect(stack.buckets.find(b => b.prKeys.includes(above.key))?.turn).toBe('waiting')
   })

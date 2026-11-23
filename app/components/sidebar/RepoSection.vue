@@ -29,27 +29,38 @@ const providerItem = (label: string, mode: ProviderMode) => ({
   onSelect: () => void setProviderMode(props.section.repo, mode),
 })
 
-const menu = computed(() => [[{
-  label: 'Set local checkout…',
-  icon: 'i-lucide-folder-code',
-  onSelect: () => { checkoutOpen.value = true },
-}, {
-  label: providerLabel.value,
-  icon: 'i-lucide-git-pull-request',
-  children: [[
-    providerItem('Auto-detect', 'auto'),
-    providerItem(PROVIDER_LABELS.graphite, 'graphite'),
-    providerItem(PROVIDER_LABELS.github, 'github'),
-  ]],
-}, {
-  label: 'Repo settings…',
-  icon: 'i-lucide-settings',
-  onSelect: () => openSettings('repos'),
-}, {
-  label: 'Remove repo',
-  icon: 'i-lucide-trash-2',
-  onSelect: () => void removeRepo(props.section.repo),
-}]])
+const menu = computed(() => [
+  [
+    {
+      label: 'Set local checkout…',
+      icon: 'i-lucide-folder-code',
+      onSelect: () => {
+        checkoutOpen.value = true
+      },
+    },
+    {
+      label: providerLabel.value,
+      icon: 'i-lucide-git-pull-request',
+      children: [
+        [
+          providerItem('Auto-detect', 'auto'),
+          providerItem(PROVIDER_LABELS.graphite, 'graphite'),
+          providerItem(PROVIDER_LABELS.github, 'github'),
+        ],
+      ],
+    },
+    {
+      label: 'Repo settings…',
+      icon: 'i-lucide-settings',
+      onSelect: () => openSettings('repos'),
+    },
+    {
+      label: 'Remove repo',
+      icon: 'i-lucide-trash-2',
+      onSelect: () => void removeRepo(props.section.repo),
+    },
+  ],
+])
 </script>
 
 <template>
@@ -89,9 +100,7 @@ const menu = computed(() => [[{
     <SidebarCheckoutDialog v-model:open="checkoutOpen" :repo="section.repo" />
 
     <template v-if="!isCollapsed(repoKey, false)">
-      <p v-if="!visibleGroups.length" class="px-2 text-xs text-muted">
-        No open PRs yet.
-      </p>
+      <p v-if="!visibleGroups.length" class="px-2 text-xs text-muted">No open PRs yet.</p>
 
       <div v-for="group in visibleGroups" :key="group.role" class="pt-2">
         <SidebarSectionHeader

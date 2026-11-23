@@ -40,7 +40,7 @@ describe('folderEmptyMessage', () => {
     expect(folderEmptyMessage('waiting', 'all')).toBe('You aren’t waiting on anyone.')
   })
 
-  it('says it\'s only about this tab otherwise', () => {
+  it("says it's only about this tab otherwise", () => {
     expect(folderEmptyMessage('inbox', 'mine')).toContain('your PRs')
     expect(folderEmptyMessage('waiting', 'reviewing')).toContain('reviewing')
   })

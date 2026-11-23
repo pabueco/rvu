@@ -18,23 +18,31 @@ const props = defineProps<{
   /** Whether its time says when it last changed, or how long it has waited where it stands. */
   time?: 'updated' | 'waiting'
 }>()
-defineEmits<{ toggle: [], open: [prKey: string] }>()
+defineEmits<{ toggle: []; open: [prKey: string] }>()
 const { viewer } = useWorkspace()
 const now = useNow()
 
 const lead = computed(() => props.stack.buckets[0] ?? null)
-const about = computed(() => [
-  ...(props.showRepo ? [props.stack.repo] : []),
-  `${props.stack.members.length} PRs`,
-  ...props.stack.scopes,
-].join(' · '))
-const authors = computed(() => props.stack.authors
-  .map(a => (a.login.toLowerCase() === viewer.value?.login.toLowerCase() ? 'You' : a.login))
-  .join(', '))
+const about = computed(() =>
+  [...(props.showRepo ? [props.stack.repo] : []), `${props.stack.members.length} PRs`, ...props.stack.scopes].join(
+    ' · ',
+  ),
+)
+const authors = computed(() =>
+  props.stack.authors
+    .map(a => (a.login.toLowerCase() === viewer.value?.login.toLowerCase() ? 'You' : a.login))
+    .join(', '),
+)
 const since = computed(() => (props.time === 'waiting' ? stackWaitingSince(props.stack) : props.stack.updatedAt))
 const ago = computed(() => (since.value ? shortAgo(since.value, now.value) : ''))
 /** A draft waits on nobody but its author. */
-const longWait = computed(() => props.time === 'waiting' && lead.value?.turn !== 'draft' && Boolean(since.value) && isLongWait(since.value, now.value))
+const longWait = computed(
+  () =>
+    props.time === 'waiting' &&
+    lead.value?.turn !== 'draft' &&
+    Boolean(since.value) &&
+    isLongWait(since.value, now.value),
+)
 
 const background = computed(() => {
   if (props.current) return 'list-item-selected'
@@ -42,9 +50,12 @@ const background = computed(() => {
 })
 
 const root = ref<HTMLElement>()
-watch(() => props.current, (current) => {
-  if (current) root.value?.scrollIntoView({ block: 'nearest' })
-})
+watch(
+  () => props.current,
+  current => {
+    if (current) root.value?.scrollIntoView({ block: 'nearest' })
+  },
+)
 </script>
 
 <template>
@@ -63,7 +74,11 @@ watch(() => props.current, (current) => {
     >
       <UIcon name="i-lucide-chevron-right" class="size-3.5 transition-transform" :class="{ 'rotate-90': open }" />
     </button>
-    <UIcon name="i-lucide-layers" class="size-3.5" :class="stack.tone ? STACK_ICON_CLASSES[stack.tone] : 'text-muted'" />
+    <UIcon
+      name="i-lucide-layers"
+      class="size-3.5"
+      :class="stack.tone ? STACK_ICON_CLASSES[stack.tone] : 'text-muted'"
+    />
 
     <span class="min-w-0">
       <AppTooltip :text="stack.title">
@@ -76,8 +91,9 @@ watch(() => props.current, (current) => {
       <span
         v-if="lead"
         class="block truncate"
-        :class="stack.tone ? PROGRESS_LABEL_CLASSES[stack.tone] ?? 'text-muted' : 'text-muted'"
-      >{{ turnHeadline(lead) }}</span>
+        :class="stack.tone ? (PROGRESS_LABEL_CLASSES[stack.tone] ?? 'text-muted') : 'text-muted'"
+        >{{ turnHeadline(lead) }}</span
+      >
       <USkeleton v-else class="h-3 w-32" />
     </span>
 

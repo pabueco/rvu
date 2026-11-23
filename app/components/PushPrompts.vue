@@ -14,7 +14,7 @@ function describe(prompt: PushPrompt) {
     prompt,
     title: parsed.description,
     conventional: Boolean(parsed.type),
-    drafts: prompt.drafts.slice(0, MAX_PREVIEWS).map((draft) => {
+    drafts: prompt.drafts.slice(0, MAX_PREVIEWS).map(draft => {
       const view = threads.value.find(t => t.thread.key === draft.threadKey) ?? null
       return { draft, view, where: draftLocation(view?.thread), preview: previewOf(draft.body) }
     }),
@@ -25,7 +25,7 @@ function describe(prompt: PushPrompt) {
 // With auto-send on, only restacks are left waiting here.
 const visible = computed(() => prompts.value.filter(p => !autoSend.value || p.looksLikeRestack).map(describe))
 
-watch(failedPromptSend, (failed) => {
+watch(failedPromptSend, failed => {
   if (!failed) return
   toast.add({
     title: failed.count === 1 ? 'A draft wasn’t sent' : `${failed.count} drafts weren’t sent`,
@@ -53,8 +53,12 @@ watch(failedPromptSend, (failed) => {
             :class="{ 'first-letter:uppercase': conventional }"
             :title="`${prompt.pr.repo}#${prompt.pr.number}: ${prompt.pr.title}`"
             @click="select({ kind: 'pr', prKey: prompt.prKey })"
-          >{{ title }}</button>
-          <span class="shrink-0">, send {{ prompt.drafts.length }} {{ prompt.drafts.length === 1 ? 'draft' : 'drafts' }}?</span>
+          >
+            {{ title }}
+          </button>
+          <span class="shrink-0"
+            >, send {{ prompt.drafts.length }} {{ prompt.drafts.length === 1 ? 'draft' : 'drafts' }}?</span
+          >
         </span>
         <!-- No width of its own, so it takes what's left and the headline keeps its space. -->
         <span class="flex min-w-0 flex-1 basis-0 items-center gap-1.5 text-xs">
@@ -81,13 +85,7 @@ watch(failedPromptSend, (failed) => {
           @update:model-value="setAutoSend($event === true)"
         />
         <AppTooltip text="Ask again after the next push">
-          <UButton
-            label="Not now"
-            variant="ghost"
-            color="neutral"
-            class="shrink-0"
-            @click="dismissPrompt(prompt)"
-          />
+          <UButton label="Not now" variant="ghost" color="neutral" class="shrink-0" @click="dismissPrompt(prompt)" />
         </AppTooltip>
         <UButton label="Send" class="shrink-0" :loading="sendingPrs[prompt.prKey]" @click="sendPrompt(prompt)" />
       </div>

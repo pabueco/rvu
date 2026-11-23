@@ -11,9 +11,7 @@ const run = computed(() => runs.value.find(r => r.id === selectedRunId.value) ??
 
 <template>
   <section class="h-full min-h-0 flex flex-col min-w-0" aria-label="Run">
-    <p v-if="!run" class="m-auto text-sm text-muted">
-      Select a run to see its output.
-    </p>
+    <p v-if="!run" class="m-auto text-sm text-muted">Select a run to see its output.</p>
     <template v-else>
       <div class="border-b border-default">
         <ActionsRunHeader :run="run" :now="now">
@@ -29,7 +27,9 @@ const run = computed(() => runs.value.find(r => r.id === selectedRunId.value) ??
             />
           </div>
           <div class="flex items-center gap-1">
-            <code class="min-w-0 flex-1 truncate font-mono text-xs text-muted select-text" :title="run.command">{{ run.command }}</code>
+            <code class="min-w-0 flex-1 truncate font-mono text-xs text-muted select-text" :title="run.command">{{
+              run.command
+            }}</code>
             <AppTooltip text="Copy command">
               <UButton
                 icon="i-lucide-copy"
@@ -43,9 +43,7 @@ const run = computed(() => runs.value.find(r => r.id === selectedRunId.value) ??
         </ActionsRunHeader>
       </div>
       <div class="flex-1 min-h-0 p-2">
-        <p v-if="starting.has(run.id)" class="px-1 text-xs text-muted">
-          Starting…
-        </p>
+        <p v-if="starting.has(run.id)" class="px-1 text-xs text-muted">Starting…</p>
         <ActionsRunTerminal v-else :key="run.id" :run="run" />
       </div>
     </template>

@@ -31,16 +31,16 @@ export type Verdict = 'changes_requested' | 'approved' | 'commented' | 'pending'
 const VERDICT_ORDER: Verdict[] = ['changes_requested', 'approved', 'commented', 'pending']
 
 /** Still owe a decision: asked and not answered, only commented, or had their verdict dismissed. */
-export const owesVerdict = (r: Reviewer) => r.state === 'requested' || r.state === 'commented' || r.state === 'dismissed'
+export const owesVerdict = (r: Reviewer) =>
+  r.state === 'requested' || r.state === 'commented' || r.state === 'dismissed'
 
-const verdictOf = (r: Reviewer): Verdict =>
-  r.state === 'requested' || r.state === 'dismissed' ? 'pending' : r.state
+const verdictOf = (r: Reviewer): Verdict => (r.state === 'requested' || r.state === 'dismissed' ? 'pending' : r.state)
 
 /** Reviewers by verdict, blocking first, keeping their order within each. */
-export function verdictGroups(people: Reviewer[]): { verdict: Verdict, people: Reviewer[] }[] {
-  return VERDICT_ORDER
-    .map(verdict => ({ verdict, people: people.filter(r => verdictOf(r) === verdict) }))
-    .filter(group => group.people.length)
+export function verdictGroups(people: Reviewer[]): { verdict: Verdict; people: Reviewer[] }[] {
+  return VERDICT_ORDER.map(verdict => ({ verdict, people: people.filter(r => verdictOf(r) === verdict) })).filter(
+    group => group.people.length,
+  )
 }
 
 export interface Reviewers {
@@ -67,9 +67,11 @@ const lower = (s: string) => s.toLowerCase()
  * the person's latest review is already answered, while asking again is newer than it.
  * Without a time for the request, it counts as open.
  */
-export function openReviewRequests(
-  { pr, events, reviewRequestedAt }: Pick<PullSnapshot, 'pr' | 'events' | 'reviewRequestedAt'>,
-): ReviewRequest[] {
+export function openReviewRequests({
+  pr,
+  events,
+  reviewRequestedAt,
+}: Pick<PullSnapshot, 'pr' | 'events' | 'reviewRequestedAt'>): ReviewRequest[] {
   const reviewedAt = new Map<string, string>()
   for (const event of events) {
     if (event.kind !== 'review' || !event.actor || !(event.reviewState && VERDICTS[event.reviewState])) continue
@@ -77,7 +79,7 @@ export function openReviewRequests(
     const prior = reviewedAt.get(key)
     if (!prior || event.at > prior) reviewedAt.set(key, event.at)
   }
-  return pr.reviewRequests.filter((request) => {
+  return pr.reviewRequests.filter(request => {
     if (request.kind !== 'user') return true
     const key = lower(request.login)
     const asked = reviewRequestedAt?.[key]
@@ -93,7 +95,12 @@ export function openReviewRequests(
  * author is left out, as replying in a code thread files a review of their own.
  */
 export function reviewers(
-  { pr, events, reviewRequestedAt, reviewRequestedBy }: Pick<PullSnapshot, 'pr' | 'events' | 'reviewRequestedAt' | 'reviewRequestedBy'>,
+  {
+    pr,
+    events,
+    reviewRequestedAt,
+    reviewRequestedBy,
+  }: Pick<PullSnapshot, 'pr' | 'events' | 'reviewRequestedAt' | 'reviewRequestedBy'>,
   reviewBots: string[] = [],
 ): Reviewers {
   const author = pr.author ? lower(pr.author.login) : null

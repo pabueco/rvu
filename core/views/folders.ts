@@ -19,13 +19,45 @@ interface FolderDefinition {
 
 /** The sidebar's folders, in order. */
 export const FOLDERS = [
-  { id: 'inbox', label: 'Inbox', icon: 'i-lucide-inbox', shortcut: 'goInbox', defaultView: 'flat', filterable: true, list: 'threads' },
-  { id: 'waiting', label: 'Waiting', icon: 'i-lucide-clock', shortcut: 'goWaiting', defaultView: 'flat', filterable: true, list: 'threads' },
-  { id: 'drafts', label: 'Drafts', icon: 'i-lucide-file-pen-line', shortcut: 'goDrafts', defaultView: 'grouped', filterable: false, list: 'drafts' },
-  { id: 'actions', label: 'Actions', icon: 'i-lucide-square-terminal', shortcut: 'goActions', defaultView: 'flat', filterable: true, list: 'runs' },
+  {
+    id: 'inbox',
+    label: 'Inbox',
+    icon: 'i-lucide-inbox',
+    shortcut: 'goInbox',
+    defaultView: 'flat',
+    filterable: true,
+    list: 'threads',
+  },
+  {
+    id: 'waiting',
+    label: 'Waiting',
+    icon: 'i-lucide-clock',
+    shortcut: 'goWaiting',
+    defaultView: 'flat',
+    filterable: true,
+    list: 'threads',
+  },
+  {
+    id: 'drafts',
+    label: 'Drafts',
+    icon: 'i-lucide-file-pen-line',
+    shortcut: 'goDrafts',
+    defaultView: 'grouped',
+    filterable: false,
+    list: 'drafts',
+  },
+  {
+    id: 'actions',
+    label: 'Actions',
+    icon: 'i-lucide-square-terminal',
+    shortcut: 'goActions',
+    defaultView: 'flat',
+    filterable: true,
+    list: 'runs',
+  },
 ] as const satisfies readonly FolderDefinition[]
 
-export type Folder = typeof FOLDERS[number]
+export type Folder = (typeof FOLDERS)[number]
 export type FolderId = Folder['id']
 export type FilterableFolder = Extract<Folder, { filterable: true }>['id']
 
@@ -35,7 +67,9 @@ export const folderById = (id: FolderId): Folder => FOLDERS.find(folder => folde
 
 export const isFilterable = (id: FolderId): id is FilterableFolder => folderById(id).filterable
 
-export const DEFAULT_FOLDER_VIEWS = Object.fromEntries(FOLDERS.map(folder => [folder.id, folder.defaultView])) as Record<FolderId, FolderView>
+export const DEFAULT_FOLDER_VIEWS = Object.fromEntries(
+  FOLDERS.map(folder => [folder.id, folder.defaultView]),
+) as Record<FolderId, FolderView>
 
 const EMPTY_MESSAGES: Record<FilterableFolder, Record<RoleFilter, string>> = {
   inbox: {

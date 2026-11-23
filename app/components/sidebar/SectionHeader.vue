@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Rollup } from '@core/views/sidebar'
 
-defineProps<{ label: string, count: number, collapsed: boolean, rollup?: Rollup }>()
+defineProps<{ label: string; count: number; collapsed: boolean; rollup?: Rollup }>()
 defineEmits<{ toggle: [] }>()
 </script>
 

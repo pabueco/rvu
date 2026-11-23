@@ -5,7 +5,7 @@ import type { ProgressTone } from '@core/domain/prProgress'
 // the viewer can act on now are drawn filled, so they stand out from the rest.
 const props = defineProps<{ tone: ProgressTone | null }>()
 
-const ICONS: Record<Exclude<ProgressTone, 'action' | 'ready'>, { name: string, color: string }> = {
+const ICONS: Record<Exclude<ProgressTone, 'action' | 'ready'>, { name: string; color: string }> = {
   waiting: { name: 'i-lucide-clock', color: 'text-muted' },
   blocked: { name: 'i-lucide-file-diff', color: 'text-caution' },
   done: { name: 'i-lucide-circle-check', color: 'text-success' },
@@ -15,12 +15,16 @@ const ICONS: Record<Exclude<ProgressTone, 'action' | 'ready'>, { name: string, c
 const UNKNOWN = { name: 'i-lucide-git-pull-request', color: 'text-muted' }
 
 const icon = computed(() =>
-  props.tone && props.tone !== 'action' && props.tone !== 'ready' ? ICONS[props.tone] : UNKNOWN)
+  props.tone && props.tone !== 'action' && props.tone !== 'ready' ? ICONS[props.tone] : UNKNOWN,
+)
 </script>
 
 <template>
   <span class="flex size-3.5 shrink-0 items-center justify-center" aria-hidden="true">
-    <span v-if="tone === 'action'" class="flex size-3 items-center justify-center rounded-full border-[1.5px] border-current text-warning">
+    <span
+      v-if="tone === 'action'"
+      class="flex size-3 items-center justify-center rounded-full border-[1.5px] border-current text-warning"
+    >
       <span class="size-1.5 rounded-full bg-current" />
     </span>
     <span v-else-if="tone === 'ready'" class="flex size-3.5 items-center justify-center rounded-full bg-success">

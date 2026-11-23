@@ -23,7 +23,11 @@ export function visit<T>(history: History<T>, entry: T, mode: 'push' | 'replace'
 }
 
 /** The nearest entry that can still be shown, dropping the ones on the way that can't. */
-export function move<T>(history: History<T>, delta: 1 | -1, isAvailable: (entry: T) => boolean): { history: History<T>, entry: T } | null {
+export function move<T>(
+  history: History<T>,
+  delta: 1 | -1,
+  isAvailable: (entry: T) => boolean,
+): { history: History<T>; entry: T } | null {
   const entries = [...history.entries]
   let index = history.index + delta
   while (index >= 0 && index < entries.length) {

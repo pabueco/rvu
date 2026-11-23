@@ -36,7 +36,10 @@ describe.runIf(repo)('read-only against a real repo', () => {
     expect(page.pulls.length).toBeGreaterThan(0)
 
     const started = Date.now()
-    const snapshots = await adapter.fetchPulls(repo!, page.pulls.slice(0, 25).map(p => p.nodeId))
+    const snapshots = await adapter.fetchPulls(
+      repo!,
+      page.pulls.slice(0, 25).map(p => p.nodeId),
+    )
     const elapsed = Date.now() - started
     expect(snapshots.length).toBe(Math.min(25, page.pulls.length))
 
@@ -44,7 +47,11 @@ describe.runIf(repo)('read-only against a real repo', () => {
       expect(s.threads.filter(t => t.kind === 'main')).toHaveLength(1)
       for (const e of s.events) {
         expect(e.at, e.id).toBeTruthy()
-        if (e.threadKey) expect(s.threads.some(t => t.key === e.threadKey), e.id).toBe(true)
+        if (e.threadKey)
+          expect(
+            s.threads.some(t => t.key === e.threadKey),
+            e.id,
+          ).toBe(true)
       }
     }
 

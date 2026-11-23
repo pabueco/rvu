@@ -1,12 +1,23 @@
 import { describe, expect, it } from 'vitest'
 import {
-  attachmentMarkdown, attachmentSizeError, blockAt, classifyAttachment, hasUploadPlaceholder, placeholderEdit, uploadPlaceholder, withoutUploadPlaceholders,
+  attachmentMarkdown,
+  attachmentSizeError,
+  blockAt,
+  classifyAttachment,
+  hasUploadPlaceholder,
+  placeholderEdit,
+  uploadPlaceholder,
+  withoutUploadPlaceholders,
 } from './attachments'
 
 describe('classifyAttachment', () => {
   it('takes what GitHub takes', () => {
     expect(classifyAttachment('a.png', 'image/png')).toEqual({ kind: 'image', contentType: 'image/png', name: 'a.png' })
-    expect(classifyAttachment('a.mov', 'video/quicktime')).toEqual({ kind: 'video', contentType: 'video/quicktime', name: 'a.mov' })
+    expect(classifyAttachment('a.mov', 'video/quicktime')).toEqual({
+      kind: 'video',
+      contentType: 'video/quicktime',
+      name: 'a.mov',
+    })
     expect(classifyAttachment('a.svg', 'image/svg+xml')?.kind).toBe('image')
   })
 

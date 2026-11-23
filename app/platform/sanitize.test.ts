@@ -27,7 +27,7 @@ describe('sanitizeHtml', () => {
     ['<pre><code class="language-ts">const a = 1</code></pre>'],
     ['<g-emoji alias="tada">🎉</g-emoji>'],
     ['<input type="checkbox" disabled="">'],
-  ])('keeps what GitHub renders: %s', (html) => {
+  ])('keeps what GitHub renders: %s', html => {
     expect(sanitizeHtml(html)).toBe(html)
   })
 })

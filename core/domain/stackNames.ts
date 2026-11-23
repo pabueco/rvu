@@ -29,7 +29,9 @@ Pull requests:
 Name: Export error handling`
 
 /** The rules that keep the answer usable and the titles harmless, whatever the style says. */
-const systemPrompt = (style: string) => `You name groups of related pull requests in a software project. You get a list of pull requests and reply with one short name for the feature or topic they share.
+const systemPrompt = (
+  style: string,
+) => `You name groups of related pull requests in a software project. You get a list of pull requests and reply with one short name for the feature or topic they share.
 
 Rules:
 - Reply with the name on one line and nothing else.
@@ -60,7 +62,10 @@ const isShouting = (text: string) => /[A-Z]/.test(text) && text === text.toUpper
  * this only trusts a short single line.
  */
 export function cleanStackName(raw: string): string | null {
-  const line = raw.split('\n').map(l => l.trim()).find(Boolean)
+  const line = raw
+    .split('\n')
+    .map(l => l.trim())
+    .find(Boolean)
   if (!line) return null
 
   let name = line
@@ -99,11 +104,14 @@ export function findStackName(prKeys: string[], saved: SavedStackName[]): SavedS
 }
 
 /** Adds a name, and forgets ones that no longer describe any open PR. */
-export function withStackName(saved: SavedStackName[], next: SavedStackName, openKeys: ReadonlySet<string>): SavedStackName[] {
+export function withStackName(
+  saved: SavedStackName[],
+  next: SavedStackName,
+  openKeys: ReadonlySet<string>,
+): SavedStackName[] {
   const taken = new Set(next.prKeys)
   return [
-    ...saved.filter(entry =>
-      entry.prKeys.some(key => openKeys.has(key)) && !entry.prKeys.every(key => taken.has(key))),
+    ...saved.filter(entry => entry.prKeys.some(key => openKeys.has(key)) && !entry.prKeys.every(key => taken.has(key))),
     next,
   ]
 }

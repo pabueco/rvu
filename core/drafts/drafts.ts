@@ -1,6 +1,14 @@
 import { hasUploadPlaceholder, UPLOAD_PENDING_MESSAGE } from '../compose/attachments'
 import { replyTarget, type ReplyHow, type ReplyTarget } from '../compose/reply'
-import { canToggleResolved, needsDetail, type PullRequest, type PullSnapshot, type ReviewVerdict, type ThreadRecord, type Viewer } from '../domain/types'
+import {
+  canToggleResolved,
+  needsDetail,
+  type PullRequest,
+  type PullSnapshot,
+  type ReviewVerdict,
+  type ThreadRecord,
+  type Viewer,
+} from '../domain/types'
 
 export type DraftMode = 'manual' | 'after_push'
 export type DraftStatus = 'held' | 'queued' | 'sending' | 'failed'
@@ -61,7 +69,15 @@ export function queueForPush(draft: Draft, pr: PullRequest, now: string): Draft 
 }
 
 export function holdDraft(draft: Draft, now: string): Draft {
-  return { ...draft, mode: 'manual', status: 'held', queuedAtHead: null, queuedAtStats: null, error: null, updatedAt: now }
+  return {
+    ...draft,
+    mode: 'manual',
+    status: 'held',
+    queuedAtHead: null,
+    queuedAtStats: null,
+    error: null,
+    updatedAt: now,
+  }
 }
 
 /** Says where a draft goes, in a few words. */
@@ -82,8 +98,7 @@ export const canBeEmpty = (draft: Pick<Draft, 'review'>, pendingComments = 0) =>
   draft.review === 'approve' || (draft.review !== null && pendingComments > 0)
 
 export type SendPlan =
-  | { ok: true, target: ReplyTarget | null, resolveThreadId: string | null }
-  | { ok: false, error: string }
+  { ok: true; target: ReplyTarget | null; resolveThreadId: string | null } | { ok: false; error: string }
 
 /**
  * What sending a draft involves. Skips the post if an earlier attempt got that far.
@@ -97,7 +112,8 @@ export function planSend(draft: Draft, snapshot: PullSnapshot | undefined, how: 
   let target: ReplyTarget | null = null
   if (!draft.postedAt) {
     const pending = snapshot.pendingReview ?? null
-    if (!draft.body.trim() && !canBeEmpty(draft, pending?.comments.length)) return { ok: false, error: 'This draft is empty.' }
+    if (!draft.body.trim() && !canBeEmpty(draft, pending?.comments.length))
+      return { ok: false, error: 'This draft is empty.' }
     if (hasUploadPlaceholder(draft.body)) return { ok: false, error: UPLOAD_PENDING_MESSAGE }
     target = replyTarget(thread, snapshot.pr.nodeId, fillPlaceholders(draft.body, snapshot.pr), {
       verdict: draft.review,
@@ -107,7 +123,8 @@ export function planSend(draft: Draft, snapshot: PullSnapshot | undefined, how: 
     if (!target) return { ok: false, error: 'This thread can’t be replied to.' }
   }
 
-  const resolveThreadId = draft.resolveOnSend && canToggleResolved(thread) && !thread.isResolved ? thread.remoteId : null
+  const resolveThreadId =
+    draft.resolveOnSend && canToggleResolved(thread) && !thread.isResolved ? thread.remoteId : null
   return { ok: true, target, resolveThreadId }
 }
 
@@ -155,9 +172,7 @@ export function pendingAfterPush(drafts: Iterable<Draft>, snapshots: Map<string,
   return prompts
 }
 
-export type Reconciled =
-  | { kind: 'posted', at: string }
-  | { kind: 'not_found' }
+export type Reconciled = { kind: 'posted'; at: string } | { kind: 'not_found' }
 
 /**
  * For a draft left in `sending`, because the app died partway through. Looks for
@@ -170,10 +185,12 @@ export function reconcileInterrupted(draft: Draft, snapshot: PullSnapshot, viewe
   const thread = snapshot.threads.find(t => t.key === draft.threadKey)
   // A review summary's reply lives in the main conversation. A review is a thread of its own.
   const where = thread?.kind === 'review_summary' ? `${snapshot.pr.key}:main` : draft.threadKey
-  const found = snapshot.events.find(e =>
-    (draft.review ? e.kind === 'review' : e.threadKey === where && e.kind === 'comment')
-    && e.actor?.login.toLowerCase() === viewer.login.toLowerCase()
-    && (!draft.sendingAt || e.at >= draft.sendingAt.slice(0, 19))
-    && (e.body ?? '').trim() === body)
+  const found = snapshot.events.find(
+    e =>
+      (draft.review ? e.kind === 'review' : e.threadKey === where && e.kind === 'comment') &&
+      e.actor?.login.toLowerCase() === viewer.login.toLowerCase() &&
+      (!draft.sendingAt || e.at >= draft.sendingAt.slice(0, 19)) &&
+      (e.body ?? '').trim() === body,
+  )
   return found ? { kind: 'posted', at: found.at } : { kind: 'not_found' }
 }

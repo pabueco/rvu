@@ -13,7 +13,10 @@ const states = (list: Reviewer[]) => list.map(r => `${r.name}:${r.state}`)
 describe('reviewers', () => {
   it('lists pending requests and everyone who reviewed, blocking first', () => {
     const { people } = reviewers({
-      pr: pr([{ kind: 'user', login: 'c' }, { kind: 'team', slug: 'o/devs' }]),
+      pr: pr([
+        { kind: 'user', login: 'c' },
+        { kind: 'team', slug: 'o/devs' },
+      ]),
       events: [review('a', 'APPROVED', '1'), review('b', 'CHANGES_REQUESTED', '2')],
       reviewRequestedAt: { c: 't' },
       reviewRequestedBy: { c: 'author' },
@@ -28,26 +31,42 @@ describe('reviewers', () => {
   })
 
   it('keeps a verdict over a later comment, but not over a later verdict', () => {
-    const events = [review('a', 'APPROVED', '1'), review('a', 'COMMENTED', '2'), review('b', 'APPROVED', '1'), review('b', 'CHANGES_REQUESTED', '3')]
+    const events = [
+      review('a', 'APPROVED', '1'),
+      review('a', 'COMMENTED', '2'),
+      review('b', 'APPROVED', '1'),
+      review('b', 'CHANGES_REQUESTED', '3'),
+    ]
     expect(states(reviewers({ pr: pr(), events }).people)).toEqual(['b:changes_requested', 'a:approved'])
   })
 
   it('shows someone asked again as pending', () => {
     const { people } = reviewers({ pr: pr([{ kind: 'user', login: 'A' }]), events: [review('a', 'APPROVED', '1')] })
     expect(states(people)).toEqual(['a:requested'])
-    const again = reviewers({ pr: pr([{ kind: 'user', login: 'A' }]), events: [review('a', 'APPROVED', '1')], reviewRequestedAt: { a: '2' } })
+    const again = reviewers({
+      pr: pr([{ kind: 'user', login: 'A' }]),
+      events: [review('a', 'APPROVED', '1')],
+      reviewRequestedAt: { a: '2' },
+    })
     expect(states(again.people)).toEqual(['a:requested'])
   })
 
   it('takes a request older than the review as answered, though the host still lists it', () => {
-    const { people } = reviewers({ pr: pr([{ kind: 'user', login: 'A' }]), events: [review('a', 'APPROVED', '2')], reviewRequestedAt: { a: '1' } })
+    const { people } = reviewers({
+      pr: pr([{ kind: 'user', login: 'A' }]),
+      events: [review('a', 'APPROVED', '2')],
+      reviewRequestedAt: { a: '1' },
+    })
     expect(states(people)).toEqual(['a:approved'])
   })
 
   it('sets bots apart, unless they count', () => {
     const events = [review('coderabbit', 'CHANGES_REQUESTED', '1', 'bot')]
     expect(reviewers({ pr: pr(), events })).toMatchObject({ people: [], bots: [{ name: 'coderabbit' }] })
-    expect(reviewers({ pr: pr(), events }, ['CodeRabbit'])).toMatchObject({ people: [{ name: 'coderabbit' }], bots: [] })
+    expect(reviewers({ pr: pr(), events }, ['CodeRabbit'])).toMatchObject({
+      people: [{ name: 'coderabbit' }],
+      bots: [],
+    })
   })
 })
 
@@ -69,7 +88,7 @@ describe('reviewLabel', () => {
     expect(reviewLabel('changes_requested', [r('changes_requested'), r('requested')])).toBe('Changes requested')
   })
 
-  it('counts plain comments when there\'s no status', () => {
+  it("counts plain comments when there's no status", () => {
     expect(reviewLabel(null, [r('commented')])).toBe('1 review')
     expect(reviewLabel(null, [])).toBeNull()
   })

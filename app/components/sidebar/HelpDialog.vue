@@ -25,33 +25,36 @@ function showShortcuts() {
     <template #body>
       <div class="space-y-5 text-sm text-default">
         <section class="space-y-1.5">
-          <h3 class="text-xs font-semibold text-highlighted">
-            Setup
-          </h3>
+          <h3 class="text-xs font-semibold text-highlighted">Setup</h3>
           <ul class="list-disc space-y-1.5 pl-4">
             <li>
               <strong class="font-medium">GitHub:</strong> the app signs in through
-              <code class="font-mono text-xs">gh</code>. Run <code class="font-mono text-xs">gh auth login</code> if it can’t see your account.
-            </li>
-            <li><strong class="font-medium">Repos:</strong> add one with File › Add Repo… Only PRs you’re involved in load up front. The rest load when you open them.</li>
-            <li>
-              <strong class="font-medium">Local checkout:</strong> set it from a repo’s ⋯ menu to open a thread’s file in your editor and see the repo’s worktrees. With
-              <code class="font-mono text-xs">gt</code> set up there, it also lists your unsubmitted branches.
+              <code class="font-mono text-xs">gh</code>. Run <code class="font-mono text-xs">gh auth login</code> if it
+              can’t see your account.
             </li>
             <li>
-              <strong class="font-medium">Provider:</strong> where a repo’s PRs get reviewed. Graphite is detected from your checkout or from its stack comments on PRs, and you can overrule that in a repo’s ⋯ menu. With Graphite, links lead there and the checkout command uses
-              <code class="font-mono text-xs">gt get</code>.
+              <strong class="font-medium">Repos:</strong> add one with File › Add Repo… Only PRs you’re involved in load
+              up front. The rest load when you open them.
             </li>
             <li>
-              <strong class="font-medium">Stack names:</strong> install <code class="font-mono text-xs">apfel</code> and turn on Apple Intelligence to have them named on this Mac. It’s optional.
+              <strong class="font-medium">Local checkout:</strong> set it from a repo’s ⋯ menu to open a thread’s file
+              in your editor and see the repo’s worktrees. With <code class="font-mono text-xs">gt</code> set up there,
+              it also lists your unsubmitted branches.
+            </li>
+            <li>
+              <strong class="font-medium">Provider:</strong> where a repo’s PRs get reviewed. Graphite is detected from
+              your checkout or from its stack comments on PRs, and you can overrule that in a repo’s ⋯ menu. With
+              Graphite, links lead there and the checkout command uses <code class="font-mono text-xs">gt get</code>.
+            </li>
+            <li>
+              <strong class="font-medium">Stack names:</strong> install <code class="font-mono text-xs">apfel</code> and
+              turn on Apple Intelligence to have them named on this Mac. It’s optional.
             </li>
           </ul>
         </section>
 
         <section class="space-y-1.5">
-          <h3 class="text-xs font-semibold text-highlighted">
-            What the states mean
-          </h3>
+          <h3 class="text-xs font-semibold text-highlighted">What the states mean</h3>
           <dl class="space-y-2">
             <div v-for="state in STATE_ORDER" :key="state" class="flex items-start gap-2">
               <dt class="w-24 shrink-0">
@@ -60,13 +63,17 @@ function showShortcuts() {
               <dd>{{ STATE_MEANINGS[state] }}</dd>
             </div>
           </dl>
-          <p class="text-xs text-muted">
-            Hover over a thread or its state to see why it’s there.
-          </p>
+          <p class="text-xs text-muted">Hover over a thread or its state to see why it’s there.</p>
         </section>
 
         <div class="flex items-center justify-between gap-4 border-t border-default pt-4">
-          <UButton icon="i-lucide-keyboard" label="Keyboard shortcuts" variant="soft" color="neutral" @click="showShortcuts" />
+          <UButton
+            icon="i-lucide-keyboard"
+            label="Keyboard shortcuts"
+            variant="soft"
+            color="neutral"
+            @click="showShortcuts"
+          />
           <ShortcutKeys :keys="shortcutKeys('showShortcuts')" />
         </div>
       </div>

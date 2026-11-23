@@ -14,7 +14,7 @@ const topFirst = computed(() => [...props.prs].reverse())
 
 const authorOf = (m: StackPr) => {
   const login = m.pr.author?.login
-  return login && login.toLowerCase() === viewer.value?.login.toLowerCase() ? 'You' : login ?? 'ghost'
+  return login && login.toLowerCase() === viewer.value?.login.toLowerCase() ? 'You' : (login ?? 'ghost')
 }
 </script>
 
@@ -37,8 +37,12 @@ const authorOf = (m: StackPr) => {
             >
               <span
                 class="min-w-0 flex-1 truncate"
-                :class="[member.pr.isDraft ? 'text-muted' : 'text-highlighted', { 'first-letter:uppercase': member.title.type }]"
-              >{{ member.title.description }}</span>
+                :class="[
+                  member.pr.isDraft ? 'text-muted' : 'text-highlighted',
+                  { 'first-letter:uppercase': member.title.type },
+                ]"
+                >{{ member.title.description }}</span
+              >
               <span class="shrink-0 text-xs text-muted">{{ authorOf(member) }}</span>
             </button>
           </li>

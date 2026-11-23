@@ -21,7 +21,10 @@ defineEmits<{ toggle: [] }>()
       class="size-3 shrink-0 text-dimmed transition-transform"
       :class="[
         { 'rotate-90': !collapsed },
-        { 'opacity-0 group-hover/collapse:opacity-100 group-focus-visible/collapse:opacity-100': quietChevron && !collapsed },
+        {
+          'opacity-0 group-hover/collapse:opacity-100 group-focus-visible/collapse:opacity-100':
+            quietChevron && !collapsed,
+        },
         chevronEnd ? 'order-last' : '',
       ]"
     />

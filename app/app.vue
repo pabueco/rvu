@@ -26,11 +26,9 @@ async function check() {
   try {
     status.value = await ghStatus()
     if (ready.value) await start()
-  }
-  catch (e) {
+  } catch (e) {
     error.value = String(e)
-  }
-  finally {
+  } finally {
     checking.value = false
   }
 }
@@ -54,9 +52,8 @@ onMounted(() => {
 
 // GitHub rejected the token, so `gh` looks logged in but isn't usable.
 const rejected = computed<GhStatus | null>(() =>
-  phase.value === 'auth_failed' && status.value
-    ? { ...status.value, loggedIn: false, message: failure.value }
-    : null)
+  phase.value === 'auth_failed' && status.value ? { ...status.value, loggedIn: false, message: failure.value } : null,
+)
 </script>
 
 <template>
@@ -69,7 +66,10 @@ const rejected = computed<GhStatus | null>(() =>
       <template v-else-if="status">
         <SetupScreen v-if="!ready" :status="status" :checking="checking" @retry="check" />
         <SetupScreen v-else-if="rejected" :status="rejected" :checking="checking" @retry="check" />
-        <main v-else-if="phase === 'failed'" class="h-full flex items-center justify-center p-8 text-sm text-muted select-text">
+        <main
+          v-else-if="phase === 'failed'"
+          class="h-full flex items-center justify-center p-8 text-sm text-muted select-text"
+        >
           {{ failure }}
         </main>
         <LazyAppShell v-else-if="phase === 'ready'" />

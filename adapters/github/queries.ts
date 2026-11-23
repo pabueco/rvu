@@ -54,7 +54,10 @@ export const PULLS_BY_ID = `query($ids: [ID!]!) {
 export function pullsByBranchQuery(branchCount: number): string {
   const indexes = Array.from({ length: branchCount }, (_, i) => i)
   const variables = indexes.map(i => `$b${i}: String!`).join(', ')
-  const fields = indexes.map(i => `b${i}: pullRequests(headRefName: $b${i}, first: 5, states: [CLOSED, MERGED], orderBy: { field: CREATED_AT, direction: DESC }) { nodes { ${PULL_SUMMARY} } }`)
+  const fields = indexes.map(
+    i =>
+      `b${i}: pullRequests(headRefName: $b${i}, first: 5, states: [CLOSED, MERGED], orderBy: { field: CREATED_AT, direction: DESC }) { nodes { ${PULL_SUMMARY} } }`,
+  )
   return `query($owner: String!, $name: String!, ${variables}) {
   repository(owner: $owner, name: $name) {
     ${fields.join('\n    ')}
@@ -216,7 +219,7 @@ export const CONVERT_PULL_TO_DRAFT = `mutation($id: ID!) {
   convertPullRequestToDraft(input: { pullRequestId: $id }) { clientMutationId }
 }`
 
-export const DELETE_ISSUE_COMMENT =`mutation($id: ID!) {
+export const DELETE_ISSUE_COMMENT = `mutation($id: ID!) {
   deleteIssueComment(input: { id: $id }) { clientMutationId }
 }`
 

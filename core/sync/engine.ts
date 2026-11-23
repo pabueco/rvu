@@ -1,9 +1,21 @@
 import { deriveRole, ROLE_ORDER } from '../domain/roles'
-import { needsDetail, type PrSignals, type PullRequest, type PullSnapshot, type Reaction, type Viewer } from '../domain/types'
+import {
+  needsDetail,
+  type PrSignals,
+  type PullRequest,
+  type PullSnapshot,
+  type Reaction,
+  type Viewer,
+} from '../domain/types'
 import { diffIndex } from './diffIndex'
 import { HostError, type HostAdapter, type PullThreadStates, type Store } from './interfaces'
 import { buildPushEvents, wantsPushActivity } from './pushes'
-import { FULL_WALK_INTERVAL_MS, INVOLVED_CHECK_INTERVAL_MS, SIGNALS_SWEEP_INTERVAL_MS, THREAD_SWEEP_INTERVAL_MS } from './schedule'
+import {
+  FULL_WALK_INTERVAL_MS,
+  INVOLVED_CHECK_INTERVAL_MS,
+  SIGNALS_SWEEP_INTERVAL_MS,
+  THREAD_SWEEP_INTERVAL_MS,
+} from './schedule'
 
 const BATCH_SIZE = 25
 const SWEEP_BATCH_SIZE = 100
@@ -33,12 +45,9 @@ export interface EngineOptions {
 }
 
 /** Returns a new snapshot if any flag differs, otherwise null. */
-export function patchThreadStates(
-  s: PullSnapshot,
-  states: PullThreadStates['threads'],
-): PullSnapshot | null {
+export function patchThreadStates(s: PullSnapshot, states: PullThreadStates['threads']): PullSnapshot | null {
   const byId = new Map(states.map(t => [t.remoteId, t]))
-  const threads = s.threads.map((thread) => {
+  const threads = s.threads.map(thread => {
     const state = thread.kind === 'code' && thread.remoteId ? byId.get(thread.remoteId) : undefined
     if (!state || (state.isResolved === thread.isResolved && state.isOutdated === thread.isOutdated)) return thread
     return { ...thread, isResolved: state.isResolved, isOutdated: state.isOutdated }
@@ -129,7 +138,9 @@ export class SyncEngine {
    */
   async openMany(repo: string, prKeys: string[]) {
     const current = () => prKeys.flatMap(key => this.snapshots.get(key) ?? [])
-    const followed = current().filter(s => !this.wantsDetail(s)).map(s => ({ ...s, followed: true }))
+    const followed = current()
+      .filter(s => !this.wantsDetail(s))
+      .map(s => ({ ...s, followed: true }))
     if (followed.length) {
       for (const s of followed) this.snapshots.set(s.pr.key, s)
       await this.options.store.putSnapshots(followed)
@@ -140,7 +151,10 @@ export class SyncEngine {
 
   /** Reads PRs of one repo again now, in batches, as after the app changed them. */
   async refreshMany(repo: string, prKeys: string[]) {
-    await this.fetchDetailsFor(repo, prKeys.flatMap(key => this.snapshots.get(key) ?? []))
+    await this.fetchDetailsFor(
+      repo,
+      prKeys.flatMap(key => this.snapshots.get(key) ?? []),
+    )
   }
 
   /** Checks finish without touching `updatedAt`, and only the PR on screen shows them. */
@@ -216,7 +230,7 @@ export class SyncEngine {
     if (!prior) return
     const updated: PullSnapshot = {
       ...prior,
-      threads: prior.threads.map(t => t.key === threadKey ? { ...t, isResolved } : t),
+      threads: prior.threads.map(t => (t.key === threadKey ? { ...t, isResolved } : t)),
     }
     this.snapshots.set(prKey, updated)
     await this.options.store.putSnapshots([updated])
@@ -229,7 +243,7 @@ export class SyncEngine {
     if (!prior) return
     const updated: PullSnapshot = {
       ...prior,
-      events: prior.events.map(e => e.id === eventId ? { ...e, reactions } : e),
+      events: prior.events.map(e => (e.id === eventId ? { ...e, reactions } : e)),
     }
     this.snapshots.set(prKey, updated)
     await this.options.store.putSnapshots([updated])
@@ -317,8 +331,7 @@ export class SyncEngine {
     const last = this.lastSweepAt.get(repo)
     if (last !== undefined && now - last < THREAD_SWEEP_INTERVAL_MS) return
 
-    const candidates = this.forRepo(repo).filter(s =>
-      s.pr.status === 'open' && s.threads.some(t => t.kind === 'code'))
+    const candidates = this.forRepo(repo).filter(s => s.pr.status === 'open' && s.threads.some(t => t.kind === 'code'))
     const byNodeId = new Map(candidates.map(s => [s.pr.nodeId, s]))
     const ids = [...byNodeId.keys()]
 
@@ -358,9 +371,11 @@ export class SyncEngine {
    * index alone shows a new review request or assignment before search does.
    */
   private wantsDetail(s: PullSnapshot): boolean {
-    return Boolean(s.followed)
-      || Boolean(this.involved.get(s.pr.repo)?.has(s.pr.number))
-      || deriveRole(s, this.options.viewer) !== 'other'
+    return (
+      Boolean(s.followed) ||
+      Boolean(this.involved.get(s.pr.repo)?.has(s.pr.number)) ||
+      deriveRole(s, this.options.viewer) !== 'other'
+    )
   }
 
   private async refreshInvolved(repo: string, force: boolean) {
@@ -370,8 +385,7 @@ export class SyncEngine {
     try {
       this.involved.set(repo, await this.options.host.listInvolvedPulls(repo, this.options.viewer.login))
       this.lastInvolvedAt.set(repo, now)
-    }
-    catch (e) {
+    } catch (e) {
       // The last answer stays good enough, and this asks again on the next poll.
       if (e instanceof HostError && (e.kind === 'rate_limited' || e.kind === 'auth')) throw e
     }
@@ -395,7 +409,10 @@ export class SyncEngine {
     const queue = [...snapshots]
     while (queue.length) {
       const batch = queue.splice(0, BATCH_SIZE)
-      const fetched = await this.fetchBatch(repo, batch.map(s => s.pr.nodeId))
+      const fetched = await this.fetchBatch(
+        repo,
+        batch.map(s => s.pr.nodeId),
+      )
       const merged = await this.withPushes(repo, fetched)
       if (merged.length) {
         for (const s of merged) this.snapshots.set(s.pr.key, s)
@@ -421,8 +438,7 @@ export class SyncEngine {
   private async fetchBatch(repo: string, nodeIds: string[]): Promise<PullSnapshot[]> {
     try {
       return await this.options.host.fetchPulls(repo, nodeIds)
-    }
-    catch (e) {
+    } catch (e) {
       if (e instanceof HostError && e.kind === 'server' && nodeIds.length > 1) {
         const middle = Math.ceil(nodeIds.length / 2)
         const left = await this.fetchBatch(repo, nodeIds.slice(0, middle))
@@ -445,8 +461,7 @@ export class SyncEngine {
         try {
           activity = await this.options.host.fetchPushActivity(repo, incoming.pr.headRef)
           activityHead = incoming.pr.headOid
-        }
-        catch (e) {
+        } catch (e) {
           // Without exact times, pushes fall back to commit dates.
           if (e instanceof HostError && (e.kind === 'rate_limited' || e.kind === 'auth')) throw e
         }

@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest'
 import type { ConvEvent, PrSignals, PullRequest, PullSnapshot, PushActivity, Viewer } from '../domain/types'
 import { diffIndex } from './diffIndex'
 import { patchSignals, patchThreadStates, SyncEngine } from './engine'
-import { HostError, type HostAdapter, type PullIndexPage, type PullThreadStates, type Store, type SyncMeta } from './interfaces'
+import {
+  HostError,
+  type HostAdapter,
+  type PullIndexPage,
+  type PullThreadStates,
+  type Store,
+  type SyncMeta,
+} from './interfaces'
 import { buildPushEvents, wantsPushActivity } from './pushes'
 import { FOCUSED_INTERVAL_MS, INVOLVED_CHECK_INTERVAL_MS, nextDelayMs, UNFOCUSED_INTERVAL_MS } from './schedule'
 
@@ -37,7 +44,15 @@ function pr(number: number, updatedAt = 't1', extra: Partial<PullRequest> = {}):
 }
 
 function snapshot(p: PullRequest, extra: Partial<PullSnapshot> = {}): PullSnapshot {
-  return { pr: p, threads: [], events: [], detailUpdatedAt: p.updatedAt, pushActivity: [], pushActivityHead: null, ...extra }
+  return {
+    pr: p,
+    threads: [],
+    events: [],
+    detailUpdatedAt: p.updatedAt,
+    pushActivity: [],
+    pushActivityHead: null,
+    ...extra,
+  }
 }
 
 describe('diffIndex', () => {
@@ -83,7 +98,13 @@ describe('diffIndex', () => {
 })
 
 const commit = (oid: string, at: string): ConvEvent => ({
-  id: oid, kind: 'push', prKey: 'o/r#1', at, atApprox: true, actor: null, commit: oid,
+  id: oid,
+  kind: 'push',
+  prKey: 'o/r#1',
+  at,
+  atApprox: true,
+  actor: null,
+  commit: oid,
 })
 const activity = (after: string, at: string, forced = false): PushActivity => ({ at, after, actor: 'anna', forced })
 
@@ -157,12 +178,20 @@ class MemoryStore implements Store {
   meta = new Map<string, SyncMeta>()
   repos: string[] = []
   listRepos = async () => this.repos
-  addRepo = async (r: string) => { this.repos.push(r) }
-  removeRepo = async (r: string) => { this.repos = this.repos.filter(x => x !== r) }
+  addRepo = async (r: string) => {
+    this.repos.push(r)
+  }
+  removeRepo = async (r: string) => {
+    this.repos = this.repos.filter(x => x !== r)
+  }
   loadSnapshots = async () => [...this.snapshots.values()]
-  putSnapshots = async (list: PullSnapshot[]) => { for (const s of list) this.snapshots.set(s.pr.key, s) }
+  putSnapshots = async (list: PullSnapshot[]) => {
+    for (const s of list) this.snapshots.set(s.pr.key, s)
+  }
   getSyncMeta = async (r: string) => this.meta.get(r) ?? { etag: null, lastFullAt: 0 }
-  setSyncMeta = async (r: string, m: SyncMeta) => { this.meta.set(r, m) }
+  setSyncMeta = async (r: string, m: SyncMeta) => {
+    this.meta.set(r, m)
+  }
   loadLocalState = async () => ({ repoAddedAt: {}, readThrough: {}, overrides: {}, sentReplies: {} })
   markRead = async () => {}
   setOverride = async () => {}
@@ -176,7 +205,7 @@ class FakeHost implements HostAdapter {
   pulls: PullRequest[] = []
   etag = 'e1'
   pageSize = 100
-  listCalls: { page: number, etag: string | null }[] = []
+  listCalls: { page: number; etag: string | null }[] = []
   fetchCalls: string[][] = []
   activityCalls: string[] = []
   sweepCalls: string[][] = []
@@ -448,20 +477,23 @@ describe('SyncEngine', () => {
   it('keeps going when push activity is unavailable', async () => {
     const { host, engine } = setup()
     host.detail = () => ({ threads: [{ kind: 'code' } as PullSnapshot['threads'][number]] })
-    host.fetchPushActivity = async () => { throw new HostError('not_found', 'nope') }
+    host.fetchPushActivity = async () => {
+      throw new HostError('not_found', 'nope')
+    }
     host.pulls = [pr(1)]
     await engine.sync('o/r')
     expect(engine.all()[0]!.detailUpdatedAt).toBe('t1')
   })
 
   describe('thread state sweep', () => {
-    const code = (id: string, isResolved = false) => ({
-      key: `o/r#1:t:${id}`,
-      kind: 'code',
-      remoteId: id,
-      isResolved,
-      isOutdated: false,
-    }) as PullSnapshot['threads'][number]
+    const code = (id: string, isResolved = false) =>
+      ({
+        key: `o/r#1:t:${id}`,
+        kind: 'code',
+        remoteId: id,
+        isResolved,
+        isOutdated: false,
+      }) as PullSnapshot['threads'][number]
 
     it('picks up a resolve even when the index reports no change', async () => {
       const { host, engine, clock } = setup(1)
@@ -520,7 +552,15 @@ describe('SyncEngine', () => {
       const store = new MemoryStore()
       let notified = 0
       const clock = { now: 1 }
-      const engine = new SyncEngine({ host, store, viewer, now: () => clock.now, onChange: () => { notified++ } })
+      const engine = new SyncEngine({
+        host,
+        store,
+        viewer,
+        now: () => clock.now,
+        onChange: () => {
+          notified++
+        },
+      })
       host.detail = () => ({ threads: [code('T1')] })
       host.pulls = [pr(1)]
       await engine.sync('o/r')
@@ -548,7 +588,12 @@ describe('fetching only what the viewer is involved in', () => {
     host.pulls = [pr(1), pr(2), pr(3)]
     host.involved = [2]
     await engine.sync('o/r')
-    expect(engine.all().map(s => s.pr.number).sort()).toEqual([1, 2, 3])
+    expect(
+      engine
+        .all()
+        .map(s => s.pr.number)
+        .sort(),
+    ).toEqual([1, 2, 3])
     expect(fetched(host)).toEqual(['n2'])
   })
 
@@ -593,7 +638,7 @@ describe('fetching only what the viewer is involved in', () => {
     expect(fetched(host)).toEqual(['n1'])
   })
 
-  it('doesn\'t search again for activity on a PR it already follows', async () => {
+  it("doesn't search again for activity on a PR it already follows", async () => {
     const { host, engine, clock } = setup(1)
     host.pulls = [pr(1)]
     host.involved = [1]
@@ -674,7 +719,7 @@ describe('fetching only what the viewer is involved in', () => {
       expect(restarted.all()[0]?.followed).toBe(true)
     })
 
-    it('fetches nothing when it\'s already current', async () => {
+    it("fetches nothing when it's already current", async () => {
       const { host, engine } = setup()
       host.pulls = [pr(1)]
       host.involved = [1]
@@ -684,7 +729,7 @@ describe('fetching only what the viewer is involved in', () => {
       expect(host.fetchCalls).toEqual([])
     })
 
-    it('does nothing for a PR it doesn\'t know', async () => {
+    it("does nothing for a PR it doesn't know", async () => {
       const { host, engine } = setup()
       await engine.open('o/r#404')
       expect(host.fetchCalls).toEqual([])
@@ -700,7 +745,13 @@ describe('fetching only what the viewer is involved in', () => {
 
       await engine.openMany('o/r', ['o/r#1', 'o/r#2', 'o/r#404'])
       expect(host.fetchCalls).toEqual([['n1', 'n2']])
-      expect(engine.all().filter(s => s.followed).map(s => s.pr.number).sort()).toEqual([1, 2])
+      expect(
+        engine
+          .all()
+          .filter(s => s.followed)
+          .map(s => s.pr.number)
+          .sort(),
+      ).toEqual([1, 2])
     })
 
     it('reads signals only where none are known yet', async () => {
@@ -793,7 +844,13 @@ describe('sweepSignals', () => {
     const store = new MemoryStore()
     const clock = { now: 1 }
     let changes: string[] = []
-    const engine = new SyncEngine({ host, store, viewer, now: () => clock.now, onChange: c => changes.push(...c.map(s => s.pr.key)) })
+    const engine = new SyncEngine({
+      host,
+      store,
+      viewer,
+      now: () => clock.now,
+      onChange: c => changes.push(...c.map(s => s.pr.key)),
+    })
     host.pulls = [pr(1)]
     host.signals = signals
     await engine.sync('o/r')
@@ -811,13 +868,18 @@ describe('sweepSignals', () => {
 
   it('keeps what changed on the PR while it was reading', async () => {
     const { host, engine } = setup(1)
-    const thread = { key: 'o/r#1:t:T1', kind: 'code', remoteId: 'T1', isResolved: false } as PullSnapshot['threads'][number]
+    const thread = {
+      key: 'o/r#1:t:T1',
+      kind: 'code',
+      remoteId: 'T1',
+      isResolved: false,
+    } as PullSnapshot['threads'][number]
     host.detail = () => ({ threads: [thread] })
     host.pulls = [pr(1)]
     await engine.sync('o/r')
     host.signals = signals
     const read = host.fetchManySignals
-    host.fetchManySignals = async (ids) => {
+    host.fetchManySignals = async ids => {
       await engine.applyResolved('o/r#1', thread.key, true)
       return read(ids)
     }
@@ -890,7 +952,7 @@ describe('signals across index updates', () => {
     expect(await syncedWith({})).toEqual(known)
   })
 
-  it('survive a detail fetch, which doesn\'t have them', async () => {
+  it("survive a detail fetch, which doesn't have them", async () => {
     const { host, engine } = setup(1)
     host.pulls = [pr(1, 't1')]
     await engine.sync('o/r')
@@ -906,7 +968,11 @@ describe('signals across index updates', () => {
   })
 
   it('forget checks and conflicts when the head moves, but not the review', async () => {
-    expect(await syncedWith({ headOid: 'moved' })).toEqual({ reviewDecision: 'approved', mergeable: 'unknown', checks: null })
+    expect(await syncedWith({ headOid: 'moved' })).toEqual({
+      reviewDecision: 'approved',
+      mergeable: 'unknown',
+      checks: null,
+    })
   })
 })
 
@@ -959,7 +1025,14 @@ describe('refreshSignals', () => {
   it('stays quiet when nothing changed', async () => {
     const host = new FakeHost()
     let notified = 0
-    const engine = new SyncEngine({ host, store: new MemoryStore(), viewer, onChange: () => { notified++ } })
+    const engine = new SyncEngine({
+      host,
+      store: new MemoryStore(),
+      viewer,
+      onChange: () => {
+        notified++
+      },
+    })
     host.pulls = [pr(1, 't1', { signals })]
     await engine.sync('o/r')
     notified = 0
@@ -970,7 +1043,7 @@ describe('refreshSignals', () => {
     expect(notified).toBe(0)
   })
 
-  it('works before the PR\'s details have been fetched', async () => {
+  it("works before the PR's details have been fetched", async () => {
     const { host, engine } = setup(1)
     host.involved = []
     host.pulls = [{ ...pr(1), author: { login: 'someone', kind: 'user' } }]
@@ -997,7 +1070,7 @@ describe('refreshSignals', () => {
     await expect(engine.refreshSignals('o/r#unknown')).resolves.toBeUndefined()
   })
 
-  it('isn\'t something opening a PR waits on or fails from', async () => {
+  it("isn't something opening a PR waits on or fails from", async () => {
     const { host, engine } = setup(1)
     host.pulls = [pr(1)]
     await engine.sync('o/r')
@@ -1008,22 +1081,36 @@ describe('refreshSignals', () => {
 })
 
 describe('patchThreadStates', () => {
-  const thread = (extra = {}) => ({
-    key: 'k', kind: 'code', remoteId: 'T', isResolved: false, isOutdated: false, ...extra,
-  }) as PullSnapshot['threads'][number]
+  const thread = (extra = {}) =>
+    ({
+      key: 'k',
+      kind: 'code',
+      remoteId: 'T',
+      isResolved: false,
+      isOutdated: false,
+      ...extra,
+    }) as PullSnapshot['threads'][number]
 
   it('returns null when nothing differs', () => {
-    expect(patchThreadStates(snapshot(pr(1), { threads: [thread()] }), [{ remoteId: 'T', isResolved: false, isOutdated: false }])).toBeNull()
+    expect(
+      patchThreadStates(snapshot(pr(1), { threads: [thread()] }), [
+        { remoteId: 'T', isResolved: false, isOutdated: false },
+      ]),
+    ).toBeNull()
   })
 
   it('patches only the flags', () => {
-    const patched = patchThreadStates(snapshot(pr(1), { threads: [thread()] }), [{ remoteId: 'T', isResolved: true, isOutdated: true }])
+    const patched = patchThreadStates(snapshot(pr(1), { threads: [thread()] }), [
+      { remoteId: 'T', isResolved: true, isOutdated: true },
+    ])
     expect(patched!.threads[0]).toMatchObject({ key: 'k', isResolved: true, isOutdated: true })
   })
 
   it('ignores threads it wasn’t told about and non-code threads', () => {
     const main = thread({ kind: 'main', remoteId: 'T' })
-    expect(patchThreadStates(snapshot(pr(1), { threads: [main] }), [{ remoteId: 'T', isResolved: true, isOutdated: false }])).toBeNull()
+    expect(
+      patchThreadStates(snapshot(pr(1), { threads: [main] }), [{ remoteId: 'T', isResolved: true, isOutdated: false }]),
+    ).toBeNull()
     expect(patchThreadStates(snapshot(pr(1), { threads: [thread()] }), [])).toBeNull()
   })
 })

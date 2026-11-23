@@ -29,9 +29,16 @@ export function buildPushEvents(s: PullSnapshot, activity: PushActivity[]): Conv
   let current: PushActivity | undefined
   for (const commit of [...commits].reverse()) {
     current = (commit.commit && pushAfter.get(commit.commit)) || current
-    timed.push(current
-      ? { ...commit, at: current.at, atApprox: false, actor: current.actor ? { login: current.actor, kind: 'user' } : commit.actor }
-      : { ...commit, atApprox: true })
+    timed.push(
+      current
+        ? {
+            ...commit,
+            at: current.at,
+            atApprox: false,
+            actor: current.actor ? { login: current.actor, kind: 'user' } : commit.actor,
+          }
+        : { ...commit, atApprox: true },
+    )
   }
   return [...others, ...timed.reverse()]
 }

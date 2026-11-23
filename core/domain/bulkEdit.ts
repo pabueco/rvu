@@ -19,7 +19,7 @@ export function bulkStateChanges(
   prs: PullRequest[],
   target: BulkPrState,
   viewer: Pick<Viewer, 'login'>,
-): { plans: StatePlan[], notYours: number } {
+): { plans: StatePlan[]; notYours: number } {
   const mine = prs.filter(pr => isAuthor(pr, viewer))
   const plans = mine
     .filter(pr => !pr.merged)
@@ -41,7 +41,7 @@ const lower = (s: string) => s.toLowerCase()
  */
 export function bulkReviewRequests(snapshots: PullSnapshot[], logins: string[]): ReviewPlan[] {
   return snapshots
-    .map((snapshot) => {
+    .map(snapshot => {
       const asked = new Set(openReviewRequests(snapshot).flatMap(r => (r.kind === 'user' ? [lower(r.login)] : [])))
       const author = snapshot.pr.author && lower(snapshot.pr.author.login)
       return { pr: snapshot.pr, logins: logins.filter(login => lower(login) !== author && !asked.has(lower(login))) }
@@ -61,7 +61,7 @@ export function keysBetween(keys: string[], from: string, to: string): string[] 
 }
 
 /** Who to ask and whose request to take back, to go from the current reviewers to the chosen ones. */
-export function reviewerChanges(current: string[], chosen: string[]): { added: string[], removed: string[] } {
+export function reviewerChanges(current: string[], chosen: string[]): { added: string[]; removed: string[] } {
   const has = (list: string[], login: string) => list.some(other => lower(other) === lower(login))
   return {
     added: chosen.filter(login => !has(current, login)),

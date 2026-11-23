@@ -10,9 +10,9 @@ export interface PendingReviewTarget {
 }
 
 export type ReplyTarget =
-  | { kind: 'thread', threadId: string, body: string, review: PendingReviewTarget | null }
-  | { kind: 'comment', prNodeId: string, body: string, linkTo: string | null }
-  | { kind: 'review', prNodeId: string, verdict: ReviewVerdict, body: string, pendingReviewId: string | null }
+  | { kind: 'thread'; threadId: string; body: string; review: PendingReviewTarget | null }
+  | { kind: 'comment'; prNodeId: string; body: string; linkTo: string | null }
+  | { kind: 'review'; prNodeId: string; verdict: ReviewVerdict; body: string; pendingReviewId: string | null }
 
 export interface ReplyOptions {
   /** Makes a main-thread reply a review of the whole PR. */

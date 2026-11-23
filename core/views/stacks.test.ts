@@ -50,9 +50,13 @@ const only = (snapshots: PullSnapshot[]) => {
 }
 
 describe('buildStackViews', () => {
-  it('lists everyone\'s PRs together, top first, each from the viewer\'s side', () => {
+  it("lists everyone's PRs together, top first, each from the viewer's side", () => {
     const stack = only([snap(1, 'a', 'main', mine), snap(2, 'b', 'a', asksMe), snap(3, 'c', 'b', asksBen)])
-    expect(stack.members.map(m => [m.pr.number, m.role])).toEqual([[3, 'other'], [2, 'reviewing'], [1, 'mine']])
+    expect(stack.members.map(m => [m.pr.number, m.role])).toEqual([
+      [3, 'other'],
+      [2, 'reviewing'],
+      [1, 'mine'],
+    ])
     expect(stack.baseRef).toBe('main')
     expect(stack.involved).toBe(true)
   })
@@ -62,7 +66,7 @@ describe('buildStackViews', () => {
     expect(stack.members.at(-1)!.progress?.label).toBe('Waiting for ben')
   })
 
-  it('leads with the viewer\'s move, and keeps the rest of its turns in order', () => {
+  it("leads with the viewer's move, and keeps the rest of its turns in order", () => {
     const stack = only([snap(1, 'a', 'main', asksBen), snap(2, 'b', 'a', asksMe), snap(3, 'c', 'b', { isDraft: true })])
     expect(stack.buckets.map(b => b.turn)).toEqual(['yours', 'waiting', 'draft'])
     expect(stack.tone).toBe('action')
@@ -75,19 +79,26 @@ describe('buildStackViews', () => {
   })
 
   it('adds up what needs doing, and takes the newest activity', () => {
-    const conflicting = { ...mine, signals: { reviewDecision: null, mergeable: 'conflicting' as const, checks: failing } }
-    const stack = only([snap(1, 'a', 'main', conflicting), snap(2, 'b', 'a', { signals: { reviewDecision: null, mergeable: 'mergeable', checks: failing } })])
+    const conflicting = {
+      ...mine,
+      signals: { reviewDecision: null, mergeable: 'conflicting' as const, checks: failing },
+    }
+    const stack = only([
+      snap(1, 'a', 'main', conflicting),
+      snap(2, 'b', 'a', { signals: { reviewDecision: null, mergeable: 'mergeable', checks: failing } }),
+    ])
     expect(stack).toMatchObject({ failing: 2, conflicts: 1, updatedAt: '2' })
   })
 
   it('adds up the changes of the PRs whose size is known', () => {
     const sized = (additions: number, deletions: number) => ({ stats: { additions, deletions, changedFiles: 1 } })
-    expect(only([snap(1, 'a', 'main', sized(10, 2)), snap(2, 'b', 'a', sized(5, 1)), snap(3, 'c', 'b')]).stats)
-      .toEqual({ additions: 15, deletions: 3, changedFiles: 2 })
+    expect(only([snap(1, 'a', 'main', sized(10, 2)), snap(2, 'b', 'a', sized(5, 1)), snap(3, 'c', 'b')]).stats).toEqual(
+      { additions: 15, deletions: 3, changedFiles: 2 },
+    )
     expect(only([snap(1, 'a', 'main'), snap(2, 'b', 'a')]).stats).toBeNull()
   })
 
-  it('isn\'t the viewer\'s when they have no part in any of its PRs', () => {
+  it("isn't the viewer's when they have no part in any of its PRs", () => {
     expect(only([snap(1, 'a', 'main'), snap(2, 'b', 'a')]).involved).toBe(false)
   })
 })
@@ -119,7 +130,12 @@ describe('stripLayout', () => {
   })
 
   it('draws a side branch from the main-line PR it starts at', () => {
-    const stack = only([snap(1, 'a', 'main'), snap(2, 'b', 'a', { isDraft: true }), snap(3, 'c', 'b'), snap(4, 'side', 'a')])
+    const stack = only([
+      snap(1, 'a', 'main'),
+      snap(2, 'b', 'a', { isDraft: true }),
+      snap(3, 'c', 'b'),
+      snap(4, 'side', 'a'),
+    ])
     const layout = stripLayout(stack.members)
     expect(numbersOf(layout.main)).toEqual([1, 2, 3])
     expect(layout.branches.map(b => [b.parentKey, numbersOf(b.marks)])).toEqual([['o/r#1', [4]]])

@@ -12,7 +12,10 @@ async function setCodeDisplay(changes: Partial<CodeDisplay>) {
 
 // Settings added later fall back to their defaults.
 whenReady(async () => {
-  codeDisplay.value = { ...DEFAULT_CODE_DISPLAY, ...await services().store.getSetting<Partial<CodeDisplay>>(CODE_DISPLAY_SETTING) }
+  codeDisplay.value = {
+    ...DEFAULT_CODE_DISPLAY,
+    ...(await services().store.getSetting<Partial<CodeDisplay>>(CODE_DISPLAY_SETTING)),
+  }
 })
 
 /** How code looks: the diff settings and the code font. */

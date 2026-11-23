@@ -62,13 +62,24 @@ describe('parseDiffHunk', () => {
 describe('buildThreadTimeline', () => {
   const thread = { key: 'T', kind: 'code' } as ThreadRecord
   const say = (at: string, extra: Partial<ConvEvent> = {}): ConvEvent => ({
-    id: `c${at}`, kind: 'comment', prKey: 'p', threadKey: 'T', at, actor: { login: 'anna', kind: 'user' }, body: 'x', ...extra,
+    id: `c${at}`,
+    kind: 'comment',
+    prKey: 'p',
+    threadKey: 'T',
+    at,
+    actor: { login: 'anna', kind: 'user' },
+    body: 'x',
+    ...extra,
   })
   const push = (at: string, kind: 'push' | 'force_push' = 'push', commit = `sha${at}`): ConvEvent => ({
-    id: `p${at}`, kind, prKey: 'p', at, actor: { login: 'ben', kind: 'user' }, commit,
+    id: `p${at}`,
+    kind,
+    prKey: 'p',
+    at,
+    actor: { login: 'ben', kind: 'user' },
+    commit,
   })
-  const build = (events: ConvEvent[]) =>
-    buildThreadTimeline({ events } as PullSnapshot, thread)
+  const build = (events: ConvEvent[]) => buildThreadTimeline({ events } as PullSnapshot, thread)
   const shape = (items: TimelineItem[]) => items.map(i => (i.kind === 'message' ? i.event.at : `push×${i.count}`))
 
   it('orders messages and pushes by time', () => {
@@ -84,7 +95,13 @@ describe('buildThreadTimeline', () => {
   })
 
   it('collapses consecutive pushes, keeping the newest commit', () => {
-    const items = build([say('t1'), push('t2', 'force_push'), push('t3', 'force_push'), push('t4', 'force_push', 'newest'), say('t5')])
+    const items = build([
+      say('t1'),
+      push('t2', 'force_push'),
+      push('t3', 'force_push'),
+      push('t4', 'force_push', 'newest'),
+      say('t5'),
+    ])
     expect(shape(items)).toEqual(['t1', 'push×3', 't5'])
     const marker = items[1]!
     if (marker.kind !== 'pushes') throw new Error('expected pushes')
@@ -128,10 +145,11 @@ describe('buildThreadTimeline', () => {
     const inlineOnly = (at: string, count: number, actor = anna) =>
       review(at, { threadKey: undefined, reviewState: 'COMMENTED', body: '', inlineCommentCount: count, actor })
     const onMain = (events: ConvEvent[]) => buildThreadTimeline({ events } as PullSnapshot, main)
-    const brief = (items: TimelineItem[]) => items.map((i) => {
-      if (i.kind === 'inline') return `${i.actor}×${i.count}`
-      return i.kind === 'message' ? i.event.at : 'push'
-    })
+    const brief = (items: TimelineItem[]) =>
+      items.map(i => {
+        if (i.kind === 'inline') return `${i.actor}×${i.count}`
+        return i.kind === 'message' ? i.event.at : 'push'
+      })
 
     it('merges them with the comments, in time order', () => {
       const items = onMain([say('t3'), review('t2'), say('t1')])
@@ -148,7 +166,11 @@ describe('buildThreadTimeline', () => {
 
     it('shows a review that only wraps inline comments as a marker', () => {
       expect(onMain([say('t1'), inlineOnly('t2', 3)])[1]).toEqual({
-        kind: 'inline', key: 'inline:rt2', actor: 'anna', count: 3, at: 't2',
+        kind: 'inline',
+        key: 'inline:rt2',
+        actor: 'anna',
+        count: 3,
+        at: 't2',
       })
     })
 
@@ -161,7 +183,11 @@ describe('buildThreadTimeline', () => {
     it('keeps markers apart across another person, a message or a push', () => {
       expect(brief(onMain([inlineOnly('t1', 1), inlineOnly('t2', 1, ben)]))).toEqual(['anna×1', 'ben×1'])
       expect(brief(onMain([inlineOnly('t1', 1), say('t2'), inlineOnly('t3', 1)]))).toEqual(['anna×1', 't2', 'anna×1'])
-      expect(brief(onMain([inlineOnly('t1', 1), push('t2'), inlineOnly('t3', 1)]))).toEqual(['anna×1', 'push', 'anna×1'])
+      expect(brief(onMain([inlineOnly('t1', 1), push('t2'), inlineOnly('t3', 1)]))).toEqual([
+        'anna×1',
+        'push',
+        'anna×1',
+      ])
     })
 
     it('leaves out hidden reviews and ones with nothing to show', () => {
@@ -169,7 +195,7 @@ describe('buildThreadTimeline', () => {
       expect(brief(onMain([say('t1'), hidden, inlineOnly('t3', 0)]))).toEqual(['t1'])
     })
 
-    it('marks a bot\'s review as not counted', () => {
+    it("marks a bot's review as not counted", () => {
       const [item] = onMain([review('t1', { actor: { login: 'ci', kind: 'bot' } })])
       expect(item).toMatchObject({ kind: 'message', counted: false })
     })
@@ -182,7 +208,18 @@ describe('buildThreadTimeline', () => {
 })
 
 describe('pushLabel', () => {
-  const marker = (extra: object) => ({ kind: 'pushes', key: 'k', at: 't', approx: false, actor: null, commit: 'abcdef1234', count: 1, forced: 0, ...extra }) as Extract<TimelineItem, { kind: 'pushes' }>
+  const marker = (extra: object) =>
+    ({
+      kind: 'pushes',
+      key: 'k',
+      at: 't',
+      approx: false,
+      actor: null,
+      commit: 'abcdef1234',
+      count: 1,
+      forced: 0,
+      ...extra,
+    }) as Extract<TimelineItem, { kind: 'pushes' }>
 
   it('describes one push', () => {
     expect(pushLabel(marker({}))).toBe('pushed abcdef1')

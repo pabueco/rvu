@@ -6,7 +6,7 @@ import type { ThreadView } from '@core/domain/threadView'
 import { canReplyIn, type ConvEvent, type ReactionContent } from '@core/domain/types'
 import { openExternal } from '~/platform/tauri'
 
-const props = defineProps<{ event: ConvEvent, view: ThreadView }>()
+const props = defineProps<{ event: ConvEvent; view: ThreadView }>()
 const emit = defineEmits<{ edit: [] }>()
 
 const { providerOf, currentLinkComments } = useWorkspace()
@@ -31,7 +31,7 @@ const reacted = (content: ReactionContent) =>
 async function pick(content: ReactionContent) {
   pickerOpen.value = false
   const message = root.value?.closest('article')
-  if (!await react(props.event, content)) return
+  if (!(await react(props.event, content))) return
   // A first reaction adds a row under the message, which can land below the pane.
   await nextTick()
   message?.scrollIntoView({ block: 'nearest' })
@@ -42,8 +42,12 @@ let selectedText = ''
 function rememberSelection() {
   const selection = window.getSelection()
   const message = root.value?.closest('article')
-  const inside = selection && !selection.isCollapsed && message
-    && message.contains(selection.anchorNode) && message.contains(selection.focusNode)
+  const inside =
+    selection &&
+    !selection.isCollapsed &&
+    message &&
+    message.contains(selection.anchorNode) &&
+    message.contains(selection.focusNode)
   selectedText = inside ? selection.toString() : ''
 }
 
@@ -52,7 +56,9 @@ function rememberSelection() {
  * then, and afterwards would hand it back to its button.
  */
 let afterClose: (() => void) | null = null
-const whenClosed = (action: () => void) => () => { afterClose = action }
+const whenClosed = (action: () => void) => () => {
+  afterClose = action
+}
 
 function onMenuClosed(focus: Event) {
   if (!afterClose) return
@@ -73,25 +79,70 @@ const menu = computed(() => {
   return [
     [
       { label: 'Copy link', icon: 'i-lucide-link', onSelect: () => void copy(url, 'link') },
-      ...onGraphite ? [{ label: 'Copy link to GitHub', icon: 'i-lucide-github', onSelect: () => void copy(github, 'link to GitHub') }] : [],
-      ...event.body ? [{ label: 'Copy text', icon: 'i-lucide-text-cursor', onSelect: () => void copy(event.body, 'text', { showText: false }) }] : [],
+      ...(onGraphite
+        ? [
+            {
+              label: 'Copy link to GitHub',
+              icon: 'i-lucide-github',
+              onSelect: () => void copy(github, 'link to GitHub'),
+            },
+          ]
+        : []),
+      ...(event.body
+        ? [
+            {
+              label: 'Copy text',
+              icon: 'i-lucide-text-cursor',
+              onSelect: () => void copy(event.body, 'text', { showText: false }),
+            },
+          ]
+        : []),
       { label: `Open on ${host}`, icon: 'i-lucide-external-link', onSelect: open(url) },
-      ...onGraphite ? [{ label: 'Open on GitHub', icon: 'i-lucide-github', onSelect: open(github) }] : [],
+      ...(onGraphite ? [{ label: 'Open on GitHub', icon: 'i-lucide-github', onSelect: open(github) }] : []),
     ],
     // Tools post links as conversation comments, such as a deployed preview.
-    ...event.actor?.kind === 'bot' && event.remote?.kind === 'issue_comment' && !currentLinkComments.value.has(event.id)
-      ? [[{ label: 'Add to PR links…', icon: 'i-lucide-link-2', onSelect: whenClosed(() => { linkRuleEdit.value = { draft: draftRule(event, view.pr.repo), ruleId: null } }) }]]
-      : [],
-    ...event.body && canReplyIn(view.thread)
-      ? [[{ label: 'Quote reply', icon: 'i-lucide-quote', onSelect: whenClosed(() => requestQuote(selectedText || event.body!)) }]]
-      : [],
+    ...(event.actor?.kind === 'bot' &&
+    event.remote?.kind === 'issue_comment' &&
+    !currentLinkComments.value.has(event.id)
+      ? [
+          [
+            {
+              label: 'Add to PR links…',
+              icon: 'i-lucide-link-2',
+              onSelect: whenClosed(() => {
+                linkRuleEdit.value = { draft: draftRule(event, view.pr.repo), ruleId: null }
+              }),
+            },
+          ],
+        ]
+      : []),
+    ...(event.body && canReplyIn(view.thread)
+      ? [
+          [
+            {
+              label: 'Quote reply',
+              icon: 'i-lucide-quote',
+              onSelect: whenClosed(() => requestQuote(selectedText || event.body!)),
+            },
+          ],
+        ]
+      : []),
     [
-      ...event.body && event.remote?.can.edit
+      ...(event.body && event.remote?.can.edit
         ? [{ label: 'Edit', icon: 'i-lucide-pencil', onSelect: whenClosed(() => emit('edit')) }]
-        : [],
-      ...event.remote?.can.delete
-        ? [{ label: 'Delete', icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: whenClosed(() => { confirmOpen.value = true }) }]
-        : [],
+        : []),
+      ...(event.remote?.can.delete
+        ? [
+            {
+              label: 'Delete',
+              icon: 'i-lucide-trash-2',
+              color: 'error' as const,
+              onSelect: whenClosed(() => {
+                confirmOpen.value = true
+              }),
+            },
+          ]
+        : []),
     ],
   ].filter(group => group.length)
 })

@@ -6,4 +6,4 @@ export const PR_STATE_BADGES = {
   open: { icon: 'i-lucide-git-pull-request', color: 'success', text: 'text-success' },
   merged: { icon: 'i-lucide-git-merge', color: 'secondary', text: 'text-secondary' },
   closed: { icon: 'i-lucide-git-pull-request-closed', color: 'error', text: 'text-error' },
-} as const satisfies Record<PrState, { icon: string, color: string, text: string }>
+} as const satisfies Record<PrState, { icon: string; color: string; text: string }>

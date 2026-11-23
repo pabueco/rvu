@@ -6,28 +6,29 @@ const req = (prompt: string): LlmRequest => ({ system: '', prompt, maxTokens: 10
 
 /** A provider whose calls finish when the test says so. */
 function manualProvider() {
-  const calls: { prompt: string, finish(answer?: string): void, fail(error: Error): void }[] = []
+  const calls: { prompt: string; finish(answer?: string): void; fail(error: Error): void }[] = []
   let running = 0
   let maxRunning = 0
   const provider: LlmProvider = {
     id: 'fake',
     label: 'Fake',
     status: async () => ({ kind: 'ready' }),
-    generate: request => new Promise((resolve, reject) => {
-      running++
-      maxRunning = Math.max(maxRunning, running)
-      calls.push({
-        prompt: request.prompt,
-        finish(answer = `answer to ${request.prompt}`) {
-          running--
-          resolve(answer)
-        },
-        fail(error) {
-          running--
-          reject(error)
-        },
-      })
-    }),
+    generate: request =>
+      new Promise((resolve, reject) => {
+        running++
+        maxRunning = Math.max(maxRunning, running)
+        calls.push({
+          prompt: request.prompt,
+          finish(answer = `answer to ${request.prompt}`) {
+            running--
+            resolve(answer)
+          },
+          fail(error) {
+            running--
+            reject(error)
+          },
+        })
+      }),
   }
   return { provider, calls, maxRunning: () => maxRunning }
 }
@@ -112,7 +113,7 @@ describe('createLlmQueue', () => {
     expect(calls).toHaveLength(1)
   })
 
-  it('clear cancels what hasn\'t started, and leaves what has', async () => {
+  it("clear cancels what hasn't started, and leaves what has", async () => {
     const { provider, calls } = manualProvider()
     const queue = createLlmQueue(() => provider)
     const running = queue.request('running', req('running'))

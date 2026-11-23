@@ -13,8 +13,11 @@ export const panelRuns = (runs: readonly ActionRun[], prKey: string): ActionRun[
 const byPr = (run: ActionRun) => ({ run, pr: { key: run.prKey } })
 
 /** The Actions folder: every run in the history, newest first, by the viewer's role on its PR. */
-export const folderRuns = (runs: readonly ActionRun[], filter: RoleFilter, roleOf: (prKey: string) => PrRole): ActionRun[] =>
-  filterByRole([...runs].sort(newestFirst).map(byPr), filter, roleOf).map(entry => entry.run)
+export const folderRuns = (
+  runs: readonly ActionRun[],
+  filter: RoleFilter,
+  roleOf: (prKey: string) => PrRole,
+): ActionRun[] => filterByRole([...runs].sort(newestFirst).map(byPr), filter, roleOf).map(entry => entry.run)
 
 /** Counted before filtering, so each tab says what it would show. */
 export const runRoleCounts = (runs: readonly ActionRun[], roleOf: (prKey: string) => PrRole): RoleCounts =>

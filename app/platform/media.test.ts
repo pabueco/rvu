@@ -72,7 +72,9 @@ describe('addVideoPlayers', () => {
   })
 
   it('leaves other links alone', () => {
-    const root = render(`<a href="https://example.com/notes.txt">notes</a><a href="http://example.com/clip.mp4">clip</a>`)
+    const root = render(
+      `<a href="https://example.com/notes.txt">notes</a><a href="http://example.com/clip.mp4">clip</a>`,
+    )
     addVideoPlayers(root)
     expect(root.querySelector('video')).toBeNull()
     expect(root.querySelectorAll('a')).toHaveLength(2)

@@ -26,17 +26,24 @@ function chain(...cases: Case[]): TurnMember[] {
 const turnsOf = (members: TurnMember[]) => [...memberTurns(members).values()]
 
 describe('memberTurns', () => {
-  it('makes action the viewer\'s move, and changes requested too on their own PR', () => {
-    expect(turnsOf(chain({ tone: 'action' }, { tone: 'blocked', role: 'mine' }, { tone: 'blocked' })))
-      .toEqual(['yours', 'yours', 'waiting'])
+  it("makes action the viewer's move, and changes requested too on their own PR", () => {
+    expect(turnsOf(chain({ tone: 'action' }, { tone: 'blocked', role: 'mine' }, { tone: 'blocked' }))).toEqual([
+      'yours',
+      'yours',
+      'waiting',
+    ])
   })
 
   it('lets a ready PR merge only when everything under it can', () => {
-    expect(turnsOf(chain({ tone: 'ready' }, { tone: 'ready' }, { tone: 'waiting' }, { tone: 'ready' })))
-      .toEqual(['merge', 'merge', 'waiting', 'waiting'])
+    expect(turnsOf(chain({ tone: 'ready' }, { tone: 'ready' }, { tone: 'waiting' }, { tone: 'ready' }))).toEqual([
+      'merge',
+      'merge',
+      'waiting',
+      'waiting',
+    ])
   })
 
-  it('knows nothing about a PR whose status isn\'t loaded, and treats a loaded one without status as waiting', () => {
+  it("knows nothing about a PR whose status isn't loaded, and treats a loaded one without status as waiting", () => {
     expect(turnsOf(chain({ loaded: false }, {}))).toEqual([null, 'waiting'])
   })
 
@@ -52,18 +59,24 @@ describe('turnBuckets', () => {
   }
 
   it('orders turns by relevance, leaving out empty ones', () => {
-    expect(bucketsOf({ tone: 'ready' }, { tone: 'draft' }, { tone: 'action' }).map(b => b.turn))
-      .toEqual(['yours', 'merge', 'draft'])
+    expect(bucketsOf({ tone: 'ready' }, { tone: 'draft' }, { tone: 'action' }).map(b => b.turn)).toEqual([
+      'yours',
+      'merge',
+      'draft',
+    ])
   })
 
   it('uses the shared label for the viewer\'s move, and says "Your move" when they differ', () => {
     expect(bucketsOf({ tone: 'action', label: 'Your review' })[0]).toMatchObject({ label: 'Your review' })
-    expect(bucketsOf({ tone: 'action', label: 'Your review' }, { tone: 'action', label: 'New feedback' })[0])
-      .toMatchObject({ label: 'Your move' })
+    expect(
+      bucketsOf({ tone: 'action', label: 'Your review' }, { tone: 'action', label: 'New feedback' })[0],
+    ).toMatchObject({ label: 'Your move' })
   })
 
   it('waits since its longest-waiting PR came to it', () => {
-    expect(bucketsOf({ tone: 'action', since: 't2' }, { tone: 'action', since: 't1' }, { tone: 'action' })[0]!.since).toBe('t1')
+    expect(
+      bucketsOf({ tone: 'action', since: 't2' }, { tone: 'action', since: 't1' }, { tone: 'action' })[0]!.since,
+    ).toBe('t1')
     expect(bucketsOf({ tone: 'action' })[0]!.since).toBeNull()
   })
 
@@ -74,8 +87,9 @@ describe('turnBuckets', () => {
   })
 
   it('names everyone it waits for once', () => {
-    expect(bucketsOf({ tone: 'waiting', waitingOn: ['lucy'] }, { tone: 'waiting', waitingOn: ['lucy', 'ben'] })[0])
-      .toMatchObject({ label: 'Waiting for', waitingFor: 'lucy, ben' })
+    expect(
+      bucketsOf({ tone: 'waiting', waitingOn: ['lucy'] }, { tone: 'waiting', waitingOn: ['lucy', 'ben'] })[0],
+    ).toMatchObject({ label: 'Waiting for', waitingFor: 'lucy, ben' })
   })
 })
 
@@ -87,7 +101,9 @@ describe('turnHeadline', () => {
 
   it('says each turn as one line, counting its PRs rather than naming them', () => {
     expect(headline({ tone: 'action', label: 'Your review' })).toBe('Your review on 1 PR')
-    expect(headline({ tone: 'action', label: 'Your review' }, { tone: 'action', label: 'Your review' })).toBe('Your review on 2 PRs')
+    expect(headline({ tone: 'action', label: 'Your review' }, { tone: 'action', label: 'Your review' })).toBe(
+      'Your review on 2 PRs',
+    )
     expect(headline({ tone: 'ready' })).toBe('1 PR can merge now')
     expect(headline({ tone: 'waiting', waitingOn: ['lucy'] })).toBe('Waiting for lucy')
     expect(headline({ tone: 'draft' }, { tone: 'draft' })).toBe('2 drafts')
@@ -100,7 +116,7 @@ describe('leadingTone', () => {
     return leadingTone(members, memberTurns(members))
   }
 
-  it('goes by the most relevant turn, so drafts on top don\'t hide feedback below', () => {
+  it("goes by the most relevant turn, so drafts on top don't hide feedback below", () => {
     expect(toneOf({ tone: 'action' }, { tone: 'draft' }, { tone: 'draft' })).toBe('action')
   })
 

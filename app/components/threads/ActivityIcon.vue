@@ -3,7 +3,7 @@ import type { ActivityKind } from '@core/domain/threadActivity'
 
 defineProps<{ kind: ActivityKind }>()
 
-const ICONS: Record<ActivityKind, { name: string, color: string }> = {
+const ICONS: Record<ActivityKind, { name: string; color: string }> = {
   review_requested: { name: 'i-lucide-eye', color: 'text-muted' },
   // As a PR's approval in the sidebar.
   approved: { name: 'i-lucide-circle-check', color: 'text-success' },

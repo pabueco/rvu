@@ -40,8 +40,8 @@ export function differingPaths(remote: FileChange[], local: FileChange[]): Set<s
 
 export type SyncStatus =
   | { kind: 'in_sync' }
-  | { kind: 'ahead', commits: number }
-  | { kind: 'behind', commits: number }
+  | { kind: 'ahead'; commits: number }
+  | { kind: 'behind'; commits: number }
   | { kind: 'diverged' }
   /** The host's head commit isn't in the local repo, so there's nothing to count against. */
   | { kind: 'unknown' }
@@ -62,9 +62,23 @@ export function syncStatus(tip: string, remoteHead: string, counts: CommitCounts
 }
 
 const GENERATED_NAMES = new Set([
-  'pnpm-lock.yaml', 'package-lock.json', 'yarn.lock', 'bun.lockb', 'bun.lock', 'npm-shrinkwrap.json',
-  'Cargo.lock', 'Gemfile.lock', 'poetry.lock', 'uv.lock', 'Pipfile.lock', 'composer.lock', 'go.sum', 'Podfile.lock',
-  'flake.lock', 'mix.lock', 'pubspec.lock',
+  'pnpm-lock.yaml',
+  'package-lock.json',
+  'yarn.lock',
+  'bun.lockb',
+  'bun.lock',
+  'npm-shrinkwrap.json',
+  'Cargo.lock',
+  'Gemfile.lock',
+  'poetry.lock',
+  'uv.lock',
+  'Pipfile.lock',
+  'composer.lock',
+  'go.sum',
+  'Podfile.lock',
+  'flake.lock',
+  'mix.lock',
+  'pubspec.lock',
 ])
 const GENERATED_PATTERN = /(\.min\.(js|css)|\.map|\.snap)$|(^|\/)__snapshots__\//
 

@@ -6,7 +6,7 @@ import { whenPicked } from './options'
 const { replyPlacement, setReplyPlacement, splitPreview, setSplitPreview } = useWorkspace()
 const { autoSend, setAutoSend } = useDrafts()
 
-const placementOptions: { label: string, value: ReplyPlacement }[] = [
+const placementOptions: { label: string; value: ReplyPlacement }[] = [
   { label: 'Below the thread', value: 'bottom' },
   { label: 'Beside the thread', value: 'right' },
 ]
@@ -49,7 +49,11 @@ const previewKeys = findShortcut('toggleSplitPreview').keys
         Switch any time with <ShortcutKeys :keys="placementKeys" size="sm" />
       </p>
     </SettingsRow>
-    <SettingsRow v-slot="{ id }" label="Show the preview next to the editor" description="You can still switch to just the editor or just the preview.">
+    <SettingsRow
+      v-slot="{ id }"
+      label="Show the preview next to the editor"
+      description="You can still switch to just the editor or just the preview."
+    >
       <ShortcutKeys :keys="previewKeys" size="sm" class="shrink-0" />
       <USwitch :id="id" :model-value="splitPreview" @update:model-value="setSplitPreview" />
     </SettingsRow>

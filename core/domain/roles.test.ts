@@ -48,10 +48,15 @@ function snap(pr: Partial<PullRequest> = {}, events: Partial<ConvEvent>[] = []):
 
 describe('deriveRole', () => {
   it('mine beats everything else', () => {
-    expect(deriveRole(snap({
-      author: { login: 'ME', kind: 'user' },
-      reviewRequests: [{ kind: 'user', login: 'me' }],
-    }), viewer)).toBe('mine')
+    expect(
+      deriveRole(
+        snap({
+          author: { login: 'ME', kind: 'user' },
+          reviewRequests: [{ kind: 'user', login: 'me' }],
+        }),
+        viewer,
+      ),
+    ).toBe('mine')
   })
 
   it('reviewing when requested directly', () => {

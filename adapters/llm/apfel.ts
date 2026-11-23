@@ -13,11 +13,12 @@ export interface ApfelRun {
 export interface ApfelTransport {
   /** `apfel --model-info`, or null when `apfel` isn't installed. */
   modelInfo(): Promise<ApfelRun | null>
-  generate(request: { system: string, prompt: string, maxTokens: number }): Promise<ApfelRun | null>
+  generate(request: { system: string; prompt: string; maxTokens: number }): Promise<ApfelRun | null>
 }
 
 export const INSTALL_HINT = 'Install it with: brew install apfel'
-const TURN_ON_HINT = 'Turn on Apple Intelligence in System Settings > Apple Intelligence & Siri. It needs macOS 26 or later on Apple Silicon.'
+const TURN_ON_HINT =
+  'Turn on Apple Intelligence in System Settings > Apple Intelligence & Siri. It needs macOS 26 or later on Apple Silicon.'
 
 // From `apfel --help`, checked against real runs of 1.16.0.
 const EXIT_GUARDRAIL = 3
@@ -30,10 +31,14 @@ const errorMessage = (run: ApfelRun) => run.stderr.trim().replace(/^error:\s*/, 
 function toError(run: ApfelRun): LlmError {
   if (run.timedOut) return new LlmError('timeout', 'The model took too long to answer.')
   switch (run.code) {
-    case EXIT_GUARDRAIL: return new LlmError('refused', errorMessage(run))
-    case EXIT_CONTEXT_OVERFLOW: return new LlmError('context_overflow', errorMessage(run))
-    case EXIT_UNAVAILABLE: return new LlmError('unavailable', TURN_ON_HINT)
-    default: return new LlmError('failed', errorMessage(run))
+    case EXIT_GUARDRAIL:
+      return new LlmError('refused', errorMessage(run))
+    case EXIT_CONTEXT_OVERFLOW:
+      return new LlmError('context_overflow', errorMessage(run))
+    case EXIT_UNAVAILABLE:
+      return new LlmError('unavailable', TURN_ON_HINT)
+    default:
+      return new LlmError('failed', errorMessage(run))
   }
 }
 

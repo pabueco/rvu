@@ -12,7 +12,7 @@ const { text: checkout, commit: commitCheckout } = useEditedText(
   text => setCheckout(props.repo, text.trim() || null),
 )
 
-const providerOptions: { label: string, value: ProviderMode }[] = [
+const providerOptions: { label: string; value: ProviderMode }[] = [
   { label: 'Auto', value: 'auto' },
   { label: PROVIDER_LABELS.graphite, value: 'graphite' },
   { label: PROVIDER_LABELS.github, value: 'github' },

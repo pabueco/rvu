@@ -30,8 +30,8 @@ export interface MenuBarState {
 }
 
 export type MenuBarAction =
-  | { kind: 'open' | 'browser' | 'prView' | 'read' | 'unread' | 'done', threadKey: string }
+  | { kind: 'open' | 'browser' | 'prView' | 'read' | 'unread' | 'done'; threadKey: string }
   | { kind: 'toggleGrouped' }
-  | { kind: 'setFilter', filter: RoleFilter }
+  | { kind: 'setFilter'; filter: RoleFilter }
   | { kind: 'reload' }
   | { kind: 'openApp' }

@@ -21,7 +21,11 @@ export default defineAppConfig({
             trigger: 'py-1 data-[state=active]:text-highlighted',
           },
         },
-        { color: 'neutral', variant: 'link', class: { indicator: 'bottom-0 h-0.5', trigger: 'data-[state=active]:text-highlighted' } },
+        {
+          color: 'neutral',
+          variant: 'link',
+          class: { indicator: 'bottom-0 h-0.5', trigger: 'data-[state=active]:text-highlighted' },
+        },
       ],
     },
   },

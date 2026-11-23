@@ -12,21 +12,20 @@ const [branch, flag] = process.argv.slice(2)
 if (!branch?.startsWith('seed/')) throw new Error('Only seed/ branches of the sandbox can be pushed to.')
 
 const dir = mkdtempSync(join(tmpdir(), 'codecomms-push-'))
-const git = (...args) => execFileSync('git', ['-c', 'commit.gpgsign=false', ...args], { cwd: dir, encoding: 'utf8', stdio: 'pipe' }).trim()
+const git = (...args) =>
+  execFileSync('git', ['-c', 'commit.gpgsign=false', ...args], { cwd: dir, encoding: 'utf8', stdio: 'pipe' }).trim()
 try {
   execFileSync('gh', ['repo', 'clone', REPO, dir, '--', '--branch', branch], { stdio: 'pipe' })
   if (flag === '--restack') {
     git('commit', '--amend', '-m', `Restacked ${Date.now()}`, '--allow-empty')
     git('push', '-f', 'origin', branch)
-  }
-  else {
+  } else {
     appendFileSync(join(dir, 'changes.txt'), `change ${Date.now()}\n`)
     git('add', '.')
     git('commit', '-m', `Change ${Date.now()}`)
     git('push', 'origin', branch)
   }
   console.log(git('rev-parse', 'HEAD'))
-}
-finally {
+} finally {
   rmSync(dir, { recursive: true, force: true })
 }

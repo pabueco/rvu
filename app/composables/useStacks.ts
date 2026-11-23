@@ -13,7 +13,7 @@ const shown = computed(() => {
 /** What the Overview lists: the picked repo's stacks and PRs, or every repo's. */
 const overviewItems = computed<OverviewItem[]>(() => {
   const { overviewItems: byRepo, overviewRepo } = useWorkspace()
-  return overviewRepo.value ? byRepo.value.get(overviewRepo.value) ?? [] : [...byRepo.value.values()].flat()
+  return overviewRepo.value ? (byRepo.value.get(overviewRepo.value) ?? []) : [...byRepo.value.values()].flat()
 })
 
 /** The Overview's items by whose move it is, as its filter and sort have them. */
@@ -26,10 +26,13 @@ const stackCollapseKey = (stack: StackView) => collapseKeys.overviewStack(stack.
 /** Stacks start collapsed, and so does the Draft group, which is the viewer's least urgent. */
 const isStackOpen = (stack: StackView) => !useCollapsed().isCollapsed(stackCollapseKey(stack), true)
 const groupCollapsedByDefault = (turn: Turn) => turn === 'draft'
-const isGroupCollapsed = (turn: Turn) => useCollapsed().isCollapsed(collapseKeys.overviewGroup(turn), groupCollapsedByDefault(turn))
+const isGroupCollapsed = (turn: Turn) =>
+  useCollapsed().isCollapsed(collapseKeys.overviewGroup(turn), groupCollapsedByDefault(turn))
 const toggleStack = (stack: StackView) => useCollapsed().toggle(stackCollapseKey(stack), true)
-const toggleGroup = (turn: Turn) => useCollapsed().toggle(collapseKeys.overviewGroup(turn), groupCollapsedByDefault(turn))
-const setStacksOpen = (stacks: StackView[], open: boolean) => useCollapsed().setCollapsed(stacks.map(stackCollapseKey), !open)
+const toggleGroup = (turn: Turn) =>
+  useCollapsed().toggle(collapseKeys.overviewGroup(turn), groupCollapsedByDefault(turn))
+const setStacksOpen = (stacks: StackView[], open: boolean) =>
+  useCollapsed().setCollapsed(stacks.map(stackCollapseKey), !open)
 
 const overviewRowList = computed(() => overviewRows(overviewGroups.value, isGroupCollapsed, isStackOpen))
 
@@ -44,13 +47,27 @@ function highlight(row: OverviewRow | null) {
 }
 
 const overview = {
-  step: (direction: 1 | -1) => highlight(stepItem({
-    items: overviewRowList.value,
-    keyOf: row => row.key,
-    currentKey: overviewCursor.value,
-    lastIndex: overviewLastIndex,
-  }, direction)),
-  nextYours: () => highlight(nextMatching(overviewRowList.value, row => row.key, overviewCursor.value, row => isYourMove(row.turn))),
+  step: (direction: 1 | -1) =>
+    highlight(
+      stepItem(
+        {
+          items: overviewRowList.value,
+          keyOf: row => row.key,
+          currentKey: overviewCursor.value,
+          lastIndex: overviewLastIndex,
+        },
+        direction,
+      ),
+    ),
+  nextYours: () =>
+    highlight(
+      nextMatching(
+        overviewRowList.value,
+        row => row.key,
+        overviewCursor.value,
+        row => isYourMove(row.turn),
+      ),
+    ),
   /** A PR opens, or while picking PRs is picked. A stack opens or closes. */
   openHighlighted() {
     const row = overviewRowList.value.find(r => r.key === overviewCursor.value)
@@ -115,7 +132,7 @@ function init() {
       () => visiblePrs.value.map(keyOf).join(','),
       () => {
         const byRepo = new Map<string, string[]>()
-        for (const { pr } of visiblePrs.value) byRepo.set(pr.repo, [...byRepo.get(pr.repo) ?? [], pr.key])
+        for (const { pr } of visiblePrs.value) byRepo.set(pr.repo, [...(byRepo.get(pr.repo) ?? []), pr.key])
         for (const [repo, keys] of byRepo) void loadPrs(repo, keys)
       },
       { immediate: true },
@@ -127,8 +144,20 @@ function init() {
 export function useStacks() {
   if (!initialized) init()
   return {
-    shown, overviewItems, visiblePrs, openPr, step, nextYours,
-    overviewGroups, overviewRows: overviewRowList, overviewCursor, overview,
-    isStackOpen, isGroupCollapsed, toggleStack, toggleGroup, setStacksOpen,
+    shown,
+    overviewItems,
+    visiblePrs,
+    openPr,
+    step,
+    nextYours,
+    overviewGroups,
+    overviewRows: overviewRowList,
+    overviewCursor,
+    overview,
+    isStackOpen,
+    isGroupCollapsed,
+    toggleStack,
+    toggleGroup,
+    setStacksOpen,
   }
 }

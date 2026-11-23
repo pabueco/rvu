@@ -1,9 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { checkSections, checksBreakdown, checksLabel, prState, prStateChanges, reviewStatus, threadProgress } from './prStatus'
+import {
+  checkSections,
+  checksBreakdown,
+  checksLabel,
+  prState,
+  prStateChanges,
+  reviewStatus,
+  threadProgress,
+} from './prStatus'
 import type { CheckItem, CheckKind, ConvEvent, PrSignals, PullRequest, ThreadRecord } from './types'
 
 describe('prState', () => {
-  const pr = (extra: Partial<PullRequest>) => ({ status: 'open', merged: false, isDraft: false, ...extra }) as PullRequest
+  const pr = (extra: Partial<PullRequest>) =>
+    ({ status: 'open', merged: false, isDraft: false, ...extra }) as PullRequest
 
   it('tells the four states apart', () => {
     expect(prState(pr({}))).toBe('open')
@@ -12,7 +21,7 @@ describe('prState', () => {
     expect(prState(pr({ status: 'closed', merged: true }))).toBe('merged')
   })
 
-  it('doesn\'t call a merged PR a draft', () => {
+  it("doesn't call a merged PR a draft", () => {
     expect(prState(pr({ status: 'closed', merged: true, isDraft: true }))).toBe('merged')
   })
 })
@@ -51,7 +60,7 @@ describe('checkSections', () => {
   const summary = (sections: ReturnType<typeof checkSections>) =>
     sections.map(section => [section.label, section.checks.map(check => check.name)])
 
-  it('puts what needs a look first, and keeps the host\'s order within a section', () => {
+  it("puts what needs a look first, and keeps the host's order within a section", () => {
     const items = [
       item('a', 'passed'),
       item('b', 'skipped'),
@@ -83,13 +92,17 @@ describe('threadProgress', () => {
   const thread = (kind: ThreadRecord['kind'], isResolved = false) => ({ kind, isResolved }) as ThreadRecord
 
   it('counts resolved code threads out of all of them', () => {
-    expect(threadProgress({ threads: [thread('code', true), thread('code'), thread('code', true)] }))
-      .toEqual({ resolved: 2, total: 3 })
+    expect(threadProgress({ threads: [thread('code', true), thread('code'), thread('code', true)] })).toEqual({
+      resolved: 2,
+      total: 3,
+    })
   })
 
   it('leaves out threads that can’t be resolved', () => {
-    expect(threadProgress({ threads: [thread('main'), thread('review_summary'), thread('code', true)] }))
-      .toEqual({ resolved: 1, total: 1 })
+    expect(threadProgress({ threads: [thread('main'), thread('review_summary'), thread('code', true)] })).toEqual({
+      resolved: 1,
+      total: 1,
+    })
   })
 
   it('has no count without code threads, which is all an unloaded PR looks like', () => {
@@ -100,11 +113,12 @@ describe('threadProgress', () => {
 
 describe('reviewStatus', () => {
   const noDecision: PrSignals = { reviewDecision: null, mergeable: 'unknown', checks: null }
-  const pr = (extra: Partial<PullRequest> = {}) => ({ reviewRequests: [], signals: noDecision, ...extra }) as PullRequest
+  const pr = (extra: Partial<PullRequest> = {}) =>
+    ({ reviewRequests: [], signals: noDecision, ...extra }) as PullRequest
   const review = (login: string, reviewState: string, at: string) =>
     ({ kind: 'review', actor: { login, kind: 'user' }, reviewState, at }) as ConvEvent
 
-  it('prefers the host\'s decision', () => {
+  it("prefers the host's decision", () => {
     const signals: PrSignals = { ...noDecision, reviewDecision: 'review_required' }
     expect(reviewStatus({ pr: pr({ signals }), events: [review('a', 'APPROVED', '1')] })).toBe('review_required')
   })
@@ -113,17 +127,17 @@ describe('reviewStatus', () => {
     expect(reviewStatus({ pr: pr(), events: [review('a', 'APPROVED', '1')] })).toBe('approved')
   })
 
-  it('lets one person\'s changes requested outweigh another\'s approval', () => {
+  it("lets one person's changes requested outweigh another's approval", () => {
     const events = [review('a', 'APPROVED', '2'), review('b', 'CHANGES_REQUESTED', '1')]
     expect(reviewStatus({ pr: pr(), events })).toBe('changes_requested')
   })
 
-  it('uses each reviewer\'s latest verdict', () => {
+  it("uses each reviewer's latest verdict", () => {
     const events = [review('a', 'APPROVED', '2'), review('a', 'CHANGES_REQUESTED', '1')]
     expect(reviewStatus({ pr: pr(), events })).toBe('approved')
   })
 
-  it('doesn\'t let a comment overturn a verdict', () => {
+  it("doesn't let a comment overturn a verdict", () => {
     const events = [review('a', 'APPROVED', '1'), review('a', 'COMMENTED', '2')]
     expect(reviewStatus({ pr: pr(), events })).toBe('approved')
   })
@@ -134,7 +148,9 @@ describe('reviewStatus', () => {
   })
 
   it('reports a pending request, and nothing without one', () => {
-    expect(reviewStatus({ pr: pr({ reviewRequests: [{ kind: 'user', login: 'a' }] }), events: [] })).toBe('review_requested')
+    expect(reviewStatus({ pr: pr({ reviewRequests: [{ kind: 'user', login: 'a' }] }), events: [] })).toBe(
+      'review_requested',
+    )
     expect(reviewStatus({ pr: pr(), events: [] })).toBeNull()
     expect(reviewStatus({ pr: pr({ signals: null }), events: [] })).toBeNull()
   })
@@ -143,7 +159,7 @@ describe('reviewStatus', () => {
 describe('checksLabel', () => {
   const none = { total: 12, passed: 0, failed: 0, cancelled: 0, pending: 0 }
 
-  it('says what\'s most useful for each state', () => {
+  it("says what's most useful for each state", () => {
     expect(checksLabel({ ...none, state: 'success', passed: 1 })).toBe('1 check passed')
     expect(checksLabel({ ...none, state: 'success', passed: 12 })).toBe('12 checks passed')
     expect(checksLabel({ ...none, state: 'failure', failed: 2, pending: 3 })).toBe('2 failing')
@@ -158,11 +174,14 @@ describe('checksLabel', () => {
 
 describe('checksBreakdown', () => {
   it('lists every kind of result there is, working out the skipped ones', () => {
-    expect(checksBreakdown({ state: 'cancelled', total: 43, passed: 38, failed: 0, cancelled: 1, pending: 0 }))
-      .toBe('38 passed, 1 cancelled, 4 skipped')
+    expect(checksBreakdown({ state: 'cancelled', total: 43, passed: 38, failed: 0, cancelled: 1, pending: 0 })).toBe(
+      '38 passed, 1 cancelled, 4 skipped',
+    )
   })
 
-  it('leaves out what didn\'t happen', () => {
-    expect(checksBreakdown({ state: 'success', total: 2, passed: 2, failed: 0, cancelled: 0, pending: 0 })).toBe('2 passed')
+  it("leaves out what didn't happen", () => {
+    expect(checksBreakdown({ state: 'success', total: 2, passed: 2, failed: 0, cancelled: 0, pending: 0 })).toBe(
+      '2 passed',
+    )
   })
 })

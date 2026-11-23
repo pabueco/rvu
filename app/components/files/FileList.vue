@@ -40,7 +40,13 @@ const localProblem = computed(() => {
 
 const options = computed(() => [
   { value: 'remote' as const, label: 'Remote', icon: 'i-lucide-cloud', tooltip: 'The PR as GitHub has it', count: 0 },
-  { value: 'local' as const, label: 'Local', icon: 'i-lucide-laptop', tooltip: 'The PR as your local branch has it, pushed or not', count: 0 },
+  {
+    value: 'local' as const,
+    label: 'Local',
+    icon: 'i-lucide-laptop',
+    tooltip: 'The PR as your local branch has it, pushed or not',
+    count: 0,
+  },
   {
     value: 'difference' as const,
     label: 'Difference',
@@ -69,8 +75,7 @@ const indent = (depth: number) => 8 + depth * 18
 async function toggleSeen(file: FileChange) {
   try {
     await files.toggleSeen(file, { advance: false })
-  }
-  catch (e) {
+  } catch (e) {
     toast.add({ title: e instanceof Error ? e.message : String(e), color: 'error' })
   }
 }
@@ -116,7 +121,8 @@ async function toggleSeen(file: FileChange) {
         <template v-else-if="files.source.value === 'difference' && files.localVersion.value && currentPr">
           <UIcon name="i-lucide-git-compare" class="size-3 shrink-0" />
           <span class="truncate">
-            Local <span class="font-mono">{{ short(files.localVersion.value.tip) }}</span> compared with remote <span class="font-mono">{{ short(currentPr.headOid) }}</span>
+            Local <span class="font-mono">{{ short(files.localVersion.value.tip) }}</span> compared with remote
+            <span class="font-mono">{{ short(currentPr.headOid) }}</span>
           </span>
         </template>
         <template v-else-if="syncLine">
@@ -148,7 +154,10 @@ async function toggleSeen(file: FileChange) {
       <p v-if="!files.rows.value.length" class="px-2 py-6 text-center text-sm text-muted">
         {{ emptyMessage }}
       </p>
-      <template v-for="{ node, depth } in files.rows.value" :key="node.kind === 'file' ? node.file.path : `${node.path}/`">
+      <template
+        v-for="{ node, depth } in files.rows.value"
+        :key="node.kind === 'file' ? node.file.path : `${node.path}/`"
+      >
         <FilesFolderRow
           v-if="node.kind === 'folder'"
           :name="node.name"

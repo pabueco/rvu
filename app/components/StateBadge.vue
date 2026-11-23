@@ -5,10 +5,14 @@ const props = defineProps<{ state: ThreadState }>()
 
 const color = computed(() => {
   switch (props.state) {
-    case 'needs_you': return 'primary' as const
-    case 'addressed': return 'warning' as const
-    case 'resolved': return 'success' as const
-    default: return 'neutral' as const
+    case 'needs_you':
+      return 'primary' as const
+    case 'addressed':
+      return 'warning' as const
+    case 'resolved':
+      return 'success' as const
+    default:
+      return 'neutral' as const
   }
 })
 </script>

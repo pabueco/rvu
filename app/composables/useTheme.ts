@@ -14,7 +14,7 @@ async function setTheme(next: Theme) {
 
 // Only the main window starts, so only it sets the theme, which applies to every window.
 whenReady(async () => {
-  theme.value = await services().store.getSetting<Theme>(THEME_SETTING) ?? 'system'
+  theme.value = (await services().store.getSetting<Theme>(THEME_SETTING)) ?? 'system'
   watch(theme, value => void setAppTheme(value === 'system' ? null : value), { immediate: true })
 })
 

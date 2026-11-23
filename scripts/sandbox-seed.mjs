@@ -12,8 +12,7 @@ const gh = (...args) => execFileSync('gh', args, { encoding: 'utf8' }).trim()
 const tryGh = (...args) => {
   try {
     return gh(...args)
-  }
-  catch {
+  } catch {
     return null
   }
 }
@@ -24,7 +23,8 @@ if (tryGh('repo', 'view', REPO, '--json', 'name') === null) {
 }
 
 const dir = mkdtempSync(join(tmpdir(), 'codecomms-sandbox-'))
-const git = (...args) => execFileSync('git', ['-c', 'commit.gpgsign=false', ...args], { cwd: dir, encoding: 'utf8', stdio: 'pipe' }).trim()
+const git = (...args) =>
+  execFileSync('git', ['-c', 'commit.gpgsign=false', ...args], { cwd: dir, encoding: 'utf8', stdio: 'pipe' }).trim()
 
 try {
   gh('repo', 'clone', REPO, dir)
@@ -46,7 +46,9 @@ try {
   const workflow = join(dir, '.github/workflows/bot-reply.yml')
   if (!existsSync(workflow)) {
     mkdirSync(dirname(workflow), { recursive: true })
-    writeFileSync(workflow, `name: bot-reply
+    writeFileSync(
+      workflow,
+      `name: bot-reply
 on:
   workflow_dispatch:
     inputs:
@@ -63,14 +65,17 @@ jobs:
           GH_TOKEN: \${{ github.token }}
           BODY: \${{ inputs.body }}
         run: gh api "repos/\${{ github.repository }}/pulls/\${{ inputs.pr }}/comments/\${{ inputs.comment_id }}/replies" -f body="$BODY"
-`)
+`,
+    )
     git('add', '.')
     git('commit', '-m', 'Add bot-reply workflow')
     git('push', 'origin', 'main')
     git('fetch', 'origin')
   }
 
-  const open = JSON.parse(gh('pr', 'list', '--repo', REPO, '--state', 'open', '--limit', '100', '--json', 'headRefName,number'))
+  const open = JSON.parse(
+    gh('pr', 'list', '--repo', REPO, '--state', 'open', '--limit', '100', '--json', 'headRefName,number'),
+  )
   const ensurePr = (branch, base, title, file, line) => {
     const existing = open.find(p => p.headRefName === branch)
     if (existing) return existing.number
@@ -81,7 +86,20 @@ jobs:
     git('commit', '-m', title)
     git('push', '-f', '-u', 'origin', branch)
     git('fetch', 'origin')
-    const url = gh('pr', 'create', '--repo', REPO, '--head', branch, '--base', base, '--title', title, '--body', `Seeded PR: ${title}`)
+    const url = gh(
+      'pr',
+      'create',
+      '--repo',
+      REPO,
+      '--head',
+      branch,
+      '--base',
+      base,
+      '--title',
+      title,
+      '--body',
+      `Seeded PR: ${title}`,
+    )
     return Number(url.split('/').pop())
   }
 
@@ -94,12 +112,24 @@ jobs:
   const threadCount = Number(gh('api', `repos/${REPO}/pulls/${plain}/comments`, '--jq', 'length'))
   if (threadCount === 0) {
     const sha = gh('api', `repos/${REPO}/pulls/${plain}`, '--jq', '.head.sha')
-    gh('api', `repos/${REPO}/pulls/${plain}/comments`, '-f', 'body=Seeded thread on the changed line', '-f', `commit_id=${sha}`, '-f', 'path=plain.txt', '-F', 'line=5', '-f', 'side=RIGHT')
+    gh(
+      'api',
+      `repos/${REPO}/pulls/${plain}/comments`,
+      '-f',
+      'body=Seeded thread on the changed line',
+      '-f',
+      `commit_id=${sha}`,
+      '-f',
+      'path=plain.txt',
+      '-F',
+      'line=5',
+      '-f',
+      'side=RIGHT',
+    )
     gh('pr', 'comment', String(plain), '--repo', REPO, '--body', 'Seeded main-thread comment')
   }
 
   console.log(JSON.stringify({ plain, a, b, c, side }))
-}
-finally {
+} finally {
   rmSync(dir, { recursive: true, force: true })
 }

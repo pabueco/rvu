@@ -23,7 +23,7 @@ function onWheel(event: WheelEvent) {
   view.value = zoomAt(view.value, Math.exp(-event.deltaY * speed), fromCenter(event))
 }
 
-let drag: { x: number, y: number } | null = null
+let drag: { x: number; y: number } | null = null
 // Decided at pointerdown, since capturing the pointer sends the click to the stage
 // wherever it landed. A drag ends in a click too, which shouldn't close the viewer.
 let closeOnClick = false
@@ -49,9 +49,7 @@ function onPointerUp() {
 }
 
 function onDoubleClick(event: MouseEvent) {
-  view.value = view.value.scale > MIN_ZOOM
-    ? { scale: MIN_ZOOM, x: 0, y: 0 }
-    : zoomAt(view.value, 2, fromCenter(event))
+  view.value = view.value.scale > MIN_ZOOM ? { scale: MIN_ZOOM, x: 0, y: 0 } : zoomAt(view.value, 2, fromCenter(event))
 }
 
 // Clicking around the image closes it, like clicking outside any other dialog.
@@ -87,7 +85,7 @@ function onClick() {
           draggable="false"
           class="max-h-full max-w-full object-contain"
           :style="{ transform }"
-        >
+        />
         <UButton
           icon="i-lucide-x"
           color="neutral"

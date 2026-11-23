@@ -2,7 +2,7 @@
 import { FileDiff, processFile, type FileDiffContentsLoader } from '@pierre/diffs'
 import { diffOptions, diffStyleFor } from '~/codeDisplay'
 
-type LoadContents = () => Promise<{ old: string, new: string }>
+type LoadContents = () => Promise<{ old: string; new: string }>
 
 const props = defineProps<{
   /** Names the code for screen readers. */
@@ -12,7 +12,7 @@ const props = defineProps<{
   /** Loads both versions in full, which showing the hidden lines needs. Without it they stay hidden. */
   loadContents?: LoadContents
   /** Lines of the new version to mark, such as the ones a thread is about. */
-  selected?: { start: number, end: number } | null
+  selected?: { start: number; end: number } | null
 }>()
 
 /**
@@ -38,27 +38,37 @@ const diffStyle = computed(() => diffStyleFor(codeDisplay.value.layout, width.va
 
 /** Pierre asks for this only for a change or a rename, which have both versions. It only logs a failure, so the viewer is told here. */
 function loaderOf(loadContents: LoadContents): FileDiffContentsLoader {
-  return async (diff) => {
+  return async diff => {
     try {
       const contents = await loadContents()
-      return { oldFile: { name: diff.prevName ?? diff.name, contents: contents.old }, newFile: { name: diff.name, contents: contents.new } }
-    }
-    catch (e) {
-      toast.add({ title: `Couldn’t load the file to show more lines: ${e instanceof Error ? e.message : String(e)}`, color: 'error' })
+      return {
+        oldFile: { name: diff.prevName ?? diff.name, contents: contents.old },
+        newFile: { name: diff.name, contents: contents.new },
+      }
+    } catch (e) {
+      toast.add({
+        title: `Couldn’t load the file to show more lines: ${e instanceof Error ? e.message : String(e)}`,
+        color: 'error',
+      })
       throw e
     }
   }
 }
 
 const options = computed(() => ({
-  ...diffOptions(codeDisplay.value, diffStyle.value, colorMode.value === 'light' ? 'light' : 'dark', Boolean(props.loadContents)),
+  ...diffOptions(
+    codeDisplay.value,
+    diffStyle.value,
+    colorMode.value === 'light' ? 'light' : 'dark',
+    Boolean(props.loadContents),
+  ),
   loadDiffFiles: props.loadContents && loaderOf(props.loadContents),
   unsafeCSS: APP_SURFACE,
 }))
 
 // Kept as one object while the patch is the same, as Pierre fills it in when lines are shown.
 const fileDiff = computed(() => processFile(props.patch, { isGitDiff: true }))
-const selection = computed(() => props.selected ? { ...props.selected, side: 'additions' as const } : null)
+const selection = computed(() => (props.selected ? { ...props.selected, side: 'additions' as const } : null))
 
 let instance: FileDiff | null = null
 
@@ -79,7 +89,7 @@ onMounted(() => {
   resized.observe(host.value!)
 })
 
-watch(options, (next) => {
+watch(options, next => {
   instance?.setOptions(next)
   instance?.rerender()
 })

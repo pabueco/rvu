@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // One setting: what it does on the left and its control on the right, or below when the
 // control needs the width. The slot gets an id, so clicking the label reaches the control.
-defineProps<{ label?: string, description?: string, stacked?: boolean }>()
-defineSlots<{ default?: (props: { id: string }) => unknown, description?: () => unknown }>()
+defineProps<{ label?: string; description?: string; stacked?: boolean }>()
+defineSlots<{ default?: (props: { id: string }) => unknown; description?: () => unknown }>()
 
 const id = useId()
 </script>

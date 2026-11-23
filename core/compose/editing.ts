@@ -11,7 +11,10 @@ export interface MentionableUser {
  * `[bot]` goes too, since logins are stored without it.
  */
 export function parseLogins(text: string): string[] {
-  const logins = text.split(/[\s,]+/).map(login => login.replace(/^@/, '').replace(/\[bot\]$/i, '')).filter(Boolean)
+  const logins = text
+    .split(/[\s,]+/)
+    .map(login => login.replace(/^@/, '').replace(/\[bot\]$/i, ''))
+    .filter(Boolean)
   return [...new Set(logins)]
 }
 
@@ -37,7 +40,7 @@ export function rankMentions(
   }
   return users
     .map(u => ({ u, s: score(u) }))
-    .filter((x): x is { u: MentionableUser, s: number } => x.s !== null)
+    .filter((x): x is { u: MentionableUser; s: number } => x.s !== null)
     .sort((a, b) => a.s - b.s || a.u.login.localeCompare(b.u.login))
     .slice(0, limit)
     .map(x => x.u)
@@ -45,7 +48,10 @@ export function rankMentions(
 
 /** Text as a Markdown quote, with a blank line after it for the reply to start on. */
 export function quoteBlock(text: string): string {
-  const lines = text.trim().split(/\r?\n/).map(line => line ? `> ${line}` : '>')
+  const lines = text
+    .trim()
+    .split(/\r?\n/)
+    .map(line => (line ? `> ${line}` : '>'))
   return `${lines.join('\n')}\n\n`
 }
 
@@ -54,7 +60,9 @@ export function quoteBlock(text: string): string {
  * suggestions to the current version of a line, so there's none for an outdated
  * thread.
  */
-export function suggestionBlock(thread: Pick<ThreadRecord, 'kind' | 'diffHunk' | 'lineRange' | 'isOutdated'>): string | null {
+export function suggestionBlock(
+  thread: Pick<ThreadRecord, 'kind' | 'diffHunk' | 'lineRange' | 'isOutdated'>,
+): string | null {
   if (thread.kind !== 'code' || thread.isOutdated || !thread.diffHunk) return null
   const end = thread.lineRange?.end
   if (!end) return null

@@ -19,12 +19,12 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   'update:modelValue': [value: string]
-  'submit': []
-  'submitAlternative': []
+  submit: []
+  submitAlternative: []
   /** Files pasted or dropped, and the part of the document they go in place of. */
-  'files': [files: File[], from: number, to: number]
+  files: [files: File[], from: number, to: number]
   /** How far through the text the writer is, from 0 to 1. */
-  'position': [position: number]
+  position: [position: number]
 }>()
 
 const host = ref<HTMLElement | null>(null)
@@ -50,17 +50,30 @@ function hasFiles(data: DataTransfer | null) {
   return Boolean(data && [...data.items].some(item => item.kind === 'file'))
 }
 
-const filesIn = (data: DataTransfer) => [...data.items].flatMap((item) => {
-  const file = item.kind === 'file' ? item.getAsFile() : null
-  return file ? [file] : []
-})
+const filesIn = (data: DataTransfer) =>
+  [...data.items].flatMap(item => {
+    const file = item.kind === 'file' ? item.getAsFile() : null
+    return file ? [file] : []
+  })
 
 const theme = EditorView.theme({
-  '&': { fontSize: 'var(--content-font-size)', backgroundColor: 'transparent', color: 'var(--ui-text)', height: '100%', maxHeight: 'var(--editor-max-height, 320px)' },
+  '&': {
+    fontSize: 'var(--content-font-size)',
+    backgroundColor: 'transparent',
+    color: 'var(--ui-text)',
+    height: '100%',
+    maxHeight: 'var(--editor-max-height, 320px)',
+  },
   '&.cm-focused': { outline: 'none' },
   // Lines wrap, so sideways scrolling is never needed. Allowing it makes an empty editor
   // start a scrollbar taller, from the wide line CodeMirror briefly adds to measure text.
-  '.cm-scroller': { fontFamily: 'var(--font-mono)', fontFeatureSettings: 'var(--font-mono--font-feature-settings)', lineHeight: '1.5', overflowX: 'hidden', overflowY: 'auto' },
+  '.cm-scroller': {
+    fontFamily: 'var(--font-mono)',
+    fontFeatureSettings: 'var(--font-mono--font-feature-settings)',
+    lineHeight: '1.5',
+    overflowX: 'hidden',
+    overflowY: 'auto',
+  },
   '.cm-content': { caretColor: 'var(--ui-text-highlighted)', minHeight: '72px', padding: '8px 0' },
   '.cm-line': { padding: '0 10px' },
   '.cm-cursor': { borderLeftColor: 'var(--ui-text-highlighted)' },
@@ -141,14 +154,34 @@ onMounted(() => {
         autocompletion({ override: [mentionSource], icons: false, activateOnTyping: true }),
         // Before the default keymap, so Mod-Enter doesn't insert a line.
         keymap.of([
-          { key: 'Mod-Enter', preventDefault: true, run: () => { emit('submit'); return true } },
-          { key: 'Mod-Shift-Enter', preventDefault: true, run: () => { emit('submitAlternative'); return true } },
+          {
+            key: 'Mod-Enter',
+            preventDefault: true,
+            run: () => {
+              emit('submit')
+              return true
+            },
+          },
+          {
+            key: 'Mod-Shift-Enter',
+            preventDefault: true,
+            run: () => {
+              emit('submitAlternative')
+              return true
+            },
+          },
           // Leaves the editor, so the single-key shortcuts work again.
-          { key: 'Escape', run: (target) => { target.contentDOM.blur(); return true } },
+          {
+            key: 'Escape',
+            run: target => {
+              target.contentDOM.blur()
+              return true
+            },
+          },
           ...historyKeymap,
           ...defaultKeymap,
         ]),
-        EditorView.updateListener.of((update) => {
+        EditorView.updateListener.of(update => {
           if (update.docChanged) emit('update:modelValue', update.state.doc.toString())
           if (update.docChanged || update.selectionSet) {
             emit('position', update.state.selection.main.head / Math.max(update.state.doc.length, 1))
@@ -190,19 +223,28 @@ onMounted(() => {
   })
 })
 
-watch(() => props.placeholder, (text) => {
-  view?.dispatch({ effects: placeholderSlot.reconfigure(placeholderExtension(text ?? '')) })
-})
+watch(
+  () => props.placeholder,
+  text => {
+    view?.dispatch({ effects: placeholderSlot.reconfigure(placeholderExtension(text ?? '')) })
+  },
+)
 
-watch(() => props.readOnly, (readOnly) => {
-  view?.dispatch({ effects: readOnlySlot.reconfigure(EditorState.readOnly.of(readOnly)) })
-})
+watch(
+  () => props.readOnly,
+  readOnly => {
+    view?.dispatch({ effects: readOnlySlot.reconfigure(EditorState.readOnly.of(readOnly)) })
+  },
+)
 
 // Outside changes, such as clearing after a send.
-watch(() => props.modelValue, (value) => {
-  if (!view || value === view.state.doc.toString()) return
-  view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: value } })
-})
+watch(
+  () => props.modelValue,
+  value => {
+    if (!view || value === view.state.doc.toString()) return
+    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: value } })
+  },
+)
 
 // CodeMirror caches line heights, and a fixed-height editor doesn't resize to tell it.
 const { contentTextSize } = useWorkspace()

@@ -7,8 +7,11 @@ const comments = computed(() => commands.pendingReview.value?.comments ?? [])
 
 const tooltip = computed(() => {
   const count = comments.value.length
-  if (count) return `${count === 1 ? '1 comment' : `${count} comments`} pending in your review. Submit it in the main thread.`
-  return commands.reviewRequested.value ? 'Your review was requested. Write it in the main thread.' : 'Write a review in the main thread'
+  if (count)
+    return `${count === 1 ? '1 comment' : `${count} comments`} pending in your review. Submit it in the main thread.`
+  return commands.reviewRequested.value
+    ? 'Your review was requested. Write it in the main thread.'
+    : 'Write a review in the main thread'
 })
 
 const fileLabel = (c: PendingReviewComment) => `${c.path.split('/').pop()}${c.line ? `:${c.line}` : ''}`
@@ -36,12 +39,18 @@ const menu = computed(() => [
       onSelect: () => void commands.openPendingComment(comment),
     })),
   ],
-  [{
-    label: 'Discard pending review…',
-    icon: 'i-lucide-trash-2',
-    color: 'error' as const,
-    onSelect: () => { afterClose = () => { confirmOpen.value = true } },
-  }],
+  [
+    {
+      label: 'Discard pending review…',
+      icon: 'i-lucide-trash-2',
+      color: 'error' as const,
+      onSelect: () => {
+        afterClose = () => {
+          confirmOpen.value = true
+        }
+      },
+    },
+  ],
 ])
 
 const discarding = ref(false)

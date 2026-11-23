@@ -3,17 +3,16 @@ import { describeReviewers } from '@core/domain/reviewers'
 import type { SidebarPr } from '@core/views/sidebar'
 import { PROGRESS_LABEL_CLASSES } from '~/progressStyles'
 
-const props = defineProps<{ item: SidebarPr, nested?: boolean }>()
+const props = defineProps<{ item: SidebarPr; nested?: boolean }>()
 const { selection, select, prListDensity } = useWorkspace()
 const { unread } = useActionRuns()
 const hasUnreadRun = computed(() => unread.value.prs.has(props.item.pr.key))
-const selected = computed(() =>
-  selection.value.kind === 'pr' && selection.value.prKey === props.item.pr.key)
+const selected = computed(() => selection.value.kind === 'pr' && selection.value.prKey === props.item.pr.key)
 const compact = computed(() => prListDensity.value === 'compact')
 const tone = computed(() => props.item.progress?.tone ?? null)
 
 // A stack's header names its scopes, so only a PR on its own shows one.
-const scope = computed(() => props.nested ? null : props.item.title.scope)
+const scope = computed(() => (props.nested ? null : props.item.title.scope))
 
 const reviewersTitle = computed(() => describeReviewers(props.item.progress?.people ?? []) || undefined)
 </script>
@@ -36,7 +35,11 @@ const reviewersTitle = computed(() => describeReviewers(props.item.progress?.peo
     <SidebarPrGlyph :tone="tone" :title="reviewersTitle" :class="{ 'mt-0.5': !compact }" />
 
     <template v-if="compact">
-      <span class="flex-1 truncate" :class="{ 'first-letter:uppercase': item.title.type, 'text-muted': item.pr.isDraft }">{{ item.title.description }}</span>
+      <span
+        class="flex-1 truncate"
+        :class="{ 'first-letter:uppercase': item.title.type, 'text-muted': item.pr.isDraft }"
+        >{{ item.title.description }}</span
+      >
       <SidebarPrSignals :item="item" class="text-xs" />
       <UnreadDot v-if="hasUnreadRun" />
       <SidebarCountBadge v-if="item.needsYou" :count="item.needsYou" />
@@ -44,7 +47,11 @@ const reviewersTitle = computed(() => describeReviewers(props.item.progress?.peo
 
     <span v-else class="flex-1 min-w-0 space-y-0.5">
       <span class="flex items-center gap-1.5">
-        <span class="flex-1 truncate" :class="{ 'first-letter:uppercase': item.title.type, 'text-muted': item.pr.isDraft }">{{ item.title.description }}</span>
+        <span
+          class="flex-1 truncate"
+          :class="{ 'first-letter:uppercase': item.title.type, 'text-muted': item.pr.isDraft }"
+          >{{ item.title.description }}</span
+        >
         <UnreadDot v-if="hasUnreadRun" />
         <SidebarCountBadge v-if="item.needsYou" :count="item.needsYou" />
       </span>
@@ -57,7 +64,8 @@ const reviewersTitle = computed(() => describeReviewers(props.item.progress?.peo
             class="min-w-0 truncate"
             :class="PROGRESS_LABEL_CLASSES[item.progress.tone]"
             :title="reviewersTitle"
-          >{{ item.progress.label }}</span>
+            >{{ item.progress.label }}</span
+          >
           <!-- The dot rides with the scope, so it wraps out of sight along with it. -->
           <span v-if="scope">{{ item.progress ? '· ' : '' }}{{ scope }}</span>
         </span>

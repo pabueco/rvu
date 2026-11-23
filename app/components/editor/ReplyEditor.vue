@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import {
-  attachmentMarkdown, attachmentSizeError, classifyAttachment, uploadPlaceholder, withoutUploadPlaceholders, type AttachmentInfo,
+  attachmentMarkdown,
+  attachmentSizeError,
+  classifyAttachment,
+  uploadPlaceholder,
+  withoutUploadPlaceholders,
+  type AttachmentInfo,
 } from '@core/compose/attachments'
 import { suggestionBlock } from '@core/compose/editing'
 import type { ThreadView } from '@core/domain/threadView'
@@ -19,11 +24,19 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{
   'update:modelValue': [value: string]
-  'submit': []
-  'submitAlternative': []
+  submit: []
+  submitAlternative: []
 }>()
 
-const { mentionables, loadMentionables, renderPreview, uploadAttachment, replyPlacement, splitPreview, setSplitPreview } = useWorkspace()
+const {
+  mentionables,
+  loadMentionables,
+  renderPreview,
+  uploadAttachment,
+  replyPlacement,
+  splitPreview,
+  setSplitPreview,
+} = useWorkspace()
 const toast = useToast()
 
 const text = computed({
@@ -33,9 +46,11 @@ const text = computed({
 
 // Only Write and Split are remembered. A thread opened on just the preview would hide
 // the editor from whoever came to reply.
-const savedMode = computed(() => splitPreview.value ? 'split' : 'write')
+const savedMode = computed(() => (splitPreview.value ? 'split' : 'write'))
 const mode = ref<'write' | 'split' | 'preview'>(savedMode.value)
-watch(savedMode, (saved) => { mode.value = saved })
+watch(savedMode, saved => {
+  mode.value = saved
+})
 
 function chooseMode(next: 'write' | 'split') {
   mode.value = next
@@ -56,11 +71,9 @@ const editor = ref<{
 onMounted(() => void loadMentionables(props.view.pr.repo))
 
 const mentions = computed(() => mentionables.value[props.view.pr.repo] ?? [])
-const participants = computed(() => [
-  ...new Set(props.view.messages.flatMap(m => (m.actor ? [m.actor.login] : []))),
-])
+const participants = computed(() => [...new Set(props.view.messages.flatMap(m => (m.actor ? [m.actor.login] : [])))])
 
-const preview = ref<{ source: string, html: string } | null>(null)
+const preview = ref<{ source: string; html: string } | null>(null)
 const previewError = ref<string | null>(null)
 const previewLoading = ref(false)
 
@@ -83,19 +96,21 @@ async function render() {
   try {
     const html = await renderPreview(props.view.pr.repo, source)
     if (request === latestRender) preview.value = { source, html }
-  }
-  catch (e) {
+  } catch (e) {
     if (request === latestRender) previewError.value = e instanceof Error ? e.message : String(e)
-  }
-  finally {
+  } finally {
     if (request === latestRender) previewLoading.value = false
   }
 }
 
-watch(mode, (current) => {
-  clearTimeout(renderTimer)
-  if (current !== 'write') void render()
-}, { immediate: true })
+watch(
+  mode,
+  current => {
+    clearTimeout(renderTimer)
+    if (current !== 'write') void render()
+  },
+  { immediate: true },
+)
 
 watch(text, () => {
   clearTimeout(renderTimer)
@@ -167,8 +182,7 @@ async function upload(file: File, info: AttachmentInfo, placeholder: string) {
     const bytes = new Uint8Array(await file.arrayBuffer())
     const url = await uploadAttachment(repo, { name: info.name, contentType: info.contentType, bytes })
     finishUpload(placeholder, attachmentMarkdown(info.kind, info.name, url))
-  }
-  catch (e) {
+  } catch (e) {
     finishUpload(placeholder, '')
     const message = e instanceof Error ? e.message : String(e)
     // The website lets anyone who can comment upload, so the handoff still works.
@@ -205,8 +219,7 @@ async function continueOnGitHub() {
     // Starting a browser can take a while, and there's nothing left to do here.
     handoffOpen.value = false
     await openExternal(props.view.thread.url)
-  }
-  catch (e) {
+  } catch (e) {
     handoffOpen.value = true
     handoffError.value = e instanceof Error ? e.message : String(e)
   }
@@ -224,7 +237,12 @@ defineExpose({
     <!-- With something to choose on the left, such as comment or review, the modes move right. -->
     <div class="flex flex-wrap items-center gap-1">
       <slot name="intent" />
-      <div class="flex items-center gap-0.5" :class="{ 'ms-auto': $slots.intent }" role="tablist" aria-label="Editor mode">
+      <div
+        class="flex items-center gap-0.5"
+        :class="{ 'ms-auto': $slots.intent }"
+        role="tablist"
+        aria-label="Editor mode"
+      >
         <AppTooltip text="Write">
           <UButton
             icon="i-lucide-pencil"
@@ -311,15 +329,11 @@ defineExpose({
           @load.capture="followWriter"
         >
           <!-- Split keeps the last render up, so the text doesn't flicker on each pause. -->
-          <p v-if="previewLoading && (mode === 'preview' || !preview?.html)" class="text-xs text-muted">
-            Rendering…
-          </p>
+          <p v-if="previewLoading && (mode === 'preview' || !preview?.html)" class="text-xs text-muted">Rendering…</p>
           <p v-else-if="previewError" class="text-xs text-error" role="alert">
             {{ previewError }}
           </p>
-          <p v-else-if="!preview?.html" class="text-xs text-muted">
-            Nothing to preview.
-          </p>
+          <p v-else-if="!preview?.html" class="text-xs text-muted">Nothing to preview.</p>
           <MarkdownBody v-else :html="preview.html" />
         </div>
       </div>

@@ -2,13 +2,31 @@
 import { capitalize } from 'vue'
 import { actionsForRepo } from '@core/actions/action'
 import { prState } from '@core/domain/prStatus'
-import { commandBarPrs, githubFallback, searchCommandBar, type CommandBarPerson, type CommandBarPr } from '@core/views/commandBar'
+import {
+  commandBarPrs,
+  githubFallback,
+  searchCommandBar,
+  type CommandBarPerson,
+  type CommandBarPr,
+} from '@core/views/commandBar'
 import { openExternal } from '~/platform/tauri'
 import { PR_STATE_BADGES } from '~/prStateBadges'
 import { APP_COMMANDS, PR_COMMANDS, SHORTCUTS, type ShortcutId } from '~/shortcuts'
 
 const { commandBarOpen: open } = useAppDialogs()
-const { snapshots, viewer, repos, currentPr, select, titleParser, checkouts, selection, selectedThread, filterableFolder, currentStack } = useWorkspace()
+const {
+  snapshots,
+  viewer,
+  repos,
+  currentPr,
+  select,
+  titleParser,
+  checkouts,
+  selection,
+  selectedThread,
+  filterableFolder,
+  currentStack,
+} = useWorkspace()
 const { actions: prActions, start } = useActionRuns()
 const checkoutRepo = ref<string | null>(null)
 const actions = useShortcutActions()
@@ -18,7 +36,7 @@ const { canSelect } = usePrSelection()
 const term = ref('')
 
 // Only the palette reads these, so nothing is worked out while it's closed.
-const entries = computed(() => viewer.value ? commandBarPrs(snapshots.value.values(), viewer.value) : [])
+const entries = computed(() => (viewer.value ? commandBarPrs(snapshots.value.values(), viewer.value) : []))
 const results = computed(() => searchCommandBar(entries.value, term.value))
 
 /** Closes first, so what the item opens isn't behind this. */
@@ -90,7 +108,16 @@ const runItems = computed(() => {
   const forRepo = actionsForRepo(prActions.value, pr.repo)
   if (!forRepo.length) return []
   if (!checkouts.value[pr.repo]) {
-    return [{ label: `Set a checkout for ${pr.repo} to run actions`, icon: 'i-lucide-folder-git-2', onSelect: () => run(() => { checkoutRepo.value = pr.repo }) }]
+    return [
+      {
+        label: `Set a checkout for ${pr.repo} to run actions`,
+        icon: 'i-lucide-folder-git-2',
+        onSelect: () =>
+          run(() => {
+            checkoutRepo.value = pr.repo
+          }),
+      },
+    ]
   }
   return forRepo.map(action => ({
     label: `Run: ${action.name}`,
@@ -142,10 +169,5 @@ const groups = computed(() => [
       </UCommandPalette>
     </template>
   </UModal>
-  <SidebarCheckoutDialog
-    v-if="checkoutRepo"
-    :open="true"
-    :repo="checkoutRepo"
-    @update:open="checkoutRepo = null"
-  />
+  <SidebarCheckoutDialog v-if="checkoutRepo" :open="true" :repo="checkoutRepo" @update:open="checkoutRepo = null" />
 </template>

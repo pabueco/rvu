@@ -15,11 +15,11 @@ const view = computed(() => threads.value.find(t => t.thread.key === props.draft
 const selected = computed(() => selectedThreadKey.value === props.draft.threadKey)
 
 const root = ref<HTMLElement>()
-watch(selected, (isSelected) => {
+watch(selected, isSelected => {
   if (isSelected) root.value?.scrollIntoView({ block: 'nearest' })
 })
 const pr = computed(() => snapshots.value.get(props.draft.prKey)?.pr ?? null)
-const parsedTitle = computed(() => pr.value ? titleParser.value(pr.value.title) : null)
+const parsedTitle = computed(() => (pr.value ? titleParser.value(pr.value.title) : null))
 
 const where = computed(() => draftLocation(view.value?.thread))
 
@@ -33,12 +33,21 @@ const STATES = {
 }
 const state = computed(() => STATES[props.draft.status])
 // Everything here is a draft, so saying so on a held one adds nothing.
-const stateLabel = computed(() => props.draft.status === 'held' ? null : state.value.label)
+const stateLabel = computed(() => (props.draft.status === 'held' ? null : state.value.label))
 </script>
 
 <template>
-  <div ref="root" class="rounded-md px-2.5 py-2 space-y-1" :class="selected ? 'list-item-selected' : 'hover:bg-elevated'">
-    <button type="button" class="block w-full text-left" :aria-current="selected ? 'true' : undefined" @click="view && openThread(view)">
+  <div
+    ref="root"
+    class="rounded-md px-2.5 py-2 space-y-1"
+    :class="selected ? 'list-item-selected' : 'hover:bg-elevated'"
+  >
+    <button
+      type="button"
+      class="block w-full text-left"
+      :aria-current="selected ? 'true' : undefined"
+      @click="view && openThread(view)"
+    >
       <template v-if="withTitle">
         <ThreadsPrTitleRow
           v-if="pr"
@@ -56,7 +65,9 @@ const stateLabel = computed(() => props.draft.status === 'held' ? null : state.v
           <span class="truncate">{{ draft.prKey }}</span>
         </span>
         <span class="mt-1 block truncate pl-5 text-xs text-muted">
-          <template v-if="stateLabel"><span :class="{ 'text-error': draft.status === 'failed' }">{{ stateLabel }}</span> · </template>{{ where }}: <span class="text-dimmed">{{ preview }}</span>
+          <template v-if="stateLabel"
+            ><span :class="{ 'text-error': draft.status === 'failed' }">{{ stateLabel }}</span> · </template
+          >{{ where }}: <span class="text-dimmed">{{ preview }}</span>
         </span>
       </template>
 
@@ -64,7 +75,9 @@ const stateLabel = computed(() => props.draft.status === 'held' ? null : state.v
         <span class="flex items-center gap-1.5 text-xs">
           <UIcon :name="state.icon" class="size-3.5 shrink-0" :class="state.color" :aria-label="state.label" />
           <span class="truncate font-medium text-default">
-            <template v-if="stateLabel"><span :class="{ 'text-error': draft.status === 'failed' }">{{ stateLabel }}</span> · </template>{{ where }}
+            <template v-if="stateLabel"
+              ><span :class="{ 'text-error': draft.status === 'failed' }">{{ stateLabel }}</span> · </template
+            >{{ where }}
           </span>
         </span>
         <span class="mt-0.5 block truncate pl-5 text-sm text-muted">{{ preview }}</span>

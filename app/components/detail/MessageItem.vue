@@ -7,7 +7,7 @@ import type { ThreadView } from '@core/domain/threadView'
 import type { ConvEvent, ReactorLists } from '@core/domain/types'
 
 /** `clamped` cuts a long text short until asked for the rest, as the description is in the main thread. */
-const props = defineProps<{ event: ConvEvent, view: ThreadView, counted: boolean, now: number, clamped?: boolean }>()
+const props = defineProps<{ event: ConvEvent; view: ThreadView; counted: boolean; now: number; clamped?: boolean }>()
 const { react, edit, reactorsOf } = useMessageActions()
 const { openedAt, currentLinkComments } = useWorkspace()
 
@@ -18,14 +18,25 @@ const linkGroup = computed(() => currentLinkComments.value.get(props.event.id))
 // of the conversation. A pending reply doesn't count yet either, but it's the viewer's own words.
 const startsFolded = computed(() => !props.counted && !props.event.pending)
 const open = ref(!startsFolded.value)
-watch(startsFolded, (folded) => { open.value = !folded })
+watch(startsFolded, folded => {
+  open.value = !folded
+})
 // Unless it's what was asked for, such as the comment behind a PR link.
-watch(openedAt, ({ messageId }) => { if (messageId === props.event.id) open.value = true }, { immediate: true })
+watch(
+  openedAt,
+  ({ messageId }) => {
+    if (messageId === props.event.id) open.value = true
+  },
+  { immediate: true },
+)
 
 const author = computed(() => props.event.actor?.login ?? 'ghost')
 const isBot = computed(() => props.event.actor?.kind === 'bot')
-const preview = computed(() => previewOf(props.event.body)
-  || (props.event.inlineCommentCount ? inlineCommentsLabel(props.event.inlineCommentCount) : ''))
+const preview = computed(
+  () =>
+    previewOf(props.event.body) ||
+    (props.event.inlineCommentCount ? inlineCommentsLabel(props.event.inlineCommentCount) : ''),
+)
 
 const clampBox = ref<HTMLElement | null>(null)
 const showsAll = ref(false)
@@ -35,19 +46,25 @@ const clampSize = new ResizeObserver(() => {
   const box = clampBox.value
   overflows.value = Boolean(box && box.scrollHeight > box.clientHeight + 1)
 })
-watch(clampBox, (box) => {
-  clampSize.disconnect()
-  if (box && props.clamped) [box, ...box.children].forEach(el => clampSize.observe(el))
-}, { flush: 'post' })
+watch(
+  clampBox,
+  box => {
+    clampSize.disconnect()
+    if (box && props.clamped) [box, ...box.children].forEach(el => clampSize.observe(el))
+  },
+  { flush: 'post' },
+)
 onUnmounted(() => clampSize.disconnect())
 const clamps = computed(() => props.clamped && !showsAll.value)
 
 const absolute = computed(() => new Date(props.event.at).toLocaleString())
 
-const chips = computed(() => (props.event.reactions ?? []).map(reaction => ({
-  ...reaction,
-  ...REACTIONS.find(r => r.content === reaction.content)!,
-})))
+const chips = computed(() =>
+  (props.event.reactions ?? []).map(reaction => ({
+    ...reaction,
+    ...REACTIONS.find(r => r.content === reaction.content)!,
+  })),
+)
 
 const reactors = shallowRef<ReactorLists | null>(null)
 const reactorsFailed = ref(false)
@@ -63,11 +80,14 @@ async function loadReactors() {
 }
 
 // Only once someone has looked. A pill being hovered would otherwise show the old names.
-watch(() => props.event.reactions, () => {
-  if (reactors.value) void loadReactors()
-})
+watch(
+  () => props.event.reactions,
+  () => {
+    if (reactors.value) void loadReactors()
+  },
+)
 
-function reactorsText(chip: typeof chips.value[number]) {
+function reactorsText(chip: (typeof chips.value)[number]) {
   if (!reactors.value) return reactorsFailed.value ? chip.label : 'Loading…'
   return reactorsLabel(reactors.value[chip.content] ?? [], chip.count) ?? chip.label
 }
@@ -129,7 +149,11 @@ async function saveEdit() {
         <header class="flex h-6 items-center gap-1.5 text-sm whitespace-nowrap">
           <span class="min-w-0 truncate font-semibold text-highlighted select-text">{{ author }}</span>
           <span v-if="isBot" class="shrink-0 rounded bg-elevated px-1 text-xs text-muted">bot</span>
-          <span v-if="linkGroup" class="flex min-w-0 items-center gap-1 text-muted" :title="`Shown as ${linkGroup} above the threads`">
+          <span
+            v-if="linkGroup"
+            class="flex min-w-0 items-center gap-1 text-muted"
+            :title="`Shown as ${linkGroup} above the threads`"
+          >
             <UIcon name="i-lucide-link" class="size-3" />{{ linkGroup }}
           </span>
           <span v-if="event.kind === 'description'" class="min-w-0 truncate text-muted">opened this PR</span>
@@ -167,9 +191,22 @@ async function saveEdit() {
             {{ UPLOAD_PENDING_MESSAGE }}
           </p>
           <div class="flex justify-end gap-2">
-            <UButton label="Cancel" size="sm" variant="ghost" color="neutral" :disabled="saving" @click="editing = false" />
+            <UButton
+              label="Cancel"
+              size="sm"
+              variant="ghost"
+              color="neutral"
+              :disabled="saving"
+              @click="editing = false"
+            />
             <AppTooltip shortcut="send" text="Save">
-              <UButton label="Save" size="sm" :loading="saving" :disabled="!editText.trim() || uploading" @click="saveEdit" />
+              <UButton
+                label="Save"
+                size="sm"
+                :loading="saving"
+                :disabled="!editText.trim() || uploading"
+                @click="saveEdit"
+              />
             </AppTooltip>
           </div>
         </div>
@@ -180,12 +217,16 @@ async function saveEdit() {
               v-if="clamps && overflows"
               class="absolute inset-x-0 bottom-0 bg-linear-to-b from-transparent to-(--ui-bg) to-60% pt-8"
             >
-              <UButton label="Show full description" variant="link" color="neutral" class="px-0" @click="showsAll = true" />
+              <UButton
+                label="Show full description"
+                variant="link"
+                color="neutral"
+                class="px-0"
+                @click="showsAll = true"
+              />
             </div>
           </div>
-          <p v-else-if="event.reviewState && !event.inlineCommentCount" class="text-sm text-muted">
-            No comment.
-          </p>
+          <p v-else-if="event.reviewState && !event.inlineCommentCount" class="text-sm text-muted">No comment.</p>
           <p v-if="event.inlineCommentCount" class="mt-1 text-xs text-muted">
             {{ inlineCommentsLabel(event.inlineCommentCount) }}
           </p>
@@ -196,7 +237,11 @@ async function saveEdit() {
                 <button
                   type="button"
                   class="inline-flex h-6 items-center gap-1 rounded-full border px-2 text-xs tabular-nums transition-colors enabled:hover:bg-elevated disabled:pointer-events-none"
-                  :class="chip.viewerReacted ? 'border-primary/60 bg-primary/10 text-highlighted' : 'border-default text-muted'"
+                  :class="
+                    chip.viewerReacted
+                      ? 'border-primary/60 bg-primary/10 text-highlighted'
+                      : 'border-default text-muted'
+                  "
                   :aria-label="`${chip.label}: ${chip.count}`"
                   :aria-pressed="chip.viewerReacted"
                   :disabled="!event.remote?.can.react"

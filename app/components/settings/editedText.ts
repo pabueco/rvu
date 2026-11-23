@@ -10,7 +10,9 @@ export function useEditedText(
 ) {
   const text = ref(current())
   // Changed elsewhere, such as by a switch for part of the same value.
-  watch(current, (value) => { text.value = value })
+  watch(current, value => {
+    text.value = value
+  })
 
   function commit() {
     if (text.value === current() || !isValid(text.value)) return

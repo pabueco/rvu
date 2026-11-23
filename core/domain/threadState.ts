@@ -125,7 +125,9 @@ export function threadMessages(s: PullSnapshot, thread: ThreadRecord, policy?: S
  */
 function approvedSince(s: PullSnapshot, review: ConvEvent): boolean {
   const verdict = s.events
-    .filter(e => e.kind === 'review' && e.reviewState !== 'COMMENTED' && sameLogin(e.actor?.login, review.actor?.login ?? ''))
+    .filter(
+      e => e.kind === 'review' && e.reviewState !== 'COMMENTED' && sameLogin(e.actor?.login, review.actor?.login ?? ''),
+    )
     .sort((a, b) => a.at.localeCompare(b.at))
     .at(-1)
   return verdict?.reviewState === 'APPROVED' && verdict.at > review.at
@@ -146,8 +148,8 @@ export function latestPushTime(s: Pick<PullSnapshot, 'events'>): string | null {
 export function deriveState(s: PullSnapshot, thread: ThreadRecord, ctx: StateContext): DerivedState {
   const { viewer, override, sentReplyAt, policy } = ctx
   const isViewer = (e: ConvEvent) => sameLogin(e.actor?.login, viewer.login)
-  const reviewRequest = thread.kind === 'main' ? ctx.reviewRequest ?? null : null
-  const mergeTurn = thread.kind === 'main' ? ctx.mergeTurn ?? null : null
+  const reviewRequest = thread.kind === 'main' ? (ctx.reviewRequest ?? null) : null
+  const mergeTurn = thread.kind === 'main' ? (ctx.mergeTurn ?? null) : null
 
   const messages = threadMessages(s, thread, policy)
   // A PR description isn't the author taking a turn in the conversation.
@@ -155,7 +157,10 @@ export function deriveState(s: PullSnapshot, thread: ThreadRecord, ctx: StateCon
   const latest = spoken.at(-1) ?? null
   const latestAt = latest?.at ?? null
   // Being asked to review again is news too, so it brings back a thread marked done. So is a newer approval.
-  const activityAt = latestOf([reviewRequest, mergeTurn].flatMap(news => news ? [news.at] : []), latestAt)
+  const activityAt = latestOf(
+    [reviewRequest, mergeTurn].flatMap(news => (news ? [news.at] : [])),
+    latestAt,
+  )
 
   // Done only speaks for this machine, so it gives way to GitHub actually resolving.
   const yieldsToGitHub = override?.state === 'done' && thread.isResolved
@@ -200,7 +205,11 @@ export function deriveState(s: PullSnapshot, thread: ThreadRecord, ctx: StateCon
       // GitHub has no replies to a review, so what follows the viewer's own review is
       // their next review, or the author asking for one.
       if (s.events.some(e => e.kind === 'review' && isViewer(e) && e.at > latest.at)) {
-        return { state: 'quiet', reason: 'You reviewed again after this, which takes over from it.', awaitingSince: null }
+        return {
+          state: 'quiet',
+          reason: 'You reviewed again after this, which takes over from it.',
+          awaitingSince: null,
+        }
       }
       const viewerKey = viewer.login.toLowerCase()
       const askedAgainAt = s.reviewRequestedAt?.[viewerKey]
@@ -226,22 +235,26 @@ export function deriveState(s: PullSnapshot, thread: ThreadRecord, ctx: StateCon
   // the author asking the reviewer to look again.
   const mainKey = `${s.pr.key}:main`
   const mainThread = s.threads.find(t => t.key === mainKey)
-  const answersElsewhere = thread.kind === 'code'
-    ? []
-    : s.events
-        .filter((e) => {
-          if (!isViewer(e)) return false
-          if (e.kind === 'review') return true
-          return thread.kind === 'review_summary'
-            && e.threadKey === mainKey
-            && e.kind === 'comment'
-            && isMessage(e, mainThread ?? thread, policy)
-        })
-        .map(e => e.at)
+  const answersElsewhere =
+    thread.kind === 'code'
+      ? []
+      : s.events
+          .filter(e => {
+            if (!isViewer(e)) return false
+            if (e.kind === 'review') return true
+            return (
+              thread.kind === 'review_summary' &&
+              e.threadKey === mainKey &&
+              e.kind === 'comment' &&
+              isMessage(e, mainThread ?? thread, policy)
+            )
+          })
+          .map(e => e.at)
   const reviewer = thread.kind === 'review_summary' ? latest?.actor?.login.toLowerCase() : undefined
-  const askedReviewerAgainAt = reviewer && sameLogin(s.reviewRequestedBy?.[reviewer], viewer.login)
-    ? s.reviewRequestedAt?.[reviewer] ?? null
-    : null
+  const askedReviewerAgainAt =
+    reviewer && sameLogin(s.reviewRequestedBy?.[reviewer], viewer.login)
+      ? (s.reviewRequestedAt?.[reviewer] ?? null)
+      : null
   if (askedReviewerAgainAt) answersElsewhere.push(askedReviewerAgainAt)
   const lastMineAt = latestOf([...spoken.filter(isViewer).map(m => m.at), ...answersElsewhere], sentReplyAt ?? null)
   const others = spoken.filter(m => !isViewer(m))
@@ -295,7 +308,9 @@ export function deriveState(s: PullSnapshot, thread: ThreadRecord, ctx: StateCon
       state: 'needs_you',
       reason: outsider
         ? `${who} wrote after your review.`
-        : lastMineAt === null ? `${who} wrote ${why}.` : `${who} wrote after your last message.`,
+        : lastMineAt === null
+          ? `${who} wrote ${why}.`
+          : `${who} wrote after your last message.`,
       awaitingSince: firstUnanswered.at,
     }
   }
@@ -319,9 +334,12 @@ export function deriveState(s: PullSnapshot, thread: ThreadRecord, ctx: StateCon
   if (lastMineAt !== null && (spoken.length > 0 || sentReplyAt)) {
     return {
       state: 'waiting',
-      reason: latest && isViewer(latest)
-        ? 'You wrote last.'
-        : lastMineAt === askedReviewerAgainAt ? 'You asked for their review again.' : 'You replied after this.',
+      reason:
+        latest && isViewer(latest)
+          ? 'You wrote last.'
+          : lastMineAt === askedReviewerAgainAt
+            ? 'You asked for their review again.'
+            : 'You replied after this.',
       awaitingSince: null,
     }
   }

@@ -19,18 +19,14 @@ export function parseDiffHunk(hunk: string | null | undefined): DiffLine[] {
       oldLine = Number(header[1])
       newLine = Number(header[2])
       lines.push({ type: 'hunk', text: raw, oldLine: null, newLine: null })
-    }
-    else if (raw.startsWith('+')) {
+    } else if (raw.startsWith('+')) {
       lines.push({ type: 'add', text: raw.slice(1), oldLine: null, newLine: newLine++ })
-    }
-    else if (raw.startsWith('-')) {
+    } else if (raw.startsWith('-')) {
       lines.push({ type: 'del', text: raw.slice(1), oldLine: oldLine++, newLine: null })
-    }
-    else if (raw.startsWith('\\')) {
+    } else if (raw.startsWith('\\')) {
       // "\ No newline at end of file" isn't a line of the file.
       continue
-    }
-    else {
+    } else {
       lines.push({ type: 'context', text: raw.slice(1), oldLine: oldLine++, newLine: newLine++ })
     }
   }

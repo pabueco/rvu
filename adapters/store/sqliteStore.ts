@@ -13,11 +13,21 @@ const text = (v: SqlValue | undefined) => (v === null || v === undefined ? null 
 function runEnd(row: Record<string, SqlValue>): RunEnd | null {
   const at = String(row.ended_at)
   switch (row.end_status) {
-    case 'succeeded': return { status: 'succeeded', at }
-    case 'cancelled': return { status: 'cancelled', at }
-    case 'interrupted': return { status: 'interrupted', at }
-    case 'failed': return { status: 'failed', at, exitCode: row.exit_code === null ? null : Number(row.exit_code), error: text(row.error) }
-    default: return null
+    case 'succeeded':
+      return { status: 'succeeded', at }
+    case 'cancelled':
+      return { status: 'cancelled', at }
+    case 'interrupted':
+      return { status: 'interrupted', at }
+    case 'failed':
+      return {
+        status: 'failed',
+        at,
+        exitCode: row.exit_code === null ? null : Number(row.exit_code),
+        error: text(row.error),
+      }
+    default:
+      return null
   }
 }
 
@@ -33,10 +43,12 @@ export class SqliteStore implements Store {
   }
 
   async addRepo(repo: string) {
-    await this.db.batch([{
-      sql: 'INSERT INTO repo (key, added_at) VALUES (?, ?) ON CONFLICT (key) DO NOTHING',
-      params: [repo, this.now()],
-    }])
+    await this.db.batch([
+      {
+        sql: 'INSERT INTO repo (key, added_at) VALUES (?, ?) ON CONFLICT (key) DO NOTHING',
+        params: [repo, this.now()],
+      },
+    ])
   }
 
   async removeRepo(repo: string) {
@@ -56,16 +68,18 @@ export class SqliteStore implements Store {
 
   async putSnapshots(snapshots: PullSnapshot[]) {
     if (!snapshots.length) return
-    await this.db.batch(snapshots.map(s => ({
-      sql: `INSERT INTO pr_snapshot (pr_key, repo, number, updated_at, head_oid, status, doc)
+    await this.db.batch(
+      snapshots.map(s => ({
+        sql: `INSERT INTO pr_snapshot (pr_key, repo, number, updated_at, head_oid, status, doc)
             VALUES (?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT (pr_key) DO UPDATE SET
               updated_at = excluded.updated_at,
               head_oid = excluded.head_oid,
               status = excluded.status,
               doc = excluded.doc`,
-      params: [s.pr.key, s.pr.repo, s.pr.number, s.pr.updatedAt, s.pr.headOid, s.pr.status, JSON.stringify(s)],
-    })))
+        params: [s.pr.key, s.pr.repo, s.pr.number, s.pr.updatedAt, s.pr.headOid, s.pr.status, JSON.stringify(s)],
+      })),
+    )
   }
 
   /**
@@ -90,13 +104,15 @@ export class SqliteStore implements Store {
 
   /** Null forgets the path's mark. */
   async setFileSeen(prKey: string, path: string, contentKey: string | null) {
-    await this.db.batch([contentKey
-      ? {
-          sql: `INSERT INTO file_seen (pr_key, path, content_key, seen_at) VALUES (?, ?, ?, ?)
+    await this.db.batch([
+      contentKey
+        ? {
+            sql: `INSERT INTO file_seen (pr_key, path, content_key, seen_at) VALUES (?, ?, ?, ?)
                 ON CONFLICT (pr_key, path) DO UPDATE SET content_key = excluded.content_key, seen_at = excluded.seen_at`,
-          params: [prKey, path, contentKey, this.now()],
-        }
-      : { sql: 'DELETE FROM file_seen WHERE pr_key = ? AND path = ?', params: [prKey, path] }])
+            params: [prKey, path, contentKey, this.now()],
+          }
+        : { sql: 'DELETE FROM file_seen WHERE pr_key = ? AND path = ?', params: [prKey, path] },
+    ])
   }
 
   async getSyncMeta(repo: string): Promise<SyncMeta> {
@@ -106,11 +122,13 @@ export class SqliteStore implements Store {
   }
 
   async setSyncMeta(repo: string, meta: SyncMeta) {
-    await this.db.batch([{
-      sql: `INSERT INTO sync_meta (repo, etag, last_full_at) VALUES (?, ?, ?)
+    await this.db.batch([
+      {
+        sql: `INSERT INTO sync_meta (repo, etag, last_full_at) VALUES (?, ?, ?)
             ON CONFLICT (repo) DO UPDATE SET etag = excluded.etag, last_full_at = excluded.last_full_at`,
-      params: [repo, meta.etag, meta.lastFullAt],
-    }])
+        params: [repo, meta.etag, meta.lastFullAt],
+      },
+    ])
   }
 
   async loadLocalState(): Promise<LocalState> {
@@ -123,38 +141,43 @@ export class SqliteStore implements Store {
     return {
       repoAddedAt: Object.fromEntries(repos.map(r => [String(r.key), new Date(Number(r.added_at)).toISOString()])),
       readThrough: Object.fromEntries(markers.map(r => [String(r.thread_key), String(r.read_through)])),
-      overrides: Object.fromEntries(overrides.map(r => [
-        String(r.thread_key),
-        { state: String(r.state) as ThreadState, at: String(r.at) },
-      ])),
+      overrides: Object.fromEntries(
+        overrides.map(r => [String(r.thread_key), { state: String(r.state) as ThreadState, at: String(r.at) }]),
+      ),
       sentReplies: Object.fromEntries(links.map(r => [String(r.thread_key), String(r.at)])),
     }
   }
 
   async markRead(threadKey: string, readThrough: string) {
-    await this.db.batch([{
-      sql: `INSERT INTO read_marker (thread_key, read_through) VALUES (?, ?)
+    await this.db.batch([
+      {
+        sql: `INSERT INTO read_marker (thread_key, read_through) VALUES (?, ?)
             ON CONFLICT (thread_key) DO UPDATE SET read_through = excluded.read_through`,
-      params: [threadKey, readThrough],
-    }])
+        params: [threadKey, readThrough],
+      },
+    ])
   }
 
   async setOverride(threadKey: string, override: StateOverride | null) {
-    await this.db.batch([override
-      ? {
-          sql: `INSERT INTO state_override (thread_key, state, at) VALUES (?, ?, ?)
+    await this.db.batch([
+      override
+        ? {
+            sql: `INSERT INTO state_override (thread_key, state, at) VALUES (?, ?, ?)
                 ON CONFLICT (thread_key) DO UPDATE SET state = excluded.state, at = excluded.at`,
-          params: [threadKey, override.state, override.at],
-        }
-      : { sql: 'DELETE FROM state_override WHERE thread_key = ?', params: [threadKey] }])
+            params: [threadKey, override.state, override.at],
+          }
+        : { sql: 'DELETE FROM state_override WHERE thread_key = ?', params: [threadKey] },
+    ])
   }
 
   async addSentLink(threadKey: string, at: string) {
-    await this.db.batch([{
-      sql: `INSERT INTO sent_link (thread_key, at) VALUES (?, ?)
+    await this.db.batch([
+      {
+        sql: `INSERT INTO sent_link (thread_key, at) VALUES (?, ?)
             ON CONFLICT (thread_key) DO UPDATE SET at = excluded.at`,
-      params: [threadKey, at],
-    }])
+        params: [threadKey, at],
+      },
+    ])
   }
 
   async listDrafts(): Promise<Draft[]> {
@@ -168,7 +191,7 @@ export class SqliteStore implements Store {
       review: text(r.review) as ReviewVerdict | null,
       status: String(r.status) as DraftStatus,
       queuedAtHead: text(r.queued_at_head),
-      queuedAtStats: r.queued_at_stats ? JSON.parse(String(r.queued_at_stats)) as PrStats : null,
+      queuedAtStats: r.queued_at_stats ? (JSON.parse(String(r.queued_at_stats)) as PrStats) : null,
       sendingAt: text(r.sending_at),
       postedAt: text(r.posted_at),
       error: text(r.error),
@@ -178,17 +201,30 @@ export class SqliteStore implements Store {
   }
 
   async saveDraft(d: Draft) {
-    await this.db.batch([{
-      sql: `INSERT OR REPLACE INTO draft (
+    await this.db.batch([
+      {
+        sql: `INSERT OR REPLACE INTO draft (
               thread_key, pr_key, body, mode, resolve_on_send, review, status, queued_at_head,
               queued_at_stats, sending_at, posted_at, error, created_at, updated_at
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      params: [
-        d.threadKey, d.prKey, d.body, d.mode, d.resolveOnSend ? 1 : 0, d.review, d.status, d.queuedAtHead,
-        d.queuedAtStats ? JSON.stringify(d.queuedAtStats) : null, d.sendingAt, d.postedAt, d.error,
-        d.createdAt, d.updatedAt,
-      ],
-    }])
+        params: [
+          d.threadKey,
+          d.prKey,
+          d.body,
+          d.mode,
+          d.resolveOnSend ? 1 : 0,
+          d.review,
+          d.status,
+          d.queuedAtHead,
+          d.queuedAtStats ? JSON.stringify(d.queuedAtStats) : null,
+          d.sendingAt,
+          d.postedAt,
+          d.error,
+          d.createdAt,
+          d.updatedAt,
+        ],
+      },
+    ])
   }
 
   async deleteDraft(threadKey: string) {
@@ -228,19 +264,30 @@ export class SqliteStore implements Store {
 
   async saveRuns(runs: ActionRun[]) {
     if (!runs.length) return
-    await this.db.batch(runs.map(r => ({
-      sql: `INSERT OR REPLACE INTO action_run (
+    await this.db.batch(
+      runs.map(r => ({
+        sql: `INSERT OR REPLACE INTO action_run (
               id, action_id, action_name, command, mode, pr_key, pr_title, started_at,
               end_status, ended_at, exit_code, error, read_at, dismissed
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      params: [
-        r.id, r.actionId, r.actionName, r.command, r.mode, r.prKey, r.prTitle, r.startedAt,
-        r.end?.status ?? null, r.end?.at ?? null,
-        r.end?.status === 'failed' ? r.end.exitCode : null,
-        r.end?.status === 'failed' ? r.end.error : null,
-        r.readAt, r.dismissed ? 1 : 0,
-      ],
-    })))
+        params: [
+          r.id,
+          r.actionId,
+          r.actionName,
+          r.command,
+          r.mode,
+          r.prKey,
+          r.prTitle,
+          r.startedAt,
+          r.end?.status ?? null,
+          r.end?.at ?? null,
+          r.end?.status === 'failed' ? r.end.exitCode : null,
+          r.end?.status === 'failed' ? r.end.error : null,
+          r.readAt,
+          r.dismissed ? 1 : 0,
+        ],
+      })),
+    )
   }
 
   async deleteRuns(ids: string[]) {
@@ -250,14 +297,16 @@ export class SqliteStore implements Store {
 
   async getSetting<T>(key: string): Promise<T | null> {
     const [row] = await this.db.select('SELECT value FROM setting WHERE key = ?', [key])
-    return row ? JSON.parse(String(row.value)) as T : null
+    return row ? (JSON.parse(String(row.value)) as T) : null
   }
 
   async setSetting(key: string, value: unknown) {
-    await this.db.batch([{
-      sql: `INSERT INTO setting (key, value) VALUES (?, ?)
+    await this.db.batch([
+      {
+        sql: `INSERT INTO setting (key, value) VALUES (?, ?)
             ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
-      params: [key, JSON.stringify(value)],
-    }])
+        params: [key, JSON.stringify(value)],
+      },
+    ])
   }
 }

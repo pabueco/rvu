@@ -30,19 +30,18 @@ export const folderName = (path: string) => path.replace(/\/+$/, '').split('/').
  * commit, on whichever branch `gh pr checkout` made for it.
  */
 const holds = (worktree: Worktree, pr: PrPlace) =>
-  worktree.branch === null || pr.isCrossRepository
-    ? worktree.head === pr.headOid
-    : worktree.branch === pr.headRef
+  worktree.branch === null || pr.isCrossRepository ? worktree.head === pr.headOid : worktree.branch === pr.headRef
 
 /** Where the PR is checked out: on its branch, or else detached at its head, as `gh pr checkout --detach` leaves it. */
 export function worktreeOf<T extends Worktree>(worktrees: T[], pr: PrPlace): T | null {
-  return worktrees.find(w => w.branch !== null && holds(w, pr))
-    ?? worktrees.find(w => holds(w, pr))
-    ?? null
+  return worktrees.find(w => w.branch !== null && holds(w, pr)) ?? worktrees.find(w => holds(w, pr)) ?? null
 }
 
 /** The PR checked out in the worktree: an open one first, then the newest. */
-export function prOf<T extends PrPlace & Pick<PullRequest, 'status' | 'updatedAt'>>(worktree: Worktree, prs: T[]): T | null {
+export function prOf<T extends PrPlace & Pick<PullRequest, 'status' | 'updatedAt'>>(
+  worktree: Worktree,
+  prs: T[],
+): T | null {
   const held = prs.filter(pr => holds(worktree, pr))
   const rank = (pr: T) => (pr.status === 'open' ? 1 : 0)
   return held.sort((a, b) => rank(b) - rank(a) || b.updatedAt.localeCompare(a.updatedAt))[0] ?? null

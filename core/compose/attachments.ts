@@ -13,7 +13,7 @@ export interface AttachmentInfo {
   name: string
 }
 
-const TYPES: { ext: string, contentType: string, kind: AttachmentKind }[] = [
+const TYPES: { ext: string; contentType: string; kind: AttachmentKind }[] = [
   { ext: 'png', contentType: 'image/png', kind: 'image' },
   { ext: 'jpg', contentType: 'image/jpeg', kind: 'image' },
   { ext: 'jpeg', contentType: 'image/jpeg', kind: 'image' },
@@ -44,9 +44,10 @@ export function classifyAttachment(name: string, type: string): AttachmentInfo |
   const stem = (dot > 0 ? name.slice(0, dot) : name) || 'attachment'
   const declared = type.split(';')[0]!.trim().toLowerCase()
 
-  const known = declared && declared !== 'application/octet-stream'
-    ? TYPES.find(t => t.contentType === declared)
-    : TYPES.find(t => t.ext === ext)
+  const known =
+    declared && declared !== 'application/octet-stream'
+      ? TYPES.find(t => t.contentType === declared)
+      : TYPES.find(t => t.ext === ext)
   if (!known) return null
 
   const sameType = TYPES.find(t => t.ext === ext && t.contentType === known.contentType)
@@ -57,7 +58,9 @@ export function classifyAttachment(name: string, type: string): AttachmentInfo |
 export function attachmentSizeError(name: string, kind: AttachmentKind, size: number): string | null {
   if (size === 0) return `${name} is empty.`
   const max = MAX_BYTES[kind]
-  return size > max ? `${name} is too large. ${kind === 'image' ? 'Images' : 'Videos'} can be up to ${max / MB} MB.` : null
+  return size > max
+    ? `${name} is too large. ${kind === 'image' ? 'Images' : 'Videos'} can be up to ${max / MB} MB.`
+    : null
 }
 
 const escapeAlt = (text: string) => text.replace(/\s+/g, ' ').replace(/[\\[\]]/g, '\\$&')
@@ -77,11 +80,14 @@ export function hasUploadPlaceholder(body: string): boolean {
 }
 
 export function withoutUploadPlaceholders(body: string): string {
-  return body.replace(PLACEHOLDER, '').replace(/\n{3,}/g, '\n\n').trim()
+  return body
+    .replace(PLACEHOLDER, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
 }
 
 /** `text` with the line breaks that put it in its own paragraph, and where it ends. */
-export function blockAt(before: string, after: string, text: string): { insert: string, end: number } {
+export function blockAt(before: string, after: string, text: string): { insert: string; end: number } {
   const prefix = !before || before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n'
   const suffix = !after || after.startsWith('\n\n') ? '' : after.startsWith('\n') ? '\n' : '\n\n'
   return { insert: prefix + text + suffix, end: prefix.length + text.length }
@@ -91,7 +97,11 @@ export function blockAt(before: string, after: string, text: string): { insert: 
  * The edit that swaps a placeholder for its result, or null if it's been deleted.
  * With nothing to put there, the blank lines that set it apart go too.
  */
-export function placeholderEdit(body: string, placeholder: string, insert: string): { from: number, to: number, insert: string } | null {
+export function placeholderEdit(
+  body: string,
+  placeholder: string,
+  insert: string,
+): { from: number; to: number; insert: string } | null {
   let from = body.indexOf(placeholder)
   if (from === -1) return null
   let to = from + placeholder.length

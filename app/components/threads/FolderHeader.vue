@@ -13,7 +13,7 @@ const props = defineProps<{
 const { folderViews, setFolderView, folderFilters, setFolderFilter } = useWorkspace()
 
 const folder = computed(() => folderById(props.folderId))
-const filterable = computed(() => isFilterable(props.folderId) ? props.folderId : null)
+const filterable = computed(() => (isFilterable(props.folderId) ? props.folderId : null))
 const grouped = computed(() => folderViews.value[props.folderId] === 'grouped')
 </script>
 

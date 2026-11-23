@@ -2,7 +2,11 @@ import { setTheme } from '@tauri-apps/api/app'
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { getCurrentWebview } from '@tauri-apps/api/webview'
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { disable as disableAutostart, enable as enableAutostart, isEnabled as autostartEnabled } from '@tauri-apps/plugin-autostart'
+import {
+  disable as disableAutostart,
+  enable as enableAutostart,
+  isEnabled as autostartEnabled,
+} from '@tauri-apps/plugin-autostart'
 import { writeText } from '@tauri-apps/plugin-clipboard-manager'
 import { openUrl, revealItemInDir } from '@tauri-apps/plugin-opener'
 import type { Transport } from '@adapters/github/transport'
@@ -55,7 +59,7 @@ export function menuBarConfigure(visible: boolean, count: number): Promise<void>
 /** macOS keeps this, so it stays right if it's changed in System Settings. */
 export const openAtLogin = {
   get: () => autostartEnabled(),
-  set: (on: boolean) => on ? enableAutostart() : disableAutostart(),
+  set: (on: boolean) => (on ? enableAutostart() : disableAutostart()),
 }
 
 export function ghStatus(): Promise<GhStatus> {
@@ -69,9 +73,10 @@ export const tauriTransport: Transport = {
 
 export const tauriDb: Db = {
   select: (sql, params = []) => invoke('db_select', { sql, params }),
-  batch: statements => invoke('db_batch', {
-    statements: statements.map(s => ({ sql: s.sql, params: s.params ?? [] })),
-  }),
+  batch: statements =>
+    invoke('db_batch', {
+      statements: statements.map(s => ({ sql: s.sql, params: s.params ?? [] })),
+    }),
 }
 
 /** macOS's notification settings, for turning on what the app can't ask for twice. */
@@ -113,7 +118,12 @@ export function gitBranchSummary(checkout: string, branch: string, base: string)
 }
 
 /** Where a PR's local branch stands, or null when there's no such branch. */
-export function gitLocalPr(checkout: string, branch: string, base: string, remoteHead: string): Promise<RawLocalPr | null> {
+export function gitLocalPr(
+  checkout: string,
+  branch: string,
+  base: string,
+  remoteHead: string,
+): Promise<RawLocalPr | null> {
   return invoke<RawLocalPr | null>('git_local_pr', { checkout, branch, base, remoteHead })
 }
 

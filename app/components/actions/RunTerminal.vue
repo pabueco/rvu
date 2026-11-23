@@ -31,8 +31,7 @@ function loadWebgl(target: TerminalEntry) {
     })
     target.term.loadAddon(addon)
     webgl = addon
-  }
-  catch {
+  } catch {
     // The default renderer still works.
   }
 }

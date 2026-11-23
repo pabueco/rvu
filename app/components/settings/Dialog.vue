@@ -14,32 +14,84 @@ interface PaneEntry {
   count?: number
 }
 
-const groups = computed<{ label?: string, panes: PaneEntry[] }[]>(() => [
+const groups = computed<{ label?: string; panes: PaneEntry[] }[]>(() => [
   {
     panes: [
-      { id: 'general', label: 'General', icon: 'i-lucide-sliders-horizontal', description: 'How the app starts, and how it names stacks.' },
-      { id: 'notifications', label: 'Notifications', icon: 'i-lucide-bell', description: 'What CodeComms tells you about while you’re in another app.' },
-      { id: 'appearance', label: 'Appearance', icon: 'i-lucide-type', description: 'The theme, sizes, the PR list and threads.' },
-      { id: 'replying', label: 'Replying', icon: 'i-lucide-message-square', description: 'Where you write replies, and when drafts go out.' },
-      { id: 'code', label: 'Code', icon: 'i-lucide-code', description: 'How diffs look, the font for code everywhere, and your editor.' },
+      {
+        id: 'general',
+        label: 'General',
+        icon: 'i-lucide-sliders-horizontal',
+        description: 'How the app starts, and how it names stacks.',
+      },
+      {
+        id: 'notifications',
+        label: 'Notifications',
+        icon: 'i-lucide-bell',
+        description: 'What CodeComms tells you about while you’re in another app.',
+      },
+      {
+        id: 'appearance',
+        label: 'Appearance',
+        icon: 'i-lucide-type',
+        description: 'The theme, sizes, the PR list and threads.',
+      },
+      {
+        id: 'replying',
+        label: 'Replying',
+        icon: 'i-lucide-message-square',
+        description: 'Where you write replies, and when drafts go out.',
+      },
+      {
+        id: 'code',
+        label: 'Code',
+        icon: 'i-lucide-code',
+        description: 'How diffs look, the font for code everywhere, and your editor.',
+      },
     ],
   },
   {
     label: 'Rules',
     panes: [
-      { id: 'people', label: 'People & bots', icon: 'i-lucide-users', description: 'Whose comments and reviews count toward a thread’s state.' },
-      { id: 'links', label: 'PR links', icon: 'i-lucide-link', description: 'Links that tools post as comments, shown above a PR’s threads.', count: linkRules.value.length },
-      { id: 'actions', label: 'Actions', icon: 'i-lucide-play', description: 'Commands to run on a PR from its header, in the repo’s checkout.', count: actions.value.length },
+      {
+        id: 'people',
+        label: 'People & bots',
+        icon: 'i-lucide-users',
+        description: 'Whose comments and reviews count toward a thread’s state.',
+      },
+      {
+        id: 'links',
+        label: 'PR links',
+        icon: 'i-lucide-link',
+        description: 'Links that tools post as comments, shown above a PR’s threads.',
+        count: linkRules.value.length,
+      },
+      {
+        id: 'actions',
+        label: 'Actions',
+        icon: 'i-lucide-play',
+        description: 'Commands to run on a PR from its header, in the repo’s checkout.',
+        count: actions.value.length,
+      },
     ],
   },
   {
     panes: [
-      { id: 'repos', label: 'Repos', icon: 'i-lucide-folder-git-2', description: 'Where each repo is checked out, and where its links lead.', count: repos.value.length },
+      {
+        id: 'repos',
+        label: 'Repos',
+        icon: 'i-lucide-folder-git-2',
+        description: 'Where each repo is checked out, and where its links lead.',
+        count: repos.value.length,
+      },
     ],
   },
 ])
 
-const current = computed(() => groups.value.flatMap(group => group.panes).find(pane => pane.id === settingsPane.value) ?? groups.value[0]!.panes[0]!)
+const current = computed(
+  () =>
+    groups.value.flatMap(group => group.panes).find(pane => pane.id === settingsPane.value) ??
+    groups.value[0]!.panes[0]!,
+)
 </script>
 
 <template>
@@ -52,9 +104,7 @@ const current = computed(() => groups.value.flatMap(group => group.panes).find(p
     <template #content>
       <div class="grid h-full grid-cols-[12.5rem_1fr]">
         <nav aria-label="Settings" class="flex min-h-0 flex-col gap-3 overflow-y-auto border-e border-default p-2">
-          <h2 class="px-2 pt-1.5 text-base font-semibold text-highlighted">
-            Settings
-          </h2>
+          <h2 class="px-2 pt-1.5 text-base font-semibold text-highlighted">Settings</h2>
           <div
             v-for="(group, index) in groups"
             :key="index"
@@ -75,9 +125,7 @@ const current = computed(() => groups.value.flatMap(group => group.panes).find(p
               <span v-if="pane.count" class="text-xs text-dimmed tabular-nums">{{ pane.count }}</span>
             </SidebarNavRow>
           </div>
-          <p class="mt-auto px-2 pb-1 text-xs text-dimmed">
-            Changes are saved automatically, on this device.
-          </p>
+          <p class="mt-auto px-2 pb-1 text-xs text-dimmed">Changes are saved automatically, on this device.</p>
         </nav>
 
         <section class="flex min-h-0 min-w-0 flex-col">

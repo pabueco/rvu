@@ -4,7 +4,7 @@ import { CONTENT_TEXT_SIZE, UI_ZOOM } from '~/displaySize'
 const { uiZoom, setUiZoom, contentTextSize, setContentTextSize } = useWorkspace()
 
 // Dimmed at the default, so a changed size stands out.
-const tone = (changed: boolean) => changed ? 'text-default' : 'text-dimmed'
+const tone = (changed: boolean) => (changed ? 'text-default' : 'text-dimmed')
 </script>
 
 <template>

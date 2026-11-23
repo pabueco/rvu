@@ -41,7 +41,11 @@ export function seenState(file: FileChange, { remote, viewed, localMarks }: Seen
  * Paths whose local mark is on content the host has now, after a push. Each mark goes
  * to the host once, where it isn't viewed already, and is then dropped here.
  */
-export function pushedSeenMarks({ remote, viewed, localMarks }: SeenContext): { path: string, viewedOnHost: boolean }[] {
+export function pushedSeenMarks({
+  remote,
+  viewed,
+  localMarks,
+}: SeenContext): { path: string; viewedOnHost: boolean }[] {
   return Object.entries(localMarks).flatMap(([path, mark]) => {
     const hosted = remote.get(path)
     return hosted && contentKey(hosted) === mark ? [{ path, viewedOnHost: viewed[path] === 'viewed' }] : []

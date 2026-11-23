@@ -52,15 +52,21 @@ export function commandBarPrs(snapshots: Iterable<PullSnapshot>, viewer: Viewer)
     role: deriveRole(s, viewer),
     haystack: [s.pr.number, s.pr.title, s.pr.headRef, s.pr.author?.login, s.pr.repo].join(' ').toLowerCase(),
   }))
-  const closedRank = (e: CommandBarPr) => e.pr.status === 'open' ? 0 : 1
-  return entries.sort((a, b) =>
-    closedRank(a) - closedRank(b)
-    || ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role)
-    || b.pr.updatedAt.localeCompare(a.pr.updatedAt))
+  const closedRank = (e: CommandBarPr) => (e.pr.status === 'open' ? 0 : 1)
+  return entries.sort(
+    (a, b) =>
+      closedRank(a) - closedRank(b) ||
+      ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role) ||
+      b.pr.updatedAt.localeCompare(a.pr.updatedAt),
+  )
 }
 
 const tokensOf = (query: string) =>
-  query.toLowerCase().split(/\s+/).filter(Boolean).map(token => token.replace(/^[#@]/, ''))
+  query
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map(token => token.replace(/^[#@]/, ''))
 
 /** A number is usually a PR's id, so that outranks the same digits in a title or branch. */
 function matchNumber(entries: CommandBarPr[], digits: string): CommandBarPr[] {
@@ -110,7 +116,7 @@ export function searchCommandBar(entries: CommandBarPr[], query: string): Comman
 }
 
 /** Where to look for what isn't stored locally, such as an older merged PR. */
-export function githubFallback(query: string, repos: string[]): { label: string, url: string } {
+export function githubFallback(query: string, repos: string[]): { label: string; url: string } {
   const reference = parsePrReference(query)
   if (reference) {
     return {

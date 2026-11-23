@@ -5,7 +5,19 @@ import type { ViewedState } from '../domain/fileSeen'
 import type { FileChange } from '../domain/prFiles'
 import type { PrStateChange } from '../domain/prStatus'
 import type { StateOverride } from '../domain/threadState'
-import type { CheckDetail, MessageRemote, PrSignals, PullRequest, PullSnapshot, PushActivity, Reaction, ReactionContent, ReactorLists, ReviewVerdict, Viewer } from '../domain/types'
+import type {
+  CheckDetail,
+  MessageRemote,
+  PrSignals,
+  PullRequest,
+  PullSnapshot,
+  PushActivity,
+  Reaction,
+  ReactionContent,
+  ReactorLists,
+  ReviewVerdict,
+  Viewer,
+} from '../domain/types'
 import type { LocalState } from '../domain/threadView'
 
 export type HostErrorKind = 'auth' | 'not_found' | 'rate_limited' | 'server' | 'network' | 'query'
@@ -28,12 +40,11 @@ export interface RepoInfo {
 }
 
 export type PullIndexPage =
-  | { kind: 'not_modified' }
-  | { kind: 'page', pulls: PullRequest[], etag: string | null, hasNext: boolean }
+  { kind: 'not_modified' } | { kind: 'page'; pulls: PullRequest[]; etag: string | null; hasNext: boolean }
 
 export interface PullThreadStates {
   nodeId: string
-  threads: { remoteId: string, isResolved: boolean, isOutdated: boolean }[]
+  threads: { remoteId: string; isResolved: boolean; isOutdated: boolean }[]
 }
 
 export interface RateBudget {
@@ -74,7 +85,7 @@ export interface HostAdapter {
    */
   fetchSignals(nodeId: string): Promise<PrSignals | null>
   /** The same for a batch of PRs. Any that are gone are left out of the result. */
-  fetchManySignals(nodeIds: string[]): Promise<{ nodeId: string, signals: PrSignals }[]>
+  fetchManySignals(nodeIds: string[]): Promise<{ nodeId: string; signals: PrSignals }[]>
   /** What went wrong in these check runs, by id, which syncing doesn't fetch. */
   fetchCheckDetails(runIds: string[]): Promise<Record<string, CheckDetail>>
   fetchPushActivity(repo: string, headRef: string): Promise<PushActivity[]>

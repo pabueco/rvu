@@ -19,9 +19,11 @@ const { openSettings, helpOpen, addRepoOpen } = useAppDialogs()
 const isCurrent = (id: string) => selection.value.kind === 'folder' && selection.value.id === id
 
 /** Stacks and PRs in every repo where it's the viewer's move, merging included. */
-const yourMoves = computed(() => groupByTurn([...overviewItems.value.values()].flat(), 'activity')
-  .filter(g => isYourMove(g.turn))
-  .reduce((count, g) => count + g.items.length, 0))
+const yourMoves = computed(() =>
+  groupByTurn([...overviewItems.value.values()].flat(), 'activity')
+    .filter(g => isYourMove(g.turn))
+    .reduce((count, g) => count + g.items.length, 0),
+)
 
 /** Only with a checkout is there anything to list. */
 const hasCheckout = computed(() => Object.keys(checkouts.value).length > 0)
@@ -66,9 +68,7 @@ const worktreeCount = computed(() => Object.values(worktrees.value).flat().lengt
 
     <div class="flex-1 min-h-0 overflow-y-auto px-2 pb-2">
       <div v-if="!repos.length" class="px-1 pt-3 space-y-2">
-        <p class="text-xs text-muted">
-          No repos yet. Add one from the File menu, or here.
-        </p>
+        <p class="text-xs text-muted">No repos yet. Add one from the File menu, or here.</p>
         <UButton label="Add repo…" variant="soft" @click="addRepoOpen = true" />
       </div>
       <SidebarRepoSection v-for="section in sidebar" :key="section.repo" :section="section" />

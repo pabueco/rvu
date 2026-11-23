@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import type { ButtonProps } from '@nuxt/ui'
 
-const props = defineProps<{ grouped: boolean, size?: ButtonProps['size'] }>()
+const props = defineProps<{ grouped: boolean; size?: ButtonProps['size'] }>()
 defineEmits<{ toggle: [] }>()
 
-const label = computed(() => props.grouped ? 'Show as a flat list' : 'Group by stack and PR')
+const label = computed(() => (props.grouped ? 'Show as a flat list' : 'Group by stack and PR'))
 </script>
 
 <template>

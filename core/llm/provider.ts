@@ -10,9 +10,9 @@ export interface LlmProvider {
 export type LlmStatus =
   | { kind: 'ready' }
   /** The tool isn't there. `hint` says how to get it. */
-  | { kind: 'not_installed', hint: string }
+  | { kind: 'not_installed'; hint: string }
   /** The tool is there, but it can't run right now. */
-  | { kind: 'unavailable', reason: string }
+  | { kind: 'unavailable'; reason: string }
 
 export interface LlmRequest {
   system: string
@@ -30,7 +30,10 @@ export type LlmErrorKind =
   | 'failed'
 
 export class LlmError extends Error {
-  constructor(public readonly kind: LlmErrorKind, message: string) {
+  constructor(
+    public readonly kind: LlmErrorKind,
+    message: string,
+  ) {
     super(message)
     this.name = 'LlmError'
   }

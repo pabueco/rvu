@@ -15,8 +15,7 @@ export function localBranchesFromGtState(raw: string | null | undefined): GtBran
   let parsed: unknown
   try {
     parsed = JSON.parse(raw)
-  }
-  catch {
+  } catch {
     return []
   }
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return []
@@ -24,7 +23,7 @@ export function localBranchesFromGtState(raw: string | null | undefined): GtBran
   const branches: GtBranch[] = []
   for (const [name, info] of Object.entries(parsed)) {
     if (typeof info !== 'object' || info === null) return []
-    const { trunk, parents } = info as { trunk?: unknown, parents?: unknown }
+    const { trunk, parents } = info as { trunk?: unknown; parents?: unknown }
     if (trunk === true) continue
     const sha = Array.isArray(parents) ? (parents[0] as { sha?: unknown } | null)?.sha : null
     branches.push({ name, base: typeof sha === 'string' ? sha : null })

@@ -10,7 +10,8 @@ const props = defineProps<{
   /** The rows shown, which its checkbox selects. PRs in a collapsed stack aren't. */
   shown: StackPr[]
 }>()
-const { selected, selectedKeys, selecting, busy, setSelecting, selectOnly, setState, requestReviewers } = usePrSelection()
+const { selected, selectedKeys, selecting, busy, setSelecting, selectOnly, setState, requestReviewers } =
+  usePrSelection()
 
 const count = computed(() => selected.value.length)
 const allShown = computed(() => props.shown.length > 0 && props.shown.every(m => selectedKeys.value.has(m.pr.key)))
@@ -30,13 +31,15 @@ const stateMenu = [[stateItem('open', 'Ready for review'), stateItem('draft', 'C
 
 // Escape leaves selecting, unless something else, such as an open menu, used it. It's
 // passed on, since the bar is there whether or not PRs are being picked.
-useHotkeys([{
-  hotkey: 'Escape',
-  callback: () => {
-    if (selecting.value) setSelecting(false)
+useHotkeys([
+  {
+    hotkey: 'Escape',
+    callback: () => {
+      if (selecting.value) setSelecting(false)
+    },
+    options: { ignoreInputs: true, ignoreDefaultPrevented: true, preventDefault: false, stopPropagation: false },
   },
-  options: { ignoreInputs: true, ignoreDefaultPrevented: true, preventDefault: false, stopPropagation: false },
-}])
+])
 </script>
 
 <template>

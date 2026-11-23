@@ -22,8 +22,7 @@ function isVideoLink(link: HTMLAnchorElement): boolean {
   try {
     const url = new URL(link.href)
     return url.protocol === 'https:' && classifyAttachment(url.pathname, '')?.kind === 'video'
-  }
-  catch {
+  } catch {
     return false
   }
 }
@@ -41,10 +40,14 @@ export function addVideoPlayers(root: Element) {
     video.className = 'video-link'
     video.controls = true
     video.preload = 'metadata'
-    video.addEventListener('error', () => {
-      video.remove()
-      link.hidden = false
-    }, { once: true })
+    video.addEventListener(
+      'error',
+      () => {
+        video.remove()
+        link.hidden = false
+      },
+      { once: true },
+    )
     video.src = link.href
     link.hidden = link.textContent.trim() === link.href
     link.after(video)
@@ -64,7 +67,7 @@ export const MAX_ZOOM = 10
  * Scales by `factor` while keeping `point` still. The offset and point are both
  * relative to the center of the area the image is centered in.
  */
-export function zoomAt(view: ZoomView, factor: number, point: { x: number, y: number }): ZoomView {
+export function zoomAt(view: ZoomView, factor: number, point: { x: number; y: number }): ZoomView {
   const scale = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, view.scale * factor))
   if (scale === MIN_ZOOM) return { scale, x: 0, y: 0 }
   const ratio = scale / view.scale

@@ -2,18 +2,18 @@ import { isMessage, type StatePolicy } from './threadState'
 import type { ConvEvent, PullSnapshot, ThreadRecord } from './types'
 
 export type TimelineItem =
-  | { kind: 'message', key: string, event: ConvEvent, counted: boolean }
+  | { kind: 'message'; key: string; event: ConvEvent; counted: boolean }
   | {
-    kind: 'pushes'
-    key: string
-    count: number
-    forced: number
-    at: string
-    approx: boolean
-    actor: string | null
-    commit: string | null
-  }
-  | { kind: 'inline', key: string, actor: string | null, count: number, at: string }
+      kind: 'pushes'
+      key: string
+      count: number
+      forced: number
+      at: string
+      approx: boolean
+      actor: string | null
+      commit: string | null
+    }
+  | { kind: 'inline'; key: string; actor: string | null; count: number; at: string }
 
 const isPush = (e: ConvEvent) => e.kind === 'push' || e.kind === 'force_push'
 
@@ -34,14 +34,15 @@ const isInlineOnly = (e: ConvEvent) =>
  * one for every single comment, and consecutive ones from a person collapse.
  */
 export function buildThreadTimeline(s: PullSnapshot, thread: ThreadRecord, policy?: StatePolicy): TimelineItem[] {
-  const own = s.events.filter(e => e.threadKey === thread.key || (
-    thread.kind === 'main' && e.kind === 'review' && (Boolean(e.threadKey) || isInlineOnly(e))
-  ))
+  const own = s.events.filter(
+    e =>
+      e.threadKey === thread.key ||
+      (thread.kind === 'main' && e.kind === 'review' && (Boolean(e.threadKey) || isInlineOnly(e))),
+  )
   if (!own.length) return []
   const start = own.reduce((min, e) => (e.at < min ? e.at : min), own[0]!.at)
 
-  const merged = [...own, ...s.events.filter(e => isPush(e) && e.at > start)]
-    .sort((a, b) => a.at.localeCompare(b.at))
+  const merged = [...own, ...s.events.filter(e => isPush(e) && e.at > start)].sort((a, b) => a.at.localeCompare(b.at))
 
   const items: TimelineItem[] = []
   for (const event of merged) {
@@ -51,8 +52,7 @@ export function buildThreadTimeline(s: PullSnapshot, thread: ThreadRecord, polic
       if (previous?.kind === 'inline' && previous.actor === actor) {
         previous.count += event.inlineCommentCount!
         previous.at = event.at
-      }
-      else {
+      } else {
         items.push({ kind: 'inline', key: `inline:${event.id}`, actor, count: event.inlineCommentCount!, at: event.at })
       }
       continue
@@ -68,8 +68,7 @@ export function buildThreadTimeline(s: PullSnapshot, thread: ThreadRecord, polic
       previous.approx ||= event.atApprox ?? false
       previous.actor = event.actor?.login ?? previous.actor
       previous.commit = event.commit ?? previous.commit
-    }
-    else {
+    } else {
       items.push({
         kind: 'pushes',
         key: `pushes:${event.id}`,

@@ -27,12 +27,12 @@ describe('status', () => {
     expect(await provider(run({ stdout: MODEL_INFO })).status()).toEqual({ kind: 'ready' })
   })
 
-  it('says how to install it when it\'s missing', async () => {
+  it("says how to install it when it's missing", async () => {
     expect(await provider(null).status()).toEqual({ kind: 'not_installed', hint: INSTALL_HINT })
   })
 
   it.each([
-    ['says it isn\'t available', run({ stdout: MODEL_INFO.replace('yes', 'no') })],
+    ["says it isn't available", run({ stdout: MODEL_INFO.replace('yes', 'no') })],
     ['exits as unavailable', run({ code: 5 })],
   ])('asks to turn on Apple Intelligence when it %s', async (_, info) => {
     const status = await provider(info).status()
@@ -41,7 +41,10 @@ describe('status', () => {
   })
 
   it('passes on any other failure', async () => {
-    expect(await provider(run({ code: 1, stderr: 'error: boom' })).status()).toEqual({ kind: 'unavailable', reason: 'boom' })
+    expect(await provider(run({ code: 1, stderr: 'error: boom' })).status()).toEqual({
+      kind: 'unavailable',
+      reason: 'boom',
+    })
   })
 })
 
@@ -51,13 +54,25 @@ describe('generate', () => {
   })
 
   it('keeps an answer that was cut off, which only warns', async () => {
-    const cut = run({ stdout: 'Login', stderr: 'apfel: response truncated at the context window (finish_reason=length).' })
+    const cut = run({
+      stdout: 'Login',
+      stderr: 'apfel: response truncated at the context window (finish_reason=length).',
+    })
     expect(await provider(cut).generate(request)).toBe('Login')
   })
 
   it.each([
-    [run({ code: 3, stderr: 'error: [guardrail] The request was blocked by Apple\'s safety guardrails. Try rephrasing.\n' }), 'refused'],
-    [run({ code: 4, stderr: 'error: [context overflow] Input exceeds the model\'s context window.\n' }), 'context_overflow'],
+    [
+      run({
+        code: 3,
+        stderr: "error: [guardrail] The request was blocked by Apple's safety guardrails. Try rephrasing.\n",
+      }),
+      'refused',
+    ],
+    [
+      run({ code: 4, stderr: "error: [context overflow] Input exceeds the model's context window.\n" }),
+      'context_overflow',
+    ],
     [run({ code: 5 }), 'unavailable'],
     [run({ code: 1, stderr: 'error: [unsupported language] Unsupported language\n' }), 'failed'],
     [run({ code: 6 }), 'failed'],
@@ -67,12 +82,14 @@ describe('generate', () => {
   })
 
   it('strips the error prefix', async () => {
-    await expect(provider(run({ code: 1, stderr: 'error: [unsupported language] Nope\n' })).generate(request))
-      .rejects.toThrow('[unsupported language] Nope')
+    await expect(
+      provider(run({ code: 1, stderr: 'error: [unsupported language] Nope\n' })).generate(request),
+    ).rejects.toThrow('[unsupported language] Nope')
   })
 
   it('fails as unavailable when the CLI has gone', async () => {
-    await expect(provider(null, run({ stdout: MODEL_INFO })).generate(request))
-      .rejects.toMatchObject({ kind: 'unavailable' })
+    await expect(provider(null, run({ stdout: MODEL_INFO })).generate(request)).rejects.toMatchObject({
+      kind: 'unavailable',
+    })
   })
 })

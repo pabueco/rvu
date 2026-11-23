@@ -2,10 +2,11 @@
 import { formatForDisplay, type RegisterableHotkey } from '@tanstack/vue-hotkeys'
 import type { ShortcutKeys } from '~/shortcuts'
 
-const props = defineProps<{ keys: ShortcutKeys, size?: 'sm' | 'md' | 'lg' }>()
+const props = defineProps<{ keys: ShortcutKeys; size?: 'sm' | 'md' | 'lg' }>()
 
-const steps = computed(() => (Array.isArray(props.keys) ? props.keys : [props.keys])
-  .map(key => formatForDisplay(key as RegisterableHotkey)))
+const steps = computed(() =>
+  (Array.isArray(props.keys) ? props.keys : [props.keys]).map(key => formatForDisplay(key as RegisterableHotkey)),
+)
 </script>
 
 <template>

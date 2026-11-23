@@ -54,8 +54,7 @@ export function groupByStackAndPr<T>(
           nodes.push(stack)
         }
         stack.prs.push(pr)
-      }
-      else {
+      } else {
         nodes.push(pr)
       }
     }
@@ -79,8 +78,8 @@ export const groupCollapseKey = (node: GroupNode<unknown>) => collapseKeys.threa
 /** What's on screen, in order, for keyboard navigation to walk. */
 export function visibleItems<T>(nodes: GroupNode<T>[], isCollapsed: (node: GroupNode<T>) => boolean): T[] {
   // A PR collapsed earlier and since down to one thread has no header to reopen it with.
-  const itemsOf = (pr: PrGroup<T>) => prHasHeader(pr) && isCollapsed(pr) ? [] : pr.items
-  return nodes.flatMap((node) => {
+  const itemsOf = (pr: PrGroup<T>) => (prHasHeader(pr) && isCollapsed(pr) ? [] : pr.items)
+  return nodes.flatMap(node => {
     if (node.kind === 'pr') return itemsOf(node)
     return isCollapsed(node) ? [] : node.prs.flatMap(itemsOf)
   })

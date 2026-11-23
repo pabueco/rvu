@@ -1,201 +1,116 @@
 <script setup lang="ts">
-import { shortAgo } from "@core/domain/preview";
-import { PR_STATE_LABELS, prState } from "@core/domain/prStatus";
-import { PR_STATE_BADGES } from "~/prStateBadges";
-import { shortcutKeys, type ShortcutId } from "~/shortcuts";
+import { shortAgo } from '@core/domain/preview'
+import { PR_STATE_LABELS, prState } from '@core/domain/prStatus'
+import { PR_STATE_BADGES } from '~/prStateBadges'
+import { shortcutKeys, type ShortcutId } from '~/shortcuts'
 
-const {
-  currentPr,
-  currentStack,
-  selection,
-  snapshots,
-  titleParser,
-  prTab,
-  threads,
-} = useWorkspace();
-const commands = usePrCommands();
-const files = usePrFiles();
+const { currentPr, currentStack, selection, snapshots, titleParser, prTab, threads } = useWorkspace()
+const commands = usePrCommands()
+const files = usePrFiles()
 
-const now = ref(Date.now());
-let timer: ReturnType<typeof setInterval>;
+const now = ref(Date.now())
+let timer: ReturnType<typeof setInterval>
 onMounted(() => {
   timer = setInterval(() => {
-    now.value = Date.now();
-  }, 60_000);
-});
-onUnmounted(() => clearInterval(timer));
+    now.value = Date.now()
+  }, 60_000)
+})
+onUnmounted(() => clearInterval(timer))
 
-const parsed = computed(() =>
-  currentPr.value ? titleParser.value(currentPr.value.title) : null,
-);
+const parsed = computed(() => (currentPr.value ? titleParser.value(currentPr.value.title) : null))
 
 /** What the PR is about leads; where it lives follows. */
-const kind = computed(() =>
-  [parsed.value?.type, parsed.value?.scope].filter(Boolean).join(" · "),
-);
+const kind = computed(() => [parsed.value?.type, parsed.value?.scope].filter(Boolean).join(' · '))
 
-const state = computed(() =>
-  currentPr.value ? prState(currentPr.value) : null,
-);
+const state = computed(() => (currentPr.value ? prState(currentPr.value) : null))
 
-const snapshot = computed(() =>
-  currentPr.value ? (snapshots.value.get(currentPr.value.key) ?? null) : null,
-);
+const snapshot = computed(() => (currentPr.value ? (snapshots.value.get(currentPr.value.key) ?? null) : null))
 
-const checks = computed(() => currentPr.value?.signals?.checks ?? null);
-const conflicting = computed(
-  () => currentPr.value?.signals?.mergeable === "conflicting",
-);
+const checks = computed(() => currentPr.value?.signals?.checks ?? null)
+const conflicting = computed(() => currentPr.value?.signals?.mergeable === 'conflicting')
 
-const updatedAt = computed(() => currentPr.value?.updatedAt ?? null);
+const updatedAt = computed(() => currentPr.value?.updatedAt ?? null)
 const updatedAgo = computed(() => {
-  const ago = updatedAt.value ? shortAgo(updatedAt.value, now.value) : "";
-  return ago === "now" ? "updated just now" : `updated ${ago} ago`;
-});
+  const ago = updatedAt.value ? shortAgo(updatedAt.value, now.value) : ''
+  return ago === 'now' ? 'updated just now' : `updated ${ago} ago`
+})
 
-const menuItem = (
-  shortcut: ShortcutId,
-  label: string,
-  icon: string,
-  onSelect: () => void | Promise<void>,
-) => ({ label, icon, shortcut, onSelect: () => void onSelect() });
+const menuItem = (shortcut: ShortcutId, label: string, icon: string, onSelect: () => void | Promise<void>) => ({
+  label,
+  icon,
+  shortcut,
+  onSelect: () => void onSelect(),
+})
 
 const branchMenu = computed(() => [
   [
-    menuItem(
-      "copyBranch",
-      "Copy branch name",
-      "i-lucide-git-branch",
-      commands.copyBranch,
-    ),
-    menuItem(
-      "copyCheckout",
-      "Copy checkout command",
-      "i-lucide-terminal",
-      commands.copyCheckout,
-    ),
+    menuItem('copyBranch', 'Copy branch name', 'i-lucide-git-branch', commands.copyBranch),
+    menuItem('copyCheckout', 'Copy checkout command', 'i-lucide-terminal', commands.copyCheckout),
   ],
-]);
+])
 
-const inFolder = computed(() => selection.value.kind === "folder");
+const inFolder = computed(() => selection.value.kind === 'folder')
 
 const tabs = computed(() => {
-  const pr = currentPr.value;
-  const { seen, total } = files.progress.value;
-  const changedFiles = pr?.stats?.changedFiles;
+  const pr = currentPr.value
+  const { seen, total } = files.progress.value
+  const changedFiles = pr?.stats?.changedFiles
   // Until the files are in, how many were seen isn't known, but the total already is.
-  const filesCount = total
-    ? `${seen}/${total}`
-    : changedFiles
-      ? `?/${changedFiles}`
-      : undefined;
-  const threadCount = threads.value.filter(
-    (view) => view.pr.key === pr?.key && view.thread.kind !== "description",
-  ).length;
+  const filesCount = total ? `${seen}/${total}` : changedFiles ? `?/${changedFiles}` : undefined
+  const threadCount = threads.value.filter(view => view.pr.key === pr?.key && view.thread.kind !== 'description').length
   return [
     {
-      value: "conversation",
-      label: "Conversation",
-      shortcut: "goConversation" as const,
+      value: 'conversation',
+      label: 'Conversation',
+      shortcut: 'goConversation' as const,
       count: threadCount,
     },
     {
-      value: "files",
-      label: "Files",
-      shortcut: "goFiles" as const,
+      value: 'files',
+      label: 'Files',
+      shortcut: 'goFiles' as const,
       count: filesCount,
     },
     // Only a PR in a stack has one.
     ...(currentStack.value
       ? [
           {
-            value: "stack",
-            label: "Stack",
-            shortcut: "goStack" as const,
+            value: 'stack',
+            label: 'Stack',
+            shortcut: 'goStack' as const,
             count: currentStack.value.members.length,
           },
         ]
       : []),
-  ];
-});
+  ]
+})
 
 function showTab(value: string | number) {
-  if (value === "conversation" || value === "files" || value === "stack")
-    prTab.value = value;
+  if (value === 'conversation' || value === 'files' || value === 'stack') prTab.value = value
 }
 
 const actionsMenu = computed(() => {
-  const onGraphite = commands.provider.value === "graphite";
+  const onGraphite = commands.provider.value === 'graphite'
   return [
     ...(inFolder.value
-      ? [
-          [
-            menuItem(
-              "goPrView",
-              "Open in PR view",
-              "i-lucide-git-pull-request",
-              commands.openPrView,
-            ),
-          ],
-        ]
+      ? [[menuItem('goPrView', 'Open in PR view', 'i-lucide-git-pull-request', commands.openPrView)]]
       : []),
     [
-      menuItem(
-        "openPr",
-        `Open on ${commands.hostName.value}`,
-        "i-lucide-external-link",
-        commands.openPr,
-      ),
-      ...(onGraphite
-        ? [
-            menuItem(
-              "openOnGitHub",
-              "Open on GitHub",
-              "i-lucide-github",
-              commands.openOnGitHub,
-            ),
-          ]
-        : []),
+      menuItem('openPr', `Open on ${commands.hostName.value}`, 'i-lucide-external-link', commands.openPr),
+      ...(onGraphite ? [menuItem('openOnGitHub', 'Open on GitHub', 'i-lucide-github', commands.openOnGitHub)] : []),
     ],
     [
-      menuItem(
-        "copyPrLink",
-        "Copy link to PR",
-        "i-lucide-link",
-        commands.copyPrLink,
-      ),
+      menuItem('copyPrLink', 'Copy link to PR', 'i-lucide-link', commands.copyPrLink),
       ...(onGraphite
-        ? [
-            menuItem(
-              "copyGitHubLink",
-              "Copy link to GitHub",
-              "i-lucide-github",
-              commands.copyGitHubLink,
-            ),
-          ]
+        ? [menuItem('copyGitHubLink', 'Copy link to GitHub', 'i-lucide-github', commands.copyGitHubLink)]
         : []),
-      menuItem(
-        "copyTitle",
-        "Copy title",
-        "i-lucide-text-cursor",
-        commands.copyTitle,
-      ),
-      menuItem(
-        "copyBranch",
-        "Copy branch name",
-        "i-lucide-git-branch",
-        commands.copyBranch,
-      ),
-      menuItem(
-        "copyCheckout",
-        "Copy checkout command",
-        "i-lucide-terminal",
-        commands.copyCheckout,
-      ),
+      menuItem('copyTitle', 'Copy title', 'i-lucide-text-cursor', commands.copyTitle),
+      menuItem('copyBranch', 'Copy branch name', 'i-lucide-git-branch', commands.copyBranch),
+      menuItem('copyCheckout', 'Copy checkout command', 'i-lucide-terminal', commands.copyCheckout),
     ],
-    [menuItem("refreshPr", "Refresh", "i-lucide-refresh-cw", commands.refresh)],
-  ];
-});
+    [menuItem('refreshPr', 'Refresh', 'i-lucide-refresh-cw', commands.refresh)],
+  ]
+})
 </script>
 
 <template>
@@ -214,9 +129,7 @@ const actionsMenu = computed(() => {
         <span>{{ currentPr.repo }} #{{ currentPr.number }}</span>
         <span v-if="currentPr.author">@{{ currentPr.author.login }}</span>
         <PrStats :stats="currentPr.stats" />
-        <span v-if="updatedAt" :title="new Date(updatedAt).toLocaleString()">{{
-          updatedAgo
-        }}</span>
+        <span v-if="updatedAt" :title="new Date(updatedAt).toLocaleString()">{{ updatedAgo }}</span>
       </p>
       <div class="flex shrink-0 items-center gap-1.5">
         <!-- A folder shows one thread, so working on the PR happens in PR view, which this leads to. -->
@@ -233,10 +146,7 @@ const actionsMenu = computed(() => {
           <ActionsActionMenu :pr="currentPr" />
           <DetailReviewButton v-if="commands.canReview.value" />
         </template>
-        <AppTooltip
-          shortcut="openPr"
-          :text="`Open PR on ${commands.hostName.value}`"
-        >
+        <AppTooltip shortcut="openPr" :text="`Open PR on ${commands.hostName.value}`">
           <UButton
             icon="i-lucide-external-link"
             color="neutral"
@@ -246,19 +156,10 @@ const actionsMenu = computed(() => {
         </AppTooltip>
         <UDropdownMenu :items="actionsMenu" :content="{ align: 'end' }">
           <AppTooltip text="More">
-            <UButton
-              icon="i-lucide-ellipsis"
-              variant="ghost"
-              color="neutral"
-              aria-label="More"
-            />
+            <UButton icon="i-lucide-ellipsis" variant="ghost" color="neutral" aria-label="More" />
           </AppTooltip>
           <template #item-trailing="{ item: entry }">
-            <ShortcutKeys
-              v-if="entry.shortcut"
-              :keys="shortcutKeys(entry.shortcut)"
-              class="ms-4"
-            />
+            <ShortcutKeys v-if="entry.shortcut" :keys="shortcutKeys(entry.shortcut)" class="ms-4" />
           </template>
         </UDropdownMenu>
       </div>
@@ -314,18 +215,11 @@ const actionsMenu = computed(() => {
         class="shrink-0"
       />
 
-      <span
-        class="mx-1.5 h-3.5 shrink-0 border-l border-default"
-        aria-hidden="true"
-      />
+      <span class="mx-1.5 h-3.5 shrink-0 border-l border-default" aria-hidden="true" />
 
       <!-- The head branch is the one people copy, so the base gives up its room first. -->
       <span class="flex min-w-0 flex-1 items-center gap-1 font-mono text-muted">
-        <UDropdownMenu
-          :items="branchMenu"
-          :content="{ align: 'start' }"
-          :ui="{ content: 'max-w-80' }"
-        >
+        <UDropdownMenu :items="branchMenu" :content="{ align: 'start' }" :ui="{ content: 'max-w-80' }">
           <UButton
             icon="i-lucide-git-branch"
             trailing-icon="i-lucide-chevron-down"
@@ -338,37 +232,22 @@ const actionsMenu = computed(() => {
             :ui="{ label: 'truncate', trailingIcon: 'text-dimmed' }"
           />
           <template #content-top>
-            <p
-              class="px-2.5 py-2 border-b border-default font-mono text-xs text-muted break-words select-text"
-            >
+            <p class="px-2.5 py-2 border-b border-default font-mono text-xs text-muted break-words select-text">
               {{ currentPr.headRef }}
             </p>
           </template>
           <template #item-trailing="{ item: entry }">
-            <ShortcutKeys
-              v-if="entry.shortcut"
-              :keys="shortcutKeys(entry.shortcut)"
-              class="ms-4"
-            />
+            <ShortcutKeys v-if="entry.shortcut" :keys="shortcutKeys(entry.shortcut)" class="ms-4" />
           </template>
         </UDropdownMenu>
-        <UIcon
-          name="i-lucide-arrow-right"
-          class="size-3 shrink-0 text-dimmed"
-          aria-label="into"
-        />
+        <UIcon name="i-lucide-arrow-right" class="size-3 shrink-0 text-dimmed" aria-label="into" />
         <!-- Keeps four characters, all of `main`, so a short base leaves no gap before what follows. -->
-        <span
-          class="min-w-[4ch] shrink-[100] truncate select-text"
-          :title="currentPr.baseRef"
-          >{{ currentPr.baseRef }}</span
-        >
+        <span class="min-w-[4ch] shrink-[100] truncate select-text" :title="currentPr.baseRef">{{
+          currentPr.baseRef
+        }}</span>
         <!-- Right after the base, which gives up its room first, so where it's checked out stays in sight. -->
         <template v-if="commands.worktree.value">
-          <span
-            class="mx-1.5 h-3.5 shrink-0 border-l border-default"
-            aria-hidden="true"
-          />
+          <span class="mx-1.5 h-3.5 shrink-0 border-l border-default" aria-hidden="true" />
           <DetailWorktreeBadge />
         </template>
       </span>
@@ -398,9 +277,7 @@ const actionsMenu = computed(() => {
         </AppTooltip>
       </template>
       <template #trailing="{ item }">
-        <span v-if="item.count" class="font-normal text-dimmed tabular-nums">{{
-          item.count
-        }}</span>
+        <span v-if="item.count" class="font-normal text-dimmed tabular-nums">{{ item.count }}</span>
       </template>
     </UTabs>
   </header>

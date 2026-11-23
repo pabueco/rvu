@@ -15,15 +15,22 @@ const props = defineProps<{
 
 const bodyCount = computed(() => parseDiffHunk(props.hunk).filter(l => l.type !== 'hunk').length)
 const expanded = ref(false)
-watch(() => props.hunk, () => { expanded.value = false })
+watch(
+  () => props.hunk,
+  () => {
+    expanded.value = false
+  },
+)
 
 // A new file has no old side, which a split diff would leave as an empty column.
-const patch = computed(() => filePatch({
-  path: props.path ?? 'file',
-  previousPath: null,
-  status: isNewFileHunk(props.hunk) ? 'added' : 'modified',
-  patch: expanded.value ? props.hunk : tailHunk(props.hunk, VISIBLE_LINES),
-}))
+const patch = computed(() =>
+  filePatch({
+    path: props.path ?? 'file',
+    previousPath: null,
+    status: isNewFileHunk(props.hunk) ? 'added' : 'modified',
+    patch: expanded.value ? props.hunk : tailHunk(props.hunk, VISIBLE_LINES),
+  }),
+)
 
 const selected = computed(() => lineSpan(props.range))
 </script>

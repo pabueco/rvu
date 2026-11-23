@@ -25,17 +25,40 @@ const menu = computed(() => [
   [
     isUnread(props.run)
       ? { label: 'Mark as read', icon: 'i-lucide-mail-open', onSelect: () => void markRead(props.run) }
-      : { label: 'Mark as unread', icon: 'i-lucide-mail', disabled: isRunning(props.run), onSelect: () => void markUnread(props.run) },
-    { label: 'Copy command', icon: 'i-lucide-copy', onSelect: () => void copy(props.run.command, 'command', { showText: false }) },
+      : {
+          label: 'Mark as unread',
+          icon: 'i-lucide-mail',
+          disabled: isRunning(props.run),
+          onSelect: () => void markUnread(props.run),
+        },
+    {
+      label: 'Copy command',
+      icon: 'i-lucide-copy',
+      onSelect: () => void copy(props.run.command, 'command', { showText: false }),
+    },
   ],
-  ...props.inFolder ? [] : [[{ label: 'Dismiss', icon: 'i-lucide-x', disabled: isRunning(props.run), onSelect: () => void dismiss(props.run) }]],
+  ...(props.inFolder
+    ? []
+    : [
+        [
+          {
+            label: 'Dismiss',
+            icon: 'i-lucide-x',
+            disabled: isRunning(props.run),
+            onSelect: () => void dismiss(props.run),
+          },
+        ],
+      ]),
 ])
 
 // Keyboard navigation and new runs can select one outside the visible part of the list.
 const root = ref<HTMLElement | null>(null)
-watch(() => props.selected, (selected) => {
-  if (selected) root.value?.scrollIntoView({ block: 'nearest' })
-})
+watch(
+  () => props.selected,
+  selected => {
+    if (selected) root.value?.scrollIntoView({ block: 'nearest' })
+  },
+)
 </script>
 
 <template>
@@ -55,7 +78,9 @@ watch(() => props.selected, (selected) => {
         <span class="flex items-center gap-1.5 text-xs">
           <ActionsRunStatusIcon :status="card.status" />
           <UnreadDot v-if="card.unread" />
-          <span class="truncate" :class="card.unread ? 'font-semibold text-highlighted' : 'font-medium text-default'">{{ card.name }}</span>
+          <span class="truncate" :class="card.unread ? 'font-semibold text-highlighted' : 'font-medium text-default'">{{
+            card.name
+          }}</span>
           <span v-if="isCancelling" class="shrink-0 text-muted">Cancelling…</span>
           <span v-else-if="card.detail" class="shrink-0 text-error">{{ card.detail }}</span>
           <span class="flex-1" />

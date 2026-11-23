@@ -34,7 +34,12 @@ export interface ThreadCardModel {
   inReview: boolean
 }
 
-export function threadCard(view: ThreadView, viewerLogin: string, parseTitle: TitleParser, draft?: DraftStatus): ThreadCardModel {
+export function threadCard(
+  view: ThreadView,
+  viewerLogin: string,
+  parseTitle: TitleParser,
+  draft?: DraftStatus,
+): ThreadCardModel {
   const activity = threadActivity(view, viewerLogin)
   const parsed = parseTitle(view.pr.title)
   return {

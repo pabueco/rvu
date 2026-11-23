@@ -49,7 +49,10 @@ export interface PruneInput {
 }
 
 /** The same object when nothing is dropped, so callers can skip saving. */
-export function pruneCollapsed(state: Record<string, boolean>, { repos, openPrKeys }: PruneInput): Record<string, boolean> {
+export function pruneCollapsed(
+  state: Record<string, boolean>,
+  { repos, openPrKeys }: PruneInput,
+): Record<string, boolean> {
   const added = new Set(repos)
   const kept = Object.entries(state).filter(([key]) => {
     const owner = collapseOwner(key)

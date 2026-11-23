@@ -40,23 +40,25 @@ function snap(number: number, title: string, extra: Partial<PullRequest> = {}): 
 
 const mine = { author: { login: 'me', kind: 'user' as const } }
 const numbers = (entries: CommandBarPr[]) => entries.map(e => e.pr.number)
-const search = (snapshots: PullSnapshot[], query: string) =>
-  searchCommandBar(commandBarPrs(snapshots, viewer), query)
+const search = (snapshots: PullSnapshot[], query: string) => searchCommandBar(commandBarPrs(snapshots, viewer), query)
 
 describe('commandBarPrs', () => {
   it('orders open before closed, then by role, then newest first', () => {
-    const entries = commandBarPrs([
-      snap(1, 'closed mine', { ...mine, status: 'closed' }),
-      snap(2, 'other'),
-      snap(3, 'mine, older', { ...mine, updatedAt: '2026-01-01' }),
-      snap(4, 'mine, newer', { ...mine, updatedAt: '2026-02-01' }),
-    ], viewer)
+    const entries = commandBarPrs(
+      [
+        snap(1, 'closed mine', { ...mine, status: 'closed' }),
+        snap(2, 'other'),
+        snap(3, 'mine, older', { ...mine, updatedAt: '2026-01-01' }),
+        snap(4, 'mine, newer', { ...mine, updatedAt: '2026-02-01' }),
+      ],
+      viewer,
+    )
     expect(numbers(entries)).toEqual([4, 3, 2, 1])
   })
 })
 
 describe('searchCommandBar', () => {
-  it('shows only the viewer\'s own PRs with nothing typed', () => {
+  it("shows only the viewer's own PRs with nothing typed", () => {
     const results = search([snap(1, 'a', mine), snap(2, 'b'), snap(3, 'c', { status: 'closed' })], '  ')
     expect(numbers(results.involved)).toEqual([1])
     expect(results.other).toEqual([])
@@ -74,7 +76,10 @@ describe('searchCommandBar', () => {
   })
 
   it('finds a PR by branch, author or repo', () => {
-    const snapshots = [snap(1, 'a', { headRef: 'fix-icons' }), snap(2, 'b', { author: { login: 'evan', kind: 'user' } })]
+    const snapshots = [
+      snap(1, 'a', { headRef: 'fix-icons' }),
+      snap(2, 'b', { author: { login: 'evan', kind: 'user' } }),
+    ]
     expect(numbers(search(snapshots, 'fix-icons').other)).toEqual([1])
     expect(numbers(search(snapshots, 'evan').other)).toEqual([2])
     expect(numbers(search(snapshots, 'o/r').other)).toEqual([1, 2])
@@ -97,12 +102,11 @@ describe('searchCommandBar', () => {
     expect(numbers(search(snapshots, '12').other)).toEqual([1234, 1299, 5])
   })
 
-  it('keeps the viewer\'s PRs, other open and closed PRs apart', () => {
-    const results = search([
-      snap(1, 'popover', mine),
-      snap(2, 'popover'),
-      snap(3, 'popover', { status: 'closed', merged: true }),
-    ], 'popover')
+  it("keeps the viewer's PRs, other open and closed PRs apart", () => {
+    const results = search(
+      [snap(1, 'popover', mine), snap(2, 'popover'), snap(3, 'popover', { status: 'closed', merged: true })],
+      'popover',
+    )
     expect(numbers(results.involved)).toEqual([1])
     expect(numbers(results.other)).toEqual([2])
     expect(numbers(results.closed)).toEqual([3])
@@ -124,11 +128,10 @@ describe('searchCommandBar', () => {
     const evan = { author: { login: 'evan', kind: 'user' as const } }
 
     it('finds authors by part of their login, with their PRs and open count', () => {
-      const [person, ...rest] = search([
-        snap(1, 'a', evan),
-        snap(2, 'b', { ...evan, status: 'closed' }),
-        snap(3, 'c'),
-      ], '@ev').people
+      const [person, ...rest] = search(
+        [snap(1, 'a', evan), snap(2, 'b', { ...evan, status: 'closed' }), snap(3, 'c')],
+        '@ev',
+      ).people
       expect(rest).toEqual([])
       expect(person!.login).toBe('evan')
       expect(person!.openCount).toBe(1)
@@ -141,7 +144,7 @@ describe('searchCommandBar', () => {
       expect(people.map(p => p.login)).toEqual(['anton', 'anna'])
     })
 
-    it('doesn\'t look for people in a search of several words', () => {
+    it("doesn't look for people in a search of several words", () => {
       expect(search([snap(1, 'anna popover')], 'anna popover').people).toEqual([])
     })
   })
@@ -154,11 +157,11 @@ describe('parsePrReference', () => {
     ['https://app.graphite.com/github/pr/o/r.js/12/Some-title', 'Graphite link'],
     ['https://app.graphite.dev/github/pr/o/r.js/12', 'older Graphite link'],
     ['  o/r.js#12 ', 'owner/name#number'],
-  ])('reads %s (%s)', (text) => {
+  ])('reads %s (%s)', text => {
     expect(parsePrReference(text)).toEqual({ repo: 'o/r.js', number: 12 })
   })
 
-  it.each(['12', '#12', 'popover', 'https://github.com/o/r/issues/12'])('leaves %s alone', (text) => {
+  it.each(['12', '#12', 'popover', 'https://github.com/o/r/issues/12'])('leaves %s alone', text => {
     expect(parsePrReference(text)).toBeNull()
   })
 })

@@ -74,7 +74,7 @@ export interface TurnBucket {
 
 /** The turns the stack's PRs are in, most relevant first. */
 export function turnBuckets(members: TurnMember[], turns: Turns): TurnBucket[] {
-  return TURN_ORDER.flatMap((turn) => {
+  return TURN_ORDER.flatMap(turn => {
     const inTurn = members.filter(m => turns.get(m.pr.key) === turn)
     return inTurn.length ? [bucket(turn, inTurn)] : []
   })
@@ -85,7 +85,11 @@ function bucket(turn: Turn, members: TurnMember[]): TurnBucket {
     turn,
     prKeys: members.map(m => m.pr.key),
     waitingFor: null,
-    since: members.flatMap(m => m.progress?.since ?? []).sort().at(0) ?? null,
+    since:
+      members
+        .flatMap(m => m.progress?.since ?? [])
+        .sort()
+        .at(0) ?? null,
   }
   switch (turn) {
     case 'yours':
@@ -120,10 +124,14 @@ const prCount = (count: number) => (count === 1 ? '1 PR' : `${count} PRs`)
 export function turnHeadline({ turn, label, waitingFor, prKeys }: TurnBucket): string {
   const count = prCount(prKeys.length)
   switch (turn) {
-    case 'yours': return `${label} on ${count}`
-    case 'merge': return `${count} can merge now`
-    case 'waiting': return waitingFor ? `Waiting for ${waitingFor}` : `${label} · ${count}`
-    case 'draft': return prKeys.length === 1 ? 'Draft' : `${prKeys.length} drafts`
+    case 'yours':
+      return `${label} on ${count}`
+    case 'merge':
+      return `${count} can merge now`
+    case 'waiting':
+      return waitingFor ? `Waiting for ${waitingFor}` : `${label} · ${count}`
+    case 'draft':
+      return prKeys.length === 1 ? 'Draft' : `${prKeys.length} drafts`
   }
 }
 
@@ -134,7 +142,5 @@ export function turnHeadline({ turn, label, waitingFor, prKeys }: TurnBucket): s
 export function leadingTone(members: TurnMember[], turns: Turns): ProgressTone | null {
   if (!members.length || members.some(m => turns.get(m.pr.key) == null)) return null
   const lead = TURN_ORDER.find(turn => members.some(m => turns.get(m.pr.key) === turn))
-  return weakestTone(members
-    .filter(m => turns.get(m.pr.key) === lead)
-    .map(m => m.progress?.tone ?? 'waiting'))
+  return weakestTone(members.filter(m => turns.get(m.pr.key) === lead).map(m => m.progress?.tone ?? 'waiting'))
 }

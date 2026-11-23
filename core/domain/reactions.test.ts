@@ -11,11 +11,11 @@ describe('reactorsLabel', () => {
     expect(reactorsLabel(['ada', 'grace', 'linus'], 3)).toBe('@ada, @grace and @linus')
   })
 
-  it('counts the people it doesn\'t know', () => {
+  it("counts the people it doesn't know", () => {
     expect(reactorsLabel(['ada', 'grace'], 165)).toBe('@ada, @grace and 163 more')
   })
 
-  it('doesn\'t claim fewer people than it can name', () => {
+  it("doesn't claim fewer people than it can name", () => {
     expect(reactorsLabel(['ada', 'grace'], 1)).toBe('@ada and @grace')
   })
 

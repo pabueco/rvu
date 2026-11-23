@@ -1,5 +1,12 @@
 import { DEFAULT_APPROVAL_RULES, viewerApprovals, type ApprovalRules, type MergeTurn } from './approval'
-import { deriveState, OVERRIDE_REASON, threadMessages, type DerivedState, type StateOverride, type StatePolicy } from './threadState'
+import {
+  deriveState,
+  OVERRIDE_REASON,
+  threadMessages,
+  type DerivedState,
+  type StateOverride,
+  type StatePolicy,
+} from './threadState'
 import { directRequest, type DirectRequest } from './roles'
 import type { ConvEvent, PullRequest, PullSnapshot, ThreadRecord, Viewer } from './types'
 
@@ -62,7 +69,13 @@ const seenThrough = (thread: ThreadRecord, pr: PullRequest, local: LocalState): 
 
 const byViewer = (m: ConvEvent, viewer: Viewer) => m.actor?.login.toLowerCase() === viewer.login.toLowerCase()
 
-function firstUnreadOf(thread: ThreadRecord, pr: PullRequest, messages: ConvEvent[], viewer: Viewer, local: LocalState): ConvEvent | null {
+function firstUnreadOf(
+  thread: ThreadRecord,
+  pr: PullRequest,
+  messages: ConvEvent[],
+  viewer: Viewer,
+  local: LocalState,
+): ConvEvent | null {
   if (local.readThrough[thread.key] === MARKED_UNREAD) return null
   const seen = seenThrough(thread, pr, local)
   return messages.find(m => !byViewer(m, viewer) && (seen === undefined || m.at > seen)) ?? null
@@ -70,7 +83,7 @@ function firstUnreadOf(thread: ThreadRecord, pr: PullRequest, messages: ConvEven
 
 /** The newest thing on a thread: its last message, or being asked to review or approved after it. */
 export function latestActivityAt(view: Pick<ThreadView, 'lastMessage' | 'reviewRequest' | 'mergeTurn'>): string | null {
-  const times = [view.lastMessage, view.reviewRequest, view.mergeTurn].flatMap(news => news ? [news.at] : [])
+  const times = [view.lastMessage, view.reviewRequest, view.mergeTurn].flatMap(news => (news ? [news.at] : []))
   return times.sort().at(-1) ?? null
 }
 
@@ -149,7 +162,13 @@ function descriptionView(s: PullSnapshot, description: ConvEvent, viewer: Viewer
 }
 
 /** Every thread on every open PR, with its state. The input to all thread views. */
-export function deriveThreadViews({ snapshots, viewer, local, policy, approvalRules = DEFAULT_APPROVAL_RULES }: DeriveInput): ThreadView[] {
+export function deriveThreadViews({
+  snapshots,
+  viewer,
+  local,
+  policy,
+  approvalRules = DEFAULT_APPROVAL_RULES,
+}: DeriveInput): ThreadView[] {
   const views: ThreadView[] = []
   const open = [...snapshots].filter(s => s.pr.status === 'open')
   const approvals = viewerApprovals(open, viewer, approvalRules)
@@ -158,7 +177,8 @@ export function deriveThreadViews({ snapshots, viewer, local, policy, approvalRu
     const approved = approvals.get(s.pr.key)
     const description = s.events.find(e => e.kind === 'description')
     if (description) views.push(descriptionView(s, description, viewer))
-    const threads = request && !s.threads.some(t => t.kind === 'main') ? [mainThreadBeforeDetails(s.pr), ...s.threads] : s.threads
+    const threads =
+      request && !s.threads.some(t => t.kind === 'main') ? [mainThreadBeforeDetails(s.pr), ...s.threads] : s.threads
     for (const thread of threads) {
       const messages = threadMessages(s, thread, policy)
       const derived = deriveState(s, thread, {
@@ -172,10 +192,10 @@ export function deriveThreadViews({ snapshots, viewer, local, policy, approvalRu
       })
       // An override only counts while it's what decided the state.
       const override = local.overrides[thread.key]
-      const overridden = Boolean(override) && (derived.reason === OVERRIDE_REASON)
+      const overridden = Boolean(override) && derived.reason === OVERRIDE_REASON
       const firstUnread = firstUnreadOf(thread, s.pr, messages, viewer, local)
-      const reviewRequest = thread.kind === 'main' ? request ?? undefined : undefined
-      const mergeTurn = thread.kind === 'main' ? approved?.mergeTurn ?? undefined : undefined
+      const reviewRequest = thread.kind === 'main' ? (request ?? undefined) : undefined
+      const mergeTurn = thread.kind === 'main' ? (approved?.mergeTurn ?? undefined) : undefined
       const seen = seenThrough(thread, s.pr, local)
       // Being asked to review, or the PR being approved, is news even without a message.
       // A PR is either the viewer's to review or theirs to merge, never both.
@@ -187,9 +207,10 @@ export function deriveThreadViews({ snapshots, viewer, local, policy, approvalRu
         messages,
         lastMessage: messages.at(-1) ?? null,
         lastFromOthers: messages.findLast(m => !byViewer(m, viewer)) ?? null,
-        review: thread.kind === 'review_summary'
-          ? s.events.find(e => e.kind === 'review' && e.threadKey === thread.key) ?? null
-          : null,
+        review:
+          thread.kind === 'review_summary'
+            ? (s.events.find(e => e.kind === 'review' && e.threadKey === thread.key) ?? null)
+            : null,
         unread: local.readThrough[thread.key] === MARKED_UNREAD || firstUnread !== null || unreadNews,
         firstUnread,
         overridden,

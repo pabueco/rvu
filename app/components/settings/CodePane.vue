@@ -6,17 +6,17 @@ import { whenPicked } from './options'
 
 const { codeDisplay, setCodeDisplay } = useCodeDisplay()
 
-const layoutOptions: { label: string, value: DiffLayout }[] = [
+const layoutOptions: { label: string; value: DiffLayout }[] = [
   { label: 'Auto', value: 'auto' },
   { label: 'Side by side', value: 'split' },
   { label: 'Stacked', value: 'stacked' },
 ]
-const markerOptions: { label: string, value: ChangeMarkers }[] = [
+const markerOptions: { label: string; value: ChangeMarkers }[] = [
   { label: 'Bars', value: 'bars' },
   { label: '+ and −', value: 'classic' },
   { label: 'Nothing', value: 'none' },
 ]
-const changedWordsOptions: { label: string, value: ChangedWords }[] = [
+const changedWordsOptions: { label: string; value: ChangedWords }[] = [
   { label: 'Words', value: 'word-alt' },
   { label: 'Characters', value: 'char' },
   { label: 'Off', value: 'none' },
@@ -25,22 +25,32 @@ const pickLayout = whenPicked(layoutOptions, layout => setCodeDisplay({ layout }
 const pickMarkers = whenPicked(markerOptions, markers => setCodeDisplay({ markers }))
 const pickChangedWords = whenPicked(changedWordsOptions, changedWords => setCodeDisplay({ changedWords }))
 
-const { text: font, commit: commitFont } = useEditedText(() => codeDisplay.value.font, text => setCodeDisplay({ font: text.trim() }))
-const { text: features, commit: commitFeatures } = useEditedText(() => codeDisplay.value.fontFeatures, text => setCodeDisplay({ fontFeatures: text.trim() }))
+const { text: font, commit: commitFont } = useEditedText(
+  () => codeDisplay.value.font,
+  text => setCodeDisplay({ font: text.trim() }),
+)
+const { text: features, commit: commitFeatures } = useEditedText(
+  () => codeDisplay.value.fontFeatures,
+  text => setCodeDisplay({ fontFeatures: text.trim() }),
+)
 
 const ligatures = computed(() => ligaturesOn(codeDisplay.value.fontFeatures))
 
 const { setting: editor, setEditor, label: editorName, open: openEditor } = useEditor()
 const { checkouts } = useWorkspace()
 
-const editorOptions: { label: string, value: EditorId | 'custom' }[] = [
+const editorOptions: { label: string; value: EditorId | 'custom' }[] = [
   ...EDITOR_PRESETS.map(preset => ({ label: preset.label, value: preset.id })),
   { label: 'Custom command', value: 'custom' },
 ]
 const editorChoice = computed(() => (editor.value.kind === 'preset' ? editor.value.id : 'custom'))
-const pickEditor = whenPicked(editorOptions, choice => setEditor(choice === 'custom'
-  ? { kind: 'custom', command: editor.value.kind === 'custom' ? editor.value.command : '' }
-  : { kind: 'preset', id: choice }))
+const pickEditor = whenPicked(editorOptions, choice =>
+  setEditor(
+    choice === 'custom'
+      ? { kind: 'custom', command: editor.value.kind === 'custom' ? editor.value.command : '' }
+      : { kind: 'preset', id: choice },
+  ),
+)
 const { text: editorCommand, commit: commitEditorCommand } = useEditedText(
   () => (editor.value.kind === 'custom' ? editor.value.command : ''),
   text => setEditor({ kind: 'custom', command: text.trim() }),
@@ -51,7 +61,8 @@ const sampleCheckout = computed(() => {
   const [repo, folder] = Object.entries(checkouts.value)[0] ?? []
   return repo && folder ? { repo, folder } : null
 })
-const setLigatures = (on: boolean) => setCodeDisplay({ fontFeatures: withLigatures(codeDisplay.value.fontFeatures, on) })
+const setLigatures = (on: boolean) =>
+  setCodeDisplay({ fontFeatures: withLigatures(codeDisplay.value.fontFeatures, on) })
 
 /**
  * A small real diff, drawn by the same renderer with these settings. Its lines are short,
@@ -87,14 +98,15 @@ const SAMPLE_PATCH = `diff --git a/src/retry.ts b/src/retry.ts
   <div class="flex flex-col gap-5 @3xl:grid @3xl:grid-cols-2 @3xl:items-start">
     <figure class="sticky top-0 z-10 space-y-1.5 bg-default @3xl:col-start-2 @3xl:row-start-1">
       <!-- Labelled like the sections beside it. -->
-      <figcaption class="px-0.5 text-xs font-medium text-muted">
-        Preview
-      </figcaption>
+      <figcaption class="px-0.5 text-xs font-medium text-muted">Preview</figcaption>
       <CodeDiff label="Sample diff" :patch="SAMPLE_PATCH" />
     </figure>
     <div class="min-w-0 space-y-5 @3xl:col-start-1 @3xl:row-start-1">
       <SettingsSection label="Diffs">
-        <SettingsRow label="Layout" description="Auto shows side by side when there’s room, and stacked when the diff is narrow.">
+        <SettingsRow
+          label="Layout"
+          description="Auto shows side by side when there’s room, and stacked when the diff is narrow."
+        >
           <UTabs
             :model-value="codeDisplay.layout"
             :items="layoutOptions"
@@ -131,10 +143,18 @@ const SAMPLE_PATCH = `diff --git a/src/retry.ts b/src/retry.ts
           />
         </SettingsRow>
         <SettingsRow v-slot="{ id }" label="Color changed lines">
-          <USwitch :id="id" :model-value="codeDisplay.backgrounds" @update:model-value="setCodeDisplay({ backgrounds: $event })" />
+          <USwitch
+            :id="id"
+            :model-value="codeDisplay.backgrounds"
+            @update:model-value="setCodeDisplay({ backgrounds: $event })"
+          />
         </SettingsRow>
         <SettingsRow v-slot="{ id }" label="Line numbers">
-          <USwitch :id="id" :model-value="codeDisplay.lineNumbers" @update:model-value="setCodeDisplay({ lineNumbers: $event })" />
+          <USwitch
+            :id="id"
+            :model-value="codeDisplay.lineNumbers"
+            @update:model-value="setCodeDisplay({ lineNumbers: $event })"
+          />
         </SettingsRow>
         <SettingsRow v-slot="{ id }" label="Wrap long lines" description="Otherwise they scroll sideways.">
           <USwitch :id="id" :model-value="codeDisplay.wrap" @update:model-value="setCodeDisplay({ wrap: $event })" />
@@ -160,7 +180,11 @@ const SAMPLE_PATCH = `diff --git a/src/retry.ts b/src/retry.ts
             @change="commitFont"
           />
         </SettingsRow>
-        <SettingsRow v-slot="{ id }" label="Ligatures" description="Joins pairs like != and => into one glyph, if the font has them.">
+        <SettingsRow
+          v-slot="{ id }"
+          label="Ligatures"
+          description="Joins pairs like != and => into one glyph, if the font has them."
+        >
           <USwitch :id="id" :model-value="ligatures" @update:model-value="setLigatures" />
         </SettingsRow>
         <SettingsRow v-slot="{ id }" stacked>
@@ -195,8 +219,18 @@ const SAMPLE_PATCH = `diff --git a/src/retry.ts b/src/retry.ts
       </SettingsSection>
 
       <SettingsSection label="Editor">
-        <SettingsRow v-slot="{ id }" label="Open files and worktrees in" description="Where the PR is checked out, through the editor’s command.">
-          <USelect :id="id" :model-value="editorChoice" :items="editorOptions" class="w-44" @update:model-value="pickEditor" />
+        <SettingsRow
+          v-slot="{ id }"
+          label="Open files and worktrees in"
+          description="Where the PR is checked out, through the editor’s command."
+        >
+          <USelect
+            :id="id"
+            :model-value="editorChoice"
+            :items="editorOptions"
+            class="w-44"
+            @update:model-value="pickEditor"
+          />
         </SettingsRow>
         <SettingsRow v-if="editor.kind === 'custom'" v-slot="{ id }" label="Command" stacked>
           <UTextarea
@@ -206,7 +240,7 @@ const SAMPLE_PATCH = `diff --git a/src/retry.ts b/src/retry.ts
             :ui="{ base: 'font-mono text-xs' }"
             :rows="2"
             autoresize
-            placeholder="subl &quot;$CODECOMMS_FOLDER&quot;"
+            placeholder='subl "$CODECOMMS_FOLDER"'
             autocapitalize="off"
             autocomplete="off"
             spellcheck="false"
@@ -217,17 +251,24 @@ const SAMPLE_PATCH = `diff --git a/src/retry.ts b/src/retry.ts
           </p>
           <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
             <template v-for="variable in EDITOR_VARIABLES" :key="variable.name">
-              <dt class="font-mono text-highlighted">
-                ${{ variable.name }}
-              </dt>
+              <dt class="font-mono text-highlighted">${{ variable.name }}</dt>
               <dd class="text-muted">
                 {{ variable.description }}
               </dd>
             </template>
           </dl>
         </SettingsRow>
-        <SettingsRow v-if="sampleCheckout" label="Try it" :description="`Opens the checkout of ${sampleCheckout.repo} in ${editorName}.`">
-          <UButton label="Open" variant="outline" color="neutral" @click="openEditor({ folder: sampleCheckout.folder })" />
+        <SettingsRow
+          v-if="sampleCheckout"
+          label="Try it"
+          :description="`Opens the checkout of ${sampleCheckout.repo} in ${editorName}.`"
+        >
+          <UButton
+            label="Open"
+            variant="outline"
+            color="neutral"
+            @click="openEditor({ folder: sampleCheckout.folder })"
+          />
         </SettingsRow>
       </SettingsSection>
     </div>

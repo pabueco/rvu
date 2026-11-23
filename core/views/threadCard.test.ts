@@ -13,7 +13,12 @@ function view(title: string, extra: object = {}): ThreadView {
     overridden: false,
     messages: [{ id: 'huge', body: 'x'.repeat(1000), bodyHtml: '<p>huge</p>' }],
     lastMessage: {
-      id: 'm1', kind: 'comment', prKey: 'p', at: '2026-01-01T00:00:00Z', actor: { login: 'anna', kind: 'user' }, body: 'please look',
+      id: 'm1',
+      kind: 'comment',
+      prKey: 'p',
+      at: '2026-01-01T00:00:00Z',
+      actor: { login: 'anna', kind: 'user' },
+      body: 'please look',
     },
     review: null,
     pr: { key: 'o/r#7', repo: 'o/r', number: 7, title, stats: { additions: 1, deletions: 2, changedFiles: 3 } },
@@ -28,33 +33,51 @@ describe('threadCard', () => {
   it('says what happened on the thread', () => {
     const card = threadCard(view('Add retry'), 'me', parse)
     expect(card).toMatchObject({
-      threadKey: 'A', prKey: 'o/r#7', title: 'Add retry', capitalize: false, number: 7, kind: 'comment',
-      preview: 'please look', at: '2026-01-01T00:00:00Z', unread: true, state: 'needs_you', reason: 'anna replied',
-      outdated: false, inlineComments: 0, reviewStats: null,
+      threadKey: 'A',
+      prKey: 'o/r#7',
+      title: 'Add retry',
+      capitalize: false,
+      number: 7,
+      kind: 'comment',
+      preview: 'please look',
+      at: '2026-01-01T00:00:00Z',
+      unread: true,
+      state: 'needs_you',
+      reason: 'anna replied',
+      outdated: false,
+      inlineComments: 0,
+      reviewStats: null,
     })
     expect(card.text).toContain('anna')
     expect(card.compactText).toContain('client.ts:42')
   })
 
   it('parses the title with the format in use', () => {
-    expect(threadCard(view('fix(login): keep the session'), 'me', parse)).toMatchObject({ title: 'keep the session', capitalize: true })
+    expect(threadCard(view('fix(login): keep the session'), 'me', parse)).toMatchObject({
+      title: 'keep the session',
+      capitalize: true,
+    })
   })
 
-  it('carries the draft it\'s given', () => {
+  it("carries the draft it's given", () => {
     expect(threadCard(view('x'), 'me', parse, 'queued').draft).toBe('queued')
   })
 
-  it('counts a review\'s inline comments', () => {
+  it("counts a review's inline comments", () => {
     const review = { id: 'r', kind: 'review', prKey: 'p', at: 't', actor: null, inlineCommentCount: 4 }
     expect(threadCard(view('x', { review }), 'me', parse).inlineComments).toBe(4)
   })
 
   it('gives a review request its size, in place of a preview', () => {
-    const card = threadCard(view('x', {
-      lastMessage: null,
-      thread: { key: 'A', kind: 'main', isOutdated: false },
-      reviewRequest: { at: 't1', by: 'anna', again: false },
-    }), 'me', parse)
+    const card = threadCard(
+      view('x', {
+        lastMessage: null,
+        thread: { key: 'A', kind: 'main', isOutdated: false },
+        reviewRequest: { at: 't1', by: 'anna', again: false },
+      }),
+      'me',
+      parse,
+    )
     expect(card.kind).toBe('review_requested')
     expect(card.reviewStats).toEqual({ additions: 1, deletions: 2, changedFiles: 3 })
   })
@@ -69,7 +92,11 @@ describe('prGroupHeader', () => {
 
   it('shows the parsed title, and keeps the whole one for hovering', () => {
     expect(prGroupHeader(pr, parse)).toEqual({
-      title: 'keep it', capitalize: true, number: 7, closed: false, fullTitle: 'o/r #7 fix: keep it',
+      title: 'keep it',
+      capitalize: true,
+      number: 7,
+      closed: false,
+      fullTitle: 'o/r #7 fix: keep it',
     })
   })
 

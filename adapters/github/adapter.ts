@@ -3,16 +3,90 @@ import type { MentionableUser } from '../../core/compose/editing'
 import type { ViewedState } from '../../core/domain/fileSeen'
 import type { FileChange } from '../../core/domain/prFiles'
 import type { PrStateChange } from '../../core/domain/prStatus'
-import type { CheckDetail, MessageRemote, PrSignals, PullRequest, PullSnapshot, PushActivity, Reaction, ReactionContent, ReactorLists, ReviewVerdict, Viewer } from '../../core/domain/types'
-import { HostError, type HostAdapter, type PullIndexPage, type PullThreadStates, type RateBudget, type RepoInfo } from '../../core/sync/interfaces'
+import type {
+  CheckDetail,
+  MessageRemote,
+  PrSignals,
+  PullRequest,
+  PullSnapshot,
+  PushActivity,
+  Reaction,
+  ReactionContent,
+  ReactorLists,
+  ReviewVerdict,
+  Viewer,
+} from '../../core/domain/types'
 import {
-  decodeFileContent, mapActivity, mapCheckDetail, mapPull, mapPullFile, mapPullRequest, mapReactions, mapReactors, mapRestPull, mapSignals, mapViewedFiles,
-  type RawActivity, type RawCheckContext, type RawCheckDetail, type RawConnection, type RawFileContent, type RawPull, type RawPullFile, type RawPullSummary, type RawReactionGroup, type RawReactorGroup, type RawRestPull, type RawSignals, type RawThread,
+  HostError,
+  type HostAdapter,
+  type PullIndexPage,
+  type PullThreadStates,
+  type RateBudget,
+  type RepoInfo,
+} from '../../core/sync/interfaces'
+import {
+  decodeFileContent,
+  mapActivity,
+  mapCheckDetail,
+  mapPull,
+  mapPullFile,
+  mapPullRequest,
+  mapReactions,
+  mapReactors,
+  mapRestPull,
+  mapSignals,
+  mapViewedFiles,
+  type RawActivity,
+  type RawCheckContext,
+  type RawCheckDetail,
+  type RawConnection,
+  type RawFileContent,
+  type RawPull,
+  type RawPullFile,
+  type RawPullSummary,
+  type RawReactionGroup,
+  type RawReactorGroup,
+  type RawRestPull,
+  type RawSignals,
+  type RawThread,
 } from './mapping'
 import {
-  ADD_COMMENT, ADD_REACTION, DELETE_PENDING_REVIEW, START_PENDING_REVIEW, SUBMIT_PENDING_REVIEW, SUBMIT_REVIEW, CHECK_DETAILS, CLOSE_PULL, CONVERT_PULL_TO_DRAFT, DELETE_ISSUE_COMMENT, DELETE_REVIEW_COMMENT, MARK_PULL_READY, MENTIONABLE_USERS, MORE_COMMENTS, MORE_REVIEWS, MORE_THREAD_COMMENTS, MORE_THREADS, PULL_SIGNALS,
-  PULLS_BY_ID, PULLS_SIGNALS, REACTORS, REMOVE_REACTION, REOPEN_PULL, REPLY_TO_THREAD, RESOLVE_THREAD, SEARCH_PULL_NUMBERS, THREAD_STATES_BY_ID, UNRESOLVE_THREAD, UPDATE_ISSUE_COMMENT, UPDATE_PULL, UPDATE_REVIEW,
-  UPDATE_REVIEW_COMMENT, MARK_FILE_VIEWED, UNMARK_FILE_VIEWED, VIEWED_FILES, pullsByBranchQuery,
+  ADD_COMMENT,
+  ADD_REACTION,
+  DELETE_PENDING_REVIEW,
+  START_PENDING_REVIEW,
+  SUBMIT_PENDING_REVIEW,
+  SUBMIT_REVIEW,
+  CHECK_DETAILS,
+  CLOSE_PULL,
+  CONVERT_PULL_TO_DRAFT,
+  DELETE_ISSUE_COMMENT,
+  DELETE_REVIEW_COMMENT,
+  MARK_PULL_READY,
+  MENTIONABLE_USERS,
+  MORE_COMMENTS,
+  MORE_REVIEWS,
+  MORE_THREAD_COMMENTS,
+  MORE_THREADS,
+  PULL_SIGNALS,
+  PULLS_BY_ID,
+  PULLS_SIGNALS,
+  REACTORS,
+  REMOVE_REACTION,
+  REOPEN_PULL,
+  REPLY_TO_THREAD,
+  RESOLVE_THREAD,
+  SEARCH_PULL_NUMBERS,
+  THREAD_STATES_BY_ID,
+  UNRESOLVE_THREAD,
+  UPDATE_ISSUE_COMMENT,
+  UPDATE_PULL,
+  UPDATE_REVIEW,
+  UPDATE_REVIEW_COMMENT,
+  MARK_FILE_VIEWED,
+  UNMARK_FILE_VIEWED,
+  VIEWED_FILES,
+  pullsByBranchQuery,
 } from './queries'
 import type { Transport, TransportResponse } from './transport'
 
@@ -51,15 +125,16 @@ const REVIEW_EVENTS: Record<ReviewVerdict, string> = {
 function errorFrom(res: TransportResponse): HostError {
   let message = `GitHub returned ${res.status}`
   try {
-    const parsed = JSON.parse(res.body) as { message?: string, errors?: unknown }
+    const parsed = JSON.parse(res.body) as { message?: string; errors?: unknown }
     if (parsed.message) message = parsed.message
     // "Validation Failed" says nothing. The reasons are in here.
     if (Array.isArray(parsed.errors)) {
-      const reasons = parsed.errors.flatMap((e: { message?: unknown } | null) => typeof e?.message === 'string' ? [e.message] : [])
+      const reasons = parsed.errors.flatMap((e: { message?: unknown } | null) =>
+        typeof e?.message === 'string' ? [e.message] : [],
+      )
       if (reasons.length) message = reasons.join('; ')
     }
-  }
-  catch {
+  } catch {
     // Not JSON, such as an HTML error page. The status is all we have.
   }
 
@@ -67,9 +142,7 @@ function errorFrom(res: TransportResponse): HostError {
   const reset = Number(res.headers['x-ratelimit-reset'])
   const exhausted = res.headers['x-ratelimit-remaining'] === '0'
   if (res.status === 429 || (res.status === 403 && (exhausted || retryAfter > 0))) {
-    const ms = retryAfter > 0
-      ? retryAfter * 1000
-      : exhausted && reset ? Math.max(reset * 1000 - Date.now(), 0) : 60_000
+    const ms = retryAfter > 0 ? retryAfter * 1000 : exhausted && reset ? Math.max(reset * 1000 - Date.now(), 0) : 60_000
     return new HostError('rate_limited', message, ms)
   }
   if (res.status === 401 || res.status === 403) return new HostError('auth', message)
@@ -102,8 +175,7 @@ export class GitHubAdapter implements HostAdapter {
     let res: TransportResponse
     try {
       res = await this.transport.request(req)
-    }
-    catch {
+    } catch {
       // Transport errors are technical. All that matters here is the outcome.
       throw new HostError('network', 'Couldn’t reach GitHub.')
     }
@@ -132,12 +204,13 @@ export class GitHubAdapter implements HostAdapter {
       body: JSON.stringify({ query, variables }),
     })
     if (res.status !== 200) throw errorFrom(res)
-    const parsed = JSON.parse(res.body) as { data?: T | null, errors?: { type?: string, message: string }[] }
+    const parsed = JSON.parse(res.body) as { data?: T | null; errors?: { type?: string; message: string }[] }
     const errors = parsed.errors ?? []
     if (errors.some(e => e.type === 'RATE_LIMITED')) throw new HostError('rate_limited', errors[0]!.message, 60_000)
     // A deleted node comes back as a null plus an error. The data is still good.
     const fatal = errors.filter(e => e.type !== 'NOT_FOUND')
-    if (!parsed.data || fatal.length) throw new HostError('query', (fatal[0] ?? errors[0])?.message ?? 'Empty GraphQL response')
+    if (!parsed.data || fatal.length)
+      throw new HostError('query', (fatal[0] ?? errors[0])?.message ?? 'Empty GraphQL response')
     return parsed.data
   }
 
@@ -145,10 +218,9 @@ export class GitHubAdapter implements HostAdapter {
     const user = await this.get<{ login: string }>('/user')
     let teams: string[] = []
     try {
-      const raw = await this.get<{ slug: string, organization: { login: string } }[]>('/user/teams?per_page=100')
+      const raw = await this.get<{ slug: string; organization: { login: string } }[]>('/user/teams?per_page=100')
       teams = raw.map(t => `${t.organization.login}/${t.slug}`)
-    }
-    catch (e) {
+    } catch (e) {
       // Team lookups need read:org. Without it, team requests just don't match.
       if (!(e instanceof HostError) || e.kind === 'network') throw e
     }
@@ -156,7 +228,7 @@ export class GitHubAdapter implements HostAdapter {
   }
 
   async repoInfo(repo: string): Promise<RepoInfo> {
-    const raw = await this.get<{ full_name: string, permissions?: { push?: boolean } }>(`/repos/${repo}`)
+    const raw = await this.get<{ full_name: string; permissions?: { push?: boolean } }>(`/repos/${repo}`)
     return { key: raw.full_name, canPush: raw.permissions?.push ?? false }
   }
 
@@ -179,7 +251,7 @@ export class GitHubAdapter implements HostAdapter {
   async listInvolvedPulls(repo: string, login: string): Promise<Set<number>> {
     type Page = {
       search: {
-        pageInfo: { hasNextPage: boolean, endCursor: string | null }
+        pageInfo: { hasNextPage: boolean; endCursor: string | null }
         nodes: ({ number?: number } | null)[]
       }
     }
@@ -228,7 +300,10 @@ export class GitHubAdapter implements HostAdapter {
   }
 
   async fetchThreadStates(_repo: string, nodeIds: string[]): Promise<PullThreadStates[]> {
-    type Raw = { id?: string, reviewThreads?: { nodes: ({ id: string, isResolved: boolean, isOutdated: boolean } | null)[] } } | null
+    type Raw = {
+      id?: string
+      reviewThreads?: { nodes: ({ id: string; isResolved: boolean; isOutdated: boolean } | null)[] }
+    } | null
     const { nodes } = await this.graphql<{ nodes: Raw[] }>(THREAD_STATES_BY_ID, { ids: nodeIds })
     const states: PullThreadStates[] = []
     for (const raw of nodes) {
@@ -249,7 +324,10 @@ export class GitHubAdapter implements HostAdapter {
     let first: Raw | null = null
     let after: string | null = null
     do {
-      const { node }: { node: Raw | null } = await this.graphql<{ node: Raw | null }>(PULL_SIGNALS, { id: nodeId, after })
+      const { node }: { node: Raw | null } = await this.graphql<{ node: Raw | null }>(PULL_SIGNALS, {
+        id: nodeId,
+        after,
+      })
       // `node` returns an empty object for an id of another type.
       if (!node?.mergeable) return null
       first ??= node
@@ -260,24 +338,30 @@ export class GitHubAdapter implements HostAdapter {
     return mapSignals(first, contexts)
   }
 
-  async fetchManySignals(nodeIds: string[]): Promise<{ nodeId: string, signals: PrSignals }[]> {
-    type Raw = (RawSignals & { id?: string, statusCheckRollup: { contexts: RawConnection<RawCheckContext> } | null }) | null
+  async fetchManySignals(nodeIds: string[]): Promise<{ nodeId: string; signals: PrSignals }[]> {
+    type Raw =
+      (RawSignals & { id?: string; statusCheckRollup: { contexts: RawConnection<RawCheckContext> } | null }) | null
     const { nodes } = await this.graphql<{ nodes: Raw[] }>(PULLS_SIGNALS, { ids: nodeIds })
-    const results: { nodeId: string, signals: PrSignals }[] = []
+    const results: { nodeId: string; signals: PrSignals }[] = []
     for (const raw of nodes) {
       // `nodes` returns an empty object for an id of another type.
       if (!raw?.id) continue
       const page = raw.statusCheckRollup?.contexts
       const signals = page?.pageInfo?.hasNextPage
         ? await this.fetchSignals(raw.id)
-        : mapSignals(raw, (page?.nodes ?? []).filter(c => c !== null))
+        : mapSignals(
+            raw,
+            (page?.nodes ?? []).filter(c => c !== null),
+          )
       if (signals) results.push({ nodeId: raw.id, signals })
     }
     return results
   }
 
   async fetchCheckDetails(runIds: string[]): Promise<Record<string, CheckDetail>> {
-    const { nodes } = await this.graphql<{ nodes: (RawCheckDetail | null)[] }>(CHECK_DETAILS, { ids: runIds.slice(0, MAX_NODES) })
+    const { nodes } = await this.graphql<{ nodes: (RawCheckDetail | null)[] }>(CHECK_DETAILS, {
+      ids: runIds.slice(0, MAX_NODES),
+    })
     const details: Record<string, CheckDetail> = {}
     for (const raw of nodes) {
       if (raw?.id) details[raw.id] = mapCheckDetail(raw)
@@ -286,9 +370,7 @@ export class GitHubAdapter implements HostAdapter {
   }
 
   async fetchPushActivity(repo: string, headRef: string): Promise<PushActivity[]> {
-    const raw = await this.get<RawActivity[]>(
-      `/repos/${repo}/activity?ref=${encodeURIComponent(headRef)}&per_page=100`,
-    )
+    const raw = await this.get<RawActivity[]>(`/repos/${repo}/activity?ref=${encodeURIComponent(headRef)}&per_page=100`)
     return mapActivity(raw)
   }
 
@@ -296,7 +378,10 @@ export class GitHubAdapter implements HostAdapter {
     const files: FileChange[] = []
     let hasNext = true
     for (let page = 1; hasNext; page++) {
-      const res = await this.send({ method: 'GET', path: `/repos/${repo}/pulls/${number}/files?per_page=100&page=${page}` })
+      const res = await this.send({
+        method: 'GET',
+        path: `/repos/${repo}/pulls/${number}/files?per_page=100&page=${page}`,
+      })
       if (res.status !== 200) throw errorFrom(res)
       files.push(...(JSON.parse(res.body) as RawPullFile[]).map(mapPullFile))
       hasNext = hasNextLink(res)
@@ -323,7 +408,7 @@ export class GitHubAdapter implements HostAdapter {
   }
 
   async fetchViewedFiles(prNodeId: string): Promise<Record<string, ViewedState>> {
-    type Page = { node: { files: RawConnection<{ path: string, viewerViewedState: string }> | null } | null }
+    type Page = { node: { files: RawConnection<{ path: string; viewerViewedState: string }> | null } | null }
     const viewed: Record<string, ViewedState> = {}
     let after: string | null = null
     do {
@@ -344,7 +429,10 @@ export class GitHubAdapter implements HostAdapter {
   }
 
   async startPendingReview(prNodeId: string): Promise<string> {
-    const data = await this.graphql<{ addPullRequestReview: { pullRequestReview: { id: string } } }>(START_PENDING_REVIEW, { id: prNodeId })
+    const data = await this.graphql<{ addPullRequestReview: { pullRequestReview: { id: string } } }>(
+      START_PENDING_REVIEW,
+      { id: prNodeId },
+    )
     return data.addPullRequestReview.pullRequestReview.id
   }
 
@@ -365,10 +453,14 @@ export class GitHubAdapter implements HostAdapter {
 
   async setThreadResolved(threadId: string, resolved: boolean): Promise<boolean> {
     if (resolved) {
-      const data = await this.graphql<{ resolveReviewThread: { thread: { isResolved: boolean } } }>(RESOLVE_THREAD, { id: threadId })
+      const data = await this.graphql<{ resolveReviewThread: { thread: { isResolved: boolean } } }>(RESOLVE_THREAD, {
+        id: threadId,
+      })
       return data.resolveReviewThread.thread.isResolved
     }
-    const data = await this.graphql<{ unresolveReviewThread: { thread: { isResolved: boolean } } }>(UNRESOLVE_THREAD, { id: threadId })
+    const data = await this.graphql<{ unresolveReviewThread: { thread: { isResolved: boolean } } }>(UNRESOLVE_THREAD, {
+      id: threadId,
+    })
     return data.unresolveReviewThread.thread.isResolved
   }
 
@@ -384,7 +476,9 @@ export class GitHubAdapter implements HostAdapter {
   }
 
   async reactors(subjectId: string): Promise<ReactorLists> {
-    const data = await this.graphql<{ node: { reactionGroups: RawReactorGroup[] | null } | null }>(REACTORS, { id: subjectId })
+    const data = await this.graphql<{ node: { reactionGroups: RawReactorGroup[] | null } | null }>(REACTORS, {
+      id: subjectId,
+    })
     return mapReactors(data.node?.reactionGroups ?? null)
   }
 
@@ -435,7 +529,7 @@ export class GitHubAdapter implements HostAdapter {
   private async uploadRepoId(repo: string): Promise<number> {
     const cached = this.uploadRepoIds.get(repo)
     if (cached) return cached
-    const raw = await this.get<{ id: number, permissions?: { push?: boolean } }>(`/repos/${repo}`)
+    const raw = await this.get<{ id: number; permissions?: { push?: boolean } }>(`/repos/${repo}`)
     if (!raw.permissions?.push) throw new HostError('not_found', NO_UPLOAD_ACCESS)
     this.uploadRepoIds.set(repo, raw.id)
     return raw.id
@@ -449,8 +543,7 @@ export class GitHubAdapter implements HostAdapter {
     let res: TransportResponse
     try {
       res = await this.transport.upload(query.toString(), file.bytes)
-    }
-    catch {
+    } catch {
       throw new HostError('network', 'Couldn’t reach GitHub.')
     }
     // It answers 404 rather than 403 when the viewer can't write.
@@ -460,8 +553,7 @@ export class GitHubAdapter implements HostAdapter {
     let url: string | undefined
     try {
       url = (JSON.parse(res.body) as { url?: string }).url
-    }
-    catch {
+    } catch {
       // Handled below, along with a response that has no URL.
     }
     if (!url?.startsWith('https://')) throw new HostError('server', 'GitHub didn’t return a link for the upload.')
@@ -473,10 +565,14 @@ export class GitHubAdapter implements HostAdapter {
     const users: MentionableUser[] = []
     let after: string | null = null
     do {
-      type Page = { repository: { mentionableUsers: {
-        pageInfo: { hasNextPage: boolean, endCursor: string | null }
-        nodes: ({ login: string, name: string | null } | null)[]
-      } } | null }
+      type Page = {
+        repository: {
+          mentionableUsers: {
+            pageInfo: { hasNextPage: boolean; endCursor: string | null }
+            nodes: ({ login: string; name: string | null } | null)[]
+          }
+        } | null
+      }
       const data: Page = await this.graphql<Page>(MENTIONABLE_USERS, { owner, name, after })
       const page = data.repository?.mentionableUsers
       if (!page) break

@@ -20,7 +20,7 @@ const selected = computed(() => props.description !== null && selectedThreadKey.
 const preview = computed(() => previewOf(props.description?.lastMessage?.body))
 
 const button = ref<HTMLElement | null>(null)
-watch(selected, (isSelected) => {
+watch(selected, isSelected => {
   if (isSelected) button.value?.scrollIntoView({ block: 'nearest' })
 })
 
@@ -29,12 +29,13 @@ function showSource(link: PrLink) {
   if (main) void openThread(main, link.eventId)
 }
 
-const menuOf = (link: PrLink) => [[
-  { label: 'Open link', icon: 'i-lucide-external-link', onSelect: () => void openExternal(link.url) },
-  { label: 'Copy link', icon: 'i-lucide-link', onSelect: () => void copy(link.url, 'link') },
-  { label: 'Show source comment', icon: 'i-lucide-message-square', onSelect: () => showSource(link) },
-]]
-
+const menuOf = (link: PrLink) => [
+  [
+    { label: 'Open link', icon: 'i-lucide-external-link', onSelect: () => void openExternal(link.url) },
+    { label: 'Copy link', icon: 'i-lucide-link', onSelect: () => void copy(link.url, 'link') },
+    { label: 'Show source comment', icon: 'i-lucide-message-square', onSelect: () => showSource(link) },
+  ],
+]
 
 const collapsed = (group: PrLinkGroup) => isCollapsed(collapseKeys.links(group.sourceId), false)
 </script>
@@ -67,7 +68,13 @@ const collapsed = (group: PrLinkGroup) => isCollapsed(collapseKeys.links(group.s
         />
         <!-- The line, under the header's start, says where the group ends, as for a stack in the sidebar. -->
         <div v-if="!collapsed(group)" class="ml-[17px] border-l border-default pl-1">
-          <ThreadsPrLinkRow v-for="link in group.links" :key="link.url" :link="link" :icon="iconOf(group)" :menu="menuOf(link)" />
+          <ThreadsPrLinkRow
+            v-for="link in group.links"
+            :key="link.url"
+            :link="link"
+            :icon="iconOf(group)"
+            :menu="menuOf(link)"
+          />
         </div>
       </template>
       <ThreadsPrLinkRow
@@ -80,6 +87,6 @@ const collapsed = (group: PrLinkGroup) => isCollapsed(collapseKeys.links(group.s
     </template>
 
     <!-- Where the threads start. -->
-    <hr v-if="description || currentPrLinks.length" class="mx-2.5 !my-2 border-default">
+    <hr v-if="description || currentPrLinks.length" class="mx-2.5 !my-2 border-default" />
   </div>
 </template>

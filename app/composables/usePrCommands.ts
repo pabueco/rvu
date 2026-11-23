@@ -11,16 +11,29 @@ import { services } from './useWorkspace'
 
 /** Opening and copying things about the current PR, for its header, menus and shortcuts. */
 export function usePrCommands() {
-  const { currentPr, selectedThread, selection, checkouts, providerOf, openInPrView, threadUrlFor, viewer, snapshots, threads, openThread, refreshCurrentPr } = useWorkspace()
+  const {
+    currentPr,
+    selectedThread,
+    selection,
+    checkouts,
+    providerOf,
+    openInPrView,
+    threadUrlFor,
+    viewer,
+    snapshots,
+    threads,
+    openThread,
+    refreshCurrentPr,
+  } = useWorkspace()
   const copy = useCopy()
   const toast = useToast()
 
-  const provider = computed<Provider>(() => currentPr.value ? providerOf(currentPr.value.repo) : 'github')
+  const provider = computed<Provider>(() => (currentPr.value ? providerOf(currentPr.value.repo) : 'github'))
   const hostName = computed(() => PROVIDER_LABELS[provider.value])
-  const prUrl = computed(() => currentPr.value ? prWebUrl(currentPr.value, provider.value) : null)
-  const checkout = computed(() => currentPr.value ? checkoutCommand(currentPr.value, provider.value) : null)
+  const prUrl = computed(() => (currentPr.value ? prWebUrl(currentPr.value, provider.value) : null))
+  const checkout = computed(() => (currentPr.value ? checkoutCommand(currentPr.value, provider.value) : null))
 
-  const threadUrl = computed(() => selectedThread.value ? threadUrlFor(selectedThread.value) : null)
+  const threadUrl = computed(() => (selectedThread.value ? threadUrlFor(selectedThread.value) : null))
 
   const files = usePrFiles()
   const editor = useEditor()
@@ -61,7 +74,7 @@ export function usePrCommands() {
   }
 
   /** Where the PR on screen is checked out, as last read. */
-  const worktree = computed(() => currentPr.value ? worktrees.of(currentPr.value) : null)
+  const worktree = computed(() => (currentPr.value ? worktrees.of(currentPr.value) : null))
 
   /** Looks again, as it may have just been checked out, and says so rather than open nothing. */
   async function openWorktree() {
@@ -93,7 +106,9 @@ export function usePrCommands() {
     return Boolean(snapshot && viewer.value && isDirectlyRequested(snapshot, viewer.value))
   })
   /** The viewer's review that isn't submitted yet, started here or on the host. */
-  const pendingReview = computed(() => (currentPr.value && snapshots.value.get(currentPr.value.key)?.pendingReview) || null)
+  const pendingReview = computed(
+    () => (currentPr.value && snapshots.value.get(currentPr.value.key)?.pendingReview) || null,
+  )
 
   /**
    * Opens the main thread, among the rest of the PR, with its reply box set to write a
@@ -132,8 +147,7 @@ export function usePrCommands() {
     const { host, engine } = services()
     try {
       await host.deletePendingReview(review.id)
-    }
-    catch (e) {
+    } catch (e) {
       toast.add({ title: e instanceof Error ? e.message : String(e), color: 'error' })
       return
     }
@@ -148,8 +162,7 @@ export function usePrCommands() {
     const { host, engine } = services()
     try {
       for (const change of prStateChanges(pr, target)) await host.changePrState(pr.nodeId, change)
-    }
-    catch (e) {
+    } catch (e) {
       toast.add({ title: e instanceof Error ? e.message : String(e), color: 'error' })
     }
     // Also after a failure, since one of two steps may have gone through.
@@ -171,8 +184,7 @@ export function usePrCommands() {
     try {
       if (added.length) await host.requestReviewers(pr.repo, pr.number, added)
       if (removed.length) await host.removeReviewRequests(pr.repo, pr.number, removed)
-    }
-    catch (e) {
+    } catch (e) {
       toast.add({ title: e instanceof Error ? e.message : String(e), color: 'error' })
     }
     // Also after a failure, since asking may have gone through before taking back failed.
@@ -184,8 +196,7 @@ export function usePrCommands() {
     files.reload()
     try {
       await refreshCurrentPr()
-    }
-    catch (e) {
+    } catch (e) {
       toast.add({ title: e instanceof Error ? e.message : String(e), color: 'error' })
     }
   }

@@ -4,7 +4,7 @@ import { EDITOR_SHORTCUTS, SHORTCUTS, type ShortcutKeys as Keys } from '~/shortc
 const open = defineModel<boolean>('open', { required: true })
 
 const groups = computed(() => {
-  const byGroup = new Map<string, { label: string, keys: Keys, arrowKey?: Keys }[]>()
+  const byGroup = new Map<string, { label: string; keys: Keys; arrowKey?: Keys }[]>()
   for (const { group, label, keys, arrowKey } of SHORTCUTS) {
     const row = { label, keys: keys as Keys, arrowKey }
     const rows = byGroup.get(group)
@@ -29,13 +29,15 @@ const groups = computed(() => {
           <h3 class="text-xs font-semibold text-highlighted">
             {{ group.name }}
           </h3>
-          <div v-for="row in group.rows" :key="row.label" class="flex items-center justify-between gap-4 text-sm text-default">
+          <div
+            v-for="row in group.rows"
+            :key="row.label"
+            class="flex items-center justify-between gap-4 text-sm text-default"
+          >
             <span>{{ row.label }}</span>
             <span class="shrink-0 inline-flex items-center gap-1 text-xs text-dimmed">
               <ShortcutKeys :keys="row.keys" />
-              <template v-if="row.arrowKey">
-                or <ShortcutKeys :keys="row.arrowKey" />
-              </template>
+              <template v-if="row.arrowKey"> or <ShortcutKeys :keys="row.arrowKey" /> </template>
             </span>
           </div>
         </section>

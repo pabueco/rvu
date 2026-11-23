@@ -15,13 +15,12 @@ function memoryDb(): Db {
   const raw = new DatabaseSync(':memory:')
   return {
     select: async (sql: string, params: SqlValue[] = []) => raw.prepare(sql).all(...params) as unknown as Row[],
-    batch: async (statements) => {
+    batch: async statements => {
       raw.exec('BEGIN')
       try {
         for (const s of statements) raw.prepare(s.sql).run(...(s.params ?? []))
         raw.exec('COMMIT')
-      }
-      catch (e) {
+      } catch (e) {
         raw.exec('ROLLBACK')
         throw e
       }
@@ -39,11 +38,12 @@ describe('reply and resolve, end to end', () => {
   let engine: SyncEngine
   let login: string
 
-  const threadsFor = (viewerLogin: string): ThreadView[] => deriveThreadViews({
-    snapshots: engine.all(),
-    viewer: { login: viewerLogin, teams: [] },
-    local: emptyLocalState(),
-  })
+  const threadsFor = (viewerLogin: string): ThreadView[] =>
+    deriveThreadViews({
+      snapshots: engine.all(),
+      viewer: { login: viewerLogin, teams: [] },
+      local: emptyLocalState(),
+    })
   const plain = (views: ThreadView[], kind: string) =>
     views.find(v => v.pr.headRef === 'seed/plain' && v.thread.kind === kind)!
 
@@ -100,8 +100,7 @@ describe('reply and resolve, end to end', () => {
       expect(after.messages.length).toBe(view.messages.length)
       expect(after.state).toBe(view.state)
       expect(after.inReview).toBe(true)
-    }
-    finally {
+    } finally {
       await adapter.deletePendingReview(reviewId)
     }
     const discarded = await engine.refresh(view.pr.key)
@@ -138,7 +137,11 @@ describe('reply and resolve, end to end', () => {
     plain(threadsFor(login), kind).messages.find(m => m.body === body)
 
   /** Reacts, edits and deletes a comment made for this, so the sandbox ends up as it was. */
-  async function exerciseComment(kind: 'code' | 'main', post: (view: ThreadView, body: string) => Promise<void>, remoteKind: string) {
+  async function exerciseComment(
+    kind: 'code' | 'main',
+    post: (view: ThreadView, body: string) => Promise<void>,
+    remoteKind: string,
+  ) {
     const view = plain(threadsFor(login), kind)
     const body = `e2e actions ${Date.now()}`
     await post(view, body)
@@ -162,8 +165,7 @@ describe('reply and resolve, end to end', () => {
       expect(after.id).toBe(posted.id)
       expect(after.bodyHtml).toContain('edited')
       expect(after.editedAt).toBeTruthy()
-    }
-    finally {
+    } finally {
       await adapter.deleteMessage(posted.remote!)
     }
     await engine.refresh(view.pr.key)
@@ -210,8 +212,7 @@ describe('reply and resolve, end to end', () => {
         await moveTo(target)
         expect(prState(current())).toBe(target)
       }
-    }
-    finally {
+    } finally {
       await engine.refresh(key)
       await moveTo('open')
     }

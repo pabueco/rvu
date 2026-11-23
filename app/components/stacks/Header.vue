@@ -6,20 +6,27 @@ import type { StackView } from '@core/views/stacks'
 // Which stack this is and how far along, then where it stands as one chip per turn,
 // most relevant first, with how many PRs each covers. The chips use the strip's
 // glyphs, so they double as its legend.
-const props = defineProps<{ stack: StackView, currentPrKey?: string | null }>()
-const emit = defineEmits<{ highlight: [turn: Turn | null], open: [prKey: string] }>()
+const props = defineProps<{ stack: StackView; currentPrKey?: string | null }>()
+const emit = defineEmits<{ highlight: [turn: Turn | null]; open: [prKey: string] }>()
 const { viewer, prLoad } = useWorkspace()
 
 const TURN_GLYPHS: Record<Turn, ProgressTone> = { yours: 'action', merge: 'ready', waiting: 'waiting', draft: 'draft' }
-const CHIP_CLASSES: Partial<Record<Turn, string>> = { yours: 'bg-warning/10 text-warning', merge: 'bg-success/10 text-success' }
+const CHIP_CLASSES: Partial<Record<Turn, string>> = {
+  yours: 'bg-warning/10 text-warning',
+  merge: 'bg-success/10 text-success',
+}
 
-const authors = computed(() => props.stack.authors
-  .map(a => (a.login.toLowerCase() === viewer.value?.login.toLowerCase() ? 'You' : a.login))
-  .join(', '))
+const authors = computed(() =>
+  props.stack.authors
+    .map(a => (a.login.toLowerCase() === viewer.value?.login.toLowerCase() ? 'You' : a.login))
+    .join(', '),
+)
 const count = computed(() => `${props.stack.members.length} PRs`)
 
 /** More chips may come while PRs whose status isn't known yet load. */
-const loading = computed(() => props.stack.members.some(m => !m.loaded && !m.progress && prLoad.value[m.pr.key] === 'loading'))
+const loading = computed(() =>
+  props.stack.members.some(m => !m.loaded && !m.progress && prLoad.value[m.pr.key] === 'loading'),
+)
 </script>
 
 <template>
@@ -44,7 +51,9 @@ const loading = computed(() => props.stack.members.some(m => !m.loaded && !m.pro
         <SidebarPrGlyph :tone="TURN_GLYPHS[bucket.turn]" class="scale-90" />
         <span class="font-semibold">{{ bucket.label }}</span>
         <span v-if="bucket.waitingFor" class="opacity-80">{{ bucket.waitingFor }}</span>
-        <span class="ms-0.5 tabular-nums opacity-70" :aria-label="`${bucket.prKeys.length} PRs`">{{ bucket.prKeys.length }}</span>
+        <span class="ms-0.5 tabular-nums opacity-70" :aria-label="`${bucket.prKeys.length} PRs`">{{
+          bucket.prKeys.length
+        }}</span>
       </li>
       <li v-if="loading">
         <USkeleton class="h-[22px] w-28 rounded-md" />

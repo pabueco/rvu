@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { move, startHistory, visit, type History } from './history'
 
-const pushAll = (entries: string[]) =>
-  entries.slice(1).reduce((h, e) => visit(h, e, 'push'), startHistory(entries[0]!))
+const pushAll = (entries: string[]) => entries.slice(1).reduce((h, e) => visit(h, e, 'push'), startHistory(entries[0]!))
 
 const always = () => true
 

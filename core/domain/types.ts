@@ -11,9 +11,7 @@ export interface Viewer {
   teams: string[]
 }
 
-export type ReviewRequest =
-  | { kind: 'user', login: string }
-  | { kind: 'team', slug: string }
+export type ReviewRequest = { kind: 'user'; login: string } | { kind: 'team'; slug: string }
 
 export type PrStatus = 'open' | 'closed'
 
@@ -41,7 +39,7 @@ export interface CheckItem {
 /** What went wrong in a failed check run, as far as it says. */
 export interface CheckDetail {
   failedStep: string | null
-  message: { location: string, text: string } | null
+  message: { location: string; text: string } | null
 }
 
 export interface CheckSummary {
@@ -126,16 +124,16 @@ export interface ThreadRecord {
   isResolved: boolean
   isOutdated: boolean
   path: string | null
-  lineRange: { start: number | null, end: number | null } | null
+  lineRange: { start: number | null; end: number | null } | null
   diffHunk: string | null
-  can: { reply: boolean, resolve: boolean, unresolve: boolean }
+  can: { reply: boolean; resolve: boolean; unresolve: boolean }
   url: string
 }
 
 export type ConvEventKind = 'description' | 'comment' | 'review' | 'push' | 'force_push'
 
 export type ReactionContent =
-  | 'THUMBS_UP' | 'THUMBS_DOWN' | 'LAUGH' | 'HOORAY' | 'CONFUSED' | 'HEART' | 'ROCKET' | 'EYES'
+  'THUMBS_UP' | 'THUMBS_DOWN' | 'LAUGH' | 'HOORAY' | 'CONFUSED' | 'HEART' | 'ROCKET' | 'EYES'
 
 export interface Reaction {
   content: ReactionContent
@@ -153,7 +151,7 @@ export type ReactorLists = Partial<Record<ReactionContent, string[]>>
 export interface MessageRemote {
   kind: 'pull' | 'issue_comment' | 'review_comment' | 'review'
   id: string
-  can: { edit: boolean, delete: boolean, react: boolean }
+  can: { edit: boolean; delete: boolean; react: boolean }
 }
 
 /**

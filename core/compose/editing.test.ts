@@ -25,14 +25,16 @@ describe('parseLogins', () => {
     expect(parseLogins('')).toEqual([])
   })
 
-  it('drops a bot\'s suffix', () => {
+  it("drops a bot's suffix", () => {
     expect(parseLogins('cursor[bot]\n@ci[bot]')).toEqual(['cursor', 'ci'])
   })
 })
 
 describe('rankMentions', () => {
   it('matches login prefixes before names, and names before substrings', () => {
-    expect(logins(rankMentions('ann', users))).toEqual(['anna', 'annabel', 'ben', 'carl', 'dana'].filter(l => l !== 'dana'))
+    expect(logins(rankMentions('ann', users))).toEqual(
+      ['anna', 'annabel', 'ben', 'carl', 'dana'].filter(l => l !== 'dana'),
+    )
   })
 
   it('puts people in the thread first', () => {
@@ -93,11 +95,12 @@ describe('suggestionBlock', () => {
 
   it('uses a longer fence when the code has backticks', () => {
     const diffHunk = '@@ -1 +1 @@\n+const a = ```x```'
-    expect(suggestionBlock({ ...thread, diffHunk, lineRange: { start: null, end: 1 } }))
-      .toBe('````suggestion\nconst a = ```x```\n````\n')
+    expect(suggestionBlock({ ...thread, diffHunk, lineRange: { start: null, end: 1 } })).toBe(
+      '````suggestion\nconst a = ```x```\n````\n',
+    )
   })
 
-  it('offers nothing where GitHub wouldn\'t apply it', () => {
+  it("offers nothing where GitHub wouldn't apply it", () => {
     expect(suggestionBlock({ ...thread, isOutdated: true })).toBeNull()
     expect(suggestionBlock({ ...thread, kind: 'main' })).toBeNull()
     expect(suggestionBlock({ ...thread, diffHunk: null })).toBeNull()

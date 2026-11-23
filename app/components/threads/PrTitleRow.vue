@@ -1,5 +1,5 @@
 <script setup lang="ts">
-defineProps<{ title: string, capitalize: boolean, number: number, unread?: boolean }>()
+defineProps<{ title: string; capitalize: boolean; number: number; unread?: boolean }>()
 </script>
 
 <template>
@@ -9,7 +9,8 @@ defineProps<{ title: string, capitalize: boolean, number: number, unread?: boole
     <span
       class="truncate"
       :class="[unread ? 'font-semibold text-highlighted' : 'text-default', { 'first-letter:uppercase': capitalize }]"
-    >{{ title }}</span>
+      >{{ title }}</span
+    >
     <span class="shrink-0 text-xs text-muted tabular-nums">#{{ number }}</span>
     <slot />
   </span>

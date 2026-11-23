@@ -35,7 +35,14 @@ function pullRequest(number: number, head: string, base: string, extra: Partial<
 
 /** The source after its branch was force-pushed away from `replaced`. */
 function forcePushedFrom(source: StackSource, replaced: string): StackSource {
-  const event = { id: `force:${replaced}`, kind: 'force_push' as const, prKey: source.pr.key, at: '', actor: null, replacedCommit: replaced }
+  const event = {
+    id: `force:${replaced}`,
+    kind: 'force_push' as const,
+    prKey: source.pr.key,
+    at: '',
+    actor: null,
+    replacedCommit: replaced,
+  }
   return { ...source, events: [...source.events, event] }
 }
 
@@ -64,8 +71,7 @@ describe('detectStacks', () => {
   })
 
   it('handles a stack 33 levels deep', () => {
-    const prs = Array.from({ length: 33 }, (_, i) =>
-      pr(i + 1, `b${i + 1}`, i === 0 ? 'main' : `b${i}`))
+    const prs = Array.from({ length: 33 }, (_, i) => pr(i + 1, `b${i + 1}`, i === 0 ? 'main' : `b${i}`))
     const stacks = detectStacks(prs)
     expect(stacks).toHaveLength(1)
     expect(stacks[0]!.members).toHaveLength(33)
@@ -73,18 +79,12 @@ describe('detectStacks', () => {
   })
 
   it('handles a stack far deeper than any recursion limit would allow', () => {
-    const prs = Array.from({ length: 5000 }, (_, i) =>
-      pr(i + 1, `b${i + 1}`, i === 0 ? 'main' : `b${i}`))
+    const prs = Array.from({ length: 5000 }, (_, i) => pr(i + 1, `b${i + 1}`, i === 0 ? 'main' : `b${i}`))
     expect(detectStacks(prs)[0]!.members).toHaveLength(5000)
   })
 
   it('keeps the longest child on the main line and marks side branches', () => {
-    const stacks = detectStacks([
-      pr(1, 'a', 'main'),
-      pr(2, 'side', 'a'),
-      pr(3, 'b', 'a'),
-      pr(4, 'c', 'b'),
-    ])
+    const stacks = detectStacks([pr(1, 'a', 'main'), pr(2, 'side', 'a'), pr(3, 'b', 'a'), pr(4, 'c', 'b')])
     const members = stacks[0]!.members
     const depth = (n: number) => members.find(m => m.prKey === `o/r#${n}`)!.branchDepth
     expect(depth(1)).toBe(0)
@@ -95,28 +95,17 @@ describe('detectStacks', () => {
   })
 
   it('lists a side branch next to the PR it grows from', () => {
-    const members = detectStacks([
-      pr(1, 'a', 'main'),
-      pr(2, 'b', 'a'),
-      pr(3, 'c', 'b'),
-      pr(4, 'side', 'b'),
-    ])[0]!.members
+    const members = detectStacks([pr(1, 'a', 'main'), pr(2, 'b', 'a'), pr(3, 'c', 'b'), pr(4, 'side', 'b')])[0]!.members
     expect(numbers(members.map(m => m.prKey))).toEqual([3, 4, 2, 1])
   })
 
   it('ignores a fork branch that shares a name with a local one', () => {
-    const stacks = detectStacks([
-      pr(1, 'feature', 'main', { isCrossRepository: true }),
-      pr(2, 'child', 'feature'),
-    ])
+    const stacks = detectStacks([pr(1, 'feature', 'main', { isCrossRepository: true }), pr(2, 'child', 'feature')])
     expect(stacks).toEqual([])
   })
 
   it('does not stack a fork PR on a local branch', () => {
-    const stacks = detectStacks([
-      pr(1, 'feature', 'main'),
-      pr(2, 'child', 'feature', { isCrossRepository: true }),
-    ])
+    const stacks = detectStacks([pr(1, 'feature', 'main'), pr(2, 'child', 'feature', { isCrossRepository: true })])
     expect(stacks).toEqual([])
   })
 
@@ -134,12 +123,7 @@ describe('detectStacks', () => {
   })
 
   it('numbers stacks by their lowest PR number', () => {
-    const stacks = detectStacks([
-      pr(10, 'x', 'main'),
-      pr(11, 'y', 'x'),
-      pr(5, 'p', 'main'),
-      pr(6, 'q', 'p'),
-    ])
+    const stacks = detectStacks([pr(10, 'x', 'main'), pr(11, 'y', 'x'), pr(5, 'p', 'main'), pr(6, 'q', 'p')])
     expect(stacks.map(s => s.rootPrKey)).toEqual(['o/r#5', 'o/r#10'])
     expect(stacks.map(stackTitle)).toEqual(['Stack #1', 'Stack #2'])
   })
@@ -161,25 +145,28 @@ describe('detectStacks', () => {
     })
 
     it('stays on its own when no PR was force-pushed away from it', () => {
-      expect(detectStacks([
-        forcePushedFrom(pr(1, 'a', 'main'), 'another-commit'),
-        parked(2, 'b', 'old-tip'),
-      ])).toEqual([])
+      expect(detectStacks([forcePushedFrom(pr(1, 'a', 'main'), 'another-commit'), parked(2, 'b', 'old-tip')])).toEqual(
+        [],
+      )
     })
 
     it('only counts a graphite-base branch named after the PR itself', () => {
-      expect(detectStacks([
-        forcePushedFrom(pr(1, 'a', 'main'), 'old-tip'),
-        pr(2, 'b', 'graphite-base/9', { baseOid: 'old-tip' }),
-      ])).toEqual([])
+      expect(
+        detectStacks([
+          forcePushedFrom(pr(1, 'a', 'main'), 'old-tip'),
+          pr(2, 'b', 'graphite-base/9', { baseOid: 'old-tip' }),
+        ]),
+      ).toEqual([])
     })
 
     it('ignores a force-push to a fork branch that shares a name with a local one', () => {
-      expect(detectStacks([
-        forcePushedFrom(pr(1, 'a', 'main', { isCrossRepository: true }), 'old-tip'),
-        parked(2, 'b', 'old-tip'),
-        pr(3, 'a', 'main'),
-      ])).toEqual([])
+      expect(
+        detectStacks([
+          forcePushedFrom(pr(1, 'a', 'main', { isCrossRepository: true }), 'old-tip'),
+          parked(2, 'b', 'old-tip'),
+          pr(3, 'a', 'main'),
+        ]),
+      ).toEqual([])
     })
   })
 })

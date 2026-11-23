@@ -7,12 +7,16 @@ const quitting = ref(false)
 
 const open = computed({
   get: () => running.value > 0,
-  set: (value) => { if (!value) running.value = 0 },
+  set: value => {
+    if (!value) running.value = 0
+  },
 })
 
 let stopListening: (() => void) | null = null
 onMounted(async () => {
-  stopListening = await onQuitRequested((count) => { running.value = count })
+  stopListening = await onQuitRequested(count => {
+    running.value = count
+  })
 })
 onUnmounted(() => stopListening?.())
 

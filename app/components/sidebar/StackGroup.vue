@@ -19,12 +19,15 @@ const compact = computed(() => prListDensity.value === 'compact')
 
 // Reveals a PR opened from elsewhere, like the inbox. Only when the selection changes,
 // so a stack the viewer collapses again stays that way.
-watch(() => selection.value.kind === 'pr' ? selection.value.prKey : null, (prKey) => {
-  if (prKey && props.stack.members.some(member => member.pr.key === prKey)) expand(key.value)
-})
+watch(
+  () => (selection.value.kind === 'pr' ? selection.value.prKey : null),
+  prKey => {
+    if (prKey && props.stack.members.some(member => member.pr.key === prKey)) expand(key.value)
+  },
+)
 
 const lead = computed(() => props.stack.buckets[0] ?? null)
-const iconColor = computed(() => props.stack.tone ? STACK_ICON_CLASSES[props.stack.tone] : 'text-muted')
+const iconColor = computed(() => (props.stack.tone ? STACK_ICON_CLASSES[props.stack.tone] : 'text-muted'))
 const headlineClass = computed(() => (props.stack.tone && PROGRESS_LABEL_CLASSES[props.stack.tone]) || 'text-muted')
 
 const { unread } = useActionRuns()
@@ -56,7 +59,11 @@ const hasUnreadRun = computed(() => props.stack.members.some(member => unread.va
             <UnreadDot v-if="hasUnreadRun" />
             <SidebarCountBadge v-if="stack.needsYou" :count="stack.needsYou" />
           </template>
-          <UIcon name="i-lucide-chevron-right" class="size-3 shrink-0 text-dimmed transition-transform" :class="{ 'rotate-90': !collapsed }" />
+          <UIcon
+            name="i-lucide-chevron-right"
+            class="size-3 shrink-0 text-dimmed transition-transform"
+            :class="{ 'rotate-90': !collapsed }"
+          />
         </span>
         <span v-if="!compact" class="flex h-4 items-center gap-2 whitespace-nowrap text-xs">
           <span class="min-w-0 flex-1 truncate" :class="headlineClass">{{ lead ? turnHeadline(lead) : '' }}</span>

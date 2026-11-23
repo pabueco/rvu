@@ -51,12 +51,18 @@ const byPlace = (a: WorktreeRow, b: WorktreeRow) =>
  * `cached` are the PRs the app has; `lookedUp` ones the host found for branches it
  * didn't. Empty groups are left out.
  */
-export function worktreeGroups(worktrees: LocalWorktree[], cached: PullRequest[], lookedUp: PullRequest[]): WorktreeGroup[] {
-  const rows = worktrees.map((worktree): WorktreeRow => {
-    const own = prOf(worktree, inRepo(cached, worktree))
-    const pr = own ?? prOf(worktree, inRepo(lookedUp, worktree))
-    return { key: worktree.path, worktree, pr, cached: own !== null }
-  }).sort(byPlace)
+export function worktreeGroups(
+  worktrees: LocalWorktree[],
+  cached: PullRequest[],
+  lookedUp: PullRequest[],
+): WorktreeGroup[] {
+  const rows = worktrees
+    .map((worktree): WorktreeRow => {
+      const own = prOf(worktree, inRepo(cached, worktree))
+      const pr = own ?? prOf(worktree, inRepo(lookedUp, worktree))
+      return { key: worktree.path, worktree, pr, cached: own !== null }
+    })
+    .sort(byPlace)
   const groups: WorktreeGroup[] = [
     { id: 'in_use', rows: rows.filter(row => !isFree(row)) },
     { id: 'free', rows: rows.filter(isFree) },

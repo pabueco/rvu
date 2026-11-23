@@ -26,14 +26,13 @@ async function refreshStatus() {
   }
   try {
     status.value = await current.status()
-  }
-  catch (error) {
+  } catch (error) {
     status.value = { kind: 'unavailable', reason: String(error) }
   }
 }
 
 async function loadProvider() {
-  providerId.value = await services().store.getSetting<string>(PROVIDER_SETTING) ?? PROVIDERS[0]!.id
+  providerId.value = (await services().store.getSetting<string>(PROVIDER_SETTING)) ?? PROVIDERS[0]!.id
   // Not awaited: looking for the tool can take seconds, and opening the app shouldn't.
   void refreshStatus()
 }

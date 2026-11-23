@@ -1,11 +1,11 @@
-@import "tailwindcss";
-@import "@nuxt/ui";
-@import "github-markdown-css/github-markdown.css";
+@import 'tailwindcss';
+@import '@nuxt/ui';
+@import 'github-markdown-css/github-markdown.css';
 
 @source "../../../core";
 
 @theme {
-  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
   /* Defined so `font-mono` and `code` set it, which lets Settings change it at runtime. */
   --font-mono--font-feature-settings: normal;
@@ -44,7 +44,7 @@
   position: relative;
   background-color: var(--ui-bg-muted);
   &::before {
-    content: "";
+    content: '';
     position: absolute;
     inset-block: 6px;
     inset-inline-start: 0;
@@ -54,7 +54,9 @@
   }
 }
 
-html, body, #__nuxt {
+html,
+body,
+#__nuxt {
   height: 100%;
   overflow: hidden;
   overscroll-behavior: none;
@@ -117,7 +119,7 @@ html, body, #__nuxt {
   position: relative;
 }
 .thread-timeline::before {
-  content: "";
+  content: '';
   position: absolute;
   inset-block: 12px;
   left: calc(0.75rem - 0.5px);
@@ -164,7 +166,8 @@ html, body, #__nuxt {
   animation: message-highlight 2s ease-out;
 }
 @keyframes message-highlight {
-  0%, 35% {
+  0%,
+  35% {
     background-color: color-mix(in oklab, var(--ui-primary) 8%, transparent);
     box-shadow: 0 0 0 6px color-mix(in oklab, var(--ui-primary) 8%, transparent);
     outline-color: color-mix(in oklab, var(--ui-primary) 45%, transparent);
@@ -252,10 +255,10 @@ html, body, #__nuxt {
   user-select: none;
 }
 .markdown-body .blob-code-marker-addition::before {
-  content: "+";
+  content: '+';
 }
 .markdown-body .blob-code-marker-deletion::before {
-  content: "-";
+  content: '-';
 }
 .markdown-body .blob-wrapper table td.blob-num-addition,
 .markdown-body .blob-wrapper table td.blob-code-addition {

@@ -16,7 +16,11 @@ const props = defineProps<{
 const emit = defineEmits<{ apply: [logins: string[]] }>()
 const { mentionables, loadMentionables } = useWorkspace()
 
-watch(() => props.repo, repo => void loadMentionables(repo), { immediate: true })
+watch(
+  () => props.repo,
+  repo => void loadMentionables(repo),
+  { immediate: true },
+)
 
 const open = ref(false)
 /** Who's ticked while the menu is open. It starts from who's asked, which a sync can't change under the picker. */

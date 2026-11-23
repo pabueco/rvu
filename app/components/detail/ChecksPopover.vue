@@ -6,11 +6,11 @@ import { openExternal } from '~/platform/tauri'
 
 // A PR's checks on hover, failing first with what went wrong, each opening its run.
 // The slot is what's hovered.
-const props = defineProps<{ checks: CheckSummary, prUrl: string }>()
+const props = defineProps<{ checks: CheckSummary; prUrl: string }>()
 
 const { details, load } = useCheckDetails()
 
-const ROW_ICONS: Record<CheckKind, { name: string, class: string }> = {
+const ROW_ICONS: Record<CheckKind, { name: string; class: string }> = {
   failed: { name: 'i-lucide-circle-x', class: 'text-error' },
   cancelled: { name: 'i-lucide-circle-slash', class: 'text-muted' },
   running: { name: 'i-lucide-circle-dashed', class: 'text-warning' },
@@ -31,7 +31,7 @@ const COLLAPSED_BY_DEFAULT: Record<CheckKind, boolean> = {
 const { isCollapsed, toggle } = useCollapsed()
 const collapsed = (kind: CheckKind) => isCollapsed(collapseKeys.checks(kind), COLLAPSED_BY_DEFAULT[kind])
 
-const detailOf = (check: CheckItem) => check.id ? details.value[check.id] : undefined
+const detailOf = (check: CheckItem) => (check.id ? details.value[check.id] : undefined)
 const openCheck = (check: CheckItem) => void openExternal(check.url ?? `${props.prUrl}/checks`)
 </script>
 
@@ -68,9 +68,15 @@ const openCheck = (check: CheckItem) => void openExternal(check.url ?? `${props.
                   @click="openCheck(check)"
                 >
                   <span class="flex items-center gap-1.5">
-                    <UIcon :name="ROW_ICONS[check.kind].name" class="size-4 shrink-0" :class="ROW_ICONS[check.kind].class" />
+                    <UIcon
+                      :name="ROW_ICONS[check.kind].name"
+                      class="size-4 shrink-0"
+                      :class="ROW_ICONS[check.kind].class"
+                    />
                     <span class="min-w-0 flex-1 truncate">{{ check.name }}</span>
-                    <span v-if="check.failure" class="shrink-0 text-error">{{ CHECK_FAILURE_LABELS[check.failure] }}</span>
+                    <span v-if="check.failure" class="shrink-0 text-error">{{
+                      CHECK_FAILURE_LABELS[check.failure]
+                    }}</span>
                   </span>
                   <span v-if="detailOf(check)?.failedStep" class="block truncate ps-5.5 text-muted">
                     Failed at: {{ detailOf(check)!.failedStep }}

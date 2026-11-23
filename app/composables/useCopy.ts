@@ -7,9 +7,13 @@ export function useCopy() {
     if (!text) return
     try {
       await copyText(text)
-      toast.add({ title: `Copied ${what}`, description: showText ? text : undefined, icon: 'i-lucide-clipboard-check', duration: 2000 })
-    }
-    catch (e) {
+      toast.add({
+        title: `Copied ${what}`,
+        description: showText ? text : undefined,
+        icon: 'i-lucide-clipboard-check',
+        duration: 2000,
+      })
+    } catch (e) {
       toast.add({ title: e instanceof Error ? e.message : String(e), color: 'error' })
     }
   }

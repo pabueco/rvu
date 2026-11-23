@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { compileTitleFormat, DEFAULT_TITLE_FORMAT, defaultTitleParser, titleParserFor, type TitleParser } from './prTitle'
+import {
+  compileTitleFormat,
+  DEFAULT_TITLE_FORMAT,
+  defaultTitleParser,
+  titleParserFor,
+  type TitleParser,
+} from './prTitle'
 
 function parser(format: string): TitleParser {
   const compiled = compileTitleFormat(format)
@@ -17,7 +23,9 @@ describe('the default format', () => {
 
   it('reads type, scope and description', () => {
     expect(parse('fix(ui-forms): align field labels')).toEqual({
-      type: 'fix', scope: 'ui-forms', description: 'align field labels',
+      type: 'fix',
+      scope: 'ui-forms',
+      description: 'align field labels',
     })
   })
 
@@ -42,7 +50,7 @@ describe('the default format', () => {
     'feat(): an empty scope',
     'feat: ',
     '',
-  ])('keeps the full text when a title doesn\'t match: %j', (title) => {
+  ])("keeps the full text when a title doesn't match: %j", title => {
     expect(parse(title)).toEqual({ type: null, scope: null, description: title })
   })
 })
@@ -50,13 +58,17 @@ describe('the default format', () => {
 describe('custom formats', () => {
   it('reads other shapes', () => {
     expect(parser('<type> | <scope> | <description>')('ABC-12 | login | fix the form')).toEqual({
-      type: 'ABC-12', scope: 'login', description: 'fix the form',
+      type: 'ABC-12',
+      scope: 'login',
+      description: 'fix the form',
     })
   })
 
   it('works with only a description and a literal prefix', () => {
     expect(parser('PR: <description>')('PR: hello')).toEqual({
-      type: null, scope: null, description: 'hello',
+      type: null,
+      scope: null,
+      description: 'hello',
     })
   })
 
@@ -76,7 +88,9 @@ describe('custom formats', () => {
 
   it('lets a backslash make a bracket or angle bracket literal', () => {
     expect(parser('\\[<type>\\] <description>')('[fix] done')).toEqual({
-      type: 'fix', scope: null, description: 'done',
+      type: 'fix',
+      scope: null,
+      description: 'done',
     })
     expect(parser('\\<b\\> <description>')('<b> done').description).toBe('done')
   })

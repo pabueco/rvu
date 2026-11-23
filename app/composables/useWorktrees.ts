@@ -19,17 +19,19 @@ async function readWorktrees(repo: string): Promise<LocalWorktree[]> {
   if (!checkout) return []
   const raw = await gitWorktrees(checkout).catch(() => null)
   const prs = [...snapshots.value.values()].filter(s => s.pr.repo === repo).map(s => s.pr)
-  return Promise.all(parseWorktrees(raw ?? '').map(async (worktree) => {
-    const status = await gitWorktreeStatus(worktree.path, prOf(worktree, prs)?.headOid ?? null).catch(() => null)
-    return { ...worktree, repo, ...parseWorktreeStatus(status) }
-  }))
+  return Promise.all(
+    parseWorktrees(raw ?? '').map(async worktree => {
+      const status = await gitWorktreeStatus(worktree.path, prOf(worktree, prs)?.headOid ?? null).catch(() => null)
+      return { ...worktree, repo, ...parseWorktreeStatus(status) }
+    }),
+  )
 }
 
 function refresh(repo: string): Promise<void> {
   const running = refreshing.get(repo)
   if (running) return running
   const done = readWorktrees(repo)
-    .then((list) => {
+    .then(list => {
       worktrees.value = { ...worktrees.value, [repo]: list }
     })
     .finally(() => refreshing.delete(repo))
@@ -71,7 +73,7 @@ async function checkedOutIn(pr: PullRequest): Promise<string | null> {
 
 /** Where the PR's code is: the worktree it's checked out in, or else the repo's checkout. Null without a checkout. */
 async function folderOf(pr: PullRequest): Promise<string | null> {
-  return await checkedOutIn(pr) ?? useWorkspace().checkouts.value[pr.repo] ?? null
+  return (await checkedOutIn(pr)) ?? useWorkspace().checkouts.value[pr.repo] ?? null
 }
 
 /** Where PRs are checked out. Reads the workspace, which never reads this. */

@@ -2,7 +2,7 @@
 import type { SizeRange } from '~/displaySize'
 
 // A size within its range, with a Reset that only shows once it's changed.
-defineProps<{ range: SizeRange, unit: string, id?: string }>()
+defineProps<{ range: SizeRange; unit: string; id?: string }>()
 const value = defineModel<number>({ required: true })
 </script>
 

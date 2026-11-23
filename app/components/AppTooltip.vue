@@ -11,8 +11,8 @@ const props = defineProps<{
   side?: 'top' | 'right' | 'bottom' | 'left'
 }>()
 
-const entry = computed(() => typeof props.shortcut === 'string' ? findShortcut(props.shortcut) : null)
-const list = computed(() => Array.isArray(props.shortcut) ? props.shortcut.map(findShortcut) : [])
+const entry = computed(() => (typeof props.shortcut === 'string' ? findShortcut(props.shortcut) : null))
+const list = computed(() => (Array.isArray(props.shortcut) ? props.shortcut.map(findShortcut) : []))
 const label = computed(() => props.text ?? entry.value?.label)
 </script>
 

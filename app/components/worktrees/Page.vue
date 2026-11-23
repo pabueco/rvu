@@ -15,8 +15,7 @@ async function refresh() {
   refreshing.value = true
   try {
     await page.refresh()
-  }
-  finally {
+  } finally {
     refreshing.value = false
   }
 }
@@ -27,11 +26,17 @@ onMounted(() => void refresh())
 <template>
   <section class="@container min-h-0 flex-1 overflow-y-auto px-5 py-4" aria-label="Worktrees">
     <header class="flex items-center gap-2 pb-1 mb-6">
-      <h2 class="flex-1 text-xl font-semibold text-highlighted">
-        Worktrees
-      </h2>
+      <h2 class="flex-1 text-xl font-semibold text-highlighted">Worktrees</h2>
       <AppTooltip v-if="hasCheckout" text="Check again">
-        <UButton icon="i-lucide-refresh-cw" size="md" variant="ghost" color="neutral" :loading="refreshing" aria-label="Check again" @click="refresh" />
+        <UButton
+          icon="i-lucide-refresh-cw"
+          size="md"
+          variant="ghost"
+          color="neutral"
+          :loading="refreshing"
+          aria-label="Check again"
+          @click="refresh"
+        />
       </AppTooltip>
     </header>
 
@@ -54,7 +59,13 @@ onMounted(() => void refresh())
       <div v-for="group in groups" :key="group.id" class="pt-3">
         <ThreadsSectionHeader :label="WORKTREE_GROUP_LABELS[group.id]" :count="group.rows.length" />
         <div class="space-y-1">
-          <WorktreesRow v-for="row in group.rows" :key="row.key" :row="row" :current="cursor === row.key" @open="page.open(row)" />
+          <WorktreesRow
+            v-for="row in group.rows"
+            :key="row.key"
+            :row="row"
+            :current="cursor === row.key"
+            @open="page.open(row)"
+          />
         </div>
       </div>
     </template>

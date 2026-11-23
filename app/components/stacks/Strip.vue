@@ -3,7 +3,7 @@ import { stripLayout, type StackPr, type StackView, type StripMark } from '@core
 
 // A stack left to right, trunk first, one glyph per PR. Each mark is only as wide as
 // it needs, a run's pill growing with its count, and the lines run between their edges.
-const props = defineProps<{ stack: StackView, currentPrKey?: string | null }>()
+const props = defineProps<{ stack: StackView; currentPrKey?: string | null }>()
 const emit = defineEmits<{ open: [prKey: string] }>()
 const { prLoad } = useWorkspace()
 
@@ -38,8 +38,13 @@ const FIRST_LEFT = trunkX + TRUNK / 2 + GAP
 const layout = computed(() => {
   const { main, branches } = stripLayout(props.stack.members, props.currentPrKey ?? null)
   const mainRow = branches.length ? 2 : 1
-  const place = (mark: StripMark, left: number, row: number): Placed =>
-    ({ mark, key: prsOf(mark)[0]!.pr.key, left, width: widthOf(mark), row })
+  const place = (mark: StripMark, left: number, row: number): Placed => ({
+    mark,
+    key: prsOf(mark)[0]!.pr.key,
+    left,
+    width: widthOf(mark),
+    row,
+  })
   const after = (p: Placed) => p.left + p.width + GAP
 
   const placed: Placed[] = []
@@ -57,7 +62,7 @@ const layout = computed(() => {
   for (const branch of branches) {
     const parent = markOf.get(branch.parentKey)
     let next = Math.max(parent ? after(parent) : FIRST_LEFT, branchEnd)
-    const marks = branch.marks.map((mark) => {
+    const marks = branch.marks.map(mark => {
       const item = place(mark, next, 1)
       next = after(item)
       return item
@@ -102,9 +107,21 @@ const loading = (pr: StackPr) => !pr.loaded && !pr.progress && prLoad.value[pr.p
 
 <template>
   <div class="relative shrink-0" :style="{ width: `${layout.width}px`, height: `${height}px` }">
-    <svg class="absolute inset-0 overflow-visible text-(--ui-border-accented)" :width="layout.width" :height="height" aria-hidden="true">
+    <svg
+      class="absolute inset-0 overflow-visible text-(--ui-border-accented)"
+      :width="layout.width"
+      :height="height"
+      aria-hidden="true"
+    >
       <path v-for="(d, i) in paths" :key="i" :d="d" fill="none" stroke="currentColor" stroke-width="1.5" />
-      <rect :x="trunkX - TRUNK / 2" :y="y(layout.mainRow) - TRUNK / 2" :width="TRUNK" :height="TRUNK" rx="2" class="fill-(--ui-text-dimmed)" />
+      <rect
+        :x="trunkX - TRUNK / 2"
+        :y="y(layout.mainRow) - TRUNK / 2"
+        :width="TRUNK"
+        :height="TRUNK"
+        rx="2"
+        class="fill-(--ui-text-dimmed)"
+      />
     </svg>
     <StacksMarkPopover
       v-for="item in layout.placed"
@@ -121,7 +138,9 @@ const loading = (pr: StackPr) => !pr.loaded && !pr.progress && prLoad.value[pr.p
           class="flex h-4 w-full items-center justify-center gap-0.5 rounded-full border border-accented text-xs text-muted tabular-nums"
         >
           <!-- Scaled, so the box is narrowed to match and the pill stays tight. -->
-          <span class="flex w-2.5 justify-center"><SidebarPrGlyph :tone="item.mark.prs[0]!.progress?.tone ?? null" class="scale-75" /></span>
+          <span class="flex w-2.5 justify-center"
+            ><SidebarPrGlyph :tone="item.mark.prs[0]!.progress?.tone ?? null" class="scale-75"
+          /></span>
           {{ item.mark.prs.length }}
         </span>
         <USkeleton v-else-if="loading(item.mark.pr)" class="size-3 rounded-full" />
@@ -129,7 +148,10 @@ const loading = (pr: StackPr) => !pr.loaded && !pr.progress && prLoad.value[pr.p
           v-else
           type="button"
           class="flex rounded-full"
-          :class="{ 'ring-[1.5px] ring-offset-1 ring-offset-(--ui-bg) ring-(--ui-text-highlighted)': item.mark.pr.pr.key === currentPrKey }"
+          :class="{
+            'ring-[1.5px] ring-offset-1 ring-offset-(--ui-bg) ring-(--ui-text-highlighted)':
+              item.mark.pr.pr.key === currentPrKey,
+          }"
           :aria-label="item.mark.pr.title.description"
           @click.stop="emit('open', item.mark.pr.pr.key)"
         >

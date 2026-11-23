@@ -5,8 +5,7 @@ const STORAGE_KEY = 'codecomms.collapsed'
 function read(): Record<string, boolean> {
   try {
     return JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as Record<string, boolean>
-  }
-  catch {
+  } catch {
     return {}
   }
 }
@@ -16,8 +15,7 @@ const overrides = ref<Record<string, boolean>>(read())
 function save() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(overrides.value))
-  }
-  catch {
+  } catch {
     // Not being able to remember this is harmless.
   }
 }

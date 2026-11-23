@@ -10,7 +10,7 @@ import { WORKTREE_COLUMNS } from './columns'
 
 // A folder on the Worktrees page: where it is, what's checked out there and how it
 // stands. Clicking it opens what's checked out, and its actions show on hover.
-const props = defineProps<{ row: WorktreeRow, current?: boolean }>()
+const props = defineProps<{ row: WorktreeRow; current?: boolean }>()
 defineEmits<{ open: [] }>()
 const { titleParser } = useWorkspace()
 const { editorLabel, openFolder, reveal, copyPath, menuFor } = useWorktreeActions()
@@ -20,7 +20,9 @@ const worktree = computed(() => props.row.worktree)
 const pr = computed(() => props.row.pr)
 const title = computed(() => (pr.value ? titleParser.value(pr.value.title) : null))
 const state = computed(() => (pr.value ? prState(pr.value) : null))
-const commits = computed(() => (pr.value ? commitsMark(worktree.value.counts, worktreeSync(worktree.value, pr.value)) : null))
+const commits = computed(() =>
+  pr.value ? commitsMark(worktree.value.counts, worktreeSync(worktree.value, pr.value)) : null,
+)
 const branch = computed(() => worktree.value.branch ?? `Detached at ${worktree.value.head?.slice(0, 7) ?? 'nothing'}`)
 const opens = computed(() => {
   if (!pr.value) return 'Open the folder in your editor'
@@ -28,26 +30,42 @@ const opens = computed(() => {
 })
 
 const root = ref<HTMLElement>()
-watch(() => props.current, (current) => {
-  if (current) root.value?.scrollIntoView({ block: 'nearest' })
-})
+watch(
+  () => props.current,
+  current => {
+    if (current) root.value?.scrollIntoView({ block: 'nearest' })
+  },
+)
 </script>
 
 <template>
   <UContextMenu :items="menuFor(worktree.path)">
     <div
       ref="root"
-      :class="[WORKTREE_COLUMNS, 'group h-13 cursor-default rounded-md text-sm', current ? 'list-item-selected' : 'hover:bg-elevated/50']"
+      :class="[
+        WORKTREE_COLUMNS,
+        'group h-13 cursor-default rounded-md text-sm',
+        current ? 'list-item-selected' : 'hover:bg-elevated/50',
+      ]"
       @click="$emit('open')"
     >
       <span class="min-w-0">
         <span class="flex items-center gap-1.5 font-mono text-highlighted">
           <UIcon name="i-lucide-folder" class="size-4 shrink-0 text-muted" aria-hidden="true" />
           <span class="truncate">{{ folderName(worktree.path) }}</span>
-          <UBadge v-if="worktree.isMain" label="main checkout" size="sm" variant="soft" color="neutral" class="shrink-0 font-sans" />
+          <UBadge
+            v-if="worktree.isMain"
+            label="main checkout"
+            size="sm"
+            variant="soft"
+            color="neutral"
+            class="shrink-0 font-sans"
+          />
         </span>
         <!-- Cut at the start, as the end is what tells worktrees apart. -->
-        <span class="block truncate text-left font-mono text-xs text-dimmed [direction:rtl]" :title="worktree.path"><bdi>{{ worktree.path }}</bdi></span>
+        <span class="block truncate text-left font-mono text-xs text-dimmed [direction:rtl]" :title="worktree.path"
+          ><bdi>{{ worktree.path }}</bdi></span
+        >
       </span>
 
       <span class="min-w-0">
@@ -55,7 +73,11 @@ watch(() => props.current, (current) => {
           <button
             type="button"
             class="block w-full truncate text-left"
-            :class="title ? ['font-medium text-highlighted', { 'first-letter:uppercase': title.type }] : 'font-mono text-highlighted'"
+            :class="
+              title
+                ? ['font-medium text-highlighted', { 'first-letter:uppercase': title.type }]
+                : 'font-mono text-highlighted'
+            "
             @click.stop="$emit('open')"
           >
             {{ title?.description ?? branch }}
@@ -82,19 +104,43 @@ watch(() => props.current, (current) => {
         <span v-if="commits" class="text-muted">{{ commits }}</span>
       </span>
 
-      <span class="text-right text-muted tabular-nums" :title="worktree.lastCommitAt ? new Date(worktree.lastCommitAt).toLocaleString() : undefined">
+      <span
+        class="text-right text-muted tabular-nums"
+        :title="worktree.lastCommitAt ? new Date(worktree.lastCommitAt).toLocaleString() : undefined"
+      >
         {{ worktree.lastCommitAt ? shortAgo(worktree.lastCommitAt, now) : '' }}
       </span>
 
-      <span class="flex justify-end opacity-0 group-hover:opacity-100 focus-within:opacity-100" :class="{ 'opacity-100': current }">
+      <span
+        class="flex justify-end opacity-0 group-hover:opacity-100 focus-within:opacity-100"
+        :class="{ 'opacity-100': current }"
+      >
         <AppTooltip :text="`Open in ${editorLabel}`">
-          <UButton icon="i-lucide-code" variant="ghost" color="neutral" :aria-label="`Open in ${editorLabel}`" @click.stop="openFolder(worktree.path)" />
+          <UButton
+            icon="i-lucide-code"
+            variant="ghost"
+            color="neutral"
+            :aria-label="`Open in ${editorLabel}`"
+            @click.stop="openFolder(worktree.path)"
+          />
         </AppTooltip>
         <AppTooltip text="Reveal in Finder">
-          <UButton icon="i-lucide-folder-open" variant="ghost" color="neutral" aria-label="Reveal in Finder" @click.stop="reveal(worktree.path)" />
+          <UButton
+            icon="i-lucide-folder-open"
+            variant="ghost"
+            color="neutral"
+            aria-label="Reveal in Finder"
+            @click.stop="reveal(worktree.path)"
+          />
         </AppTooltip>
         <AppTooltip text="Copy path">
-          <UButton icon="i-lucide-copy" variant="ghost" color="neutral" aria-label="Copy path" @click.stop="copyPath(worktree.path)" />
+          <UButton
+            icon="i-lucide-copy"
+            variant="ghost"
+            color="neutral"
+            aria-label="Copy path"
+            @click.stop="copyPath(worktree.path)"
+          />
         </AppTooltip>
       </span>
     </div>

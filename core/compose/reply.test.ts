@@ -33,8 +33,12 @@ describe('replyTarget', () => {
   })
 
   it('puts any code-thread reply in a pending review, as GitHub does', () => {
-    expect(replyTarget(thread({}), 'PR', 'hi', { pendingReviewId: 'PRR' })).toMatchObject({ review: { pendingReviewId: 'PRR' } })
-    expect(replyTarget(thread({ kind: 'main' }), 'PR', 'hi', { pendingReviewId: 'PRR' })).toMatchObject({ kind: 'comment' })
+    expect(replyTarget(thread({}), 'PR', 'hi', { pendingReviewId: 'PRR' })).toMatchObject({
+      review: { pendingReviewId: 'PRR' },
+    })
+    expect(replyTarget(thread({ kind: 'main' }), 'PR', 'hi', { pendingReviewId: 'PRR' })).toMatchObject({
+      kind: 'comment',
+    })
   })
 
   it('adds nothing but code-thread replies to a review', () => {
@@ -43,7 +47,12 @@ describe('replyTarget', () => {
   })
 
   it('comments on the PR for the main thread, with no link', () => {
-    expect(replyTarget(thread({ kind: 'main' }), 'PR', 'hi')).toEqual({ kind: 'comment', prNodeId: 'PR', body: 'hi', linkTo: null })
+    expect(replyTarget(thread({ kind: 'main' }), 'PR', 'hi')).toEqual({
+      kind: 'comment',
+      prNodeId: 'PR',
+      body: 'hi',
+      linkTo: null,
+    })
   })
 
   it('posts a reply to a review summary as written, linked back to it', () => {
@@ -56,12 +65,20 @@ describe('replyTarget', () => {
   })
 
   it('submits a review from the main thread, and only there', () => {
-    expect(replyTarget(thread({ kind: 'main' }), 'PR', '', { verdict: 'approve' })).toEqual({ kind: 'review', prNodeId: 'PR', verdict: 'approve', body: '', pendingReviewId: null })
-    expect(replyTarget(thread({ kind: 'main' }), 'PR', '', { verdict: 'comment', pendingReviewId: 'PRR' })).toMatchObject({ kind: 'review', pendingReviewId: 'PRR' })
+    expect(replyTarget(thread({ kind: 'main' }), 'PR', '', { verdict: 'approve' })).toEqual({
+      kind: 'review',
+      prNodeId: 'PR',
+      verdict: 'approve',
+      body: '',
+      pendingReviewId: null,
+    })
+    expect(
+      replyTarget(thread({ kind: 'main' }), 'PR', '', { verdict: 'comment', pendingReviewId: 'PRR' }),
+    ).toMatchObject({ kind: 'review', pendingReviewId: 'PRR' })
     expect(replyTarget(thread({}), 'PR', 'hi', { verdict: 'approve' })).toBeNull()
   })
 
-  it('refuses when replying isn\'t possible', () => {
+  it("refuses when replying isn't possible", () => {
     expect(replyTarget(thread({ can: { reply: false, resolve: false, unresolve: false } }), 'PR', 'hi')).toBeNull()
     expect(replyTarget(thread({ kind: 'description' }), 'PR', 'hi')).toBeNull()
     expect(replyTarget(thread({ remoteId: null }), 'PR', 'hi')).toBeNull()

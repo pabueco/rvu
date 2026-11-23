@@ -55,12 +55,13 @@ describe('nextNeedingYou', () => {
 })
 
 describe('defaultThreadForPr', () => {
-  const on = (threadKey: string, state: ThreadState, kind: string, at: string, prKey = 'o/r#1') => ({
-    state,
-    thread: { key: threadKey, kind },
-    pr: { key: prKey, updatedAt: at },
-    lastMessage: { at },
-  }) as unknown as ThreadView
+  const on = (threadKey: string, state: ThreadState, kind: string, at: string, prKey = 'o/r#1') =>
+    ({
+      state,
+      thread: { key: threadKey, kind },
+      pr: { key: prKey, updatedAt: at },
+      lastMessage: { at },
+    }) as unknown as ThreadView
 
   it('picks the newest thread that needs the viewer', () => {
     const threads = [
@@ -71,7 +72,7 @@ describe('defaultThreadForPr', () => {
     expect(key(defaultThreadForPr(threads, 'o/r#1'))).toBe('new')
   })
 
-  it('prefers the main thread if that\'s what needs the viewer', () => {
+  it("prefers the main thread if that's what needs the viewer", () => {
     const threads = [on('main', 'needs_you', 'main', '2'), on('code', 'needs_you', 'code', '1')]
     expect(key(defaultThreadForPr(threads, 'o/r#1'))).toBe('main')
   })
@@ -86,7 +87,7 @@ describe('defaultThreadForPr', () => {
     expect(key(defaultThreadForPr(threads, 'o/r#1'))).toBe('main')
   })
 
-  it('finds nothing on a PR whose threads haven\'t loaded', () => {
+  it("finds nothing on a PR whose threads haven't loaded", () => {
     expect(defaultThreadForPr([], 'o/r#1')).toBeNull()
   })
 })

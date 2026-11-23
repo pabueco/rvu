@@ -24,7 +24,7 @@ const props = defineProps<{
   selected?: boolean
 }>()
 /** `range` when Shift was held, to select every row from the last one clicked. */
-const emit = defineEmits<{ open: [], toggle: [range: boolean] }>()
+const emit = defineEmits<{ open: []; toggle: [range: boolean] }>()
 const { viewer, prLoad } = useWorkspace()
 const copy = useCopy()
 const now = useNow()
@@ -41,11 +41,14 @@ const isViewer = (login: string | undefined) => login?.toLowerCase() === viewer.
 const byViewer = computed(() => isViewer(props.item.pr.author?.login))
 
 /** People get their picture, teams the team icon. */
-const reviewerActor = (r: Reviewer) => ({ login: r.name, kind: r.kind === 'bot' ? 'bot' as const : 'user' as const })
+const reviewerActor = (r: Reviewer) => ({
+  login: r.name,
+  kind: r.kind === 'bot' ? ('bot' as const) : ('user' as const),
+})
 
 // Each verdict is said once, in the status glyphs' shapes, followed by whoever gave it,
 // so faces can overlap without hiding what anyone said.
-const VERDICT_GLYPHS: Record<Verdict, { icon: string, color: string }> = {
+const VERDICT_GLYPHS: Record<Verdict, { icon: string; color: string }> = {
   changes_requested: { icon: 'i-lucide-file-diff', color: 'text-caution' },
   approved: { icon: 'i-lucide-circle-check', color: 'text-success' },
   commented: { icon: 'i-lucide-message-square', color: 'text-muted' },
@@ -57,7 +60,9 @@ const reviewerGroups = computed(() => verdictGroups(props.item.progress?.people 
 
 const since = computed(() => (props.time === 'waiting' ? prWaitingSince(props.item) : props.item.pr.updatedAt))
 /** A draft waits on nobody but its author. */
-const longWait = computed(() => props.time === 'waiting' && props.item.turn !== 'draft' && isLongWait(since.value, now.value))
+const longWait = computed(
+  () => props.time === 'waiting' && props.item.turn !== 'draft' && isLongWait(since.value, now.value),
+)
 
 const click = (event: MouseEvent) => (props.selecting ? emit('toggle', event.shiftKey) : emit('open'))
 const background = computed(() => {
@@ -67,9 +72,12 @@ const background = computed(() => {
 
 // The keys move which row is current, and it shouldn't move out of sight.
 const root = ref<HTMLElement>()
-watch(() => props.current, (current) => {
-  if (current) root.value?.scrollIntoView({ block: 'nearest' })
-})
+watch(
+  () => props.current,
+  current => {
+    if (current) root.value?.scrollIntoView({ block: 'nearest' })
+  },
+)
 </script>
 
 <template>
@@ -123,8 +131,9 @@ watch(() => props.current, (current) => {
       <AppTooltip v-else :text="item.progress?.label">
         <span
           class="block truncate"
-          :class="item.progress ? PROGRESS_LABEL_CLASSES[item.progress.tone] ?? 'text-muted' : 'text-dimmed'"
-        >{{ item.progress?.label ?? '—' }}</span>
+          :class="item.progress ? (PROGRESS_LABEL_CLASSES[item.progress.tone] ?? 'text-muted') : 'text-dimmed'"
+          >{{ item.progress?.label ?? '—' }}</span
+        >
       </AppTooltip>
     </span>
 
@@ -133,14 +142,20 @@ watch(() => props.current, (current) => {
       <AppTooltip v-else-if="item.progress?.people.length" :text="describeReviewers(item.progress.people)">
         <span class="flex items-center gap-2.5">
           <span v-for="group in reviewerGroups" :key="group.verdict" class="flex shrink-0 items-center gap-1">
-            <UIcon :name="VERDICT_GLYPHS[group.verdict].icon" class="size-3.5 shrink-0" :class="VERDICT_GLYPHS[group.verdict].color" />
+            <UIcon
+              :name="VERDICT_GLYPHS[group.verdict].icon"
+              class="size-3.5 shrink-0"
+              :class="VERDICT_GLYPHS[group.verdict].color"
+            />
             <span class="flex -space-x-1">
               <template v-for="r in group.people.slice(0, FACES)" :key="r.name">
                 <UIcon v-if="r.kind === 'team'" name="i-lucide-users" class="size-[18px] text-muted" />
                 <DetailMessageAvatar v-else :actor="reviewerActor(r)" small />
               </template>
             </span>
-            <span v-if="group.people.length > FACES" class="text-xs text-muted tabular-nums">+{{ group.people.length - FACES }}</span>
+            <span v-if="group.people.length > FACES" class="text-xs text-muted tabular-nums"
+              >+{{ group.people.length - FACES }}</span
+            >
           </span>
         </span>
       </AppTooltip>
@@ -154,7 +169,7 @@ watch(() => props.current, (current) => {
     <span class="flex min-w-0 items-center gap-1.5">
       <DetailMessageAvatar :actor="item.pr.author" small />
       <span class="truncate" :class="byViewer ? 'font-medium text-highlighted' : 'text-default'">
-        {{ byViewer ? 'You' : item.pr.author?.login ?? 'ghost' }}
+        {{ byViewer ? 'You' : (item.pr.author?.login ?? 'ghost') }}
       </span>
     </span>
 
@@ -167,6 +182,8 @@ watch(() => props.current, (current) => {
       <SidebarCountBadge v-if="item.needsYou" :count="item.needsYou" />
     </span>
 
-    <span class="text-right text-xs tabular-nums" :class="longWait ? 'text-caution' : 'text-muted'">{{ shortAgo(since, now) }}</span>
+    <span class="text-right text-xs tabular-nums" :class="longWait ? 'text-caution' : 'text-muted'">{{
+      shortAgo(since, now)
+    }}</span>
   </div>
 </template>

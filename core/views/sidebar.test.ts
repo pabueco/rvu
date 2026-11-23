@@ -40,8 +40,7 @@ function snap(number: number, head: string, base: string, extra: Partial<PullReq
 
 const branch = (name: string): LocalBranch => ({ name, createdAt: null, updatedAt: null, stats: null })
 
-const group = (repo: ReturnType<typeof buildSidebarRepo>, role: string) =>
-  repo.groups.find(g => g.role === role)!
+const group = (repo: ReturnType<typeof buildSidebarRepo>, role: string) => repo.groups.find(g => g.role === role)!
 
 describe('buildSidebarRepo', () => {
   it('gives plain PRs and stack members their status and thread count', () => {
@@ -123,7 +122,7 @@ describe('buildSidebarRepo', () => {
       repo: 'o/r',
       snapshots: [snap(1, 'a', 'main', { author: { login: 'me', kind: 'user' } }), snap(2, 'b', 'a')],
       viewer,
-      stackName: (keys) => {
+      stackName: keys => {
         prKeysSeen.push(keys)
         return 'Export errors'
       },
@@ -167,7 +166,7 @@ describe('buildSidebarRepo', () => {
     expect(group(repo, 'other').items.map(i => i.key)).toEqual(['o/r#5', 'o/r#1'])
   })
 
-  it('gives a stack the tone of its most relevant PRs, so a draft on top doesn\'t hide the rest', () => {
+  it("gives a stack the tone of its most relevant PRs, so a draft on top doesn't hide the rest", () => {
     const requested = { reviewRequests: [{ kind: 'user' as const, login: 'ben' }] }
     const loaded = (s: PullSnapshot): PullSnapshot => ({ ...s, detailUpdatedAt: 't' })
     const repo = buildSidebarRepo({
@@ -288,7 +287,7 @@ describe('buildSidebarRepo', () => {
     expect(lone.item.title).toEqual({ type: null, scope: null, description: 'just a title' })
   })
 
-  it('uses the parser it\'s given', () => {
+  it("uses the parser it's given", () => {
     const repo = buildSidebarRepo({
       repo: 'o/r',
       snapshots: [snap(1, 'a', 'main', { title: 'fix(x): one' })],
@@ -369,8 +368,11 @@ describe('buildSidebarRepo: what a row shows', () => {
     expect(repo).toMatchObject({ needsYou: 2, yourMove: true })
   })
 
-  it('counts a PR ready to merge as the viewer\'s move', () => {
-    const approved = { ...me, signals: { reviewDecision: 'approved' as const, mergeable: 'mergeable' as const, checks: null } }
+  it("counts a PR ready to merge as the viewer's move", () => {
+    const approved = {
+      ...me,
+      signals: { reviewDecision: 'approved' as const, mergeable: 'mergeable' as const, checks: null },
+    }
     const repo = buildSidebarRepo({ repo: 'o/r', snapshots: [loaded(snap(1, 'a', 'main', approved))], viewer })
     expect(onlyItem(group(repo, 'mine').items)).toMatchObject({ turn: 'merge' })
     expect(repo).toMatchObject({ yourMove: true })
@@ -378,14 +380,15 @@ describe('buildSidebarRepo: what a row shows', () => {
 })
 
 describe('stackMembership', () => {
-  const build = (stackName?: (keys: string[]) => string | null) => buildSidebarRepo({
-    repo: 'o/r',
-    snapshots: [snap(1, 'a', 'main'), snap(2, 'b', 'a'), snap(3, 'c', 'b'), snap(9, 'z', 'main')],
-    viewer,
-    stackName,
-  })
+  const build = (stackName?: (keys: string[]) => string | null) =>
+    buildSidebarRepo({
+      repo: 'o/r',
+      snapshots: [snap(1, 'a', 'main'), snap(2, 'b', 'a'), snap(3, 'c', 'b'), snap(9, 'z', 'main')],
+      viewer,
+      stackName,
+    })
 
-  it('places each PR in its stack, in the sidebar\'s order', () => {
+  it("places each PR in its stack, in the sidebar's order", () => {
     const repo = build()
     const stack = group(repo, 'other').items.find(i => i.kind === 'stack')!
     const membership = stackMembership([repo])
@@ -394,7 +397,7 @@ describe('stackMembership', () => {
     expect(membership.get('o/r#1')).toMatchObject({ key: stack.key, title: stack.title })
   })
 
-  it('keeps a PR\'s place in the whole stack when the stack is split by role', () => {
+  it("keeps a PR's place in the whole stack when the stack is split by role", () => {
     const repo = buildSidebarRepo({
       repo: 'o/r',
       snapshots: [
@@ -413,7 +416,7 @@ describe('stackMembership', () => {
     expect(stackMembership([build(() => 'Export errors')]).get('o/r#2')?.title).toBe('Export errors')
   })
 
-  it('leaves out PRs that aren\'t in a stack', () => {
+  it("leaves out PRs that aren't in a stack", () => {
     expect(stackMembership([build()]).has('o/r#9')).toBe(false)
   })
 

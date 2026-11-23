@@ -1,7 +1,13 @@
 import { placeholderEdit } from '@core/compose/attachments'
 import type { ReplyHow } from '@core/compose/reply'
 import {
-  holdDraft, newDraft, pendingAfterPush, queueForPush, reconcileInterrupted, type Draft, type PushPrompt,
+  holdDraft,
+  newDraft,
+  pendingAfterPush,
+  queueForPush,
+  reconcileInterrupted,
+  type Draft,
+  type PushPrompt,
 } from '@core/drafts/drafts'
 import { sendDraft } from '@core/drafts/runner'
 import type { ThreadView } from '@core/domain/threadView'
@@ -22,14 +28,16 @@ const dismissing = new Set<string>()
 const nowIso = () => new Date().toISOString()
 
 /** What the Drafts folder lists: drafts with text, newest first. */
-const writtenDrafts = computed(() => [...drafts.value.values()]
-  .filter(draft => draft.body.trim())
-  .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)))
+const writtenDrafts = computed(() =>
+  [...drafts.value.values()].filter(draft => draft.body.trim()).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+)
 
 /** The same, by stack and PR, while the folder is grouped. */
 const draftTree = computed(() => {
   const { folderViews, stackOf } = useWorkspace()
-  return folderViews.value.drafts === 'grouped' ? groupByStackAndPr(writtenDrafts.value, draft => draft.prKey, stackOf.value) : null
+  return folderViews.value.drafts === 'grouped'
+    ? groupByStackAndPr(writtenDrafts.value, draft => draft.prKey, stackOf.value)
+    : null
 })
 
 function apply(draft: Draft | null, threadKey: string) {
@@ -50,7 +58,7 @@ async function remove(threadKey: string) {
 }
 
 const timers = new Map<string, ReturnType<typeof setTimeout>>()
-const pendingText = new Map<string, { view: ThreadView, body: string }>()
+const pendingText = new Map<string, { view: ThreadView; body: string }>()
 
 /** Writes what's been typed. An emptied editor deletes a plain draft, but not a review being written. */
 async function flushText(threadKey: string) {
@@ -75,7 +83,10 @@ function updateText(view: ThreadView, body: string) {
   const key = view.thread.key
   pendingText.set(key, { view, body })
   clearTimeout(timers.get(key))
-  timers.set(key, setTimeout(() => void flushText(key), SAVE_DELAY_MS))
+  timers.set(
+    key,
+    setTimeout(() => void flushText(key), SAVE_DELAY_MS),
+  )
 }
 
 /** Finishes an upload whose editor has gone, such as after moving to another thread. */
@@ -98,13 +109,18 @@ async function ensureDraft(view: ThreadView): Promise<Draft> {
 async function send(draft: Draft, how: ReplyHow = 'comment'): Promise<boolean> {
   const { host, engine } = services()
   const { linkReply, snapshots } = useWorkspace()
-  const result = await sendDraft(draft, snapshots.value.get(draft.prKey), {
-    host,
-    saveDraft: persist,
-    removeDraft: remove,
-    linkReply,
-    now: nowIso,
-  }, how)
+  const result = await sendDraft(
+    draft,
+    snapshots.value.get(draft.prKey),
+    {
+      host,
+      saveDraft: persist,
+      removeDraft: remove,
+      linkReply,
+      now: nowIso,
+    },
+    how,
+  )
   if (!result.ok) return false
   // A failed refresh only delays what the next poll will bring anyway.
   await engine.refresh(draft.prKey).catch(() => null)
@@ -158,10 +174,9 @@ async function sendPrompt(prompt: PushPrompt) {
   let failed = 0
   try {
     for (const draft of prompt.drafts) {
-      if (!await send(draft)) failed++
+      if (!(await send(draft))) failed++
     }
-  }
-  finally {
+  } finally {
     delete sendingPrs.value[prompt.prKey]
   }
   // A failed draft leaves the prompt, which would otherwise look like it was sent.
@@ -174,8 +189,7 @@ async function dismissPrompt(prompt: PushPrompt) {
   dismissing.add(prompt.prKey)
   try {
     for (const draft of prompt.drafts) await persist(queueForPush(draft, prompt.pr, nowIso()))
-  }
-  finally {
+  } finally {
     dismissing.delete(prompt.prKey)
   }
 }
@@ -194,7 +208,8 @@ async function recoverInterrupted(draft: Draft) {
     await persist({
       ...draft,
       status: 'failed',
-      error: 'The app closed while sending this, and GitHub can’t be reached to check. Look on GitHub before sending again.',
+      error:
+        'The app closed while sending this, and GitHub can’t be reached to check. Look on GitHub before sending again.',
     })
     return
   }
@@ -215,14 +230,14 @@ whenReady(async () => {
   const { store } = services()
   const list = await store.listDrafts()
   drafts.value = new Map(list.map(d => [d.threadKey, d]))
-  autoSend.value = await store.getSetting<boolean>(AUTO_SEND_SETTING) ?? false
+  autoSend.value = (await store.getSetting<boolean>(AUTO_SEND_SETTING)) ?? false
   for (const draft of list) {
     if (draft.status === 'sending') void recoverInterrupted(draft)
   }
 })
 
 // Restacks wait for the person even with auto-send on: the fix may not be in yet.
-watch(prompts, (list) => {
+watch(prompts, list => {
   if (!autoSend.value) return
   for (const prompt of list) {
     if (!prompt.looksLikeRestack) void sendPrompt(prompt)

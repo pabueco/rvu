@@ -40,11 +40,9 @@ export function createLlmQueue(provider: () => LlmProvider | null): LlmQueue {
         const current = provider()
         if (!current) throw new LlmError('unavailable', 'No AI provider is selected.')
         job.resolve(await current.generate(job.request))
-      }
-      catch (error) {
+      } catch (error) {
         job.reject(error)
-      }
-      finally {
+      } finally {
         active.delete(job.key)
       }
     }

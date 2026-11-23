@@ -20,8 +20,7 @@ function nodeDb(): Db & { raw: DatabaseSync } {
       try {
         for (const s of statements) raw.prepare(s.sql).run(...(s.params ?? []))
         raw.exec('COMMIT')
-      }
-      catch (e) {
+      } catch (e) {
         raw.exec('ROLLBACK')
         throw e
       }
@@ -98,7 +97,9 @@ describe('migrations', () => {
     await store.addRepo('o/r')
     await store.putSnapshots([snapshot(1)])
     await store.setSyncMeta('o/r', { etag: 'e', lastFullAt: 1 })
-    await db.batch([{ sql: `UPDATE setting SET value = ? WHERE key = 'cache_version'`, params: [String(CACHE_VERSION - 1)] }])
+    await db.batch([
+      { sql: `UPDATE setting SET value = ? WHERE key = 'cache_version'`, params: [String(CACHE_VERSION - 1)] },
+    ])
 
     await migrate(db)
 
@@ -269,9 +270,24 @@ describe('SqliteStore', () => {
     const action = { id: 'a', name: 'Test', command: 'pnpm test', mode: 'interactive' as const }
     const pr = { key: 'o/r#1', title: 'Fix it' }
     const running = startRun(action, pr, 'r1', '2026-11-09T10:00:00Z')
-    const failed = endRun(startRun(action, pr, 'r2', '2026-11-09T10:01:00Z'), { status: 'failed', at: '2026-11-09T10:02:00Z', exitCode: 2, error: null }, false)
-    const unstarted = endRun(startRun(action, pr, 'r3', '2026-11-09T10:03:00Z'), { status: 'failed', at: '2026-11-09T10:03:00Z', exitCode: null, error: 'no folder' }, false)
-    const cancelled = { ...endRun(startRun(action, pr, 'r4', '2026-11-09T10:04:00Z'), { status: 'cancelled', at: '2026-11-09T10:05:00Z' }, false), dismissed: true }
+    const failed = endRun(
+      startRun(action, pr, 'r2', '2026-11-09T10:01:00Z'),
+      { status: 'failed', at: '2026-11-09T10:02:00Z', exitCode: 2, error: null },
+      false,
+    )
+    const unstarted = endRun(
+      startRun(action, pr, 'r3', '2026-11-09T10:03:00Z'),
+      { status: 'failed', at: '2026-11-09T10:03:00Z', exitCode: null, error: 'no folder' },
+      false,
+    )
+    const cancelled = {
+      ...endRun(
+        startRun(action, pr, 'r4', '2026-11-09T10:04:00Z'),
+        { status: 'cancelled', at: '2026-11-09T10:05:00Z' },
+        false,
+      ),
+      dismissed: true,
+    }
 
     await store.saveRuns([running, failed, unstarted, cancelled])
 
@@ -279,7 +295,12 @@ describe('SqliteStore', () => {
   })
 
   it('updates and deletes runs', async () => {
-    const run = startRun({ id: 'a', name: 'Test', command: 'true', mode: 'background' }, { key: 'o/r#1', title: 'T' }, 'r1', '2026-11-09T10:00:00Z')
+    const run = startRun(
+      { id: 'a', name: 'Test', command: 'true', mode: 'background' },
+      { key: 'o/r#1', title: 'T' },
+      'r1',
+      '2026-11-09T10:00:00Z',
+    )
     await store.saveRuns([run])
     const ended = endRun(run, { status: 'succeeded', at: '2026-11-09T10:01:00Z' }, true)
     await store.saveRuns([ended])

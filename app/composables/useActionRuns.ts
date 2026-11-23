@@ -1,7 +1,17 @@
 import type { Action } from '@core/actions/action'
 import { BACKGROUND_ENV, prEnv } from '@core/actions/env'
 import {
-  endRun, failedToStart, isRunning, isUnread, outcomeOf, reconcile, runNotification, runsToPrune, staleRuns, startRun, type ActionRun,
+  endRun,
+  failedToStart,
+  isRunning,
+  isUnread,
+  outcomeOf,
+  reconcile,
+  runNotification,
+  runsToPrune,
+  staleRuns,
+  startRun,
+  type ActionRun,
 } from '@core/actions/run'
 import { repoOfPrKey, type PullRequest } from '@core/domain/types'
 import { matchesRole } from '@core/views/roleFilter'
@@ -35,7 +45,7 @@ const focusRequest = shallowRef<{ runId: string } | null>(null)
 const windowFocused = ref(true)
 
 const nowIso = () => new Date().toISOString()
-const errorText = (e: unknown) => e instanceof Error ? e.message : String(e)
+const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 function apply(changed: ActionRun[]) {
   const byId = new Map(runs.value.map(run => [run.id, run]))
@@ -72,7 +82,9 @@ const folderRunList = computed(() => {
 /** The same, by stack and PR, while the folder is grouped. */
 const folderRunTree = computed(() => {
   const { folderViews, stackOf } = useWorkspace()
-  return folderViews.value.actions === 'grouped' ? groupByStackAndPr(folderRunList.value, run => run.prKey, stackOf.value) : null
+  return folderViews.value.actions === 'grouped'
+    ? groupByStackAndPr(folderRunList.value, run => run.prKey, stackOf.value)
+    : null
 })
 
 const panelVisible = computed(() => currentPrRuns.value.length > 0 && !panelCollapsed.value && !inActionsFolder.value)
@@ -84,7 +96,7 @@ const shownRunId = computed(() => {
 })
 
 /** The run in front of the viewer, if any. Its ending is no news to them. */
-const watchedRunId = computed(() => windowFocused.value ? shownRunId.value : null)
+const watchedRunId = computed(() => (windowFocused.value ? shownRunId.value : null))
 
 /** Where unread dots show: the Inbox for threads, and Actions and PR rows for runs. */
 const unread = computed(() => unreadMarks(useWorkspace().inboxThreads.value, runs.value))
@@ -127,7 +139,13 @@ async function onEnded({ runId, exitCode, signal }: RunEnded) {
   const watched = watchedRunId.value === runId
   const ended = endRun(run, end, watched)
   await save([ended])
-  const notification = watched ? null : runNotification(ended, useWorkspace().snapshots.value.get(run.prKey)?.pr.number ?? prNumberOf(run.prKey), notificationSettings.value.runs)
+  const notification = watched
+    ? null
+    : runNotification(
+        ended,
+        useWorkspace().snapshots.value.get(run.prKey)?.pr.number ?? prNumberOf(run.prKey),
+        notificationSettings.value.runs,
+      )
   if (notification) notify(notification)
   const next = new Set(cancelling.value)
   next.delete(runId)
@@ -139,8 +157,8 @@ async function onEnded({ runId, exitCode, signal }: RunEnded) {
 /** Pulls in what happened while the page wasn't there, and trims the history. */
 async function load() {
   const { store } = services()
-  actions.value = await store.getSetting<Action[]>(ACTIONS_SETTING) ?? []
-  panelCollapsed.value = await store.getSetting<boolean>(PANEL_COLLAPSED_SETTING) ?? false
+  actions.value = (await store.getSetting<Action[]>(ACTIONS_SETTING)) ?? []
+  panelCollapsed.value = (await store.getSetting<boolean>(PANEL_COLLAPSED_SETTING)) ?? false
 
   // Before listing, so an end between the two isn't missed. One before it is in the list.
   await onRunEnded(ended => void onEnded(ended))
@@ -157,19 +175,27 @@ async function load() {
 
   watchSelection()
   windowFocused.value = document.hasFocus()
-  window.addEventListener('focus', () => { windowFocused.value = true })
-  window.addEventListener('blur', () => { windowFocused.value = false })
+  window.addEventListener('focus', () => {
+    windowFocused.value = true
+  })
+  window.addEventListener('blur', () => {
+    windowFocused.value = false
+  })
 }
 
 function watchSelection() {
   // A new PR on screen, or the selected run leaving its list, selects the newest one there.
   // The Actions folder lists every run, and its selection is the viewer's.
-  watch([currentPrRuns, inActionsFolder], ([list, inFolder]) => {
-    if (inFolder || list.some(run => run.id === selectedRunId.value)) return
-    selectedRunId.value = list[0]?.id ?? null
-  }, { immediate: true })
+  watch(
+    [currentPrRuns, inActionsFolder],
+    ([list, inFolder]) => {
+      if (inFolder || list.some(run => run.id === selectedRunId.value)) return
+      selectedRunId.value = list[0]?.id ?? null
+    },
+    { immediate: true },
+  )
   // Coming into view is reading it.
-  watch(watchedRunId, (id) => {
+  watch(watchedRunId, id => {
     const run = findRun(id)
     if (run && isUnread(run)) void markRead(run)
   })
@@ -224,8 +250,7 @@ export function useActionRuns() {
     try {
       // Saved before starting, so a run that starts can't go unrecorded.
       await save([run])
-    }
-    catch (e) {
+    } catch (e) {
       starting.value = new Set([...starting.value].filter(id => id !== run.id))
       toast.add({ title: `Couldn’t start ${run.actionName}: ${errorText(e)}`, color: 'error' })
       return
@@ -239,15 +264,13 @@ export function useActionRuns() {
         runId: run.id,
         command: run.command,
         cwd,
-        env: { ...prEnv(pr), ...run.mode === 'background' ? BACKGROUND_ENV : {} },
+        env: { ...prEnv(pr), ...(run.mode === 'background' ? BACKGROUND_ENV : {}) },
         cols,
         rows,
       })
-    }
-    catch (e) {
+    } catch (e) {
       await save([failedToStart(run, errorText(e), nowIso(), watchedRunId.value === run.id)])
-    }
-    finally {
+    } finally {
       starting.value = new Set([...starting.value].filter(id => id !== run.id))
     }
   }
@@ -271,8 +294,12 @@ export function useActionRuns() {
       toast.add({ title: 'That PR isn’t stored any more, so it can’t run again.', color: 'error' })
       return
     }
-    const action = actions.value.find(a => a.id === run.actionId)
-      ?? { id: run.actionId, name: run.actionName, command: run.command, mode: run.mode }
+    const action = actions.value.find(a => a.id === run.actionId) ?? {
+      id: run.actionId,
+      name: run.actionName,
+      command: run.command,
+      mode: run.mode,
+    }
     await launch(action, pr)
   }
 
@@ -281,8 +308,7 @@ export function useActionRuns() {
     cancelling.value = new Set([...cancelling.value, run.id])
     try {
       await runCancel(run.id)
-    }
-    catch (e) {
+    } catch (e) {
       toast.add({ title: `Couldn’t cancel ${run.actionName}: ${errorText(e)}`, color: 'error' })
     }
   }

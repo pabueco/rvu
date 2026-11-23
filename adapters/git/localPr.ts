@@ -96,7 +96,10 @@ function hunksOf(section: string) {
 export function parseGitDiff(output: string): FileChange[] {
   const firstSection = output.search(/^diff --git /m)
   const rawPart = firstSection === -1 ? output : output.slice(0, firstSection)
-  const entries = rawPart.split('\n').filter(line => line.startsWith(':')).map(parseRawLine)
+  const entries = rawPart
+    .split('\n')
+    .filter(line => line.startsWith(':'))
+    .map(parseRawLine)
   const sections = firstSection === -1 ? [] : output.slice(firstSection).split(/^(?=diff --git )/m)
-  return entries.flatMap((entry, i) => entry ? [{ ...entry, ...hunksOf(sections[i] ?? '') }] : [])
+  return entries.flatMap((entry, i) => (entry ? [{ ...entry, ...hunksOf(sections[i] ?? '') }] : []))
 }

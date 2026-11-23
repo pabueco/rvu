@@ -3,7 +3,10 @@ import { collapseKeys, collapseOwner, pruneCollapsed } from './collapseKeys'
 
 describe('collapseOwner', () => {
   it('reads the PR a key belongs to', () => {
-    expect(collapseOwner(collapseKeys.sidebarStack('mine', 'o/r.js#12'))).toEqual({ repo: 'o/r.js', prKey: 'o/r.js#12' })
+    expect(collapseOwner(collapseKeys.sidebarStack('mine', 'o/r.js#12'))).toEqual({
+      repo: 'o/r.js',
+      prKey: 'o/r.js#12',
+    })
     expect(collapseOwner(collapseKeys.threadGroup('pr', 'o/r#3'))).toEqual({ repo: 'o/r', prKey: 'o/r#3' })
     expect(collapseOwner(collapseKeys.fileFolder('o/r#3', 'app/components'))).toEqual({ repo: 'o/r', prKey: 'o/r#3' })
     expect(collapseOwner(collapseKeys.overviewStack('o/r#4'))).toEqual({ repo: 'o/r', prKey: 'o/r#4' })
@@ -34,7 +37,10 @@ describe('pruneCollapsed', () => {
   }
 
   it('forgets closed PRs of a synced repo and repos that were removed', () => {
-    const pruned = pruneCollapsed(state, { repos: ['o/r', 'o/other'], openPrKeys: new Map([['o/r', new Set(['o/r#2'])]]) })
+    const pruned = pruneCollapsed(state, {
+      repos: ['o/r', 'o/other'],
+      openPrKeys: new Map([['o/r', new Set(['o/r#2'])]]),
+    })
     expect(pruned).toEqual({
       'repo:o/r': true,
       'threads:pr:o/r#2': false,

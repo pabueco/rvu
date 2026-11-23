@@ -29,10 +29,17 @@ const menu = computed(() => (worktree.value ? menuFor(worktree.value.path, 'open
   <UContextMenu v-if="worktree" :items="menu">
     <UFieldGroup size="sm" class="shrink-0">
       <AppTooltip :text="tooltip" shortcut="openWorktree">
-        <UButton icon="i-lucide-folder" variant="soft" color="neutral" class="font-mono font-normal" @click="commands.openWorktree">
+        <UButton
+          icon="i-lucide-folder"
+          variant="soft"
+          color="neutral"
+          class="font-mono font-normal"
+          @click="commands.openWorktree"
+        >
           {{ folderName(worktree.path) }}
           <span v-if="worktree.changes" class="inline-flex items-center gap-1 text-warning">
-            <span class="size-1.5 rounded-full bg-warning" aria-hidden="true" />{{ worktree.changes }}<span class="sr-only"> changes not committed</span>
+            <span class="size-1.5 rounded-full bg-warning" aria-hidden="true" />{{ worktree.changes
+            }}<span class="sr-only"> changes not committed</span>
           </span>
           <span v-if="commits" class="text-muted">{{ commits }}</span>
         </UButton>

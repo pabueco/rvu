@@ -53,9 +53,7 @@ export interface SidebarStack extends StackSignals {
   buckets: TurnBucket[]
 }
 
-export type SidebarItem =
-  | { kind: 'pr', key: string, item: SidebarPr, turn: Turn | null }
-  | SidebarStack
+export type SidebarItem = { kind: 'pr'; key: string; item: SidebarPr; turn: Turn | null } | SidebarStack
 
 /** What a collapsed section still says, so collapsing it never hides the viewer's move. */
 export interface Rollup {
@@ -123,7 +121,7 @@ export function stackSignals(members: SidebarPr[]): StackSignals {
 const newestNumber = (item: SidebarItem) =>
   item.kind === 'pr' ? item.item.pr.number : Math.max(...item.members.map(m => m.pr.number))
 
-const turnOf = (item: SidebarItem) => (item.kind === 'pr' ? item.turn : item.buckets[0]?.turn ?? null)
+const turnOf = (item: SidebarItem) => (item.kind === 'pr' ? item.turn : (item.buckets[0]?.turn ?? null))
 
 /** Drafts are parked, so they go after the rest. Otherwise newest first, so nothing moves around. */
 const sidebarOrder = (a: SidebarItem, b: SidebarItem) =>
@@ -150,8 +148,17 @@ export interface SidebarPrContext {
 /** A PR as lists of PRs show it. `parentKey` and `branchDepth` place it in its stack. */
 export function toSidebarPr(
   s: PullSnapshot,
-  { viewer, role, needsYou, needsYouSince, titleParser, reviewBots, requireAllApprovals, namesWaiting }: SidebarPrContext,
-  place: { parentKey: string | null, branchDepth: number } = { parentKey: null, branchDepth: 0 },
+  {
+    viewer,
+    role,
+    needsYou,
+    needsYouSince,
+    titleParser,
+    reviewBots,
+    requireAllApprovals,
+    namesWaiting,
+  }: SidebarPrContext,
+  place: { parentKey: string | null; branchDepth: number } = { parentKey: null, branchDepth: 0 },
 ): SidebarPr {
   return {
     pr: s.pr,
@@ -187,19 +194,23 @@ export function buildSidebarRepo({
   const grouped = new Map<PrRole, SidebarItem[]>(ROLE_ORDER.map(r => [r, []]))
   const inStack = new Set<string>()
 
-  const sidebarPr = (s: PullSnapshot, place?: { parentKey: string | null, branchDepth: number }) =>
-    toSidebarPr(s, {
-      viewer,
-      role: roles.get(s.pr.key)!,
-      needsYou: needsYou(s.pr.key),
-      needsYouSince: needsYouSince(s.pr.key),
-      titleParser,
-      reviewBots,
-      requireAllApprovals,
-    }, place)
+  const sidebarPr = (s: PullSnapshot, place?: { parentKey: string | null; branchDepth: number }) =>
+    toSidebarPr(
+      s,
+      {
+        viewer,
+        role: roles.get(s.pr.key)!,
+        needsYou: needsYou(s.pr.key),
+        needsYouSince: needsYouSince(s.pr.key),
+        titleParser,
+        reviewBots,
+        requireAllApprovals,
+      },
+      place,
+    )
 
   for (const stack of stacks) {
-    const allMembers: SidebarPr[] = stack.members.map((m) => {
+    const allMembers: SidebarPr[] = stack.members.map(m => {
       inStack.add(m.prKey)
       return sidebarPr(byKey.get(m.prKey)!, { parentKey: m.parentKey, branchDepth: m.branchDepth })
     })

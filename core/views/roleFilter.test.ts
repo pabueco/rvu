@@ -17,9 +17,9 @@ describe('filterByRole', () => {
     expect(filterByRole(threads, 'reviewing', roleOf).map(t => t.pr.key)).toEqual(['r'])
   })
 
-  it('doesn\'t work out roles it doesn\'t need', () => {
+  it("doesn't work out roles it doesn't need", () => {
     const asked: string[] = []
-    filterByRole(threads, 'all', (key) => {
+    filterByRole(threads, 'all', key => {
       asked.push(key)
       return roleOf(key)
     })

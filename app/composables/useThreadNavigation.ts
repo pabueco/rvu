@@ -10,7 +10,8 @@ const quoteRequest = shallowRef<{ text: string } | null>(null)
 let lastIndex = 0
 
 export function useThreadNavigation() {
-  const { currentGroups, currentThreadTree, selectedThreadKey, stepToThread, select, threads, setFolderFilter } = useWorkspace()
+  const { currentGroups, currentThreadTree, selectedThreadKey, stepToThread, select, threads, setFolderFilter } =
+    useWorkspace()
   const { isCollapsed } = useCollapsed()
   const { writtenDrafts, draftTree } = useDrafts()
   const { folderRunList, folderRunTree, selectedRunId } = useActionRuns()
@@ -21,7 +22,10 @@ export function useThreadNavigation() {
   const visibleThreads = computed<ThreadView[]>(() => {
     if (currentThreadTree.value) return shownOf(currentThreadTree.value)
     return currentGroups.value.flatMap(group =>
-      group.label && isCollapsed(collapseKeys.threadSection(group.key), group.collapsedByDefault ?? false) ? [] : group.threads)
+      group.label && isCollapsed(collapseKeys.threadSection(group.key), group.collapsedByDefault ?? false)
+        ? []
+        : group.threads,
+    )
   })
 
   /** The Drafts folder's, as threads, since opening a draft opens its thread. */
@@ -30,7 +34,7 @@ export function useThreadNavigation() {
     return drafts.flatMap(draft => threads.value.find(t => t.thread.key === draft.threadKey) ?? [])
   })
 
-  const visibleRuns = computed(() => folderRunTree.value ? shownOf(folderRunTree.value) : folderRunList.value)
+  const visibleRuns = computed(() => (folderRunTree.value ? shownOf(folderRunTree.value) : folderRunList.value))
 
   function open(view: ThreadView | null) {
     if (!view) return
@@ -43,12 +47,17 @@ export function useThreadNavigation() {
     focusRequest,
     quoteRequest,
     step: (direction: 1 | -1) => {
-      open(stepItem({
-        items: visibleThreads.value,
-        keyOf: threadKeyOf,
-        currentKey: selectedThreadKey.value,
-        lastIndex,
-      }, direction))
+      open(
+        stepItem(
+          {
+            items: visibleThreads.value,
+            keyOf: threadKeyOf,
+            currentKey: selectedThreadKey.value,
+            lastIndex,
+          },
+          direction,
+        ),
+      )
     },
     /** In this list if it has one, otherwise from the inbox. */
     nextNeedingYou: () => {
@@ -74,11 +83,17 @@ export function useThreadNavigation() {
       })
     },
     stepDraft: (direction: 1 | -1) => {
-      const next = stepItem({ items: visibleDraftThreads.value, keyOf: threadKeyOf, currentKey: selectedThreadKey.value, lastIndex: 0 }, direction)
+      const next = stepItem(
+        { items: visibleDraftThreads.value, keyOf: threadKeyOf, currentKey: selectedThreadKey.value, lastIndex: 0 },
+        direction,
+      )
       if (next) stepToThread(next)
     },
     stepRun: (direction: 1 | -1) => {
-      const next = stepItem({ items: visibleRuns.value, keyOf: run => run.id, currentKey: selectedRunId.value, lastIndex: 0 }, direction)
+      const next = stepItem(
+        { items: visibleRuns.value, keyOf: run => run.id, currentKey: selectedRunId.value, lastIndex: 0 },
+        direction,
+      )
       if (next) selectedRunId.value = next.id
     },
     nextUnreadRun: () => {

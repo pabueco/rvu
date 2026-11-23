@@ -14,7 +14,10 @@ const countOf = (shortstat: string, pattern: RegExp) => Number(pattern.exec(shor
 /** Turns `git`'s output into a branch's details. Anything unexpected means no details. */
 export function parseBranchSummary(raw: RawBranchSummary | null | undefined): Omit<LocalBranch, 'name'> {
   if (!raw) return NO_DETAILS
-  const commits = raw.log.split('\n').filter(Boolean).map(line => line.split('\t'))
+  const commits = raw.log
+    .split('\n')
+    .filter(Boolean)
+    .map(line => line.split('\t'))
   const changedFiles = countOf(raw.shortstat, /(\d+) files? changed/)
   return {
     createdAt: commits.at(-1)?.[0] || null,

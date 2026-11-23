@@ -10,12 +10,7 @@ const { prHeaderOf, repos } = useWorkspace()
       <p v-if="!written.length" class="px-2 py-6 text-center text-sm text-muted">
         {{ repos.length ? 'No drafts.' : 'Add a repo to see its threads.' }}
       </p>
-      <ThreadsGroupTree
-        v-else-if="nodes"
-        :nodes="nodes"
-        :item-key="draft => draft.threadKey"
-        :header-of="prHeaderOf"
-      >
+      <ThreadsGroupTree v-else-if="nodes" :nodes="nodes" :item-key="draft => draft.threadKey" :header-of="prHeaderOf">
         <template #item="{ item: draft, withTitle }">
           <ThreadsDraftCard :draft="draft" :with-title="withTitle" />
         </template>

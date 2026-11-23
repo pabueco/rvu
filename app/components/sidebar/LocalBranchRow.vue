@@ -9,7 +9,11 @@ const compact = computed(() => prListDensity.value === 'compact')
 
 const now = ref(Date.now())
 let timer: ReturnType<typeof setInterval> | undefined
-onMounted(() => { timer = setInterval(() => { now.value = Date.now() }, 60_000) })
+onMounted(() => {
+  timer = setInterval(() => {
+    now.value = Date.now()
+  }, 60_000)
+})
 onBeforeUnmount(() => clearInterval(timer))
 
 const ago = (iso: string | null) => (iso ? shortAgo(iso, now.value) : null)
@@ -23,7 +27,9 @@ const tooltip = computed(() => {
     createdAt && `Created ${new Date(createdAt).toLocaleString()}`,
     updatedAt && `Updated ${new Date(updatedAt).toLocaleString()}`,
     'Click to copy the name',
-  ].filter(Boolean).join('\n')
+  ]
+    .filter(Boolean)
+    .join('\n')
 })
 </script>
 

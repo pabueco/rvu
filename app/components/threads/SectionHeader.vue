@@ -2,14 +2,17 @@
 // One header for every section of a PR's list. The label starts where the rows' icons
 // do, and a chevron at the end leaves that edge alone, so the sections line up.
 // Vue reads a boolean left out as false, so `collapsed` defaults to undefined explicitly.
-withDefaults(defineProps<{
-  label: string
-  count?: number
-  /** Leave out for a header that can't be collapsed. */
-  collapsed?: boolean
-  /** In the primary color, for the section that's the viewer's turn. */
-  highlight?: boolean
-}>(), { count: undefined, collapsed: undefined })
+withDefaults(
+  defineProps<{
+    label: string
+    count?: number
+    /** Leave out for a header that can't be collapsed. */
+    collapsed?: boolean
+    /** In the primary color, for the section that's the viewer's turn. */
+    highlight?: boolean
+  }>(),
+  { count: undefined, collapsed: undefined },
+)
 defineEmits<{ toggle: [] }>()
 </script>
 
@@ -25,7 +28,9 @@ defineEmits<{ toggle: [] }>()
       @click="collapsed !== undefined && $emit('toggle')"
     >
       <span class="font-medium" :class="highlight ? 'text-primary' : 'text-muted'">{{ label }}</span>
-      <span v-if="count !== undefined" class="tabular-nums" :class="highlight ? 'text-primary' : 'text-muted'">{{ count }}</span>
+      <span v-if="count !== undefined" class="tabular-nums" :class="highlight ? 'text-primary' : 'text-muted'">{{
+        count
+      }}</span>
       <span class="flex-1" />
       <UIcon
         v-if="collapsed !== undefined"

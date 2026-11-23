@@ -27,7 +27,12 @@ const activity = (v: ThreadView) => threadActivity(v, 'me')
 
 describe('threadActivity', () => {
   describe('review requests', () => {
-    const request = (extra: Partial<ThreadView['reviewRequest']> = {}) => ({ at: 't5', by: 'evan', again: false, ...extra })
+    const request = (extra: Partial<ThreadView['reviewRequest']> = {}) => ({
+      at: 't5',
+      by: 'evan',
+      again: false,
+      ...extra,
+    })
     const description = message('anna', 'What this does', { kind: 'description', at: 't0' })
 
     it('says who asked on the main thread, without repeating the description', () => {
@@ -40,7 +45,7 @@ describe('threadActivity', () => {
       })
     })
 
-    it('says when it\'s a second look, previewing what was said since', () => {
+    it("says when it's a second look, previewing what was said since", () => {
       const reply = message('evan', 'Addressed everything', { at: 't4' })
       expect(activity(view('main', [description, reply], { reviewRequest: request({ again: true }) }))).toMatchObject({
         text: 'evan asked for your review again',
@@ -49,16 +54,20 @@ describe('threadActivity', () => {
       })
     })
 
-    it('makes no claim about who asked when that isn\'t known', () => {
-      expect(activity(view('main', [], { reviewRequest: request({ by: null }) })).text).toBe('Your review was requested')
+    it("makes no claim about who asked when that isn't known", () => {
+      expect(activity(view('main', [], { reviewRequest: request({ by: null }) })).text).toBe(
+        'Your review was requested',
+      )
     })
 
-    it('describes the thread as usual once it\'s no longer the viewer\'s turn', () => {
-      expect(activity(view('main', [message('anna')], { state: 'done', reviewRequest: request() })).kind).toBe('comment')
+    it("describes the thread as usual once it's no longer the viewer's turn", () => {
+      expect(activity(view('main', [message('anna')], { state: 'done', reviewRequest: request() })).kind).toBe(
+        'comment',
+      )
     })
   })
 
-  describe('the viewer\'s approved PR', () => {
+  describe("the viewer's approved PR", () => {
     const approval = { stage: 'checks_failing' as const, at: 't5', headOid: 'h' }
 
     it('says what it asks of them on the main thread', () => {
@@ -73,7 +82,9 @@ describe('threadActivity', () => {
 
     it('describes what someone said since the approval', () => {
       const asked = message('anna', 'one more question?', { at: 't6' })
-      expect(activity(view('main', [asked], { mergeTurn: approval, lastFromOthers: asked })).text).toBe('anna commented')
+      expect(activity(view('main', [asked], { mergeTurn: approval, lastFromOthers: asked })).text).toBe(
+        'anna commented',
+      )
     })
 
     it('goes back to the approval once the viewer has answered what was said since', () => {
@@ -82,8 +93,10 @@ describe('threadActivity', () => {
       expect(activity(view('main', [asked, answered], { mergeTurn: approval })).text).toBe('Approved · checks failing')
     })
 
-    it('describes the thread as usual when it isn\'t what puts it in the inbox', () => {
-      expect(activity(view('main', [message('anna', 'thoughts?')], { mergeTurn: approval, state: 'waiting' })).text).not.toContain('Approved')
+    it("describes the thread as usual when it isn't what puts it in the inbox", () => {
+      expect(
+        activity(view('main', [message('anna', 'thoughts?')], { mergeTurn: approval, state: 'waiting' })).text,
+      ).not.toContain('Approved')
     })
   })
 
@@ -107,7 +120,7 @@ describe('threadActivity', () => {
       expect(activity(review('APPROVED')).preview).toBe('')
     })
 
-    it('covers a bot\'s review, which isn\'t a message', () => {
+    it("covers a bot's review, which isn't a message", () => {
       const event = message('copilot', 'Looks fine', { kind: 'review', reviewState: 'COMMENTED', at: 't3' })
       expect(activity(view('review_summary', [], { review: event }))).toEqual({
         kind: 'reviewed',
@@ -125,13 +138,23 @@ describe('threadActivity', () => {
 
   it('says the code changed, whatever the last message was', () => {
     const thread = view('code', [message('evan', '@me look')], { state: 'addressed' })
-    expect(activity(thread)).toMatchObject({ kind: 'code_changed', text: 'Code changed in icons.ts:42', preview: '@me look' })
+    expect(activity(thread)).toMatchObject({
+      kind: 'code_changed',
+      text: 'Code changed in icons.ts:42',
+      preview: '@me look',
+    })
   })
 
   describe('messages', () => {
-    it('reads as the viewer\'s own, even if it mentions them', () => {
-      expect(activity(view('code', [message('ME', 'note to @me')]))).toMatchObject({ kind: 'own', text: 'You commented in icons.ts:42' })
-      expect(activity(view('code', [message('evan'), message('me')]))).toMatchObject({ kind: 'own', text: 'You replied in icons.ts:42' })
+    it("reads as the viewer's own, even if it mentions them", () => {
+      expect(activity(view('code', [message('ME', 'note to @me')]))).toMatchObject({
+        kind: 'own',
+        text: 'You commented in icons.ts:42',
+      })
+      expect(activity(view('code', [message('evan'), message('me')]))).toMatchObject({
+        kind: 'own',
+        text: 'You replied in icons.ts:42',
+      })
     })
 
     it('calls out a mention', () => {
@@ -142,18 +165,27 @@ describe('threadActivity', () => {
       })
     })
 
-    it('ignores an @login in code, which isn\'t a mention', () => {
+    it("ignores an @login in code, which isn't a mention", () => {
       expect(activity(view('code', [message('evan', 'see `@me`')])).kind).toBe('comment')
     })
 
     it('tells a first comment from a reply', () => {
-      expect(activity(view('code', [message('evan')]))).toMatchObject({ kind: 'comment', text: 'evan commented in icons.ts:42' })
-      expect(activity(view('code', [message('me'), message('evan')]))).toMatchObject({ kind: 'reply', text: 'evan replied in icons.ts:42' })
+      expect(activity(view('code', [message('evan')]))).toMatchObject({
+        kind: 'comment',
+        text: 'evan commented in icons.ts:42',
+      })
+      expect(activity(view('code', [message('me'), message('evan')]))).toMatchObject({
+        kind: 'reply',
+        text: 'evan replied in icons.ts:42',
+      })
     })
 
-    it('doesn\'t count the description as something to reply to', () => {
+    it("doesn't count the description as something to reply to", () => {
       const description = message('evan', 'What this does', { kind: 'description' })
-      expect(activity(view('main', [description, message('lucy')]))).toMatchObject({ kind: 'comment', text: 'lucy commented' })
+      expect(activity(view('main', [description, message('lucy')]))).toMatchObject({
+        kind: 'comment',
+        text: 'lucy commented',
+      })
     })
 
     it('leaves the location out for a thread without one', () => {
@@ -188,7 +220,7 @@ describe('threadActivity', () => {
       expect(activity(thread).compactText).toBe('icons.ts · evan commented')
     })
 
-    it('has no place for reviews, which aren\'t anywhere', () => {
+    it("has no place for reviews, which aren't anywhere", () => {
       const event = message('evan', '', { kind: 'review', reviewState: 'APPROVED' })
       expect(activity(view('review_summary', [event], { review: event })).compactText).toBe('evan approved')
     })
@@ -212,7 +244,11 @@ describe('threadActivity', () => {
 
   it('reads a PR with only a description as opened', () => {
     const description = message('evan', 'What this does', { kind: 'description' })
-    expect(activity(view('main', [description]))).toMatchObject({ kind: 'opened', text: 'evan opened this PR', preview: 'What this does' })
+    expect(activity(view('main', [description]))).toMatchObject({
+      kind: 'opened',
+      text: 'evan opened this PR',
+      preview: 'What this does',
+    })
   })
 
   it('has something to say about an empty thread', () => {

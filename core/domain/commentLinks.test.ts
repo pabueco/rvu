@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import {
-  compileRule, draftFromRule, draftRule, extractLinks, linearSource, linkSourceEvents, linkSources, resolvePrLinks, ruleFromDraft,
+  compileRule,
+  draftFromRule,
+  draftRule,
+  extractLinks,
+  linearSource,
+  linkSourceEvents,
+  linkSources,
+  resolvePrLinks,
+  ruleFromDraft,
   type LinkRule,
 } from './commentLinks'
 import type { Actor, ConvEvent, PullSnapshot } from './types'
@@ -70,7 +78,10 @@ const chartRule: LinkRule = {
   repo: 'o/r',
   author: 'github-actions',
   marker: '<!-- visual-tests-comment -->',
-  links: [{ label: 'Report', textIncludes: 'View report' }, { label: null, textIncludes: 'HTML version' }],
+  links: [
+    { label: 'Report', textIncludes: 'View report' },
+    { label: null, textIncludes: 'HTML version' },
+  ],
 }
 const storybookRule: LinkRule = {
   id: 'storybook',
@@ -84,11 +95,13 @@ const storybookRule: LinkRule = {
 describe('extractLinks', () => {
   it('reads markdown, anchor and bare links in order', () => {
     expect(extractLinks(VISUAL_TESTS).map(l => l.text)).toEqual(['View report', 'HTML version'])
-    expect(extractLinks(STORYBOOK)).toEqual([{
-      text: 'https://docs.acme.dev/pull/4314/components/',
-      url: 'https://docs.acme.dev/pull/4314/components/',
-      form: 'bare',
-    }])
+    expect(extractLinks(STORYBOOK)).toEqual([
+      {
+        text: 'https://docs.acme.dev/pull/4314/components/',
+        url: 'https://docs.acme.dev/pull/4314/components/',
+        form: 'bare',
+      },
+    ])
   })
 
   it('leaves sentence punctuation off a bare URL', () => {
@@ -100,7 +113,9 @@ describe('extractLinks', () => {
   })
 
   it('drops anything that isn’t a web link', () => {
-    expect(extractLinks('[x](javascript:alert(1)) <a href="javascript:alert(1)">y</a> <a href="data:text/html,hi">z</a>')).toEqual([])
+    expect(
+      extractLinks('[x](javascript:alert(1)) <a href="javascript:alert(1)">y</a> <a href="data:text/html,hi">z</a>'),
+    ).toEqual([])
   })
 
   it('ignores links inside HTML comments, which nobody sees', () => {
@@ -108,20 +123,26 @@ describe('extractLinks', () => {
   })
 
   it('decodes entities in anchors', () => {
-    expect(extractLinks('<a href="https://x.dev/?a=1&amp;b=2">A &amp; B</a>')).toEqual([{ text: 'A & B', url: 'https://x.dev/?a=1&b=2', form: 'html' }])
+    expect(extractLinks('<a href="https://x.dev/?a=1&amp;b=2">A &amp; B</a>')).toEqual([
+      { text: 'A & B', url: 'https://x.dev/?a=1&b=2', form: 'html' },
+    ])
   })
 })
 
 describe('linearSource', () => {
   it('takes the issue and leaves out the review link', () => {
-    expect(linearSource.extract(LINEAR_SINGLE)).toEqual([{
-      label: 'WEB-421 Add link to docs in export dialog',
-      url: 'https://linear.app/acme/issue/WEB-421/add-link-to-docs-in-export-dialog',
-    }])
+    expect(linearSource.extract(LINEAR_SINGLE)).toEqual([
+      {
+        label: 'WEB-421 Add link to docs in export dialog',
+        url: 'https://linear.app/acme/issue/WEB-421/add-link-to-docs-in-export-dialog',
+      },
+    ])
   })
 
   it('leaves out links in the issue’s own text, even to other issues', () => {
-    expect(linearSource.extract(LINEAR_WITH_LINKS).map(l => l.label)).toEqual(['WEB-252 Use virtual list for emoji picker'])
+    expect(linearSource.extract(LINEAR_WITH_LINKS).map(l => l.label)).toEqual([
+      'WEB-252 Use virtual list for emoji picker',
+    ])
   })
 
   it('reads the short form an issue without a description gets', () => {
@@ -129,7 +150,10 @@ describe('linearSource', () => {
   })
 
   it('takes every issue in one comment', () => {
-    expect(linearSource.extract(LINEAR_SINGLE + LINEAR_NO_DESCRIPTION).map(l => l.label.split(' ')[0])).toEqual(['WEB-421', 'OPS-108'])
+    expect(linearSource.extract(LINEAR_SINGLE + LINEAR_NO_DESCRIPTION).map(l => l.label.split(' ')[0])).toEqual([
+      'WEB-421',
+      'OPS-108',
+    ])
   })
 })
 
@@ -137,11 +161,10 @@ describe('resolvePrLinks', () => {
   const sources = linkSources([chartRule, storybookRule])
 
   it('groups links per source, in source order', () => {
-    const groups = resolvePrLinks(snap([
-      comment(actions, STORYBOOK),
-      comment(linear, LINEAR_SINGLE),
-      comment(actions, VISUAL_TESTS),
-    ]), sources)
+    const groups = resolvePrLinks(
+      snap([comment(actions, STORYBOOK), comment(linear, LINEAR_SINGLE), comment(actions, VISUAL_TESTS)]),
+      sources,
+    )
     expect(groups.map(g => [g.label, g.links.map(l => l.label)])).toEqual([
       ['Linear', ['WEB-421 Add link to docs in export dialog']],
       ['Visual tests', ['Report', 'HTML version']],
@@ -165,12 +188,16 @@ describe('resolvePrLinks', () => {
 
   it('ignores a copied marker from someone who isn’t the bot', () => {
     const forged = LINEAR_SINGLE.replace('https://linear.app/acme/issue/WEB-421', 'https://evil.example/issue/WEB-421')
-    expect(resolvePrLinks(snap([comment({ login: 'linear-code', kind: 'user' }, forged), comment(person, forged)]), sources)).toEqual([])
+    expect(
+      resolvePrLinks(snap([comment({ login: 'linear-code', kind: 'user' }, forged), comment(person, forged)]), sources),
+    ).toEqual([])
   })
 
   it('skips minimized comments and those outside the conversation', () => {
     const minimized = comment(linear, LINEAR_SINGLE, { minimized: true })
-    const inline = comment(linear, LINEAR_SINGLE, { remote: { kind: 'review_comment', id: 'x', can: { edit: false, delete: false, react: false } } })
+    const inline = comment(linear, LINEAR_SINGLE, {
+      remote: { kind: 'review_comment', id: 'x', can: { edit: false, delete: false, react: false } },
+    })
     expect(resolvePrLinks(snap([minimized, inline]), sources)).toEqual([])
   })
 
@@ -195,7 +222,12 @@ describe('linkSourceEvents', () => {
 describe('draftRule', () => {
   it('prefills a rule from the tool’s marker, heading and links', () => {
     const draft = draftRule(comment(actions, VISUAL_TESTS), 'o/r')
-    expect(draft).toMatchObject({ label: 'Visual Tests', repo: 'o/r', author: 'github-actions', marker: '<!-- visual-tests-comment -->' })
+    expect(draft).toMatchObject({
+      label: 'Visual Tests',
+      repo: 'o/r',
+      author: 'github-actions',
+      marker: '<!-- visual-tests-comment -->',
+    })
     expect(draft.links.map(l => [l.label, l.picked, l.selector])).toEqual([
       ['View report', true, { textIncludes: 'View report' }],
       ['HTML version', false, { textIncludes: 'HTML version' }],
@@ -212,7 +244,9 @@ describe('draftRule', () => {
     const draft = draftRule(comment(actions, STORYBOOK), 'o/r')
     const rule = ruleFromDraft({ ...draft, label: 'Storybook' }, 'r1')!
     const other = STORYBOOK.replaceAll('4314', '4999')
-    expect(compileRule(rule).extract(other)).toEqual([{ label: 'Storybook', url: 'https://docs.acme.dev/pull/4999/components/' }])
+    expect(compileRule(rule).extract(other)).toEqual([
+      { label: 'Storybook', url: 'https://docs.acme.dev/pull/4999/components/' },
+    ])
   })
 
   it('turns a saved rule back into a draft that saves the same', () => {

@@ -6,7 +6,7 @@ const value = ref('')
 const error = ref<string | null>(null)
 const adding = ref(false)
 
-watch(open, (isOpen) => {
+watch(open, isOpen => {
   if (!isOpen) return
   value.value = ''
   error.value = null
@@ -22,7 +22,11 @@ async function submit() {
 </script>
 
 <template>
-  <UModal v-model:open="open" title="Add repo" description="Shows all of the repo’s open PRs. A big repo takes a few minutes the first time.">
+  <UModal
+    v-model:open="open"
+    title="Add repo"
+    description="Shows all of the repo’s open PRs. A big repo takes a few minutes the first time."
+  >
     <template #body>
       <form class="space-y-3" @submit.prevent="submit">
         <UFormField label="Repository" :error="error ?? undefined">

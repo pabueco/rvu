@@ -20,7 +20,13 @@ const counts = computed(() => runRoleCounts(runs.value, roleOf.value))
       </p>
       <ThreadsGroupTree v-else-if="nodes" :nodes="nodes" :item-key="run => run.id" :header-of="prHeaderOf">
         <template #item="{ item: run, withTitle }">
-          <ActionsRunCard :run="run" :now="now" :selected="run.id === selectedRunId" in-folder @select="selectedRunId = run.id">
+          <ActionsRunCard
+            :run="run"
+            :now="now"
+            :selected="run.id === selectedRunId"
+            in-folder
+            @select="selectedRunId = run.id"
+          >
             <ActionsRunPrTitle v-if="withTitle" :run="run" class="mb-1" />
           </ActionsRunCard>
         </template>

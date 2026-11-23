@@ -8,9 +8,33 @@ import { SHORTCUTS, type ShortcutId } from '~/shortcuts'
 /** What each shortcut does, for the keys themselves and for the command bar. */
 export function useShortcutActions(): Record<ShortcutId, () => void> {
   const {
-    selectedThread, currentPr, currentStack, threads, setResolved, markDone, clearOverride, select, openThread, goBack, goForward, reload, prTab, selection,
-    replyPlacement, setReplyPlacement, splitPreview, setSplitPreview, sidebarHidden, setSidebarHidden, filterableFolder, setFolderFilter, setOverviewFilter,
-    uiZoom, setUiZoom, contentTextSize, setContentTextSize,
+    selectedThread,
+    currentPr,
+    currentStack,
+    threads,
+    setResolved,
+    markDone,
+    clearOverride,
+    select,
+    openThread,
+    goBack,
+    goForward,
+    reload,
+    prTab,
+    selection,
+    replyPlacement,
+    setReplyPlacement,
+    splitPreview,
+    setSplitPreview,
+    sidebarHidden,
+    setSidebarHidden,
+    filterableFolder,
+    setFolderFilter,
+    setOverviewFilter,
+    uiZoom,
+    setUiZoom,
+    contentTextSize,
+    setContentTextSize,
   } = useWorkspace()
   const navigation = useThreadNavigation()
   const files = usePrFiles()
@@ -26,8 +50,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
   async function attempt(action: () => Promise<void>) {
     try {
       await action()
-    }
-    catch (e) {
+    } catch (e) {
       toast.add({ title: e instanceof Error ? e.message : String(e), color: 'error' })
     }
   }
@@ -43,14 +66,16 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
   }
 
   /** The list in front of the viewer, which `j`, `k` and `n` move through. */
-  function listOnScreen(): { step: (direction: 1 | -1) => void, next: () => void } {
+  function listOnScreen(): { step: (direction: 1 | -1) => void; next: () => void } {
     if (stacks.shown.value) return { step: stacks.step, next: stacks.nextYours }
     if (files.shown.value) return { step: files.step, next: files.selectNextUnseen }
     if (selection.value.kind === 'overview') return { step: stacks.overview.step, next: stacks.overview.nextYours }
     // Nothing there needs the viewer, so `n` has nothing to go to.
     if (selection.value.kind === 'worktrees') return { step: worktreesPage.step, next: () => {} }
-    if (selection.value.kind === 'folder' && selection.value.id === 'drafts') return { step: navigation.stepDraft, next: navigation.nextNeedingYou }
-    if (selection.value.kind === 'folder' && selection.value.id === 'actions') return { step: navigation.stepRun, next: navigation.nextUnreadRun }
+    if (selection.value.kind === 'folder' && selection.value.id === 'drafts')
+      return { step: navigation.stepDraft, next: navigation.nextNeedingYou }
+    if (selection.value.kind === 'folder' && selection.value.id === 'actions')
+      return { step: navigation.stepRun, next: navigation.nextUnreadRun }
     return { step: navigation.step, next: navigation.nextNeedingYou }
   }
 
@@ -88,7 +113,8 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     },
     toggleSeen: () => {
       const file = files.selectedFile.value
-      if (files.shown.value && file && files.seenOf(file) !== null) void attempt(() => files.toggleSeen(file, { advance: true }))
+      if (files.shown.value && file && files.seenOf(file) !== null)
+        void attempt(() => files.toggleSeen(file, { advance: true }))
     },
     filterAll: () => filterBy('all'),
     filterMine: () => filterBy('mine'),
@@ -114,7 +140,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     reviewRequestChanges: () => void commands.startReview('request_changes'),
     markDone: () => {
       const view = selectedThread.value
-      if (view) void attempt(() => view.overridden ? clearOverride(view) : markDone(view))
+      if (view) void attempt(() => (view.overridden ? clearOverride(view) : markDone(view)))
     },
     toggleReplyPlacement: () => void setReplyPlacement(replyPlacement.value === 'right' ? 'bottom' : 'right'),
     toggleSplitPreview: () => void setSplitPreview(!splitPreview.value),
@@ -128,11 +154,17 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     copyPrLink: () => void commands.copyPrLink(),
     copyGitHubLink: () => void commands.copyGitHubLink(),
     copyTitle: () => void commands.copyTitle(),
-    commandBar: () => { commandBarOpen.value = true },
-    showShortcuts: () => { shortcutsOpen.value = true },
+    commandBar: () => {
+      commandBarOpen.value = true
+    },
+    showShortcuts: () => {
+      shortcutsOpen.value = true
+    },
     openSettings: () => openSettings(),
     reload: () => void reload(),
-    addRepo: () => { addRepoOpen.value = true },
+    addRepo: () => {
+      addRepoOpen.value = true
+    },
     refreshPr: () => void commands.refresh(),
     toggleSidebar: () => void setSidebarHidden(!sidebarHidden.value),
     toggleRunPanel: () => void setPanelCollapsed(!panelCollapsed.value),
@@ -156,23 +188,31 @@ export function useKeyboardShortcuts() {
   // Clicking into a thread or diff focuses it, and there the arrow keys scroll it.
   const inScrollPane = () => Boolean(document.activeElement?.closest('[data-arrow-scroll]'))
 
-  const shortcuts: UseHotkeyDefinition[] = SHORTCUTS.flatMap(({ id, keys, aliases = [], ignoreInputs }) => [keys, ...aliases].map(hotkey => ({
-    hotkey,
-    callback: () => {
-      if (!overlayOpen() && !inTerminal()) handlers[id]()
-    },
-    options: { ignoreInputs: ignoreInputs ?? 'auto' },
-  })))
+  const shortcuts: UseHotkeyDefinition[] = SHORTCUTS.flatMap(({ id, keys, aliases = [], ignoreInputs }) =>
+    [keys, ...aliases].map(hotkey => ({
+      hotkey,
+      callback: () => {
+        if (!overlayOpen() && !inTerminal()) handlers[id]()
+      },
+      options: { ignoreInputs: ignoreInputs ?? 'auto' },
+    })),
+  )
   // Taken only when they act, so everywhere else they still scroll as usual.
-  const arrowKeys: UseHotkeyDefinition[] = SHORTCUTS.flatMap(({ id, arrowKey }) => arrowKey ? [{
-    hotkey: arrowKey,
-    callback: (event: KeyboardEvent) => {
-      if (overlayOpen() || inTerminal() || inScrollPane()) return
-      event.preventDefault()
-      handlers[id]()
-    },
-    options: { preventDefault: false },
-  }] : [])
+  const arrowKeys: UseHotkeyDefinition[] = SHORTCUTS.flatMap(({ id, arrowKey }) =>
+    arrowKey
+      ? [
+          {
+            hotkey: arrowKey,
+            callback: (event: KeyboardEvent) => {
+              if (overlayOpen() || inTerminal() || inScrollPane()) return
+              event.preventDefault()
+              handlers[id]()
+            },
+            options: { preventDefault: false },
+          },
+        ]
+      : [],
+  )
 
   useHotkeys([...shortcuts, ...arrowKeys])
 }

@@ -7,25 +7,63 @@ import { overrideTime } from '@core/compose/reply'
 import { DEFAULT_APPROVAL_RULES } from '@core/domain/approval'
 import { firstCommentId, resolveProvider, threadWebUrl, type Provider, type ProviderMode } from '@core/domain/prLinks'
 import { deriveRole, type PrRole } from '@core/domain/roles'
-import { DEFAULT_FOLDER_VIEWS, folderById, isFilterable, isFolderId, type FilterableFolder, type FolderId, type FolderView } from '@core/views/folders'
+import {
+  DEFAULT_FOLDER_VIEWS,
+  folderById,
+  isFilterable,
+  isFolderId,
+  type FilterableFolder,
+  type FolderId,
+  type FolderView,
+} from '@core/views/folders'
 import { filterByRole, matchesRole, roleCounts, type RoleCounts, type RoleFilter } from '@core/views/roleFilter'
 import { prGroupHeader, type PrGroupHeader } from '@core/views/threadCard'
 import { DEFAULT_POLICY, hasGraphiteComment, type StatePolicy } from '@core/domain/threadState'
-import { compileRule, linkSourceEvents, linkSources, resolvePrLinks, type LinkRule, type PrLinkGroup } from '@core/domain/commentLinks'
-import { deriveThreadViews, emptyLocalState, latestActivityAt, MARKED_UNREAD, messageToOpenAt, type LocalState, type ThreadView } from '@core/domain/threadView'
+import {
+  compileRule,
+  linkSourceEvents,
+  linkSources,
+  resolvePrLinks,
+  type LinkRule,
+  type PrLinkGroup,
+} from '@core/domain/commentLinks'
+import {
+  deriveThreadViews,
+  emptyLocalState,
+  latestActivityAt,
+  MARKED_UNREAD,
+  messageToOpenAt,
+  type LocalState,
+  type ThreadView,
+} from '@core/domain/threadView'
 import type { LocalBranch, PullRequest, PullSnapshot, Viewer } from '@core/domain/types'
 import { SyncEngine } from '@core/sync/engine'
 import { HostError, type RateBudget } from '@core/sync/interfaces'
 import { nextDelayMs } from '@core/sync/schedule'
 import { DEFAULT_TITLE_FORMAT, titleParserFor } from '@core/domain/prTitle'
 import { findStackName, type SavedStackName } from '@core/domain/stackNames'
-import { buildSidebarRepo, openHeadRefs, stackMembership, type SidebarInput, type SidebarRepo } from '@core/views/sidebar'
+import {
+  buildSidebarRepo,
+  openHeadRefs,
+  stackMembership,
+  type SidebarInput,
+  type SidebarRepo,
+} from '@core/views/sidebar'
 import { buildOverviewItems, type OverviewItem, type OverviewSort } from '@core/views/overview'
 import { buildStackViews, type StackView } from '@core/views/stacks'
 import { groupByStackAndPr, type GroupNode, type StackRef } from '@core/views/threadGroups'
 import { move, startHistory, visit, type History } from '@core/views/history'
 import { defaultThreadForPr } from '@core/views/navigation'
-import { inboxView, needsYouByPr, needsYouSinceByPr, prView, runView, waitingView, type ViewDefinition, type ViewGroup } from '@core/views/threadViews'
+import {
+  inboxView,
+  needsYouByPr,
+  needsYouSinceByPr,
+  prView,
+  runView,
+  waitingView,
+  type ViewDefinition,
+  type ViewGroup,
+} from '@core/views/threadViews'
 import { parseBranchSummary } from '@adapters/git/branchSummary'
 import { localBranchesFromGtState } from '@adapters/graphite/state'
 import { clampSize, CONTENT_TEXT_SIZE, IMAGE_MAX_WIDTH, UI_ZOOM } from '~/displaySize'
@@ -46,7 +84,14 @@ export interface RepoSyncState {
   nextSyncAt: number | null
 }
 
-const idleState = (): RepoSyncState => ({ syncing: false, pending: 0, lastSyncedAt: null, error: null, offline: false, nextSyncAt: null })
+const idleState = (): RepoSyncState => ({
+  syncing: false,
+  pending: 0,
+  lastSyncedAt: null,
+  error: null,
+  offline: false,
+  nextSyncAt: null,
+})
 
 // A desktop app has one workspace, so a single shared instance is the simple choice.
 const phase = ref<'loading' | 'ready' | 'auth_failed' | 'failed'>('loading')
@@ -111,8 +156,8 @@ async function linkReply(threadKey: string, at: string) {
 const checkouts = shallowRef<Record<string, string>>({})
 
 export type Selection =
-  | { kind: 'folder', id: FolderId }
-  | { kind: 'pr', prKey: string }
+  | { kind: 'folder'; id: FolderId }
+  | { kind: 'pr'; prKey: string }
   /** The stacks and PRs the viewer has a part in, of the repo `overviewRepo` picks. */
   | { kind: 'overview' }
   /** Every folder the repos are checked out in. */
@@ -156,20 +201,28 @@ const LAST_VIEW_SETTING = 'lastView'
 
 function sameSelection(a: Selection, b: Selection): boolean {
   switch (a.kind) {
-    case 'folder': return b.kind === 'folder' && a.id === b.id
-    case 'pr': return b.kind === 'pr' && a.prKey === b.prKey
-    case 'overview': return b.kind === 'overview'
-    case 'worktrees': return b.kind === 'worktrees'
+    case 'folder':
+      return b.kind === 'folder' && a.id === b.id
+    case 'pr':
+      return b.kind === 'pr' && a.prKey === b.prKey
+    case 'overview':
+      return b.kind === 'overview'
+    case 'worktrees':
+      return b.kind === 'worktrees'
   }
 }
 
 /** Whether a place can still be shown: its PR or repo is still there. */
 function isAvailable(place: Selection): boolean {
   switch (place.kind) {
-    case 'folder': return isFolderId(place.id)
-    case 'pr': return snapshots.value.has(place.prKey)
-    case 'overview': return true
-    case 'worktrees': return true
+    case 'folder':
+      return isFolderId(place.id)
+    case 'pr':
+      return snapshots.value.has(place.prKey)
+    case 'overview':
+      return true
+    case 'worktrees':
+      return true
   }
 }
 
@@ -206,7 +259,10 @@ function schedule(repo: string, error: unknown = null) {
     budget: host.budget(),
     now: Date.now(),
   })
-  timers.set(repo, setTimeout(() => void syncRepo(repo), delay))
+  timers.set(
+    repo,
+    setTimeout(() => void syncRepo(repo), delay),
+  )
   stateOf(repo).nextSyncAt = Date.now() + delay
 }
 
@@ -226,9 +282,8 @@ async function refreshLocalBranches(repo: string, force = false) {
   const branches: LocalBranch[] = []
   // One at a time, because each is two `git` processes and most repos have few of these.
   for (const { name, base } of localBranchesFromGtState(raw)) {
-    const summary = checkout && base && !openHeads.has(name)
-      ? await gitBranchSummary(checkout, name, base).catch(() => null)
-      : null
+    const summary =
+      checkout && base && !openHeads.has(name) ? await gitBranchSummary(checkout, name, base).catch(() => null) : null
     branches.push({ name, ...parseBranchSummary(summary) })
   }
   if (JSON.stringify(branches) !== JSON.stringify(localBranches.value[repo] ?? [])) {
@@ -262,15 +317,13 @@ async function syncRepo(repo: string, force = false) {
     state.lastSyncedAt = Date.now()
     state.error = null
     state.offline = false
-  }
-  catch (e) {
+  } catch (e) {
     error = e
     failures.set(repo, (failures.get(repo) ?? 0) + 1)
     state.offline = e instanceof HostError && e.kind === 'network'
     state.error = e instanceof Error ? e.message : String(e)
     if (e instanceof HostError && e.kind === 'auth') authFailed(e.message)
-  }
-  finally {
+  } finally {
     state.syncing = false
     rateBudgets.value = host.allBudgets()
   }
@@ -291,14 +344,13 @@ async function reload() {
   try {
     await Promise.all([
       open ? engine.refresh(open).catch(() => {}) : null,
-      ...repos.value.map(async (repo) => {
+      ...repos.value.map(async repo => {
         engine.expireSweeps(repo)
         await syncRepo(repo, true)
         await engine.sweepSignals(repo).catch(() => {})
       }),
     ])
-  }
-  finally {
+  } finally {
     reloading.value = false
   }
 }
@@ -316,8 +368,7 @@ async function refreshCurrentPr() {
     await engine.refresh(pr.key)
     // After the refresh, so the snapshot it writes can't overwrite fresher signals.
     await engine.refreshSignals(pr.key)
-  }
-  finally {
+  } finally {
     refreshingPr.value = null
   }
 }
@@ -343,7 +394,7 @@ function authFailed(message: string) {
 /** Who's using the app. A saved answer lets it open at once, even offline. */
 async function loadViewer(): Promise<Viewer> {
   const cached = await store.getSetting<Viewer>(VIEWER_SETTING)
-  const refresh = host.viewer().then(async (fresh) => {
+  const refresh = host.viewer().then(async fresh => {
     await store.setSetting(VIEWER_SETTING, fresh)
     return fresh
   })
@@ -380,32 +431,41 @@ async function start() {
       store,
       viewer: me,
       onChange: publish,
-      onProgress: ({ repo, pending }) => { stateOf(repo).pending = pending },
+      onProgress: ({ repo, pending }) => {
+        stateOf(repo).pending = pending
+      },
     })
 
     local.value = await store.loadLocalState()
-    checkouts.value = await store.getSetting<Record<string, string>>(CHECKOUTS_SETTING) ?? {}
-    providerModes.value = await store.getSetting<Record<string, Provider>>(PROVIDERS_SETTING) ?? {}
-    folderViews.value = { ...DEFAULT_FOLDER_VIEWS, ...await store.getSetting<Partial<Record<FolderId, FolderView>>>(FOLDER_VIEWS_SETTING) }
-    folderFilters.value = { ...DEFAULT_FOLDER_FILTERS, ...await store.getSetting<Partial<Record<FilterableFolder, RoleFilter>>>(FOLDER_FILTERS_SETTING) }
-    overviewRepoSetting.value = await store.getSetting<string>(OVERVIEW_REPO_SETTING) ?? null
-    overviewFilter.value = await store.getSetting<RoleFilter>(OVERVIEW_FILTER_SETTING) ?? 'all'
-    overviewSort.value = await store.getSetting<OverviewSort>(OVERVIEW_SORT_SETTING) ?? 'waiting'
-    ignoredLogins.value = await store.getSetting<string[]>(POLICY_SETTING) ?? []
-    countedBots.value = await store.getSetting<string[]>(COUNTED_BOTS_SETTING) ?? []
-    reviewBots.value = await store.getSetting<string[]>(REVIEW_BOTS_SETTING) ?? []
-    requireAllApprovals.value = await store.getSetting<boolean>(REQUIRE_ALL_APPROVALS_SETTING) ?? DEFAULT_APPROVAL_RULES.requireAllApprovals
-    linkRules.value = await store.getSetting<LinkRule[]>(LINK_RULES_SETTING) ?? []
-    titleFormat.value = await store.getSetting<string>(TITLE_FORMAT_SETTING) ?? DEFAULT_TITLE_FORMAT
-    prListDensity.value = await store.getSetting<PrListDensity>(DENSITY_SETTING) ?? 'default'
-    replyPlacement.value = await store.getSetting<ReplyPlacement>(REPLY_PLACEMENT_SETTING) ?? 'bottom'
-    splitPreview.value = await store.getSetting<boolean>(SPLIT_PREVIEW_SETTING) ?? false
-    showAvatars.value = await store.getSetting<boolean>(SHOW_AVATARS_SETTING) ?? true
-    sidebarHidden.value = await store.getSetting<boolean>(SIDEBAR_HIDDEN_SETTING) ?? false
-    uiZoom.value = await store.getSetting<number>(UI_ZOOM_SETTING) ?? UI_ZOOM.default
-    contentTextSize.value = await store.getSetting<number>(CONTENT_TEXT_SIZE_SETTING) ?? CONTENT_TEXT_SIZE.default
-    imageMaxWidth.value = await store.getSetting<number>(IMAGE_MAX_WIDTH_SETTING) ?? IMAGE_MAX_WIDTH.default
-    showInMenuBar.value = await store.getSetting<boolean>(MENU_BAR_SETTING) ?? true
+    checkouts.value = (await store.getSetting<Record<string, string>>(CHECKOUTS_SETTING)) ?? {}
+    providerModes.value = (await store.getSetting<Record<string, Provider>>(PROVIDERS_SETTING)) ?? {}
+    folderViews.value = {
+      ...DEFAULT_FOLDER_VIEWS,
+      ...(await store.getSetting<Partial<Record<FolderId, FolderView>>>(FOLDER_VIEWS_SETTING)),
+    }
+    folderFilters.value = {
+      ...DEFAULT_FOLDER_FILTERS,
+      ...(await store.getSetting<Partial<Record<FilterableFolder, RoleFilter>>>(FOLDER_FILTERS_SETTING)),
+    }
+    overviewRepoSetting.value = (await store.getSetting<string>(OVERVIEW_REPO_SETTING)) ?? null
+    overviewFilter.value = (await store.getSetting<RoleFilter>(OVERVIEW_FILTER_SETTING)) ?? 'all'
+    overviewSort.value = (await store.getSetting<OverviewSort>(OVERVIEW_SORT_SETTING)) ?? 'waiting'
+    ignoredLogins.value = (await store.getSetting<string[]>(POLICY_SETTING)) ?? []
+    countedBots.value = (await store.getSetting<string[]>(COUNTED_BOTS_SETTING)) ?? []
+    reviewBots.value = (await store.getSetting<string[]>(REVIEW_BOTS_SETTING)) ?? []
+    requireAllApprovals.value =
+      (await store.getSetting<boolean>(REQUIRE_ALL_APPROVALS_SETTING)) ?? DEFAULT_APPROVAL_RULES.requireAllApprovals
+    linkRules.value = (await store.getSetting<LinkRule[]>(LINK_RULES_SETTING)) ?? []
+    titleFormat.value = (await store.getSetting<string>(TITLE_FORMAT_SETTING)) ?? DEFAULT_TITLE_FORMAT
+    prListDensity.value = (await store.getSetting<PrListDensity>(DENSITY_SETTING)) ?? 'default'
+    replyPlacement.value = (await store.getSetting<ReplyPlacement>(REPLY_PLACEMENT_SETTING)) ?? 'bottom'
+    splitPreview.value = (await store.getSetting<boolean>(SPLIT_PREVIEW_SETTING)) ?? false
+    showAvatars.value = (await store.getSetting<boolean>(SHOW_AVATARS_SETTING)) ?? true
+    sidebarHidden.value = (await store.getSetting<boolean>(SIDEBAR_HIDDEN_SETTING)) ?? false
+    uiZoom.value = (await store.getSetting<number>(UI_ZOOM_SETTING)) ?? UI_ZOOM.default
+    contentTextSize.value = (await store.getSetting<number>(CONTENT_TEXT_SIZE_SETTING)) ?? CONTENT_TEXT_SIZE.default
+    imageMaxWidth.value = (await store.getSetting<number>(IMAGE_MAX_WIDTH_SETTING)) ?? IMAGE_MAX_WIDTH.default
+    showInMenuBar.value = (await store.getSetting<boolean>(MENU_BAR_SETTING)) ?? true
     await store.pruneClosed(new Date(Date.now() - CLOSED_RETENTION_MS).toISOString())
     publish(await engine.load())
     repos.value = await store.listRepos()
@@ -417,8 +477,7 @@ async function start() {
     for (const callback of readyCallbacks) await callback()
     ready = true
     for (const repo of repos.value) void syncRepo(repo)
-  }
-  catch (e) {
+  } catch (e) {
     started = false
     failure.value = e instanceof Error ? e.message : String(e)
     phase.value = e instanceof HostError && e.kind === 'auth' ? 'auth_failed' : 'failed'
@@ -427,7 +486,8 @@ async function start() {
 
 /** Accepts "owner/name" or a github.com URL. */
 export function parseRepoInput(input: string): string | null {
-  const match = input.trim()
+  const match = input
+    .trim()
     .replace(/^https?:\/\/(www\.)?github\.com\//, '')
     .replace(/\.git$/, '')
     .replace(/\/$/, '')
@@ -447,8 +507,7 @@ async function addRepo(input: string): Promise<string | null> {
       void syncRepo(info.key)
     }
     return null
-  }
-  catch (e) {
+  } catch (e) {
     if (e instanceof HostError && e.kind === 'not_found') {
       return `${parsed} wasn't found, or your gh account can't see it.`
     }
@@ -532,12 +591,17 @@ const repoInputs = computed<SidebarInput[]>(() => {
 const sidebar = computed<SidebarRepo[]>(() => repoInputs.value.map(buildSidebarRepo))
 
 /** Every stack by repo, with everyone's PRs together. */
-const stackViews = computed(() => new Map<string, StackView[]>(
-  repoInputs.value.map(input => [input.repo, buildStackViews(input)])))
+const stackViews = computed(
+  () => new Map<string, StackView[]>(repoInputs.value.map(input => [input.repo, buildStackViews(input)])),
+)
 
 /** What the Overview can list, by repo. */
-const overviewItems = computed(() => new Map<string, OverviewItem[]>(
-  repoInputs.value.map(input => [input.repo, buildOverviewItems(input, stackViews.value.get(input.repo) ?? [])])))
+const overviewItems = computed(
+  () =>
+    new Map<string, OverviewItem[]>(
+      repoInputs.value.map(input => [input.repo, buildOverviewItems(input, stackViews.value.get(input.repo) ?? [])]),
+    ),
+)
 
 const currentView = computed<ViewDefinition | null>(() => {
   const current = selection.value
@@ -587,7 +651,10 @@ const currentGroups = computed<ViewGroup[]>(() => {
 const currentRoleCounts = computed<RoleCounts | null>(() => {
   const view = currentView.value
   if (!view || !filterableFolder.value) return null
-  return roleCounts(runView(view, threads.value).flatMap(g => g.threads), roleOf.value)
+  return roleCounts(
+    runView(view, threads.value).flatMap(g => g.threads),
+    roleOf.value,
+  )
 })
 
 const stackOf = computed(() => {
@@ -598,8 +665,17 @@ const stackOf = computed(() => {
 /** The thread list as a tree, when it's a folder of threads in its grouped view. */
 const currentThreadTree = computed<GroupNode<ThreadView>[] | null>(() => {
   const current = selection.value
-  if (current.kind !== 'folder' || folderById(current.id).list !== 'threads' || folderViews.value[current.id] !== 'grouped') return null
-  return groupByStackAndPr(currentGroups.value.flatMap(g => g.threads), t => t.pr.key, stackOf.value)
+  if (
+    current.kind !== 'folder' ||
+    folderById(current.id).list !== 'threads' ||
+    folderViews.value[current.id] !== 'grouped'
+  )
+    return null
+  return groupByStackAndPr(
+    currentGroups.value.flatMap(g => g.threads),
+    t => t.pr.key,
+    stackOf.value,
+  )
 })
 
 const inboxThreads = computed(() => runView(inboxView, threads.value)[0]!.threads)
@@ -610,8 +686,9 @@ const folderCounts = computed(() => ({
   drafts: 0,
 }))
 
-const selectedThread = computed<ThreadView | null>(() =>
-  threads.value.find(t => t.thread.key === selectedThreadKey.value) ?? null)
+const selectedThread = computed<ThreadView | null>(
+  () => threads.value.find(t => t.thread.key === selectedThreadKey.value) ?? null,
+)
 
 /** The PR the panes are about: the selected one, or the one the open thread is on. */
 const currentPr = computed<PullRequest | null>(() => {
@@ -630,42 +707,53 @@ const currentStack = computed<StackView | null>(() => {
 
 const sources = computed(() => linkSources(linkRules.value))
 
-const currentSnapshot = computed(() => currentPr.value ? snapshots.value.get(currentPr.value.key) ?? null : null)
+const currentSnapshot = computed(() => (currentPr.value ? (snapshots.value.get(currentPr.value.key) ?? null) : null))
 
 /** Links that tools posted on the current PR, such as its Linear issues. */
 const currentPrLinks = computed<PrLinkGroup[]>(() =>
-  currentSnapshot.value ? resolvePrLinks(currentSnapshot.value, sources.value) : [])
+  currentSnapshot.value ? resolvePrLinks(currentSnapshot.value, sources.value) : [],
+)
 
 /** Comments on the current PR that its links come from, with the label of their group. */
 const currentLinkComments = computed(() =>
-  currentSnapshot.value ? linkSourceEvents(currentSnapshot.value, sources.value) : new Map<string, string>())
+  currentSnapshot.value ? linkSourceEvents(currentSnapshot.value, sources.value) : new Map<string, string>(),
+)
 
 /** How many open PRs a rule would show links on, so a new one can be judged before saving. */
 function linkRuleReach(rule: LinkRule): number {
   const source = compileRule(rule)
-  return [...snapshots.value.values()]
-    .filter(s => s.pr.status === 'open' && resolvePrLinks(s, [source]).length > 0)
+  return [...snapshots.value.values()].filter(s => s.pr.status === 'open' && resolvePrLinks(s, [source]).length > 0)
     .length
 }
 
-watch(() => currentPr.value?.key, (key) => {
-  if (key) void engine.refreshSignals(key).catch(() => {})
-})
+watch(
+  () => currentPr.value?.key,
+  key => {
+    if (key) void engine.refreshSignals(key).catch(() => {})
+  },
+)
 
 // The list only has open PRs, so a PR leaving it just looks closed. It could as well
 // be merged, and the PR's own details are what can tell.
-watch(() => {
-  const pr = currentPr.value
-  return pr?.status === 'closed' && !pr.merged ? pr.key : null
-}, (key) => {
-  if (key) void engine.refresh(key).catch(() => {})
-})
+watch(
+  () => {
+    const pr = currentPr.value
+    return pr?.status === 'closed' && !pr.merged ? pr.key : null
+  },
+  key => {
+    if (key) void engine.refresh(key).catch(() => {})
+  },
+)
 
 // Only a PR in a stack has a Stack tab. Synchronous, so history records the PR and
 // the tab it lands on as one step.
-watch(() => prTab.value === 'stack' && selection.value.kind === 'pr' && !currentStack.value, (lost) => {
-  if (lost) prTab.value = 'conversation'
-}, { flush: 'sync' })
+watch(
+  () => prTab.value === 'stack' && selection.value.kind === 'pr' && !currentStack.value,
+  lost => {
+    if (lost) prTab.value = 'conversation'
+  },
+  { flush: 'sync' },
+)
 
 function select(next: Selection) {
   selection.value = next
@@ -779,8 +867,7 @@ async function loadPr(prKey: string) {
   try {
     await engine.open(prKey)
     prLoad.value = { ...prLoad.value, [prKey]: 'done' }
-  }
-  catch {
+  } catch {
     prLoad.value = { ...prLoad.value, [prKey]: 'failed' }
   }
 }
@@ -794,8 +881,7 @@ async function loadPrs(repo: string, prKeys: string[]) {
   try {
     await engine.openMany(repo, prKeys)
     mark('done')
-  }
-  catch {
+  } catch {
     mark('failed')
   }
 }
@@ -869,14 +955,13 @@ async function setResolved(view: ThreadView, resolved: boolean) {
 }
 
 /** One at a time, going on past failures, which it counts with the first error. */
-async function resolveThreads(views: ThreadView[]): Promise<{ failed: number, error: string | null }> {
+async function resolveThreads(views: ThreadView[]): Promise<{ failed: number; error: string | null }> {
   let failed = 0
   let error: string | null = null
   for (const view of views) {
     try {
       await setResolved(view, true)
-    }
-    catch (e) {
+    } catch (e) {
       failed++
       error ??= e instanceof Error ? e.message : String(e)
     }
@@ -912,17 +997,15 @@ async function loadMentionables(repo: string) {
   mentionsInFlight.add(repo)
   try {
     const key = `mentionable:${repo}`
-    const cached = await store.getSetting<{ at: number, users: MentionableUser[] }>(key)
+    const cached = await store.getSetting<{ at: number; users: MentionableUser[] }>(key)
     if (cached) mentionables.value = { ...mentionables.value, [repo]: cached.users }
     if (cached && Date.now() - cached.at < MENTIONS_MAX_AGE_MS) return
     const users = await host.mentionableUsers(repo)
     mentionables.value = { ...mentionables.value, [repo]: users }
     await store.setSetting(key, { at: Date.now(), users })
-  }
-  catch {
+  } catch {
     // Without the list, typing an @login by hand still works.
-  }
-  finally {
+  } finally {
     mentionsInFlight.delete(repo)
   }
 }

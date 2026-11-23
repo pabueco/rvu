@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { endRun, failedToStart, isUnread, outcomeOf, reconcile, runNotification, runsToPrune, staleRuns, startRun, type ActionRun } from './run'
+import {
+  endRun,
+  failedToStart,
+  isUnread,
+  outcomeOf,
+  reconcile,
+  runNotification,
+  runsToPrune,
+  staleRuns,
+  startRun,
+  type ActionRun,
+} from './run'
 
 const action = { id: 'a', name: 'Run tests', command: 'pnpm test', mode: 'background' as const }
 const pr = { key: 'o/r#1', title: 'Fix it' }
@@ -11,8 +22,17 @@ const running = (id = 'r1', startedAt = T0) => startRun(action, pr, id, startedA
 describe('startRun', () => {
   it('keeps the action as it was, running and unread', () => {
     expect(running()).toEqual({
-      id: 'r1', actionId: 'a', actionName: 'Run tests', command: 'pnpm test', mode: 'background',
-      prKey: 'o/r#1', prTitle: 'Fix it', startedAt: T0, end: null, readAt: null, dismissed: false,
+      id: 'r1',
+      actionId: 'a',
+      actionName: 'Run tests',
+      command: 'pnpm test',
+      mode: 'background',
+      prKey: 'o/r#1',
+      prTitle: 'Fix it',
+      startedAt: T0,
+      end: null,
+      readAt: null,
+      dismissed: false,
     })
   })
 })
@@ -20,8 +40,18 @@ describe('startRun', () => {
 describe('outcomeOf', () => {
   it('reads the exit', () => {
     expect(outcomeOf({ exitCode: 0, signal: null }, false, T1)).toEqual({ status: 'succeeded', at: T1 })
-    expect(outcomeOf({ exitCode: 2, signal: null }, false, T1)).toEqual({ status: 'failed', at: T1, exitCode: 2, error: null })
-    expect(outcomeOf({ exitCode: null, signal: 'Killed: 9' }, false, T1)).toEqual({ status: 'failed', at: T1, exitCode: null, error: null })
+    expect(outcomeOf({ exitCode: 2, signal: null }, false, T1)).toEqual({
+      status: 'failed',
+      at: T1,
+      exitCode: 2,
+      error: null,
+    })
+    expect(outcomeOf({ exitCode: null, signal: 'Killed: 9' }, false, T1)).toEqual({
+      status: 'failed',
+      at: T1,
+      exitCode: null,
+      error: null,
+    })
   })
 
   it('calls a run the viewer stopped cancelled, whatever it exited with', () => {
@@ -46,18 +76,25 @@ describe('endRun and isUnread', () => {
     expect(isUnread(endRun(running(), { status: 'interrupted', at: T1 }, false))).toBe(false)
   })
 
-  it('isn\'t unread while running', () => {
+  it("isn't unread while running", () => {
     expect(isUnread(running())).toBe(false)
   })
 
-  it('says why a run couldn\'t start', () => {
-    expect(failedToStart(running(), 'no checkout', T1, false).end).toEqual({ status: 'failed', at: T1, exitCode: null, error: 'no checkout' })
+  it("says why a run couldn't start", () => {
+    expect(failedToStart(running(), 'no checkout', T1, false).end).toEqual({
+      status: 'failed',
+      at: T1,
+      exitCode: null,
+      error: 'no checkout',
+    })
   })
 })
 
 describe('reconcile', () => {
-  it('marks a running run the host doesn\'t know as interrupted', () => {
-    expect(reconcile([running()], [], T1)).toEqual([{ ...running(), end: { status: 'interrupted', at: T1 }, readAt: T1 }])
+  it("marks a running run the host doesn't know as interrupted", () => {
+    expect(reconcile([running()], [], T1)).toEqual([
+      { ...running(), end: { status: 'interrupted', at: T1 }, readAt: T1 },
+    ])
   })
 
   it('gives a run the host saw end its real outcome, as news', () => {
@@ -103,7 +140,9 @@ describe('runsToPrune', () => {
 describe('runNotification', () => {
   it('says it worked', () => {
     expect(runNotification(endRun(running(), { status: 'succeeded', at: T1 }, false), 1234, 'always')).toEqual({
-      title: '✓ Run tests', body: '#1234 Fix it', target: { kind: 'run', runId: 'r1' },
+      title: '✓ Run tests',
+      body: '#1234 Fix it',
+      target: { kind: 'run', runId: 'r1' },
     })
   })
 

@@ -18,19 +18,21 @@ export function prState(pr: Pick<PullRequest, 'status' | 'merged' | 'isDraft'>):
 
 /** A merged PR stays merged, so it isn't one of these. */
 export const CHANGEABLE_PR_STATES = ['draft', 'open', 'closed'] as const
-export type ChangeablePrState = typeof CHANGEABLE_PR_STATES[number]
+export type ChangeablePrState = (typeof CHANGEABLE_PR_STATES)[number]
 
 export type PrStateChange = 'close' | 'reopen' | 'ready' | 'draft'
 
 /** A closed PR keeps its draft flag, and reopening doesn't change it. */
-export function prStateChanges(pr: Pick<PullRequest, 'status' | 'isDraft'>, target: ChangeablePrState): PrStateChange[] {
+export function prStateChanges(
+  pr: Pick<PullRequest, 'status' | 'isDraft'>,
+  target: ChangeablePrState,
+): PrStateChange[] {
   if (target === 'closed') return pr.status === 'closed' ? [] : ['close']
   const changes: PrStateChange[] = pr.status === 'closed' ? ['reopen'] : []
   if (target === 'open' && pr.isDraft) changes.push('ready')
   if (target === 'draft' && !pr.isDraft) changes.push('draft')
   return changes
 }
-
 
 type ReviewInput = Pick<PullSnapshot, 'pr' | 'events' | 'reviewRequestedAt' | 'reviewRequestedBy'>
 
@@ -87,10 +89,14 @@ export function threadProgress({ threads }: Pick<PullSnapshot, 'threads'>): Thre
 export function checksLabel(checks: CheckSummary): string {
   switch (checks.state) {
     // Every check can have been skipped, which leaves nothing to count.
-    case 'success': return checks.passed ? `${plural(checks.passed, 'check')} passed` : 'Checks passed'
-    case 'failure': return `${checks.failed} failing`
-    case 'cancelled': return `${checks.cancelled} cancelled`
-    case 'pending': return `${checks.pending} running`
+    case 'success':
+      return checks.passed ? `${plural(checks.passed, 'check')} passed` : 'Checks passed'
+    case 'failure':
+      return `${checks.failed} failing`
+    case 'cancelled':
+      return `${checks.cancelled} cancelled`
+    case 'pending':
+      return `${checks.pending} running`
   }
 }
 
@@ -102,7 +108,7 @@ export const CHECK_FAILURE_LABELS: Record<CheckFailure, string> = {
 }
 
 /** Most in need of a look first, the same order the badge picks its state in. */
-const CHECK_SECTIONS: { kind: CheckKind, label: string }[] = [
+const CHECK_SECTIONS: { kind: CheckKind; label: string }[] = [
   { kind: 'failed', label: 'Failing' },
   { kind: 'cancelled', label: 'Cancelled' },
   { kind: 'running', label: 'Running' },
@@ -118,9 +124,10 @@ export interface CheckSection {
 
 /** Only the kinds there are any of. */
 export function checkSections({ items = [] }: Pick<CheckSummary, 'items'>): CheckSection[] {
-  return CHECK_SECTIONS
-    .map(section => ({ ...section, checks: items.filter(item => item.kind === section.kind) }))
-    .filter(section => section.checks.length)
+  return CHECK_SECTIONS.map(section => ({
+    ...section,
+    checks: items.filter(item => item.kind === section.kind),
+  })).filter(section => section.checks.length)
 }
 
 /** Everything the label leaves out, such as "40 passed, 40 cancelled, 7 skipped". */
@@ -132,5 +139,7 @@ export function checksBreakdown({ total, passed, failed, cancelled, pending }: C
     passed && `${passed} passed`,
     cancelled && `${cancelled} cancelled`,
     skipped > 0 && `${skipped} skipped`,
-  ].filter(Boolean).join(', ')
+  ]
+    .filter(Boolean)
+    .join(', ')
 }

@@ -33,7 +33,8 @@ export function runAttach(runId: string, onOutput: (bytes: Uint8Array) => void):
 
 export const runInput = (runId: string, data: string): Promise<void> => invoke('run_input', { runId, data })
 
-export const runResize = (runId: string, cols: number, rows: number): Promise<void> => invoke('run_resize', { runId, cols, rows })
+export const runResize = (runId: string, cols: number, rows: number): Promise<void> =>
+  invoke('run_resize', { runId, cols, rows })
 
 /** Resolves once the run has stopped, or was killed after a few seconds. */
 export const runCancel = (runId: string): Promise<void> => invoke('run_cancel', { runId })

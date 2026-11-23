@@ -53,7 +53,12 @@ const prs = (count: number) => `${count} PR${count === 1 ? '' : 's'}`
  * Runs each plan, then reads every PR it was for again, also after a failure, since
  * one step of several may have gone through. Says how it went, or what failed.
  */
-async function run<T extends { pr: PullRequest }>(plans: T[], step: (plan: T) => Promise<void>, done: (count: string) => string, note?: string) {
+async function run<T extends { pr: PullRequest }>(
+  plans: T[],
+  step: (plan: T) => Promise<void>,
+  done: (count: string) => string,
+  note?: string,
+) {
   const toast = useToast()
   if (!plans.length) {
     toast.add({ title: 'Nothing to change', description: note })
@@ -65,20 +70,23 @@ async function run<T extends { pr: PullRequest }>(plans: T[], step: (plan: T) =>
     for (const plan of plans) {
       try {
         await step(plan)
-      }
-      catch (e) {
+      } catch (e) {
         failures.push(`#${plan.pr.number}: ${message(e)}`)
       }
     }
     const byRepo = new Map<string, string[]>()
-    for (const { pr } of plans) byRepo.set(pr.repo, [...byRepo.get(pr.repo) ?? [], pr.key])
+    for (const { pr } of plans) byRepo.set(pr.repo, [...(byRepo.get(pr.repo) ?? []), pr.key])
     const { engine } = services()
     await Promise.all([...byRepo].map(([repo, keys]) => engine.refreshMany(repo, keys).catch(() => null)))
-  }
-  finally {
+  } finally {
     busy.value = false
   }
-  if (failures.length) toast.add({ title: `${failures.length} of ${prs(plans.length)} couldn’t be changed`, description: failures.join('\n'), color: 'error' })
+  if (failures.length)
+    toast.add({
+      title: `${failures.length} of ${prs(plans.length)} couldn’t be changed`,
+      description: failures.join('\n'),
+      color: 'error',
+    })
   else toast.add({ title: done(prs(plans.length)), description: note })
 }
 
@@ -91,19 +99,35 @@ async function setState(target: BulkPrState) {
   const { viewer } = useWorkspace()
   if (!viewer.value) return
   const { host } = services()
-  const { plans, notYours } = bulkStateChanges(selected.value.map(m => m.pr), target, viewer.value)
+  const { plans, notYours } = bulkStateChanges(
+    selected.value.map(m => m.pr),
+    target,
+    viewer.value,
+  )
   const note = notYours ? `Left out ${prs(notYours)} that aren’t yours.` : undefined
-  await run(plans, async ({ pr, changes }) => {
-    for (const change of changes) await host.changePrState(pr.nodeId, change)
-  }, STATE_DONE[target], note)
+  await run(
+    plans,
+    async ({ pr, changes }) => {
+      for (const change of changes) await host.changePrState(pr.nodeId, change)
+    },
+    STATE_DONE[target],
+    note,
+  )
 }
 
 async function requestReviewers(logins: string[]) {
   if (!logins.length) return
   const { snapshots } = useWorkspace()
   const { host } = services()
-  const plans = bulkReviewRequests(selected.value.flatMap(m => snapshots.value.get(m.pr.key) ?? []), logins)
-  await run(plans, ({ pr, logins }) => host.requestReviewers(pr.repo, pr.number, logins), count => `Asked for review on ${count}`)
+  const plans = bulkReviewRequests(
+    selected.value.flatMap(m => snapshots.value.get(m.pr.key) ?? []),
+    logins,
+  )
+  await run(
+    plans,
+    ({ pr, logins }) => host.requestReviewers(pr.repo, pr.number, logins),
+    count => `Asked for review on ${count}`,
+  )
 }
 
 let initialized = false

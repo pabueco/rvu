@@ -25,7 +25,7 @@ describe('prEnv', () => {
     })
   })
 
-  it('passes other people\'s text along exactly as it is', () => {
+  it("passes other people's text along exactly as it is", () => {
     expect(prEnv({ ...pr, headRef: '$(touch pwned)' }).CODECOMMS_BRANCH).toBe('$(touch pwned)')
   })
 })

@@ -42,16 +42,12 @@ export const MIGRATIONS: string[][] = [
       updated_at TEXT NOT NULL
     )`,
   ],
-  [
-    `CREATE TABLE notified (thread_key TEXT PRIMARY KEY, fingerprint TEXT NOT NULL)`,
-  ],
+  [`CREATE TABLE notified (thread_key TEXT PRIMARY KEY, fingerprint TEXT NOT NULL)`],
   [
     // "Mark done" used to store 'resolved', and it's the only thing that wrote overrides.
     `UPDATE state_override SET state = 'done' WHERE state = 'resolved'`,
   ],
-  [
-    `ALTER TABLE draft ADD COLUMN review TEXT`,
-  ],
+  [`ALTER TABLE draft ADD COLUMN review TEXT`],
   [
     `CREATE TABLE action_run (
       id TEXT PRIMARY KEY,
@@ -88,10 +84,7 @@ export async function migrate(db: Db) {
   const [row] = await db.select('PRAGMA user_version')
   const current = Number(row?.user_version ?? 0)
   for (let version = current; version < MIGRATIONS.length; version++) {
-    await db.batch([
-      ...MIGRATIONS[version]!.map(sql => ({ sql })),
-      { sql: `PRAGMA user_version = ${version + 1}` },
-    ])
+    await db.batch([...MIGRATIONS[version]!.map(sql => ({ sql })), { sql: `PRAGMA user_version = ${version + 1}` }])
   }
 
   const [cache] = await db.select(`SELECT value FROM setting WHERE key = 'cache_version'`)

@@ -4,7 +4,14 @@ import { syncStatusText } from '@core/views/syncStatus'
 import type { ThreadCardModel } from '@core/views/threadCard'
 import { emitTo, listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { MAIN_WINDOW, MENU_BAR_ACTION, MENU_BAR_READY, MENU_BAR_STATE, type MenuBarAction, type MenuBarState } from '~/menuBar'
+import {
+  MAIN_WINDOW,
+  MENU_BAR_ACTION,
+  MENU_BAR_READY,
+  MENU_BAR_STATE,
+  type MenuBarAction,
+  type MenuBarState,
+} from '~/menuBar'
 
 const state = shallowRef<MenuBarState | null>(null)
 
@@ -26,7 +33,11 @@ const onItemClick = (event: MouseEvent, { threadKey }: ThreadCardModel) =>
 
 const menuFor = ({ threadKey, unread }: ThreadCardModel) => [
   [
-    { label: 'Open in PR view', icon: 'i-lucide-git-pull-request', onSelect: () => leave({ kind: 'prView', threadKey }) },
+    {
+      label: 'Open in PR view',
+      icon: 'i-lucide-git-pull-request',
+      onSelect: () => leave({ kind: 'prView', threadKey }),
+    },
     { label: 'Open in browser', icon: 'i-lucide-external-link', onSelect: () => leave({ kind: 'browser', threadKey }) },
   ],
   [
@@ -37,7 +48,11 @@ const menuFor = ({ threadKey, unread }: ThreadCardModel) => [
   ],
 ]
 
-const status = computed(() => state.value?.error ?? (state.value ? syncStatusText(state.value.sync, state.value.reloading ? 'everything' : null, now.value) : null))
+const status = computed(
+  () =>
+    state.value?.error ??
+    (state.value ? syncStatusText(state.value.sync, state.value.reloading ? 'everything' : null, now.value) : null),
+)
 
 // `Esc` in an open context menu is for the menu.
 function onKeydown(event: KeyboardEvent) {
@@ -48,7 +63,9 @@ onMounted(async () => {
   // The window is see-through, so only the panel's rounded shape shows.
   document.documentElement.style.background = 'transparent'
   document.body.style.background = 'transparent'
-  timer = setInterval(() => { now.value = Date.now() }, 15_000)
+  timer = setInterval(() => {
+    now.value = Date.now()
+  }, 15_000)
   window.addEventListener('keydown', onKeydown)
   stopListening = await listen<MenuBarState>(MENU_BAR_STATE, ({ payload }) => {
     state.value = payload
@@ -65,11 +82,12 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <section class="h-full flex flex-col overflow-hidden rounded-[10px] border border-default bg-default" aria-label="Inbox">
+  <section
+    class="h-full flex flex-col overflow-hidden rounded-[10px] border border-default bg-default"
+    aria-label="Inbox"
+  >
     <header class="@container grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 py-1.5 border-b border-default">
-      <h1 class="text-sm font-semibold text-highlighted">
-        Inbox
-      </h1>
+      <h1 class="text-sm font-semibold text-highlighted">Inbox</h1>
       <RoleFilter
         v-if="state"
         :model-value="state.filter"
@@ -96,7 +114,12 @@ onUnmounted(() => {
       >
         <template #item="{ item, withTitle }">
           <UContextMenu :items="menuFor(item)">
-            <ThreadsThreadCardButton :card="item" :with-title="withTitle" :now="now" @click="onItemClick($event, item)" />
+            <ThreadsThreadCardButton
+              :card="item"
+              :with-title="withTitle"
+              :now="now"
+              @click="onItemClick($event, item)"
+            />
           </UContextMenu>
         </template>
       </ThreadsGroupTree>
@@ -127,13 +150,7 @@ onUnmounted(() => {
         :loading="state?.reloading"
         @click="send({ kind: 'reload' })"
       />
-      <UButton
-        label="Open CodeComms"
-        size="xs"
-        variant="ghost"
-        color="neutral"
-        @click="leave({ kind: 'openApp' })"
-      />
+      <UButton label="Open CodeComms" size="xs" variant="ghost" color="neutral" @click="leave({ kind: 'openApp' })" />
     </footer>
   </section>
 </template>

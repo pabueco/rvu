@@ -23,7 +23,12 @@ export function stepItem<T>({ items, keyOf, currentKey, lastIndex }: StepInput<T
 }
 
 /** The next item after the current one that matches, wrapping around. */
-export function nextMatching<T>(items: T[], keyOf: (item: T) => string, currentKey: string | null, matches: (item: T) => boolean): T | null {
+export function nextMatching<T>(
+  items: T[],
+  keyOf: (item: T) => string,
+  currentKey: string | null,
+  matches: (item: T) => boolean,
+): T | null {
   const start = items.findIndex(item => keyOf(item) === currentKey)
   for (let offset = 1; offset <= items.length; offset++) {
     const candidate = items[(start + offset) % items.length]!

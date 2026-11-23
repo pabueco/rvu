@@ -82,7 +82,7 @@ export function terminalFor(runId: string, interactive: boolean, isRunning: () =
   term.loadAddon(new Unicode11Addon())
   term.unicode.activeVersion = '11'
   term.loadAddon(new WebLinksAddon((_event, uri) => void openExternal(uri)))
-  term.onData((data) => {
+  term.onData(data => {
     if (interactive && isRunning()) void runInput(runId, data)
   })
   term.onResize(({ cols, rows }) => {

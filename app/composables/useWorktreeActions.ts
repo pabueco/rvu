@@ -11,11 +11,18 @@ export function useWorktreeActions() {
   const copyPath = (path: string) => void copy(path, 'path')
 
   /** For a dropdown or context menu. `openShortcut` is shown next to opening, where it has one. */
-  const menuFor = (path: string, openShortcut?: ShortcutId) => [[
-    { label: `Open in ${editor.label.value}`, icon: 'i-lucide-code', shortcut: openShortcut, onSelect: () => openFolder(path) },
-    { label: 'Reveal in Finder', icon: 'i-lucide-folder-open', onSelect: () => reveal(path) },
-    { label: 'Copy path', icon: 'i-lucide-copy', onSelect: () => copyPath(path) },
-  ]]
+  const menuFor = (path: string, openShortcut?: ShortcutId) => [
+    [
+      {
+        label: `Open in ${editor.label.value}`,
+        icon: 'i-lucide-code',
+        shortcut: openShortcut,
+        onSelect: () => openFolder(path),
+      },
+      { label: 'Reveal in Finder', icon: 'i-lucide-folder-open', onSelect: () => reveal(path) },
+      { label: 'Copy path', icon: 'i-lucide-copy', onSelect: () => copyPath(path) },
+    ],
+  ]
 
   return { editorLabel: editor.label, openFolder, reveal, copyPath, menuFor }
 }

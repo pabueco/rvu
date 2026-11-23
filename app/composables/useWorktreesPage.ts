@@ -16,7 +16,9 @@ const cursor = ref<string | null>(null)
 let lastIndex = 0
 
 const cachedPrs = computed(() => [...useWorkspace().snapshots.value.values()].map(s => s.pr))
-const groups = computed(() => worktreeGroups(Object.values(useWorktrees().worktrees.value).flat(), cachedPrs.value, lookedUp.value))
+const groups = computed(() =>
+  worktreeGroups(Object.values(useWorktrees().worktrees.value).flat(), cachedPrs.value, lookedUp.value),
+)
 const rows = computed(() => groups.value.flatMap(group => group.rows))
 
 const askedKey = (repo: string, branch: string) => `${repo}\0${branch}`
@@ -25,9 +27,8 @@ const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 async function lookUpRepo(repo: string, branches: string[]) {
   for (const branch of branches) asked.add(askedKey(repo, branch))
   try {
-    lookedUp.value = [...lookedUp.value, ...await services().host.findPullsByBranch(repo, branches)]
-  }
-  catch (e) {
+    lookedUp.value = [...lookedUp.value, ...(await services().host.findPullsByBranch(repo, branches))]
+  } catch (e) {
     // Asked again next time, as nothing was learned.
     for (const branch of branches) asked.delete(askedKey(repo, branch))
     lookUpError.value = `Couldn’t look up the PRs of some branches: ${errorText(e)}`
@@ -38,8 +39,7 @@ async function recheckRepo(repo: string, prKeys: string[]) {
   for (const key of prKeys) rechecked.add(key)
   try {
     await services().engine.refreshMany(repo, prKeys)
-  }
-  catch (e) {
+  } catch (e) {
     for (const key of prKeys) rechecked.delete(key)
     lookUpError.value = `Couldn’t read whether some PRs were merged: ${errorText(e)}`
   }
@@ -57,7 +57,7 @@ async function refresh() {
   const stale = new Map<string, string[]>()
   for (const { pr, cached } of rows.value) {
     if (!pr || !cached || pr.status !== 'closed' || pr.closedAt || rechecked.has(pr.key)) continue
-    stale.set(pr.repo, [...stale.get(pr.repo) ?? [], pr.key])
+    stale.set(pr.repo, [...(stale.get(pr.repo) ?? []), pr.key])
   }
   const rechecks = [...stale].map(([repo, prKeys]) => recheckRepo(repo, prKeys))
   await Promise.all([...lookUps, ...rechecks])

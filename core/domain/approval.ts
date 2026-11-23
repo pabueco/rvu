@@ -28,7 +28,11 @@ export const DEFAULT_APPROVAL_RULES: ApprovalRules = { reviewBots: [], requireAl
  * merging. Null unless approved. Without `requireAll`, the host's decision is
  * enough, or any approval where the host doesn't require one.
  */
-export function approvalStage(s: Pick<PullSnapshot, 'pr'>, people: Reviewer[], requireAll: boolean): ApprovalStage | null {
+export function approvalStage(
+  s: Pick<PullSnapshot, 'pr'>,
+  people: Reviewer[],
+  requireAll: boolean,
+): ApprovalStage | null {
   if (people.some(r => r.state === 'changes_requested')) return null
   const decision = s.pr.signals?.reviewDecision ?? null
   const approved = decision === 'approved' || (decision === null && people.some(r => r.state === 'approved'))
@@ -62,13 +66,17 @@ export interface MergeTurn extends PrApproval {
 const isMergeStage = (stage: ApprovalStage): stage is MergeStage => stage !== 'checks_running'
 
 /** The viewer's own open PR, once it's approved. */
-export function prApproval(s: PullSnapshot, viewer: Viewer, { reviewBots, requireAllApprovals }: ApprovalRules): PrApproval | null {
+export function prApproval(
+  s: PullSnapshot,
+  viewer: Viewer,
+  { reviewBots, requireAllApprovals }: ApprovalRules,
+): PrApproval | null {
   if (!isAuthor(s.pr, viewer) || prState(s.pr) !== 'open') return null
   const stage = approvalStage(s, reviewers(s, reviewBots).people, requireAllApprovals)
   if (!stage) return null
   // Anyone's approval, as the host's decision can rest on one that isn't counted here.
   const approvedAt = s.events
-    .flatMap(e => e.kind === 'review' && e.reviewState === 'APPROVED' ? [e.at] : [])
+    .flatMap(e => (e.kind === 'review' && e.reviewState === 'APPROVED' ? [e.at] : []))
     .sort()
     .at(-1)
   return { stage, at: approvedAt ?? s.pr.createdAt, headOid: s.pr.headOid }
@@ -81,7 +89,11 @@ export interface ViewerApproval {
 }
 
 /** The viewer's approved PRs by key, each with whether it's their move. */
-export function viewerApprovals(snapshots: PullSnapshot[], viewer: Viewer, rules: ApprovalRules): Map<string, ViewerApproval> {
+export function viewerApprovals(
+  snapshots: PullSnapshot[],
+  viewer: Viewer,
+  rules: ApprovalRules,
+): Map<string, ViewerApproval> {
   const approvals = new Map<string, PrApproval>()
   for (const s of snapshots) {
     const approval = prApproval(s, viewer, rules)

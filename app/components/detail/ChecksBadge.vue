@@ -12,11 +12,18 @@ const BADGES = {
   failure: { icon: 'i-lucide-circle-x', color: 'error' },
   cancelled: { icon: 'i-lucide-circle-slash', color: 'neutral' },
   pending: { icon: 'i-lucide-circle-dashed', color: 'warning' },
-} as const satisfies Record<CheckSummary['state'], { icon: string, color: string }>
+} as const satisfies Record<CheckSummary['state'], { icon: string; color: string }>
 </script>
 
 <template>
   <DetailChecksPopover v-if="currentPr" :checks="checks" :pr-url="currentPr.url">
-    <UButton size="sm" variant="soft" v-bind="BADGES[checks.state]" class="shrink-0" :label="checksLabel(checks)" @click="commands.openChecks" />
+    <UButton
+      size="sm"
+      variant="soft"
+      v-bind="BADGES[checks.state]"
+      class="shrink-0"
+      :label="checksLabel(checks)"
+      @click="commands.openChecks"
+    />
   </DetailChecksPopover>
 </template>

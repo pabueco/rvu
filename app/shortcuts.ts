@@ -1,15 +1,59 @@
 import type { RegisterableHotkey } from '@tanstack/vue-hotkeys'
 
 export type ShortcutId =
-  | 'nextThread' | 'previousThread' | 'nextNeedingYou' | 'goBack' | 'goForward'
-  | 'openHighlighted' | 'goInbox' | 'goWaiting' | 'goDrafts' | 'goActions' | 'goOverview' | 'goWorktrees' | 'goMainThread' | 'goPrView' | 'goConversation' | 'goFiles' | 'goStack'
-  | 'filterAll' | 'filterMine' | 'filterReviewing' | 'toggleSelecting'
-  | 'reply' | 'reviewComment' | 'reviewApprove' | 'reviewRequestChanges' | 'resolve' | 'markDone' | 'toggleSeen'
-  | 'openPr' | 'openThread' | 'openOnGitHub' | 'openInEditor' | 'openWorktree'
-  | 'copyBranch' | 'copyCheckout' | 'copyPrLink' | 'copyGitHubLink' | 'copyTitle'
-  | 'toggleSidebar' | 'toggleRunPanel' | 'toggleReplyPlacement' | 'toggleSplitPreview'
-  | 'zoomIn' | 'zoomOut' | 'zoomReset' | 'contentTextLarger' | 'contentTextSmaller'
-  | 'commandBar' | 'showShortcuts' | 'openSettings' | 'refreshPr' | 'reload' | 'addRepo'
+  | 'nextThread'
+  | 'previousThread'
+  | 'nextNeedingYou'
+  | 'goBack'
+  | 'goForward'
+  | 'openHighlighted'
+  | 'goInbox'
+  | 'goWaiting'
+  | 'goDrafts'
+  | 'goActions'
+  | 'goOverview'
+  | 'goWorktrees'
+  | 'goMainThread'
+  | 'goPrView'
+  | 'goConversation'
+  | 'goFiles'
+  | 'goStack'
+  | 'filterAll'
+  | 'filterMine'
+  | 'filterReviewing'
+  | 'toggleSelecting'
+  | 'reply'
+  | 'reviewComment'
+  | 'reviewApprove'
+  | 'reviewRequestChanges'
+  | 'resolve'
+  | 'markDone'
+  | 'toggleSeen'
+  | 'openPr'
+  | 'openThread'
+  | 'openOnGitHub'
+  | 'openInEditor'
+  | 'openWorktree'
+  | 'copyBranch'
+  | 'copyCheckout'
+  | 'copyPrLink'
+  | 'copyGitHubLink'
+  | 'copyTitle'
+  | 'toggleSidebar'
+  | 'toggleRunPanel'
+  | 'toggleReplyPlacement'
+  | 'toggleSplitPreview'
+  | 'zoomIn'
+  | 'zoomOut'
+  | 'zoomReset'
+  | 'contentTextLarger'
+  | 'contentTextSmaller'
+  | 'commandBar'
+  | 'showShortcuts'
+  | 'openSettings'
+  | 'refreshPr'
+  | 'reload'
+  | 'addRepo'
 
 export type ShortcutKeys = string | string[]
 
@@ -35,11 +79,28 @@ export interface Shortcut {
 export const SHORTCUTS: Shortcut[] = [
   { id: 'nextThread', keys: 'J', arrowKey: 'ArrowDown', label: 'Next item in the list', group: 'Navigate' },
   { id: 'previousThread', keys: 'K', arrowKey: 'ArrowUp', label: 'Previous item in the list', group: 'Navigate' },
-  { id: 'nextNeedingYou', keys: 'N', label: 'Next thread that needs you, file you haven’t seen, run you haven’t read, or PR that’s your move', group: 'Navigate' },
-  { id: 'openHighlighted', keys: 'Enter', label: 'Open the highlighted row on the Overview or Worktrees', group: 'Navigate' },
+  {
+    id: 'nextNeedingYou',
+    keys: 'N',
+    label: 'Next thread that needs you, file you haven’t seen, run you haven’t read, or PR that’s your move',
+    group: 'Navigate',
+  },
+  {
+    id: 'openHighlighted',
+    keys: 'Enter',
+    label: 'Open the highlighted row on the Overview or Worktrees',
+    group: 'Navigate',
+  },
   // As in a browser. Cmd+← and Cmd+[ also move the cursor and outdent in the editor.
   { id: 'goBack', keys: 'Mod+ArrowLeft', aliases: ['Mod+['], ignoreInputs: true, label: 'Go back', group: 'Navigate' },
-  { id: 'goForward', keys: 'Mod+ArrowRight', aliases: ['Mod+]'], ignoreInputs: true, label: 'Go forward', group: 'Navigate' },
+  {
+    id: 'goForward',
+    keys: 'Mod+ArrowRight',
+    aliases: ['Mod+]'],
+    ignoreInputs: true,
+    label: 'Go forward',
+    group: 'Navigate',
+  },
   { id: 'goInbox', keys: ['G', 'I'], label: 'Go to Inbox', group: 'Navigate' },
   { id: 'goWaiting', keys: ['G', 'W'], label: 'Go to Waiting', group: 'Navigate' },
   { id: 'goDrafts', keys: ['G', 'D'], label: 'Go to Drafts', group: 'Navigate' },
@@ -55,12 +116,22 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'filterAll', keys: ['F', 'A'], label: 'Show everything', group: 'Filter and select' },
   { id: 'filterMine', keys: ['F', 'M'], label: 'Show only my PRs', group: 'Filter and select' },
   { id: 'filterReviewing', keys: ['F', 'R'], label: 'Show only PRs I’m reviewing', group: 'Filter and select' },
-  { id: 'toggleSelecting', keys: 'X', label: 'Select PRs in the stack or on the Overview to change together', group: 'Filter and select' },
+  {
+    id: 'toggleSelecting',
+    keys: 'X',
+    label: 'Select PRs in the stack or on the Overview to change together',
+    group: 'Filter and select',
+  },
 
   { id: 'reply', keys: ['R', 'R'], label: 'Reply', group: 'Thread and files' },
   { id: 'reviewComment', keys: ['R', 'C'], label: 'Review the PR with a comment', group: 'Thread and files' },
   { id: 'reviewApprove', keys: ['R', 'A'], label: 'Review the PR with an approval', group: 'Thread and files' },
-  { id: 'reviewRequestChanges', keys: ['R', 'X'], label: 'Review the PR and request changes', group: 'Thread and files' },
+  {
+    id: 'reviewRequestChanges',
+    keys: ['R', 'X'],
+    label: 'Review the PR and request changes',
+    group: 'Thread and files',
+  },
   { id: 'resolve', keys: 'E', label: 'Resolve or unresolve', group: 'Thread and files' },
   { id: 'markDone', keys: 'D', label: 'Mark done locally, or undo it', group: 'Thread and files' },
   { id: 'toggleSeen', keys: 'V', label: 'Mark the file seen, or not', group: 'Thread and files' },
@@ -69,7 +140,12 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'openThread', keys: ['O', 'T'], label: 'Open thread in the browser', group: 'Open' },
   { id: 'openOnGitHub', keys: ['O', 'G'], label: 'Open PR on GitHub', group: 'Open' },
   { id: 'openInEditor', keys: ['O', 'E'], label: 'Open file in editor', group: 'Open' },
-  { id: 'openWorktree', keys: ['O', 'W'], label: 'Open the folder the PR is checked out in, in the editor', group: 'Open' },
+  {
+    id: 'openWorktree',
+    keys: ['O', 'W'],
+    label: 'Open the folder the PR is checked out in, in the editor',
+    group: 'Open',
+  },
 
   { id: 'copyBranch', keys: ['C', 'B'], label: 'Copy branch name', group: 'Copy' },
   { id: 'copyCheckout', keys: ['C', 'C'], label: 'Copy checkout command', group: 'Copy' },
@@ -80,14 +156,31 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'toggleSidebar', keys: 'Mod+B', label: 'Show or hide the sidebar', group: 'Layout' },
   { id: 'toggleRunPanel', keys: 'Mod+J', label: 'Show or hide the runs', group: 'Layout' },
   { id: 'toggleReplyPlacement', keys: 'Mod+\\', label: 'Move the reply section', group: 'Layout' },
-  { id: 'toggleSplitPreview', keys: 'Mod+Shift+P', label: 'Show or hide the preview next to the editor', group: 'Layout' },
+  {
+    id: 'toggleSplitPreview',
+    keys: 'Mod+Shift+P',
+    label: 'Show or hide the preview next to the editor',
+    group: 'Layout',
+  },
   // The aliases cover what these keys type elsewhere. Unshifted, a German keyboard has
   // `+`. With Shift, a US keyboard types `+` and `_`, and a German one `*` and `_`.
   { id: 'zoomIn', keys: 'Mod+=', aliases: ['Mod++'], label: 'Zoom in', group: 'Layout' },
   { id: 'zoomOut', keys: 'Mod+-', label: 'Zoom out', group: 'Layout' },
   { id: 'zoomReset', keys: 'Mod+0', label: 'Reset zoom', group: 'Layout' },
-  { id: 'contentTextLarger', keys: 'Mod+Shift+=', aliases: ['Mod+Shift++', 'Mod+Shift+*'], label: 'Make thread text larger', group: 'Layout' },
-  { id: 'contentTextSmaller', keys: 'Mod+Shift+-', aliases: ['Mod+Shift+_'], label: 'Make thread text smaller', group: 'Layout' },
+  {
+    id: 'contentTextLarger',
+    keys: 'Mod+Shift+=',
+    aliases: ['Mod+Shift++', 'Mod+Shift+*'],
+    label: 'Make thread text larger',
+    group: 'Layout',
+  },
+  {
+    id: 'contentTextSmaller',
+    keys: 'Mod+Shift+-',
+    aliases: ['Mod+Shift+_'],
+    label: 'Make thread text smaller',
+    group: 'Layout',
+  },
 
   { id: 'commandBar', keys: 'Mod+K', label: 'Open the command bar', group: 'App' },
   { id: 'showShortcuts', keys: '?', label: 'Show keyboard shortcuts', group: 'App' },
@@ -101,27 +194,64 @@ export const SHORTCUTS: Shortcut[] = [
 
 /** What the command bar offers at any time. Keys like `j` only make sense as keys. */
 export const APP_COMMANDS: ShortcutId[] = [
-  'goInbox', 'goWaiting', 'goDrafts', 'goActions', 'goOverview', 'goWorktrees', 'filterAll', 'filterMine', 'filterReviewing', 'toggleSelecting',
-  'toggleRunPanel', 'toggleReplyPlacement', 'toggleSplitPreview', 'toggleSidebar', 'addRepo', 'reload', 'openSettings', 'showShortcuts',
-  'zoomIn', 'zoomOut', 'zoomReset', 'contentTextLarger', 'contentTextSmaller',
+  'goInbox',
+  'goWaiting',
+  'goDrafts',
+  'goActions',
+  'goOverview',
+  'goWorktrees',
+  'filterAll',
+  'filterMine',
+  'filterReviewing',
+  'toggleSelecting',
+  'toggleRunPanel',
+  'toggleReplyPlacement',
+  'toggleSplitPreview',
+  'toggleSidebar',
+  'addRepo',
+  'reload',
+  'openSettings',
+  'showShortcuts',
+  'zoomIn',
+  'zoomOut',
+  'zoomReset',
+  'contentTextLarger',
+  'contentTextSmaller',
 ]
 
 /** What it offers with a PR open. */
 export const PR_COMMANDS: ShortcutId[] = [
-  'goMainThread', 'goPrView', 'goConversation', 'goFiles', 'goStack', 'reviewComment', 'reviewApprove', 'reviewRequestChanges', 'refreshPr',
-  'openPr', 'openOnGitHub', 'openThread', 'openInEditor', 'openWorktree', 'copyBranch', 'copyCheckout', 'copyPrLink', 'copyGitHubLink', 'copyTitle',
+  'goMainThread',
+  'goPrView',
+  'goConversation',
+  'goFiles',
+  'goStack',
+  'reviewComment',
+  'reviewApprove',
+  'reviewRequestChanges',
+  'refreshPr',
+  'openPr',
+  'openOnGitHub',
+  'openThread',
+  'openInEditor',
+  'openWorktree',
+  'copyBranch',
+  'copyCheckout',
+  'copyPrLink',
+  'copyGitHubLink',
+  'copyTitle',
 ]
 
 export type EditorShortcutId = 'send' | 'sendAlternative' | 'leaveEditor'
 
 /** Handled by the editor itself, and listed so the reference is complete. */
-export const EDITOR_SHORTCUTS: { id: EditorShortcutId, keys: ShortcutKeys, label: string }[] = [
+export const EDITOR_SHORTCUTS: { id: EditorShortcutId; keys: ShortcutKeys; label: string }[] = [
   { id: 'send', keys: 'Mod+Enter', label: 'Send, or add to your review' },
   { id: 'sendAlternative', keys: 'Mod+Shift+Enter', label: 'The other way: after the next push, as a review, or now' },
   { id: 'leaveEditor', keys: 'Escape', label: 'Leave the editor' },
 ]
 
-export function findShortcut(id: ShortcutId | EditorShortcutId): { label: string, keys: ShortcutKeys } {
+export function findShortcut(id: ShortcutId | EditorShortcutId): { label: string; keys: ShortcutKeys } {
   const { label, keys } = [...SHORTCUTS, ...EDITOR_SHORTCUTS].find(s => s.id === id)!
   return { label, keys: keys as ShortcutKeys }
 }

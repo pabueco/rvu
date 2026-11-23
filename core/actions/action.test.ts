@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { actionsForRepo, validateAction, type Action } from './action'
 
-const action = (name: string, repos: string[] | null): Action => ({ id: name, name, command: 'true', mode: 'background', repos })
+const action = (name: string, repos: string[] | null): Action => ({
+  id: name,
+  name,
+  command: 'true',
+  mode: 'background',
+  repos,
+})
 
 describe('validateAction', () => {
   it('needs a name and a command', () => {

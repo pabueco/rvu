@@ -9,16 +9,14 @@ export interface EditorTarget {
 export type EditorId = 'vscode' | 'cursor' | 'windsurf' | 'zed' | 'vscodium'
 
 export type EditorSetting =
-  | { kind: 'preset', id: EditorId }
+  | { kind: 'preset'; id: EditorId }
   /** The viewer's own shell command, which gets the target as `EDITOR_VARIABLES`. */
-  | { kind: 'custom', command: string }
+  | { kind: 'custom'; command: string }
 
 export const DEFAULT_EDITOR: EditorSetting = { kind: 'preset', id: 'vscode' }
 
 /** How the app starts the editor. A preset runs without a shell, so a path is only ever an argument. */
-export type EditorLaunch =
-  | { kind: 'program', program: string, args: string[] }
-  | { kind: 'shell', command: string }
+export type EditorLaunch = { kind: 'program'; program: string; args: string[] } | { kind: 'shell'; command: string }
 
 interface EditorPreset {
   id: EditorId
@@ -28,16 +26,23 @@ interface EditorPreset {
 }
 
 const absolute = (target: EditorTarget, file: string) => `${target.folder.replace(/\/+$/, '')}/${file}`
-const fileAt = (target: EditorTarget, file: string) => `${absolute(target, file)}${target.line ? `:${target.line}` : ''}`
+const fileAt = (target: EditorTarget, file: string) =>
+  `${absolute(target, file)}${target.line ? `:${target.line}` : ''}`
 
 /** VS Code and its forks open the folder's window, and go to the file in it. */
-const vscodeArgs = (target: EditorTarget) => (target.file ? [target.folder, '-g', fileAt(target, target.file)] : [target.folder])
+const vscodeArgs = (target: EditorTarget) =>
+  target.file ? [target.folder, '-g', fileAt(target, target.file)] : [target.folder]
 
 export const EDITOR_PRESETS: EditorPreset[] = [
   { id: 'vscode', label: 'VS Code', program: 'code', args: vscodeArgs },
   { id: 'cursor', label: 'Cursor', program: 'cursor', args: vscodeArgs },
   { id: 'windsurf', label: 'Windsurf', program: 'windsurf', args: vscodeArgs },
-  { id: 'zed', label: 'Zed', program: 'zed', args: target => (target.file ? [target.folder, fileAt(target, target.file)] : [target.folder]) },
+  {
+    id: 'zed',
+    label: 'Zed',
+    program: 'zed',
+    args: target => (target.file ? [target.folder, fileAt(target, target.file)] : [target.folder]),
+  },
   { id: 'vscodium', label: 'VSCodium', program: 'codium', args: vscodeArgs },
 ]
 
@@ -46,16 +51,18 @@ const presetOf = (id: EditorId) => EDITOR_PRESETS.find(preset => preset.id === i
 /** The stored setting, if it's still one this knows, as a preset can be dropped. Otherwise the default. */
 export function editorSettingFrom(stored: unknown): EditorSetting {
   if (typeof stored !== 'object' || stored === null) return DEFAULT_EDITOR
-  const value = stored as { kind?: unknown, id?: unknown, command?: unknown }
+  const value = stored as { kind?: unknown; id?: unknown; command?: unknown }
   if (value.kind === 'custom' && typeof value.command === 'string') return { kind: 'custom', command: value.command }
   const preset = value.kind === 'preset' ? EDITOR_PRESETS.find(p => p.id === value.id) : undefined
   return preset ? { kind: 'preset', id: preset.id } : DEFAULT_EDITOR
 }
 
-export const editorLabel = (setting: EditorSetting) => (setting.kind === 'preset' ? presetOf(setting.id).label : 'your editor')
+export const editorLabel = (setting: EditorSetting) =>
+  setting.kind === 'preset' ? presetOf(setting.id).label : 'your editor'
 
 /** The command a preset runs, to name it when it isn't installed. */
-export const editorProgram = (setting: EditorSetting) => (setting.kind === 'preset' ? presetOf(setting.id).program : null)
+export const editorProgram = (setting: EditorSetting) =>
+  setting.kind === 'preset' ? presetOf(setting.id).program : null
 
 export function editorLaunch(setting: EditorSetting, target: EditorTarget): EditorLaunch {
   if (setting.kind === 'custom') return { kind: 'shell', command: setting.command }
