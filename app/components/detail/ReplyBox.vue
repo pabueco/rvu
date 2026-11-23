@@ -76,18 +76,16 @@ const replyHint = computed(() => {
   return null
 })
 
-// A send that finished elsewhere, like the push prompt, empties the editor here too.
+// The editor owns the text while it's open. Async draft updates can carry an older body,
+// and taking it would undo typing. Only a send that finished elsewhere, like the push
+// prompt, empties the editor here too.
 watch(draft, (current, previous) => {
   if (!current && previous) body.value = ''
-  else if (current && current.body !== body.value && !pendingEdit.value) body.value = current.body
 })
 
-const pendingEdit = ref(false)
 watch(body, (value) => {
   if (value === (draft.value?.body ?? '')) return
-  pendingEdit.value = true
   updateText(props.view, value)
-  setTimeout(() => { pendingEdit.value = false }, 500)
 })
 
 onBeforeUnmount(() => void flushText(key.value))
