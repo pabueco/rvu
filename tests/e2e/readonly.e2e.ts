@@ -26,7 +26,7 @@ describe.runIf(repo)('read-only against a real repo', () => {
   it('looks up closed PRs by branch with a query GitHub accepts', async () => {
     const adapter = new GitHubAdapter(await createNodeTransport())
     const found = await adapter.findPullsByBranch(repo!, ['main', 'codecomms-no-such-branch'])
-    for (const s of found) expect(s.pr.status).toBe('closed')
+    for (const pr of found) expect(pr.status).toBe('closed')
   })
 
   it('maps real PRs without losing anything', async () => {

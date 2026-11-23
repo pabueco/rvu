@@ -8,7 +8,7 @@ import { useWorktrees } from './useWorktrees'
 /** PRs the host found for branches the app has none for. A closed PR doesn't change, so each branch is asked about once. */
 const lookedUp = shallowRef<PullRequest[]>([])
 const asked = new Set<string>()
-/** Sync only notices that a PR closed, so whether it was merged is read again, once. */
+/** Sync only notices that a PR closed, so when, and whether it was merged, is read again once. */
 const rechecked = new Set<string>()
 const lookUpError = ref<string | null>(null)
 
@@ -20,17 +20,28 @@ const groups = computed(() => worktreeGroups(Object.values(useWorktrees().worktr
 const rows = computed(() => groups.value.flatMap(group => group.rows))
 
 const askedKey = (repo: string, branch: string) => `${repo}\0${branch}`
+const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 async function lookUpRepo(repo: string, branches: string[]) {
   for (const branch of branches) asked.add(askedKey(repo, branch))
   try {
-    const found = await services().host.findPullsByBranch(repo, branches)
-    lookedUp.value = [...lookedUp.value, ...found.map(s => s.pr)]
+    lookedUp.value = [...lookedUp.value, ...await services().host.findPullsByBranch(repo, branches)]
   }
   catch (e) {
     // Asked again next time, as nothing was learned.
     for (const branch of branches) asked.delete(askedKey(repo, branch))
-    lookUpError.value = `Couldn’t look up the PRs of some branches: ${e instanceof Error ? e.message : String(e)}`
+    lookUpError.value = `Couldn’t look up the PRs of some branches: ${errorText(e)}`
+  }
+}
+
+async function recheckRepo(repo: string, prKeys: string[]) {
+  for (const key of prKeys) rechecked.add(key)
+  try {
+    await services().engine.refreshMany(repo, prKeys)
+  }
+  catch (e) {
+    for (const key of prKeys) rechecked.delete(key)
+    lookUpError.value = `Couldn’t read whether some PRs were merged: ${errorText(e)}`
   }
 }
 
@@ -43,11 +54,12 @@ async function refresh() {
     const branches = branchesToLookUp(list, cachedPrs.value).filter(branch => !asked.has(askedKey(repo, branch)))
     return branches.length ? lookUpRepo(repo, branches) : null
   })
-  const stale = rows.value.filter(row => row.cached && row.pr?.status === 'closed' && !row.pr.merged && !rechecked.has(row.pr.key))
-  for (const row of stale) rechecked.add(row.pr!.key)
-  // A failed recheck only leaves Closed where Merged would be right, until the next try.
-  const rechecks = Object.entries(Object.groupBy(stale, row => row.worktree.repo))
-    .map(([repo, repoRows]) => services().engine.refreshMany(repo, repoRows!.map(row => row.pr!.key)).catch(() => null))
+  const stale = new Map<string, string[]>()
+  for (const { pr, cached } of rows.value) {
+    if (!pr || !cached || pr.status !== 'closed' || pr.closedAt || rechecked.has(pr.key)) continue
+    stale.set(pr.repo, [...stale.get(pr.repo) ?? [], pr.key])
+  }
+  const rechecks = [...stale].map(([repo, prKeys]) => recheckRepo(repo, prKeys))
   await Promise.all([...lookUps, ...rechecks])
 }
 

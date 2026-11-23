@@ -100,6 +100,11 @@ export interface PullRequest {
   status: PrStatus
   /** Only the detail fetch can tell a merged PR from a closed one. */
   merged: boolean
+  /**
+   * When it was closed or merged, which the detail fetch reads. Missing on a PR that
+   * closed while only the open list was read, and on ones stored before this was read.
+   */
+  closedAt?: string | null
   /** Unknown until the detail fetch has run. Used to spot restacks. */
   stats: DiffStats | null
   /** Unknown until the detail fetch has run. */

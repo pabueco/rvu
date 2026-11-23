@@ -409,20 +409,26 @@ describe('file contents', () => {
 })
 
 describe('findPullsByBranch', () => {
-  it('asks for each branch by variable, and reads only this repo\'s PRs', async () => {
-    const { adapter, requests } = adapterWith((req) => {
-      const { query } = JSON.parse(req.body!) as { query: string }
-      if (query.includes('nodes(ids')) return { body: JSON.stringify({ data: { nodes: [] } }) }
-      return { body: JSON.stringify({ data: { repository: {
-        b0: { nodes: [{ id: 'FORK', isCrossRepository: true }, { id: 'OURS', isCrossRepository: false }] },
-        b1: { nodes: [] },
-      } } }) }
-    })
-    expect(await adapter.findPullsByBranch('o/r', ['feat/$(x)', 'none'])).toEqual([])
+  const summary = (id: string, number: number, isCrossRepository: boolean) => ({
+    id, number, isCrossRepository, title: 'fix(a): Do it', url: `https://github.com/o/r/pull/${number}`, isDraft: false,
+    state: 'MERGED', merged: true, closedAt: '2026-10-06T13:23:53Z', createdAt: '2026-10-01T00:00:00Z', updatedAt: '2026-10-07T00:00:00Z',
+    additions: 1, deletions: 2, changedFiles: 1, baseRefName: 'main', headRefName: 'feat/$(x)', headRefOid: 'a'.repeat(40),
+    author: { login: 'anna', __typename: 'User' }, repository: { nameWithOwner: 'o/r' },
+    assignees: { nodes: [] }, reviewRequests: { nodes: [] },
+  })
+
+  it('asks for each branch by variable, in one request, and keeps only this repo\'s PRs', async () => {
+    const { adapter, requests } = adapterWith(() => ({ body: JSON.stringify({ data: { repository: {
+      b0: { nodes: [summary('FORK', 7, true), summary('OURS', 6, false)] },
+      b1: { nodes: [] },
+    } } }) }))
+    const found = await adapter.findPullsByBranch('o/r', ['feat/$(x)', 'none'])
+    expect(found.map(pr => [pr.key, pr.status, pr.merged, pr.closedAt])).toEqual([['o/r#6', 'closed', true, '2026-10-06T13:23:53Z']])
+    expect(requests).toHaveLength(1)
     const lookup = JSON.parse(requests[0]!.body!) as { query: string, variables: Record<string, string> }
     expect(lookup.variables).toEqual({ owner: 'o', name: 'r', b0: 'feat/$(x)', b1: 'none' })
     expect(lookup.query).not.toContain('feat/')
-    expect(JSON.parse(requests[1]!.body!).variables).toEqual({ ids: ['OURS'] })
+    expect(lookup.query).not.toContain('reviewThreads')
   })
 
   it('asks nothing for no branches', async () => {

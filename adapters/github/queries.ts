@@ -13,16 +13,21 @@ const THREAD = `id isResolved isOutdated path line startLine originalLine origin
 const ISSUE_COMMENT = `id ${ACTOR} createdAt body bodyHTML url isMinimized viewerCanDelete ${MESSAGE}`
 const REVIEW = `id state ${ACTOR} submittedAt createdAt body bodyHTML url isMinimized comments { totalCount } ${MESSAGE}`
 
-export const PULL_FIELDS = `
-  id number title url isDraft isCrossRepository state merged createdAt updatedAt
-  body bodyHTML additions deletions changedFiles locked ${MESSAGE}
-  baseRefName headRefName headRefOid
+/** A PR without its conversation, which is all a PullRequest needs. */
+export const PULL_SUMMARY = `
+  id number title url isDraft isCrossRepository state merged closedAt createdAt updatedAt
+  additions deletions changedFiles baseRefName headRefName headRefOid
   ${ACTOR}
   repository { nameWithOwner }
   assignees(first: 20) { nodes { login } }
   reviewRequests(first: 30) { nodes { requestedReviewer {
     __typename ... on User { login } ... on Team { combinedSlug }
   } } }
+`
+
+export const PULL_FIELDS = `
+  ${PULL_SUMMARY}
+  body bodyHTML locked ${MESSAGE}
   reviewThreads(first: 50) { pageInfo { hasNextPage endCursor } nodes { ${THREAD} } }
   comments(first: 50) { pageInfo { hasNextPage endCursor } nodes { ${ISSUE_COMMENT} } }
   reviews(first: 50) { pageInfo { hasNextPage endCursor } nodes { ${REVIEW} } }
@@ -43,14 +48,13 @@ export const PULLS_BY_ID = `query($ids: [ID!]!) {
 }`
 
 /**
- * Each branch's closed and merged PRs, newest first, under the alias `b<index>`. Only
- * what tells this repo's PRs from forks', as the full PR is read by id afterwards.
- * Branch names are variables, never put into the query's text.
+ * Each branch's closed and merged PRs, newest first, under the alias `b<index>`, without
+ * their conversations. Branch names are variables, never put into the query's text.
  */
 export function pullsByBranchQuery(branchCount: number): string {
   const indexes = Array.from({ length: branchCount }, (_, i) => i)
   const variables = indexes.map(i => `$b${i}: String!`).join(', ')
-  const fields = indexes.map(i => `b${i}: pullRequests(headRefName: $b${i}, first: 5, states: [CLOSED, MERGED], orderBy: { field: CREATED_AT, direction: DESC }) { nodes { id isCrossRepository } }`)
+  const fields = indexes.map(i => `b${i}: pullRequests(headRefName: $b${i}, first: 5, states: [CLOSED, MERGED], orderBy: { field: CREATED_AT, direction: DESC }) { nodes { ${PULL_SUMMARY} } }`)
   return `query($owner: String!, $name: String!, ${variables}) {
   repository(owner: $owner, name: $name) {
     ${fields.join('\n    ')}

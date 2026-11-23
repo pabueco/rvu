@@ -104,7 +104,8 @@ export interface RawSignals {
   reviewDecision: string | null
   mergeable: string
 }
-export interface RawPull extends RawMessage {
+/** A PR without its conversation: `PULL_SUMMARY`. */
+export interface RawPullSummary {
   id: string
   number: number
   title: string
@@ -113,14 +114,12 @@ export interface RawPull extends RawMessage {
   isCrossRepository: boolean
   state: string
   merged: boolean
+  closedAt: string | null
   createdAt: string
   updatedAt: string
-  body: string
-  bodyHTML: string
   additions: number
   deletions: number
   changedFiles: number
-  locked: boolean
   baseRefName: string
   headRefName: string
   headRefOid: string
@@ -128,6 +127,11 @@ export interface RawPull extends RawMessage {
   repository: { nameWithOwner: string }
   assignees: RawConnection<{ login: string }>
   reviewRequests: RawConnection<{ requestedReviewer: { __typename: string, login?: string, combinedSlug?: string } | null }>
+}
+export interface RawPull extends RawMessage, RawPullSummary {
+  body: string
+  bodyHTML: string
+  locked: boolean
   reviewThreads: RawConnection<RawThread>
   comments: RawConnection<RawIssueComment>
   reviews: RawConnection<RawReview>
@@ -136,6 +140,33 @@ export interface RawPull extends RawMessage {
 }
 
 const present = <T>(items: (T | null)[]): T[] => items.filter((x): x is T => x !== null)
+
+export function mapPullRequest(raw: RawPullSummary): PullRequest {
+  const repo = raw.repository.nameWithOwner
+  return {
+    key: makePrKey(repo, raw.number),
+    nodeId: raw.id,
+    repo,
+    number: raw.number,
+    title: raw.title,
+    url: raw.url,
+    author: mapActor(raw.author),
+    isDraft: raw.isDraft,
+    isCrossRepository: raw.isCrossRepository,
+    baseRef: raw.baseRefName,
+    headRef: raw.headRefName,
+    headOid: raw.headRefOid,
+    createdAt: raw.createdAt,
+    updatedAt: raw.updatedAt,
+    closedAt: raw.closedAt,
+    assignees: present(raw.assignees.nodes).map(a => a.login),
+    reviewRequests: mapReviewRequests(raw.reviewRequests),
+    status: raw.state === 'OPEN' ? 'open' : 'closed',
+    merged: raw.merged,
+    stats: { additions: raw.additions, deletions: raw.deletions, changedFiles: raw.changedFiles },
+    signals: null,
+  }
+}
 
 /** GraphQL says "cursor" with type Bot, REST says "cursor[bot]". One spelling here. */
 export function mapActor(raw: { login: string, __typename?: string, type?: string } | null): Actor | null {
@@ -491,31 +522,8 @@ export function mapPull(raw: RawPull): PullSnapshot {
     }
   })
 
-  const pr: PullRequest = {
-    key: prKey,
-    nodeId: raw.id,
-    repo,
-    number: raw.number,
-    title: raw.title,
-    url: raw.url,
-    author: mapActor(raw.author),
-    isDraft: raw.isDraft,
-    isCrossRepository: raw.isCrossRepository,
-    baseRef: raw.baseRefName,
-    headRef: raw.headRefName,
-    headOid: raw.headRefOid,
-    createdAt: raw.createdAt,
-    updatedAt: raw.updatedAt,
-    assignees: present(raw.assignees.nodes).map(a => a.login),
-    reviewRequests: mapReviewRequests(raw.reviewRequests),
-    status: raw.state === 'OPEN' ? 'open' : 'closed',
-    merged: raw.merged,
-    stats: { additions: raw.additions, deletions: raw.deletions, changedFiles: raw.changedFiles },
-    signals: null,
-  }
-
   return {
-    pr,
+    pr: mapPullRequest(raw),
     threads,
     events,
     detailUpdatedAt: raw.updatedAt,

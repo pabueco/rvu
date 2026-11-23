@@ -3,11 +3,11 @@ import type { MentionableUser } from '../../core/compose/editing'
 import type { ViewedState } from '../../core/domain/fileSeen'
 import type { FileChange } from '../../core/domain/prFiles'
 import type { PrStateChange } from '../../core/domain/prStatus'
-import type { CheckDetail, MessageRemote, PrSignals, PullSnapshot, PushActivity, Reaction, ReactionContent, ReactorLists, ReviewVerdict, Viewer } from '../../core/domain/types'
+import type { CheckDetail, MessageRemote, PrSignals, PullRequest, PullSnapshot, PushActivity, Reaction, ReactionContent, ReactorLists, ReviewVerdict, Viewer } from '../../core/domain/types'
 import { HostError, type HostAdapter, type PullIndexPage, type PullThreadStates, type RateBudget, type RepoInfo } from '../../core/sync/interfaces'
 import {
-  decodeFileContent, mapActivity, mapCheckDetail, mapPull, mapPullFile, mapReactions, mapReactors, mapRestPull, mapSignals, mapViewedFiles,
-  type RawActivity, type RawCheckContext, type RawCheckDetail, type RawConnection, type RawFileContent, type RawPull, type RawPullFile, type RawReactionGroup, type RawReactorGroup, type RawRestPull, type RawSignals, type RawThread,
+  decodeFileContent, mapActivity, mapCheckDetail, mapPull, mapPullFile, mapPullRequest, mapReactions, mapReactors, mapRestPull, mapSignals, mapViewedFiles,
+  type RawActivity, type RawCheckContext, type RawCheckDetail, type RawConnection, type RawFileContent, type RawPull, type RawPullFile, type RawPullSummary, type RawReactionGroup, type RawReactorGroup, type RawRestPull, type RawSignals, type RawThread,
 } from './mapping'
 import {
   ADD_COMMENT, ADD_REACTION, DELETE_PENDING_REVIEW, START_PENDING_REVIEW, SUBMIT_PENDING_REVIEW, SUBMIT_REVIEW, CHECK_DETAILS, CLOSE_PULL, CONVERT_PULL_TO_DRAFT, DELETE_ISSUE_COMMENT, DELETE_REVIEW_COMMENT, MARK_PULL_READY, MENTIONABLE_USERS, MORE_COMMENTS, MORE_REVIEWS, MORE_THREAD_COMMENTS, MORE_THREADS, PULL_SIGNALS,
@@ -212,18 +212,19 @@ export class GitHubAdapter implements HostAdapter {
     return snapshots
   }
 
-  async findPullsByBranch(repo: string, branches: string[]): Promise<PullSnapshot[]> {
+  async findPullsByBranch(repo: string, branches: string[]): Promise<PullRequest[]> {
     if (!branches.length) return []
     const [owner, name] = repo.split('/')
-    type Found = { nodes: { id: string, isCrossRepository: boolean }[] }
     const variables = Object.fromEntries(branches.map((branch, i) => [`b${i}`, branch]))
-    const { repository } = await this.graphql<{ repository: Record<string, Found> | null }>(
+    const { repository } = await this.graphql<{ repository: Record<string, { nodes: RawPullSummary[] }> | null }>(
       pullsByBranchQuery(branches.length),
       { owner, name, ...variables },
     )
     // A fork's branch of the same name is someone else's.
-    const ids = branches.flatMap((_, i) => repository?.[`b${i}`]?.nodes.find(pr => !pr.isCrossRepository)?.id ?? [])
-    return ids.length ? this.fetchPulls(repo, ids) : []
+    return branches.flatMap((_, i) => {
+      const own = repository?.[`b${i}`]?.nodes.find(pr => !pr.isCrossRepository)
+      return own ? [mapPullRequest(own)] : []
+    })
   }
 
   async fetchThreadStates(_repo: string, nodeIds: string[]): Promise<PullThreadStates[]> {
