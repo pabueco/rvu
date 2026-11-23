@@ -22,6 +22,7 @@ function pr(extra: Partial<PullRequest> = {}): PullRequest {
     isDraft: false,
     isCrossRepository: false,
     baseRef: 'main',
+    baseOid: 'base',
     headRef: 'x',
     headOid: 'head1',
     createdAt: '',

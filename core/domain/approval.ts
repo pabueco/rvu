@@ -2,7 +2,7 @@ import { prState } from './prStatus'
 import { owesVerdict, reviewers, type Reviewer } from './reviewers'
 import { isAuthor } from './roles'
 import { detectStacks } from './stacks'
-import type { PullRequest, PullSnapshot, Viewer } from './types'
+import type { PullSnapshot, Viewer } from './types'
 
 /** How far the author's approved PR is from merging. */
 export type ApprovalStage = 'ready' | 'checks_running' | 'checks_failing' | 'conflicts'
@@ -87,7 +87,7 @@ export function viewerApprovals(snapshots: PullSnapshot[], viewer: Viewer, rules
     const approval = prApproval(s, viewer, rules)
     if (approval) approvals.set(s.pr.key, approval)
   }
-  const parents = stackParents(snapshots.filter(s => s.pr.status === 'open').map(s => s.pr))
+  const parents = stackParents(snapshots.filter(s => s.pr.status === 'open'))
 
   // A ready PR can only merge once everything under it is ready too, which only the viewer's own PRs can be.
   const clearBelow = (key: string) => {
@@ -107,16 +107,16 @@ export function viewerApprovals(snapshots: PullSnapshot[], viewer: Viewer, rules
 }
 
 /** Each stacked PR's parent, by key. Stacks are found per repo. */
-function stackParents(prs: PullRequest[]): Map<string, string> {
-  const byRepo = new Map<string, PullRequest[]>()
-  for (const pr of prs) {
-    const list = byRepo.get(pr.repo)
-    if (list) list.push(pr)
-    else byRepo.set(pr.repo, [pr])
+function stackParents(open: PullSnapshot[]): Map<string, string> {
+  const byRepo = new Map<string, PullSnapshot[]>()
+  for (const s of open) {
+    const list = byRepo.get(s.pr.repo)
+    if (list) list.push(s)
+    else byRepo.set(s.pr.repo, [s])
   }
   const parents = new Map<string, string>()
-  for (const repoPrs of byRepo.values()) {
-    for (const { members } of detectStacks(repoPrs)) {
+  for (const repoSnapshots of byRepo.values()) {
+    for (const { members } of detectStacks(repoSnapshots)) {
       for (const { prKey, parentKey } of members) {
         if (parentKey) parents.set(prKey, parentKey)
       }

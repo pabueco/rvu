@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { detectStacks, stackTitle } from './stacks'
+import { detectStacks, stackTitle, type StackSource } from './stacks'
 import type { PullRequest } from './types'
 
-function pr(number: number, head: string, base: string, extra: Partial<PullRequest> = {}): PullRequest {
+function pr(number: number, head: string, base: string, extra: Partial<PullRequest> = {}): StackSource {
+  return { pr: pullRequest(number, head, base, extra), events: [] }
+}
+
+function pullRequest(number: number, head: string, base: string, extra: Partial<PullRequest>): PullRequest {
   return {
     key: `o/r#${number}`,
     nodeId: `n${number}`,
@@ -14,6 +18,7 @@ function pr(number: number, head: string, base: string, extra: Partial<PullReque
     isDraft: false,
     isCrossRepository: false,
     baseRef: base,
+    baseOid: `${base}-tip`,
     headRef: head,
     headOid: 'x',
     createdAt: '',
@@ -27,6 +32,16 @@ function pr(number: number, head: string, base: string, extra: Partial<PullReque
     ...extra,
   }
 }
+
+/** The source after its branch was force-pushed away from `replaced`. */
+function forcePushedFrom(source: StackSource, replaced: string): StackSource {
+  const event = { id: `force:${replaced}`, kind: 'force_push' as const, prKey: source.pr.key, at: '', actor: null, replacedCommit: replaced }
+  return { ...source, events: [...source.events, event] }
+}
+
+/** A PR Graphite parked on `graphite-base/<number>`, which holds `tip`. */
+const parked = (number: number, head: string, tip: string) =>
+  pr(number, head, `graphite-base/${number}`, { baseOid: tip })
 
 const numbers = (keys: string[]) => keys.map(k => Number(k.split('#')[1]))
 
@@ -132,5 +147,39 @@ describe('detectStacks', () => {
   it('treats a PR whose parent left the open list as a new root', () => {
     const stacks = detectStacks([pr(2, 'b', 'merged-away'), pr(3, 'c', 'b')])
     expect(stacks[0]!.rootPrKey).toBe('o/r#2')
+  })
+
+  describe('a PR Graphite parked on graphite-base', () => {
+    it('stacks on the PR that was force-pushed away from the parked commit', () => {
+      const [stack] = detectStacks([
+        forcePushedFrom(pr(1, 'add-fallow', 'main'), 'old-tip'),
+        parked(2, 'fallow-gate', 'old-tip'),
+        pr(3, 'skills', 'fallow-gate'),
+      ])
+      expect(numbers(stack!.members.map(m => m.prKey))).toEqual([3, 2, 1])
+      expect(stack!.rootPrKey).toBe('o/r#1')
+    })
+
+    it('stays on its own when no PR was force-pushed away from it', () => {
+      expect(detectStacks([
+        forcePushedFrom(pr(1, 'a', 'main'), 'another-commit'),
+        parked(2, 'b', 'old-tip'),
+      ])).toEqual([])
+    })
+
+    it('only counts a graphite-base branch named after the PR itself', () => {
+      expect(detectStacks([
+        forcePushedFrom(pr(1, 'a', 'main'), 'old-tip'),
+        pr(2, 'b', 'graphite-base/9', { baseOid: 'old-tip' }),
+      ])).toEqual([])
+    })
+
+    it('ignores a force-push to a fork branch that shares a name with a local one', () => {
+      expect(detectStacks([
+        forcePushedFrom(pr(1, 'a', 'main', { isCrossRepository: true }), 'old-tip'),
+        parked(2, 'b', 'old-tip'),
+        pr(3, 'a', 'main'),
+      ])).toEqual([])
+    })
   })
 })

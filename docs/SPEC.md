@@ -85,7 +85,7 @@ The user can mark a thread done without resolving it on GitHub. This is stored l
 
 ### Stacks
 
-A stack is a chain of PRs where each PR's base branch is the head branch of another open PR. Stacks are detected from base branches, so they work for Graphite, other stacking tools, manual stacks, and PRs by other people. When `gt` is available, it adds local information, such as branches not yet submitted.
+A stack is a chain of PRs where each PR's base branch is the head branch of another open PR. Stacks are detected from base branches, so they work for Graphite, other stacking tools, manual stacks, and PRs by other people. When Graphite restacks a parent but not its child, it moves the child's base to `graphite-base/<number>`, which holds the parent's old head. Such a PR stays under the PR that was force-pushed away from that commit, as long as both PRs' details are loaded, which is the case for PRs the user is part of. When `gt` is available, it adds local information, such as branches not yet submitted.
 
 Each PR in a stack has a turn, from the user's side, which takes the stack into account:
 

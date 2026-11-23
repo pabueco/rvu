@@ -63,7 +63,7 @@ export function buildStackViews(input: SidebarInput): StackView[] {
   const open = snapshots.filter(s => s.pr.status === 'open')
   const byKey = new Map(open.map(s => [s.pr.key, s]))
 
-  return detectStacks(open.map(s => s.pr)).map((stack) => {
+  return detectStacks(open).map((stack) => {
     const prs = stack.members.map(m =>
       toStackViewPr(byKey.get(m.prKey)!, input, { parentKey: m.parentKey, branchDepth: m.branchDepth }))
     const turns = memberTurns(prs)

@@ -69,6 +69,7 @@ describe('prApproval and viewerApprovals', () => {
       merged: false,
       reviewRequests: [],
       baseRef: base,
+      baseOid: 'base',
       headRef: `b${number}`,
       headOid: 'h1',
       createdAt: 't0',

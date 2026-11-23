@@ -48,7 +48,7 @@ ThreadView    = { thread, pr, state, reason, awaitingSince, messages, lastMessag
 Draft         = { threadKey, prKey, body, mode: 'manual'|'after_push', resolveOnSend,
                   status: 'held'|'queued'|'sending'|'failed',
                   queuedAtHead?, queuedAtStats?, sendingAt?, postedAt?, error?, createdAt, updatedAt }
-Stack         = { key, repo, rootPrKey, ordinal, members: {prKey, parentKey?, position, branchDepth}[] }  // derived from base branches
+Stack         = { key, repo, rootPrKey, ordinal, members: {prKey, parentKey?, position, branchDepth}[] }  // derived from base branches; a `graphite-base/<n>` base resolves through force-pushes
 ViewDefinition = { id, title, filter(t), sort(a, b), group?(threads) }   // Inbox, Waiting and PR view are plain data
 ```
 

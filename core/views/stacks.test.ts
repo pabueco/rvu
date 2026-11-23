@@ -18,6 +18,7 @@ function snap(number: number, head: string, base: string, extra: Partial<PullReq
       isDraft: false,
       isCrossRepository: false,
       baseRef: base,
+      baseOid: 'base',
       headRef: head,
       headOid: 'x',
       createdAt: '',

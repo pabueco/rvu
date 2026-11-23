@@ -46,6 +46,7 @@ function snap(events: ConvEvent[], author: Actor | null = anna): PullSnapshot {
       isDraft: false,
       isCrossRepository: false,
       baseRef: 'main',
+      baseOid: 'base',
       headRef: 'x',
       headOid: 'x',
       createdAt: '',

@@ -16,7 +16,7 @@ const REVIEW = `id state ${ACTOR} submittedAt createdAt body bodyHTML url isMini
 /** A PR without its conversation, which is all a PullRequest needs. */
 export const PULL_SUMMARY = `
   id number title url isDraft isCrossRepository state merged closedAt createdAt updatedAt
-  additions deletions changedFiles baseRefName headRefName headRefOid
+  additions deletions changedFiles baseRefName baseRefOid headRefName headRefOid
   ${ACTOR}
   repository { nameWithOwner }
   assignees(first: 20) { nodes { login } }
@@ -34,7 +34,7 @@ export const PULL_FIELDS = `
   timelineItems(last: 100, itemTypes: [PULL_REQUEST_COMMIT, HEAD_REF_FORCE_PUSHED_EVENT]) { nodes {
     __typename
     ... on PullRequestCommit { commit { oid committedDate } }
-    ... on HeadRefForcePushedEvent { createdAt actor { login __typename } afterCommit { oid } }
+    ... on HeadRefForcePushedEvent { createdAt actor { login __typename } beforeCommit { oid } afterCommit { oid } }
   } }
   reviewRequestEvents: timelineItems(last: 30, itemTypes: [REVIEW_REQUESTED_EVENT]) { nodes {
     ... on ReviewRequestedEvent { createdAt actor { login } requestedReviewer {

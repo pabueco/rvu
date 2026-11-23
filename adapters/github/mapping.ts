@@ -77,7 +77,7 @@ export interface RawReview extends RawMessage {
 }
 export type RawTimelineItem =
   | { __typename: 'PullRequestCommit', commit: { oid: string, committedDate: string } }
-  | { __typename: 'HeadRefForcePushedEvent', createdAt: string, actor: RawActor | null, afterCommit: { oid: string } | null }
+  | { __typename: 'HeadRefForcePushedEvent', createdAt: string, actor: RawActor | null, beforeCommit: { oid: string } | null, afterCommit: { oid: string } | null }
 export interface RawReviewRequestEvent {
   createdAt: string
   actor?: RawActor | null
@@ -121,6 +121,7 @@ export interface RawPullSummary {
   deletions: number
   changedFiles: number
   baseRefName: string
+  baseRefOid: string
   headRefName: string
   headRefOid: string
   author: RawActor | null
@@ -154,6 +155,7 @@ export function mapPullRequest(raw: RawPullSummary): PullRequest {
     isDraft: raw.isDraft,
     isCrossRepository: raw.isCrossRepository,
     baseRef: raw.baseRefName,
+    baseOid: raw.baseRefOid,
     headRef: raw.headRefName,
     headOid: raw.headRefOid,
     createdAt: raw.createdAt,
@@ -507,6 +509,7 @@ export function mapPull(raw: RawPull): PullSnapshot {
         at: item.createdAt,
         actor: mapActor(item.actor),
         commit: item.afterCommit?.oid,
+        replacedCommit: item.beforeCommit?.oid,
       })
     }
     else if (item.__typename === 'PullRequestCommit') {
@@ -549,7 +552,7 @@ export interface RawRestPull {
   requested_reviewers?: { login: string }[] | null
   requested_teams?: { slug: string }[] | null
   head: { ref: string, sha: string, repo: { full_name: string } | null }
-  base: { ref: string, repo: { full_name: string } }
+  base: { ref: string, sha: string, repo: { full_name: string } }
 }
 
 /** The list endpoint's view of a PR: enough to place it, without threads. */
@@ -567,6 +570,7 @@ export function mapRestPull(raw: RawRestPull): PullRequest {
     isDraft: raw.draft ?? false,
     isCrossRepository: raw.head.repo?.full_name !== repo,
     baseRef: raw.base.ref,
+    baseOid: raw.base.sha,
     headRef: raw.head.ref,
     headOid: raw.head.sha,
     createdAt: raw.created_at,

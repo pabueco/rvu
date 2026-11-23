@@ -1,4 +1,4 @@
-import type { PullRequest } from './types'
+import type { PullRequest, PullSnapshot } from './types'
 
 export interface StackMember {
   prKey: string
@@ -25,12 +25,40 @@ export function stackTitle(stack: Pick<Stack, 'ordinal'>): string {
   return `Stack #${stack.ordinal}`
 }
 
+/** What stack detection reads: a PR, and its force-pushes once its details are loaded. */
+export type StackSource = Pick<PullSnapshot, 'pr' | 'events'>
+
+/** Each commit a branch was force-pushed away from, mapped to that branch. */
+function formerHeadsOf(sources: StackSource[]): Map<string, string> {
+  const heads = new Map<string, string>()
+  for (const { pr, events } of sources) {
+    if (pr.isCrossRepository) continue
+    for (const e of events) {
+      if (e.kind === 'force_push' && e.replacedCommit) heads.set(e.replacedCommit, pr.headRef)
+    }
+  }
+  return heads
+}
+
+/**
+ * When Graphite restacks a parent but not its child, it moves the child's base to
+ * `graphite-base/<child number>`, which holds the parent's head from before the
+ * force-push. The parent is the branch that was force-pushed away from it. Only
+ * PRs with loaded details carry their force-pushes, so this finds parents among
+ * PRs the viewer is part of. Otherwise, usually because the parent merged, the
+ * parked branch is the base.
+ */
+function baseBranchOf(pr: PullRequest, formerHeads: Map<string, string>): string {
+  if (pr.baseRef !== `graphite-base/${pr.number}`) return pr.baseRef
+  return formerHeads.get(pr.baseOid) ?? pr.baseRef
+}
+
 /**
  * A PR's parent is the open PR whose head branch is its base branch. Works for
  * Graphite, other tools and hand-made stacks, because it only reads branches.
  * Forks are skipped: a same-named branch in a fork isn't the same branch.
  */
-function parentsOf(prs: PullRequest[]): Map<string, PullRequest> {
+function parentsOf(prs: PullRequest[], formerHeads: Map<string, string>): Map<string, PullRequest> {
   const byHead = new Map<string, PullRequest>()
   for (const pr of [...prs].sort((a, b) => b.number - a.number)) {
     if (!pr.isCrossRepository) byHead.set(pr.headRef, pr) // lowest number wins
@@ -38,7 +66,7 @@ function parentsOf(prs: PullRequest[]): Map<string, PullRequest> {
   const parents = new Map<string, PullRequest>()
   for (const pr of prs) {
     if (pr.isCrossRepository) continue
-    const parent = byHead.get(pr.baseRef)
+    const parent = byHead.get(baseBranchOf(pr, formerHeads))
     if (parent && parent.key !== pr.key) parents.set(pr.key, parent)
   }
   return parents
@@ -70,8 +98,9 @@ function subtreeSize(key: string, children: Map<string, PullRequest[]>): number 
 }
 
 /** Detects stacks for one repo's open PRs. PRs outside a stack aren't returned. */
-export function detectStacks(prs: PullRequest[]): Stack[] {
-  const parents = parentsOf(prs)
+export function detectStacks(sources: StackSource[]): Stack[] {
+  const prs = sources.map(s => s.pr)
+  const parents = parentsOf(prs, formerHeadsOf(sources))
   breakCycles(prs, parents)
 
   const children = new Map<string, PullRequest[]>()

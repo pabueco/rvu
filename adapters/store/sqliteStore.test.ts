@@ -42,6 +42,7 @@ function snapshot(number: number, repo = 'o/r'): PullSnapshot {
       isDraft: false,
       isCrossRepository: false,
       baseRef: 'main',
+      baseOid: 'base',
       headRef: 'h',
       headOid: 'x',
       createdAt: 'c',

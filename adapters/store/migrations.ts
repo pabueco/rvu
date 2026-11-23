@@ -82,7 +82,7 @@ export const MIGRATIONS: string[][] = [
   ],
 ]
 
-export const CACHE_VERSION = 8
+export const CACHE_VERSION = 9
 
 export async function migrate(db: Db) {
   const [row] = await db.select('PRAGMA user_version')

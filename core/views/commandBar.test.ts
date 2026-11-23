@@ -17,6 +17,7 @@ function snap(number: number, title: string, extra: Partial<PullRequest> = {}): 
       isDraft: false,
       isCrossRepository: false,
       baseRef: 'main',
+      baseOid: 'base',
       headRef: `branch-${number}`,
       headOid: 'x',
       createdAt: '',

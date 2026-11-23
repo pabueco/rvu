@@ -21,6 +21,7 @@ function pr(number: number, updatedAt = 't1', extra: Partial<PullRequest> = {}):
     isDraft: false,
     isCrossRepository: false,
     baseRef: 'main',
+    baseOid: 'base',
     headRef: `b${number}`,
     headOid: `h${number}`,
     createdAt: 't0',

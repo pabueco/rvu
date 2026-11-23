@@ -9,6 +9,7 @@ const pr = {
   url: 'https://github.com/acme/web/pull/1234',
   headRef: 'feat/x',
   baseRef: 'main',
+  baseOid: 'base',
   headOid: 'abc123',
 } as PullRequest
 

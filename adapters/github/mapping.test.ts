@@ -30,6 +30,7 @@ function rawPull(extra: Partial<RawPull> = {}): RawPull {
     changedFiles: 3,
     locked: false,
     baseRefName: 'main',
+    baseRefOid: 'def',
     headRefName: 'feat',
     headRefOid: 'abc',
     author: { login: 'anna', __typename: 'User' },
@@ -112,6 +113,8 @@ describe('mapPull', () => {
       key: 'o/r#7',
       assignees: ['ben'],
       reviewRequests: [{ kind: 'user', login: 'me' }, { kind: 'team', slug: 'o/core' }],
+      baseRef: 'main',
+      baseOid: 'def',
       stats: { additions: 1, deletions: 2, changedFiles: 3 },
       status: 'open',
     })
@@ -292,10 +295,10 @@ describe('mapPull', () => {
   it('maps commits and force-pushes as PR-wide events', () => {
     const { events } = mapPull(rawPull({ timelineItems: { nodes: [
       { __typename: 'PullRequestCommit', commit: { oid: 'a', committedDate: 't1' } },
-      { __typename: 'HeadRefForcePushedEvent', createdAt: 't2', actor: { login: 'anna' }, afterCommit: { oid: 'b' } },
+      { __typename: 'HeadRefForcePushedEvent', createdAt: 't2', actor: { login: 'anna' }, beforeCommit: { oid: 'a' }, afterCommit: { oid: 'b' } },
     ] } }))
     expect(events[0]).toMatchObject({ kind: 'push', commit: 'a', at: 't1', atApprox: true })
-    expect(events[1]).toMatchObject({ kind: 'force_push', commit: 'b', at: 't2' })
+    expect(events[1]).toMatchObject({ kind: 'force_push', commit: 'b', replacedCommit: 'a', at: 't2' })
     expect(events.every(e => e.threadKey === undefined)).toBe(true)
   })
 
@@ -323,7 +326,7 @@ describe('mapRestPull', () => {
     requested_reviewers: [{ login: 'me' }],
     requested_teams: [{ slug: 'core' }],
     head: { ref: 'feat', sha: 'abc', repo: { full_name: 'o/r' } },
-    base: { ref: 'main', repo: { full_name: 'o/r' } },
+    base: { ref: 'main', sha: 'def', repo: { full_name: 'o/r' } },
   }
 
   it('gives the sidebar what it needs before any detail fetch', () => {
@@ -332,6 +335,8 @@ describe('mapRestPull', () => {
       author: { login: 'dependabot', kind: 'bot' },
       isDraft: true,
       isCrossRepository: false,
+      baseRef: 'main',
+      baseOid: 'def',
       reviewRequests: [{ kind: 'user', login: 'me' }, { kind: 'team', slug: 'o/core' }],
       stats: null,
     })
@@ -412,7 +417,7 @@ describe('findPullsByBranch', () => {
   const summary = (id: string, number: number, isCrossRepository: boolean) => ({
     id, number, isCrossRepository, title: 'fix(a): Do it', url: `https://github.com/o/r/pull/${number}`, isDraft: false,
     state: 'MERGED', merged: true, closedAt: '2026-10-06T13:23:53Z', createdAt: '2026-10-01T00:00:00Z', updatedAt: '2026-10-07T00:00:00Z',
-    additions: 1, deletions: 2, changedFiles: 1, baseRefName: 'main', headRefName: 'feat/$(x)', headRefOid: 'a'.repeat(40),
+    additions: 1, deletions: 2, changedFiles: 1, baseRefName: 'main', baseRefOid: 'b'.repeat(40), headRefName: 'feat/$(x)', headRefOid: 'a'.repeat(40),
     author: { login: 'anna', __typename: 'User' }, repository: { nameWithOwner: 'o/r' },
     assignees: { nodes: [] }, reviewRequests: { nodes: [] },
   })

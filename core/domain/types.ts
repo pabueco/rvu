@@ -91,6 +91,8 @@ export interface PullRequest {
   isDraft: boolean
   isCrossRepository: boolean
   baseRef: string
+  /** The base branch's tip. A Graphite-parked base holds the parent's old head. */
+  baseOid: string
   headRef: string
   headOid: string
   createdAt: string
@@ -172,6 +174,8 @@ export interface ConvEvent {
   bodyHtml?: string
   url?: string
   commit?: string
+  /** On a force-push, the head it replaced. `commit` is the new one. */
+  replacedCommit?: string
   reviewState?: string
   /** On a review, how many inline comments it was submitted with. */
   inlineCommentCount?: number

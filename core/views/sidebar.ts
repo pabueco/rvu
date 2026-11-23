@@ -182,7 +182,7 @@ export function buildSidebarRepo({
   const open = snapshots.filter(s => s.pr.status === 'open')
   const byKey = new Map(open.map(s => [s.pr.key, s]))
   const roles = new Map(open.map(s => [s.pr.key, deriveRole(s, viewer)]))
-  const stacks = detectStacks(open.map(s => s.pr))
+  const stacks = detectStacks(open)
 
   const grouped = new Map<PrRole, SidebarItem[]>(ROLE_ORDER.map(r => [r, []]))
   const inStack = new Set<string>()

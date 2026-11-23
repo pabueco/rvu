@@ -18,6 +18,7 @@ function snap(pr: Partial<PullRequest> = {}, events: Partial<ConvEvent>[] = []):
       isDraft: false,
       isCrossRepository: false,
       baseRef: 'main',
+      baseOid: 'base',
       headRef: 'x',
       headOid: 'x',
       createdAt: '',
