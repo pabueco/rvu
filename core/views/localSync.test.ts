@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { changesNote, commitsMark, syncLead } from './localSync'
+import { changesNote, commitsMark, syncLead, syncSummary } from './localSync'
 
 describe('syncLead', () => {
   it('says how the local branch stands against the remote', () => {
@@ -29,5 +29,30 @@ describe('changesNote', () => {
 
   it('says nothing when git couldn’t tell', () => {
     expect(changesNote(null)).toBeNull()
+  })
+})
+
+describe('syncSummary', () => {
+  it('leads with how the commits stand', () => {
+    expect(syncSummary({ kind: 'diverged' }, null)).toBe('Local and remote have diverged')
+    expect(syncSummary({ kind: 'unknown' }, null)).toBe('Local isn’t on the remote commit')
+  })
+
+  it('adds whether the changes differ', () => {
+    expect(syncSummary({ kind: 'diverged' }, { kind: 'same' })).toBe('Local and remote have diverged · same changes')
+    expect(syncSummary({ kind: 'diverged' }, { kind: 'differs', files: 1 })).toBe(
+      'Local and remote have diverged · 1 file differs',
+    )
+    expect(syncSummary({ kind: 'ahead', commits: 2 }, { kind: 'differs', files: 3 })).toBe(
+      'Local is 2 commits ahead of remote · 3 files differ',
+    )
+    expect(syncSummary({ kind: 'unknown' }, { kind: 'same' })).toBe('Local isn’t on the remote commit · same changes')
+    expect(syncSummary({ kind: 'behind', commits: 1 }, { kind: 'checking' })).toBe(
+      'Local is 1 commit behind remote · checking files…',
+    )
+  })
+
+  it('needs no qualifier on the remote commit', () => {
+    expect(syncSummary({ kind: 'in_sync' }, { kind: 'same' })).toBe('Local is on the remote commit')
   })
 })

@@ -13,8 +13,31 @@ export function syncLead(status: SyncStatus): string {
     case 'diverged':
       return 'Local and remote have diverged'
     case 'unknown':
-      return 'Local differs from remote'
+      return 'Local isn’t on the remote commit'
   }
+}
+
+/** Whether the PR's files on the local branch match the remote's, which can take a load to tell. */
+export type ContentCheck = { kind: 'checking' } | { kind: 'same' } | { kind: 'differs'; files: number }
+
+function contentNote(content: ContentCheck): string {
+  switch (content.kind) {
+    case 'checking':
+      return 'checking files…'
+    case 'same':
+      return 'same changes'
+    case 'differs':
+      return `${plural(content.files, 'file')} differ${content.files === 1 ? 's' : ''}`
+  }
+}
+
+/**
+ * How local stands against remote in one line: by commits, then by changes when those
+ * are known. Diverged commits with the same changes are a restack, not new work.
+ */
+export function syncSummary(status: SyncStatus, content: ContentCheck | null): string {
+  const lead = syncLead(status)
+  return status.kind === 'in_sync' || !content ? lead : `${lead} · ${contentNote(content)}`
 }
 
 /** Commits only one side has, as `↑1 ↓2`, or null when they're the same or can't be counted. */
