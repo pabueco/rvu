@@ -125,7 +125,7 @@ const current = computed(
               <span v-if="pane.count" class="text-xs text-dimmed tabular-nums">{{ pane.count }}</span>
             </SidebarNavRow>
           </div>
-          <p class="mt-auto px-2 pb-1 text-xs text-dimmed">Changes are saved automatically, on this device.</p>
+          <p class="mt-auto px-2 pb-1 text-sm text-dimmed">Changes are saved automatically, on this device.</p>
         </nav>
 
         <section class="flex min-h-0 min-w-0 flex-col">
@@ -134,7 +134,7 @@ const current = computed(
               <h2 class="text-base font-semibold text-highlighted">
                 {{ current.label }}
               </h2>
-              <p class="text-xs text-muted">
+              <p class="text-sm text-muted">
                 {{ current.description }}
               </p>
             </div>

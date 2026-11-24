@@ -66,7 +66,7 @@ async function remove(id: string) {
       </template>
     </div>
   </SettingsSection>
-  <p class="text-xs text-muted">
+  <p class="text-sm text-muted">
     To add one, open a PR’s main thread, find the bot’s comment with the link, and choose
     <span class="text-highlighted">Add to PR links…</span> from its menu. The rule finds that link on every PR that gets
     one.

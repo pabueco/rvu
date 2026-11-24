@@ -7,7 +7,7 @@ defineProps<{ signals: StackSignals }>()
 </script>
 
 <template>
-  <span class="flex items-center gap-2.5 text-xs tabular-nums">
+  <span class="flex items-center gap-2.5 tabular-nums">
     <AppTooltip v-if="signals.openThreads" :text="`${signals.openThreads} threads unresolved`">
       <span class="inline-flex items-center gap-0.5 text-muted">
         <UIcon name="i-lucide-message-square" class="size-3" aria-hidden="true" />

@@ -56,7 +56,6 @@ watch(
           <UBadge
             v-if="worktree.isMain"
             label="main checkout"
-            size="sm"
             variant="soft"
             color="neutral"
             class="shrink-0 font-sans"

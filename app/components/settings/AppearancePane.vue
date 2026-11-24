@@ -199,7 +199,7 @@ const preview = computed(() => {
           @click="resetFormat"
         />
       </div>
-      <p v-if="!compiled.ok" class="text-xs text-error">
+      <p v-if="!compiled.ok" class="text-sm text-error">
         {{ compiled.error }}
       </p>
       <div v-else-if="preview" class="space-y-1.5">
@@ -217,7 +217,7 @@ const preview = computed(() => {
           </div>
         </dl>
       </div>
-      <p class="text-xs text-muted">
+      <p class="text-sm text-muted">
         Use &lt;type&gt;, &lt;scope&gt; and &lt;description&gt;. Square brackets mark an optional part. Titles that
         don’t match are shown in full.
       </p>

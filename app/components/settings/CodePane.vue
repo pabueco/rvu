@@ -210,7 +210,7 @@ const SAMPLE_PATCH = `diff --git a/src/retry.ts b/src/retry.ts
                 spellcheck="false"
                 @change="commitFeatures"
               />
-              <p class="text-xs text-muted">
+              <p class="text-sm text-muted">
                 OpenType features of the code font, as CSS font-feature-settings, such as “ss01” for a stylistic set.
               </p>
             </template>
@@ -246,10 +246,10 @@ const SAMPLE_PATCH = `diff --git a/src/retry.ts b/src/retry.ts
             spellcheck="false"
             @change="commitEditorCommand"
           />
-          <p class="text-xs text-muted">
+          <p class="text-sm text-muted">
             Runs with your shell in the folder, with your terminal’s environment. Aliases aren’t loaded. It gets:
           </p>
-          <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+          <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
             <template v-for="variable in EDITOR_VARIABLES" :key="variable.name">
               <dt class="font-mono text-highlighted">${{ variable.name }}</dt>
               <dd class="text-muted">

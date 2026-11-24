@@ -187,7 +187,7 @@ const emptyMessage = computed(() => {
             :lines="lines"
             @copy="commands.copyPath"
           />
-          <p v-else class="truncate text-xs font-medium text-toned">
+          <p v-else class="truncate text-sm font-medium text-toned">
             {{ subject }}
           </p>
         </div>

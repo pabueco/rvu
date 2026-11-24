@@ -46,7 +46,7 @@ const alsoIgnored = computed(() =>
         placeholder="Add a bot…"
         @update:model-value="setCountedBots"
       />
-      <p v-if="alsoIgnored.length" class="text-xs text-warning">
+      <p v-if="alsoIgnored.length" class="text-sm text-warning">
         {{ alsoIgnored.join(', ') }} {{ alsoIgnored.length === 1 ? 'is' : 'are' }} also ignored, so their comments still
         don’t count.
       </p>

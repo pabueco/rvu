@@ -9,7 +9,7 @@ export interface SizeRange {
 export const UI_ZOOM: SizeRange = { min: 70, max: 150, step: 10, default: 100 }
 
 /** Thread text, code and the editors, in pixels. */
-export const CONTENT_TEXT_SIZE: SizeRange = { min: 11, max: 20, step: 1, default: 13 }
+export const CONTENT_TEXT_SIZE: SizeRange = { min: 11, max: 20, step: 1, default: 16 }
 
 /** The widest an image in a comment gets, in pixels. */
 export const IMAGE_MAX_WIDTH: SizeRange = { min: 200, max: 2000, step: 50, default: 750 }

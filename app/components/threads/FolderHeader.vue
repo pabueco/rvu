@@ -20,7 +20,7 @@ const grouped = computed(() => folderViews.value[props.folderId] === 'grouped')
 <template>
   <header class="@container grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 py-1.5 border-b border-default">
     <div class="flex items-center gap-2">
-      <h1 class="text-sm font-semibold text-highlighted">
+      <h1 class="font-semibold text-highlighted">
         {{ folder.label }}
       </h1>
       <span v-if="count && !filterable" class="text-xs text-dimmed tabular-nums">{{ count }}</span>

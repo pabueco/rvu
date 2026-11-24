@@ -43,7 +43,7 @@ const run = computed(() => runs.value.find(r => r.id === selectedRunId.value) ??
         </ActionsRunHeader>
       </div>
       <div class="flex-1 min-h-0 p-2">
-        <p v-if="starting.has(run.id)" class="px-1 text-xs text-muted">Starting…</p>
+        <p v-if="starting.has(run.id)" class="px-1 text-sm text-muted">Starting…</p>
         <ActionsRunTerminal v-else :key="run.id" :run="run" />
       </div>
     </template>

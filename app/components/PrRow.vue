@@ -153,7 +153,7 @@ watch(
                 <DetailMessageAvatar v-else :actor="reviewerActor(r)" small />
               </template>
             </span>
-            <span v-if="group.people.length > FACES" class="text-xs text-muted tabular-nums"
+            <span v-if="group.people.length > FACES" class="text-sm text-muted tabular-nums"
               >+{{ group.people.length - FACES }}</span
             >
           </span>
@@ -161,7 +161,7 @@ watch(
       </AppTooltip>
     </span>
 
-    <span class="flex items-center text-xs">
+    <span class="flex items-center text-sm">
       <USkeleton v-if="pending && !item.pr.signals" class="h-3 w-10" />
       <SidebarPrSignals v-else :item="item" checks-popover />
     </span>
@@ -173,7 +173,7 @@ watch(
       </span>
     </span>
 
-    <span class="justify-end text-xs" :class="WIDE_ONLY">
+    <span class="justify-end text-sm" :class="WIDE_ONLY">
       <USkeleton v-if="pending && !item.pr.stats" class="h-3 w-14" />
       <PrStats v-else :stats="item.pr.stats" hide-files />
     </span>
@@ -182,7 +182,7 @@ watch(
       <SidebarCountBadge v-if="item.needsYou" :count="item.needsYou" />
     </span>
 
-    <span class="text-right text-xs tabular-nums" :class="longWait ? 'text-caution' : 'text-muted'">{{
+    <span class="text-right text-sm tabular-nums" :class="longWait ? 'text-caution' : 'text-muted'">{{
       shortAgo(since, now)
     }}</span>
   </div>

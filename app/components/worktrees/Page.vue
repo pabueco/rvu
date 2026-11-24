@@ -44,7 +44,7 @@ onMounted(() => void refresh())
       Set a local checkout for a repo to see its worktrees.
     </p>
     <template v-else-if="groups.length">
-      <p v-if="lookUpError" class="mb-3 px-3 text-xs text-error">
+      <p v-if="lookUpError" class="mb-3 px-3 text-sm text-error">
         {{ lookUpError }}
       </p>
       <!-- Stays in view while scrolling. Sticking stops short of the page's padding, so it's offset by that padding. -->

@@ -26,7 +26,7 @@ const groups = computed(() => {
     <template #body>
       <div class="columns-1 sm:columns-2 gap-8 space-y-5">
         <section v-for="group in groups" :key="group.name" class="break-inside-avoid space-y-1.5">
-          <h3 class="text-xs font-semibold text-highlighted">
+          <h3 class="text-sm font-semibold text-highlighted">
             {{ group.name }}
           </h3>
           <div

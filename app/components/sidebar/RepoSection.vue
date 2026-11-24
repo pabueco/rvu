@@ -100,7 +100,7 @@ const menu = computed(() => [
     <SidebarCheckoutDialog v-model:open="checkoutOpen" :repo="section.repo" />
 
     <template v-if="!isCollapsed(repoKey, false)">
-      <p v-if="!visibleGroups.length" class="px-2 text-xs text-muted">No open PRs yet.</p>
+      <p v-if="!visibleGroups.length" class="px-2 text-sm text-muted">No open PRs yet.</p>
 
       <div v-for="group in visibleGroups" :key="group.role" class="pt-2">
         <SidebarSectionHeader

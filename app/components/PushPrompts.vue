@@ -61,7 +61,7 @@ watch(failedPromptSend, failed => {
           >
         </span>
         <!-- No width of its own, so it takes what's left and the headline keeps its space. -->
-        <span class="flex min-w-0 flex-1 basis-0 items-center gap-1.5 text-xs">
+        <span class="flex min-w-0 flex-1 basis-0 items-center gap-1.5 text-sm">
           <template v-for="(item, index) in drafts" :key="item.draft.threadKey">
             <span v-if="index" class="shrink-0 text-dimmed" aria-hidden="true">·</span>
             <button
@@ -80,7 +80,6 @@ watch(failedPromptSend, failed => {
           v-if="!prompt.looksLikeRestack"
           :model-value="autoSend"
           label="Send automatically in future"
-          size="sm"
           class="shrink-0 whitespace-nowrap"
           @update:model-value="setAutoSend($event === true)"
         />
@@ -89,7 +88,7 @@ watch(failedPromptSend, failed => {
         </AppTooltip>
         <UButton label="Send" class="shrink-0" :loading="sendingPrs[prompt.prKey]" @click="sendPrompt(prompt)" />
       </div>
-      <p v-if="prompt.looksLikeRestack" class="mt-1 pl-7 text-xs text-warning">
+      <p v-if="prompt.looksLikeRestack" class="mt-1 pl-7 text-sm text-warning">
         This looks like a restack: the diff is the same size, so your fix may not be in yet.
       </p>
     </div>

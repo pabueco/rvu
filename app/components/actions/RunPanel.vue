@@ -57,7 +57,7 @@ function startResize(event: PointerEvent) {
       @pointerdown="startResize"
     />
     <header class="flex items-center gap-2 px-3 py-1.5 border-b border-default">
-      <h2 class="flex-1 text-sm font-semibold text-highlighted">Runs on #{{ currentPr?.number }}</h2>
+      <h2 class="flex-1 font-semibold text-highlighted">Runs on #{{ currentPr?.number }}</h2>
       <UButton
         v-if="hasFinished"
         label="Clear finished"
@@ -90,7 +90,7 @@ function startResize(event: PointerEvent) {
     <template v-if="selected">
       <ActionsRunHeader :run="selected" :now="now" />
       <div class="flex-1 min-h-0 px-2 pb-2">
-        <p v-if="starting.has(selected.id)" class="px-1 text-xs text-muted">Starting…</p>
+        <p v-if="starting.has(selected.id)" class="px-1 text-sm text-muted">Starting…</p>
         <ActionsRunTerminal v-else :key="selected.id" :run="selected" />
       </div>
     </template>

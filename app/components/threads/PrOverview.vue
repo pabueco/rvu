@@ -51,7 +51,7 @@ const collapsed = (group: PrLinkGroup) => isCollapsed(collapseKeys.links(group.s
       :aria-current="selected ? 'true' : undefined"
       @click="openThread(description)"
     >
-      <span class="flex items-center gap-1.5 text-xs">
+      <span class="flex items-center gap-1.5 text-sm">
         <UIcon name="i-lucide-file-text" class="size-3.5 shrink-0 text-muted" />
         <span class="font-medium text-default">Description</span>
       </span>

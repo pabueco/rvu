@@ -20,14 +20,8 @@ const pickRuns = whenPicked(runOptions, runs => setNotificationSettings({ runs }
       label="Test notification"
       description="If nothing appears, CodeComms is probably turned off in System Settings."
     >
-      <UButton
-        label="Open System Settings"
-        size="sm"
-        variant="ghost"
-        color="neutral"
-        @click="openNotificationSettings"
-      />
-      <UButton label="Send a test" size="sm" variant="soft" color="neutral" @click="sendTest" />
+      <UButton label="Open System Settings" variant="ghost" color="neutral" @click="openNotificationSettings" />
+      <UButton label="Send a test" variant="soft" color="neutral" @click="sendTest" />
     </SettingsRow>
   </SettingsSection>
 

@@ -72,7 +72,7 @@ const stateLabel = computed(() => (props.draft.status === 'held' ? null : state.
       </template>
 
       <template v-else>
-        <span class="flex items-center gap-1.5 text-xs">
+        <span class="flex items-center gap-1.5 text-sm">
           <UIcon :name="state.icon" class="size-3.5 shrink-0" :class="state.color" :aria-label="state.label" />
           <span class="truncate font-medium text-default">
             <template v-if="stateLabel"
@@ -83,7 +83,7 @@ const stateLabel = computed(() => (props.draft.status === 'held' ? null : state.
         <span class="mt-0.5 block truncate pl-5 text-sm text-muted">{{ preview }}</span>
       </template>
     </button>
-    <p v-if="draft.error" class="text-xs text-error select-text" role="alert">
+    <p v-if="draft.error" class="text-sm text-error select-text" role="alert">
       {{ draft.error }}
     </p>
     <div class="flex gap-1">

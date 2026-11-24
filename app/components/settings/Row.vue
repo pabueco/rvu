@@ -11,7 +11,7 @@ const id = useId()
   <div class="px-3 py-2.5" :class="stacked ? 'space-y-2' : 'flex min-h-12 items-center gap-4'">
     <div v-if="label || description || $slots.description" class="min-w-0 flex-1">
       <label v-if="label" :for="id" class="block text-sm text-highlighted">{{ label }}</label>
-      <p v-if="description || $slots.description" class="text-xs text-muted">
+      <p v-if="description || $slots.description" class="text-sm text-muted">
         <slot name="description">
           {{ description }}
         </slot>

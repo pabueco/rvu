@@ -25,7 +25,7 @@ gh auth login</pre>
         <template v-else>
           <p class="text-sm"><code>gh</code> is installed but not logged in. Run:</p>
           <pre class="text-sm font-mono">gh auth login</pre>
-          <p v-if="status.message" class="text-xs text-muted whitespace-pre-wrap">
+          <p v-if="status.message" class="text-sm text-muted whitespace-pre-wrap">
             {{ status.message }}
           </p>
         </template>

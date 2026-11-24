@@ -25,7 +25,7 @@ function showShortcuts() {
     <template #body>
       <div class="space-y-5 text-sm text-default">
         <section class="space-y-1.5">
-          <h3 class="text-xs font-semibold text-highlighted">Setup</h3>
+          <h3 class="text-sm font-semibold text-highlighted">Setup</h3>
           <ul class="list-disc space-y-1.5 pl-4">
             <li>
               <strong class="font-medium">GitHub:</strong> the app signs in through
@@ -54,7 +54,7 @@ function showShortcuts() {
         </section>
 
         <section class="space-y-1.5">
-          <h3 class="text-xs font-semibold text-highlighted">What the states mean</h3>
+          <h3 class="text-sm font-semibold text-highlighted">What the states mean</h3>
           <dl class="space-y-2">
             <div v-for="state in STATE_ORDER" :key="state" class="flex items-start gap-2">
               <dt class="w-24 shrink-0">

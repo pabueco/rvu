@@ -75,7 +75,7 @@ watch(
         @click="$emit('select')"
       >
         <slot />
-        <span class="flex items-center gap-1.5 text-xs">
+        <span class="flex items-center gap-1.5 text-sm">
           <ActionsRunStatusIcon :status="card.status" />
           <UnreadDot v-if="card.unread" />
           <span class="truncate" :class="card.unread ? 'font-semibold text-highlighted' : 'font-medium text-default'">{{

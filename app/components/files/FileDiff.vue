@@ -98,7 +98,7 @@ async function toggleSeen() {
               changedFiles: 1,
             }"
             hide-files
-            class="shrink-0 text-xs"
+            class="shrink-0 text-sm"
           />
         </div>
         <AppTooltip v-if="seen" :text="seen === 'seen' ? 'Mark not seen' : 'Mark seen, and go to the next file'">

@@ -102,13 +102,12 @@ async function toggleSeen(file: FileChange) {
         </template>
       </UTabs>
       <!-- One line, the most relevant: why Local can't be shown, what's compared, or how Local stands. -->
-      <p class="flex min-h-4 items-center gap-1.5 text-xs text-muted">
+      <p class="flex min-h-5 items-center gap-1.5 text-sm text-muted">
         <template v-if="localProblem">
           <span class="truncate" :title="localProblem">{{ localProblem }}</span>
           <UButton
             v-if="local?.status === 'unavailable' && local.reason === 'no_checkout'"
             label="Set local checkout…"
-            size="xs"
             variant="link"
             color="neutral"
             class="shrink-0 p-0"
@@ -116,14 +115,14 @@ async function toggleSeen(file: FileChange) {
           />
         </template>
         <template v-else-if="files.source.value === 'difference' && files.localVersion.value && currentPr">
-          <UIcon name="i-lucide-git-compare" class="size-3 shrink-0" />
+          <UIcon name="i-lucide-git-compare" class="size-3.5 shrink-0" />
           <span class="truncate">
             Local <span class="font-mono">{{ short(files.localVersion.value.tip) }}</span> compared with remote
             <span class="font-mono">{{ short(currentPr.headOid) }}</span>
           </span>
         </template>
         <template v-else-if="syncLine">
-          <UIcon :name="files.localDiffers.value ? 'i-lucide-laptop' : 'i-lucide-check'" class="size-3 shrink-0" />
+          <UIcon :name="files.localDiffers.value ? 'i-lucide-laptop' : 'i-lucide-check'" class="size-3.5 shrink-0" />
           <span class="truncate" :title="syncLine">{{ syncLine }}</span>
         </template>
       </p>

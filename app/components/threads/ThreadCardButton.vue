@@ -40,7 +40,7 @@ defineProps<{
       </template>
     </ThreadsPrTitleRow>
 
-    <span class="flex items-center gap-1.5 text-xs" :class="{ 'mt-1 pl-5': withTitle }">
+    <span class="flex items-center gap-1.5" :class="withTitle ? 'mt-1 pl-5 text-xs' : 'text-sm'">
       <span v-if="withTitle" class="truncate text-toned">
         {{ card.text
         }}<template v-if="card.preview"

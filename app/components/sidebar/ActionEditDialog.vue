@@ -172,7 +172,7 @@ async function save() {
         </UFormField>
 
         <div class="flex items-center justify-between gap-3">
-          <p class="text-xs text-muted" role="status">
+          <p class="text-sm text-muted" role="status">
             {{ problem ?? '' }}
           </p>
           <UButton type="submit" :label="editing ? 'Save' : 'Add'" :loading="saving" :disabled="problem !== null" />

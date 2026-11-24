@@ -109,7 +109,7 @@ watch(
       </span>
     </AppTooltip>
 
-    <span class="justify-end text-xs" :class="WIDE_ONLY">
+    <span class="justify-end text-sm" :class="WIDE_ONLY">
       <PrStats :stats="stack.stats" hide-files />
     </span>
 
@@ -117,6 +117,6 @@ watch(
       <SidebarCountBadge v-if="stack.needsYou" :count="stack.needsYou" />
     </span>
 
-    <span class="text-right text-xs tabular-nums" :class="longWait ? 'text-caution' : 'text-muted'">{{ ago }}</span>
+    <span class="text-right text-sm tabular-nums" :class="longWait ? 'text-caution' : 'text-muted'">{{ ago }}</span>
   </div>
 </template>

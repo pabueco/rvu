@@ -47,7 +47,7 @@ const error = computed(() => (props.run.end?.status === 'failed' ? props.run.end
       </AppTooltip>
     </div>
     <slot />
-    <p v-if="error" class="text-xs text-error select-text">
+    <p v-if="error" class="text-sm text-error select-text">
       {{ error }}
     </p>
   </div>

@@ -15,12 +15,5 @@ const verdict = computed(
 </script>
 
 <template>
-  <UBadge
-    size="sm"
-    variant="soft"
-    :color="verdict.color"
-    :icon="verdict.icon"
-    :label="verdict.label"
-    class="shrink-0"
-  />
+  <UBadge variant="soft" :color="verdict.color" :icon="verdict.icon" :label="verdict.label" class="shrink-0" />
 </template>

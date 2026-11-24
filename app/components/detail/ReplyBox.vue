@@ -277,7 +277,6 @@ watch(quoteRequest, request => {
           >
             <UButton
               :icon="side ? 'i-lucide-panel-bottom' : 'i-lucide-panel-right'"
-              size="xs"
               variant="ghost"
               color="neutral"
               :aria-label="side ? 'Move reply below the thread' : 'Move reply to the right'"
@@ -286,38 +285,31 @@ watch(quoteRequest, request => {
           </AppTooltip>
         </template>
       </EditorReplyEditor>
-      <p v-if="replyHint" class="text-xs text-muted">
+      <p v-if="replyHint" class="text-sm text-muted">
         {{ replyHint }}
       </p>
-      <p v-if="uploading" class="text-xs text-muted" role="status">
+      <p v-if="uploading" class="text-sm text-muted" role="status">
         {{ UPLOAD_PENDING_MESSAGE }}
       </p>
-      <p v-if="isQueued" class="flex items-center gap-1.5 text-xs text-primary" role="status">
+      <p v-if="isQueued" class="flex items-center gap-1.5 text-sm text-primary" role="status">
         <UIcon name="i-lucide-clock" class="size-3.5" />
         Sends after the next push to #{{ view.pr.number }}.
         <button type="button" class="underline hover:text-default" @click="unqueueThreadDraft(view)">Don’t wait</button>
       </p>
     </template>
 
-    <p v-if="error" class="text-xs text-error select-text" role="alert">
+    <p v-if="error" class="text-sm text-error select-text" role="alert">
       {{ error }}
     </p>
 
     <div class="flex flex-wrap items-center gap-2">
       <template v-if="canReply">
         <AppTooltip shortcut="send" :text="primary.tooltip">
-          <UButton
-            :label="primary.label"
-            size="sm"
-            :loading="busy === primary.id"
-            :disabled="!canSend"
-            @click="primary.run()"
-          />
+          <UButton :label="primary.label" :loading="busy === primary.id" :disabled="!canSend" @click="primary.run()" />
         </AppTooltip>
         <AppTooltip v-if="secondary" shortcut="sendAlternative" :text="secondary.tooltip">
           <UButton
             :label="secondary.label"
-            size="sm"
             variant="soft"
             :loading="busy === secondary.id"
             :disabled="!canSend"
@@ -328,23 +320,14 @@ watch(quoteRequest, request => {
           v-if="resolvable"
           :model-value="draft?.resolveOnSend ?? false"
           label="Resolve when sent"
-          size="sm"
           @update:model-value="setResolveOnSend(view, $event === true)"
         />
       </template>
       <span class="flex-1" />
-      <UButton
-        v-if="draft && canReply"
-        label="Discard"
-        size="sm"
-        variant="ghost"
-        color="neutral"
-        @click="discard(key)"
-      />
+      <UButton v-if="draft && canReply" label="Discard" variant="ghost" color="neutral" @click="discard(key)" />
       <AppTooltip v-if="canToggle" shortcut="resolve">
         <UButton
           :label="view.thread.isResolved ? 'Unresolve' : 'Resolve'"
-          size="sm"
           variant="outline"
           color="neutral"
           :loading="busy === 'resolve'"
@@ -354,7 +337,6 @@ watch(quoteRequest, request => {
       <AppTooltip v-if="!view.thread.isResolved" shortcut="markDone">
         <UButton
           :label="view.overridden ? 'Undo done' : 'Mark done'"
-          size="sm"
           variant="ghost"
           color="neutral"
           :loading="busy === 'done'"

@@ -45,7 +45,7 @@ const previewKeys = findShortcut('toggleSplitPreview').keys
           <span class="mt-2 block text-sm text-highlighted">{{ item.label }}</span>
         </template>
       </URadioGroup>
-      <p class="flex items-center gap-1.5 text-xs text-muted">
+      <p class="flex items-center gap-1.5 text-sm text-muted">
         Switch any time with <ShortcutKeys :keys="placementKeys" size="sm" />
       </p>
     </SettingsRow>

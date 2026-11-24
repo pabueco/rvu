@@ -68,7 +68,7 @@ const worktreeCount = computed(() => Object.values(worktrees.value).flat().lengt
 
     <div class="flex-1 min-h-0 overflow-y-auto px-2 pb-2">
       <div v-if="!repos.length" class="px-1 pt-3 space-y-2">
-        <p class="text-xs text-muted">No repos yet. Add one from the File menu, or here.</p>
+        <p class="text-sm text-muted">No repos yet. Add one from the File menu, or here.</p>
         <UButton label="Add repo…" variant="soft" @click="addRepoOpen = true" />
       </div>
       <SidebarRepoSection v-for="section in sidebar" :key="section.repo" :section="section" />

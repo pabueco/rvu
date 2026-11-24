@@ -46,7 +46,7 @@ const prsOf = (node: GroupNode<T>): PrGroup<T>[] => (node.kind === 'pr' ? [node]
               @toggle="toggle(groupCollapseKey(group), false)"
             >
               <span
-                class="min-w-0 flex items-baseline gap-1.5 text-xs"
+                class="min-w-0 flex items-baseline gap-1.5 text-sm"
                 :title="headerOf(group.key)?.fullTitle ?? group.key"
               >
                 <template v-if="headerOf(group.key)">

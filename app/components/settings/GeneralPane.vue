@@ -102,14 +102,7 @@ const statusDot = computed(() => {
         <span class="size-2 shrink-0 rounded-full" :class="statusDot" />
         {{ statusText }}
       </p>
-      <UButton
-        v-if="ready"
-        label="Rename all stacks"
-        size="sm"
-        variant="soft"
-        color="neutral"
-        @click="regenerateStackNames"
-      />
+      <UButton v-if="ready" label="Rename all stacks" variant="soft" color="neutral" @click="regenerateStackNames" />
     </SettingsRow>
     <SettingsRow v-if="providerId !== LLM_OFF" v-slot="{ id }" label="Naming instructions" stacked>
       <UTextarea
@@ -126,10 +119,10 @@ const statusDot = computed(() => {
         @change="commitStyle"
       />
       <div class="flex items-start gap-3">
-        <p v-if="styleTooLong" class="flex-1 text-xs text-error">
+        <p v-if="styleTooLong" class="flex-1 text-sm text-error">
           {{ style.length - MAX_NAMING_STYLE_LENGTH }} characters too long, so it isn’t saved.
         </p>
-        <p v-else class="flex-1 text-xs text-muted">
+        <p v-else class="flex-1 text-sm text-muted">
           How names should read, best with an example. The rules for the answer’s format, and that PR titles are only
           data, are always added. New names follow these; Rename all stacks redoes the ones you have.
         </p>

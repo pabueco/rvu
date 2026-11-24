@@ -16,7 +16,7 @@ async function remove(id: string) {
 
 <template>
   <div class="flex items-center justify-between gap-3">
-    <p class="text-xs text-muted">
+    <p class="text-sm text-muted">
       Each one runs in the repo’s checkout with your terminal’s environment, and gets the PR’s number, branch and more
       as
       <code class="font-mono">CODECOMMS_*</code> variables.
@@ -24,7 +24,6 @@ async function remove(id: string) {
     <UButton
       label="Add action…"
       icon="i-lucide-plus"
-      size="sm"
       variant="soft"
       color="neutral"
       class="shrink-0"
@@ -42,12 +41,7 @@ async function remove(id: string) {
         <span class="font-medium text-highlighted">{{ action.name }}</span>
         <span class="text-muted"> · {{ scopeLabel(action) }}</span>
       </span>
-      <UBadge
-        size="sm"
-        variant="subtle"
-        color="neutral"
-        :label="action.mode === 'interactive' ? 'Interactive' : 'Background'"
-      />
+      <UBadge variant="subtle" color="neutral" :label="action.mode === 'interactive' ? 'Interactive' : 'Background'" />
       <UButton
         icon="i-lucide-pencil"
         variant="ghost"

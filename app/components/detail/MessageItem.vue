@@ -161,7 +161,7 @@ async function saveEdit() {
           <span v-if="event.kind === 'description'" class="min-w-0 truncate text-muted">opened this PR</span>
           <ReviewBadge v-if="event.reviewState" :state="event.reviewState" />
           <AppTooltip v-if="event.pending" text="In your review. Nobody sees it until you submit the review.">
-            <UBadge label="Pending" size="sm" variant="soft" color="primary" />
+            <UBadge label="Pending" variant="soft" color="primary" />
           </AppTooltip>
           <span class="min-w-0 truncate text-xs text-muted">
             <time :datetime="event.at" :title="absolute">{{ shortAgo(event.at, now) }}</time>
@@ -189,26 +189,13 @@ async function saveEdit() {
             placeholder="Write something… Use @ to mention someone."
             @submit="saveEdit"
           />
-          <p v-if="uploading" class="text-xs text-muted" role="status">
+          <p v-if="uploading" class="text-sm text-muted" role="status">
             {{ UPLOAD_PENDING_MESSAGE }}
           </p>
           <div class="flex justify-end gap-2">
-            <UButton
-              label="Cancel"
-              size="sm"
-              variant="ghost"
-              color="neutral"
-              :disabled="saving"
-              @click="editing = false"
-            />
+            <UButton label="Cancel" variant="ghost" color="neutral" :disabled="saving" @click="editing = false" />
             <AppTooltip shortcut="send" text="Save">
-              <UButton
-                label="Save"
-                size="sm"
-                :loading="saving"
-                :disabled="!editText.trim() || uploading"
-                @click="saveEdit"
-              />
+              <UButton label="Save" :loading="saving" :disabled="!editText.trim() || uploading" @click="saveEdit" />
             </AppTooltip>
           </div>
         </div>

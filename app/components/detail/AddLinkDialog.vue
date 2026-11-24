@@ -145,7 +145,7 @@ async function save() {
         </UFormField>
 
         <div class="flex items-center justify-between gap-3">
-          <p class="text-xs text-muted" role="status">
+          <p class="text-sm text-muted" role="status">
             {{
               rule
                 ? `Would show on ${reach} open ${reach === 1 ? 'PR' : 'PRs'}.`

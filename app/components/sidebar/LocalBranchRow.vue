@@ -38,12 +38,12 @@ const tooltip = computed(() => {
     <UIcon name="i-lucide-git-branch" class="size-3.5 shrink-0 text-muted" :class="compact ? '' : 'mt-px'" />
 
     <template v-if="compact">
-      <span class="truncate flex-1 font-mono text-xs">{{ branch.name }}</span>
+      <span class="truncate flex-1 font-mono text-sm">{{ branch.name }}</span>
       <span v-if="updated" class="shrink-0 text-xs text-muted tabular-nums">{{ updated }}</span>
     </template>
 
     <span v-else class="flex-1 min-w-0 space-y-0.5">
-      <span class="block truncate font-mono text-xs">{{ branch.name }}</span>
+      <span class="block truncate font-mono text-sm">{{ branch.name }}</span>
       <span v-if="created || branch.stats" class="flex items-center gap-2 whitespace-nowrap text-xs text-muted">
         <span v-if="created" class="min-w-0 truncate tabular-nums">created {{ created }} · updated {{ updated }}</span>
         <PrStats :stats="branch.stats" class="ms-auto shrink-0" />

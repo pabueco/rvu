@@ -16,7 +16,7 @@ defineProps<{
   <UContextMenu :items="menu">
     <button
       type="button"
-      class="group/link w-full flex items-center gap-1.5 rounded-md border border-transparent px-2.5 py-1.5 text-left text-xs transition-colors hover:bg-elevated/50"
+      class="group/link w-full flex items-center gap-1.5 rounded-md border border-transparent px-2.5 py-1.5 text-left text-sm transition-colors hover:bg-elevated/50"
       :title="link.url"
       @click="openExternal(link.url)"
     >

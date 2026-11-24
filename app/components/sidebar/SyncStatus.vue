@@ -51,7 +51,7 @@ const limitRows = computed(() => rateLimitRows(rateBudgets.value, now.value))
       aria-live="polite"
     />
     <template #content>
-      <div class="w-72 divide-y divide-default text-xs">
+      <div class="w-80 divide-y divide-default text-sm">
         <div class="flex items-start gap-2 p-3">
           <div class="min-w-0 flex-1 space-y-0.5">
             <p class="font-medium text-highlighted">

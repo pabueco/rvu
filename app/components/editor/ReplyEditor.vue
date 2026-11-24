@@ -247,7 +247,6 @@ defineExpose({
           <UButton
             icon="i-lucide-pencil"
             aria-label="Write"
-            size="xs"
             role="tab"
             :aria-selected="mode === 'write'"
             :variant="mode === 'write' ? 'soft' : 'ghost'"
@@ -259,7 +258,6 @@ defineExpose({
           <UButton
             icon="i-lucide-columns-2"
             aria-label="Split"
-            size="xs"
             role="tab"
             :aria-selected="mode === 'split'"
             :variant="mode === 'split' ? 'soft' : 'ghost'"
@@ -271,7 +269,6 @@ defineExpose({
           <UButton
             icon="i-lucide-eye"
             aria-label="Preview"
-            size="xs"
             role="tab"
             :aria-selected="mode === 'preview'"
             :variant="mode === 'preview' ? 'soft' : 'ghost'"
@@ -329,11 +326,11 @@ defineExpose({
           @load.capture="followWriter"
         >
           <!-- Split keeps the last render up, so the text doesn't flicker on each pause. -->
-          <p v-if="previewLoading && (mode === 'preview' || !preview?.html)" class="text-xs text-muted">Rendering…</p>
-          <p v-else-if="previewError" class="text-xs text-error" role="alert">
+          <p v-if="previewLoading && (mode === 'preview' || !preview?.html)" class="text-sm text-muted">Rendering…</p>
+          <p v-else-if="previewError" class="text-sm text-error" role="alert">
             {{ previewError }}
           </p>
-          <p v-else-if="!preview?.html" class="text-xs text-muted">Nothing to preview.</p>
+          <p v-else-if="!preview?.html" class="text-sm text-muted">Nothing to preview.</p>
           <MarkdownBody v-else :html="preview.html" />
         </div>
       </div>
@@ -343,7 +340,7 @@ defineExpose({
       <template #body>
         <div class="space-y-3 text-sm">
           <p>Your text gets copied, and this thread opens on GitHub. Paste the text there and add your file.</p>
-          <p v-if="handoffError" class="text-xs text-error" role="alert">
+          <p v-if="handoffError" class="text-sm text-error" role="alert">
             {{ handoffError }}
           </p>
           <div class="flex justify-end gap-2">
