@@ -150,6 +150,7 @@ const actionsMenu = computed(() => {
           <UButton
             icon="i-lucide-external-link"
             color="neutral"
+            variant="soft"
             :label="commands.hostName.value"
             @click="commands.openPr"
           />
