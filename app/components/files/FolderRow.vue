@@ -13,7 +13,7 @@ defineEmits<{ toggle: [] }>()
 <template>
   <button
     type="button"
-    class="w-full flex items-center gap-1.5 rounded-md py-1 pr-2 text-left text-xs text-muted transition-colors hover:bg-elevated/50"
+    class="w-full flex items-center gap-1.5 rounded-md py-1.5 pr-2 text-left text-sm text-muted transition-colors hover:bg-elevated/50"
     :style="{ paddingInlineStart: `${indent}px` }"
     :aria-expanded="!collapsed"
     :title="name"
@@ -21,11 +21,11 @@ defineEmits<{ toggle: [] }>()
   >
     <UIcon
       name="i-lucide-chevron-right"
-      class="size-3 shrink-0 text-dimmed transition-transform"
+      class="size-4 shrink-0 text-dimmed transition-transform"
       :class="{ 'rotate-90': !collapsed }"
     />
-    <UIcon name="i-lucide-folder" class="size-3 shrink-0" />
-    <span class="flex-1 truncate font-mono text-xs">{{ name }}</span>
+    <UIcon name="i-lucide-folder" class="size-4 shrink-0" />
+    <span class="flex-1 truncate font-mono">{{ name }}</span>
     <span class="shrink-0 tabular-nums text-dimmed">{{ count }}</span>
   </button>
 </template>

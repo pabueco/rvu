@@ -271,7 +271,7 @@ const actionsMenu = computed(() => {
         </AppTooltip>
       </template>
       <template #trailing="{ item }">
-        <span v-if="item.count" class="font-normal text-dimmed tabular-nums">{{ item.count }}</span>
+        <span v-if="item.count" class="font-normal text-dimmed font-mono">{{ item.count }}</span>
       </template>
     </UTabs>
   </header>

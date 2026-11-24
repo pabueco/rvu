@@ -14,7 +14,7 @@ const files = computed(() => {
 </script>
 
 <template>
-  <span v-if="stats" class="flex items-center gap-1.5 tabular-nums">
+  <span v-if="stats" class="flex items-center gap-1.5 tabular-nums font-mono">
     <span v-if="!hideFiles">{{ files }}</span>
     <span class="text-success">+{{ stats.additions }}</span>
     <span class="text-error">−{{ stats.deletions }}</span>

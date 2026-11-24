@@ -38,11 +38,6 @@ const menu = computed(() => (worktree.value ? menuFor(worktree.value.path, 'open
       </DetailWorktreePopover>
       <UDropdownMenu :items="menu" :content="{ align: 'end' }" :ui="{ content: 'max-w-80' }">
         <UButton icon="i-lucide-chevron-down" variant="soft" color="neutral" aria-label="Worktree options" />
-        <template #content-top>
-          <p class="px-2.5 py-2 border-b border-default font-mono text-xs text-muted break-words select-text">
-            {{ worktree.path }}
-          </p>
-        </template>
         <template #item-trailing="{ item }">
           <ShortcutKeys v-if="item.shortcut" :keys="shortcutKeys(item.shortcut)" class="ms-4" />
         </template>

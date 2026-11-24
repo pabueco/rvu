@@ -15,7 +15,7 @@ const ICONS: Record<FileStatus, { name: string; class: string; label: string }> 
 <template>
   <UIcon
     :name="ICONS[status].name"
-    class="size-3.5 shrink-0"
+    class="size-4 shrink-0"
     :class="ICONS[status].class"
     :aria-label="ICONS[status].label"
   />

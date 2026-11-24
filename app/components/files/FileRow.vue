@@ -23,19 +23,19 @@ const title = computed(() =>
 <template>
   <!-- Two buttons side by side, since a button can't hold the seen toggle. -->
   <div
-    class="relative flex items-center gap-1.5 rounded-md pr-2 transition-colors"
+    class="relative flex items-center gap-3 rounded-md pr-2 transition-colors"
     :class="selected ? 'list-item-selected' : 'hover:bg-elevated/50'"
     :style="{ paddingInlineStart: `${indent}px` }"
   >
     <button
       type="button"
-      class="flex-1 min-w-0 flex items-center gap-1.5 py-1.5 text-left"
+      class="flex-1 min-w-0 flex items-center gap-2 py-1.5 text-left"
       :aria-current="selected ? 'true' : undefined"
       :title="title"
       @click="$emit('select')"
     >
       <FilesFileIcon :status="file.status" :class="{ 'opacity-60': seen === 'seen' }" />
-      <span class="flex-1 truncate text-sm" :class="seen === 'seen' ? 'text-muted' : 'font-medium text-default'">
+      <span class="flex-1 truncate" :class="seen === 'seen' ? 'text-muted' : 'font-medium text-default'">
         {{ nameOf(file.path) }}
       </span>
       <UIcon
@@ -53,7 +53,7 @@ const title = computed(() =>
       <PrStats
         :stats="{ additions: file.additions, deletions: file.deletions, changedFiles: 1 }"
         hide-files
-        class="shrink-0 text-xs"
+        class="shrink-0 text-sm"
         :class="{ 'opacity-60': seen === 'seen' }"
       />
     </button>

@@ -43,7 +43,6 @@ async function compare() {
     <template #content>
       <div class="w-sm max-w-full text-sm">
         <div class="space-y-0.5 px-3 py-2">
-          <p class="font-mono font-medium text-highlighted">{{ folderName(worktree.path) }}</p>
           <p class="font-mono text-xs text-muted break-all select-text">{{ worktree.path }}</p>
           <p v-if="place" class="text-xs text-muted">{{ place }}</p>
         </div>
