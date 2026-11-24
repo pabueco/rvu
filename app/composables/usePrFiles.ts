@@ -15,7 +15,7 @@ import {
   type FileSource,
   type SyncStatus,
 } from '@core/domain/prFiles'
-import type { ContentCheck } from '@core/views/localSync'
+import { contentFor, type ContentCheck } from '@core/views/localSync'
 import type { PullRequest } from '@core/domain/types'
 import { collapseKeys } from '@core/views/collapseKeys'
 import { filesOf, fileTree, seenProgress, treeRows } from '@core/views/fileTree'
@@ -63,8 +63,8 @@ const pickedPaths = shallowRef<Record<string, string>>({})
 const recent = new Map<string, PrFiles>()
 /** Only the newest load may write, so a slow one for a PR left behind can't. */
 let loadCount = 0
-/** Whether the newest load is still running. */
-const loading = shallowRef(false)
+/** The PR and head the newest load is for, while it runs. */
+const loadingKey = shallowRef<string | null>(null)
 let lastIndex = 0
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -235,12 +235,12 @@ async function handOverPushedMarks(pr: PullRequest, load: number) {
 
 async function load(pr: PullRequest) {
   const current = ++loadCount
-  loading.value = true
+  loadingKey.value = recentKey(pr.key, pr.headOid)
   try {
     await loadAll(pr, current)
   } finally {
-    // A load another one replaced leaves the flag to that one.
-    if (current === loadCount) loading.value = false
+    // A load another one replaced leaves the key to that one.
+    if (current === loadCount) loadingKey.value = null
   }
 }
 
@@ -287,13 +287,13 @@ const content = computed<ContentCheck | null>(() => {
   return files ? { kind: 'differs', files } : { kind: 'same' }
 })
 
-/**
- * The content check for the local tip `head`, as a worktree has it. One made for
- * another tip says nothing about this one, as after a commit made since.
- */
+/** The content check for the local tip `head` of the PR on screen, as its worktree has it. */
 function contentAt(head: string): ContentCheck | null {
-  if (localVersion.value?.tip === head && content.value) return content.value
-  return loading.value ? { kind: 'checking' } : null
+  const pr = useWorkspace().currentPr.value
+  if (!pr) return null
+  const tip = localVersion.value?.tip
+  const known = tip && content.value ? { tip, content: content.value } : null
+  return contentFor(head, known, loadingKey.value, recentKey(pr.key, pr.headOid))
 }
 
 /** Checks the content for `head`, also while the Files tab is closed, unless it's known. */

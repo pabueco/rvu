@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { changesNote, commitsMark, syncSummary } from './localSync'
+import { changesNote, commitsMark, contentFor, syncSummary } from './localSync'
 
 describe('commitsMark', () => {
   it('marks the commits only one side has', () => {
@@ -48,5 +48,23 @@ describe('syncSummary', () => {
 
   it('needs no qualifier on the remote commit', () => {
     expect(syncSummary({ kind: 'in_sync' }, { kind: 'same' })).toBe('Local is on the remote commit')
+  })
+})
+
+describe('contentFor', () => {
+  const same = { kind: 'same' } as const
+
+  it('takes a check made at the same tip', () => {
+    expect(contentFor('tip', { tip: 'tip', content: same }, null, 'pr')).toEqual(same)
+  })
+
+  it('knows nothing from a check made at another tip', () => {
+    expect(contentFor('new', { tip: 'old', content: same }, null, 'pr')).toBeNull()
+    expect(contentFor('new', { tip: 'old', content: same }, 'pr', 'pr')).toEqual({ kind: 'checking' })
+  })
+
+  it('is checking only while a check runs for this PR', () => {
+    expect(contentFor('tip', null, 'pr', 'pr')).toEqual({ kind: 'checking' })
+    expect(contentFor('tip', null, 'other', 'pr')).toBeNull()
   })
 })

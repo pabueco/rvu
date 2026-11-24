@@ -32,6 +32,21 @@ function contentNote(content: ContentCheck): string {
 }
 
 /**
+ * The content check for the local tip `head`. One made at another tip says nothing
+ * about this one, as after a commit made since. `running` is the PR a check runs for,
+ * which only says `checking` for that PR.
+ */
+export function contentFor(
+  head: string,
+  known: { tip: string; content: ContentCheck } | null,
+  running: string | null,
+  pr: string,
+): ContentCheck | null {
+  if (known?.tip === head) return known.content
+  return running === pr ? { kind: 'checking' } : null
+}
+
+/**
  * How local stands against remote in one line: by commits, then by changes when those
  * are known. Diverged commits with the same changes are a restack, not new work.
  */
