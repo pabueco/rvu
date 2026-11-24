@@ -22,5 +22,5 @@ const ICONS: Record<ActivityKind, { name: string; color: string }> = {
 
 <template>
   <!-- The text next to it says the same, so this is decoration to a screen reader. -->
-  <UIcon :name="ICONS[kind].name" class="size-3.5 shrink-0" :class="ICONS[kind].color" aria-hidden="true" />
+  <UIcon :name="ICONS[kind].name" class="size-4 shrink-0" :class="ICONS[kind].color" aria-hidden="true" />
 </template>

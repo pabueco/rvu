@@ -46,16 +46,16 @@ const collapsed = (group: PrLinkGroup) => isCollapsed(collapseKeys.links(group.s
       v-if="description"
       ref="button"
       type="button"
-      class="w-full rounded-md border border-transparent px-2.5 py-2 text-left transition-colors"
+      class="w-full rounded-md border border-transparent px-2.5 py-1.5 text-left transition-colors"
       :class="selected ? 'list-item-selected' : 'hover:bg-elevated/50'"
       :aria-current="selected ? 'true' : undefined"
       @click="openThread(description)"
     >
-      <span class="flex items-center gap-1.5 text-sm">
-        <UIcon name="i-lucide-file-text" class="size-3.5 shrink-0 text-muted" />
+      <span class="flex items-center gap-1.5">
+        <UIcon name="i-lucide-file-text" class="size-4 shrink-0 text-muted" />
         <span class="font-medium text-default">Description</span>
       </span>
-      <span v-if="preview" class="mt-0.5 block truncate pl-5 text-sm text-muted">{{ preview }}</span>
+      <span v-if="preview" class="mt-0.5 block truncate pl-5.5 text-sm text-muted">{{ preview }}</span>
     </button>
 
     <template v-for="group in currentPrLinks" :key="group.sourceId">

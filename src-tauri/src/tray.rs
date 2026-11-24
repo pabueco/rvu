@@ -20,8 +20,8 @@ use tauri_nspanel::{
 
 const TRAY_ID: &str = "menu-bar";
 const PANEL_LABEL: &str = "menu-bar-panel";
-const PANEL_WIDTH: f64 = 380.0;
-const PANEL_HEIGHT: f64 = 560.0;
+const PANEL_WIDTH: f64 = 500.0;
+const PANEL_HEIGHT: f64 = 640.0;
 const PANEL_CORNER_RADIUS: f64 = 10.0;
 const PANEL_GAP: f64 = 4.0;
 const SCREEN_MARGIN: f64 = 8.0;

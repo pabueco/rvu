@@ -15,7 +15,6 @@ export interface ThreadCardModel {
   title: string
   /** The format took a type off the front, so the rest starts mid-sentence. */
   capitalize: boolean
-  number: number
   kind: ActivityKind
   text: string
   compactText: string
@@ -47,7 +46,6 @@ export function threadCard(
     prKey: view.pr.key,
     title: parsed.description,
     capitalize: parsed.type !== null,
-    number: view.pr.number,
     kind: activity.kind,
     text: activity.text,
     compactText: activity.compactText,

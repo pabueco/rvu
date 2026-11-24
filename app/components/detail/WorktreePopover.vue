@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { SyncStatus } from '@core/domain/prFiles'
 import type { LocalWorktree } from '@core/domain/worktrees'
-import { folderName } from '@core/domain/worktrees'
 import { changesNote, commitsMark, syncSummary } from '@core/views/localSync'
 import { shortcutKeys } from '~/shortcuts'
 

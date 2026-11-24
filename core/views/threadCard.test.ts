@@ -37,7 +37,6 @@ describe('threadCard', () => {
       prKey: 'o/r#7',
       title: 'Add retry',
       capitalize: false,
-      number: 7,
       kind: 'comment',
       preview: 'please look',
       at: '2026-01-01T00:00:00Z',

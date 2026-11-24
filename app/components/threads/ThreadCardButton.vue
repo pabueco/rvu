@@ -21,26 +21,27 @@ defineProps<{
 </script>
 
 <template>
+  <!--
+    Block, not a button's inline-block: WebKit puts an inline-block's baseline on the last
+    line of the clamped preview, hidden lines included, which left a gap under each card.
+  -->
   <button
     type="button"
-    class="relative w-full rounded-md border border-transparent px-2.5 py-2 text-left transition-colors"
+    class="relative block w-full rounded-md border border-transparent px-2.5 py-1.5 text-left transition-colors"
     :class="[selected ? 'list-item-selected' : 'hover:bg-elevated/50', dimmed ? 'opacity-60' : '']"
     :aria-current="selected ? 'true' : undefined"
     :title="card.reason"
   >
-    <ThreadsPrTitleRow
-      v-if="withTitle"
-      :title="card.title"
-      :capitalize="card.capitalize"
-      :number="card.number"
-      :unread="card.unread"
-    >
+    <ThreadsPrTitleRow v-if="withTitle" :title="card.title" :capitalize="card.capitalize" :unread="card.unread">
       <template #icon>
         <ThreadsActivityIcon :kind="card.kind" />
       </template>
+      <!-- Beside the title, as a mail's date, so the line below keeps its room for what was said. -->
+      <span class="flex-1" />
+      <span v-if="card.at" class="shrink-0 text-sm text-muted tabular-nums">{{ shortAgo(card.at, now) }}</span>
     </ThreadsPrTitleRow>
 
-    <span class="flex items-center gap-1.5" :class="withTitle ? 'mt-1 pl-5 text-xs' : 'text-sm'">
+    <span class="flex items-center gap-1.5" :class="withTitle ? 'mt-1 pl-5.5 text-sm' : 'text-base'">
       <span v-if="withTitle" class="truncate text-toned">
         {{ card.text
         }}<template v-if="card.preview"
@@ -56,12 +57,12 @@ defineProps<{
         <StateBadge v-if="showState && card.state !== 'quiet'" :state="card.state" class="shrink-0" />
       </template>
       <template v-if="card.reviewStats && !hideReviewSize">
-        <span class="shrink-0 text-dimmed" aria-hidden="true">·</span>
-        <PrStats :stats="card.reviewStats" class="shrink-0 text-muted" />
+        <span class="shrink-0 text-sm text-dimmed" aria-hidden="true">·</span>
+        <PrStats :stats="card.reviewStats" class="shrink-0 text-sm text-muted" />
       </template>
       <template v-if="card.inlineComments">
-        <span class="shrink-0 text-dimmed" aria-hidden="true">·</span>
-        <span class="shrink-0 text-muted">{{ inlineCommentsLabel(card.inlineComments) }}</span>
+        <span class="shrink-0 text-sm text-dimmed" aria-hidden="true">·</span>
+        <span class="shrink-0 text-sm text-muted">{{ inlineCommentsLabel(card.inlineComments) }}</span>
       </template>
       <span class="flex-1" />
       <UIcon
@@ -73,7 +74,7 @@ defineProps<{
               ? 'i-lucide-triangle-alert'
               : 'i-lucide-pencil'
         "
-        class="size-3 shrink-0"
+        class="size-3.5 shrink-0"
         :class="card.draft === 'failed' ? 'text-error' : 'text-primary'"
         :aria-label="
           card.draft === 'queued'
@@ -86,20 +87,22 @@ defineProps<{
       <UIcon
         v-if="card.inReview"
         name="i-lucide-list-checks"
-        class="size-3 shrink-0 text-primary"
+        class="size-3.5 shrink-0 text-primary"
         aria-label="Reply pending in your review"
       />
       <UIcon
         v-if="openOnHost"
         name="i-lucide-circle-dashed"
-        class="size-3 shrink-0 text-muted"
+        class="size-3.5 shrink-0 text-muted"
         aria-label="Still open on GitHub"
       />
-      <UIcon v-if="card.outdated" name="i-lucide-history" class="size-3 shrink-0 text-muted" aria-label="Outdated" />
-      <span v-if="card.at" class="shrink-0 text-muted tabular-nums">{{ shortAgo(card.at, now) }}</span>
+      <UIcon v-if="card.outdated" name="i-lucide-history" class="size-3.5 shrink-0 text-muted" aria-label="Outdated" />
+      <span v-if="card.at && !withTitle" class="shrink-0 text-sm text-muted tabular-nums">{{
+        shortAgo(card.at, now)
+      }}</span>
     </span>
 
-    <span v-if="!withTitle && card.compactPreview" class="mt-0.5 line-clamp-2 pl-5 text-sm text-muted">{{
+    <span v-if="!withTitle && card.compactPreview" class="mt-0.5 line-clamp-2 pl-5.5 text-sm text-muted">{{
       card.compactPreview
     }}</span>
   </button>
