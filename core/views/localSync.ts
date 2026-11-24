@@ -2,7 +2,7 @@ import type { CommitCounts, SyncStatus } from '../domain/prFiles'
 import { plural } from '../domain/words'
 
 /** How the local branch stands against the remote, in words that fit anyone's PR, not only the user's own. */
-export function syncLead(status: SyncStatus): string {
+function syncLead(status: SyncStatus): string {
   switch (status.kind) {
     case 'in_sync':
       return 'Local is on the remote commit'

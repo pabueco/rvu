@@ -1,13 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { changesNote, commitsMark, syncLead, syncSummary } from './localSync'
-
-describe('syncLead', () => {
-  it('says how the local branch stands against the remote', () => {
-    expect(syncLead({ kind: 'behind', commits: 1 })).toBe('Local is 1 commit behind remote')
-    expect(syncLead({ kind: 'ahead', commits: 2 })).toBe('Local is 2 commits ahead of remote')
-    expect(syncLead({ kind: 'diverged' })).toBe('Local and remote have diverged')
-  })
-})
+import { changesNote, commitsMark, syncSummary } from './localSync'
 
 describe('commitsMark', () => {
   it('marks the commits only one side has', () => {
@@ -34,6 +26,8 @@ describe('changesNote', () => {
 
 describe('syncSummary', () => {
   it('leads with how the commits stand', () => {
+    expect(syncSummary({ kind: 'behind', commits: 1 }, null)).toBe('Local is 1 commit behind remote')
+    expect(syncSummary({ kind: 'ahead', commits: 2 }, null)).toBe('Local is 2 commits ahead of remote')
     expect(syncSummary({ kind: 'diverged' }, null)).toBe('Local and remote have diverged')
     expect(syncSummary({ kind: 'unknown' }, null)).toBe('Local isn’t on the remote commit')
   })
