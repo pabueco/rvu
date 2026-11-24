@@ -46,11 +46,13 @@ const clampSize = new ResizeObserver(() => {
   const box = clampBox.value
   overflows.value = Boolean(box && box.scrollHeight > box.clientHeight + 1)
 })
+// The clamp can switch on for the same box: going from the description's own thread to the
+// main thread keeps this message, as both show the same event.
 watch(
-  clampBox,
-  box => {
+  [clampBox, () => props.clamped],
+  ([box, clamped]) => {
     clampSize.disconnect()
-    if (box && props.clamped) [box, ...box.children].forEach(el => clampSize.observe(el))
+    if (box && clamped) [box, ...box.children].forEach(el => clampSize.observe(el))
   },
   { flush: 'post' },
 )
