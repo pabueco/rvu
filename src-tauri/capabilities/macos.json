@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "macos",
+  "description": "For the main window, from the plugins only macOS builds have",
+  "windows": ["main"],
+  "platforms": ["macOS"],
+  "permissions": ["autostart:allow-enable", "autostart:allow-disable", "autostart:allow-is-enabled", "updater:default"]
+}

@@ -265,6 +265,16 @@ async fn app_quit(app: AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+/// After an update is installed. Stops every run, as quitting does, then starts the new version.
+#[tauri::command]
+async fn app_restart(app: AppHandle) -> Result<(), String> {
+    let handle = app.clone();
+    tauri::async_runtime::spawn_blocking(move || handle.state::<Runs>().cancel_all())
+        .await
+        .map_err(|e| e.to_string())?;
+    app.restart()
+}
+
 #[tauri::command]
 async fn runs_prune(runs: State<'_, Runs>, keep: Vec<String>) -> Result<(), String> {
     runs.prune(&keep);
@@ -277,6 +287,7 @@ const BACKGROUND_ARG: &str = "--background";
 
 const ADD_REPO_MENU_ID: &str = "add-repo";
 const RELOAD_MENU_ID: &str = "reload";
+const CHECK_UPDATES_MENU_ID: &str = "check-updates";
 const QUIT_MENU_ID: &str = "quit";
 
 /// Where every way to quit leads. With runs going, the window asks first, and its
@@ -317,7 +328,27 @@ fn replace_quit(app: &AppHandle, menu: &Menu<tauri::Wry>) -> tauri::Result<()> {
     Ok(())
 }
 
-/// The platform's standard menu, plus our own items in File.
+/// Right after About in the app menu, where macOS apps keep it. Only macOS has that
+/// menu, and only macOS builds update themselves.
+fn add_check_for_updates(app: &AppHandle, menu: &Menu<tauri::Wry>) -> tauri::Result<()> {
+    let app_menu = menu.items()?.into_iter().find_map(|item| {
+        let submenu = item.as_submenu()?.clone();
+        (submenu.text().ok()? == app.package_info().name).then_some(submenu)
+    });
+    let Some(app_menu) = app_menu else {
+        return Ok(());
+    };
+    let check = MenuItem::with_id(
+        app,
+        CHECK_UPDATES_MENU_ID,
+        "Check for Updates…",
+        true,
+        None::<&str>,
+    )?;
+    app_menu.insert(&check, 1)
+}
+
+/// The platform's standard menu, plus our own items in File and the app menu.
 fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let menu = Menu::default(app)?;
     let add_repo = MenuItem::with_id(
@@ -348,6 +379,7 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         )?,
     }
     replace_quit(app, &menu)?;
+    add_check_for_updates(app, &menu)?;
     Ok(menu)
 }
 
@@ -365,6 +397,7 @@ fn on_menu(app: &AppHandle, id: &str) {
         QUIT_MENU_ID => return request_quit(app),
         ADD_REPO_MENU_ID => "menu-add-repo",
         RELOAD_MENU_ID => "menu-reload",
+        CHECK_UPDATES_MENU_ID => "menu-check-updates",
         _ => return,
     };
     show_main_window(app);
@@ -398,6 +431,7 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         runs_list,
         runs_prune,
         app_quit,
+        app_restart,
         tray::menu_bar_configure,
         drive::drive_result,
         drive::drive_close,
@@ -437,6 +471,7 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         runs_list,
         runs_prune,
         app_quit,
+        app_restart,
         tray::menu_bar_configure
     ]
 }
@@ -450,7 +485,8 @@ pub fn run() {
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             Some(vec![BACKGROUND_ARG]),
-        ));
+        ))
+        .plugin(tauri_plugin_updater::Builder::new().build());
     builder
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())

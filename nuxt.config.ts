@@ -30,6 +30,7 @@ export default defineNuxtConfig({
         'lucide:hourglass',
         'lucide:file-pen-line',
         'lucide:square-terminal',
+        'lucide:download',
       ],
     },
   },

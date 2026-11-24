@@ -9,6 +9,7 @@ import {
 } from '@tauri-apps/plugin-autostart'
 import { writeText } from '@tauri-apps/plugin-clipboard-manager'
 import { openUrl, revealItemInDir } from '@tauri-apps/plugin-opener'
+import { check, type Update } from '@tauri-apps/plugin-updater'
 import type { Transport } from '@adapters/github/transport'
 import type { RawBranchSummary } from '@adapters/git/branchSummary'
 import type { RawLocalPr } from '@adapters/git/localPr'
@@ -54,6 +55,18 @@ export function setAppTheme(theme: 'light' | 'dark' | null): Promise<void> {
 /** Puts the menu bar item in place or takes it away, with this count on it. */
 export function menuBarConfigure(visible: boolean, count: number): Promise<void> {
   return invoke('menu_bar_configure', { visible, count })
+}
+
+export type { Update }
+
+/** The newer version on GitHub Releases, or null when this one is the latest. */
+export function checkForUpdate(): Promise<Update | null> {
+  return check()
+}
+
+/** Stops every run, then starts the app again. For once an update is installed. */
+export function appRestart(): Promise<void> {
+  return invoke('app_restart')
 }
 
 /** macOS keeps this, so it stays right if it's changed in System Settings. */
