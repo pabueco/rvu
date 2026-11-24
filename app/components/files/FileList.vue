@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { FileChange } from '@core/domain/prFiles'
-import { plural } from '@core/domain/words'
-import { syncLead } from '@core/views/localSync'
+import { syncSummary } from '@core/views/localSync'
 import type { LocalUnavailable } from '~/composables/usePrFiles'
 
 const { currentPr } = useWorkspace()
@@ -21,13 +20,11 @@ const UNAVAILABLE: Record<LocalUnavailable, string> = {
 
 const short = (sha: string) => sha.slice(0, 7)
 
-/** How Local stands, once both versions are in: with how many files differ, or that none do. */
+/** How Local stands, once both versions are in: by commits, and whether the changes differ. */
 const syncLine = computed(() => {
   const status = sync.value
   if (!status || files.state.value?.remote.status !== 'ready') return null
-  const count = files.differing.value.size
-  if (!count) return status.kind === 'in_sync' ? 'Local matches remote' : 'Local has the same changes as remote'
-  return `${syncLead(status)} · ${plural(count, 'file')} differ${count === 1 ? 's' : ''}`
+  return syncSummary(status, files.content.value)
 })
 
 /** Why Local can't be shown, which then takes the line. */

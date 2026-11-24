@@ -15,6 +15,7 @@ import {
   type FileSource,
   type SyncStatus,
 } from '@core/domain/prFiles'
+import type { ContentCheck } from '@core/views/localSync'
 import type { PullRequest } from '@core/domain/types'
 import { collapseKeys } from '@core/views/collapseKeys'
 import { filesOf, fileTree, seenProgress, treeRows } from '@core/views/fileTree'
@@ -62,6 +63,8 @@ const pickedPaths = shallowRef<Record<string, string>>({})
 const recent = new Map<string, PrFiles>()
 /** Only the newest load may write, so a slow one for a PR left behind can't. */
 let loadCount = 0
+/** Whether the newest load is still running. */
+const loading = shallowRef(false)
 let lastIndex = 0
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -232,6 +235,16 @@ async function handOverPushedMarks(pr: PullRequest, load: number) {
 
 async function load(pr: PullRequest) {
   const current = ++loadCount
+  loading.value = true
+  try {
+    await loadAll(pr, current)
+  } finally {
+    // A load another one replaced leaves the flag to that one.
+    if (current === loadCount) loading.value = false
+  }
+}
+
+async function loadAll(pr: PullRequest, current: number) {
   if (state.value?.prKey !== pr.key || state.value.headOid !== pr.headOid) switchTo(pr)
   const [remote, local] = await Promise.all([loadRemote(pr, current), loadLocal(pr, current)])
   if (local) {
@@ -262,6 +275,32 @@ const differing = computed(() => {
 
 /** Local and the difference only show something Remote doesn't when a file differs. */
 const localDiffers = computed(() => differing.value.size > 0)
+
+/** Whether the PR on screen changes the same files the same way locally as on remote, once both are in. */
+const content = computed<ContentCheck | null>(() => {
+  const { currentPr } = useWorkspace()
+  const current = state.value
+  const pr = currentPr.value
+  if (!current || !pr || current.prKey !== pr.key || current.headOid !== pr.headOid) return null
+  if (current.remote.status !== 'ready' || current.local.status !== 'ready') return null
+  const files = differing.value.size
+  return files ? { kind: 'differs', files } : { kind: 'same' }
+})
+
+/**
+ * The content check for the local tip `head`, as a worktree has it. One made for
+ * another tip says nothing about this one, as after a commit made since.
+ */
+function contentAt(head: string): ContentCheck | null {
+  if (localVersion.value?.tip === head && content.value) return content.value
+  return loading.value ? { kind: 'checking' } : null
+}
+
+/** Checks the content for `head`, also while the Files tab is closed, unless it's known. */
+function checkContent(head: string) {
+  const pr = useWorkspace().currentPr.value
+  if (pr && !contentAt(head)) void load(pr)
+}
 
 /** What the viewer picked, unless the local branch has nothing else to show. */
 const source = computed<FileSource>(() => {
@@ -497,6 +536,9 @@ export function usePrFiles() {
     localVersion,
     differing,
     localDiffers,
+    content,
+    contentAt,
+    checkContent,
     rows,
     selectedFile,
     progress,
