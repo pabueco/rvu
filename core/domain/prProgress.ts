@@ -64,7 +64,7 @@ const shortName = (r: Reviewer) => (r.kind === 'team' ? r.name.slice(r.name.inde
 const shortNames = (list: Reviewer[]) => list.map(shortName)
 
 /** "lucy", "lucy, ben", or "3 reviewers" once a list gets long. */
-export function names(list: Reviewer[]): string {
+function names(list: Reviewer[]): string {
   return list.length > 2 ? `${list.length} reviewers` : list.map(shortName).join(', ')
 }
 

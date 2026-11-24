@@ -146,12 +146,12 @@ export const linearSource: LinkSource = {
     }),
 }
 
-export const BUILT_IN_SOURCES: LinkSource[] = [linearSource]
+const BUILT_IN_SOURCES: LinkSource[] = [linearSource]
 
 export const linkSources = (rules: LinkRule[]): LinkSource[] => [...BUILT_IN_SOURCES, ...rules.map(compileRule)]
 
 /** Whether a source reads this comment. Only the conversation's own comments count. */
-export function readsComment(source: LinkSource, event: ConvEvent, repo: string): boolean {
+function readsComment(source: LinkSource, event: ConvEvent, repo: string): boolean {
   return (
     event.kind === 'comment' &&
     event.remote?.kind === 'issue_comment' &&

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { ProgressTone } from '@core/domain/prProgress'
 import type { Turn } from '@core/domain/stackTurn'
-import type { StackView } from '@core/views/stacks'
+import { authorNames, type StackView } from '@core/views/stacks'
 
 // Which stack this is and how far along, then where it stands as one chip per turn,
 // most relevant first, with how many PRs each covers. The chips use the strip's
@@ -16,11 +16,7 @@ const CHIP_CLASSES: Partial<Record<Turn, string>> = {
   merge: 'bg-success/10 text-success',
 }
 
-const authors = computed(() =>
-  props.stack.authors
-    .map(a => (a.login.toLowerCase() === viewer.value?.login.toLowerCase() ? 'You' : a.login))
-    .join(', '),
-)
+const authors = computed(() => authorNames(props.stack, viewer.value))
 const count = computed(() => `${props.stack.members.length} PRs`)
 
 /** More chips may come while PRs whose status isn't known yet load. */

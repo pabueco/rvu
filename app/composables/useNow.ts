@@ -1,11 +1,11 @@
-/** The time, ticking every second while the component is mounted, for clocks that count up. */
-export function useNow() {
+/** The time, ticking while the component is mounted: every second for clocks that count up, slower for "5m ago". */
+export function useNow(intervalMs = 1000) {
   const now = ref(Date.now())
   let timer: ReturnType<typeof setInterval>
   onMounted(() => {
     timer = setInterval(() => {
       now.value = Date.now()
-    }, 1000)
+    }, intervalMs)
   })
   onUnmounted(() => clearInterval(timer))
   return now

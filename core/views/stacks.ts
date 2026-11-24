@@ -4,6 +4,7 @@ import { defaultTitleParser } from '../domain/prTitle'
 import { deriveRole } from '../domain/roles'
 import { leadingTone, memberTurns, turnBuckets, type Turn, type TurnBucket } from '../domain/stackTurn'
 import { detectStacks, stackTitle } from '../domain/stacks'
+import { sameLogin } from '../domain/threadState'
 import type { Actor, DiffStats, PullSnapshot, Viewer } from '../domain/types'
 import { stackScopes, stackSignals, toSidebarPr, type SidebarInput, type SidebarPr, type StackSignals } from './sidebar'
 
@@ -110,8 +111,13 @@ function authorsOf(members: StackPr[], viewer: Viewer): Actor[] {
   for (const { pr } of members) {
     if (pr.author) byLogin.set(pr.author.login.toLowerCase(), pr.author)
   }
-  const isViewer = (a: Actor) => a.login.toLowerCase() === viewer.login.toLowerCase()
+  const isViewer = (a: Actor) => sameLogin(a.login, viewer.login)
   return [...byLogin.values()].sort((a, b) => Number(isViewer(b)) - Number(isViewer(a)))
+}
+
+/** Who wrote a stack's PRs as one line, the viewer as "You": "You, anna". */
+export function authorNames(stack: StackView, viewer: Viewer | null): string {
+  return stack.authors.map(a => (viewer && sameLogin(a.login, viewer.login) ? 'You' : a.login)).join(', ')
 }
 
 /** One glyph in a stack's strip, or several in a row with the same status. */

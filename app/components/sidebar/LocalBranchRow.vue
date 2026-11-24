@@ -7,14 +7,7 @@ const { prListDensity } = useWorkspace()
 const copy = useCopy()
 const compact = computed(() => prListDensity.value === 'compact')
 
-const now = ref(Date.now())
-let timer: ReturnType<typeof setInterval> | undefined
-onMounted(() => {
-  timer = setInterval(() => {
-    now.value = Date.now()
-  }, 60_000)
-})
-onBeforeUnmount(() => clearInterval(timer))
+const now = useNow(60_000)
 
 const ago = (iso: string | null) => (iso ? shortAgo(iso, now.value) : null)
 const created = computed(() => ago(props.branch.createdAt))

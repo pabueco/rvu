@@ -2,7 +2,7 @@
 import { shortAgo } from '@core/domain/preview'
 import { turnHeadline } from '@core/domain/stackTurn'
 import { isLongWait, stackWaitingSince } from '@core/views/overview'
-import type { StackView } from '@core/views/stacks'
+import { authorNames, type StackView } from '@core/views/stacks'
 import { PROGRESS_LABEL_CLASSES, STACK_ICON_CLASSES } from '~/progressStyles'
 import { ROW_COLUMNS, WIDE_ONLY } from '~/rowColumns'
 
@@ -28,11 +28,7 @@ const about = computed(() =>
     ' · ',
   ),
 )
-const authors = computed(() =>
-  props.stack.authors
-    .map(a => (a.login.toLowerCase() === viewer.value?.login.toLowerCase() ? 'You' : a.login))
-    .join(', '),
-)
+const authors = computed(() => authorNames(props.stack, viewer.value))
 const since = computed(() => (props.time === 'waiting' ? stackWaitingSince(props.stack) : props.stack.updatedAt))
 const ago = computed(() => (since.value ? shortAgo(since.value, now.value) : ''))
 /** A draft waits on nobody but its author. */

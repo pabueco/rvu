@@ -38,7 +38,7 @@ type ReviewInput = Pick<PullSnapshot, 'pr' | 'events' | 'reviewRequestedAt' | 'r
 
 export type ReviewStatus = 'approved' | 'changes_requested' | 'review_required' | 'review_requested'
 
-export const REVIEW_STATUS_LABELS: Record<ReviewStatus, string> = {
+const REVIEW_STATUS_LABELS: Record<ReviewStatus, string> = {
   approved: 'Approved',
   changes_requested: 'Changes requested',
   review_required: 'Review required',

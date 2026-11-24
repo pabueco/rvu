@@ -14,7 +14,7 @@ const ISSUE_COMMENT = `id ${ACTOR} createdAt body bodyHTML url isMinimized viewe
 const REVIEW = `id state ${ACTOR} submittedAt createdAt body bodyHTML url isMinimized comments { totalCount } ${MESSAGE}`
 
 /** A PR without its conversation, which is all a PullRequest needs. */
-export const PULL_SUMMARY = `
+const PULL_SUMMARY = `
   id number title url isDraft isCrossRepository state merged closedAt createdAt updatedAt
   additions deletions changedFiles baseRefName baseRefOid headRefName headRefOid
   ${ACTOR}
@@ -25,7 +25,7 @@ export const PULL_SUMMARY = `
   } } }
 `
 
-export const PULL_FIELDS = `
+const PULL_FIELDS = `
   ${PULL_SUMMARY}
   body bodyHTML locked ${MESSAGE}
   reviewThreads(first: 50) { pageInfo { hasNextPage endCursor } nodes { ${THREAD} } }

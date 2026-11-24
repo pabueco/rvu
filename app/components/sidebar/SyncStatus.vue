@@ -3,14 +3,7 @@ import { rateLimitRows, repoSyncRow, syncStatusText, type Reloading } from '@cor
 
 const { repos, syncStates, reloading, refreshingPr, reload, viewer, snapshots, rateBudgets } = useWorkspace()
 
-const now = ref(Date.now())
-let timer: ReturnType<typeof setInterval>
-onMounted(() => {
-  timer = setInterval(() => {
-    now.value = Date.now()
-  }, 15_000)
-})
-onUnmounted(() => clearInterval(timer))
+const now = useNow(15_000)
 
 const reloadingWhat = computed<Reloading>(() => {
   if (reloading.value) return 'everything'

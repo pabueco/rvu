@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CheckSummary, PullRequest, PullSnapshot, Viewer } from '../domain/types'
-import { buildStackViews, stripLayout, type StackPr } from './stacks'
+import { authorNames, buildStackViews, stripLayout, type StackPr } from './stacks'
 
 const viewer: Viewer = { login: 'me', teams: [] }
 const failing: CheckSummary = { state: 'failure', total: 1, passed: 0, failed: 1, cancelled: 0, pending: 0 }
@@ -76,6 +76,12 @@ describe('buildStackViews', () => {
   it('puts the viewer first among the authors, each once', () => {
     const stack = only([snap(1, 'a', 'main'), snap(2, 'b', 'a', mine), snap(3, 'c', 'b')])
     expect(stack.authors.map(a => a.login)).toEqual(['me', 'anna'])
+  })
+
+  it('names the viewer among the authors as You, in any case', () => {
+    const stack = only([snap(1, 'a', 'main'), snap(2, 'b', 'a', mine)])
+    expect(authorNames(stack, { login: 'ME', teams: [] })).toBe('You, anna')
+    expect(authorNames(stack, null)).toBe('me, anna')
   })
 
   it('adds up what needs doing, and takes the newest activity', () => {

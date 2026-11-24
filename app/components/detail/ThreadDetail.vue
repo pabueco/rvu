@@ -34,14 +34,7 @@ const {
   maxSize: 900,
 })
 
-const now = ref(Date.now())
-let timer: ReturnType<typeof setInterval>
-onMounted(() => {
-  timer = setInterval(() => {
-    now.value = Date.now()
-  }, 60_000)
-})
-onUnmounted(() => clearInterval(timer))
+const now = useNow(60_000)
 
 const snapshot = computed(() =>
   selectedThread.value ? (snapshots.value.get(selectedThread.value.pr.key) ?? null) : null,

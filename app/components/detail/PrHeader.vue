@@ -8,14 +8,7 @@ const { currentPr, currentStack, selection, snapshots, titleParser, prTab, threa
 const commands = usePrCommands()
 const files = usePrFiles()
 
-const now = ref(Date.now())
-let timer: ReturnType<typeof setInterval>
-onMounted(() => {
-  timer = setInterval(() => {
-    now.value = Date.now()
-  }, 60_000)
-})
-onUnmounted(() => clearInterval(timer))
+const now = useNow(60_000)
 
 const parsed = computed(() => (currentPr.value ? titleParser.value(currentPr.value.title) : null))
 

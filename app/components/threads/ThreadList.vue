@@ -20,14 +20,7 @@ const toast = useToast()
 const { drafts } = useDrafts()
 const { isCollapsed, toggle } = useCollapsed()
 
-const now = ref(Date.now())
-let timer: ReturnType<typeof setInterval>
-onMounted(() => {
-  timer = setInterval(() => {
-    now.value = Date.now()
-  }, 60_000)
-})
-onUnmounted(() => clearInterval(timer))
+const now = useNow(60_000)
 
 const folderId = computed(() => (selection.value.kind === 'folder' ? selection.value.id : null))
 const isFolder = computed(() => folderId.value !== null)

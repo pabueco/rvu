@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { sameLogin } from '@core/domain/threadState'
 import type { StackPr } from '@core/views/stacks'
 import { PROGRESS_LABEL_CLASSES } from '~/progressStyles'
 
@@ -14,7 +15,7 @@ const topFirst = computed(() => [...props.prs].reverse())
 
 const authorOf = (m: StackPr) => {
   const login = m.pr.author?.login
-  return login && login.toLowerCase() === viewer.value?.login.toLowerCase() ? 'You' : (login ?? 'ghost')
+  return viewer.value && sameLogin(login, viewer.value.login) ? 'You' : (login ?? 'ghost')
 }
 </script>
 

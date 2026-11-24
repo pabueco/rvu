@@ -42,7 +42,7 @@ export interface LiveRun extends RunExit {
   running: boolean
 }
 
-export const MAX_RUNS = 200
+const MAX_RUNS = 200
 
 export function startRun(
   action: Pick<Action, 'id' | 'name' | 'command' | 'mode'>,

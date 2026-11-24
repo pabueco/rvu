@@ -3,7 +3,7 @@ import type { RoleFilter } from './roleFilter'
 export type FolderView = 'flat' | 'grouped'
 
 /** What a folder's list holds, which decides what draws it. */
-export type FolderList = 'threads' | 'drafts' | 'runs'
+type FolderList = 'threads' | 'drafts' | 'runs'
 
 interface FolderDefinition {
   id: string

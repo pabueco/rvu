@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { shortAgo } from '@core/domain/preview'
+import { sameLogin } from '@core/domain/threadState'
 import { describeReviewers, verdictGroups, type Reviewer, type Verdict } from '@core/domain/reviewers'
 import { isLongWait, prWaitingSince } from '@core/views/overview'
 import type { StackPr } from '@core/views/stacks'
@@ -37,8 +38,7 @@ const unknown = computed(() => pending.value && !props.item.loaded && !props.ite
 /** What the PR is about, after its number: "#12 · feat · app". */
 const kind = computed(() => [props.item.title.type, props.item.title.scope].filter(Boolean).join(' · '))
 
-const isViewer = (login: string | undefined) => login?.toLowerCase() === viewer.value?.login.toLowerCase()
-const byViewer = computed(() => isViewer(props.item.pr.author?.login))
+const byViewer = computed(() => !!viewer.value && sameLogin(props.item.pr.author?.login, viewer.value.login))
 
 /** People get their picture, teams the team icon. */
 const reviewerActor = (r: Reviewer) => ({
