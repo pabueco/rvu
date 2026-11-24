@@ -275,7 +275,16 @@ async fn app_restart(app: AppHandle) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || handle.state::<Runs>().cancel_all())
         .await
         .map_err(|e| e.to_string())?;
-    app.restart()
+    // The new version gets these arguments too, and after launch at login
+    // `--background` would start it hidden while the person is using it.
+    let mut env = app.env();
+    env.args_os.retain(|arg| arg != BACKGROUND_ARG);
+    let handle = app.clone();
+    app.run_on_main_thread(move || {
+        handle.cleanup_before_exit();
+        tauri::process::restart(&env);
+    })
+    .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -332,7 +341,8 @@ fn replace_quit(app: &AppHandle, menu: &Menu<tauri::Wry>) -> tauri::Result<()> {
 }
 
 /// Right after About in the app menu, where macOS apps keep it. Only macOS has that
-/// menu, and only macOS builds update themselves.
+/// menu, and only macOS release builds update themselves.
+#[cfg(not(debug_assertions))]
 fn add_check_for_updates(app: &AppHandle, menu: &Menu<tauri::Wry>) -> tauri::Result<()> {
     let app_menu = menu.items()?.into_iter().find_map(|item| {
         let submenu = item.as_submenu()?.clone();
@@ -382,6 +392,7 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         )?,
     }
     replace_quit(app, &menu)?;
+    #[cfg(not(debug_assertions))]
     add_check_for_updates(app, &menu)?;
     Ok(menu)
 }
@@ -488,8 +499,11 @@ pub fn run() {
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             Some(vec![BACKGROUND_ARG]),
-        ))
-        .plugin(tauri_plugin_updater::Builder::new().build());
+        ));
+    // Only release builds, because installing replaces the app's bundle, and a dev
+    // build has none: its binary's folder, `target/debug`, would be replaced instead.
+    #[cfg(all(target_os = "macos", not(debug_assertions)))]
+    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
     builder
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())

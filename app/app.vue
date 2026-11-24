@@ -13,6 +13,9 @@ useTheme()
 
 // The panel only shows what the main window sends it, so it never starts anything.
 const isPanel = insideMenuBarPanel()
+// Here rather than in the shell, so a broken release can still be replaced from the
+// setup and error screens.
+if (!isPanel && insideTauri()) useUpdates()
 
 const status = ref<GhStatus | null>(null)
 const checking = ref(false)
@@ -74,6 +77,7 @@ const rejected = computed<GhStatus | null>(() =>
         </main>
         <LazyAppShell v-else-if="phase === 'ready'" />
       </template>
+      <ActionsQuitDialog v-if="!isPanel" />
     </UApp>
   </HotkeysProvider>
 </template>

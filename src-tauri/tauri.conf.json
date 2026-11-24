@@ -41,12 +41,15 @@
     "targets": ["app"],
     "category": "DeveloperTool",
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
-    "createUpdaterArtifacts": true
+    "macOS": {
+      "signingIdentity": "-"
+    }
   },
   "plugins": {
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDY3MTAzOUZEQjQ4RDdDODgKUldTSWZJMjAvVGtRWjdzWHAzRXdzVXlrdzE1bk1HSGF4UktLMjBicTREZFVyK25EZ0l1U0NTNUUK",
-      "endpoints": ["https://github.com/pabueco/codecomms/releases/latest/download/latest.json"]
+      "endpoints": ["https://github.com/pabueco/codecomms/releases/latest/download/latest.json"],
+      "requireSignedVersion": true
     }
   }
 }

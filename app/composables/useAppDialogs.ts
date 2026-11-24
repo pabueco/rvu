@@ -1,6 +1,13 @@
 import type { Action } from '@core/actions/action'
 import type { RuleDraft } from '@core/domain/commentLinks'
 
+/** Asks before stopping the runs that are going, to quit or to restart into an update. */
+export interface StopRunsRequest {
+  running: number
+  reason: 'quit' | 'update'
+  proceed: () => Promise<void>
+}
+
 export type SettingsPane =
   'general' | 'notifications' | 'appearance' | 'replying' | 'code' | 'people' | 'links' | 'actions' | 'repos'
 
@@ -15,6 +22,7 @@ const addRepoOpen = ref(false)
 const linkRuleEdit = shallowRef<{ draft: RuleDraft; ruleId: string | null } | null>(null)
 /** An action being made, or changed when there is one. */
 const actionEdit = shallowRef<{ action: Action | null } | null>(null)
+const stopRunsRequest = shallowRef<StopRunsRequest | null>(null)
 
 function openSettings(pane?: SettingsPane) {
   if (pane) settingsPane.value = pane
@@ -33,5 +41,6 @@ export function useAppDialogs() {
     addRepoOpen,
     linkRuleEdit,
     actionEdit,
+    stopRunsRequest,
   }
 }

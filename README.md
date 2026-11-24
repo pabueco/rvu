@@ -44,13 +44,13 @@ pnpm dev          # the app, with hot reload
 pnpm build        # src-tauri/target/release/bundle/macos/CodeComms.app
 ```
 
-The app isn't signed, so on another Mac you may need to right-click it and choose **Open** the first time.
+The app is only ad-hoc signed, not notarized, so another Mac blocks it the first time. Open it once, then choose **Open Anyway** in System Settings > Privacy & Security. Updates install without asking again.
 
 ## Release
 
-Bump `version` in `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`, merge to main, then publish a GitHub release tagged `vX.Y.Z`. The Release workflow builds the app for Apple Silicon and attaches it as a `.dmg`, along with the update and its `latest.json`. Running copies offer it within a few hours, or straight away from **CodeComms > Check for Updates…**.
+Bump `version` in `src-tauri/tauri.conf.json`, merge to main, then publish a GitHub release tagged `vX.Y.Z`. The workflow fails if the two don't match. The Release workflow builds the app for Apple Silicon and attaches it as a `.dmg`, along with the update and its `latest.json`. Running copies offer it within a few hours, or straight away from **CodeComms > Check for Updates…**.
 
-Updates are signed. The private key lives outside the repo, in `~/.tauri/codecomms.key`, with its password in `~/.tauri/codecomms.key.password`. The workflow reads them from the repo secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Losing the key means running copies can't update anymore, because they only trust the public key in `tauri.conf.json`.
+Updates are signed. The private key lives outside the repo, in `~/.tauri/codecomms.key`, with its password in `~/.tauri/codecomms.key.password`. The workflow reads them from the repo secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, and only its build makes the signed update, through `src-tauri/tauri.release.conf.json`, so `pnpm build` works without them. Losing the key means running copies can't update anymore, because they only trust the public key in `tauri.conf.json`.
 
 CI runs `pnpm check` on Linux for every PR and every push to main.
 

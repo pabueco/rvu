@@ -5,7 +5,6 @@ import { listen } from '@tauri-apps/api/event'
 
 useKeyboardShortcuts()
 useDisplaySize()
-const { checkForUpdates } = useUpdates()
 
 const { selection, currentPr, prTab, reload, goBack, goForward, sidebarHidden, setSidebarHidden } = useWorkspace()
 // Up here rather than in the sidebar, so they work while it's hidden.
@@ -26,7 +25,6 @@ onMounted(async () => {
       addRepoOpen.value = true
     }),
     listen('menu-reload', () => void reload()),
-    listen('menu-check-updates', () => void checkForUpdates({ manual: true })),
     // The mouse's back and forward buttons, which only the native side can see.
     listen<'back' | 'forward'>('navigate', ({ payload }) => (payload === 'back' ? goBack() : goForward())),
   ])
@@ -125,6 +123,5 @@ const list = computed(() => {
     <SidebarHelpDialog v-model:open="helpOpen" />
     <ShortcutsDialog v-model:open="shortcutsOpen" />
     <SidebarAddRepoDialog v-model:open="addRepoOpen" />
-    <ActionsQuitDialog />
   </div>
 </template>

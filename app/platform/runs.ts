@@ -52,6 +52,9 @@ export const onRunEnded = (handler: (ended: RunEnded) => void): Promise<Unlisten
 /** Stops every run, then exits. For after the person confirmed quitting. */
 export const appQuit = (): Promise<void> => invoke('app_quit')
 
+/** Stops every run, then starts the app again. For once an update is installed. */
+export const appRestart = (): Promise<void> => invoke('app_restart')
+
 /** Quitting with runs going asks first. The payload is how many are running. */
 export const onQuitRequested = (handler: (running: number) => void): Promise<UnlistenFn> =>
   listen<number>('quit-requested', event => handler(event.payload))

@@ -1,5 +1,7 @@
 import { isRunning } from '@core/actions/run'
-import { appRestart, checkForUpdate, type Update } from '~/platform/tauri'
+import { listen } from '@tauri-apps/api/event'
+import { appRestart } from '~/platform/runs'
+import { checkForUpdate, type Update } from '~/platform/tauri'
 
 /** The app stays open in the menu bar for days, so it looks again now and then. */
 const CHECK_EVERY_MS = 6 * 60 * 60 * 1000
@@ -17,11 +19,12 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 /**
  * Offers new versions in a toast, to install now or later. Looks at startup and every
- * few hours, except in dev, and whenever `checkForUpdates` is called with `manual`.
+ * few hours, except in dev, and when **Check for Updates…** in the app menu asks.
  */
 export function useUpdates() {
   const toast = useToast()
   const { runs } = useActionRuns()
+  const { stopRunsRequest } = useAppDialogs()
 
   function replaceOffered(update: Update | null) {
     if (offered && offered !== update) void offered.close()
@@ -29,7 +32,6 @@ export function useUpdates() {
   }
 
   async function checkForUpdates({ manual = false } = {}) {
-    if (installing) return
     let update: Update | null
     try {
       update = await checkForUpdate()
@@ -42,12 +44,13 @@ export function useUpdates() {
       toast.add({ title: 'Couldn’t check for updates', description: message(e), color: 'error' })
       return
     }
-    if (!update) {
-      if (manual) toast.add({ title: 'CodeComms is up to date', icon: 'i-lucide-circle-check', duration: 2000 })
+    // Install may have been clicked on an earlier offer while this check was out.
+    if (installing || (update && !manual && update.version === declined)) {
+      void update?.close()
       return
     }
-    if (!manual && update.version === declined) {
-      void update.close()
+    if (!update) {
+      if (manual) toast.add({ title: 'CodeComms is up to date', icon: 'i-lucide-circle-check', duration: 2000 })
       return
     }
     replaceOffered(update)
@@ -55,13 +58,9 @@ export function useUpdates() {
   }
 
   function offer(update: Update) {
-    const running = runs.value.filter(isRunning).length
     toast.add({
       id: OFFER_TOAST,
       title: `CodeComms ${update.version} is available`,
-      description: running
-        ? `Installing restarts the app, which stops ${running === 1 ? 'the running action' : `${running} running actions`}.`
-        : update.body?.split('\n')[0],
       icon: 'i-lucide-download',
       duration: 0,
       close: false,
@@ -75,12 +74,28 @@ export function useUpdates() {
             replaceOffered(null)
           },
         },
-        { label: 'Install', onClick: () => void install(update) },
+        { label: 'Install', onClick: () => confirmInstall(update) },
       ],
     })
   }
 
+  /** Restarting stops the runs that are going, so with any it asks first, as quitting does. */
+  function confirmInstall(update: Update) {
+    const running = runs.value.filter(isRunning).length
+    if (!running) {
+      void install(update)
+      return
+    }
+    stopRunsRequest.value = { running, reason: 'update', proceed: () => install(update) }
+  }
+
+  /** Every change passes `duration`, because an update without one brings back the default timeout. */
+  function showProgress(title: string) {
+    toast.update(INSTALL_TOAST, { title, duration: 0 })
+  }
+
   async function install(update: Update) {
+    if (installing) return
     installing = true
     const title = `Downloading CodeComms ${update.version}…`
     toast.add({
@@ -102,9 +117,9 @@ export function useUpdates() {
         const percent = Math.floor((received / total) * 100)
         if (percent === shownPercent) return
         shownPercent = percent
-        toast.update(INSTALL_TOAST, { title: `${title} ${percent}%` })
+        showProgress(`${title} ${percent}%`)
       })
-      toast.update(INSTALL_TOAST, { title: 'Restarting CodeComms…' })
+      showProgress('Restarting CodeComms…')
       await appRestart()
     } catch (e) {
       installing = false
@@ -115,12 +130,15 @@ export function useUpdates() {
   }
 
   let timer: ReturnType<typeof setInterval> | undefined
-  onMounted(() => {
+  let stopListening: (() => void) | undefined
+  onMounted(async () => {
+    stopListening = await listen('menu-check-updates', () => void checkForUpdates({ manual: true }))
     if (import.meta.dev) return
     void checkForUpdates()
     timer = setInterval(() => void checkForUpdates(), CHECK_EVERY_MS)
   })
-  onUnmounted(() => clearInterval(timer))
-
-  return { checkForUpdates }
+  onUnmounted(() => {
+    clearInterval(timer)
+    stopListening?.()
+  })
 }

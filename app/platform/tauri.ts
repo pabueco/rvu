@@ -64,11 +64,6 @@ export function checkForUpdate(): Promise<Update | null> {
   return check()
 }
 
-/** Stops every run, then starts the app again. For once an update is installed. */
-export function appRestart(): Promise<void> {
-  return invoke('app_restart')
-}
-
 /** macOS keeps this, so it stays right if it's changed in System Settings. */
 export const openAtLogin = {
   get: () => autostartEnabled(),
