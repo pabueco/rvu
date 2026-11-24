@@ -53,6 +53,12 @@ export function useUpdates() {
       if (manual) toast.add({ title: 'CodeComms is up to date', icon: 'i-lucide-circle-check', duration: 2000 })
       return
     }
+    // The one already offered may be waiting on the dialog, so it's kept rather than closed.
+    if (offered?.version === update.version) {
+      void update.close()
+      if (manual) offer(offered)
+      return
+    }
     replaceOffered(update)
     offer(update)
   }
@@ -86,7 +92,13 @@ export function useUpdates() {
       void install(update)
       return
     }
-    stopRunsRequest.value = { running, reason: 'update', proceed: () => install(update) }
+    stopRunsRequest.value = {
+      running,
+      reason: 'update',
+      proceed: () => install(update),
+      // Install closed the toast, so cancelling puts it back for when the runs are done.
+      onCancel: () => offer(update),
+    }
   }
 
   /** Every change passes `duration`, because an update without one brings back the default timeout. */
@@ -97,6 +109,8 @@ export function useUpdates() {
   async function install(update: Update) {
     if (installing) return
     installing = true
+    // A check that came back while the dialog asked may have shown the offer again.
+    toast.remove(OFFER_TOAST)
     const title = `Downloading CodeComms ${update.version}…`
     toast.add({
       id: INSTALL_TOAST,

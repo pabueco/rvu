@@ -6,6 +6,7 @@ export interface StopRunsRequest {
   running: number
   reason: 'quit' | 'update'
   proceed: () => Promise<void>
+  onCancel?: () => void
 }
 
 export type SettingsPane =

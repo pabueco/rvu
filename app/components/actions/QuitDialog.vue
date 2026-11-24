@@ -15,7 +15,9 @@ watch(request, value => {
 const open = computed({
   get: () => request.value !== null,
   set: value => {
-    if (!value) request.value = null
+    if (value) return
+    request.value?.onCancel?.()
+    request.value = null
   },
 })
 
@@ -33,14 +35,25 @@ onMounted(async () => {
 })
 onUnmounted(() => stopListening?.())
 
+const toast = useToast()
+
 async function proceed() {
-  if (!request.value) return
+  const confirmed = request.value
+  if (!confirmed) return
+  // An update shows its download in a toast, so the dialog gets out of the way. Quitting
+  // keeps it up, spinning, until the app is gone.
+  if (confirmed.reason === 'update') {
+    request.value = null
+    void confirmed.proceed()
+    return
+  }
   proceeding.value = true
   try {
-    await request.value.proceed()
-  } finally {
+    await confirmed.proceed()
+  } catch (e) {
     proceeding.value = false
     request.value = null
+    toast.add({ title: e instanceof Error ? e.message : String(e), color: 'error' })
   }
 }
 </script>
