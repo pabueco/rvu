@@ -16,6 +16,9 @@ mod tray;
 mod tray {
     #[tauri::command]
     pub fn menu_bar_configure() {}
+
+    #[cfg(debug_assertions)]
+    pub(crate) fn show_panel(_app: &tauri::AppHandle) {}
 }
 
 use db::{Db, Statement};
