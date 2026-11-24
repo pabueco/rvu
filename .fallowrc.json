@@ -1,0 +1,7 @@
+{
+  "$schema": "./node_modules/fallow/schema.json",
+  // Dev scripts run by hand with `node scripts/…`, not imported by anything.
+  "supportEntry": ["scripts/*.mjs"],
+  // `nuxt typecheck` runs vue-tsc, which fallow can't see.
+  "ignoreDependencies": ["vue-tsc"]
+}
