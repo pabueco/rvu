@@ -30,6 +30,8 @@ const copy = computed(() =>
 let stopListening: (() => void) | null = null
 onMounted(async () => {
   stopListening = await onQuitRequested(running => {
+    // An update waiting here gets its chance to be offered again.
+    request.value?.onCancel?.()
     request.value = { running, reason: 'quit', proceed: appQuit }
   })
 })

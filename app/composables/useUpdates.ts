@@ -53,10 +53,10 @@ export function useUpdates() {
       if (manual) toast.add({ title: 'CodeComms is up to date', icon: 'i-lucide-circle-check', duration: 2000 })
       return
     }
-    // The one already offered may be waiting on the dialog, so it's kept rather than closed.
     if (offered?.version === update.version) {
       void update.close()
-      if (manual) offer(offered)
+      // Back again in case it was swiped away, but not over the dialog asking about it.
+      if (manual || stopRunsRequest.value?.reason !== 'update') offer(offered)
       return
     }
     replaceOffered(update)
@@ -80,24 +80,31 @@ export function useUpdates() {
             replaceOffered(null)
           },
         },
-        { label: 'Install', onClick: () => confirmInstall(update) },
+        { label: 'Install', onClick: confirmInstall },
       ],
     })
   }
 
-  /** Restarting stops the runs that are going, so with any it asks first, as quitting does. */
-  function confirmInstall(update: Update) {
+  /**
+   * Restarting stops the runs that are going, so with any it asks first, as quitting does.
+   * The answer goes to whatever is offered by then, as a newer version may have come in.
+   */
+  function confirmInstall() {
     const running = runs.value.filter(isRunning).length
     if (!running) {
-      void install(update)
+      if (offered) void install(offered)
       return
     }
     stopRunsRequest.value = {
       running,
       reason: 'update',
-      proceed: () => install(update),
+      proceed: async () => {
+        if (offered) await install(offered)
+      },
       // Install closed the toast, so cancelling puts it back for when the runs are done.
-      onCancel: () => offer(update),
+      onCancel: () => {
+        if (offered) offer(offered)
+      },
     }
   }
 
