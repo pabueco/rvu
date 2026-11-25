@@ -69,7 +69,9 @@ function setOpen(value: boolean) {
     @update:open="setOpen"
   >
     <template #default>
-      <template v-if="!chevronOnly">{{ count ? `Reviewers · ${count}` : 'Request review' }}</template>
+      <!-- A slot that renders nothing counts as empty, and the menu then lists the picks. -->
+      <span v-if="chevronOnly" />
+      <template v-else>{{ count ? `Reviewers · ${count}` : 'Request review' }}</template>
     </template>
     <template #item-leading="{ item }">
       <DetailMessageAvatar :actor="{ login: item.value, kind: 'user' }" small />
