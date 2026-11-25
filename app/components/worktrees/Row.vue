@@ -104,7 +104,7 @@ watch(
           </template>
           <span v-else-if="worktree.changes === 0" class="text-muted">Clean</span>
           <span v-if="commits" class="text-muted">{{ commits }}</span>
-          <!-- The PR's head isn't here to count against, which mustn't look like being on it. -->
+          <!-- Commits weren't counted against the PR's head, which mustn't look like being on it. -->
           <span v-else-if="sync?.kind === 'unknown'" class="text-muted">?</span>
         </span>
       </AppTooltip>
