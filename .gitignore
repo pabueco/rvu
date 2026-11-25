@@ -12,3 +12,6 @@ dist
 src-tauri/target
 src-tauri/gen/schemas
 .fallow/
+
+# Agent worktrees
+.claude/worktrees/
