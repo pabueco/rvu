@@ -16,9 +16,7 @@ The [Development](README.md#development) section of the README covers setup. Bef
 pnpm check
 ```
 
-It runs formatting, linting, type checks and both test suites. CI runs the same command, so a PR that passes it locally should pass there too.
-
-A few things to know:
+It runs formatting, linting, type checks and the TypeScript and Rust unit tests. CI runs the same command, so a PR that passes it locally should pass there too.
 
 - `docs/ARCHITECTURE.md` describes the layers and which way their dependencies point. ESLint enforces the boundaries, so `pnpm lint` tells you when an import crosses one.
 - `docs/SPEC.md` describes how the app behaves. Update it in the same PR when you change behavior.

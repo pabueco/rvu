@@ -20,7 +20,7 @@ pnpm test:rust    # the Rust side
 pnpm test:e2e
 ```
 
-These live in `tests/e2e/` and never run as part of `pnpm test`. They use your `gh` login, and every write goes to one private repo, `pabueco/codecomms-sandbox`. `tests/e2e/guard.ts` refuses any other target.
+These live in `tests/e2e/` and never run as part of `pnpm test`. The sandbox belongs to the maintainer's account, so to run them as yourself, first point them at a repo of your own (see [Using another sandbox repo](#using-another-sandbox-repo)). They use your `gh` login, and every write goes to one private repo, `pabueco/codecomms-sandbox`. `tests/e2e/guard.ts` refuses any other target.
 
 They cover sync, storage, replies, resolving, reviews, reactions, edits, PR state changes, uploads, stack detection and the Viewed checkbox. One account can't be "someone else", so `flow.e2e.ts` derives the same data twice: once for the account that wrote everything, and once for a colleague who sees those messages as someone else's.
 

@@ -6,7 +6,7 @@ CodeComms is a macOS app for the conversations on your GitHub pull requests. It 
 
 ## Why
 
-GitHub organizes review comments around the diff. Notifications arrive without their context, and once you have a few PRs open, some of them stacked, nothing tells you which threads are waiting on you, which are waiting on someone else, and which are effectively done.
+GitHub organizes review comments around the diff. Notifications arrive without their context, and once you have a few PRs open, some of them stacked, nothing tells you which threads are waiting on you, which are waiting on someone else, and which nobody needs to answer.
 
 CodeComms makes the thread the unit of work, not the file or the PR. Each thread gets a state, worked out from who wrote last and what your role on the PR is. The inbox, the sidebar's counts, the notifications and the menu bar all follow from that state, so an empty inbox means you've answered everyone who is waiting on you.
 
@@ -23,7 +23,9 @@ gh auth login
 
 Then download the `.dmg` from the [latest release](https://github.com/pabueco/codecomms/releases/latest) and drag CodeComms into Applications. Release builds are for Apple Silicon.
 
-The app is ad-hoc signed but not notarized, so macOS blocks it the first time you open it. Close the warning, go to System Settings > Privacy & Security, and choose **Open Anyway**. This is needed once. Updates install without asking again, and the app looks for one every six hours, or when you choose **CodeComms > Check for Updates…**.
+The app is ad-hoc signed but not notarized, so macOS blocks it the first time you open it. Close the warning, go to System Settings > Privacy & Security, and choose **Open Anyway**. This is needed once, and macOS won't ask again for updates.
+
+CodeComms looks for an update at launch and every six hours, and offers it in a notice where you choose Install or Later. **CodeComms > Check for Updates…** looks right away. On an Intel Mac, build it from source (see [Development](#development)).
 
 Two other tools are optional:
 
@@ -34,7 +36,7 @@ Two other tools are optional:
 
 ## Getting started
 
-Add a repo with **File > Add Repo…** (`Cmd+N`). CodeComms loads the threads of every PR you're involved in straight away: the ones you wrote, were asked to review, commented on, were mentioned in or are assigned to. Every other open PR is listed under Other open and loads when you open it, so a repo with hundreds of open PRs is still ready quickly.
+Add a repo with **File > Add Repo…** (`Cmd+N`). CodeComms loads the threads of every PR you're involved in straight away: the ones you wrote, were asked to review, commented on, were mentioned in or are assigned to. Every other open PR is listed under Other open and loads when you open it, so a repo with hundreds of open PRs only fetches threads for the ones you're in.
 
 The window has three panes. On the left are the smart folders (Overview, Inbox, Waiting, Drafts, Actions and Worktrees) and your repos, with their PRs grouped as Mine, Reviewing, Involved and Other open. The middle pane lists threads, and the right one shows the thread you picked.
 
@@ -54,9 +56,10 @@ Press `?` for the keyboard shortcuts. Nearly everything has one, and `Cmd+K` ope
 - Every worktree of your repos, which PR each one holds, and which are free to reuse.
 - PR actions: shell commands of your own, run on a PR from its header.
 - A PR header with its review, checks and conflicts, and where it's checked out.
-- Links that tools post as comments, such as Linear issues, previews and test reports, collected above a PR's threads.
+- Links that tools post as comments, collected above a PR's threads. Linear issues show without setup. For other links, such as previews or test reports, choose **Add to PR links…** on the bot's comment, and Settings > PR links lists them.
+- PR titles split into type, scope and description, using conventional commits by default. Settings > Appearance changes the format, and a title that doesn't match shows in full.
 - A menu bar icon with the inbox count, and desktop notifications.
-- Graphite as a repo's provider, so links and the checkout command lead there.
+- Graphite as a repo's provider: links open on Graphite, and the copied checkout command uses `gt get`. The provider is detected, or set in Settings > Repos.
 
 ## Thread states
 
@@ -117,7 +120,7 @@ CodeComms reads every worktree of each repo with a local checkout, and finds whe
 
 Files and folders open in your editor: VS Code, Cursor, Windsurf, Zed or VSCodium, picked in Settings > Code. Any other editor works through a custom command, which gets `CODECOMMS_FOLDER`, `CODECOMMS_FILE` and `CODECOMMS_LINE`.
 
-A PR action is a shell command you define once in Settings > Actions and run on a PR from the Run menu in its header, or from the command bar. Checking a PR out, running its tests or starting a coding agent on it are typical. An action runs in the worktree that has the PR checked out, or else in the repo's checkout, with your login shell's environment, and gets the PR as variables:
+A PR action is a shell command you define once in Settings > Actions and run on a PR from the Run menu in its header, or from the command bar. For example, an action can check the PR out and run its tests, or start a coding agent on it. An action runs in the worktree that has the PR checked out, or else in the repo's checkout, with your login shell's environment, and gets the PR as variables:
 
 | Variable | Value |
 | --- | --- |
@@ -140,7 +143,7 @@ A background action runs in a read-only terminal and notifies you when it's done
 
 The menu bar icon shows the inbox count and opens the inbox over whatever app you're in. Click a thread to open it in CodeComms, `Cmd`-click it to open it in the browser, or right-click it to mark it read or done without leaving the panel.
 
-Desktop notifications come when a thread starts needing you, someone asks for your review, your PR is approved, or an action finishes. Your own messages never notify. Each kind can be turned off in Settings > Notifications. CodeComms can also open at login, in the background, so the menu bar icon and notifications work before you open the window.
+Desktop notifications come when a thread starts needing you, someone asks for your review, your PR is approved, or an action finishes. Your own messages never notify. Each kind can be turned off in Settings > Notifications. Settings > General can hide the menu bar icon, or open CodeComms at login, in the background, so the menu bar icon and notifications work before you open the window.
 
 ## Privacy and data
 
@@ -152,9 +155,9 @@ Stack naming is the only feature that uses a language model, and the model runs 
 
 ## Status and limits
 
-CodeComms is at version 0.1, so expect things to change between releases, the state rules included. As it stands:
+CodeComms is at version 0.1. Expect changes between releases, including to the state rules. Current limits:
 
-- It runs on macOS only, and release builds are for Apple Silicon. Polling in the background needs macOS 14 or later. The code compiles on Linux for CI, but the app isn't built or tested there.
+- It runs on macOS only, and release builds are for Apple Silicon. On macOS 13 and earlier, syncing may slow down while the window is hidden. CI runs the checks and unit tests on Linux, but the app itself is only built and used on macOS.
 - It works with GitHub only. Graphite works on top of GitHub, and GitLab and Bitbucket aren't supported.
 - It's one person's view. There are no shared or team views.
 - It isn't notarized, hence the Open Anyway step.
@@ -174,8 +177,8 @@ pnpm build        # src-tauri/target/release/bundle/macos/CodeComms.app
 | Command | What it does |
 | --- | --- |
 | `pnpm check` | Everything below except `test:e2e`, in order. Run it before a commit. |
-| `pnpm format` | Prettier and rustfmt. `format:check` only checks. |
-| `pnpm lint` | ESLint with type information, including the layer boundaries. |
+| `pnpm format:check` | Prettier and rustfmt. `pnpm format` fixes it. |
+| `pnpm lint` | ESLint with type information, including the layer boundaries. `pnpm lint:fix` fixes what it can. |
 | `pnpm lint:rust` | Clippy, failing on warnings. |
 | `pnpm typecheck` | The app, core, adapters and all tests. |
 | `pnpm test` | The TypeScript unit tests. |
