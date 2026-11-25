@@ -8,7 +8,9 @@ import type {
   CheckItem,
   CheckKind,
   CheckSummary,
+  CommentPlace,
   ConvEvent,
+  DiffSide,
   Mergeable,
   MessageRemote,
   PendingReview,
@@ -70,6 +72,9 @@ export interface RawThread {
   startLine: number | null
   originalLine: number | null
   originalStartLine: number | null
+  diffSide: 'LEFT' | 'RIGHT'
+  startDiffSide: 'LEFT' | 'RIGHT' | null
+  subjectType: 'LINE' | 'FILE'
   viewerCanReply: boolean
   viewerCanResolve: boolean
   viewerCanUnresolve: boolean
@@ -411,6 +416,22 @@ export function mapSignals(raw: RawSignals, contexts: RawCheckContext[]): PrSign
   }
 }
 
+const DIFF_SIDES: Record<RawThread['diffSide'], DiffSide> = { LEFT: 'old', RIGHT: 'new' }
+
+/** An outdated thread's lines are in an older commit, so it has no place on the current diff. */
+function placeFromRaw(t: RawThread): CommentPlace | null {
+  if (t.subjectType === 'FILE') return { subject: 'file' }
+  if (t.isOutdated || t.line === null) return null
+  const side = DIFF_SIDES[t.diffSide]
+  return {
+    subject: 'lines',
+    side,
+    startSide: t.startDiffSide ? DIFF_SIDES[t.startDiffSide] : side,
+    start: t.startLine ?? t.line,
+    end: t.line,
+  }
+}
+
 export function mapPull(raw: RawPull): PullSnapshot {
   const repo = raw.repository.nameWithOwner
   const prKey = makePrKey(repo, raw.number)
@@ -473,6 +494,7 @@ export function mapPull(raw: RawPull): PullSnapshot {
     // A thread made only of pending comments isn't one anybody else can see yet.
     const first = comments.find(c => c.state !== 'PENDING')
     const key = first ? `${prKey}:t:${t.id}` : null
+    const place = placeFromRaw(t)
 
     for (const c of comments.filter(c => c.state === 'PENDING')) {
       pendingComments.push({
@@ -480,6 +502,7 @@ export function mapPull(raw: RawPull): PullSnapshot {
         threadKey: key,
         path: t.path,
         line: t.line ?? t.originalLine,
+        place,
         body: c.body,
         url: c.url,
       })
@@ -498,6 +521,7 @@ export function mapPull(raw: RawPull): PullSnapshot {
         start: t.startLine ?? t.originalStartLine,
         end: t.line ?? t.originalLine,
       },
+      place,
       diffHunk: first.diffHunk,
       can: { reply: t.viewerCanReply, resolve: t.viewerCanResolve, unresolve: t.viewerCanUnresolve },
       url: first.url,

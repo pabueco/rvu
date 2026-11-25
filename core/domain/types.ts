@@ -120,6 +120,14 @@ export interface PullRequest {
 /** `description` isn't a conversation on the host, only a view of the PR. */
 export type ThreadKind = 'main' | 'code' | 'review_summary' | 'description'
 
+/** Which version of a file a line is in: the base (`old`) or the PR's head (`new`). */
+export type DiffSide = 'old' | 'new'
+
+/** Where on a file a comment sits, in the commit it's anchored to. */
+export type CommentPlace =
+  | { subject: 'file' }
+  | { subject: 'lines'; side: DiffSide; startSide: DiffSide; start: number; end: number }
+
 export interface ThreadRecord {
   /** "owner/name#123:main", "...:t:<id>" or "...:r:<id>" */
   key: string
@@ -131,6 +139,8 @@ export interface ThreadRecord {
   isOutdated: boolean
   path: string | null
   lineRange: { start: number | null; end: number | null } | null
+  /** Null when the thread has no current lines, as when outdated. Missing on records stored before this was read. */
+  place?: CommentPlace | null
   diffHunk: string | null
   can: { reply: boolean; resolve: boolean; unresolve: boolean }
   url: string
@@ -199,6 +209,8 @@ export interface PendingReviewComment {
   threadKey: string | null
   path: string
   line: number | null
+  /** As on `ThreadRecord`. */
+  place?: CommentPlace | null
   body: string
   url: string
 }

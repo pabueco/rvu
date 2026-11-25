@@ -78,6 +78,9 @@ const rawThread = (extra: Partial<RawThread> = {}): RawThread => ({
   startLine: null,
   originalLine: 12,
   originalStartLine: 10,
+  diffSide: 'RIGHT',
+  startDiffSide: null,
+  subjectType: 'LINE',
   viewerCanReply: true,
   viewerCanResolve: true,
   viewerCanUnresolve: false,
@@ -172,6 +175,45 @@ describe('mapPull', () => {
       can: { reply: true, resolve: true, unresolve: false },
     })
     expect(events[0]).toMatchObject({ threadKey: thread.key, actor: { login: 'cursor', kind: 'bot' } })
+  })
+
+  it('reads which side and lines a thread is on', () => {
+    const placeOfRaw = (extra: Partial<RawThread>) =>
+      mapPull(rawPull({ reviewThreads: { nodes: [rawThread({ isOutdated: false, ...extra })] } })).threads.find(
+        t => t.kind === 'code',
+      )!.place
+
+    expect(placeOfRaw({ diffSide: 'LEFT', line: 26, startLine: null })).toEqual({
+      subject: 'lines',
+      side: 'old',
+      startSide: 'old',
+      start: 26,
+      end: 26,
+    })
+    expect(placeOfRaw({ diffSide: 'RIGHT', startDiffSide: 'RIGHT', startLine: 64, line: 65 })).toEqual({
+      subject: 'lines',
+      side: 'new',
+      startSide: 'new',
+      start: 64,
+      end: 65,
+    })
+    expect(placeOfRaw({ subjectType: 'FILE', line: null })).toEqual({ subject: 'file' })
+    expect(placeOfRaw({ line: null, isOutdated: true })).toBeNull()
+  })
+
+  it('places a comment that so far exists only in the pending review', () => {
+    const pending = rawThread({ isOutdated: false, line: 5, diffSide: 'LEFT' })
+    pending.comments.nodes[0]!.state = 'PENDING'
+    const { pendingReview } = mapPull(
+      rawPull({ reviewThreads: { nodes: [pending] }, reviews: { nodes: [review('R1', '', 'PENDING')] } }),
+    )
+    expect(pendingReview?.comments[0]?.place).toEqual({
+      subject: 'lines',
+      side: 'old',
+      startSide: 'old',
+      start: 5,
+      end: 5,
+    })
   })
 
   it('leaves out threads made only of pending comments', () => {

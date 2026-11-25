@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { lineLabel, lineSpan, pathWithLines } from './codeLocation'
+import { lineLabel, lineSpan, pathWithLines, placeLabel, placeOf } from './codeLocation'
+import type { CommentPlace } from './types'
 
 describe('lineSpan', () => {
   it('takes the end alone as one line', () => {
@@ -26,5 +27,40 @@ describe('lineLabel and pathWithLines', () => {
 
   it('leave the path alone without lines', () => {
     expect(pathWithLines('a/b.ts', null)).toBe('a/b.ts')
+  })
+})
+
+describe('placeOf', () => {
+  const thread = { kind: 'code' as const, place: undefined, lineRange: { start: null, end: 42 }, isOutdated: false }
+
+  it('reads a thread stored before sides were known as on the new side', () => {
+    expect(placeOf(thread)).toEqual({ subject: 'lines', side: 'new', startSide: 'new', start: 42, end: 42 })
+  })
+
+  it('has no place for an outdated thread', () => {
+    expect(placeOf({ ...thread, isOutdated: true })).toBeNull()
+  })
+
+  it('takes a known place as it is', () => {
+    const place: CommentPlace = { subject: 'lines', side: 'old', startSide: 'old', start: 3, end: 4 }
+    expect(placeOf({ ...thread, place })).toBe(place)
+  })
+})
+
+describe('placeLabel', () => {
+  const lines = (side: 'old' | 'new', start: number, end: number): CommentPlace => ({
+    subject: 'lines',
+    side,
+    startSide: side,
+    start,
+    end,
+  })
+
+  it('names files, lines and the old side', () => {
+    expect(placeLabel({ subject: 'file' })).toBe('File')
+    expect(placeLabel(lines('new', 165, 165))).toBe('Line 165')
+    expect(placeLabel(lines('new', 64, 65))).toBe('Lines 64–65')
+    expect(placeLabel(lines('old', 26, 26))).toBe('Line 26 (old)')
+    expect(placeLabel(null)).toBe('Outdated')
   })
 })
