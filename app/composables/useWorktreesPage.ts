@@ -3,7 +3,7 @@ import { stepItem } from '@core/views/navigation'
 import { branchesToLookUp, worktreeGroups, type WorktreeRow } from '@core/views/worktrees'
 import { errorText } from '~/errorText'
 import { openExternal } from '~/platform/tauri'
-import { services, useWorkspace } from './useWorkspace'
+import { services, useWorkspace, whenReady } from './useWorkspace'
 import { useWorktrees } from './useWorktrees'
 
 /** PRs the host found for branches the app has none for. A closed PR doesn't change, so each branch is asked about once. */
@@ -45,13 +45,11 @@ async function recheckRepo(repo: string, prKeys: string[]) {
   }
 }
 
-/** Reads the worktrees again, and asks the host about what the app doesn't know. */
-async function refresh() {
-  const { worktrees, refreshAll } = useWorktrees()
-  await refreshAll()
+/** Asks the host about what the app doesn't know of the worktrees it has read. */
+async function lookUpUnknown() {
   lookUpError.value = null
 
-  const lookUps = Object.entries(worktrees.value).map(([repo, list]) => {
+  const lookUps = Object.entries(useWorktrees().worktrees.value).map(([repo, list]) => {
     const branches = branchesToLookUp(list, cachedPrs.value).filter(branch => !asked.has(askedKey(repo, branch)))
     return branches.length ? lookUpRepo(repo, branches) : null
   })
@@ -64,6 +62,18 @@ async function refresh() {
   const rechecks = [...stale].map(([repo, prKeys]) => recheckRepo(repo, prKeys))
   await Promise.all([...lookUps, ...rechecks])
 }
+
+/** Reads the worktrees again, and asks the host about what the app doesn't know. */
+async function refresh() {
+  await useWorktrees().refreshAll()
+  await lookUpUnknown()
+}
+
+// From launch, not only on the page, so the sidebar's count of free worktrees is right
+// before the page is opened. Branches already asked about aren't asked again.
+whenReady(() => {
+  watch(useWorktrees().worktrees, () => void lookUpUnknown())
+})
 
 function step(direction: 1 | -1) {
   const next = stepItem({ items: rows.value, keyOf: row => row.key, currentKey: cursor.value, lastIndex }, direction)
