@@ -19,8 +19,9 @@ const emit = defineEmits<{ apply: [logins: string[]] }>()
 const { mentionables, loadMentionables } = useWorkspace()
 
 // The menu sets its chevron apart and leaves room for it, so on its own it needs a square
-// the size of a small square button, with the chevron centered in it.
-const CHEVRON_ONLY = { base: 'size-7 p-0', trailing: 'pe-1.5' }
+// the size of a small square button, with the chevron centered in it. It takes a button's
+// colors too, since a soft menu is half see-through and would sit darker beside a badge.
+const CHEVRON_ONLY = { base: 'size-7 p-0 bg-elevated hover:bg-accented/75', trailing: 'pe-1.5' }
 
 watch(
   () => props.repo,
