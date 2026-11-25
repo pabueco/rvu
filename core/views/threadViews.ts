@@ -1,5 +1,6 @@
 import { STATE_LABELS, STATE_ORDER, type ThreadState } from '../domain/threadState'
 import { latestActivityAt, type ThreadView } from '../domain/threadView'
+import { isLongWait } from './overview'
 
 export interface ViewGroup {
   key: string
@@ -45,6 +46,9 @@ export const waitingView: ViewDefinition = {
   filter: t => t.state === 'waiting',
   sort: newestFirst,
 }
+
+/** A Waiting thread waits from the last thing said on it, the time its card shows. */
+export const isLongWaiting = (t: ThreadView, now: number) => isLongWait(lastActivity(t), now)
 
 /** The group a PR's list draws as its overview: the description, then links. */
 export const OVERVIEW_GROUP = 'overview'

@@ -698,11 +698,11 @@ const currentThreadTree = computed<GroupNode<ThreadView>[] | null>(() => {
 })
 
 const inboxThreads = computed(() => runView(inboxView, threads.value)[0]!.threads)
+const waitingThreads = computed(() => runView(waitingView, threads.value)[0]!.threads)
 
 const folderCounts = computed(() => ({
   inbox: inboxThreads.value.length,
-  waiting: runView(waitingView, threads.value)[0]!.threads.length,
-  drafts: 0,
+  waiting: waitingThreads.value.length,
 }))
 
 const selectedThread = computed<ThreadView | null>(
@@ -1225,6 +1225,7 @@ export function useWorkspace() {
     roleOf,
     folderCounts,
     inboxThreads,
+    waitingThreads,
     checkouts,
     setCheckout,
     providerModeOf,

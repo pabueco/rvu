@@ -9,7 +9,7 @@ import {
 } from '../domain/threadView'
 import type { ConvEvent, PullRequest, PullSnapshot, ThreadRecord, Viewer } from '../domain/types'
 import { buildSidebarRepo } from './sidebar'
-import { inboxView, needsYouByPr, needsYouSinceByPr, prView, runView, waitingView } from './threadViews'
+import { inboxView, isLongWaiting, needsYouByPr, needsYouSinceByPr, prView, runView, waitingView } from './threadViews'
 
 const viewer: Viewer = { login: 'me', teams: [] }
 
@@ -588,5 +588,22 @@ describe("a ready PR stacked on one that isn't", () => {
       .find(i => i.kind === 'stack')
     if (stack?.kind !== 'stack') throw new Error('expected a stack')
     expect(stack.buckets.find(b => b.prKeys.includes(above.key))?.turn).toBe('waiting')
+  })
+})
+
+describe('isLongWaiting', () => {
+  const now = Date.parse('2026-11-25T12:00:00Z')
+  const waitingSince = (at: string) => {
+    const t = thread('o/r#5', 'w')
+    return runView(waitingView, derive([snap(pr(5), [t], [message(t, at, 'me')])]))[0]!.threads[0]!
+  }
+
+  it('is late from two days after the last thing said', () => {
+    expect(isLongWaiting(waitingSince('2026-11-23T12:00:00Z'), now)).toBe(true)
+    expect(isLongWaiting(waitingSince('2026-11-20T09:00:00Z'), now)).toBe(true)
+  })
+
+  it('is not late before that', () => {
+    expect(isLongWaiting(waitingSince('2026-11-23T12:00:01Z'), now)).toBe(false)
   })
 })
