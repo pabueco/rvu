@@ -2,6 +2,7 @@ import { processFile } from '@pierre/diffs'
 import { describe, expect, it } from 'vitest'
 import { filePatch } from '@core/domain/prFiles'
 import {
+  codeThemes,
   commentPlacementFor,
   DEFAULT_CODE_DISPLAY,
   diffOptions,
@@ -64,6 +65,41 @@ describe('diffOptions', () => {
 
   it('offers to show hidden lines only where they can be loaded', () => {
     expect(diffOptions(DEFAULT_CODE_DISPLAY, 'unified', 'light', false).hunkSeparators).toBe('simple')
+  })
+})
+
+describe('code themes', () => {
+  it('default to the soft Pierre pair on the app background', () => {
+    expect(DEFAULT_CODE_DISPLAY).toMatchObject({
+      lightTheme: 'pierre-light-soft',
+      darkTheme: 'pierre-dark-soft',
+      themeBackground: false,
+    })
+  })
+
+  it('list every theme Pierre ships, split by light and dark', () => {
+    expect(codeThemes('light')).toHaveLength(26)
+    expect(codeThemes('dark')).toHaveLength(49)
+    expect(codeThemes('light')).toContainEqual({ name: 'pierre-light-soft', label: 'Pierre Light Soft' })
+    expect(codeThemes('dark').map(t => t.name)).not.toContain('solarized-light')
+  })
+
+  it('give every theme a label, even without a display name', () => {
+    expect(codeThemes('light').every(t => t.label.trim())).toBe(true)
+    expect(codeThemes('light')).toContainEqual({ name: 'github-light-default', label: 'Github Light Default' })
+  })
+
+  it('pass the chosen pair to the renderer', () => {
+    const display = { ...DEFAULT_CODE_DISPLAY, lightTheme: 'min-light', darkTheme: 'nord' }
+    expect(diffOptions(display, 'split', 'dark', true).theme).toEqual({ light: 'min-light', dark: 'nord' })
+  })
+
+  it('fall back to the default for a theme that is missing or of the wrong kind', () => {
+    const display = { ...DEFAULT_CODE_DISPLAY, lightTheme: 'dracula', darkTheme: 'no-longer-shipped' }
+    expect(diffOptions(display, 'split', 'dark', true).theme).toEqual({
+      light: 'pierre-light-soft',
+      dark: 'pierre-dark-soft',
+    })
   })
 })
 

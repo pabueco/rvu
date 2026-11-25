@@ -1,11 +1,12 @@
 import { canUseWASM, type FileDiffOptions, type ThemeTypes } from '@pierre/diffs'
+import { themes } from '@pierre/theming/themes'
 
 export type DiffLayout = 'auto' | 'split' | 'stacked'
 export type ChangeMarkers = 'bars' | 'classic' | 'none'
 export type ChangedWords = 'word-alt' | 'char' | 'none'
 export type CommentPlacement = 'beside' | 'inline'
 
-/** How code looks: diffs, and the code font everywhere. */
+/** How code looks: diffs and their theme, and the code font everywhere. */
 export interface CodeDisplay {
   layout: DiffLayout
   markers: ChangeMarkers
@@ -19,6 +20,11 @@ export interface CodeDisplay {
   font: string
   /** A CSS font-feature-settings value. Empty is `normal`. */
   fontFeatures: string
+  /** The names of Pierre's themes to show code in, one for each of the app's looks. */
+  lightTheme: string
+  darkTheme: string
+  /** Whether code sits on its theme's background instead of the app's. */
+  themeBackground: boolean
 }
 
 export const DEFAULT_CODE_DISPLAY: CodeDisplay = {
@@ -31,6 +37,38 @@ export const DEFAULT_CODE_DISPLAY: CodeDisplay = {
   comments: 'beside',
   font: '',
   fontFeatures: '',
+  lightTheme: 'pierre-light-soft',
+  darkTheme: 'pierre-dark-soft',
+  themeBackground: false,
+}
+
+/** Pierre tags each theme as one of these, and the app's look picks between them. */
+export type ColorScheme = 'light' | 'dark'
+
+export interface CodeTheme {
+  name: string
+  label: string
+}
+
+/** Every theme Pierre ships for that look, in Pierre's order. */
+export function codeThemes(scheme: ColorScheme): CodeTheme[] {
+  return themes.getThemes({ colorScheme: scheme }).map(theme => ({
+    name: theme.name,
+    label: theme.displayName ?? titleCase(theme.name),
+  }))
+}
+
+/** Pierre has no display name for the themes it takes from Shiki. */
+const titleCase = (name: string) =>
+  name
+    .split('-')
+    .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ')
+
+/** A saved theme Pierre no longer ships, or one for the other look, would leave code unreadable. */
+function shownTheme(name: string, scheme: ColorScheme): string {
+  if (themes.getTheme(name)?.colorScheme === scheme) return name
+  return scheme === 'light' ? DEFAULT_CODE_DISPLAY.lightTheme : DEFAULT_CODE_DISPLAY.darkTheme
 }
 
 /** Settings added later fall back to their defaults. */
@@ -93,7 +131,7 @@ export function diffOptions<LAnnotation = undefined>(
   canExpand: boolean,
 ): FileDiffOptions<LAnnotation, undefined> {
   return {
-    theme: { dark: 'pierre-dark', light: 'pierre-light' },
+    theme: { light: shownTheme(display.lightTheme, 'light'), dark: shownTheme(display.darkTheme, 'dark') },
     themeType,
     preferredHighlighter: highlighter,
     diffStyle,

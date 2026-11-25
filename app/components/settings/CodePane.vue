@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { EDITOR_PRESETS, EDITOR_VARIABLES, type EditorId } from '@core/domain/editor'
 import {
+  codeThemes,
   ligaturesOn,
   withLigatures,
   type ChangedWords,
+  type ColorScheme,
   type ChangeMarkers,
   type CommentPlacement,
   type DiffLayout,
@@ -32,6 +34,13 @@ const changedWordsOptions: { label: string; value: ChangedWords }[] = [
   { label: 'Characters', value: 'char' },
   { label: 'Off', value: 'none' },
 ]
+/** Each look lists only its own themes, so code stays readable on that look's background. */
+const themeOptionsFor = (scheme: ColorScheme) =>
+  codeThemes(scheme).map(theme => ({ label: theme.label, value: theme.name }))
+const lightThemeOptions = themeOptionsFor('light')
+const darkThemeOptions = themeOptionsFor('dark')
+const pickLightTheme = whenPicked(lightThemeOptions, lightTheme => setCodeDisplay({ lightTheme }))
+const pickDarkTheme = whenPicked(darkThemeOptions, darkTheme => setCodeDisplay({ darkTheme }))
 const pickLayout = whenPicked(layoutOptions, layout => setCodeDisplay({ layout }))
 const pickComments = whenPicked(commentOptions, comments => setCodeDisplay({ comments }))
 const pickMarkers = whenPicked(markerOptions, markers => setCodeDisplay({ markers }))
@@ -115,6 +124,37 @@ const SAMPLE_PATCH = `diff --git a/src/retry.ts b/src/retry.ts
     </figure>
     <div class="min-w-0 space-y-5 @3xl:col-start-1 @3xl:row-start-1">
       <SettingsSection label="Diffs">
+        <SettingsRow v-slot="{ id }" label="Light theme">
+          <USelectMenu
+            :id="id"
+            :model-value="codeDisplay.lightTheme"
+            :items="lightThemeOptions"
+            value-key="value"
+            class="w-56"
+            @update:model-value="pickLightTheme"
+          />
+        </SettingsRow>
+        <SettingsRow v-slot="{ id }" label="Dark theme">
+          <USelectMenu
+            :id="id"
+            :model-value="codeDisplay.darkTheme"
+            :items="darkThemeOptions"
+            value-key="value"
+            class="w-56"
+            @update:model-value="pickDarkTheme"
+          />
+        </SettingsRow>
+        <SettingsRow
+          v-slot="{ id }"
+          label="Use the theme’s background"
+          description="Otherwise code sits on the app’s background."
+        >
+          <USwitch
+            :id="id"
+            :model-value="codeDisplay.themeBackground"
+            @update:model-value="setCodeDisplay({ themeBackground: $event })"
+          />
+        </SettingsRow>
         <SettingsRow
           label="Layout"
           description="Auto shows side by side when there’s room, and stacked when the diff is narrow."

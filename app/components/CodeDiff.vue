@@ -44,9 +44,9 @@ defineSlots<{
 }>()
 
 /**
- * The diff sits on the app's surface, with the app's quieter text for line numbers and
- * separators. The theme's own colors stay for the code and its changes. Pierre puts this
- * in its last layer, after the theme.
+ * Unless the theme's own background is chosen, the diff sits on the app's surface, with the
+ * app's quieter text for line numbers and separators. The theme's own colors stay for the
+ * code and its changes. Pierre puts this in its last layer, after the theme.
  */
 const APP_SURFACE = `
 :host {
@@ -120,7 +120,7 @@ const options = computed((): FileDiffOptions<Annotation, undefined> => ({
     Boolean(props.loadContents),
   ),
   loadDiffFiles: props.loadContents && loaderOf(props.loadContents),
-  unsafeCSS: APP_SURFACE + marksCss.value,
+  unsafeCSS: (codeDisplay.value.themeBackground ? '' : APP_SURFACE) + marksCss.value,
   enableGutterUtility: props.commenting,
   onGutterUtilityClick: (range: SelectedLineRange) => emit('comment', rangeOf(range)),
   renderAnnotation: annotationTarget,
