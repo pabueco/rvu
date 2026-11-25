@@ -2,12 +2,14 @@ import { placeholderEdit } from '@core/compose/attachments'
 import type { ReplyHow } from '@core/compose/reply'
 import {
   holdDraft,
+  isNewComment,
   newCommentDraft,
   newDraft,
   pendingAfterPush,
   queueForPush,
   reconcileInterrupted,
   type Draft,
+  type NewCommentDraft,
   type PushPrompt,
 } from '@core/drafts/drafts'
 import { sendDraft } from '@core/drafts/runner'
@@ -159,9 +161,10 @@ async function sendNewComment(threadKey: string, how: ReplyHow = 'comment'): Pro
 }
 
 /** Oldest first, as they were started. */
-function newCommentsOn(prKey: string, path: string): Draft[] {
+function newCommentsOn(prKey: string, path: string): NewCommentDraft[] {
   return [...drafts.value.values()]
-    .filter(draft => draft.prKey === prKey && draft.anchor?.path === path)
+    .filter(isNewComment)
+    .filter(draft => draft.prKey === prKey && draft.anchor.path === path)
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
 }
 

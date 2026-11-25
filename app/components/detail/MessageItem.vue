@@ -2,6 +2,7 @@
 import { hasUploadPlaceholder, UPLOAD_PENDING_MESSAGE } from '@core/compose/attachments'
 import { previewOf, shortAgo } from '@core/domain/preview'
 import { REACTIONS, reactorsLabel } from '@core/domain/reactions'
+import { editorContextOf } from '@core/compose/editing'
 import { inlineCommentsLabel } from '@core/domain/threadTimeline'
 import type { ThreadView } from '@core/domain/threadView'
 import type { ConvEvent, ReactorLists } from '@core/domain/types'
@@ -185,7 +186,7 @@ async function saveEdit() {
           <EditorReplyEditor
             ref="editor"
             v-model="editText"
-            :view="view"
+            :context="editorContextOf(view)"
             placeholder="Write something… Use @ to mention someone."
             @submit="saveEdit"
           />

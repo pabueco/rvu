@@ -64,9 +64,13 @@ export function newDraft(threadKey: string, prKey: string, now: string): Draft {
   }
 }
 
+export type NewCommentDraft = Draft & { anchor: NewCommentAnchor }
+
+export const isNewComment = (draft: Draft): draft is NewCommentDraft => draft.anchor !== null
+
 export const newCommentKey = (prKey: string, id: string) => `${prKey}:new:${id}`
 
-export function newCommentDraft(prKey: string, id: string, anchor: NewCommentAnchor, now: string): Draft {
+export function newCommentDraft(prKey: string, id: string, anchor: NewCommentAnchor, now: string): NewCommentDraft {
   return { ...newDraft(newCommentKey(prKey, id), prKey, now), anchor }
 }
 

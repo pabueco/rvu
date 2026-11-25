@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseLogins, quoteBlock, rankMentions, suggestionBlock, type MentionableUser } from './editing'
+import { editorContextOf, parseLogins, quoteBlock, rankMentions, suggestionBlock, type MentionableUser } from './editing'
 
 const users: MentionableUser[] = [
   { login: 'anna', name: 'Anna Smith' },
@@ -74,6 +74,27 @@ describe('quoteBlock', () => {
 
   it('handles the line endings GitHub stores and stray space around the text', () => {
     expect(quoteBlock('\n one\r\ntwo\n')).toBe('> one\n> two\n\n')
+  })
+})
+
+describe('editorContextOf', () => {
+  it("takes a thread's repo, its writers once each, its lines and its page", () => {
+    const thread = {
+      kind: 'code' as const,
+      isOutdated: false,
+      lineRange: { start: null, end: 1 },
+      diffHunk: '@@ -1 +1 @@\n+x',
+      url: 'https://github.com/o/r/pull/1#t',
+    }
+    const actor = (login: string) => ({ actor: { login, kind: 'user' as const } })
+    expect(
+      editorContextOf({ pr: { repo: 'o/r' }, thread, messages: [actor('ann'), actor('ben'), actor('ann'), { actor: null }] }),
+    ).toEqual({
+      repo: 'o/r',
+      participants: ['ann', 'ben'],
+      suggestion: '```suggestion\nx\n```\n',
+      webUrl: 'https://github.com/o/r/pull/1#t',
+    })
   })
 })
 

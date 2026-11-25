@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { ThreadView } from '@core/domain/threadView'
 import { hasUploadPlaceholder, UPLOAD_PENDING_MESSAGE } from '@core/compose/attachments'
-import { quoteBlock } from '@core/compose/editing'
+import { editorContextOf, quoteBlock } from '@core/compose/editing'
 import { canReplyIn, canResolve, canToggleResolved, type ReviewVerdict } from '@core/domain/types'
 import { canBeEmpty } from '@core/drafts/drafts'
 import { services } from '~/composables/useWorkspace'
@@ -36,6 +36,7 @@ const busy = ref<'send' | 'queue' | 'review' | 'resolve' | 'done' | null>(null)
 const actionError = ref<string | null>(null)
 const editor = ref<{ focus(): void; appendBlock(text: string): void } | null>(null)
 
+const editorContext = computed(() => editorContextOf(props.view))
 const canReply = computed(() => canReplyIn(props.view.thread))
 const hasText = computed(() => body.value.trim().length > 0)
 // What's typed during a send would be lost, or left on screen but not in the draft.
@@ -235,7 +236,7 @@ watch(quoteRequest, request => {
       <EditorReplyEditor
         ref="editor"
         v-model="body"
-        :view="view"
+        :context="editorContext"
         :placeholder="placeholder"
         :fill="side"
         :read-only="sending"

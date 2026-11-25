@@ -1,9 +1,34 @@
 import { parseDiffHunk } from '../domain/diffHunk'
+import type { ThreadView } from '../domain/threadView'
 import type { ThreadRecord } from '../domain/types'
 
 export interface MentionableUser {
   login: string
   name: string | null
+}
+
+/** What an editor needs to know about where its text goes. */
+export interface EditorContext {
+  repo: string
+  /** Logins to offer first when @-mentioning. */
+  participants: string[]
+  /** A suggestion block of the lines commented on, or null. */
+  suggestion: string | null
+  /** Opened by "Continue on GitHub". */
+  webUrl: string
+}
+
+export function editorContextOf(view: {
+  pr: Pick<ThreadView['pr'], 'repo'>
+  thread: Pick<ThreadRecord, 'kind' | 'diffHunk' | 'lineRange' | 'isOutdated' | 'url'>
+  messages: Pick<ThreadView['messages'][number], 'actor'>[]
+}): EditorContext {
+  return {
+    repo: view.pr.repo,
+    participants: [...new Set(view.messages.flatMap(m => (m.actor ? [m.actor.login] : [])))],
+    suggestion: suggestionBlock(view.thread),
+    webUrl: view.thread.url,
+  }
 }
 
 /**

@@ -7,14 +7,13 @@ import {
   withoutUploadPlaceholders,
   type AttachmentInfo,
 } from '@core/compose/attachments'
-import { suggestionBlock } from '@core/compose/editing'
-import type { ThreadView } from '@core/domain/threadView'
+import type { EditorContext } from '@core/compose/editing'
 import { HostError } from '@core/sync/interfaces'
 import { errorText } from '~/errorText'
 import { copyText, openExternal } from '~/platform/tauri'
 
 const props = defineProps<{
-  view: ThreadView
+  context: EditorContext
   modelValue: string
   placeholder?: string
   /** Where an upload's result goes if this editor is gone by the time it finishes. */
@@ -69,10 +68,9 @@ const editor = ref<{
   replacePlaceholder(placeholder: string, insert: string): boolean
 } | null>(null)
 
-onMounted(() => void loadMentionables(props.view.pr.repo))
+onMounted(() => void loadMentionables(props.context.repo))
 
-const mentions = computed(() => mentionables.value[props.view.pr.repo] ?? [])
-const participants = computed(() => [...new Set(props.view.messages.flatMap(m => (m.actor ? [m.actor.login] : [])))])
+const mentions = computed(() => mentionables.value[props.context.repo] ?? [])
 
 const preview = ref<{ source: string; html: string } | null>(null)
 const previewError = ref<string | null>(null)
@@ -95,7 +93,7 @@ async function render() {
   }
   previewLoading.value = true
   try {
-    const html = await renderPreview(props.view.pr.repo, source)
+    const html = await renderPreview(props.context.repo, source)
     if (request === latestRender) preview.value = { source, html }
   } catch (e) {
     if (request === latestRender) previewError.value = errorText(e)
@@ -157,9 +155,9 @@ function inEditor(action: () => void) {
   void nextTick(action)
 }
 
-const suggestion = computed(() => suggestionBlock(props.view.thread))
 function insertSuggestion() {
-  inEditor(() => editor.value?.insertBlock(suggestion.value!))
+  const { suggestion } = props.context
+  if (suggestion) inEditor(() => editor.value?.insertBlock(suggestion))
 }
 
 const handoffOpen = ref(false)
@@ -177,7 +175,7 @@ function finishUpload(placeholder: string, insert: string) {
 }
 
 async function upload(file: File, info: AttachmentInfo, placeholder: string) {
-  const repo = props.view.pr.repo
+  const repo = props.context.repo
   try {
     const bytes = new Uint8Array(await file.arrayBuffer())
     const url = await uploadAttachment(repo, { name: info.name, contentType: info.contentType, bytes })
@@ -218,7 +216,7 @@ async function continueOnGitHub() {
     await copyText(withoutUploadPlaceholders(text.value))
     // Starting a browser can take a while, and there's nothing left to do here.
     handoffOpen.value = false
-    await openExternal(props.view.thread.url)
+    await openExternal(props.context.webUrl)
   } catch (e) {
     handoffOpen.value = true
     handoffError.value = errorText(e)
@@ -278,7 +276,7 @@ defineExpose({
         </AppTooltip>
       </div>
       <span v-if="!$slots.intent" class="flex-1" />
-      <AppTooltip v-if="suggestion" text="Insert a suggestion block with these lines">
+      <AppTooltip v-if="context.suggestion" text="Insert a suggestion block with these lines">
         <UButton
           icon="i-lucide-file-diff"
           label="Suggest change"
@@ -298,7 +296,7 @@ defineExpose({
           v-model="text"
           :placeholder="placeholder ?? 'Write a reply… Use @ to mention someone.'"
           :mentions="mentions"
-          :participants="participants"
+          :participants="context.participants"
           :fill="fill"
           :read-only="readOnly"
           @submit="emit('submit')"
@@ -339,7 +337,7 @@ defineExpose({
     <UModal v-model:open="handoffOpen" title="Continue on GitHub" :description="handoffReason">
       <template #body>
         <div class="space-y-3 text-sm">
-          <p>Your text gets copied, and this thread opens on GitHub. Paste the text there and add your file.</p>
+          <p>Your text gets copied, and GitHub opens where it goes. Paste the text there and add your file.</p>
           <p v-if="handoffError" class="text-sm text-error" role="alert">
             {{ handoffError }}
           </p>
