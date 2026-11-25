@@ -2,7 +2,7 @@
 import type { PullRequest } from '@core/domain/types'
 import type { CommentItem } from '@core/views/diffComments'
 
-defineProps<{ item: CommentItem; pr: PullRequest; patch: string; collapsed: boolean; autofocus: boolean }>()
+defineProps<{ item: CommentItem; pr: PullRequest; hunks: string | null; collapsed: boolean; autofocus: boolean }>()
 const emit = defineEmits<{ hover: [on: boolean]; focusLines: []; toggle: []; focused: [] }>()
 
 /** Leaving for something inside, such as the editor, is still being on it. */
@@ -31,7 +31,7 @@ function onFocusOut(event: FocusEvent) {
       v-else
       :draft="item.draft"
       :pr="pr"
-      :patch="patch"
+      :hunks="hunks"
       :autofocus="autofocus"
       @focused="emit('focused')"
     />

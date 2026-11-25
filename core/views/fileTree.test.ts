@@ -23,13 +23,10 @@ function outline(nodes: FileTreeNode[], indent = ''): string[] {
 }
 
 describe('fileTree', () => {
-  it('keeps only the paths asked for, and the one to keep', () => {
+  it('keeps only the paths asked for, even leaving out the one kept while seen files are hidden', () => {
     const files = ['a.ts', 'b.ts', 'c.ts'].map(file)
     expect(outline(fileTree(files, { ...options, onlyPaths: new Set(['a.ts']) }))).toEqual(['a.ts'])
-    expect(outline(fileTree(files, { ...options, onlyPaths: new Set(['a.ts']), keepPath: 'c.ts' }))).toEqual([
-      'a.ts',
-      'c.ts',
-    ])
+    expect(outline(fileTree(files, { ...options, onlyPaths: new Set(['a.ts']), keepPath: 'c.ts' }))).toEqual(['a.ts'])
   })
 
   it('nests folders, folders before files, each in name order', () => {

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { FileChange } from '@core/domain/prFiles'
 import type { CommentPlace, PullRequest } from '@core/domain/types'
-import { commentItems, type CommentItem, type CommentLines } from '@core/views/diffComments'
+import type { SideLines } from '@core/domain/codeLocation'
+import { commentItems, type CommentItem } from '@core/views/diffComments'
 import { commentPlacementFor } from '~/codeDisplay'
 import type { LineMark } from '~/diffMarks'
 import { errorText } from '~/errorText'
@@ -21,17 +22,27 @@ const { newCommentsOn, startNewComment } = useDrafts()
 const { codeDisplay } = useCodeDisplay()
 const toast = useToast()
 
+const commenting = computed(() => files.canCommentOn(props.file.path))
 const drafts = computed(() =>
-  files.canComment.value
-    ? newCommentsOn(props.pr.key, props.file.path).filter(draft =>
-        files.showsPlace(props.file.path, draft.anchor.place),
-      )
-    : [],
+  newCommentsOn(props.pr.key, props.file.path).filter(draft => files.showsPlace(props.file.path, draft.anchor.place)),
 )
 const items = computed(() => commentItems(files.threadsShownFor(props.file.path), drafts.value, props.pr.headOid))
 const itemOf = computed(
   () => new Map<string, CommentItem>([...items.value.above, ...items.value.onLines].map(item => [item.key, item])),
 )
+
+const anchors = shallowRef(new Map<string, HTMLElement>())
+/**
+ * Items whose lines the diff didn't draw, such as lines only shown once expanded. They go
+ * above the first hunk rather than nowhere.
+ */
+const undrawn = ref(new Set<string>())
+function onRendered(targets: Map<string, HTMLElement>) {
+  anchors.value = targets
+  undrawn.value = new Set(annotations.value.flatMap(({ key }) => (targets.has(key) ? [] : [key])))
+}
+const above = computed(() => [...items.value.above, ...items.value.onLines.filter(({ key }) => undrawn.value.has(key))])
+const atLines = computed(() => items.value.onLines.filter(({ key }) => !undrawn.value.has(key)))
 /** The item at a key, as a list of none or one, for the slots that are given only a key. */
 function itemsAt(key: string): CommentItem[] {
   const item = itemOf.value.get(key)
@@ -43,15 +54,23 @@ const width = ref(0)
 const resized = new ResizeObserver(([entry]) => {
   if (entry) width.value = entry.contentRect.width
 })
+// Read at once, so a diff doesn't first draw inline and then move its comments aside.
 watch(container, (element, previous) => {
   if (previous) resized.unobserve(previous)
-  if (element) resized.observe(element)
+  if (!element) return
+  width.value = element.clientWidth
+  resized.observe(element)
 })
 onBeforeUnmount(() => resized.disconnect())
 
-/** A diff without comments keeps its whole width. */
+/**
+ * The column stays while comments can be written, so starting one doesn't narrow the code
+ * under the cursor. A diff that can have none keeps its whole width.
+ */
 const beside = computed(
-  () => itemOf.value.size > 0 && commentPlacementFor(codeDisplay.value.comments, width.value) === 'beside',
+  () =>
+    (commenting.value || itemOf.value.size > 0) &&
+    commentPlacementFor(codeDisplay.value.comments, width.value) === 'beside',
 )
 
 /** Beside the diff, a card lines up with its first line. Between the lines, it goes after the last. */
@@ -62,14 +81,13 @@ const annotations = computed(() =>
     line: beside.value ? lines.start : lines.end,
   })),
 )
-const anchors = shallowRef(new Map<string, HTMLElement>())
 const marginCards = computed(() => [
-  ...items.value.above.map(({ key }) => ({ key, anchor: 'top' as const })),
-  ...items.value.onLines.map(({ key }) => ({ key, anchor: anchors.value.get(key) ?? null })),
+  ...above.value.map(({ key }) => ({ key, anchor: 'top' as const })),
+  ...atLines.value.map(({ key }) => ({ key, anchor: anchors.value.get(key) ?? null })),
 ])
 
 const marks = computed(() =>
-  items.value.onLines.flatMap((item): LineMark[] =>
+  atLines.value.flatMap((item): LineMark[] =>
     item.kind === 'thread' ? [{ ...item.lines, tone: item.thread.needsYou ? 'attention' : 'neutral' }] : [],
   ),
 )
@@ -77,7 +95,7 @@ const marks = computed(() =>
 const hovered = ref<string | null>(null)
 /** The thread whose lines were asked for, which stays tinted until another is. */
 const picked = ref<string | null>(null)
-const highlight = computed<CommentLines | null>(() => {
+const highlight = computed<SideLines | null>(() => {
   const key = hovered.value ?? picked.value
   return (key && itemOf.value.get(key)?.lines) || null
 })
@@ -87,13 +105,16 @@ function hover(key: string, on: boolean) {
   else if (hovered.value === key) hovered.value = null
 }
 
+/** Not `scrollIntoView`, which can also move the page behind the pane. */
+function scrollTo(element: HTMLElement | null | undefined) {
+  const pane = props.scroller
+  if (!element || !pane) return
+  pane.scrollTop += element.getBoundingClientRect().top - pane.getBoundingClientRect().top - pane.clientHeight / 3
+}
+
 function showLines(key: string) {
   picked.value = key
-  const anchor = anchors.value.get(key)
-  const pane = props.scroller
-  if (!anchor || !pane) return
-  // Not `scrollIntoView`, which can also move the page behind the pane.
-  pane.scrollTop += anchor.getBoundingClientRect().top - pane.getBoundingClientRect().top - pane.clientHeight / 3
+  scrollTo(anchors.value.get(key))
 }
 
 /** Resolved and outdated threads start as one line. */
@@ -122,26 +143,34 @@ async function startComment(place: CommentPlace) {
 }
 
 /** Locally, the old side is the local merge base, whose line numbers may not be GitHub's. */
-function onComment(lines: CommentLines) {
+function onComment(lines: SideLines) {
   if (files.source.value === 'local' && lines.side === 'old') return
   void startComment({ subject: 'lines', ...lines, startSide: lines.side })
 }
 
-// A new comment opened from Drafts takes the focus once its box is there, which brings it into view.
+/**
+ * A new comment opened from Drafts: once the diff has drawn it, the pane goes to its lines,
+ * or to the top for one above the first hunk, and its box takes the cursor.
+ */
 watch(
-  [files.revealRequest, itemOf],
-  ([request, shown]) => {
-    if (!request || !shown.has(request.key)) return
-    focusing.value = request.key
+  [files.revealRequest, itemOf, anchors],
+  ([request, shown, drawn]) => {
+    const item = request && shown.get(request.key)
+    if (!item) return
+    const anchor = drawn.get(item.key)
+    if (item.lines && !anchor && !undrawn.value.has(item.key)) return
+    if (anchor) showLines(item.key)
+    else scrollTo(container.value)
+    focusing.value = item.key
     files.revealRequest.value = null
   },
-  { immediate: true },
+  { flush: 'post', immediate: true },
 )
 
 const bindings = (item: CommentItem) => ({
   item,
   pr: props.pr,
-  patch: props.patch,
+  hunks: props.file.patch,
   collapsed: collapsed(item),
   autofocus: item.key === focusing.value,
   onHover: (on: boolean) => hover(item.key, on),
@@ -158,7 +187,7 @@ defineExpose({ startComment })
 <template>
   <div ref="container" :class="beside ? 'flex items-start gap-6' : 'space-y-2'">
     <template v-if="!beside">
-      <FilesDiffComment v-for="item in items.above" :key="item.key" v-bind="bindings(item)" />
+      <FilesDiffComment v-for="item in above" :key="item.key" v-bind="bindings(item)" />
     </template>
     <CodeDiff
       class="min-w-0 flex-1"
@@ -168,12 +197,13 @@ defineExpose({ startComment })
       :annotations="annotations"
       :marks="marks"
       :highlight="highlight"
-      :commenting="files.canComment.value"
+      :commenting="commenting"
       @comment="onComment"
-      @annotations-rendered="anchors = $event"
+      @annotations-rendered="onRendered"
     >
+      <!-- Inside Pierre's code, which would otherwise lend it the code's font. -->
       <template #annotation="{ annotationKey }">
-        <div v-if="!beside" class="p-2">
+        <div v-if="!beside" class="p-2 font-sans text-base/normal text-default whitespace-normal">
           <FilesDiffComment v-for="item in itemsAt(annotationKey)" :key="item.key" v-bind="bindings(item)" />
         </div>
       </template>

@@ -360,9 +360,11 @@ const pickedPath = computed(() => (state.value && pickedPaths.value[state.value.
 
 /** Every code thread of the PR on screen, before the Comments filter. */
 const allDiffThreads = computed<DiffThread[]>(() => {
-  const { snapshots, threads, viewer } = useWorkspace()
+  const { snapshots, threads, viewer, policy } = useWorkspace()
   const snapshot = state.value && snapshots.value.get(state.value.prKey)
-  return snapshot && viewer.value ? diffThreadsOf(snapshot, threads.value, viewer.value) : []
+  return snapshot && viewer.value
+    ? diffThreadsOf(snapshot, threads.value, viewer.value, policy.value.ignoredLogins)
+    : []
 })
 
 const commentOptions = computed(() => {
@@ -403,6 +405,9 @@ function showsPlace(path: string, place: CommentPlace | null): boolean {
   if (source.value === 'difference' || differing.value.has(path)) return false
   return showsInLocal(place)
 }
+
+/** Comments can be written where they can show: in Local, only on files whose content is GitHub's. */
+const canCommentOn = (path: string) => showsPlace(path, { subject: 'file' })
 
 /** The file's threads the version on screen can place. */
 function threadsShownFor(path: string): DiffThread[] {
@@ -637,6 +642,7 @@ export function usePrFiles() {
     revealRequest,
     reveal,
     showsPlace,
+    canCommentOn,
     threadsShownFor,
     hiddenThreadCount,
     canComment,

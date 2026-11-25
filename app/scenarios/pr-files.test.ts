@@ -232,7 +232,7 @@ describe('comments', () => {
       ...extraPrs,
     )
     world.github.setFiles(pullRequest.key, [fileChange('a.ts'), fileChange('b.ts'), fileChange('c.ts')])
-    for (const extra of extraPrs) world.github.setFiles(extra.pr.key, [fileChange('a.ts')])
+    for (const extra of extraPrs) world.github.setFiles(extra.pr.key, [fileChange('a.ts'), fileChange('b.ts')])
     await addRepoToDb(world, 'o/r')
     return { world, pullRequest }
   }
@@ -282,6 +282,21 @@ describe('comments', () => {
     expect(app.commentFilterMisses()).toBe(true)
   })
 
+  it('a person filter leaves out a file picked there before', async () => {
+    const { world } = await worldWithThreads(
+      [{ record: codeThread(one, 't1', { path: 'a.ts' }), by: jade }],
+      [snapshot(pr(2))],
+    )
+    const app = await boot(world)
+    await app.openFiles(2)
+    await app.nextUnseen()
+    expect(app.selectedFile()).toBe('b.ts')
+    await app.setCommentFilter({ kind: 'person', login: 'jade' })
+
+    expect(paths(app)).toEqual([])
+    expect(app.commentFilterMisses()).toBe(true)
+  })
+
   it('hide resolved threads drops them, also from the counts', async () => {
     const t1 = codeThread(one, 't1', { path: 'a.ts', isResolved: true })
     const { world } = await worldWithThreads([{ record: t1, by: anna }])
@@ -315,5 +330,19 @@ describe('comments', () => {
     expect(app.fileThreads('b.ts')).toEqual([newSide.key])
     expect(app.hiddenThreadCount('a.ts')).toBe(1)
     expect(app.hiddenThreadCount('b.ts')).toBe(1)
+  })
+
+  it('Local offers commenting only on files matching GitHub', async () => {
+    const { world } = await worldWithThreads([])
+    localBranch(world, [fileChange('a.ts', { blobSha: 'local-a' }), fileChange('b.ts')])
+    const app = await boot(world)
+    await app.setCheckout('o/r', CHECKOUT)
+    await app.openFiles(1)
+    expect(app.canCommentOn('a.ts')).toBe(true)
+
+    await app.setFileSource('local')
+
+    expect(app.canCommentOn('a.ts')).toBe(false)
+    expect(app.canCommentOn('b.ts')).toBe(true)
   })
 })

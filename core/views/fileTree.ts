@@ -24,7 +24,7 @@ export interface FileTreeOptions {
   filter: string
   hideSeen: boolean
   seenOf: (file: FileChange) => SeenState
-  /** Stays listed while seen files or files without comments are hidden, so marking it doesn't pull it away. */
+  /** Stays listed while seen files are hidden, so marking it doesn't pull it away. */
   keepPath: string | null
   /** When set, only these files are listed. */
   onlyPaths: ReadonlySet<string> | null
@@ -48,7 +48,7 @@ export function fileTree(
   for (const file of files) {
     if (query && !file.path.toLowerCase().includes(query)) continue
     if (file.path !== keepPath && hideSeen && seenOf(file) === 'seen') continue
-    if (file.path !== keepPath && onlyPaths && !onlyPaths.has(file.path)) continue
+    if (onlyPaths && !onlyPaths.has(file.path)) continue
     let dir = root
     for (const part of file.path.split('/').slice(0, -1)) {
       let next = dir.dirs.get(part)

@@ -84,9 +84,9 @@ function snapshot(threads: ThreadRecord[], events: ConvEvent[], pending: Pending
   }
 }
 
-function threadsOf(s: PullSnapshot): DiffThread[] {
+function threadsOf(s: PullSnapshot, ignoredLogins: string[] = []): DiffThread[] {
   const views = deriveThreadViews({ snapshots: [s], viewer, local: emptyLocalState() })
-  return diffThreadsOf(s, views, viewer)
+  return diffThreadsOf(s, views, viewer, ignoredLogins)
 }
 
 const pendingComment = (id: string, threadKey: string | null): PendingReviewComment => ({
@@ -111,6 +111,13 @@ describe('diffThreadsOf', () => {
     const t1 = thread('t1')
     const s = snapshot([t1], [comment(t1.key, jade), comment(t1.key, me, { pending: true })])
     expect(threadsOf(s)[0]!.authors).toEqual([jade, me])
+  })
+
+  it('leaves out logins the viewer ignores, keeping their threads', () => {
+    const t1 = thread('t1')
+    const s = snapshot([t1], [comment(t1.key, ciBot), comment(t1.key, jade)])
+    expect(threadsOf(s, ['CI-bot'])[0]!.authors).toEqual([jade])
+    expect(threadsOf(snapshot([t1], [comment(t1.key, ciBot)]), ['ci-bot'])).toHaveLength(1)
   })
 
   it('turns a comment that exists only in the pending review into a thread of its own', () => {

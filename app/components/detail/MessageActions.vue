@@ -122,7 +122,7 @@ const menu = computed(() => {
             {
               label: 'Quote reply',
               icon: 'i-lucide-quote',
-              onSelect: whenClosed(() => requestQuote(selectedText || event.body!)),
+              onSelect: whenClosed(() => requestQuote(view.thread.key, selectedText || event.body!)),
             },
           ],
         ]

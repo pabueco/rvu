@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { lineLabel, lineSpan, pathWithLines, placeLabel, placeOf } from './codeLocation'
+import { lineLabel, lineSpan, pathWithLines, placeLabel, placeOf, sideLines } from './codeLocation'
 import type { CommentPlace } from './types'
 
 describe('lineSpan', () => {
@@ -62,5 +62,14 @@ describe('placeLabel', () => {
     expect(placeLabel(lines('new', 64, 65))).toBe('Lines 64–65')
     expect(placeLabel(lines('old', 26, 26))).toBe('Line 26 (old)')
     expect(placeLabel(null)).toBe('Outdated')
+  })
+})
+
+describe('a range that starts on the other side', () => {
+  const crossing: CommentPlace = { subject: 'lines', side: 'new', startSide: 'old', start: 5, end: 7 }
+
+  it('is taken as its last line, as numbers on two sides have no order', () => {
+    expect(sideLines(crossing)).toEqual({ side: 'new', start: 7, end: 7 })
+    expect(placeLabel(crossing)).toBe('Line 7')
   })
 })

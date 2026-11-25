@@ -27,7 +27,8 @@ function measure() {
   const container = props.container
   if (!container) return
   const origin = container.getBoundingClientRect().top
-  // A card whose anchor isn't drawn yet waits, rather than showing at the wrong lines. Cards
+  // A card whose anchor isn't drawn yet waits, rather than showing at the wrong lines. It
+  // stays focusable meanwhile, so a comment just started can take the cursor. Cards
   // above the first hunk come first, and a stable sort keeps them that way.
   const wanted = props.cards
     .flatMap(({ key, anchor }) =>
@@ -88,7 +89,7 @@ onBeforeUnmount(() => {
       :key="card.key"
       :ref="element => track(card.key, element as Element | null)"
       class="absolute inset-x-0"
-      :class="{ invisible: !tops.has(card.key) }"
+      :class="{ 'opacity-0': !tops.has(card.key) }"
       :style="{ top: `${tops.get(card.key) ?? 0}px` }"
     >
       <slot name="card" :card-key="card.key" />

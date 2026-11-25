@@ -1,4 +1,4 @@
-import type { CommentPlace, ThreadRecord } from './types'
+import type { CommentPlace, DiffSide, ThreadRecord } from './types'
 
 /** Lines of a file, both ends included. */
 export interface LineSpan {
@@ -35,10 +35,26 @@ export function placeOf(
   return { subject: 'lines', side: 'new', startSide: 'new', ...span }
 }
 
+/** Lines on one side of a diff. */
+export interface SideLines extends LineSpan {
+  side: DiffSide
+}
+
+/**
+ * The lines a place covers. A range that starts on the other side is taken as its last line,
+ * as numbers on two sides can't be put in order.
+ */
+export function sideLines(place: CommentPlace | null): SideLines | null {
+  if (place?.subject !== 'lines') return null
+  const start = place.startSide === place.side ? place.start : place.end
+  return { side: place.side, start, end: place.end }
+}
+
 /** `File`, `Line 165`, `Lines 64–65` or `Line 26 (old)`. */
 export function placeLabel(place: CommentPlace | null): string {
   if (!place) return 'Outdated'
-  if (place.subject === 'file') return 'File'
-  const lines = place.start === place.end ? `Line ${place.end}` : `Lines ${place.start}–${place.end}`
-  return place.side === 'old' ? `${lines} (old)` : lines
+  const span = sideLines(place)
+  if (!span) return 'File'
+  const lines = span.start === span.end ? `Line ${span.end}` : `Lines ${span.start}–${span.end}`
+  return span.side === 'old' ? `${lines} (old)` : lines
 }

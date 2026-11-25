@@ -143,6 +143,8 @@ export interface App {
   hiddenThreadCount(path: string): number
   /** The Comments menu's pick took no part on this PR. */
   commentFilterMisses(): boolean
+  /** Whether the file's diff offers "+" and "Comment on file". */
+  canCommentOn(path: string): boolean
   // Drafts
   /** Types into the thread's reply box. Nothing waits, so the autosave pause stays visible. */
   type(threadKey: string, text: string): void
@@ -649,6 +651,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     fileThreads: path => prFiles.threadsShownFor(path).map(t => t.key),
     hiddenThreadCount: path => prFiles.hiddenThreadCount(path),
     commentFilterMisses: () => prFiles.commentFilterMisses.value,
+    canCommentOn: path => prFiles.canCommentOn(path),
     // Drafts
     type: (threadKey, text) => drafts.updateText(threadOf(threadKey), text),
     draftText: threadKey => drafts.drafts.value.get(threadKey)?.body ?? null,

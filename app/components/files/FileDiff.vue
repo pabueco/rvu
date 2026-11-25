@@ -120,7 +120,7 @@ async function toggleSeen() {
             </template>
           </UButton>
         </AppTooltip>
-        <AppTooltip v-if="files.canComment.value && patch && !folded" text="Comment on file">
+        <AppTooltip v-if="files.canCommentOn(file.path) && patch && !folded" text="Comment on file">
           <UButton
             icon="i-lucide-message-square-plus"
             aria-label="Comment on file"

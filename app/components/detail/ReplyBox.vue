@@ -229,9 +229,12 @@ const toggleResolved = () => run('resolve', () => setResolved(props.view, !props
 const toggleDone = () => run('done', () => (props.view.overridden ? clearOverride(props.view) : markDone(props.view)))
 
 const { focusRequest, quoteRequest } = useThreadNavigation()
-watch(focusRequest, () => editor.value?.focus())
+// The reply shortcut is for the thread open in Conversation, not the many boxes in a diff.
+watch(focusRequest, () => {
+  if (!props.inDiff) editor.value?.focus()
+})
 watch(quoteRequest, request => {
-  if (request) editor.value?.appendBlock(quoteBlock(request.text))
+  if (request?.threadKey === key.value) editor.value?.appendBlock(quoteBlock(request.text))
 })
 </script>
 

@@ -132,11 +132,18 @@ const fileDiff = computed(() => processFile(props.patch, { isGitDiff: true }))
 const selection = computed(() =>
   props.highlight ? { ...props.highlight, side: pierreSide(props.highlight.side) } : null,
 )
+/** Pierre keeps an annotation's element while its metadata is the same object. */
+const metadataByKey = new Map<string, Annotation>()
+function metadataOf(key: string): Annotation {
+  let metadata = metadataByKey.get(key)
+  if (!metadata) metadataByKey.set(key, (metadata = { key }))
+  return metadata
+}
 const lineAnnotations = computed(() =>
   (JSON.parse(annotationsJson.value) as Annotated[]).map(({ key, side, line }): DiffLineAnnotation<Annotation> => ({
     side: pierreSide(side),
     lineNumber: line,
-    metadata: { key },
+    metadata: metadataOf(key),
   })),
 )
 
@@ -181,8 +188,15 @@ watch(options, next => {
 watch(fileDiff, render)
 watch(selection, next => instance?.setSelectedLines(next))
 watch(lineAnnotations, next => {
+  const focused = document.activeElement
   instance?.setLineAnnotations(next)
   instance?.rerender()
+  // An annotation whose place in the list moved gets a new element, and Vue carries its
+  // content over, which drops the focus of whatever was being typed in.
+  if (focused instanceof HTMLElement && host.value?.contains(focused))
+    void nextTick(() => {
+      if (document.activeElement !== focused) focused.focus({ preventScroll: true })
+    })
 })
 
 onBeforeUnmount(() => {

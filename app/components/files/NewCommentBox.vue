@@ -2,14 +2,16 @@
 import { hasUploadPlaceholder, UPLOAD_PENDING_MESSAGE } from '@core/compose/attachments'
 import { suggestionBlock, type EditorContext } from '@core/compose/editing'
 import type { ReplyHow } from '@core/compose/reply'
-import { placeLabel } from '@core/domain/codeLocation'
+import { placeLabel, sideLines } from '@core/domain/codeLocation'
 import type { PullRequest } from '@core/domain/types'
 import { writtenOnOlderHead, type NewCommentDraft } from '@core/drafts/drafts'
 import { errorText } from '~/errorText'
 
-/** `patch` is the file's, for suggesting changes to the lines commented on. */
-/** With `autofocus`, its editor takes the focus, such as when it was just started, and says so with `focused`. */
-const props = defineProps<{ draft: NewCommentDraft; pr: PullRequest; patch: string | null; autofocus?: boolean }>()
+/**
+ * `hunks` are the file's, for suggesting changes to the lines commented on. With `autofocus`,
+ * its editor takes the focus once it's there, such as when it was just started, and says so.
+ */
+const props = defineProps<{ draft: NewCommentDraft; pr: PullRequest; hunks: string | null; autofocus?: boolean }>()
 const emit = defineEmits<{ focused: [] }>()
 
 const { snapshots } = useWorkspace()
@@ -20,13 +22,14 @@ const key = computed(() => props.draft.threadKey)
 const place = computed(() => props.draft.anchor.place)
 
 const context = computed<EditorContext>(() => {
-  const lines = place.value.subject === 'lines' && place.value.side === 'new' ? place.value : null
+  const lines = sideLines(place.value)
   return {
     repo: props.pr.repo,
     participants: [],
-    suggestion: lines
-      ? suggestionBlock({ kind: 'code', diffHunk: props.patch, lineRange: lines, isOutdated: false })
-      : null,
+    suggestion:
+      lines?.side === 'new'
+        ? suggestionBlock({ kind: 'code', diffHunk: props.hunks, lineRange: lines, isOutdated: false })
+        : null,
     webUrl: `${props.pr.url}/files`,
   }
 })
@@ -94,15 +97,11 @@ const primary = computed(() => actions.value[0])
 const secondary = computed(() => actions.value[1])
 
 const editor = ref<{ focus(): void } | null>(null)
-watch(
-  () => props.autofocus,
-  wanted => {
-    if (!wanted) return
-    editor.value?.focus()
-    emit('focused')
-  },
-  { immediate: true, flush: 'post' },
-)
+watch([() => props.autofocus, editor], ([wanted, ready]) => {
+  if (!wanted || !ready) return
+  ready.focus()
+  emit('focused')
+})
 </script>
 
 <template>

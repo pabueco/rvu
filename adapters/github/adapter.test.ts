@@ -71,8 +71,19 @@ describe('GitHubAdapter writes', () => {
       expect(JSON.parse(requests[0]!.body!)).not.toHaveProperty('start_line')
     })
 
+    it('fails when GitHub makes no thread, as for a review that was discarded', async () => {
+      const { adapter } = adapterWith(() => ({
+        body: JSON.stringify({
+          data: { addPullRequestReviewThread: null },
+          errors: [{ type: 'NOT_FOUND', message: 'Could not resolve to a node with the global id of R1' }],
+        }),
+      }))
+      const anchor = { path: 'a.ts', place: { subject: 'file' as const }, commit: 'h1' }
+      await expect(adapter.addReviewThread('R1', anchor, 'hi')).rejects.toThrow('may have been discarded')
+    })
+
     it('adds a thread to the pending review', async () => {
-      const { adapter, requests } = adapterWith(() => ok({}))
+      const { adapter, requests } = adapterWith(() => ok({ addPullRequestReviewThread: { thread: { id: 'T9' } } }))
       const oldLine = { subject: 'lines' as const, side: 'old' as const, startSide: 'old' as const, start: 26, end: 26 }
       await adapter.addReviewThread('R1', { path: 'a.ts', place: oldLine, commit: 'h1' }, 'hi')
 

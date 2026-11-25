@@ -462,10 +462,18 @@ export class GitHubAdapter implements HostAdapter {
     if (res.status !== 201) throw errorFrom(res)
   }
 
-  /** The thread goes on the commit the pending review was started on. */
+  /**
+   * The thread goes on the commit the pending review was started on. A review discarded on
+   * the host comes back as no thread and a not-found error, which `graphql` lets through.
+   */
   async addReviewThread(reviewId: string, anchor: NewCommentAnchor, body: string) {
     const input = { pullRequestReviewId: reviewId, body, path: anchor.path, ...graphqlPlace(anchor.place) }
-    await this.graphql(ADD_REVIEW_THREAD, { input })
+    const data = await this.graphql<{ addPullRequestReviewThread: { thread: { id: string } | null } | null }>(
+      ADD_REVIEW_THREAD,
+      { input },
+    )
+    if (!data.addPullRequestReviewThread?.thread)
+      throw new HostError('query', 'GitHub didn’t add the comment to your review. Your review may have been discarded.')
   }
 
   async startPendingReview(prNodeId: string): Promise<string> {

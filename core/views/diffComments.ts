@@ -1,7 +1,7 @@
-import { placeOf } from '../domain/codeLocation'
+import { placeOf, sideLines, type SideLines } from '../domain/codeLocation'
 import { sameLogin } from '../domain/threadState'
 import type { ThreadView } from '../domain/threadView'
-import type { Actor, CommentPlace, DiffSide, PendingReviewComment, PullSnapshot, Viewer } from '../domain/types'
+import type { Actor, CommentPlace, PendingReviewComment, PullSnapshot, Viewer } from '../domain/types'
 import { writtenOnOlderHead, type NewCommentDraft } from '../drafts/drafts'
 
 /** A review thread as a file's diff shows it. */
@@ -42,8 +42,16 @@ export interface CommentMenu {
   botsTotal: number
 }
 
-/** The PR's code threads, plus each comment that so far exists only in the viewer's pending review. */
-export function diffThreadsOf(snapshot: PullSnapshot, views: ThreadView[], viewer: Viewer): DiffThread[] {
+/**
+ * The PR's code threads, plus each comment that so far exists only in the viewer's pending
+ * review. Logins the viewer ignores don't count as taking part.
+ */
+export function diffThreadsOf(
+  snapshot: PullSnapshot,
+  views: ThreadView[],
+  viewer: Viewer,
+  ignoredLogins: string[],
+): DiffThread[] {
   const codeViews = views.filter(v => v.thread.prKey === snapshot.pr.key && v.thread.kind === 'code' && v.thread.path)
   const threads = codeViews.map((view): DiffThread => ({
     key: view.thread.key,
@@ -51,7 +59,7 @@ export function diffThreadsOf(snapshot: PullSnapshot, views: ThreadView[], viewe
     place: placeOf(view.thread),
     resolved: view.thread.isResolved,
     needsYou: view.state === 'needs_you',
-    authors: authorsOf(snapshot, view.thread.key),
+    authors: authorsOf(snapshot, view.thread.key, ignoredLogins),
     view,
     pending: null,
   }))
@@ -72,11 +80,11 @@ export function diffThreadsOf(snapshot: PullSnapshot, views: ThreadView[], viewe
 }
 
 /** Hidden comments say nothing about who took part. */
-function authorsOf(snapshot: PullSnapshot, threadKey: string): Actor[] {
+function authorsOf(snapshot: PullSnapshot, threadKey: string, ignoredLogins: string[]): Actor[] {
   return snapshot.events
     .filter(e => e.threadKey === threadKey && e.kind === 'comment' && !e.minimized)
     .sort((a, b) => a.at.localeCompare(b.at))
-    .flatMap(e => (e.actor ? [e.actor] : []))
+    .flatMap(({ actor }) => (actor && !ignoredLogins.some(login => sameLogin(actor.login, login)) ? [actor] : []))
 }
 
 const isBot = (actor: Actor, countedBots: string[]) =>
@@ -132,20 +140,11 @@ export function threadCountsByPath(threads: DiffThread[]): Map<string, { count: 
   return counts
 }
 
-export interface CommentLines {
-  side: DiffSide
-  start: number
-  end: number
-}
-
 /** Something a file's diff shows: a thread, or a new comment being written. */
-export type CommentItem = { key: string; lines: CommentLines | null } & (
+export type CommentItem = { key: string; lines: SideLines | null } & (
   { kind: 'thread'; thread: DiffThread } | { kind: 'draft'; draft: NewCommentDraft }
 )
-export type PlacedComment = CommentItem & { lines: CommentLines }
-
-const linesOf = (place: CommentPlace | null): CommentLines | null =>
-  place?.subject === 'lines' ? { side: place.side, start: place.start, end: place.end } : null
+export type PlacedComment = CommentItem & { lines: SideLines }
 
 /**
  * What goes at lines, and what goes above the first hunk: file comments, then outdated
@@ -154,7 +153,7 @@ const linesOf = (place: CommentPlace | null): CommentLines | null =>
 export function commentItems(threads: DiffThread[], drafts: NewCommentDraft[], headOid: string) {
   const ranked = [
     ...threads.map(thread => ({
-      item: { kind: 'thread' as const, key: thread.key, thread, lines: linesOf(thread.place) },
+      item: { kind: 'thread' as const, key: thread.key, thread, lines: sideLines(thread.place) },
       rank: thread.place ? 0 : 1,
     })),
     ...drafts.map(draft => {
@@ -164,7 +163,7 @@ export function commentItems(threads: DiffThread[], drafts: NewCommentDraft[], h
           kind: 'draft' as const,
           key: draft.threadKey,
           draft,
-          lines: older ? null : linesOf(draft.anchor.place),
+          lines: older ? null : sideLines(draft.anchor.place),
         },
         rank: older ? 2 : 0,
       }

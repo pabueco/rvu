@@ -6,8 +6,8 @@ import { collapseKeys } from '@core/views/collapseKeys'
 import { groupCollapseKey, visibleItems, type GroupNode } from '@core/views/threadGroups'
 
 const focusRequest = ref(0)
-/** A new object each time, so quoting the same text twice still counts. */
-const quoteRequest = shallowRef<{ text: string } | null>(null)
+/** A new object each time, so quoting the same text twice still counts. For one thread's reply box. */
+const quoteRequest = shallowRef<{ threadKey: string; text: string } | null>(null)
 let lastIndex = 0
 
 export function useThreadNavigation() {
@@ -119,8 +119,8 @@ export function useThreadNavigation() {
     requestReplyFocus: () => {
       focusRequest.value++
     },
-    requestQuote: (text: string) => {
-      quoteRequest.value = { text }
+    requestQuote: (threadKey: string, text: string) => {
+      quoteRequest.value = { threadKey, text }
     },
   }
 }
