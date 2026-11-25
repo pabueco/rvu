@@ -177,6 +177,7 @@ const actionsMenu = computed(() => {
 
     <div class="mt-3.5 flex items-center gap-1.5 text-xs">
       <!-- Only the author changes the state here, and nobody changes a merged PR's. -->
+      <!-- The badges here are padded to the buttons' height, a size up from a badge with the same text. -->
       <UBadge
         v-if="state === 'merged' || !commands.isMine.value"
         size="md"
@@ -184,7 +185,7 @@ const actionsMenu = computed(() => {
         :icon="PR_STATE_BADGES[state].icon"
         :color="PR_STATE_BADGES[state].color"
         :label="PR_STATE_LABELS[state]"
-        class="shrink-0"
+        class="shrink-0 gap-1.5 px-2.5 py-1.5"
       />
       <DetailPrStateButton v-else :state="state" />
       <DetailReviewers
@@ -201,7 +202,7 @@ const actionsMenu = computed(() => {
         color="error"
         icon="i-lucide-git-merge-conflict"
         label="Conflicts"
-        class="shrink-0"
+        class="shrink-0 gap-1.5 px-2.5 py-1.5"
       />
 
       <span class="mx-1.5 h-3.5 shrink-0 border-l border-default" aria-hidden="true" />
