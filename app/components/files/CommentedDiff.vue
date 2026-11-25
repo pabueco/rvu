@@ -3,7 +3,7 @@ import type { FileChange } from '@core/domain/prFiles'
 import type { CommentPlace, PullRequest } from '@core/domain/types'
 import type { SideLines } from '@core/domain/codeLocation'
 import { commentItems, type CommentItem } from '@core/views/diffComments'
-import { commentPlacementFor } from '~/codeDisplay'
+import { COMMENT_COLUMN, COMMENT_GAP, commentLayoutFor, MIN_CODE_WIDTH_BESIDE } from '~/codeDisplay'
 import type { LineMark } from '~/diffMarks'
 import { errorText } from '~/errorText'
 
@@ -63,15 +63,37 @@ watch(container, (element, previous) => {
 })
 onBeforeUnmount(() => resized.disconnect())
 
+/** Dragged like the reply pane, and never so wide that the layout would flip under the cursor. */
+const {
+  el: column,
+  size: wantedColumn,
+  onMouseDown,
+  onTouchStart,
+  onDoubleClick,
+} = useResizable(
+  'codecomms-comments',
+  computed(() => ({
+    side: 'right' as const,
+    unit: 'px' as const,
+    storage: 'local' as const,
+    defaultSize: COMMENT_COLUMN.default,
+    minSize: COMMENT_COLUMN.min,
+    maxSize: Math.max(
+      COMMENT_COLUMN.min,
+      Math.min(COMMENT_COLUMN.max, width.value - MIN_CODE_WIDTH_BESIDE - COMMENT_GAP),
+    ),
+  })),
+)
+const layout = computed(() => commentLayoutFor(codeDisplay.value.comments, width.value, wantedColumn.value))
+
 /**
  * The column stays while comments can be written, so starting one doesn't narrow the code
  * under the cursor. A diff that can have none keeps its whole width.
  */
-const beside = computed(
-  () =>
-    (commenting.value || itemOf.value.size > 0) &&
-    commentPlacementFor(codeDisplay.value.comments, width.value) === 'beside',
+const besideWidth = computed(() =>
+  (commenting.value || itemOf.value.size > 0) && layout.value.placement === 'beside' ? layout.value.column : null,
 )
+const beside = computed(() => besideWidth.value !== null)
 
 /** Beside the diff, a card lines up with its first line. Between the lines, it goes after the last. */
 const annotations = computed(() =>
@@ -185,7 +207,7 @@ defineExpose({ startComment })
 </script>
 
 <template>
-  <div ref="container" :class="beside ? 'flex items-start gap-6' : 'space-y-2'">
+  <div ref="container" :class="beside ? 'flex items-start' : 'space-y-2'">
     <template v-if="!beside">
       <FilesDiffComment v-for="item in above" :key="item.key" v-bind="bindings(item)" />
     </template>
@@ -208,10 +230,22 @@ defineExpose({ startComment })
         </div>
       </template>
     </CodeDiff>
-    <FilesCommentMargin v-if="beside" class="w-80 shrink-0" :cards="marginCards" :container="container">
-      <template #card="{ cardKey }">
-        <FilesDiffComment v-for="item in itemsAt(cardKey)" :key="item.key" v-bind="bindings(item)" />
-      </template>
-    </FilesCommentMargin>
+    <template v-if="beside">
+      <div class="flex shrink-0 justify-center self-stretch" :style="{ width: `${COMMENT_GAP}px` }">
+        <UDashboardResizeHandle
+          class="h-full border-l border-default before:transition-colors hover:before:bg-primary/40 active:before:bg-primary/60"
+          @mousedown="onMouseDown"
+          @touchstart="onTouchStart"
+          @dblclick="onDoubleClick"
+        />
+      </div>
+      <div ref="column" class="shrink-0" :style="{ width: `${besideWidth}px` }">
+        <FilesCommentMargin :cards="marginCards" :container="container">
+          <template #card="{ cardKey }">
+            <FilesDiffComment v-for="item in itemsAt(cardKey)" :key="item.key" v-bind="bindings(item)" />
+          </template>
+        </FilesCommentMargin>
+      </div>
+    </template>
   </div>
 </template>

@@ -105,14 +105,21 @@ export function diffStyleFor(layout: DiffLayout, width: number): 'split' | 'unif
   return layout === 'split' ? 'split' : 'unified'
 }
 
-/** The column for comments beside the diff: 320px of cards and a 24px gap. */
-export const COMMENT_COLUMN_WIDTH = 344
+/** The column for comments beside the diff, in CSS pixels. The viewer drags it between these. */
+export const COMMENT_COLUMN = { default: 380, min: 300, max: 640 }
+/** Between the code and the column, where the handle to resize it sits. */
+export const COMMENT_GAP = 24
 /** Below this much room for the code itself, `auto` moves comments between the lines. */
 export const MIN_CODE_WIDTH_BESIDE = 560
 
-export function commentPlacementFor(setting: CommentPlacement, width: number): 'beside' | 'inline' {
-  if (setting === 'auto') return width - COMMENT_COLUMN_WIDTH >= MIN_CODE_WIDTH_BESIDE ? 'beside' : 'inline'
-  return setting
+export type CommentLayout = { placement: 'inline' } | { placement: 'beside'; column: number }
+
+/** On `auto`, the column gives up width before the comments move between the lines. */
+export function commentLayoutFor(setting: CommentPlacement, width: number, wanted: number): CommentLayout {
+  if (setting === 'inline') return { placement: 'inline' }
+  const room = width - MIN_CODE_WIDTH_BESIDE - COMMENT_GAP
+  if (setting === 'auto' && room < COMMENT_COLUMN.min) return { placement: 'inline' }
+  return { placement: 'beside', column: Math.max(COMMENT_COLUMN.min, Math.min(wanted, room)) }
 }
 
 /**

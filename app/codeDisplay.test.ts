@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { filePatch } from '@core/domain/prFiles'
 import {
   codeThemes,
-  commentPlacementFor,
+  commentLayoutFor,
   DEFAULT_CODE_DISPLAY,
   diffOptions,
   diffStyleFor,
@@ -13,18 +13,23 @@ import {
   withLigatures,
 } from './codeDisplay'
 
-describe('commentPlacementFor', () => {
+describe('commentLayoutFor', () => {
   it('keeps inline at any width', () => {
-    expect(commentPlacementFor('inline', 2000)).toBe('inline')
+    expect(commentLayoutFor('inline', 3000, 380)).toEqual({ placement: 'inline' })
   })
 
-  it('keeps beside at any width', () => {
-    expect(commentPlacementFor('beside', 300)).toBe('beside')
+  it('gives the column the width asked for while there is room', () => {
+    expect(commentLayoutFor('auto', 2000, 380)).toEqual({ placement: 'beside', column: 380 })
   })
 
-  it('puts comments beside the diff on auto only while the code keeps enough room', () => {
-    expect(commentPlacementFor('auto', 904)).toBe('beside')
-    expect(commentPlacementFor('auto', 903)).toBe('inline')
+  it('narrows the column before giving up on putting it beside the code', () => {
+    expect(commentLayoutFor('auto', 1000, 600)).toEqual({ placement: 'beside', column: 416 })
+    expect(commentLayoutFor('auto', 884, 380)).toEqual({ placement: 'beside', column: 300 })
+    expect(commentLayoutFor('auto', 883, 380)).toEqual({ placement: 'inline' })
+  })
+
+  it('keeps beside at any width, at no less than the narrowest column', () => {
+    expect(commentLayoutFor('beside', 500, 380)).toEqual({ placement: 'beside', column: 300 })
   })
 })
 
