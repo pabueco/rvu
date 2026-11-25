@@ -103,12 +103,19 @@ export function holdDraft(draft: Draft, now: string): Draft {
   }
 }
 
-/** Says where a draft goes, in a few words. */
-export function draftLocation(thread: ThreadRecord | null | undefined): string {
+/** Says where a draft goes, in a few words. A new comment has no thread yet, only its anchor. */
+export function draftLocation(thread: ThreadRecord | null | undefined, anchor?: NewCommentAnchor | null): string {
+  if (anchor) return `New comment on ${newCommentLocation(anchor)}`
   if (!thread) return 'thread'
   if (thread.kind === 'main') return 'main thread'
   if (thread.kind === 'review_summary') return 'review'
   return thread.path?.split('/').pop() ?? 'thread'
+}
+
+function newCommentLocation({ path, place }: NewCommentAnchor): string {
+  const file = path.split('/').pop()
+  if (place.subject === 'file') return file ?? path
+  return place.start === place.end ? `${file}:${place.end}` : `${file}:${place.start}–${place.end}`
 }
 
 /** Fills `{commit}` with a link to the PR's newest commit. */

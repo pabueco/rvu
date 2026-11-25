@@ -127,6 +127,17 @@ function onComment(lines: CommentLines) {
   void startComment({ subject: 'lines', ...lines, startSide: lines.side })
 }
 
+// A new comment opened from Drafts takes the focus once its box is there, which brings it into view.
+watch(
+  [files.revealRequest, itemOf],
+  ([request, shown]) => {
+    if (!request || !shown.has(request.key)) return
+    focusing.value = request.key
+    files.revealRequest.value = null
+  },
+  { immediate: true },
+)
+
 const bindings = (item: CommentItem) => ({
   item,
   pr: props.pr,

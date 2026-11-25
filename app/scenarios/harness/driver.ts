@@ -175,6 +175,8 @@ export interface App {
   typeComment(key: string, text: string): void
   /** Sends a new comment on its own, or into the viewer's review. Says whether it went. */
   sendComment(key: string, how?: 'comment' | 'review'): Promise<boolean>
+  /** Clicks a draft in the Drafts folder. */
+  openDraft(key: string): Promise<void>
   /** The threads the Drafts folder lists, newest first. */
   draftsFolder(): string[]
   /** What's been said in the thread, oldest first. */
@@ -706,6 +708,12 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       const sent = await drafts.sendNewComment(key, how)
       await settle()
       return sent
+    },
+    async openDraft(key) {
+      const draft = drafts.writtenDrafts.value.find(d => d.threadKey === key)
+      if (!draft) throw new Error(`No draft ${key} is listed`)
+      await navigation.openDraft(draft)
+      await settle()
     },
     draftsFolder: () => drafts.writtenDrafts.value.map(d => d.threadKey),
     conversation: threadKey =>

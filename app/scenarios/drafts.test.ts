@@ -1,6 +1,6 @@
 import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
 import { describe, expect, it } from 'vitest'
-import { anna, codeThread, comment, draft, me, pr, snapshot } from './harness/builders'
+import { anna, codeThread, comment, draft, fileChange, me, pr, snapshot } from './harness/builders'
 import { boot, SAVE_DELAY_MS } from './harness/driver'
 import { addDraftToDb, addRepoToDb, addSnapshotToDb, createWorld } from './harness/world'
 
@@ -413,5 +413,24 @@ describe('new comments', () => {
       { path: 'a.ts', place: { subject: 'file' }, commit: pullRequest.headOid },
       'Split this file?',
     ])
+  })
+})
+
+describe('opening a new comment from Drafts', () => {
+  it('opening a new-comment draft goes to its file, on Remote', async () => {
+    const { world } = await worldWithThread()
+    world.github.setFiles('o/r#1', [fileChange('a.ts'), fileChange('b.ts')])
+    const app = await boot(world)
+    await app.openFiles(1)
+    const key = await app.startComment('b.ts', { subject: 'file' })
+    app.typeComment(key, 'Split this file?')
+    await app.passTime(SAVE_DELAY_MS)
+    await app.select('drafts')
+
+    await app.openDraft(key)
+
+    expect(app.prTab()).toBe('files')
+    expect(app.selectedFile()).toBe('b.ts')
+    expect(app.fileSource()).toBe('remote')
   })
 })

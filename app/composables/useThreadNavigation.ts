@@ -1,5 +1,6 @@
 import { isUnread } from '@core/actions/run'
 import type { ThreadView } from '@core/domain/threadView'
+import type { Draft } from '@core/drafts/drafts'
 import { nextMatching, nextNeedingYou, stepItem, threadKeyOf } from '@core/views/navigation'
 import { collapseKeys } from '@core/views/collapseKeys'
 import { groupCollapseKey, visibleItems, type GroupNode } from '@core/views/threadGroups'
@@ -10,8 +11,16 @@ const quoteRequest = shallowRef<{ text: string } | null>(null)
 let lastIndex = 0
 
 export function useThreadNavigation() {
-  const { currentGroups, currentThreadTree, selectedThreadKey, stepToThread, select, threads, setFolderFilter } =
-    useWorkspace()
+  const {
+    currentGroups,
+    currentThreadTree,
+    selectedThreadKey,
+    stepToThread,
+    select,
+    threads,
+    setFolderFilter,
+    openThread,
+  } = useWorkspace()
   const { isCollapsed } = useCollapsed()
   const { writtenDrafts, draftTree } = useDrafts()
   const { folderRunList, folderRunTree, selectedRunId } = useActionRuns()
@@ -42,9 +51,17 @@ export function useThreadNavigation() {
     stepToThread(view)
   }
 
+  /** A reply opens in its thread, and a new comment in its file's diff. */
+  async function openDraft(draft: Draft) {
+    if (draft.anchor) return usePrFiles().reveal(draft.prKey, draft.anchor.path, draft.threadKey)
+    const view = threads.value.find(t => t.thread.key === draft.threadKey)
+    if (view) await openThread(view)
+  }
+
   return {
     focusRequest,
     quoteRequest,
+    openDraft,
     step: (direction: 1 | -1) => {
       open(
         stepItem(

@@ -67,6 +67,8 @@ const preferredSource = shallowRef<FileSource>('remote')
 const filter = ref('')
 const hideSeen = ref(false)
 const commentFilter = shallowRef<CommentFilter | null>(null)
+/** A new comment to bring into view and focus, once its file's diff shows it. */
+const revealRequest = shallowRef<{ key: string } | null>(null)
 const hideResolved = ref(false)
 /** The file picked on each PR, by PR key. */
 const pickedPaths = shallowRef<Record<string, string>>({})
@@ -568,6 +570,16 @@ async function setSource(next: FileSource) {
   await services().store.setSetting(SOURCE_SETTING, next)
 }
 
+/** Opens a new comment's file on Remote, where it was written, and asks its diff to show it. */
+async function reveal(prKey: string, path: string, key: string) {
+  const { select: selectPlace, prTab } = useWorkspace()
+  selectPlace({ kind: 'pr', prKey })
+  prTab.value = 'files'
+  pickedPaths.value = { ...pickedPaths.value, [prKey]: path }
+  revealRequest.value = { key }
+  await setSource('remote')
+}
+
 function reload() {
   const pr = useWorkspace().currentPr.value
   if (shown.value && pr) void load(pr)
@@ -622,6 +634,8 @@ export function usePrFiles() {
     diffThreads,
     commentMenu,
     threadCounts,
+    revealRequest,
+    reveal,
     showsPlace,
     threadsShownFor,
     hiddenThreadCount,

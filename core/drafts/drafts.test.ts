@@ -83,6 +83,19 @@ describe('draftLocation', () => {
   ])('names where it goes', (t, expected) => {
     expect(draftLocation(t)).toBe(expected)
   })
+  it('names the file and lines of a new comment', () => {
+    const anchor = (place: NewCommentAnchor['place']) => ({ path: 'src/a.ts', place, commit: 'h1' })
+    const lines = (start: number, end: number) => ({
+      subject: 'lines' as const,
+      side: 'new' as const,
+      startSide: 'new' as const,
+      start,
+      end,
+    })
+    expect(draftLocation(undefined, anchor(lines(64, 65)))).toBe('New comment on a.ts:64–65')
+    expect(draftLocation(undefined, anchor(lines(3, 3)))).toBe('New comment on a.ts:3')
+    expect(draftLocation(undefined, anchor({ subject: 'file' }))).toBe('New comment on a.ts')
+  })
 })
 
 describe('fillPlaceholders', () => {

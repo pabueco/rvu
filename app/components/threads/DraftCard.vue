@@ -9,7 +9,8 @@ const props = defineProps<{
 }>()
 
 const { send, discard } = useDrafts()
-const { snapshots, threads, openThread, titleParser, selectedThreadKey } = useWorkspace()
+const { snapshots, threads, titleParser, selectedThreadKey } = useWorkspace()
+const { openDraft } = useThreadNavigation()
 
 const view = computed(() => threads.value.find(t => t.thread.key === props.draft.threadKey) ?? null)
 const selected = computed(() => selectedThreadKey.value === props.draft.threadKey)
@@ -21,7 +22,7 @@ watch(selected, isSelected => {
 const pr = computed(() => snapshots.value.get(props.draft.prKey)?.pr ?? null)
 const parsedTitle = computed(() => (pr.value ? titleParser.value(pr.value.title) : null))
 
-const where = computed(() => draftLocation(view.value?.thread))
+const where = computed(() => draftLocation(view.value?.thread, props.draft.anchor))
 
 const preview = computed(() => previewOf(props.draft.body))
 
@@ -46,7 +47,7 @@ const stateLabel = computed(() => (props.draft.status === 'held' ? null : state.
       type="button"
       class="block w-full text-left"
       :aria-current="selected ? 'true' : undefined"
-      @click="view && openThread(view)"
+      @click="openDraft(draft)"
     >
       <template v-if="withTitle">
         <ThreadsPrTitleRow v-if="pr" :title="parsedTitle!.description" :capitalize="parsedTitle!.type !== null">
