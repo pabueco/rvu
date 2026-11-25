@@ -1,4 +1,5 @@
 import type { PullRequest } from '@core/domain/types'
+import { AskOnce } from '@core/sync/askOnce'
 import { stepItem } from '@core/views/navigation'
 import { branchesToLookUp, worktreeGroups, type WorktreeRow } from '@core/views/worktrees'
 import { errorText } from '~/errorText'
@@ -6,11 +7,12 @@ import { openExternal } from '~/platform/tauri'
 import { services, useWorkspace, whenReady } from './useWorkspace'
 import { useWorktrees } from './useWorktrees'
 
-/** PRs the host found for branches the app has none for. A closed PR doesn't change, so each branch is asked about once. */
+/** PRs the host found for branches the app has none for. */
 const lookedUp = shallowRef<PullRequest[]>([])
-const asked = new Set<string>()
+/** A closed PR doesn't change, so each branch is asked about once. */
+const lookUps = new AskOnce()
 /** Sync only notices that a PR closed, so when, and whether it was merged, is read again once. */
-const rechecked = new Set<string>()
+const rechecks = new AskOnce()
 const lookUpError = ref<string | null>(null)
 
 const cursor = ref<string | null>(null)
@@ -24,43 +26,47 @@ const rows = computed(() => groups.value.flatMap(group => group.rows))
 
 const askedKey = (repo: string, branch: string) => `${repo}\0${branch}`
 
-async function lookUpRepo(repo: string, branches: string[]) {
-  for (const branch of branches) asked.add(askedKey(repo, branch))
-  try {
-    lookedUp.value = [...lookedUp.value, ...(await services().host.findPullsByBranch(repo, branches))]
-  } catch (e) {
-    // Asked again next time, as nothing was learned.
-    for (const branch of branches) asked.delete(askedKey(repo, branch))
-    lookUpError.value = `Couldn’t look up the PRs of some branches: ${errorText(e)}`
-  }
+function lookUpRepo(repo: string, branches: string[]) {
+  const keys = branches.map(branch => askedKey(repo, branch))
+  return lookUps
+    .ask(keys, async () => {
+      // Added to the list as it is once the answer arrives, so lookups that overlap keep each other's.
+      const found = await services().host.findPullsByBranch(repo, branches)
+      lookedUp.value = [...lookedUp.value, ...found]
+    })
+    .catch((e: unknown) => {
+      lookUpError.value = `Couldn’t look up the PRs of some branches: ${errorText(e)}`
+    })
 }
 
-async function recheckRepo(repo: string, prKeys: string[]) {
-  for (const key of prKeys) rechecked.add(key)
-  try {
-    await services().engine.refreshMany(repo, prKeys)
-  } catch (e) {
-    for (const key of prKeys) rechecked.delete(key)
-    lookUpError.value = `Couldn’t read whether some PRs were merged: ${errorText(e)}`
-  }
+function recheckRepo(repo: string, prKeys: string[]) {
+  return rechecks
+    .ask(prKeys, async () => {
+      await services().engine.refreshMany(repo, prKeys)
+    })
+    .catch((e: unknown) => {
+      lookUpError.value = `Couldn’t read whether some PRs were merged: ${errorText(e)}`
+    })
 }
 
 /** Asks the host about what the app doesn't know of the worktrees it has read. */
 async function lookUpUnknown() {
   lookUpError.value = null
 
-  const lookUps = Object.entries(useWorktrees().worktrees.value).map(([repo, list]) => {
-    const branches = branchesToLookUp(list, cachedPrs.value).filter(branch => !asked.has(askedKey(repo, branch)))
-    return branches.length ? lookUpRepo(repo, branches) : null
-  })
+  for (const [repo, list] of Object.entries(useWorktrees().worktrees.value)) {
+    const branches = branchesToLookUp(list, cachedPrs.value).filter(branch => !lookUps.has(askedKey(repo, branch)))
+    if (branches.length) void lookUpRepo(repo, branches)
+  }
 
   const stale = new Map<string, string[]>()
   for (const { pr, cached } of rows.value) {
-    if (!pr || !cached || pr.status !== 'closed' || pr.closedAt || rechecked.has(pr.key)) continue
+    if (!pr || !cached || pr.status !== 'closed' || pr.closedAt || rechecks.has(pr.key)) continue
     stale.set(pr.repo, [...(stale.get(pr.repo) ?? []), pr.key])
   }
-  const rechecks = [...stale].map(([repo, prKeys]) => recheckRepo(repo, prKeys))
-  await Promise.all([...lookUps, ...rechecks])
+  for (const [repo, prKeys] of stale) void recheckRepo(repo, prKeys)
+
+  // Asks a watch run started count too, so a refresh ends only once what it shows is in.
+  await Promise.all([lookUps.settled(), rechecks.settled()])
 }
 
 /** Reads the worktrees again, and asks the host about what the app doesn't know. */
@@ -72,7 +78,7 @@ async function refresh() {
 // From launch, not only on the page, so the sidebar's count of free worktrees is right
 // before the page is opened. Branches already asked about aren't asked again.
 whenReady(() => {
-  watch(useWorktrees().worktrees, () => void lookUpUnknown())
+  watch(useWorktrees().worktrees, () => void lookUpUnknown(), { immediate: true })
 })
 
 function step(direction: 1 | -1) {
