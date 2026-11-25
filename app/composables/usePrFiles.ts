@@ -16,8 +16,16 @@ import {
   type SyncStatus,
 } from '@core/domain/prFiles'
 import { contentFor, type ContentCheck } from '@core/views/localSync'
-import type { PullRequest } from '@core/domain/types'
+import type { CommentPlace, PullRequest } from '@core/domain/types'
 import { collapseKeys } from '@core/views/collapseKeys'
+import {
+  commentMenu as commentMenuOf,
+  diffThreadsOf,
+  shownThreads,
+  threadCountsByPath,
+  type CommentFilter,
+  type DiffThread,
+} from '@core/views/diffComments'
 import { filesOf, fileTree, seenProgress, treeRows } from '@core/views/fileTree'
 import { nextMatching, stepItem } from '@core/views/navigation'
 import { errorText } from '~/errorText'
@@ -58,6 +66,8 @@ const state = shallowRef<PrFiles | null>(null)
 const preferredSource = shallowRef<FileSource>('remote')
 const filter = ref('')
 const hideSeen = ref(false)
+const commentFilter = shallowRef<CommentFilter | null>(null)
+const hideResolved = ref(false)
 /** The file picked on each PR, by PR key. */
 const pickedPaths = shallowRef<Record<string, string>>({})
 /** The state of PRs left behind, by PR key and head. */
@@ -346,13 +356,65 @@ function folderKey(path: string) {
 
 const pickedPath = computed(() => (state.value && pickedPaths.value[state.value.prKey]) ?? null)
 
+/** Every code thread of the PR on screen, before the Comments filter. */
+const allDiffThreads = computed<DiffThread[]>(() => {
+  const { snapshots, threads, viewer } = useWorkspace()
+  const snapshot = state.value && snapshots.value.get(state.value.prKey)
+  return snapshot && viewer.value ? diffThreadsOf(snapshot, threads.value, viewer.value) : []
+})
+
+const commentOptions = computed(() => {
+  const { policy, viewer } = useWorkspace()
+  return {
+    filter: commentFilter.value,
+    hideResolved: hideResolved.value,
+    countedBots: policy.value.countedBots,
+    viewerLogin: viewer.value?.login ?? '',
+  }
+})
+
+const diffThreads = computed(() => shownThreads(allDiffThreads.value, commentOptions.value))
+const commentMenu = computed(() => commentMenuOf(allDiffThreads.value, commentOptions.value))
+const threadCounts = computed(() => threadCountsByPath(diffThreads.value))
+
+/** Comments are about GitHub's version, so the difference shows none. */
+const canComment = computed(() => source.value !== 'difference')
+
+/** The comment filter only applies where comments show. */
+const commentPaths = computed(() =>
+  commentFilter.value && canComment.value ? new Set(diffThreads.value.map(t => t.path)) : null,
+)
+
+/** A person picked in the Comments menu took no part on this PR. */
+const commentFilterMisses = computed(() => commentFilter.value?.kind === 'person' && !diffThreads.value.length)
+
+/**
+ * Locally, a file's new side has GitHub's line numbers only while its content is the same.
+ * Its old side is the local merge base, which can differ from GitHub's.
+ */
+const showsInLocal = (place: CommentPlace | null) => place !== null && (place.subject === 'file' || place.side === 'new')
+
+/** The file's threads the version on screen can place. */
+function threadsShownFor(path: string): DiffThread[] {
+  const ofFile = diffThreads.value.filter(t => t.path === path)
+  if (source.value === 'remote') return ofFile
+  if (source.value === 'difference' || differing.value.has(path)) return []
+  return ofFile.filter(t => showsInLocal(t.place))
+}
+
+/** The file's threads Local can't place, for pointing to Remote. */
+function hiddenThreadCount(path: string): number {
+  if (source.value !== 'local') return 0
+  return diffThreads.value.filter(t => t.path === path).length - threadsShownFor(path).length
+}
+
 const tree = computed(() =>
   fileTree(files.value, {
     filter: filter.value,
     hideSeen: hideSeen.value && source.value !== 'difference',
     seenOf: file => seenOf(file) ?? 'unseen',
     keepPath: pickedPath.value,
-    onlyPaths: null,
+    onlyPaths: commentPaths.value,
   }),
 )
 
@@ -550,6 +612,15 @@ export function usePrFiles() {
     progress,
     filter,
     hideSeen,
+    commentFilter,
+    hideResolved,
+    diffThreads,
+    commentMenu,
+    threadCounts,
+    threadsShownFor,
+    hiddenThreadCount,
+    canComment,
+    commentFilterMisses,
     folderKey,
     seenOf,
     select,

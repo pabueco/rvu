@@ -1,6 +1,7 @@
+import type { Actor, CommentPlace, PullSnapshot, ThreadRecord } from '@core/domain/types'
 import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
 import { describe, expect, it } from 'vitest'
-import { fileChange, pr, snapshot } from './harness/builders'
+import { anna, codeThread, comment, fileChange, pr, snapshot } from './harness/builders'
 import { boot } from './harness/driver'
 import { addRepoToDb, createWorld } from './harness/world'
 
@@ -206,5 +207,113 @@ describe('switching PRs', () => {
     await app.settle()
 
     expect(paths(app)).toEqual(['two.ts'])
+  })
+})
+
+describe('comments', () => {
+  const jade: Actor = { login: 'jade', kind: 'user' }
+  const lines = (side: 'old' | 'new', line: number): CommentPlace => ({
+    subject: 'lines',
+    side,
+    startSide: side,
+    start: line,
+    end: line,
+  })
+
+  /** PR 1 with a.ts, b.ts and c.ts, and these threads, each with one comment by its author. */
+  async function worldWithThreads(threads: { record: ThreadRecord; by: Actor }[], extraPrs: PullSnapshot[] = []) {
+    const world = createWorld()
+    const pullRequest = pr(1)
+    world.github.seed(
+      snapshot(pullRequest, {
+        threads: threads.map(t => t.record),
+        events: threads.map(t => comment(t.record.key, pullRequest.key, t.by, '2026-01-01T00:00:00Z')),
+      }),
+      ...extraPrs,
+    )
+    world.github.setFiles(pullRequest.key, [fileChange('a.ts'), fileChange('b.ts'), fileChange('c.ts')])
+    for (const extra of extraPrs) world.github.setFiles(extra.pr.key, [fileChange('a.ts')])
+    await addRepoToDb(world, 'o/r')
+    return { world, pullRequest }
+  }
+
+  const one = pr(1)
+
+  it('files with comments lists only commented files', async () => {
+    const { world } = await worldWithThreads([{ record: codeThread(one, 't1', { path: 'a.ts' }), by: anna }])
+    const app = await boot(world)
+    await app.openFiles(1)
+
+    await app.setCommentFilter({ kind: 'commented' })
+
+    expect(paths(app)).toEqual(['a.ts'])
+  })
+
+  it('a person filter narrows the files and the threads', async () => {
+    const t1 = codeThread(one, 't1', { path: 'a.ts' })
+    const t2 = codeThread(one, 't2', { path: 'a.ts' })
+    const { world } = await worldWithThreads([
+      { record: t1, by: jade },
+      { record: t2, by: anna },
+    ])
+    const app = await boot(world)
+    await app.openFiles(1)
+    expect(app.fileThreads('a.ts')).toEqual([t1.key, t2.key])
+
+    await app.setCommentFilter({ kind: 'person', login: 'jade' })
+
+    expect(paths(app)).toEqual(['a.ts'])
+    expect(app.fileThreads('a.ts')).toEqual([t1.key])
+  })
+
+  it('a person filter on a PR without them says so', async () => {
+    const { world } = await worldWithThreads(
+      [{ record: codeThread(one, 't1', { path: 'a.ts' }), by: jade }],
+      [snapshot(pr(2))],
+    )
+    const app = await boot(world)
+    await app.openFiles(1)
+    await app.setCommentFilter({ kind: 'person', login: 'jade' })
+    expect(app.commentFilterMisses()).toBe(false)
+
+    await app.openFiles(2)
+
+    expect(paths(app)).toEqual([])
+    expect(app.commentFilterMisses()).toBe(true)
+  })
+
+  it('hide resolved threads drops them, also from the counts', async () => {
+    const t1 = codeThread(one, 't1', { path: 'a.ts', isResolved: true })
+    const { world } = await worldWithThreads([{ record: t1, by: anna }])
+    const app = await boot(world)
+    await app.openFiles(1)
+    expect(app.commentMenu().files).toBe(1)
+
+    await app.setHideResolved(true)
+
+    expect(app.fileThreads('a.ts')).toEqual([])
+    expect(app.commentMenu().files).toBe(0)
+  })
+
+  it('Local shows new-side threads only on files matching GitHub', async () => {
+    const onA = codeThread(one, 'a', { path: 'a.ts', place: lines('new', 1) })
+    const newSide = codeThread(one, 'new', { path: 'b.ts', place: lines('new', 1) })
+    const oldSide = codeThread(one, 'old', { path: 'b.ts', place: lines('old', 1) })
+    const { world } = await worldWithThreads([
+      { record: onA, by: anna },
+      { record: newSide, by: anna },
+      { record: oldSide, by: anna },
+    ])
+    localBranch(world, [fileChange('a.ts', { blobSha: 'local-a' }), fileChange('b.ts')])
+    const app = await boot(world)
+    await app.setCheckout('o/r', CHECKOUT)
+    await app.openFiles(1)
+
+    await app.setFileSource('local')
+
+    expect(app.fileThreads('a.ts')).toEqual([])
+    expect(app.fileThreads('b.ts')).toEqual([newSide.key])
+    expect(app.hiddenThreadCount('a.ts')).toBe(1)
+    expect(app.hiddenThreadCount('b.ts')).toBe(1)
   })
 })

@@ -9,6 +9,7 @@ import type { DraftStatus } from '@core/drafts/drafts'
 import type { ReviewVerdict } from '@core/domain/types'
 import type { SeenState } from '@core/domain/fileSeen'
 import type { FileSource } from '@core/domain/prFiles'
+import type { CommentFilter, CommentMenu } from '@core/views/diffComments'
 import { filesOf } from '@core/views/fileTree'
 import type { WorktreeGroupId } from '@core/views/worktrees'
 import { mount, type VueWrapper } from '@vue/test-utils'
@@ -130,6 +131,18 @@ export interface App {
   setCheckout(repo: string, path: string | null): Promise<void>
   /** Both versions of the file, as its diff loads them. */
   fileContents(path: string): Promise<{ old: string; new: string }>
+  /** What the Comments menu above the file list counts. */
+  commentMenu(): CommentMenu
+  /** Picks an item of the Comments menu, or clears it with null. */
+  setCommentFilter(filter: CommentFilter | null): Promise<void>
+  /** "Hide resolved threads" in the file list's view menu. */
+  setHideResolved(on: boolean): Promise<void>
+  /** The keys of the threads the file's diff shows, in the version on screen. */
+  fileThreads(path: string): string[]
+  /** How many of the file's threads only Remote shows. */
+  hiddenThreadCount(path: string): number
+  /** The Comments menu's pick took no part on this PR. */
+  commentFilterMisses(): boolean
   // Drafts
   /** Types into the thread's reply box. Nothing waits, so the autosave pause stays visible. */
   type(threadKey: string, text: string): void
@@ -616,6 +629,18 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await settle()
     },
     fileContents: path => prFiles.loadContents(fileOf(path)),
+    commentMenu: () => prFiles.commentMenu.value,
+    async setCommentFilter(filter) {
+      prFiles.commentFilter.value = filter
+      await settle()
+    },
+    async setHideResolved(on) {
+      prFiles.hideResolved.value = on
+      await settle()
+    },
+    fileThreads: path => prFiles.threadsShownFor(path).map(t => t.key),
+    hiddenThreadCount: path => prFiles.hiddenThreadCount(path),
+    commentFilterMisses: () => prFiles.commentFilterMisses.value,
     // Drafts
     type: (threadKey, text) => drafts.updateText(threadOf(threadKey), text),
     draftText: threadKey => drafts.drafts.value.get(threadKey)?.body ?? null,
