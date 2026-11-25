@@ -1,22 +1,27 @@
 <script setup lang="ts">
 import { isRunning } from '@core/actions/run'
-import { FOLDERS } from '@core/views/folders'
 import { isYourMove } from '@core/domain/stackTurn'
+import { folderById, type FolderId } from '@core/views/folders'
+import { navHints } from '@core/views/navHints'
 import { groupByTurn } from '@core/views/overview'
+import { isLongWaiting } from '@core/views/threadViews'
 
-const { sidebar, repos, selection, select, folderCounts, setSidebarHidden, overviewItems, checkouts } = useWorkspace()
+const { sidebar, repos, selection, select, folderCounts, waitingThreads, setSidebarHidden, overviewItems, checkouts } =
+  useWorkspace()
 const { worktrees } = useWorktrees()
+const { groups: worktreeGroups } = useWorktreesPage()
 const { writtenDrafts } = useDrafts()
 const { runs, unread } = useActionRuns()
 const { openSettings, helpOpen, addRepoOpen } = useAppDialogs()
+const now = useNow(60_000)
 
-const counts = computed(() => ({
-  ...folderCounts.value,
-  drafts: writtenDrafts.value.length,
-  actions: runs.value.filter(isRunning).length,
-}))
+const inbox = folderById('inbox')
+const waiting = folderById('waiting')
+const drafts = folderById('drafts')
+const actions = folderById('actions')
 
-const isCurrent = (id: string) => selection.value.kind === 'folder' && selection.value.id === id
+const isCurrent = (id: FolderId) => selection.value.kind === 'folder' && selection.value.id === id
+const openFolder = (id: FolderId) => select({ kind: 'folder', id })
 
 /** Stacks and PRs in every repo where it's the viewer's move, merging included. */
 const yourMoves = computed(() =>
@@ -25,15 +30,21 @@ const yourMoves = computed(() =>
     .reduce((count, g) => count + g.items.length, 0),
 )
 
+/** Waiting on others is no task; having waited two days or more is worth a nudge. */
+const lateWaiting = computed(() => waitingThreads.value.filter(t => isLongWaiting(t, now.value)).length)
+const afterPushDrafts = computed(() => writtenDrafts.value.filter(d => d.mode === 'after_push').length)
+const runningCount = computed(() => runs.value.filter(isRunning).length)
+
 /** Only with a checkout is there anything to list. */
 const hasCheckout = computed(() => Object.keys(checkouts.value).length > 0)
 const worktreeCount = computed(() => Object.values(worktrees.value).flat().length)
+const freeWorktrees = computed(() => worktreeGroups.value.find(g => g.id === 'free')?.rows.length ?? 0)
 </script>
 
 <template>
   <nav class="h-full min-h-0 flex flex-col" aria-label="Folders and pull requests">
     <div class="p-2 space-y-px border-b border-default">
-      <AppTooltip shortcut="goOverview" side="right">
+      <AppTooltip :text="navHints.overview(yourMoves)" :shortcut="['goOverview']" side="right">
         <SidebarNavRow
           icon="i-lucide-layout-dashboard"
           label="Overview"
@@ -43,25 +54,72 @@ const worktreeCount = computed(() => Object.values(worktrees.value).flat().lengt
           <SidebarCountBadge v-if="yourMoves" :count="yourMoves" />
         </SidebarNavRow>
       </AppTooltip>
-      <AppTooltip v-for="folder in FOLDERS" :key="folder.id" :shortcut="folder.shortcut" side="right">
+      <AppTooltip :text="navHints.inbox(folderCounts.inbox)" :shortcut="[inbox.shortcut]" side="right">
         <SidebarNavRow
-          :icon="folder.icon"
-          :label="folder.label"
-          :current="isCurrent(folder.id)"
-          @select="select({ kind: 'folder', id: folder.id })"
+          :icon="inbox.icon"
+          :label="inbox.label"
+          :current="isCurrent(inbox.id)"
+          @select="openFolder(inbox.id)"
         >
-          <UnreadDot v-if="unread.folders.has(folder.id)" />
-          <span v-if="counts[folder.id]" class="text-xs text-muted tabular-nums">{{ counts[folder.id] }}</span>
+          <UnreadDot v-if="unread.folders.has(inbox.id)" />
+          <SidebarCountBadge v-if="folderCounts.inbox" :count="folderCounts.inbox" />
         </SidebarNavRow>
       </AppTooltip>
-      <AppTooltip v-if="hasCheckout" shortcut="goWorktrees" side="right">
+      <AppTooltip
+        :text="navHints.waiting(folderCounts.waiting, lateWaiting)"
+        :shortcut="[waiting.shortcut]"
+        side="right"
+      >
+        <SidebarNavRow
+          :icon="waiting.icon"
+          :label="waiting.label"
+          :current="isCurrent(waiting.id)"
+          @select="openFolder(waiting.id)"
+        >
+          <span v-if="lateWaiting" class="text-xs text-caution tabular-nums">{{ lateWaiting }}</span>
+        </SidebarNavRow>
+      </AppTooltip>
+      <AppTooltip
+        :text="navHints.drafts(writtenDrafts.length, afterPushDrafts)"
+        :shortcut="[drafts.shortcut]"
+        side="right"
+      >
+        <SidebarNavRow
+          :icon="drafts.icon"
+          :label="drafts.label"
+          :current="isCurrent(drafts.id)"
+          @select="openFolder(drafts.id)"
+        >
+          <span v-if="writtenDrafts.length" class="flex items-center gap-0.5 text-xs text-muted tabular-nums">
+            <UIcon v-if="afterPushDrafts" name="i-lucide-arrow-up" class="size-3" />
+            {{ writtenDrafts.length }}
+          </span>
+        </SidebarNavRow>
+      </AppTooltip>
+      <AppTooltip :text="navHints.actions(runningCount)" :shortcut="[actions.shortcut]" side="right">
+        <SidebarNavRow
+          :icon="actions.icon"
+          :label="actions.label"
+          :current="isCurrent(actions.id)"
+          :busy="runningCount > 0"
+          @select="openFolder(actions.id)"
+        >
+          <UnreadDot v-if="unread.folders.has(actions.id)" />
+        </SidebarNavRow>
+      </AppTooltip>
+      <AppTooltip
+        v-if="hasCheckout"
+        :text="navHints.worktrees(worktreeCount, freeWorktrees)"
+        :shortcut="['goWorktrees']"
+        side="right"
+      >
         <SidebarNavRow
           icon="i-lucide-folders"
           label="Worktrees"
           :current="selection.kind === 'worktrees'"
           @select="select({ kind: 'worktrees' })"
         >
-          <span v-if="worktreeCount" class="text-xs text-muted tabular-nums">{{ worktreeCount }}</span>
+          <span v-if="freeWorktrees" class="text-xs text-muted tabular-nums">{{ freeWorktrees }} free</span>
         </SidebarNavRow>
       </AppTooltip>
     </div>

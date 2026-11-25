@@ -18,11 +18,11 @@ const label = computed(() => props.text ?? entry.value?.label)
 
 <template>
   <!-- Keyboard focus only, so a closing menu or dialog handing focus back doesn't open it. -->
-  <UTooltip :disabled="!label" :content="side ? { side } : undefined" ignore-non-keyboard-focus>
+  <UTooltip :disabled="!label && !list.length" :content="side ? { side } : undefined" ignore-non-keyboard-focus>
     <slot />
     <template #content>
       <div v-if="list.length" class="space-y-1">
-        <p>{{ label }}</p>
+        <p v-if="label">{{ label }}</p>
         <p v-for="item in list" :key="item.label" class="flex items-center justify-between gap-3">
           <span class="text-muted">{{ item.label }}</span>
           <ShortcutKeys :keys="item.keys" size="sm" class="shrink-0" />

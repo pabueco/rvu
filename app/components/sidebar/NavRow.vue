@@ -1,7 +1,13 @@
 <script setup lang="ts">
 // A place to go in the sidebar, such as a smart folder or a repo's stacks. Counts and
 // dots go in the slot, after the label.
-defineProps<{ icon: string; label: string; current: boolean }>()
+defineProps<{
+  icon: string
+  label: string
+  current: boolean
+  /** A spinner says something is going on without a number to read. */
+  busy?: boolean
+}>()
 defineEmits<{ select: [] }>()
 </script>
 
@@ -13,7 +19,7 @@ defineEmits<{ select: [] }>()
     :aria-current="current ? 'page' : undefined"
     @click="$emit('select')"
   >
-    <UIcon :name="icon" class="size-4 text-muted" />
+    <UIcon :name="busy ? 'i-lucide-loader-circle' : icon" class="size-4 text-muted" :class="{ 'animate-spin': busy }" />
     <span class="flex-1 text-left">{{ label }}</span>
     <slot />
   </button>
