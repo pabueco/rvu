@@ -14,19 +14,36 @@ const MAX_TOKENS = 24
 /** Long enough for rules and an example, short enough to leave the model room for the titles. */
 export const MAX_NAMING_STYLE_LENGTH = 2000
 
-// Tuned against 74 real stacks. The example is what stops the model repeating
-// itself or answering in ALL CAPS, and asking for the topic keeps it from just
-// repeating the first title. Settings can replace this part.
+// Tuned against 83 real stacks. The examples stop the model repeating itself or
+// answering in ALL CAPS. Without the rule against vague endings, most names ended
+// in "management" or "enhancements", and without "never copy a title" the model
+// sometimes just repeated the first one. Settings can replace this part.
 export const DEFAULT_NAMING_STYLE = `- 2 to 5 words, normal sentence case, like a good email subject.
-- Say what the work is about. Don't use the words stack, group, changes, updates or PRs.
+- Name what all the pull requests have in common, not just one of them. Never copy a title.
+- Use the concrete feature, component or area from the titles.
+- Don't end with a vague word like improvements, enhancements, management, optimization, integration, functionality or refactoring.
+- Don't use the words stack, group, changes, updates or PRs.
 
-Example:
+Examples:
 Pull requests:
 - Add a retry button to failed exports (exports)
 - Store the export error message (api)
 - Show export errors in the dashboard (app)
 
-Name: Export error handling`
+Name: Export error handling
+
+Pull requests:
+- Move invoice PDF rendering into a background job (billing)
+- Cache fonts between invoice renders (billing)
+
+Name: Faster invoice PDFs
+
+Pull requests:
+- Require a password before deleting a workspace (settings)
+- Log who deleted a workspace (api)
+- Let admins restore a deleted workspace within 30 days (admin)
+
+Name: Safer workspace deletion`
 
 /** The rules that keep the answer usable and the titles harmless, whatever the style says. */
 const systemPrompt = (
