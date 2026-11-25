@@ -6,7 +6,7 @@ import type { Action } from '@core/actions/action'
 import { isUnread, runStatus, type RunStatus } from '@core/actions/run'
 import type { NotificationSettings } from '@core/domain/notifications'
 import type { DraftStatus } from '@core/drafts/drafts'
-import type { ReviewVerdict } from '@core/domain/types'
+import type { CommentPlace, ReviewVerdict } from '@core/domain/types'
 import type { SeenState } from '@core/domain/fileSeen'
 import type { FileSource } from '@core/domain/prFiles'
 import type { CommentFilter, CommentMenu } from '@core/views/diffComments'
@@ -169,6 +169,12 @@ export interface App {
   /** "Not now" on a push prompt. */
   dismissPrompt(prKey: string): Promise<void>
   setAutoSend(on: boolean): Promise<void>
+  /** Starts a new comment on the open PR, as the diff's "+" or "Comment on file" does, and returns its draft's key. */
+  startComment(path: string, place: CommentPlace): Promise<string>
+  /** Types into a new comment's box. Nothing waits, as with `type`. */
+  typeComment(key: string, text: string): void
+  /** Sends a new comment on its own, or into the viewer's review. Says whether it went. */
+  sendComment(key: string, how?: 'comment' | 'review'): Promise<boolean>
   /** The threads the Drafts folder lists, newest first. */
   draftsFolder(): string[]
   /** What's been said in the thread, oldest first. */
@@ -687,6 +693,19 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     async setAutoSend(on) {
       await drafts.setAutoSend(on)
       await settle()
+    },
+    async startComment(path, place) {
+      const pullRequest = workspace.currentPr.value
+      if (!pullRequest) throw new Error('No PR is open')
+      const key = await drafts.startNewComment(pullRequest, path, place)
+      await settle()
+      return key
+    },
+    typeComment: (key, text) => drafts.updateNewComment(key, text),
+    async sendComment(key, how) {
+      const sent = await drafts.sendNewComment(key, how)
+      await settle()
+      return sent
     },
     draftsFolder: () => drafts.writtenDrafts.value.map(d => d.threadKey),
     conversation: threadKey =>

@@ -4,6 +4,7 @@ import { sameLogin } from '../domain/threadState'
 import {
   canToggleResolved,
   needsDetail,
+  type NewCommentAnchor,
   type PullRequest,
   type PullSnapshot,
   type ReviewVerdict,
@@ -15,7 +16,10 @@ export type DraftMode = 'manual' | 'after_push'
 export type DraftStatus = 'held' | 'queued' | 'sending' | 'failed'
 export type PrStats = NonNullable<PullRequest['stats']>
 
-/** One per thread, keyed by the thread. A new top-level comment is a draft on the main thread. */
+/**
+ * One per thread, keyed by the thread. A new top-level comment is a draft on the main thread.
+ * A comment that starts a new code thread has an anchor, and a key of its own.
+ */
 export interface Draft {
   threadKey: string
   prKey: string
@@ -34,6 +38,8 @@ export interface Draft {
   /** Set the moment the comment is posted, so a retry can't post it twice. */
   postedAt: string | null
   error: string | null
+  /** Where a comment that starts a new thread goes. Null for a reply. */
+  anchor: NewCommentAnchor | null
   createdAt: string
   updatedAt: string
 }
@@ -42,6 +48,7 @@ export function newDraft(threadKey: string, prKey: string, now: string): Draft {
   return {
     threadKey,
     prKey,
+    anchor: null,
     body: '',
     mode: 'manual',
     resolveOnSend: false,
@@ -55,6 +62,17 @@ export function newDraft(threadKey: string, prKey: string, now: string): Draft {
     createdAt: now,
     updatedAt: now,
   }
+}
+
+export const newCommentKey = (prKey: string, id: string) => `${prKey}:new:${id}`
+
+export function newCommentDraft(prKey: string, id: string, anchor: NewCommentAnchor, now: string): Draft {
+  return { ...newDraft(newCommentKey(prKey, id), prKey, now), anchor }
+}
+
+/** The PR moved on since it was written, so it can only go out on its own, against its commit. */
+export function writtenOnOlderHead(draft: Pick<Draft, 'anchor'>, pr: Pick<PullRequest, 'headOid'>): boolean {
+  return draft.anchor !== null && draft.anchor.commit !== pr.headOid
 }
 
 export function queueForPush(draft: Draft, pr: PullRequest, now: string): Draft {
@@ -107,15 +125,15 @@ export type SendPlan =
  */
 export function planSend(draft: Draft, snapshot: PullSnapshot | undefined, how: ReplyHow = 'comment'): SendPlan {
   if (!snapshot) return { ok: false, error: 'This PR is no longer available.' }
+  if (draft.anchor) return planNewThread(draft, draft.anchor, snapshot, how)
   const thread = snapshot.threads.find(t => t.key === draft.threadKey)
   if (!thread) return { ok: false, error: 'This thread is no longer available.' }
 
   let target: ReplyTarget | null = null
   if (!draft.postedAt) {
     const pending = snapshot.pendingReview ?? null
-    if (!draft.body.trim() && !canBeEmpty(draft, pending?.comments.length))
-      return { ok: false, error: 'This draft is empty.' }
-    if (hasUploadPlaceholder(draft.body)) return { ok: false, error: UPLOAD_PENDING_MESSAGE }
+    const problem = bodyProblem(draft, pending?.comments.length)
+    if (problem) return { ok: false, error: problem }
     target = replyTarget(thread, snapshot.pr.nodeId, fillPlaceholders(draft.body, snapshot.pr), {
       verdict: draft.review,
       pendingReviewId: pending?.id ?? null,
@@ -127,6 +145,38 @@ export function planSend(draft: Draft, snapshot: PullSnapshot | undefined, how: 
   const resolveThreadId =
     draft.resolveOnSend && canToggleResolved(thread) && !thread.isResolved ? thread.remoteId : null
   return { ok: true, target, resolveThreadId }
+}
+
+function bodyProblem(draft: Draft, pendingComments?: number): string | null {
+  if (!draft.body.trim() && !canBeEmpty(draft, pendingComments)) return 'This draft is empty.'
+  return hasUploadPlaceholder(draft.body) ? UPLOAD_PENDING_MESSAGE : null
+}
+
+/**
+ * GitHub adds new comments to a pending review while there is one. A comment written on an
+ * older head goes out on its own against that commit, so it can't land on the wrong lines.
+ */
+function planNewThread(draft: Draft, anchor: NewCommentAnchor, snapshot: PullSnapshot, how: ReplyHow): SendPlan {
+  if (draft.postedAt) return { ok: true, target: null, resolveThreadId: null }
+  const problem = bodyProblem(draft)
+  if (problem) return { ok: false, error: problem }
+
+  const moved = writtenOnOlderHead(draft, snapshot.pr)
+  if (moved && how === 'review') return { ok: false, error: 'The PR changed since you wrote this. Send it on its own.' }
+  const pendingReviewId = snapshot.pendingReview?.id ?? null
+  const { pr } = snapshot
+  return {
+    ok: true,
+    target: {
+      kind: 'new_thread',
+      repo: pr.repo,
+      number: pr.number,
+      anchor,
+      body: fillPlaceholders(draft.body, pr),
+      review: !moved && (how === 'review' || pendingReviewId) ? { prNodeId: pr.nodeId, pendingReviewId } : null,
+    },
+    resolveThreadId: null,
+  }
 }
 
 export interface PushPrompt {

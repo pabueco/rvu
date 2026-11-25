@@ -362,3 +362,56 @@ describe('a draft cut off mid-send', () => {
     })
   })
 })
+
+describe('new comments', () => {
+  const lines = { subject: 'lines' as const, side: 'new' as const, startSide: 'new' as const, start: 3, end: 3 }
+
+  it('a new comment survives a restart and lists in Drafts', async () => {
+    const { world } = await worldWithThread()
+    let app = await boot(world)
+    await app.openFiles(1)
+
+    const key = await app.startComment('a.ts', lines)
+    app.typeComment(key, 'Rename this?')
+    await app.passTime(SAVE_DELAY_MS)
+    app = await app.restart()
+
+    expect(app.draftsFolder()).toContain(key)
+    expect(app.draftText(key)).toBe('Rename this?')
+  })
+
+  it('a new comment sends as its own thread, against the head', async () => {
+    const { world, pullRequest } = await worldWithThread()
+    const app = await boot(world)
+    await app.openFiles(1)
+    const key = await app.startComment('a.ts', lines)
+    app.typeComment(key, 'Rename this?')
+
+    expect(await app.sendComment(key)).toBe(true)
+
+    expect(world.github.writes).toEqual([
+      {
+        method: 'postReviewComment',
+        args: ['o/r', 1, { path: 'a.ts', place: lines, commit: pullRequest.headOid }, 'Rename this?'],
+      },
+    ])
+    expect(app.draftText(key)).toBeNull()
+  })
+
+  it('start review with a new comment', async () => {
+    const { world, pullRequest } = await worldWithThread()
+    const app = await boot(world)
+    await app.openFiles(1)
+    const key = await app.startComment('a.ts', { subject: 'file' })
+    app.typeComment(key, 'Split this file?')
+
+    await app.sendComment(key, 'review')
+
+    expect(world.github.writes.map(w => w.method)).toEqual(['startPendingReview', 'addReviewThread'])
+    expect(world.github.writes[1]!.args).toEqual([
+      `review:${pullRequest.nodeId}`,
+      { path: 'a.ts', place: { subject: 'file' }, commit: pullRequest.headOid },
+      'Split this file?',
+    ])
+  })
+})

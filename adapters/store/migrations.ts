@@ -76,6 +76,8 @@ export const MIGRATIONS: string[][] = [
       PRIMARY KEY (pr_key, path)
     )`,
   ],
+  // Where a comment that starts a new thread goes, as JSON.
+  ['ALTER TABLE draft ADD COLUMN anchor TEXT'],
 ]
 
 export const CACHE_VERSION = 9

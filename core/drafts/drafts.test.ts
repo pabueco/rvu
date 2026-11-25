@@ -1,11 +1,12 @@
 import { uploadPlaceholder, UPLOAD_PENDING_MESSAGE } from '../compose/attachments'
 import { describe, expect, it, vi } from 'vitest'
-import type { ConvEvent, PullRequest, PullSnapshot, ThreadRecord, Viewer } from '../domain/types'
+import type { ConvEvent, NewCommentAnchor, PullRequest, PullSnapshot, ThreadRecord, Viewer } from '../domain/types'
 import { HostError } from '../sync/interfaces'
 import {
   draftLocation,
   fillPlaceholders,
   holdDraft,
+  newCommentDraft,
   newDraft,
   pendingAfterPush,
   planSend,
@@ -364,6 +365,12 @@ function deps(overrides: Partial<SendDeps['host']> = {}) {
         calls.push('resolve')
         return true
       }),
+      postReviewComment: vi.fn(async () => {
+        calls.push('post')
+      }),
+      addReviewThread: vi.fn(async (reviewId: string) => {
+        calls.push(`thread:${reviewId}`)
+      }),
       ...overrides,
     },
     saveDraft: async d => {
@@ -379,6 +386,62 @@ function deps(overrides: Partial<SendDeps['host']> = {}) {
   }
   return { value, saved, calls }
 }
+
+describe('new comments', () => {
+  const anchor: NewCommentAnchor = {
+    path: 'a.ts',
+    place: { subject: 'lines', side: 'new', startSide: 'new', start: 3, end: 4 },
+    commit: 'head1',
+  }
+  const comment = (extra: Partial<Draft> = {}) => ({
+    ...newCommentDraft('o/r#1', 'x1', anchor, '2026-01-01T00:00:00Z'),
+    body: 'hello',
+    ...extra,
+  })
+  const moved = snap(pr({ headOid: 'head2' }))
+
+  it('is a draft of its own, keyed apart from threads', () => {
+    expect(comment()).toMatchObject({ threadKey: 'o/r#1:new:x1', prKey: 'o/r#1', anchor })
+  })
+
+  it('goes out as a new thread on its own, or in a review', () => {
+    expect(planSend(comment(), snap())).toEqual({
+      ok: true,
+      target: { kind: 'new_thread', repo: 'o/r', number: 1, anchor, body: 'hello', review: null },
+      resolveThreadId: null,
+    })
+    expect(planSend(comment(), snap(), 'review')).toMatchObject({
+      target: { kind: 'new_thread', review: { prNodeId: 'PR', pendingReviewId: null } },
+    })
+  })
+
+  it('joins a pending review, as GitHub adds comments to it', () => {
+    const withPending = { ...snap(), pendingReview: { id: 'PRR', comments: [] } }
+    expect(planSend(comment(), withPending)).toMatchObject({
+      target: { kind: 'new_thread', review: { prNodeId: 'PR', pendingReviewId: 'PRR' } },
+    })
+  })
+
+  it('goes out only on its own once the PR has moved on', () => {
+    expect(planSend(comment(), moved, 'review')).toEqual({
+      ok: false,
+      error: 'The PR changed since you wrote this. Send it on its own.',
+    })
+    const movedWithPending = { ...moved, pendingReview: { id: 'PRR', comments: [] } }
+    expect(planSend(comment(), movedWithPending)).toMatchObject({ ok: true, target: { review: null } })
+  })
+
+  it('is never sent empty', () => {
+    expect(planSend(comment({ body: ' ' }), snap())).toEqual({ ok: false, error: 'This draft is empty.' })
+  })
+
+  it('posts on its own, or starts a review and adds the thread to it', async () => {
+    const { value, calls } = deps()
+    await sendDraft(comment(), snap(), value)
+    await sendDraft(comment(), snap(), value, 'review')
+    expect(calls).toEqual(['post', 'removed', 'start', 'thread:NEW', 'removed'])
+  })
+})
 
 describe('sendDraft', () => {
   it('posts, resolves and removes, in that order', async () => {

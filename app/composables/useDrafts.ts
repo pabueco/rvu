@@ -2,6 +2,7 @@ import { placeholderEdit } from '@core/compose/attachments'
 import type { ReplyHow } from '@core/compose/reply'
 import {
   holdDraft,
+  newCommentDraft,
   newDraft,
   pendingAfterPush,
   queueForPush,
@@ -11,7 +12,7 @@ import {
 } from '@core/drafts/drafts'
 import { sendDraft } from '@core/drafts/runner'
 import type { ThreadView } from '@core/domain/threadView'
-import type { ReviewVerdict } from '@core/domain/types'
+import type { CommentPlace, PullRequest, ReviewVerdict } from '@core/domain/types'
 import { groupByStackAndPr } from '@core/views/threadGroups'
 import { services, useWorkspace, whenReady } from './useWorkspace'
 
@@ -58,9 +59,12 @@ async function remove(threadKey: string) {
 }
 
 const timers = new Map<string, ReturnType<typeof setTimeout>>()
-const pendingText = new Map<string, { view: ThreadView; body: string }>()
+const pendingText = new Map<string, { prKey: string; body: string }>()
 
-/** Writes what's been typed. An emptied editor deletes a plain draft, but not a review being written. */
+/**
+ * Writes what's been typed. An emptied editor deletes a plain draft, but not a review being
+ * written, nor a new comment, whose box would go with it.
+ */
 async function flushText(threadKey: string) {
   clearTimeout(timers.get(threadKey))
   timers.delete(threadKey)
@@ -69,24 +73,28 @@ async function flushText(threadKey: string) {
   pendingText.delete(threadKey)
 
   const existing = drafts.value.get(threadKey)
-  if (!pending.body.trim() && !existing?.resolveOnSend && !existing?.review && existing?.status !== 'queued') {
+  const keep = existing && (existing.resolveOnSend || existing.review || existing.anchor || existing.status === 'queued')
+  if (!pending.body.trim() && !keep) {
     if (existing) await remove(threadKey)
     return
   }
-  const base = existing ?? newDraft(threadKey, pending.view.pr.key, nowIso())
+  const base = existing ?? newDraft(threadKey, pending.prKey, nowIso())
   if (base.body === pending.body) return
   await persist({ ...base, body: pending.body, updatedAt: nowIso() })
 }
 
 /** Autosaves as you type, so a draft survives a crash or a restart. */
-function updateText(view: ThreadView, body: string) {
-  const key = view.thread.key
-  pendingText.set(key, { view, body })
-  clearTimeout(timers.get(key))
+function scheduleText(threadKey: string, prKey: string, body: string) {
+  pendingText.set(threadKey, { prKey, body })
+  clearTimeout(timers.get(threadKey))
   timers.set(
-    key,
-    setTimeout(() => void flushText(key), SAVE_DELAY_MS),
+    threadKey,
+    setTimeout(() => void flushText(threadKey), SAVE_DELAY_MS),
   )
+}
+
+function updateText(view: ThreadView, body: string) {
+  scheduleText(view.thread.key, view.pr.key, body)
 }
 
 /** Finishes an upload whose editor has gone, such as after moving to another thread. */
@@ -130,6 +138,31 @@ async function send(draft: Draft, how: ReplyHow = 'comment'): Promise<boolean> {
 /** With `review`, a code-thread reply goes into the viewer's pending review instead. */
 async function sendThreadDraft(view: ThreadView, how: ReplyHow = 'comment'): Promise<boolean> {
   return send(await ensureDraft(view), how)
+}
+
+/** Saved at once, empty, so the box it shows in is there after a restart. */
+async function startNewComment(pr: PullRequest, path: string, place: CommentPlace): Promise<string> {
+  const draft = newCommentDraft(pr.key, crypto.randomUUID(), { path, place, commit: pr.headOid }, nowIso())
+  await persist(draft)
+  return draft.threadKey
+}
+
+function updateNewComment(threadKey: string, body: string) {
+  const draft = drafts.value.get(threadKey)
+  if (draft) scheduleText(threadKey, draft.prKey, body)
+}
+
+async function sendNewComment(threadKey: string, how: ReplyHow = 'comment'): Promise<boolean> {
+  await flushText(threadKey)
+  const draft = drafts.value.get(threadKey)
+  return draft ? send(draft, how) : false
+}
+
+/** Oldest first, as they were started. */
+function newCommentsOn(prKey: string, path: string): Draft[] {
+  return [...drafts.value.values()]
+    .filter(draft => draft.prKey === prKey && draft.anchor?.path === path)
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
 }
 
 async function queueThreadDraft(view: ThreadView) {
@@ -257,6 +290,10 @@ export function useDrafts() {
     flushText,
     replaceInDraft,
     sendThreadDraft,
+    startNewComment,
+    updateNewComment,
+    sendNewComment,
+    newCommentsOn,
     queueThreadDraft,
     unqueueThreadDraft,
     setResolveOnSend,

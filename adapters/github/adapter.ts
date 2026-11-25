@@ -5,7 +5,10 @@ import type { FileChange } from '../../core/domain/prFiles'
 import type { PrStateChange } from '../../core/domain/prStatus'
 import type {
   CheckDetail,
+  CommentPlace,
+  DiffSide,
   MessageRemote,
+  NewCommentAnchor,
   PrSignals,
   PullRequest,
   PullSnapshot,
@@ -53,6 +56,7 @@ import {
 import {
   ADD_COMMENT,
   ADD_REACTION,
+  ADD_REVIEW_THREAD,
   DELETE_PENDING_REVIEW,
   START_PENDING_REVIEW,
   SUBMIT_PENDING_REVIEW,
@@ -114,6 +118,23 @@ const PR_STATE_CHANGES: Record<PrStateChange, string> = {
   reopen: REOPEN_PULL,
   ready: MARK_PULL_READY,
   draft: CONVERT_PULL_TO_DRAFT,
+}
+
+const GITHUB_SIDES: Record<DiffSide, 'LEFT' | 'RIGHT'> = { old: 'LEFT', new: 'RIGHT' }
+
+/** One line has no start. */
+function restPlace(place: CommentPlace) {
+  if (place.subject === 'file') return { subject_type: 'file' }
+  const end = { side: GITHUB_SIDES[place.side], line: place.end }
+  return place.start === place.end
+    ? end
+    : { ...end, start_line: place.start, start_side: GITHUB_SIDES[place.startSide] }
+}
+
+function graphqlPlace(place: CommentPlace) {
+  if (place.subject === 'file') return { subjectType: 'FILE' }
+  const end = { subjectType: 'LINE', side: GITHUB_SIDES[place.side], line: place.end }
+  return place.start === place.end ? end : { ...end, startLine: place.start, startSide: GITHUB_SIDES[place.startSide] }
 }
 
 const REVIEW_EVENTS: Record<ReviewVerdict, string> = {
@@ -428,6 +449,23 @@ export class GitHubAdapter implements HostAdapter {
 
   async replyToThread(threadId: string, body: string, pendingReviewId: string | null = null) {
     await this.graphql(REPLY_TO_THREAD, { id: threadId, body, reviewId: pendingReviewId })
+  }
+
+  /** REST, as only it takes the commit, so a comment written on an older head lands on that one's lines. */
+  async postReviewComment(repo: string, number: number, anchor: NewCommentAnchor, body: string) {
+    const res = await this.send({
+      method: 'POST',
+      path: `/repos/${repo}/pulls/${number}/comments`,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ body, commit_id: anchor.commit, path: anchor.path, ...restPlace(anchor.place) }),
+    })
+    if (res.status !== 201) throw errorFrom(res)
+  }
+
+  /** The thread goes on the commit the pending review was started on. */
+  async addReviewThread(reviewId: string, anchor: NewCommentAnchor, body: string) {
+    const input = { pullRequestReviewId: reviewId, body, path: anchor.path, ...graphqlPlace(anchor.place) }
+    await this.graphql(ADD_REVIEW_THREAD, { input })
   }
 
   async startPendingReview(prNodeId: string): Promise<string> {

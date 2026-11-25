@@ -1,4 +1,4 @@
-import type { ReviewVerdict, ThreadRecord } from '../domain/types'
+import type { NewCommentAnchor, ReviewVerdict, ThreadRecord } from '../domain/types'
 
 /** Out on its own, or into the viewer's pending review, which nobody else sees until it's submitted. */
 export type ReplyHow = 'comment' | 'review'
@@ -11,6 +11,14 @@ export interface PendingReviewTarget {
 
 export type ReplyTarget =
   | { kind: 'thread'; threadId: string; body: string; review: PendingReviewTarget | null }
+  | {
+      kind: 'new_thread'
+      repo: string
+      number: number
+      anchor: NewCommentAnchor
+      body: string
+      review: PendingReviewTarget | null
+    }
   | { kind: 'comment'; prNodeId: string; body: string; linkTo: string | null }
   | { kind: 'review'; prNodeId: string; verdict: ReviewVerdict; body: string; pendingReviewId: string | null }
 

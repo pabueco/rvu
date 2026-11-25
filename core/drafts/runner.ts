@@ -1,10 +1,19 @@
-import type { ReplyHow } from '../compose/reply'
+import type { PendingReviewTarget, ReplyHow } from '../compose/reply'
 import type { HostAdapter } from '../sync/interfaces'
 import type { PullSnapshot } from '../domain/types'
 import { planSend, type Draft } from './drafts'
 
 export interface SendDeps {
-  host: Pick<HostAdapter, 'replyToThread' | 'startPendingReview' | 'addComment' | 'submitReview' | 'setThreadResolved'>
+  host: Pick<
+    HostAdapter,
+    | 'replyToThread'
+    | 'startPendingReview'
+    | 'addComment'
+    | 'submitReview'
+    | 'setThreadResolved'
+    | 'postReviewComment'
+    | 'addReviewThread'
+  >
   saveDraft(draft: Draft): Promise<void>
   removeDraft(threadKey: string): Promise<void>
   /** Links a reply to a thread GitHub has no link for. */
@@ -42,17 +51,21 @@ export async function sendDraft(
   const plan = planSend(current, snapshot, how)
   if (!plan.ok) return fail(plan.error)
 
+  // Starting the review first can leave it empty if the post fails, which is harmless.
+  const reviewIdFor = async (review: PendingReviewTarget | null) =>
+    review && (review.pendingReviewId ?? (await deps.host.startPendingReview(review.prNodeId)))
+
   await deps.saveDraft(current)
 
   try {
     if (plan.target) {
       const target = plan.target
       if (target.kind === 'thread') {
-        // Starting the review first can leave it empty if the reply fails, which is harmless.
-        const reviewId =
-          target.review &&
-          (target.review.pendingReviewId ?? (await deps.host.startPendingReview(target.review.prNodeId)))
-        await deps.host.replyToThread(target.threadId, target.body, reviewId ?? null)
+        await deps.host.replyToThread(target.threadId, target.body, await reviewIdFor(target.review))
+      } else if (target.kind === 'new_thread') {
+        const reviewId = await reviewIdFor(target.review)
+        if (reviewId) await deps.host.addReviewThread(reviewId, target.anchor, target.body)
+        else await deps.host.postReviewComment(target.repo, target.number, target.anchor, target.body)
       } else if (target.kind === 'review')
         await deps.host.submitReview(target.prNodeId, target.verdict, target.body, target.pendingReviewId)
       else await deps.host.addComment(target.prNodeId, target.body)

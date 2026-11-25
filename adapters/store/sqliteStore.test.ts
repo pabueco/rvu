@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { endRun, startRun } from '../../core/actions/run'
-import { newDraft } from '../../core/drafts/drafts'
+import { newCommentDraft, newDraft } from '../../core/drafts/drafts'
 import { MARKED_UNREAD } from '../../core/domain/threadView'
 import type { PullSnapshot } from '../../core/domain/types'
 import type { Db, Row, SqlValue } from './db'
@@ -229,6 +229,17 @@ describe('SqliteStore', () => {
 
     await store.deleteDraft('T')
     expect(await store.listDrafts()).toEqual([])
+  })
+
+  it('round-trips where a new comment goes', async () => {
+    const anchor = {
+      path: 'a.ts',
+      place: { subject: 'lines' as const, side: 'old' as const, startSide: 'old' as const, start: 2, end: 5 },
+      commit: 'h1',
+    }
+    const draft = newCommentDraft('o/r#1', 'x1', anchor, 't1')
+    await store.saveDraft(draft)
+    expect(await store.listDrafts()).toEqual([draft])
   })
 
   it('lists drafts oldest first', async () => {

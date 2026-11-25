@@ -143,6 +143,10 @@ export const REPLY_TO_THREAD = `mutation($id: ID!, $body: String!, $reviewId: ID
   addPullRequestReviewThreadReply(input: { pullRequestReviewThreadId: $id, body: $body, pullRequestReviewId: $reviewId }) { comment { id } }
 }`
 
+export const ADD_REVIEW_THREAD = `mutation($input: AddPullRequestReviewThreadInput!) {
+  addPullRequestReviewThread(input: $input) { thread { id } }
+}`
+
 /** Without an event, the review stays pending. */
 export const START_PENDING_REVIEW = `mutation($id: ID!) {
   addPullRequestReview(input: { pullRequestId: $id }) { pullRequestReview { id } }

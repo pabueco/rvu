@@ -8,6 +8,7 @@ import type { StateOverride } from '../domain/threadState'
 import type {
   CheckDetail,
   MessageRemote,
+  NewCommentAnchor,
   PrSignals,
   PullRequest,
   PullSnapshot,
@@ -100,6 +101,10 @@ export interface HostAdapter {
   setFileViewed(prNodeId: string, path: string, viewed: boolean): Promise<void>
   /** Replies in a code thread. With a pending review's id, the reply joins that review instead. */
   replyToThread(threadId: string, body: string, pendingReviewId?: string | null): Promise<void>
+  /** Starts a new thread on its own, against the anchor's commit. */
+  postReviewComment(repo: string, number: number, anchor: NewCommentAnchor, body: string): Promise<void>
+  /** Starts a new thread in the viewer's pending review. */
+  addReviewThread(reviewId: string, anchor: NewCommentAnchor, body: string): Promise<void>
   /** Starts a review that stays pending, visible only to the viewer, and returns its id. */
   startPendingReview(prNodeId: string): Promise<string>
   /** Throws away the viewer's pending review and every comment in it. */

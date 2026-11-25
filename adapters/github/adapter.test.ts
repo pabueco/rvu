@@ -39,6 +39,46 @@ describe('GitHubAdapter writes', () => {
     expect(graphqlBody(requests[0]).query).toContain('addPullRequestReview(input: { pullRequestId: $id })')
   })
 
+  describe('new threads', () => {
+    const lines = { subject: 'lines' as const, side: 'new' as const, startSide: 'new' as const, start: 64, end: 65 }
+
+    it('posts a review comment on its own, against the commit it was written on', async () => {
+      const { adapter, requests } = adapterWith(() => ({ status: 201, body: '{}' }))
+      await adapter.postReviewComment('o/r', 7, { path: 'a.ts', place: lines, commit: 'h1' }, 'hi')
+      await adapter.postReviewComment('o/r', 7, { path: 'a.ts', place: { subject: 'file' }, commit: 'h1' }, 'hi')
+
+      expect(requests[0]).toMatchObject({ method: 'POST', path: '/repos/o/r/pulls/7/comments' })
+      expect(JSON.parse(requests[0]!.body!)).toEqual({
+        body: 'hi',
+        commit_id: 'h1',
+        path: 'a.ts',
+        side: 'RIGHT',
+        line: 65,
+        start_line: 64,
+        start_side: 'RIGHT',
+      })
+      expect(JSON.parse(requests[1]!.body!)).toEqual({ body: 'hi', commit_id: 'h1', path: 'a.ts', subject_type: 'file' })
+    })
+
+    it('leaves out the start of a one-line comment', async () => {
+      const { adapter, requests } = adapterWith(() => ({ status: 201, body: '{}' }))
+      await adapter.postReviewComment('o/r', 7, { path: 'a.ts', place: { ...lines, start: 65 }, commit: 'h1' }, 'hi')
+      expect(JSON.parse(requests[0]!.body!)).not.toHaveProperty('start_line')
+    })
+
+    it('adds a thread to the pending review', async () => {
+      const { adapter, requests } = adapterWith(() => ok({}))
+      const oldLine = { subject: 'lines' as const, side: 'old' as const, startSide: 'old' as const, start: 26, end: 26 }
+      await adapter.addReviewThread('R1', { path: 'a.ts', place: oldLine, commit: 'h1' }, 'hi')
+
+      const { query, variables } = graphqlBody(requests[0])
+      expect(query).toContain('addPullRequestReviewThread(')
+      expect(variables).toEqual({
+        input: { pullRequestReviewId: 'R1', body: 'hi', path: 'a.ts', subjectType: 'LINE', side: 'LEFT', line: 26 },
+      })
+    })
+  })
+
   it('deletes a pending review', async () => {
     const { adapter, requests } = adapterWith(() => ok({}))
     await adapter.deletePendingReview('R1')

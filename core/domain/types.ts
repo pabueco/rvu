@@ -128,6 +128,13 @@ export type CommentPlace =
   | { subject: 'file' }
   | { subject: 'lines'; side: DiffSide; startSide: DiffSide; start: number; end: number }
 
+/** Where a new comment goes, and the head it was written on. */
+export interface NewCommentAnchor {
+  path: string
+  place: CommentPlace
+  commit: string
+}
+
 export interface ThreadRecord {
   /** "owner/name#123:main", "...:t:<id>" or "...:r:<id>" */
   key: string

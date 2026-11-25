@@ -5,6 +5,7 @@ import type { PrStateChange } from '@core/domain/prStatus'
 import type {
   ConvEvent,
   DiffStats,
+  NewCommentAnchor,
   PrSignals,
   PullRequest,
   PullSnapshot,
@@ -220,6 +221,16 @@ export class FakeGitHub implements HostAdapter {
     if (!found) throw new Error(`Thread ${threadId} is not seeded`)
     this.writes.push({ method: 'replyToThread', args: [threadId, body, pendingReviewId] })
     this.addViewerEvent(found.snapshot, found.thread.key, body)
+  }
+
+  async postReviewComment(repo: string, number: number, anchor: NewCommentAnchor, body: string) {
+    await this.enter('postReviewComment')
+    this.writes.push({ method: 'postReviewComment', args: [repo, number, anchor, body] })
+  }
+
+  async addReviewThread(reviewId: string, anchor: NewCommentAnchor, body: string) {
+    await this.enter('addReviewThread')
+    this.writes.push({ method: 'addReviewThread', args: [reviewId, anchor, body] })
   }
 
   async startPendingReview(prNodeId: string) {
