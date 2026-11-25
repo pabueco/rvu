@@ -1,7 +1,6 @@
 # Testing
 
-There are two suites. The unit tests run anywhere and touch nothing outside the
-process. The end-to-end tests talk to real GitHub.
+There are two suites. The unit tests run anywhere and touch nothing outside the process. The end-to-end tests talk to real GitHub.
 
 ## Unit tests
 
@@ -11,12 +10,9 @@ pnpm test:watch
 pnpm test:rust    # the Rust side
 ```
 
-`pnpm test` picks up `core/**/*.test.ts`, `adapters/**/*.test.ts` and
-`app/**/*.test.ts`. It covers domain logic, sync, the adapters and app logic
-such as display settings. No UI is rendered and nothing goes over the network.
+`pnpm test` picks up `core/**/*.test.ts`, `adapters/**/*.test.ts` and `app/**/*.test.ts`. It covers domain logic, sync, the adapters and app logic such as display settings. No UI is rendered and nothing goes over the network.
 
-`pnpm check` runs these together with formatting, linting and type checks. CI runs
-it on Linux for every PR and every push to `main`.
+`pnpm check` runs these together with formatting, linting and type checks. CI runs it on Linux for every PR and every push to `main`.
 
 ## End-to-end tests
 
@@ -24,15 +20,9 @@ it on Linux for every PR and every push to `main`.
 pnpm test:e2e
 ```
 
-These live in `tests/e2e/` and never run as part of `pnpm test`. They use your `gh`
-login, and every write goes to one private repo, `pabueco/codecomms-sandbox`.
-`tests/e2e/guard.ts` refuses any other target.
+These live in `tests/e2e/` and never run as part of `pnpm test`. They use your `gh` login, and every write goes to one private repo, `pabueco/codecomms-sandbox`. `tests/e2e/guard.ts` refuses any other target.
 
-They cover sync, storage, replies, resolving, reviews, reactions, edits, PR state
-changes, uploads, stack detection and the Viewed checkbox. One account can't be
-"someone else", so `flow.e2e.ts` derives the same data twice: once for the account
-that wrote everything, and once for a colleague who sees those messages as someone
-else's.
+They cover sync, storage, replies, resolving, reviews, reactions, edits, PR state changes, uploads, stack detection and the Viewed checkbox. One account can't be "someone else", so `flow.e2e.ts` derives the same data twice: once for the account that wrote everything, and once for a colleague who sees those messages as someone else's.
 
 ### Setting up the sandbox
 
@@ -41,13 +31,9 @@ pnpm sandbox:seed
 node scripts/sandbox-push.mjs seed/plain
 ```
 
-`pnpm sandbox:seed` creates the repo if needed and seeds it with PRs, a stack with a
-side branch, and threads. It skips whatever already exists, so it's safe to rerun.
+`pnpm sandbox:seed` creates the repo if needed and seeds it with PRs, a stack with a side branch, and threads. It skips whatever already exists, so it's safe to rerun.
 
-`scripts/sandbox-push.mjs <branch>` adds a commit to a sandbox branch so its diff
-changes. Run it once for `seed/plain` after seeding, because the Files test expects a
-pushed change. With `--restack` it force-pushes the same changes as a new commit, the
-way a restack does.
+`scripts/sandbox-push.mjs <branch>` adds a commit to a sandbox branch so its diff changes. Run it once for `seed/plain` after seeding, because the Files test expects a pushed change. With `--restack` it force-pushes the same changes as a new commit, the way a restack does.
 
 ### Optional checks
 
@@ -56,13 +42,11 @@ CODECOMMS_E2E_REPO=owner/name pnpm test:e2e          # read-only checks on a rea
 CODECOMMS_AUDIT=/path/to/copy.db pnpm test:e2e audit # dump the states a database copy derives
 ```
 
-The audit writes out what a copy of the app's database derives, for checking against
-GitHub by hand. Use a copy, not the live database.
+The audit writes out what a copy of the app's database derives, for checking against GitHub by hand. Use a copy, not the live database.
 
 ### Using another sandbox repo
 
-The sandbox's name and its owner's login are written out in a few places. Change all
-of them together:
+The sandbox's name and its owner's login are written out in a few places. Change all of them together:
 
 - `tests/e2e/guard.ts`
 - `scripts/sandbox-seed.mjs` and `scripts/sandbox-push.mjs`
