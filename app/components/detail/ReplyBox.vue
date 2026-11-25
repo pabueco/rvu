@@ -12,8 +12,9 @@ const props = defineProps<{
   /** Next to the thread rather than below it. */
   side?: boolean
   /**
-   * In a file's diff, among other threads: it can't move, and doesn't fetch the PR on its own,
-   * which every thread on the file would do at once.
+   * In a file's diff, among other threads: one line until used, with its tools under the
+   * text and one send button. It can't move, and doesn't fetch the PR on its own, which every
+   * thread on the file would do at once. The thread's actions are in its card's header.
    */
   inDiff?: boolean
 }>()
@@ -224,6 +225,22 @@ const replyActions = computed<[ReplyAction, ReplyAction | null]>(() => {
 const primary = computed(() => replyActions.value[0])
 const secondary = computed(() => replyActions.value[1])
 
+/** In the diff, the editor shows while it's used or holds a draft, and is one line otherwise. */
+const composing = ref(false)
+const editorShown = computed(() => !props.inDiff || composing.value || hasText.value || draft.value !== null)
+
+async function startComposing() {
+  composing.value = true
+  await nextTick()
+  editor.value?.focus()
+}
+
+/** Leaving for something inside, such as the send menu's button, is still using it. */
+function onFocusOut(event: FocusEvent) {
+  const box = event.currentTarget as HTMLElement
+  if (!box.contains(event.relatedTarget as Node | null)) composing.value = false
+}
+
 const { focusRequest, quoteRequest } = useThreadNavigation()
 // The reply shortcut is for the thread open in Conversation, not the many boxes in a diff.
 watch(focusRequest, () => {
@@ -235,14 +252,28 @@ watch(quoteRequest, request => {
 </script>
 
 <template>
-  <footer class="flex flex-col gap-2 border-default p-3" :class="side ? 'h-full border-l' : 'border-t'">
-    <template v-if="canReply">
+  <footer
+    class="flex flex-col gap-2 border-default p-3"
+    :class="side ? 'h-full border-l' : 'border-t'"
+    @focusout="inDiff && onFocusOut($event)"
+  >
+    <UButton
+      v-if="canReply && !editorShown"
+      label="Reply…"
+      variant="outline"
+      color="neutral"
+      block
+      class="justify-start font-normal text-dimmed"
+      @click="startComposing"
+    />
+    <template v-else-if="canReply">
       <EditorReplyEditor
         ref="editor"
         v-model="body"
         :context="editorContext"
         :placeholder="placeholder"
         :fill="side"
+        :compact="inDiff"
         :read-only="sending"
         :class="{ 'flex-1 min-h-0': side }"
         :replace-detached="(placeholder, insert) => replaceInDraft(view, placeholder, insert)"
@@ -278,7 +309,19 @@ watch(quoteRequest, request => {
             <DetailPendingComments :comments="pendingComments" />
           </template>
         </template>
-        <template v-if="!inDiff" #tools>
+        <template v-if="inDiff" #actions>
+          <DetailSendButton
+            :primary="primary"
+            :secondary="secondary"
+            :resolve-on-send="resolvable ? (draft?.resolveOnSend ?? false) : null"
+            :busy="busy"
+            :disabled="!canSend"
+            :can-discard="draft !== null"
+            @update:resolve-on-send="setResolveOnSend(view, $event)"
+            @discard="discard(key)"
+          />
+        </template>
+        <template v-else #tools>
           <AppTooltip
             shortcut="toggleReplyPlacement"
             :text="side ? 'Move reply below the thread' : 'Move reply to the right'"
@@ -310,7 +353,7 @@ watch(quoteRequest, request => {
       {{ error }}
     </p>
 
-    <div class="flex flex-wrap items-center gap-2">
+    <div v-if="!inDiff" class="flex flex-wrap items-center gap-2">
       <template v-if="canReply">
         <AppTooltip shortcut="send" :text="primary.tooltip">
           <UButton :label="primary.label" :loading="busy === primary.id" :disabled="!canSend" @click="primary.run()" />

@@ -21,6 +21,8 @@ const props = defineProps<{
   /** Fills the height it's given, for the reply section next to the thread. */
   fill?: boolean
   readOnly?: boolean
+  /** Its tools go under the text, ending in the `actions` slot, as in the diff's comment cards. */
+  compact?: boolean
 }>()
 const emit = defineEmits<{
   'update:modelValue': [value: string]
@@ -246,7 +248,7 @@ defineExpose({
 <template>
   <div ref="root" class="flex flex-col gap-1.5" :class="{ 'h-full min-h-0': fill }">
     <!-- With something to choose on the left, such as comment or review, the modes move right. -->
-    <div class="flex flex-wrap items-center gap-1">
+    <div class="flex flex-wrap items-center gap-1" :class="{ 'order-last': compact }">
       <slot name="intent" />
       <div
         class="flex items-center gap-0.5"
@@ -288,17 +290,22 @@ defineExpose({
           />
         </AppTooltip>
       </div>
-      <span v-if="!$slots.intent" class="flex-1" />
+      <span v-if="!$slots.intent && !compact" class="flex-1" />
       <AppTooltip v-if="context.suggestion" text="Insert a suggestion block with these lines">
         <UButton
           icon="i-lucide-file-diff"
-          label="Suggest change"
+          :label="compact ? undefined : 'Suggest change'"
+          :aria-label="compact ? 'Suggest change' : undefined"
           variant="ghost"
           color="neutral"
           @click="insertSuggestion"
         />
       </AppTooltip>
       <slot name="tools" />
+      <template v-if="compact">
+        <span class="flex-1" />
+        <slot name="actions" />
+      </template>
     </div>
 
     <div class="gap-2" :class="[sideBySide ? 'grid grid-cols-2' : 'flex flex-col', { 'flex-1 min-h-0': fill }]">

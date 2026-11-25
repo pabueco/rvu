@@ -69,3 +69,8 @@ export function replyTarget(
 export function overrideTime(nowIso: string, lastMessageAt: string | null | undefined): string {
   return lastMessageAt && lastMessageAt > nowIso ? lastMessageAt : nowIso
 }
+
+/** A send button's label once it also resolves the thread. */
+export function resolvingLabel(label: string): string {
+  return label === 'Send now' ? 'Send and resolve' : `${label} and resolve`
+}

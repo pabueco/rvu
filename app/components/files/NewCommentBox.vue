@@ -63,38 +63,29 @@ async function send(how: ReplyHow) {
   }
 }
 
-interface SendAction {
-  how: ReplyHow
-  label: string
-  tooltip: string
-}
-
-const SEND_NOW: SendAction = { how: 'comment', label: 'Send now', tooltip: 'Send now' }
+const action = (how: ReplyHow, label: string, tooltip: string) => ({ id: how, label, tooltip, run: () => send(how) })
+const sendNow = action('comment', 'Send now', 'Send now')
 
 /** As a reply's: the first on Cmd+Enter, the second on Cmd+Shift+Enter. */
-const actions = computed<[SendAction, SendAction | null]>(() => {
-  if (olderHead.value) return [SEND_NOW, null]
+const actions = computed(() => {
+  if (olderHead.value) return [sendNow, null] as const
   if (pendingReview.value)
     return [
-      {
-        how: 'review',
-        label: 'Add to review',
-        tooltip: 'Add to your pending review. Nobody sees it until you submit the review.',
-      },
+      action('review', 'Add to review', 'Add to your pending review. Nobody sees it until you submit the review.'),
       null,
-    ]
-  if (!commands.canReview.value) return [SEND_NOW, null]
+    ] as const
+  if (!commands.canReview.value) return [sendNow, null] as const
   return [
-    SEND_NOW,
-    {
-      how: 'review',
-      label: 'Start review',
-      tooltip: 'Start a review with this comment. Nobody sees it until you submit the review.',
-    },
-  ]
+    sendNow,
+    action('review', 'Start review', 'Start a review with this comment. Nobody sees it until you submit the review.'),
+  ] as const
 })
 const primary = computed(() => actions.value[0])
 const secondary = computed(() => actions.value[1])
+
+/** The editor shows while it's used or holds text, and is one line otherwise. */
+const composing = ref(false)
+const editorShown = computed(() => composing.value || props.autofocus || body.value.trim().length > 0)
 
 const editor = ref<{ focus(): void } | null>(null)
 watch([() => props.autofocus, editor], ([wanted, ready]) => {
@@ -102,6 +93,18 @@ watch([() => props.autofocus, editor], ([wanted, ready]) => {
   ready.focus()
   emit('focused')
 })
+
+async function startComposing() {
+  composing.value = true
+  await nextTick()
+  editor.value?.focus()
+}
+
+/** Leaving for something inside, such as the send menu's button, is still using it. */
+function onFocusOut(event: FocusEvent) {
+  const box = event.currentTarget as HTMLElement
+  if (!box.contains(event.relatedTarget as Node | null)) composing.value = false
+}
 </script>
 
 <template>
@@ -110,17 +113,45 @@ watch([() => props.autofocus, editor], ([wanted, ready]) => {
       <div class="flex items-center gap-2">
         <UBadge :label="placeLabel(place)" variant="outline" color="neutral" />
         <span class="text-sm text-muted">New comment</span>
+        <span class="flex-1" />
+        <AppTooltip text="Discard">
+          <UButton icon="i-lucide-trash-2" aria-label="Discard" variant="ghost" color="neutral" @click="discard(key)" />
+        </AppTooltip>
       </div>
     </template>
-    <EditorReplyEditor
-      ref="editor"
-      v-model="body"
-      :context="context"
-      placeholder="Write a comment… Use @ to mention someone."
-      :read-only="draft.status === 'sending'"
-      @submit="send(primary.how)"
-      @submit-alternative="secondary && send(secondary.how)"
-    />
+    <div class="contents" @focusout="onFocusOut">
+      <UButton
+        v-if="!editorShown"
+        label="Write a comment…"
+        variant="outline"
+        color="neutral"
+        block
+        class="justify-start font-normal text-dimmed"
+        @click="startComposing"
+      />
+      <EditorReplyEditor
+        v-else
+        ref="editor"
+        v-model="body"
+        :context="context"
+        placeholder="Write a comment… Use @ to mention someone."
+        :read-only="draft.status === 'sending'"
+        compact
+        @submit="primary.run()"
+        @submit-alternative="secondary?.run()"
+      >
+        <template #actions>
+          <DetailSendButton
+            :primary="primary"
+            :secondary="secondary"
+            :resolve-on-send="null"
+            :busy="busy"
+            :disabled="!canSend"
+            :can-discard="false"
+          />
+        </template>
+      </EditorReplyEditor>
+    </div>
     <p v-if="olderHead" class="text-sm text-muted">
       Written on an earlier version. It goes out on its own, on that version.
     </p>
@@ -130,26 +161,5 @@ watch([() => props.autofocus, editor], ([wanted, ready]) => {
     <p v-if="error" class="text-sm text-error select-text" role="alert">
       {{ error }}
     </p>
-    <div class="flex flex-wrap items-center gap-2">
-      <AppTooltip shortcut="send" :text="primary.tooltip">
-        <UButton
-          :label="primary.label"
-          :loading="busy === primary.how"
-          :disabled="!canSend"
-          @click="send(primary.how)"
-        />
-      </AppTooltip>
-      <AppTooltip v-if="secondary" shortcut="sendAlternative" :text="secondary.tooltip">
-        <UButton
-          :label="secondary.label"
-          variant="soft"
-          :loading="busy === secondary.how"
-          :disabled="!canSend"
-          @click="send(secondary.how)"
-        />
-      </AppTooltip>
-      <span class="flex-1" />
-      <UButton label="Discard" variant="ghost" color="neutral" @click="discard(key)" />
-    </div>
   </UCard>
 </template>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ThreadRecord } from '../domain/types'
-import { overrideTime, replyTarget } from './reply'
+import { overrideTime, replyTarget, resolvingLabel } from './reply'
 
 const thread = (extra: Partial<ThreadRecord>): ThreadRecord => ({
   key: 'K',
@@ -90,5 +90,12 @@ describe('overrideTime', () => {
     expect(overrideTime('2026-01-02T00:00:00Z', '2026-01-01T00:00:00Z')).toBe('2026-01-02T00:00:00Z')
     expect(overrideTime('2026-01-01T00:00:00Z', '2026-01-02T00:00:00Z')).toBe('2026-01-02T00:00:00Z')
     expect(overrideTime('2026-01-01T00:00:00Z', null)).toBe('2026-01-01T00:00:00Z')
+  })
+})
+
+describe('resolvingLabel', () => {
+  it('says the send resolves the thread too', () => {
+    expect(resolvingLabel('Send now')).toBe('Send and resolve')
+    expect(resolvingLabel('Add to review')).toBe('Add to review and resolve')
   })
 })
