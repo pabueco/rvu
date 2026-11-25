@@ -84,8 +84,8 @@ function snapshot(threads: ThreadRecord[], events: ConvEvent[], pending: Pending
   }
 }
 
-function threadsOf(s: PullSnapshot, ignoredLogins: string[] = []): DiffThread[] {
-  const views = deriveThreadViews({ snapshots: [s], viewer, local: emptyLocalState() })
+function threadsOf(s: PullSnapshot, ignoredLogins: string[] = [], local = emptyLocalState()): DiffThread[] {
+  const views = deriveThreadViews({ snapshots: [s], viewer, local })
   return diffThreadsOf(s, views, viewer, ignoredLogins)
 }
 
@@ -105,6 +105,15 @@ describe('diffThreadsOf', () => {
     const t1 = thread('t1')
     const s = snapshot([main, t1], [comment(main.key, jade), comment(t1.key, jade)])
     expect(threadsOf(s).map(t => t.key)).toEqual([t1.key])
+  })
+
+  it('says when the viewer marked a thread done', () => {
+    const t1 = thread('t1')
+    const s = snapshot([t1], [comment(t1.key, jade, { at: '2026-01-01T00:00:00Z' })])
+    const local = emptyLocalState()
+    local.overrides[t1.key] = { state: 'done', at: '2026-01-02T00:00:00Z' }
+    expect(threadsOf(s)[0]!.done).toBe(false)
+    expect(threadsOf(s, [], local)[0]!.done).toBe(true)
   })
 
   it("counts the viewer's pending reply among the authors", () => {

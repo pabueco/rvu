@@ -18,12 +18,14 @@ import {
 import { contentFor, type ContentCheck } from '@core/views/localSync'
 import type { CommentPlace, PullRequest } from '@core/domain/types'
 import { collapseKeys } from '@core/views/collapseKeys'
+import { settledOf, type FoldChoice } from '@core/views/commentCollapse'
 import {
   commentMenu as commentMenuOf,
   diffThreadsOf,
   shownThreads,
   threadCountsByPath,
   type CommentFilter,
+  type CommentItem,
   type DiffThread,
 } from '@core/views/diffComments'
 import { filesOf, fileTree, seenProgress, treeRows } from '@core/views/fileTree'
@@ -67,6 +69,8 @@ const preferredSource = shallowRef<FileSource>('remote')
 const filter = ref('')
 const hideSeen = ref(false)
 const commentFilter = shallowRef<CommentFilter | null>(null)
+/** What the viewer opened or closed by hand in the diff, by card key, for as long as the app runs. */
+const foldChoices = shallowRef(new Map<string, FoldChoice>())
 /** A new comment to bring into view and focus, once its file's diff shows it. */
 const revealRequest = shallowRef<{ key: string } | null>(null)
 const hideResolved = ref(false)
@@ -406,6 +410,10 @@ function showsPlace(path: string, place: CommentPlace | null): boolean {
   return showsInLocal(place)
 }
 
+function setFold(item: CommentItem, collapsed: boolean) {
+  foldChoices.value = new Map(foldChoices.value).set(item.key, { collapsed, settled: settledOf(item) })
+}
+
 /** Comments can be written where they can show: in Local, only on files whose content is GitHub's. */
 const canCommentOn = (path: string) => showsPlace(path, { subject: 'file' })
 
@@ -641,6 +649,8 @@ export function usePrFiles() {
     threadCounts,
     revealRequest,
     reveal,
+    foldChoices,
+    setFold,
     showsPlace,
     canCommentOn,
     threadsShownFor,

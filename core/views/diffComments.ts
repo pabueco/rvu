@@ -11,6 +11,8 @@ export interface DiffThread {
   path: string
   place: CommentPlace | null
   resolved: boolean
+  /** The viewer marked it done here, until someone writes again. */
+  done: boolean
   needsYou: boolean
   /** One per comment, oldest first, the viewer's pending ones included. */
   authors: Actor[]
@@ -58,6 +60,7 @@ export function diffThreadsOf(
     path: view.thread.path!,
     place: placeOf(view.thread),
     resolved: view.thread.isResolved,
+    done: view.state === 'done',
     needsYou: view.state === 'needs_you',
     authors: authorsOf(snapshot, view.thread.key, ignoredLogins),
     view,
@@ -71,6 +74,7 @@ export function diffThreadsOf(
       path: pending.path,
       place: pending.place ?? null,
       resolved: false,
+      done: false,
       needsYou: false,
       authors: [viewerActor],
       view: null,
