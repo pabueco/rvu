@@ -179,8 +179,10 @@ async function unqueueThreadDraft(view: ThreadView) {
   await persist(holdDraft(draft, nowIso()))
 }
 
+/** Like `setReview`: turning it off on a draft with nothing else in it leaves no draft. */
 async function setResolveOnSend(view: ThreadView, resolveOnSend: boolean) {
   const draft = await ensureDraft(view)
+  if (!resolveOnSend && !draft.body.trim() && !draft.review && draft.status !== 'queued') return remove(view.thread.key)
   await persist({ ...draft, resolveOnSend, updatedAt: nowIso() })
 }
 

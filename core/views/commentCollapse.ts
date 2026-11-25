@@ -1,4 +1,4 @@
-import type { CommentItem } from './diffComments'
+import type { CommentItem, DiffThread } from './diffComments'
 
 /** Why a card starts collapsed: its thread is settled one way or another. Null for one that starts open. */
 export type Settled = 'resolved' | 'done' | 'outdated' | null
@@ -11,8 +11,10 @@ export interface FoldChoice {
 
 /** New comments, and threads that so far exist only in the pending review, start open. */
 export function settledOf(item: CommentItem): Settled {
-  if (item.kind === 'draft') return null
-  const { thread } = item
+  return item.kind === 'draft' ? null : threadSettled(item.thread)
+}
+
+function threadSettled(thread: DiffThread): Settled {
   if (thread.resolved) return 'resolved'
   if (thread.done) return 'done'
   return thread.place === null && thread.pending === null ? 'outdated' : null
@@ -26,4 +28,20 @@ export function settledOf(item: CommentItem): Settled {
 export function isCollapsed(settled: Settled, choice: FoldChoice | undefined, held: boolean): boolean {
   if (choice?.settled === settled) return choice.collapsed
   return settled !== null && !held
+}
+
+/**
+ * Drops the choices of threads now settled differently from when they were made, so a thread
+ * going back to how it was, such as done and then written in again, follows its state.
+ * Returns the same map when nothing changed.
+ */
+export function withoutStaleChoices(choices: Map<string, FoldChoice>, threads: DiffThread[]): Map<string, FoldChoice> {
+  const stale = threads.filter(thread => {
+    const choice = choices.get(thread.key)
+    return choice && choice.settled !== threadSettled(thread)
+  })
+  if (!stale.length) return choices
+  const kept = new Map(choices)
+  for (const thread of stale) kept.delete(thread.key)
+  return kept
 }

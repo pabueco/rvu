@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { newCommentDraft } from '../drafts/drafts'
-import { isCollapsed, settledOf, type FoldChoice } from './commentCollapse'
+import { isCollapsed, settledOf, withoutStaleChoices, type FoldChoice } from './commentCollapse'
 import type { CommentItem, DiffThread } from './diffComments'
 
 const lines = { subject: 'lines', side: 'new', startSide: 'new', start: 3, end: 3 } as const
 
-function threadItem(extra: Partial<DiffThread> = {}): CommentItem {
-  const thread: DiffThread = {
+function diffThread(extra: Partial<DiffThread> = {}): DiffThread {
+  return {
     key: 'o/r#1:t:T1',
     path: 'a.ts',
     place: lines,
@@ -18,6 +18,10 @@ function threadItem(extra: Partial<DiffThread> = {}): CommentItem {
     pending: null,
     ...extra,
   }
+}
+
+function threadItem(extra: Partial<DiffThread> = {}): CommentItem {
+  const thread = diffThread(extra)
   return { kind: 'thread', key: thread.key, thread, lines: null }
 }
 
@@ -64,5 +68,24 @@ describe('isCollapsed', () => {
     expect(isCollapsed('resolved', openedWhileOpen, false)).toBe(true)
     const closedWhileResolved: FoldChoice = { collapsed: true, settled: 'resolved' }
     expect(isCollapsed(null, closedWhileResolved, false)).toBe(false)
+  })
+})
+
+describe('withoutStaleChoices', () => {
+  it('forgets a choice once its thread settles differently, so going back lets the state decide', () => {
+    const open = threadItem()
+    const folded: FoldChoice = { collapsed: true, settled: null }
+    const choices = new Map([[open.key, folded]])
+
+    const afterDone = withoutStaleChoices(choices, [diffThread({ done: true })])
+    expect(afterDone.has(open.key)).toBe(false)
+    expect(isCollapsed(settledOf(open), afterDone.get(open.key), false)).toBe(false)
+  })
+
+  it('keeps choices for threads that settle as they did, or are not on screen', () => {
+    const open = diffThread()
+    const choices = new Map([[open.key, { collapsed: true, settled: null }]])
+    expect(withoutStaleChoices(choices, [open])).toBe(choices)
+    expect(withoutStaleChoices(choices, [])).toBe(choices)
   })
 })

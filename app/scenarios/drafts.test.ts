@@ -434,3 +434,16 @@ describe('opening a new comment from Drafts', () => {
     expect(app.fileSource()).toBe('remote')
   })
 })
+
+describe('resolve when sent', () => {
+  it('unticking it on a reply with no text leaves no draft behind', async () => {
+    const { world, thread } = await worldWithThread()
+    const app = await boot(world)
+
+    await app.setResolveOnSend(thread.key, true)
+    expect(app.draftStatus(thread.key)).not.toBeNull()
+    await app.setResolveOnSend(thread.key, false)
+
+    expect(app.draftStatus(thread.key)).toBeNull()
+  })
+})

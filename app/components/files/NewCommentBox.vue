@@ -91,12 +91,15 @@ const primary = computed(() => actions.value[0])
 const secondary = computed(() => actions.value[1])
 
 /** The editor shows while it's used or holds text, and is one line otherwise. */
-const composing = ref(false)
+const box = ref<HTMLElement | null>(null)
+const { composing, onFocusOut, onEscape } = useComposing(box)
 const editorShown = computed(() => composing.value || props.autofocus || body.value.trim().length > 0)
 
 const editor = ref<{ focus(): void } | null>(null)
 watch([() => props.autofocus, editor], ([wanted, ready]) => {
   if (!wanted || !ready) return
+  // It stays open once `autofocus` is taken back.
+  composing.value = true
   ready.focus()
   emit('focused')
 })
@@ -105,12 +108,6 @@ async function startComposing() {
   composing.value = true
   await nextTick()
   editor.value?.focus()
-}
-
-/** Leaving for something inside, such as the send menu's button, is still using it. */
-function onFocusOut(event: FocusEvent) {
-  const box = event.currentTarget as HTMLElement
-  if (!box.contains(event.relatedTarget as Node | null)) composing.value = false
 }
 </script>
 
@@ -128,15 +125,15 @@ function onFocusOut(event: FocusEvent) {
       </AppTooltip>
     </template>
 
-    <div class="flex flex-col gap-2 p-3" @focusout="onFocusOut">
-      <UButton
+    <div ref="box" class="flex flex-col gap-2 p-3" @focusout="onFocusOut" @keydown.esc="onEscape">
+      <UInput
         v-if="!editorShown"
-        label="Write a comment…"
-        variant="outline"
-        color="neutral"
-        block
-        class="justify-start font-normal text-dimmed"
-        @click="startComposing"
+        model-value=""
+        readonly
+        placeholder="Write a comment…"
+        aria-label="Write a comment"
+        class="w-full"
+        @focus="startComposing"
       />
       <EditorReplyEditor
         v-else

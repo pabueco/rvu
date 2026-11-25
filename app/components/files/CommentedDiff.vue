@@ -116,8 +116,10 @@ const marks = computed(() =>
 )
 
 const hovered = ref<string | null>(null)
-/** The card being written in, which keeps its lines tinted while the mouse is elsewhere. */
+/** The card with focus in it, which keeps its lines tinted while the mouse is elsewhere. */
 const focused = ref<string | null>(null)
+/** The card whose reply box has the focus, which doesn't fold under the viewer. */
+const writing = ref<string | null>(null)
 /** The new comment opened from Drafts, whose lines stay tinted until another card is used. */
 const picked = ref<string | null>(null)
 const highlight = computed<SideLines | null>(() => {
@@ -146,7 +148,7 @@ function showLines(key: string) {
 /** A reply waiting in a thread, whose card never folds by itself and says so when folded by hand. */
 const hasDraft = (item: CommentItem) => item.kind === 'thread' && allDrafts.value.has(item.key)
 const collapsed = (item: CommentItem) =>
-  isCollapsed(settledOf(item), files.foldChoices.value.get(item.key), hasDraft(item))
+  isCollapsed(settledOf(item), files.foldChoices.value.get(item.key), writing.value === item.key || hasDraft(item))
 
 /** The new comment whose box takes the focus once it's there. */
 const focusing = ref<string | null>(null)
@@ -194,6 +196,7 @@ const bindings = (item: CommentItem) => ({
   autofocus: item.key === focusing.value,
   onHover: (on: boolean) => track(hovered, item.key, on),
   onFocus: (on: boolean) => track(focused, item.key, on),
+  onWriting: (on: boolean) => track(writing, item.key, on),
   onToggle: () => files.setFold(item, !collapsed(item)),
   onFocused: () => {
     focusing.value = null

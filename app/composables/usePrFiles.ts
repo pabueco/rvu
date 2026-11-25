@@ -18,7 +18,7 @@ import {
 import { contentFor, type ContentCheck } from '@core/views/localSync'
 import type { CommentPlace, PullRequest } from '@core/domain/types'
 import { collapseKeys } from '@core/views/collapseKeys'
-import { settledOf, type FoldChoice } from '@core/views/commentCollapse'
+import { settledOf, withoutStaleChoices, type FoldChoice } from '@core/views/commentCollapse'
 import {
   commentMenu as commentMenuOf,
   diffThreadsOf,
@@ -619,6 +619,10 @@ function init() {
     )
     // Commits made in a terminal or an editor show up when the viewer comes back.
     window.addEventListener('focus', reload)
+    // A state change clears what was chosen before it, or going back would bring the old choice back.
+    watch(allDiffThreads, threads => {
+      foldChoices.value = withoutStaleChoices(foldChoices.value, threads)
+    })
   })
 }
 

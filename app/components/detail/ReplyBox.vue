@@ -226,19 +226,14 @@ const primary = computed(() => replyActions.value[0])
 const secondary = computed(() => replyActions.value[1])
 
 /** In the diff, the editor shows while it's used or holds a draft, and is one line otherwise. */
-const composing = ref(false)
+const box = ref<HTMLElement | null>(null)
+const { composing, onFocusOut, onEscape } = useComposing(box)
 const editorShown = computed(() => !props.inDiff || composing.value || hasText.value || draft.value !== null)
 
 async function startComposing() {
   composing.value = true
   await nextTick()
   editor.value?.focus()
-}
-
-/** Leaving for something inside, such as the send menu's button, is still using it. */
-function onFocusOut(event: FocusEvent) {
-  const box = event.currentTarget as HTMLElement
-  if (!box.contains(event.relatedTarget as Node | null)) composing.value = false
 }
 
 const { focusRequest, quoteRequest } = useThreadNavigation()
@@ -252,19 +247,23 @@ watch(quoteRequest, request => {
 </script>
 
 <template>
+  <!-- `data-composer` tells the diff that focus here is someone writing. -->
   <footer
+    ref="box"
     class="flex flex-col gap-2 border-default p-3"
     :class="side ? 'h-full border-l' : 'border-t'"
+    :data-composer="inDiff || undefined"
     @focusout="inDiff && onFocusOut($event)"
+    @keydown.esc="inDiff && onEscape()"
   >
-    <UButton
+    <UInput
       v-if="canReply && !editorShown"
-      label="Reply…"
-      variant="outline"
-      color="neutral"
-      block
-      class="justify-start font-normal text-dimmed"
-      @click="startComposing"
+      model-value=""
+      readonly
+      placeholder="Reply…"
+      aria-label="Reply"
+      class="w-full"
+      @focus="startComposing"
     />
     <template v-else-if="canReply">
       <EditorReplyEditor

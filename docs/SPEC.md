@@ -79,7 +79,7 @@ A pending review request for the user makes the PR's main thread Needs you, as r
 | Resolved | Settled for everyone | GitHub marks it resolved |
 | Quiet | No action expected | The user is neither author, participant nor mentioned, or a review has nothing left to answer: its reviewer approved or the user reviewed again later, it was dismissed, or it's an approval without text or one already answered |
 
-The user can mark a thread done without resolving it on GitHub. The button says Mark done, the state it leaves Done for you, and the tooltips on Resolve and Mark done say which reaches everyone on GitHub and which only the user. This is stored locally and cleared when a new message arrives. If GitHub resolves the thread, it shows as Resolved, and goes back to Done if it's unresolved with no newer message.
+The user can mark a thread done without resolving it on GitHub. The button says Mark done, the state it leaves Done for you, and the tooltips on Resolve and Mark done say which reaches everyone on GitHub and which only the user. This is stored locally and cleared when a new message arrives. If GitHub resolves the thread, it shows as Resolved, and goes back to Done for you if it's unresolved with no newer message.
 
 ### Stacks
 

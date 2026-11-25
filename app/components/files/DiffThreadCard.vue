@@ -24,20 +24,20 @@ const messages = computed(() => {
   )
 })
 
-/** Who started it, how it starts, and how many messages it has. */
+/** Who started it, how it starts, and how many messages it has. A pending-only thread has one. */
 const summary = computed(() => {
   const first = messages.value[0]?.event ?? null
   return {
     who: first?.actor?.login ?? props.thread.authors[0]?.login ?? 'ghost',
     words: previewOf(first?.body ?? props.thread.pending?.body, 80),
-    count: Math.max(1, messages.value.length),
+    count: messages.value.length === 1 || !props.thread.view ? '1 message' : `${messages.value.length} messages`,
   }
 })
 
 /** The state's reason, and the lines, which the header doesn't show. */
 const stateTip = computed(() => {
   const reason = props.thread.view?.reason ?? ''
-  return props.thread.place ? `${placeLabel(props.thread.place)} · ${reason}` : reason
+  return props.thread.place ? `${reason}\n${placeLabel(props.thread.place)}` : reason
 })
 
 const url = computed(() => props.thread.view?.thread.url ?? props.thread.pending?.url ?? '')

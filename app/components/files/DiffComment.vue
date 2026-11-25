@@ -11,23 +11,34 @@ defineProps<{
   hasDraft: boolean
   autofocus: boolean
 }>()
-const emit = defineEmits<{ hover: [on: boolean]; focus: [on: boolean]; toggle: []; focused: [] }>()
+/** `focus` is focus anywhere in it, `writing` focus in its reply box, which keeps it from folding. */
+const emit = defineEmits<{
+  hover: [on: boolean]
+  focus: [on: boolean]
+  writing: [on: boolean]
+  toggle: []
+  focused: []
+}>()
+
+const inComposer = (node: EventTarget | null) => node instanceof Element && node.closest('[data-composer]') !== null
+
+function onFocusIn(event: FocusEvent) {
+  emit('focus', true)
+  if (inComposer(event.target)) emit('writing', true)
+}
 
 /** Leaving for something inside, such as the editor, is still being in it. */
 function onFocusOut(event: FocusEvent) {
   const root = event.currentTarget as HTMLElement
-  if (!root.contains(event.relatedTarget as Node | null)) emit('focus', false)
+  const next = event.relatedTarget
+  if (!(next instanceof Node && root.contains(next))) emit('focus', false)
+  if (!inComposer(next)) emit('writing', false)
 }
 </script>
 
 <template>
   <!-- Hovering it, or writing in it, tints its lines. -->
-  <div
-    @mouseenter="emit('hover', true)"
-    @mouseleave="emit('hover', false)"
-    @focusin="emit('focus', true)"
-    @focusout="onFocusOut"
-  >
+  <div @mouseenter="emit('hover', true)" @mouseleave="emit('hover', false)" @focusin="onFocusIn" @focusout="onFocusOut">
     <FilesDiffThreadCard
       v-if="item.kind === 'thread'"
       :thread="item.thread"
