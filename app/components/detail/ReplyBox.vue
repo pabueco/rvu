@@ -11,6 +11,11 @@ const props = defineProps<{
   view: ThreadView
   /** Next to the thread rather than below it. */
   side?: boolean
+  /**
+   * In a file's diff, among other threads: it can't move, and doesn't fetch the PR on its own,
+   * which every thread on the file would do at once.
+   */
+  inDiff?: boolean
 }>()
 const { setResolved, markDone, clearOverride, setReplyPlacement, snapshots } = useWorkspace()
 const {
@@ -60,7 +65,7 @@ const canSend = computed(
 // Starting a pending review on GitHub doesn't change the PR, so syncing doesn't notice
 // it. Writing a review sends it along, and a reply on code can only join it.
 const reviewMatters = computed(
-  () => review.value !== null || (props.view.thread.kind === 'code' && commands.canReview.value),
+  () => !props.inDiff && (review.value !== null || (props.view.thread.kind === 'code' && commands.canReview.value)),
 )
 watch(
   reviewMatters,
@@ -274,7 +279,7 @@ watch(quoteRequest, request => {
             <DetailPendingComments :comments="pendingComments" />
           </template>
         </template>
-        <template #tools>
+        <template v-if="!inDiff" #tools>
           <AppTooltip
             shortcut="toggleReplyPlacement"
             :text="side ? 'Move reply below the thread' : 'Move reply to the right'"
