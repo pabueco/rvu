@@ -352,6 +352,7 @@ const tree = computed(() =>
     hideSeen: hideSeen.value && source.value !== 'difference',
     seenOf: file => seenOf(file) ?? 'unseen',
     keepPath: pickedPath.value,
+    onlyPaths: null,
   }),
 )
 

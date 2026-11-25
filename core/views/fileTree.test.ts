@@ -11,7 +11,7 @@ const file = (path: string): FileChange => ({
   blobSha: 'x',
   patch: '',
 })
-const options = { filter: '', hideSeen: false, seenOf: () => 'unseen' as const, keepPath: null }
+const options = { filter: '', hideSeen: false, seenOf: () => 'unseen' as const, keepPath: null, onlyPaths: null }
 
 /** A tree as indented lines: folders end in `/` with their file count. */
 function outline(nodes: FileTreeNode[], indent = ''): string[] {
@@ -23,6 +23,15 @@ function outline(nodes: FileTreeNode[], indent = ''): string[] {
 }
 
 describe('fileTree', () => {
+  it('keeps only the paths asked for, and the one to keep', () => {
+    const files = ['a.ts', 'b.ts', 'c.ts'].map(file)
+    expect(outline(fileTree(files, { ...options, onlyPaths: new Set(['a.ts']) }))).toEqual(['a.ts'])
+    expect(outline(fileTree(files, { ...options, onlyPaths: new Set(['a.ts']), keepPath: 'c.ts' }))).toEqual([
+      'a.ts',
+      'c.ts',
+    ])
+  })
+
   it('nests folders, folders before files, each in name order', () => {
     const files = ['README.md', 'core/b.ts', 'app/z.vue', 'core/a.ts', 'app/components/x.vue'].map(file)
     expect(outline(fileTree(files, options))).toEqual([
