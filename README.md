@@ -112,6 +112,8 @@ The Files tab shows a PR's changed files as a tree, with each file's diff. When 
 
 Marking a file seen (`v`) sets GitHub's Viewed checkbox, so it matches the browser, and a file that changes after you've seen it says so. `n` goes to the next file you haven't seen. Lockfiles and other generated files start folded.
 
+Review threads show in the diff at their lines, as whole threads you can reply in and resolve, with a bar beside the lines they're about. Settings > Code > Comments puts them beside the diff or inline. A "+" on the line numbers, or dragged over a range, starts a new comment, and "Comment on file" comments on the whole file. New comments are drafts until sent, on their own or into your review. The Comments menu above the files narrows them to files with comments, or to one person's, and the view menu hides seen files and resolved threads. Local shows comments only on files that match GitHub's version, as only then do the line numbers match.
+
 To show Local, CodeComms may fetch the PR's newest commit into your checkout. That only adds objects, and never changes a branch, a tag or your working tree.
 
 ## Worktrees and PR actions
