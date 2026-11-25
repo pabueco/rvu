@@ -186,18 +186,13 @@ const actionsMenu = computed(() => {
         :label="PR_STATE_LABELS[state]"
         class="shrink-0"
       />
-      <template v-else>
-        <DetailPrStateButton :state="state" />
-        <ReviewerSelect
-          v-if="state !== 'closed'"
-          size="sm"
-          :repo="currentPr.repo"
-          :chosen="commands.requestedReviewers.value"
-          :exclude="currentPr.author ? [currentPr.author.login] : []"
-          @apply="commands.setReviewers"
-        />
-      </template>
-      <DetailReviewersBadge v-if="snapshot" :snapshot="snapshot" :now="now" />
+      <DetailPrStateButton v-else :state="state" />
+      <DetailReviewers
+        v-if="snapshot"
+        :snapshot="snapshot"
+        :now="now"
+        :can-request="commands.isMine.value && (state === 'open' || state === 'draft')"
+      />
       <DetailChecksBadge v-if="checks" :checks="checks" />
       <UBadge
         v-if="conflicting"

@@ -12,9 +12,15 @@ const props = defineProps<{
   /** People who can't be asked, such as the PR's author. */
   exclude?: string[]
   disabled?: boolean
+  /** Only the chevron, for when what's beside it already says who reviews. */
+  chevronOnly?: boolean
 }>()
 const emit = defineEmits<{ apply: [logins: string[]] }>()
 const { mentionables, loadMentionables } = useWorkspace()
+
+// The menu sets its chevron apart and leaves room for it, so on its own it needs a square
+// the size of a small square button, with the chevron centered in it.
+const CHEVRON_ONLY = { base: 'size-7 p-0', trailing: 'pe-1.5' }
 
 watch(
   () => props.repo,
@@ -53,16 +59,17 @@ function setOpen(value: boolean) {
     :filter-fields="['label', 'description']"
     :search-input="{ placeholder: 'Search people…' }"
     :disabled="disabled"
-    icon="i-lucide-user-plus"
+    :icon="chevronOnly ? undefined : 'i-lucide-user-plus'"
     :size="size"
     variant="soft"
     color="neutral"
     class="shrink-0"
-    :ui="{ content: 'min-w-64' }"
+    :aria-label="chevronOnly ? 'Reviewers' : undefined"
+    :ui="{ content: 'min-w-64', ...(chevronOnly ? CHEVRON_ONLY : {}) }"
     @update:open="setOpen"
   >
     <template #default>
-      {{ count ? `Reviewers · ${count}` : 'Request review' }}
+      <template v-if="!chevronOnly">{{ count ? `Reviewers · ${count}` : 'Request review' }}</template>
     </template>
     <template #item-leading="{ item }">
       <DetailMessageAvatar :actor="{ login: item.value, kind: 'user' }" small />
