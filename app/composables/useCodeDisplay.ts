@@ -1,4 +1,4 @@
-import { DEFAULT_CODE_DISPLAY, type CodeDisplay } from '~/codeDisplay'
+import { DEFAULT_CODE_DISPLAY, storedCodeDisplay, type CodeDisplay } from '~/codeDisplay'
 import { services, whenReady } from './useWorkspace'
 
 const CODE_DISPLAY_SETTING = 'codeDisplay'
@@ -10,12 +10,8 @@ async function setCodeDisplay(changes: Partial<CodeDisplay>) {
   await services().store.setSetting(CODE_DISPLAY_SETTING, codeDisplay.value)
 }
 
-// Settings added later fall back to their defaults.
 whenReady(async () => {
-  codeDisplay.value = {
-    ...DEFAULT_CODE_DISPLAY,
-    ...(await services().store.getSetting<Partial<CodeDisplay>>(CODE_DISPLAY_SETTING)),
-  }
+  codeDisplay.value = storedCodeDisplay(await services().store.getSetting<Partial<CodeDisplay>>(CODE_DISPLAY_SETTING))
 })
 
 /** How code looks: the diff settings and the code font. */

@@ -2,13 +2,33 @@ import { processFile } from '@pierre/diffs'
 import { describe, expect, it } from 'vitest'
 import { filePatch } from '@core/domain/prFiles'
 import {
+  commentPlacementFor,
   DEFAULT_CODE_DISPLAY,
   diffOptions,
   diffStyleFor,
   ligaturesOn,
   SPLIT_MIN_WIDTH,
+  storedCodeDisplay,
   withLigatures,
 } from './codeDisplay'
+
+describe('commentPlacementFor', () => {
+  it('keeps inline at any width', () => {
+    expect(commentPlacementFor('inline', 2000)).toBe('inline')
+  })
+
+  it('puts comments beside the diff only while the code keeps enough room', () => {
+    expect(commentPlacementFor('beside', 904)).toBe('beside')
+    expect(commentPlacementFor('beside', 903)).toBe('inline')
+  })
+})
+
+describe('storedCodeDisplay', () => {
+  it('fills settings saved before they existed with their defaults', () => {
+    expect(storedCodeDisplay({ wrap: false })).toEqual({ ...DEFAULT_CODE_DISPLAY, wrap: false })
+    expect(storedCodeDisplay(null).comments).toBe('beside')
+  })
+})
 
 describe('diffStyleFor', () => {
   it('splits on auto only when there is room', () => {

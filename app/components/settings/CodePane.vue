@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { EDITOR_PRESETS, EDITOR_VARIABLES, type EditorId } from '@core/domain/editor'
-import { ligaturesOn, withLigatures, type ChangedWords, type ChangeMarkers, type DiffLayout } from '~/codeDisplay'
+import {
+  ligaturesOn,
+  withLigatures,
+  type ChangedWords,
+  type ChangeMarkers,
+  type CommentPlacement,
+  type DiffLayout,
+} from '~/codeDisplay'
 import { useEditedText } from './editedText'
 import { whenPicked } from './options'
 
@@ -10,6 +17,10 @@ const layoutOptions: { label: string; value: DiffLayout }[] = [
   { label: 'Auto', value: 'auto' },
   { label: 'Side by side', value: 'split' },
   { label: 'Stacked', value: 'stacked' },
+]
+const commentOptions: { label: string; value: CommentPlacement }[] = [
+  { label: 'Beside the diff', value: 'beside' },
+  { label: 'Inline', value: 'inline' },
 ]
 const markerOptions: { label: string; value: ChangeMarkers }[] = [
   { label: 'Bars', value: 'bars' },
@@ -22,6 +33,7 @@ const changedWordsOptions: { label: string; value: ChangedWords }[] = [
   { label: 'Off', value: 'none' },
 ]
 const pickLayout = whenPicked(layoutOptions, layout => setCodeDisplay({ layout }))
+const pickComments = whenPicked(commentOptions, comments => setCodeDisplay({ comments }))
 const pickMarkers = whenPicked(markerOptions, markers => setCodeDisplay({ markers }))
 const pickChangedWords = whenPicked(changedWordsOptions, changedWords => setCodeDisplay({ changedWords }))
 
@@ -116,6 +128,21 @@ const SAMPLE_PATCH = `diff --git a/src/retry.ts b/src/retry.ts
             :ui="{ list: 'w-auto' }"
             aria-label="Diff layout"
             @update:model-value="pickLayout"
+          />
+        </SettingsRow>
+        <SettingsRow
+          label="Comments"
+          description="Beside the diff moves them between the lines when there isn’t room."
+        >
+          <UTabs
+            :model-value="codeDisplay.comments"
+            :items="commentOptions"
+            :content="false"
+            variant="pill"
+            color="neutral"
+            :ui="{ list: 'w-auto' }"
+            aria-label="Comments"
+            @update:model-value="pickComments"
           />
         </SettingsRow>
         <SettingsRow label="Mark changed lines with">

@@ -3,6 +3,7 @@ import { canUseWASM, type FileDiffOptions, type ThemeTypes } from '@pierre/diffs
 export type DiffLayout = 'auto' | 'split' | 'stacked'
 export type ChangeMarkers = 'bars' | 'classic' | 'none'
 export type ChangedWords = 'word-alt' | 'char' | 'none'
+export type CommentPlacement = 'beside' | 'inline'
 
 /** How code looks: diffs, and the code font everywhere. */
 export interface CodeDisplay {
@@ -12,6 +13,8 @@ export interface CodeDisplay {
   wrap: boolean
   backgrounds: boolean
   lineNumbers: boolean
+  /** Where review threads sit in a file's diff. */
+  comments: CommentPlacement
   /** A CSS font-family list. Empty is the app's default monospace stack. */
   font: string
   /** A CSS font-feature-settings value. Empty is `normal`. */
@@ -25,8 +28,14 @@ export const DEFAULT_CODE_DISPLAY: CodeDisplay = {
   wrap: true,
   backgrounds: true,
   lineNumbers: true,
+  comments: 'beside',
   font: '',
   fontFeatures: '',
+}
+
+/** Settings added later fall back to their defaults. */
+export function storedCodeDisplay(stored: Partial<CodeDisplay> | null): CodeDisplay {
+  return { ...DEFAULT_CODE_DISPLAY, ...stored }
 }
 
 const CALT = /^["']calt["']/
@@ -56,6 +65,15 @@ export const SPLIT_MIN_WIDTH = 880
 export function diffStyleFor(layout: DiffLayout, width: number): 'split' | 'unified' {
   if (layout === 'auto') return width >= SPLIT_MIN_WIDTH ? 'split' : 'unified'
   return layout === 'split' ? 'split' : 'unified'
+}
+
+/** The column for comments beside the diff: 320px of cards and a 24px gap. */
+export const COMMENT_COLUMN_WIDTH = 344
+/** Below this much room for the code itself, comments move between the lines instead. */
+export const MIN_CODE_WIDTH_BESIDE = 560
+
+export function commentPlacementFor(setting: CommentPlacement, width: number): CommentPlacement {
+  return setting === 'beside' && width - COMMENT_COLUMN_WIDTH >= MIN_CODE_WIDTH_BESIDE ? 'beside' : 'inline'
 }
 
 /**
