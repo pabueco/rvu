@@ -397,8 +397,54 @@ describe('sendDraft', () => {
     value.saveDraft = async d => {
       order.push(d.postedAt ? 'saved:posted' : `saved:${d.status}`)
     }
+    value.removeDraft = async key => {
+      order.push(`removed:${key}`)
+    }
     await sendDraft(draft(), snap(), value)
-    expect(order).toEqual(['saved:sending', 'POST', 'saved:posted'])
+    expect(order).toEqual(['saved:sending', 'POST', 'saved:posted', 'removed:T'])
+  })
+
+  it('hands the host the ids, the filled-in body and the verdict', async () => {
+    const sent: unknown[][] = []
+    const record =
+      (name: string) =>
+      async (...args: unknown[]) => {
+        sent.push([name, ...args])
+      }
+    const { value } = deps({
+      replyToThread: record('reply'),
+      startPendingReview: async prNodeId => {
+        sent.push(['start', prNodeId])
+        return 'NEW'
+      },
+      addComment: record('comment'),
+      submitReview: record('review'),
+      setThreadResolved: async (...args) => {
+        sent.push(['resolve', ...args])
+        return true
+      },
+    })
+    const main = thread({ kind: 'main', remoteId: null })
+
+    await sendDraft(draft({ body: 'see {commit}', resolveOnSend: true }), snap(), value)
+    await sendDraft(draft(), snap(), value, 'review')
+    await sendDraft(draft(), snap(pr(), [main]), value)
+    await sendDraft(draft({ review: 'request_changes' }), snap(pr(), [main]), value)
+
+    expect(sent).toEqual([
+      ['reply', 'RT', 'see https://github.com/o/r/pull/1/commits/head1', null],
+      ['resolve', 'RT', true],
+      ['start', 'PR'],
+      ['reply', 'RT', 'hello', 'NEW'],
+      ['comment', 'PR', 'hello'],
+      ['review', 'PR', 'request_changes', 'hello', null],
+    ])
+  })
+
+  it("posts a main-thread comment without linking it, unlike a review summary's", async () => {
+    const { value, calls } = deps()
+    await sendDraft(draft(), snap(pr(), [thread({ kind: 'main', remoteId: null })]), value)
+    expect(calls).toEqual(['comment', 'removed'])
   })
 
   it('keeps the draft with the error when posting fails', async () => {

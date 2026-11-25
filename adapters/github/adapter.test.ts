@@ -1,0 +1,355 @@
+import { describe, expect, it } from 'vitest'
+import type { MessageRemote, ReviewVerdict } from '../../core/domain/types'
+import { adapterWith, statusOf } from './fakeTransport'
+import type { TransportRequest } from './transport'
+
+const ok = (data: unknown) => ({ body: JSON.stringify({ data }) })
+
+/** What a GraphQL request carried, parsed back out of its body. */
+function graphqlBody(request: TransportRequest | undefined) {
+  expect(request).toMatchObject({ method: 'POST', path: '/graphql' })
+  return JSON.parse(request!.body!) as { query: string; variables: Record<string, unknown> }
+}
+
+const remote = (kind: MessageRemote['kind']): MessageRemote => ({
+  kind,
+  id: `${kind}-id`,
+  can: { edit: true, delete: true, react: true },
+})
+
+describe('GitHubAdapter writes', () => {
+  it('replies to a thread, in a pending review when there is one', async () => {
+    const { adapter, requests } = adapterWith(() => ok({}))
+    await adapter.replyToThread('T1', 'hi', 'R1')
+    await adapter.replyToThread('T1', 'hi', null)
+    await adapter.replyToThread('T1', 'hi')
+
+    const [withReview, withNull, withDefault] = requests.map(graphqlBody)
+    expect(withReview!.query).toContain('addPullRequestReviewThreadReply')
+    expect(withReview!.variables).toEqual({ id: 'T1', body: 'hi', reviewId: 'R1' })
+    // The review id is sent as null, which GitHub reads as no pending review.
+    expect(withNull!.variables).toEqual({ id: 'T1', body: 'hi', reviewId: null })
+    expect(withDefault!.variables).toEqual({ id: 'T1', body: 'hi', reviewId: null })
+  })
+
+  it('starts a pending review and returns its id', async () => {
+    const { adapter, requests } = adapterWith(() => ok({ addPullRequestReview: { pullRequestReview: { id: 'R9' } } }))
+    expect(await adapter.startPendingReview('PR1')).toBe('R9')
+    expect(graphqlBody(requests[0]).variables).toEqual({ id: 'PR1' })
+    expect(graphqlBody(requests[0]).query).toContain('addPullRequestReview(input: { pullRequestId: $id })')
+  })
+
+  it('deletes a pending review', async () => {
+    const { adapter, requests } = adapterWith(() => ok({}))
+    await adapter.deletePendingReview('R1')
+    expect(graphqlBody(requests[0]).query).toContain('deletePullRequestReview')
+    expect(graphqlBody(requests[0]).variables).toEqual({ id: 'R1' })
+  })
+
+  it('adds a comment to a PR', async () => {
+    const { adapter, requests } = adapterWith(() => ok({}))
+    await adapter.addComment('PR1', 'looks good')
+    expect(graphqlBody(requests[0]).query).toContain('addComment')
+    expect(graphqlBody(requests[0]).variables).toEqual({ id: 'PR1', body: 'looks good' })
+  })
+
+  describe('submitReview', () => {
+    it.each<[ReviewVerdict, string]>([
+      ['comment', 'COMMENT'],
+      ['approve', 'APPROVE'],
+      ['request_changes', 'REQUEST_CHANGES'],
+    ])('maps %s to the %s event', async (verdict, event) => {
+      const { adapter, requests } = adapterWith(() => ok({}))
+      await adapter.submitReview('PR1', verdict, 'text', null)
+      expect(graphqlBody(requests[0]).variables).toEqual({ id: 'PR1', event, body: 'text' })
+    })
+
+    it('sends a review without text as a null body', async () => {
+      const { adapter, requests } = adapterWith(() => ok({}))
+      await adapter.submitReview('PR1', 'approve', '', null)
+      expect(graphqlBody(requests[0]).variables).toEqual({ id: 'PR1', event: 'APPROVE', body: null })
+    })
+
+    it('submits the pending review instead of making a new one', async () => {
+      const { adapter, requests } = adapterWith(() => ok({}))
+      await adapter.submitReview('PR1', 'request_changes', 'text', 'R1')
+      expect(requests).toHaveLength(1)
+      expect(graphqlBody(requests[0]).query).toContain('submitPullRequestReview')
+      expect(graphqlBody(requests[0]).variables).toEqual({ id: 'R1', event: 'REQUEST_CHANGES', body: 'text' })
+    })
+  })
+
+  it.each([
+    [true, 'resolveReviewThread'],
+    [false, 'unresolveReviewThread'],
+  ])('setThreadResolved(%s) uses %s and returns the state GitHub reports', async (resolved, mutation) => {
+    const { adapter, requests } = adapterWith(() => ok({ [mutation]: { thread: { isResolved: resolved } } }))
+    expect(await adapter.setThreadResolved('T1', resolved)).toBe(resolved)
+    expect(graphqlBody(requests[0]).query).toContain(`${mutation}(`)
+    expect(graphqlBody(requests[0]).variables).toEqual({ id: 'T1' })
+  })
+
+  it('returns the state GitHub reports, not the one asked for', async () => {
+    const { adapter } = adapterWith(() => ok({ resolveReviewThread: { thread: { isResolved: false } } }))
+    expect(await adapter.setThreadResolved('T1', true)).toBe(false)
+  })
+
+  it.each([
+    [true, 'addReaction'],
+    [false, 'removeReaction'],
+  ])('setReaction(on: %s) uses %s and maps the reactions it returns', async (on, mutation) => {
+    const { adapter, requests } = adapterWith(() =>
+      ok({
+        [mutation]: {
+          reactionGroups: [
+            { content: 'HEART', viewerHasReacted: on, reactors: { totalCount: 2 } },
+            { content: 'EYES', viewerHasReacted: false, reactors: { totalCount: 0 } },
+          ],
+        },
+      }),
+    )
+    expect(await adapter.setReaction('C1', 'HEART', on)).toEqual([{ content: 'HEART', count: 2, viewerReacted: on }])
+    expect(graphqlBody(requests[0]).query).toContain(`${mutation}(`)
+    expect(graphqlBody(requests[0]).variables).toEqual({ id: 'C1', content: 'HEART' })
+  })
+
+  describe('editMessage', () => {
+    it.each([
+      ['pull', 'updatePullRequest('],
+      ['issue_comment', 'updateIssueComment('],
+      ['review_comment', 'updatePullRequestReviewComment('],
+      ['review', 'updatePullRequestReview('],
+    ] as const)('edits a %s with %s', async (kind, mutation) => {
+      const { adapter, requests } = adapterWith(() => ok({}))
+      await adapter.editMessage(remote(kind), 'new text')
+      expect(graphqlBody(requests[0]).query).toContain(mutation)
+      expect(graphqlBody(requests[0]).variables).toEqual({ id: `${kind}-id`, body: 'new text' })
+    })
+  })
+
+  describe('deleteMessage', () => {
+    it.each([
+      ['issue_comment', 'deleteIssueComment('],
+      ['review_comment', 'deletePullRequestReviewComment('],
+    ] as const)('deletes a %s with %s', async (kind, mutation) => {
+      const { adapter, requests } = adapterWith(() => ok({}))
+      await adapter.deleteMessage(remote(kind))
+      expect(graphqlBody(requests[0]).query).toContain(mutation)
+      expect(graphqlBody(requests[0]).variables).toEqual({ id: `${kind}-id` })
+    })
+
+    it.each(['pull', 'review'] as const)('refuses to delete a %s, which GitHub keeps', async kind => {
+      const { adapter, requests } = adapterWith(() => ok({}))
+      await expect(adapter.deleteMessage(remote(kind))).rejects.toThrow('This can’t be deleted.')
+      expect(requests).toEqual([])
+    })
+  })
+
+  it.each([
+    [true, 'markFileAsViewed('],
+    [false, 'unmarkFileAsViewed('],
+  ])('setFileViewed(%s) uses %s', async (viewed, mutation) => {
+    const { adapter, requests } = adapterWith(() => ok({}))
+    await adapter.setFileViewed('PR1', 'src/a.ts', viewed)
+    expect(graphqlBody(requests[0]).query).toContain(mutation)
+    expect(graphqlBody(requests[0]).variables).toEqual({ id: 'PR1', path: 'src/a.ts' })
+  })
+
+  // The adapter sends every name as a login. It doesn't split out team slugs.
+  it('removes review requests with a DELETE on the requested reviewers', async () => {
+    const { adapter, requests } = adapterWith(() => ({}))
+    await adapter.removeReviewRequests('o/r', 12, ['ann', 'o/core'])
+    expect(requests).toEqual([
+      {
+        method: 'DELETE',
+        path: '/repos/o/r/pulls/12/requested_reviewers',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reviewers: ['ann', 'o/core'] }),
+      },
+    ])
+  })
+
+  describe('failures', () => {
+    type Adapter = ReturnType<typeof adapterWith>['adapter']
+    const graphqlWrites: [string, (a: Adapter) => Promise<unknown>][] = [
+      ['replyToThread', a => a.replyToThread('T1', 'hi')],
+      ['startPendingReview', a => a.startPendingReview('PR1')],
+      ['deletePendingReview', a => a.deletePendingReview('R1')],
+      ['addComment', a => a.addComment('PR1', 'hi')],
+      ['submitReview', a => a.submitReview('PR1', 'approve', '', null)],
+      ['setThreadResolved', a => a.setThreadResolved('T1', true)],
+      ['setReaction', a => a.setReaction('C1', 'HEART', true)],
+      ['editMessage', a => a.editMessage(remote('issue_comment'), 'x')],
+      ['deleteMessage', a => a.deleteMessage(remote('issue_comment'))],
+      ['setFileViewed', a => a.setFileViewed('PR1', 'a.ts', true)],
+    ]
+    const restWrite: [string, (a: Adapter) => Promise<unknown>] = [
+      'removeReviewRequests',
+      a => a.removeReviewRequests('o/r', 1, ['ann']),
+    ]
+
+    it.each([...graphqlWrites, restWrite])('%s maps a 401 to auth', async (_name, run) => {
+      const { adapter } = adapterWith(() => ({ status: 401, body: '{"message":"Bad credentials"}' }))
+      expect((await statusOf(run(adapter)))?.kind).toBe('auth')
+    })
+
+    it.each(graphqlWrites)('%s maps a GraphQL errors array to query', async (_name, run) => {
+      const { adapter } = adapterWith(() => ({ body: JSON.stringify({ errors: [{ message: 'Nope' }] }) }))
+      const error = await statusOf(run(adapter))
+      expect(error?.kind).toBe('query')
+      expect(error?.message).toBe('Nope')
+    })
+  })
+})
+
+describe('GitHubAdapter reads', () => {
+  it('maps the viewer to a login and the teams as org/slug', async () => {
+    const { adapter, requests } = adapterWith(request =>
+      request.path === '/user'
+        ? { body: JSON.stringify({ login: 'me' }) }
+        : { body: JSON.stringify([{ slug: 'core', organization: { login: 'o' } }]) },
+    )
+    expect(await adapter.viewer()).toEqual({ login: 'me', teams: ['o/core'] })
+    expect(requests.map(r => [r.method, r.path])).toEqual([
+      ['GET', '/user'],
+      ['GET', '/user/teams?per_page=100'],
+    ])
+  })
+
+  it('still knows the viewer when the token cannot read teams', async () => {
+    const { adapter } = adapterWith(request =>
+      request.path === '/user' ? { body: JSON.stringify({ login: 'me' }) } : { status: 403, body: '{}' },
+    )
+    expect(await adapter.viewer()).toEqual({ login: 'me', teams: [] })
+  })
+
+  it('lists the numbers the viewer is involved in, from both searches and every page', async () => {
+    const pages = [
+      { pageInfo: { hasNextPage: true, endCursor: 'c1' }, nodes: [{ number: 1 }, null, {}] },
+      { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [{ number: 2 }] },
+      { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [{ number: 2 }, { number: 3 }] },
+    ]
+    let page = 0
+    const { adapter, requests } = adapterWith(() => ok({ search: pages[page++] }))
+    expect(await adapter.listInvolvedPulls('o/r', 'me')).toEqual(new Set([1, 2, 3]))
+    expect(requests.map(r => graphqlBody(r).variables)).toEqual([
+      { q: 'repo:o/r is:pr is:open involves:me', after: null },
+      { q: 'repo:o/r is:pr is:open involves:me', after: 'c1' },
+      { q: 'repo:o/r is:pr is:open reviewed-by:me', after: null },
+    ])
+  })
+
+  it('maps thread states per node id, skipping nodes of another type', async () => {
+    const { adapter, requests } = adapterWith(() =>
+      ok({
+        nodes: [
+          {
+            id: 'PR1',
+            reviewThreads: {
+              nodes: [
+                { id: 'T1', isResolved: true, isOutdated: false },
+                null,
+                { id: 'T2', isResolved: false, isOutdated: true },
+              ],
+            },
+          },
+          {},
+          null,
+          { id: 'PR3', reviewThreads: { nodes: [] } },
+        ],
+      }),
+    )
+    expect(await adapter.fetchThreadStates('o/r', ['PR1', 'X', 'Y', 'PR3'])).toEqual([
+      {
+        nodeId: 'PR1',
+        threads: [
+          { remoteId: 'T1', isResolved: true, isOutdated: false },
+          { remoteId: 'T2', isResolved: false, isOutdated: true },
+        ],
+      },
+      { nodeId: 'PR3', threads: [] },
+    ])
+    expect(graphqlBody(requests[0]).variables).toEqual({ ids: ['PR1', 'X', 'Y', 'PR3'] })
+  })
+
+  it('maps push activity to forced, after and actor, skipping other activity', async () => {
+    const { adapter, requests } = adapterWith(() => ({
+      body: JSON.stringify([
+        { activity_type: 'push', timestamp: '2026-01-01T00:00:00Z', after: 'a1', actor: { login: 'ann' } },
+        { activity_type: 'force_push', timestamp: '2026-01-02T00:00:00Z', after: 'a2', actor: null },
+        { activity_type: 'branch_creation', timestamp: '2026-01-03T00:00:00Z', after: 'a3', actor: { login: 'ben' } },
+      ]),
+    }))
+    expect(await adapter.fetchPushActivity('o/r', 'feat/x y')).toEqual([
+      { at: '2026-01-01T00:00:00Z', after: 'a1', actor: 'ann', forced: false },
+      { at: '2026-01-02T00:00:00Z', after: 'a2', actor: null, forced: true },
+    ])
+    expect(requests[0]).toMatchObject({ method: 'GET', path: '/repos/o/r/activity?ref=feat%2Fx%20y&per_page=100' })
+  })
+
+  it('collects viewed files across pages', async () => {
+    const pages = [
+      { pageInfo: { hasNextPage: true, endCursor: 'c1' }, nodes: [{ path: 'a', viewerViewedState: 'VIEWED' }] },
+      { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [{ path: 'b', viewerViewedState: 'DISMISSED' }] },
+    ]
+    let page = 0
+    const { adapter, requests } = adapterWith(() => ok({ node: { files: pages[page++] } }))
+    expect(await adapter.fetchViewedFiles('PR1')).toEqual({ a: 'viewed', b: 'dismissed' })
+    expect(requests.map(r => graphqlBody(r).variables)).toEqual([
+      { id: 'PR1', after: null },
+      { id: 'PR1', after: 'c1' },
+    ])
+  })
+
+  it('maps reactors per content', async () => {
+    const { adapter, requests } = adapterWith(() =>
+      ok({
+        node: {
+          reactionGroups: [
+            { content: 'HEART', reactors: { nodes: [{ login: 'ann' }, { login: 'ben' }] } },
+            { content: 'EYES', reactors: { nodes: [{ login: 'cy' }] } },
+          ],
+        },
+      }),
+    )
+    expect(await adapter.reactors('C1')).toEqual({ HEART: ['ann', 'ben'], EYES: ['cy'] })
+    expect(graphqlBody(requests[0]).variables).toEqual({ id: 'C1' })
+  })
+
+  it('has no reactors for a node that is gone', async () => {
+    const { adapter } = adapterWith(() => ok({ node: null }))
+    expect(await adapter.reactors('C1')).toEqual({})
+  })
+
+  describe('allBudgets', () => {
+    const budgetHeaders = (resource: string, remaining: number) => ({
+      'x-ratelimit-resource': resource,
+      'x-ratelimit-limit': '5000',
+      'x-ratelimit-remaining': String(remaining),
+      'x-ratelimit-reset': '1000',
+    })
+
+    it('reports the latest budget per resource, and budget() the lowest of them', async () => {
+      const remaining: Record<string, number[]> = { graphql: [4000, 100], core: [4900] }
+      const { adapter } = adapterWith(request => {
+        const resource = request.path === '/graphql' ? 'graphql' : 'core'
+        const body = resource === 'graphql' ? '{"data":{"node":null}}' : '[]'
+        return { headers: budgetHeaders(resource, remaining[resource]!.shift()!), body }
+      })
+      await adapter.reactors('C1')
+      await adapter.reactors('C1')
+      await adapter.fetchPushActivity('o/r', 'main')
+      expect(adapter.allBudgets()).toEqual({
+        graphql: { limit: 5000, remaining: 100, resetAt: 1_000_000 },
+        core: { limit: 5000, remaining: 4900, resetAt: 1_000_000 },
+      })
+      expect(adapter.budget()).toEqual({ limit: 5000, remaining: 100, resetAt: 1_000_000 })
+    })
+
+    it('reports nothing before a response with rate limit headers', async () => {
+      const { adapter } = adapterWith(() => ok({ node: null }))
+      await adapter.reactors('C1')
+      expect(adapter.allBudgets()).toEqual({})
+    })
+  })
+})

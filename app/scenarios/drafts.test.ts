@@ -1,0 +1,364 @@
+import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
+import { describe, expect, it } from 'vitest'
+import { anna, codeThread, comment, draft, me, pr, snapshot } from './harness/builders'
+import { boot, SAVE_DELAY_MS } from './harness/driver'
+import { addDraftToDb, addRepoToDb, addSnapshotToDb, createWorld } from './harness/world'
+
+const STATS = { additions: 3, deletions: 1, changedFiles: 1 }
+const BIGGER_DIFF = { ...STATS, additions: 9 }
+
+/** The viewer's PR, with a thread Anna wrote in, so there's something to reply to. */
+async function worldWithThread() {
+  const world = createWorld()
+  const pullRequest = pr(1, { title: 'Fix login', author: me, stats: STATS })
+  const thread = codeThread(pullRequest, 'T1')
+  const main = codeThread(pullRequest, 'main', {
+    key: `${pullRequest.key}:main`,
+    kind: 'main',
+    remoteId: pullRequest.nodeId,
+    path: null,
+    lineRange: null,
+  })
+  const seeded = snapshot(pullRequest, {
+    threads: [thread, main],
+    events: [comment(thread.key, pullRequest.key, anna, '2025-12-31T10:00:00Z', 'Why?')],
+  })
+  world.github.seed(seeded)
+  await addRepoToDb(world, 'o/r')
+  return { world, pullRequest, thread, main, seeded }
+}
+
+describe('autosave', () => {
+  it('typing is saved after a short pause, not before', async () => {
+    const { world, thread } = await worldWithThread()
+    let app = await boot(world)
+
+    app.type(thread.key, 'Not yet')
+    await app.passTime(SAVE_DELAY_MS - 1)
+    app = await app.restart()
+    expect(app.draftText(thread.key)).toBeNull()
+
+    app.type(thread.key, 'Saved')
+    await app.passTime(SAVE_DELAY_MS)
+    app = await app.restart()
+    expect(app.draftText(thread.key)).toBe('Saved')
+  })
+
+  it('emptying the editor deletes a plain draft but keeps a review', async () => {
+    const { world, thread } = await worldWithThread()
+    let app = await boot(world)
+
+    app.type(thread.key, 'Plain')
+    await app.passTime(SAVE_DELAY_MS)
+    app.type(thread.key, '')
+    await app.passTime(SAVE_DELAY_MS)
+    app = await app.restart()
+    expect(app.draftText(thread.key)).toBeNull()
+
+    app.type(thread.key, 'A review')
+    await app.setReview(thread.key, 'request_changes')
+    await app.passTime(SAVE_DELAY_MS)
+    app.type(thread.key, '')
+    await app.passTime(SAVE_DELAY_MS)
+    app = await app.restart()
+    expect(app.draftText(thread.key)).toBe('')
+  })
+})
+
+describe('sending', () => {
+  it('sending a reply posts once and removes the draft', async () => {
+    const { world, thread } = await worldWithThread()
+    const app = await boot(world)
+    app.type(thread.key, 'On it')
+
+    expect(await app.send(thread.key)).toBe(true)
+    await app.passTime(FOCUSED_INTERVAL_MS)
+
+    expect(world.github.writes).toEqual([{ method: 'replyToThread', args: [thread.remoteId, 'On it', null] }])
+    expect(app.draftText(thread.key)).toBeNull()
+    expect((await app.restart()).draftText(thread.key)).toBeNull()
+  })
+
+  it('a sent reply shows before the next sync', async () => {
+    const { world, thread } = await worldWithThread()
+    const app = await boot(world)
+    app.type(thread.key, 'On it')
+
+    await app.send(thread.key)
+
+    expect(app.conversation(thread.key)).toEqual([
+      { author: 'anna', body: 'Why?' },
+      { author: 'me', body: 'On it' },
+    ])
+  })
+
+  it('a failed send keeps the draft with the error', async () => {
+    const { world, thread } = await worldWithThread()
+    let app = await boot(world)
+    app.type(thread.key, 'On it')
+    world.github.failNext('replyToThread', new Error('GitHub is down'))
+
+    expect(await app.send(thread.key)).toBe(false)
+
+    expect(app.draftText(thread.key)).toBe('On it')
+    expect(app.draftStatus(thread.key)).toEqual({ status: 'failed', error: 'GitHub is down' })
+    expect(world.github.writes).toEqual([])
+    app = await app.restart()
+    expect(app.draftStatus(thread.key)).toEqual({ status: 'failed', error: 'GitHub is down' })
+  })
+
+  it('a reply sent into a review goes into a pending review', async () => {
+    const { world, pullRequest, thread } = await worldWithThread()
+    const app = await boot(world)
+    app.type(thread.key, 'Part of my review')
+
+    expect(await app.send(thread.key, 'review')).toBe(true)
+
+    expect(world.github.writes).toEqual([
+      { method: 'startPendingReview', args: [pullRequest.nodeId] },
+      { method: 'replyToThread', args: [thread.remoteId, 'Part of my review', `review:${pullRequest.nodeId}`] },
+    ])
+  })
+
+  it('a reply to a review summary is linked to it, also after a restart', async () => {
+    const world = createWorld()
+    const pullRequest = pr(1, { title: 'Fix login', author: me, stats: STATS })
+    const summary = codeThread(pullRequest, 'R1', { key: `${pullRequest.key}:r:R1`, kind: 'review_summary' })
+    world.github.seed(
+      snapshot(pullRequest, {
+        threads: [summary],
+        events: [
+          {
+            ...comment(summary.key, pullRequest.key, anna, '2025-12-31T10:00:00Z', 'Needs work'),
+            kind: 'review',
+            reviewState: 'CHANGES_REQUESTED',
+          },
+        ],
+      }),
+    )
+    await addRepoToDb(world, 'o/r')
+    let app = await boot(world)
+    expect(app.inbox().map(row => row.threadKey)).toEqual([summary.key])
+    app.type(summary.key, 'Fixed it')
+
+    // GitHub can't be read again, so the reply never reaches the stored PR and only the link answers the review.
+    for (let i = 0; i < 3; i++) world.github.failNext('fetchPulls', new Error('offline'))
+    expect(await app.send(summary.key)).toBe(true)
+
+    expect(world.github.writes).toEqual([{ method: 'addComment', args: [pullRequest.nodeId, 'Fixed it'] }])
+    expect(app.inbox()).toEqual([])
+    app = await app.restart()
+    expect(app.inbox()).toEqual([])
+    expect(app.waiting().map(row => row.threadKey)).toEqual([summary.key])
+  })
+
+  it('a draft on the main thread posts as a comment', async () => {
+    const { world, pullRequest, main } = await worldWithThread()
+    const app = await boot(world)
+    app.type(main.key, 'A word on the whole PR')
+
+    expect(await app.send(main.key)).toBe(true)
+
+    expect(world.github.writes).toEqual([
+      { method: 'addComment', args: [pullRequest.nodeId, 'A word on the whole PR'] },
+    ])
+    expect(app.draftText(main.key)).toBeNull()
+    expect(app.conversation(main.key)).toEqual([{ author: 'me', body: 'A word on the whole PR' }])
+  })
+
+  it('submitting a review posts it with its verdict', async () => {
+    const { world, pullRequest, main } = await worldWithThread()
+    const app = await boot(world)
+    app.type(main.key, 'Looks good')
+    await app.setReview(main.key, 'approve')
+
+    expect(await app.send(main.key)).toBe(true)
+
+    expect(world.github.writes).toEqual([
+      { method: 'submitReview', args: [pullRequest.nodeId, 'approve', 'Looks good', null] },
+    ])
+    expect(app.draftText(main.key)).toBeNull()
+  })
+
+  it('resolve-on-send resolves after posting', async () => {
+    const { world, thread } = await worldWithThread()
+    const app = await boot(world)
+    app.type(thread.key, 'Fixed')
+    await app.setResolveOnSend(thread.key, true)
+
+    await app.send(thread.key)
+
+    expect(world.github.writes).toEqual([
+      { method: 'replyToThread', args: [thread.remoteId, 'Fixed', null] },
+      { method: 'setThreadResolved', args: [thread.remoteId, true] },
+    ])
+  })
+})
+
+describe('the drafts a person keeps', () => {
+  it('discarding a draft removes it, also after a restart', async () => {
+    const { world, thread } = await worldWithThread()
+    let app = await boot(world)
+    app.type(thread.key, 'Never mind')
+    await app.passTime(SAVE_DELAY_MS)
+
+    await app.discard(thread.key)
+    expect(app.draftText(thread.key)).toBeNull()
+    app = await app.restart()
+
+    expect(app.draftText(thread.key)).toBeNull()
+  })
+
+  it('the drafts folder lists drafts with text, newest first', async () => {
+    const { world, thread, main } = await worldWithThread()
+    const app = await boot(world)
+    app.type(thread.key, 'First')
+    await app.passTime(SAVE_DELAY_MS)
+    app.type(main.key, 'Second')
+    await app.passTime(SAVE_DELAY_MS)
+
+    expect(app.draftsFolder()).toEqual([main.key, thread.key])
+  })
+})
+
+describe('waiting for a push', () => {
+  /** A draft queued while the PR's head was `h1`. */
+  async function queuedDraft() {
+    const setup = await worldWithThread()
+    const app = await boot(setup.world)
+    app.type(setup.thread.key, 'Done in the next push')
+    await app.queueForPush(setup.thread.key)
+    return { ...setup, app }
+  }
+
+  it('a draft queued for the next push prompts once the PR’s head moves', async () => {
+    const { world, pullRequest, app } = await queuedDraft()
+    expect(app.pushPrompts()).toEqual([])
+
+    world.github.push(pullRequest.key, 'h2', undefined, BIGGER_DIFF)
+    await app.passTime(FOCUSED_INTERVAL_MS)
+
+    expect(app.pushPrompts()).toEqual([{ prKey: pullRequest.key, count: 1, looksLikeRestack: false }])
+    expect(world.github.writes).toEqual([])
+  })
+
+  it('taking a draft out of the queue means no prompt for it', async () => {
+    const { world, pullRequest, thread, app } = await queuedDraft()
+
+    await app.unqueue(thread.key)
+    world.github.push(pullRequest.key, 'h2', undefined, BIGGER_DIFF)
+    await app.passTime(FOCUSED_INTERVAL_MS)
+
+    expect(app.pushPrompts()).toEqual([])
+  })
+
+  it('a push with the same diff size reads as a restack and auto-send holds', async () => {
+    const { world, pullRequest, app } = await queuedDraft()
+    await app.setAutoSend(true)
+
+    world.github.push(pullRequest.key, 'h2')
+    await app.passTime(FOCUSED_INTERVAL_MS)
+
+    expect(app.pushPrompts()).toEqual([{ prKey: pullRequest.key, count: 1, looksLikeRestack: true }])
+    expect(world.github.writes).toEqual([])
+  })
+
+  it('with auto-send on, a real push sends queued drafts by itself', async () => {
+    const { world, pullRequest, thread, app } = await queuedDraft()
+    await app.setAutoSend(true)
+
+    world.github.push(pullRequest.key, 'h2', undefined, BIGGER_DIFF)
+    await app.passTime(FOCUSED_INTERVAL_MS)
+    await app.passTime(FOCUSED_INTERVAL_MS)
+
+    expect(world.github.writes).toEqual([
+      { method: 'replyToThread', args: [thread.remoteId, 'Done in the next push', null] },
+    ])
+    expect(app.pushPrompts()).toEqual([])
+    expect(app.draftText(thread.key)).toBeNull()
+  })
+
+  it('sending the prompt posts the queued drafts', async () => {
+    const { world, pullRequest, thread, app } = await queuedDraft()
+    world.github.push(pullRequest.key, 'h2', undefined, BIGGER_DIFF)
+    await app.passTime(FOCUSED_INTERVAL_MS)
+
+    await app.sendPrompt(pullRequest.key)
+
+    expect(world.github.writes).toEqual([
+      { method: 'replyToThread', args: [thread.remoteId, 'Done in the next push', null] },
+    ])
+    expect(app.pushPrompts()).toEqual([])
+    expect(app.draftText(thread.key)).toBeNull()
+  })
+
+  it('dismissing a prompt keeps the drafts queued for the push after', async () => {
+    const { world, pullRequest, thread, app } = await queuedDraft()
+    world.github.push(pullRequest.key, 'h2', undefined, BIGGER_DIFF)
+    await app.passTime(FOCUSED_INTERVAL_MS)
+
+    await app.dismissPrompt(pullRequest.key)
+
+    expect(app.pushPrompts()).toEqual([])
+    expect(app.draftText(thread.key)).toBe('Done in the next push')
+
+    world.github.push(pullRequest.key, 'h3', undefined, { ...STATS, additions: 12 })
+    await app.passTime(FOCUSED_INTERVAL_MS)
+
+    expect(app.pushPrompts()).toEqual([{ prKey: pullRequest.key, count: 1, looksLikeRestack: false }])
+    expect(world.github.writes).toEqual([])
+  })
+})
+
+describe('a draft cut off mid-send', () => {
+  /** The app died after it began sending `On it`, at the pinned start of time. */
+  async function interruptedDraft({ posted }: { posted: boolean }) {
+    const { world, pullRequest, thread, seeded } = await worldWithThread()
+    await addSnapshotToDb(world, seeded)
+    await addDraftToDb(
+      world,
+      draft(thread.key, pullRequest.key, { body: 'On it', status: 'sending', sendingAt: '2026-01-01T00:00:00Z' }),
+    )
+    if (posted)
+      world.github.updatePullRequest(pullRequest.key, {}, [
+        comment(thread.key, pullRequest.key, me, '2026-01-01T00:00:00Z', 'On it'),
+      ])
+    return { world, thread }
+  }
+
+  it('is finished, not re-posted, when the comment made it', async () => {
+    const { world, thread } = await interruptedDraft({ posted: true })
+
+    const app = await boot(world)
+
+    expect(world.github.writes).toEqual([])
+    expect(app.draftText(thread.key)).toBeNull()
+    expect(app.conversation(thread.key).map(m => m.body)).toEqual(['Why?', 'On it'])
+  })
+
+  it('becomes failed when the comment isn’t there', async () => {
+    const { world, thread } = await interruptedDraft({ posted: false })
+
+    const app = await boot(world)
+
+    expect(world.github.writes).toEqual([])
+    expect(app.draftStatus(thread.key)).toEqual({
+      status: 'failed',
+      error: 'The app closed while sending this, and it doesn’t look like it was posted. Check, then send again.',
+    })
+  })
+
+  it('becomes failed when GitHub can’t be reached', async () => {
+    const { world, thread } = await interruptedDraft({ posted: true })
+    world.github.failNext('fetchPulls', new Error('offline'))
+
+    const app = await boot(world)
+
+    expect(world.github.writes).toEqual([])
+    expect(app.draftStatus(thread.key)).toEqual({
+      status: 'failed',
+      error:
+        'The app closed while sending this, and GitHub can’t be reached to check. Look on GitHub before sending again.',
+    })
+  })
+})

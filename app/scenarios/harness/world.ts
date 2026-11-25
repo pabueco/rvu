@@ -1,0 +1,128 @@
+import { DatabaseSync } from 'node:sqlite'
+import type { Db, Row, SqlValue } from '@adapters/store/db'
+import { migrate } from '@adapters/store/migrations'
+import { SqliteStore } from '@adapters/store/sqliteStore'
+import type { ActionRun } from '@core/actions/run'
+import type { EditorLaunch } from '@core/domain/editor'
+import type { Draft } from '@core/drafts/drafts'
+import type { PullSnapshot } from '@core/domain/types'
+import type { EventCallback } from '@tauri-apps/api/event'
+import type { ActionPerformed } from '@tauri-apps/plugin-notification'
+import { FakeGit } from './fakeGit'
+import { FakeGitHub } from './fakeGitHub'
+import { FakeLlm } from './fakeLlm'
+import { FakeRuns } from './fakeRuns'
+import { FakeUpdater } from './fakeUpdater'
+
+export interface ToastAction {
+  label: string
+  onClick: () => void
+}
+
+/** A toast as it's on screen now: changing or removing one changes this, and adding one adds it. */
+export interface ToastRecord {
+  id?: string
+  title: string
+  description?: string
+  color?: string
+  actions?: ToastAction[]
+}
+
+/** Everything outside the app's own code: what the fakes answer, and what the app did to them. */
+export interface World {
+  db: Db & { sqlite: DatabaseSync }
+  github: FakeGitHub
+  git: FakeGit
+  runs: FakeRuns
+  llm: FakeLlm
+  updater: FakeUpdater
+  toasts: ToastRecord[]
+  /** What was opened outside the app: links, Finder and the editor. */
+  opened: string[]
+  /** How the editor was started each time, which says the file and line it went to. */
+  editorLaunches: EditorLaunch[]
+  /** What was copied to the clipboard. */
+  copied: string[]
+  notifications: { id?: number; title: string; body?: string }[]
+  /** What the app registered to hear about clicks on notifications, once it has. */
+  notificationClicked: ((event: ActionPerformed) => void) | null
+  /** What the app listens for from the shell, such as the app menu's items, by event name. */
+  eventHandlers: Map<string, EventCallback<unknown>>
+}
+
+/** In memory, the way `adapters/store/sqliteStore.test.ts` runs the real store. */
+function nodeDb(): Db & { sqlite: DatabaseSync } {
+  const sqlite = new DatabaseSync(':memory:')
+  return {
+    sqlite,
+    async select(sql: string, params: SqlValue[] = []) {
+      return sqlite.prepare(sql).all(...params) as unknown as Row[]
+    },
+    async batch(statements) {
+      sqlite.exec('BEGIN')
+      try {
+        for (const statement of statements) sqlite.prepare(statement.sql).run(...(statement.params ?? []))
+        sqlite.exec('COMMIT')
+      } catch (error) {
+        sqlite.exec('ROLLBACK')
+        throw error
+      }
+    },
+  }
+}
+
+export function createWorld(): World {
+  return {
+    db: nodeDb(),
+    github: new FakeGitHub(),
+    git: new FakeGit(),
+    runs: new FakeRuns(),
+    llm: new FakeLlm(),
+    updater: new FakeUpdater(),
+    toasts: [],
+    opened: [],
+    copied: [],
+    editorLaunches: [],
+    notifications: [],
+    notificationClicked: null,
+    eventHandlers: new Map(),
+  }
+}
+
+// Not a module variable: the setup file and the test file each load their own copy of
+// this module, and both have to see the same world.
+const slot = globalThis as { scenarioWorld?: World | null }
+
+/** The world the booted app talks to. The fakes look it up on every call, so a restart keeps it. */
+export function currentWorld(): World {
+  if (!slot.scenarioWorld) throw new Error('No world is set. Boot the app first.')
+  return slot.scenarioWorld
+}
+
+export function setWorld(world: World | null) {
+  slot.scenarioWorld = world
+}
+
+/** A repo the person added before this scenario starts. */
+export async function addRepoToDb(world: World, repo: string) {
+  await migrate(world.db)
+  await new SqliteStore(world.db).addRepo(repo)
+}
+
+/** A PR the app already had stored before this scenario starts. */
+export async function addSnapshotToDb(world: World, snapshot: PullSnapshot) {
+  await migrate(world.db)
+  await new SqliteStore(world.db).putSnapshots([snapshot])
+}
+
+/** A draft the app already had stored before this scenario starts, such as one cut off mid-send. */
+export async function addDraftToDb(world: World, draft: Draft) {
+  await migrate(world.db)
+  await new SqliteStore(world.db).saveDraft(draft)
+}
+
+/** Runs the app already had stored before this scenario starts, such as a long history. */
+export async function addRunsToDb(world: World, runs: ActionRun[]) {
+  await migrate(world.db)
+  await new SqliteStore(world.db).saveRuns(runs)
+}

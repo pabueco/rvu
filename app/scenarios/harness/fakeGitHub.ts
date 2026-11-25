@@ -1,0 +1,374 @@
+import { HostError, type HostAdapter, type PullIndexPage, type RateBudget } from '@core/sync/interfaces'
+import type { ViewedState } from '@core/domain/fileSeen'
+import type { FileChange } from '@core/domain/prFiles'
+import type { PrStateChange } from '@core/domain/prStatus'
+import type {
+  ConvEvent,
+  DiffStats,
+  PrSignals,
+  PullRequest,
+  PullSnapshot,
+  ReviewVerdict,
+  Viewer,
+} from '@core/domain/types'
+
+const PAGE_SIZE = 100
+const NO_SIGNALS: PrSignals = { reviewDecision: null, mergeable: 'unknown', checks: null }
+
+/**
+ * The app loads its own copy of `HostError` after every module reset, and `instanceof`
+ * tells copies apart. A `HostError` made anywhere else is rebuilt from the app's copy,
+ * or the app would take it for an unknown error.
+ */
+async function asSeenByApp(error: Error) {
+  if (error.name !== 'HostError') return error
+  const { kind, retryAfterMs } = error as HostError
+  const { HostError: appsHostError } = await import('@core/sync/interfaces')
+  return new appsHostError(kind, error.message, retryAfterMs)
+}
+
+/**
+ * GitHub as scenarios see it: what's seeded is what the host has. Answers are copies,
+ * so the app can't change the host's state by holding on to one.
+ */
+export class FakeGitHub implements HostAdapter {
+  viewerIs: Viewer = { login: 'me', teams: [] }
+
+  private readonly repos = new Set<string>()
+  private readonly snapshotsByKey = new Map<string, PullSnapshot>()
+  /** Each PR's files at its head, and the viewer's Viewed checkboxes on them, by PR key. */
+  private readonly prFiles = new Map<string, { files: FileChange[]; viewed: Record<string, ViewedState> }>()
+  /** The index's etag. Only changes to the index move it, as on GitHub. */
+  private indexVersion = 1
+  private readonly callCounts = new Map<keyof HostAdapter, number>()
+  private readonly queuedFailures = new Map<keyof HostAdapter, Error[]>()
+  private readonly holds = new Map<keyof HostAdapter, Promise<void>[]>()
+  private readonly unimplemented: (keyof HostAdapter)[] = []
+  /** What the app changed on GitHub, in order. */
+  readonly writes: { method: keyof HostAdapter; args: unknown[] }[] = []
+
+  seed(...snapshots: PullSnapshot[]) {
+    for (const snapshot of snapshots) {
+      this.repos.add(snapshot.pr.repo)
+      this.snapshotsByKey.set(snapshot.pr.key, structuredClone(snapshot))
+    }
+    this.indexVersion++
+  }
+
+  /** What GitHub says changed: the PR's fields, and the events that happened since. */
+  updatePullRequest(prKey: string, change: Partial<PullRequest>, events: ConvEvent[] = []) {
+    const current = this.snapshotsByKey.get(prKey)
+    if (!current) throw new Error(`${prKey} is not seeded`)
+    this.snapshotsByKey.set(
+      prKey,
+      structuredClone({ ...current, pr: { ...current.pr, ...change }, events: [...current.events, ...events] }),
+    )
+    this.indexVersion++
+  }
+
+  /** The files the PR changes at its head, and which of them the viewer ticked Viewed. */
+  setFiles(prKey: string, files: FileChange[], viewed: Record<string, ViewedState> = {}) {
+    this.prFiles.set(prKey, structuredClone({ files, viewed }))
+  }
+
+  /**
+   * A push: the PR's head moves on, and its files and diff size change where given.
+   * The Viewed checkboxes stay.
+   */
+  push(prKey: string, headOid: string, files?: FileChange[], stats?: DiffStats) {
+    this.updatePullRequest(prKey, { headOid, updatedAt: new Date().toISOString(), ...(stats && { stats }) })
+    if (files) this.setFiles(prKey, files, this.prFiles.get(prKey)?.viewed)
+  }
+
+  /** The next call to `method` rejects with `error`. Several in a row queue up. */
+  failNext(method: keyof HostAdapter, error: Error) {
+    this.queuedFailures.set(method, [...(this.queuedFailures.get(method) ?? []), error])
+  }
+
+  /** The next call to `method` waits until the returned function is called. */
+  holdNext(method: keyof HostAdapter): () => void {
+    let release = () => {}
+    const held = new Promise<void>(resolve => {
+      release = resolve
+    })
+    this.holds.set(method, [...(this.holds.get(method) ?? []), held])
+    return release
+  }
+
+  calls(method: keyof HostAdapter) {
+    return this.callCounts.get(method) ?? 0
+  }
+
+  /** The methods the app called that this fake doesn't implement, so a missing fake can't pass unnoticed. */
+  unimplementedCalls() {
+    return [...new Set(this.unimplemented)]
+  }
+
+  // The real adapter has this beside `HostAdapter`, and the workspace reads it after each sync.
+  // fallow-ignore-next-line unused-class-member
+  allBudgets(): Record<string, RateBudget> {
+    return {}
+  }
+
+  budget() {
+    return null
+  }
+
+  async viewer() {
+    await this.enter('viewer')
+    return structuredClone(this.viewerIs)
+  }
+
+  async repoInfo(repo: string) {
+    await this.enter('repoInfo')
+    if (!this.repos.has(repo)) throw await asSeenByApp(new HostError('not_found', `${repo} not found`))
+    return { key: repo, canPush: true }
+  }
+
+  async listOpenPulls(repo: string, page: number, etag: string | null): Promise<PullIndexPage> {
+    await this.enter('listOpenPulls')
+    const current = `v${this.indexVersion}`
+    if (etag === current) return { kind: 'not_modified' }
+    const open = this.inRepo(repo)
+      .filter(s => s.pr.status === 'open')
+      .map(s => s.pr)
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    const start = (page - 1) * PAGE_SIZE
+    return {
+      kind: 'page',
+      pulls: structuredClone(open.slice(start, start + PAGE_SIZE)),
+      etag: current,
+      hasNext: start + PAGE_SIZE < open.length,
+    }
+  }
+
+  /** GitHub's `involves:` search: author, assignee, commenter or mentioned. */
+  async listInvolvedPulls(repo: string, login: string) {
+    await this.enter('listInvolvedPulls')
+    const involves = (snapshot: PullSnapshot) =>
+      snapshot.pr.author?.login === login ||
+      snapshot.pr.assignees.includes(login) ||
+      snapshot.events.some(e => e.actor?.login === login || e.body?.includes(`@${login}`))
+    return new Set(
+      this.inRepo(repo)
+        .filter(involves)
+        .map(s => s.pr.number),
+    )
+  }
+
+  async fetchPulls(repo: string, nodeIds: string[]) {
+    await this.enter('fetchPulls')
+    // As the real adapter stamps it: the detail is as new as the PR was when it was read.
+    return structuredClone(
+      this.inRepo(repo)
+        .filter(snapshot => nodeIds.includes(snapshot.pr.nodeId))
+        .map(snapshot => ({ ...snapshot, detailUpdatedAt: snapshot.pr.updatedAt })),
+    )
+  }
+
+  async fetchThreadStates(repo: string, nodeIds: string[]) {
+    await this.enter('fetchThreadStates')
+    return this.inRepo(repo)
+      .filter(snapshot => nodeIds.includes(snapshot.pr.nodeId))
+      .map(snapshot => ({
+        nodeId: snapshot.pr.nodeId,
+        threads: snapshot.threads
+          .filter(thread => thread.remoteId !== null)
+          .map(thread => ({
+            remoteId: thread.remoteId!,
+            isResolved: thread.isResolved,
+            isOutdated: thread.isOutdated,
+          })),
+      }))
+  }
+
+  async fetchSignals(nodeId: string) {
+    await this.enter('fetchSignals')
+    const snapshot = this.byNodeId(nodeId)
+    return snapshot ? structuredClone(snapshot.pr.signals ?? NO_SIGNALS) : null
+  }
+
+  async fetchManySignals(nodeIds: string[]) {
+    await this.enter('fetchManySignals')
+    return nodeIds.flatMap(nodeId => {
+      const snapshot = this.byNodeId(nodeId)
+      return snapshot ? [{ nodeId, signals: structuredClone(snapshot.pr.signals ?? NO_SIGNALS) }] : []
+    })
+  }
+
+  async fetchPushActivity(repo: string, headRef: string) {
+    await this.enter('fetchPushActivity')
+    const snapshot = this.inRepo(repo).find(candidate => candidate.pr.headRef === headRef)
+    return structuredClone(snapshot?.pushActivity ?? [])
+  }
+
+  /** GitHub keeps the new state, so the next sync agrees with it. */
+  async setThreadResolved(threadId: string, resolved: boolean) {
+    await this.enter('setThreadResolved')
+    this.writes.push({ method: 'setThreadResolved', args: [threadId, resolved] })
+    for (const snapshot of this.snapshotsByKey.values()) {
+      for (const thread of snapshot.threads) if (thread.remoteId === threadId) thread.isResolved = resolved
+    }
+    return resolved
+  }
+
+  async replyToThread(threadId: string, body: string, pendingReviewId: string | null = null) {
+    await this.enter('replyToThread')
+    const found = [...this.snapshotsByKey.values()]
+      .flatMap(snapshot => snapshot.threads.map(thread => ({ snapshot, thread })))
+      .find(match => match.thread.remoteId === threadId)
+    if (!found) throw new Error(`Thread ${threadId} is not seeded`)
+    this.writes.push({ method: 'replyToThread', args: [threadId, body, pendingReviewId] })
+    this.addViewerEvent(found.snapshot, found.thread.key, body)
+  }
+
+  async startPendingReview(prNodeId: string) {
+    await this.enter('startPendingReview')
+    this.writes.push({ method: 'startPendingReview', args: [prNodeId] })
+    return `review:${prNodeId}`
+  }
+
+  async addComment(prNodeId: string, body: string) {
+    await this.enter('addComment')
+    this.writes.push({ method: 'addComment', args: [prNodeId, body] })
+    const snapshot = this.requireByNodeId(prNodeId)
+    this.addViewerEvent(snapshot, `${snapshot.pr.key}:main`, body)
+  }
+
+  async submitReview(prNodeId: string, verdict: ReviewVerdict, body: string, pendingReviewId: string | null) {
+    await this.enter('submitReview')
+    this.writes.push({ method: 'submitReview', args: [prNodeId, verdict, body, pendingReviewId] })
+    const snapshot = this.requireByNodeId(prNodeId)
+    this.addViewerEvent(snapshot, `${snapshot.pr.key}:main`, body, 'review')
+  }
+
+  async deletePendingReview(reviewId: string) {
+    await this.enter('deletePendingReview')
+    this.writes.push({ method: 'deletePendingReview', args: [reviewId] })
+    for (const snapshot of this.snapshotsByKey.values())
+      if (snapshot.pendingReview?.id === reviewId) snapshot.pendingReview = null
+  }
+
+  /** The PR's detail shows the change at once. The index lags behind, as on GitHub. */
+  async changePrState(prNodeId: string, change: PrStateChange) {
+    await this.enter('changePrState')
+    this.writes.push({ method: 'changePrState', args: [prNodeId, change] })
+    const { pr } = this.requireByNodeId(prNodeId)
+    if (change === 'close') pr.status = 'closed'
+    if (change === 'reopen') pr.status = 'open'
+    if (change === 'ready') pr.isDraft = false
+    if (change === 'draft') pr.isDraft = true
+  }
+
+  async requestReviewers(repo: string, number: number, logins: string[]) {
+    await this.enter('requestReviewers')
+    this.writes.push({ method: 'requestReviewers', args: [repo, number, logins] })
+    const { pr } = this.requireByKey(`${repo}#${number}`)
+    for (const login of logins) pr.reviewRequests.push({ kind: 'user', login })
+  }
+
+  async removeReviewRequests(repo: string, number: number, logins: string[]) {
+    await this.enter('removeReviewRequests')
+    this.writes.push({ method: 'removeReviewRequests', args: [repo, number, logins] })
+    const { pr } = this.requireByKey(`${repo}#${number}`)
+    pr.reviewRequests = pr.reviewRequests.filter(r => r.kind !== 'user' || !logins.includes(r.login))
+  }
+
+  async fetchPrFiles(repo: string, number: number) {
+    await this.enter('fetchPrFiles')
+    return structuredClone(this.prFiles.get(`${repo}#${number}`)?.files ?? [])
+  }
+
+  /** Named after the branch and head it's asked about, so a commit read at it shows which ones those were. */
+  async fetchMergeBase(_repo: string, base: string, head: string) {
+    await this.enter('fetchMergeBase')
+    return `merge-base:${base}..${head}`
+  }
+
+  async fetchFileText(_repo: string, commit: string, path: string) {
+    await this.enter('fetchFileText')
+    return `${path} at ${commit}, from GitHub`
+  }
+
+  async fetchViewedFiles(prNodeId: string) {
+    await this.enter('fetchViewedFiles')
+    const prKey = this.byNodeId(prNodeId)?.pr.key ?? ''
+    return structuredClone(this.prFiles.get(prKey)?.viewed ?? {})
+  }
+
+  async setFileViewed(prNodeId: string, path: string, viewed: boolean) {
+    await this.enter('setFileViewed')
+    this.writes.push({ method: 'setFileViewed', args: [prNodeId, path, viewed] })
+    const entry = this.prFiles.get(this.byNodeId(prNodeId)?.pr.key ?? '')
+    if (entry) entry.viewed[path] = viewed ? 'viewed' : 'unviewed'
+  }
+
+  /** In any status, as the host finds closed and merged PRs too. A read, so it writes nothing. */
+  async findPullsByBranch(repo: string, branches: string[]) {
+    await this.enter('findPullsByBranch')
+    return structuredClone(
+      this.inRepo(repo)
+        .map(s => s.pr)
+        .filter(p => branches.includes(p.headRef)),
+    )
+  }
+
+  fetchCheckDetails = () => this.notImplemented('fetchCheckDetails')
+  setReaction = () => this.notImplemented('setReaction')
+  reactors = () => this.notImplemented('reactors')
+  editMessage = () => this.notImplemented('editMessage')
+  deleteMessage = () => this.notImplemented('deleteMessage')
+  renderMarkdown = () => this.notImplemented('renderMarkdown')
+  uploadAttachment = () => this.notImplemented('uploadAttachment')
+  mentionableUsers = () => this.notImplemented('mentionableUsers')
+
+  /** Counts the call, waits while it's held, and fails it if a failure is queued. */
+  private async enter(method: keyof HostAdapter) {
+    this.callCounts.set(method, this.calls(method) + 1)
+    await this.holds.get(method)?.shift()
+    const error = this.queuedFailures.get(method)?.shift()
+    if (error) throw await asSeenByApp(error)
+  }
+
+  private notImplemented(method: keyof HostAdapter): Promise<never> {
+    this.unimplemented.push(method)
+    return Promise.reject(new Error(`FakeGitHub.${method} not implemented`))
+  }
+
+  private inRepo(repo: string) {
+    return [...this.snapshotsByKey.values()].filter(s => s.pr.repo === repo)
+  }
+
+  private requireByKey(prKey: string) {
+    const found = this.snapshotsByKey.get(prKey)
+    if (!found) throw new Error(`${prKey} is not seeded`)
+    return found
+  }
+
+  private requireByNodeId(nodeId: string) {
+    const found = this.byNodeId(nodeId)
+    if (!found) throw new Error(`${nodeId} is not seeded`)
+    return found
+  }
+
+  /**
+   * What the viewer wrote shows in the PR's detail at once. The index stays as it was
+   * (no new etag, no new `updatedAt`), as on GitHub, where it lags behind.
+   */
+  private addViewerEvent(snapshot: PullSnapshot, threadKey: string, body: string, kind: ConvEvent['kind'] = 'comment') {
+    const at = new Date().toISOString()
+    snapshot.events.push({
+      id: `viewer:${this.writes.length}`,
+      kind,
+      prKey: snapshot.pr.key,
+      threadKey,
+      at,
+      actor: { login: this.viewerIs.login, kind: 'user' },
+      body,
+    })
+  }
+
+  private byNodeId(nodeId: string) {
+    return [...this.snapshotsByKey.values()].find(s => s.pr.nodeId === nodeId)
+  }
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { HostError } from '../../core/sync/interfaces'
 import { GitHubAdapter } from './adapter'
+import { adapterWith, statusOf } from './fakeTransport'
 import {
   decodeFileContent,
   mapActivity,
@@ -18,7 +18,7 @@ import {
   type RawRestPull,
   type RawThread,
 } from './mapping'
-import type { Transport, TransportRequest, TransportResponse } from './transport'
+import type { Transport, TransportResponse } from './transport'
 
 const rawMessage = {
   viewerCanUpdate: true,
@@ -599,29 +599,6 @@ describe('mapViewedFiles', () => {
     ).toEqual({ a: 'viewed', b: 'dismissed', c: 'unviewed' })
   })
 })
-
-function adapterWith(handler: (req: TransportRequest) => Partial<TransportResponse>) {
-  const requests: TransportRequest[] = []
-  const transport: Transport = {
-    request: async req => {
-      requests.push(req)
-      return { status: 200, headers: {}, body: '{}', ...handler(req) }
-    },
-    upload: async () => {
-      throw new Error('unexpected upload')
-    },
-  }
-  return { adapter: new GitHubAdapter(transport), requests }
-}
-
-const statusOf = async (p: Promise<unknown>) => {
-  try {
-    await p
-    return null
-  } catch (e) {
-    return e as HostError
-  }
-}
 
 describe('mapSignals', () => {
   const run = (

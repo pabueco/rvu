@@ -1,0 +1,162 @@
+import { describe, expect, it } from 'vitest'
+import { anna, codeThread, comment, me, pr, snapshot } from './harness/builders'
+import { boot } from './harness/driver'
+import { addRepoToDb, createWorld, type World } from './harness/world'
+
+/**
+ * Two PRs of the viewer's. Anna wrote last in the first one's thread, so it needs the viewer and
+ * opens with its PR. The viewer wrote last in the second one's, so it only opens when asked.
+ */
+function seedTwoPrs(world: World) {
+  const first = pr(1, { title: 'Fix login', author: me })
+  const second = pr(2, { title: 'Add logout', author: me })
+  const firstThread = codeThread(first, 'T1')
+  const secondThread = codeThread(second, 'T2')
+  world.github.seed(
+    snapshot(first, {
+      threads: [firstThread],
+      events: [comment(firstThread.key, first.key, anna, '2025-12-31T10:00:00Z')],
+    }),
+    snapshot(second, {
+      threads: [secondThread],
+      events: [comment(secondThread.key, second.key, me, '2025-12-31T10:00:00Z')],
+    }),
+  )
+  return { firstThread, secondThread }
+}
+
+describe('adding a repo', () => {
+  it.each(['o/r', 'https://github.com/o/r', 'https://github.com/o/r.git', 'o/r/'])(
+    'accepts owner/name and github URLs: %s',
+    async input => {
+      const world = createWorld()
+      seedTwoPrs(world)
+      const app = await boot(world)
+      expect(await app.addRepo(input)).toBeNull()
+      expect(app.repos()).toEqual(['o/r'])
+    },
+  )
+
+  it.each(['', 'just-a-name', 'a/b/c', 'https://example.com/o/r'])('rejects other input: %j', async input => {
+    const app = await boot()
+    expect(await app.addRepo(input)).toBe('Enter a repo as owner/name.')
+    expect(app.repos()).toEqual([])
+  })
+
+  it("an unknown repo says it wasn't found", async () => {
+    const app = await boot()
+    expect(await app.addRepo('o/missing')).toBe("o/missing wasn't found, or your gh account can't see it.")
+    expect(app.repos()).toEqual([])
+  })
+
+  it('syncs the new repo right away', async () => {
+    const world = createWorld()
+    const pullRequest = pr(1, { title: 'Fix login', author: me })
+    const thread = codeThread(pullRequest, 'T1')
+    world.github.seed(
+      snapshot(pullRequest, {
+        threads: [thread],
+        events: [comment(thread.key, pullRequest.key, anna, '2025-12-31T10:00:00Z')],
+      }),
+    )
+    const app = await boot(world)
+    expect(app.inbox()).toEqual([])
+
+    await app.addRepo('o/r')
+
+    expect(app.inbox()).toEqual([{ threadKey: thread.key, title: 'Fix login' }])
+  })
+})
+
+describe('removing a repo', () => {
+  it("goes back to the inbox when you're looking at it, leaving its old thread selected", async () => {
+    const world = createWorld()
+    seedTwoPrs(world)
+    await addRepoToDb(world, 'o/r')
+    const app = await boot(world)
+    await app.openPr(1)
+    expect(app.place()).toMatchObject({ kind: 'pr', prKey: 'o/r#1' })
+
+    await app.removeRepo('o/r')
+
+    expect(app.repos()).toEqual([])
+    // The thread that was open stays selected, though its PR is gone.
+    expect(app.place()).toEqual({ kind: 'folder', id: 'inbox', threadKey: 'o/r#1:t:T1' })
+  })
+})
+
+describe('moving around', () => {
+  it('opening a PR, then a thread, then back and forward', async () => {
+    const world = createWorld()
+    const { firstThread, secondThread } = seedTwoPrs(world)
+    await addRepoToDb(world, 'o/r')
+    const app = await boot(world)
+    expect(app.place()).toEqual({ kind: 'folder', id: 'inbox', threadKey: null })
+
+    await app.openPr(1)
+    expect(app.place()).toEqual({ kind: 'pr', prKey: 'o/r#1', threadKey: firstThread.key })
+    await app.openPr(2)
+    expect(app.place()).toEqual({ kind: 'pr', prKey: 'o/r#2', threadKey: null })
+    await app.openThread(secondThread.key)
+    const there = app.place()
+    expect(there).toEqual({ kind: 'pr', prKey: 'o/r#2', threadKey: secondThread.key })
+
+    await app.back()
+    expect(app.place()).toEqual({ kind: 'pr', prKey: 'o/r#2', threadKey: null })
+    await app.back()
+    expect(app.place()).toEqual({ kind: 'pr', prKey: 'o/r#1', threadKey: firstThread.key })
+    await app.back()
+    expect(app.place()).toEqual({ kind: 'folder', id: 'inbox', threadKey: null })
+    await app.forward()
+    await app.forward()
+    await app.forward()
+    expect(app.place()).toEqual(there)
+  })
+
+  it.each(['waiting', 'actions', 'drafts'] as const)('opens the %s folder', async folder => {
+    const app = await boot()
+    await app.select(folder)
+    expect(app.place()).toEqual({ kind: 'folder', id: folder, threadKey: null })
+  })
+
+  it.each(['overview', 'worktrees'] as const)('opens the %s page', async page => {
+    const app = await boot()
+    await app.select(page)
+    expect(app.place()).toEqual({ kind: page, threadKey: null })
+  })
+})
+
+describe('the last view', () => {
+  it('comes back after a restart', async () => {
+    const world = createWorld()
+    const { secondThread } = seedTwoPrs(world)
+    await addRepoToDb(world, 'o/r')
+    const app = await boot(world)
+    await app.openPr(2)
+    await app.openThread(secondThread.key)
+    const before = app.place()
+
+    const restarted = await app.restart()
+
+    expect(restarted.place()).toEqual(before)
+    expect(restarted.prTab()).toBe('conversation')
+  })
+
+  it('a view whose PR is gone is not restored', async () => {
+    const world = createWorld()
+    seedTwoPrs(world)
+    await addRepoToDb(world, 'o/r')
+    const app = await boot(world)
+    await app.openPr(2)
+
+    // The PR view was saved, and comes back while its PR is there.
+    const withPr = await app.restart()
+    expect(withPr.place()).toMatchObject({ kind: 'pr', prKey: 'o/r#2' })
+
+    withPr.shutdown()
+    await world.db.batch([{ sql: "DELETE FROM pr_snapshot WHERE pr_key = 'o/r#2'" }])
+    const withoutPr = await boot(world)
+
+    expect(withoutPr.place()).toEqual({ kind: 'folder', id: 'inbox', threadKey: null })
+  })
+})

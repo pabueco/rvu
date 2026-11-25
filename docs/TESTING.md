@@ -1,6 +1,6 @@
 # Testing
 
-There are two suites. The unit tests run anywhere and touch nothing outside the process. The end-to-end tests talk to real GitHub.
+There are two suites. The unit tests run anywhere and touch nothing outside the process. They include scenario tests, which run the app's real composables against a fake world. The end-to-end tests talk to real GitHub.
 
 ## Unit tests
 
@@ -13,6 +13,19 @@ pnpm test:rust    # the Rust side
 `pnpm test` picks up `core/**/*.test.ts`, `adapters/**/*.test.ts` and `app/**/*.test.ts`. It covers domain logic, sync, the adapters and app logic such as display settings. No UI is rendered and nothing goes over the network.
 
 `pnpm check` runs these together with formatting, linting and type checks. CI runs it on Linux for every PR and every push to `main`.
+
+`pnpm test:coverage` reports how much of `core/`, `adapters/` and `app/` the tests reach. It has no thresholds.
+
+### Scenario tests
+
+`app/scenarios/*.test.ts` run in their own Vitest project, in a Nuxt environment. They pin how the app behaves through its composables: syncing, moving around, a PR's files and seen marks, drafts, action runs, PR commands, stacks, notifications, updates and worktrees.
+
+- **The real code runs.** That means the composables, the real `SqliteStore` and the migrations. The SQLite database is in memory.
+- **The outside world is faked.** GitHub is `harness/fakeGitHub.ts`, which records every write. Git output, action runs, the updater and the local model are scripted. Toasts, notifications and opened links are recorded. `harness/setup.ts` swaps the platform modules for these fakes, and each test gets its own world.
+- **Only the driver knows the composables.** Scenarios go through `harness/driver.ts`, with steps named after what a person does (`openPr`, `send`, `toggleSeen`) and queries for what they see. When composables are reshaped, update the driver, not the scenarios. If `app/app.vue` changes which composables it starts, change `startApp` in the driver to match.
+- **Tests are isolated and fast.** Every `boot()` loads the app as a fresh module graph, and `restart()` boots again on the same database and GitHub. Timers are fake, so `passTime(ms)` stands in for waiting.
+
+A scenario that fails on an assertion means behavior changed. Fix the regression, or update that expectation on purpose. Scenarios pin today's behavior, even where it may be a bug.
 
 ## End-to-end tests
 

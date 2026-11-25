@@ -1,0 +1,64 @@
+import type { LiveRun } from '@core/actions/run'
+import type { RunEnded, RunSpec } from '~/platform/runs'
+
+/**
+ * What Rust knows about runs: the ones it started, which of them are still going, and
+ * what became of them. It outlives the app's restarts, as the host process does.
+ * The runs mock calls these through `currentWorld()`, which fallow doesn't follow.
+ */
+export class FakeRuns {
+  started: RunSpec[] = []
+  /** What `runsList` returns. Empty it to play a host that was restarted too. */
+  live: LiveRun[] = []
+  /** The ids kept each time the app pruned. */
+  pruned: string[][] = []
+  cancelled: string[] = []
+  private listener: ((ended: RunEnded) => void) | null = null
+  private startError: Error | null = null
+
+  /** The next start fails, as when the folder is gone. */
+  failStart(error: Error) {
+    this.startError = error
+  }
+
+  /** The process ends. The app hears of it if it's listening. */
+  end(runId: string, exitCode: number | null, signal: string | null = null) {
+    this.live = this.live.map(run => (run.runId === runId ? { ...run, running: false, exitCode, signal } : run))
+    this.listener?.({ runId, exitCode, signal })
+  }
+
+  /** The app is gone, so run endings reach nobody until the next one listens. */
+  // fallow-ignore-next-line unused-class-member
+  stopListening() {
+    this.listener = null
+  }
+
+  // fallow-ignore-next-line unused-class-member
+  start(spec: RunSpec) {
+    if (this.startError) {
+      const error = this.startError
+      this.startError = null
+      throw error
+    }
+    this.started.push(structuredClone(spec))
+    this.live.push({ runId: spec.runId, running: true, exitCode: null, signal: null })
+  }
+
+  /** Stopping a process is how it ends, by a signal and without an exit code. */
+  // fallow-ignore-next-line unused-class-member
+  cancel(runId: string) {
+    this.cancelled.push(runId)
+    this.end(runId, null, 'SIGTERM')
+  }
+
+  // fallow-ignore-next-line unused-class-member
+  prune(keep: string[]) {
+    this.pruned.push([...keep])
+  }
+
+  /** Only the newest registration hears of endings: an earlier one belongs to an app that quit. */
+  // fallow-ignore-next-line unused-class-member
+  listen(handler: (ended: RunEnded) => void) {
+    this.listener = handler
+  }
+}

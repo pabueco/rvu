@@ -1,0 +1,925 @@
+// The one place that knows the composables. Scenarios speak in what the person does and
+// sees, and this maps that onto today's composables, so reshaping them only changes this file.
+import { useToast } from '#imports'
+import { afterEach, vi } from 'vitest'
+import type { Action } from '@core/actions/action'
+import { isUnread, runStatus, type RunStatus } from '@core/actions/run'
+import type { NotificationSettings } from '@core/domain/notifications'
+import type { DraftStatus } from '@core/drafts/drafts'
+import type { ReviewVerdict } from '@core/domain/types'
+import type { SeenState } from '@core/domain/fileSeen'
+import type { FileSource } from '@core/domain/prFiles'
+import { filesOf } from '@core/views/fileTree'
+import type { WorktreeGroupId } from '@core/views/worktrees'
+import { mount, type VueWrapper } from '@vue/test-utils'
+import { defineComponent } from 'vue'
+import { CONTENT_TEXT_SIZE, IMAGE_MAX_WIDTH, UI_ZOOM } from '~/displaySize'
+import { errorText } from '~/errorText'
+import { createWorld, setWorld, type World } from './world'
+
+/** The bounds the size settings are held to. */
+export const SIZE_BOUNDS = { UI_ZOOM, CONTENT_TEXT_SIZE, IMAGE_MAX_WIDTH }
+
+/** The saved settings a person changes in the settings pages, by the name they have there. */
+export type SettingName =
+  | 'overviewFilter'
+  | 'overviewSort'
+  | 'ignoredLogins'
+  | 'countedBots'
+  | 'reviewBots'
+  | 'requireAllApprovals'
+  | 'linkRules'
+  | 'titleFormat'
+  | 'prListDensity'
+  | 'replyPlacement'
+  | 'splitPreview'
+  | 'showAvatars'
+  | 'sidebarHidden'
+  | 'uiZoom'
+  | 'contentTextSize'
+  | 'imageMaxWidth'
+  | 'showInMenuBar'
+
+/** What a person picks in a PR's menus, header and shortcuts. */
+export type PrCommand =
+  | 'open PR view'
+  | 'open PR'
+  | 'open thread'
+  | 'open on GitHub'
+  | 'open checks'
+  | 'open file on GitHub'
+  | 'open in editor'
+  | 'open worktree'
+  | 'refresh'
+  | 'discard pending review'
+  | 'copy path'
+  | 'copy plain path'
+  | 'copy thread link'
+  | 'copy branch'
+  | 'copy checkout'
+  | 'copy PR link'
+  | 'copy GitHub link'
+  | 'copy title'
+
+/** The states a PR is moved to from its header. */
+export type PrStateTarget = 'open' | 'draft' | 'closed'
+
+/** The bulk changes of state, by what they do to each PR. */
+export type BulkStateChange = 'ready' | 'draft'
+
+export interface App {
+  // Workspace
+  world: World
+  /** Lets every promise and every timer that's already due run, without time passing. */
+  settle(): Promise<void>
+  passTime(ms: number): Promise<void>
+  /** Quits and opens again, on the same database and host. */
+  restart(): Promise<App>
+  shutdown(): void
+  phase(): 'loading' | 'ready' | 'auth_failed' | 'failed'
+  /** Why the app didn't open, or null. */
+  failure(): string | null
+  /** The window gains or loses the person's attention. */
+  focus(focused: boolean): Promise<void>
+  /** What the status line shows for a repo's sync. */
+  syncState(repo: string): { pending: number; error: string | null }
+  inbox(): { threadKey: string; title: string }[]
+  /** The threads in the Waiting folder. */
+  waiting(): { threadKey: string }[]
+  /** Whether the thread shows as unread. */
+  isUnread(threadKey: string): boolean
+  /** Resolves or reopens the thread on GitHub. Says what went wrong, or null. */
+  resolve(threadKey: string, resolved: boolean): Promise<string | null>
+  /** Hides the thread locally until someone writes in it again. */
+  markDone(threadKey: string): Promise<void>
+  markRead(threadKey: string): Promise<void>
+  markUnread(threadKey: string): Promise<void>
+  /** Takes back marking it done. */
+  clearOverride(threadKey: string): Promise<void>
+  setting(name: SettingName): unknown
+  changeSetting(name: SettingName, value: unknown): Promise<void>
+  /** The repos in the sidebar. */
+  repos(): string[]
+  /** The person adds a repo. Says what went wrong, or null. */
+  addRepo(input: string): Promise<string | null>
+  removeRepo(repo: string): Promise<void>
+  /** Opens a sidebar place. Worktrees and the overview are pages of their own. */
+  select(place: 'inbox' | 'waiting' | 'actions' | 'drafts' | 'overview' | 'worktrees'): Promise<void>
+  /** Clicks a PR of `o/r` in the sidebar. */
+  openPr(number: number): Promise<void>
+  /** Opens a thread from the list or the PR view. */
+  openThread(threadKey: string): Promise<void>
+  back(): Promise<void>
+  forward(): Promise<void>
+  /** What's open: the folder (`id`), the PR (`prKey`) and the thread in it. */
+  place(): { kind: string; id?: string; prKey?: string; threadKey: string | null }
+  // Files
+  prTab(): 'conversation' | 'files' | 'stack'
+  /** Opens PR `o/r#<number>` on its Files tab. */
+  openFiles(number: number): Promise<void>
+  /** The files listed, in order, and whether each was seen. The difference has no seen. */
+  files(): { path: string; seen: SeenState | null }[]
+  selectedFile(): string | null
+  /** Ticks the file seen, or not. With `advance`, as from the diff, it goes on to the next unseen file. */
+  toggleSeen(path: string, options?: { advance: boolean }): Promise<void>
+  nextUnseen(): Promise<void>
+  /** Which version the Files tab shows. */
+  fileSource(): FileSource
+  setFileSource(source: 'remote' | 'local'): Promise<void>
+  /** Where the repo is cloned on this machine, or null for nowhere. */
+  setCheckout(repo: string, path: string | null): Promise<void>
+  /** Both versions of the file, as its diff loads them. */
+  fileContents(path: string): Promise<{ old: string; new: string }>
+  // Drafts
+  /** Types into the thread's reply box. Nothing waits, so the autosave pause stays visible. */
+  type(threadKey: string, text: string): void
+  /** The reply box's saved text, or null when there is no draft. */
+  draftText(threadKey: string): string | null
+  /** Where the draft stands, and why it failed. Null when there is no draft. */
+  draftStatus(threadKey: string): { status: DraftStatus; error: string | null } | null
+  /** The kind of review the draft is written as, or null for a plain comment or no draft. */
+  draftReview(threadKey: string): ReviewVerdict | null
+  /** Sends the draft now, as a comment or into the viewer's review. Says whether it went. */
+  send(threadKey: string, how?: 'comment' | 'review'): Promise<boolean>
+  /** Holds the draft for the PR's next push. */
+  queueForPush(threadKey: string): Promise<void>
+  /** Takes the draft back from waiting for a push. */
+  unqueue(threadKey: string): Promise<void>
+  setResolveOnSend(threadKey: string, on: boolean): Promise<void>
+  /** Writes the draft as this kind of review, or as a plain comment with null. */
+  setReview(threadKey: string, verdict: ReviewVerdict | null): Promise<void>
+  discard(threadKey: string): Promise<void>
+  /** The PRs asking whether to send their queued drafts, after a push. */
+  pushPrompts(): { prKey: string; count: number; looksLikeRestack: boolean }[]
+  /** "Send" on a push prompt. */
+  sendPrompt(prKey: string): Promise<void>
+  /** "Not now" on a push prompt. */
+  dismissPrompt(prKey: string): Promise<void>
+  setAutoSend(on: boolean): Promise<void>
+  /** The threads the Drafts folder lists, newest first. */
+  draftsFolder(): string[]
+  /** What's been said in the thread, oldest first. */
+  conversation(threadKey: string): { author: string; body: string }[]
+  // Runs
+  /** The person's actions, as they define them in Settings. */
+  defineActions(actions: Action[]): Promise<void>
+  /** Picks the action on PR `o/r#<number>`. */
+  runAction(actionId: string, number: number): Promise<void>
+  /** Every run in the history, newest first, with where it stands and, for one that couldn't start, why. */
+  runs(): {
+    id: string
+    actionId: string
+    status: RunStatus
+    error: string | null
+    unread: boolean
+    dismissed: boolean
+  }[]
+  runAgain(runId: string): Promise<void>
+  /** Asks the run to stop. */
+  cancelRun(runId: string): Promise<void>
+  dismissRun(runId: string): Promise<void>
+  /** "Clear finished" in the PR's run panel. */
+  clearFinished(number: number): Promise<void>
+  markRunRead(runId: string): Promise<void>
+  // PR commands
+  /** PR `o/r#<number>` as the app shows it. */
+  prInfo(number: number): { title: string; status: string; isDraft: boolean; reviewRequests: string[] }
+  /** What the PR header offers for the PR on screen. */
+  prHeader(): {
+    hostName: string
+    isMine: boolean
+    canReview: boolean
+    reviewRequested: boolean
+    canOpenInEditor: boolean
+  }
+  /** Runs a command of the PR on screen, opening PR `o/r#<number>` first unless it's already there. */
+  command(name: PrCommand, number: number): Promise<void>
+  /** Moves the PR to the state, from its header. */
+  setPrState(number: number, target: PrStateTarget): Promise<void>
+  /** Picks exactly these people as the PR's reviewers. */
+  setReviewers(number: number, logins: string[]): Promise<void>
+  /** "Review" in the PR header, with the verdict it was picked with. */
+  startReview(number: number, verdict?: ReviewVerdict): Promise<void>
+  /** Clicks a pending review's comment. */
+  openPendingComment(number: number, commentId: string): Promise<void>
+  // Bulk changes
+  /** Turns on selecting on the Overview and picks exactly these PRs. */
+  bulkSelect(numbers: number[]): Promise<void>
+  /** The numbers of the PRs picked. */
+  bulkSelected(): number[]
+  bulkChangeState(change: BulkStateChange): Promise<void>
+  bulkRequestReviewers(logins: string[]): Promise<void>
+  // Stacks and their names
+  /** Opens PR `o/r#<number>` on its Stack tab. */
+  openStack(number: number): Promise<void>
+  /** The stack the open PR is in, its PRs top first, or null when it's in none. */
+  stack(): { title: string; prs: number[] } | null
+  /** Steps to the next PR of the open stack that's the viewer's move, wrapping around. */
+  nextYoursInStack(): Promise<void>
+  /** The stacks the Overview lists, by the number of the PR at the bottom of each. */
+  overviewStacks(): { root: number; title: string; prs: number[]; open: boolean }[]
+  /** Opens or closes the stack's row on the Overview. */
+  toggleOverviewStack(root: number): Promise<void>
+  /** Saves how names should read. Names already made stay. */
+  setNamingStyle(style: string): Promise<void>
+  /** "Regenerate names" in Settings. */
+  regenerateStackNames(): Promise<void>
+  // Notifications
+  /** Turns kinds of notification on or off in Settings, such as `{ threads: false }`. */
+  changeNotifications(changes: Partial<NotificationSettings>): Promise<void>
+  /** The person clicks the notification that arrived at this index. */
+  clickNotification(index: number): Promise<void>
+  // Moving between threads
+  /** `j` and `k`: the next or previous thread of the list on screen. */
+  stepThread(direction: 'next' | 'previous'): Promise<void>
+  /** The next thread that needs the viewer, in this list or else the inbox. */
+  nextNeedingYou(): Promise<void>
+  /** `j` and `k` in the Drafts folder. */
+  stepDraft(direction: 'next' | 'previous'): Promise<void>
+  /** `j` and `k` in the Actions folder. */
+  stepRun(direction: 'next' | 'previous'): Promise<void>
+  nextUnreadRun(): Promise<void>
+  /** The run open in the Actions folder, or null. */
+  openRun(): string | null
+  // Updates. Only an app booted with `{ updates: true }` looks for them.
+  /** "Check for Updates…" in the app menu. */
+  checkForUpdatesFromMenu(): Promise<void>
+  /** Clicks the button with this label on a toast. */
+  chooseOnToast(label: string): Promise<void>
+  /** The dialog that asks before stopping the runs that are going, or null when none is up. */
+  stopRunsQuestion(): { running: number; reason: 'quit' | 'update' } | null
+  /** Answers that dialog: its confirm button, or Cancel. Mirrors the dialog's update path only, where confirming doesn't wait for the install. */
+  answerStopRuns(confirm: boolean): Promise<void>
+  // Worktrees
+  /** The Worktrees page: each group's worktrees, with the PR of their branch and whether the app has that PR. */
+  worktrees(): {
+    id: WorktreeGroupId
+    rows: { path: string; branch: string | null; changes: number | null; pr: number | null; cached: boolean }[]
+  }[]
+  /** The Worktrees page's refresh button. */
+  refreshWorktrees(): Promise<void>
+  /** Opens the worktree's row on the Worktrees page. */
+  openWorktreeRow(path: string): Promise<void>
+  /** "Open in <editor>" in a worktree's menu. */
+  openWorktreeInEditor(path: string): Promise<void>
+  /** "Reveal in Finder" in a worktree's menu. */
+  revealWorktree(path: string): Promise<void>
+}
+
+// Captured before any test fakes the timers. Nothing in a scenario does real I/O, so once
+// a real macrotask has passed, every promise chain that was going has run.
+const realSetImmediate = globalThis.setImmediate
+const nextMacrotask = () => new Promise<void>(resolve => realSetImmediate(resolve))
+
+/** What's going runs out, then the timers that are due, then what those started. */
+async function settle() {
+  await nextMacrotask()
+  await vi.advanceTimersByTimeAsync(0)
+  await nextMacrotask()
+}
+
+// Mirrors the constants in `useWorkspace.ts`, which doesn't export them. A scenario that
+// leans on one fails if the composable's value moves.
+export const REFOCUS_SYNC_AFTER_MS = 10_000
+export const CLOSED_RETENTION_MS = 30 * 24 * 60 * 60_000
+// Likewise from `useStackNames.ts`: how long the sidebar holds still before stacks are named.
+export const STACK_NAMING_DEBOUNCE_MS = 1000
+// Likewise from `useNotifications.ts`: how long after a change it looks for news. The first look
+// is what records a repo's old news, so only what arrives after it can notify.
+export const NOTIFY_DEBOUNCE_MS = 500
+// Likewise from `useDrafts.ts`: how long typing rests before the draft is saved.
+export const SAVE_DELAY_MS = 400
+// Likewise from `core/actions/run.ts`: how many runs the history keeps.
+export const MAX_RUNS = 200
+// Likewise from `useUpdates.ts`: how often a running app looks for a new version.
+export const UPDATE_CHECK_EVERY_MS = 6 * 60 * 60 * 1000
+
+type Started = Awaited<ReturnType<typeof startApp>>
+type Workspace = Started['workspace']
+type PrFiles = ReturnType<typeof import('~/composables/usePrFiles').usePrFiles>
+type PrCommands = ReturnType<typeof import('~/composables/usePrCommands').usePrCommands>
+type PrSelection = ReturnType<typeof import('~/composables/usePrSelection').usePrSelection>
+type Stacks = ReturnType<typeof import('~/composables/useStacks').useStacks>
+type ThreadNavigation = ReturnType<typeof import('~/composables/useThreadNavigation').useThreadNavigation>
+type WorktreesPage = ReturnType<typeof import('~/composables/useWorktreesPage').useWorktreesPage>
+type WorktreeActions = ReturnType<typeof import('~/composables/useWorktreeActions').useWorktreeActions>
+type AppDialogs = ReturnType<typeof import('~/composables/useAppDialogs').useAppDialogs>
+
+const stepOf = { next: 1, previous: -1 } as const
+
+const prCommandActions: Record<PrCommand, (commands: PrCommands) => unknown> = {
+  'open PR view': c => c.openPrView(),
+  'open PR': c => c.openPr(),
+  'open thread': c => c.openThread(),
+  'open on GitHub': c => c.openOnGitHub(),
+  'open checks': c => c.openChecks(),
+  'open file on GitHub': c => c.openFileOnGitHub(),
+  'open in editor': c => c.openInEditor(),
+  'open worktree': c => c.openWorktree(),
+  refresh: c => c.refresh(),
+  'discard pending review': c => c.discardPendingReview(),
+  'copy path': c => c.copyPath(),
+  'copy plain path': c => c.copyPlainPath(),
+  'copy thread link': c => c.copyThreadLink(),
+  'copy branch': c => c.copyBranch(),
+  'copy checkout': c => c.copyCheckout(),
+  'copy PR link': c => c.copyPrLink(),
+  'copy GitHub link': c => c.copyGitHubLink(),
+  'copy title': c => c.copyTitle(),
+}
+
+const bulkStates = { ready: 'open', draft: 'draft' } as const
+
+/** The setter and the value a setting has, as the workspace holds them. */
+function settingOf(workspace: Workspace, name: SettingName): { read(): unknown; change(value: never): Promise<void> } {
+  const settings = {
+    overviewFilter: [workspace.overviewFilter, workspace.setOverviewFilter],
+    overviewSort: [workspace.overviewSort, workspace.setOverviewSort],
+    ignoredLogins: [workspace.ignoredLogins, workspace.setIgnoredLogins],
+    countedBots: [workspace.countedBots, workspace.setCountedBots],
+    reviewBots: [workspace.reviewBots, workspace.setReviewBots],
+    requireAllApprovals: [workspace.requireAllApprovals, workspace.setRequireAllApprovals],
+    linkRules: [workspace.linkRules, workspace.setLinkRules],
+    titleFormat: [workspace.titleFormat, workspace.setTitleFormat],
+    prListDensity: [workspace.prListDensity, workspace.setPrListDensity],
+    replyPlacement: [workspace.replyPlacement, workspace.setReplyPlacement],
+    splitPreview: [workspace.splitPreview, workspace.setSplitPreview],
+    showAvatars: [workspace.showAvatars, workspace.setShowAvatars],
+    sidebarHidden: [workspace.sidebarHidden, workspace.setSidebarHidden],
+    uiZoom: [workspace.uiZoom, workspace.setUiZoom],
+    contentTextSize: [workspace.contentTextSize, workspace.setContentTextSize],
+    imageMaxWidth: [workspace.imageMaxWidth, workspace.setImageMaxWidth],
+    showInMenuBar: [workspace.showInMenuBar, workspace.setShowInMenuBar],
+  } as const
+  const [ref, setter] = settings[name]
+  return { read: () => ref.value, change: setter }
+}
+
+let running: App | null = null
+
+// Here rather than in `setup.ts`, which loads its own copy of this module and so never
+// sees the app a test booted.
+afterEach(() => {
+  const app = running
+  app?.shutdown()
+  const missing = app?.world.github.unimplementedCalls() ?? []
+  if (missing.length) throw new Error(`The app called what FakeGitHub doesn't implement: ${missing.join(', ')}`)
+})
+
+/** Loads the composables `app/app.vue` loads, in its order, and starts the workspace. */
+async function startApp() {
+  const { useWorkspace } = await import('~/composables/useWorkspace')
+  const workspace = useWorkspace()
+  const drafts = (await import('~/composables/useDrafts')).useDrafts()
+  const notifications = (await import('~/composables/useNotifications')).useNotifications()
+  const stackNames = (await import('~/composables/useStackNames')).useStackNames()
+  ;(await import('~/composables/useMenuBar')).useMenuBar()
+  const actionRuns = (await import('~/composables/useActionRuns')).useActionRuns()
+  ;(await import('~/composables/useTheme')).useTheme()
+  await workspace.start()
+  return { workspace, drafts, notifications, stackNames, actionRuns }
+}
+
+/**
+ * Inside a component, as `app.vue` has it, because `useUpdates` starts looking when it's mounted.
+ * The app only does that inside Tauri, so it's not part of every boot.
+ */
+async function mountUpdates(): Promise<VueWrapper> {
+  const { useUpdates } = await import('~/composables/useUpdates')
+  return mount(
+    defineComponent({
+      setup() {
+        useUpdates()
+        return () => null
+      },
+    }),
+  )
+}
+
+export async function boot(world = createWorld(), options: { updates?: boolean } = {}): Promise<App> {
+  running?.shutdown()
+  // A fresh module graph, so module-level state starts over as it does when the app opens.
+  vi.resetModules()
+  setWorld(world)
+
+  // The window outlives the module graph, so every listener the app adds, at boot or later,
+  // is taken off again on shutdown. Restoring the spy forgets what it recorded, so this runs once.
+  const addListener = vi.spyOn(window, 'addEventListener')
+  const removeListeners = () => {
+    for (const args of addListener.mock.calls) window.removeEventListener(...args)
+    addListener.mockRestore()
+  }
+  let started: Started
+  let prFiles: PrFiles
+  let prCommands: PrCommands
+  let prSelection: PrSelection
+  let stacks: Stacks
+  let navigation: ThreadNavigation
+  let worktreesPage: WorktreesPage
+  let worktreeActions: WorktreeActions
+  let dialogs: AppDialogs
+  let updatesHost: VueWrapper | null = null
+  try {
+    started = await startApp()
+    // The PR header and the Files tab use it once the workspace is up.
+    prFiles = (await import('~/composables/usePrFiles')).usePrFiles()
+    // Components call these, as `app.vue` doesn't. They also start `useStacks` loading PR
+    // details and `useWorktrees` refreshing, as components do in the app.
+    prCommands = (await import('~/composables/usePrCommands')).usePrCommands()
+    prSelection = (await import('~/composables/usePrSelection')).usePrSelection()
+    stacks = (await import('~/composables/useStacks')).useStacks()
+    // Keyboard shortcuts call it, as `app.vue` doesn't.
+    navigation = (await import('~/composables/useThreadNavigation')).useThreadNavigation()
+    worktreesPage = (await import('~/composables/useWorktreesPage')).useWorktreesPage()
+    worktreeActions = (await import('~/composables/useWorktreeActions')).useWorktreeActions()
+    dialogs = (await import('~/composables/useAppDialogs')).useAppDialogs()
+    if (options.updates) updatesHost = await mountUpdates()
+    await settle()
+  } catch (error) {
+    updatesHost?.unmount()
+    removeListeners()
+    vi.clearAllTimers()
+    throw error
+  }
+  const { workspace, drafts, notifications, stackNames, actionRuns } = started
+
+  const threadOf = (threadKey: string) => {
+    const view = workspace.threads.value.find(t => t.thread.key === threadKey)
+    if (!view) throw new Error(`No thread ${threadKey}`)
+    return view
+  }
+  const promptOf = (prKey: string) => {
+    const prompt = drafts.prompts.value.find(p => p.prKey === prKey)
+    if (!prompt) throw new Error(`No push prompt for ${prKey}`)
+    return prompt
+  }
+  const runOf = (runId: string) => {
+    const run = actionRuns.runs.value.find(r => r.id === runId)
+    if (!run) throw new Error(`No run ${runId}`)
+    return run
+  }
+  const snapshotOf = (number: number) => {
+    const found = workspace.snapshots.value.get(`o/r#${number}`)
+    if (!found) throw new Error(`No PR ${number}`)
+    return found
+  }
+  /** Commands act on the PR on screen, which stays put when it's already the one. */
+  const showPr = async (number: number) => {
+    if (workspace.currentPr.value?.number === number) return
+    workspace.select({ kind: 'pr', prKey: snapshotOf(number).pr.key })
+    await settle()
+  }
+  const listedFiles = () => filesOf(prFiles.rows.value)
+  const fileOf = (path: string) => {
+    const file = listedFiles().find(f => f.path === path)
+    if (!file) throw new Error(`No file ${path} is listed`)
+    return file
+  }
+
+  const app: App = {
+    // Workspace
+    world,
+    settle,
+    async passTime(ms) {
+      await vi.advanceTimersByTimeAsync(ms)
+      await settle()
+    },
+    async restart() {
+      app.shutdown()
+      return boot(world, options)
+    },
+    shutdown() {
+      removeListeners()
+      updatesHost?.unmount()
+      updatesHost = null
+      vi.clearAllTimers()
+      // Only the running app's: a stale one's shutdown mustn't silence a newer app's listener.
+      if (running === app) {
+        world.runs.stopListening()
+        running = null
+      }
+    },
+    phase: () => workspace.phase.value,
+    failure: () => workspace.failure.value,
+    async focus(focused) {
+      window.dispatchEvent(new Event(focused ? 'focus' : 'blur'))
+      await settle()
+    },
+    syncState(repo) {
+      const { pending, error } = workspace.syncStates.value[repo] ?? { pending: 0, error: null }
+      return { pending, error }
+    },
+    inbox: () => workspace.inboxThreads.value.map(view => ({ threadKey: view.thread.key, title: view.pr.title })),
+    waiting: () => workspace.waitingThreads.value.map(view => ({ threadKey: view.thread.key })),
+    isUnread: threadKey => threadOf(threadKey).unread,
+    async resolve(threadKey, resolved) {
+      try {
+        await workspace.setResolved(threadOf(threadKey), resolved)
+        return null
+      } catch (error) {
+        return errorText(error)
+      } finally {
+        await settle()
+      }
+    },
+    async markDone(threadKey) {
+      await workspace.markDone(threadOf(threadKey))
+      await settle()
+    },
+    async markRead(threadKey) {
+      await workspace.markRead(threadOf(threadKey))
+      await settle()
+    },
+    async markUnread(threadKey) {
+      await workspace.markUnread(threadOf(threadKey))
+      await settle()
+    },
+    async clearOverride(threadKey) {
+      await workspace.clearOverride(threadOf(threadKey))
+      await settle()
+    },
+    setting: name => settingOf(workspace, name).read(),
+    async changeSetting(name, value) {
+      await settingOf(workspace, name).change(value as never)
+      await settle()
+    },
+    repos: () => [...workspace.repos.value],
+    async addRepo(input) {
+      const problem = await workspace.addRepo(input)
+      await settle()
+      return problem
+    },
+    async removeRepo(repo) {
+      await workspace.removeRepo(repo)
+      await settle()
+    },
+    async select(place) {
+      const folders = ['inbox', 'waiting', 'actions', 'drafts'] as const
+      const folder = folders.find(id => id === place)
+      if (folder) workspace.select({ kind: 'folder', id: folder })
+      else workspace.select({ kind: place === 'overview' ? 'overview' : 'worktrees' })
+      await settle()
+    },
+    async openPr(number) {
+      workspace.select({ kind: 'pr', prKey: `o/r#${number}` })
+      await settle()
+    },
+    async openThread(threadKey) {
+      await workspace.openThread(threadOf(threadKey))
+      await settle()
+    },
+    async back() {
+      workspace.goBack()
+      await settle()
+    },
+    async forward() {
+      workspace.goForward()
+      await settle()
+    },
+    place() {
+      const current = workspace.selection.value
+      const threadKey = workspace.selectedThreadKey.value
+      if (current.kind === 'folder') return { kind: 'folder', id: current.id, threadKey }
+      if (current.kind === 'pr') return { kind: 'pr', prKey: current.prKey, threadKey }
+      return { kind: current.kind, threadKey }
+    },
+    // Files
+    prTab: () => workspace.prTab.value,
+    async openFiles(number) {
+      workspace.select({ kind: 'pr', prKey: `o/r#${number}` })
+      workspace.prTab.value = 'files'
+      await settle()
+    },
+    files: () => listedFiles().map(file => ({ path: file.path, seen: prFiles.seenOf(file) })),
+    selectedFile: () => prFiles.selectedFile.value?.path ?? null,
+    async toggleSeen(path, { advance } = { advance: false }) {
+      const file = fileOf(path)
+      // As the file list and the diff do: a failure shows as a toast.
+      try {
+        await prFiles.toggleSeen(file, { advance })
+      } catch (error) {
+        useToast().add({ title: errorText(error), color: 'error' })
+      }
+      await settle()
+    },
+    async nextUnseen() {
+      prFiles.selectNextUnseen()
+      await settle()
+    },
+    fileSource: () => prFiles.source.value,
+    async setFileSource(source) {
+      await prFiles.setSource(source)
+      await settle()
+    },
+    async setCheckout(repo, path) {
+      await workspace.setCheckout(repo, path)
+      await settle()
+    },
+    fileContents: path => prFiles.loadContents(fileOf(path)),
+    // Drafts
+    type: (threadKey, text) => drafts.updateText(threadOf(threadKey), text),
+    draftText: threadKey => drafts.drafts.value.get(threadKey)?.body ?? null,
+    draftStatus(threadKey) {
+      const draft = drafts.drafts.value.get(threadKey)
+      return draft ? { status: draft.status, error: draft.error } : null
+    },
+    draftReview: threadKey => drafts.drafts.value.get(threadKey)?.review ?? null,
+    async send(threadKey, how) {
+      const sent = await drafts.sendThreadDraft(threadOf(threadKey), how)
+      await settle()
+      return sent
+    },
+    async queueForPush(threadKey) {
+      await drafts.queueThreadDraft(threadOf(threadKey))
+      await settle()
+    },
+    async unqueue(threadKey) {
+      await drafts.unqueueThreadDraft(threadOf(threadKey))
+      await settle()
+    },
+    async setResolveOnSend(threadKey, on) {
+      await drafts.setResolveOnSend(threadOf(threadKey), on)
+      await settle()
+    },
+    async setReview(threadKey, verdict) {
+      await drafts.setReview(threadOf(threadKey), verdict)
+      await settle()
+    },
+    async discard(threadKey) {
+      await drafts.discard(threadKey)
+      await settle()
+    },
+    pushPrompts: () =>
+      drafts.prompts.value.map(p => ({ prKey: p.prKey, count: p.drafts.length, looksLikeRestack: p.looksLikeRestack })),
+    async sendPrompt(prKey) {
+      await drafts.sendPrompt(promptOf(prKey))
+      await settle()
+    },
+    async dismissPrompt(prKey) {
+      await drafts.dismissPrompt(promptOf(prKey))
+      await settle()
+    },
+    async setAutoSend(on) {
+      await drafts.setAutoSend(on)
+      await settle()
+    },
+    draftsFolder: () => drafts.writtenDrafts.value.map(d => d.threadKey),
+    conversation: threadKey =>
+      threadOf(threadKey).messages.map(m => ({ author: m.actor?.login ?? '', body: m.body ?? '' })),
+    // Runs
+    async defineActions(actions) {
+      await actionRuns.setActions(actions)
+      await settle()
+    },
+    async runAction(actionId, number) {
+      const action = actionRuns.actions.value.find(a => a.id === actionId)
+      if (!action) throw new Error(`No action ${actionId}`)
+      const snapshot = workspace.snapshots.value.get(`o/r#${number}`)
+      if (!snapshot) throw new Error(`No PR ${number}`)
+      await actionRuns.start(action, snapshot.pr)
+      await settle()
+    },
+    runs: () =>
+      actionRuns.runs.value.map(run => ({
+        id: run.id,
+        actionId: run.actionId,
+        status: runStatus(run),
+        error: run.end?.status === 'failed' ? run.end.error : null,
+        unread: isUnread(run),
+        dismissed: run.dismissed,
+      })),
+    async runAgain(runId) {
+      await actionRuns.runAgain(runOf(runId))
+      await settle()
+    },
+    async cancelRun(runId) {
+      await actionRuns.cancel(runOf(runId))
+      await settle()
+    },
+    async dismissRun(runId) {
+      await actionRuns.dismiss(runOf(runId))
+      await settle()
+    },
+    async clearFinished(number) {
+      await actionRuns.clearFinished(`o/r#${number}`)
+      await settle()
+    },
+    async markRunRead(runId) {
+      await actionRuns.markRead(runOf(runId))
+      await settle()
+    },
+    // PR commands
+    prInfo(number) {
+      const { pr } = snapshotOf(number)
+      const reviewRequests = pr.reviewRequests.map(r => (r.kind === 'user' ? r.login : r.slug))
+      return { title: pr.title, status: pr.status, isDraft: pr.isDraft, reviewRequests }
+    },
+    prHeader: () => ({
+      hostName: prCommands.hostName.value,
+      isMine: prCommands.isMine.value,
+      canReview: prCommands.canReview.value,
+      reviewRequested: prCommands.reviewRequested.value,
+      canOpenInEditor: prCommands.canOpenInEditor.value,
+    }),
+    async command(name, number) {
+      await showPr(number)
+      const openedBefore = world.opened.length
+      await prCommandActions[name](prCommands)
+      await settle()
+      // Hashing the path runs outside the event loop, so settling can come too early for it.
+      if (name === 'open file on GitHub') {
+        for (let i = 0; i < 1000 && world.opened.length === openedBefore; i++) await nextMacrotask()
+      }
+    },
+    async setPrState(number, target) {
+      await showPr(number)
+      await prCommands.setPrState(target)
+      await settle()
+    },
+    async setReviewers(number, logins) {
+      await showPr(number)
+      await prCommands.setReviewers(logins)
+      await settle()
+    },
+    async startReview(number, verdict) {
+      await showPr(number)
+      await prCommands.startReview(verdict)
+      await settle()
+    },
+    async openPendingComment(number, commentId) {
+      await showPr(number)
+      const comment = prCommands.pendingReview.value?.comments.find(c => c.id === commentId)
+      if (!comment) throw new Error(`No pending comment ${commentId}`)
+      await prCommands.openPendingComment(comment)
+      await settle()
+    },
+    // Bulk changes
+    async bulkSelect(numbers) {
+      workspace.select({ kind: 'overview' })
+      // Leaving a screen ends selecting, so that has to have run before selecting starts.
+      await settle()
+      prSelection.setSelecting(true)
+      prSelection.selectOnly(numbers.map(number => `o/r#${number}`))
+      await settle()
+    },
+    bulkSelected: () => prSelection.selected.value.map(member => member.pr.number),
+    async bulkChangeState(change) {
+      await prSelection.setState(bulkStates[change])
+      await settle()
+    },
+    async bulkRequestReviewers(logins) {
+      await prSelection.requestReviewers(logins)
+      await settle()
+    },
+    // Stacks and their names
+    async openStack(number) {
+      workspace.select({ kind: 'pr', prKey: `o/r#${number}` })
+      workspace.prTab.value = 'stack'
+      await settle()
+    },
+    stack() {
+      const current = workspace.currentStack.value
+      return current && { title: current.title, prs: current.members.map(m => m.pr.number) }
+    },
+    async nextYoursInStack() {
+      stacks.nextYours()
+      await settle()
+    },
+    overviewStacks: () =>
+      stacks.overviewItems.value.flatMap(item =>
+        item.kind === 'stack'
+          ? [
+              {
+                root: Number(item.key.slice(item.key.indexOf('#') + 1)),
+                title: item.stack.title,
+                prs: item.stack.members.map(m => m.pr.number),
+                open: stacks.isStackOpen(item.stack),
+              },
+            ]
+          : [],
+      ),
+    async toggleOverviewStack(root) {
+      const item = stacks.overviewItems.value.find(i => i.kind === 'stack' && i.key === `o/r#${root}`)
+      if (item?.kind !== 'stack') throw new Error(`No stack rooted at PR ${root}`)
+      stacks.toggleStack(item.stack)
+      await settle()
+    },
+    async setNamingStyle(style) {
+      await stackNames.setNamingStyle(style)
+      await settle()
+    },
+    async regenerateStackNames() {
+      await stackNames.regenerateStackNames()
+      await settle()
+    },
+    // Notifications
+    async changeNotifications(changes) {
+      await notifications.setNotificationSettings(changes)
+      await settle()
+    },
+    async clickNotification(index) {
+      const clicked = world.notifications[index]
+      if (clicked?.id === undefined) throw new Error(`No notification ${index}`)
+      if (!world.notificationClicked) throw new Error('The app is not listening for notification clicks')
+      world.notificationClicked({
+        actionId: 'tap',
+        inputValue: null,
+        notification: {
+          id: clicked.id,
+          title: clicked.title,
+          groupSummary: false,
+          data: {},
+          extra: {},
+          attachments: [],
+        },
+      })
+      await settle()
+    },
+    // Moving between threads
+    async stepThread(direction) {
+      navigation.step(stepOf[direction])
+      await settle()
+    },
+    async nextNeedingYou() {
+      navigation.nextNeedingYou()
+      await settle()
+    },
+    async stepDraft(direction) {
+      navigation.stepDraft(stepOf[direction])
+      await settle()
+    },
+    async stepRun(direction) {
+      navigation.stepRun(stepOf[direction])
+      await settle()
+    },
+    async nextUnreadRun() {
+      navigation.nextUnreadRun()
+      await settle()
+    },
+    openRun: () => actionRuns.selectedRunId.value,
+    // Updates
+    async checkForUpdatesFromMenu() {
+      const handler = world.eventHandlers.get('menu-check-updates')
+      if (!handler) throw new Error('The app is not listening for the menu')
+      handler({ event: 'menu-check-updates', id: 0, payload: null })
+      await settle()
+    },
+    async chooseOnToast(label) {
+      const toast = world.toasts.find(t => t.actions?.some(a => a.label === label))
+      const action = toast?.actions?.find(a => a.label === label)
+      if (!toast || !action) throw new Error(`No toast offers ${label}`)
+      // A toast closes itself once a button on it is clicked.
+      world.toasts.splice(world.toasts.indexOf(toast), 1)
+      action.onClick()
+      await settle()
+    },
+    stopRunsQuestion() {
+      const request = dialogs.stopRunsRequest.value
+      return request && { running: request.running, reason: request.reason }
+    },
+    async answerStopRuns(confirm) {
+      const request = dialogs.stopRunsRequest.value
+      if (!request) throw new Error('No dialog asks about the runs')
+      if (confirm) {
+        dialogs.stopRunsRequest.value = null
+        await request.proceed()
+      } else {
+        request.onCancel?.()
+        dialogs.stopRunsRequest.value = null
+      }
+      await settle()
+    },
+    // Worktrees
+    worktrees: () =>
+      worktreesPage.groups.value.map(group => ({
+        id: group.id,
+        rows: group.rows.map(row => ({
+          path: row.worktree.path,
+          branch: row.worktree.branch,
+          changes: row.worktree.changes,
+          pr: row.pr?.number ?? null,
+          cached: row.cached,
+        })),
+      })),
+    async refreshWorktrees() {
+      await worktreesPage.refresh()
+      await settle()
+    },
+    async openWorktreeRow(path) {
+      const row = worktreesPage.rows.value.find(r => r.worktree.path === path)
+      if (!row) throw new Error(`No worktree ${path} is listed`)
+      worktreesPage.open(row)
+      await settle()
+    },
+    async openWorktreeInEditor(path) {
+      worktreeActions.openFolder(path)
+      await settle()
+    },
+    async revealWorktree(path) {
+      worktreeActions.reveal(path)
+      await settle()
+    },
+  }
+  running = app
+  return app
+}
