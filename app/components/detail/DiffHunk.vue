@@ -32,11 +32,14 @@ const patch = computed(() =>
   }),
 )
 
-const selected = computed(() => lineSpan(props.range))
+const highlight = computed(() => {
+  const span = lineSpan(props.range)
+  return span && { side: 'new' as const, ...span }
+})
 </script>
 
 <template>
-  <CodeDiff label="Code this thread is about" :patch="patch" :selected="selected">
+  <CodeDiff label="Code this thread is about" :patch="patch" :highlight="highlight">
     <!-- Looks like the diff's own separators, which show hidden lines in the Files tab. -->
     <button
       v-if="bodyCount > VISIBLE_LINES"

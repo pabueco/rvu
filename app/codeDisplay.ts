@@ -86,12 +86,12 @@ const highlighter = canUseWASM() ? 'highlights' : 'shiki-js'
  * The renderer's options for these settings. Everything else about a diff is fixed here.
  * The hidden lines' separator offers to show them, so it's only that one where it can.
  */
-export function diffOptions(
+export function diffOptions<LAnnotation = undefined>(
   display: CodeDisplay,
   diffStyle: 'split' | 'unified',
   themeType: ThemeTypes,
   canExpand: boolean,
-): FileDiffOptions<undefined, undefined> {
+): FileDiffOptions<LAnnotation, undefined> {
   return {
     theme: { dark: 'pierre-dark', light: 'pierre-light' },
     themeType,

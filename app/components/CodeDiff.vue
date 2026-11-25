@@ -1,9 +1,20 @@
 <script setup lang="ts">
-import { FileDiff, processFile, type FileDiffContentsLoader } from '@pierre/diffs'
+import type { DiffSide } from '@core/domain/types'
+import {
+  FileDiff,
+  processFile,
+  type DiffLineAnnotation,
+  type FileDiffContentsLoader,
+  type FileDiffOptions,
+  type SelectedLineRange,
+} from '@pierre/diffs'
 import { diffOptions, diffStyleFor } from '~/codeDisplay'
+import { markCss, pierreSide, type LineMark } from '~/diffMarks'
 import { errorText } from '~/errorText'
 
 type LoadContents = () => Promise<{ old: string; new: string }>
+type LineRange = { side: DiffSide; start: number; end: number }
+type Annotation = { key: string }
 
 const props = defineProps<{
   /** Names the code for screen readers. */
@@ -12,8 +23,23 @@ const props = defineProps<{
   patch: string
   /** Loads both versions in full, which showing the hidden lines needs. Without it they stay hidden. */
   loadContents?: LoadContents
-  /** Lines of the new version to mark, such as the ones a thread is about. */
-  selected?: { start: number; end: number } | null
+  /** Lines to tint, such as the ones a thread is about. */
+  highlight?: LineRange | null
+  /** Rows for the `annotation` slot, under a line. Line 0 is above the first hunk. */
+  annotations?: { key: string; side: DiffSide; line: number }[]
+  /** Lines with a bar beside them. */
+  marks?: LineMark[]
+  /** Offers a "+" on line numbers, which can be dragged over a range. */
+  commenting?: boolean
+}>()
+const emit = defineEmits<{
+  comment: [range: LineRange]
+  /** Annotation rows may have moved, so whatever lines up with them measures again. */
+  annotationsRendered: []
+}>()
+defineSlots<{
+  default?: () => unknown
+  annotation?: (props: { annotationKey: string }) => unknown
 }>()
 
 /**
@@ -56,27 +82,80 @@ function loaderOf(loadContents: LoadContents): FileDiffContentsLoader {
   }
 }
 
-const options = computed(() => ({
-  ...diffOptions(
+/**
+ * A range dragged from one side to the other can't be put in order by its numbers,
+ * so it's taken as the line it ended on.
+ */
+function rangeOf({ start, end, side = 'additions', endSide = side }: SelectedLineRange): LineRange {
+  const diffSide: DiffSide = endSide === 'additions' ? 'new' : 'old'
+  if (side !== endSide) return { side: diffSide, start: end, end }
+  return { side: diffSide, start: Math.min(start, end), end: Math.max(start, end) }
+}
+
+/** Each annotation gets an empty element, which Vue fills through a Teleport. */
+function annotationTarget(annotation: DiffLineAnnotation<Annotation>) {
+  const element = document.createElement('div')
+  element.dataset.annotationKey = annotation.metadata.key
+  return element
+}
+
+/** Pierre keeps an annotation's element while it's unchanged, so the targets are read back from the page. */
+const targets = shallowRef(new Map<string, HTMLElement>())
+function readTargets() {
+  const found = host.value?.querySelectorAll<HTMLElement>('[data-annotation-key]') ?? []
+  targets.value = new Map([...found].map(element => [element.dataset.annotationKey!, element]))
+  emit('annotationsRendered')
+}
+
+const options = computed((): FileDiffOptions<Annotation, undefined> => ({
+  ...diffOptions<Annotation>(
     codeDisplay.value,
     diffStyle.value,
     colorMode.value === 'light' ? 'light' : 'dark',
     Boolean(props.loadContents),
   ),
   loadDiffFiles: props.loadContents && loaderOf(props.loadContents),
-  unsafeCSS: APP_SURFACE,
+  unsafeCSS: APP_SURFACE + markCss(props.marks ?? []),
+  enableGutterUtility: props.commenting,
+  onGutterUtilityClick: (range: SelectedLineRange) => emit('comment', rangeOf(range)),
+  renderAnnotation: annotationTarget,
+  onPostRender: readTargets,
 }))
 
 // Kept as one object while the patch is the same, as Pierre fills it in when lines are shown.
 const fileDiff = computed(() => processFile(props.patch, { isGitDiff: true }))
-const selection = computed(() => (props.selected ? { ...props.selected, side: 'additions' as const } : null))
+const selection = computed(() =>
+  props.highlight ? { ...props.highlight, side: pierreSide(props.highlight.side) } : null,
+)
+const lineAnnotations = computed(() =>
+  (props.annotations ?? []).map(({ key, side, line }): DiffLineAnnotation<Annotation> => ({
+    side: pierreSide(side),
+    lineNumber: line,
+    metadata: { key },
+  })),
+)
 
-let instance: FileDiff | null = null
+let instance: FileDiff<Annotation> | null = null
 
 function render() {
   if (!instance || !host.value || !fileDiff.value) return
-  instance.render({ fileDiff: fileDiff.value, containerWrapper: host.value })
+  instance.render({ fileDiff: fileDiff.value, containerWrapper: host.value, lineAnnotations: lineAnnotations.value })
   instance.setSelectedLines(selection.value)
+}
+
+/**
+ * Pierre would grow a range from the lines tinted, instead of starting at the "+". The "+"
+ * is its gutter utility, which carries these attributes.
+ */
+function clearTintOnPlus(event: PointerEvent) {
+  const onPlus = event
+    .composedPath()
+    .some(
+      el =>
+        el instanceof HTMLElement &&
+        (el.hasAttribute('data-utility-button') || el.hasAttribute('data-gutter-utility-slot')),
+    )
+  if (onPlus) instance?.setSelectedLines(null)
 }
 
 const resized = new ResizeObserver(([entry]) => {
@@ -96,6 +175,10 @@ watch(options, next => {
 })
 watch(fileDiff, render)
 watch(selection, next => instance?.setSelectedLines(next))
+watch(lineAnnotations, next => {
+  instance?.setLineAnnotations(next)
+  instance?.rerender()
+})
 
 onBeforeUnmount(() => {
   resized.disconnect()
@@ -107,6 +190,9 @@ onBeforeUnmount(() => {
 <template>
   <figure class="rounded-md border border-default overflow-hidden" :aria-label="label">
     <slot />
-    <div ref="host" class="select-text" />
+    <div ref="host" class="select-text" @pointerdown.capture="clearTintOnPlus" />
+    <Teleport v-for="[key, target] in targets" :key="key" :to="target">
+      <slot name="annotation" :annotation-key="key" />
+    </Teleport>
   </figure>
 </template>
