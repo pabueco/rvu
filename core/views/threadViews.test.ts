@@ -308,6 +308,7 @@ describe('views', () => {
       derive([snap(pr(3), [done, gone], [message(done, 't1'), message(gone, 't1')])], local),
     )
     expect(groups.filter(g => g.threads.length).map(g => g.key)).toEqual(['done', 'resolved'])
+    expect(groups.find(g => g.key === 'done')?.label).toBe('Done for you')
     for (const group of groups.filter(g => g.threads.length)) {
       expect(group).toMatchObject({ collapsedByDefault: true, dimmed: true })
     }

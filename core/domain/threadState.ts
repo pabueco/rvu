@@ -9,7 +9,7 @@ export const STATE_LABELS: Record<ThreadState, string> = {
   needs_you: 'Needs you',
   waiting: 'Waiting',
   addressed: 'Addressed?',
-  done: 'Done',
+  done: 'Done for you',
   resolved: 'Resolved',
   quiet: 'Quiet',
 }

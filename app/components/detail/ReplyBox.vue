@@ -2,7 +2,7 @@
 import type { ThreadView } from '@core/domain/threadView'
 import { hasUploadPlaceholder, UPLOAD_PENDING_MESSAGE } from '@core/compose/attachments'
 import { editorContextOf, quoteBlock } from '@core/compose/editing'
-import { canReplyIn, canResolve, canToggleResolved, type ReviewVerdict } from '@core/domain/types'
+import { canReplyIn, canResolve, type ReviewVerdict } from '@core/domain/types'
 import { canBeEmpty } from '@core/drafts/drafts'
 import { services } from '~/composables/useWorkspace'
 import { errorText } from '~/errorText'
@@ -17,7 +17,7 @@ const props = defineProps<{
    */
   inDiff?: boolean
 }>()
-const { setResolved, markDone, clearOverride, setReplyPlacement, snapshots } = useWorkspace()
+const { setReplyPlacement, snapshots } = useWorkspace()
 const {
   drafts,
   updateText,
@@ -37,7 +37,7 @@ const draft = computed(() => drafts.value.get(key.value) ?? null)
 
 // The box is rebuilt per thread, so this picks up the saved draft.
 const body = ref(draft.value?.body ?? '')
-const busy = ref<'send' | 'queue' | 'review' | 'resolve' | 'done' | null>(null)
+const busy = ref<'send' | 'queue' | 'review' | null>(null)
 const actionError = ref<string | null>(null)
 const editor = ref<{ focus(): void; appendBlock(text: string): void } | null>(null)
 
@@ -78,7 +78,6 @@ watch(
   { immediate: true },
 )
 
-const canToggle = computed(() => canToggleResolved(props.view.thread))
 const resolvable = computed(() => canResolve(props.view.thread))
 const error = computed(() => actionError.value ?? draft.value?.error ?? null)
 
@@ -225,9 +224,6 @@ const replyActions = computed<[ReplyAction, ReplyAction | null]>(() => {
 const primary = computed(() => replyActions.value[0])
 const secondary = computed(() => replyActions.value[1])
 
-const toggleResolved = () => run('resolve', () => setResolved(props.view, !props.view.thread.isResolved))
-const toggleDone = () => run('done', () => (props.view.overridden ? clearOverride(props.view) : markDone(props.view)))
-
 const { focusRequest, quoteRequest } = useThreadNavigation()
 // The reply shortcut is for the thread open in Conversation, not the many boxes in a diff.
 watch(focusRequest, () => {
@@ -337,24 +333,7 @@ watch(quoteRequest, request => {
       </template>
       <span class="flex-1" />
       <UButton v-if="draft && canReply" label="Discard" variant="ghost" color="neutral" @click="discard(key)" />
-      <AppTooltip v-if="canToggle" shortcut="resolve">
-        <UButton
-          :label="view.thread.isResolved ? 'Unresolve' : 'Resolve'"
-          variant="outline"
-          color="neutral"
-          :loading="busy === 'resolve'"
-          @click="toggleResolved"
-        />
-      </AppTooltip>
-      <AppTooltip v-if="!view.thread.isResolved" shortcut="markDone">
-        <UButton
-          :label="view.overridden ? 'Undo done' : 'Mark done'"
-          variant="ghost"
-          color="neutral"
-          :loading="busy === 'done'"
-          @click="toggleDone"
-        />
-      </AppTooltip>
+      <DetailThreadActions :view="view" @error="actionError = $event" />
     </div>
   </footer>
 </template>
