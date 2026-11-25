@@ -107,6 +107,6 @@ onBeforeUnmount(() => {
 <template>
   <figure class="rounded-md border border-default overflow-hidden" :aria-label="label">
     <slot />
-    <div ref="host" />
+    <div ref="host" class="select-text" />
   </figure>
 </template>
