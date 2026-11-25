@@ -141,6 +141,9 @@ const readOnlySlot = new Compartment()
 onMounted(() => {
   view = new EditorView({
     parent: host.value!,
+    // Slotted into a diff's shadow DOM, CodeMirror would put its styles in that shadow root,
+    // where they don't reach this editor, which lives in the page.
+    root: document,
     state: EditorState.create({
       doc: props.modelValue,
       extensions: [
