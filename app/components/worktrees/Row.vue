@@ -49,50 +49,52 @@ watch(
       ]"
       @click="$emit('open')"
     >
-      <span class="min-w-0">
-        <span class="flex items-center gap-1.5 font-mono text-highlighted">
-          <UIcon name="i-lucide-folder" class="size-4 shrink-0 text-muted" aria-hidden="true" />
+      <span class="flex min-w-0 items-center gap-1.5 font-mono text-highlighted">
+        <UIcon name="i-lucide-folder" class="size-4 shrink-0 text-muted" aria-hidden="true" />
+        <AppTooltip :text="worktree.path">
           <span class="truncate">{{ folderName(worktree.path) }}</span>
-          <UBadge
-            v-if="worktree.isMain"
-            label="main checkout"
-            variant="soft"
-            color="neutral"
-            class="shrink-0 font-sans"
-          />
-        </span>
-        <!-- Cut at the start, as the end is what tells worktrees apart. -->
-        <span class="block truncate text-left font-mono text-xs text-dimmed [direction:rtl]" :title="worktree.path"
-          ><bdi>{{ worktree.path }}</bdi></span
-        >
+        </AppTooltip>
+        <UBadge
+          v-if="worktree.isMain"
+          label="main checkout"
+          variant="soft"
+          color="neutral"
+          class="shrink-0 font-sans"
+        />
       </span>
+
+      <!-- The badge below says the state in words. -->
+      <UIcon
+        :name="state ? PR_STATE_BADGES[state].icon : 'i-lucide-git-branch'"
+        class="size-4 shrink-0"
+        :class="state ? PR_STATE_BADGES[state].text : 'text-muted'"
+        aria-hidden="true"
+      />
 
       <span class="min-w-0">
         <AppTooltip :text="opens">
           <button
             type="button"
-            class="block w-full truncate text-left"
-            :class="
-              title
-                ? ['font-medium text-highlighted', { 'first-letter:uppercase': title.type }]
-                : 'font-mono text-highlighted'
-            "
+            class="block w-full truncate text-left font-medium text-highlighted"
+            :class="{ 'first-letter:uppercase': title?.type }"
             @click.stop="$emit('open')"
           >
             {{ title?.description ?? branch }}
           </button>
         </AppTooltip>
-        <span class="block truncate text-xs text-muted">
-          <template v-if="pr">#{{ pr.number }} · {{ branch }}</template>
-          <template v-else>No PR</template>
+        <span class="flex min-w-0 items-center gap-1.5 text-xs text-muted">
+          <template v-if="state">
+            <UBadge
+              :label="PR_STATE_LABELS[state]"
+              :color="PR_STATE_BADGES[state].color"
+              variant="soft"
+              class="shrink-0"
+            />
+            <span class="truncate">{{ branch }}</span>
+          </template>
+          <UBadge v-else label="No PR" color="neutral" variant="soft" />
         </span>
       </span>
-
-      <span v-if="state" class="flex min-w-0 items-center gap-1.5" :class="PR_STATE_BADGES[state].text">
-        <UIcon :name="PR_STATE_BADGES[state].icon" class="size-4 shrink-0" aria-hidden="true" />
-        <span class="truncate">{{ PR_STATE_LABELS[state] }}</span>
-      </span>
-      <span v-else class="text-muted">No PR</span>
 
       <span class="flex min-w-0 items-center gap-1.5">
         <template v-if="worktree.changes">

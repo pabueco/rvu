@@ -50,8 +50,8 @@ onMounted(() => void refresh())
       <!-- Stays in view while scrolling. Sticking stops short of the page's padding, so it's offset by that padding. -->
       <div :class="[WORKTREE_COLUMNS, 'sticky -top-4 z-10 h-8 border-b border-default bg-default text-xs text-muted']">
         <span>Folder</span>
+        <span />
         <span>PR or branch</span>
-        <span>PR</span>
         <span>Local</span>
         <span class="text-right">Last commit</span>
         <span />
