@@ -84,7 +84,7 @@ Add a repo with **File > Add Repo…** (`Cmd/Ctrl+N`). Only PRs you're involved 
 | `o w` | Open the folder the PR is checked out in, in the editor |
 | `c b` | Copy branch name |
 | `c c` | Copy checkout command |
-| `c p` | Copy link to PR |
+| `c l` | Copy link to PR |
 | `c g` | Copy link to GitHub |
 | `c t` | Copy title |
 | `Cmd/Ctrl+K` | Open the command bar |
@@ -124,7 +124,7 @@ pnpm format:check # Prettier and rustfmt. `pnpm format` fixes it.
 pnpm lint         # ESLint with type information, including the layer boundaries. `pnpm lint:fix` fixes what it can.
 pnpm lint:rust    # clippy, failing on warnings
 pnpm typecheck    # the app, core, adapters and all tests
-pnpm test         # domain, sync and adapter logic. No UI, no network.
+pnpm test         # domain, sync, adapter and app logic. No rendered UI, no network.
 pnpm test:rust
 ```
 
@@ -132,11 +132,12 @@ The end-to-end tests talk to real GitHub and only write to a private test repo:
 
 ```sh
 pnpm sandbox:seed                  # creates and seeds pabueco/codecomms-sandbox
+node scripts/sandbox-push.mjs seed/plain   # once after seeding: the Files test expects a pushed change
 pnpm test:e2e
 CODECOMMS_E2E_REPO=owner/name pnpm test:e2e    # adds read-only checks on a real repo
 ```
 
-To change which repo that is, edit `tests/e2e/guard.ts` and the two sandbox scripts.
+To change which repo that is, edit `tests/e2e/guard.ts`, the two sandbox scripts, and the repo and login written out in `tests/e2e/audit.e2e.ts` and `tests/e2e/sandbox.e2e.ts`.
 
 ## Data
 

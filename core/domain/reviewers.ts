@@ -79,6 +79,7 @@ export function openReviewRequests({
     const prior = reviewedAt.get(key)
     if (!prior || event.at > prior) reviewedAt.set(key, event.at)
   }
+
   return pr.reviewRequests.filter(request => {
     if (request.kind !== 'user') return true
     const key = lower(request.login)

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { isRunning } from '@core/actions/run'
 
-// The runs of the PR on screen, with the selected one's terminal below them.
 const { currentPrRuns, selectedRunId, setPanelCollapsed, clearFinished, starting } = useActionRuns()
 const { currentPr } = useWorkspace()
 

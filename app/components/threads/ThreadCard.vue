@@ -12,7 +12,7 @@ const props = defineProps<{
   draft?: DraftStatus
   /** For a card outside the state sections, which can't otherwise say its state. */
   showState?: boolean
-  /** Finished with, but still open on the host. */
+  /** Done here, but not resolved on the host yet. */
   resolvable?: boolean
   /** For a card under its PR's header, which already says how big the PR is. */
   hideReviewSize?: boolean

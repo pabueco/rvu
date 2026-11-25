@@ -8,13 +8,13 @@ const { sidebar, repos, selection, select, folderCounts, setSidebarHidden, overv
 const { worktrees } = useWorktrees()
 const { writtenDrafts } = useDrafts()
 const { runs, unread } = useActionRuns()
+const { openSettings, helpOpen, addRepoOpen } = useAppDialogs()
+
 const counts = computed(() => ({
   ...folderCounts.value,
   drafts: writtenDrafts.value.length,
   actions: runs.value.filter(isRunning).length,
 }))
-
-const { openSettings, helpOpen, addRepoOpen } = useAppDialogs()
 
 const isCurrent = (id: string) => selection.value.kind === 'folder' && selection.value.id === id
 

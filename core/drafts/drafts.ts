@@ -1,5 +1,6 @@
 import { hasUploadPlaceholder, UPLOAD_PENDING_MESSAGE } from '../compose/attachments'
 import { replyTarget, type ReplyHow, type ReplyTarget } from '../compose/reply'
+import { sameLogin } from '../domain/threadState'
 import {
   canToggleResolved,
   needsDetail,
@@ -188,7 +189,7 @@ export function reconcileInterrupted(draft: Draft, snapshot: PullSnapshot, viewe
   const found = snapshot.events.find(
     e =>
       (draft.review ? e.kind === 'review' : e.threadKey === where && e.kind === 'comment') &&
-      e.actor?.login.toLowerCase() === viewer.login.toLowerCase() &&
+      sameLogin(e.actor?.login, viewer.login) &&
       (!draft.sendingAt || e.at >= draft.sendingAt.slice(0, 19)) &&
       (e.body ?? '').trim() === body,
   )

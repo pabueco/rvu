@@ -10,7 +10,6 @@ export interface StackRef {
 
 export interface PrGroup<T> {
   kind: 'pr'
-  /** The PR's key. */
   key: string
   items: T[]
 }

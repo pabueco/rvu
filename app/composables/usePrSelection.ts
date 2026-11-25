@@ -1,5 +1,6 @@
 import { bulkReviewRequests, bulkStateChanges, keysBetween, type BulkPrState } from '@core/domain/bulkEdit'
 import type { PullRequest } from '@core/domain/types'
+import { errorText } from '~/errorText'
 import { useStacks } from './useStacks'
 import { services, useWorkspace } from './useWorkspace'
 
@@ -46,7 +47,6 @@ function selectOnly(prKeys: string[]) {
   anchor = null
 }
 
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 const prs = (count: number) => `${count} PR${count === 1 ? '' : 's'}`
 
 /**
@@ -64,6 +64,7 @@ async function run<T extends { pr: PullRequest }>(
     toast.add({ title: 'Nothing to change', description: note })
     return
   }
+
   busy.value = true
   const failures: string[] = []
   try {
@@ -71,9 +72,10 @@ async function run<T extends { pr: PullRequest }>(
       try {
         await step(plan)
       } catch (e) {
-        failures.push(`#${plan.pr.number}: ${message(e)}`)
+        failures.push(`#${plan.pr.number}: ${errorText(e)}`)
       }
     }
+
     const byRepo = new Map<string, string[]>()
     for (const { pr } of plans) byRepo.set(pr.repo, [...(byRepo.get(pr.repo) ?? []), pr.key])
     const { engine } = services()
@@ -81,6 +83,7 @@ async function run<T extends { pr: PullRequest }>(
   } finally {
     busy.value = false
   }
+
   if (failures.length)
     toast.add({
       title: `${failures.length} of ${prs(plans.length)} couldn’t be changed`,

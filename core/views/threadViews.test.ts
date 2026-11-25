@@ -7,7 +7,6 @@ import {
   type LocalState,
   type ThreadView,
 } from '../domain/threadView'
-import { previewOf, shortAgo } from '../domain/preview'
 import type { ConvEvent, PullRequest, PullSnapshot, ThreadRecord, Viewer } from '../domain/types'
 import { buildSidebarRepo } from './sidebar'
 import { inboxView, needsYouByPr, needsYouSinceByPr, prView, runView, waitingView } from './threadViews'
@@ -362,52 +361,8 @@ describe('views', () => {
     runView(inboxView, all)
     needsYouByPr(all)
     const elapsed = performance.now() - started
-    console.log({ threads: all.length, derivedInMs: Math.round(elapsed) })
     expect(all).toHaveLength(1500)
     expect(elapsed).toBeLessThan(100)
-  })
-})
-
-describe('previewOf', () => {
-  it.each([
-    ['**bold** and `code`', 'bold and code'],
-    ['# Heading\nbody', 'Heading body'],
-    ['- one\n- two', 'one two'],
-    ['> quoted', 'quoted'],
-    ['see [the docs](https://x.y)', 'see the docs'],
-    ['![shot](https://x.y/a.png) done', '[image] done'],
-    ['```ts\nconst a = 1\n```\nlook', '[code] look'],
-    ['<!-- hidden --> text', 'text'],
-    ['<details>x</details>', 'x'],
-  ])('%s', (input, expected) => {
-    expect(previewOf(input)).toBe(expected)
-  })
-
-  it('truncates', () => {
-    expect(previewOf('a'.repeat(200), 10)).toHaveLength(10)
-  })
-
-  it('handles missing bodies', () => {
-    expect(previewOf(undefined)).toBe('')
-  })
-})
-
-describe('shortAgo', () => {
-  const now = new Date('2026-01-10T00:00:00Z').getTime()
-  it.each([
-    ['2026-01-10T00:00:00Z', 'now'],
-    ['2026-01-09T23:30:00Z', '30m'],
-    ['2026-01-09T21:00:00Z', '3h'],
-    ['2026-01-08T00:00:00Z', '2d'],
-    ['2025-12-20T00:00:00Z', '3w'],
-    ['2025-10-01T00:00:00Z', '3mo'],
-    ['2024-01-01T00:00:00Z', '2y'],
-  ])('%s → %s', (iso, expected) => {
-    expect(shortAgo(iso, now)).toBe(expected)
-  })
-
-  it('never goes negative when clocks disagree', () => {
-    expect(shortAgo('2026-01-11T00:00:00Z', now)).toBe('now')
   })
 })
 

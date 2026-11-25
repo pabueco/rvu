@@ -5,6 +5,7 @@ import { quoteBlock } from '@core/compose/editing'
 import { canReplyIn, canResolve, canToggleResolved, type ReviewVerdict } from '@core/domain/types'
 import { canBeEmpty } from '@core/drafts/drafts'
 import { services } from '~/composables/useWorkspace'
+import { errorText } from '~/errorText'
 
 const props = defineProps<{
   view: ThreadView
@@ -41,10 +42,13 @@ const hasText = computed(() => body.value.trim().length > 0)
 const sending = computed(() => draft.value?.status === 'sending')
 const isQueued = computed(() => draft.value?.status === 'queued')
 const uploading = computed(() => hasUploadPlaceholder(body.value))
+
 const review = computed(() => draft.value?.review ?? null)
 const pendingReview = computed(() => snapshots.value.get(props.view.pr.key)?.pendingReview ?? null)
 /** Comments already in the viewer's pending review, which go out with the review written here. */
 const pendingComments = computed(() => (review.value ? (pendingReview.value?.comments ?? []) : []))
+/** While a review is pending, GitHub puts every reply on code into it, so there's no other way to send. */
+const joinsReview = computed(() => props.view.thread.kind === 'code' && pendingReview.value !== null)
 const canSend = computed(
   () =>
     (hasText.value || canBeEmpty({ review: review.value }, pendingComments.value.length)) &&
@@ -67,9 +71,11 @@ watch(
   },
   { immediate: true },
 )
+
 const canToggle = computed(() => canToggleResolved(props.view.thread))
 const resolvable = computed(() => canResolve(props.view.thread))
 const error = computed(() => actionError.value ?? draft.value?.error ?? null)
+
 // A review chosen before the PR closed stays visible, so it's clear what sending does.
 const reviewable = computed(
   () => props.view.thread.kind === 'main' && (commands.canReview.value || review.value !== null),
@@ -137,7 +143,7 @@ async function run(what: NonNullable<typeof busy.value>, action: () => Promise<v
   try {
     await action()
   } catch (e) {
-    actionError.value = e instanceof Error ? e.message : String(e)
+    actionError.value = errorText(e)
   } finally {
     busy.value = null
   }
@@ -168,9 +174,6 @@ interface ReplyAction {
   tooltip: string
   run: () => Promise<void> | undefined
 }
-
-/** While a review is pending, GitHub puts every reply on code into it, so there's no other way to send. */
-const joinsReview = computed(() => props.view.thread.kind === 'code' && pendingReview.value !== null)
 
 /**
  * Up to two ways to send, the first on Cmd+Enter and the second on Cmd+Shift+Enter.

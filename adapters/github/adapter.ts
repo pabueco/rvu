@@ -255,6 +255,7 @@ export class GitHubAdapter implements HostAdapter {
         nodes: ({ number?: number } | null)[]
       }
     }
+
     const numbers = new Set<number>()
     const base = `repo:${repo} is:pr is:open`
     // `involves` covers author, assignee, mentions and commenter. A review without
@@ -269,6 +270,7 @@ export class GitHubAdapter implements HostAdapter {
         after = search.pageInfo.hasNextPage ? search.pageInfo.endCursor : null
       } while (after)
     }
+
     return numbers
   }
 
@@ -564,6 +566,7 @@ export class GitHubAdapter implements HostAdapter {
     const [owner, name] = repo.split('/')
     const users: MentionableUser[] = []
     let after: string | null = null
+
     do {
       type Page = {
         repository: {
@@ -581,6 +584,7 @@ export class GitHubAdapter implements HostAdapter {
       }
       after = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null
     } while (after)
+
     return users
   }
 

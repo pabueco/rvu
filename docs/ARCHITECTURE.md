@@ -27,7 +27,7 @@ Dependencies only point downward. ESLint stops `core/` importing anything outsid
 
 ## Rust or TypeScript
 
-Nearly everything is TypeScript. Rust is a thin capability layer: it resolves `gh` and `gt`, holds the token, proxies HTTP, serves SQLite, runs PR actions in PTYs, and hosts the notification, opener and clipboard plugins.
+Nearly everything is TypeScript. Rust is a thin capability layer: it resolves `gh`, `gt` and `apfel`, holds the token, proxies HTTP, serves SQLite, runs the fixed git commands, runs PR actions in PTYs, opens the editor, and owns the OS integration: the menu bar item and its panel, the mouse's back and forward buttons, the updater, launch at login, and the notification, opener and clipboard plugins. A new command goes in both `handlers()` lists in `lib.rs`, the debug one and the release one.
 
 - Views and state rules change most, and they run under Vitest in Node with no compile step.
 - State derivation has to feed the UI anyway, so a Rust sync engine would mean two models or a heavy bridge.
@@ -196,7 +196,7 @@ An action is a command in the `actions` setting. A run is one execution of it on
 
 ## Testing
 
-- `pnpm test`: pure domain, sync and adapter tests. No UI, no network.
+- `pnpm test`: domain, sync, adapter and app logic tests. No rendered UI, no network.
 - `pnpm test:e2e`: real GitHub. Writes go only to `pabueco/codecomms-sandbox` (`pnpm sandbox:seed`), guarded by `tests/e2e/guard.ts`. `CODECOMMS_E2E_REPO=owner/name` adds read-only checks on a real repo.
 - `scripts/drive.sh`: runs JS in a debug build, in the main window or the menu bar's panel, because Tauri has no WebDriver on macOS. The driver is behind `cfg(debug_assertions)` and isn't in release builds.
 
@@ -224,7 +224,7 @@ Prompts are derived. `pendingAfterPush` compares each queued draft's saved head 
 - **The Overview is a selection**, `{ kind: 'overview' }`, beside folders and PRs, so back, forward and a restart treat it like any other place. The repo it shows is a remembered setting (`overviewRepo`), as a folder's role filter is, not part of the place. Its items (`core/views/overview.ts`) are a repo's stack views the viewer is part of, plus their PRs outside a stack, built the same way, so a PR on its own reads like one in a stack.
 - **Changing PRs together** (`core/domain/bulkEdit.ts`, `usePrSelection`): pure planners decide what each selected PR needs, and the composable runs them one PR at a time, then reads them all again in batches with `refreshMany`. A state change leaves out others' PRs, because the header only lets the author change state, and doing more in bulk than one at a time would surprise. Asking someone leaves out each PR's author, whom GitHub refuses, and anyone already asked. Each action is a control in the bar and a function in the composable; there's no registry until there are more of them.
 - **Review requests** go through REST, which takes logins, as the mentionable users cached for the editor are. GraphQL's `requestReviews` wants node ids. Taking a request back is a REST `DELETE`, and Rust allows that method only on `/repos/{owner}/{name}/pulls/{n}/requested_reviewers`, so script in the webview still can't delete anything else. Picks in the reviewer menu apply when it closes, so ticking several people makes one request and the list doesn't jump while a refresh lands.
-- **Reload** (`Cmd+R`, File > Reload) fetches now, past every interval, plus the open PR outright, since reactions and edits move nothing a poll would notice. It leaves the page alone, so an open editor keeps its state.
+- **Reload Everything** (`Cmd+Shift+R`, File > Reload Everything) fetches now, past every interval, plus the open PR outright, since reactions and edits move nothing a poll would notice. It leaves the page alone, so an open editor keeps its state.
 - **Marking a thread unread** stores `MARKED_UNREAD` in `read_marker` rather than removing the row. Without a row, threads older than adding the repo count as read, and threads with only the viewer's messages are never unread, so marking them would do nothing. It stays until the thread is opened or marked read, including when the thread is open at the time.
 - **Markdown** is rendered by GitHub, so mentions, suggestions, permalinks and alerts match it, and only styled here. `github-markdown-css` stays, with its color variables pointed at the app's theme, because its own palette is tinted blue. Syntax highlighting and alerts keep GitHub's colors.
 - **Non-resolvable threads:** a reply to a review summary posts to the main conversation, and a local `sent_link` moves it to Waiting. `e` on a thread that can't be resolved offers "mark done".
@@ -232,7 +232,7 @@ Prompts are derived. `pendingAfterPush` compares each queued draft's saved head 
 - **Drafts** autosave as you type, which covers "Save draft".
 - **Restacks:** any head change prompts. If additions, deletions and changed-file counts are all unchanged, the prompt says "looks like a restack" and auto-send holds.
 - **Team review requests** place a PR in Reviewing but don't create an inbox item. Direct requests put the main thread there. Mentions match `@login` only.
-- **Spec's open questions:** polling only, no checkout watching. Resolve is offered when `viewerCanResolve` is true. No virtualization unless measured to be needed.
+- **Pushes, resolving and large PRs:** polling only, no checkout watching. Resolve is offered when `viewerCanResolve` is true. No virtualization unless measured to be needed.
 - **Window close** hides the window and the app keeps running, runs included. Clicking the dock icon brings it back, and `Cmd+Q` quits.
 - **Quitting** goes through `request_quit`, which quits at once with no runs going, and otherwise shows the window and asks. Its Quit calls `app_quit`, which stops every run first. `QuitDialog` lives in `app.vue` rather than the shell, so it also answers on the setup and error screens. The standard app-menu Quit terminates the app directly, and tao gives no way to stop that, so the app menu has its own Quit instead. The menu bar's Quit goes the same way.
 - **Updates** come from `latest.json` on the newest GitHub release, through Tauri's updater, which checks the signature against the public key in `tauri.conf.json`. `useUpdates` runs from `app.vue`, so a broken release can still be replaced from the setup and error screens. It looks at startup and every 6 hours, except in dev, and offers a new version in a toast to install now or later. Later holds until the next launch, or until **Check for Updates…** in the app menu asks. With runs going, Install asks first in `QuitDialog`, as quitting does. Installing replaces the app's bundle in place, then `app_restart` stops every run and starts the new version, without `--background`, which launch at login passed and the restart would otherwise pass on. Only macOS release builds have the updater: a dev build has no bundle, and installing would replace `target/debug` instead. Its permissions are in `capabilities/macos.json`, and the signature also covers the version (`requireSignedVersion`), so an older build can't be offered as a newer one.

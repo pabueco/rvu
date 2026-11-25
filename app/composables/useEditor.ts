@@ -9,6 +9,7 @@ import {
   type EditorSetting,
   type EditorTarget,
 } from '@core/domain/editor'
+import { errorText } from '~/errorText'
 import { EDITOR_NOT_FOUND, editorOpen, openExternal } from '~/platform/tauri'
 import { services, whenReady } from './useWorkspace'
 
@@ -24,8 +25,6 @@ async function setEditor(next: EditorSetting) {
   setting.value = next
   await services().store.setSetting(EDITOR_SETTING, next)
 }
-
-const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 /** The editor files and worktrees open in, chosen in Settings › Code. */
 export function useEditor() {

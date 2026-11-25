@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// Settings that belong together, in one bordered card.
 defineProps<{ label?: string }>()
 </script>
 

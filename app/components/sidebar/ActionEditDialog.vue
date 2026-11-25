@@ -2,6 +2,7 @@
 import { validateAction, type Action, type ActionMode } from '@core/actions/action'
 import { PR_VARIABLES } from '@core/actions/env'
 import type { PullRequest } from '@core/domain/types'
+import { errorText } from '~/errorText'
 
 // Makes or changes an action. Saving writes the list at once, like the PR links do.
 const { actionEdit } = useAppDialogs()
@@ -86,7 +87,7 @@ async function save() {
     )
     actionEdit.value = null
   } catch (e) {
-    toast.add({ title: e instanceof Error ? e.message : String(e), color: 'error' })
+    toast.add({ title: errorText(e), color: 'error' })
   } finally {
     saving.value = false
   }

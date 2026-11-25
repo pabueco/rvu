@@ -3,8 +3,14 @@ import { Unicode11Addon } from '@xterm/addon-unicode11'
 import { WebLinksAddon } from '@xterm/addon-web-links'
 import { Terminal, type ITheme } from '@xterm/xterm'
 import '@xterm/xterm/css/xterm.css'
+import { errorText } from '~/errorText'
 import { openExternal } from '~/platform/tauri'
 import { runAttach, runInput, runResize } from '~/platform/runs'
+
+export interface TerminalEntry {
+  term: Terminal
+  fit: FitAddon
+}
 
 /**
  * One terminal per run, made the first time it's shown and kept until the run is
@@ -12,11 +18,6 @@ import { runAttach, runInput, runResize } from '~/platform/runs'
  * Replaying output into one shared terminal would send a program's terminal
  * queries' answers again, and garble full-screen programs at another size.
  */
-export interface TerminalEntry {
-  term: Terminal
-  fit: FitAddon
-}
-
 const entries = new Map<string, TerminalEntry>()
 
 /** What a new run starts at: the size the last shown terminal measured. */
@@ -93,7 +94,7 @@ export function terminalFor(runId: string, interactive: boolean, isRunning: () =
   const entry = { term, fit }
   entries.set(runId, entry)
   void runAttach(runId, bytes => term.write(bytes)).catch((e: unknown) => {
-    term.write(`\r\n[Couldn’t show this run’s output: ${e instanceof Error ? e.message : String(e)}]\r\n`)
+    term.write(`\r\n[Couldn’t show this run’s output: ${errorText(e)}]\r\n`)
   })
   return entry
 }

@@ -1,6 +1,7 @@
 // Links that tools post as PR comments, such as a Linear issue or a deployed preview,
 // lifted out of the conversation. Comment bodies are other people's text, so nothing
 // here uses a pattern someone else wrote, and only web links come out.
+import { sameLogin } from './threadState'
 import type { ConvEvent, PullSnapshot } from './types'
 
 export interface FoundLink {
@@ -157,7 +158,7 @@ function readsComment(source: LinkSource, event: ConvEvent, repo: string): boole
     event.remote?.kind === 'issue_comment' &&
     !event.minimized &&
     event.actor?.kind === 'bot' &&
-    event.actor.login.toLowerCase() === source.author.toLowerCase() &&
+    sameLogin(event.actor.login, source.author) &&
     (source.repo === null || source.repo === repo) &&
     (event.body ?? '').includes(source.marker)
   )

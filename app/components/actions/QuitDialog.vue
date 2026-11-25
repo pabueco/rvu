@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import type { StopRunsRequest } from '~/composables/useAppDialogs'
+import { errorText } from '~/errorText'
 import { appQuit, onQuitRequested } from '~/platform/runs'
 
 // Quitting stops every run, and so does restarting into an update, so with any going
 // both ask here first.
 const { stopRunsRequest: request } = useAppDialogs()
+const toast = useToast()
 const proceeding = ref(false)
 /** Still shown while the dialog animates closed, after the request is gone. */
 const shown = shallowRef<StopRunsRequest | null>(null)
@@ -37,8 +39,6 @@ onMounted(async () => {
 })
 onUnmounted(() => stopListening?.())
 
-const toast = useToast()
-
 async function proceed() {
   const confirmed = request.value
   if (!confirmed) return
@@ -55,7 +55,7 @@ async function proceed() {
   } catch (e) {
     proceeding.value = false
     request.value = null
-    toast.add({ title: e instanceof Error ? e.message : String(e), color: 'error' })
+    toast.add({ title: errorText(e), color: 'error' })
   }
 }
 </script>

@@ -8,6 +8,8 @@ use std::sync::Mutex;
 use std::time::Duration;
 use tauri::{AppHandle, Manager};
 
+use crate::MAIN_WINDOW;
+
 pub struct DriveDir(pub Mutex<Option<PathBuf>>);
 
 #[tauri::command]
@@ -24,18 +26,17 @@ pub fn drive_result(dir: tauri::State<'_, DriveDir>, text: String) -> Result<(),
 /// Closes the window the way the title bar's button does.
 #[tauri::command]
 pub fn drive_close(app: AppHandle) -> Result<(), String> {
-    let window = app.get_webview_window("main").ok_or("no window")?;
+    let window = app.get_webview_window(MAIN_WINDOW).ok_or("no window")?;
     window.close().map_err(|e| e.to_string())
 }
 
 /// Brings a hidden window back, as clicking the dock icon does.
 #[tauri::command]
 pub fn drive_reopen(app: AppHandle) -> Result<(), String> {
-    let window = app.get_webview_window("main").ok_or("no window")?;
+    let window = app.get_webview_window(MAIN_WINDOW).ok_or("no window")?;
     window.show().map_err(|e| e.to_string())
 }
 
-/// The labels in the app menu's File submenu.
 #[tauri::command]
 pub fn drive_file_menu(app: AppHandle) -> Result<Vec<String>, String> {
     let menu = app.menu().ok_or("no menu")?;
@@ -77,7 +78,6 @@ pub fn drive_panel_hide(app: AppHandle) -> Result<(), String> {
     window.hide().map_err(|e| e.to_string())
 }
 
-/// Whether the menu bar item is there.
 #[tauri::command]
 pub fn drive_tray_exists(app: AppHandle) -> bool {
     app.tray_by_id("menu-bar").is_some()
@@ -93,7 +93,7 @@ pub fn start(app: &AppHandle) {
     let app = app.clone();
     std::thread::spawn(move || loop {
         std::thread::sleep(Duration::from_millis(100));
-        let Some((js, label)) = [("in.js", "main"), ("in.panel.js", "menu-bar-panel")]
+        let Some((js, label)) = [("in.js", MAIN_WINDOW), ("in.panel.js", "menu-bar-panel")]
             .into_iter()
             .find_map(|(file, label)| {
                 let path = dir.join(file);
@@ -104,6 +104,7 @@ pub fn start(app: &AppHandle) {
         else {
             continue;
         };
+
         let Some(window) = app.get_webview_window(label) else {
             continue;
         };

@@ -23,13 +23,12 @@ export interface ReplyOptions {
 }
 
 /**
- * Where a reply actually goes. A code thread takes replies, on their own or as
- * part of the viewer's pending review. While a review is pending, GitHub adds
- * every code-thread reply to it, so the target says so. The main thread is a
- * plain comment. A review summary has no reply on GitHub, so it becomes a
- * main-thread comment, with a local link so the thread still moves to Waiting.
- * A review is written in the main thread, where the whole discussion is. One
- * the viewer started on the host is submitted with it, along with its comments.
+ * Where a reply actually goes. While a review is pending, GitHub adds every
+ * code-thread reply to it, so the target says so. A review summary has no reply
+ * on GitHub, so it becomes a main-thread comment, linked locally so the thread
+ * still moves to Waiting. A review is written in the main thread, where the
+ * whole discussion is, and submits one the viewer started on the host along
+ * with its comments.
  */
 export function replyTarget(
   thread: ThreadRecord,

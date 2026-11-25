@@ -150,6 +150,7 @@ impl Runs {
                 pixel_height: 0,
             })
             .map_err(|e| e.to_string())?;
+
         let mut cmd = CommandBuilder::new(shell);
         cmd.arg("-c");
         cmd.arg(&spec.command);
@@ -158,6 +159,7 @@ impl Runs {
         for (key, value) in base_env.iter().chain(spec.env.iter()) {
             cmd.env(key, value);
         }
+
         let child = pair.slave.spawn_command(cmd).map_err(|e| e.to_string())?;
         // The reader only sees the end once no one holds the other side.
         drop(pair.slave);
@@ -248,13 +250,16 @@ impl Runs {
         if !run.is_running() {
             return;
         }
+
         // The PTY's child is a session leader, so its pid is also its group's.
         // SAFETY: signals the process group of a child this started.
         unsafe { libc::killpg(pid as libc::pid_t, libc::SIGTERM) };
+
         let started = Instant::now();
         while run.is_running() && started.elapsed() < CANCEL_GRACE {
             thread::sleep(Duration::from_millis(50));
         }
+
         if run.is_running() {
             // SAFETY: as above.
             unsafe { libc::killpg(pid as libc::pid_t, libc::SIGKILL) };
@@ -273,6 +278,7 @@ impl Runs {
             .filter(|run| run.is_running())
             .cloned()
             .collect();
+
         let signal_all = |signal| {
             for pid in running
                 .iter()
@@ -283,11 +289,13 @@ impl Runs {
                 unsafe { libc::killpg(pid as libc::pid_t, signal) };
             }
         };
+
         signal_all(libc::SIGTERM);
         let started = Instant::now();
         while running.iter().any(|run| run.is_running()) && started.elapsed() < CANCEL_GRACE {
             thread::sleep(Duration::from_millis(50));
         }
+
         signal_all(libc::SIGKILL);
     }
 

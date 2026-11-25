@@ -129,9 +129,11 @@ fn output_within(mut cmd: Command, timeout: Duration) -> Option<Output> {
         .stderr(Stdio::piped())
         .spawn()
         .ok()?;
+
     // Read as the command writes: a full pipe would stall it until the timeout.
     let stdout = drain(child.stdout.take());
     let stderr = drain(child.stderr.take());
+
     let started = Instant::now();
     let status = loop {
         match child.try_wait().ok()? {
@@ -144,6 +146,7 @@ fn output_within(mut cmd: Command, timeout: Duration) -> Option<Output> {
             None => thread::sleep(Duration::from_millis(25)),
         }
     };
+
     Some(Output {
         status,
         stdout: stdout.join().unwrap_or_default(),
@@ -241,13 +244,15 @@ fn is_commit_id(text: &str) -> bool {
     matches!(text.len(), 40 | 64) && text.chars().all(|c| c.is_ascii_hexdigit())
 }
 
-/// Reads a branch's commits since `base`, the commit `gt` says it's based on. Both
-/// are read only. Or None if `git` can't, such as when `base` is no longer there.
+/// Reads a branch's commits since `base`, the commit `gt` says it's based on, or
+/// None if `git` can't, such as when `base` is no longer there.
 pub fn git_branch_summary(checkout: &str, branch: &str, base: &str) -> Option<BranchSummary> {
-    // Both end up in a range, so neither can be taken for an option.
+    // Each range starts with `base`, so checking it alone keeps the range from being
+    // taken for an option. `branch` can't be, as it comes after `refs/heads/`.
     if base.is_empty() || !base.chars().all(|c| c.is_ascii_hexdigit()) {
         return None;
     }
+
     let log = git_in(
         checkout,
         &[
@@ -259,6 +264,7 @@ pub fn git_branch_summary(checkout: &str, branch: &str, base: &str) -> Option<Br
         ],
         GIT_TIMEOUT,
     )?;
+
     let shortstat = git_in(
         checkout,
         &[
@@ -285,7 +291,7 @@ pub struct LocalPr {
     pub remotes: String,
 }
 
-/// Reads where the local `branch` stands, or None if there's no such branch. Only reads.
+/// Reads where the local `branch` stands, or None if there's no such branch.
 pub fn git_local_pr(
     checkout: &str,
     branch: &str,
@@ -295,6 +301,7 @@ pub fn git_local_pr(
     if branch.is_empty() || base.is_empty() || !is_commit_id(remote_head) {
         return None;
     }
+
     let tip = git_in(
         checkout,
         &[
@@ -307,6 +314,7 @@ pub fn git_local_pr(
     )?
     .trim()
     .to_owned();
+
     let merge_base = merge_base(checkout, &tip, base);
     let counts = counts_against(checkout, remote_head, &tip);
     let remotes = git_in(checkout, &["remote", "-v"], GIT_TIMEOUT).unwrap_or_default();
@@ -384,6 +392,7 @@ fn merge_base(checkout: &str, tip: &str, base: &str) -> Option<String> {
         ],
         GIT_TIMEOUT,
     )?;
+
     let local = format!("refs/heads/{base}");
     let candidates: Vec<&str> = refs
         .lines()
@@ -400,6 +409,7 @@ fn merge_base(checkout: &str, tip: &str, base: &str) -> Option<String> {
     if candidates.is_empty() {
         return None;
     }
+
     let mut args = vec!["merge-base", tip];
     args.extend(candidates);
     Some(git_in(checkout, &args, GIT_TIMEOUT)?.trim().to_owned())
@@ -464,10 +474,12 @@ pub fn git_fetch_commit(checkout: &str, remote: &str, commit: &str) -> Result<()
     if !is_commit_id(commit) {
         return Err("Not a commit id.".into());
     }
+
     let remotes = git_in(checkout, &["remote"], GIT_TIMEOUT).unwrap_or_default();
     if !remotes.lines().any(|name| name == remote) {
         return Err(format!("No remote called {remote}."));
     }
+
     let mut cmd = git_command(checkout);
     cmd.envs(crate::shell_env::login_env())
         .env("LC_ALL", "C")
@@ -485,6 +497,7 @@ pub fn git_fetch_commit(checkout: &str, remote: &str, commit: &str) -> Result<()
     if out.status.success() {
         return Ok(());
     }
+
     let error = String::from_utf8_lossy(&out.stderr).trim().to_owned();
     Err(if error.is_empty() {
         "Fetching failed.".into()

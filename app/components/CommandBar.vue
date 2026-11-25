@@ -11,7 +11,7 @@ import {
 } from '@core/views/commandBar'
 import { openExternal } from '~/platform/tauri'
 import { PR_STATE_BADGES } from '~/prStateBadges'
-import { APP_COMMANDS, PR_COMMANDS, SHORTCUTS, type ShortcutId } from '~/shortcuts'
+import { APP_COMMANDS, findShortcut, PR_COMMANDS, type ShortcutId } from '~/shortcuts'
 
 const { commandBarOpen: open } = useAppDialogs()
 const {
@@ -28,12 +28,12 @@ const {
   currentStack,
 } = useWorkspace()
 const { actions: prActions, start } = useActionRuns()
-const checkoutRepo = ref<string | null>(null)
 const actions = useShortcutActions()
 const commands = usePrCommands()
 const { canSelect } = usePrSelection()
 
 const term = ref('')
+const checkoutRepo = ref<string | null>(null)
 
 // Only the palette reads these, so nothing is worked out while it's closed.
 const entries = computed(() => (viewer.value ? commandBarPrs(snapshots.value.values(), viewer.value) : []))
@@ -97,7 +97,7 @@ function isAvailable(id: ShortcutId): boolean {
 const commandItems = (ids: ShortcutId[]) => ids.filter(isAvailable).map(commandItem)
 
 function commandItem(id: ShortcutId) {
-  const { label, keys } = SHORTCUTS.find(shortcut => shortcut.id === id)!
+  const { label, keys } = findShortcut(id)
   return { label, keys, slot: 'command' as const, onSelect: () => run(actions[id]) }
 }
 

@@ -413,12 +413,14 @@ export class SyncEngine {
         repo,
         batch.map(s => s.pr.nodeId),
       )
+
       const merged = await this.withPushes(repo, fetched)
       if (merged.length) {
         for (const s of merged) this.snapshots.set(s.pr.key, s)
         await store.putSnapshots(merged)
         onChange?.(merged)
       }
+
       // A PR the host didn't return would otherwise be retried on every poll.
       const returned = new Set(merged.map(s => s.pr.nodeId))
       const missing = batch.filter(s => !returned.has(s.pr.nodeId))

@@ -89,13 +89,16 @@ const MAX_SEPARATE = 3
 function describe(view: ThreadView): NotificationContent {
   const { thread, pr, lastMessage } = view
   const target = { kind: 'thread', threadKey: thread.key } as const
+
   if (view.reviewRequest) {
     return { title: `Review requested: #${pr.number}`, body: pr.title, target }
   }
+
   const approval = approvalNews(view)
   if (approval) {
     return { title: `#${pr.number} · ${APPROVAL_LABELS[approval.stage]}`, body: pr.title, target }
   }
+
   const text = (lastMessage?.body ?? '').replace(/\s+/g, ' ').trim()
   const said = text.length > 120 ? `${text.slice(0, 119)}…` : text
   if (thread.kind === 'review_summary') {
@@ -104,6 +107,7 @@ function describe(view: ThreadView): NotificationContent {
     const who = view.review?.actor?.login ?? lastMessage?.actor?.login ?? 'Someone'
     return { title: `#${pr.number} · ${who} ${verb}`, body: said || pr.title, target }
   }
+
   const where =
     thread.kind === 'code'
       ? `${thread.path?.split('/').pop() ?? 'file'}${thread.lineRange?.end ? `:${thread.lineRange.end}` : ''}`

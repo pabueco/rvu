@@ -2,6 +2,7 @@
 import type { FileChange } from '@core/domain/prFiles'
 import { syncSummary } from '@core/views/localSync'
 import type { LocalUnavailable } from '~/composables/usePrFiles'
+import { errorText } from '~/errorText'
 
 const { currentPr } = useWorkspace()
 const files = usePrFiles()
@@ -73,7 +74,7 @@ async function toggleSeen(file: FileChange) {
   try {
     await files.toggleSeen(file, { advance: false })
   } catch (e) {
-    toast.add({ title: e instanceof Error ? e.message : String(e), color: 'error' })
+    toast.add({ title: errorText(e), color: 'error' })
   }
 }
 </script>

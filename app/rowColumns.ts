@@ -1,9 +1,8 @@
 /**
  * The columns every row on the Overview and the Stack tab shares, so a stack, its PRs
- * and a PR on its own line up: chevron, glyph, what it is, its status, the strip or the
- * reviewers, signals, the people, size, needs-you badge and its time. The
- * title stops growing where most titles end, so the status follows it closely. Room
- * left is shared evenly by the status and the strip; rows that line up must be as wide.
+ * and a PR on its own line up. The title stops growing where most titles end, so the
+ * status follows it closely. Room left is shared evenly by the status and the strip;
+ * rows that line up must be as wide.
  *
  * Below 64rem, measured on the nearest `@container` (the page), the strip or reviewers
  * and the size go, so the title keeps its room. Their cells take `WIDE_ONLY`.

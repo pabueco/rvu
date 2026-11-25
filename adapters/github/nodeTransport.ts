@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import type { Transport } from './transport'
 
-/** For scripts and end-to-end tests, which run outside Tauri. */
+/** For end-to-end tests, which run outside Tauri. */
 export async function createNodeTransport(): Promise<Transport> {
   const { stdout } = await promisify(execFile)('gh', ['auth', 'token', '--hostname', 'github.com'])
   const token = stdout.trim()

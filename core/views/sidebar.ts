@@ -31,7 +31,6 @@ export interface StackSignals {
   failing: number
   /** The viewer's PRs with conflicts. */
   conflicts: number
-  /** Unresolved threads, across its PRs. */
   openThreads: number
 }
 
@@ -80,7 +79,6 @@ export interface SidebarInput {
   repo: string
   snapshots: PullSnapshot[]
   viewer: Viewer
-  /** Needs you count per PR. */
   needsYou?: (prKey: string) => number
   /** When a PR's longest-waiting needs-you thread started waiting. */
   needsYouSince?: (prKey: string) => string | null

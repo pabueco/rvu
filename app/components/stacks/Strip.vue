@@ -38,6 +38,7 @@ const FIRST_LEFT = trunkX + TRUNK / 2 + GAP
 const layout = computed(() => {
   const { main, branches } = stripLayout(props.stack.members, props.currentPrKey ?? null)
   const mainRow = branches.length ? 2 : 1
+
   const place = (mark: StripMark, left: number, row: number): Placed => ({
     mark,
     key: prsOf(mark)[0]!.pr.key,
@@ -57,6 +58,7 @@ const layout = computed(() => {
     left = after(item)
   }
   const mainMarks = [...placed]
+
   const sides: Placed[][] = []
   let branchEnd = 0
   for (const branch of branches) {
@@ -71,6 +73,7 @@ const layout = computed(() => {
     placed.push(...marks)
     if (parent) sides.push([parent, ...marks])
   }
+
   const width = Math.max(SLOT, ...placed.map(p => p.left + p.width))
   return { placed, mainMarks, sides, mainRow, width }
 })

@@ -1,4 +1,5 @@
 import type { ConvEvent, ReactionContent, ReactorLists } from '@core/domain/types'
+import { errorText } from '~/errorText'
 import { services } from './useWorkspace'
 
 /** By message and its counts, so a new reaction asks again and a thread opened again doesn't. */
@@ -29,7 +30,7 @@ export function useMessageActions() {
       await action()
       return true
     } catch (e) {
-      toast.add({ title: e instanceof Error ? e.message : String(e), color: 'error' })
+      toast.add({ title: errorText(e), color: 'error' })
       return false
     }
   }

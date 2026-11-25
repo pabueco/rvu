@@ -500,10 +500,12 @@ pub fn run() {
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             Some(vec![BACKGROUND_ARG]),
         ));
+
     // Only release builds, because installing replaces the app's bundle, and a dev
     // build has none: its binary's folder, `target/debug`, would be replaced instead.
     #[cfg(all(target_os = "macos", not(debug_assertions)))]
     let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+
     builder
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
@@ -514,11 +516,13 @@ pub fn run() {
             app.manage(db);
             app.manage(GitHub::new());
             app.manage(Runs::new(dir.join("runs")));
+
             if std::env::args().any(|arg| arg == BACKGROUND_ARG) {
                 if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
                     let _ = window.hide();
                 }
             }
+
             #[cfg(target_os = "macos")]
             mouse_nav::install(app.handle());
             #[cfg(debug_assertions)]

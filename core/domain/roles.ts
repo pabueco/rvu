@@ -1,5 +1,6 @@
 import { mentionsLogin } from './mentions'
 import { openReviewRequests } from './reviewers'
+import { sameLogin } from './threadState'
 import type { PullRequest, PullSnapshot, Viewer } from './types'
 
 export type PrRole = 'mine' | 'reviewing' | 'involved' | 'other'
@@ -14,16 +15,14 @@ export const ROLE_LABELS: Record<PrRole, string> = {
   other: 'Other open',
 }
 
-const same = (a: string | undefined, b: string) => a?.toLowerCase() === b.toLowerCase()
-
 export const isAuthor = (pr: Pick<PullRequest, 'author'>, viewer: Pick<Viewer, 'login'>) =>
-  same(pr.author?.login, viewer.login)
+  sameLogin(pr.author?.login, viewer.login)
 
 export function isDirectlyRequested(
   s: Pick<PullSnapshot, 'pr' | 'events' | 'reviewRequestedAt'>,
   viewer: Viewer,
 ): boolean {
-  return openReviewRequests(s).some(r => r.kind === 'user' && same(r.login, viewer.login))
+  return openReviewRequests(s).some(r => r.kind === 'user' && sameLogin(r.login, viewer.login))
 }
 
 export interface DirectRequest {
@@ -44,24 +43,26 @@ export function directRequest(
     // Until the details arrive, the PR's own age is the best guess.
     at: s.reviewRequestedAt?.[key] ?? s.pr.createdAt,
     by: s.reviewRequestedBy?.[key] ?? null,
-    again: s.events.some(e => e.kind === 'review' && same(e.actor?.login, viewer.login)),
+    again: s.events.some(e => e.kind === 'review' && sameLogin(e.actor?.login, viewer.login)),
   }
 }
 
 export function isRequestedViaTeam(s: Pick<PullSnapshot, 'pr'>, viewer: Viewer): boolean {
-  return s.pr.reviewRequests.some(r => r.kind === 'team' && viewer.teams.some(t => same(t, r.slug)))
+  return s.pr.reviewRequests.some(
+    r => r.kind === 'team' && viewer.teams.some(t => t.toLowerCase() === r.slug.toLowerCase()),
+  )
 }
 
 /** The first match wins, in the order of the spec's role list. */
 export function deriveRole(s: PullSnapshot, viewer: Viewer): PrRole {
   if (isAuthor(s.pr, viewer)) return 'mine'
 
-  const mine = (actor: { login: string } | null) => same(actor?.login, viewer.login)
+  const mine = (actor: { login: string } | null) => sameLogin(actor?.login, viewer.login)
   const hasReviewed =
     s.events.some(e => e.kind === 'review' && mine(e.actor)) || Boolean(s.pendingReview?.comments.length)
   if (isDirectlyRequested(s, viewer) || isRequestedViaTeam(s, viewer) || hasReviewed) return 'reviewing'
 
-  const assigned = s.pr.assignees.some(a => same(a, viewer.login))
+  const assigned = s.pr.assignees.some(a => sameLogin(a, viewer.login))
   const engaged = s.events.some(e => (e.kind === 'comment' && mine(e.actor)) || mentionsLogin(e.body, viewer.login))
   if (assigned || engaged) return 'involved'
 

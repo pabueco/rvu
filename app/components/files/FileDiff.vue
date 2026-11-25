@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { filePatch, isGenerated } from '@core/domain/prFiles'
+import { errorText } from '~/errorText'
 import { shortcutKeys } from '~/shortcuts'
 
 const files = usePrFiles()
@@ -73,7 +74,7 @@ async function toggleSeen() {
     await files.toggleSeen(file.value, { advance: true })
   } catch (e) {
     toast.add({
-      title: e instanceof Error ? e.message : String(e),
+      title: errorText(e),
       color: 'error',
     })
   }

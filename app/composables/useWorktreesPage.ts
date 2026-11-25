@@ -1,6 +1,7 @@
 import type { PullRequest } from '@core/domain/types'
 import { stepItem } from '@core/views/navigation'
 import { branchesToLookUp, worktreeGroups, type WorktreeRow } from '@core/views/worktrees'
+import { errorText } from '~/errorText'
 import { openExternal } from '~/platform/tauri'
 import { services, useWorkspace } from './useWorkspace'
 import { useWorktrees } from './useWorktrees'
@@ -22,7 +23,6 @@ const groups = computed(() =>
 const rows = computed(() => groups.value.flatMap(group => group.rows))
 
 const askedKey = (repo: string, branch: string) => `${repo}\0${branch}`
-const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 async function lookUpRepo(repo: string, branches: string[]) {
   for (const branch of branches) asked.add(askedKey(repo, branch))
@@ -50,10 +50,12 @@ async function refresh() {
   const { worktrees, refreshAll } = useWorktrees()
   await refreshAll()
   lookUpError.value = null
+
   const lookUps = Object.entries(worktrees.value).map(([repo, list]) => {
     const branches = branchesToLookUp(list, cachedPrs.value).filter(branch => !asked.has(askedKey(repo, branch)))
     return branches.length ? lookUpRepo(repo, branches) : null
   })
+
   const stale = new Map<string, string[]>()
   for (const { pr, cached } of rows.value) {
     if (!pr || !cached || pr.status !== 'closed' || pr.closedAt || rechecked.has(pr.key)) continue

@@ -41,14 +41,13 @@ const GRAPHITE_BODIES: RegExp[] = [
   /utm_source=stack-comment/,
   /not mergeable via GitHub because a downstack PR is open/,
 ]
-const AUTOMATED_BODIES = GRAPHITE_BODIES
 
 /** Its stack comments say a repo uses Graphite, even without a local checkout. */
 export function hasGraphiteComment({ events }: Pick<PullSnapshot, 'events'>): boolean {
   return events.some(e => e.kind === 'comment' && GRAPHITE_BODIES.some(body => body.test(e.body ?? '')))
 }
 
-export const DEFAULT_POLICY: StatePolicy = { ignoredLogins: [], countedBots: [], automatedBodies: AUTOMATED_BODIES }
+export const DEFAULT_POLICY: StatePolicy = { ignoredLogins: [], countedBots: [], automatedBodies: GRAPHITE_BODIES }
 
 /** Why the author's approved PR is theirs to act on. */
 const MERGE_REASONS: Record<MergeStage, string> = {
@@ -96,9 +95,10 @@ export function seenActors(snapshots: Iterable<Pick<PullSnapshot, 'events'>>): A
 
 /**
  * Whether an event counts as someone speaking in a thread. Pushes, hidden
- * comments and the viewer's pending ones, which nobody else has seen, don't. Bots count on code threads, where they review the code, but
- * not in the main conversation or review summaries, where they post CI noise,
- * unless the viewer listed them.
+ * comments and the viewer's pending ones, which nobody else has seen, don't.
+ * Bots count on code threads, where they review the code, but not in the main
+ * conversation or review summaries, where they post CI noise, unless the
+ * viewer listed them.
  */
 export function isMessage(event: ConvEvent, thread: ThreadRecord, policy: StatePolicy = DEFAULT_POLICY): boolean {
   if (event.kind === 'push' || event.kind === 'force_push') return false
@@ -180,19 +180,23 @@ export function deriveState(s: PullSnapshot, thread: ThreadRecord, ctx: StateCon
     if (latest.reviewState === 'DISMISSED') {
       return { state: 'quiet', reason: 'This review was dismissed.', awaitingSince: null }
     }
+
     if (approvedSince(s, latest)) {
       const who = isViewer(latest) ? 'You' : `@${latest.actor?.login ?? 'someone'}`
       return { state: 'quiet', reason: `${who} approved after this, which settles it.`, awaitingSince: null }
     }
+
     if (latest.reviewState === 'APPROVED') {
       // Approving ends the viewer's part. Nobody owes them a reply to that.
       if (isViewer(latest)) {
         return { state: 'quiet', reason: 'You approved, so nothing is expected here.', awaitingSince: null }
       }
+
       // Merging is what's next, and the main thread says so. One item per PR is enough.
       if (ctx.approved) {
         return { state: 'quiet', reason: 'Your PR is approved, so this needs no reply.', awaitingSince: null }
       }
+
       if (!latest.body?.trim()) {
         return {
           state: 'quiet',
@@ -201,6 +205,7 @@ export function deriveState(s: PullSnapshot, thread: ThreadRecord, ctx: StateCon
         }
       }
     }
+
     if (isViewer(latest)) {
       // GitHub has no replies to a review, so what follows the viewer's own review is
       // their next review, or the author asking for one.
@@ -211,6 +216,7 @@ export function deriveState(s: PullSnapshot, thread: ThreadRecord, ctx: StateCon
           awaitingSince: null,
         }
       }
+
       const viewerKey = viewer.login.toLowerCase()
       const askedAgainAt = s.reviewRequestedAt?.[viewerKey]
       if (askedAgainAt && askedAgainAt > latest.at) {
@@ -224,6 +230,7 @@ export function deriveState(s: PullSnapshot, thread: ThreadRecord, ctx: StateCon
   const participated = messages.some(m => isViewer(m) && m.kind !== 'description')
   const mentioned = messages.some(m => mentionsLogin(m.body, viewer.login))
   const outsider = !isAuthor && !participated && !mentioned && !sentReplyAt && !reviewRequest
+
   // Answers to a review can only go in the main thread, so reviewing joins it, for what's said after.
   const reviewed = thread.kind === 'main' && s.events.some(e => e.kind === 'review' && !e.pending && isViewer(e))
   if (outsider && !reviewed) {
@@ -250,12 +257,14 @@ export function deriveState(s: PullSnapshot, thread: ThreadRecord, ctx: StateCon
             )
           })
           .map(e => e.at)
+
   const reviewer = thread.kind === 'review_summary' ? latest?.actor?.login.toLowerCase() : undefined
   const askedReviewerAgainAt =
     reviewer && sameLogin(s.reviewRequestedBy?.[reviewer], viewer.login)
       ? (s.reviewRequestedAt?.[reviewer] ?? null)
       : null
   if (askedReviewerAgainAt) answersElsewhere.push(askedReviewerAgainAt)
+
   const lastMineAt = latestOf([...spoken.filter(isViewer).map(m => m.at), ...answersElsewhere], sentReplyAt ?? null)
   const others = spoken.filter(m => !isViewer(m))
   // Only messages since the viewer's last one are waiting on an answer.

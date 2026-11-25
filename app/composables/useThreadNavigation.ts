@@ -43,7 +43,6 @@ export function useThreadNavigation() {
   }
 
   return {
-    visibleThreads,
     focusRequest,
     quoteRequest,
     step: (direction: 1 | -1) => {

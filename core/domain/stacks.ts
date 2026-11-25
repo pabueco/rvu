@@ -82,12 +82,14 @@ function breakCycles(prs: PullRequest[], parents: Map<string, PullRequest>) {
       current = parents.get(current.key)
     }
     if (!current) continue
+
     const cycle: PullRequest[] = []
     let node = current
     do {
       cycle.push(node)
       node = parents.get(node.key)!
     } while (node.key !== current.key)
+
     const lowest = cycle.reduce((a, b) => (b.number < a.number ? b : a))
     parents.delete(lowest.key)
   }
@@ -121,6 +123,7 @@ export function detectStacks(sources: StackSource[]): Stack[] {
     const walk: { pr: PullRequest; position: number; branchDepth: number; expanded: boolean }[] = [
       { pr: root, position: 1, branchDepth: 0, expanded: false },
     ]
+
     while (walk.length) {
       const frame = walk.pop()!
       const { pr, position, branchDepth } = frame
@@ -133,11 +136,14 @@ export function detectStacks(sources: StackSource[]): Stack[] {
         })
         continue
       }
+
       walk.push({ ...frame, expanded: true })
+
       // The longest child continues the main line; the others are side branches.
       const kids = [...(children.get(pr.key) ?? [])].sort(
         (a, b) => subtreeSize(b.key, children) - subtreeSize(a.key, children) || a.number - b.number,
       )
+
       // Pushed last, so the main line comes out first, which puts it on top.
       kids.reverse().forEach((kid, i) => {
         const isMainLine = i === kids.length - 1
@@ -149,6 +155,7 @@ export function detectStacks(sources: StackSource[]): Stack[] {
         })
       })
     }
+
     stacks.push({ key: root.key, repo: root.repo, rootPrKey: root.key, members })
   }
 

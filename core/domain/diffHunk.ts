@@ -7,7 +7,6 @@ export interface DiffLine {
 
 const HEADER = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/
 
-/** Parses a review comment's diff hunk into lines with their line numbers. */
 export function parseDiffHunk(hunk: string | null | undefined): DiffLine[] {
   if (!hunk) return []
   const lines: DiffLine[] = []

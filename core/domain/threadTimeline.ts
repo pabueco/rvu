@@ -1,5 +1,6 @@
 import { isMessage, type StatePolicy } from './threadState'
 import type { ConvEvent, PullSnapshot, ThreadRecord } from './types'
+import { plural } from './words'
 
 export type TimelineItem =
   | { kind: 'message'; key: string; event: ConvEvent; counted: boolean }
@@ -57,10 +58,12 @@ export function buildThreadTimeline(s: PullSnapshot, thread: ThreadRecord, polic
       }
       continue
     }
+
     if (!isPush(event)) {
       items.push({ kind: 'message', key: event.id, event, counted: isMessage(event, thread, policy) })
       continue
     }
+
     if (previous?.kind === 'pushes') {
       previous.count++
       if (event.kind === 'force_push') previous.forced++
@@ -81,10 +84,11 @@ export function buildThreadTimeline(s: PullSnapshot, thread: ThreadRecord, polic
       })
     }
   }
+
   return items
 }
 
-export const inlineCommentsLabel = (count: number) => `${count} inline ${count === 1 ? 'comment' : 'comments'}`
+export const inlineCommentsLabel = (count: number) => plural(count, 'inline comment')
 
 /**
  * Plain pushes reach us as commits, and one push can carry several, so these

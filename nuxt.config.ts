@@ -27,7 +27,6 @@ export default defineNuxtConfig({
         'lucide:git-merge',
         'lucide:git-pull-request-closed',
         'lucide:inbox',
-        'lucide:hourglass',
         'lucide:file-pen-line',
         'lucide:square-terminal',
         'lucide:download',
@@ -51,7 +50,6 @@ export default defineNuxtConfig({
   ignore: ['**/src-tauri/**'],
   vite: {
     clearScreen: false,
-    envPrefix: ['VITE_', 'TAURI_'],
     server: { strictPort: true },
   },
 })

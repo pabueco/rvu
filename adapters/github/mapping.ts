@@ -309,10 +309,8 @@ function checkKind(state: string): CheckKind {
 }
 
 /**
- * The host lists every run on the head commit, including ones a re-run replaced, and
- * its rollup state and counts include them too. One cancelled run re-triggered a minute
- * later turned 1 cancelled check into 40 and a green PR into a failure. So the summary
- * reads the checks themselves, keeping each job's latest run. Job names repeat across
+ * Each job's latest run. The host also lists, and counts in its rollup, runs a re-run
+ * replaced, so one re-triggered run could turn a green PR red. Job names repeat across
  * workflows, so a job is the pair of them.
  */
 function latestChecks(contexts: RawCheckContext[]): LatestCheck[] {
@@ -328,12 +326,14 @@ function latestChecks(contexts: RawCheckContext[]): LatestCheck[] {
       })
       continue
     }
+
     if (IGNORED_CHECKS.has(context.name)) continue
     const suite = context.checkSuite
     const workflow = suite.workflowRun?.workflow.name
     const key = `${workflow ?? suite.app?.slug ?? ''}:${context.name}`
     // A run that hasn't started yet is the newest one there is.
     const at = context.startedAt ?? '\uffff'
+
     const prior = latest.get(key)
     if (!prior || at >= prior.at) {
       latest.set(key, {
@@ -345,6 +345,7 @@ function latestChecks(contexts: RawCheckContext[]): LatestCheck[] {
       })
     }
   }
+
   return [...latest.values()]
 }
 
@@ -465,6 +466,7 @@ export function mapPull(raw: RawPull): PullSnapshot {
     // A thread made only of pending comments isn't one anybody else can see yet.
     const first = comments.find(c => c.state !== 'PENDING')
     const key = first ? `${prKey}:t:${t.id}` : null
+
     for (const c of comments.filter(c => c.state === 'PENDING')) {
       pendingComments.push({
         id: c.id,
@@ -475,6 +477,7 @@ export function mapPull(raw: RawPull): PullSnapshot {
         url: c.url,
       })
     }
+
     if (!first || !key) continue
     threads.push({
       key,
@@ -492,6 +495,7 @@ export function mapPull(raw: RawPull): PullSnapshot {
       can: { reply: t.viewerCanReply, resolve: t.viewerCanResolve, unresolve: t.viewerCanUnresolve },
       url: first.url,
     })
+
     for (const c of comments) {
       const fields = messageFields('review_comment', c.id, c, c.viewerCanDelete)
       const pending = c.state === 'PENDING'
@@ -519,6 +523,7 @@ export function mapPull(raw: RawPull): PullSnapshot {
       pendingReview = { id: r.id, comments: pendingComments }
       continue
     }
+
     // A verdict is worth showing on its own. A comment review without text is
     // only the wrapper around its inline comments, which have their own threads.
     const isShown = !r.isMinimized && (r.body.trim().length > 0 || r.state !== 'COMMENTED')
@@ -538,6 +543,7 @@ export function mapPull(raw: RawPull): PullSnapshot {
         url: r.url,
       })
     }
+
     events.push({
       id: r.id,
       kind: 'review',

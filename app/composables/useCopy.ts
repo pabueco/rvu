@@ -1,3 +1,4 @@
+import { errorText } from '~/errorText'
 import { copyText } from '~/platform/tauri'
 
 /** Copies text and says so, naming what was copied. Turn off `showText` for text too long for a toast. */
@@ -14,7 +15,7 @@ export function useCopy() {
         duration: 2000,
       })
     } catch (e) {
-      toast.add({ title: e instanceof Error ? e.message : String(e), color: 'error' })
+      toast.add({ title: errorText(e), color: 'error' })
     }
   }
 }

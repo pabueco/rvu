@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// The Actions folder's detail pane: the selected run, with its terminal filling the rest.
 const { runs, selectedRunId, starting } = useActionRuns()
 const { select } = useWorkspace()
 const copy = useCopy()

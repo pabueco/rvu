@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { DEFAULT_NAMING_STYLE, MAX_NAMING_STYLE_LENGTH } from '@core/domain/stackNames'
+import { errorText } from '~/errorText'
 import { openAtLogin } from '~/platform/tauri'
 import { useEditedText } from './editedText'
 
@@ -20,7 +21,7 @@ async function setStartsAtLogin(on: boolean) {
     await openAtLogin.set(on)
     startsAtLogin.value = on
   } catch (e) {
-    toast.add({ title: `Couldn’t change this: ${e instanceof Error ? e.message : String(e)}`, color: 'error' })
+    toast.add({ title: `Couldn’t change this: ${errorText(e)}`, color: 'error' })
   }
 }
 

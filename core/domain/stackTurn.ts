@@ -1,5 +1,6 @@
 import { weakestTone, type PrProgress, type ProgressTone } from './prProgress'
 import type { PrRole } from './roles'
+import { plural } from './words'
 
 /**
  * Whose move a PR in a stack is, from the viewer's side. Unlike its own status, this
@@ -115,14 +116,12 @@ function sharedLabel(members: TurnMember[]): string | undefined {
 const peopleList = (people: string[]) =>
   people.length > 3 ? `${people.slice(0, 2).join(', ')} +${people.length - 2}` : people.join(', ')
 
-const prCount = (count: number) => (count === 1 ? '1 PR' : `${count} PRs`)
-
 /**
  * A bucket as one line, for where a stack shows only its most relevant turn. It says
  * how many PRs rather than which, as the strip beside it shows where they are.
  */
 export function turnHeadline({ turn, label, waitingFor, prKeys }: TurnBucket): string {
-  const count = prCount(prKeys.length)
+  const count = plural(prKeys.length, 'PR')
   switch (turn) {
     case 'yours':
       return `${label} on ${count}`

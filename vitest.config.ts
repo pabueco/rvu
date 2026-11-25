@@ -12,6 +12,5 @@ export default defineConfig({
   test: {
     include: ['core/**/*.test.ts', 'adapters/**/*.test.ts', 'app/**/*.test.ts'],
     environment: 'node',
-    passWithNoTests: true,
   },
 })

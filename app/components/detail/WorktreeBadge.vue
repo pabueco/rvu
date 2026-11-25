@@ -4,8 +4,8 @@ import { commitsMark } from '@core/views/localSync'
 import { shortcutKeys } from '~/shortcuts'
 
 // Where the PR on screen is checked out. Hovering tells how it stands, a click opens it
-// in the editor, and the chevron or a right-click offers the rest. The header only shows it when the PR is
-// checked out, along with the divider before it; the guard below is for the types.
+// in the editor, and the chevron or a right-click offers the rest. The header shows it,
+// and the divider before it, only for a checked-out PR; the guard below is for the types.
 const { currentPr } = useWorkspace()
 const commands = usePrCommands()
 const { menuFor } = useWorktreeActions()

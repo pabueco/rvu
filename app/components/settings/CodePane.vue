@@ -35,6 +35,8 @@ const { text: features, commit: commitFeatures } = useEditedText(
 )
 
 const ligatures = computed(() => ligaturesOn(codeDisplay.value.fontFeatures))
+const setLigatures = (on: boolean) =>
+  setCodeDisplay({ fontFeatures: withLigatures(codeDisplay.value.fontFeatures, on) })
 
 const { setting: editor, setEditor, label: editorName, open: openEditor } = useEditor()
 const { checkouts } = useWorkspace()
@@ -61,8 +63,6 @@ const sampleCheckout = computed(() => {
   const [repo, folder] = Object.entries(checkouts.value)[0] ?? []
   return repo && folder ? { repo, folder } : null
 })
-const setLigatures = (on: boolean) =>
-  setCodeDisplay({ fontFeatures: withLigatures(codeDisplay.value.fontFeatures, on) })
 
 /**
  * A small real diff, drawn by the same renderer with these settings. Its lines are short,

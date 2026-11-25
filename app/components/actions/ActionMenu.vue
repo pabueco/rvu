@@ -3,7 +3,6 @@ import { actionsForRepo } from '@core/actions/action'
 import { isRunning } from '@core/actions/run'
 import type { PullRequest } from '@core/domain/types'
 
-// The PR header's Run menu: the actions for this PR's repo.
 const props = defineProps<{ pr: PullRequest }>()
 
 const { actions, runs, start } = useActionRuns()

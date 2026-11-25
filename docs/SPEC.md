@@ -1,6 +1,4 @@
-# PR Threads Desktop App: MVP Spec
-
-Nov 2, 2026 · @Pascal
+# CodeComms: MVP Spec
 
 ## Overview
 
@@ -47,7 +45,7 @@ The MVP is a single-user desktop app covering all open PRs in a few manually add
 
 ## Concepts
 
-Four concepts drive the app: the user's role on a PR, the thread and its state, the stack, and the draft. The rules below are starting heuristics; expect to tune them during use.
+Four concepts drive the app: the user's role on a PR, the thread and its state, the stack, and the draft.
 
 ### PR roles
 
@@ -338,8 +336,8 @@ The app requires `gh` (installed and logged in) and uses `gt` when present; it n
 
 ### GitHub via gh
 
-- On startup, check `gh --version` and `gh auth status`; show a clear setup screen if either fails.
-- Get the token once with `gh auth token` and call the GitHub GraphQL and REST APIs directly from the backend, rather than spawning a `gh` process per request. Fall back to `gh api` if that proves simpler.
+- On startup, check `gh --version` and that `gh auth token` returns a token; show a clear setup screen if either fails.
+- Get the token once with `gh auth token` and call the GitHub GraphQL and REST APIs directly from the backend, rather than spawning a `gh` process per request.
 - Data needed, all available through GraphQL:
   - open PRs per repo with author, base and head branch, head commit, review requests, reviews
   - `reviewThreads` with `isResolved`, `isOutdated`, path, line range, and comments including `diffHunk`
@@ -351,11 +349,11 @@ The app requires `gh` (installed and logged in) and uses `gt` when present; it n
 
 ### Graphite via gt
 
-- Optional. Detected with `gt --version`.
+- Optional. Used only in a checkout that already has `.graphite_repo_config`, read through `gt state`.
 - Stack structure comes from PR base branches, which works without `gt`.
 - Each repo has a provider: auto, Graphite or GitHub. Auto means Graphite if `gt` works in the local checkout or any PR has Graphite's stack comment, and GitHub otherwise.
 - With Graphite, PR links and the checkout command lead there. A code thread links to its comment there, and other threads open the PR. The checks link and "Continue on GitHub" stay on GitHub.
-- `gt` adds: unsubmitted branches in a local stack, and actions such as submitting a stack from the app (MVP: optional, only if the CLI exposes machine-readable output; verify before relying on it).
+- `gt` adds unsubmitted branches in a local stack. Submitting a stack isn't offered, because `gt submit` has no machine-readable output.
 
 ### On-device model via apfel
 
@@ -375,8 +373,6 @@ The app requires `gh` (installed and logged in) and uses `gt` when present; it n
 
 ## Tech stack and architecture
 
-The stack is fixed; the internal architecture is left to the implementer, guided by the principles below.
-
 | Layer | Choice |
 | --- | --- |
 | Desktop shell | Tauri |
@@ -395,7 +391,7 @@ The stack is fixed; the internal architecture is left to the implementer, guided
 - **Host-agnostic core.** Keep GitHub and Graphite specifics behind an adapter so the domain model doesn't depend on them.
 - **Testable logic.** State derivation, stack detection and draft sending should be pure, unit-tested functions.
 
-## Risks, open questions and later
+## Risks and later
 
 ### Risks
 
@@ -404,17 +400,10 @@ The stack is fixed; the internal architecture is left to the implementer, guided
 - **gt output format.** Relying on human-readable `gt` output is fragile. Mitigation: base stacks on GitHub data; treat `gt` as optional.
 - **Push detection timing.** A push seen late delays queued drafts by one poll interval. Acceptable for the MVP.
 
-### Open questions
-
-- Should the app watch the local repo checkout to detect pushes immediately, instead of waiting for the next poll?
-- Should resolving be offered on threads the user didn't start? GitHub allows it for anyone with write access.
-- How should very large PRs (hundreds of threads) be paginated in the middle pane?
-
 ### After the MVP
 
 - Per-PR timeline with all events, and a global timeline across PRs.
 - "Since last visit" view per PR.
-- Keyboard navigation on the Overview.
 - Files seen per PR in the Stack tab.
 - People view grouped by reviewer.
 - Board view with a column per thread state.

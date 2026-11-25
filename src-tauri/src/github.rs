@@ -92,7 +92,8 @@ impl GitHub {
         Ok(token)
     }
 
-    /// Sends with the token, and reads the response.
+    /// Sends with the token. `send` may run twice: again with a reread token if GitHub
+    /// turns the first one down.
     async fn authorized<F, Fut>(&self, send: F) -> Result<GithubResponse, String>
     where
         F: Fn(String) -> Fut,

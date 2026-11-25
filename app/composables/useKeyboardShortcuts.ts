@@ -1,5 +1,6 @@
 import { useHotkeys, type UseHotkeyDefinition } from '@tanstack/vue-hotkeys'
 import { canToggleResolved } from '@core/domain/types'
+import { errorText } from '~/errorText'
 import { isPage, type PrTab } from './useWorkspace'
 import type { RoleFilter } from '@core/views/roleFilter'
 import { CONTENT_TEXT_SIZE, UI_ZOOM } from '~/displaySize'
@@ -51,7 +52,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     try {
       await action()
     } catch (e) {
-      toast.add({ title: e instanceof Error ? e.message : String(e), color: 'error' })
+      toast.add({ title: errorText(e), color: 'error' })
     }
   }
 

@@ -10,6 +10,7 @@ import {
 import { suggestionBlock } from '@core/compose/editing'
 import type { ThreadView } from '@core/domain/threadView'
 import { HostError } from '@core/sync/interfaces'
+import { errorText } from '~/errorText'
 import { copyText, openExternal } from '~/platform/tauri'
 
 const props = defineProps<{
@@ -97,7 +98,7 @@ async function render() {
     const html = await renderPreview(props.view.pr.repo, source)
     if (request === latestRender) preview.value = { source, html }
   } catch (e) {
-    if (request === latestRender) previewError.value = e instanceof Error ? e.message : String(e)
+    if (request === latestRender) previewError.value = errorText(e)
   } finally {
     if (request === latestRender) previewLoading.value = false
   }
@@ -121,10 +122,10 @@ watch(text, () => {
 onBeforeUnmount(() => clearTimeout(renderTimer))
 
 const previewPane = ref<HTMLElement | null>(null)
-
 /** The editor's last height while it was showing, which the preview alone takes over. */
 const writerPane = ref<HTMLElement | null>(null)
 const writerHeight = ref(0)
+let writerPosition = 0
 const writerSize = new ResizeObserver(([entry]) => {
   // Hidden for the preview, it measures nothing, and the last height should stay.
   const height = entry?.borderBoxSize[0]?.blockSize ?? 0
@@ -135,7 +136,6 @@ watch(writerPane, (pane, previous) => {
   if (pane) writerSize.observe(pane)
 })
 onUnmounted(() => writerSize.disconnect())
-let writerPosition = 0
 
 /** Keeps the preview on the part being written. Only until the next edit if scrolled by hand. */
 function followWriter() {
@@ -184,7 +184,7 @@ async function upload(file: File, info: AttachmentInfo, placeholder: string) {
     finishUpload(placeholder, attachmentMarkdown(info.kind, info.name, url))
   } catch (e) {
     finishUpload(placeholder, '')
-    const message = e instanceof Error ? e.message : String(e)
+    const message = errorText(e)
     // The website lets anyone who can comment upload, so the handoff still works.
     if (e instanceof HostError && e.kind === 'not_found' && editor.value) offerHandoff(message)
     else toast.add({ title: `Couldn’t upload ${file.name}`, description: message, color: 'error' })
@@ -221,7 +221,7 @@ async function continueOnGitHub() {
     await openExternal(props.view.thread.url)
   } catch (e) {
     handoffOpen.value = true
-    handoffError.value = e instanceof Error ? e.message : String(e)
+    handoffError.value = errorText(e)
   }
 }
 

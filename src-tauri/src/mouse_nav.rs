@@ -19,16 +19,19 @@ pub fn install(app: &AppHandle) {
     let Some(window_number) = main_window_number(app) else {
         return;
     };
+
     let app = app.clone();
     let handler = RcBlock::new(move |event: NonNull<NSEvent>| -> *mut NSEvent {
         // SAFETY: AppKit hands the monitor a valid event for the length of the call.
         let event_ref = unsafe { event.as_ref() };
+
         // The menu bar's panel has no history to go through.
         if event_ref.windowNumber() == window_number {
             if let Some(direction) = direction(event_ref) {
                 let _ = app.emit_to(MAIN_WINDOW, "navigate", direction);
             }
         }
+
         // wry answers side buttons with a script of its own that calls `history.back()`
         // and throws when the page is zoomed, as it looks up the element under the
         // pointer in unzoomed coordinates. Swallowed, so `navigate` is the only answer.
@@ -37,6 +40,7 @@ pub fn install(app: &AppHandle) {
         }
         event.as_ptr()
     });
+
     // SAFETY: the handler returns the event it was given, a valid pointer, or null,
     // which AppKit takes as the event being consumed.
     let monitor = unsafe {

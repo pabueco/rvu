@@ -1,5 +1,6 @@
 import { isRunning } from '@core/actions/run'
 import { listen } from '@tauri-apps/api/event'
+import { errorText } from '~/errorText'
 import { appRestart } from '~/platform/runs'
 import { checkForUpdate, type Update } from '~/platform/tauri'
 
@@ -14,8 +15,6 @@ let offered: Update | null = null
 /** A version the person said Later to. Only asking again offers it, until the next launch. */
 let declined: string | null = null
 let installing = false
-
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 /**
  * Offers new versions in a toast, to install now or later. Looks at startup and every
@@ -41,7 +40,7 @@ export function useUpdates() {
         console.warn('Checking for updates failed', e)
         return
       }
-      toast.add({ title: 'Couldn’t check for updates', description: message(e), color: 'error' })
+      toast.add({ title: 'Couldn’t check for updates', description: errorText(e), color: 'error' })
       return
     }
     // Install may have been clicked on an earlier offer while this check was out.
@@ -118,6 +117,7 @@ export function useUpdates() {
     installing = true
     // A check that came back while the dialog asked may have shown the offer again.
     toast.remove(OFFER_TOAST)
+
     const title = `Downloading CodeComms ${update.version}…`
     toast.add({
       id: INSTALL_TOAST,
@@ -127,6 +127,7 @@ export function useUpdates() {
       duration: 0,
       close: false,
     })
+
     let total = 0
     let received = 0
     let shownPercent = -1
@@ -146,7 +147,7 @@ export function useUpdates() {
       installing = false
       replaceOffered(null)
       toast.remove(INSTALL_TOAST)
-      toast.add({ title: 'Couldn’t install the update', description: message(e), color: 'error' })
+      toast.add({ title: 'Couldn’t install the update', description: errorText(e), color: 'error' })
     }
   }
 

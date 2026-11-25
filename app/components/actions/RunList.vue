@@ -2,7 +2,6 @@
 import { folderEmptyMessage } from '@core/views/folders'
 import { runRoleCounts } from '@core/views/runList'
 
-// The Actions folder's middle pane: every run in the history.
 const { runs, folderRunList: listed, folderRunTree: nodes, selectedRunId } = useActionRuns()
 const { folderFilters, roleOf, prHeaderOf } = useWorkspace()
 

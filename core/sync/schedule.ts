@@ -18,7 +18,6 @@ export interface DelayInput {
   now: number
 }
 
-/** How long to wait before the next poll of a repo. */
 export function nextDelayMs({ focused, consecutiveFailures, lastError, budget, now }: DelayInput): number {
   const base = focused ? FOCUSED_INTERVAL_MS : UNFOCUSED_INTERVAL_MS
 

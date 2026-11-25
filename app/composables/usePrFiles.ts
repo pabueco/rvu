@@ -20,6 +20,7 @@ import type { PullRequest } from '@core/domain/types'
 import { collapseKeys } from '@core/views/collapseKeys'
 import { filesOf, fileTree, seenProgress, treeRows } from '@core/views/fileTree'
 import { nextMatching, stepItem } from '@core/views/navigation'
+import { errorText } from '~/errorText'
 import { gitDiff, gitFetchCommit, gitLocalPr, gitShowFile } from '~/platform/tauri'
 import { services, useWorkspace, whenReady } from './useWorkspace'
 
@@ -67,7 +68,6 @@ let loadCount = 0
 const loadingKey = shallowRef<string | null>(null)
 let lastIndex = 0
 
-const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 const without = (record: Record<string, string>, key: string) =>
   Object.fromEntries(Object.entries(record).filter(([k]) => k !== key))
 
@@ -155,16 +155,19 @@ async function loadLocal(pr: PullRequest, load: number): Promise<LocalResult | n
     return null
   }
   if (!checkout) return unavailable('no_checkout')
+
   try {
     const found = await gitLocalPr(checkout, pr.headRef, pr.baseRef, pr.headOid)
     if (!found) return unavailable('no_branch')
     const { raw, fetchError } = await withRemoteHead(checkout, pr, found)
     const local = parseLocalPr(raw)
     if (!local.mergeBase) return unavailable('no_base')
+
     const diff = await gitDiff(checkout, local.mergeBase, local.tip)
     if (diff === null) throw new Error('git couldn’t compare the branch with its base.')
     const files = parseGitDiff(diff)
     const sync = syncStatus(local.tip, pr.headOid, local.counts)
+
     // Loading again keeps what's on screen until the new difference is there.
     const previous = state.value?.local.status === 'ready' ? state.value.local.value.difference : null
     update(load, {
@@ -352,7 +355,6 @@ const tree = computed(() =>
   }),
 )
 
-/** What the list shows, top to bottom. */
 const rows = computed(() => {
   const { isCollapsed } = useCollapsed()
   return treeRows(tree.value, path => isCollapsed(folderKey(path), false))
@@ -405,6 +407,7 @@ async function setSeen(file: FileChange, seen: boolean) {
   const pr = useWorkspace().currentPr.value
   if (!current || !pr || pr.key !== current.prKey) return
   const { host, store } = services()
+
   if (!onHost(file, seenContext.value.remote)) {
     state.value = {
       ...current,
@@ -415,6 +418,7 @@ async function setSeen(file: FileChange, seen: boolean) {
     await store.setFileSeen(pr.key, file.path, seen ? contentKey(file) : null)
     return
   }
+
   // A local mark on this same content, not handed over yet, would still say seen.
   const pendingMark = !seen && current.localMarks[file.path] === contentKey(file)
   const before = current.viewed[file.path] ?? 'unviewed'
@@ -423,6 +427,7 @@ async function setSeen(file: FileChange, seen: boolean) {
     viewed: { ...current.viewed, [file.path]: seen ? 'viewed' : 'unviewed' },
     localMarks: pendingMark ? without(current.localMarks, file.path) : current.localMarks,
   }
+
   try {
     if (pendingMark) await store.setFileSeen(pr.key, file.path, null)
     await host.setFileViewed(pr.nodeId, file.path, seen)

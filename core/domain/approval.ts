@@ -126,6 +126,7 @@ function stackParents(open: PullSnapshot[]): Map<string, string> {
     if (list) list.push(s)
     else byRepo.set(s.pr.repo, [s])
   }
+
   const parents = new Map<string, string>()
   for (const repoSnapshots of byRepo.values()) {
     for (const { members } of detectStacks(repoSnapshots)) {
@@ -134,5 +135,6 @@ function stackParents(open: PullSnapshot[]): Map<string, string> {
       }
     }
   }
+
   return parents
 }

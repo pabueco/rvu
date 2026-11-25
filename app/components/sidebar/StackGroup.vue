@@ -12,9 +12,11 @@ const props = defineProps<{
 }>()
 
 const { isCollapsed, toggle, expand } = useCollapsed()
+const { selection, prListDensity } = useWorkspace()
+const { unread } = useActionRuns()
+
 const key = computed(() => collapseKeys.sidebarStack(props.role, props.stack.key))
 const collapsed = computed(() => isCollapsed(key.value, props.collapsedByDefault))
-const { selection, prListDensity } = useWorkspace()
 const compact = computed(() => prListDensity.value === 'compact')
 
 // Reveals a PR opened from elsewhere, like the inbox. Only when the selection changes,
@@ -30,7 +32,6 @@ const lead = computed(() => props.stack.buckets[0] ?? null)
 const iconColor = computed(() => (props.stack.tone ? STACK_ICON_CLASSES[props.stack.tone] : 'text-muted'))
 const headlineClass = computed(() => (props.stack.tone && PROGRESS_LABEL_CLASSES[props.stack.tone]) || 'text-muted')
 
-const { unread } = useActionRuns()
 /** So a collapsed stack still shows that one of its PRs has news. */
 const hasUnreadRun = computed(() => props.stack.members.some(member => unread.value.prs.has(member.pr.key)))
 </script>

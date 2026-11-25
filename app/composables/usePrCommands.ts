@@ -6,6 +6,7 @@ import { prStateChanges, type ChangeablePrState } from '@core/domain/prStatus'
 import { openReviewRequests } from '@core/domain/reviewers'
 import { isAuthor, isDirectlyRequested } from '@core/domain/roles'
 import type { PendingReviewComment, ReviewVerdict } from '@core/domain/types'
+import { errorText } from '~/errorText'
 import { openExternal } from '~/platform/tauri'
 import { services } from './useWorkspace'
 
@@ -139,7 +140,6 @@ export function usePrCommands() {
     await openThread(view, comment.id)
   }
 
-  /** Throws the pending review away on the host, with every comment in it. */
   async function discardPendingReview() {
     const pr = currentPr.value
     const review = pendingReview.value
@@ -148,7 +148,7 @@ export function usePrCommands() {
     try {
       await host.deletePendingReview(review.id)
     } catch (e) {
-      toast.add({ title: e instanceof Error ? e.message : String(e), color: 'error' })
+      toast.add({ title: errorText(e), color: 'error' })
       return
     }
     await engine.refresh(pr.key).catch(() => null)
@@ -163,7 +163,7 @@ export function usePrCommands() {
     try {
       for (const change of prStateChanges(pr, target)) await host.changePrState(pr.nodeId, change)
     } catch (e) {
-      toast.add({ title: e instanceof Error ? e.message : String(e), color: 'error' })
+      toast.add({ title: errorText(e), color: 'error' })
     }
     // Also after a failure, since one of two steps may have gone through.
     await engine.refresh(pr.key).catch(() => null)
@@ -185,7 +185,7 @@ export function usePrCommands() {
       if (added.length) await host.requestReviewers(pr.repo, pr.number, added)
       if (removed.length) await host.removeReviewRequests(pr.repo, pr.number, removed)
     } catch (e) {
-      toast.add({ title: e instanceof Error ? e.message : String(e), color: 'error' })
+      toast.add({ title: errorText(e), color: 'error' })
     }
     // Also after a failure, since asking may have gone through before taking back failed.
     await engine.refresh(pr.key).catch(() => null)
@@ -197,7 +197,7 @@ export function usePrCommands() {
     try {
       await refreshCurrentPr()
     } catch (e) {
-      toast.add({ title: e instanceof Error ? e.message : String(e), color: 'error' })
+      toast.add({ title: errorText(e), color: 'error' })
     }
   }
 

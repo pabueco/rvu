@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ruleFromDraft, type DraftLink, type RuleDraft } from '@core/domain/commentLinks'
+import { errorText } from '~/errorText'
 
 // Makes or changes a rule, so the links a tool posts show above every PR's threads.
 const { linkRuleEdit } = useAppDialogs()
@@ -67,7 +68,7 @@ async function save() {
     )
     linkRuleEdit.value = null
   } catch (e) {
-    toast.add({ title: e instanceof Error ? e.message : String(e), color: 'error' })
+    toast.add({ title: errorText(e), color: 'error' })
   } finally {
     saving.value = false
   }

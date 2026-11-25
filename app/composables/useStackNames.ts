@@ -28,6 +28,7 @@ async function nameStack(repo: string, stack: SidebarStack, priority: number) {
   const key = fingerprint(stack)
   if (asking.has(key)) return
   asking.add(key)
+
   try {
     const answer = await llmQueue.request(
       key,
@@ -42,8 +43,10 @@ async function nameStack(repo: string, stack: SidebarStack, priority: number) {
       failed.add(key)
       return
     }
+
     // Turned off while this was running.
     if (!stackNamesEnabled.value) return
+
     const open = new Set<string>()
     for (const { pr } of snapshots.value.values()) {
       if (pr.repo === repo && pr.status === 'open') open.add(pr.key)
@@ -103,7 +106,6 @@ async function loadSaved() {
   savedStackNames.value = loaded
 }
 
-/** Forgets every name and asks again. */
 async function regenerateStackNames() {
   const { repos, savedStackNames } = useWorkspace()
   const { store } = services()

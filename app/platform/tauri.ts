@@ -98,7 +98,6 @@ export async function openExternal(url: string) {
   await openUrl(url)
 }
 
-/** Shows a file or folder in Finder. */
 export function revealInFinder(path: string) {
   return revealItemInDir(path)
 }

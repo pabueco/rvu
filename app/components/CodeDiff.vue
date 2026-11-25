@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { FileDiff, processFile, type FileDiffContentsLoader } from '@pierre/diffs'
 import { diffOptions, diffStyleFor } from '~/codeDisplay'
+import { errorText } from '~/errorText'
 
 type LoadContents = () => Promise<{ old: string; new: string }>
 
@@ -47,7 +48,7 @@ function loaderOf(loadContents: LoadContents): FileDiffContentsLoader {
       }
     } catch (e) {
       toast.add({
-        title: `Couldn’t load the file to show more lines: ${e instanceof Error ? e.message : String(e)}`,
+        title: `Couldn’t load the file to show more lines: ${errorText(e)}`,
         color: 'error',
       })
       throw e

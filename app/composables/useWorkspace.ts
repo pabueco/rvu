@@ -67,12 +67,13 @@ import {
 import { parseBranchSummary } from '@adapters/git/branchSummary'
 import { localBranchesFromGtState } from '@adapters/graphite/state'
 import { clampSize, CONTENT_TEXT_SIZE, IMAGE_MAX_WIDTH, UI_ZOOM } from '~/displaySize'
+import { errorText } from '~/errorText'
 import { gitBranchSummary, gtState, tauriDb, tauriTransport } from '~/platform/tauri'
 import { pruneCollapsedGroups } from './useCollapsed'
 
 const VIEWER_SETTING = 'viewer'
-const CHECKOUTS_SETTING = 'checkouts'
 const REFOCUS_SYNC_AFTER_MS = 10_000
+const CLOSED_RETENTION_MS = 30 * 24 * 60 * 60_000
 
 export interface RepoSyncState {
   syncing: boolean
@@ -80,7 +81,6 @@ export interface RepoSyncState {
   lastSyncedAt: number | null
   error: string | null
   offline: boolean
-  /** When the next poll is due. */
   nextSyncAt: number | null
 }
 
@@ -103,57 +103,69 @@ const syncStates = ref<Record<string, RepoSyncState>>({})
 /** GitHub's rate limits by resource, as of the last sync. */
 const rateBudgets = shallowRef<Record<string, RateBudget>>({})
 const local = shallowRef<LocalState>(emptyLocalState())
-const localBranches = shallowRef<Record<string, LocalBranch[]>>({})
-const branchesCheckedAt = new Map<string, number>()
-const BRANCHES_INTERVAL_MS = 5 * 60_000
-const POLICY_SETTING = 'ignoredLogins'
-const CLOSED_RETENTION_MS = 30 * 24 * 60 * 60_000
-const ignoredLogins = shallowRef<string[]>([])
-const COUNTED_BOTS_SETTING = 'countedBots'
-const countedBots = shallowRef<string[]>([])
-const REVIEW_BOTS_SETTING = 'reviewBots'
-/** Bots whose reviews count toward a PR's approvals. Apart from `countedBots`, as a bot's comments can be worth reading while its verdict isn't one anyone waits for. */
-const reviewBots = shallowRef<string[]>([])
-const REQUIRE_ALL_APPROVALS_SETTING = 'requireAllApprovals'
-const requireAllApprovals = shallowRef(DEFAULT_APPROVAL_RULES.requireAllApprovals)
-const LINK_RULES_SETTING = 'linkRules'
-const linkRules = shallowRef<LinkRule[]>([])
-const TITLE_FORMAT_SETTING = 'prTitleFormat'
-const DENSITY_SETTING = 'prListDensity'
-const titleFormat = shallowRef(DEFAULT_TITLE_FORMAT)
-export type PrListDensity = 'default' | 'compact'
-const prListDensity = shallowRef<PrListDensity>('default')
-const REPLY_PLACEMENT_SETTING = 'replyPlacement'
-export type ReplyPlacement = 'bottom' | 'right'
-const replyPlacement = shallowRef<ReplyPlacement>('bottom')
-const SPLIT_PREVIEW_SETTING = 'splitPreview'
-const splitPreview = shallowRef(false)
-const SHOW_AVATARS_SETTING = 'showAvatars'
-const showAvatars = shallowRef(true)
-const SIDEBAR_HIDDEN_SETTING = 'sidebarHidden'
-const sidebarHidden = shallowRef(false)
-const UI_ZOOM_SETTING = 'uiZoom'
-const uiZoom = shallowRef(UI_ZOOM.default)
-const CONTENT_TEXT_SIZE_SETTING = 'contentTextSize'
-const contentTextSize = shallowRef(CONTENT_TEXT_SIZE.default)
-const IMAGE_MAX_WIDTH_SETTING = 'imageMaxWidth'
-const imageMaxWidth = shallowRef(IMAGE_MAX_WIDTH.default)
-const MENU_BAR_SETTING = 'showInMenuBar'
-const showInMenuBar = shallowRef(true)
 const prLoad = shallowRef<Record<string, 'loading' | 'done' | 'failed'>>({})
 const savedStackNames = shallowRef<Record<string, SavedStackName[]>>({})
 const stackNamesEnabled = shallowRef(true)
+
+const localBranches = shallowRef<Record<string, LocalBranch[]>>({})
+const branchesCheckedAt = new Map<string, number>()
+const BRANCHES_INTERVAL_MS = 5 * 60_000
+const graphiteCheckouts = shallowRef<Record<string, boolean>>({})
+
+const CHECKOUTS_SETTING = 'checkouts'
+const checkouts = shallowRef<Record<string, string>>({})
+
 const PROVIDERS_SETTING = 'providers'
 /** Only what the viewer chose. A repo that isn't here is on auto. */
 const providerModes = shallowRef<Record<string, Provider>>({})
-const graphiteCheckouts = shallowRef<Record<string, boolean>>({})
 
-/** Applies a local link for a reply GitHub can't connect to its thread. */
-async function linkReply(threadKey: string, at: string) {
-  local.value = { ...local.value, sentReplies: { ...local.value.sentReplies, [threadKey]: at } }
-  await store.addSentLink(threadKey, at)
-}
-const checkouts = shallowRef<Record<string, string>>({})
+const POLICY_SETTING = 'ignoredLogins'
+const ignoredLogins = shallowRef<string[]>([])
+
+const COUNTED_BOTS_SETTING = 'countedBots'
+const countedBots = shallowRef<string[]>([])
+
+const REVIEW_BOTS_SETTING = 'reviewBots'
+/** Bots whose reviews count toward a PR's approvals. Apart from `countedBots`, as a bot's comments can be worth reading while its verdict isn't one anyone waits for. */
+const reviewBots = shallowRef<string[]>([])
+
+const REQUIRE_ALL_APPROVALS_SETTING = 'requireAllApprovals'
+const requireAllApprovals = shallowRef(DEFAULT_APPROVAL_RULES.requireAllApprovals)
+
+const LINK_RULES_SETTING = 'linkRules'
+const linkRules = shallowRef<LinkRule[]>([])
+
+const TITLE_FORMAT_SETTING = 'prTitleFormat'
+const titleFormat = shallowRef(DEFAULT_TITLE_FORMAT)
+
+export type PrListDensity = 'default' | 'compact'
+const DENSITY_SETTING = 'prListDensity'
+const prListDensity = shallowRef<PrListDensity>('default')
+
+export type ReplyPlacement = 'bottom' | 'right'
+const REPLY_PLACEMENT_SETTING = 'replyPlacement'
+const replyPlacement = shallowRef<ReplyPlacement>('bottom')
+
+const SPLIT_PREVIEW_SETTING = 'splitPreview'
+const splitPreview = shallowRef(false)
+
+const SHOW_AVATARS_SETTING = 'showAvatars'
+const showAvatars = shallowRef(true)
+
+const SIDEBAR_HIDDEN_SETTING = 'sidebarHidden'
+const sidebarHidden = shallowRef(false)
+
+const UI_ZOOM_SETTING = 'uiZoom'
+const uiZoom = shallowRef(UI_ZOOM.default)
+
+const CONTENT_TEXT_SIZE_SETTING = 'contentTextSize'
+const contentTextSize = shallowRef(CONTENT_TEXT_SIZE.default)
+
+const IMAGE_MAX_WIDTH_SETTING = 'imageMaxWidth'
+const imageMaxWidth = shallowRef(IMAGE_MAX_WIDTH.default)
+
+const MENU_BAR_SETTING = 'showInMenuBar'
+const showInMenuBar = shallowRef(true)
 
 export type Selection =
   | { kind: 'folder'; id: FolderId }
@@ -168,9 +180,11 @@ export const isPage = (place: Selection) => place.kind === 'overview' || place.k
 
 const FOLDER_VIEWS_SETTING = 'folderViews'
 const folderViews = shallowRef(DEFAULT_FOLDER_VIEWS)
+
 const FOLDER_FILTERS_SETTING = 'folderFilters'
 const DEFAULT_FOLDER_FILTERS: Record<FilterableFolder, RoleFilter> = { inbox: 'all', waiting: 'all', actions: 'all' }
 const folderFilters = shallowRef(DEFAULT_FOLDER_FILTERS)
+
 const OVERVIEW_REPO_SETTING = 'overviewRepo'
 const overviewRepoSetting = shallowRef<string | null>(null)
 /** The repo the Overview shows, or null for all of them, as for one that's been removed. */
@@ -178,8 +192,10 @@ const overviewRepo = computed(() => {
   const repo = overviewRepoSetting.value
   return repo && repos.value.includes(repo) ? repo : null
 })
+
 const OVERVIEW_FILTER_SETTING = 'overviewFilter'
 const overviewFilter = shallowRef<RoleFilter>('all')
+
 const OVERVIEW_SORT_SETTING = 'overviewSort'
 const overviewSort = shallowRef<OverviewSort>('waiting')
 
@@ -321,7 +337,7 @@ async function syncRepo(repo: string, force = false) {
     error = e
     failures.set(repo, (failures.get(repo) ?? 0) + 1)
     state.offline = e instanceof HostError && e.kind === 'network'
-    state.error = e instanceof Error ? e.message : String(e)
+    state.error = errorText(e)
     if (e instanceof HostError && e.kind === 'auth') authFailed(e.message)
   } finally {
     state.syncing = false
@@ -437,6 +453,7 @@ async function start() {
     })
 
     local.value = await store.loadLocalState()
+
     checkouts.value = (await store.getSetting<Record<string, string>>(CHECKOUTS_SETTING)) ?? {}
     providerModes.value = (await store.getSetting<Record<string, Provider>>(PROVIDERS_SETTING)) ?? {}
     folderViews.value = {
@@ -466,6 +483,7 @@ async function start() {
     contentTextSize.value = (await store.getSetting<number>(CONTENT_TEXT_SIZE_SETTING)) ?? CONTENT_TEXT_SIZE.default
     imageMaxWidth.value = (await store.getSetting<number>(IMAGE_MAX_WIDTH_SETTING)) ?? IMAGE_MAX_WIDTH.default
     showInMenuBar.value = (await store.getSetting<boolean>(MENU_BAR_SETTING)) ?? true
+
     await store.pruneClosed(new Date(Date.now() - CLOSED_RETENTION_MS).toISOString())
     publish(await engine.load())
     repos.value = await store.listRepos()
@@ -479,13 +497,13 @@ async function start() {
     for (const repo of repos.value) void syncRepo(repo)
   } catch (e) {
     started = false
-    failure.value = e instanceof Error ? e.message : String(e)
+    failure.value = errorText(e)
     phase.value = e instanceof HostError && e.kind === 'auth' ? 'auth_failed' : 'failed'
   }
 }
 
 /** Accepts "owner/name" or a github.com URL. */
-export function parseRepoInput(input: string): string | null {
+function parseRepoInput(input: string): string | null {
   const match = input
     .trim()
     .replace(/^https?:\/\/(www\.)?github\.com\//, '')
@@ -511,7 +529,7 @@ async function addRepo(input: string): Promise<string | null> {
     if (e instanceof HostError && e.kind === 'not_found') {
       return `${parsed} wasn't found, or your gh account can't see it.`
     }
-    return e instanceof Error ? e.message : String(e)
+    return errorText(e)
   }
 }
 
@@ -521,6 +539,7 @@ async function removeRepo(repo: string) {
   failures.delete(repo)
   await store.removeRepo(repo)
   engine.forget(repo)
+
   repos.value = repos.value.filter(r => r !== repo)
   const next = new Map(snapshots.value)
   for (const [key, s] of next) {
@@ -530,6 +549,7 @@ async function removeRepo(repo: string) {
   if (!isAvailable(selection.value)) {
     selection.value = { kind: 'folder', id: 'inbox' }
   }
+
   delete syncStates.value[repo]
   savedStackNames.value = Object.fromEntries(Object.entries(savedStackNames.value).filter(([key]) => key !== repo))
   forgetClosedGroups()
@@ -634,7 +654,6 @@ const roleOf = computed(() => {
   }
 })
 
-/** The folder on screen, if it's one that can be filtered. */
 const filterableFolder = computed<FilterableFolder | null>(() => {
   const current = selection.value
   return current.kind === 'folder' && isFilterable(current.id) ? current.id : null
@@ -698,7 +717,6 @@ const currentPr = computed<PullRequest | null>(() => {
   return selectedThread.value?.pr ?? null
 })
 
-/** The stack the current PR is in. */
 const currentStack = computed<StackView | null>(() => {
   const pr = currentPr.value
   if (!pr) return null
@@ -963,7 +981,7 @@ async function resolveThreads(views: ThreadView[]): Promise<{ failed: number; er
       await setResolved(view, true)
     } catch (e) {
       failed++
-      error ??= e instanceof Error ? e.message : String(e)
+      error ??= errorText(e)
     }
   }
   return { failed, error }
@@ -985,6 +1003,12 @@ async function clearOverride(view: ThreadView) {
   delete overrides[view.thread.key]
   local.value = { ...local.value, overrides }
   await store.setOverride(view.thread.key, null)
+}
+
+/** Applies a local link for a reply GitHub can't connect to its thread. */
+async function linkReply(threadKey: string, at: string) {
+  local.value = { ...local.value, sentReplies: { ...local.value.sentReplies, [threadKey]: at } }
+  await store.addSentLink(threadKey, at)
 }
 
 const MENTIONS_MAX_AGE_MS = 24 * 60 * 60_000
@@ -1025,7 +1049,6 @@ async function setCheckout(repo: string, path: string | null) {
   void refreshLocalBranches(repo, true)
 }
 
-/** Repos where some PR carries a Graphite stack comment. */
 const reposWithGraphiteComments = computed(() => {
   const found = new Set<string>()
   for (const s of snapshots.value.values()) {
@@ -1180,16 +1203,15 @@ export function useWorkspace() {
     prTab,
     currentPr,
     sidebar,
-    stackViews,
     overviewItems,
     currentStack,
     loadPrs,
     threads,
-    currentView,
     currentGroups,
     currentThreadTree,
     stackOf,
     folderViews,
+    setFolderView,
     folderFilters,
     setFolderFilter,
     overviewRepo,
@@ -1201,7 +1223,6 @@ export function useWorkspace() {
     filterableFolder,
     currentRoleCounts,
     roleOf,
-    setFolderView,
     folderCounts,
     inboxThreads,
     checkouts,
@@ -1213,11 +1234,11 @@ export function useWorkspace() {
     ignoredLogins,
     setIgnoredLogins,
     countedBots,
+    setCountedBots,
     reviewBots,
     setReviewBots,
     requireAllApprovals,
     setRequireAllApprovals,
-    setCountedBots,
     linkRules,
     setLinkRules,
     linkRuleReach,
@@ -1231,9 +1252,9 @@ export function useWorkspace() {
     replyPlacement,
     setReplyPlacement,
     splitPreview,
+    setSplitPreview,
     showAvatars,
     setShowAvatars,
-    setSplitPreview,
     sidebarHidden,
     setSidebarHidden,
     uiZoom,
@@ -1252,9 +1273,9 @@ export function useWorkspace() {
     stackNamesEnabled,
     start,
     reload,
+    reloading,
     refreshCurrentPr,
     refreshingPr,
-    reloading,
     addRepo,
     removeRepo,
     select,
@@ -1276,6 +1297,5 @@ export function useWorkspace() {
     resolveThreads,
     markDone,
     clearOverride,
-    syncNow: syncRepo,
   }
 }

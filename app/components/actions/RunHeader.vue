@@ -2,7 +2,6 @@
 import { isRunning, type ActionRun } from '@core/actions/run'
 import { formatElapsed, runCard, STATUS_LABELS } from '@core/views/runList'
 
-// Above a run's terminal: what ran, how it's going, and what can be done about it.
 const props = defineProps<{ run: ActionRun; now: number }>()
 
 const { cancel, runAgain, cancelling } = useActionRuns()

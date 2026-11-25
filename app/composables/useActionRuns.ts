@@ -19,6 +19,7 @@ import { folderRuns, panelRuns, prNumberOf } from '@core/views/runList'
 import { groupByStackAndPr } from '@core/views/threadGroups'
 import { unreadMarks } from '@core/views/unread'
 import { disposeTerminal, lastTerminalSize } from '~/components/actions/terminals'
+import { errorText } from '~/errorText'
 import { onRunEnded, runCancel, runsList, runsPrune, runStart, type RunEnded } from '~/platform/runs'
 import { notificationSettings, notify } from './useNotifications'
 import { services, whenReady } from './useWorkspace'
@@ -45,7 +46,6 @@ const focusRequest = shallowRef<{ runId: string } | null>(null)
 const windowFocused = ref(true)
 
 const nowIso = () => new Date().toISOString()
-const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 function apply(changed: ActionRun[]) {
   const byId = new Map(runs.value.map(run => [run.id, run]))
@@ -135,10 +135,12 @@ async function clearFinished(prKey: string) {
 async function onEnded({ runId, exitCode, signal }: RunEnded) {
   const run = findRun(runId)
   if (!run || !isRunning(run)) return
+
   const end = outcomeOf({ exitCode, signal }, cancelling.value.has(runId), nowIso())
   const watched = watchedRunId.value === runId
   const ended = endRun(run, end, watched)
   await save([ended])
+
   const notification = watched
     ? null
     : runNotification(
@@ -147,9 +149,11 @@ async function onEnded({ runId, exitCode, signal }: RunEnded) {
         notificationSettings.value.runs,
       )
   if (notification) notify(notification)
+
   const next = new Set(cancelling.value)
   next.delete(runId)
   cancelling.value = next
+
   // Actions often add worktrees, or commit in them.
   void useWorktrees().refresh(repoOfPrKey(run.prKey))
 }

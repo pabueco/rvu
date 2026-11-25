@@ -93,8 +93,8 @@ describe('sandbox', () => {
     expect(after - before).toBe(0)
   })
 
-  // The findings behind the thread state sweep. Replies bump `updatedAt` a few
-  // seconds late. Resolving doesn't bump it at all.
+  // Why the thread state sweep exists: replies bump `updatedAt` a few seconds
+  // late, and resolving doesn't bump it at all.
   it('replies bump updatedAt eventually, resolving never does', async () => {
     assertSandbox(SANDBOX)
     const pr = await plainPr()

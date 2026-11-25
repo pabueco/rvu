@@ -50,6 +50,7 @@ fn start(
     if !Path::new(folder).is_dir() {
         return Err(format!("{folder} isn't a folder."));
     }
+
     let mut cmd = match launch {
         Launch::Program { program, args } => {
             let mut cmd = Command::new(program);
@@ -62,6 +63,7 @@ fn start(
             cmd
         }
     };
+
     // The program is looked up on this PATH, not the app's. Its own process group,
     // so it outlives the app.
     cmd.current_dir(folder)
@@ -72,6 +74,7 @@ fn start(
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
         .process_group(0);
+
     let mut child = cmd.spawn().map_err(|e| match e.kind() {
         ErrorKind::NotFound => NOT_FOUND.to_owned(),
         _ => e.to_string(),

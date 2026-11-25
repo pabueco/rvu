@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// Starts or ends picking PRs to change together, on the Stack tab and the Overview.
 const { selecting, setSelecting } = usePrSelection()
 </script>
 

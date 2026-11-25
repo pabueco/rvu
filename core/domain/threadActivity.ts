@@ -1,6 +1,7 @@
 import { APPROVAL_LABELS } from './approval'
 import { mentionsLogin } from './mentions'
 import { previewOf } from './preview'
+import { sameLogin } from './threadState'
 import { approvalNews, latestActivityAt, type ThreadView } from './threadView'
 import type { ConvEvent } from './types'
 
@@ -52,7 +53,7 @@ function fileOf({ thread }: Pick<ThreadView, 'thread'>): string | null {
 /** Why a thread is worth a look. The first thing that applies is what it says. */
 export function threadActivity(view: ThreadView, viewerLogin: string): ThreadActivity {
   const { lastMessage, review } = view
-  const isViewer = (login: string | undefined) => login?.toLowerCase() === viewerLogin.toLowerCase()
+  const isViewer = (login: string | undefined) => sameLogin(login, viewerLogin)
   const nameOf = (login: string | undefined) => {
     if (isViewer(login)) return 'You'
     return login ?? 'Someone'

@@ -3,6 +3,7 @@ import { prGroupHeader, threadCard, type PrGroupHeader } from '@core/views/threa
 import { groupByStackAndPr } from '@core/views/threadGroups'
 import { inboxView, runView } from '@core/views/threadViews'
 import { emitTo, listen } from '@tauri-apps/api/event'
+import { errorText } from '~/errorText'
 import {
   MENU_BAR_ACTION,
   MENU_BAR_OPENED,
@@ -114,7 +115,7 @@ async function setup() {
     try {
       await run(action)
     } catch (e) {
-      error.value = e instanceof Error ? e.message : String(e)
+      error.value = errorText(e)
     }
   }
 
