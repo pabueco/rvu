@@ -65,6 +65,8 @@ const freeWorktrees = computed(() => worktreeGroups.value.find(g => g.id === 'fr
           <SidebarCountBadge v-if="folderCounts.inbox" :count="folderCounts.inbox" />
         </SidebarNavRow>
       </AppTooltip>
+      <!-- Overview and Inbox are where the work is; the rest is checked now and then. -->
+      <div class="my-1 mx-2 border-t border-default" role="separator" />
       <AppTooltip
         :text="navHints.waiting(folderCounts.waiting, lateWaiting)"
         :shortcut="[waiting.shortcut]"
@@ -73,6 +75,7 @@ const freeWorktrees = computed(() => worktreeGroups.value.find(g => g.id === 'fr
         <SidebarNavRow
           :icon="waiting.icon"
           :label="waiting.label"
+          quiet
           :current="isCurrent(waiting.id)"
           @select="openFolder(waiting.id)"
         >
@@ -87,6 +90,7 @@ const freeWorktrees = computed(() => worktreeGroups.value.find(g => g.id === 'fr
         <SidebarNavRow
           :icon="drafts.icon"
           :label="drafts.label"
+          quiet
           :current="isCurrent(drafts.id)"
           @select="openFolder(drafts.id)"
         >
@@ -100,6 +104,7 @@ const freeWorktrees = computed(() => worktreeGroups.value.find(g => g.id === 'fr
         <SidebarNavRow
           :icon="actions.icon"
           :label="actions.label"
+          quiet
           :current="isCurrent(actions.id)"
           :busy="runningCount > 0"
           @select="openFolder(actions.id)"
@@ -116,6 +121,7 @@ const freeWorktrees = computed(() => worktreeGroups.value.find(g => g.id === 'fr
         <SidebarNavRow
           icon="i-lucide-folders"
           label="Worktrees"
+          quiet
           :current="selection.kind === 'worktrees'"
           @select="select({ kind: 'worktrees' })"
         >

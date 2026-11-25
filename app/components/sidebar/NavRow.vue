@@ -7,6 +7,8 @@ defineProps<{
   current: boolean
   /** A spinner says something is going on without a number to read. */
   busy?: boolean
+  /** Opened less often, so it steps back without losing its label. */
+  quiet?: boolean
 }>()
 defineEmits<{ select: [] }>()
 </script>
@@ -14,12 +16,18 @@ defineEmits<{ select: [] }>()
 <template>
   <button
     type="button"
-    class="w-full flex items-center gap-2 rounded-md px-2 py-1"
-    :class="current ? 'list-item-selected text-highlighted' : 'text-default hover:bg-elevated/50'"
+    class="w-full flex items-center gap-2 rounded-md px-2"
+    :class="[
+      quiet ? 'py-0.5 text-sm' : 'py-1',
+      current ? 'list-item-selected text-highlighted' : ['hover:bg-elevated/50', quiet ? 'text-toned' : 'text-default'],
+    ]"
     :aria-current="current ? 'page' : undefined"
     @click="$emit('select')"
   >
-    <UIcon :name="busy ? 'i-lucide-loader-circle' : icon" class="size-4 text-muted" :class="{ 'animate-spin': busy }" />
+    <UIcon
+      :name="busy ? 'i-lucide-loader-circle' : icon"
+      :class="[quiet ? 'size-3.5 text-dimmed' : 'size-4 text-muted', { 'animate-spin': busy }]"
+    />
     <span class="flex-1 text-left">{{ label }}</span>
     <slot />
   </button>
