@@ -18,16 +18,20 @@ describe('commentPlacementFor', () => {
     expect(commentPlacementFor('inline', 2000)).toBe('inline')
   })
 
-  it('puts comments beside the diff only while the code keeps enough room', () => {
-    expect(commentPlacementFor('beside', 904)).toBe('beside')
-    expect(commentPlacementFor('beside', 903)).toBe('inline')
+  it('keeps beside at any width', () => {
+    expect(commentPlacementFor('beside', 300)).toBe('beside')
+  })
+
+  it('puts comments beside the diff on auto only while the code keeps enough room', () => {
+    expect(commentPlacementFor('auto', 904)).toBe('beside')
+    expect(commentPlacementFor('auto', 903)).toBe('inline')
   })
 })
 
 describe('storedCodeDisplay', () => {
   it('fills settings saved before they existed with their defaults', () => {
     expect(storedCodeDisplay({ wrap: false })).toEqual({ ...DEFAULT_CODE_DISPLAY, wrap: false })
-    expect(storedCodeDisplay(null).comments).toBe('beside')
+    expect(storedCodeDisplay(null).comments).toBe('auto')
   })
 })
 

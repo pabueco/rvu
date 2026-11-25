@@ -4,7 +4,7 @@ import { themes } from '@pierre/theming/themes'
 export type DiffLayout = 'auto' | 'split' | 'stacked'
 export type ChangeMarkers = 'bars' | 'classic' | 'none'
 export type ChangedWords = 'word-alt' | 'char' | 'none'
-export type CommentPlacement = 'beside' | 'inline'
+export type CommentPlacement = 'auto' | 'beside' | 'inline'
 
 /** How code looks: diffs and their theme, and the code font everywhere. */
 export interface CodeDisplay {
@@ -34,7 +34,7 @@ export const DEFAULT_CODE_DISPLAY: CodeDisplay = {
   wrap: true,
   backgrounds: true,
   lineNumbers: true,
-  comments: 'beside',
+  comments: 'auto',
   font: '',
   fontFeatures: '',
   lightTheme: 'pierre-light-soft',
@@ -107,11 +107,12 @@ export function diffStyleFor(layout: DiffLayout, width: number): 'split' | 'unif
 
 /** The column for comments beside the diff: 320px of cards and a 24px gap. */
 export const COMMENT_COLUMN_WIDTH = 344
-/** Below this much room for the code itself, comments move between the lines instead. */
+/** Below this much room for the code itself, `auto` moves comments between the lines. */
 export const MIN_CODE_WIDTH_BESIDE = 560
 
-export function commentPlacementFor(setting: CommentPlacement, width: number): CommentPlacement {
-  return setting === 'beside' && width - COMMENT_COLUMN_WIDTH >= MIN_CODE_WIDTH_BESIDE ? 'beside' : 'inline'
+export function commentPlacementFor(setting: CommentPlacement, width: number): 'beside' | 'inline' {
+  if (setting === 'auto') return width - COMMENT_COLUMN_WIDTH >= MIN_CODE_WIDTH_BESIDE ? 'beside' : 'inline'
+  return setting
 }
 
 /**

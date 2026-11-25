@@ -15,13 +15,15 @@ import { whenPicked } from './options'
 
 const { codeDisplay, setCodeDisplay } = useCodeDisplay()
 
-const layoutOptions: { label: string; value: DiffLayout }[] = [
-  { label: 'Auto', value: 'auto' },
+/** Auto's tooltip says what it picks, which the other options say in their names. */
+const layoutOptions: { label: string; value: DiffLayout; tooltip?: string }[] = [
+  { label: 'Auto', value: 'auto', tooltip: 'Side by side when there’s room, stacked when the diff is narrow' },
   { label: 'Side by side', value: 'split' },
   { label: 'Stacked', value: 'stacked' },
 ]
-const commentOptions: { label: string; value: CommentPlacement }[] = [
-  { label: 'Beside the diff', value: 'beside' },
+const commentOptions: { label: string; value: CommentPlacement; tooltip?: string }[] = [
+  { label: 'Auto', value: 'auto', tooltip: 'Beside the diff when there’s room, between the lines when it’s narrow' },
+  { label: 'Beside', value: 'beside' },
   { label: 'Inline', value: 'inline' },
 ]
 const markerOptions: { label: string; value: ChangeMarkers }[] = [
@@ -123,7 +125,7 @@ const SAMPLE_PATCH = `diff --git a/src/retry.ts b/src/retry.ts
       <CodeDiff label="Sample diff" :patch="SAMPLE_PATCH" />
     </figure>
     <div class="min-w-0 space-y-5 @3xl:col-start-1 @3xl:row-start-1">
-      <SettingsSection label="Diffs">
+      <SettingsSection label="Theme">
         <SettingsRow v-slot="{ id }" label="Light theme">
           <USelectMenu
             :id="id"
@@ -155,10 +157,10 @@ const SAMPLE_PATCH = `diff --git a/src/retry.ts b/src/retry.ts
             @update:model-value="setCodeDisplay({ themeBackground: $event })"
           />
         </SettingsRow>
-        <SettingsRow
-          label="Layout"
-          description="Auto shows side by side when there’s room, and stacked when the diff is narrow."
-        >
+      </SettingsSection>
+
+      <SettingsSection label="Layout">
+        <SettingsRow label="Diff view">
           <UTabs
             :model-value="codeDisplay.layout"
             :items="layoutOptions"
@@ -168,9 +170,16 @@ const SAMPLE_PATCH = `diff --git a/src/retry.ts b/src/retry.ts
             :ui="{ list: 'w-auto' }"
             aria-label="Diff layout"
             @update:model-value="pickLayout"
-          />
+          >
+            <template #default="{ item }">
+              <AppTooltip v-if="item.tooltip" :text="item.tooltip">
+                <span>{{ item.label }}</span>
+              </AppTooltip>
+              <template v-else>{{ item.label }}</template>
+            </template>
+          </UTabs>
         </SettingsRow>
-        <SettingsRow label="Comments" description="Beside the diff moves them between the lines when there isn’t room.">
+        <SettingsRow label="Comments view">
           <UTabs
             :model-value="codeDisplay.comments"
             :items="commentOptions"
@@ -180,8 +189,28 @@ const SAMPLE_PATCH = `diff --git a/src/retry.ts b/src/retry.ts
             :ui="{ list: 'w-auto' }"
             aria-label="Comments"
             @update:model-value="pickComments"
+          >
+            <template #default="{ item }">
+              <AppTooltip v-if="item.tooltip" :text="item.tooltip">
+                <span>{{ item.label }}</span>
+              </AppTooltip>
+              <template v-else>{{ item.label }}</template>
+            </template>
+          </UTabs>
+        </SettingsRow>
+        <SettingsRow v-slot="{ id }" label="Wrap long lines" description="Otherwise they scroll sideways.">
+          <USwitch :id="id" :model-value="codeDisplay.wrap" @update:model-value="setCodeDisplay({ wrap: $event })" />
+        </SettingsRow>
+        <SettingsRow v-slot="{ id }" label="Line numbers">
+          <USwitch
+            :id="id"
+            :model-value="codeDisplay.lineNumbers"
+            @update:model-value="setCodeDisplay({ lineNumbers: $event })"
           />
         </SettingsRow>
+      </SettingsSection>
+
+      <SettingsSection label="Changes">
         <SettingsRow label="Mark changed lines with">
           <UTabs
             :model-value="codeDisplay.markers"
@@ -212,16 +241,6 @@ const SAMPLE_PATCH = `diff --git a/src/retry.ts b/src/retry.ts
             :model-value="codeDisplay.backgrounds"
             @update:model-value="setCodeDisplay({ backgrounds: $event })"
           />
-        </SettingsRow>
-        <SettingsRow v-slot="{ id }" label="Line numbers">
-          <USwitch
-            :id="id"
-            :model-value="codeDisplay.lineNumbers"
-            @update:model-value="setCodeDisplay({ lineNumbers: $event })"
-          />
-        </SettingsRow>
-        <SettingsRow v-slot="{ id }" label="Wrap long lines" description="Otherwise they scroll sideways.">
-          <USwitch :id="id" :model-value="codeDisplay.wrap" @update:model-value="setCodeDisplay({ wrap: $event })" />
         </SettingsRow>
       </SettingsSection>
 
