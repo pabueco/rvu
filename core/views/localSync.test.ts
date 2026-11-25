@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { changesNote, commitsMark, contentFor, syncSummary } from './localSync'
+import { changesNote, commitsMark, contentFor, syncSummary, worktreeSyncNote } from './localSync'
 
 describe('commitsMark', () => {
   it('marks the commits only one side has', () => {
@@ -21,6 +21,21 @@ describe('changesNote', () => {
 
   it('says nothing when git couldn’t tell', () => {
     expect(changesNote(null)).toBeNull()
+  })
+})
+
+describe('worktreeSyncNote', () => {
+  it('says how local stands, then what isn’t committed', () => {
+    expect(worktreeSyncNote({ kind: 'diverged' }, 3)).toBe('Local and remote have diverged\n3 changes not committed')
+    expect(worktreeSyncNote({ kind: 'in_sync' }, 0)).toBe('Local is on the remote commit\nNo uncommitted changes')
+  })
+
+  it('says it can’t count when the remote commit isn’t here', () => {
+    expect(worktreeSyncNote({ kind: 'unknown' }, 0)).toBe('Local isn’t on the remote commit\nNo uncommitted changes')
+  })
+
+  it('leaves out the changes when git couldn’t tell', () => {
+    expect(worktreeSyncNote({ kind: 'ahead', commits: 2 }, null)).toBe('Local is 2 commits ahead of remote')
   })
 })
 

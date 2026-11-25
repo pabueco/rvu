@@ -68,3 +68,11 @@ export function changesNote(changes: number | null): string | null {
   if (changes === null) return null
   return changes ? `${plural(changes, 'change')} not committed` : 'No uncommitted changes'
 }
+
+/**
+ * How a worktree stands, one line each: against its PR's remote head, then what isn't
+ * committed. Whether the changes differ is left out, as telling takes the Files tab's load.
+ */
+export function worktreeSyncNote(sync: SyncStatus, changes: number | null): string {
+  return [syncSummary(sync, null), changesNote(changes)].filter(Boolean).join('\n')
+}
