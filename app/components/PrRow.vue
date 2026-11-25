@@ -128,13 +128,12 @@ watch(
 
     <span class="min-w-0">
       <USkeleton v-if="unknown" class="h-3 w-32" />
-      <AppTooltip v-else :text="item.progress?.label">
-        <span
-          class="block truncate"
-          :class="item.progress ? (PROGRESS_LABEL_CLASSES[item.progress.tone] ?? 'text-muted') : 'text-dimmed'"
-          >{{ item.progress?.label ?? '—' }}</span
-        >
-      </AppTooltip>
+      <span
+        v-else
+        class="block truncate"
+        :class="item.progress ? (PROGRESS_LABEL_CLASSES[item.progress.tone] ?? 'text-muted') : 'text-dimmed'"
+        >{{ item.progress?.label ?? '—' }}</span
+      >
     </span>
 
     <span class="min-w-0 items-center overflow-hidden" :class="WIDE_ONLY">

@@ -30,6 +30,8 @@ export interface PrProgress {
   people: Reviewer[]
   /** Who has the next move when it isn't the viewer, by the names the label uses. */
   waitingOn: string[]
+  /** The next move is nobody's until the checks finish. */
+  waitingOnChecks?: boolean
   /** When it came to this, as far as the PR says: someone was asked, answered or pushed. */
   since: string | null
 }
@@ -122,16 +124,21 @@ function unloaded(s: ProgressInput, ctx: ProgressContext, status: Status): PrPro
 
 const requiresAll = (ctx: ProgressContext) => ctx.requireAllApprovals ?? DEFAULT_APPROVAL_RULES.requireAllApprovals
 
-/** The author's approved PR is theirs to merge, or to get past what's in the way. While checks run, it waits. */
+/**
+ * The author's approved PR is theirs to merge, or to get past what's in the way. While
+ * checks run, it waits. A check that won't start or finish on its own needs them to look.
+ */
 const APPROVED_TONES: Record<ApprovalStage, ProgressTone> = {
   ready: 'ready',
   checks_running: 'waiting',
+  checks_waiting: 'action',
   checks_failing: 'action',
   conflicts: 'action',
 }
 
 function approvedStatus(stage: ApprovalStage, since: string | null, status: Status): PrProgress {
-  return status(APPROVED_TONES[stage], APPROVAL_LABELS[stage], since)
+  const progress = status(APPROVED_TONES[stage], APPROVAL_LABELS[stage], since)
+  return stage === 'checks_running' ? { ...progress, waitingOnChecks: true } : progress
 }
 
 function forAuthor(s: ProgressInput, people: Reviewer[], ctx: ProgressContext, status: Status): PrProgress {

@@ -98,8 +98,8 @@ function bucket(turn: Turn, members: TurnMember[]): TurnBucket {
     case 'merge':
       return { ...base, label: 'Can merge' }
     case 'waiting': {
-      const people = [...new Set(members.flatMap(m => m.progress?.waitingOn ?? []))]
-      if (people.length) return { ...base, label: 'Waiting for', waitingFor: peopleList(people) }
+      const waitingFor = waitingForList(members)
+      if (waitingFor) return { ...base, label: 'Waiting for', waitingFor }
       return { ...base, label: sharedLabel(members) ?? 'Waiting' }
     }
     case 'draft':
@@ -115,6 +115,14 @@ function sharedLabel(members: TurnMember[]): string | undefined {
 
 const peopleList = (people: string[]) =>
   people.length > 3 ? `${people.slice(0, 2).join(', ')} +${people.length - 2}` : people.join(', ')
+
+/** Everyone the PRs wait for, and their checks when some wait only on those: "lucy · checks". */
+function waitingForList(members: TurnMember[]): string | null {
+  const people = [...new Set(members.flatMap(m => m.progress?.waitingOn ?? []))]
+  const checks = members.some(m => m.progress?.waitingOnChecks)
+  const parts = [...(people.length ? [peopleList(people)] : []), ...(checks ? ['checks'] : [])]
+  return parts.length ? parts.join(' · ') : null
+}
 
 /**
  * A bucket as one line, for where a stack shows only its most relevant turn. It says

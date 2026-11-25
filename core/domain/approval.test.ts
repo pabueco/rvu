@@ -11,6 +11,7 @@ const checks = (state: CheckSummary['state']): CheckSummary => ({
   failed: state === 'failure' ? 1 : 0,
   cancelled: state === 'cancelled' ? 1 : 0,
   pending: state === 'pending' ? 1 : 0,
+  waiting: state === 'waiting' ? 1 : 0,
 })
 const pr = (signals: Partial<PrSignals> = {}) =>
   ({ pr: { signals: { reviewDecision: null, mergeable: 'mergeable', checks: null, ...signals } } }) as Pick<
@@ -28,6 +29,7 @@ describe('approvalStage', () => {
 
   it('says what stands in the way', () => {
     expect(approvalStage(pr({ checks: checks('pending') }), approved, true)).toBe('checks_running')
+    expect(approvalStage(pr({ checks: checks('waiting') }), approved, true)).toBe('checks_waiting')
     expect(approvalStage(pr({ checks: checks('failure') }), approved, true)).toBe('checks_failing')
     expect(approvalStage(pr({ checks: checks('cancelled') }), approved, true)).toBe('checks_failing')
     expect(approvalStage(pr({ mergeable: 'conflicting', checks: checks('failure') }), approved, true)).toBe('conflicts')
@@ -122,9 +124,11 @@ describe('prApproval and viewerApprovals', () => {
   it("makes it the viewer's move unless checks are running", () => {
     const running = snapshot({ events: [approve('lucy', 't1')], signals: { checks: checks('pending') } })
     const failing = snapshot({ number: 2, events: [approve('lucy', 't1')], signals: { checks: checks('failure') } })
-    const approvals = viewerApprovals([running, failing], viewer, rules)
+    const waiting = snapshot({ number: 3, events: [approve('lucy', 't1')], signals: { checks: checks('waiting') } })
+    const approvals = viewerApprovals([running, failing, waiting], viewer, rules)
     expect(approvals.get('o/r#1')).toMatchObject({ approval: { stage: 'checks_running' }, mergeTurn: null })
     expect(approvals.get('o/r#2')?.mergeTurn?.stage).toBe('checks_failing')
+    expect(approvals.get('o/r#3')?.mergeTurn?.stage).toBe('checks_waiting')
   })
 
   it('lets a ready PR wait for the PRs under it, as the Overview does', () => {

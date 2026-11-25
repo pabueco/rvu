@@ -165,6 +165,7 @@ describe('checksLabel', () => {
     expect(checksLabel({ ...none, state: 'failure', failed: 2, pending: 3 })).toBe('2 failing')
     expect(checksLabel({ ...none, state: 'cancelled', cancelled: 1 })).toBe('1 cancelled')
     expect(checksLabel({ ...none, state: 'pending', pending: 3 })).toBe('3 running')
+    expect(checksLabel({ ...none, state: 'waiting', waiting: 2 })).toBe('2 waiting')
   })
 
   it('has something to say when every check was skipped', () => {
@@ -176,6 +177,15 @@ describe('checksBreakdown', () => {
   it('lists every kind of result there is, working out the skipped ones', () => {
     expect(checksBreakdown({ state: 'cancelled', total: 43, passed: 38, failed: 0, cancelled: 1, pending: 0 })).toBe(
       '38 passed, 1 cancelled, 4 skipped',
+    )
+  })
+
+  it('counts waiting checks, and reads summaries cached without them', () => {
+    expect(
+      checksBreakdown({ state: 'waiting', total: 4, passed: 2, failed: 0, cancelled: 0, pending: 0, waiting: 1 }),
+    ).toBe('1 waiting, 2 passed, 1 skipped')
+    expect(checksBreakdown({ state: 'success', total: 3, passed: 2, failed: 0, cancelled: 0, pending: 0 })).toBe(
+      '2 passed, 1 skipped',
     )
   })
 

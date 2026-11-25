@@ -7,6 +7,7 @@ interface Case {
   tone?: ProgressTone
   label?: string
   waitingOn?: string[]
+  waitingOnChecks?: boolean
   role?: PrRole
   loaded?: boolean
   since?: string | null
@@ -14,13 +15,18 @@ interface Case {
 
 /** A chain, bottom first: each PR is stacked on the one before it. */
 function chain(...cases: Case[]): TurnMember[] {
-  return cases.map(({ tone, label = tone ?? '', waitingOn = [], role = 'other', loaded = true, since = null }, i) => ({
-    pr: { key: `o/r#${i + 1}` },
-    parentKey: i ? `o/r#${i}` : null,
-    role,
-    progress: tone ? ({ tone, label, people: [], waitingOn, since } satisfies PrProgress) : null,
-    loaded,
-  }))
+  return cases.map(
+    (
+      { tone, label = tone ?? '', waitingOn = [], waitingOnChecks, role = 'other', loaded = true, since = null },
+      i,
+    ) => ({
+      pr: { key: `o/r#${i + 1}` },
+      parentKey: i ? `o/r#${i}` : null,
+      role,
+      progress: tone ? ({ tone, label, people: [], waitingOn, waitingOnChecks, since } satisfies PrProgress) : null,
+      loaded,
+    }),
+  )
 }
 
 const turnsOf = (members: TurnMember[]) => [...memberTurns(members).values()]
@@ -91,6 +97,13 @@ describe('turnBuckets', () => {
       bucketsOf({ tone: 'waiting', waitingOn: ['lucy'] }, { tone: 'waiting', waitingOn: ['lucy', 'ben'] })[0],
     ).toMatchObject({ label: 'Waiting for', waitingFor: 'lucy, ben' })
   })
+
+  it('names checks beside the people, when some PRs only wait for those', () => {
+    expect(
+      bucketsOf({ tone: 'waiting', waitingOnChecks: true }, { tone: 'waiting', waitingOn: ['lucy'] })[0],
+    ).toMatchObject({ label: 'Waiting for', waitingFor: 'lucy · checks' })
+    expect(bucketsOf({ tone: 'waiting', waitingOnChecks: true })[0]).toMatchObject({ waitingFor: 'checks' })
+  })
 })
 
 describe('turnHeadline', () => {
@@ -106,6 +119,9 @@ describe('turnHeadline', () => {
     )
     expect(headline({ tone: 'ready' })).toBe('1 PR can merge now')
     expect(headline({ tone: 'waiting', waitingOn: ['lucy'] })).toBe('Waiting for lucy')
+    expect(headline({ tone: 'waiting', waitingOnChecks: true }, { tone: 'waiting', waitingOn: ['lucy'] })).toBe(
+      'Waiting for lucy · checks',
+    )
     expect(headline({ tone: 'draft' }, { tone: 'draft' })).toBe('2 drafts')
   })
 })

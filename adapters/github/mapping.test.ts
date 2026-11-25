@@ -666,6 +666,26 @@ describe('mapSignals', () => {
     expect(checks).toMatchObject({ state: 'failure', total: 7, passed: 1, failed: 2, cancelled: 1, pending: 2 })
   })
 
+  it("says checks wait once nothing runs, and that one still waiting isn't running", () => {
+    const deploy = run('ci', 'deploy', null, earlier, 'WAITING')
+    const required = {
+      __typename: 'StatusContext',
+      context: 'ci/required',
+      state: 'EXPECTED',
+      targetUrl: null,
+    } as const
+    expect(mapChecks([deploy, required, run('ci', 'ok', 'SUCCESS')])).toMatchObject({
+      state: 'waiting',
+      pending: 0,
+      waiting: 2,
+    })
+    expect(mapChecks([required, run('ci', 'busy', null, earlier, 'IN_PROGRESS')])).toMatchObject({
+      state: 'pending',
+      pending: 1,
+      waiting: 1,
+    })
+  })
+
   it('keeps only the latest run of a job, in whichever order they come', () => {
     expect(mapChecks([run('a', 'test', 'CANCELLED', earlier), run('a', 'test', 'SUCCESS', later)])).toMatchObject({
       state: 'success',

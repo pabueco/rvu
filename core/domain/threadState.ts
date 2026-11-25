@@ -53,6 +53,7 @@ export const DEFAULT_POLICY: StatePolicy = { ignoredLogins: [], countedBots: [],
 const MERGE_REASONS: Record<MergeStage, string> = {
   ready: 'Approved and checks pass, so it’s ready to merge.',
   checks_failing: 'Approved, but checks are failing.',
+  checks_waiting: 'Approved, but checks are waiting for a status or an approval.',
   conflicts: 'Approved, but it has conflicts to resolve.',
 }
 

@@ -97,6 +97,8 @@ export function checksLabel(checks: CheckSummary): string {
       return `${checks.cancelled} cancelled`
     case 'pending':
       return `${checks.pending} running`
+    case 'waiting':
+      return `${checks.waiting ?? 0} waiting`
   }
 }
 
@@ -112,6 +114,7 @@ const CHECK_SECTIONS: { kind: CheckKind; label: string }[] = [
   { kind: 'failed', label: 'Failing' },
   { kind: 'cancelled', label: 'Cancelled' },
   { kind: 'running', label: 'Running' },
+  { kind: 'waiting', label: 'Waiting' },
   { kind: 'passed', label: 'Passed' },
   { kind: 'skipped', label: 'Skipped' },
 ]
@@ -131,11 +134,12 @@ export function checkSections({ items = [] }: Pick<CheckSummary, 'items'>): Chec
 }
 
 /** Everything the label leaves out, such as "40 passed, 40 cancelled, 7 skipped". */
-export function checksBreakdown({ total, passed, failed, cancelled, pending }: CheckSummary): string {
-  const skipped = total - passed - failed - cancelled - pending
+export function checksBreakdown({ total, passed, failed, cancelled, pending, waiting = 0 }: CheckSummary): string {
+  const skipped = total - passed - failed - cancelled - pending - waiting
   return [
     failed && `${failed} failing`,
     pending && `${pending} running`,
+    waiting && `${waiting} waiting`,
     passed && `${passed} passed`,
     cancelled && `${cancelled} cancelled`,
     skipped > 0 && `${skipped} skipped`,

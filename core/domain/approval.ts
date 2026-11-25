@@ -5,11 +5,12 @@ import { detectStacks } from './stacks'
 import type { PullSnapshot, Viewer } from './types'
 
 /** How far the author's approved PR is from merging. */
-export type ApprovalStage = 'ready' | 'checks_running' | 'checks_failing' | 'conflicts'
+export type ApprovalStage = 'ready' | 'checks_running' | 'checks_waiting' | 'checks_failing' | 'conflicts'
 
 export const APPROVAL_LABELS: Record<ApprovalStage, string> = {
   ready: 'Ready to merge',
   checks_running: 'Approved · checks running',
+  checks_waiting: 'Approved · checks waiting',
   checks_failing: 'Approved · checks failing',
   conflicts: 'Approved · conflicts',
 }
@@ -42,6 +43,7 @@ export function approvalStage(
   const checks = s.pr.signals?.checks?.state
   if (checks === 'failure' || checks === 'cancelled') return 'checks_failing'
   if (checks === 'pending') return 'checks_running'
+  if (checks === 'waiting') return 'checks_waiting'
   return 'ready'
 }
 

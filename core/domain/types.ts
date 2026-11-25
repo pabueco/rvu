@@ -21,7 +21,11 @@ export type ReviewVerdict = 'comment' | 'approve' | 'request_changes'
 export type ReviewDecision = 'approved' | 'changes_requested' | 'review_required'
 export type Mergeable = 'mergeable' | 'conflicting' | 'unknown'
 
-export type CheckKind = 'failed' | 'cancelled' | 'running' | 'passed' | 'skipped'
+/**
+ * `waiting` is a check that won't move on its own: a required status nothing has
+ * reported yet, or a job held for someone to approve its deployment.
+ */
+export type CheckKind = 'failed' | 'cancelled' | 'running' | 'waiting' | 'passed' | 'skipped'
 
 /** A failure that says something beyond the check not passing. */
 export type CheckFailure = 'timed_out' | 'startup_failure' | 'action_required' | 'error'
@@ -43,12 +47,14 @@ export interface CheckDetail {
 }
 
 export interface CheckSummary {
-  state: 'success' | 'failure' | 'cancelled' | 'pending'
+  state: 'success' | 'failure' | 'cancelled' | 'pending' | 'waiting'
   total: number
   passed: number
   failed: number
   cancelled: number
   pending: number
+  /** Missing from summaries cached before this was added, until the PR is next read. */
+  waiting?: number
   /** Missing from summaries cached before this was added, until the PR is next read. */
   items?: CheckItem[]
 }

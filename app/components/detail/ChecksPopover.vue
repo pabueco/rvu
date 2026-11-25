@@ -14,6 +14,7 @@ const ROW_ICONS: Record<CheckKind, { name: string; class: string }> = {
   failed: { name: 'i-lucide-circle-x', class: 'text-error' },
   cancelled: { name: 'i-lucide-circle-slash', class: 'text-muted' },
   running: { name: 'i-lucide-circle-dashed', class: 'text-warning' },
+  waiting: { name: 'i-lucide-circle-pause', class: 'text-warning' },
   passed: { name: 'i-lucide-circle-check', class: 'text-success' },
   skipped: { name: 'i-lucide-circle-minus', class: 'text-dimmed' },
 }
@@ -25,6 +26,7 @@ const COLLAPSED_BY_DEFAULT: Record<CheckKind, boolean> = {
   failed: false,
   cancelled: false,
   running: false,
+  waiting: false,
   passed: true,
   skipped: true,
 }

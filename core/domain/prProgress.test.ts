@@ -15,6 +15,7 @@ const noSignals: PrSignals = { reviewDecision: null, mergeable: 'mergeable', che
 const passing: CheckSummary = { state: 'success', total: 1, passed: 1, failed: 0, cancelled: 0, pending: 0 }
 const failing: CheckSummary = { state: 'failure', total: 1, passed: 0, failed: 1, cancelled: 0, pending: 0 }
 const running: CheckSummary = { state: 'pending', total: 1, passed: 0, failed: 0, cancelled: 0, pending: 1 }
+const stuck: CheckSummary = { state: 'waiting', total: 1, passed: 0, failed: 0, cancelled: 0, pending: 0, waiting: 1 }
 
 interface Case {
   author?: string
@@ -155,7 +156,15 @@ describe('prProgress for the author', () => {
       tone: 'waiting',
       label: 'Approved · checks running',
       waitingOn: [],
+      waitingOnChecks: true,
     })
+  })
+
+  it("makes checks that won't move on their own the author's move once approved", () => {
+    const events = [review('lucy', 'APPROVED', '1')]
+    const progress = mine({ events, signals: { checks: stuck } })
+    expect(progress).toMatchObject({ tone: 'action', label: 'Approved · checks waiting' })
+    expect(progress?.waitingOnChecks).toBeUndefined()
   })
 
   it("goes by the host's approval without waiting for everyone, when told not to", () => {

@@ -275,7 +275,9 @@ function mapReviewRequesters(raw: RawPull): Record<string, string> {
 const PASSED_CHECKS = new Set(['SUCCESS'])
 const FAILED_CHECKS = new Set(['FAILURE', 'ERROR', 'TIMED_OUT', 'STARTUP_FAILURE', 'ACTION_REQUIRED'])
 const CANCELLED_CHECKS = new Set(['CANCELLED'])
-const PENDING_CHECKS = new Set(['PENDING', 'EXPECTED', 'QUEUED', 'IN_PROGRESS', 'WAITING', 'REQUESTED'])
+const PENDING_CHECKS = new Set(['PENDING', 'QUEUED', 'IN_PROGRESS', 'REQUESTED'])
+/** A required status nothing has reported, or a job held for a deployment approval. */
+const WAITING_CHECKS = new Set(['EXPECTED', 'WAITING'])
 
 /**
  * Graphite's own gate, which stays in progress while a downstack PR is open. It says
@@ -305,6 +307,7 @@ function checkKind(state: string): CheckKind {
   if (FAILED_CHECKS.has(state)) return 'failed'
   if (CANCELLED_CHECKS.has(state)) return 'cancelled'
   if (PENDING_CHECKS.has(state)) return 'running'
+  if (WAITING_CHECKS.has(state)) return 'waiting'
   return PASSED_CHECKS.has(state) ? 'passed' : 'skipped'
 }
 
@@ -362,13 +365,17 @@ export function mapChecks(contexts: RawCheckContext[]): CheckSummary | null {
   const failed = count('failed')
   const cancelled = count('cancelled')
   const pending = count('running')
+  const waiting = count('waiting')
+  // A required status shows as expected until its run starts, so the PR only waits on it once nothing runs.
+  const state = failed ? 'failure' : cancelled ? 'cancelled' : pending ? 'pending' : waiting ? 'waiting' : 'success'
   return {
-    state: failed ? 'failure' : cancelled ? 'cancelled' : pending ? 'pending' : 'success',
+    state,
     total: items.length,
     passed: count('passed'),
     failed,
     cancelled,
     pending,
+    waiting,
     items,
   }
 }
