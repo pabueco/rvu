@@ -6,6 +6,7 @@ import { shortcutKeys } from '~/shortcuts'
 const files = usePrFiles()
 const commands = usePrCommands()
 const toast = useToast()
+const { currentPr } = useWorkspace()
 
 const file = computed(() => files.selectedFile.value)
 const seen = computed(() => (file.value ? files.seenOf(file.value) : null))
@@ -37,6 +38,9 @@ const shownGenerated = ref(new Set<string>())
 const folded = computed(() =>
   Boolean(file.value && isGenerated(file.value.path) && !shownGenerated.value.has(file.value.path)),
 )
+
+const hiddenComments = computed(() => (file.value ? files.hiddenThreadCount(file.value.path) : 0))
+const commentedDiff = ref<{ startComment(place: { subject: 'file' }): Promise<void> } | null>(null)
 
 const scroller = ref<HTMLElement | null>(null)
 watch(
@@ -116,6 +120,16 @@ async function toggleSeen() {
             </template>
           </UButton>
         </AppTooltip>
+        <AppTooltip v-if="files.canComment.value && patch && !folded" text="Comment on file">
+          <UButton
+            icon="i-lucide-message-square-plus"
+            aria-label="Comment on file"
+            variant="ghost"
+            color="neutral"
+            class="shrink-0"
+            @click="commentedDiff?.startComment({ subject: 'file' })"
+          />
+        </AppTooltip>
         <AppTooltip
           v-if="commands.canOpenInEditor.value"
           shortcut="openInEditor"
@@ -156,6 +170,11 @@ async function toggleSeen() {
         <CodeNote v-if="files.source.value === 'difference'" icon="i-lucide-git-compare">
           {{ differenceNote }}
         </CodeNote>
+        <CodeNote v-if="hiddenComments" icon="i-lucide-message-square">
+          {{ hiddenComments === 1 ? '1 comment' : `${hiddenComments} comments` }} on this file
+          {{ hiddenComments === 1 ? 'is' : 'are' }} only shown in Remote.
+          <UButton label="Show in Remote" variant="link" size="xs" class="p-0" @click="files.setSource('remote')" />
+        </CodeNote>
         <CodeNote v-if="file.previousPath && file.patch">
           Renamed from <span class="font-mono">{{ file.previousPath }}</span>
         </CodeNote>
@@ -179,12 +198,15 @@ async function toggleSeen() {
           {{ noLines }}
         </p>
         <!-- Each version gets its own diff: the same patch can sit in different files, and lines shown are loaded from one. -->
-        <CodeDiff
-          v-else-if="patch"
+        <FilesCommentedDiff
+          v-else-if="patch && currentPr"
+          ref="commentedDiff"
           :key="`${files.source.value}:${file.path}`"
-          :label="`Changes in ${file.path}`"
+          :pr="currentPr"
+          :file="file"
           :patch="patch"
           :load-contents="loadContents"
+          :scroller="scroller"
         />
       </div>
     </template>

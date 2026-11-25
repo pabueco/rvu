@@ -1,0 +1,176 @@
+<script setup lang="ts">
+import type { FileChange } from '@core/domain/prFiles'
+import type { CommentPlace, PullRequest } from '@core/domain/types'
+import { commentItems, type CommentItem, type CommentLines } from '@core/views/diffComments'
+import { commentPlacementFor } from '~/codeDisplay'
+import type { LineMark } from '~/diffMarks'
+import { errorText } from '~/errorText'
+
+/** A file's diff with its threads and new comments, at their lines or beside them. */
+const props = defineProps<{
+  pr: PullRequest
+  file: FileChange
+  patch: string
+  loadContents?: () => Promise<{ old: string; new: string }>
+  /** What scrolls the diff, to bring lines into view. */
+  scroller: HTMLElement | null
+}>()
+
+const files = usePrFiles()
+const { newCommentsOn, startNewComment } = useDrafts()
+const { codeDisplay } = useCodeDisplay()
+const toast = useToast()
+
+const drafts = computed(() =>
+  files.canComment.value
+    ? newCommentsOn(props.pr.key, props.file.path).filter(draft =>
+        files.showsPlace(props.file.path, draft.anchor.place),
+      )
+    : [],
+)
+const items = computed(() => commentItems(files.threadsShownFor(props.file.path), drafts.value, props.pr.headOid))
+const itemOf = computed(
+  () => new Map<string, CommentItem>([...items.value.above, ...items.value.onLines].map(item => [item.key, item])),
+)
+/** The item at a key, as a list of none or one, for the slots that are given only a key. */
+function itemsAt(key: string): CommentItem[] {
+  const item = itemOf.value.get(key)
+  return item ? [item] : []
+}
+
+const container = ref<HTMLElement | null>(null)
+const width = ref(0)
+const resized = new ResizeObserver(([entry]) => {
+  if (entry) width.value = entry.contentRect.width
+})
+watch(container, (element, previous) => {
+  if (previous) resized.unobserve(previous)
+  if (element) resized.observe(element)
+})
+onBeforeUnmount(() => resized.disconnect())
+
+/** A diff without comments keeps its whole width. */
+const beside = computed(
+  () => itemOf.value.size > 0 && commentPlacementFor(codeDisplay.value.comments, width.value) === 'beside',
+)
+
+/** Beside the diff, a card lines up with its first line. Between the lines, it goes after the last. */
+const annotations = computed(() =>
+  items.value.onLines.map(({ key, lines }) => ({
+    key,
+    side: lines.side,
+    line: beside.value ? lines.start : lines.end,
+  })),
+)
+const anchors = shallowRef(new Map<string, HTMLElement>())
+const marginCards = computed(() => [
+  ...items.value.above.map(({ key }) => ({ key, anchor: 'top' as const })),
+  ...items.value.onLines.map(({ key }) => ({ key, anchor: anchors.value.get(key) ?? null })),
+])
+
+const marks = computed(() =>
+  items.value.onLines.flatMap((item): LineMark[] =>
+    item.kind === 'thread' ? [{ ...item.lines, tone: item.thread.needsYou ? 'attention' : 'neutral' }] : [],
+  ),
+)
+
+const hovered = ref<string | null>(null)
+/** The thread whose lines were asked for, which stays tinted until another is. */
+const picked = ref<string | null>(null)
+const highlight = computed<CommentLines | null>(() => {
+  const key = hovered.value ?? picked.value
+  return (key && itemOf.value.get(key)?.lines) || null
+})
+
+function hover(key: string, on: boolean) {
+  if (on) hovered.value = key
+  else if (hovered.value === key) hovered.value = null
+}
+
+function showLines(key: string) {
+  picked.value = key
+  const anchor = anchors.value.get(key)
+  const pane = props.scroller
+  if (!anchor || !pane) return
+  // Not `scrollIntoView`, which can also move the page behind the pane.
+  pane.scrollTop += anchor.getBoundingClientRect().top - pane.getBoundingClientRect().top - pane.clientHeight / 3
+}
+
+/** Resolved and outdated threads start as one line. */
+const expanded = ref(new Set<string>())
+const collapsed = (item: CommentItem) =>
+  item.kind === 'thread' &&
+  item.thread.view !== null &&
+  (item.thread.resolved || !item.thread.place) &&
+  !expanded.value.has(item.key)
+
+function toggle(key: string) {
+  const next = new Set(expanded.value)
+  if (!next.delete(key)) next.add(key)
+  expanded.value = next
+}
+
+/** The new comment whose box takes the focus once it's there. */
+const focusing = ref<string | null>(null)
+
+async function startComment(place: CommentPlace) {
+  try {
+    focusing.value = await startNewComment(props.pr, props.file.path, place)
+  } catch (e) {
+    toast.add({ title: `Couldn’t start a comment: ${errorText(e)}`, color: 'error' })
+  }
+}
+
+/** Locally, the old side is the local merge base, whose line numbers may not be GitHub's. */
+function onComment(lines: CommentLines) {
+  if (files.source.value === 'local' && lines.side === 'old') return
+  void startComment({ subject: 'lines', ...lines, startSide: lines.side })
+}
+
+const bindings = (item: CommentItem) => ({
+  item,
+  pr: props.pr,
+  patch: props.patch,
+  collapsed: collapsed(item),
+  autofocus: item.key === focusing.value,
+  onHover: (on: boolean) => hover(item.key, on),
+  onFocusLines: () => showLines(item.key),
+  onToggle: () => toggle(item.key),
+  onFocused: () => {
+    focusing.value = null
+  },
+})
+
+defineExpose({ startComment })
+</script>
+
+<template>
+  <div ref="container" :class="beside ? 'flex items-start gap-6' : 'space-y-2'">
+    <template v-if="!beside">
+      <FilesDiffComment v-for="item in items.above" :key="item.key" v-bind="bindings(item)" />
+    </template>
+    <CodeDiff
+      class="min-w-0 flex-1"
+      :label="`Changes in ${file.path}`"
+      :patch="patch"
+      :load-contents="loadContents"
+      :annotations="annotations"
+      :marks="marks"
+      :highlight="highlight"
+      :commenting="files.canComment.value"
+      @comment="onComment"
+      @annotations-rendered="anchors = $event"
+    >
+      <template #annotation="{ annotationKey }">
+        <div v-if="!beside" class="p-2">
+          <FilesDiffComment v-for="item in itemsAt(annotationKey)" :key="item.key" v-bind="bindings(item)" />
+        </div>
+      </template>
+    </CodeDiff>
+    <FilesCommentMargin v-if="beside" class="w-80 shrink-0" :cards="marginCards" :container="container">
+      <template #card="{ cardKey }">
+        <FilesDiffComment v-for="item in itemsAt(cardKey)" :key="item.key" v-bind="bindings(item)" />
+      </template>
+    </FilesCommentMargin>
+  </div>
+</template>

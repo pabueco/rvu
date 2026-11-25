@@ -6,7 +6,7 @@ import type { DiffThread } from '@core/views/diffComments'
 import { openExternal } from '~/platform/tauri'
 
 const props = defineProps<{ thread: DiffThread; collapsed: boolean }>()
-const emit = defineEmits<{ hover: [on: boolean]; focusLines: []; toggle: [] }>()
+const emit = defineEmits<{ focusLines: []; toggle: [] }>()
 
 const { snapshots, policy } = useWorkspace()
 const now = useNow(60_000)
@@ -31,22 +31,10 @@ const summary = computed(() => {
     replies: replies === 1 ? '1 reply' : replies ? `${replies} replies` : '',
   }
 })
-
-/** Leaving for something inside the card, such as its editor, is still being on it. */
-function onFocusOut(event: FocusEvent) {
-  const card = event.currentTarget as HTMLElement
-  if (!card.contains(event.relatedTarget as Node | null)) emit('hover', false)
-}
 </script>
 
 <template>
-  <UCard
-    :ui="{ root: 'w-full overflow-visible', header: 'px-3 py-2 sm:px-3', body: 'p-0 sm:p-0' }"
-    @mouseenter="emit('hover', true)"
-    @mouseleave="emit('hover', false)"
-    @focusin="emit('hover', true)"
-    @focusout="onFocusOut"
-  >
+  <UCard :ui="{ root: 'w-full overflow-visible', header: 'px-3 py-2 sm:px-3', body: 'p-0 sm:p-0' }">
     <template #header>
       <div class="flex items-center gap-2">
         <AppTooltip :text="thread.place ? 'Show these lines' : 'The lines have changed since this comment'">

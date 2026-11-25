@@ -395,12 +395,16 @@ const commentFilterMisses = computed(() => commentFilter.value?.kind === 'person
 const showsInLocal = (place: CommentPlace | null) =>
   place !== null && (place.subject === 'file' || place.side === 'new')
 
+/** Whether the version on screen can show a comment at this place of the file. */
+function showsPlace(path: string, place: CommentPlace | null): boolean {
+  if (source.value === 'remote') return true
+  if (source.value === 'difference' || differing.value.has(path)) return false
+  return showsInLocal(place)
+}
+
 /** The file's threads the version on screen can place. */
 function threadsShownFor(path: string): DiffThread[] {
-  const ofFile = diffThreads.value.filter(t => t.path === path)
-  if (source.value === 'remote') return ofFile
-  if (source.value === 'difference' || differing.value.has(path)) return []
-  return ofFile.filter(t => showsInLocal(t.place))
+  return diffThreads.value.filter(t => t.path === path && showsPlace(path, t.place))
 }
 
 /** The file's threads Local can't place, for pointing to Remote. */
@@ -618,6 +622,7 @@ export function usePrFiles() {
     diffThreads,
     commentMenu,
     threadCounts,
+    showsPlace,
     threadsShownFor,
     hiddenThreadCount,
     canComment,

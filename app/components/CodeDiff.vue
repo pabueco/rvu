@@ -15,6 +15,7 @@ import { errorText } from '~/errorText'
 type LoadContents = () => Promise<{ old: string; new: string }>
 type LineRange = { side: DiffSide; start: number; end: number }
 type Annotation = { key: string }
+type Annotated = { key: string; side: DiffSide; line: number }
 
 const props = defineProps<{
   /** Names the code for screen readers. */
@@ -26,7 +27,7 @@ const props = defineProps<{
   /** Lines to tint, such as the ones a thread is about. */
   highlight?: LineRange | null
   /** Rows for the `annotation` slot, under a line. Line 0 is above the first hunk. */
-  annotations?: { key: string; side: DiffSide; line: number }[]
+  annotations?: Annotated[]
   /** Lines with a bar beside them. */
   marks?: LineMark[]
   /** Offers a "+" on line numbers, which can be dragged over a range. */
@@ -35,7 +36,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   comment: [range: LineRange]
   /** Annotation rows may have moved, so whatever lines up with them measures again. */
-  annotationsRendered: []
+  annotationsRendered: [targets: Map<string, HTMLElement>]
 }>()
 defineSlots<{
   default?: () => unknown
@@ -104,8 +105,12 @@ const targets = shallowRef(new Map<string, HTMLElement>())
 function readTargets() {
   const found = host.value?.querySelectorAll<HTMLElement>('[data-annotation-key]') ?? []
   targets.value = new Map([...found].map(element => [element.dataset.annotationKey!, element]))
-  emit('annotationsRendered')
+  emit('annotationsRendered', targets.value)
 }
+
+// Kept as strings, so a new list with the same marks or annotations doesn't render the diff again.
+const marksCss = computed(() => markCss(props.marks ?? []))
+const annotationsJson = computed(() => JSON.stringify(props.annotations ?? []))
 
 const options = computed((): FileDiffOptions<Annotation, undefined> => ({
   ...diffOptions<Annotation>(
@@ -115,7 +120,7 @@ const options = computed((): FileDiffOptions<Annotation, undefined> => ({
     Boolean(props.loadContents),
   ),
   loadDiffFiles: props.loadContents && loaderOf(props.loadContents),
-  unsafeCSS: APP_SURFACE + markCss(props.marks ?? []),
+  unsafeCSS: APP_SURFACE + marksCss.value,
   enableGutterUtility: props.commenting,
   onGutterUtilityClick: (range: SelectedLineRange) => emit('comment', rangeOf(range)),
   renderAnnotation: annotationTarget,
@@ -128,7 +133,7 @@ const selection = computed(() =>
   props.highlight ? { ...props.highlight, side: pierreSide(props.highlight.side) } : null,
 )
 const lineAnnotations = computed(() =>
-  (props.annotations ?? []).map(({ key, side, line }): DiffLineAnnotation<Annotation> => ({
+  (JSON.parse(annotationsJson.value) as Annotated[]).map(({ key, side, line }): DiffLineAnnotation<Annotation> => ({
     side: pierreSide(side),
     lineNumber: line,
     metadata: { key },

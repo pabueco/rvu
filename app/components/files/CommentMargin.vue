@@ -79,8 +79,6 @@ onBeforeUnmount(() => {
   cancelAnimationFrame(frame)
   sizes.disconnect()
 })
-
-defineExpose({ measure: scheduleMeasure })
 </script>
 
 <template>

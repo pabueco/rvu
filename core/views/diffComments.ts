@@ -1,7 +1,8 @@
 import { placeOf } from '../domain/codeLocation'
 import { sameLogin } from '../domain/threadState'
 import type { ThreadView } from '../domain/threadView'
-import type { Actor, CommentPlace, PendingReviewComment, PullSnapshot, Viewer } from '../domain/types'
+import type { Actor, CommentPlace, DiffSide, PendingReviewComment, PullSnapshot, Viewer } from '../domain/types'
+import { writtenOnOlderHead, type NewCommentDraft } from '../drafts/drafts'
 
 /** A review thread as a file's diff shows it. */
 export interface DiffThread {
@@ -129,4 +130,49 @@ export function threadCountsByPath(threads: DiffThread[]): Map<string, { count: 
     counts.set(thread.path, { count: entry.count + 1, needsYou: entry.needsYou || thread.needsYou })
   }
   return counts
+}
+
+export interface CommentLines {
+  side: DiffSide
+  start: number
+  end: number
+}
+
+/** Something a file's diff shows: a thread, or a new comment being written. */
+export type CommentItem = { key: string; lines: CommentLines | null } & (
+  { kind: 'thread'; thread: DiffThread } | { kind: 'draft'; draft: NewCommentDraft }
+)
+export type PlacedComment = CommentItem & { lines: CommentLines }
+
+const linesOf = (place: CommentPlace | null): CommentLines | null =>
+  place?.subject === 'lines' ? { side: place.side, start: place.start, end: place.end } : null
+
+/**
+ * What goes at lines, and what goes above the first hunk: file comments, then outdated
+ * threads, then drafts written on an earlier version, whose lines may have moved since.
+ */
+export function commentItems(threads: DiffThread[], drafts: NewCommentDraft[], headOid: string) {
+  const ranked = [
+    ...threads.map(thread => ({
+      item: { kind: 'thread' as const, key: thread.key, thread, lines: linesOf(thread.place) },
+      rank: thread.place ? 0 : 1,
+    })),
+    ...drafts.map(draft => {
+      const older = writtenOnOlderHead(draft, { headOid })
+      return {
+        item: {
+          kind: 'draft' as const,
+          key: draft.threadKey,
+          draft,
+          lines: older ? null : linesOf(draft.anchor.place),
+        },
+        rank: older ? 2 : 0,
+      }
+    }),
+  ]
+  const above = ranked.filter(({ item }) => !item.lines).sort((a, b) => a.rank - b.rank)
+  return {
+    above: above.map(({ item }): CommentItem => item),
+    onLines: ranked.flatMap(({ item }): PlacedComment[] => (item.lines ? [{ ...item, lines: item.lines }] : [])),
+  }
 }

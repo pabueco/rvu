@@ -1,7 +1,23 @@
 import { describe, expect, it } from 'vitest'
 import { deriveThreadViews, emptyLocalState } from '../domain/threadView'
-import type { Actor, ConvEvent, PendingReviewComment, PullSnapshot, ThreadRecord, Viewer } from '../domain/types'
-import { commentMenu, diffThreadsOf, shownThreads, threadCountsByPath, type DiffThread } from './diffComments'
+import type {
+  Actor,
+  ConvEvent,
+  NewCommentAnchor,
+  PendingReviewComment,
+  PullSnapshot,
+  ThreadRecord,
+  Viewer,
+} from '../domain/types'
+import { newCommentDraft } from '../drafts/drafts'
+import {
+  commentItems,
+  commentMenu,
+  diffThreadsOf,
+  shownThreads,
+  threadCountsByPath,
+  type DiffThread,
+} from './diffComments'
 
 const viewer: Viewer = { login: 'me', teams: [] }
 const me: Actor = { login: 'me', kind: 'user' }
@@ -194,5 +210,30 @@ describe('threadCountsByPath', () => {
     const threads = threadsOf(snapshot([t1], [mention]))
     expect(threads[0]!.needsYou).toBe(true)
     expect(threadCountsByPath(threads).get('a.ts')).toEqual({ count: 1, needsYou: true })
+  })
+})
+
+describe('commentItems', () => {
+  const lines = (side: 'old' | 'new', start: number, end = start) =>
+    ({ subject: 'lines', side, startSide: side, start, end }) as const
+  const draftAt = (id: string, place: NewCommentAnchor['place'], commit = 'h1') =>
+    newCommentDraft(prKey, id, { path: 'a.ts', place, commit }, '2026-01-01T00:00:00Z')
+
+  it('puts file comments, then outdated threads, then drafts from an earlier version above the first hunk', () => {
+    const onLine = thread('line', { place: lines('old', 26) })
+    const outdated = thread('outdated', { place: null })
+    const onFile = thread('file', { place: { subject: 'file' } })
+    const threads = threadsOf(snapshot([onLine, outdated, onFile], []))
+    const older = draftAt('older', lines('new', 3), 'h0')
+    const fileDraft = draftAt('file', { subject: 'file' })
+    const lineDraft = draftAt('line', lines('new', 64, 65))
+
+    const { above, onLines } = commentItems(threads, [older, fileDraft, lineDraft], 'h1')
+
+    expect(above.map(item => item.key)).toEqual([onFile.key, fileDraft.threadKey, outdated.key, older.threadKey])
+    expect(onLines.map(item => [item.key, item.lines])).toEqual([
+      [onLine.key, { side: 'old', start: 26, end: 26 }],
+      [lineDraft.threadKey, { side: 'new', start: 64, end: 65 }],
+    ])
   })
 })

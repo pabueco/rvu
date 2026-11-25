@@ -8,8 +8,9 @@ import { writtenOnOlderHead, type NewCommentDraft } from '@core/drafts/drafts'
 import { errorText } from '~/errorText'
 
 /** `patch` is the file's, for suggesting changes to the lines commented on. */
-const props = defineProps<{ draft: NewCommentDraft; pr: PullRequest; patch: string | null }>()
-const emit = defineEmits<{ close: [] }>()
+/** With `autofocus`, its editor takes the focus, such as when it was just started, and says so with `focused`. */
+const props = defineProps<{ draft: NewCommentDraft; pr: PullRequest; patch: string | null; autofocus?: boolean }>()
+const emit = defineEmits<{ focused: [] }>()
 
 const { snapshots } = useWorkspace()
 const { updateNewComment, flushText, sendNewComment, discard } = useDrafts()
@@ -92,13 +93,16 @@ const actions = computed<[SendAction, SendAction | null]>(() => {
 const primary = computed(() => actions.value[0])
 const secondary = computed(() => actions.value[1])
 
-async function discardDraft() {
-  await discard(key.value)
-  emit('close')
-}
-
 const editor = ref<{ focus(): void } | null>(null)
-defineExpose({ focus: () => editor.value?.focus() })
+watch(
+  () => props.autofocus,
+  wanted => {
+    if (!wanted) return
+    editor.value?.focus()
+    emit('focused')
+  },
+  { immediate: true, flush: 'post' },
+)
 </script>
 
 <template>
@@ -146,7 +150,7 @@ defineExpose({ focus: () => editor.value?.focus() })
         />
       </AppTooltip>
       <span class="flex-1" />
-      <UButton label="Discard" variant="ghost" color="neutral" @click="discardDraft" />
+      <UButton label="Discard" variant="ghost" color="neutral" @click="discard(key)" />
     </div>
   </UCard>
 </template>
