@@ -28,15 +28,8 @@ const emit = defineEmits<{
   submitAlternative: []
 }>()
 
-const {
-  mentionables,
-  loadMentionables,
-  renderPreview,
-  uploadAttachment,
-  replyPlacement,
-  splitPreview,
-  setSplitPreview,
-} = useWorkspace()
+const { mentionables, loadMentionables, renderPreview, uploadAttachment, splitPreview, setSplitPreview } =
+  useWorkspace()
 const toast = useToast()
 
 const text = computed({
@@ -57,7 +50,27 @@ function chooseMode(next: 'write' | 'split') {
   void setSplitPreview(next === 'split')
 }
 
-const sideBySide = computed(() => mode.value === 'split' && replyPlacement.value === 'bottom')
+/** Below this, in CSS pixels, text and preview are too narrow side by side, so Split stacks them. */
+const SIDE_BY_SIDE_MIN_WIDTH = 480
+
+const root = ref<HTMLElement | null>(null)
+const width = ref(0)
+const rootSize = new ResizeObserver(([entry]) => {
+  if (entry) width.value = entry.contentRect.width
+})
+watch(root, (element, previous) => {
+  if (previous) rootSize.unobserve(previous)
+  if (!element) return
+  width.value = element.clientWidth
+  rootSize.observe(element)
+})
+onUnmounted(() => rootSize.disconnect())
+
+const sideBySide = computed(() => mode.value === 'split' && width.value >= SIDE_BY_SIDE_MIN_WIDTH)
+/** Stacked under the text, the preview takes the text's height, as it does on its own. */
+const previewTakesWriterHeight = computed(
+  () => mode.value === 'preview' || (mode.value === 'split' && !sideBySide.value),
+)
 
 const editor = ref<{
   focus(): void
@@ -231,7 +244,7 @@ defineExpose({
 </script>
 
 <template>
-  <div class="flex flex-col gap-1.5" :class="{ 'h-full min-h-0': fill }">
+  <div ref="root" class="flex flex-col gap-1.5" :class="{ 'h-full min-h-0': fill }">
     <!-- With something to choose on the left, such as comment or review, the modes move right. -->
     <div class="flex flex-wrap items-center gap-1">
       <slot name="intent" />
@@ -314,7 +327,7 @@ defineExpose({
         v-show="mode !== 'write'"
         class="min-w-0"
         :class="fill ? 'flex-1 basis-0 min-h-0 flex flex-col' : 'relative'"
-        :style="!fill && mode === 'preview' && writerHeight ? { height: `${writerHeight}px` } : undefined"
+        :style="!fill && previewTakesWriterHeight && writerHeight ? { height: `${writerHeight}px` } : undefined"
       >
         <div
           ref="previewPane"
