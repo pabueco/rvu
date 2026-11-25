@@ -3,7 +3,7 @@ import { shortAgo } from '@core/domain/preview'
 import { PR_STATE_LABELS, prState } from '@core/domain/prStatus'
 import { folderName, worktreeSync } from '@core/domain/worktrees'
 import { plural } from '@core/domain/words'
-import { commitsMark } from '@core/views/localSync'
+import { commitsMark, worktreeSyncNote } from '@core/views/localSync'
 import type { WorktreeRow } from '@core/views/worktrees'
 import { PR_STATE_BADGES } from '~/prStateBadges'
 import { WORKTREE_COLUMNS } from './columns'
@@ -20,9 +20,9 @@ const worktree = computed(() => props.row.worktree)
 const pr = computed(() => props.row.pr)
 const title = computed(() => (pr.value ? titleParser.value(pr.value.title) : null))
 const state = computed(() => (pr.value ? prState(pr.value) : null))
-const commits = computed(() =>
-  pr.value ? commitsMark(worktree.value.counts, worktreeSync(worktree.value, pr.value)) : null,
-)
+const sync = computed(() => (pr.value ? worktreeSync(worktree.value, pr.value) : null))
+const commits = computed(() => (sync.value ? commitsMark(worktree.value.counts, sync.value) : null))
+const syncNote = computed(() => (sync.value ? worktreeSyncNote(sync.value, worktree.value.changes) : undefined))
 const branch = computed(() => worktree.value.branch ?? `Detached at ${worktree.value.head?.slice(0, 7) ?? 'nothing'}`)
 const opens = computed(() => {
   if (!pr.value) return 'Open the folder in your editor'
@@ -96,14 +96,18 @@ watch(
         </span>
       </span>
 
-      <span class="flex min-w-0 items-center gap-1.5">
-        <template v-if="worktree.changes">
-          <span class="size-1.5 shrink-0 rounded-full bg-warning" aria-hidden="true" />
-          <span class="truncate text-warning">{{ plural(worktree.changes, 'change') }}</span>
-        </template>
-        <span v-else-if="worktree.changes === 0" class="text-muted">Clean</span>
-        <span v-if="commits" class="text-muted">{{ commits }}</span>
-      </span>
+      <AppTooltip :text="syncNote">
+        <span class="flex min-w-0 items-center gap-1.5">
+          <template v-if="worktree.changes">
+            <span class="size-1.5 shrink-0 rounded-full bg-warning" aria-hidden="true" />
+            <span class="truncate text-warning">{{ plural(worktree.changes, 'change') }}</span>
+          </template>
+          <span v-else-if="worktree.changes === 0" class="text-muted">Clean</span>
+          <span v-if="commits" class="text-muted">{{ commits }}</span>
+          <!-- The PR's head isn't here to count against, which mustn't look like being on it. -->
+          <span v-else-if="sync?.kind === 'unknown'" class="text-muted">?</span>
+        </span>
+      </AppTooltip>
 
       <span
         class="text-right text-muted tabular-nums"
