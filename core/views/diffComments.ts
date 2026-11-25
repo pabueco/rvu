@@ -19,10 +19,7 @@ export interface DiffThread {
 }
 
 export type CommentFilter =
-  | { kind: 'commented' }
-  | { kind: 'person'; login: string }
-  | { kind: 'people' }
-  | { kind: 'bots' }
+  { kind: 'commented' } | { kind: 'person'; login: string } | { kind: 'people' } | { kind: 'bots' }
 
 export interface CommentOptions {
   filter: CommentFilter | null
@@ -47,33 +44,29 @@ export interface CommentMenu {
 /** The PR's code threads, plus each comment that so far exists only in the viewer's pending review. */
 export function diffThreadsOf(snapshot: PullSnapshot, views: ThreadView[], viewer: Viewer): DiffThread[] {
   const codeViews = views.filter(v => v.thread.prKey === snapshot.pr.key && v.thread.kind === 'code' && v.thread.path)
-  const threads = codeViews.map(
-    (view): DiffThread => ({
-      key: view.thread.key,
-      path: view.thread.path!,
-      place: placeOf(view.thread),
-      resolved: view.thread.isResolved,
-      needsYou: view.state === 'needs_you',
-      authors: authorsOf(snapshot, view.thread.key),
-      view,
-      pending: null,
-    }),
-  )
+  const threads = codeViews.map((view): DiffThread => ({
+    key: view.thread.key,
+    path: view.thread.path!,
+    place: placeOf(view.thread),
+    resolved: view.thread.isResolved,
+    needsYou: view.state === 'needs_you',
+    authors: authorsOf(snapshot, view.thread.key),
+    view,
+    pending: null,
+  }))
   const viewerActor: Actor = { login: viewer.login, kind: 'user' }
   const pendingOnly = (snapshot.pendingReview?.comments ?? [])
     .filter(c => c.threadKey === null)
-    .map(
-      (pending): DiffThread => ({
-        key: `pending:${pending.id}`,
-        path: pending.path,
-        place: pending.place ?? null,
-        resolved: false,
-        needsYou: false,
-        authors: [viewerActor],
-        view: null,
-        pending,
-      }),
-    )
+    .map((pending): DiffThread => ({
+      key: `pending:${pending.id}`,
+      path: pending.path,
+      place: pending.place ?? null,
+      resolved: false,
+      needsYou: false,
+      authors: [viewerActor],
+      view: null,
+      pending,
+    }))
   return [...threads, ...pendingOnly]
 }
 

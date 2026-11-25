@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { editorContextOf, parseLogins, quoteBlock, rankMentions, suggestionBlock, type MentionableUser } from './editing'
+import {
+  editorContextOf,
+  parseLogins,
+  quoteBlock,
+  rankMentions,
+  suggestionBlock,
+  type MentionableUser,
+} from './editing'
 
 const users: MentionableUser[] = [
   { login: 'anna', name: 'Anna Smith' },
@@ -88,7 +95,11 @@ describe('editorContextOf', () => {
     }
     const actor = (login: string) => ({ actor: { login, kind: 'user' as const } })
     expect(
-      editorContextOf({ pr: { repo: 'o/r' }, thread, messages: [actor('ann'), actor('ben'), actor('ann'), { actor: null }] }),
+      editorContextOf({
+        pr: { repo: 'o/r' },
+        thread,
+        messages: [actor('ann'), actor('ben'), actor('ann'), { actor: null }],
+      }),
     ).toEqual({
       repo: 'o/r',
       participants: ['ann', 'ben'],

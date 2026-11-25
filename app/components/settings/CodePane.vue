@@ -130,10 +130,7 @@ const SAMPLE_PATCH = `diff --git a/src/retry.ts b/src/retry.ts
             @update:model-value="pickLayout"
           />
         </SettingsRow>
-        <SettingsRow
-          label="Comments"
-          description="Beside the diff moves them between the lines when there isn’t room."
-        >
+        <SettingsRow label="Comments" description="Beside the diff moves them between the lines when there isn’t room.">
           <UTabs
             :model-value="codeDisplay.comments"
             :items="commentOptions"

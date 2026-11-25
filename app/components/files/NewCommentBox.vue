@@ -118,7 +118,9 @@ defineExpose({ focus: () => editor.value?.focus() })
       @submit="send(primary.how)"
       @submit-alternative="secondary && send(secondary.how)"
     />
-    <p v-if="olderHead" class="text-sm text-muted">Written on an earlier version. It goes out on its own, on that version.</p>
+    <p v-if="olderHead" class="text-sm text-muted">
+      Written on an earlier version. It goes out on its own, on that version.
+    </p>
     <p v-if="uploading" class="text-sm text-muted" role="status">
       {{ UPLOAD_PENDING_MESSAGE }}
     </p>

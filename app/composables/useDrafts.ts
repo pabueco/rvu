@@ -75,7 +75,8 @@ async function flushText(threadKey: string) {
   pendingText.delete(threadKey)
 
   const existing = drafts.value.get(threadKey)
-  const keep = existing && (existing.resolveOnSend || existing.review || existing.anchor || existing.status === 'queued')
+  const keep =
+    existing && (existing.resolveOnSend || existing.review || existing.anchor || existing.status === 'queued')
   if (!pending.body.trim() && !keep) {
     if (existing) await remove(threadKey)
     return

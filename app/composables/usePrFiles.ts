@@ -392,7 +392,8 @@ const commentFilterMisses = computed(() => commentFilter.value?.kind === 'person
  * Locally, a file's new side has GitHub's line numbers only while its content is the same.
  * Its old side is the local merge base, which can differ from GitHub's.
  */
-const showsInLocal = (place: CommentPlace | null) => place !== null && (place.subject === 'file' || place.side === 'new')
+const showsInLocal = (place: CommentPlace | null) =>
+  place !== null && (place.subject === 'file' || place.side === 'new')
 
 /** The file's threads the version on screen can place. */
 function threadsShownFor(path: string): DiffThread[] {

@@ -111,7 +111,10 @@ describe('shownThreads', () => {
   const t2 = thread('t2', { isResolved: true })
   const t3 = thread('t3')
   const threads = threadsOf(
-    snapshot([t1, t2, t3], [comment(t1.key, anna), comment(t1.key, jade), comment(t2.key, anna), comment(t3.key, ciBot)]),
+    snapshot(
+      [t1, t2, t3],
+      [comment(t1.key, anna), comment(t1.key, jade), comment(t2.key, anna), comment(t3.key, ciBot)],
+    ),
   )
   const options = { filter: null, hideResolved: false, countedBots: [], viewerLogin: 'me' }
   const keys = (shown: DiffThread[]) => shown.map(t => t.key)

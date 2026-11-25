@@ -125,8 +125,7 @@ export type DiffSide = 'old' | 'new'
 
 /** Where on a file a comment sits, in the commit it's anchored to. */
 export type CommentPlace =
-  | { subject: 'file' }
-  | { subject: 'lines'; side: DiffSide; startSide: DiffSide; start: number; end: number }
+  { subject: 'file' } | { subject: 'lines'; side: DiffSide; startSide: DiffSide; start: number; end: number }
 
 /** Where a new comment goes, and the head it was written on. */
 export interface NewCommentAnchor {

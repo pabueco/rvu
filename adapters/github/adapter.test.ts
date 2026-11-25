@@ -57,7 +57,12 @@ describe('GitHubAdapter writes', () => {
         start_line: 64,
         start_side: 'RIGHT',
       })
-      expect(JSON.parse(requests[1]!.body!)).toEqual({ body: 'hi', commit_id: 'h1', path: 'a.ts', subject_type: 'file' })
+      expect(JSON.parse(requests[1]!.body!)).toEqual({
+        body: 'hi',
+        commit_id: 'h1',
+        path: 'a.ts',
+        subject_type: 'file',
+      })
     })
 
     it('leaves out the start of a one-line comment', async () => {
