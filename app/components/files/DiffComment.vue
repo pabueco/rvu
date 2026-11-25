@@ -2,13 +2,21 @@
 import type { PullRequest } from '@core/domain/types'
 import type { CommentItem } from '@core/views/diffComments'
 
-defineProps<{ item: CommentItem; pr: PullRequest; hunks: string | null; collapsed: boolean; autofocus: boolean }>()
-const emit = defineEmits<{ hover: [on: boolean]; focusLines: []; toggle: []; focused: [] }>()
+defineProps<{
+  item: CommentItem
+  pr: PullRequest
+  hunks: string | null
+  collapsed: boolean
+  /** The viewer's reply is waiting in this thread. */
+  hasDraft: boolean
+  autofocus: boolean
+}>()
+const emit = defineEmits<{ hover: [on: boolean]; focus: [on: boolean]; toggle: []; focused: [] }>()
 
-/** Leaving for something inside, such as the editor, is still being on it. */
+/** Leaving for something inside, such as the editor, is still being in it. */
 function onFocusOut(event: FocusEvent) {
   const root = event.currentTarget as HTMLElement
-  if (!root.contains(event.relatedTarget as Node | null)) emit('hover', false)
+  if (!root.contains(event.relatedTarget as Node | null)) emit('focus', false)
 }
 </script>
 
@@ -17,14 +25,14 @@ function onFocusOut(event: FocusEvent) {
   <div
     @mouseenter="emit('hover', true)"
     @mouseleave="emit('hover', false)"
-    @focusin="emit('hover', true)"
+    @focusin="emit('focus', true)"
     @focusout="onFocusOut"
   >
     <FilesDiffThreadCard
       v-if="item.kind === 'thread'"
       :thread="item.thread"
       :collapsed="collapsed"
-      @focus-lines="emit('focusLines')"
+      :has-draft="hasDraft"
       @toggle="emit('toggle')"
     />
     <FilesNewCommentBox
@@ -32,7 +40,9 @@ function onFocusOut(event: FocusEvent) {
       :draft="item.draft"
       :pr="pr"
       :hunks="hunks"
+      :collapsed="collapsed"
       :autofocus="autofocus"
+      @toggle="emit('toggle')"
       @focused="emit('focused')"
     />
   </div>

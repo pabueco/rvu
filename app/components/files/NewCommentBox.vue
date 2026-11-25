@@ -3,6 +3,7 @@ import { hasUploadPlaceholder, UPLOAD_PENDING_MESSAGE } from '@core/compose/atta
 import { suggestionBlock, type EditorContext } from '@core/compose/editing'
 import type { ReplyHow } from '@core/compose/reply'
 import { placeLabel, sideLines } from '@core/domain/codeLocation'
+import { previewOf } from '@core/domain/preview'
 import type { PullRequest } from '@core/domain/types'
 import { writtenOnOlderHead, type NewCommentDraft } from '@core/drafts/drafts'
 import { errorText } from '~/errorText'
@@ -11,8 +12,14 @@ import { errorText } from '~/errorText'
  * `hunks` are the file's, for suggesting changes to the lines commented on. With `autofocus`,
  * its editor takes the focus once it's there, such as when it was just started, and says so.
  */
-const props = defineProps<{ draft: NewCommentDraft; pr: PullRequest; hunks: string | null; autofocus?: boolean }>()
-const emit = defineEmits<{ focused: [] }>()
+const props = defineProps<{
+  draft: NewCommentDraft
+  pr: PullRequest
+  hunks: string | null
+  collapsed: boolean
+  autofocus?: boolean
+}>()
+const emit = defineEmits<{ focused: []; toggle: [] }>()
 
 const { snapshots } = useWorkspace()
 const { updateNewComment, flushText, sendNewComment, discard } = useDrafts()
@@ -108,18 +115,20 @@ function onFocusOut(event: FocusEvent) {
 </script>
 
 <template>
-  <UCard :ui="{ root: 'w-full', header: 'px-3 py-2 sm:px-3', body: 'flex flex-col gap-2 p-3 sm:p-3' }">
-    <template #header>
-      <div class="flex items-center gap-2">
-        <UBadge :label="placeLabel(place)" variant="outline" color="neutral" />
-        <span class="text-sm text-muted">New comment</span>
-        <span class="flex-1" />
-        <AppTooltip text="Discard">
-          <UButton icon="i-lucide-trash-2" aria-label="Discard" variant="ghost" color="neutral" @click="discard(key)" />
-        </AppTooltip>
-      </div>
+  <FilesCommentCard :collapsed="collapsed" @toggle="emit('toggle')">
+    <template #badges>
+      <AppTooltip :text="placeLabel(place)">
+        <UBadge label="Your draft" variant="soft" class="shrink-0" />
+      </AppTooltip>
     </template>
-    <div class="contents" @focusout="onFocusOut">
+    <template #summary>{{ previewOf(body, 80) }}</template>
+    <template #actions>
+      <AppTooltip text="Discard">
+        <UButton icon="i-lucide-trash-2" aria-label="Discard" variant="ghost" color="neutral" @click="discard(key)" />
+      </AppTooltip>
+    </template>
+
+    <div class="flex flex-col gap-2 p-3" @focusout="onFocusOut">
       <UButton
         v-if="!editorShown"
         label="Write a comment…"
@@ -151,15 +160,15 @@ function onFocusOut(event: FocusEvent) {
           />
         </template>
       </EditorReplyEditor>
+      <p v-if="olderHead" class="text-sm text-muted">
+        Written on an earlier version. It goes out on its own, on that version.
+      </p>
+      <p v-if="uploading" class="text-sm text-muted" role="status">
+        {{ UPLOAD_PENDING_MESSAGE }}
+      </p>
+      <p v-if="error" class="text-sm text-error select-text" role="alert">
+        {{ error }}
+      </p>
     </div>
-    <p v-if="olderHead" class="text-sm text-muted">
-      Written on an earlier version. It goes out on its own, on that version.
-    </p>
-    <p v-if="uploading" class="text-sm text-muted" role="status">
-      {{ UPLOAD_PENDING_MESSAGE }}
-    </p>
-    <p v-if="error" class="text-sm text-error select-text" role="alert">
-      {{ error }}
-    </p>
-  </UCard>
+  </FilesCommentCard>
 </template>

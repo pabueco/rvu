@@ -2,6 +2,7 @@
 import type { FileChange } from '@core/domain/prFiles'
 import type { CommentPlace, PullRequest } from '@core/domain/types'
 import type { SideLines } from '@core/domain/codeLocation'
+import { isCollapsed, settledOf } from '@core/views/commentCollapse'
 import { commentItems, type CommentItem } from '@core/views/diffComments'
 import { COMMENT_COLUMN, COMMENT_GAP, commentLayoutFor, MIN_CODE_WIDTH_BESIDE } from '~/codeDisplay'
 import type { LineMark } from '~/diffMarks'
@@ -18,7 +19,7 @@ const props = defineProps<{
 }>()
 
 const files = usePrFiles()
-const { newCommentsOn, startNewComment } = useDrafts()
+const { drafts: allDrafts, newCommentsOn, startNewComment } = useDrafts()
 const { codeDisplay } = useCodeDisplay()
 const toast = useToast()
 
@@ -115,16 +116,19 @@ const marks = computed(() =>
 )
 
 const hovered = ref<string | null>(null)
-/** The thread whose lines were asked for, which stays tinted until another is. */
+/** The card being written in, which keeps its lines tinted while the mouse is elsewhere. */
+const focused = ref<string | null>(null)
+/** The new comment opened from Drafts, whose lines stay tinted until another card is used. */
 const picked = ref<string | null>(null)
 const highlight = computed<SideLines | null>(() => {
-  const key = hovered.value ?? picked.value
+  const key = hovered.value ?? focused.value ?? picked.value
   return (key && itemOf.value.get(key)?.lines) || null
 })
 
-function hover(key: string, on: boolean) {
-  if (on) hovered.value = key
-  else if (hovered.value === key) hovered.value = null
+/** Sets or clears `current`'s card, leaving another card's alone. */
+const track = (current: Ref<string | null>, key: string, on: boolean) => {
+  if (on) current.value = key
+  else if (current.value === key) current.value = null
 }
 
 /** Not `scrollIntoView`, which can also move the page behind the pane. */
@@ -139,19 +143,10 @@ function showLines(key: string) {
   scrollTo(anchors.value.get(key))
 }
 
-/** Resolved and outdated threads start as one line. */
-const expanded = ref(new Set<string>())
+/** A reply waiting in a thread, whose card never folds by itself and says so when folded by hand. */
+const hasDraft = (item: CommentItem) => item.kind === 'thread' && allDrafts.value.has(item.key)
 const collapsed = (item: CommentItem) =>
-  item.kind === 'thread' &&
-  item.thread.view !== null &&
-  (item.thread.resolved || !item.thread.place) &&
-  !expanded.value.has(item.key)
-
-function toggle(key: string) {
-  const next = new Set(expanded.value)
-  if (!next.delete(key)) next.add(key)
-  expanded.value = next
-}
+  isCollapsed(settledOf(item), files.foldChoices.value.get(item.key), hasDraft(item))
 
 /** The new comment whose box takes the focus once it's there. */
 const focusing = ref<string | null>(null)
@@ -183,6 +178,7 @@ watch(
     if (item.lines && !anchor && !undrawn.value.has(item.key)) return
     if (anchor) showLines(item.key)
     else scrollTo(container.value)
+    files.setFold(item, false)
     focusing.value = item.key
     files.revealRequest.value = null
   },
@@ -194,10 +190,11 @@ const bindings = (item: CommentItem) => ({
   pr: props.pr,
   hunks: props.file.patch,
   collapsed: collapsed(item),
+  hasDraft: hasDraft(item),
   autofocus: item.key === focusing.value,
-  onHover: (on: boolean) => hover(item.key, on),
-  onFocusLines: () => showLines(item.key),
-  onToggle: () => toggle(item.key),
+  onHover: (on: boolean) => track(hovered, item.key, on),
+  onFocus: (on: boolean) => track(focused, item.key, on),
+  onToggle: () => files.setFold(item, !collapsed(item)),
   onFocused: () => {
     focusing.value = null
   },
@@ -225,7 +222,7 @@ defineExpose({ startComment })
     >
       <!-- Inside Pierre's code, which would otherwise lend it the code's font. -->
       <template #annotation="{ annotationKey }">
-        <div v-if="!beside" class="p-2 font-sans text-base/normal text-default whitespace-normal">
+        <div v-if="!beside" class="max-w-[720px] p-2 font-sans text-base/normal text-default whitespace-normal">
           <FilesDiffComment v-for="item in itemsAt(annotationKey)" :key="item.key" v-bind="bindings(item)" />
         </div>
       </template>

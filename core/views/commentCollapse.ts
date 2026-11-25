@@ -20,8 +20,8 @@ export function settledOf(item: CommentItem): Settled {
 
 /**
  * A choice counts while the thread is settled as it was when it was made, so resolving,
- * marking done or someone writing again lets the state decide anew. `held` is a card the
- * viewer is in or has a draft in, which never folds by itself.
+ * marking done or someone writing again lets the state decide anew. A `held` card, such as
+ * one with the viewer's draft in it, never folds by itself.
  */
 export function isCollapsed(settled: Settled, choice: FoldChoice | undefined, held: boolean): boolean {
   if (choice?.settled === settled) return choice.collapsed

@@ -5,11 +5,14 @@ import { buildThreadTimeline } from '@core/domain/threadTimeline'
 import type { DiffThread } from '@core/views/diffComments'
 import { openExternal } from '~/platform/tauri'
 
-const props = defineProps<{ thread: DiffThread; collapsed: boolean }>()
-const emit = defineEmits<{ focusLines: []; toggle: [] }>()
+/** `hasDraft`: the viewer's reply is waiting in it, which its collapsed row says. */
+const props = defineProps<{ thread: DiffThread; collapsed: boolean; hasDraft: boolean }>()
+const emit = defineEmits<{ toggle: [] }>()
 
 const { snapshots, policy } = useWorkspace()
+const copy = useCopy()
 const now = useNow(60_000)
+const actionError = ref<string | null>(null)
 
 /** The thread's messages, the viewer's pending ones included, without the pushes between them. */
 const messages = computed(() => {
@@ -21,66 +24,64 @@ const messages = computed(() => {
   )
 })
 
-/** Who started it, how it starts, and how many answered. */
+/** Who started it, how it starts, and how many messages it has. */
 const summary = computed(() => {
   const first = messages.value[0]?.event ?? null
-  const replies = Math.max(0, messages.value.length - 1)
   return {
-    actor: first?.actor ?? props.thread.authors[0] ?? null,
+    who: first?.actor?.login ?? props.thread.authors[0]?.login ?? 'ghost',
     words: previewOf(first?.body ?? props.thread.pending?.body, 80),
-    replies: replies === 1 ? '1 reply' : replies ? `${replies} replies` : '',
+    count: Math.max(1, messages.value.length),
   }
 })
+
+/** The state's reason, and the lines, which the header doesn't show. */
+const stateTip = computed(() => {
+  const reason = props.thread.view?.reason ?? ''
+  return props.thread.place ? `${placeLabel(props.thread.place)} · ${reason}` : reason
+})
+
+const url = computed(() => props.thread.view?.thread.url ?? props.thread.pending?.url ?? '')
+const menu = computed(() => [
+  [
+    { label: 'Open on GitHub', icon: 'i-lucide-external-link', onSelect: () => openExternal(url.value) },
+    { label: 'Copy link', icon: 'i-lucide-link', onSelect: () => copy(url.value, 'link') },
+  ],
+])
 </script>
 
 <template>
-  <UCard :ui="{ root: 'w-full overflow-visible', header: 'px-3 py-2 sm:px-3', body: 'p-0 sm:p-0' }">
-    <template #header>
-      <div class="flex items-center gap-2">
-        <AppTooltip :text="thread.place ? 'Show these lines' : 'The lines have changed since this comment'">
-          <UButton
-            :label="placeLabel(thread.place)"
-            size="xs"
-            variant="outline"
-            :color="thread.needsYou ? 'warning' : 'neutral'"
-            :disabled="!thread.place || thread.place.subject === 'file'"
-            @click="emit('focusLines')"
-          />
-        </AppTooltip>
-        <UBadge v-if="!thread.view" label="Pending" color="warning" variant="soft" />
-        <UBadge v-else-if="thread.resolved" label="Resolved" color="neutral" variant="soft" />
-        <button
-          v-if="collapsed"
-          type="button"
-          class="flex min-w-0 flex-1 items-center gap-1.5 text-left text-sm"
-          :aria-expanded="false"
-          @click="emit('toggle')"
-        >
-          <DetailMessageAvatar :actor="summary.actor" small />
-          <span class="shrink-0 font-medium text-toned">{{ summary.actor?.login ?? 'ghost' }}</span>
-          <span class="min-w-0 truncate text-muted">{{ summary.words }}</span>
-          <span v-if="summary.replies" class="shrink-0 text-dimmed">· {{ summary.replies }}</span>
-        </button>
-        <template v-else>
-          <span class="flex-1" />
-          <AppTooltip v-if="thread.view && (thread.resolved || !thread.place)" text="Collapse">
-            <UButton
-              icon="i-lucide-chevrons-down-up"
-              size="xs"
-              variant="ghost"
-              color="neutral"
-              aria-label="Collapse"
-              :aria-expanded="true"
-              @click="emit('toggle')"
-            />
-          </AppTooltip>
-        </template>
-      </div>
+  <FilesCommentCard :collapsed="collapsed" @toggle="emit('toggle')">
+    <template #badges>
+      <UBadge v-if="!thread.view" label="Pending" color="warning" variant="soft" class="shrink-0" />
+      <AppTooltip v-else :text="stateTip">
+        <StateBadge :state="thread.view.state" class="shrink-0" />
+      </AppTooltip>
+      <UBadge
+        v-if="thread.view && !thread.place"
+        label="Outdated"
+        icon="i-lucide-history"
+        variant="outline"
+        color="neutral"
+        class="shrink-0"
+      />
+      <UBadge v-if="collapsed && hasDraft" label="Your draft" variant="soft" class="shrink-0" />
+    </template>
+    <template #summary>
+      <span class="font-medium text-toned">{{ summary.who }}</span> {{ summary.words }}
+      <span class="text-dimmed">· {{ summary.count }}</span>
+    </template>
+    <template #actions>
+      <DetailThreadActions v-if="thread.view" :view="thread.view" @error="actionError = $event" />
+      <UDropdownMenu :items="menu" :content="{ align: 'end' }">
+        <UButton icon="i-lucide-ellipsis" variant="ghost" color="neutral" aria-label="More" />
+      </UDropdownMenu>
     </template>
 
-    <template v-if="!collapsed">
-      <template v-if="thread.view">
-        <div class="thread-timeline thread-markdown space-y-3 p-3">
+    <p v-if="actionError" class="px-3 pt-2 text-sm text-error select-text" role="alert">{{ actionError }}</p>
+    <template v-if="thread.view">
+      <!-- The padding sits outside the timeline, whose line is drawn from its own edge. -->
+      <div class="p-3">
+        <div class="thread-timeline thread-markdown">
           <DetailMessageItem
             v-for="item in messages"
             :key="item.key"
@@ -91,19 +92,9 @@ const summary = computed(() => {
             :now="now"
           />
         </div>
-        <DetailReplyBox :view="thread.view" in-diff />
-      </template>
-      <div v-else-if="thread.pending" class="space-y-2 p-3">
-        <p class="text-sm whitespace-pre-wrap select-text">{{ thread.pending.body }}</p>
-        <UButton
-          label="Open on GitHub"
-          icon="i-lucide-external-link"
-          variant="ghost"
-          color="neutral"
-          class="-ms-2"
-          @click="openExternal(thread.pending.url)"
-        />
       </div>
+      <DetailReplyBox :view="thread.view" in-diff />
     </template>
-  </UCard>
+    <p v-else-if="thread.pending" class="p-3 text-sm whitespace-pre-wrap select-text">{{ thread.pending.body }}</p>
+  </FilesCommentCard>
 </template>
