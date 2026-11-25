@@ -9,7 +9,8 @@ describe('markCss', () => {
       expect(css).toContain(`[data-unified] [data-line="${line}"]:not([data-line-type="change-deletion"])`)
     }
     expect(css).not.toContain('[data-line="63"]')
-    expect(css).toContain('var(--ui-warning)')
+    expect(css).toContain('var(--ui-primary)')
+    expect(css).not.toContain('var(--ui-warning)')
   })
 
   it('marks old-side lines on the deletions column, and on removed and unchanged rows when unified', () => {

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { SeenState } from '@core/domain/fileSeen'
 import type { FileChange } from '@core/domain/prFiles'
+import type { ThreadCount } from '@core/views/diffComments'
 import { nameOf } from '@core/views/fileTree'
 
 const props = defineProps<{
@@ -10,7 +11,7 @@ const props = defineProps<{
   /** Its local content isn't GitHub's. */
   differs: boolean
   /** Its review threads the Comments filter shows, and whether one needs the viewer. */
-  threads: { count: number; needsYou: boolean } | null
+  threads: ThreadCount | null
   selected: boolean
   /** How far in it starts, in pixels. */
   indent: number
@@ -52,15 +53,21 @@ const title = computed(() =>
         class="size-3 shrink-0 text-warning"
         aria-label="Changed since you saw it"
       />
-      <span
-        v-if="threads"
-        class="flex shrink-0 items-center gap-0.5 text-sm tabular-nums"
-        :class="threads.needsYou ? 'text-warning' : 'text-muted'"
-        :aria-label="`${threads.count} ${threads.count === 1 ? 'thread' : 'threads'}${threads.needsYou ? ', one needs you' : ''}`"
-      >
-        <UIcon name="i-lucide-message-square" class="size-3.5" />
-        {{ threads.count }}
-      </span>
+      <!-- As in the sidebar: every thread, then the blue count of those that need the viewer. -->
+      <template v-if="threads">
+        <span
+          class="flex shrink-0 items-center gap-0.5 text-sm text-muted tabular-nums"
+          :aria-label="threads.count === 1 ? '1 thread' : `${threads.count} threads`"
+        >
+          <UIcon name="i-lucide-message-square" class="size-3.5" />
+          {{ threads.count }}
+        </span>
+        <SidebarCountBadge
+          v-if="threads.needsYou"
+          :count="threads.needsYou"
+          :aria-label="`${threads.needsYou} need you`"
+        />
+      </template>
       <PrStats
         :stats="{ additions: file.additions, deletions: file.deletions, changedFiles: 1 }"
         hide-files

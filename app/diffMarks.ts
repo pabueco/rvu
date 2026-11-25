@@ -18,7 +18,7 @@ export interface LineMark {
 }
 
 const TONES: Record<LineMark['tone'], string> = {
-  attention: 'var(--ui-warning)',
+  attention: 'var(--ui-primary)',
   neutral: 'var(--ui-text-dimmed)',
 }
 

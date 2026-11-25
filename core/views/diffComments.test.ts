@@ -207,8 +207,8 @@ describe('threadCountsByPath', () => {
     const counts = threadCountsByPath(
       threadsOf(snapshot([t1, t2, t3], [comment(t1.key, jade), comment(t2.key, jade), comment(t3.key, jade)])),
     )
-    expect(counts.get('new-name.ts')).toEqual({ count: 2, needsYou: false })
-    expect(counts.get('b.ts')).toEqual({ count: 1, needsYou: false })
+    expect(counts.get('new-name.ts')).toEqual({ count: 2, needsYou: 0 })
+    expect(counts.get('b.ts')).toEqual({ count: 1, needsYou: 0 })
   })
 
   it('says a file needs the viewer when one of its threads does', () => {
@@ -216,7 +216,7 @@ describe('threadCountsByPath', () => {
     const mention = comment(t1.key, jade, { body: '@me what do you think?' })
     const threads = threadsOf(snapshot([t1], [mention]))
     expect(threads[0]!.needsYou).toBe(true)
-    expect(threadCountsByPath(threads).get('a.ts')).toEqual({ count: 1, needsYou: true })
+    expect(threadCountsByPath(threads).get('a.ts')).toEqual({ count: 1, needsYou: 1 })
   })
 })
 

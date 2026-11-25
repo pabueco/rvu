@@ -131,11 +131,17 @@ export function commentMenu(threads: DiffThread[], options: Omit<CommentOptions,
   }
 }
 
-export function threadCountsByPath(threads: DiffThread[]): Map<string, { count: number; needsYou: boolean }> {
-  const counts = new Map<string, { count: number; needsYou: boolean }>()
+/** Per file, its threads and how many of them need the viewer. */
+export interface ThreadCount {
+  count: number
+  needsYou: number
+}
+
+export function threadCountsByPath(threads: DiffThread[]): Map<string, ThreadCount> {
+  const counts = new Map<string, ThreadCount>()
   for (const thread of threads) {
-    const entry = counts.get(thread.path) ?? { count: 0, needsYou: false }
-    counts.set(thread.path, { count: entry.count + 1, needsYou: entry.needsYou || thread.needsYou })
+    const entry = counts.get(thread.path) ?? { count: 0, needsYou: 0 }
+    counts.set(thread.path, { count: entry.count + 1, needsYou: entry.needsYou + (thread.needsYou ? 1 : 0) })
   }
   return counts
 }
