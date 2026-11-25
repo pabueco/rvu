@@ -99,7 +99,7 @@ const current = computed(
     v-model:open="open"
     title="Settings"
     description="Changes are saved automatically, on this device."
-    :ui="{ content: 'max-w-6xl h-[min(52rem,calc(100dvh-4rem))] overflow-hidden' }"
+    :ui="{ content: 'max-w-7xl h-[min(52rem,calc(100dvh-4rem))] overflow-hidden' }"
   >
     <template #content>
       <div class="grid h-full grid-cols-[12.5rem_1fr]">
