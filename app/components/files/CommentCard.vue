@@ -18,13 +18,15 @@ defineSlots<{
 <template>
   <UCard :ui="{ root: 'w-full overflow-visible', header: 'p-1.5 sm:px-1.5', body: 'p-0 sm:p-0' }">
     <template #header>
+      <!-- Measured like the open row, so folding moves nothing: as tall as its square chevron
+           button, the chevron where that button's sits, and the badges after its padding and gap. -->
       <UButton
         v-if="collapsed"
         icon="i-lucide-chevron-right"
         variant="ghost"
         color="neutral"
         block
-        class="justify-start gap-2 font-normal"
+        class="h-8 justify-start gap-3 px-1.5 py-0 font-normal"
         :aria-expanded="false"
         @click="emit('toggle')"
       >
