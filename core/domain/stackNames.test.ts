@@ -4,12 +4,73 @@ import {
   DEFAULT_NAMING_STYLE,
   findStackName,
   MAX_NAMING_STYLE_LENGTH,
+  stackFingerprint,
   stackNameRequest,
+  unnamedStacks,
   withStackName,
 } from './stackNames'
 import { DEFAULT_TITLE_FORMAT, titleParserFor } from './prTitle'
+import type { PrRole } from './roles'
+import type { SidebarItem, SidebarRepo, SidebarStack } from '../views/sidebar'
 
 const parse = titleParserFor(DEFAULT_TITLE_FORMAT)
+
+describe('unnamedStacks', () => {
+  // Only what finding them reads.
+  const stack = (...numbers: number[]) =>
+    ({
+      kind: 'stack',
+      allMembers: numbers.map(n => ({ pr: { key: `o/r#${n}`, title: `PR ${n}` } })),
+    }) as SidebarStack
+  const single = { kind: 'pr' } as SidebarItem
+  const repo = (groups: [PrRole, SidebarItem[]][]) =>
+    ({ repo: 'o/r', groups: groups.map(([role, items]) => ({ role, items })) }) as SidebarRepo
+
+  it('finds each stack without a name, with its role as its priority', () => {
+    const mine = stack(1, 2)
+    const others = stack(3, 4)
+    expect(
+      unnamedStacks(
+        [
+          repo([
+            ['mine', [mine, single]],
+            ['other', [others]],
+          ]),
+        ],
+        {},
+        new Set(),
+      ),
+    ).toEqual([
+      { repo: 'o/r', stack: mine, priority: 0 },
+      { repo: 'o/r', stack: others, priority: 3 },
+    ])
+  })
+
+  it('leaves out stacks already named', () => {
+    const saved = { 'o/r': [{ name: 'Tokens', prKeys: ['o/r#1', 'o/r#2'] }] }
+    expect(unnamedStacks([repo([['mine', [stack(1, 2)]]])], saved, new Set())).toEqual([])
+  })
+
+  it('leaves out stacks that failed as they are', () => {
+    const failed = stack(1, 2)
+    expect(unnamedStacks([repo([['mine', [failed]]])], {}, new Set([stackFingerprint(failed)]))).toEqual([])
+  })
+
+  it('lists a stack split across roles once per role', () => {
+    const found = unnamedStacks(
+      [
+        repo([
+          ['mine', [stack(1, 2)]],
+          ['reviewing', [stack(1, 2)]],
+        ]),
+      ],
+      {},
+      new Set(),
+    )
+    expect(found.map(f => f.priority)).toEqual([0, 1])
+    expect(stackFingerprint(found[0]!.stack)).toBe(stackFingerprint(found[1]!.stack))
+  })
+})
 
 describe('stackNameRequest', () => {
   it('lists descriptions and scopes, without the type', () => {

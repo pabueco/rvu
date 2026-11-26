@@ -1,13 +1,16 @@
-import { ROLE_ORDER } from '@core/domain/roles'
-import { cleanStackName, findStackName, stackNameRequest, withStackName } from '@core/domain/stackNames'
-import type { SidebarItem } from '@core/views/sidebar'
-import { STACK_NAMING_DEBOUNCE_MS } from '~/time'
+import {
+  cleanStackName,
+  stackFingerprint,
+  stackNameRequest,
+  unnamedStacks,
+  withStackName,
+} from '@core/domain/stackNames'
 import { LlmError } from '@core/llm/provider'
+import type { SidebarStack } from '@core/views/sidebar'
+import { STACK_NAMING_DEBOUNCE_MS } from '~/time'
 import { llmQueue, stackNamesEnabled } from './useLlm'
 import { stackNameStylePreference } from './usePreferences'
 import { services, whenReady } from './workspace/services'
-
-type SidebarStack = Extract<SidebarItem, { kind: 'stack' }>
 
 const SETTING_PREFIX = 'stackNames:'
 
@@ -21,11 +24,9 @@ let initialized = false
 
 const namingStyle = stackNameStylePreference.value
 
-const fingerprint = (stack: SidebarStack) => stack.allMembers.map(m => `${m.pr.key}=${m.pr.title}`).join('\n')
-
 async function nameStack(repo: string, stack: SidebarStack, priority: number) {
   const { savedStackNames, snapshots } = useWorkspace()
-  const key = fingerprint(stack)
+  const key = stackFingerprint(stack)
   if (asking.has(key)) return
   asking.add(key)
 
@@ -68,32 +69,15 @@ async function nameStack(repo: string, stack: SidebarStack, priority: number) {
   }
 }
 
-/** The sidebar's stacks without a saved name that didn't fail before, with how urgent their role is. */
-function unnamedStacks(): { repo: string; stack: SidebarStack; priority: number }[] {
-  const { sidebar, savedStackNames } = useWorkspace()
-  return sidebar.value.flatMap(repo => {
-    const saved = savedStackNames.value[repo.repo] ?? []
-    return repo.groups.flatMap(group =>
-      group.items.flatMap(item => {
-        if (item.kind !== 'stack') return []
-        const named = findStackName(
-          item.allMembers.map(m => m.pr.key),
-          saved,
-        )
-        if (named || failed.has(fingerprint(item))) return []
-        return [{ repo: repo.repo, stack: item, priority: ROLE_ORDER.indexOf(group.role) }]
-      }),
-    )
-  })
-}
-
 /**
  * Queues every stack without a name, your own first. A stack split across roles
  * is only asked about once, because `asking` already has it.
  */
 function nameMissing() {
+  const { sidebar, savedStackNames } = useWorkspace()
   if (!stackNamesEnabled.value || !useLlm().ready.value) return
-  for (const { repo, stack, priority } of unnamedStacks()) void nameStack(repo, stack, priority)
+  for (const { repo, stack, priority } of unnamedStacks(sidebar.value, savedStackNames.value, failed))
+    void nameStack(repo, stack, priority)
 }
 
 async function loadSaved() {
