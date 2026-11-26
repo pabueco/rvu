@@ -8,6 +8,8 @@ CodeComms is a local desktop app for GitHub PR conversations. Every thread has a
  Vue UI (panes, editor)       renders view results, dispatches actions
         │
  app/composables              reactive glue: holds snapshots, runs views
+   workspace/  the workspace's state, views, sync and actions, behind useWorkspace
+   prFiles/    the Files tab's loading, seen marks and comments, behind usePrFiles
         │
  core/                        pure TS, no I/O, no Vue, no GitHub types
    domain/  state, roles, stacks, thread views, timeline, notifications
@@ -24,6 +26,8 @@ CodeComms is a local desktop app for GitHub PR conversations. Every thread has a
 ```
 
 Dependencies only point downward. ESLint stops `core/` importing anything outside itself.
+
+`useWorkspace` and `usePrFiles` assemble their folder's modules, which import each other one way and aren't auto-imported. Settings are read and written through `usePreferences`. Composables reach Tauri only through `app/platform/`. Each app-wide composable starts on its first call, and `app/app.vue` starts them all before `start()`, which runs their startup work in that order once the workspace is open. A feature that fails to start is logged and shown in a toast, and the rest of the app keeps running.
 
 ## Rust or TypeScript
 
@@ -244,6 +248,6 @@ Prompts are derived. `pendingAfterPush` compares each queued draft's saved head 
 - **Local branch details** come from `git`, counted from the commit `gt state` says a branch sits on. That commit stays put when the parent is amended, unlike the parent's branch, so a stacked branch only counts its own changes. Git doesn't record when a branch was created, so "created" is the author date of its first commit, which restacks keep. Reflogs are exact but expire, and then they're silently wrong. "Updated" is the newest commit's committer date, because amending keeps the author date, so a restack counts as an update.
 - **Notifications** are a diff of derived state against a `notified` table of what was last announced. A repo's first sync records without notifying, and more than three at once become one summary. A fingerprint goes by the newest message from someone else, so the viewer's own messages never notify. An approved PR's also includes its latest approval, stage and head commit, so it announces each change once, again when approved again, and again if checks fail after a new push. A message said since the approval is described as a message and counts as a thread that needs you. The kinds turned off in Settings are filtered out after recording, so turning one back on doesn't announce old news.
 - **Theme:** Settings sets the app's native appearance with Tauri's `setTheme`, and both webviews follow it through `prefers-color-scheme`. Nuxt color mode stays on `system`, so the menu bar panel needs no message of its own.
-- **Settings** lives in `app/components/settings/`, one pane per topic, each talking to the composables that own its settings. Nothing waits for a Save button: text fields go through `useEditedText`, which saves when the field is left and when the pane unmounts, because closing with `Esc` doesn't blur the field.
+- **Settings** lives in `app/components/settings/`, one pane per topic. The panes read and save settings through `usePreferences`, and go to the composables that own a setting where changing it does more than save it. Nothing waits for a Save button: text fields go through `useEditedText`, which saves when the field is left and when the pane unmounts, because closing with `Esc` doesn't blur the field.
 - **Closed PRs** stay cached for 30 days, longer if they hold a draft, so an unsent reply stays visible.
 - **Platform:** built and tested on macOS only.
