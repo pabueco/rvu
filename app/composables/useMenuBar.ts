@@ -38,13 +38,13 @@ const {
   threadUrlFor,
 } = useWorkspace()
 const { showInMenuBar, folderViews, setFolderView, folderFilters, setFolderFilter } = usePreferences()
+const { draftStatuses } = useDrafts()
 
 /** What went wrong with the panel's last action, for the panel to show. */
 const error = ref<string | null>(null)
 
 /** Everything the panel shows. */
 const state = computed<MenuBarState>(() => {
-  const { draftStatuses } = useDrafts()
   const inbox = inboxThreads.value
   const filter = folderFilters.value.inbox
   const views = filterByRole(inbox, filter, roleOf.value)

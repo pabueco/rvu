@@ -418,9 +418,9 @@ async function startApp() {
   ;(await import('~/composables/usePrFiles')).usePrFiles()
   ;(await import('~/composables/useStacks')).useStacks()
   ;(await import('~/composables/usePrSelection')).usePrSelection()
-  for (const error of await workspace.start()) {
-    useToast().add({ title: 'Part of the app couldn’t start', description: errorText(error), color: 'error' })
-  }
+  const startFailures = await workspace.start()
+  // The app only reports these, but a scenario that boots a broken feature has nothing to test.
+  if (startFailures.length) throw new Error(`Startup failed: ${startFailures.map(errorText).join('; ')}`)
   return { workspace, preferences, drafts, stackNames, actionRuns }
 }
 

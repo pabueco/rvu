@@ -17,10 +17,21 @@ export function setServices(made: { host: GitHubAdapter; store: SqliteStore; eng
 /** For the composables built on top of the workspace. */
 export const services = () => ({ host, store, engine })
 
-/** Lets other composables load their state once the services exist, or at once if they do. */
+/**
+ * Lets other composables load their state once the services exist, or at once if they do.
+ * A failure after startup has no list to join, so it's logged.
+ */
 export function whenReady(callback: () => void | Promise<void>) {
-  if (ready) void callback()
+  if (ready) void runLogging(callback)
   else readyCallbacks.push(callback)
+}
+
+async function runLogging(callback: () => void | Promise<void>) {
+  try {
+    await callback()
+  } catch (e) {
+    console.error('A feature failed to start', e)
+  }
 }
 
 /**

@@ -50,11 +50,14 @@ async function setProvider(id: string) {
 
 let initialized = false
 
+function init() {
+  if (initialized) return
+  initialized = true
+  whenReady(loadProvider)
+}
+
 export function useLlm() {
-  if (!initialized) {
-    initialized = true
-    whenReady(loadProvider)
-  }
+  init()
   return {
     providers: PROVIDERS,
     providerId,

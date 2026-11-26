@@ -51,6 +51,7 @@ async function refreshAll() {
 let initialized = false
 
 function init() {
+  if (initialized) return
   initialized = true
   // Not awaited, so the first sync doesn't wait for `git`.
   whenReady(() => {
@@ -86,6 +87,6 @@ async function folderOf(pr: PullRequest): Promise<string | null> {
 
 /** Where PRs are checked out. Reads the workspace, which never reads this. */
 export function useWorktrees() {
-  if (!initialized) init()
+  init()
   return { worktrees, of, checkedOutIn, folderOf, refresh, refreshAll }
 }

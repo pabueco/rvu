@@ -305,6 +305,7 @@ async function recoverInterrupted(draft: Draft) {
 let initialized = false
 
 function init() {
+  if (initialized) return
   initialized = true
   whenReady(async () => {
     // Restacks wait for the person even with auto-send on: the fix may not be in yet.
@@ -326,7 +327,7 @@ function init() {
 }
 
 export function useDrafts() {
-  if (!initialized) init()
+  init()
   return {
     drafts,
     writtenDrafts,

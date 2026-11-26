@@ -37,6 +37,17 @@ describe('runReadyCallbacks', () => {
     expect(later).toHaveBeenCalledOnce()
   })
 
+  it('logs a failure of a callback added after startup, instead of leaving it unhandled', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    await services.runReadyCallbacks()
+
+    services.whenReady(async () => {
+      throw new Error('broken')
+    })
+    await vi.waitFor(() => expect(log).toHaveBeenCalledOnce())
+    log.mockRestore()
+  })
+
   it('never runs a callback twice', async () => {
     const callback = vi.fn()
     services.whenReady(callback)

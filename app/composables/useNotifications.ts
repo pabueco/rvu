@@ -45,6 +45,12 @@ function sendTest() {
 
 let initialized = false
 
+function init() {
+  if (initialized) return
+  initialized = true
+  whenReady(setup)
+}
+
 /** A repo counts once it has fully synced, and what it has then is recorded unannounced, so its old news stays quiet. */
 async function baselineSyncedRepos() {
   const { threads, syncStates, repos } = useWorkspace()
@@ -125,9 +131,6 @@ async function setup() {
 
 /** Call once from the app to start notifying. Settings uses the rest. */
 export function useNotifications() {
-  if (!initialized) {
-    initialized = true
-    whenReady(setup)
-  }
+  init()
   return { sendTest }
 }

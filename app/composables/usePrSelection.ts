@@ -143,6 +143,7 @@ async function requestReviewers(toast: Toast, logins: string[]) {
 let initialized = false
 
 function init() {
+  if (initialized) return
   initialized = true
   whenReady(() => {
     watch(screen, () => setSelecting(false))
@@ -151,7 +152,7 @@ function init() {
 
 /** Selecting PRs on the Stack tab or the Overview, and changing them together. */
 export function usePrSelection() {
-  if (!initialized) init()
+  init()
   const toast = useToast()
 
   return {

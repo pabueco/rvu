@@ -108,10 +108,8 @@ async function setNamingStyle(style: string) {
   nameMissing()
 }
 
-/** Keeps stacks named in the background. Call once, from the shell. */
-export function useStackNames() {
-  const api = { regenerateStackNames, namingStyle, setNamingStyle }
-  if (initialized) return api
+function init() {
+  if (initialized) return
   initialized = true
   // Started first, so the provider has loaded before any stack is looked at.
   const { ready } = useLlm()
@@ -131,6 +129,10 @@ export function useStackNames() {
       { immediate: true },
     )
   })
+}
 
-  return api
+/** Keeps stacks named in the background. `app.vue` starts it. */
+export function useStackNames() {
+  init()
+  return { regenerateStackNames, namingStyle, setNamingStyle }
 }

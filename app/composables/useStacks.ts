@@ -120,6 +120,7 @@ function nextYours() {
 let initialized = false
 
 function init() {
+  if (initialized) return
   initialized = true
   whenReady(() => {
     const { loadPrs } = useWorkspace()
@@ -136,7 +137,7 @@ function init() {
 
 /** The Stack tab and the Overview: what's shown, moving through it, and loading all of it. */
 export function useStacks() {
-  if (!initialized) init()
+  init()
   return {
     shown,
     overviewItems,

@@ -179,6 +179,7 @@ async function reveal(prKey: string, path: string, key: string) {
 let initialized = false
 
 function init() {
+  if (initialized) return
   initialized = true
   whenReady(async () => {
     await filesSourcePreference.load()
@@ -206,7 +207,7 @@ function init() {
 
 /** A PR's changed files in the Files tab: remote, local and how they differ, and which were seen. */
 export function usePrFiles() {
-  if (!initialized) init()
+  init()
   return {
     shown,
     state,

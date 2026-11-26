@@ -7,12 +7,15 @@ import { whenReady } from './workspace/services'
 const setting = editorPreference.ref
 let initialized = false
 
+function init() {
+  if (initialized) return
+  initialized = true
+  whenReady(editorPreference.load)
+}
+
 /** The editor files and worktrees open in, chosen in Settings › Code. */
 export function useEditor() {
-  if (!initialized) {
-    initialized = true
-    whenReady(editorPreference.load)
-  }
+  init()
   const toast = useToast()
   const label = computed(() => editorLabel(setting.value))
 

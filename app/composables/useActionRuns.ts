@@ -212,12 +212,15 @@ export async function openRun(runId: string) {
 
 let initialized = false
 
+function init() {
+  if (initialized) return
+  initialized = true
+  whenReady(load)
+}
+
 /** PR actions: what the viewer defined, and their runs. Reads the workspace, which never reads this. */
 export function useActionRuns() {
-  if (!initialized) {
-    initialized = true
-    whenReady(load)
-  }
+  init()
   const { snapshots } = useWorkspace()
   const { folderOf } = useWorktrees()
   const toast = useToast()

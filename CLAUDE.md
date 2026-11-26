@@ -31,7 +31,7 @@ Aim for a clean, maintainable architecture and clean, readable code. Keep it as 
   - Repeated UI behavior has a composable: `useScrollIntoView`, `useElementWidth`, `useBusy`, `useAttempt` for error toasts, and `useWindowFocus`.
   - Repeated controls have a component: `SegmentedControl`, `settings/PictureChoice` and `InlineTag`.
 - Colors carry meaning. Primary (blue) means something needs the user, `draft` (fuchsia) the user's own unsent writing, secondary (violet) merged, and caution (orange) blocked. Give a new color a meaning before using it.
-- Settings go through `usePreferences()` and `persistedSetting`. Don't hand-write loading and saving.
+- Settings go through `usePreferences()`. Declare a new one with `persistedSetting` in `app/composables/preferences/`, and don't hand-write loading and saving.
 - Where files go:
   - A component's folder becomes its name prefix (`stacks/PrRow.vue` is `<StacksPrRow>`), so shared pieces sit at the top level.
   - `components/` holds only `.vue` files and the helpers private to one folder.
