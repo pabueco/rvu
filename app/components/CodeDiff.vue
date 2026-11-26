@@ -156,6 +156,24 @@ function render() {
 }
 
 /**
+ * Redraws with the diff's height held. While Pierre rebuilds the code, WebKit lays the pane
+ * out against the half-built diff and scrolls it to the top
+ * (https://bugs.webkit.org/show_bug.cgi?id=308027). Pierre guards against this only in its
+ * own edit mode. The layout read while held is the one WebKit would have clamped on.
+ */
+function rerender() {
+  const element = host.value
+  if (!instance || !element) return
+  element.style.minHeight = `${element.offsetHeight}px`
+  try {
+    instance.rerender()
+    element.getBoundingClientRect()
+  } finally {
+    element.style.minHeight = ''
+  }
+}
+
+/**
  * Pierre would grow a range from the lines tinted, instead of starting at the "+". The "+"
  * is its gutter utility, which carries these attributes.
  */
@@ -183,14 +201,14 @@ onMounted(() => {
 
 watch(options, next => {
   instance?.setOptions(next)
-  instance?.rerender()
+  rerender()
 })
 watch(fileDiff, render)
 watch(selection, next => instance?.setSelectedLines(next))
 watch(lineAnnotations, next => {
   const focused = document.activeElement
   instance?.setLineAnnotations(next)
-  instance?.rerender()
+  rerender()
   // An annotation whose place in the list moved gets a new element, and Vue carries its
   // content over, which drops the focus of whatever was being typed in.
   if (focused instanceof HTMLElement && host.value?.contains(focused))
