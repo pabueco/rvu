@@ -79,7 +79,7 @@ const menu = computed(() => [
 
     <p v-if="actionError" class="px-3 pt-2 text-sm text-error select-text" role="alert">{{ actionError }}</p>
     <template v-if="thread.view">
-      <div class="message-list thread-markdown p-3">
+      <div class="message-list p-3">
         <DetailMessageItem
           v-for="item in messages"
           :key="item.key"

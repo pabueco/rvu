@@ -141,3 +141,56 @@
 .markdown-body .blob-code-deletion .x {
   @apply rounded-sm bg-error/30;
 }
+
+/*
+ * A comment is part of a conversation, not a page: its spacing is closer than GitHub's 16px, so the space
+ * inside a comment is clearly less than between comments, and its headings stay near the text's size.
+ * GitHub wraps code in `.highlight` or `.snippet-clipboard-content`, so the gap goes on the outer block.
+ */
+.markdown-body.markdown-comment
+  > :is(
+    p,
+    blockquote,
+    ul,
+    ol,
+    dl,
+    table,
+    pre,
+    details,
+    .highlight,
+    .snippet-clipboard-content,
+    .code-block,
+    .markdown-alert
+  ) {
+  margin-bottom: 12px;
+}
+/* An image on the line after text shares the text's paragraph, so it takes the gap itself. */
+.markdown-body.markdown-comment :is(br + img, br + a > img) {
+  margin-top: 12px;
+}
+.markdown-body.markdown-comment .code-block > pre {
+  margin-bottom: 0;
+}
+.markdown-body.markdown-comment li + li {
+  margin-top: 2px;
+}
+.markdown-body.markdown-comment :is(h1, h2, h3, h4, h5, h6) {
+  margin-top: 16px;
+  margin-bottom: 4px;
+  padding-bottom: 0;
+  border-bottom: 0;
+  font-size: 1em;
+}
+.markdown-body.markdown-comment h1 {
+  font-size: 1.2em;
+}
+.markdown-body.markdown-comment h2 {
+  font-size: 1.1em;
+}
+.markdown-body.markdown-comment > :first-child {
+  margin-top: 0;
+}
+.markdown-body.markdown-comment hr {
+  height: 1px;
+  margin: 1em 0;
+}

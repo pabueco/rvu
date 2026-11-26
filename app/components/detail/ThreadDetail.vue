@@ -240,14 +240,7 @@ const emptyMessage = computed(() => {
             />
           </div>
 
-          <!-- The description on its own keeps its headings at full size, as on GitHub. -->
-          <div
-            v-if="timeline.length"
-            class="thread-timeline"
-            :class="{
-              'thread-markdown': selectedThread.thread.kind !== 'description',
-            }"
-          >
+          <div v-if="timeline.length" class="thread-timeline">
             <template v-for="item in timeline" :key="item.key">
               <DetailMessageItem
                 v-if="item.kind === 'message'"

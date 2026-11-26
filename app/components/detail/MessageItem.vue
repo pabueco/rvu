@@ -212,7 +212,11 @@ async function startEdit() {
           ]"
         >
           <div v-if="event.bodyHtml" ref="clampBox" class="relative" :class="{ 'max-h-48 overflow-hidden': clamps }">
-            <MarkdownBody :html="event.bodyHtml" />
+            <!-- The description keeps its headings at full size, as on GitHub. -->
+            <MarkdownBody
+              :html="event.bodyHtml"
+              :variant="view.thread.kind === 'description' ? undefined : 'comment'"
+            />
             <div
               v-if="clamps && overflows"
               class="absolute inset-x-0 bottom-0 bg-linear-to-b from-transparent to-[var(--message-bg,var(--ui-bg))] to-60% pt-8"
