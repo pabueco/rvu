@@ -173,6 +173,7 @@ async function confirmDelete() {
       <template #content>
         <div class="flex gap-0.5 p-1">
           <AppTooltip v-for="reaction in REACTIONS" :key="reaction.content" :text="reaction.label">
+            <!-- Stays a plain button: a UButton draws a focus ring on the first emoji when the popover opens. -->
             <button
               type="button"
               class="size-8 rounded-md text-base transition-colors hover:bg-elevated"

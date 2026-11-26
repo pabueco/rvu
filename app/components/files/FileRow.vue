@@ -76,6 +76,7 @@ const title = computed(() =>
       />
     </button>
 
+    <!-- Stays a plain button: a UButton's padding and icon size push the line stats left by 6px. -->
     <button
       v-if="seen"
       type="button"
