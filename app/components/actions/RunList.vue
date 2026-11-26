@@ -3,7 +3,8 @@ import { folderEmptyMessage } from '@core/views/folders'
 import { runRoleCounts } from '@core/views/runList'
 
 const { runs, folderRunList: listed, folderRunTree: nodes, selectedRunId } = useActionRuns()
-const { folderFilters, roleOf, prHeaderOf } = useWorkspace()
+const { roleOf, prHeaderOf } = useWorkspace()
+const { folderFilters } = usePreferences()
 
 const now = useNow()
 
@@ -13,10 +14,12 @@ const counts = computed(() => runRoleCounts(runs.value, roleOf.value))
 <template>
   <section class="h-full min-h-0 flex flex-col min-w-0" aria-label="Actions">
     <ThreadsFolderHeader folder-id="actions" :count="listed.length" :role-counts="counts" />
+
     <div class="flex-1 min-h-0 overflow-y-auto p-1.5 space-y-2">
       <p v-if="!listed.length" class="px-2 py-6 text-center text-sm text-muted">
         {{ folderEmptyMessage('actions', folderFilters.actions) }}
       </p>
+
       <ThreadsGroupTree v-else-if="nodes" :nodes="nodes" :item-key="run => run.id" :header-of="prHeaderOf">
         <template #item="{ item: run, withTitle }">
           <ActionsRunCard
@@ -30,6 +33,7 @@ const counts = computed(() => runRoleCounts(runs.value, roleOf.value))
           </ActionsRunCard>
         </template>
       </ThreadsGroupTree>
+
       <div v-else class="space-y-0.5">
         <ActionsRunCard
           v-for="run in listed"

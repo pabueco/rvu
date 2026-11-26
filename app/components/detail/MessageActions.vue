@@ -98,7 +98,7 @@ const menu = computed(() => {
           ]
         : []),
       { label: `Open on ${host}`, icon: 'i-lucide-external-link', onSelect: open(url) },
-      ...(onGraphite ? [{ label: 'Open on GitHub', icon: 'i-lucide-github', onSelect: open(github) }] : []),
+      ...(onGraphite ? [{ label: 'Open on GitHub', icon: 'i-lucide-external-link', onSelect: open(github) }] : []),
     ],
     // Tools post links as conversation comments, such as a deployed preview.
     ...(event.actor?.kind === 'bot' &&
@@ -173,6 +173,7 @@ async function confirmDelete() {
       <template #content>
         <div class="flex gap-0.5 p-1">
           <AppTooltip v-for="reaction in REACTIONS" :key="reaction.content" :text="reaction.label">
+            <!-- Stays a plain button: a UButton draws a focus ring on the first emoji when the popover opens. -->
             <button
               type="button"
               class="size-8 rounded-md text-base transition-colors hover:bg-elevated"

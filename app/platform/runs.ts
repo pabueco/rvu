@@ -1,6 +1,6 @@
 import { Channel, invoke } from '@tauri-apps/api/core'
-import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import type { LiveRun } from '@core/actions/run'
+import { listenTo } from './tauri'
 
 export interface RunSpec {
   runId: string
@@ -46,15 +46,5 @@ export const runsList = (): Promise<LiveRun[]> => invoke('runs_list')
 export const runsPrune = (keep: string[]): Promise<void> => invoke('runs_prune', { keep })
 
 /** For every run, whether or not a terminal ever showed it. */
-export const onRunEnded = (handler: (ended: RunEnded) => void): Promise<UnlistenFn> =>
-  listen<RunEnded>('run-ended', event => handler(event.payload))
-
-/** Stops every run, then exits. For after the person confirmed quitting. */
-export const appQuit = (): Promise<void> => invoke('app_quit')
-
-/** Stops every run, then starts the app again. For once an update is installed. */
-export const appRestart = (): Promise<void> => invoke('app_restart')
-
-/** Quitting with runs going asks first. The payload is how many are running. */
-export const onQuitRequested = (handler: (running: number) => void): Promise<UnlistenFn> =>
-  listen<number>('quit-requested', event => handler(event.payload))
+export const onRunEnded = (handler: (ended: RunEnded) => void): Promise<() => void> =>
+  listenTo<RunEnded>('run-ended', handler)

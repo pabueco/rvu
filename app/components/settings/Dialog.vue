@@ -3,8 +3,8 @@ import type { SettingsPane } from '~/composables/useAppDialogs'
 
 const open = defineModel<boolean>('open', { required: true })
 const { settingsPane } = useAppDialogs()
-const { linkRules, repos } = useWorkspace()
-const { actions } = useActionRuns()
+const { repos } = useWorkspace()
+const { linkRules, actions } = usePreferences()
 
 interface PaneEntry {
   id: SettingsPane
@@ -105,6 +105,7 @@ const current = computed(
       <div class="grid h-full grid-cols-[12.5rem_1fr]">
         <nav aria-label="Settings" class="flex min-h-0 flex-col gap-3 overflow-y-auto border-e border-default p-2">
           <h2 class="px-2 pt-1.5 text-base font-semibold text-highlighted">Settings</h2>
+
           <div
             v-for="(group, index) in groups"
             :key="index"
@@ -125,6 +126,7 @@ const current = computed(
               <span v-if="pane.count" class="text-xs text-dimmed tabular-nums">{{ pane.count }}</span>
             </SidebarNavRow>
           </div>
+
           <p class="mt-auto px-2 pb-1 text-sm text-dimmed">Changes are saved automatically, on this device.</p>
         </nav>
 
@@ -140,6 +142,7 @@ const current = computed(
             </div>
             <UButton icon="i-lucide-x" variant="ghost" color="neutral" aria-label="Close" @click="open = false" />
           </header>
+
           <!-- Keyed, so each pane opens scrolled to its top. -->
           <div :key="settingsPane" class="@container min-h-0 flex-1 space-y-5 overflow-y-auto px-5 pt-4 pb-6">
             <SettingsGeneralPane v-if="settingsPane === 'general'" />

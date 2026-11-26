@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { PullRequest } from '@core/domain/types'
+import { plural } from '@core/domain/words'
 
 const props = defineProps<{
   stats: PullRequest['stats']
@@ -9,7 +10,7 @@ const props = defineProps<{
 
 const files = computed(() => {
   const count = props.stats?.changedFiles ?? 0
-  return `${count} ${count === 1 ? 'file' : 'files'}`
+  return plural(count, 'file')
 })
 </script>
 

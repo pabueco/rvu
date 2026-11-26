@@ -2,18 +2,23 @@ import { apfelProvider } from '@adapters/llm/apfel'
 import type { LlmProvider, LlmStatus } from '@core/llm/provider'
 import { createLlmQueue } from '@core/llm/queue'
 import { tauriApfel } from '~/platform/tauri'
-import { services } from './useWorkspace'
+import { persistedSetting } from './preferences/persistedSetting'
+import { whenReady } from './workspace/services'
 
-const PROVIDER_SETTING = 'llmProvider'
 export const LLM_OFF = 'off'
 
 /** Everything the app can ask. A new provider only has to be added here. */
 const PROVIDERS: LlmProvider[] = [apfelProvider(tauriApfel)]
 
-const providerId = shallowRef(PROVIDERS[0]!.id)
+// Here rather than with the other preferences, as its default is the first provider.
+const providerSetting = persistedSetting('llmProvider', PROVIDERS[0]!.id)
+const providerId = providerSetting.ref
 const status = shallowRef<LlmStatus | null>(null)
 
 const provider = computed(() => PROVIDERS.find(p => p.id === providerId.value) ?? null)
+
+/** Stacks are named unless the viewer turned the provider off. */
+export const stackNamesEnabled = computed(() => providerId.value !== LLM_OFF)
 
 /** Features ask this queue and don't know which provider answers. */
 export const llmQueue = createLlmQueue(() => provider.value)
@@ -32,19 +37,27 @@ async function refreshStatus() {
 }
 
 async function loadProvider() {
-  providerId.value = (await services().store.getSetting<string>(PROVIDER_SETTING)) ?? PROVIDERS[0]!.id
+  await providerSetting.load()
   // Not awaited: looking for the tool can take seconds, and opening the app shouldn't.
   void refreshStatus()
 }
 
 async function setProvider(id: string) {
   llmQueue.clear()
-  providerId.value = id
-  await services().store.setSetting(PROVIDER_SETTING, id)
+  await providerSetting.set(id)
   await refreshStatus()
 }
 
+let initialized = false
+
+function init() {
+  if (initialized) return
+  initialized = true
+  whenReady(loadProvider)
+}
+
 export function useLlm() {
+  init()
   return {
     providers: PROVIDERS,
     providerId,
@@ -52,7 +65,6 @@ export function useLlm() {
     status,
     /** True when asking the queue can work. */
     ready: computed(() => status.value?.kind === 'ready'),
-    loadProvider,
     setProvider,
     refreshStatus,
   }

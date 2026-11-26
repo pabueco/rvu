@@ -1,14 +1,19 @@
 import { bulkReviewRequests, bulkStateChanges, keysBetween, type BulkPrState } from '@core/domain/bulkEdit'
-import type { PullRequest } from '@core/domain/types'
-import { errorText } from '~/errorText'
+import { keysByRepo, type PullRequest } from '@core/domain/types'
+import { plural } from '@core/domain/words'
+import { errorText } from '~/lib/errorText'
 import { useStacks } from './useStacks'
-import { services, useWorkspace } from './useWorkspace'
+import { useWorkspace } from './useWorkspace'
+import { services, whenReady } from './workspace/services'
 
 const selecting = ref(false)
 const selectedKeys = shallowRef(new Set<string>())
 const busy = ref(false)
 /** The PR clicked last, where a shift+click's range starts. */
 let anchor: string | null = null
+
+/** Taken when the composable is set up, as `useToast` only works there. */
+type Toast = ReturnType<typeof useToast>
 
 /** The Stack tab of one stack, or the Overview: where PRs can be selected, and leaving it ends selecting. */
 const screen = computed(() => {
@@ -47,19 +52,17 @@ function selectOnly(prKeys: string[]) {
   anchor = null
 }
 
-const prs = (count: number) => `${count} PR${count === 1 ? '' : 's'}`
-
 /**
  * Runs each plan, then reads every PR it was for again, also after a failure, since
  * one step of several may have gone through. Says how it went, or what failed.
  */
 async function run<T extends { pr: PullRequest }>(
+  toast: Toast,
   plans: T[],
   step: (plan: T) => Promise<void>,
   done: (count: string) => string,
   note?: string,
 ) {
-  const toast = useToast()
   if (!plans.length) {
     toast.add({ title: 'Nothing to change', description: note })
     return
@@ -76,21 +79,23 @@ async function run<T extends { pr: PullRequest }>(
       }
     }
 
-    const byRepo = new Map<string, string[]>()
-    for (const { pr } of plans) byRepo.set(pr.repo, [...(byRepo.get(pr.repo) ?? []), pr.key])
     const { engine } = services()
-    await Promise.all([...byRepo].map(([repo, keys]) => engine.refreshMany(repo, keys).catch(() => null)))
+    await Promise.all(
+      [...keysByRepo(plans.map(plan => plan.pr))].map(([repo, keys]) =>
+        engine.refreshMany(repo, keys).catch(() => null),
+      ),
+    )
   } finally {
     busy.value = false
   }
 
   if (failures.length)
     toast.add({
-      title: `${failures.length} of ${prs(plans.length)} couldn’t be changed`,
+      title: `${failures.length} of ${plural(plans.length, 'PR')} couldn’t be changed`,
       description: failures.join('\n'),
       color: 'error',
     })
-  else toast.add({ title: done(prs(plans.length)), description: note })
+  else toast.add({ title: done(plural(plans.length, 'PR')), description: note })
 }
 
 const STATE_DONE: Record<BulkPrState, (count: string) => string> = {
@@ -98,7 +103,7 @@ const STATE_DONE: Record<BulkPrState, (count: string) => string> = {
   draft: count => `Converted ${count} to drafts`,
 }
 
-async function setState(target: BulkPrState) {
+async function setState(toast: Toast, target: BulkPrState) {
   const { viewer } = useWorkspace()
   if (!viewer.value) return
   const { host } = services()
@@ -107,8 +112,9 @@ async function setState(target: BulkPrState) {
     target,
     viewer.value,
   )
-  const note = notYours ? `Left out ${prs(notYours)} that aren’t yours.` : undefined
+  const note = notYours ? `Left out ${plural(notYours, 'PR')} that aren’t yours.` : undefined
   await run(
+    toast,
     plans,
     async ({ pr, changes }) => {
       for (const change of changes) await host.changePrState(pr.nodeId, change)
@@ -118,7 +124,7 @@ async function setState(target: BulkPrState) {
   )
 }
 
-async function requestReviewers(logins: string[]) {
+async function requestReviewers(toast: Toast, logins: string[]) {
   if (!logins.length) return
   const { snapshots } = useWorkspace()
   const { host } = services()
@@ -127,6 +133,7 @@ async function requestReviewers(logins: string[]) {
     logins,
   )
   await run(
+    toast,
     plans,
     ({ pr, logins }) => host.requestReviewers(pr.repo, pr.number, logins),
     count => `Asked for review on ${count}`,
@@ -136,13 +143,18 @@ async function requestReviewers(logins: string[]) {
 let initialized = false
 
 function init() {
+  if (initialized) return
   initialized = true
-  watch(screen, () => setSelecting(false))
+  whenReady(() => {
+    watch(screen, () => setSelecting(false))
+  })
 }
 
 /** Selecting PRs on the Stack tab or the Overview, and changing them together. */
 export function usePrSelection() {
-  if (!initialized) init()
+  init()
+  const toast = useToast()
+
   return {
     canSelect: computed(() => screen.value !== null),
     selecting: readonly(selecting),
@@ -152,7 +164,7 @@ export function usePrSelection() {
     setSelecting,
     toggle,
     selectOnly,
-    setState,
-    requestReviewers,
+    setState: (target: BulkPrState) => setState(toast, target),
+    requestReviewers: (logins: string[]) => requestReviewers(toast, logins),
   }
 }

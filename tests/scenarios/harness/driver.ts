@@ -14,8 +14,8 @@ import { filesOf } from '@core/views/fileTree'
 import type { WorktreeGroupId } from '@core/views/worktrees'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { defineComponent } from 'vue'
-import { CONTENT_TEXT_SIZE, IMAGE_MAX_WIDTH, UI_ZOOM } from '~/displaySize'
-import { errorText } from '~/errorText'
+import { CONTENT_TEXT_SIZE, IMAGE_MAX_WIDTH, UI_ZOOM } from '~/lib/displaySize'
+import { errorText } from '~/lib/errorText'
 import { createWorld, setWorld, type World } from './world'
 
 /** The bounds the size settings are held to. */
@@ -313,24 +313,19 @@ async function settle() {
   await nextMacrotask()
 }
 
-// Mirrors the constants in `useWorkspace.ts`, which doesn't export them. A scenario that
-// leans on one fails if the composable's value moves.
-export const REFOCUS_SYNC_AFTER_MS = 10_000
-export const CLOSED_RETENTION_MS = 30 * 24 * 60 * 60_000
-// Likewise from `useStackNames.ts`: how long the sidebar holds still before stacks are named.
-export const STACK_NAMING_DEBOUNCE_MS = 1000
-// Likewise from `useNotifications.ts`: how long after a change it looks for news. The first look
-// is what records a repo's old news, so only what arrives after it can notify.
-export const NOTIFY_DEBOUNCE_MS = 500
-// Likewise from `useDrafts.ts`: how long typing rests before the draft is saved.
-export const SAVE_DELAY_MS = 400
-// Likewise from `core/actions/run.ts`: how many runs the history keeps.
-export const MAX_RUNS = 200
-// Likewise from `useUpdates.ts`: how often a running app looks for a new version.
-export const UPDATE_CHECK_EVERY_MS = 6 * 60 * 60 * 1000
+// The app's own timings, under the names the scenarios use.
+export {
+  CLOSED_RETENTION_MS,
+  NOTIFY_DEBOUNCE_MS,
+  REFOCUS_AFTER_MS as REFOCUS_SYNC_AFTER_MS,
+  SAVE_DELAY_MS,
+  STACK_NAMING_DEBOUNCE_MS,
+  UPDATE_CHECK_EVERY_MS,
+} from '~/lib/time'
+export { MAX_RUNS } from '@core/actions/run'
 
 type Started = Awaited<ReturnType<typeof startApp>>
-type Workspace = Started['workspace']
+type Preferences = Started['preferences']
 type PrFiles = ReturnType<typeof import('~/composables/usePrFiles').usePrFiles>
 type PrCommands = ReturnType<typeof import('~/composables/usePrCommands').usePrCommands>
 type PrSelection = ReturnType<typeof import('~/composables/usePrSelection').usePrSelection>
@@ -365,26 +360,29 @@ const prCommandActions: Record<PrCommand, (commands: PrCommands) => unknown> = {
 
 const bulkStates = { ready: 'open', draft: 'draft' } as const
 
-/** The setter and the value a setting has, as the workspace holds them. */
-function settingOf(workspace: Workspace, name: SettingName): { read(): unknown; change(value: never): Promise<void> } {
+/** The setter and the value a setting has, as the preferences hold them. */
+function settingOf(
+  preferences: Preferences,
+  name: SettingName,
+): { read(): unknown; change(value: never): Promise<void> } {
   const settings = {
-    overviewFilter: [workspace.overviewFilter, workspace.setOverviewFilter],
-    overviewSort: [workspace.overviewSort, workspace.setOverviewSort],
-    ignoredLogins: [workspace.ignoredLogins, workspace.setIgnoredLogins],
-    countedBots: [workspace.countedBots, workspace.setCountedBots],
-    reviewBots: [workspace.reviewBots, workspace.setReviewBots],
-    requireAllApprovals: [workspace.requireAllApprovals, workspace.setRequireAllApprovals],
-    linkRules: [workspace.linkRules, workspace.setLinkRules],
-    titleFormat: [workspace.titleFormat, workspace.setTitleFormat],
-    prListDensity: [workspace.prListDensity, workspace.setPrListDensity],
-    replyPlacement: [workspace.replyPlacement, workspace.setReplyPlacement],
-    splitPreview: [workspace.splitPreview, workspace.setSplitPreview],
-    showAvatars: [workspace.showAvatars, workspace.setShowAvatars],
-    sidebarHidden: [workspace.sidebarHidden, workspace.setSidebarHidden],
-    uiZoom: [workspace.uiZoom, workspace.setUiZoom],
-    contentTextSize: [workspace.contentTextSize, workspace.setContentTextSize],
-    imageMaxWidth: [workspace.imageMaxWidth, workspace.setImageMaxWidth],
-    showInMenuBar: [workspace.showInMenuBar, workspace.setShowInMenuBar],
+    overviewFilter: [preferences.overviewFilter, preferences.setOverviewFilter],
+    overviewSort: [preferences.overviewSort, preferences.setOverviewSort],
+    ignoredLogins: [preferences.ignoredLogins, preferences.setIgnoredLogins],
+    countedBots: [preferences.countedBots, preferences.setCountedBots],
+    reviewBots: [preferences.reviewBots, preferences.setReviewBots],
+    requireAllApprovals: [preferences.requireAllApprovals, preferences.setRequireAllApprovals],
+    linkRules: [preferences.linkRules, preferences.setLinkRules],
+    titleFormat: [preferences.titleFormat, preferences.setTitleFormat],
+    prListDensity: [preferences.prListDensity, preferences.setPrListDensity],
+    replyPlacement: [preferences.replyPlacement, preferences.setReplyPlacement],
+    splitPreview: [preferences.splitPreview, preferences.setSplitPreview],
+    showAvatars: [preferences.showAvatars, preferences.setShowAvatars],
+    sidebarHidden: [preferences.sidebarHidden, preferences.setSidebarHidden],
+    uiZoom: [preferences.uiZoom, preferences.setUiZoom],
+    contentTextSize: [preferences.contentTextSize, preferences.setContentTextSize],
+    imageMaxWidth: [preferences.imageMaxWidth, preferences.setImageMaxWidth],
+    showInMenuBar: [preferences.showInMenuBar, preferences.setShowInMenuBar],
   } as const
   const [ref, setter] = settings[name]
   return { read: () => ref.value, change: setter }
@@ -401,18 +399,29 @@ afterEach(() => {
   if (missing.length) throw new Error(`The app called what FakeGitHub doesn't implement: ${missing.join(', ')}`)
 })
 
-/** Loads the composables `app/app.vue` loads, in its order, and starts the workspace. */
+/** Starts the composables `app/app.vue` starts, in its order, and then the workspace. */
 async function startApp() {
   const { useWorkspace } = await import('~/composables/useWorkspace')
   const workspace = useWorkspace()
+  const preferences = (await import('~/composables/usePreferences')).usePreferences()
   const drafts = (await import('~/composables/useDrafts')).useDrafts()
-  const notifications = (await import('~/composables/useNotifications')).useNotifications()
+  ;(await import('~/composables/useTheme')).useTheme()
+  ;(await import('~/composables/useNotifications')).useNotifications()
+  ;(await import('~/composables/useLlm')).useLlm()
   const stackNames = (await import('~/composables/useStackNames')).useStackNames()
   ;(await import('~/composables/useMenuBar')).useMenuBar()
   const actionRuns = (await import('~/composables/useActionRuns')).useActionRuns()
-  ;(await import('~/composables/useTheme')).useTheme()
-  await workspace.start()
-  return { workspace, drafts, notifications, stackNames, actionRuns }
+  ;(await import('~/composables/useEditor')).useEditor()
+  ;(await import('~/composables/useCodeDisplay')).useCodeDisplay()
+  ;(await import('~/composables/useWorktrees')).useWorktrees()
+  ;(await import('~/composables/useWorktreesPage')).useWorktreesPage()
+  ;(await import('~/composables/usePrFiles')).usePrFiles()
+  ;(await import('~/composables/useStacks')).useStacks()
+  ;(await import('~/composables/usePrSelection')).usePrSelection()
+  const startFailures = await workspace.start()
+  // The app only reports these, but a scenario that boots a broken feature has nothing to test.
+  if (startFailures.length) throw new Error(`Startup failed: ${startFailures.map(errorText).join('; ')}`)
+  return { workspace, preferences, drafts, stackNames, actionRuns }
 }
 
 /**
@@ -456,14 +465,11 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
   let updatesHost: VueWrapper | null = null
   try {
     started = await startApp()
-    // The PR header and the Files tab use it once the workspace is up.
+    // What components use once the workspace is up. `startApp` already started those that start.
     prFiles = (await import('~/composables/usePrFiles')).usePrFiles()
-    // Components call these, as `app.vue` doesn't. They also start `useStacks` loading PR
-    // details and `useWorktrees` refreshing, as components do in the app.
     prCommands = (await import('~/composables/usePrCommands')).usePrCommands()
     prSelection = (await import('~/composables/usePrSelection')).usePrSelection()
     stacks = (await import('~/composables/useStacks')).useStacks()
-    // Keyboard shortcuts call it, as `app.vue` doesn't.
     navigation = (await import('~/composables/useThreadNavigation')).useThreadNavigation()
     worktreesPage = (await import('~/composables/useWorktreesPage')).useWorktreesPage()
     worktreeActions = (await import('~/composables/useWorktreeActions')).useWorktreeActions()
@@ -476,7 +482,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     vi.clearAllTimers()
     throw error
   }
-  const { workspace, drafts, notifications, stackNames, actionRuns } = started
+  const { workspace, preferences, drafts, stackNames, actionRuns } = started
 
   const threadOf = (threadKey: string) => {
     const view = workspace.threads.value.find(t => t.thread.key === threadKey)
@@ -573,9 +579,9 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await workspace.clearOverride(threadOf(threadKey))
       await settle()
     },
-    setting: name => settingOf(workspace, name).read(),
+    setting: name => settingOf(preferences, name).read(),
     async changeSetting(name, value) {
-      await settingOf(workspace, name).change(value as never)
+      await settingOf(preferences, name).change(value as never)
       await settle()
     },
     repos: () => [...workspace.repos.value],
@@ -733,7 +739,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await settle()
     },
     async setAutoSend(on) {
-      await drafts.setAutoSend(on)
+      await preferences.setAutoSend(on)
       await settle()
     },
     async startComment(path, place) {
@@ -760,11 +766,11 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       threadOf(threadKey).messages.map(m => ({ author: m.actor?.login ?? '', body: m.body ?? '' })),
     // Runs
     async defineActions(actions) {
-      await actionRuns.setActions(actions)
+      await preferences.setActions(actions)
       await settle()
     },
     async runAction(actionId, number) {
-      const action = actionRuns.actions.value.find(a => a.id === actionId)
+      const action = preferences.actions.value.find(a => a.id === actionId)
       if (!action) throw new Error(`No action ${actionId}`)
       const snapshot = workspace.snapshots.value.get(`o/r#${number}`)
       if (!snapshot) throw new Error(`No PR ${number}`)
@@ -906,25 +912,14 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     },
     // Notifications
     async changeNotifications(changes) {
-      await notifications.setNotificationSettings(changes)
+      await preferences.setNotificationSettings(changes)
       await settle()
     },
     async clickNotification(index) {
       const clicked = world.notifications[index]
       if (clicked?.id === undefined) throw new Error(`No notification ${index}`)
       if (!world.notificationClicked) throw new Error('The app is not listening for notification clicks')
-      world.notificationClicked({
-        actionId: 'tap',
-        inputValue: null,
-        notification: {
-          id: clicked.id,
-          title: clicked.title,
-          groupSummary: false,
-          data: {},
-          extra: {},
-          attachments: [],
-        },
-      })
+      world.notificationClicked(clicked.id)
       await settle()
     },
     // Moving between threads
@@ -953,7 +948,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     async checkForUpdatesFromMenu() {
       const handler = world.eventHandlers.get('menu-check-updates')
       if (!handler) throw new Error('The app is not listening for the menu')
-      handler({ event: 'menu-check-updates', id: 0, payload: null })
+      handler(null)
       await settle()
     },
     async chooseOnToast(label) {

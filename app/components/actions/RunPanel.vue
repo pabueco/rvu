@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { isRunning } from '@core/actions/run'
 
-const { currentPrRuns, selectedRunId, setPanelCollapsed, clearFinished, starting } = useActionRuns()
+const { currentPrRuns, selectedRunId, clearFinished, starting } = useActionRuns()
+const { setRunPanelCollapsed } = usePreferences()
 const { currentPr } = useWorkspace()
 
 const now = useNow()
@@ -55,6 +56,7 @@ function startResize(event: PointerEvent) {
       class="absolute inset-y-0 -left-1 z-10 w-2 cursor-ew-resize touch-none transition-colors hover:bg-primary/40 active:bg-primary/60"
       @pointerdown="startResize"
     />
+
     <header class="flex items-center gap-2 px-3 py-1.5 border-b border-default">
       <h2 class="flex-1 font-semibold text-highlighted">Runs on #{{ currentPr?.number }}</h2>
       <UButton
@@ -70,7 +72,7 @@ function startResize(event: PointerEvent) {
           variant="ghost"
           color="neutral"
           aria-label="Hide the runs"
-          @click="setPanelCollapsed(true)"
+          @click="setRunPanelCollapsed(true)"
         />
       </AppTooltip>
     </header>
@@ -88,6 +90,7 @@ function startResize(event: PointerEvent) {
 
     <template v-if="selected">
       <ActionsRunHeader :run="selected" :now="now" />
+
       <div class="flex-1 min-h-0 px-2 pb-2">
         <p v-if="starting.has(selected.id)" class="px-1 text-sm text-muted">Starting…</p>
         <ActionsRunTerminal v-else :key="selected.id" :run="selected" />

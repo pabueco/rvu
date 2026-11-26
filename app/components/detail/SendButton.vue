@@ -1,14 +1,8 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
 import { resolvingLabel } from '@core/compose/reply'
-import { shortcutKeys, type EditorShortcutId } from '~/shortcuts'
-
-export interface SendAction {
-  id: string
-  label: string
-  tooltip: string
-  run: () => unknown
-}
+import { shortcutKeys, type EditorShortcutId } from '~/lib/shortcuts'
+import type { SendAction } from './sendAction'
 
 /**
  * One way to send on the button, the rest in its menu. `resolveOnSend` is null where

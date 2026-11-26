@@ -1,9 +1,13 @@
 import { isYourMove, type Turn } from '@core/domain/stackTurn'
+import { keysByRepo } from '@core/domain/types'
 import { collapseKeys } from '@core/views/collapseKeys'
 import { nextMatching, stepItem } from '@core/views/navigation'
 import { filterOverview, groupByTurn, overviewRows, type OverviewItem, type OverviewRow } from '@core/views/overview'
 import type { StackPr, StackView } from '@core/views/stacks'
-import { useWorkspace, whenReady } from './useWorkspace'
+import { useCollapsed } from './useCollapsed'
+import { usePreferences } from './usePreferences'
+import { useWorkspace } from './useWorkspace'
+import { whenReady } from './workspace/services'
 
 const shown = computed(() => {
   const { selection, prTab, currentStack } = useWorkspace()
@@ -18,7 +22,7 @@ const overviewItems = computed<OverviewItem[]>(() => {
 
 /** The Overview's items by whose move it is, as its filter and sort have them. */
 const overviewGroups = computed(() => {
-  const { overviewFilter, overviewSort } = useWorkspace()
+  const { overviewFilter, overviewSort } = usePreferences()
   return groupByTurn(filterOverview(overviewItems.value, overviewFilter.value), overviewSort.value)
 })
 
@@ -69,16 +73,15 @@ const overview = {
       ),
     ),
   /** A PR opens, or while picking PRs is picked. A stack opens or closes. */
-  openHighlighted() {
+  openHighlighted(selection: { selecting: Readonly<Ref<boolean>>; toggle: (prKey: string) => void }) {
     const row = overviewRowList.value.find(r => r.key === overviewCursor.value)
     if (!row) return
     if (row.kind === 'stack') {
       toggleStack(row.stack)
       return
     }
-    const selection = usePrSelection()
     if (selection.selecting.value) selection.toggle(row.key)
-    else openPr(row.key)
+    else useWorkspace().openPr(row.key)
   },
 }
 
@@ -101,13 +104,6 @@ function open(prKey: string) {
   useWorkspace().select({ kind: 'pr', prKey })
 }
 
-/** A PR clicked in a stack or on the Overview is opened to work on, so it opens on its conversation. */
-function openPr(prKey: string) {
-  const { prTab, select } = useWorkspace()
-  prTab.value = 'conversation'
-  select({ kind: 'pr', prKey })
-}
-
 function step(direction: 1 | -1) {
   const currentKey = useWorkspace().currentPr.value?.key ?? null
   const next = stepItem({ items: members(), keyOf, currentKey, lastIndex: 0 }, direction)
@@ -124,6 +120,7 @@ function nextYours() {
 let initialized = false
 
 function init() {
+  if (initialized) return
   initialized = true
   whenReady(() => {
     const { loadPrs } = useWorkspace()
@@ -131,9 +128,7 @@ function init() {
     watch(
       () => visiblePrs.value.map(keyOf).join(','),
       () => {
-        const byRepo = new Map<string, string[]>()
-        for (const { pr } of visiblePrs.value) byRepo.set(pr.repo, [...(byRepo.get(pr.repo) ?? []), pr.key])
-        for (const [repo, keys] of byRepo) void loadPrs(repo, keys)
+        for (const [repo, keys] of keysByRepo(visiblePrs.value.map(row => row.pr))) void loadPrs(repo, keys)
       },
       { immediate: true },
     )
@@ -142,12 +137,11 @@ function init() {
 
 /** The Stack tab and the Overview: what's shown, moving through it, and loading all of it. */
 export function useStacks() {
-  if (!initialized) init()
+  init()
   return {
     shown,
     overviewItems,
     visiblePrs,
-    openPr,
     step,
     nextYours,
     overviewGroups,

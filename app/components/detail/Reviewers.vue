@@ -3,30 +3,33 @@ import { shortAgo } from '@core/domain/preview'
 import { reviewLabel, reviewStatus, type ReviewStatus } from '@core/domain/prStatus'
 import { REVIEWER_STATE_LABELS, reviewers, type Reviewer, type ReviewerState } from '@core/domain/reviewers'
 import type { PullSnapshot } from '@core/domain/types'
+import { REVIEW_BADGES, type Badge } from '~/lib/badges'
+import { HOVER_POPOVER } from '~/lib/hoverPopover'
 
 // The review status, with who reviews on hover, and for the PR's author the chevron that
 // changes who's asked. One control, so a status is never contradicted by a picker beside it
 // that only counts who hasn't reviewed yet.
 const props = defineProps<{ snapshot: PullSnapshot; now: number; canRequest: boolean }>()
 
-const { reviewBots, currentPr } = useWorkspace()
+const { currentPr } = useWorkspace()
+const { reviewBots } = usePreferences()
 const commands = usePrCommands()
 
 const BADGES = {
-  approved: { icon: 'i-lucide-circle-check', color: 'success' },
-  changes_requested: { icon: 'i-lucide-file-diff', color: 'caution' },
+  approved: REVIEW_BADGES.approved,
+  changes_requested: REVIEW_BADGES.changes_requested,
   review_required: { icon: 'i-lucide-eye', color: 'warning' },
   review_requested: { icon: 'i-lucide-eye', color: 'neutral' },
-} as const satisfies Record<ReviewStatus, { icon: string; color: string }>
-const ONLY_COMMENTS = { icon: 'i-lucide-message-square', color: 'neutral' } as const
-const NO_REVIEWERS = { icon: 'i-lucide-user', color: 'neutral', class: 'text-muted' } as const
+} as const satisfies Record<ReviewStatus, Pick<Badge, 'icon' | 'color'>>
+const ONLY_COMMENTS = REVIEW_BADGES.commented
+const NO_REVIEWERS = { icon: 'i-lucide-user', color: 'neutral', text: 'text-muted' } as const
 
-const ROW_ICONS: Record<ReviewerState, { name: string; class: string }> = {
-  changes_requested: { name: 'i-lucide-file-diff', class: 'text-caution' },
-  requested: { name: 'i-lucide-circle-dashed', class: 'text-dimmed' },
-  approved: { name: 'i-lucide-check', class: 'text-success' },
-  commented: { name: 'i-lucide-message-square', class: 'text-muted' },
-  dismissed: { name: 'i-lucide-circle-slash', class: 'text-dimmed' },
+const ROW_ICONS: Record<ReviewerState, Pick<Badge, 'icon' | 'text'>> = {
+  changes_requested: REVIEW_BADGES.changes_requested,
+  requested: { icon: 'i-lucide-circle-dashed', text: 'text-dimmed' },
+  approved: { icon: 'i-lucide-check', text: REVIEW_BADGES.approved.text },
+  commented: REVIEW_BADGES.commented,
+  dismissed: { icon: 'i-lucide-circle-slash', text: 'text-dimmed' },
 }
 
 const list = computed(() => reviewers(props.snapshot, reviewBots.value))
@@ -34,8 +37,15 @@ const status = computed(() => reviewStatus(props.snapshot, reviewBots.value))
 const label = computed(() => reviewLabel(status.value, list.value.people))
 const badge = computed(() => {
   if (!label.value) return { ...NO_REVIEWERS, label: 'No reviewers' }
-  return { ...(status.value ? BADGES[status.value] : ONLY_COMMENTS), label: label.value }
+  const { icon, color } = status.value ? BADGES[status.value] : ONLY_COMMENTS
+  return { icon, color, label: label.value, text: undefined }
 })
+
+// People and bots are listed alike, the bots set apart and faded.
+const sections = computed(() => [
+  { heading: null, rows: list.value.people, class: '' },
+  { heading: 'Bots', rows: list.value.bots, class: 'opacity-70' },
+])
 
 const name = (r: Reviewer) => (r.kind === 'team' ? r.name : `@${r.name}`)
 
@@ -48,32 +58,39 @@ function detail(r: Reviewer) {
 
 <template>
   <UFieldGroup class="shrink-0">
-    <UPopover mode="hover" :open-delay="150" :close-delay="150" :content="{ align: 'start' }">
+    <UPopover v-bind="HOVER_POPOVER" :content="{ align: 'start' }">
       <!-- As tall as the buttons beside it, which are a size up from a badge with the same text. -->
-      <UBadge size="md" variant="soft" v-bind="badge" class="gap-1.5 px-2.5 py-1.5" />
+      <UBadge
+        variant="soft"
+        :icon="badge.icon"
+        :color="badge.color"
+        :label="badge.label"
+        :class="['gap-1.5 px-2.5 py-1.5', badge.text]"
+      />
       <template #content>
         <div class="w-max min-w-72 max-w-[min(28rem,90vw)] p-1 text-sm">
           <p v-if="!list.people.length" class="px-2 py-1 text-muted">No reviewers yet.</p>
-          <ul v-else>
-            <li v-for="r in list.people" :key="r.name" class="flex items-center gap-1.5 px-2 py-1">
-              <UIcon :name="ROW_ICONS[r.state].name" class="size-4 shrink-0" :class="ROW_ICONS[r.state].class" />
-              <span class="min-w-0 flex-1 truncate select-text" :title="name(r)">{{ name(r) }}</span>
-              <span
-                class="ml-4 shrink-0 text-xs text-muted"
-                :title="r.at ? new Date(r.at).toLocaleString() : undefined"
-                >{{ detail(r) }}</span
+
+          <template v-for="section in sections" :key="section.heading ?? 'people'">
+            <template v-if="section.rows.length">
+              <p
+                v-if="section.heading"
+                class="mt-1 border-t border-default px-2 pt-2 pb-1 text-xs font-medium text-muted"
               >
-            </li>
-          </ul>
-          <template v-if="list.bots.length">
-            <p class="mt-1 border-t border-default px-2 pt-2 pb-1 text-xs font-medium text-muted">Bots</p>
-            <ul class="opacity-70">
-              <li v-for="r in list.bots" :key="r.name" class="flex items-center gap-1.5 px-2 py-1">
-                <UIcon :name="ROW_ICONS[r.state].name" class="size-4 shrink-0" :class="ROW_ICONS[r.state].class" />
-                <span class="min-w-0 flex-1 truncate select-text">@{{ r.name }}</span>
-                <span class="ml-4 shrink-0 text-xs text-muted">{{ detail(r) }}</span>
-              </li>
-            </ul>
+                {{ section.heading }}
+              </p>
+              <ul :class="section.class">
+                <li v-for="r in section.rows" :key="r.name" class="flex items-center gap-1.5 px-2 py-1">
+                  <UIcon :name="ROW_ICONS[r.state].icon" class="size-4 shrink-0" :class="ROW_ICONS[r.state].text" />
+                  <span class="min-w-0 flex-1 truncate select-text" :title="name(r)">{{ name(r) }}</span>
+                  <span
+                    class="ml-4 shrink-0 text-xs text-muted"
+                    :title="r.at ? new Date(r.at).toLocaleString() : undefined"
+                    >{{ detail(r) }}</span
+                  >
+                </li>
+              </ul>
+            </template>
           </template>
         </div>
       </template>

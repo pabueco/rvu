@@ -3,7 +3,7 @@ import { addCodeCopyButtons, codeToCopy, inlineCodeToCopy } from '~/platform/cod
 import { addVideoPlayers, imageToView, type ViewableImage } from '~/platform/media'
 import { sanitizeHtml } from '~/platform/sanitize'
 
-const props = defineProps<{ html: string }>()
+const props = defineProps<{ html: string; variant?: 'comment' }>()
 const copy = useCopy()
 const root = ref<HTMLElement | null>(null)
 const clean = computed(() => sanitizeHtml(props.html))
@@ -37,7 +37,14 @@ function onClick(event: MouseEvent) {
 </script>
 
 <template>
-  <!-- eslint-disable-next-line vue/no-v-html -- sanitized above -->
-  <div ref="root" class="markdown-body select-text" @click="onClick" v-html="clean" />
+  <!-- eslint-disable vue/no-v-html -- sanitized above -->
+  <div
+    ref="root"
+    class="markdown-body select-text"
+    :class="{ 'markdown-comment': variant === 'comment' }"
+    @click="onClick"
+    v-html="clean"
+  />
+  <!-- eslint-enable vue/no-v-html -->
   <ImageViewer v-if="viewing" :image="viewing" @close="viewing = null" />
 </template>

@@ -1,0 +1,82 @@
+import { describe, expect, it } from 'vitest'
+import { isPage, sameSelection, visitKind, type Place, type Selection } from './selection'
+
+const inbox: Selection = { kind: 'folder', id: 'inbox' }
+const waiting: Selection = { kind: 'folder', id: 'waiting' }
+const pr1: Selection = { kind: 'pr', prKey: 'o/r#1' }
+const pr2: Selection = { kind: 'pr', prKey: 'o/r#2' }
+const overview: Selection = { kind: 'overview' }
+const worktrees: Selection = { kind: 'worktrees' }
+
+describe('sameSelection', () => {
+  it('compares folders by id and PRs by key', () => {
+    expect(sameSelection(inbox, { kind: 'folder', id: 'inbox' })).toBe(true)
+    expect(sameSelection(inbox, waiting)).toBe(false)
+    expect(sameSelection(pr1, { kind: 'pr', prKey: 'o/r#1' })).toBe(true)
+    expect(sameSelection(pr1, pr2)).toBe(false)
+  })
+
+  it('treats each page as one place', () => {
+    expect(sameSelection(overview, { kind: 'overview' })).toBe(true)
+    expect(sameSelection(worktrees, { kind: 'worktrees' })).toBe(true)
+  })
+
+  it('never matches across kinds', () => {
+    expect(sameSelection(overview, worktrees)).toBe(false)
+    expect(sameSelection(inbox, pr1)).toBe(false)
+    expect(sameSelection(pr1, overview)).toBe(false)
+  })
+})
+
+describe('isPage', () => {
+  it('is true for the overview and the worktrees only', () => {
+    expect(isPage(overview)).toBe(true)
+    expect(isPage(worktrees)).toBe(true)
+    expect(isPage(inbox)).toBe(false)
+    expect(isPage(pr1)).toBe(false)
+  })
+})
+
+describe('visitKind', () => {
+  const at = (selection: Selection, threadKey: string | null, prTab?: Place['prTab']): Place => ({
+    selection,
+    threadKey,
+    prTab,
+  })
+  const none = { autoOpened: null, steppedTo: null }
+
+  it('is no step while the viewer is still where they were', () => {
+    expect(visitKind(at(inbox, 't1', 'conversation'), at(inbox, 't1', 'conversation'), none)).toBe('none')
+  })
+
+  it('pushes a new place', () => {
+    expect(visitKind(at(inbox, null, 'conversation'), at(pr1, null, 'conversation'), none)).toBe('push')
+  })
+
+  it('pushes a thread the viewer picked in the same place', () => {
+    expect(visitKind(at(inbox, 't1', 'conversation'), at(inbox, 't2', 'conversation'), none)).toBe('push')
+  })
+
+  it('replaces a thread J/K stepped to, or one selecting a PR opened', () => {
+    const from = at(pr1, 't1', 'conversation')
+    expect(visitKind(from, at(pr1, 't2', 'conversation'), { autoOpened: null, steppedTo: 't2' })).toBe('replace')
+    expect(visitKind(from, at(pr1, 't2', 'conversation'), { autoOpened: 't2', steppedTo: null })).toBe('replace')
+  })
+
+  it('pushes a tab change, even to a thread stepped to', () => {
+    expect(visitKind(at(pr1, 't1', 'conversation'), at(pr1, 't1', 'files'), none)).toBe('push')
+    expect(
+      visitKind(at(pr1, 't1', 'conversation'), at(pr1, 't2', 'files'), { autoOpened: null, steppedTo: 't2' }),
+    ).toBe('push')
+  })
+
+  it('pushes a stepped-to thread in another place', () => {
+    expect(
+      visitKind(at(inbox, 't1', 'conversation'), at(pr1, 't2', 'conversation'), { autoOpened: 't2', steppedTo: null }),
+    ).toBe('push')
+  })
+
+  it('reads a place saved before there were tabs as on the conversation', () => {
+    expect(visitKind(at(pr1, 't1'), at(pr1, 't1', 'conversation'), none)).toBe('none')
+  })
+})

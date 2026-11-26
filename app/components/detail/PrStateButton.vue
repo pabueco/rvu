@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { CHANGEABLE_PR_STATES, PR_STATE_LABELS, type ChangeablePrState } from '@core/domain/prStatus'
-import { PR_STATE_BADGES } from '~/prStateBadges'
+import { PR_STATE_BADGES } from '~/lib/badges'
 
 const props = defineProps<{ state: ChangeablePrState }>()
 

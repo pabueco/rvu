@@ -1,0 +1,85 @@
+<script setup lang="ts">
+import { lineSpan } from '@core/domain/codeLocation'
+import type { ThreadView } from '@core/domain/threadView'
+
+/** Above the open thread: its state, what it's on, and ways to open or copy it. */
+const props = defineProps<{ view: ThreadView }>()
+
+const commands = usePrCommands()
+
+const isDescription = computed(() => props.view.thread.kind === 'description')
+
+/** What a thread that isn't on a file is about. */
+const subject = computed(() => {
+  const kind = props.view.thread.kind
+  if (kind === 'main') return 'Main conversation'
+  if (kind === 'review_summary') return 'Review'
+  if (kind === 'description') return 'Description'
+  return ''
+})
+
+const lines = computed(() => lineSpan(props.view.thread.lineRange))
+
+const menu = [
+  [
+    {
+      label: 'Copy path',
+      icon: 'i-lucide-copy',
+      onSelect: commands.copyPlainPath,
+    },
+    {
+      label: 'Copy link to thread',
+      icon: 'i-lucide-link',
+      onSelect: commands.copyThreadLink,
+    },
+  ],
+]
+</script>
+
+<template>
+  <!-- As the pane narrows, the buttons lose their labels, so the path keeps room. -->
+  <div class="@container flex items-center gap-2 px-4 py-1.5 border-b border-default">
+    <AppTooltip v-if="!isDescription" :text="view.reason">
+      <StateBadge :state="view.state" class="shrink-0" />
+    </AppTooltip>
+
+    <div class="flex-1 min-w-0 flex">
+      <CodePath v-if="view.thread.path" :path="view.thread.path" :lines="lines" @copy="commands.copyPath" />
+      <p v-else class="truncate text-sm font-medium text-toned">
+        {{ subject }}
+      </p>
+    </div>
+
+    <AppTooltip v-if="commands.canOpenInEditor.value" shortcut="openInEditor" text="Open in editor">
+      <UButton
+        icon="i-lucide-code"
+        variant="ghost"
+        color="neutral"
+        label="Open in editor"
+        aria-label="Open in editor"
+        class="shrink-0"
+        :ui="{ label: '@max-[560px]:hidden' }"
+        @click="commands.openInEditor"
+      />
+    </AppTooltip>
+
+    <AppTooltip shortcut="openThread" :text="`Open this thread on ${commands.hostName.value}`">
+      <UButton
+        icon="i-lucide-external-link"
+        variant="ghost"
+        color="neutral"
+        label="Open thread"
+        aria-label="Open thread"
+        class="shrink-0"
+        :ui="{ label: '@max-[440px]:hidden' }"
+        @click="commands.openThread"
+      />
+    </AppTooltip>
+
+    <UDropdownMenu v-if="view.thread.path" :items="menu" :content="{ align: 'end' }">
+      <AppTooltip text="More">
+        <UButton icon="i-lucide-ellipsis" variant="ghost" color="neutral" aria-label="More" class="shrink-0" />
+      </AppTooltip>
+    </UDropdownMenu>
+  </div>
+</template>

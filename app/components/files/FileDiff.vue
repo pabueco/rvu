@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { filePatch, isGenerated } from '@core/domain/prFiles'
-import { errorText } from '~/errorText'
-import { shortcutKeys } from '~/shortcuts'
+import { plural } from '@core/domain/words'
+import { shortcutKeys } from '~/lib/shortcuts'
 
 const files = usePrFiles()
 const commands = usePrCommands()
-const toast = useToast()
+const attempt = useAttempt()
 const { currentPr } = useWorkspace()
 
 const file = computed(() => files.selectedFile.value)
@@ -17,6 +17,11 @@ const loadContents = computed(() => {
   return shownFile ? () => files.loadContents(shownFile) : undefined
 })
 const differs = computed(() => Boolean(file.value && files.differing.value.has(file.value.path)))
+const openInEditorTip = computed(() =>
+  files.source.value === 'remote' && differs.value
+    ? 'Open your local copy, which differs from this one'
+    : 'Open in editor',
+)
 
 /** Says whose version was seen, when that's GitHub's and this one is the local one. */
 const changedNote = computed(() => {
@@ -40,6 +45,10 @@ const folded = computed(() =>
 )
 
 const hiddenComments = computed(() => (file.value ? files.hiddenThreadCount(file.value.path) : 0))
+const hiddenCommentsNote = computed(() => {
+  const verb = hiddenComments.value === 1 ? 'is' : 'are'
+  return `${plural(hiddenComments.value, 'comment')} on this file ${verb} only shown in Remote.`
+})
 const commentedDiff = ref<{ startComment(place: { subject: 'file' }): Promise<void> } | null>(null)
 
 const scroller = ref<HTMLElement | null>(null)
@@ -73,15 +82,9 @@ const menu = computed(() => [
 ])
 
 async function toggleSeen() {
-  if (!file.value) return
-  try {
-    await files.toggleSeen(file.value, { advance: true })
-  } catch (e) {
-    toast.add({
-      title: errorText(e),
-      color: 'error',
-    })
-  }
+  const current = file.value
+  if (!current) return
+  await attempt(() => files.toggleSeen(current, { advance: true }))
 }
 </script>
 
@@ -92,7 +95,8 @@ async function toggleSeen() {
     </div>
 
     <template v-else>
-      <div class="flex items-center gap-2 px-4 py-1.5 border-b border-default">
+      <!-- As the pane narrows, "Open in editor" loses its label and then the stats go, so the path keeps room. -->
+      <div class="@container flex items-center gap-2 px-4 py-1.5 border-b border-default">
         <FilesFileIcon :status="file.status" />
         <div class="flex-1 min-w-0 flex items-center gap-3">
           <CodePath :path="file.path" @copy="commands.copyPath" />
@@ -103,7 +107,7 @@ async function toggleSeen() {
               changedFiles: 1,
             }"
             hide-files
-            class="shrink-0 text-sm"
+            class="shrink-0 text-sm @max-[440px]:hidden"
           />
         </div>
         <AppTooltip v-if="seen" :text="seen === 'seen' ? 'Mark not seen' : 'Mark seen, and go to the next file'">
@@ -120,6 +124,7 @@ async function toggleSeen() {
             </template>
           </UButton>
         </AppTooltip>
+
         <AppTooltip v-if="files.canCommentOn(file.path) && patch && !folded" text="Comment on file">
           <UButton
             icon="i-lucide-message-square-plus"
@@ -130,24 +135,20 @@ async function toggleSeen() {
             @click="commentedDiff?.startComment({ subject: 'file' })"
           />
         </AppTooltip>
-        <AppTooltip
-          v-if="commands.canOpenInEditor.value"
-          shortcut="openInEditor"
-          :text="
-            files.source.value === 'remote' && differs
-              ? 'Open your local copy, which differs from this one'
-              : 'Open in editor'
-          "
-        >
+
+        <AppTooltip v-if="commands.canOpenInEditor.value" shortcut="openInEditor" :text="openInEditorTip">
           <UButton
             icon="i-lucide-code"
             label="Open in editor"
+            aria-label="Open in editor"
             variant="ghost"
             color="neutral"
             class="shrink-0"
+            :ui="{ label: '@max-[600px]:hidden' }"
             @click="commands.openInEditor"
           />
         </AppTooltip>
+
         <UDropdownMenu :items="menu" :content="{ align: 'end' }">
           <AppTooltip text="More">
             <UButton icon="i-lucide-ellipsis" variant="ghost" color="neutral" aria-label="More" class="shrink-0" />
@@ -164,17 +165,20 @@ async function toggleSeen() {
         <CodeNote v-if="seen === 'changed'" icon="i-lucide-history" tone="warning">
           {{ changedNote }}
         </CodeNote>
+
         <CodeNote v-if="files.source.value === 'remote' && differs" icon="i-lucide-git-compare">
           Your local branch has a different version of this file.
         </CodeNote>
+
         <CodeNote v-if="files.source.value === 'difference'" icon="i-lucide-git-compare">
           {{ differenceNote }}
         </CodeNote>
+
         <CodeNote v-if="hiddenComments" icon="i-lucide-message-square">
-          {{ hiddenComments === 1 ? '1 comment' : `${hiddenComments} comments` }} on this file
-          {{ hiddenComments === 1 ? 'is' : 'are' }} only shown in Remote.
+          {{ hiddenCommentsNote }}
           <UButton label="Show in Remote" variant="link" size="xs" class="p-0" @click="files.setSource('remote')" />
         </CodeNote>
+
         <CodeNote v-if="file.previousPath && file.patch">
           Renamed from <span class="font-mono">{{ file.previousPath }}</span>
         </CodeNote>
@@ -191,12 +195,14 @@ async function toggleSeen() {
             @click="shownGenerated = new Set([...shownGenerated, file.path])"
           />
         </div>
+
         <p
           v-else-if="noLines"
           class="rounded-md border border-dashed border-accented px-4 py-6 text-center text-sm text-muted"
         >
           {{ noLines }}
         </p>
+
         <!-- Each version gets its own diff: the same patch can sit in different files, and lines shown are loaded from one. -->
         <FilesCommentedDiff
           v-else-if="patch && currentPr"

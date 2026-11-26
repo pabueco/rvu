@@ -24,6 +24,24 @@ Aim for a clean, maintainable architecture and clean, readable code. Keep it as 
 
 - Load the `nuxt-ui` and `vue-best-practices` skills before working on the frontend. Also load `vue-pinia-best-practices` for stores, `vue-testing-best-practices` for component tests and `vue-debug-guides` for Vue runtime issues.
 - Prefer Nuxt UI components over custom HTML and CSS.
+- Styles live with their component, in `<style scoped>`. `main.css` holds only theme tokens and truly global rules, and `markdown.css` the rules for rendered markdown. A child's root gets the parent's scope id, but its inner elements don't.
+- Look for a shared definition before writing one:
+  - Icon, color and label maps go in `app/lib/badges.ts`, keyed `icon`, `color` (a Nuxt UI color) and `text` (a text class). Bind them field by field, not with `v-bind`.
+  - Counted words use `plural()`.
+  - Repeated UI behavior has a composable: `useScrollIntoView`, `useElementWidth`, `useBusy`, `useAttempt` for error toasts, and `useWindowFocus`.
+  - Repeated controls have a component: `SegmentedControl`, `settings/PictureChoice` and `InlineTag`.
+- Colors carry meaning. Primary (blue) means something needs the user, `draft` (fuchsia) the user's own unsent writing, secondary (violet) merged, and caution (orange) blocked. Give a new color a meaning before using it.
+- Settings go through `usePreferences()`. Declare a new one with `persistedSetting` in `app/composables/preferences/`, and don't hand-write loading and saving.
+- Where files go:
+  - A component's folder becomes its name prefix (`stacks/PrRow.vue` is `<StacksPrRow>`), so shared pieces sit at the top level.
+  - `components/` holds only `.vue` files and the helpers private to one folder.
+  - Anything shared goes in `app/lib/` (not `app/utils/`, which Nuxt auto-imports), composables in `app/composables/`.
+  - Tauri is reached only through `app/platform/`.
+- Templates read top to bottom:
+  - Derive classes, labels and sentences in `<script>`, with no nested ternaries or `}}<template>` whitespace tricks in markup.
+  - Vue drops whitespace-only text between elements when it contains a newline, so put a separator like ` · ` in its own span.
+- Split a component when it holds a separable job. The child calls the composables it needs itself, instead of being handed a controller through props.
+- To check the UI, `scripts/drive.sh` drives a debug build on a copy of the data. Build it with `--config '{"identifier":"dev.pabueco.codecomms.drive"}'`, so it never shares the installed app's storage.
 - Using Nuxt documentation from https://nuxt.com/llms.txt
 - Follow complete Nuxt guidelines from https://nuxt.com/llms-full.txt
 

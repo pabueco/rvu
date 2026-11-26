@@ -1,11 +1,13 @@
 import type { PullRequest } from '@core/domain/types'
 import { AskOnce } from '@core/sync/askOnce'
 import { stepItem } from '@core/views/navigation'
-import { branchesToLookUp, worktreeGroups, type WorktreeRow } from '@core/views/worktrees'
-import { errorText } from '~/errorText'
+import { branchesToLookUp, prsToRecheck, worktreeGroups, type WorktreeRow } from '@core/views/worktrees'
+import { errorText } from '~/lib/errorText'
 import { openExternal } from '~/platform/tauri'
-import { services, useWorkspace, whenReady } from './useWorkspace'
+import { useEditor } from './useEditor'
+import { useWorkspace } from './useWorkspace'
 import { useWorktrees } from './useWorktrees'
+import { services, whenReady } from './workspace/services'
 
 /** PRs the host found for branches the app has none for. */
 const lookedUp = shallowRef<PullRequest[]>([])
@@ -58,12 +60,7 @@ async function lookUpUnknown() {
     if (branches.length) void lookUpRepo(repo, branches)
   }
 
-  const stale = new Map<string, string[]>()
-  for (const { pr, cached } of rows.value) {
-    if (!pr || !cached || pr.status !== 'closed' || pr.closedAt || rechecks.has(pr.key)) continue
-    stale.set(pr.repo, [...(stale.get(pr.repo) ?? []), pr.key])
-  }
-  for (const [repo, prKeys] of stale) void recheckRepo(repo, prKeys)
+  for (const [repo, prKeys] of prsToRecheck(rows.value, key => rechecks.has(key))) void recheckRepo(repo, prKeys)
 
   // Asks a watch run started count too, so a refresh ends only once what it shows is in.
   await Promise.all([lookUps.settled(), rechecks.settled()])
@@ -75,11 +72,17 @@ async function refresh() {
   await lookUpUnknown()
 }
 
-// From launch, not only on the page, so the sidebar's count of free worktrees is right
-// before the page is opened. Branches already asked about aren't asked again.
-whenReady(() => {
-  watch(useWorktrees().worktrees, () => void lookUpUnknown(), { immediate: true })
-})
+let initialized = false
+
+function init() {
+  if (initialized) return
+  initialized = true
+  // From launch, not only on the page, so the sidebar's count of free worktrees is right
+  // before the page is opened. Branches already asked about aren't asked again.
+  whenReady(() => {
+    watch(useWorktrees().worktrees, () => void lookUpUnknown(), { immediate: true })
+  })
+}
 
 function step(direction: 1 | -1) {
   const next = stepItem({ items: rows.value, keyOf: row => row.key, currentKey: cursor.value, lastIndex }, direction)
@@ -90,15 +93,14 @@ function step(direction: 1 | -1) {
 
 /** The Worktrees page: every folder the added repos are checked out in. */
 export function useWorktreesPage() {
+  init()
   const editor = useEditor()
 
   /** A PR the app has opens in PR view, one only looked up on the host, and a branch without one in the editor. */
   function open(row: WorktreeRow) {
     cursor.value = row.key
     if (row.pr && row.cached) {
-      const { prTab, select } = useWorkspace()
-      prTab.value = 'conversation'
-      select({ kind: 'pr', prKey: row.pr.key })
+      useWorkspace().openPr(row.pr.key)
       return
     }
     if (row.pr) void openExternal(row.pr.url)

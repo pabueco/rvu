@@ -1,16 +1,15 @@
 <script setup lang="ts">
 import type { NotificationSettings } from '@core/domain/notifications'
 import { openNotificationSettings } from '~/platform/tauri'
-import { whenPicked } from './options'
 
-const { settings, setNotificationSettings, sendTest } = useNotifications()
+const { sendTest } = useNotifications()
+const { notificationSettings, setNotificationSettings } = usePreferences()
 
 const runOptions: { label: string; value: NotificationSettings['runs'] }[] = [
   { label: 'Always', value: 'always' },
   { label: 'If it fails', value: 'failures' },
   { label: 'Never', value: 'never' },
 ]
-const pickRuns = whenPicked(runOptions, runs => setNotificationSettings({ runs }))
 </script>
 
 <template>
@@ -33,10 +32,11 @@ const pickRuns = whenPicked(runOptions, runs => setNotificationSettings({ runs }
     >
       <USwitch
         :id="id"
-        :model-value="settings.threads"
+        :model-value="notificationSettings.threads"
         @update:model-value="setNotificationSettings({ threads: $event })"
       />
     </SettingsRow>
+
     <SettingsRow
       v-slot="{ id }"
       label="Someone asks for your review"
@@ -44,10 +44,11 @@ const pickRuns = whenPicked(runOptions, runs => setNotificationSettings({ runs }
     >
       <USwitch
         :id="id"
-        :model-value="settings.reviewRequests"
+        :model-value="notificationSettings.reviewRequests"
         @update:model-value="setNotificationSettings({ reviewRequests: $event })"
       />
     </SettingsRow>
+
     <SettingsRow
       v-slot="{ id }"
       label="Your PR is approved"
@@ -55,20 +56,17 @@ const pickRuns = whenPicked(runOptions, runs => setNotificationSettings({ runs }
     >
       <USwitch
         :id="id"
-        :model-value="settings.approvals"
+        :model-value="notificationSettings.approvals"
         @update:model-value="setNotificationSettings({ approvals: $event })"
       />
     </SettingsRow>
+
     <SettingsRow label="An action finishes" description="Runs that are on screen when they end stay quiet.">
-      <UTabs
-        :model-value="settings.runs"
+      <SegmentedControl
+        :model-value="notificationSettings.runs"
         :items="runOptions"
-        :content="false"
-        variant="pill"
-        color="neutral"
-        :ui="{ list: 'w-auto' }"
         aria-label="Notify when an action finishes"
-        @update:model-value="pickRuns"
+        @update:model-value="setNotificationSettings({ runs: $event })"
       />
     </SettingsRow>
   </SettingsSection>
@@ -77,7 +75,7 @@ const pickRuns = whenPicked(runOptions, runs => setNotificationSettings({ runs }
     <SettingsRow v-slot="{ id }" label="Show the inbox count on the Dock icon">
       <USwitch
         :id="id"
-        :model-value="settings.dockBadge"
+        :model-value="notificationSettings.dockBadge"
         @update:model-value="setNotificationSettings({ dockBadge: $event })"
       />
     </SettingsRow>

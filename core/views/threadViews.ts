@@ -1,6 +1,8 @@
 import { STATE_LABELS, STATE_ORDER, type ThreadState } from '../domain/threadState'
 import { latestActivityAt, type ThreadView } from '../domain/threadView'
+import type { PullRequest } from '../domain/types'
 import { isLongWait } from './overview'
+import { isPage, type Selection } from './selection'
 
 export interface ViewGroup {
   key: string
@@ -52,6 +54,21 @@ export const isLongWaiting = (t: ThreadView, now: number) => isLongWait(lastActi
 
 /** The group a PR's list draws as its overview: the description, then links. */
 export const OVERVIEW_GROUP = 'overview'
+
+/** The thread list for what the sidebar picked, if it has one. A PR that's gone has none. */
+export function viewOf(
+  selection: Selection,
+  prOf: (prKey: string) => Pick<PullRequest, 'key' | 'number' | 'title'> | undefined,
+): ViewDefinition | null {
+  if (selection.kind === 'pr') {
+    const pr = prOf(selection.prKey)
+    return pr ? prView(pr.key, `#${pr.number} ${pr.title}`) : null
+  }
+  if (isPage(selection)) return null
+  if (selection.id === 'inbox') return inboxView
+  if (selection.id === 'waiting') return waitingView
+  return null
+}
 
 /** The description and the main conversation pinned on top, then one section per state. */
 export function prView(prKey: string, title: string): ViewDefinition {

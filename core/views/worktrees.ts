@@ -1,4 +1,4 @@
-import type { PullRequest } from '../domain/types'
+import { keysByRepo, type PullRequest } from '../domain/types'
 import { prOf, type LocalWorktree } from '../domain/worktrees'
 
 export type WorktreeGroupId = 'in_use' | 'free'
@@ -68,6 +68,20 @@ export function worktreeGroups(
     { id: 'free', rows: rows.filter(isFree) },
   ]
   return groups.filter(group => group.rows.length)
+}
+
+/**
+ * Cached PRs that closed without saying when, or whether they were merged, as sync only
+ * notices that one closed. Each is read again once, so `isAsked` leaves out those that were.
+ */
+export function prsToRecheck(
+  rows: Pick<WorktreeRow, 'pr' | 'cached'>[],
+  isAsked: (prKey: string) => boolean,
+): Map<string, string[]> {
+  const stale = rows.flatMap(({ pr, cached }) =>
+    pr && cached && pr.status === 'closed' && !pr.closedAt && !isAsked(pr.key) ? [pr] : [],
+  )
+  return keysByRepo(stale)
 }
 
 /**

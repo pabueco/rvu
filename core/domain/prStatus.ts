@@ -147,3 +147,12 @@ export function checksBreakdown({ total, passed, failed, cancelled, pending, wai
     .filter(Boolean)
     .join(', ')
 }
+
+/** The open PR created last, which makes a sample that looks like what the viewer is working on. */
+export function newestOpenPr(snapshots: Iterable<PullSnapshot>): PullRequest | null {
+  let newest: PullRequest | null = null
+  for (const { pr } of snapshots) {
+    if (pr.status === 'open' && (!newest || pr.createdAt > newest.createdAt)) newest = pr
+  }
+  return newest
+}

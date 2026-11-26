@@ -1,13 +1,11 @@
 <script setup lang="ts">
 import { DEFAULT_NAMING_STYLE, MAX_NAMING_STYLE_LENGTH } from '@core/domain/stackNames'
-import { errorText } from '~/errorText'
 import { openAtLogin } from '~/platform/tauri'
-import { useEditedText } from './editedText'
 
-const { showInMenuBar, setShowInMenuBar } = useWorkspace()
+const { showInMenuBar, setShowInMenuBar } = usePreferences()
 const { providers, providerId, status, ready, setProvider, refreshStatus } = useLlm()
 const { regenerateStackNames, namingStyle, setNamingStyle } = useStackNames()
-const toast = useToast()
+const attempt = useAttempt()
 
 const startsAtLogin = ref(false)
 void openAtLogin.get().then(on => {
@@ -17,18 +15,23 @@ void openAtLogin.get().then(on => {
 void refreshStatus()
 
 async function setStartsAtLogin(on: boolean) {
-  try {
-    await openAtLogin.set(on)
-    startsAtLogin.value = on
-  } catch (e) {
-    toast.add({ title: `Couldn’t change this: ${errorText(e)}`, color: 'error' })
-  }
+  const changed = await attempt(
+    () => openAtLogin.set(on),
+    message => `Couldn’t change this: ${message}`,
+  )
+  if (changed) startsAtLogin.value = on
 }
 
 const providerOptions = computed(() => [
   ...providers.map(p => ({ label: p.label, value: p.id })),
   { label: 'Off', value: LLM_OFF },
 ])
+
+const providerDescription = computed(() =>
+  providerId.value === LLM_OFF
+    ? 'Stacks keep their numbered names.'
+    : 'Names each stack from its PR titles. Titles stay on this Mac.',
+)
 
 const statusText = computed(() => {
   switch (status.value?.kind) {
@@ -71,6 +74,7 @@ const statusDot = computed(() => {
     >
       <USwitch :id="id" :model-value="startsAtLogin" @update:model-value="setStartsAtLogin" />
     </SettingsRow>
+
     <SettingsRow
       v-slot="{ id }"
       label="Show in the menu bar"
@@ -81,15 +85,7 @@ const statusDot = computed(() => {
   </SettingsSection>
 
   <SettingsSection label="Stack names">
-    <SettingsRow
-      v-slot="{ id }"
-      label="Name stacks with"
-      :description="
-        providerId === LLM_OFF
-          ? 'Stacks keep their numbered names.'
-          : 'Names each stack from its PR titles. Titles stay on this Mac.'
-      "
-    >
+    <SettingsRow v-slot="{ id }" label="Name stacks with" :description="providerDescription">
       <USelect
         :id="id"
         :model-value="providerId"
@@ -98,6 +94,7 @@ const statusDot = computed(() => {
         @update:model-value="setProvider"
       />
     </SettingsRow>
+
     <SettingsRow v-if="providerId !== LLM_OFF">
       <p class="flex min-w-0 flex-1 items-center gap-2 text-sm text-muted" role="status">
         <span class="size-2 shrink-0 rounded-full" :class="statusDot" />
@@ -105,6 +102,7 @@ const statusDot = computed(() => {
       </p>
       <UButton v-if="ready" label="Rename all stacks" variant="soft" color="neutral" @click="regenerateStackNames" />
     </SettingsRow>
+
     <SettingsRow v-if="providerId !== LLM_OFF" v-slot="{ id }" label="Naming instructions" stacked>
       <UTextarea
         :id="id"

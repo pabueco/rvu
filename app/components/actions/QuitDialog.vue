@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { StopRunsRequest } from '~/composables/useAppDialogs'
-import { errorText } from '~/errorText'
-import { appQuit, onQuitRequested } from '~/platform/runs'
+import { errorText } from '~/lib/errorText'
+import { appQuit, onQuitRequested } from '~/platform/tauri'
 
 // Quitting stops every run, and so does restarting into an update, so with any going
 // both ask here first.

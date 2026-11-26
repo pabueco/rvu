@@ -3,6 +3,7 @@ import type { SeenState } from '@core/domain/fileSeen'
 import type { FileChange } from '@core/domain/prFiles'
 import type { ThreadCount } from '@core/views/diffComments'
 import { nameOf } from '@core/views/fileTree'
+import { plural } from '@core/domain/words'
 
 const props = defineProps<{
   file: FileChange
@@ -57,16 +58,12 @@ const title = computed(() =>
       <template v-if="threads">
         <span
           class="flex shrink-0 items-center gap-0.5 text-sm text-muted tabular-nums"
-          :aria-label="threads.count === 1 ? '1 thread' : `${threads.count} threads`"
+          :aria-label="plural(threads.count, 'thread')"
         >
           <UIcon name="i-lucide-message-square" class="size-3.5" />
           {{ threads.count }}
         </span>
-        <SidebarCountBadge
-          v-if="threads.needsYou"
-          :count="threads.needsYou"
-          :aria-label="`${threads.needsYou} need you`"
-        />
+        <CountBadge v-if="threads.needsYou" :count="threads.needsYou" :aria-label="`${threads.needsYou} need you`" />
       </template>
       <PrStats
         :stats="{ additions: file.additions, deletions: file.deletions, changedFiles: 1 }"
@@ -75,6 +72,8 @@ const title = computed(() =>
         :class="{ 'opacity-60': seen === 'seen' }"
       />
     </button>
+
+    <!-- Stays a plain button: a UButton's padding and icon size push the line stats left by 6px. -->
     <button
       v-if="seen"
       type="button"

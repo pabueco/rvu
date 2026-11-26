@@ -1,21 +1,36 @@
 <script setup lang="ts">
 import { HotkeysProvider } from '@tanstack/vue-hotkeys'
+import { errorText } from '~/lib/errorText'
 import { ghStatus, insideMenuBarPanel, insideTauri, openExternal, type GhStatus } from '~/platform/tauri'
 
 const { phase, failure, start } = useWorkspace()
-// Loading these registers their startup work, which has to happen before `start`.
-useDrafts()
-useNotifications()
-useStackNames()
-useMenuBar()
-useActionRuns()
-useTheme()
 
 // The panel only shows what the main window sends it, so it never starts anything.
 const isPanel = insideMenuBarPanel()
+
+// Starting these registers their startup work, which `start` then runs in this order.
+if (!isPanel) {
+  useDrafts()
+  useTheme()
+  useNotifications()
+  useLlm()
+  useStackNames()
+  useMenuBar()
+  useActionRuns()
+  useEditor()
+  useCodeDisplay()
+  useWorktrees()
+  useWorktreesPage()
+  usePrFiles()
+  useStacks()
+  usePrSelection()
+}
+
 // Here rather than in the shell, so a broken release can still be replaced from the
 // setup and error screens.
 if (!isPanel && insideTauri()) useUpdates()
+
+const toast = useToast()
 
 const status = ref<GhStatus | null>(null)
 const checking = ref(false)
@@ -28,11 +43,19 @@ async function check() {
   error.value = null
   try {
     status.value = await ghStatus()
-    if (ready.value) await start()
+    if (ready.value) reportStartFailures(await start())
   } catch (e) {
     error.value = String(e)
   } finally {
     checking.value = false
+  }
+}
+
+// The app stays open without the feature, so it says what didn't start.
+function reportStartFailures(failures: unknown[]) {
+  for (const cause of failures) {
+    console.error('A feature failed to start', cause)
+    toast.add({ title: 'Part of the app couldn’t start', description: errorText(cause), color: 'error' })
   }
 }
 

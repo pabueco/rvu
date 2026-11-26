@@ -4,7 +4,7 @@ import { WORKTREE_COLUMNS } from './columns'
 
 // Every folder the added repos are checked out in, and what each one holds. Only
 // reads: worktrees are made and removed in a terminal, or with an action.
-const { checkouts } = useWorkspace()
+const { checkouts } = usePreferences()
 const page = useWorktreesPage()
 const { groups, cursor, lookUpError } = page
 
@@ -30,7 +30,6 @@ onMounted(() => void refresh())
       <AppTooltip v-if="hasCheckout" text="Check again">
         <UButton
           icon="i-lucide-refresh-cw"
-          size="md"
           variant="ghost"
           color="neutral"
           :loading="refreshing"
@@ -43,10 +42,12 @@ onMounted(() => void refresh())
     <p v-if="!hasCheckout" class="py-6 text-center text-sm text-muted">
       Set a local checkout for a repo to see its worktrees.
     </p>
+
     <template v-else-if="groups.length">
       <p v-if="lookUpError" class="mb-3 px-3 text-sm text-error">
         {{ lookUpError }}
       </p>
+
       <!-- Stays in view while scrolling. Sticking stops short of the page's padding, so it's offset by that padding. -->
       <div :class="[WORKTREE_COLUMNS, 'sticky -top-4 z-10 h-8 border-b border-default bg-default text-xs text-muted']">
         <span>Folder</span>
@@ -56,6 +57,7 @@ onMounted(() => void refresh())
         <span class="text-right">Last commit</span>
         <span />
       </div>
+
       <div v-for="group in groups" :key="group.id" class="pt-3">
         <ThreadsSectionHeader :label="WORKTREE_GROUP_LABELS[group.id]" :count="group.rows.length" />
         <div class="space-y-1">

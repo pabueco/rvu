@@ -1,4 +1,5 @@
 import { setWebviewZoom } from '~/platform/tauri'
+import { usePreferences } from './usePreferences'
 
 /**
  * Applies the chosen sizes and code font to the main window. `--content-font-size` drives
@@ -6,8 +7,7 @@ import { setWebviewZoom } from '~/platform/tauri'
  * code reads `--font-mono` and its feature settings, so the font only has to be set here.
  */
 export function useDisplaySize() {
-  const { uiZoom, contentTextSize, imageMaxWidth } = useWorkspace()
-  const { codeDisplay } = useCodeDisplay()
+  const { uiZoom, contentTextSize, imageMaxWidth, codeDisplay } = usePreferences()
   const root = document.documentElement.style
 
   watchEffect(() => void setWebviewZoom(uiZoom.value / 100))

@@ -5,8 +5,12 @@ import {
   filePatch,
   firstChangedLine,
   isGenerated,
+  pathsOf,
+  shownSource,
+  sourceShowsPlace,
   syncStatus,
   type FileChange,
+  type SourceState,
 } from './prFiles'
 
 const file = (path: string, blobSha: string | null, status: FileChange['status'] = 'modified'): FileChange => ({
@@ -17,6 +21,68 @@ const file = (path: string, blobSha: string | null, status: FileChange['status']
   deletions: 0,
   blobSha,
   patch: '',
+})
+
+describe('pathsOf', () => {
+  it('lists each path, and where a renamed file was before', () => {
+    const renamed = { ...file('new.ts', 'abc', 'renamed'), previousPath: 'old.ts' }
+    expect(pathsOf([file('a.ts', 'x'), renamed])).toEqual(['a.ts', 'new.ts', 'old.ts'])
+  })
+})
+
+describe('shownSource', () => {
+  const loaded: SourceState = { remote: 'ready', local: 'ready', localDiffers: true, localSync: 'ahead' }
+
+  it('falls back to remote when the local branch is unavailable or failed', () => {
+    expect(shownSource('local', { ...loaded, local: 'unavailable' })).toBe('remote')
+    expect(shownSource('difference', { ...loaded, local: 'failed' })).toBe('remote')
+  })
+
+  it('keeps the pick while either side is still loading, or before anything is', () => {
+    expect(shownSource('local', { ...loaded, remote: 'loading' })).toBe('local')
+    expect(shownSource('difference', { ...loaded, local: 'loading' })).toBe('difference')
+    expect(shownSource('local', null)).toBe('local')
+  })
+
+  it('shows remote when no file differs locally', () => {
+    expect(shownSource('local', { ...loaded, localDiffers: false })).toBe('remote')
+  })
+
+  it('shows local for the difference when the branch is in sync, as there is none', () => {
+    expect(shownSource('difference', { ...loaded, localSync: 'in_sync' })).toBe('local')
+  })
+
+  it('keeps the pick otherwise', () => {
+    expect(shownSource('difference', loaded)).toBe('difference')
+    expect(shownSource('local', loaded)).toBe('local')
+    expect(shownSource('remote', loaded)).toBe('remote')
+  })
+})
+
+describe('sourceShowsPlace', () => {
+  const lines = { subject: 'lines', side: 'new', startSide: 'new', start: 1, end: 2 } as const
+  const oldLines = { ...lines, side: 'old', startSide: 'old' } as const
+  const differing = new Set(['changed.ts'])
+
+  it('shows every place on remote', () => {
+    expect(sourceShowsPlace('remote', differing, 'changed.ts', oldLines)).toBe(true)
+    expect(sourceShowsPlace('remote', differing, 'a.ts', null)).toBe(true)
+  })
+
+  it('shows none in the difference', () => {
+    expect(sourceShowsPlace('difference', differing, 'a.ts', { subject: 'file' })).toBe(false)
+  })
+
+  it('shows none locally on a file whose content differs', () => {
+    expect(sourceShowsPlace('local', differing, 'changed.ts', { subject: 'file' })).toBe(false)
+  })
+
+  it('shows a file comment and the new side locally, but not the old side or no place', () => {
+    expect(sourceShowsPlace('local', differing, 'a.ts', { subject: 'file' })).toBe(true)
+    expect(sourceShowsPlace('local', differing, 'a.ts', lines)).toBe(true)
+    expect(sourceShowsPlace('local', differing, 'a.ts', oldLines)).toBe(false)
+    expect(sourceShowsPlace('local', differing, 'a.ts', null)).toBe(false)
+  })
 })
 
 describe('contentKey', () => {

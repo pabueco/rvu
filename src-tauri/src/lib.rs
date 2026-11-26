@@ -468,6 +468,7 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         drive::drive_result,
         drive::drive_close,
         drive::drive_reopen,
+        drive::drive_resize,
         drive::drive_file_menu,
         drive::drive_menu_click,
         drive::drive_panel_show,

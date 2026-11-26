@@ -11,6 +11,10 @@ const duration = computed(() => {
   const end = props.run.end ? new Date(props.run.end.at).getTime() : props.now
   return formatElapsed(end - new Date(props.run.startedAt).getTime())
 })
+const statusText = computed(() => {
+  const label = cancelling.value.has(props.run.id) ? 'Cancelling…' : STATUS_LABELS[card.value.status]
+  return card.value.detail ? `${label} · ${card.value.detail}` : label
+})
 const error = computed(() => (props.run.end?.status === 'failed' ? props.run.end.error : null))
 </script>
 
@@ -20,8 +24,7 @@ const error = computed(() => (props.run.end?.status === 'failed' ? props.run.end
       <ActionsRunStatusIcon :status="card.status" />
       <span class="min-w-0 truncate font-medium text-highlighted">{{ run.actionName }}</span>
       <span class="shrink-0 text-xs text-muted">
-        {{ cancelling.has(run.id) ? 'Cancelling…' : STATUS_LABELS[card.status]
-        }}<template v-if="card.detail"> · {{ card.detail }}</template> ·
+        {{ statusText }} ·
         <span class="tabular-nums">{{ duration }}</span>
       </span>
       <span class="flex-1" />

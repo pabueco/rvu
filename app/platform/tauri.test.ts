@@ -5,10 +5,17 @@ import { openExternal } from './tauri'
 // Loading tauri.ts imports every Tauri module, none of which can run outside the app.
 vi.mock('@tauri-apps/api/app', () => ({ setTheme: vi.fn() }))
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(), isTauri: vi.fn(() => false) }))
+vi.mock('@tauri-apps/api/event', () => ({ emitTo: vi.fn(), listen: vi.fn() }))
 vi.mock('@tauri-apps/api/webview', () => ({ getCurrentWebview: vi.fn() }))
 vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: vi.fn() }))
 vi.mock('@tauri-apps/plugin-autostart', () => ({ disable: vi.fn(), enable: vi.fn(), isEnabled: vi.fn() }))
 vi.mock('@tauri-apps/plugin-clipboard-manager', () => ({ writeText: vi.fn() }))
+vi.mock('@tauri-apps/plugin-notification', () => ({
+  isPermissionGranted: vi.fn(),
+  onAction: vi.fn(),
+  requestPermission: vi.fn(),
+  sendNotification: vi.fn(),
+}))
 vi.mock('@tauri-apps/plugin-opener', () => ({ openUrl: vi.fn(async () => {}), revealItemInDir: vi.fn() }))
 vi.mock('@tauri-apps/plugin-updater', () => ({ check: vi.fn() }))
 

@@ -1,5 +1,6 @@
 import { setTheme } from '@tauri-apps/api/app'
 import { invoke, isTauri } from '@tauri-apps/api/core'
+import { emitTo, listen } from '@tauri-apps/api/event'
 import { getCurrentWebview } from '@tauri-apps/api/webview'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import {
@@ -8,6 +9,7 @@ import {
   isEnabled as autostartEnabled,
 } from '@tauri-apps/plugin-autostart'
 import { writeText } from '@tauri-apps/plugin-clipboard-manager'
+import { isPermissionGranted, onAction, requestPermission, sendNotification } from '@tauri-apps/plugin-notification'
 import { openUrl, revealItemInDir } from '@tauri-apps/plugin-opener'
 import { check, type Update } from '@tauri-apps/plugin-updater'
 import type { Transport } from '@adapters/github/transport'
@@ -17,7 +19,7 @@ import type { RawWorktreeStatus } from '@adapters/git/worktrees'
 import type { ApfelTransport } from '@adapters/llm/apfel'
 import type { EditorLaunch } from '@core/domain/editor'
 import type { Db } from '@adapters/store/db'
-import { MENU_BAR_PANEL } from '~/menuBar'
+import { MENU_BAR_PANEL } from './menuBar'
 
 export interface GhStatus {
   installed: boolean
@@ -56,6 +58,53 @@ export function setAppTheme(theme: 'light' | 'dark' | null): Promise<void> {
 export function menuBarConfigure(visible: boolean, count: number): Promise<void> {
   return invoke('menu_bar_configure', { visible, count })
 }
+
+/** Calls `handler` with the payload of each `event` the native side or another window emits. */
+// The payload type is the caller's claim about the event, as with Tauri's own `listen<T>`.
+// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters
+export function listenTo<T>(event: string, handler: (payload: T) => void): Promise<() => void> {
+  return listen<T>(event, e => handler(e.payload))
+}
+
+/** Sends `event` to the window with this label. */
+export function emitToWindow(label: string, event: string, payload?: unknown): Promise<void> {
+  return emitTo(label, event, payload)
+}
+
+export function hideCurrentWindow(): Promise<void> {
+  return getCurrentWindow().hide()
+}
+
+/** Whether macOS lets the app notify, asking the first time. */
+export async function notificationsPermitted(): Promise<boolean> {
+  if (await isPermissionGranted()) return true
+  return (await requestPermission()) === 'granted'
+}
+
+export function showNotification(options: { id: number; title: string; body: string }): void {
+  sendNotification(options)
+}
+
+/** Calls `handler` with the id of the notification that was clicked. Has to be set before the first one is sent. */
+export async function onNotificationClick(handler: (id: number | undefined) => void): Promise<() => void> {
+  const listener = await onAction(event => handler(event.notification?.id))
+  return () => void listener.unregister()
+}
+
+/** Puts a count on the dock icon, or takes it away with `undefined`. */
+export function setBadgeCount(count: number | undefined): Promise<void> {
+  return getCurrentWindow().setBadgeCount(count)
+}
+
+/** Stops every run, then exits. For after the person confirmed quitting. */
+export const appQuit = (): Promise<void> => invoke('app_quit')
+
+/** Stops every run, then starts the app again. For once an update is installed. */
+export const appRestart = (): Promise<void> => invoke('app_restart')
+
+/** Quitting with runs going asks first. The payload is how many are running. */
+export const onQuitRequested = (handler: (running: number) => void): Promise<() => void> =>
+  listenTo('quit-requested', handler)
 
 export type { Update }
 

@@ -19,6 +19,7 @@ const copy = useCopy()
 
 const card = computed(() => runCard(props.run, props.now))
 const isCancelling = computed(() => cancelling.value.has(props.run.id))
+const nameClass = computed(() => (card.value.unread ? 'font-semibold text-highlighted' : 'font-medium text-default'))
 
 const menu = computed(() => [
   [{ label: 'Run again', icon: 'i-lucide-rotate-cw', onSelect: () => void runAgain(props.run) }],
@@ -51,14 +52,8 @@ const menu = computed(() => [
       ]),
 ])
 
-// Keyboard navigation and new runs can select one outside the visible part of the list.
 const root = ref<HTMLElement | null>(null)
-watch(
-  () => props.selected,
-  selected => {
-    if (selected) root.value?.scrollIntoView({ block: 'nearest' })
-  },
-)
+useScrollIntoView(root, () => props.selected)
 </script>
 
 <template>
@@ -78,9 +73,7 @@ watch(
         <span class="flex items-center gap-1.5 text-sm">
           <ActionsRunStatusIcon :status="card.status" />
           <UnreadDot v-if="card.unread" />
-          <span class="truncate" :class="card.unread ? 'font-semibold text-highlighted' : 'font-medium text-default'">{{
-            card.name
-          }}</span>
+          <span class="truncate" :class="nameClass">{{ card.name }}</span>
           <span v-if="isCancelling" class="shrink-0 text-muted">Cancelling…</span>
           <span v-else-if="card.detail" class="shrink-0 text-error">{{ card.detail }}</span>
           <span class="flex-1" />

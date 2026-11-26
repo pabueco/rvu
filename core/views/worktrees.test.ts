@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { PullRequest } from '../domain/types'
 import type { LocalWorktree } from '../domain/worktrees'
-import { branchesToLookUp, isFree, worktreeGroups } from './worktrees'
+import { branchesToLookUp, isFree, prsToRecheck, worktreeGroups } from './worktrees'
 
 const HEAD = 'a'.repeat(40)
 
@@ -28,6 +28,40 @@ const pr = (headRef: string, extra: Partial<PullRequest> = {}) =>
     updatedAt: '2026-11-01T00:00:00Z',
     ...extra,
   }) as PullRequest
+
+describe('prsToRecheck', () => {
+  const closed = (headRef: string, extra: Partial<PullRequest> = {}) =>
+    pr(headRef, { status: 'closed', closedAt: null, ...extra })
+  const never = () => false
+
+  it('rechecks a cached PR that closed without saying when, by repo', () => {
+    const rows = [
+      { pr: closed('a'), cached: true },
+      { pr: closed('b', { key: 'x/y#b', repo: 'x/y' }), cached: true },
+      { pr: closed('c'), cached: true },
+    ]
+    expect(prsToRecheck(rows, never)).toEqual(
+      new Map([
+        ['o/r', ['o/r#a', 'o/r#c']],
+        ['x/y', ['x/y#b']],
+      ]),
+    )
+  })
+
+  it('leaves out PRs known to have closed, open ones, ones only looked up, and rows without one', () => {
+    const rows = [
+      { pr: closed('a', { closedAt: '2026-11-02T00:00:00Z', merged: true }), cached: true },
+      { pr: pr('b'), cached: true },
+      { pr: closed('c'), cached: false },
+      { pr: null, cached: false },
+    ]
+    expect(prsToRecheck(rows, never)).toEqual(new Map())
+  })
+
+  it('leaves out PRs already asked about', () => {
+    expect(prsToRecheck([{ pr: closed('a'), cached: true }], key => key === 'o/r#a')).toEqual(new Map())
+  })
+})
 
 describe('isFree', () => {
   const merged = pr('feat', { status: 'closed', merged: true })

@@ -2,6 +2,7 @@
 import type { BadgeProps } from '@nuxt/ui'
 import type { ProgressTone } from '@core/domain/prProgress'
 import type { Turn } from '@core/domain/stackTurn'
+import { isStatusLoading } from '@core/views/sidebar'
 import { authorNames, type StackView } from '@core/views/stacks'
 
 // Which stack this is and how far along, then where it stands as one chip per turn,
@@ -23,9 +24,7 @@ const authors = computed(() => authorNames(props.stack, viewer.value))
 const count = computed(() => `${props.stack.members.length} PRs`)
 
 /** More chips may come while PRs whose status isn't known yet load. */
-const loading = computed(() =>
-  props.stack.members.some(m => !m.loaded && !m.progress && prLoad.value[m.pr.key] === 'loading'),
-)
+const loading = computed(() => props.stack.members.some(member => isStatusLoading(member, prLoad.value)))
 </script>
 
 <template>
@@ -43,13 +42,13 @@ const loading = computed(() =>
       <li v-for="bucket in stack.buckets" :key="bucket.turn" @mouseenter="emit('highlight', bucket.turn)">
         <UBadge variant="soft" :color="TURN_COLORS[bucket.turn]" class="gap-1.5" size="lg">
           <template #leading>
-            <SidebarPrGlyph :tone="TURN_GLYPHS[bucket.turn]" class="scale-90" />
+            <PrGlyph :tone="TURN_GLYPHS[bucket.turn]" class="scale-90" />
           </template>
           <span class="font-semibold">{{ bucket.label }}</span>
           <span v-if="bucket.waitingFor" class="opacity-80">{{ bucket.waitingFor }}</span>
-          <span class="ms-0.5 tabular-nums opacity-70" :aria-label="`${bucket.prKeys.length} PRs`">{{
-            bucket.prKeys.length
-          }}</span>
+          <span class="ms-0.5 tabular-nums opacity-70" :aria-label="`${bucket.prKeys.length} PRs`">
+            {{ bucket.prKeys.length }}
+          </span>
         </UBadge>
       </li>
       <li v-if="loading">

@@ -1,6 +1,24 @@
 import { describe, expect, it } from 'vitest'
-import { checkoutCommand, firstCommentId, messageWebUrl, prWebUrl, resolveProvider, threadWebUrl } from './prLinks'
+import {
+  checkoutCommand,
+  firstCommentId,
+  githubFileUrl,
+  messageWebUrl,
+  prWebUrl,
+  PROVIDER_MODE_LABELS,
+  providerNote,
+  resolveProvider,
+  threadWebUrl,
+} from './prLinks'
 import type { ConvEvent } from './types'
+
+describe('githubFileUrl', () => {
+  it("anchors the file in the PR's diff by its path's SHA-256", async () => {
+    expect(await githubFileUrl('https://github.com/o/r/pull/1', 'src/app.ts')).toBe(
+      'https://github.com/o/r/pull/1/files#diff-841254fe75488c1bd4cd7f68f00b4be0e48dcfbc4a16b45847b68295e0e3b27b',
+    )
+  })
+})
 
 describe('resolveProvider', () => {
   it('follows detection on auto', () => {
@@ -148,5 +166,21 @@ describe('checkoutCommand', () => {
     [`it's`, `gt get 'it'\\''s'`],
   ])("quotes a branch named %s so pasting it can't run anything", (headRef, expected) => {
     expect(checkoutCommand({ ...pr, headRef }, 'graphite')).toBe(expected)
+  })
+})
+
+describe('PROVIDER_MODE_LABELS', () => {
+  it('names every mode', () => {
+    expect(PROVIDER_MODE_LABELS).toEqual({ auto: 'Auto', graphite: 'Graphite', github: 'GitHub' })
+  })
+})
+
+describe('providerNote', () => {
+  it('says the provider was detected when the mode is auto', () => {
+    expect(providerNote('graphite', 'auto')).toBe('Graphite, detected')
+  })
+
+  it('says the provider was set by hand otherwise', () => {
+    expect(providerNote('github', 'github')).toBe('GitHub, set by hand')
   })
 })

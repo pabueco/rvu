@@ -1,10 +1,19 @@
 <script setup lang="ts">
 import { shortAgo } from '@core/domain/preview'
 import { inlineCommentsLabel } from '@core/domain/threadTimeline'
+import type { DraftStatus } from '@core/drafts/drafts'
 import type { ThreadCardModel } from '@core/views/threadCard'
+import { DRAFT_BADGES } from '~/lib/badges'
+
+const DRAFT_LABELS = {
+  held: 'Has a draft',
+  sending: 'Has a draft',
+  queued: 'Queued until next push',
+  failed: 'Draft failed to send',
+} as const satisfies Record<DraftStatus, string>
 
 // Only draws what it's given, so the app and the menu bar's panel show the same card.
-defineProps<{
+const props = defineProps<{
   card: ThreadCardModel
   /** For a card outside a PR's own list, which can't otherwise say which PR it's on. */
   withTitle: boolean
@@ -13,11 +22,15 @@ defineProps<{
   dimmed?: boolean
   /** For a card outside the state sections, which can't otherwise say its state. */
   showState?: boolean
-  /** Done here, but not resolved on the host yet. */
-  openOnHost?: boolean
+  /** Done here, but not resolved on the host yet: the name of the host it is still open on. */
+  stillOpenOn?: string
   /** For a card under its PR's header, which already says how big the PR is. */
   hideReviewSize?: boolean
 }>()
+
+const draftIcon = computed(() =>
+  props.card.draft ? { ...DRAFT_BADGES[props.card.draft], label: DRAFT_LABELS[props.card.draft] } : null,
+)
 </script>
 
 <template>
@@ -43,10 +56,11 @@ defineProps<{
 
     <span class="flex items-center gap-1.5" :class="withTitle ? 'mt-1 pl-5.5 text-sm' : 'text-base'">
       <span v-if="withTitle" class="truncate text-toned">
-        {{ card.text
-        }}<template v-if="card.preview"
-          >: <span class="text-muted">{{ card.preview }}</span></template
-        >
+        <span>{{ card.text }}</span>
+        <template v-if="card.preview">
+          <span>: </span>
+          <span class="text-muted">{{ card.preview }}</span>
+        </template>
       </span>
       <template v-else>
         <ThreadsActivityIcon :kind="card.kind" />
@@ -66,35 +80,23 @@ defineProps<{
       </template>
       <span class="flex-1" />
       <UIcon
-        v-if="card.draft"
-        :name="
-          card.draft === 'queued'
-            ? 'i-lucide-clock'
-            : card.draft === 'failed'
-              ? 'i-lucide-triangle-alert'
-              : 'i-lucide-pencil'
-        "
+        v-if="draftIcon"
+        :name="draftIcon.icon"
         class="size-3.5 shrink-0"
-        :class="card.draft === 'failed' ? 'text-error' : 'text-primary'"
-        :aria-label="
-          card.draft === 'queued'
-            ? 'Queued until next push'
-            : card.draft === 'failed'
-              ? 'Draft failed to send'
-              : 'Has a draft'
-        "
+        :class="draftIcon.text"
+        :aria-label="draftIcon.label"
       />
       <UIcon
         v-if="card.inReview"
         name="i-lucide-list-checks"
-        class="size-3.5 shrink-0 text-primary"
+        class="size-3.5 shrink-0 text-draft"
         aria-label="Reply pending in your review"
       />
       <UIcon
-        v-if="openOnHost"
+        v-if="stillOpenOn"
         name="i-lucide-circle-dashed"
         class="size-3.5 shrink-0 text-muted"
-        aria-label="Still open on GitHub"
+        :aria-label="`Still open on ${stillOpenOn}`"
       />
       <UIcon v-if="card.outdated" name="i-lucide-history" class="size-3.5 shrink-0 text-muted" aria-label="Outdated" />
       <span v-if="card.at && !withTitle" class="shrink-0 text-sm text-muted tabular-nums">{{

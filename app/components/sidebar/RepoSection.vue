@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PROVIDER_LABELS, type ProviderMode } from '@core/domain/prLinks'
+import { PROVIDER_MODE_LABELS, providerNote, type ProviderMode } from '@core/domain/prLinks'
 import { ROLE_LABELS, type PrRole } from '@core/domain/roles'
 import { collapseKeys } from '@core/views/collapseKeys'
 import type { SidebarRepo } from '@core/views/sidebar'
@@ -17,13 +17,12 @@ const visibleGroups = computed(() => props.section.groups.filter(g => g.count > 
 
 const checkoutOpen = ref(false)
 
-const providerLabel = computed(() => {
-  const name = PROVIDER_LABELS[providerOf(props.section.repo)]
-  return providerModeOf(props.section.repo) === 'auto' ? `Provider: auto (${name})` : `Provider: ${name}`
-})
+const providerLabel = computed(
+  () => `Provider: ${providerNote(providerOf(props.section.repo), providerModeOf(props.section.repo))}`,
+)
 
-const providerItem = (label: string, mode: ProviderMode) => ({
-  label,
+const providerItem = (mode: ProviderMode) => ({
+  label: PROVIDER_MODE_LABELS[mode],
   type: 'checkbox' as const,
   checked: providerModeOf(props.section.repo) === mode,
   onSelect: () => void setProviderMode(props.section.repo, mode),
@@ -41,13 +40,7 @@ const menu = computed(() => [
     {
       label: providerLabel.value,
       icon: 'i-lucide-git-pull-request',
-      children: [
-        [
-          providerItem('Auto-detect', 'auto'),
-          providerItem(PROVIDER_LABELS.graphite, 'graphite'),
-          providerItem(PROVIDER_LABELS.github, 'github'),
-        ],
-      ],
+      children: [[providerItem('auto'), providerItem('graphite'), providerItem('github')]],
     },
     {
       label: 'Repo settings…',
@@ -67,7 +60,7 @@ const menu = computed(() => [
   <section class="pt-2 space-y-1">
     <div class="group relative">
       <h2>
-        <SidebarCollapseHeader
+        <CollapseHeader
           :collapsed="isCollapsed(repoKey, false)"
           chevron-end
           quiet-chevron
@@ -76,12 +69,12 @@ const menu = computed(() => [
           <span class="truncate flex-1 text-sm font-semibold text-highlighted">{{ section.repo }}</span>
           <!-- Collapsed, it still says when something in it needs the viewer. -->
           <template v-if="isCollapsed(repoKey, false)">
-            <SidebarPrGlyph v-if="section.yourMove" tone="action" title="Your move" />
-            <SidebarCountBadge v-if="section.needsYou" :count="section.needsYou" />
+            <PrGlyph v-if="section.yourMove" tone="action" title="Your move" />
+            <CountBadge v-if="section.needsYou" :count="section.needsYou" />
           </template>
           <!-- Room for the options button. -->
           <span class="w-5 shrink-0" />
-        </SidebarCollapseHeader>
+        </CollapseHeader>
       </h2>
       <UDropdownMenu :items="menu">
         <AppTooltip text="Repo options">
@@ -97,7 +90,7 @@ const menu = computed(() => [
       </UDropdownMenu>
     </div>
 
-    <SidebarCheckoutDialog v-model:open="checkoutOpen" :repo="section.repo" />
+    <CheckoutDialog v-model:open="checkoutOpen" :repo="section.repo" />
 
     <template v-if="!isCollapsed(repoKey, false)">
       <p v-if="!visibleGroups.length" class="px-2 text-sm text-muted">No open PRs yet.</p>
@@ -117,7 +110,7 @@ const menu = computed(() => [
               v-if="item.kind === 'stack'"
               :stack="item"
               :role="group.role"
-              :collapsed-by-default="group.role === 'other'"
+              :collapsed-by-default="defaultCollapsed(group.role)"
             />
             <SidebarPrRow v-else :item="item.item" />
           </template>

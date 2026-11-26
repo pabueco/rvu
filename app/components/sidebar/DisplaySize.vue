@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { CONTENT_TEXT_SIZE, UI_ZOOM } from '~/displaySize'
+import { CONTENT_TEXT_SIZE, UI_ZOOM } from '~/lib/displaySize'
 
-const { uiZoom, setUiZoom, contentTextSize, setContentTextSize } = useWorkspace()
+const { uiZoom, setUiZoom, contentTextSize, setContentTextSize } = usePreferences()
 
 // Dimmed at the default, so a changed size stands out.
 const tone = (changed: boolean) => (changed ? 'text-default' : 'text-dimmed')

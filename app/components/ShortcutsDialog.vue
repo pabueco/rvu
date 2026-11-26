@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { EDITOR_SHORTCUTS, SHORTCUTS, type ShortcutKeys as Keys } from '~/shortcuts'
+import { EDITOR_SHORTCUTS, SHORTCUTS, type ShortcutKeys as Keys } from '~/lib/shortcuts'
 
 const open = defineModel<boolean>('open', { required: true })
 

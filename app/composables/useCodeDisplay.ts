@@ -1,20 +1,11 @@
-import { DEFAULT_CODE_DISPLAY, storedCodeDisplay, type CodeDisplay } from '~/codeDisplay'
-import { services, whenReady } from './useWorkspace'
+import { codeDisplayPreference } from './preferences/settings'
+import { whenReady } from './workspace/services'
 
-const CODE_DISPLAY_SETTING = 'codeDisplay'
+let initialized = false
 
-const codeDisplay = shallowRef<CodeDisplay>(DEFAULT_CODE_DISPLAY)
-
-async function setCodeDisplay(changes: Partial<CodeDisplay>) {
-  codeDisplay.value = { ...codeDisplay.value, ...changes }
-  await services().store.setSetting(CODE_DISPLAY_SETTING, codeDisplay.value)
-}
-
-whenReady(async () => {
-  codeDisplay.value = storedCodeDisplay(await services().store.getSetting<Partial<CodeDisplay>>(CODE_DISPLAY_SETTING))
-})
-
-/** How code looks: the diff settings and the code font. */
+/** Loads how code looks: the diff settings and the code font. Call once, from the app; `usePreferences` has the value. */
 export function useCodeDisplay() {
-  return { codeDisplay, setCodeDisplay }
+  if (initialized) return
+  initialized = true
+  whenReady(codeDisplayPreference.load)
 }

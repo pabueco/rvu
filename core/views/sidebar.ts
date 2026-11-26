@@ -274,3 +274,11 @@ export function stackMembership(repos: SidebarRepo[]): Map<string, StackRef> {
   }
   return membership
 }
+
+/** A PR whose first fetch of details is still on its way, so it has no status to show yet. */
+export function isStatusLoading(
+  pr: { loaded: boolean; progress: unknown; pr: { key: string } },
+  prLoad: Record<string, 'loading' | 'done' | 'failed'>,
+): boolean {
+  return !pr.loaded && !pr.progress && prLoad[pr.pr.key] === 'loading'
+}

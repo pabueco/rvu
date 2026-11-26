@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { PROVIDER_LABELS, type ProviderMode } from '@core/domain/prLinks'
-import { useEditedText } from './editedText'
-import { whenPicked } from './options'
+import { PROVIDER_MODE_LABELS, providerNote } from '@core/domain/prLinks'
+import { CHECKOUT_DESCRIPTION } from '~/lib/checkout'
 
 const props = defineProps<{ repo: string }>()
-const { checkouts, setCheckout, providerModeOf, providerOf, setProviderMode, removeRepo } = useWorkspace()
+const { setCheckout, providerModeOf, providerOf, setProviderMode, removeRepo } = useWorkspace()
+const { checkouts } = usePreferences()
 
 // Saved when left, not as you type: a new path reloads the repo's local branches.
 const { text: checkout, commit: commitCheckout } = useEditedText(
@@ -12,17 +12,12 @@ const { text: checkout, commit: commitCheckout } = useEditedText(
   text => setCheckout(props.repo, text.trim() || null),
 )
 
-const providerOptions: { label: string; value: ProviderMode }[] = [
-  { label: 'Auto', value: 'auto' },
-  { label: PROVIDER_LABELS.graphite, value: 'graphite' },
-  { label: PROVIDER_LABELS.github, value: 'github' },
-]
-const pickProvider = whenPicked(providerOptions, mode => setProviderMode(props.repo, mode))
+const providerOptions = (['auto', 'graphite', 'github'] as const).map(value => ({
+  label: PROVIDER_MODE_LABELS[value],
+  value,
+}))
 
-const providerNote = computed(() => {
-  const name = PROVIDER_LABELS[providerOf(props.repo)]
-  return providerModeOf(props.repo) === 'auto' ? `${name}, detected` : `${name}, set by hand`
-})
+const note = computed(() => providerNote(providerOf(props.repo), providerModeOf(props.repo)))
 </script>
 
 <template>
@@ -31,15 +26,11 @@ const providerNote = computed(() => {
       <h3 class="min-w-0 flex-1 truncate text-sm font-semibold text-highlighted">
         {{ repo }}
       </h3>
-      <span class="text-xs text-muted">{{ providerNote }}</span>
+      <span class="text-xs text-muted">{{ note }}</span>
       <UButton label="Remove repo" variant="ghost" color="error" @click="removeRepo(repo)" />
     </div>
-    <SettingsRow
-      v-slot="{ id }"
-      label="Local checkout"
-      description="Opens a thread’s file in your editor, runs actions, lists the repo’s worktrees and helps detect Graphite. Leave it empty to turn this off."
-      stacked
-    >
+
+    <SettingsRow v-slot="{ id }" label="Local checkout" :description="CHECKOUT_DESCRIPTION" stacked>
       <UInput
         :id="id"
         v-model="checkout"
@@ -52,16 +43,13 @@ const providerNote = computed(() => {
         @change="commitCheckout"
       />
     </SettingsRow>
+
     <SettingsRow label="Provider" description="Where links lead, and how the checkout command works.">
-      <UTabs
+      <SegmentedControl
         :model-value="providerModeOf(repo)"
         :items="providerOptions"
-        :content="false"
-        variant="pill"
-        color="neutral"
-        :ui="{ list: 'w-auto' }"
         :aria-label="`Provider for ${repo}`"
-        @update:model-value="pickProvider"
+        @update:model-value="setProviderMode(repo, $event)"
       />
     </SettingsRow>
   </SettingsSection>

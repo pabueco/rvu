@@ -1,5 +1,7 @@
 import type { LlmRequest } from '../llm/provider'
+import type { SidebarRepo, SidebarStack } from '../views/sidebar'
 import type { ParsedTitle } from './prTitle'
+import { ROLE_ORDER } from './roles'
 
 /** A generated name, and the PRs it was made from. */
 export interface SavedStackName {
@@ -118,6 +120,34 @@ export function findStackName(prKeys: string[], saved: SavedStackName[]): SavedS
     }
   }
   return best
+}
+
+/** What a stack's name is asked for: its PRs and their titles. Another title is another question. */
+export const stackFingerprint = (stack: SidebarStack) =>
+  stack.allMembers.map(m => `${m.pr.key}=${m.pr.title}`).join('\n')
+
+/**
+ * The sidebar's stacks without a saved name, leaving out those whose question failed,
+ * with how urgent their role is. A stack split across roles is listed once per role.
+ */
+export function unnamedStacks(
+  sidebar: SidebarRepo[],
+  saved: Record<string, SavedStackName[]>,
+  failed: ReadonlySet<string>,
+): { repo: string; stack: SidebarStack; priority: number }[] {
+  return sidebar.flatMap(({ repo, groups }) =>
+    groups.flatMap(group =>
+      group.items.flatMap(item => {
+        if (item.kind !== 'stack') return []
+        const named = findStackName(
+          item.allMembers.map(m => m.pr.key),
+          saved[repo] ?? [],
+        )
+        if (named || failed.has(stackFingerprint(item))) return []
+        return [{ repo, stack: item, priority: ROLE_ORDER.indexOf(group.role) }]
+      }),
+    ),
+  )
 }
 
 /** Adds a name, and forgets ones that no longer describe any open PR. */

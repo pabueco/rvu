@@ -1,16 +1,13 @@
 <script setup lang="ts">
-import type { ReplyPlacement } from '~/composables/useWorkspace'
-import { findShortcut } from '~/shortcuts'
-import { whenPicked } from './options'
+import type { ReplyPlacement } from '~/composables/usePreferences'
+import { findShortcut } from '~/lib/shortcuts'
 
-const { replyPlacement, setReplyPlacement, splitPreview, setSplitPreview } = useWorkspace()
-const { autoSend, setAutoSend } = useDrafts()
+const { replyPlacement, setReplyPlacement, splitPreview, setSplitPreview, autoSend, setAutoSend } = usePreferences()
 
 const placementOptions: { label: string; value: ReplyPlacement }[] = [
   { label: 'Below the thread', value: 'bottom' },
   { label: 'Beside the thread', value: 'right' },
 ]
-const pickPlacement = whenPicked(placementOptions, setReplyPlacement)
 
 const placementKeys = findShortcut('toggleReplyPlacement').keys
 const previewKeys = findShortcut('toggleSplitPreview').keys
@@ -19,17 +16,14 @@ const previewKeys = findShortcut('toggleSplitPreview').keys
 <template>
   <SettingsSection label="Reply section">
     <SettingsRow stacked>
-      <URadioGroup
+      <SettingsPictureChoice
         :model-value="replyPlacement"
         :items="placementOptions"
-        variant="card"
-        orientation="horizontal"
-        indicator="hidden"
+        :columns="2"
         aria-label="Reply section"
-        :ui="{ fieldset: 'grid grid-cols-2 gap-2.5', item: 'p-2', wrapper: 'items-stretch text-start' }"
-        @update:model-value="pickPlacement"
+        @update:model-value="setReplyPlacement"
       >
-        <template #label="{ item }">
+        <template #picture="{ item }">
           <!-- A sketch of the thread pane: below puts the preview beside the editor, beside puts it under. -->
           <span
             class="grid h-16 gap-1 rounded border border-default bg-muted p-1.5 text-[0.625rem] text-muted"
@@ -42,13 +36,13 @@ const previewKeys = findShortcut('toggleSplitPreview').keys
               <span class="grid place-items-center rounded-sm bg-elevated">preview</span>
             </span>
           </span>
-          <span class="mt-2 block text-sm text-highlighted">{{ item.label }}</span>
         </template>
-      </URadioGroup>
+      </SettingsPictureChoice>
       <p class="flex items-center gap-1.5 text-sm text-muted">
         Switch any time with <ShortcutKeys :keys="placementKeys" size="sm" />
       </p>
     </SettingsRow>
+
     <SettingsRow
       v-slot="{ id }"
       label="Show the preview next to the editor"

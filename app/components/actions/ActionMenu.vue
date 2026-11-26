@@ -2,11 +2,12 @@
 import { actionsForRepo } from '@core/actions/action'
 import { isRunning } from '@core/actions/run'
 import type { PullRequest } from '@core/domain/types'
+import { ACTION_MODES } from '~/lib/actionModes'
 
 const props = defineProps<{ pr: PullRequest }>()
 
-const { actions, runs, start } = useActionRuns()
-const { checkouts } = useWorkspace()
+const { runs, start } = useActionRuns()
+const { actions, checkouts } = usePreferences()
 const { actionEdit, openSettings } = useAppDialogs()
 
 const checkoutOpen = ref(false)
@@ -22,8 +23,6 @@ const forRepo = computed(() => actionsForRepo(actions.value, props.pr.repo))
 const runningHere = computed(
   () => new Set(runs.value.filter(run => run.prKey === props.pr.key && isRunning(run)).map(run => run.actionId)),
 )
-
-const ICONS = { background: 'i-lucide-play', interactive: 'i-lucide-square-terminal' } as const
 
 const items = computed(() => {
   if (!actions.value.length) {
@@ -60,7 +59,7 @@ const items = computed(() => {
   return [
     forRepo.value.map(action => ({
       label: action.name,
-      icon: ICONS[action.mode],
+      icon: ACTION_MODES[action.mode].icon,
       running: runningHere.value.has(action.id),
       onSelect: () => {
         focusesTerminal = action.mode === 'interactive'
@@ -82,9 +81,11 @@ const items = computed(() => {
       label="Run"
       class="shrink-0"
     />
+
     <template #item-trailing="{ item }">
       <span v-if="'running' in item && item.running" class="ms-4 text-xs text-muted">running…</span>
     </template>
   </UDropdownMenu>
-  <SidebarCheckoutDialog v-model:open="checkoutOpen" :repo="pr.repo" />
+
+  <CheckoutDialog v-model:open="checkoutOpen" :repo="pr.repo" />
 </template>

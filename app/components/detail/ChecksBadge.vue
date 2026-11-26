@@ -1,19 +1,22 @@
 <script setup lang="ts">
 import { checksLabel } from '@core/domain/prStatus'
-import type { CheckSummary } from '@core/domain/types'
+import type { CheckKind, CheckSummary } from '@core/domain/types'
+import { CHECK_BADGES } from '~/lib/badges'
 
-defineProps<{ checks: CheckSummary }>()
+const props = defineProps<{ checks: CheckSummary }>()
 
 const { currentPr } = useWorkspace()
 const commands = usePrCommands()
 
-const BADGES = {
-  success: { icon: 'i-lucide-circle-check', color: 'success' },
-  failure: { icon: 'i-lucide-circle-x', color: 'error' },
-  cancelled: { icon: 'i-lucide-circle-slash', color: 'neutral' },
-  pending: { icon: 'i-lucide-circle-dashed', color: 'warning' },
-  waiting: { icon: 'i-lucide-circle-pause', color: 'warning' },
-} as const satisfies Record<CheckSummary['state'], { icon: string; color: string }>
+const KINDS = {
+  success: 'passed',
+  failure: 'failed',
+  cancelled: 'cancelled',
+  pending: 'running',
+  waiting: 'waiting',
+} as const satisfies Record<CheckSummary['state'], CheckKind>
+
+const badge = computed(() => CHECK_BADGES[KINDS[props.checks.state]])
 </script>
 
 <template>
@@ -21,7 +24,8 @@ const BADGES = {
     <UButton
       size="sm"
       variant="soft"
-      v-bind="BADGES[checks.state]"
+      :icon="badge.icon"
+      :color="badge.color"
       class="shrink-0"
       :label="checksLabel(checks)"
       @click="commands.openChecks"

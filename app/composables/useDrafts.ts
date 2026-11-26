@@ -24,19 +24,18 @@ import { sendDraft } from '@core/drafts/runner'
 import type { ThreadView } from '@core/domain/threadView'
 import type { CommentPlace, PullRequest, PullSnapshot, ReviewVerdict } from '@core/domain/types'
 import { groupByStackAndPr } from '@core/views/threadGroups'
-import { services, useWorkspace, whenReady } from './useWorkspace'
-
-const AUTO_SEND_SETTING = 'autoSendAfterPush'
-const SAVE_DELAY_MS = 400
+import { nowIso, SAVE_DELAY_MS } from '~/lib/time'
+import { autoSendPreference } from './preferences/settings'
+import { usePreferences } from './usePreferences'
+import { useWorkspace } from './useWorkspace'
+import { services, whenReady } from './workspace/services'
 
 const drafts = shallowRef(new Map<string, Draft>())
-const autoSend = ref(false)
+const { autoSend, folderViews } = usePreferences()
 const sendingPrs = ref<Record<string, boolean>>({})
 /** A new object each time, so the same count failing twice still counts. */
 const failedPromptSend = ref<{ count: number } | null>(null)
 const dismissing = new Set<string>()
-
-const nowIso = () => new Date().toISOString()
 
 /** What the Drafts folder lists: drafts with text, and edits even emptied, newest first. */
 const writtenDrafts = computed(() =>
@@ -50,7 +49,7 @@ const draftStatuses = computed(() => draftStatusByThread(drafts.value.values()))
 
 /** The same, by stack and PR, while the folder is grouped. */
 const draftTree = computed(() => {
-  const { folderViews, stackOf } = useWorkspace()
+  const { stackOf } = useWorkspace()
   return folderViews.value.drafts === 'grouped'
     ? groupByStackAndPr(writtenDrafts.value, draft => draft.prKey, stackOf.value)
     : null
@@ -271,11 +270,6 @@ async function dismissPrompt(prompt: PushPrompt) {
   }
 }
 
-async function setAutoSend(value: boolean) {
-  autoSend.value = value
-  await services().store.setSetting(AUTO_SEND_SETTING, value)
-}
-
 /** A draft left in `sending` means the app died partway. See what really happened. */
 async function recoverInterrupted(draft: Draft) {
   const { engine } = services()
@@ -308,32 +302,38 @@ async function recoverInterrupted(draft: Draft) {
   })
 }
 
-whenReady(async () => {
-  const { store } = services()
-  const list = await store.listDrafts()
-  drafts.value = new Map(list.map(d => [d.threadKey, d]))
-  autoSend.value = (await store.getSetting<boolean>(AUTO_SEND_SETTING)) ?? false
-  for (const draft of list) {
-    if (draft.status === 'sending') void recoverInterrupted(draft)
-  }
-})
+let initialized = false
 
-// Restacks wait for the person even with auto-send on: the fix may not be in yet.
-watch(prompts, list => {
-  if (!autoSend.value) return
-  for (const prompt of list) {
-    if (!prompt.looksLikeRestack) void sendPrompt(prompt)
-  }
-})
+function init() {
+  if (initialized) return
+  initialized = true
+  whenReady(async () => {
+    // Restacks wait for the person even with auto-send on: the fix may not be in yet.
+    watch(prompts, list => {
+      if (!autoSend.value) return
+      for (const prompt of list) {
+        if (!prompt.looksLikeRestack) void sendPrompt(prompt)
+      }
+    })
+
+    const { store } = services()
+    const list = await store.listDrafts()
+    drafts.value = new Map(list.map(d => [d.threadKey, d]))
+    await autoSendPreference.load()
+    for (const draft of list) {
+      if (draft.status === 'sending') void recoverInterrupted(draft)
+    }
+  })
+}
 
 export function useDrafts() {
+  init()
   return {
     drafts,
     writtenDrafts,
     draftTree,
     draftStatuses,
     prompts,
-    autoSend,
     sendingPrs,
     failedPromptSend,
     updateText,
@@ -354,6 +354,5 @@ export function useDrafts() {
     send,
     sendPrompt,
     dismissPrompt,
-    setAutoSend,
   }
 }

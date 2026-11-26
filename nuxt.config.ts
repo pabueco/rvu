@@ -8,11 +8,13 @@ export default defineNuxtConfig({
   // A tsconfig turns on the type-aware rules. Prettier owns formatting, so the
   // stylistic rules stay off.
   eslint: { config: { typescript: { tsconfigPath: './tsconfig.json' } } },
+  // Only .vue files are components; Nuxt would otherwise register every .ts file in here too.
+  components: [{ path: '~/components', extensions: ['vue'] }],
   css: ['~/assets/css/main.css'],
   // Everything has to work offline: no remote fonts, icons bundled at build time.
   ui: {
     fonts: false,
-    theme: { colors: ['primary', 'secondary', 'success', 'info', 'warning', 'caution', 'error'] },
+    theme: { colors: ['primary', 'secondary', 'success', 'info', 'warning', 'caution', 'error', 'draft'] },
   },
   icon: {
     provider: 'none',
@@ -26,8 +28,12 @@ export default defineNuxtConfig({
         'lucide:git-pull-request',
         'lucide:git-merge',
         'lucide:git-pull-request-closed',
+        'lucide:circle-minus',
+        'lucide:circle-pause',
         'lucide:inbox',
+        'lucide:triangle-alert',
         'lucide:file-pen-line',
+        'lucide:play',
         'lucide:square-terminal',
         'lucide:download',
       ],

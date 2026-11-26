@@ -4,9 +4,8 @@ import type { CommentPlace, PullRequest } from '@core/domain/types'
 import type { SideLines } from '@core/domain/codeLocation'
 import { isCollapsed, settledOf } from '@core/views/commentCollapse'
 import { commentItems, type CommentItem } from '@core/views/diffComments'
-import { COMMENT_COLUMN, COMMENT_GAP, commentLayoutFor, MIN_CODE_WIDTH_BESIDE } from '~/codeDisplay'
-import type { LineMark } from '~/diffMarks'
-import { errorText } from '~/errorText'
+import { COMMENT_COLUMN, COMMENT_GAP, commentLayoutFor, MIN_CODE_WIDTH_BESIDE } from '~/lib/codeDisplay'
+import type { LineMark } from '~/lib/diffMarks'
 
 /** A file's diff with its threads and new comments, at their lines or beside them. */
 const props = defineProps<{
@@ -20,8 +19,8 @@ const props = defineProps<{
 
 const files = usePrFiles()
 const { draftStatuses, newCommentsOn, startNewComment } = useDrafts()
-const { codeDisplay } = useCodeDisplay()
-const toast = useToast()
+const { codeDisplay } = usePreferences()
+const attempt = useAttempt()
 
 const commenting = computed(() => files.canCommentOn(props.file.path))
 const drafts = computed(() =>
@@ -51,18 +50,7 @@ function itemsAt(key: string): CommentItem[] {
 }
 
 const container = ref<HTMLElement | null>(null)
-const width = ref(0)
-const resized = new ResizeObserver(([entry]) => {
-  if (entry) width.value = entry.contentRect.width
-})
-// Read at once, so a diff doesn't first draw inline and then move its comments aside.
-watch(container, (element, previous) => {
-  if (previous) resized.unobserve(previous)
-  if (!element) return
-  width.value = element.clientWidth
-  resized.observe(element)
-})
-onBeforeUnmount(() => resized.disconnect())
+const width = useElementWidth(container)
 
 /** Dragged like the reply pane, and never so wide that the layout would flip under the cursor. */
 const {
@@ -154,11 +142,12 @@ const collapsed = (item: CommentItem) =>
 const focusing = ref<string | null>(null)
 
 async function startComment(place: CommentPlace) {
-  try {
-    focusing.value = await startNewComment(props.pr, props.file.path, place)
-  } catch (e) {
-    toast.add({ title: `Couldn’t start a comment: ${errorText(e)}`, color: 'error' })
-  }
+  await attempt(
+    async () => {
+      focusing.value = await startNewComment(props.pr, props.file.path, place)
+    },
+    message => `Couldn’t start a comment: ${message}`,
+  )
 }
 
 /** Locally, the old side is the local merge base, whose line numbers may not be GitHub's. */
@@ -211,6 +200,7 @@ defineExpose({ startComment })
     <template v-if="!beside">
       <FilesDiffComment v-for="item in above" :key="item.key" v-bind="bindings(item)" />
     </template>
+
     <CodeDiff
       class="min-w-0 flex-1"
       :label="`Changes in ${file.path}`"
@@ -230,10 +220,11 @@ defineExpose({ startComment })
         </div>
       </template>
     </CodeDiff>
+
     <template v-if="beside">
       <div class="flex shrink-0 justify-center self-stretch" :style="{ width: `${COMMENT_GAP}px` }">
         <UDashboardResizeHandle
-          class="h-full border-l border-default before:transition-colors hover:before:bg-primary/40 active:before:bg-primary/60"
+          class="h-full border-l border-default"
           @mousedown="onMouseDown"
           @touchstart="onTouchStart"
           @dblclick="onDoubleClick"

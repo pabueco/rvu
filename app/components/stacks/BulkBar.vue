@@ -2,7 +2,7 @@
 import type { BulkPrState } from '@core/domain/bulkEdit'
 import type { StackPr } from '@core/views/stacks'
 import { useHotkeys } from '@tanstack/vue-hotkeys'
-import { PR_STATE_BADGES } from '~/prStateBadges'
+import { PR_STATE_BADGES } from '~/lib/badges'
 
 // Floats over the bottom of the Stack tab or the Overview while PRs are being picked,
 // with one control per change that can be made to all of them.
@@ -15,7 +15,11 @@ const { selected, selectedKeys, selecting, busy, setSelecting, selectOnly, setSt
 
 const count = computed(() => selected.value.length)
 const allShown = computed(() => props.shown.length > 0 && props.shown.every(m => selectedKeys.value.has(m.pr.key)))
-const checkbox = computed(() => (allShown.value ? true : count.value ? 'indeterminate' : false))
+const checkbox = computed(() => {
+  if (allShown.value) return true
+
+  return count.value ? 'indeterminate' : false
+})
 const toggleAll = () => selectOnly(allShown.value ? [] : props.shown.map(m => m.pr.key))
 
 /** Who can be asked depends on the repo, so asking takes PRs of one repo. */

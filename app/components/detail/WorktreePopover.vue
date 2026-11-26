@@ -2,7 +2,8 @@
 import type { SyncStatus } from '@core/domain/prFiles'
 import type { LocalWorktree } from '@core/domain/worktrees'
 import { changesNote, commitsMark, syncSummary } from '@core/views/localSync'
-import { shortcutKeys } from '~/shortcuts'
+import { HOVER_POPOVER } from '~/lib/hoverPopover'
+import { shortcutKeys } from '~/lib/shortcuts'
 
 // Where the PR on screen is checked out and how it stands, on hover. When the commits
 // differ, whether the changes do too takes the Files tab's load, so it's asked for
@@ -37,7 +38,7 @@ async function compare() {
 </script>
 
 <template>
-  <UPopover mode="hover" :open-delay="150" :close-delay="150" :content="{ align: 'start' }" @update:open="onOpen">
+  <UPopover v-bind="HOVER_POPOVER" :content="{ align: 'start' }" @update:open="onOpen">
     <slot />
     <template #content>
       <div class="w-sm max-w-full text-sm">

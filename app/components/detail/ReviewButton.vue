@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { PendingReviewComment } from '@core/domain/types'
+import { plural } from '@core/domain/words'
+import { pendingCommentItems } from './pendingComments'
 
 const commands = usePrCommands()
 
@@ -7,14 +8,11 @@ const comments = computed(() => commands.pendingReview.value?.comments ?? [])
 
 const tooltip = computed(() => {
   const count = comments.value.length
-  if (count)
-    return `${count === 1 ? '1 comment' : `${count} comments`} pending in your review. Submit it in the main thread.`
+  if (count) return `${plural(count, 'comment')} pending in your review. Submit it in the main thread.`
   return commands.reviewRequested.value
     ? 'Your review was requested. Write it in the main thread.'
     : 'Write a review in the main thread'
 })
-
-const fileLabel = (c: PendingReviewComment) => `${c.path.split('/').pop()}${c.line ? `:${c.line}` : ''}`
 
 /**
  * A dialog has to wait for the menu to close. It holds on to focus until then,
@@ -32,12 +30,7 @@ function onMenuClosed(focus: Event) {
 const menu = computed(() => [
   [
     { type: 'label' as const, label: 'Pending in your review' },
-    ...comments.value.map(comment => ({
-      label: fileLabel(comment),
-      description: comment.body.trim().split('\n')[0],
-      icon: 'i-lucide-message-square',
-      onSelect: () => void commands.openPendingComment(comment),
-    })),
+    ...pendingCommentItems(comments.value, comment => void commands.openPendingComment(comment)),
   ],
   [
     {
@@ -74,20 +67,21 @@ async function discard() {
       >
         <template v-if="comments.length" #trailing>
           <!--
-            A primary badge would vanish on the solid primary button. The badge also takes
+            A draft badge would clash with the solid primary button. The badge also takes
             the field group's corners as if it were one of its buttons, hence the forced round.
           -->
           <UBadge
             :label="String(comments.length)"
             size="sm"
             :variant="commands.reviewRequested.value ? 'solid' : 'subtle'"
-            :color="commands.reviewRequested.value ? 'neutral' : 'primary'"
+            :color="commands.reviewRequested.value ? 'neutral' : 'draft'"
             class="ms-1 h-4 min-w-4 justify-center px-1 py-0 rounded-full! tabular-nums"
             :class="{ 'bg-inverted/70': commands.reviewRequested.value }"
           />
         </template>
       </UButton>
     </AppTooltip>
+
     <UDropdownMenu
       v-if="comments.length"
       :items="menu"

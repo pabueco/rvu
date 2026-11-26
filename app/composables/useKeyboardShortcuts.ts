@@ -1,18 +1,26 @@
 import { useHotkeys, type UseHotkeyDefinition } from '@tanstack/vue-hotkeys'
 import { canToggleResolved } from '@core/domain/types'
-import { errorText } from '~/errorText'
-import { isPage, type PrTab } from './useWorkspace'
+import { isPage, type PrTab } from '@core/views/selection'
 import type { RoleFilter } from '@core/views/roleFilter'
-import { CONTENT_TEXT_SIZE, UI_ZOOM } from '~/displaySize'
-import { SHORTCUTS, type ShortcutId } from '~/shortcuts'
+import { CONTENT_TEXT_SIZE, UI_ZOOM } from '~/lib/displaySize'
+import { SHORTCUTS, type ShortcutId } from '~/lib/shortcuts'
+import { useAppDialogs } from './useAppDialogs'
+import { useAttempt } from './useAttempt'
+import { usePrCommands } from './usePrCommands'
+import { usePreferences } from './usePreferences'
+import { usePrFiles } from './usePrFiles'
+import { usePrSelection } from './usePrSelection'
+import { useStacks } from './useStacks'
+import { useThreadNavigation } from './useThreadNavigation'
+import { useWorkspace } from './useWorkspace'
+import { useWorktreesPage } from './useWorktreesPage'
 
 /** What each shortcut does, for the keys themselves and for the command bar. */
 export function useShortcutActions(): Record<ShortcutId, () => void> {
   const {
     selectedThread,
-    currentPr,
     currentStack,
-    threads,
+    mainThread,
     setResolved,
     markDone,
     clearOverride,
@@ -23,20 +31,24 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     reload,
     prTab,
     selection,
+    filterableFolder,
+  } = useWorkspace()
+  const {
     replyPlacement,
     setReplyPlacement,
     splitPreview,
     setSplitPreview,
     sidebarHidden,
     setSidebarHidden,
-    filterableFolder,
     setFolderFilter,
     setOverviewFilter,
     uiZoom,
     setUiZoom,
     contentTextSize,
     setContentTextSize,
-  } = useWorkspace()
+    runPanelCollapsed,
+    setRunPanelCollapsed,
+  } = usePreferences()
   const navigation = useThreadNavigation()
   const files = usePrFiles()
   const stacks = useStacks()
@@ -44,17 +56,8 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
   const commands = usePrCommands()
   const prSelection = usePrSelection()
   const { openSettings, shortcutsOpen, commandBarOpen, addRepoOpen } = useAppDialogs()
-  const { panelCollapsed, setPanelCollapsed } = useActionRuns()
   const toast = useToast()
-
-  /** Runs an action on the open thread, reporting failures instead of hiding them. */
-  async function attempt(action: () => Promise<void>) {
-    try {
-      await action()
-    } catch (e) {
-      toast.add({ title: errorText(e), color: 'error' })
-    }
-  }
+  const attempt = useAttempt()
 
   /** From a smart folder, the open thread's PR comes up in PR view with that tab. */
   function showTab(tab: PrTab) {
@@ -98,12 +101,11 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     goOverview: () => select({ kind: 'overview' }),
     goWorktrees: () => select({ kind: 'worktrees' }),
     openHighlighted: () => {
-      if (selection.value.kind === 'overview') stacks.overview.openHighlighted()
+      if (selection.value.kind === 'overview') stacks.overview.openHighlighted(prSelection)
       if (selection.value.kind === 'worktrees') worktreesPage.openHighlighted()
     },
     goMainThread: () => {
-      const main = threads.value.find(t => t.pr.key === currentPr.value?.key && t.thread.kind === 'main')
-      if (main) void openThread(main)
+      if (mainThread.value) void openThread(mainThread.value)
     },
     goPrView: commands.openPrView,
     goConversation: () => showTab('conversation'),
@@ -168,7 +170,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     },
     refreshPr: () => void commands.refresh(),
     toggleSidebar: () => void setSidebarHidden(!sidebarHidden.value),
-    toggleRunPanel: () => void setPanelCollapsed(!panelCollapsed.value),
+    toggleRunPanel: () => void setRunPanelCollapsed(!runPanelCollapsed.value),
     zoomIn: () => void setUiZoom(uiZoom.value + UI_ZOOM.step),
     zoomOut: () => void setUiZoom(uiZoom.value - UI_ZOOM.step),
     zoomReset: () => void setUiZoom(UI_ZOOM.default),

@@ -37,6 +37,15 @@ pub fn drive_reopen(app: AppHandle) -> Result<(), String> {
     window.show().map_err(|e| e.to_string())
 }
 
+/// Sets the window's logical size, to check how the layout holds up in a smaller window.
+#[tauri::command]
+pub fn drive_resize(app: AppHandle, width: f64, height: f64) -> Result<(), String> {
+    let window = app.get_webview_window(MAIN_WINDOW).ok_or("no window")?;
+    window
+        .set_size(tauri::LogicalSize::new(width, height))
+        .map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 pub fn drive_file_menu(app: AppHandle) -> Result<Vec<String>, String> {
     let menu = app.menu().ok_or("no menu")?;

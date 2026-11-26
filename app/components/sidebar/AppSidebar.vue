@@ -6,8 +6,8 @@ import { navHints } from '@core/views/navHints'
 import { groupByTurn } from '@core/views/overview'
 import { isLongWaiting } from '@core/views/threadViews'
 
-const { sidebar, repos, selection, select, folderCounts, waitingThreads, setSidebarHidden, overviewItems, checkouts } =
-  useWorkspace()
+const { sidebar, repos, selection, select, folderCounts, waitingThreads, overviewItems } = useWorkspace()
+const { setSidebarHidden, checkouts } = usePreferences()
 const { worktrees } = useWorktrees()
 const { groups: worktreeGroups } = useWorktreesPage()
 const { writtenDrafts } = useDrafts()
@@ -51,7 +51,7 @@ const freeWorktrees = computed(() => worktreeGroups.value.find(g => g.id === 'fr
           :current="selection.kind === 'overview'"
           @select="select({ kind: 'overview' })"
         >
-          <SidebarCountBadge v-if="yourMoves" :count="yourMoves" />
+          <CountBadge v-if="yourMoves" :count="yourMoves" />
         </SidebarNavRow>
       </AppTooltip>
       <AppTooltip :text="navHints.inbox(folderCounts.inbox)" :shortcut="[inbox.shortcut]" side="right">
@@ -62,11 +62,11 @@ const freeWorktrees = computed(() => worktreeGroups.value.find(g => g.id === 'fr
           @select="openFolder(inbox.id)"
         >
           <UnreadDot v-if="unread.folders.has(inbox.id)" />
-          <SidebarCountBadge v-if="folderCounts.inbox" :count="folderCounts.inbox" />
+          <CountBadge v-if="folderCounts.inbox" :count="folderCounts.inbox" />
         </SidebarNavRow>
       </AppTooltip>
       <!-- Overview and Inbox are where the work is; the rest is checked now and then. -->
-      <div class="my-1 mx-2 border-t border-default" role="separator" />
+      <USeparator class="my-1 px-2" />
       <AppTooltip
         :text="navHints.waiting(folderCounts.waiting, lateWaiting)"
         :shortcut="[waiting.shortcut]"

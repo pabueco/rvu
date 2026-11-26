@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { LocalBranch, PullRequest, PullSnapshot, Viewer } from '../domain/types'
-import { buildSidebarRepo, stackMembership, type SidebarItem } from './sidebar'
+import { buildSidebarRepo, isStatusLoading, stackMembership, type SidebarItem } from './sidebar'
 
 const viewer: Viewer = { login: 'me', teams: [] }
 
@@ -431,5 +431,26 @@ describe('stackMembership', () => {
     })
     const membership = stackMembership([build(), other])
     expect(membership.get('o/r#1')?.key).not.toBe(membership.get('o/x#1')?.key)
+  })
+})
+
+describe('isStatusLoading', () => {
+  const member = { loaded: false, progress: null, pr: { key: 'o/r#1' } }
+
+  it('is true while the details are being fetched', () => {
+    expect(isStatusLoading(member, { 'o/r#1': 'loading' })).toBe(true)
+  })
+
+  it('is false once they were loaded', () => {
+    expect(isStatusLoading({ ...member, loaded: true }, { 'o/r#1': 'loading' })).toBe(false)
+  })
+
+  it('is false when there is a status already', () => {
+    expect(isStatusLoading({ ...member, progress: { label: 'Ready' } }, { 'o/r#1': 'loading' })).toBe(false)
+  })
+
+  it('is false when another PR is the one loading, or none is', () => {
+    expect(isStatusLoading(member, { 'o/r#2': 'loading' })).toBe(false)
+    expect(isStatusLoading(member, { 'o/r#1': 'failed' })).toBe(false)
   })
 })

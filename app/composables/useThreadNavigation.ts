@@ -4,23 +4,27 @@ import { draftThreadKey, type Draft } from '@core/drafts/drafts'
 import { nextMatching, nextNeedingYou, stepItem, threadKeyOf } from '@core/views/navigation'
 import { collapseKeys } from '@core/views/collapseKeys'
 import { groupCollapseKey, visibleItems, type GroupNode } from '@core/views/threadGroups'
+import { useActionRuns } from './useActionRuns'
+import { useCollapsed } from './useCollapsed'
+import { useDrafts } from './useDrafts'
+import { usePreferences } from './usePreferences'
+import { usePrFiles } from './usePrFiles'
+import { useWorkspace } from './useWorkspace'
 
 const focusRequest = ref(0)
 /** A new object each time, so quoting the same text twice still counts. For one thread's reply box. */
 const quoteRequest = shallowRef<{ threadKey: string; text: string } | null>(null)
 let lastIndex = 0
 
+/** Asks the open thread's reply box to take the focus. Needs no setup, so it works after an `await`. */
+export function requestReplyFocus() {
+  focusRequest.value++
+}
+
 export function useThreadNavigation() {
-  const {
-    currentGroups,
-    currentThreadTree,
-    selectedThreadKey,
-    stepToThread,
-    select,
-    threads,
-    setFolderFilter,
-    openThread,
-  } = useWorkspace()
+  const { currentGroups, currentThreadTree, selectedThreadKey, stepToThread, select, threads, findThread, openThread } =
+    useWorkspace()
+  const { setFolderFilter } = usePreferences()
   const { isCollapsed } = useCollapsed()
   const { writtenDrafts, draftTree } = useDrafts()
   const { folderRunList, folderRunTree, selectedRunId } = useActionRuns()
@@ -41,7 +45,7 @@ export function useThreadNavigation() {
   const visibleDraftThreads = computed<ThreadView[]>(() => {
     const drafts = draftTree.value ? shownOf(draftTree.value) : writtenDrafts.value
     const keys = new Set(drafts.map(draftThreadKey))
-    return [...keys].flatMap(key => threads.value.find(t => t.thread.key === key) ?? [])
+    return [...keys].flatMap(key => findThread(key) ?? [])
   })
 
   const visibleRuns = computed(() => (folderRunTree.value ? shownOf(folderRunTree.value) : folderRunList.value))
@@ -55,8 +59,34 @@ export function useThreadNavigation() {
   /** A reply opens in its thread, an edit at its message, and a new comment in its file's diff. */
   async function openDraft(draft: Draft) {
     if (draft.anchor) return usePrFiles().reveal(draft.prKey, draft.anchor.path, draft.threadKey)
-    const view = threads.value.find(t => t.thread.key === draftThreadKey(draft))
+    const view = findThread(draftThreadKey(draft))
     if (view) await openThread(view, draft.edit?.messageId)
+  }
+
+  /** In this list if it has one, otherwise from the inbox. */
+  async function openNextNeedingYou() {
+    const here = nextNeedingYou(visibleThreads.value, selectedThreadKey.value)
+    if (here) {
+      open(here)
+      return
+    }
+    const anywhere = nextNeedingYou(threads.value, selectedThreadKey.value)
+    if (!anywhere) return
+
+    // Selecting clears this, and with a filter the open thread can be all that's left to see.
+    const from = selectedThreadKey.value
+    select({ kind: 'folder', id: 'inbox' })
+    await nextTick()
+    const next = nextNeedingYou(visibleThreads.value, from)
+    if (next) {
+      open(next)
+      return
+    }
+
+    // What's left is behind the inbox's filter, and this key is for reaching everything.
+    void setFolderFilter('inbox', 'all')
+    await nextTick()
+    open(nextNeedingYou(visibleThreads.value, from))
   }
 
   return {
@@ -76,29 +106,7 @@ export function useThreadNavigation() {
         ),
       )
     },
-    /** In this list if it has one, otherwise from the inbox. */
-    nextNeedingYou: () => {
-      const here = nextNeedingYou(visibleThreads.value, selectedThreadKey.value)
-      if (here) {
-        open(here)
-        return
-      }
-      const anywhere = nextNeedingYou(threads.value, selectedThreadKey.value)
-      if (!anywhere) return
-      // Selecting clears this, and with a filter the open thread can be all that's left to see.
-      const from = selectedThreadKey.value
-      select({ kind: 'folder', id: 'inbox' })
-      void nextTick(() => {
-        const next = nextNeedingYou(visibleThreads.value, from)
-        if (next) {
-          open(next)
-          return
-        }
-        // What's left is behind the inbox's filter, and this key is for reaching everything.
-        void setFolderFilter('inbox', 'all')
-        void nextTick(() => open(nextNeedingYou(visibleThreads.value, from)))
-      })
-    },
+    nextNeedingYou: () => void openNextNeedingYou(),
     stepDraft: (direction: 1 | -1) => {
       const next = stepItem(
         { items: visibleDraftThreads.value, keyOf: threadKeyOf, currentKey: selectedThreadKey.value, lastIndex: 0 },
@@ -117,9 +125,7 @@ export function useThreadNavigation() {
       const next = nextMatching(visibleRuns.value, run => run.id, selectedRunId.value, isUnread)
       if (next) selectedRunId.value = next.id
     },
-    requestReplyFocus: () => {
-      focusRequest.value++
-    },
+    requestReplyFocus,
     requestQuote: (threadKey: string, text: string) => {
       quoteRequest.value = { threadKey, text }
     },

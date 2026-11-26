@@ -17,16 +17,25 @@ const props = defineProps<{
   /** For a card under its PR's header, which already says how big the PR is. */
   hideReviewSize?: boolean
 }>()
-const { selectedThreadKey, selection, openThread, openInPrView, markRead, markUnread, viewer, titleParser } =
-  useWorkspace()
+const {
+  selectedThreadKey,
+  selection,
+  openThread,
+  openInPrView,
+  markRead,
+  markUnread,
+  viewer,
+  titleParser,
+  hostNameOf,
+} = useWorkspace()
 
 const selected = computed(() => selectedThreadKey.value === props.view.thread.key)
 
-// Keyboard navigation can land outside the visible part of the list.
+/** Done here but not on the host, so the card says where it's still open. */
+const stillOpenOn = computed(() => (props.resolvable ? hostNameOf(props.view.pr.repo) : undefined))
+
 const button = ref<{ $el: HTMLElement } | null>(null)
-watch(selected, isSelected => {
-  if (isSelected) button.value?.$el.scrollIntoView({ block: 'nearest' })
-})
+useScrollIntoView(button, () => selected.value)
 
 const card = computed(() => threadCard(props.view, viewer.value?.login ?? '', titleParser.value, props.draft))
 
@@ -52,7 +61,7 @@ const menu = computed(() => [
       :selected="selected"
       :dimmed="dimmed"
       :show-state="showState"
-      :open-on-host="resolvable"
+      :still-open-on="stillOpenOn"
       :hide-review-size="hideReviewSize"
       @click="openThread(view)"
     />

@@ -1,14 +1,19 @@
-import { ROLE_ORDER } from '@core/domain/roles'
-import { cleanStackName, findStackName, stackNameRequest, withStackName } from '@core/domain/stackNames'
-import type { SidebarItem } from '@core/views/sidebar'
-import { llmQueue } from './useLlm'
-import { services, whenReady } from './useWorkspace'
-
-type SidebarStack = Extract<SidebarItem, { kind: 'stack' }>
+import {
+  cleanStackName,
+  stackFingerprint,
+  stackNameRequest,
+  unnamedStacks,
+  withStackName,
+} from '@core/domain/stackNames'
+import { LlmError } from '@core/llm/provider'
+import type { SidebarStack } from '@core/views/sidebar'
+import { STACK_NAMING_DEBOUNCE_MS } from '~/lib/time'
+import { stackNameStylePreference } from './preferences/settings'
+import { llmQueue, stackNamesEnabled } from './useLlm'
+import { useWorkspace } from './useWorkspace'
+import { services, whenReady } from './workspace/services'
 
 const SETTING_PREFIX = 'stackNames:'
-const STYLE_SETTING = 'stackNameStyle'
-const DEBOUNCE_MS = 1000
 
 /**
  * Stacks that didn't get a usable name, by what was asked. A refused prompt
@@ -18,14 +23,11 @@ const failed = new Set<string>()
 const asking = new Set<string>()
 let initialized = false
 
-/** How names should read, from Settings. Empty means the default. */
-const namingStyle = shallowRef('')
-
-const fingerprint = (stack: SidebarStack) => stack.allMembers.map(m => `${m.pr.key}=${m.pr.title}`).join('\n')
+const namingStyle = stackNameStylePreference.ref
 
 async function nameStack(repo: string, stack: SidebarStack, priority: number) {
-  const { savedStackNames, snapshots, stackNamesEnabled } = useWorkspace()
-  const key = fingerprint(stack)
+  const { savedStackNames, snapshots } = useWorkspace()
+  const key = stackFingerprint(stack)
   if (asking.has(key)) return
   asking.add(key)
 
@@ -59,7 +61,7 @@ async function nameStack(repo: string, stack: SidebarStack, priority: number) {
     savedStackNames.value = { ...savedStackNames.value, [repo]: next }
     await services().store.setSetting(`${SETTING_PREFIX}${repo}`, next)
   } catch (error) {
-    const kind = (error as { kind?: string }).kind
+    const kind = error instanceof LlmError ? error.kind : null
     // Neither says anything about this stack, so it can be asked again.
     if (kind === 'unavailable') void useLlm().refreshStatus()
     else if (kind !== 'cancelled') failed.add(key)
@@ -73,27 +75,10 @@ async function nameStack(repo: string, stack: SidebarStack, priority: number) {
  * is only asked about once, because `asking` already has it.
  */
 function nameMissing() {
-  const { sidebar, savedStackNames, stackNamesEnabled } = useWorkspace()
-  const { ready } = useLlm()
-  if (!stackNamesEnabled.value || !ready.value) return
-  for (const repo of sidebar.value) {
-    const saved = savedStackNames.value[repo.repo] ?? []
-    for (const group of repo.groups) {
-      const priority = ROLE_ORDER.indexOf(group.role)
-      for (const item of group.items) {
-        if (item.kind !== 'stack') continue
-        if (
-          findStackName(
-            item.allMembers.map(m => m.pr.key),
-            saved,
-          )
-        )
-          continue
-        if (failed.has(fingerprint(item))) continue
-        void nameStack(repo.repo, item, priority)
-      }
-    }
-  }
+  const { sidebar, savedStackNames } = useWorkspace()
+  if (!stackNamesEnabled.value || !useLlm().ready.value) return
+  for (const { repo, stack, priority } of unnamedStacks(sidebar.value, savedStackNames.value, failed))
+    void nameStack(repo, stack, priority)
 }
 
 async function loadSaved() {
@@ -118,43 +103,36 @@ async function regenerateStackNames() {
 
 /** Names already made stay. Stacks the old style failed on get another try. */
 async function setNamingStyle(style: string) {
-  namingStyle.value = style
-  await services().store.setSetting(STYLE_SETTING, style)
+  await stackNameStylePreference.set(style)
   failed.clear()
   nameMissing()
 }
 
-/** Keeps stacks named in the background. Call once, from the shell. */
-export function useStackNames() {
-  const api = { regenerateStackNames, namingStyle, setNamingStyle }
-  if (initialized) return api
+function init() {
+  if (initialized) return
   initialized = true
+  // Started first, so the provider has loaded before any stack is looked at.
+  const { ready } = useLlm()
 
   whenReady(async () => {
-    const { sidebar, stackNamesEnabled } = useWorkspace()
-    const { providerId, ready, loadProvider } = useLlm()
-    namingStyle.value = (await services().store.getSetting<string>(STYLE_SETTING)) ?? ''
+    const { sidebar } = useWorkspace()
+    await stackNameStylePreference.load()
     await loadSaved()
-    await loadProvider()
-
-    watch(
-      providerId,
-      id => {
-        stackNamesEnabled.value = id !== LLM_OFF
-      },
-      { immediate: true },
-    )
 
     let timer: ReturnType<typeof setTimeout> | undefined
     watch(
       [sidebar, ready, stackNamesEnabled],
       () => {
         clearTimeout(timer)
-        timer = setTimeout(nameMissing, DEBOUNCE_MS)
+        timer = setTimeout(nameMissing, STACK_NAMING_DEBOUNCE_MS)
       },
       { immediate: true },
     )
   })
+}
 
-  return api
+/** Keeps stacks named in the background. `app.vue` starts it. */
+export function useStackNames() {
+  init()
+  return { regenerateStackNames, namingStyle, setNamingStyle }
 }

@@ -8,9 +8,9 @@ import {
   type FileDiffOptions,
   type SelectedLineRange,
 } from '@pierre/diffs'
-import { diffOptions, diffStyleFor } from '~/codeDisplay'
-import { markCss, pierreSide, type LineMark } from '~/diffMarks'
-import { errorText } from '~/errorText'
+import { diffOptions, diffStyleFor } from '~/lib/codeDisplay'
+import { markCss, pierreSide, type LineMark } from '~/lib/diffMarks'
+import { errorText } from '~/lib/errorText'
 
 type LoadContents = () => Promise<{ old: string; new: string }>
 type LineRange = { side: DiffSide; start: number; end: number }
@@ -56,12 +56,12 @@ const APP_SURFACE = `
   --diffs-bg-separator-override: var(--ui-bg-elevated);
 }`
 
-const { codeDisplay } = useCodeDisplay()
+const { codeDisplay } = usePreferences()
 const colorMode = useColorMode()
 const toast = useToast()
 
 const host = ref<HTMLElement | null>(null)
-const width = ref(0)
+const width = useElementWidth(host)
 const diffStyle = computed(() => diffStyleFor(codeDisplay.value.layout, width.value))
 
 /** Pierre asks for this only for a change or a rename, which have both versions. It only logs a failure, so the viewer is told here. */
@@ -188,15 +188,9 @@ function clearTintOnPlus(event: PointerEvent) {
   if (onPlus) instance?.setSelectedLines(null)
 }
 
-const resized = new ResizeObserver(([entry]) => {
-  if (entry) width.value = entry.contentRect.width
-})
-
 onMounted(() => {
-  width.value = host.value!.clientWidth
   instance = new FileDiff(options.value)
   render()
-  resized.observe(host.value!)
 })
 
 watch(options, next => {
@@ -218,7 +212,6 @@ watch(lineAnnotations, next => {
 })
 
 onBeforeUnmount(() => {
-  resized.disconnect()
   instance?.cleanUp()
   instance = null
 })

@@ -3,13 +3,14 @@ import { placeLabel } from '@core/domain/codeLocation'
 import { previewOf } from '@core/domain/preview'
 import { buildThreadTimeline } from '@core/domain/threadTimeline'
 import type { DiffThread } from '@core/views/diffComments'
+import { plural } from '@core/domain/words'
 import { openExternal } from '~/platform/tauri'
 
 /** `hasDraft`: the viewer's reply is waiting in it, which its collapsed row says. */
 const props = defineProps<{ thread: DiffThread; collapsed: boolean; hasDraft: boolean }>()
 const emit = defineEmits<{ toggle: [] }>()
 
-const { snapshots, policy } = useWorkspace()
+const { snapshots, policy, currentPr, hostNameOf } = useWorkspace()
 const copy = useCopy()
 const now = useNow(60_000)
 const actionError = ref<string | null>(null)
@@ -30,7 +31,8 @@ const summary = computed(() => {
   return {
     who: first?.actor?.login ?? props.thread.authors[0]?.login ?? 'ghost',
     words: previewOf(first?.body ?? props.thread.pending?.body, 80),
-    count: messages.value.length === 1 || !props.thread.view ? '1 message' : `${messages.value.length} messages`,
+    // A pending thread has no view yet, and is its one message.
+    count: plural(props.thread.view ? messages.value.length : 1, 'message'),
   }
 })
 
@@ -41,9 +43,13 @@ const stateTip = computed(() => {
 })
 
 const url = computed(() => props.thread.view?.thread.url ?? props.thread.pending?.url ?? '')
+const host = computed(() => {
+  const repo = props.thread.view?.pr.repo ?? currentPr.value?.repo
+  return repo ? hostNameOf(repo) : 'GitHub'
+})
 const menu = computed(() => [
   [
-    { label: 'Open on GitHub', icon: 'i-lucide-external-link', onSelect: () => openExternal(url.value) },
+    { label: `Open on ${host.value}`, icon: 'i-lucide-external-link', onSelect: () => openExternal(url.value) },
     { label: 'Copy link', icon: 'i-lucide-link', onSelect: () => copy(url.value, 'link') },
   ],
 ])
@@ -52,7 +58,7 @@ const menu = computed(() => [
 <template>
   <FilesCommentCard :collapsed="collapsed" @toggle="emit('toggle')">
     <template #badges>
-      <UBadge v-if="!thread.view" label="Pending" color="warning" variant="soft" class="shrink-0" />
+      <UBadge v-if="!thread.view" label="Pending" color="draft" variant="soft" class="shrink-0" />
       <AppTooltip v-else :text="stateTip">
         <StateBadge :state="thread.view.state" class="shrink-0" />
       </AppTooltip>
@@ -64,12 +70,14 @@ const menu = computed(() => [
         color="neutral"
         class="shrink-0"
       />
-      <UBadge v-if="collapsed && hasDraft" label="Your draft" variant="soft" class="shrink-0" />
+      <UBadge v-if="collapsed && hasDraft" label="Your draft" color="draft" variant="soft" class="shrink-0" />
     </template>
+
     <template #summary>
       <span class="font-medium text-toned">{{ summary.who }}</span> {{ summary.words }}
       <span class="text-dimmed">· {{ summary.count }}</span>
     </template>
+
     <template #actions>
       <DetailThreadActions v-if="thread.view" :view="thread.view" @error="actionError = $event" />
       <UDropdownMenu :items="menu" :content="{ align: 'end' }">
@@ -78,12 +86,12 @@ const menu = computed(() => [
     </template>
 
     <p v-if="actionError" class="px-3 pt-2 text-sm text-error select-text" role="alert">{{ actionError }}</p>
+
     <template v-if="thread.view">
-      <div class="message-list thread-markdown p-3">
+      <div class="message-list p-3">
         <DetailMessageItem
           v-for="item in messages"
           :key="item.key"
-          :data-message-id="item.event.id"
           :event="item.event"
           :view="thread.view"
           :counted="item.counted"
@@ -92,6 +100,17 @@ const menu = computed(() => [
       </div>
       <DetailReplyBox :view="thread.view" in-diff />
     </template>
+
     <p v-else-if="thread.pending" class="p-3 text-sm whitespace-pre-wrap select-text">{{ thread.pending.body }}</p>
   </FilesCommentCard>
 </template>
+
+<style scoped>
+/* A thread's messages without the line: a diff comment shows no pushes or other events between them. */
+.message-list > * + * {
+  margin-top: 1rem;
+}
+.message-list > [data-collapsed] + [data-collapsed] {
+  margin-top: 2px;
+}
+</style>

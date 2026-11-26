@@ -7,6 +7,12 @@ export type Provider = 'graphite' | 'github'
 export type ProviderMode = 'auto' | Provider
 
 export const PROVIDER_LABELS: Record<Provider, string> = { graphite: 'Graphite', github: 'GitHub' }
+export const PROVIDER_MODE_LABELS: Record<ProviderMode, string> = { auto: 'Auto', ...PROVIDER_LABELS }
+
+/** Which provider a repo uses, and whether that was detected or chosen. */
+export function providerNote(provider: Provider, mode: ProviderMode): string {
+  return `${PROVIDER_LABELS[provider]}, ${mode === 'auto' ? 'detected' : 'set by hand'}`
+}
 
 /** What the viewer chose, otherwise whatever the repo looks like it uses. */
 export function resolveProvider(mode: ProviderMode, graphiteDetected: boolean): Provider {
@@ -19,6 +25,13 @@ const graphitePrUrl = (pr: Pick<PullRequest, 'repo' | 'number'>) => `${GRAPHITE_
 /** The PR's page, where the viewer reviews. */
 export function prWebUrl(pr: Pick<PullRequest, 'repo' | 'number' | 'url'>, provider: Provider): string {
   return provider === 'graphite' ? graphitePrUrl(pr) : pr.url
+}
+
+/** A file in the PR's diff on GitHub, which anchors it by its path's SHA-256. */
+export async function githubFileUrl(prUrl: string, path: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(path))
+  const hex = [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('')
+  return `${prUrl}/files#diff-${hex}`
 }
 
 /** Graphite's links spell the title out, keeping parentheses and turning the rest into dashes. */

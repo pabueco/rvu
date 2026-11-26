@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { describeReviewers } from '@core/domain/reviewers'
 import type { SidebarPr } from '@core/views/sidebar'
-import { PROGRESS_LABEL_CLASSES } from '~/progressStyles'
+import { progressLabelClass } from '~/lib/progressStyles'
 
 const props = defineProps<{ item: SidebarPr; nested?: boolean }>()
-const { selection, select, prListDensity } = useWorkspace()
+const { selection, select } = useWorkspace()
+const { prListDensity } = usePreferences()
 const { unread } = useActionRuns()
 const hasUnreadRun = computed(() => unread.value.prs.has(props.item.pr.key))
 const selected = computed(() => selection.value.kind === 'pr' && selection.value.prKey === props.item.pr.key)
@@ -13,6 +14,13 @@ const tone = computed(() => props.item.progress?.tone ?? null)
 
 // A stack's header names its scopes, so only a PR on its own shows one.
 const scope = computed(() => (props.nested ? null : props.item.title.scope))
+
+const titleClass = computed(() => ({
+  'first-letter:uppercase': props.item.title.type,
+  'text-muted': props.item.pr.isDraft,
+}))
+// The dot rides with the scope, so it wraps out of sight along with it.
+const scopeLabel = computed(() => (props.item.progress ? `· ${scope.value}` : scope.value))
 
 const reviewersTitle = computed(() => describeReviewers(props.item.progress?.people ?? []) || undefined)
 </script>
@@ -32,28 +40,20 @@ const reviewersTitle = computed(() => describeReviewers(props.item.progress?.peo
     :aria-current="selected ? 'true' : undefined"
     @click="select({ kind: 'pr', prKey: item.pr.key })"
   >
-    <SidebarPrGlyph :tone="tone" :title="reviewersTitle" :class="{ 'mt-0.5': !compact }" />
+    <PrGlyph :tone="tone" :title="reviewersTitle" :class="{ 'mt-0.5': !compact }" />
 
     <template v-if="compact">
-      <span
-        class="flex-1 truncate"
-        :class="{ 'first-letter:uppercase': item.title.type, 'text-muted': item.pr.isDraft }"
-        >{{ item.title.description }}</span
-      >
-      <SidebarPrSignals :item="item" class="text-xs" />
+      <span class="flex-1 truncate" :class="titleClass">{{ item.title.description }}</span>
+      <PrSignals :item="item" class="text-xs" />
       <UnreadDot v-if="hasUnreadRun" />
-      <SidebarCountBadge v-if="item.needsYou" :count="item.needsYou" />
+      <CountBadge v-if="item.needsYou" :count="item.needsYou" />
     </template>
 
     <span v-else class="flex-1 min-w-0 space-y-0.5">
       <span class="flex items-center gap-1.5">
-        <span
-          class="flex-1 truncate"
-          :class="{ 'first-letter:uppercase': item.title.type, 'text-muted': item.pr.isDraft }"
-          >{{ item.title.description }}</span
-        >
+        <span class="flex-1 truncate" :class="titleClass">{{ item.title.description }}</span>
         <UnreadDot v-if="hasUnreadRun" />
-        <SidebarCountBadge v-if="item.needsYou" :count="item.needsYou" />
+        <CountBadge v-if="item.needsYou" :count="item.needsYou" />
       </span>
       <!-- Never grows: the label truncates rather than wrap, so every row is as tall. -->
       <span class="flex h-4 items-center gap-2 whitespace-nowrap text-xs text-muted">
@@ -62,16 +62,17 @@ const reviewersTitle = computed(() => describeReviewers(props.item.progress?.peo
           <span
             v-if="item.progress"
             class="min-w-0 truncate"
-            :class="PROGRESS_LABEL_CLASSES[item.progress.tone]"
+            :class="progressLabelClass(item.progress.tone)"
             :title="reviewersTitle"
-            >{{ item.progress.label }}</span
           >
-          <!-- The dot rides with the scope, so it wraps out of sight along with it. -->
-          <span v-if="scope">{{ item.progress ? '· ' : '' }}{{ scope }}</span>
+            {{ item.progress.label }}
+          </span>
+
+          <span v-if="scope">{{ scopeLabel }}</span>
         </span>
         <!-- Outside what wraps away, so where it's checked out stays in sight. -->
         <WorktreeTag :pr="item.pr" />
-        <SidebarPrSignals :item="item" />
+        <PrSignals :item="item" />
       </span>
     </span>
   </button>

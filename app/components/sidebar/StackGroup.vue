@@ -3,7 +3,7 @@ import type { PrRole } from '@core/domain/roles'
 import { turnHeadline } from '@core/domain/stackTurn'
 import { collapseKeys } from '@core/views/collapseKeys'
 import type { SidebarStack } from '@core/views/sidebar'
-import { PROGRESS_LABEL_CLASSES, STACK_ICON_CLASSES } from '~/progressStyles'
+import { progressLabelClass, stackIconClass } from '~/lib/progressStyles'
 
 const props = defineProps<{
   stack: SidebarStack
@@ -12,7 +12,8 @@ const props = defineProps<{
 }>()
 
 const { isCollapsed, toggle, expand } = useCollapsed()
-const { selection, prListDensity } = useWorkspace()
+const { selection } = useWorkspace()
+const { prListDensity } = usePreferences()
 const { unread } = useActionRuns()
 
 const key = computed(() => collapseKeys.sidebarStack(props.role, props.stack.key))
@@ -29,8 +30,8 @@ watch(
 )
 
 const lead = computed(() => props.stack.buckets[0] ?? null)
-const iconColor = computed(() => (props.stack.tone ? STACK_ICON_CLASSES[props.stack.tone] : 'text-muted'))
-const headlineClass = computed(() => (props.stack.tone && PROGRESS_LABEL_CLASSES[props.stack.tone]) || 'text-muted')
+const iconColor = computed(() => stackIconClass(props.stack.tone))
+const headlineClass = computed(() => progressLabelClass(props.stack.tone))
 
 /** So a collapsed stack still shows that one of its PRs has news. */
 const hasUnreadRun = computed(() => props.stack.members.some(member => unread.value.prs.has(member.pr.key)))
@@ -58,7 +59,7 @@ const hasUnreadRun = computed(() => props.stack.members.some(member => unread.va
           <!-- Open, its PRs say the same themselves. -->
           <template v-if="compact && collapsed">
             <UnreadDot v-if="hasUnreadRun" />
-            <SidebarCountBadge v-if="stack.needsYou" :count="stack.needsYou" />
+            <CountBadge v-if="stack.needsYou" :count="stack.needsYou" />
           </template>
           <UIcon
             name="i-lucide-chevron-right"
@@ -71,7 +72,7 @@ const hasUnreadRun = computed(() => props.stack.members.some(member => unread.va
           <StackSignals :signals="stack" />
           <template v-if="collapsed">
             <UnreadDot v-if="hasUnreadRun" />
-            <SidebarCountBadge v-if="stack.needsYou" :count="stack.needsYou" />
+            <CountBadge v-if="stack.needsYou" :count="stack.needsYou" />
           </template>
         </span>
       </span>

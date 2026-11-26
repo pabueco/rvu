@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { draftFromRule, type LinkRule } from '@core/domain/commentLinks'
+import { plural } from '@core/domain/words'
 
 // Rules save at once. They're made from a bot's comment, so there's no Add button here.
-const { linkRules, setLinkRules } = useWorkspace()
+const { linkRules, setLinkRules } = usePreferences()
 const { linkRuleEdit } = useAppDialogs()
 
 type ListedRule = LinkRule & { builtIn?: boolean }
@@ -27,7 +28,8 @@ const groups = computed(() => {
   return [all!, ...repos.sort(([a], [b]) => a.localeCompare(b))].map(([label, rules]) => ({ label, rules }))
 })
 
-const linksLabel = (count: number) => (count === 1 ? '1 link' : `${count} links`)
+const detailOf = (rule: ListedRule) =>
+  `@${rule.author} · ${rule.builtIn ? 'every linked issue' : plural(rule.links.length, 'link')}`
 
 function edit(rule: LinkRule) {
   linkRuleEdit.value = { draft: draftFromRule(rule), ruleId: rule.id }
@@ -43,9 +45,7 @@ async function remove(id: string) {
     <div v-for="rule in group.rules" :key="rule.id" class="flex items-center gap-2 px-3 py-1.5 text-sm">
       <span class="min-w-0 flex-1 truncate">
         <span class="font-medium text-highlighted">{{ rule.label }}</span>
-        <span class="text-muted">
-          · @{{ rule.author }} · {{ rule.builtIn ? 'every linked issue' : linksLabel(rule.links.length) }}</span
-        >
+        <span class="text-muted"> · {{ detailOf(rule) }}</span>
       </span>
       <span v-if="rule.builtIn" class="text-xs text-dimmed">Built in</span>
       <template v-else>
@@ -66,6 +66,7 @@ async function remove(id: string) {
       </template>
     </div>
   </SettingsSection>
+
   <p class="text-sm text-muted">
     To add one, open a PR’s main thread, find the bot’s comment with the link, and choose
     <span class="text-highlighted">Add to PR links…</span> from its menu. The rule finds that link on every PR that gets

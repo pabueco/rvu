@@ -1,27 +1,31 @@
 import {
-  DEFAULT_NOTIFICATION_SETTINGS,
   diffInbox,
   notificationsFor,
   wantedThreads,
   type NotificationContent,
-  type NotificationSettings,
   type NotificationTarget,
 } from '@core/domain/notifications'
-import { getCurrentWindow } from '@tauri-apps/api/window'
-import { isPermissionGranted, onAction, requestPermission, sendNotification } from '@tauri-apps/plugin-notification'
-import { showMainWindow } from '~/platform/tauri'
+import {
+  notificationsPermitted,
+  onNotificationClick,
+  setBadgeCount,
+  showMainWindow,
+  showNotification,
+} from '~/platform/tauri'
+import { NOTIFY_DEBOUNCE_MS } from '~/lib/time'
+import { notificationsPreference } from './preferences/settings'
 import { openRun } from './useActionRuns'
-import { services, whenReady } from './useWorkspace'
+import { usePreferences } from './usePreferences'
+import { useWorkspace } from './useWorkspace'
+import { services, whenReady } from './workspace/services'
 
 const BASELINE_SETTING = 'notifyBaseline'
-const SETTINGS_SETTING = 'notifications'
-const DEBOUNCE_MS = 500
 
 let notified: Record<string, string> = {}
 let baselined = new Set<string>()
 let permitted = false
-/** What to notify about, from Settings. Loaded in `setup`, where newer settings fall back to their defaults. */
-export const notificationSettings = shallowRef<NotificationSettings>(DEFAULT_NOTIFICATION_SETTINGS)
+/** What to notify about, from Settings. Loaded in `setup`. */
+const { notificationSettings } = usePreferences()
 let nextId = 1
 let lastTarget: NotificationTarget = { kind: 'inbox' }
 const targets = new Map<number, NotificationTarget>()
@@ -32,12 +36,7 @@ export function notify(content: NotificationContent) {
   const id = nextId++
   targets.set(id, content.target)
   lastTarget = content.target
-  sendNotification({ id, title: content.title, body: content.body })
-}
-
-async function setNotificationSettings(changes: Partial<NotificationSettings>) {
-  notificationSettings.value = { ...notificationSettings.value, ...changes }
-  await services().store.setSetting(SETTINGS_SETTING, notificationSettings.value)
+  showNotification({ id, title: content.title, body: content.body })
 }
 
 function sendTest() {
@@ -46,63 +45,77 @@ function sendTest() {
 
 let initialized = false
 
+function init() {
+  if (initialized) return
+  initialized = true
+  whenReady(setup)
+}
+
+/** A repo counts once it has fully synced, and what it has then is recorded unannounced, so its old news stays quiet. */
+async function baselineSyncedRepos() {
+  const { threads, syncStates, repos } = useWorkspace()
+  const { store } = services()
+  for (const repo of repos.value) {
+    const state = syncStates.value[repo]
+    if (!state?.lastSyncedAt || state.pending !== 0 || baselined.has(repo)) continue
+
+    const { record } = diffInbox(
+      threads.value.filter(t => t.pr.repo === repo),
+      notified,
+      new Set(),
+    )
+    notified = { ...notified, ...record }
+    await store.recordNotified(record)
+    baselined = new Set([...baselined, repo])
+    await store.setSetting(BASELINE_SETTING, [...baselined])
+  }
+}
+
+/** Notifies about what's new in the repos that have their baseline. */
+async function notifyFresh() {
+  const { threads } = useWorkspace()
+  const ready = threads.value.filter(t => baselined.has(t.pr.repo))
+  const { fresh, record } = diffInbox(ready, notified, baselined)
+  if (!Object.keys(record).length) return
+  notified = { ...notified, ...record }
+  await services().store.recordNotified(record)
+
+  // Recorded even when their kind is off, so turning it back on doesn't bring up old news.
+  for (const content of notificationsFor(wantedThreads(fresh, notificationSettings.value))) notify(content)
+}
+
+async function check() {
+  await baselineSyncedRepos()
+  await notifyFresh()
+}
+
+function openClicked(id: number | undefined) {
+  const target = (id !== undefined && targets.get(id)) || lastTarget
+  void showMainWindow()
+  if (target.kind === 'run') void openRun(target.runId)
+  else void useWorkspace().openFromOutside(target.kind === 'thread' ? target.threadKey : null)
+}
+
 async function setup() {
-  const { threads, syncStates, repos, folderCounts, openFromOutside } = useWorkspace()
+  const { threads, syncStates, folderCounts } = useWorkspace()
   const { store } = services()
 
   notified = await store.loadNotified()
   baselined = new Set((await store.getSetting<string[]>(BASELINE_SETTING)) ?? [])
-  notificationSettings.value = {
-    ...DEFAULT_NOTIFICATION_SETTINGS,
-    ...(await store.getSetting<Partial<NotificationSettings>>(SETTINGS_SETTING)),
-  }
+  await notificationsPreference.load()
 
   // Not awaited: macOS may wait on a person answering, and sync shouldn't.
   void (async () => {
-    permitted = await isPermissionGranted()
-    if (!permitted) permitted = (await requestPermission()) === 'granted'
+    permitted = await notificationsPermitted()
   })()
 
   // Has to exist before the first notification, or its clicks aren't reported.
-  await onAction(event => {
-    const id = event.notification?.id
-    const target = (id !== undefined && targets.get(id)) || lastTarget
-    void showMainWindow()
-    if (target.kind === 'run') void openRun(target.runId)
-    else void openFromOutside(target.kind === 'thread' ? target.threadKey : null)
-  })
-
-  async function check() {
-    // A repo counts once it has fully synced, so its old news stays quiet.
-    for (const repo of repos.value) {
-      const state = syncStates.value[repo]
-      if (state?.lastSyncedAt && state.pending === 0 && !baselined.has(repo)) {
-        const { record } = diffInbox(
-          threads.value.filter(t => t.pr.repo === repo),
-          notified,
-          new Set(),
-        )
-        notified = { ...notified, ...record }
-        await store.recordNotified(record)
-        baselined = new Set([...baselined, repo])
-        await store.setSetting(BASELINE_SETTING, [...baselined])
-      }
-    }
-
-    const ready = threads.value.filter(t => baselined.has(t.pr.repo))
-    const { fresh, record } = diffInbox(ready, notified, baselined)
-    if (!Object.keys(record).length) return
-    notified = { ...notified, ...record }
-    await store.recordNotified(record)
-
-    // Recorded even when their kind is off, so turning it back on doesn't bring up old news.
-    for (const content of notificationsFor(wantedThreads(fresh, notificationSettings.value))) notify(content)
-  }
+  await onNotificationClick(openClicked)
 
   let timer: ReturnType<typeof setTimeout> | null = null
   const scheduleCheck = () => {
     if (timer) clearTimeout(timer)
-    timer = setTimeout(() => void check(), DEBOUNCE_MS)
+    timer = setTimeout(() => void check(), NOTIFY_DEBOUNCE_MS)
   }
   watch(threads, scheduleCheck)
   watch(syncStates, scheduleCheck, { deep: true })
@@ -110,7 +123,7 @@ async function setup() {
   watch(
     () => (notificationSettings.value.dockBadge ? folderCounts.value.inbox : 0),
     count => {
-      void getCurrentWindow().setBadgeCount(count > 0 ? count : undefined)
+      void setBadgeCount(count > 0 ? count : undefined)
     },
     { immediate: true },
   )
@@ -118,9 +131,6 @@ async function setup() {
 
 /** Call once from the app to start notifying. Settings uses the rest. */
 export function useNotifications() {
-  if (!initialized) {
-    initialized = true
-    whenReady(setup)
-  }
-  return { settings: notificationSettings, setNotificationSettings, sendTest }
+  init()
+  return { sendTest }
 }

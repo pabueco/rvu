@@ -2,6 +2,8 @@
 import { CHECK_FAILURE_LABELS, checkSections, checksBreakdown } from '@core/domain/prStatus'
 import type { CheckItem, CheckKind, CheckSummary } from '@core/domain/types'
 import { collapseKeys } from '@core/views/collapseKeys'
+import { CHECK_BADGES } from '~/lib/badges'
+import { HOVER_POPOVER } from '~/lib/hoverPopover'
 import { openExternal } from '~/platform/tauri'
 
 // A PR's checks on hover, failing first with what went wrong, each opening its run.
@@ -9,15 +11,6 @@ import { openExternal } from '~/platform/tauri'
 const props = defineProps<{ checks: CheckSummary; prUrl: string }>()
 
 const { details, load } = useCheckDetails()
-
-const ROW_ICONS: Record<CheckKind, { name: string; class: string }> = {
-  failed: { name: 'i-lucide-circle-x', class: 'text-error' },
-  cancelled: { name: 'i-lucide-circle-slash', class: 'text-muted' },
-  running: { name: 'i-lucide-circle-dashed', class: 'text-warning' },
-  waiting: { name: 'i-lucide-circle-pause', class: 'text-warning' },
-  passed: { name: 'i-lucide-circle-check', class: 'text-success' },
-  skipped: { name: 'i-lucide-circle-minus', class: 'text-dimmed' },
-}
 
 const sections = computed(() => checkSections(props.checks))
 
@@ -38,13 +31,7 @@ const openCheck = (check: CheckItem) => void openExternal(check.url ?? `${props.
 </script>
 
 <template>
-  <UPopover
-    mode="hover"
-    :open-delay="150"
-    :close-delay="150"
-    :content="{ align: 'start' }"
-    @update:open="(open: boolean) => open && load(checks)"
-  >
+  <UPopover v-bind="HOVER_POPOVER" :content="{ align: 'start' }" @update:open="(open: boolean) => open && load(checks)">
     <slot />
     <template #content>
       <div class="w-md max-w-full text-sm">
@@ -54,13 +41,13 @@ const openCheck = (check: CheckItem) => void openExternal(check.url ?? `${props.
         </p>
         <div v-else class="max-h-96 overflow-y-auto p-1">
           <section v-for="section in sections" :key="section.kind">
-            <SidebarCollapseHeader
+            <CollapseHeader
               :collapsed="collapsed(section.kind)"
               @toggle="toggle(collapseKeys.checks(section.kind), COLLAPSED_BY_DEFAULT[section.kind])"
             >
               <span class="font-medium">{{ section.label }}</span>
               <span class="text-muted">{{ section.checks.length }}</span>
-            </SidebarCollapseHeader>
+            </CollapseHeader>
             <ul v-if="!collapsed(section.kind)">
               <li v-for="check in section.checks" :key="check.id ?? check.name">
                 <button
@@ -71,9 +58,9 @@ const openCheck = (check: CheckItem) => void openExternal(check.url ?? `${props.
                 >
                   <span class="flex items-center gap-1.5">
                     <UIcon
-                      :name="ROW_ICONS[check.kind].name"
+                      :name="CHECK_BADGES[check.kind].icon"
                       class="size-4 shrink-0"
-                      :class="ROW_ICONS[check.kind].class"
+                      :class="CHECK_BADGES[check.kind].text"
                     />
                     <span class="min-w-0 flex-1 truncate">{{ check.name }}</span>
                     <span v-if="check.failure" class="shrink-0 text-error">{{

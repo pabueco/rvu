@@ -2,10 +2,9 @@
 import type { ThreadView } from '@core/domain/threadView'
 import { hasUploadPlaceholder, UPLOAD_PENDING_MESSAGE } from '@core/compose/attachments'
 import { editorContextOf, quoteBlock } from '@core/compose/editing'
-import { canReplyIn, canResolve, type ReviewVerdict } from '@core/domain/types'
+import { canReplyIn, canResolve } from '@core/domain/types'
 import { canBeEmpty } from '@core/drafts/drafts'
-import { services } from '~/composables/useWorkspace'
-import { errorText } from '~/errorText'
+import { useReplyActions } from './useReplyActions'
 
 const props = defineProps<{
   view: ThreadView
@@ -18,19 +17,9 @@ const props = defineProps<{
    */
   inDiff?: boolean
 }>()
-const { setReplyPlacement, snapshots } = useWorkspace()
-const {
-  drafts,
-  updateText,
-  flushText,
-  replaceInDraft,
-  sendThreadDraft,
-  queueThreadDraft,
-  unqueueThreadDraft,
-  setResolveOnSend,
-  setReview,
-  discard,
-} = useDrafts()
+const { snapshots } = useWorkspace()
+const { setReplyPlacement } = usePreferences()
+const { drafts, updateText, flushText, replaceInDraft, unqueueThreadDraft, setResolveOnSend, discard } = useDrafts()
 const commands = usePrCommands()
 
 const key = computed(() => props.view.thread.key)
@@ -38,8 +27,6 @@ const draft = computed(() => drafts.value.get(key.value) ?? null)
 
 // The box is rebuilt per thread, so this picks up the saved draft.
 const body = ref(draft.value?.body ?? '')
-const busy = ref<'send' | 'queue' | 'review' | null>(null)
-const actionError = ref<string | null>(null)
 const editor = ref<{ focus(): void; appendBlock(text: string): void } | null>(null)
 
 const editorContext = computed(() => editorContextOf(props.view))
@@ -47,21 +34,17 @@ const canReply = computed(() => canReplyIn(props.view.thread))
 const hasText = computed(() => body.value.trim().length > 0)
 // What's typed during a send would be lost, or left on screen but not in the draft.
 const sending = computed(() => draft.value?.status === 'sending')
-const isQueued = computed(() => draft.value?.status === 'queued')
 const uploading = computed(() => hasUploadPlaceholder(body.value))
 
 const review = computed(() => draft.value?.review ?? null)
 const pendingReview = computed(() => snapshots.value.get(props.view.pr.key)?.pendingReview ?? null)
 /** Comments already in the viewer's pending review, which go out with the review written here. */
 const pendingComments = computed(() => (review.value ? (pendingReview.value?.comments ?? []) : []))
-/** While a review is pending, GitHub puts every reply on code into it, so there's no other way to send. */
-const joinsReview = computed(() => props.view.thread.kind === 'code' && pendingReview.value !== null)
-const canSend = computed(
-  () =>
-    (hasText.value || canBeEmpty({ review: review.value }, pendingComments.value.length)) &&
-    !busy.value &&
-    !uploading.value,
-)
+
+const { busy, actionError, canSend, isQueued, joinsReview, primary, secondary } = useReplyActions(() => props.view, {
+  ready: () =>
+    (hasText.value || canBeEmpty({ review: review.value }, pendingComments.value.length)) && !uploading.value,
+})
 
 // Starting a pending review on GitHub doesn't change the PR, so syncing doesn't notice
 // it. Writing a review sends it along, and a reply on code can only join it.
@@ -71,10 +54,7 @@ const reviewMatters = computed(
 watch(
   reviewMatters,
   matters => {
-    if (matters)
-      void services()
-        .engine.refresh(props.view.pr.key)
-        .catch(() => {})
+    if (matters) void commands.refreshPr(props.view.pr.key)
   },
   { immediate: true },
 )
@@ -86,35 +66,6 @@ const error = computed(() => actionError.value ?? draft.value?.error ?? null)
 const reviewable = computed(
   () => props.view.thread.kind === 'main' && (commands.canReview.value || review.value !== null),
 )
-
-const VERDICTS: {
-  value: ReviewVerdict
-  label: string
-  icon: string
-  color: 'neutral' | 'success' | 'caution'
-  send: string
-}[] = [
-  { value: 'comment', label: 'Comment', icon: 'i-lucide-message-square', color: 'neutral', send: 'Submit review' },
-  { value: 'approve', label: 'Approve', icon: 'i-lucide-check', color: 'success', send: 'Approve' },
-  {
-    value: 'request_changes',
-    label: 'Request changes',
-    icon: 'i-lucide-file-diff',
-    color: 'caution',
-    send: 'Request changes',
-  },
-]
-const verdict = computed(() => VERDICTS.find(v => v.value === review.value) ?? null)
-const verdictMenu = computed(() => [
-  VERDICTS.map(option => ({
-    label: option.label,
-    icon: option.icon,
-    ui: { itemLeadingIcon: option.color === 'neutral' ? undefined : `text-${option.color}` },
-    type: 'checkbox' as const,
-    checked: option.value === review.value,
-    onSelect: () => setReview(props.view, option.value),
-  })),
-])
 
 const placeholder = computed(() => {
   if (review.value === 'approve' || (review.value && pendingComments.value.length)) return 'Optional comment…'
@@ -142,88 +93,6 @@ watch(body, value => {
 })
 
 onBeforeUnmount(() => void flushText(key.value))
-
-async function run(what: NonNullable<typeof busy.value>, action: () => Promise<void>) {
-  busy.value = what
-  actionError.value = null
-  try {
-    await action()
-  } catch (e) {
-    actionError.value = errorText(e)
-  } finally {
-    busy.value = null
-  }
-}
-
-const send = () => {
-  if (!canSend.value) return
-  return run('send', async () => {
-    await sendThreadDraft(props.view)
-  })
-}
-
-const queue = () => {
-  if (!canSend.value) return
-  return run('queue', () => queueThreadDraft(props.view))
-}
-
-const addToReview = () => {
-  if (!canSend.value) return
-  return run('review', async () => {
-    await sendThreadDraft(props.view, 'review')
-  })
-}
-
-interface ReplyAction {
-  id: 'send' | 'queue' | 'review'
-  label: string
-  tooltip: string
-  run: () => Promise<void> | undefined
-}
-
-/**
- * Up to two ways to send, the first on Cmd+Enter and the second on Cmd+Shift+Enter.
- * On your own PR a reply can wait for your push. On a PR you review, a code-thread
- * reply can start a review instead, as on GitHub.
- */
-const replyActions = computed<[ReplyAction, ReplyAction | null]>(() => {
-  if (joinsReview.value) {
-    return [
-      {
-        id: 'review',
-        label: 'Add to review',
-        tooltip: 'Add to your pending review. Nobody sees it until you submit the review.',
-        run: addToReview,
-      },
-      null,
-    ]
-  }
-  const sendNow: ReplyAction = { id: 'send', label: verdict.value?.send ?? 'Send now', tooltip: 'Send now', run: send }
-  if (!commands.canReview.value) {
-    if (isQueued.value) return [sendNow, null]
-    return [
-      sendNow,
-      {
-        id: 'queue',
-        label: 'Send after push',
-        tooltip: 'Send after the next push. Use {commit} to link the new commit.',
-        run: queue,
-      },
-    ]
-  }
-  if (props.view.thread.kind !== 'code') return [sendNow, null]
-  return [
-    sendNow,
-    {
-      id: 'review',
-      label: 'Start review',
-      tooltip: 'Start a review with this reply. Nobody sees it until you submit the review.',
-      run: addToReview,
-    },
-  ]
-})
-const primary = computed(() => replyActions.value[0])
-const secondary = computed(() => replyActions.value[1])
 
 /** In the diff, the editor shows while it's used or holds a draft, and is one line otherwise. */
 const box = ref<HTMLElement | null>(null)
@@ -280,34 +149,9 @@ watch(quoteRequest, request => {
         @submit-alternative="secondary?.run()"
       >
         <template v-if="reviewable" #intent>
-          <div class="flex items-center gap-1" role="tablist" aria-label="Comment or review">
-            <UButton
-              label="Comment"
-              role="tab"
-              color="neutral"
-              :aria-selected="!review"
-              :variant="review ? 'ghost' : 'soft'"
-              @click="setReview(view, null)"
-            />
-            <UDropdownMenu :items="verdictMenu" :content="{ align: 'start' }">
-              <AppTooltip shortcut="reviewComment" text="Review the PR">
-                <UButton
-                  :label="verdict ? `Review · ${verdict.label}` : 'Review'"
-                  :icon="verdict?.icon"
-                  trailing-icon="i-lucide-chevron-down"
-                  role="tab"
-                  :aria-selected="Boolean(verdict)"
-                  :color="verdict?.color ?? 'neutral'"
-                  :variant="verdict ? 'soft' : 'ghost'"
-                />
-              </AppTooltip>
-            </UDropdownMenu>
-          </div>
-          <template v-if="pendingComments.length">
-            <span class="text-dimmed" aria-hidden="true">·</span>
-            <DetailPendingComments :comments="pendingComments" />
-          </template>
+          <DetailReviewIntent :view="view" :review="review" :pending-comments="pendingComments" />
         </template>
+
         <template v-if="inDiff" #actions>
           <DetailSendButton
             :primary="primary"
@@ -320,6 +164,7 @@ watch(quoteRequest, request => {
             @discard="discard(key)"
           />
         </template>
+
         <template v-else #tools>
           <AppTooltip
             shortcut="toggleReplyPlacement"
@@ -335,15 +180,19 @@ watch(quoteRequest, request => {
           </AppTooltip>
         </template>
       </EditorReplyEditor>
+
       <p v-if="replyHint" class="text-sm text-muted">
         {{ replyHint }}
       </p>
+
       <p v-if="uploading" class="text-sm text-muted" role="status">
         {{ UPLOAD_PENDING_MESSAGE }}
       </p>
-      <p v-if="isQueued" class="flex items-center gap-1.5 text-sm text-primary" role="status">
+
+      <p v-if="isQueued" class="flex items-center gap-1.5 text-sm text-draft" role="status">
         <UIcon name="i-lucide-clock" class="size-3.5" />
         Sends after the next push to #{{ view.pr.number }}.
+        <!-- Stays a plain button: a link UButton brings its own color, weight and underline, not its sentence's. -->
         <button type="button" class="underline hover:text-default" @click="unqueueThreadDraft(view)">Don’t wait</button>
       </p>
     </template>
@@ -366,6 +215,7 @@ watch(quoteRequest, request => {
             @click="secondary.run()"
           />
         </AppTooltip>
+
         <UCheckbox
           v-if="resolvable"
           :model-value="draft?.resolveOnSend ?? false"
@@ -373,6 +223,7 @@ watch(quoteRequest, request => {
           @update:model-value="setResolveOnSend(view, $event === true)"
         />
       </template>
+
       <span class="flex-1" />
       <UButton v-if="draft && canReply" label="Discard" variant="ghost" color="neutral" @click="discard(key)" />
       <DetailThreadActions :view="view" @error="actionError = $event" />

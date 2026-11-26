@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { sameLogin, seenActors } from '@core/domain/threadState'
 
+const { snapshots } = useWorkspace()
 const {
   ignoredLogins,
   setIgnoredLogins,
@@ -10,8 +11,7 @@ const {
   setReviewBots,
   requireAllApprovals,
   setRequireAllApprovals,
-  snapshots,
-} = useWorkspace()
+} = usePreferences()
 
 const seen = computed(() => seenActors(snapshots.value.values()))
 const everyone = computed(() => seen.value.map(actor => actor.login))
@@ -21,6 +21,10 @@ const bots = computed(() => seen.value.filter(actor => actor.kind === 'bot').map
 const alsoIgnored = computed(() =>
   countedBots.value.filter(bot => ignoredLogins.value.some(login => sameLogin(login, bot))),
 )
+const alsoIgnoredNote = computed(() => {
+  const verb = alsoIgnored.value.length === 1 ? 'is' : 'are'
+  return `${alsoIgnored.value.join(', ')} ${verb} also ignored, so their comments still don’t count.`
+})
 </script>
 
 <template>
@@ -47,8 +51,7 @@ const alsoIgnored = computed(() =>
         @update:model-value="setCountedBots"
       />
       <p v-if="alsoIgnored.length" class="text-sm text-warning">
-        {{ alsoIgnored.join(', ') }} {{ alsoIgnored.length === 1 ? 'is' : 'are' }} also ignored, so their comments still
-        don’t count.
+        {{ alsoIgnoredNote }}
       </p>
     </SettingsRow>
   </SettingsSection>

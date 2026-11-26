@@ -1,15 +1,16 @@
 <script setup lang="ts">
 import { isRunning, isUnread } from '@core/actions/run'
 import { folderById } from '@core/views/folders'
-import { listen } from '@tauri-apps/api/event'
+import { listenTo } from '~/platform/tauri'
 
 useKeyboardShortcuts()
 useDisplaySize()
 
-const { selection, currentPr, prTab, reload, goBack, goForward, sidebarHidden, setSidebarHidden } = useWorkspace()
+const { selection, currentPr, prTab, reload, goBack, goForward } = useWorkspace()
+const { sidebarHidden, setSidebarHidden, setRunPanelCollapsed } = usePreferences()
 // Up here rather than in the sidebar, so they work while it's hidden.
 const { settingsOpen, helpOpen, shortcutsOpen, addRepoOpen } = useAppDialogs()
-const { currentPrRuns, panelVisible, setPanelCollapsed, inActionsFolder } = useActionRuns()
+const { currentPrRuns, panelVisible, inActionsFolder } = useActionRuns()
 const { shown: stackShown } = useStacks()
 
 /** For the button that brings the runs back: whether one is going, or is news. */
@@ -21,17 +22,16 @@ const hiddenRuns = computed(() => ({
 let stopListening: (() => void)[] = []
 onMounted(async () => {
   stopListening = await Promise.all([
-    listen('menu-add-repo', () => {
+    listenTo('menu-add-repo', () => {
       addRepoOpen.value = true
     }),
-    listen('menu-reload', () => void reload()),
+    listenTo('menu-reload', () => void reload()),
     // The mouse's back and forward buttons, which only the native side can see.
-    listen<'back' | 'forward'>('navigate', ({ payload }) => (payload === 'back' ? goBack() : goForward())),
+    listenTo<'back' | 'forward'>('navigate', direction => (direction === 'back' ? goBack() : goForward())),
   ])
 })
 onUnmounted(() => stopListening.forEach(stop => stop()))
 
-const handle = 'before:transition-colors hover:before:bg-primary/40 active:before:bg-primary/60'
 // The theme sizes panels to the viewport, which is too tall below the PR's header.
 const root = 'min-h-0'
 // Panes keep their chosen widths while there's room. When there isn't, as at a high
@@ -57,7 +57,7 @@ const list = computed(() => {
         :default-size="300"
         :min-size="220"
         :max-size="520"
-        :ui="{ root: 'shrink', handle }"
+        :ui="{ root: 'shrink' }"
       >
         <SidebarAppSidebar />
       </UDashboardPanel>
@@ -84,7 +84,7 @@ const list = computed(() => {
             :default-size="380"
             :min-size="260"
             :max-size="680"
-            :ui="{ root: [root, 'shrink'], handle }"
+            :ui="{ root: [root, 'shrink'] }"
           >
             <ActionsRunList v-if="list === 'runs'" />
             <ThreadsDraftsList v-else-if="list === 'drafts'" />
@@ -107,7 +107,7 @@ const list = computed(() => {
           class="absolute bottom-2 right-2 z-10"
           :ui="{ leadingIcon: hiddenRuns.running ? 'animate-spin' : '' }"
           aria-label="Show the runs"
-          @click="setPanelCollapsed(false)"
+          @click="setRunPanelCollapsed(false)"
         >
           <template v-if="hiddenRuns.unread" #trailing>
             <UnreadDot />
@@ -116,12 +116,12 @@ const list = computed(() => {
       </AppTooltip>
     </UDashboardGroup>
     <CommandBar />
-    <DetailAddLinkDialog />
+    <AddLinkDialog />
     <SettingsDialog v-model:open="settingsOpen" />
     <!-- After Settings, which opens it, so it stacks on top. -->
-    <SidebarActionEditDialog />
-    <SidebarHelpDialog v-model:open="helpOpen" />
+    <ActionsEditDialog />
+    <HelpDialog v-model:open="helpOpen" />
     <ShortcutsDialog v-model:open="shortcutsOpen" />
-    <SidebarAddRepoDialog v-model:open="addRepoOpen" />
+    <AddRepoDialog v-model:open="addRepoOpen" />
   </div>
 </template>
