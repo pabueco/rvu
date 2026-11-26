@@ -13,12 +13,19 @@ Aim for a clean, maintainable architecture and clean, readable code. Keep it as 
 
 ## Code
 
-- Optimize for the reader. Use descriptive names, write straightforward control flow and keep functions small and focused.
+- Optimize for the reader. Use descriptive names, write straightforward control flow and keep functions small and focused. Avoid very dense code, add spacing between logical blocks.
 - Prefer explicit, obvious code over clever code. Return early instead of nesting deeply.
 - Use types to make invalid states hard to represent. Avoid `any` and unchecked casts.
 - Write comments that explain *why*, not *what*. If code needs a comment to explain what it does, simplify the code first.
 - Delete dead code and unused exports rather than keeping them "just in case".
 - Handle errors where you can do something meaningful about them. Don't swallow them silently.
+
+## Frontend
+
+- Load the `nuxt-ui` and `vue-best-practices` skills before working on the frontend. Also load `vue-pinia-best-practices` for stores, `vue-testing-best-practices` for component tests and `vue-debug-guides` for Vue runtime issues.
+- Prefer Nuxt UI components over custom HTML and CSS.
+- Using Nuxt documentation from https://nuxt.com/llms.txt
+- Follow complete Nuxt guidelines from https://nuxt.com/llms-full.txt
 
 ## Avoid overengineering
 
