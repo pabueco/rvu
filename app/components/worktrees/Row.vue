@@ -30,12 +30,7 @@ const opens = computed(() => {
 })
 
 const root = ref<HTMLElement>()
-watch(
-  () => props.current,
-  current => {
-    if (current) root.value?.scrollIntoView({ block: 'nearest' })
-  },
-)
+useScrollIntoView(root, () => props.current)
 </script>
 
 <template>

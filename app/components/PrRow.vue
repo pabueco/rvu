@@ -95,14 +95,8 @@ const background = computed(() => {
   return props.current ? 'list-item-selected' : 'hover:bg-elevated/50'
 })
 
-// The keys move which row is current, and it shouldn't move out of sight.
 const root = ref<HTMLElement>()
-watch(
-  () => props.current,
-  current => {
-    if (current) root.value?.scrollIntoView({ block: 'nearest' })
-  },
-)
+useScrollIntoView(root, () => props.current)
 </script>
 
 <template>

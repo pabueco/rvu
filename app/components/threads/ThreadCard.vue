@@ -22,11 +22,8 @@ const { selectedThreadKey, selection, openThread, openInPrView, markRead, markUn
 
 const selected = computed(() => selectedThreadKey.value === props.view.thread.key)
 
-// Keyboard navigation can land outside the visible part of the list.
 const button = ref<{ $el: HTMLElement } | null>(null)
-watch(selected, isSelected => {
-  if (isSelected) button.value?.$el.scrollIntoView({ block: 'nearest' })
-})
+useScrollIntoView(button, () => selected.value)
 
 const card = computed(() => threadCard(props.view, viewer.value?.login ?? '', titleParser.value, props.draft))
 

@@ -18,9 +18,7 @@ const view = computed(() => threads.value.find(t => t.thread.key === threadKey.v
 const selected = computed(() => selectedThreadKey.value === threadKey.value)
 
 const root = ref<HTMLElement>()
-watch(selected, isSelected => {
-  if (isSelected) root.value?.scrollIntoView({ block: 'nearest' })
-})
+useScrollIntoView(root, () => selected.value)
 const pr = computed(() => snapshots.value.get(props.draft.prKey)?.pr ?? null)
 const parsedTitle = computed(() => (pr.value ? titleParser.value(pr.value.title) : null))
 

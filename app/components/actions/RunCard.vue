@@ -52,14 +52,8 @@ const menu = computed(() => [
       ]),
 ])
 
-// Keyboard navigation and new runs can select one outside the visible part of the list.
 const root = ref<HTMLElement | null>(null)
-watch(
-  () => props.selected,
-  selected => {
-    if (selected) root.value?.scrollIntoView({ block: 'nearest' })
-  },
-)
+useScrollIntoView(root, () => props.selected)
 </script>
 
 <template>

@@ -20,9 +20,7 @@ const selected = computed(() => props.description !== null && selectedThreadKey.
 const preview = computed(() => previewOf(props.description?.lastMessage?.body))
 
 const button = ref<HTMLElement | null>(null)
-watch(selected, isSelected => {
-  if (isSelected) button.value?.scrollIntoView({ block: 'nearest' })
-})
+useScrollIntoView(button, () => selected.value)
 
 function showSource(link: PrLink) {
   const main = threads.value.find(t => t.pr.key === currentPr.value?.key && t.thread.kind === 'main')
