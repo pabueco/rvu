@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { ThreadView } from '@core/domain/threadView'
 import { canToggleResolved } from '@core/domain/types'
+import { errorText } from '~/errorText'
 
 /**
  * Resolve and Mark done look alike but reach different people: one changes the thread on
@@ -11,9 +12,19 @@ const emit = defineEmits<{ error: [message: string | null] }>()
 
 const { setResolved, markDone, clearOverride } = useWorkspace()
 
-const { busy, error, run } = useBusy<'resolve' | 'done'>()
-// Sync, so a repeated failure still goes out as cleared and then set.
-watch(error, message => emit('error', message), { flush: 'sync' })
+const busy = ref<'resolve' | 'done' | null>(null)
+
+async function run(what: 'resolve' | 'done', action: () => Promise<void>) {
+  busy.value = what
+  emit('error', null)
+  try {
+    await action()
+  } catch (e) {
+    emit('error', errorText(e))
+  } finally {
+    busy.value = null
+  }
+}
 
 const resolved = computed(() => props.view.thread.isResolved)
 const toggleResolved = () => run('resolve', () => setResolved(props.view, !resolved.value))
