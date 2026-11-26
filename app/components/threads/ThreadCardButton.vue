@@ -3,13 +3,14 @@ import { shortAgo } from '@core/domain/preview'
 import { inlineCommentsLabel } from '@core/domain/threadTimeline'
 import type { DraftStatus } from '@core/drafts/drafts'
 import type { ThreadCardModel } from '@core/views/threadCard'
+import { DRAFT_BADGES } from '~/badges'
 
-const DRAFT_ICONS = {
-  held: { icon: 'i-lucide-pencil', label: 'Has a draft' },
-  sending: { icon: 'i-lucide-pencil', label: 'Has a draft' },
-  queued: { icon: 'i-lucide-clock', label: 'Queued until next push' },
-  failed: { icon: 'i-lucide-triangle-alert', label: 'Draft failed to send' },
-} as const satisfies Record<DraftStatus, { icon: string; label: string }>
+const DRAFT_LABELS = {
+  held: 'Has a draft',
+  sending: 'Has a draft',
+  queued: 'Queued until next push',
+  failed: 'Draft failed to send',
+} as const satisfies Record<DraftStatus, string>
 
 // Only draws what it's given, so the app and the menu bar's panel show the same card.
 const props = defineProps<{
@@ -27,7 +28,9 @@ const props = defineProps<{
   hideReviewSize?: boolean
 }>()
 
-const draftIcon = computed(() => (props.card.draft ? DRAFT_ICONS[props.card.draft] : null))
+const draftIcon = computed(() =>
+  props.card.draft ? { ...DRAFT_BADGES[props.card.draft], label: DRAFT_LABELS[props.card.draft] } : null,
+)
 </script>
 
 <template>
@@ -80,13 +83,13 @@ const draftIcon = computed(() => (props.card.draft ? DRAFT_ICONS[props.card.draf
         v-if="draftIcon"
         :name="draftIcon.icon"
         class="size-3.5 shrink-0"
-        :class="card.draft === 'failed' ? 'text-error' : 'text-primary'"
+        :class="draftIcon.text"
         :aria-label="draftIcon.label"
       />
       <UIcon
         v-if="card.inReview"
         name="i-lucide-list-checks"
-        class="size-3.5 shrink-0 text-primary"
+        class="size-3.5 shrink-0 text-draft"
         aria-label="Reply pending in your review"
       />
       <UIcon

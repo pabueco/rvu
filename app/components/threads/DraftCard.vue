@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { previewOf } from '@core/domain/preview'
 import { draftLocation, draftThreadKey, type Draft } from '@core/drafts/drafts'
+import { DRAFT_BADGES } from '~/badges'
 
 const props = defineProps<{
   draft: Draft
@@ -28,10 +29,11 @@ const where = computed(() => draftLocation(view.value?.thread, props.draft))
 const preview = computed(() => previewOf(props.draft.body))
 
 const STATES = {
-  held: { label: 'Draft', icon: 'i-lucide-pencil', color: 'text-dimmed' },
-  queued: { label: 'After next push', icon: 'i-lucide-clock', color: 'text-primary' },
-  sending: { label: 'Sending…', icon: 'i-lucide-loader-circle', color: 'text-primary animate-spin' },
-  failed: { label: 'Failed', icon: 'i-lucide-triangle-alert', color: 'text-error' },
+  // The list keeps held drafts quiet, so they stay grey where the others take the draft color.
+  held: { label: 'Draft', icon: DRAFT_BADGES.held.icon, color: 'text-dimmed' },
+  queued: { label: 'After next push', icon: DRAFT_BADGES.queued.icon, color: DRAFT_BADGES.queued.text },
+  sending: { label: 'Sending…', icon: 'i-lucide-loader-circle', color: `${DRAFT_BADGES.sending.text} animate-spin` },
+  failed: { label: 'Failed', icon: DRAFT_BADGES.failed.icon, color: DRAFT_BADGES.failed.text },
 }
 const state = computed(() => STATES[props.draft.status])
 // Everything here is a draft, so saying so on a held one adds nothing.

@@ -347,7 +347,7 @@ watch(quoteRequest, request => {
         {{ UPLOAD_PENDING_MESSAGE }}
       </p>
 
-      <p v-if="isQueued" class="flex items-center gap-1.5 text-sm text-primary" role="status">
+      <p v-if="isQueued" class="flex items-center gap-1.5 text-sm text-draft" role="status">
         <UIcon name="i-lucide-clock" class="size-3.5" />
         Sends after the next push to #{{ view.pr.number }}.
         <!-- Stays a plain button: a link UButton brings its own color, weight and underline, not its sentence's. -->

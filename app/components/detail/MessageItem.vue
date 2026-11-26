@@ -210,7 +210,7 @@ async function startEdit() {
           <span v-if="event.kind === 'description'" class="min-w-0 truncate text-muted">opened this PR</span>
           <ReviewBadge v-if="event.reviewState" :state="event.reviewState" />
           <AppTooltip v-if="event.pending" text="In your review. Nobody sees it until you submit the review.">
-            <UBadge label="Pending" variant="soft" color="primary" />
+            <UBadge label="Pending" variant="soft" color="draft" />
           </AppTooltip>
           <span class="min-w-0 truncate text-xs text-muted">
             <time :datetime="event.at" :title="absolute">{{ shortAgo(event.at, now) }}</time>
@@ -243,7 +243,7 @@ async function startEdit() {
           v-else
           :class="[
             card ? 'mt-1.5' : 'mt-0.5',
-            { 'border-l-2 border-dashed border-primary/50 ps-2.5': event.pending && !card },
+            { 'border-l-2 border-dashed border-draft/50 ps-2.5': event.pending && !card },
           ]"
         >
           <div v-if="event.bodyHtml" ref="clampBox" class="relative" :class="{ 'max-h-48 overflow-hidden': clamps }">
@@ -307,7 +307,7 @@ async function startEdit() {
 }
 .message-card[data-pending] {
   border-style: dashed;
-  border-color: color-mix(in oklab, var(--ui-primary) 50%, transparent);
+  border-color: color-mix(in oklab, var(--ui-draft) 50%, transparent);
 }
 
 /* Says which message a thread opened at, in the colors of the selected card. */

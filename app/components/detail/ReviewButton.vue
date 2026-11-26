@@ -74,14 +74,14 @@ async function discard() {
       >
         <template v-if="comments.length" #trailing>
           <!--
-            A primary badge would vanish on the solid primary button. The badge also takes
+            A draft badge would clash with the solid primary button. The badge also takes
             the field group's corners as if it were one of its buttons, hence the forced round.
           -->
           <UBadge
             :label="String(comments.length)"
             size="sm"
             :variant="commands.reviewRequested.value ? 'solid' : 'subtle'"
-            :color="commands.reviewRequested.value ? 'neutral' : 'primary'"
+            :color="commands.reviewRequested.value ? 'neutral' : 'draft'"
             class="ms-1 h-4 min-w-4 justify-center px-1 py-0 rounded-full! tabular-nums"
             :class="{ 'bg-inverted/70': commands.reviewRequested.value }"
           />

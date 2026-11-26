@@ -52,7 +52,7 @@ const menu = computed(() => [
 <template>
   <FilesCommentCard :collapsed="collapsed" @toggle="emit('toggle')">
     <template #badges>
-      <UBadge v-if="!thread.view" label="Pending" color="warning" variant="soft" class="shrink-0" />
+      <UBadge v-if="!thread.view" label="Pending" color="draft" variant="soft" class="shrink-0" />
       <AppTooltip v-else :text="stateTip">
         <StateBadge :state="thread.view.state" class="shrink-0" />
       </AppTooltip>
@@ -64,7 +64,7 @@ const menu = computed(() => [
         color="neutral"
         class="shrink-0"
       />
-      <UBadge v-if="collapsed && hasDraft" label="Your draft" variant="soft" class="shrink-0" />
+      <UBadge v-if="collapsed && hasDraft" label="Your draft" color="draft" variant="soft" class="shrink-0" />
     </template>
 
     <template #summary>

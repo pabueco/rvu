@@ -115,7 +115,7 @@ async function startComposing() {
   <FilesCommentCard :collapsed="collapsed" @toggle="emit('toggle')">
     <template #badges>
       <AppTooltip :text="placeLabel(place)">
-        <UBadge label="Your draft" variant="soft" class="shrink-0" />
+        <UBadge label="Your draft" color="draft" variant="soft" class="shrink-0" />
       </AppTooltip>
     </template>
 
