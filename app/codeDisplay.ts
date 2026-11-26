@@ -45,7 +45,7 @@ export const DEFAULT_CODE_DISPLAY: CodeDisplay = {
 /** Pierre tags each theme as one of these, and the app's look picks between them. */
 export type ColorScheme = 'light' | 'dark'
 
-export interface CodeTheme {
+interface CodeTheme {
   name: string
   label: string
 }
@@ -112,7 +112,7 @@ export const COMMENT_GAP = 24
 /** Below this much room for the code itself, `auto` moves comments between the lines. */
 export const MIN_CODE_WIDTH_BESIDE = 560
 
-export type CommentLayout = { placement: 'inline' } | { placement: 'beside'; column: number }
+type CommentLayout = { placement: 'inline' } | { placement: 'beside'; column: number }
 
 /** On `auto`, the column gives up width before the comments move between the lines. */
 export function commentLayoutFor(setting: CommentPlacement, width: number, wanted: number): CommentLayout {

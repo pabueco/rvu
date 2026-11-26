@@ -6,7 +6,7 @@
 // `data-alt-line`.
 import type { DiffSide } from '@core/domain/types'
 
-export type PierreSide = 'additions' | 'deletions'
+type PierreSide = 'additions' | 'deletions'
 
 export const pierreSide = (side: DiffSide): PierreSide => (side === 'new' ? 'additions' : 'deletions')
 

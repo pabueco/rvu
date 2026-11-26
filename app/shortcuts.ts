@@ -57,7 +57,7 @@ export type ShortcutId =
 
 export type ShortcutKeys = string | string[]
 
-export interface Shortcut {
+interface Shortcut {
   id: ShortcutId
   /** A chord, or an array for a sequence pressed one key after another. */
   keys: RegisterableHotkey

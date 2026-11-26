@@ -12,11 +12,11 @@ import { services } from '../workspace/services'
 /** How many PRs looked at last are kept, to show again at once while they reload. */
 const RECENT_SIZE = 20
 
-export type Loaded<T> = { status: 'loading' } | { status: 'ready'; value: T } | { status: 'failed'; error: string }
+type Loaded<T> = { status: 'loading' } | { status: 'ready'; value: T } | { status: 'failed'; error: string }
 
 export type LocalUnavailable = 'no_checkout' | 'no_branch' | 'no_base'
 
-export interface LocalVersion {
+interface LocalVersion {
   tip: string
   /** What the local branch is compared with. */
   mergeBase: string
@@ -26,7 +26,7 @@ export interface LocalVersion {
   difference: Loaded<FileChange[]>
 }
 
-export type LocalFiles = Loaded<LocalVersion> | { status: 'unavailable'; reason: LocalUnavailable }
+type LocalFiles = Loaded<LocalVersion> | { status: 'unavailable'; reason: LocalUnavailable }
 
 /** Everything about the files of the PR on screen. Another PR starts over. */
 export interface PrFiles {
