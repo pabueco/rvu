@@ -39,7 +39,10 @@ const highlighted = ref(false)
 watch(
   openedAt,
   async ({ messageId }) => {
-    if (messageId !== props.event.id) return
+    if (messageId !== props.event.id) {
+      highlighted.value = false
+      return
+    }
     open.value = true
     if (!props.card) return
 
