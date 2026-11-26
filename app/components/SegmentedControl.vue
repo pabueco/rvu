@@ -1,6 +1,7 @@
 <script lang="ts">
 import type { TabsProps } from '@nuxt/ui'
 import type { ShortcutId } from '~/shortcuts'
+import { whenPicked } from '~/whenPicked'
 
 export type Segment<T extends string> = {
   label: string
@@ -25,17 +26,14 @@ const emit = defineEmits<{ 'update:modelValue': [value: T] }>()
 
 defineSlots<{ trailing?: (props: { item: Segment<T> }) => unknown }>()
 
-/** The tabs hand back a plain string, so it's matched against the items. */
-function pick(value: string | number) {
-  const item = props.items.find(i => i.value === value)
-  if (item) emit('update:modelValue', item.value)
-}
+const tabItems = computed(() => [...props.items])
+const pick = computed(() => whenPicked(props.items, value => emit('update:modelValue', value)))
 </script>
 
 <template>
   <UTabs
     :model-value="modelValue"
-    :items="[...items]"
+    :items="tabItems"
     :content="false"
     variant="pill"
     color="neutral"

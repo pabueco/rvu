@@ -1,5 +1,6 @@
 <script setup lang="ts" generic="I extends { label: string; value: string }">
 import type { RadioGroupItem } from '@nuxt/ui'
+import { whenPicked } from '~/whenPicked'
 
 // A radio group of cards, each showing a small picture above its label.
 const props = defineProps<{
@@ -24,11 +25,7 @@ function itemOf(radioItem: RadioGroupItem): I {
   return item
 }
 
-/** The radio group hands back a plain value, so it's matched against the items. */
-function pick(value: unknown) {
-  const item = props.items.find(i => i.value === value)
-  if (item) emit('update:modelValue', item.value)
-}
+const pick = computed(() => whenPicked(props.items, value => emit('update:modelValue', value)))
 </script>
 
 <template>

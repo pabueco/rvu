@@ -1,6 +1,6 @@
 /**
- * A handler for a segmented control or radio group. They hand back an untyped value, so
- * this finds the option it belongs to and applies that, typed.
+ * A handler for a select, segmented control or radio group. Their events hand back a value
+ * typed wider than the options', so this finds the option it belongs to and applies that, typed.
  */
 export function whenPicked<T extends string>(options: readonly { value: T }[], apply: (value: T) => unknown) {
   return (value: unknown) => {
