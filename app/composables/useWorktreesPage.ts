@@ -94,9 +94,7 @@ export function useWorktreesPage() {
   function open(row: WorktreeRow) {
     cursor.value = row.key
     if (row.pr && row.cached) {
-      const { prTab, select } = useWorkspace()
-      prTab.value = 'conversation'
-      select({ kind: 'pr', prKey: row.pr.key })
+      useWorkspace().openPr(row.pr.key)
       return
     }
     if (row.pr) void openExternal(row.pr.url)

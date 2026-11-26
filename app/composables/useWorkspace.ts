@@ -788,7 +788,7 @@ function select(next: Selection) {
   selection.value = next
   selectedThreadKey.value = null
   autoOpened = null
-  if (next.kind === 'pr') void openPr(next.prKey)
+  if (next.kind === 'pr') void openDefaultThreadOnceLoaded(next.prKey)
 }
 
 /** Shows a selection again, with `view` open in it if that thread is still there. */
@@ -869,7 +869,7 @@ function openDefaultThread(prKey: string) {
 }
 
 /** Opens what's known at once, then looks again with the PR's fresh threads. */
-async function openPr(prKey: string) {
+async function openDefaultThreadOnceLoaded(prKey: string) {
   openDefaultThread(prKey)
   await loadPr(prKey)
   const current = selection.value
@@ -933,6 +933,12 @@ const openedAt = shallowRef<{ messageId: string | null }>({ messageId: null })
 function openThread(view: ThreadView, messageId?: string) {
   prTab.value = 'conversation'
   return showThread(view, messageId)
+}
+
+/** A PR picked to work on opens on its conversation. */
+function openPr(prKey: string) {
+  prTab.value = 'conversation'
+  select({ kind: 'pr', prKey })
 }
 
 /** Opens a thread without leaving the PR's tab, as selecting a PR or J/K does. */
@@ -1292,6 +1298,7 @@ export function useWorkspace() {
     removeRepo,
     select,
     openThread,
+    openPr,
     stepToThread,
     goBack,
     goForward,

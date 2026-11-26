@@ -70,16 +70,15 @@ const overview = {
       ),
     ),
   /** A PR opens, or while picking PRs is picked. A stack opens or closes. */
-  openHighlighted() {
+  openHighlighted(selection: { selecting: Readonly<Ref<boolean>>; toggle: (prKey: string) => void }) {
     const row = overviewRowList.value.find(r => r.key === overviewCursor.value)
     if (!row) return
     if (row.kind === 'stack') {
       toggleStack(row.stack)
       return
     }
-    const selection = usePrSelection()
     if (selection.selecting.value) selection.toggle(row.key)
-    else openPr(row.key)
+    else useWorkspace().openPr(row.key)
   },
 }
 
@@ -100,13 +99,6 @@ function members(): StackPr[] {
 /** Steps to another PR of the stack, which keeps PR view on the Stack tab. */
 function open(prKey: string) {
   useWorkspace().select({ kind: 'pr', prKey })
-}
-
-/** A PR clicked in a stack or on the Overview is opened to work on, so it opens on its conversation. */
-function openPr(prKey: string) {
-  const { prTab, select } = useWorkspace()
-  prTab.value = 'conversation'
-  select({ kind: 'pr', prKey })
 }
 
 function step(direction: 1 | -1) {
@@ -146,7 +138,6 @@ export function useStacks() {
     shown,
     overviewItems,
     visiblePrs,
-    openPr,
     step,
     nextYours,
     overviewGroups,

@@ -4,8 +4,7 @@ import type { Turn } from '@core/domain/stackTurn'
 // PR view's Stack tab: the current PR's whole stack, across both panes. A PR clicked
 // here opens on its conversation; j, k and n keep the tab, to walk the stack PR by PR.
 // While selecting, a click picks PRs to change together instead.
-const { currentStack, currentPr } = useWorkspace()
-const stacks = useStacks()
+const { currentStack, currentPr, openPr } = useWorkspace()
 const { selecting, selectedKeys, toggle } = usePrSelection()
 const highlight = ref<Turn | null>(null)
 const shownKeys = computed(() => currentStack.value?.members.map(m => m.pr.key) ?? [])
@@ -27,7 +26,7 @@ const toggleRow = (prKey: string, range: boolean) => toggle(prKey, range ? shown
           :current-pr-key="currentPr?.key"
           class="min-w-0 flex-1"
           @highlight="highlight = $event"
-          @open="stacks.openPr"
+          @open="openPr"
         />
         <StacksSelectButton />
       </div>
@@ -37,7 +36,7 @@ const toggleRow = (prKey: string, range: boolean) => toggle(prKey, range ? shown
         :highlight="highlight"
         :selecting="selecting"
         :selected-keys="selectedKeys"
-        @open="stacks.openPr"
+        @open="openPr"
         @toggle="toggleRow"
       />
     </section>

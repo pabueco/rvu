@@ -88,7 +88,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     goOverview: () => select({ kind: 'overview' }),
     goWorktrees: () => select({ kind: 'worktrees' }),
     openHighlighted: () => {
-      if (selection.value.kind === 'overview') stacks.overview.openHighlighted()
+      if (selection.value.kind === 'overview') stacks.overview.openHighlighted(prSelection)
       if (selection.value.kind === 'worktrees') worktreesPage.openHighlighted()
     },
     goMainThread: () => {
