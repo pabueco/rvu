@@ -3,7 +3,7 @@ import type { PrRole } from '@core/domain/roles'
 import { turnHeadline } from '@core/domain/stackTurn'
 import { collapseKeys } from '@core/views/collapseKeys'
 import type { SidebarStack } from '@core/views/sidebar'
-import { PROGRESS_LABEL_CLASSES, STACK_ICON_CLASSES } from '~/progressStyles'
+import { progressLabelClass, stackIconClass } from '~/progressStyles'
 
 const props = defineProps<{
   stack: SidebarStack
@@ -29,8 +29,8 @@ watch(
 )
 
 const lead = computed(() => props.stack.buckets[0] ?? null)
-const iconColor = computed(() => (props.stack.tone ? STACK_ICON_CLASSES[props.stack.tone] : 'text-muted'))
-const headlineClass = computed(() => (props.stack.tone && PROGRESS_LABEL_CLASSES[props.stack.tone]) || 'text-muted')
+const iconColor = computed(() => stackIconClass(props.stack.tone))
+const headlineClass = computed(() => progressLabelClass(props.stack.tone))
 
 /** So a collapsed stack still shows that one of its PRs has news. */
 const hasUnreadRun = computed(() => props.stack.members.some(member => unread.value.prs.has(member.pr.key)))

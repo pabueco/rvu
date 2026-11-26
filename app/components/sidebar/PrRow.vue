@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { describeReviewers } from '@core/domain/reviewers'
 import type { SidebarPr } from '@core/views/sidebar'
-import { PROGRESS_LABEL_CLASSES } from '~/progressStyles'
+import { progressLabelClass } from '~/progressStyles'
 
 const props = defineProps<{ item: SidebarPr; nested?: boolean }>()
 const { selection, select, prListDensity } = useWorkspace()
@@ -61,7 +61,7 @@ const reviewersTitle = computed(() => describeReviewers(props.item.progress?.peo
           <span
             v-if="item.progress"
             class="min-w-0 truncate"
-            :class="PROGRESS_LABEL_CLASSES[item.progress.tone]"
+            :class="progressLabelClass(item.progress.tone)"
             :title="reviewersTitle"
           >
             {{ item.progress.label }}

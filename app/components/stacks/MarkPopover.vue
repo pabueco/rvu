@@ -2,7 +2,7 @@
 import { sameLogin } from '@core/domain/threadState'
 import type { StackPr } from '@core/views/stacks'
 import { HOVER_POPOVER } from '~/hoverPopover'
-import { PROGRESS_LABEL_CLASSES } from '~/progressStyles'
+import { progressLabelClass } from '~/progressStyles'
 
 // What a mark in a stack's strip stands for: the status its PRs share, then each PR's
 // description and author, top of the stack first as in the list. Each opens its PR.
@@ -31,7 +31,7 @@ const authorOf = (m: StackPr) => {
       <div class="w-80 max-w-full p-1 text-sm">
         <p class="flex items-center gap-1.5 px-2 pt-1 pb-1.5 text-xs text-muted">
           <SidebarPrGlyph :tone="lead.progress?.tone ?? null" />
-          <span :class="lead.progress && PROGRESS_LABEL_CLASSES[lead.progress.tone]">{{ status }}</span>
+          <span :class="progressLabelClass(lead.progress?.tone)">{{ status }}</span>
           <span v-if="prs.length > 1">· {{ prs.length }} PRs</span>
         </p>
         <ul class="max-h-72 overflow-y-auto">

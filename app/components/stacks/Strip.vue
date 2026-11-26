@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isStatusLoading } from '@core/views/sidebar'
 import { stripLayout, type StackPr, type StackView, type StripMark } from '@core/views/stacks'
 
 // A stack left to right, trunk first, one glyph per PR. Each mark is only as wide as
@@ -105,7 +106,7 @@ const paths = computed(() => {
   return segments
 })
 
-const loading = (pr: StackPr) => !pr.loaded && !pr.progress && prLoad.value[pr.pr.key] === 'loading'
+const loading = (pr: StackPr) => isStatusLoading(pr, prLoad.value)
 
 /** Marks the current PR. */
 const CURRENT_RING = 'ring-[1.5px] ring-offset-1 ring-offset-(--ui-bg) ring-(--ui-text-highlighted)'

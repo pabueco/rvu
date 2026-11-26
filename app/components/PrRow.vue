@@ -3,9 +3,10 @@ import { shortAgo } from '@core/domain/preview'
 import { sameLogin } from '@core/domain/threadState'
 import { describeReviewers, verdictGroups, type Reviewer, type Verdict } from '@core/domain/reviewers'
 import { isLongWait, prWaitingSince } from '@core/views/overview'
+import { isStatusLoading } from '@core/views/sidebar'
 import type { StackPr } from '@core/views/stacks'
 import { REVIEW_BADGES, type Badge } from '~/badges'
-import { PROGRESS_LABEL_CLASSES } from '~/progressStyles'
+import { progressLabelClass } from '~/progressStyles'
 import { LANE, ROW_COLUMNS, WIDE_ONLY } from '~/rowColumns'
 
 // A PR as one row on the Overview and the Stack tab, on a stack row's columns, whether
@@ -34,7 +35,7 @@ const now = useNow()
 const indent = computed(() => `${props.item.branchDepth * LANE}px`)
 const pending = computed(() => prLoad.value[props.item.pr.key] === 'loading')
 /** Placeholders while a PR whose status isn't known yet loads. */
-const unknown = computed(() => pending.value && !props.item.loaded && !props.item.progress)
+const unknown = computed(() => isStatusLoading(props.item, prLoad.value))
 
 /** What the PR is about, after its number: "#12 · feat · app". */
 const kind = computed(() => [props.item.title.type, props.item.title.scope].filter(Boolean).join(' · '))
@@ -75,7 +76,7 @@ const statusClass = computed(() => {
   const progress = props.item.progress
   if (!progress) return 'text-dimmed'
 
-  return PROGRESS_LABEL_CLASSES[progress.tone] ?? 'text-muted'
+  return progressLabelClass(progress.tone)
 })
 const authorName = computed(() => (byViewer.value ? 'You' : (props.item.pr.author?.login ?? 'ghost')))
 const authorClass = computed(() => (byViewer.value ? 'font-medium text-highlighted' : 'text-default'))

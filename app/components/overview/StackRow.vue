@@ -3,7 +3,7 @@ import { shortAgo } from '@core/domain/preview'
 import { turnHeadline } from '@core/domain/stackTurn'
 import { isLongWait, stackWaitingSince } from '@core/views/overview'
 import { authorNames, type StackView } from '@core/views/stacks'
-import { PROGRESS_LABEL_CLASSES, STACK_ICON_CLASSES } from '~/progressStyles'
+import { progressLabelClass, stackIconClass } from '~/progressStyles'
 import { ROW_COLUMNS, WIDE_ONLY } from '~/rowColumns'
 
 // A stack on the Overview, on the PR rows' columns: what it is, its most relevant turn
@@ -29,10 +29,8 @@ const about = computed(() => {
 
   return parts.join(' · ')
 })
-const statusClass = computed(
-  () => (props.stack.tone ? PROGRESS_LABEL_CLASSES[props.stack.tone] : undefined) ?? 'text-muted',
-)
-const iconClass = computed(() => (props.stack.tone ? STACK_ICON_CLASSES[props.stack.tone] : 'text-muted'))
+const statusClass = computed(() => progressLabelClass(props.stack.tone))
+const iconClass = computed(() => stackIconClass(props.stack.tone))
 const authors = computed(() => authorNames(props.stack, viewer.value))
 const since = computed(() => (props.time === 'waiting' ? stackWaitingSince(props.stack) : props.stack.updatedAt))
 const ago = computed(() => (since.value ? shortAgo(since.value, now.value) : ''))

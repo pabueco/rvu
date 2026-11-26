@@ -2,6 +2,7 @@
 import type { BadgeProps } from '@nuxt/ui'
 import type { ProgressTone } from '@core/domain/prProgress'
 import type { Turn } from '@core/domain/stackTurn'
+import { isStatusLoading } from '@core/views/sidebar'
 import { authorNames, type StackView } from '@core/views/stacks'
 
 // Which stack this is and how far along, then where it stands as one chip per turn,
@@ -23,9 +24,7 @@ const authors = computed(() => authorNames(props.stack, viewer.value))
 const count = computed(() => `${props.stack.members.length} PRs`)
 
 /** More chips may come while PRs whose status isn't known yet load. */
-const loading = computed(() =>
-  props.stack.members.some(m => !m.loaded && !m.progress && prLoad.value[m.pr.key] === 'loading'),
-)
+const loading = computed(() => props.stack.members.some(member => isStatusLoading(member, prLoad.value)))
 </script>
 
 <template>

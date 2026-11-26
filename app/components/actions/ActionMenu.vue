@@ -2,6 +2,7 @@
 import { actionsForRepo } from '@core/actions/action'
 import { isRunning } from '@core/actions/run'
 import type { PullRequest } from '@core/domain/types'
+import { ACTION_MODES } from '~/actionModes'
 
 const props = defineProps<{ pr: PullRequest }>()
 
@@ -22,8 +23,6 @@ const forRepo = computed(() => actionsForRepo(actions.value, props.pr.repo))
 const runningHere = computed(
   () => new Set(runs.value.filter(run => run.prKey === props.pr.key && isRunning(run)).map(run => run.actionId)),
 )
-
-const ICONS = { background: 'i-lucide-play', interactive: 'i-lucide-square-terminal' } as const
 
 const items = computed(() => {
   if (!actions.value.length) {
@@ -60,7 +59,7 @@ const items = computed(() => {
   return [
     forRepo.value.map(action => ({
       label: action.name,
-      icon: ICONS[action.mode],
+      icon: ACTION_MODES[action.mode].icon,
       running: runningHere.value.has(action.id),
       onSelect: () => {
         focusesTerminal = action.mode === 'interactive'

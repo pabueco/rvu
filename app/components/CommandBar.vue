@@ -9,6 +9,7 @@ import {
   type CommandBarPerson,
   type CommandBarPr,
 } from '@core/views/commandBar'
+import { ACTION_MODES } from '~/actionModes'
 import { openExternal } from '~/platform/tauri'
 import { PR_STATE_BADGES } from '~/badges'
 import { APP_COMMANDS, findShortcut, PR_COMMANDS, type ShortcutId } from '~/shortcuts'
@@ -121,7 +122,7 @@ const runItems = computed(() => {
   }
   return forRepo.map(action => ({
     label: `Run: ${action.name}`,
-    icon: action.mode === 'interactive' ? 'i-lucide-square-terminal' : 'i-lucide-play',
+    icon: ACTION_MODES[action.mode].icon,
     onSelect: () => run(() => void start(action, pr)),
   }))
 })

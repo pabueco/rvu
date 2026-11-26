@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Action } from '@core/actions/action'
+import { ACTION_MODES } from '~/actionModes'
 
 // Changes save at once, through the action editor or the remove button.
 const { actions, setActions } = useActionRuns()
@@ -7,7 +8,6 @@ const { actionEdit } = useAppDialogs()
 
 const sorted = computed(() => [...actions.value].sort((a, b) => a.name.localeCompare(b.name)))
 
-const modeLabel = (action: Action) => (action.mode === 'interactive' ? 'Interactive' : 'Background')
 const scopeLabel = (action: Action) => (action.repos?.length ? action.repos.join(', ') : 'All repos')
 
 async function remove(id: string) {
@@ -35,15 +35,15 @@ async function remove(id: string) {
   <SettingsSection v-if="sorted.length">
     <div v-for="action in sorted" :key="action.id" class="flex items-center gap-2 px-3 py-1.5 text-sm">
       <UIcon
-        :name="action.mode === 'interactive' ? 'i-lucide-square-terminal' : 'i-lucide-play'"
+        :name="ACTION_MODES[action.mode].icon"
         class="size-4 shrink-0 text-muted"
-        :aria-label="modeLabel(action)"
+        :aria-label="ACTION_MODES[action.mode].label"
       />
       <span class="min-w-0 flex-1 truncate">
         <span class="font-medium text-highlighted">{{ action.name }}</span>
         <span class="text-muted"> · {{ scopeLabel(action) }}</span>
       </span>
-      <UBadge variant="subtle" color="neutral" :label="modeLabel(action)" />
+      <UBadge variant="subtle" color="neutral" :label="ACTION_MODES[action.mode].label" />
       <UButton
         icon="i-lucide-pencil"
         variant="ghost"

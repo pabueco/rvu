@@ -31,6 +31,7 @@ export default defineNuxtConfig({
         'lucide:inbox',
         'lucide:triangle-alert',
         'lucide:file-pen-line',
+        'lucide:play',
         'lucide:square-terminal',
         'lucide:download',
       ],
