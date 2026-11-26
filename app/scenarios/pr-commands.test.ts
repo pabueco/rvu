@@ -386,6 +386,16 @@ describe('choosing the reviewers of one PR', () => {
       { method: 'removeReviewRequests', args: ['o/r', 1, ['dave']] },
     ])
     expect(app.prInfo(1).reviewRequests).toEqual(['Bob', 'carol'])
+    expect(world.toasts).toEqual([{ title: 'Asked @carol for review', description: 'Stopped asking @dave.' }])
+  })
+
+  it('says who was asked', async () => {
+    const { world } = await worldWithPr()
+    const app = await boot(world)
+
+    await app.setReviewers(1, ['bob', 'carol'])
+
+    expect(world.toasts).toEqual([{ title: 'Asked @bob and @carol for review' }])
   })
 
   it('leaves a requested team as it is', async () => {
@@ -396,6 +406,7 @@ describe('choosing the reviewers of one PR', () => {
 
     expect(world.github.writes).toEqual([{ method: 'removeReviewRequests', args: ['o/r', 1, ['bob']] }])
     expect(app.prInfo(1).reviewRequests).toEqual(['o/core'])
+    expect(world.toasts).toEqual([{ title: 'Stopped asking @bob for review' }])
   })
 
   it('choosing the same people sends nothing', async () => {
@@ -405,6 +416,7 @@ describe('choosing the reviewers of one PR', () => {
     await app.setReviewers(1, ['bob'])
 
     expect(world.github.writes).toEqual([])
+    expect(world.toasts).toEqual([])
   })
 
   it('a failed request shows a toast and does not go on to take requests back', async () => {

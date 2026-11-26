@@ -40,7 +40,15 @@ const items = computed(() => {
   // Someone asked who isn't mentionable, such as a former member, still shows, so they can be taken off.
   const known = new Set(users.map(u => u.login.toLowerCase()))
   const missing = props.chosen.filter(login => !known.has(login.toLowerCase())).map(login => ({ login, name: null }))
-  return [...missing, ...users].map(u => ({ label: u.login, value: u.login, description: u.name ?? undefined }))
+  // Who's asked comes first. It goes by who was asked, not who's ticked, so rows don't jump while picking.
+  const asked = new Set(props.chosen.map(login => login.toLowerCase()))
+  const isAsked = (u: { login: string }) => asked.has(u.login.toLowerCase())
+  const all = [...missing, ...users]
+  return [...all.filter(isAsked), ...all.filter(u => !isAsked(u))].map(u => ({
+    label: u.login,
+    value: u.login,
+    description: u.name ?? undefined,
+  }))
 })
 
 function setOpen(value: boolean) {

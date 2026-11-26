@@ -10,6 +10,16 @@ import { errorText } from '~/errorText'
 import { openExternal } from '~/platform/tauri'
 import { services } from './useWorkspace'
 
+const handles = (logins: string[]) =>
+  new Intl.ListFormat('en', { type: 'conjunction' }).format(logins.map(login => `@${login}`))
+
+/** Says who was asked, and who was no longer asked. */
+function reviewersChangedToast(added: string[], removed: string[]) {
+  const stopped = removed.length ? `Stopped asking ${handles(removed)}` : undefined
+  if (!added.length) return { title: `${stopped} for review` }
+  return { title: `Asked ${handles(added)} for review`, description: stopped && `${stopped}.` }
+}
+
 /** Opening and copying things about the current PR, for its header, menus and shortcuts. */
 export function usePrCommands() {
   const {
@@ -184,6 +194,7 @@ export function usePrCommands() {
     try {
       if (added.length) await host.requestReviewers(pr.repo, pr.number, added)
       if (removed.length) await host.removeReviewRequests(pr.repo, pr.number, removed)
+      toast.add(reviewersChangedToast(added, removed))
     } catch (e) {
       toast.add({ title: errorText(e), color: 'error' })
     }
