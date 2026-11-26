@@ -9,10 +9,10 @@ import {
 } from '@core/domain/notifications'
 import {
   notificationsPermitted,
-  notify as sendNotification,
   onNotificationClick,
   setBadgeCount,
   showMainWindow,
+  showNotification,
 } from '~/platform/tauri'
 import { NOTIFY_DEBOUNCE_MS } from '~/time'
 import { openRun } from './useActionRuns'
@@ -36,7 +36,7 @@ export function notify(content: NotificationContent) {
   const id = nextId++
   targets.set(id, content.target)
   lastTarget = content.target
-  sendNotification({ id, title: content.title, body: content.body })
+  showNotification({ id, title: content.title, body: content.body })
 }
 
 async function setNotificationSettings(changes: Partial<NotificationSettings>) {

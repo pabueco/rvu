@@ -56,9 +56,9 @@ export const widthOf = <P extends Keyed>(mark: Mark<P>) =>
 
 const centerX = (placed: Placed<Keyed>) => placed.left + placed.width / 2
 
-export const top = (row: number) => (row - 1) * (ROW + ROW_GAP)
+export const stripRowTop = (row: number) => (row - 1) * (ROW + ROW_GAP)
 
-export const y = (row: number) => top(row) + ROW / 2
+export const stripRowY = (row: number) => stripRowTop(row) + ROW / 2
 
 export const stripHeight = (mainRow: number) => mainRow * ROW + (mainRow - 1) * ROW_GAP
 
@@ -114,16 +114,18 @@ export function stripPaths({ mainMarks, sides, mainRow }: PlacedStrip<Keyed>): s
   const segments: string[] = []
   let fromX = STRIP_TRUNK_X + STRIP_TRUNK / 2 + CLEAR
   for (const mark of mainMarks) {
-    segments.push(`M${fromX} ${y(mainRow)} H${mark.left - CLEAR}`)
+    segments.push(`M${fromX} ${stripRowY(mainRow)} H${mark.left - CLEAR}`)
     fromX = mark.left + mark.width + CLEAR
   }
   for (const [parent, ...marks] of sides) {
     const first = marks[0]!
     const x = centerX(parent!)
     // Up out of the parent, then along to the first mark of the branch.
-    segments.push(`M${x} ${y(mainRow) - SLOT / 2 - CLEAR} C${x} ${y(1)} ${x} ${y(1)} ${first.left - CLEAR} ${y(1)}`)
+    segments.push(
+      `M${x} ${stripRowY(mainRow) - SLOT / 2 - CLEAR} C${x} ${stripRowY(1)} ${x} ${stripRowY(1)} ${first.left - CLEAR} ${stripRowY(1)}`,
+    )
     marks.slice(1).forEach((mark, i) => {
-      segments.push(`M${marks[i]!.left + marks[i]!.width + CLEAR} ${y(1)} H${mark.left - CLEAR}`)
+      segments.push(`M${marks[i]!.left + marks[i]!.width + CLEAR} ${stripRowY(1)} H${mark.left - CLEAR}`)
     })
   }
   return segments

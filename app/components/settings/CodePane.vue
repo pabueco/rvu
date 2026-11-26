@@ -9,7 +9,7 @@ import {
   type CommentPlacement,
   type DiffLayout,
 } from '~/codeDisplay'
-import { SAMPLE_PATCH } from '~/samplePatch'
+import { SAMPLE_PATCH } from './samplePatch'
 import { whenPicked } from '~/whenPicked'
 
 const { codeDisplay, setCodeDisplay } = useCodeDisplay()

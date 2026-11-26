@@ -2,7 +2,7 @@
 import type { Turn } from '@core/domain/stackTurn'
 import type { StackPr } from '@core/views/stacks'
 import { ROW_COLUMNS } from '~/rowColumns'
-import { laneX, railGeometry } from '~/stackGeometry'
+import { laneX, railGeometry } from './stackGeometry'
 
 // A stack's PRs, top first, each a PR row whose glyph sits on a rail that shows what
 // it's stacked on. Side branches get lanes of their own, and their line curves into

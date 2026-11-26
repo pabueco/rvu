@@ -81,7 +81,7 @@ export async function notificationsPermitted(): Promise<boolean> {
   return (await requestPermission()) === 'granted'
 }
 
-export function notify(options: { id: number; title: string; body: string }): void {
+export function showNotification(options: { id: number; title: string; body: string }): void {
   sendNotification(options)
 }
 

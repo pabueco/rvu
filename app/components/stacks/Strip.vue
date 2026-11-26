@@ -9,10 +9,10 @@ import {
   STRIP_TRUNK_X,
   stripHeight,
   stripPaths,
-  top,
-  y,
+  stripRowTop,
+  stripRowY,
   type Placed,
-} from '~/stackGeometry'
+} from './stackGeometry'
 
 // A stack left to right, trunk first, one glyph per PR. Each mark is only as wide as
 // it needs, a run's pill growing with its count, and the lines run between their edges.
@@ -31,7 +31,7 @@ const CURRENT_RING = 'ring-[1.5px] ring-offset-1 ring-offset-(--ui-bg) ring-(--u
 
 const markStyle = (item: Placed<StackPr>) => ({
   left: `${item.left}px`,
-  top: `${top(item.row)}px`,
+  top: `${stripRowTop(item.row)}px`,
   width: `${item.width}px`,
   height: `${STRIP_MARK_HEIGHT}px`,
 })
@@ -48,7 +48,7 @@ const markStyle = (item: Placed<StackPr>) => ({
       <path v-for="(d, i) in paths" :key="i" :d="d" fill="none" stroke="currentColor" stroke-width="1.5" />
       <rect
         :x="STRIP_TRUNK_X - STRIP_TRUNK / 2"
-        :y="y(layout.mainRow) - STRIP_TRUNK / 2"
+        :y="stripRowY(layout.mainRow) - STRIP_TRUNK / 2"
         :width="STRIP_TRUNK"
         :height="STRIP_TRUNK"
         rx="2"

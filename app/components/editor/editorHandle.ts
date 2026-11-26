@@ -1,3 +1,5 @@
+// Lives in a .ts file because typed lint can't read types exported from a .vue file.
+
 /** What `MarkdownEditor` does for its parent, through a template ref. */
 export interface EditorHandle {
   focus(): void

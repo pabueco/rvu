@@ -23,7 +23,7 @@ export const tauri = {
   emitToWindow: async () => {},
   hideCurrentWindow: async () => {},
   notificationsPermitted: async () => true,
-  notify: options => {
+  showNotification: options => {
     currentWorld().notifications.push(options)
   },
   onNotificationClick: async handler => {

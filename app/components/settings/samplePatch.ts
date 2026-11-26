@@ -1,5 +1,5 @@
 /**
- * A small real diff, drawn by the same renderer with these settings. Its lines are short,
+ * A small real diff, drawn by the same renderer with the Code pane's settings. Its lines are short,
  * since the preview may only get half the pane.
  */
 export const SAMPLE_PATCH = `diff --git a/src/retry.ts b/src/retry.ts
