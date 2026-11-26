@@ -56,13 +56,37 @@ const VERDICT_GLYPHS: Record<Verdict, { icon: string; color: string }> = {
 }
 /** Faces per verdict before the rest become a count. */
 const FACES = 3
-const reviewerGroups = computed(() => verdictGroups(props.item.progress?.people ?? []))
+const reviewerGroups = computed(() =>
+  verdictGroups(props.item.progress?.people ?? []).map(group => ({
+    verdict: group.verdict,
+    glyph: VERDICT_GLYPHS[group.verdict],
+    faces: group.people.slice(0, FACES),
+    hiddenCount: Math.max(0, group.people.length - FACES),
+  })),
+)
+
+const titleClass = computed(() => [
+  props.item.pr.isDraft ? 'text-muted' : 'text-highlighted',
+  { 'first-letter:uppercase': props.item.title.type },
+])
+const statusLabel = computed(() => props.item.progress?.label ?? '—')
+const statusClass = computed(() => {
+  const progress = props.item.progress
+  if (!progress) return 'text-dimmed'
+
+  return PROGRESS_LABEL_CLASSES[progress.tone] ?? 'text-muted'
+})
+const authorName = computed(() => (byViewer.value ? 'You' : (props.item.pr.author?.login ?? 'ghost')))
+const authorClass = computed(() => (byViewer.value ? 'font-medium text-highlighted' : 'text-default'))
 
 const since = computed(() => (props.time === 'waiting' ? prWaitingSince(props.item) : props.item.pr.updatedAt))
 /** A draft waits on nobody but its author. */
 const longWait = computed(
   () => props.time === 'waiting' && props.item.turn !== 'draft' && isLongWait(since.value, now.value),
 )
+
+const ago = computed(() => shortAgo(since.value, now.value))
+const timeClass = computed(() => (longWait.value ? 'text-caution' : 'text-muted'))
 
 const click = (event: MouseEvent) => (props.selecting ? emit('toggle', event.shiftKey) : emit('open'))
 const background = computed(() => {
@@ -107,7 +131,7 @@ watch(
         <button
           type="button"
           class="block w-full truncate text-left font-medium"
-          :class="[item.pr.isDraft ? 'text-muted' : 'text-highlighted', { 'first-letter:uppercase': item.title.type }]"
+          :class="titleClass"
           :aria-current="current ? 'page' : undefined"
           @click.stop="click"
         >
@@ -128,12 +152,7 @@ watch(
 
     <span class="min-w-0">
       <USkeleton v-if="unknown" class="h-3 w-32" />
-      <span
-        v-else
-        class="block truncate"
-        :class="item.progress ? (PROGRESS_LABEL_CLASSES[item.progress.tone] ?? 'text-muted') : 'text-dimmed'"
-        >{{ item.progress?.label ?? '—' }}</span
-      >
+      <span v-else class="block truncate" :class="statusClass">{{ statusLabel }}</span>
     </span>
 
     <span class="min-w-0 items-center overflow-hidden" :class="WIDE_ONLY">
@@ -141,20 +160,14 @@ watch(
       <AppTooltip v-else-if="item.progress?.people.length" :text="describeReviewers(item.progress.people)">
         <span class="flex items-center gap-2.5">
           <span v-for="group in reviewerGroups" :key="group.verdict" class="flex shrink-0 items-center gap-1">
-            <UIcon
-              :name="VERDICT_GLYPHS[group.verdict].icon"
-              class="size-3.5 shrink-0"
-              :class="VERDICT_GLYPHS[group.verdict].color"
-            />
+            <UIcon :name="group.glyph.icon" class="size-3.5 shrink-0" :class="group.glyph.color" />
             <span class="flex -space-x-1">
-              <template v-for="r in group.people.slice(0, FACES)" :key="r.name">
+              <template v-for="r in group.faces" :key="r.name">
                 <UIcon v-if="r.kind === 'team'" name="i-lucide-users" class="size-[18px] text-muted" />
                 <DetailMessageAvatar v-else :actor="reviewerActor(r)" size="small" />
               </template>
             </span>
-            <span v-if="group.people.length > FACES" class="text-sm text-muted tabular-nums"
-              >+{{ group.people.length - FACES }}</span
-            >
+            <span v-if="group.hiddenCount" class="text-sm text-muted tabular-nums">+{{ group.hiddenCount }}</span>
           </span>
         </span>
       </AppTooltip>
@@ -167,9 +180,7 @@ watch(
 
     <span class="flex min-w-0 items-center gap-1.5">
       <DetailMessageAvatar :actor="item.pr.author" size="small" />
-      <span class="truncate" :class="byViewer ? 'font-medium text-highlighted' : 'text-default'">
-        {{ byViewer ? 'You' : (item.pr.author?.login ?? 'ghost') }}
-      </span>
+      <span class="truncate" :class="authorClass">{{ authorName }}</span>
     </span>
 
     <span class="justify-end text-sm" :class="WIDE_ONLY">
@@ -181,8 +192,6 @@ watch(
       <SidebarCountBadge v-if="item.needsYou" :count="item.needsYou" />
     </span>
 
-    <span class="text-right text-sm tabular-nums" :class="longWait ? 'text-caution' : 'text-muted'">{{
-      shortAgo(since, now)
-    }}</span>
+    <span class="text-right text-sm tabular-nums" :class="timeClass">{{ ago }}</span>
   </div>
 </template>

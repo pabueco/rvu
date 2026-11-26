@@ -13,6 +13,10 @@ const lead = computed(() => props.prs[0]!)
 const status = computed(() => lead.value.progress?.label ?? (lead.value.loaded ? 'No status' : 'Loading…'))
 const topFirst = computed(() => [...props.prs].reverse())
 
+const titleClass = (m: StackPr) => [
+  m.pr.isDraft ? 'text-muted' : 'text-highlighted',
+  { 'first-letter:uppercase': m.title.type },
+]
 const authorOf = (m: StackPr) => {
   const login = m.pr.author?.login
   return viewer.value && sameLogin(login, viewer.value.login) ? 'You' : (login ?? 'ghost')
@@ -36,14 +40,7 @@ const authorOf = (m: StackPr) => {
               class="flex w-full items-baseline gap-3 rounded-sm px-2 py-1 text-start transition-colors hover:bg-elevated"
               @click="emit('open', member.pr.key)"
             >
-              <span
-                class="min-w-0 flex-1 truncate"
-                :class="[
-                  member.pr.isDraft ? 'text-muted' : 'text-highlighted',
-                  { 'first-letter:uppercase': member.title.type },
-                ]"
-                >{{ member.title.description }}</span
-              >
+              <span class="min-w-0 flex-1 truncate" :class="titleClass(member)">{{ member.title.description }}</span>
               <span class="shrink-0 text-xs text-muted">{{ authorOf(member) }}</span>
             </button>
           </li>

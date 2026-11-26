@@ -13,6 +13,10 @@ const ago = (iso: string | null) => (iso ? shortAgo(iso, now.value) : null)
 const created = computed(() => ago(props.branch.createdAt))
 const updated = computed(() => ago(props.branch.updatedAt))
 
+const dates = computed(() =>
+  updated.value ? `created ${created.value} · updated ${updated.value}` : `created ${created.value}`,
+)
+
 const tooltip = computed(() => {
   const { name, createdAt, updatedAt } = props.branch
   return [
@@ -45,7 +49,7 @@ const tooltip = computed(() => {
     <span v-else class="flex-1 min-w-0 space-y-0.5">
       <span class="block truncate font-mono text-sm">{{ branch.name }}</span>
       <span v-if="created || branch.stats" class="flex items-center gap-2 whitespace-nowrap text-xs text-muted">
-        <span v-if="created" class="min-w-0 truncate tabular-nums">created {{ created }} · updated {{ updated }}</span>
+        <span v-if="created" class="min-w-0 truncate tabular-nums">{{ dates }}</span>
         <PrStats :stats="branch.stats" class="ms-auto shrink-0" />
       </span>
     </span>

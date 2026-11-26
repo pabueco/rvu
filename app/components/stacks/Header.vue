@@ -47,9 +47,9 @@ const loading = computed(() =>
           </template>
           <span class="font-semibold">{{ bucket.label }}</span>
           <span v-if="bucket.waitingFor" class="opacity-80">{{ bucket.waitingFor }}</span>
-          <span class="ms-0.5 tabular-nums opacity-70" :aria-label="`${bucket.prKeys.length} PRs`">{{
-            bucket.prKeys.length
-          }}</span>
+          <span class="ms-0.5 tabular-nums opacity-70" :aria-label="`${bucket.prKeys.length} PRs`">
+            {{ bucket.prKeys.length }}
+          </span>
         </UBadge>
       </li>
       <li v-if="loading">

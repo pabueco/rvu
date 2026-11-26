@@ -36,9 +36,9 @@ const items = computed<Segment<RoleFilter>[]>(() =>
   >
     <!-- Hidden in a narrow header, which is a container query on whoever holds this. -->
     <template #trailing="{ item }">
-      <span v-if="counts[item.value]" class="font-normal text-dimmed @max-[300px]:hidden ml-0.5">{{
-        counts[item.value]
-      }}</span>
+      <span v-if="counts[item.value]" class="font-normal text-dimmed @max-[300px]:hidden ml-0.5">
+        {{ counts[item.value] }}
+      </span>
     </template>
   </SegmentedControl>
 </template>

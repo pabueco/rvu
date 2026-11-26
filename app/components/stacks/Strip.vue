@@ -19,6 +19,7 @@ const TRUNK = 8
 /** A run's pill: its border, padding and glyph, then a tabular digit at `text-xs`. */
 const RUN_BASE = 22
 const DIGIT = 7
+const CURRENT_RING = 'ring-[1.5px] ring-offset-1 ring-offset-(--ui-bg) ring-(--ui-text-highlighted)'
 
 interface Placed {
   mark: StripMark
@@ -106,6 +107,13 @@ const paths = computed(() => {
 })
 
 const loading = (pr: StackPr) => !pr.loaded && !pr.progress && prLoad.value[pr.pr.key] === 'loading'
+
+const markStyle = (item: Placed) => ({
+  left: `${item.left}px`,
+  top: `${top(item.row)}px`,
+  width: `${item.width}px`,
+  height: `${ROW}px`,
+})
 </script>
 
 <template>
@@ -132,29 +140,25 @@ const loading = (pr: StackPr) => !pr.loaded && !pr.progress && prLoad.value[pr.p
       :prs="prsOf(item.mark)"
       @open="emit('open', $event)"
     >
-      <span
-        class="absolute flex items-center justify-center"
-        :style="{ left: `${item.left}px`, top: `${top(item.row)}px`, width: `${item.width}px`, height: `${ROW}px` }"
-      >
+      <span class="absolute flex items-center justify-center" :style="markStyle(item)">
         <span
           v-if="item.mark.kind === 'run'"
           class="flex h-4 w-full items-center justify-center gap-0.5 rounded-full border border-accented text-xs text-muted tabular-nums"
         >
           <!-- Scaled, so the box is narrowed to match and the pill stays tight. -->
-          <span class="flex w-2.5 justify-center"
-            ><SidebarPrGlyph :tone="item.mark.prs[0]!.progress?.tone ?? null" class="scale-75"
-          /></span>
+          <span class="flex w-2.5 justify-center">
+            <SidebarPrGlyph :tone="item.mark.prs[0]!.progress?.tone ?? null" class="scale-75" />
+          </span>
           {{ item.mark.prs.length }}
         </span>
+
         <USkeleton v-else-if="loading(item.mark.pr)" class="size-3 rounded-full" />
+
         <button
           v-else
           type="button"
           class="flex rounded-full"
-          :class="{
-            'ring-[1.5px] ring-offset-1 ring-offset-(--ui-bg) ring-(--ui-text-highlighted)':
-              item.mark.pr.pr.key === currentPrKey,
-          }"
+          :class="{ [CURRENT_RING]: item.mark.pr.pr.key === currentPrKey }"
           :aria-label="item.mark.pr.title.description"
           @click.stop="emit('open', item.mark.pr.pr.key)"
         >

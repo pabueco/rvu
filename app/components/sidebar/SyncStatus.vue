@@ -29,6 +29,11 @@ const repoRows = computed(() => {
   })
 })
 
+// The popover's "synced 3m ago" lines are relative to the clock, which only ticks every 15 seconds.
+const refreshClockWhenOpened = (open: boolean) => {
+  if (open) now.value = Date.now()
+}
+
 const limitRows = computed(() => rateLimitRows(rateBudgets.value, now.value))
 </script>
 
@@ -39,7 +44,7 @@ const limitRows = computed(() => rateLimitRows(rateBudgets.value, now.value))
     :open-delay="300"
     :close-delay="150"
     :content="{ side: 'top', align: 'start' }"
-    @update:open="(open: boolean) => open && (now = Date.now())"
+    @update:open="refreshClockWhenOpened"
   >
     <UButton
       :label="text"
@@ -91,9 +96,9 @@ const limitRows = computed(() => rateLimitRows(rateBudgets.value, now.value))
           <div v-for="row in limitRows" :key="row.label" class="space-y-1">
             <p class="flex items-baseline gap-2">
               <span class="flex-1 text-default">{{ row.label }}</span>
-              <span class="text-dimmed tabular-nums"
-                >{{ row.used }} / {{ row.limit }} · resets in {{ row.resetsIn }}</span
-              >
+              <span class="text-dimmed tabular-nums">
+                {{ row.used }} / {{ row.limit }} · resets in {{ row.resetsIn }}
+              </span>
             </p>
             <UProgress :model-value="row.used" :max="row.limit" size="xs" :color="row.low ? 'warning' : 'primary'" />
           </div>

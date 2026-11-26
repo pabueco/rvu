@@ -23,11 +23,16 @@ const { viewer } = useWorkspace()
 const now = useNow()
 
 const lead = computed(() => props.stack.buckets[0] ?? null)
-const about = computed(() =>
-  [...(props.showRepo ? [props.stack.repo] : []), `${props.stack.members.length} PRs`, ...props.stack.scopes].join(
-    ' · ',
-  ),
+const about = computed(() => {
+  const parts = [`${props.stack.members.length} PRs`, ...props.stack.scopes]
+  if (props.showRepo) parts.unshift(props.stack.repo)
+
+  return parts.join(' · ')
+})
+const statusClass = computed(
+  () => (props.stack.tone ? PROGRESS_LABEL_CLASSES[props.stack.tone] : undefined) ?? 'text-muted',
 )
+const iconClass = computed(() => (props.stack.tone ? STACK_ICON_CLASSES[props.stack.tone] : 'text-muted'))
 const authors = computed(() => authorNames(props.stack, viewer.value))
 const since = computed(() => (props.time === 'waiting' ? stackWaitingSince(props.stack) : props.stack.updatedAt))
 const ago = computed(() => (since.value ? shortAgo(since.value, now.value) : ''))
@@ -39,6 +44,7 @@ const longWait = computed(
     Boolean(since.value) &&
     isLongWait(since.value, now.value),
 )
+const timeClass = computed(() => (longWait.value ? 'text-caution' : 'text-muted'))
 
 const background = computed(() => {
   if (props.current) return 'list-item-selected'
@@ -70,11 +76,8 @@ watch(
     >
       <UIcon name="i-lucide-chevron-right" class="size-3.5 transition-transform" :class="{ 'rotate-90': open }" />
     </button>
-    <UIcon
-      name="i-lucide-layers"
-      class="size-3.5"
-      :class="stack.tone ? STACK_ICON_CLASSES[stack.tone] : 'text-muted'"
-    />
+
+    <UIcon name="i-lucide-layers" class="size-3.5" :class="iconClass" />
 
     <span class="min-w-0">
       <AppTooltip :text="stack.title">
@@ -84,12 +87,7 @@ watch(
     </span>
 
     <span class="min-w-0">
-      <span
-        v-if="lead"
-        class="block truncate"
-        :class="stack.tone ? (PROGRESS_LABEL_CLASSES[stack.tone] ?? 'text-muted') : 'text-muted'"
-        >{{ turnHeadline(lead) }}</span
-      >
+      <span v-if="lead" class="block truncate" :class="statusClass">{{ turnHeadline(lead) }}</span>
       <USkeleton v-else class="h-3 w-32" />
     </span>
 
@@ -122,6 +120,6 @@ watch(
       <SidebarCountBadge v-if="stack.needsYou" :count="stack.needsYou" />
     </span>
 
-    <span class="text-right text-sm tabular-nums" :class="longWait ? 'text-caution' : 'text-muted'">{{ ago }}</span>
+    <span class="text-right text-sm tabular-nums" :class="timeClass">{{ ago }}</span>
   </div>
 </template>

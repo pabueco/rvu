@@ -7,6 +7,8 @@ import { ROW_COLUMNS, WIDE_ONLY } from '~/rowColumns'
 // The Overview: every open stack and PR the viewer has a part in, of one repo or all
 // of them, grouped by whose move it is. Stacks start collapsed, and open to the same
 // list as the Stack tab. While selecting, a click picks PRs to change together.
+const STACK_FRAME = 'overflow-hidden rounded-lg pb-2 outline outline-(--ui-border) -outline-offset-1'
+
 const { repos, overviewRepo, setOverviewRepo, overviewFilter, setOverviewFilter, overviewSort, setOverviewSort } =
   useWorkspace()
 const {
@@ -34,6 +36,7 @@ const pickRepo = (value: string) => void setOverviewRepo(value === ALL_REPOS ? n
 const roleCounts = computed(() => overviewRoleCounts(overviewItems.value))
 /** Sorted by waiting, the rows say how long each has waited, so the order can be read off them. */
 const time = computed(() => (overviewSort.value === 'waiting' ? 'waiting' : 'updated'))
+const timeLabel = computed(() => (time.value === 'waiting' ? 'Waiting' : 'Updated'))
 
 const emptyMessage = computed(() => {
   const where = overviewRepo.value ? ' in this repo' : ''
@@ -51,6 +54,8 @@ const stacks = computed(() =>
   groups.value.flatMap(g => g.items.flatMap(item => (item.kind === 'stack' ? [item.stack] : []))),
 )
 const allOpen = computed(() => stacks.value.length > 0 && stacks.value.every(isStackOpen))
+const toggleAllLabel = computed(() => (allOpen.value ? 'Collapse all' : 'Expand all'))
+const toggleAllIcon = computed(() => (allOpen.value ? 'i-lucide-chevrons-down-up' : 'i-lucide-chevrons-up-down'))
 const toggleAll = () => setStacksOpen(stacks.value, !allOpen.value)
 
 /** The PR rows on the page, which selecting all picks: none in a collapsed group or stack. */
@@ -89,12 +94,12 @@ const toggleStackRow = (stack: StackView) => {
           v-if="repos.length > 1"
           :model-value="overviewRepo ?? ALL_REPOS"
           :items="repoItems"
-          size="md"
           variant="ghost"
           :ui="{ base: 'text-muted', content: 'min-w-fit' }"
           aria-label="Repo"
           @update:model-value="pickRepo($event as string)"
         />
+
         <div class="flex-1 grid place-items-center">
           <RoleFilter
             class="ml-2"
@@ -104,28 +109,29 @@ const toggleStackRow = (stack: StackView) => {
             @update:model-value="setOverviewFilter"
           />
         </div>
+
         <USelect
           :model-value="overviewSort"
           :items="OVERVIEW_SORTS"
-          size="md"
           variant="ghost"
           icon="i-lucide-arrow-down-wide-narrow"
           :ui="{ base: 'text-muted', content: 'min-w-fit' }"
           aria-label="Sort"
           @update:model-value="setOverviewSort($event as OverviewSort)"
         />
+
         <template v-if="groups.length">
           <USeparator orientation="vertical" decorative class="h-5" :ui="{ border: 'border-accented' }" />
-          <AppTooltip v-if="stacks.length" :text="allOpen ? 'Collapse all' : 'Expand all'">
+          <AppTooltip v-if="stacks.length" :text="toggleAllLabel">
             <UButton
-              size="md"
               variant="ghost"
               color="neutral"
-              :icon="allOpen ? 'i-lucide-chevrons-down-up' : 'i-lucide-chevrons-up-down'"
-              :aria-label="allOpen ? 'Collapse all' : 'Expand all'"
+              :icon="toggleAllIcon"
+              :aria-label="toggleAllLabel"
               @click="toggleAll"
             />
           </AppTooltip>
+
           <StacksSelectButton />
         </template>
       </header>
@@ -147,7 +153,7 @@ const toggleStackRow = (stack: StackView) => {
         <span>Author</span>
         <span class="justify-end" :class="WIDE_ONLY">Size</span>
         <span />
-        <span class="text-right">{{ time === 'waiting' ? 'Waiting' : 'Updated' }}</span>
+        <span class="text-right">{{ timeLabel }}</span>
       </div>
 
       <div v-for="group in groups" :key="group.turn" class="pt-3">
@@ -164,14 +170,7 @@ const toggleStackRow = (stack: StackView) => {
             <!-- An open stack and its PRs share a frame, so it's clear where the stack ends.
                  An outline takes no room and draws over the rows, so their columns and hover
                  stay as they are. -->
-            <div
-              v-if="item.kind === 'stack'"
-              :class="{
-                'overflow-hidden rounded-lg pb-2 outline outline-(--ui-border) -outline-offset-1': isStackOpen(
-                  item.stack,
-                ),
-              }"
-            >
+            <div v-if="item.kind === 'stack'" :class="{ [STACK_FRAME]: isStackOpen(item.stack) }">
               <OverviewStackRow
                 :stack="item.stack"
                 :open="isStackOpen(item.stack)"

@@ -33,12 +33,14 @@ const threads = computed(() => {
         {{ threads.open }}<span class="sr-only"> unresolved</span>
       </span>
     </AppTooltip>
+
     <AppTooltip v-if="item.conflicts" text="Has conflicts with the base branch">
       <span class="inline-flex text-error">
         <UIcon name="i-lucide-git-merge-conflict" class="size-3" aria-hidden="true" />
         <span class="sr-only">Conflicts</span>
       </span>
     </AppTooltip>
+
     <template v-if="failing">
       <DetailChecksPopover v-if="checksPopover" :checks="failing" :pr-url="item.pr.url">
         <span class="inline-flex items-center gap-0.5 text-error">

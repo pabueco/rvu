@@ -5,7 +5,6 @@ const { selecting, setSelecting } = usePrSelection()
 <template>
   <AppTooltip shortcut="toggleSelecting">
     <UButton
-      size="md"
       variant="ghost"
       color="neutral"
       active-variant="soft"

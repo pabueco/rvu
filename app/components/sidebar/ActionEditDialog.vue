@@ -128,10 +128,10 @@ async function save() {
                       class="min-w-0 truncate text-right text-muted"
                       :title="samplePr ? variable.value(samplePr) : undefined"
                     >
-                      {{ variable.description
-                      }}<template v-if="samplePr">
-                        · <span class="font-mono text-dimmed">{{ variable.value(samplePr) }}</span></template
-                      >
+                      {{ variable.description }}
+                      <template v-if="samplePr">
+                        · <span class="font-mono text-dimmed">{{ variable.value(samplePr) }}</span>
+                      </template>
                     </span>
                   </button>
                 </div>
