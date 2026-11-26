@@ -2,8 +2,6 @@
 import { folderEmptyMessage } from '@core/views/folders'
 import { syncStatusText } from '@core/views/syncStatus'
 import type { ThreadCardModel } from '@core/views/threadCard'
-import { emitTo, listen, type UnlistenFn } from '@tauri-apps/api/event'
-import { getCurrentWindow } from '@tauri-apps/api/window'
 import {
   MAIN_WINDOW,
   MENU_BAR_ACTION,
@@ -11,15 +9,16 @@ import {
   MENU_BAR_STATE,
   type MenuBarAction,
   type MenuBarState,
-} from '~/menuBar'
+} from '~/platform/menuBar'
+import { emitToWindow, hideCurrentWindow, listenTo } from '~/platform/tauri'
 
 const state = shallowRef<MenuBarState | null>(null)
 
 const now = useNow(15_000)
-let stopListening: UnlistenFn | undefined
+let stopListening: (() => void) | undefined
 
-const hide = () => void getCurrentWindow().hide()
-const send = (action: MenuBarAction) => void emitTo(MAIN_WINDOW, MENU_BAR_ACTION, action)
+const hide = () => void hideCurrentWindow()
+const send = (action: MenuBarAction) => void emitToWindow(MAIN_WINDOW, MENU_BAR_ACTION, action)
 
 /** For what takes you somewhere else. The panel stays up to triage the next thing. */
 function leave(action: MenuBarAction) {
@@ -63,11 +62,11 @@ onMounted(async () => {
   document.documentElement.style.background = 'transparent'
   document.body.style.background = 'transparent'
   window.addEventListener('keydown', onKeydown)
-  stopListening = await listen<MenuBarState>(MENU_BAR_STATE, ({ payload }) => {
+  stopListening = await listenTo<MenuBarState>(MENU_BAR_STATE, payload => {
     state.value = payload
     now.value = Date.now()
   })
-  await emitTo(MAIN_WINDOW, MENU_BAR_READY)
+  await emitToWindow(MAIN_WINDOW, MENU_BAR_READY)
 })
 
 onUnmounted(() => {

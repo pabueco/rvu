@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { isRunning, isUnread } from '@core/actions/run'
 import { folderById } from '@core/views/folders'
-import { listen } from '@tauri-apps/api/event'
+import { listenTo } from '~/platform/tauri'
 
 useKeyboardShortcuts()
 useDisplaySize()
@@ -21,12 +21,12 @@ const hiddenRuns = computed(() => ({
 let stopListening: (() => void)[] = []
 onMounted(async () => {
   stopListening = await Promise.all([
-    listen('menu-add-repo', () => {
+    listenTo('menu-add-repo', () => {
       addRepoOpen.value = true
     }),
-    listen('menu-reload', () => void reload()),
+    listenTo('menu-reload', () => void reload()),
     // The mouse's back and forward buttons, which only the native side can see.
-    listen<'back' | 'forward'>('navigate', ({ payload }) => (payload === 'back' ? goBack() : goForward())),
+    listenTo<'back' | 'forward'>('navigate', direction => (direction === 'back' ? goBack() : goForward())),
   ])
 })
 onUnmounted(() => stopListening.forEach(stop => stop()))

@@ -6,8 +6,6 @@ import type { ActionRun } from '@core/actions/run'
 import type { EditorLaunch } from '@core/domain/editor'
 import type { Draft } from '@core/drafts/drafts'
 import type { PullSnapshot } from '@core/domain/types'
-import type { EventCallback } from '@tauri-apps/api/event'
-import type { ActionPerformed } from '@tauri-apps/plugin-notification'
 import { FakeGit } from './fakeGit'
 import { FakeGitHub } from './fakeGitHub'
 import { FakeLlm } from './fakeLlm'
@@ -45,9 +43,9 @@ export interface World {
   copied: string[]
   notifications: { id?: number; title: string; body?: string }[]
   /** What the app registered to hear about clicks on notifications, once it has. */
-  notificationClicked: ((event: ActionPerformed) => void) | null
+  notificationClicked: ((id: number | undefined) => void) | null
   /** What the app listens for from the shell, such as the app menu's items, by event name. */
-  eventHandlers: Map<string, EventCallback<unknown>>
+  eventHandlers: Map<string, (payload: unknown) => void>
 }
 
 /** In memory, the way `adapters/store/sqliteStore.test.ts` runs the real store. */

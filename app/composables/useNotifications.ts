@@ -7,9 +7,13 @@ import {
   type NotificationSettings,
   type NotificationTarget,
 } from '@core/domain/notifications'
-import { getCurrentWindow } from '@tauri-apps/api/window'
-import { isPermissionGranted, onAction, requestPermission, sendNotification } from '@tauri-apps/plugin-notification'
-import { showMainWindow } from '~/platform/tauri'
+import {
+  notificationsPermitted,
+  notify as sendNotification,
+  onNotificationClick,
+  setBadgeCount,
+  showMainWindow,
+} from '~/platform/tauri'
 import { NOTIFY_DEBOUNCE_MS } from '~/time'
 import { openRun } from './useActionRuns'
 import { services, whenReady } from './useWorkspace'
@@ -59,13 +63,11 @@ async function setup() {
 
   // Not awaited: macOS may wait on a person answering, and sync shouldn't.
   void (async () => {
-    permitted = await isPermissionGranted()
-    if (!permitted) permitted = (await requestPermission()) === 'granted'
+    permitted = await notificationsPermitted()
   })()
 
   // Has to exist before the first notification, or its clicks aren't reported.
-  await onAction(event => {
-    const id = event.notification?.id
+  await onNotificationClick(id => {
     const target = (id !== undefined && targets.get(id)) || lastTarget
     void showMainWindow()
     if (target.kind === 'run') void openRun(target.runId)
@@ -110,7 +112,7 @@ async function setup() {
   watch(
     () => (notificationSettings.value.dockBadge ? folderCounts.value.inbox : 0),
     count => {
-      void getCurrentWindow().setBadgeCount(count > 0 ? count : undefined)
+      void setBadgeCount(count > 0 ? count : undefined)
     },
     { immediate: true },
   )

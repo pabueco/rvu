@@ -908,18 +908,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       const clicked = world.notifications[index]
       if (clicked?.id === undefined) throw new Error(`No notification ${index}`)
       if (!world.notificationClicked) throw new Error('The app is not listening for notification clicks')
-      world.notificationClicked({
-        actionId: 'tap',
-        inputValue: null,
-        notification: {
-          id: clicked.id,
-          title: clicked.title,
-          groupSummary: false,
-          data: {},
-          extra: {},
-          attachments: [],
-        },
-      })
+      world.notificationClicked(clicked.id)
       await settle()
     },
     // Moving between threads
@@ -948,7 +937,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     async checkForUpdatesFromMenu() {
       const handler = world.eventHandlers.get('menu-check-updates')
       if (!handler) throw new Error('The app is not listening for the menu')
-      handler({ event: 'menu-check-updates', id: 0, payload: null })
+      handler(null)
       await settle()
     },
     async chooseOnToast(label) {

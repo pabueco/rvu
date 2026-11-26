@@ -2,7 +2,6 @@ import { filterByRole, roleCounts } from '@core/views/roleFilter'
 import { prGroupHeader, threadCard, type PrGroupHeader } from '@core/views/threadCard'
 import { groupByStackAndPr } from '@core/views/threadGroups'
 import { inboxView, runView } from '@core/views/threadViews'
-import { emitTo, listen } from '@tauri-apps/api/event'
 import { errorText } from '~/errorText'
 import {
   MENU_BAR_ACTION,
@@ -12,8 +11,8 @@ import {
   MENU_BAR_STATE,
   type MenuBarAction,
   type MenuBarState,
-} from '~/menuBar'
-import { menuBarConfigure, openExternal, showMainWindow } from '~/platform/tauri'
+} from '~/platform/menuBar'
+import { emitToWindow, listenTo, menuBarConfigure, openExternal, showMainWindow } from '~/platform/tauri'
 import { whenReady } from './useWorkspace'
 
 async function setup() {
@@ -80,7 +79,7 @@ async function setup() {
     }
   })
 
-  const send = () => void emitTo(MENU_BAR_PANEL, MENU_BAR_STATE, state.value)
+  const send = () => void emitToWindow(MENU_BAR_PANEL, MENU_BAR_STATE, state.value)
 
   async function run(action: MenuBarAction) {
     if (action.kind === 'toggleGrouped')
@@ -120,10 +119,10 @@ async function setup() {
     }
   }
 
-  await listen<MenuBarAction>(MENU_BAR_ACTION, ({ payload }) => void runReportingError(payload))
+  await listenTo<MenuBarAction>(MENU_BAR_ACTION, action => void runReportingError(action))
   // Before the panel can exist, so its first request can't be missed.
-  await listen(MENU_BAR_READY, send)
-  await listen(MENU_BAR_OPENED, refreshIfStale)
+  await listenTo(MENU_BAR_READY, send)
+  await listenTo(MENU_BAR_OPENED, refreshIfStale)
 
   watch(state, send)
   watch(

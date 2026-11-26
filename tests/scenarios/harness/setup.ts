@@ -9,9 +9,6 @@ vi.mock('~/platform/tauri', () => fake.tauri)
 vi.mock('~/platform/runs', () => fake.runs)
 vi.mock('~/platform/terminals', () => fake.terminals)
 vi.mock('@adapters/github/adapter', () => ({ GitHubAdapter: fake.FakeGitHubAdapter }))
-vi.mock('@tauri-apps/api/event', () => fake.tauriEvent)
-vi.mock('@tauri-apps/api/window', () => fake.tauriWindow)
-vi.mock('@tauri-apps/plugin-notification', () => fake.notification)
 mockNuxtImport('useToast', () => fake.useToast)
 
 beforeEach(() => {

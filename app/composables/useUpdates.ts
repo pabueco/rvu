@@ -1,8 +1,6 @@
 import { isRunning } from '@core/actions/run'
-import { listen } from '@tauri-apps/api/event'
 import { errorText } from '~/errorText'
-import { appRestart } from '~/platform/runs'
-import { checkForUpdate, type Update } from '~/platform/tauri'
+import { appRestart, checkForUpdate, listenTo, type Update } from '~/platform/tauri'
 import { UPDATE_CHECK_EVERY_MS } from '~/time'
 
 const OFFER_TOAST = 'update-offer'
@@ -153,7 +151,7 @@ export function useUpdates() {
   let timer: ReturnType<typeof setInterval> | undefined
   let stopListening: (() => void) | undefined
   onMounted(async () => {
-    stopListening = await listen('menu-check-updates', () => void checkForUpdates({ manual: true }))
+    stopListening = await listenTo('menu-check-updates', () => void checkForUpdates({ manual: true }))
     if (import.meta.dev) return
     void checkForUpdates()
     timer = setInterval(() => void checkForUpdates(), UPDATE_CHECK_EVERY_MS)
