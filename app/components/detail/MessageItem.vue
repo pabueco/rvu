@@ -168,7 +168,7 @@ async function startEdit() {
     <template v-else>
       <DetailMessageAvatar v-if="!card" :actor="event.actor" />
       <div class="min-w-0">
-        <header class="flex h-6 items-center gap-1.5 text-sm whitespace-nowrap">
+        <header class="flex h-6 items-center gap-1.5 text-sm whitespace-nowrap mb-4">
           <DetailMessageAvatar v-if="card" :actor="event.actor" size="card" />
           <span class="min-w-0 truncate font-semibold text-highlighted select-text">{{ author }}</span>
           <span v-if="isBot" class="shrink-0 rounded bg-elevated px-1 text-xs text-muted">bot</span>

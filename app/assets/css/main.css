@@ -174,7 +174,11 @@ body,
     .code-block,
     .markdown-alert
   ) {
-  margin-bottom: 8px;
+  margin-bottom: 12px;
+}
+/* An image on the line after text shares the text's paragraph, so it takes the gap itself. */
+.thread-timeline.thread-markdown .markdown-body :is(br + img, br + a > img) {
+  margin-top: 12px;
 }
 .thread-timeline.thread-markdown .markdown-body .code-block > pre {
   margin-bottom: 0;
@@ -183,7 +187,7 @@ body,
   margin-top: 2px;
 }
 .thread-timeline.thread-markdown .markdown-body :is(h1, h2, h3, h4, h5, h6) {
-  margin-top: 12px;
+  margin-top: 16px;
   margin-bottom: 4px;
 }
 
@@ -255,6 +259,10 @@ body,
   }
 }
 
+/* Stands out from a card's background, which is itself a tint of `--ui-bg-elevated`. */
+.markdown-body pre {
+  background-color: var(--ui-bg-elevated);
+}
 /* Outside the `<pre>`, so it stays in the corner when long lines scroll. */
 .markdown-body .code-block {
   position: relative;
