@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { sameLogin } from '@core/domain/threadState'
 import type { StackPr } from '@core/views/stacks'
+import { HOVER_POPOVER } from '~/hoverPopover'
 import { PROGRESS_LABEL_CLASSES } from '~/progressStyles'
 
 // What a mark in a stack's strip stands for: the status its PRs share, then each PR's
@@ -24,7 +25,7 @@ const authorOf = (m: StackPr) => {
 </script>
 
 <template>
-  <UPopover mode="hover" :open-delay="150" :close-delay="150">
+  <UPopover v-bind="HOVER_POPOVER">
     <slot />
     <template #content>
       <div class="w-80 max-w-full p-1 text-sm">

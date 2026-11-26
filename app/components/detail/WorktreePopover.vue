@@ -2,6 +2,7 @@
 import type { SyncStatus } from '@core/domain/prFiles'
 import type { LocalWorktree } from '@core/domain/worktrees'
 import { changesNote, commitsMark, syncSummary } from '@core/views/localSync'
+import { HOVER_POPOVER } from '~/hoverPopover'
 import { shortcutKeys } from '~/shortcuts'
 
 // Where the PR on screen is checked out and how it stands, on hover. When the commits
@@ -37,7 +38,7 @@ async function compare() {
 </script>
 
 <template>
-  <UPopover mode="hover" :open-delay="150" :close-delay="150" :content="{ align: 'start' }" @update:open="onOpen">
+  <UPopover v-bind="HOVER_POPOVER" :content="{ align: 'start' }" @update:open="onOpen">
     <slot />
     <template #content>
       <div class="w-sm max-w-full text-sm">

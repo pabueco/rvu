@@ -3,6 +3,7 @@ import { CHECK_FAILURE_LABELS, checkSections, checksBreakdown } from '@core/doma
 import type { CheckItem, CheckKind, CheckSummary } from '@core/domain/types'
 import { collapseKeys } from '@core/views/collapseKeys'
 import { CHECK_BADGES } from '~/badges'
+import { HOVER_POPOVER } from '~/hoverPopover'
 import { openExternal } from '~/platform/tauri'
 
 // A PR's checks on hover, failing first with what went wrong, each opening its run.
@@ -30,13 +31,7 @@ const openCheck = (check: CheckItem) => void openExternal(check.url ?? `${props.
 </script>
 
 <template>
-  <UPopover
-    mode="hover"
-    :open-delay="150"
-    :close-delay="150"
-    :content="{ align: 'start' }"
-    @update:open="(open: boolean) => open && load(checks)"
-  >
+  <UPopover v-bind="HOVER_POPOVER" :content="{ align: 'start' }" @update:open="(open: boolean) => open && load(checks)">
     <slot />
     <template #content>
       <div class="w-md max-w-full text-sm">

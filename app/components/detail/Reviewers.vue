@@ -4,6 +4,7 @@ import { reviewLabel, reviewStatus, type ReviewStatus } from '@core/domain/prSta
 import { REVIEWER_STATE_LABELS, reviewers, type Reviewer, type ReviewerState } from '@core/domain/reviewers'
 import type { PullSnapshot } from '@core/domain/types'
 import { REVIEW_BADGES, type Badge } from '~/badges'
+import { HOVER_POPOVER } from '~/hoverPopover'
 
 // The review status, with who reviews on hover, and for the PR's author the chevron that
 // changes who's asked. One control, so a status is never contradicted by a picker beside it
@@ -56,7 +57,7 @@ function detail(r: Reviewer) {
 
 <template>
   <UFieldGroup class="shrink-0">
-    <UPopover mode="hover" :open-delay="150" :close-delay="150" :content="{ align: 'start' }">
+    <UPopover v-bind="HOVER_POPOVER" :content="{ align: 'start' }">
       <!-- As tall as the buttons beside it, which are a size up from a badge with the same text. -->
       <UBadge variant="soft" v-bind="badge" class="gap-1.5 px-2.5 py-1.5" />
       <template #content>

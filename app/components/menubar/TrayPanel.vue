@@ -15,8 +15,7 @@ import {
 
 const state = shallowRef<MenuBarState | null>(null)
 
-const now = ref(Date.now())
-let timer: ReturnType<typeof setInterval>
+const now = useNow(15_000)
 let stopListening: UnlistenFn | undefined
 
 const hide = () => void getCurrentWindow().hide()
@@ -63,9 +62,6 @@ onMounted(async () => {
   // The window is see-through, so only the panel's rounded shape shows.
   document.documentElement.style.background = 'transparent'
   document.body.style.background = 'transparent'
-  timer = setInterval(() => {
-    now.value = Date.now()
-  }, 15_000)
   window.addEventListener('keydown', onKeydown)
   stopListening = await listen<MenuBarState>(MENU_BAR_STATE, ({ payload }) => {
     state.value = payload
@@ -75,7 +71,6 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
-  clearInterval(timer)
   window.removeEventListener('keydown', onKeydown)
   stopListening?.()
 })
