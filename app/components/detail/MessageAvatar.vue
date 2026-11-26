@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import type { Actor } from '@core/domain/types'
 
-/** `card`: in a message card, where no line passes behind, so it needs no ring. */
-const props = defineProps<{ actor: Actor | null; small?: boolean; card?: boolean }>()
+/** `card` is for inside a message card, where no line passes behind, so it needs no ring. */
+const props = defineProps<{ actor: Actor | null; size?: 'small' | 'regular' | 'card' }>()
 
-const sizing = computed(() => {
-  if (props.card) return 'size-5 text-[10px]'
-  return props.small ? 'size-[18px] text-[9px] ring-[3px]' : 'size-6 text-[11px] ring-4'
-})
+const SIZES = {
+  small: 'size-[18px] text-[9px] ring-[3px]',
+  regular: 'size-6 text-[11px] ring-4',
+  card: 'size-5 text-[10px]',
+}
+const sizing = computed(() => SIZES[props.size ?? 'regular'])
 const { showAvatars } = useWorkspace()
 
 const login = computed(() => props.actor?.login ?? 'ghost')

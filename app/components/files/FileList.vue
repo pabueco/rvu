@@ -243,7 +243,7 @@ async function toggleSeen(file: FileChange) {
                 <span class="text-dimmed tabular-nums">{{ item.suffix }}</span>
               </template>
               <template #person-leading="{ item }">
-                <DetailMessageAvatar :actor="item.actor" small />
+                <DetailMessageAvatar :actor="item.actor" size="small" />
               </template>
               <template #person-trailing="{ item }">
                 <span class="text-dimmed tabular-nums">{{ item.suffix }}</span>

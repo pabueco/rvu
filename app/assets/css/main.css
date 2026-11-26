@@ -110,7 +110,6 @@ body,
   list-style: none;
 }
 
-/* Says which message a thread opened at, in the colors of the selected card. */
 /*
  * A thread hangs off one line down its avatars, with its pushes on the line between the
  * messages. An open message gets room on both sides, so it reads as one block, and the
@@ -118,8 +117,6 @@ body,
  */
 .thread-timeline {
   position: relative;
-  /* What a message sits on. A card overrides it, and the description's fade reads it. */
-  --message-bg: var(--ui-bg);
   /* A card's border and padding. Rows that aren't cards are inset by it, so all avatars share the line. */
   --card-inset: calc(1px + 0.875rem);
 }
@@ -132,7 +129,10 @@ body,
   width: 1px;
   background-color: var(--ui-border-accented);
 }
-/* Opaque, so the line stops at the card instead of showing through it. */
+/*
+ * Opaque, so the line stops at the card instead of showing through it. A clamped
+ * description fades into `--message-bg`, falling back to the page outside a card.
+ */
 .message-card {
   --message-bg: color-mix(in oklab, var(--ui-bg-elevated) 40%, var(--ui-bg));
   position: relative;
@@ -217,6 +217,7 @@ body,
   margin: 1em 0;
 }
 
+/* Says which message a thread opened at, in the colors of the selected card. */
 .message-highlight {
   border-radius: 2px;
   outline: 1px solid transparent;

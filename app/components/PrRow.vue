@@ -149,7 +149,7 @@ watch(
             <span class="flex -space-x-1">
               <template v-for="r in group.people.slice(0, FACES)" :key="r.name">
                 <UIcon v-if="r.kind === 'team'" name="i-lucide-users" class="size-[18px] text-muted" />
-                <DetailMessageAvatar v-else :actor="reviewerActor(r)" small />
+                <DetailMessageAvatar v-else :actor="reviewerActor(r)" size="small" />
               </template>
             </span>
             <span v-if="group.people.length > FACES" class="text-sm text-muted tabular-nums"
@@ -166,7 +166,7 @@ watch(
     </span>
 
     <span class="flex min-w-0 items-center gap-1.5">
-      <DetailMessageAvatar :actor="item.pr.author" small />
+      <DetailMessageAvatar :actor="item.pr.author" size="small" />
       <span class="truncate" :class="byViewer ? 'font-medium text-highlighted' : 'text-default'">
         {{ byViewer ? 'You' : (item.pr.author?.login ?? 'ghost') }}
       </span>

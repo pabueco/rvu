@@ -155,7 +155,7 @@ async function saveEdit() {
       :aria-expanded="false"
       @click="open = true"
     >
-      <DetailMessageAvatar :actor="event.actor" small class="justify-self-center" />
+      <DetailMessageAvatar :actor="event.actor" size="small" class="justify-self-center" />
       <span class="flex min-w-0 items-center gap-1.5 pe-1.5 text-sm whitespace-nowrap">
         <span class="font-medium text-toned">{{ author }}</span>
         <span v-if="isBot" class="rounded bg-elevated px-1 text-xs text-muted">bot</span>
@@ -170,7 +170,7 @@ async function saveEdit() {
       <DetailMessageAvatar v-if="!card" :actor="event.actor" />
       <div class="min-w-0">
         <header class="flex h-6 items-center gap-1.5 text-sm whitespace-nowrap">
-          <DetailMessageAvatar v-if="card" :actor="event.actor" card />
+          <DetailMessageAvatar v-if="card" :actor="event.actor" size="card" />
           <span class="min-w-0 truncate font-semibold text-highlighted select-text">{{ author }}</span>
           <span v-if="isBot" class="shrink-0 rounded bg-elevated px-1 text-xs text-muted">bot</span>
           <span
@@ -233,7 +233,7 @@ async function saveEdit() {
             <MarkdownBody :html="event.bodyHtml" />
             <div
               v-if="clamps && overflows"
-              class="absolute inset-x-0 bottom-0 bg-linear-to-b from-transparent to-(--message-bg) to-60% pt-8"
+              class="absolute inset-x-0 bottom-0 bg-linear-to-b from-transparent to-[var(--message-bg,var(--ui-bg))] to-60% pt-8"
             >
               <UButton
                 label="Show full description"

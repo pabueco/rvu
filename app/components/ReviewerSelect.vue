@@ -75,7 +75,7 @@ function setOpen(value: boolean) {
       <template v-else>{{ count ? `Reviewers · ${count}` : 'Request review' }}</template>
     </template>
     <template #item-leading="{ item }">
-      <DetailMessageAvatar :actor="{ login: item.value, kind: 'user' }" small />
+      <DetailMessageAvatar :actor="{ login: item.value, kind: 'user' }" size="small" />
     </template>
   </USelectMenu>
 </template>
