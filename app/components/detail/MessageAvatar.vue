@@ -1,7 +1,13 @@
 <script setup lang="ts">
 import type { Actor } from '@core/domain/types'
 
-const props = defineProps<{ actor: Actor | null; small?: boolean }>()
+/** `card`: in a message card, where no line passes behind, so it needs no ring. */
+const props = defineProps<{ actor: Actor | null; small?: boolean; card?: boolean }>()
+
+const sizing = computed(() => {
+  if (props.card) return 'size-5 text-[10px]'
+  return props.small ? 'size-[18px] text-[9px] ring-[3px]' : 'size-6 text-[11px] ring-4'
+})
 const { showAvatars } = useWorkspace()
 
 const login = computed(() => props.actor?.login ?? 'ghost')
@@ -28,10 +34,7 @@ const hue = computed(() => Array.from(login.value, c => c.charCodeAt(0)).reduce(
   <!-- The ring cuts the thread's line where it passes behind. -->
   <span
     class="relative flex shrink-0 items-center justify-center overflow-hidden ring-(--ui-bg) select-none"
-    :class="[
-      small ? 'size-[18px] text-[9px] ring-[3px]' : 'size-6 text-[11px] ring-4',
-      bot ? 'rounded-md' : 'rounded-full',
-    ]"
+    :class="[sizing, bot ? 'rounded-md' : 'rounded-full']"
     :style="src ? undefined : { backgroundColor: `hsl(${hue} 40% 42%)` }"
     aria-hidden="true"
   >

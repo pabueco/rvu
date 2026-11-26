@@ -7,8 +7,19 @@ import { inlineCommentsLabel } from '@core/domain/threadTimeline'
 import type { ThreadView } from '@core/domain/threadView'
 import type { ConvEvent, ReactorLists } from '@core/domain/types'
 
-/** `clamped` cuts a long text short until asked for the rest, as the description is in the main thread. */
-const props = defineProps<{ event: ConvEvent; view: ThreadView; counted: boolean; now: number; clamped?: boolean }>()
+/**
+ * `clamped` cuts a long text short until asked for the rest, as the description is in the main thread.
+ * `card` draws an open message as a card, as the Conversation tab does. A Files tab thread is a card
+ * already, so its messages aren't.
+ */
+const props = defineProps<{
+  event: ConvEvent
+  view: ThreadView
+  counted: boolean
+  now: number
+  clamped?: boolean
+  card?: boolean
+}>()
 const { react, edit, reactorsOf } = useMessageActions()
 const { openedAt, currentLinkComments } = useWorkspace()
 
@@ -61,6 +72,13 @@ onUnmounted(() => clampSize.disconnect())
 const clamps = computed(() => props.clamped && !showsAll.value)
 
 const absolute = computed(() => new Date(props.event.at).toLocaleString())
+
+// A folded row among cards is inset so its avatar sits on the line, which runs through the cards' avatars.
+const layout = computed(() => {
+  if (props.card && open.value) return 'message-card'
+  if (props.card) return 'grid grid-cols-[1.25rem_minmax(0,1fr)] gap-x-1.5 ps-(--card-inset)'
+  return 'grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-2.5'
+})
 
 const chips = computed(() =>
   (props.event.reactions ?? []).map(reaction => ({
@@ -125,8 +143,10 @@ async function saveEdit() {
 
 <template>
   <article
-    class="group/message grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-2.5"
+    class="group/message"
+    :class="layout"
     :data-collapsed="open ? undefined : ''"
+    :data-pending="event.pending ? '' : undefined"
   >
     <button
       v-if="!open"
@@ -147,9 +167,10 @@ async function saveEdit() {
     </button>
 
     <template v-else>
-      <DetailMessageAvatar :actor="event.actor" />
+      <DetailMessageAvatar v-if="!card" :actor="event.actor" />
       <div class="min-w-0">
         <header class="flex h-6 items-center gap-1.5 text-sm whitespace-nowrap">
+          <DetailMessageAvatar v-if="card" :actor="event.actor" card />
           <span class="min-w-0 truncate font-semibold text-highlighted select-text">{{ author }}</span>
           <span v-if="isBot" class="shrink-0 rounded bg-elevated px-1 text-xs text-muted">bot</span>
           <span
@@ -200,12 +221,19 @@ async function saveEdit() {
             </AppTooltip>
           </div>
         </div>
-        <div v-else class="mt-0.5" :class="{ 'border-l-2 border-dashed border-primary/50 ps-2.5': event.pending }">
+        <!-- A pending card shows it with a dashed border instead of the bar. -->
+        <div
+          v-else
+          :class="[
+            card ? 'mt-1.5' : 'mt-0.5',
+            { 'border-l-2 border-dashed border-primary/50 ps-2.5': event.pending && !card },
+          ]"
+        >
           <div v-if="event.bodyHtml" ref="clampBox" class="relative" :class="{ 'max-h-48 overflow-hidden': clamps }">
             <MarkdownBody :html="event.bodyHtml" />
             <div
               v-if="clamps && overflows"
-              class="absolute inset-x-0 bottom-0 bg-linear-to-b from-transparent to-(--ui-bg) to-60% pt-8"
+              class="absolute inset-x-0 bottom-0 bg-linear-to-b from-transparent to-(--message-bg) to-60% pt-8"
             >
               <UButton
                 label="Show full description"

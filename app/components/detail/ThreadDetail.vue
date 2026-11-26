@@ -251,6 +251,7 @@ const emptyMessage = computed(() => {
             <template v-for="item in timeline" :key="item.key">
               <DetailMessageItem
                 v-if="item.kind === 'message'"
+                card
                 :data-message-id="item.event.id"
                 :event="item.event"
                 :view="selectedThread"
@@ -261,7 +262,7 @@ const emptyMessage = computed(() => {
               <div
                 v-else
                 data-event
-                class="grid grid-cols-[1.5rem_minmax(0,1fr)] items-start gap-x-2.5 text-xs text-muted"
+                class="grid grid-cols-[1.25rem_minmax(0,1fr)] items-start gap-x-1.5 ps-(--card-inset) text-xs text-muted"
                 role="note"
               >
                 <span class="flex h-4 justify-center bg-default">
