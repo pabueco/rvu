@@ -5,7 +5,7 @@ import type { Actor } from '@core/domain/types'
 import type { CommentFilter } from '@core/views/diffComments'
 import { syncSummary } from '@core/views/localSync'
 import { plural } from '@core/domain/words'
-import type { LocalUnavailable } from '~/composables/usePrFiles'
+import type { LocalUnavailable } from '~/composables/prFiles/load'
 
 const { currentPr, viewer } = useWorkspace()
 const files = usePrFiles()

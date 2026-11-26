@@ -1,0 +1,318 @@
+import { parseGitDiff, parseLocalPr, remoteFor, type RawLocalPr } from '@adapters/git/localPr'
+import { pushedSeenMarks, type SeenContext, type ViewedState } from '@core/domain/fileSeen'
+import { differingPaths, syncStatus, type FileChange, type FileSource, type SyncStatus } from '@core/domain/prFiles'
+import type { PullRequest } from '@core/domain/types'
+import { contentFor, type ContentCheck } from '@core/views/localSync'
+import { errorText } from '~/errorText'
+import { gitDiff, gitFetchCommit, gitLocalPr } from '~/platform/tauri'
+import { filesSourcePreference, usePreferences } from '../usePreferences'
+import { useWorkspace } from '../useWorkspace'
+import { services } from '../workspace/services'
+
+/** How many PRs looked at last are kept, to show again at once while they reload. */
+const RECENT_SIZE = 20
+
+export type Loaded<T> = { status: 'loading' } | { status: 'ready'; value: T } | { status: 'failed'; error: string }
+
+export type LocalUnavailable = 'no_checkout' | 'no_branch' | 'no_base'
+
+export interface LocalVersion {
+  tip: string
+  /** What the local branch is compared with. */
+  mergeBase: string
+  files: FileChange[]
+  sync: SyncStatus
+  /** How the local branch differs from the host's head, which may first take a fetch. */
+  difference: Loaded<FileChange[]>
+}
+
+export type LocalFiles = Loaded<LocalVersion> | { status: 'unavailable'; reason: LocalUnavailable }
+
+/** Everything about the files of the PR on screen. Another PR starts over. */
+export interface PrFiles {
+  prKey: string
+  headOid: string
+  remote: Loaded<FileChange[]>
+  local: LocalFiles
+  viewed: Record<string, ViewedState>
+  localMarks: Record<string, string>
+}
+
+export const state = shallowRef<PrFiles | null>(null)
+const preferredSource = filesSourcePreference.value
+/** The state of PRs left behind, by PR key and head. */
+const recent = new Map<string, PrFiles>()
+/** Only the newest load may write, so a slow one for a PR left behind can't. */
+let loadCount = 0
+/** The PR and head the newest load is for, while it runs. */
+const loadingKey = shallowRef<string | null>(null)
+
+export const without = (record: Record<string, string>, key: string) =>
+  Object.fromEntries(Object.entries(record).filter(([k]) => k !== key))
+
+function update(load: number, changes: Partial<PrFiles>) {
+  if (load === loadCount && state.value) state.value = { ...state.value, ...changes }
+}
+
+export const recentKey = (prKey: string, headOid: string) => `${prKey}@${headOid}`
+
+/** Remote files never change for a head, so ones already loaded for it are kept. */
+async function remoteFiles(pr: PullRequest): Promise<FileChange[]> {
+  const current = state.value
+  if (current?.prKey === pr.key && current.headOid === pr.headOid && current.remote.status === 'ready')
+    return current.remote.value
+  return services().host.fetchPrFiles(pr.repo, pr.number)
+}
+
+/** Puts the PR on screen aside and brings back what was last known of this one, so it doesn't flash empty while it reloads. */
+function switchTo(pr: PullRequest) {
+  const leaving = state.value
+  if (leaving) {
+    recent.set(recentKey(leaving.prKey, leaving.headOid), leaving)
+    if (recent.size > RECENT_SIZE) recent.delete(recent.keys().next().value!)
+  }
+  const key = recentKey(pr.key, pr.headOid)
+  state.value = recent.get(key) ?? {
+    prKey: pr.key,
+    headOid: pr.headOid,
+    remote: { status: 'loading' },
+    local: { status: 'loading' },
+    viewed: {},
+    localMarks: {},
+  }
+  recent.delete(key)
+}
+
+async function loadRemote(pr: PullRequest, load: number): Promise<FileChange[] | null> {
+  const { host, store } = services()
+  try {
+    const [files, viewed, localMarks] = await Promise.all([
+      remoteFiles(pr),
+      host.fetchViewedFiles(pr.nodeId),
+      store.listFileSeen(pr.key),
+    ])
+    update(load, { remote: { status: 'ready', value: files }, viewed, localMarks })
+    return files
+  } catch (e) {
+    update(load, { remote: { status: 'failed', error: errorText(e) } })
+    return null
+  }
+}
+
+/**
+ * Brings the host's head commit into the checkout when it isn't there, which counting
+ * commits and showing the difference need. It only adds objects, so it needs no asking.
+ */
+async function withRemoteHead(
+  checkout: string,
+  pr: PullRequest,
+  raw: RawLocalPr,
+): Promise<{ raw: RawLocalPr; fetchError: string | null }> {
+  if (raw.counts !== null || raw.tip.trim() === pr.headOid) return { raw, fetchError: null }
+  const remote = remoteFor(raw.remotes, pr.repo)
+  if (!remote) return { raw, fetchError: `No remote in this checkout points at ${pr.repo}.` }
+  try {
+    await gitFetchCommit(checkout, remote, pr.headOid)
+  } catch (e) {
+    return { raw, fetchError: `Couldn’t fetch GitHub’s latest commit: ${errorText(e)}` }
+  }
+  return { raw: (await gitLocalPr(checkout, pr.headRef, pr.baseRef, pr.headOid)) ?? raw, fetchError: null }
+}
+
+interface LocalResult {
+  checkout: string
+  tip: string
+  files: FileChange[]
+  sync: SyncStatus
+  fetchError: string | null
+}
+
+async function loadLocal(pr: PullRequest, load: number): Promise<LocalResult | null> {
+  const checkout = usePreferences().checkouts.value[pr.repo]
+  const unavailable = (reason: LocalUnavailable) => {
+    update(load, { local: { status: 'unavailable', reason } })
+    return null
+  }
+  if (!checkout) return unavailable('no_checkout')
+
+  try {
+    const found = await gitLocalPr(checkout, pr.headRef, pr.baseRef, pr.headOid)
+    if (!found) return unavailable('no_branch')
+    const { raw, fetchError } = await withRemoteHead(checkout, pr, found)
+    const local = parseLocalPr(raw)
+    if (!local.mergeBase) return unavailable('no_base')
+
+    const diff = await gitDiff(checkout, local.mergeBase, local.tip)
+    if (diff === null) throw new Error('git couldn’t compare the branch with its base.')
+    const files = parseGitDiff(diff)
+    const sync = syncStatus(local.tip, pr.headOid, local.counts)
+
+    // Loading again keeps what's on screen until the new difference is there.
+    const previous = state.value?.local.status === 'ready' ? state.value.local.value.difference : null
+    update(load, {
+      local: {
+        status: 'ready',
+        value: {
+          tip: local.tip,
+          mergeBase: local.mergeBase,
+          files,
+          sync,
+          difference: previous ?? { status: 'loading' },
+        },
+      },
+    })
+    return { checkout, tip: local.tip, files, sync, fetchError }
+  } catch (e) {
+    update(load, { local: { status: 'failed', error: errorText(e) } })
+    return null
+  }
+}
+
+const pathsOf = (files: FileChange[]) => files.flatMap(f => (f.previousPath ? [f.path, f.previousPath] : [f.path]))
+
+/** From the host's head to the local tip, over the PR's own files, so a rebase doesn't bring in the base's changes. */
+async function difference(
+  pr: PullRequest,
+  local: LocalResult,
+  remote: FileChange[] | null,
+): Promise<Loaded<FileChange[]>> {
+  if (local.sync.kind === 'in_sync') return { status: 'ready', value: [] }
+  if (local.sync.kind === 'unknown') {
+    return { status: 'failed', error: local.fetchError ?? 'GitHub’s latest commit isn’t in this checkout.' }
+  }
+  const paths = [...new Set([...pathsOf(local.files), ...pathsOf(remote ?? [])])]
+  if (!paths.length) return { status: 'ready', value: [] }
+  const diff = await gitDiff(local.checkout, pr.headOid, local.tip, paths)
+  return diff === null
+    ? { status: 'failed', error: 'git couldn’t compare the branch with GitHub’s.' }
+    : { status: 'ready', value: parseGitDiff(diff) }
+}
+
+/** Adds the difference to the local version once both versions' files are in. */
+async function loadDifference(pr: PullRequest, load: number, local: LocalResult, remote: FileChange[] | null) {
+  const result = await difference(pr, local, remote).catch((e: unknown): Loaded<FileChange[]> => ({
+    status: 'failed',
+    error: errorText(e),
+  }))
+  const now = state.value?.local
+  if (now?.status === 'ready') update(load, { local: { status: 'ready', value: { ...now.value, difference: result } } })
+}
+
+export const seenContext = computed<SeenContext>(() => {
+  const current = state.value
+  const remote = current?.remote.status === 'ready' ? current.remote.value : []
+  return {
+    remote: new Map(remote.map(file => [file.path, file])),
+    viewed: current?.viewed ?? {},
+    localMarks: current?.localMarks ?? {},
+  }
+})
+
+/** Local marks on content a push has since put on the host go there, as the host keeps those. */
+async function handOverPushedMarks(pr: PullRequest, load: number) {
+  const { host, store } = services()
+  for (const { path, viewedOnHost } of pushedSeenMarks(seenContext.value)) {
+    try {
+      if (!viewedOnHost) await host.setFileViewed(pr.nodeId, path, true)
+      await store.setFileSeen(pr.key, path, null)
+    } catch {
+      // The mark stays here, where it still counts as seen, and goes on the next load.
+      continue
+    }
+    const current = state.value
+    if (!current) return
+    update(load, { viewed: { ...current.viewed, [path]: 'viewed' }, localMarks: without(current.localMarks, path) })
+  }
+}
+
+async function load(pr: PullRequest) {
+  const current = ++loadCount
+  loadingKey.value = recentKey(pr.key, pr.headOid)
+  try {
+    await loadAll(pr, current)
+  } finally {
+    // A load another one replaced leaves the key to that one.
+    if (current === loadCount) loadingKey.value = null
+  }
+}
+
+async function loadAll(pr: PullRequest, current: number) {
+  if (state.value?.prKey !== pr.key || state.value.headOid !== pr.headOid) switchTo(pr)
+  const [remote, local] = await Promise.all([loadRemote(pr, current), loadLocal(pr, current)])
+  if (local) await loadDifference(pr, current, local, remote)
+  if (remote) await handOverPushedMarks(pr, current)
+}
+
+export const shown = computed(() => {
+  const { selection, prTab } = useWorkspace()
+  return selection.value.kind === 'pr' && prTab.value === 'files'
+})
+
+export const localVersion = computed(() => (state.value?.local.status === 'ready' ? state.value.local.value : null))
+
+/** Paths whose local content differs from the host's, which needs no fetch: blob ids say it. */
+export const differing = computed(() => {
+  const remote = state.value?.remote
+  const local = localVersion.value
+  return remote?.status === 'ready' && local ? differingPaths(remote.value, local.files) : new Set<string>()
+})
+
+/** Local and the difference only show something Remote doesn't when a file differs. */
+export const localDiffers = computed(() => differing.value.size > 0)
+
+/** Whether the PR on screen changes the same files the same way locally as on remote, once both are in. */
+export const content = computed<ContentCheck | null>(() => {
+  const { currentPr } = useWorkspace()
+  const current = state.value
+  const pr = currentPr.value
+  if (!current || !pr || current.prKey !== pr.key || current.headOid !== pr.headOid) return null
+  if (current.remote.status !== 'ready' || current.local.status !== 'ready') return null
+  const files = differing.value.size
+  return files ? { kind: 'differs', files } : { kind: 'same' }
+})
+
+/** The content check for the local tip `head` of the PR on screen, as its worktree has it. */
+export function contentAt(head: string): ContentCheck | null {
+  const pr = useWorkspace().currentPr.value
+  if (!pr) return null
+  const tip = localVersion.value?.tip
+  const known = tip && content.value ? { tip, content: content.value } : null
+  return contentFor(head, known, loadingKey.value, recentKey(pr.key, pr.headOid))
+}
+
+/** Checks the content for `head`, also while the Files tab is closed, unless it's known. */
+export function checkContent(head: string) {
+  const pr = useWorkspace().currentPr.value
+  if (pr && !contentAt(head)) void load(pr)
+}
+
+export function reload() {
+  const pr = useWorkspace().currentPr.value
+  if (shown.value && pr) void load(pr)
+}
+
+/** What the viewer picked, unless the local branch has nothing else to show. */
+export const source = computed<FileSource>(() => {
+  const preferred = preferredSource.value
+  const current = state.value
+  if (current?.local.status === 'unavailable' || current?.local.status === 'failed') return 'remote'
+  // Until both are in, it isn't known yet, and the pick stays rather than jumping once it is.
+  if (!current || current.remote.status === 'loading' || current.local.status === 'loading') return preferred
+  if (!localDiffers.value) return 'remote'
+  if (preferred === 'difference' && localVersion.value?.sync.kind === 'in_sync') return 'local'
+  return preferred
+})
+
+export const setSource = filesSourcePreference.set
+
+export const sourceFiles = computed<Loaded<FileChange[]>>(() => {
+  const current = state.value
+  if (!current) return { status: 'loading' }
+  if (source.value === 'remote') return current.remote
+  if (current.local.status !== 'ready') return current.local.status === 'failed' ? current.local : { status: 'loading' }
+  return source.value === 'local'
+    ? { status: 'ready', value: current.local.value.files }
+    : current.local.value.difference
+})
+
+export const files = computed(() => (sourceFiles.value.status === 'ready' ? sourceFiles.value.value : []))
