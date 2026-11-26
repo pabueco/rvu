@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { PrListDensity } from '~/composables/usePreferences'
-import { CONTENT_TEXT_SIZE, IMAGE_MAX_WIDTH, UI_ZOOM } from '~/displaySize'
+import { CONTENT_TEXT_SIZE, IMAGE_MAX_WIDTH, UI_ZOOM } from '~/lib/displaySize'
 
 const {
   uiZoom,

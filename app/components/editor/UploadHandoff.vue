@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { withoutUploadPlaceholders } from '@core/compose/attachments'
-import { errorText } from '~/errorText'
+import { errorText } from '~/lib/errorText'
 import { copyText, openExternal } from '~/platform/tauri'
 
 /** For a file CodeComms can't upload: the text goes to the clipboard and GitHub opens to take it. */

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { validateAction, type Action, type ActionMode } from '@core/actions/action'
-import { ACTION_MODES } from '~/actionModes'
-import { errorText } from '~/errorText'
+import { ACTION_MODES } from '~/lib/actionModes'
+import { errorText } from '~/lib/errorText'
 
 // Makes or changes an action. Saving writes the list at once, like the PR links do.
 const { actionEdit } = useAppDialogs()

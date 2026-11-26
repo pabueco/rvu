@@ -4,9 +4,9 @@ import { SqliteStore } from '@adapters/store/sqliteStore'
 import type { Viewer } from '@core/domain/types'
 import { SyncEngine } from '@core/sync/engine'
 import { HostError } from '@core/sync/interfaces'
-import { errorText } from '~/errorText'
+import { errorText } from '~/lib/errorText'
 import { tauriDb, tauriTransport } from '~/platform/tauri'
-import { CLOSED_RETENTION_MS } from '~/time'
+import { CLOSED_RETENTION_MS } from '~/lib/time'
 import { loadPreferences, overviewRepoPreference } from './preferences/settings'
 import {
   goBack,

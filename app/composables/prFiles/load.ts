@@ -11,7 +11,7 @@ import {
 } from '@core/domain/prFiles'
 import type { PullRequest } from '@core/domain/types'
 import { contentFor, type ContentCheck } from '@core/views/localSync'
-import { errorText } from '~/errorText'
+import { errorText } from '~/lib/errorText'
 import { gitDiff, gitFetchCommit, gitLocalPr } from '~/platform/tauri'
 import { filesSourcePreference } from '../preferences/settings'
 import { usePreferences } from '../usePreferences'

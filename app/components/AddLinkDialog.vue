@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ruleFromDraft, type DraftLink, type RuleDraft } from '@core/domain/commentLinks'
 import { plural } from '@core/domain/words'
-import { errorText } from '~/errorText'
+import { errorText } from '~/lib/errorText'
 
 // Makes or changes a rule, so the links a tool posts show above every PR's threads.
 const { linkRuleEdit } = useAppDialogs()

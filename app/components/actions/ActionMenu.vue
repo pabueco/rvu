@@ -2,7 +2,7 @@
 import { actionsForRepo } from '@core/actions/action'
 import { isRunning } from '@core/actions/run'
 import type { PullRequest } from '@core/domain/types'
-import { ACTION_MODES } from '~/actionModes'
+import { ACTION_MODES } from '~/lib/actionModes'
 
 const props = defineProps<{ pr: PullRequest }>()
 

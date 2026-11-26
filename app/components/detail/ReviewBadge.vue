@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { REVIEW_BADGES, type BadgeColor } from '~/badges'
+import { REVIEW_BADGES, type BadgeColor } from '~/lib/badges'
 
 const props = defineProps<{ state: string }>()
 

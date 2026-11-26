@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { ActivityKind } from '@core/domain/threadActivity'
-import { REVIEW_BADGES, type Badge } from '~/badges'
+import { REVIEW_BADGES, type Badge } from '~/lib/badges'
 
 defineProps<{ kind: ActivityKind }>()
 

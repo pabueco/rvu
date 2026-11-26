@@ -1,7 +1,7 @@
 <script lang="ts">
 import type { TabsProps } from '@nuxt/ui'
-import type { ShortcutId } from '~/shortcuts'
-import { whenPicked } from '~/whenPicked'
+import type { ShortcutId } from '~/lib/shortcuts'
+import { whenPicked } from '~/lib/whenPicked'
 
 export type Segment<T extends string> = {
   label: string

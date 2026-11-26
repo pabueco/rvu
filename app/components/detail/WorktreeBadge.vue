@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { folderName, worktreeSync } from '@core/domain/worktrees'
 import { commitsMark } from '@core/views/localSync'
-import { shortcutKeys } from '~/shortcuts'
+import { shortcutKeys } from '~/lib/shortcuts'
 
 // Where the PR on screen is checked out. Hovering tells how it stands, a click opens it
 // in the editor, and the chevron or a right-click offers the rest. The header shows it,

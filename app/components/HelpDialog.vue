@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { STATE_LABELS, STATE_ORDER, type ThreadState } from '@core/domain/threadState'
-import { shortcutKeys } from '~/shortcuts'
+import { shortcutKeys } from '~/lib/shortcuts'
 
 const open = defineModel<boolean>('open', { required: true })
 const { shortcutsOpen } = useAppDialogs()

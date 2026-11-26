@@ -1,5 +1,5 @@
 import type { ThreadView } from '@core/domain/threadView'
-import { REVIEW_VERDICTS } from '~/badges'
+import { REVIEW_VERDICTS } from '~/lib/badges'
 import type { SendAction } from './sendAction'
 
 /**

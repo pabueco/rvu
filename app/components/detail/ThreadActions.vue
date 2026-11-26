@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { ThreadView } from '@core/domain/threadView'
 import { canToggleResolved } from '@core/domain/types'
-import { errorText } from '~/errorText'
+import { errorText } from '~/lib/errorText'
 
 /**
  * Resolve and Mark done look alike but reach different people: one changes the thread on

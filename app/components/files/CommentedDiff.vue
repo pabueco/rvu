@@ -4,8 +4,8 @@ import type { CommentPlace, PullRequest } from '@core/domain/types'
 import type { SideLines } from '@core/domain/codeLocation'
 import { isCollapsed, settledOf } from '@core/views/commentCollapse'
 import { commentItems, type CommentItem } from '@core/views/diffComments'
-import { COMMENT_COLUMN, COMMENT_GAP, commentLayoutFor, MIN_CODE_WIDTH_BESIDE } from '~/codeDisplay'
-import type { LineMark } from '~/diffMarks'
+import { COMMENT_COLUMN, COMMENT_GAP, commentLayoutFor, MIN_CODE_WIDTH_BESIDE } from '~/lib/codeDisplay'
+import type { LineMark } from '~/lib/diffMarks'
 
 /** A file's diff with its threads and new comments, at their lines or beside them. */
 const props = defineProps<{

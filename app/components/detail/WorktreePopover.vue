@@ -2,8 +2,8 @@
 import type { SyncStatus } from '@core/domain/prFiles'
 import type { LocalWorktree } from '@core/domain/worktrees'
 import { changesNote, commitsMark, syncSummary } from '@core/views/localSync'
-import { HOVER_POPOVER } from '~/hoverPopover'
-import { shortcutKeys } from '~/shortcuts'
+import { HOVER_POPOVER } from '~/lib/hoverPopover'
+import { shortcutKeys } from '~/lib/shortcuts'
 
 // Where the PR on screen is checked out and how it stands, on hover. When the commits
 // differ, whether the changes do too takes the Files tab's load, so it's asked for

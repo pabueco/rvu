@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CHECKOUT_DESCRIPTION } from '~/checkout'
+import { CHECKOUT_DESCRIPTION } from '~/lib/checkout'
 
 const props = defineProps<{ repo: string }>()
 const open = defineModel<boolean>('open', { required: true })

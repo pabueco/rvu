@@ -3,7 +3,7 @@ import type { PrRole } from '@core/domain/roles'
 import { turnHeadline } from '@core/domain/stackTurn'
 import { collapseKeys } from '@core/views/collapseKeys'
 import type { SidebarStack } from '@core/views/sidebar'
-import { progressLabelClass, stackIconClass } from '~/progressStyles'
+import { progressLabelClass, stackIconClass } from '~/lib/progressStyles'
 
 const props = defineProps<{
   stack: SidebarStack

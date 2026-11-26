@@ -8,9 +8,9 @@ import {
   type ChangeMarkers,
   type CommentPlacement,
   type DiffLayout,
-} from '~/codeDisplay'
+} from '~/lib/codeDisplay'
 import { SAMPLE_PATCH } from './samplePatch'
-import { whenPicked } from '~/whenPicked'
+import { whenPicked } from '~/lib/whenPicked'
 
 const { codeDisplay, setCodeDisplay } = usePreferences()
 

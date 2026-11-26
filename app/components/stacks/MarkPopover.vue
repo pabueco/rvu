@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { sameLogin } from '@core/domain/threadState'
 import type { StackPr } from '@core/views/stacks'
-import { HOVER_POPOVER } from '~/hoverPopover'
-import { progressLabelClass } from '~/progressStyles'
+import { HOVER_POPOVER } from '~/lib/hoverPopover'
+import { progressLabelClass } from '~/lib/progressStyles'
 
 // What a mark in a stack's strip stands for: the status its PRs share, then each PR's
 // description and author, top of the stack first as in the list. Each opens its PR.

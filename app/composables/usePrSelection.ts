@@ -1,7 +1,7 @@
 import { bulkReviewRequests, bulkStateChanges, keysBetween, type BulkPrState } from '@core/domain/bulkEdit'
 import { keysByRepo, type PullRequest } from '@core/domain/types'
 import { plural } from '@core/domain/words'
-import { errorText } from '~/errorText'
+import { errorText } from '~/lib/errorText'
 import { useStacks } from './useStacks'
 import { useWorkspace } from './useWorkspace'
 import { services, whenReady } from './workspace/services'

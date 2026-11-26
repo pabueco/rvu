@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { ReplyPlacement } from '~/composables/usePreferences'
-import { findShortcut } from '~/shortcuts'
+import { findShortcut } from '~/lib/shortcuts'
 
 const { replyPlacement, setReplyPlacement, splitPreview, setSplitPreview, autoSend, setAutoSend } = usePreferences()
 

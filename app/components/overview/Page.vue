@@ -2,7 +2,7 @@
 import { isYourMove, TURN_LABELS } from '@core/domain/stackTurn'
 import { OVERVIEW_SORTS, overviewRoleCounts, stackRowKey, type OverviewSort } from '@core/views/overview'
 import type { StackView } from '@core/views/stacks'
-import { ROW_COLUMNS, WIDE_ONLY } from '~/rowColumns'
+import { ROW_COLUMNS, WIDE_ONLY } from '~/lib/rowColumns'
 
 // The Overview: every open stack and PR the viewer has a part in, of one repo or all
 // of them, grouped by whose move it is. Stacks start collapsed, and open to the same

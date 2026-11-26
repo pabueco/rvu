@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { EDITOR_PRESETS, EDITOR_VARIABLES, type EditorId } from '@core/domain/editor'
-import { whenPicked } from '~/whenPicked'
+import { whenPicked } from '~/lib/whenPicked'
 
 const { label: editorName, open: openEditor } = useEditor()
 const { editor, setEditor, checkouts } = usePreferences()

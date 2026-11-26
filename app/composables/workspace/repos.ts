@@ -1,7 +1,7 @@
 import type { ProviderMode } from '@core/domain/prLinks'
 import { parseRepoInput } from '@core/domain/repos'
 import { HostError } from '@core/sync/interfaces'
-import { errorText } from '~/errorText'
+import { errorText } from '~/lib/errorText'
 import { checkoutsPreference, providerModesPreference } from '../preferences/settings'
 import { isAvailable } from './navigation'
 import { services } from './services'

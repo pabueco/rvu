@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Action } from '@core/actions/action'
-import { ACTION_MODES } from '~/actionModes'
+import { ACTION_MODES } from '~/lib/actionModes'
 
 // Changes save at once, through the action editor or the remove button.
 const { actions, setActions } = usePreferences()

@@ -1,6 +1,6 @@
 <script setup lang="ts" generic="I extends { label: string; value: string }">
 import type { RadioGroupItem } from '@nuxt/ui'
-import { whenPicked } from '~/whenPicked'
+import { whenPicked } from '~/lib/whenPicked'
 
 // A radio group of cards, each showing a small picture above its label.
 const props = defineProps<{

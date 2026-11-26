@@ -1,4 +1,4 @@
-import { errorText } from '~/errorText'
+import { errorText } from '~/lib/errorText'
 
 /** Runs an action and shows its failure as a toast. Resolves to whether it went through. */
 export function useAttempt() {

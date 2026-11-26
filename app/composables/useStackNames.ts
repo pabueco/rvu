@@ -7,7 +7,7 @@ import {
 } from '@core/domain/stackNames'
 import { LlmError } from '@core/llm/provider'
 import type { SidebarStack } from '@core/views/sidebar'
-import { STACK_NAMING_DEBOUNCE_MS } from '~/time'
+import { STACK_NAMING_DEBOUNCE_MS } from '~/lib/time'
 import { stackNameStylePreference } from './preferences/settings'
 import { llmQueue, stackNamesEnabled } from './useLlm'
 import { useWorkspace } from './useWorkspace'

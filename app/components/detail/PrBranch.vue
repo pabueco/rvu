@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { shortcutKeys, type ShortcutId } from '~/shortcuts'
+import { shortcutKeys, type ShortcutId } from '~/lib/shortcuts'
 
 defineProps<{
   headRef: string

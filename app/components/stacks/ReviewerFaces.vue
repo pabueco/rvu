@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { describeReviewers, verdictGroups, type Reviewer, type Verdict } from '@core/domain/reviewers'
-import { REVIEW_BADGES, type Badge } from '~/badges'
+import { REVIEW_BADGES, type Badge } from '~/lib/badges'
 
 const props = defineProps<{
   people: Reviewer[]

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { SizeRange } from '~/displaySize'
+import type { SizeRange } from '~/lib/displaySize'
 
 // A size within its range, with a Reset that only shows once it's changed.
 defineProps<{ range: SizeRange; unit: string; id?: string }>()

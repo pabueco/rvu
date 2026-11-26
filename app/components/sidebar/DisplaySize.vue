@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CONTENT_TEXT_SIZE, UI_ZOOM } from '~/displaySize'
+import { CONTENT_TEXT_SIZE, UI_ZOOM } from '~/lib/displaySize'
 
 const { uiZoom, setUiZoom, contentTextSize, setContentTextSize } = usePreferences()
 

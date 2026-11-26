@@ -3,8 +3,8 @@ import { shortAgo } from '@core/domain/preview'
 import { reviewLabel, reviewStatus, type ReviewStatus } from '@core/domain/prStatus'
 import { REVIEWER_STATE_LABELS, reviewers, type Reviewer, type ReviewerState } from '@core/domain/reviewers'
 import type { PullSnapshot } from '@core/domain/types'
-import { REVIEW_BADGES, type Badge } from '~/badges'
-import { HOVER_POPOVER } from '~/hoverPopover'
+import { REVIEW_BADGES, type Badge } from '~/lib/badges'
+import { HOVER_POPOVER } from '~/lib/hoverPopover'
 
 // The review status, with who reviews on hover, and for the PR's author the chevron that
 // changes who's asked. One control, so a status is never contradicted by a picker beside it

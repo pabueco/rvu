@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { findShortcut, type EditorShortcutId, type ShortcutId } from '~/shortcuts'
+import { findShortcut, type EditorShortcutId, type ShortcutId } from '~/lib/shortcuts'
 
 type Id = ShortcutId | EditorShortcutId
 

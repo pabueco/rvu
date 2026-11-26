@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { ThreadView } from '@core/domain/threadView'
 import type { PendingReviewComment, ReviewVerdict } from '@core/domain/types'
-import { REVIEW_VERDICTS } from '~/badges'
+import { REVIEW_VERDICTS } from '~/lib/badges'
 
 /** Whether the main thread's reply is a comment or a review, and with which verdict. */
 const props = defineProps<{

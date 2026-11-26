@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { formatForDisplay, type RegisterableHotkey } from '@tanstack/vue-hotkeys'
-import type { ShortcutKeys } from '~/shortcuts'
+import type { ShortcutKeys } from '~/lib/shortcuts'
 
 const props = defineProps<{ keys: ShortcutKeys; size?: 'sm' | 'md' | 'lg' }>()
 

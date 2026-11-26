@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { EditorContext } from '@core/compose/editing'
-import type { ShortcutId } from '~/shortcuts'
+import type { ShortcutId } from '~/lib/shortcuts'
 import type { EditorHandle } from './editorHandle'
 import { useAttachmentUpload } from './useAttachmentUpload'
 import { useMarkdownPreview, type EditorMode } from './useMarkdownPreview'

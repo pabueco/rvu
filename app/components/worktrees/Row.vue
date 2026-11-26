@@ -5,7 +5,7 @@ import { folderName, worktreeSync } from '@core/domain/worktrees'
 import { plural } from '@core/domain/words'
 import { commitsMark, worktreeSyncNote } from '@core/views/localSync'
 import type { WorktreeRow } from '@core/views/worktrees'
-import { PR_STATE_BADGES } from '~/badges'
+import { PR_STATE_BADGES } from '~/lib/badges'
 import { WORKTREE_COLUMNS } from './columns'
 
 // A folder on the Worktrees page: where it is, what's checked out there and how it

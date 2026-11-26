@@ -4,8 +4,8 @@ import { sameLogin } from '@core/domain/threadState'
 import { isLongWait, prWaitingSince } from '@core/views/overview'
 import { isStatusLoading } from '@core/views/sidebar'
 import type { StackPr } from '@core/views/stacks'
-import { progressLabelClass } from '~/progressStyles'
-import { LANE, ROW_COLUMNS, WIDE_ONLY } from '~/rowColumns'
+import { progressLabelClass } from '~/lib/progressStyles'
+import { LANE, ROW_COLUMNS, WIDE_ONLY } from '~/lib/rowColumns'
 
 // A PR as one row on the Overview and the Stack tab, on a stack row's columns, whether
 // it's in a stack or on its own. A side branch's glyph and title move right a lane per

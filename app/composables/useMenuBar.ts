@@ -1,7 +1,7 @@
 import { filterByRole, roleCounts } from '@core/views/roleFilter'
 import { prGroupHeader, threadCard, type PrGroupHeader } from '@core/views/threadCard'
 import { groupByStackAndPr } from '@core/views/threadGroups'
-import { errorText } from '~/errorText'
+import { errorText } from '~/lib/errorText'
 import {
   MENU_BAR_ACTION,
   MENU_BAR_OPENED,

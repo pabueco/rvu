@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { filePatch, isGenerated } from '@core/domain/prFiles'
 import { plural } from '@core/domain/words'
-import { shortcutKeys } from '~/shortcuts'
+import { shortcutKeys } from '~/lib/shortcuts'
 
 const files = usePrFiles()
 const commands = usePrCommands()

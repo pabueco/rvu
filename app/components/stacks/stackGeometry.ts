@@ -1,4 +1,4 @@
-import { GLYPH_X, LANE, ROW_HEIGHT } from '~/rowColumns'
+import { GLYPH_X, LANE, ROW_HEIGHT } from '~/lib/rowColumns'
 
 // Where a stack's marks and lines go, in pixels. Parameter types name only what is read,
 // so callers pass their full PRs and tests pass bare keys.

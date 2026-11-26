@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { describeReviewers } from '@core/domain/reviewers'
 import type { SidebarPr } from '@core/views/sidebar'
-import { progressLabelClass } from '~/progressStyles'
+import { progressLabelClass } from '~/lib/progressStyles'
 
 const props = defineProps<{ item: SidebarPr; nested?: boolean }>()
 const { selection, select } = useWorkspace()

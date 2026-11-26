@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { HotkeysProvider } from '@tanstack/vue-hotkeys'
-import { errorText } from '~/errorText'
+import { errorText } from '~/lib/errorText'
 import { ghStatus, insideMenuBarPanel, insideTauri, openExternal, type GhStatus } from '~/platform/tauri'
 
 const { phase, failure, start } = useWorkspace()

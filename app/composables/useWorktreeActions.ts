@@ -1,4 +1,4 @@
-import type { ShortcutId } from '~/shortcuts'
+import type { ShortcutId } from '~/lib/shortcuts'
 import { revealInFinder } from '~/platform/tauri'
 import { useCopy } from './useCopy'
 import { useEditor } from './useEditor'

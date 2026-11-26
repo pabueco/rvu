@@ -1,7 +1,7 @@
 import type { NotificationSettings } from '@core/domain/notifications'
 import type { FilterableFolder, FolderId, FolderView } from '@core/views/folders'
 import type { RoleFilter } from '@core/views/roleFilter'
-import type { CodeDisplay } from '~/codeDisplay'
+import type { CodeDisplay } from '~/lib/codeDisplay'
 import {
   actionsPreference,
   autoSendPreference,

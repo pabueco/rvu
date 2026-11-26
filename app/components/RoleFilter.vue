@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { TabsProps } from '@nuxt/ui'
 import { ROLE_FILTERS, type RoleCounts, type RoleFilter } from '@core/views/roleFilter'
-import type { ShortcutId } from '~/shortcuts'
+import type { ShortcutId } from '~/lib/shortcuts'
 import type { Segment } from './SegmentedControl.vue'
 
 // All, Mine or Reviewing, as the app's segmented control, wherever a list can be narrowed

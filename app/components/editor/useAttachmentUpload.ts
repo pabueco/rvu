@@ -7,7 +7,7 @@ import {
 } from '@core/compose/attachments'
 import type { EditorContext } from '@core/compose/editing'
 import { HostError } from '@core/sync/interfaces'
-import { errorText } from '~/errorText'
+import { errorText } from '~/lib/errorText'
 import type { EditorHandle } from './editorHandle'
 
 /**

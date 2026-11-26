@@ -9,10 +9,10 @@ import {
   type CommandBarPerson,
   type CommandBarPr,
 } from '@core/views/commandBar'
-import { ACTION_MODES } from '~/actionModes'
+import { ACTION_MODES } from '~/lib/actionModes'
 import { openExternal } from '~/platform/tauri'
-import { PR_STATE_BADGES } from '~/badges'
-import { APP_COMMANDS, findShortcut, PR_COMMANDS, type ShortcutId } from '~/shortcuts'
+import { PR_STATE_BADGES } from '~/lib/badges'
+import { APP_COMMANDS, findShortcut, PR_COMMANDS, type ShortcutId } from '~/lib/shortcuts'
 
 const { commandBarOpen: open } = useAppDialogs()
 const {

@@ -26,7 +26,7 @@ Aim for a clean, maintainable architecture and clean, readable code. Keep it as 
 - Prefer Nuxt UI components over custom HTML and CSS.
 - Styles live with their component, in `<style scoped>`. `main.css` holds only theme tokens and truly global rules, and `markdown.css` the rules for rendered markdown. A child's root gets the parent's scope id, but its inner elements don't.
 - Look for a shared definition before writing one:
-  - Icon, color and label maps go in `app/badges.ts`, keyed `icon`, `color` (a Nuxt UI color) and `text` (a text class). Bind them field by field, not with `v-bind`.
+  - Icon, color and label maps go in `app/lib/badges.ts`, keyed `icon`, `color` (a Nuxt UI color) and `text` (a text class). Bind them field by field, not with `v-bind`.
   - Counted words use `plural()`.
   - Repeated UI behavior has a composable: `useScrollIntoView`, `useElementWidth`, `useBusy`, `useAttempt` for error toasts, and `useWindowFocus`.
   - Repeated controls have a component: `SegmentedControl`, `settings/PictureChoice` and `InlineTag`.
@@ -35,7 +35,7 @@ Aim for a clean, maintainable architecture and clean, readable code. Keep it as 
 - Where files go:
   - A component's folder becomes its name prefix (`stacks/PrRow.vue` is `<StacksPrRow>`), so shared pieces sit at the top level.
   - `components/` holds only `.vue` files and the helpers private to one folder.
-  - Anything shared goes in `app/`, composables in `app/composables/`.
+  - Anything shared goes in `app/lib/` (not `app/utils/`, which Nuxt auto-imports), composables in `app/composables/`.
   - Tauri is reached only through `app/platform/`.
 - Templates read top to bottom:
   - Derive classes, labels and sentences in `<script>`, with no nested ternaries or `}}<template>` whitespace tricks in markup.

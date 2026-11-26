@@ -3,7 +3,7 @@ import { Unicode11Addon } from '@xterm/addon-unicode11'
 import { WebLinksAddon } from '@xterm/addon-web-links'
 import { Terminal, type ITheme } from '@xterm/xterm'
 import '@xterm/xterm/css/xterm.css'
-import { errorText } from '~/errorText'
+import { errorText } from '~/lib/errorText'
 import { openExternal } from './tauri'
 import { runAttach, runInput, runResize } from './runs'
 

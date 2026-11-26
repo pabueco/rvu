@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Turn } from '@core/domain/stackTurn'
 import type { StackPr } from '@core/views/stacks'
-import { ROW_COLUMNS } from '~/rowColumns'
+import { ROW_COLUMNS } from '~/lib/rowColumns'
 import { laneX, railGeometry } from './stackGeometry'
 
 // A stack's PRs, top first, each a PR row whose glyph sits on a rail that shows what

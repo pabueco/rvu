@@ -1,5 +1,5 @@
 import { editorEnv, editorLabel, editorLaunch, editorProgram, vscodeLink, type EditorTarget } from '@core/domain/editor'
-import { errorText } from '~/errorText'
+import { errorText } from '~/lib/errorText'
 import { EDITOR_NOT_FOUND, editorOpen, openExternal } from '~/platform/tauri'
 import { editorPreference } from './preferences/settings'
 import { whenReady } from './workspace/services'

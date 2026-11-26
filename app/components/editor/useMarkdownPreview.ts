@@ -1,4 +1,4 @@
-import { errorText } from '~/errorText'
+import { errorText } from '~/lib/errorText'
 
 export type EditorMode = 'write' | 'split' | 'preview'
 

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { checksLabel } from '@core/domain/prStatus'
 import type { CheckKind, CheckSummary } from '@core/domain/types'
-import { CHECK_BADGES } from '~/badges'
+import { CHECK_BADGES } from '~/lib/badges'
 
 const props = defineProps<{ checks: CheckSummary }>()
 

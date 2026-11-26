@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { ProgressTone } from '@core/domain/prProgress'
-import { REVIEW_BADGES, type Badge } from '~/badges'
+import { REVIEW_BADGES, type Badge } from '~/lib/badges'
 
 // Shape and color say whose move it is, so a column of them reads at a glance. The two
 // the viewer can act on now are drawn filled, so they stand out from the rest.

@@ -12,7 +12,7 @@ import {
   showMainWindow,
   showNotification,
 } from '~/platform/tauri'
-import { NOTIFY_DEBOUNCE_MS } from '~/time'
+import { NOTIFY_DEBOUNCE_MS } from '~/lib/time'
 import { notificationsPreference } from './preferences/settings'
 import { openRun } from './useActionRuns'
 import { usePreferences } from './usePreferences'

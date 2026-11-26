@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { shortAgo } from '@core/domain/preview'
 import { PR_STATE_LABELS, prState } from '@core/domain/prStatus'
-import { PR_STATE_BADGES } from '~/badges'
-import { shortcutKeys, type ShortcutId } from '~/shortcuts'
+import { PR_STATE_BADGES } from '~/lib/badges'
+import { shortcutKeys, type ShortcutId } from '~/lib/shortcuts'
 
 const { currentPr, selection, snapshots, titleParser } = useWorkspace()
 const commands = usePrCommands()

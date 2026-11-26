@@ -1,7 +1,7 @@
 import { isRunning } from '@core/actions/run'
-import { errorText } from '~/errorText'
+import { errorText } from '~/lib/errorText'
 import { appRestart, checkForUpdate, listenTo, type Update } from '~/platform/tauri'
-import { UPDATE_CHECK_EVERY_MS } from '~/time'
+import { UPDATE_CHECK_EVERY_MS } from '~/lib/time'
 import { useActionRuns } from './useActionRuns'
 import { useAppDialogs } from './useAppDialogs'
 

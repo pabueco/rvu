@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { previewOf } from '@core/domain/preview'
 import { draftLocation, draftThreadKey, type Draft, type DraftStatus } from '@core/drafts/drafts'
-import { DRAFT_BADGES, type Badge } from '~/badges'
+import { DRAFT_BADGES, type Badge } from '~/lib/badges'
 
 const props = defineProps<{
   draft: Draft

@@ -2,7 +2,7 @@
 import type { BulkPrState } from '@core/domain/bulkEdit'
 import type { StackPr } from '@core/views/stacks'
 import { useHotkeys } from '@tanstack/vue-hotkeys'
-import { PR_STATE_BADGES } from '~/badges'
+import { PR_STATE_BADGES } from '~/lib/badges'
 
 // Floats over the bottom of the Stack tab or the Overview while PRs are being picked,
 // with one control per change that can be made to all of them.

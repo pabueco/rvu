@@ -3,7 +3,7 @@ import { shortAgo } from '@core/domain/preview'
 import { inlineCommentsLabel } from '@core/domain/threadTimeline'
 import type { DraftStatus } from '@core/drafts/drafts'
 import type { ThreadCardModel } from '@core/views/threadCard'
-import { DRAFT_BADGES } from '~/badges'
+import { DRAFT_BADGES } from '~/lib/badges'
 
 const DRAFT_LABELS = {
   held: 'Has a draft',

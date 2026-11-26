@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
 import { resolvingLabel } from '@core/compose/reply'
-import { shortcutKeys, type EditorShortcutId } from '~/shortcuts'
+import { shortcutKeys, type EditorShortcutId } from '~/lib/shortcuts'
 import type { SendAction } from './sendAction'
 
 /**

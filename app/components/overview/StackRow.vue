@@ -3,8 +3,8 @@ import { shortAgo } from '@core/domain/preview'
 import { turnHeadline } from '@core/domain/stackTurn'
 import { isLongWait, stackWaitingSince } from '@core/views/overview'
 import { authorNames, type StackView } from '@core/views/stacks'
-import { progressLabelClass, stackIconClass } from '~/progressStyles'
-import { ROW_COLUMNS, WIDE_ONLY } from '~/rowColumns'
+import { progressLabelClass, stackIconClass } from '~/lib/progressStyles'
+import { ROW_COLUMNS, WIDE_ONLY } from '~/lib/rowColumns'
 
 // A stack on the Overview, on the PR rows' columns: what it is, its most relevant turn
 // as its status, its strip where a PR has its reviewers, then its PRs' facts added up.

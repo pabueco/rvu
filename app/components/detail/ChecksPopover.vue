@@ -2,8 +2,8 @@
 import { CHECK_FAILURE_LABELS, checkSections, checksBreakdown } from '@core/domain/prStatus'
 import type { CheckItem, CheckKind, CheckSummary } from '@core/domain/types'
 import { collapseKeys } from '@core/views/collapseKeys'
-import { CHECK_BADGES } from '~/badges'
-import { HOVER_POPOVER } from '~/hoverPopover'
+import { CHECK_BADGES } from '~/lib/badges'
+import { HOVER_POPOVER } from '~/lib/hoverPopover'
 import { openExternal } from '~/platform/tauri'
 
 // A PR's checks on hover, failing first with what went wrong, each opening its run.

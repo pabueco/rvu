@@ -14,8 +14,8 @@ import { filesOf } from '@core/views/fileTree'
 import type { WorktreeGroupId } from '@core/views/worktrees'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { defineComponent } from 'vue'
-import { CONTENT_TEXT_SIZE, IMAGE_MAX_WIDTH, UI_ZOOM } from '~/displaySize'
-import { errorText } from '~/errorText'
+import { CONTENT_TEXT_SIZE, IMAGE_MAX_WIDTH, UI_ZOOM } from '~/lib/displaySize'
+import { errorText } from '~/lib/errorText'
 import { createWorld, setWorld, type World } from './world'
 
 /** The bounds the size settings are held to. */
@@ -321,7 +321,7 @@ export {
   SAVE_DELAY_MS,
   STACK_NAMING_DEBOUNCE_MS,
   UPDATE_CHECK_EVERY_MS,
-} from '~/time'
+} from '~/lib/time'
 export { MAX_RUNS } from '@core/actions/run'
 
 type Started = Awaited<ReturnType<typeof startApp>>

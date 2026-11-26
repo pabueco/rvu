@@ -1,4 +1,4 @@
-import { errorText } from '~/errorText'
+import { errorText } from '~/lib/errorText'
 
 /** What an action is busy with, and the error it ended in, for buttons that show a spinner and a message. */
 export function useBusy<K extends string>() {

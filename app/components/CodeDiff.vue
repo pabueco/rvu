@@ -8,9 +8,9 @@ import {
   type FileDiffOptions,
   type SelectedLineRange,
 } from '@pierre/diffs'
-import { diffOptions, diffStyleFor } from '~/codeDisplay'
-import { markCss, pierreSide, type LineMark } from '~/diffMarks'
-import { errorText } from '~/errorText'
+import { diffOptions, diffStyleFor } from '~/lib/codeDisplay'
+import { markCss, pierreSide, type LineMark } from '~/lib/diffMarks'
+import { errorText } from '~/lib/errorText'
 
 type LoadContents = () => Promise<{ old: string; new: string }>
 type LineRange = { side: DiffSide; start: number; end: number }
