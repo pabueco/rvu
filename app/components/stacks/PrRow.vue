@@ -1,11 +1,9 @@
 <script setup lang="ts">
 import { shortAgo } from '@core/domain/preview'
 import { sameLogin } from '@core/domain/threadState'
-import { describeReviewers, verdictGroups, type Reviewer, type Verdict } from '@core/domain/reviewers'
 import { isLongWait, prWaitingSince } from '@core/views/overview'
 import { isStatusLoading } from '@core/views/sidebar'
 import type { StackPr } from '@core/views/stacks'
-import { REVIEW_BADGES, type Badge } from '~/badges'
 import { progressLabelClass } from '~/progressStyles'
 import { LANE, ROW_COLUMNS, WIDE_ONLY } from '~/rowColumns'
 
@@ -41,31 +39,6 @@ const unknown = computed(() => isStatusLoading(props.item, prLoad.value))
 const kind = computed(() => [props.item.title.type, props.item.title.scope].filter(Boolean).join(' · '))
 
 const byViewer = computed(() => !!viewer.value && sameLogin(props.item.pr.author?.login, viewer.value.login))
-
-/** People get their picture, teams the team icon. */
-const reviewerActor = (r: Reviewer) => ({
-  login: r.name,
-  kind: r.kind === 'bot' ? ('bot' as const) : ('user' as const),
-})
-
-// Each verdict is said once, in the status glyphs' shapes, followed by whoever gave it,
-// so faces can overlap without hiding what anyone said.
-const VERDICT_GLYPHS: Record<Verdict, Pick<Badge, 'icon' | 'text'>> = {
-  changes_requested: REVIEW_BADGES.changes_requested,
-  approved: REVIEW_BADGES.approved,
-  commented: REVIEW_BADGES.commented,
-  pending: { icon: 'i-lucide-clock', text: 'text-muted' },
-}
-/** Faces per verdict before the rest become a count. */
-const FACES = 3
-const reviewerGroups = computed(() =>
-  verdictGroups(props.item.progress?.people ?? []).map(group => ({
-    verdict: group.verdict,
-    glyph: VERDICT_GLYPHS[group.verdict],
-    faces: group.people.slice(0, FACES),
-    hiddenCount: Math.max(0, group.people.length - FACES),
-  })),
-)
 
 const titleClass = computed(() => [
   props.item.pr.isDraft ? 'text-muted' : 'text-highlighted',
@@ -153,20 +126,7 @@ useScrollIntoView(root, () => props.current)
 
     <span class="min-w-0 items-center overflow-hidden" :class="WIDE_ONLY">
       <USkeleton v-if="pending && !item.loaded" class="h-3 w-12" />
-      <AppTooltip v-else-if="item.progress?.people.length" :text="describeReviewers(item.progress.people)">
-        <span class="flex items-center gap-2.5">
-          <span v-for="group in reviewerGroups" :key="group.verdict" class="flex shrink-0 items-center gap-1">
-            <UIcon :name="group.glyph.icon" class="size-3.5 shrink-0" :class="group.glyph.text" />
-            <span class="flex -space-x-1">
-              <template v-for="r in group.faces" :key="r.name">
-                <UIcon v-if="r.kind === 'team'" name="i-lucide-users" class="size-[18px] text-muted" />
-                <DetailMessageAvatar v-else :actor="reviewerActor(r)" size="small" />
-              </template>
-            </span>
-            <span v-if="group.hiddenCount" class="text-sm text-muted tabular-nums">+{{ group.hiddenCount }}</span>
-          </span>
-        </span>
-      </AppTooltip>
+      <StacksReviewerFaces v-else-if="item.progress?.people.length" :people="item.progress.people" />
     </span>
 
     <span class="flex items-center text-sm">
