@@ -6,7 +6,6 @@ import { canReplyIn, canResolve, type ReviewVerdict } from '@core/domain/types'
 import { canBeEmpty } from '@core/drafts/drafts'
 import { REVIEW_BADGES, type Badge } from '~/badges'
 import { services } from '~/composables/useWorkspace'
-import { errorText } from '~/errorText'
 
 const props = defineProps<{
   view: ThreadView
@@ -39,8 +38,7 @@ const draft = computed(() => drafts.value.get(key.value) ?? null)
 
 // The box is rebuilt per thread, so this picks up the saved draft.
 const body = ref(draft.value?.body ?? '')
-const busy = ref<'send' | 'queue' | 'review' | null>(null)
-const actionError = ref<string | null>(null)
+const { busy, error: actionError, run } = useBusy<'send' | 'queue' | 'review'>()
 const editor = ref<{ focus(): void; appendBlock(text: string): void } | null>(null)
 
 const editorContext = computed(() => editorContextOf(props.view))
@@ -142,18 +140,6 @@ watch(body, value => {
 })
 
 onBeforeUnmount(() => void flushText(key.value))
-
-async function run(what: NonNullable<typeof busy.value>, action: () => Promise<void>) {
-  busy.value = what
-  actionError.value = null
-  try {
-    await action()
-  } catch (e) {
-    actionError.value = errorText(e)
-  } finally {
-    busy.value = null
-  }
-}
 
 const send = () => {
   if (!canSend.value) return

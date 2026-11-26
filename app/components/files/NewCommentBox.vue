@@ -6,7 +6,6 @@ import { placeLabel, sideLines } from '@core/domain/codeLocation'
 import { previewOf } from '@core/domain/preview'
 import type { PullRequest } from '@core/domain/types'
 import { writtenOnOlderHead, type NewCommentDraft } from '@core/drafts/drafts'
-import { errorText } from '~/errorText'
 
 /**
  * `hunks` are the file's, for suggesting changes to the lines commented on. With `autofocus`,
@@ -48,8 +47,7 @@ watch(body, value => {
 })
 onBeforeUnmount(() => void flushText(key.value))
 
-const busy = ref<ReplyHow | null>(null)
-const actionError = ref<string | null>(null)
+const { busy, error: actionError, run } = useBusy<ReplyHow>()
 const error = computed(() => actionError.value ?? props.draft.error)
 const uploading = computed(() => hasUploadPlaceholder(body.value))
 const canSend = computed(() => body.value.trim().length > 0 && !busy.value && !uploading.value)
@@ -59,15 +57,9 @@ const pendingReview = computed(() => snapshots.value.get(props.pr.key)?.pendingR
 
 async function send(how: ReplyHow) {
   if (!canSend.value) return
-  busy.value = how
-  actionError.value = null
-  try {
+  await run(how, async () => {
     await sendNewComment(key.value, how)
-  } catch (e) {
-    actionError.value = errorText(e)
-  } finally {
-    busy.value = null
-  }
+  })
 }
 
 const action = (how: ReplyHow, label: string, tooltip: string) => ({ id: how, label, tooltip, run: () => send(how) })
