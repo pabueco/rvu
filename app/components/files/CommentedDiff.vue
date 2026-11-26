@@ -19,7 +19,7 @@ const props = defineProps<{
 
 const files = usePrFiles()
 const { draftStatuses, newCommentsOn, startNewComment } = useDrafts()
-const { codeDisplay } = useCodeDisplay()
+const { codeDisplay } = usePreferences()
 const attempt = useAttempt()
 
 const commenting = computed(() => files.canCommentOn(props.file.path))

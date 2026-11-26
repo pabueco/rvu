@@ -56,7 +56,7 @@ const APP_SURFACE = `
   --diffs-bg-separator-override: var(--ui-bg-elevated);
 }`
 
-const { codeDisplay } = useCodeDisplay()
+const { codeDisplay } = usePreferences()
 const colorMode = useColorMode()
 const toast = useToast()
 

@@ -1,14 +1,11 @@
-import { codeDisplayPreference, usePreferences } from './usePreferences'
+import { codeDisplayPreference } from './usePreferences'
 import { whenReady } from './workspace/services'
 
-const { codeDisplay } = usePreferences()
 let initialized = false
 
-/** How code looks: the diff settings and the code font. */
+/** Loads how code looks: the diff settings and the code font. Call once, from the app; `usePreferences` has the value. */
 export function useCodeDisplay() {
-  if (!initialized) {
-    initialized = true
-    whenReady(codeDisplayPreference.load)
-  }
-  return { codeDisplay }
+  if (initialized) return
+  initialized = true
+  whenReady(codeDisplayPreference.load)
 }
