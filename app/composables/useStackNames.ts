@@ -2,7 +2,8 @@ import { ROLE_ORDER } from '@core/domain/roles'
 import { cleanStackName, findStackName, stackNameRequest, withStackName } from '@core/domain/stackNames'
 import type { SidebarItem } from '@core/views/sidebar'
 import { STACK_NAMING_DEBOUNCE_MS } from '~/time'
-import { llmQueue } from './useLlm'
+import { LlmError } from '@core/llm/provider'
+import { llmQueue, stackNamesEnabled } from './useLlm'
 import { stackNameStylePreference } from './usePreferences'
 import { services, whenReady } from './workspace/services'
 
@@ -23,7 +24,7 @@ const namingStyle = stackNameStylePreference.value
 const fingerprint = (stack: SidebarStack) => stack.allMembers.map(m => `${m.pr.key}=${m.pr.title}`).join('\n')
 
 async function nameStack(repo: string, stack: SidebarStack, priority: number) {
-  const { savedStackNames, snapshots, stackNamesEnabled } = useWorkspace()
+  const { savedStackNames, snapshots } = useWorkspace()
   const key = fingerprint(stack)
   if (asking.has(key)) return
   asking.add(key)
@@ -58,7 +59,7 @@ async function nameStack(repo: string, stack: SidebarStack, priority: number) {
     savedStackNames.value = { ...savedStackNames.value, [repo]: next }
     await services().store.setSetting(`${SETTING_PREFIX}${repo}`, next)
   } catch (error) {
-    const kind = (error as { kind?: string }).kind
+    const kind = error instanceof LlmError ? error.kind : null
     // Neither says anything about this stack, so it can be asked again.
     if (kind === 'unavailable') void useLlm().refreshStatus()
     else if (kind !== 'cancelled') failed.add(key)
@@ -72,7 +73,7 @@ async function nameStack(repo: string, stack: SidebarStack, priority: number) {
  * is only asked about once, because `asking` already has it.
  */
 function nameMissing() {
-  const { sidebar, savedStackNames, stackNamesEnabled } = useWorkspace()
+  const { sidebar, savedStackNames } = useWorkspace()
   const { ready } = useLlm()
   if (!stackNamesEnabled.value || !ready.value) return
   for (const repo of sidebar.value) {
@@ -127,21 +128,13 @@ export function useStackNames() {
   const api = { regenerateStackNames, namingStyle, setNamingStyle }
   if (initialized) return api
   initialized = true
+  // Started first, so the provider has loaded before any stack is looked at.
+  const { ready } = useLlm()
 
   whenReady(async () => {
-    const { sidebar, stackNamesEnabled } = useWorkspace()
-    const { providerId, ready, loadProvider } = useLlm()
+    const { sidebar } = useWorkspace()
     await stackNameStylePreference.load()
     await loadSaved()
-    await loadProvider()
-
-    watch(
-      providerId,
-      id => {
-        stackNamesEnabled.value = id !== LLM_OFF
-      },
-      { immediate: true },
-    )
 
     let timer: ReturnType<typeof setTimeout> | undefined
     watch(

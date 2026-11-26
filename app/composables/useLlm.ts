@@ -3,6 +3,7 @@ import type { LlmProvider, LlmStatus } from '@core/llm/provider'
 import { createLlmQueue } from '@core/llm/queue'
 import { tauriApfel } from '~/platform/tauri'
 import { persistedSetting } from './persistedSetting'
+import { whenReady } from './workspace/services'
 
 export const LLM_OFF = 'off'
 
@@ -15,6 +16,9 @@ const providerId = providerSetting.value
 const status = shallowRef<LlmStatus | null>(null)
 
 const provider = computed(() => PROVIDERS.find(p => p.id === providerId.value) ?? null)
+
+/** Stacks are named unless the viewer turned the provider off. */
+export const stackNamesEnabled = computed(() => providerId.value !== LLM_OFF)
 
 /** Features ask this queue and don't know which provider answers. */
 export const llmQueue = createLlmQueue(() => provider.value)
@@ -44,7 +48,13 @@ async function setProvider(id: string) {
   await refreshStatus()
 }
 
+let initialized = false
+
 export function useLlm() {
+  if (!initialized) {
+    initialized = true
+    whenReady(loadProvider)
+  }
   return {
     providers: PROVIDERS,
     providerId,
@@ -52,7 +62,6 @@ export function useLlm() {
     status,
     /** True when asking the queue can work. */
     ready: computed(() => status.value?.kind === 'ready'),
-    loadProvider,
     setProvider,
     refreshStatus,
   }

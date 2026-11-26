@@ -26,7 +26,6 @@ export const rateBudgets = shallowRef<Record<string, RateBudget>>({})
 export const local = shallowRef<LocalState>(emptyLocalState())
 export const prLoad = shallowRef<Record<string, 'loading' | 'done' | 'failed'>>({})
 export const savedStackNames = shallowRef<Record<string, SavedStackName[]>>({})
-export const stackNamesEnabled = shallowRef(true)
 
 export const localBranches = shallowRef<Record<string, LocalBranch[]>>({})
 export const graphiteCheckouts = shallowRef<Record<string, boolean>>({})

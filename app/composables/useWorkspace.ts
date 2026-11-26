@@ -37,7 +37,6 @@ import {
   selectedThreadKey,
   selection,
   snapshots,
-  stackNamesEnabled,
   syncStates,
   viewer,
 } from './workspace/state'
@@ -211,7 +210,6 @@ export function useWorkspace() {
     prHeaderOf,
     prLoad,
     savedStackNames,
-    stackNamesEnabled,
     start,
     reload,
     reloading,

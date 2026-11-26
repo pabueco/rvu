@@ -407,6 +407,7 @@ async function startApp() {
   const drafts = (await import('~/composables/useDrafts')).useDrafts()
   ;(await import('~/composables/useTheme')).useTheme()
   ;(await import('~/composables/useNotifications')).useNotifications()
+  ;(await import('~/composables/useLlm')).useLlm()
   const stackNames = (await import('~/composables/useStackNames')).useStackNames()
   ;(await import('~/composables/useMenuBar')).useMenuBar()
   const actionRuns = (await import('~/composables/useActionRuns')).useActionRuns()

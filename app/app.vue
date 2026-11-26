@@ -13,6 +13,7 @@ if (!isPanel) {
   useDrafts()
   useTheme()
   useNotifications()
+  useLlm()
   useStackNames()
   useMenuBar()
   useActionRuns()

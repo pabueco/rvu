@@ -37,6 +37,7 @@ import {
   type ViewGroup,
   waitingView,
 } from '@core/views/threadViews'
+import { stackNamesEnabled } from '../useLlm'
 import { overviewRepoPreference, providerModesPreference, usePreferences } from '../usePreferences'
 import {
   graphiteCheckouts,
@@ -48,7 +49,6 @@ import {
   selectedThreadKey,
   selection,
   snapshots,
-  stackNamesEnabled,
   viewer,
 } from './state'
 
