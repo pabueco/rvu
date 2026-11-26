@@ -512,6 +512,11 @@ pub fn run() {
         .plugin(tauri_plugin_clipboard_manager::init())
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
+            // A driven debug build runs on a copy of the data, which leaves the real data alone.
+            #[cfg(debug_assertions)]
+            let dir = std::env::var_os("CODECOMMS_DATA_DIR")
+                .map(std::path::PathBuf::from)
+                .unwrap_or(dir);
             let db = Db::open(&dir.join("codecomms.db"))?;
             app.manage(db);
             app.manage(GitHub::new());

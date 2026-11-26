@@ -5,6 +5,7 @@
 #   scripts/drive.sh panel '<js>'     the same, in the menu bar's panel
 #   scripts/drive.sh shot <file.png>  capture the window
 #   scripts/drive.sh stop
+# Set CODECOMMS_DATA_DIR to run on a copy of the data instead of the real one.
 DIR="${CODECOMMS_DRIVE_DIR:-${TMPDIR:-/tmp}/codecomms-drive}"
 APP="$(cd "$(dirname "$0")/.." && pwd)/src-tauri/target/debug/bundle/macos/CodeComms.app/Contents/MacOS/codecomms"
 
@@ -12,6 +13,7 @@ case "$1" in
   start)
     mkdir -p "$DIR"; rm -f "$DIR/in.js" "$DIR/out.json"
     CODECOMMS_DRIVE_DIR="$DIR" "$APP" >"$DIR/app.log" 2>&1 &
+    echo $! >"$DIR/app.pid"
     ;;
   eval|panel)
     [ "$1" = panel ] && IN=in.panel.js || IN=in.js
@@ -29,5 +31,6 @@ case "$1" in
     screencapture -x -o -l "$("$(dirname "$0")/window-id.swift" codecomms)" "$2"
     ;;
   stop)
-    pkill -f 'target/debug/bundle/macos/CodeComms.app' ;;
+    # Only the instance this script started, not every debug build that's running.
+    kill "$(cat "$DIR/app.pid")" && rm "$DIR/app.pid" ;;
 esac
