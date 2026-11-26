@@ -1,10 +1,8 @@
 import {
-  DEFAULT_NOTIFICATION_SETTINGS,
   diffInbox,
   notificationsFor,
   wantedThreads,
   type NotificationContent,
-  type NotificationSettings,
   type NotificationTarget,
 } from '@core/domain/notifications'
 import {
@@ -16,16 +14,16 @@ import {
 } from '~/platform/tauri'
 import { NOTIFY_DEBOUNCE_MS } from '~/time'
 import { openRun } from './useActionRuns'
+import { notificationsPreference, usePreferences } from './usePreferences'
 import { services, whenReady } from './workspace/services'
 
 const BASELINE_SETTING = 'notifyBaseline'
-const SETTINGS_SETTING = 'notifications'
 
 let notified: Record<string, string> = {}
 let baselined = new Set<string>()
 let permitted = false
-/** What to notify about, from Settings. Loaded in `setup`, where newer settings fall back to their defaults. */
-export const notificationSettings = shallowRef<NotificationSettings>(DEFAULT_NOTIFICATION_SETTINGS)
+/** What to notify about, from Settings. Loaded in `setup`. */
+export const { notificationSettings, setNotificationSettings } = usePreferences()
 let nextId = 1
 let lastTarget: NotificationTarget = { kind: 'inbox' }
 const targets = new Map<number, NotificationTarget>()
@@ -37,11 +35,6 @@ export function notify(content: NotificationContent) {
   targets.set(id, content.target)
   lastTarget = content.target
   showNotification({ id, title: content.title, body: content.body })
-}
-
-async function setNotificationSettings(changes: Partial<NotificationSettings>) {
-  notificationSettings.value = { ...notificationSettings.value, ...changes }
-  await services().store.setSetting(SETTINGS_SETTING, notificationSettings.value)
 }
 
 function sendTest() {
@@ -56,10 +49,7 @@ async function setup() {
 
   notified = await store.loadNotified()
   baselined = new Set((await store.getSetting<string[]>(BASELINE_SETTING)) ?? [])
-  notificationSettings.value = {
-    ...DEFAULT_NOTIFICATION_SETTINGS,
-    ...(await store.getSetting<Partial<NotificationSettings>>(SETTINGS_SETTING)),
-  }
+  await notificationsPreference.load()
 
   // Not awaited: macOS may wait on a person answering, and sync shouldn't.
   void (async () => {

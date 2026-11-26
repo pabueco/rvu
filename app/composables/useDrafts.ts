@@ -25,13 +25,12 @@ import type { ThreadView } from '@core/domain/threadView'
 import type { CommentPlace, PullRequest, PullSnapshot, ReviewVerdict } from '@core/domain/types'
 import { groupByStackAndPr } from '@core/views/threadGroups'
 import { nowIso, SAVE_DELAY_MS } from '~/time'
+import { autoSendPreference, usePreferences } from './usePreferences'
 import { useWorkspace } from './useWorkspace'
 import { services, whenReady } from './workspace/services'
 
-const AUTO_SEND_SETTING = 'autoSendAfterPush'
-
 const drafts = shallowRef(new Map<string, Draft>())
-const autoSend = ref(false)
+const { autoSend, setAutoSend } = usePreferences()
 const sendingPrs = ref<Record<string, boolean>>({})
 /** A new object each time, so the same count failing twice still counts. */
 const failedPromptSend = ref<{ count: number } | null>(null)
@@ -270,11 +269,6 @@ async function dismissPrompt(prompt: PushPrompt) {
   }
 }
 
-async function setAutoSend(value: boolean) {
-  autoSend.value = value
-  await services().store.setSetting(AUTO_SEND_SETTING, value)
-}
-
 /** A draft left in `sending` means the app died partway. See what really happened. */
 async function recoverInterrupted(draft: Draft) {
   const { engine } = services()
@@ -311,7 +305,7 @@ whenReady(async () => {
   const { store } = services()
   const list = await store.listDrafts()
   drafts.value = new Map(list.map(d => [d.threadKey, d]))
-  autoSend.value = (await store.getSetting<boolean>(AUTO_SEND_SETTING)) ?? false
+  await autoSendPreference.load()
   for (const draft of list) {
     if (draft.status === 'sending') void recoverInterrupted(draft)
   }

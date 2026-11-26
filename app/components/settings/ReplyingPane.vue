@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ReplyPlacement } from '~/composables/useWorkspace'
+import type { ReplyPlacement } from '~/composables/usePreferences'
 import { findShortcut } from '~/shortcuts'
 
 const { replyPlacement, setReplyPlacement, splitPreview, setSplitPreview } = useWorkspace()

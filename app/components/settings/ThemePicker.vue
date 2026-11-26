@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Theme } from '~/composables/useTheme'
+import type { Theme } from '~/composables/usePreferences'
 
 const { theme, setTheme } = useTheme()
 

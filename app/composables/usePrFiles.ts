@@ -32,10 +32,10 @@ import { filesOf, fileTree, seenProgress, treeRows } from '@core/views/fileTree'
 import { nextMatching, stepItem } from '@core/views/navigation'
 import { errorText } from '~/errorText'
 import { gitDiff, gitFetchCommit, gitLocalPr, gitShowFile } from '~/platform/tauri'
+import { filesSourcePreference } from './usePreferences'
 import { useWorkspace } from './useWorkspace'
 import { services, whenReady } from './workspace/services'
 
-const SOURCE_SETTING = 'filesSource'
 /** How many PRs looked at last are kept, to show again at once while they reload. */
 const RECENT_SIZE = 20
 
@@ -66,7 +66,7 @@ interface PrFiles {
 }
 
 const state = shallowRef<PrFiles | null>(null)
-const preferredSource = shallowRef<FileSource>('remote')
+const preferredSource = filesSourcePreference.value
 const filter = ref('')
 const hideSeen = ref(false)
 const commentFilter = shallowRef<CommentFilter | null>(null)
@@ -579,10 +579,7 @@ async function loadContents(file: FileChange): Promise<{ old: string; new: strin
   return { old, new: next }
 }
 
-async function setSource(next: FileSource) {
-  preferredSource.value = next
-  await services().store.setSetting(SOURCE_SETTING, next)
-}
+const setSource = filesSourcePreference.set
 
 /** Opens a new comment's file on Remote, where it was written, and asks its diff to show it. */
 async function reveal(prKey: string, path: string, key: string) {
@@ -604,7 +601,7 @@ let initialized = false
 function init() {
   initialized = true
   whenReady(async () => {
-    preferredSource.value = (await services().store.getSetting<FileSource>(SOURCE_SETTING)) ?? 'remote'
+    await filesSourcePreference.load()
     const { currentPr, checkouts } = useWorkspace()
     watch(
       [

@@ -4,7 +4,6 @@ import { SqliteStore } from '@adapters/store/sqliteStore'
 import type { AttachmentFile } from '@core/compose/attachments'
 import type { MentionableUser } from '@core/compose/editing'
 import { overrideTime } from '@core/compose/reply'
-import { DEFAULT_APPROVAL_RULES } from '@core/domain/approval'
 import {
   firstCommentId,
   PROVIDER_LABELS,
@@ -14,16 +13,8 @@ import {
   type ProviderMode,
 } from '@core/domain/prLinks'
 import { deriveRole, type PrRole } from '@core/domain/roles'
-import {
-  DEFAULT_FOLDER_VIEWS,
-  folderById,
-  isFilterable,
-  isFolderId,
-  type FilterableFolder,
-  type FolderId,
-  type FolderView,
-} from '@core/views/folders'
-import { filterByRole, matchesRole, roleCounts, type RoleCounts, type RoleFilter } from '@core/views/roleFilter'
+import { folderById, isFilterable, isFolderId, type FilterableFolder, type FolderId } from '@core/views/folders'
+import { filterByRole, matchesRole, roleCounts, type RoleCounts } from '@core/views/roleFilter'
 import { prGroupHeader, type PrGroupHeader } from '@core/views/threadCard'
 import { DEFAULT_POLICY, hasGraphiteComment, type StatePolicy } from '@core/domain/threadState'
 import {
@@ -47,7 +38,7 @@ import type { LocalBranch, PullRequest, PullSnapshot, Viewer } from '@core/domai
 import { SyncEngine } from '@core/sync/engine'
 import { HostError, type RateBudget } from '@core/sync/interfaces'
 import { nextDelayMs } from '@core/sync/schedule'
-import { DEFAULT_TITLE_FORMAT, titleParserFor } from '@core/domain/prTitle'
+import { titleParserFor } from '@core/domain/prTitle'
 import { findStackName, type SavedStackName } from '@core/domain/stackNames'
 import {
   buildSidebarRepo,
@@ -56,7 +47,7 @@ import {
   type SidebarInput,
   type SidebarRepo,
 } from '@core/views/sidebar'
-import { buildOverviewItems, type OverviewItem, type OverviewSort } from '@core/views/overview'
+import { buildOverviewItems, type OverviewItem } from '@core/views/overview'
 import { buildStackViews, type StackView } from '@core/views/stacks'
 import { groupByStackAndPr, type GroupNode, type StackRef } from '@core/views/threadGroups'
 import { move, startHistory, visit, type History } from '@core/views/history'
@@ -73,11 +64,17 @@ import {
 } from '@core/views/threadViews'
 import { parseBranchSummary } from '@adapters/git/branchSummary'
 import { localBranchesFromGtState } from '@adapters/graphite/state'
-import { clampSize, CONTENT_TEXT_SIZE, IMAGE_MAX_WIDTH, UI_ZOOM } from '~/displaySize'
 import { errorText } from '~/errorText'
 import { gitBranchSummary, gtState, tauriDb, tauriTransport } from '~/platform/tauri'
 import { CLOSED_RETENTION_MS, nowIso, REFOCUS_AFTER_MS } from '~/time'
 import { pruneCollapsedGroups } from './useCollapsed'
+import {
+  checkoutsPreference,
+  loadPreferences,
+  overviewRepoPreference,
+  providerModesPreference,
+  usePreferences,
+} from './usePreferences'
 import { runReadyCallbacks, services, setServices } from './workspace/services'
 
 const VIEWER_SETTING = 'viewer'
@@ -114,65 +111,53 @@ const prLoad = shallowRef<Record<string, 'loading' | 'done' | 'failed'>>({})
 const savedStackNames = shallowRef<Record<string, SavedStackName[]>>({})
 const stackNamesEnabled = shallowRef(true)
 
+const {
+  checkouts,
+  folderViews,
+  setFolderView,
+  folderFilters,
+  setFolderFilter,
+  setOverviewRepo,
+  overviewFilter,
+  setOverviewFilter,
+  overviewSort,
+  setOverviewSort,
+  ignoredLogins,
+  setIgnoredLogins,
+  countedBots,
+  setCountedBots,
+  reviewBots,
+  setReviewBots,
+  requireAllApprovals,
+  setRequireAllApprovals,
+  linkRules,
+  setLinkRules,
+  titleFormat,
+  setTitleFormat,
+  prListDensity,
+  setPrListDensity,
+  replyPlacement,
+  setReplyPlacement,
+  splitPreview,
+  setSplitPreview,
+  showAvatars,
+  setShowAvatars,
+  sidebarHidden,
+  setSidebarHidden,
+  uiZoom,
+  setUiZoom,
+  contentTextSize,
+  setContentTextSize,
+  imageMaxWidth,
+  setImageMaxWidth,
+  showInMenuBar,
+  setShowInMenuBar,
+} = usePreferences()
+
 const localBranches = shallowRef<Record<string, LocalBranch[]>>({})
 const branchesCheckedAt = new Map<string, number>()
 const BRANCHES_INTERVAL_MS = 5 * 60_000
 const graphiteCheckouts = shallowRef<Record<string, boolean>>({})
-
-const CHECKOUTS_SETTING = 'checkouts'
-const checkouts = shallowRef<Record<string, string>>({})
-
-const PROVIDERS_SETTING = 'providers'
-/** Only what the viewer chose. A repo that isn't here is on auto. */
-const providerModes = shallowRef<Record<string, Provider>>({})
-
-const POLICY_SETTING = 'ignoredLogins'
-const ignoredLogins = shallowRef<string[]>([])
-
-const COUNTED_BOTS_SETTING = 'countedBots'
-const countedBots = shallowRef<string[]>([])
-
-const REVIEW_BOTS_SETTING = 'reviewBots'
-/** Bots whose reviews count toward a PR's approvals. Apart from `countedBots`, as a bot's comments can be worth reading while its verdict isn't one anyone waits for. */
-const reviewBots = shallowRef<string[]>([])
-
-const REQUIRE_ALL_APPROVALS_SETTING = 'requireAllApprovals'
-const requireAllApprovals = shallowRef(DEFAULT_APPROVAL_RULES.requireAllApprovals)
-
-const LINK_RULES_SETTING = 'linkRules'
-const linkRules = shallowRef<LinkRule[]>([])
-
-const TITLE_FORMAT_SETTING = 'prTitleFormat'
-const titleFormat = shallowRef(DEFAULT_TITLE_FORMAT)
-
-export type PrListDensity = 'default' | 'compact'
-const DENSITY_SETTING = 'prListDensity'
-const prListDensity = shallowRef<PrListDensity>('default')
-
-export type ReplyPlacement = 'bottom' | 'right'
-const REPLY_PLACEMENT_SETTING = 'replyPlacement'
-const replyPlacement = shallowRef<ReplyPlacement>('bottom')
-
-const SPLIT_PREVIEW_SETTING = 'splitPreview'
-const splitPreview = shallowRef(false)
-
-const SHOW_AVATARS_SETTING = 'showAvatars'
-const showAvatars = shallowRef(true)
-
-const SIDEBAR_HIDDEN_SETTING = 'sidebarHidden'
-const sidebarHidden = shallowRef(false)
-
-const UI_ZOOM_SETTING = 'uiZoom'
-const uiZoom = shallowRef(UI_ZOOM.default)
-
-const CONTENT_TEXT_SIZE_SETTING = 'contentTextSize'
-const contentTextSize = shallowRef(CONTENT_TEXT_SIZE.default)
-
-const IMAGE_MAX_WIDTH_SETTING = 'imageMaxWidth'
-const imageMaxWidth = shallowRef(IMAGE_MAX_WIDTH.default)
-
-const MENU_BAR_SETTING = 'showInMenuBar'
-const showInMenuBar = shallowRef(true)
 
 export type Selection =
   | { kind: 'folder'; id: FolderId }
@@ -185,26 +170,11 @@ export type Selection =
 /** A page of its own across both panes, with no threads to open. */
 export const isPage = (place: Selection) => place.kind === 'overview' || place.kind === 'worktrees'
 
-const FOLDER_VIEWS_SETTING = 'folderViews'
-const folderViews = shallowRef(DEFAULT_FOLDER_VIEWS)
-
-const FOLDER_FILTERS_SETTING = 'folderFilters'
-const DEFAULT_FOLDER_FILTERS: Record<FilterableFolder, RoleFilter> = { inbox: 'all', waiting: 'all', actions: 'all' }
-const folderFilters = shallowRef(DEFAULT_FOLDER_FILTERS)
-
-const OVERVIEW_REPO_SETTING = 'overviewRepo'
-const overviewRepoSetting = shallowRef<string | null>(null)
 /** The repo the Overview shows, or null for all of them, as for one that's been removed. */
 const overviewRepo = computed(() => {
-  const repo = overviewRepoSetting.value
+  const repo = overviewRepoPreference.value.value
   return repo && repos.value.includes(repo) ? repo : null
 })
-
-const OVERVIEW_FILTER_SETTING = 'overviewFilter'
-const overviewFilter = shallowRef<RoleFilter>('all')
-
-const OVERVIEW_SORT_SETTING = 'overviewSort'
-const overviewSort = shallowRef<OverviewSort>('waiting')
 
 const selection = shallowRef<Selection>({ kind: 'folder', id: 'inbox' })
 const selectedThreadKey = ref<string | null>(null)
@@ -453,36 +423,7 @@ async function start() {
     setServices({ host, store, engine })
 
     local.value = await store.loadLocalState()
-
-    checkouts.value = (await store.getSetting<Record<string, string>>(CHECKOUTS_SETTING)) ?? {}
-    providerModes.value = (await store.getSetting<Record<string, Provider>>(PROVIDERS_SETTING)) ?? {}
-    folderViews.value = {
-      ...DEFAULT_FOLDER_VIEWS,
-      ...(await store.getSetting<Partial<Record<FolderId, FolderView>>>(FOLDER_VIEWS_SETTING)),
-    }
-    folderFilters.value = {
-      ...DEFAULT_FOLDER_FILTERS,
-      ...(await store.getSetting<Partial<Record<FilterableFolder, RoleFilter>>>(FOLDER_FILTERS_SETTING)),
-    }
-    overviewRepoSetting.value = (await store.getSetting<string>(OVERVIEW_REPO_SETTING)) ?? null
-    overviewFilter.value = (await store.getSetting<RoleFilter>(OVERVIEW_FILTER_SETTING)) ?? 'all'
-    overviewSort.value = (await store.getSetting<OverviewSort>(OVERVIEW_SORT_SETTING)) ?? 'waiting'
-    ignoredLogins.value = (await store.getSetting<string[]>(POLICY_SETTING)) ?? []
-    countedBots.value = (await store.getSetting<string[]>(COUNTED_BOTS_SETTING)) ?? []
-    reviewBots.value = (await store.getSetting<string[]>(REVIEW_BOTS_SETTING)) ?? []
-    requireAllApprovals.value =
-      (await store.getSetting<boolean>(REQUIRE_ALL_APPROVALS_SETTING)) ?? DEFAULT_APPROVAL_RULES.requireAllApprovals
-    linkRules.value = (await store.getSetting<LinkRule[]>(LINK_RULES_SETTING)) ?? []
-    titleFormat.value = (await store.getSetting<string>(TITLE_FORMAT_SETTING)) ?? DEFAULT_TITLE_FORMAT
-    prListDensity.value = (await store.getSetting<PrListDensity>(DENSITY_SETTING)) ?? 'default'
-    replyPlacement.value = (await store.getSetting<ReplyPlacement>(REPLY_PLACEMENT_SETTING)) ?? 'bottom'
-    splitPreview.value = (await store.getSetting<boolean>(SPLIT_PREVIEW_SETTING)) ?? false
-    showAvatars.value = (await store.getSetting<boolean>(SHOW_AVATARS_SETTING)) ?? true
-    sidebarHidden.value = (await store.getSetting<boolean>(SIDEBAR_HIDDEN_SETTING)) ?? false
-    uiZoom.value = (await store.getSetting<number>(UI_ZOOM_SETTING)) ?? UI_ZOOM.default
-    contentTextSize.value = (await store.getSetting<number>(CONTENT_TEXT_SIZE_SETTING)) ?? CONTENT_TEXT_SIZE.default
-    imageMaxWidth.value = (await store.getSetting<number>(IMAGE_MAX_WIDTH_SETTING)) ?? IMAGE_MAX_WIDTH.default
-    showInMenuBar.value = (await store.getSetting<boolean>(MENU_BAR_SETTING)) ?? true
+    await loadPreferences()
 
     await store.pruneClosed(new Date(Date.now() - CLOSED_RETENTION_MS).toISOString())
     publish(await engine.load())
@@ -1061,12 +1002,10 @@ const renderPreview = (repo: string, text: string) => services().host.renderMark
 const uploadAttachment = (repo: string, file: AttachmentFile) => services().host.uploadAttachment(repo, file)
 
 async function setCheckout(repo: string, path: string | null) {
-  const { store } = services()
   const next = { ...checkouts.value }
   if (path) next[repo] = path
   else delete next[repo]
-  checkouts.value = next
-  await store.setSetting(CHECKOUTS_SETTING, next)
+  await checkoutsPreference.set(next)
   void refreshLocalBranches(repo, true)
 }
 
@@ -1078,7 +1017,7 @@ const reposWithGraphiteComments = computed(() => {
   return found
 })
 
-const providerModeOf = (repo: string): ProviderMode => providerModes.value[repo] ?? 'auto'
+const providerModeOf = (repo: string): ProviderMode => providerModesPreference.value.value[repo] ?? 'auto'
 
 const graphiteDetected = (repo: string) =>
   Boolean(graphiteCheckouts.value[repo]) || reposWithGraphiteComments.value.has(repo)
@@ -1104,132 +1043,10 @@ function threadUrlFor(view: ThreadView): string {
 }
 
 async function setProviderMode(repo: string, mode: ProviderMode) {
-  const { store } = services()
-  const next = { ...providerModes.value }
+  const next = { ...providerModesPreference.value.value }
   if (mode === 'auto') delete next[repo]
   else next[repo] = mode
-  providerModes.value = next
-  await store.setSetting(PROVIDERS_SETTING, next)
-}
-
-async function setFolderFilter(folder: FilterableFolder, filter: RoleFilter) {
-  const { store } = services()
-  folderFilters.value = { ...folderFilters.value, [folder]: filter }
-  await store.setSetting(FOLDER_FILTERS_SETTING, folderFilters.value)
-}
-
-async function setOverviewRepo(repo: string | null) {
-  const { store } = services()
-  overviewRepoSetting.value = repo
-  await store.setSetting(OVERVIEW_REPO_SETTING, repo)
-}
-
-async function setOverviewFilter(filter: RoleFilter) {
-  const { store } = services()
-  overviewFilter.value = filter
-  await store.setSetting(OVERVIEW_FILTER_SETTING, filter)
-}
-
-async function setOverviewSort(sort: OverviewSort) {
-  const { store } = services()
-  overviewSort.value = sort
-  await store.setSetting(OVERVIEW_SORT_SETTING, sort)
-}
-
-async function setFolderView(folder: FolderId, view: FolderView) {
-  const { store } = services()
-  folderViews.value = { ...folderViews.value, [folder]: view }
-  await store.setSetting(FOLDER_VIEWS_SETTING, folderViews.value)
-}
-
-async function setIgnoredLogins(logins: string[]) {
-  const { store } = services()
-  ignoredLogins.value = logins
-  await store.setSetting(POLICY_SETTING, logins)
-}
-
-async function setLinkRules(rules: LinkRule[]) {
-  const { store } = services()
-  linkRules.value = rules
-  await store.setSetting(LINK_RULES_SETTING, rules)
-}
-
-async function setCountedBots(logins: string[]) {
-  const { store } = services()
-  countedBots.value = logins
-  await store.setSetting(COUNTED_BOTS_SETTING, logins)
-}
-
-async function setReviewBots(logins: string[]) {
-  const { store } = services()
-  reviewBots.value = logins
-  await store.setSetting(REVIEW_BOTS_SETTING, logins)
-}
-
-async function setRequireAllApprovals(required: boolean) {
-  const { store } = services()
-  requireAllApprovals.value = required
-  await store.setSetting(REQUIRE_ALL_APPROVALS_SETTING, required)
-}
-
-async function setTitleFormat(format: string) {
-  const { store } = services()
-  titleFormat.value = format
-  await store.setSetting(TITLE_FORMAT_SETTING, format)
-}
-
-async function setPrListDensity(density: PrListDensity) {
-  const { store } = services()
-  prListDensity.value = density
-  await store.setSetting(DENSITY_SETTING, density)
-}
-
-async function setReplyPlacement(placement: ReplyPlacement) {
-  const { store } = services()
-  replyPlacement.value = placement
-  await store.setSetting(REPLY_PLACEMENT_SETTING, placement)
-}
-
-async function setSplitPreview(split: boolean) {
-  const { store } = services()
-  splitPreview.value = split
-  await store.setSetting(SPLIT_PREVIEW_SETTING, split)
-}
-
-async function setShowAvatars(show: boolean) {
-  const { store } = services()
-  showAvatars.value = show
-  await store.setSetting(SHOW_AVATARS_SETTING, show)
-}
-
-async function setSidebarHidden(hidden: boolean) {
-  const { store } = services()
-  sidebarHidden.value = hidden
-  await store.setSetting(SIDEBAR_HIDDEN_SETTING, hidden)
-}
-
-async function setUiZoom(percent: number) {
-  const { store } = services()
-  uiZoom.value = clampSize(percent, UI_ZOOM)
-  await store.setSetting(UI_ZOOM_SETTING, uiZoom.value)
-}
-
-async function setContentTextSize(size: number) {
-  const { store } = services()
-  contentTextSize.value = clampSize(size, CONTENT_TEXT_SIZE)
-  await store.setSetting(CONTENT_TEXT_SIZE_SETTING, contentTextSize.value)
-}
-
-async function setImageMaxWidth(width: number) {
-  const { store } = services()
-  imageMaxWidth.value = clampSize(width, IMAGE_MAX_WIDTH)
-  await store.setSetting(IMAGE_MAX_WIDTH_SETTING, imageMaxWidth.value)
-}
-
-async function setShowInMenuBar(show: boolean) {
-  const { store } = services()
-  showInMenuBar.value = show
-  await store.setSetting(MENU_BAR_SETTING, show)
+  await providerModesPreference.set(next)
 }
 
 export function useWorkspace() {

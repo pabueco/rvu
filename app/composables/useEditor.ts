@@ -1,30 +1,12 @@
-import {
-  DEFAULT_EDITOR,
-  editorEnv,
-  editorLabel,
-  editorLaunch,
-  editorProgram,
-  editorSettingFrom,
-  vscodeLink,
-  type EditorSetting,
-  type EditorTarget,
-} from '@core/domain/editor'
+import { editorEnv, editorLabel, editorLaunch, editorProgram, vscodeLink, type EditorTarget } from '@core/domain/editor'
 import { errorText } from '~/errorText'
 import { EDITOR_NOT_FOUND, editorOpen, openExternal } from '~/platform/tauri'
-import { services, whenReady } from './workspace/services'
+import { editorPreference } from './usePreferences'
+import { whenReady } from './workspace/services'
 
-const EDITOR_SETTING = 'editor'
+const setting = editorPreference.value
 
-const setting = shallowRef<EditorSetting>(DEFAULT_EDITOR)
-
-whenReady(async () => {
-  setting.value = editorSettingFrom(await services().store.getSetting<unknown>(EDITOR_SETTING))
-})
-
-async function setEditor(next: EditorSetting) {
-  setting.value = next
-  await services().store.setSetting(EDITOR_SETTING, next)
-}
+whenReady(editorPreference.load)
 
 /** The editor files and worktrees open in, chosen in Settings › Code. */
 export function useEditor() {
@@ -55,5 +37,5 @@ export function useEditor() {
     }
   }
 
-  return { setting, setEditor, label, open }
+  return { setting, setEditor: editorPreference.set, label, open }
 }

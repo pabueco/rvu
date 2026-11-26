@@ -23,18 +23,20 @@ import { errorText } from '~/errorText'
 import { onRunEnded, runCancel, runsList, runsPrune, runStart, type RunEnded } from '~/platform/runs'
 import { nowIso } from '~/time'
 import { notificationSettings, notify } from './useNotifications'
+import { actionsPreference, runPanelCollapsedPreference, usePreferences } from './usePreferences'
 import { services, whenReady } from './workspace/services'
 import { useWorktrees } from './useWorktrees'
 
-const ACTIONS_SETTING = 'actions'
-const PANEL_COLLAPSED_SETTING = 'runPanelCollapsed'
-
-const actions = shallowRef<Action[]>([])
+const {
+  actions,
+  setActions,
+  runPanelCollapsed: panelCollapsed,
+  setRunPanelCollapsed: setPanelCollapsed,
+} = usePreferences()
 /** Every run in the history, newest first. */
 const runs = shallowRef<ActionRun[]>([])
 /** One for the whole app: only that run's terminal is on screen. */
 const selectedRunId = ref<string | null>(null)
-const panelCollapsed = shallowRef(false)
 /**
  * Runs saved but not yet spawned. The first one waits for the login environment.
  * A terminal attaching before the host knows the run would get nothing.
@@ -100,16 +102,6 @@ const watchedRunId = computed(() => (windowFocused.value ? shownRunId.value : nu
 /** Where unread dots show: the Inbox for threads, and Actions and PR rows for runs. */
 const unread = computed(() => unreadMarks(useWorkspace().inboxThreads.value, runs.value))
 
-async function setActions(next: Action[]) {
-  actions.value = next
-  await services().store.setSetting(ACTIONS_SETTING, next)
-}
-
-async function setPanelCollapsed(collapsed: boolean) {
-  panelCollapsed.value = collapsed
-  await services().store.setSetting(PANEL_COLLAPSED_SETTING, collapsed)
-}
-
 /** Selects the run and brings the panel back, which is where it shows outside the Actions folder. */
 function showRun(run: ActionRun) {
   selectedRunId.value = run.id
@@ -160,8 +152,8 @@ async function onEnded({ runId, exitCode, signal }: RunEnded) {
 /** Pulls in what happened while the page wasn't there, and trims the history. */
 async function load() {
   const { store } = services()
-  actions.value = (await store.getSetting<Action[]>(ACTIONS_SETTING)) ?? []
-  panelCollapsed.value = (await store.getSetting<boolean>(PANEL_COLLAPSED_SETTING)) ?? false
+  await actionsPreference.load()
+  await runPanelCollapsedPreference.load()
 
   // Before listing, so an end between the two isn't missed. One before it is in the list.
   await onRunEnded(ended => void onEnded(ended))

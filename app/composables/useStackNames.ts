@@ -3,12 +3,12 @@ import { cleanStackName, findStackName, stackNameRequest, withStackName } from '
 import type { SidebarItem } from '@core/views/sidebar'
 import { STACK_NAMING_DEBOUNCE_MS } from '~/time'
 import { llmQueue } from './useLlm'
+import { stackNameStylePreference } from './usePreferences'
 import { services, whenReady } from './workspace/services'
 
 type SidebarStack = Extract<SidebarItem, { kind: 'stack' }>
 
 const SETTING_PREFIX = 'stackNames:'
-const STYLE_SETTING = 'stackNameStyle'
 
 /**
  * Stacks that didn't get a usable name, by what was asked. A refused prompt
@@ -18,8 +18,7 @@ const failed = new Set<string>()
 const asking = new Set<string>()
 let initialized = false
 
-/** How names should read, from Settings. Empty means the default. */
-const namingStyle = shallowRef('')
+const namingStyle = stackNameStylePreference.value
 
 const fingerprint = (stack: SidebarStack) => stack.allMembers.map(m => `${m.pr.key}=${m.pr.title}`).join('\n')
 
@@ -118,8 +117,7 @@ async function regenerateStackNames() {
 
 /** Names already made stay. Stacks the old style failed on get another try. */
 async function setNamingStyle(style: string) {
-  namingStyle.value = style
-  await services().store.setSetting(STYLE_SETTING, style)
+  await stackNameStylePreference.set(style)
   failed.clear()
   nameMissing()
 }
@@ -133,7 +131,7 @@ export function useStackNames() {
   whenReady(async () => {
     const { sidebar, stackNamesEnabled } = useWorkspace()
     const { providerId, ready, loadProvider } = useLlm()
-    namingStyle.value = (await services().store.getSetting<string>(STYLE_SETTING)) ?? ''
+    await stackNameStylePreference.load()
     await loadSaved()
     await loadProvider()
 
