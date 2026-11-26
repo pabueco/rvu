@@ -1,3 +1,4 @@
+import { sourceShowsPlace } from '@core/domain/prFiles'
 import type { CommentPlace } from '@core/domain/types'
 import { settledOf, withoutStaleChoices, type FoldChoice } from '@core/views/commentCollapse'
 import {
@@ -53,19 +54,9 @@ export const commentPaths = computed(() =>
 /** A person picked in the Comments menu took no part on this PR. */
 export const commentFilterMisses = computed(() => commentFilter.value?.kind === 'person' && !diffThreads.value.length)
 
-/**
- * Locally, a file's new side has GitHub's line numbers only while its content is the same.
- * Its old side is the local merge base, which can differ from GitHub's.
- */
-const showsInLocal = (place: CommentPlace | null) =>
-  place !== null && (place.subject === 'file' || place.side === 'new')
-
 /** Whether the version on screen can show a comment at this place of the file. */
-export function showsPlace(path: string, place: CommentPlace | null): boolean {
-  if (source.value === 'remote') return true
-  if (source.value === 'difference' || differing.value.has(path)) return false
-  return showsInLocal(place)
-}
+export const showsPlace = (path: string, place: CommentPlace | null) =>
+  sourceShowsPlace(source.value, differing.value, path, place)
 
 export function setFold(item: CommentItem, collapsed: boolean) {
   foldChoices.value = new Map(foldChoices.value).set(item.key, { collapsed, settled: settledOf(item) })

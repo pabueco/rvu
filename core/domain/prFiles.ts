@@ -1,5 +1,6 @@
 // The files a PR changes, as GitHub has them (remote) or as the local branch has them.
 import { parseDiffHunk } from './diffHunk'
+import type { CommentPlace } from './types'
 
 export type FileStatus = 'added' | 'removed' | 'modified' | 'renamed'
 
@@ -18,6 +19,46 @@ export interface FileChange {
 
 /** Remote is the PR on the host, Local the local branch, and Difference how Local differs from it. */
 export type FileSource = 'remote' | 'local' | 'difference'
+
+/** Every path the files are at, including where renamed ones were before. */
+export const pathsOf = (files: FileChange[]) =>
+  files.flatMap(f => (f.previousPath ? [f.path, f.previousPath] : [f.path]))
+
+/** How far the PR's files have loaded, as far as which source can show them goes. */
+export interface SourceState {
+  remote: 'loading' | 'ready' | 'failed'
+  local: 'loading' | 'ready' | 'failed' | 'unavailable'
+  /** Whether some file's local content differs from the host's. */
+  localDiffers: boolean
+  /** How the local branch stands against the host's head, once it's loaded. */
+  localSync: SyncStatus['kind'] | null
+}
+
+/** What the viewer picked, unless the local branch has nothing else to show. */
+export function shownSource(preferred: FileSource, state: SourceState | null): FileSource {
+  if (state?.local === 'unavailable' || state?.local === 'failed') return 'remote'
+  // Until both are in, it isn't known yet, and the pick stays rather than jumping once it is.
+  if (!state || state.remote === 'loading' || state.local === 'loading') return preferred
+  if (!state.localDiffers) return 'remote'
+  if (preferred === 'difference' && state.localSync === 'in_sync') return 'local'
+  return preferred
+}
+
+/**
+ * Whether the source on screen can show a comment at this place of the file. Locally, a
+ * file's new side has GitHub's line numbers only while its content is the same. Its old
+ * side is the local merge base, which can differ from GitHub's.
+ */
+export function sourceShowsPlace(
+  source: FileSource,
+  differing: ReadonlySet<string>,
+  path: string,
+  place: CommentPlace | null,
+): boolean {
+  if (source === 'remote') return true
+  if (source === 'difference' || differing.has(path)) return false
+  return place !== null && (place.subject === 'file' || place.side === 'new')
+}
 
 /** Says what a file holds, also for a removed one. Equal keys mean equal content. */
 export const contentKey = (file: FileChange) => file.blobSha ?? 'removed'

@@ -1,6 +1,14 @@
 import { parseGitDiff, parseLocalPr, remoteFor, type RawLocalPr } from '@adapters/git/localPr'
 import { pushedSeenMarks, type SeenContext, type ViewedState } from '@core/domain/fileSeen'
-import { differingPaths, syncStatus, type FileChange, type FileSource, type SyncStatus } from '@core/domain/prFiles'
+import {
+  differingPaths,
+  pathsOf,
+  shownSource,
+  syncStatus,
+  type FileChange,
+  type FileSource,
+  type SyncStatus,
+} from '@core/domain/prFiles'
 import type { PullRequest } from '@core/domain/types'
 import { contentFor, type ContentCheck } from '@core/views/localSync'
 import { errorText } from '~/errorText'
@@ -168,8 +176,6 @@ async function loadLocal(pr: PullRequest, load: number): Promise<LocalResult | n
   }
 }
 
-const pathsOf = (files: FileChange[]) => files.flatMap(f => (f.previousPath ? [f.path, f.previousPath] : [f.path]))
-
 /** From the host's head to the local tip, over the PR's own files, so a rebase doesn't bring in the base's changes. */
 async function difference(
   pr: PullRequest,
@@ -291,16 +297,17 @@ export function reload() {
   if (shown.value && pr) void load(pr)
 }
 
-/** What the viewer picked, unless the local branch has nothing else to show. */
 export const source = computed<FileSource>(() => {
-  const preferred = preferredSource.value
   const current = state.value
-  if (current?.local.status === 'unavailable' || current?.local.status === 'failed') return 'remote'
-  // Until both are in, it isn't known yet, and the pick stays rather than jumping once it is.
-  if (!current || current.remote.status === 'loading' || current.local.status === 'loading') return preferred
-  if (!localDiffers.value) return 'remote'
-  if (preferred === 'difference' && localVersion.value?.sync.kind === 'in_sync') return 'local'
-  return preferred
+  return shownSource(
+    preferredSource.value,
+    current && {
+      remote: current.remote.status,
+      local: current.local.status,
+      localDiffers: localDiffers.value,
+      localSync: localVersion.value?.sync.kind ?? null,
+    },
+  )
 })
 
 export const setSource = filesSourcePreference.set
