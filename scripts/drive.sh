@@ -1,5 +1,7 @@
 #!/bin/sh
-# Drives a debug build for testing. Build it with `pnpm tauri build --debug`.
+# Drives a debug build for testing. Build it under its own identifier, so its webview
+# storage (pane sizes, collapsed groups) and data folder are separate from the real app's:
+#   pnpm tauri build --debug --config '{"identifier":"dev.pabueco.codecomms.drive"}'
 #   scripts/drive.sh start            launch it with the driver on
 #   scripts/drive.sh eval '<js>'      run JS in the page and print the result
 #   scripts/drive.sh panel '<js>'     the same, in the menu bar's panel
