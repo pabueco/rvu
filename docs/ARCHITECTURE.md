@@ -8,8 +8,8 @@ CodeComms is a local desktop app for GitHub PR conversations. Every thread has a
  Vue UI (panes, editor)       renders view results, dispatches actions
         │
  app/composables              reactive glue: holds snapshots, runs views
-   workspace/  the workspace's state, views, sync and actions, behind useWorkspace
-   prFiles/    the Files tab's loading, seen marks and comments, behind usePrFiles
+   workspace/   the workspace's state, views, sync and actions, behind useWorkspace
+   prFiles/     the Files tab's loading, seen marks and comments, behind usePrFiles
    preferences/ the settings' definitions, behind usePreferences
         │
  core/                        pure TS, no I/O, no Vue, no GitHub types
