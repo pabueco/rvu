@@ -4,7 +4,6 @@ import type { Theme } from '~/composables/useTheme'
 import type { PrListDensity } from '~/composables/useWorkspace'
 import { CONTENT_TEXT_SIZE, IMAGE_MAX_WIDTH, UI_ZOOM } from '~/displaySize'
 import { useEditedText } from './editedText'
-import { whenPicked } from '~/whenPicked'
 
 const {
   uiZoom,
@@ -29,7 +28,6 @@ const themeOptions: { label: string; value: Theme; looks: Look[] }[] = [
   { label: 'Light', value: 'light', looks: ['light'] },
   { label: 'Dark', value: 'dark', looks: ['dark'] },
 ]
-const pickTheme = whenPicked(themeOptions, setTheme)
 
 /** Each picture is drawn in its own colors, whichever theme is showing. */
 const LOOK_CLASSES: Record<Look, { window: string; sidebar: string; line: string }> = {
@@ -41,7 +39,6 @@ const densityOptions: { label: string; value: PrListDensity; description: string
   { label: 'Default', value: 'default', description: 'Title, then its status', lines: 2 },
   { label: 'Compact', value: 'compact', description: 'One line each', lines: 1 },
 ]
-const pickDensity = whenPicked(densityOptions, setPrListDensity)
 
 const isValidFormat = (text: string) => compileTitleFormat(text).ok
 const { text: format, commit: commitFormat } = useEditedText(() => titleFormat.value, setTitleFormat, isValidFormat)
@@ -78,17 +75,14 @@ const preview = computed(() => {
       description="System follows macOS, including Auto. Diffs, the editor and the menu bar panel follow too."
       stacked
     >
-      <URadioGroup
+      <SettingsPictureChoice
         :model-value="theme"
         :items="themeOptions"
-        variant="card"
-        orientation="horizontal"
-        indicator="hidden"
+        :columns="3"
         aria-label="Theme"
-        :ui="{ fieldset: 'grid grid-cols-3 gap-2.5', item: 'p-2', wrapper: 'items-stretch text-start' }"
-        @update:model-value="pickTheme"
+        @update:model-value="setTheme"
       >
-        <template #label="{ item }">
+        <template #picture="{ item }">
           <!-- A sketch of a window. System shows both, split on a slant. -->
           <span class="relative block h-16 overflow-hidden rounded border border-default" aria-hidden="true">
             <span
@@ -112,9 +106,8 @@ const preview = computed(() => {
               </span>
             </span>
           </span>
-          <span class="mt-2 block text-sm text-highlighted">{{ item.label }}</span>
         </template>
-      </URadioGroup>
+      </SettingsPictureChoice>
     </SettingsRow>
   </SettingsSection>
 
@@ -152,17 +145,14 @@ const preview = computed(() => {
 
   <SettingsSection label="PR list">
     <SettingsRow stacked>
-      <URadioGroup
+      <SettingsPictureChoice
         :model-value="prListDensity"
         :items="densityOptions"
-        variant="card"
-        orientation="horizontal"
-        indicator="hidden"
+        :columns="2"
         aria-label="PR list density"
-        :ui="{ fieldset: 'grid grid-cols-2 gap-2.5', item: 'p-2', wrapper: 'items-stretch text-start' }"
-        @update:model-value="pickDensity"
+        @update:model-value="setPrListDensity"
       >
-        <template #label="{ item }">
+        <template #picture="{ item }">
           <!-- A sketch of the list: a glyph and a title, with the status line in the default. -->
           <span class="block h-16 space-y-1.5 rounded border border-default bg-muted p-2" aria-hidden="true">
             <span v-for="row in 4 / item.lines" :key="row" class="block space-y-1">
@@ -173,9 +163,8 @@ const preview = computed(() => {
               <span v-if="item.lines === 2" class="ms-3 block h-1 w-1/2 rounded-full bg-elevated" />
             </span>
           </span>
-          <span class="mt-2 block text-sm text-highlighted">{{ item.label }}</span>
         </template>
-      </URadioGroup>
+      </SettingsPictureChoice>
     </SettingsRow>
     <SettingsRow v-slot="{ id }" label="PR title format" stacked>
       <div class="flex gap-2">
