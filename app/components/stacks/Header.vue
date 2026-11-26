@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { BadgeProps } from '@nuxt/ui'
 import type { ProgressTone } from '@core/domain/prProgress'
 import type { Turn } from '@core/domain/stackTurn'
 import { authorNames, type StackView } from '@core/views/stacks'
@@ -11,9 +12,11 @@ const emit = defineEmits<{ highlight: [turn: Turn | null]; open: [prKey: string]
 const { viewer, prLoad } = useWorkspace()
 
 const TURN_GLYPHS: Record<Turn, ProgressTone> = { yours: 'action', merge: 'ready', waiting: 'waiting', draft: 'draft' }
-const CHIP_CLASSES: Partial<Record<Turn, string>> = {
-  yours: 'bg-warning/10 text-warning',
-  merge: 'bg-success/10 text-success',
+const TURN_COLORS: Record<Turn, BadgeProps['color']> = {
+  yours: 'warning',
+  merge: 'success',
+  waiting: 'neutral',
+  draft: 'neutral',
 }
 
 const authors = computed(() => authorNames(props.stack, viewer.value))
@@ -28,28 +31,26 @@ const loading = computed(() =>
 <template>
   <header class="space-y-2.5">
     <div class="flex items-center justify-between gap-6">
-      <div class="flex min-w-0 flex-wrap items-baseline gap-x-2.5">
-        <h3 class="truncate text-base font-semibold text-highlighted">{{ stack.title }}</h3>
-        <p class="text-xs text-muted">
+      <div class="flex min-w-0 flex-wrap items-baseline gap-x-5">
+        <h3 class="truncate text-lg font-semibold text-highlighted">{{ stack.title }}</h3>
+        <p class="text-sm text-muted">
           {{ count }} · {{ authors }} · into <code class="font-mono">{{ stack.baseRef }}</code>
         </p>
       </div>
       <StacksStrip :stack="stack" :current-pr-key="currentPrKey" @open="emit('open', $event)" />
     </div>
     <ul class="flex flex-wrap gap-1.5" @mouseleave="emit('highlight', null)">
-      <li
-        v-for="bucket in stack.buckets"
-        :key="bucket.turn"
-        class="flex items-center gap-1.5 rounded-md py-0.5 ps-1.5 pe-2 text-xs"
-        :class="CHIP_CLASSES[bucket.turn] ?? 'bg-elevated text-default'"
-        @mouseenter="emit('highlight', bucket.turn)"
-      >
-        <SidebarPrGlyph :tone="TURN_GLYPHS[bucket.turn]" class="scale-90" />
-        <span class="font-semibold">{{ bucket.label }}</span>
-        <span v-if="bucket.waitingFor" class="opacity-80">{{ bucket.waitingFor }}</span>
-        <span class="ms-0.5 tabular-nums opacity-70" :aria-label="`${bucket.prKeys.length} PRs`">{{
-          bucket.prKeys.length
-        }}</span>
+      <li v-for="bucket in stack.buckets" :key="bucket.turn" @mouseenter="emit('highlight', bucket.turn)">
+        <UBadge variant="soft" :color="TURN_COLORS[bucket.turn]" class="gap-1.5" size="lg">
+          <template #leading>
+            <SidebarPrGlyph :tone="TURN_GLYPHS[bucket.turn]" class="scale-90" />
+          </template>
+          <span class="font-semibold">{{ bucket.label }}</span>
+          <span v-if="bucket.waitingFor" class="opacity-80">{{ bucket.waitingFor }}</span>
+          <span class="ms-0.5 tabular-nums opacity-70" :aria-label="`${bucket.prKeys.length} PRs`">{{
+            bucket.prKeys.length
+          }}</span>
+        </UBadge>
       </li>
       <li v-if="loading">
         <USkeleton class="h-[22px] w-28 rounded-md" />
