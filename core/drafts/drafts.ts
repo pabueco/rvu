@@ -4,6 +4,8 @@ import { sameLogin } from '../domain/threadState'
 import {
   canToggleResolved,
   needsDetail,
+  type ConvEvent,
+  type MessageRemote,
   type NewCommentAnchor,
   type PullRequest,
   type PullSnapshot,
@@ -16,9 +18,21 @@ export type DraftMode = 'manual' | 'after_push'
 export type DraftStatus = 'held' | 'queued' | 'sending' | 'failed'
 export type PrStats = NonNullable<PullRequest['stats']>
 
+/** A message already on GitHub that a draft rewrites. */
+export interface EditTarget {
+  /** The ConvEvent, to find it in a snapshot and to open the thread at it. */
+  messageId: string
+  remote: MessageRemote
+  /** The thread it's shown in, which carries its draft signals and opens for it. */
+  threadKey: string
+  /** Its text when editing began, to notice a change made on GitHub meanwhile. */
+  original: string
+}
+
 /**
  * One per thread, keyed by the thread. A new top-level comment is a draft on the main thread.
- * A comment that starts a new code thread has an anchor, and a key of its own.
+ * A comment that starts a new code thread has an anchor, and a key of its own, and so does an
+ * edit to a message.
  */
 export interface Draft {
   threadKey: string
@@ -40,6 +54,8 @@ export interface Draft {
   error: string | null
   /** Where a comment that starts a new thread goes. Null for a reply. */
   anchor: NewCommentAnchor | null
+  /** The message this rewrites. Null for anything that posts something new. */
+  edit: EditTarget | null
   createdAt: string
   updatedAt: string
 }
@@ -49,6 +65,7 @@ export function newDraft(threadKey: string, prKey: string, now: string): Draft {
     threadKey,
     prKey,
     anchor: null,
+    edit: null,
     body: '',
     mode: 'manual',
     resolveOnSend: false,
@@ -72,6 +89,59 @@ export const newCommentKey = (prKey: string, id: string) => `${prKey}:new:${id}`
 
 export function newCommentDraft(prKey: string, id: string, anchor: NewCommentAnchor, now: string): NewCommentDraft {
   return { ...newDraft(newCommentKey(prKey, id), prKey, now), anchor }
+}
+
+export type EditDraft = Draft & { edit: EditTarget }
+
+export const isEdit = (draft: Draft): draft is EditDraft => draft.edit !== null
+
+export const editKey = (prKey: string, messageId: string) => `${prKey}:edit:${messageId}`
+
+/** GitHub keeps text as it was written, often with CRLF, and the editor writes LF. */
+const withLf = (text: string) => text.replaceAll('\r\n', '\n')
+
+/**
+ * Null for a message GitHub didn't say anything about, which can't be changed from here. The
+ * description's edit belongs to the main thread, as its replies do.
+ */
+export function editTargetOf(threadKey: string, event: ConvEvent): EditTarget | null {
+  if (!event.remote) return null
+  return {
+    messageId: event.id,
+    remote: event.remote,
+    threadKey: event.remote.kind === 'pull' ? `${event.prKey}:main` : threadKey,
+    original: withLf(event.body ?? ''),
+  }
+}
+
+export function newEditDraft(prKey: string, edit: EditTarget, now: string): EditDraft {
+  return { ...newDraft(editKey(prKey, edit.messageId), prKey, now), body: edit.original, edit }
+}
+
+/** The thread a draft belongs to. A reply's key is its thread's; an edit's is its message's. */
+export const draftThreadKey = (draft: Pick<Draft, 'threadKey' | 'edit'>) => draft.edit?.threadKey ?? draft.threadKey
+
+/**
+ * Whether a draft still holds anything. An emptied reply goes, but not a review being written,
+ * nor a new comment, whose box would go with it. An edit holds something until it says what
+ * the message already did.
+ */
+export function isWorthKeeping(draft: Draft): boolean {
+  if (draft.edit) return draft.body !== draft.edit.original
+  return Boolean(draft.body.trim() || draft.resolveOnSend || draft.review || draft.anchor || draft.status === 'queued')
+}
+
+const URGENCY: DraftStatus[] = ['held', 'queued', 'sending', 'failed']
+
+/** One status per thread, for its signals: the one that most needs looking at. */
+export function draftStatusByThread(drafts: Iterable<Draft>): Map<string, DraftStatus> {
+  const byThread = new Map<string, DraftStatus>()
+  for (const draft of drafts) {
+    const key = draftThreadKey(draft)
+    const current = byThread.get(key)
+    if (!current || URGENCY.indexOf(draft.status) > URGENCY.indexOf(current)) byThread.set(key, draft.status)
+  }
+  return byThread
 }
 
 /** The PR moved on since it was written, so it can only go out on its own, against its commit. */
@@ -104,8 +174,12 @@ export function holdDraft(draft: Draft, now: string): Draft {
 }
 
 /** Says where a draft goes, in a few words. A new comment has no thread yet, only its anchor. */
-export function draftLocation(thread: ThreadRecord | null | undefined, anchor?: NewCommentAnchor | null): string {
-  if (anchor) return `New comment on ${newCommentLocation(anchor)}`
+export function draftLocation(
+  thread: ThreadRecord | null | undefined,
+  draft?: Pick<Draft, 'anchor' | 'edit'> | null,
+): string {
+  if (draft?.anchor) return `New comment on ${newCommentLocation(draft.anchor)}`
+  if (draft?.edit) return draft.edit.remote.kind === 'pull' ? 'Edit to description' : `Edit on ${draftLocation(thread)}`
   if (!thread) return 'thread'
   if (thread.kind === 'main') return 'main thread'
   if (thread.kind === 'review_summary') return 'review'
@@ -127,8 +201,10 @@ export function fillPlaceholders(body: string, pr: Pick<PullRequest, 'url' | 'he
 export const canBeEmpty = (draft: Pick<Draft, 'review'>, pendingComments = 0) =>
   draft.review === 'approve' || (draft.review !== null && pendingComments > 0)
 
+type SendTarget = ReplyTarget | { kind: 'edit'; remote: MessageRemote; body: string }
+
 export type SendPlan =
-  { ok: true; target: ReplyTarget | null; resolveThreadId: string | null } | { ok: false; error: string }
+  { ok: true; target: SendTarget | null; resolveThreadId: string | null } | { ok: false; error: string }
 
 /**
  * What sending a draft involves. Skips the post if an earlier attempt got that far.
@@ -137,6 +213,7 @@ export type SendPlan =
 export function planSend(draft: Draft, snapshot: PullSnapshot | undefined, how: ReplyHow = 'comment'): SendPlan {
   if (!snapshot) return { ok: false, error: 'This PR is no longer available.' }
   if (draft.anchor) return planNewThread(draft, draft.anchor, snapshot, how)
+  if (isEdit(draft)) return planEdit(draft, snapshot)
   const thread = snapshot.threads.find(t => t.key === draft.threadKey)
   if (!thread) return { ok: false, error: 'This thread is no longer available.' }
 
@@ -188,6 +265,40 @@ function planNewThread(draft: Draft, anchor: NewCommentAnchor, snapshot: PullSna
     },
     resolveThreadId: null,
   }
+}
+
+function messageBody(edit: EditTarget, snapshot: PullSnapshot | undefined): string | null {
+  const body = snapshot?.events.find(e => e.id === edit.messageId)?.body
+  return body === undefined ? null : withLf(body)
+}
+
+/**
+ * Sending an edit twice does no harm, so there's no record of how far it got. The message
+ * itself says: already this text means it went through.
+ */
+function planEdit(draft: EditDraft, snapshot: PullSnapshot): SendPlan {
+  const current = messageBody(draft.edit, snapshot)
+  if (current === null) return { ok: false, error: 'This comment is no longer there.' }
+  const body = fillPlaceholders(draft.body, snapshot.pr)
+  if (current === body) return { ok: true, target: null, resolveThreadId: null }
+  const problem = bodyProblem(draft)
+  if (problem) return { ok: false, error: problem }
+  if (current !== draft.edit.original) return { ok: false, error: 'This changed on GitHub since you started editing.' }
+  return { ok: true, target: { kind: 'edit', remote: draft.edit.remote, body }, resolveThreadId: null }
+}
+
+/** Someone changed the message on GitHub since this edit began, so saving it would replace their change. */
+export function isEditStale(draft: EditDraft, snapshot: PullSnapshot | undefined): boolean {
+  const current = messageBody(draft.edit, snapshot)
+  if (current === null || !snapshot) return false
+  return current !== draft.edit.original && current !== fillPlaceholders(draft.body, snapshot.pr)
+}
+
+/** Takes the message as it is now as the starting point, so saving replaces it knowingly. */
+export function rebaseEdit(draft: EditDraft, snapshot: PullSnapshot | undefined, now: string): EditDraft {
+  const current = messageBody(draft.edit, snapshot)
+  if (current === null) return draft
+  return { ...draft, edit: { ...draft.edit, original: current }, updatedAt: now }
 }
 
 export interface PushPrompt {

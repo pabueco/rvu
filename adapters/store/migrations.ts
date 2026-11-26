@@ -78,6 +78,8 @@ export const MIGRATIONS: string[][] = [
   ],
   // Where a comment that starts a new thread goes, as JSON.
   ['ALTER TABLE draft ADD COLUMN anchor TEXT'],
+  // The message an edit draft rewrites, as JSON.
+  ['ALTER TABLE draft ADD COLUMN edit TEXT'],
 ]
 
 export const CACHE_VERSION = 10

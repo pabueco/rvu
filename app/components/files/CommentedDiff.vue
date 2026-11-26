@@ -19,7 +19,7 @@ const props = defineProps<{
 }>()
 
 const files = usePrFiles()
-const { drafts: allDrafts, newCommentsOn, startNewComment } = useDrafts()
+const { draftStatuses, newCommentsOn, startNewComment } = useDrafts()
 const { codeDisplay } = useCodeDisplay()
 const toast = useToast()
 
@@ -146,7 +146,7 @@ function showLines(key: string) {
 }
 
 /** A reply waiting in a thread, whose card never folds by itself and says so when folded by hand. */
-const hasDraft = (item: CommentItem) => item.kind === 'thread' && allDrafts.value.has(item.key)
+const hasDraft = (item: CommentItem) => item.kind === 'thread' && draftStatuses.value.has(item.key)
 const collapsed = (item: CommentItem) =>
   isCollapsed(settledOf(item), files.foldChoices.value.get(item.key), writing.value === item.key || hasDraft(item))
 

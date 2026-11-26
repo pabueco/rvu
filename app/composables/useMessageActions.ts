@@ -50,11 +50,6 @@ export function useMessageActions() {
         const reactions = await host.setReaction(event.remote!.id, content, on)
         await engine.applyReactions(event.prKey, event.id, reactions)
       }),
-    edit: (event: ConvEvent, body: string) =>
-      attempt(async () => {
-        await services().host.editMessage(event.remote!, body)
-        await refresh(event)
-      }),
     remove: (event: ConvEvent) =>
       attempt(async () => {
         await services().host.deleteMessage(event.remote!)

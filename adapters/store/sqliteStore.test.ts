@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { endRun, startRun } from '../../core/actions/run'
-import { newCommentDraft, newDraft } from '../../core/drafts/drafts'
+import { newCommentDraft, newDraft, newEditDraft } from '../../core/drafts/drafts'
 import { MARKED_UNREAD } from '../../core/domain/threadView'
 import type { PullSnapshot } from '../../core/domain/types'
 import type { Db, Row, SqlValue } from './db'
@@ -240,6 +240,18 @@ describe('SqliteStore', () => {
     const draft = newCommentDraft('o/r#1', 'x1', anchor, 't1')
     await store.saveDraft(draft)
     expect(await store.listDrafts()).toEqual([draft])
+  })
+
+  it('round-trips an edit draft', async () => {
+    const edit = {
+      messageId: 'c1',
+      remote: { kind: 'pull' as const, id: 'PR1', can: { edit: true, delete: false, react: true } },
+      threadKey: 'o/r#1:main',
+      original: 'Old',
+    }
+    const draft = { ...newEditDraft('o/r#1', edit, 't1'), body: 'New' }
+    await store.saveDraft(draft)
+    expect(await new SqliteStore(db).listDrafts()).toEqual([draft])
   })
 
   it('lists drafts oldest first', async () => {

@@ -41,7 +41,7 @@ async function setup() {
     refreshIfStale,
     threadUrlFor,
   } = useWorkspace()
-  const { drafts } = useDrafts()
+  const { draftStatuses } = useDrafts()
 
   const error = ref<string | null>(null)
 
@@ -50,7 +50,7 @@ async function setup() {
     const filter = folderFilters.value.inbox
     const views = filterByRole(inbox, filter, roleOf.value)
     const items = views.map(view =>
-      threadCard(view, viewer.value?.login ?? '', titleParser.value, drafts.value.get(view.thread.key)?.status),
+      threadCard(view, viewer.value?.login ?? '', titleParser.value, draftStatuses.value.get(view.thread.key)),
     )
     const headers: Record<string, PrGroupHeader> = {}
     for (const { pr } of views) headers[pr.key] ??= prGroupHeader(pr, titleParser.value)

@@ -1,6 +1,6 @@
 import { isUnread } from '@core/actions/run'
 import type { ThreadView } from '@core/domain/threadView'
-import type { Draft } from '@core/drafts/drafts'
+import { draftThreadKey, type Draft } from '@core/drafts/drafts'
 import { nextMatching, nextNeedingYou, stepItem, threadKeyOf } from '@core/views/navigation'
 import { collapseKeys } from '@core/views/collapseKeys'
 import { groupCollapseKey, visibleItems, type GroupNode } from '@core/views/threadGroups'
@@ -37,10 +37,11 @@ export function useThreadNavigation() {
     )
   })
 
-  /** The Drafts folder's, as threads, since opening a draft opens its thread. */
+  /** The Drafts folder's, as threads, since opening a draft opens its thread. Each thread once. */
   const visibleDraftThreads = computed<ThreadView[]>(() => {
     const drafts = draftTree.value ? shownOf(draftTree.value) : writtenDrafts.value
-    return drafts.flatMap(draft => threads.value.find(t => t.thread.key === draft.threadKey) ?? [])
+    const keys = new Set(drafts.map(draftThreadKey))
+    return [...keys].flatMap(key => threads.value.find(t => t.thread.key === key) ?? [])
   })
 
   const visibleRuns = computed(() => (folderRunTree.value ? shownOf(folderRunTree.value) : folderRunList.value))
@@ -51,11 +52,11 @@ export function useThreadNavigation() {
     stepToThread(view)
   }
 
-  /** A reply opens in its thread, and a new comment in its file's diff. */
+  /** A reply opens in its thread, an edit at its message, and a new comment in its file's diff. */
   async function openDraft(draft: Draft) {
     if (draft.anchor) return usePrFiles().reveal(draft.prKey, draft.anchor.path, draft.threadKey)
-    const view = threads.value.find(t => t.thread.key === draft.threadKey)
-    if (view) await openThread(view)
+    const view = threads.value.find(t => t.thread.key === draftThreadKey(draft))
+    if (view) await openThread(view, draft.edit?.messageId)
   }
 
   return {

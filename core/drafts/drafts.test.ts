@@ -4,7 +4,16 @@ import type { ConvEvent, NewCommentAnchor, PullRequest, PullSnapshot, ThreadReco
 import { HostError } from '../sync/interfaces'
 import {
   draftLocation,
+  draftStatusByThread,
+  draftThreadKey,
+  editTargetOf,
   fillPlaceholders,
+  isEditStale,
+  isWorthKeeping,
+  rebaseEdit,
+  newEditDraft,
+  type EditDraft,
+  type EditTarget,
   holdDraft,
   newCommentDraft,
   newDraft,
@@ -73,6 +82,18 @@ const draft = (extra: Partial<Draft> = {}): Draft => ({
   ...extra,
 })
 
+const target: EditTarget = {
+  messageId: 'c1',
+  remote: { kind: 'issue_comment', id: 'IC1', can: { edit: true, delete: true, react: true } },
+  threadKey: 'o/r#1:main',
+  original: 'Old',
+}
+
+const editDraft = (extra: Partial<Omit<Draft, 'edit'>> = {}): EditDraft => ({
+  ...newEditDraft('o/r#1', target, '2026-01-01T00:00:00Z'),
+  ...extra,
+})
+
 describe('draftLocation', () => {
   it.each([
     [thread({ kind: 'main' }), 'main thread'],
@@ -92,9 +113,104 @@ describe('draftLocation', () => {
       start,
       end,
     })
-    expect(draftLocation(undefined, anchor(lines(64, 65)))).toBe('New comment on a.ts:64–65')
-    expect(draftLocation(undefined, anchor(lines(3, 3)))).toBe('New comment on a.ts:3')
-    expect(draftLocation(undefined, anchor({ subject: 'file' }))).toBe('New comment on a.ts')
+    const at = (place: NewCommentAnchor['place']) => ({ anchor: anchor(place), edit: null })
+    expect(draftLocation(undefined, at(lines(64, 65)))).toBe('New comment on a.ts:64–65')
+    expect(draftLocation(undefined, at(lines(3, 3)))).toBe('New comment on a.ts:3')
+    expect(draftLocation(undefined, at({ subject: 'file' }))).toBe('New comment on a.ts')
+  })
+  it('says what an edit changes', () => {
+    const main = thread({ kind: 'main' })
+    const description = { ...target, remote: { ...target.remote, kind: 'pull' as const } }
+    expect(draftLocation(main, { anchor: null, edit: description })).toBe('Edit to description')
+    expect(draftLocation(main, { anchor: null, edit: target })).toBe('Edit on main thread')
+  })
+})
+
+describe('edit drafts', () => {
+  it('are keyed by their message and belong to the thread they were opened in', () => {
+    const edit = editDraft()
+    expect(edit.threadKey).toBe('o/r#1:edit:c1')
+    expect(draftThreadKey(edit)).toBe('o/r#1:main')
+    expect(draftThreadKey(newDraft('T', 'o/r#1', 't'))).toBe('T')
+  })
+
+  it('need a message GitHub lets them change', () => {
+    const event: ConvEvent = {
+      id: 'c1',
+      kind: 'comment',
+      prKey: 'o/r#1',
+      threadKey: 'o/r#1:main',
+      at: '2026-01-01T00:00:00Z',
+      actor: null,
+      body: 'Old',
+      remote: target.remote,
+    }
+    expect(editTargetOf('o/r#1:main', { ...event, remote: undefined })).toBeNull()
+    expect(editTargetOf('o/r#1:main', event)).toEqual(target)
+  })
+
+  it('of the description belong to the main thread, wherever they were started', () => {
+    const description: ConvEvent = {
+      id: 'd1',
+      kind: 'description',
+      prKey: 'o/r#1',
+      threadKey: 'o/r#1:description',
+      at: '2026-01-01T00:00:00Z',
+      actor: null,
+      body: 'About',
+      remote: { kind: 'pull', id: 'PR', can: { edit: true, delete: false, react: true } },
+    }
+    expect(editTargetOf('o/r#1:description', description)?.threadKey).toBe('o/r#1:main')
+  })
+
+  it('compare text with the line endings an editor writes', () => {
+    const event: ConvEvent = {
+      id: 'c1',
+      kind: 'comment',
+      prKey: 'o/r#1',
+      threadKey: 'o/r#1:main',
+      at: '2026-01-01T00:00:00Z',
+      actor: null,
+      body: 'One\r\nTwo',
+      remote: target.remote,
+    }
+    const edit = editTargetOf('o/r#1:main', event)!
+    expect(edit.original).toBe('One\nTwo')
+    expect(isWorthKeeping({ ...newEditDraft('o/r#1', edit, 't'), body: 'One\nTwo' })).toBe(false)
+  })
+
+  it('are kept while they differ from the original, even emptied', () => {
+    expect(isWorthKeeping(editDraft({ body: 'New' }))).toBe(true)
+    expect(isWorthKeeping(editDraft({ body: '' }))).toBe(true)
+    expect(isWorthKeeping(editDraft({ body: 'Old' }))).toBe(false)
+  })
+})
+
+describe('isWorthKeeping', () => {
+  it('keeps a reply with text, a review, resolve-on-send, an anchor or a queue', () => {
+    const blank = draft({ body: ' ' })
+    expect(isWorthKeeping(blank)).toBe(false)
+    expect(isWorthKeeping(draft())).toBe(true)
+    expect(isWorthKeeping({ ...blank, review: 'approve' })).toBe(true)
+    expect(isWorthKeeping({ ...blank, resolveOnSend: true })).toBe(true)
+    expect(isWorthKeeping({ ...blank, status: 'queued' })).toBe(true)
+    const anchor: NewCommentAnchor = { path: 'a.ts', place: { subject: 'file' }, commit: 'h1' }
+    expect(isWorthKeeping({ ...blank, anchor })).toBe(true)
+  })
+})
+
+describe('draftStatusByThread', () => {
+  it('shows the most urgent of a thread’s drafts', () => {
+    const reply: Draft = { ...newDraft('o/r#1:main', 'o/r#1', 't'), status: 'queued' }
+    const edit: Draft = { ...editDraft(), status: 'failed' }
+    expect(draftStatusByThread([reply, edit]).get('o/r#1:main')).toBe('failed')
+    expect(draftStatusByThread([reply]).get('o/r#1:main')).toBe('queued')
+    expect(
+      draftStatusByThread([
+        { ...reply, status: 'held' },
+        { ...edit, status: 'sending' },
+      ]).get('o/r#1:main'),
+    ).toBe('sending')
   })
 })
 
@@ -384,6 +500,9 @@ function deps(overrides: Partial<SendDeps['host']> = {}) {
       addReviewThread: vi.fn(async (reviewId: string) => {
         calls.push(`thread:${reviewId}`)
       }),
+      editMessage: vi.fn(async () => {
+        calls.push('edit')
+      }),
       ...overrides,
     },
     saveDraft: async d => {
@@ -399,6 +518,78 @@ function deps(overrides: Partial<SendDeps['host']> = {}) {
   }
   return { value, saved, calls }
 }
+
+describe('sending an edit', () => {
+  const message = (body: string): ConvEvent => ({
+    id: 'c1',
+    kind: 'comment',
+    prKey: 'o/r#1',
+    threadKey: 'o/r#1:main',
+    at: '2026-01-01T00:00:00Z',
+    actor: null,
+    body,
+    remote: target.remote,
+  })
+  const withMessage = (body: string) => snap(pr(), [thread()], [message(body)])
+
+  it('edits a message nobody changed since', () => {
+    expect(planSend(editDraft({ body: 'New {commit}' }), withMessage('Old'))).toEqual({
+      ok: true,
+      target: { kind: 'edit', remote: target.remote, body: 'New https://github.com/o/r/pull/1/commits/head1' },
+      resolveThreadId: null,
+    })
+    expect(isEditStale(editDraft({ body: 'New' }), withMessage('Old'))).toBe(false)
+  })
+
+  it('has nothing to post once GitHub has the edit', () => {
+    expect(planSend(editDraft({ body: 'New' }), withMessage('New'))).toEqual({
+      ok: true,
+      target: null,
+      resolveThreadId: null,
+    })
+  })
+
+  it('refuses a message that is gone', () => {
+    expect(planSend(editDraft({ body: 'New' }), snap())).toEqual({
+      ok: false,
+      error: 'This comment is no longer there.',
+    })
+  })
+
+  it('refuses to overwrite a change made on GitHub', () => {
+    expect(planSend(editDraft({ body: 'New' }), withMessage('Theirs'))).toEqual({
+      ok: false,
+      error: 'This changed on GitHub since you started editing.',
+    })
+    expect(isEditStale(editDraft({ body: 'New' }), withMessage('Theirs'))).toBe(true)
+  })
+
+  it('overwrites once rebased onto the change', () => {
+    const rebased = rebaseEdit(editDraft({ body: 'New' }), withMessage('Theirs'), 't2')
+    expect(rebased.edit.original).toBe('Theirs')
+    expect(planSend(rebased, withMessage('Theirs'))).toMatchObject({ ok: true, target: { kind: 'edit' } })
+  })
+
+  it('isn’t fooled by GitHub’s line endings', () => {
+    const crlf = { ...editDraft({ body: 'New' }), edit: { ...target, original: 'One\nTwo' } }
+    expect(planSend(crlf, withMessage('One\r\nTwo'))).toMatchObject({ ok: true, target: { kind: 'edit' } })
+    expect(isEditStale(crlf, withMessage('One\r\nTwo'))).toBe(false)
+  })
+
+  it('refuses an empty edit', () => {
+    expect(planSend(editDraft({ body: ' ' }), withMessage('Old'))).toEqual({
+      ok: false,
+      error: 'This draft is empty.',
+    })
+  })
+
+  it('saves the edit and removes the draft', async () => {
+    const { value, calls } = deps()
+    expect(await sendDraft(editDraft({ body: 'New' }), withMessage('Old'), value)).toEqual({ ok: true })
+    expect(value.host.editMessage).toHaveBeenCalledWith(target.remote, 'New')
+    expect(calls).toEqual(['edit', 'removed'])
+  })
+})
 
 describe('new comments', () => {
   const anchor: NewCommentAnchor = {

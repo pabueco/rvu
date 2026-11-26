@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { previewOf } from '@core/domain/preview'
-import { draftLocation, type Draft } from '@core/drafts/drafts'
+import { draftLocation, draftThreadKey, type Draft } from '@core/drafts/drafts'
 
 const props = defineProps<{
   draft: Draft
@@ -12,8 +12,9 @@ const { send, discard } = useDrafts()
 const { snapshots, threads, titleParser, selectedThreadKey } = useWorkspace()
 const { openDraft } = useThreadNavigation()
 
-const view = computed(() => threads.value.find(t => t.thread.key === props.draft.threadKey) ?? null)
-const selected = computed(() => selectedThreadKey.value === props.draft.threadKey)
+const threadKey = computed(() => draftThreadKey(props.draft))
+const view = computed(() => threads.value.find(t => t.thread.key === threadKey.value) ?? null)
+const selected = computed(() => selectedThreadKey.value === threadKey.value)
 
 const root = ref<HTMLElement>()
 watch(selected, isSelected => {
@@ -22,7 +23,7 @@ watch(selected, isSelected => {
 const pr = computed(() => snapshots.value.get(props.draft.prKey)?.pr ?? null)
 const parsedTitle = computed(() => (pr.value ? titleParser.value(pr.value.title) : null))
 
-const where = computed(() => draftLocation(view.value?.thread, props.draft.anchor))
+const where = computed(() => draftLocation(view.value?.thread, props.draft))
 
 const preview = computed(() => previewOf(props.draft.body))
 
@@ -83,7 +84,12 @@ const stateLabel = computed(() => (props.draft.status === 'held' ? null : state.
       {{ draft.error }}
     </p>
     <div class="flex gap-1">
-      <UButton label="Send now" variant="soft" :disabled="draft.status === 'sending'" @click="send(draft)" />
+      <UButton
+        :label="draft.edit ? 'Save now' : 'Send now'"
+        variant="soft"
+        :disabled="draft.status === 'sending'"
+        @click="send(draft)"
+      />
       <UButton label="Discard" variant="ghost" color="neutral" @click="discard(draft.threadKey)" />
     </div>
   </div>

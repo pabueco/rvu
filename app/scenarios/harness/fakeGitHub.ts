@@ -5,6 +5,7 @@ import type { PrStateChange } from '@core/domain/prStatus'
 import type {
   ConvEvent,
   DiffStats,
+  MessageRemote,
   NewCommentAnchor,
   PrSignals,
   PullRequest,
@@ -239,6 +240,16 @@ export class FakeGitHub implements HostAdapter {
     return `review:${prNodeId}`
   }
 
+  async editMessage(message: MessageRemote, body: string) {
+    await this.enter('editMessage')
+    const event = [...this.snapshotsByKey.values()]
+      .flatMap(snapshot => snapshot.events)
+      .find(e => e.remote?.id === message.id)
+    if (!event) throw new Error(`Message ${message.id} is not seeded`)
+    this.writes.push({ method: 'editMessage', args: [message, body] })
+    event.body = body
+  }
+
   async addComment(prNodeId: string, body: string) {
     await this.enter('addComment')
     this.writes.push({ method: 'addComment', args: [prNodeId, body] })
@@ -327,7 +338,6 @@ export class FakeGitHub implements HostAdapter {
   fetchCheckDetails = () => this.notImplemented('fetchCheckDetails')
   setReaction = () => this.notImplemented('setReaction')
   reactors = () => this.notImplemented('reactors')
-  editMessage = () => this.notImplemented('editMessage')
   deleteMessage = () => this.notImplemented('deleteMessage')
   renderMarkdown = () => this.notImplemented('renderMarkdown')
   uploadAttachment = () => this.notImplemented('uploadAttachment')

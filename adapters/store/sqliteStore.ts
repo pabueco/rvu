@@ -2,7 +2,7 @@ import type { ActionMode } from '../../core/actions/action'
 import type { ActionRun, RunEnd } from '../../core/actions/run'
 import type { StateOverride, ThreadState } from '../../core/domain/threadState'
 import type { LocalState } from '../../core/domain/threadView'
-import type { Draft, DraftMode, DraftStatus, PrStats } from '../../core/drafts/drafts'
+import type { Draft, DraftMode, DraftStatus, EditTarget, PrStats } from '../../core/drafts/drafts'
 import type { NewCommentAnchor, PullSnapshot, ReviewVerdict } from '../../core/domain/types'
 import type { Store, SyncMeta } from '../../core/sync/interfaces'
 import type { Db, SqlValue } from './db'
@@ -196,6 +196,7 @@ export class SqliteStore implements Store {
       postedAt: text(r.posted_at),
       error: text(r.error),
       anchor: r.anchor ? (JSON.parse(String(r.anchor)) as NewCommentAnchor) : null,
+      edit: r.edit ? (JSON.parse(String(r.edit)) as EditTarget) : null,
       createdAt: String(r.created_at),
       updatedAt: String(r.updated_at),
     }))
@@ -206,8 +207,8 @@ export class SqliteStore implements Store {
       {
         sql: `INSERT OR REPLACE INTO draft (
               thread_key, pr_key, body, mode, resolve_on_send, review, status, queued_at_head,
-              queued_at_stats, sending_at, posted_at, error, anchor, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              queued_at_stats, sending_at, posted_at, error, anchor, edit, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         params: [
           d.threadKey,
           d.prKey,
@@ -222,6 +223,7 @@ export class SqliteStore implements Store {
           d.postedAt,
           d.error,
           d.anchor ? JSON.stringify(d.anchor) : null,
+          d.edit ? JSON.stringify(d.edit) : null,
           d.createdAt,
           d.updatedAt,
         ],

@@ -275,7 +275,7 @@ watch(quoteRequest, request => {
         :compact="inDiff"
         :read-only="sending"
         :class="{ 'flex-1 min-h-0': side }"
-        :replace-detached="(placeholder, insert) => replaceInDraft(view, placeholder, insert)"
+        :replace-detached="(placeholder, insert) => replaceInDraft(key, placeholder, insert)"
         @submit="primary.run()"
         @submit-alternative="secondary?.run()"
       >

@@ -13,6 +13,7 @@ export interface SendDeps {
     | 'setThreadResolved'
     | 'postReviewComment'
     | 'addReviewThread'
+    | 'editMessage'
   >
   saveDraft(draft: Draft): Promise<void>
   removeDraft(threadKey: string): Promise<void>
@@ -66,7 +67,8 @@ export async function sendDraft(
         const reviewId = await reviewIdFor(target.review)
         if (reviewId) await deps.host.addReviewThread(reviewId, target.anchor, target.body)
         else await deps.host.postReviewComment(target.repo, target.number, target.anchor, target.body)
-      } else if (target.kind === 'review')
+      } else if (target.kind === 'edit') await deps.host.editMessage(target.remote, target.body)
+      else if (target.kind === 'review')
         await deps.host.submitReview(target.prNodeId, target.verdict, target.body, target.pendingReviewId)
       else await deps.host.addComment(target.prNodeId, target.body)
 

@@ -1,4 +1,6 @@
 import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
+import { uploadPlaceholder } from '@core/compose/attachments'
+import { newEditDraft } from '@core/drafts/drafts'
 import { describe, expect, it } from 'vitest'
 import { anna, codeThread, comment, draft, fileChange, me, pr, snapshot } from './harness/builders'
 import { boot, SAVE_DELAY_MS } from './harness/driver'
@@ -445,5 +447,170 @@ describe('resolve when sent', () => {
     await app.setResolveOnSend(thread.key, false)
 
     expect(app.draftStatus(thread.key)).toBeNull()
+  })
+})
+
+describe('edit drafts', () => {
+  const remote = { kind: 'issue_comment' as const, id: 'IC1', can: { edit: true, delete: true, react: true } }
+
+  /** The viewer's own comment on the main thread, which they can edit. */
+  async function worldWithMyComment() {
+    const setup = await worldWithThread()
+    const mine = { ...comment(setup.main.key, setup.pullRequest.key, me, '2025-12-31T11:00:00Z', 'Old'), remote }
+    const seeded = { ...setup.seeded, events: [...setup.seeded.events, mine] }
+    setup.world.github.seed(seeded)
+    return { ...setup, seeded, mine, key: `${setup.pullRequest.key}:edit:${mine.id}` }
+  }
+
+  it('an edit is autosaved, survives a restart and is listed with its thread marked', async () => {
+    const { world, main, mine, key } = await worldWithMyComment()
+    let app = await boot(world)
+
+    app.typeEdit(main.key, mine.id, 'New')
+    await app.passTime(SAVE_DELAY_MS)
+    app = await app.restart()
+
+    expect(app.draftText(key)).toBe('New')
+    expect(app.draftsFolder()).toContain(key)
+    expect(app.threadDraftStatus(main.key)).toBe('held')
+  })
+
+  it('typing the original back removes it, and emptying keeps it', async () => {
+    const { world, main, mine, key } = await worldWithMyComment()
+    const app = await boot(world)
+
+    app.typeEdit(main.key, mine.id, 'New')
+    await app.passTime(SAVE_DELAY_MS)
+    app.typeEdit(main.key, mine.id, 'Old')
+    await app.passTime(SAVE_DELAY_MS)
+    expect(app.draftText(key)).toBeNull()
+
+    app.typeEdit(main.key, mine.id, 'New')
+    await app.passTime(SAVE_DELAY_MS)
+    app.typeEdit(main.key, mine.id, '')
+    await app.passTime(SAVE_DELAY_MS)
+    expect(app.draftText(key)).toBe('')
+    expect(app.draftsFolder()).toContain(key)
+  })
+
+  it('saving writes the edit and removes the draft', async () => {
+    const { world, main, mine, key } = await worldWithMyComment()
+    const app = await boot(world)
+    app.typeEdit(main.key, mine.id, 'New')
+
+    expect(await app.saveEdit(main.key, mine.id)).toBe(true)
+
+    expect(world.github.writes).toEqual([{ method: 'editMessage', args: [remote, 'New'] }])
+    expect(app.draftText(key)).toBeNull()
+  })
+
+  it('the card won’t overwrite a change made on GitHub, but the editor will', async () => {
+    const { world, main, mine, key, seeded } = await worldWithMyComment()
+    const app = await boot(world)
+    app.typeEdit(main.key, mine.id, 'New')
+    await app.passTime(SAVE_DELAY_MS)
+    world.github.seed({ ...seeded, events: seeded.events.map(e => (e.id === mine.id ? { ...e, body: 'Theirs' } : e)) })
+
+    expect(await app.sendDraftNow(key)).toBe(false)
+    expect(app.draftStatus(key)).toEqual({
+      status: 'failed',
+      error: 'This changed on GitHub since you started editing.',
+    })
+    expect(world.github.writes).toEqual([])
+
+    expect(await app.saveEdit(main.key, mine.id)).toBe(true)
+    expect(world.github.writes).toEqual([{ method: 'editMessage', args: [remote, 'New'] }])
+  })
+
+  it('an upload that finishes after its editor closed lands in the edit draft', async () => {
+    const { world, main, mine, key } = await worldWithMyComment()
+    const app = await boot(world)
+    const placeholder = uploadPlaceholder('shot.png', 'u1')
+    app.typeEdit(main.key, mine.id, `See ${placeholder}`)
+
+    await app.finishUpload(key, placeholder, '![shot.png](https://img/1)')
+
+    expect(app.draftText(key)).toBe('See ![shot.png](https://img/1)')
+  })
+
+  it('opening an edit draft opens its thread at the message', async () => {
+    const { world, main, mine, key } = await worldWithMyComment()
+    const app = await boot(world)
+    app.typeEdit(main.key, mine.id, 'New')
+    await app.passTime(SAVE_DELAY_MS)
+    await app.select('drafts')
+
+    await app.openDraft(key)
+
+    expect(app.place().threadKey).toBe(main.key)
+    expect(app.openedMessage()).toBe(mine.id)
+  })
+
+  it('a thread with only an edit draft is stepped to', async () => {
+    const { world, main, thread, mine } = await worldWithMyComment()
+    const app = await boot(world)
+    app.type(thread.key, 'Reply there')
+    app.typeEdit(main.key, mine.id, 'New')
+    await app.passTime(SAVE_DELAY_MS)
+    await app.select('drafts')
+
+    await app.stepDraft('next')
+    const first = app.place().threadKey
+    await app.stepDraft('next')
+
+    expect(new Set([first, app.place().threadKey])).toEqual(new Set([main.key, thread.key]))
+  })
+
+  it('a thread with a reply and an edit draft is stepped to once', async () => {
+    const { world, main, thread, mine } = await worldWithMyComment()
+    const app = await boot(world)
+    app.type(thread.key, 'Reply there')
+    app.type(main.key, 'Reply here')
+    app.typeEdit(main.key, mine.id, 'New')
+    await app.passTime(SAVE_DELAY_MS)
+    await app.select('drafts')
+
+    await app.stepDraft('next')
+    const first = app.place().threadKey
+    await app.stepDraft('next')
+    const second = app.place().threadKey
+    await app.stepDraft('next')
+
+    expect(new Set([first, second])).toEqual(new Set([main.key, thread.key]))
+    expect(app.place().threadKey).toBe(second)
+  })
+
+  async function interruptedEdit({ landed }: { landed: boolean }) {
+    const setup = await worldWithMyComment()
+    const { world, seeded, mine, main, pullRequest } = setup
+    await addSnapshotToDb(world, seeded)
+    const edit = { messageId: mine.id, remote, threadKey: main.key, original: 'Old' }
+    await addDraftToDb(world, {
+      ...newEditDraft(pullRequest.key, edit, '2026-01-01T00:00:00Z'),
+      body: 'New',
+      status: 'sending',
+      sendingAt: '2026-01-01T00:00:00Z',
+    })
+    if (landed)
+      world.github.seed({ ...seeded, events: seeded.events.map(e => (e.id === mine.id ? { ...e, body: 'New' } : e)) })
+    return setup
+  }
+
+  it('an edit interrupted after it landed is finished without saving again', async () => {
+    const { world, key } = await interruptedEdit({ landed: true })
+
+    const app = await boot(world)
+
+    expect(world.github.writes).toEqual([])
+    expect(app.draftText(key)).toBeNull()
+  })
+
+  it('an edit interrupted before it landed is saved', async () => {
+    const { world, key } = await interruptedEdit({ landed: false })
+
+    const app = await boot(world)
+
+    expect(world.github.writes).toEqual([{ method: 'editMessage', args: [remote, 'New'] }])
+    expect(app.draftText(key)).toBeNull()
   })
 })

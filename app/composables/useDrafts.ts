@@ -1,20 +1,28 @@
 import { placeholderEdit } from '@core/compose/attachments'
 import type { ReplyHow } from '@core/compose/reply'
 import {
+  draftStatusByThread,
+  editKey,
   holdDraft,
+  isEdit,
+  isEditStale,
   isNewComment,
+  isWorthKeeping,
   newCommentDraft,
   newDraft,
+  newEditDraft,
   pendingAfterPush,
   queueForPush,
+  rebaseEdit,
   reconcileInterrupted,
   type Draft,
+  type EditTarget,
   type NewCommentDraft,
   type PushPrompt,
 } from '@core/drafts/drafts'
 import { sendDraft } from '@core/drafts/runner'
 import type { ThreadView } from '@core/domain/threadView'
-import type { CommentPlace, PullRequest, ReviewVerdict } from '@core/domain/types'
+import type { CommentPlace, PullRequest, PullSnapshot, ReviewVerdict } from '@core/domain/types'
 import { groupByStackAndPr } from '@core/views/threadGroups'
 import { services, useWorkspace, whenReady } from './useWorkspace'
 
@@ -30,10 +38,15 @@ const dismissing = new Set<string>()
 
 const nowIso = () => new Date().toISOString()
 
-/** What the Drafts folder lists: drafts with text, newest first. */
+/** What the Drafts folder lists: drafts with text, and edits even emptied, newest first. */
 const writtenDrafts = computed(() =>
-  [...drafts.value.values()].filter(draft => draft.body.trim()).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+  [...drafts.value.values()]
+    .filter(draft => draft.body.trim() || draft.edit)
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
 )
+
+/** What each thread's draft signals show. */
+const draftStatuses = computed(() => draftStatusByThread(drafts.value.values()))
 
 /** The same, by stack and PR, while the folder is grouped. */
 const draftTree = computed(() => {
@@ -61,12 +74,10 @@ async function remove(threadKey: string) {
 }
 
 const timers = new Map<string, ReturnType<typeof setTimeout>>()
-const pendingText = new Map<string, { prKey: string; body: string }>()
+/** What's been typed, and the draft it starts if there isn't one yet. */
+const pendingText = new Map<string, { body: string; start: () => Draft }>()
 
-/**
- * Writes what's been typed. An emptied editor deletes a plain draft, but not a review being
- * written, nor a new comment, whose box would go with it.
- */
+/** Writes what's been typed, or removes a draft it leaves with nothing in it. */
 async function flushText(threadKey: string) {
   clearTimeout(timers.get(threadKey))
   timers.delete(threadKey)
@@ -75,20 +86,18 @@ async function flushText(threadKey: string) {
   pendingText.delete(threadKey)
 
   const existing = drafts.value.get(threadKey)
-  const keep =
-    existing && (existing.resolveOnSend || existing.review || existing.anchor || existing.status === 'queued')
-  if (!pending.body.trim() && !keep) {
+  const next = { ...(existing ?? pending.start()), body: pending.body }
+  if (!isWorthKeeping(next)) {
     if (existing) await remove(threadKey)
     return
   }
-  const base = existing ?? newDraft(threadKey, pending.prKey, nowIso())
-  if (base.body === pending.body) return
-  await persist({ ...base, body: pending.body, updatedAt: nowIso() })
+  if (existing?.body === pending.body) return
+  await persist({ ...next, updatedAt: nowIso() })
 }
 
 /** Autosaves as you type, so a draft survives a crash or a restart. */
-function scheduleText(threadKey: string, prKey: string, body: string) {
-  pendingText.set(threadKey, { prKey, body })
+function scheduleText(threadKey: string, body: string, start: () => Draft) {
+  pendingText.set(threadKey, { body, start })
   clearTimeout(timers.get(threadKey))
   timers.set(
     threadKey,
@@ -97,17 +106,20 @@ function scheduleText(threadKey: string, prKey: string, body: string) {
 }
 
 function updateText(view: ThreadView, body: string) {
-  scheduleText(view.thread.key, view.pr.key, body)
+  scheduleText(view.thread.key, body, () => newDraft(view.thread.key, view.pr.key, nowIso()))
+}
+
+function updateEditText(prKey: string, edit: EditTarget, body: string) {
+  scheduleText(editKey(prKey, edit.messageId), body, () => newEditDraft(prKey, edit, nowIso()))
 }
 
 /** Finishes an upload whose editor has gone, such as after moving to another thread. */
-async function replaceInDraft(view: ThreadView, placeholder: string, insert: string) {
-  const key = view.thread.key
+async function replaceInDraft(key: string, placeholder: string, insert: string) {
   await flushText(key)
-  const body = drafts.value.get(key)?.body
-  const edit = body === undefined ? null : placeholderEdit(body, placeholder, insert)
-  if (body === undefined || !edit) return
-  updateText(view, body.slice(0, edit.from) + edit.insert + body.slice(edit.to))
+  const draft = drafts.value.get(key)
+  const edit = draft && placeholderEdit(draft.body, placeholder, insert)
+  if (!draft || !edit) return
+  scheduleText(key, draft.body.slice(0, edit.from) + edit.insert + draft.body.slice(edit.to), () => draft)
   await flushText(key)
 }
 
@@ -116,13 +128,27 @@ async function ensureDraft(view: ThreadView): Promise<Draft> {
   return drafts.value.get(view.thread.key) ?? newDraft(view.thread.key, view.pr.key, nowIso())
 }
 
+/** An edit is checked against GitHub as it is now, since saving it replaces what's there. */
+async function snapshotFor(draft: Draft) {
+  const fresh = isEdit(draft)
+    ? await services()
+        .engine.refresh(draft.prKey)
+        .catch(() => null)
+    : null
+  return fresh ?? useWorkspace().snapshots.value.get(draft.prKey)
+}
+
 /** Sends now. Failure stays on the draft, so nothing is lost silently. */
 async function send(draft: Draft, how: ReplyHow = 'comment'): Promise<boolean> {
+  return sendWith(draft, await snapshotFor(draft), how)
+}
+
+async function sendWith(draft: Draft, snapshot: PullSnapshot | undefined, how: ReplyHow = 'comment') {
   const { host, engine } = services()
-  const { linkReply, snapshots } = useWorkspace()
+  const { linkReply } = useWorkspace()
   const result = await sendDraft(
     draft,
-    snapshots.value.get(draft.prKey),
+    snapshot,
     {
       host,
       saveDraft: persist,
@@ -152,7 +178,19 @@ async function startNewComment(pr: PullRequest, path: string, place: CommentPlac
 
 function updateNewComment(threadKey: string, body: string) {
   const draft = drafts.value.get(threadKey)
-  if (draft) scheduleText(threadKey, draft.prKey, body)
+  if (draft) scheduleText(threadKey, body, () => draft)
+}
+
+/**
+ * Saves an edit from its editor, where the person can see the message: unlike the draft card,
+ * this replaces a change made on GitHub meanwhile. True when there's nothing left to save.
+ */
+async function saveEdit(key: string): Promise<boolean> {
+  await flushText(key)
+  const draft = drafts.value.get(key)
+  if (!draft || !isEdit(draft)) return true
+  const snapshot = await snapshotFor(draft)
+  return sendWith(isEditStale(draft, snapshot) ? rebaseEdit(draft, snapshot, nowIso()) : draft, snapshot)
 }
 
 async function sendNewComment(threadKey: string, how: ReplyHow = 'comment'): Promise<boolean> {
@@ -252,6 +290,11 @@ async function recoverInterrupted(draft: Draft) {
     })
     return
   }
+  // An edit says by itself whether it went through, and saving it again is harmless.
+  if (isEdit(draft)) {
+    await sendWith(draft, snapshot)
+    return
+  }
   const result = reconcileInterrupted(draft, snapshot, viewer.value!)
   if (result.kind === 'posted') {
     // The comment made it. Finish what's left, which can't repeat the post.
@@ -288,11 +331,14 @@ export function useDrafts() {
     drafts,
     writtenDrafts,
     draftTree,
+    draftStatuses,
     prompts,
     autoSend,
     sendingPrs,
     failedPromptSend,
     updateText,
+    updateEditText,
+    saveEdit,
     flushText,
     replaceInDraft,
     sendThreadDraft,

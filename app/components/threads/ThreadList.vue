@@ -17,7 +17,7 @@ const {
   resolveThreads,
 } = useWorkspace()
 const toast = useToast()
-const { drafts } = useDrafts()
+const { draftStatuses } = useDrafts()
 const { isCollapsed, toggle } = useCollapsed()
 
 const now = useNow(60_000)
@@ -77,7 +77,7 @@ const emptyMessage = computed(() => {
             :view="view"
             :with-title="withTitle"
             :now="now"
-            :draft="drafts.get(view.thread.key)?.status"
+            :draft="draftStatuses.get(view.thread.key)"
           />
         </template>
       </ThreadsGroupTree>
@@ -116,7 +116,7 @@ const emptyMessage = computed(() => {
                 :now="now"
                 :dimmed="group.dimmed"
                 :show-state="!isFolder && !group.label"
-                :draft="drafts.get(view.thread.key)?.status"
+                :draft="draftStatuses.get(view.thread.key)"
                 :resolvable="group.resolvable && canResolve(view.thread)"
                 :hide-review-size="!isFolder"
               />

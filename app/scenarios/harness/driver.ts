@@ -5,7 +5,7 @@ import { afterEach, vi } from 'vitest'
 import type { Action } from '@core/actions/action'
 import { isUnread, runStatus, type RunStatus } from '@core/actions/run'
 import type { NotificationSettings } from '@core/domain/notifications'
-import type { DraftStatus } from '@core/drafts/drafts'
+import { editKey, editTargetOf, type DraftStatus } from '@core/drafts/drafts'
 import type { CommentPlace, ReviewVerdict } from '@core/domain/types'
 import type { SeenState } from '@core/domain/fileSeen'
 import type { FileSource } from '@core/domain/prFiles'
@@ -114,6 +114,8 @@ export interface App {
   forward(): Promise<void>
   /** What's open: the folder (`id`), the PR (`prKey`) and the thread in it. */
   place(): { kind: string; id?: string; prKey?: string; threadKey: string | null }
+  /** The message the open thread was opened at, such as an edit draft's. */
+  openedMessage(): string | null
   // Files
   prTab(): 'conversation' | 'files' | 'stack'
   /** Opens PR `o/r#<number>` on its Files tab. */
@@ -164,6 +166,16 @@ export interface App {
   /** Writes the draft as this kind of review, or as a plain comment with null. */
   setReview(threadKey: string, verdict: ReviewVerdict | null): Promise<void>
   discard(threadKey: string): Promise<void>
+  /** Types in the editor of a message in this thread, as its Edit does. */
+  typeEdit(threadKey: string, messageId: string, text: string): void
+  /** The editor's Save. Says whether nothing is left to save. */
+  saveEdit(threadKey: string, messageId: string): Promise<boolean>
+  /** An upload finishing after its editor has gone, which puts the file into the draft instead. */
+  finishUpload(key: string, placeholder: string, insert: string): Promise<void>
+  /** A draft card's send button. Says whether it went. */
+  sendDraftNow(key: string): Promise<boolean>
+  /** The draft status a thread's card shows, or null when it shows none. */
+  threadDraftStatus(threadKey: string): DraftStatus | null
   /** The PRs asking whether to send their queued drafts, after a push. */
   pushPrompts(): { prKey: string; count: number; looksLikeRestack: boolean }[]
   /** "Send" on a push prompt. */
@@ -599,6 +611,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       workspace.goForward()
       await settle()
     },
+    openedMessage: () => workspace.openedAt.value.messageId,
     place() {
       const current = workspace.selection.value
       const threadKey = workspace.selectedThreadKey.value
@@ -685,6 +698,30 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await drafts.discard(threadKey)
       await settle()
     },
+    typeEdit(threadKey, messageId, text) {
+      const view = threadOf(threadKey)
+      const message = view.messages.find(m => m.id === messageId)
+      const edit = message && editTargetOf(threadKey, message)
+      if (!edit) throw new Error(`No editable message ${messageId} in ${threadKey}`)
+      drafts.updateEditText(view.pr.key, edit, text)
+    },
+    async saveEdit(threadKey, messageId) {
+      const saved = await drafts.saveEdit(editKey(threadOf(threadKey).pr.key, messageId))
+      await settle()
+      return saved
+    },
+    async finishUpload(key, placeholder, insert) {
+      await drafts.replaceInDraft(key, placeholder, insert)
+      await settle()
+    },
+    async sendDraftNow(key) {
+      const draft = drafts.drafts.value.get(key)
+      if (!draft) throw new Error(`No draft ${key}`)
+      const sent = await drafts.send(draft)
+      await settle()
+      return sent
+    },
+    threadDraftStatus: threadKey => drafts.draftStatuses.value.get(threadKey) ?? null,
     pushPrompts: () =>
       drafts.prompts.value.map(p => ({ prKey: p.prKey, count: p.drafts.length, looksLikeRestack: p.looksLikeRestack })),
     async sendPrompt(prKey) {

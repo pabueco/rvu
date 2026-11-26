@@ -1,11 +1,10 @@
 <script setup lang="ts">
-import { hasUploadPlaceholder, UPLOAD_PENDING_MESSAGE } from '@core/compose/attachments'
 import { previewOf, shortAgo } from '@core/domain/preview'
 import { REACTIONS, reactorsLabel } from '@core/domain/reactions'
-import { editorContextOf } from '@core/compose/editing'
 import { inlineCommentsLabel } from '@core/domain/threadTimeline'
 import type { ThreadView } from '@core/domain/threadView'
 import type { ConvEvent, ReactorLists } from '@core/domain/types'
+import { editKey } from '@core/drafts/drafts'
 
 /**
  * `clamped` cuts a long text short until asked for the rest, as the description is in the main thread.
@@ -20,8 +19,9 @@ const props = defineProps<{
   clamped?: boolean
   card?: boolean
 }>()
-const { react, edit, reactorsOf } = useMessageActions()
+const { react, reactorsOf } = useMessageActions()
 const { openedAt, currentLinkComments } = useWorkspace()
+const { drafts } = useDrafts()
 
 /** The group of PR links this comment feeds, such as "Storybook". */
 const linkGroup = computed(() => currentLinkComments.value.get(props.event.id))
@@ -114,30 +114,29 @@ function reactorsText(chip: (typeof chips.value)[number]) {
 }
 
 const editing = ref(false)
-const saving = ref(false)
-const editText = ref('')
 const editor = ref<{ focusEnd(): void } | null>(null)
-const uploading = computed(() => hasUploadPlaceholder(editText.value))
+const hasEditDraft = computed(() => drafts.value.has(editKey(props.view.pr.key, props.event.id)))
+
+// An edit left unfinished opens again, wherever it was left.
+watch(
+  hasEditDraft,
+  has => {
+    if (has) editing.value = true
+  },
+  { immediate: true },
+)
+watch(
+  editing,
+  on => {
+    if (on) open.value = true
+  },
+  { immediate: true },
+)
 
 async function startEdit() {
-  editText.value = props.event.body ?? ''
-  open.value = true
   editing.value = true
   await nextTick()
   editor.value?.focusEnd()
-}
-
-async function saveEdit() {
-  const body = editText.value
-  if (!body.trim() || saving.value || uploading.value) return
-  if (body === props.event.body) {
-    editing.value = false
-    return
-  }
-  saving.value = true
-  // A failure keeps the editor open, so what was typed isn't lost.
-  if (await edit(props.event, body)) editing.value = false
-  saving.value = false
 }
 </script>
 
@@ -203,24 +202,7 @@ async function saveEdit() {
           </AppTooltip>
           <DetailMessageActions v-if="!editing" :event="event" :view="view" @edit="startEdit" />
         </header>
-        <div v-if="editing" class="mt-1 space-y-2">
-          <EditorReplyEditor
-            ref="editor"
-            v-model="editText"
-            :context="editorContextOf(view)"
-            placeholder="Write something… Use @ to mention someone."
-            @submit="saveEdit"
-          />
-          <p v-if="uploading" class="text-sm text-muted" role="status">
-            {{ UPLOAD_PENDING_MESSAGE }}
-          </p>
-          <div class="flex justify-end gap-2">
-            <UButton label="Cancel" variant="ghost" color="neutral" :disabled="saving" @click="editing = false" />
-            <AppTooltip shortcut="send" text="Save">
-              <UButton label="Save" :loading="saving" :disabled="!editText.trim() || uploading" @click="saveEdit" />
-            </AppTooltip>
-          </div>
-        </div>
+        <DetailMessageEditor v-if="editing" ref="editor" :event="event" :view="view" @close="editing = false" />
         <!-- A pending card shows it with a dashed border instead of the bar. -->
         <div
           v-else
