@@ -23,6 +23,7 @@ import type { PullRequest, PullSnapshot } from '@core/domain/types'
 import { type FilterableFolder, folderById, isFilterable } from '@core/views/folders'
 import { buildOverviewItems, type OverviewItem } from '@core/views/overview'
 import { filterByRole, roleCounts, type RoleCounts } from '@core/views/roleFilter'
+import { isPage } from '@core/views/selection'
 import { buildSidebarRepo, type SidebarInput, type SidebarRepo, stackMembership } from '@core/views/sidebar'
 import { buildStackViews, type StackView } from '@core/views/stacks'
 import { prGroupHeader, type PrGroupHeader } from '@core/views/threadCard'
@@ -41,7 +42,6 @@ import { stackNamesEnabled } from '../useLlm'
 import { overviewRepoPreference, providerModesPreference, usePreferences } from '../usePreferences'
 import {
   graphiteCheckouts,
-  isPage,
   local,
   localBranches,
   repos,

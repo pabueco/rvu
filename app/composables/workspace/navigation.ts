@@ -3,20 +3,14 @@ import { isFolderId } from '@core/views/folders'
 import { type History, move, startHistory, visit } from '@core/views/history'
 import { defaultThreadForPr } from '@core/views/navigation'
 import { matchesRole } from '@core/views/roleFilter'
+import { isPage, type Place, type Selection, visitKind } from '@core/views/selection'
 import { usePreferences } from '../usePreferences'
 import { services } from './services'
-import { isPage, openedAt, type PrTab, prTab, selectedThreadKey, type Selection, selection, snapshots } from './state'
+import { openedAt, prTab, selectedThreadKey, selection, snapshots } from './state'
 import { loadPr } from './sync'
 import { markRead } from './threadActions'
 import { currentStack, findThread, roleOf, threads } from './views'
 
-/** Where the viewer is, for going back there, and for a restart to open there again. */
-interface Place {
-  selection: Selection
-  threadKey: string | null
-  /** Missing from places saved before there were tabs. */
-  prTab?: PrTab
-}
 const LAST_VIEW_SETTING = 'lastView'
 
 const { folderFilters, setFolderFilter } = usePreferences()
@@ -30,19 +24,6 @@ let autoOpened: string | null = null
 /** When each PR's images were last refreshed. */
 const lastRefreshed = new Map<string, number>()
 const REFRESH_AFTER_MS = 4 * 60_000
-
-function sameSelection(a: Selection, b: Selection): boolean {
-  switch (a.kind) {
-    case 'folder':
-      return b.kind === 'folder' && a.id === b.id
-    case 'pr':
-      return b.kind === 'pr' && a.prKey === b.prKey
-    case 'overview':
-      return b.kind === 'overview'
-    case 'worktrees':
-      return b.kind === 'worktrees'
-  }
-}
 
 /** Whether a place can still be shown: its PR or repo is still there. */
 export function isAvailable(place: Selection): boolean {
@@ -110,14 +91,8 @@ export async function restoreLastView() {
 /** A new step to go back to, unless the viewer is still where they were. */
 function recordVisit(place: Place) {
   if (!history) return
-  const current = history.entries[history.index]!
-  const samePlaceSelected = sameSelection(current.selection, place.selection)
-  const sameTab = (current.prTab ?? 'conversation') === place.prTab
-  // Going back or forward lands exactly on the entry it went to.
-  if (samePlaceSelected && sameTab && current.threadKey === place.threadKey) return
-  // A PR's default thread is part of selecting it, and J/K skim within one place.
-  const passing = place.threadKey !== null && (place.threadKey === autoOpened || place.threadKey === steppedTo)
-  history = visit(history, place, samePlaceSelected && sameTab && passing ? 'replace' : 'push')
+  const kind = visitKind(history.entries[history.index]!, place, { autoOpened, steppedTo })
+  if (kind !== 'none') history = visit(history, place, kind)
 }
 
 function goBy(delta: 1 | -1) {

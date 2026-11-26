@@ -3,7 +3,7 @@ import type { SavedStackName } from '@core/domain/stackNames'
 import { emptyLocalState, type LocalState } from '@core/domain/threadView'
 import type { LocalBranch, PullSnapshot, Viewer } from '@core/domain/types'
 import type { RateBudget } from '@core/sync/interfaces'
-import type { FolderId } from '@core/views/folders'
+import type { PrTab, Selection } from '@core/views/selection'
 
 export interface RepoSyncState {
   syncing: boolean
@@ -30,22 +30,10 @@ export const savedStackNames = shallowRef<Record<string, SavedStackName[]>>({})
 export const localBranches = shallowRef<Record<string, LocalBranch[]>>({})
 export const graphiteCheckouts = shallowRef<Record<string, boolean>>({})
 
-export type Selection =
-  | { kind: 'folder'; id: FolderId }
-  | { kind: 'pr'; prKey: string }
-  /** The stacks and PRs the viewer has a part in, of the repo `overviewRepo` picks. */
-  | { kind: 'overview' }
-  /** Every folder the repos are checked out in. */
-  | { kind: 'worktrees' }
-
-/** A page of its own across both panes, with no threads to open. */
-export const isPage = (place: Selection) => place.kind === 'overview' || place.kind === 'worktrees'
-
 export const selection = shallowRef<Selection>({ kind: 'folder', id: 'inbox' })
 export const selectedThreadKey = ref<string | null>(null)
 
 /** What PR view shows. It stays as PRs change, so a stack can be read file by file. */
-export type PrTab = 'conversation' | 'files' | 'stack'
 export const prTab = ref<PrTab>('conversation')
 
 export const reloading = ref(false)
