@@ -139,6 +139,19 @@ watch(
   { flush: 'post', immediate: true },
 )
 
+/**
+ * The message to light up, a new one on every opening. Only an opening while the thread
+ * shows lights one up, not coming back to it, such as from the Files tab.
+ */
+const highlight = shallowRef<{ messageId: string } | null>(null)
+watch(
+  openedAt,
+  ({ messageId }) => {
+    highlight.value = messageId ? { messageId } : null
+  },
+  { flush: 'post' },
+)
+
 const ownMessageIds = computed(() => {
   const login = viewer.value?.login
   if (!login) return []
@@ -271,6 +284,7 @@ const emptyMessage = computed(() => {
                 :counted="item.counted"
                 :now="now"
                 :clamped="selectedThread.thread.kind === 'main' && item.event.kind === 'description'"
+                :highlight="highlight"
               />
               <div
                 v-else

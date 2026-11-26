@@ -10,6 +10,8 @@ import { editKey } from '@core/drafts/drafts'
  * `clamped` cuts a long text short until asked for the rest, as the description is in the main thread.
  * `card` draws an open message as a card, as the Conversation tab does. A Files tab thread is a card
  * already, so its messages aren't.
+ * `highlight` is the message the thread was just opened at. Each opening hands a new one, so the same
+ * message opened again lights up again.
  */
 const props = defineProps<{
   event: ConvEvent
@@ -18,6 +20,7 @@ const props = defineProps<{
   now: number
   clamped?: boolean
   card?: boolean
+  highlight?: { messageId: string } | null
 }>()
 const { react, reactorsOf } = useMessageActions()
 const { openedAt, currentLinkComments } = useWorkspace()
@@ -34,25 +37,32 @@ watch(startsFolded, folded => {
   open.value = !folded
 })
 // Unless it's what was asked for, such as the comment behind a PR link.
+watch(
+  openedAt,
+  ({ messageId }) => {
+    if (messageId === props.event.id) open.value = true
+  },
+  { immediate: true },
+)
+
 const article = ref<HTMLElement | null>(null)
 const highlighted = ref(false)
 watch(
-  openedAt,
-  async ({ messageId }) => {
-    if (messageId !== props.event.id) {
+  () => props.highlight,
+  async highlight => {
+    if (highlight?.messageId !== props.event.id) {
       highlighted.value = false
       return
     }
-    open.value = true
-    if (!props.card) return
 
     // Taking the class off first, with a layout between, restarts the animation on a message opened again.
     highlighted.value = false
     await nextTick()
+    // Another message may have been opened meanwhile.
+    if (props.highlight?.messageId !== props.event.id) return
     void article.value?.getBoundingClientRect()
     highlighted.value = true
   },
-  { immediate: true },
 )
 
 const author = computed(() => props.event.actor?.login ?? 'ghost')
