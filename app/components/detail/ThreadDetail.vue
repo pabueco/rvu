@@ -265,7 +265,8 @@ const emptyMessage = computed(() => {
                 class="grid grid-cols-[1.25rem_minmax(0,1fr)] items-start gap-x-1.5 ps-(--card-inset) text-xs text-muted"
                 role="note"
               >
-                <span class="flex h-4 justify-center bg-default">
+                <!-- Positioned, so it paints over the thread's line and cuts it, as the avatars do. -->
+                <span class="relative flex h-4 justify-center bg-default">
                   <UIcon
                     :name="item.kind === 'inline' ? 'i-lucide-message-square' : 'i-lucide-git-commit-horizontal'"
                     class="size-3.5 self-center"

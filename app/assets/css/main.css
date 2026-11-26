@@ -154,10 +154,30 @@ body,
 .thread-timeline > [data-collapsed] + [data-collapsed] {
   margin-top: 6px;
 }
-/* Closer than GitHub's 16px, so the space inside a comment is clearly less than between comments. */
-.thread-timeline.thread-markdown .markdown-body > :is(p, blockquote, ul, ol, dl, table, pre, details),
-.thread-timeline.thread-markdown .markdown-body > .code-block > pre {
+/*
+ * Closer than GitHub's 16px, so the space inside a comment is clearly less than between comments.
+ * GitHub wraps code in `.highlight` or `.snippet-clipboard-content`, so the gap goes on the outer block.
+ */
+.thread-timeline.thread-markdown
+  .markdown-body
+  > :is(
+    p,
+    blockquote,
+    ul,
+    ol,
+    dl,
+    table,
+    pre,
+    details,
+    .highlight,
+    .snippet-clipboard-content,
+    .code-block,
+    .markdown-alert
+  ) {
   margin-bottom: 8px;
+}
+.thread-timeline.thread-markdown .markdown-body .code-block > pre {
+  margin-bottom: 0;
 }
 .thread-timeline.thread-markdown .markdown-body li + li {
   margin-top: 2px;
