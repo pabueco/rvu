@@ -22,13 +22,13 @@ const {
   currentPr,
   select,
   titleParser,
-  checkouts,
   selection,
   selectedThread,
   filterableFolder,
   currentStack,
 } = useWorkspace()
-const { actions: prActions, start } = useActionRuns()
+const { checkouts, actions: prActions } = usePreferences()
+const { start } = useActionRuns()
 const actions = useShortcutActions()
 const commands = usePrCommands()
 const { canSelect } = usePrSelection()

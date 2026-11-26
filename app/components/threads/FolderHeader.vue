@@ -10,7 +10,7 @@ const props = defineProps<{
   roleCounts: RoleCounts | null
 }>()
 
-const { folderViews, setFolderView, folderFilters, setFolderFilter } = useWorkspace()
+const { folderViews, setFolderView, folderFilters, setFolderFilter } = usePreferences()
 
 const folder = computed(() => folderById(props.folderId))
 const filterable = computed(() => (isFilterable(props.folderId) ? props.folderId : null))

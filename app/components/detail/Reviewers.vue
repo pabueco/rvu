@@ -11,7 +11,8 @@ import { HOVER_POPOVER } from '~/hoverPopover'
 // that only counts who hasn't reviewed yet.
 const props = defineProps<{ snapshot: PullSnapshot; now: number; canRequest: boolean }>()
 
-const { reviewBots, currentPr } = useWorkspace()
+const { currentPr } = useWorkspace()
+const { reviewBots } = usePreferences()
 const commands = usePrCommands()
 
 const BADGES = {

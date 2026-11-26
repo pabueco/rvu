@@ -4,6 +4,7 @@ import { collapseKeys } from '@core/views/collapseKeys'
 import { nextMatching, stepItem } from '@core/views/navigation'
 import { filterOverview, groupByTurn, overviewRows, type OverviewItem, type OverviewRow } from '@core/views/overview'
 import type { StackPr, StackView } from '@core/views/stacks'
+import { usePreferences } from './usePreferences'
 import { useWorkspace } from './useWorkspace'
 import { whenReady } from './workspace/services'
 
@@ -20,7 +21,7 @@ const overviewItems = computed<OverviewItem[]>(() => {
 
 /** The Overview's items by whose move it is, as its filter and sort have them. */
 const overviewGroups = computed(() => {
-  const { overviewFilter, overviewSort } = useWorkspace()
+  const { overviewFilter, overviewSort } = usePreferences()
   return groupByTurn(filterOverview(overviewItems.value, overviewFilter.value), overviewSort.value)
 })
 

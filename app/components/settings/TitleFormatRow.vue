@@ -2,7 +2,8 @@
 import { newestOpenPr } from '@core/domain/prStatus'
 import { compileTitleFormat, DEFAULT_TITLE_FORMAT } from '@core/domain/prTitle'
 
-const { titleFormat, setTitleFormat, snapshots } = useWorkspace()
+const { snapshots } = useWorkspace()
+const { titleFormat, setTitleFormat } = usePreferences()
 
 const isValidFormat = (text: string) => compileTitleFormat(text).ok
 const { text: format, commit: commitFormat } = useEditedText(() => titleFormat.value, setTitleFormat, isValidFormat)

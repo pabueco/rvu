@@ -25,7 +25,8 @@ const emit = defineEmits<{
   submitAlternative: []
 }>()
 
-const { mentionables, loadMentionables, splitPreview, setSplitPreview } = useWorkspace()
+const { mentionables, loadMentionables } = useWorkspace()
+const { splitPreview, setSplitPreview } = usePreferences()
 
 const text = computed({
   get: () => props.modelValue,

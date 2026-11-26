@@ -1,3 +1,4 @@
+import { usePreferences } from './usePreferences'
 import { setWebviewZoom } from '~/platform/tauri'
 
 /**
@@ -6,7 +7,7 @@ import { setWebviewZoom } from '~/platform/tauri'
  * code reads `--font-mono` and its feature settings, so the font only has to be set here.
  */
 export function useDisplaySize() {
-  const { uiZoom, contentTextSize, imageMaxWidth } = useWorkspace()
+  const { uiZoom, contentTextSize, imageMaxWidth } = usePreferences()
   const { codeDisplay } = useCodeDisplay()
   const root = document.documentElement.style
 

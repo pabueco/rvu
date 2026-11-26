@@ -3,7 +3,7 @@ import { draftFromRule, type LinkRule } from '@core/domain/commentLinks'
 import { plural } from '@core/domain/words'
 
 // Rules save at once. They're made from a bot's comment, so there's no Add button here.
-const { linkRules, setLinkRules } = useWorkspace()
+const { linkRules, setLinkRules } = usePreferences()
 const { linkRuleEdit } = useAppDialogs()
 
 type ListedRule = LinkRule & { builtIn?: boolean }

@@ -3,7 +3,8 @@ import { buildThreadTimeline } from '@core/domain/threadTimeline'
 import { canReplyIn } from '@core/domain/types'
 import { useFollowMessage } from './useFollowMessage'
 
-const { selectedThread, selection, snapshots, currentPr, prLoad, openedAt, policy, replyPlacement } = useWorkspace()
+const { selectedThread, selection, snapshots, currentPr, prLoad, openedAt, policy } = useWorkspace()
+const { replyPlacement } = usePreferences()
 
 const isDescription = computed(() => selectedThread.value?.thread.kind === 'description')
 

@@ -13,10 +13,10 @@ const {
   prLoad,
   prHeaderOf,
   filterableFolder,
-  folderFilters,
   currentRoleCounts,
   resolveThreads,
 } = useWorkspace()
+const { folderFilters } = usePreferences()
 const toast = useToast()
 const { draftStatuses } = useDrafts()
 const { isCollapsed, toggle } = useCollapsed()

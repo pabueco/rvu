@@ -32,7 +32,7 @@ import { filesOf, fileTree, seenProgress, treeRows } from '@core/views/fileTree'
 import { nextMatching, stepItem } from '@core/views/navigation'
 import { errorText } from '~/errorText'
 import { gitDiff, gitFetchCommit, gitLocalPr, gitShowFile } from '~/platform/tauri'
-import { filesSourcePreference } from './usePreferences'
+import { filesSourcePreference, usePreferences } from './usePreferences'
 import { useWorkspace } from './useWorkspace'
 import { services, whenReady } from './workspace/services'
 
@@ -166,7 +166,7 @@ interface LocalResult {
 }
 
 async function loadLocal(pr: PullRequest, load: number): Promise<LocalResult | null> {
-  const checkout = useWorkspace().checkouts.value[pr.repo]
+  const checkout = usePreferences().checkouts.value[pr.repo]
   const unavailable = (reason: LocalUnavailable) => {
     update(load, { local: { status: 'unavailable', reason } })
     return null
@@ -561,7 +561,7 @@ async function versionsOf(pr: PullRequest, from: FileSource): Promise<Versions> 
     }
   }
   const local = localVersion.value
-  const checkout = useWorkspace().checkouts.value[pr.repo]
+  const checkout = usePreferences().checkouts.value[pr.repo]
   if (!local || !checkout) throw new Error('The local branch isn’t loaded.')
   const read = (commit: string, path: string) => gitShowFile(checkout, commit, path)
   return from === 'local' ? { read, from: local.mergeBase, to: local.tip } : { read, from: pr.headOid, to: local.tip }
@@ -602,7 +602,8 @@ function init() {
   initialized = true
   whenReady(async () => {
     await filesSourcePreference.load()
-    const { currentPr, checkouts } = useWorkspace()
+    const { currentPr } = useWorkspace()
+    const { checkouts } = usePreferences()
     watch(
       [
         shown,

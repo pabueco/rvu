@@ -7,7 +7,7 @@ import { refreshTerminalThemes, setTerminalFont, terminalFor, type TerminalEntry
 const props = defineProps<{ run: ActionRun }>()
 
 const { runs, focusRequest } = useActionRuns()
-const { contentTextSize } = useWorkspace()
+const { contentTextSize } = usePreferences()
 const { codeDisplay } = useCodeDisplay()
 const fontFamily = computed(() => codeDisplay.value.font.trim())
 

@@ -1,3 +1,4 @@
+import { usePreferences } from './usePreferences'
 import { filterByRole, roleCounts } from '@core/views/roleFilter'
 import { prGroupHeader, threadCard, type PrGroupHeader } from '@core/views/threadCard'
 import { groupByStackAndPr } from '@core/views/threadGroups'
@@ -25,12 +26,7 @@ async function setup() {
     syncStates,
     reloading,
     folderCounts,
-    showInMenuBar,
-    folderViews,
-    setFolderView,
     stackOf,
-    folderFilters,
-    setFolderFilter,
     roleOf,
     openFromOutside,
     openInPrView,
@@ -41,6 +37,7 @@ async function setup() {
     refreshIfStale,
     threadUrlFor,
   } = useWorkspace()
+  const { showInMenuBar, folderViews, setFolderView, folderFilters, setFolderFilter } = usePreferences()
   const { draftStatuses } = useDrafts()
 
   const error = ref<string | null>(null)

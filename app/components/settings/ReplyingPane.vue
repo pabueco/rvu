@@ -2,8 +2,7 @@
 import type { ReplyPlacement } from '~/composables/usePreferences'
 import { findShortcut } from '~/shortcuts'
 
-const { replyPlacement, setReplyPlacement, splitPreview, setSplitPreview } = useWorkspace()
-const { autoSend, setAutoSend } = useDrafts()
+const { replyPlacement, setReplyPlacement, splitPreview, setSplitPreview, autoSend, setAutoSend } = usePreferences()
 
 const placementOptions: { label: string; value: ReplyPlacement }[] = [
   { label: 'Below the thread', value: 'bottom' },

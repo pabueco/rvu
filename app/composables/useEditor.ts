@@ -37,5 +37,5 @@ export function useEditor() {
     }
   }
 
-  return { setting, setEditor: editorPreference.set, label, open }
+  return { label, open }
 }

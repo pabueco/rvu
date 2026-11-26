@@ -4,7 +4,8 @@ import type { SidebarPr } from '@core/views/sidebar'
 import { progressLabelClass } from '~/progressStyles'
 
 const props = defineProps<{ item: SidebarPr; nested?: boolean }>()
-const { selection, select, prListDensity } = useWorkspace()
+const { selection, select } = useWorkspace()
+const { prListDensity } = usePreferences()
 const { unread } = useActionRuns()
 const hasUnreadRun = computed(() => unread.value.prs.has(props.item.pr.key))
 const selected = computed(() => selection.value.kind === 'pr' && selection.value.prKey === props.item.pr.key)

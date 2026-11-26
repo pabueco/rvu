@@ -174,7 +174,7 @@ watch(
 )
 
 // CodeMirror caches line heights, and a fixed-height editor doesn't resize to tell it.
-const { contentTextSize } = useWorkspace()
+const { contentTextSize } = usePreferences()
 watch(contentTextSize, () => view?.requestMeasure(), { flush: 'post' })
 
 onBeforeUnmount(() => {

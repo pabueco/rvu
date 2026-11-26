@@ -4,7 +4,7 @@ import { WORKTREE_COLUMNS } from '~/worktreeColumns'
 
 // Every folder the added repos are checked out in, and what each one holds. Only
 // reads: worktrees are made and removed in a terminal, or with an action.
-const { checkouts } = useWorkspace()
+const { checkouts } = usePreferences()
 const page = useWorktreesPage()
 const { groups, cursor, lookUpError } = page
 

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Theme } from '~/composables/usePreferences'
 
-const { theme, setTheme } = useTheme()
+const { theme, setTheme } = usePreferences()
 
 type Look = 'light' | 'dark'
 const themeOptions: { label: string; value: Theme; looks: Look[] }[] = [

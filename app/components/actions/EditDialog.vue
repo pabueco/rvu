@@ -5,7 +5,7 @@ import { errorText } from '~/errorText'
 
 // Makes or changes an action. Saving writes the list at once, like the PR links do.
 const { actionEdit } = useAppDialogs()
-const { actions, setActions } = useActionRuns()
+const { actions, setActions } = usePreferences()
 const { repos } = useWorkspace()
 const toast = useToast()
 

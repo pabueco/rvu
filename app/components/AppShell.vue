@@ -6,10 +6,11 @@ import { listenTo } from '~/platform/tauri'
 useKeyboardShortcuts()
 useDisplaySize()
 
-const { selection, currentPr, prTab, reload, goBack, goForward, sidebarHidden, setSidebarHidden } = useWorkspace()
+const { selection, currentPr, prTab, reload, goBack, goForward } = useWorkspace()
+const { sidebarHidden, setSidebarHidden, setRunPanelCollapsed } = usePreferences()
 // Up here rather than in the sidebar, so they work while it's hidden.
 const { settingsOpen, helpOpen, shortcutsOpen, addRepoOpen } = useAppDialogs()
-const { currentPrRuns, panelVisible, setPanelCollapsed, inActionsFolder } = useActionRuns()
+const { currentPrRuns, panelVisible, inActionsFolder } = useActionRuns()
 const { shown: stackShown } = useStacks()
 
 /** For the button that brings the runs back: whether one is going, or is news. */
@@ -106,7 +107,7 @@ const list = computed(() => {
           class="absolute bottom-2 right-2 z-10"
           :ui="{ leadingIcon: hiddenRuns.running ? 'animate-spin' : '' }"
           aria-label="Show the runs"
-          @click="setPanelCollapsed(false)"
+          @click="setRunPanelCollapsed(false)"
         >
           <template v-if="hiddenRuns.unread" #trailing>
             <UnreadDot />

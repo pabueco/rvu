@@ -3,8 +3,8 @@ import type { SettingsPane } from '~/composables/useAppDialogs'
 
 const open = defineModel<boolean>('open', { required: true })
 const { settingsPane } = useAppDialogs()
-const { linkRules, repos } = useWorkspace()
-const { actions } = useActionRuns()
+const { repos } = useWorkspace()
+const { linkRules, actions } = usePreferences()
 
 interface PaneEntry {
   id: SettingsPane

@@ -30,7 +30,7 @@ import { useWorkspace } from './useWorkspace'
 import { services, whenReady } from './workspace/services'
 
 const drafts = shallowRef(new Map<string, Draft>())
-const { autoSend, setAutoSend } = usePreferences()
+const { autoSend, folderViews } = usePreferences()
 const sendingPrs = ref<Record<string, boolean>>({})
 /** A new object each time, so the same count failing twice still counts. */
 const failedPromptSend = ref<{ count: number } | null>(null)
@@ -48,7 +48,7 @@ const draftStatuses = computed(() => draftStatusByThread(drafts.value.values()))
 
 /** The same, by stack and PR, while the folder is grouped. */
 const draftTree = computed(() => {
-  const { folderViews, stackOf } = useWorkspace()
+  const { stackOf } = useWorkspace()
   return folderViews.value.drafts === 'grouped'
     ? groupByStackAndPr(writtenDrafts.value, draft => draft.prKey, stackOf.value)
     : null
@@ -326,7 +326,6 @@ export function useDrafts() {
     draftTree,
     draftStatuses,
     prompts,
-    autoSend,
     sendingPrs,
     failedPromptSend,
     updateText,
@@ -347,6 +346,5 @@ export function useDrafts() {
     send,
     sendPrompt,
     dismissPrompt,
-    setAutoSend,
   }
 }

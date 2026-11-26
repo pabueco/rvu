@@ -5,7 +5,8 @@ import { plural } from '@core/domain/words'
 
 const MAX_PREVIEWS = 3
 
-const { prompts, autoSend, sendingPrs, failedPromptSend, sendPrompt, dismissPrompt, setAutoSend } = useDrafts()
+const { prompts, sendingPrs, failedPromptSend, sendPrompt, dismissPrompt } = useDrafts()
+const { autoSend, setAutoSend } = usePreferences()
 const { findThread, titleParser, openThread, select } = useWorkspace()
 const toast = useToast()
 

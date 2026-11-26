@@ -5,7 +5,8 @@ import { errorText } from '~/errorText'
 
 // Makes or changes a rule, so the links a tool posts show above every PR's threads.
 const { linkRuleEdit } = useAppDialogs()
-const { linkRules, setLinkRules, linkRuleReach, repos } = useWorkspace()
+const { linkRuleReach, repos } = useWorkspace()
+const { linkRules, setLinkRules } = usePreferences()
 const toast = useToast()
 
 const ALL_REPOS = '*'

@@ -8,7 +8,5 @@ whenReady(async () => {
   watch(themePreference.value, value => void setAppTheme(value === 'system' ? null : value), { immediate: true })
 })
 
-/** Light, dark or whatever macOS uses. */
-export function useTheme() {
-  return { theme: themePreference.value, setTheme: themePreference.set }
-}
+/** Applies the theme picked in Settings: light, dark or whatever macOS uses. */
+export function useTheme() {}

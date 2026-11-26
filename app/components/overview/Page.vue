@@ -11,16 +11,8 @@ import { ROW_COLUMNS, WIDE_ONLY } from '~/rowColumns'
 /** The border around an open stack and its PRs. */
 const STACK_FRAME = 'overflow-hidden rounded-lg pb-2 outline outline-(--ui-border) -outline-offset-1'
 
-const {
-  repos,
-  overviewRepo,
-  setOverviewRepo,
-  overviewFilter,
-  setOverviewFilter,
-  overviewSort,
-  setOverviewSort,
-  openPr,
-} = useWorkspace()
+const { repos, overviewRepo, openPr } = useWorkspace()
+const { setOverviewRepo, overviewFilter, setOverviewFilter, overviewSort, setOverviewSort } = usePreferences()
 const {
   overviewItems,
   overviewGroups: groups,

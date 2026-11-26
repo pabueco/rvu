@@ -325,7 +325,7 @@ export {
 export { MAX_RUNS } from '@core/actions/run'
 
 type Started = Awaited<ReturnType<typeof startApp>>
-type Workspace = Started['workspace']
+type Preferences = Started['preferences']
 type PrFiles = ReturnType<typeof import('~/composables/usePrFiles').usePrFiles>
 type PrCommands = ReturnType<typeof import('~/composables/usePrCommands').usePrCommands>
 type PrSelection = ReturnType<typeof import('~/composables/usePrSelection').usePrSelection>
@@ -360,26 +360,29 @@ const prCommandActions: Record<PrCommand, (commands: PrCommands) => unknown> = {
 
 const bulkStates = { ready: 'open', draft: 'draft' } as const
 
-/** The setter and the value a setting has, as the workspace holds them. */
-function settingOf(workspace: Workspace, name: SettingName): { read(): unknown; change(value: never): Promise<void> } {
+/** The setter and the value a setting has, as the preferences hold them. */
+function settingOf(
+  preferences: Preferences,
+  name: SettingName,
+): { read(): unknown; change(value: never): Promise<void> } {
   const settings = {
-    overviewFilter: [workspace.overviewFilter, workspace.setOverviewFilter],
-    overviewSort: [workspace.overviewSort, workspace.setOverviewSort],
-    ignoredLogins: [workspace.ignoredLogins, workspace.setIgnoredLogins],
-    countedBots: [workspace.countedBots, workspace.setCountedBots],
-    reviewBots: [workspace.reviewBots, workspace.setReviewBots],
-    requireAllApprovals: [workspace.requireAllApprovals, workspace.setRequireAllApprovals],
-    linkRules: [workspace.linkRules, workspace.setLinkRules],
-    titleFormat: [workspace.titleFormat, workspace.setTitleFormat],
-    prListDensity: [workspace.prListDensity, workspace.setPrListDensity],
-    replyPlacement: [workspace.replyPlacement, workspace.setReplyPlacement],
-    splitPreview: [workspace.splitPreview, workspace.setSplitPreview],
-    showAvatars: [workspace.showAvatars, workspace.setShowAvatars],
-    sidebarHidden: [workspace.sidebarHidden, workspace.setSidebarHidden],
-    uiZoom: [workspace.uiZoom, workspace.setUiZoom],
-    contentTextSize: [workspace.contentTextSize, workspace.setContentTextSize],
-    imageMaxWidth: [workspace.imageMaxWidth, workspace.setImageMaxWidth],
-    showInMenuBar: [workspace.showInMenuBar, workspace.setShowInMenuBar],
+    overviewFilter: [preferences.overviewFilter, preferences.setOverviewFilter],
+    overviewSort: [preferences.overviewSort, preferences.setOverviewSort],
+    ignoredLogins: [preferences.ignoredLogins, preferences.setIgnoredLogins],
+    countedBots: [preferences.countedBots, preferences.setCountedBots],
+    reviewBots: [preferences.reviewBots, preferences.setReviewBots],
+    requireAllApprovals: [preferences.requireAllApprovals, preferences.setRequireAllApprovals],
+    linkRules: [preferences.linkRules, preferences.setLinkRules],
+    titleFormat: [preferences.titleFormat, preferences.setTitleFormat],
+    prListDensity: [preferences.prListDensity, preferences.setPrListDensity],
+    replyPlacement: [preferences.replyPlacement, preferences.setReplyPlacement],
+    splitPreview: [preferences.splitPreview, preferences.setSplitPreview],
+    showAvatars: [preferences.showAvatars, preferences.setShowAvatars],
+    sidebarHidden: [preferences.sidebarHidden, preferences.setSidebarHidden],
+    uiZoom: [preferences.uiZoom, preferences.setUiZoom],
+    contentTextSize: [preferences.contentTextSize, preferences.setContentTextSize],
+    imageMaxWidth: [preferences.imageMaxWidth, preferences.setImageMaxWidth],
+    showInMenuBar: [preferences.showInMenuBar, preferences.setShowInMenuBar],
   } as const
   const [ref, setter] = settings[name]
   return { read: () => ref.value, change: setter }
@@ -400,14 +403,15 @@ afterEach(() => {
 async function startApp() {
   const { useWorkspace } = await import('~/composables/useWorkspace')
   const workspace = useWorkspace()
+  const preferences = (await import('~/composables/usePreferences')).usePreferences()
   const drafts = (await import('~/composables/useDrafts')).useDrafts()
-  const notifications = (await import('~/composables/useNotifications')).useNotifications()
+  ;(await import('~/composables/useNotifications')).useNotifications()
   const stackNames = (await import('~/composables/useStackNames')).useStackNames()
   ;(await import('~/composables/useMenuBar')).useMenuBar()
   const actionRuns = (await import('~/composables/useActionRuns')).useActionRuns()
   ;(await import('~/composables/useTheme')).useTheme()
   await workspace.start()
-  return { workspace, drafts, notifications, stackNames, actionRuns }
+  return { workspace, preferences, drafts, stackNames, actionRuns }
 }
 
 /**
@@ -471,7 +475,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     vi.clearAllTimers()
     throw error
   }
-  const { workspace, drafts, notifications, stackNames, actionRuns } = started
+  const { workspace, preferences, drafts, stackNames, actionRuns } = started
 
   const threadOf = (threadKey: string) => {
     const view = workspace.threads.value.find(t => t.thread.key === threadKey)
@@ -568,9 +572,9 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await workspace.clearOverride(threadOf(threadKey))
       await settle()
     },
-    setting: name => settingOf(workspace, name).read(),
+    setting: name => settingOf(preferences, name).read(),
     async changeSetting(name, value) {
-      await settingOf(workspace, name).change(value as never)
+      await settingOf(preferences, name).change(value as never)
       await settle()
     },
     repos: () => [...workspace.repos.value],
@@ -728,7 +732,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await settle()
     },
     async setAutoSend(on) {
-      await drafts.setAutoSend(on)
+      await preferences.setAutoSend(on)
       await settle()
     },
     async startComment(path, place) {
@@ -755,11 +759,11 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       threadOf(threadKey).messages.map(m => ({ author: m.actor?.login ?? '', body: m.body ?? '' })),
     // Runs
     async defineActions(actions) {
-      await actionRuns.setActions(actions)
+      await preferences.setActions(actions)
       await settle()
     },
     async runAction(actionId, number) {
-      const action = actionRuns.actions.value.find(a => a.id === actionId)
+      const action = preferences.actions.value.find(a => a.id === actionId)
       if (!action) throw new Error(`No action ${actionId}`)
       const snapshot = workspace.snapshots.value.get(`o/r#${number}`)
       if (!snapshot) throw new Error(`No PR ${number}`)
@@ -901,7 +905,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     },
     // Notifications
     async changeNotifications(changes) {
-      await notifications.setNotificationSettings(changes)
+      await preferences.setNotificationSettings(changes)
       await settle()
     },
     async clickNotification(index) {

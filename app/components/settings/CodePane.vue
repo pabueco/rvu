@@ -12,7 +12,7 @@ import {
 import { SAMPLE_PATCH } from './samplePatch'
 import { whenPicked } from '~/whenPicked'
 
-const { codeDisplay, setCodeDisplay } = useCodeDisplay()
+const { codeDisplay, setCodeDisplay } = usePreferences()
 
 /** Auto's tooltip says what it picks, which the other options say in their names. */
 const layoutOptions: { label: string; value: DiffLayout; tooltip?: string }[] = [

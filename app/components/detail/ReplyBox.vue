@@ -17,7 +17,8 @@ const props = defineProps<{
    */
   inDiff?: boolean
 }>()
-const { setReplyPlacement, snapshots } = useWorkspace()
+const { snapshots } = useWorkspace()
+const { setReplyPlacement } = usePreferences()
 const { drafts, updateText, flushText, replaceInDraft, unqueueThreadDraft, setResolveOnSend, discard } = useDrafts()
 const commands = usePrCommands()
 

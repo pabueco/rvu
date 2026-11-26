@@ -22,17 +22,21 @@ import { disposeTerminal, lastTerminalSize } from '~/platform/terminals'
 import { errorText } from '~/errorText'
 import { onRunEnded, runCancel, runsList, runsPrune, runStart, type RunEnded } from '~/platform/runs'
 import { nowIso } from '~/time'
-import { notificationSettings, notify } from './useNotifications'
+import { notify } from './useNotifications'
 import { actionsPreference, runPanelCollapsedPreference, usePreferences } from './usePreferences'
 import { services, whenReady } from './workspace/services'
 import { useWorktrees } from './useWorktrees'
 
 const {
   actions,
-  setActions,
-  runPanelCollapsed: panelCollapsed,
-  setRunPanelCollapsed: setPanelCollapsed,
+  runPanelCollapsed,
+  setRunPanelCollapsed,
+  folderViews,
+  folderFilters,
+  setFolderFilter,
+  notificationSettings,
 } = usePreferences()
+
 /** Every run in the history, newest first. */
 const runs = shallowRef<ActionRun[]>([])
 /** One for the whole app: only that run's terminal is on screen. */
@@ -76,19 +80,21 @@ const inActionsFolder = computed(() => {
 
 /** What the Actions folder lists, as its filter has it. */
 const folderRunList = computed(() => {
-  const { folderFilters, roleOf } = useWorkspace()
+  const { roleOf } = useWorkspace()
   return folderRuns(runs.value, folderFilters.value.actions, roleOf.value)
 })
 
 /** The same, by stack and PR, while the folder is grouped. */
 const folderRunTree = computed(() => {
-  const { folderViews, stackOf } = useWorkspace()
+  const { stackOf } = useWorkspace()
   return folderViews.value.actions === 'grouped'
     ? groupByStackAndPr(folderRunList.value, run => run.prKey, stackOf.value)
     : null
 })
 
-const panelVisible = computed(() => currentPrRuns.value.length > 0 && !panelCollapsed.value && !inActionsFolder.value)
+const panelVisible = computed(
+  () => currentPrRuns.value.length > 0 && !runPanelCollapsed.value && !inActionsFolder.value,
+)
 
 /** The run whose terminal is on screen, if any. */
 const shownRunId = computed(() => {
@@ -105,7 +111,7 @@ const unread = computed(() => unreadMarks(useWorkspace().inboxThreads.value, run
 /** Selects the run and brings the panel back, which is where it shows outside the Actions folder. */
 function showRun(run: ActionRun) {
   selectedRunId.value = run.id
-  if (panelCollapsed.value && !inActionsFolder.value) void setPanelCollapsed(false)
+  if (runPanelCollapsed.value && !inActionsFolder.value) void setRunPanelCollapsed(false)
 }
 
 const markRead = (run: ActionRun) => save([{ ...run, readAt: nowIso() }])
@@ -191,7 +197,7 @@ function watchSelection() {
 
 /** From a notification: the Actions folder with that run selected, which works even once its PR has closed. */
 export async function openRun(runId: string) {
-  const { select, folderFilters, setFolderFilter, roleOf } = useWorkspace()
+  const { select, roleOf } = useWorkspace()
   select({ kind: 'folder', id: 'actions' })
   const run = findRun(runId)
   if (!run) return
@@ -227,7 +233,7 @@ export function useActionRuns() {
       return
     }
     if (!busy) selectedRunId.value = run.id
-    if (panelCollapsed.value && !inActionsFolder.value) {
+    if (runPanelCollapsed.value && !inActionsFolder.value) {
       toast.add({ title: `Started ${run.actionName}`, actions: [{ label: 'Show', onClick: () => showRun(run) }] })
     }
   }
@@ -302,15 +308,11 @@ export function useActionRuns() {
   }
 
   return {
-    actions,
-    setActions,
     runs,
     currentPrRuns,
     folderRunList,
     folderRunTree,
     selectedRunId,
-    panelCollapsed,
-    setPanelCollapsed,
     panelVisible,
     inActionsFolder,
     unread,

@@ -13,7 +13,7 @@ const {
   setPrListDensity,
   showAvatars,
   setShowAvatars,
-} = useWorkspace()
+} = usePreferences()
 
 const densityOptions: { label: string; value: PrListDensity; description: string; lines: number }[] = [
   { label: 'Default', value: 'default', description: 'Title, then its status', lines: 2 },

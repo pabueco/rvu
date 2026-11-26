@@ -3,7 +3,8 @@ import { PROVIDER_MODE_LABELS, providerNote } from '@core/domain/prLinks'
 import { CHECKOUT_DESCRIPTION } from '~/checkout'
 
 const props = defineProps<{ repo: string }>()
-const { checkouts, setCheckout, providerModeOf, providerOf, setProviderMode, removeRepo } = useWorkspace()
+const { setCheckout, providerModeOf, providerOf, setProviderMode, removeRepo } = useWorkspace()
+const { checkouts } = usePreferences()
 
 // Saved when left, not as you type: a new path reloads the repo's local branches.
 const { text: checkout, commit: commitCheckout } = useEditedText(

@@ -1,5 +1,6 @@
 import { useHotkeys, type UseHotkeyDefinition } from '@tanstack/vue-hotkeys'
 import { canToggleResolved } from '@core/domain/types'
+import { usePreferences } from './usePreferences'
 import { isPage, type PrTab } from './useWorkspace'
 import type { RoleFilter } from '@core/views/roleFilter'
 import { CONTENT_TEXT_SIZE, UI_ZOOM } from '~/displaySize'
@@ -21,20 +22,24 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     reload,
     prTab,
     selection,
+    filterableFolder,
+  } = useWorkspace()
+  const {
     replyPlacement,
     setReplyPlacement,
     splitPreview,
     setSplitPreview,
     sidebarHidden,
     setSidebarHidden,
-    filterableFolder,
     setFolderFilter,
     setOverviewFilter,
     uiZoom,
     setUiZoom,
     contentTextSize,
     setContentTextSize,
-  } = useWorkspace()
+    runPanelCollapsed,
+    setRunPanelCollapsed,
+  } = usePreferences()
   const navigation = useThreadNavigation()
   const files = usePrFiles()
   const stacks = useStacks()
@@ -42,7 +47,6 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
   const commands = usePrCommands()
   const prSelection = usePrSelection()
   const { openSettings, shortcutsOpen, commandBarOpen, addRepoOpen } = useAppDialogs()
-  const { panelCollapsed, setPanelCollapsed } = useActionRuns()
   const toast = useToast()
   const attempt = useAttempt()
 
@@ -157,7 +161,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     },
     refreshPr: () => void commands.refresh(),
     toggleSidebar: () => void setSidebarHidden(!sidebarHidden.value),
-    toggleRunPanel: () => void setPanelCollapsed(!panelCollapsed.value),
+    toggleRunPanel: () => void setRunPanelCollapsed(!runPanelCollapsed.value),
     zoomIn: () => void setUiZoom(uiZoom.value + UI_ZOOM.step),
     zoomOut: () => void setUiZoom(uiZoom.value - UI_ZOOM.step),
     zoomReset: () => void setUiZoom(UI_ZOOM.default),

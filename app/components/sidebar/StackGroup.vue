@@ -12,7 +12,8 @@ const props = defineProps<{
 }>()
 
 const { isCollapsed, toggle, expand } = useCollapsed()
-const { selection, prListDensity } = useWorkspace()
+const { selection } = useWorkspace()
+const { prListDensity } = usePreferences()
 const { unread } = useActionRuns()
 
 const key = computed(() => collapseKeys.sidebarStack(props.role, props.stack.key))

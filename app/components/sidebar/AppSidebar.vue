@@ -6,8 +6,8 @@ import { navHints } from '@core/views/navHints'
 import { groupByTurn } from '@core/views/overview'
 import { isLongWaiting } from '@core/views/threadViews'
 
-const { sidebar, repos, selection, select, folderCounts, waitingThreads, setSidebarHidden, overviewItems, checkouts } =
-  useWorkspace()
+const { sidebar, repos, selection, select, folderCounts, waitingThreads, overviewItems } = useWorkspace()
+const { setSidebarHidden, checkouts } = usePreferences()
 const { worktrees } = useWorktrees()
 const { groups: worktreeGroups } = useWorktreesPage()
 const { writtenDrafts } = useDrafts()

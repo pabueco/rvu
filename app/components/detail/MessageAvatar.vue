@@ -10,7 +10,7 @@ const SIZES = {
   card: 'size-5 text-[10px]',
 }
 const sizing = computed(() => SIZES[props.size ?? 'regular'])
-const { showAvatars } = useWorkspace()
+const { showAvatars } = usePreferences()
 
 const login = computed(() => props.actor?.login ?? 'ghost')
 const bot = computed(() => props.actor?.kind === 'bot')

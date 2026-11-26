@@ -3,7 +3,7 @@ import { shortAgo } from '@core/domain/preview'
 import type { LocalBranch } from '@core/domain/types'
 
 const props = defineProps<{ branch: LocalBranch }>()
-const { prListDensity } = useWorkspace()
+const { prListDensity } = usePreferences()
 const copy = useCopy()
 const compact = computed(() => prListDensity.value === 'compact')
 

@@ -6,8 +6,8 @@ import { ACTION_MODES } from '~/actionModes'
 
 const props = defineProps<{ pr: PullRequest }>()
 
-const { actions, runs, start } = useActionRuns()
-const { checkouts } = useWorkspace()
+const { runs, start } = useActionRuns()
+const { actions, checkouts } = usePreferences()
 const { actionEdit, openSettings } = useAppDialogs()
 
 const checkoutOpen = ref(false)

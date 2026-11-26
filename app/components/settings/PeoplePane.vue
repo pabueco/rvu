@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { sameLogin, seenActors } from '@core/domain/threadState'
 
+const { snapshots } = useWorkspace()
 const {
   ignoredLogins,
   setIgnoredLogins,
@@ -10,8 +11,7 @@ const {
   setReviewBots,
   requireAllApprovals,
   setRequireAllApprovals,
-  snapshots,
-} = useWorkspace()
+} = usePreferences()
 
 const seen = computed(() => seenActors(snapshots.value.values()))
 const everyone = computed(() => seen.value.map(actor => actor.login))

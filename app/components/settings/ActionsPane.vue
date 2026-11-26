@@ -3,7 +3,7 @@ import type { Action } from '@core/actions/action'
 import { ACTION_MODES } from '~/actionModes'
 
 // Changes save at once, through the action editor or the remove button.
-const { actions, setActions } = useActionRuns()
+const { actions, setActions } = usePreferences()
 const { actionEdit } = useAppDialogs()
 
 const sorted = computed(() => [...actions.value].sort((a, b) => a.name.localeCompare(b.name)))

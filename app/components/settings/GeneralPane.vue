@@ -2,7 +2,7 @@
 import { DEFAULT_NAMING_STYLE, MAX_NAMING_STYLE_LENGTH } from '@core/domain/stackNames'
 import { openAtLogin } from '~/platform/tauri'
 
-const { showInMenuBar, setShowInMenuBar } = useWorkspace()
+const { showInMenuBar, setShowInMenuBar } = usePreferences()
 const { providers, providerId, status, ready, setProvider, refreshStatus } = useLlm()
 const { regenerateStackNames, namingStyle, setNamingStyle } = useStackNames()
 const attempt = useAttempt()

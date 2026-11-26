@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { isRunning } from '@core/actions/run'
 
-const { currentPrRuns, selectedRunId, setPanelCollapsed, clearFinished, starting } = useActionRuns()
+const { currentPrRuns, selectedRunId, clearFinished, starting } = useActionRuns()
+const { setRunPanelCollapsed } = usePreferences()
 const { currentPr } = useWorkspace()
 
 const now = useNow()
@@ -71,7 +72,7 @@ function startResize(event: PointerEvent) {
           variant="ghost"
           color="neutral"
           aria-label="Hide the runs"
-          @click="setPanelCollapsed(true)"
+          @click="setRunPanelCollapsed(true)"
         />
       </AppTooltip>
     </header>

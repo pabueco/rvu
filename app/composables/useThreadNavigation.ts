@@ -1,3 +1,4 @@
+import { usePreferences } from './usePreferences'
 import { isUnread } from '@core/actions/run'
 import type { ThreadView } from '@core/domain/threadView'
 import { draftThreadKey, type Draft } from '@core/drafts/drafts'
@@ -11,17 +12,9 @@ const quoteRequest = shallowRef<{ threadKey: string; text: string } | null>(null
 let lastIndex = 0
 
 export function useThreadNavigation() {
-  const {
-    currentGroups,
-    currentThreadTree,
-    selectedThreadKey,
-    stepToThread,
-    select,
-    threads,
-    findThread,
-    setFolderFilter,
-    openThread,
-  } = useWorkspace()
+  const { currentGroups, currentThreadTree, selectedThreadKey, stepToThread, select, threads, findThread, openThread } =
+    useWorkspace()
+  const { setFolderFilter } = usePreferences()
   const { isCollapsed } = useCollapsed()
   const { writtenDrafts, draftTree } = useDrafts()
   const { folderRunList, folderRunTree, selectedRunId } = useActionRuns()

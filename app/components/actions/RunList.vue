@@ -3,7 +3,8 @@ import { folderEmptyMessage } from '@core/views/folders'
 import { runRoleCounts } from '@core/views/runList'
 
 const { runs, folderRunList: listed, folderRunTree: nodes, selectedRunId } = useActionRuns()
-const { folderFilters, roleOf, prHeaderOf } = useWorkspace()
+const { roleOf, prHeaderOf } = useWorkspace()
+const { folderFilters } = usePreferences()
 
 const now = useNow()
 

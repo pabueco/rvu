@@ -3,7 +3,8 @@ import { CHECKOUT_DESCRIPTION } from '~/checkout'
 
 const props = defineProps<{ repo: string }>()
 const open = defineModel<boolean>('open', { required: true })
-const { checkouts, setCheckout } = useWorkspace()
+const { setCheckout } = useWorkspace()
+const { checkouts } = usePreferences()
 
 const value = ref('')
 watch(open, isOpen => {

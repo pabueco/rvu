@@ -23,7 +23,7 @@ let notified: Record<string, string> = {}
 let baselined = new Set<string>()
 let permitted = false
 /** What to notify about, from Settings. Loaded in `setup`. */
-export const { notificationSettings, setNotificationSettings } = usePreferences()
+const { notificationSettings } = usePreferences()
 let nextId = 1
 let lastTarget: NotificationTarget = { kind: 'inbox' }
 const targets = new Map<number, NotificationTarget>()
@@ -114,5 +114,5 @@ export function useNotifications() {
     initialized = true
     whenReady(setup)
   }
-  return { settings: notificationSettings, setNotificationSettings, sendTest }
+  return { sendTest }
 }

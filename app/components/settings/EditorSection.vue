@@ -2,8 +2,8 @@
 import { EDITOR_PRESETS, EDITOR_VARIABLES, type EditorId } from '@core/domain/editor'
 import { whenPicked } from '~/whenPicked'
 
-const { setting: editor, setEditor, label: editorName, open: openEditor } = useEditor()
-const { checkouts } = useWorkspace()
+const { label: editorName, open: openEditor } = useEditor()
+const { editor, setEditor, checkouts } = usePreferences()
 
 const editorOptions: { label: string; value: EditorId | 'custom' }[] = [
   ...EDITOR_PRESETS.map(preset => ({ label: preset.label, value: preset.id })),

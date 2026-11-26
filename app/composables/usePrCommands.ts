@@ -1,3 +1,4 @@
+import { usePreferences } from './usePreferences'
 import { reviewerChanges } from '@core/domain/bulkEdit'
 import { lineSpan, pathWithLines } from '@core/domain/codeLocation'
 import { firstChangedLine } from '@core/domain/prFiles'
@@ -25,7 +26,6 @@ export function usePrCommands() {
     currentPr,
     selectedThread,
     selection,
-    checkouts,
     providerOf,
     hostNameOf,
     openInPrView,
@@ -37,6 +37,7 @@ export function usePrCommands() {
     openThread,
     refreshCurrentPr,
   } = useWorkspace()
+  const { checkouts } = usePreferences()
   const copy = useCopy()
   const toast = useToast()
   const attempt = useAttempt()
