@@ -58,6 +58,32 @@ export function useThreadNavigation() {
     if (view) await openThread(view, draft.edit?.messageId)
   }
 
+  /** In this list if it has one, otherwise from the inbox. */
+  async function openNextNeedingYou() {
+    const here = nextNeedingYou(visibleThreads.value, selectedThreadKey.value)
+    if (here) {
+      open(here)
+      return
+    }
+    const anywhere = nextNeedingYou(threads.value, selectedThreadKey.value)
+    if (!anywhere) return
+
+    // Selecting clears this, and with a filter the open thread can be all that's left to see.
+    const from = selectedThreadKey.value
+    select({ kind: 'folder', id: 'inbox' })
+    await nextTick()
+    const next = nextNeedingYou(visibleThreads.value, from)
+    if (next) {
+      open(next)
+      return
+    }
+
+    // What's left is behind the inbox's filter, and this key is for reaching everything.
+    void setFolderFilter('inbox', 'all')
+    await nextTick()
+    open(nextNeedingYou(visibleThreads.value, from))
+  }
+
   return {
     focusRequest,
     quoteRequest,
@@ -75,29 +101,7 @@ export function useThreadNavigation() {
         ),
       )
     },
-    /** In this list if it has one, otherwise from the inbox. */
-    nextNeedingYou: () => {
-      const here = nextNeedingYou(visibleThreads.value, selectedThreadKey.value)
-      if (here) {
-        open(here)
-        return
-      }
-      const anywhere = nextNeedingYou(threads.value, selectedThreadKey.value)
-      if (!anywhere) return
-      // Selecting clears this, and with a filter the open thread can be all that's left to see.
-      const from = selectedThreadKey.value
-      select({ kind: 'folder', id: 'inbox' })
-      void nextTick(() => {
-        const next = nextNeedingYou(visibleThreads.value, from)
-        if (next) {
-          open(next)
-          return
-        }
-        // What's left is behind the inbox's filter, and this key is for reaching everything.
-        void setFolderFilter('inbox', 'all')
-        void nextTick(() => open(nextNeedingYou(visibleThreads.value, from)))
-      })
-    },
+    nextNeedingYou: () => void openNextNeedingYou(),
     stepDraft: (direction: 1 | -1) => {
       const next = stepItem(
         { items: visibleDraftThreads.value, keyOf: threadKeyOf, currentKey: selectedThreadKey.value, lastIndex: 0 },
