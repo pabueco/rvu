@@ -1,6 +1,6 @@
 import type { BadgeProps } from '@nuxt/ui'
 import type { PrState } from '@core/domain/prStatus'
-import type { CheckKind } from '@core/domain/types'
+import type { CheckKind, ReviewVerdict } from '@core/domain/types'
 import type { DraftStatus } from '@core/drafts/drafts'
 
 export type BadgeColor = NonNullable<BadgeProps['color']>
@@ -25,6 +25,14 @@ export const REVIEW_BADGES = {
   changes_requested: { icon: 'i-lucide-file-diff', color: 'caution', text: 'text-caution' },
   commented: { icon: 'i-lucide-message-square', color: 'neutral', text: 'text-muted' },
 } as const satisfies Record<string, Badge>
+
+/** The verdicts a review is written with, in the order they're offered. `send` is what sending it says. */
+export const REVIEW_VERDICTS = [
+  { value: 'comment', label: 'Comment', send: 'Submit review', ...REVIEW_BADGES.commented },
+  // The tick, as the menu and the Review button show it, is smaller than the verdict's circle.
+  { value: 'approve', label: 'Approve', send: 'Approve', ...REVIEW_BADGES.approved, icon: 'i-lucide-check' },
+  { value: 'request_changes', label: 'Request changes', send: 'Request changes', ...REVIEW_BADGES.changes_requested },
+] as const satisfies readonly (Badge & { value: ReviewVerdict; label: string; send: string })[]
 
 export const CHECK_BADGES = {
   failed: { icon: 'i-lucide-circle-x', color: 'error', text: 'text-error' },

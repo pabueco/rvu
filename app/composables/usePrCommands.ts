@@ -200,6 +200,15 @@ export function usePrCommands() {
     await attempt(refreshCurrentPr)
   }
 
+  /** Reads a PR again in the background. Nobody asked for it, so a failure is only logged. */
+  async function refreshPr(prKey: string) {
+    try {
+      await services().engine.refresh(prKey)
+    } catch (e) {
+      console.warn('Refreshing the PR failed', e)
+    }
+  }
+
   return {
     openPrView: () => {
       if (selection.value.kind === 'folder' && selectedThread.value) void openInPrView(selectedThread.value)
@@ -218,6 +227,7 @@ export function usePrCommands() {
     requestedReviewers,
     setReviewers,
     refresh,
+    refreshPr,
     isMine,
     canReview,
     reviewRequested,
