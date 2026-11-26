@@ -164,7 +164,8 @@ const emptyMessage = computed(() => {
     </div>
 
     <template v-else>
-      <div class="flex items-center gap-2 px-4 py-1.5 border-b border-default">
+      <!-- As the pane narrows, the buttons lose their labels, so the path keeps room. -->
+      <div class="@container flex items-center gap-2 px-4 py-1.5 border-b border-default">
         <AppTooltip v-if="selectedThread.thread.kind !== 'description'" :text="selectedThread.reason">
           <StateBadge :state="selectedThread.state" class="shrink-0" />
         </AppTooltip>
@@ -185,7 +186,9 @@ const emptyMessage = computed(() => {
             variant="ghost"
             color="neutral"
             label="Open in editor"
+            aria-label="Open in editor"
             class="shrink-0"
+            :ui="{ label: '@max-[560px]:hidden' }"
             @click="commands.openInEditor"
           />
         </AppTooltip>
@@ -195,7 +198,9 @@ const emptyMessage = computed(() => {
             variant="ghost"
             color="neutral"
             label="Open thread"
+            aria-label="Open thread"
             class="shrink-0"
+            :ui="{ label: '@max-[440px]:hidden' }"
             @click="commands.openThread"
           />
         </AppTooltip>

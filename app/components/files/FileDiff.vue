@@ -92,7 +92,8 @@ async function toggleSeen() {
     </div>
 
     <template v-else>
-      <div class="flex items-center gap-2 px-4 py-1.5 border-b border-default">
+      <!-- As the pane narrows, "Open in editor" loses its label and then the stats go, so the path keeps room. -->
+      <div class="@container flex items-center gap-2 px-4 py-1.5 border-b border-default">
         <FilesFileIcon :status="file.status" />
         <div class="flex-1 min-w-0 flex items-center gap-3">
           <CodePath :path="file.path" @copy="commands.copyPath" />
@@ -103,7 +104,7 @@ async function toggleSeen() {
               changedFiles: 1,
             }"
             hide-files
-            class="shrink-0 text-sm"
+            class="shrink-0 text-sm @max-[440px]:hidden"
           />
         </div>
         <AppTooltip v-if="seen" :text="seen === 'seen' ? 'Mark not seen' : 'Mark seen, and go to the next file'">
@@ -142,9 +143,11 @@ async function toggleSeen() {
           <UButton
             icon="i-lucide-code"
             label="Open in editor"
+            aria-label="Open in editor"
             variant="ghost"
             color="neutral"
             class="shrink-0"
+            :ui="{ label: '@max-[600px]:hidden' }"
             @click="commands.openInEditor"
           />
         </AppTooltip>
