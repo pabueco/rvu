@@ -1,4 +1,5 @@
 import type { ProviderMode } from '@core/domain/prLinks'
+import { parseRepoInput } from '@core/domain/repos'
 import { HostError } from '@core/sync/interfaces'
 import { errorText } from '~/errorText'
 import { checkoutsPreference, providerModesPreference } from '../usePreferences'
@@ -6,17 +7,6 @@ import { isAvailable } from './navigation'
 import { services } from './services'
 import { local, repos, savedStackNames, selection, snapshots, syncStates } from './state'
 import { forgetClosedGroups, refreshLocalBranches, stopSyncing, syncRepo } from './sync'
-
-/** Accepts "owner/name" or a github.com URL. */
-function parseRepoInput(input: string): string | null {
-  const match = input
-    .trim()
-    .replace(/^https?:\/\/(www\.)?github\.com\//, '')
-    .replace(/\.git$/, '')
-    .replace(/\/$/, '')
-    .match(/^([\w.-]+)\/([\w.-]+)$/)
-  return match ? `${match[1]}/${match[2]}` : null
-}
 
 export async function addRepo(input: string): Promise<string | null> {
   const { host, store } = services()
