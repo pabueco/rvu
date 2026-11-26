@@ -20,56 +20,70 @@ function reviewersChangedToast(added: string[], removed: string[]) {
   return { title: `Asked ${handles(added)} for review`, description: stopped && `${stopped}.` }
 }
 
+const { currentPr, selectedThread, selection, providerOf, hostNameOf, threadUrlFor, viewer, snapshots } = useWorkspace()
+const { checkouts } = usePreferences()
+
+const provider = computed<Provider>(() => (currentPr.value ? providerOf(currentPr.value.repo) : 'github'))
+const hostName = computed(() => (currentPr.value ? hostNameOf(currentPr.value.repo) : 'GitHub'))
+const prUrl = computed(() => (currentPr.value ? prWebUrl(currentPr.value, provider.value) : null))
+const checkout = computed(() => (currentPr.value ? checkoutCommand(currentPr.value, provider.value) : null))
+
+const threadUrl = computed(() => (selectedThread.value ? threadUrlFor(selectedThread.value) : null))
+
+/** The file in the Files tab, otherwise the open thread's. */
+const editorTarget = computed(() => {
+  const files = usePrFiles()
+  const file = files.shown.value ? files.selectedFile.value : null
+  if (file) return file.status === 'removed' ? null : { path: file.path, line: firstChangedLine(file) }
+  const thread = files.shown.value ? null : selectedThread.value?.thread
+  return thread?.path ? { path: thread.path, line: thread.lineRange?.end ?? null } : null
+})
+
+/** The file on screen: the Files tab's, otherwise the open thread's, with the lines it's about. */
+const shownLocation = computed(() => {
+  const files = usePrFiles()
+  if (files.shown.value) {
+    const path = files.selectedFile.value?.path
+    return path ? { path, lines: null } : null
+  }
+  const thread = selectedThread.value?.thread
+  return thread?.path ? { path: thread.path, lines: lineSpan(thread.lineRange) } : null
+})
+
+const canOpenInEditor = computed(() => Boolean(editorTarget.value && checkouts.value[currentPr.value?.repo ?? '']))
+
+/** Where the PR on screen is checked out, as last read. */
+const worktree = computed(() => (currentPr.value ? useWorktrees().of(currentPr.value) : null))
+
+const isMine = computed(() => Boolean(currentPr.value && viewer.value && isAuthor(currentPr.value, viewer.value)))
+/** The host doesn't let anyone review their own PR. */
+const canReview = computed(() => currentPr.value?.status === 'open' && Boolean(viewer.value) && !isMine.value)
+const reviewRequested = computed(() => {
+  const snapshot = currentPr.value && snapshots.value.get(currentPr.value.key)
+  return Boolean(snapshot && viewer.value && isDirectlyRequested(snapshot, viewer.value))
+})
+/** The viewer's review that isn't submitted yet, started here or on the host. */
+const pendingReview = computed(
+  () => (currentPr.value && snapshots.value.get(currentPr.value.key)?.pendingReview) || null,
+)
+
+/** The people asked to review whose request is still open. Teams aren't picked here, so they're left as they are. */
+const requestedReviewers = computed(() => {
+  const snapshot = currentPr.value && snapshots.value.get(currentPr.value.key)
+  return snapshot ? openReviewRequests(snapshot).flatMap(r => (r.kind === 'user' ? [r.login] : [])) : []
+})
+
+const open = (url: string | null | undefined) => {
+  if (url) void openExternal(url)
+}
+
 /** Opening and copying things about the current PR, for its header, menus and shortcuts. */
 export function usePrCommands() {
-  const {
-    currentPr,
-    selectedThread,
-    selection,
-    providerOf,
-    hostNameOf,
-    openInPrView,
-    threadUrlFor,
-    viewer,
-    snapshots,
-    findThread,
-    mainThread,
-    openThread,
-    refreshCurrentPr,
-  } = useWorkspace()
-  const { checkouts } = usePreferences()
+  const { openInPrView, findThread, mainThread, openThread, refreshCurrentPr } = useWorkspace()
   const copy = useCopy()
   const toast = useToast()
   const attempt = useAttempt()
-
-  const provider = computed<Provider>(() => (currentPr.value ? providerOf(currentPr.value.repo) : 'github'))
-  const hostName = computed(() => (currentPr.value ? hostNameOf(currentPr.value.repo) : 'GitHub'))
-  const prUrl = computed(() => (currentPr.value ? prWebUrl(currentPr.value, provider.value) : null))
-  const checkout = computed(() => (currentPr.value ? checkoutCommand(currentPr.value, provider.value) : null))
-
-  const threadUrl = computed(() => (selectedThread.value ? threadUrlFor(selectedThread.value) : null))
-
-  const files = usePrFiles()
   const editor = useEditor()
-  const worktrees = useWorktrees()
-
-  /** The file in the Files tab, otherwise the open thread's. */
-  const editorTarget = computed(() => {
-    const file = files.shown.value ? files.selectedFile.value : null
-    if (file) return file.status === 'removed' ? null : { path: file.path, line: firstChangedLine(file) }
-    const thread = files.shown.value ? null : selectedThread.value?.thread
-    return thread?.path ? { path: thread.path, line: thread.lineRange?.end ?? null } : null
-  })
-
-  /** The file on screen: the Files tab's, otherwise the open thread's, with the lines it's about. */
-  const shownLocation = computed(() => {
-    if (files.shown.value) {
-      const path = files.selectedFile.value?.path
-      return path ? { path, lines: null } : null
-    }
-    const thread = selectedThread.value?.thread
-    return thread?.path ? { path: thread.path, lines: lineSpan(thread.lineRange) } : null
-  })
 
   function copyPath({ withLines }: { withLines: boolean }) {
     const location = shownLocation.value
@@ -78,22 +92,17 @@ export function usePrCommands() {
     else void copy(location.path, 'path')
   }
 
-  const canOpenInEditor = computed(() => Boolean(editorTarget.value && checkouts.value[currentPr.value?.repo ?? '']))
-
   async function openInEditor() {
     const pr = currentPr.value
     const target = editorTarget.value
-    const folder = pr && target ? await worktrees.folderOf(pr) : null
+    const folder = pr && target ? await useWorktrees().folderOf(pr) : null
     if (folder && target) await editor.open({ folder, file: target.path, line: target.line })
   }
-
-  /** Where the PR on screen is checked out, as last read. */
-  const worktree = computed(() => (currentPr.value ? worktrees.of(currentPr.value) : null))
 
   /** Looks again, as it may have just been checked out, and says so rather than open nothing. */
   async function openWorktree() {
     const pr = currentPr.value
-    const folder = pr ? await worktrees.checkedOutIn(pr) : null
+    const folder = pr ? await useWorktrees().checkedOutIn(pr) : null
     if (folder) await editor.open({ folder })
     else toast.add({ title: 'This PR isn’t checked out on this machine.' })
   }
@@ -101,28 +110,12 @@ export function usePrCommands() {
   /** GitHub anchors a file in a PR's diff by its path's SHA-256. */
   async function openFileOnGitHub() {
     const pr = currentPr.value
-    const path = files.selectedFile.value?.path
+    const path = usePrFiles().selectedFile.value?.path
     if (!pr || !path) return
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(path))
     const hex = [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('')
     open(`${pr.url}/files#diff-${hex}`)
   }
-
-  const open = (url: string | null | undefined) => {
-    if (url) void openExternal(url)
-  }
-
-  const isMine = computed(() => Boolean(currentPr.value && viewer.value && isAuthor(currentPr.value, viewer.value)))
-  /** The host doesn't let anyone review their own PR. */
-  const canReview = computed(() => currentPr.value?.status === 'open' && Boolean(viewer.value) && !isMine.value)
-  const reviewRequested = computed(() => {
-    const snapshot = currentPr.value && snapshots.value.get(currentPr.value.key)
-    return Boolean(snapshot && viewer.value && isDirectlyRequested(snapshot, viewer.value))
-  })
-  /** The viewer's review that isn't submitted yet, started here or on the host. */
-  const pendingReview = computed(
-    () => (currentPr.value && snapshots.value.get(currentPr.value.key)?.pendingReview) || null,
-  )
 
   /**
    * Opens the main thread, among the rest of the PR, with its reply box set to write a
@@ -174,12 +167,6 @@ export function usePrCommands() {
     await engine.refresh(pr.key).catch(() => null)
   }
 
-  /** The people asked to review whose request is still open. Teams aren't picked here, so they're left as they are. */
-  const requestedReviewers = computed(() => {
-    const snapshot = currentPr.value && snapshots.value.get(currentPr.value.key)
-    return snapshot ? openReviewRequests(snapshot).flatMap(r => (r.kind === 'user' ? [r.login] : [])) : []
-  })
-
   /** Asks the newly chosen people and takes back the requests of those no longer chosen. */
   async function setReviewers(chosen: string[]) {
     const pr = currentPr.value
@@ -197,7 +184,7 @@ export function usePrCommands() {
 
   /** Reads the PR again now, rather than when a sync gets to it. */
   async function refresh() {
-    files.reload()
+    usePrFiles().reload()
     await attempt(refreshCurrentPr)
   }
 
