@@ -7,7 +7,7 @@ import { setWorld } from './world'
 // look up the world when they're called, so they follow whichever world is booted.
 vi.mock('~/platform/tauri', () => fake.tauri)
 vi.mock('~/platform/runs', () => fake.runs)
-vi.mock('~/components/actions/terminals', () => fake.terminals)
+vi.mock('~/platform/terminals', () => fake.terminals)
 vi.mock('@adapters/github/adapter', () => ({ GitHubAdapter: fake.FakeGitHubAdapter }))
 vi.mock('@tauri-apps/api/event', () => fake.tauriEvent)
 vi.mock('@tauri-apps/api/window', () => fake.tauriWindow)

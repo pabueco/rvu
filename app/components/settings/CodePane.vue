@@ -10,7 +10,6 @@ import {
   type CommentPlacement,
   type DiffLayout,
 } from '~/codeDisplay'
-import { useEditedText } from './editedText'
 import { whenPicked } from '~/whenPicked'
 
 const { codeDisplay, setCodeDisplay } = useCodeDisplay()

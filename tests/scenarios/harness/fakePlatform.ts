@@ -74,7 +74,7 @@ export const runs = {
 export const terminals = {
   lastTerminalSize: () => ({ cols: 100, rows: 30 }),
   disposeTerminal: () => {},
-} satisfies Pick<typeof import('~/components/actions/terminals'), 'lastTerminalSize' | 'disposeTerminal'>
+} satisfies Pick<typeof import('~/platform/terminals'), 'lastTerminalSize' | 'disposeTerminal'>
 
 export const tauriEvent = {
   listen: async (name, handler) => {

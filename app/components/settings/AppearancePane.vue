@@ -4,7 +4,6 @@ import { compileTitleFormat, DEFAULT_TITLE_FORMAT } from '@core/domain/prTitle'
 import type { Theme } from '~/composables/useTheme'
 import type { PrListDensity } from '~/composables/useWorkspace'
 import { CONTENT_TEXT_SIZE, IMAGE_MAX_WIDTH, UI_ZOOM } from '~/displaySize'
-import { useEditedText } from './editedText'
 
 const {
   uiZoom,

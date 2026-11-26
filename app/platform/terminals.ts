@@ -4,8 +4,8 @@ import { WebLinksAddon } from '@xterm/addon-web-links'
 import { Terminal, type ITheme } from '@xterm/xterm'
 import '@xterm/xterm/css/xterm.css'
 import { errorText } from '~/errorText'
-import { openExternal } from '~/platform/tauri'
-import { runAttach, runInput, runResize } from '~/platform/runs'
+import { openExternal } from './tauri'
+import { runAttach, runInput, runResize } from './runs'
 
 export interface TerminalEntry {
   term: Terminal

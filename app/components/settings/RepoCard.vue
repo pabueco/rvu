@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { PROVIDER_MODE_LABELS, providerNote } from '@core/domain/prLinks'
 import { CHECKOUT_DESCRIPTION } from '~/checkout'
-import { useEditedText } from './editedText'
 
 const props = defineProps<{ repo: string }>()
 const { checkouts, setCheckout, providerModeOf, providerOf, setProviderMode, removeRepo } = useWorkspace()

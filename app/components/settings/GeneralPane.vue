@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { DEFAULT_NAMING_STYLE, MAX_NAMING_STYLE_LENGTH } from '@core/domain/stackNames'
 import { openAtLogin } from '~/platform/tauri'
-import { useEditedText } from './editedText'
 
 const { showInMenuBar, setShowInMenuBar } = useWorkspace()
 const { providers, providerId, status, ready, setProvider, refreshStatus } = useLlm()
