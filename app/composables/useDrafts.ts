@@ -24,10 +24,10 @@ import { sendDraft } from '@core/drafts/runner'
 import type { ThreadView } from '@core/domain/threadView'
 import type { CommentPlace, PullRequest, PullSnapshot, ReviewVerdict } from '@core/domain/types'
 import { groupByStackAndPr } from '@core/views/threadGroups'
+import { nowIso, SAVE_DELAY_MS } from '~/time'
 import { services, useWorkspace, whenReady } from './useWorkspace'
 
 const AUTO_SEND_SETTING = 'autoSendAfterPush'
-const SAVE_DELAY_MS = 400
 
 const drafts = shallowRef(new Map<string, Draft>())
 const autoSend = ref(false)
@@ -35,8 +35,6 @@ const sendingPrs = ref<Record<string, boolean>>({})
 /** A new object each time, so the same count failing twice still counts. */
 const failedPromptSend = ref<{ count: number } | null>(null)
 const dismissing = new Set<string>()
-
-const nowIso = () => new Date().toISOString()
 
 /** What the Drafts folder lists: drafts with text, and edits even emptied, newest first. */
 const writtenDrafts = computed(() =>

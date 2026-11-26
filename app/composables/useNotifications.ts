@@ -10,12 +10,12 @@ import {
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { isPermissionGranted, onAction, requestPermission, sendNotification } from '@tauri-apps/plugin-notification'
 import { showMainWindow } from '~/platform/tauri'
+import { NOTIFY_DEBOUNCE_MS } from '~/time'
 import { openRun } from './useActionRuns'
 import { services, whenReady } from './useWorkspace'
 
 const BASELINE_SETTING = 'notifyBaseline'
 const SETTINGS_SETTING = 'notifications'
-const DEBOUNCE_MS = 500
 
 let notified: Record<string, string> = {}
 let baselined = new Set<string>()
@@ -102,7 +102,7 @@ async function setup() {
   let timer: ReturnType<typeof setTimeout> | null = null
   const scheduleCheck = () => {
     if (timer) clearTimeout(timer)
-    timer = setTimeout(() => void check(), DEBOUNCE_MS)
+    timer = setTimeout(() => void check(), NOTIFY_DEBOUNCE_MS)
   }
   watch(threads, scheduleCheck)
   watch(syncStates, scheduleCheck, { deep: true })

@@ -76,11 +76,10 @@ import { localBranchesFromGtState } from '@adapters/graphite/state'
 import { clampSize, CONTENT_TEXT_SIZE, IMAGE_MAX_WIDTH, UI_ZOOM } from '~/displaySize'
 import { errorText } from '~/errorText'
 import { gitBranchSummary, gtState, tauriDb, tauriTransport } from '~/platform/tauri'
+import { CLOSED_RETENTION_MS, nowIso, REFOCUS_AFTER_MS } from '~/time'
 import { pruneCollapsedGroups } from './useCollapsed'
 
 const VIEWER_SETTING = 'viewer'
-const REFOCUS_SYNC_AFTER_MS = 10_000
-const CLOSED_RETENTION_MS = 30 * 24 * 60 * 60_000
 
 export interface RepoSyncState {
   syncing: boolean
@@ -400,7 +399,7 @@ async function refreshCurrentPr() {
 function refreshIfStale() {
   for (const repo of repos.value) {
     const last = stateOf(repo).lastSyncedAt ?? 0
-    if (Date.now() - last > REFOCUS_SYNC_AFTER_MS) void syncRepo(repo)
+    if (Date.now() - last > REFOCUS_AFTER_MS) void syncRepo(repo)
   }
 }
 
@@ -953,8 +952,7 @@ async function setReadThrough(threadKey: string, readThrough: string) {
 }
 
 // The host's clock, not ours, so a skewed clock can't hide a new message.
-const markRead = (view: ThreadView) =>
-  setReadThrough(view.thread.key, latestActivityAt(view) ?? new Date().toISOString())
+const markRead = (view: ThreadView) => setReadThrough(view.thread.key, latestActivityAt(view) ?? nowIso())
 
 const markUnread = (view: ThreadView) => setReadThrough(view.thread.key, MARKED_UNREAD)
 
@@ -999,7 +997,7 @@ async function markDone(view: ThreadView) {
   if (view.thread.isResolved || view.thread.kind === 'description') return
   const override = {
     state: 'done' as const,
-    at: overrideTime(new Date().toISOString(), latestActivityAt(view)),
+    at: overrideTime(nowIso(), latestActivityAt(view)),
   }
   local.value = { ...local.value, overrides: { ...local.value.overrides, [view.thread.key]: override } }
   await store.setOverride(view.thread.key, override)

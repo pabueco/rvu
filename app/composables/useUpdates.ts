@@ -3,9 +3,8 @@ import { listen } from '@tauri-apps/api/event'
 import { errorText } from '~/errorText'
 import { appRestart } from '~/platform/runs'
 import { checkForUpdate, type Update } from '~/platform/tauri'
+import { UPDATE_CHECK_EVERY_MS } from '~/time'
 
-/** The app stays open in the menu bar for days, so it looks again now and then. */
-const CHECK_EVERY_MS = 6 * 60 * 60 * 1000
 const OFFER_TOAST = 'update-offer'
 /** Its own toast, because the offer's closes itself once Install is clicked. */
 const INSTALL_TOAST = 'update-install'
@@ -157,7 +156,7 @@ export function useUpdates() {
     stopListening = await listen('menu-check-updates', () => void checkForUpdates({ manual: true }))
     if (import.meta.dev) return
     void checkForUpdates()
-    timer = setInterval(() => void checkForUpdates(), CHECK_EVERY_MS)
+    timer = setInterval(() => void checkForUpdates(), UPDATE_CHECK_EVERY_MS)
   })
   onUnmounted(() => {
     clearInterval(timer)

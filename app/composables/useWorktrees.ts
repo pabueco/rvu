@@ -2,14 +2,13 @@ import { parseWorktrees, parseWorktreeStatus } from '@adapters/git/worktrees'
 import type { PullRequest } from '@core/domain/types'
 import { prOf, worktreeOf, type LocalWorktree } from '@core/domain/worktrees'
 import { gitWorktrees, gitWorktreeStatus } from '~/platform/tauri'
+import { REFOCUS_AFTER_MS } from '~/time'
 import { useWorkspace, whenReady } from './useWorkspace'
 
 /** Every repo's worktrees, from its checkout. Worktrees come and go outside the app, so this is read again often. */
 const worktrees = shallowRef<Record<string, LocalWorktree[]>>({})
 /** A refresh asked for while one runs gets that one, as both would read the same. */
 const refreshing = new Map<string, Promise<void>>()
-/** Switching apps back and forth shouldn't read every worktree each time. */
-const FOCUS_REFRESH_GAP_MS = 10_000
 let focusRefreshedAt = 0
 
 /** Each worktree's commits are counted against its PR's head, as the Files tab counts them. */
@@ -51,7 +50,7 @@ whenReady(() => {
   watch(useWorkspace().checkouts, () => void refreshAll())
   // Commits and checkouts made in a terminal show up when the viewer comes back.
   window.addEventListener('focus', () => {
-    if (Date.now() - focusRefreshedAt < FOCUS_REFRESH_GAP_MS) return
+    if (Date.now() - focusRefreshedAt < REFOCUS_AFTER_MS) return
     focusRefreshedAt = Date.now()
     void refreshAll()
   })

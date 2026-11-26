@@ -313,21 +313,16 @@ async function settle() {
   await nextMacrotask()
 }
 
-// Mirrors the constants in `useWorkspace.ts`, which doesn't export them. A scenario that
-// leans on one fails if the composable's value moves.
-export const REFOCUS_SYNC_AFTER_MS = 10_000
-export const CLOSED_RETENTION_MS = 30 * 24 * 60 * 60_000
-// Likewise from `useStackNames.ts`: how long the sidebar holds still before stacks are named.
-export const STACK_NAMING_DEBOUNCE_MS = 1000
-// Likewise from `useNotifications.ts`: how long after a change it looks for news. The first look
-// is what records a repo's old news, so only what arrives after it can notify.
-export const NOTIFY_DEBOUNCE_MS = 500
-// Likewise from `useDrafts.ts`: how long typing rests before the draft is saved.
-export const SAVE_DELAY_MS = 400
-// Likewise from `core/actions/run.ts`: how many runs the history keeps.
-export const MAX_RUNS = 200
-// Likewise from `useUpdates.ts`: how often a running app looks for a new version.
-export const UPDATE_CHECK_EVERY_MS = 6 * 60 * 60 * 1000
+// The app's own timings, under the names the scenarios use.
+export {
+  CLOSED_RETENTION_MS,
+  NOTIFY_DEBOUNCE_MS,
+  REFOCUS_AFTER_MS as REFOCUS_SYNC_AFTER_MS,
+  SAVE_DELAY_MS,
+  STACK_NAMING_DEBOUNCE_MS,
+  UPDATE_CHECK_EVERY_MS,
+} from '~/time'
+export { MAX_RUNS } from '@core/actions/run'
 
 type Started = Awaited<ReturnType<typeof startApp>>
 type Workspace = Started['workspace']

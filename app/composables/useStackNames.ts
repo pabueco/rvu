@@ -1,6 +1,7 @@
 import { ROLE_ORDER } from '@core/domain/roles'
 import { cleanStackName, findStackName, stackNameRequest, withStackName } from '@core/domain/stackNames'
 import type { SidebarItem } from '@core/views/sidebar'
+import { STACK_NAMING_DEBOUNCE_MS } from '~/time'
 import { llmQueue } from './useLlm'
 import { services, whenReady } from './useWorkspace'
 
@@ -8,7 +9,6 @@ type SidebarStack = Extract<SidebarItem, { kind: 'stack' }>
 
 const SETTING_PREFIX = 'stackNames:'
 const STYLE_SETTING = 'stackNameStyle'
-const DEBOUNCE_MS = 1000
 
 /**
  * Stacks that didn't get a usable name, by what was asked. A refused prompt
@@ -150,7 +150,7 @@ export function useStackNames() {
       [sidebar, ready, stackNamesEnabled],
       () => {
         clearTimeout(timer)
-        timer = setTimeout(nameMissing, DEBOUNCE_MS)
+        timer = setTimeout(nameMissing, STACK_NAMING_DEBOUNCE_MS)
       },
       { immediate: true },
     )

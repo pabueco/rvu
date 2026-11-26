@@ -21,6 +21,7 @@ import { unreadMarks } from '@core/views/unread'
 import { disposeTerminal, lastTerminalSize } from '~/components/actions/terminals'
 import { errorText } from '~/errorText'
 import { onRunEnded, runCancel, runsList, runsPrune, runStart, type RunEnded } from '~/platform/runs'
+import { nowIso } from '~/time'
 import { notificationSettings, notify } from './useNotifications'
 import { services, whenReady } from './useWorkspace'
 import { useWorktrees } from './useWorktrees'
@@ -44,8 +45,6 @@ const cancelling = shallowRef(new Set<string>())
 /** A new object each time, so asking twice for the same run still counts. */
 const focusRequest = shallowRef<{ runId: string } | null>(null)
 const windowFocused = ref(true)
-
-const nowIso = () => new Date().toISOString()
 
 function apply(changed: ActionRun[]) {
   const byId = new Map(runs.value.map(run => [run.id, run]))
