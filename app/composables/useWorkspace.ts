@@ -6,73 +6,22 @@ import { SqliteStore } from '@adapters/store/sqliteStore'
 import type { AttachmentFile } from '@core/compose/attachments'
 import type { MentionableUser } from '@core/compose/editing'
 import { overrideTime } from '@core/compose/reply'
-import {
-  compileRule,
-  type LinkRule,
-  linkSourceEvents,
-  linkSources,
-  type PrLinkGroup,
-  resolvePrLinks,
-} from '@core/domain/commentLinks'
-import {
-  firstCommentId,
-  type Provider,
-  PROVIDER_LABELS,
-  type ProviderMode,
-  resolveProvider,
-  threadWebUrl,
-} from '@core/domain/prLinks'
-import { titleParserFor } from '@core/domain/prTitle'
-import { deriveRole, type PrRole } from '@core/domain/roles'
-import { findStackName } from '@core/domain/stackNames'
-import { DEFAULT_POLICY, hasGraphiteComment, type StatePolicy } from '@core/domain/threadState'
-import {
-  deriveThreadViews,
-  latestActivityAt,
-  MARKED_UNREAD,
-  messageToOpenAt,
-  type ThreadView,
-} from '@core/domain/threadView'
-import type { LocalBranch, PullRequest, PullSnapshot, Viewer } from '@core/domain/types'
+import type { ProviderMode } from '@core/domain/prLinks'
+import { latestActivityAt, MARKED_UNREAD, messageToOpenAt, type ThreadView } from '@core/domain/threadView'
+import type { LocalBranch, PullSnapshot, Viewer } from '@core/domain/types'
 import { SyncEngine } from '@core/sync/engine'
 import { HostError } from '@core/sync/interfaces'
 import { nextDelayMs } from '@core/sync/schedule'
-import { type FilterableFolder, folderById, isFilterable, isFolderId } from '@core/views/folders'
+import { isFolderId } from '@core/views/folders'
 import { type History, move, startHistory, visit } from '@core/views/history'
 import { defaultThreadForPr } from '@core/views/navigation'
-import { buildOverviewItems, type OverviewItem } from '@core/views/overview'
-import { filterByRole, matchesRole, roleCounts, type RoleCounts } from '@core/views/roleFilter'
-import {
-  buildSidebarRepo,
-  openHeadRefs,
-  type SidebarInput,
-  type SidebarRepo,
-  stackMembership,
-} from '@core/views/sidebar'
-import { buildStackViews, type StackView } from '@core/views/stacks'
-import { prGroupHeader, type PrGroupHeader } from '@core/views/threadCard'
-import { groupByStackAndPr, type GroupNode, type StackRef } from '@core/views/threadGroups'
-import {
-  inboxView,
-  needsYouByPr,
-  needsYouSinceByPr,
-  prView,
-  runView,
-  type ViewDefinition,
-  type ViewGroup,
-  waitingView,
-} from '@core/views/threadViews'
+import { matchesRole } from '@core/views/roleFilter'
+import { openHeadRefs } from '@core/views/sidebar'
 import { errorText } from '~/errorText'
 import { gitBranchSummary, gtState, tauriDb, tauriTransport } from '~/platform/tauri'
 import { CLOSED_RETENTION_MS, nowIso, REFOCUS_AFTER_MS } from '~/time'
 import { pruneCollapsedGroups } from './useCollapsed'
-import {
-  checkoutsPreference,
-  loadPreferences,
-  overviewRepoPreference,
-  providerModesPreference,
-  usePreferences,
-} from './usePreferences'
+import { checkoutsPreference, loadPreferences, providerModesPreference, usePreferences } from './usePreferences'
 import { runReadyCallbacks, services, setServices } from './workspace/services'
 import {
   failure,
@@ -100,6 +49,36 @@ import {
   syncStates,
   viewer,
 } from './workspace/state'
+import {
+  currentGroups,
+  currentLinkComments,
+  currentPr,
+  currentPrLinks,
+  currentRoleCounts,
+  currentStack,
+  currentThreadTree,
+  filterableFolder,
+  findThread,
+  folderCounts,
+  hostNameOf,
+  inboxThreads,
+  linkRuleReach,
+  mainThread,
+  overviewItems,
+  overviewRepo,
+  policy,
+  prHeaderOf,
+  providerModeOf,
+  providerOf,
+  roleOf,
+  selectedThread,
+  sidebar,
+  stackOf,
+  threads,
+  threadUrlFor,
+  titleParser,
+  waitingThreads,
+} from './workspace/views'
 
 const VIEWER_SETTING = 'viewer'
 
@@ -112,27 +91,10 @@ const idleState = (): RepoSyncState => ({
   nextSyncAt: null,
 })
 
-const {
-  checkouts,
-  folderViews,
-  folderFilters,
-  setFolderFilter,
-  ignoredLogins,
-  countedBots,
-  reviewBots,
-  requireAllApprovals,
-  linkRules,
-  titleFormat,
-} = usePreferences()
+const { checkouts, folderFilters, setFolderFilter } = usePreferences()
 
 const branchesCheckedAt = new Map<string, number>()
 const BRANCHES_INTERVAL_MS = 5 * 60_000
-
-/** The repo the Overview shows, or null for all of them, as for one that's been removed. */
-const overviewRepo = computed(() => {
-  const repo = overviewRepoPreference.value.value
-  return repo && repos.value.includes(repo) ? repo : null
-})
 
 /** Where the viewer is, for going back there, and for a restart to open there again. */
 interface Place {
@@ -442,199 +404,6 @@ async function removeRepo(repo: string) {
   savedStackNames.value = Object.fromEntries(Object.entries(savedStackNames.value).filter(([key]) => key !== repo))
   forgetClosedGroups()
   await setProviderMode(repo, 'auto')
-}
-
-const policy = computed<StatePolicy>(() => ({
-  ...DEFAULT_POLICY,
-  ignoredLogins: ignoredLogins.value,
-  countedBots: countedBots.value,
-}))
-
-/** Every thread with its state. Everything the panes show is a view over this. */
-const threads = computed<ThreadView[]>(() => {
-  const me = viewer.value
-  if (!me) return []
-  return deriveThreadViews({
-    snapshots: snapshots.value.values(),
-    viewer: me,
-    local: local.value,
-    policy: policy.value,
-    approvalRules: { reviewBots: reviewBots.value, requireAllApprovals: requireAllApprovals.value },
-  })
-})
-
-const needsYouCounts = computed(() => needsYouByPr(threads.value))
-const needsYouSince = computed(() => needsYouSinceByPr(threads.value))
-
-const titleParser = computed(() => titleParserFor(titleFormat.value))
-
-/** What each repo's sidebar section and stacks are built from, so both say the same. */
-const repoInputs = computed<SidebarInput[]>(() => {
-  const me = viewer.value
-  if (!me) return []
-  const byRepo = new Map<string, PullSnapshot[]>()
-  for (const s of snapshots.value.values()) {
-    const list = byRepo.get(s.pr.repo)
-    if (list) list.push(s)
-    else byRepo.set(s.pr.repo, [s])
-  }
-  const counts = needsYouCounts.value
-  const since = needsYouSince.value
-  return repos.value.map(repo => ({
-    repo,
-    snapshots: byRepo.get(repo) ?? [],
-    viewer: me,
-    needsYou: key => counts.get(key) ?? 0,
-    needsYouSince: key => since.get(key) ?? null,
-    localBranches: localBranches.value[repo],
-    titleParser: titleParser.value,
-    reviewBots: reviewBots.value,
-    requireAllApprovals: requireAllApprovals.value,
-    stackName: stackNamesEnabled.value
-      ? keys => findStackName(keys, savedStackNames.value[repo] ?? [])?.name ?? null
-      : undefined,
-  }))
-})
-
-const sidebar = computed<SidebarRepo[]>(() => repoInputs.value.map(buildSidebarRepo))
-
-/** Every stack by repo, with everyone's PRs together. */
-const stackViews = computed(
-  () => new Map<string, StackView[]>(repoInputs.value.map(input => [input.repo, buildStackViews(input)])),
-)
-
-/** What the Overview can list, by repo. */
-const overviewItems = computed(
-  () =>
-    new Map<string, OverviewItem[]>(
-      repoInputs.value.map(input => [input.repo, buildOverviewItems(input, stackViews.value.get(input.repo) ?? [])]),
-    ),
-)
-
-const currentView = computed<ViewDefinition | null>(() => {
-  const current = selection.value
-  if (current.kind === 'pr') {
-    const pr = snapshots.value.get(current.prKey)?.pr
-    return pr ? prView(pr.key, `#${pr.number} ${pr.title}`) : null
-  }
-  if (isPage(current)) return null
-  if (current.id === 'inbox') return inboxView
-  if (current.id === 'waiting') return waitingView
-  return null
-})
-
-/**
- * A PR's role, worked out when asked for. Most PRs are never in these lists, and working
- * one out reads all of its messages for mentions.
- */
-const roleOf = computed(() => {
-  const all = snapshots.value
-  const me = viewer.value
-  const known = new Map<string, PrRole>()
-  return (prKey: string): PrRole => {
-    let role = known.get(prKey)
-    if (!role) {
-      const snapshot = all.get(prKey)
-      role = snapshot && me ? deriveRole(snapshot, me) : 'other'
-      known.set(prKey, role)
-    }
-    return role
-  }
-})
-
-const filterableFolder = computed<FilterableFolder | null>(() => {
-  const current = selection.value
-  return current.kind === 'folder' && isFilterable(current.id) ? current.id : null
-})
-
-const currentGroups = computed<ViewGroup[]>(() => {
-  const view = currentView.value
-  if (!view) return []
-  const folder = filterableFolder.value
-  return runView(view, folder ? filterByRole(threads.value, folderFilters.value[folder], roleOf.value) : threads.value)
-})
-
-/** Counted before filtering, so each tab says what it would show. */
-const currentRoleCounts = computed<RoleCounts | null>(() => {
-  const view = currentView.value
-  if (!view || !filterableFolder.value) return null
-  return roleCounts(
-    runView(view, threads.value).flatMap(g => g.threads),
-    roleOf.value,
-  )
-})
-
-const stackOf = computed(() => {
-  const membership = stackMembership(sidebar.value)
-  return (prKey: string): StackRef | null => membership.get(prKey) ?? null
-})
-
-/** The thread list as a tree, when it's a folder of threads in its grouped view. */
-const currentThreadTree = computed<GroupNode<ThreadView>[] | null>(() => {
-  const current = selection.value
-  if (
-    current.kind !== 'folder' ||
-    folderById(current.id).list !== 'threads' ||
-    folderViews.value[current.id] !== 'grouped'
-  )
-    return null
-  return groupByStackAndPr(
-    currentGroups.value.flatMap(g => g.threads),
-    t => t.pr.key,
-    stackOf.value,
-  )
-})
-
-const inboxThreads = computed(() => runView(inboxView, threads.value)[0]!.threads)
-const waitingThreads = computed(() => runView(waitingView, threads.value)[0]!.threads)
-
-const folderCounts = computed(() => ({
-  inbox: inboxThreads.value.length,
-  waiting: waitingThreads.value.length,
-}))
-
-const findThread = (threadKey: string | null | undefined): ThreadView | null =>
-  threads.value.find(t => t.thread.key === threadKey) ?? null
-
-const selectedThread = computed(() => findThread(selectedThreadKey.value))
-
-/** The PR the panes are about: the selected one, or the one the open thread is on. */
-const currentPr = computed<PullRequest | null>(() => {
-  const current = selection.value
-  if (current.kind === 'pr') return snapshots.value.get(current.prKey)?.pr ?? null
-  if (isPage(current)) return null
-  return selectedThread.value?.pr ?? null
-})
-
-const mainThread = computed(
-  () => threads.value.find(t => t.pr.key === currentPr.value?.key && t.thread.kind === 'main') ?? null,
-)
-
-const currentStack = computed<StackView | null>(() => {
-  const pr = currentPr.value
-  if (!pr) return null
-  return stackViews.value.get(pr.repo)?.find(stack => stack.members.some(m => m.pr.key === pr.key)) ?? null
-})
-
-const sources = computed(() => linkSources(linkRules.value))
-
-const currentSnapshot = computed(() => (currentPr.value ? (snapshots.value.get(currentPr.value.key) ?? null) : null))
-
-/** Links that tools posted on the current PR, such as its Linear issues. */
-const currentPrLinks = computed<PrLinkGroup[]>(() =>
-  currentSnapshot.value ? resolvePrLinks(currentSnapshot.value, sources.value) : [],
-)
-
-/** Comments on the current PR that its links come from, with the label of their group. */
-const currentLinkComments = computed(() =>
-  currentSnapshot.value ? linkSourceEvents(currentSnapshot.value, sources.value) : new Map<string, string>(),
-)
-
-/** How many open PRs a rule would show links on, so a new one can be judged before saving. */
-function linkRuleReach(rule: LinkRule): number {
-  const source = compileRule(rule)
-  return [...snapshots.value.values()].filter(s => s.pr.status === 'open' && resolvePrLinks(s, [source]).length > 0)
-    .length
 }
 
 watch(
@@ -949,39 +718,6 @@ async function setCheckout(repo: string, path: string | null) {
   else delete next[repo]
   await checkoutsPreference.set(next)
   void refreshLocalBranches(repo, true)
-}
-
-const reposWithGraphiteComments = computed(() => {
-  const found = new Set<string>()
-  for (const s of snapshots.value.values()) {
-    if (!found.has(s.pr.repo) && hasGraphiteComment(s)) found.add(s.pr.repo)
-  }
-  return found
-})
-
-const providerModeOf = (repo: string): ProviderMode => providerModesPreference.value.value[repo] ?? 'auto'
-
-const graphiteDetected = (repo: string) =>
-  Boolean(graphiteCheckouts.value[repo]) || reposWithGraphiteComments.value.has(repo)
-
-const providerOf = (repo: string): Provider => resolveProvider(providerModeOf(repo), graphiteDetected(repo))
-
-const hostNameOf = (repo: string): string => PROVIDER_LABELS[providerOf(repo)]
-
-const prHeaderOf = (prKey: string): PrGroupHeader | null => {
-  const pr = snapshots.value.get(prKey)?.pr
-  return pr ? prGroupHeader(pr, titleParser.value) : null
-}
-
-/** Where a thread lives on the web, on its repo's provider. */
-function threadUrlFor(view: ThreadView): string {
-  const snapshot = snapshots.value.get(view.pr.key)
-  return threadWebUrl({
-    thread: view.thread,
-    pr: view.pr,
-    commentId: snapshot && firstCommentId(snapshot, view.thread.key),
-    provider: providerOf(view.pr.repo),
-  })
 }
 
 async function setProviderMode(repo: string, mode: ProviderMode) {
