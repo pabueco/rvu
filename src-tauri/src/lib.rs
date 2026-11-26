@@ -297,6 +297,24 @@ pub(crate) const MAIN_WINDOW: &str = "main";
 /// Launch at login passes this, and the window then waits to be asked for.
 const BACKGROUND_ARG: &str = "--background";
 
+/// The configured size suits the smallest screens. On a bigger one the window opens
+/// larger, so the sidebar, list and thread fit side by side without crowding.
+fn fit_to_screen(window: &tauri::WebviewWindow) {
+    let Ok(Some(monitor)) = window.current_monitor() else {
+        return;
+    };
+    let area = monitor
+        .work_area()
+        .size
+        .to_logical::<f64>(monitor.scale_factor());
+    let size = tauri::LogicalSize::new(
+        (area.width * 0.9).min(1600.0),
+        (area.height * 0.9).min(1000.0),
+    );
+    let _ = window.set_size(size);
+    let _ = window.center();
+}
+
 const ADD_REPO_MENU_ID: &str = "add-repo";
 const RELOAD_MENU_ID: &str = "reload";
 const CHECK_UPDATES_MENU_ID: &str = "check-updates";
@@ -522,8 +540,9 @@ pub fn run() {
             app.manage(GitHub::new());
             app.manage(Runs::new(dir.join("runs")));
 
-            if std::env::args().any(|arg| arg == BACKGROUND_ARG) {
-                if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
+            if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
+                fit_to_screen(&window);
+                if std::env::args().any(|arg| arg == BACKGROUND_ARG) {
                     let _ = window.hide();
                 }
             }
