@@ -22,6 +22,8 @@ const UNAVAILABLE: Record<LocalUnavailable, string> = {
   no_base: 'The base branch isn’t in the local checkout.',
 }
 
+const differingCount = computed(() => files.differing.value.size)
+
 const short = (sha: string) => sha.slice(0, 7)
 
 /** How Local stands, once both versions are in: by commits, and whether the changes differ. */
@@ -174,13 +176,12 @@ async function toggleSeen(file: FileChange) {
         @update:model-value="files.setSource"
       >
         <template #trailing="{ item }">
-          <span
-            v-if="item.value === 'difference' && files.differing.value.size"
-            class="font-normal text-dimmed tabular-nums"
-            >{{ files.differing.value.size }}</span
-          >
+          <span v-if="item.value === 'difference' && differingCount" class="font-normal text-dimmed tabular-nums">
+            {{ differingCount }}
+          </span>
         </template>
       </SegmentedControl>
+
       <!-- One line, the most relevant: why Local can't be shown, what's compared, or how Local stands. -->
       <p class="flex min-h-5 items-center gap-1.5 text-sm text-muted">
         <template v-if="localProblem">
@@ -206,6 +207,7 @@ async function toggleSeen(file: FileChange) {
           <span class="truncate" :title="syncLine">{{ syncLine }}</span>
         </template>
       </p>
+
       <div class="flex items-center gap-1.5 pt-1">
         <UInput
           v-model="files.filter.value"
@@ -214,6 +216,7 @@ async function toggleSeen(file: FileChange) {
           class="flex-1 min-w-0"
           aria-label="Filter files by path"
         />
+
         <!-- Comments are about GitHub's version, and nothing in the difference is seen or not. -->
         <template v-if="files.canComment.value">
           <UFieldGroup class="shrink-0">
@@ -249,6 +252,7 @@ async function toggleSeen(file: FileChange) {
               />
             </AppTooltip>
           </UFieldGroup>
+
           <UDropdownMenu :items="viewMenu" :content="{ align: 'end' }">
             <UChip :show="files.hideSeen.value || files.hideResolved.value" size="sm" inset>
               <UButton icon="i-lucide-sliders-horizontal" color="neutral" variant="ghost" aria-label="View options" />
@@ -269,6 +273,7 @@ async function toggleSeen(file: FileChange) {
           @click="files.commentFilter.value = null"
         />
       </div>
+
       <template
         v-for="{ node, depth } in files.rows.value"
         :key="node.kind === 'file' ? node.file.path : `${node.path}/`"
@@ -294,6 +299,7 @@ async function toggleSeen(file: FileChange) {
         />
       </template>
     </div>
+
     <SidebarCheckoutDialog v-if="currentPr" v-model:open="checkoutOpen" :repo="currentPr.repo" />
   </section>
 </template>

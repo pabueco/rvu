@@ -47,6 +47,7 @@ defineSlots<{
         <slot name="actions" />
       </div>
     </template>
+
     <template v-if="!collapsed" #default>
       <slot />
     </template>

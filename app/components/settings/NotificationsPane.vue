@@ -35,6 +35,7 @@ const runOptions: { label: string; value: NotificationSettings['runs'] }[] = [
         @update:model-value="setNotificationSettings({ threads: $event })"
       />
     </SettingsRow>
+
     <SettingsRow
       v-slot="{ id }"
       label="Someone asks for your review"
@@ -46,6 +47,7 @@ const runOptions: { label: string; value: NotificationSettings['runs'] }[] = [
         @update:model-value="setNotificationSettings({ reviewRequests: $event })"
       />
     </SettingsRow>
+
     <SettingsRow
       v-slot="{ id }"
       label="Your PR is approved"
@@ -57,6 +59,7 @@ const runOptions: { label: string; value: NotificationSettings['runs'] }[] = [
         @update:model-value="setNotificationSettings({ approvals: $event })"
       />
     </SettingsRow>
+
     <SettingsRow label="An action finishes" description="Runs that are on screen when they end stay quiet.">
       <SegmentedControl
         :model-value="settings.runs"

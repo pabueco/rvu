@@ -32,6 +32,7 @@ const providerNote = computed(() => {
       <span class="text-xs text-muted">{{ providerNote }}</span>
       <UButton label="Remove repo" variant="ghost" color="error" @click="removeRepo(repo)" />
     </div>
+
     <SettingsRow
       v-slot="{ id }"
       label="Local checkout"
@@ -50,6 +51,7 @@ const providerNote = computed(() => {
         @change="commitCheckout"
       />
     </SettingsRow>
+
     <SettingsRow label="Provider" description="Where links lead, and how the checkout command works.">
       <SegmentedControl
         :model-value="providerModeOf(repo)"

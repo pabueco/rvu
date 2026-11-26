@@ -252,6 +252,7 @@ defineExpose({
     <!-- With something to choose on the left, such as comment or review, the modes move right. -->
     <div class="flex flex-wrap items-center gap-1" :class="{ 'order-last': compact }">
       <slot name="intent" />
+
       <div
         class="flex items-center gap-0.5"
         :class="{ 'ms-auto': $slots.intent }"
@@ -269,6 +270,7 @@ defineExpose({
             @click="chooseMode('write')"
           />
         </AppTooltip>
+
         <AppTooltip shortcut="toggleSplitPreview" text="Show the preview next to the editor">
           <UButton
             icon="i-lucide-columns-2"
@@ -280,6 +282,7 @@ defineExpose({
             @click="chooseMode('split')"
           />
         </AppTooltip>
+
         <AppTooltip text="Preview">
           <UButton
             icon="i-lucide-eye"
@@ -292,7 +295,9 @@ defineExpose({
           />
         </AppTooltip>
       </div>
+
       <span v-if="!$slots.intent && !compact" class="flex-1" />
+
       <AppTooltip v-if="context.suggestion" text="Insert a suggestion block with these lines">
         <UButton
           icon="i-lucide-file-diff"
@@ -303,7 +308,9 @@ defineExpose({
           @click="insertSuggestion"
         />
       </AppTooltip>
+
       <slot name="tools" />
+
       <template v-if="compact">
         <span class="flex-1" />
         <slot name="actions" />
@@ -363,6 +370,7 @@ defineExpose({
           <p v-if="handoffError" class="text-sm text-error" role="alert">
             {{ handoffError }}
           </p>
+
           <div class="flex justify-end gap-2">
             <UButton label="Cancel" variant="ghost" color="neutral" @click="handoffOpen = false" />
             <UButton label="Copy text and open GitHub" @click="continueOnGitHub" />

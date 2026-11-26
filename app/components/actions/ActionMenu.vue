@@ -82,9 +82,11 @@ const items = computed(() => {
       label="Run"
       class="shrink-0"
     />
+
     <template #item-trailing="{ item }">
       <span v-if="'running' in item && item.running" class="ms-4 text-xs text-muted">running…</span>
     </template>
   </UDropdownMenu>
+
   <SidebarCheckoutDialog v-model:open="checkoutOpen" :repo="pr.repo" />
 </template>

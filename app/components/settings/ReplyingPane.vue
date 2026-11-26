@@ -43,6 +43,7 @@ const previewKeys = findShortcut('toggleSplitPreview').keys
         Switch any time with <ShortcutKeys :keys="placementKeys" size="sm" />
       </p>
     </SettingsRow>
+
     <SettingsRow
       v-slot="{ id }"
       label="Show the preview next to the editor"

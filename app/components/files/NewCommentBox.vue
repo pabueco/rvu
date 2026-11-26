@@ -118,7 +118,9 @@ async function startComposing() {
         <UBadge label="Your draft" variant="soft" class="shrink-0" />
       </AppTooltip>
     </template>
+
     <template #summary>{{ previewOf(body, 80) }}</template>
+
     <template #actions>
       <AppTooltip text="Discard">
         <UButton icon="i-lucide-trash-2" aria-label="Discard" variant="ghost" color="neutral" @click="discard(key)" />
@@ -157,6 +159,7 @@ async function startComposing() {
           />
         </template>
       </EditorReplyEditor>
+
       <p v-if="olderHead" class="text-sm text-muted">
         Written on an earlier version. It goes out on its own, on that version.
       </p>

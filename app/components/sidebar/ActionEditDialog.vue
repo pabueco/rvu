@@ -53,6 +53,11 @@ const samplePr = computed<PullRequest | null>(() => {
   return newest
 })
 
+const variablesIntro = computed(() => {
+  const shownFor = samplePr.value ? `, shown for #${samplePr.value.number}` : ''
+  return `Set on every run${shownFor}. Click one to add it.`
+})
+
 /** Puts the variable at the cursor, quoted, so a value with spaces stays one word. */
 function insertVariable(variable: string) {
   const text = `"$${variable}"`
@@ -114,7 +119,7 @@ async function save() {
               <template #content>
                 <div class="w-[30rem] max-w-[90vw] p-2 space-y-1">
                   <p class="px-1 text-xs text-muted">
-                    Set on every run{{ samplePr ? `, shown for #${samplePr.number}` : '' }}. Click one to add it.
+                    {{ variablesIntro }}
                   </p>
                   <button
                     v-for="variable in PR_VARIABLES"

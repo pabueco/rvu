@@ -66,10 +66,12 @@ const menu = computed(() => [
       />
       <UBadge v-if="collapsed && hasDraft" label="Your draft" variant="soft" class="shrink-0" />
     </template>
+
     <template #summary>
       <span class="font-medium text-toned">{{ summary.who }}</span> {{ summary.words }}
       <span class="text-dimmed">· {{ summary.count }}</span>
     </template>
+
     <template #actions>
       <DetailThreadActions v-if="thread.view" :view="thread.view" @error="actionError = $event" />
       <UDropdownMenu :items="menu" :content="{ align: 'end' }">
@@ -78,6 +80,7 @@ const menu = computed(() => [
     </template>
 
     <p v-if="actionError" class="px-3 pt-2 text-sm text-error select-text" role="alert">{{ actionError }}</p>
+
     <template v-if="thread.view">
       <div class="message-list p-3">
         <DetailMessageItem
@@ -92,6 +95,7 @@ const menu = computed(() => [
       </div>
       <DetailReplyBox :view="thread.view" in-diff />
     </template>
+
     <p v-else-if="thread.pending" class="p-3 text-sm whitespace-pre-wrap select-text">{{ thread.pending.body }}</p>
   </FilesCommentCard>
 </template>

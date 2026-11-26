@@ -75,6 +75,7 @@ const title = computed(() =>
         :class="{ 'opacity-60': seen === 'seen' }"
       />
     </button>
+
     <button
       v-if="seen"
       type="button"

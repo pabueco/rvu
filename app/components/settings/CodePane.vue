@@ -132,6 +132,7 @@ const SAMPLE_PATCH = `diff --git a/src/retry.ts b/src/retry.ts
             @update:model-value="pickLightTheme"
           />
         </SettingsRow>
+
         <SettingsRow v-slot="{ id }" label="Dark theme">
           <USelectMenu
             :id="id"
@@ -142,6 +143,7 @@ const SAMPLE_PATCH = `diff --git a/src/retry.ts b/src/retry.ts
             @update:model-value="pickDarkTheme"
           />
         </SettingsRow>
+
         <SettingsRow
           v-slot="{ id }"
           label="Use the theme’s background"
@@ -164,6 +166,7 @@ const SAMPLE_PATCH = `diff --git a/src/retry.ts b/src/retry.ts
             @update:model-value="setCodeDisplay({ layout: $event })"
           />
         </SettingsRow>
+
         <SettingsRow label="Comments view">
           <SegmentedControl
             :model-value="codeDisplay.comments"
@@ -172,9 +175,11 @@ const SAMPLE_PATCH = `diff --git a/src/retry.ts b/src/retry.ts
             @update:model-value="setCodeDisplay({ comments: $event })"
           />
         </SettingsRow>
+
         <SettingsRow v-slot="{ id }" label="Wrap long lines" description="Otherwise they scroll sideways.">
           <USwitch :id="id" :model-value="codeDisplay.wrap" @update:model-value="setCodeDisplay({ wrap: $event })" />
         </SettingsRow>
+
         <SettingsRow v-slot="{ id }" label="Line numbers">
           <USwitch
             :id="id"
@@ -193,6 +198,7 @@ const SAMPLE_PATCH = `diff --git a/src/retry.ts b/src/retry.ts
             @update:model-value="setCodeDisplay({ markers: $event })"
           />
         </SettingsRow>
+
         <SettingsRow label="Highlight changes within a line">
           <SegmentedControl
             :model-value="codeDisplay.changedWords"
@@ -201,6 +207,7 @@ const SAMPLE_PATCH = `diff --git a/src/retry.ts b/src/retry.ts
             @update:model-value="setCodeDisplay({ changedWords: $event })"
           />
         </SettingsRow>
+
         <SettingsRow v-slot="{ id }" label="Color changed lines">
           <USwitch
             :id="id"
@@ -229,6 +236,7 @@ const SAMPLE_PATCH = `diff --git a/src/retry.ts b/src/retry.ts
             @change="commitFont"
           />
         </SettingsRow>
+
         <SettingsRow
           v-slot="{ id }"
           label="Ligatures"
@@ -236,6 +244,7 @@ const SAMPLE_PATCH = `diff --git a/src/retry.ts b/src/retry.ts
         >
           <USwitch :id="id" :model-value="ligatures" @update:model-value="setLigatures" />
         </SettingsRow>
+
         <SettingsRow v-slot="{ id }" stacked>
           <UCollapsible :ui="{ content: 'space-y-2 pt-2' }">
             <UButton
@@ -281,6 +290,7 @@ const SAMPLE_PATCH = `diff --git a/src/retry.ts b/src/retry.ts
             @update:model-value="pickEditor"
           />
         </SettingsRow>
+
         <SettingsRow v-if="editor.kind === 'custom'" v-slot="{ id }" label="Command" stacked>
           <UTextarea
             :id="id"
@@ -307,6 +317,7 @@ const SAMPLE_PATCH = `diff --git a/src/retry.ts b/src/retry.ts
             </template>
           </dl>
         </SettingsRow>
+
         <SettingsRow
           v-if="sampleCheckout"
           label="Try it"

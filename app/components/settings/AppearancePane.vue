@@ -115,6 +115,7 @@ const preview = computed(() => {
     <SettingsRow v-slot="{ id }" label="UI zoom" description="The whole window.">
       <SettingsSizeInput :id="id" :model-value="uiZoom" :range="UI_ZOOM" unit="%" @update:model-value="setUiZoom" />
     </SettingsRow>
+
     <SettingsRow
       v-slot="{ id }"
       label="Thread text size"
@@ -128,6 +129,7 @@ const preview = computed(() => {
         @update:model-value="setContentTextSize"
       />
     </SettingsRow>
+
     <SettingsRow
       v-slot="{ id }"
       label="Image max width"
@@ -166,6 +168,7 @@ const preview = computed(() => {
         </template>
       </SettingsPictureChoice>
     </SettingsRow>
+
     <SettingsRow v-slot="{ id }" label="PR title format" stacked>
       <div class="flex gap-2">
         <UInput

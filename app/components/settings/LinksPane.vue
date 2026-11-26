@@ -29,6 +29,9 @@ const groups = computed(() => {
 
 const linksLabel = (count: number) => (count === 1 ? '1 link' : `${count} links`)
 
+const detailOf = (rule: ListedRule) =>
+  `@${rule.author} · ${rule.builtIn ? 'every linked issue' : linksLabel(rule.links.length)}`
+
 function edit(rule: LinkRule) {
   linkRuleEdit.value = { draft: draftFromRule(rule), ruleId: rule.id }
 }
@@ -43,9 +46,7 @@ async function remove(id: string) {
     <div v-for="rule in group.rules" :key="rule.id" class="flex items-center gap-2 px-3 py-1.5 text-sm">
       <span class="min-w-0 flex-1 truncate">
         <span class="font-medium text-highlighted">{{ rule.label }}</span>
-        <span class="text-muted">
-          · @{{ rule.author }} · {{ rule.builtIn ? 'every linked issue' : linksLabel(rule.links.length) }}</span
-        >
+        <span class="text-muted"> · {{ detailOf(rule) }}</span>
       </span>
       <span v-if="rule.builtIn" class="text-xs text-dimmed">Built in</span>
       <template v-else>
@@ -66,6 +67,7 @@ async function remove(id: string) {
       </template>
     </div>
   </SettingsSection>
+
   <p class="text-sm text-muted">
     To add one, open a PR’s main thread, find the bot’s comment with the link, and choose
     <span class="text-highlighted">Add to PR links…</span> from its menu. The rule finds that link on every PR that gets

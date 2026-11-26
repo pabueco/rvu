@@ -211,6 +211,7 @@ defineExpose({ startComment })
     <template v-if="!beside">
       <FilesDiffComment v-for="item in above" :key="item.key" v-bind="bindings(item)" />
     </template>
+
     <CodeDiff
       class="min-w-0 flex-1"
       :label="`Changes in ${file.path}`"
@@ -230,6 +231,7 @@ defineExpose({ startComment })
         </div>
       </template>
     </CodeDiff>
+
     <template v-if="beside">
       <div class="flex shrink-0 justify-center self-stretch" :style="{ width: `${COMMENT_GAP}px` }">
         <UDashboardResizeHandle

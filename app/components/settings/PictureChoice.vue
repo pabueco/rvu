@@ -18,7 +18,8 @@ const COLUMNS = { 2: 'grid-cols-2', 3: 'grid-cols-3' }
 
 /** The radio group's slot hands back its own item type, so the original item is looked up again. */
 function itemOf(radioItem: RadioGroupItem): I {
-  const item = props.items.find(i => i.value === (radioItem as { value?: unknown }).value)
+  const value = typeof radioItem === 'object' && radioItem !== null ? radioItem.value : undefined
+  const item = props.items.find(i => i.value === value)
   if (!item) throw new Error('The radio group rendered an item that is not in the items')
   return item
 }
