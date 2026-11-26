@@ -114,46 +114,57 @@ async function loadViewer(store: SqliteStore, host: GitHubAdapter): Promise<View
   return cached
 }
 
-async function start() {
-  if (started) return
+/** What the workspace can't open without. */
+async function load() {
+  await migrate(tauriDb)
+  const store = new SqliteStore(tauriDb)
+  const host = new GitHubAdapter(tauriTransport)
+  const me = await loadViewer(store, host)
+  viewer.value = me
+
+  const engine = new SyncEngine({
+    host,
+    store,
+    viewer: me,
+    onChange: publish,
+    onProgress: ({ repo, pending }) => {
+      stateOf(repo).pending = pending
+    },
+  })
+  setServices({ host, store, engine })
+
+  local.value = await store.loadLocalState()
+  await loadPreferences()
+
+  await store.pruneClosed(new Date(Date.now() - CLOSED_RETENTION_MS).toISOString())
+  publish(await engine.load())
+  repos.value = await store.listRepos()
+  await restoreLastView()
+}
+
+/**
+ * Opens the workspace, then starts the other features. Only failing to open can be tried
+ * again. A feature that fails to start leaves the rest running, and its error is returned.
+ */
+async function start(): Promise<unknown[]> {
+  if (started) return []
   started = true
   phase.value = 'loading'
   try {
-    await migrate(tauriDb)
-    const store = new SqliteStore(tauriDb)
-    const host = new GitHubAdapter(tauriTransport)
-    const me = await loadViewer(store, host)
-    viewer.value = me
-
-    const engine = new SyncEngine({
-      host,
-      store,
-      viewer: me,
-      onChange: publish,
-      onProgress: ({ repo, pending }) => {
-        stateOf(repo).pending = pending
-      },
-    })
-    setServices({ host, store, engine })
-
-    local.value = await store.loadLocalState()
-    await loadPreferences()
-
-    await store.pruneClosed(new Date(Date.now() - CLOSED_RETENTION_MS).toISOString())
-    publish(await engine.load())
-    repos.value = await store.listRepos()
-    await restoreLastView()
-    phase.value = 'ready'
-
-    window.addEventListener('focus', () => onFocusChange(true))
-    window.addEventListener('blur', () => onFocusChange(false))
-    await runReadyCallbacks()
-    for (const repo of repos.value) void syncRepo(repo)
+    await load()
   } catch (e) {
     started = false
     failure.value = errorText(e)
     phase.value = e instanceof HostError && e.kind === 'auth' ? 'auth_failed' : 'failed'
+    return []
   }
+  phase.value = 'ready'
+
+  window.addEventListener('focus', () => onFocusChange(true))
+  window.addEventListener('blur', () => onFocusChange(false))
+  const failures = await runReadyCallbacks()
+  for (const repo of repos.value) void syncRepo(repo)
+  return failures
 }
 
 export function useWorkspace() {

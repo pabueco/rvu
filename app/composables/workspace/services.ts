@@ -23,8 +23,20 @@ export function whenReady(callback: () => void | Promise<void>) {
   else readyCallbacks.push(callback)
 }
 
-/** One at a time, in the order they were asked for. Later ones run at once. */
-export async function runReadyCallbacks() {
-  for (const callback of readyCallbacks) await callback()
+/**
+ * One at a time, in the order they were asked for. Later ones run at once. A failing one
+ * doesn't stop the rest, and its error is returned for the app to report.
+ */
+export async function runReadyCallbacks(): Promise<unknown[]> {
+  const failures: unknown[] = []
+  // Taken off as they run, so running again never repeats one.
+  for (let callback = readyCallbacks.shift(); callback; callback = readyCallbacks.shift()) {
+    try {
+      await callback()
+    } catch (e) {
+      failures.push(e)
+    }
+  }
   ready = true
+  return failures
 }

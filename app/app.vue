@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { HotkeysProvider } from '@tanstack/vue-hotkeys'
+import { errorText } from '~/errorText'
 import { ghStatus, insideMenuBarPanel, insideTauri, openExternal, type GhStatus } from '~/platform/tauri'
 
 const { phase, failure, start } = useWorkspace()
@@ -28,6 +29,8 @@ if (!isPanel) {
 // setup and error screens.
 if (!isPanel && insideTauri()) useUpdates()
 
+const toast = useToast()
+
 const status = ref<GhStatus | null>(null)
 const checking = ref(false)
 const error = ref<string | null>(null)
@@ -39,11 +42,19 @@ async function check() {
   error.value = null
   try {
     status.value = await ghStatus()
-    if (ready.value) await start()
+    if (ready.value) reportStartFailures(await start())
   } catch (e) {
     error.value = String(e)
   } finally {
     checking.value = false
+  }
+}
+
+// The app stays open without the feature, so it says what didn't start.
+function reportStartFailures(failures: unknown[]) {
+  for (const cause of failures) {
+    console.error('A feature failed to start', cause)
+    toast.add({ title: 'Part of the app couldn’t start', description: errorText(cause), color: 'error' })
   }
 }
 

@@ -417,7 +417,9 @@ async function startApp() {
   ;(await import('~/composables/usePrFiles')).usePrFiles()
   ;(await import('~/composables/useStacks')).useStacks()
   ;(await import('~/composables/usePrSelection')).usePrSelection()
-  await workspace.start()
+  for (const error of await workspace.start()) {
+    useToast().add({ title: 'Part of the app couldn’t start', description: errorText(error), color: 'error' })
+  }
   return { workspace, preferences, drafts, stackNames, actionRuns }
 }
 
