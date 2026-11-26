@@ -1,5 +1,5 @@
 import { bulkReviewRequests, bulkStateChanges, keysBetween, type BulkPrState } from '@core/domain/bulkEdit'
-import type { PullRequest } from '@core/domain/types'
+import { keysByRepo, type PullRequest } from '@core/domain/types'
 import { plural } from '@core/domain/words'
 import { errorText } from '~/errorText'
 import { useStacks } from './useStacks'
@@ -75,10 +75,12 @@ async function run<T extends { pr: PullRequest }>(
       }
     }
 
-    const byRepo = new Map<string, string[]>()
-    for (const { pr } of plans) byRepo.set(pr.repo, [...(byRepo.get(pr.repo) ?? []), pr.key])
     const { engine } = services()
-    await Promise.all([...byRepo].map(([repo, keys]) => engine.refreshMany(repo, keys).catch(() => null)))
+    await Promise.all(
+      [...keysByRepo(plans.map(plan => plan.pr))].map(([repo, keys]) =>
+        engine.refreshMany(repo, keys).catch(() => null),
+      ),
+    )
   } finally {
     busy.value = false
   }

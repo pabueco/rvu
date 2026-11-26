@@ -1,4 +1,4 @@
-import type { PullRequest } from '@core/domain/types'
+import { keysByRepo, type PullRequest } from '@core/domain/types'
 import { AskOnce } from '@core/sync/askOnce'
 import { stepItem } from '@core/views/navigation'
 import { branchesToLookUp, worktreeGroups, type WorktreeRow } from '@core/views/worktrees'
@@ -58,12 +58,10 @@ async function lookUpUnknown() {
     if (branches.length) void lookUpRepo(repo, branches)
   }
 
-  const stale = new Map<string, string[]>()
-  for (const { pr, cached } of rows.value) {
-    if (!pr || !cached || pr.status !== 'closed' || pr.closedAt || rechecks.has(pr.key)) continue
-    stale.set(pr.repo, [...(stale.get(pr.repo) ?? []), pr.key])
-  }
-  for (const [repo, prKeys] of stale) void recheckRepo(repo, prKeys)
+  const stale = rows.value.flatMap(({ pr, cached }) =>
+    pr && cached && pr.status === 'closed' && !pr.closedAt && !rechecks.has(pr.key) ? [pr] : [],
+  )
+  for (const [repo, prKeys] of keysByRepo(stale)) void recheckRepo(repo, prKeys)
 
   // Asks a watch run started count too, so a refresh ends only once what it shows is in.
   await Promise.all([lookUps.settled(), rechecks.settled()])

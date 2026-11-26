@@ -1,4 +1,5 @@
 import { isYourMove, type Turn } from '@core/domain/stackTurn'
+import { keysByRepo } from '@core/domain/types'
 import { collapseKeys } from '@core/views/collapseKeys'
 import { nextMatching, stepItem } from '@core/views/navigation'
 import { filterOverview, groupByTurn, overviewRows, type OverviewItem, type OverviewRow } from '@core/views/overview'
@@ -131,9 +132,7 @@ function init() {
     watch(
       () => visiblePrs.value.map(keyOf).join(','),
       () => {
-        const byRepo = new Map<string, string[]>()
-        for (const { pr } of visiblePrs.value) byRepo.set(pr.repo, [...(byRepo.get(pr.repo) ?? []), pr.key])
-        for (const [repo, keys] of byRepo) void loadPrs(repo, keys)
+        for (const [repo, keys] of keysByRepo(visiblePrs.value.map(row => row.pr))) void loadPrs(repo, keys)
       },
       { immediate: true },
     )
