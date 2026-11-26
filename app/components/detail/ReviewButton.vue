@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import type { PendingReviewComment } from '@core/domain/types'
 import { plural } from '@core/domain/words'
+import { pendingCommentItems } from '~/pendingComments'
 
 const commands = usePrCommands()
 
@@ -13,8 +13,6 @@ const tooltip = computed(() => {
     ? 'Your review was requested. Write it in the main thread.'
     : 'Write a review in the main thread'
 })
-
-const fileLabel = (c: PendingReviewComment) => `${c.path.split('/').pop()}${c.line ? `:${c.line}` : ''}`
 
 /**
  * A dialog has to wait for the menu to close. It holds on to focus until then,
@@ -32,12 +30,7 @@ function onMenuClosed(focus: Event) {
 const menu = computed(() => [
   [
     { type: 'label' as const, label: 'Pending in your review' },
-    ...comments.value.map(comment => ({
-      label: fileLabel(comment),
-      description: comment.body.trim().split('\n')[0],
-      icon: 'i-lucide-message-square',
-      onSelect: () => void commands.openPendingComment(comment),
-    })),
+    ...pendingCommentItems(comments.value, comment => void commands.openPendingComment(comment)),
   ],
   [
     {
