@@ -32,10 +32,9 @@ import {
   inboxView,
   needsYouByPr,
   needsYouSinceByPr,
-  prView,
   runView,
-  type ViewDefinition,
   type ViewGroup,
+  viewOf,
   waitingView,
 } from '@core/views/threadViews'
 import { stackNamesEnabled } from '../useLlm'
@@ -138,17 +137,7 @@ export const overviewItems = computed(
     ),
 )
 
-const currentView = computed<ViewDefinition | null>(() => {
-  const current = selection.value
-  if (current.kind === 'pr') {
-    const pr = snapshots.value.get(current.prKey)?.pr
-    return pr ? prView(pr.key, `#${pr.number} ${pr.title}`) : null
-  }
-  if (isPage(current)) return null
-  if (current.id === 'inbox') return inboxView
-  if (current.id === 'waiting') return waitingView
-  return null
-})
+const currentView = computed(() => viewOf(selection.value, prKey => snapshots.value.get(prKey)?.pr))
 
 /**
  * A PR's role, worked out when asked for. Most PRs are never in these lists, and working

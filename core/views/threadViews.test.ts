@@ -9,7 +9,16 @@ import {
 } from '../domain/threadView'
 import type { ConvEvent, PullRequest, PullSnapshot, ThreadRecord, Viewer } from '../domain/types'
 import { buildSidebarRepo } from './sidebar'
-import { inboxView, isLongWaiting, needsYouByPr, needsYouSinceByPr, prView, runView, waitingView } from './threadViews'
+import {
+  inboxView,
+  isLongWaiting,
+  needsYouByPr,
+  needsYouSinceByPr,
+  prView,
+  runView,
+  viewOf,
+  waitingView,
+} from './threadViews'
 
 const viewer: Viewer = { login: 'me', teams: [] }
 
@@ -606,5 +615,35 @@ describe('isLongWaiting', () => {
 
   it('is not late before that', () => {
     expect(isLongWaiting(waitingSince('2026-11-23T12:00:01Z'), now)).toBe(false)
+  })
+})
+
+describe('viewOf', () => {
+  const prs = new Map([['o/r#7', pr(7, { title: 'Fix it' })]])
+  const prOf = (key: string) => prs.get(key)
+
+  it('lists the inbox and waiting folders by their views', () => {
+    expect(viewOf({ kind: 'folder', id: 'inbox' }, prOf)).toBe(inboxView)
+    expect(viewOf({ kind: 'folder', id: 'waiting' }, prOf)).toBe(waitingView)
+  })
+
+  it('has no thread view for the other folders', () => {
+    expect(viewOf({ kind: 'folder', id: 'drafts' }, prOf)).toBeNull()
+    expect(viewOf({ kind: 'folder', id: 'actions' }, prOf)).toBeNull()
+  })
+
+  it('lists a PR by its own view, titled with its number', () => {
+    const view = viewOf({ kind: 'pr', prKey: 'o/r#7' }, prOf)
+    expect(view?.id).toBe('pr:o/r#7')
+    expect(view?.title).toBe('#7 Fix it')
+  })
+
+  it('has none for a PR that is gone', () => {
+    expect(viewOf({ kind: 'pr', prKey: 'o/r#8' }, prOf)).toBeNull()
+  })
+
+  it('has none for a page', () => {
+    expect(viewOf({ kind: 'overview' }, prOf)).toBeNull()
+    expect(viewOf({ kind: 'worktrees' }, prOf)).toBeNull()
   })
 })
