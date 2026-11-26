@@ -1,15 +1,12 @@
 <script setup lang="ts">
 import { validateAction, type Action, type ActionMode } from '@core/actions/action'
-import { PR_VARIABLES } from '@core/actions/env'
-import { newestOpenPr } from '@core/domain/prStatus'
-import type { PullRequest } from '@core/domain/types'
 import { ACTION_MODES } from '~/actionModes'
 import { errorText } from '~/errorText'
 
 // Makes or changes an action. Saving writes the list at once, like the PR links do.
 const { actionEdit } = useAppDialogs()
 const { actions, setActions } = useActionRuns()
-const { repos, currentPr, snapshots } = useWorkspace()
+const { repos } = useWorkspace()
 const toast = useToast()
 
 const name = ref('')
@@ -45,14 +42,6 @@ const modeItems = (['background', 'interactive'] as const).map(value => ({
 
 /** Repos that are gone stay listed while the action still names them, so saving doesn't drop them unseen. */
 const repoItems = computed(() => [...new Set([...repos.value, ...scope.value])].sort())
-
-/** The open PR, or the newest one, so the values are real ones. */
-const samplePr = computed<PullRequest | null>(() => currentPr.value ?? newestOpenPr(snapshots.value.values()))
-
-const variablesIntro = computed(() => {
-  const shownFor = samplePr.value ? `, shown for #${samplePr.value.number}` : ''
-  return `Set on every run${shownFor}. Click one to add it.`
-})
 
 /** Puts the variable at the cursor, quoted, so a value with spaces stays one word. */
 function insertVariable(variable: string) {
@@ -110,34 +99,7 @@ async function save() {
 
         <UFormField label="Command">
           <template #hint>
-            <UPopover :content="{ align: 'end' }">
-              <UButton icon="i-lucide-info" size="xs" variant="ghost" color="neutral" label="Variables" />
-              <template #content>
-                <div class="w-[30rem] max-w-[90vw] p-2 space-y-1">
-                  <p class="px-1 text-xs text-muted">
-                    {{ variablesIntro }}
-                  </p>
-                  <button
-                    v-for="variable in PR_VARIABLES"
-                    :key="variable.name"
-                    type="button"
-                    class="w-full grid grid-cols-[auto_1fr] gap-x-3 rounded px-1 py-1 text-left text-xs hover:bg-elevated"
-                    @click="insertVariable(variable.name)"
-                  >
-                    <span class="font-mono text-highlighted">${{ variable.name }}</span>
-                    <span
-                      class="min-w-0 truncate text-right text-muted"
-                      :title="samplePr ? variable.value(samplePr) : undefined"
-                    >
-                      {{ variable.description }}
-                      <template v-if="samplePr">
-                        · <span class="font-mono text-dimmed">{{ variable.value(samplePr) }}</span>
-                      </template>
-                    </span>
-                  </button>
-                </div>
-              </template>
-            </UPopover>
+            <ActionsVariablesPopover @insert="insertVariable" />
           </template>
           <UTextarea
             ref="commandInput"
