@@ -4,9 +4,8 @@ import { PR_STATE_LABELS, prState } from '@core/domain/prStatus'
 import { PR_STATE_BADGES } from '~/badges'
 import { shortcutKeys, type ShortcutId } from '~/shortcuts'
 
-const { currentPr, currentStack, selection, snapshots, titleParser, prTab, threads } = useWorkspace()
+const { currentPr, selection, snapshots, titleParser } = useWorkspace()
 const commands = usePrCommands()
-const files = usePrFiles()
 
 const now = useNow(60_000)
 
@@ -35,52 +34,7 @@ const menuItem = (shortcut: ShortcutId, label: string, icon: string, onSelect: (
   onSelect: () => void onSelect(),
 })
 
-const branchMenu = computed(() => [
-  [
-    menuItem('copyBranch', 'Copy branch name', 'i-lucide-git-branch', commands.copyBranch),
-    menuItem('copyCheckout', 'Copy checkout command', 'i-lucide-terminal', commands.copyCheckout),
-  ],
-])
-
 const inFolder = computed(() => selection.value.kind === 'folder')
-
-const tabs = computed(() => {
-  const pr = currentPr.value
-  const { seen, total } = files.progress.value
-  const changedFiles = pr?.stats?.changedFiles
-  // Until the files are in, how many were seen isn't known, but the total already is.
-  const filesCount = total ? `${seen}/${total}` : changedFiles ? `?/${changedFiles}` : undefined
-  const threadCount = threads.value.filter(view => view.pr.key === pr?.key && view.thread.kind !== 'description').length
-  return [
-    {
-      value: 'conversation',
-      label: 'Conversation',
-      shortcut: 'goConversation' as const,
-      count: threadCount,
-    },
-    {
-      value: 'files',
-      label: 'Files',
-      shortcut: 'goFiles' as const,
-      count: filesCount,
-    },
-    // Only a PR in a stack has one.
-    ...(currentStack.value
-      ? [
-          {
-            value: 'stack',
-            label: 'Stack',
-            shortcut: 'goStack' as const,
-            count: currentStack.value.members.length,
-          },
-        ]
-      : []),
-  ]
-})
-
-function showTab(value: string | number) {
-  if (value === 'conversation' || value === 'files' || value === 'stack') prTab.value = value
-}
 
 const actionsMenu = computed(() => {
   const onGraphite = commands.provider.value === 'graphite'
@@ -211,69 +165,11 @@ const actionsMenu = computed(() => {
 
       <USeparator orientation="vertical" decorative class="mx-1.5 h-3.5 shrink-0" />
 
-      <!-- The head branch is the one people copy, so the base gives up its room first. -->
-      <span class="flex min-w-0 flex-1 items-center gap-1 font-mono text-muted">
-        <UDropdownMenu :items="branchMenu" :content="{ align: 'start' }" :ui="{ content: 'max-w-80' }">
-          <UButton
-            icon="i-lucide-git-branch"
-            trailing-icon="i-lucide-chevron-down"
-            size="sm"
-            variant="ghost"
-            color="neutral"
-            :label="currentPr.headRef"
-            :title="currentPr.headRef"
-            class="-ms-1.5 min-w-0 font-mono font-normal text-toned"
-            :ui="{ label: 'truncate', trailingIcon: 'text-dimmed' }"
-          />
-          <template #content-top>
-            <p class="px-2.5 py-2 border-b border-default font-mono text-xs text-muted break-words select-text">
-              {{ currentPr.headRef }}
-            </p>
-          </template>
-          <template #item-trailing="{ item: entry }">
-            <ShortcutKeys v-if="entry.shortcut" :keys="shortcutKeys(entry.shortcut)" class="ms-4" />
-          </template>
-        </UDropdownMenu>
-        <UIcon name="i-lucide-arrow-right" class="size-3 shrink-0 text-dimmed" aria-label="into" />
-        <!-- Keeps four characters, all of `main`, so a short base leaves no gap before what follows. -->
-        <span class="min-w-[4ch] shrink-[100] truncate select-text" :title="currentPr.baseRef">{{
-          currentPr.baseRef
-        }}</span>
-        <!-- Right after the base, which gives up its room first, so where it's checked out stays in sight. -->
-        <template v-if="commands.worktree.value">
-          <USeparator orientation="vertical" decorative class="mx-1.5 h-3.5 shrink-0" />
-          <DetailWorktreeBadge />
-        </template>
-      </span>
+      <DetailPrBranch :head-ref="currentPr.headRef" :base-ref="currentPr.baseRef" />
     </div>
 
     <!-- Tabs only in PR view: a smart folder lists threads, so it's always the conversation there. -->
-    <!-- On the header's bottom edge, so the selected tab's line sits on its border. -->
-    <UTabs
-      v-if="!inFolder"
-      :model-value="prTab"
-      :items="tabs"
-      :content="false"
-      variant="link"
-      color="neutral"
-      class="mt-5 -ms-2"
-      :ui="{
-        root: 'items-start',
-        list: 'w-auto border-b-0 p-0',
-        trigger: 'px-2 pt-1 pb-2',
-      }"
-      aria-label="What to show of the PR"
-      @update:model-value="showTab"
-    >
-      <template #default="{ item }">
-        <AppTooltip :shortcut="item.shortcut">
-          <span>{{ item.label }}</span>
-        </AppTooltip>
-      </template>
-      <template #trailing="{ item }">
-        <span v-if="item.count" class="font-normal text-dimmed font-mono">{{ item.count }}</span>
-      </template>
-    </UTabs>
+    <DetailPrTabs v-if="!inFolder" />
   </header>
 </template>
 
