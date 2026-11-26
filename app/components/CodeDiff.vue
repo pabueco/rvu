@@ -61,7 +61,7 @@ const colorMode = useColorMode()
 const toast = useToast()
 
 const host = ref<HTMLElement | null>(null)
-const width = ref(0)
+const width = useElementWidth(host)
 const diffStyle = computed(() => diffStyleFor(codeDisplay.value.layout, width.value))
 
 /** Pierre asks for this only for a change or a rename, which have both versions. It only logs a failure, so the viewer is told here. */
@@ -188,15 +188,9 @@ function clearTintOnPlus(event: PointerEvent) {
   if (onPlus) instance?.setSelectedLines(null)
 }
 
-const resized = new ResizeObserver(([entry]) => {
-  if (entry) width.value = entry.contentRect.width
-})
-
 onMounted(() => {
-  width.value = host.value!.clientWidth
   instance = new FileDiff(options.value)
   render()
-  resized.observe(host.value!)
 })
 
 watch(options, next => {
@@ -218,7 +212,6 @@ watch(lineAnnotations, next => {
 })
 
 onBeforeUnmount(() => {
-  resized.disconnect()
   instance?.cleanUp()
   instance = null
 })

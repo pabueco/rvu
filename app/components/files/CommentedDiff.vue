@@ -51,18 +51,7 @@ function itemsAt(key: string): CommentItem[] {
 }
 
 const container = ref<HTMLElement | null>(null)
-const width = ref(0)
-const resized = new ResizeObserver(([entry]) => {
-  if (entry) width.value = entry.contentRect.width
-})
-// Read at once, so a diff doesn't first draw inline and then move its comments aside.
-watch(container, (element, previous) => {
-  if (previous) resized.unobserve(previous)
-  if (!element) return
-  width.value = element.clientWidth
-  resized.observe(element)
-})
-onBeforeUnmount(() => resized.disconnect())
+const width = useElementWidth(container)
 
 /** Dragged like the reply pane, and never so wide that the layout would flip under the cursor. */
 const {

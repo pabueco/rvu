@@ -58,17 +58,7 @@ function chooseMode(next: 'write' | 'split') {
 const SIDE_BY_SIDE_MIN_WIDTH = 480
 
 const root = ref<HTMLElement | null>(null)
-const width = ref(0)
-const rootSize = new ResizeObserver(([entry]) => {
-  if (entry) width.value = entry.contentRect.width
-})
-watch(root, (element, previous) => {
-  if (previous) rootSize.unobserve(previous)
-  if (!element) return
-  width.value = element.clientWidth
-  rootSize.observe(element)
-})
-onUnmounted(() => rootSize.disconnect())
+const width = useElementWidth(root)
 
 const sideBySide = computed(() => mode.value === 'split' && width.value >= SIDE_BY_SIDE_MIN_WIDTH)
 /** Stacked under the text, the preview takes the text's height, as it does on its own. */
