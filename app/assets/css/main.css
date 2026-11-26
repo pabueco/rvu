@@ -112,11 +112,14 @@ body,
 
 /* Says which message a thread opened at, in the colors of the selected card. */
 /*
- * A thread hangs off one line down its avatars, so each message starts at a face and its
- * text sits clearly under it. Folded messages stack tight, events sit on the line.
+ * A thread hangs off one line down its avatars, with its pushes on the line between the
+ * messages. An open message gets room on both sides, so it reads as one block, and the
+ * lines that aren't messages sit closer together.
  */
 .thread-timeline {
   position: relative;
+  /* What a message sits on. A card overrides it, and the description's fade reads it. */
+  --message-bg: var(--ui-bg);
 }
 .thread-timeline::before {
   content: '';
@@ -127,13 +130,32 @@ body,
   background-color: var(--ui-border-accented);
 }
 .thread-timeline > * + * {
-  margin-top: 1rem;
+  margin-top: 1.25rem;
 }
-.thread-timeline > [data-event],
-.thread-timeline > [data-event] + * {
+.thread-timeline > :is([data-event], [data-collapsed]) + :is([data-event], [data-collapsed]) {
   margin-top: 0.75rem;
 }
 .thread-timeline > [data-collapsed] + [data-collapsed] {
+  margin-top: 6px;
+}
+/* Closer than GitHub's 16px, so the space inside a comment is clearly less than between comments. */
+.thread-timeline.thread-markdown .markdown-body > :is(p, blockquote, ul, ol, dl, table, pre, details),
+.thread-timeline.thread-markdown .markdown-body > .code-block > pre {
+  margin-bottom: 8px;
+}
+.thread-timeline.thread-markdown .markdown-body li + li {
+  margin-top: 2px;
+}
+.thread-timeline.thread-markdown .markdown-body :is(h1, h2, h3, h4, h5, h6) {
+  margin-top: 12px;
+  margin-bottom: 4px;
+}
+
+/* A thread's messages without the line: a diff comment shows no pushes or other events between them. */
+.message-list > * + * {
+  margin-top: 1rem;
+}
+.message-list > [data-collapsed] + [data-collapsed] {
   margin-top: 2px;
 }
 

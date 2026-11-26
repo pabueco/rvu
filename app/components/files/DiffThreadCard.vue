@@ -79,19 +79,16 @@ const menu = computed(() => [
 
     <p v-if="actionError" class="px-3 pt-2 text-sm text-error select-text" role="alert">{{ actionError }}</p>
     <template v-if="thread.view">
-      <!-- The padding sits outside the timeline, whose line is drawn from its own edge. -->
-      <div class="p-3">
-        <div class="thread-timeline thread-markdown">
-          <DetailMessageItem
-            v-for="item in messages"
-            :key="item.key"
-            :data-message-id="item.event.id"
-            :event="item.event"
-            :view="thread.view"
-            :counted="item.counted"
-            :now="now"
-          />
-        </div>
+      <div class="message-list thread-markdown p-3">
+        <DetailMessageItem
+          v-for="item in messages"
+          :key="item.key"
+          :data-message-id="item.event.id"
+          :event="item.event"
+          :view="thread.view"
+          :counted="item.counted"
+          :now="now"
+        />
       </div>
       <DetailReplyBox :view="thread.view" in-diff />
     </template>
