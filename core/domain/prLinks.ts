@@ -27,6 +27,13 @@ export function prWebUrl(pr: Pick<PullRequest, 'repo' | 'number' | 'url'>, provi
   return provider === 'graphite' ? graphitePrUrl(pr) : pr.url
 }
 
+/** A file in the PR's diff on GitHub, which anchors it by its path's SHA-256. */
+export async function githubFileUrl(prUrl: string, path: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(path))
+  const hex = [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('')
+  return `${prUrl}/files#diff-${hex}`
+}
+
 /** Graphite's links spell the title out, keeping parentheses and turning the rest into dashes. */
 const graphiteSlug = (title: string) => title.replace(/[^\w()-]+/g, '-').replace(/^-+|-+$/g, '')
 

@@ -2,7 +2,7 @@ import { usePreferences } from './usePreferences'
 import { reviewerChanges } from '@core/domain/bulkEdit'
 import { lineSpan, pathWithLines } from '@core/domain/codeLocation'
 import { firstChangedLine } from '@core/domain/prFiles'
-import { checkoutCommand, prWebUrl, type Provider } from '@core/domain/prLinks'
+import { checkoutCommand, githubFileUrl, prWebUrl, type Provider } from '@core/domain/prLinks'
 import { prStateChanges, type ChangeablePrState } from '@core/domain/prStatus'
 import { openReviewRequests } from '@core/domain/reviewers'
 import { isAuthor, isDirectlyRequested } from '@core/domain/roles'
@@ -108,14 +108,10 @@ export function usePrCommands() {
     else toast.add({ title: 'This PR isn’t checked out on this machine.' })
   }
 
-  /** GitHub anchors a file in a PR's diff by its path's SHA-256. */
   async function openFileOnGitHub() {
     const pr = currentPr.value
     const path = usePrFiles().selectedFile.value?.path
-    if (!pr || !path) return
-    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(path))
-    const hex = [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('')
-    open(`${pr.url}/files#diff-${hex}`)
+    if (pr && path) open(await githubFileUrl(pr.url, path))
   }
 
   /**
