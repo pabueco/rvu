@@ -49,8 +49,8 @@ whenReady(() => {
   void refreshAll()
   watch(useWorkspace().checkouts, () => void refreshAll())
   // Commits and checkouts made in a terminal show up when the viewer comes back.
-  window.addEventListener('focus', () => {
-    if (Date.now() - focusRefreshedAt < REFOCUS_AFTER_MS) return
+  watch(useWindowFocus(), focused => {
+    if (!focused || Date.now() - focusRefreshedAt < REFOCUS_AFTER_MS) return
     focusRefreshedAt = Date.now()
     void refreshAll()
   })

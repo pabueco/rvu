@@ -44,7 +44,7 @@ const starting = shallowRef(new Set<string>())
 const cancelling = shallowRef(new Set<string>())
 /** A new object each time, so asking twice for the same run still counts. */
 const focusRequest = shallowRef<{ runId: string } | null>(null)
-const windowFocused = ref(true)
+const windowFocused = useWindowFocus()
 
 function apply(changed: ActionRun[]) {
   const byId = new Map(runs.value.map(run => [run.id, run]))
@@ -177,13 +177,6 @@ async function load() {
   await runsPrune(runs.value.map(run => run.id))
 
   watchSelection()
-  windowFocused.value = document.hasFocus()
-  window.addEventListener('focus', () => {
-    windowFocused.value = true
-  })
-  window.addEventListener('blur', () => {
-    windowFocused.value = false
-  })
 }
 
 function watchSelection() {

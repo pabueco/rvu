@@ -618,7 +618,9 @@ function init() {
       { immediate: true },
     )
     // Commits made in a terminal or an editor show up when the viewer comes back.
-    window.addEventListener('focus', reload)
+    watch(useWindowFocus(), focused => {
+      if (focused) reload()
+    })
     // A state change clears what was chosen before it, or going back would bring the old choice back.
     watch(allDiffThreads, threads => {
       foldChoices.value = withoutStaleChoices(foldChoices.value, threads)
