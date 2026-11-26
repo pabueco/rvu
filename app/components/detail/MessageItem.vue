@@ -175,7 +175,7 @@ async function startEdit() {
       <DetailMessageAvatar :actor="event.actor" size="small" class="justify-self-center" />
       <span class="flex min-w-0 items-center gap-1.5 pe-1.5 text-sm whitespace-nowrap">
         <span class="font-medium text-toned">{{ author }}</span>
-        <span v-if="isBot" class="rounded bg-elevated px-1 text-xs text-muted">bot</span>
+        <InlineTag v-if="isBot" class="text-muted">bot</InlineTag>
         <ReviewBadge v-if="event.reviewState" :state="event.reviewState" />
         <span class="min-w-0 flex-1 truncate text-muted">{{ preview }}</span>
         <time :datetime="event.at" :title="absolute" class="text-xs text-muted">{{ shortAgo(event.at, now) }}</time>
@@ -189,7 +189,7 @@ async function startEdit() {
         <header class="flex h-6 items-center gap-1.5 text-sm whitespace-nowrap mb-4">
           <DetailMessageAvatar v-if="card" :actor="event.actor" size="card" />
           <span class="min-w-0 truncate font-semibold text-highlighted select-text">{{ author }}</span>
-          <span v-if="isBot" class="shrink-0 rounded bg-elevated px-1 text-xs text-muted">bot</span>
+          <InlineTag v-if="isBot" class="shrink-0 text-muted">bot</InlineTag>
           <span
             v-if="linkGroup"
             class="flex min-w-0 items-center gap-1 text-muted"

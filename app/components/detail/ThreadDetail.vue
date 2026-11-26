@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { buildThreadTimeline, inlineCommentsLabel, pushLabel } from '@core/domain/threadTimeline'
+import { buildThreadTimeline, inlineCommentsLabel, pushLabel, type TimelineItem } from '@core/domain/threadTimeline'
 import { shortAgo } from '@core/domain/preview'
 import { lineSpan } from '@core/domain/codeLocation'
 import { canReplyIn } from '@core/domain/types'
@@ -10,8 +10,10 @@ const commands = usePrCommands()
 
 const PANE_PADDING = 16
 
+const isDescription = computed(() => selectedThread.value?.thread.kind === 'description')
+
 // The description can't be answered or marked done, so it has no reply box at all.
-const hasReplyBox = computed(() => selectedThread.value?.thread.kind !== 'description')
+const hasReplyBox = computed(() => !isDescription.value)
 
 // With nothing to write, there'd be only a few buttons next to the thread.
 const replyOnSide = computed(
@@ -42,7 +44,7 @@ const snapshot = computed(() =>
 const timeline = computed(() => {
   const view = selectedThread.value
   if (!view || !snapshot.value) return []
-  if (view.thread.kind === 'description') {
+  if (isDescription.value) {
     const main = snapshot.value.threads.find(t => t.kind === 'main')
     return main
       ? buildThreadTimeline(snapshot.value, main, policy.value).filter(
@@ -58,9 +60,30 @@ const subject = computed(() => {
   const kind = selectedThread.value?.thread.kind
   if (kind === 'main') return 'Main conversation'
   if (kind === 'review_summary') return 'Review'
-  if (kind === 'description') return 'Description'
+  if (isDescription.value) return 'Description'
   return ''
 })
+
+type EventItem = Exclude<TimelineItem, { kind: 'message' }>
+
+function eventActor(item: EventItem) {
+  return item.kind === 'inline' ? (item.actor ?? 'ghost') : item.actor
+}
+
+function eventText(item: EventItem) {
+  return item.kind === 'inline' ? `left ${inlineCommentsLabel(item.count)}` : pushLabel(item)
+}
+
+// A push's time is only an estimate when GitHub gave just the commit's date.
+function eventAgo(item: EventItem) {
+  const approximately = item.kind === 'pushes' && item.approx
+  return `${approximately ? '~' : ''}${shortAgo(item.at, now.value)}`
+}
+
+function eventTitle(item: EventItem) {
+  if (item.kind === 'pushes' && item.approx) return 'Time is the commit date, not when it was pushed'
+  return new Date(item.at).toLocaleString()
+}
 
 const lines = computed(() => lineSpan(selectedThread.value?.thread.lineRange ?? null))
 
@@ -166,9 +189,10 @@ const emptyMessage = computed(() => {
     <template v-else>
       <!-- As the pane narrows, the buttons lose their labels, so the path keeps room. -->
       <div class="@container flex items-center gap-2 px-4 py-1.5 border-b border-default">
-        <AppTooltip v-if="selectedThread.thread.kind !== 'description'" :text="selectedThread.reason">
+        <AppTooltip v-if="!isDescription" :text="selectedThread.reason">
           <StateBadge :state="selectedThread.state" class="shrink-0" />
         </AppTooltip>
+
         <div class="flex-1 min-w-0 flex">
           <CodePath
             v-if="selectedThread.thread.path"
@@ -180,6 +204,7 @@ const emptyMessage = computed(() => {
             {{ subject }}
           </p>
         </div>
+
         <AppTooltip v-if="commands.canOpenInEditor.value" shortcut="openInEditor" text="Open in editor">
           <UButton
             icon="i-lucide-code"
@@ -192,6 +217,7 @@ const emptyMessage = computed(() => {
             @click="commands.openInEditor"
           />
         </AppTooltip>
+
         <AppTooltip shortcut="openThread" :text="`Open this thread on ${commands.hostName.value}`">
           <UButton
             icon="i-lucide-external-link"
@@ -204,6 +230,7 @@ const emptyMessage = computed(() => {
             @click="commands.openThread"
           />
         </AppTooltip>
+
         <UDropdownMenu v-if="selectedThread.thread.path" :items="menu" :content="{ align: 'end' }">
           <AppTooltip text="More">
             <UButton icon="i-lucide-ellipsis" variant="ghost" color="neutral" aria-label="More" class="shrink-0" />
@@ -258,23 +285,14 @@ const emptyMessage = computed(() => {
                     class="size-3.5 self-center"
                   />
                 </span>
-                <span v-if="item.kind === 'inline'" :title="new Date(item.at).toLocaleString()">
-                  <span class="font-medium text-toned">{{ item.actor ?? 'ghost' }}</span>
-                  left {{ inlineCommentsLabel(item.count) }} ·
-                  {{ shortAgo(item.at, now) }}
-                </span>
-                <span
-                  v-else
-                  :title="
-                    item.approx ? 'Time is the commit date, not when it was pushed' : new Date(item.at).toLocaleString()
-                  "
-                >
-                  <span v-if="item.actor" class="font-medium text-toned">{{ item.actor }}</span>
-                  {{ pushLabel(item) }} · {{ item.approx ? '~' : '' }}{{ shortAgo(item.at, now) }}
+                <span :title="eventTitle(item)">
+                  <span v-if="eventActor(item)" class="font-medium text-toned">{{ eventActor(item) }}</span>
+                  {{ eventText(item) }} · {{ eventAgo(item) }}
                 </span>
               </div>
             </template>
           </div>
+
           <p v-else class="text-sm text-muted">
             {{ selectedThread.thread.kind === 'main' ? 'No description or comments yet.' : 'No messages yet.' }}
           </p>

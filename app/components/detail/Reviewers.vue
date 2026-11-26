@@ -37,6 +37,12 @@ const badge = computed(() => {
   return { ...(status.value ? BADGES[status.value] : ONLY_COMMENTS), label: label.value }
 })
 
+// People and bots are listed alike, the bots set apart and faded.
+const sections = computed(() => [
+  { heading: null, rows: list.value.people, class: '' },
+  { heading: 'Bots', rows: list.value.bots, class: 'opacity-70' },
+])
+
 const name = (r: Reviewer) => (r.kind === 'team' ? r.name : `@${r.name}`)
 
 function detail(r: Reviewer) {
@@ -54,26 +60,27 @@ function detail(r: Reviewer) {
       <template #content>
         <div class="w-max min-w-72 max-w-[min(28rem,90vw)] p-1 text-sm">
           <p v-if="!list.people.length" class="px-2 py-1 text-muted">No reviewers yet.</p>
-          <ul v-else>
-            <li v-for="r in list.people" :key="r.name" class="flex items-center gap-1.5 px-2 py-1">
-              <UIcon :name="ROW_ICONS[r.state].name" class="size-4 shrink-0" :class="ROW_ICONS[r.state].class" />
-              <span class="min-w-0 flex-1 truncate select-text" :title="name(r)">{{ name(r) }}</span>
-              <span
-                class="ml-4 shrink-0 text-xs text-muted"
-                :title="r.at ? new Date(r.at).toLocaleString() : undefined"
-                >{{ detail(r) }}</span
+
+          <template v-for="section in sections" :key="section.heading ?? 'people'">
+            <template v-if="section.rows.length">
+              <p
+                v-if="section.heading"
+                class="mt-1 border-t border-default px-2 pt-2 pb-1 text-xs font-medium text-muted"
               >
-            </li>
-          </ul>
-          <template v-if="list.bots.length">
-            <p class="mt-1 border-t border-default px-2 pt-2 pb-1 text-xs font-medium text-muted">Bots</p>
-            <ul class="opacity-70">
-              <li v-for="r in list.bots" :key="r.name" class="flex items-center gap-1.5 px-2 py-1">
-                <UIcon :name="ROW_ICONS[r.state].name" class="size-4 shrink-0" :class="ROW_ICONS[r.state].class" />
-                <span class="min-w-0 flex-1 truncate select-text">@{{ r.name }}</span>
-                <span class="ml-4 shrink-0 text-xs text-muted">{{ detail(r) }}</span>
-              </li>
-            </ul>
+                {{ section.heading }}
+              </p>
+              <ul :class="section.class">
+                <li v-for="r in section.rows" :key="r.name" class="flex items-center gap-1.5 px-2 py-1">
+                  <UIcon :name="ROW_ICONS[r.state].name" class="size-4 shrink-0" :class="ROW_ICONS[r.state].class" />
+                  <span class="min-w-0 flex-1 truncate select-text" :title="name(r)">{{ name(r) }}</span>
+                  <span
+                    class="ml-4 shrink-0 text-xs text-muted"
+                    :title="r.at ? new Date(r.at).toLocaleString() : undefined"
+                    >{{ detail(r) }}</span
+                  >
+                </li>
+              </ul>
+            </template>
           </template>
         </div>
       </template>

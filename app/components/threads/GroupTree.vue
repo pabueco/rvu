@@ -2,7 +2,7 @@
 import { groupCollapseKey, prHasHeader, type GroupNode, type PrGroup } from '@core/views/threadGroups'
 import type { PrGroupHeader } from '@core/views/threadCard'
 
-defineProps<{
+const props = defineProps<{
   nodes: GroupNode<T>[]
   itemKey: (item: T) => string
   /** Asked for rather than looked up, because the menu bar's panel has no workspace to look in. */
@@ -14,6 +14,9 @@ const { isCollapsed, toggle } = useCollapsed()
 
 const collapsed = (node: GroupNode<T>) => isCollapsed(groupCollapseKey(node), false)
 const prsOf = (node: GroupNode<T>): PrGroup<T>[] => (node.kind === 'pr' ? [node] : node.prs)
+
+// Looks each group's header up once, rather than in every place the template shows it.
+const groupsOf = (node: GroupNode<T>) => prsOf(node).map(group => ({ group, header: props.headerOf(group.key) }))
 </script>
 
 <template>
@@ -29,7 +32,7 @@ const prsOf = (node: GroupNode<T>): PrGroup<T>[] => (node.kind === 'pr' ? [node]
         <span class="min-w-0 truncate leading-tight font-medium text-default" :title="node.title">{{
           node.title
         }}</span>
-        <span class="shrink-0 rounded bg-elevated px-1 text-xs text-muted tabular-nums">{{ node.count }}</span>
+        <InlineTag class="shrink-0 text-muted tabular-nums">{{ node.count }}</InlineTag>
         <span class="flex-1" />
       </SidebarCollapseHeader>
 
@@ -38,27 +41,25 @@ const prsOf = (node: GroupNode<T>): PrGroup<T>[] => (node.kind === 'pr' ? [node]
         class="space-y-0.5"
         :class="{ 'ml-[12px] border-l border-default pl-1.5': node.kind === 'stack' }"
       >
-        <div v-for="group in prsOf(node)" :key="group.key" class="space-y-0.5">
+        <div v-for="{ group, header } in groupsOf(node)" :key="group.key" class="space-y-0.5">
           <template v-if="prHasHeader(group)">
             <SidebarCollapseHeader
               :collapsed="collapsed(group)"
               chevron-end
               @toggle="toggle(groupCollapseKey(group), false)"
             >
-              <span class="min-w-0 flex items-baseline gap-1.5" :title="headerOf(group.key)?.fullTitle ?? group.key">
-                <template v-if="headerOf(group.key)">
+              <span class="min-w-0 flex items-baseline gap-1.5" :title="header?.fullTitle ?? group.key">
+                <template v-if="header">
                   <span
                     class="truncate font-medium text-default"
-                    :class="{ 'first-letter:uppercase': headerOf(group.key)!.capitalize }"
-                    >{{ headerOf(group.key)!.title }}</span
+                    :class="{ 'first-letter:uppercase': header.capitalize }"
+                    >{{ header.title }}</span
                   >
-                  <span v-if="headerOf(group.key)!.closed" class="shrink-0 text-sm text-warning">(closed)</span>
+                  <span v-if="header.closed" class="shrink-0 text-sm text-warning">(closed)</span>
                 </template>
                 <span v-else class="truncate font-medium text-default">{{ group.key }}</span>
               </span>
-              <span class="shrink-0 rounded bg-elevated px-1 text-xs text-muted tabular-nums">{{
-                group.items.length
-              }}</span>
+              <InlineTag class="shrink-0 text-muted tabular-nums">{{ group.items.length }}</InlineTag>
               <span class="flex-1" />
             </SidebarCollapseHeader>
 

@@ -42,7 +42,7 @@ const stateLabel = computed(() => (props.draft.status === 'held' ? null : state.
   <div
     ref="root"
     class="rounded-md px-2.5 py-1.5 space-y-1"
-    :class="selected ? 'list-item-selected' : 'hover:bg-elevated'"
+    :class="selected ? 'list-item-selected' : 'hover:bg-elevated/50'"
   >
     <button
       type="button"
@@ -62,9 +62,12 @@ const stateLabel = computed(() => (props.draft.status === 'held' ? null : state.
           <span class="truncate">{{ draft.prKey }}</span>
         </span>
         <span class="mt-1 block truncate pl-5.5 text-sm text-muted">
-          <template v-if="stateLabel"
-            ><span :class="{ 'text-error': draft.status === 'failed' }">{{ stateLabel }}</span> · </template
-          >{{ where }}: <span class="text-dimmed">{{ preview }}</span>
+          <template v-if="stateLabel">
+            <span :class="{ 'text-error': draft.status === 'failed' }">{{ stateLabel }}</span>
+            <span> · </span>
+          </template>
+          <span>{{ where }}: </span>
+          <span class="text-dimmed">{{ preview }}</span>
         </span>
       </template>
 
@@ -72,9 +75,11 @@ const stateLabel = computed(() => (props.draft.status === 'held' ? null : state.
         <span class="flex items-center gap-1.5">
           <UIcon :name="state.icon" class="size-4 shrink-0" :class="state.color" :aria-label="state.label" />
           <span class="truncate font-medium text-default">
-            <template v-if="stateLabel"
-              ><span :class="{ 'text-error': draft.status === 'failed' }">{{ stateLabel }}</span> · </template
-            >{{ where }}
+            <template v-if="stateLabel">
+              <span :class="{ 'text-error': draft.status === 'failed' }">{{ stateLabel }}</span>
+              <span> · </span>
+            </template>
+            <span>{{ where }}</span>
           </span>
         </span>
         <span class="mt-0.5 block truncate pl-5.5 text-sm text-muted">{{ preview }}</span>

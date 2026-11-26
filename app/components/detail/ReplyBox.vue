@@ -303,11 +303,13 @@ watch(quoteRequest, request => {
               </AppTooltip>
             </UDropdownMenu>
           </div>
+
           <template v-if="pendingComments.length">
             <span class="text-dimmed" aria-hidden="true">·</span>
             <DetailPendingComments :comments="pendingComments" />
           </template>
         </template>
+
         <template v-if="inDiff" #actions>
           <DetailSendButton
             :primary="primary"
@@ -320,6 +322,7 @@ watch(quoteRequest, request => {
             @discard="discard(key)"
           />
         </template>
+
         <template v-else #tools>
           <AppTooltip
             shortcut="toggleReplyPlacement"
@@ -335,12 +338,15 @@ watch(quoteRequest, request => {
           </AppTooltip>
         </template>
       </EditorReplyEditor>
+
       <p v-if="replyHint" class="text-sm text-muted">
         {{ replyHint }}
       </p>
+
       <p v-if="uploading" class="text-sm text-muted" role="status">
         {{ UPLOAD_PENDING_MESSAGE }}
       </p>
+
       <p v-if="isQueued" class="flex items-center gap-1.5 text-sm text-primary" role="status">
         <UIcon name="i-lucide-clock" class="size-3.5" />
         Sends after the next push to #{{ view.pr.number }}.
@@ -366,6 +372,7 @@ watch(quoteRequest, request => {
             @click="secondary.run()"
           />
         </AppTooltip>
+
         <UCheckbox
           v-if="resolvable"
           :model-value="draft?.resolveOnSend ?? false"
@@ -373,6 +380,7 @@ watch(quoteRequest, request => {
           @update:model-value="setResolveOnSend(view, $event === true)"
         />
       </template>
+
       <span class="flex-1" />
       <UButton v-if="draft && canReply" label="Discard" variant="ghost" color="neutral" @click="discard(key)" />
       <DetailThreadActions :view="view" @error="actionError = $event" />

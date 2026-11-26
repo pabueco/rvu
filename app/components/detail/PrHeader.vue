@@ -124,6 +124,7 @@ const actionsMenu = computed(() => {
         <PrStats :stats="currentPr.stats" />
         <span v-if="updatedAt" :title="new Date(updatedAt).toLocaleString()">{{ updatedAgo }}</span>
       </p>
+
       <div class="flex shrink-0 items-center gap-1.5">
         <!-- A folder shows one thread, so working on the PR happens in PR view, which this leads to. -->
         <AppTooltip v-if="inFolder" shortcut="goPrView" text="Open in PR view">
@@ -139,6 +140,7 @@ const actionsMenu = computed(() => {
           <ActionsActionMenu :pr="currentPr" />
           <DetailReviewButton v-if="commands.canReview.value" />
         </template>
+
         <AppTooltip shortcut="openPr" :text="`Open PR on ${commands.hostName.value}`">
           <UButton
             icon="i-lucide-external-link"
@@ -148,6 +150,7 @@ const actionsMenu = computed(() => {
             @click="commands.openPr"
           />
         </AppTooltip>
+
         <UDropdownMenu :items="actionsMenu" :content="{ align: 'end' }">
           <AppTooltip text="More">
             <UButton icon="i-lucide-ellipsis" variant="ghost" color="neutral" aria-label="More" />
@@ -188,6 +191,7 @@ const actionsMenu = computed(() => {
         class="shrink-0 gap-1.5 px-2.5 py-1.5"
       />
       <DetailPrStateButton v-else :state="state" />
+
       <DetailReviewers
         v-if="snapshot"
         :snapshot="snapshot"

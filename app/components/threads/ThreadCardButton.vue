@@ -1,10 +1,18 @@
 <script setup lang="ts">
 import { shortAgo } from '@core/domain/preview'
 import { inlineCommentsLabel } from '@core/domain/threadTimeline'
+import type { DraftStatus } from '@core/drafts/drafts'
 import type { ThreadCardModel } from '@core/views/threadCard'
 
+const DRAFT_ICONS = {
+  held: { icon: 'i-lucide-pencil', label: 'Has a draft' },
+  sending: { icon: 'i-lucide-pencil', label: 'Has a draft' },
+  queued: { icon: 'i-lucide-clock', label: 'Queued until next push' },
+  failed: { icon: 'i-lucide-triangle-alert', label: 'Draft failed to send' },
+} as const satisfies Record<DraftStatus, { icon: string; label: string }>
+
 // Only draws what it's given, so the app and the menu bar's panel show the same card.
-defineProps<{
+const props = defineProps<{
   card: ThreadCardModel
   /** For a card outside a PR's own list, which can't otherwise say which PR it's on. */
   withTitle: boolean
@@ -18,6 +26,8 @@ defineProps<{
   /** For a card under its PR's header, which already says how big the PR is. */
   hideReviewSize?: boolean
 }>()
+
+const draftIcon = computed(() => (props.card.draft ? DRAFT_ICONS[props.card.draft] : null))
 </script>
 
 <template>
@@ -43,10 +53,11 @@ defineProps<{
 
     <span class="flex items-center gap-1.5" :class="withTitle ? 'mt-1 pl-5.5 text-sm' : 'text-base'">
       <span v-if="withTitle" class="truncate text-toned">
-        {{ card.text
-        }}<template v-if="card.preview"
-          >: <span class="text-muted">{{ card.preview }}</span></template
-        >
+        <span>{{ card.text }}</span>
+        <template v-if="card.preview">
+          <span>: </span>
+          <span class="text-muted">{{ card.preview }}</span>
+        </template>
       </span>
       <template v-else>
         <ThreadsActivityIcon :kind="card.kind" />
@@ -66,23 +77,11 @@ defineProps<{
       </template>
       <span class="flex-1" />
       <UIcon
-        v-if="card.draft"
-        :name="
-          card.draft === 'queued'
-            ? 'i-lucide-clock'
-            : card.draft === 'failed'
-              ? 'i-lucide-triangle-alert'
-              : 'i-lucide-pencil'
-        "
+        v-if="draftIcon"
+        :name="draftIcon.icon"
         class="size-3.5 shrink-0"
         :class="card.draft === 'failed' ? 'text-error' : 'text-primary'"
-        :aria-label="
-          card.draft === 'queued'
-            ? 'Queued until next push'
-            : card.draft === 'failed'
-              ? 'Draft failed to send'
-              : 'Has a draft'
-        "
+        :aria-label="draftIcon.label"
       />
       <UIcon
         v-if="card.inReview"
