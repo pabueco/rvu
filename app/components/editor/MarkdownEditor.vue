@@ -6,6 +6,7 @@ import { Compartment, EditorState, Transaction } from '@codemirror/state'
 import { dropCursor, EditorView, keymap, placeholder as placeholderExtension } from '@codemirror/view'
 import { blockAt, placeholderEdit } from '@core/compose/attachments'
 import { rankMentions, type MentionableUser } from '@core/compose/editing'
+import type { EditorHandle } from './editorHandle'
 
 const props = defineProps<{
   modelValue: string
@@ -314,7 +315,7 @@ defineExpose({
     view.dispatch({ changes, annotations: Transaction.addToHistory.of(false) })
     return true
   },
-})
+} satisfies EditorHandle)
 </script>
 
 <template>
