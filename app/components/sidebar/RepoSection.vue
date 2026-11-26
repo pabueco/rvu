@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PROVIDER_LABELS, type ProviderMode } from '@core/domain/prLinks'
+import { PROVIDER_MODE_LABELS, providerNote, type ProviderMode } from '@core/domain/prLinks'
 import { ROLE_LABELS, type PrRole } from '@core/domain/roles'
 import { collapseKeys } from '@core/views/collapseKeys'
 import type { SidebarRepo } from '@core/views/sidebar'
@@ -17,13 +17,12 @@ const visibleGroups = computed(() => props.section.groups.filter(g => g.count > 
 
 const checkoutOpen = ref(false)
 
-const providerLabel = computed(() => {
-  const name = PROVIDER_LABELS[providerOf(props.section.repo)]
-  return providerModeOf(props.section.repo) === 'auto' ? `Provider: auto (${name})` : `Provider: ${name}`
-})
+const providerLabel = computed(
+  () => `Provider: ${providerNote(providerOf(props.section.repo), providerModeOf(props.section.repo))}`,
+)
 
-const providerItem = (label: string, mode: ProviderMode) => ({
-  label,
+const providerItem = (mode: ProviderMode) => ({
+  label: PROVIDER_MODE_LABELS[mode],
   type: 'checkbox' as const,
   checked: providerModeOf(props.section.repo) === mode,
   onSelect: () => void setProviderMode(props.section.repo, mode),
@@ -41,13 +40,7 @@ const menu = computed(() => [
     {
       label: providerLabel.value,
       icon: 'i-lucide-git-pull-request',
-      children: [
-        [
-          providerItem('Auto-detect', 'auto'),
-          providerItem(PROVIDER_LABELS.graphite, 'graphite'),
-          providerItem(PROVIDER_LABELS.github, 'github'),
-        ],
-      ],
+      children: [[providerItem('auto'), providerItem('graphite'), providerItem('github')]],
     },
     {
       label: 'Repo settings…',

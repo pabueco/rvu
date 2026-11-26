@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { newestOpenPr } from '@core/domain/prStatus'
 import { compileTitleFormat, DEFAULT_TITLE_FORMAT } from '@core/domain/prTitle'
 import type { Theme } from '~/composables/useTheme'
 import type { PrListDensity } from '~/composables/useWorkspace'
@@ -50,13 +51,9 @@ function resetFormat() {
 }
 
 /** Your newest PR title, so the preview shows what the format does to real data. */
-const sampleTitle = computed(() => {
-  let newest: { number: number; title: string } | null = null
-  for (const { pr } of snapshots.value.values()) {
-    if (pr.status === 'open' && (!newest || pr.number > newest.number)) newest = pr
-  }
-  return newest?.title ?? 'fix(login): keep the session after a reload'
-})
+const sampleTitle = computed(
+  () => newestOpenPr(snapshots.value.values())?.title ?? 'fix(login): keep the session after a reload',
+)
 
 const preview = computed(() => {
   if (!compiled.value.ok) return null

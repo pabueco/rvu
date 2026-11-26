@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { CHECKOUT_DESCRIPTION } from '~/checkout'
+
 const props = defineProps<{ repo: string }>()
 const open = defineModel<boolean>('open', { required: true })
 const { checkouts, setCheckout } = useWorkspace()
@@ -15,11 +17,7 @@ async function save() {
 </script>
 
 <template>
-  <UModal
-    v-model:open="open"
-    :title="`Local checkout of ${repo}`"
-    description="Used to open a thread's file in your editor, to list the repo's worktrees, and to detect Graphite. Leave empty to turn this off."
-  >
+  <UModal v-model:open="open" :title="`Local checkout of ${repo}`" :description="CHECKOUT_DESCRIPTION">
     <template #body>
       <form class="space-y-3" @submit.prevent="save">
         <UInput

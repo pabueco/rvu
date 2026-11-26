@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { validateAction, type Action, type ActionMode } from '@core/actions/action'
 import { PR_VARIABLES } from '@core/actions/env'
+import { newestOpenPr } from '@core/domain/prStatus'
 import type { PullRequest } from '@core/domain/types'
+import { ACTION_MODES } from '~/actionModes'
 import { errorText } from '~/errorText'
 
 // Makes or changes an action. Saving writes the list at once, like the PR links do.
@@ -35,23 +37,17 @@ watch(actionEdit, edit => {
   scope.value = [...(edit.action?.repos ?? [])]
 })
 
-const modeItems: { label: string; value: ActionMode; description: string }[] = [
-  { label: 'Background', value: 'background', description: 'Runs quietly, and tells you when it’s done' },
-  { label: 'Interactive terminal', value: 'interactive', description: 'Opens a terminal you type into' },
-]
+const modeItems = (['background', 'interactive'] as const).map(value => ({
+  value,
+  label: ACTION_MODES[value].menuLabel,
+  description: ACTION_MODES[value].description,
+}))
 
 /** Repos that are gone stay listed while the action still names them, so saving doesn't drop them unseen. */
 const repoItems = computed(() => [...new Set([...repos.value, ...scope.value])].sort())
 
 /** The open PR, or the newest one, so the values are real ones. */
-const samplePr = computed<PullRequest | null>(() => {
-  if (currentPr.value) return currentPr.value
-  let newest: PullRequest | null = null
-  for (const { pr } of snapshots.value.values()) {
-    if (pr.status === 'open' && (!newest || pr.createdAt > newest.createdAt)) newest = pr
-  }
-  return newest
-})
+const samplePr = computed<PullRequest | null>(() => currentPr.value ?? newestOpenPr(snapshots.value.values()))
 
 const variablesIntro = computed(() => {
   const shownFor = samplePr.value ? `, shown for #${samplePr.value.number}` : ''

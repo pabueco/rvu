@@ -3,12 +3,13 @@ import {
   checkSections,
   checksBreakdown,
   checksLabel,
+  newestOpenPr,
   prState,
   prStateChanges,
   reviewStatus,
   threadProgress,
 } from './prStatus'
-import type { CheckItem, CheckKind, ConvEvent, PrSignals, PullRequest, ThreadRecord } from './types'
+import type { CheckItem, CheckKind, ConvEvent, PrSignals, PullRequest, PullSnapshot, ThreadRecord } from './types'
 
 describe('prState', () => {
   const pr = (extra: Partial<PullRequest>) =>
@@ -193,5 +194,32 @@ describe('checksBreakdown', () => {
     expect(checksBreakdown({ state: 'success', total: 2, passed: 2, failed: 0, cancelled: 0, pending: 0 })).toBe(
       '2 passed',
     )
+  })
+})
+
+describe('newestOpenPr', () => {
+  const snapshot = (key: string, status: PullRequest['status'], createdAt: string) =>
+    ({ pr: { key, status, createdAt } }) as PullSnapshot
+
+  it('is the open PR created last, whatever its number', () => {
+    const snapshots = [
+      snapshot('o/r#9', 'open', '2026-01-01T00:00:00Z'),
+      snapshot('o/r#2', 'open', '2026-03-01T00:00:00Z'),
+      snapshot('o/r#5', 'open', '2026-02-01T00:00:00Z'),
+    ]
+    expect(newestOpenPr(snapshots)?.key).toBe('o/r#2')
+  })
+
+  it('skips closed PRs', () => {
+    const snapshots = [
+      snapshot('o/r#1', 'open', '2026-01-01T00:00:00Z'),
+      snapshot('o/r#2', 'closed', '2026-03-01T00:00:00Z'),
+    ]
+    expect(newestOpenPr(snapshots)?.key).toBe('o/r#1')
+  })
+
+  it('is null without an open PR', () => {
+    expect(newestOpenPr([])).toBeNull()
+    expect(newestOpenPr([snapshot('o/r#1', 'closed', '2026-01-01T00:00:00Z')])).toBeNull()
   })
 })

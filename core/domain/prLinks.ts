@@ -7,6 +7,12 @@ export type Provider = 'graphite' | 'github'
 export type ProviderMode = 'auto' | Provider
 
 export const PROVIDER_LABELS: Record<Provider, string> = { graphite: 'Graphite', github: 'GitHub' }
+export const PROVIDER_MODE_LABELS: Record<ProviderMode, string> = { auto: 'Auto', ...PROVIDER_LABELS }
+
+/** Which provider a repo uses, and whether that was detected or chosen. */
+export function providerNote(provider: Provider, mode: ProviderMode): string {
+  return `${PROVIDER_LABELS[provider]}, ${mode === 'auto' ? 'detected' : 'set by hand'}`
+}
 
 /** What the viewer chose, otherwise whatever the repo looks like it uses. */
 export function resolveProvider(mode: ProviderMode, graphiteDetected: boolean): Provider {

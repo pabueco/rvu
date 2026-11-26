@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { checkoutCommand, firstCommentId, messageWebUrl, prWebUrl, resolveProvider, threadWebUrl } from './prLinks'
+import {
+  checkoutCommand,
+  firstCommentId,
+  messageWebUrl,
+  prWebUrl,
+  PROVIDER_MODE_LABELS,
+  providerNote,
+  resolveProvider,
+  threadWebUrl,
+} from './prLinks'
 import type { ConvEvent } from './types'
 
 describe('resolveProvider', () => {
@@ -148,5 +157,21 @@ describe('checkoutCommand', () => {
     [`it's`, `gt get 'it'\\''s'`],
   ])("quotes a branch named %s so pasting it can't run anything", (headRef, expected) => {
     expect(checkoutCommand({ ...pr, headRef }, 'graphite')).toBe(expected)
+  })
+})
+
+describe('PROVIDER_MODE_LABELS', () => {
+  it('names every mode', () => {
+    expect(PROVIDER_MODE_LABELS).toEqual({ auto: 'Auto', graphite: 'Graphite', github: 'GitHub' })
+  })
+})
+
+describe('providerNote', () => {
+  it('says the provider was detected when the mode is auto', () => {
+    expect(providerNote('graphite', 'auto')).toBe('Graphite, detected')
+  })
+
+  it('says the provider was set by hand otherwise', () => {
+    expect(providerNote('github', 'github')).toBe('GitHub, set by hand')
   })
 })
