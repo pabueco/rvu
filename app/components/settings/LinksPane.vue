@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { draftFromRule, type LinkRule } from '@core/domain/commentLinks'
+import { plural } from '@core/domain/words'
 
 // Rules save at once. They're made from a bot's comment, so there's no Add button here.
 const { linkRules, setLinkRules } = useWorkspace()
@@ -27,10 +28,8 @@ const groups = computed(() => {
   return [all!, ...repos.sort(([a], [b]) => a.localeCompare(b))].map(([label, rules]) => ({ label, rules }))
 })
 
-const linksLabel = (count: number) => (count === 1 ? '1 link' : `${count} links`)
-
 const detailOf = (rule: ListedRule) =>
-  `@${rule.author} · ${rule.builtIn ? 'every linked issue' : linksLabel(rule.links.length)}`
+  `@${rule.author} · ${rule.builtIn ? 'every linked issue' : plural(rule.links.length, 'link')}`
 
 function edit(rule: LinkRule) {
   linkRuleEdit.value = { draft: draftFromRule(rule), ruleId: rule.id }

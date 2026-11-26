@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { PendingReviewComment } from '@core/domain/types'
+import { plural } from '@core/domain/words'
 
 const commands = usePrCommands()
 
@@ -7,8 +8,7 @@ const comments = computed(() => commands.pendingReview.value?.comments ?? [])
 
 const tooltip = computed(() => {
   const count = comments.value.length
-  if (count)
-    return `${count === 1 ? '1 comment' : `${count} comments`} pending in your review. Submit it in the main thread.`
+  if (count) return `${plural(count, 'comment')} pending in your review. Submit it in the main thread.`
   return commands.reviewRequested.value
     ? 'Your review was requested. Write it in the main thread.'
     : 'Write a review in the main thread'
@@ -107,7 +107,7 @@ async function discard() {
   <UModal
     v-model:open="confirmOpen"
     title="Discard your pending review?"
-    :description="`Its ${comments.length === 1 ? 'comment is' : `${comments.length} comments are`} deleted from GitHub. This can’t be undone.`"
+    :description="`Its ${plural(comments.length, 'comment')} ${comments.length === 1 ? 'is' : 'are'} deleted from GitHub. This can’t be undone.`"
   >
     <template #body>
       <div class="flex justify-end gap-2">

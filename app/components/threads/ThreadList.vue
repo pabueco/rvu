@@ -3,6 +3,7 @@ import { canResolve } from '@core/domain/types'
 import { collapseKeys } from '@core/views/collapseKeys'
 import { folderEmptyMessage } from '@core/views/folders'
 import { OVERVIEW_GROUP, type ViewGroup } from '@core/views/threadViews'
+import { plural } from '@core/domain/words'
 
 const {
   currentGroups,
@@ -36,7 +37,7 @@ async function resolveGroup(group: ViewGroup) {
     const { failed, error } = await resolveThreads(toResolve(group))
     if (failed)
       toast.add({
-        title: `Couldn’t resolve ${failed === 1 ? '1 thread' : `${failed} threads`}: ${error}`,
+        title: `Couldn’t resolve ${plural(failed, 'thread')}: ${error}`,
         color: 'error',
       })
   } finally {

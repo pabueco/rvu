@@ -4,6 +4,7 @@ import { sameLogin } from '@core/domain/threadState'
 import type { Actor } from '@core/domain/types'
 import type { CommentFilter } from '@core/views/diffComments'
 import { syncSummary } from '@core/views/localSync'
+import { plural } from '@core/domain/words'
 import type { LocalUnavailable } from '~/composables/usePrFiles'
 import { errorText } from '~/errorText'
 
@@ -68,8 +69,6 @@ const emptyMessage = computed(() => {
   return files.source.value === 'difference' ? 'Local matches remote.' : 'No files changed.'
 })
 
-const counted = (count: number, one: string, many: string) => (count === 1 ? `1 ${one}` : `${count} ${many}`)
-const comments = (count: number) => counted(count, 'comment', 'comments')
 const isViewer = (login: string) => sameLogin(login, viewer.value?.login ?? '')
 
 const sameFilter = (a: CommentFilter | null, b: CommentFilter) =>
@@ -108,25 +107,25 @@ const commentMenu = computed(() => {
   const me = viewer.value
   return [
     [
-      option('Files with comments', { kind: 'commented' }, counted(menu.files, 'file', 'files'), {
+      option('Files with comments', { kind: 'commented' }, plural(menu.files, 'file'), {
         icon: 'i-lucide-files',
       }),
     ],
     [
       ...(me
         ? [
-            option('You', { kind: 'person', login: me.login }, comments(menu.viewer), {
+            option('You', { kind: 'person', login: me.login }, plural(menu.viewer, 'comment'), {
               actor: { login: me.login, kind: 'user' },
             }),
           ]
         : []),
       ...menu.people.map(({ actor, comments: count }) =>
-        option(actor.login, { kind: 'person', login: actor.login }, comments(count), { actor }),
+        option(actor.login, { kind: 'person', login: actor.login }, plural(count, 'comment'), { actor }),
       ),
     ],
     [
-      option('People', { kind: 'people' }, comments(menu.peopleTotal), { icon: 'i-lucide-users' }),
-      option('Agents & bots', { kind: 'bots' }, comments(menu.botsTotal), { icon: 'i-lucide-bot' }),
+      option('People', { kind: 'people' }, plural(menu.peopleTotal, 'comment'), { icon: 'i-lucide-users' }),
+      option('Agents & bots', { kind: 'bots' }, plural(menu.botsTotal, 'comment'), { icon: 'i-lucide-bot' }),
     ],
   ]
 })

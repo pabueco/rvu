@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { filePatch, isGenerated } from '@core/domain/prFiles'
+import { plural } from '@core/domain/words'
 import { errorText } from '~/errorText'
 import { shortcutKeys } from '~/shortcuts'
 
@@ -45,11 +46,10 @@ const folded = computed(() =>
 )
 
 const hiddenComments = computed(() => (file.value ? files.hiddenThreadCount(file.value.path) : 0))
-const hiddenCommentsNote = computed(() =>
-  hiddenComments.value === 1
-    ? '1 comment on this file is only shown in Remote.'
-    : `${hiddenComments.value} comments on this file are only shown in Remote.`,
-)
+const hiddenCommentsNote = computed(() => {
+  const verb = hiddenComments.value === 1 ? 'is' : 'are'
+  return `${plural(hiddenComments.value, 'comment')} on this file ${verb} only shown in Remote.`
+})
 const commentedDiff = ref<{ startComment(place: { subject: 'file' }): Promise<void> } | null>(null)
 
 const scroller = ref<HTMLElement | null>(null)

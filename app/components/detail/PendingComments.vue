@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { PendingReviewComment } from '@core/domain/types'
+import { plural } from '@core/domain/words'
 
 defineProps<{ comments: PendingReviewComment[] }>()
 const { openPendingComment } = usePrCommands()
@@ -27,11 +28,7 @@ const firstLine = (body: string) => body.trim().split('\n')[0]!.trim()
 <template>
   <UPopover v-model:open="open" :content="{ align: 'start' }">
     <AppTooltip text="Comments in your pending review. They go out with this review.">
-      <UButton
-        variant="ghost"
-        color="neutral"
-        :label="comments.length === 1 ? '1 pending comment' : `${comments.length} pending comments`"
-      />
+      <UButton variant="ghost" color="neutral" :label="plural(comments.length, 'pending comment')" />
     </AppTooltip>
     <template #content>
       <ul class="w-96 max-w-full max-h-80 overflow-y-auto p-1 text-sm" aria-label="Pending comments">

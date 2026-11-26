@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { previewOf } from '@core/domain/preview'
 import { draftLocation, type PushPrompt } from '@core/drafts/drafts'
+import { plural } from '@core/domain/words'
 
 const MAX_PREVIEWS = 3
 
@@ -56,9 +57,7 @@ watch(failedPromptSend, failed => {
           >
             {{ title }}
           </button>
-          <span class="shrink-0"
-            >, send {{ prompt.drafts.length }} {{ prompt.drafts.length === 1 ? 'draft' : 'drafts' }}?</span
-          >
+          <span class="shrink-0">, send {{ plural(prompt.drafts.length, 'draft') }}?</span>
         </span>
         <!-- No width of its own, so it takes what's left and the headline keeps its space. -->
         <span class="flex min-w-0 flex-1 basis-0 items-center gap-1.5 text-sm">

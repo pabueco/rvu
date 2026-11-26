@@ -1,5 +1,6 @@
 import { bulkReviewRequests, bulkStateChanges, keysBetween, type BulkPrState } from '@core/domain/bulkEdit'
 import type { PullRequest } from '@core/domain/types'
+import { plural } from '@core/domain/words'
 import { errorText } from '~/errorText'
 import { useStacks } from './useStacks'
 import { services, useWorkspace } from './useWorkspace'
@@ -47,8 +48,6 @@ function selectOnly(prKeys: string[]) {
   anchor = null
 }
 
-const prs = (count: number) => `${count} PR${count === 1 ? '' : 's'}`
-
 /**
  * Runs each plan, then reads every PR it was for again, also after a failure, since
  * one step of several may have gone through. Says how it went, or what failed.
@@ -86,11 +85,11 @@ async function run<T extends { pr: PullRequest }>(
 
   if (failures.length)
     toast.add({
-      title: `${failures.length} of ${prs(plans.length)} couldn’t be changed`,
+      title: `${failures.length} of ${plural(plans.length, 'PR')} couldn’t be changed`,
       description: failures.join('\n'),
       color: 'error',
     })
-  else toast.add({ title: done(prs(plans.length)), description: note })
+  else toast.add({ title: done(plural(plans.length, 'PR')), description: note })
 }
 
 const STATE_DONE: Record<BulkPrState, (count: string) => string> = {
@@ -107,7 +106,7 @@ async function setState(target: BulkPrState) {
     target,
     viewer.value,
   )
-  const note = notYours ? `Left out ${prs(notYours)} that aren’t yours.` : undefined
+  const note = notYours ? `Left out ${plural(notYours, 'PR')} that aren’t yours.` : undefined
   await run(
     plans,
     async ({ pr, changes }) => {

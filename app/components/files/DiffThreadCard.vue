@@ -3,6 +3,7 @@ import { placeLabel } from '@core/domain/codeLocation'
 import { previewOf } from '@core/domain/preview'
 import { buildThreadTimeline } from '@core/domain/threadTimeline'
 import type { DiffThread } from '@core/views/diffComments'
+import { plural } from '@core/domain/words'
 import { openExternal } from '~/platform/tauri'
 
 /** `hasDraft`: the viewer's reply is waiting in it, which its collapsed row says. */
@@ -30,7 +31,8 @@ const summary = computed(() => {
   return {
     who: first?.actor?.login ?? props.thread.authors[0]?.login ?? 'ghost',
     words: previewOf(first?.body ?? props.thread.pending?.body, 80),
-    count: messages.value.length === 1 || !props.thread.view ? '1 message' : `${messages.value.length} messages`,
+    // A pending thread has no view yet, and is its one message.
+    count: plural(props.thread.view ? messages.value.length : 1, 'message'),
   }
 })
 

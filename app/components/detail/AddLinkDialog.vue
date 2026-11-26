@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ruleFromDraft, type DraftLink, type RuleDraft } from '@core/domain/commentLinks'
+import { plural } from '@core/domain/words'
 import { errorText } from '~/errorText'
 
 // Makes or changes a rule, so the links a tool posts show above every PR's threads.
@@ -146,7 +147,7 @@ async function save() {
           <p class="text-sm text-muted" role="status">
             {{
               rule
-                ? `Would show on ${reach} open ${reach === 1 ? 'PR' : 'PRs'}.`
+                ? `Would show on ${plural(reach, 'open PR')}.`
                 : 'Needs a name, the text to recognize, and ticked links that say what they match.'
             }}
           </p>
