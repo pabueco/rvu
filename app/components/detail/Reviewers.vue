@@ -23,12 +23,12 @@ const BADGES = {
 const ONLY_COMMENTS = REVIEW_BADGES.commented
 const NO_REVIEWERS = { icon: 'i-lucide-user', color: 'neutral', class: 'text-muted' } as const
 
-const ROW_ICONS: Record<ReviewerState, { name: string; class: string }> = {
-  changes_requested: { name: REVIEW_BADGES.changes_requested.icon, class: REVIEW_BADGES.changes_requested.text },
-  requested: { name: 'i-lucide-circle-dashed', class: 'text-dimmed' },
-  approved: { name: 'i-lucide-check', class: REVIEW_BADGES.approved.text },
-  commented: { name: REVIEW_BADGES.commented.icon, class: REVIEW_BADGES.commented.text },
-  dismissed: { name: 'i-lucide-circle-slash', class: 'text-dimmed' },
+const ROW_ICONS: Record<ReviewerState, Pick<Badge, 'icon' | 'text'>> = {
+  changes_requested: REVIEW_BADGES.changes_requested,
+  requested: { icon: 'i-lucide-circle-dashed', text: 'text-dimmed' },
+  approved: { icon: 'i-lucide-check', text: REVIEW_BADGES.approved.text },
+  commented: REVIEW_BADGES.commented,
+  dismissed: { icon: 'i-lucide-circle-slash', text: 'text-dimmed' },
 }
 
 const list = computed(() => reviewers(props.snapshot, reviewBots.value))
@@ -74,7 +74,7 @@ function detail(r: Reviewer) {
               </p>
               <ul :class="section.class">
                 <li v-for="r in section.rows" :key="r.name" class="flex items-center gap-1.5 px-2 py-1">
-                  <UIcon :name="ROW_ICONS[r.state].name" class="size-4 shrink-0" :class="ROW_ICONS[r.state].class" />
+                  <UIcon :name="ROW_ICONS[r.state].icon" class="size-4 shrink-0" :class="ROW_ICONS[r.state].text" />
                   <span class="min-w-0 flex-1 truncate select-text" :title="name(r)">{{ name(r) }}</span>
                   <span
                     class="ml-4 shrink-0 text-xs text-muted"
