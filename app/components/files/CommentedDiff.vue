@@ -233,7 +233,7 @@ defineExpose({ startComment })
     <template v-if="beside">
       <div class="flex shrink-0 justify-center self-stretch" :style="{ width: `${COMMENT_GAP}px` }">
         <UDashboardResizeHandle
-          class="h-full border-l border-default before:transition-colors hover:before:bg-primary/40 active:before:bg-primary/60"
+          class="h-full border-l border-default"
           @mousedown="onMouseDown"
           @touchstart="onTouchStart"
           @dblclick="onDoubleClick"

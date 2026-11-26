@@ -9,7 +9,6 @@ const { selectedThread, selection, snapshots, currentPr, prLoad, openedAt, polic
 const commands = usePrCommands()
 
 const PANE_PADDING = 16
-const RESIZE_HANDLE = 'before:transition-colors hover:before:bg-primary/40 active:before:bg-primary/60'
 
 // The description can't be answered or marked done, so it has no reply box at all.
 const hasReplyBox = computed(() => selectedThread.value?.thread.kind !== 'description')
@@ -278,7 +277,6 @@ const emptyMessage = computed(() => {
 
         <UDashboardResizeHandle
           v-if="replyOnSide"
-          :class="RESIZE_HANDLE"
           @mousedown="onMouseDown"
           @touchstart="onTouchStart"
           @dblclick="onDoubleClick"

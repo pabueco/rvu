@@ -31,7 +31,6 @@ onMounted(async () => {
 })
 onUnmounted(() => stopListening.forEach(stop => stop()))
 
-const handle = 'before:transition-colors hover:before:bg-primary/40 active:before:bg-primary/60'
 // The theme sizes panels to the viewport, which is too tall below the PR's header.
 const root = 'min-h-0'
 // Panes keep their chosen widths while there's room. When there isn't, as at a high
@@ -57,7 +56,7 @@ const list = computed(() => {
         :default-size="300"
         :min-size="220"
         :max-size="520"
-        :ui="{ root: 'shrink', handle }"
+        :ui="{ root: 'shrink' }"
       >
         <SidebarAppSidebar />
       </UDashboardPanel>
@@ -84,7 +83,7 @@ const list = computed(() => {
             :default-size="380"
             :min-size="260"
             :max-size="680"
-            :ui="{ root: [root, 'shrink'], handle }"
+            :ui="{ root: [root, 'shrink'] }"
           >
             <ActionsRunList v-if="list === 'runs'" />
             <ThreadsDraftsList v-else-if="list === 'drafts'" />

@@ -116,7 +116,7 @@ const actionsMenu = computed(() => {
     <div class="flex items-center gap-3">
       <!-- One line: what doesn't fit wraps out of sight, last items first. -->
       <p
-        class="flex h-4 min-w-0 flex-1 flex-wrap overflow-hidden text-xs leading-4 whitespace-nowrap text-muted *:min-w-0 *:truncate *:select-text *:not-first:before:mx-1.5 *:not-first:before:text-dimmed *:not-first:before:content-['·']"
+        class="meta flex h-4 min-w-0 flex-1 flex-wrap overflow-hidden text-xs leading-4 whitespace-nowrap text-muted *:min-w-0 *:truncate *:select-text"
       >
         <span v-if="kind" class="text-toned" :title="kind">{{ kind }}</span>
         <span>{{ currentPr.repo }} #{{ currentPr.number }}</span>
@@ -205,7 +205,7 @@ const actionsMenu = computed(() => {
         class="shrink-0 gap-1.5 px-2.5 py-1.5"
       />
 
-      <span class="mx-1.5 h-3.5 shrink-0 border-l border-default" aria-hidden="true" />
+      <USeparator orientation="vertical" decorative class="mx-1.5 h-3.5 shrink-0" />
 
       <!-- The head branch is the one people copy, so the base gives up its room first. -->
       <span class="flex min-w-0 flex-1 items-center gap-1 font-mono text-muted">
@@ -237,7 +237,7 @@ const actionsMenu = computed(() => {
         }}</span>
         <!-- Right after the base, which gives up its room first, so where it's checked out stays in sight. -->
         <template v-if="commands.worktree.value">
-          <span class="mx-1.5 h-3.5 shrink-0 border-l border-default" aria-hidden="true" />
+          <USeparator orientation="vertical" decorative class="mx-1.5 h-3.5 shrink-0" />
           <DetailWorktreeBadge />
         </template>
       </span>
@@ -272,3 +272,11 @@ const actionsMenu = computed(() => {
     </UTabs>
   </header>
 </template>
+
+<style scoped>
+.meta > * + *::before {
+  content: '·';
+  margin-inline: 0.375rem;
+  color: var(--ui-text-dimmed);
+}
+</style>

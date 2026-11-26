@@ -87,6 +87,6 @@ const collapsed = (group: PrLinkGroup) => isCollapsed(collapseKeys.links(group.s
     </template>
 
     <!-- Where the threads start. -->
-    <hr v-if="description || currentPrLinks.length" class="mx-2.5 !my-2 border-default" />
+    <USeparator v-if="description || currentPrLinks.length" class="px-2.5 !my-2" />
   </div>
 </template>

@@ -66,7 +66,7 @@ const freeWorktrees = computed(() => worktreeGroups.value.find(g => g.id === 'fr
         </SidebarNavRow>
       </AppTooltip>
       <!-- Overview and Inbox are where the work is; the rest is checked now and then. -->
-      <div class="my-1 mx-2 border-t border-default" role="separator" />
+      <USeparator class="my-1 px-2" />
       <AppTooltip
         :text="navHints.waiting(folderCounts.waiting, lateWaiting)"
         :shortcut="[waiting.shortcut]"

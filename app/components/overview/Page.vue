@@ -115,7 +115,7 @@ const toggleStackRow = (stack: StackView) => {
           @update:model-value="setOverviewSort($event as OverviewSort)"
         />
         <template v-if="groups.length">
-          <span class="h-5 w-px bg-(--ui-border-accented)" aria-hidden="true" />
+          <USeparator orientation="vertical" decorative class="h-5" :ui="{ border: 'border-accented' }" />
           <AppTooltip v-if="stacks.length" :text="allOpen ? 'Collapse all' : 'Expand all'">
             <UButton
               size="md"
