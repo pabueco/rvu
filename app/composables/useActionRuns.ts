@@ -54,6 +54,7 @@ const starting = shallowRef(new Set<string>())
 const cancelling = shallowRef(new Set<string>())
 /** A new object each time, so asking twice for the same run still counts. */
 const focusRequest = shallowRef<{ runId: string } | null>(null)
+// Shared and cheap to start, and `watchedRunId` below needs it before any caller exists.
 const windowFocused = useWindowFocus()
 
 function apply(changed: ActionRun[]) {

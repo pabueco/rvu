@@ -10,6 +10,7 @@ CodeComms is a local desktop app for GitHub PR conversations. Every thread has a
  app/composables              reactive glue: holds snapshots, runs views
    workspace/  the workspace's state, views, sync and actions, behind useWorkspace
    prFiles/    the Files tab's loading, seen marks and comments, behind usePrFiles
+   preferences/ the settings' definitions, behind usePreferences
         │
  core/                        pure TS, no I/O, no Vue, no GitHub types
    domain/  state, roles, stacks, thread views, timeline, notifications
@@ -27,7 +28,7 @@ CodeComms is a local desktop app for GitHub PR conversations. Every thread has a
 
 Dependencies only point downward. ESLint stops `core/` importing anything outside itself.
 
-`useWorkspace` and `usePrFiles` assemble their folder's modules, which import each other one way and aren't auto-imported. Settings are read and written through `usePreferences`, apart from the LLM provider (`useLlm`), the stack naming style (`useStackNames`) and the Files tab's source (`usePrFiles`), which the composables that act on them own. A new one is declared with `persistedSetting` in `app/composables/preferences/`. Composables reach Tauri only through `app/platform/`. Each app-wide composable starts on its first call, and `app/app.vue` starts them all before `start()`, which runs their startup work in that order once the workspace is open. A feature that fails to start is logged and shown in a toast, and the rest of the app keeps running.
+`useWorkspace`, `usePrFiles` and `usePreferences` assemble their folder's modules, which import each other one way and aren't auto-imported. Settings are read and written through `usePreferences`, apart from the LLM provider (`useLlm`), the stack naming style (`useStackNames`) and the Files tab's source (`usePrFiles`), which the composables that act on them own. A new one is declared with `persistedSetting` in `app/composables/preferences/`. Composables reach Tauri only through `app/platform/`. Each app-wide composable starts on its first call, and `app/app.vue` starts them all before `start()`, which runs their startup work in that order once the workspace is open. A feature that fails to start is logged and shown in a toast, and the rest of the app keeps running.
 
 ## Rust or TypeScript
 

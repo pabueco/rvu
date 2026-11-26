@@ -7,7 +7,7 @@ import { openHeadRefs } from '@core/views/sidebar'
 import { errorText } from '~/errorText'
 import { gitBranchSummary, gtState } from '~/platform/tauri'
 import { REFOCUS_AFTER_MS } from '~/time'
-import { pruneCollapsedGroups } from '../useCollapsed'
+import { pruneCollapsedGroups } from '../collapsed/overrides'
 import { usePreferences } from '../usePreferences'
 import { services } from './services'
 import {

@@ -25,17 +25,17 @@ export function persistedSetting<T>(
   options: PersistedSettingOptions<T> = {},
 ): PersistedSetting<T> {
   const { fromStored, normalize = next => next } = options
-  const ref = shallowRef<T>(defaultValue)
+  const current = shallowRef<T>(defaultValue)
 
   async function load() {
     const stored = await services().store.getSetting<T>(key)
-    ref.value = fromStored ? fromStored(stored) : (stored ?? defaultValue)
+    current.value = fromStored ? fromStored(stored) : (stored ?? defaultValue)
   }
 
   async function set(next: T) {
-    ref.value = normalize(next)
-    await services().store.setSetting(key, ref.value)
+    current.value = normalize(next)
+    await services().store.setSetting(key, current.value)
   }
 
-  return { ref, load, set }
+  return { ref: current, load, set }
 }

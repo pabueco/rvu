@@ -22,7 +22,7 @@ const BADGES = {
   review_requested: { icon: 'i-lucide-eye', color: 'neutral' },
 } as const satisfies Record<ReviewStatus, Pick<Badge, 'icon' | 'color'>>
 const ONLY_COMMENTS = REVIEW_BADGES.commented
-const NO_REVIEWERS = { icon: 'i-lucide-user', color: 'neutral', class: 'text-muted' } as const
+const NO_REVIEWERS = { icon: 'i-lucide-user', color: 'neutral', text: 'text-muted' } as const
 
 const ROW_ICONS: Record<ReviewerState, Pick<Badge, 'icon' | 'text'>> = {
   changes_requested: REVIEW_BADGES.changes_requested,
@@ -38,7 +38,7 @@ const label = computed(() => reviewLabel(status.value, list.value.people))
 const badge = computed(() => {
   if (!label.value) return { ...NO_REVIEWERS, label: 'No reviewers' }
   const { icon, color } = status.value ? BADGES[status.value] : ONLY_COMMENTS
-  return { icon, color, label: label.value }
+  return { icon, color, label: label.value, text: undefined }
 })
 
 // People and bots are listed alike, the bots set apart and faded.
@@ -60,7 +60,13 @@ function detail(r: Reviewer) {
   <UFieldGroup class="shrink-0">
     <UPopover v-bind="HOVER_POPOVER" :content="{ align: 'start' }">
       <!-- As tall as the buttons beside it, which are a size up from a badge with the same text. -->
-      <UBadge variant="soft" v-bind="badge" class="gap-1.5 px-2.5 py-1.5" />
+      <UBadge
+        variant="soft"
+        :icon="badge.icon"
+        :color="badge.color"
+        :label="badge.label"
+        :class="['gap-1.5 px-2.5 py-1.5', badge.text]"
+      />
       <template #content>
         <div class="w-max min-w-72 max-w-[min(28rem,90vw)] p-1 text-sm">
           <p v-if="!list.people.length" class="px-2 py-1 text-muted">No reviewers yet.</p>

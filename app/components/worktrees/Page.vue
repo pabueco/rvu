@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { WORKTREE_GROUP_LABELS } from '@core/views/worktrees'
-import { WORKTREE_COLUMNS } from '~/worktreeColumns'
+import { WORKTREE_COLUMNS } from './columns'
 
 // Every folder the added repos are checked out in, and what each one holds. Only
 // reads: worktrees are made and removed in a terminal, or with an action.

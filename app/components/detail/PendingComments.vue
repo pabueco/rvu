@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { PendingReviewComment } from '@core/domain/types'
 import { plural } from '@core/domain/words'
-import { pendingCommentItems } from '~/pendingComments'
+import { pendingCommentItems } from './pendingComments'
 
 const props = defineProps<{ comments: PendingReviewComment[] }>()
 const { openPendingComment } = usePrCommands()

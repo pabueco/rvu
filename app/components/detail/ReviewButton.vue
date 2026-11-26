@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { plural } from '@core/domain/words'
-import { pendingCommentItems } from '~/pendingComments'
+import { pendingCommentItems } from './pendingComments'
 
 const commands = usePrCommands()
 

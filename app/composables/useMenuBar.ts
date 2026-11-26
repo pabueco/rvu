@@ -38,7 +38,8 @@ const {
   threadUrlFor,
 } = useWorkspace()
 const { showInMenuBar, folderViews, setFolderView, folderFilters, setFolderFilter } = usePreferences()
-const { draftStatuses } = useDrafts()
+// Set by `useMenuBar`, so that importing this file doesn't start the drafts.
+let draftStatuses: ReturnType<typeof useDrafts>['draftStatuses']
 
 /** What went wrong with the panel's last action, for the panel to show. */
 const error = ref<string | null>(null)
@@ -142,5 +143,6 @@ let initialized = false
 export function useMenuBar() {
   if (initialized) return
   initialized = true
+  ;({ draftStatuses } = useDrafts())
   whenReady(setup)
 }
