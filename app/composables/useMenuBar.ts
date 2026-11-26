@@ -2,7 +2,6 @@ import { usePreferences } from './usePreferences'
 import { filterByRole, roleCounts } from '@core/views/roleFilter'
 import { prGroupHeader, threadCard, type PrGroupHeader } from '@core/views/threadCard'
 import { groupByStackAndPr } from '@core/views/threadGroups'
-import { inboxView, runView } from '@core/views/threadViews'
 import { errorText } from '~/errorText'
 import {
   MENU_BAR_ACTION,
@@ -18,7 +17,7 @@ import { whenReady } from './workspace/services'
 
 async function setup() {
   const {
-    threads,
+    inboxThreads,
     findThread,
     viewer,
     titleParser,
@@ -43,7 +42,7 @@ async function setup() {
   const error = ref<string | null>(null)
 
   const state = computed<MenuBarState>(() => {
-    const inbox = runView(inboxView, threads.value)[0]!.threads
+    const inbox = inboxThreads.value
     const filter = folderFilters.value.inbox
     const views = filterByRole(inbox, filter, roleOf.value)
     const items = views.map(view =>
