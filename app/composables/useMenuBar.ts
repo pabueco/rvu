@@ -19,6 +19,7 @@ import { whenReady } from './useWorkspace'
 async function setup() {
   const {
     threads,
+    findThread,
     viewer,
     titleParser,
     repos,
@@ -93,7 +94,7 @@ async function setup() {
       return openFromOutside(action.threadKey)
     }
     const { threadKey } = action
-    const view = threads.value.find(t => t.thread.key === threadKey)
+    const view = findThread(threadKey)
     if (!view) return
     switch (action.kind) {
       case 'browser':

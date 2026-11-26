@@ -711,9 +711,10 @@ const folderCounts = computed(() => ({
   waiting: waitingThreads.value.length,
 }))
 
-const selectedThread = computed<ThreadView | null>(
-  () => threads.value.find(t => t.thread.key === selectedThreadKey.value) ?? null,
-)
+const findThread = (threadKey: string | null | undefined): ThreadView | null =>
+  threads.value.find(t => t.thread.key === threadKey) ?? null
+
+const selectedThread = computed(() => findThread(selectedThreadKey.value))
 
 /** The PR the panes are about: the selected one, or the one the open thread is on. */
 const currentPr = computed<PullRequest | null>(() => {
@@ -722,6 +723,10 @@ const currentPr = computed<PullRequest | null>(() => {
   if (isPage(current)) return null
   return selectedThread.value?.pr ?? null
 })
+
+const mainThread = computed(
+  () => threads.value.find(t => t.pr.key === currentPr.value?.key && t.thread.kind === 'main') ?? null,
+)
 
 const currentStack = computed<StackView | null>(() => {
   const pr = currentPr.value
@@ -785,8 +790,6 @@ function select(next: Selection) {
   autoOpened = null
   if (next.kind === 'pr') void openPr(next.prKey)
 }
-
-const findThread = (threadKey: string | null) => threads.value.find(t => t.thread.key === threadKey) ?? null
 
 /** Shows a selection again, with `view` open in it if that thread is still there. */
 function showPlace(place: Selection, view: ThreadView | null) {
@@ -913,7 +916,7 @@ async function loadPrs(repo: string, prKeys: string[]) {
 /** From a notification: the inbox, with that thread open if it still exists. */
 async function openFromOutside(threadKey: string | null) {
   select({ kind: 'folder', id: 'inbox' })
-  const view = threadKey ? threads.value.find(t => t.thread.key === threadKey) : null
+  const view = findThread(threadKey)
   if (!view) return
   // It was asked for, so the list shouldn't hide it.
   if (!matchesRole(folderFilters.value.inbox, roleOf.value(view.pr.key))) await setFolderFilter('inbox', 'all')
@@ -1293,6 +1296,8 @@ export function useWorkspace() {
     goBack,
     goForward,
     openInPrView,
+    findThread,
+    mainThread,
     openedAt,
     markRead,
     markUnread,

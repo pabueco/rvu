@@ -33,7 +33,8 @@ export function usePrCommands() {
     threadUrlFor,
     viewer,
     snapshots,
-    threads,
+    findThread,
+    mainThread,
     openThread,
     refreshCurrentPr,
   } = useWorkspace()
@@ -128,8 +129,7 @@ export function usePrCommands() {
    * Nothing is sent: that's still up to the person.
    */
   async function startReview(verdict?: ReviewVerdict) {
-    const pr = currentPr.value
-    const main = pr && threads.value.find(t => t.pr.key === pr.key && t.thread.kind === 'main')
+    const main = mainThread.value
     if (!main || !canReview.value) return
     const { drafts, setReview } = useDrafts()
     await setReview(main, verdict ?? drafts.value.get(main.thread.key)?.review ?? 'comment')
@@ -142,7 +142,7 @@ export function usePrCommands() {
 
   /** Opens a pending comment where it is: its thread here, or the host for a thread that's only in the review. */
   async function openPendingComment(comment: PendingReviewComment) {
-    const view = comment.threadKey ? threads.value.find(t => t.thread.key === comment.threadKey) : undefined
+    const view = findThread(comment.threadKey)
     if (!view) {
       open(comment.url)
       return

@@ -9,7 +9,7 @@ import { openExternal } from '~/platform/tauri'
 // tools posted as comments, such as its Linear issues or a deployed preview.
 const props = defineProps<{ description: ThreadView | null }>()
 
-const { selectedThreadKey, openThread, threads, currentPr, currentPrLinks } = useWorkspace()
+const { selectedThreadKey, openThread, mainThread, currentPrLinks } = useWorkspace()
 const { isCollapsed, toggle } = useCollapsed()
 const copy = useCopy()
 
@@ -23,8 +23,7 @@ const button = ref<HTMLElement | null>(null)
 useScrollIntoView(button, () => selected.value)
 
 function showSource(link: PrLink) {
-  const main = threads.value.find(t => t.pr.key === currentPr.value?.key && t.thread.kind === 'main')
-  if (main) void openThread(main, link.eventId)
+  if (mainThread.value) void openThread(mainThread.value, link.eventId)
 }
 
 const menuOf = (link: PrLink) => [

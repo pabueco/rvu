@@ -18,6 +18,7 @@ export function useThreadNavigation() {
     stepToThread,
     select,
     threads,
+    findThread,
     setFolderFilter,
     openThread,
   } = useWorkspace()
@@ -41,7 +42,7 @@ export function useThreadNavigation() {
   const visibleDraftThreads = computed<ThreadView[]>(() => {
     const drafts = draftTree.value ? shownOf(draftTree.value) : writtenDrafts.value
     const keys = new Set(drafts.map(draftThreadKey))
-    return [...keys].flatMap(key => threads.value.find(t => t.thread.key === key) ?? [])
+    return [...keys].flatMap(key => findThread(key) ?? [])
   })
 
   const visibleRuns = computed(() => (folderRunTree.value ? shownOf(folderRunTree.value) : folderRunList.value))
@@ -55,7 +56,7 @@ export function useThreadNavigation() {
   /** A reply opens in its thread, an edit at its message, and a new comment in its file's diff. */
   async function openDraft(draft: Draft) {
     if (draft.anchor) return usePrFiles().reveal(draft.prKey, draft.anchor.path, draft.threadKey)
-    const view = threads.value.find(t => t.thread.key === draftThreadKey(draft))
+    const view = findThread(draftThreadKey(draft))
     if (view) await openThread(view, draft.edit?.messageId)
   }
 

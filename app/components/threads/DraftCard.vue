@@ -10,11 +10,11 @@ const props = defineProps<{
 }>()
 
 const { send, discard } = useDrafts()
-const { snapshots, threads, titleParser, selectedThreadKey } = useWorkspace()
+const { snapshots, findThread, titleParser, selectedThreadKey } = useWorkspace()
 const { openDraft } = useThreadNavigation()
 
 const threadKey = computed(() => draftThreadKey(props.draft))
-const view = computed(() => threads.value.find(t => t.thread.key === threadKey.value) ?? null)
+const view = computed(() => findThread(threadKey.value))
 const selected = computed(() => selectedThreadKey.value === threadKey.value)
 
 const root = ref<HTMLElement>()

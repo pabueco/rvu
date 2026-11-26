@@ -10,9 +10,8 @@ import { SHORTCUTS, type ShortcutId } from '~/shortcuts'
 export function useShortcutActions(): Record<ShortcutId, () => void> {
   const {
     selectedThread,
-    currentPr,
     currentStack,
-    threads,
+    mainThread,
     setResolved,
     markDone,
     clearOverride,
@@ -102,8 +101,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
       if (selection.value.kind === 'worktrees') worktreesPage.openHighlighted()
     },
     goMainThread: () => {
-      const main = threads.value.find(t => t.pr.key === currentPr.value?.key && t.thread.kind === 'main')
-      if (main) void openThread(main)
+      if (mainThread.value) void openThread(mainThread.value)
     },
     goPrView: commands.openPrView,
     goConversation: () => showTab('conversation'),

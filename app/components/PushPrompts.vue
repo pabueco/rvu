@@ -6,7 +6,7 @@ import { plural } from '@core/domain/words'
 const MAX_PREVIEWS = 3
 
 const { prompts, autoSend, sendingPrs, failedPromptSend, sendPrompt, dismissPrompt, setAutoSend } = useDrafts()
-const { threads, titleParser, openThread, select } = useWorkspace()
+const { findThread, titleParser, openThread, select } = useWorkspace()
 const toast = useToast()
 
 function describe(prompt: PushPrompt) {
@@ -16,7 +16,7 @@ function describe(prompt: PushPrompt) {
     title: parsed.description,
     conventional: Boolean(parsed.type),
     drafts: prompt.drafts.slice(0, MAX_PREVIEWS).map(draft => {
-      const view = threads.value.find(t => t.thread.key === draft.threadKey) ?? null
+      const view = findThread(draft.threadKey)
       return { draft, view, where: draftLocation(view?.thread), preview: previewOf(draft.body) }
     }),
     more: Math.max(0, prompt.drafts.length - MAX_PREVIEWS),
