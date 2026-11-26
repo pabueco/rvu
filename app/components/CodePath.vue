@@ -19,9 +19,11 @@ defineEmits<{ copy: [] }>()
       class="min-w-0 flex -mx-1.5 px-1.5 py-0.5 rounded-md font-mono text-sm text-muted hover:bg-elevated cursor-pointer"
       @click="$emit('copy')"
     >
-      <span v-if="dirOf(path)" class="min-w-0 shrink-[1000] truncate">{{ dirOf(path) }}/</span>
-      <span class="min-w-0 truncate text-highlighted">{{ nameOf(path) }}</span>
-      <span v-if="lines" class="shrink-0 ps-2">{{ lineLabel(lines) }}</span>
+      <span v-if="dirOf(path)" class="min-w-0 truncate">{{ dirOf(path) }}/</span>
+      <span class="flex min-w-0 max-w-full shrink-0">
+        <span class="min-w-0 truncate text-highlighted">{{ nameOf(path) }}</span>
+        <span v-if="lines" class="shrink-0 ps-2">{{ lineLabel(lines) }}</span>
+      </span>
     </button>
   </AppTooltip>
 </template>
