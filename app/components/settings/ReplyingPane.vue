@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { ReplyPlacement } from '~/composables/useWorkspace'
 import { findShortcut } from '~/shortcuts'
-import { whenPicked } from './options'
+import { whenPicked } from '~/whenPicked'
 
 const { replyPlacement, setReplyPlacement, splitPreview, setSplitPreview } = useWorkspace()
 const { autoSend, setAutoSend } = useDrafts()

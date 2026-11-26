@@ -11,7 +11,7 @@ import {
   type DiffLayout,
 } from '~/codeDisplay'
 import { useEditedText } from './editedText'
-import { whenPicked } from './options'
+import { whenPicked } from '~/whenPicked'
 
 const { codeDisplay, setCodeDisplay } = useCodeDisplay()
 
@@ -43,10 +43,6 @@ const lightThemeOptions = themeOptionsFor('light')
 const darkThemeOptions = themeOptionsFor('dark')
 const pickLightTheme = whenPicked(lightThemeOptions, lightTheme => setCodeDisplay({ lightTheme }))
 const pickDarkTheme = whenPicked(darkThemeOptions, darkTheme => setCodeDisplay({ darkTheme }))
-const pickLayout = whenPicked(layoutOptions, layout => setCodeDisplay({ layout }))
-const pickComments = whenPicked(commentOptions, comments => setCodeDisplay({ comments }))
-const pickMarkers = whenPicked(markerOptions, markers => setCodeDisplay({ markers }))
-const pickChangedWords = whenPicked(changedWordsOptions, changedWords => setCodeDisplay({ changedWords }))
 
 const { text: font, commit: commitFont } = useEditedText(
   () => codeDisplay.value.font,
@@ -161,42 +157,20 @@ const SAMPLE_PATCH = `diff --git a/src/retry.ts b/src/retry.ts
 
       <SettingsSection label="Layout">
         <SettingsRow label="Diff view">
-          <UTabs
+          <SegmentedControl
             :model-value="codeDisplay.layout"
             :items="layoutOptions"
-            :content="false"
-            variant="pill"
-            color="neutral"
-            :ui="{ list: 'w-auto' }"
             aria-label="Diff layout"
-            @update:model-value="pickLayout"
-          >
-            <template #default="{ item }">
-              <AppTooltip v-if="item.tooltip" :text="item.tooltip">
-                <span>{{ item.label }}</span>
-              </AppTooltip>
-              <template v-else>{{ item.label }}</template>
-            </template>
-          </UTabs>
+            @update:model-value="setCodeDisplay({ layout: $event })"
+          />
         </SettingsRow>
         <SettingsRow label="Comments view">
-          <UTabs
+          <SegmentedControl
             :model-value="codeDisplay.comments"
             :items="commentOptions"
-            :content="false"
-            variant="pill"
-            color="neutral"
-            :ui="{ list: 'w-auto' }"
             aria-label="Comments"
-            @update:model-value="pickComments"
-          >
-            <template #default="{ item }">
-              <AppTooltip v-if="item.tooltip" :text="item.tooltip">
-                <span>{{ item.label }}</span>
-              </AppTooltip>
-              <template v-else>{{ item.label }}</template>
-            </template>
-          </UTabs>
+            @update:model-value="setCodeDisplay({ comments: $event })"
+          />
         </SettingsRow>
         <SettingsRow v-slot="{ id }" label="Wrap long lines" description="Otherwise they scroll sideways.">
           <USwitch :id="id" :model-value="codeDisplay.wrap" @update:model-value="setCodeDisplay({ wrap: $event })" />
@@ -212,27 +186,19 @@ const SAMPLE_PATCH = `diff --git a/src/retry.ts b/src/retry.ts
 
       <SettingsSection label="Changes">
         <SettingsRow label="Mark changed lines with">
-          <UTabs
+          <SegmentedControl
             :model-value="codeDisplay.markers"
             :items="markerOptions"
-            :content="false"
-            variant="pill"
-            color="neutral"
-            :ui="{ list: 'w-auto' }"
             aria-label="Mark changed lines with"
-            @update:model-value="pickMarkers"
+            @update:model-value="setCodeDisplay({ markers: $event })"
           />
         </SettingsRow>
         <SettingsRow label="Highlight changes within a line">
-          <UTabs
+          <SegmentedControl
             :model-value="codeDisplay.changedWords"
             :items="changedWordsOptions"
-            :content="false"
-            variant="pill"
-            color="neutral"
-            :ui="{ list: 'w-auto' }"
             aria-label="Highlight changes within a line"
-            @update:model-value="pickChangedWords"
+            @update:model-value="setCodeDisplay({ changedWords: $event })"
           />
         </SettingsRow>
         <SettingsRow v-slot="{ id }" label="Color changed lines">

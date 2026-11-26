@@ -4,7 +4,7 @@ import type { Theme } from '~/composables/useTheme'
 import type { PrListDensity } from '~/composables/useWorkspace'
 import { CONTENT_TEXT_SIZE, IMAGE_MAX_WIDTH, UI_ZOOM } from '~/displaySize'
 import { useEditedText } from './editedText'
-import { whenPicked } from './options'
+import { whenPicked } from '~/whenPicked'
 
 const {
   uiZoom,

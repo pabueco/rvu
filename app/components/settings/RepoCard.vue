@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { PROVIDER_LABELS, type ProviderMode } from '@core/domain/prLinks'
 import { useEditedText } from './editedText'
-import { whenPicked } from './options'
 
 const props = defineProps<{ repo: string }>()
 const { checkouts, setCheckout, providerModeOf, providerOf, setProviderMode, removeRepo } = useWorkspace()
@@ -17,7 +16,6 @@ const providerOptions: { label: string; value: ProviderMode }[] = [
   { label: PROVIDER_LABELS.graphite, value: 'graphite' },
   { label: PROVIDER_LABELS.github, value: 'github' },
 ]
-const pickProvider = whenPicked(providerOptions, mode => setProviderMode(props.repo, mode))
 
 const providerNote = computed(() => {
   const name = PROVIDER_LABELS[providerOf(props.repo)]
@@ -53,15 +51,11 @@ const providerNote = computed(() => {
       />
     </SettingsRow>
     <SettingsRow label="Provider" description="Where links lead, and how the checkout command works.">
-      <UTabs
+      <SegmentedControl
         :model-value="providerModeOf(repo)"
         :items="providerOptions"
-        :content="false"
-        variant="pill"
-        color="neutral"
-        :ui="{ list: 'w-auto' }"
         :aria-label="`Provider for ${repo}`"
-        @update:model-value="pickProvider"
+        @update:model-value="setProviderMode(repo, $event)"
       />
     </SettingsRow>
   </SettingsSection>

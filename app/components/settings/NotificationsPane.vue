@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { NotificationSettings } from '@core/domain/notifications'
 import { openNotificationSettings } from '~/platform/tauri'
-import { whenPicked } from './options'
 
 const { settings, setNotificationSettings, sendTest } = useNotifications()
 
@@ -10,7 +9,6 @@ const runOptions: { label: string; value: NotificationSettings['runs'] }[] = [
   { label: 'If it fails', value: 'failures' },
   { label: 'Never', value: 'never' },
 ]
-const pickRuns = whenPicked(runOptions, runs => setNotificationSettings({ runs }))
 </script>
 
 <template>
@@ -60,15 +58,11 @@ const pickRuns = whenPicked(runOptions, runs => setNotificationSettings({ runs }
       />
     </SettingsRow>
     <SettingsRow label="An action finishes" description="Runs that are on screen when they end stay quiet.">
-      <UTabs
+      <SegmentedControl
         :model-value="settings.runs"
         :items="runOptions"
-        :content="false"
-        variant="pill"
-        color="neutral"
-        :ui="{ list: 'w-auto' }"
         aria-label="Notify when an action finishes"
-        @update:model-value="pickRuns"
+        @update:model-value="setNotificationSettings({ runs: $event })"
       />
     </SettingsRow>
   </SettingsSection>
