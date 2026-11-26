@@ -235,7 +235,7 @@ async function startEdit() {
           ref="editor"
           :event="event"
           :view="view"
-          :variant="markdownVariant"
+          :preview-variant="markdownVariant"
           @close="editing = false"
         />
         <!-- A pending card shows it with a dashed border instead of the bar. -->

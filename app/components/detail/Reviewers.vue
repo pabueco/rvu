@@ -56,7 +56,7 @@ function detail(r: Reviewer) {
   <UFieldGroup class="shrink-0">
     <UPopover mode="hover" :open-delay="150" :close-delay="150" :content="{ align: 'start' }">
       <!-- As tall as the buttons beside it, which are a size up from a badge with the same text. -->
-      <UBadge size="md" variant="soft" v-bind="badge" class="gap-1.5 px-2.5 py-1.5" />
+      <UBadge variant="soft" v-bind="badge" class="gap-1.5 px-2.5 py-1.5" />
       <template #content>
         <div class="w-max min-w-72 max-w-[min(28rem,90vw)] p-1 text-sm">
           <p v-if="!list.people.length" class="px-2 py-1 text-muted">No reviewers yet.</p>

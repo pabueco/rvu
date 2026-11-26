@@ -7,6 +7,8 @@ import { ROW_COLUMNS, WIDE_ONLY } from '~/rowColumns'
 // The Overview: every open stack and PR the viewer has a part in, of one repo or all
 // of them, grouped by whose move it is. Stacks start collapsed, and open to the same
 // list as the Stack tab. While selecting, a click picks PRs to change together.
+
+/** The border around an open stack and its PRs. */
 const STACK_FRAME = 'overflow-hidden rounded-lg pb-2 outline outline-(--ui-border) -outline-offset-1'
 
 const { repos, overviewRepo, setOverviewRepo, overviewFilter, setOverviewFilter, overviewSort, setOverviewSort } =

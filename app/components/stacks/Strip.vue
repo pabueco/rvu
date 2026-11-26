@@ -19,7 +19,6 @@ const TRUNK = 8
 /** A run's pill: its border, padding and glyph, then a tabular digit at `text-xs`. */
 const RUN_BASE = 22
 const DIGIT = 7
-const CURRENT_RING = 'ring-[1.5px] ring-offset-1 ring-offset-(--ui-bg) ring-(--ui-text-highlighted)'
 
 interface Placed {
   mark: StripMark
@@ -107,6 +106,9 @@ const paths = computed(() => {
 })
 
 const loading = (pr: StackPr) => !pr.loaded && !pr.progress && prLoad.value[pr.pr.key] === 'loading'
+
+/** Marks the current PR. */
+const CURRENT_RING = 'ring-[1.5px] ring-offset-1 ring-offset-(--ui-bg) ring-(--ui-text-highlighted)'
 
 const markStyle = (item: Placed) => ({
   left: `${item.left}px`,

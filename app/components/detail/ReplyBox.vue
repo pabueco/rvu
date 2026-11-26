@@ -350,7 +350,7 @@ watch(quoteRequest, request => {
       <p v-if="isQueued" class="flex items-center gap-1.5 text-sm text-primary" role="status">
         <UIcon name="i-lucide-clock" class="size-3.5" />
         Sends after the next push to #{{ view.pr.number }}.
-        <!-- Stays a plain button: a UButton's padding would break this inline link out of the sentence. -->
+        <!-- Stays a plain button: a link UButton brings its own color, weight and underline, not its sentence's. -->
         <button type="button" class="underline hover:text-default" @click="unqueueThreadDraft(view)">Don’t wait</button>
       </p>
     </template>

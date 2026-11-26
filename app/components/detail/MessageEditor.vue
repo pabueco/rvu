@@ -9,7 +9,7 @@ import { editKey, editTargetOf, isEdit, isEditStale } from '@core/drafts/drafts'
  * Edits a message already on GitHub. What's typed is an edit draft, so it outlives this
  * editor: leaving and coming back, or restarting, opens it again with the text.
  */
-const props = defineProps<{ event: ConvEvent; view: ThreadView; variant?: 'comment' }>()
+const props = defineProps<{ event: ConvEvent; view: ThreadView; previewVariant?: 'comment' }>()
 const emit = defineEmits<{ close: [] }>()
 
 const { snapshots } = useWorkspace()
@@ -61,7 +61,7 @@ defineExpose({ focusEnd: () => editor.value?.focusEnd() })
       v-model="text"
       :context="editorContextOf(view)"
       :read-only="sending"
-      :preview-variant="variant"
+      :preview-variant="previewVariant"
       :replace-detached="(placeholder, insert) => replaceInDraft(key, placeholder, insert)"
       placeholder="Write something… Use @ to mention someone."
       @submit="save"

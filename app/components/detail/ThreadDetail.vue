@@ -60,7 +60,7 @@ const subject = computed(() => {
   const kind = selectedThread.value?.thread.kind
   if (kind === 'main') return 'Main conversation'
   if (kind === 'review_summary') return 'Review'
-  if (isDescription.value) return 'Description'
+  if (kind === 'description') return 'Description'
   return ''
 })
 

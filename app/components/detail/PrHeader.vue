@@ -183,7 +183,6 @@ const actionsMenu = computed(() => {
       <!-- The badges here are padded to the buttons' height, a size up from a badge with the same text. -->
       <UBadge
         v-if="state === 'merged' || !commands.isMine.value"
-        size="md"
         variant="soft"
         :icon="PR_STATE_BADGES[state].icon"
         :color="PR_STATE_BADGES[state].color"
@@ -201,7 +200,6 @@ const actionsMenu = computed(() => {
       <DetailChecksBadge v-if="checks" :checks="checks" />
       <UBadge
         v-if="conflicting"
-        size="md"
         variant="soft"
         color="error"
         icon="i-lucide-git-merge-conflict"
