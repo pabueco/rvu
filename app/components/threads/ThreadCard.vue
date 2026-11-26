@@ -17,8 +17,17 @@ const props = defineProps<{
   /** For a card under its PR's header, which already says how big the PR is. */
   hideReviewSize?: boolean
 }>()
-const { selectedThreadKey, selection, openThread, openInPrView, markRead, markUnread, viewer, titleParser } =
-  useWorkspace()
+const {
+  selectedThreadKey,
+  selection,
+  openThread,
+  openInPrView,
+  markRead,
+  markUnread,
+  viewer,
+  titleParser,
+  hostNameOf,
+} = useWorkspace()
 
 const selected = computed(() => selectedThreadKey.value === props.view.thread.key)
 
@@ -49,7 +58,7 @@ const menu = computed(() => [
       :selected="selected"
       :dimmed="dimmed"
       :show-state="showState"
-      :open-on-host="resolvable"
+      :still-open-on="resolvable ? hostNameOf(view.pr.repo) : undefined"
       :hide-review-size="hideReviewSize"
       @click="openThread(view)"
     />

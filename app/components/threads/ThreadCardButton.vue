@@ -22,8 +22,8 @@ const props = defineProps<{
   dimmed?: boolean
   /** For a card outside the state sections, which can't otherwise say its state. */
   showState?: boolean
-  /** Done here, but not resolved on the host yet. */
-  openOnHost?: boolean
+  /** Done here, but not resolved on the host yet: the name of the host it is still open on. */
+  stillOpenOn?: string
   /** For a card under its PR's header, which already says how big the PR is. */
   hideReviewSize?: boolean
 }>()
@@ -93,10 +93,10 @@ const draftIcon = computed(() =>
         aria-label="Reply pending in your review"
       />
       <UIcon
-        v-if="openOnHost"
+        v-if="stillOpenOn"
         name="i-lucide-circle-dashed"
         class="size-3.5 shrink-0 text-muted"
-        aria-label="Still open on GitHub"
+        :aria-label="`Still open on ${stillOpenOn}`"
       />
       <UIcon v-if="card.outdated" name="i-lucide-history" class="size-3.5 shrink-0 text-muted" aria-label="Outdated" />
       <span v-if="card.at && !withTitle" class="shrink-0 text-sm text-muted tabular-nums">{{

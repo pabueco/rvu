@@ -10,7 +10,7 @@ import { openExternal } from '~/platform/tauri'
 const props = defineProps<{ thread: DiffThread; collapsed: boolean; hasDraft: boolean }>()
 const emit = defineEmits<{ toggle: [] }>()
 
-const { snapshots, policy } = useWorkspace()
+const { snapshots, policy, currentPr, hostNameOf } = useWorkspace()
 const copy = useCopy()
 const now = useNow(60_000)
 const actionError = ref<string | null>(null)
@@ -43,9 +43,10 @@ const stateTip = computed(() => {
 })
 
 const url = computed(() => props.thread.view?.thread.url ?? props.thread.pending?.url ?? '')
+const host = computed(() => (currentPr.value ? hostNameOf(currentPr.value.repo) : 'GitHub'))
 const menu = computed(() => [
   [
-    { label: 'Open on GitHub', icon: 'i-lucide-external-link', onSelect: () => openExternal(url.value) },
+    { label: `Open on ${host.value}`, icon: 'i-lucide-external-link', onSelect: () => openExternal(url.value) },
     { label: 'Copy link', icon: 'i-lucide-link', onSelect: () => copy(url.value, 'link') },
   ],
 ])

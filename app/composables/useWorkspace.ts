@@ -5,7 +5,14 @@ import type { AttachmentFile } from '@core/compose/attachments'
 import type { MentionableUser } from '@core/compose/editing'
 import { overrideTime } from '@core/compose/reply'
 import { DEFAULT_APPROVAL_RULES } from '@core/domain/approval'
-import { firstCommentId, resolveProvider, threadWebUrl, type Provider, type ProviderMode } from '@core/domain/prLinks'
+import {
+  firstCommentId,
+  PROVIDER_LABELS,
+  resolveProvider,
+  threadWebUrl,
+  type Provider,
+  type ProviderMode,
+} from '@core/domain/prLinks'
 import { deriveRole, type PrRole } from '@core/domain/roles'
 import {
   DEFAULT_FOLDER_VIEWS,
@@ -1064,6 +1071,8 @@ const graphiteDetected = (repo: string) =>
 
 const providerOf = (repo: string): Provider => resolveProvider(providerModeOf(repo), graphiteDetected(repo))
 
+const hostNameOf = (repo: string): string => PROVIDER_LABELS[providerOf(repo)]
+
 const prHeaderOf = (prKey: string): PrGroupHeader | null => {
   const pr = snapshots.value.get(prKey)?.pr
   return pr ? prGroupHeader(pr, titleParser.value) : null
@@ -1230,6 +1239,7 @@ export function useWorkspace() {
     setCheckout,
     providerModeOf,
     providerOf,
+    hostNameOf,
     setProviderMode,
     policy,
     ignoredLogins,

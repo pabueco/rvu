@@ -1,7 +1,7 @@
 import { reviewerChanges } from '@core/domain/bulkEdit'
 import { lineSpan, pathWithLines } from '@core/domain/codeLocation'
 import { firstChangedLine } from '@core/domain/prFiles'
-import { checkoutCommand, prWebUrl, PROVIDER_LABELS, type Provider } from '@core/domain/prLinks'
+import { checkoutCommand, prWebUrl, type Provider } from '@core/domain/prLinks'
 import { prStateChanges, type ChangeablePrState } from '@core/domain/prStatus'
 import { openReviewRequests } from '@core/domain/reviewers'
 import { isAuthor, isDirectlyRequested } from '@core/domain/roles'
@@ -28,6 +28,7 @@ export function usePrCommands() {
     selection,
     checkouts,
     providerOf,
+    hostNameOf,
     openInPrView,
     threadUrlFor,
     viewer,
@@ -40,7 +41,7 @@ export function usePrCommands() {
   const toast = useToast()
 
   const provider = computed<Provider>(() => (currentPr.value ? providerOf(currentPr.value.repo) : 'github'))
-  const hostName = computed(() => PROVIDER_LABELS[provider.value])
+  const hostName = computed(() => (currentPr.value ? hostNameOf(currentPr.value.repo) : 'GitHub'))
   const prUrl = computed(() => (currentPr.value ? prWebUrl(currentPr.value, provider.value) : null))
   const checkout = computed(() => (currentPr.value ? checkoutCommand(currentPr.value, provider.value) : null))
 
