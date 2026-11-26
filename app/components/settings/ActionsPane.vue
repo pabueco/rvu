@@ -34,11 +34,7 @@ async function remove(id: string) {
 
   <SettingsSection v-if="sorted.length">
     <div v-for="action in sorted" :key="action.id" class="flex items-center gap-2 px-3 py-1.5 text-sm">
-      <UIcon
-        :name="ACTION_MODES[action.mode].icon"
-        class="size-4 shrink-0 text-muted"
-        :aria-label="ACTION_MODES[action.mode].label"
-      />
+      <UIcon :name="ACTION_MODES[action.mode].icon" class="size-4 shrink-0 text-muted" />
       <span class="min-w-0 flex-1 truncate">
         <span class="font-medium text-highlighted">{{ action.name }}</span>
         <span class="text-muted"> · {{ scopeLabel(action) }}</span>
