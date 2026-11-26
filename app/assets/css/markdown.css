@@ -171,7 +171,9 @@
 .markdown-body.markdown-comment .code-block > pre {
   margin-bottom: 0;
 }
-.markdown-body.markdown-comment li + li {
+/* GitHub spaces task list items by 4px with a rule of its own, which the second selector outweighs. */
+.markdown-body.markdown-comment li + li,
+.markdown-body.markdown-comment .task-list-item + .task-list-item {
   margin-top: 2px;
 }
 .markdown-body.markdown-comment :is(h1, h2, h3, h4, h5, h6) {

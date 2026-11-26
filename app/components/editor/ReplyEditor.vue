@@ -23,6 +23,8 @@ const props = defineProps<{
   readOnly?: boolean
   /** Its tools go under the text, ending in the `actions` slot, as in the diff's comment cards. */
   compact?: boolean
+  /** The preview's styling, for an editor that stands in for a message. */
+  previewVariant?: 'comment'
 }>()
 const emit = defineEmits<{
   'update:modelValue': [value: string]
@@ -349,7 +351,7 @@ defineExpose({
             {{ previewError }}
           </p>
           <p v-else-if="!preview?.html" class="text-sm text-muted">Nothing to preview.</p>
-          <MarkdownBody v-else :html="preview.html" />
+          <MarkdownBody v-else :html="preview.html" :variant="previewVariant" />
         </div>
       </div>
     </div>

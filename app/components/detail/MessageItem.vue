@@ -113,6 +113,9 @@ function reactorsText(chip: (typeof chips.value)[number]) {
   return reactorsLabel(reactors.value[chip.content] ?? [], chip.count) ?? chip.label
 }
 
+// The description keeps its headings at full size, as on GitHub.
+const markdownVariant = computed(() => (props.view.thread.kind === 'description' ? undefined : 'comment'))
+
 const editing = ref(false)
 const editor = ref<{ focusEnd(): void } | null>(null)
 const hasEditDraft = computed(() => drafts.value.has(editKey(props.view.pr.key, props.event.id)))
@@ -202,7 +205,14 @@ async function startEdit() {
           </AppTooltip>
           <DetailMessageActions v-if="!editing" :event="event" :view="view" @edit="startEdit" />
         </header>
-        <DetailMessageEditor v-if="editing" ref="editor" :event="event" :view="view" @close="editing = false" />
+        <DetailMessageEditor
+          v-if="editing"
+          ref="editor"
+          :event="event"
+          :view="view"
+          :variant="markdownVariant"
+          @close="editing = false"
+        />
         <!-- A pending card shows it with a dashed border instead of the bar. -->
         <div
           v-else
@@ -212,11 +222,7 @@ async function startEdit() {
           ]"
         >
           <div v-if="event.bodyHtml" ref="clampBox" class="relative" :class="{ 'max-h-48 overflow-hidden': clamps }">
-            <!-- The description keeps its headings at full size, as on GitHub. -->
-            <MarkdownBody
-              :html="event.bodyHtml"
-              :variant="view.thread.kind === 'description' ? undefined : 'comment'"
-            />
+            <MarkdownBody :html="event.bodyHtml" :variant="markdownVariant" />
             <div
               v-if="clamps && overflows"
               class="absolute inset-x-0 bottom-0 bg-linear-to-b from-transparent to-[var(--message-bg,var(--ui-bg))] to-60% pt-8"
