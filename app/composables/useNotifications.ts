@@ -43,8 +43,53 @@ function sendTest() {
 
 let initialized = false
 
+/** A repo counts once it has fully synced, and what it has then is recorded unannounced, so its old news stays quiet. */
+async function baselineSyncedRepos() {
+  const { threads, syncStates, repos } = useWorkspace()
+  const { store } = services()
+  for (const repo of repos.value) {
+    const state = syncStates.value[repo]
+    if (!state?.lastSyncedAt || state.pending !== 0 || baselined.has(repo)) continue
+
+    const { record } = diffInbox(
+      threads.value.filter(t => t.pr.repo === repo),
+      notified,
+      new Set(),
+    )
+    notified = { ...notified, ...record }
+    await store.recordNotified(record)
+    baselined = new Set([...baselined, repo])
+    await store.setSetting(BASELINE_SETTING, [...baselined])
+  }
+}
+
+/** Notifies about what's new in the repos that have their baseline. */
+async function notifyFresh() {
+  const { threads } = useWorkspace()
+  const ready = threads.value.filter(t => baselined.has(t.pr.repo))
+  const { fresh, record } = diffInbox(ready, notified, baselined)
+  if (!Object.keys(record).length) return
+  notified = { ...notified, ...record }
+  await services().store.recordNotified(record)
+
+  // Recorded even when their kind is off, so turning it back on doesn't bring up old news.
+  for (const content of notificationsFor(wantedThreads(fresh, notificationSettings.value))) notify(content)
+}
+
+async function check() {
+  await baselineSyncedRepos()
+  await notifyFresh()
+}
+
+function openClicked(id: number | undefined) {
+  const target = (id !== undefined && targets.get(id)) || lastTarget
+  void showMainWindow()
+  if (target.kind === 'run') void openRun(target.runId)
+  else void useWorkspace().openFromOutside(target.kind === 'thread' ? target.threadKey : null)
+}
+
 async function setup() {
-  const { threads, syncStates, repos, folderCounts, openFromOutside } = useWorkspace()
+  const { threads, syncStates, folderCounts } = useWorkspace()
   const { store } = services()
 
   notified = await store.loadNotified()
@@ -57,39 +102,7 @@ async function setup() {
   })()
 
   // Has to exist before the first notification, or its clicks aren't reported.
-  await onNotificationClick(id => {
-    const target = (id !== undefined && targets.get(id)) || lastTarget
-    void showMainWindow()
-    if (target.kind === 'run') void openRun(target.runId)
-    else void openFromOutside(target.kind === 'thread' ? target.threadKey : null)
-  })
-
-  async function check() {
-    // A repo counts once it has fully synced, so its old news stays quiet.
-    for (const repo of repos.value) {
-      const state = syncStates.value[repo]
-      if (state?.lastSyncedAt && state.pending === 0 && !baselined.has(repo)) {
-        const { record } = diffInbox(
-          threads.value.filter(t => t.pr.repo === repo),
-          notified,
-          new Set(),
-        )
-        notified = { ...notified, ...record }
-        await store.recordNotified(record)
-        baselined = new Set([...baselined, repo])
-        await store.setSetting(BASELINE_SETTING, [...baselined])
-      }
-    }
-
-    const ready = threads.value.filter(t => baselined.has(t.pr.repo))
-    const { fresh, record } = diffInbox(ready, notified, baselined)
-    if (!Object.keys(record).length) return
-    notified = { ...notified, ...record }
-    await store.recordNotified(record)
-
-    // Recorded even when their kind is off, so turning it back on doesn't bring up old news.
-    for (const content of notificationsFor(wantedThreads(fresh, notificationSettings.value))) notify(content)
-  }
+  await onNotificationClick(openClicked)
 
   let timer: ReturnType<typeof setTimeout> | null = null
   const scheduleCheck = () => {
