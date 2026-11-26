@@ -252,14 +252,12 @@ async function saveEdit() {
             <AppTooltip v-for="chip in chips" :key="chip.content" :text="reactorsText(chip)">
               <!-- The tooltip goes on this, because a disabled button gets no pointer events. -->
               <span class="inline-flex" @pointerenter="loadReactors" @focusin="loadReactors">
-                <button
-                  type="button"
-                  class="inline-flex h-6 items-center gap-1 rounded-full border px-2 text-xs tabular-nums transition-colors enabled:hover:bg-elevated disabled:pointer-events-none"
-                  :class="
-                    chip.viewerReacted
-                      ? 'border-primary/60 bg-primary/10 text-highlighted'
-                      : 'border-default text-muted'
-                  "
+                <!-- Without the right to react the chips still show the count, so they shouldn't look faded. -->
+                <UButton
+                  size="xs"
+                  :color="chip.viewerReacted ? 'primary' : 'neutral'"
+                  :variant="chip.viewerReacted ? 'subtle' : 'outline'"
+                  class="rounded-full tabular-nums disabled:cursor-default disabled:opacity-100"
                   :aria-label="`${chip.label}: ${chip.count}`"
                   :aria-pressed="chip.viewerReacted"
                   :disabled="!event.remote?.can.react"
@@ -267,7 +265,7 @@ async function saveEdit() {
                 >
                   <span aria-hidden="true">{{ chip.emoji }}</span>
                   <span>{{ chip.count }}</span>
-                </button>
+                </UButton>
               </span>
             </AppTooltip>
           </div>
