@@ -1,0 +1,143 @@
+/*
+ * The GitHub stylesheet brings its own palette, which is tinted blue. Pointing its
+ * variables at the app's theme keeps markdown in step with it, in both color modes.
+ * Syntax highlighting and alerts keep GitHub's colors, which carry meaning.
+ */
+.markdown-body {
+  --bgColor-default: transparent;
+  --bgColor-muted: color-mix(in oklab, var(--ui-bg-elevated) 60%, transparent);
+  --bgColor-neutral-muted: var(--ui-bg-elevated);
+  --borderColor-default: var(--ui-border-accented);
+  --borderColor-muted: var(--ui-border);
+  --fgColor-default: var(--ui-text);
+  --fgColor-muted: var(--ui-text-muted);
+  --fgColor-accent: var(--ui-primary);
+  --fontStack-monospace: var(--font-mono);
+  font-family: inherit;
+  font-size: var(--content-font-size);
+  line-height: 1.5;
+}
+.markdown-body img {
+  background: transparent;
+  max-width: min(100%, var(--content-image-max-width));
+}
+/* GitHub wraps an uploaded video in this, relying on its own `border` class. */
+.markdown-body details:has(> video) {
+  border-color: var(--borderColor-default);
+}
+.markdown-body details > video,
+.markdown-body video.video-link {
+  width: 100%;
+}
+.markdown-body :is(code, kbd, pre, samp, tt) {
+  font-feature-settings: var(--font-mono--font-feature-settings);
+}
+/* Tailwind's reset removes list markers, and the GitHub stylesheet assumes them. */
+.markdown-body ul {
+  list-style: disc;
+}
+.markdown-body ol {
+  list-style: decimal;
+}
+.markdown-body .contains-task-list {
+  list-style: none;
+}
+
+/* Stands out from a card's background, which is itself a tint of `--ui-bg-elevated`. */
+.markdown-body pre {
+  background-color: var(--ui-bg-elevated);
+}
+/* Outside the `<pre>`, so it stays in the corner when long lines scroll. */
+.markdown-body .code-block {
+  position: relative;
+}
+.markdown-body .code-copy {
+  @apply absolute top-1.5 right-1.5 flex size-6 items-center justify-center rounded border border-default bg-elevated text-muted opacity-0 hover:text-default;
+}
+.markdown-body .code-block:hover .code-copy,
+.markdown-body .code-copy:focus-visible {
+  opacity: 1;
+}
+
+/* A long path in a sentence breaks rather than push the thread sideways. */
+.markdown-body :not(pre) > code {
+  overflow-wrap: anywhere;
+}
+/* Click to copy. Matches `inlineCodeToCopy`. */
+.markdown-body code:not(pre code, a code, summary code) {
+  cursor: pointer;
+}
+
+/*
+ * Suggested changes and code permalinks arrive as GitHub's own markup, which
+ * expects GitHub's own diff styles. These follow the app's colors. Without them, the
+ * markdown table styles apply, and Tailwind's `border` draws the outer line.
+ */
+.markdown-body .js-suggested-changes-blob,
+.markdown-body .Box {
+  @apply my-2 overflow-hidden rounded-md border border-default;
+}
+.markdown-body .js-suggested-changes-blob > .border-bottom,
+.markdown-body .Box-header {
+  @apply border-b border-default px-2 py-1 text-xs text-muted;
+}
+.markdown-body .Box-header p {
+  margin: 0;
+}
+.markdown-body .blob-wrapper {
+  overflow-x: auto;
+}
+/* Lines of code in a thread, sized like the diffs. */
+.markdown-body .blob-wrapper table {
+  font-size: var(--diffs-font-size);
+  line-height: var(--diffs-line-height);
+  @apply m-0 w-full border-collapse font-mono;
+  display: table;
+  max-width: none;
+  overflow: visible;
+}
+.markdown-body .blob-wrapper table tr:nth-child(n) {
+  background: transparent;
+  border: 0;
+}
+.markdown-body .blob-wrapper table td {
+  border: 0;
+  padding: 0;
+  line-height: inherit;
+}
+.markdown-body .blob-wrapper table td.blob-num {
+  @apply w-px select-none whitespace-nowrap px-1.5 text-right text-dimmed tabular-nums;
+}
+.markdown-body .blob-num::before {
+  content: attr(data-line-number);
+}
+.markdown-body .blob-wrapper table td.blob-code-inner {
+  @apply whitespace-pre pr-3 select-text;
+}
+.markdown-body .blob-code-marker-addition::before,
+.markdown-body .blob-code-marker-deletion::before {
+  display: inline-block;
+  width: 1.5ch;
+  user-select: none;
+}
+.markdown-body .blob-code-marker-addition::before {
+  content: '+';
+}
+.markdown-body .blob-code-marker-deletion::before {
+  content: '-';
+}
+.markdown-body .blob-wrapper table td.blob-num-addition,
+.markdown-body .blob-wrapper table td.blob-code-addition {
+  @apply bg-success/15;
+}
+.markdown-body .blob-wrapper table td.blob-num-deletion,
+.markdown-body .blob-wrapper table td.blob-code-deletion {
+  @apply bg-error/15;
+}
+/* The words that changed within a line. */
+.markdown-body .blob-code-addition .x {
+  @apply rounded-sm bg-success/30;
+}
+.markdown-body .blob-code-deletion .x {
+  @apply rounded-sm bg-error/30;
+}
