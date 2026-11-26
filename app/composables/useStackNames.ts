@@ -68,32 +68,32 @@ async function nameStack(repo: string, stack: SidebarStack, priority: number) {
   }
 }
 
+/** The sidebar's stacks without a saved name that didn't fail before, with how urgent their role is. */
+function unnamedStacks(): { repo: string; stack: SidebarStack; priority: number }[] {
+  const { sidebar, savedStackNames } = useWorkspace()
+  return sidebar.value.flatMap(repo => {
+    const saved = savedStackNames.value[repo.repo] ?? []
+    return repo.groups.flatMap(group =>
+      group.items.flatMap(item => {
+        if (item.kind !== 'stack') return []
+        const named = findStackName(
+          item.allMembers.map(m => m.pr.key),
+          saved,
+        )
+        if (named || failed.has(fingerprint(item))) return []
+        return [{ repo: repo.repo, stack: item, priority: ROLE_ORDER.indexOf(group.role) }]
+      }),
+    )
+  })
+}
+
 /**
  * Queues every stack without a name, your own first. A stack split across roles
  * is only asked about once, because `asking` already has it.
  */
 function nameMissing() {
-  const { sidebar, savedStackNames } = useWorkspace()
-  const { ready } = useLlm()
-  if (!stackNamesEnabled.value || !ready.value) return
-  for (const repo of sidebar.value) {
-    const saved = savedStackNames.value[repo.repo] ?? []
-    for (const group of repo.groups) {
-      const priority = ROLE_ORDER.indexOf(group.role)
-      for (const item of group.items) {
-        if (item.kind !== 'stack') continue
-        if (
-          findStackName(
-            item.allMembers.map(m => m.pr.key),
-            saved,
-          )
-        )
-          continue
-        if (failed.has(fingerprint(item))) continue
-        void nameStack(repo.repo, item, priority)
-      }
-    }
-  }
+  if (!stackNamesEnabled.value || !useLlm().ready.value) return
+  for (const { repo, stack, priority } of unnamedStacks()) void nameStack(repo, stack, priority)
 }
 
 async function loadSaved() {
