@@ -92,7 +92,6 @@ const menu = computed(() => [
         <DetailMessageItem
           v-for="item in messages"
           :key="item.key"
-          :data-message-id="item.event.id"
           :event="item.event"
           :view="thread.view"
           :counted="item.counted"

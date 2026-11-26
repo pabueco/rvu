@@ -1,14 +1,9 @@
 <script setup lang="ts">
-import { buildThreadTimeline, inlineCommentsLabel, pushLabel, type TimelineItem } from '@core/domain/threadTimeline'
-import { shortAgo } from '@core/domain/preview'
-import { lineSpan } from '@core/domain/codeLocation'
+import { buildThreadTimeline } from '@core/domain/threadTimeline'
 import { canReplyIn } from '@core/domain/types'
+import { useFollowMessage } from './useFollowMessage'
 
-const { selectedThread, selection, snapshots, currentPr, prLoad, openedAt, policy, replyPlacement, viewer } =
-  useWorkspace()
-const commands = usePrCommands()
-
-const PANE_PADDING = 16
+const { selectedThread, selection, snapshots, currentPr, prLoad, openedAt, policy, replyPlacement } = useWorkspace()
 
 const isDescription = computed(() => selectedThread.value?.thread.kind === 'description')
 
@@ -55,89 +50,8 @@ const timeline = computed(() => {
   return buildThreadTimeline(snapshot.value, view.thread, policy.value)
 })
 
-/** What a thread that isn't on a file is about. */
-const subject = computed(() => {
-  const kind = selectedThread.value?.thread.kind
-  if (kind === 'main') return 'Main conversation'
-  if (kind === 'review_summary') return 'Review'
-  if (kind === 'description') return 'Description'
-  return ''
-})
-
-type EventItem = Exclude<TimelineItem, { kind: 'message' }>
-
-function eventActor(item: EventItem) {
-  return item.kind === 'inline' ? (item.actor ?? 'ghost') : item.actor
-}
-
-function eventText(item: EventItem) {
-  return item.kind === 'inline' ? `left ${inlineCommentsLabel(item.count)}` : pushLabel(item)
-}
-
-// A push's time is only an estimate when GitHub gave just the commit's date.
-function eventAgo(item: EventItem) {
-  const approximately = item.kind === 'pushes' && item.approx
-  return `${approximately ? '~' : ''}${shortAgo(item.at, now.value)}`
-}
-
-function eventTitle(item: EventItem) {
-  if (item.kind === 'pushes' && item.approx) return 'Time is the commit date, not when it was pushed'
-  return new Date(item.at).toLocaleString()
-}
-
-const lines = computed(() => lineSpan(selectedThread.value?.thread.lineRange ?? null))
-
-const menu = [
-  [
-    {
-      label: 'Copy path',
-      icon: 'i-lucide-copy',
-      onSelect: commands.copyPlainPath,
-    },
-    {
-      label: 'Copy link to thread',
-      icon: 'i-lucide-link',
-      onSelect: commands.copyThreadLink,
-    },
-  ],
-]
-
 const scroller = ref<HTMLElement | null>(null)
-/**
- * Images load late and push the message down, and a draft's editor grows and shrinks
- * the pane, so this stays on the message until the viewer takes over.
- */
-let following = false
-/** Where the thread was opened, or the viewer's reply once it shows up. Null is the top. */
-let followedId: string | null = null
-
-function messageElement(id: string | null) {
-  return id ? (scroller.value?.querySelector(`[data-message-id="${CSS.escape(id)}"]`) ?? null) : null
-}
-
-function scrollToFollowed() {
-  const pane = scroller.value
-  if (!pane) return
-  const target = messageElement(followedId)
-  // Not `scrollIntoView`, which can also move the page behind the pane.
-  pane.scrollTop = target
-    ? pane.scrollTop + target.getBoundingClientRect().top - pane.getBoundingClientRect().top - PANE_PADDING
-    : 0
-}
-
-function follow(messageId: string | null) {
-  followedId = messageId
-  following = true
-  scrollToFollowed()
-}
-
-watch(
-  openedAt,
-  ({ messageId }) => {
-    follow(messageId)
-  },
-  { flush: 'post', immediate: true },
-)
+const { onLoad, stopFollowing } = useFollowMessage(scroller, timeline)
 
 /**
  * The message to light up, a new one on every opening. Only an opening while the thread
@@ -151,37 +65,6 @@ watch(
   },
   { flush: 'post' },
 )
-
-const ownMessageIds = computed(() => {
-  const login = viewer.value?.login
-  if (!login) return []
-  return timeline.value.flatMap(item =>
-    item.kind === 'message' && item.event.actor?.login === login ? [item.event.id] : [],
-  )
-})
-
-// A reply lands after the refresh that follows sending it. Messages arriving in an
-// empty timeline are a thread loading, not new.
-const threadState = computed(() => ({
-  key: selectedThread.value?.thread.key,
-  loaded: timeline.value.length > 0,
-}))
-watch(
-  [threadState, ownMessageIds],
-  ([thread, ids], [previousThread, previousIds]) => {
-    if (thread.key !== previousThread.key || !previousThread.loaded) return
-    const added = ids.find(id => !previousIds.includes(id))
-    if (added) follow(added)
-  },
-  { flush: 'post' },
-)
-
-const paneSize = new ResizeObserver(() => following && scrollToFollowed())
-watch(scroller, (pane, previous) => {
-  if (previous) paneSize.unobserve(previous)
-  if (pane) paneSize.observe(pane)
-})
-onUnmounted(() => paneSize.disconnect())
 
 const emptyMessage = computed(() => {
   const pr = currentPr.value
@@ -200,56 +83,7 @@ const emptyMessage = computed(() => {
     </div>
 
     <template v-else>
-      <!-- As the pane narrows, the buttons lose their labels, so the path keeps room. -->
-      <div class="@container flex items-center gap-2 px-4 py-1.5 border-b border-default">
-        <AppTooltip v-if="!isDescription" :text="selectedThread.reason">
-          <StateBadge :state="selectedThread.state" class="shrink-0" />
-        </AppTooltip>
-
-        <div class="flex-1 min-w-0 flex">
-          <CodePath
-            v-if="selectedThread.thread.path"
-            :path="selectedThread.thread.path"
-            :lines="lines"
-            @copy="commands.copyPath"
-          />
-          <p v-else class="truncate text-sm font-medium text-toned">
-            {{ subject }}
-          </p>
-        </div>
-
-        <AppTooltip v-if="commands.canOpenInEditor.value" shortcut="openInEditor" text="Open in editor">
-          <UButton
-            icon="i-lucide-code"
-            variant="ghost"
-            color="neutral"
-            label="Open in editor"
-            aria-label="Open in editor"
-            class="shrink-0"
-            :ui="{ label: '@max-[560px]:hidden' }"
-            @click="commands.openInEditor"
-          />
-        </AppTooltip>
-
-        <AppTooltip shortcut="openThread" :text="`Open this thread on ${commands.hostName.value}`">
-          <UButton
-            icon="i-lucide-external-link"
-            variant="ghost"
-            color="neutral"
-            label="Open thread"
-            aria-label="Open thread"
-            class="shrink-0"
-            :ui="{ label: '@max-[440px]:hidden' }"
-            @click="commands.openThread"
-          />
-        </AppTooltip>
-
-        <UDropdownMenu v-if="selectedThread.thread.path" :items="menu" :content="{ align: 'end' }">
-          <AppTooltip text="More">
-            <UButton icon="i-lucide-ellipsis" variant="ghost" color="neutral" aria-label="More" class="shrink-0" />
-          </AppTooltip>
-        </UDropdownMenu>
-      </div>
+      <DetailThreadToolbar :view="selectedThread" />
 
       <!-- Only the classes change between placements, so the editor isn't rebuilt and keeps its state. -->
       <div class="flex-1 min-h-0 flex" :class="replyOnSide ? 'flex-row' : 'flex-col'">
@@ -258,9 +92,9 @@ const emptyMessage = computed(() => {
           tabindex="-1"
           data-arrow-scroll
           class="flex-1 min-w-0 min-h-0 overflow-y-auto p-4 pb-16 space-y-4 outline-none"
-          @load.capture="following && scrollToFollowed()"
-          @wheel.passive="following = false"
-          @pointerdown="following = false"
+          @load.capture="onLoad"
+          @wheel.passive="stopFollowing()"
+          @pointerdown="stopFollowing()"
         >
           <div v-if="selectedThread.thread.diffHunk" class="space-y-2">
             <CodeNote v-if="selectedThread.thread.isOutdated" icon="i-lucide-history" tone="warning">
@@ -286,24 +120,7 @@ const emptyMessage = computed(() => {
                 :clamped="selectedThread.thread.kind === 'main' && item.event.kind === 'description'"
                 :highlight="highlight"
               />
-              <div
-                v-else
-                data-event
-                class="grid grid-cols-[1.25rem_minmax(0,1fr)] items-start gap-x-1.5 ps-(--card-inset) text-xs text-muted"
-                role="note"
-              >
-                <!-- Positioned, so it paints over the thread's line and cuts it, as the avatars do. -->
-                <span class="relative flex h-4 justify-center bg-default">
-                  <UIcon
-                    :name="item.kind === 'inline' ? 'i-lucide-message-square' : 'i-lucide-git-commit-horizontal'"
-                    class="size-3.5 self-center"
-                  />
-                </span>
-                <span :title="eventTitle(item)">
-                  <span v-if="eventActor(item)" class="font-medium text-toned">{{ eventActor(item) }}</span>
-                  {{ eventText(item) }} · {{ eventAgo(item) }}
-                </span>
-              </div>
+              <DetailTimelineEvent v-else :item="item" :now="now" />
             </template>
           </div>
 
