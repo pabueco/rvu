@@ -87,5 +87,5 @@ const items = computed(() => {
     </template>
   </UDropdownMenu>
 
-  <SidebarCheckoutDialog v-model:open="checkoutOpen" :repo="pr.repo" />
+  <CheckoutDialog v-model:open="checkoutOpen" :repo="pr.repo" />
 </template>

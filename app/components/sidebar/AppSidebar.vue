@@ -51,7 +51,7 @@ const freeWorktrees = computed(() => worktreeGroups.value.find(g => g.id === 'fr
           :current="selection.kind === 'overview'"
           @select="select({ kind: 'overview' })"
         >
-          <SidebarCountBadge v-if="yourMoves" :count="yourMoves" />
+          <CountBadge v-if="yourMoves" :count="yourMoves" />
         </SidebarNavRow>
       </AppTooltip>
       <AppTooltip :text="navHints.inbox(folderCounts.inbox)" :shortcut="[inbox.shortcut]" side="right">
@@ -62,7 +62,7 @@ const freeWorktrees = computed(() => worktreeGroups.value.find(g => g.id === 'fr
           @select="openFolder(inbox.id)"
         >
           <UnreadDot v-if="unread.folders.has(inbox.id)" />
-          <SidebarCountBadge v-if="folderCounts.inbox" :count="folderCounts.inbox" />
+          <CountBadge v-if="folderCounts.inbox" :count="folderCounts.inbox" />
         </SidebarNavRow>
       </AppTooltip>
       <!-- Overview and Inbox are where the work is; the rest is checked now and then. -->

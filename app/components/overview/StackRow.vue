@@ -110,7 +110,7 @@ useScrollIntoView(root, () => props.current)
     </span>
 
     <span class="flex justify-center">
-      <SidebarCountBadge v-if="stack.needsYou" :count="stack.needsYou" />
+      <CountBadge v-if="stack.needsYou" :count="stack.needsYou" />
     </span>
 
     <span class="text-right text-sm tabular-nums" :class="timeClass">{{ ago }}</span>

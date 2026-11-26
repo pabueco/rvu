@@ -186,7 +186,7 @@ async function startEdit() {
       <span class="flex min-w-0 items-center gap-1.5 pe-1.5 text-sm whitespace-nowrap">
         <span class="font-medium text-toned">{{ author }}</span>
         <InlineTag v-if="isBot" class="text-muted">bot</InlineTag>
-        <ReviewBadge v-if="event.reviewState" :state="event.reviewState" />
+        <DetailReviewBadge v-if="event.reviewState" :state="event.reviewState" />
         <span class="min-w-0 flex-1 truncate text-muted">{{ preview }}</span>
         <time :datetime="event.at" :title="absolute" class="text-xs text-muted">{{ shortAgo(event.at, now) }}</time>
         <UIcon name="i-lucide-chevron-right" class="size-3 shrink-0 text-dimmed" />
@@ -208,7 +208,7 @@ async function startEdit() {
             <UIcon name="i-lucide-link" class="size-3" />{{ linkGroup }}
           </span>
           <span v-if="event.kind === 'description'" class="min-w-0 truncate text-muted">opened this PR</span>
-          <ReviewBadge v-if="event.reviewState" :state="event.reviewState" />
+          <DetailReviewBadge v-if="event.reviewState" :state="event.reviewState" />
           <AppTooltip v-if="event.pending" text="In your review. Nobody sees it until you submit the review.">
             <UBadge label="Pending" variant="soft" color="draft" />
           </AppTooltip>

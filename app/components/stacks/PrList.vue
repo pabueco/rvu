@@ -11,9 +11,9 @@ const props = defineProps<{
   currentPrKey?: string | null
   /** Dims the PRs in other turns. */
   highlight?: Turn | null
-  /** What the rows' time says, see `PrRow`. */
+  /** What the rows' time says, see `StacksPrRow`. */
   time?: 'updated' | 'waiting'
-  /** Picking PRs to change together, see `PrRow`. */
+  /** Picking PRs to change together, see `StacksPrRow`. */
   selecting?: boolean
   selectedKeys?: ReadonlySet<string>
 }>()
@@ -63,7 +63,7 @@ const paths = computed(() => {
 
     <ol>
       <li v-for="member in members" :key="member.pr.key">
-        <PrRow
+        <StacksPrRow
           :item="member"
           :current="member.pr.key === currentPrKey"
           :dimmed="Boolean(highlight && member.turn !== highlight)"

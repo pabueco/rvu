@@ -30,7 +30,7 @@ const authorOf = (m: StackPr) => {
     <template #content>
       <div class="w-80 max-w-full p-1 text-sm">
         <p class="flex items-center gap-1.5 px-2 pt-1 pb-1.5 text-xs text-muted">
-          <SidebarPrGlyph :tone="lead.progress?.tone ?? null" />
+          <PrGlyph :tone="lead.progress?.tone ?? null" />
           <span :class="progressLabelClass(lead.progress?.tone)">{{ status }}</span>
           <span v-if="prs.length > 1">· {{ prs.length }} PRs</span>
         </p>

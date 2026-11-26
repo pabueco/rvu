@@ -63,11 +63,7 @@ const title = computed(() =>
           <UIcon name="i-lucide-message-square" class="size-3.5" />
           {{ threads.count }}
         </span>
-        <SidebarCountBadge
-          v-if="threads.needsYou"
-          :count="threads.needsYou"
-          :aria-label="`${threads.needsYou} need you`"
-        />
+        <CountBadge v-if="threads.needsYou" :count="threads.needsYou" :aria-label="`${threads.needsYou} need you`" />
       </template>
       <PrStats
         :stats="{ additions: file.additions, deletions: file.deletions, changedFiles: 1 }"

@@ -115,12 +115,12 @@ const list = computed(() => {
       </AppTooltip>
     </UDashboardGroup>
     <CommandBar />
-    <DetailAddLinkDialog />
+    <AddLinkDialog />
     <SettingsDialog v-model:open="settingsOpen" />
     <!-- After Settings, which opens it, so it stacks on top. -->
-    <SidebarActionEditDialog />
-    <SidebarHelpDialog v-model:open="helpOpen" />
+    <ActionsEditDialog />
+    <HelpDialog v-model:open="helpOpen" />
     <ShortcutsDialog v-model:open="shortcutsOpen" />
-    <SidebarAddRepoDialog v-model:open="addRepoOpen" />
+    <AddRepoDialog v-model:open="addRepoOpen" />
   </div>
 </template>

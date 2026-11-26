@@ -170,5 +170,5 @@ const groups = computed(() => [
       </UCommandPalette>
     </template>
   </UModal>
-  <SidebarCheckoutDialog v-if="checkoutRepo" :open="true" :repo="checkoutRepo" @update:open="checkoutRepo = null" />
+  <CheckoutDialog v-if="checkoutRepo" :open="true" :repo="checkoutRepo" @update:open="checkoutRepo = null" />
 </template>

@@ -22,7 +22,7 @@ const groupsOf = (node: GroupNode<T>) => prsOf(node).map(group => ({ group, head
 <template>
   <div class="space-y-1.5">
     <div v-for="node in nodes" :key="`${node.kind}:${node.key}`" class="space-y-0.5">
-      <SidebarCollapseHeader
+      <CollapseHeader
         v-if="node.kind === 'stack'"
         :collapsed="collapsed(node)"
         chevron-end
@@ -34,7 +34,7 @@ const groupsOf = (node: GroupNode<T>) => prsOf(node).map(group => ({ group, head
         }}</span>
         <InlineTag class="shrink-0 text-muted tabular-nums">{{ node.count }}</InlineTag>
         <span class="flex-1" />
-      </SidebarCollapseHeader>
+      </CollapseHeader>
 
       <div
         v-if="node.kind === 'pr' || !collapsed(node)"
@@ -43,11 +43,7 @@ const groupsOf = (node: GroupNode<T>) => prsOf(node).map(group => ({ group, head
       >
         <div v-for="{ group, header } in groupsOf(node)" :key="group.key" class="space-y-0.5">
           <template v-if="prHasHeader(group)">
-            <SidebarCollapseHeader
-              :collapsed="collapsed(group)"
-              chevron-end
-              @toggle="toggle(groupCollapseKey(group), false)"
-            >
+            <CollapseHeader :collapsed="collapsed(group)" chevron-end @toggle="toggle(groupCollapseKey(group), false)">
               <span class="min-w-0 flex items-baseline gap-1.5" :title="header?.fullTitle ?? group.key">
                 <template v-if="header">
                   <span
@@ -61,7 +57,7 @@ const groupsOf = (node: GroupNode<T>) => prsOf(node).map(group => ({ group, head
               </span>
               <InlineTag class="shrink-0 text-muted tabular-nums">{{ group.items.length }}</InlineTag>
               <span class="flex-1" />
-            </SidebarCollapseHeader>
+            </CollapseHeader>
 
             <template v-if="!collapsed(group)">
               <div v-for="item in group.items" :key="itemKey(item)">

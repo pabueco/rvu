@@ -200,7 +200,7 @@ const toggleStackRow = (stack: StackView) => {
                 @toggle="toggleRow"
               />
             </div>
-            <PrRow
+            <StacksPrRow
               v-else
               :item="item.pr"
               :show-repo="!overviewRepo"

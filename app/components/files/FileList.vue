@@ -294,6 +294,6 @@ async function toggleSeen(file: FileChange) {
       </template>
     </div>
 
-    <SidebarCheckoutDialog v-if="currentPr" v-model:open="checkoutOpen" :repo="currentPr.repo" />
+    <CheckoutDialog v-if="currentPr" v-model:open="checkoutOpen" :repo="currentPr.repo" />
   </section>
 </template>

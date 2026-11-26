@@ -39,20 +39,20 @@ const reviewersTitle = computed(() => describeReviewers(props.item.progress?.peo
     :aria-current="selected ? 'true' : undefined"
     @click="select({ kind: 'pr', prKey: item.pr.key })"
   >
-    <SidebarPrGlyph :tone="tone" :title="reviewersTitle" :class="{ 'mt-0.5': !compact }" />
+    <PrGlyph :tone="tone" :title="reviewersTitle" :class="{ 'mt-0.5': !compact }" />
 
     <template v-if="compact">
       <span class="flex-1 truncate" :class="titleClass">{{ item.title.description }}</span>
-      <SidebarPrSignals :item="item" class="text-xs" />
+      <PrSignals :item="item" class="text-xs" />
       <UnreadDot v-if="hasUnreadRun" />
-      <SidebarCountBadge v-if="item.needsYou" :count="item.needsYou" />
+      <CountBadge v-if="item.needsYou" :count="item.needsYou" />
     </template>
 
     <span v-else class="flex-1 min-w-0 space-y-0.5">
       <span class="flex items-center gap-1.5">
         <span class="flex-1 truncate" :class="titleClass">{{ item.title.description }}</span>
         <UnreadDot v-if="hasUnreadRun" />
-        <SidebarCountBadge v-if="item.needsYou" :count="item.needsYou" />
+        <CountBadge v-if="item.needsYou" :count="item.needsYou" />
       </span>
       <!-- Never grows: the label truncates rather than wrap, so every row is as tall. -->
       <span class="flex h-4 items-center gap-2 whitespace-nowrap text-xs text-muted">
@@ -71,7 +71,7 @@ const reviewersTitle = computed(() => describeReviewers(props.item.progress?.peo
         </span>
         <!-- Outside what wraps away, so where it's checked out stays in sight. -->
         <WorktreeTag :pr="item.pr" />
-        <SidebarPrSignals :item="item" />
+        <PrSignals :item="item" />
       </span>
     </span>
   </button>

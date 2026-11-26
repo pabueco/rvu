@@ -41,13 +41,13 @@ const openCheck = (check: CheckItem) => void openExternal(check.url ?? `${props.
         </p>
         <div v-else class="max-h-96 overflow-y-auto p-1">
           <section v-for="section in sections" :key="section.kind">
-            <SidebarCollapseHeader
+            <CollapseHeader
               :collapsed="collapsed(section.kind)"
               @toggle="toggle(collapseKeys.checks(section.kind), COLLAPSED_BY_DEFAULT[section.kind])"
             >
               <span class="font-medium">{{ section.label }}</span>
               <span class="text-muted">{{ section.checks.length }}</span>
-            </SidebarCollapseHeader>
+            </CollapseHeader>
             <ul v-if="!collapsed(section.kind)">
               <li v-for="check in section.checks" :key="check.id ?? check.name">
                 <button

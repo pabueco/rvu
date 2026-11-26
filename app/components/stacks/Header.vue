@@ -42,7 +42,7 @@ const loading = computed(() => props.stack.members.some(member => isStatusLoadin
       <li v-for="bucket in stack.buckets" :key="bucket.turn" @mouseenter="emit('highlight', bucket.turn)">
         <UBadge variant="soft" :color="TURN_COLORS[bucket.turn]" class="gap-1.5" size="lg">
           <template #leading>
-            <SidebarPrGlyph :tone="TURN_GLYPHS[bucket.turn]" class="scale-90" />
+            <PrGlyph :tone="TURN_GLYPHS[bucket.turn]" class="scale-90" />
           </template>
           <span class="font-semibold">{{ bucket.label }}</span>
           <span v-if="bucket.waitingFor" class="opacity-80">{{ bucket.waitingFor }}</span>

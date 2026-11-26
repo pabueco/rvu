@@ -119,7 +119,7 @@ useScrollIntoView(root, () => props.current)
     </span>
     <span class="relative z-20 flex" :style="{ marginLeft: indent }">
       <USkeleton v-if="unknown" class="size-3.5 rounded-full" />
-      <SidebarPrGlyph v-else :tone="item.progress?.tone ?? null" />
+      <PrGlyph v-else :tone="item.progress?.tone ?? null" />
     </span>
 
     <span class="min-w-0" :style="{ paddingLeft: indent }">
@@ -171,7 +171,7 @@ useScrollIntoView(root, () => props.current)
 
     <span class="flex items-center text-sm">
       <USkeleton v-if="pending && !item.pr.signals" class="h-3 w-10" />
-      <SidebarPrSignals v-else :item="item" checks-popover />
+      <PrSignals v-else :item="item" checks-popover />
     </span>
 
     <span class="flex min-w-0 items-center gap-1.5">
@@ -185,7 +185,7 @@ useScrollIntoView(root, () => props.current)
     </span>
 
     <span class="flex justify-center">
-      <SidebarCountBadge v-if="item.needsYou" :count="item.needsYou" />
+      <CountBadge v-if="item.needsYou" :count="item.needsYou" />
     </span>
 
     <span class="text-right text-sm tabular-nums" :class="timeClass">{{ ago }}</span>

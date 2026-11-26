@@ -58,7 +58,7 @@ const hasUnreadRun = computed(() => props.stack.members.some(member => unread.va
           <!-- Open, its PRs say the same themselves. -->
           <template v-if="compact && collapsed">
             <UnreadDot v-if="hasUnreadRun" />
-            <SidebarCountBadge v-if="stack.needsYou" :count="stack.needsYou" />
+            <CountBadge v-if="stack.needsYou" :count="stack.needsYou" />
           </template>
           <UIcon
             name="i-lucide-chevron-right"
@@ -71,7 +71,7 @@ const hasUnreadRun = computed(() => props.stack.members.some(member => unread.va
           <StackSignals :signals="stack" />
           <template v-if="collapsed">
             <UnreadDot v-if="hasUnreadRun" />
-            <SidebarCountBadge v-if="stack.needsYou" :count="stack.needsYou" />
+            <CountBadge v-if="stack.needsYou" :count="stack.needsYou" />
           </template>
         </span>
       </span>

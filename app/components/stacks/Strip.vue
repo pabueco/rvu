@@ -150,7 +150,7 @@ const markStyle = (item: Placed) => ({
         >
           <!-- Scaled, so the box is narrowed to match and the pill stays tight. -->
           <span class="flex w-2.5 justify-center">
-            <SidebarPrGlyph :tone="item.mark.prs[0]!.progress?.tone ?? null" class="scale-75" />
+            <PrGlyph :tone="item.mark.prs[0]!.progress?.tone ?? null" class="scale-75" />
           </span>
           {{ item.mark.prs.length }}
         </span>
@@ -165,7 +165,7 @@ const markStyle = (item: Placed) => ({
           :aria-label="item.mark.pr.title.description"
           @click.stop="emit('open', item.mark.pr.pr.key)"
         >
-          <SidebarPrGlyph :tone="item.mark.pr.progress?.tone ?? null" />
+          <PrGlyph :tone="item.mark.pr.progress?.tone ?? null" />
         </button>
       </span>
     </StacksMarkPopover>
