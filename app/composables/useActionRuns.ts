@@ -22,11 +22,14 @@ import { disposeTerminal, lastTerminalSize } from '~/platform/terminals'
 import { errorText } from '~/errorText'
 import { onRunEnded, runCancel, runsList, runsPrune, runStart, type RunEnded } from '~/platform/runs'
 import { nowIso } from '~/time'
-import { notify } from './useNotifications'
 import { actionsPreference, runPanelCollapsedPreference } from './preferences/settings'
+import { useAttempt } from './useAttempt'
+import { notify } from './useNotifications'
 import { usePreferences } from './usePreferences'
-import { services, whenReady } from './workspace/services'
+import { useWindowFocus } from './useWindowFocus'
+import { useWorkspace } from './useWorkspace'
 import { useWorktrees } from './useWorktrees'
+import { services, whenReady } from './workspace/services'
 
 const {
   actions,

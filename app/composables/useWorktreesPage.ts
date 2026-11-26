@@ -4,9 +4,10 @@ import { stepItem } from '@core/views/navigation'
 import { branchesToLookUp, prsToRecheck, worktreeGroups, type WorktreeRow } from '@core/views/worktrees'
 import { errorText } from '~/errorText'
 import { openExternal } from '~/platform/tauri'
+import { useEditor } from './useEditor'
 import { useWorkspace } from './useWorkspace'
-import { services, whenReady } from './workspace/services'
 import { useWorktrees } from './useWorktrees'
+import { services, whenReady } from './workspace/services'
 
 /** PRs the host found for branches the app has none for. */
 const lookedUp = shallowRef<PullRequest[]>([])

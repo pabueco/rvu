@@ -8,8 +8,9 @@ import {
 import { LlmError } from '@core/llm/provider'
 import type { SidebarStack } from '@core/views/sidebar'
 import { STACK_NAMING_DEBOUNCE_MS } from '~/time'
-import { llmQueue, stackNamesEnabled } from './useLlm'
 import { stackNameStylePreference } from './preferences/settings'
+import { llmQueue, stackNamesEnabled } from './useLlm'
+import { useWorkspace } from './useWorkspace'
 import { services, whenReady } from './workspace/services'
 
 const SETTING_PREFIX = 'stackNames:'

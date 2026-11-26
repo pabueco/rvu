@@ -13,9 +13,10 @@ import {
   showNotification,
 } from '~/platform/tauri'
 import { NOTIFY_DEBOUNCE_MS } from '~/time'
-import { openRun } from './useActionRuns'
 import { notificationsPreference } from './preferences/settings'
+import { openRun } from './useActionRuns'
 import { usePreferences } from './usePreferences'
+import { useWorkspace } from './useWorkspace'
 import { services, whenReady } from './workspace/services'
 
 const BASELINE_SETTING = 'notifyBaseline'

@@ -4,6 +4,7 @@ import { prOf, worktreeOf, type LocalWorktree } from '@core/domain/worktrees'
 import { gitWorktrees, gitWorktreeStatus } from '~/platform/tauri'
 import { REFOCUS_AFTER_MS } from '~/time'
 import { usePreferences } from './usePreferences'
+import { useWindowFocus } from './useWindowFocus'
 import { useWorkspace } from './useWorkspace'
 import { whenReady } from './workspace/services'
 

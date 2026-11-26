@@ -1,5 +1,5 @@
-import { usePreferences } from './usePreferences'
 import { setWebviewZoom } from '~/platform/tauri'
+import { usePreferences } from './usePreferences'
 
 /**
  * Applies the chosen sizes and code font to the main window. `--content-font-size` drives

@@ -4,6 +4,7 @@ import { collapseKeys } from '@core/views/collapseKeys'
 import { filesOf, fileTree, treeRows } from '@core/views/fileTree'
 import { nextMatching, stepItem } from '@core/views/navigation'
 import { gitShowFile } from '~/platform/tauri'
+import { filesSourcePreference } from './preferences/settings'
 import {
   canComment,
   canCommentOn,
@@ -39,8 +40,9 @@ import {
   state,
 } from './prFiles/load'
 import { progress, seenOf, setSeen } from './prFiles/seen'
-import { filesSourcePreference } from './preferences/settings'
+import { useCollapsed } from './useCollapsed'
 import { usePreferences } from './usePreferences'
+import { useWindowFocus } from './useWindowFocus'
 import { useWorkspace } from './useWorkspace'
 import { services, whenReady } from './workspace/services'
 

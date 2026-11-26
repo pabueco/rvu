@@ -1,10 +1,19 @@
 import { useHotkeys, type UseHotkeyDefinition } from '@tanstack/vue-hotkeys'
 import { canToggleResolved } from '@core/domain/types'
-import { usePreferences } from './usePreferences'
 import { isPage, type PrTab } from '@core/views/selection'
 import type { RoleFilter } from '@core/views/roleFilter'
 import { CONTENT_TEXT_SIZE, UI_ZOOM } from '~/displaySize'
 import { SHORTCUTS, type ShortcutId } from '~/shortcuts'
+import { useAppDialogs } from './useAppDialogs'
+import { useAttempt } from './useAttempt'
+import { usePrCommands } from './usePrCommands'
+import { usePreferences } from './usePreferences'
+import { usePrFiles } from './usePrFiles'
+import { usePrSelection } from './usePrSelection'
+import { useStacks } from './useStacks'
+import { useThreadNavigation } from './useThreadNavigation'
+import { useWorkspace } from './useWorkspace'
+import { useWorktreesPage } from './useWorktreesPage'
 
 /** What each shortcut does, for the keys themselves and for the command bar. */
 export function useShortcutActions(): Record<ShortcutId, () => void> {

@@ -37,8 +37,8 @@ import {
   viewOf,
   waitingView,
 } from '@core/views/threadViews'
-import { stackNamesEnabled } from '../useLlm'
 import { overviewRepoPreference, providerModesPreference } from '../preferences/settings'
+import { stackNamesEnabled } from '../useLlm'
 import { usePreferences } from '../usePreferences'
 import {
   graphiteCheckouts,

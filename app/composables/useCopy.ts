@@ -1,4 +1,5 @@
 import { copyText } from '~/platform/tauri'
+import { useAttempt } from './useAttempt'
 
 /** Copies text and says so, naming what was copied. Turn off `showText` for text too long for a toast. */
 export function useCopy() {

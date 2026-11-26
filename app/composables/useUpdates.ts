@@ -2,6 +2,8 @@ import { isRunning } from '@core/actions/run'
 import { errorText } from '~/errorText'
 import { appRestart, checkForUpdate, listenTo, type Update } from '~/platform/tauri'
 import { UPDATE_CHECK_EVERY_MS } from '~/time'
+import { useActionRuns } from './useActionRuns'
+import { useAppDialogs } from './useAppDialogs'
 
 const OFFER_TOAST = 'update-offer'
 /** Its own toast, because the offer's closes itself once Install is clicked. */

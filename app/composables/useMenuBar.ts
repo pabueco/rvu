@@ -1,4 +1,3 @@
-import { usePreferences } from './usePreferences'
 import { filterByRole, roleCounts } from '@core/views/roleFilter'
 import { prGroupHeader, threadCard, type PrGroupHeader } from '@core/views/threadCard'
 import { groupByStackAndPr } from '@core/views/threadGroups'
@@ -13,6 +12,9 @@ import {
   type MenuBarState,
 } from '~/platform/menuBar'
 import { emitToWindow, listenTo, menuBarConfigure, openExternal, showMainWindow } from '~/platform/tauri'
+import { useDrafts } from './useDrafts'
+import { usePreferences } from './usePreferences'
+import { useWorkspace } from './useWorkspace'
 import { whenReady } from './workspace/services'
 
 const {
