@@ -100,7 +100,7 @@ async function discard() {
   <UModal
     v-model:open="confirmOpen"
     title="Discard your pending review?"
-    :description="`Its ${plural(comments.length, 'comment')} ${comments.length === 1 ? 'is' : 'are'} deleted from GitHub. This can’t be undone.`"
+    :description="`Its ${comments.length === 1 ? 'comment is' : `${comments.length} comments are`} deleted from GitHub. This can’t be undone.`"
   >
     <template #body>
       <div class="flex justify-end gap-2">
