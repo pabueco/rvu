@@ -109,21 +109,10 @@ function follow(messageId: string | null) {
   scrollToFollowed()
 }
 
-/** Removing the class first, with a layout between, restarts it on a thread opened again. */
-function highlightOpened() {
-  scroller.value?.querySelector('.message-highlight')?.classList.remove('message-highlight')
-  const target = messageElement(openedAt.value.messageId)
-  if (!target) return
-  void target.getBoundingClientRect()
-  target.classList.add('message-highlight')
-  target.addEventListener('animationend', () => target.classList.remove('message-highlight'), { once: true })
-}
-
 watch(
   openedAt,
   ({ messageId }) => {
     follow(messageId)
-    highlightOpened()
   },
   { flush: 'post', immediate: true },
 )
@@ -307,3 +296,34 @@ const emptyMessage = computed(() => {
     </template>
   </section>
 </template>
+
+<style scoped>
+/*
+ * A thread hangs off one line down its avatars, with its pushes on the line between the
+ * messages. An open message gets room on both sides, so it reads as one block, and the
+ * lines that aren't messages sit closer together.
+ */
+.thread-timeline {
+  position: relative;
+  /* A card's border and padding. Rows that aren't cards are inset by it, so all avatars share the line. */
+  --card-inset: calc(1px + 0.875rem);
+}
+/* Through the middle of the cards' 20px avatars. */
+.thread-timeline::before {
+  content: '';
+  position: absolute;
+  inset-block: 12px;
+  left: calc(var(--card-inset) + 0.625rem - 0.5px);
+  width: 1px;
+  background-color: var(--ui-border-accented);
+}
+.thread-timeline > * + * {
+  margin-top: 1.25rem;
+}
+.thread-timeline > :is([data-event], [data-collapsed]) + :is([data-event], [data-collapsed]) {
+  margin-top: 0.75rem;
+}
+.thread-timeline > [data-collapsed] + [data-collapsed] {
+  margin-top: 6px;
+}
+</style>

@@ -34,10 +34,20 @@ watch(startsFolded, folded => {
   open.value = !folded
 })
 // Unless it's what was asked for, such as the comment behind a PR link.
+const article = ref<HTMLElement | null>(null)
+const highlighted = ref(false)
 watch(
   openedAt,
-  ({ messageId }) => {
-    if (messageId === props.event.id) open.value = true
+  async ({ messageId }) => {
+    if (messageId !== props.event.id) return
+    open.value = true
+    if (!props.card) return
+
+    // Taking the class off first, with a layout between, restarts the animation on a message opened again.
+    highlighted.value = false
+    await nextTick()
+    void article.value?.getBoundingClientRect()
+    highlighted.value = true
   },
   { immediate: true },
 )
@@ -145,10 +155,12 @@ async function startEdit() {
 
 <template>
   <article
+    ref="article"
     class="group/message"
-    :class="layout"
+    :class="[layout, { 'message-highlight': highlighted }]"
     :data-collapsed="open ? undefined : ''"
     :data-pending="event.pending ? '' : undefined"
+    @animationend.self="highlighted = false"
   >
     <button
       v-if="!open"
@@ -266,3 +278,60 @@ async function startEdit() {
     </template>
   </article>
 </template>
+
+<style scoped>
+/*
+ * Opaque, so the line stops at the card instead of showing through it. A clamped
+ * description fades into `--message-bg`, falling back to the page outside a card.
+ */
+.message-card {
+  --message-bg: color-mix(in oklab, var(--ui-bg-elevated) 40%, var(--ui-bg));
+  position: relative;
+  padding: 0.625rem 0.875rem 0.875rem;
+  border: 1px solid color-mix(in oklab, var(--ui-border-accented) 70%, transparent);
+  border-radius: 0.5rem;
+  background-color: var(--message-bg);
+}
+.message-card[data-pending] {
+  border-style: dashed;
+  border-color: color-mix(in oklab, var(--ui-primary) 50%, transparent);
+}
+
+/* Says which message a thread opened at, in the colors of the selected card. */
+.message-highlight {
+  border-radius: 2px;
+  outline: 1px solid transparent;
+  outline-offset: 6px;
+  animation: message-highlight 2s ease-out;
+}
+@keyframes message-highlight {
+  0%,
+  35% {
+    background-color: color-mix(in oklab, var(--ui-primary) 8%, transparent);
+    box-shadow: 0 0 0 6px color-mix(in oklab, var(--ui-primary) 8%, transparent);
+    outline-color: color-mix(in oklab, var(--ui-primary) 45%, transparent);
+  }
+  100% {
+    background-color: transparent;
+    box-shadow: 0 0 0 6px transparent;
+    outline-color: transparent;
+  }
+}
+/* A card keeps its background, which the line would otherwise show through. */
+.message-card.message-highlight {
+  border-radius: 0.5rem;
+  outline-offset: 3px;
+  animation-name: message-card-highlight;
+}
+@keyframes message-card-highlight {
+  0%,
+  35% {
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--ui-primary) 8%, transparent);
+    outline-color: color-mix(in oklab, var(--ui-primary) 45%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 3px transparent;
+    outline-color: transparent;
+  }
+}
+</style>

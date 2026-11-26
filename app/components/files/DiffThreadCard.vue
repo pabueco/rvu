@@ -95,3 +95,13 @@ const menu = computed(() => [
     <p v-else-if="thread.pending" class="p-3 text-sm whitespace-pre-wrap select-text">{{ thread.pending.body }}</p>
   </FilesCommentCard>
 </template>
+
+<style scoped>
+/* A thread's messages without the line: a diff comment shows no pushes or other events between them. */
+.message-list > * + * {
+  margin-top: 1rem;
+}
+.message-list > [data-collapsed] + [data-collapsed] {
+  margin-top: 2px;
+}
+</style>
