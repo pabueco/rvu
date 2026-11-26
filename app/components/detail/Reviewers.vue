@@ -81,7 +81,6 @@ function detail(r: Reviewer) {
     <ReviewerSelect
       v-if="canRequest && currentPr"
       chevron-only
-      size="sm"
       :repo="currentPr.repo"
       :chosen="commands.requestedReviewers.value"
       :exclude="currentPr.author ? [currentPr.author.login] : []"

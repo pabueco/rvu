@@ -18,7 +18,7 @@ defineEmits<{ select: [] }>()
     type="button"
     class="w-full flex items-center gap-2 rounded-md px-2"
     :class="[
-      quiet ? 'py-0.5 text-sm' : 'py-1',
+      quiet ? 'py-1 text-sm' : 'py-1',
       current ? 'list-item-selected text-highlighted' : ['hover:bg-elevated/50', quiet ? 'text-toned' : 'text-default'],
     ]"
     :aria-current="current ? 'page' : undefined"

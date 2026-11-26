@@ -95,7 +95,6 @@ async function save() {
               <div class="min-w-0 flex-1 space-y-1">
                 <UInput
                   v-model="link.label"
-                  size="sm"
                   class="w-full"
                   :placeholder="draft.label || link.text"
                   :disabled="!link.picked"
@@ -104,14 +103,12 @@ async function save() {
                   <USelect
                     :model-value="matchKind(link)"
                     :items="matchItems"
-                    size="sm"
                     class="w-32 shrink-0"
                     :disabled="!link.picked"
                     @update:model-value="setMatch(link, $event as string, matchValue(link))"
                   />
                   <UInput
                     :model-value="matchValue(link)"
-                    size="sm"
                     class="min-w-0 flex-1 font-mono"
                     :disabled="!link.picked"
                     autocapitalize="off"
