@@ -1,8 +1,9 @@
+import type { BadgeProps } from '@nuxt/ui'
 import type { PrState } from '@core/domain/prStatus'
 import type { CheckKind } from '@core/domain/types'
 import type { DraftStatus } from '@core/drafts/drafts'
 
-export type BadgeColor = 'neutral' | 'primary' | 'secondary' | 'success' | 'warning' | 'caution' | 'error' | 'draft'
+export type BadgeColor = NonNullable<BadgeProps['color']>
 
 /** How something looks: `color` for a Nuxt UI component, `text` for a bare icon's class. */
 export interface Badge {

@@ -93,7 +93,7 @@ const VERDICTS: {
   send: string
 }[] = [
   { value: 'comment', label: 'Comment', badge: REVIEW_BADGES.commented, send: 'Submit review' },
-  // The menu's tick is smaller than the verdict's circle.
+  // The tick, as the menu and the Review button show it, is smaller than the verdict's circle.
   { value: 'approve', label: 'Approve', badge: { ...REVIEW_BADGES.approved, icon: 'i-lucide-check' }, send: 'Approve' },
   {
     value: 'request_changes',

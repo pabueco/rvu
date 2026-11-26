@@ -31,6 +31,9 @@ const {
 
 const selected = computed(() => selectedThreadKey.value === props.view.thread.key)
 
+/** Done here but not on the host, so the card says where it's still open. */
+const stillOpenOn = computed(() => (props.resolvable ? hostNameOf(props.view.pr.repo) : undefined))
+
 const button = ref<{ $el: HTMLElement } | null>(null)
 useScrollIntoView(button, () => selected.value)
 
@@ -58,7 +61,7 @@ const menu = computed(() => [
       :selected="selected"
       :dimmed="dimmed"
       :show-state="showState"
-      :still-open-on="resolvable ? hostNameOf(view.pr.repo) : undefined"
+      :still-open-on="stillOpenOn"
       :hide-review-size="hideReviewSize"
       @click="openThread(view)"
     />

@@ -43,7 +43,10 @@ const stateTip = computed(() => {
 })
 
 const url = computed(() => props.thread.view?.thread.url ?? props.thread.pending?.url ?? '')
-const host = computed(() => (currentPr.value ? hostNameOf(currentPr.value.repo) : 'GitHub'))
+const host = computed(() => {
+  const repo = props.thread.view?.pr.repo ?? currentPr.value?.repo
+  return repo ? hostNameOf(repo) : 'GitHub'
+})
 const menu = computed(() => [
   [
     { label: `Open on ${host.value}`, icon: 'i-lucide-external-link', onSelect: () => openExternal(url.value) },
