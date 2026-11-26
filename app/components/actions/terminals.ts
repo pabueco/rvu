@@ -23,8 +23,8 @@ const entries = new Map<string, TerminalEntry>()
 /** What a new run starts at: the size the last shown terminal measured. */
 let lastSize = { cols: 100, rows: 30 }
 /**
- * The code font, or Menlo, which xterm measures reliably. Not its feature settings: the
- * terminal draws a grid of cells, which ligatures would break.
+ * The code font if a canvas can draw it, or else Menlo, which ships with macOS. Not its
+ * feature settings: the terminal draws a grid of cells, which ligatures would break.
  */
 const DEFAULT_FONT_FAMILY = 'Menlo, monospace'
 let font = { size: 13, family: DEFAULT_FONT_FAMILY }
@@ -104,9 +104,36 @@ export function disposeTerminal(runId: string) {
   entries.delete(runId)
 }
 
+const PROBE_TEXT = 'W'.repeat(10)
+
+/**
+ * Whether a canvas draws `family` as the page does. xterm measures and draws in canvases,
+ * and WebKit's can't see fonts installed only for the user (`~/Library/Fonts`): they fall
+ * back to serif, which spreads every cell and draws the rest in another font.
+ */
+function canvasDrawsLikePage(family: string): boolean {
+  const cssFont = `16px ${family}`
+  const context = document.createElement('canvas').getContext('2d')
+  if (!context) return false
+  context.font = cssFont
+  const canvasWidth = context.measureText(PROBE_TEXT).width
+
+  const probe = document.createElement('span')
+  probe.style.font = cssFont
+  probe.style.position = 'absolute'
+  probe.style.visibility = 'hidden'
+  probe.textContent = PROBE_TEXT
+  document.body.appendChild(probe)
+  const pageWidth = probe.getBoundingClientRect().width
+  probe.remove()
+
+  return Math.abs(canvasWidth - pageWidth) < 0.5
+}
+
 /** `family` is a CSS font-family list, or empty for the default. */
 export function setTerminalFont(size: number, family: string) {
-  font = { size, family: family || DEFAULT_FONT_FAMILY }
+  const usable = family && canvasDrawsLikePage(family)
+  font = { size, family: usable ? family : DEFAULT_FONT_FAMILY }
   for (const { term } of entries.values()) {
     term.options.fontSize = font.size
     term.options.fontFamily = font.family
