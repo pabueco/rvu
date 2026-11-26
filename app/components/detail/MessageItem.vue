@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { previewOf, shortAgo } from '@core/domain/preview'
-import { REACTIONS, reactorsLabel } from '@core/domain/reactions'
 import { inlineCommentsLabel } from '@core/domain/threadTimeline'
 import type { ThreadView } from '@core/domain/threadView'
-import type { ConvEvent, ReactorLists } from '@core/domain/types'
+import type { ConvEvent } from '@core/domain/types'
 import { editKey } from '@core/drafts/drafts'
 
 /**
@@ -22,7 +21,6 @@ const props = defineProps<{
   card?: boolean
   highlight?: { messageId: string } | null
 }>()
-const { react, reactorsOf } = useMessageActions()
 const { openedAt, currentLinkComments } = useWorkspace()
 const { drafts } = useDrafts()
 
@@ -73,26 +71,8 @@ const preview = computed(
     (props.event.inlineCommentCount ? inlineCommentsLabel(props.event.inlineCommentCount) : ''),
 )
 
-const clampBox = ref<HTMLElement | null>(null)
+/** Whether a clamped text was asked for in full. Here, so folding or editing the message keeps it. */
 const showsAll = ref(false)
-const overflows = ref(false)
-// Images load late, so this watches the text grow as well as the box.
-const clampSize = new ResizeObserver(() => {
-  const box = clampBox.value
-  overflows.value = Boolean(box && box.scrollHeight > box.clientHeight + 1)
-})
-// The clamp can switch on for the same box: going from the description's own thread to the
-// main thread keeps this message, as both show the same event.
-watch(
-  [clampBox, () => props.clamped],
-  ([box, clamped]) => {
-    clampSize.disconnect()
-    if (box && clamped) [box, ...box.children].forEach(el => clampSize.observe(el))
-  },
-  { flush: 'post' },
-)
-onUnmounted(() => clampSize.disconnect())
-const clamps = computed(() => props.clamped && !showsAll.value)
 
 const absolute = computed(() => new Date(props.event.at).toLocaleString())
 
@@ -102,39 +82,6 @@ const layout = computed(() => {
   if (props.card) return 'grid grid-cols-[1.25rem_minmax(0,1fr)] gap-x-1.5 ps-(--card-inset)'
   return 'grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-2.5'
 })
-
-const chips = computed(() =>
-  (props.event.reactions ?? []).map(reaction => ({
-    ...reaction,
-    ...REACTIONS.find(r => r.content === reaction.content)!,
-  })),
-)
-
-const reactors = shallowRef<ReactorLists | null>(null)
-const reactorsFailed = ref(false)
-let latestReactors = 0
-
-async function loadReactors() {
-  const request = ++latestReactors
-  reactorsFailed.value = false
-  const lists = await reactorsOf(props.event)
-  if (request !== latestReactors) return
-  reactors.value = lists ?? reactors.value
-  reactorsFailed.value = !lists
-}
-
-// Only once someone has looked. A pill being hovered would otherwise show the old names.
-watch(
-  () => props.event.reactions,
-  () => {
-    if (reactors.value) void loadReactors()
-  },
-)
-
-function reactorsText(chip: (typeof chips.value)[number]) {
-  if (!reactors.value) return reactorsFailed.value ? chip.label : 'Loading…'
-  return reactorsLabel(reactors.value[chip.content] ?? [], chip.count) ?? chip.label
-}
 
 // The description keeps its headings at full size, as on GitHub.
 const markdownVariant = computed(() => (props.view.thread.kind === 'description' ? undefined : 'comment'))
@@ -246,46 +193,18 @@ async function startEdit() {
             { 'border-l-2 border-dashed border-draft/50 ps-2.5': event.pending && !card },
           ]"
         >
-          <div v-if="event.bodyHtml" ref="clampBox" class="relative" :class="{ 'max-h-48 overflow-hidden': clamps }">
-            <MarkdownBody :html="event.bodyHtml" :variant="markdownVariant" />
-            <div
-              v-if="clamps && overflows"
-              class="absolute inset-x-0 bottom-0 bg-linear-to-b from-transparent to-[var(--message-bg,var(--ui-bg))] to-60% pt-8"
-            >
-              <UButton
-                label="Show full description"
-                variant="link"
-                color="neutral"
-                class="px-0"
-                @click="showsAll = true"
-              />
-            </div>
-          </div>
+          <DetailClampedBody
+            v-if="event.bodyHtml"
+            v-model:shows-all="showsAll"
+            :html="event.bodyHtml"
+            :variant="markdownVariant"
+            :clamped="clamped"
+          />
           <p v-else-if="event.reviewState && !event.inlineCommentCount" class="text-sm text-muted">No comment.</p>
           <p v-if="event.inlineCommentCount" class="mt-1 text-xs text-muted">
             {{ inlineCommentsLabel(event.inlineCommentCount) }}
           </p>
-          <div v-if="chips.length" class="flex flex-wrap gap-1 pt-2">
-            <AppTooltip v-for="chip in chips" :key="chip.content" :text="reactorsText(chip)">
-              <!-- The tooltip goes on this, because a disabled button gets no pointer events. -->
-              <span class="inline-flex" @pointerenter="loadReactors" @focusin="loadReactors">
-                <!-- Without the right to react the chips still show the count, so they shouldn't look faded. -->
-                <UButton
-                  size="xs"
-                  :color="chip.viewerReacted ? 'primary' : 'neutral'"
-                  :variant="chip.viewerReacted ? 'subtle' : 'outline'"
-                  class="rounded-full tabular-nums disabled:cursor-default disabled:opacity-100"
-                  :aria-label="`${chip.label}: ${chip.count}`"
-                  :aria-pressed="chip.viewerReacted"
-                  :disabled="!event.remote?.can.react"
-                  @click="react(event, chip.content)"
-                >
-                  <span aria-hidden="true">{{ chip.emoji }}</span>
-                  <span>{{ chip.count }}</span>
-                </UButton>
-              </span>
-            </AppTooltip>
-          </div>
+          <DetailMessageReactions :event="event" />
         </div>
       </div>
     </template>
