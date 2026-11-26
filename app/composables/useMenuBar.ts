@@ -15,106 +15,110 @@ import {
 import { emitToWindow, listenTo, menuBarConfigure, openExternal, showMainWindow } from '~/platform/tauri'
 import { whenReady } from './workspace/services'
 
-async function setup() {
-  const {
-    inboxThreads,
-    findThread,
-    viewer,
-    titleParser,
-    repos,
-    syncStates,
-    reloading,
-    folderCounts,
-    stackOf,
-    roleOf,
-    openFromOutside,
-    openInPrView,
-    markRead,
-    markUnread,
-    markDone,
-    reload,
-    refreshIfStale,
-    threadUrlFor,
-  } = useWorkspace()
-  const { showInMenuBar, folderViews, setFolderView, folderFilters, setFolderFilter } = usePreferences()
+const {
+  inboxThreads,
+  findThread,
+  viewer,
+  titleParser,
+  repos,
+  syncStates,
+  reloading,
+  folderCounts,
+  stackOf,
+  roleOf,
+  openFromOutside,
+  openInPrView,
+  markRead,
+  markUnread,
+  markDone,
+  reload,
+  refreshIfStale,
+  threadUrlFor,
+} = useWorkspace()
+const { showInMenuBar, folderViews, setFolderView, folderFilters, setFolderFilter } = usePreferences()
+
+/** What went wrong with the panel's last action, for the panel to show. */
+const error = ref<string | null>(null)
+
+/** Everything the panel shows. */
+const state = computed<MenuBarState>(() => {
   const { draftStatuses } = useDrafts()
+  const inbox = inboxThreads.value
+  const filter = folderFilters.value.inbox
+  const views = filterByRole(inbox, filter, roleOf.value)
+  const items = views.map(view =>
+    threadCard(view, viewer.value?.login ?? '', titleParser.value, draftStatuses.value.get(view.thread.key)),
+  )
+  const headers: Record<string, PrGroupHeader> = {}
+  for (const { pr } of views) headers[pr.key] ??= prGroupHeader(pr, titleParser.value)
+  return {
+    filter,
+    counts: roleCounts(inbox, roleOf.value),
+    items,
+    tree: folderViews.value.inbox === 'grouped' ? groupByStackAndPr(items, item => item.prKey, stackOf.value) : null,
+    headers,
+    sync: repos.value.flatMap(repo => {
+      const sync = syncStates.value[repo]
+      return sync
+        ? [
+            {
+              syncing: sync.syncing,
+              pending: sync.pending,
+              lastSyncedAt: sync.lastSyncedAt,
+              offline: sync.offline,
+              error: sync.error,
+            },
+          ]
+        : []
+    }),
+    reloading: reloading.value,
+    error: error.value,
+  }
+})
 
-  const error = ref<string | null>(null)
+const send = () => void emitToWindow(MENU_BAR_PANEL, MENU_BAR_STATE, state.value)
 
-  const state = computed<MenuBarState>(() => {
-    const inbox = inboxThreads.value
-    const filter = folderFilters.value.inbox
-    const views = filterByRole(inbox, filter, roleOf.value)
-    const items = views.map(view =>
-      threadCard(view, viewer.value?.login ?? '', titleParser.value, draftStatuses.value.get(view.thread.key)),
-    )
-    const headers: Record<string, PrGroupHeader> = {}
-    for (const { pr } of views) headers[pr.key] ??= prGroupHeader(pr, titleParser.value)
-    return {
-      filter,
-      counts: roleCounts(inbox, roleOf.value),
-      items,
-      tree: folderViews.value.inbox === 'grouped' ? groupByStackAndPr(items, item => item.prKey, stackOf.value) : null,
-      headers,
-      sync: repos.value.flatMap(repo => {
-        const sync = syncStates.value[repo]
-        return sync
-          ? [
-              {
-                syncing: sync.syncing,
-                pending: sync.pending,
-                lastSyncedAt: sync.lastSyncedAt,
-                offline: sync.offline,
-                error: sync.error,
-              },
-            ]
-          : []
-      }),
-      reloading: reloading.value,
-      error: error.value,
-    }
-  })
-
-  const send = () => void emitToWindow(MENU_BAR_PANEL, MENU_BAR_STATE, state.value)
-
-  async function run(action: MenuBarAction) {
-    if (action.kind === 'toggleGrouped')
-      return setFolderView('inbox', folderViews.value.inbox === 'grouped' ? 'flat' : 'grouped')
-    if (action.kind === 'setFilter') return setFolderFilter('inbox', action.filter)
-    if (action.kind === 'reload') return reload()
-    if (action.kind === 'openApp') return showMainWindow()
-    // Ahead of the lookup, because if the thread has moved on this still opens the inbox.
-    if (action.kind === 'open') {
+/** Does what the panel asked for. */
+async function run(action: MenuBarAction) {
+  if (action.kind === 'toggleGrouped')
+    return setFolderView('inbox', folderViews.value.inbox === 'grouped' ? 'flat' : 'grouped')
+  if (action.kind === 'setFilter') return setFolderFilter('inbox', action.filter)
+  if (action.kind === 'reload') return reload()
+  if (action.kind === 'openApp') return showMainWindow()
+  // Ahead of the lookup, because if the thread has moved on this still opens the inbox.
+  if (action.kind === 'open') {
+    await showMainWindow()
+    return openFromOutside(action.threadKey)
+  }
+  const { threadKey } = action
+  const view = findThread(threadKey)
+  if (!view) return
+  switch (action.kind) {
+    case 'browser':
+      return openExternal(threadUrlFor(view))
+    case 'prView':
       await showMainWindow()
-      return openFromOutside(action.threadKey)
-    }
-    const { threadKey } = action
-    const view = findThread(threadKey)
-    if (!view) return
-    switch (action.kind) {
-      case 'browser':
-        return openExternal(threadUrlFor(view))
-      case 'prView':
-        await showMainWindow()
-        return openInPrView(view)
-      case 'read':
-        return markRead(view)
-      case 'unread':
-        return markUnread(view)
-      case 'done':
-        return markDone(view)
-    }
+      return openInPrView(view)
+    case 'read':
+      return markRead(view)
+    case 'unread':
+      return markUnread(view)
+    case 'done':
+      return markDone(view)
   }
+}
 
-  async function runReportingError(action: MenuBarAction) {
-    error.value = null
-    try {
-      await run(action)
-    } catch (e) {
-      error.value = errorText(e)
-    }
+async function runReportingError(action: MenuBarAction) {
+  error.value = null
+  try {
+    await run(action)
+  } catch (e) {
+    error.value = errorText(e)
   }
+}
 
+/** Answers the panel, keeps it up to date, and shows or hides the item. */
+async function setup() {
   await listenTo<MenuBarAction>(MENU_BAR_ACTION, action => void runReportingError(action))
   // Before the panel can exist, so its first request can't be missed.
   await listenTo(MENU_BAR_READY, send)
