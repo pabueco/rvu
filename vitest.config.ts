@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import { defineVitestProject } from '@nuxt/test-utils/config'
-import { configDefaults, defineConfig } from 'vitest/config'
+import { defineConfig } from 'vitest/config'
 
 const alias = {
   '@core': fileURLToPath(new URL('./core', import.meta.url)),
@@ -16,17 +16,16 @@ export default defineConfig({
         test: {
           name: 'unit',
           include: ['core/**/*.test.ts', 'adapters/**/*.test.ts', 'app/**/*.test.ts'],
-          exclude: [...configDefaults.exclude, 'app/scenarios/**'],
           environment: 'node',
         },
       },
       await defineVitestProject({
         test: {
           name: 'scenarios',
-          include: ['app/scenarios/**/*.test.ts'],
+          include: ['tests/scenarios/**/*.test.ts'],
           environment: 'nuxt',
           environmentOptions: { nuxt: { domEnvironment: 'jsdom' } },
-          setupFiles: ['app/scenarios/harness/setup.ts'],
+          setupFiles: ['tests/scenarios/harness/setup.ts'],
         },
       }),
     ],
@@ -35,7 +34,7 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['core/**', 'adapters/**', 'app/**/*.ts'],
-      exclude: ['**/*.test.ts', '**/*.d.ts', 'app/scenarios/**', 'adapters/github/fakeTransport.ts'],
+      exclude: ['**/*.test.ts', '**/*.d.ts', 'adapters/github/fakeTransport.ts'],
       reporter: ['text-summary', 'text'],
     },
   },

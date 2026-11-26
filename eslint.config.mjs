@@ -14,7 +14,7 @@ export default withNuxt(
   },
   {
     // Fakes implement async interfaces with plain values, and `async` says so.
-    files: ['**/*.test.ts', 'tests/**', 'adapters/github/fakeTransport.ts', 'app/scenarios/**'],
+    files: ['**/*.test.ts', 'tests/**', 'adapters/github/fakeTransport.ts'],
     rules: { '@typescript-eslint/require-await': 'off' },
   },
   {

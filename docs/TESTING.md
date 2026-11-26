@@ -18,7 +18,7 @@ pnpm test:rust    # the Rust side
 
 ### Scenario tests
 
-`app/scenarios/*.test.ts` run in their own Vitest project, in a Nuxt environment. They pin how the app behaves through its composables: syncing, moving around, a PR's files and seen marks, drafts, action runs, PR commands, stacks, notifications, updates and worktrees.
+`tests/scenarios/*.test.ts` run in their own Vitest project, in a Nuxt environment. They pin how the app behaves through its composables: syncing, moving around, a PR's files and seen marks, drafts, action runs, PR commands, stacks, notifications, updates and worktrees.
 
 - **The real code runs.** That means the composables, the real `SqliteStore` and the migrations. The SQLite database is in memory.
 - **The outside world is faked.** GitHub is `harness/fakeGitHub.ts`, which records every write. Git output, action runs, the updater and the local model are scripted. Toasts, notifications and opened links are recorded. `harness/setup.ts` swaps the platform modules for these fakes, and each test gets its own world.
