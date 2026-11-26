@@ -8,6 +8,7 @@ import { openReviewRequests } from '@core/domain/reviewers'
 import { isAuthor, isDirectlyRequested } from '@core/domain/roles'
 import type { PendingReviewComment, ReviewVerdict } from '@core/domain/types'
 import { openExternal } from '~/platform/tauri'
+import { requestReplyFocus } from './useThreadNavigation'
 import { services } from './workspace/services'
 
 const handles = (logins: string[]) =>
@@ -131,7 +132,7 @@ export function usePrCommands() {
     else await openThread(main)
     // The reply box for that thread only exists after the next render.
     await nextTick()
-    useThreadNavigation().requestReplyFocus()
+    requestReplyFocus()
   }
 
   /** Opens a pending comment where it is: its thread here, or the host for a thread that's only in the review. */

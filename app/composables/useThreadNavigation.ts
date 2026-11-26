@@ -11,6 +11,11 @@ const focusRequest = ref(0)
 const quoteRequest = shallowRef<{ threadKey: string; text: string } | null>(null)
 let lastIndex = 0
 
+/** Asks the open thread's reply box to take the focus. Needs no setup, so it works after an `await`. */
+export function requestReplyFocus() {
+  focusRequest.value++
+}
+
 export function useThreadNavigation() {
   const { currentGroups, currentThreadTree, selectedThreadKey, stepToThread, select, threads, findThread, openThread } =
     useWorkspace()
@@ -111,9 +116,7 @@ export function useThreadNavigation() {
       const next = nextMatching(visibleRuns.value, run => run.id, selectedRunId.value, isUnread)
       if (next) selectedRunId.value = next.id
     },
-    requestReplyFocus: () => {
-      focusRequest.value++
-    },
+    requestReplyFocus,
     requestQuote: (threadKey: string, text: string) => {
       quoteRequest.value = { threadKey, text }
     },
