@@ -1,11 +1,8 @@
 import { GitHubAdapter } from '@adapters/github/adapter'
 import { migrate } from '@adapters/store/migrations'
 import { SqliteStore } from '@adapters/store/sqliteStore'
-import type { AttachmentFile } from '@core/compose/attachments'
-import type { MentionableUser } from '@core/compose/editing'
-import { overrideTime } from '@core/compose/reply'
 import type { ProviderMode } from '@core/domain/prLinks'
-import { latestActivityAt, MARKED_UNREAD, messageToOpenAt, type ThreadView } from '@core/domain/threadView'
+import { messageToOpenAt, type ThreadView } from '@core/domain/threadView'
 import type { Viewer } from '@core/domain/types'
 import { SyncEngine } from '@core/sync/engine'
 import { HostError } from '@core/sync/interfaces'
@@ -15,7 +12,7 @@ import { defaultThreadForPr } from '@core/views/navigation'
 import { matchesRole } from '@core/views/roleFilter'
 import { errorText } from '~/errorText'
 import { tauriDb, tauriTransport } from '~/platform/tauri'
-import { CLOSED_RETENTION_MS, nowIso } from '~/time'
+import { CLOSED_RETENTION_MS } from '~/time'
 import { checkoutsPreference, loadPreferences, providerModesPreference, usePreferences } from './usePreferences'
 import { runReadyCallbacks, services, setServices } from './workspace/services'
 import {
@@ -56,6 +53,18 @@ import {
   stopSyncing,
   syncRepo,
 } from './workspace/sync'
+import {
+  clearOverride,
+  linkReply,
+  loadMentionables,
+  markDone,
+  markRead,
+  markUnread,
+  renderPreview,
+  resolveThreads,
+  setResolved,
+  uploadAttachment,
+} from './workspace/threadActions'
 import {
   currentGroups,
   currentLinkComments,
@@ -394,20 +403,6 @@ async function showThread(view: ThreadView, messageId?: string) {
   if (view.unread) await markRead(view)
 }
 
-async function setReadThrough(threadKey: string, readThrough: string) {
-  const { store } = services()
-  local.value = {
-    ...local.value,
-    readThrough: { ...local.value.readThrough, [threadKey]: readThrough },
-  }
-  await store.markRead(threadKey, readThrough)
-}
-
-// The host's clock, not ours, so a skewed clock can't hide a new message.
-const markRead = (view: ThreadView) => setReadThrough(view.thread.key, latestActivityAt(view) ?? nowIso())
-
-const markUnread = (view: ThreadView) => setReadThrough(view.thread.key, MARKED_UNREAD)
-
 const REFRESH_AFTER_MS = 4 * 60_000
 const lastRefreshed = new Map<string, number>()
 
@@ -423,81 +418,6 @@ function refreshExpiringImages(view: ThreadView) {
   lastRefreshed.set(key, Date.now())
   void engine.refresh(key).catch(() => {})
 }
-
-async function setResolved(view: ThreadView, resolved: boolean) {
-  const { host, engine } = services()
-  if (!view.thread.remoteId) throw new Error('This thread can’t be resolved.')
-  const isResolved = await host.setThreadResolved(view.thread.remoteId, resolved)
-  await engine.applyResolved(view.pr.key, view.thread.key, isResolved)
-}
-
-/** One at a time, going on past failures, which it counts with the first error. */
-async function resolveThreads(views: ThreadView[]): Promise<{ failed: number; error: string | null }> {
-  let failed = 0
-  let error: string | null = null
-  for (const view of views) {
-    try {
-      await setResolved(view, true)
-    } catch (e) {
-      failed++
-      error ??= errorText(e)
-    }
-  }
-  return { failed, error }
-}
-
-async function markDone(view: ThreadView) {
-  const { store } = services()
-  // Already settled for everyone, so done would add nothing. A description has no turns.
-  if (view.thread.isResolved || view.thread.kind === 'description') return
-  const override = {
-    state: 'done' as const,
-    at: overrideTime(nowIso(), latestActivityAt(view)),
-  }
-  local.value = { ...local.value, overrides: { ...local.value.overrides, [view.thread.key]: override } }
-  await store.setOverride(view.thread.key, override)
-}
-
-async function clearOverride(view: ThreadView) {
-  const { store } = services()
-  const overrides = { ...local.value.overrides }
-  delete overrides[view.thread.key]
-  local.value = { ...local.value, overrides }
-  await store.setOverride(view.thread.key, null)
-}
-
-/** Applies a local link for a reply GitHub can't connect to its thread. */
-async function linkReply(threadKey: string, at: string) {
-  const { store } = services()
-  local.value = { ...local.value, sentReplies: { ...local.value.sentReplies, [threadKey]: at } }
-  await store.addSentLink(threadKey, at)
-}
-
-const MENTIONS_MAX_AGE_MS = 24 * 60 * 60_000
-const mentionsInFlight = new Set<string>()
-
-/** Mentionable users per repo: from the cache at once, refreshed daily behind it. */
-async function loadMentionables(repo: string) {
-  const { host, store } = services()
-  if (mentionsInFlight.has(repo)) return
-  mentionsInFlight.add(repo)
-  try {
-    const key = `mentionable:${repo}`
-    const cached = await store.getSetting<{ at: number; users: MentionableUser[] }>(key)
-    if (cached) mentionables.value = { ...mentionables.value, [repo]: cached.users }
-    if (cached && Date.now() - cached.at < MENTIONS_MAX_AGE_MS) return
-    const users = await host.mentionableUsers(repo)
-    mentionables.value = { ...mentionables.value, [repo]: users }
-    await store.setSetting(key, { at: Date.now(), users })
-  } catch {
-    // Without the list, typing an @login by hand still works.
-  } finally {
-    mentionsInFlight.delete(repo)
-  }
-}
-
-const renderPreview = (repo: string, text: string) => services().host.renderMarkdown(repo, text)
-const uploadAttachment = (repo: string, file: AttachmentFile) => services().host.uploadAttachment(repo, file)
 
 async function setCheckout(repo: string, path: string | null) {
   const next = { ...checkouts.value }
