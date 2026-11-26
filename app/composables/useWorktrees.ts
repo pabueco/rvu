@@ -47,17 +47,22 @@ async function refreshAll() {
   await Promise.all(repos.map(refresh))
 }
 
-// Not awaited, so the first sync doesn't wait for `git`.
-whenReady(() => {
-  void refreshAll()
-  watch(usePreferences().checkouts, () => void refreshAll())
-  // Commits and checkouts made in a terminal show up when the viewer comes back.
-  watch(useWindowFocus(), focused => {
-    if (!focused || Date.now() - focusRefreshedAt < REFOCUS_AFTER_MS) return
-    focusRefreshedAt = Date.now()
+let initialized = false
+
+function init() {
+  initialized = true
+  // Not awaited, so the first sync doesn't wait for `git`.
+  whenReady(() => {
     void refreshAll()
+    watch(usePreferences().checkouts, () => void refreshAll())
+    // Commits and checkouts made in a terminal show up when the viewer comes back.
+    watch(useWindowFocus(), focused => {
+      if (!focused || Date.now() - focusRefreshedAt < REFOCUS_AFTER_MS) return
+      focusRefreshedAt = Date.now()
+      void refreshAll()
+    })
   })
-})
+}
 
 const of = (pr: PullRequest) => worktreeOf(worktrees.value[pr.repo] ?? [], pr)
 
@@ -80,5 +85,6 @@ async function folderOf(pr: PullRequest): Promise<string | null> {
 
 /** Where PRs are checked out. Reads the workspace, which never reads this. */
 export function useWorktrees() {
+  if (!initialized) init()
   return { worktrees, of, checkedOutIn, folderOf, refresh, refreshAll }
 }

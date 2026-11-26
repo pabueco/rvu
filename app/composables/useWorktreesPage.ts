@@ -74,11 +74,16 @@ async function refresh() {
   await lookUpUnknown()
 }
 
-// From launch, not only on the page, so the sidebar's count of free worktrees is right
-// before the page is opened. Branches already asked about aren't asked again.
-whenReady(() => {
-  watch(useWorktrees().worktrees, () => void lookUpUnknown(), { immediate: true })
-})
+let initialized = false
+
+function init() {
+  initialized = true
+  // From launch, not only on the page, so the sidebar's count of free worktrees is right
+  // before the page is opened. Branches already asked about aren't asked again.
+  whenReady(() => {
+    watch(useWorktrees().worktrees, () => void lookUpUnknown(), { immediate: true })
+  })
+}
 
 function step(direction: 1 | -1) {
   const next = stepItem({ items: rows.value, keyOf: row => row.key, currentKey: cursor.value, lastIndex }, direction)
@@ -89,6 +94,7 @@ function step(direction: 1 | -1) {
 
 /** The Worktrees page: every folder the added repos are checked out in. */
 export function useWorktreesPage() {
+  if (!initialized) init()
   const editor = useEditor()
 
   /** A PR the app has opens in PR view, one only looked up on the host, and a branch without one in the editor. */

@@ -301,25 +301,31 @@ async function recoverInterrupted(draft: Draft) {
   })
 }
 
-whenReady(async () => {
-  const { store } = services()
-  const list = await store.listDrafts()
-  drafts.value = new Map(list.map(d => [d.threadKey, d]))
-  await autoSendPreference.load()
-  for (const draft of list) {
-    if (draft.status === 'sending') void recoverInterrupted(draft)
-  }
-})
+let initialized = false
 
-// Restacks wait for the person even with auto-send on: the fix may not be in yet.
-watch(prompts, list => {
-  if (!autoSend.value) return
-  for (const prompt of list) {
-    if (!prompt.looksLikeRestack) void sendPrompt(prompt)
-  }
-})
+function init() {
+  initialized = true
+  whenReady(async () => {
+    // Restacks wait for the person even with auto-send on: the fix may not be in yet.
+    watch(prompts, list => {
+      if (!autoSend.value) return
+      for (const prompt of list) {
+        if (!prompt.looksLikeRestack) void sendPrompt(prompt)
+      }
+    })
+
+    const { store } = services()
+    const list = await store.listDrafts()
+    drafts.value = new Map(list.map(d => [d.threadKey, d]))
+    await autoSendPreference.load()
+    for (const draft of list) {
+      if (draft.status === 'sending') void recoverInterrupted(draft)
+    }
+  })
+}
 
 export function useDrafts() {
+  if (!initialized) init()
   return {
     drafts,
     writtenDrafts,

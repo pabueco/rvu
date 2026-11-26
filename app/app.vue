@@ -3,16 +3,27 @@ import { HotkeysProvider } from '@tanstack/vue-hotkeys'
 import { ghStatus, insideMenuBarPanel, insideTauri, openExternal, type GhStatus } from '~/platform/tauri'
 
 const { phase, failure, start } = useWorkspace()
-// Loading these registers their startup work, which has to happen before `start`.
-useDrafts()
-useNotifications()
-useStackNames()
-useMenuBar()
-useActionRuns()
-useTheme()
 
 // The panel only shows what the main window sends it, so it never starts anything.
 const isPanel = insideMenuBarPanel()
+
+// Starting these registers their startup work, which `start` then runs in this order.
+if (!isPanel) {
+  useDrafts()
+  useTheme()
+  useNotifications()
+  useStackNames()
+  useMenuBar()
+  useActionRuns()
+  useEditor()
+  useCodeDisplay()
+  useWorktrees()
+  useWorktreesPage()
+  usePrFiles()
+  useStacks()
+  usePrSelection()
+}
+
 // Here rather than in the shell, so a broken release can still be replaced from the
 // setup and error screens.
 if (!isPanel && insideTauri()) useUpdates()

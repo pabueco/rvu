@@ -4,7 +4,7 @@ import { plural } from '@core/domain/words'
 import { errorText } from '~/errorText'
 import { useStacks } from './useStacks'
 import { useWorkspace } from './useWorkspace'
-import { services } from './workspace/services'
+import { services, whenReady } from './workspace/services'
 
 const selecting = ref(false)
 const selectedKeys = shallowRef(new Set<string>())
@@ -144,7 +144,9 @@ let initialized = false
 
 function init() {
   initialized = true
-  watch(screen, () => setSelecting(false))
+  whenReady(() => {
+    watch(screen, () => setSelecting(false))
+  })
 }
 
 /** Selecting PRs on the Stack tab or the Overview, and changing them together. */

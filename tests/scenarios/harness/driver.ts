@@ -399,17 +399,24 @@ afterEach(() => {
   if (missing.length) throw new Error(`The app called what FakeGitHub doesn't implement: ${missing.join(', ')}`)
 })
 
-/** Loads the composables `app/app.vue` loads, in its order, and starts the workspace. */
+/** Starts the composables `app/app.vue` starts, in its order, and then the workspace. */
 async function startApp() {
   const { useWorkspace } = await import('~/composables/useWorkspace')
   const workspace = useWorkspace()
   const preferences = (await import('~/composables/usePreferences')).usePreferences()
   const drafts = (await import('~/composables/useDrafts')).useDrafts()
+  ;(await import('~/composables/useTheme')).useTheme()
   ;(await import('~/composables/useNotifications')).useNotifications()
   const stackNames = (await import('~/composables/useStackNames')).useStackNames()
   ;(await import('~/composables/useMenuBar')).useMenuBar()
   const actionRuns = (await import('~/composables/useActionRuns')).useActionRuns()
-  ;(await import('~/composables/useTheme')).useTheme()
+  ;(await import('~/composables/useEditor')).useEditor()
+  ;(await import('~/composables/useCodeDisplay')).useCodeDisplay()
+  ;(await import('~/composables/useWorktrees')).useWorktrees()
+  ;(await import('~/composables/useWorktreesPage')).useWorktreesPage()
+  ;(await import('~/composables/usePrFiles')).usePrFiles()
+  ;(await import('~/composables/useStacks')).useStacks()
+  ;(await import('~/composables/usePrSelection')).usePrSelection()
   await workspace.start()
   return { workspace, preferences, drafts, stackNames, actionRuns }
 }
@@ -455,14 +462,11 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
   let updatesHost: VueWrapper | null = null
   try {
     started = await startApp()
-    // The PR header and the Files tab use it once the workspace is up.
+    // What components use once the workspace is up. `startApp` already started those that start.
     prFiles = (await import('~/composables/usePrFiles')).usePrFiles()
-    // Components call these, as `app.vue` doesn't. They also start `useStacks` loading PR
-    // details and `useWorktrees` refreshing, as components do in the app.
     prCommands = (await import('~/composables/usePrCommands')).usePrCommands()
     prSelection = (await import('~/composables/usePrSelection')).usePrSelection()
     stacks = (await import('~/composables/useStacks')).useStacks()
-    // Keyboard shortcuts call it, as `app.vue` doesn't.
     navigation = (await import('~/composables/useThreadNavigation')).useThreadNavigation()
     worktreesPage = (await import('~/composables/useWorktreesPage')).useWorktreesPage()
     worktreeActions = (await import('~/composables/useWorktreeActions')).useWorktreeActions()
