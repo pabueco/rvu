@@ -10,7 +10,7 @@ import {
   type CommandBarPr,
 } from '@core/views/commandBar'
 import { openExternal } from '~/platform/tauri'
-import { PR_STATE_BADGES } from '~/prStateBadges'
+import { PR_STATE_BADGES } from '~/badges'
 import { APP_COMMANDS, findShortcut, PR_COMMANDS, type ShortcutId } from '~/shortcuts'
 
 const { commandBarOpen: open } = useAppDialogs()

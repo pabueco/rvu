@@ -3,6 +3,7 @@ import { shortAgo } from '@core/domain/preview'
 import { reviewLabel, reviewStatus, type ReviewStatus } from '@core/domain/prStatus'
 import { REVIEWER_STATE_LABELS, reviewers, type Reviewer, type ReviewerState } from '@core/domain/reviewers'
 import type { PullSnapshot } from '@core/domain/types'
+import { REVIEW_BADGES, type Badge } from '~/badges'
 
 // The review status, with who reviews on hover, and for the PR's author the chevron that
 // changes who's asked. One control, so a status is never contradicted by a picker beside it
@@ -13,19 +14,19 @@ const { reviewBots, currentPr } = useWorkspace()
 const commands = usePrCommands()
 
 const BADGES = {
-  approved: { icon: 'i-lucide-circle-check', color: 'success' },
-  changes_requested: { icon: 'i-lucide-file-diff', color: 'caution' },
+  approved: REVIEW_BADGES.approved,
+  changes_requested: REVIEW_BADGES.changes_requested,
   review_required: { icon: 'i-lucide-eye', color: 'warning' },
   review_requested: { icon: 'i-lucide-eye', color: 'neutral' },
-} as const satisfies Record<ReviewStatus, { icon: string; color: string }>
-const ONLY_COMMENTS = { icon: 'i-lucide-message-square', color: 'neutral' } as const
+} as const satisfies Record<ReviewStatus, Pick<Badge, 'icon' | 'color'>>
+const ONLY_COMMENTS = REVIEW_BADGES.commented
 const NO_REVIEWERS = { icon: 'i-lucide-user', color: 'neutral', class: 'text-muted' } as const
 
 const ROW_ICONS: Record<ReviewerState, { name: string; class: string }> = {
-  changes_requested: { name: 'i-lucide-file-diff', class: 'text-caution' },
+  changes_requested: { name: REVIEW_BADGES.changes_requested.icon, class: REVIEW_BADGES.changes_requested.text },
   requested: { name: 'i-lucide-circle-dashed', class: 'text-dimmed' },
-  approved: { name: 'i-lucide-check', class: 'text-success' },
-  commented: { name: 'i-lucide-message-square', class: 'text-muted' },
+  approved: { name: 'i-lucide-check', class: REVIEW_BADGES.approved.text },
+  commented: { name: REVIEW_BADGES.commented.icon, class: REVIEW_BADGES.commented.text },
   dismissed: { name: 'i-lucide-circle-slash', class: 'text-dimmed' },
 }
 
@@ -34,7 +35,8 @@ const status = computed(() => reviewStatus(props.snapshot, reviewBots.value))
 const label = computed(() => reviewLabel(status.value, list.value.people))
 const badge = computed(() => {
   if (!label.value) return { ...NO_REVIEWERS, label: 'No reviewers' }
-  return { ...(status.value ? BADGES[status.value] : ONLY_COMMENTS), label: label.value }
+  const { icon, color } = status.value ? BADGES[status.value] : ONLY_COMMENTS
+  return { icon, color, label: label.value }
 })
 
 // People and bots are listed alike, the bots set apart and faded.

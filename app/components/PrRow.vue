@@ -4,6 +4,7 @@ import { sameLogin } from '@core/domain/threadState'
 import { describeReviewers, verdictGroups, type Reviewer, type Verdict } from '@core/domain/reviewers'
 import { isLongWait, prWaitingSince } from '@core/views/overview'
 import type { StackPr } from '@core/views/stacks'
+import { REVIEW_BADGES, type Badge } from '~/badges'
 import { PROGRESS_LABEL_CLASSES } from '~/progressStyles'
 import { LANE, ROW_COLUMNS, WIDE_ONLY } from '~/rowColumns'
 
@@ -48,11 +49,11 @@ const reviewerActor = (r: Reviewer) => ({
 
 // Each verdict is said once, in the status glyphs' shapes, followed by whoever gave it,
 // so faces can overlap without hiding what anyone said.
-const VERDICT_GLYPHS: Record<Verdict, { icon: string; color: string }> = {
-  changes_requested: { icon: 'i-lucide-file-diff', color: 'text-caution' },
-  approved: { icon: 'i-lucide-circle-check', color: 'text-success' },
-  commented: { icon: 'i-lucide-message-square', color: 'text-muted' },
-  pending: { icon: 'i-lucide-clock', color: 'text-muted' },
+const VERDICT_GLYPHS: Record<Verdict, Pick<Badge, 'icon' | 'text'>> = {
+  changes_requested: REVIEW_BADGES.changes_requested,
+  approved: REVIEW_BADGES.approved,
+  commented: REVIEW_BADGES.commented,
+  pending: { icon: 'i-lucide-clock', text: 'text-muted' },
 }
 /** Faces per verdict before the rest become a count. */
 const FACES = 3
@@ -160,7 +161,7 @@ watch(
       <AppTooltip v-else-if="item.progress?.people.length" :text="describeReviewers(item.progress.people)">
         <span class="flex items-center gap-2.5">
           <span v-for="group in reviewerGroups" :key="group.verdict" class="flex shrink-0 items-center gap-1">
-            <UIcon :name="group.glyph.icon" class="size-3.5 shrink-0" :class="group.glyph.color" />
+            <UIcon :name="group.glyph.icon" class="size-3.5 shrink-0" :class="group.glyph.text" />
             <span class="flex -space-x-1">
               <template v-for="r in group.faces" :key="r.name">
                 <UIcon v-if="r.kind === 'team'" name="i-lucide-users" class="size-[18px] text-muted" />

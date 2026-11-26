@@ -12,7 +12,7 @@ export default defineNuxtConfig({
   // Everything has to work offline: no remote fonts, icons bundled at build time.
   ui: {
     fonts: false,
-    theme: { colors: ['primary', 'secondary', 'success', 'info', 'warning', 'caution', 'error'] },
+    theme: { colors: ['primary', 'secondary', 'success', 'info', 'warning', 'caution', 'error', 'draft'] },
   },
   icon: {
     provider: 'none',
@@ -26,6 +26,8 @@ export default defineNuxtConfig({
         'lucide:git-pull-request',
         'lucide:git-merge',
         'lucide:git-pull-request-closed',
+        'lucide:circle-minus',
+        'lucide:circle-pause',
         'lucide:inbox',
         'lucide:file-pen-line',
         'lucide:square-terminal',

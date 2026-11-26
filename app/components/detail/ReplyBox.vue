@@ -4,6 +4,7 @@ import { hasUploadPlaceholder, UPLOAD_PENDING_MESSAGE } from '@core/compose/atta
 import { editorContextOf, quoteBlock } from '@core/compose/editing'
 import { canReplyIn, canResolve, type ReviewVerdict } from '@core/domain/types'
 import { canBeEmpty } from '@core/drafts/drafts'
+import { REVIEW_BADGES, type Badge } from '~/badges'
 import { services } from '~/composables/useWorkspace'
 import { errorText } from '~/errorText'
 
@@ -90,17 +91,16 @@ const reviewable = computed(
 const VERDICTS: {
   value: ReviewVerdict
   label: string
-  icon: string
-  color: 'neutral' | 'success' | 'caution'
+  badge: Badge
   send: string
 }[] = [
-  { value: 'comment', label: 'Comment', icon: 'i-lucide-message-square', color: 'neutral', send: 'Submit review' },
-  { value: 'approve', label: 'Approve', icon: 'i-lucide-check', color: 'success', send: 'Approve' },
+  { value: 'comment', label: 'Comment', badge: REVIEW_BADGES.commented, send: 'Submit review' },
+  // The menu's tick is smaller than the verdict's circle.
+  { value: 'approve', label: 'Approve', badge: { ...REVIEW_BADGES.approved, icon: 'i-lucide-check' }, send: 'Approve' },
   {
     value: 'request_changes',
     label: 'Request changes',
-    icon: 'i-lucide-file-diff',
-    color: 'caution',
+    badge: REVIEW_BADGES.changes_requested,
     send: 'Request changes',
   },
 ]
@@ -108,8 +108,8 @@ const verdict = computed(() => VERDICTS.find(v => v.value === review.value) ?? n
 const verdictMenu = computed(() => [
   VERDICTS.map(option => ({
     label: option.label,
-    icon: option.icon,
-    ui: { itemLeadingIcon: option.color === 'neutral' ? undefined : `text-${option.color}` },
+    icon: option.badge.icon,
+    ui: { itemLeadingIcon: option.badge.color === 'neutral' ? undefined : option.badge.text },
     type: 'checkbox' as const,
     checked: option.value === review.value,
     onSelect: () => setReview(props.view, option.value),
@@ -293,11 +293,11 @@ watch(quoteRequest, request => {
               <AppTooltip shortcut="reviewComment" text="Review the PR">
                 <UButton
                   :label="verdict ? `Review · ${verdict.label}` : 'Review'"
-                  :icon="verdict?.icon"
+                  :icon="verdict?.badge.icon"
                   trailing-icon="i-lucide-chevron-down"
                   role="tab"
                   :aria-selected="Boolean(verdict)"
-                  :color="verdict?.color ?? 'neutral'"
+                  :color="verdict?.badge.color ?? 'neutral'"
                   :variant="verdict ? 'soft' : 'ghost'"
                 />
               </AppTooltip>

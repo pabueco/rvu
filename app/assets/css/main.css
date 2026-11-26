@@ -38,6 +38,7 @@
   --ui-error: var(--ui-color-error-600);
   --ui-caution: var(--ui-color-caution-700);
   --ui-secondary: var(--ui-color-secondary-600);
+  --ui-draft: var(--ui-color-draft-600);
 }
 
 /* The selected item of a list: neutral, so blue keeps meaning that something needs the user. */

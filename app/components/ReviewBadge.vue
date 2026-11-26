@@ -1,17 +1,17 @@
 <script setup lang="ts">
+import { REVIEW_BADGES, type BadgeColor } from '~/badges'
+
 const props = defineProps<{ state: string }>()
 
 // The same icons and colors as the review badge in the PR header.
-const VERDICTS: Record<string, { label: string; icon: string; color: 'success' | 'caution' | 'neutral' }> = {
-  APPROVED: { label: 'Approved', icon: 'i-lucide-circle-check', color: 'success' },
-  CHANGES_REQUESTED: { label: 'Changes requested', icon: 'i-lucide-file-diff', color: 'caution' },
-  COMMENTED: { label: 'Commented', icon: 'i-lucide-message-square', color: 'neutral' },
+const VERDICTS: Record<string, { label: string; icon: string; color: BadgeColor }> = {
+  APPROVED: { label: 'Approved', ...REVIEW_BADGES.approved },
+  CHANGES_REQUESTED: { label: 'Changes requested', ...REVIEW_BADGES.changes_requested },
+  COMMENTED: { label: 'Commented', ...REVIEW_BADGES.commented },
   DISMISSED: { label: 'Dismissed', icon: 'i-lucide-circle-slash', color: 'neutral' },
 }
 
-const verdict = computed(
-  () => VERDICTS[props.state] ?? { label: 'Reviewed', icon: 'i-lucide-message-square', color: 'neutral' as const },
-)
+const verdict = computed(() => VERDICTS[props.state] ?? { label: 'Reviewed', ...REVIEW_BADGES.commented })
 </script>
 
 <template>

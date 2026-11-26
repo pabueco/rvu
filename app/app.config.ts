@@ -1,7 +1,8 @@
 export default defineAppConfig({
   ui: {
     // Secondary marks merged PRs, as on GitHub: blue already means something needs the user.
-    colors: { primary: 'blue', secondary: 'violet', neutral: 'zinc', caution: 'orange' },
+    // Draft is the user's own unsent writing: drafts and pending review comments.
+    colors: { primary: 'blue', secondary: 'violet', neutral: 'zinc', caution: 'orange', draft: 'fuchsia' },
     // The panels assume they fill the viewport, but the push banner sits above them.
     dashboardPanel: { slots: { root: 'min-h-0' } },
     // Hover and drag tint of every resize handle, including the ones the panels render.
