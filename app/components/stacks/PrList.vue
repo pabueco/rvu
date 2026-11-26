@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { Turn } from '@core/domain/stackTurn'
 import type { StackPr } from '@core/views/stacks'
-import { GLYPH_X, LANE, ROW_COLUMNS, ROW_HEIGHT } from '~/rowColumns'
+import { ROW_COLUMNS } from '~/rowColumns'
+import { laneX, railGeometry } from '~/stackGeometry'
 
 // A stack's PRs, top first, each a PR row whose glyph sits on a rail that shows what
 // it's stacked on. Side branches get lanes of their own, and their line curves into
@@ -19,46 +20,19 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ open: [prKey: string]; toggle: [prKey: string, range: boolean] }>()
 
-const TRUNK = 24
-/** How far a line stays clear of a glyph's center. */
-const CLEAR = 9
-
-const laneX = (depth: number) => GLYPH_X + depth * LANE
-const rowY = (index: number) => index * ROW_HEIGHT + ROW_HEIGHT / 2
-const railWidth = computed(() => laneX(Math.max(0, ...props.members.map(m => m.branchDepth))) + 12)
-const trunkY = computed(() => props.members.length * ROW_HEIGHT + TRUNK / 2)
-
-/** Line segments between glyphs, so a line never runs under one. */
-const paths = computed(() => {
-  const index = new Map(props.members.map((m, i) => [m.pr.key, i]))
-  const segments: string[] = []
-  props.members.forEach((member, i) => {
-    const parentIndex = member.parentKey ? index.get(member.parentKey) : undefined
-    const x = laneX(member.branchDepth)
-    const from = rowY(i) + CLEAR
-    if (parentIndex === undefined) {
-      segments.push(`M${x} ${from} V${trunkY.value - 5}`)
-      return
-    }
-    const parentX = laneX(props.members[parentIndex]!.branchDepth)
-    const to = rowY(parentIndex) - CLEAR
-    if (parentX === x) segments.push(`M${x} ${from} V${to}`)
-    else segments.push(`M${x} ${from} V${to - 12} C${x} ${to - 2} ${parentX} ${to - 8} ${parentX} ${to}`)
-  })
-  return segments
-})
+const rail = computed(() => railGeometry(props.members))
 </script>
 
 <template>
   <div class="relative">
     <svg
       class="pointer-events-none absolute left-0 top-0 z-10 text-(--ui-border-accented)"
-      :width="railWidth"
-      :height="trunkY + 6"
+      :width="rail.railWidth"
+      :height="rail.trunkY + 6"
       aria-hidden="true"
     >
-      <path v-for="(d, i) in paths" :key="i" :d="d" fill="none" stroke="currentColor" stroke-width="1.5" />
-      <rect :x="laneX(0) - 4" :y="trunkY - 4" width="8" height="8" rx="2" class="fill-(--ui-text-dimmed)" />
+      <path v-for="(d, i) in rail.paths" :key="i" :d="d" fill="none" stroke="currentColor" stroke-width="1.5" />
+      <rect :x="laneX(0) - 4" :y="rail.trunkY - 4" width="8" height="8" rx="2" class="fill-(--ui-text-dimmed)" />
     </svg>
 
     <ol>
