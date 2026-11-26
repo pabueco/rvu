@@ -6,7 +6,6 @@ import { isCollapsed, settledOf } from '@core/views/commentCollapse'
 import { commentItems, type CommentItem } from '@core/views/diffComments'
 import { COMMENT_COLUMN, COMMENT_GAP, commentLayoutFor, MIN_CODE_WIDTH_BESIDE } from '~/codeDisplay'
 import type { LineMark } from '~/diffMarks'
-import { errorText } from '~/errorText'
 
 /** A file's diff with its threads and new comments, at their lines or beside them. */
 const props = defineProps<{
@@ -21,7 +20,7 @@ const props = defineProps<{
 const files = usePrFiles()
 const { draftStatuses, newCommentsOn, startNewComment } = useDrafts()
 const { codeDisplay } = useCodeDisplay()
-const toast = useToast()
+const attempt = useAttempt()
 
 const commenting = computed(() => files.canCommentOn(props.file.path))
 const drafts = computed(() =>
@@ -143,11 +142,12 @@ const collapsed = (item: CommentItem) =>
 const focusing = ref<string | null>(null)
 
 async function startComment(place: CommentPlace) {
-  try {
-    focusing.value = await startNewComment(props.pr, props.file.path, place)
-  } catch (e) {
-    toast.add({ title: `Couldn’t start a comment: ${errorText(e)}`, color: 'error' })
-  }
+  await attempt(
+    async () => {
+      focusing.value = await startNewComment(props.pr, props.file.path, place)
+    },
+    message => `Couldn’t start a comment: ${message}`,
+  )
 }
 
 /** Locally, the old side is the local merge base, whose line numbers may not be GitHub's. */

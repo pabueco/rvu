@@ -6,7 +6,6 @@ import { prStateChanges, type ChangeablePrState } from '@core/domain/prStatus'
 import { openReviewRequests } from '@core/domain/reviewers'
 import { isAuthor, isDirectlyRequested } from '@core/domain/roles'
 import type { PendingReviewComment, ReviewVerdict } from '@core/domain/types'
-import { errorText } from '~/errorText'
 import { openExternal } from '~/platform/tauri'
 import { services } from './useWorkspace'
 
@@ -40,6 +39,7 @@ export function usePrCommands() {
   } = useWorkspace()
   const copy = useCopy()
   const toast = useToast()
+  const attempt = useAttempt()
 
   const provider = computed<Provider>(() => (currentPr.value ? providerOf(currentPr.value.repo) : 'github'))
   const hostName = computed(() => (currentPr.value ? hostNameOf(currentPr.value.repo) : 'GitHub'))
@@ -156,12 +156,7 @@ export function usePrCommands() {
     const review = pendingReview.value
     if (!pr || !review) return
     const { host, engine } = services()
-    try {
-      await host.deletePendingReview(review.id)
-    } catch (e) {
-      toast.add({ title: errorText(e), color: 'error' })
-      return
-    }
+    if (!(await attempt(() => host.deletePendingReview(review.id)))) return
     await engine.refresh(pr.key).catch(() => null)
   }
 
@@ -171,11 +166,9 @@ export function usePrCommands() {
     const pr = currentPr.value
     if (!pr) return
     const { host, engine } = services()
-    try {
+    await attempt(async () => {
       for (const change of prStateChanges(pr, target)) await host.changePrState(pr.nodeId, change)
-    } catch (e) {
-      toast.add({ title: errorText(e), color: 'error' })
-    }
+    })
     // Also after a failure, since one of two steps may have gone through.
     await engine.refresh(pr.key).catch(() => null)
   }
@@ -192,13 +185,11 @@ export function usePrCommands() {
     const { added, removed } = reviewerChanges(requestedReviewers.value, chosen)
     if (!pr || (!added.length && !removed.length)) return
     const { host, engine } = services()
-    try {
+    const asked = await attempt(async () => {
       if (added.length) await host.requestReviewers(pr.repo, pr.number, added)
       if (removed.length) await host.removeReviewRequests(pr.repo, pr.number, removed)
-      toast.add(reviewersChangedToast(added, removed))
-    } catch (e) {
-      toast.add({ title: errorText(e), color: 'error' })
-    }
+    })
+    if (asked) toast.add(reviewersChangedToast(added, removed))
     // Also after a failure, since asking may have gone through before taking back failed.
     await engine.refresh(pr.key).catch(() => null)
   }
@@ -206,11 +197,7 @@ export function usePrCommands() {
   /** Reads the PR again now, rather than when a sync gets to it. */
   async function refresh() {
     files.reload()
-    try {
-      await refreshCurrentPr()
-    } catch (e) {
-      toast.add({ title: errorText(e), color: 'error' })
-    }
+    await attempt(refreshCurrentPr)
   }
 
   return {

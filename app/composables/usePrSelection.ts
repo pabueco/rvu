@@ -11,6 +11,9 @@ const busy = ref(false)
 /** The PR clicked last, where a shift+click's range starts. */
 let anchor: string | null = null
 
+/** Taken when the composable is set up, as `useToast` only works there. */
+type Toast = ReturnType<typeof useToast>
+
 /** The Stack tab of one stack, or the Overview: where PRs can be selected, and leaving it ends selecting. */
 const screen = computed(() => {
   const { selection, currentStack } = useWorkspace()
@@ -53,12 +56,12 @@ function selectOnly(prKeys: string[]) {
  * one step of several may have gone through. Says how it went, or what failed.
  */
 async function run<T extends { pr: PullRequest }>(
+  toast: Toast,
   plans: T[],
   step: (plan: T) => Promise<void>,
   done: (count: string) => string,
   note?: string,
 ) {
-  const toast = useToast()
   if (!plans.length) {
     toast.add({ title: 'Nothing to change', description: note })
     return
@@ -99,7 +102,7 @@ const STATE_DONE: Record<BulkPrState, (count: string) => string> = {
   draft: count => `Converted ${count} to drafts`,
 }
 
-async function setState(target: BulkPrState) {
+async function setState(toast: Toast, target: BulkPrState) {
   const { viewer } = useWorkspace()
   if (!viewer.value) return
   const { host } = services()
@@ -110,6 +113,7 @@ async function setState(target: BulkPrState) {
   )
   const note = notYours ? `Left out ${plural(notYours, 'PR')} that aren’t yours.` : undefined
   await run(
+    toast,
     plans,
     async ({ pr, changes }) => {
       for (const change of changes) await host.changePrState(pr.nodeId, change)
@@ -119,7 +123,7 @@ async function setState(target: BulkPrState) {
   )
 }
 
-async function requestReviewers(logins: string[]) {
+async function requestReviewers(toast: Toast, logins: string[]) {
   if (!logins.length) return
   const { snapshots } = useWorkspace()
   const { host } = services()
@@ -128,6 +132,7 @@ async function requestReviewers(logins: string[]) {
     logins,
   )
   await run(
+    toast,
     plans,
     ({ pr, logins }) => host.requestReviewers(pr.repo, pr.number, logins),
     count => `Asked for review on ${count}`,
@@ -144,6 +149,8 @@ function init() {
 /** Selecting PRs on the Stack tab or the Overview, and changing them together. */
 export function usePrSelection() {
   if (!initialized) init()
+  const toast = useToast()
+
   return {
     canSelect: computed(() => screen.value !== null),
     selecting: readonly(selecting),
@@ -153,7 +160,7 @@ export function usePrSelection() {
     setSelecting,
     toggle,
     selectOnly,
-    setState,
-    requestReviewers,
+    setState: (target: BulkPrState) => setState(toast, target),
+    requestReviewers: (logins: string[]) => requestReviewers(toast, logins),
   }
 }

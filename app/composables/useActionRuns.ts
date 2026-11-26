@@ -226,6 +226,7 @@ export function useActionRuns() {
   const { snapshots } = useWorkspace()
   const { folderOf } = useWorktrees()
   const toast = useToast()
+  const attempt = useAttempt()
 
   /**
    * Selects it, unless that would take the viewer away from a program they're typing
@@ -309,11 +310,10 @@ export function useActionRuns() {
   async function cancel(run: ActionRun) {
     if (!isRunning(run)) return
     cancelling.value = new Set([...cancelling.value, run.id])
-    try {
-      await runCancel(run.id)
-    } catch (e) {
-      toast.add({ title: `Couldn’t cancel ${run.actionName}: ${errorText(e)}`, color: 'error' })
-    }
+    await attempt(
+      () => runCancel(run.id),
+      message => `Couldn’t cancel ${run.actionName}: ${message}`,
+    )
   }
 
   return {

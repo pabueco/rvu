@@ -1,6 +1,5 @@
 import { useHotkeys, type UseHotkeyDefinition } from '@tanstack/vue-hotkeys'
 import { canToggleResolved } from '@core/domain/types'
-import { errorText } from '~/errorText'
 import { isPage, type PrTab } from './useWorkspace'
 import type { RoleFilter } from '@core/views/roleFilter'
 import { CONTENT_TEXT_SIZE, UI_ZOOM } from '~/displaySize'
@@ -45,15 +44,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
   const { openSettings, shortcutsOpen, commandBarOpen, addRepoOpen } = useAppDialogs()
   const { panelCollapsed, setPanelCollapsed } = useActionRuns()
   const toast = useToast()
-
-  /** Runs an action on the open thread, reporting failures instead of hiding them. */
-  async function attempt(action: () => Promise<void>) {
-    try {
-      await action()
-    } catch (e) {
-      toast.add({ title: errorText(e), color: 'error' })
-    }
-  }
+  const attempt = useAttempt()
 
   /** From a smart folder, the open thread's PR comes up in PR view with that tab. */
   function showTab(tab: PrTab) {

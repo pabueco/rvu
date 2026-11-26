@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { filePatch, isGenerated } from '@core/domain/prFiles'
 import { plural } from '@core/domain/words'
-import { errorText } from '~/errorText'
 import { shortcutKeys } from '~/shortcuts'
 
 const files = usePrFiles()
 const commands = usePrCommands()
-const toast = useToast()
+const attempt = useAttempt()
 const { currentPr } = useWorkspace()
 
 const file = computed(() => files.selectedFile.value)
@@ -83,15 +82,9 @@ const menu = computed(() => [
 ])
 
 async function toggleSeen() {
-  if (!file.value) return
-  try {
-    await files.toggleSeen(file.value, { advance: true })
-  } catch (e) {
-    toast.add({
-      title: errorText(e),
-      color: 'error',
-    })
-  }
+  const current = file.value
+  if (!current) return
+  await attempt(() => files.toggleSeen(current, { advance: true }))
 }
 </script>
 

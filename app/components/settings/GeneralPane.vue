@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import { DEFAULT_NAMING_STYLE, MAX_NAMING_STYLE_LENGTH } from '@core/domain/stackNames'
-import { errorText } from '~/errorText'
 import { openAtLogin } from '~/platform/tauri'
 import { useEditedText } from './editedText'
 
 const { showInMenuBar, setShowInMenuBar } = useWorkspace()
 const { providers, providerId, status, ready, setProvider, refreshStatus } = useLlm()
 const { regenerateStackNames, namingStyle, setNamingStyle } = useStackNames()
-const toast = useToast()
+const attempt = useAttempt()
 
 const startsAtLogin = ref(false)
 void openAtLogin.get().then(on => {
@@ -17,12 +16,11 @@ void openAtLogin.get().then(on => {
 void refreshStatus()
 
 async function setStartsAtLogin(on: boolean) {
-  try {
-    await openAtLogin.set(on)
-    startsAtLogin.value = on
-  } catch (e) {
-    toast.add({ title: `Couldn’t change this: ${errorText(e)}`, color: 'error' })
-  }
+  const changed = await attempt(
+    () => openAtLogin.set(on),
+    message => `Couldn’t change this: ${message}`,
+  )
+  if (changed) startsAtLogin.value = on
 }
 
 const providerOptions = computed(() => [

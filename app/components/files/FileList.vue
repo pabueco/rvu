@@ -6,12 +6,11 @@ import type { CommentFilter } from '@core/views/diffComments'
 import { syncSummary } from '@core/views/localSync'
 import { plural } from '@core/domain/words'
 import type { LocalUnavailable } from '~/composables/usePrFiles'
-import { errorText } from '~/errorText'
 
 const { currentPr, viewer } = useWorkspace()
 const files = usePrFiles()
 const { isCollapsed, toggle } = useCollapsed()
-const toast = useToast()
+const attempt = useAttempt()
 const checkoutOpen = ref(false)
 
 const local = computed(() => files.state.value?.local ?? null)
@@ -155,11 +154,7 @@ const viewMenu = computed(() => [
 const indent = (depth: number) => 8 + depth * 18
 
 async function toggleSeen(file: FileChange) {
-  try {
-    await files.toggleSeen(file, { advance: false })
-  } catch (e) {
-    toast.add({ title: errorText(e), color: 'error' })
-  }
+  await attempt(() => files.toggleSeen(file, { advance: false }))
 }
 </script>
 

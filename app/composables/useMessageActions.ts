@@ -1,5 +1,4 @@
 import type { ConvEvent, ReactionContent, ReactorLists } from '@core/domain/types'
-import { errorText } from '~/errorText'
 import { services } from './useWorkspace'
 
 /** By message and its counts, so a new reaction asks again and a thread opened again doesn't. */
@@ -23,17 +22,7 @@ function reactorsOf(event: ConvEvent): Promise<ReactorLists | null> {
 
 /** Changing a message on the host. Each returns whether it worked, and reports it if not. */
 export function useMessageActions() {
-  const toast = useToast()
-
-  async function attempt(action: () => Promise<void>): Promise<boolean> {
-    try {
-      await action()
-      return true
-    } catch (e) {
-      toast.add({ title: errorText(e), color: 'error' })
-      return false
-    }
-  }
+  const attempt = useAttempt()
 
   /** The host's rendering of the text comes with this, and a failure only delays it to the next poll. */
   const refresh = (event: ConvEvent) =>
