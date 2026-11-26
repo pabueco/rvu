@@ -90,7 +90,9 @@ const actionsMenu = computed(() => {
       : []),
     [
       menuItem('openPr', `Open on ${commands.hostName.value}`, 'i-lucide-external-link', commands.openPr),
-      ...(onGraphite ? [menuItem('openOnGitHub', 'Open on GitHub', 'i-lucide-github', commands.openOnGitHub)] : []),
+      ...(onGraphite
+        ? [menuItem('openOnGitHub', 'Open on GitHub', 'i-lucide-external-link', commands.openOnGitHub)]
+        : []),
     ],
     [
       menuItem('copyPrLink', 'Copy link to PR', 'i-lucide-link', commands.copyPrLink),

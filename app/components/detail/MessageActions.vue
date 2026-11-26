@@ -98,7 +98,7 @@ const menu = computed(() => {
           ]
         : []),
       { label: `Open on ${host}`, icon: 'i-lucide-external-link', onSelect: open(url) },
-      ...(onGraphite ? [{ label: 'Open on GitHub', icon: 'i-lucide-github', onSelect: open(github) }] : []),
+      ...(onGraphite ? [{ label: 'Open on GitHub', icon: 'i-lucide-external-link', onSelect: open(github) }] : []),
     ],
     // Tools post links as conversation comments, such as a deployed preview.
     ...(event.actor?.kind === 'bot' &&
