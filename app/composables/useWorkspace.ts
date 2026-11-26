@@ -1,69 +1,67 @@
+import { parseBranchSummary } from '@adapters/git/branchSummary'
 import { GitHubAdapter } from '@adapters/github/adapter'
+import { localBranchesFromGtState } from '@adapters/graphite/state'
 import { migrate } from '@adapters/store/migrations'
 import { SqliteStore } from '@adapters/store/sqliteStore'
 import type { AttachmentFile } from '@core/compose/attachments'
 import type { MentionableUser } from '@core/compose/editing'
 import { overrideTime } from '@core/compose/reply'
 import {
-  firstCommentId,
-  PROVIDER_LABELS,
-  resolveProvider,
-  threadWebUrl,
-  type Provider,
-  type ProviderMode,
-} from '@core/domain/prLinks'
-import { deriveRole, type PrRole } from '@core/domain/roles'
-import { folderById, isFilterable, isFolderId, type FilterableFolder, type FolderId } from '@core/views/folders'
-import { filterByRole, matchesRole, roleCounts, type RoleCounts } from '@core/views/roleFilter'
-import { prGroupHeader, type PrGroupHeader } from '@core/views/threadCard'
-import { DEFAULT_POLICY, hasGraphiteComment, type StatePolicy } from '@core/domain/threadState'
-import {
   compileRule,
+  type LinkRule,
   linkSourceEvents,
   linkSources,
-  resolvePrLinks,
-  type LinkRule,
   type PrLinkGroup,
+  resolvePrLinks,
 } from '@core/domain/commentLinks'
 import {
+  firstCommentId,
+  type Provider,
+  PROVIDER_LABELS,
+  type ProviderMode,
+  resolveProvider,
+  threadWebUrl,
+} from '@core/domain/prLinks'
+import { titleParserFor } from '@core/domain/prTitle'
+import { deriveRole, type PrRole } from '@core/domain/roles'
+import { findStackName } from '@core/domain/stackNames'
+import { DEFAULT_POLICY, hasGraphiteComment, type StatePolicy } from '@core/domain/threadState'
+import {
   deriveThreadViews,
-  emptyLocalState,
   latestActivityAt,
   MARKED_UNREAD,
   messageToOpenAt,
-  type LocalState,
   type ThreadView,
 } from '@core/domain/threadView'
 import type { LocalBranch, PullRequest, PullSnapshot, Viewer } from '@core/domain/types'
 import { SyncEngine } from '@core/sync/engine'
-import { HostError, type RateBudget } from '@core/sync/interfaces'
+import { HostError } from '@core/sync/interfaces'
 import { nextDelayMs } from '@core/sync/schedule'
-import { titleParserFor } from '@core/domain/prTitle'
-import { findStackName, type SavedStackName } from '@core/domain/stackNames'
+import { type FilterableFolder, folderById, isFilterable, isFolderId } from '@core/views/folders'
+import { type History, move, startHistory, visit } from '@core/views/history'
+import { defaultThreadForPr } from '@core/views/navigation'
+import { buildOverviewItems, type OverviewItem } from '@core/views/overview'
+import { filterByRole, matchesRole, roleCounts, type RoleCounts } from '@core/views/roleFilter'
 import {
   buildSidebarRepo,
   openHeadRefs,
-  stackMembership,
   type SidebarInput,
   type SidebarRepo,
+  stackMembership,
 } from '@core/views/sidebar'
-import { buildOverviewItems, type OverviewItem } from '@core/views/overview'
 import { buildStackViews, type StackView } from '@core/views/stacks'
+import { prGroupHeader, type PrGroupHeader } from '@core/views/threadCard'
 import { groupByStackAndPr, type GroupNode, type StackRef } from '@core/views/threadGroups'
-import { move, startHistory, visit, type History } from '@core/views/history'
-import { defaultThreadForPr } from '@core/views/navigation'
 import {
   inboxView,
   needsYouByPr,
   needsYouSinceByPr,
   prView,
   runView,
-  waitingView,
   type ViewDefinition,
   type ViewGroup,
+  waitingView,
 } from '@core/views/threadViews'
-import { parseBranchSummary } from '@adapters/git/branchSummary'
-import { localBranchesFromGtState } from '@adapters/graphite/state'
 import { errorText } from '~/errorText'
 import { gitBranchSummary, gtState, tauriDb, tauriTransport } from '~/platform/tauri'
 import { CLOSED_RETENTION_MS, nowIso, REFOCUS_AFTER_MS } from '~/time'
@@ -76,17 +74,34 @@ import {
   usePreferences,
 } from './usePreferences'
 import { runReadyCallbacks, services, setServices } from './workspace/services'
+import {
+  failure,
+  graphiteCheckouts,
+  isPage,
+  local,
+  localBranches,
+  mentionables,
+  openedAt,
+  phase,
+  prLoad,
+  type PrTab,
+  prTab,
+  rateBudgets,
+  refreshingPr,
+  reloading,
+  repos,
+  type RepoSyncState,
+  savedStackNames,
+  selectedThreadKey,
+  type Selection,
+  selection,
+  snapshots,
+  stackNamesEnabled,
+  syncStates,
+  viewer,
+} from './workspace/state'
 
 const VIEWER_SETTING = 'viewer'
-
-export interface RepoSyncState {
-  syncing: boolean
-  pending: number
-  lastSyncedAt: number | null
-  error: string | null
-  offline: boolean
-  nextSyncAt: number | null
-}
 
 const idleState = (): RepoSyncState => ({
   syncing: false,
@@ -96,20 +111,6 @@ const idleState = (): RepoSyncState => ({
   offline: false,
   nextSyncAt: null,
 })
-
-// A desktop app has one workspace, so a single shared instance is the simple choice.
-const phase = ref<'loading' | 'ready' | 'auth_failed' | 'failed'>('loading')
-const failure = ref<string | null>(null)
-const viewer = shallowRef<Viewer | null>(null)
-const repos = ref<string[]>([])
-const snapshots = shallowRef(new Map<string, PullSnapshot>())
-const syncStates = ref<Record<string, RepoSyncState>>({})
-/** GitHub's rate limits by resource, as of the last sync. */
-const rateBudgets = shallowRef<Record<string, RateBudget>>({})
-const local = shallowRef<LocalState>(emptyLocalState())
-const prLoad = shallowRef<Record<string, 'loading' | 'done' | 'failed'>>({})
-const savedStackNames = shallowRef<Record<string, SavedStackName[]>>({})
-const stackNamesEnabled = shallowRef(true)
 
 const {
   checkouts,
@@ -124,34 +125,14 @@ const {
   titleFormat,
 } = usePreferences()
 
-const localBranches = shallowRef<Record<string, LocalBranch[]>>({})
 const branchesCheckedAt = new Map<string, number>()
 const BRANCHES_INTERVAL_MS = 5 * 60_000
-const graphiteCheckouts = shallowRef<Record<string, boolean>>({})
-
-export type Selection =
-  | { kind: 'folder'; id: FolderId }
-  | { kind: 'pr'; prKey: string }
-  /** The stacks and PRs the viewer has a part in, of the repo `overviewRepo` picks. */
-  | { kind: 'overview' }
-  /** Every folder the repos are checked out in. */
-  | { kind: 'worktrees' }
-
-/** A page of its own across both panes, with no threads to open. */
-export const isPage = (place: Selection) => place.kind === 'overview' || place.kind === 'worktrees'
 
 /** The repo the Overview shows, or null for all of them, as for one that's been removed. */
 const overviewRepo = computed(() => {
   const repo = overviewRepoPreference.value.value
   return repo && repos.value.includes(repo) ? repo : null
 })
-
-const selection = shallowRef<Selection>({ kind: 'folder', id: 'inbox' })
-const selectedThreadKey = ref<string | null>(null)
-
-/** What PR view shows. It stays as PRs change, so a stack can be read file by file. */
-export type PrTab = 'conversation' | 'files' | 'stack'
-const prTab = ref<PrTab>('conversation')
 
 /** Where the viewer is, for going back there, and for a restart to open there again. */
 interface Place {
@@ -292,8 +273,6 @@ async function syncRepo(repo: string, force = false) {
   schedule(repo, error)
 }
 
-const reloading = ref(false)
-
 /**
  * Everything now, rather than when its interval comes up. Fetches data and leaves the
  * page alone, so an open editor keeps its state. The open PR is read outright, since
@@ -317,9 +296,6 @@ async function reload() {
     reloading.value = false
   }
 }
-
-/** The number of the PR being refreshed on its own, for the status line. */
-const refreshingPr = ref<number | null>(null)
 
 /** What's on screen, now: the open PR's threads, checks and review state. Everything without one. */
 async function refreshCurrentPr() {
@@ -836,9 +812,6 @@ async function openFromOutside(threadKey: string | null) {
   await openThread(view)
 }
 
-/** Where the open thread starts. A new object each time, so reopening goes back there. */
-const openedAt = shallowRef<{ messageId: string | null }>({ messageId: null })
-
 /**
  * Opens where reading picks up, or at `messageId`, such as the comment a link came from.
  * A thread someone asked for is in the conversation, so that's what PR view shows.
@@ -945,7 +918,6 @@ async function linkReply(threadKey: string, at: string) {
 }
 
 const MENTIONS_MAX_AGE_MS = 24 * 60 * 60_000
-const mentionables = shallowRef<Record<string, MentionableUser[]>>({})
 const mentionsInFlight = new Set<string>()
 
 /** Mentionable users per repo: from the cache at once, refreshed daily behind it. */

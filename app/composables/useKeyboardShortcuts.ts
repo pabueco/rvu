@@ -1,7 +1,7 @@
 import { useHotkeys, type UseHotkeyDefinition } from '@tanstack/vue-hotkeys'
 import { canToggleResolved } from '@core/domain/types'
 import { usePreferences } from './usePreferences'
-import { isPage, type PrTab } from './useWorkspace'
+import { isPage, type PrTab } from './workspace/state'
 import type { RoleFilter } from '@core/views/roleFilter'
 import { CONTENT_TEXT_SIZE, UI_ZOOM } from '~/displaySize'
 import { SHORTCUTS, type ShortcutId } from '~/shortcuts'
