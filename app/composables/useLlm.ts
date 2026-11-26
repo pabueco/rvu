@@ -2,7 +2,7 @@ import { apfelProvider } from '@adapters/llm/apfel'
 import type { LlmProvider, LlmStatus } from '@core/llm/provider'
 import { createLlmQueue } from '@core/llm/queue'
 import { tauriApfel } from '~/platform/tauri'
-import { persistedSetting } from './persistedSetting'
+import { persistedSetting } from './preferences/persistedSetting'
 import { whenReady } from './workspace/services'
 
 export const LLM_OFF = 'off'
@@ -12,7 +12,7 @@ const PROVIDERS: LlmProvider[] = [apfelProvider(tauriApfel)]
 
 // Here rather than with the other preferences, as its default is the first provider.
 const providerSetting = persistedSetting('llmProvider', PROVIDERS[0]!.id)
-const providerId = providerSetting.value
+const providerId = providerSetting.ref
 const status = shallowRef<LlmStatus | null>(null)
 
 const provider = computed(() => PROVIDERS.find(p => p.id === providerId.value) ?? null)

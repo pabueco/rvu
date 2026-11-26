@@ -1,5 +1,5 @@
 import { setAppTheme } from '~/platform/tauri'
-import { themePreference } from './usePreferences'
+import { themePreference } from './preferences/settings'
 import { whenReady } from './workspace/services'
 
 let initialized = false
@@ -11,6 +11,6 @@ export function useTheme() {
   // Only the main window starts, so only it sets the theme, which applies to every window.
   whenReady(async () => {
     await themePreference.load()
-    watch(themePreference.value, value => void setAppTheme(value === 'system' ? null : value), { immediate: true })
+    watch(themePreference.ref, value => void setAppTheme(value === 'system' ? null : value), { immediate: true })
   })
 }

@@ -9,7 +9,7 @@ import { LlmError } from '@core/llm/provider'
 import type { SidebarStack } from '@core/views/sidebar'
 import { STACK_NAMING_DEBOUNCE_MS } from '~/time'
 import { llmQueue, stackNamesEnabled } from './useLlm'
-import { stackNameStylePreference } from './usePreferences'
+import { stackNameStylePreference } from './preferences/settings'
 import { services, whenReady } from './workspace/services'
 
 const SETTING_PREFIX = 'stackNames:'
@@ -22,7 +22,7 @@ const failed = new Set<string>()
 const asking = new Set<string>()
 let initialized = false
 
-const namingStyle = stackNameStylePreference.value
+const namingStyle = stackNameStylePreference.ref
 
 async function nameStack(repo: string, stack: SidebarStack, priority: number) {
   const { savedStackNames, snapshots } = useWorkspace()

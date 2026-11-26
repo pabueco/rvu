@@ -1,10 +1,10 @@
 import { editorEnv, editorLabel, editorLaunch, editorProgram, vscodeLink, type EditorTarget } from '@core/domain/editor'
 import { errorText } from '~/errorText'
 import { EDITOR_NOT_FOUND, editorOpen, openExternal } from '~/platform/tauri'
-import { editorPreference } from './usePreferences'
+import { editorPreference } from './preferences/settings'
 import { whenReady } from './workspace/services'
 
-const setting = editorPreference.value
+const setting = editorPreference.ref
 let initialized = false
 
 /** The editor files and worktrees open in, chosen in Settings › Code. */

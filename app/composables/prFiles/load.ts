@@ -13,7 +13,8 @@ import type { PullRequest } from '@core/domain/types'
 import { contentFor, type ContentCheck } from '@core/views/localSync'
 import { errorText } from '~/errorText'
 import { gitDiff, gitFetchCommit, gitLocalPr } from '~/platform/tauri'
-import { filesSourcePreference, usePreferences } from '../usePreferences'
+import { filesSourcePreference } from '../preferences/settings'
+import { usePreferences } from '../usePreferences'
 import { useWorkspace } from '../useWorkspace'
 import { services } from '../workspace/services'
 
@@ -47,7 +48,7 @@ export interface PrFiles {
 }
 
 export const state = shallowRef<PrFiles | null>(null)
-const preferredSource = filesSourcePreference.value
+const preferredSource = filesSourcePreference.ref
 /** The state of PRs left behind, by PR key and head. */
 const recent = new Map<string, PrFiles>()
 /** Only the newest load may write, so a slow one for a PR left behind can't. */

@@ -2,7 +2,7 @@ import type { ProviderMode } from '@core/domain/prLinks'
 import { parseRepoInput } from '@core/domain/repos'
 import { HostError } from '@core/sync/interfaces'
 import { errorText } from '~/errorText'
-import { checkoutsPreference, providerModesPreference } from '../usePreferences'
+import { checkoutsPreference, providerModesPreference } from '../preferences/settings'
 import { isAvailable } from './navigation'
 import { services } from './services'
 import { local, repos, savedStackNames, selection, snapshots, syncStates } from './state'
@@ -52,7 +52,7 @@ export async function removeRepo(repo: string) {
 }
 
 export async function setCheckout(repo: string, path: string | null) {
-  const next = { ...checkoutsPreference.value.value }
+  const next = { ...checkoutsPreference.ref.value }
   if (path) next[repo] = path
   else delete next[repo]
   await checkoutsPreference.set(next)
@@ -60,7 +60,7 @@ export async function setCheckout(repo: string, path: string | null) {
 }
 
 export async function setProviderMode(repo: string, mode: ProviderMode) {
-  const next = { ...providerModesPreference.value.value }
+  const next = { ...providerModesPreference.ref.value }
   if (mode === 'auto') delete next[repo]
   else next[repo] = mode
   await providerModesPreference.set(next)

@@ -38,7 +38,8 @@ import {
   waitingView,
 } from '@core/views/threadViews'
 import { stackNamesEnabled } from '../useLlm'
-import { overviewRepoPreference, providerModesPreference, usePreferences } from '../usePreferences'
+import { overviewRepoPreference, providerModesPreference } from '../preferences/settings'
+import { usePreferences } from '../usePreferences'
 import {
   graphiteCheckouts,
   local,
@@ -66,7 +67,7 @@ const {
 
 /** The repo the Overview shows, or null for all of them, as for one that's been removed. */
 export const overviewRepo = computed(() => {
-  const repo = overviewRepoPreference.value.value
+  const repo = overviewRepoPreference.ref.value
   return repo && repos.value.includes(repo) ? repo : null
 })
 
@@ -261,7 +262,7 @@ const reposWithGraphiteComments = computed(() => {
   return found
 })
 
-export const providerModeOf = (repo: string): ProviderMode => providerModesPreference.value.value[repo] ?? 'auto'
+export const providerModeOf = (repo: string): ProviderMode => providerModesPreference.ref.value[repo] ?? 'auto'
 
 const graphiteDetected = (repo: string) =>
   Boolean(graphiteCheckouts.value[repo]) || reposWithGraphiteComments.value.has(repo)

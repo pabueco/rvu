@@ -7,7 +7,7 @@ import { HostError } from '@core/sync/interfaces'
 import { errorText } from '~/errorText'
 import { tauriDb, tauriTransport } from '~/platform/tauri'
 import { CLOSED_RETENTION_MS } from '~/time'
-import { loadPreferences } from './usePreferences'
+import { loadPreferences, overviewRepoPreference } from './preferences/settings'
 import {
   goBack,
   goForward,
@@ -189,6 +189,7 @@ export function useWorkspace() {
     currentThreadTree,
     stackOf,
     overviewRepo,
+    setOverviewRepo: overviewRepoPreference.set,
     filterableFolder,
     currentRoleCounts,
     roleOf,

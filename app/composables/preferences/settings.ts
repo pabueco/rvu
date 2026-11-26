@@ -1,0 +1,112 @@
+import type { Action } from '@core/actions/action'
+import { DEFAULT_APPROVAL_RULES } from '@core/domain/approval'
+import type { LinkRule } from '@core/domain/commentLinks'
+import { DEFAULT_EDITOR, editorSettingFrom, type EditorSetting } from '@core/domain/editor'
+import { DEFAULT_NOTIFICATION_SETTINGS } from '@core/domain/notifications'
+import type { FileSource } from '@core/domain/prFiles'
+import type { Provider } from '@core/domain/prLinks'
+import { DEFAULT_TITLE_FORMAT } from '@core/domain/prTitle'
+import { DEFAULT_FOLDER_VIEWS, type FilterableFolder } from '@core/views/folders'
+import type { OverviewSort } from '@core/views/overview'
+import type { RoleFilter } from '@core/views/roleFilter'
+import { DEFAULT_CODE_DISPLAY, storedCodeDisplay, type CodeDisplay } from '~/codeDisplay'
+import { clampSize, CONTENT_TEXT_SIZE, IMAGE_MAX_WIDTH, UI_ZOOM } from '~/displaySize'
+import { persistedSetting } from './persistedSetting'
+
+export type PrListDensity = 'default' | 'compact'
+export type ReplyPlacement = 'bottom' | 'right'
+export type Theme = 'system' | 'light' | 'dark'
+
+const DEFAULT_FOLDER_FILTERS: Record<FilterableFolder, RoleFilter> = { inbox: 'all', waiting: 'all', actions: 'all' }
+
+// Loaded by the workspace as it starts, before anything is shown.
+
+export const checkoutsPreference = persistedSetting<Record<string, string>>('checkouts', {})
+/** Only what the viewer chose. A repo that isn't here is on auto. */
+export const providerModesPreference = persistedSetting<Record<string, Provider>>('providers', {})
+// Folders added since these were saved get their defaults.
+export const folderViewsPreference = persistedSetting('folderViews', DEFAULT_FOLDER_VIEWS, {
+  fromStored: stored => ({ ...DEFAULT_FOLDER_VIEWS, ...stored }),
+})
+export const folderFiltersPreference = persistedSetting('folderFilters', DEFAULT_FOLDER_FILTERS, {
+  fromStored: stored => ({ ...DEFAULT_FOLDER_FILTERS, ...stored }),
+})
+/** As picked. The workspace checks it's still one of the repos. */
+export const overviewRepoPreference = persistedSetting<string | null>('overviewRepo', null)
+export const overviewFilterPreference = persistedSetting<RoleFilter>('overviewFilter', 'all')
+export const overviewSortPreference = persistedSetting<OverviewSort>('overviewSort', 'waiting')
+export const ignoredLoginsPreference = persistedSetting<string[]>('ignoredLogins', [])
+export const countedBotsPreference = persistedSetting<string[]>('countedBots', [])
+/** Bots whose reviews count toward a PR's approvals. Apart from `countedBots`, as a bot's comments can be worth reading while its verdict isn't one anyone waits for. */
+export const reviewBotsPreference = persistedSetting<string[]>('reviewBots', [])
+export const requireAllApprovalsPreference = persistedSetting(
+  'requireAllApprovals',
+  DEFAULT_APPROVAL_RULES.requireAllApprovals,
+)
+export const linkRulesPreference = persistedSetting<LinkRule[]>('linkRules', [])
+export const titleFormatPreference = persistedSetting('prTitleFormat', DEFAULT_TITLE_FORMAT)
+export const prListDensityPreference = persistedSetting<PrListDensity>('prListDensity', 'default')
+export const replyPlacementPreference = persistedSetting<ReplyPlacement>('replyPlacement', 'bottom')
+export const splitPreviewPreference = persistedSetting('splitPreview', false)
+export const showAvatarsPreference = persistedSetting('showAvatars', true)
+export const sidebarHiddenPreference = persistedSetting('sidebarHidden', false)
+// Clamped as they're set. A saved value loads as it is.
+export const uiZoomPreference = persistedSetting('uiZoom', UI_ZOOM.default, {
+  normalize: next => clampSize(next, UI_ZOOM),
+})
+export const contentTextSizePreference = persistedSetting('contentTextSize', CONTENT_TEXT_SIZE.default, {
+  normalize: next => clampSize(next, CONTENT_TEXT_SIZE),
+})
+export const imageMaxWidthPreference = persistedSetting('imageMaxWidth', IMAGE_MAX_WIDTH.default, {
+  normalize: next => clampSize(next, IMAGE_MAX_WIDTH),
+})
+export const showInMenuBarPreference = persistedSetting('showInMenuBar', true)
+
+const workspacePreferences = [
+  checkoutsPreference,
+  providerModesPreference,
+  folderViewsPreference,
+  folderFiltersPreference,
+  overviewRepoPreference,
+  overviewFilterPreference,
+  overviewSortPreference,
+  ignoredLoginsPreference,
+  countedBotsPreference,
+  reviewBotsPreference,
+  requireAllApprovalsPreference,
+  linkRulesPreference,
+  titleFormatPreference,
+  prListDensityPreference,
+  replyPlacementPreference,
+  splitPreviewPreference,
+  showAvatarsPreference,
+  sidebarHiddenPreference,
+  uiZoomPreference,
+  contentTextSizePreference,
+  imageMaxWidthPreference,
+  showInMenuBarPreference,
+]
+
+/** The workspace's settings, one after another. */
+export async function loadPreferences() {
+  for (const preference of workspacePreferences) await preference.load()
+}
+
+// Loaded by the composable that uses each, when that one starts.
+export const themePreference = persistedSetting<Theme>('theme', 'system')
+export const editorPreference = persistedSetting<EditorSetting>('editor', DEFAULT_EDITOR, {
+  fromStored: editorSettingFrom,
+})
+export const codeDisplayPreference = persistedSetting<CodeDisplay>('codeDisplay', DEFAULT_CODE_DISPLAY, {
+  fromStored: storedCodeDisplay,
+})
+/** Newer kinds of notification fall back to their defaults. */
+export const notificationsPreference = persistedSetting('notifications', DEFAULT_NOTIFICATION_SETTINGS, {
+  fromStored: stored => ({ ...DEFAULT_NOTIFICATION_SETTINGS, ...stored }),
+})
+export const actionsPreference = persistedSetting<Action[]>('actions', [])
+export const runPanelCollapsedPreference = persistedSetting('runPanelCollapsed', false)
+export const autoSendPreference = persistedSetting('autoSendAfterPush', false)
+export const filesSourcePreference = persistedSetting<FileSource>('filesSource', 'remote')
+/** How stack names should read. Empty means the default. */
+export const stackNameStylePreference = persistedSetting('stackNameStyle', '')

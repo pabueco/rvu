@@ -1,16 +1,16 @@
 import { shallowRef, type Ref } from 'vue'
-import { services } from './workspace/services'
+import { services } from '../workspace/services'
 
-export interface PersistedSetting<T> {
-  value: Readonly<Ref<T>>
+interface PersistedSetting<T> {
+  ref: Readonly<Ref<T>>
   /** Reads the saved value. Until then, and when nothing was saved, it's the default. */
   load: () => Promise<void>
   set: (next: T) => Promise<void>
 }
 
 interface PersistedSettingOptions<T> {
-  /** What a saved value loads as, such as one merged over the defaults. */
-  fromStored?: (stored: T | null) => T
+  /** What a saved value loads as, such as one merged over the defaults. What was saved may predate fields the value has now. */
+  fromStored?: (stored: Partial<T> | null) => T
   /** What a new value is saved as, such as one clamped into range. Not applied on load. */
   normalize?: (next: T) => T
 }
@@ -24,17 +24,18 @@ export function persistedSetting<T>(
   defaultValue: T,
   options: PersistedSettingOptions<T> = {},
 ): PersistedSetting<T> {
-  const { fromStored = stored => stored ?? defaultValue, normalize = next => next } = options
-  const value = shallowRef<T>(defaultValue)
+  const { fromStored, normalize = next => next } = options
+  const ref = shallowRef<T>(defaultValue)
 
   async function load() {
-    value.value = fromStored(await services().store.getSetting<T>(key))
+    const stored = await services().store.getSetting<T>(key)
+    ref.value = fromStored ? fromStored(stored) : (stored ?? defaultValue)
   }
 
   async function set(next: T) {
-    value.value = normalize(next)
-    await services().store.setSetting(key, value.value)
+    ref.value = normalize(next)
+    await services().store.setSetting(key, ref.value)
   }
 
-  return { value, load, set }
+  return { ref, load, set }
 }

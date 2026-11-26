@@ -39,7 +39,8 @@ import {
   state,
 } from './prFiles/load'
 import { progress, seenOf, setSeen } from './prFiles/seen'
-import { filesSourcePreference, usePreferences } from './usePreferences'
+import { filesSourcePreference } from './preferences/settings'
+import { usePreferences } from './usePreferences'
 import { useWorkspace } from './useWorkspace'
 import { services, whenReady } from './workspace/services'
 

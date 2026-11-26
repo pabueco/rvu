@@ -1,4 +1,4 @@
-import { codeDisplayPreference } from './usePreferences'
+import { codeDisplayPreference } from './preferences/settings'
 import { whenReady } from './workspace/services'
 
 let initialized = false

@@ -3,7 +3,7 @@ import { persistedSetting } from './persistedSetting'
 
 const saved = new Map<string, unknown>()
 
-vi.mock('./workspace/services', () => ({
+vi.mock('../workspace/services', () => ({
   services: () => ({
     store: {
       getSetting: async (key: string) => saved.get(key) ?? null,
@@ -19,10 +19,10 @@ describe('persistedSetting', () => {
 
   it('is the default until loaded, and when nothing was saved', async () => {
     const setting = persistedSetting('size', 3)
-    expect(setting.value.value).toBe(3)
+    expect(setting.ref.value).toBe(3)
 
     await setting.load()
-    expect(setting.value.value).toBe(3)
+    expect(setting.ref.value).toBe(3)
   })
 
   it('saves what it is set to, and loads it again', async () => {
@@ -30,7 +30,7 @@ describe('persistedSetting', () => {
 
     const again = persistedSetting('size', 3)
     await again.load()
-    expect(again.value.value).toBe(5)
+    expect(again.ref.value).toBe(5)
   })
 
   it('loads a saved value through fromStored', async () => {
@@ -38,7 +38,7 @@ describe('persistedSetting', () => {
     const setting = persistedSetting('sizes', { a: 1, b: 1 }, { fromStored: stored => ({ a: 1, b: 1, ...stored }) })
 
     await setting.load()
-    expect(setting.value.value).toEqual({ a: 2, b: 1 })
+    expect(setting.ref.value).toEqual({ a: 2, b: 1 })
   })
 
   it('normalizes what is set, and not what loads', async () => {
@@ -46,10 +46,10 @@ describe('persistedSetting', () => {
     const setting = persistedSetting('size', 3, { normalize: next => Math.min(next, 10) })
 
     await setting.load()
-    expect(setting.value.value).toBe(99)
+    expect(setting.ref.value).toBe(99)
 
     await setting.set(42)
-    expect(setting.value.value).toBe(10)
+    expect(setting.ref.value).toBe(10)
     expect(saved.get('size')).toBe(10)
   })
 })
