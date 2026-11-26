@@ -1,5 +1,5 @@
 import { DEFAULT_CODE_DISPLAY, storedCodeDisplay, type CodeDisplay } from '~/codeDisplay'
-import { services, whenReady } from './useWorkspace'
+import { services, whenReady } from './workspace/services'
 
 const CODE_DISPLAY_SETTING = 'codeDisplay'
 

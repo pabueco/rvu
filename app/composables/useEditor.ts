@@ -11,7 +11,7 @@ import {
 } from '@core/domain/editor'
 import { errorText } from '~/errorText'
 import { EDITOR_NOT_FOUND, editorOpen, openExternal } from '~/platform/tauri'
-import { services, whenReady } from './useWorkspace'
+import { services, whenReady } from './workspace/services'
 
 const EDITOR_SETTING = 'editor'
 

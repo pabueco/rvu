@@ -7,7 +7,7 @@ import { openReviewRequests } from '@core/domain/reviewers'
 import { isAuthor, isDirectlyRequested } from '@core/domain/roles'
 import type { PendingReviewComment, ReviewVerdict } from '@core/domain/types'
 import { openExternal } from '~/platform/tauri'
-import { services } from './useWorkspace'
+import { services } from './workspace/services'
 
 const handles = (logins: string[]) =>
   new Intl.ListFormat('en', { type: 'conjunction' }).format(logins.map(login => `@${login}`))

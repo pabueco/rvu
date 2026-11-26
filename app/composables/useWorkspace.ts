@@ -78,6 +78,7 @@ import { errorText } from '~/errorText'
 import { gitBranchSummary, gtState, tauriDb, tauriTransport } from '~/platform/tauri'
 import { CLOSED_RETENTION_MS, nowIso, REFOCUS_AFTER_MS } from '~/time'
 import { pruneCollapsedGroups } from './useCollapsed'
+import { runReadyCallbacks, services, setServices } from './workspace/services'
 
 const VIEWER_SETTING = 'viewer'
 
@@ -251,9 +252,6 @@ function isAvailable(place: Selection): boolean {
 /** Starts once the last view is back, so restoring it isn't a step to go back through. */
 let history: History<Place> | null = null
 
-let host: GitHubAdapter
-let store: SqliteStore
-let engine: SyncEngine
 const timers = new Map<string, ReturnType<typeof setTimeout>>()
 const failures = new Map<string, number>()
 let focused = true
@@ -273,6 +271,7 @@ function stateOf(repo: string): RepoSyncState {
 }
 
 function schedule(repo: string, error: unknown = null) {
+  const { host } = services()
   clearTimeout(timers.get(repo))
   const delay = nextDelayMs({
     focused,
@@ -324,6 +323,7 @@ function forgetClosedGroups(syncedRepo?: string) {
 }
 
 async function syncRepo(repo: string, force = false) {
+  const { host, engine } = services()
   if (!repos.value.includes(repo)) return
   void refreshLocalBranches(repo, force)
   const state = stateOf(repo)
@@ -360,6 +360,7 @@ const reloading = ref(false)
  * reactions and edits move nothing a poll would notice.
  */
 async function reload() {
+  const { engine } = services()
   if (reloading.value) return
   reloading.value = true
   const open = currentPr.value?.key
@@ -382,6 +383,7 @@ const refreshingPr = ref<number | null>(null)
 
 /** What's on screen, now: the open PR's threads, checks and review state. Everything without one. */
 async function refreshCurrentPr() {
+  const { engine } = services()
   const pr = currentPr.value
   if (!pr) return reload()
   if (refreshingPr.value !== null) return
@@ -414,7 +416,7 @@ function authFailed(message: string) {
 }
 
 /** Who's using the app. A saved answer lets it open at once, even offline. */
-async function loadViewer(): Promise<Viewer> {
+async function loadViewer(store: SqliteStore, host: GitHubAdapter): Promise<Viewer> {
   const cached = await store.getSetting<Viewer>(VIEWER_SETTING)
   const refresh = host.viewer().then(async fresh => {
     await store.setSetting(VIEWER_SETTING, fresh)
@@ -428,27 +430,18 @@ async function loadViewer(): Promise<Viewer> {
   return cached
 }
 
-const readyCallbacks: (() => void | Promise<void>)[] = []
-let ready = false
-
-/** Lets other composables load their state once the services exist, or at once if they do. */
-export function whenReady(callback: () => void | Promise<void>) {
-  if (ready) void callback()
-  else readyCallbacks.push(callback)
-}
-
 async function start() {
   if (started) return
   started = true
   phase.value = 'loading'
   try {
     await migrate(tauriDb)
-    store = new SqliteStore(tauriDb)
-    host = new GitHubAdapter(tauriTransport)
-    const me = await loadViewer()
+    const store = new SqliteStore(tauriDb)
+    const host = new GitHubAdapter(tauriTransport)
+    const me = await loadViewer(store, host)
     viewer.value = me
 
-    engine = new SyncEngine({
+    const engine = new SyncEngine({
       host,
       store,
       viewer: me,
@@ -457,6 +450,7 @@ async function start() {
         stateOf(repo).pending = pending
       },
     })
+    setServices({ host, store, engine })
 
     local.value = await store.loadLocalState()
 
@@ -498,8 +492,7 @@ async function start() {
 
     window.addEventListener('focus', () => onFocusChange(true))
     window.addEventListener('blur', () => onFocusChange(false))
-    for (const callback of readyCallbacks) await callback()
-    ready = true
+    await runReadyCallbacks()
     for (const repo of repos.value) void syncRepo(repo)
   } catch (e) {
     started = false
@@ -520,6 +513,7 @@ function parseRepoInput(input: string): string | null {
 }
 
 async function addRepo(input: string): Promise<string | null> {
+  const { host, store } = services()
   const parsed = parseRepoInput(input)
   if (!parsed) return 'Enter a repo as owner/name.'
   try {
@@ -540,6 +534,7 @@ async function addRepo(input: string): Promise<string | null> {
 }
 
 async function removeRepo(repo: string) {
+  const { store, engine } = services()
   clearTimeout(timers.get(repo))
   timers.delete(repo)
   failures.delete(repo)
@@ -758,7 +753,9 @@ function linkRuleReach(rule: LinkRule): number {
 watch(
   () => currentPr.value?.key,
   key => {
-    if (key) void engine.refreshSignals(key).catch(() => {})
+    if (!key) return
+    const { engine } = services()
+    void engine.refreshSignals(key).catch(() => {})
   },
 )
 
@@ -770,7 +767,9 @@ watch(
     return pr?.status === 'closed' && !pr.merged ? pr.key : null
   },
   key => {
-    if (key) void engine.refresh(key).catch(() => {})
+    if (!key) return
+    const { engine } = services()
+    void engine.refresh(key).catch(() => {})
   },
 )
 
@@ -806,6 +805,7 @@ function showPlace(place: Selection, view: ThreadView | null) {
 }
 
 async function restoreLastView() {
+  const { store } = services()
   const last = await store.getSetting<Place>(LAST_VIEW_SETTING)
   const saved = last?.selection
   if (saved && isAvailable(saved)) {
@@ -890,6 +890,7 @@ async function openInPrView(view: ThreadView) {
 
 /** Most PRs only get their threads once they're opened. */
 async function loadPr(prKey: string) {
+  const { engine } = services()
   prLoad.value = { ...prLoad.value, [prKey]: 'loading' }
   try {
     await engine.open(prKey)
@@ -901,6 +902,7 @@ async function loadPr(prKey: string) {
 
 /** Loads a repo's PRs together, as a stack shows them. */
 async function loadPrs(repo: string, prKeys: string[]) {
+  const { engine } = services()
   const mark = (state: 'loading' | 'done' | 'failed') => {
     prLoad.value = { ...prLoad.value, ...Object.fromEntries(prKeys.map(key => [key, state])) }
   }
@@ -953,6 +955,7 @@ async function showThread(view: ThreadView, messageId?: string) {
 }
 
 async function setReadThrough(threadKey: string, readThrough: string) {
+  const { store } = services()
   local.value = {
     ...local.value,
     readThrough: { ...local.value.readThrough, [threadKey]: readThrough },
@@ -973,6 +976,7 @@ const lastRefreshed = new Map<string, number>()
  * a thread showing one gets fresh HTML when it's opened.
  */
 function refreshExpiringImages(view: ThreadView) {
+  const { engine } = services()
   if (!view.messages.some(m => m.bodyHtml?.includes('private-user-images'))) return
   const key = view.pr.key
   if (Date.now() - (lastRefreshed.get(key) ?? 0) < REFRESH_AFTER_MS) return
@@ -981,6 +985,7 @@ function refreshExpiringImages(view: ThreadView) {
 }
 
 async function setResolved(view: ThreadView, resolved: boolean) {
+  const { host, engine } = services()
   if (!view.thread.remoteId) throw new Error('This thread can’t be resolved.')
   const isResolved = await host.setThreadResolved(view.thread.remoteId, resolved)
   await engine.applyResolved(view.pr.key, view.thread.key, isResolved)
@@ -1002,6 +1007,7 @@ async function resolveThreads(views: ThreadView[]): Promise<{ failed: number; er
 }
 
 async function markDone(view: ThreadView) {
+  const { store } = services()
   // Already settled for everyone, so done would add nothing. A description has no turns.
   if (view.thread.isResolved || view.thread.kind === 'description') return
   const override = {
@@ -1013,6 +1019,7 @@ async function markDone(view: ThreadView) {
 }
 
 async function clearOverride(view: ThreadView) {
+  const { store } = services()
   const overrides = { ...local.value.overrides }
   delete overrides[view.thread.key]
   local.value = { ...local.value, overrides }
@@ -1021,6 +1028,7 @@ async function clearOverride(view: ThreadView) {
 
 /** Applies a local link for a reply GitHub can't connect to its thread. */
 async function linkReply(threadKey: string, at: string) {
+  const { store } = services()
   local.value = { ...local.value, sentReplies: { ...local.value.sentReplies, [threadKey]: at } }
   await store.addSentLink(threadKey, at)
 }
@@ -1031,6 +1039,7 @@ const mentionsInFlight = new Set<string>()
 
 /** Mentionable users per repo: from the cache at once, refreshed daily behind it. */
 async function loadMentionables(repo: string) {
+  const { host, store } = services()
   if (mentionsInFlight.has(repo)) return
   mentionsInFlight.add(repo)
   try {
@@ -1048,13 +1057,11 @@ async function loadMentionables(repo: string) {
   }
 }
 
-const renderPreview = (repo: string, text: string) => host.renderMarkdown(repo, text)
-const uploadAttachment = (repo: string, file: AttachmentFile) => host.uploadAttachment(repo, file)
-
-/** For the composables built on top of this one. */
-export const services = () => ({ host, store, engine })
+const renderPreview = (repo: string, text: string) => services().host.renderMarkdown(repo, text)
+const uploadAttachment = (repo: string, file: AttachmentFile) => services().host.uploadAttachment(repo, file)
 
 async function setCheckout(repo: string, path: string | null) {
+  const { store } = services()
   const next = { ...checkouts.value }
   if (path) next[repo] = path
   else delete next[repo]
@@ -1097,6 +1104,7 @@ function threadUrlFor(view: ThreadView): string {
 }
 
 async function setProviderMode(repo: string, mode: ProviderMode) {
+  const { store } = services()
   const next = { ...providerModes.value }
   if (mode === 'auto') delete next[repo]
   else next[repo] = mode
@@ -1105,101 +1113,121 @@ async function setProviderMode(repo: string, mode: ProviderMode) {
 }
 
 async function setFolderFilter(folder: FilterableFolder, filter: RoleFilter) {
+  const { store } = services()
   folderFilters.value = { ...folderFilters.value, [folder]: filter }
   await store.setSetting(FOLDER_FILTERS_SETTING, folderFilters.value)
 }
 
 async function setOverviewRepo(repo: string | null) {
+  const { store } = services()
   overviewRepoSetting.value = repo
   await store.setSetting(OVERVIEW_REPO_SETTING, repo)
 }
 
 async function setOverviewFilter(filter: RoleFilter) {
+  const { store } = services()
   overviewFilter.value = filter
   await store.setSetting(OVERVIEW_FILTER_SETTING, filter)
 }
 
 async function setOverviewSort(sort: OverviewSort) {
+  const { store } = services()
   overviewSort.value = sort
   await store.setSetting(OVERVIEW_SORT_SETTING, sort)
 }
 
 async function setFolderView(folder: FolderId, view: FolderView) {
+  const { store } = services()
   folderViews.value = { ...folderViews.value, [folder]: view }
   await store.setSetting(FOLDER_VIEWS_SETTING, folderViews.value)
 }
 
 async function setIgnoredLogins(logins: string[]) {
+  const { store } = services()
   ignoredLogins.value = logins
   await store.setSetting(POLICY_SETTING, logins)
 }
 
 async function setLinkRules(rules: LinkRule[]) {
+  const { store } = services()
   linkRules.value = rules
   await store.setSetting(LINK_RULES_SETTING, rules)
 }
 
 async function setCountedBots(logins: string[]) {
+  const { store } = services()
   countedBots.value = logins
   await store.setSetting(COUNTED_BOTS_SETTING, logins)
 }
 
 async function setReviewBots(logins: string[]) {
+  const { store } = services()
   reviewBots.value = logins
   await store.setSetting(REVIEW_BOTS_SETTING, logins)
 }
 
 async function setRequireAllApprovals(required: boolean) {
+  const { store } = services()
   requireAllApprovals.value = required
   await store.setSetting(REQUIRE_ALL_APPROVALS_SETTING, required)
 }
 
 async function setTitleFormat(format: string) {
+  const { store } = services()
   titleFormat.value = format
   await store.setSetting(TITLE_FORMAT_SETTING, format)
 }
 
 async function setPrListDensity(density: PrListDensity) {
+  const { store } = services()
   prListDensity.value = density
   await store.setSetting(DENSITY_SETTING, density)
 }
 
 async function setReplyPlacement(placement: ReplyPlacement) {
+  const { store } = services()
   replyPlacement.value = placement
   await store.setSetting(REPLY_PLACEMENT_SETTING, placement)
 }
 
 async function setSplitPreview(split: boolean) {
+  const { store } = services()
   splitPreview.value = split
   await store.setSetting(SPLIT_PREVIEW_SETTING, split)
 }
 
 async function setShowAvatars(show: boolean) {
+  const { store } = services()
   showAvatars.value = show
   await store.setSetting(SHOW_AVATARS_SETTING, show)
 }
 
 async function setSidebarHidden(hidden: boolean) {
+  const { store } = services()
   sidebarHidden.value = hidden
   await store.setSetting(SIDEBAR_HIDDEN_SETTING, hidden)
 }
 
 async function setUiZoom(percent: number) {
+  const { store } = services()
   uiZoom.value = clampSize(percent, UI_ZOOM)
   await store.setSetting(UI_ZOOM_SETTING, uiZoom.value)
 }
 
 async function setContentTextSize(size: number) {
+  const { store } = services()
   contentTextSize.value = clampSize(size, CONTENT_TEXT_SIZE)
   await store.setSetting(CONTENT_TEXT_SIZE_SETTING, contentTextSize.value)
 }
 
 async function setImageMaxWidth(width: number) {
+  const { store } = services()
   imageMaxWidth.value = clampSize(width, IMAGE_MAX_WIDTH)
   await store.setSetting(IMAGE_MAX_WIDTH_SETTING, imageMaxWidth.value)
 }
 
 async function setShowInMenuBar(show: boolean) {
+  const { store } = services()
   showInMenuBar.value = show
   await store.setSetting(MENU_BAR_SETTING, show)
 }

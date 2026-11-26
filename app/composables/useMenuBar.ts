@@ -13,7 +13,7 @@ import {
   type MenuBarState,
 } from '~/platform/menuBar'
 import { emitToWindow, listenTo, menuBarConfigure, openExternal, showMainWindow } from '~/platform/tauri'
-import { whenReady } from './useWorkspace'
+import { whenReady } from './workspace/services'
 
 async function setup() {
   const {

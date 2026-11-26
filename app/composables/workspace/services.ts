@@ -1,0 +1,30 @@
+import type { GitHubAdapter } from '@adapters/github/adapter'
+import type { SqliteStore } from '@adapters/store/sqliteStore'
+import type { SyncEngine } from '@core/sync/engine'
+
+// Made by `start()`, which is the only one to set them.
+let host: GitHubAdapter
+let store: SqliteStore
+let engine: SyncEngine
+
+const readyCallbacks: (() => void | Promise<void>)[] = []
+let ready = false
+
+export function setServices(made: { host: GitHubAdapter; store: SqliteStore; engine: SyncEngine }) {
+  ;({ host, store, engine } = made)
+}
+
+/** For the composables built on top of the workspace. */
+export const services = () => ({ host, store, engine })
+
+/** Lets other composables load their state once the services exist, or at once if they do. */
+export function whenReady(callback: () => void | Promise<void>) {
+  if (ready) void callback()
+  else readyCallbacks.push(callback)
+}
+
+/** One at a time, in the order they were asked for. Later ones run at once. */
+export async function runReadyCallbacks() {
+  for (const callback of readyCallbacks) await callback()
+  ready = true
+}

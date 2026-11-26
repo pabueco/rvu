@@ -4,7 +4,8 @@ import { collapseKeys } from '@core/views/collapseKeys'
 import { nextMatching, stepItem } from '@core/views/navigation'
 import { filterOverview, groupByTurn, overviewRows, type OverviewItem, type OverviewRow } from '@core/views/overview'
 import type { StackPr, StackView } from '@core/views/stacks'
-import { useWorkspace, whenReady } from './useWorkspace'
+import { useWorkspace } from './useWorkspace'
+import { whenReady } from './workspace/services'
 
 const shown = computed(() => {
   const { selection, prTab, currentStack } = useWorkspace()

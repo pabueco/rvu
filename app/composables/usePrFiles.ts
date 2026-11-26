@@ -32,7 +32,8 @@ import { filesOf, fileTree, seenProgress, treeRows } from '@core/views/fileTree'
 import { nextMatching, stepItem } from '@core/views/navigation'
 import { errorText } from '~/errorText'
 import { gitDiff, gitFetchCommit, gitLocalPr, gitShowFile } from '~/platform/tauri'
-import { services, useWorkspace, whenReady } from './useWorkspace'
+import { useWorkspace } from './useWorkspace'
+import { services, whenReady } from './workspace/services'
 
 const SOURCE_SETTING = 'filesSource'
 /** How many PRs looked at last are kept, to show again at once while they reload. */

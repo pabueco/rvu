@@ -1,5 +1,5 @@
 import type { CheckDetail, CheckSummary } from '@core/domain/types'
-import { services } from './useWorkspace'
+import { services } from './workspace/services'
 
 /** By run ids. A finished run doesn't change, and running it again gives it a new id. */
 const loaded = new Map<string, Promise<Record<string, CheckDetail>>>()

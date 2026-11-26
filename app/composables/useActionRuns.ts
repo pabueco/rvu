@@ -23,7 +23,7 @@ import { errorText } from '~/errorText'
 import { onRunEnded, runCancel, runsList, runsPrune, runStart, type RunEnded } from '~/platform/runs'
 import { nowIso } from '~/time'
 import { notificationSettings, notify } from './useNotifications'
-import { services, whenReady } from './useWorkspace'
+import { services, whenReady } from './workspace/services'
 import { useWorktrees } from './useWorktrees'
 
 const ACTIONS_SETTING = 'actions'

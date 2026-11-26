@@ -3,7 +3,7 @@ import { cleanStackName, findStackName, stackNameRequest, withStackName } from '
 import type { SidebarItem } from '@core/views/sidebar'
 import { STACK_NAMING_DEBOUNCE_MS } from '~/time'
 import { llmQueue } from './useLlm'
-import { services, whenReady } from './useWorkspace'
+import { services, whenReady } from './workspace/services'
 
 type SidebarStack = Extract<SidebarItem, { kind: 'stack' }>
 

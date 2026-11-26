@@ -1,5 +1,5 @@
 import { setAppTheme } from '~/platform/tauri'
-import { services, whenReady } from './useWorkspace'
+import { services, whenReady } from './workspace/services'
 
 export type Theme = 'system' | 'light' | 'dark'
 

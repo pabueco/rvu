@@ -3,7 +3,8 @@ import { keysByRepo, type PullRequest } from '@core/domain/types'
 import { plural } from '@core/domain/words'
 import { errorText } from '~/errorText'
 import { useStacks } from './useStacks'
-import { services, useWorkspace } from './useWorkspace'
+import { useWorkspace } from './useWorkspace'
+import { services } from './workspace/services'
 
 const selecting = ref(false)
 const selectedKeys = shallowRef(new Set<string>())

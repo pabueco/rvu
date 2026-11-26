@@ -3,7 +3,8 @@ import type { PullRequest } from '@core/domain/types'
 import { prOf, worktreeOf, type LocalWorktree } from '@core/domain/worktrees'
 import { gitWorktrees, gitWorktreeStatus } from '~/platform/tauri'
 import { REFOCUS_AFTER_MS } from '~/time'
-import { useWorkspace, whenReady } from './useWorkspace'
+import { useWorkspace } from './useWorkspace'
+import { whenReady } from './workspace/services'
 
 /** Every repo's worktrees, from its checkout. Worktrees come and go outside the app, so this is read again often. */
 const worktrees = shallowRef<Record<string, LocalWorktree[]>>({})

@@ -1,5 +1,5 @@
 import type { ConvEvent, ReactionContent, ReactorLists } from '@core/domain/types'
-import { services } from './useWorkspace'
+import { services } from './workspace/services'
 
 /** By message and its counts, so a new reaction asks again and a thread opened again doesn't. */
 const reactorLists = new Map<string, Promise<ReactorLists>>()

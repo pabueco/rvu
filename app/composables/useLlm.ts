@@ -2,7 +2,7 @@ import { apfelProvider } from '@adapters/llm/apfel'
 import type { LlmProvider, LlmStatus } from '@core/llm/provider'
 import { createLlmQueue } from '@core/llm/queue'
 import { tauriApfel } from '~/platform/tauri'
-import { services } from './useWorkspace'
+import { services } from './workspace/services'
 
 const PROVIDER_SETTING = 'llmProvider'
 export const LLM_OFF = 'off'

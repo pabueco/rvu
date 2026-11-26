@@ -25,7 +25,8 @@ import type { ThreadView } from '@core/domain/threadView'
 import type { CommentPlace, PullRequest, PullSnapshot, ReviewVerdict } from '@core/domain/types'
 import { groupByStackAndPr } from '@core/views/threadGroups'
 import { nowIso, SAVE_DELAY_MS } from '~/time'
-import { services, useWorkspace, whenReady } from './useWorkspace'
+import { useWorkspace } from './useWorkspace'
+import { services, whenReady } from './workspace/services'
 
 const AUTO_SEND_SETTING = 'autoSendAfterPush'
 
