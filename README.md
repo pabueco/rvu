@@ -55,7 +55,7 @@ Press `?` for the keyboard shortcuts. Nearly everything has one, and `Cmd+K` ope
 - A Files tab with a PR's diff as GitHub has it, as your local branch has it, or the difference between the two.
 - Every worktree of your repos, which PR each one holds, and which are free to reuse.
 - PR actions: shell commands of your own, run on a PR from its header.
-- A PR header with its review, checks and conflicts, and where it's checked out.
+- A PR header with its review, checks, conflicts and labels, and where it's checked out.
 - A PR's title edited in place from its header, and its description written or edited from the keyboard with `e t` and `e d`.
 - Links that tools post as comments, collected above a PR's threads. Linear issues show without setup. For other links, such as previews or test reports, choose **Add to PR links…** on the bot's comment, and Settings > PR links lists them.
 - PR titles split into type, scope and description, using conventional commits by default. Settings > Appearance changes the format, and a title that doesn't match shows in full.

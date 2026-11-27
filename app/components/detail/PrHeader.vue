@@ -152,6 +152,8 @@ const actionsMenu = computed(() => {
 
       <USeparator orientation="vertical" decorative class="mx-1.5 h-3.5 shrink-0" />
 
+      <DetailPrLabels />
+
       <DetailPrBranch :head-ref="currentPr.headRef" :base-ref="currentPr.baseRef" />
     </div>
 
