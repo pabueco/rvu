@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { EDITOR_SHORTCUTS, findShortcut, SHORTCUTS, type ShortcutKeys } from './shortcuts'
+import { EDITOR_SHORTCUTS, findShortcut, SHORTCUTS, shortcutKeys, type ShortcutKeys } from './shortcuts'
 
 const steps = (keys: unknown) => keys as ShortcutKeys
 
@@ -21,6 +21,12 @@ describe('SHORTCUTS', () => {
     )
     const singles = SHORTCUTS.map(s => steps(s.keys)).filter(k => typeof k === 'string')
     expect(singles.filter(k => starts.has(k))).toEqual([])
+  })
+
+  it('resolves with Shift+D and starts edits with E', () => {
+    expect(shortcutKeys('resolve')).toBe('Shift+D')
+    expect(shortcutKeys('editTitle')).toEqual(['E', 'T'])
+    expect(shortcutKeys('editDescription')).toEqual(['E', 'D'])
   })
 })
 

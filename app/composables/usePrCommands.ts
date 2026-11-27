@@ -65,6 +65,21 @@ const worktree = computed(() => (currentPr.value ? useWorktrees().of(currentPr.v
 
 const isMine = computed(() => Boolean(currentPr.value && viewer.value && isAuthor(currentPr.value, viewer.value)))
 const canEdit = computed(() => Boolean(currentPr.value && canEditPr(currentPr.value)))
+
+const titleRequests = ref(0)
+/** Goes up each time the title edit is asked for, for the header's title to start it. */
+export const titleEditRequest = readonly(titleRequests)
+
+const descriptionRequest = ref<string | null>(null)
+/** The PR whose description edit was asked for, until the editor that shows it takes the request. */
+export const descriptionEditRequest = readonly(descriptionRequest)
+
+/** True once, for the editor of that PR's description, which then opens. */
+export function takeDescriptionEditRequest(prKey: string): boolean {
+  if (descriptionRequest.value !== prKey) return false
+  descriptionRequest.value = null
+  return true
+}
 /** The host doesn't let anyone review their own PR. */
 const canReview = computed(() => currentPr.value?.status === 'open' && Boolean(viewer.value) && !isMine.value)
 const reviewRequested = computed(() => {
@@ -188,6 +203,20 @@ export function usePrCommands() {
   }
 
   /**
+   * Opens the description to edit: its own card, or the top of the main conversation when
+   * there's none yet, where it gets written.
+   */
+  async function editDescription() {
+    const pr = currentPr.value
+    if (!pr || !canEdit.value) return
+    const view = findThread(`${pr.key}:description`) ?? mainThread.value
+    if (!view) return
+    if (selection.value.kind === 'folder') await openInPrView(view)
+    else await openThread(view)
+    descriptionRequest.value = pr.key
+  }
+
+  /**
    * Takes the PR rather than reading the one on screen: the click that saved the title
    * may also have opened another PR.
    */
@@ -239,6 +268,10 @@ export function usePrCommands() {
     setReviewers,
     canEdit,
     setTitle,
+    editTitle: () => {
+      if (canEdit.value) titleRequests.value++
+    },
+    editDescription,
     refresh,
     refreshPr,
     isMine,

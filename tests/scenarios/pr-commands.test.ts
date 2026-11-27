@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import type { ConvEvent, PullRequest } from '@core/domain/types'
 import { describe, expect, it } from 'vitest'
 import { anna, codeThread, comment, fileChange, me, pr, snapshot } from './harness/builders'
 import { boot } from './harness/driver'
@@ -366,6 +367,78 @@ describe('renaming a PR', () => {
     // Not read from GitHub yet.
     expect(await canEdit({})).toBe(false)
     expect(await canEdit({ canEdit: true, status: 'closed' })).toBe(false)
+  })
+})
+
+describe('starting a description edit', () => {
+  const descriptionOf = (pullRequest: PullRequest): ConvEvent => ({
+    ...comment(`${pullRequest.key}:main`, pullRequest.key, me, '2025-12-31T09:00:00Z', 'About'),
+    id: `${pullRequest.key}:description`,
+    kind: 'description',
+    remote: { kind: 'pull', id: pullRequest.nodeId, can: { edit: true, delete: false, react: false } },
+  })
+
+  async function worldWithDescription() {
+    const setup = await worldWithPr({ canEdit: true })
+    setup.world.github.updatePullRequest(setup.pullRequest.key, {}, [descriptionOf(setup.pullRequest)])
+    return setup
+  }
+
+  it('from a smart folder, opens the description in PR view', async () => {
+    const { world, thread } = await worldWithDescription()
+    const app = await boot(world)
+    await app.openThread(thread.key)
+
+    await app.command('edit description', 1)
+
+    expect(app.place()).toEqual({ kind: 'pr', prKey: 'o/r#1', threadKey: 'o/r#1:description' })
+    expect(app.descriptionEditRequest()).toBe('o/r#1')
+  })
+
+  it('without a description, opens the main conversation', async () => {
+    const { world, thread } = await worldWithPr({ canEdit: true })
+    const app = await boot(world)
+    await app.openThread(thread.key)
+
+    await app.command('edit description', 1)
+
+    expect(app.place().threadKey).toBe('o/r#1:main')
+    expect(app.descriptionEditRequest()).toBe('o/r#1')
+  })
+
+  it('from the Files tab, goes back to the conversation', async () => {
+    const { world } = await worldWithDescription()
+    const app = await boot(world)
+    await app.openFiles(1)
+
+    await app.command('edit description', 1)
+
+    expect(app.prTab()).toBe('conversation')
+    expect(app.place().threadKey).toBe('o/r#1:description')
+  })
+
+  it('does nothing on a PR the viewer can’t edit', async () => {
+    const { world } = await worldWithDescription()
+    world.github.updatePullRequest('o/r#1', { canEdit: false })
+    const app = await boot(world)
+    await app.openFiles(1)
+
+    await app.command('edit description', 1)
+
+    expect(app.prTab()).toBe('files')
+    expect(app.descriptionEditRequest()).toBeNull()
+  })
+
+  it('does nothing on a closed PR', async () => {
+    const { world } = await worldWithDescription()
+    const app = await boot(world)
+    await app.openFiles(1)
+    await app.setPrState(1, 'closed')
+
+    await app.command('edit description', 1)
+
+    expect(app.prTab()).toBe('files')
+    expect(app.descriptionEditRequest()).toBeNull()
   })
 })
 

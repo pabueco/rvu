@@ -61,6 +61,7 @@ export type PrCommand =
   | 'copy PR link'
   | 'copy GitHub link'
   | 'copy title'
+  | 'edit description'
 
 /** The states a PR is moved to from its header. */
 export type PrStateTarget = 'open' | 'draft' | 'closed'
@@ -230,6 +231,8 @@ export interface App {
     canOpenInEditor: boolean
     canEdit: boolean
   }
+  /** The PR whose description editor was asked to open and hasn't yet, or null. */
+  descriptionEditRequest(): string | null
   /** Runs a command of the PR on screen, opening PR `o/r#<number>` first unless it's already there. */
   command(name: PrCommand, number: number): Promise<void>
   /** Moves the PR to the state, from its header. */
@@ -332,7 +335,8 @@ export { MAX_RUNS } from '@core/actions/run'
 type Started = Awaited<ReturnType<typeof startApp>>
 type Preferences = Started['preferences']
 type PrFiles = ReturnType<typeof import('~/composables/usePrFiles').usePrFiles>
-type PrCommands = ReturnType<typeof import('~/composables/usePrCommands').usePrCommands>
+type PrCommandsModule = typeof import('~/composables/usePrCommands')
+type PrCommands = ReturnType<PrCommandsModule['usePrCommands']>
 type PrSelection = ReturnType<typeof import('~/composables/usePrSelection').usePrSelection>
 type Stacks = ReturnType<typeof import('~/composables/useStacks').useStacks>
 type ThreadNavigation = ReturnType<typeof import('~/composables/useThreadNavigation').useThreadNavigation>
@@ -361,6 +365,7 @@ const prCommandActions: Record<PrCommand, (commands: PrCommands) => unknown> = {
   'copy PR link': c => c.copyPrLink(),
   'copy GitHub link': c => c.copyGitHubLink(),
   'copy title': c => c.copyTitle(),
+  'edit description': c => c.editDescription(),
 }
 
 const bulkStates = { ready: 'open', draft: 'draft' } as const
@@ -460,6 +465,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
   }
   let started: Started
   let prFiles: PrFiles
+  let prCommandsModule: PrCommandsModule
   let prCommands: PrCommands
   let prSelection: PrSelection
   let stacks: Stacks
@@ -472,7 +478,8 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     started = await startApp()
     // What components use once the workspace is up. `startApp` already started those that start.
     prFiles = (await import('~/composables/usePrFiles')).usePrFiles()
-    prCommands = (await import('~/composables/usePrCommands')).usePrCommands()
+    prCommandsModule = await import('~/composables/usePrCommands')
+    prCommands = prCommandsModule.usePrCommands()
     prSelection = (await import('~/composables/usePrSelection')).usePrSelection()
     stacks = (await import('~/composables/useStacks')).useStacks()
     navigation = (await import('~/composables/useThreadNavigation')).useThreadNavigation()
@@ -829,6 +836,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       canOpenInEditor: prCommands.canOpenInEditor.value,
       canEdit: prCommands.canEdit.value,
     }),
+    descriptionEditRequest: () => prCommandsModule.descriptionEditRequest.value,
     async command(name, number) {
       await showPr(number)
       const openedBefore = world.opened.length

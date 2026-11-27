@@ -56,6 +56,7 @@ Press `?` for the keyboard shortcuts. Nearly everything has one, and `Cmd+K` ope
 - Every worktree of your repos, which PR each one holds, and which are free to reuse.
 - PR actions: shell commands of your own, run on a PR from its header.
 - A PR header with its review, checks and conflicts, and where it's checked out.
+- A PR's title edited in place from its header, and its description written or edited from the keyboard with `e t` and `e d`.
 - Links that tools post as comments, collected above a PR's threads. Linear issues show without setup. For other links, such as previews or test reports, choose **Add to PR links…** on the bot's comment, and Settings > PR links lists them.
 - PR titles split into type, scope and description, using conventional commits by default. Settings > Appearance changes the format, and a title that doesn't match shows in full.
 - A menu bar icon with the inbox count, and desktop notifications.
@@ -76,7 +77,7 @@ A thread is anything you can answer: a review thread on code, a review with text
 
 The Inbox holds every Needs you thread. Your own approved PR lands there too, as one item, when it's ready to merge or held up by failing checks or conflicts, since either way it's your move.
 
-Done is for a thread you're finished with that stays open on GitHub, for the reviewer to resolve or for you to resolve later. In a PR, the Done and Addressed? sections can resolve all of their open threads at once. `d` marks a thread done and `e` resolves it.
+Done is for a thread you're finished with that stays open on GitHub, for the reviewer to resolve or for you to resolve later. In a PR, the Done and Addressed? sections can resolve all of their open threads at once. `d` marks a thread done and `Shift+D` resolves it.
 
 Inbox and Waiting can show all threads, only those on your PRs, or only those on PRs you're reviewing. The filter changes the list and nothing else: the badge, the menu bar and notifications always count the whole inbox.
 

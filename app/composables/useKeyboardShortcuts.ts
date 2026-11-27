@@ -141,6 +141,8 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     reviewComment: () => void commands.startReview('comment'),
     reviewApprove: () => void commands.startReview('approve'),
     reviewRequestChanges: () => void commands.startReview('request_changes'),
+    editTitle: commands.editTitle,
+    editDescription: () => void commands.editDescription(),
     markDone: () => {
       const view = selectedThread.value
       if (view) void attempt(() => (view.overridden ? clearOverride(view) : markDone(view)))
