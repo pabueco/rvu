@@ -62,6 +62,7 @@ export interface RawThreadComment extends RawMessage {
   state: string
   isMinimized: boolean
   viewerCanDelete: boolean
+  pullRequestReview: { id: string } | null
 }
 export interface RawThread {
   id: string
@@ -542,6 +543,7 @@ export function mapPull(raw: RawPull): PullSnapshot {
         bodyHtml: c.bodyHTML,
         url: c.url,
         minimized: c.isMinimized,
+        ...(c.pullRequestReview ? { reviewId: c.pullRequestReview.id } : {}),
         ...fields,
         // Nobody can react to what only its author sees.
         ...(pending ? { pending, remote: { ...fields.remote, can: { ...fields.remote.can, react: false } } } : {}),

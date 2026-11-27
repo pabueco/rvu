@@ -97,6 +97,7 @@ const rawThread = (extra: Partial<RawThread> = {}): RawThread => ({
         state: 'SUBMITTED',
         isMinimized: false,
         viewerCanDelete: true,
+        pullRequestReview: null,
         ...rawMessage,
       },
     ],
@@ -175,6 +176,13 @@ describe('mapPull', () => {
       can: { reply: true, resolve: true, unresolve: false },
     })
     expect(events[0]).toMatchObject({ threadKey: thread.key, actor: { login: 'cursor', kind: 'bot' } })
+  })
+
+  it('links a code comment to the review it was submitted with', () => {
+    const linked = rawThread()
+    linked.comments.nodes[0]!.pullRequestReview = { id: 'R1' }
+    expect(mapPull(rawPull({ reviewThreads: { nodes: [linked] } })).events[0]).toMatchObject({ id: 'C1', reviewId: 'R1' })
+    expect(mapPull(rawPull({ reviewThreads: { nodes: [rawThread()] } })).events[0]!.reviewId).toBeUndefined()
   })
 
   it('reads which side and lines a thread is on', () => {

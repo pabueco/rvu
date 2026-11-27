@@ -199,6 +199,8 @@ export interface ConvEvent {
   reviewState?: string
   /** On a review, how many inline comments it was submitted with. */
   inlineCommentCount?: number
+  /** On an inline comment, the review it was submitted with. */
+  reviewId?: string
   /** In the viewer's unsubmitted review, so nobody else has seen it. */
   pending?: boolean
   minimized?: boolean
