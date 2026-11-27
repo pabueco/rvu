@@ -129,7 +129,10 @@ export class SyncEngine {
       this.snapshots.set(prKey, current)
       await this.options.store.putSnapshots([current])
     }
-    if (needsDetail(current)) await this.refresh(prKey)
+    // Details read before edit permission was part of them lack it. Opening reads them again,
+    // so the PR on screen offers its edits.
+    const predatesEdit = current.pr.status === 'open' && current.pr.canEdit === undefined
+    if (needsDetail(current) || predatesEdit) await this.refresh(prKey)
   }
 
   /**

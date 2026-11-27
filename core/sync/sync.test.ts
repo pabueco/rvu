@@ -295,9 +295,12 @@ class FakeHost implements HostAdapter {
   fetchPulls = async (_repo: string, ids: string[]) => {
     this.fetchCalls.push(ids)
     if (this.failOverSize !== null && ids.length > this.failOverSize) throw new HostError('server', '502')
-    return this.pulls
-      .filter(p => ids.includes(p.nodeId) && !this.dropped.has(p.nodeId))
-      .map(p => snapshot(p, this.detail(p)))
+    return (
+      this.pulls
+        .filter(p => ids.includes(p.nodeId) && !this.dropped.has(p.nodeId))
+        // As on GitHub, details always say whether the viewer may edit the PR.
+        .map(p => snapshot({ ...p, canEdit: p.canEdit ?? false }, this.detail(p)))
+    )
   }
 }
 
@@ -989,6 +992,18 @@ describe('canEdit across index updates', () => {
     host.etag = 'changed'
     await engine.sync('o/r')
     expect(engine.all()[0]!.pr.canEdit).toBe(true)
+  })
+
+  it('is read on opening a PR whose details are older than it', async () => {
+    const { host, engine, store } = setup(1)
+    // Details read by an older version, for the PRs as they still are.
+    await store.putSnapshots([snapshot(pr(1, 't1')), snapshot(pr(2, 't1', { canEdit: false }))])
+    await engine.load()
+
+    await engine.open('o/r#1')
+    await engine.open('o/r#2')
+
+    expect(host.fetchCalls.flat()).toEqual(['n1'])
   })
 })
 
