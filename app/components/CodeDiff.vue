@@ -134,11 +134,10 @@ const options = computed((): FileDiffOptions<Annotation, undefined> => ({
   onPostRender: readTargets,
 }))
 
-// Kept as one object while the patch is the same, as Pierre fills it in when lines are shown.
+// Kept as one object while the patch is the same, and both whole files are filled into it when
+// lines are shown or `shouldLoadUpFront` asks for them. For a new object Pierre would rebuild the
+// annotation rows, which drops the focus of a comment being typed in.
 const fileDiff = computed(() => processFile(props.patch, { isGitDiff: true }))
-/** The diff with both whole files, for the files `shouldLoadUpFront` picks. It keeps the patch's hunks. */
-const wholeDiff = shallowRef<FileDiffMetadata | null>(null)
-const shownDiff = computed(() => wholeDiff.value ?? fileDiff.value)
 const selection = computed(() =>
   props.highlight ? { ...props.highlight, side: pierreSide(props.highlight.side) } : null,
 )
@@ -160,8 +159,8 @@ const lineAnnotations = computed(() =>
 let instance: FileDiff<Annotation> | null = null
 
 function render() {
-  if (!instance || !host.value || !shownDiff.value) return
-  instance.render({ fileDiff: shownDiff.value, containerWrapper: host.value, lineAnnotations: lineAnnotations.value })
+  if (!instance || !host.value || !fileDiff.value) return
+  instance.render({ fileDiff: fileDiff.value, containerWrapper: host.value, lineAnnotations: lineAnnotations.value })
   instance.setSelectedLines(selection.value)
 }
 
@@ -170,13 +169,17 @@ function render() {
  * out against the half-built diff and scrolls it to the top
  * (https://bugs.webkit.org/show_bug.cgi?id=308027). Pierre guards against this only in its
  * own edit mode. The layout read while held is the one WebKit would have clamped on.
+ *
+ * `rehighlight` drops Pierre's highlighted code, which it would otherwise reuse for a diff
+ * whose files were filled in. Pierre offers that only as its theme change.
  */
-function rerender() {
+function rerender({ rehighlight = false } = {}) {
   const element = host.value
   if (!instance || !element) return
   element.style.minHeight = `${element.offsetHeight}px`
   try {
-    instance.rerender()
+    if (rehighlight) instance.onThemeChange()
+    else instance.rerender()
     element.getBoundingClientRect()
   } finally {
     element.style.minHeight = ''
@@ -207,21 +210,23 @@ watch(options, next => {
   instance?.setOptions(next)
   rerender()
 })
-watch(shownDiff, render)
+watch(fileDiff, render)
 watch(
   fileDiff,
   async diff => {
-    wholeDiff.value = null
     if (!diff || !props.loadContents || !shouldLoadUpFront(diff)) return
+    let contents: Contents
     try {
-      const contents = await props.loadContents()
-      // Another file may be on screen by now. And showing lines while this loaded made Pierre
-      // fill in the diff itself, which is then no longer partial.
-      const current = fileDiff.value === diff && diff.isPartial
-      if (current) wholeDiff.value = hydratePartialDiff('clone', diff, loadedFiles(diff, contents))
+      contents = await props.loadContents()
     } catch {
       // The hunks stay readable with less color. Showing more lines tries again and says what failed.
+      return
     }
+    // Another file may be on screen by now. And showing lines while this loaded made Pierre
+    // fill in the diff itself, which is then no longer partial.
+    if (fileDiff.value !== diff || !diff.isPartial) return
+    hydratePartialDiff('merge', diff, loadedFiles(diff, contents))
+    rerender({ rehighlight: true })
   },
   { immediate: true },
 )
