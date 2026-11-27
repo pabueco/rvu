@@ -1,27 +1,28 @@
 <script setup lang="ts">
-import type { SelectMenuProps } from '@nuxt/ui'
-
 // Picks people to review, searching the repo's mentionable users by login and name.
 // Picks are applied together when the menu closes, as on GitHub, so choosing several
-// makes one change rather than one per click.
+// makes one change rather than one per click. The slot replaces the trigger's face,
+// such as with the review status, and is told whether the menu is open.
 const props = defineProps<{
   repo: string
-  size?: SelectMenuProps['size']
   /** Who's asked now. */
   chosen: string[]
   /** People who can't be asked, such as the PR's author. */
   exclude?: string[]
   disabled?: boolean
-  /** Only the chevron, for when what's beside it already says who reviews. */
-  chevronOnly?: boolean
 }>()
 const emit = defineEmits<{ apply: [logins: string[]] }>()
+const slots = defineSlots<{ default?(props: { open: boolean }): unknown }>()
 const { mentionables, loadMentionables } = useWorkspace()
 
-// The menu sets its chevron apart and leaves room for it, so on its own it needs a square
-// the size of a small square button, with the chevron centered in it. It takes a button's
-// colors too, since a soft menu is half see-through and would sit darker beside a badge.
-const CHEVRON_ONLY = { base: 'size-7 p-0 bg-elevated hover:bg-accented/75', trailing: 'pe-1.5' }
+// A face passed in is drawn whole, so the menu adds no padding, icon or chevron around it.
+// That variant has no focus ring, so it gets the soft buttons' one.
+const trigger = slots.default
+  ? {
+      variant: 'none' as const,
+      ui: { content: 'min-w-64', base: 'p-0 focus-visible:outline-3 outline-inverted/25', trailing: 'hidden' },
+    }
+  : { variant: 'soft' as const, icon: 'i-lucide-user-plus', ui: { content: 'min-w-64' } }
 
 watch(
   () => props.repo,
@@ -68,19 +69,15 @@ function setOpen(value: boolean) {
     :filter-fields="['label', 'description']"
     :search-input="{ placeholder: 'Search people…' }"
     :disabled="disabled"
-    :icon="chevronOnly ? undefined : 'i-lucide-user-plus'"
-    :size="size"
-    variant="soft"
+    :variant="trigger.variant"
+    :icon="trigger.icon"
     color="neutral"
     class="shrink-0"
-    :aria-label="chevronOnly ? 'Reviewers' : undefined"
-    :ui="{ content: 'min-w-64', ...(chevronOnly ? CHEVRON_ONLY : {}) }"
+    :ui="trigger.ui"
     @update:open="setOpen"
   >
     <template #default>
-      <!-- A slot that renders nothing counts as empty, and the menu then lists the picks. -->
-      <span v-if="chevronOnly" />
-      <template v-else>{{ count ? `Reviewers · ${count}` : 'Request review' }}</template>
+      <slot :open="open">{{ count ? `Reviewers · ${count}` : 'Request review' }}</slot>
     </template>
     <template #item-leading="{ item }">
       <DetailMessageAvatar :actor="{ login: item.value, kind: 'user' }" size="small" />
