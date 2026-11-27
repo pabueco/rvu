@@ -2,20 +2,20 @@
 import { hasUploadPlaceholder, UPLOAD_PENDING_MESSAGE } from '@core/compose/attachments'
 import { editorContextOf } from '@core/compose/editing'
 import type { ThreadView } from '@core/domain/threadView'
-import type { ConvEvent } from '@core/domain/types'
-import { editKey, editTargetOf, isEdit, isEditStale } from '@core/drafts/drafts'
+import { editKey, isEdit, isEditStale, type EditTarget } from '@core/drafts/drafts'
 
 /**
- * Edits a message already on GitHub. What's typed is an edit draft, so it outlives this
- * editor: leaving and coming back, or restarting, opens it again with the text.
+ * Edits a message on GitHub, or writes a description the PR doesn't have yet. What's typed is
+ * an edit draft, so it outlives this editor: leaving and coming back, or restarting, opens it
+ * again with the text.
  */
-const props = defineProps<{ event: ConvEvent; view: ThreadView; previewVariant?: 'comment' }>()
+const props = defineProps<{ target: EditTarget; view: ThreadView; previewVariant?: 'comment' }>()
 const emit = defineEmits<{ close: [] }>()
 
 const { snapshots } = useWorkspace()
 const { drafts, updateEditText, saveEdit, flushText, discard, replaceInDraft } = useDrafts()
 
-const key = computed(() => editKey(props.view.pr.key, props.event.id))
+const key = computed(() => editKey(props.view.pr.key, props.target.messageId))
 const draft = computed(() => {
   const found = drafts.value.get(key.value)
   return found && isEdit(found) ? found : null
@@ -23,15 +23,15 @@ const draft = computed(() => {
 
 // Taken once, with the text the editor starts from. Following the message as syncs change it
 // would hide a change made on GitHub while this was open, and saving would replace it.
-const target = draft.value?.edit ?? editTargetOf(props.view.thread.key, props.event)
-const text = ref(draft.value?.body ?? target?.original ?? '')
+const target = draft.value?.edit ?? props.target
+const text = ref(draft.value?.body ?? target.original)
 const editor = ref<{ focusEnd(): void } | null>(null)
 const uploading = computed(() => hasUploadPlaceholder(text.value))
 const sending = computed(() => draft.value?.status === 'sending')
 const stale = computed(() => draft.value !== null && isEditStale(draft.value, snapshots.value.get(props.view.pr.key)))
 
 watch(text, value => {
-  if (target) updateEditText(props.view.pr.key, target, value)
+  updateEditText(props.view.pr.key, target, value)
 })
 // Saved or discarded from its card. Typing the original text back also removes it, but then
 // the editor is still in use.
