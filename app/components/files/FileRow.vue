@@ -22,11 +22,15 @@ defineEmits<{ select: []; toggleSeen: [] }>()
 const title = computed(() =>
   props.file.previousPath ? `${props.file.path}\nRenamed from ${props.file.previousPath}` : props.file.path,
 )
+
+const root = ref<HTMLElement>()
+useScrollIntoView(root, () => props.selected)
 </script>
 
 <template>
   <!-- Two buttons side by side, since a button can't hold the seen toggle. -->
   <div
+    ref="root"
     class="relative flex items-center gap-3 rounded-md pr-2 transition-colors"
     :class="selected ? 'list-item-selected' : 'hover:bg-elevated/50'"
     :style="{ paddingInlineStart: `${indent}px` }"
