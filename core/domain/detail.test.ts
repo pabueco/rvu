@@ -171,13 +171,14 @@ describe('buildThreadTimeline', () => {
         actor: 'anna',
         count: 3,
         at: 't2',
+        reviewIds: ['rt2'],
       })
     })
 
     it('collapses consecutive markers from one person, keeping the newest time', () => {
       const items = onMain([inlineOnly('t1', 1), inlineOnly('t2', 2)])
       expect(items).toHaveLength(1)
-      expect(items[0]).toMatchObject({ actor: 'anna', count: 3, at: 't2' })
+      expect(items[0]).toMatchObject({ actor: 'anna', count: 3, at: 't2', reviewIds: ['rt1', 'rt2'] })
     })
 
     it('keeps markers apart across another person, a message or a push', () => {

@@ -6,7 +6,8 @@ const ACTOR = 'author { login __typename }'
 const REACTIONS = 'reactionGroups { content viewerHasReacted reactors { totalCount } }'
 const MESSAGE = `viewerCanUpdate viewerCanReact lastEditedAt ${REACTIONS}`
 
-const THREAD_COMMENT = `id ${ACTOR} createdAt body bodyHTML diffHunk url state isMinimized viewerCanDelete ${MESSAGE}`
+const THREAD_COMMENT = `id ${ACTOR} createdAt body bodyHTML diffHunk url state isMinimized viewerCanDelete
+  pullRequestReview { id } ${MESSAGE}`
 const THREAD = `id isResolved isOutdated path line startLine originalLine originalStartLine
   diffSide startDiffSide subjectType
   viewerCanReply viewerCanResolve viewerCanUnresolve

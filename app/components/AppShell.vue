@@ -123,5 +123,6 @@ const list = computed(() => {
     <HelpDialog v-model:open="helpOpen" />
     <ShortcutsDialog v-model:open="shortcutsOpen" />
     <AddRepoDialog v-model:open="addRepoOpen" />
+    <DetailDiscardReviewDialog />
   </div>
 </template>

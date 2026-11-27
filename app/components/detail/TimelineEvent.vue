@@ -5,14 +5,20 @@ import { shortAgo } from '@core/domain/preview'
 /** A line in a thread's timeline that isn't a message: pushes, or comments left on the code. */
 const props = defineProps<{
   item: Exclude<TimelineItem, { kind: 'message' }>
+  prKey: string
   now: number
 }>()
 
 const actor = computed(() => (props.item.kind === 'inline' ? (props.item.actor ?? 'ghost') : props.item.actor))
 
-const text = computed(() =>
-  props.item.kind === 'inline' ? `left ${inlineCommentsLabel(props.item.count)}` : pushLabel(props.item),
+// Inline comments open in a popover, so only their count is text of its own.
+const inline = computed(() =>
+  props.item.kind === 'inline'
+    ? { label: inlineCommentsLabel(props.item.count), reviewIds: props.item.reviewIds }
+    : null,
 )
+// What the actor did: left the inline comments, or pushed.
+const verb = computed(() => (props.item.kind === 'pushes' ? pushLabel(props.item) : 'left'))
 
 // A push's time is only an estimate when GitHub gave just the commit's date.
 const approximate = computed(() => props.item.kind === 'pushes' && props.item.approx)
@@ -37,9 +43,14 @@ const title = computed(() =>
         class="size-3.5 self-center"
       />
     </span>
-    <span :title="title">
+    <span :title="inline ? undefined : title">
       <span v-if="actor" class="font-medium text-toned">{{ actor }}</span>
-      {{ text }} · {{ ago }}
+      {{ verb }}
+      <DetailInlineCommentsPopover v-if="inline" :pr-key="prKey" :review-ids="inline.reviewIds">
+        <span class="text-default underline decoration-dotted underline-offset-3">{{ inline.label }}</span>
+      </DetailInlineCommentsPopover>
+      <span> · </span>
+      <span :title="title">{{ ago }}</span>
     </span>
   </div>
 </template>
