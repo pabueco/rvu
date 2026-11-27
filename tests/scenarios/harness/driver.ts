@@ -848,7 +848,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await showPr(number)
       const comment = prCommands.pendingReview.value?.comments.find(c => c.id === commentId)
       if (!comment) throw new Error(`No pending comment ${commentId}`)
-      await prCommands.openPendingComment(comment)
+      await prCommands.openComment(comment)
       await settle()
     },
     // Bulk changes

@@ -5,7 +5,8 @@ import { checkoutCommand, githubFileUrl, prWebUrl, type Provider } from '@core/d
 import { prStateChanges, type ChangeablePrState } from '@core/domain/prStatus'
 import { openReviewRequests } from '@core/domain/reviewers'
 import { isAuthor, isDirectlyRequested } from '@core/domain/roles'
-import type { PendingReviewComment, ReviewVerdict } from '@core/domain/types'
+import type { ReviewVerdict } from '@core/domain/types'
+import type { FileComment } from '@core/views/fileComments'
 import { openExternal } from '~/platform/tauri'
 import { useAttempt } from './useAttempt'
 import { useCopy } from './useCopy'
@@ -138,8 +139,8 @@ export function usePrCommands() {
     requestReplyFocus()
   }
 
-  /** Opens a pending comment where it is: its thread here, or the host for a thread that's only in the review. */
-  async function openPendingComment(comment: PendingReviewComment) {
+  /** Opens a comment where it is: its thread here, or the host for a thread that exists only in the pending review. */
+  async function openComment(comment: Pick<FileComment, 'threadKey' | 'id' | 'url'>) {
     const view = findThread(comment.threadKey)
     if (!view) {
       open(comment.url)
@@ -225,7 +226,7 @@ export function usePrCommands() {
     reviewRequested,
     pendingReview,
     startReview,
-    openPendingComment,
+    openComment,
     discardPendingReview,
     openInEditor: () => void openInEditor(),
     openFileOnGitHub: () => void openFileOnGitHub(),

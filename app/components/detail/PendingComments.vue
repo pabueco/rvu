@@ -4,9 +4,9 @@ import { plural } from '@core/domain/words'
 import { pendingCommentItems } from './pendingComments'
 
 const props = defineProps<{ comments: PendingReviewComment[] }>()
-const { openPendingComment } = usePrCommands()
+const { openComment } = usePrCommands()
 
-const items = computed(() => [pendingCommentItems(props.comments, comment => void openPendingComment(comment))])
+const items = computed(() => [pendingCommentItems(props.comments, comment => void openComment(comment))])
 </script>
 
 <template>

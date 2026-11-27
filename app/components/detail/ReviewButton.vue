@@ -30,7 +30,7 @@ function onMenuClosed(focus: Event) {
 const menu = computed(() => [
   [
     { type: 'label' as const, label: 'Pending in your review' },
-    ...pendingCommentItems(comments.value, comment => void commands.openPendingComment(comment)),
+    ...pendingCommentItems(comments.value, comment => void commands.openComment(comment)),
   ],
   [
     {
