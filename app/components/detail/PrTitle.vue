@@ -31,6 +31,10 @@ async function start() {
   // As stored: capitalizing it here would change the title's casing on every save.
   text.value = parsed.value.description
   ending = 'away'
+  await openField()
+}
+
+async function openField() {
   editing.value = true
   await nextTick()
   const field = input.value?.textareaRef
@@ -61,7 +65,7 @@ watch(editing, open => {
 async function save(how: Exclude<Ending, 'cancel'>) {
   const pr = currentPr.value
   if (!pr) return
-  const description = oneLine(text.value).trim()
+  const description = text.value.trim()
   const title = description ? descriptionReplacerFor(titleFormat.value)(pr.title, description) : pr.title
   if (title === pr.title) return
 
@@ -70,13 +74,7 @@ async function save(how: Exclude<Ending, 'cancel'>) {
   saving.value = false
   // Saved with Enter, the field opens again with the text, to try again. After clicking away,
   // focus is where the person went, so it stays there, and the toast's Retry has the text.
-  if (!saved && how === 'enter') await reopen()
-}
-
-async function reopen() {
-  editing.value = true
-  await nextTick()
-  input.value?.textareaRef?.focus()
+  if (!saved && how === 'enter') await openField()
 }
 
 // The heading's type, at every width: the textarea's own size has a `md:` step of its own.

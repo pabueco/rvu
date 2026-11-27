@@ -217,14 +217,11 @@ export function usePrCommands() {
   async function setTitle(pr: PullRequest, title: string): Promise<boolean> {
     const { host, engine } = services()
     const saved = await attempt(
-      async () => {
-        await host.setPrTitle(pr.nodeId, title)
-        await engine.applyTitle(pr.key, title)
-      },
+      () => host.setPrTitle(pr.nodeId, title),
       message => `Couldn’t save the title of ${pr.repo} #${pr.number}: ${message}`,
       () => void setTitle(pr, title),
     )
-    if (saved) void refreshPr(pr.key)
+    if (saved) await engine.refresh(pr.key).catch(() => null)
     return saved
   }
 

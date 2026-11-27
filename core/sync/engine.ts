@@ -237,16 +237,6 @@ export class SyncEngine {
     this.options.onChange?.([updated])
   }
 
-  /** Records a PR's new title right after changing it on the host, before the next read has it. */
-  async applyTitle(prKey: string, title: string) {
-    const prior = this.snapshots.get(prKey)
-    if (!prior) return
-    const updated: PullSnapshot = { ...prior, pr: { ...prior.pr, title } }
-    this.snapshots.set(prKey, updated)
-    await this.options.store.putSnapshots([updated])
-    this.options.onChange?.([updated])
-  }
-
   /** Records a message's reactions right after changing them on the host. */
   async applyReactions(prKey: string, eventId: string, reactions: Reaction[]) {
     const prior = this.snapshots.get(prKey)
