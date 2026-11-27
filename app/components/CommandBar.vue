@@ -97,9 +97,6 @@ function isAvailable(id: ShortcutId): boolean {
       return currentStack.value !== null
     case 'openThread':
       return commands.threadUrl.value !== null
-    case 'editTitle':
-    case 'editDescription':
-      return commands.canEdit.value
     case 'openInEditor':
       return commands.canOpenInEditor.value
     case 'openWorktree':

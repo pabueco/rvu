@@ -2,7 +2,7 @@
 import type { ThreadView } from '@core/domain/threadView'
 import type { Actor } from '@core/domain/types'
 import { editKey, newDescriptionTarget } from '@core/drafts/drafts'
-import { descriptionEditRequest, takeDescriptionEditRequest } from '~/composables/usePrCommands'
+import { descriptionEditRequest } from '~/composables/usePrCommands'
 
 /**
  * Writes the description of a PR that has none, at the top of its main conversation, where the
@@ -25,16 +25,12 @@ const editor = ref<{ focusEnd(): void } | null>(null)
 
 const author = computed<Actor | null>(() => (viewer.value ? { login: viewer.value.login, kind: 'user' } : null))
 
-watch(
-  descriptionEditRequest,
-  async () => {
-    if (hasDescription.value || !takeDescriptionEditRequest(props.view.pr.key)) return
-    writing.value = true
-    await nextTick()
-    editor.value?.focusEnd()
-  },
-  { immediate: true },
-)
+watch(descriptionEditRequest, async request => {
+  if (hasDescription.value || request?.prKey !== props.view.pr.key) return
+  writing.value = true
+  await nextTick()
+  editor.value?.focusEnd()
+})
 </script>
 
 <template>

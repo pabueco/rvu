@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { descriptionReplacerFor, oneLine } from '@core/domain/prTitle'
 import { titleEditRequest } from '~/composables/usePrCommands'
-import { isComposing } from '~/lib/keyboard'
 
 const { currentPr, selection, titleParser } = useWorkspace()
 const { titleFormat } = usePreferences()
@@ -27,7 +26,8 @@ const fieldShown = computed(() => editing.value || saving.value)
 const headingClass = computed(() => (fieldShown.value ? undefined : capitalized.value))
 
 async function start() {
-  if (!commands.canEdit.value || !parsed.value) return
+  // While a save is going, the field shows what's being saved, not the title to start from.
+  if (saving.value || !parsed.value) return
   // As stored: capitalizing it here would change the title's casing on every save.
   text.value = parsed.value.description
   ending = 'away'
@@ -45,23 +45,10 @@ function onInput(value: string) {
 }
 
 function end(how: Ending) {
+  // The field is read-only while it saves, so its keys do nothing.
+  if (saving.value) return
   ending = how
   editing.value = false
-}
-
-// Both keys also finish or drop a character being composed, such as with a Japanese keyboard.
-function onEnter(event: KeyboardEvent) {
-  if (isComposing(event)) return
-  event.preventDefault()
-  end('enter')
-}
-
-function onEscape(event: KeyboardEvent) {
-  if (isComposing(event)) return
-  // The edit's own: nothing behind the field, such as selecting PRs, should also take it.
-  event.stopPropagation()
-  event.preventDefault()
-  end('cancel')
 }
 
 watch(editing, open => {
@@ -118,8 +105,8 @@ const fieldUi = {
       :ui="fieldUi"
       aria-label="Title"
       @update:model-value="onInput"
-      @keydown.enter="onEnter"
-      @keydown.esc="onEscape"
+      @keydown.enter.prevent="end('enter')"
+      @keydown.esc.stop.prevent="end('cancel')"
     />
     <template v-else>
       <button
@@ -133,7 +120,7 @@ const fieldUi = {
       </button>
       <template v-else>{{ parsed?.description }}</template>
       <!-- No width of its own: it hangs into the padding after the last word. -->
-      <span v-if="commands.canEdit.value" class="relative inline-block w-0 align-middle">
+      <span class="relative inline-block w-0 align-middle">
         <AppTooltip shortcut="editTitle" text="Edit title">
           <UButton
             icon="i-lucide-pencil"

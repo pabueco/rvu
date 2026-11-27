@@ -129,10 +129,7 @@ export class SyncEngine {
       this.snapshots.set(prKey, current)
       await this.options.store.putSnapshots([current])
     }
-    // Details read before edit permission was part of them lack it. Opening reads them again,
-    // so the PR on screen offers its edits.
-    const predatesEdit = current.pr.status === 'open' && current.pr.canEdit === undefined
-    if (needsDetail(current) || predatesEdit) await this.refresh(prKey)
+    if (needsDetail(current)) await this.refresh(prKey)
   }
 
   /**
@@ -372,10 +369,7 @@ export class SyncEngine {
   private mergeIndexEntry(pr: PullRequest): PullSnapshot {
     const prior = this.snapshots.get(pr.key)
     const merged: PullSnapshot = prior
-      ? {
-          ...prior,
-          pr: { ...pr, stats: prior.pr.stats, signals: carriedSignals(prior.pr, pr), canEdit: prior.pr.canEdit },
-        }
+      ? { ...prior, pr: { ...pr, stats: prior.pr.stats, signals: carriedSignals(prior.pr, pr) } }
       : { pr, threads: [], events: [], detailUpdatedAt: null, pushActivity: [], pushActivityHead: null }
     this.snapshots.set(pr.key, merged)
     return merged

@@ -5,7 +5,7 @@ import { checkoutCommand, githubFileUrl, prWebUrl, type Provider } from '@core/d
 import { prStateChanges, type ChangeablePrState } from '@core/domain/prStatus'
 import { openReviewRequests } from '@core/domain/reviewers'
 import { isAuthor, isDirectlyRequested } from '@core/domain/roles'
-import { canEditPr, type PendingReviewComment, type PullRequest, type ReviewVerdict } from '@core/domain/types'
+import type { PendingReviewComment, PullRequest, ReviewVerdict } from '@core/domain/types'
 import { openExternal } from '~/platform/tauri'
 import { useAttempt } from './useAttempt'
 import { useCopy } from './useCopy'
@@ -64,22 +64,15 @@ const canOpenInEditor = computed(() => Boolean(editorTarget.value && checkouts.v
 const worktree = computed(() => (currentPr.value ? useWorktrees().of(currentPr.value) : null))
 
 const isMine = computed(() => Boolean(currentPr.value && viewer.value && isAuthor(currentPr.value, viewer.value)))
-const canEdit = computed(() => Boolean(currentPr.value && canEditPr(currentPr.value)))
 
 const titleRequests = ref(0)
 /** Goes up each time the title edit is asked for, for the header's title to start it. */
 export const titleEditRequest = readonly(titleRequests)
 
-const descriptionRequest = ref<string | null>(null)
-/** The PR whose description edit was asked for, until the editor that shows it takes the request. */
+/** A new object each time, so asking twice still counts. For the description on screen. */
+const descriptionRequest = shallowRef<{ prKey: string } | null>(null)
 export const descriptionEditRequest = readonly(descriptionRequest)
 
-/** True once, for the editor of that PR's description, which then opens. */
-export function takeDescriptionEditRequest(prKey: string): boolean {
-  if (descriptionRequest.value !== prKey) return false
-  descriptionRequest.value = null
-  return true
-}
 /** The host doesn't let anyone review their own PR. */
 const canReview = computed(() => currentPr.value?.status === 'open' && Boolean(viewer.value) && !isMine.value)
 const reviewRequested = computed(() => {
@@ -208,12 +201,13 @@ export function usePrCommands() {
    */
   async function editDescription() {
     const pr = currentPr.value
-    if (!pr || !canEdit.value) return
-    const view = findThread(`${pr.key}:description`) ?? mainThread.value
-    if (!view) return
+    const view = pr && (findThread(`${pr.key}:description`) ?? mainThread.value)
+    if (!pr || !view) return
     if (selection.value.kind === 'folder') await openInPrView(view)
     else await openThread(view)
-    descriptionRequest.value = pr.key
+    // Its editor only exists after the next render.
+    await nextTick()
+    descriptionRequest.value = { prKey: pr.key }
   }
 
   /**
@@ -266,11 +260,8 @@ export function usePrCommands() {
     setPrState,
     requestedReviewers,
     setReviewers,
-    canEdit,
     setTitle,
-    editTitle: () => {
-      if (canEdit.value) titleRequests.value++
-    },
+    editTitle: () => titleRequests.value++,
     editDescription,
     refresh,
     refreshPr,

@@ -157,11 +157,6 @@ describe('mapPull', () => {
     expect(mapPull(rawPull({ state: 'CLOSED' })).pr).toMatchObject({ status: 'closed', merged: false })
   })
 
-  it('reads whether the viewer may edit the PR', () => {
-    expect(mapPull(rawPull({ viewerCanUpdate: true })).pr.canEdit).toBe(true)
-    expect(mapPull(rawPull({ viewerCanUpdate: false })).pr.canEdit).toBe(false)
-  })
-
   it('adds a description event only when there is a description', () => {
     expect(mapPull(rawPull()).events).toEqual([])
     const { events } = mapPull(rawPull({ body: 'hi', bodyHTML: '<p>hi</p>' }))

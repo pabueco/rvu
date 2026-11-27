@@ -618,15 +618,8 @@ describe('edit drafts', () => {
 describe('writing a description', () => {
   const key = editKey('o/r#1', 'o/r#1:description')
 
-  /** The viewer's PR 1, which has no description yet. */
-  async function worldWithoutDescription() {
-    const { world, pullRequest, main } = await worldWithThread()
-    world.github.updatePullRequest(pullRequest.key, { canEdit: true })
-    return { world, main }
-  }
-
   it('saving creates the description and removes the draft', async () => {
-    const { world, main } = await worldWithoutDescription()
+    const { world, main } = await worldWithThread()
     const app = await boot(world)
 
     app.typeNewDescription(1, 'About')
@@ -642,7 +635,7 @@ describe('writing a description', () => {
   })
 
   it('an unfinished one is a draft that opens in the main conversation', async () => {
-    const { world, main } = await worldWithoutDescription()
+    const { world, main } = await worldWithThread()
     const app = await boot(world)
 
     app.typeNewDescription(1, 'About')

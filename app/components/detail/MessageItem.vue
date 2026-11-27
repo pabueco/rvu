@@ -4,7 +4,7 @@ import { inlineCommentsLabel } from '@core/domain/threadTimeline'
 import type { ThreadView } from '@core/domain/threadView'
 import type { ConvEvent } from '@core/domain/types'
 import { editKey, editTargetOf } from '@core/drafts/drafts'
-import { descriptionEditRequest, takeDescriptionEditRequest } from '~/composables/usePrCommands'
+import { descriptionEditRequest } from '~/composables/usePrCommands'
 
 /**
  * `clamped` cuts a long text short until asked for the rest, as the description is in the main thread.
@@ -114,14 +114,9 @@ async function startEdit() {
   editor.value?.focusEnd()
 }
 
-// `e d` opened the thread this description shows in, so it's here by the time this runs.
-watch(
-  descriptionEditRequest,
-  () => {
-    if (props.event.kind === 'description' && takeDescriptionEditRequest(props.event.prKey)) void startEdit()
-  },
-  { immediate: true },
-)
+watch(descriptionEditRequest, request => {
+  if (props.event.kind === 'description' && request?.prKey === props.event.prKey) void startEdit()
+})
 </script>
 
 <template>

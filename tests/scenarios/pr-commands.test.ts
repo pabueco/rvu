@@ -334,7 +334,7 @@ describe('the pending review', () => {
 
 describe('renaming a PR', () => {
   it('saving a new title tells GitHub and shows it at once', async () => {
-    const { world } = await worldWithPr({ canEdit: true })
+    const { world } = await worldWithPr()
     const app = await boot(world)
 
     expect(await app.setTitle(1, 'Fix the login')).toBe(true)
@@ -344,7 +344,7 @@ describe('renaming a PR', () => {
   })
 
   it('a failed rename names the PR and offers to try again', async () => {
-    const { world } = await worldWithPr({ canEdit: true })
+    const { world } = await worldWithPr()
     const app = await boot(world)
     world.github.failNext('setPrTitle', new Error('GitHub is down'))
 
@@ -358,19 +358,6 @@ describe('renaming a PR', () => {
     await app.chooseOnToast('Retry')
     expect(app.prInfo(1).title).toBe('Fix the login')
   })
-
-  it('is offered only on an open PR the viewer may update', async () => {
-    const canEdit = async (extra: Parameters<typeof pr>[1]) => {
-      const app = await boot((await worldWithPr(extra)).world)
-      await app.openPr(1)
-      return app.prHeader().canEdit
-    }
-
-    expect(await canEdit({ canEdit: true })).toBe(true)
-    // Not read from GitHub yet.
-    expect(await canEdit({})).toBe(false)
-    expect(await canEdit({ canEdit: true, status: 'closed' })).toBe(false)
-  })
 })
 
 describe('starting a description edit', () => {
@@ -382,7 +369,7 @@ describe('starting a description edit', () => {
   })
 
   async function worldWithDescription() {
-    const setup = await worldWithPr({ canEdit: true })
+    const setup = await worldWithPr()
     setup.world.github.updatePullRequest(setup.pullRequest.key, {}, [descriptionOf(setup.pullRequest)])
     return setup
   }
@@ -399,7 +386,7 @@ describe('starting a description edit', () => {
   })
 
   it('without a description, opens the main conversation', async () => {
-    const { world, thread } = await worldWithPr({ canEdit: true })
+    const { world, thread } = await worldWithPr()
     const app = await boot(world)
     await app.openThread(thread.key)
 
@@ -418,18 +405,6 @@ describe('starting a description edit', () => {
 
     expect(app.prTab()).toBe('conversation')
     expect(app.place().threadKey).toBe('o/r#1:description')
-  })
-
-  it('does nothing on a PR the viewer can’t edit', async () => {
-    const { world } = await worldWithDescription()
-    world.github.updatePullRequest('o/r#1', { canEdit: false })
-    const app = await boot(world)
-    await app.openFiles(1)
-
-    await app.command('edit description', 1)
-
-    expect(app.prTab()).toBe('files')
-    expect(app.descriptionEditRequest()).toBeNull()
   })
 
   it('does nothing on a closed PR', async () => {

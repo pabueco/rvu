@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canEditPr, canResolve, keysByRepo } from './types'
+import { canResolve, keysByRepo } from './types'
 
 const can = { reply: true, resolve: true, unresolve: false }
 
@@ -9,16 +9,6 @@ describe('canResolve', () => {
     expect(canResolve({ can, isResolved: true, remoteId: 'T' })).toBe(false)
     expect(canResolve({ can: { ...can, resolve: false }, isResolved: false, remoteId: 'T' })).toBe(false)
     expect(canResolve({ can, isResolved: false, remoteId: null })).toBe(false)
-  })
-})
-
-describe('canEditPr', () => {
-  it('needs an open PR that GitHub lets the viewer update', () => {
-    expect(canEditPr({ status: 'open', canEdit: true })).toBe(true)
-    expect(canEditPr({ status: 'open', canEdit: false })).toBe(false)
-    expect(canEditPr({ status: 'closed', canEdit: true })).toBe(false)
-    // Not read yet, or stored before it was.
-    expect(canEditPr({ status: 'open' })).toBe(false)
   })
 })
 

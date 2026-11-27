@@ -229,7 +229,6 @@ export interface App {
     canReview: boolean
     reviewRequested: boolean
     canOpenInEditor: boolean
-    canEdit: boolean
   }
   /** The PR whose description editor was asked to open and hasn't yet, or null. */
   descriptionEditRequest(): string | null
@@ -834,9 +833,8 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       canReview: prCommands.canReview.value,
       reviewRequested: prCommands.reviewRequested.value,
       canOpenInEditor: prCommands.canOpenInEditor.value,
-      canEdit: prCommands.canEdit.value,
     }),
-    descriptionEditRequest: () => prCommandsModule.descriptionEditRequest.value,
+    descriptionEditRequest: () => prCommandsModule.descriptionEditRequest.value?.prKey ?? null,
     async command(name, number) {
       await showPr(number)
       const openedBefore = world.opened.length
