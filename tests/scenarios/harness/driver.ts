@@ -5,7 +5,7 @@ import { afterEach, vi } from 'vitest'
 import type { Action } from '@core/actions/action'
 import { isUnread, runStatus, type RunStatus } from '@core/actions/run'
 import type { NotificationSettings } from '@core/domain/notifications'
-import { editKey, editTargetOf, type DraftStatus } from '@core/drafts/drafts'
+import { editKey, editTargetOf, newDescriptionTarget, type DraftStatus } from '@core/drafts/drafts'
 import type { CommentPlace, ReviewVerdict } from '@core/domain/types'
 import type { SeenState } from '@core/domain/fileSeen'
 import type { FileSource } from '@core/domain/prFiles'
@@ -168,6 +168,8 @@ export interface App {
   discard(threadKey: string): Promise<void>
   /** Types in the editor of a message in this thread, as its Edit does. */
   typeEdit(threadKey: string, messageId: string, text: string): void
+  /** Types in the editor that writes a description for PR `o/r#<number>`, which has none yet. */
+  typeNewDescription(number: number, text: string): void
   /** The editor's Save. Says whether nothing is left to save. */
   saveEdit(threadKey: string, messageId: string): Promise<boolean>
   /** An upload finishing after its editor has gone, which puts the file into the draft instead. */
@@ -713,6 +715,10 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       const edit = message && editTargetOf(threadKey, message)
       if (!edit) throw new Error(`No editable message ${messageId} in ${threadKey}`)
       drafts.updateEditText(view.pr.key, edit, text)
+    },
+    typeNewDescription(number, text) {
+      const { pr } = snapshotOf(number)
+      drafts.updateEditText(pr.key, newDescriptionTarget(pr), text)
     },
     async saveEdit(threadKey, messageId) {
       const saved = await drafts.saveEdit(editKey(threadOf(threadKey).pr.key, messageId))

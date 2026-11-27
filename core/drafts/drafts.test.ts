@@ -11,6 +11,7 @@ import {
   isEditStale,
   isWorthKeeping,
   rebaseEdit,
+  newDescriptionTarget,
   newEditDraft,
   type EditDraft,
   type EditTarget,
@@ -588,6 +589,45 @@ describe('sending an edit', () => {
     expect(await sendDraft(editDraft({ body: 'New' }), withMessage('Old'), value)).toEqual({ ok: true })
     expect(value.host.editMessage).toHaveBeenCalledWith(target.remote, 'New')
     expect(calls).toEqual(['edit', 'removed'])
+  })
+})
+
+describe('a new description', () => {
+  const target = newDescriptionTarget(pr())
+  const written = { ...newEditDraft('o/r#1', target, 't0'), body: 'About' }
+  const description = (body: string): ConvEvent => ({
+    id: 'o/r#1:description',
+    kind: 'description',
+    prKey: 'o/r#1',
+    threadKey: 'o/r#1:main',
+    at: 't0',
+    actor: null,
+    body,
+    remote: target.remote,
+  })
+
+  it('starts empty, as an edit of the PR, in its main thread', () => {
+    expect(target).toEqual({
+      messageId: 'o/r#1:description',
+      remote: { kind: 'pull', id: pr().nodeId, can: { edit: true, delete: false, react: false } },
+      threadKey: 'o/r#1:main',
+      original: '',
+    })
+  })
+
+  it('is sent although the PR has no description message', () => {
+    expect(planSend(written, snap())).toEqual({
+      ok: true,
+      target: { kind: 'edit', remote: target.remote, body: 'About' },
+      resolveThreadId: null,
+    })
+    expect(isEditStale(written, snap())).toBe(false)
+  })
+
+  it('notices a description written on GitHub meanwhile', () => {
+    const theirs = snap(pr(), [thread()], [description('Theirs')])
+    expect(planSend(written, theirs)).toEqual({ ok: false, error: 'This changed on GitHub since you started editing.' })
+    expect(isEditStale(written, theirs)).toBe(true)
   })
 })
 
