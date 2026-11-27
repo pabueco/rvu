@@ -289,7 +289,8 @@ PR view has tabs on the header's bottom edge: Conversation, with how many thread
 **Changing PRs together.** On the Stack tab and the Overview, Select in the header, or `x`, starts selecting: each PR row gets a checkbox in front, and a click ticks it rather than opening it. Shift+click ticks or clears every row from the last one clicked. A bar floats over the bottom of the page with how many are selected (its checkbox selects all or none), then one control per change, which applies to every selected PR:
 
 - **Status:** Ready for review or Convert to draft. Only the author changes a PR's state, as in its header, so others' PRs are left out and the toast says how many.
-- **Request review:** the header's searchable menu. On closing it, the people picked are asked on every selected PR, except its author and anyone already asked. It's off while the selection spans several repos, as who can be asked depends on the repo.
+- **Request review:** the header's searchable menu. On closing it, the people picked are asked on every selected PR, except its author and anyone already asked. It's off while the selection spans several repos, as who can be asked depends on the repo. While it's open, a grey chip counts who's ticked.
+- **Add labels:** a searchable menu of the repo's labels. On closing it, the labels picked are added to every selected PR that doesn't have them yet, and a grey chip counts them while it's open. It only adds; labels come off PR by PR in the header. It's off while the selection spans several repos, as each repo has its own labels.
 
 A toast says how many PRs changed, or which failed and why. The PRs are read again right after, and the selection stays for another change. Done, `x` or `Esc` ends selecting, as does leaving the page or the stack.
 

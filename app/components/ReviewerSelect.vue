@@ -12,17 +12,8 @@ const props = defineProps<{
   disabled?: boolean
 }>()
 const emit = defineEmits<{ apply: [logins: string[]] }>()
-const slots = defineSlots<{ default?(props: { open: boolean }): unknown }>()
+defineSlots<{ default?(props: { open: boolean }): unknown }>()
 const { mentionables, loadMentionables } = useWorkspace()
-
-// A face passed in is drawn whole, so the menu adds no padding, icon or chevron around it.
-// That variant has no focus ring, so it gets the soft buttons' one.
-const trigger = slots.default
-  ? {
-      variant: 'none' as const,
-      ui: { content: 'min-w-64', base: 'p-0 focus-visible:outline-3 outline-inverted/25', trailing: 'hidden' },
-    }
-  : { variant: 'soft' as const, icon: 'i-lucide-user-plus', ui: { content: 'min-w-64' } }
 
 watch(
   () => props.repo,
@@ -60,6 +51,7 @@ function setOpen(value: boolean) {
 </script>
 
 <template>
+  <!-- The face is drawn whole, so the menu adds no padding, icon or chevron around it. That variant has no focus ring, so it gets the soft buttons' one. -->
   <USelectMenu
     v-model="picked"
     :open="open"
@@ -69,15 +61,34 @@ function setOpen(value: boolean) {
     :filter-fields="['label', 'description']"
     :search-input="{ placeholder: 'Search people…' }"
     :disabled="disabled"
-    :variant="trigger.variant"
-    :icon="trigger.icon"
+    variant="none"
     color="neutral"
     class="shrink-0"
-    :ui="trigger.ui"
+    :ui="{ content: 'min-w-64', base: 'p-0 focus-visible:outline-3 outline-inverted/25', trailing: 'hidden' }"
     @update:open="setOpen"
   >
     <template #default>
-      <slot :open="open">{{ count ? `Reviewers · ${count}` : 'Request review' }}</slot>
+      <!-- A soft button, as the header's face is, so it matches the buttons beside it. -->
+      <slot :open="open">
+        <UButton
+          as="span"
+          variant="soft"
+          color="neutral"
+          icon="i-lucide-user-plus"
+          trailing-icon="i-lucide-chevron-down"
+          :disabled="disabled"
+        >
+          Request review
+          <UBadge
+            v-if="count"
+            :label="count"
+            variant="soft"
+            color="neutral"
+            size="sm"
+            class="rounded-full bg-accented tabular-nums"
+          />
+        </UButton>
+      </slot>
     </template>
     <template #item-leading="{ item }">
       <DetailMessageAvatar :actor="{ login: item.value, kind: 'user' }" size="small" />
