@@ -1,112 +1,68 @@
 <script setup lang="ts">
-import { plural } from '@core/domain/words'
-import { pendingCommentItems } from './pendingComments'
+import { HOVER_POPOVER } from '~/lib/hoverPopover'
+import { shortcutKeys } from '~/lib/shortcuts'
 
 const commands = usePrCommands()
+const { discardReviewOpen } = useAppDialogs()
 
 const comments = computed(() => commands.pendingReview.value?.comments ?? [])
+const hasPending = computed(() => comments.value.length > 0)
 
+// Pending comments show on hover instead of the tooltip, which then says nothing.
 const tooltip = computed(() => {
-  const count = comments.value.length
-  if (count) return `${plural(count, 'comment')} pending in your review. Submit it in the main thread.`
+  if (hasPending.value) return undefined
   return commands.reviewRequested.value
     ? 'Your review was requested. Write it in the main thread.'
     : 'Write a review in the main thread'
 })
 
-/**
- * A dialog has to wait for the menu to close. It holds on to focus until then,
- * and afterwards would hand it back to its button.
- */
-const confirmOpen = ref(false)
-let afterClose: (() => void) | null = null
-function onMenuClosed(focus: Event) {
-  if (!afterClose) return
-  focus.preventDefault()
-  afterClose()
-  afterClose = null
-}
+// Always controlled, since the popover settles whether it is when it mounts.
+const peeking = ref(false)
 
-const menu = computed(() => [
-  [
-    { type: 'label' as const, label: 'Pending in your review' },
-    ...pendingCommentItems(comments.value, comment => void commands.openComment(comment)),
-  ],
-  [
-    {
-      label: 'Discard pending review…',
-      icon: 'i-lucide-trash-2',
-      color: 'error' as const,
-      onSelect: () => {
-        afterClose = () => {
-          confirmOpen.value = true
-        }
-      },
-    },
-  ],
-])
-
-const discarding = ref(false)
-async function discard() {
-  discarding.value = true
-  await commands.discardPendingReview()
-  discarding.value = false
-  confirmOpen.value = false
+function discard() {
+  peeking.value = false
+  discardReviewOpen.value = true
 }
 </script>
 
 <template>
-  <UFieldGroup class="shrink-0">
-    <AppTooltip shortcut="reviewComment" :text="tooltip">
+  <UPopover
+    v-bind="HOVER_POPOVER"
+    :content="{ align: 'end' }"
+    :open="peeking && hasPending"
+    @update:open="(open: boolean) => (peeking = open)"
+  >
+    <AppTooltip :shortcut="hasPending ? undefined : 'reviewComment'" :text="tooltip">
       <UButton
         icon="i-lucide-list-checks"
         :variant="commands.reviewRequested.value ? 'solid' : 'soft'"
         :color="commands.reviewRequested.value ? 'primary' : 'neutral'"
         label="Review"
+        class="shrink-0"
         @click="commands.startReview()"
       >
-        <template v-if="comments.length" #trailing>
-          <!--
-            A draft badge would clash with the solid primary button. The badge also takes
-            the field group's corners as if it were one of its buttons, hence the forced round.
-          -->
+        <template v-if="hasPending" #trailing>
+          <!-- A draft badge would clash with the solid primary button. -->
           <UBadge
             :label="String(comments.length)"
             size="sm"
             :variant="commands.reviewRequested.value ? 'solid' : 'subtle'"
             :color="commands.reviewRequested.value ? 'neutral' : 'draft'"
-            class="ms-1 h-4 min-w-4 justify-center px-1 py-0 rounded-full! tabular-nums"
+            class="ms-1 h-4 min-w-4 justify-center px-1 py-0 rounded-full tabular-nums"
             :class="{ 'bg-inverted/70': commands.reviewRequested.value }"
           />
         </template>
       </UButton>
     </AppTooltip>
 
-    <UDropdownMenu
-      v-if="comments.length"
-      :items="menu"
-      :content="{ align: 'end', onCloseAutoFocus: onMenuClosed }"
-      :ui="{ content: 'w-80 max-h-96', itemDescription: 'truncate' }"
-    >
-      <UButton
-        icon="i-lucide-chevron-down"
-        :variant="commands.reviewRequested.value ? 'solid' : 'soft'"
-        :color="commands.reviewRequested.value ? 'primary' : 'neutral'"
-        aria-label="Pending comments"
-      />
-    </UDropdownMenu>
-  </UFieldGroup>
-
-  <UModal
-    v-model:open="confirmOpen"
-    title="Discard your pending review?"
-    :description="`Its ${comments.length === 1 ? 'comment is' : `${comments.length} comments are`} deleted from GitHub. This can’t be undone.`"
-  >
-    <template #body>
-      <div class="flex justify-end gap-2">
-        <UButton label="Cancel" variant="ghost" color="neutral" :disabled="discarding" @click="confirmOpen = false" />
-        <UButton label="Discard" color="error" :loading="discarding" @click="discard" />
+    <template #content>
+      <div class="w-md max-w-[90vw] p-1">
+        <p class="flex items-center justify-between gap-3 px-2 pt-1.5 pb-0.5 text-xs font-semibold text-highlighted">
+          Pending in your review
+          <ShortcutKeys :keys="shortcutKeys('reviewComment')" size="sm" />
+        </p>
+        <DetailPendingReviewList :comments="comments" @picked="peeking = false" @discard="discard" />
       </div>
     </template>
-  </UModal>
+  </UPopover>
 </template>

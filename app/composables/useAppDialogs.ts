@@ -24,6 +24,8 @@ const linkRuleEdit = shallowRef<{ draft: RuleDraft; ruleId: string | null } | nu
 /** An action being made, or changed when there is one. */
 const actionEdit = shallowRef<{ action: Action | null } | null>(null)
 const stopRunsRequest = shallowRef<StopRunsRequest | null>(null)
+/** Asks before discarding the viewer's pending review, from either list of its comments. */
+const discardReviewOpen = ref(false)
 
 function openSettings(pane?: SettingsPane) {
   if (pane) settingsPane.value = pane
@@ -43,5 +45,6 @@ export function useAppDialogs() {
     linkRuleEdit,
     actionEdit,
     stopRunsRequest,
+    discardReviewOpen,
   }
 }
