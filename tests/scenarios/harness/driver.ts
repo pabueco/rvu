@@ -263,6 +263,8 @@ export interface App {
   bulkSelected(): number[]
   bulkChangeState(change: BulkStateChange): Promise<void>
   bulkRequestReviewers(logins: string[]): Promise<void>
+  /** Closes the selection bar's label picker on these labels, by id. */
+  bulkAddLabels(labelIds: string[]): Promise<void>
   // Stacks and their names
   /** Opens PR `o/r#<number>` on its Stack tab. */
   openStack(number: number): Promise<void>
@@ -912,6 +914,10 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     },
     async bulkRequestReviewers(logins) {
       await prSelection.requestReviewers(logins)
+      await settle()
+    },
+    async bulkAddLabels(labelIds) {
+      await prSelection.addLabels(labelIds)
       await settle()
     },
     // Stacks and their names

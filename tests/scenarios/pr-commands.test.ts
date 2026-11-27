@@ -623,11 +623,12 @@ describe('bulk changes', () => {
     const mine = (number: number, extra: Parameters<typeof pr>[1] = {}) =>
       pr(number, { author: me, title: `Mine ${number}`, isDraft: true, ...extra })
     world.github.seed(
-      snapshot(mine(1, { reviewRequests: [{ kind: 'user', login: 'bob' }] })),
+      snapshot(mine(1, { reviewRequests: [{ kind: 'user', login: 'bob' }], labels: [BUG] })),
       snapshot(mine(2)),
       snapshot(mine(3, { isDraft: false })),
       snapshot(pr(4, { author: anna, isDraft: true, reviewRequests: [{ kind: 'user', login: 'me' }] })),
     )
+    world.github.seedLabels('o/r', REPO_LABELS)
     await addRepoToDb(world, 'o/r')
     return world
   }
@@ -721,6 +722,33 @@ describe('bulk changes', () => {
 
     await app.bulkRequestReviewers([])
     await app.bulkRequestReviewers(['bob'])
+
+    expect(world.github.writes).toEqual([])
+    expect(world.toasts).toEqual([{ title: 'Nothing to change' }])
+  })
+
+  it('bulk adding labels adds only what each PR lacks', async () => {
+    const world = await worldWithPrs()
+    const app = await boot(world)
+    await app.bulkSelect([1, 2])
+
+    await app.bulkAddLabels(['L1', 'L2'])
+
+    expect(byPr(world.github.writes)).toEqual([
+      { method: 'addLabels', args: ['n1', ['L2']] },
+      { method: 'addLabels', args: ['n2', ['L1', 'L2']] },
+    ])
+    expect(app.prInfo(2).labels).toEqual(['bug', 'docs'])
+    expect(world.toasts).toEqual([{ title: 'Added labels to 2 PRs' }])
+  })
+
+  it('adding none does nothing, and labels every PR already has say nothing to change', async () => {
+    const world = await worldWithPrs()
+    const app = await boot(world)
+    await app.bulkSelect([1])
+
+    await app.bulkAddLabels([])
+    await app.bulkAddLabels(['L1'])
 
     expect(world.github.writes).toEqual([])
     expect(world.toasts).toEqual([{ title: 'Nothing to change' }])

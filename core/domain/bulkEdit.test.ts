@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { bulkReviewRequests, bulkStateChanges, keysBetween, labelChanges, reviewerChanges } from './bulkEdit'
+import {
+  bulkLabelAdds,
+  bulkReviewRequests,
+  bulkStateChanges,
+  keysBetween,
+  labelChanges,
+  reviewerChanges,
+} from './bulkEdit'
 import type { ConvEvent, PullRequest, PullSnapshot, ReviewRequest } from './types'
 
 const viewer = { login: 'Me' }
@@ -134,5 +141,18 @@ describe('labelChanges', () => {
 
   it('has nothing to send for the same picks', () => {
     expect(labelChanges(['L1'], ['L1'])).toEqual({ added: [], removed: [] })
+  })
+})
+
+describe('bulkLabelAdds', () => {
+  const has = (number: number, ...ids: string[]) =>
+    pr(number, { labels: ids.map(id => ({ id, name: id, color: 'ededed' })) })
+
+  it('gives each PR only the labels it lacks, and leaves out PRs that have them all', () => {
+    const plans = bulkLabelAdds([has(1, 'L1'), has(2, 'L1', 'L2'), has(3)], ['L1', 'L2'])
+    expect(plans.map(p => [p.pr.number, p.labelIds])).toEqual([
+      [1, ['L2']],
+      [3, ['L1', 'L2']],
+    ])
   })
 })

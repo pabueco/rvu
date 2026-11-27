@@ -1,4 +1,10 @@
-import { bulkReviewRequests, bulkStateChanges, keysBetween, type BulkPrState } from '@core/domain/bulkEdit'
+import {
+  bulkLabelAdds,
+  bulkReviewRequests,
+  bulkStateChanges,
+  keysBetween,
+  type BulkPrState,
+} from '@core/domain/bulkEdit'
 import { keysByRepo, type PullRequest } from '@core/domain/types'
 import { plural } from '@core/domain/words'
 import { errorText } from '~/lib/errorText'
@@ -140,6 +146,21 @@ async function requestReviewers(toast: Toast, logins: string[]) {
   )
 }
 
+async function addLabels(toast: Toast, labelIds: string[]) {
+  if (!labelIds.length) return
+  const { host } = services()
+  const plans = bulkLabelAdds(
+    selected.value.map(m => m.pr),
+    labelIds,
+  )
+  await run(
+    toast,
+    plans,
+    ({ pr, labelIds }) => host.addLabels(pr.nodeId, labelIds),
+    count => `Added labels to ${count}`,
+  )
+}
+
 let initialized = false
 
 function init() {
@@ -166,5 +187,6 @@ export function usePrSelection() {
     selectOnly,
     setState: (target: BulkPrState) => setState(toast, target),
     requestReviewers: (logins: string[]) => requestReviewers(toast, logins),
+    addLabels: (labelIds: string[]) => addLabels(toast, labelIds),
   }
 }
