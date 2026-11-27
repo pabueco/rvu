@@ -175,6 +175,7 @@ watch(quoteRequest, request => {
               variant="ghost"
               color="neutral"
               :aria-label="side ? 'Move reply below the thread' : 'Move reply to the right'"
+              size="sm"
               @click="setReplyPlacement(side ? 'bottom' : 'right')"
             />
           </AppTooltip>

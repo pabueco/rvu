@@ -123,6 +123,7 @@ defineExpose({
             :aria-selected="mode === option.mode"
             :variant="mode === option.mode ? 'soft' : 'ghost'"
             color="neutral"
+            size="sm"
             @click="chooseMode(option.mode)"
           />
         </AppTooltip>
@@ -137,6 +138,7 @@ defineExpose({
           :aria-label="compact ? 'Suggest change' : undefined"
           variant="ghost"
           color="neutral"
+          size="sm"
           @click="insertSuggestion"
         />
       </AppTooltip>
