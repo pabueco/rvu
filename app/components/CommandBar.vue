@@ -36,6 +36,11 @@ const { canSelect } = usePrSelection()
 const term = ref('')
 const checkoutRepo = ref<string | null>(null)
 
+// macOS autocorrect opens a suggestion bubble that swallows ↑/↓. Nuxt UI's input type leaves out
+// autocorrect and spellcheck, though UInput passes them on to the <input>. Naming the object lets
+// them through, where an inline literal would fail TypeScript's check for unknown keys.
+const searchInputAttrs = { autocomplete: 'off', autocorrect: 'off', spellcheck: false }
+
 // Only the palette reads these, so nothing is worked out while it's closed.
 const entries = computed(() => (viewer.value ? commandBarPrs(snapshots.value.values(), viewer.value) : []))
 const results = computed(() => searchCommandBar(entries.value, term.value))
@@ -160,6 +165,7 @@ const groups = computed(() => [
         v-model:search-term="term"
         :groups="groups"
         :fuse="{ resultLimit: 200 }"
+        :input="searchInputAttrs"
         preserve-group-order
         placeholder="Search PRs, people, commands…"
         class="h-96"
