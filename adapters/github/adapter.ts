@@ -85,6 +85,7 @@ import {
   UNRESOLVE_THREAD,
   UPDATE_ISSUE_COMMENT,
   UPDATE_PULL,
+  UPDATE_PULL_TITLE,
   UPDATE_REVIEW,
   UPDATE_REVIEW_COMMENT,
   MARK_FILE_VIEWED,
@@ -538,6 +539,10 @@ export class GitHubAdapter implements HostAdapter {
     const mutation = DELETE_MESSAGE[message.kind]
     if (!mutation) throw new Error('This can’t be deleted.')
     await this.graphql(mutation, { id: message.id })
+  }
+
+  async setPrTitle(prNodeId: string, title: string) {
+    await this.graphql(UPDATE_PULL_TITLE, { id: prNodeId, title })
   }
 
   async changePrState(prNodeId: string, change: PrStateChange) {

@@ -271,6 +271,7 @@ class FakeHost implements HostAdapter {
   editMessage = async () => {}
   deleteMessage = async () => {}
   changePrState = async () => {}
+  setPrTitle = async () => {}
   requestReviewers = async () => {}
   removeReviewRequests = async () => {}
   fetchCheckDetails = async () => ({})
@@ -988,6 +989,30 @@ describe('canEdit across index updates', () => {
     host.etag = 'changed'
     await engine.sync('o/r')
     expect(engine.all()[0]!.pr.canEdit).toBe(true)
+  })
+})
+
+describe('applyTitle', () => {
+  it('changes the title, saves it and tells the UI', async () => {
+    const host = new FakeHost()
+    const store = new MemoryStore()
+    const changed: string[] = []
+    const engine = new SyncEngine({ host, store, viewer, onChange: c => changed.push(...c.map(s => s.pr.key)) })
+    host.pulls = [pr(1)]
+    await engine.sync('o/r')
+    changed.length = 0
+
+    await engine.applyTitle('o/r#1', 'fix: new')
+
+    expect(engine.all()[0]!.pr.title).toBe('fix: new')
+    expect(store.snapshots.get('o/r#1')!.pr.title).toBe('fix: new')
+    expect(changed).toEqual(['o/r#1'])
+  })
+
+  it('does nothing for a PR it doesn’t know', async () => {
+    const { engine, store } = setup()
+    await engine.applyTitle('o/r#404', 'x')
+    expect(store.snapshots.size).toBe(0)
   })
 })
 

@@ -282,6 +282,12 @@ export class FakeGitHub implements HostAdapter {
     if (change === 'draft') pr.isDraft = true
   }
 
+  async setPrTitle(prNodeId: string, title: string) {
+    await this.enter('setPrTitle')
+    this.writes.push({ method: 'setPrTitle', args: [prNodeId, title] })
+    this.requireByNodeId(prNodeId).pr.title = title
+  }
+
   async requestReviewers(repo: string, number: number, logins: string[]) {
     await this.enter('requestReviewers')
     this.writes.push({ method: 'requestReviewers', args: [repo, number, logins] })

@@ -331,6 +331,44 @@ describe('the pending review', () => {
   })
 })
 
+describe('renaming a PR', () => {
+  it('saving a new title tells GitHub and shows it at once', async () => {
+    const { world } = await worldWithPr({ canEdit: true })
+    const app = await boot(world)
+
+    expect(await app.setTitle(1, 'Fix the login')).toBe(true)
+
+    expect(world.github.writes).toEqual([{ method: 'setPrTitle', args: ['n1', 'Fix the login'] }])
+    expect(app.prInfo(1).title).toBe('Fix the login')
+  })
+
+  it('a failed rename names the PR and offers to try again', async () => {
+    const { world } = await worldWithPr({ canEdit: true })
+    const app = await boot(world)
+    world.github.failNext('setPrTitle', new Error('GitHub is down'))
+
+    expect(await app.setTitle(1, 'Fix the login')).toBe(false)
+    expect(world.toasts).toMatchObject([{ title: 'Couldn’t save the title of o/r #1: GitHub is down', color: 'error' }])
+    expect(app.prInfo(1).title).toBe('Fix login')
+
+    await app.chooseOnToast('Retry')
+    expect(app.prInfo(1).title).toBe('Fix the login')
+  })
+
+  it('is offered only on an open PR the viewer may update', async () => {
+    const canEdit = async (extra: Parameters<typeof pr>[1]) => {
+      const app = await boot((await worldWithPr(extra)).world)
+      await app.openPr(1)
+      return app.prHeader().canEdit
+    }
+
+    expect(await canEdit({ canEdit: true })).toBe(true)
+    // Not read from GitHub yet.
+    expect(await canEdit({})).toBe(false)
+    expect(await canEdit({ canEdit: true, status: 'closed' })).toBe(false)
+  })
+})
+
 describe('changing the state of one PR', () => {
   it('closing an open PR tells GitHub and shows it closed', async () => {
     const { world } = await worldWithPr()

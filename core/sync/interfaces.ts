@@ -125,6 +125,7 @@ export interface HostAdapter {
   editMessage(message: MessageRemote, body: string): Promise<void>
   deleteMessage(message: MessageRemote): Promise<void>
   changePrState(prNodeId: string, change: PrStateChange): Promise<void>
+  setPrTitle(prNodeId: string, title: string): Promise<void>
   /** Asks these people to review, or to review again if they already did. */
   requestReviewers(repo: string, number: number, logins: string[]): Promise<void>
   /** Takes back review requests that are still open. */

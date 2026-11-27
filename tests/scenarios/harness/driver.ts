@@ -226,6 +226,7 @@ export interface App {
     canReview: boolean
     reviewRequested: boolean
     canOpenInEditor: boolean
+    canEdit: boolean
   }
   /** Runs a command of the PR on screen, opening PR `o/r#<number>` first unless it's already there. */
   command(name: PrCommand, number: number): Promise<void>
@@ -233,6 +234,8 @@ export interface App {
   setPrState(number: number, target: PrStateTarget): Promise<void>
   /** Picks exactly these people as the PR's reviewers. */
   setReviewers(number: number, logins: string[]): Promise<void>
+  /** Saves the PR's title, as the header's title field does. Says whether it went through. */
+  setTitle(number: number, title: string): Promise<boolean>
   /** "Review" in the PR header, with the verdict it was picked with. */
   startReview(number: number, verdict?: ReviewVerdict): Promise<void>
   /** Clicks a pending review's comment. */
@@ -818,6 +821,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       canReview: prCommands.canReview.value,
       reviewRequested: prCommands.reviewRequested.value,
       canOpenInEditor: prCommands.canOpenInEditor.value,
+      canEdit: prCommands.canEdit.value,
     }),
     async command(name, number) {
       await showPr(number)
@@ -838,6 +842,12 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await showPr(number)
       await prCommands.setReviewers(logins)
       await settle()
+    },
+    async setTitle(number, title) {
+      await showPr(number)
+      const saved = await prCommands.setTitle(snapshotOf(number).pr, title)
+      await settle()
+      return saved
     },
     async startReview(number, verdict) {
       await showPr(number)
