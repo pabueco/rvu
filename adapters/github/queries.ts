@@ -22,6 +22,7 @@ const PULL_SUMMARY = `
   ${ACTOR}
   repository { nameWithOwner }
   assignees(first: 20) { nodes { login } }
+  labels(first: 20) { nodes { id name color } }
   reviewRequests(first: 30) { nodes { requestedReviewer {
     __typename ... on User { login } ... on Team { combinedSlug }
   } } }

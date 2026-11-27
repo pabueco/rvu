@@ -24,6 +24,7 @@ function pullRequest(number: number, head: string, base: string, extra: Partial<
     createdAt: '',
     updatedAt: '',
     assignees: [],
+    labels: [],
     reviewRequests: [],
     status: 'open',
     merged: false,

@@ -47,6 +47,7 @@ function pr(extra: Partial<PullRequest> = {}): PullRequest {
     createdAt: '',
     updatedAt: 'u',
     assignees: [],
+    labels: [],
     reviewRequests: [],
     status: 'open',
     merged: false,

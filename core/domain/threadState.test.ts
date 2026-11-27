@@ -70,6 +70,7 @@ function snap(events: ConvEvent[], author: Actor | null = anna): PullSnapshot {
       createdAt: '',
       updatedAt: '',
       assignees: [],
+      labels: [],
       reviewRequests: [],
       status: 'open',
       merged: false,

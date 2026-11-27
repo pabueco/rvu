@@ -47,6 +47,7 @@ function snapshot(number: number, repo = 'o/r'): PullSnapshot {
       createdAt: 'c',
       updatedAt: 'u',
       assignees: [],
+      labels: [],
       reviewRequests: [],
       status: 'open',
       merged: false,

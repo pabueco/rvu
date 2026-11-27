@@ -83,6 +83,19 @@ export interface LocalBranch {
   stats: DiffStats | null
 }
 
+/** A label on a PR, as GitHub has it. */
+export interface Label {
+  id: string
+  name: string
+  /** Six lowercase hex digits, without `#`. */
+  color: string
+}
+
+/** A label a repo offers. */
+export interface RepoLabel extends Label {
+  description: string | null
+}
+
 export interface PullRequest {
   /** "owner/name#123" */
   key: string
@@ -102,6 +115,8 @@ export interface PullRequest {
   createdAt: string
   updatedAt: string
   assignees: string[]
+  /** Sorted by name. Told apart by id; the name is for showing. */
+  labels: Label[]
   reviewRequests: ReviewRequest[]
   status: PrStatus
   /** Only the detail fetch can tell a merged PR from a closed one. */

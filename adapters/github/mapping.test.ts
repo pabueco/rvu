@@ -53,6 +53,7 @@ function rawPull(extra: Partial<RawPull> = {}): RawPull {
     author: { login: 'anna', __typename: 'User' },
     repository: { nameWithOwner: 'o/r' },
     assignees: { nodes: [{ login: 'ben' }] },
+    labels: { nodes: [] },
     reviewRequests: {
       nodes: [
         { requestedReviewer: { __typename: 'User', login: 'me' } },
@@ -134,6 +135,16 @@ describe('mapPull', () => {
     const { threads } = mapPull(rawPull())
     expect(threads).toHaveLength(1)
     expect(threads[0]).toMatchObject({ key: 'o/r#7:main', kind: 'main', can: { reply: true, resolve: false } })
+  })
+
+  it('maps labels from the summary, skipping missing nodes', () => {
+    const labels = {
+      nodes: [{ id: 'L9', name: 'docs', color: '0075CA' }, null, { id: 'L1', name: 'bug', color: 'd73a4a' }],
+    }
+    expect(mapPull(rawPull({ labels })).pr.labels).toEqual([
+      { id: 'L1', name: 'bug', color: 'd73a4a' },
+      { id: 'L9', name: 'docs', color: '0075ca' },
+    ])
   })
 
   it('maps people, branches and stats', () => {
@@ -506,6 +517,23 @@ describe('mapRestPull', () => {
     })
   })
 
+  it('maps labels by node id, sorted by name, with a colour GitHub could not mean replaced', () => {
+    const labels = [
+      { node_id: 'L2', name: 'needs QA', color: 'FBCA04' },
+      { node_id: 'L1', name: 'Bug', color: 'd73a4a' },
+      { node_id: 'L3', name: 'odd', color: 'red; x' },
+    ]
+    expect(mapRestPull({ ...raw, labels }).labels).toEqual([
+      { id: 'L1', name: 'Bug', color: 'd73a4a' },
+      { id: 'L2', name: 'needs QA', color: 'fbca04' },
+      { id: 'L3', name: 'odd', color: 'ededed' },
+    ])
+  })
+
+  it('has no labels when the list leaves them out', () => {
+    expect(mapRestPull(raw).labels).toEqual([])
+  })
+
   it('spots forks, including deleted ones', () => {
     expect(mapRestPull({ ...raw, head: { ...raw.head, repo: { full_name: 'x/r' } } }).isCrossRepository).toBe(true)
     expect(mapRestPull({ ...raw, head: { ...raw.head, repo: null } }).isCrossRepository).toBe(true)
@@ -617,6 +645,7 @@ describe('findPullsByBranch', () => {
     author: { login: 'anna', __typename: 'User' },
     repository: { nameWithOwner: 'o/r' },
     assignees: { nodes: [] },
+    labels: { nodes: [] },
     reviewRequests: { nodes: [] },
   })
 
