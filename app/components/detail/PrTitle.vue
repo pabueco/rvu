@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { descriptionReplacerFor, oneLine } from '@core/domain/prTitle'
 import { titleEditRequest } from '~/composables/usePrCommands'
+import { isComposing } from '~/lib/keyboard'
 
 const { currentPr, selection, titleParser } = useWorkspace()
 const { titleFormat } = usePreferences()
@@ -18,13 +19,18 @@ const saving = ref(false)
 
 // Clicking or tabbing away ends the edit, and saves it. Switching to another app doesn't.
 const { composing: editing, onFocusOut } = useComposing(heading)
-let cancelled = false
+/** Enter saves in place, Escape throws the edit away, and anything else leaves the field. */
+type Ending = 'enter' | 'cancel' | 'away'
+let ending: Ending = 'away'
+
+const fieldShown = computed(() => editing.value || saving.value)
+const headingClass = computed(() => (fieldShown.value ? undefined : capitalized.value))
 
 async function start() {
   if (!commands.canEdit.value || !parsed.value) return
   // As stored: capitalizing it here would change the title's casing on every save.
   text.value = parsed.value.description
-  cancelled = false
+  ending = 'away'
   editing.value = true
   await nextTick()
   const field = input.value?.textareaRef
@@ -38,25 +44,34 @@ function onInput(value: string) {
   text.value = oneLine(value)
 }
 
-function cancel() {
-  cancelled = true
+function end(how: Ending) {
+  ending = how
   editing.value = false
 }
 
+// Both keys also finish or drop a character being composed, such as with a Japanese keyboard.
 function onEnter(event: KeyboardEvent) {
-  // Enter also confirms a character being composed, such as with a Japanese keyboard.
-  if (event.isComposing) return
+  if (isComposing(event)) return
   event.preventDefault()
-  editing.value = false
+  end('enter')
+}
+
+function onEscape(event: KeyboardEvent) {
+  if (isComposing(event)) return
+  // The edit's own: nothing behind the field, such as selecting PRs, should also take it.
+  event.stopPropagation()
+  event.preventDefault()
+  end('cancel')
 }
 
 watch(editing, open => {
   if (open) return
-  if (cancelled) cancelled = false
-  else void save()
+  const how = ending
+  ending = 'away'
+  if (how !== 'cancel') void save(how)
 })
 
-async function save() {
+async function save(how: Exclude<Ending, 'cancel'>) {
   const pr = currentPr.value
   if (!pr) return
   const description = oneLine(text.value).trim()
@@ -66,9 +81,9 @@ async function save() {
   saving.value = true
   const saved = await commands.setTitle(pr, title)
   saving.value = false
-  // The field opens again with the text, to try again. If another PR opened meanwhile, this
-  // title is gone with its PR, and the toast's Retry is what's left.
-  if (!saved) await reopen()
+  // Saved with Enter, the field opens again with the text, to try again. After clicking away,
+  // focus is where the person went, so it stays there, and the toast's Retry has the text.
+  if (!saved && how === 'enter') await reopen()
 }
 
 async function reopen() {
@@ -84,14 +99,15 @@ const fieldUi = {
 </script>
 
 <template>
+  <!-- The end padding holds the pencil, so it never wraps onto a line of its own. -->
   <h2
     ref="heading"
-    class="group/title mt-1 text-2xl font-semibold leading-snug text-highlighted break-words select-text"
-    :class="editing || saving ? undefined : capitalized"
+    class="group/title mt-1 pe-8 text-2xl font-semibold leading-snug text-highlighted break-words select-text"
+    :class="headingClass"
     @focusout="onFocusOut"
   >
     <UTextarea
-      v-if="editing || saving"
+      v-if="fieldShown"
       ref="input"
       :model-value="text"
       class="title-field w-full"
@@ -103,7 +119,7 @@ const fieldUi = {
       aria-label="Title"
       @update:model-value="onInput"
       @keydown.enter="onEnter"
-      @keydown.esc.stop.prevent="cancel"
+      @keydown.esc="onEscape"
     />
     <template v-else>
       <button
@@ -116,17 +132,20 @@ const fieldUi = {
         {{ parsed?.description }}
       </button>
       <template v-else>{{ parsed?.description }}</template>
-      <AppTooltip v-if="commands.canEdit.value" shortcut="editTitle" text="Edit title">
-        <UButton
-          icon="i-lucide-pencil"
-          size="sm"
-          variant="ghost"
-          color="neutral"
-          aria-label="Edit title"
-          class="ms-1 align-middle opacity-0 transition-opacity group-hover/title:opacity-100 focus-visible:opacity-100"
-          @click="start"
-        />
-      </AppTooltip>
+      <!-- No width of its own: it hangs into the padding after the last word. -->
+      <span v-if="commands.canEdit.value" class="relative inline-block w-0 align-middle">
+        <AppTooltip shortcut="editTitle" text="Edit title">
+          <UButton
+            icon="i-lucide-pencil"
+            size="sm"
+            variant="ghost"
+            color="neutral"
+            aria-label="Edit title"
+            class="absolute start-1 top-1/2 -translate-y-1/2 opacity-0 transition-opacity group-hover/title:opacity-100 focus-visible:opacity-100"
+            @click="start"
+          />
+        </AppTooltip>
+      </span>
     </template>
   </h2>
 </template>

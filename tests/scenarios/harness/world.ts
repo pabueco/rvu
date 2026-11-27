@@ -24,6 +24,7 @@ export interface ToastRecord {
   description?: string
   color?: string
   actions?: ToastAction[]
+  duration?: number
 }
 
 /** Everything outside the app's own code: what the fakes answer, and what the app did to them. */

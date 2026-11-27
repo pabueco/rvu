@@ -17,8 +17,9 @@ export function useAttempt() {
       return true
     } catch (e) {
       const message = errorText(e)
-      const actions = retry ? [{ label: 'Retry', onClick: retry }] : undefined
-      toast.add({ title: title?.(message) ?? message, color: 'error', actions })
+      // One that offers to try again stays until it's used, as it may be all that's left of the work.
+      const offer = retry ? { actions: [{ label: 'Retry', onClick: retry }], duration: 0 } : {}
+      toast.add({ title: title?.(message) ?? message, color: 'error', ...offer })
       return false
     }
   }

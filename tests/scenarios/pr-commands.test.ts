@@ -104,7 +104,7 @@ describe('copying', () => {
     await app.command(command, 1)
 
     expect(world.copied).toEqual([text])
-    expect(world.toasts).toEqual([{ title, description: text }])
+    expect(world.toasts).toEqual([{ title, description: text, duration: 2000 }])
   })
 
   it('on Graphite, the checkout command and the PR link are its own', async () => {
@@ -349,7 +349,10 @@ describe('renaming a PR', () => {
     world.github.failNext('setPrTitle', new Error('GitHub is down'))
 
     expect(await app.setTitle(1, 'Fix the login')).toBe(false)
-    expect(world.toasts).toMatchObject([{ title: 'Couldn’t save the title of o/r #1: GitHub is down', color: 'error' }])
+    // It stays until it's used, as after leaving the PR, Retry is the way back to what was typed.
+    expect(world.toasts).toMatchObject([
+      { title: 'Couldn’t save the title of o/r #1: GitHub is down', color: 'error', duration: 0 },
+    ])
     expect(app.prInfo(1).title).toBe('Fix login')
 
     await app.chooseOnToast('Retry')
