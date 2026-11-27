@@ -279,7 +279,7 @@ describe('planSend', () => {
 
   it('submits the pending review, which lets a review without text go out with its comments', () => {
     const main = thread({ key: 'T', kind: 'main' })
-    const comment = { id: 'c', threadKey: null, path: 'a.ts', line: 1, body: 'nit', url: '' }
+    const comment = { id: 'c', threadKey: null, path: 'a.ts', line: 1, body: 'nit', bodyHtml: '', url: '' }
     const withPending = { ...snap(pr(), [main]), pendingReview: { id: 'PRR', comments: [comment] } }
     expect(planSend(draft({ body: '', review: 'request_changes' }), withPending)).toMatchObject({
       ok: true,

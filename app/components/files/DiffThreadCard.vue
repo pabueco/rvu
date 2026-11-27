@@ -101,7 +101,9 @@ const menu = computed(() => [
       <DetailReplyBox :view="thread.view" in-diff />
     </template>
 
-    <p v-else-if="thread.pending" class="p-3 text-sm whitespace-pre-wrap select-text">{{ thread.pending.body }}</p>
+    <div v-else-if="thread.pending" class="p-3">
+      <MarkdownBody :html="thread.pending.bodyHtml" variant="comment" />
+    </div>
   </FilesCommentCard>
 </template>
 

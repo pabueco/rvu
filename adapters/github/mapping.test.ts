@@ -216,6 +216,15 @@ describe('mapPull', () => {
     })
   })
 
+  it('keeps the rendered text of a pending comment', () => {
+    const pending = rawThread()
+    pending.comments.nodes[0]!.state = 'PENDING'
+    const { pendingReview } = mapPull(
+      rawPull({ reviewThreads: { nodes: [pending] }, reviews: { nodes: [review('R1', '', 'PENDING')] } }),
+    )
+    expect(pendingReview?.comments[0]).toMatchObject({ body: 'b', bodyHtml: '<p>b</p>' })
+  })
+
   it('leaves out threads made only of pending comments', () => {
     const pending = rawThread()
     pending.comments.nodes[0]!.state = 'PENDING'

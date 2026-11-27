@@ -72,7 +72,7 @@ describe('deriveRole', () => {
   })
 
   it('reviewing with comments pending in a review the viewer started', () => {
-    const comment = { id: 'c', threadKey: null, path: 'a.ts', line: 1, body: '', url: '' }
+    const comment = { id: 'c', threadKey: null, path: 'a.ts', line: 1, body: '', bodyHtml: '', url: '' }
     expect(deriveRole({ ...snap(), pendingReview: { id: 'R', comments: [comment] } }, viewer)).toBe('reviewing')
     expect(deriveRole({ ...snap(), pendingReview: { id: 'R', comments: [] } }, viewer)).toBe('other')
   })

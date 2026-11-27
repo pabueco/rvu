@@ -42,7 +42,7 @@ describe('settledOf', () => {
 
   it('keeps new comments and pending-only threads open', () => {
     expect(settledOf(draftItem)).toBeNull()
-    const pending = { id: 'p', threadKey: null, path: 'a.ts', line: null, place: null, body: '', url: '' }
+    const pending = { id: 'p', threadKey: null, path: 'a.ts', line: null, place: null, body: '', bodyHtml: '', url: '' }
     expect(settledOf(threadItem({ place: null, pending }))).toBeNull()
   })
 })

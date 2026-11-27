@@ -59,6 +59,7 @@ function snapshot({
             path: 'a.ts',
             line: 1,
             body: '',
+            bodyHtml: '',
             url: '',
           })),
         }

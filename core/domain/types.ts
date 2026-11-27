@@ -218,6 +218,7 @@ export interface PendingReviewComment {
   /** As on `ThreadRecord`. */
   place?: CommentPlace | null
   body: string
+  bodyHtml: string
   url: string
 }
 

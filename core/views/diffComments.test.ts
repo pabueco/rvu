@@ -96,6 +96,7 @@ const pendingComment = (id: string, threadKey: string | null): PendingReviewComm
   line: 3,
   place: { subject: 'lines', side: 'new', startSide: 'new', start: 3, end: 3 },
   body: 'pending',
+  bodyHtml: '<p>pending</p>',
   url: 'u',
 })
 

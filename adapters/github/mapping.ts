@@ -504,6 +504,7 @@ export function mapPull(raw: RawPull): PullSnapshot {
         line: t.line ?? t.originalLine,
         place,
         body: c.body,
+        bodyHtml: c.bodyHTML,
         url: c.url,
       })
     }

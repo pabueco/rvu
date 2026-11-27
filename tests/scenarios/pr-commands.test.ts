@@ -282,8 +282,16 @@ describe('the pending review', () => {
       pendingReview: {
         id: 'rv1',
         comments: [
-          { id: 'pc1', threadKey: thread.key, path: 'src/a.ts', line: 3, body: 'Rename', url: 'https://x/c1' },
-          { id: 'pc2', threadKey: null, path: 'src/b.ts', line: 1, body: 'Odd', url: 'https://x/c2' },
+          {
+            id: 'pc1',
+            threadKey: thread.key,
+            path: 'src/a.ts',
+            line: 3,
+            body: 'Rename',
+            bodyHtml: '',
+            url: 'https://x/c1',
+          },
+          { id: 'pc2', threadKey: null, path: 'src/b.ts', line: 1, body: 'Odd', bodyHtml: '', url: 'https://x/c2' },
         ],
       },
     })
