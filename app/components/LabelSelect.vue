@@ -87,7 +87,8 @@ function setOpen(value: boolean) {
       </slot>
     </template>
     <template #item-leading="{ item }">
-      <LabelDot :color="item.color" />
+      <!-- Items line up at their top, so this centres it on the name rather than the name and description. -->
+      <LabelDot :color="item.color" class="mt-1.5" />
     </template>
   </USelectMenu>
 </template>

@@ -38,6 +38,9 @@ const unknown = computed(() => isStatusLoading(props.item, prLoad.value))
 /** What the PR is about, after its number: "#12 · feat · app". */
 const kind = computed(() => [props.item.title.type, props.item.title.scope].filter(Boolean).join(' · '))
 
+/** All of them on hover, as they give up their room first. */
+const labelNames = computed(() => props.item.pr.labels.map(label => label.name).join(', '))
+
 const byViewer = computed(() => !!viewer.value && sameLogin(props.item.pr.author?.login, viewer.value.login))
 
 const titleClass = computed(() => [
@@ -115,6 +118,18 @@ useScrollIntoView(root, () => props.current)
           </button>
         </AppTooltip>
         <span v-if="kind" class="truncate">· {{ kind }}</span>
+        <template v-if="item.pr.labels.length">
+          <span class="shrink-0">·</span>
+          <AppTooltip :text="labelNames">
+            <span class="flex min-w-0 shrink-[100] items-center gap-1 overflow-hidden">
+              <UIcon name="i-lucide-tag" class="size-3 shrink-0" aria-hidden="true" />
+              <span v-for="label in item.pr.labels" :key="label.id" class="inline-flex shrink-0 items-center gap-1">
+                <LabelDot :color="label.color" class="size-1.5" />
+                {{ label.name }}
+              </span>
+            </span>
+          </AppTooltip>
+        </template>
         <WorktreeTag :pr="item.pr" />
       </span>
     </span>
