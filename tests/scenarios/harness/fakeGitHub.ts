@@ -10,6 +10,7 @@ import type {
   PrSignals,
   PullRequest,
   PullSnapshot,
+  RepoLabel,
   ReviewVerdict,
   Viewer,
 } from '@core/domain/types'
@@ -37,6 +38,8 @@ export class FakeGitHub implements HostAdapter {
   viewerIs: Viewer = { login: 'me', teams: [] }
 
   private readonly repos = new Set<string>()
+  /** The labels each repo offers, by repo. */
+  private readonly labelsByRepo = new Map<string, RepoLabel[]>()
   private readonly snapshotsByKey = new Map<string, PullSnapshot>()
   /** Each PR's files at its head, and the viewer's Viewed checkboxes on them, by PR key. */
   private readonly prFiles = new Map<string, { files: FileChange[]; viewed: Record<string, ViewedState> }>()
@@ -55,6 +58,11 @@ export class FakeGitHub implements HostAdapter {
       this.snapshotsByKey.set(snapshot.pr.key, structuredClone(snapshot))
     }
     this.indexVersion++
+  }
+
+  /** The labels the repo offers, which adding one looks its id up in. */
+  seedLabels(repo: string, labels: RepoLabel[]) {
+    this.labelsByRepo.set(repo, structuredClone(labels))
   }
 
   /** What GitHub says changed: the PR's fields, and the events that happened since. */
@@ -316,6 +324,32 @@ export class FakeGitHub implements HostAdapter {
     this.writes.push({ method: 'removeReviewRequests', args: [repo, number, logins] })
     const { pr } = this.requireByKey(`${repo}#${number}`)
     pr.reviewRequests = pr.reviewRequests.filter(r => r.kind !== 'user' || !logins.includes(r.login))
+  }
+
+  async repoLabels(repo: string) {
+    await this.enter('repoLabels')
+    return structuredClone(this.labelsByRepo.get(repo) ?? [])
+  }
+
+  /** The PR's detail shows the change at once, as with a state change. */
+  async addLabels(prNodeId: string, labelIds: string[]) {
+    await this.enter('addLabels')
+    this.writes.push({ method: 'addLabels', args: [prNodeId, labelIds] })
+    const { pr } = this.requireByNodeId(prNodeId)
+    const offered = this.labelsByRepo.get(pr.repo) ?? []
+    for (const id of labelIds) {
+      const label = offered.find(l => l.id === id)
+      if (!label) throw new Error(`label ${id} is not seeded in ${pr.repo}`)
+      if (!pr.labels.some(l => l.id === id)) pr.labels.push({ id, name: label.name, color: label.color })
+    }
+    pr.labels.sort((a, b) => a.name.localeCompare(b.name))
+  }
+
+  async removeLabels(prNodeId: string, labelIds: string[]) {
+    await this.enter('removeLabels')
+    this.writes.push({ method: 'removeLabels', args: [prNodeId, labelIds] })
+    const { pr } = this.requireByNodeId(prNodeId)
+    pr.labels = pr.labels.filter(l => !labelIds.includes(l.id))
   }
 
   async fetchPrFiles(repo: string, number: number) {

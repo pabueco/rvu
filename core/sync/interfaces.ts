@@ -16,6 +16,7 @@ import type {
   Reaction,
   ReactionContent,
   ReactorLists,
+  RepoLabel,
   ReviewVerdict,
   Viewer,
 } from '../domain/types'
@@ -135,6 +136,12 @@ export interface HostAdapter {
   /** Returns the URL to reference. Throws `not_found` if the viewer can't upload to this repo. */
   uploadAttachment(repo: string, file: AttachmentFile): Promise<string>
   mentionableUsers(repo: string): Promise<MentionableUser[]>
+  /** The labels the repo offers, by name. */
+  repoLabels(repo: string): Promise<RepoLabel[]>
+  /** Adds labels to a PR, by their node ids. */
+  addLabels(prNodeId: string, labelIds: string[]): Promise<void>
+  /** Takes labels off a PR, by their node ids. */
+  removeLabels(prNodeId: string, labelIds: string[]): Promise<void>
   /** The lowest budget seen in recent responses, if any. */
   budget(): RateBudget | null
 }

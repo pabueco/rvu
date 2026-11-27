@@ -275,6 +275,9 @@ class FakeHost implements HostAdapter {
   setPrTitle = async () => {}
   requestReviewers = async () => {}
   removeReviewRequests = async () => {}
+  repoLabels = async () => []
+  addLabels = async () => {}
+  removeLabels = async () => {}
   fetchCheckDetails = async () => ({})
   uploadAttachment = async () => 'https://example.com/attachment.png'
 
