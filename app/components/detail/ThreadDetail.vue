@@ -108,6 +108,13 @@ const emptyMessage = computed(() => {
             />
           </div>
 
+          <!-- One per thread, so writing on one PR doesn't carry over to the next. -->
+          <DetailNewDescription
+            v-if="selectedThread.thread.kind === 'main'"
+            :key="selectedThread.thread.key"
+            :view="selectedThread"
+          />
+
           <div v-if="timeline.length" class="thread-timeline">
             <template v-for="item in timeline" :key="item.key">
               <DetailMessageItem

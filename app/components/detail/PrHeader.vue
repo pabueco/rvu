@@ -118,21 +118,8 @@ const actionsMenu = computed(() => {
       </div>
     </div>
 
-    <h2
-      class="mt-1 text-2xl font-semibold leading-snug text-highlighted break-words select-text"
-      :class="{ 'first-letter:uppercase': parsed?.type }"
-    >
-      <button
-        v-if="inFolder"
-        type="button"
-        class="cursor-pointer text-start hover:underline"
-        :class="{ 'first-letter:uppercase': parsed?.type }"
-        @click="commands.openPrView"
-      >
-        {{ parsed?.description }}
-      </button>
-      <template v-else>{{ parsed?.description }}</template>
-    </h2>
+    <!-- One per PR, so a save that's still going when another PR opens can't show here. -->
+    <DetailPrTitle :key="currentPr.key" />
 
     <div class="mt-3.5 flex items-center gap-1.5 text-xs">
       <!-- Only the author changes the state here, and nobody changes a merged PR's. -->

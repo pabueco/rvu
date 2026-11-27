@@ -271,6 +271,7 @@ class FakeHost implements HostAdapter {
   editMessage = async () => {}
   deleteMessage = async () => {}
   changePrState = async () => {}
+  setPrTitle = async () => {}
   requestReviewers = async () => {}
   removeReviewRequests = async () => {}
   fetchCheckDetails = async () => ({})

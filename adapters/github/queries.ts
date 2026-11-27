@@ -196,6 +196,10 @@ export const UPDATE_PULL = `mutation($id: ID!, $body: String!) {
   updatePullRequest(input: { pullRequestId: $id, body: $body }) { clientMutationId }
 }`
 
+export const UPDATE_PULL_TITLE = `mutation($id: ID!, $title: String!) {
+  updatePullRequest(input: { pullRequestId: $id, title: $title }) { clientMutationId }
+}`
+
 export const UPDATE_ISSUE_COMMENT = `mutation($id: ID!, $body: String!) {
   updateIssueComment(input: { id: $id, body: $body }) { clientMutationId }
 }`

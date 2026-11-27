@@ -169,6 +169,13 @@ describe('GitHubAdapter writes', () => {
     expect(graphqlBody(requests[0]).variables).toEqual({ id: 'C1', content: 'HEART' })
   })
 
+  it('renames a PR', async () => {
+    const { adapter, requests } = adapterWith(() => ok({}))
+    await adapter.setPrTitle('PR1', 'fix: new')
+    expect(graphqlBody(requests[0]).query).toContain('updatePullRequest(input: { pullRequestId: $id, title: $title })')
+    expect(graphqlBody(requests[0]).variables).toEqual({ id: 'PR1', title: 'fix: new' })
+  })
+
   describe('editMessage', () => {
     it.each([
       ['pull', 'updatePullRequest('],
@@ -236,6 +243,7 @@ describe('GitHubAdapter writes', () => {
       ['setThreadResolved', a => a.setThreadResolved('T1', true)],
       ['setReaction', a => a.setReaction('C1', 'HEART', true)],
       ['editMessage', a => a.editMessage(remote('issue_comment'), 'x')],
+      ['setPrTitle', a => a.setPrTitle('PR1', 'x')],
       ['deleteMessage', a => a.deleteMessage(remote('issue_comment'))],
       ['setFileViewed', a => a.setFileViewed('PR1', 'a.ts', true)],
     ]

@@ -29,6 +29,8 @@ export type ShortcutId =
   | 'resolve'
   | 'markDone'
   | 'toggleSeen'
+  | 'editTitle'
+  | 'editDescription'
   | 'openPr'
   | 'openThread'
   | 'openOnGitHub'
@@ -132,9 +134,13 @@ export const SHORTCUTS: Shortcut[] = [
     label: 'Review the PR and request changes',
     group: 'Thread and files',
   },
-  { id: 'resolve', keys: 'E', label: 'Resolve or unresolve', group: 'Thread and files' },
+  // Shift, because it changes the thread on GitHub for everyone, where `d` only hides it from you.
+  { id: 'resolve', keys: 'Shift+D', label: 'Resolve or unresolve on GitHub', group: 'Thread and files' },
   { id: 'markDone', keys: 'D', label: 'Mark done locally, or undo it', group: 'Thread and files' },
   { id: 'toggleSeen', keys: 'V', label: 'Mark the file seen, or not', group: 'Thread and files' },
+
+  { id: 'editTitle', keys: ['E', 'T'], label: 'Edit the PR’s title', group: 'Edit' },
+  { id: 'editDescription', keys: ['E', 'D'], label: 'Edit the PR’s description', group: 'Edit' },
 
   { id: 'openPr', keys: ['O', 'P'], label: 'Open PR in the browser', group: 'Open' },
   { id: 'openThread', keys: ['O', 'T'], label: 'Open thread in the browser', group: 'Open' },
@@ -229,6 +235,8 @@ export const PR_COMMANDS: ShortcutId[] = [
   'reviewComment',
   'reviewApprove',
   'reviewRequestChanges',
+  'editTitle',
+  'editDescription',
   'refreshPr',
   'openPr',
   'openOnGitHub',

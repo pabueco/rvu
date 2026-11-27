@@ -245,9 +245,25 @@ export class FakeGitHub implements HostAdapter {
     const event = [...this.snapshotsByKey.values()]
       .flatMap(snapshot => snapshot.events)
       .find(e => e.remote?.id === message.id)
-    if (!event) throw new Error(`Message ${message.id} is not seeded`)
+    if (event) {
+      this.writes.push({ method: 'editMessage', args: [message, body] })
+      event.body = body
+      return
+    }
+    // As on GitHub, a PR without a description gets one.
+    if (message.kind !== 'pull') throw new Error(`Message ${message.id} is not seeded`)
+    const snapshot = this.requireByNodeId(message.id)
     this.writes.push({ method: 'editMessage', args: [message, body] })
-    event.body = body
+    snapshot.events.push({
+      id: `${snapshot.pr.key}:description`,
+      kind: 'description',
+      prKey: snapshot.pr.key,
+      threadKey: `${snapshot.pr.key}:main`,
+      at: snapshot.pr.createdAt,
+      actor: snapshot.pr.author,
+      body,
+      remote: { ...message, can: { edit: true, delete: false, react: true } },
+    })
   }
 
   async addComment(prNodeId: string, body: string) {
@@ -280,6 +296,12 @@ export class FakeGitHub implements HostAdapter {
     if (change === 'reopen') pr.status = 'open'
     if (change === 'ready') pr.isDraft = false
     if (change === 'draft') pr.isDraft = true
+  }
+
+  async setPrTitle(prNodeId: string, title: string) {
+    await this.enter('setPrTitle')
+    this.writes.push({ method: 'setPrTitle', args: [prNodeId, title] })
+    this.requireByNodeId(prNodeId).pr.title = title
   }
 
   async requestReviewers(repo: string, number: number, logins: string[]) {

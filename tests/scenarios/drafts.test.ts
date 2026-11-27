@@ -1,6 +1,6 @@
 import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
 import { uploadPlaceholder } from '@core/compose/attachments'
-import { newEditDraft } from '@core/drafts/drafts'
+import { editKey, newEditDraft } from '@core/drafts/drafts'
 import { describe, expect, it } from 'vitest'
 import { anna, codeThread, comment, draft, fileChange, me, pr, snapshot } from './harness/builders'
 import { boot, SAVE_DELAY_MS } from './harness/driver'
@@ -612,5 +612,37 @@ describe('edit drafts', () => {
 
     expect(world.github.writes).toEqual([{ method: 'editMessage', args: [remote, 'New'] }])
     expect(app.draftText(key)).toBeNull()
+  })
+})
+
+describe('writing a description', () => {
+  const key = editKey('o/r#1', 'o/r#1:description')
+
+  it('saving creates the description and removes the draft', async () => {
+    const { world, main } = await worldWithThread()
+    const app = await boot(world)
+
+    app.typeNewDescription(1, 'About')
+    expect(await app.saveEdit(main.key, 'o/r#1:description')).toBe(true)
+
+    expect(world.github.writes).toEqual([
+      {
+        method: 'editMessage',
+        args: [{ kind: 'pull', id: 'n1', can: { edit: true, delete: false, react: false } }, 'About'],
+      },
+    ])
+    expect(app.draftText(key)).toBeNull()
+  })
+
+  it('an unfinished one is a draft that opens in the main conversation', async () => {
+    const { world, main } = await worldWithThread()
+    const app = await boot(world)
+
+    app.typeNewDescription(1, 'About')
+    await app.passTime(SAVE_DELAY_MS)
+    expect(app.draftsFolder()).toContain(key)
+
+    await app.openDraft(key)
+    expect(app.place().threadKey).toBe(main.key)
   })
 })

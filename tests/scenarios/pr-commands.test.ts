@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import type { ConvEvent, PullRequest } from '@core/domain/types'
 import { describe, expect, it } from 'vitest'
 import { anna, codeThread, comment, fileChange, me, pr, snapshot } from './harness/builders'
 import { boot } from './harness/driver'
@@ -103,7 +104,7 @@ describe('copying', () => {
     await app.command(command, 1)
 
     expect(world.copied).toEqual([text])
-    expect(world.toasts).toEqual([{ title, description: text }])
+    expect(world.toasts).toEqual([{ title, description: text, duration: 2000 }])
   })
 
   it('on Graphite, the checkout command and the PR link are its own', async () => {
@@ -328,6 +329,94 @@ describe('the pending review', () => {
 
     expect(world.github.writes).toEqual([])
     expect(world.toasts).toEqual([{ title: 'GitHub is down', color: 'error' }])
+  })
+})
+
+describe('renaming a PR', () => {
+  it('saving a new title tells GitHub and shows it at once', async () => {
+    const { world } = await worldWithPr()
+    const app = await boot(world)
+
+    expect(await app.setTitle(1, 'Fix the login')).toBe(true)
+
+    expect(world.github.writes).toEqual([{ method: 'setPrTitle', args: ['n1', 'Fix the login'] }])
+    expect(app.prInfo(1).title).toBe('Fix the login')
+  })
+
+  it('a failed rename names the PR and offers to try again', async () => {
+    const { world } = await worldWithPr()
+    const app = await boot(world)
+    world.github.failNext('setPrTitle', new Error('GitHub is down'))
+
+    expect(await app.setTitle(1, 'Fix the login')).toBe(false)
+    // It stays until it's used, as after leaving the PR, Retry is the way back to what was typed.
+    expect(world.toasts).toMatchObject([
+      { title: 'Couldn’t save the title of o/r #1: GitHub is down', color: 'error', duration: 0 },
+    ])
+    expect(app.prInfo(1).title).toBe('Fix login')
+
+    await app.chooseOnToast('Retry')
+    expect(app.prInfo(1).title).toBe('Fix the login')
+  })
+})
+
+describe('starting a description edit', () => {
+  const descriptionOf = (pullRequest: PullRequest): ConvEvent => ({
+    ...comment(`${pullRequest.key}:main`, pullRequest.key, me, '2025-12-31T09:00:00Z', 'About'),
+    id: `${pullRequest.key}:description`,
+    kind: 'description',
+    remote: { kind: 'pull', id: pullRequest.nodeId, can: { edit: true, delete: false, react: false } },
+  })
+
+  async function worldWithDescription() {
+    const setup = await worldWithPr()
+    setup.world.github.updatePullRequest(setup.pullRequest.key, {}, [descriptionOf(setup.pullRequest)])
+    return setup
+  }
+
+  it('from a smart folder, opens the description in PR view', async () => {
+    const { world, thread } = await worldWithDescription()
+    const app = await boot(world)
+    await app.openThread(thread.key)
+
+    await app.command('edit description', 1)
+
+    expect(app.place()).toEqual({ kind: 'pr', prKey: 'o/r#1', threadKey: 'o/r#1:description' })
+    expect(app.descriptionEditRequest()).toBe('o/r#1')
+  })
+
+  it('without a description, opens the main conversation', async () => {
+    const { world, thread } = await worldWithPr()
+    const app = await boot(world)
+    await app.openThread(thread.key)
+
+    await app.command('edit description', 1)
+
+    expect(app.place().threadKey).toBe('o/r#1:main')
+    expect(app.descriptionEditRequest()).toBe('o/r#1')
+  })
+
+  it('from the Files tab, goes back to the conversation', async () => {
+    const { world } = await worldWithDescription()
+    const app = await boot(world)
+    await app.openFiles(1)
+
+    await app.command('edit description', 1)
+
+    expect(app.prTab()).toBe('conversation')
+    expect(app.place().threadKey).toBe('o/r#1:description')
+  })
+
+  it('does nothing on a closed PR', async () => {
+    const { world } = await worldWithDescription()
+    const app = await boot(world)
+    await app.openFiles(1)
+    await app.setPrState(1, 'closed')
+
+    await app.command('edit description', 1)
+
+    expect(app.prTab()).toBe('files')
+    expect(app.descriptionEditRequest()).toBeNull()
   })
 })
 

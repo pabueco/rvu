@@ -5,7 +5,7 @@ import { checkoutCommand, githubFileUrl, prWebUrl, type Provider } from '@core/d
 import { prStateChanges, type ChangeablePrState } from '@core/domain/prStatus'
 import { openReviewRequests } from '@core/domain/reviewers'
 import { isAuthor, isDirectlyRequested } from '@core/domain/roles'
-import type { PendingReviewComment, ReviewVerdict } from '@core/domain/types'
+import type { PendingReviewComment, PullRequest, ReviewVerdict } from '@core/domain/types'
 import { openExternal } from '~/platform/tauri'
 import { useAttempt } from './useAttempt'
 import { useCopy } from './useCopy'
@@ -64,6 +64,15 @@ const canOpenInEditor = computed(() => Boolean(editorTarget.value && checkouts.v
 const worktree = computed(() => (currentPr.value ? useWorktrees().of(currentPr.value) : null))
 
 const isMine = computed(() => Boolean(currentPr.value && viewer.value && isAuthor(currentPr.value, viewer.value)))
+
+const titleRequests = ref(0)
+/** Goes up each time the title edit is asked for, for the header's title to start it. */
+export const titleEditRequest = readonly(titleRequests)
+
+/** A new object each time, so asking twice still counts. For the description on screen. */
+const descriptionRequest = shallowRef<{ prKey: string } | null>(null)
+export const descriptionEditRequest = readonly(descriptionRequest)
+
 /** The host doesn't let anyone review their own PR. */
 const canReview = computed(() => currentPr.value?.status === 'open' && Boolean(viewer.value) && !isMine.value)
 const reviewRequested = computed(() => {
@@ -186,6 +195,36 @@ export function usePrCommands() {
     await engine.refresh(pr.key).catch(() => null)
   }
 
+  /**
+   * Opens the description to edit: its own card, or the top of the main conversation when
+   * there's none yet, where it gets written.
+   */
+  async function editDescription() {
+    const pr = currentPr.value
+    const view = pr && (findThread(`${pr.key}:description`) ?? mainThread.value)
+    if (!pr || !view) return
+    if (selection.value.kind === 'folder') await openInPrView(view)
+    else await openThread(view)
+    // Its editor only exists after the next render.
+    await nextTick()
+    descriptionRequest.value = { prKey: pr.key }
+  }
+
+  /**
+   * Takes the PR rather than reading the one on screen: the click that saved the title
+   * may also have opened another PR.
+   */
+  async function setTitle(pr: PullRequest, title: string): Promise<boolean> {
+    const { host, engine } = services()
+    const saved = await attempt(
+      () => host.setPrTitle(pr.nodeId, title),
+      message => `Couldn’t save the title of ${pr.repo} #${pr.number}: ${message}`,
+      () => void setTitle(pr, title),
+    )
+    if (saved) await engine.refresh(pr.key).catch(() => null)
+    return saved
+  }
+
   /** Reads the PR again now, rather than when a sync gets to it. */
   async function refresh() {
     usePrFiles().reload()
@@ -218,6 +257,9 @@ export function usePrCommands() {
     setPrState,
     requestedReviewers,
     setReviewers,
+    setTitle,
+    editTitle: () => titleRequests.value++,
+    editDescription,
     refresh,
     refreshPr,
     isMine,

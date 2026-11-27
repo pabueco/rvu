@@ -5,7 +5,7 @@ import { afterEach, vi } from 'vitest'
 import type { Action } from '@core/actions/action'
 import { isUnread, runStatus, type RunStatus } from '@core/actions/run'
 import type { NotificationSettings } from '@core/domain/notifications'
-import { editKey, editTargetOf, type DraftStatus } from '@core/drafts/drafts'
+import { editKey, editTargetOf, newDescriptionTarget, type DraftStatus } from '@core/drafts/drafts'
 import type { CommentPlace, ReviewVerdict } from '@core/domain/types'
 import type { SeenState } from '@core/domain/fileSeen'
 import type { FileSource } from '@core/domain/prFiles'
@@ -61,6 +61,7 @@ export type PrCommand =
   | 'copy PR link'
   | 'copy GitHub link'
   | 'copy title'
+  | 'edit description'
 
 /** The states a PR is moved to from its header. */
 export type PrStateTarget = 'open' | 'draft' | 'closed'
@@ -168,6 +169,8 @@ export interface App {
   discard(threadKey: string): Promise<void>
   /** Types in the editor of a message in this thread, as its Edit does. */
   typeEdit(threadKey: string, messageId: string, text: string): void
+  /** Types in the editor that writes a description for PR `o/r#<number>`, which has none yet. */
+  typeNewDescription(number: number, text: string): void
   /** The editor's Save. Says whether nothing is left to save. */
   saveEdit(threadKey: string, messageId: string): Promise<boolean>
   /** An upload finishing after its editor has gone, which puts the file into the draft instead. */
@@ -227,12 +230,16 @@ export interface App {
     reviewRequested: boolean
     canOpenInEditor: boolean
   }
+  /** The PR whose description editor was asked to open and hasn't yet, or null. */
+  descriptionEditRequest(): string | null
   /** Runs a command of the PR on screen, opening PR `o/r#<number>` first unless it's already there. */
   command(name: PrCommand, number: number): Promise<void>
   /** Moves the PR to the state, from its header. */
   setPrState(number: number, target: PrStateTarget): Promise<void>
   /** Picks exactly these people as the PR's reviewers. */
   setReviewers(number: number, logins: string[]): Promise<void>
+  /** Saves the PR's title, as the header's title field does. Says whether it went through. */
+  setTitle(number: number, title: string): Promise<boolean>
   /** "Review" in the PR header, with the verdict it was picked with. */
   startReview(number: number, verdict?: ReviewVerdict): Promise<void>
   /** Clicks a pending review's comment. */
@@ -327,7 +334,8 @@ export { MAX_RUNS } from '@core/actions/run'
 type Started = Awaited<ReturnType<typeof startApp>>
 type Preferences = Started['preferences']
 type PrFiles = ReturnType<typeof import('~/composables/usePrFiles').usePrFiles>
-type PrCommands = ReturnType<typeof import('~/composables/usePrCommands').usePrCommands>
+type PrCommandsModule = typeof import('~/composables/usePrCommands')
+type PrCommands = ReturnType<PrCommandsModule['usePrCommands']>
 type PrSelection = ReturnType<typeof import('~/composables/usePrSelection').usePrSelection>
 type Stacks = ReturnType<typeof import('~/composables/useStacks').useStacks>
 type ThreadNavigation = ReturnType<typeof import('~/composables/useThreadNavigation').useThreadNavigation>
@@ -356,6 +364,7 @@ const prCommandActions: Record<PrCommand, (commands: PrCommands) => unknown> = {
   'copy PR link': c => c.copyPrLink(),
   'copy GitHub link': c => c.copyGitHubLink(),
   'copy title': c => c.copyTitle(),
+  'edit description': c => c.editDescription(),
 }
 
 const bulkStates = { ready: 'open', draft: 'draft' } as const
@@ -455,6 +464,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
   }
   let started: Started
   let prFiles: PrFiles
+  let prCommandsModule: PrCommandsModule
   let prCommands: PrCommands
   let prSelection: PrSelection
   let stacks: Stacks
@@ -467,7 +477,8 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     started = await startApp()
     // What components use once the workspace is up. `startApp` already started those that start.
     prFiles = (await import('~/composables/usePrFiles')).usePrFiles()
-    prCommands = (await import('~/composables/usePrCommands')).usePrCommands()
+    prCommandsModule = await import('~/composables/usePrCommands')
+    prCommands = prCommandsModule.usePrCommands()
     prSelection = (await import('~/composables/usePrSelection')).usePrSelection()
     stacks = (await import('~/composables/useStacks')).useStacks()
     navigation = (await import('~/composables/useThreadNavigation')).useThreadNavigation()
@@ -711,6 +722,10 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       if (!edit) throw new Error(`No editable message ${messageId} in ${threadKey}`)
       drafts.updateEditText(view.pr.key, edit, text)
     },
+    typeNewDescription(number, text) {
+      const { pr } = snapshotOf(number)
+      drafts.updateEditText(pr.key, newDescriptionTarget(pr), text)
+    },
     async saveEdit(threadKey, messageId) {
       const saved = await drafts.saveEdit(editKey(threadOf(threadKey).pr.key, messageId))
       await settle()
@@ -819,6 +834,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       reviewRequested: prCommands.reviewRequested.value,
       canOpenInEditor: prCommands.canOpenInEditor.value,
     }),
+    descriptionEditRequest: () => prCommandsModule.descriptionEditRequest.value?.prKey ?? null,
     async command(name, number) {
       await showPr(number)
       const openedBefore = world.opened.length
@@ -838,6 +854,12 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await showPr(number)
       await prCommands.setReviewers(logins)
       await settle()
+    },
+    async setTitle(number, title) {
+      await showPr(number)
+      const saved = await prCommands.setTitle(snapshotOf(number).pr, title)
+      await settle()
+      return saved
     },
     async startReview(number, verdict) {
       await showPr(number)

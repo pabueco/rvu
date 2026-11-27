@@ -7,7 +7,11 @@ export interface ParsedTitle {
 
 export type TitleParser = (title: string) => ParsedTitle
 
-export type CompiledFormat = { ok: true; parser: TitleParser } | { ok: false; error: string }
+/** The title with its description swapped for another, and everything around it kept as it was. */
+export type DescriptionReplacer = (title: string, description: string) => string
+
+export type CompiledFormat =
+  { ok: true; parser: TitleParser; replaceDescription: DescriptionReplacer } | { ok: false; error: string }
 
 /** Conventional commits, which is what most repos use. */
 export const DEFAULT_TITLE_FORMAT = '<type>[(<scope>)][!]: <description>'
@@ -75,7 +79,8 @@ export function compileTitleFormat(format: string): CompiledFormat {
   if (!used.has('description')) return fail('The format needs <description>.')
   if (descriptionOptional) return fail('<description> can’t be optional.')
 
-  const regex = new RegExp(`^${source}$`)
+  // `d` records where each group matched, so a description can be replaced in place.
+  const regex = new RegExp(`^${source}$`, 'd')
   return {
     ok: true,
     parser(title) {
@@ -87,6 +92,14 @@ export function compileTitleFormat(format: string): CompiledFormat {
         description: groups.description,
       }
     },
+    replaceDescription(title, description) {
+      const span = regex.exec(title.trim())?.indices?.groups?.description
+      // Without a match, the whole title is the description.
+      if (!span) return description
+      // The match ran on the trimmed title, so its offsets start after the leading whitespace.
+      const offset = title.length - title.trimStart().length
+      return title.slice(0, offset + span[0]) + description + title.slice(offset + span[1])
+    },
   }
 }
 
@@ -96,9 +109,23 @@ export const defaultTitleParser: TitleParser = compiledDefault.ok
   ? compiledDefault.parser
   : title => ({ type: null, scope: null, description: title })
 
+const defaultDescriptionReplacer: DescriptionReplacer = compiledDefault.ok
+  ? compiledDefault.replaceDescription
+  : (_title, description) => description
+
 /** The parser for a saved format. One that no longer compiles falls back to the default. */
 export function titleParserFor(format: string | null | undefined): TitleParser {
   if (!format) return defaultTitleParser
   const compiled = compileTitleFormat(format)
   return compiled.ok ? compiled.parser : defaultTitleParser
 }
+
+/** The replacer for a saved format, falling back to the default as `titleParserFor` does. */
+export function descriptionReplacerFor(format: string | null | undefined): DescriptionReplacer {
+  if (!format) return defaultDescriptionReplacer
+  const compiled = compileTitleFormat(format)
+  return compiled.ok ? compiled.replaceDescription : defaultDescriptionReplacer
+}
+
+/** A title is one line, so pasted line breaks, and the space around them, become one space. */
+export const oneLine = (text: string) => text.replace(/\s*[\r\n]+\s*/g, ' ')

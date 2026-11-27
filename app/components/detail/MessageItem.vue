@@ -3,7 +3,8 @@ import { previewOf, shortAgo } from '@core/domain/preview'
 import { inlineCommentsLabel } from '@core/domain/threadTimeline'
 import type { ThreadView } from '@core/domain/threadView'
 import type { ConvEvent } from '@core/domain/types'
-import { editKey } from '@core/drafts/drafts'
+import { editKey, editTargetOf } from '@core/drafts/drafts'
+import { descriptionEditRequest } from '~/composables/usePrCommands'
 
 /**
  * `clamped` cuts a long text short until asked for the rest, as the description is in the main thread.
@@ -88,6 +89,7 @@ const markdownVariant = computed(() => (props.view.thread.kind === 'description'
 
 const editing = ref(false)
 const editor = ref<{ focusEnd(): void } | null>(null)
+const editTarget = computed(() => editTargetOf(props.view.thread.key, props.event))
 const hasEditDraft = computed(() => drafts.value.has(editKey(props.view.pr.key, props.event.id)))
 
 // An edit left unfinished opens again, wherever it was left.
@@ -111,6 +113,10 @@ async function startEdit() {
   await nextTick()
   editor.value?.focusEnd()
 }
+
+watch(descriptionEditRequest, request => {
+  if (props.event.kind === 'description' && request?.prKey === props.event.prKey) void startEdit()
+})
 </script>
 
 <template>
@@ -178,9 +184,9 @@ async function startEdit() {
           <DetailMessageActions v-if="!editing" :event="event" :view="view" @edit="startEdit" />
         </header>
         <DetailMessageEditor
-          v-if="editing"
+          v-if="editing && editTarget"
           ref="editor"
-          :event="event"
+          :target="editTarget"
           :view="view"
           :preview-variant="markdownVariant"
           @close="editing = false"

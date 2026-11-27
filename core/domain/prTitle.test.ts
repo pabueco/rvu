@@ -3,6 +3,8 @@ import {
   compileTitleFormat,
   DEFAULT_TITLE_FORMAT,
   defaultTitleParser,
+  descriptionReplacerFor,
+  oneLine,
   titleParserFor,
   type TitleParser,
 } from './prTitle'
@@ -135,5 +137,44 @@ describe('saved formats', () => {
   it('falls back to the default when nothing is saved or it no longer compiles', () => {
     expect(titleParserFor(null)('fix: a').type).toBe('fix')
     expect(titleParserFor('<nope>')('fix: a').type).toBe('fix')
+  })
+})
+
+describe('replacing the description', () => {
+  const replace = descriptionReplacerFor(DEFAULT_TITLE_FORMAT)
+
+  it('keeps the type, scope and breaking marker', () => {
+    expect(replace('fix(app): keep it', 'keep the session')).toBe('fix(app): keep the session')
+    expect(replace('feat(api)!: drop v1', 'drop v2')).toBe('feat(api)!: drop v2')
+  })
+
+  it('replaces the matched description, not the same text in the prefix', () => {
+    expect(replace('fix(fix): fix', 'mend')).toBe('fix(fix): mend')
+  })
+
+  it('keeps whitespace around the title', () => {
+    expect(replace('  fix: a  ', 'b')).toBe('  fix: b  ')
+  })
+
+  it("replaces the whole title when it doesn't match", () => {
+    expect(replace('Plain PR on trunk', 'Plain PR')).toBe('Plain PR')
+  })
+
+  it('finds a description that isn’t last', () => {
+    expect(descriptionReplacerFor('<description> (<scope>)')('fix the form (login)', 'new form')).toBe(
+      'new form (login)',
+    )
+  })
+
+  it('falls back to the default format, as the parser does', () => {
+    expect(descriptionReplacerFor('<nope>')('fix: a', 'b')).toBe('fix: b')
+    expect(descriptionReplacerFor(null)('fix: a', 'b')).toBe('fix: b')
+  })
+})
+
+describe('oneLine', () => {
+  it('turns line breaks into single spaces', () => {
+    expect(oneLine('keep\nthe  \r\n  session')).toBe('keep the session')
+    expect(oneLine('one line')).toBe('one line')
   })
 })

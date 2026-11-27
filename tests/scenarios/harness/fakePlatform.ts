@@ -103,7 +103,14 @@ export class FakeGitHubAdapter {
 
 /** Nuxt UI's `useToast`, as far as the composables use it. */
 export const useToast = () => ({
-  add: (toast: { id?: string; title?: string; description?: string; color?: string; actions?: ToastAction[] }) => {
+  add: (toast: {
+    id?: string
+    title?: string
+    description?: string
+    color?: string
+    actions?: ToastAction[]
+    duration?: number
+  }) => {
     const { toasts } = currentWorld()
     // A toast with the id of one that's shown takes its place.
     if (toast.id) removeToast(toasts, toast.id)
@@ -113,6 +120,7 @@ export const useToast = () => ({
       description: toast.description,
       color: toast.color,
       actions: toast.actions,
+      duration: toast.duration,
     })
   },
   update: (id: string, change: { title?: string }) => {

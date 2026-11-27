@@ -114,6 +114,19 @@ export function editTargetOf(threadKey: string, event: ConvEvent): EditTarget | 
   }
 }
 
+/**
+ * Writing a description for a PR that has none. There's no message to start from, so the edit
+ * targets the PR itself, under the id its description gets once it exists.
+ */
+export function newDescriptionTarget(pr: Pick<PullRequest, 'key' | 'nodeId'>): EditTarget {
+  return {
+    messageId: `${pr.key}:description`,
+    remote: { kind: 'pull', id: pr.nodeId, can: { edit: true, delete: false, react: false } },
+    threadKey: `${pr.key}:main`,
+    original: '',
+  }
+}
+
 export function newEditDraft(prKey: string, edit: EditTarget, now: string): EditDraft {
   return { ...newDraft(editKey(prKey, edit.messageId), prKey, now), body: edit.original, edit }
 }
@@ -269,7 +282,9 @@ function planNewThread(draft: Draft, anchor: NewCommentAnchor, snapshot: PullSna
 
 function messageBody(edit: EditTarget, snapshot: PullSnapshot | undefined): string | null {
   const body = snapshot?.events.find(e => e.id === edit.messageId)?.body
-  return body === undefined ? null : withLf(body)
+  if (body !== undefined) return withLf(body)
+  // A PR always has a description. Without a message for it, it's empty, not deleted.
+  return edit.remote.kind === 'pull' && snapshot ? '' : null
 }
 
 /**
