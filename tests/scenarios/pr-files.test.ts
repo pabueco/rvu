@@ -185,6 +185,31 @@ describe('file contents', () => {
       new: `a.ts at l1, from ${CHECKOUT}`,
     })
   })
+
+  it('reads each version of a file from GitHub once', async () => {
+    const { world } = await worldWithPr([fileChange('a.ts')])
+    const app = await boot(world)
+    await app.openFiles(1)
+
+    await app.fileContents('a.ts')
+    await app.fileContents('a.ts')
+
+    expect(world.github.calls('fetchFileText')).toBe(2)
+  })
+
+  it('a failed GitHub read is tried again', async () => {
+    const { world } = await worldWithPr([fileChange('a.ts')])
+    const app = await boot(world)
+    await app.openFiles(1)
+
+    world.github.failNext('fetchFileText', new Error('offline'))
+    await expect(app.fileContents('a.ts')).rejects.toThrow('offline')
+
+    expect(await app.fileContents('a.ts')).toEqual({
+      old: 'a.ts at merge-base:main..h1, from GitHub',
+      new: 'a.ts at h1, from GitHub',
+    })
+  })
 })
 
 describe('switching PRs', () => {

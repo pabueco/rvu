@@ -138,11 +138,23 @@ function remoteBase(pr: PullRequest): Promise<string> {
   return base
 }
 
+/** Files read from GitHub. A file at a commit never changes, so they're kept for as long as the app runs. */
+const remoteFiles = new Map<string, Promise<string | null>>()
+
+function remoteFile(repo: string, commit: string, path: string): Promise<string | null> {
+  const key = `${repo}@${commit}:${path}`
+  const known = remoteFiles.get(key)
+  if (known) return known
+  const text = services().host.fetchFileText(repo, commit, path)
+  remoteFiles.set(key, text)
+  text.catch(() => remoteFiles.delete(key))
+  return text
+}
+
 async function versionsOf(pr: PullRequest, from: FileSource): Promise<Versions> {
   if (from === 'remote') {
-    const { host } = services()
     return {
-      read: (commit, path) => host.fetchFileText(pr.repo, commit, path),
+      read: (commit, path) => remoteFile(pr.repo, commit, path),
       from: await remoteBase(pr),
       to: pr.headOid,
     }
