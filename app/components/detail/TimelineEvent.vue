@@ -17,7 +17,8 @@ const inline = computed(() =>
     ? { label: inlineCommentsLabel(props.item.count), reviewIds: props.item.reviewIds }
     : null,
 )
-const pushes = computed(() => (props.item.kind === 'pushes' ? pushLabel(props.item) : ''))
+// What the actor did: left the inline comments, or pushed.
+const verb = computed(() => (props.item.kind === 'pushes' ? pushLabel(props.item) : 'left'))
 
 // A push's time is only an estimate when GitHub gave just the commit's date.
 const approximate = computed(() => props.item.kind === 'pushes' && props.item.approx)
@@ -44,13 +45,10 @@ const title = computed(() =>
     </span>
     <span :title="inline ? undefined : title">
       <span v-if="actor" class="font-medium text-toned">{{ actor }}</span>
-      <template v-if="inline">
-        left
-        <DetailInlineCommentsPopover :pr-key="prKey" :review-ids="inline.reviewIds">
-          <span class="text-default underline decoration-dotted underline-offset-3">{{ inline.label }}</span>
-        </DetailInlineCommentsPopover>
-      </template>
-      <template v-else> {{ pushes }}</template>
+      {{ verb }}
+      <DetailInlineCommentsPopover v-if="inline" :pr-key="prKey" :review-ids="inline.reviewIds">
+        <span class="text-default underline decoration-dotted underline-offset-3">{{ inline.label }}</span>
+      </DetailInlineCommentsPopover>
       <span> · </span>
       <span :title="title">{{ ago }}</span>
     </span>
