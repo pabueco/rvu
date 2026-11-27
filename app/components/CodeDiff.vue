@@ -2,17 +2,21 @@
 import type { DiffSide } from '@core/domain/types'
 import {
   FileDiff,
+  hydratePartialDiff,
   processFile,
   type DiffLineAnnotation,
   type FileDiffContentsLoader,
+  type FileDiffLoadedChangedFiles,
+  type FileDiffMetadata,
   type FileDiffOptions,
   type SelectedLineRange,
 } from '@pierre/diffs'
-import { diffOptions, diffStyleFor } from '~/lib/codeDisplay'
+import { diffOptions, diffStyleFor, shouldLoadUpFront } from '~/lib/codeDisplay'
 import { markCss, pierreSide, type LineMark } from '~/lib/diffMarks'
 import { errorText } from '~/lib/errorText'
 
-type LoadContents = () => Promise<{ old: string; new: string }>
+type Contents = { old: string; new: string }
+type LoadContents = () => Promise<Contents>
 type LineRange = { side: DiffSide; start: number; end: number }
 type Annotation = { key: string }
 type Annotated = { key: string; side: DiffSide; line: number }
@@ -64,15 +68,18 @@ const host = ref<HTMLElement | null>(null)
 const width = useElementWidth(host)
 const diffStyle = computed(() => diffStyleFor(codeDisplay.value.layout, width.value))
 
+function loadedFiles(diff: FileDiffMetadata, contents: Contents): FileDiffLoadedChangedFiles {
+  return {
+    oldFile: { name: diff.prevName ?? diff.name, contents: contents.old },
+    newFile: { name: diff.name, contents: contents.new },
+  }
+}
+
 /** Pierre asks for this only for a change or a rename, which have both versions. It only logs a failure, so the viewer is told here. */
 function loaderOf(loadContents: LoadContents): FileDiffContentsLoader {
   return async diff => {
     try {
-      const contents = await loadContents()
-      return {
-        oldFile: { name: diff.prevName ?? diff.name, contents: contents.old },
-        newFile: { name: diff.name, contents: contents.new },
-      }
+      return loadedFiles(diff, await loadContents())
     } catch (e) {
       toast.add({
         title: `Couldn’t load the file to show more lines: ${errorText(e)}`,
@@ -129,6 +136,9 @@ const options = computed((): FileDiffOptions<Annotation, undefined> => ({
 
 // Kept as one object while the patch is the same, as Pierre fills it in when lines are shown.
 const fileDiff = computed(() => processFile(props.patch, { isGitDiff: true }))
+/** The diff with both whole files, for the files `shouldLoadUpFront` picks. It keeps the patch's hunks. */
+const wholeDiff = shallowRef<FileDiffMetadata | null>(null)
+const shownDiff = computed(() => wholeDiff.value ?? fileDiff.value)
 const selection = computed(() =>
   props.highlight ? { ...props.highlight, side: pierreSide(props.highlight.side) } : null,
 )
@@ -150,8 +160,8 @@ const lineAnnotations = computed(() =>
 let instance: FileDiff<Annotation> | null = null
 
 function render() {
-  if (!instance || !host.value || !fileDiff.value) return
-  instance.render({ fileDiff: fileDiff.value, containerWrapper: host.value, lineAnnotations: lineAnnotations.value })
+  if (!instance || !host.value || !shownDiff.value) return
+  instance.render({ fileDiff: shownDiff.value, containerWrapper: host.value, lineAnnotations: lineAnnotations.value })
   instance.setSelectedLines(selection.value)
 }
 
@@ -197,7 +207,24 @@ watch(options, next => {
   instance?.setOptions(next)
   rerender()
 })
-watch(fileDiff, render)
+watch(shownDiff, render)
+watch(
+  fileDiff,
+  async diff => {
+    wholeDiff.value = null
+    if (!diff || !props.loadContents || !shouldLoadUpFront(diff)) return
+    try {
+      const contents = await props.loadContents()
+      // Another file may be on screen by now. And showing lines while this loaded made Pierre
+      // fill in the diff itself, which is then no longer partial.
+      const current = fileDiff.value === diff && diff.isPartial
+      if (current) wholeDiff.value = hydratePartialDiff('clone', diff, loadedFiles(diff, contents))
+    } catch {
+      // The hunks stay readable with less color. Showing more lines tries again and says what failed.
+    }
+  },
+  { immediate: true },
+)
 watch(selection, next => instance?.setSelectedLines(next))
 watch(lineAnnotations, next => {
   const focused = document.activeElement

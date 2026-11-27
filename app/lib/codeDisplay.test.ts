@@ -8,6 +8,7 @@ import {
   diffOptions,
   diffStyleFor,
   ligaturesOn,
+  shouldLoadUpFront,
   SPLIT_MIN_WIDTH,
   storedCodeDisplay,
   withLigatures,
@@ -160,5 +161,28 @@ describe('ligatures', () => {
     expect(withLigatures('"calt" 0, "ss01"', true)).toBe('"ss01"')
     expect(withLigatures('normal', false)).toBe('"calt" 0')
     expect(withLigatures('"calt" 0', true)).toBe('')
+  })
+})
+
+describe('shouldLoadUpFront', () => {
+  const diffOf = (path: string, extra: Partial<Parameters<typeof filePatch>[0]> = {}) =>
+    processFile(filePatch({ path, previousPath: null, status: 'modified', patch: '@@ -3 +3 @@\n-a\n+b', ...extra }), {
+      isGitDiff: true,
+      throwOnError: true,
+    })!
+
+  it('loads changed markup files, whose hunks may start inside a script block', () => {
+    for (const path of ['a.svelte', 'a.vue', 'a.astro', 'a.html', 'a.htm'])
+      expect(shouldLoadUpFront(diffOf(path))).toBe(true)
+    expect(shouldLoadUpFront(diffOf('new.svelte', { previousPath: 'old.svelte', status: 'renamed' }))).toBe(true)
+  })
+
+  it('leaves other languages to load when lines are shown', () => {
+    expect(shouldLoadUpFront(diffOf('a.ts'))).toBe(false)
+  })
+
+  it('leaves added and removed files, whose patch is the whole file', () => {
+    expect(shouldLoadUpFront(diffOf('a.svelte', { status: 'added', patch: '@@ -0,0 +1 @@\n+b' }))).toBe(false)
+    expect(shouldLoadUpFront(diffOf('a.svelte', { status: 'removed', patch: '@@ -1 +0,0 @@\n-a' }))).toBe(false)
   })
 })

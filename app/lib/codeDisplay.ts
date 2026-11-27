@@ -1,4 +1,4 @@
-import { canUseWASM, type FileDiffOptions, type ThemeTypes } from '@pierre/diffs'
+import { canUseWASM, type FileDiffMetadata, type FileDiffOptions, type ThemeTypes } from '@pierre/diffs'
 import { themes } from '@pierre/theming/themes'
 
 export type DiffLayout = 'auto' | 'split' | 'stacked'
@@ -103,6 +103,20 @@ export const SPLIT_MIN_WIDTH = 880
 export function diffStyleFor(layout: DiffLayout, width: number): 'split' | 'unified' {
   if (layout === 'auto') return width >= SPLIT_MIN_WIDTH ? 'split' : 'unified'
   return layout === 'split' ? 'split' : 'unified'
+}
+
+const MARKUP_EXTENSIONS = new Set(['svelte', 'vue', 'astro', 'html', 'htm'])
+
+/**
+ * The highlighter reads a markup file's code only after the tag that opens its block, such as
+ * `<script lang="ts">`, which is usually outside the patch. So these load both whole files when
+ * the diff opens, instead of when lines are shown. Added and removed files are whole already.
+ */
+export function shouldLoadUpFront(diff: Pick<FileDiffMetadata, 'name' | 'type' | 'isPartial'>): boolean {
+  if (!diff.isPartial) return false
+  if (diff.type !== 'change' && diff.type !== 'rename-changed') return false
+  const extension = diff.name.split('.').pop()?.toLowerCase() ?? ''
+  return MARKUP_EXTENSIONS.has(extension)
 }
 
 /** The column for comments beside the diff, in CSS pixels. The viewer drags it between these. */
