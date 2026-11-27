@@ -4,10 +4,14 @@ const files = usePrFiles()
 
 const tabs = computed(() => {
   const pr = currentPr.value
-  const { seen, total } = files.progress.value
+  const progress = files.progress.value
   const changedFiles = pr?.stats?.changedFiles
   // Until the files are in, how many were seen isn't known, but the total already is.
-  const filesCount = total ? `${seen}/${total}` : changedFiles ? `?/${changedFiles}` : undefined
+  const filesCount = progress?.total
+    ? `${progress.seen}/${progress.total}`
+    : changedFiles
+      ? `?/${changedFiles}`
+      : undefined
   const threadCount = threads.value.filter(view => view.pr.key === pr?.key && view.thread.kind !== 'description').length
   return [
     {

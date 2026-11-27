@@ -11,8 +11,15 @@ export function seenOf(file: FileChange): SeenState | null {
   return source.value === 'difference' ? null : seenState(file, seenContext.value)
 }
 
-/** Of the version being reviewed: GitHub's, or the local one, which the difference is about too. */
+/**
+ * Of the version being reviewed: GitHub's, or the local one, which the difference is about too.
+ * Files load only while the Files tab is open, so until then the files kept are another PR's.
+ */
 export const progress = computed(() => {
+  const pr = useWorkspace().currentPr.value
+  const current = state.value
+  if (!pr || current?.prKey !== pr.key || current.headOid !== pr.headOid) return null
+
   const reviewed = source.value === 'remote' ? files.value : (localVersion.value?.files ?? [])
   return seenProgress(reviewed, file => seenState(file, seenContext.value))
 })
