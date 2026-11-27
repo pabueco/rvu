@@ -529,6 +529,93 @@ describe('choosing the reviewers of one PR', () => {
   })
 })
 
+const BUG = { id: 'L1', name: 'bug', color: 'd73a4a' }
+const DOCS = { id: 'L2', name: 'docs', color: '0075ca' }
+const FRONTEND = { id: 'L3', name: 'frontend', color: '1d76db' }
+const REPO_LABELS = [BUG, DOCS, FRONTEND].map(label => ({ ...label, description: null }))
+
+describe('choosing the labels of one PR', () => {
+  async function worldWithLabels(...labels: PullRequest['labels']) {
+    const { world } = await worldWithPr({ labels })
+    world.github.seedLabels('o/r', REPO_LABELS)
+    return world
+  }
+
+  it('adds the newly ticked and removes the unticked, by id', async () => {
+    const world = await worldWithLabels(BUG, DOCS)
+    const app = await boot(world)
+
+    await app.setLabels(1, ['L1', 'L2'], ['L2', 'L3'])
+
+    expect(world.github.writes).toEqual([
+      { method: 'addLabels', args: ['n1', ['L3']] },
+      { method: 'removeLabels', args: ['n1', ['L1']] },
+    ])
+    expect(app.prInfo(1).labels).toEqual(['docs', 'frontend'])
+    expect(world.toasts).toEqual([])
+  })
+
+  it('leaves a label added since the picker opened alone', async () => {
+    // Docs was added on GitHub after the picker opened with only bug.
+    const world = await worldWithLabels(BUG, DOCS)
+    const app = await boot(world)
+
+    await app.setLabels(1, ['L1'], ['L1', 'L3'])
+
+    expect(world.github.writes).toEqual([{ method: 'addLabels', args: ['n1', ['L3']] }])
+    expect(app.prInfo(1).labels).toEqual(['bug', 'docs', 'frontend'])
+  })
+
+  it('the same picks send nothing', async () => {
+    const world = await worldWithLabels(BUG)
+    const app = await boot(world)
+
+    await app.setLabels(1, ['L1'], ['L1'])
+
+    expect(world.github.writes).toEqual([])
+  })
+
+  it('a failed change shows a toast and reads the PR again', async () => {
+    const world = await worldWithLabels()
+    const app = await boot(world)
+    world.github.failNext('addLabels', new Error('Could not resolve to a node'))
+    const readsBefore = world.github.calls('fetchPulls')
+
+    await app.setLabels(1, [], ['L3'])
+
+    expect(world.toasts).toEqual([{ title: 'Could not resolve to a node', color: 'error' }])
+    expect(world.github.calls('fetchPulls')).toBe(readsBefore + 1)
+  })
+})
+
+describe("a repo's labels", () => {
+  it('fetches at most once a minute, and shows the stored copy after a restart even when GitHub fails', async () => {
+    const { world } = await worldWithPr()
+    world.github.seedLabels(
+      'o/r',
+      [BUG, DOCS].map(label => ({ ...label, description: null })),
+    )
+    const app = await boot(world)
+
+    await app.loadRepoLabels('o/r')
+    await app.loadRepoLabels('o/r')
+    expect(world.github.calls('repoLabels')).toBe(1)
+    expect(app.repoLabels('o/r')).toEqual(['bug', 'docs'])
+
+    await app.passTime(61_000)
+    await app.loadRepoLabels('o/r')
+    expect(world.github.calls('repoLabels')).toBe(2)
+
+    const restarted = await app.restart()
+    await restarted.passTime(61_000)
+    world.github.failNext('repoLabels', new Error('offline'))
+    await restarted.loadRepoLabels('o/r')
+    expect(world.github.calls('repoLabels')).toBe(3)
+    expect(restarted.repoLabels('o/r')).toEqual(['bug', 'docs'])
+    expect(world.toasts).toEqual([])
+  })
+})
+
 describe('bulk changes', () => {
   /** The viewer's PRs 1 and 2 (drafts) and 3 (ready), and Anna's draft 4 asking the viewer. */
   async function worldWithPrs() {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bulkReviewRequests, bulkStateChanges, keysBetween, reviewerChanges } from './bulkEdit'
+import { bulkReviewRequests, bulkStateChanges, keysBetween, labelChanges, reviewerChanges } from './bulkEdit'
 import type { ConvEvent, PullRequest, PullSnapshot, ReviewRequest } from './types'
 
 const viewer = { login: 'Me' }
@@ -124,5 +124,15 @@ describe('reviewerChanges', () => {
 
   it('changes nothing when the same people are chosen', () => {
     expect(reviewerChanges(['ann'], ['ANN'])).toEqual({ added: [], removed: [] })
+  })
+})
+
+describe('labelChanges', () => {
+  it('adds what was ticked and removes what was unticked, leaving the rest', () => {
+    expect(labelChanges(['L1', 'L2'], ['L2', 'L3'])).toEqual({ added: ['L3'], removed: ['L1'] })
+  })
+
+  it('has nothing to send for the same picks', () => {
+    expect(labelChanges(['L1'], ['L1'])).toEqual({ added: [], removed: [] })
   })
 })

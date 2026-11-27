@@ -221,7 +221,13 @@ export interface App {
   markRunRead(runId: string): Promise<void>
   // PR commands
   /** PR `o/r#<number>` as the app shows it. */
-  prInfo(number: number): { title: string; status: string; isDraft: boolean; reviewRequests: string[] }
+  prInfo(number: number): {
+    title: string
+    status: string
+    isDraft: boolean
+    reviewRequests: string[]
+    labels: string[]
+  }
   /** What the PR header offers for the PR on screen. */
   prHeader(): {
     hostName: string
@@ -238,6 +244,12 @@ export interface App {
   setPrState(number: number, target: PrStateTarget): Promise<void>
   /** Picks exactly these people as the PR's reviewers. */
   setReviewers(number: number, logins: string[]): Promise<void>
+  /** Closes the PR header's label picker, which opened with `before` ticked, on `after`. By label id. */
+  setLabels(number: number, before: string[], after: string[]): Promise<void>
+  /** Opens a label picker of the repo, which loads the repo's labels. */
+  loadRepoLabels(repo: string): Promise<void>
+  /** The names of the labels the repo is known to offer. */
+  repoLabels(repo: string): string[]
   /** Saves the PR's title, as the header's title field does. Says whether it went through. */
   setTitle(number: number, title: string): Promise<boolean>
   /** "Review" in the PR header, with the verdict it was picked with. */
@@ -825,7 +837,8 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     prInfo(number) {
       const { pr } = snapshotOf(number)
       const reviewRequests = pr.reviewRequests.map(r => (r.kind === 'user' ? r.login : r.slug))
-      return { title: pr.title, status: pr.status, isDraft: pr.isDraft, reviewRequests }
+      const labels = pr.labels.map(l => l.name)
+      return { title: pr.title, status: pr.status, isDraft: pr.isDraft, reviewRequests, labels }
     },
     prHeader: () => ({
       hostName: prCommands.hostName.value,
@@ -855,6 +868,16 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await prCommands.setReviewers(logins)
       await settle()
     },
+    async setLabels(number, before, after) {
+      await showPr(number)
+      await prCommands.setLabels(before, after)
+      await settle()
+    },
+    async loadRepoLabels(repo) {
+      await workspace.loadRepoLabels(repo)
+      await settle()
+    },
+    repoLabels: repo => (workspace.repoLabels.value[repo] ?? []).map(l => l.name),
     async setTitle(number, title) {
       await showPr(number)
       const saved = await prCommands.setTitle(snapshotOf(number).pr, title)

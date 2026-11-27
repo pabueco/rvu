@@ -1,7 +1,7 @@
 import type { MentionableUser } from '@core/compose/editing'
 import type { SavedStackName } from '@core/domain/stackNames'
 import { emptyLocalState, type LocalState } from '@core/domain/threadView'
-import type { LocalBranch, PullSnapshot, Viewer } from '@core/domain/types'
+import type { LocalBranch, PullSnapshot, RepoLabel, Viewer } from '@core/domain/types'
 import type { RateBudget } from '@core/sync/interfaces'
 import type { PrTab, Selection } from '@core/views/selection'
 
@@ -45,3 +45,6 @@ export const refreshingPr = ref<number | null>(null)
 export const openedAt = shallowRef<{ messageId: string | null }>({ messageId: null })
 
 export const mentionables = shallowRef<Record<string, MentionableUser[]>>({})
+
+/** The labels each repo offers, by repo. */
+export const repoLabels = shallowRef<Record<string, RepoLabel[]>>({})

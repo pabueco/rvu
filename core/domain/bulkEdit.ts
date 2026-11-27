@@ -68,3 +68,11 @@ export function reviewerChanges(current: string[], chosen: string[]): { added: s
     removed: current.filter(login => !has(chosen, login)),
   }
 }
+
+/** What to add and take off to go from the labels set when the picker opened to the ones picked. By id. */
+export function labelChanges(before: string[], after: string[]): { added: string[]; removed: string[] } {
+  return {
+    added: after.filter(id => !before.includes(id)),
+    removed: before.filter(id => !after.includes(id)),
+  }
+}
