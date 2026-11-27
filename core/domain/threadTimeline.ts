@@ -14,7 +14,7 @@ export type TimelineItem =
       actor: string | null
       commit: string | null
     }
-  | { kind: 'inline'; key: string; actor: string | null; count: number; at: string }
+  | { kind: 'inline'; key: string; actor: string | null; count: number; at: string; reviewIds: string[] }
 
 const isPush = (e: ConvEvent) => e.kind === 'push' || e.kind === 'force_push'
 
@@ -53,8 +53,16 @@ export function buildThreadTimeline(s: PullSnapshot, thread: ThreadRecord, polic
       if (previous?.kind === 'inline' && previous.actor === actor) {
         previous.count += event.inlineCommentCount!
         previous.at = event.at
+        previous.reviewIds.push(event.id)
       } else {
-        items.push({ kind: 'inline', key: `inline:${event.id}`, actor, count: event.inlineCommentCount!, at: event.at })
+        items.push({
+          kind: 'inline',
+          key: `inline:${event.id}`,
+          actor,
+          count: event.inlineCommentCount!,
+          at: event.at,
+          reviewIds: [event.id],
+        })
       }
       continue
     }

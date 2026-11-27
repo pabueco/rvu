@@ -181,7 +181,10 @@ describe('mapPull', () => {
   it('links a code comment to the review it was submitted with', () => {
     const linked = rawThread()
     linked.comments.nodes[0]!.pullRequestReview = { id: 'R1' }
-    expect(mapPull(rawPull({ reviewThreads: { nodes: [linked] } })).events[0]).toMatchObject({ id: 'C1', reviewId: 'R1' })
+    expect(mapPull(rawPull({ reviewThreads: { nodes: [linked] } })).events[0]).toMatchObject({
+      id: 'C1',
+      reviewId: 'R1',
+    })
     expect(mapPull(rawPull({ reviewThreads: { nodes: [rawThread()] } })).events[0]!.reviewId).toBeUndefined()
   })
 
