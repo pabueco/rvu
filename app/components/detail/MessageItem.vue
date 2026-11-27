@@ -71,6 +71,15 @@ const preview = computed(
     (props.event.inlineCommentCount ? inlineCommentsLabel(props.event.inlineCommentCount) : ''),
 )
 
+// A review's inline comments are listed from the chip in its header.
+const inlineCount = computed(() => props.event.inlineCommentCount ?? 0)
+const reviewIds = computed(() => [props.event.id])
+const saysNoComment = computed(() => Boolean(props.event.reviewState) && !props.event.bodyHtml && !inlineCount.value)
+// A review with only a verdict and inline comments is all header.
+const hasBody = computed(
+  () => Boolean(props.event.bodyHtml) || saysNoComment.value || Boolean(props.event.reactions?.length),
+)
+
 /** Whether a clamped text was asked for in full. Here, so folding or editing the message keeps it. */
 const showsAll = ref(false)
 
@@ -143,7 +152,7 @@ async function startEdit() {
     <template v-else>
       <DetailMessageAvatar v-if="!card" :actor="event.actor" />
       <div class="min-w-0">
-        <header class="flex h-6 items-center gap-1.5 text-sm whitespace-nowrap mb-4">
+        <header class="flex h-6 items-center gap-1.5 text-sm whitespace-nowrap" :class="{ 'mb-4': editing || hasBody }">
           <DetailMessageAvatar v-if="card" :actor="event.actor" size="card" />
           <span class="min-w-0 truncate font-semibold text-highlighted select-text">{{ author }}</span>
           <InlineTag v-if="isBot" class="shrink-0 text-muted">bot</InlineTag>
@@ -156,6 +165,17 @@ async function startEdit() {
           </span>
           <span v-if="event.kind === 'description'" class="min-w-0 truncate text-muted">opened this PR</span>
           <DetailReviewBadge v-if="event.reviewState" :state="event.reviewState" />
+          <DetailInlineCommentsPopover v-if="inlineCount" :pr-key="view.pr.key" :review-ids="reviewIds">
+            <UBadge
+              variant="soft"
+              color="neutral"
+              icon="i-lucide-message-square"
+              :label="String(inlineCount)"
+              role="img"
+              :aria-label="inlineCommentsLabel(inlineCount)"
+              class="shrink-0"
+            />
+          </DetailInlineCommentsPopover>
           <AppTooltip v-if="event.pending" text="In your review. Nobody sees it until you submit the review.">
             <UBadge label="Pending" variant="soft" color="draft" />
           </AppTooltip>
@@ -187,7 +207,7 @@ async function startEdit() {
         />
         <!-- A pending card shows it with a dashed border instead of the bar. -->
         <div
-          v-else
+          v-else-if="hasBody"
           :class="[
             card ? 'mt-1.5' : 'mt-0.5',
             { 'border-l-2 border-dashed border-draft/50 ps-2.5': event.pending && !card },
@@ -200,10 +220,7 @@ async function startEdit() {
             :variant="markdownVariant"
             :clamped="clamped"
           />
-          <p v-else-if="event.reviewState && !event.inlineCommentCount" class="text-sm text-muted">No comment.</p>
-          <p v-if="event.inlineCommentCount" class="mt-1 text-xs text-muted">
-            {{ inlineCommentsLabel(event.inlineCommentCount) }}
-          </p>
+          <p v-else-if="saysNoComment" class="text-sm text-muted">No comment.</p>
           <DetailMessageReactions :event="event" />
         </div>
       </div>
