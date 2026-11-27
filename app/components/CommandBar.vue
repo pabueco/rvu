@@ -51,6 +51,18 @@ function run(action: () => void) {
   action()
 }
 
+/**
+ * A closing dialog hands focus back to what had it before. A command that moved it, such as
+ * into the title it opened for editing, keeps it there instead: the field would take losing it
+ * for clicking away.
+ */
+function onCloseAutoFocus(event: Event) {
+  const focused = document.activeElement
+  const bar = event.target
+  if (!focused || focused === document.body || !(bar instanceof Element)) return
+  if (!bar.contains(focused)) event.preventDefault()
+}
+
 function prItem({ pr }: CommandBarPr) {
   const badge = PR_STATE_BADGES[prState(pr)]
   const title = titleParser.value(pr.title)
@@ -159,6 +171,7 @@ const groups = computed(() => [
 <template>
   <UModal
     v-model:open="open"
+    :content="{ onCloseAutoFocus }"
     title="Command bar"
     description="Search pull requests and people, or run a command."
     @after:leave="term = ''"
