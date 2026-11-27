@@ -77,8 +77,9 @@ async function reopen() {
   input.value?.textareaRef?.focus()
 }
 
+// The heading's type, at every width: the textarea's own size has a `md:` step of its own.
 const fieldUi = {
-  base: 'p-0 rounded-none text-2xl font-semibold leading-snug text-highlighted resize-none',
+  base: 'p-0 rounded-none text-2xl md:text-2xl font-semibold leading-snug text-highlighted resize-none',
 }
 </script>
 
