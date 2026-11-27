@@ -115,6 +115,11 @@ export interface PullRequest {
   stats: DiffStats | null
   /** Unknown until the detail fetch has run. */
   signals: PrSignals | null
+  /**
+   * Whether the viewer may change its title and description. Only the detail fetch reads
+   * it, so it's missing until then, and on PRs stored before it was read.
+   */
+  canEdit?: boolean
 }
 
 /** `description` isn't a conversation on the host, only a view of the PR. */
@@ -267,6 +272,9 @@ export const canResolve = (t: Pick<ThreadRecord, 'can' | 'isResolved' | 'remoteI
   t.can.resolve && !t.isResolved && t.remoteId !== null
 
 export const canReplyIn = (t: Pick<ThreadRecord, 'can' | 'kind'>) => t.can.reply && t.kind !== 'description'
+
+/** Editing is offered only where GitHub said yes, and only while the PR is open, where its conversation shows. */
+export const canEditPr = (pr: Pick<PullRequest, 'status' | 'canEdit'>) => pr.status === 'open' && pr.canEdit === true
 
 export const repoOfPrKey = (prKey: string) => prKey.slice(0, prKey.lastIndexOf('#'))
 /** The PRs' keys under each repo, in the order given. */

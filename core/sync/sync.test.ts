@@ -978,6 +978,19 @@ describe('signals across index updates', () => {
   })
 })
 
+describe('canEdit across index updates', () => {
+  it('survives a list update, which never has it', async () => {
+    const { host, engine } = setup(1)
+    host.involved = []
+    host.pulls = [pr(1, 't1', { canEdit: true })]
+    await engine.sync('o/r')
+    host.pulls = [pr(1, 't2')]
+    host.etag = 'changed'
+    await engine.sync('o/r')
+    expect(engine.all()[0]!.pr.canEdit).toBe(true)
+  })
+})
+
 describe('applyReactions', () => {
   it('changes only that message, saves it and tells the UI', async () => {
     const host = new FakeHost()

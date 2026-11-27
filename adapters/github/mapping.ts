@@ -618,7 +618,7 @@ export function mapPull(raw: RawPull): PullSnapshot {
   })
 
   return {
-    pr: mapPullRequest(raw),
+    pr: { ...mapPullRequest(raw), canEdit: raw.viewerCanUpdate },
     threads,
     events,
     detailUpdatedAt: raw.updatedAt,
