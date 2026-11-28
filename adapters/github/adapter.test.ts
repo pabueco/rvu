@@ -218,8 +218,25 @@ describe('GitHubAdapter writes', () => {
     expect(graphqlBody(requests[0]).variables).toEqual({ id: 'PR1', path: 'src/a.ts' })
   })
 
+  it.each([
+    ['addLabels', 'addLabelsToLabelable'],
+    ['removeLabels', 'removeLabelsFromLabelable'],
+  ] as const)('%s fails when GitHub cannot find a label, rather than doing nothing', async (method, field) => {
+    const { adapter } = adapterWith(() => ({
+      body: JSON.stringify({
+        data: { [field]: null },
+        errors: [{ type: 'NOT_FOUND', message: 'Could not resolve to a node with the global id of L9' }],
+      }),
+    }))
+    const error = await statusOf(adapter[method]('PR1', ['L9']))
+    expect(error?.kind).toBe('query')
+  })
+
   it('adds and removes labels by node id, through GraphQL', async () => {
-    const { adapter, requests } = adapterWith(() => ok({}))
+    const changed = { clientMutationId: null }
+    const { adapter, requests } = adapterWith(() =>
+      ok({ addLabelsToLabelable: changed, removeLabelsFromLabelable: changed }),
+    )
     await adapter.addLabels('PR1', ['L1', 'L2'])
     await adapter.removeLabels('PR1', ['L3'])
 

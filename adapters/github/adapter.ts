@@ -178,6 +178,12 @@ function errorFrom(res: TransportResponse): HostError {
   return new HostError('query', message)
 }
 
+/**
+ * GitHub answers a label or PR it can't find with a null and a NOT_FOUND error, which
+ * `graphql` lets through for reads. For a change, that means nothing happened.
+ */
+const labelsNotChanged = () => new HostError('query', 'GitHub didn’t change the labels. A label may have been deleted.')
+
 export class GitHubAdapter implements HostAdapter {
   private readonly budgets = new Map<string, RateBudget>()
   /** Numeric ids of repos the viewer can push to. Losing access shows up as a 404 later. */
@@ -679,11 +685,16 @@ export class GitHubAdapter implements HostAdapter {
   // GraphQL, unlike review requests: taking a label off over REST is a DELETE, and Rust
   // allows that method on one path only, so script in the webview can't delete anything else.
   async addLabels(prNodeId: string, labelIds: string[]) {
-    await this.graphql(ADD_LABELS, { id: prNodeId, labelIds })
+    const data = await this.graphql<{ addLabelsToLabelable: object | null }>(ADD_LABELS, { id: prNodeId, labelIds })
+    if (!data.addLabelsToLabelable) throw labelsNotChanged()
   }
 
   async removeLabels(prNodeId: string, labelIds: string[]) {
-    await this.graphql(REMOVE_LABELS, { id: prNodeId, labelIds })
+    const data = await this.graphql<{ removeLabelsFromLabelable: object | null }>(REMOVE_LABELS, {
+      id: prNodeId,
+      labelIds,
+    })
+    if (!data.removeLabelsFromLabelable) throw labelsNotChanged()
   }
 
   /** Reads any connection that didn't fit in the batch query, in place. */

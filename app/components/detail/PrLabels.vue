@@ -31,9 +31,12 @@ const names = computed(() => labels.value.map(label => label.name).join(', ') ||
 const iconClass = computed(() => (labels.value.length ? undefined : 'text-dimmed'))
 
 async function apply(before: string[], after: string[]) {
+  const pr = currentPr.value
+  if (!pr) return
+
   held.value = after
   try {
-    await commands.setLabels(before, after)
+    await commands.setLabels(pr, before, after)
   } finally {
     held.value = null
   }

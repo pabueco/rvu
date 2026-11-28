@@ -566,6 +566,17 @@ describe('choosing the labels of one PR', () => {
     expect(app.prInfo(1).labels).toEqual(['bug', 'docs', 'frontend'])
   })
 
+  it('changes the PR the picker opened on, even when another PR is on screen by the time it closes', async () => {
+    const world = await worldWithLabels(BUG)
+    world.github.seed(snapshot(pr(2, { author: me })))
+    const app = await boot(world)
+
+    await app.setLabelsAfterSwitching(1, 2, ['L1'], ['L1', 'L3'])
+
+    expect(world.github.writes).toEqual([{ method: 'addLabels', args: ['n1', ['L3']] }])
+    expect(app.prInfo(2).labels).toEqual([])
+  })
+
   it('the same picks send nothing', async () => {
     const world = await worldWithLabels(BUG)
     const app = await boot(world)

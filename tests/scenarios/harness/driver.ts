@@ -246,6 +246,8 @@ export interface App {
   setReviewers(number: number, logins: string[]): Promise<void>
   /** Closes the PR header's label picker, which opened with `before` ticked, on `after`. By label id. */
   setLabels(number: number, before: string[], after: string[]): Promise<void>
+  /** Opens the label picker on one PR, moves to another while it's open, then closes it. */
+  setLabelsAfterSwitching(opened: number, shown: number, before: string[], after: string[]): Promise<void>
   /** Opens a label picker of the repo, which loads the repo's labels. */
   loadRepoLabels(repo: string): Promise<void>
   /** The names of the labels the repo is known to offer. */
@@ -872,7 +874,14 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     },
     async setLabels(number, before, after) {
       await showPr(number)
-      await prCommands.setLabels(before, after)
+      await prCommands.setLabels(snapshotOf(number).pr, before, after)
+      await settle()
+    },
+    async setLabelsAfterSwitching(opened, shown, before, after) {
+      await showPr(opened)
+      const pr = snapshotOf(opened).pr
+      await showPr(shown)
+      await prCommands.setLabels(pr, before, after)
       await settle()
     },
     async loadRepoLabels(repo) {

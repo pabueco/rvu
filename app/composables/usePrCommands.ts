@@ -228,12 +228,12 @@ export function usePrCommands() {
 
   /**
    * Goes from the labels set when the picker opened to the ones picked, by id. Going by
-   * what was set at open leaves alone a label someone else added in the meantime.
+   * what was set at open leaves alone a label someone else added in the meantime. It takes
+   * the PR the picker was opened on, which may no longer be the one on screen.
    */
-  async function setLabels(before: string[], after: string[]) {
-    const pr = currentPr.value
+  async function setLabels(pr: PullRequest, before: string[], after: string[]) {
     const { added, removed } = labelChanges(before, after)
-    if (!pr || (!added.length && !removed.length)) return
+    if (!added.length && !removed.length) return
     const { host, engine } = services()
     await attempt(async () => {
       if (added.length) await host.addLabels(pr.nodeId, added)
