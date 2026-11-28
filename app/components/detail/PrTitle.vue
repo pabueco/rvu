@@ -125,7 +125,7 @@ const fieldUi = {
             variant="ghost"
             color="neutral"
             aria-label="Edit title"
-            class="absolute start-1 top-1/2 -translate-y-1/2 opacity-0 transition-opacity group-hover/title:opacity-100 focus-visible:opacity-100"
+            class="absolute inset-s-2 top-1/2 -translate-y-1/2 opacity-0 transition-opacity group-hover/title:opacity-100 focus-visible:opacity-100"
             @click="start"
           />
         </AppTooltip>
