@@ -11,6 +11,7 @@ import type {
   CommentPlace,
   ConvEvent,
   DiffSide,
+  Label,
   Mergeable,
   MessageRemote,
   PendingReview,
@@ -147,6 +148,12 @@ export interface RawSignals {
   reviewDecision: string | null
   mergeable: string
 }
+export interface RawLabel {
+  id: string
+  name: string
+  color: string
+}
+
 /** A PR without its conversation: `PULL_SUMMARY`. */
 export interface RawPullSummary {
   id: string
@@ -170,6 +177,7 @@ export interface RawPullSummary {
   author: RawActor | null
   repository: { nameWithOwner: string }
   assignees: RawConnection<{ login: string }>
+  labels: RawConnection<RawLabel>
   reviewRequests: RawConnection<{
     requestedReviewer: { __typename: string; login?: string; combinedSlug?: string } | null
   }>
@@ -186,6 +194,18 @@ export interface RawPull extends RawMessage, RawPullSummary {
 }
 
 const present = <T>(items: (T | null)[]): T[] => items.filter((x): x is T => x !== null)
+
+/** GitHub's six hex digits, lowercased. Anything else gets its default grey, so no stray text reaches a style. */
+export function labelColor(raw: string): string {
+  return /^[0-9a-f]{6}$/i.test(raw) ? raw.toLowerCase() : 'ededed'
+}
+
+/** Sorted by name, as GitHub lists them, whichever source they came from. */
+export function mapLabels(raw: RawLabel[]): Label[] {
+  return raw
+    .map(label => ({ id: label.id, name: label.name, color: labelColor(label.color) }))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
+}
 
 export function mapPullRequest(raw: RawPullSummary): PullRequest {
   const repo = raw.repository.nameWithOwner
@@ -207,6 +227,7 @@ export function mapPullRequest(raw: RawPullSummary): PullRequest {
     updatedAt: raw.updatedAt,
     closedAt: raw.closedAt,
     assignees: present(raw.assignees.nodes).map(a => a.login),
+    labels: mapLabels(present(raw.labels.nodes)),
     reviewRequests: mapReviewRequests(raw.reviewRequests),
     status: raw.state === 'OPEN' ? 'open' : 'closed',
     merged: raw.merged,
@@ -643,6 +664,7 @@ export interface RawRestPull {
   updated_at: string
   user: { login: string; type?: string } | null
   assignees?: { login: string }[] | null
+  labels?: { node_id: string; name: string; color: string }[] | null
   requested_reviewers?: { login: string }[] | null
   requested_teams?: { slug: string }[] | null
   head: { ref: string; sha: string; repo: { full_name: string } | null }
@@ -670,6 +692,7 @@ export function mapRestPull(raw: RawRestPull): PullRequest {
     createdAt: raw.created_at,
     updatedAt: raw.updated_at,
     assignees: (raw.assignees ?? []).map(a => a.login),
+    labels: mapLabels((raw.labels ?? []).map(l => ({ id: l.node_id, name: l.name, color: l.color }))),
     reviewRequests: [
       ...(raw.requested_reviewers ?? []).map((u): ReviewRequest => ({ kind: 'user', login: u.login })),
       ...(raw.requested_teams ?? []).map((t): ReviewRequest => ({ kind: 'team', slug: `${owner}/${t.slug}` })),

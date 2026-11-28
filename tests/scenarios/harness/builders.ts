@@ -24,6 +24,7 @@ export function pr(number: number, extra: Partial<PullRequest> = {}): PullReques
     createdAt: '2025-12-30T00:00:00Z',
     updatedAt: '2025-12-31T12:00:00Z',
     assignees: [],
+    labels: [],
     reviewRequests: [],
     status: 'open',
     merged: false,

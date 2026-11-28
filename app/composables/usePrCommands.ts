@@ -1,4 +1,4 @@
-import { reviewerChanges } from '@core/domain/bulkEdit'
+import { labelChanges, reviewerChanges } from '@core/domain/bulkEdit'
 import { lineSpan, pathWithLines } from '@core/domain/codeLocation'
 import { firstChangedLine } from '@core/domain/prFiles'
 import { checkoutCommand, githubFileUrl, prWebUrl, type Provider } from '@core/domain/prLinks'
@@ -226,6 +226,23 @@ export function usePrCommands() {
     return saved
   }
 
+  /**
+   * Goes from the labels set when the picker opened to the ones picked, by id. Going by
+   * what was set at open leaves alone a label someone else added in the meantime. It takes
+   * the PR the picker was opened on, which may no longer be the one on screen.
+   */
+  async function setLabels(pr: PullRequest, before: string[], after: string[]) {
+    const { added, removed } = labelChanges(before, after)
+    if (!added.length && !removed.length) return
+    const { host, engine } = services()
+    await attempt(async () => {
+      if (added.length) await host.addLabels(pr.nodeId, added)
+      if (removed.length) await host.removeLabels(pr.nodeId, removed)
+    })
+    // Also after a failure, since adding may have gone through before taking off failed.
+    await engine.refresh(pr.key).catch(() => null)
+  }
+
   /** Reads the PR again now, rather than when a sync gets to it. */
   async function refresh() {
     usePrFiles().reload()
@@ -258,6 +275,7 @@ export function usePrCommands() {
     setPrState,
     requestedReviewers,
     setReviewers,
+    setLabels,
     setTitle,
     editTitle: () => titleRequests.value++,
     editDescription,

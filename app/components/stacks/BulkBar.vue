@@ -10,7 +10,7 @@ const props = defineProps<{
   /** The rows shown, which its checkbox selects. PRs in a collapsed stack aren't. */
   shown: StackPr[]
 }>()
-const { selected, selectedKeys, selecting, busy, setSelecting, selectOnly, setState, requestReviewers } =
+const { selected, selectedKeys, selecting, busy, setSelecting, selectOnly, setState, requestReviewers, addLabels } =
   usePrSelection()
 
 const count = computed(() => selected.value.length)
@@ -31,6 +31,9 @@ const stateItem = (target: BulkPrState, label: string) => ({
   ui: { itemLeadingIcon: PR_STATE_BADGES[target].text },
   onSelect: () => void setState(target),
 })
+/** The bar only adds, so what was set when the picker opened doesn't matter. */
+const addPicked = (_before: string[], after: string[]) => addLabels(after)
+
 const stateMenu = [[stateItem('open', 'Ready for review'), stateItem('draft', 'Convert to draft')]]
 
 // Escape leaves selecting, unless something else, such as an open menu, used it. It's
@@ -70,6 +73,9 @@ useHotkeys([
         :disabled="repos.length !== 1 || busy"
         @apply="requestReviewers"
       />
+    </AppTooltip>
+    <AppTooltip :text="repos.length > 1 ? 'Pick PRs of one repo to add labels' : undefined">
+      <LabelSelect :repo="repos[0] ?? ''" :chosen="[]" :disabled="repos.length !== 1 || busy" @apply="addPicked" />
     </AppTooltip>
     <UButton variant="ghost" color="neutral" label="Done" class="ms-2" @click="setSelecting(false)" />
   </div>

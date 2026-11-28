@@ -16,6 +16,7 @@ import type {
   Reaction,
   ReactionContent,
   ReactorLists,
+  RepoLabel,
   ReviewVerdict,
   Viewer,
 } from '../../core/domain/types'
@@ -29,6 +30,7 @@ import {
 } from '../../core/sync/interfaces'
 import {
   decodeFileContent,
+  labelColor,
   mapActivity,
   mapCheckDetail,
   mapPull,
@@ -54,6 +56,7 @@ import {
   type RawThread,
 } from './mapping'
 import {
+  ADD_LABELS,
   ADD_COMMENT,
   ADD_REACTION,
   ADD_REVIEW_THREAD,
@@ -68,6 +71,8 @@ import {
   DELETE_REVIEW_COMMENT,
   MARK_PULL_READY,
   MENTIONABLE_USERS,
+  REMOVE_LABELS,
+  REPO_LABELS,
   MORE_COMMENTS,
   MORE_REVIEWS,
   MORE_THREAD_COMMENTS,
@@ -172,6 +177,12 @@ function errorFrom(res: TransportResponse): HostError {
   if (res.status >= 500) return new HostError('server', message)
   return new HostError('query', message)
 }
+
+/**
+ * GitHub answers a label or PR it can't find with a null and a NOT_FOUND error, which
+ * `graphql` lets through for reads. For a change, that means nothing happened.
+ */
+const labelsNotChanged = () => new HostError('query', 'GitHub didn’t change the labels. A label may have been deleted.')
 
 export class GitHubAdapter implements HostAdapter {
   private readonly budgets = new Map<string, RateBudget>()
@@ -637,6 +648,53 @@ export class GitHubAdapter implements HostAdapter {
     } while (after)
 
     return users
+  }
+
+  async repoLabels(repo: string): Promise<RepoLabel[]> {
+    const [owner, name] = repo.split('/')
+    const labels: RepoLabel[] = []
+    let after: string | null = null
+
+    do {
+      type Page = {
+        repository: {
+          labels: {
+            pageInfo: { hasNextPage: boolean; endCursor: string | null }
+            nodes: ({ id: string; name: string; color: string; description: string | null } | null)[]
+          }
+        } | null
+      }
+      const data: Page = await this.graphql<Page>(REPO_LABELS, { owner, name, after })
+      const page = data.repository?.labels
+      if (!page) break
+      for (const node of page.nodes) {
+        if (node)
+          labels.push({
+            id: node.id,
+            name: node.name,
+            color: labelColor(node.color),
+            description: node.description || null,
+          })
+      }
+      after = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null
+    } while (after)
+
+    return labels
+  }
+
+  // GraphQL, unlike review requests: taking a label off over REST is a DELETE, and Rust
+  // allows that method on one path only, so script in the webview can't delete anything else.
+  async addLabels(prNodeId: string, labelIds: string[]) {
+    const data = await this.graphql<{ addLabelsToLabelable: object | null }>(ADD_LABELS, { id: prNodeId, labelIds })
+    if (!data.addLabelsToLabelable) throw labelsNotChanged()
+  }
+
+  async removeLabels(prNodeId: string, labelIds: string[]) {
+    const data = await this.graphql<{ removeLabelsFromLabelable: object | null }>(REMOVE_LABELS, {
+      id: prNodeId,
+      labelIds,
+    })
+    if (!data.removeLabelsFromLabelable) throw labelsNotChanged()
   }
 
   /** Reads any connection that didn't fit in the batch query, in place. */

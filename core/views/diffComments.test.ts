@@ -69,6 +69,7 @@ function snapshot(threads: ThreadRecord[], events: ConvEvent[], pending: Pending
       createdAt: '2025-12-30T00:00:00Z',
       updatedAt: '2025-12-31T00:00:00Z',
       assignees: [],
+      labels: [],
       reviewRequests: [],
       status: 'open',
       merged: false,

@@ -152,6 +152,9 @@ const actionsMenu = computed(() => {
 
       <USeparator orientation="vertical" decorative class="mx-1.5 h-3.5 shrink-0" />
 
+      <!-- One per PR, so neither a save still going nor a picker left open carries over to the next PR. -->
+      <DetailPrLabels :key="currentPr.key" />
+
       <DetailPrBranch :head-ref="currentPr.headRef" :base-ref="currentPr.baseRef" />
     </div>
 

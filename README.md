@@ -55,7 +55,7 @@ Press `?` for the keyboard shortcuts. Nearly everything has one, and `Cmd+K` ope
 - A Files tab with a PR's diff as GitHub has it, as your local branch has it, or the difference between the two.
 - Every worktree of your repos, which PR each one holds, and which are free to reuse.
 - PR actions: shell commands of your own, run on a PR from its header.
-- A PR header with its review, checks and conflicts, and where it's checked out.
+- A PR header with its review, checks, conflicts and labels, and where it's checked out.
 - A PR's title edited in place from its header, and its description written or edited from the keyboard with `e t` and `e d`.
 - Links that tools post as comments, collected above a PR's threads. Linear issues show without setup. For other links, such as previews or test reports, choose **Add to PR links…** on the bot's comment, and Settings > PR links lists them.
 - PR titles split into type, scope and description, using conventional commits by default. Settings > Appearance changes the format, and a title that doesn't match shows in full.
@@ -99,7 +99,7 @@ A stack is a chain of PRs where each one is based on another's branch. CodeComms
 
 Each PR in a stack has a turn, from your side: Your move, Ready to merge, Waiting or Draft. A stack goes by the most pressing turn among its PRs, so a draft on top doesn't hide feedback further down, and a ready PR waits while one under it isn't ready.
 
-A PR in a stack gets a Stack tab with every PR of the stack, everyone's, and whose move each one is. The Overview lists every stack and PR you're part of, in one repo or all of them, grouped by turn and sorted by how long each has waited. On both you can select PRs (`x`) and mark them ready for review, convert them to drafts, or ask someone to review all of them at once.
+A PR in a stack gets a Stack tab with every PR of the stack, everyone's, and whose move each one is. The Overview lists every stack and PR you're part of, in one repo or all of them, grouped by turn and sorted by how long each has waited. On both you can select PRs (`x`) and mark them ready for review, convert them to drafts, ask someone to review, or add labels to all of them at once.
 
 Stacks are named from their PR titles by the model built into macOS, through `apfel`. Only the titles are sent, and they stay on your Mac. Settings > General picks the model or turns naming off, and can change how the names should read.
 

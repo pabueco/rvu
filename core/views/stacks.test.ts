@@ -24,6 +24,7 @@ function snap(number: number, head: string, base: string, extra: Partial<PullReq
       createdAt: '',
       updatedAt: String(number),
       assignees: [],
+      labels: [],
       reviewRequests: [],
       status: 'open',
       merged: false,

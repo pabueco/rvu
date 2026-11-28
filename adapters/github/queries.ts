@@ -22,6 +22,7 @@ const PULL_SUMMARY = `
   ${ACTOR}
   repository { nameWithOwner }
   assignees(first: 20) { nodes { login } }
+  labels(first: 20) { nodes { id name color } }
   reviewRequests(first: 30) { nodes { requestedReviewer {
     __typename ... on User { login } ... on Team { combinedSlug }
   } } }
@@ -244,6 +245,23 @@ export const MENTIONABLE_USERS = `query($owner: String!, $name: String!, $after:
       nodes { login name }
     }
   }
+}`
+
+export const REPO_LABELS = `query($owner: String!, $name: String!, $after: String) {
+  repository(owner: $owner, name: $name) {
+    labels(first: 100, after: $after, orderBy: { field: NAME, direction: ASC }) {
+      pageInfo { hasNextPage endCursor }
+      nodes { id name color description }
+    }
+  }
+}`
+
+export const ADD_LABELS = `mutation($id: ID!, $labelIds: [ID!]!) {
+  addLabelsToLabelable(input: { labelableId: $id, labelIds: $labelIds }) { clientMutationId }
+}`
+
+export const REMOVE_LABELS = `mutation($id: ID!, $labelIds: [ID!]!) {
+  removeLabelsFromLabelable(input: { labelableId: $id, labelIds: $labelIds }) { clientMutationId }
 }`
 
 /** Only the viewer's Viewed checkbox per file. The files themselves come from REST, which has their patches. */

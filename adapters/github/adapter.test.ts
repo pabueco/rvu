@@ -218,6 +218,35 @@ describe('GitHubAdapter writes', () => {
     expect(graphqlBody(requests[0]).variables).toEqual({ id: 'PR1', path: 'src/a.ts' })
   })
 
+  it.each([
+    ['addLabels', 'addLabelsToLabelable'],
+    ['removeLabels', 'removeLabelsFromLabelable'],
+  ] as const)('%s fails when GitHub cannot find a label, rather than doing nothing', async (method, field) => {
+    const { adapter } = adapterWith(() => ({
+      body: JSON.stringify({
+        data: { [field]: null },
+        errors: [{ type: 'NOT_FOUND', message: 'Could not resolve to a node with the global id of L9' }],
+      }),
+    }))
+    const error = await statusOf(adapter[method]('PR1', ['L9']))
+    expect(error?.kind).toBe('query')
+  })
+
+  it('adds and removes labels by node id, through GraphQL', async () => {
+    const changed = { clientMutationId: null }
+    const { adapter, requests } = adapterWith(() =>
+      ok({ addLabelsToLabelable: changed, removeLabelsFromLabelable: changed }),
+    )
+    await adapter.addLabels('PR1', ['L1', 'L2'])
+    await adapter.removeLabels('PR1', ['L3'])
+
+    const [added, removed] = requests.map(graphqlBody)
+    expect(added!.query).toContain('addLabelsToLabelable')
+    expect(added!.variables).toEqual({ id: 'PR1', labelIds: ['L1', 'L2'] })
+    expect(removed!.query).toContain('removeLabelsFromLabelable')
+    expect(removed!.variables).toEqual({ id: 'PR1', labelIds: ['L3'] })
+  })
+
   // The adapter sends every name as a login. It doesn't split out team slugs.
   it('removes review requests with a DELETE on the requested reviewers', async () => {
     const { adapter, requests } = adapterWith(() => ({}))
@@ -267,6 +296,30 @@ describe('GitHubAdapter writes', () => {
 })
 
 describe('GitHubAdapter reads', () => {
+  it("lists a repo's labels across pages, with an empty description as none", async () => {
+    const pages = [
+      {
+        nodes: [{ id: 'L1', name: 'bug', color: 'D73A4A', description: "Something isn't working" }],
+        pageInfo: { hasNextPage: true, endCursor: 'c1' },
+      },
+      {
+        nodes: [{ id: 'L2', name: 'docs', color: '0075ca', description: '' }, null],
+        pageInfo: { hasNextPage: false, endCursor: null },
+      },
+    ]
+    let page = 0
+    const { adapter, requests } = adapterWith(() => ok({ repository: { labels: pages[page++] } }))
+
+    expect(await adapter.repoLabels('o/r')).toEqual([
+      { id: 'L1', name: 'bug', color: 'd73a4a', description: "Something isn't working" },
+      { id: 'L2', name: 'docs', color: '0075ca', description: null },
+    ])
+    expect(requests.map(r => graphqlBody(r).variables)).toEqual([
+      { owner: 'o', name: 'r', after: null },
+      { owner: 'o', name: 'r', after: 'c1' },
+    ])
+  })
+
   it('maps the viewer to a login and the teams as org/slug', async () => {
     const { adapter, requests } = adapterWith(request =>
       request.path === '/user'

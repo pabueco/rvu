@@ -40,6 +40,7 @@ function pr(number: number, extra: Partial<PullRequest> = {}): PullRequest {
     createdAt: 't0',
     updatedAt: 't9',
     assignees: [],
+    labels: [],
     reviewRequests: [],
     status: 'open',
     merged: false,

@@ -34,6 +34,7 @@ function pr(number: number, updatedAt = 't1', extra: Partial<PullRequest> = {}):
     createdAt: 't0',
     updatedAt,
     assignees: [],
+    labels: [],
     reviewRequests: [],
     status: 'open',
     merged: false,
@@ -274,6 +275,9 @@ class FakeHost implements HostAdapter {
   setPrTitle = async () => {}
   requestReviewers = async () => {}
   removeReviewRequests = async () => {}
+  repoLabels = async () => []
+  addLabels = async () => {}
+  removeLabels = async () => {}
   fetchCheckDetails = async () => ({})
   uploadAttachment = async () => 'https://example.com/attachment.png'
 

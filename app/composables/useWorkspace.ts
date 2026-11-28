@@ -19,6 +19,7 @@ import {
   select,
   stepToThread,
 } from './workspace/navigation'
+import { loadRepoLabels } from './workspace/labels'
 import { addRepo, removeRepo, setCheckout, setProviderMode } from './workspace/repos'
 import { runReadyCallbacks, setServices } from './workspace/services'
 import {
@@ -32,6 +33,7 @@ import {
   rateBudgets,
   refreshingPr,
   reloading,
+  repoLabels,
   repos,
   savedStackNames,
   selectedThreadKey,
@@ -233,6 +235,8 @@ export function useWorkspace() {
     openFromOutside,
     mentionables,
     loadMentionables,
+    repoLabels,
+    loadRepoLabels,
     renderPreview,
     uploadAttachment,
     linkReply,

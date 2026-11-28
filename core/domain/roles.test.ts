@@ -24,6 +24,7 @@ function snap(pr: Partial<PullRequest> = {}, events: Partial<ConvEvent>[] = []):
       createdAt: '',
       updatedAt: '',
       assignees: [],
+      labels: [],
       reviewRequests: [],
       status: 'open',
       merged: false,

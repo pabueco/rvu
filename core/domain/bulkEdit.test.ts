@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { bulkReviewRequests, bulkStateChanges, keysBetween, reviewerChanges } from './bulkEdit'
+import {
+  bulkLabelAdds,
+  bulkReviewRequests,
+  bulkStateChanges,
+  keysBetween,
+  labelChanges,
+  reviewerChanges,
+} from './bulkEdit'
 import type { ConvEvent, PullRequest, PullSnapshot, ReviewRequest } from './types'
 
 const viewer = { login: 'Me' }
@@ -124,5 +131,28 @@ describe('reviewerChanges', () => {
 
   it('changes nothing when the same people are chosen', () => {
     expect(reviewerChanges(['ann'], ['ANN'])).toEqual({ added: [], removed: [] })
+  })
+})
+
+describe('labelChanges', () => {
+  it('adds what was ticked and removes what was unticked, leaving the rest', () => {
+    expect(labelChanges(['L1', 'L2'], ['L2', 'L3'])).toEqual({ added: ['L3'], removed: ['L1'] })
+  })
+
+  it('has nothing to send for the same picks', () => {
+    expect(labelChanges(['L1'], ['L1'])).toEqual({ added: [], removed: [] })
+  })
+})
+
+describe('bulkLabelAdds', () => {
+  const has = (number: number, ...ids: string[]) =>
+    pr(number, { labels: ids.map(id => ({ id, name: id, color: 'ededed' })) })
+
+  it('gives each PR only the labels it lacks, and leaves out PRs that have them all', () => {
+    const plans = bulkLabelAdds([has(1, 'L1'), has(2, 'L1', 'L2'), has(3)], ['L1', 'L2'])
+    expect(plans.map(p => [p.pr.number, p.labelIds])).toEqual([
+      [1, ['L2']],
+      [3, ['L1', 'L2']],
+    ])
   })
 })

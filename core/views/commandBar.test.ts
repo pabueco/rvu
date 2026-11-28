@@ -23,6 +23,7 @@ function snap(number: number, title: string, extra: Partial<PullRequest> = {}): 
       createdAt: '',
       updatedAt: '2026-01-01',
       assignees: [],
+      labels: [],
       reviewRequests: [],
       status: 'open',
       merged: false,

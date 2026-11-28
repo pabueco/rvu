@@ -529,6 +529,104 @@ describe('choosing the reviewers of one PR', () => {
   })
 })
 
+const BUG = { id: 'L1', name: 'bug', color: 'd73a4a' }
+const DOCS = { id: 'L2', name: 'docs', color: '0075ca' }
+const FRONTEND = { id: 'L3', name: 'frontend', color: '1d76db' }
+const REPO_LABELS = [BUG, DOCS, FRONTEND].map(label => ({ ...label, description: null }))
+
+describe('choosing the labels of one PR', () => {
+  async function worldWithLabels(...labels: PullRequest['labels']) {
+    const { world } = await worldWithPr({ labels })
+    world.github.seedLabels('o/r', REPO_LABELS)
+    return world
+  }
+
+  it('adds the newly ticked and removes the unticked, by id', async () => {
+    const world = await worldWithLabels(BUG, DOCS)
+    const app = await boot(world)
+
+    await app.setLabels(1, ['L1', 'L2'], ['L2', 'L3'])
+
+    expect(world.github.writes).toEqual([
+      { method: 'addLabels', args: ['n1', ['L3']] },
+      { method: 'removeLabels', args: ['n1', ['L1']] },
+    ])
+    expect(app.prInfo(1).labels).toEqual(['docs', 'frontend'])
+    expect(world.toasts).toEqual([])
+  })
+
+  it('leaves a label added since the picker opened alone', async () => {
+    // Docs was added on GitHub after the picker opened with only bug.
+    const world = await worldWithLabels(BUG, DOCS)
+    const app = await boot(world)
+
+    await app.setLabels(1, ['L1'], ['L1', 'L3'])
+
+    expect(world.github.writes).toEqual([{ method: 'addLabels', args: ['n1', ['L3']] }])
+    expect(app.prInfo(1).labels).toEqual(['bug', 'docs', 'frontend'])
+  })
+
+  it('changes the PR the picker opened on, even when another PR is on screen by the time it closes', async () => {
+    const world = await worldWithLabels(BUG)
+    world.github.seed(snapshot(pr(2, { author: me })))
+    const app = await boot(world)
+
+    await app.setLabelsAfterSwitching(1, 2, ['L1'], ['L1', 'L3'])
+
+    expect(world.github.writes).toEqual([{ method: 'addLabels', args: ['n1', ['L3']] }])
+    expect(app.prInfo(2).labels).toEqual([])
+  })
+
+  it('the same picks send nothing', async () => {
+    const world = await worldWithLabels(BUG)
+    const app = await boot(world)
+
+    await app.setLabels(1, ['L1'], ['L1'])
+
+    expect(world.github.writes).toEqual([])
+  })
+
+  it('a failed change shows a toast and reads the PR again', async () => {
+    const world = await worldWithLabels()
+    const app = await boot(world)
+    world.github.failNext('addLabels', new Error('Could not resolve to a node'))
+    const readsBefore = world.github.calls('fetchPulls')
+
+    await app.setLabels(1, [], ['L3'])
+
+    expect(world.toasts).toEqual([{ title: 'Could not resolve to a node', color: 'error' }])
+    expect(world.github.calls('fetchPulls')).toBe(readsBefore + 1)
+  })
+})
+
+describe("a repo's labels", () => {
+  it('fetches at most once a minute, and shows the stored copy after a restart even when GitHub fails', async () => {
+    const { world } = await worldWithPr()
+    world.github.seedLabels(
+      'o/r',
+      [BUG, DOCS].map(label => ({ ...label, description: null })),
+    )
+    const app = await boot(world)
+
+    await app.loadRepoLabels('o/r')
+    await app.loadRepoLabels('o/r')
+    expect(world.github.calls('repoLabels')).toBe(1)
+    expect(app.repoLabels('o/r')).toEqual(['bug', 'docs'])
+
+    await app.passTime(61_000)
+    await app.loadRepoLabels('o/r')
+    expect(world.github.calls('repoLabels')).toBe(2)
+
+    const restarted = await app.restart()
+    await restarted.passTime(61_000)
+    world.github.failNext('repoLabels', new Error('offline'))
+    await restarted.loadRepoLabels('o/r')
+    expect(world.github.calls('repoLabels')).toBe(3)
+    expect(restarted.repoLabels('o/r')).toEqual(['bug', 'docs'])
+    expect(world.toasts).toEqual([])
+  })
+})
+
 describe('bulk changes', () => {
   /** The viewer's PRs 1 and 2 (drafts) and 3 (ready), and Anna's draft 4 asking the viewer. */
   async function worldWithPrs() {
@@ -536,11 +634,12 @@ describe('bulk changes', () => {
     const mine = (number: number, extra: Parameters<typeof pr>[1] = {}) =>
       pr(number, { author: me, title: `Mine ${number}`, isDraft: true, ...extra })
     world.github.seed(
-      snapshot(mine(1, { reviewRequests: [{ kind: 'user', login: 'bob' }] })),
+      snapshot(mine(1, { reviewRequests: [{ kind: 'user', login: 'bob' }], labels: [BUG] })),
       snapshot(mine(2)),
       snapshot(mine(3, { isDraft: false })),
       snapshot(pr(4, { author: anna, isDraft: true, reviewRequests: [{ kind: 'user', login: 'me' }] })),
     )
+    world.github.seedLabels('o/r', REPO_LABELS)
     await addRepoToDb(world, 'o/r')
     return world
   }
@@ -634,6 +733,33 @@ describe('bulk changes', () => {
 
     await app.bulkRequestReviewers([])
     await app.bulkRequestReviewers(['bob'])
+
+    expect(world.github.writes).toEqual([])
+    expect(world.toasts).toEqual([{ title: 'Nothing to change' }])
+  })
+
+  it('bulk adding labels adds only what each PR lacks', async () => {
+    const world = await worldWithPrs()
+    const app = await boot(world)
+    await app.bulkSelect([1, 2])
+
+    await app.bulkAddLabels(['L1', 'L2'])
+
+    expect(byPr(world.github.writes)).toEqual([
+      { method: 'addLabels', args: ['n1', ['L2']] },
+      { method: 'addLabels', args: ['n2', ['L1', 'L2']] },
+    ])
+    expect(app.prInfo(2).labels).toEqual(['bug', 'docs'])
+    expect(world.toasts).toEqual([{ title: 'Added labels to 2 PRs' }])
+  })
+
+  it('adding none does nothing, and labels every PR already has say nothing to change', async () => {
+    const world = await worldWithPrs()
+    const app = await boot(world)
+    await app.bulkSelect([1])
+
+    await app.bulkAddLabels([])
+    await app.bulkAddLabels(['L1'])
 
     expect(world.github.writes).toEqual([])
     expect(world.toasts).toEqual([{ title: 'Nothing to change' }])

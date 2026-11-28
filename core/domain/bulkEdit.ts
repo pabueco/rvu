@@ -49,6 +49,18 @@ export function bulkReviewRequests(snapshots: PullSnapshot[], logins: string[]):
     .filter(plan => plan.logins.length)
 }
 
+export interface LabelPlan {
+  pr: PullRequest
+  labelIds: string[]
+}
+
+/** Which labels to add to each PR: only those it lacks, so a PR that has them all is left out. */
+export function bulkLabelAdds(prs: PullRequest[], labelIds: string[]): LabelPlan[] {
+  return prs
+    .map(pr => ({ pr, labelIds: labelIds.filter(id => !pr.labels.some(label => label.id === id)) }))
+    .filter(plan => plan.labelIds.length)
+}
+
 /**
  * The keys from one to the other, both included, in the list's order either way. Without
  * `from` in the list, such as a row since hidden, it's only `to`.
@@ -66,5 +78,13 @@ export function reviewerChanges(current: string[], chosen: string[]): { added: s
   return {
     added: chosen.filter(login => !has(current, login)),
     removed: current.filter(login => !has(chosen, login)),
+  }
+}
+
+/** What to add and take off to go from the labels set when the picker opened to the ones picked. By id. */
+export function labelChanges(before: string[], after: string[]): { added: string[]; removed: string[] } {
+  return {
+    added: after.filter(id => !before.includes(id)),
+    removed: before.filter(id => !after.includes(id)),
   }
 }
