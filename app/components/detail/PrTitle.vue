@@ -77,9 +77,10 @@ async function save(how: Exclude<Ending, 'cancel'>) {
   if (!saved && how === 'enter') await openField()
 }
 
-// The heading's type, at every width: the textarea's own size has a `md:` step of its own.
+// The heading's type and wrapping: as wide and tall as the text, up to the heading's width.
+// `md:text-2xl` is there because the textarea's own size has a `md:` step.
 const fieldUi = {
-  base: 'p-0 rounded-none text-2xl md:text-2xl font-semibold leading-snug text-highlighted resize-none',
+  base: 'field-sizing-content w-auto max-w-full p-0 rounded-none text-2xl md:text-2xl font-semibold leading-snug text-highlighted resize-none',
 }
 </script>
 
@@ -95,10 +96,8 @@ const fieldUi = {
       v-if="fieldShown"
       ref="input"
       :model-value="text"
-      class="title-field w-full"
+      class="title-field max-w-full"
       variant="none"
-      :rows="1"
-      autoresize
       :readonly="saving"
       :ui="fieldUi"
       aria-label="Title"
