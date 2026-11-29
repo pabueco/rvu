@@ -15,7 +15,16 @@ gh auth login
 
 Download the `.dmg` from the [latest release](https://github.com/pabueco/rvu/releases/latest). Open it and drag **rvu** into **Applications**. Release builds are for Apple Silicon. On Intel Macs, [build from source](#development).
 
-Release builds use ad-hoc signing and ship without notarization. If macOS blocks the app on first launch, dismiss the warning and choose **Open Anyway** in **System Settings > Privacy & Security**. Updates install without repeating this step.
+Release builds use ad-hoc signing and ship without notarization. If macOS blocks the app on first launch, use Terminal to remove the download quarantine attribute and open the app.
+
+```sh
+xattr -dr com.apple.quarantine /Applications/rvu.app
+open /Applications/rvu.app
+```
+
+If you copied `rvu.app` to another writable folder, use its path in both commands.
+
+You can also dismiss the warning and choose **Open Anyway** in **System Settings > Privacy & Security**. Updates install without repeating this step.
 
 rvu checks for updates at launch and every six hours. To check manually, choose **rvu > Check for Updates…**.
 
