@@ -15,7 +15,7 @@ const groupKey = (role: PrRole) => collapseKeys.role(props.section.repo, role)
 const defaultCollapsed = (role: PrRole) => role === 'other'
 const visibleGroups = computed(() => props.section.groups.filter(g => g.count > 0))
 
-const checkoutOpen = ref(false)
+const { chooseCheckout } = useChooseCheckout()
 
 const providerLabel = computed(
   () => `Provider: ${providerNote(providerOf(props.section.repo), providerModeOf(props.section.repo))}`,
@@ -33,9 +33,7 @@ const menu = computed(() => [
     {
       label: 'Set local checkout…',
       icon: 'i-lucide-folder-code',
-      onSelect: () => {
-        checkoutOpen.value = true
-      },
+      onSelect: () => void chooseCheckout(props.section.repo),
     },
     {
       label: providerLabel.value,
@@ -89,8 +87,6 @@ const menu = computed(() => [
         </AppTooltip>
       </UDropdownMenu>
     </div>
-
-    <CheckoutDialog v-model:open="checkoutOpen" :repo="section.repo" />
 
     <template v-if="!isCollapsed(repoKey, false)">
       <p v-if="!visibleGroups.length" class="px-2 text-sm text-muted">No open PRs yet.</p>

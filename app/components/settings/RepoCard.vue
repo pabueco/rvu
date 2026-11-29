@@ -5,6 +5,7 @@ import { CHECKOUT_DESCRIPTION } from '~/lib/checkout'
 const props = defineProps<{ repo: string }>()
 const { setCheckout, providerModeOf, providerOf, setProviderMode, removeRepo } = useWorkspace()
 const { checkouts } = usePreferences()
+const { chooseCheckout } = useChooseCheckout()
 
 // Saved when left, not as you type: a new path reloads the repo's local branches.
 const { text: checkout, commit: commitCheckout } = useEditedText(
@@ -31,17 +32,20 @@ const note = computed(() => providerNote(providerOf(props.repo), providerModeOf(
     </div>
 
     <SettingsRow v-slot="{ id }" label="Local checkout" :description="CHECKOUT_DESCRIPTION" stacked>
-      <UInput
-        :id="id"
-        v-model="checkout"
-        class="w-full"
-        :ui="{ base: 'font-mono' }"
-        placeholder="/Users/you/code/project"
-        autocapitalize="off"
-        autocomplete="off"
-        spellcheck="false"
-        @change="commitCheckout"
-      />
+      <div class="flex w-full gap-2">
+        <UInput
+          :id="id"
+          v-model="checkout"
+          class="min-w-0 flex-1"
+          :ui="{ base: 'font-mono' }"
+          placeholder="/Users/you/code/project"
+          autocapitalize="off"
+          autocomplete="off"
+          spellcheck="false"
+          @change="commitCheckout"
+        />
+        <UButton label="Choose folder…" variant="soft" @click="chooseCheckout(repo)" />
+      </div>
     </SettingsRow>
 
     <SettingsRow label="Provider" description="Where links lead, and how the checkout command works.">

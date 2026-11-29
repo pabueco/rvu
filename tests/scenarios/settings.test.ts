@@ -1,5 +1,6 @@
 import type { LinkRule } from '@core/domain/commentLinks'
 import { describe, expect, it } from 'vitest'
+import { addRepoToDb, createWorld } from './harness/world'
 import { boot, SIZE_BOUNDS, type SettingName } from './harness/driver'
 
 const { UI_ZOOM, CONTENT_TEXT_SIZE, IMAGE_MAX_WIDTH } = SIZE_BOUNDS
@@ -48,4 +49,29 @@ describe('settings', () => {
       expect(restarted.setting(name)).toEqual(expected)
     },
   )
+})
+
+describe('choosing a checkout', () => {
+  it('saves the folder picked in the native picker', async () => {
+    const world = createWorld()
+    await addRepoToDb(world, 'o/r')
+    const app = await boot(world)
+    world.chosenFolder = '/Users/me/code/r'
+
+    await app.chooseCheckout('o/r')
+
+    expect(app.checkouts()).toEqual({ 'o/r': '/Users/me/code/r' })
+  })
+
+  it('leaves the checkout alone when the picker is cancelled', async () => {
+    const world = createWorld()
+    await addRepoToDb(world, 'o/r')
+    const app = await boot(world)
+    await app.setCheckout('o/r', '/old')
+    world.chosenFolder = null
+
+    await app.chooseCheckout('o/r')
+
+    expect(app.checkouts()).toEqual({ 'o/r': '/old' })
+  })
 })

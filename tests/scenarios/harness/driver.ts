@@ -132,6 +132,10 @@ export interface App {
   setFileSource(source: 'remote' | 'local'): Promise<void>
   /** Where the repo is cloned on this machine, or null for nowhere. */
   setCheckout(repo: string, path: string | null): Promise<void>
+  /** Picks the repo's checkout in the native folder picker, as the menus do. */
+  chooseCheckout(repo: string): Promise<void>
+  /** Where each repo is cloned, by repo. */
+  checkouts(): Record<string, string>
   /** Both versions of the file, as its diff loads them. */
   fileContents(path: string): Promise<{ old: string; new: string }>
   /** What the Comments menu above the file list counts. */
@@ -427,7 +431,9 @@ afterEach(() => {
 /** Starts the composables `app/app.vue` starts, in its order, and then the workspace. */
 async function startApp() {
   const { useWorkspace } = await import('~/composables/useWorkspace')
+  const { useChooseCheckout } = await import('~/composables/useChooseCheckout')
   const workspace = useWorkspace()
+  const checkoutChooser = useChooseCheckout()
   const preferences = (await import('~/composables/usePreferences')).usePreferences()
   const drafts = (await import('~/composables/useDrafts')).useDrafts()
   ;(await import('~/composables/useTheme')).useTheme()
@@ -446,7 +452,7 @@ async function startApp() {
   const startFailures = await workspace.start()
   // The app only reports these, but a scenario that boots a broken feature has nothing to test.
   if (startFailures.length) throw new Error(`Startup failed: ${startFailures.map(errorText).join('; ')}`)
-  return { workspace, preferences, drafts, stackNames, actionRuns }
+  return { workspace, preferences, drafts, stackNames, actionRuns, checkoutChooser }
 }
 
 /**
@@ -509,7 +515,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     vi.clearAllTimers()
     throw error
   }
-  const { workspace, preferences, drafts, stackNames, actionRuns } = started
+  const { workspace, preferences, drafts, stackNames, actionRuns, checkoutChooser } = started
 
   const threadOf = (threadKey: string) => {
     const view = workspace.threads.value.find(t => t.thread.key === threadKey)
@@ -684,6 +690,11 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await workspace.setCheckout(repo, path)
       await settle()
     },
+    async chooseCheckout(repo) {
+      await checkoutChooser.chooseCheckout(repo)
+      await settle()
+    },
+    checkouts: () => preferences.checkouts.value,
     fileContents: path => prFiles.loadContents(fileOf(path)),
     commentMenu: () => prFiles.commentMenu.value,
     async setCommentFilter(filter) {

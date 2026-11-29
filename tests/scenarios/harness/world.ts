@@ -40,6 +40,8 @@ export interface World {
   opened: string[]
   /** How the editor was started each time, which says the file and line it went to. */
   editorLaunches: EditorLaunch[]
+  /** What the native folder picker returns, or null when it is cancelled. */
+  chosenFolder: string | null
   /** What was copied to the clipboard. */
   copied: string[]
   notifications: { id?: number; title: string; body?: string }[]
@@ -80,6 +82,7 @@ export function createWorld(): World {
     updater: new FakeUpdater(),
     toasts: [],
     opened: [],
+    chosenFolder: null,
     copied: [],
     editorLaunches: [],
     notifications: [],

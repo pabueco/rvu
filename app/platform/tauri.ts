@@ -8,6 +8,7 @@ import {
   enable as enableAutostart,
   isEnabled as autostartEnabled,
 } from '@tauri-apps/plugin-autostart'
+import { open as openDialog } from '@tauri-apps/plugin-dialog'
 import { writeText } from '@tauri-apps/plugin-clipboard-manager'
 import { isPermissionGranted, onAction, requestPermission, sendNotification } from '@tauri-apps/plugin-notification'
 import { openUrl, revealItemInDir } from '@tauri-apps/plugin-opener'
@@ -145,6 +146,11 @@ export function openNotificationSettings(): Promise<void> {
 export async function openExternal(url: string) {
   if (!/^(https?|vscode):/.test(url)) return
   await openUrl(url)
+}
+
+/** Asks for a folder in the system's picker, starting at `defaultPath`. Null when cancelled. */
+export function chooseFolder(defaultPath: string | null): Promise<string | null> {
+  return openDialog({ directory: true, defaultPath: defaultPath ?? undefined })
 }
 
 export function revealInFinder(path: string) {

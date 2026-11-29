@@ -10,7 +10,7 @@ const { runs, start } = useActionRuns()
 const { actions, checkouts } = usePreferences()
 const { actionEdit, openSettings } = useAppDialogs()
 
-const checkoutOpen = ref(false)
+const { chooseCheckout } = useChooseCheckout()
 /** A closing menu hands focus back to its button, which would take it from a terminal just opened. */
 let focusesTerminal = false
 function onCloseAutoFocus(event: Event) {
@@ -48,9 +48,7 @@ const items = computed(() => {
         {
           label: `Set a checkout for ${props.pr.repo} to run actions`,
           icon: 'i-lucide-folder-git-2',
-          onSelect: () => {
-            checkoutOpen.value = true
-          },
+          onSelect: () => void chooseCheckout(props.pr.repo),
         },
       ],
       manage,
@@ -86,6 +84,4 @@ const items = computed(() => {
       <span v-if="'running' in item && item.running" class="ms-4 text-xs text-muted">running…</span>
     </template>
   </UDropdownMenu>
-
-  <CheckoutDialog v-model:open="checkoutOpen" :repo="pr.repo" />
 </template>

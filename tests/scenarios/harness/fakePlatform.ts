@@ -57,6 +57,7 @@ export const tauri = {
     currentWorld().opened.push(folder)
     currentWorld().editorLaunches.push(launch)
   },
+  chooseFolder: async () => currentWorld().chosenFolder,
   copyText: async (text: string) => {
     currentWorld().copied.push(text)
   },
