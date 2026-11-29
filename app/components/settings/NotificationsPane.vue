@@ -17,7 +17,7 @@ const runOptions: { label: string; value: NotificationSettings['runs'] }[] = [
     <!-- macOS doesn't tell the app whether its notifications show, so this lets you look. -->
     <SettingsRow
       label="Test notification"
-      description="If nothing appears, CodeComms is probably turned off in System Settings."
+      description="If nothing appears, rvu is probably turned off in System Settings."
     >
       <UButton label="Open System Settings" variant="ghost" color="neutral" @click="openNotificationSettings" />
       <UButton label="Send a test" variant="soft" color="neutral" @click="sendTest" />

@@ -71,17 +71,17 @@ export function editorLaunch(setting: EditorSetting, target: EditorTarget): Edit
 }
 
 export const EDITOR_VARIABLES = [
-  { name: 'CODECOMMS_FOLDER', description: 'Where the PR is checked out' },
-  { name: 'CODECOMMS_FILE', description: 'The file, as a full path. Empty when opening the folder' },
-  { name: 'CODECOMMS_LINE', description: 'The line to go to. Empty when there’s none' },
+  { name: 'RVU_FOLDER', description: 'Where the PR is checked out' },
+  { name: 'RVU_FILE', description: 'The file, as a full path. Empty when opening the folder' },
+  { name: 'RVU_LINE', description: 'The line to go to. Empty when there’s none' },
 ] as const
 
 /** Variables, never text put into the command, because a file's path is other people's text. */
 export function editorEnv(target: EditorTarget): Record<(typeof EDITOR_VARIABLES)[number]['name'], string> {
   return {
-    CODECOMMS_FOLDER: target.folder,
-    CODECOMMS_FILE: target.file ? absolute(target, target.file) : '',
-    CODECOMMS_LINE: target.file && target.line ? String(target.line) : '',
+    RVU_FOLDER: target.folder,
+    RVU_FILE: target.file ? absolute(target, target.file) : '',
+    RVU_LINE: target.file && target.line ? String(target.line) : '',
   }
 }
 

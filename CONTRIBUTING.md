@@ -4,7 +4,7 @@ Bug reports and pull requests are welcome.
 
 ## Reporting a bug
 
-Open an issue with your macOS version, the app's version (**CodeComms > About CodeComms**), what you did, and what you expected to happen. If it's about a specific thread or PR, say what kind it is (a code thread, a review, a stacked PR, and so on). Don't paste anything from a private repo you can't share.
+Open an issue with your macOS version, the app's version (**rvu > About rvu**), what you did, and what you expected to happen. If it's about a specific thread or PR, say what kind it is (a code thread, a review, a stacked PR, and so on). Don't paste anything from a private repo you can't share.
 
 ## Making a change
 

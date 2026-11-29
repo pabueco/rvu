@@ -1,4 +1,4 @@
-# CodeComms: MVP Spec
+# rvu: MVP Spec
 
 ## Overview
 
@@ -216,7 +216,7 @@ An icon in the menu bar shows the inbox's count, and it can be turned off in Set
 - `Cmd`-clicking a thread opens it in the browser, on the repo's provider.
 - Right-clicking a thread offers Open in PR view, Open in browser, Mark as read or unread, and Mark done. The last two keep the panel open, so you can go through several.
 - The footer says how current the list is, with buttons to reload and to open the app.
-- Right-clicking the icon offers Open CodeComms and Quit.
+- Right-clicking the icon offers Open rvu and Quit.
 
 Settings can also open the app at login. It then starts in the background, with only the menu bar item and notifications until you open the window.
 
@@ -226,7 +226,7 @@ An action is a shell command the user defines once in Settings, with a name, a m
 
 - **Running one.** The PR header's Run menu lists the actions for the PR's repo, each with its mode's icon. A repo with no checkout set offers to set one instead. Picking an action that's already running on the PR shows that run rather than starting another; Run again starts another on purpose.
 - **Where it runs.** In the worktree that has the PR's branch checked out, or a detached one at its head commit, and otherwise in the repo's checkout. It runs with the user's shell and their terminal's environment, as their login shell sets it up. Aliases aren't loaded. The app never changes a checkout's branch, so an action that needs the PR's code and finds itself elsewhere checks it out itself or makes a worktree.
-- **What it knows.** Every run gets the PR as environment variables: `CODECOMMS_PR_NUMBER`, `CODECOMMS_PR_URL`, `CODECOMMS_BRANCH`, `CODECOMMS_BASE_BRANCH`, `CODECOMMS_HEAD_SHA` and `CODECOMMS_REPO`. The command runs exactly as written: nothing is put into it, so a branch name is only ever data. The editor lists the variables with their values for the open PR, and inserts one at the cursor.
+- **What it knows.** Every run gets the PR as environment variables: `RVU_PR_NUMBER`, `RVU_PR_URL`, `RVU_BRANCH`, `RVU_BASE_BRANCH`, `RVU_HEAD_SHA` and `RVU_REPO`. The command runs exactly as written: nothing is put into it, so a branch name is only ever data. The editor lists the variables with their values for the open PR, and inserts one at the cursor.
 - **Modes.** A background run's terminal is read-only, and it says when it's done. An interactive run opens and focuses a terminal the user types into, and `Esc` goes to the program.
 - **The panel.** The right pane lists the runs of the PR on screen, newest first, with the selected run's terminal below. Each card shows the run's status, its action, how long it has been running or how long ago it ended, and a dot while it's unread. A running card can be cancelled and a finished one dismissed, which hides it from the panel only. Right-clicking offers Run again, Mark as read or unread, Copy command and Dismiss, and Clear finished dismisses all of the PR's finished runs. `Cmd/Ctrl+J` or a button hides the panel, and a button on the right edge brings it back, with a spinner while a run is going and a dot when one is unread. Read runs from before a restart are dismissed, so the panel opens with only what's news.
 - **The Actions folder** lists every run, flat or grouped by stack and PR, with the same filter as Inbox. Its right pane shows the selected run, its PR and command, and its terminal, so there's no panel there.
@@ -322,7 +322,7 @@ A repo's checkout is often one of several folders it's checked out in. The app r
 - Every change applies as it's made, with no Save button. Text saves when you leave the field or close Settings, and an invalid PR title format isn't saved.
 - Layout choices, such as the PR list's density, where the reply section goes and the theme, are small pictures. The Code pane starts with a short diff drawn with the current settings.
 - The Code pane's Layout section has Comments: Auto (the default), Beside or Inline, for where review threads sit in the Files tab.
-- The Code pane also picks the editor that opens files and worktrees: VS Code, Cursor, Windsurf, Zed or VSCodium, run with its own command so the folder's window opens, or a custom command, run with the user's shell, that gets `CODECOMMS_FOLDER`, `CODECOMMS_FILE` and `CODECOMMS_LINE`. VS Code without its `code` command opens through a `vscode://` link. An editor that can't start says why, and Try it opens a repo's checkout.
+- The Code pane also picks the editor that opens files and worktrees: VS Code, Cursor, Windsurf, Zed or VSCodium, run with its own command so the folder's window opens, or a custom command, run with the user's shell, that gets `RVU_FOLDER`, `RVU_FILE` and `RVU_LINE`. VS Code without its `code` command opens through a `vscode://` link. An editor that can't start says why, and Try it opens a repo's checkout.
 - The login lists suggest logins seen in threads, and say when a bot that counts as a person is also ignored, since ignoring wins.
 - People & bots also has "Wait for every reviewer", which decides when the user's PR counts as approved (see Left pane).
 - Each repo's local checkout and provider are set on the Repos pane, as well as from the repo's menu.

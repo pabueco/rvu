@@ -7,11 +7,11 @@ import { appendFileSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-const REPO = 'pabueco/codecomms-sandbox'
+const REPO = 'pabueco/rvu-sandbox'
 const [branch, flag] = process.argv.slice(2)
 if (!branch?.startsWith('seed/')) throw new Error('Only seed/ branches of the sandbox can be pushed to.')
 
-const dir = mkdtempSync(join(tmpdir(), 'codecomms-push-'))
+const dir = mkdtempSync(join(tmpdir(), 'rvu-push-'))
 const git = (...args) =>
   execFileSync('git', ['-c', 'commit.gpgsign=false', ...args], { cwd: dir, encoding: 'utf8', stdio: 'pipe' }).trim()
 try {

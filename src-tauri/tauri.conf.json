@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "CodeComms",
+  "productName": "rvu",
   "version": "0.1.0",
-  "identifier": "dev.pabueco.codecomms",
+  "identifier": "dev.pabueco.rvu",
   "build": {
     "beforeDevCommand": "pnpm web:dev",
     "beforeBuildCommand": "pnpm web:generate",
@@ -13,7 +13,7 @@
     "macOSPrivateApi": true,
     "windows": [
       {
-        "title": "CodeComms",
+        "title": "rvu",
         "width": 1280,
         "height": 820,
         "minWidth": 1024,
@@ -48,7 +48,7 @@
   "plugins": {
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDY3MTAzOUZEQjQ4RDdDODgKUldTSWZJMjAvVGtRWjdzWHAzRXdzVXlrdzE1bk1HSGF4UktLMjBicTREZFVyK25EZ0l1U0NTNUUK",
-      "endpoints": ["https://github.com/pabueco/codecomms/releases/latest/download/latest.json"],
+      "endpoints": ["https://github.com/pabueco/rvu/releases/latest/download/latest.json"],
       "requireSignedVersion": true
     }
   }

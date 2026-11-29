@@ -5,8 +5,8 @@ import { emptyLocalState, deriveThreadViews } from '../../core/domain/threadView
 import type { PullSnapshot } from '../../core/domain/types'
 
 // Writes what a copy of the app's database derives, for checking against GitHub
-// by hand: CODECOMMS_AUDIT=/path/to/copy.db pnpm test:e2e audit
-const dbPath = process.env.CODECOMMS_AUDIT
+// by hand: RVU_AUDIT=/path/to/copy.db pnpm test:e2e audit
+const dbPath = process.env.RVU_AUDIT
 
 describe.runIf(dbPath)('audit', () => {
   it('dumps states', () => {
@@ -26,7 +26,7 @@ describe.runIf(dbPath)('audit', () => {
     }
     const lines = [JSON.stringify(tally, null, 1)]
     for (const v of views.filter(
-      x => (x.state === 'needs_you' || x.state === 'waiting') && x.pr.repo !== 'pabueco/codecomms-sandbox',
+      x => (x.state === 'needs_you' || x.state === 'waiting') && x.pr.repo !== 'pabueco/rvu-sandbox',
     )) {
       const last = v.lastMessage
       const review = last?.reviewState ?? ''

@@ -41,7 +41,7 @@ Aim for a clean, maintainable architecture and clean, readable code. Keep it as 
   - Derive classes, labels and sentences in `<script>`, with no nested ternaries or `}}<template>` whitespace tricks in markup.
   - Vue drops whitespace-only text between elements when it contains a newline, so put a separator like ` · ` in its own span.
 - Split a component when it holds a separable job. The child calls the composables it needs itself, instead of being handed a controller through props.
-- To check the UI, `scripts/drive.sh` drives a debug build on a copy of the data. Build it with `--config '{"identifier":"dev.pabueco.codecomms.drive"}'`, so it never shares the installed app's storage.
+- To check the UI, `scripts/drive.sh` drives a debug build on a copy of the data. Build it with `--config '{"identifier":"dev.pabueco.rvu.drive"}'`, so it never shares the installed app's storage.
 - Using Nuxt documentation from https://nuxt.com/llms.txt
 - Follow complete Nuxt guidelines from https://nuxt.com/llms-full.txt
 

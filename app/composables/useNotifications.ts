@@ -40,7 +40,7 @@ export function notify(content: NotificationContent) {
 }
 
 function sendTest() {
-  notify({ title: 'CodeComms', body: 'Notifications are working.', target: { kind: 'inbox' } })
+  notify({ title: 'rvu', body: 'Notifications are working.', target: { kind: 'inbox' } })
 }
 
 let initialized = false

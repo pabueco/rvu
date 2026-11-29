@@ -1,6 +1,6 @@
 import { pruneCollapsed, type PruneInput } from '@core/views/collapseKeys'
 
-const STORAGE_KEY = 'codecomms.collapsed'
+const STORAGE_KEY = 'rvu.collapsed'
 
 function read(): Record<string, boolean> {
   try {

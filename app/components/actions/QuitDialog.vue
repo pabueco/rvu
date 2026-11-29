@@ -25,7 +25,7 @@ const open = computed({
 
 const copy = computed(() =>
   shown.value?.reason === 'update'
-    ? { description: 'Installing the update restarts CodeComms, which stops them.', confirm: 'Install and Restart' }
+    ? { description: 'Installing the update restarts rvu, which stops them.', confirm: 'Install and Restart' }
     : { description: 'Quitting stops them.', confirm: 'Quit' },
 )
 

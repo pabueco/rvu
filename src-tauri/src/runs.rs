@@ -381,7 +381,7 @@ mod tests {
 
     fn temp_dir(name: &str) -> PathBuf {
         let dir =
-            std::env::temp_dir().join(format!("codecomms-runs-{name}-{}", std::process::id()));
+            std::env::temp_dir().join(format!("rvu-runs-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
@@ -434,9 +434,9 @@ mod tests {
             &runs,
             spec(
                 "data",
-                r#"echo "$CODECOMMS_BRANCH""#,
+                r#"echo "$RVU_BRANCH""#,
                 &dir,
-                &[("CODECOMMS_BRANCH", "$(touch pwned)")],
+                &[("RVU_BRANCH", "$(touch pwned)")],
             ),
         );
         let ended = ended.recv_timeout(Duration::from_secs(10)).unwrap();

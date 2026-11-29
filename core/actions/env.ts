@@ -13,12 +13,12 @@ export interface PrVariable {
  * people's text and a shell never runs an expanded variable as code.
  */
 export const PR_VARIABLES: PrVariable[] = [
-  { name: 'CODECOMMS_PR_NUMBER', description: 'PR number', value: pr => String(pr.number) },
-  { name: 'CODECOMMS_PR_URL', description: 'PR on GitHub', value: pr => pr.url },
-  { name: 'CODECOMMS_BRANCH', description: 'Head branch', value: pr => pr.headRef },
-  { name: 'CODECOMMS_BASE_BRANCH', description: 'Base branch', value: pr => pr.baseRef },
-  { name: 'CODECOMMS_HEAD_SHA', description: 'Head commit', value: pr => pr.headOid },
-  { name: 'CODECOMMS_REPO', description: 'Repo, as owner/name', value: pr => pr.repo },
+  { name: 'RVU_PR_NUMBER', description: 'PR number', value: pr => String(pr.number) },
+  { name: 'RVU_PR_URL', description: 'PR on GitHub', value: pr => pr.url },
+  { name: 'RVU_BRANCH', description: 'Head branch', value: pr => pr.headRef },
+  { name: 'RVU_BASE_BRANCH', description: 'Base branch', value: pr => pr.baseRef },
+  { name: 'RVU_HEAD_SHA', description: 'Head commit', value: pr => pr.headOid },
+  { name: 'RVU_REPO', description: 'Repo, as owner/name', value: pr => pr.repo },
 ]
 
 export function prEnv(pr: PullRequest): Record<string, string> {

@@ -533,10 +533,10 @@ pub fn run() {
             let dir = app.path().app_data_dir()?;
             // A driven debug build runs on a copy of the data, which leaves the real data alone.
             #[cfg(debug_assertions)]
-            let dir = std::env::var_os("CODECOMMS_DATA_DIR")
+            let dir = std::env::var_os("RVU_DATA_DIR")
                 .map(std::path::PathBuf::from)
                 .unwrap_or(dir);
-            let db = Db::open(&dir.join("codecomms.db"))?;
+            let db = Db::open(&dir.join("rvu.db"))?;
             app.manage(db);
             app.manage(GitHub::new());
             app.manage(Runs::new(dir.join("runs")));
@@ -565,7 +565,7 @@ pub fn run() {
         })
         .invoke_handler(handlers())
         .build(tauri::generate_context!())
-        .expect("error while building CodeComms")
+        .expect("error while building rvu")
         .run(|_app, _event| {
             // Clicking the dock icon brings the hidden window back.
             #[cfg(target_os = "macos")]

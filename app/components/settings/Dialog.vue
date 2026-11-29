@@ -27,7 +27,7 @@ const groups = computed<{ label?: string; panes: PaneEntry[] }[]>(() => [
         id: 'notifications',
         label: 'Notifications',
         icon: 'i-lucide-bell',
-        description: 'What CodeComms tells you about while you’re in another app.',
+        description: 'What rvu tells you about while you’re in another app.',
       },
       {
         id: 'appearance',

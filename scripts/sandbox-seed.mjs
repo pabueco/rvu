@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
-const REPO = 'pabueco/codecomms-sandbox'
+const REPO = 'pabueco/rvu-sandbox'
 
 const gh = (...args) => execFileSync('gh', args, { encoding: 'utf8' }).trim()
 const tryGh = (...args) => {
@@ -18,11 +18,11 @@ const tryGh = (...args) => {
 }
 
 if (tryGh('repo', 'view', REPO, '--json', 'name') === null) {
-  gh('repo', 'create', REPO, '--private', '--description', 'Test data for CodeComms. Safe to delete.')
+  gh('repo', 'create', REPO, '--private', '--description', 'Test data for rvu. Safe to delete.')
   console.log(`Created ${REPO}`)
 }
 
-const dir = mkdtempSync(join(tmpdir(), 'codecomms-sandbox-'))
+const dir = mkdtempSync(join(tmpdir(), 'rvu-sandbox-'))
 const git = (...args) =>
   execFileSync('git', ['-c', 'commit.gpgsign=false', ...args], { cwd: dir, encoding: 'utf8', stdio: 'pipe' }).trim()
 
@@ -33,7 +33,7 @@ try {
   if (!git('ls-remote', '--heads', 'origin', 'main')) {
     git('checkout', '-B', 'main')
     writeFileSync(join(dir, 'app.txt'), lines)
-    writeFileSync(join(dir, 'README.md'), '# CodeComms sandbox\n\nTest data for CodeComms. Safe to delete.\n')
+    writeFileSync(join(dir, 'README.md'), '# rvu sandbox\n\nTest data for rvu. Safe to delete.\n')
     git('add', '.')
     git('commit', '-m', 'Initial commit')
     git('push', '-u', 'origin', 'main')

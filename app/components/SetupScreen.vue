@@ -12,7 +12,7 @@ defineEmits<{ retry: [] }>()
         <h1 class="text-lg font-semibold">
           {{ status.installed ? 'Log in to GitHub' : 'Install the GitHub CLI' }}
         </h1>
-        <p class="text-sm text-muted">CodeComms has no login of its own. It uses your <code>gh</code> session.</p>
+        <p class="text-sm text-muted">rvu has no login of its own. It uses your <code>gh</code> session.</p>
       </div>
 
       <div class="rounded-md border border-default p-3 space-y-2 select-text">

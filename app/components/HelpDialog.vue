@@ -21,7 +21,7 @@ function showShortcuts() {
 </script>
 
 <template>
-  <UModal v-model:open="open" title="Help" description="How to set CodeComms up and what it shows you.">
+  <UModal v-model:open="open" title="Help" description="How to set rvu up and what it shows you.">
     <template #body>
       <div class="space-y-5 text-sm text-default">
         <section class="space-y-1.5">

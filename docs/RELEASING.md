@@ -14,13 +14,13 @@ A release is a GitHub release tagged `vX.Y.Z`. Publishing it starts the Release 
 
 The workflow refuses to build when the tag and `tauri.conf.json` disagree. The updater compares versions, so a build that reports a different version than its tag would be offered over and over, or never.
 
-Installed copies check `releases/latest/download/latest.json` every six hours, and straight away from **CodeComms > Check for Updates…**. Development builds don't check.
+Installed copies check `releases/latest/download/latest.json` every six hours, and straight away from **rvu > Check for Updates…**. Development builds don't check.
 
 ## Signing
 
 Updates are signed, and installed copies only accept an update signed with the key whose public half is in `src-tauri/tauri.conf.json` (`plugins.updater.pubkey`).
 
-- The private key lives outside the repo, in `~/.tauri/codecomms.key`, with its password in `~/.tauri/codecomms.key.password`.
+- The private key lives outside the repo, in `~/.tauri/rvu.key`, with its password in `~/.tauri/rvu.key.password`.
 - The workflow reads them from the repository secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
 - Only the workflow's build creates the signed update, through `src-tauri/tauri.release.conf.json`. That's why `pnpm build` works without the key.
 

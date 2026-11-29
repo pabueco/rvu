@@ -75,7 +75,7 @@ fn build_panel(app: &AppHandle) -> tauri::Result<()> {
     }
     let panel = PanelBuilder::<_, InboxPanel>::new(app, PANEL_LABEL)
         .url(WebviewUrl::App("index.html".into()))
-        .title("CodeComms Inbox")
+        .title("rvu Inbox")
         .size(Size::Logical(LogicalSize::new(PANEL_WIDTH, PANEL_HEIGHT)))
         .resizable(false)
         .level(PanelLevel::Floating)
@@ -160,14 +160,14 @@ fn toggle_panel(app: &AppHandle, icon: &Rect) {
 }
 
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
-    let open = MenuItem::with_id(app, OPEN_MENU_ID, "Open CodeComms", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, QUIT_MENU_ID, "Quit CodeComms", true, None::<&str>)?;
+    let open = MenuItem::with_id(app, OPEN_MENU_ID, "Open rvu", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, QUIT_MENU_ID, "Quit rvu", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&open, &quit])?;
 
     TrayIconBuilder::with_id(TRAY_ID)
         .icon(tauri::include_image!("icons/tray.png"))
         .icon_as_template(true)
-        .tooltip("CodeComms")
+        .tooltip("rvu")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id().as_ref() {

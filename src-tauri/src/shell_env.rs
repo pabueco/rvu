@@ -15,7 +15,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 const RESOLVE_TIMEOUT: Duration = Duration::from_secs(10);
-const MARKER: &[u8] = b"\n__CODECOMMS_ENV__\n";
+const MARKER: &[u8] = b"\n__RVU_ENV__\n";
 /// Shells known to take `-c` and read `"$NAME"` the same way.
 const KNOWN_SHELLS: [&str; 6] = ["sh", "bash", "zsh", "fish", "dash", "ksh"];
 /// Belong to the shell that printed them, or to the terminal it ran in.
@@ -51,7 +51,7 @@ pub fn login_env() -> &'static HashMap<String, String> {
 /// Runs the login shell interactively, as a terminal would, and reads its `env -0`.
 /// In its own process group, so a hung rc file can be stopped along with anything it started.
 fn ask_login_shell() -> Option<HashMap<String, String>> {
-    let script = r#"printf "\n__CODECOMMS_ENV__\n"; env -0"#;
+    let script = r#"printf "\n__RVU_ENV__\n"; env -0"#;
     let mut child = Command::new(shell())
         .args(["-l", "-i", "-c", script])
         .stdin(Stdio::null())
@@ -109,7 +109,7 @@ fn clean(mut env: HashMap<String, String>) -> HashMap<String, String> {
     env.retain(|key, _| !DROPPED.contains(&key.as_str()) && !key.starts_with("TERM_PROGRAM"));
     env.insert("TERM".into(), "xterm-256color".into());
     env.insert("COLORTERM".into(), "truecolor".into());
-    env.insert("CODECOMMS".into(), "1".into());
+    env.insert("RVU".into(), "1".into());
     env.entry("LANG".into())
         .or_insert_with(|| "en_US.UTF-8".into());
     env
@@ -121,7 +121,7 @@ mod tests {
 
     #[test]
     fn parses_what_follows_the_marker() {
-        let output = b"welcome!\nFOO=noise\n__CODECOMMS_ENV__\nPATH=/bin:/usr/bin\0MULTI=one\ntwo\0EQ=a=b\0\0";
+        let output = b"welcome!\nFOO=noise\n__RVU_ENV__\nPATH=/bin:/usr/bin\0MULTI=one\ntwo\0EQ=a=b\0\0";
         let env = parse_env(output).unwrap();
         assert_eq!(env.get("PATH").unwrap(), "/bin:/usr/bin");
         assert_eq!(env.get("MULTI").unwrap(), "one\ntwo");
@@ -147,7 +147,7 @@ mod tests {
         assert!(!env.contains_key("TERM_PROGRAM_VERSION"));
         assert_eq!(env.get("TERM").unwrap(), "xterm-256color");
         assert_eq!(env.get("LANG").unwrap(), "de_DE.UTF-8");
-        assert_eq!(env.get("CODECOMMS").unwrap(), "1");
+        assert_eq!(env.get("RVU").unwrap(), "1");
         assert_eq!(env.get("HOME").unwrap(), "/Users/me");
     }
 }

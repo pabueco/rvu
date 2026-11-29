@@ -3,7 +3,7 @@ import { withoutUploadPlaceholders } from '@core/compose/attachments'
 import { errorText } from '~/lib/errorText'
 import { copyText, openExternal } from '~/platform/tauri'
 
-/** For a file CodeComms can't upload: the text goes to the clipboard and GitHub opens to take it. */
+/** For a file rvu can't upload: the text goes to the clipboard and GitHub opens to take it. */
 const props = defineProps<{
   /** Why the file has to go through GitHub. */
   reason: string

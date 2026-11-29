@@ -20,7 +20,7 @@ async function remove(id: string) {
     <p class="text-sm text-muted">
       Each one runs in the repo’s checkout with your terminal’s environment, and gets the PR’s number, branch and more
       as
-      <code class="font-mono">CODECOMMS_*</code> variables.
+      <code class="font-mono">RVU_*</code> variables.
     </p>
     <UButton
       label="Add action…"

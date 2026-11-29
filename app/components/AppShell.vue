@@ -49,7 +49,7 @@ const list = computed(() => {
 <template>
   <div class="h-full flex flex-col min-h-0 border-t border-default">
     <PushPrompts />
-    <UDashboardGroup class="relative flex-1 min-h-0" storage="local" storage-key="codecomms-panes" unit="px">
+    <UDashboardGroup class="relative flex-1 min-h-0" storage="local" storage-key="rvu-panes" unit="px">
       <UDashboardPanel
         v-if="!sidebarHidden"
         id="folders"

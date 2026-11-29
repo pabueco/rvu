@@ -22,7 +22,7 @@ const {
   onMouseDown,
   onTouchStart,
   onDoubleClick,
-} = useResizable('codecomms-reply', {
+} = useResizable('rvu-reply', {
   side: 'right',
   unit: 'px',
   storage: 'local',

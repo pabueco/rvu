@@ -27,9 +27,9 @@ describe('editorLaunch', () => {
   })
 
   it('runs a custom command as written', () => {
-    expect(editorLaunch({ kind: 'custom', command: 'subl "$CODECOMMS_FOLDER"' }, file)).toEqual({
+    expect(editorLaunch({ kind: 'custom', command: 'subl "$RVU_FOLDER"' }, file)).toEqual({
       kind: 'shell',
-      command: 'subl "$CODECOMMS_FOLDER"',
+      command: 'subl "$RVU_FOLDER"',
     })
   })
 })
@@ -37,14 +37,14 @@ describe('editorLaunch', () => {
 describe('editorEnv', () => {
   it('names the folder, the file by its full path and the line', () => {
     expect(editorEnv(file)).toEqual({
-      CODECOMMS_FOLDER: '/w/site3',
-      CODECOMMS_FILE: '/w/site3/src/a.ts',
-      CODECOMMS_LINE: '12',
+      RVU_FOLDER: '/w/site3',
+      RVU_FILE: '/w/site3/src/a.ts',
+      RVU_LINE: '12',
     })
   })
 
   it('leaves the file and line empty for a folder', () => {
-    expect(editorEnv(folder)).toEqual({ CODECOMMS_FOLDER: '/w/site3', CODECOMMS_FILE: '', CODECOMMS_LINE: '' })
+    expect(editorEnv(folder)).toEqual({ RVU_FOLDER: '/w/site3', RVU_FILE: '', RVU_LINE: '' })
   })
 })
 

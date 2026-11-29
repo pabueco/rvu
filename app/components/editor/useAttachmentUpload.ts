@@ -70,7 +70,7 @@ export function useAttachmentUpload(options: {
       from = to = editor.value?.insertParagraph(placeholder, from, to) ?? from
       void upload(file, info, placeholder)
     }
-    if (unsupported) offerHandoff('CodeComms can upload images and videos, but not this kind of file.')
+    if (unsupported) offerHandoff('rvu can upload images and videos, but not this kind of file.')
   }
 
   return { attach, handoffOpen, handoffReason }

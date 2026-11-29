@@ -73,7 +73,7 @@ onMounted(() => {
   document.addEventListener('click', onDocumentClick)
   if (isPanel) return
   if (insideTauri()) void check()
-  else error.value = 'CodeComms needs the desktop shell. Start it with `pnpm dev`.'
+  else error.value = 'rvu needs the desktop shell. Start it with `pnpm dev`.'
 })
 
 // GitHub rejected the token, so `gh` looks logged in but isn't usable.

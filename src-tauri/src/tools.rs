@@ -683,7 +683,7 @@ mod tests {
 
     /// A throwaway repo: `main` with one commit, and `feature` one commit ahead.
     fn repo(name: &str) -> String {
-        let dir = env::temp_dir().join(format!("codecomms-git-{name}-{}", std::process::id()));
+        let dir = env::temp_dir().join(format!("rvu-git-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         let path = dir.to_string_lossy().into_owned();

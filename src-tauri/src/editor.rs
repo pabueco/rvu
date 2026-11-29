@@ -37,7 +37,7 @@ pub enum Launch {
 pub fn open(launch: &Launch, folder: &str, env: &HashMap<String, String>) -> Result<(), String> {
     let mut base = crate::shell_env::login_env().clone();
     // That's for runs. The editor's own terminals aren't one.
-    base.remove("CODECOMMS");
+    base.remove("RVU");
     start(launch, folder, &base, env)
 }
 
@@ -123,7 +123,7 @@ mod tests {
     #[test]
     fn says_when_the_program_is_missing() {
         let launch = Launch::Program {
-            program: "codecomms-no-such-editor".into(),
+            program: "rvu-no-such-editor".into(),
             args: vec![],
         };
         assert_eq!(
@@ -171,9 +171,9 @@ mod tests {
     #[test]
     fn passes_the_variables() {
         let launch = Launch::Shell {
-            command: r#"test "$CODECOMMS_LINE" = 12"#.into(),
+            command: r#"test "$RVU_LINE" = 12"#.into(),
         };
-        let env = HashMap::from([("CODECOMMS_LINE".to_owned(), "12".to_owned())]);
+        let env = HashMap::from([("RVU_LINE".to_owned(), "12".to_owned())]);
         assert_eq!(start(&launch, &folder(), &base_env(), &env), Ok(()));
     }
 

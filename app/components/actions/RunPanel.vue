@@ -10,7 +10,7 @@ const now = useNow()
 const selected = computed(() => currentPrRuns.value.find(run => run.id === selectedRunId.value) ?? null)
 const hasFinished = computed(() => currentPrRuns.value.some(run => !isRunning(run)))
 
-const WIDTH_KEY = 'codecomms-run-panel-width'
+const WIDTH_KEY = 'rvu-run-panel-width'
 const MIN_WIDTH = 340
 const width = ref(readWidth())
 

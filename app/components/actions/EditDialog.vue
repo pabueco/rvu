@@ -109,7 +109,7 @@ async function save() {
             :rows="3"
             autoresize
             :maxrows="10"
-            placeholder='gh pr checkout "$CODECOMMS_PR_NUMBER" &amp;&amp; pnpm test'
+            placeholder='gh pr checkout "$RVU_PR_NUMBER" &amp;&amp; pnpm test'
             autocapitalize="off"
             autocomplete="off"
             spellcheck="false"

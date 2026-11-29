@@ -33,7 +33,7 @@ A scenario that fails on an assertion means behavior changed. Fix the regression
 pnpm test:e2e
 ```
 
-These live in `tests/e2e/` and never run as part of `pnpm test`. The sandbox belongs to the maintainer's account, so to run them as yourself, first point them at a repo of your own (see [Using another sandbox repo](#using-another-sandbox-repo)). They use your `gh` login, and every write goes to one private repo, `pabueco/codecomms-sandbox`. `tests/e2e/guard.ts` refuses any other target.
+These live in `tests/e2e/` and never run as part of `pnpm test`. The sandbox belongs to the maintainer's account, so to run them as yourself, first point them at a repo of your own (see [Using another sandbox repo](#using-another-sandbox-repo)). They use your `gh` login, and every write goes to one private repo, `pabueco/rvu-sandbox`. `tests/e2e/guard.ts` refuses any other target.
 
 They cover sync, storage, replies, resolving, reviews, reactions, edits, PR state changes, uploads, stack detection and the Viewed checkbox. One account can't be "someone else", so `flow.e2e.ts` derives the same data twice: once for the account that wrote everything, and once for a colleague who sees those messages as someone else's.
 
@@ -51,8 +51,8 @@ node scripts/sandbox-push.mjs seed/plain
 ### Optional checks
 
 ```sh
-CODECOMMS_E2E_REPO=owner/name pnpm test:e2e          # read-only checks on a real repo
-CODECOMMS_AUDIT=/path/to/copy.db pnpm test:e2e audit # dump the states a database copy derives
+RVU_E2E_REPO=owner/name pnpm test:e2e          # read-only checks on a real repo
+RVU_AUDIT=/path/to/copy.db pnpm test:e2e audit # dump the states a database copy derives
 ```
 
 The audit writes out what a copy of the app's database derives, for checking against GitHub by hand. Use a copy, not the live database.

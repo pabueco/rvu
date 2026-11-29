@@ -1,11 +1,11 @@
 [package]
-name = "codecomms"
+name = "rvu"
 version = "0.1.0"
 edition = "2021"
 license = "MIT"
 
 [lib]
-name = "codecomms_lib"
+name = "rvu_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

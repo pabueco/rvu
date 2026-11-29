@@ -5,7 +5,7 @@ import { boot, UPDATE_CHECK_EVERY_MS } from './harness/driver'
 import { addRepoToDb, createWorld, type World } from './harness/world'
 
 const VERSION = '1.4.0'
-const OFFER = `CodeComms ${VERSION} is available`
+const OFFER = `rvu ${VERSION} is available`
 const watch: Action = { id: 'watch', name: 'Watch', command: 'pnpm dev', mode: 'background', repos: null }
 
 const shown = (world: World) => world.toasts.map(toast => toast.title)
@@ -54,7 +54,7 @@ describe('an update is out', () => {
 
     expect(world.updater.downloaded).toEqual([VERSION])
     expect(world.updater.restarts).toBe(1)
-    expect(shown(world)).toEqual(['Restarting CodeComms…'])
+    expect(shown(world)).toEqual(['Restarting rvu…'])
   })
 
   it('an install that fails says so and restarts nothing', async () => {
@@ -127,7 +127,7 @@ describe('a restart', () => {
     await restarted.checkForUpdatesFromMenu()
 
     expect(world.updater.checks).toBe(checksBefore + 1)
-    expect(shown(world)).toEqual(['CodeComms is up to date'])
+    expect(shown(world)).toEqual(['rvu is up to date'])
   })
 
   it('leaves nothing listening to the menu once the app is gone', async () => {
@@ -169,6 +169,6 @@ describe('a check that fails', () => {
 
     await app.checkForUpdatesFromMenu()
 
-    expect(shown(world)).toEqual(['CodeComms is up to date'])
+    expect(shown(world)).toEqual(['rvu is up to date'])
   })
 })

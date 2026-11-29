@@ -145,7 +145,7 @@ onUnmounted(() => {
         :loading="state?.reloading"
         @click="send({ kind: 'reload' })"
       />
-      <UButton label="Open CodeComms" size="xs" variant="ghost" color="neutral" @click="leave({ kind: 'openApp' })" />
+      <UButton label="Open rvu" size="xs" variant="ghost" color="neutral" @click="leave({ kind: 'openApp' })" />
     </footer>
   </section>
 </template>

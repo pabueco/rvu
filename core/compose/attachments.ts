@@ -28,7 +28,7 @@ const TYPES: { ext: string; contentType: string; kind: AttachmentKind }[] = [
 const MB = 1024 * 1024
 const MAX_BYTES: Record<AttachmentKind, number> = { image: 10 * MB, video: 100 * MB }
 
-const PLACEHOLDER_SCHEME = 'codecomms-upload'
+const PLACEHOLDER_SCHEME = 'rvu-upload'
 // The alt text can hold escaped brackets, from the file's name.
 const PLACEHOLDER = new RegExp(`!\\[(?:\\\\.|[^\\]\\\\])*\\]\\(${PLACEHOLDER_SCHEME}:[\\w-]+\\)`, 'g')
 

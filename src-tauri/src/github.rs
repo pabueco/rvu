@@ -70,7 +70,7 @@ pub struct GithubResponse {
 impl GitHub {
     pub fn new() -> Self {
         let client = reqwest::Client::builder()
-            .user_agent(concat!("CodeComms/", env!("CARGO_PKG_VERSION")))
+            .user_agent(concat!("rvu/", env!("CARGO_PKG_VERSION")))
             .connect_timeout(Duration::from_secs(10))
             .timeout(Duration::from_secs(60))
             .build()

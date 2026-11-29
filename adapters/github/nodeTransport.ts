@@ -14,7 +14,7 @@ export async function createNodeTransport(): Promise<Transport> {
         headers: {
           Authorization: `Bearer ${token}`,
           Accept: 'application/vnd.github+json',
-          'User-Agent': 'CodeComms',
+          'User-Agent': 'rvu',
           'X-GitHub-Api-Version': '2022-11-28',
           ...req.headers,
         },
@@ -33,7 +33,7 @@ export async function createNodeTransport(): Promise<Transport> {
           Authorization: `Bearer ${token}`,
           Accept: 'application/vnd.github+json',
           'Content-Type': 'application/octet-stream',
-          'User-Agent': 'CodeComms',
+          'User-Agent': 'rvu',
         },
         body: bytes as Uint8Array<ArrayBuffer>,
       })

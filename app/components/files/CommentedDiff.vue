@@ -60,7 +60,7 @@ const {
   onTouchStart,
   onDoubleClick,
 } = useResizable(
-  'codecomms-comments',
+  'rvu-comments',
   computed(() => ({
     side: 'right' as const,
     unit: 'px' as const,

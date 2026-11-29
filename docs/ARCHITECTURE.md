@@ -1,6 +1,6 @@
-# CodeComms architecture
+# rvu architecture
 
-CodeComms is a local desktop app for GitHub PR conversations. Every thread has a derived state saying whose turn it is, and the inbox, grouping and notifications follow from that state. `docs/SPEC.md` is the product spec.
+rvu is a local desktop app for GitHub PR conversations. Every thread has a derived state saying whose turn it is, and the inbox, grouping and notifications follow from that state. `docs/SPEC.md` is the product spec.
 
 ## Layers
 
@@ -158,7 +158,7 @@ Features ask `core/llm/queue.ts` and never see a provider. The queue runs one re
 
 An action is a command in the `actions` setting. A run is one execution of it on one PR, kept in the `action_run` table. `core/actions/` holds the rules, `useActionRuns` the reactive glue, and `src-tauri/src/runs.rs` the processes. The workspace never reads from `useActionRuns`.
 
-**The PR as variables, never as text.** The checkout is usually on some other branch, so a command can't work out which PR it runs on by itself. Every run gets `CODECOMMS_*` variables from `core/actions/env.ts`, and the command text runs exactly as written. A branch name is other people's text and may contain `$(…)`, but a shell never runs an expanded variable as code, so there's no injection by construction, and `"$NAME"` reads the same in every shell.
+**The PR as variables, never as text.** The checkout is usually on some other branch, so a command can't work out which PR it runs on by itself. Every run gets `RVU_*` variables from `core/actions/env.ts`, and the command text runs exactly as written. A branch name is other people's text and may contain `$(…)`, but a shell never runs an expanded variable as code, so there's no injection by construction, and `"$NAME"` reads the same in every shell.
 
 **Where a run happens.** In the PR's worktree, from `folderOf` in `useWorktrees` (see Worktrees), and otherwise in the configured checkout.
 
@@ -185,7 +185,7 @@ An action is a command in the `actions` setting. A run is one execution of it on
 - **PRs the app doesn't have:** one GraphQL query per repo asks for each unknown branch's newest closed or merged PRs, an alias per branch with the names as variables. It reads `PULL_SUMMARY`, a PR without its conversation, which `PULL_FIELDS` builds on and `mapPullRequest` maps for both. Open PRs never need this, as a sync has them all. The answers aren't stored: they only label the page's rows.
 - **Free to reuse** goes by when the PR closed, `closedAt`, which only the detail fetch reads. Its last update would move with a later comment. A closed PR the app has without it is read again when the page opens.
 
-**The editor.** `core/domain/editor.ts` turns the setting and what to open into a program and its arguments, or the custom command and its `CODECOMMS_*` variables, and `editor.rs` starts it. It runs with the login environment, so the editor's command is found as in a terminal, in its own process group, so it outlives the app. Presets run the editor's own command rather than opening a `vscode://` link, because the command opens the folder's window, while a link opens the file in whichever window was used last, often another worktree's. The custom command gets paths as variables, never as text, as actions do. A command that fails within 2 s says why; one still running then is left to run.
+**The editor.** `core/domain/editor.ts` turns the setting and what to open into a program and its arguments, or the custom command and its `RVU_*` variables, and `editor.rs` starts it. It runs with the login environment, so the editor's command is found as in a terminal, in its own process group, so it outlives the app. Presets run the editor's own command rather than opening a `vscode://` link, because the command opens the folder's window, while a link opens the file in whichever window was used last, often another worktree's. The custom command gets paths as variables, never as text, as actions do. A command that fails within 2 s says why; one still running then is left to run.
 
 ## Files tab
 
@@ -203,7 +203,7 @@ An action is a command in the `actions` setting. A run is one execution of it on
 
 - `pnpm test`: domain, sync, adapter and app logic tests. No rendered UI, no network.
 - Scenarios (`tests/scenarios/`) run the real composables against a fake world: GitHub, the database and the platform, through `tests/scenarios/harness/driver.ts`. When composables are reshaped, only the driver changes.
-- `pnpm test:e2e`: real GitHub. Writes go only to `pabueco/codecomms-sandbox` (`pnpm sandbox:seed`), guarded by `tests/e2e/guard.ts`. `CODECOMMS_E2E_REPO=owner/name` adds read-only checks on a real repo.
+- `pnpm test:e2e`: real GitHub. Writes go only to `pabueco/rvu-sandbox` (`pnpm sandbox:seed`), guarded by `tests/e2e/guard.ts`. `RVU_E2E_REPO=owner/name` adds read-only checks on a real repo.
 - `scripts/drive.sh`: runs JS in a debug build, in the main window or the menu bar's panel, because Tauri has no WebDriver on macOS. The driver is behind `cfg(debug_assertions)` and isn't in release builds.
 
 ## Drafts

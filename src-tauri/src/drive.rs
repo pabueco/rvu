@@ -1,7 +1,7 @@
 //! Test driver for debug builds only. Tauri has no WebDriver on macOS, so this
 //! runs JavaScript from `<dir>/in.js` in the webview, or from `<dir>/in.panel.js`
 //! in the menu bar's panel, and writes the JSON result to `<dir>/out.json`. Enabled
-//! by setting CODECOMMS_DRIVE_DIR. It isn't compiled into release builds at all.
+//! by setting RVU_DRIVE_DIR. It isn't compiled into release builds at all.
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -93,7 +93,7 @@ pub fn drive_tray_exists(app: AppHandle) -> bool {
 }
 
 pub fn start(app: &AppHandle) {
-    let Some(dir) = std::env::var_os("CODECOMMS_DRIVE_DIR").map(PathBuf::from) else {
+    let Some(dir) = std::env::var_os("RVU_DRIVE_DIR").map(PathBuf::from) else {
         app.manage(DriveDir(Mutex::new(None)));
         return;
     };

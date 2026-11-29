@@ -1,4 +1,4 @@
-export const SANDBOX = 'pabueco/codecomms-sandbox'
+export const SANDBOX = 'pabueco/rvu-sandbox'
 
 /** Anything that writes to GitHub has to go through this. */
 export function assertSandbox(repo: string) {

@@ -3,8 +3,8 @@ import { GitHubAdapter } from '../../adapters/github/adapter'
 import { createNodeTransport } from '../../adapters/github/nodeTransport'
 import { detectStacks } from '../../core/domain/stacks'
 
-// Read-only checks against a real repo: CODECOMMS_E2E_REPO=owner/name pnpm test:e2e
-const repo = process.env.CODECOMMS_E2E_REPO
+// Read-only checks against a real repo: RVU_E2E_REPO=owner/name pnpm test:e2e
+const repo = process.env.RVU_E2E_REPO
 
 describe.runIf(repo)('read-only against a real repo', () => {
   it('reads a batch of signals the same as one at a time', async () => {
@@ -25,7 +25,7 @@ describe.runIf(repo)('read-only against a real repo', () => {
 
   it('looks up closed PRs by branch with a query GitHub accepts', async () => {
     const adapter = new GitHubAdapter(await createNodeTransport())
-    const found = await adapter.findPullsByBranch(repo!, ['main', 'codecomms-no-such-branch'])
+    const found = await adapter.findPullsByBranch(repo!, ['main', 'rvu-no-such-branch'])
     for (const pr of found) expect(pr.status).toBe('closed')
   })
 

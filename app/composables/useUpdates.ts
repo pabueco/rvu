@@ -48,7 +48,7 @@ export function useUpdates() {
       return
     }
     if (!update) {
-      if (manual) toast.add({ title: 'CodeComms is up to date', icon: 'i-lucide-circle-check', duration: 2000 })
+      if (manual) toast.add({ title: 'rvu is up to date', icon: 'i-lucide-circle-check', duration: 2000 })
       return
     }
     if (offered?.version === update.version) {
@@ -64,7 +64,7 @@ export function useUpdates() {
   function offer(update: Update) {
     toast.add({
       id: OFFER_TOAST,
-      title: `CodeComms ${update.version} is available`,
+      title: `rvu ${update.version} is available`,
       icon: 'i-lucide-download',
       duration: 0,
       close: false,
@@ -117,7 +117,7 @@ export function useUpdates() {
     // A check that came back while the dialog asked may have shown the offer again.
     toast.remove(OFFER_TOAST)
 
-    const title = `Downloading CodeComms ${update.version}…`
+    const title = `Downloading rvu ${update.version}…`
     toast.add({
       id: INSTALL_TOAST,
       title,
@@ -140,7 +140,7 @@ export function useUpdates() {
         shownPercent = percent
         showProgress(`${title} ${percent}%`)
       })
-      showProgress('Restarting CodeComms…')
+      showProgress('Restarting rvu…')
       await appRestart()
     } catch (e) {
       installing = false

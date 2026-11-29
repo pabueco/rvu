@@ -53,7 +53,7 @@ const sampleCheckout = computed(() => {
         :ui="{ base: 'font-mono text-xs' }"
         :rows="2"
         autoresize
-        placeholder='subl "$CODECOMMS_FOLDER"'
+        placeholder='subl "$RVU_FOLDER"'
         autocapitalize="off"
         autocomplete="off"
         spellcheck="false"
