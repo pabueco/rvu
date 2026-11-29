@@ -31,10 +31,10 @@ const { checkouts, actions: prActions } = usePreferences()
 const { start } = useActionRuns()
 const actions = useShortcutActions()
 const commands = usePrCommands()
+const { chooseCheckout } = useChooseCheckout()
 const { canSelect } = usePrSelection()
 
 const term = ref('')
-const checkoutRepo = ref<string | null>(null)
 
 // macOS autocorrect opens a suggestion bubble that swallows ↑/↓. Nuxt UI's input type leaves out
 // autocorrect and spellcheck, though UInput passes them on to the <input>. Naming the object lets
@@ -130,10 +130,7 @@ const runItems = computed(() => {
       {
         label: `Set a checkout for ${pr.repo} to run actions`,
         icon: 'i-lucide-folder-git-2',
-        onSelect: () =>
-          run(() => {
-            checkoutRepo.value = pr.repo
-          }),
+        onSelect: () => run(() => void chooseCheckout(pr.repo)),
       },
     ]
   }
@@ -189,5 +186,4 @@ const groups = computed(() => [
       </UCommandPalette>
     </template>
   </UModal>
-  <CheckoutDialog v-if="checkoutRepo" :open="true" :repo="checkoutRepo" @update:open="checkoutRepo = null" />
 </template>

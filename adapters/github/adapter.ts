@@ -27,6 +27,7 @@ import {
   type PullThreadStates,
   type RateBudget,
   type RepoInfo,
+  type RepoSuggestion,
 } from '../../core/sync/interfaces'
 import {
   decodeFileContent,
@@ -86,6 +87,7 @@ import {
   REPLY_TO_THREAD,
   RESOLVE_THREAD,
   SEARCH_PULL_NUMBERS,
+  SEARCH_PULL_REPOS,
   THREAD_STATES_BY_ID,
   UNRESOLVE_THREAD,
   UPDATE_ISSUE_COMMENT,
@@ -305,6 +307,29 @@ export class GitHubAdapter implements HostAdapter {
     }
 
     return numbers
+  }
+
+  async listInvolvedRepos(login: string): Promise<RepoSuggestion[]> {
+    type Page = { search: { nodes: ({ number?: number; repository?: { nameWithOwner: string } } | null)[] } }
+
+    // A PR can turn up in both searches, so each repo collects numbers rather than a count.
+    const numbersByRepo = new Map<string, Set<number>>()
+    // `involves` leaves out review requests, which are the PRs most likely to need the viewer.
+    for (const q of [`is:pr is:open involves:${login}`, `is:pr is:open review-requested:${login}`]) {
+      const { search } = await this.graphql<Page>(SEARCH_PULL_REPOS, { q })
+      for (const node of search.nodes) {
+        if (node?.number === undefined || !node.repository) continue
+        const repo = node.repository.nameWithOwner
+        const numbers = numbersByRepo.get(repo) ?? new Set<number>()
+        numbers.add(node.number)
+        numbersByRepo.set(repo, numbers)
+      }
+    }
+
+    // The sort is stable, so ties keep the order they were first seen in.
+    return [...numbersByRepo]
+      .map(([repo, numbers]) => ({ repo, openPrs: numbers.size }))
+      .sort((a, b) => b.openPrs - a.openPrs)
   }
 
   async fetchPulls(_repo: string, nodeIds: string[]): Promise<PullSnapshot[]> {

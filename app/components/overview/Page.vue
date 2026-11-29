@@ -11,7 +11,7 @@ import { ROW_COLUMNS, WIDE_ONLY } from '~/lib/rowColumns'
 /** The border around an open stack and its PRs. */
 const STACK_FRAME = 'overflow-hidden rounded-lg pb-2 outline outline-(--ui-border) -outline-offset-1'
 
-const { repos, overviewRepo, setOverviewRepo, openPr } = useWorkspace()
+const { repos, overviewRepo, setOverviewRepo, openPr, loadingRepos } = useWorkspace()
 const { overviewFilter, setOverviewFilter, overviewSort, setOverviewSort } = usePreferences()
 const {
   overviewItems,
@@ -40,6 +40,7 @@ const time = computed(() => (overviewSort.value === 'waiting' ? 'waiting' : 'upd
 const timeLabel = computed(() => (time.value === 'waiting' ? 'Waiting' : 'Updated'))
 
 const emptyMessage = computed(() => {
+  if (loadingRepos.value.length) return 'Loading open PRs…'
   const where = overviewRepo.value ? ' in this repo' : ''
   switch (overviewFilter.value) {
     case 'mine':

@@ -9,6 +9,8 @@ import { editKey, editTargetOf, newDescriptionTarget, type DraftStatus } from '@
 import type { CommentPlace, ReviewVerdict } from '@core/domain/types'
 import type { SeenState } from '@core/domain/fileSeen'
 import type { FileSource } from '@core/domain/prFiles'
+import type { SyncProgress } from '@core/sync/engine'
+import type { RepoSuggestion } from '@core/sync/interfaces'
 import type { CommentFilter, CommentMenu } from '@core/views/diffComments'
 import { filesOf } from '@core/views/fileTree'
 import type { WorktreeGroupId } from '@core/views/worktrees'
@@ -85,6 +87,16 @@ export interface App {
   focus(focused: boolean): Promise<void>
   /** What the status line shows for a repo's sync. */
   syncState(repo: string): { pending: number; error: string | null }
+  /** How far the repo's initial sync has got, or null if it only had regular ones. */
+  syncProgress(repo: string): SyncProgress | null
+  /** "Try again" on a repo whose initial sync failed. */
+  retrySync(repo: string): Promise<void>
+  /** Repos whose first sync hasn't finished, so they have nothing to show yet. */
+  loadingRepos(): string[]
+  /** The first-run setup shows. */
+  onboardingActive(): boolean
+  finishOnboarding(): Promise<void>
+  suggestRepos(): Promise<RepoSuggestion[]>
   inbox(): { threadKey: string; title: string }[]
   /** The threads in the Waiting folder. */
   waiting(): { threadKey: string }[]
@@ -103,7 +115,7 @@ export interface App {
   /** The repos in the sidebar. */
   repos(): string[]
   /** The person adds a repo. Says what went wrong, or null. */
-  addRepo(input: string): Promise<string | null>
+  addRepo(input: string, options?: { initial?: boolean }): Promise<string | null>
   removeRepo(repo: string): Promise<void>
   /** Opens a sidebar place. Worktrees and the overview are pages of their own. */
   select(place: 'inbox' | 'waiting' | 'actions' | 'drafts' | 'overview' | 'worktrees'): Promise<void>
@@ -132,6 +144,10 @@ export interface App {
   setFileSource(source: 'remote' | 'local'): Promise<void>
   /** Where the repo is cloned on this machine, or null for nowhere. */
   setCheckout(repo: string, path: string | null): Promise<void>
+  /** Picks the repo's checkout in the native folder picker, as the menus do. */
+  chooseCheckout(repo: string): Promise<void>
+  /** Where each repo is cloned, by repo. */
+  checkouts(): Record<string, string>
   /** Both versions of the file, as its diff loads them. */
   fileContents(path: string): Promise<{ old: string; new: string }>
   /** What the Comments menu above the file list counts. */
@@ -358,6 +374,7 @@ type ThreadNavigation = ReturnType<typeof import('~/composables/useThreadNavigat
 type WorktreesPage = ReturnType<typeof import('~/composables/useWorktreesPage').useWorktreesPage>
 type WorktreeActions = ReturnType<typeof import('~/composables/useWorktreeActions').useWorktreeActions>
 type AppDialogs = ReturnType<typeof import('~/composables/useAppDialogs').useAppDialogs>
+type Onboarding = ReturnType<typeof import('~/composables/useOnboarding').useOnboarding>
 
 const stepOf = { next: 1, previous: -1 } as const
 
@@ -427,7 +444,9 @@ afterEach(() => {
 /** Starts the composables `app/app.vue` starts, in its order, and then the workspace. */
 async function startApp() {
   const { useWorkspace } = await import('~/composables/useWorkspace')
+  const { useChooseCheckout } = await import('~/composables/useChooseCheckout')
   const workspace = useWorkspace()
+  const checkoutChooser = useChooseCheckout()
   const preferences = (await import('~/composables/usePreferences')).usePreferences()
   const drafts = (await import('~/composables/useDrafts')).useDrafts()
   ;(await import('~/composables/useTheme')).useTheme()
@@ -446,7 +465,7 @@ async function startApp() {
   const startFailures = await workspace.start()
   // The app only reports these, but a scenario that boots a broken feature has nothing to test.
   if (startFailures.length) throw new Error(`Startup failed: ${startFailures.map(errorText).join('; ')}`)
-  return { workspace, preferences, drafts, stackNames, actionRuns }
+  return { workspace, preferences, drafts, stackNames, actionRuns, checkoutChooser }
 }
 
 /**
@@ -488,6 +507,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
   let worktreesPage: WorktreesPage
   let worktreeActions: WorktreeActions
   let dialogs: AppDialogs
+  let onboarding: Onboarding
   let updatesHost: VueWrapper | null = null
   try {
     started = await startApp()
@@ -501,6 +521,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     worktreesPage = (await import('~/composables/useWorktreesPage')).useWorktreesPage()
     worktreeActions = (await import('~/composables/useWorktreeActions')).useWorktreeActions()
     dialogs = (await import('~/composables/useAppDialogs')).useAppDialogs()
+    onboarding = (await import('~/composables/useOnboarding')).useOnboarding()
     if (options.updates) updatesHost = await mountUpdates()
     await settle()
   } catch (error) {
@@ -509,7 +530,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     vi.clearAllTimers()
     throw error
   }
-  const { workspace, preferences, drafts, stackNames, actionRuns } = started
+  const { workspace, preferences, drafts, stackNames, actionRuns, checkoutChooser } = started
 
   const threadOf = (threadKey: string) => {
     const view = workspace.threads.value.find(t => t.thread.key === threadKey)
@@ -577,6 +598,22 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       const { pending, error } = workspace.syncStates.value[repo] ?? { pending: 0, error: null }
       return { pending, error }
     },
+    syncProgress: repo => workspace.syncStates.value[repo]?.progress ?? null,
+    async retrySync(repo) {
+      await workspace.syncRepo(repo, { initial: true })
+      await settle()
+    },
+    loadingRepos: () => [...workspace.loadingRepos.value],
+    onboardingActive: () => onboarding.active.value,
+    async finishOnboarding() {
+      await onboarding.finish()
+      await settle()
+    },
+    async suggestRepos() {
+      const suggestions = await workspace.suggestRepos()
+      await settle()
+      return suggestions
+    },
     inbox: () => workspace.inboxThreads.value.map(view => ({ threadKey: view.thread.key, title: view.pr.title })),
     waiting: () => workspace.waitingThreads.value.map(view => ({ threadKey: view.thread.key })),
     isUnread: threadKey => threadOf(threadKey).unread,
@@ -612,8 +649,8 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await settle()
     },
     repos: () => [...workspace.repos.value],
-    async addRepo(input) {
-      const problem = await workspace.addRepo(input)
+    async addRepo(input, options) {
+      const problem = await workspace.addRepo(input, options)
       await settle()
       return problem
     },
@@ -684,6 +721,11 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await workspace.setCheckout(repo, path)
       await settle()
     },
+    async chooseCheckout(repo) {
+      await checkoutChooser.chooseCheckout(repo)
+      await settle()
+    },
+    checkouts: () => preferences.checkouts.value,
     fileContents: path => prFiles.loadContents(fileOf(path)),
     commentMenu: () => prFiles.commentMenu.value,
     async setCommentFilter(filter) {

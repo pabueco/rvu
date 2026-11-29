@@ -438,6 +438,25 @@ describe('GitHubAdapter reads', () => {
     expect(await adapter.reactors('C1')).toEqual({})
   })
 
+  it('groups open PRs involving the viewer by repo, most first, counting each PR once', async () => {
+    const pull = (repo: string, number: number) => ({ number, repository: { nameWithOwner: repo } })
+    const pages = [
+      { nodes: [pull('a/x', 1), pull('a/x', 2), pull('b/y', 7), null] },
+      { nodes: [pull('a/x', 2), pull('b/y', 8), pull('b/y', 9), pull('c/z', 1)] },
+    ]
+    let page = 0
+    const { adapter, requests } = adapterWith(() => ok({ search: pages[page++] }))
+    expect(await adapter.listInvolvedRepos('me')).toEqual([
+      { repo: 'b/y', openPrs: 3 },
+      { repo: 'a/x', openPrs: 2 },
+      { repo: 'c/z', openPrs: 1 },
+    ])
+    expect(requests.map(r => graphqlBody(r).variables)).toEqual([
+      { q: 'is:pr is:open involves:me' },
+      { q: 'is:pr is:open review-requested:me' },
+    ])
+  })
+
   describe('allBudgets', () => {
     const budgetHeaders = (resource: string, remaining: number) => ({
       'x-ratelimit-resource': resource,

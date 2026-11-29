@@ -1,4 +1,10 @@
-import { HostError, type HostAdapter, type PullIndexPage, type RateBudget } from '@core/sync/interfaces'
+import {
+  HostError,
+  type HostAdapter,
+  type PullIndexPage,
+  type RateBudget,
+  type RepoSuggestion,
+} from '@core/sync/interfaces'
 import type { ViewedState } from '@core/domain/fileSeen'
 import type { FileChange } from '@core/domain/prFiles'
 import type { PrStateChange } from '@core/domain/prStatus'
@@ -164,6 +170,19 @@ export class FakeGitHub implements HostAdapter {
         .filter(involves)
         .map(s => s.pr.number),
     )
+  }
+
+  /** The open PRs this person wrote or is asked to review, across repos, most first. */
+  async listInvolvedRepos(login: string): Promise<RepoSuggestion[]> {
+    await this.enter('listInvolvedRepos')
+    const involves = ({ pr }: PullSnapshot) =>
+      pr.author?.login === login || pr.reviewRequests.some(r => r.kind === 'user' && r.login === login)
+    const counts = new Map<string, number>()
+    for (const snapshot of this.snapshotsByKey.values()) {
+      if (snapshot.pr.status !== 'open' || !involves(snapshot)) continue
+      counts.set(snapshot.pr.repo, (counts.get(snapshot.pr.repo) ?? 0) + 1)
+    }
+    return [...counts].map(([repo, openPrs]) => ({ repo, openPrs })).sort((a, b) => b.openPrs - a.openPrs)
   }
 
   async fetchPulls(repo: string, nodeIds: string[]) {

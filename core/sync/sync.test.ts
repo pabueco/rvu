@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ConvEvent, PrSignals, PullRequest, PullSnapshot, PushActivity, Viewer } from '../domain/types'
 import { diffIndex } from './diffIndex'
-import { patchSignals, patchThreadStates, SyncEngine } from './engine'
+import { patchSignals, patchThreadStates, SyncEngine, type SyncProgress } from './engine'
 import {
   HostError,
   type HostAdapter,
@@ -223,6 +223,7 @@ class FakeHost implements HostAdapter {
     if (this.involvedError) throw this.involvedError
     return new Set(this.involved ?? this.pulls.map(p => p.number))
   }
+  listInvolvedRepos = async () => []
 
   viewer = async () => viewer
   repoInfo = async (repo: string) => ({ key: repo, canPush: true })
@@ -305,11 +306,11 @@ class FakeHost implements HostAdapter {
   }
 }
 
-function setup(now = 0) {
+function setup(now = 0, onProgress?: (progress: SyncProgress) => void) {
   const host = new FakeHost()
   const store = new MemoryStore()
   const clock = { now }
-  const engine = new SyncEngine({ host, store, viewer, now: () => clock.now })
+  const engine = new SyncEngine({ host, store, viewer, now: () => clock.now, onProgress })
   return { host, store, engine, clock }
 }
 
@@ -932,6 +933,59 @@ describe('sweepSignals', () => {
     host.pulls = [pr(1)]
     await engine.sync('o/r')
     expect(host.manySignalsCalls).toEqual([])
+  })
+})
+
+describe('initial sync progress', () => {
+  it('reports listing, threads in batches of 10, checks, then done', async () => {
+    const seen: SyncProgress[] = []
+    const { host, engine } = setup(0, p => seen.push(p))
+    host.pulls = Array.from({ length: 23 }, (_, i) => pr(i + 1))
+    await engine.sync('o/r', { initial: true })
+    expect(host.fetchCalls.map(ids => ids.length)).toEqual([10, 10, 3])
+    expect(seen.map(p => p.stage)).toEqual([
+      'listing',
+      'threads',
+      'threads',
+      'threads',
+      'threads',
+      'checks',
+      'checks',
+      'done',
+    ])
+    expect(seen.filter(p => p.stage === 'threads').map(p => [p.done, p.total])).toEqual([
+      [0, 23],
+      [10, 23],
+      [20, 23],
+      [23, 23],
+    ])
+  })
+
+  it('a regular sync keeps batches of 25 and reports no checks or done', async () => {
+    const seen: SyncProgress[] = []
+    const { host, engine } = setup(0, p => seen.push(p))
+    host.pulls = Array.from({ length: 30 }, (_, i) => pr(i + 1))
+    await engine.sync('o/r')
+    expect(host.fetchCalls.map(ids => ids.length)).toEqual([25, 5])
+    expect(seen.some(p => p.stage === 'checks' || p.stage === 'done')).toBe(false)
+  })
+
+  it('reaches done when no PR involves the viewer', async () => {
+    const seen: SyncProgress[] = []
+    const { host, engine } = setup(0, p => seen.push(p))
+    host.pulls = [pr(1, 't1', { author: { login: 'anna', kind: 'user' } })]
+    host.involved = []
+    await engine.sync('o/r', { initial: true })
+    expect(seen.at(-1)).toEqual({ repo: 'o/r', stage: 'done', done: 0, total: 0 })
+  })
+
+  it('a failing checks read still ends in done', async () => {
+    const seen: SyncProgress[] = []
+    const { host, engine } = setup(0, p => seen.push(p))
+    host.pulls = [pr(1)]
+    host.manySignalsError = new HostError('rate_limited', 'slow down')
+    await engine.sync('o/r', { initial: true })
+    expect(seen.at(-1)?.stage).toBe('done')
   })
 })
 

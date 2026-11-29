@@ -20,12 +20,13 @@ import {
   stepToThread,
 } from './workspace/navigation'
 import { loadRepoLabels } from './workspace/labels'
-import { addRepo, removeRepo, setCheckout, setProviderMode } from './workspace/repos'
+import { addRepo, removeRepo, resolveRepo, setCheckout, setProviderMode, suggestRepos } from './workspace/repos'
 import { runReadyCallbacks, setServices } from './workspace/services'
 import {
   failure,
   local,
   mentionables,
+  onboarding,
   openedAt,
   phase,
   prLoad,
@@ -47,10 +48,10 @@ import {
   loadPrs,
   onFocusChange,
   publish,
+  recordProgress,
   refreshCurrentPr,
   refreshIfStale,
   reload,
-  stateOf,
   syncRepo,
 } from './workspace/sync'
 import {
@@ -79,6 +80,7 @@ import {
   hostNameOf,
   inboxThreads,
   linkRuleReach,
+  loadingRepos,
   mainThread,
   overviewItems,
   overviewRepo,
@@ -94,6 +96,7 @@ import {
   threadUrlFor,
   titleParser,
   waitingThreads,
+  yourMoves,
 } from './workspace/views'
 
 const VIEWER_SETTING = 'viewer'
@@ -128,9 +131,7 @@ async function load() {
     store,
     viewer: me,
     onChange: publish,
-    onProgress: ({ repo, pending }) => {
-      stateOf(repo).pending = pending
-    },
+    onProgress: recordProgress,
   })
   setServices({ host, store, engine })
 
@@ -159,6 +160,8 @@ async function start(): Promise<unknown[]> {
     phase.value = e instanceof HostError && e.kind === 'auth' ? 'auth_failed' : 'failed'
     return []
   }
+  // Set before the shell shows, so it never flashes up empty behind the setup.
+  onboarding.value = repos.value.length === 0
   phase.value = 'ready'
 
   window.addEventListener('focus', () => onFocusChange(true))
@@ -198,6 +201,8 @@ export function useWorkspace() {
     folderCounts,
     inboxThreads,
     waitingThreads,
+    yourMoves,
+    loadingRepos,
     setCheckout,
     providerModeOf,
     providerOf,
@@ -219,6 +224,9 @@ export function useWorkspace() {
     refreshCurrentPr,
     refreshingPr,
     addRepo,
+    resolveRepo,
+    suggestRepos,
+    syncRepo,
     removeRepo,
     select,
     openThread,

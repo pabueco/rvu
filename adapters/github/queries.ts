@@ -75,6 +75,12 @@ export const SEARCH_PULL_NUMBERS = `query($q: String!, $after: String) {
   }
 }`
 
+export const SEARCH_PULL_REPOS = `query($q: String!) {
+  search(query: $q, type: ISSUE, first: 100) {
+    nodes { ... on PullRequest { number repository { nameWithOwner } } }
+  }
+}`
+
 export const MORE_THREADS = `query($id: ID!, $after: String) {
   node(id: $id) { ... on PullRequest {
     reviewThreads(first: 50, after: $after) { pageInfo { hasNextPage endCursor } nodes { ${THREAD} } }

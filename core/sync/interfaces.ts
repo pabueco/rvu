@@ -41,6 +41,11 @@ export interface RepoInfo {
   canPush: boolean
 }
 
+export interface RepoSuggestion {
+  repo: string
+  openPrs: number
+}
+
 export type PullIndexPage =
   { kind: 'not_modified' } | { kind: 'page'; pulls: PullRequest[]; etag: string | null; hasNext: boolean }
 
@@ -68,6 +73,8 @@ export interface HostAdapter {
    * change by a little.
    */
   listInvolvedPulls(repo: string, login: string): Promise<Set<number>>
+  /** Repos with open PRs involving this person, most PRs first. One page of each search. */
+  listInvolvedRepos(login: string): Promise<RepoSuggestion[]>
   /** Full threads and events. Missing or deleted PRs are left out of the result. */
   fetchPulls(repo: string, nodeIds: string[]): Promise<PullSnapshot[]>
   /**

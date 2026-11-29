@@ -18,13 +18,20 @@ import {
 } from './schedule'
 
 const BATCH_SIZE = 25
+/** Smaller batches move a first sync's progress bar every few seconds. */
+const INITIAL_BATCH_SIZE = 10
 const SWEEP_BATCH_SIZE = 100
 const SIGNALS_BATCH_SIZE = 25
 
+export type SyncStage = 'listing' | 'threads' | 'checks' | 'done'
+
 export interface SyncProgress {
   repo: string
-  /** PRs still waiting for a detail fetch. */
-  pending: number
+  stage: SyncStage
+  /** PRs listed so far, or PRs whose threads or checks have been read. */
+  done: number
+  /** Unknown while listing. */
+  total: number | null
 }
 
 export interface SyncResult {
@@ -198,10 +205,15 @@ export class SyncEngine {
     // Set before reading, so a failure waits its turn rather than retrying on every poll.
     this.lastSignalsSweepAt.set(repo, now)
 
-    await this.fetchSignalsFor(this.forRepo(repo).filter(s => s.pr.status === 'open' && this.wantsDetail(s)))
+    await this.fetchSignalsFor(this.signalsSweepCandidates(repo))
   }
 
-  private async fetchSignalsFor(snapshots: PullSnapshot[]) {
+  private signalsSweepCandidates(repo: string): PullSnapshot[] {
+    return this.forRepo(repo).filter(s => s.pr.status === 'open' && this.wantsDetail(s))
+  }
+
+  /** `onBatch` gets how many have been read so far. */
+  private async fetchSignalsFor(snapshots: PullSnapshot[], onBatch?: (done: number) => void) {
     const keys = new Map(snapshots.map(s => [s.pr.nodeId, s.pr.key]))
     const ids = [...keys.keys()]
 
@@ -221,6 +233,7 @@ export class SyncEngine {
         await this.options.store.putSnapshots(changed)
         this.options.onChange?.(changed)
       }
+      onBatch?.(Math.min(i + SIGNALS_BATCH_SIZE, ids.length))
     }
   }
 
@@ -250,11 +263,14 @@ export class SyncEngine {
     this.options.onChange?.([updated])
   }
 
-  /** At most one sync per repo; a concurrent call joins the running one. */
-  sync(repo: string): Promise<SyncResult> {
+  /**
+   * At most one sync per repo; a concurrent call joins the running one. An initial sync
+   * reads in smaller batches and waits for checks too, so its progress can be shown.
+   */
+  sync(repo: string, options: { initial?: boolean } = {}): Promise<SyncResult> {
     const existing = this.running.get(repo)
     if (existing) return existing
-    const run = this.runSync(repo).finally(() => this.running.delete(repo))
+    const run = this.runSync(repo, options.initial ?? false).finally(() => this.running.delete(repo))
     this.running.set(repo, run)
     return run
   }
@@ -263,8 +279,31 @@ export class SyncEngine {
     return this.all().filter(s => s.pr.repo === repo)
   }
 
-  private async runSync(repo: string): Promise<SyncResult> {
-    const { host, store } = this.options
+  private async runSync(repo: string, initial: boolean): Promise<SyncResult> {
+    const result = await this.syncPulls(repo, initial ? INITIAL_BATCH_SIZE : BATCH_SIZE)
+    if (initial) await this.readInitialChecks(repo)
+    return result
+  }
+
+  /** Reads checks for the PRs the viewer has a part in, as the signals sweep would. */
+  private async readInitialChecks(repo: string) {
+    const { onProgress } = this.options
+    const candidates = this.signalsSweepCandidates(repo)
+    const total = candidates.length
+    // Counts as this interval's sweep, so the regular one doesn't read it all again.
+    this.lastSignalsSweepAt.set(repo, this.now())
+
+    onProgress?.({ repo, stage: 'checks', done: 0, total })
+    try {
+      await this.fetchSignalsFor(candidates, done => onProgress?.({ repo, stage: 'checks', done, total }))
+    } catch {
+      // Checks say nothing about the sync, and the regular sweep reads them again later.
+    }
+    onProgress?.({ repo, stage: 'done', done: 0, total: 0 })
+  }
+
+  private async syncPulls(repo: string, batchSize: number): Promise<SyncResult> {
+    const { host, store, onProgress } = this.options
     const meta = await store.getSyncMeta(repo)
     const now = this.now()
     const fullWalk = meta.etag === null || now - meta.lastFullAt >= FULL_WALK_INTERVAL_MS
@@ -274,7 +313,7 @@ export class SyncEngine {
     if (first.kind === 'not_modified') {
       await this.refreshInvolved(repo, false)
       // Still finish anything an earlier run left behind.
-      await this.fetchPendingDetails(repo)
+      await this.fetchPendingDetails(repo, batchSize)
       await this.sweepThreadStates(repo)
       return { repo, notModified: true, pushed: [] }
     }
@@ -283,6 +322,7 @@ export class SyncEngine {
     const cachedByKey = new Map(cached.map(p => [p.key, p]))
     const listed = [...first.pulls]
     let hasNext = first.hasNext
+    onProgress?.({ repo, stage: 'listing', done: listed.length, total: null })
 
     // Sorted by update time, so a page ending on a known PR ends the news.
     for (let page = 2; hasNext; page++) {
@@ -292,6 +332,7 @@ export class SyncEngine {
       if (next.kind !== 'page') break
       listed.push(...next.pulls)
       hasNext = next.hasNext
+      onProgress?.({ repo, stage: 'listing', done: listed.length, total: null })
     }
 
     const diff = diffIndex({ cached, listed, complete: !hasNext })
@@ -319,7 +360,7 @@ export class SyncEngine {
     // Activity on a PR the viewer isn't part of may be someone mentioning them.
     const news = [...diff.added, ...diff.updated].some(p => !this.wantsDetail(this.snapshots.get(p.key)!))
     await this.refreshInvolved(repo, news)
-    await this.fetchPendingDetails(repo)
+    await this.fetchPendingDetails(repo, batchSize)
     await this.sweepThreadStates(repo)
 
     return { repo, notModified: false, pushed: diff.pushed.map(p => p.key) }
@@ -392,23 +433,34 @@ export class SyncEngine {
   }
 
   /** Fetches what's stale, the viewer's own PRs first, so they show up soonest. */
-  private async fetchPendingDetails(repo: string) {
+  private async fetchPendingDetails(repo: string, batchSize: number) {
     const { viewer, onProgress } = this.options
     const rank = (s: PullSnapshot) => ROLE_ORDER.indexOf(deriveRole(s, viewer))
     const queue = this.forRepo(repo)
       .filter(s => needsDetail(s) && this.wantsDetail(s))
       .sort((a, b) => rank(a) - rank(b) || b.pr.updatedAt.localeCompare(a.pr.updatedAt))
+    const total = queue.length
 
-    if (queue.length) onProgress?.({ repo, pending: queue.length })
-    await this.fetchDetailsFor(repo, queue, pending => onProgress?.({ repo, pending }))
+    onProgress?.({ repo, stage: 'threads', done: 0, total })
+    await this.fetchDetailsFor(repo, queue, {
+      batchSize,
+      onBatch: done => onProgress?.({ repo, stage: 'threads', done, total }),
+    })
   }
 
-  /** Fetches in batches, in the given order, saving each batch as it arrives. */
-  private async fetchDetailsFor(repo: string, snapshots: PullSnapshot[], onBatch?: (pending: number) => void) {
+  /**
+   * Fetches in batches, in the given order, saving each batch as it arrives.
+   * `onBatch` gets how many have been fetched so far.
+   */
+  private async fetchDetailsFor(
+    repo: string,
+    snapshots: PullSnapshot[],
+    { batchSize = BATCH_SIZE, onBatch }: { batchSize?: number; onBatch?: (done: number) => void } = {},
+  ) {
     const { store, onChange } = this.options
     const queue = [...snapshots]
     while (queue.length) {
-      const batch = queue.splice(0, BATCH_SIZE)
+      const batch = queue.splice(0, batchSize)
       const fetched = await this.fetchBatch(
         repo,
         batch.map(s => s.pr.nodeId),
@@ -425,7 +477,7 @@ export class SyncEngine {
       const returned = new Set(merged.map(s => s.pr.nodeId))
       const missing = batch.filter(s => !returned.has(s.pr.nodeId))
       if (missing.length) await this.markUnavailable(missing)
-      onBatch?.(queue.length)
+      onBatch?.(snapshots.length - queue.length)
     }
   }
 

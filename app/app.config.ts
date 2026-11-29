@@ -9,6 +9,8 @@ export default defineAppConfig({
     dashboardResizeHandle: { base: 'before:transition-colors hover:before:bg-primary/40 active:before:bg-primary/60' },
     // The theme fixes the height to one line, and some of ours wrap.
     tooltip: { slots: { content: 'h-auto min-h-6 max-w-80' } },
+    // The theme's bg-elevated/75 is lighter than the dark app, so it washes the app out.
+    modal: { slots: { overlay: 'bg-black/30 dark:bg-black/60' } },
     // Neutral tabs as the app draws them. Pills are its one segmented control: a quiet,
     // edged track whose selected segment is raised, white in light and a lighter grey in
     // dark. Links get a 2px underline that sits on the line below and grows upward. The

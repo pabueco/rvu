@@ -1,12 +1,10 @@
 <script setup lang="ts">
 import { isRunning } from '@core/actions/run'
-import { isYourMove } from '@core/domain/stackTurn'
 import { folderById, type FolderId } from '@core/views/folders'
 import { navHints } from '@core/views/navHints'
-import { groupByTurn } from '@core/views/overview'
 import { isLongWaiting } from '@core/views/threadViews'
 
-const { sidebar, repos, selection, select, folderCounts, waitingThreads, overviewItems } = useWorkspace()
+const { sidebar, repos, selection, select, folderCounts, waitingThreads, yourMoves } = useWorkspace()
 const { setSidebarHidden, checkouts } = usePreferences()
 const { worktrees } = useWorktrees()
 const { groups: worktreeGroups } = useWorktreesPage()
@@ -22,13 +20,6 @@ const actions = folderById('actions')
 
 const isCurrent = (id: FolderId) => selection.value.kind === 'folder' && selection.value.id === id
 const openFolder = (id: FolderId) => select({ kind: 'folder', id })
-
-/** Stacks and PRs in every repo where it's the viewer's move, merging included. */
-const yourMoves = computed(() =>
-  groupByTurn([...overviewItems.value.values()].flat(), 'activity')
-    .filter(g => isYourMove(g.turn))
-    .reduce((count, g) => count + g.items.length, 0),
-)
 
 /** Waiting on others is no task; having waited two days or more is worth a nudge. */
 const lateWaiting = computed(() => waitingThreads.value.filter(t => isLongWaiting(t, now.value)).length)

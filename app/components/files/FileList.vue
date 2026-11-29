@@ -11,7 +11,11 @@ const { currentPr, viewer } = useWorkspace()
 const files = usePrFiles()
 const { isCollapsed, toggle } = useCollapsed()
 const attempt = useAttempt()
-const checkoutOpen = ref(false)
+const { chooseCheckout } = useChooseCheckout()
+
+async function chooseCurrentCheckout() {
+  if (currentPr.value) await chooseCheckout(currentPr.value.repo)
+}
 
 const local = computed(() => files.state.value?.local ?? null)
 const sync = computed(() => files.localVersion.value?.sync ?? null)
@@ -186,7 +190,7 @@ async function toggleSeen(file: FileChange) {
             variant="link"
             color="neutral"
             class="shrink-0 p-0"
-            @click="checkoutOpen = true"
+            @click="chooseCurrentCheckout"
           />
         </template>
         <template v-else-if="files.source.value === 'difference' && files.localVersion.value && currentPr">
@@ -293,7 +297,5 @@ async function toggleSeen(file: FileChange) {
         />
       </template>
     </div>
-
-    <CheckoutDialog v-if="currentPr" v-model:open="checkoutOpen" :repo="currentPr.repo" />
   </section>
 </template>

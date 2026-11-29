@@ -17,11 +17,12 @@ import {
 import { titleParserFor } from '@core/domain/prTitle'
 import { deriveRole, type PrRole } from '@core/domain/roles'
 import { findStackName } from '@core/domain/stackNames'
+import { isYourMove } from '@core/domain/stackTurn'
 import { DEFAULT_POLICY, hasGraphiteComment, type StatePolicy } from '@core/domain/threadState'
 import { deriveThreadViews, type ThreadView } from '@core/domain/threadView'
 import type { PullRequest, PullSnapshot } from '@core/domain/types'
 import { type FilterableFolder, folderById, isFilterable } from '@core/views/folders'
-import { buildOverviewItems, type OverviewItem } from '@core/views/overview'
+import { buildOverviewItems, groupByTurn, type OverviewItem } from '@core/views/overview'
 import { filterByRole, roleCounts, type RoleCounts } from '@core/views/roleFilter'
 import { isPage } from '@core/views/selection'
 import { buildSidebarRepo, type SidebarInput, type SidebarRepo, stackMembership } from '@core/views/sidebar'
@@ -49,6 +50,7 @@ import {
   selectedThreadKey,
   selection,
   snapshots,
+  syncStates,
   viewer,
 } from './state'
 
@@ -200,6 +202,23 @@ export const currentThreadTree = computed<GroupNode<ThreadView>[] | null>(() => 
     t => t.pr.key,
     stackOf.value,
   )
+})
+
+/** Stacks and PRs in every repo where it's the viewer's move, merging included. */
+export const yourMoves = computed(() =>
+  groupByTurn([...overviewItems.value.values()].flat(), 'activity')
+    .filter(g => isYourMove(g.turn))
+    .reduce((count, g) => count + g.items.length, 0),
+)
+
+/** Repos with nothing to show yet because their first sync hasn't finished, rather than having no PRs. */
+export const loadingRepos = computed(() => {
+  const withPrs = new Set([...snapshots.value.values()].map(s => s.pr.repo))
+  return repos.value.filter(repo => {
+    const state = syncStates.value[repo]
+    const neverSynced = !state || (state.lastSyncedAt === null && state.error === null)
+    return !withPrs.has(repo) && neverSynced
+  })
 })
 
 export const inboxThreads = computed(() => runView(inboxView, threads.value)[0]!.threads)
