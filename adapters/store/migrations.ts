@@ -82,7 +82,7 @@ export const MIGRATIONS: string[][] = [
   ['ALTER TABLE draft ADD COLUMN edit TEXT'],
 ]
 
-export const CACHE_VERSION = 12
+export const CACHE_VERSION = 13
 
 export async function migrate(db: Db) {
   const [row] = await db.select('PRAGMA user_version')
