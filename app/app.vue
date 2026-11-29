@@ -90,8 +90,8 @@ const rejected = computed<GhStatus | null>(() =>
         {{ error }}
       </main>
       <template v-else-if="status">
-        <SetupScreen v-if="!ready" :status="status" :checking="checking" @retry="check" />
-        <SetupScreen v-else-if="rejected" :status="rejected" :checking="checking" @retry="check" />
+        <OnboardingGitHubPanel v-if="!ready" :status="status" :checking="checking" @retry="check" />
+        <OnboardingGitHubPanel v-else-if="rejected" :status="rejected" :checking="checking" manual @retry="check" />
         <main
           v-else-if="phase === 'failed'"
           class="h-full flex items-center justify-center p-8 text-sm text-muted select-text"
