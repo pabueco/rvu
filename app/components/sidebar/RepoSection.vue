@@ -5,7 +5,7 @@ import { collapseKeys } from '@core/views/collapseKeys'
 import type { SidebarRepo } from '@core/views/sidebar'
 
 const props = defineProps<{ section: SidebarRepo }>()
-const { removeRepo, providerModeOf, providerOf, setProviderMode } = useWorkspace()
+const { removeRepo, providerModeOf, providerOf, setProviderMode, loadingRepos } = useWorkspace()
 const { isCollapsed, toggle } = useCollapsed()
 const { openSettings } = useAppDialogs()
 
@@ -14,6 +14,7 @@ const branchesKey = computed(() => collapseKeys.branches(props.section.repo))
 const groupKey = (role: PrRole) => collapseKeys.role(props.section.repo, role)
 const defaultCollapsed = (role: PrRole) => role === 'other'
 const visibleGroups = computed(() => props.section.groups.filter(g => g.count > 0))
+const loading = computed(() => loadingRepos.value.includes(props.section.repo))
 
 const { chooseCheckout } = useChooseCheckout()
 
@@ -89,7 +90,11 @@ const menu = computed(() => [
     </div>
 
     <template v-if="!isCollapsed(repoKey, false)">
-      <p v-if="!visibleGroups.length" class="px-2 text-sm text-muted">No open PRs yet.</p>
+      <p v-if="!visibleGroups.length && loading" class="flex items-center gap-1.5 px-2 text-sm text-muted">
+        <UIcon name="i-lucide-loader-circle" class="size-3.5 animate-spin" />
+        Loading open PRs…
+      </p>
+      <p v-else-if="!visibleGroups.length" class="px-2 text-sm text-muted">No open PRs yet.</p>
 
       <div v-for="group in visibleGroups" :key="group.role" class="pt-2">
         <SidebarSectionHeader
