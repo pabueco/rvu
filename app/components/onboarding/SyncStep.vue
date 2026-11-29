@@ -26,6 +26,9 @@ const stages = computed(() =>
   })),
 )
 
+// The stage being worked on, or the last one once everything has moved past it.
+const headline = computed(() => (stages.value.find(s => s.status === 'now') ?? stages.value.at(-1))?.label)
+
 const failures = computed(() =>
   props.repos.flatMap(repo => {
     const error = syncStates.value[repo]?.error
@@ -46,7 +49,13 @@ const hint = computed(() => (props.mode === 'setup' ? 'The app opens when this f
 <template>
   <div class="flex min-h-0 flex-1 flex-col">
     <div class="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 pb-5">
-      <UProgress :model-value="percent" status />
+      <div class="space-y-2">
+        <div class="flex items-baseline justify-between gap-3 text-sm">
+          <span class="text-highlighted">{{ headline }}</span>
+          <span class="text-muted tabular-nums">{{ percent }}%</span>
+        </div>
+        <UProgress :model-value="percent" />
+      </div>
 
       <ul class="space-y-2 text-sm">
         <li v-for="stage in stages" :key="stage.stage" class="flex items-center gap-2.5">

@@ -24,6 +24,8 @@ let stopListening: (() => void)[] = []
 onMounted(async () => {
   stopListening = await Promise.all([
     listenTo('menu-add-repo', () => {
+      // The setup panel is already the way to add repos.
+      if (onboardingActive.value) return
       addRepoOpen.value = true
     }),
     listenTo('menu-reload', () => void reload()),

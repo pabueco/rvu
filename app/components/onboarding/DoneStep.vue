@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { plural } from '@core/domain/words'
 import { CHECK_BADGES, STEP_BADGES } from '~/lib/badges'
 
 const props = defineProps<{ repos: string[] }>()
@@ -7,11 +8,16 @@ const { yourMoves, folderCounts } = useWorkspace()
 const { checkouts } = usePreferences()
 const { finish } = useOnboarding()
 
-const counts = computed(() => [
-  { label: 'PRs need you', value: yourMoves.value, class: 'text-primary' },
-  { label: 'threads in your inbox', value: folderCounts.value.inbox, class: 'text-highlighted' },
-  { label: 'waiting on others', value: folderCounts.value.waiting, class: CHECK_BADGES.waiting.text },
-])
+const counts = computed(() => {
+  const needYou = yourMoves.value
+  const inbox = folderCounts.value.inbox
+
+  return [
+    { label: needYou === 1 ? 'PR needs you' : 'PRs need you', value: needYou, class: 'text-primary' },
+    { label: inbox === 1 ? 'thread in your inbox' : 'threads in your inbox', value: inbox, class: 'text-highlighted' },
+    { label: 'waiting on others', value: folderCounts.value.waiting, class: CHECK_BADGES.waiting.text },
+  ]
+})
 
 const FOLDERS = [
   { name: 'Inbox', meaning: 'Threads where it’s your turn, newest first.' },
@@ -21,6 +27,10 @@ const FOLDERS = [
 
 // Taken once, so a repo given a checkout here stays in the list with its tick.
 const withoutCheckout = props.repos.filter(repo => !checkouts.value[repo])
+const checkoutHeading =
+  withoutCheckout.length === 1
+    ? 'One repo still has no local checkout'
+    : `${plural(withoutCheckout.length, 'repo')} still have no local checkout`
 </script>
 
 <template>
@@ -46,7 +56,7 @@ const withoutCheckout = props.repos.filter(repo => !checkouts.value[repo])
       </dl>
 
       <section v-if="withoutCheckout.length" class="space-y-2 border-t border-default pt-4">
-        <h3 class="font-semibold text-highlighted">Some repos still have no local checkout</h3>
+        <h3 class="font-semibold text-highlighted">{{ checkoutHeading }}</h3>
         <OnboardingCheckoutRows :repos="withoutCheckout" />
       </section>
     </div>
