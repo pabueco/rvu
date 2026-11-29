@@ -1,6 +1,7 @@
 import { parseBranchSummary } from '@adapters/git/branchSummary'
 import { localBranchesFromGtState } from '@adapters/graphite/state'
 import type { LocalBranch, PullSnapshot } from '@core/domain/types'
+import type { SyncProgress } from '@core/sync/engine'
 import { HostError } from '@core/sync/interfaces'
 import { nextDelayMs } from '@core/sync/schedule'
 import { openHeadRefs } from '@core/views/sidebar'
@@ -41,6 +42,7 @@ const idleState = (): RepoSyncState => ({
   error: null,
   offline: false,
   nextSyncAt: null,
+  progress: null,
 })
 
 export function publish(changed: PullSnapshot[]) {
@@ -49,11 +51,20 @@ export function publish(changed: PullSnapshot[]) {
   snapshots.value = next
 }
 
-export function stateOf(repo: string): RepoSyncState {
+function stateOf(repo: string): RepoSyncState {
   // Read it back after assigning: `??=` evaluates to the raw object, and changes
   // to that wouldn't reach the UI. Only the read goes through the reactive proxy.
   syncStates.value[repo] ??= idleState()
   return syncStates.value[repo]
+}
+
+/** For the engine's reports. Only an initial sync's progress is kept, and only until it's done. */
+export function recordProgress(progress: SyncProgress) {
+  const { repo, stage, done, total } = progress
+  const state = stateOf(repo)
+  state.pending = stage === 'threads' && total !== null ? total - done : 0
+  // The polls after an initial sync report too, and mustn't move a finished bar back.
+  if (state.progress && state.progress.stage !== 'done') state.progress = progress
 }
 
 function schedule(repo: string, error: unknown = null) {
@@ -108,19 +119,23 @@ export function forgetClosedGroups(syncedRepo?: string) {
   pruneCollapsedGroups({ repos: repos.value, openPrKeys })
 }
 
-export async function syncRepo(repo: string, force = false) {
+/** With `initial`, the sync shows its progress and reads checks before it ends. */
+export async function syncRepo(repo: string, options: { force?: boolean; initial?: boolean } = {}) {
+  const { force = false, initial = false } = options
   const { host, engine } = services()
   if (!repos.value.includes(repo)) return
   void refreshLocalBranches(repo, force)
   const state = stateOf(repo)
   state.syncing = true
+  if (initial) state.progress = { repo, stage: 'listing', done: 0, total: null }
   let error: unknown = null
   try {
-    await engine.sync(repo)
+    await engine.sync(repo, { initial })
     forgetClosedGroups(repo)
     // Nothing is wrong with the sync if this fails, and the next poll tries again.
     if (currentPr.value?.repo === repo) await engine.refreshSignals(currentPr.value.key).catch(() => {})
-    void engine.sweepSignals(repo).catch(() => {})
+    // An initial sync has read the checks already.
+    if (!initial) void engine.sweepSignals(repo).catch(() => {})
     failures.delete(repo)
     state.lastSyncedAt = Date.now()
     state.error = null
@@ -153,7 +168,7 @@ export async function reload() {
       open ? engine.refresh(open).catch(() => {}) : null,
       ...repos.value.map(async repo => {
         engine.expireSweeps(repo)
-        await syncRepo(repo, true)
+        await syncRepo(repo, { force: true })
         await engine.sweepSignals(repo).catch(() => {})
       }),
     ])

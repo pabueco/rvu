@@ -2,6 +2,7 @@ import type { MentionableUser } from '@core/compose/editing'
 import type { SavedStackName } from '@core/domain/stackNames'
 import { emptyLocalState, type LocalState } from '@core/domain/threadView'
 import type { LocalBranch, PullSnapshot, RepoLabel, Viewer } from '@core/domain/types'
+import type { SyncProgress } from '@core/sync/engine'
 import type { RateBudget } from '@core/sync/interfaces'
 import type { PrTab, Selection } from '@core/views/selection'
 
@@ -12,6 +13,8 @@ export interface RepoSyncState {
   error: string | null
   offline: boolean
   nextSyncAt: number | null
+  /** How far an initial sync has got, kept at `done` once there. Null while only regular syncs ran. */
+  progress: SyncProgress | null
 }
 
 // A desktop app has one workspace, so a single shared instance is the simple choice.
@@ -19,6 +22,8 @@ export const phase = ref<'loading' | 'ready' | 'auth_failed' | 'failed'>('loadin
 export const failure = ref<string | null>(null)
 export const viewer = shallowRef<Viewer | null>(null)
 export const repos = ref<string[]>([])
+/** Whether first-run setup shows. It's on when the workspace opens without repos. */
+export const onboarding = ref(false)
 export const snapshots = shallowRef(new Map<string, PullSnapshot>())
 export const syncStates = ref<Record<string, RepoSyncState>>({})
 /** GitHub's rate limits by resource, as of the last sync. */
