@@ -14,13 +14,12 @@ const setup = computed(() => props.mode === 'setup')
 
 const title = computed(() => {
   if (step.value === 'repos') return setup.value ? 'Set up rvu' : 'Add repos'
-  if (step.value === 'sync') return 'Getting your PRs'
-  return 'You’re set'
+  if (step.value === 'sync') return 'Syncing pull requests'
+  return 'Setup complete'
 })
 
 const description = computed(() => {
   if (step.value === 'sync') return new Intl.ListFormat('en', { type: 'conjunction' }).format(chosen.value)
-  if (step.value === 'repos' && setup.value) return 'Your PR conversations, sorted by whose turn it is.'
   return undefined
 })
 

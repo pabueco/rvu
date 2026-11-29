@@ -50,7 +50,7 @@ async function addTyped() {
   const { repo } = resolved
   // Following it again would start no sync, so the panel would wait for nothing.
   if (followed.value.includes(repo)) {
-    inputError.value = `rvu already follows ${repo}.`
+    inputError.value = `${repo} is already added.`
     return
   }
 
@@ -61,7 +61,7 @@ async function addTyped() {
 }
 
 const syncLabel = computed(() => `Sync ${plural(ticked.size, 'repo')}`)
-const hint = computed(() => (props.mode === 'setup' ? 'You can add more later from File › Add Repo' : undefined))
+const hint = computed(() => (props.mode === 'setup' ? 'Add more later from File › Add Repo…' : undefined))
 
 function sync() {
   // In the order they're listed, not the order they were ticked.
@@ -88,12 +88,12 @@ function sync() {
         </template>
       </UAlert>
 
-      <h3 class="font-semibold text-highlighted">Which repos should rvu follow?</h3>
+      <h3 class="font-semibold text-highlighted">Select repos to sync</h3>
 
       <ul
         v-if="loadingSuggestions"
         class="divide-y divide-default rounded-md border border-default"
-        aria-label="Loading suggestions"
+        aria-label="Loading suggested repos"
       >
         <li v-for="n in 3" :key="n" class="flex items-center gap-3 px-3 py-2.5">
           <USkeleton class="size-4 rounded-sm" />
@@ -123,7 +123,7 @@ function sync() {
             <UInput
               v-model="input"
               class="flex-1"
-              placeholder="owner/name or a github.com link"
+              placeholder="owner/name or GitHub repo URL"
               autocapitalize="off"
               autocomplete="off"
               spellcheck="false"

@@ -54,7 +54,7 @@ const emptyMessage = computed(() => {
     if (load === 'failed') return 'Couldn’t load this PR’s threads. Select it again to retry.'
     return 'No threads on this PR yet.'
   }
-  if (loadingRepos.value.length) return 'Still fetching PRs…'
+  if (loadingRepos.value.length) return 'Loading open PRs…'
   const folder = filterableFolder.value
   return folder ? folderEmptyMessage(folder, folderFilters.value[folder]) : ''
 })

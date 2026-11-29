@@ -14,23 +14,23 @@ const emit = defineEmits<{ retry: [] }>()
 
 const POLL_MS = 3000
 const TITLE = 'Set up rvu'
-const DESCRIPTION = 'rvu has no login of its own. It uses your GitHub CLI session.'
+const DESCRIPTION = 'rvu uses your GitHub CLI credentials.'
 
 const copy = useCopy()
 const windowFocused = useWindowFocus()
 
 const instructions = computed(() => {
   if (!props.status.installed) {
-    return { title: 'Install the GitHub CLI and log in', commands: ['brew install gh', 'gh auth login'] }
+    return { title: 'Install the GitHub CLI and sign in', commands: ['brew install gh', 'gh auth login'] }
   }
-  return { title: 'Log in to the GitHub CLI', commands: ['gh auth login'] }
+  return { title: 'Sign in with the GitHub CLI', commands: ['gh auth login'] }
 })
 
 const runLine = computed(() =>
   instructions.value.commands.length === 1 ? 'Run this in a terminal.' : 'Run these in a terminal.',
 )
 
-const hint = computed(() => (props.manual ? undefined : 'Checks again when you come back to rvu'))
+const hint = computed(() => (props.manual ? undefined : 'Return to rvu after signing in.'))
 // Polls would make the button blink every few seconds, so only an asked-for check shows.
 const checkingShown = computed(() => props.manual && props.checking)
 
@@ -79,12 +79,12 @@ watch(windowFocused, focused => {
 
         <p v-if="!manual" class="flex items-center gap-2 text-muted">
           <UIcon name="i-lucide-loader-circle" class="size-4 animate-spin text-primary" />
-          Looking for your login. This moves on by itself.
+          Waiting for GitHub sign-in…
         </p>
       </div>
 
       <OnboardingFooter :hint="hint">
-        <UButton label="Check now" variant="soft" color="neutral" :loading="checkingShown" @click="emit('retry')" />
+        <UButton label="Check sign-in" variant="soft" color="neutral" :loading="checkingShown" @click="emit('retry')" />
       </OnboardingFooter>
     </template>
   </UModal>

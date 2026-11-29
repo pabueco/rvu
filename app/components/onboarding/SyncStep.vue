@@ -10,8 +10,8 @@ const { syncStates, syncRepo } = useWorkspace()
 
 const STAGE_LABELS: Record<StageRowStage, string> = {
   listing: 'Listing open PRs',
-  threads: 'Fetching threads on PRs you’re part of',
-  checks: 'Checking CI and reviews',
+  threads: 'Fetching PR threads',
+  checks: 'Fetching CI checks and review status',
 }
 
 const progress = computed(() => props.repos.map(repo => syncStates.value[repo]?.progress ?? null))
@@ -34,7 +34,7 @@ const failures = computed(() =>
     const error = syncStates.value[repo]?.error
     if (!error) return []
     const retry: ButtonProps = {
-      label: 'Try again',
+      label: 'Retry',
       color: 'error',
       variant: 'soft',
       onClick: () => void syncRepo(repo, { initial: true }),
@@ -43,7 +43,7 @@ const failures = computed(() =>
   }),
 )
 
-const hint = computed(() => (props.mode === 'setup' ? 'The app opens when this finishes' : undefined))
+const hint = computed(() => (props.mode === 'setup' ? 'You can use the app after the sync.' : undefined))
 </script>
 
 <template>
@@ -77,15 +77,11 @@ const hint = computed(() => (props.mode === 'setup' ? 'The app opens when this f
         orientation="horizontal"
       />
 
-      <p class="text-sm text-dimmed">
-        Takes up to a minute for a busy repo. rvu keeps all of it, so it opens straight away from now on.
-      </p>
-
       <section class="space-y-2 border-t border-default pt-4">
         <div>
-          <h3 class="font-semibold text-highlighted">While you wait: where’s your local checkout?</h3>
+          <h3 class="font-semibold text-highlighted">Local checkouts:</h3>
           <p class="text-sm text-muted">
-            rvu opens files in your editor and shows your worktrees and Graphite branches from it.
+            Select a local clone to open files in your editor and see worktrees and Graphite branches.
           </p>
         </div>
         <OnboardingCheckoutRows :repos="repos" />
@@ -95,7 +91,7 @@ const hint = computed(() => (props.mode === 'setup' ? 'The app opens when this f
     <OnboardingFooter :hint="hint">
       <UButton
         v-if="mode === 'add'"
-        label="Keep working"
+        label="Sync in background"
         variant="soft"
         color="neutral"
         @click="$emit('keepWorking')"

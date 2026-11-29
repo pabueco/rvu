@@ -40,7 +40,7 @@ const time = computed(() => (overviewSort.value === 'waiting' ? 'waiting' : 'upd
 const timeLabel = computed(() => (time.value === 'waiting' ? 'Waiting' : 'Updated'))
 
 const emptyMessage = computed(() => {
-  if (loadingRepos.value.length) return 'Still fetching PRs…'
+  if (loadingRepos.value.length) return 'Loading open PRs…'
   const where = overviewRepo.value ? ' in this repo' : ''
   switch (overviewFilter.value) {
     case 'mine':
