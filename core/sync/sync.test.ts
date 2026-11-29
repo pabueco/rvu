@@ -223,6 +223,7 @@ class FakeHost implements HostAdapter {
     if (this.involvedError) throw this.involvedError
     return new Set(this.involved ?? this.pulls.map(p => p.number))
   }
+  listInvolvedRepos = async () => []
 
   viewer = async () => viewer
   repoInfo = async (repo: string) => ({ key: repo, canPush: true })
