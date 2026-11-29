@@ -1,0 +1,96 @@
+<script setup lang="ts">
+import type { ButtonProps } from '@nuxt/ui'
+import { stageRows, syncPercent, type StageRowStage } from '@core/views/syncProgress'
+import { STEP_BADGES } from '~/lib/badges'
+
+const props = defineProps<{ repos: string[]; mode: 'setup' | 'add' }>()
+defineEmits<{ keepWorking: [] }>()
+
+const { syncStates, syncRepo } = useWorkspace()
+
+const STAGE_LABELS: Record<StageRowStage, string> = {
+  listing: 'Listing open PRs',
+  threads: 'Fetching threads on PRs you’re part of',
+  checks: 'Checking CI and reviews',
+}
+
+const progress = computed(() => props.repos.map(repo => syncStates.value[repo]?.progress ?? null))
+const percent = computed(() => syncPercent(progress.value))
+
+const stages = computed(() =>
+  stageRows(progress.value).map(row => ({
+    ...row,
+    label: STAGE_LABELS[row.stage],
+    badge: STEP_BADGES[row.status],
+    labelClass: row.status === 'now' ? 'text-highlighted' : 'text-muted',
+  })),
+)
+
+const failures = computed(() =>
+  props.repos.flatMap(repo => {
+    const error = syncStates.value[repo]?.error
+    if (!error) return []
+    const retry: ButtonProps = {
+      label: 'Try again',
+      color: 'error',
+      variant: 'soft',
+      onClick: () => void syncRepo(repo, { initial: true }),
+    }
+    return [{ repo, title: `Couldn’t sync ${repo}`, error, actions: [retry] }]
+  }),
+)
+
+const hint = computed(() => (props.mode === 'setup' ? 'The app opens when this finishes' : undefined))
+</script>
+
+<template>
+  <div class="flex min-h-0 flex-1 flex-col">
+    <div class="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 pb-5">
+      <UProgress :model-value="percent" status />
+
+      <ul class="space-y-2 text-sm">
+        <li v-for="stage in stages" :key="stage.stage" class="flex items-center gap-2.5">
+          <UIcon :name="stage.badge.icon" class="size-4 shrink-0" :class="stage.badge.text" />
+          <span class="flex-1" :class="stage.labelClass">{{ stage.label }}</span>
+          <span v-if="stage.count" class="text-xs text-dimmed tabular-nums">{{ stage.count }}</span>
+        </li>
+      </ul>
+
+      <UAlert
+        v-for="failure in failures"
+        :key="failure.repo"
+        color="error"
+        variant="subtle"
+        icon="i-lucide-triangle-alert"
+        :title="failure.title"
+        :description="failure.error"
+        :actions="failure.actions"
+        orientation="horizontal"
+      />
+
+      <p class="text-sm text-dimmed">
+        Takes up to a minute for a busy repo. rvu keeps all of it, so it opens straight away from now on.
+      </p>
+
+      <section class="space-y-2 border-t border-default pt-4">
+        <div>
+          <h3 class="font-semibold text-highlighted">While you wait: where’s your local checkout?</h3>
+          <p class="text-sm text-muted">
+            rvu opens files in your editor and shows your worktrees and Graphite branches from it.
+          </p>
+        </div>
+        <OnboardingCheckoutRows :repos="repos" />
+      </section>
+    </div>
+
+    <OnboardingFooter :hint="hint">
+      <UButton
+        v-if="mode === 'add'"
+        label="Keep working"
+        variant="soft"
+        color="neutral"
+        @click="$emit('keepWorking')"
+      />
+    </OnboardingFooter>
+  </div>
+</template>

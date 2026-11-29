@@ -12,6 +12,7 @@ const { sidebarHidden, setSidebarHidden, setRunPanelCollapsed } = usePreferences
 const { settingsOpen, helpOpen, shortcutsOpen, addRepoOpen } = useAppDialogs()
 const { currentPrRuns, panelVisible, inActionsFolder } = useActionRuns()
 const { shown: stackShown } = useStacks()
+const { active: onboardingActive } = useOnboarding()
 
 /** For the button that brings the runs back: whether one is going, or is news. */
 const hiddenRuns = computed(() => ({
@@ -122,7 +123,8 @@ const list = computed(() => {
     <ActionsEditDialog />
     <HelpDialog v-model:open="helpOpen" />
     <ShortcutsDialog v-model:open="shortcutsOpen" />
-    <AddRepoDialog v-model:open="addRepoOpen" />
+    <OnboardingPanel v-if="onboardingActive" mode="setup" :open="true" />
+    <OnboardingPanel v-else-if="addRepoOpen" v-model:open="addRepoOpen" mode="add" />
     <DetailDiscardReviewDialog />
   </div>
 </template>

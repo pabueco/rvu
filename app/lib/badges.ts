@@ -2,6 +2,7 @@ import type { BadgeProps } from '@nuxt/ui'
 import type { PrState } from '@core/domain/prStatus'
 import type { CheckKind, ReviewVerdict } from '@core/domain/types'
 import type { DraftStatus } from '@core/drafts/drafts'
+import type { StageRow } from '@core/views/syncProgress'
 
 export type BadgeColor = NonNullable<BadgeProps['color']>
 
@@ -49,3 +50,10 @@ export const DRAFT_BADGES = {
   sending: { icon: 'i-lucide-pencil', color: 'draft', text: 'text-draft' },
   failed: { icon: 'i-lucide-triangle-alert', color: 'error', text: 'text-error' },
 } as const satisfies Record<DraftStatus, Badge>
+
+/** How far a step of setup has got, such as a stage of the first sync or a repo's checkout. */
+export const STEP_BADGES = {
+  done: { icon: 'i-lucide-circle-check', color: 'success', text: 'text-success' },
+  now: { icon: 'i-lucide-loader-circle', color: 'primary', text: 'text-primary animate-spin' },
+  later: { icon: 'i-lucide-circle-dashed', color: 'neutral', text: 'text-dimmed' },
+} as const satisfies Record<StageRow['status'], Badge>
