@@ -128,8 +128,8 @@ async function load() {
     store,
     viewer: me,
     onChange: publish,
-    onProgress: ({ repo, pending }) => {
-      stateOf(repo).pending = pending
+    onProgress: ({ repo, stage, done, total }) => {
+      stateOf(repo).pending = stage === 'threads' && total !== null ? total - done : 0
     },
   })
   setServices({ host, store, engine })
