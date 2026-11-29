@@ -1,5 +1,5 @@
 import { HostError } from '@core/sync/interfaces'
-import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
+import { FOCUSED_INTERVAL_MS, nextDelayMs } from '@core/sync/schedule'
 import { describe, expect, it } from 'vitest'
 import { anna, codeThread, comment, me, pr, snapshot } from './harness/builders'
 import { boot } from './harness/driver'
@@ -68,6 +68,19 @@ describe('onboarding', () => {
     expect(app.syncState('o/s').error).not.toBeNull()
     await app.retrySync('o/s')
     expect(app.syncProgress('o/s')?.stage).toBe('done')
+  })
+
+  it('a failed initial sync that the scheduled retry completes still ends in done', async () => {
+    const world = createWorld()
+    world.github.seed(snapshot(pr(1, { author: me })))
+    const app = await boot(world)
+    world.github.failNext('listOpenPulls', new HostError('network', 'offline'))
+    await app.addRepo('o/r', { initial: true })
+    expect(app.syncState('o/r').error).not.toBeNull()
+
+    await app.passTime(nextDelayMs({ focused: true, consecutiveFailures: 1, lastError: null, budget: null, now: 0 }))
+    expect(app.syncProgress('o/r')?.stage).toBe('done')
+    expect(app.syncState('o/r').error).toBeNull()
   })
 
   it('a repo counts as loading until its first sync', async () => {

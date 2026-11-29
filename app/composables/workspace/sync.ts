@@ -119,15 +119,23 @@ export function forgetClosedGroups(syncedRepo?: string) {
   pruneCollapsedGroups({ repos: repos.value, openPrKeys })
 }
 
-/** With `initial`, the sync shows its progress and reads checks before it ends. */
+/**
+ * With `initial`, the sync shows its progress and reads checks before it ends. A repo whose
+ * initial sync hasn't reached `done` keeps syncing that way, whoever starts the next one,
+ * so a scheduled retry after a failure still finishes the bar.
+ */
 export async function syncRepo(repo: string, options: { force?: boolean; initial?: boolean } = {}) {
-  const { force = false, initial = false } = options
+  const { force = false } = options
   const { host, engine } = services()
   if (!repos.value.includes(repo)) return
   void refreshLocalBranches(repo, force)
   const state = stateOf(repo)
+  const unfinished = state.progress !== null && state.progress.stage !== 'done'
+  const initial = Boolean(options.initial) || unfinished
   state.syncing = true
-  if (initial) state.progress = { repo, stage: 'listing', done: 0, total: null }
+  // Only a fresh start resets the bar. Carrying on, as a focus refresh joining a running
+  // initial sync does, would move it backwards.
+  if (options.initial) state.progress = { repo, stage: 'listing', done: 0, total: null }
   let error: unknown = null
   try {
     await engine.sync(repo, { initial })
