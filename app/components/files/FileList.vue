@@ -13,6 +13,10 @@ const { isCollapsed, toggle } = useCollapsed()
 const attempt = useAttempt()
 const { chooseCheckout } = useChooseCheckout()
 
+async function chooseCurrentCheckout() {
+  if (currentPr.value) await chooseCheckout(currentPr.value.repo)
+}
+
 const local = computed(() => files.state.value?.local ?? null)
 const sync = computed(() => files.localVersion.value?.sync ?? null)
 
@@ -186,7 +190,7 @@ async function toggleSeen(file: FileChange) {
             variant="link"
             color="neutral"
             class="shrink-0 p-0"
-            @click="currentPr && chooseCheckout(currentPr.repo)"
+            @click="chooseCurrentCheckout"
           />
         </template>
         <template v-else-if="files.source.value === 'difference' && files.localVersion.value && currentPr">
