@@ -80,6 +80,7 @@ function sync() {
         :icon="STEP_BADGES.done.icon"
         color="success"
         variant="subtle"
+        orientation="horizontal"
         :ui="{ root: 'px-2.5 py-2', title: 'font-normal text-muted', icon: 'size-4' }"
       >
         <template #title>
