@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pr, snapshot } from './harness/builders'
+import { pr, snapshot } from '@core/testing/builders'
 import { boot } from './harness/driver'
 import { addRepoToDb, addSnapshotToDb, createWorld } from './harness/world'
 

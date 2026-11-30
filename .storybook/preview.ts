@@ -4,6 +4,11 @@ import { definePreview } from '@storybook-vue/nuxt'
 import { h } from 'vue'
 import { UApp } from '#components'
 import { useColorMode } from '#imports'
+import { prListDensityPreference } from '~/composables/preferences/settings'
+import { installStoryServices } from './services'
+import { resetPreferences, resetWorkspace } from './workspace'
+
+installStoryServices()
 
 export default definePreview({
   addons: [addonA11y(), addonDocs()],
@@ -20,13 +25,30 @@ export default definePreview({
         dynamicTitle: true,
       },
     },
+    density: {
+      description: 'How tightly PR lists pack',
+      toolbar: {
+        title: 'Density',
+        icon: 'component',
+        items: [
+          { value: 'default', title: 'Comfortable' },
+          { value: 'compact', title: 'Compact' },
+        ],
+        dynamicTitle: true,
+      },
+    },
   },
-  initialGlobals: { theme: 'light' },
+  initialGlobals: { theme: 'light', density: 'default' },
+  // No story starts from another's settings.
+  beforeEach: resetPreferences,
   decorators: [
-    // What app.vue puts around everything: toasts, tooltips and modals need it.
+    // What app.vue puts around everything (toasts, tooltips and modals need it), over a fresh
+    // workspace. Seeds from the meta and the story apply inside this, after the reset.
     (story, { globals }) => ({
       setup() {
+        resetWorkspace()
         useColorMode().preference = globals.theme === 'dark' ? 'dark' : 'light'
+        void prListDensityPreference.set(globals.density === 'compact' ? 'compact' : 'default')
         return () => h(UApp, { tooltip: { delayDuration: 400 } }, () => h(story()))
       },
     }),

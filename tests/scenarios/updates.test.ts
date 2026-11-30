@@ -1,6 +1,6 @@
 import type { Action } from '@core/actions/action'
 import { describe, expect, it } from 'vitest'
-import { pr, snapshot } from './harness/builders'
+import { pr, snapshot } from '@core/testing/builders'
 import { boot, UPDATE_CHECK_EVERY_MS } from './harness/driver'
 import { addRepoToDb, createWorld, type World } from './harness/world'
 

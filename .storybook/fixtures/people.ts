@@ -1,0 +1,9 @@
+import type { Actor, Viewer } from '@core/domain/types'
+
+export const viewer: Viewer = { login: 'sam', teams: ['acme/web'] }
+
+export const sam: Actor = { login: 'sam', kind: 'user' }
+export const anna: Actor = { login: 'anna-k', kind: 'user' }
+export const jonas: Actor = { login: 'jonas', kind: 'user' }
+export const lee: Actor = { login: 'lee-wong', kind: 'user' }
+export const ciBot: Actor = { login: 'ci-bot', kind: 'bot' }

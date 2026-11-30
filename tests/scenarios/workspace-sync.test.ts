@@ -1,7 +1,7 @@
 import { FOCUSED_INTERVAL_MS, nextDelayMs, UNFOCUSED_INTERVAL_MS } from '@core/sync/schedule'
 import { HostError } from '@core/sync/interfaces'
 import { describe, expect, it } from 'vitest'
-import { anna, codeThread, comment, me, pr, snapshot } from './harness/builders'
+import { anna, codeThread, comment, me, pr, snapshot } from '@core/testing/builders'
 import { boot, CLOSED_RETENTION_MS, REFOCUS_SYNC_AFTER_MS } from './harness/driver'
 import { addRepoToDb, addSnapshotToDb, createWorld } from './harness/world'
 

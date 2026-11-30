@@ -1,7 +1,7 @@
 import type { Actor, CommentPlace, PullSnapshot, ThreadRecord } from '@core/domain/types'
 import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
 import { describe, expect, it } from 'vitest'
-import { anna, codeThread, comment, fileChange, pr, snapshot } from './harness/builders'
+import { anna, codeThread, comment, fileChange, pr, snapshot } from '@core/testing/builders'
 import { boot } from './harness/driver'
 import { addRepoToDb, createWorld } from './harness/world'
 

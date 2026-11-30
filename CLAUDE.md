@@ -34,7 +34,7 @@ Aim for a clean, maintainable architecture and clean, readable code. Keep it as 
 - Settings go through `usePreferences()`. Declare a new one with `persistedSetting` in `app/composables/preferences/`, and don't hand-write loading and saving.
 - Where files go:
   - A component's folder becomes its name prefix (`stacks/PrRow.vue` is `<StacksPrRow>`), so shared pieces sit at the top level.
-  - `components/` holds only `.vue` files and the helpers private to one folder.
+  - `components/` holds only `.vue` files, their stories, and the helpers private to one folder.
   - Anything shared goes in `app/lib/` (not `app/utils/`, which Nuxt auto-imports), composables in `app/composables/`.
   - Tauri is reached only through `app/platform/`.
 - Templates read top to bottom:
@@ -44,6 +44,18 @@ Aim for a clean, maintainable architecture and clean, readable code. Keep it as 
 - To check the UI, `scripts/drive.sh` drives a debug build on a copy of the data. Build it with `--config '{"identifier":"dev.pabueco.rvu.drive"}'`, so it never shares the installed app's storage.
 - Using Nuxt documentation from https://nuxt.com/llms.txt
 - Follow complete Nuxt guidelines from https://nuxt.com/llms-full.txt
+
+### Storybook
+
+- Stories sit next to their component as `Name.stories.ts`, written as CSF factories: `preview.meta({ component })` and `meta.story({ ... })`, with the preview imported from `.storybook/preview`.
+- A story's name is the state it shows, in the app's words: `Empty`, `FirstSync`, `SyncFailed`. Never `Default` or `Variant2`.
+- Primitives take their props as `args`, so Controls work. Composites get their state from `withWorkspace({ ... })` decorators, which write the app's own state refs, so the real views derive from them. A meta's seed applies first and a story's adds to it. Preferences and dialogs go in the seed's `setup`, through their own `set()` and `open…()` functions.
+- Shared sample data lives in `.storybook/fixtures/`, with times relative to now. Add to it instead of inventing data in a story.
+- Every story starts from defaults: the preview resets the workspace and the preferences. Tauri is replaced by `.storybook/platform/`, and the services by `.storybook/services.ts`. Of the host's calls, only repo suggestions and file contents answer, from the seed. Anything else that reaches the store or GitHub fails in a story by design. Live flows (sync, send, adding a repo) are the scenario tests' job.
+- A new or changed component with visible states gets or updates its stories in the same change.
+- To check a UI change, run `pnpm storybook` and screenshot `http://localhost:6006/iframe.html?id=<folder>-<name>--<story>&viewMode=story&globals=theme:dark` with headless Chromium: `chrome-headless-shell --headless --window-size=1280,800 --virtual-time-budget=20000 --screenshot=out.png <url>`, from `~/Library/Caches/ms-playwright/`. Prefer this to `drive.sh` unless the check needs real data or the native window.
+- `storybook tools docs …` and the MCP docs tools don't know the components: `@nuxtjs/storybook` generates no components manifest.
+- `h3` 1.x is a direct dev dependency only because the `@nuxtjs/storybook` alpha otherwise resolves the hoisted h3 2, which breaks Nuxt in stories. Drop it once that's fixed upstream.
 
 ## Avoid overengineering
 
