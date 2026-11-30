@@ -95,7 +95,7 @@ useScrollIntoView(root, () => props.current)
     </span>
     <span class="relative z-20 flex" :style="{ marginLeft: indent }">
       <USkeleton v-if="unknown" class="size-3.5 rounded-full" />
-      <PrGlyph v-else :tone="item.progress?.tone ?? null" />
+      <PrGlyph v-else :tone="item.progress?.tone ?? null" :approved="item.progress?.approved" />
     </span>
 
     <span class="min-w-0" :style="{ paddingLeft: indent }">

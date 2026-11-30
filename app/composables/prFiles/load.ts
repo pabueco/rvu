@@ -302,12 +302,7 @@ export const source = computed<FileSource>(() => {
   const current = state.value
   return shownSource(
     preferredSource.value,
-    current && {
-      remote: current.remote.status,
-      local: current.local.status,
-      localDiffers: localDiffers.value,
-      localSync: localVersion.value?.sync.kind ?? null,
-    },
+    current && { local: current.local.status, localSync: localVersion.value?.sync.kind ?? null },
   )
 })
 

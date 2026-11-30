@@ -159,7 +159,12 @@ export function stripLayout(members: StackPr[], currentKey: string | null = null
   }
 
   /** PRs still loading never collapse either, so each keeps its own placeholder. */
-  const runKey = (m: StackPr) => (m.pr.key === currentKey ? null : (m.progress?.tone ?? (m.loaded ? 'none' : null)))
+  const runKey = (m: StackPr) => {
+    if (m.pr.key === currentKey) return null
+    if (!m.progress) return m.loaded ? 'none' : null
+    // A run shows one glyph for all its PRs, and an approved PR's glyph has a check.
+    return m.progress.approved ? `${m.progress.tone}:approved` : m.progress.tone
+  }
   return {
     main: collapseRuns(
       bottomFirst.filter(m => m.branchDepth === 0),

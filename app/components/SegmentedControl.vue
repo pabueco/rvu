@@ -8,6 +8,8 @@ export type Segment<T extends string> = {
   value: T
   icon?: string
   disabled?: boolean
+  /** What it shows is still loading. Its icon spins in the meantime, while it stays pickable. */
+  loading?: boolean
   tooltip?: string
   shortcut?: ShortcutId
 }
@@ -26,7 +28,11 @@ const emit = defineEmits<{ 'update:modelValue': [value: T] }>()
 
 defineSlots<{ trailing?: (props: { item: Segment<T> }) => unknown }>()
 
-const tabItems = computed(() => [...props.items])
+const tabItems = computed(() =>
+  props.items.map(item =>
+    item.loading ? { ...item, icon: 'i-lucide-loader-circle', ui: { leadingIcon: 'animate-spin' } } : item,
+  ),
+)
 const pick = computed(() => whenPicked(props.items, value => emit('update:modelValue', value)))
 </script>
 

@@ -40,7 +40,7 @@ const reviewersTitle = computed(() => describeReviewers(props.item.progress?.peo
     :aria-current="selected ? 'true' : undefined"
     @click="select({ kind: 'pr', prKey: item.pr.key })"
   >
-    <PrGlyph :tone="tone" :title="reviewersTitle" :class="{ 'mt-0.5': !compact }" />
+    <PrGlyph :tone="tone" :approved="item.progress?.approved" :title="reviewersTitle" :class="{ 'mt-0.5': !compact }" />
 
     <template v-if="compact">
       <span class="flex-1 truncate" :class="titleClass">{{ item.title.description }}</span>
