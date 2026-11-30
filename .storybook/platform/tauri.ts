@@ -1,5 +1,6 @@
 // What stories get in place of `app/platform/tauri.ts`: there's no Tauri in a browser.
 // Each answer is the harmless one, typed against the real export so the two can't drift.
+import type { RawWorktreeStatus } from '@adapters/git/worktrees'
 import type * as real from '../../app/platform/tauri'
 
 export type { GhStatus, Update } from '../../app/platform/tauri'
@@ -48,11 +49,20 @@ export const EDITOR_NOT_FOUND: typeof real.EDITOR_NOT_FOUND = 'not_found'
 export const editorOpen: typeof real.editorOpen = async () => {}
 export const copyText: typeof real.copyText = async text => console.info('copy', text)
 
+/**
+ * What `git` answers about worktrees, by checkout and by folder, in its raw formats. Filled
+ * from a story's seed, as the Worktrees page reads git again when it opens. Not in the real module.
+ */
+export const storyGit = {
+  worktrees: new Map<string, string>(),
+  statuses: new Map<string, RawWorktreeStatus>(),
+}
+
 export const gtState: typeof real.gtState = async () => null
 export const gitBranchSummary: typeof real.gitBranchSummary = async () => null
 export const gitLocalPr: typeof real.gitLocalPr = async () => null
 export const gitDiff: typeof real.gitDiff = async () => null
 export const gitShowFile: typeof real.gitShowFile = async () => null
-export const gitWorktrees: typeof real.gitWorktrees = async () => null
-export const gitWorktreeStatus: typeof real.gitWorktreeStatus = async () => null
+export const gitWorktrees: typeof real.gitWorktrees = async checkout => storyGit.worktrees.get(checkout) ?? null
+export const gitWorktreeStatus: typeof real.gitWorktreeStatus = async folder => storyGit.statuses.get(folder) ?? null
 export const gitFetchCommit: typeof real.gitFetchCommit = unavailable

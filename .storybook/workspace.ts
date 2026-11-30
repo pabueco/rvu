@@ -17,6 +17,7 @@ import * as preferences from '~/composables/preferences/settings'
 import * as workspace from '~/composables/workspace/state'
 import type { RepoSyncState } from '~/composables/workspace/state'
 import { viewer as fixtureViewer } from './fixtures'
+import { storyGit } from './platform/tauri'
 import { hostFixtures, storySettings } from './services'
 
 export interface WorkspaceSeed {
@@ -96,7 +97,30 @@ export function resetWorkspace() {
   prFilesState.value = null
   hostFixtures.involvedRepos = []
   hostFixtures.files = new Map()
+  storyGit.worktrees.clear()
+  storyGit.statuses.clear()
 }
+
+/**
+ * Has the git stand-in answer with these worktrees, as `git` would print them, for pages that
+ * read git again when they open. A repo's main worktree is its checkout.
+ */
+function answerGitWith(worktrees: Record<string, LocalWorktree[]>) {
+  for (const list of Object.values(worktrees)) {
+    const checkout = list.find(w => w.isMain)?.path
+    if (checkout) storyGit.worktrees.set(checkout, list.map(porcelain).join(''))
+    for (const w of list) {
+      storyGit.statuses.set(w.path, {
+        status: '1 .M N... 100644 100644 100644 a b file.ts\0'.repeat(w.changes ?? 0),
+        lastCommit: w.lastCommitAt ?? '',
+        counts: w.counts ? `${String(w.counts.behind)}\t${String(w.counts.ahead)}` : null,
+      })
+    }
+  }
+}
+
+const porcelain = (w: LocalWorktree) =>
+  `worktree ${w.path}\0HEAD ${w.head ?? ''}\0${w.branch ? `branch refs/heads/${w.branch}` : 'detached'}\0\0`
 
 /** Applies only what the seed names, over what's there. */
 export function seedWorkspace(seed: WorkspaceSeed) {
@@ -115,7 +139,10 @@ export function seedWorkspace(seed: WorkspaceSeed) {
   if (seed.mentionables) workspace.mentionables.value = seed.mentionables
   if (seed.drafts) useDrafts().drafts.value = new Map(seed.drafts.map(d => [d.threadKey, d]))
   if (seed.runs) useActionRuns().runs.value = seed.runs
-  if (seed.worktrees) useWorktrees().worktrees.value = seed.worktrees
+  if (seed.worktrees) {
+    useWorktrees().worktrees.value = seed.worktrees
+    answerGitWith(seed.worktrees)
+  }
   if (seed.prFiles !== undefined) prFilesState.value = seed.prFiles
   if (seed.involvedRepos) hostFixtures.involvedRepos = seed.involvedRepos
   if (seed.files) hostFixtures.files = new Map(Object.entries(seed.files))
