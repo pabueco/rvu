@@ -35,7 +35,9 @@ export const ghStatus: typeof real.ghStatus = async () => ({
 })
 
 export const tauriTransport: typeof real.tauriTransport = { request: unavailable, upload: unavailable }
-export const tauriDb: typeof real.tauriDb = { select: unavailable, batch: unavailable }
+// An empty database that takes every write, so clicks that save (marking read, opening a
+// thread) work as in the app. Nothing reads back what was written.
+export const tauriDb: typeof real.tauriDb = { select: async () => [], batch: async () => {} }
 export const tauriApfel: typeof real.tauriApfel = { modelInfo: unavailable, generate: unavailable }
 
 export const openNotificationSettings: typeof real.openNotificationSettings = async () => {}

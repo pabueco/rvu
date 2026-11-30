@@ -18,7 +18,7 @@ export const hostFixtures = {
   files: new Map<string, string>(),
 }
 
-/** Settings live in memory. Everything else fails, as nothing in a story should reach it. */
+/** Settings live in memory, so a changed preference reads back. Everything else goes to the empty database. */
 class StoryStore extends SqliteStore {
   // The same contract as the real store: what a key holds is the type its reader asks for.
   override async getSetting<T>(key: string): Promise<T | null> {

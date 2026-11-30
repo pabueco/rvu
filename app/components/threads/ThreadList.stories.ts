@@ -1,0 +1,31 @@
+import preview from '../../../.storybook/preview'
+import { API, WEB, crowdedSnapshots, drafts, prs, snapshots, synced } from '../../../.storybook/fixtures'
+import { inFrame } from '../../../.storybook/frame'
+import { withWorkspace } from '../../../.storybook/workspace'
+import ThreadList from './ThreadList.vue'
+
+const meta = preview.meta({
+  component: ThreadList,
+  decorators: [
+    inFrame('w-[380px] h-[760px]'),
+    withWorkspace({ repos: [WEB, API], snapshots, syncStates: { [WEB]: synced(), [API]: synced() } }),
+  ],
+  parameters: { layout: 'fullscreen' },
+})
+
+export const Inbox = meta.story({})
+
+export const Waiting = meta.story({ decorators: [withWorkspace({ selection: { kind: 'folder', id: 'waiting' } })] })
+
+export const WithDrafts = meta.story({ decorators: [withWorkspace({ drafts })] })
+
+/** A PR's own threads, as PR view lists them. */
+export const OnePr = meta.story({
+  decorators: [withWorkspace({ selection: { kind: 'pr', prKey: prs.rateLimit.key } })],
+})
+
+export const Empty = meta.story({ decorators: [withWorkspace({ snapshots: [] })] })
+
+export const NoRepos = meta.story({ decorators: [withWorkspace({ repos: [], snapshots: [] })] })
+
+export const Crowded = meta.story({ decorators: [withWorkspace({ snapshots: [...snapshots, ...crowdedSnapshots] })] })
