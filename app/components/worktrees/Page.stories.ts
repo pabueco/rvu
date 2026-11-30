@@ -26,7 +26,16 @@ export const FourWorktrees = meta.story({
     withWorkspace({
       worktrees: {
         [WEB]: [
-          { repo: WEB, path: checkouts[WEB], branch: 'main', head: 'm1', isMain: true, changes: 0, counts: null, lastCommitAt: hoursAgo(20) },
+          {
+            repo: WEB,
+            path: checkouts[WEB],
+            branch: 'main',
+            head: 'm1',
+            isMain: true,
+            changes: 0,
+            counts: null,
+            lastCommitAt: hoursAgo(20),
+          },
           {
             repo: WEB,
             path: '/Users/sam/code/web-refresh',
@@ -39,7 +48,16 @@ export const FourWorktrees = meta.story({
           },
         ],
         [API]: [
-          { repo: API, path: checkouts[API], branch: 'main', head: 'm2', isMain: true, changes: 1, counts: null, lastCommitAt: hoursAgo(50) },
+          {
+            repo: API,
+            path: checkouts[API],
+            branch: 'main',
+            head: 'm2',
+            isMain: true,
+            changes: 1,
+            counts: null,
+            lastCommitAt: hoursAgo(50),
+          },
           {
             repo: API,
             path: '/Users/sam/code/api-review',
@@ -58,4 +76,6 @@ export const FourWorktrees = meta.story({
 
 export const NoWorktrees = meta.story({})
 
-export const NoCheckouts = meta.story({ decorators: [withWorkspace({ setup: () => void checkoutsPreference.set({}) })] })
+export const NoCheckouts = meta.story({
+  decorators: [withWorkspace({ setup: () => void checkoutsPreference.set({}) })],
+})

@@ -9,7 +9,11 @@ const meta = preview.meta({
       const text = ref(args.modelValue)
       return () =>
         h('div', { class: 'max-w-xl' }, [
-          h(MarkdownEditor, { ...args, modelValue: text.value, 'onUpdate:modelValue': (next: string) => (text.value = next) }),
+          h(MarkdownEditor, {
+            ...args,
+            modelValue: text.value,
+            'onUpdate:modelValue': (next: string) => (text.value = next),
+          }),
         ])
     },
   }),
@@ -28,4 +32,6 @@ export const Empty = meta.story({})
 export const Written = meta.story({
   args: { modelValue: 'Could this read the expiry from the session itself?\n\n```ts\nsession.expiresAt\n```' },
 })
-export const ReadOnly = meta.story({ args: { modelValue: 'Sent while offline. It goes out on reconnect.', readOnly: true } })
+export const ReadOnly = meta.story({
+  args: { modelValue: 'Sent while offline. It goes out on reconnect.', readOnly: true },
+})

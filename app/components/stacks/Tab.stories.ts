@@ -7,10 +7,7 @@ import Tab from './Tab.vue'
 // PR view's Stack tab, which draws the stack's strip and its PR list.
 const meta = preview.meta({
   component: Tab,
-  decorators: [
-    inFrame('w-[1100px] h-[600px]'),
-    withWorkspace({ repos: [WEB, API], snapshots, prTab: 'stack' }),
-  ],
+  decorators: [inFrame('w-[1100px] h-[600px]'), withWorkspace({ repos: [WEB, API], snapshots, prTab: 'stack' })],
   parameters: { layout: 'fullscreen' },
 })
 

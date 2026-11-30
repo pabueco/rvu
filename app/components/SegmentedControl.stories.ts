@@ -9,7 +9,11 @@ const meta = preview.meta({
     setup() {
       const value = ref(args.modelValue)
       return () =>
-        h(SegmentedControl, { ...args, modelValue: value.value, 'onUpdate:modelValue': (next: string) => (value.value = next) })
+        h(SegmentedControl, {
+          ...args,
+          modelValue: value.value,
+          'onUpdate:modelValue': (next: string) => (value.value = next),
+        })
     },
   }),
 })

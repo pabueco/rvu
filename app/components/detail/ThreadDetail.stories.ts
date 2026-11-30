@@ -1,6 +1,17 @@
 import preview from '../../../.storybook/preview'
 import { comment } from '@core/testing/builders'
-import { API, WEB, anna, drafts, minutesAgo, prs, sam, snapshotOf, snapshots, threads } from '../../../.storybook/fixtures'
+import {
+  API,
+  WEB,
+  anna,
+  drafts,
+  minutesAgo,
+  prs,
+  sam,
+  snapshotOf,
+  snapshots,
+  threads,
+} from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
 import { withWorkspace } from '../../../.storybook/workspace'
 import ThreadDetail from './ThreadDetail.vue'

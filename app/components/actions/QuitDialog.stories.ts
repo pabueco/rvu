@@ -4,7 +4,9 @@ import { useAppDialogs } from '~/composables/useAppDialogs'
 import QuitDialog from './QuitDialog.vue'
 
 const asking = (reason: 'quit' | 'update', running: number) =>
-  withWorkspace({ setup: () => void (useAppDialogs().stopRunsRequest.value = { running, reason, proceed: async () => {} }) })
+  withWorkspace({
+    setup: () => void (useAppDialogs().stopRunsRequest.value = { running, reason, proceed: async () => {} }),
+  })
 
 const meta = preview.meta({ component: QuitDialog, parameters: { layout: 'fullscreen' } })
 

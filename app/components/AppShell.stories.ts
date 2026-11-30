@@ -21,10 +21,15 @@ const busy = withWorkspace({
 
 export const FirstRun = meta.story({ decorators: [withWorkspace({ onboarding: true })] })
 
-export const BusyInbox = meta.story({ decorators: [busy, withWorkspace({ selectedThreadKey: threads.settingsCode.key })] })
+export const BusyInbox = meta.story({
+  decorators: [busy, withWorkspace({ selectedThreadKey: threads.settingsCode.key })],
+})
 
 export const PrOpen = meta.story({
-  decorators: [busy, withWorkspace({ selection: { kind: 'pr', prKey: prs.rateLimit.key }, selectedThreadKey: threads.rateCode.key })],
+  decorators: [
+    busy,
+    withWorkspace({ selection: { kind: 'pr', prKey: prs.rateLimit.key }, selectedThreadKey: threads.rateCode.key }),
+  ],
 })
 
 export const Overview = meta.story({ decorators: [busy, withWorkspace({ selection: { kind: 'overview' } })] })

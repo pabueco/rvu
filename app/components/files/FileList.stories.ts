@@ -24,13 +24,22 @@ export const Tree = meta.story({ decorators: [withWorkspace({ prFiles })] })
 export const AllSeen = meta.story({
   decorators: [
     withWorkspace({
-      prFiles: { ...prFiles, viewed: Object.fromEntries(prFiles.remote.status === 'ready' ? prFiles.remote.value.map(f => [f.path, 'viewed' as const]) : []) },
+      prFiles: {
+        ...prFiles,
+        viewed: Object.fromEntries(
+          prFiles.remote.status === 'ready' ? prFiles.remote.value.map(f => [f.path, 'viewed' as const]) : [],
+        ),
+      },
     }),
   ],
 })
 
-export const Loading = meta.story({ decorators: [withWorkspace({ prFiles: { ...prFiles, remote: { status: 'loading' } } })] })
+export const Loading = meta.story({
+  decorators: [withWorkspace({ prFiles: { ...prFiles, remote: { status: 'loading' } } })],
+})
 
 export const Failed = meta.story({
-  decorators: [withWorkspace({ prFiles: { ...prFiles, remote: { status: 'failed', error: 'GitHub answered 502 Bad Gateway.' } } })],
+  decorators: [
+    withWorkspace({ prFiles: { ...prFiles, remote: { status: 'failed', error: 'GitHub answered 502 Bad Gateway.' } } }),
+  ],
 })

@@ -1,5 +1,15 @@
 import preview from '../../../.storybook/preview'
-import { API, WEB, crowdedSnapshots, firstSync, hoursAgo, offline, snapshots, syncFailed, synced } from '../../../.storybook/fixtures'
+import {
+  API,
+  WEB,
+  crowdedSnapshots,
+  firstSync,
+  hoursAgo,
+  offline,
+  snapshots,
+  syncFailed,
+  synced,
+} from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
 import { withWorkspace } from '../../../.storybook/workspace'
 import { checkoutsPreference } from '~/composables/preferences/settings'
@@ -32,7 +42,12 @@ export const LocalBranches = meta.story({
       syncStates: { [WEB]: synced() },
       localBranches: {
         [WEB]: [
-          { name: 'sam/try-passkeys', createdAt: hoursAgo(30), updatedAt: hoursAgo(2), stats: { additions: 88, deletions: 4, changedFiles: 3 } },
+          {
+            name: 'sam/try-passkeys',
+            createdAt: hoursAgo(30),
+            updatedAt: hoursAgo(2),
+            stats: { additions: 88, deletions: 4, changedFiles: 3 },
+          },
           { name: 'sam/spike-sse', createdAt: hoursAgo(80), updatedAt: hoursAgo(50), stats: null },
         ],
       },
@@ -67,6 +82,10 @@ export const Offline = meta.story({
 
 export const Crowded = meta.story({
   decorators: [
-    withWorkspace({ repos: [WEB, API], snapshots: [...snapshots, ...crowdedSnapshots], syncStates: { [WEB]: synced(), [API]: synced() } }),
+    withWorkspace({
+      repos: [WEB, API],
+      snapshots: [...snapshots, ...crowdedSnapshots],
+      syncStates: { [WEB]: synced(), [API]: synced() },
+    }),
   ],
 })

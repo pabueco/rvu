@@ -3,6 +3,7 @@
   // Dev scripts run by hand with `node scripts/…`, not imported by anything.
   // The scenarios' Vitest setup file, which fallow doesn't find inside `test.projects`.
   "supportEntry": ["scripts/*.mjs", "tests/scenarios/harness/setup.ts"],
-  // `nuxt typecheck` runs vue-tsc, which fallow can't see.
-  "ignoreDependencies": ["vue-tsc"]
+  // `nuxt typecheck` runs vue-tsc, which fallow can't see. Stories sit next to the components,
+  // so fallow counts what they import as app code, but only Storybook loads them.
+  "ignoreDependencies": ["vue-tsc", "@storybook-vue/nuxt", "@storybook/addon-a11y", "@storybook/addon-docs"]
 }

@@ -9,7 +9,11 @@ const meta = preview.meta({
     setup() {
       const value = ref(args.modelValue)
       return () =>
-        h(RoleFilter, { ...args, modelValue: value.value, 'onUpdate:modelValue': (next: Filter) => (value.value = next) })
+        h(RoleFilter, {
+          ...args,
+          modelValue: value.value,
+          'onUpdate:modelValue': (next: Filter) => (value.value = next),
+        })
     },
   }),
 })

@@ -13,7 +13,11 @@ const meta = preview.meta({
     setup() {
       const showsAll = ref(args.showsAll)
       return () =>
-        h(ClampedBody, { ...args, showsAll: showsAll.value, 'onUpdate:showsAll': (next: boolean) => (showsAll.value = next) })
+        h(ClampedBody, {
+          ...args,
+          showsAll: showsAll.value,
+          'onUpdate:showsAll': (next: boolean) => (showsAll.value = next),
+        })
     },
   }),
   args: { html: long, showsAll: false },

@@ -1,5 +1,13 @@
 import { comment, pr, snapshot } from '@core/testing/builders'
-import type { Actor, CheckSummary, ConvEvent, PrSignals, PullRequest, PullSnapshot, ThreadRecord } from '@core/domain/types'
+import type {
+  Actor,
+  CheckSummary,
+  ConvEvent,
+  PrSignals,
+  PullRequest,
+  PullSnapshot,
+  ThreadRecord,
+} from '@core/domain/types'
 import { anna, ciBot, jonas, lee, sam } from './people'
 import { daysAgo, hoursAgo, minutesAgo } from './time'
 

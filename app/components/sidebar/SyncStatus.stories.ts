@@ -5,7 +5,10 @@ import { withWorkspace } from '../../../.storybook/workspace'
 import { useWorkspace } from '~/composables/useWorkspace'
 import SyncStatus from './SyncStatus.vue'
 
-const meta = preview.meta({ component: SyncStatus, decorators: [inFrame('w-[300px]'), withWorkspace({ repos: [WEB, API] })] })
+const meta = preview.meta({
+  component: SyncStatus,
+  decorators: [inFrame('w-[300px]'), withWorkspace({ repos: [WEB, API] })],
+})
 
 export const Synced = meta.story({
   decorators: [withWorkspace({ syncStates: { [WEB]: synced(), [API]: synced(3) } })],
@@ -20,7 +23,9 @@ export const FirstSync = meta.story({
 })
 
 export const Failed = meta.story({
-  decorators: [withWorkspace({ syncStates: { [WEB]: synced(), [API]: syncFailed('GitHub answered 502 Bad Gateway.') } })],
+  decorators: [
+    withWorkspace({ syncStates: { [WEB]: synced(), [API]: syncFailed('GitHub answered 502 Bad Gateway.') } }),
+  ],
 })
 
 export const Offline = meta.story({
@@ -28,5 +33,10 @@ export const Offline = meta.story({
 })
 
 export const Reloading = meta.story({
-  decorators: [withWorkspace({ syncStates: { [WEB]: synced(), [API]: synced() }, setup: () => void (useWorkspace().reloading.value = true) })],
+  decorators: [
+    withWorkspace({
+      syncStates: { [WEB]: synced(), [API]: synced() },
+      setup: () => void (useWorkspace().reloading.value = true),
+    }),
+  ],
 })

@@ -23,5 +23,8 @@ export const Draft = meta.story({ decorators: [showing(prs.sessionBanner.key)] }
 export const ChecksFailing = meta.story({ decorators: [showing(prs.rateLimit.key)] })
 export const LongTitle = meta.story({ decorators: [showing(prs.longTitle.key)] })
 export const Merged = meta.story({
-  decorators: [withWorkspace({ snapshots: [...snapshots.filter(s => s.pr.key !== merged.pr.key), merged] }), showing(merged.pr.key)],
+  decorators: [
+    withWorkspace({ snapshots: [...snapshots.filter(s => s.pr.key !== merged.pr.key), merged] }),
+    showing(merged.pr.key),
+  ],
 })

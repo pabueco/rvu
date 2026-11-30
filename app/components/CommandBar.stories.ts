@@ -23,4 +23,6 @@ const meta = preview.meta({
 export const InInbox = meta.story({})
 
 /** With a PR open, its own commands come first. */
-export const OnAPr = meta.story({ decorators: [withWorkspace({ selection: { kind: 'pr', prKey: prs.rateLimit.key } })] })
+export const OnAPr = meta.story({
+  decorators: [withWorkspace({ selection: { kind: 'pr', prKey: prs.rateLimit.key } })],
+})

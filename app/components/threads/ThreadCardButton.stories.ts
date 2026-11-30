@@ -47,6 +47,8 @@ export const ReviewRequested = meta.story({
   },
 })
 
-export const QueuedDraft = meta.story({ args: { card: { ...reply, unread: false, state: 'waiting', draft: 'queued' } } })
+export const QueuedDraft = meta.story({
+  args: { card: { ...reply, unread: false, state: 'waiting', draft: 'queued' } },
+})
 export const Outdated = meta.story({ args: { card: { ...reply, outdated: true, unread: false } } })
 export const StillOpenOnGitHub = meta.story({ args: { card: { ...reply, state: 'done' }, stillOpenOn: 'GitHub' } })
