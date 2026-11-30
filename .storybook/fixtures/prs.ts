@@ -111,6 +111,12 @@ const HUNK = `@@ -12,7 +12,9 @@ export function createSession(store: SessionStor
 +  }
    return session`
 
+const RATE_HUNK = `@@ -5,3 +8,6 @@ export async function exportOrders(req: Request) {
+   const token = req.headers.get('authorization')
++  const wait = limit.take(token)
++  if (wait > 0) {
++    return new Response('Too many exports', {`
+
 // The viewer's stack in acme/web: three PRs, each on the one before.
 
 const sessionStore = prIn(WEB, 41, {
@@ -184,7 +190,7 @@ const sessionStoreMain = mainThread(sessionStore)
 const settingsMain = mainThread(settingsLayout)
 const settingsCode = codeThread(settingsLayout, 'T38a', 'app/pages/settings.vue', 14, HUNK)
 const rateMain = mainThread(rateLimit)
-const rateCode = codeThread(rateLimit, 'T112a', 'server/export.ts', 11, HUNK)
+const rateCode = codeThread(rateLimit, 'T112a', 'server/export.ts', 11, RATE_HUNK)
 
 export const prs = { sessionStore, refreshTokens, sessionBanner, settingsLayout, rateLimit, longTitle }
 

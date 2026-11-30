@@ -10,6 +10,7 @@ import { emptyLocalState, type LocalState } from '@core/domain/threadView'
 import type { RepoSuggestion } from '@core/sync/interfaces'
 import type { PrTab, Selection } from '@core/views/selection'
 import { useActionRuns } from '~/composables/useActionRuns'
+import { useAppDialogs } from '~/composables/useAppDialogs'
 import { useDrafts } from '~/composables/useDrafts'
 import { useWorktrees } from '~/composables/useWorktrees'
 import { state as prFilesState, type PrFiles } from '~/composables/prFiles/load'
@@ -91,6 +92,7 @@ export function resetWorkspace() {
   workspace.mentionables.value = {}
   workspace.repoLabels.value = {}
 
+  closeDialogs()
   useDrafts().drafts.value = new Map()
   useActionRuns().runs.value = []
   useWorktrees().worktrees.value = {}
@@ -99,6 +101,21 @@ export function resetWorkspace() {
   hostFixtures.files = new Map()
   storyGit.worktrees.clear()
   storyGit.statuses.clear()
+}
+
+/** A story opens its dialog itself; one left open by the last story would show over this one. */
+function closeDialogs() {
+  const dialogs = useAppDialogs()
+  dialogs.settingsOpen.value = false
+  dialogs.settingsPane.value = 'general'
+  dialogs.helpOpen.value = false
+  dialogs.shortcutsOpen.value = false
+  dialogs.commandBarOpen.value = false
+  dialogs.addRepoOpen.value = false
+  dialogs.linkRuleEdit.value = null
+  dialogs.actionEdit.value = null
+  dialogs.stopRunsRequest.value = null
+  dialogs.discardReviewOpen.value = false
 }
 
 /**
