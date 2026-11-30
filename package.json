@@ -24,7 +24,9 @@
     "postinstall": "nuxt prepare",
     "test:e2e": "vitest run --config vitest.e2e.config.ts",
     "sandbox:seed": "node scripts/sandbox-seed.mjs",
-    "fallow": "fallow"
+    "fallow": "fallow",
+    "storybook": "storybook dev -p 6006",
+    "build-storybook": "storybook build"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",
@@ -70,6 +72,11 @@
     "prettier": "^3.10.1",
     "typescript": "6.0.3",
     "vitest": "^5.1.1",
-    "vue-tsc": "^3.3.14"
+    "vue-tsc": "^3.3.14",
+    "storybook": "11.0.0-rc.1",
+    "@storybook/addon-a11y": "11.0.0-rc.1",
+    "@storybook/addon-docs": "11.0.0-rc.1",
+    "@nuxtjs/storybook": "next",
+    "eslint-plugin-storybook": "11.0.0-rc.1"
   }
 }

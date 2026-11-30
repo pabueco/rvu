@@ -4,7 +4,7 @@ export default defineNuxtConfig({
   compatibilityDate: '2026-10-01',
   ssr: false,
   telemetry: false,
-  modules: ['@nuxt/ui', '@nuxt/eslint'],
+  modules: ['@nuxt/ui', '@nuxt/eslint', '@nuxtjs/storybook'],
   // A tsconfig turns on the type-aware rules. Prettier owns formatting, so the
   // stylistic rules stay off.
   eslint: { config: { typescript: { tsconfigPath: './tsconfig.json' } } },
