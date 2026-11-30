@@ -1,0 +1,56 @@
+// What stories get in place of `app/platform/tauri.ts`: there's no Tauri in a browser.
+// Each answer is the harmless one, typed against the real export so the two can't drift.
+import type * as real from '../../app/platform/tauri'
+
+export type { GhStatus, Update } from '../../app/platform/tauri'
+
+const unavailable = () => Promise.reject(new Error('Not available in Storybook'))
+const noUnlisten = async () => () => {}
+
+export const insideTauri: typeof real.insideTauri = () => false
+export const insideMenuBarPanel: typeof real.insideMenuBarPanel = () => false
+export const showMainWindow: typeof real.showMainWindow = async () => {}
+export const setWebviewZoom: typeof real.setWebviewZoom = async () => {}
+export const setAppTheme: typeof real.setAppTheme = async () => {}
+export const menuBarConfigure: typeof real.menuBarConfigure = async () => {}
+export const listenTo: typeof real.listenTo = noUnlisten
+export const emitToWindow: typeof real.emitToWindow = async () => {}
+export const hideCurrentWindow: typeof real.hideCurrentWindow = async () => {}
+export const notificationsPermitted: typeof real.notificationsPermitted = async () => true
+export const showNotification: typeof real.showNotification = options => console.info('notification', options)
+export const onNotificationClick: typeof real.onNotificationClick = noUnlisten
+export const setBadgeCount: typeof real.setBadgeCount = async () => {}
+export const appQuit: typeof real.appQuit = async () => {}
+export const appRestart: typeof real.appRestart = async () => {}
+export const onQuitRequested: typeof real.onQuitRequested = noUnlisten
+export const checkForUpdate: typeof real.checkForUpdate = async () => null
+export const openAtLogin: typeof real.openAtLogin = { get: async () => false, set: async () => {} }
+
+export const ghStatus: typeof real.ghStatus = async () => ({
+  installed: true,
+  version: '2.80.0',
+  path: '/opt/homebrew/bin/gh',
+  loggedIn: true,
+  message: null,
+})
+
+export const tauriTransport: typeof real.tauriTransport = { request: unavailable, upload: unavailable }
+export const tauriDb: typeof real.tauriDb = { select: unavailable, batch: unavailable }
+export const tauriApfel: typeof real.tauriApfel = { modelInfo: unavailable, generate: unavailable }
+
+export const openNotificationSettings: typeof real.openNotificationSettings = async () => {}
+export const openExternal: typeof real.openExternal = async url => console.info('open', url)
+export const chooseFolder: typeof real.chooseFolder = async () => null
+export const revealInFinder: typeof real.revealInFinder = async path => console.info('reveal', path)
+export const EDITOR_NOT_FOUND: typeof real.EDITOR_NOT_FOUND = 'not_found'
+export const editorOpen: typeof real.editorOpen = async () => {}
+export const copyText: typeof real.copyText = async text => console.info('copy', text)
+
+export const gtState: typeof real.gtState = async () => null
+export const gitBranchSummary: typeof real.gitBranchSummary = async () => null
+export const gitLocalPr: typeof real.gitLocalPr = async () => null
+export const gitDiff: typeof real.gitDiff = async () => null
+export const gitShowFile: typeof real.gitShowFile = async () => null
+export const gitWorktrees: typeof real.gitWorktrees = async () => null
+export const gitWorktreeStatus: typeof real.gitWorktreeStatus = async () => null
+export const gitFetchCommit: typeof real.gitFetchCommit = unavailable

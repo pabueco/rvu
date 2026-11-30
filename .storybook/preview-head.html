@@ -1,0 +1,11 @@
+<script>
+  // Nuxt's color-mode plugin reads this helper, which its server-rendered script normally
+  // defines. Storybook renders no server HTML, so this stands in. The theme toolbar sets it.
+  window.__NUXT_COLOR_MODE__ = {
+    preference: 'light',
+    value: 'light',
+    getColorScheme: () => 'light',
+    addColorScheme: scheme => document.documentElement.classList.add(scheme),
+    removeColorScheme: scheme => document.documentElement.classList.remove(scheme),
+  }
+</script>

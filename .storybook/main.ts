@@ -1,14 +1,12 @@
-import type { StorybookConfig } from '@storybook-vue/nuxt';
+import { defineMain } from '@storybook-vue/nuxt/node'
+import { stubPlatform } from './platform/plugin.ts'
 
-const config: StorybookConfig = {
-  "stories": [
-    "../components/**/*.mdx",
-    "../components/**/*.stories.@(js|jsx|ts|tsx|mdx)"
-  ],
-  "addons": [
-    "@storybook/addon-a11y",
-    "@storybook/addon-docs"
-  ],
-  "framework": "@storybook-vue/nuxt"
-};
-export default config;
+export default defineMain({
+  stories: [{ directory: '../app/components', files: '**/*.stories.ts', titlePrefix: '' }],
+  addons: ['@storybook/addon-a11y', '@storybook/addon-docs'],
+  framework: '@storybook-vue/nuxt',
+  viteFinal(config) {
+    config.plugins = [...(config.plugins ?? []), stubPlatform()]
+    return config
+  },
+})

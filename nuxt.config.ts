@@ -49,7 +49,7 @@ export default defineNuxtConfig({
       vueCompilerOptions: { checkUnknownComponents: true },
       // Nuxt only includes app/, so core/ and adapters/ were checked only where
       // the app imports them. Tests and their fakes were never checked at all.
-      include: ['../core/**/*', '../adapters/**/*', '../tests/**/*', '../vitest*.config.ts'],
+      include: ['../core/**/*', '../adapters/**/*', '../tests/**/*', '../vitest*.config.ts', '../.storybook/**/*'],
     },
   },
   devServer: { host: '127.0.0.1', port: 1420 },

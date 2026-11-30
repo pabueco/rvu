@@ -1,6 +1,5 @@
-// For more info, see https://github.com/storybookjs/eslint-plugin-storybook#configuration-flat-config-format
-import storybook from 'eslint-plugin-storybook';
 import prettier from 'eslint-config-prettier/flat'
+import storybook from 'eslint-plugin-storybook'
 import withNuxt from './.nuxt/eslint.config.mjs'
 
 export default withNuxt(
@@ -16,7 +15,7 @@ export default withNuxt(
   },
   {
     // Fakes implement async interfaces with plain values, and `async` says so.
-    files: ['**/*.test.ts', 'tests/**', 'adapters/github/fakeTransport.ts'],
+    files: ['**/*.test.ts', 'tests/**', 'adapters/github/fakeTransport.ts', '.storybook/**'],
     rules: { '@typescript-eslint/require-await': 'off' },
   },
   {
@@ -57,6 +56,7 @@ export default withNuxt(
       ],
     },
   },
+  ...storybook.configs['flat/recommended'],
   // Last, so it switches off every rule that would fight Prettier.
   prettier,
 )
