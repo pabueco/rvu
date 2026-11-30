@@ -30,4 +30,13 @@ The actions in the workflow are pinned to commits rather than tags, because the 
 
 ## Code signing
 
-The app is only ad-hoc signed, not notarized. macOS blocks it the first time it's opened on another Mac, until the user chooses **Open Anyway** in System Settings > Privacy & Security. Updates install without asking again.
+The app uses ad-hoc signing and ships without notarization. If macOS blocks the app on first launch, users can use Terminal to remove the download quarantine attribute and open the app.
+
+```sh
+xattr -dr com.apple.quarantine /Applications/rvu.app
+open /Applications/rvu.app
+```
+
+If users copied `rvu.app` to another writable folder, they can use its path in both commands.
+
+Users can also dismiss the warning and choose **Open Anyway** in **System Settings > Privacy & Security**. Updates install without repeating this step.

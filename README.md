@@ -1,208 +1,191 @@
 # rvu
 
-rvu is a macOS app for the conversations on your GitHub pull requests. It lays them out like a mail client, and for every thread it tells you whose turn it is.
+rvu is a macOS app for reviewing GitHub pull requests. It shows which threads need your response and which are waiting on someone else. You can read diffs, reply to comments, and submit reviews from the app.
 
 <!-- screenshot: main window -->
 
-## Why
-
-GitHub organizes review comments around the diff. Notifications arrive without their context, and once you have a few PRs open, some of them stacked, nothing tells you which threads are waiting on you, which are waiting on someone else, and which nobody needs to answer.
-
-rvu makes the thread the unit of work, not the file or the PR. Each thread gets a state, worked out from who wrote last and what your role on the PR is. The inbox, the sidebar's counts, the notifications and the menu bar all follow from that state, so an empty inbox means you've answered everyone who is waiting on you.
-
-It's made for one developer working in a team across a handful of repos. There is no server and no account: it talks to GitHub with your `gh` login and keeps its cache on your Mac.
-
 ## Install
 
-rvu needs the [GitHub CLI](https://cli.github.com), logged in:
+Install the GitHub CLI and sign in.
 
 ```sh
 brew install gh
 gh auth login
 ```
 
-Then download the `.dmg` from the [latest release](https://github.com/pabueco/rvu/releases/latest) and drag rvu into Applications. Release builds are for Apple Silicon.
+Download the `.dmg` from the [latest release](https://github.com/pabueco/rvu/releases/latest). Open it and drag **rvu** into **Applications**. Release builds are for Apple Silicon. On Intel Macs, [build from source](#development).
 
-The app is ad-hoc signed but not notarized, so macOS blocks it the first time you open it. Close the warning, go to System Settings > Privacy & Security, and choose **Open Anyway**. This is needed once, and macOS won't ask again for updates.
+Release builds use ad-hoc signing and ship without notarization. If macOS blocks the app on first launch, use Terminal to remove the download quarantine attribute and open the app.
 
-rvu looks for an update at launch and every six hours, and offers it in a notice where you choose Install or Later. **rvu > Check for Updates…** looks right away. On an Intel Mac, build it from source (see [Development](#development)).
+```sh
+xattr -dr com.apple.quarantine /Applications/rvu.app
+open /Applications/rvu.app
+```
 
-Two other tools are optional:
+If you copied `rvu.app` to another writable folder, use its path in both commands.
 
-| Tool | What it adds | Without it |
-| --- | --- | --- |
-| [`gt`](https://graphite.com/docs/command-line) | Lists your branches that have no PR yet, and helps detect that a repo uses Graphite. | Stacks still work. They're found from base branches. |
-| [`apfel`](https://apfel.franzai.com) | Names your stacks with the model built into macOS. Needs macOS 26, Apple Silicon and Apple Intelligence turned on. Install with `brew install apfel`. | Stacks are called "Stack #2" and so on. |
+You can also dismiss the warning and choose **Open Anyway** in **System Settings > Privacy & Security**. Updates install without repeating this step.
+
+rvu checks for updates at launch and every six hours. To check manually, choose **rvu > Check for Updates…**.
 
 ## Getting started
 
-Add a repo with **File > Add Repo…** (`Cmd+N`). rvu loads the threads of every PR you're involved in straight away: the ones you wrote, were asked to review, commented on, were mentioned in or are assigned to. Every other open PR is listed under Other open and loads when you open it, so a repo with hundreds of open PRs only fetches threads for the ones you're in.
+1. Choose **File > Add Repo…** (`Cmd+N`) and add a GitHub repo.
+2. Open **Inbox** for threads that need your attention, or **Waiting** for threads that need a response from someone else.
+3. To use local diffs, worktrees, your editor, or PR actions, choose **Set local checkout…** from the repo menu.
 
-The window has three panes. On the left are the smart folders (Overview, Inbox, Waiting, Drafts, Actions and Worktrees) and your repos, with their PRs grouped as Mine, Reviewing, Involved and Other open. The middle pane lists threads, and the right one shows the thread you picked.
+The sidebar lists your folders and repos. The middle pane lists threads, and the right pane shows the selected thread. Each repo shows all its open PRs under **Mine**, **Reviewing**, **Involved**, and **Other open**. rvu loads threads for PRs you're involved in right away and loads **Other open** threads when you select a PR.
 
-Some features work with the repo on your machine: opening a file in your editor, comparing a PR with your local branch, listing worktrees and running actions. For those, choose **Set local checkout…** in the repo's `⋯` menu.
-
-Press `?` for the keyboard shortcuts. Nearly everything has one, and `Cmd+K` opens a command bar that finds PRs, people and commands. Settings is `Cmd+,`. The help button in the sidebar explains the setup and what each state means.
+Press `?` for keyboard shortcuts, `Cmd+K` to find PRs, people, and commands, or `Cmd+,` for Settings.
 
 ## Features
 
-- An inbox of every thread waiting on you, across all your repos, and a Waiting folder for the ones waiting on others.
-- A state on every thread saying whose turn it is, with the reason on hover.
-- Replies in a Markdown editor with GitHub's own preview, @-mentions, suggestion blocks and image and video uploads.
-- Reviews started, added to and submitted from the app, sharing the pending review with github.com.
-- Drafts saved as you type, sent now or after your next push.
-- Stacked PRs, found from base branches, and an Overview of whose move each stack and PR is.
-- A Files tab with a PR's diff as GitHub has it, as your local branch has it, or the difference between the two.
-- Every worktree of your repos, which PR each one holds, and which are free to reuse.
-- PR actions: shell commands of your own, run on a PR from its header.
-- A PR header with its review, checks, conflicts and labels, and where it's checked out.
-- A PR's title edited in place from its header, and its description written or edited from the keyboard with `e t` and `e d`.
-- Links that tools post as comments, collected above a PR's threads. Linear issues show without setup. For other links, such as previews or test reports, choose **Add to PR links…** on the bot's comment, and Settings > PR links lists them.
-- PR titles split into type, scope and description, using conventional commits by default. Settings > Appearance changes the format, and a title that doesn't match shows in full.
-- A menu bar icon with the inbox count, and desktop notifications.
-- Graphite as a repo's provider: links open on Graphite, and the copied checkout command uses `gt get`. The provider is detected, or set in Settings > Repos.
+- **Inbox across repos.** See which threads need you and which are waiting on someone else.
+- **GitHub reviews.** Write Markdown replies with code suggestions, save drafts for your next push, and submit reviews from rvu.
+- **PR management.** Check review and CI status, edit PRs, request reviews, and collect links from tools like Linear.
+- **Stacked PRs.** See what needs attention across manual and Graphite stacks, and update several PRs at once.
+- **Local and GitHub diffs.** Compare committed changes, comment on lines, and sync viewed files with GitHub.
+- **Worktrees and PR actions.** Find a PR's checkout, open files in your editor, and run your own shell commands.
+- **Keyboard navigation.** Jump between threads, files, and stacks, or find a PR by pasting its link into the command bar.
+- **Menu bar inbox.** Read threads and mark them done from the menu bar, with configurable desktop notifications.
 
 ## Thread states
 
-A thread is anything you can answer: a review thread on code, a review with text, or the PR's main conversation. Each one is in one of six states, worked out again whenever something changes:
+rvu tracks the main PR conversation, submitted reviews, and individual code threads. It uses your role, recent replies, and PR activity to pick a state. Hover over a state badge to see the reason.
 
-| State | Meaning |
+| Thread state | Meaning |
 | --- | --- |
-| Needs you | Your turn. Someone wrote to you after your last message, or your review was requested. |
-| Waiting | You've had your say, and it's someone else's turn. |
-| Addressed? | The code under the thread changed and nobody has written since, so it may be handled. |
-| Done | You marked it done here. It stays open on GitHub, and a new message brings it back. |
-| Resolved | Resolved on GitHub. |
-| Quiet | You aren't part of it, or there's nothing left to answer. |
+| Needs you | Someone replied or mentioned you, your review was requested, or your PR needs you to act. |
+| Waiting | Someone else needs to respond. |
+| Addressed? | The code under the comment changed, or the author asked you to review again. |
+| Done for you | You marked the thread done locally. A new reply brings it back. |
+| Resolved | The code thread is resolved on GitHub. |
+| Quiet | No response is expected from you. |
 
-The Inbox holds every Needs you thread. Your own approved PR lands there too, as one item, when it's ready to merge or held up by failing checks or conflicts, since either way it's your move.
+The **Inbox** shows **Needs you** threads from all your repos. It also shows your approved PRs when they're ready to merge or need you to deal with checks or conflicts. **Waiting** shows conversations where someone else has the next step. Both folders can show all threads, just your PRs, or just the PRs you're reviewing. The menu bar, Dock badge, and notifications cover the full inbox.
 
-Done is for a thread you're finished with that stays open on GitHub, for the reviewer to resolve or for you to resolve later. In a PR, the Done and Addressed? sections can resolve all of their open threads at once. `d` marks a thread done and `Shift+D` resolves it.
+Press `d` to mark a thread done on your Mac. Press `Shift+D` to resolve or unresolve a code thread on GitHub. In a PR's **Done** and **Addressed?** sections, you can resolve all eligible threads in the section at once.
 
-Inbox and Waiting can show all threads, only those on your PRs, or only those on PRs you're reviewing. The filter changes the list and nothing else: the badge, the menu bar and notifications always count the whole inbox.
-
-Settings > People & bots decides who counts as a person. You can list bots whose comments should count like a person's, bots whose reviews count toward approval, and logins to ignore. "Wait for every reviewer", on by default, holds your PR back from Approved until everyone who reviewed or was asked has answered. Turned off, the host's verdict is enough.
+Use **Settings > People & bots** to ignore accounts, count a bot's comments as a person's, or allow a bot's reviews to count. **Wait for every reviewer** is on by default. With it on, rvu waits for approval from everyone who reviewed or was asked. With it off, rvu uses GitHub's review decision, or a single approval when GitHub doesn't require reviews.
 
 ## Replying and reviewing
 
-The reply box is a Markdown editor. Its preview is rendered by GitHub's own Markdown endpoint, so it looks the way it will on GitHub. @-mentions complete from the repo's people, and on a code thread you can insert a suggestion block filled with the lines under the thread. Pasting or dropping an image or video uploads it, as on github.com. The reply box sits below the thread or beside it (`Cmd+\`).
+The Markdown editor can show the preview beside the text. GitHub renders the preview, and mention suggestions come from the repo. In a code thread, you can insert a suggestion block with the lines under review. Press `Cmd+\` to move the reply box below or beside the thread.
 
-On your own PR, a reply goes out now (`Cmd+Enter`) or after your next push (`Cmd+Shift+Enter`). Replies held for a push wait in Drafts, and when rvu sees the PR's head commit change, it offers to send them. `{commit}` in a reply becomes a link to the newest commit when it's sent, so "Fixed in {commit}" points at the right one.
+You can quote a comment in a reply, react with emoji, and edit or delete your own comments.
 
-Drafts are saved as you type and survive a restart. A reply that fails to send stays a draft and shows the error.
+Paste or drop an image or video to upload it. Uploading requires write access to the repo. For other file types, or if you lack write access, **Continue on GitHub** copies your draft and opens the thread in the browser.
 
-On someone else's PR, a reply on code can start a review or be added to the one you have pending, as on GitHub. The pending review lives on GitHub, so a review started in the browser and one started here are the same review. Pending comments show in their threads, on the header's Review button and in the sidebar, so a review you haven't submitted doesn't get forgotten. The Review button submits it as a comment, an approval or a request for changes.
+Drafts save as you type and survive a restart. On your own PR, press `Cmd+Enter` to send a reply now or `Cmd+Shift+Enter` to queue it for the next push. When the PR's head commit changes, rvu asks whether to send queued drafts. You can enable automatic sending in **Settings > Replying**. Detected restacks still ask first. At send time, `{commit}` becomes a link to the latest commit on the PR. If sending fails, the reply stays in **Drafts**.
+
+On someone else's PR, a code comment can start a pending review or go into an existing one. GitHub stores the pending review, so you can start it in the browser and continue in rvu. The PR's **Review** button lists pending comments and submits the review as a comment, approval, or request for changes.
+
+## Managing pull requests
+
+Use the PR header to see who has reviewed, which checks are failing, and whether the branch has conflicts. The checks menu shows failed GitHub Actions steps when available. Edit the title in place with `e t` or edit the description with `e d`. Use the header to change labels or, on your own PR, request reviews, change draft status, close it, or reopen it.
+
+rvu can show the type and scope of a conventional commit title separately, as in `fix(sync): retry failed requests`. Change the format in **Settings > Appearance**. Titles that don't match appear in full.
+
+Linear issue links appear automatically. To collect other links above the PR conversation, choose **Add to PR links…** on a bot comment. Manage those rules in **Settings > PR links**.
 
 ## Stacks and the Overview
 
-A stack is a chain of PRs where each one is based on another's branch. rvu finds stacks from base branches alone, so they work for Graphite, other stacking tools, stacks made by hand and other people's stacks. When Graphite restacks a parent without its child and moves the child's base to `graphite-base/<number>`, the child stays where it was in the stack. With `gt` set up in the checkout, your branches that don't have a PR yet show up as well.
+rvu detects a stack when one open PR uses another PR's branch as its base. This works for stacks created by hand or with a stacking tool. The **Stack** tab shows the order of the PRs, including branches off the main chain, and who needs to act on each PR. A PR is shown as ready to merge once it and the PRs below it are ready.
 
-Each PR in a stack has a turn, from your side: Your move, Ready to merge, Waiting or Draft. A stack goes by the most pressing turn among its PRs, so a draft on top doesn't hide feedback further down, and a ready PR waits while one under it isn't ready.
+The **Overview** shows the stacks and standalone PRs you're involved in, across one repo or all of them. It groups them into **Your move**, **Ready to merge**, **Waiting on others**, and **Drafts**. Sort by **Longest waiting** or **Newest activity**. Press `x` in the Overview or Stack tab to select PRs and change draft status, request reviews, or add labels in bulk. Bulk review requests and labels apply to selections within one repo.
 
-A PR in a stack gets a Stack tab with every PR of the stack, everyone's, and whose move each one is. The Overview lists every stack and PR you're part of, in one repo or all of them, grouped by turn and sorted by how long each has waited. On both you can select PRs (`x`) and mark them ready for review, convert them to drafts, ask someone to review, or add labels to all of them at once.
+With `gt` set up in a local checkout, rvu also shows your stacked branches that don't have PRs yet. rvu can detect Graphite, or you can choose it in **Settings > Repos**. With Graphite selected, PRs open in Graphite by default and the copied checkout command uses `gt get`. When both PRs are loaded, rvu can keep a child PR in its stack if a partial restack moves its base to `graphite-base/<number>`. [Graphite CLI](https://graphite.com/docs/command-line)
 
-Stacks are named from their PR titles by the model built into macOS, through `apfel`. Only the titles are sent, and they stay on your Mac. Settings > General picks the model or turns naming off, and can change how the names should read.
+You can install `apfel` with `brew install apfel` to name stacks from their PR titles. This requires macOS 26 or later, Apple Silicon, and Apple Intelligence. The model runs on your Mac and receives only PR titles. Choose the provider, customize the naming instructions, or turn naming off in **Settings > General**. [apfel](https://apfel.franzai.com)
 
 ## Files
 
-The Files tab shows a PR's changed files as a tree, with each file's diff. When your local branch differs from GitHub's, a switch picks what you're looking at:
+The **Files** tab shows a tree of changed files and their diffs. If you have a local checkout and the PR branch differs from GitHub, you can switch views.
 
-- Remote is the PR as GitHub has it, and works without a checkout.
-- Local is your local branch of the same name, committed changes only, pushed or not.
-- Difference is how Local differs from Remote: what you're about to push, or whether your copy of someone's PR is current.
+- **Remote** shows the PR diff on GitHub. It works without a local checkout.
+- **Local** shows the diff for the committed changes on your local PR branch, including commits you haven't pushed.
+- **Difference** shows how your local version of each file differs from GitHub's.
 
-Marking a file seen (`v`) sets GitHub's Viewed checkbox, so it matches the browser, and a file that changes after you've seen it says so. `n` goes to the next file you haven't seen. Lockfiles and other generated files start folded.
+Press `v` to mark a file seen and `n` to go to the next unseen file. The seen marker for GitHub's version of the file syncs with GitHub's **Viewed** checkbox. A local version GitHub doesn't have is marked on your Mac. rvu highlights files that changed since you viewed them and folds generated files such as lockfiles by default.
 
-Review threads show in the diff at their lines, as whole threads you can reply in and resolve, with a bar beside the lines they're about. Each card leads with the thread's state, and folds to one row once it's resolved or marked done. Resolve closes a thread on GitHub for everyone; Mark done only hides it from you until someone writes again. Settings > Code > Comments puts them beside the diff, in a column you can drag wider, or inline. A "+" on the line numbers, or dragged over a range, starts a new comment, and "Comment on file" comments on the whole file. New comments are drafts until sent, on their own or into your review. The Comments menu above the files narrows them to files with comments, or to one person's, and the view menu hides seen files and resolved threads. Local shows comments only on files that match GitHub's version, as only then do the line numbers match.
+Use **+** on a line number, drag across a range, or choose **Comment on file** to start a comment. You can reply to and resolve existing threads from the diff. Filter by file path, or use the **Comments** menu to filter by commenter or show only files with comments. The view menu hides seen files or resolved threads. **Settings > Code** controls diff layout, syntax themes, and whether threads appear inline or beside the diff.
 
-To show Local, rvu may fetch the PR's newest commit into your checkout. That only adds objects, and never changes a branch, a tag or your working tree.
+The **Local** view shows threads only where the file content matches GitHub's. To compare versions, rvu may fetch the PR's latest commit into the local repo. The fetch leaves branches, tags, and working files in place.
 
-## Worktrees and PR actions
+## Worktrees
 
-rvu reads every worktree of each repo with a local checkout, and finds where each PR is checked out. The PR header shows that folder, how many changes aren't committed there, and how it stands against GitHub. The Worktrees folder lists them all and marks a worktree free to reuse once its PR is merged or closed and nothing in it would be lost. rvu only reads worktrees, and never creates, switches or removes one.
+Set a local checkout and rvu lists all worktrees for the repo. It shows which PR or branch is checked out, how many files have uncommitted changes, and whether there are commits ahead of or behind GitHub. The PR header shows the matching checkout when one is available.
 
-Files and folders open in your editor: VS Code, Cursor, Windsurf, Zed or VSCodium, picked in Settings > Code. Any other editor works through a custom command, which gets `RVU_FOLDER`, `RVU_FILE` and `RVU_LINE`.
+**Worktrees** marks a worktree with a branch **Free to reuse** when its PR is closed or merged and its working tree is clean. The branch must be at the PR's head commit or have had no commits since the PR closed. The main checkout stays **In use**.
 
-A PR action is a shell command you define once in Settings > Actions and run on a PR from the Run menu in its header, or from the command bar. For example, an action can check the PR out and run its tests, or start a coding agent on it. An action runs in the worktree that has the PR checked out, or else in the repo's checkout, with your login shell's environment, and gets the PR as variables:
+Open a worktree in your editor, reveal it in Finder, or copy its path. **Settings > Code** supports VS Code, Cursor, Windsurf, Zed, VSCodium, and custom editor commands. Custom commands receive `RVU_FOLDER`, `RVU_FILE`, and `RVU_LINE`.
+
+## PR actions
+
+Define a shell command in **Settings > Actions** and run it from **Run** in the PR header or from the command bar. It uses your login shell's environment and runs in the PR's worktree when available, or in the repo's local checkout. The command receives PR details through environment variables.
 
 | Variable | Value |
 | --- | --- |
-| `RVU_REPO` | The repo, `owner/name` |
-| `RVU_PR_NUMBER` | The PR's number |
-| `RVU_PR_URL` | The PR on GitHub |
-| `RVU_BRANCH` | The head branch |
-| `RVU_BASE_BRANCH` | The base branch |
-| `RVU_HEAD_SHA` | The head commit |
+| `RVU_REPO` | Repository as `owner/name` |
+| `RVU_PR_NUMBER` | PR number |
+| `RVU_PR_URL` | GitHub PR URL |
+| `RVU_BRANCH` | Head branch |
+| `RVU_BASE_BRANCH` | Base branch |
+| `RVU_HEAD_SHA` | Head commit |
+
+For example, an action can check out the PR and run its tests.
 
 ```sh
 gh pr checkout "$RVU_PR_NUMBER" && pnpm test
 ```
 
-The command runs exactly as you wrote it. The PR's details only ever arrive as variables, so a branch name can't turn into part of the command.
-
-A background action runs in a read-only terminal and notifies you when it's done. An interactive one opens a terminal you type into. The runs of the PR on screen are in a panel on the right (`Cmd+J`), and the Actions folder lists every run. Closing the window doesn't stop them. Quitting asks first.
+A background action shows its output in a read-only terminal. An interactive action lets you type in the terminal. Press `Cmd+J` for the current PR's runs or open **Actions** for runs across repos. Runs continue when you close the window, and rvu asks before quitting with active runs. [PR action reference](docs/SPEC.md#pr-actions)
 
 ## Menu bar and notifications
 
-The menu bar icon shows the inbox count and opens the inbox over whatever app you're in. Click a thread to open it in rvu, `Cmd`-click it to open it in the browser, or right-click it to mark it read or done without leaving the panel.
+Click the menu bar icon to read your inbox from any app. Click a thread to open it in rvu, `Cmd`-click to open it in the browser, or right-click to mark it read, unread, or done in the panel.
 
-Desktop notifications come when a thread starts needing you, someone asks for your review, your PR is approved, or an action finishes. Your own messages never notify. Each kind can be turned off in Settings > Notifications. Settings > General can hide the menu bar icon, or open rvu at login, in the background, so the menu bar icon and notifications work before you open the window.
+Desktop notifications cover new threads that need you, review requests, approved PRs that need action, and completed actions. Change which notifications you receive and whether the Dock shows the inbox count in **Settings > Notifications**. Use **Settings > General** to hide the menu bar icon or start rvu in the background at login.
 
-## Privacy and data
+## Data storage
 
-rvu has no server of its own. It calls the GitHub API directly with the token from `gh auth token`, which only the app's Rust side holds, in memory. The web view that renders comments never sees it.
-
-Everything it caches, along with your drafts, read markers and settings, is in one SQLite database at `~/Library/Application Support/dev.pabueco.rvu/rvu.db`. Removing a repo deletes its cached data.
-
-Stack naming is the only feature that uses a language model, and the model runs on your Mac. Only PR titles are sent to it.
-
-## Status and limits
-
-rvu is at version 0.1. Expect changes between releases, including to the state rules. Current limits:
-
-- It runs on macOS only, and release builds are for Apple Silicon. On macOS 13 and earlier, syncing may slow down while the window is hidden. CI runs the checks and unit tests on Linux, but the app itself is only built and used on macOS.
-- It works with GitHub only. Graphite works on top of GitHub, and GitLab and Bitbucket aren't supported.
-- It's one person's view. There are no shared or team views.
-- It isn't notarized, hence the Open Anyway step.
-- Uploads take images and videos. For other files, "Continue on GitHub" copies your reply and opens the thread in the browser, where you can attach them.
+rvu is a single-user app. It calls GitHub directly using your `gh` login. The token stays in memory in the Rust backend. Cached GitHub data, drafts, read markers, and settings are stored in `~/Library/Application Support/dev.pabueco.rvu/rvu.db`. You can read cached conversations offline. Removing a repo clears its cached data.
 
 ## Development
 
-[mise](https://mise.jdx.dev) installs the pinned toolchain from `mise.toml`: Rust 1.99, Node 26 and pnpm 12. Without mise, install those yourself, plus the Xcode Command Line Tools. Running the app also needs `gh`, logged in.
+Install the Xcode Command Line Tools and sign in with `gh`. Use [mise](https://mise.jdx.dev) to install the versions of Rust, Node.js, and pnpm pinned in `mise.toml`, or install them yourself.
 
 ```sh
 mise install
 pnpm install
-pnpm dev          # the app, with hot reload
-pnpm build        # src-tauri/target/release/bundle/macos/rvu.app
+pnpm dev
 ```
 
-| Command | What it does |
+`pnpm build` builds the app at `src-tauri/target/release/bundle/macos/rvu.app`.
+
+| Command | What it runs |
 | --- | --- |
-| `pnpm check` | Everything below except `test:e2e`, in order. Run it before a commit. |
-| `pnpm format:check` | Prettier and rustfmt. `pnpm format` fixes it. |
-| `pnpm lint` | ESLint with type information, including the layer boundaries. `pnpm lint:fix` fixes what it can. |
-| `pnpm lint:rust` | Clippy, failing on warnings. |
-| `pnpm typecheck` | The app, core, adapters and all tests. |
-| `pnpm test` | The TypeScript unit tests. |
-| `pnpm test:rust` | The Rust tests. |
-| `pnpm test:e2e` | End-to-end tests against real GitHub. See `docs/TESTING.md`. |
+| `pnpm check` | Formatting, linting, type checks, and unit tests |
+| `pnpm format:check` | Prettier and rustfmt |
+| `pnpm lint` | ESLint |
+| `pnpm lint:rust` | Clippy |
+| `pnpm typecheck` | TypeScript type checks |
+| `pnpm test` | TypeScript unit tests |
+| `pnpm test:rust` | Rust tests |
+| `pnpm test:e2e` | End-to-end tests against GitHub |
 
-CI runs `pnpm check` on Linux for every PR and every push to `main`.
+CI runs `pnpm check` on Linux for pull requests and pushes to `main`. The desktop app runs on macOS.
 
-The app is built with Tauri, Nuxt, Vue 3, TypeScript, Nuxt UI and CodeMirror 6. Most of it is TypeScript. `core/` holds the logic (states, stacks, drafts, views) as pure code with no I/O, `adapters/` talk to GitHub, Graphite, SQLite and the model, `app/` is the UI, and `src-tauri/` is a thin Rust layer for the token, HTTP, processes, terminals and the OS.
+The UI uses Nuxt and Vue in `app/`. The TypeScript logic lives in `core/`, integrations in `adapters/`, and the Tauri backend in `src-tauri/`.
 
-More in `docs/`:
+## Documentation
 
-- [`ARCHITECTURE.md`](docs/ARCHITECTURE.md): how it works, and why
-- [`SPEC.md`](docs/SPEC.md): how the app behaves, in detail
-- [`TESTING.md`](docs/TESTING.md): the unit tests and the end-to-end suite
-- [`RELEASING.md`](docs/RELEASING.md): cutting a release, and the signing key
-
-## Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md).
+- [App behavior](docs/SPEC.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Testing](docs/TESTING.md)
+- [Releasing](docs/RELEASING.md)
+- [Contributing](CONTRIBUTING.md)
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+[MIT](LICENSE)
