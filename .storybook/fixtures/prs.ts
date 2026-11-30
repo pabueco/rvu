@@ -188,20 +188,21 @@ export const prs = { sessionStore, refreshTokens, sessionBanner, settingsLayout,
 
 export const threads = { sessionStoreMain, settingsMain, settingsCode, rateMain, rateCode }
 
-export const snapshots: PullSnapshot[] = [
-  snapshot(sessionStore, {
+/** Each PR's snapshot by name, for stories that show one PR. */
+export const snapshotOf = {
+  sessionStore: snapshot(sessionStore, {
     threads: [sessionStoreMain],
     events: [
       description(sessionStore, 'Moves session reads and writes behind one store, so the next PRs can refresh tokens.'),
       review(sessionStore, anna, hoursAgo(3), 'APPROVED', 'Nice and small. Ship it.'),
     ],
   }),
-  snapshot(refreshTokens, {
+  refreshTokens: snapshot(refreshTokens, {
     threads: [mainThread(refreshTokens)],
     events: [description(refreshTokens, 'Refreshes a token a minute before it expires instead of after a 401.')],
   }),
-  snapshot(sessionBanner, { threads: [mainThread(sessionBanner)], events: [] }),
-  snapshot(settingsLayout, {
+  sessionBanner: snapshot(sessionBanner, { threads: [mainThread(sessionBanner)], events: [] }),
+  settingsLayout: snapshot(settingsLayout, {
     threads: [settingsMain, settingsCode],
     events: [
       description(settingsLayout, 'Same sections, new grid. Screenshots below.'),
@@ -209,7 +210,7 @@ export const snapshots: PullSnapshot[] = [
       said(settingsCode, anna, minutesAgo(12), 'Good call, done. It reads `expiresAt` now.'),
     ],
   }),
-  snapshot(rateLimit, {
+  rateLimit: snapshot(rateLimit, {
     threads: [rateMain, rateCode],
     events: [
       description(rateLimit, 'Caps exports at 10 a minute per token.'),
@@ -218,11 +219,13 @@ export const snapshots: PullSnapshot[] = [
       said(rateMain, ciBot, minutesAgo(4), 'Coverage dropped by 0.4%.'),
     ],
   }),
-  snapshot(longTitle, {
+  longTitle: snapshot(longTitle, {
     threads: [mainThread(longTitle)],
     events: [description(longTitle, 'Still needs the migration notes.')],
   }),
-]
+}
+
+export const snapshots: PullSnapshot[] = Object.values(snapshotOf)
 
 /** Many open PRs in one repo, for lists that have to scroll. */
 export const crowdedSnapshots: PullSnapshot[] = Array.from({ length: 28 }, (_, i) => {
