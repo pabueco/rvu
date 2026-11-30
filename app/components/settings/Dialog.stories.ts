@@ -11,7 +11,7 @@ const meta = preview.meta({
   parameters: { layout: 'fullscreen' },
 })
 
-// The pane, without going through `openSettings`, whose open flag would outlive the story.
+// Only the pane: the dialog is already open through its `open` arg.
 const on = (pane: SettingsPane) => withWorkspace({ setup: () => void (useAppDialogs().settingsPane.value = pane) })
 
 export const General = meta.story({ decorators: [on('general')] })

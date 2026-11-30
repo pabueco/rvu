@@ -1,7 +1,7 @@
 import addonA11y from '@storybook/addon-a11y'
 import addonDocs from '@storybook/addon-docs'
 import { definePreview } from '@storybook-vue/nuxt'
-import { h } from 'vue'
+import { h, watchEffect } from 'vue'
 import UApp from '@nuxt/ui/components/App.vue'
 import { useColorMode } from '#imports'
 import { prListDensityPreference } from '~/composables/preferences/settings'
@@ -9,6 +9,12 @@ import { installStoryServices } from './services'
 import { resetPreferences, resetWorkspace } from './workspace'
 
 installStoryServices()
+
+/**
+ * Preferences reset when another story opens. A toolbar or Controls change renders the same
+ * story again, and resetting then would throw away what its seed set.
+ */
+let preferencesResetFor: string | null = null
 
 export default definePreview({
   addons: [addonA11y(), addonDocs()],
@@ -39,16 +45,22 @@ export default definePreview({
     },
   },
   initialGlobals: { theme: 'light', density: 'default' },
-  // No story starts from another's settings.
-  beforeEach: resetPreferences,
+  beforeEach: async ({ id }) => {
+    if (id === preferencesResetFor) return
+    preferencesResetFor = id
+    await resetPreferences()
+  },
   decorators: [
     // What app.vue puts around everything (toasts, tooltips and modals need it), over a fresh
     // workspace. Seeds from the meta and the story apply inside this, after the reset.
     (story, { globals }) => ({
       setup() {
         resetWorkspace()
-        useColorMode().preference = globals.theme === 'dark' ? 'dark' : 'light'
-        void prListDensityPreference.set(globals.density === 'compact' ? 'compact' : 'default')
+        // The story stays mounted when the toolbar changes, and `globals` is reactive.
+        watchEffect(() => {
+          useColorMode().preference = globals.theme === 'dark' ? 'dark' : 'light'
+          void prListDensityPreference.set(globals.density === 'compact' ? 'compact' : 'default')
+        })
         return () => h(UApp, { tooltip: { delayDuration: 400 } }, () => h(story()))
       },
     }),

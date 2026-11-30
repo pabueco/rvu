@@ -11,11 +11,16 @@ import { viewer } from './fixtures'
 /** Settings as the store saves them, JSON by key, so preferences can change in a story. */
 export const storySettings = new Map<string, string>()
 
-/** What the story host answers with. A story fills it in through `seedWorkspace`. */
-export const hostFixtures = {
-  involvedRepos: [] as RepoSuggestion[],
+interface HostFixtures {
+  involvedRepos: RepoSuggestion[]
   /** File text by `${repo}@${commit}:${path}`. */
-  files: new Map<string, string>(),
+  files: Map<string, string>
+}
+
+/** What the story host answers with. A story fills it in through `seedWorkspace`. */
+export const hostFixtures: HostFixtures = {
+  involvedRepos: [],
+  files: new Map(),
 }
 
 /** Settings live in memory, so a changed preference reads back. Everything else goes to the empty database. */

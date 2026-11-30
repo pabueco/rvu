@@ -2,6 +2,7 @@ import preview from '../../../.storybook/preview'
 import { API, fileTexts, prFiles, prs, snapshots } from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
 import { withWorkspace } from '../../../.storybook/workspace'
+import { usePrFiles } from '~/composables/usePrFiles'
 import FileList from './FileList.vue'
 
 const meta = preview.meta({
@@ -13,13 +14,16 @@ const meta = preview.meta({
       snapshots,
       selection: { kind: 'pr', prKey: prs.rateLimit.key },
       prTab: 'files',
+      prFiles,
       files: fileTexts,
+      // The picked file outlives a story, so each one picks its own.
+      setup: () => usePrFiles().select('server/export.ts'),
     }),
   ],
   parameters: { layout: 'fullscreen' },
 })
 
-export const Tree = meta.story({ decorators: [withWorkspace({ prFiles })] })
+export const Tree = meta.story({})
 
 export const AllSeen = meta.story({
   decorators: [
