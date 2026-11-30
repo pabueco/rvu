@@ -24,23 +24,17 @@ export type FileSource = 'remote' | 'local' | 'difference'
 export const pathsOf = (files: FileChange[]) =>
   files.flatMap(f => (f.previousPath ? [f.path, f.previousPath] : [f.path]))
 
-/** How far the PR's files have loaded, as far as which source can show them goes. */
+/** How far the local branch has loaded, as far as which source can show the files goes. */
 export interface SourceState {
-  remote: 'loading' | 'ready' | 'failed'
   local: 'loading' | 'ready' | 'failed' | 'unavailable'
-  /** Whether some file's local content differs from the host's. */
-  localDiffers: boolean
   /** How the local branch stands against the host's head, once it's loaded. */
   localSync: SyncStatus['kind'] | null
 }
 
-/** What the viewer picked, unless the local branch has nothing else to show. */
+/** What the viewer picked, unless the local branch can't show it. */
 export function shownSource(preferred: FileSource, state: SourceState | null): FileSource {
   if (state?.local === 'unavailable' || state?.local === 'failed') return 'remote'
-  // Until both are in, it isn't known yet, and the pick stays rather than jumping once it is.
-  if (!state || state.remote === 'loading' || state.local === 'loading') return preferred
-  if (!state.localDiffers) return 'remote'
-  if (preferred === 'difference' && state.localSync === 'in_sync') return 'local'
+  if (preferred === 'difference' && state?.localSync === 'in_sync') return 'local'
   return preferred
 }
 

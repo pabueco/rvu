@@ -31,30 +31,26 @@ describe('pathsOf', () => {
 })
 
 describe('shownSource', () => {
-  const loaded: SourceState = { remote: 'ready', local: 'ready', localDiffers: true, localSync: 'ahead' }
+  const loaded: SourceState = { local: 'ready', localSync: 'ahead' }
 
   it('falls back to remote when the local branch is unavailable or failed', () => {
     expect(shownSource('local', { ...loaded, local: 'unavailable' })).toBe('remote')
     expect(shownSource('difference', { ...loaded, local: 'failed' })).toBe('remote')
   })
 
-  it('keeps the pick while either side is still loading, or before anything is', () => {
-    expect(shownSource('local', { ...loaded, remote: 'loading' })).toBe('local')
-    expect(shownSource('difference', { ...loaded, local: 'loading' })).toBe('difference')
+  it('keeps the pick while the local branch is still loading, or before anything is', () => {
+    expect(shownSource('difference', { local: 'loading', localSync: null })).toBe('difference')
     expect(shownSource('local', null)).toBe('local')
-  })
-
-  it('shows remote when no file differs locally', () => {
-    expect(shownSource('local', { ...loaded, localDiffers: false })).toBe('remote')
   })
 
   it('shows local for the difference when the branch is in sync, as there is none', () => {
     expect(shownSource('difference', { ...loaded, localSync: 'in_sync' })).toBe('local')
   })
 
-  it('keeps the pick otherwise', () => {
+  it('keeps the pick otherwise, also when local has the same files as remote', () => {
     expect(shownSource('difference', loaded)).toBe('difference')
     expect(shownSource('local', loaded)).toBe('local')
+    expect(shownSource('local', { ...loaded, localSync: 'in_sync' })).toBe('local')
     expect(shownSource('remote', loaded)).toBe('remote')
   })
 })

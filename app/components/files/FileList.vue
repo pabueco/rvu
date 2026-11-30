@@ -45,13 +45,31 @@ const localProblem = computed(() => {
   return null
 })
 
+/** Which sources are still loading, so the control can be there before they are. */
+const loading = computed(() => {
+  const current = files.state.value
+  const localLoading = !current || current.local.status === 'loading'
+  return {
+    remote: !current || current.remote.status === 'loading',
+    local: localLoading,
+    difference: localLoading || files.localVersion.value?.difference.status === 'loading',
+  }
+})
+
 const options = computed(() => [
-  { value: 'remote' as const, label: 'Remote', icon: 'i-lucide-cloud', tooltip: 'The PR as GitHub has it' },
+  {
+    value: 'remote' as const,
+    label: 'Remote',
+    icon: 'i-lucide-cloud',
+    tooltip: 'The PR as GitHub has it',
+    loading: loading.value.remote,
+  },
   {
     value: 'local' as const,
     label: 'Local',
     icon: 'i-lucide-laptop',
     tooltip: 'The PR as your local branch has it, pushed or not',
+    loading: loading.value.local,
   },
   {
     value: 'difference' as const,
@@ -59,6 +77,7 @@ const options = computed(() => [
     icon: 'i-lucide-git-compare',
     tooltip: 'How your local branch differs from GitHub',
     disabled: sync.value?.kind === 'in_sync',
+    loading: loading.value.difference,
   },
 ])
 
@@ -165,8 +184,9 @@ async function toggleSeen(file: FileChange) {
 <template>
   <section class="@container h-full min-h-0 flex flex-col min-w-0" aria-label="Changed files">
     <header class="space-y-1.5 px-3 py-2 border-b border-default">
+      <!-- Only a missing or broken local branch leaves nothing to pick, which the line below then says. -->
       <SegmentedControl
-        v-if="files.localDiffers.value"
+        v-if="!localProblem"
         :model-value="files.source.value"
         :items="options"
         full
