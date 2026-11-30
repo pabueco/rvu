@@ -162,6 +162,8 @@ const rateLimit = prIn(API, 112, {
   title: 'Rate-limit the export endpoint',
   author: jonas,
   headRef: 'jonas/export-rate-limit',
+  // As in the Files sample.
+  stats: { additions: 39, deletions: 1, changedFiles: 4 },
   createdAt: daysAgo(1),
   updatedAt: minutesAgo(5),
   signals: signals(failing, { reviewDecision: 'changes_requested' }),
@@ -182,7 +184,7 @@ const sessionStoreMain = mainThread(sessionStore)
 const settingsMain = mainThread(settingsLayout)
 const settingsCode = codeThread(settingsLayout, 'T38a', 'app/pages/settings.vue', 14, HUNK)
 const rateMain = mainThread(rateLimit)
-const rateCode = codeThread(rateLimit, 'T112a', 'server/export.ts', 48, HUNK)
+const rateCode = codeThread(rateLimit, 'T112a', 'server/export.ts', 11, HUNK)
 
 export const prs = { sessionStore, refreshTokens, sessionBanner, settingsLayout, rateLimit, longTitle }
 

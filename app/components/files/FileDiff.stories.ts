@@ -1,0 +1,29 @@
+import preview from '../../../.storybook/preview'
+import { API, fileTexts, prFiles, prs, snapshots } from '../../../.storybook/fixtures'
+import { inFrame } from '../../../.storybook/frame'
+import { withWorkspace } from '../../../.storybook/workspace'
+import { usePrFiles } from '~/composables/usePrFiles'
+import FileDiff from './FileDiff.vue'
+
+const meta = preview.meta({
+  component: FileDiff,
+  decorators: [
+    inFrame('w-[1000px] h-[760px]'),
+    withWorkspace({
+      repos: [API],
+      snapshots,
+      selection: { kind: 'pr', prKey: prs.rateLimit.key },
+      prTab: 'files',
+      prFiles,
+      files: fileTexts,
+    }),
+  ],
+  parameters: { layout: 'fullscreen' },
+})
+
+const picked = (path: string) => withWorkspace({ setup: () => usePrFiles().select(path) })
+
+/** With jonas's thread on line 11. */
+export const Changed = meta.story({ decorators: [picked('server/export.ts')] })
+export const Added = meta.story({ decorators: [picked('server/rateLimit.ts')] })
+export const Markdown = meta.story({ decorators: [picked('docs/limits.md')] })
