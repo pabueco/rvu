@@ -144,10 +144,12 @@ describe('prProgress for the author', () => {
     expect(mine({ events, signals: { checks: failing } })).toMatchObject({
       tone: 'action',
       label: 'Approved · checks failing',
+      approved: true,
     })
     expect(mine({ events, signals: { mergeable: 'conflicting' } })).toMatchObject({
       tone: 'action',
       label: 'Approved · conflicts',
+      approved: true,
     })
   })
 
@@ -164,7 +166,7 @@ describe('prProgress for the author', () => {
   it("makes checks that won't move on their own the author's move once approved", () => {
     const events = [review('lucy', 'APPROVED', '1')]
     const progress = mine({ events, signals: { checks: stuck } })
-    expect(progress).toMatchObject({ tone: 'action', label: 'Approved · checks waiting' })
+    expect(progress).toMatchObject({ tone: 'action', label: 'Approved · checks waiting', approved: true })
     expect(progress?.waitingOnChecks).toBeUndefined()
   })
 

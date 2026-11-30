@@ -130,6 +130,15 @@ describe('stripLayout', () => {
     expect(numbersOf(stripLayout(stack.members, 'o/r#2').main)).toEqual([1, 2, [3, 4, 5]])
   })
 
+  it('keeps approved PRs apart from others of the same tone, as their glyph differs', () => {
+    const asAction = (m: StackPr, approved: boolean): StackPr => ({
+      ...m,
+      progress: { tone: 'action', label: '', people: [], waitingOn: [], since: null, ...(approved && { approved }) },
+    })
+    const members = stackOf(4).members.map(m => asAction(m, m.pr.number === 1))
+    expect(numbersOf(stripLayout(members).main)).toEqual([1, [2, 3, 4]])
+  })
+
   it('leaves two in a row, and PRs still loading, apart', () => {
     expect(numbersOf(stripLayout(stackOf(2, () => asksBen).members).main)).toEqual([1, 2])
     const loading = stackOf(3).members.map((m): StackPr => ({ ...m, loaded: false, progress: null }))

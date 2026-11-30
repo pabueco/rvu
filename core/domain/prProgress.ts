@@ -32,6 +32,8 @@ export interface PrProgress {
   waitingOn: string[]
   /** The next move is nobody's until the checks finish. */
   waitingOnChecks?: boolean
+  /** The viewer's own PR is approved, even while something still stands in the way of merging. */
+  approved?: boolean
   /** When it came to this, as far as the PR says: someone was asked, answered or pushed. */
   since: string | null
 }
@@ -137,7 +139,7 @@ const APPROVED_TONES: Record<ApprovalStage, ProgressTone> = {
 }
 
 function approvedStatus(stage: ApprovalStage, since: string | null, status: Status): PrProgress {
-  const progress = status(APPROVED_TONES[stage], APPROVAL_LABELS[stage], since)
+  const progress = { ...status(APPROVED_TONES[stage], APPROVAL_LABELS[stage], since), approved: true }
   return stage === 'checks_running' ? { ...progress, waitingOnChecks: true } : progress
 }
 
