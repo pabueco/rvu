@@ -93,12 +93,19 @@ export const Offline = meta.story({
   decorators: [withWorkspace({ repos: [WEB, API], snapshots, syncStates: { [WEB]: offline(), [API]: offline() } })],
 })
 
-export const Crowded = meta.story({
-  decorators: [
-    withWorkspace({
-      repos: [WEB, API],
-      snapshots: [...snapshots, ...crowdedSnapshots],
-      syncStates: { [WEB]: synced(), [API]: synced() },
-    }),
-  ],
+const crowded = withWorkspace({
+  repos: [WEB, API],
+  snapshots: [...snapshots, ...crowdedSnapshots],
+  syncStates: { [WEB]: synced(), [API]: synced() },
+})
+
+export const Crowded = meta.story({ decorators: [crowded] })
+
+/** Scrolled into a long section, whose heading stays at the top with its line beneath it. */
+export const ScrolledIntoSection = meta.story({
+  decorators: [crowded],
+  play: async ({ canvasElement }) => {
+    await new Promise(requestAnimationFrame)
+    canvasElement.querySelector('nav .overflow-y-auto')?.scrollTo({ top: 600 })
+  },
 })

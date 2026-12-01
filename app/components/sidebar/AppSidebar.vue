@@ -121,7 +121,8 @@ const freeWorktrees = computed(() => worktreeGroups.value.find(g => g.id === 'fr
       </AppTooltip>
     </div>
 
-    <div class="flex-1 min-h-0 overflow-y-auto px-2 pb-2">
+    <!-- Scroll padding keeps a row that takes focus clear of a pinned section heading. -->
+    <div class="flex-1 min-h-0 overflow-y-auto scroll-pt-8 px-2 pb-2">
       <div v-if="!repos.length" class="px-1 pt-3 space-y-2">
         <p class="text-sm text-muted">No repos yet. Add one from the File menu, or here.</p>
         <UButton label="Add repo…" variant="soft" @click="addRepoOpen = true" />

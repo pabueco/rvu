@@ -15,6 +15,8 @@ const groupKey = (role: PrRole) => collapseKeys.role(props.section.repo, role)
 const defaultCollapsed = (role: PrRole) => role === 'other'
 const visibleGroups = computed(() => props.section.groups.filter(g => g.count > 0))
 const loading = computed(() => loadingRepos.value.includes(props.section.repo))
+// The first section sits close under the repo's name; the rest keep apart, so each start stands out.
+const sectionGap = (first: boolean) => (first ? 'pt-2' : 'pt-5')
 
 const { chooseCheckout } = useChooseCheckout()
 
@@ -65,7 +67,7 @@ const menu = computed(() => [
           quiet-chevron
           @toggle="toggle(repoKey, false)"
         >
-          <span class="truncate flex-1 text-sm font-semibold text-highlighted">{{ section.repo }}</span>
+          <span class="truncate flex-1 text-base font-semibold text-highlighted">{{ section.repo }}</span>
           <!-- Collapsed, it still says when something in it needs the viewer. -->
           <template v-if="isCollapsed(repoKey, false)">
             <PrGlyph v-if="section.yourMove" tone="action" title="Your move" />
@@ -96,7 +98,7 @@ const menu = computed(() => [
       </p>
       <p v-else-if="!visibleGroups.length" class="px-2 text-sm text-muted">No open PRs yet.</p>
 
-      <div v-for="group in visibleGroups" :key="group.role" class="pt-2">
+      <div v-for="(group, index) in visibleGroups" :key="group.role" :class="sectionGap(index === 0)">
         <SidebarSectionHeader
           :label="ROLE_LABELS[group.role]"
           :count="group.count"
@@ -118,7 +120,7 @@ const menu = computed(() => [
         </div>
       </div>
 
-      <div v-if="section.localBranches.length" class="pt-2">
+      <div v-if="section.localBranches.length" :class="sectionGap(!visibleGroups.length)">
         <SidebarSectionHeader
           label="Local, no open PR"
           :count="section.localBranches.length"
