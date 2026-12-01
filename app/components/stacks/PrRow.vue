@@ -27,7 +27,6 @@ const props = defineProps<{
 /** `range` when Shift was held, to select every row from the last one clicked. */
 const emit = defineEmits<{ open: []; toggle: [range: boolean] }>()
 const { viewer, prLoad } = useWorkspace()
-const copy = useCopy()
 const now = useNow()
 
 const indent = computed(() => `${props.item.branchDepth * LANE}px`)
@@ -112,11 +111,7 @@ useScrollIntoView(root, () => props.current)
       </AppTooltip>
       <span class="flex min-w-0 items-center gap-1 text-xs text-muted">
         <span v-if="showRepo" class="shrink-0">{{ item.pr.repo }} ·</span>
-        <AppTooltip text="Copy link to PR">
-          <button type="button" class="tabular-nums hover:text-default" @click.stop="copy(item.pr.url, 'link to PR')">
-            #{{ item.pr.number }}
-          </button>
-        </AppTooltip>
+        <span class="shrink-0 tabular-nums">#{{ item.pr.number }}</span>
         <span v-if="kind" class="truncate">· {{ kind }}</span>
         <template v-if="item.pr.labels.length">
           <span class="shrink-0">·</span>
