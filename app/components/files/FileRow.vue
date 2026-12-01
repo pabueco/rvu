@@ -37,7 +37,7 @@ useScrollIntoView(root, () => props.selected)
   >
     <button
       type="button"
-      class="flex-1 min-w-0 flex items-center gap-2 py-1.5 text-left"
+      class="flex-1 min-w-0 flex items-center gap-2 py-1.5 text-left text-sm"
       :aria-current="selected ? 'true' : undefined"
       :title="title"
       @click="$emit('select')"
@@ -61,7 +61,7 @@ useScrollIntoView(root, () => props.selected)
       <!-- As in the sidebar: every thread, then the blue count of those that need the viewer. -->
       <template v-if="threads">
         <span
-          class="flex shrink-0 items-center gap-0.5 text-sm text-muted tabular-nums"
+          class="flex shrink-0 items-center gap-0.5 text-muted tabular-nums"
           :aria-label="plural(threads.count, 'thread')"
         >
           <UIcon name="i-lucide-message-square" class="size-3.5" />
@@ -72,7 +72,7 @@ useScrollIntoView(root, () => props.selected)
       <PrStats
         :stats="{ additions: file.additions, deletions: file.deletions, changedFiles: 1 }"
         hide-files
-        class="shrink-0 text-sm"
+        class="shrink-0"
         :class="{ 'opacity-60': seen === 'seen' }"
       />
     </button>

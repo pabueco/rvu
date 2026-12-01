@@ -41,7 +41,7 @@ const stateLabel = computed(() => (props.draft.status === 'held' ? null : state.
 <template>
   <div
     ref="root"
-    class="rounded-md px-2.5 py-1.5 space-y-1"
+    class="rounded-md px-2.5 py-1.5 space-y-1 text-sm"
     :class="selected ? 'list-item-selected' : 'hover:bg-elevated/50'"
   >
     <button
@@ -55,13 +55,13 @@ const stateLabel = computed(() => (props.draft.status === 'held' ? null : state.
           <template #icon>
             <UIcon :name="state.icon" class="size-4 shrink-0" :class="state.text" :aria-label="state.label" />
           </template>
-          <span v-if="pr.status !== 'open'" class="shrink-0 text-sm text-warning">(closed)</span>
+          <span v-if="pr.status !== 'open'" class="shrink-0 text-warning">(closed)</span>
         </ThreadsPrTitleRow>
         <span v-else class="flex items-center gap-1.5 leading-tight text-default">
           <UIcon :name="state.icon" class="size-4 shrink-0" :class="state.text" :aria-label="state.label" />
           <span class="truncate">{{ draft.prKey }}</span>
         </span>
-        <span class="mt-1 block truncate pl-5.5 text-sm text-muted">
+        <span class="mt-1 block truncate pl-5.5 text-muted">
           <template v-if="stateLabel">
             <span :class="{ 'text-error': draft.status === 'failed' }">{{ stateLabel }}</span>
             <span> · </span>
@@ -82,10 +82,10 @@ const stateLabel = computed(() => (props.draft.status === 'held' ? null : state.
             <span>{{ where }}</span>
           </span>
         </span>
-        <span class="mt-0.5 block truncate pl-5.5 text-sm text-muted">{{ preview }}</span>
+        <span class="mt-0.5 block truncate pl-5.5 text-muted">{{ preview }}</span>
       </template>
     </button>
-    <p v-if="draft.error" class="text-sm text-error select-text" role="alert">
+    <p v-if="draft.error" class="text-error select-text" role="alert">
       {{ draft.error }}
     </p>
     <div class="flex gap-1">

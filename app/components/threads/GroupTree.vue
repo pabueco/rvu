@@ -22,7 +22,7 @@ const collapsed = (stack: StackGroup<T>) => isCollapsed(groupCollapseKey(stack),
         <template #header>
           <CollapseHeader :collapsed="collapsed(node)" chevron-end @toggle="toggle(groupCollapseKey(node), false)">
             <UIcon name="i-lucide-layers" class="size-3.5 shrink-0 text-success" />
-            <span class="min-w-0 truncate leading-tight font-medium text-default" :title="node.title">{{
+            <span class="min-w-0 truncate text-sm leading-tight font-medium text-default" :title="node.title">{{
               node.title
             }}</span>
             <InlineTag class="shrink-0 text-muted tabular-nums">{{ node.count }}</InlineTag>
