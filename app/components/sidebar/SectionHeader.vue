@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import type { Rollup } from '@core/views/sidebar'
 
-// A heading as large as the rows, with a line after it, so a section's start stands out from
-// the rows' grey second lines. An open section's heading stays at the top while its rows
-// scroll under it, and there the line moves beneath it.
+// A heading as large as the rows, so a section's start stands out from the rows' grey second
+// lines. An open section's heading has a line after it, and stays at the top while its rows
+// scroll under it, where the line moves beneath it.
 const props = defineProps<{ label: string; count: number; collapsed: boolean; rollup?: Rollup }>()
 defineEmits<{ toggle: [] }>()
 
@@ -16,7 +16,7 @@ const rootClass = computed(() => [
   { 'sticky top-0 z-10': !props.collapsed },
   showsPinned.value ? 'border-default' : 'border-transparent',
 ])
-const lineClass = computed(() => (showsPinned.value ? 'border-transparent' : 'border-accented'))
+const lineClass = computed(() => (props.collapsed || showsPinned.value ? 'border-transparent' : 'border-accented'))
 </script>
 
 <template>
