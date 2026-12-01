@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ThreadState } from '../domain/threadState'
 import type { ThreadView } from '../domain/threadView'
-import { defaultThreadForPr, nextNeedingYou, stepItem, threadKeyOf } from './navigation'
+import { defaultThreadForPr, nextNeedingYou, nextUnsettled, stepItem, threadKeyOf } from './navigation'
 
 const t = (key: string, state: ThreadState = 'needs_you') => ({ state, thread: { key } }) as unknown as ThreadView
 const list = [t('a'), t('b'), t('c')]
@@ -51,6 +51,22 @@ describe('nextNeedingYou', () => {
     expect(nextNeedingYou([t('a', 'waiting')], 'a')).toBeNull()
     expect(nextNeedingYou([t('a')], 'a')).toBeNull()
     expect(nextNeedingYou([], null)).toBeNull()
+  })
+})
+
+describe('nextUnsettled', () => {
+  const mixed = [t('a', 'waiting'), t('b', 'done'), t('c', 'resolved'), t('d', 'quiet')]
+
+  it('skips done and resolved threads', () => {
+    expect(key(nextUnsettled(mixed, 'a'))).toBe('d')
+  })
+
+  it('wraps around', () => {
+    expect(key(nextUnsettled(mixed, 'd'))).toBe('a')
+  })
+
+  it('returns nothing when no other thread is open', () => {
+    expect(nextUnsettled([t('a'), t('b', 'done')], 'a')).toBeNull()
   })
 })
 

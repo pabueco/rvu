@@ -44,6 +44,11 @@ export function nextNeedingYou(threads: ThreadView[], currentKey: string | null)
   return nextMatching(threads, threadKeyOf, currentKey, t => t.state === 'needs_you')
 }
 
+/** The next thread neither done nor resolved, wrapping around. Where settling one goes on to. */
+export function nextUnsettled(threads: ThreadView[], currentKey: string | null): ThreadView | null {
+  return nextMatching(threads, threadKeyOf, currentKey, t => t.state !== 'done' && t.state !== 'resolved')
+}
+
 /** What selecting a PR opens: the newest thread that needs the viewer, otherwise the main one. */
 export function defaultThreadForPr(threads: ThreadView[], prKey: string): ThreadView | null {
   const onPr = threads.filter(t => t.pr.key === prKey)

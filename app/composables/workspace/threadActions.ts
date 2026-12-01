@@ -46,10 +46,12 @@ export async function resolveThreads(views: ThreadView[]): Promise<{ failed: num
   return { failed, error }
 }
 
+// Already settled for everyone, so done would add nothing. A description has no turns.
+export const canMarkDone = (view: ThreadView) => !view.thread.isResolved && view.thread.kind !== 'description'
+
 export async function markDone(view: ThreadView) {
   const { store } = services()
-  // Already settled for everyone, so done would add nothing. A description has no turns.
-  if (view.thread.isResolved || view.thread.kind === 'description') return
+  if (!canMarkDone(view)) return
   const override = {
     state: 'done' as const,
     at: overrideTime(nowIso(), latestActivityAt(view)),

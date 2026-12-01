@@ -58,6 +58,57 @@ describe('next and previous thread', () => {
   })
 })
 
+describe('settling the open thread', () => {
+  it('marking it done goes on to the next thread', async () => {
+    const { world } = await worldWithThreeInThreads()
+    const app = await boot(world)
+    await app.select('inbox')
+    const [first, second] = app.inbox().map(row => row.threadKey)
+    await app.openThread(first!)
+
+    await app.markDone(first!)
+
+    expect(app.place().threadKey).toBe(second)
+  })
+
+  it('resolving it goes on to the next thread', async () => {
+    const { world } = await worldWithThreeInThreads()
+    const app = await boot(world)
+    await app.select('inbox')
+    const [first, second] = app.inbox().map(row => row.threadKey)
+    await app.openThread(first!)
+
+    expect(await app.resolve(first!, true)).toBeNull()
+
+    expect(app.place().threadKey).toBe(second)
+  })
+
+  it('a failed resolve stays on the thread', async () => {
+    const { world } = await worldWithThreeInThreads()
+    const app = await boot(world)
+    await app.select('inbox')
+    const [first] = app.inbox().map(row => row.threadKey)
+    await app.openThread(first!)
+    world.github.failNext('setThreadResolved', new Error('GitHub is down'))
+
+    expect(await app.resolve(first!, true)).toContain('GitHub is down')
+
+    expect(app.place().threadKey).toBe(first)
+  })
+
+  it('settling a thread that isn’t open leaves the open one', async () => {
+    const { world } = await worldWithThreeInThreads()
+    const app = await boot(world)
+    await app.select('inbox')
+    const [first, second] = app.inbox().map(row => row.threadKey)
+    await app.openThread(first!)
+
+    await app.markDone(second!)
+
+    expect(app.place().threadKey).toBe(first)
+  })
+})
+
 describe('the Drafts folder', () => {
   it('steps through the threads that have drafts', async () => {
     const { world, threads } = await worldWithThreeInThreads()

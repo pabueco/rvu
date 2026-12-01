@@ -1,7 +1,7 @@
 import { isUnread } from '@core/actions/run'
 import type { ThreadView } from '@core/domain/threadView'
 import { draftThreadKey, type Draft } from '@core/drafts/drafts'
-import { nextMatching, nextNeedingYou, stepItem, threadKeyOf } from '@core/views/navigation'
+import { nextMatching, nextNeedingYou, nextUnsettled, stepItem, threadKeyOf } from '@core/views/navigation'
 import { collapseKeys } from '@core/views/collapseKeys'
 import { groupCollapseKey, visibleItems, type GroupNode } from '@core/views/threadGroups'
 import { useActionRuns } from './useActionRuns'
@@ -10,6 +10,7 @@ import { useDrafts } from './useDrafts'
 import { usePreferences } from './usePreferences'
 import { usePrFiles } from './usePrFiles'
 import { useWorkspace } from './useWorkspace'
+import { canMarkDone } from './workspace/threadActions'
 
 const focusRequest = ref(0)
 /** A new object each time, so quoting the same text twice still counts. For one thread's reply box. */
@@ -22,8 +23,19 @@ export function requestReplyFocus() {
 }
 
 export function useThreadNavigation() {
-  const { currentGroups, currentThreadTree, selectedThreadKey, stepToThread, select, threads, findThread, openThread } =
-    useWorkspace()
+  const {
+    currentGroups,
+    currentThreadTree,
+    selectedThreadKey,
+    stepToThread,
+    select,
+    threads,
+    findThread,
+    openThread,
+    markDone,
+    clearOverride,
+    setResolved,
+  } = useWorkspace()
   const { setFolderFilter } = usePreferences()
   const { isCollapsed } = useCollapsed()
   const { writtenDrafts, draftTree } = useDrafts()
@@ -89,6 +101,30 @@ export function useThreadNavigation() {
     open(nextNeedingYou(visibleThreads.value, from))
   }
 
+  /** Settling the open thread goes on to the next one still open, as marking a file seen does. */
+  async function settleAndAdvance(view: ThreadView, settle: () => Promise<void>) {
+    const isOpen = view.thread.key === selectedThreadKey.value
+    // Picked first: once settled, the thread may have left the list.
+    const next = isOpen ? nextUnsettled(visibleThreads.value, view.thread.key) : null
+    await settle()
+    // Not if the viewer moved on while it was being sent.
+    if (next && selectedThreadKey.value === view.thread.key) open(next)
+  }
+
+  async function markDoneAndAdvance(view: ThreadView) {
+    if (canMarkDone(view)) await settleAndAdvance(view, () => markDone(view))
+  }
+
+  async function toggleDone(view: ThreadView) {
+    if (view.overridden) return clearOverride(view)
+    await markDoneAndAdvance(view)
+  }
+
+  async function toggleResolved(view: ThreadView) {
+    if (view.thread.isResolved) return setResolved(view, false)
+    await settleAndAdvance(view, () => setResolved(view, true))
+  }
+
   return {
     focusRequest,
     quoteRequest,
@@ -107,6 +143,9 @@ export function useThreadNavigation() {
       )
     },
     nextNeedingYou: () => void openNextNeedingYou(),
+    markDone: markDoneAndAdvance,
+    toggleDone,
+    toggleResolved,
     stepDraft: (direction: 1 | -1) => {
       const next = stepItem(
         { items: visibleDraftThreads.value, keyOf: threadKeyOf, currentKey: selectedThreadKey.value, lastIndex: 0 },

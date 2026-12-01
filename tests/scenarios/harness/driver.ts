@@ -102,9 +102,9 @@ export interface App {
   waiting(): { threadKey: string }[]
   /** Whether the thread shows as unread. */
   isUnread(threadKey: string): boolean
-  /** Resolves or reopens the thread on GitHub. Says what went wrong, or null. */
+  /** Resolves or reopens the thread on GitHub, going on from it if it was open. Says what went wrong, or null. */
   resolve(threadKey: string, resolved: boolean): Promise<string | null>
-  /** Hides the thread locally until someone writes in it again. */
+  /** Hides the thread locally until someone writes in it again, going on from it if it was open. */
   markDone(threadKey: string): Promise<void>
   markRead(threadKey: string): Promise<void>
   markUnread(threadKey: string): Promise<void>
@@ -619,7 +619,8 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     isUnread: threadKey => threadOf(threadKey).unread,
     async resolve(threadKey, resolved) {
       try {
-        await workspace.setResolved(threadOf(threadKey), resolved)
+        const view = threadOf(threadKey)
+        if (view.thread.isResolved !== resolved) await navigation.toggleResolved(view)
         return null
       } catch (error) {
         return errorText(error)
@@ -628,7 +629,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       }
     },
     async markDone(threadKey) {
-      await workspace.markDone(threadOf(threadKey))
+      await navigation.markDone(threadOf(threadKey))
       await settle()
     },
     async markRead(threadKey) {

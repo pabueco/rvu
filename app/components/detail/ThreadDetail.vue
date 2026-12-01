@@ -125,7 +125,6 @@ const emptyMessage = computed(() => {
                 :view="selectedThread"
                 :counted="item.counted"
                 :now="now"
-                :clamped="selectedThread.thread.kind === 'main' && item.event.kind === 'description'"
                 :highlight="highlight"
               />
               <DetailTimelineEvent v-else :item="item" :pr-key="selectedThread.pr.key" :now="now" />

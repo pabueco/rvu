@@ -7,7 +7,6 @@ import { editKey, editTargetOf } from '@core/drafts/drafts'
 import { descriptionEditRequest } from '~/composables/usePrCommands'
 
 /**
- * `clamped` cuts a long text short until asked for the rest, as the description is in the main thread.
  * `card` draws an open message as a card, as the Conversation tab does. A Files tab thread is a card
  * already, so its messages aren't.
  * `highlight` is the message the thread was just opened at. Each opening hands a new one, so the same
@@ -18,7 +17,6 @@ const props = defineProps<{
   view: ThreadView
   counted: boolean
   now: number
-  clamped?: boolean
   card?: boolean
   highlight?: { messageId: string } | null
 }>()
@@ -80,9 +78,6 @@ const saysNoComment = computed(() => Boolean(props.event.reviewState) && !props.
 const hasBody = computed(
   () => Boolean(props.event.bodyHtml) || saysNoComment.value || Boolean(props.event.reactions?.length),
 )
-
-/** Whether a clamped text was asked for in full. Here, so folding or editing the message keeps it. */
-const showsAll = ref(false)
 
 const absolute = computed(() => new Date(props.event.at).toLocaleString())
 
@@ -219,13 +214,7 @@ watch(descriptionEditRequest, request => {
             { 'border-l-2 border-dashed border-draft/50 ps-2.5': event.pending && !card },
           ]"
         >
-          <DetailClampedBody
-            v-if="event.bodyHtml"
-            v-model:shows-all="showsAll"
-            :html="event.bodyHtml"
-            :variant="markdownVariant"
-            :clamped="clamped"
-          />
+          <MarkdownBody v-if="event.bodyHtml" :html="event.bodyHtml" :variant="markdownVariant" />
           <p v-else-if="saysNoComment" class="text-sm text-muted">No comment.</p>
           <DetailMessageReactions :event="event" />
         </div>
@@ -235,17 +224,13 @@ watch(descriptionEditRequest, request => {
 </template>
 
 <style scoped>
-/*
- * Opaque, so the line stops at the card instead of showing through it. A clamped
- * description fades into `--message-bg`, falling back to the page outside a card.
- */
+/* Opaque, so the line stops at the card instead of showing through it. */
 .message-card {
-  --message-bg: color-mix(in oklab, var(--ui-bg-elevated) 40%, var(--ui-bg));
   position: relative;
   padding: 0.625rem 0.875rem 0.875rem;
   border: 1px solid color-mix(in oklab, var(--ui-border-accented) 70%, transparent);
   border-radius: 0.5rem;
-  background-color: var(--message-bg);
+  background-color: color-mix(in oklab, var(--ui-bg-elevated) 40%, var(--ui-bg));
 }
 .message-card[data-pending] {
   border-style: dashed;
