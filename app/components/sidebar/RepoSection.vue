@@ -15,8 +15,16 @@ const groupKey = (role: PrRole) => collapseKeys.role(props.section.repo, role)
 const defaultCollapsed = (role: PrRole) => role === 'other'
 const visibleGroups = computed(() => props.section.groups.filter(g => g.count > 0))
 const loading = computed(() => loadingRepos.value.includes(props.section.repo))
-// The first section sits close under the repo's name; the rest keep apart, so each start stands out.
-const sectionGap = (first: boolean) => (first ? 'pt-2' : 'pt-5')
+const groupCollapsed = (role: PrRole) => isCollapsed(groupKey(role), defaultCollapsed(role))
+
+/**
+ * The space above a section: apart from the rows of an open section before it, so its heading
+ * stands out from them, and close under the repo's name or a closed section, as a list of them.
+ */
+function gapAbove(previous: PrRole | undefined) {
+  if (!previous) return 'pt-2'
+  return groupCollapsed(previous) ? '' : 'pt-5'
+}
 
 const { chooseCheckout } = useChooseCheckout()
 
@@ -98,16 +106,16 @@ const menu = computed(() => [
       </p>
       <p v-else-if="!visibleGroups.length" class="px-2 text-sm text-muted">No open PRs yet.</p>
 
-      <div v-for="(group, index) in visibleGroups" :key="group.role" :class="sectionGap(index === 0)">
+      <div v-for="(group, index) in visibleGroups" :key="group.role" :class="gapAbove(visibleGroups[index - 1]?.role)">
         <SidebarSectionHeader
           :label="ROLE_LABELS[group.role]"
           :count="group.count"
           :rollup="group"
-          :collapsed="isCollapsed(groupKey(group.role), defaultCollapsed(group.role))"
+          :collapsed="groupCollapsed(group.role)"
           @toggle="toggle(groupKey(group.role), defaultCollapsed(group.role))"
         />
 
-        <div v-if="!isCollapsed(groupKey(group.role), defaultCollapsed(group.role))" class="space-y-px">
+        <div v-if="!groupCollapsed(group.role)" class="space-y-px">
           <template v-for="item in group.items" :key="item.key">
             <SidebarStackGroup
               v-if="item.kind === 'stack'"
@@ -120,7 +128,7 @@ const menu = computed(() => [
         </div>
       </div>
 
-      <div v-if="section.localBranches.length" :class="sectionGap(!visibleGroups.length)">
+      <div v-if="section.localBranches.length" :class="gapAbove(visibleGroups.at(-1)?.role)">
         <SidebarSectionHeader
           label="Local, no open PR"
           :count="section.localBranches.length"
