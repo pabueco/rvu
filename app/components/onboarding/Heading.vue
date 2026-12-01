@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The setup panels' top line: the app icon beside the step's title.
-import appIcon from '~~/src-tauri/icons/128x128.png'
+import appIcon from '~/assets/app-icon.svg'
 
 defineProps<{ title: string; description?: string }>()
 </script>
