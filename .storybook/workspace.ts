@@ -1,0 +1,180 @@
+// Puts a story's state into the app's own refs, so the real views derive from it.
+import type { Decorator } from '@storybook-vue/nuxt'
+import { h } from 'vue'
+import type { ActionRun } from '@core/actions/run'
+import type { MentionableUser } from '@core/compose/editing'
+import type { LocalBranch, PullSnapshot, RepoLabel, Viewer } from '@core/domain/types'
+import type { LocalWorktree } from '@core/domain/worktrees'
+import type { Draft } from '@core/drafts/drafts'
+import { emptyLocalState, type LocalState } from '@core/domain/threadView'
+import type { RepoSuggestion } from '@core/sync/interfaces'
+import type { PrTab, Selection } from '@core/views/selection'
+import { useActionRuns } from '~/composables/useActionRuns'
+import { useAppDialogs } from '~/composables/useAppDialogs'
+import { useDrafts } from '~/composables/useDrafts'
+import { useWorktrees } from '~/composables/useWorktrees'
+import { state as prFilesState, type PrFiles } from '~/composables/prFiles/load'
+import * as preferences from '~/composables/preferences/settings'
+import * as workspace from '~/composables/workspace/state'
+import type { RepoSyncState } from '~/composables/workspace/state'
+import { viewer as fixtureViewer } from './fixtures'
+import { storyGit } from './platform/tauri'
+import { hostFixtures, storySettings } from './services'
+
+export interface WorkspaceSeed {
+  viewer?: Viewer | null
+  phase?: 'loading' | 'ready' | 'auth_failed' | 'failed'
+  onboarding?: boolean
+  repos?: string[]
+  snapshots?: PullSnapshot[]
+  syncStates?: Record<string, RepoSyncState>
+  local?: LocalState
+  selection?: Selection
+  selectedThreadKey?: string | null
+  prTab?: PrTab
+  localBranches?: Record<string, LocalBranch[]>
+  repoLabels?: Record<string, RepoLabel[]>
+  mentionables?: Record<string, MentionableUser[]>
+  drafts?: Draft[]
+  runs?: ActionRun[]
+  worktrees?: Record<string, LocalWorktree[]>
+  prFiles?: PrFiles | null
+  /** What the host suggests in onboarding. */
+  involvedRepos?: RepoSuggestion[]
+  /** File text the host serves, by `${repo}@${commit}:${path}`. */
+  files?: Record<string, string>
+  /** Anything else, such as setting a preference or opening a dialog. Runs after the rest. */
+  setup?: () => void
+}
+
+/** Every preference back at its default. Async, so it runs before the story renders. */
+export async function resetPreferences() {
+  storySettings.clear()
+  await preferences.loadPreferences()
+  const loadedByFeatures = [
+    preferences.themePreference,
+    preferences.editorPreference,
+    preferences.codeDisplayPreference,
+    preferences.notificationsPreference,
+    preferences.actionsPreference,
+    preferences.runPanelCollapsedPreference,
+    preferences.autoSendPreference,
+    preferences.filesSourcePreference,
+    preferences.stackNameStylePreference,
+  ]
+  for (const preference of loadedByFeatures) await preference.load()
+}
+
+/**
+ * The workspace as it is before anything loads, but open, with the fixture viewer. Runs while
+ * rendering, as the feature composables holding drafts, runs and worktrees need the Nuxt app.
+ */
+export function resetWorkspace() {
+  workspace.phase.value = 'ready'
+  workspace.failure.value = null
+  workspace.viewer.value = fixtureViewer
+  workspace.repos.value = []
+  workspace.onboarding.value = false
+  workspace.snapshots.value = new Map()
+  workspace.syncStates.value = {}
+  workspace.rateBudgets.value = {}
+  workspace.local.value = emptyLocalState()
+  workspace.prLoad.value = {}
+  workspace.savedStackNames.value = {}
+  workspace.localBranches.value = {}
+  workspace.graphiteCheckouts.value = {}
+  workspace.selection.value = { kind: 'folder', id: 'inbox' }
+  workspace.selectedThreadKey.value = null
+  workspace.prTab.value = 'conversation'
+  workspace.reloading.value = false
+  workspace.refreshingPr.value = null
+  workspace.openedAt.value = { messageId: null }
+  workspace.mentionables.value = {}
+  workspace.repoLabels.value = {}
+
+  closeDialogs()
+  useDrafts().drafts.value = new Map()
+  useActionRuns().runs.value = []
+  useWorktrees().worktrees.value = {}
+  prFilesState.value = null
+  hostFixtures.involvedRepos = []
+  hostFixtures.files = new Map()
+  storyGit.worktrees.clear()
+  storyGit.statuses.clear()
+}
+
+/** A story opens its dialog itself; one left open by the last story would show over this one. */
+function closeDialogs() {
+  const dialogs = useAppDialogs()
+  dialogs.settingsOpen.value = false
+  dialogs.settingsPane.value = 'general'
+  dialogs.helpOpen.value = false
+  dialogs.shortcutsOpen.value = false
+  dialogs.commandBarOpen.value = false
+  dialogs.addRepoOpen.value = false
+  dialogs.linkRuleEdit.value = null
+  dialogs.actionEdit.value = null
+  dialogs.stopRunsRequest.value = null
+  dialogs.discardReviewOpen.value = false
+}
+
+/**
+ * Has the git stand-in answer with these worktrees, as `git` would print them, for pages that
+ * read git again when they open. A repo's main worktree is its checkout.
+ */
+function answerGitWith(worktrees: Record<string, LocalWorktree[]>) {
+  for (const list of Object.values(worktrees)) {
+    const checkout = list.find(w => w.isMain)?.path
+    if (checkout) storyGit.worktrees.set(checkout, list.map(porcelain).join(''))
+    for (const w of list) {
+      storyGit.statuses.set(w.path, {
+        status: '1 .M N... 100644 100644 100644 a b file.ts\0'.repeat(w.changes ?? 0),
+        lastCommit: w.lastCommitAt ?? '',
+        counts: w.counts ? `${String(w.counts.behind)}\t${String(w.counts.ahead)}` : null,
+      })
+    }
+  }
+}
+
+const porcelain = (w: LocalWorktree) =>
+  `worktree ${w.path}\0HEAD ${w.head ?? ''}\0${w.branch ? `branch refs/heads/${w.branch}` : 'detached'}\0\0`
+
+/** Applies only what the seed names, over what's there. */
+export function seedWorkspace(seed: WorkspaceSeed) {
+  if (seed.viewer !== undefined) workspace.viewer.value = seed.viewer
+  if (seed.phase) workspace.phase.value = seed.phase
+  if (seed.onboarding !== undefined) workspace.onboarding.value = seed.onboarding
+  if (seed.repos) workspace.repos.value = seed.repos
+  if (seed.snapshots) workspace.snapshots.value = new Map(seed.snapshots.map(s => [s.pr.key, s]))
+  if (seed.syncStates) workspace.syncStates.value = seed.syncStates
+  if (seed.local) workspace.local.value = seed.local
+  if (seed.selection) workspace.selection.value = seed.selection
+  if (seed.selectedThreadKey !== undefined) workspace.selectedThreadKey.value = seed.selectedThreadKey
+  if (seed.prTab) workspace.prTab.value = seed.prTab
+  if (seed.localBranches) workspace.localBranches.value = seed.localBranches
+  if (seed.repoLabels) workspace.repoLabels.value = seed.repoLabels
+  if (seed.mentionables) workspace.mentionables.value = seed.mentionables
+  if (seed.drafts) useDrafts().drafts.value = new Map(seed.drafts.map(d => [d.threadKey, d]))
+  if (seed.runs) useActionRuns().runs.value = seed.runs
+  if (seed.worktrees) {
+    useWorktrees().worktrees.value = seed.worktrees
+    answerGitWith(seed.worktrees)
+  }
+  if (seed.prFiles !== undefined) prFilesState.value = seed.prFiles
+  if (seed.involvedRepos) hostFixtures.involvedRepos = seed.involvedRepos
+  if (seed.files) hostFixtures.files = new Map(Object.entries(seed.files))
+  seed.setup?.()
+}
+
+/**
+ * A decorator that seeds the workspace before the story renders. On a meta it's the file's
+ * shared state, and a story's own one adds to it, as the meta's seeds first.
+ */
+export function withWorkspace(seed: WorkspaceSeed): Decorator {
+  return story => ({
+    setup() {
+      seedWorkspace(seed)
+      return () => h(story())
+    },
+  })
+}

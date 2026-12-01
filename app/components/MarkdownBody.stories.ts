@@ -1,0 +1,23 @@
+import preview from '../../.storybook/preview'
+import MarkdownBody from './MarkdownBody.vue'
+
+const meta = preview.meta({ component: MarkdownBody })
+
+export const Comment = meta.story({
+  args: {
+    variant: 'comment',
+    html: '<p>Good call, done. It reads <code>expiresAt</code> now, and the tests cover an expired session.</p><ul><li>One less round trip</li><li>No 401 flash on load</li></ul>',
+  },
+})
+
+export const CodeBlock = meta.story({
+  args: {
+    html: '<p>Something like this?</p><pre><code class="language-ts">if (!session || session.expiresAt &lt; Date.now()) {\n  return null\n}</code></pre>',
+  },
+})
+
+export const Description = meta.story({
+  args: {
+    html: '<h2>Why</h2><p>Exports could take the database down. This caps them at <strong>10 a minute</strong> per token.</p><blockquote><p>Over the limit gets a 429 with Retry-After.</p></blockquote><table><thead><tr><th>Plan</th><th>Limit</th></tr></thead><tbody><tr><td>Free</td><td>10/min</td></tr><tr><td>Team</td><td>60/min</td></tr></tbody></table>',
+  },
+})

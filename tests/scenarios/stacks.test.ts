@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { anna, me, pr, snapshot } from './harness/builders'
+import { anna, me, pr, snapshot } from '@core/testing/builders'
 import { boot, STACK_NAMING_DEBOUNCE_MS } from './harness/driver'
 import { addRepoToDb, createWorld } from './harness/world'
 

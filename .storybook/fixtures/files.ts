@@ -1,0 +1,216 @@
+import type { FileChange } from '@core/domain/prFiles'
+import type { PrFiles } from '~/composables/prFiles/load'
+import { prs } from './prs'
+
+// The rate-limit PR's changes: what Files lists, and the text on each side of the diff.
+
+interface SampleFile {
+  change: FileChange
+  old: string
+  new: string
+}
+
+const sample = (
+  path: string,
+  status: FileChange['status'],
+  old: string,
+  next: string,
+  patch: string,
+  additions: number,
+  deletions: number,
+): SampleFile => ({
+  change: { path, previousPath: null, status, additions, deletions, blobSha: `blob:${path}`, patch },
+  old,
+  new: next,
+})
+
+const samples: SampleFile[] = [
+  sample(
+    'server/export.ts',
+    'modified',
+    `import { db } from './db'
+import { toCsv } from './csv'
+
+export async function exportOrders(req: Request) {
+  const token = req.headers.get('authorization')
+  const rows = await db.orders.findMany({ where: { token } })
+  return new Response(toCsv(rows), {
+    headers: { 'content-type': 'text/csv' },
+  })
+}
+`,
+    `import { db } from './db'
+import { toCsv } from './csv'
+import { rateLimit } from './rateLimit'
+
+const limit = rateLimit({ perMinute: 10 })
+
+export async function exportOrders(req: Request) {
+  const token = req.headers.get('authorization')
+  const wait = limit.take(token)
+  if (wait > 0) {
+    return new Response('Too many exports', {
+      status: 429,
+      headers: { 'retry-after': String(Math.ceil(wait / 1000)) },
+    })
+  }
+  const rows = await db.orders.findMany({ where: { token } })
+  return new Response(toCsv(rows), {
+    headers: { 'content-type': 'text/csv' },
+  })
+}
+`,
+    `@@ -1,8 +1,18 @@
+ import { db } from './db'
+ import { toCsv } from './csv'
++import { rateLimit } from './rateLimit'
++
++const limit = rateLimit({ perMinute: 10 })
+ 
+ export async function exportOrders(req: Request) {
+   const token = req.headers.get('authorization')
++  const wait = limit.take(token)
++  if (wait > 0) {
++    return new Response('Too many exports', {
++      status: 429,
++      headers: { 'retry-after': String(Math.ceil(wait / 1000)) },
++    })
++  }
+   const rows = await db.orders.findMany({ where: { token } })
+   return new Response(toCsv(rows), {
+     headers: { 'content-type': 'text/csv' },`,
+    10,
+    0,
+  ),
+  sample(
+    'server/rateLimit.ts',
+    'added',
+    ``,
+    `/** A token bucket per key: \`perMinute\` takes, refilled evenly. */
+export function rateLimit({ perMinute }: { perMinute: number }) {
+  const buckets = new Map<string, { tokens: number; at: number }>()
+  const refillMs = 60_000 / perMinute
+
+  return {
+    /** Milliseconds to wait before \`key\` may take again, or 0 when it took now. */
+    take(key: string | null): number {
+      const now = Date.now()
+      const id = key ?? 'anonymous'
+      const bucket = buckets.get(id) ?? { tokens: perMinute, at: now }
+      bucket.tokens = Math.min(perMinute, bucket.tokens + (now - bucket.at) / refillMs)
+      bucket.at = now
+      buckets.set(id, bucket)
+      if (bucket.tokens < 1) return Math.ceil((1 - bucket.tokens) * refillMs)
+      bucket.tokens -= 1
+      return 0
+    },
+  }
+}
+`,
+    `@@ -0,0 +1,20 @@
++/** A token bucket per key: \`perMinute\` takes, refilled evenly. */
++export function rateLimit({ perMinute }: { perMinute: number }) {
++  const buckets = new Map<string, { tokens: number; at: number }>()
++  const refillMs = 60_000 / perMinute
++
++  return {
++    /** Milliseconds to wait before \`key\` may take again, or 0 when it took now. */
++    take(key: string | null): number {
++      const now = Date.now()
++      const id = key ?? 'anonymous'
++      const bucket = buckets.get(id) ?? { tokens: perMinute, at: now }
++      bucket.tokens = Math.min(perMinute, bucket.tokens + (now - bucket.at) / refillMs)
++      bucket.at = now
++      buckets.set(id, bucket)
++      if (bucket.tokens < 1) return Math.ceil((1 - bucket.tokens) * refillMs)
++      bucket.tokens -= 1
++      return 0
++    },
++  }
++}`,
+    20,
+    0,
+  ),
+  sample(
+    'server/export.test.ts',
+    'modified',
+    `import { exportOrders } from './export'
+
+it('exports csv', async () => {
+  const res = await exportOrders(request())
+  expect(res.headers.get('content-type')).toBe('text/csv')
+})
+`,
+    `import { exportOrders } from './export'
+
+it('exports csv', async () => {
+  const res = await exportOrders(request())
+  expect(res.headers.get('content-type')).toBe('text/csv')
+})
+
+it('answers 429 with Retry-After over the limit', async () => {
+  for (let i = 0; i < 10; i++) await exportOrders(request())
+  const res = await exportOrders(request())
+  expect(res.status).toBe(429)
+  expect(res.headers.get('retry-after')).toBe('6')
+})
+`,
+    `@@ -4,3 +4,10 @@
+   const res = await exportOrders(request())
+   expect(res.headers.get('content-type')).toBe('text/csv')
+ })
++
++it('answers 429 with Retry-After over the limit', async () => {
++  for (let i = 0; i < 10; i++) await exportOrders(request())
++  const res = await exportOrders(request())
++  expect(res.status).toBe(429)
++  expect(res.headers.get('retry-after')).toBe('6')
++})`,
+    7,
+    0,
+  ),
+  sample(
+    'docs/limits.md',
+    'modified',
+    `# Limits
+
+Exports have no limit.
+`,
+    `# Limits
+
+Exports are capped at 10 a minute per token. Over the limit, the API answers
+429 with a Retry-After header in seconds.
+`,
+    `@@ -1,3 +1,4 @@
+ # Limits
+ 
+-Exports have no limit.
++Exports are capped at 10 a minute per token. Over the limit, the API answers
++429 with a Retry-After header in seconds.`,
+    2,
+    1,
+  ),
+]
+
+const pr = prs.rateLimit
+
+/** The PR's files as the Files tab has them once loaded from GitHub. */
+export const prFiles: PrFiles = {
+  prKey: pr.key,
+  headOid: pr.headOid,
+  remote: { status: 'ready', value: samples.map(s => s.change) },
+  local: { status: 'unavailable', reason: 'no_checkout' },
+  viewed: { 'docs/limits.md': 'viewed' },
+  localMarks: {},
+}
+
+/**
+ * Both sides of each file, keyed as the story host looks them up. The old side is at the
+ * base branch, as the story host answers the merge base with the base branch's name.
+ */
+export const fileTexts: Record<string, string> = Object.fromEntries(
+  samples.flatMap(s => [
+    [`${pr.repo}@${pr.baseRef}:${s.change.path}`, s.old],
+    [`${pr.repo}@${pr.headOid}:${s.change.path}`, s.new],
+  ]),
+)

@@ -2,7 +2,7 @@ import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
 import { uploadPlaceholder } from '@core/compose/attachments'
 import { editKey, newEditDraft } from '@core/drafts/drafts'
 import { describe, expect, it } from 'vitest'
-import { anna, codeThread, comment, draft, fileChange, me, pr, snapshot } from './harness/builders'
+import { anna, codeThread, comment, draft, fileChange, me, pr, snapshot } from '@core/testing/builders'
 import { boot, SAVE_DELAY_MS } from './harness/driver'
 import { addDraftToDb, addRepoToDb, addSnapshotToDb, createWorld } from './harness/world'
 

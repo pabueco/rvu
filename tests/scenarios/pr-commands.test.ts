@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { ConvEvent, PullRequest } from '@core/domain/types'
 import { describe, expect, it } from 'vitest'
-import { anna, codeThread, comment, fileChange, me, pr, snapshot } from './harness/builders'
+import { anna, codeThread, comment, fileChange, me, pr, snapshot } from '@core/testing/builders'
 import { boot } from './harness/driver'
 import { addRepoToDb, createWorld } from './harness/world'
 

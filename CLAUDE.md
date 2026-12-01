@@ -34,7 +34,7 @@ Aim for a clean, maintainable architecture and clean, readable code. Keep it as 
 - Settings go through `usePreferences()`. Declare a new one with `persistedSetting` in `app/composables/preferences/`, and don't hand-write loading and saving.
 - Where files go:
   - A component's folder becomes its name prefix (`stacks/PrRow.vue` is `<StacksPrRow>`), so shared pieces sit at the top level.
-  - `components/` holds only `.vue` files and the helpers private to one folder.
+  - `components/` holds only `.vue` files, their stories, and the helpers private to one folder.
   - Anything shared goes in `app/lib/` (not `app/utils/`, which Nuxt auto-imports), composables in `app/composables/`.
   - Tauri is reached only through `app/platform/`.
 - Templates read top to bottom:
@@ -44,6 +44,21 @@ Aim for a clean, maintainable architecture and clean, readable code. Keep it as 
 - To check the UI, `scripts/drive.sh` drives a debug build on a copy of the data. Build it with `--config '{"identifier":"dev.pabueco.rvu.drive"}'`, so it never shares the installed app's storage.
 - Using Nuxt documentation from https://nuxt.com/llms.txt
 - Follow complete Nuxt guidelines from https://nuxt.com/llms-full.txt
+
+### Storybook
+
+- Stories sit next to their component as `Name.stories.ts`, written as CSF factories: `preview.meta({ component })` and `meta.story({ ... })`, with the preview imported from `.storybook/preview`.
+- A story's name is the state it shows, in the app's words: `Empty`, `FirstSync`, `SyncFailed`. Never `Default` or `Variant2`.
+- Primitives take their props as `args`, so Controls work. Composites get their state from `withWorkspace({ ... })` decorators, which write the app's own state refs, so the real views derive from them, and sit in an `inFrame('w-[…] h-[…]')` box the size the app gives them. A meta's seed applies first and a story's adds to it. Preferences go in the seed's `setup` through their own `set()`, and a dialog opens by setting its `useAppDialogs()` ref there.
+- A story that renders a Nuxt UI component itself imports it from `@nuxt/ui/components/<Name>.vue`. `#components` breaks the static build.
+- Shared sample data lives in `.storybook/fixtures/`, with times relative to now. Add to it instead of inventing data in a story.
+- Each story starts from a fresh workspace, closed dialogs and default preferences, which `resetWorkspace()` and `resetPreferences()` in `.storybook/workspace.ts` list by hand: a new state ref, dialog or feature-loaded preference goes there too. State private to a composable, such as the picked file or a filter, carries over, so a story that depends on it sets it in its seed.
+- Tauri is replaced by `.storybook/platform/`, and the services by `.storybook/services.ts`. The store writes to an empty database, so saving works and reads come back empty, apart from settings. Other GitHub calls fail, which the app shows as a sync error. Only repo suggestions, file contents and the merge base answer, from the seed. Git answers worktrees from the seed and nothing else. Live flows (sync, send, adding a repo) are the scenario tests' job.
+- A new or changed component with visible states gets or updates its stories in the same change.
+- Not covered: the menu bar's `TrayPanel`, which only shows what the main window sends it, and a run's live terminal output.
+- To check a UI change, run `pnpm storybook` and screenshot `http://localhost:6006/iframe.html?id=<folder>-<name>--<story>&viewMode=story&globals=theme:dark` with headless Chromium: `chrome-headless-shell --headless --window-size=1280,800 --virtual-time-budget=20000 --screenshot=out.png <url>`, from `~/Library/Caches/ms-playwright/`. Prefer this to `drive.sh` unless the check needs real data or the native window.
+- `storybook tools docs …` and the MCP docs tools don't know the components: `@nuxtjs/storybook` generates no components manifest.
+- `h3` 1.x is a direct dev dependency only because the `@nuxtjs/storybook` alpha otherwise resolves the hoisted h3 2, which breaks Nuxt in stories. Drop it once that's fixed upstream.
 
 ## Avoid overengineering
 

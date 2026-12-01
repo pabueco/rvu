@@ -1,7 +1,7 @@
 import type { Action } from '@core/actions/action'
 import { prEnv } from '@core/actions/env'
 import { describe, expect, it } from 'vitest'
-import { finishedRun, pr, snapshot } from './harness/builders'
+import { finishedRun, pr, snapshot } from '@core/testing/builders'
 import { boot, MAX_RUNS, type App } from './harness/driver'
 import { addRepoToDb, addRunsToDb, createWorld } from './harness/world'
 

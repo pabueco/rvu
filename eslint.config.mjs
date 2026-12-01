@@ -1,4 +1,5 @@
 import prettier from 'eslint-config-prettier/flat'
+import storybook from 'eslint-plugin-storybook'
 import withNuxt from './.nuxt/eslint.config.mjs'
 
 export default withNuxt(
@@ -14,7 +15,7 @@ export default withNuxt(
   },
   {
     // Fakes implement async interfaces with plain values, and `async` says so.
-    files: ['**/*.test.ts', 'tests/**', 'adapters/github/fakeTransport.ts'],
+    files: ['**/*.test.ts', 'tests/**', 'adapters/github/fakeTransport.ts', '.storybook/**'],
     rules: { '@typescript-eslint/require-await': 'off' },
   },
   {
@@ -53,6 +54,19 @@ export default withNuxt(
           ],
         },
       ],
+    },
+  },
+  ...storybook.configs['flat/recommended'],
+  {
+    // Typed lint can't read a .vue file's types, so a story's args look unresolved to it.
+    // `pnpm typecheck` checks stories with vue-tsc, which can.
+    files: ['**/*.stories.ts'],
+    rules: {
+      '@typescript-eslint/no-unsafe-argument': 'off',
+      '@typescript-eslint/no-unsafe-assignment': 'off',
+      '@typescript-eslint/no-unsafe-member-access': 'off',
+      '@typescript-eslint/no-unsafe-call': 'off',
+      '@typescript-eslint/no-unsafe-return': 'off',
     },
   },
   // Last, so it switches off every rule that would fight Prettier.

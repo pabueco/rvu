@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { anna, codeThread, comment, me, pr, snapshot } from './harness/builders'
+import { anna, codeThread, comment, me, pr, snapshot } from '@core/testing/builders'
 import { boot } from './harness/driver'
 import { addRepoToDb, createWorld, type World } from './harness/world'
 

@@ -4,7 +4,7 @@ export default defineNuxtConfig({
   compatibilityDate: '2026-10-01',
   ssr: false,
   telemetry: false,
-  modules: ['@nuxt/ui', '@nuxt/eslint'],
+  modules: ['@nuxt/ui', '@nuxt/eslint', '@nuxtjs/storybook'],
   // A tsconfig turns on the type-aware rules. Prettier owns formatting, so the
   // stylistic rules stay off.
   eslint: { config: { typescript: { tsconfigPath: './tsconfig.json' } } },
@@ -49,7 +49,7 @@ export default defineNuxtConfig({
       vueCompilerOptions: { checkUnknownComponents: true },
       // Nuxt only includes app/, so core/ and adapters/ were checked only where
       // the app imports them. Tests and their fakes were never checked at all.
-      include: ['../core/**/*', '../adapters/**/*', '../tests/**/*', '../vitest*.config.ts'],
+      include: ['../core/**/*', '../adapters/**/*', '../tests/**/*', '../vitest*.config.ts', '../.storybook/**/*'],
     },
   },
   devServer: { host: '127.0.0.1', port: 1420 },

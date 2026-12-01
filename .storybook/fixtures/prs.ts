@@ -1,0 +1,261 @@
+import { comment, pr, snapshot } from '@core/testing/builders'
+import type {
+  Actor,
+  CheckSummary,
+  ConvEvent,
+  PrSignals,
+  PullRequest,
+  PullSnapshot,
+  ThreadRecord,
+} from '@core/domain/types'
+import { anna, ciBot, jonas, lee, sam } from './people'
+import { daysAgo, hoursAgo, minutesAgo } from './time'
+
+export const WEB = 'acme/web'
+export const API = 'acme/api'
+
+function prIn(repo: string, number: number, extra: Partial<PullRequest>): PullRequest {
+  return pr(number, {
+    key: `${repo}#${number}`,
+    nodeId: `${repo}-${number}`,
+    repo,
+    url: `https://github.com/${repo}/pull/${number}`,
+    stats: { additions: 120, deletions: 34, changedFiles: 6 },
+    ...extra,
+  })
+}
+
+const passing: CheckSummary = { state: 'success', total: 8, passed: 8, failed: 0, cancelled: 0, pending: 0, waiting: 0 }
+const failing: CheckSummary = {
+  state: 'failure',
+  total: 8,
+  passed: 6,
+  failed: 2,
+  cancelled: 0,
+  pending: 0,
+  waiting: 0,
+  items: [
+    { id: 'c1', name: 'test / unit', url: null, kind: 'failed' },
+    { id: 'c2', name: 'lint', url: null, kind: 'failed' },
+    { id: 'c3', name: 'build', url: null, kind: 'passed' },
+  ],
+}
+const running: CheckSummary = { state: 'pending', total: 8, passed: 3, failed: 0, cancelled: 0, pending: 5, waiting: 0 }
+
+const signals = (checks: CheckSummary | null, extra: Partial<PrSignals> = {}): PrSignals => ({
+  reviewDecision: 'review_required',
+  mergeable: 'mergeable',
+  checks,
+  ...extra,
+})
+
+function mainThread(p: PullRequest): ThreadRecord {
+  return {
+    key: `${p.key}:main`,
+    prKey: p.key,
+    kind: 'main',
+    remoteId: p.nodeId,
+    isResolved: false,
+    isOutdated: false,
+    path: null,
+    lineRange: null,
+    diffHunk: null,
+    can: { reply: true, resolve: false, unresolve: false },
+    url: p.url,
+  }
+}
+
+function codeThread(p: PullRequest, id: string, path: string, line: number, hunk: string): ThreadRecord {
+  return {
+    key: `${p.key}:t:${id}`,
+    prKey: p.key,
+    kind: 'code',
+    remoteId: id,
+    isResolved: false,
+    isOutdated: false,
+    path,
+    lineRange: { start: line, end: line },
+    place: { subject: 'lines', side: 'new', startSide: 'new', start: line, end: line },
+    diffHunk: hunk,
+    can: { reply: true, resolve: true, unresolve: false },
+    url: `${p.url}#discussion_${id}`,
+  }
+}
+
+const description = (p: PullRequest, body: string): ConvEvent => ({
+  id: `${p.key}:description`,
+  kind: 'description',
+  prKey: p.key,
+  threadKey: `${p.key}:main`,
+  at: p.createdAt,
+  actor: p.author,
+  body,
+  bodyHtml: `<p>${body}</p>`,
+  url: p.url,
+})
+
+/** A comment on a thread, with the HTML GitHub would send along. */
+function said(thread: ThreadRecord, actor: Actor, at: string, body: string): ConvEvent {
+  return { ...comment(thread.key, thread.prKey, actor, at, body), bodyHtml: `<p>${body}</p>` }
+}
+
+const review = (p: PullRequest, actor: Actor, at: string, state: string, body = ''): ConvEvent => ({
+  id: `${p.key}:review:${actor.login}:${at}`,
+  kind: 'review',
+  prKey: p.key,
+  threadKey: `${p.key}:main`,
+  at,
+  actor,
+  body,
+  bodyHtml: body ? `<p>${body}</p>` : '',
+  reviewState: state,
+})
+
+const HUNK = `@@ -12,7 +12,9 @@ export function createSession(store: SessionStore) {
+   const session = store.read()
+-  if (!session) return null
++  if (!session || session.expiresAt < Date.now()) {
++    return null
++  }
+   return session`
+
+const RATE_HUNK = `@@ -5,3 +8,6 @@ export async function exportOrders(req: Request) {
+   const token = req.headers.get('authorization')
++  const wait = limit.take(token)
++  if (wait > 0) {
++    return new Response('Too many exports', {`
+
+// The viewer's stack in acme/web: three PRs, each on the one before.
+
+const sessionStore = prIn(WEB, 41, {
+  title: 'Extract the session store',
+  author: sam,
+  headRef: 'sam/session-store',
+  createdAt: daysAgo(3),
+  updatedAt: hoursAgo(2),
+  signals: signals(passing, { reviewDecision: 'approved' }),
+  reviewRequests: [{ kind: 'user', login: 'anna-k' }],
+})
+const refreshTokens = prIn(WEB, 42, {
+  title: 'Refresh tokens before they expire',
+  author: sam,
+  baseRef: 'sam/session-store',
+  headRef: 'sam/refresh-tokens',
+  createdAt: daysAgo(2),
+  updatedAt: minutesAgo(40),
+  signals: signals(running),
+  reviewRequests: [{ kind: 'user', login: 'jonas' }],
+})
+const sessionBanner = prIn(WEB, 43, {
+  title: 'Show a banner when the session ends',
+  author: sam,
+  isDraft: true,
+  baseRef: 'sam/refresh-tokens',
+  headRef: 'sam/session-banner',
+  createdAt: hoursAgo(20),
+  updatedAt: hoursAgo(5),
+  signals: signals(null),
+})
+
+// Someone else's PR waiting on the viewer's review, with a thread that needs them.
+
+const settingsLayout = prIn(WEB, 38, {
+  title: 'Move the settings page to the new layout',
+  author: anna,
+  headRef: 'anna/settings-layout',
+  createdAt: daysAgo(4),
+  updatedAt: minutesAgo(12),
+  signals: signals(passing),
+  reviewRequests: [{ kind: 'user', login: 'sam' }],
+  labels: [{ id: 'l1', name: 'ui', color: '7057ff' }],
+})
+
+// acme/api: failing checks, and a draft with a very long title.
+
+const rateLimit = prIn(API, 112, {
+  title: 'Rate-limit the export endpoint',
+  author: jonas,
+  headRef: 'jonas/export-rate-limit',
+  // As in the Files sample.
+  stats: { additions: 39, deletions: 1, changedFiles: 4 },
+  createdAt: daysAgo(1),
+  updatedAt: minutesAgo(5),
+  signals: signals(failing, { reviewDecision: 'changes_requested' }),
+  reviewRequests: [{ kind: 'user', login: 'sam' }],
+})
+const longTitle = prIn(API, 108, {
+  title:
+    'Replace the hand-written pagination helpers with the cursor-based client and drop the offset fallback for older integrations',
+  author: lee,
+  isDraft: true,
+  headRef: 'lee/cursor-pagination',
+  createdAt: daysAgo(6),
+  updatedAt: daysAgo(1),
+  signals: signals(passing, { mergeable: 'conflicting' }),
+})
+
+const sessionStoreMain = mainThread(sessionStore)
+const settingsMain = mainThread(settingsLayout)
+const settingsCode = codeThread(settingsLayout, 'T38a', 'app/pages/settings.vue', 14, HUNK)
+const rateMain = mainThread(rateLimit)
+const rateCode = codeThread(rateLimit, 'T112a', 'server/export.ts', 11, RATE_HUNK)
+
+export const prs = { sessionStore, refreshTokens, sessionBanner, settingsLayout, rateLimit, longTitle }
+
+export const threads = { sessionStoreMain, settingsMain, settingsCode, rateMain, rateCode }
+
+/** Each PR's snapshot by name, for stories that show one PR. */
+export const snapshotOf = {
+  sessionStore: snapshot(sessionStore, {
+    threads: [sessionStoreMain],
+    events: [
+      description(sessionStore, 'Moves session reads and writes behind one store, so the next PRs can refresh tokens.'),
+      review(sessionStore, anna, hoursAgo(3), 'APPROVED', 'Nice and small. Ship it.'),
+    ],
+  }),
+  refreshTokens: snapshot(refreshTokens, {
+    threads: [mainThread(refreshTokens)],
+    events: [description(refreshTokens, 'Refreshes a token a minute before it expires instead of after a 401.')],
+  }),
+  sessionBanner: snapshot(sessionBanner, { threads: [mainThread(sessionBanner)], events: [] }),
+  settingsLayout: snapshot(settingsLayout, {
+    threads: [settingsMain, settingsCode],
+    events: [
+      description(settingsLayout, 'Same sections, new grid. Screenshots below.'),
+      said(settingsCode, sam, hoursAgo(6), 'Could this read the expiry from the session itself?'),
+      said(settingsCode, anna, minutesAgo(12), 'Good call, done. It reads `expiresAt` now.'),
+    ],
+  }),
+  rateLimit: snapshot(rateLimit, {
+    threads: [rateMain, rateCode],
+    events: [
+      description(rateLimit, 'Caps exports at 10 a minute per token.'),
+      said(rateCode, sam, hoursAgo(20), 'What happens to a request over the limit, a 429 with Retry-After?'),
+      said(rateCode, jonas, minutesAgo(5), 'Yes, 429 with Retry-After. Added a test for it.'),
+      said(rateMain, ciBot, minutesAgo(4), 'Coverage dropped by 0.4%.'),
+    ],
+  }),
+  longTitle: snapshot(longTitle, {
+    threads: [mainThread(longTitle)],
+    events: [description(longTitle, 'Still needs the migration notes.')],
+  }),
+}
+
+export const snapshots: PullSnapshot[] = Object.values(snapshotOf)
+
+/** Many open PRs in one repo, for lists that have to scroll. */
+export const crowdedSnapshots: PullSnapshot[] = Array.from({ length: 28 }, (_, i) => {
+  const number = 200 + i
+  const author = [anna, jonas, lee][i % 3] ?? anna
+  const p = prIn(WEB, number, {
+    title: `Tidy up module ${String(i + 1)} of the old dashboard`,
+    author,
+    headRef: `${author.login}/tidy-${String(number)}`,
+    createdAt: daysAgo(10 - (i % 10)),
+    updatedAt: hoursAgo(i + 1),
+    signals: signals(i % 4 === 0 ? failing : passing),
+    reviewRequests: i % 2 === 0 ? [{ kind: 'user', login: 'sam' }] : [],
+  })
+  const main = mainThread(p)
+  return snapshot(p, { threads: [main], events: [said(main, author, hoursAgo(i + 1), 'Ready for another look.')] })
+})
