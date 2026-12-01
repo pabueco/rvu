@@ -21,9 +21,6 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     selectedThread,
     currentStack,
     mainThread,
-    setResolved,
-    markDone,
-    clearOverride,
     select,
     openThread,
     goBack,
@@ -129,13 +126,13 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
       const view = selectedThread.value
       if (!view) return
       if (canToggleResolved(view.thread)) {
-        void attempt(() => setResolved(view, !view.thread.isResolved))
+        void attempt(() => navigation.toggleResolved(view))
         return
       }
       // The main conversation and review summaries have no resolved state on GitHub.
       toast.add({
         title: 'This thread can’t be resolved on GitHub.',
-        actions: [{ label: 'Mark done', onClick: () => void attempt(() => markDone(view)) }],
+        actions: [{ label: 'Mark done', onClick: () => void attempt(() => navigation.markDone(view)) }],
       })
     },
     reviewComment: () => void commands.startReview('comment'),
@@ -145,7 +142,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     editDescription: () => void commands.editDescription(),
     markDone: () => {
       const view = selectedThread.value
-      if (view) void attempt(() => (view.overridden ? clearOverride(view) : markDone(view)))
+      if (view) void attempt(() => navigation.toggleDone(view))
     },
     toggleReplyPlacement: () => void setReplyPlacement(replyPlacement.value === 'right' ? 'bottom' : 'right'),
     toggleSplitPreview: () => void setSplitPreview(!splitPreview.value),

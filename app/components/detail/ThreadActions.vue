@@ -10,7 +10,7 @@ import { errorText } from '~/lib/errorText'
 const props = defineProps<{ view: ThreadView }>()
 const emit = defineEmits<{ error: [message: string | null] }>()
 
-const { setResolved, markDone, clearOverride } = useWorkspace()
+const navigation = useThreadNavigation()
 
 const busy = ref<'resolve' | 'done' | null>(null)
 
@@ -27,8 +27,8 @@ async function run(what: 'resolve' | 'done', action: () => Promise<void>) {
 }
 
 const resolved = computed(() => props.view.thread.isResolved)
-const toggleResolved = () => run('resolve', () => setResolved(props.view, !resolved.value))
-const toggleDone = () => run('done', () => (props.view.overridden ? clearOverride(props.view) : markDone(props.view)))
+const toggleResolved = () => run('resolve', () => navigation.toggleResolved(props.view))
+const toggleDone = () => run('done', () => navigation.toggleDone(props.view))
 </script>
 
 <template>
