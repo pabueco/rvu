@@ -17,6 +17,9 @@ const prsOf = (node: GroupNode<T>): PrGroup<T>[] => (node.kind === 'pr' ? [node]
 
 // Looks each group's header up once, rather than in every place the template shows it.
 const groupsOf = (node: GroupNode<T>) => prsOf(node).map(group => ({ group, header: props.headerOf(group.key) }))
+
+/** Under a stack's or a PR's header, its children sit behind a line, so each group reads as one. */
+const NESTED = 'ml-[12px] border-l border-default pl-1.5'
 </script>
 
 <template>
@@ -39,11 +42,12 @@ const groupsOf = (node: GroupNode<T>) => prsOf(node).map(group => ({ group, head
       <div
         v-if="node.kind === 'pr' || !collapsed(node)"
         class="space-y-0.5"
-        :class="{ 'ml-[12px] border-l border-default pl-1.5': node.kind === 'stack' }"
+        :class="{ [NESTED]: node.kind === 'stack' }"
       >
         <div v-for="{ group, header } in groupsOf(node)" :key="group.key" class="space-y-0.5">
           <template v-if="prHasHeader(group)">
             <CollapseHeader :collapsed="collapsed(group)" chevron-end @toggle="toggle(groupCollapseKey(group), false)">
+              <PrGlyph :tone="header?.tone ?? null" :approved="header?.approved" />
               <span class="min-w-0 flex items-baseline gap-1.5" :title="header?.fullTitle ?? group.key">
                 <template v-if="header">
                   <span
@@ -59,11 +63,11 @@ const groupsOf = (node: GroupNode<T>) => prsOf(node).map(group => ({ group, head
               <span class="flex-1" />
             </CollapseHeader>
 
-            <template v-if="!collapsed(group)">
+            <div v-if="!collapsed(group)" class="space-y-0.5" :class="NESTED">
               <div v-for="item in group.items" :key="itemKey(item)">
                 <slot name="item" :item="item" :with-title="false" />
               </div>
-            </template>
+            </div>
           </template>
 
           <div v-for="item in group.items" v-else :key="itemKey(item)">

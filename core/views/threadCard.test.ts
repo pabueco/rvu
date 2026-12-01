@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { PrProgress } from '../domain/prProgress'
 import { titleParserFor } from '../domain/prTitle'
 import type { ThreadView } from '../domain/threadView'
 import type { PullRequest } from '../domain/types'
@@ -90,16 +91,30 @@ describe('prGroupHeader', () => {
   const pr = { repo: 'o/r', number: 7, title: 'fix: keep it', status: 'open' } as PullRequest
 
   it('shows the parsed title, and keeps the whole one for hovering', () => {
-    expect(prGroupHeader(pr, parse)).toEqual({
+    expect(prGroupHeader(pr, parse, null)).toEqual({
       title: 'keep it',
       capitalize: true,
       number: 7,
       closed: false,
       fullTitle: 'o/r #7 fix: keep it',
+      tone: null,
+      approved: false,
     })
   })
 
   it('says when the PR is closed', () => {
-    expect(prGroupHeader({ ...pr, status: 'closed' }, parse).closed).toBe(true)
+    expect(prGroupHeader({ ...pr, status: 'closed' }, parse, null).closed).toBe(true)
+  })
+
+  it('carries where the PR stands, for its glyph', () => {
+    const progress: PrProgress = {
+      tone: 'action',
+      label: 'Approved',
+      people: [],
+      waitingOn: [],
+      approved: true,
+      since: null,
+    }
+    expect(prGroupHeader(pr, parse, progress)).toMatchObject({ tone: 'action', approved: true })
   })
 })

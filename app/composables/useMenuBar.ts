@@ -1,5 +1,5 @@
 import { filterByRole, roleCounts } from '@core/views/roleFilter'
-import { prGroupHeader, threadCard, type PrGroupHeader } from '@core/views/threadCard'
+import { threadCard, type PrGroupHeader } from '@core/views/threadCard'
 import { groupByStackAndPr } from '@core/views/threadGroups'
 import { errorText } from '~/lib/errorText'
 import {
@@ -28,6 +28,7 @@ const {
   folderCounts,
   stackOf,
   roleOf,
+  prHeaderOf,
   openFromOutside,
   openInPrView,
   markRead,
@@ -53,7 +54,11 @@ const state = computed<MenuBarState>(() => {
     threadCard(view, viewer.value?.login ?? '', titleParser.value, draftStatuses.value.get(view.thread.key)),
   )
   const headers: Record<string, PrGroupHeader> = {}
-  for (const { pr } of views) headers[pr.key] ??= prGroupHeader(pr, titleParser.value)
+  for (const { pr } of views) {
+    if (headers[pr.key]) continue
+    const header = prHeaderOf(pr.key)
+    if (header) headers[pr.key] = header
+  }
   return {
     filter,
     counts: roleCounts(inbox, roleOf.value),
