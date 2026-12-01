@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { mentionsLogin } from './mentions'
-import { deriveRole } from './roles'
+import { deriveRole, directRequest } from './roles'
 import type { ConvEvent, PullRequest, PullSnapshot, Viewer } from './types'
 
 const viewer: Viewer = { login: 'me', teams: ['acme/core'] }
@@ -94,6 +94,25 @@ describe('deriveRole', () => {
 
   it('tolerates a deleted author', () => {
     expect(deriveRole(snap({ author: null }), viewer)).toBe('other')
+  })
+})
+
+describe('directRequest', () => {
+  const me = { login: 'me', kind: 'user' } as const
+  const requested = { reviewRequests: [{ kind: 'user', login: 'me' } as const] }
+  const withEvents = (events: Partial<ConvEvent>[]) => ({
+    ...snap(requested, events),
+    reviewRequestedAt: { me: 't1' },
+  })
+
+  it('is a second look after a review', () => {
+    const review = { kind: 'review', actor: me, reviewState: 'COMMENTED', body: 'Some thoughts', at: 't0' } as const
+    expect(directRequest(withEvents([review]), viewer)?.again).toBe(true)
+  })
+
+  it('stays the first look, and open, after a lone inline comment', () => {
+    const inline = { kind: 'review', actor: me, reviewState: 'COMMENTED', body: '', at: 't2' } as const
+    expect(directRequest(withEvents([inline]), viewer)).toMatchObject({ at: 't1', again: false })
   })
 })
 

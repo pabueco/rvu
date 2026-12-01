@@ -1,4 +1,4 @@
-import type { PullSnapshot, ReviewRequest } from './types'
+import type { ConvEvent, PullSnapshot, ReviewRequest } from './types'
 
 export type ReviewerState = 'changes_requested' | 'requested' | 'approved' | 'commented' | 'dismissed'
 
@@ -62,6 +62,13 @@ const ORDER = Object.keys(REVIEWER_STATE_LABELS) as ReviewerState[]
 const lower = (s: string) => s.toLowerCase()
 
 /**
+ * A comment review with no text. GitHub files one around every inline comment or
+ * reply made outside a review, so it says nothing beyond those comments.
+ */
+export const wrapsInlineCommentsOnly = (e: ConvEvent) =>
+  e.kind === 'review' && e.reviewState === 'COMMENTED' && !e.body?.trim()
+
+/**
  * The review requests still open. Submitting a review answers that person's request,
  * but right after, the host can still list it for a while. So a request older than
  * the person's latest review is already answered, while asking again is newer than it.
@@ -75,6 +82,8 @@ export function openReviewRequests({
   const reviewedAt = new Map<string, string>()
   for (const event of events) {
     if (event.kind !== 'review' || !event.actor || !(event.reviewState && VERDICTS[event.reviewState])) continue
+    // GitHub leaves the request open after a lone inline comment, so it isn't answered yet.
+    if (wrapsInlineCommentsOnly(event)) continue
     const key = lower(event.actor.login)
     const prior = reviewedAt.get(key)
     if (!prior || event.at > prior) reviewedAt.set(key, event.at)

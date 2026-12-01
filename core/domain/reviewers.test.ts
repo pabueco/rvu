@@ -26,6 +26,14 @@ describe('reviewers', () => {
     expect(people.find(r => r.name === 'o/devs')).toMatchObject({ kind: 'team' })
   })
 
+  it('keeps a request open after a lone inline comment, but not after a comment review', () => {
+    const asked = { pr: pr([{ kind: 'user', login: 'c' }]), reviewRequestedAt: { c: '1' } }
+    const inline = review('c', 'COMMENTED', '2')
+    const commented = { ...inline, body: 'Some thoughts' }
+    expect(states(reviewers({ ...asked, events: [inline] }).people)).toEqual(['c:requested'])
+    expect(states(reviewers({ ...asked, events: [commented] }).people)).toEqual(['c:commented'])
+  })
+
   it('leaves out the author, whose thread replies are reviews too', () => {
     expect(reviewers({ pr: pr(), events: [review('author', 'COMMENTED', '1')] }).people).toEqual([])
   })

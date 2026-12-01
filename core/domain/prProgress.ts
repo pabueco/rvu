@@ -1,6 +1,6 @@
 import { APPROVAL_LABELS, approvalStage, DEFAULT_APPROVAL_RULES, type ApprovalStage } from './approval'
 import { prState } from './prStatus'
-import { owesVerdict, reviewers, type Reviewer } from './reviewers'
+import { owesVerdict, reviewers, wrapsInlineCommentsOnly, type Reviewer } from './reviewers'
 import { isRequestedViaTeam, type PrRole } from './roles'
 import { latestPushTime } from './threadState'
 import type { PullSnapshot, Viewer } from './types'
@@ -183,12 +183,14 @@ function forReviewer(s: ProgressInput, people: Reviewer[], ctx: ProgressContext,
   const myReviews = s.events
     .filter(e => e.kind === 'review' && e.actor && lower(e.actor.login) === viewer)
     .sort((a, b) => a.at.localeCompare(b.at))
+  // Lone inline comments leave a request open, so they don't make this a second look.
+  const reviewedBefore = myReviews.some(e => !wrapsInlineCommentsOnly(e))
   const me = people.find(r => r.kind === 'user' && lower(r.name) === viewer)
 
-  const viaTeam = isRequestedViaTeam(s, ctx.viewer) && !myReviews.length
+  const viaTeam = isRequestedViaTeam(s, ctx.viewer) && !reviewedBefore
   if (me?.state === 'requested' || viaTeam) {
     const asked = me?.at ?? earliestAt(people.filter(r => r.kind === 'team' && r.state === 'requested'))
-    return status('action', myReviews.length ? 'Re-review requested' : 'Your review', asked)
+    return status('action', reviewedBefore ? 'Re-review requested' : 'Your review', asked)
   }
 
   if (ctx.needsYou) return status('action', author ? `${author} replied` : 'New replies', ctx.needsYouSince ?? null)

@@ -479,6 +479,19 @@ describe('reviews as taking a turn', () => {
     expect(state(events, { t: main })).toBe('needs_you')
   })
 
+  it("replying in a code thread doesn't answer the main one, though GitHub files the reply as a review", () => {
+    const code = thread()
+    const events = [
+      say(anna, 't1', 'x', onMain),
+      say(anna, 't2', 'inline question'),
+      say(me, 't3', 'inline answer'),
+      review(me, 't3', 'COMMENTED', { threadKey: undefined, body: '' }),
+    ]
+    const s = { ...snap(events, me), threads: [main, code] }
+    expect(deriveState(s, main, { viewer }).state).toBe('needs_you')
+    expect(deriveState(s, code, { viewer }).state).toBe('waiting')
+  })
+
   it("reviewing doesn't answer a code thread, which has its own replies", () => {
     const events = [say(anna, 't1'), review(me, 't2', 'APPROVED', { threadKey: undefined })]
     expect(state(events, { author: me })).toBe('needs_you')
@@ -545,6 +558,11 @@ describe('asking for a review again', () => {
       const again = review(me, 't3', 'CHANGES_REQUESTED', 'second')
       expect(derive([changes, again], first, askedAgain('t2')).state).toBe('quiet')
       expect(derive([changes, again], second, askedAgain('t2')).state).toBe('waiting')
+    })
+
+    it("doesn't hand over to a lone inline comment, which isn't a new review", () => {
+      const inline = say(me, 't3', '', { kind: 'review', reviewState: 'COMMENTED' })
+      expect(derive([changes, inline], first).state).toBe('waiting')
     })
 
     it('settles it with an approval', () => {
@@ -619,7 +637,11 @@ describe('reviewing joins the main thread', () => {
   it("so what the author says after the viewer's review needs them", () => {
     for (const reviewState of ['APPROVED', 'CHANGES_REQUESTED', 'COMMENTED']) {
       expect(
-        derive([description, review('t1', reviewState), say(anna, 't2', 'Good point, changed it', onMain)]),
+        derive([
+          description,
+          review('t1', reviewState, { body: 'Some thoughts' }),
+          say(anna, 't2', 'Good point, changed it', onMain),
+        ]),
       ).toMatchObject({
         state: 'needs_you',
         reason: '@anna wrote after your review.',
@@ -638,6 +660,11 @@ describe('reviewing joins the main thread', () => {
 
   it('leaves bots in the main thread out of it', () => {
     expect(derive([description, review('t1'), say(bot, 't2', 'Storybook deployed', onMain)]).state).toBe('quiet')
+  })
+
+  it("doesn't count a lone inline comment, which only files an empty review around it", () => {
+    const wrapper = review('t1', 'COMMENTED', { threadKey: undefined })
+    expect(derive([description, wrapper, say(anna, 't2', 'hi', onMain)]).state).toBe('quiet')
   })
 
   it("doesn't count a review nobody has seen yet", () => {

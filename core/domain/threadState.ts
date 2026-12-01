@@ -1,5 +1,6 @@
 import type { MergeStage, MergeTurn } from './approval'
 import { mentionsLogin } from './mentions'
+import { wrapsInlineCommentsOnly } from './reviewers'
 import type { DirectRequest } from './roles'
 import type { Actor, ConvEvent, PullSnapshot, ThreadRecord, Viewer } from './types'
 
@@ -149,6 +150,8 @@ export function latestPushTime(s: Pick<PullSnapshot, 'events'>): string | null {
 export function deriveState(s: PullSnapshot, thread: ThreadRecord, ctx: StateContext): DerivedState {
   const { viewer, override, sentReplyAt, policy } = ctx
   const isViewer = (e: ConvEvent) => sameLogin(e.actor?.login, viewer.login)
+  // A lone inline comment files a review too, but it only speaks in its own code thread.
+  const isViewerReview = (e: ConvEvent) => e.kind === 'review' && isViewer(e) && !wrapsInlineCommentsOnly(e)
   const reviewRequest = thread.kind === 'main' ? (ctx.reviewRequest ?? null) : null
   const mergeTurn = thread.kind === 'main' ? (ctx.mergeTurn ?? null) : null
 
@@ -210,7 +213,7 @@ export function deriveState(s: PullSnapshot, thread: ThreadRecord, ctx: StateCon
     if (isViewer(latest)) {
       // GitHub has no replies to a review, so what follows the viewer's own review is
       // their next review, or the author asking for one.
-      if (s.events.some(e => e.kind === 'review' && isViewer(e) && e.at > latest.at)) {
+      if (s.events.some(e => isViewerReview(e) && e.at > latest.at)) {
         return {
           state: 'quiet',
           reason: 'You reviewed again after this, which takes over from it.',
@@ -233,7 +236,7 @@ export function deriveState(s: PullSnapshot, thread: ThreadRecord, ctx: StateCon
   const outsider = !isAuthor && !participated && !mentioned && !sentReplyAt && !reviewRequest
 
   // Answers to a review can only go in the main thread, so reviewing joins it, for what's said after.
-  const reviewed = thread.kind === 'main' && s.events.some(e => e.kind === 'review' && !e.pending && isViewer(e))
+  const reviewed = thread.kind === 'main' && s.events.some(e => isViewerReview(e) && !e.pending)
   if (outsider && !reviewed) {
     return { state: 'quiet', reason: 'You aren’t the author, a participant or mentioned here.', awaitingSince: null }
   }
@@ -248,8 +251,8 @@ export function deriveState(s: PullSnapshot, thread: ThreadRecord, ctx: StateCon
       ? []
       : s.events
           .filter(e => {
+            if (isViewerReview(e)) return true
             if (!isViewer(e)) return false
-            if (e.kind === 'review') return true
             return (
               thread.kind === 'review_summary' &&
               e.threadKey === mainKey &&

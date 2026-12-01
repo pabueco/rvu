@@ -1,3 +1,4 @@
+import { wrapsInlineCommentsOnly } from './reviewers'
 import { isMessage, type StatePolicy } from './threadState'
 import type { ConvEvent, PullSnapshot, ThreadRecord } from './types'
 import { plural } from './words'
@@ -18,9 +19,7 @@ export type TimelineItem =
 
 const isPush = (e: ConvEvent) => e.kind === 'push' || e.kind === 'force_push'
 
-/** A comment review with no text, which only wraps its inline comments and so has no thread. */
-const isInlineOnly = (e: ConvEvent) =>
-  e.kind === 'review' && !e.threadKey && !e.minimized && (e.inlineCommentCount ?? 0) > 0
+const isInlineOnly = (e: ConvEvent) => wrapsInlineCommentsOnly(e) && !e.minimized && (e.inlineCommentCount ?? 0) > 0
 
 /**
  * A thread's comments in order, with the pushes between them. Consecutive

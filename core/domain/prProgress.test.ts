@@ -225,6 +225,14 @@ describe('prProgress for a reviewer', () => {
     expect(reviewing({ events, requests: [user('me')], requestedAt: { me: '2' } })?.label).toBe('Re-review requested')
   })
 
+  it('still asks for the first review after a lone inline comment, which GitHub files as an empty review', () => {
+    const events = [review('me', 'COMMENTED', '2')]
+    expect(reviewing({ events, requests: [user('me')], requestedAt: { me: '1' } })).toMatchObject({
+      tone: 'action',
+      label: 'Your review',
+    })
+  })
+
   it('shows an approval at once, while the host still lists the answered request', () => {
     const events = [review('me', 'APPROVED', '2')]
     expect(reviewing({ events, requests: [user('me')], requestedAt: { me: '1' } })).toMatchObject({

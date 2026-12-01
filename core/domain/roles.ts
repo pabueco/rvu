@@ -1,5 +1,5 @@
 import { mentionsLogin } from './mentions'
-import { openReviewRequests } from './reviewers'
+import { openReviewRequests, wrapsInlineCommentsOnly } from './reviewers'
 import { sameLogin } from './threadState'
 import type { PullRequest, PullSnapshot, Viewer } from './types'
 
@@ -43,7 +43,9 @@ export function directRequest(
     // Until the details arrive, the PR's own age is the best guess.
     at: s.reviewRequestedAt?.[key] ?? s.pr.createdAt,
     by: s.reviewRequestedBy?.[key] ?? null,
-    again: s.events.some(e => e.kind === 'review' && sameLogin(e.actor?.login, viewer.login)),
+    again: s.events.some(
+      e => e.kind === 'review' && !wrapsInlineCommentsOnly(e) && sameLogin(e.actor?.login, viewer.login),
+    ),
   }
 }
 
