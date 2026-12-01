@@ -121,7 +121,8 @@ mod tests {
 
     #[test]
     fn parses_what_follows_the_marker() {
-        let output = b"welcome!\nFOO=noise\n__RVU_ENV__\nPATH=/bin:/usr/bin\0MULTI=one\ntwo\0EQ=a=b\0\0";
+        let output =
+            b"welcome!\nFOO=noise\n__RVU_ENV__\nPATH=/bin:/usr/bin\0MULTI=one\ntwo\0EQ=a=b\0\0";
         let env = parse_env(output).unwrap();
         assert_eq!(env.get("PATH").unwrap(), "/bin:/usr/bin");
         assert_eq!(env.get("MULTI").unwrap(), "one\ntwo");
