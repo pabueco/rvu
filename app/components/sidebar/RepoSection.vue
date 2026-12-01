@@ -4,13 +4,19 @@ import { ROLE_LABELS, type PrRole } from '@core/domain/roles'
 import { collapseKeys } from '@core/views/collapseKeys'
 import type { SidebarRepo } from '@core/views/sidebar'
 
-const props = defineProps<{ section: SidebarRepo }>()
+const props = defineProps<{
+  section: SidebarRepo
+  /** Left out when it's the only repo, which needs no name; its menu's actions are in Settings too. */
+  named: boolean
+}>()
 const { removeRepo, providerModeOf, providerOf, setProviderMode, loadingRepos } = useWorkspace()
 const { isCollapsed, toggle } = useCollapsed()
 const { openSettings } = useAppDialogs()
 
 const repoKey = computed(() => collapseKeys.repo(props.section.repo))
 const branchesKey = computed(() => collapseKeys.branches(props.section.repo))
+// Without its name there is nothing to open it by, so it can't stay collapsed.
+const repoCollapsed = computed(() => props.named && isCollapsed(repoKey.value, false))
 const groupKey = (role: PrRole) => collapseKeys.role(props.section.repo, role)
 const defaultCollapsed = (role: PrRole) => role === 'other'
 const visibleGroups = computed(() => props.section.groups.filter(g => g.count > 0))
@@ -67,17 +73,12 @@ const menu = computed(() => [
 
 <template>
   <section class="pt-2 space-y-1">
-    <div class="group relative">
+    <div v-if="named" class="group relative">
       <h2>
-        <CollapseHeader
-          :collapsed="isCollapsed(repoKey, false)"
-          chevron-end
-          quiet-chevron
-          @toggle="toggle(repoKey, false)"
-        >
+        <CollapseHeader :collapsed="repoCollapsed" chevron-end quiet-chevron @toggle="toggle(repoKey, false)">
           <span class="truncate flex-1 text-base font-semibold text-highlighted">{{ section.repo }}</span>
           <!-- Collapsed, it still says when something in it needs the viewer. -->
-          <template v-if="isCollapsed(repoKey, false)">
+          <template v-if="repoCollapsed">
             <PrGlyph v-if="section.yourMove" tone="action" title="Your move" />
             <CountBadge v-if="section.needsYou" :count="section.needsYou" />
           </template>
@@ -99,7 +100,7 @@ const menu = computed(() => [
       </UDropdownMenu>
     </div>
 
-    <template v-if="!isCollapsed(repoKey, false)">
+    <template v-if="!repoCollapsed">
       <p v-if="!visibleGroups.length && loading" class="flex items-center gap-1.5 px-2 text-sm text-muted">
         <UIcon name="i-lucide-loader-circle" class="size-3.5 animate-spin" />
         Loading open PRs…
