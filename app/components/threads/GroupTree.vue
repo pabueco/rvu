@@ -44,6 +44,7 @@ const groupsOf = (node: GroupNode<T>) => prsOf(node).map(group => ({ group, head
         <div v-for="{ group, header } in groupsOf(node)" :key="group.key" class="space-y-0.5">
           <template v-if="prHasHeader(group)">
             <CollapseHeader :collapsed="collapsed(group)" chevron-end @toggle="toggle(groupCollapseKey(group), false)">
+              <PrGlyph :tone="header?.tone ?? null" :approved="header?.approved" />
               <span class="min-w-0 flex items-baseline gap-1.5" :title="header?.fullTitle ?? group.key">
                 <template v-if="header">
                   <span

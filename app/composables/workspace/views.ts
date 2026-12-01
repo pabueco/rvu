@@ -14,6 +14,7 @@ import {
   resolveProvider,
   threadWebUrl,
 } from '@core/domain/prLinks'
+import type { PrProgress } from '@core/domain/prProgress'
 import { titleParserFor } from '@core/domain/prTitle'
 import { deriveRole, type PrRole } from '@core/domain/roles'
 import { findStackName } from '@core/domain/stackNames'
@@ -290,9 +291,23 @@ export const providerOf = (repo: string): Provider => resolveProvider(providerMo
 
 export const hostNameOf = (repo: string): string => PROVIDER_LABELS[providerOf(repo)]
 
+/** Each listed PR's progress, so a PR shows the same glyph wherever it's named. */
+const progressByPr = computed(() => {
+  const found = new Map<string, PrProgress | null>()
+  for (const repo of sidebar.value) {
+    for (const group of repo.groups) {
+      for (const item of group.items) {
+        const prs = item.kind === 'pr' ? [item.item] : item.members
+        for (const pr of prs) found.set(pr.pr.key, pr.progress)
+      }
+    }
+  }
+  return found
+})
+
 export const prHeaderOf = (prKey: string): PrGroupHeader | null => {
   const pr = snapshots.value.get(prKey)?.pr
-  return pr ? prGroupHeader(pr, titleParser.value) : null
+  return pr ? prGroupHeader(pr, titleParser.value, progressByPr.value.get(prKey) ?? null) : null
 }
 
 /** Where a thread lives on the web, on its repo's provider. */

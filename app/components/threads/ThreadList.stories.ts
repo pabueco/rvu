@@ -2,6 +2,7 @@ import preview from '../../../.storybook/preview'
 import { API, WEB, crowdedSnapshots, drafts, prs, snapshots, synced } from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
 import { withWorkspace } from '../../../.storybook/workspace'
+import { usePreferences } from '~/composables/usePreferences'
 import ThreadList from './ThreadList.vue'
 
 const meta = preview.meta({
@@ -14,6 +15,11 @@ const meta = preview.meta({
 })
 
 export const Inbox = meta.story({})
+
+/** Threads under their stack and PR. */
+export const Grouped = meta.story({
+  decorators: [withWorkspace({ setup: () => void usePreferences().setFolderView('inbox', 'grouped') })],
+})
 
 export const Waiting = meta.story({ decorators: [withWorkspace({ selection: { kind: 'folder', id: 'waiting' } })] })
 

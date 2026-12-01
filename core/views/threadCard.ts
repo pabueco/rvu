@@ -1,3 +1,4 @@
+import type { PrProgress, ProgressTone } from '../domain/prProgress'
 import type { TitleParser } from '../domain/prTitle'
 import { threadActivity, type ActivityKind } from '../domain/threadActivity'
 import type { ThreadState } from '../domain/threadState'
@@ -70,9 +71,12 @@ export interface PrGroupHeader {
   number: number
   closed: boolean
   fullTitle: string
+  /** Only what the PR's glyph needs, as this crosses to the panel too. */
+  tone: ProgressTone | null
+  approved: boolean
 }
 
-export function prGroupHeader(pr: PullRequest, parseTitle: TitleParser): PrGroupHeader {
+export function prGroupHeader(pr: PullRequest, parseTitle: TitleParser, progress: PrProgress | null): PrGroupHeader {
   const parsed = parseTitle(pr.title)
   return {
     title: parsed.description,
@@ -80,5 +84,7 @@ export function prGroupHeader(pr: PullRequest, parseTitle: TitleParser): PrGroup
     number: pr.number,
     closed: pr.status !== 'open',
     fullTitle: `${pr.repo} #${pr.number} ${pr.title}`,
+    tone: progress?.tone ?? null,
+    approved: progress?.approved ?? false,
   }
 }
