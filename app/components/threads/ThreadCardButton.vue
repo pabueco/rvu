@@ -40,7 +40,7 @@ const draftIcon = computed(() =>
   -->
   <button
     type="button"
-    class="relative block w-full rounded-md border border-transparent px-2.5 py-1.5 text-left transition-colors"
+    class="relative block w-full rounded-md border border-transparent px-2.5 py-1.5 text-left text-sm transition-colors"
     :class="[selected ? 'list-item-selected' : 'hover:bg-elevated/50', dimmed ? 'opacity-60' : '']"
     :aria-current="selected ? 'true' : undefined"
     :title="card.reason"
@@ -51,10 +51,10 @@ const draftIcon = computed(() =>
       </template>
       <!-- Beside the title, as a mail's date, so the line below keeps its room for what was said. -->
       <span class="flex-1" />
-      <span v-if="card.at" class="shrink-0 text-sm text-muted tabular-nums">{{ shortAgo(card.at, now) }}</span>
+      <span v-if="card.at" class="shrink-0 text-muted tabular-nums">{{ shortAgo(card.at, now) }}</span>
     </ThreadsPrTitleRow>
 
-    <span class="flex items-center gap-1.5" :class="withTitle ? 'mt-1 pl-5.5 text-sm' : 'text-base'">
+    <span class="flex items-center gap-1.5" :class="{ 'mt-1 pl-5.5': withTitle }">
       <span v-if="withTitle" class="truncate text-toned">
         <span>{{ card.text }}</span>
         <template v-if="card.preview">
@@ -71,12 +71,12 @@ const draftIcon = computed(() =>
         <StateBadge v-if="showState && card.state !== 'quiet'" :state="card.state" class="shrink-0" />
       </template>
       <template v-if="card.reviewStats && !hideReviewSize">
-        <span class="shrink-0 text-sm text-dimmed" aria-hidden="true">·</span>
-        <PrStats :stats="card.reviewStats" class="shrink-0 text-sm text-muted" />
+        <span class="shrink-0 text-dimmed" aria-hidden="true">·</span>
+        <PrStats :stats="card.reviewStats" class="shrink-0 text-muted" />
       </template>
       <template v-if="card.inlineComments">
-        <span class="shrink-0 text-sm text-dimmed" aria-hidden="true">·</span>
-        <span class="shrink-0 text-sm text-muted">{{ inlineCommentsLabel(card.inlineComments) }}</span>
+        <span class="shrink-0 text-dimmed" aria-hidden="true">·</span>
+        <span class="shrink-0 text-muted">{{ inlineCommentsLabel(card.inlineComments) }}</span>
       </template>
       <span class="flex-1" />
       <UIcon
@@ -99,12 +99,10 @@ const draftIcon = computed(() =>
         :aria-label="`Still open on ${stillOpenOn}`"
       />
       <UIcon v-if="card.outdated" name="i-lucide-history" class="size-3.5 shrink-0 text-muted" aria-label="Outdated" />
-      <span v-if="card.at && !withTitle" class="shrink-0 text-sm text-muted tabular-nums">{{
-        shortAgo(card.at, now)
-      }}</span>
+      <span v-if="card.at && !withTitle" class="shrink-0 text-muted tabular-nums">{{ shortAgo(card.at, now) }}</span>
     </span>
 
-    <span v-if="!withTitle && card.compactPreview" class="mt-0.5 line-clamp-2 pl-5.5 text-sm text-muted">{{
+    <span v-if="!withTitle && card.compactPreview" class="mt-0.5 line-clamp-2 pl-5.5 text-muted">{{
       card.compactPreview
     }}</span>
   </button>
