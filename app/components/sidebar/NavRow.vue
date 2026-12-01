@@ -7,7 +7,7 @@ const props = defineProps<{
   current: boolean
   /** A spinner says something is going on without a number to read. */
   busy?: boolean
-  /** Opened less often, so it steps back in colour, at the same size so the labels line up. */
+  /** Opened less often, so it steps back in colour, at the same size and weight so the labels line up. */
   quiet?: boolean
 }>()
 defineEmits<{ select: [] }>()
@@ -22,7 +22,7 @@ const iconClass = computed(() => [props.quiet ? 'text-dimmed' : 'text-muted', { 
 <template>
   <button
     type="button"
-    class="w-full flex items-center gap-2 rounded-md px-2 py-1 text-sm"
+    class="w-full flex items-center gap-2 rounded-md px-2 py-1 text-sm font-medium"
     :class="rowClass"
     :aria-current="current ? 'page' : undefined"
     @click="$emit('select')"
