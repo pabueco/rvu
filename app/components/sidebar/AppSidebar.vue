@@ -127,7 +127,12 @@ const freeWorktrees = computed(() => worktreeGroups.value.find(g => g.id === 'fr
         <p class="text-sm text-muted">No repos yet. Add one from the File menu, or here.</p>
         <UButton label="Add repo…" variant="soft" @click="addRepoOpen = true" />
       </div>
-      <SidebarRepoSection v-for="section in sidebar" :key="section.repo" :section="section" />
+      <SidebarRepoSection
+        v-for="section in sidebar"
+        :key="section.repo"
+        :section="section"
+        :named="sidebar.length > 1"
+      />
     </div>
 
     <!-- Wraps only when it must. Reversed, so the buttons go on top and the status stays at the bottom. -->
