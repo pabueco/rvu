@@ -2,6 +2,7 @@
 import type { ThreadView } from '@core/domain/threadView'
 import type { PendingReviewComment, ReviewVerdict } from '@core/domain/types'
 import { REVIEW_VERDICTS } from '~/lib/badges'
+import type { Segment } from '../SegmentedControl.vue'
 
 /** Whether the main thread's reply is a comment or a review, and with which verdict. */
 const props = defineProps<{
@@ -12,6 +13,13 @@ const props = defineProps<{
 }>()
 
 const { setReview } = useDrafts()
+
+type Intent = 'comment' | 'review'
+const INTENTS: Segment<Intent>[] = [
+  { label: 'Comment', value: 'comment' },
+  { label: 'Review', value: 'review', tooltip: 'Review the PR', shortcut: 'reviewComment' },
+]
+const intent = computed<Intent>(() => (props.review ? 'review' : 'comment'))
 
 const verdict = computed(() => REVIEW_VERDICTS.find(v => v.value === props.review) ?? null)
 const verdictMenu = computed(() => [
@@ -24,32 +32,35 @@ const verdictMenu = computed(() => [
     onSelect: () => setReview(props.view, option.value),
   })),
 ])
+
+const verdictMenuOpen = ref(false)
+
+// A review starts as a plain one, as its shortcut does, and asks for its verdict right away.
+// The verdict's button only exists once the draft is a review, so the menu opens after that.
+async function pick(next: Intent) {
+  if (next === 'comment') {
+    await setReview(props.view, null)
+    return
+  }
+  await setReview(props.view, 'comment')
+  await nextTick()
+  verdictMenuOpen.value = true
+}
 </script>
 
 <template>
-  <div class="flex items-center gap-1" role="tablist" aria-label="Comment or review">
+  <SegmentedControl :model-value="intent" :items="INTENTS" aria-label="Comment or review" @update:model-value="pick" />
+
+  <UDropdownMenu v-if="verdict" v-model:open="verdictMenuOpen" :items="verdictMenu" :content="{ align: 'start' }">
     <UButton
-      label="Comment"
-      role="tab"
-      color="neutral"
-      :aria-selected="!review"
-      :variant="review ? 'ghost' : 'soft'"
-      @click="setReview(view, null)"
+      :label="verdict.label"
+      :icon="verdict.icon"
+      trailing-icon="i-lucide-chevron-down"
+      :aria-label="`Verdict: ${verdict.label}`"
+      :color="verdict.color"
+      variant="soft"
     />
-    <UDropdownMenu :items="verdictMenu" :content="{ align: 'start' }">
-      <AppTooltip shortcut="reviewComment" text="Review the PR">
-        <UButton
-          :label="verdict ? `Review · ${verdict.label}` : 'Review'"
-          :icon="verdict?.icon"
-          trailing-icon="i-lucide-chevron-down"
-          role="tab"
-          :aria-selected="Boolean(verdict)"
-          :color="verdict?.color ?? 'neutral'"
-          :variant="verdict ? 'soft' : 'ghost'"
-        />
-      </AppTooltip>
-    </UDropdownMenu>
-  </div>
+  </UDropdownMenu>
 
   <template v-if="pendingComments.length">
     <span class="text-dimmed" aria-hidden="true">·</span>

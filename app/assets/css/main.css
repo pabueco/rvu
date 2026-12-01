@@ -41,19 +41,13 @@
   --ui-draft: var(--ui-color-draft-600);
 }
 
-/* The selected item of a list: neutral, so blue keeps meaning that something needs the user. */
+/*
+ * The selected item of a list: neutral, so blue keeps meaning that something needs the user,
+ * and darker than a hovered item's bg-elevated/50 so the two can't be mistaken. A tint alone,
+ * so it never doubles the line beside a group's rows.
+ */
 @utility list-item-selected {
-  position: relative;
-  background-color: var(--ui-bg-muted);
-  &::before {
-    content: '';
-    position: absolute;
-    inset-block: 6px;
-    inset-inline-start: 0;
-    width: 2px;
-    border-radius: 2px;
-    background-color: var(--ui-text-highlighted);
-  }
+  background-color: color-mix(in oklab, var(--ui-bg-accented) 60%, transparent);
 }
 
 html,

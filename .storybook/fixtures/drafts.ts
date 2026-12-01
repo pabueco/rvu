@@ -26,3 +26,10 @@ export const drafts: Draft[] = [
     updatedAt: minutesAgo(50),
   }),
 ]
+
+/** A review of the rate-limit PR, approving it, before anything is written. */
+export const approvingDraft: Draft = draft(threads.rateMain.key, prs.rateLimit.key, {
+  review: 'approve',
+  createdAt: minutesAgo(2),
+  updatedAt: minutesAgo(2),
+})
