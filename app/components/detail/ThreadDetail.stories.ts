@@ -4,6 +4,7 @@ import {
   API,
   WEB,
   anna,
+  approvingDraft,
   drafts,
   minutesAgo,
   prs,
@@ -31,6 +32,11 @@ export const CodeThread = meta.story({ decorators: [opened(prs.settingsLayout.ke
 
 export const WithDraft = meta.story({
   decorators: [withWorkspace({ drafts }), opened(prs.settingsLayout.key, threads.settingsCode.key)],
+})
+
+/** Writing a review of the PR from its main thread, with a verdict picked. */
+export const Reviewing = meta.story({
+  decorators: [withWorkspace({ drafts: [approvingDraft] }), opened(prs.rateLimit.key, threads.rateMain.key)],
 })
 
 const back = (i: number) => (i % 2 === 0 ? anna : sam)
