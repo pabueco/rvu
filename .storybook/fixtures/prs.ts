@@ -8,7 +8,7 @@ import type {
   PullSnapshot,
   ThreadRecord,
 } from '@core/domain/types'
-import { anna, ciBot, jonas, lee, sam } from './people'
+import { anna, ciBot, jonas, lee, linearBot, sam } from './people'
 import { daysAgo, hoursAgo, minutesAgo } from './time'
 
 export const WEB = 'acme/web'
@@ -242,6 +242,27 @@ export const snapshotOf = {
 }
 
 export const snapshots: PullSnapshot[] = Object.values(snapshotOf)
+
+/**
+ * The rate-limit PR with Linear's linkback comment naming its two issues, which PR view lifts
+ * out as a group of links. Apart from the rest, so the inbox's stories stay as they are.
+ */
+export const rateLimitWithLinks: PullSnapshot = {
+  ...snapshotOf.rateLimit,
+  events: [
+    ...snapshotOf.rateLimit.events,
+    {
+      ...said(
+        rateMain,
+        linearBot,
+        daysAgo(1),
+        '<!-- linear-linkback --><p><a href="https://linear.app/acme/issue/API-412/rate-limits">API-412 Rate limits for exports</a></p><p><a href="https://linear.app/acme/issue/API-398/export-api">API-398 Export API</a></p>',
+      ),
+      // Links are only read from a PR's own comments, which GitHub calls issue comments.
+      remote: { kind: 'issue_comment', id: 'linear-linkback', can: { edit: false, delete: false, react: true } },
+    },
+  ],
+}
 
 /** Many open PRs in one repo, for lists that have to scroll. */
 export const crowdedSnapshots: PullSnapshot[] = Array.from({ length: 28 }, (_, i) => {

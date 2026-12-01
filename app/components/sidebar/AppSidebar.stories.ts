@@ -6,6 +6,7 @@ import {
   firstSync,
   hoursAgo,
   offline,
+  prs,
   snapshots,
   syncFailed,
   synced,
@@ -27,6 +28,18 @@ export const NoRepos = meta.story({})
 
 export const OneRepo = meta.story({
   decorators: [withWorkspace({ repos: [WEB], snapshots: webSnapshots, syncStates: { [WEB]: synced() } })],
+})
+
+/** A PR in the viewer's stack open, under the stack's header. */
+export const StackedPrOpen = meta.story({
+  decorators: [
+    withWorkspace({
+      repos: [WEB],
+      snapshots: webSnapshots,
+      syncStates: { [WEB]: synced() },
+      selection: { kind: 'pr', prKey: prs.sessionStore.key },
+    }),
+  ],
 })
 
 export const TwoRepos = meta.story({

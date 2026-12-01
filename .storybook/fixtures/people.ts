@@ -7,3 +7,4 @@ export const anna: Actor = { login: 'anna-k', kind: 'user' }
 export const jonas: Actor = { login: 'jonas', kind: 'user' }
 export const lee: Actor = { login: 'lee-wong', kind: 'user' }
 export const ciBot: Actor = { login: 'ci-bot', kind: 'bot' }
+export const linearBot: Actor = { login: 'linear-code', kind: 'bot' }

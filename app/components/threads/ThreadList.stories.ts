@@ -1,5 +1,5 @@
 import preview from '../../../.storybook/preview'
-import { API, WEB, crowdedSnapshots, drafts, prs, snapshots, synced } from '../../../.storybook/fixtures'
+import { API, WEB, crowdedSnapshots, drafts, prs, snapshots, synced, threads } from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
 import { withWorkspace } from '../../../.storybook/workspace'
 import { usePreferences } from '~/composables/usePreferences'
@@ -16,9 +16,14 @@ const meta = preview.meta({
 
 export const Inbox = meta.story({})
 
-/** Threads under their stack and PR. */
+/** Threads under their stack and PR, one of them open. */
 export const Grouped = meta.story({
-  decorators: [withWorkspace({ setup: () => void usePreferences().setFolderView('inbox', 'grouped') })],
+  decorators: [
+    withWorkspace({
+      selectedThreadKey: threads.rateCode.key,
+      setup: () => void usePreferences().setFolderView('inbox', 'grouped'),
+    }),
+  ],
 })
 
 export const Waiting = meta.story({ decorators: [withWorkspace({ selection: { kind: 'folder', id: 'waiting' } })] })

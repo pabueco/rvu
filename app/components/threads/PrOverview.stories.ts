@@ -1,6 +1,6 @@
 import preview from '../../../.storybook/preview'
 import { h } from 'vue'
-import { API, WEB, prs, snapshots } from '../../../.storybook/fixtures'
+import { API, WEB, prs, rateLimitWithLinks, snapshots } from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
 import { withWorkspace } from '../../../.storybook/workspace'
 import { useWorkspace } from '~/composables/useWorkspace'
@@ -23,4 +23,14 @@ export const WithDescription = meta.story({
 
 export const NoDescription = meta.story({
   decorators: [withWorkspace({ selection: { kind: 'pr', prKey: prs.sessionBanner.key } })],
+})
+
+/** Links a tool posted, grouped under their source. */
+export const WithLinks = meta.story({
+  decorators: [
+    withWorkspace({
+      snapshots: [...snapshots.filter(s => s.pr.key !== rateLimitWithLinks.pr.key), rateLimitWithLinks],
+      selection: { kind: 'pr', prKey: prs.rateLimit.key },
+    }),
+  ],
 })

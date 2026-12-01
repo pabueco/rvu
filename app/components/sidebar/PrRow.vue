@@ -26,14 +26,12 @@ const reviewersTitle = computed(() => describeReviewers(props.item.progress?.peo
 </script>
 
 <template>
-  <!-- In a stack, a row starts on the stack's line, so its selection bar sits on it. -->
   <button
     type="button"
-    class="relative flex gap-2 pe-2 text-left text-sm"
+    class="relative flex w-full gap-2 rounded-md pe-2 text-left text-sm"
     :class="[
       selected ? 'list-item-selected text-highlighted' : 'text-default hover:bg-elevated/50',
       compact ? 'items-center py-1' : 'items-start py-1.5',
-      nested ? '-ms-px w-[calc(100%+1px)] rounded-e-md' : 'w-full rounded-md',
     ]"
     :style="{ paddingInlineStart: `${8 + item.branchDepth * 10}px` }"
     :title="`#${item.pr.number} ${item.pr.title}`"

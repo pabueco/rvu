@@ -56,24 +56,25 @@ const collapsed = (group: PrLinkGroup) => isCollapsed(collapseKeys.links(group.s
     </button>
 
     <template v-for="group in currentPrLinks" :key="group.sourceId">
-      <template v-if="group.links.length > 1">
-        <ThreadsSectionHeader
-          :label="group.label"
-          :count="group.links.length"
-          :collapsed="collapsed(group)"
-          @toggle="toggle(collapseKeys.links(group.sourceId), false)"
-        />
-        <!-- The line, under the header's start, says where the group ends, as for a stack in the sidebar. -->
-        <div v-if="!collapsed(group)" class="ml-[17px] border-l border-default pl-1">
-          <ThreadsPrLinkRow
-            v-for="link in group.links"
-            :key="link.url"
-            :link="link"
-            :icon="iconOf(group)"
-            :menu="menuOf(link)"
+      <!-- The header has no icon, so the line runs through where a lone link's icon sits. -->
+      <NestedGroup v-if="group.links.length > 1" :open="!collapsed(group)" :line-x="17" class="space-y-0.5">
+        <template #header>
+          <ThreadsSectionHeader
+            :label="group.label"
+            :count="group.links.length"
+            :collapsed="collapsed(group)"
+            @toggle="toggle(collapseKeys.links(group.sourceId), false)"
           />
-        </div>
-      </template>
+        </template>
+
+        <ThreadsPrLinkRow
+          v-for="link in group.links"
+          :key="link.url"
+          :link="link"
+          :icon="iconOf(group)"
+          :menu="menuOf(link)"
+        />
+      </NestedGroup>
       <ThreadsPrLinkRow
         v-else
         :link="group.links[0]!"

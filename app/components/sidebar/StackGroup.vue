@@ -38,47 +38,48 @@ const hasUnreadRun = computed(() => props.stack.members.some(member => unread.va
 </script>
 
 <template>
-  <div>
-    <button
-      type="button"
-      class="flex w-full gap-2 rounded-md px-2 text-left hover:bg-elevated/50"
-      :class="compact ? 'items-center py-1' : 'items-start py-1.5'"
-      :title="stack.title"
-      :aria-expanded="!collapsed"
-      @click="toggle(key, collapsedByDefault)"
-    >
-      <UIcon name="i-lucide-layers" class="size-3.5 shrink-0" :class="[iconColor, { 'mt-0.5': !compact }]" />
-      <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span class="flex items-center gap-2">
-          <!-- A cut-off scope says nothing, so one that doesn't fit wraps out of sight. -->
-          <span class="flex h-5 min-w-0 flex-1 flex-wrap items-baseline gap-x-1.5 overflow-hidden leading-5">
-            <span class="min-w-0 truncate text-sm font-medium text-toned">{{ stack.title }}</span>
-            <span v-if="stack.scopes.length" class="text-xs text-muted">{{ stack.scopes.join(', ') }}</span>
+  <NestedGroup :open="!collapsed">
+    <template #header>
+      <button
+        type="button"
+        class="flex w-full gap-2 rounded-md px-2 text-left hover:bg-elevated/50"
+        :class="compact ? 'items-center py-1' : 'items-start py-1.5'"
+        :title="stack.title"
+        :aria-expanded="!collapsed"
+        @click="toggle(key, collapsedByDefault)"
+      >
+        <UIcon name="i-lucide-layers" class="size-3.5 shrink-0" :class="[iconColor, { 'mt-0.5': !compact }]" />
+        <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span class="flex items-center gap-2">
+            <!-- A cut-off scope says nothing, so one that doesn't fit wraps out of sight. -->
+            <span class="flex h-5 min-w-0 flex-1 flex-wrap items-baseline gap-x-1.5 overflow-hidden leading-5">
+              <span class="min-w-0 truncate text-sm font-medium text-toned">{{ stack.title }}</span>
+              <span v-if="stack.scopes.length" class="text-xs text-muted">{{ stack.scopes.join(', ') }}</span>
+            </span>
+            <span class="shrink-0 text-xs text-muted tabular-nums">{{ stack.members.length }}</span>
+            <!-- Open, its PRs say the same themselves. -->
+            <template v-if="compact && collapsed">
+              <UnreadDot v-if="hasUnreadRun" />
+              <CountBadge v-if="stack.needsYou" :count="stack.needsYou" />
+            </template>
+            <UIcon
+              name="i-lucide-chevron-right"
+              class="size-3 shrink-0 text-dimmed transition-transform"
+              :class="{ 'rotate-90': !collapsed }"
+            />
           </span>
-          <span class="shrink-0 text-xs text-muted tabular-nums">{{ stack.members.length }}</span>
-          <!-- Open, its PRs say the same themselves. -->
-          <template v-if="compact && collapsed">
-            <UnreadDot v-if="hasUnreadRun" />
-            <CountBadge v-if="stack.needsYou" :count="stack.needsYou" />
-          </template>
-          <UIcon
-            name="i-lucide-chevron-right"
-            class="size-3 shrink-0 text-dimmed transition-transform"
-            :class="{ 'rotate-90': !collapsed }"
-          />
+          <span v-if="!compact" class="flex h-4 items-center gap-2 whitespace-nowrap text-xs">
+            <span class="min-w-0 flex-1 truncate" :class="headlineClass">{{ lead ? turnHeadline(lead) : '' }}</span>
+            <StackSignals :signals="stack" />
+            <template v-if="collapsed">
+              <UnreadDot v-if="hasUnreadRun" />
+              <CountBadge v-if="stack.needsYou" :count="stack.needsYou" />
+            </template>
+          </span>
         </span>
-        <span v-if="!compact" class="flex h-4 items-center gap-2 whitespace-nowrap text-xs">
-          <span class="min-w-0 flex-1 truncate" :class="headlineClass">{{ lead ? turnHeadline(lead) : '' }}</span>
-          <StackSignals :signals="stack" />
-          <template v-if="collapsed">
-            <UnreadDot v-if="hasUnreadRun" />
-            <CountBadge v-if="stack.needsYou" :count="stack.needsYou" />
-          </template>
-        </span>
-      </span>
-    </button>
-    <div v-if="!collapsed" class="ml-[15px] border-l border-accented">
-      <SidebarPrRow v-for="member in stack.members" :key="member.pr.key" :item="member" nested />
-    </div>
-  </div>
+      </button>
+    </template>
+
+    <SidebarPrRow v-for="member in stack.members" :key="member.pr.key" :item="member" nested />
+  </NestedGroup>
 </template>
