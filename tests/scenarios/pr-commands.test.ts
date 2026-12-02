@@ -334,6 +334,26 @@ describe('the pending review', () => {
     expect(app.pendingReviewComments()).toEqual([])
   })
 
+  it('discarding a review GitHub is still starting deletes the one it started', async () => {
+    const { world, pullRequest, thread } = await worldWithPr()
+    const app = await boot(world)
+    await app.openPr(1)
+    const release = world.github.holdNext('startPendingReview')
+    app.type(thread.key, 'Part of my review')
+    await app.send(thread.key, 'review')
+
+    await app.command('discard pending review', 1)
+    release()
+    await app.settle()
+
+    expect(app.pendingReviewComments()).toEqual([])
+    expect(world.github.writes.at(-1)).toEqual({
+      method: 'deletePendingReview',
+      args: [`review:${pullRequest.nodeId}`],
+    })
+    expect(world.toasts).toEqual([])
+  })
+
   it('a failed discard brings the review back and shows a toast', async () => {
     const { world } = await worldWithPendingReview()
     const app = await boot(world)

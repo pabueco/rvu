@@ -165,13 +165,16 @@ export function usePrCommands() {
 
   function discardPendingReview() {
     const pr = currentPr.value
-    const review = pendingReview.value
-    if (!pr || !review) return
+    if (!pr || !pendingReview.value) return
 
     void sendChange({
       prKey: pr.key,
       apply: withoutPendingReview,
-      send: () => services().host.deletePendingReview(review.id),
+      // The one on screen may be a stand-in for a review GitHub hasn't started yet.
+      send: async confirmed => {
+        const id = confirmed?.pendingReview?.id
+        if (id) await services().host.deletePendingReview(id)
+      },
       failureTitle: message => `Couldn’t discard the review: ${message}`,
     })
   }
@@ -199,11 +202,11 @@ export function usePrCommands() {
     const pr = currentPr.value
     const { added, removed } = reviewerChanges(requestedReviewers.value, chosen)
     if (!pr || !viewer.value || (!added.length && !removed.length)) return
-    const by = viewer.value.login
+    const request = { added, removed, by: viewer.value.login, at: nowIso() }
 
     void sendChange({
       prKey: pr.key,
-      apply: snapshot => withReviewRequests(snapshot, { added, removed, by, at: nowIso() }),
+      apply: snapshot => withReviewRequests(snapshot, request),
       send: async () => {
         const { host } = services()
         if (added.length) await host.requestReviewers(pr.repo, pr.number, added)
