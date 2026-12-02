@@ -32,6 +32,21 @@ describe('findRanges', () => {
     expect(ranges[0]!.startContainer).not.toBe(ranges[0]!.endContainer)
   })
 
+  it('ends a match exactly on a text node\'s edge', () => {
+    document.body.innerHTML = '<p>a <b>retry</b> c</p>'
+
+    const ranges = findRanges(document.body, 'retry')
+
+    expect(texts(ranges)).toEqual(['retry'])
+    expect(ranges[0]!.endContainer).toBe(document.querySelector('b')!.firstChild)
+  })
+
+  it('finds two matches across nodes in one block', () => {
+    document.body.innerHTML = '<p>re<b>try</b> and ret<i>ry</i></p>'
+
+    expect(texts(findRanges(document.body, 'retry'))).toEqual(['retry', 'retry'])
+  })
+
   it('never joins two blocks', () => {
     document.body.innerHTML = '<p>re</p><p>try</p>'
 
@@ -77,6 +92,13 @@ describe('findRanges', () => {
     expect(findRanges(document.body, 'retry')).toHaveLength(1)
   })
 
+  it('skips screen-reader-only text, styles and scripts', () => {
+    document.body.innerHTML = '<span class="sr-only">retry</span><style>.retry {}</style>'
+      + '<script>retry()</script><p>retry</p>'
+
+    expect(findRanges(document.body, 'retry')).toHaveLength(1)
+  })
+
   it('skips what isn\'t visible', () => {
     document.body.innerHTML = '<p class="folded">retry</p><p id="shown">retry</p>'
 
@@ -90,6 +112,42 @@ describe('findRanges', () => {
     document.body.innerHTML = '<p>retry</p>'
 
     expect(findRanges(document.body, '  ')).toEqual([])
+  })
+})
+
+describe('findRanges in a split diff', () => {
+  function placeAt(element: Element, top: number, left: number) {
+    element.getBoundingClientRect = () => ({ top, left }) as DOMRect
+  }
+
+  // Pierre's split layout: the old file's column, then the new file's, with a card slotted into a row.
+  beforeEach(() => {
+    document.body.innerHTML = '<p>retry before</p>'
+      + '<div id="host"><div id="card" slot="card">retry card</div></div>'
+      + '<p>retry after</p>'
+
+    const shadow = attachShadow(document.getElementById('host')!, '<pre data-diff-type="split">'
+      + '<code data-code data-deletions>'
+      + '<div id="old-1" data-line data-line-type="change-deletion">retry old</div>'
+      + '<div data-line-annotation><slot name="card"></slot></div>'
+      + '<div data-line data-line-type="context">retry same</div>'
+      + '</code>'
+      + '<code data-code data-additions>'
+      + '<div id="new-1" data-line data-line-type="change-addition">retry new</div>'
+      + '<div id="same-2" data-line data-line-type="context">retry same</div>'
+      + '</code>'
+      + '</pre>')
+
+    placeAt(shadow.getElementById('old-1')!, 100, 0)
+    placeAt(shadow.getElementById('new-1')!, 100, 400)
+    placeAt(document.getElementById('card')!, 120, 0)
+    placeAt(shadow.getElementById('same-2')!, 200, 400)
+  })
+
+  it('steps row by row, counting an unchanged line once', () => {
+    const lines = findRanges(document.body, 'retry').map(range => range.startContainer.textContent)
+
+    expect(lines).toEqual(['retry before', 'retry old', 'retry new', 'retry card', 'retry same', 'retry after'])
   })
 })
 
