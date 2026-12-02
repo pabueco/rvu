@@ -1,11 +1,5 @@
 import { deriveRole, ROLE_ORDER } from '../domain/roles'
-import {
-  needsDetail,
-  type PrSignals,
-  type PullRequest,
-  type PullSnapshot,
-  type Viewer,
-} from '../domain/types'
+import { needsDetail, type PrSignals, type PullRequest, type PullSnapshot, type Viewer } from '../domain/types'
 import { diffIndex } from './diffIndex'
 import { HostError, type HostAdapter, type PullThreadStates, type Store } from './interfaces'
 import { buildPushEvents, wantsPushActivity } from './pushes'

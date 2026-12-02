@@ -17,7 +17,9 @@ describe('renderLocally', () => {
       bytes: new Uint8Array([1, 2, 3]),
     })
 
-    expect(renderLocally('![a](https://github.com/user-attachments/assets/1)')).toContain('src="data:image/png;base64,AQID"')
+    expect(renderLocally('![a](https://github.com/user-attachments/assets/1)')).toContain(
+      'src="data:image/png;base64,AQID"',
+    )
   })
 
   it('leaves other images and uploaded videos as they are', () => {

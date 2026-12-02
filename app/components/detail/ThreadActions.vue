@@ -36,12 +36,7 @@ async function toggleDone() {
     shortcut="resolve"
     :text="resolved ? 'Opens the thread again on GitHub.' : 'Closes the thread on GitHub, for everyone.'"
   >
-    <UButton
-      :label="resolved ? 'Unresolve' : 'Resolve'"
-      variant="outline"
-      color="neutral"
-      @click="toggleResolved"
-    />
+    <UButton :label="resolved ? 'Unresolve' : 'Resolve'" variant="outline" color="neutral" @click="toggleResolved" />
   </AppTooltip>
   <AppTooltip
     v-if="!resolved"

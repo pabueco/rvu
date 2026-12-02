@@ -18,12 +18,7 @@ function discard() {
   >
     <template #body>
       <div class="flex justify-end gap-2">
-        <UButton
-          label="Cancel"
-          variant="ghost"
-          color="neutral"
-          @click="discardReviewOpen = false"
-        />
+        <UButton label="Cancel" variant="ghost" color="neutral" @click="discardReviewOpen = false" />
         <UButton label="Discard" color="error" @click="discard" />
       </div>
     </template>

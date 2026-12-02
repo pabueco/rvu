@@ -6,13 +6,7 @@ import { prStateChanges, type ChangeablePrState } from '@core/domain/prStatus'
 import { openReviewRequests } from '@core/domain/reviewers'
 import { isAuthor, isDirectlyRequested } from '@core/domain/roles'
 import type { PullRequest, ReviewVerdict } from '@core/domain/types'
-import {
-  withLabels,
-  withoutPendingReview,
-  withPrState,
-  withReviewRequests,
-  withTitle,
-} from '@core/domain/unconfirmed'
+import { withLabels, withoutPendingReview, withPrState, withReviewRequests, withTitle } from '@core/domain/unconfirmed'
 import type { FileComment } from '@core/views/fileComments'
 import { nowIso } from '~/lib/time'
 import { openExternal } from '~/platform/tauri'
@@ -38,7 +32,8 @@ function reviewersChangedToast(added: string[], removed: string[]) {
   return { title: `Asked ${handles(added)} for review`, description: stopped && `${stopped}.` }
 }
 
-const { currentPr, selectedThread, selection, providerOf, hostNameOf, threadUrlFor, viewer, snapshots, repoLabels } = useWorkspace()
+const { currentPr, selectedThread, selection, providerOf, hostNameOf, threadUrlFor, viewer, snapshots, repoLabels } =
+  useWorkspace()
 const { checkouts } = usePreferences()
 
 const provider = computed<Provider>(() => (currentPr.value ? providerOf(currentPr.value.repo) : 'github'))
@@ -215,7 +210,7 @@ export function usePrCommands() {
         if (removed.length) await host.removeReviewRequests(pr.repo, pr.number, removed)
       },
       failureTitle: message => `Couldn’t change the reviewers: ${message}`,
-    }).then((result) => {
+    }).then(result => {
       if (result.ok) toast.add(reviewersChangedToast(added, removed))
     })
   }

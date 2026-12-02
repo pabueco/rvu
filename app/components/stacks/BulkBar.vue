@@ -67,12 +67,7 @@ useHotkeys([
       <UButton variant="soft" color="neutral" label="Status" trailing-icon="i-lucide-chevron-down" />
     </UDropdownMenu>
     <AppTooltip :text="repos.length > 1 ? 'Pick PRs of one repo to ask for review' : undefined">
-      <ReviewerSelect
-        :repo="repos[0] ?? ''"
-        :chosen="[]"
-        :disabled="repos.length !== 1"
-        @apply="requestReviewers"
-      />
+      <ReviewerSelect :repo="repos[0] ?? ''" :chosen="[]" :disabled="repos.length !== 1" @apply="requestReviewers" />
     </AppTooltip>
     <AppTooltip :text="repos.length > 1 ? 'Pick PRs of one repo to add labels' : undefined">
       <LabelSelect :repo="repos[0] ?? ''" :chosen="[]" :disabled="repos.length !== 1" @apply="addPicked" />

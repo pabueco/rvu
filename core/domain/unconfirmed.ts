@@ -18,14 +18,14 @@ export function applyUnconfirmed(snapshot: PullSnapshot, changes: readonly Uncon
 export function withResolved(s: PullSnapshot, threadKey: string, resolved: boolean): PullSnapshot {
   return {
     ...s,
-    threads: s.threads.map(thread => thread.key === threadKey ? { ...thread, isResolved: resolved } : thread),
+    threads: s.threads.map(thread => (thread.key === threadKey ? { ...thread, isResolved: resolved } : thread)),
   }
 }
 
 export function withReaction(s: PullSnapshot, eventId: string, content: ReactionContent, on: boolean): PullSnapshot {
   return {
     ...s,
-    events: s.events.map((event) => {
+    events: s.events.map(event => {
       if (event.id !== eventId) return event
 
       const existing = event.reactions ?? []
@@ -61,7 +61,9 @@ export function withReviewRequests(
   const removed = change.removed.map(login => login.toLowerCase())
   const touched = new Set([...added, ...removed])
 
-  const untouched = s.pr.reviewRequests.filter(request => request.kind === 'team' || !touched.has(request.login.toLowerCase()))
+  const untouched = s.pr.reviewRequests.filter(
+    request => request.kind === 'team' || !touched.has(request.login.toLowerCase()),
+  )
   const asked = change.added.map((login): ReviewRequest => ({ kind: 'user', login }))
 
   const reviewRequestedAt = { ...s.reviewRequestedAt }
@@ -81,10 +83,14 @@ export function withTitle(s: PullSnapshot, title: string): PullSnapshot {
 export function withPrState(s: PullSnapshot, changes: readonly PrStateChange[]): PullSnapshot {
   const pr = changes.reduce((current, change) => {
     switch (change) {
-      case 'close': return { ...current, status: 'closed' as const }
-      case 'reopen': return { ...current, status: 'open' as const }
-      case 'ready': return { ...current, isDraft: false }
-      case 'draft': return { ...current, isDraft: true }
+      case 'close':
+        return { ...current, status: 'closed' as const }
+      case 'reopen':
+        return { ...current, status: 'open' as const }
+      case 'ready':
+        return { ...current, isDraft: false }
+      case 'draft':
+        return { ...current, isDraft: true }
     }
   }, s.pr)
 
@@ -122,6 +128,7 @@ export function withEditedMessage(
   return {
     ...s,
     events: s.events.map(event =>
-      event.id === edit.eventId ? { ...event, body: edit.body, bodyHtml: edit.bodyHtml, editedAt: edit.at } : event),
+      event.id === edit.eventId ? { ...event, body: edit.body, bodyHtml: edit.bodyHtml, editedAt: edit.at } : event,
+    ),
   }
 }

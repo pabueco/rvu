@@ -366,9 +366,7 @@ export type Reconciled = { kind: 'posted'; at: string } | { kind: 'not_found' }
 function isInPlaceOf(draft: Draft, snapshot: PullSnapshot): (event: ConvEvent) => boolean {
   if (draft.anchor) {
     const { path } = draft.anchor
-    const codeThreadKeys = new Set(
-      snapshot.threads.filter(t => t.kind === 'code' && t.path === path).map(t => t.key),
-    )
+    const codeThreadKeys = new Set(snapshot.threads.filter(t => t.kind === 'code' && t.path === path).map(t => t.key))
     return event => event.threadKey !== undefined && codeThreadKeys.has(event.threadKey)
   }
 

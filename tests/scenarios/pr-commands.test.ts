@@ -665,7 +665,9 @@ describe('choosing the labels of one PR', () => {
 
     await app.setLabels(1, [], ['L3'])
 
-    expect(world.toasts).toMatchObject([{ title: 'Couldn’t change the labels: Could not resolve to a node', color: 'error' }])
+    expect(world.toasts).toMatchObject([
+      { title: 'Couldn’t change the labels: Could not resolve to a node', color: 'error' },
+    ])
     expect(world.github.calls('fetchPulls')).toBe(readsBefore + 1)
   })
 })

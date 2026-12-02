@@ -70,7 +70,7 @@ export function sendChange(change: Change, options: { quiet?: boolean } = {}): P
   const settled = queue(change)
 
   if (!options.quiet) {
-    void settled.then((result) => {
+    void settled.then(result => {
       if (!result.ok) report(change, result.error)
     })
   }

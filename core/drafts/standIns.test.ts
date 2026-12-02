@@ -48,7 +48,11 @@ function snapshot(extra: Partial<PullSnapshot> = {}): PullSnapshot {
   }
 }
 
-const draft = (extra: Partial<Draft> = {}): Draft => ({ ...newDraft('T', PR_KEY, '2026-01-01T00:00:00Z'), body: 'Thanks', ...extra })
+const draft = (extra: Partial<Draft> = {}): Draft => ({
+  ...newDraft('T', PR_KEY, '2026-01-01T00:00:00Z'),
+  body: 'Thanks',
+  ...extra,
+})
 
 const sentOf = (extra: Partial<Draft> = {}, how: SentDraft['how'] = 'comment'): SentDraft => ({
   draft: draft(extra),
@@ -148,7 +152,10 @@ describe('withSentDraft', () => {
   it('adds a new comment as a thread on its lines', () => {
     const place: NewCommentAnchor['place'] = { subject: 'lines', side: 'new', startSide: 'new', start: 3, end: 5 }
     const key = `${PR_KEY}:new:1`
-    const result = withSentDraft(snapshot(), sentOf({ threadKey: key, anchor: { path: 'a.ts', place, commit: 'head1' } }))
+    const result = withSentDraft(
+      snapshot(),
+      sentOf({ threadKey: key, anchor: { path: 'a.ts', place, commit: 'head1' } }),
+    )
 
     expect(result.threads.at(-1)).toMatchObject({
       key,
@@ -173,7 +180,14 @@ describe('withSentDraft', () => {
       expect(result.events.at(-1)?.pending).toBe(true)
       expect(result.pendingReview?.id).toBe(UNCONFIRMED_REVIEW_ID)
       expect(result.pendingReview?.comments).toEqual([
-        expect.objectContaining({ id: `unconfirmed:${key}`, threadKey: key, path: 'a.ts', line: 5, place, url: pr.url }),
+        expect.objectContaining({
+          id: `unconfirmed:${key}`,
+          threadKey: key,
+          path: 'a.ts',
+          line: 5,
+          place,
+          url: pr.url,
+        }),
       ])
     })
 

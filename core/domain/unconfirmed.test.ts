@@ -59,7 +59,9 @@ describe('withReaction', () => {
   })
 
   it('takes it back and drops an empty count', () => {
-    const s = snapshot(pr(1), { events: [{ ...event, reactions: [{ content: 'HEART', count: 1, viewerReacted: true }] }] })
+    const s = snapshot(pr(1), {
+      events: [{ ...event, reactions: [{ content: 'HEART', count: 1, viewerReacted: true }] }],
+    })
     const once = withReaction(s, event.id, 'HEART', false)
 
     expect(reactionsAfter(once)).toEqual([])
@@ -82,7 +84,9 @@ describe('withReaction', () => {
   })
 
   it('leaves another’s reaction counted', () => {
-    const s = snapshot(pr(1), { events: [{ ...event, reactions: [{ content: 'HEART', count: 2, viewerReacted: false }] }] })
+    const s = snapshot(pr(1), {
+      events: [{ ...event, reactions: [{ content: 'HEART', count: 2, viewerReacted: false }] }],
+    })
 
     expect(reactionsAfter(withReaction(s, event.id, 'HEART', true))).toEqual([
       { content: 'HEART', count: 3, viewerReacted: true },
@@ -103,15 +107,23 @@ describe('withLabels', () => {
 })
 
 describe('withReviewRequests', () => {
-  const s = snapshot(pr(1, {
-    reviewRequests: [{ kind: 'user', login: 'Bob' }, { kind: 'team', slug: 'core' }],
-  }))
+  const s = snapshot(
+    pr(1, {
+      reviewRequests: [
+        { kind: 'user', login: 'Bob' },
+        { kind: 'team', slug: 'core' },
+      ],
+    }),
+  )
   const change = { added: ['Anna'], removed: ['bob'], by: 'me', at: '2026-01-02T00:00:00Z' }
 
   it('asks and stops asking users, leaving teams', () => {
     const result = withReviewRequests(s, change)
 
-    expect(result.pr.reviewRequests).toEqual([{ kind: 'team', slug: 'core' }, { kind: 'user', login: 'Anna' }])
+    expect(result.pr.reviewRequests).toEqual([
+      { kind: 'team', slug: 'core' },
+      { kind: 'user', login: 'Anna' },
+    ])
     expect(result.reviewRequestedAt).toEqual({ anna: change.at })
     expect(result.reviewRequestedBy).toEqual({ anna: 'me' })
   })
