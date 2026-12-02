@@ -162,6 +162,30 @@ describe('withSentDraft', () => {
     expect(result.events.at(-1)).toMatchObject({ threadKey: key, unconfirmed: true })
   })
 
+  describe('a new comment added to a review', () => {
+    const key = `${PR_KEY}:new:1`
+    const place: NewCommentAnchor['place'] = { subject: 'lines', side: 'new', startSide: 'new', start: 3, end: 5 }
+    const anchor = { path: 'a.ts', place, commit: 'head1' }
+
+    it('starts a review when GitHub has none', () => {
+      const result = withSentDraft(snapshot(), sentOf({ threadKey: key, anchor }, 'review'))
+
+      expect(result.events.at(-1)?.pending).toBe(true)
+      expect(result.pendingReview?.id).toBe(UNCONFIRMED_REVIEW_ID)
+      expect(result.pendingReview?.comments).toEqual([
+        expect.objectContaining({ id: `unconfirmed:${key}`, threadKey: key, path: 'a.ts', line: 5, place, url: pr.url }),
+      ])
+    })
+
+    it('joins the review GitHub has', () => {
+      const s = snapshot({ pendingReview: { id: 'PRR', comments: [] } })
+      const result = withSentDraft(s, sentOf({ threadKey: key, anchor }, 'review'))
+
+      expect(result.pendingReview?.id).toBe('PRR')
+      expect(result.pendingReview?.comments).toHaveLength(1)
+    })
+  })
+
   it('rewrites an edited message', () => {
     const message: ConvEvent = {
       id: 'c1',

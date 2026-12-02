@@ -151,6 +151,18 @@ describe('withoutPendingReview', () => {
     expect(result.events.some(event => event.pending)).toBe(false)
   })
 
+  it('drops a code thread that only had pending comments', () => {
+    const pull = pr(1)
+    const only = codeThread(pull, 'a')
+    const withThread = snapshot(pull, {
+      threads: [only],
+      pendingReview: { id: 'r', comments: [] },
+      events: [{ ...comment(only.key, pull.key, me, '2026-01-01T00:00:00Z'), pending: true }],
+    })
+
+    expect(withoutPendingReview(withThread).threads).toEqual([])
+  })
+
   it('changes nothing when applied twice', () => {
     const once = withoutPendingReview(s)
 

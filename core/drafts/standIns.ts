@@ -138,8 +138,20 @@ function withNewThread(
     place,
   }
   const event = standInEvent(s, sent, target.body, thread.key)
+  const withThread = { ...s, threads: [...s.threads, thread] }
+  if (!target.review) return withEvent(withThread, event)
 
-  return withEvent({ ...s, threads: [...s.threads, thread] }, target.review ? { ...event, pending: true } : event)
+  const comment: PendingReviewComment = {
+    id: event.id,
+    threadKey: thread.key,
+    path,
+    line: thread.lineRange?.end ?? null,
+    place,
+    body: target.body,
+    bodyHtml: sent.bodyHtml,
+    url: s.pr.url,
+  }
+  return withPendingComment(withEvent(withThread, { ...event, pending: true }), comment)
 }
 
 function lineRangeOf(place: CommentPlace): ThreadRecord['lineRange'] {
