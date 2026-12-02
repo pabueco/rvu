@@ -53,6 +53,7 @@ export type ShortcutId =
   | 'contentTextLarger'
   | 'contentTextSmaller'
   | 'commandBar'
+  | 'find'
   | 'showShortcuts'
   | 'openSettings'
   | 'refreshPr'
@@ -193,6 +194,7 @@ export const SHORTCUTS: Shortcut[] = [
   },
 
   { id: 'commandBar', keys: 'Mod+K', label: 'Open the command bar', group: 'App' },
+  { id: 'find', keys: 'Mod+F', label: 'Find on the page', group: 'App' },
   { id: 'showShortcuts', keys: '?', label: 'Show keyboard shortcuts', group: 'App' },
   { id: 'openSettings', keys: 'Mod+,', label: 'Open settings', group: 'App' },
   // As in a browser: what's on screen, or with Shift, everything.
@@ -218,6 +220,7 @@ export const APP_COMMANDS: ShortcutId[] = [
   'toggleReplyPlacement',
   'toggleSplitPreview',
   'toggleSidebar',
+  'find',
   'addRepo',
   'reload',
   'openSettings',

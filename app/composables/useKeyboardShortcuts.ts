@@ -6,6 +6,7 @@ import { CONTENT_TEXT_SIZE, UI_ZOOM } from '~/lib/displaySize'
 import { SHORTCUTS, type ShortcutId } from '~/lib/shortcuts'
 import { useAppDialogs } from './useAppDialogs'
 import { useAttempt } from './useAttempt'
+import { useFind } from './useFind'
 import { usePrCommands } from './usePrCommands'
 import { usePreferences } from './usePreferences'
 import { usePrFiles } from './usePrFiles'
@@ -53,6 +54,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
   const commands = usePrCommands()
   const prSelection = usePrSelection()
   const { openSettings, shortcutsOpen, commandBarOpen, addRepoOpen } = useAppDialogs()
+  const find = useFind()
   const toast = useToast()
   const attempt = useAttempt()
 
@@ -164,6 +166,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     commandBar: () => {
       commandBarOpen.value = true
     },
+    find: () => find.openFind(),
     showShortcuts: () => {
       shortcutsOpen.value = true
     },

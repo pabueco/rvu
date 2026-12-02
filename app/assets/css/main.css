@@ -50,6 +50,10 @@
   background-color: color-mix(in oklab, var(--ui-bg-accented) 60%, transparent);
 }
 
+/* Yellow means a search match, as in a browser. `CodeDiff.vue` repeats these inside the diff's shadow root. */
+::highlight(find-match) { background-color: var(--color-yellow-200); color: var(--color-zinc-900); }
+::highlight(find-current) { background-color: var(--color-yellow-400); color: var(--color-zinc-900); }
+
 html,
 body,
 #__nuxt {

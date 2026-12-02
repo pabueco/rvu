@@ -12,6 +12,7 @@ import type { PrTab, Selection } from '@core/views/selection'
 import { useActionRuns } from '~/composables/useActionRuns'
 import { useAppDialogs } from '~/composables/useAppDialogs'
 import { useDrafts } from '~/composables/useDrafts'
+import { useFind } from '~/composables/useFind'
 import { usePrFiles } from '~/composables/usePrFiles'
 import { useWorktrees } from '~/composables/useWorktrees'
 import { state as prFilesState, type PrFiles } from '~/composables/prFiles/load'
@@ -95,6 +96,9 @@ export function resetWorkspace() {
   workspace.repoLabels.value = {}
 
   closeDialogs()
+  const find = useFind()
+  find.close()
+  find.query.value = ''
   useDrafts().drafts.value = new Map()
   useActionRuns().runs.value = []
   useWorktrees().worktrees.value = {}
