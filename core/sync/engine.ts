@@ -1,12 +1,5 @@
 import { deriveRole, ROLE_ORDER } from '../domain/roles'
-import {
-  needsDetail,
-  type PrSignals,
-  type PullRequest,
-  type PullSnapshot,
-  type Reaction,
-  type Viewer,
-} from '../domain/types'
+import { needsDetail, type PrSignals, type PullRequest, type PullSnapshot, type Viewer } from '../domain/types'
 import { diffIndex } from './diffIndex'
 import { HostError, type HostAdapter, type PullThreadStates, type Store } from './interfaces'
 import { buildPushEvents, wantsPushActivity } from './pushes'
@@ -99,6 +92,11 @@ export class SyncEngine {
 
   all(): PullSnapshot[] {
     return [...this.snapshots.values()]
+  }
+
+  /** GitHub's copy of the PR, as last read. */
+  get(prKey: string): PullSnapshot | undefined {
+    return this.snapshots.get(prKey)
   }
 
   forget(repo: string) {
@@ -235,32 +233,6 @@ export class SyncEngine {
       }
       onBatch?.(Math.min(i + SIGNALS_BATCH_SIZE, ids.length))
     }
-  }
-
-  /** Records a thread's resolved state right after changing it on the host. */
-  async applyResolved(prKey: string, threadKey: string, isResolved: boolean) {
-    const prior = this.snapshots.get(prKey)
-    if (!prior) return
-    const updated: PullSnapshot = {
-      ...prior,
-      threads: prior.threads.map(t => (t.key === threadKey ? { ...t, isResolved } : t)),
-    }
-    this.snapshots.set(prKey, updated)
-    await this.options.store.putSnapshots([updated])
-    this.options.onChange?.([updated])
-  }
-
-  /** Records a message's reactions right after changing them on the host. */
-  async applyReactions(prKey: string, eventId: string, reactions: Reaction[]) {
-    const prior = this.snapshots.get(prKey)
-    if (!prior) return
-    const updated: PullSnapshot = {
-      ...prior,
-      events: prior.events.map(e => (e.id === eventId ? { ...e, reactions } : e)),
-    }
-    this.snapshots.set(prKey, updated)
-    await this.options.store.putSnapshots([updated])
-    this.options.onChange?.([updated])
   }
 
   /**

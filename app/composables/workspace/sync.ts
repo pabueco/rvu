@@ -1,6 +1,6 @@
 import { parseBranchSummary } from '@adapters/git/branchSummary'
 import { localBranchesFromGtState } from '@adapters/graphite/state'
-import type { LocalBranch, PullSnapshot } from '@core/domain/types'
+import type { LocalBranch } from '@core/domain/types'
 import type { SyncProgress } from '@core/sync/engine'
 import { HostError } from '@core/sync/interfaces'
 import { nextDelayMs } from '@core/sync/schedule'
@@ -44,12 +44,6 @@ const idleState = (): RepoSyncState => ({
   nextSyncAt: null,
   progress: null,
 })
-
-export function publish(changed: PullSnapshot[]) {
-  const next = new Map(snapshots.value)
-  for (const s of changed) next.set(s.pr.key, s)
-  snapshots.value = next
-}
 
 function stateOf(repo: string): RepoSyncState {
   // Read it back after assigning: `??=` evaluates to the raw object, and changes

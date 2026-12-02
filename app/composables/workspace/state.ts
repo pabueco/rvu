@@ -2,6 +2,7 @@ import type { MentionableUser } from '@core/compose/editing'
 import type { SavedStackName } from '@core/domain/stackNames'
 import { emptyLocalState, type LocalState } from '@core/domain/threadView'
 import type { LocalBranch, PullSnapshot, RepoLabel, Viewer } from '@core/domain/types'
+import type { UnconfirmedChange } from '@core/domain/unconfirmed'
 import type { SyncProgress } from '@core/sync/engine'
 import type { RateBudget } from '@core/sync/interfaces'
 import type { PrTab, Selection } from '@core/views/selection'
@@ -24,7 +25,10 @@ export const viewer = shallowRef<Viewer | null>(null)
 export const repos = ref<string[]>([])
 /** Whether first-run setup shows. It's on when the workspace opens without repos. */
 export const onboarding = ref(false)
+/** The copy on screen: GitHub's, with the unconfirmed changes laid over it. */
 export const snapshots = shallowRef(new Map<string, PullSnapshot>())
+/** Writes not yet confirmed by GitHub, oldest first. Only in memory. */
+export const unconfirmed = shallowRef<UnconfirmedChange[]>([])
 export const syncStates = ref<Record<string, RepoSyncState>>({})
 /** GitHub's rate limits by resource, as of the last sync. */
 export const rateBudgets = shallowRef<Record<string, RateBudget>>({})

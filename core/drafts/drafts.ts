@@ -362,6 +362,40 @@ export function pendingAfterPush(drafts: Iterable<Draft>, snapshots: Map<string,
 
 export type Reconciled = { kind: 'posted'; at: string } | { kind: 'not_found' }
 
+/** Where a draft's message would be: the thread it replies in, or for a new comment, any thread on its file. */
+function isInPlaceOf(draft: Draft, snapshot: PullSnapshot): (event: ConvEvent) => boolean {
+  if (draft.anchor) {
+    const { path } = draft.anchor
+    const codeThreadKeys = new Set(snapshot.threads.filter(t => t.kind === 'code' && t.path === path).map(t => t.key))
+    return event => event.threadKey !== undefined && codeThreadKeys.has(event.threadKey)
+  }
+
+  const thread = snapshot.threads.find(t => t.key === draft.threadKey)
+  // A review summary's reply lives in the main conversation.
+  const where = thread?.kind === 'review_summary' ? `${snapshot.pr.key}:main` : draft.threadKey
+  return event => event.threadKey === where
+}
+
+/**
+ * The draft's message on GitHub, if it got there: the viewer's comment (or review) with this
+ * text, since sending began. Stand-ins don't count, as they're only what we expect to find.
+ */
+export function findPosted(draft: Draft, snapshot: PullSnapshot, viewer: Viewer): ConvEvent | null {
+  const body = fillPlaceholders(draft.body, snapshot.pr).trim()
+  const isInPlace = isInPlaceOf(draft, snapshot)
+
+  return (
+    snapshot.events.find(
+      e =>
+        !e.unconfirmed &&
+        (draft.review ? e.kind === 'review' : e.kind === 'comment' && isInPlace(e)) &&
+        sameLogin(e.actor?.login, viewer.login) &&
+        (!draft.sendingAt || e.at >= draft.sendingAt.slice(0, 19)) &&
+        (e.body ?? '').trim() === body,
+    ) ?? null
+  )
+}
+
 /**
  * For a draft left in `sending`, because the app died partway through. Looks for
  * the viewer's comment with this text since sending began. Never resends: the
@@ -369,16 +403,6 @@ export type Reconciled = { kind: 'posted'; at: string } | { kind: 'not_found' }
  */
 export function reconcileInterrupted(draft: Draft, snapshot: PullSnapshot, viewer: Viewer): Reconciled {
   if (draft.postedAt) return { kind: 'posted', at: draft.postedAt }
-  const body = fillPlaceholders(draft.body, snapshot.pr).trim()
-  const thread = snapshot.threads.find(t => t.key === draft.threadKey)
-  // A review summary's reply lives in the main conversation. A review is a thread of its own.
-  const where = thread?.kind === 'review_summary' ? `${snapshot.pr.key}:main` : draft.threadKey
-  const found = snapshot.events.find(
-    e =>
-      (draft.review ? e.kind === 'review' : e.threadKey === where && e.kind === 'comment') &&
-      sameLogin(e.actor?.login, viewer.login) &&
-      (!draft.sendingAt || e.at >= draft.sendingAt.slice(0, 19)) &&
-      (e.body ?? '').trim() === body,
-  )
+  const found = findPosted(draft, snapshot, viewer)
   return found ? { kind: 'posted', at: found.at } : { kind: 'not_found' }
 }

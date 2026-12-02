@@ -9,6 +9,10 @@ import {
   minutesAgo,
   prs,
   sam,
+  sendingDraft,
+  sendingReply,
+  sendingReview,
+  sendingReviewDraft,
   snapshotOf,
   snapshots,
   threads,
@@ -37,6 +41,28 @@ export const WithDraft = meta.story({
 /** Writing a review of the PR from its main thread, with a verdict picked. */
 export const Reviewing = meta.story({
   decorators: [withWorkspace({ drafts: [approvingDraft] }), opened(prs.rateLimit.key, threads.rateMain.key)],
+})
+
+/** The reply shows at once, marked as sending, and its reply box is locked until GitHub has it. */
+export const ReplySending = meta.story({
+  decorators: [
+    withWorkspace({
+      snapshots: [...snapshots.filter(s => s.pr.key !== sendingReply.pr.key), sendingReply],
+      drafts: [sendingDraft],
+    }),
+    opened(prs.rateLimit.key, threads.rateCode.key),
+  ],
+})
+
+/** The review shows at once in the conversation, and the main thread's box waits until GitHub has it. */
+export const ReviewSending = meta.story({
+  decorators: [
+    withWorkspace({
+      snapshots: [...snapshots.filter(s => s.pr.key !== sendingReview.pr.key), sendingReview],
+      drafts: [sendingReviewDraft],
+    }),
+    opened(prs.rateLimit.key, threads.rateMain.key),
+  ],
 })
 
 const back = (i: number) => (i % 2 === 0 ? anna : sam)

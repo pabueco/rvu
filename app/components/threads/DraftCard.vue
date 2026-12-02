@@ -95,7 +95,13 @@ const stateLabel = computed(() => (props.draft.status === 'held' ? null : state.
         :disabled="draft.status === 'sending'"
         @click="send(draft)"
       />
-      <UButton label="Discard" variant="ghost" color="neutral" @click="discard(draft.threadKey)" />
+      <UButton
+        label="Discard"
+        variant="ghost"
+        color="neutral"
+        :disabled="draft.status === 'sending'"
+        @click="discard(draft.threadKey)"
+      />
     </div>
   </div>
 </template>

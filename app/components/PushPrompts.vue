@@ -5,7 +5,7 @@ import { plural } from '@core/domain/words'
 
 const MAX_PREVIEWS = 3
 
-const { prompts, sendingPrs, failedPromptSend, sendPrompt, dismissPrompt } = useDrafts()
+const { prompts, failedPromptSend, sendPrompt, dismissPrompt } = useDrafts()
 const { autoSend, setAutoSend } = usePreferences()
 const { findThread, titleParser, openThread, select } = useWorkspace()
 const toast = useToast()
@@ -86,7 +86,7 @@ watch(failedPromptSend, failed => {
         <AppTooltip text="Ask again after the next push">
           <UButton label="Not now" variant="ghost" color="neutral" class="shrink-0" @click="dismissPrompt(prompt)" />
         </AppTooltip>
-        <UButton label="Send" class="shrink-0" :loading="sendingPrs[prompt.prKey]" @click="sendPrompt(prompt)" />
+        <UButton label="Send" class="shrink-0" @click="sendPrompt(prompt)" />
       </div>
       <p v-if="prompt.looksLikeRestack" class="mt-1 pl-7 text-sm text-warning">
         This looks like a restack: the diff is the same size, so your fix may not be in yet.

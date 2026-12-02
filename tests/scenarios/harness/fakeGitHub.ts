@@ -16,8 +16,10 @@ import type {
   PrSignals,
   PullRequest,
   PullSnapshot,
+  ReactionContent,
   RepoLabel,
   ReviewVerdict,
+  ThreadRecord,
   Viewer,
 } from '@core/domain/types'
 
@@ -251,9 +253,31 @@ export class FakeGitHub implements HostAdapter {
     this.addViewerEvent(found.snapshot, found.thread.key, body)
   }
 
+  /** As on GitHub, the comment starts a thread at its anchor. */
   async postReviewComment(repo: string, number: number, anchor: NewCommentAnchor, body: string) {
     await this.enter('postReviewComment')
+    const snapshot = this.inRepo(repo).find(candidate => candidate.pr.number === number)
+    if (!snapshot) throw new Error(`${repo}#${number} is not seeded`)
     this.writes.push({ method: 'postReviewComment', args: [repo, number, anchor, body] })
+
+    const id = `posted:${this.writes.length}`
+    const { place } = anchor
+    const thread: ThreadRecord = {
+      key: `${snapshot.pr.key}:t:${id}`,
+      prKey: snapshot.pr.key,
+      kind: 'code',
+      remoteId: id,
+      isResolved: false,
+      isOutdated: false,
+      path: anchor.path,
+      lineRange: place.subject === 'lines' ? { start: place.start, end: place.end } : null,
+      place,
+      diffHunk: null,
+      can: { reply: true, resolve: true, unresolve: false },
+      url: '',
+    }
+    snapshot.threads.push(thread)
+    this.addViewerEvent(snapshot, thread.key, body)
   }
 
   async addReviewThread(reviewId: string, anchor: NewCommentAnchor, body: string) {
@@ -261,10 +285,13 @@ export class FakeGitHub implements HostAdapter {
     this.writes.push({ method: 'addReviewThread', args: [reviewId, anchor, body] })
   }
 
+  /** The PR's detail shows the viewer's pending review from now on, as on GitHub. */
   async startPendingReview(prNodeId: string) {
     await this.enter('startPendingReview')
     this.writes.push({ method: 'startPendingReview', args: [prNodeId] })
-    return `review:${prNodeId}`
+    const id = `review:${prNodeId}`
+    this.requireByNodeId(prNodeId).pendingReview = { id, comments: [] }
+    return id
   }
 
   async editMessage(message: MessageRemote, body: string) {
@@ -304,6 +331,7 @@ export class FakeGitHub implements HostAdapter {
     await this.enter('submitReview')
     this.writes.push({ method: 'submitReview', args: [prNodeId, verdict, body, pendingReviewId] })
     const snapshot = this.requireByNodeId(prNodeId)
+    snapshot.pendingReview = null
     this.addViewerEvent(snapshot, `${snapshot.pr.key}:main`, body, 'review')
   }
 
@@ -348,6 +376,26 @@ export class FakeGitHub implements HostAdapter {
   async repoLabels(repo: string) {
     await this.enter('repoLabels')
     return structuredClone(this.labelsByRepo.get(repo) ?? [])
+  }
+
+  /** The viewer's reaction on the message, which GitHub keeps, so the next read agrees. */
+  async setReaction(subjectId: string, content: ReactionContent, on: boolean) {
+    await this.enter('setReaction')
+    this.writes.push({ method: 'setReaction', args: [subjectId, content, on] })
+    const event = this.requireMessage(subjectId)
+    const others = (event.reactions ?? []).filter(r => r.content !== content)
+    const current = (event.reactions ?? []).find(r => r.content === content)
+    const count = (current?.count ?? 0) - (current?.viewerReacted ? 1 : 0) + (on ? 1 : 0)
+    event.reactions = count > 0 ? [...others, { content, count, viewerReacted: on }] : others
+    return structuredClone(event.reactions)
+  }
+
+  async deleteMessage(message: MessageRemote) {
+    await this.enter('deleteMessage')
+    this.writes.push({ method: 'deleteMessage', args: [message] })
+    const snapshot = [...this.snapshotsByKey.values()].find(s => s.events.some(e => e.remote?.id === message.id))
+    if (!snapshot) throw new Error(`Message ${message.id} is not seeded`)
+    snapshot.events = snapshot.events.filter(e => e.remote?.id !== message.id)
   }
 
   /** The PR's detail shows the change at once, as with a state change. */
@@ -411,9 +459,7 @@ export class FakeGitHub implements HostAdapter {
   }
 
   fetchCheckDetails = () => this.notImplemented('fetchCheckDetails')
-  setReaction = () => this.notImplemented('setReaction')
   reactors = () => this.notImplemented('reactors')
-  deleteMessage = () => this.notImplemented('deleteMessage')
   renderMarkdown = () => this.notImplemented('renderMarkdown')
   uploadAttachment = () => this.notImplemented('uploadAttachment')
   mentionableUsers = () => this.notImplemented('mentionableUsers')
@@ -433,6 +479,12 @@ export class FakeGitHub implements HostAdapter {
 
   private inRepo(repo: string) {
     return [...this.snapshotsByKey.values()].filter(s => s.pr.repo === repo)
+  }
+
+  private requireMessage(remoteId: string) {
+    const found = [...this.snapshotsByKey.values()].flatMap(s => s.events).find(e => e.remote?.id === remoteId)
+    if (!found) throw new Error(`Message ${remoteId} is not seeded`)
+    return found
   }
 
   private requireByKey(prKey: string) {

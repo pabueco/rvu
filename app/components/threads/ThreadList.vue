@@ -31,19 +31,10 @@ const groupKey = collapseKeys.threadSection
 
 const toResolve = (group: ViewGroup) => (group.resolvable ? group.threads.filter(view => canResolve(view.thread)) : [])
 
-const resolvingGroup = ref<string | null>(null)
+// The threads show resolved at once. One toast sums up what GitHub turned down, once all are settled.
 async function resolveGroup(group: ViewGroup) {
-  resolvingGroup.value = group.key
-  try {
-    const { failed, error } = await resolveThreads(toResolve(group))
-    if (failed)
-      toast.add({
-        title: `Couldn’t resolve ${plural(failed, 'thread')}: ${error}`,
-        color: 'error',
-      })
-  } finally {
-    resolvingGroup.value = null
-  }
+  const { failed, error } = await resolveThreads(toResolve(group))
+  if (failed) toast.add({ title: `Couldn’t resolve ${plural(failed, 'thread')}: ${error}`, color: 'error' })
 }
 
 const emptyMessage = computed(() => {
@@ -104,7 +95,6 @@ const emptyMessage = computed(() => {
                     size="xs"
                     variant="ghost"
                     color="neutral"
-                    :loading="resolvingGroup === group.key"
                     @click="resolveGroup(group)"
                   />
                 </AppTooltip>

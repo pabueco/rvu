@@ -1,11 +1,13 @@
 import type { AttachmentFile } from '@core/compose/attachments'
 import type { MentionableUser } from '@core/compose/editing'
 import { overrideTime } from '@core/compose/reply'
-import { latestActivityAt, MARKED_UNREAD, type ThreadView } from '@core/domain/threadView'
-import { errorText } from '~/lib/errorText'
+import { latestActivityAt, MARKED_UNREAD, readThroughOf, type ThreadView } from '@core/domain/threadView'
+import { withResolved } from '@core/domain/unconfirmed'
+import { rememberUpload } from '~/lib/localMarkdown'
 import { nowIso } from '~/lib/time'
 import { services } from './services'
 import { local, mentionables } from './state'
+import { sendChange, type Change } from './unconfirmed'
 
 const MENTIONS_MAX_AGE_MS = 24 * 60 * 60_000
 const mentionsInFlight = new Set<string>()
@@ -20,30 +22,34 @@ async function setReadThrough(threadKey: string, readThrough: string) {
 }
 
 // The host's clock, not ours, so a skewed clock can't hide a new message.
-export const markRead = (view: ThreadView) => setReadThrough(view.thread.key, latestActivityAt(view) ?? nowIso())
+export const markRead = (view: ThreadView) => setReadThrough(view.thread.key, readThroughOf(view) ?? nowIso())
 
 export const markUnread = (view: ThreadView) => setReadThrough(view.thread.key, MARKED_UNREAD)
 
-export async function setResolved(view: ThreadView, resolved: boolean) {
-  const { host, engine } = services()
-  if (!view.thread.remoteId) throw new Error('This thread can’t be resolved.')
-  const isResolved = await host.setThreadResolved(view.thread.remoteId, resolved)
-  await engine.applyResolved(view.pr.key, view.thread.key, isResolved)
+function resolveChange(view: ThreadView, resolved: boolean): Change {
+  const { remoteId } = view.thread
+  if (!remoteId) throw new Error('This thread can’t be resolved.')
+
+  return {
+    prKey: view.pr.key,
+    apply: s => withResolved(s, view.thread.key, resolved),
+    send: async () => {
+      await services().host.setThreadResolved(remoteId, resolved)
+    },
+    failureTitle: message => `Couldn’t ${resolved ? 'resolve' : 'reopen'} the thread: ${message}`,
+  }
 }
 
-/** One at a time, going on past failures, which it counts with the first error. */
+/** Shows at once. A failure puts the thread back and shows a toast. */
+export function setResolved(view: ThreadView, resolved: boolean) {
+  void sendChange(resolveChange(view, resolved))
+}
+
+/** Together, reported together: once all are settled, the failures are counted, with the first error. */
 export async function resolveThreads(views: ThreadView[]): Promise<{ failed: number; error: string | null }> {
-  let failed = 0
-  let error: string | null = null
-  for (const view of views) {
-    try {
-      await setResolved(view, true)
-    } catch (e) {
-      failed++
-      error ??= errorText(e)
-    }
-  }
-  return { failed, error }
+  const results = await Promise.all(views.map(view => sendChange(resolveChange(view, true), { quiet: true })))
+  const errors = results.flatMap(result => (result.ok ? [] : [result.error]))
+  return { failed: errors.length, error: errors[0] ?? null }
 }
 
 // Already settled for everyone, so done would add nothing. A description has no turns.
@@ -96,4 +102,10 @@ export async function loadMentionables(repo: string) {
 }
 
 export const renderPreview = (repo: string, text: string) => services().host.renderMarkdown(repo, text)
-export const uploadAttachment = (repo: string, file: AttachmentFile) => services().host.uploadAttachment(repo, file)
+export async function uploadAttachment(repo: string, file: AttachmentFile) {
+  const url = await services().host.uploadAttachment(repo, file)
+
+  rememberUpload(url, file)
+
+  return url
+}

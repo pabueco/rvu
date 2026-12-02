@@ -5,16 +5,17 @@ import {
   keysBetween,
   type BulkPrState,
 } from '@core/domain/bulkEdit'
-import { keysByRepo, type PullRequest } from '@core/domain/types'
+import type { PullRequest } from '@core/domain/types'
+import { withLabels, withPrState, withReviewRequests } from '@core/domain/unconfirmed'
 import { plural } from '@core/domain/words'
-import { errorText } from '~/lib/errorText'
+import { nowIso } from '~/lib/time'
 import { useStacks } from './useStacks'
 import { useWorkspace } from './useWorkspace'
 import { services, whenReady } from './workspace/services'
+import { sendChange, type Change } from './workspace/unconfirmed'
 
 const selecting = ref(false)
 const selectedKeys = shallowRef(new Set<string>())
-const busy = ref(false)
 /** The PR clicked last, where a shift+click's range starts. */
 let anchor: string | null = null
 
@@ -59,13 +60,13 @@ function selectOnly(prKeys: string[]) {
 }
 
 /**
- * Runs each plan, then reads every PR it was for again, also after a failure, since
- * one step of several may have gone through. Says how it went, or what failed.
+ * Shows every plan's change at once and sends them together. Once all have settled,
+ * says how it went, or what failed.
  */
 async function run<T extends { pr: PullRequest }>(
   toast: Toast,
   plans: T[],
-  step: (plan: T) => Promise<void>,
+  change: (plan: T) => Change,
   done: (count: string) => string,
   note?: string,
 ) {
@@ -74,26 +75,8 @@ async function run<T extends { pr: PullRequest }>(
     return
   }
 
-  busy.value = true
-  const failures: string[] = []
-  try {
-    for (const plan of plans) {
-      try {
-        await step(plan)
-      } catch (e) {
-        failures.push(`#${plan.pr.number}: ${errorText(e)}`)
-      }
-    }
-
-    const { engine } = services()
-    await Promise.all(
-      [...keysByRepo(plans.map(plan => plan.pr))].map(([repo, keys]) =>
-        engine.refreshMany(repo, keys).catch(() => null),
-      ),
-    )
-  } finally {
-    busy.value = false
-  }
+  const results = await Promise.all(plans.map(plan => sendChange(change(plan), { quiet: true })))
+  const failures = results.flatMap((result, i) => (result.ok ? [] : [`#${plans[i]!.pr.number}: ${result.error}`]))
 
   if (failures.length)
     toast.add({
@@ -112,7 +95,6 @@ const STATE_DONE: Record<BulkPrState, (count: string) => string> = {
 async function setState(toast: Toast, target: BulkPrState) {
   const { viewer } = useWorkspace()
   if (!viewer.value) return
-  const { host } = services()
   const { plans, notYours } = bulkStateChanges(
     selected.value.map(m => m.pr),
     target,
@@ -122,9 +104,14 @@ async function setState(toast: Toast, target: BulkPrState) {
   await run(
     toast,
     plans,
-    async ({ pr, changes }) => {
-      for (const change of changes) await host.changePrState(pr.nodeId, change)
-    },
+    ({ pr, changes }) => ({
+      prKey: pr.key,
+      apply: snapshot => withPrState(snapshot, changes),
+      send: async () => {
+        for (const change of changes) await services().host.changePrState(pr.nodeId, change)
+      },
+      failureTitle: message => `Couldn’t change the PR’s state: ${message}`,
+    }),
     STATE_DONE[target],
     note,
   )
@@ -132,8 +119,10 @@ async function setState(toast: Toast, target: BulkPrState) {
 
 async function requestReviewers(toast: Toast, logins: string[]) {
   if (!logins.length) return
-  const { snapshots } = useWorkspace()
-  const { host } = services()
+  const { snapshots, viewer } = useWorkspace()
+  if (!viewer.value) return
+  const by = viewer.value.login
+  const at = nowIso()
   const plans = bulkReviewRequests(
     selected.value.flatMap(m => snapshots.value.get(m.pr.key) ?? []),
     logins,
@@ -141,14 +130,19 @@ async function requestReviewers(toast: Toast, logins: string[]) {
   await run(
     toast,
     plans,
-    ({ pr, logins }) => host.requestReviewers(pr.repo, pr.number, logins),
+    ({ pr, logins }) => ({
+      prKey: pr.key,
+      apply: snapshot => withReviewRequests(snapshot, { added: logins, removed: [], by, at }),
+      send: () => services().host.requestReviewers(pr.repo, pr.number, logins),
+      failureTitle: message => `Couldn’t ask for review: ${message}`,
+    }),
     count => `Asked for review on ${count}`,
   )
 }
 
 async function addLabels(toast: Toast, labelIds: string[]) {
   if (!labelIds.length) return
-  const { host } = services()
+  const { repoLabels } = useWorkspace()
   const plans = bulkLabelAdds(
     selected.value.map(m => m.pr),
     labelIds,
@@ -156,7 +150,18 @@ async function addLabels(toast: Toast, labelIds: string[]) {
   await run(
     toast,
     plans,
-    ({ pr, labelIds }) => host.addLabels(pr.nodeId, labelIds),
+    ({ pr, labelIds }) => {
+      // An id that isn't found yet only shows once the PR is read again.
+      const known = [...(repoLabels.value[pr.repo] ?? []), ...pr.labels]
+      const added = labelIds.flatMap(id => known.find(label => label.id === id) ?? [])
+
+      return {
+        prKey: pr.key,
+        apply: snapshot => withLabels(snapshot, added, []),
+        send: () => services().host.addLabels(pr.nodeId, labelIds),
+        failureTitle: message => `Couldn’t add the labels: ${message}`,
+      }
+    },
     count => `Added labels to ${count}`,
   )
 }
@@ -181,7 +186,6 @@ export function usePrSelection() {
     selecting: readonly(selecting),
     selectedKeys: readonly(selectedKeys),
     selected,
-    busy: readonly(busy),
     setSelecting,
     toggle,
     selectOnly,

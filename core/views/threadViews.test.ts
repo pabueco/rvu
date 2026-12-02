@@ -4,6 +4,7 @@ import {
   deriveThreadViews,
   MARKED_UNREAD,
   messageToOpenAt,
+  readThroughOf,
   type LocalState,
   type ThreadView,
 } from '../domain/threadView'
@@ -646,5 +647,19 @@ describe('viewOf', () => {
   it('has none for a page', () => {
     expect(viewOf({ kind: 'overview' }, prOf)).toBeNull()
     expect(viewOf({ kind: 'worktrees' }, prOf)).toBeNull()
+  })
+})
+
+describe('readThroughOf', () => {
+  it('skips a stand-in, whose time is this machine’s', () => {
+    const t = thread('o/r#1', 'a')
+    const standIn = { ...message(t, '2026-01-01T11:00:00Z', 'me'), unconfirmed: true }
+    const messages = [message(t, '2026-01-01T10:00:00Z'), standIn]
+
+    expect(readThroughOf({ messages })).toBe('2026-01-01T10:00:00Z')
+  })
+
+  it('is null with nothing to read', () => {
+    expect(readThroughOf({ messages: [] })).toBeNull()
   })
 })

@@ -6,7 +6,9 @@ import { prStateChanges, type ChangeablePrState } from '@core/domain/prStatus'
 import { openReviewRequests } from '@core/domain/reviewers'
 import { isAuthor, isDirectlyRequested } from '@core/domain/roles'
 import type { PullRequest, ReviewVerdict } from '@core/domain/types'
+import { withLabels, withoutPendingReview, withPrState, withReviewRequests, withTitle } from '@core/domain/unconfirmed'
 import type { FileComment } from '@core/views/fileComments'
+import { nowIso } from '~/lib/time'
 import { openExternal } from '~/platform/tauri'
 import { useAttempt } from './useAttempt'
 import { useCopy } from './useCopy'
@@ -18,6 +20,7 @@ import { requestReplyFocus } from './useThreadNavigation'
 import { useWorkspace } from './useWorkspace'
 import { useWorktrees } from './useWorktrees'
 import { services } from './workspace/services'
+import { sendChange } from './workspace/unconfirmed'
 
 const handles = (logins: string[]) =>
   new Intl.ListFormat('en', { type: 'conjunction' }).format(logins.map(login => `@${login}`))
@@ -29,7 +32,8 @@ function reviewersChangedToast(added: string[], removed: string[]) {
   return { title: `Asked ${handles(added)} for review`, description: stopped && `${stopped}.` }
 }
 
-const { currentPr, selectedThread, selection, providerOf, hostNameOf, threadUrlFor, viewer, snapshots } = useWorkspace()
+const { currentPr, selectedThread, selection, providerOf, hostNameOf, threadUrlFor, viewer, snapshots, repoLabels } =
+  useWorkspace()
 const { checkouts } = usePreferences()
 
 const provider = computed<Provider>(() => (currentPr.value ? providerOf(currentPr.value.repo) : 'github'))
@@ -159,41 +163,59 @@ export function usePrCommands() {
     await openThread(view, comment.id)
   }
 
-  async function discardPendingReview() {
+  function discardPendingReview() {
     const pr = currentPr.value
-    const review = pendingReview.value
-    if (!pr || !review) return
-    const { host, engine } = services()
-    if (!(await attempt(() => host.deletePendingReview(review.id)))) return
-    await engine.refresh(pr.key).catch(() => null)
+    if (!pr || !pendingReview.value) return
+
+    void sendChange({
+      prKey: pr.key,
+      apply: withoutPendingReview,
+      // The one on screen may be a stand-in for a review GitHub hasn't started yet.
+      send: async confirmed => {
+        const id = confirmed?.pendingReview?.id
+        if (id) await services().host.deletePendingReview(id)
+      },
+      failureTitle: message => `Couldn’t discard the review: ${message}`,
+    })
   }
 
   const checksUrl = () => currentPr.value && `${currentPr.value.url}/checks`
 
-  async function setPrState(target: ChangeablePrState) {
+  function setPrState(target: ChangeablePrState) {
     const pr = currentPr.value
     if (!pr) return
-    const { host, engine } = services()
-    await attempt(async () => {
-      for (const change of prStateChanges(pr, target)) await host.changePrState(pr.nodeId, change)
+    const changes = prStateChanges(pr, target)
+    if (!changes.length) return
+
+    void sendChange({
+      prKey: pr.key,
+      apply: snapshot => withPrState(snapshot, changes),
+      send: async () => {
+        for (const change of changes) await services().host.changePrState(pr.nodeId, change)
+      },
+      failureTitle: message => `Couldn’t change the PR’s state: ${message}`,
     })
-    // Also after a failure, since one of two steps may have gone through.
-    await engine.refresh(pr.key).catch(() => null)
   }
 
   /** Asks the newly chosen people and takes back the requests of those no longer chosen. */
-  async function setReviewers(chosen: string[]) {
+  function setReviewers(chosen: string[]) {
     const pr = currentPr.value
     const { added, removed } = reviewerChanges(requestedReviewers.value, chosen)
-    if (!pr || (!added.length && !removed.length)) return
-    const { host, engine } = services()
-    const asked = await attempt(async () => {
-      if (added.length) await host.requestReviewers(pr.repo, pr.number, added)
-      if (removed.length) await host.removeReviewRequests(pr.repo, pr.number, removed)
+    if (!pr || !viewer.value || (!added.length && !removed.length)) return
+    const request = { added, removed, by: viewer.value.login, at: nowIso() }
+
+    void sendChange({
+      prKey: pr.key,
+      apply: snapshot => withReviewRequests(snapshot, request),
+      send: async () => {
+        const { host } = services()
+        if (added.length) await host.requestReviewers(pr.repo, pr.number, added)
+        if (removed.length) await host.removeReviewRequests(pr.repo, pr.number, removed)
+      },
+      failureTitle: message => `Couldn’t change the reviewers: ${message}`,
+    }).then(result => {
+      if (result.ok) toast.add(reviewersChangedToast(added, removed))
     })
-    if (asked) toast.add(reviewersChangedToast(added, removed))
-    // Also after a failure, since asking may have gone through before taking back failed.
-    await engine.refresh(pr.key).catch(() => null)
   }
 
   /**
@@ -215,15 +237,13 @@ export function usePrCommands() {
    * Takes the PR rather than reading the one on screen: the click that saved the title
    * may also have opened another PR.
    */
-  async function setTitle(pr: PullRequest, title: string): Promise<boolean> {
-    const { host, engine } = services()
-    const saved = await attempt(
-      () => host.setPrTitle(pr.nodeId, title),
-      message => `Couldn’t save the title of ${pr.repo} #${pr.number}: ${message}`,
-      () => void setTitle(pr, title),
-    )
-    if (saved) await engine.refresh(pr.key).catch(() => null)
-    return saved
+  function setTitle(pr: PullRequest, title: string) {
+    void sendChange({
+      prKey: pr.key,
+      apply: snapshot => withTitle(snapshot, title),
+      send: () => services().host.setPrTitle(pr.nodeId, title),
+      failureTitle: message => `Couldn’t save the title of ${pr.repo} #${pr.number}: ${message}`,
+    })
   }
 
   /**
@@ -231,16 +251,24 @@ export function usePrCommands() {
    * what was set at open leaves alone a label someone else added in the meantime. It takes
    * the PR the picker was opened on, which may no longer be the one on screen.
    */
-  async function setLabels(pr: PullRequest, before: string[], after: string[]) {
+  function setLabels(pr: PullRequest, before: string[], after: string[]) {
     const { added, removed } = labelChanges(before, after)
     if (!added.length && !removed.length) return
-    const { host, engine } = services()
-    await attempt(async () => {
-      if (added.length) await host.addLabels(pr.nodeId, added)
-      if (removed.length) await host.removeLabels(pr.nodeId, removed)
+
+    // An id that isn't found yet only shows once the PR is read again.
+    const known = [...(repoLabels.value[pr.repo] ?? []), ...pr.labels]
+    const addedLabels = added.flatMap(id => known.find(label => label.id === id) ?? [])
+
+    void sendChange({
+      prKey: pr.key,
+      apply: snapshot => withLabels(snapshot, addedLabels, removed),
+      send: async () => {
+        const { host } = services()
+        if (added.length) await host.addLabels(pr.nodeId, added)
+        if (removed.length) await host.removeLabels(pr.nodeId, removed)
+      },
+      failureTitle: message => `Couldn’t change the labels: ${message}`,
     })
-    // Also after a failure, since adding may have gone through before taking off failed.
-    await engine.refresh(pr.key).catch(() => null)
   }
 
   /** Reads the PR again now, rather than when a sync gets to it. */

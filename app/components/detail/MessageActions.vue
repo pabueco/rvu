@@ -6,7 +6,7 @@ import type { ThreadView } from '@core/domain/threadView'
 import { canReplyIn, type ConvEvent, type ReactionContent } from '@core/domain/types'
 import { openExternal } from '~/platform/tauri'
 
-const props = defineProps<{ event: ConvEvent; view: ThreadView }>()
+const props = defineProps<{ event: ConvEvent; view: ThreadView; editSending: boolean }>()
 const emit = defineEmits<{ edit: [] }>()
 
 const { providerOf, currentLinkComments } = useWorkspace()
@@ -18,7 +18,6 @@ const copy = useCopy()
 const root = ref<HTMLElement | null>(null)
 const pickerOpen = ref(false)
 const confirmOpen = ref(false)
-const deleting = ref(false)
 
 const noun = computed(() => {
   if (props.event.kind === 'description') return 'description'
@@ -31,7 +30,7 @@ const reacted = (content: ReactionContent) =>
 async function pick(content: ReactionContent) {
   pickerOpen.value = false
   const message = root.value?.closest('article')
-  if (!(await react(props.event, content))) return
+  react(props.event, content)
   // A first reaction adds a row under the message, which can land below the pane.
   await nextTick()
   message?.scrollIntoView({ block: 'nearest' })
@@ -128,7 +127,7 @@ const menu = computed(() => {
         ]
       : []),
     [
-      ...(event.body && event.remote?.can.edit
+      ...(event.body && event.remote?.can.edit && !props.editSending
         ? [{ label: 'Edit', icon: 'i-lucide-pencil', onSelect: whenClosed(() => emit('edit')) }]
         : []),
       ...(event.remote?.can.delete
@@ -147,11 +146,9 @@ const menu = computed(() => {
   ].filter(group => group.length)
 })
 
-async function confirmDelete() {
-  deleting.value = true
-  const removed = await remove(props.event)
-  deleting.value = false
-  if (removed) confirmOpen.value = false
+function confirmDelete() {
+  remove(props.event)
+  confirmOpen.value = false
 }
 </script>
 
@@ -209,8 +206,8 @@ async function confirmDelete() {
     >
       <template #body>
         <div class="flex justify-end gap-2">
-          <UButton label="Cancel" variant="ghost" color="neutral" :disabled="deleting" @click="confirmOpen = false" />
-          <UButton label="Delete" color="error" :loading="deleting" @click="confirmDelete" />
+          <UButton label="Cancel" variant="ghost" color="neutral" @click="confirmOpen = false" />
+          <UButton label="Delete" color="error" @click="confirmDelete" />
         </div>
       </template>
     </UModal>

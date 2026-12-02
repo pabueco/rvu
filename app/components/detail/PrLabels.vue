@@ -5,41 +5,18 @@ import type { Label } from '@core/domain/types'
 // button that opens the label picker. A quiet control, like the branch menu beside it.
 const MAX_DOTS = 4
 
-const { currentPr, repoLabels } = useWorkspace()
+const { currentPr } = useWorkspace()
 const commands = usePrCommands()
 
-/**
- * The labels picked, while the change is sent and the PR read again. Without it the
- * dots would flick back to the old labels for the second or two that takes.
- */
-const held = ref<string[] | null>(null)
-
-const labels = computed<Label[]>(() => {
-  const pr = currentPr.value
-  if (!pr) return []
-  if (!held.value) return pr.labels
-
-  const known = new Map([...(repoLabels.value[pr.repo] ?? []), ...pr.labels].map(label => [label.id, label]))
-  return held.value
-    .flatMap(id => known.get(id) ?? [])
-    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
-})
+const labels = computed<Label[]>(() => currentPr.value?.labels ?? [])
 
 const dots = computed(() => labels.value.slice(0, MAX_DOTS))
 const more = computed(() => labels.value.length - dots.value.length)
 const names = computed(() => labels.value.map(label => label.name).join(', ') || 'No labels')
 const iconClass = computed(() => (labels.value.length ? undefined : 'text-dimmed'))
 
-async function apply(before: string[], after: string[]) {
-  const pr = currentPr.value
-  if (!pr) return
-
-  held.value = after
-  try {
-    await commands.setLabels(pr, before, after)
-  } finally {
-    held.value = null
-  }
+function apply(before: string[], after: string[]) {
+  if (currentPr.value) commands.setLabels(currentPr.value, before, after)
 }
 </script>
 

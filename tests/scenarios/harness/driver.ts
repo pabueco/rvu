@@ -6,7 +6,8 @@ import type { Action } from '@core/actions/action'
 import { isUnread, runStatus, type RunStatus } from '@core/actions/run'
 import type { NotificationSettings } from '@core/domain/notifications'
 import { editKey, editTargetOf, newDescriptionTarget, type DraftStatus } from '@core/drafts/drafts'
-import type { CommentPlace, ReviewVerdict } from '@core/domain/types'
+import { canResolve, type CommentPlace, type ReactionContent, type ReviewVerdict } from '@core/domain/types'
+import { plural } from '@core/domain/words'
 import type { SeenState } from '@core/domain/fileSeen'
 import type { FileSource } from '@core/domain/prFiles'
 import type { SyncProgress } from '@core/sync/engine'
@@ -102,8 +103,12 @@ export interface App {
   waiting(): { threadKey: string }[]
   /** Whether the thread shows as unread. */
   isUnread(threadKey: string): boolean
-  /** Resolves or reopens the thread on GitHub, going on from it if it was open. Says what went wrong, or null. */
-  resolve(threadKey: string, resolved: boolean): Promise<string | null>
+  /** Resolves or reopens the thread on GitHub, going on from it if it was open. Failures show as toasts. */
+  resolve(threadKey: string, resolved: boolean): Promise<void>
+  /** Whether the thread shows as resolved. */
+  isResolved(threadKey: string): boolean
+  /** The "Resolve" button on a section of the open PR, by the section's key, such as `done`. Waits for GitHub. */
+  resolveAll(groupKey: string): Promise<void>
   /** Hides the thread locally until someone writes in it again, going on from it if it was open. */
   markDone(threadKey: string): Promise<void>
   markRead(threadKey: string): Promise<void>
@@ -173,7 +178,7 @@ export interface App {
   draftStatus(threadKey: string): { status: DraftStatus; error: string | null } | null
   /** The kind of review the draft is written as, or null for a plain comment or no draft. */
   draftReview(threadKey: string): ReviewVerdict | null
-  /** Sends the draft now, as a comment or into the viewer's review. Says whether it went. */
+  /** Sends the draft now, as a comment or into the viewer's review. Says whether sending started. */
   send(threadKey: string, how?: 'comment' | 'review'): Promise<boolean>
   /** Holds the draft for the PR's next push. */
   queueForPush(threadKey: string): Promise<void>
@@ -187,11 +192,11 @@ export interface App {
   typeEdit(threadKey: string, messageId: string, text: string): void
   /** Types in the editor that writes a description for PR `o/r#<number>`, which has none yet. */
   typeNewDescription(number: number, text: string): void
-  /** The editor's Save. Says whether nothing is left to save. */
+  /** The editor's Save. Says whether the edit is on its way, or there was nothing to save. */
   saveEdit(threadKey: string, messageId: string): Promise<boolean>
   /** An upload finishing after its editor has gone, which puts the file into the draft instead. */
   finishUpload(key: string, placeholder: string, insert: string): Promise<void>
-  /** A draft card's send button. Says whether it went. */
+  /** A draft card's send button. Says whether sending started. */
   sendDraftNow(key: string): Promise<boolean>
   /** The draft status a thread's card shows, or null when it shows none. */
   threadDraftStatus(threadKey: string): DraftStatus | null
@@ -199,6 +204,8 @@ export interface App {
   pushPrompts(): { prKey: string; count: number; looksLikeRestack: boolean }[]
   /** "Send" on a push prompt. */
   sendPrompt(prKey: string): Promise<void>
+  /** How many drafts the last push prompt's toast says weren't sent, or null when it shows none. */
+  promptSendFailures(): number | null
   /** "Not now" on a push prompt. */
   dismissPrompt(prKey: string): Promise<void>
   setAutoSend(on: boolean): Promise<void>
@@ -206,14 +213,14 @@ export interface App {
   startComment(path: string, place: CommentPlace): Promise<string>
   /** Types into a new comment's box. Nothing waits, as with `type`. */
   typeComment(key: string, text: string): void
-  /** Sends a new comment on its own, or into the viewer's review. Says whether it went. */
+  /** Sends a new comment on its own, or into the viewer's review. Says whether sending started. */
   sendComment(key: string, how?: 'comment' | 'review'): Promise<boolean>
   /** Clicks a draft in the Drafts folder. */
   openDraft(key: string): Promise<void>
   /** The threads the Drafts folder lists, newest first. */
   draftsFolder(): string[]
-  /** What's been said in the thread, oldest first. */
-  conversation(threadKey: string): { author: string; body: string }[]
+  /** What's been said in the thread, oldest first. `sending` marks a message GitHub hasn't confirmed yet. */
+  conversation(threadKey: string): { author: string; body: string; sending: boolean }[]
   // Runs
   /** The person's actions, as they define them in Settings. */
   defineActions(actions: Action[]): Promise<void>
@@ -268,10 +275,20 @@ export interface App {
   loadRepoLabels(repo: string): Promise<void>
   /** The names of the labels the repo is known to offer. */
   repoLabels(repo: string): string[]
-  /** Saves the PR's title, as the header's title field does. Says whether it went through. */
-  setTitle(number: number, title: string): Promise<boolean>
+  /** Saves the PR's title, as the header's title field does. */
+  setTitle(number: number, title: string): Promise<void>
+  /** Picks or takes back the viewer's reaction on a message of the thread, as its reaction picker or chips do. */
+  react(threadKey: string, messageId: string, content: ReactionContent): Promise<void>
+  /** The message's reactions as shown. */
+  reactions(threadKey: string, messageId: string): { content: ReactionContent; count: number; mine: boolean }[]
+  /** The ids of the thread's messages as shown. */
+  threadMessages(threadKey: string): string[]
+  /** Confirms deleting a message of the thread. */
+  deleteMessage(threadKey: string, messageId: string): Promise<void>
   /** "Review" in the PR header, with the verdict it was picked with. */
   startReview(number: number, verdict?: ReviewVerdict): Promise<void>
+  /** The ids of the comments in the viewer's pending review on the open PR, as shown. Empty when there is none. */
+  pendingReviewComments(): string[]
   /** Clicks a pending review's comment. */
   openPendingComment(number: number, commentId: string): Promise<void>
   // Bulk changes
@@ -368,6 +385,7 @@ type Preferences = Started['preferences']
 type PrFiles = ReturnType<typeof import('~/composables/usePrFiles').usePrFiles>
 type PrCommandsModule = typeof import('~/composables/usePrCommands')
 type PrCommands = ReturnType<PrCommandsModule['usePrCommands']>
+type MessageActions = ReturnType<typeof import('~/composables/useMessageActions').useMessageActions>
 type PrSelection = ReturnType<typeof import('~/composables/usePrSelection').usePrSelection>
 type Stacks = ReturnType<typeof import('~/composables/useStacks').useStacks>
 type ThreadNavigation = ReturnType<typeof import('~/composables/useThreadNavigation').useThreadNavigation>
@@ -502,6 +520,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
   let prCommandsModule: PrCommandsModule
   let prCommands: PrCommands
   let prSelection: PrSelection
+  let messageActions: MessageActions
   let stacks: Stacks
   let navigation: ThreadNavigation
   let worktreesPage: WorktreesPage
@@ -511,11 +530,14 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
   let updatesHost: VueWrapper | null = null
   try {
     started = await startApp()
+    // As the app shell does, so a change GitHub turns down shows as a toast.
+    ;(await import('~/composables/useChangeToasts')).useChangeToasts()
     // What components use once the workspace is up. `startApp` already started those that start.
     prFiles = (await import('~/composables/usePrFiles')).usePrFiles()
     prCommandsModule = await import('~/composables/usePrCommands')
     prCommands = prCommandsModule.usePrCommands()
     prSelection = (await import('~/composables/usePrSelection')).usePrSelection()
+    messageActions = (await import('~/composables/useMessageActions')).useMessageActions()
     stacks = (await import('~/composables/useStacks')).useStacks()
     navigation = (await import('~/composables/useThreadNavigation')).useThreadNavigation()
     worktreesPage = (await import('~/composables/useWorktreesPage')).useWorktreesPage()
@@ -536,6 +558,11 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     const view = workspace.threads.value.find(t => t.thread.key === threadKey)
     if (!view) throw new Error(`No thread ${threadKey}`)
     return view
+  }
+  const messageOf = (threadKey: string, messageId: string) => {
+    const message = threadOf(threadKey).messages.find(m => m.id === messageId)
+    if (!message) throw new Error(`No message ${messageId} in ${threadKey}`)
+    return message
   }
   const promptOf = (prKey: string) => {
     const prompt = drafts.prompts.value.find(p => p.prKey === prKey)
@@ -618,15 +645,18 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     waiting: () => workspace.waitingThreads.value.map(view => ({ threadKey: view.thread.key })),
     isUnread: threadKey => threadOf(threadKey).unread,
     async resolve(threadKey, resolved) {
-      try {
-        const view = threadOf(threadKey)
-        if (view.thread.isResolved !== resolved) await navigation.toggleResolved(view)
-        return null
-      } catch (error) {
-        return errorText(error)
-      } finally {
-        await settle()
-      }
+      const view = threadOf(threadKey)
+      if (view.thread.isResolved !== resolved) await navigation.toggleResolved(view)
+      await settle()
+    },
+    isResolved: threadKey => threadOf(threadKey).thread.isResolved,
+    async resolveAll(groupKey) {
+      const group = workspace.currentGroups.value.find(g => g.key === groupKey)
+      if (!group?.resolvable) throw new Error(`No section ${groupKey} to resolve`)
+      // As the thread list does: one toast sums up what failed.
+      const { failed, error } = await workspace.resolveThreads(group.threads.filter(view => canResolve(view.thread)))
+      if (failed) useToast().add({ title: `Couldn’t resolve ${plural(failed, 'thread')}: ${error}`, color: 'error' })
+      await settle()
     },
     async markDone(threadKey) {
       await navigation.markDone(threadOf(threadKey))
@@ -750,9 +780,9 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     },
     draftReview: threadKey => drafts.drafts.value.get(threadKey)?.review ?? null,
     async send(threadKey, how) {
-      const sent = await drafts.sendThreadDraft(threadOf(threadKey), how)
+      const started = await drafts.sendThreadDraft(threadOf(threadKey), how)
       await settle()
-      return sent
+      return started !== null
     },
     async queueForPush(threadKey) {
       await drafts.queueThreadDraft(threadOf(threadKey))
@@ -797,9 +827,9 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     async sendDraftNow(key) {
       const draft = drafts.drafts.value.get(key)
       if (!draft) throw new Error(`No draft ${key}`)
-      const sent = await drafts.send(draft)
+      const started = await drafts.send(draft)
       await settle()
-      return sent
+      return started !== null
     },
     threadDraftStatus: threadKey => drafts.draftStatuses.value.get(threadKey) ?? null,
     pushPrompts: () =>
@@ -808,6 +838,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await drafts.sendPrompt(promptOf(prKey))
       await settle()
     },
+    promptSendFailures: () => drafts.failedPromptSend.value?.count ?? null,
     async dismissPrompt(prKey) {
       await drafts.dismissPrompt(promptOf(prKey))
       await settle()
@@ -825,9 +856,9 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     },
     typeComment: (key, text) => drafts.updateNewComment(key, text),
     async sendComment(key, how) {
-      const sent = await drafts.sendNewComment(key, how)
+      const started = await drafts.sendNewComment(key, how)
       await settle()
-      return sent
+      return started !== null
     },
     async openDraft(key) {
       const draft = drafts.writtenDrafts.value.find(d => d.threadKey === key)
@@ -837,7 +868,11 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     },
     draftsFolder: () => drafts.writtenDrafts.value.map(d => d.threadKey),
     conversation: threadKey =>
-      threadOf(threadKey).messages.map(m => ({ author: m.actor?.login ?? '', body: m.body ?? '' })),
+      threadOf(threadKey).messages.map(m => ({
+        author: m.actor?.login ?? '',
+        body: m.body ?? '',
+        sending: m.unconfirmed === true,
+      })),
     // Runs
     async defineActions(actions) {
       await preferences.setActions(actions)
@@ -907,24 +942,24 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     },
     async setPrState(number, target) {
       await showPr(number)
-      await prCommands.setPrState(target)
+      prCommands.setPrState(target)
       await settle()
     },
     async setReviewers(number, logins) {
       await showPr(number)
-      await prCommands.setReviewers(logins)
+      prCommands.setReviewers(logins)
       await settle()
     },
     async setLabels(number, before, after) {
       await showPr(number)
-      await prCommands.setLabels(snapshotOf(number).pr, before, after)
+      prCommands.setLabels(snapshotOf(number).pr, before, after)
       await settle()
     },
     async setLabelsAfterSwitching(opened, shown, before, after) {
       await showPr(opened)
       const pr = snapshotOf(opened).pr
       await showPr(shown)
-      await prCommands.setLabels(pr, before, after)
+      prCommands.setLabels(pr, before, after)
       await settle()
     },
     async loadRepoLabels(repo) {
@@ -934,15 +969,30 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     repoLabels: repo => (workspace.repoLabels.value[repo] ?? []).map(l => l.name),
     async setTitle(number, title) {
       await showPr(number)
-      const saved = await prCommands.setTitle(snapshotOf(number).pr, title)
+      prCommands.setTitle(snapshotOf(number).pr, title)
       await settle()
-      return saved
+    },
+    async react(threadKey, messageId, content) {
+      messageActions.react(messageOf(threadKey, messageId), content)
+      await settle()
+    },
+    reactions: (threadKey, messageId) =>
+      (messageOf(threadKey, messageId).reactions ?? []).map(r => ({
+        content: r.content,
+        count: r.count,
+        mine: r.viewerReacted,
+      })),
+    threadMessages: threadKey => threadOf(threadKey).messages.map(m => m.id),
+    async deleteMessage(threadKey, messageId) {
+      messageActions.remove(messageOf(threadKey, messageId))
+      await settle()
     },
     async startReview(number, verdict) {
       await showPr(number)
       await prCommands.startReview(verdict)
       await settle()
     },
+    pendingReviewComments: () => prCommands.pendingReview.value?.comments.map(c => c.id) ?? [],
     async openPendingComment(number, commentId) {
       await showPr(number)
       const comment = prCommands.pendingReview.value?.comments.find(c => c.id === commentId)
@@ -961,15 +1011,15 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     },
     bulkSelected: () => prSelection.selected.value.map(member => member.pr.number),
     async bulkChangeState(change) {
-      await prSelection.setState(bulkStates[change])
+      void prSelection.setState(bulkStates[change])
       await settle()
     },
     async bulkRequestReviewers(logins) {
-      await prSelection.requestReviewers(logins)
+      void prSelection.requestReviewers(logins)
       await settle()
     },
     async bulkAddLabels(labelIds) {
-      await prSelection.addLabels(labelIds)
+      void prSelection.addLabels(labelIds)
       await settle()
     },
     // Stacks and their names

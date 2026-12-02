@@ -1,6 +1,6 @@
 import { isUnread } from '@core/actions/run'
 import type { ThreadView } from '@core/domain/threadView'
-import { draftThreadKey, type Draft } from '@core/drafts/drafts'
+import { draftThreadKey } from '@core/drafts/drafts'
 import { nextMatching, nextNeedingYou, nextUnsettled, stepItem, threadKeyOf } from '@core/views/navigation'
 import { collapseKeys } from '@core/views/collapseKeys'
 import { groupCollapseKey, visibleItems, type GroupNode } from '@core/views/threadGroups'
@@ -8,7 +8,6 @@ import { useActionRuns } from './useActionRuns'
 import { useCollapsed } from './useCollapsed'
 import { useDrafts } from './useDrafts'
 import { usePreferences } from './usePreferences'
-import { usePrFiles } from './usePrFiles'
 import { useWorkspace } from './useWorkspace'
 import { canMarkDone } from './workspace/threadActions'
 
@@ -31,14 +30,13 @@ export function useThreadNavigation() {
     select,
     threads,
     findThread,
-    openThread,
     markDone,
     clearOverride,
     setResolved,
   } = useWorkspace()
   const { setFolderFilter } = usePreferences()
   const { isCollapsed } = useCollapsed()
-  const { writtenDrafts, draftTree } = useDrafts()
+  const { writtenDrafts, draftTree, openDraft } = useDrafts()
   const { folderRunList, folderRunTree, selectedRunId } = useActionRuns()
 
   const shownOf = <T>(tree: GroupNode<T>[]) => visibleItems(tree, node => isCollapsed(groupCollapseKey(node), false))
@@ -68,13 +66,6 @@ export function useThreadNavigation() {
     stepToThread(view)
   }
 
-  /** A reply opens in its thread, an edit at its message, and a new comment in its file's diff. */
-  async function openDraft(draft: Draft) {
-    if (draft.anchor) return usePrFiles().reveal(draft.prKey, draft.anchor.path, draft.threadKey)
-    const view = findThread(draftThreadKey(draft))
-    if (view) await openThread(view, draft.edit?.messageId)
-  }
-
   /** In this list if it has one, otherwise from the inbox. */
   async function openNextNeedingYou() {
     const here = nextNeedingYou(visibleThreads.value, selectedThreadKey.value)
@@ -102,12 +93,12 @@ export function useThreadNavigation() {
   }
 
   /** Settling the open thread goes on to the next one still open, as marking a file seen does. */
-  async function settleAndAdvance(view: ThreadView, settle: () => Promise<void>) {
+  async function settleAndAdvance(view: ThreadView, settle: () => void | Promise<void>) {
     const isOpen = view.thread.key === selectedThreadKey.value
     // Picked first: once settled, the thread may have left the list.
     const next = isOpen ? nextUnsettled(visibleThreads.value, view.thread.key) : null
     await settle()
-    // Not if the viewer moved on while it was being sent.
+    // Not if the viewer moved on while it was being saved.
     if (next && selectedThreadKey.value === view.thread.key) open(next)
   }
 
@@ -120,8 +111,12 @@ export function useThreadNavigation() {
     await markDoneAndAdvance(view)
   }
 
+  /** Doesn't wait for GitHub: the thread shows resolved at once, and a failure comes as a toast. */
   async function toggleResolved(view: ThreadView) {
-    if (view.thread.isResolved) return setResolved(view, false)
+    if (view.thread.isResolved) {
+      setResolved(view, false)
+      return
+    }
     await settleAndAdvance(view, () => setResolved(view, true))
   }
 

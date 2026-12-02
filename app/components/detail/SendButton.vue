@@ -12,7 +12,6 @@ const props = defineProps<{
   primary: SendAction
   secondary: SendAction | null
   resolveOnSend: boolean | null
-  busy: string | null
   disabled: boolean
   canDiscard: boolean
 }>()
@@ -46,10 +45,10 @@ const menu = computed((): DropdownMenuItem[][] => {
 <template>
   <UFieldGroup>
     <AppTooltip shortcut="send" :text="primary.tooltip">
-      <UButton :label="label" :loading="busy === primary.id" :disabled="disabled" @click="primary.run()" />
+      <UButton :label="label" :disabled="disabled" @click="primary.run()" />
     </AppTooltip>
     <UDropdownMenu v-if="menu.length" :items="menu" :content="{ align: 'end' }">
-      <UButton icon="i-lucide-chevron-down" aria-label="More ways to send" :loading="busy === secondary?.id" />
+      <UButton icon="i-lucide-chevron-down" aria-label="More ways to send" />
       <template #item-trailing="{ item }">
         <ShortcutKeys v-if="item.shortcut" :keys="shortcutKeys(item.shortcut)" size="sm" />
       </template>

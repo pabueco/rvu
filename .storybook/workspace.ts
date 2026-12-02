@@ -76,6 +76,7 @@ export function resetWorkspace() {
   workspace.repos.value = []
   workspace.onboarding.value = false
   workspace.snapshots.value = new Map()
+  workspace.unconfirmed.value = []
   workspace.syncStates.value = {}
   workspace.rateBudgets.value = {}
   workspace.local.value = emptyLocalState()

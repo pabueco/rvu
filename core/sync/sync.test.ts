@@ -874,7 +874,7 @@ describe('sweepSignals', () => {
     expect(changes).toEqual([])
   })
 
-  it('keeps what changed on the PR while it was reading', async () => {
+  it('keeps what a refresh changed on the PR while it was reading', async () => {
     const { host, engine } = setup(1)
     const thread = {
       key: 'o/r#1:t:T1',
@@ -888,7 +888,8 @@ describe('sweepSignals', () => {
     host.signals = signals
     const read = host.fetchManySignals
     host.fetchManySignals = async ids => {
-      await engine.applyResolved('o/r#1', thread.key, true)
+      host.detail = () => ({ threads: [{ ...thread, isResolved: true }] })
+      await engine.refresh('o/r#1')
       return read(ids)
     }
 
@@ -1034,34 +1035,6 @@ describe('signals across index updates', () => {
       mergeable: 'unknown',
       checks: null,
     })
-  })
-})
-
-describe('applyReactions', () => {
-  it('changes only that message, saves it and tells the UI', async () => {
-    const host = new FakeHost()
-    const store = new MemoryStore()
-    const changed: string[] = []
-    const engine = new SyncEngine({ host, store, viewer, onChange: c => changed.push(...c.map(s => s.pr.key)) })
-    const message = (id: string) => ({ id, kind: 'comment' as const, prKey: 'o/r#1', at: 't', actor: null })
-    host.pulls = [pr(1)]
-    host.detail = () => ({ events: [message('a'), message('b')] })
-    await engine.sync('o/r')
-    changed.length = 0
-
-    const reactions = [{ content: 'HEART' as const, count: 1, viewerReacted: true }]
-    await engine.applyReactions('o/r#1', 'b', reactions)
-
-    const events = () => store.snapshots.get('o/r#1')!.events
-    expect(engine.all()[0]!.events.map(e => e.reactions)).toEqual([undefined, reactions])
-    expect(events().map(e => e.reactions)).toEqual([undefined, reactions])
-    expect(changed).toEqual(['o/r#1'])
-  })
-
-  it('does nothing for a PR it doesn’t know', async () => {
-    const { engine, store } = setup()
-    await engine.applyReactions('o/r#404', 'a', [])
-    expect(store.snapshots.size).toBe(0)
   })
 })
 

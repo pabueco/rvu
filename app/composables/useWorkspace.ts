@@ -47,7 +47,6 @@ import {
   authFailed,
   loadPrs,
   onFocusChange,
-  publish,
   recordProgress,
   refreshCurrentPr,
   refreshIfStale,
@@ -66,6 +65,7 @@ import {
   setResolved,
   uploadAttachment,
 } from './workspace/threadActions'
+import { publish } from './workspace/unconfirmed'
 import {
   currentGroups,
   currentLinkComments,

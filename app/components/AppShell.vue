@@ -5,6 +5,8 @@ import { listenTo } from '~/platform/tauri'
 
 useKeyboardShortcuts()
 useDisplaySize()
+// Changes are sent from everywhere, and a failure needs a toast wherever the person is by then.
+useChangeToasts()
 
 const { selection, currentPr, prTab, reload, goBack, goForward } = useWorkspace()
 const { sidebarHidden, setSidebarHidden, setRunPanelCollapsed } = usePreferences()

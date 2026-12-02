@@ -78,22 +78,24 @@ describe('settling the open thread', () => {
     const [first, second] = app.inbox().map(row => row.threadKey)
     await app.openThread(first!)
 
-    expect(await app.resolve(first!, true)).toBeNull()
+    await app.resolve(first!, true)
 
     expect(app.place().threadKey).toBe(second)
   })
 
-  it('a failed resolve stays on the thread', async () => {
+  it('a failed resolve still goes on, and the thread comes back', async () => {
     const { world } = await worldWithThreeInThreads()
     const app = await boot(world)
     await app.select('inbox')
-    const [first] = app.inbox().map(row => row.threadKey)
+    const [first, second] = app.inbox().map(row => row.threadKey)
     await app.openThread(first!)
     world.github.failNext('setThreadResolved', new Error('GitHub is down'))
 
-    expect(await app.resolve(first!, true)).toContain('GitHub is down')
+    await app.resolve(first!, true)
 
-    expect(app.place().threadKey).toBe(first)
+    expect(app.place().threadKey).toBe(second)
+    expect(app.isResolved(first!)).toBe(false)
+    expect(world.toasts.map(toast => toast.title)).toEqual(['Couldn’t resolve the thread: GitHub is down'])
   })
 
   it('settling a thread that isn’t open leaves the open one', async () => {
