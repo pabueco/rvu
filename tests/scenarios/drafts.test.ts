@@ -127,6 +127,7 @@ describe('sending', () => {
     expect(app.draftText(thread.key)).toBe('On it')
     expect(app.draftStatus(thread.key)).toEqual({ status: 'failed', error: 'GitHub is down' })
     expect(app.conversation(thread.key)).toEqual([{ author: 'anna', body: 'Why?', sending: false }])
+    expect(world.toasts.map(toast => toast.title)).toEqual(['Couldn’t send your reply: GitHub is down'])
     expect(world.toasts.map(toast => toast.actions?.map(action => action.label))).toEqual([['Retry', 'Open']])
     expect(world.github.writes).toEqual([])
 
@@ -397,6 +398,49 @@ describe('waiting for a push', () => {
     ])
     expect(app.pushPrompts()).toEqual([])
     expect(app.draftText(thread.key)).toBeNull()
+  })
+
+  /** Queued in the code thread first, then on the main thread. */
+  async function twoQueuedDrafts() {
+    const setup = await queuedDraft()
+    await setup.app.passTime(SAVE_DELAY_MS)
+    setup.app.type(setup.main.key, 'And a word on the whole PR')
+    await setup.app.queueForPush(setup.main.key)
+    return setup
+  }
+
+  it('sending the prompt posts its drafts oldest first', async () => {
+    const { world, pullRequest, app } = await twoQueuedDrafts()
+    world.github.push(pullRequest.key, 'h2', undefined, BIGGER_DIFF)
+    await app.passTime(FOCUSED_INTERVAL_MS)
+
+    await app.sendPrompt(pullRequest.key)
+
+    expect(world.github.writes.map(write => write.method)).toEqual(['replyToThread', 'addComment'])
+  })
+
+  it('with auto-send on, each queued draft is posted once, oldest first', async () => {
+    const { world, pullRequest, app } = await twoQueuedDrafts()
+    await app.setAutoSend(true)
+
+    world.github.push(pullRequest.key, 'h2', undefined, BIGGER_DIFF)
+    await app.passTime(FOCUSED_INTERVAL_MS)
+    await app.passTime(FOCUSED_INTERVAL_MS)
+
+    expect(world.github.writes.map(write => write.method)).toEqual(['replyToThread', 'addComment'])
+  })
+
+  it('with auto-send on, a queued draft that fails is sent only once', async () => {
+    const { world, pullRequest, main, app } = await twoQueuedDrafts()
+    await app.setAutoSend(true)
+    world.github.failNext('addComment', new Error('GitHub is down'))
+
+    world.github.push(pullRequest.key, 'h2', undefined, BIGGER_DIFF)
+    await app.passTime(FOCUSED_INTERVAL_MS)
+    await app.passTime(FOCUSED_INTERVAL_MS)
+
+    expect(world.github.calls('addComment')).toBe(1)
+    expect(app.draftStatus(main.key)).toEqual({ status: 'failed', error: 'GitHub is down' })
   })
 
   it('dismissing a prompt keeps the drafts queued for the push after', async () => {

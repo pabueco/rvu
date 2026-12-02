@@ -1,7 +1,6 @@
 import { placeholderEdit } from '@core/compose/attachments'
 import type { ReplyHow } from '@core/compose/reply'
 import {
-  draftLocation,
   draftStatusByThread,
   draftThreadKey,
   editKey,
@@ -42,6 +41,8 @@ const { autoSend, folderViews } = usePreferences()
 /** A new object each time, so the same count failing twice still counts. */
 const failedPromptSend = ref<{ count: number } | null>(null)
 const dismissing = new Set<string>()
+// While a prompt's drafts start one by one, the prompt with the rest shows again, and auto-send would take them twice.
+const startingPrompts = new Set<string>()
 
 /** What the Drafts folder lists: drafts with text, and edits even emptied, newest first. */
 const writtenDrafts = computed(() =>
@@ -175,7 +176,7 @@ function sentDraftChange(draft: Draft, how: ReplyHow, bodyHtml: string, options:
     prKey: draft.prKey,
     apply: s => (viewer ? withSentDraft(s, { draft, how, viewer, at, bodyHtml }) : s),
     send: confirmed => sendInTurn(draft.threadKey, confirmed, how, options.overwrite),
-    failureTitle: message => `Couldn’t send your ${locationOf(draft)}: ${message}`,
+    failureTitle: message => `Couldn’t send your ${nounOf(draft)}: ${message}`,
     retry: () => {
       const now = drafts.value.get(draft.threadKey)
       if (now) void send(now, how, { overwrite: options.overwrite })
@@ -184,9 +185,11 @@ function sentDraftChange(draft: Draft, how: ReplyHow, bodyHtml: string, options:
   }
 }
 
-function locationOf(draft: Draft) {
-  const view = useWorkspace().findThread(draftThreadKey(draft))
-  return draftLocation(view?.thread, draft)
+function nounOf(draft: Draft) {
+  if (draft.edit) return 'edit'
+  if (draft.anchor) return 'comment'
+  if (draft.review) return 'review'
+  return 'reply'
 }
 
 /** The draft as it is by its turn, against GitHub's copy as it is then, so it never goes to a stand-in. */
@@ -311,8 +314,16 @@ const prompts = computed<PushPrompt[]>(() => {
 
 /** Posts a PR's queued drafts, each shown at once, and counts the ones that fail. */
 async function sendPrompt(prompt: PushPrompt) {
-  // Started together, so all are `sending` before the prompts are worked out again, and auto-send can't take one twice.
-  const started = await Promise.all(prompt.drafts.map(draft => send(draft, 'comment', { quiet: true })))
+  if (startingPrompts.has(prompt.prKey)) return
+  startingPrompts.add(prompt.prKey)
+  // Started one after another, so they go out oldest first.
+  const started: Started[] = []
+  try {
+    for (const draft of prompt.drafts) started.push(await send(draft, 'comment', { quiet: true }))
+  } finally {
+    startingPrompts.delete(prompt.prKey)
+  }
+
   // One that couldn't start counts as failed, with the reason on its draft.
   const results = await Promise.all(started.map(start => start?.settled ?? Promise.resolve(null)))
   const failed = results.filter(result => !result?.ok).length
