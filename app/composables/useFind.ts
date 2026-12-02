@@ -1,4 +1,4 @@
-import { findRanges, firstOnScreen, followingIndex, openShadowRoots } from '~/lib/findText'
+import { findRanges, firstOnScreen, followingIndex, isSkipped, openShadowRoots } from '~/lib/findText'
 
 const MATCH_HIGHLIGHT = 'find-match'
 const CURRENT_HIGHLIGHT = 'find-current'
@@ -28,7 +28,6 @@ function openFind() {
 
 function close() {
   open.value = false
-  clear()
 }
 
 function step(direction: 1 | -1) {
@@ -81,7 +80,41 @@ function clear() {
 async function scrollToCurrent() {
   await nextTick()
 
-  currentRange.value?.startContainer.parentElement?.scrollIntoView({ block: 'center', inline: 'nearest' })
+  const range = currentRange.value
+  const element = range?.startContainer.parentElement
+  if (!range || !element) return
+
+  const pane = scrollingPane(element)
+  const rect = range.getBoundingClientRect()
+  const paneRect = pane?.getBoundingClientRect()
+
+  // A third down keeps the match clear of the bar at the bottom. Not `scrollIntoView` with
+  // `block: 'center'`, which can also move the page behind the pane.
+  if (pane && paneRect && (rect.top < paneRect.top || rect.bottom > paneRect.bottom)) {
+    pane.scrollTop += rect.top - paneRect.top - pane.clientHeight / 3
+  }
+
+  // Only reveals a match scrolled sideways in a code column; the pane already shows its line.
+  element.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+}
+
+/** The nearest element from `element` up that scrolls vertically, climbing out of shadow roots. */
+function scrollingPane(element: Element): Element | null {
+  for (let node: Element | null = element; node; node = parentInFlatTree(node)) {
+    const { overflowY } = getComputedStyle(node)
+
+    if ((overflowY === 'auto' || overflowY === 'scroll') && node.scrollHeight > node.clientHeight) return node
+  }
+
+  return null
+}
+
+function parentInFlatTree(element: Element): Element | null {
+  if (element.parentElement) return element.parentElement
+
+  const root = element.getRootNode()
+
+  return root instanceof ShadowRoot ? root.host : null
 }
 
 // Older WebKit and jsdom don't have the CSS Custom Highlight API. Find still counts and scrolls there.
@@ -92,7 +125,10 @@ function supportsHighlights(): boolean {
 function paint() {
   if (!supportsHighlights()) return
 
-  CSS.highlights.set(MATCH_HIGHLIGHT, new Highlight(...ranges.value))
+  // Added one by one, as spreading a huge page's matches would pass too many arguments.
+  const matches = new Highlight()
+  for (const range of ranges.value) matches.add(range)
+  CSS.highlights.set(MATCH_HIGHLIGHT, matches)
 
   if (!currentRange.value) {
     CSS.highlights.delete(CURRENT_HIGHLIGHT)
@@ -114,7 +150,8 @@ function watchPage() {
   observer.disconnect()
 
   for (const root of [document.body, ...openShadowRoots(document.body)]) {
-    observer.observe(root, { childList: true, subtree: true, characterData: true })
+    // `open` catches a `<details>` opening or closing.
+    observer.observe(root, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['open'] })
   }
 }
 
@@ -127,21 +164,16 @@ function stopWatchingPage() {
   refreshFrame = null
 }
 
-// The bar's own count changes with every refresh, and would otherwise refresh again forever.
+// Changes where find doesn't search can't change the matches. Among them is the bar's own
+// count, which would otherwise refresh again forever, and the reply editor while typing.
 function onPageChange(records: MutationRecord[]) {
-  if (records.every(record => insideFindSkip(record.target))) return
+  if (records.every(record => isSkipped(record.target))) return
   if (refreshFrame !== null) return
 
   refreshFrame = requestAnimationFrame(() => {
     refreshFrame = null
     refresh()
   })
-}
-
-function insideFindSkip(node: Node): boolean {
-  const element = node instanceof Element ? node : node.parentElement
-
-  return Boolean(element?.closest('[data-find-skip]'))
 }
 
 watch(activeQuery, active => {
@@ -157,7 +189,6 @@ export function useFind() {
     focusRequests,
     total,
     currentIndex,
-    currentRange,
     openFind,
     close,
     step,
