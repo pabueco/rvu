@@ -10,7 +10,7 @@ const props = defineProps<{
   /** The rows shown, which its checkbox selects. PRs in a collapsed stack aren't. */
   shown: StackPr[]
 }>()
-const { selected, selectedKeys, selecting, busy, setSelecting, selectOnly, setState, requestReviewers, addLabels } =
+const { selected, selectedKeys, selecting, setSelecting, selectOnly, setState, requestReviewers, addLabels } =
   usePrSelection()
 
 const count = computed(() => selected.value.length)
@@ -63,19 +63,19 @@ useHotkeys([
       class="me-2"
       @update:model-value="toggleAll"
     />
-    <UDropdownMenu :items="stateMenu" :content="{ align: 'start', side: 'top' }" :disabled="!count || busy">
-      <UButton variant="soft" color="neutral" label="Status" trailing-icon="i-lucide-chevron-down" :loading="busy" />
+    <UDropdownMenu :items="stateMenu" :content="{ align: 'start', side: 'top' }" :disabled="!count">
+      <UButton variant="soft" color="neutral" label="Status" trailing-icon="i-lucide-chevron-down" />
     </UDropdownMenu>
     <AppTooltip :text="repos.length > 1 ? 'Pick PRs of one repo to ask for review' : undefined">
       <ReviewerSelect
         :repo="repos[0] ?? ''"
         :chosen="[]"
-        :disabled="repos.length !== 1 || busy"
+        :disabled="repos.length !== 1"
         @apply="requestReviewers"
       />
     </AppTooltip>
     <AppTooltip :text="repos.length > 1 ? 'Pick PRs of one repo to add labels' : undefined">
-      <LabelSelect :repo="repos[0] ?? ''" :chosen="[]" :disabled="repos.length !== 1 || busy" @apply="addPicked" />
+      <LabelSelect :repo="repos[0] ?? ''" :chosen="[]" :disabled="repos.length !== 1" @apply="addPicked" />
     </AppTooltip>
     <UButton variant="ghost" color="neutral" label="Done" class="ms-2" @click="setSelecting(false)" />
   </div>

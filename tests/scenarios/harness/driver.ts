@@ -1004,15 +1004,15 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     },
     bulkSelected: () => prSelection.selected.value.map(member => member.pr.number),
     async bulkChangeState(change) {
-      await prSelection.setState(bulkStates[change])
+      void prSelection.setState(bulkStates[change])
       await settle()
     },
     async bulkRequestReviewers(logins) {
-      await prSelection.requestReviewers(logins)
+      void prSelection.requestReviewers(logins)
       await settle()
     },
     async bulkAddLabels(labelIds) {
-      await prSelection.addLabels(labelIds)
+      void prSelection.addLabels(labelIds)
       await settle()
     },
     // Stacks and their names

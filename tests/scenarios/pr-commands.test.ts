@@ -836,6 +836,24 @@ describe('bulk changes', () => {
     expect(world.toasts).toEqual([{ title: 'Nothing to change' }])
   })
 
+  it('bulk changes show at once and report once', async () => {
+    const world = await worldWithPrs()
+    const app = await boot(world)
+    await app.loadRepoLabels('o/r')
+    await app.bulkSelect([1, 2, 3])
+    const release = world.github.holdNext('addLabels')
+    world.github.failNext('addLabels', new Error('GitHub is down'))
+
+    await app.bulkAddLabels(['L2'])
+    expect([1, 2, 3].map(n => app.prInfo(n).labels.includes('docs'))).toEqual([true, true, true])
+    expect(world.toasts).toEqual([])
+
+    release()
+    await app.settle()
+    expect([1, 2, 3].filter(n => app.prInfo(n).labels.includes('docs'))).toHaveLength(2)
+    expect(world.toasts).toMatchObject([{ title: '1 of 3 PRs couldn’t be changed', color: 'error' }])
+  })
+
   it('a failure on one PR in a bulk change reports it and still does the rest', async () => {
     const world = await worldWithPrs()
     const app = await boot(world)
