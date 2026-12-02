@@ -3,6 +3,7 @@ import type { MentionableUser } from '@core/compose/editing'
 import { overrideTime } from '@core/compose/reply'
 import { latestActivityAt, MARKED_UNREAD, readThroughOf, type ThreadView } from '@core/domain/threadView'
 import { withResolved } from '@core/domain/unconfirmed'
+import { rememberUpload } from '~/lib/localMarkdown'
 import { nowIso } from '~/lib/time'
 import { services } from './services'
 import { local, mentionables } from './state'
@@ -101,4 +102,10 @@ export async function loadMentionables(repo: string) {
 }
 
 export const renderPreview = (repo: string, text: string) => services().host.renderMarkdown(repo, text)
-export const uploadAttachment = (repo: string, file: AttachmentFile) => services().host.uploadAttachment(repo, file)
+export async function uploadAttachment(repo: string, file: AttachmentFile) {
+  const url = await services().host.uploadAttachment(repo, file)
+
+  rememberUpload(url, file)
+
+  return url
+}
