@@ -10,6 +10,7 @@ import {
 } from '../domain/threadView'
 import type { ConvEvent, PullRequest, PullSnapshot, ThreadRecord, Viewer } from '../domain/types'
 import { buildSidebarRepo } from './sidebar'
+import { groupByStackAndPr } from './threadGroups'
 import {
   inboxView,
   isLongWaiting,
@@ -17,6 +18,7 @@ import {
   needsYouSinceByPr,
   prView,
   runView,
+  THREAD_SORTS,
   viewOf,
   waitingView,
 } from './threadViews'
@@ -617,6 +619,38 @@ describe('isLongWaiting', () => {
 
   it('is not late before that', () => {
     expect(isLongWaiting(waitingSince('2026-11-23T12:00:01Z'), now)).toBe(false)
+  })
+})
+
+describe('longestWaitingFirst', () => {
+  it('puts the thread whose turn came first on top, not the one with the oldest last message', () => {
+    const a = thread('o/r#1', 'a') // anna at t2 and t8: waiting since t2
+    const b = thread('o/r#2', 'b') // anna at t5: waiting since t5
+    const views = derive([snap(pr(1), [a], [message(a, 't2'), message(a, 't8')]), snap(pr(2), [b], [message(b, 't5')])])
+    // By last activity ascending this would be b (t5), a (t8). By turn it's a (t2), b (t5).
+    const inbox = runView({ ...inboxView, sort: THREAD_SORTS.waiting }, views)[0]!.threads
+    expect(inbox.map(t => t.thread.key)).toEqual([a.key, b.key])
+  })
+
+  it('orders Waiting by the viewer’s last message, oldest first', () => {
+    const a = thread('o/r#1', 'a')
+    const b = thread('o/r#2', 'b')
+    const views = derive([snap(pr(1), [a], [message(a, 't6', 'me')]), snap(pr(2), [b], [message(b, 't3', 'me')])])
+    const waiting = runView({ ...waitingView, sort: THREAD_SORTS.waiting }, views)[0]!.threads
+    expect(waiting.map(t => t.thread.key)).toEqual([b.key, a.key])
+  })
+
+  it('groups a sorted list by its longest-waiting thread first', () => {
+    const a = thread('o/r#1', 'a')
+    const b = thread('o/r#2', 'b')
+    const views = derive([snap(pr(1), [a], [message(a, 't7')]), snap(pr(2), [b], [message(b, 't1')])])
+    const sorted = runView({ ...inboxView, sort: THREAD_SORTS.waiting }, views)[0]!.threads
+    const groups = groupByStackAndPr(
+      sorted,
+      t => t.pr.key,
+      () => null,
+    )
+    expect(groups.map(g => g.key)).toEqual(['o/r#2', 'o/r#1'])
   })
 })
 

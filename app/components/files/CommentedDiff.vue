@@ -13,6 +13,7 @@ const props = defineProps<{
   file: FileChange
   patch: string
   loadContents?: () => Promise<{ old: string; new: string }>
+  wholeFile?: boolean
   /** What scrolls the diff, to bring lines into view. */
   scroller: HTMLElement | null
 }>()
@@ -206,12 +207,14 @@ defineExpose({ startComment })
       :label="`Changes in ${file.path}`"
       :patch="patch"
       :load-contents="loadContents"
+      :whole-file="wholeFile"
       :annotations="annotations"
       :marks="marks"
       :highlight="highlight"
       :commenting="commenting"
       @comment="onComment"
       @annotations-rendered="onRendered"
+      @whole-file-shown="scrollTo"
     >
       <!-- Inside Pierre's code, which would otherwise lend it the code's font. -->
       <template #annotation="{ annotationKey }">

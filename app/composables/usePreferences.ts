@@ -1,5 +1,6 @@
 import type { NotificationSettings } from '@core/domain/notifications'
-import type { FilterableFolder, FolderId, FolderView } from '@core/views/folders'
+import type { FilterableFolder, FolderId, FolderView, ThreadFolder } from '@core/views/folders'
+import type { OverviewSort } from '@core/views/overview'
 import type { RoleFilter } from '@core/views/roleFilter'
 import type { CodeDisplay } from '~/lib/codeDisplay'
 import {
@@ -11,6 +12,7 @@ import {
   countedBotsPreference,
   editorPreference,
   folderFiltersPreference,
+  folderSortsPreference,
   folderViewsPreference,
   ignoredLoginsPreference,
   imageMaxWidthPreference,
@@ -37,6 +39,9 @@ export type { PrListDensity, ReplyPlacement, Theme } from './preferences/setting
 const setFolderView = (folder: FolderId, view: FolderView) =>
   folderViewsPreference.set({ ...folderViewsPreference.ref.value, [folder]: view })
 
+const setFolderSort = (folder: ThreadFolder, sort: OverviewSort) =>
+  folderSortsPreference.set({ ...folderSortsPreference.ref.value, [folder]: sort })
+
 const setFolderFilter = (folder: FilterableFolder, filter: RoleFilter) =>
   folderFiltersPreference.set({ ...folderFiltersPreference.ref.value, [folder]: filter })
 
@@ -52,6 +57,8 @@ export function usePreferences() {
     checkouts: checkoutsPreference.ref,
     folderViews: folderViewsPreference.ref,
     setFolderView,
+    folderSorts: folderSortsPreference.ref,
+    setFolderSort,
     folderFilters: folderFiltersPreference.ref,
     setFolderFilter,
     overviewFilter: overviewFilterPreference.ref,

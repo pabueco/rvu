@@ -28,6 +28,11 @@ export const Grouped = meta.story({
 
 export const Waiting = meta.story({ decorators: [withWorkspace({ selection: { kind: 'folder', id: 'waiting' } })] })
 
+/** Who has waited longest on the viewer first. */
+export const LongestWaiting = meta.story({
+  decorators: [withWorkspace({ setup: () => void usePreferences().setFolderSort('inbox', 'waiting') })],
+})
+
 export const WithDrafts = meta.story({ decorators: [withWorkspace({ drafts })] })
 
 /** A PR's own threads, as PR view lists them. */

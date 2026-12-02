@@ -70,6 +70,15 @@ const noLines = computed(() => {
   return 'No diff to show. It’s a binary file, or too large.'
 })
 
+const isWholeFile = computed(() => Boolean(file.value && files.wholeFiles.value.has(file.value.path)))
+/** Only a changed file has unchanged lines to show, and they come from its contents. */
+const canShowWhole = computed(() => {
+  const status = file.value?.status
+  return (status === 'modified' || status === 'renamed') && Boolean(patch.value && loadContents.value && !folded.value)
+})
+/** The toggle can be on for a path that is shown differently elsewhere, so the diff also needs the toggle to be offered. */
+const whole = computed(() => isWholeFile.value && canShowWhole.value)
+
 const menu = computed(() => [
   [
     {
@@ -79,6 +88,22 @@ const menu = computed(() => [
     },
     { label: 'Copy path', icon: 'i-lucide-copy', onSelect: commands.copyPath },
   ],
+  ...(canShowWhole.value
+    ? [
+        [
+          {
+            label: 'Show whole file',
+            icon: 'i-lucide-unfold-vertical',
+            type: 'checkbox' as const,
+            checked: isWholeFile.value,
+            shortcut: 'toggleWholeFile' as const,
+            onUpdateChecked: () => {
+              if (file.value) files.toggleWhole(file.value.path)
+            },
+          },
+        ],
+      ]
+    : []),
 ])
 
 async function toggleSeen() {
@@ -153,6 +178,9 @@ async function toggleSeen() {
           <AppTooltip text="More">
             <UButton icon="i-lucide-ellipsis" variant="ghost" color="neutral" aria-label="More" class="shrink-0" />
           </AppTooltip>
+          <template #item-trailing="{ item }">
+            <ShortcutKeys v-if="'shortcut' in item" :keys="shortcutKeys(item.shortcut)" class="ms-4" />
+          </template>
         </UDropdownMenu>
       </div>
 
@@ -212,6 +240,7 @@ async function toggleSeen() {
           :file="file"
           :patch="patch"
           :load-contents="loadContents"
+          :whole-file="whole"
           :scroller="scroller"
         />
       </div>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { canResolve } from '@core/domain/types'
 import { collapseKeys } from '@core/views/collapseKeys'
-import { folderEmptyMessage } from '@core/views/folders'
+import { folderEmptyMessage, isThreadFolder } from '@core/views/folders'
 import { OVERVIEW_GROUP, type ViewGroup } from '@core/views/threadViews'
 import { plural } from '@core/domain/words'
 
@@ -17,7 +17,7 @@ const {
   currentRoleCounts,
   resolveThreads,
 } = useWorkspace()
-const { folderFilters } = usePreferences()
+const { folderFilters, folderSorts } = usePreferences()
 const toast = useToast()
 const { draftStatuses } = useDrafts()
 const { isCollapsed, toggle } = useCollapsed()
@@ -26,6 +26,10 @@ const now = useNow(60_000)
 
 const folderId = computed(() => (selection.value.kind === 'folder' ? selection.value.id : null))
 const isFolder = computed(() => folderId.value !== null)
+const waitingTime = computed(() => {
+  const id = folderId.value
+  return id !== null && isThreadFolder(id) && folderSorts.value[id] === 'waiting'
+})
 const count = computed(() => currentGroups.value.reduce((total, g) => total + g.threads.length, 0))
 const groupKey = collapseKeys.threadSection
 
@@ -72,6 +76,7 @@ const emptyMessage = computed(() => {
             :with-title="withTitle"
             :now="now"
             :draft="draftStatuses.get(view.thread.key)"
+            :waiting-time="waitingTime"
           />
         </template>
       </ThreadsGroupTree>
@@ -112,6 +117,7 @@ const emptyMessage = computed(() => {
                 :draft="draftStatuses.get(view.thread.key)"
                 :resolvable="group.resolvable && canResolve(view.thread)"
                 :hide-review-size="!isFolder"
+                :waiting-time="waitingTime"
               />
             </template>
           </div>

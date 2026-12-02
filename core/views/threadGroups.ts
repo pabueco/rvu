@@ -25,9 +25,9 @@ export interface StackGroup<T> {
 export type GroupNode<T> = PrGroup<T> | StackGroup<T>
 
 /**
- * Nests items under their PR, and PRs under their stack if they have one. Takes
- * items newest first and keeps them that way, so the top level reads in the order
- * of each group's newest item. Inside a stack, PRs keep the stack's own order.
+ * Nests items under their PR, and PRs under their stack if they have one. Keeps
+ * the order of the items, so the top level reads in the order of each group's
+ * first item. Inside a stack, PRs keep the stack's own order.
  */
 export function groupByStackAndPr<T>(
   items: T[],

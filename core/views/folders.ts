@@ -60,12 +60,15 @@ export const FOLDERS = [
 export type Folder = (typeof FOLDERS)[number]
 export type FolderId = Folder['id']
 export type FilterableFolder = Extract<Folder, { filterable: true }>['id']
+export type ThreadFolder = Extract<Folder, { list: 'threads' }>['id']
 
 export const isFolderId = (id: string): id is FolderId => FOLDERS.some(folder => folder.id === id)
 
 export const folderById = (id: FolderId): Folder => FOLDERS.find(folder => folder.id === id)!
 
 export const isFilterable = (id: FolderId): id is FilterableFolder => folderById(id).filterable
+
+export const isThreadFolder = (id: FolderId): id is ThreadFolder => folderById(id).list === 'threads'
 
 export const DEFAULT_FOLDER_VIEWS = Object.fromEntries(
   FOLDERS.map(folder => [folder.id, folder.defaultView]),

@@ -22,7 +22,7 @@ import { isYourMove } from '@core/domain/stackTurn'
 import { DEFAULT_POLICY, hasGraphiteComment, type StatePolicy } from '@core/domain/threadState'
 import { deriveThreadViews, type ThreadView } from '@core/domain/threadView'
 import type { PullRequest, PullSnapshot } from '@core/domain/types'
-import { type FilterableFolder, folderById, isFilterable } from '@core/views/folders'
+import { type FilterableFolder, folderById, isFilterable, isThreadFolder } from '@core/views/folders'
 import { buildOverviewItems, groupByTurn, type OverviewItem } from '@core/views/overview'
 import { filterByRole, roleCounts, type RoleCounts } from '@core/views/roleFilter'
 import { isPage } from '@core/views/selection'
@@ -35,6 +35,8 @@ import {
   needsYouByPr,
   needsYouSinceByPr,
   runView,
+  THREAD_SORTS,
+  type ViewDefinition,
   type ViewGroup,
   viewOf,
   waitingView,
@@ -59,6 +61,7 @@ import {
 
 const {
   folderViews,
+  folderSorts,
   folderFilters,
   ignoredLogins,
   countedBots,
@@ -171,8 +174,16 @@ export const currentGroups = computed<ViewGroup[]>(() => {
   const view = currentView.value
   if (!view) return []
   const folder = filterableFolder.value
-  return runView(view, folder ? filterByRole(threads.value, folderFilters.value[folder], roleOf.value) : threads.value)
+  const visible = folder ? filterByRole(threads.value, folderFilters.value[folder], roleOf.value) : threads.value
+  return runView(withFolderSort(view), visible)
 })
+
+/** Counts and the menu bar keep a view's own order, so only the list applies the folder's sort. */
+function withFolderSort(view: ViewDefinition): ViewDefinition {
+  const current = selection.value
+  if (current.kind !== 'folder' || !isThreadFolder(current.id)) return view
+  return { ...view, sort: THREAD_SORTS[folderSorts.value[current.id]] }
+}
 
 /** Counted before filtering, so each tab says what it would show. */
 export const currentRoleCounts = computed<RoleCounts | null>(() => {

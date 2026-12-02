@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_FOLDER_VIEWS, FOLDERS, folderById, folderEmptyMessage, isFilterable, isFolderId } from './folders'
+import {
+  DEFAULT_FOLDER_VIEWS,
+  FOLDERS,
+  folderById,
+  folderEmptyMessage,
+  isFilterable,
+  isFolderId,
+  isThreadFolder,
+} from './folders'
 
 describe('FOLDERS', () => {
   it('has each id once', () => {
@@ -25,6 +33,15 @@ describe('isFilterable', () => {
     expect(isFilterable('waiting')).toBe(true)
     expect(isFilterable('actions')).toBe(true)
     expect(isFilterable('drafts')).toBe(false)
+  })
+})
+
+describe('isThreadFolder', () => {
+  it('is true for the folders that list threads', () => {
+    expect(isThreadFolder('inbox')).toBe(true)
+    expect(isThreadFolder('waiting')).toBe(true)
+    expect(isThreadFolder('drafts')).toBe(false)
+    expect(isThreadFolder('actions')).toBe(false)
   })
 })
 

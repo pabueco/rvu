@@ -6,6 +6,7 @@ import { prStateChanges, type ChangeablePrState } from '@core/domain/prStatus'
 import { openReviewRequests } from '@core/domain/reviewers'
 import { isAuthor, isDirectlyRequested } from '@core/domain/roles'
 import type { PullRequest, ReviewVerdict } from '@core/domain/types'
+import { threadForAgent } from '@core/domain/threadForAgent'
 import { withLabels, withoutPendingReview, withPrState, withReviewRequests, withTitle } from '@core/domain/unconfirmed'
 import type { FileComment } from '@core/views/fileComments'
 import { nowIso } from '~/lib/time'
@@ -112,6 +113,12 @@ export function usePrCommands() {
     if (!location) return
     if (withLines && location.lines) void copy(pathWithLines(location.path, location.lines), 'path and lines')
     else void copy(location.path, 'path')
+  }
+
+  /** The open code thread. In the Files tab, the thread behind it isn't what's on screen. */
+  function copyForAgent() {
+    const view = usePrFiles().shown.value ? null : selectedThread.value
+    if (view?.thread.kind === 'code') void copy(threadForAgent(view), 'thread for an agent', { showText: false })
   }
 
   async function openInEditor() {
@@ -328,5 +335,6 @@ export function usePrCommands() {
     copyPrLink: () => copy(prUrl.value, 'link to PR'),
     copyGitHubLink: () => copy(currentPr.value?.url, 'link to GitHub'),
     copyTitle: () => copy(currentPr.value?.title, 'title'),
+    copyForAgent,
   }
 }

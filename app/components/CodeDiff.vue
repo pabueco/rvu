@@ -34,6 +34,8 @@ const props = defineProps<{
   annotations?: Annotated[]
   /** Lines with a bar beside them. */
   marks?: LineMark[]
+  /** Shows every line, not only the hunks. Needs `loadContents`, as a patch alone lacks the other lines. */
+  wholeFile?: boolean
   /** Offers a "+" on line numbers, which can be dragged over a range. */
   commenting?: boolean
 }>()
@@ -41,6 +43,8 @@ const emit = defineEmits<{
   comment: [range: LineRange]
   /** Annotation rows may have moved, so whatever lines up with them measures again. */
   annotationsRendered: [targets: Map<string, HTMLElement>]
+  /** The whole file is drawn, with its first changed row, to bring into view. */
+  wholeFileShown: [firstChange: HTMLElement]
 }>()
 defineSlots<{
   default?: () => unknown
@@ -127,17 +131,43 @@ const options = computed((): FileDiffOptions<Annotation, undefined> => ({
     Boolean(props.loadContents),
   ),
   loadDiffFiles: props.loadContents && loaderOf(props.loadContents),
+  expandUnchanged: props.wholeFile,
   unsafeCSS: (codeDisplay.value.themeBackground ? '' : APP_SURFACE) + marksCss.value,
   enableGutterUtility: props.commenting,
   onGutterUtilityClick: (range: SelectedLineRange) => emit('comment', rangeOf(range)),
   renderAnnotation: annotationTarget,
-  onPostRender: readTargets,
+  onPostRender: afterRender,
 }))
 
 // Kept as one object while the patch is the same, and both whole files are filled into it when
 // lines are shown or `shouldLoadUpFront` asks for them. For a new object Pierre would rebuild the
 // annotation rows, which drops the focus of a comment being typed in.
 const fileDiff = computed(() => processFile(props.patch, { isGitDiff: true }))
+
+/**
+ * Set when the whole file is asked for, or another file opens whole, until a render shows it whole. Synchronous, so it's
+ * set before the options change renders. Showing it whole waits on both versions loading.
+ */
+let revealFirstChange = false
+watch(
+  [fileDiff, () => props.wholeFile],
+  ([, whole]) => {
+    revealFirstChange = whole
+  },
+  { flush: 'sync', immediate: true },
+)
+
+function afterRender() {
+  readTargets()
+  if (!revealFirstChange || fileDiff.value?.isPartial) return
+  revealFirstChange = false
+  // Pierre draws in a shadow root, and marks each row with what changed on it.
+  const firstChange = host.value
+    ?.querySelector('diffs-container')
+    ?.shadowRoot?.querySelector<HTMLElement>('[data-line-type^="change-"]')
+  if (firstChange) emit('wholeFileShown', firstChange)
+}
+
 const selection = computed(() =>
   props.highlight ? { ...props.highlight, side: pierreSide(props.highlight.side) } : null,
 )
@@ -212,9 +242,9 @@ watch(options, next => {
 })
 watch(fileDiff, render)
 watch(
-  fileDiff,
-  async diff => {
-    if (!diff || !props.loadContents || !shouldLoadUpFront(diff)) return
+  [fileDiff, () => props.wholeFile],
+  async ([diff]) => {
+    if (!diff || !props.loadContents || !(shouldLoadUpFront(diff) || props.wholeFile)) return
     let contents: Contents
     try {
       contents = await props.loadContents()

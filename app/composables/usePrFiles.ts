@@ -48,6 +48,15 @@ import { services, whenReady } from './workspace/services'
 
 const filter = ref('')
 const hideSeen = ref(false)
+/** Files shown in full rather than as hunks, for as long as the app runs. */
+const wholeFiles = ref(new Set<string>())
+
+/** A new set each time, so whatever reads it updates. */
+function toggleWhole(path: string) {
+  const next = new Set(wholeFiles.value)
+  if (!next.delete(path)) next.add(path)
+  wholeFiles.value = next
+}
 /** The file picked on each PR, by PR key. */
 const pickedPaths = shallowRef<Record<string, string>>({})
 let lastIndex = 0
@@ -237,6 +246,8 @@ export function usePrFiles() {
     progress,
     filter,
     hideSeen,
+    wholeFiles,
+    toggleWhole,
     commentFilter,
     hideResolved,
     diffThreads,
