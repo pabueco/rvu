@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { validateAction, type Action, type ActionMode } from '@core/actions/action'
 import { ACTION_MODES } from '~/lib/actionModes'
+import { ACTION_PRESETS } from '~/lib/actionPresets'
 import { errorText } from '~/lib/errorText'
 
 // Makes or changes an action. Saving writes the list at once, like the PR links do.
@@ -14,6 +15,8 @@ const command = ref('')
 const mode = ref<ActionMode>('background')
 /** Empty means every repo. */
 const scope = ref<string[]>([])
+/** The example the fields were last filled from, by name. */
+const presetName = ref<string>()
 const saving = ref(false)
 const commandInput = ref<{ textareaRef: HTMLTextAreaElement | null } | null>(null)
 
@@ -26,19 +29,41 @@ const open = computed({
   },
 })
 
-watch(actionEdit, edit => {
-  if (!edit) return
-  name.value = edit.action?.name ?? ''
-  command.value = edit.action?.command ?? ''
-  mode.value = edit.action?.mode ?? 'background'
-  scope.value = [...(edit.action?.repos ?? [])]
-})
+watch(
+  actionEdit,
+  edit => {
+    if (!edit) return
+    name.value = edit.action?.name ?? ''
+    command.value = edit.action?.command ?? ''
+    mode.value = edit.action?.mode ?? 'background'
+    scope.value = [...(edit.action?.repos ?? [])]
+    presetName.value = undefined
+  },
+  { immediate: true },
+)
 
 const modeItems = (['background', 'interactive'] as const).map(value => ({
   value,
   label: ACTION_MODES[value].menuLabel,
   description: ACTION_MODES[value].description,
 }))
+
+const presetItems = ACTION_PRESETS.map(preset => ({
+  value: preset.name,
+  label: preset.name,
+  description: preset.description,
+  icon: ACTION_MODES[preset.mode].icon,
+}))
+
+/** Replaces what was typed: the examples sit above the fields, so they're picked before typing. */
+function applyPreset(picked: string) {
+  const preset = ACTION_PRESETS.find(candidate => candidate.name === picked)
+  if (!preset) return
+  presetName.value = preset.name
+  name.value = preset.name
+  command.value = preset.command
+  mode.value = preset.mode
+}
 
 /** Repos that are gone stay listed while the action still names them, so saving doesn't drop them unseen. */
 const repoItems = computed(() => [...new Set([...repos.value, ...scope.value])].sort())
@@ -93,6 +118,17 @@ async function save() {
   >
     <template #body>
       <form class="space-y-4" @submit.prevent="save">
+        <USelectMenu
+          v-if="!editing"
+          :model-value="presetName"
+          :items="presetItems"
+          value-key="value"
+          placeholder="Start from an example"
+          :search-input="false"
+          class="w-full"
+          @update:model-value="applyPreset"
+        />
+
         <UFormField label="Name">
           <UInput v-model="name" class="w-full" placeholder="Run tests" autofocus />
         </UFormField>

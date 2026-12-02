@@ -222,7 +222,7 @@ Settings can also open the app at login. It then starts in the background, with 
 
 ### PR actions
 
-An action is a shell command the user defines once in Settings, with a name, a mode and the repos it's for. Settings lists them, and an editor adds or changes one. Changes save at once.
+An action is a shell command the user defines once in Settings, with a name, a mode and the repos it's for. Settings lists them, and an editor adds or changes one. When adding, the editor offers examples to start from, such as a review with Claude Code or Codex, a summary, or the PR’s commits, which fill in its name, command and mode. Changes save at once.
 
 - **Running one.** The PR header's Run menu lists the actions for the PR's repo, each with its mode's icon. A repo with no checkout set offers to set one instead. Picking an action that's already running on the PR shows that run rather than starting another; Run again starts another on purpose.
 - **Where it runs.** In the worktree that has the PR's branch checked out, or a detached one at its head commit, and otherwise in the repo's checkout. It runs with the user's shell and their terminal's environment, as their login shell sets it up. Aliases aren't loaded. The app never changes a checkout's branch, so an action that needs the PR's code and finds itself elsewhere checks it out itself or makes a worktree.
