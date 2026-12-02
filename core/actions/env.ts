@@ -25,5 +25,13 @@ export function prEnv(pr: PullRequest): Record<string, string> {
   return Object.fromEntries(PR_VARIABLES.map(variable => [variable.name, variable.value(pr)]))
 }
 
-/** Nobody sees a background run's prompts, so a credential prompt fails at once instead of waiting forever. */
-export const BACKGROUND_ENV: Record<string, string> = { GIT_TERMINAL_PROMPT: '0' }
+/**
+ * Nobody types into a background run, so a credential prompt fails at once and
+ * output goes straight to the terminal instead of a pager that waits for a key.
+ */
+export const BACKGROUND_ENV: Record<string, string> = {
+  GIT_TERMINAL_PROMPT: '0',
+  GIT_PAGER: 'cat',
+  GH_PAGER: 'cat',
+  PAGER: 'cat',
+}
