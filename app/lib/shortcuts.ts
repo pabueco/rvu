@@ -41,6 +41,8 @@ export type ShortcutId =
   | 'copyPrLink'
   | 'copyGitHubLink'
   | 'copyTitle'
+  | 'copyForAgent'
+  | 'toggleWholeFile'
   | 'toggleSidebar'
   | 'toggleRunPanel'
   | 'toggleReplyPlacement'
@@ -138,6 +140,7 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'resolve', keys: 'Shift+D', label: 'Resolve or unresolve on GitHub', group: 'Thread and files' },
   { id: 'markDone', keys: 'D', label: 'Mark done locally, or undo it', group: 'Thread and files' },
   { id: 'toggleSeen', keys: 'V', label: 'Mark the file seen, or not', group: 'Thread and files' },
+  { id: 'toggleWholeFile', keys: 'W', label: 'Show the whole file, or only its changes', group: 'Thread and files' },
 
   { id: 'editTitle', keys: ['E', 'T'], label: 'Edit the PR’s title', group: 'Edit' },
   { id: 'editDescription', keys: ['E', 'D'], label: 'Edit the PR’s description', group: 'Edit' },
@@ -158,6 +161,7 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'copyPrLink', keys: ['C', 'L'], label: 'Copy link to PR', group: 'Copy' },
   { id: 'copyGitHubLink', keys: ['C', 'G'], label: 'Copy link to GitHub', group: 'Copy' },
   { id: 'copyTitle', keys: ['C', 'T'], label: 'Copy title', group: 'Copy' },
+  { id: 'copyForAgent', keys: ['C', 'A'], label: 'Copy the code thread for an agent', group: 'Copy' },
 
   { id: 'toggleSidebar', keys: 'Mod+B', label: 'Show or hide the sidebar', group: 'Layout' },
   { id: 'toggleRunPanel', keys: 'Mod+J', label: 'Show or hide the runs', group: 'Layout' },

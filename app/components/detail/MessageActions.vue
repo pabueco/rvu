@@ -2,6 +2,7 @@
 import { draftRule } from '@core/domain/commentLinks'
 import { messageWebUrl, PROVIDER_LABELS } from '@core/domain/prLinks'
 import { REACTIONS } from '@core/domain/reactions'
+import { threadForAgent } from '@core/domain/threadForAgent'
 import type { ThreadView } from '@core/domain/threadView'
 import { canReplyIn, type ConvEvent, type ReactionContent } from '@core/domain/types'
 import { openExternal } from '~/platform/tauri'
@@ -93,6 +94,16 @@ const menu = computed(() => {
               label: 'Copy text',
               icon: 'i-lucide-text-cursor',
               onSelect: () => void copy(event.body, 'text', { showText: false }),
+            },
+          ]
+        : []),
+      // The whole thread, as one comment without the replies around it can mean something else.
+      ...(view.thread.kind === 'code'
+        ? [
+            {
+              label: 'Copy thread for agent',
+              icon: 'i-lucide-bot',
+              onSelect: () => void copy(threadForAgent(view), 'thread for an agent', { showText: false }),
             },
           ]
         : []),

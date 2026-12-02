@@ -214,6 +214,7 @@ defineExpose({ startComment })
       :commenting="commenting"
       @comment="onComment"
       @annotations-rendered="onRendered"
+      @whole-file-shown="scrollTo"
     >
       <!-- Inside Pierre's code, which would otherwise lend it the code's font. -->
       <template #annotation="{ annotationKey }">

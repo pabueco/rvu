@@ -79,15 +79,6 @@ const canShowWhole = computed(() => {
 /** The toggle can be on for a path that is shown differently elsewhere, so the diff also needs the toggle to be offered. */
 const whole = computed(() => isWholeFile.value && canShowWhole.value)
 
-function setWhole(on: boolean) {
-  const current = file.value
-  if (!current) return
-  const next = new Set(files.wholeFiles.value)
-  if (on) next.add(current.path)
-  else next.delete(current.path)
-  files.wholeFiles.value = next
-}
-
 const menu = computed(() => [
   [
     {
@@ -105,7 +96,10 @@ const menu = computed(() => [
             icon: 'i-lucide-unfold-vertical',
             type: 'checkbox' as const,
             checked: isWholeFile.value,
-            onUpdateChecked: setWhole,
+            shortcut: 'toggleWholeFile' as const,
+            onUpdateChecked: () => {
+              if (file.value) files.toggleWhole(file.value.path)
+            },
           },
         ],
       ]
@@ -184,6 +178,9 @@ async function toggleSeen() {
           <AppTooltip text="More">
             <UButton icon="i-lucide-ellipsis" variant="ghost" color="neutral" aria-label="More" class="shrink-0" />
           </AppTooltip>
+          <template #item-trailing="{ item }">
+            <ShortcutKeys v-if="'shortcut' in item" :keys="shortcutKeys(item.shortcut)" class="ms-4" />
+          </template>
         </UDropdownMenu>
       </div>
 

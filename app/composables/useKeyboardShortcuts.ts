@@ -116,6 +116,10 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
       if (files.shown.value && file && files.seenOf(file) !== null)
         void attempt(() => files.toggleSeen(file, { advance: true }))
     },
+    toggleWholeFile: () => {
+      const file = files.selectedFile.value
+      if (files.shown.value && file) files.toggleWhole(file.path)
+    },
     filterAll: () => filterBy('all'),
     filterMine: () => filterBy('mine'),
     filterReviewing: () => filterBy('reviewing'),
@@ -156,6 +160,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     copyPrLink: () => void commands.copyPrLink(),
     copyGitHubLink: () => void commands.copyGitHubLink(),
     copyTitle: () => void commands.copyTitle(),
+    copyForAgent: commands.copyForAgent,
     commandBar: () => {
       commandBarOpen.value = true
     },
