@@ -39,6 +39,13 @@ describe('ACTION_PRESETS', () => {
     for (const preset of background) expect(preset.command).not.toMatch(/\bgit (log|diff)\b/)
   })
 
+  // A run's terminal makes test runners like vitest start in watch mode, which never ends.
+  it('tests run once', () => {
+    const testing = ACTION_PRESETS.filter(preset => preset.command.includes('pnpm test'))
+    expect(testing.length).toBeGreaterThan(0)
+    for (const preset of testing) expect(preset.command).toContain('CI=1 pnpm test')
+  })
+
   it('one of each kind', () => {
     const commands = ACTION_PRESETS.map(preset => preset.command)
     expect(commands.some(command => command.startsWith('claude '))).toBe(true)

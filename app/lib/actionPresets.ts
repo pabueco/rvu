@@ -55,7 +55,7 @@ export const ACTION_PRESETS: readonly ActionPreset[] = [
   {
     name: 'Check out and test',
     description: 'Switches the checkout to the PR’s branch, then runs pnpm test',
-    command: 'gh pr checkout "$RVU_PR_NUMBER" && pnpm test',
+    command: 'gh pr checkout "$RVU_PR_NUMBER" && CI=1 pnpm test',
     mode: 'background',
   },
 ]
