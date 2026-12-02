@@ -70,6 +70,22 @@ const noLines = computed(() => {
   return 'No diff to show. It’s a binary file, or too large.'
 })
 
+const whole = computed(() => Boolean(file.value && files.wholeFiles.value.has(file.value.path)))
+/** Only a changed file has unchanged lines to show, and they come from its contents. */
+const canShowWhole = computed(() => {
+  const status = file.value?.status
+  return (status === 'modified' || status === 'renamed') && Boolean(patch.value && loadContents.value && !folded.value)
+})
+
+function setWhole(on: boolean) {
+  const current = file.value
+  if (!current) return
+  const next = new Set(files.wholeFiles.value)
+  if (on) next.add(current.path)
+  else next.delete(current.path)
+  files.wholeFiles.value = next
+}
+
 const menu = computed(() => [
   [
     {
@@ -79,6 +95,19 @@ const menu = computed(() => [
     },
     { label: 'Copy path', icon: 'i-lucide-copy', onSelect: commands.copyPath },
   ],
+  ...(canShowWhole.value
+    ? [
+        [
+          {
+            label: 'Show whole file',
+            icon: 'i-lucide-unfold-vertical',
+            type: 'checkbox' as const,
+            checked: whole.value,
+            onUpdateChecked: setWhole,
+          },
+        ],
+      ]
+    : []),
 ])
 
 async function toggleSeen() {
@@ -212,6 +241,7 @@ async function toggleSeen() {
           :file="file"
           :patch="patch"
           :load-contents="loadContents"
+          :whole-file="whole"
           :scroller="scroller"
         />
       </div>

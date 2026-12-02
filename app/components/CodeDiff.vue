@@ -34,6 +34,8 @@ const props = defineProps<{
   annotations?: Annotated[]
   /** Lines with a bar beside them. */
   marks?: LineMark[]
+  /** Shows every line, not only the hunks. Needs `loadContents`, as a patch alone lacks the other lines. */
+  wholeFile?: boolean
   /** Offers a "+" on line numbers, which can be dragged over a range. */
   commenting?: boolean
 }>()
@@ -127,6 +129,7 @@ const options = computed((): FileDiffOptions<Annotation, undefined> => ({
     Boolean(props.loadContents),
   ),
   loadDiffFiles: props.loadContents && loaderOf(props.loadContents),
+  expandUnchanged: props.wholeFile,
   unsafeCSS: (codeDisplay.value.themeBackground ? '' : APP_SURFACE) + marksCss.value,
   enableGutterUtility: props.commenting,
   onGutterUtilityClick: (range: SelectedLineRange) => emit('comment', rangeOf(range)),
@@ -212,9 +215,9 @@ watch(options, next => {
 })
 watch(fileDiff, render)
 watch(
-  fileDiff,
-  async diff => {
-    if (!diff || !props.loadContents || !shouldLoadUpFront(diff)) return
+  [fileDiff, () => props.wholeFile],
+  async ([diff]) => {
+    if (!diff || !props.loadContents || !(shouldLoadUpFront(diff) || props.wholeFile)) return
     let contents: Contents
     try {
       contents = await props.loadContents()

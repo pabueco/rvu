@@ -36,6 +36,14 @@ export const Changed = meta.story({ decorators: [picked('server/export.ts')] })
 export const Added = meta.story({ decorators: [picked('server/rateLimit.ts')] })
 export const Markdown = meta.story({ decorators: [picked('docs/limits.md')] })
 
+/** The whole of export.ts, not only its hunks. */
+export const WholeFile = meta.story({
+  decorators: [
+    withWorkspace({ setup: () => void (usePrFiles().wholeFiles.value = new Set(['server/export.ts'])) }),
+    picked('server/export.ts'),
+  ],
+})
+
 /** A comment on line 13, shown at once as sending. */
 export const CommentSending = meta.story({
   decorators: [
