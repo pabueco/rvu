@@ -132,6 +132,8 @@ Intervals: 30 s focused, 60 s unfocused, with backoff on 5xx, secondary limits o
 
 Snapshots live in a `shallowRef` map. One `computed` derives all `ThreadView`s, and panes call `runView(definition, threads)`. Adding a view means adding a definition, with no store or schema change.
 
+There are two copies of each PR. The engine holds GitHub's copy, as last read, and only that one is saved. `workspace/unconfirmed.ts` builds the copy on screen: `publish()` lays the writes GitHub hasn't confirmed yet over GitHub's copy, so a write shows at once. The runner there sends those writes one at a time, reads the PR again after each, and drops the write once that read lands, or at once if GitHub turned it down. A change on a PR waits until the one before it on that PR has been read again, so it works out its call from GitHub's copy.
+
 ## The LLM layer
 
 Features ask `core/llm/queue.ts` and never see a provider. The queue runs one request at a time in priority order and drops duplicate keys, because a local model takes the machine's attention and every sidebar change would otherwise ask again.

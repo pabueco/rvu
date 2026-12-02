@@ -27,7 +27,7 @@ describe('resolving', () => {
     const app = await boot(world)
     expect(inboxKeys(app)).toEqual([thread.key])
 
-    expect(await app.resolve(thread.key, true)).toBeNull()
+    await app.resolve(thread.key, true)
 
     expect(inboxKeys(app)).toEqual([])
     expect(world.github.writes).toEqual([{ method: 'setThreadResolved', args: [thread.remoteId, true] }])
@@ -38,9 +38,9 @@ describe('resolving', () => {
     const app = await boot(world)
     world.github.failNext('setThreadResolved', new Error('GitHub is down'))
 
-    // The workspace throws. The screens turn that into a toast, which scenarios don't render.
-    expect(await app.resolve(thread.key, true)).toContain('GitHub is down')
+    await app.resolve(thread.key, true)
 
+    expect(world.toasts.map(toast => toast.title)).toEqual(['Couldn’t resolve the thread: GitHub is down'])
     expect(inboxKeys(app)).toEqual([thread.key])
     expect(world.github.writes).toEqual([])
   })

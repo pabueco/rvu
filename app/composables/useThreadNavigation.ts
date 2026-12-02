@@ -102,12 +102,12 @@ export function useThreadNavigation() {
   }
 
   /** Settling the open thread goes on to the next one still open, as marking a file seen does. */
-  async function settleAndAdvance(view: ThreadView, settle: () => Promise<void>) {
+  async function settleAndAdvance(view: ThreadView, settle: () => void | Promise<void>) {
     const isOpen = view.thread.key === selectedThreadKey.value
     // Picked first: once settled, the thread may have left the list.
     const next = isOpen ? nextUnsettled(visibleThreads.value, view.thread.key) : null
     await settle()
-    // Not if the viewer moved on while it was being sent.
+    // Not if the viewer moved on while it was being saved.
     if (next && selectedThreadKey.value === view.thread.key) open(next)
   }
 
@@ -120,8 +120,12 @@ export function useThreadNavigation() {
     await markDoneAndAdvance(view)
   }
 
+  /** Doesn't wait for GitHub: the thread shows resolved at once, and a failure comes as a toast. */
   async function toggleResolved(view: ThreadView) {
-    if (view.thread.isResolved) return setResolved(view, false)
+    if (view.thread.isResolved) {
+      setResolved(view, false)
+      return
+    }
     await settleAndAdvance(view, () => setResolved(view, true))
   }
 

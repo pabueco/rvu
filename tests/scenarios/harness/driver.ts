@@ -6,7 +6,8 @@ import type { Action } from '@core/actions/action'
 import { isUnread, runStatus, type RunStatus } from '@core/actions/run'
 import type { NotificationSettings } from '@core/domain/notifications'
 import { editKey, editTargetOf, newDescriptionTarget, type DraftStatus } from '@core/drafts/drafts'
-import type { CommentPlace, ReviewVerdict } from '@core/domain/types'
+import { canResolve, type CommentPlace, type ReviewVerdict } from '@core/domain/types'
+import { plural } from '@core/domain/words'
 import type { SeenState } from '@core/domain/fileSeen'
 import type { FileSource } from '@core/domain/prFiles'
 import type { SyncProgress } from '@core/sync/engine'
@@ -102,8 +103,12 @@ export interface App {
   waiting(): { threadKey: string }[]
   /** Whether the thread shows as unread. */
   isUnread(threadKey: string): boolean
-  /** Resolves or reopens the thread on GitHub, going on from it if it was open. Says what went wrong, or null. */
-  resolve(threadKey: string, resolved: boolean): Promise<string | null>
+  /** Resolves or reopens the thread on GitHub, going on from it if it was open. Failures show as toasts. */
+  resolve(threadKey: string, resolved: boolean): Promise<void>
+  /** Whether the thread shows as resolved. */
+  isResolved(threadKey: string): boolean
+  /** The "Resolve" button on a section of the open PR, by the section's key, such as `done`. Waits for GitHub. */
+  resolveAll(groupKey: string): Promise<void>
   /** Hides the thread locally until someone writes in it again, going on from it if it was open. */
   markDone(threadKey: string): Promise<void>
   markRead(threadKey: string): Promise<void>
@@ -511,6 +516,8 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
   let updatesHost: VueWrapper | null = null
   try {
     started = await startApp()
+    // As the app shell does, so a change GitHub turns down shows as a toast.
+    ;(await import('~/composables/useChangeToasts')).useChangeToasts()
     // What components use once the workspace is up. `startApp` already started those that start.
     prFiles = (await import('~/composables/usePrFiles')).usePrFiles()
     prCommandsModule = await import('~/composables/usePrCommands')
@@ -618,15 +625,18 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     waiting: () => workspace.waitingThreads.value.map(view => ({ threadKey: view.thread.key })),
     isUnread: threadKey => threadOf(threadKey).unread,
     async resolve(threadKey, resolved) {
-      try {
-        const view = threadOf(threadKey)
-        if (view.thread.isResolved !== resolved) await navigation.toggleResolved(view)
-        return null
-      } catch (error) {
-        return errorText(error)
-      } finally {
-        await settle()
-      }
+      const view = threadOf(threadKey)
+      if (view.thread.isResolved !== resolved) await navigation.toggleResolved(view)
+      await settle()
+    },
+    isResolved: threadKey => threadOf(threadKey).thread.isResolved,
+    async resolveAll(groupKey) {
+      const group = workspace.currentGroups.value.find(g => g.key === groupKey)
+      if (!group?.resolvable) throw new Error(`No section ${groupKey} to resolve`)
+      // As the thread list does: one toast sums up what failed.
+      const { failed, error } = await workspace.resolveThreads(group.threads.filter(view => canResolve(view.thread)))
+      if (failed) useToast().add({ title: `Couldn’t resolve ${plural(failed, 'thread')}: ${error}`, color: 'error' })
+      await settle()
     },
     async markDone(threadKey) {
       await navigation.markDone(threadOf(threadKey))

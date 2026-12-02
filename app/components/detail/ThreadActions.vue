@@ -12,23 +12,22 @@ const emit = defineEmits<{ error: [message: string | null] }>()
 
 const navigation = useThreadNavigation()
 
-const busy = ref<'resolve' | 'done' | null>(null)
+const resolved = computed(() => props.view.thread.isResolved)
+// Shows at once without waiting for GitHub, which reports a failure as a toast.
+const toggleResolved = () => navigation.toggleResolved(props.view)
 
-async function run(what: 'resolve' | 'done', action: () => Promise<void>) {
-  busy.value = what
+const markingDone = ref(false)
+async function toggleDone() {
+  markingDone.value = true
   emit('error', null)
   try {
-    await action()
+    await navigation.toggleDone(props.view)
   } catch (e) {
     emit('error', errorText(e))
   } finally {
-    busy.value = null
+    markingDone.value = false
   }
 }
-
-const resolved = computed(() => props.view.thread.isResolved)
-const toggleResolved = () => run('resolve', () => navigation.toggleResolved(props.view))
-const toggleDone = () => run('done', () => navigation.toggleDone(props.view))
 </script>
 
 <template>
@@ -41,7 +40,6 @@ const toggleDone = () => run('done', () => navigation.toggleDone(props.view))
       :label="resolved ? 'Unresolve' : 'Resolve'"
       variant="outline"
       color="neutral"
-      :loading="busy === 'resolve'"
       @click="toggleResolved"
     />
   </AppTooltip>
@@ -54,7 +52,7 @@ const toggleDone = () => run('done', () => navigation.toggleDone(props.view))
       :label="view.overridden ? 'Undo done' : 'Mark done'"
       variant="ghost"
       color="neutral"
-      :loading="busy === 'done'"
+      :loading="markingDone"
       @click="toggleDone"
     />
   </AppTooltip>

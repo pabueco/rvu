@@ -101,6 +101,11 @@ export class SyncEngine {
     return [...this.snapshots.values()]
   }
 
+  /** GitHub's copy of the PR, as last read. */
+  get(prKey: string): PullSnapshot | undefined {
+    return this.snapshots.get(prKey)
+  }
+
   forget(repo: string) {
     for (const [key, s] of this.snapshots) {
       if (s.pr.repo === repo) this.snapshots.delete(key)
