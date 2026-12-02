@@ -41,7 +41,8 @@ const { autoSend, folderViews } = usePreferences()
 /** A new object each time, so the same count failing twice still counts. */
 const failedPromptSend = ref<{ count: number } | null>(null)
 const dismissing = new Set<string>()
-// While a prompt's drafts start one by one, the prompt with the rest shows again, and auto-send would take them twice.
+// While a prompt's drafts start one by one, the prompt with the rest shows again. Auto-send would take it, and
+// the first run would then count the drafts the second one started as not sent.
 const startingPrompts = new Set<string>()
 
 /** What the Drafts folder lists: drafts with text, and edits even emptied, newest first. */
@@ -144,8 +145,18 @@ interface SendOptions {
 
 type Started = { settled: Promise<ChangeResult> } | null
 
-/** Shows the draft as sent at once and sends it in turn. Null when it can't go as it is: the reason is on the draft. */
+/**
+ * Shows the draft as sent at once and sends it in turn. Null when it can't go as it is (the
+ * reason is on the draft), or when it's already on its way.
+ */
 async function send(draft: Draft, how: ReplyHow = 'comment', options: SendOptions = {}): Promise<Started> {
+  // A second Cmd+Enter, or Retry on an older failure, while it's already on its way.
+  if (drafts.value.get(draft.threadKey)?.status === 'sending') return null
+  return startSending(draft, how, options)
+}
+
+/** Like `send`, also for a draft that's `sending` already, as one cut off by the app closing is. */
+async function startSending(draft: Draft, how: ReplyHow, options: SendOptions): Promise<Started> {
   const onScreen = useWorkspace().snapshots.value.get(draft.prKey)
   const ready = rebasedIfOverwriting(draft, onScreen, options.overwrite)
   const plan = planSend(ready, onScreen, how)
@@ -165,7 +176,17 @@ async function send(draft: Draft, how: ReplyHow = 'comment', options: SendOption
   await persist(sending)
 
   const change = sentDraftChange(sending, how, renderLocally(plan.target?.body ?? ''), options)
-  return { settled: sendChange(change, { quiet: options.quiet }) }
+  const settled = sendChange(change, { quiet: options.quiet }).then(async result => {
+    if (!result.ok) await failIfStillSending(sending.threadKey, result.error)
+    return result
+  })
+  return { settled }
+}
+
+/** `sendDraft` keeps its own failures on the draft. One before it got that far would leave the draft locked. */
+async function failIfStillSending(key: string, error: string) {
+  const current = drafts.value.get(key)
+  if (current?.status === 'sending') await persist({ ...current, status: 'failed', error, updatedAt: nowIso() })
 }
 
 function sentDraftChange(draft: Draft, how: ReplyHow, bodyHtml: string, options: SendOptions): Change {
@@ -195,7 +216,6 @@ function nounOf(draft: Draft) {
 /** The draft as it is by its turn, against GitHub's copy as it is then, so it never goes to a stand-in. */
 async function sendInTurn(key: string, confirmed: PullSnapshot | undefined, how: ReplyHow, overwrite?: boolean) {
   const current = drafts.value.get(key)
-  // Discarded while it waited.
   if (!current) return
 
   // An edit is checked against GitHub as it is now, since saving it replaces what's there.
@@ -274,22 +294,28 @@ async function unqueueThreadDraft(view: ThreadView) {
   await persist(holdDraft(draft, nowIso()))
 }
 
-/** Like `setReview`: turning it off on a draft with nothing else in it leaves no draft. */
+/**
+ * Like `setReview`: turning it off on a draft with nothing else in it leaves no draft. A draft
+ * being sent stays as it is, as that's what goes out.
+ */
 async function setResolveOnSend(view: ThreadView, resolveOnSend: boolean) {
   const draft = await ensureDraft(view)
+  if (draft.status === 'sending') return
   if (!resolveOnSend && !draft.body.trim() && !draft.review && draft.status !== 'queued') return remove(view.thread.key)
   await persist({ ...draft, resolveOnSend, updatedAt: nowIso() })
 }
 
-/** Null writes a plain comment again. */
+/** Null writes a plain comment again. A draft being sent stays as it is, as that's what goes out. */
 async function setReview(view: ThreadView, review: ReviewVerdict | null) {
   const draft = await ensureDraft(view)
-  if (draft.review === review) return
+  if (draft.status === 'sending' || draft.review === review) return
   if (!review && !draft.body.trim() && !draft.resolveOnSend && draft.status !== 'queued') return remove(view.thread.key)
   await persist({ ...draft, review, updatedAt: nowIso() })
 }
 
+/** A draft being sent stays: it shows in its thread already and goes out in its turn. */
 async function discard(threadKey: string) {
+  if (drafts.value.get(threadKey)?.status === 'sending') return
   clearTimeout(timers.get(threadKey))
   timers.delete(threadKey)
   pendingText.delete(threadKey)
@@ -358,13 +384,13 @@ async function recoverInterrupted(draft: Draft) {
   }
   // An edit says by itself whether it went through, and saving it again is harmless.
   if (isEdit(draft)) {
-    await send(draft, 'comment', { quiet: true })
+    await startSending(draft, 'comment', { quiet: true })
     return
   }
   const result = reconcileInterrupted(draft, snapshot, viewer.value!)
   if (result.kind === 'posted') {
     // The comment made it. Finish what's left, which can't repeat the post.
-    await send({ ...draft, postedAt: result.at }, 'comment', { quiet: true })
+    await startSending({ ...draft, postedAt: result.at }, 'comment', { quiet: true })
     return
   }
   await persist({

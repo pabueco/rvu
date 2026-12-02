@@ -204,6 +204,8 @@ export interface App {
   pushPrompts(): { prKey: string; count: number; looksLikeRestack: boolean }[]
   /** "Send" on a push prompt. */
   sendPrompt(prKey: string): Promise<void>
+  /** How many drafts the last push prompt's toast says weren't sent, or null when it shows none. */
+  promptSendFailures(): number | null
   /** "Not now" on a push prompt. */
   dismissPrompt(prKey: string): Promise<void>
   setAutoSend(on: boolean): Promise<void>
@@ -836,6 +838,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await drafts.sendPrompt(promptOf(prKey))
       await settle()
     },
+    promptSendFailures: () => drafts.failedPromptSend.value?.count ?? null,
     async dismissPrompt(prKey) {
       await drafts.dismissPrompt(promptOf(prKey))
       await settle()

@@ -10,15 +10,17 @@ const props = defineProps<{
   review: ReviewVerdict | null
   /** Comments already in the viewer's pending review, which go out with the review. */
   pendingComments: PendingReviewComment[]
+  /** While it's being sent, what goes out can't change. */
+  disabled?: boolean
 }>()
 
 const { setReview } = useDrafts()
 
 type Intent = 'comment' | 'review'
-const INTENTS: Segment<Intent>[] = [
-  { label: 'Comment', value: 'comment' },
-  { label: 'Review', value: 'review', tooltip: 'Review the PR', shortcut: 'reviewComment' },
-]
+const intents = computed<Segment<Intent>[]>(() => [
+  { label: 'Comment', value: 'comment', disabled: props.disabled },
+  { label: 'Review', value: 'review', tooltip: 'Review the PR', shortcut: 'reviewComment', disabled: props.disabled },
+])
 const intent = computed<Intent>(() => (props.review ? 'review' : 'comment'))
 
 const verdict = computed(() => REVIEW_VERDICTS.find(v => v.value === props.review) ?? null)
@@ -49,7 +51,7 @@ async function pick(next: Intent) {
 </script>
 
 <template>
-  <SegmentedControl :model-value="intent" :items="INTENTS" aria-label="Comment or review" @update:model-value="pick" />
+  <SegmentedControl :model-value="intent" :items="intents" aria-label="Comment or review" @update:model-value="pick" />
 
   <UDropdownMenu v-if="verdict" v-model:open="verdictMenuOpen" :items="verdictMenu" :content="{ align: 'start' }">
     <UButton
@@ -59,6 +61,7 @@ async function pick(next: Intent) {
       :aria-label="`Verdict: ${verdict.label}`"
       :color="verdict.color"
       variant="soft"
+      :disabled="disabled"
     />
   </UDropdownMenu>
 

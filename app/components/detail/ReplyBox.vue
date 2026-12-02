@@ -60,6 +60,12 @@ watch(
 )
 
 const resolvable = computed(() => canResolve(props.view.thread))
+// While it's being sent, what goes out can't change, so the send menu drops its resolve toggle and Discard.
+const menuResolveOnSend = computed(() =>
+  resolvable.value && !sending.value ? (draft.value?.resolveOnSend ?? false) : null,
+)
+const canDiscard = computed(() => draft.value !== null && !sending.value)
+
 /** What Mark done ran into. */
 const actionError = ref<string | null>(null)
 const error = computed(() => actionError.value ?? draft.value?.error ?? null)
@@ -163,16 +169,16 @@ watch(quoteRequest, request => {
         @submit-alternative="secondary?.run()"
       >
         <template v-if="reviewable" #intent>
-          <DetailReviewIntent :view="view" :review="review" :pending-comments="pendingComments" />
+          <DetailReviewIntent :view="view" :review="review" :pending-comments="pendingComments" :disabled="sending" />
         </template>
 
         <template v-if="inDiff" #actions>
           <DetailSendButton
             :primary="primary"
             :secondary="secondary"
-            :resolve-on-send="resolvable ? (draft?.resolveOnSend ?? false) : null"
+            :resolve-on-send="menuResolveOnSend"
             :disabled="!canSend"
-            :can-discard="draft !== null"
+            :can-discard="canDiscard"
             @update:resolve-on-send="setResolveOnSend(view, $event)"
             @discard="discard(key)"
           />
@@ -221,24 +227,27 @@ watch(quoteRequest, request => {
           <UButton :label="primary.label" :disabled="!canSend" @click="primary.run()" />
         </AppTooltip>
         <AppTooltip v-if="secondary" shortcut="sendAlternative" :text="secondary.tooltip">
-          <UButton
-            :label="secondary.label"
-            variant="soft"
-            :disabled="!canSend"
-            @click="secondary.run()"
-          />
+          <UButton :label="secondary.label" variant="soft" :disabled="!canSend" @click="secondary.run()" />
         </AppTooltip>
 
         <UCheckbox
           v-if="resolvable"
           :model-value="draft?.resolveOnSend ?? false"
           label="Resolve when sent"
+          :disabled="sending"
           @update:model-value="setResolveOnSend(view, $event === true)"
         />
       </template>
 
       <span class="flex-1" />
-      <UButton v-if="draft && canReply" label="Discard" variant="ghost" color="neutral" @click="discard(key)" />
+      <UButton
+        v-if="draft && canReply"
+        label="Discard"
+        variant="ghost"
+        color="neutral"
+        :disabled="sending"
+        @click="discard(key)"
+      />
       <DetailThreadActions :view="view" @error="actionError = $event" />
     </div>
   </footer>

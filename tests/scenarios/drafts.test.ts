@@ -209,7 +209,9 @@ describe('sending', () => {
     world.github.updatePullRequest(pullRequest.key, { updatedAt: '2026-01-01T00:00:10Z' })
     await app.passTime(FOCUSED_INTERVAL_MS)
 
-    expect(app.conversation(thread.key).filter(m => m.body === 'Thanks')).toHaveLength(1)
+    expect(app.conversation(thread.key).filter(m => m.body === 'Thanks')).toEqual([
+      { author: 'me', body: 'Thanks', sending: false },
+    ])
 
     releaseRead()
     await app.settle()
@@ -300,6 +302,73 @@ describe('sending', () => {
       { method: 'replyToThread', args: [thread.remoteId, 'Fixed', null] },
       { method: 'setThreadResolved', args: [thread.remoteId, true] },
     ])
+  })
+})
+
+describe('a draft while it sends', () => {
+  it('sending it twice at once starts it once', async () => {
+    const { world, thread } = await worldWithThread()
+    const app = await boot(world)
+    app.type(thread.key, 'Thanks')
+
+    const started = await Promise.all([app.send(thread.key), app.send(thread.key)])
+
+    expect(started.filter(Boolean)).toHaveLength(1)
+    expect(world.github.writes).toEqual([{ method: 'replyToThread', args: [thread.remoteId, 'Thanks', null] }])
+  })
+
+  it('changing its verdict while it waits its turn doesn’t change the review that goes out', async () => {
+    const { world, pullRequest, thread, main } = await worldWithThread()
+    const app = await boot(world)
+    const release = world.github.holdNext('replyToThread')
+    app.type(thread.key, 'Thanks')
+    await app.send(thread.key)
+    app.type(main.key, 'Looks good')
+    await app.setReview(main.key, 'approve')
+    await app.send(main.key)
+
+    await app.setReview(main.key, 'request_changes')
+    release()
+    await app.settle()
+
+    expect(world.github.writes[1]).toEqual({
+      method: 'submitReview',
+      args: [pullRequest.nodeId, 'approve', 'Looks good', null],
+    })
+  })
+
+  it('ticking Resolve when sent while it waits its turn doesn’t resolve the thread', async () => {
+    const { world, pullRequest, thread, main } = await worldWithThread()
+    const app = await boot(world)
+    const release = world.github.holdNext('addComment')
+    app.type(main.key, 'A word on the whole PR')
+    await app.send(main.key)
+    app.type(thread.key, 'Thanks')
+    await app.send(thread.key)
+
+    await app.setResolveOnSend(thread.key, true)
+    release()
+    await app.settle()
+
+    expect(world.github.writes).toEqual([
+      { method: 'addComment', args: [pullRequest.nodeId, 'A word on the whole PR'] },
+      { method: 'replyToThread', args: [thread.remoteId, 'Thanks', null] },
+    ])
+  })
+
+  it('discarding it leaves it to go out', async () => {
+    const { world, thread } = await worldWithThread()
+    const app = await boot(world)
+    const release = world.github.holdNext('replyToThread')
+    app.type(thread.key, 'Thanks')
+    await app.send(thread.key)
+
+    await app.discard(thread.key)
+    expect(app.draftStatus(thread.key)).toEqual({ status: 'sending', error: null })
+    release()
+    await app.settle()
+
+    expect(world.github.writes).toEqual([{ method: 'replyToThread', args: [thread.remoteId, 'Thanks', null] }])
   })
 })
 
@@ -428,6 +497,7 @@ describe('waiting for a push', () => {
     await app.passTime(FOCUSED_INTERVAL_MS)
 
     expect(world.github.writes.map(write => write.method)).toEqual(['replyToThread', 'addComment'])
+    expect(app.promptSendFailures()).toBeNull()
   })
 
   it('with auto-send on, a queued draft that fails is sent only once', async () => {
