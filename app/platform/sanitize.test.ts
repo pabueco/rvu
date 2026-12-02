@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
+import { rememberUpload, renderLocally } from '~/lib/localMarkdown'
 import { sanitizeHtml } from './sanitize'
 
 describe('sanitizeHtml', () => {
@@ -29,5 +30,17 @@ describe('sanitizeHtml', () => {
     ['<input type="checkbox" disabled="">'],
   ])('keeps what GitHub renders: %s', html => {
     expect(sanitizeHtml(html)).toBe(html)
+  })
+
+  it('keeps an uploaded image a stand-in shows from its file', () => {
+    rememberUpload('https://github.com/user-attachments/assets/1', {
+      name: 'a.png',
+      contentType: 'image/png',
+      bytes: new Uint8Array([1, 2, 3]),
+    })
+
+    expect(sanitizeHtml(renderLocally('![a](https://github.com/user-attachments/assets/1)'))).toContain(
+      'src="data:image/png;base64,AQID"',
+    )
   })
 })
