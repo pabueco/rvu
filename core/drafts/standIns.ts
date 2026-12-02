@@ -68,14 +68,15 @@ function withMessageOf(s: PullSnapshot, sent: SentDraft, target: SendTarget): Pu
 
 /** Either GitHub has the message, or an earlier pass already laid the stand-in down. */
 function isAlreadyShown(s: PullSnapshot, sent: SentDraft): boolean {
-  return s.events.some(event => event.id === standInId(sent.draft)) || findPosted(sent.draft, s, sent.viewer) !== null
+  return s.events.some(event => event.id === standInId(sent)) || findPosted(sent.draft, s, sent.viewer) !== null
 }
 
-const standInId = (draft: Draft) => `unconfirmed:${draft.threadKey}`
+/** One per send, so a second reply sent while the first waits for its re-read shows too. */
+const standInId = (sent: SentDraft) => `unconfirmed:${sent.draft.threadKey}:${sent.at}`
 
 function standInEvent(s: PullSnapshot, sent: SentDraft, body: string, threadKey: string): ConvEvent {
   return {
-    id: standInId(sent.draft),
+    id: standInId(sent),
     kind: 'comment',
     prKey: s.pr.key,
     threadKey,
@@ -113,7 +114,7 @@ function withPendingComment(s: PullSnapshot, comment: PendingReviewComment): Pul
 }
 
 function withReview(s: PullSnapshot, sent: SentDraft, target: Extract<SendTarget, { kind: 'review' }>): PullSnapshot {
-  const threadKey = `${s.pr.key}:r:unconfirmed:${sent.draft.threadKey}`
+  const threadKey = `${s.pr.key}:r:${standInId(sent)}`
   const event: ConvEvent = {
     ...standInEvent(s, sent, target.body, threadKey),
     kind: 'review',
@@ -121,8 +122,15 @@ function withReview(s: PullSnapshot, sent: SentDraft, target: Extract<SendTarget
   }
   const hasSomethingToSay = target.verdict !== 'comment' || target.body.trim() !== ''
   const threads = hasSomethingToSay ? [...s.threads, standInThread(s, threadKey, 'review_summary')] : s.threads
+  const withReviewEvent = withEvent({ ...s, threads }, event)
 
-  return withEvent({ ...s, threads }, event)
+  return target.pendingReviewId ? withPendingReviewSubmitted(withReviewEvent) : withReviewEvent
+}
+
+/** Submitting the pending review posts its comments, so none of them is pending any more. */
+function withPendingReviewSubmitted(s: PullSnapshot): PullSnapshot {
+  const events = s.events.map(event => (event.pending ? { ...event, pending: false } : event))
+  return { ...s, events, pendingReview: null }
 }
 
 function withNewThread(

@@ -67,7 +67,7 @@ describe('withSentDraft', () => {
     const result = withSentDraft(snapshot(), sentOf())
 
     expect(result.events.at(-1)).toEqual({
-      id: 'unconfirmed:T',
+      id: 'unconfirmed:T:2026-01-01T10:00:00Z',
       kind: 'comment',
       prKey: PR_KEY,
       threadKey: 'T',
@@ -123,7 +123,7 @@ describe('withSentDraft', () => {
   })
 
   describe('a review', () => {
-    const reviewKey = `${PR_KEY}:r:unconfirmed:${PR_KEY}:main`
+    const reviewKey = `${PR_KEY}:r:unconfirmed:${PR_KEY}:main:2026-01-01T10:00:00Z`
     const review = (verdict: Draft['review'], body = 'Thanks') =>
       withSentDraft(snapshot(), sentOf({ threadKey: `${PR_KEY}:main`, review: verdict, body }))
 
@@ -145,6 +145,32 @@ describe('withSentDraft', () => {
       const result = withSentDraft(s, sentOf({ threadKey: `${PR_KEY}:main`, review: 'comment', body: '' }))
 
       expect(result.threads).toHaveLength(3)
+      expect(result.events).toHaveLength(1)
+    })
+
+    it('submits the pending review, so its comments are no longer pending', () => {
+      const comment = { id: 'pc', threadKey: 'T', path: 'a.ts', line: 1, body: 'x', bodyHtml: 'x', url: '' }
+      const pendingEvent: ConvEvent = {
+        id: 'pc',
+        kind: 'comment',
+        prKey: PR_KEY,
+        threadKey: 'T',
+        at: '2026-01-01T09:00:00Z',
+        actor: { login: 'me', kind: 'user' },
+        body: 'x',
+        pending: true,
+      }
+      const s = snapshot({ events: [pendingEvent], pendingReview: { id: 'PRR', comments: [comment] } })
+      const result = withSentDraft(s, sentOf({ threadKey: `${PR_KEY}:main`, review: 'approve' }))
+
+      expect(result.pendingReview).toBeNull()
+      expect(result.events.map(event => event.pending)).toEqual([false, undefined])
+    })
+
+    it('leaves the events alone when there’s no pending review', () => {
+      const result = review('approve')
+
+      expect(result.pendingReview).toBeNull()
       expect(result.events).toHaveLength(1)
     })
   })
@@ -181,7 +207,7 @@ describe('withSentDraft', () => {
       expect(result.pendingReview?.id).toBe(UNCONFIRMED_REVIEW_ID)
       expect(result.pendingReview?.comments).toEqual([
         expect.objectContaining({
-          id: `unconfirmed:${key}`,
+          id: `unconfirmed:${key}:2026-01-01T10:00:00Z`,
           threadKey: key,
           path: 'a.ts',
           line: 5,
@@ -252,6 +278,13 @@ describe('withSentDraft', () => {
     const s = snapshot()
 
     expect(withSentDraft(s, sentOf({ body: '' }))).toBe(s)
+  })
+
+  it('shows two sends in one thread, the second while the first waits for its re-read', () => {
+    const first = withSentDraft(snapshot(), sentOf({ body: 'First' }))
+    const second = withSentDraft(first, { ...sentOf({ body: 'Second' }), at: '2026-01-01T10:00:05Z' })
+
+    expect(second.events.map(event => event.body)).toEqual(['First', 'Second'])
   })
 
   it('is the same applied twice', () => {
