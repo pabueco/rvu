@@ -194,7 +194,7 @@ Light and dark themes follow the system setting, unless Settings picks one. The 
 - **Save draft** stores locally; drafts survive app restarts.
 - **Send after next push** marks a draft as queued on its PR. When polling sees the PR's head commit change, the app shows "Push detected on {PR title}, send 4 drafts?", with a one-line preview of what will be posted and an option to send automatically in future.
 - On send, `{commit}` placeholders are filled with a link to the new head commit, drafts are posted one by one, and "resolve when sent" is applied.
-- If sending fails, the text comes back into the box with the error, the draft stays, and a toast says so and offers Retry and Open. Nothing is lost silently.
+- If sending fails, the text comes back into the box with the error, the draft stays, and a toast says so and offers Retry and Open. A push prompt's sends sum up in one notice instead, saying how many weren't sent. Nothing is lost silently.
 - Drafts on the user's own PRs are not sent as a GitHub pending review, because that would add a "commented" review entry to the PR timeline on every batch.
 - **Start review** and **Add to review**, on a PR the user reviews, put a reply on code into their pending review on GitHub right away. `{commit}` is filled in the same way.
 - A new comment from the Files tab offers Send now, and on a PR the user reviews Start review or Add to review, but not Send after push. Once the PR's head has moved past the commit it was written on, it offers only Send now, which posts it on its own against that commit, so it can't land on the wrong lines. GitHub then shows it as outdated if those lines changed.
