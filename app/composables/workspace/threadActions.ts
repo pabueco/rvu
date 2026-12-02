@@ -1,7 +1,7 @@
 import type { AttachmentFile } from '@core/compose/attachments'
 import type { MentionableUser } from '@core/compose/editing'
 import { overrideTime } from '@core/compose/reply'
-import { latestActivityAt, MARKED_UNREAD, type ThreadView } from '@core/domain/threadView'
+import { latestActivityAt, MARKED_UNREAD, readThroughOf, type ThreadView } from '@core/domain/threadView'
 import { errorText } from '~/lib/errorText'
 import { nowIso } from '~/lib/time'
 import { services } from './services'
@@ -20,7 +20,7 @@ async function setReadThrough(threadKey: string, readThrough: string) {
 }
 
 // The host's clock, not ours, so a skewed clock can't hide a new message.
-export const markRead = (view: ThreadView) => setReadThrough(view.thread.key, latestActivityAt(view) ?? nowIso())
+export const markRead = (view: ThreadView) => setReadThrough(view.thread.key, readThroughOf(view) ?? nowIso())
 
 export const markUnread = (view: ThreadView) => setReadThrough(view.thread.key, MARKED_UNREAD)
 

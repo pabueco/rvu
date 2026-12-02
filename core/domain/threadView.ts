@@ -88,6 +88,17 @@ export function latestActivityAt(view: Pick<ThreadView, 'lastMessage' | 'reviewR
 }
 
 /**
+ * Where marking a thread read should reach: the newest of its messages and requests. A
+ * stand-in's time is this machine's, which could be ahead of GitHub's and hide the real
+ * message arriving next.
+ */
+export function readThroughOf(view: Pick<ThreadView, 'messages' | 'reviewRequest' | 'mergeTurn'>): string | null {
+  const confirmed = view.messages.filter(message => !message.unconfirmed)
+  const times = [...confirmed, view.reviewRequest, view.mergeTurn].flatMap(news => (news ? [news.at] : []))
+  return times.sort().at(-1) ?? null
+}
+
+/**
  * The merge turn, unless something someone said since the approval is still waiting on
  * the viewer. Once they've answered it, the approval is what's left to do.
  */

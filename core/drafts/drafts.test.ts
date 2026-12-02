@@ -8,6 +8,7 @@ import {
   draftThreadKey,
   editTargetOf,
   fillPlaceholders,
+  findPosted,
   isEditStale,
   isWorthKeeping,
   rebaseEdit,
@@ -401,6 +402,34 @@ describe('pendingAfterPush', () => {
     const fresh = { ...queued('B', 't2'), queuedAtHead: 'head2' }
     const [prompt] = pendingAfterPush([old, fresh], map(snap(pr({ headOid: 'head2' }))))
     expect(prompt!.drafts.map(d => d.threadKey)).toEqual(['A'])
+  })
+})
+
+describe('findPosted', () => {
+  const anchor: NewCommentAnchor = {
+    path: 'a.ts',
+    place: { subject: 'lines', side: 'new', startSide: 'new', start: 3, end: 5 },
+    commit: 'head1',
+  }
+  const newComment = draft({ anchor, status: 'sending', sendingAt: '2026-01-01T00:00:00Z' })
+  const posted: ConvEvent = {
+    id: 'c',
+    kind: 'comment',
+    prKey: 'o/r#1',
+    threadKey: 'T',
+    at: '2026-01-01T00:00:05Z',
+    actor: { login: 'me', kind: 'user' },
+    body: 'hello',
+  }
+  const onFile = thread({ path: 'a.ts' })
+
+  it('finds a new comment’s message by its file', () => {
+    expect(findPosted(newComment, snap(pr(), [onFile], [posted]), viewer)).toBe(posted)
+  })
+
+  it('doesn’t count a stand-in', () => {
+    const standIn = { ...posted, unconfirmed: true }
+    expect(findPosted(newComment, snap(pr(), [onFile], [standIn]), viewer)).toBeNull()
   })
 })
 
