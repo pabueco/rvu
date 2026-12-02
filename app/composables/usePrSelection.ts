@@ -122,6 +122,7 @@ async function requestReviewers(toast: Toast, logins: string[]) {
   const { snapshots, viewer } = useWorkspace()
   if (!viewer.value) return
   const by = viewer.value.login
+  const at = nowIso()
   const plans = bulkReviewRequests(
     selected.value.flatMap(m => snapshots.value.get(m.pr.key) ?? []),
     logins,
@@ -131,7 +132,7 @@ async function requestReviewers(toast: Toast, logins: string[]) {
     plans,
     ({ pr, logins }) => ({
       prKey: pr.key,
-      apply: snapshot => withReviewRequests(snapshot, { added: logins, removed: [], by, at: nowIso() }),
+      apply: snapshot => withReviewRequests(snapshot, { added: logins, removed: [], by, at }),
       send: () => services().host.requestReviewers(pr.repo, pr.number, logins),
       failureTitle: message => `Couldn’t ask for review: ${message}`,
     }),
