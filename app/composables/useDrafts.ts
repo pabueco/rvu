@@ -177,16 +177,19 @@ async function startSending(draft: Draft, how: ReplyHow, options: SendOptions): 
 
   const change = sentDraftChange(sending, how, renderLocally(plan.target?.body ?? ''), options)
   const settled = sendChange(change, { quiet: options.quiet }).then(async result => {
-    if (!result.ok) await failIfStillSending(sending.threadKey, result.error)
+    if (!result.ok) await failIfUntouched(sending, result.error)
     return result
   })
   return { settled }
 }
 
-/** `sendDraft` keeps its own failures on the draft. One before it got that far would leave the draft locked. */
-async function failIfStillSending(key: string, error: string) {
-  const current = drafts.value.get(key)
-  if (current?.status === 'sending') await persist({ ...current, status: 'failed', error, updatedAt: nowIso() })
+/**
+ * `sendDraft` keeps its own failures on the draft. One before it got that far would leave the draft locked.
+ * Only this send's own draft is failed: sending again meanwhile saved a new one, which mustn't take this error.
+ */
+async function failIfUntouched(sending: Draft, error: string) {
+  if (drafts.value.get(sending.threadKey) !== sending) return
+  await persist({ ...sending, status: 'failed', error, updatedAt: nowIso() })
 }
 
 function sentDraftChange(draft: Draft, how: ReplyHow, bodyHtml: string, options: SendOptions): Change {
@@ -198,12 +201,16 @@ function sentDraftChange(draft: Draft, how: ReplyHow, bodyHtml: string, options:
     apply: s => (viewer ? withSentDraft(s, { draft, how, viewer, at, bodyHtml }) : s),
     send: confirmed => sendInTurn(draft.threadKey, confirmed, how, options.overwrite),
     failureTitle: message => `Couldn’t send your ${nounOf(draft)}: ${message}`,
-    retry: () => {
-      const now = drafts.value.get(draft.threadKey)
-      if (now) void send(now, how, { overwrite: options.overwrite })
-    },
+    retry: () => void retrySend(draft.threadKey, how, options.overwrite),
     open: { label: 'Open', onClick: () => void openDraft(draft) },
   }
+}
+
+/** What was typed just before Retry goes out too. */
+async function retrySend(key: string, how: ReplyHow, overwrite?: boolean) {
+  await flushText(key)
+  const draft = drafts.value.get(key)
+  if (draft) await send(draft, how, { overwrite })
 }
 
 function nounOf(draft: Draft) {

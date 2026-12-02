@@ -138,6 +138,19 @@ describe('sending', () => {
     expect(app.draftStatus(thread.key)).toBeNull()
   })
 
+  it('Retry sends what was typed just before it', async () => {
+    const { world, thread } = await worldWithThread()
+    const app = await boot(world)
+    app.type(thread.key, 'On it')
+    world.github.failNext('replyToThread', new Error('GitHub is down'))
+    await app.send(thread.key)
+
+    app.type(thread.key, 'On it now')
+    await app.chooseOnToast('Retry')
+
+    expect(world.github.writes).toEqual([{ method: 'replyToThread', args: [thread.remoteId, 'On it now', null] }])
+  })
+
   it('emptying the box while a reply sends leaves its draft alone', async () => {
     const { world, thread } = await worldWithThread()
     const app = await boot(world)
@@ -778,6 +791,30 @@ describe('edit drafts', () => {
 
     expect(await app.saveEdit(main.key, mine.id)).toBe(true)
     expect(world.github.writes).toEqual([{ method: 'editMessage', args: [remote, 'New'] }])
+  })
+
+  it('sending again before the failed send is read again keeps the new send going', async () => {
+    const { world, main, mine, key } = await worldWithMyComment()
+    const app = await boot(world)
+    world.github.failNext('editMessage', new Error('boom'))
+    // An edit reads the PR before its call. The first send's read goes through; the read after it fails, and the
+    // second send's own read, wait.
+    world.github.holdNext('fetchPulls')()
+    const releaseReadAfterFailure = world.github.holdNext('fetchPulls')
+    const releaseSecondRead = world.github.holdNext('fetchPulls')
+    app.typeEdit(main.key, mine.id, 'New')
+    await app.saveEdit(main.key, mine.id)
+    expect(app.draftStatus(key)).toEqual({ status: 'failed', error: 'boom' })
+
+    expect(await app.saveEdit(main.key, mine.id)).toBe(true)
+    releaseReadAfterFailure()
+    await app.settle()
+    expect(app.draftStatus(key)).toEqual({ status: 'sending', error: null })
+
+    releaseSecondRead()
+    await app.settle()
+    expect(world.github.writes).toEqual([{ method: 'editMessage', args: [remote, 'New'] }])
+    expect(app.draftText(key)).toBeNull()
   })
 
   it('an upload that finishes after its editor closed lands in the edit draft', async () => {
