@@ -16,7 +16,6 @@ const rootClass = computed(() => [
   { 'sticky top-0 z-10': !props.collapsed },
   showsPinned.value ? 'border-default' : 'border-transparent',
 ])
-const lineClass = computed(() => (props.collapsed || showsPinned.value ? 'border-transparent' : 'border-accented'))
 </script>
 
 <template>
@@ -27,7 +26,7 @@ const lineClass = computed(() => (props.collapsed || showsPinned.value ? 'border
         <span class="text-sm font-semibold text-highlighted">{{ label }}</span>
         <span class="text-xs text-muted tabular-nums">{{ count }}</span>
       </span>
-      <span class="ms-1 flex-1 border-t" :class="lineClass" />
+      <div class="ms-1 flex-1 border-t border-transparent" />
       <!-- Collapsed, it still says when something in it needs the viewer. -->
       <template v-if="collapsed && rollup">
         <PrGlyph v-if="rollup.yourMove" tone="action" title="Your move" />
