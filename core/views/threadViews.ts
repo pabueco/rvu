@@ -1,7 +1,7 @@
 import { STATE_LABELS, STATE_ORDER, type ThreadState } from '../domain/threadState'
 import { latestActivityAt, type ThreadView } from '../domain/threadView'
 import type { PullRequest } from '../domain/types'
-import { isLongWait } from './overview'
+import { isLongWait, type OverviewSort } from './overview'
 import { isPage, type Selection } from './selection'
 
 export interface ViewGroup {
@@ -34,6 +34,15 @@ export function runView(view: ViewDefinition, threads: ThreadView[]): ViewGroup[
 /** The time a thread's card shows, so lists read in the order they look. */
 const lastActivity = (t: ThreadView) => latestActivityAt(t) ?? t.review?.at ?? t.awaitingSince ?? t.pr.updatedAt
 export const newestFirst = (a: ThreadView, b: ThreadView) => lastActivity(b).localeCompare(lastActivity(a))
+
+/** Orders by when the thread's turn began, not by its last message, so a reply that didn't change whose turn it is doesn't reset the wait. */
+export const longestWaitingFirst = (a: ThreadView, b: ThreadView) =>
+  (a.awaitingSince ?? lastActivity(a)).localeCompare(b.awaitingSince ?? lastActivity(b))
+
+export const THREAD_SORTS: Record<OverviewSort, (a: ThreadView, b: ThreadView) => number> = {
+  activity: newestFirst,
+  waiting: longestWaitingFirst,
+}
 
 export const inboxView: ViewDefinition = {
   id: 'inbox',
