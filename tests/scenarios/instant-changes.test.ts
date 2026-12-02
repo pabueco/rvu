@@ -64,6 +64,22 @@ describe('resolving', () => {
     expect(app.isResolved(a.key)).toBe(true)
   })
 
+  it('a failure shows as soon as GitHub turns the call down, before the PR is read again', async () => {
+    const { world, a } = await worldWithThreads()
+    const app = await boot(world)
+    world.github.failNext('setThreadResolved', new HostError('server', 'boom'))
+    const releaseRead = world.github.holdNext('fetchPulls')
+
+    await app.resolve(a.key, true)
+
+    expect(app.isResolved(a.key)).toBe(false)
+    expect(world.toasts.map(toast => toast.title)).toEqual([expect.stringContaining('boom')])
+
+    releaseRead()
+    await app.settle()
+    expect(world.toasts).toHaveLength(1)
+  })
+
   it('a sync that lands mid-send doesn’t flip it back', async () => {
     const { world, first, a } = await worldWithThreads()
     const app = await boot(world)
@@ -72,8 +88,10 @@ describe('resolving', () => {
     await app.resolve(a.key, true)
     // So the sync reads the PR again, with the thread still open on GitHub.
     world.github.updatePullRequest(first.key, { updatedAt: '2026-01-01T00:00:10Z' })
+    const readsBefore = world.github.calls('fetchPulls')
     await app.passTime(FOCUSED_INTERVAL_MS)
 
+    expect(world.github.calls('fetchPulls')).toBeGreaterThan(readsBefore)
     expect(app.isResolved(a.key)).toBe(true)
   })
 })

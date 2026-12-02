@@ -65,19 +65,14 @@ function drop(change: UnconfirmedChange) {
   republish(change.prKey)
 }
 
-/** Shows the change at once and sends it in turn. Resolves once settled. `quiet`: no toast, the caller sums up. */
+/**
+ * Shows the change at once and sends it in turn. Resolves once settled, after its PR is read again.
+ * A failure is reported as soon as the call fails. `quiet`: no toast, the caller sums up.
+ */
 export function sendChange(change: Change, options: { quiet?: boolean } = {}): Promise<ChangeResult> {
-  const settled = queue(change)
-
-  if (!options.quiet) {
-    void settled.then(result => {
-      if (!result.ok) report(change, result.error)
-    })
+  const onFailure = (error: string) => {
+    if (!options.quiet) report(change, error)
   }
-  return settled
-}
-
-function queue(change: Change): Promise<ChangeResult> {
   const entry: UnconfirmedChange = { id: crypto.randomUUID(), prKey: change.prKey, apply: change.apply }
 
   // A change that can't be applied would break every later `show` of its PR, so it never gets in.
@@ -85,23 +80,32 @@ function queue(change: Change): Promise<ChangeResult> {
     const confirmed = services().engine.get(change.prKey)
     if (confirmed) change.apply(confirmed)
   } catch (e) {
-    return Promise.resolve({ ok: false, error: errorText(e) })
+    const error = errorText(e)
+    onFailure(error)
+    return Promise.resolve({ ok: false, error })
   }
 
   unconfirmed.value = [...unconfirmed.value, entry]
   republish(change.prKey)
 
-  const run = () => sendAndReadAgain(change, entry)
+  const run = () => sendAndReadAgain(change, entry, onFailure)
   // Either way the earlier change ended, so a rejected one can't hold up this PR for good.
   const settled = (lastOnPr.get(change.prKey) ?? Promise.resolve()).then(run, run)
   lastOnPr.set(change.prKey, settled)
   return settled
 }
 
-async function sendAndReadAgain(change: Change, entry: UnconfirmedChange): Promise<ChangeResult> {
+async function sendAndReadAgain(
+  change: Change,
+  entry: UnconfirmedChange,
+  onFailure: (error: string) => void,
+): Promise<ChangeResult> {
   const { engine } = services()
   const result = await callInTurn(() => change.send(engine.get(change.prKey)))
-  if (!result.ok) drop(entry)
+  if (!result.ok) {
+    drop(entry)
+    onFailure(result.error)
+  }
 
   // Even after a failure, as one of several steps may have gone through.
   try {
