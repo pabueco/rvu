@@ -50,17 +50,22 @@ const host = computed(() => {
 })
 const menu = computed(() => {
   const view = props.thread.view
-  const copyForAgent = view?.thread.kind === 'code' && {
-    label: 'Copy for agent',
-    icon: 'i-lucide-bot',
-    onSelect: () => copy(threadForAgent(view), 'thread for an agent', { showText: false }),
-  }
+  const copyForAgent =
+    view?.thread.kind === 'code'
+      ? [
+          {
+            label: 'Copy for agent',
+            icon: 'i-lucide-bot',
+            onSelect: () => void copy(threadForAgent(view), 'thread for an agent', { showText: false }),
+          },
+        ]
+      : []
 
   return [
     [
       { label: `Open on ${host.value}`, icon: 'i-lucide-external-link', onSelect: () => openExternal(url.value) },
       { label: 'Copy link', icon: 'i-lucide-link', onSelect: () => copy(url.value, 'link') },
-      ...(copyForAgent ? [copyForAgent] : []),
+      ...copyForAgent,
     ],
   ]
 })

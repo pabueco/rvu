@@ -37,6 +37,12 @@ describe('threadForAgent', () => {
     )
   })
 
+  it('fences a hunk that contains backticks with a longer fence', () => {
+    const text = threadForAgent(view({ diffHunk: '@@ -1 +1 @@\n+```js' }))
+
+    expect(text.endsWith(['````diff', '@@ -1 +1 @@\n+```js', '````'].join('\n'))).toBe(true)
+  })
+
   it('names an outdated thread’s file without lines', () => {
     const text = threadForAgent(view({ lineRange: null }))
 

@@ -16,7 +16,15 @@ export function threadForAgent({ thread, pr, messages }: Pick<ThreadView, 'threa
     .filter(message => !message.minimized)
     .map(message => `@${message.actor?.login ?? 'ghost'}: ${(message.body ?? '').trim()}`)
 
-  const hunk = thread.diffHunk ? ['```diff\n' + thread.diffHunk + '\n```'] : []
+  const hunk = thread.diffHunk ? [fenced(thread.diffHunk, 'diff')] : []
 
   return [header, ...conversation, ...hunk].join('\n\n')
+}
+
+/** Fenced one backtick longer than any run inside, so a hunk of markdown can't close it early. */
+function fenced(text: string, language: string): string {
+  const longestRun = Math.max(0, ...(text.match(/`+/g) ?? []).map(run => run.length))
+  const fence = '`'.repeat(Math.max(3, longestRun + 1))
+
+  return `${fence}${language}\n${text}\n${fence}`
 }

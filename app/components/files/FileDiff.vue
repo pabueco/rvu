@@ -70,12 +70,14 @@ const noLines = computed(() => {
   return 'No diff to show. It’s a binary file, or too large.'
 })
 
-const whole = computed(() => Boolean(file.value && files.wholeFiles.value.has(file.value.path)))
+const isWholeFile = computed(() => Boolean(file.value && files.wholeFiles.value.has(file.value.path)))
 /** Only a changed file has unchanged lines to show, and they come from its contents. */
 const canShowWhole = computed(() => {
   const status = file.value?.status
   return (status === 'modified' || status === 'renamed') && Boolean(patch.value && loadContents.value && !folded.value)
 })
+/** The toggle can be on for a path that is shown differently elsewhere, so the diff also needs the toggle to be offered. */
+const whole = computed(() => isWholeFile.value && canShowWhole.value)
 
 function setWhole(on: boolean) {
   const current = file.value
@@ -102,7 +104,7 @@ const menu = computed(() => [
             label: 'Show whole file',
             icon: 'i-lucide-unfold-vertical',
             type: 'checkbox' as const,
-            checked: whole.value,
+            checked: isWholeFile.value,
             onUpdateChecked: setWhole,
           },
         ],
