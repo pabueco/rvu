@@ -1,7 +1,11 @@
 <script setup lang="ts">
 const { open, query, focusRequests, total, currentIndex, step, close } = useFind()
 
+const bar = useTemplateRef<HTMLElement>('bar')
 const input = useTemplateRef<{ inputRef: HTMLInputElement | null }>('input')
+
+/** Where focus was before the bar took it. */
+let previousFocus: HTMLElement | null = null
 
 const count = computed(() => {
   if (!query.value.trim()) return ''
@@ -25,19 +29,38 @@ async function focusInput() {
   const element = input.value?.inputRef
   if (!element) return
 
+  rememberFocus()
   focusAndSelect(element)
   requestAnimationFrame(() => {
     if (document.activeElement !== element) focusAndSelect(element)
   })
 }
 
+function rememberFocus() {
+  const active = document.activeElement
+
+  if (active instanceof HTMLElement && !bar.value?.contains(active)) previousFocus = active
+}
+
+// Gives focus back as a browser does. Left on the page, keys would fire its single-key
+// shortcuts instead of reaching the editor the viewer was typing in.
+function restoreFocus() {
+  if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true })
+
+  previousFocus = null
+}
+
 onMounted(focusInput)
 watch(focusRequests, focusInput)
+watch(open, (isOpen) => {
+  if (!isOpen) restoreFocus()
+})
 </script>
 
 <template>
   <div
     v-if="open"
+    ref="bar"
     data-find-skip
     class="flex items-center gap-2 rounded-lg border border-default bg-default py-1.5 ps-1.5 pe-1.5 text-sm shadow-lg"
     role="search"
@@ -50,10 +73,10 @@ watch(focusRequests, focusInput)
       placeholder="Find"
       aria-label="Find"
       @keydown.enter.exact="step(1)"
-      @keydown.shift.enter="step(-1)"
+      @keydown.shift.enter.exact="step(-1)"
       @keydown.esc="close"
     />
-    <span class="min-w-16 text-center text-muted tabular-nums">{{ count }}</span>
+    <span class="w-24 text-center text-muted tabular-nums" aria-live="polite">{{ count }}</span>
     <UButton
       icon="i-lucide-chevron-up"
       variant="ghost"
