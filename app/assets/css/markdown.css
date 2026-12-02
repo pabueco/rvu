@@ -6,12 +6,14 @@
 .markdown-body {
   --bgColor-default: transparent;
   --bgColor-muted: color-mix(in oklab, var(--ui-bg-elevated) 60%, transparent);
-  --bgColor-neutral-muted: var(--ui-bg-elevated);
+  --bgColor-neutral-muted: color-mix(in oklab, var(--ui-bg-accented) 50%, var(--ui-bg-elevated));
   --borderColor-default: var(--ui-border-accented);
   --borderColor-muted: var(--ui-border);
   --fgColor-default: var(--ui-text);
   --fgColor-muted: var(--ui-text-muted);
   --fgColor-accent: var(--ui-primary);
+  /* Toward the text color, so it darkens in light mode and lightens in dark. */
+  --code-bg-hover: color-mix(in oklab, var(--bgColor-neutral-muted) 88%, var(--ui-text));
   --fontStack-monospace: var(--font-mono);
   font-family: inherit;
   font-size: var(--content-font-size);
@@ -43,16 +45,20 @@
   list-style: none;
 }
 
-/* Stands out from a card's background, which is itself a tint of `--ui-bg-elevated`. */
+/* The same as inline code, a step above a card's background, which is itself a tint of `--ui-bg-elevated`. */
 .markdown-body pre {
-  background-color: var(--ui-bg-elevated);
+  background-color: var(--bgColor-neutral-muted);
 }
 /* Outside the `<pre>`, so it stays in the corner when long lines scroll. */
 .markdown-body .code-block {
   position: relative;
 }
 .markdown-body .code-copy {
-  @apply absolute top-1.5 right-1.5 flex size-6 items-center justify-center rounded border border-default bg-elevated text-muted opacity-0 hover:text-default;
+  @apply absolute top-1.5 right-1.5 flex size-6 items-center justify-center rounded border text-muted opacity-0 hover:text-default;
+  border-color: var(--code-bg-hover);
+}
+.markdown-body .code-copy:hover {
+  background-color: var(--code-bg-hover);
 }
 .markdown-body .code-block:hover .code-copy,
 .markdown-body .code-copy:focus-visible {
@@ -63,9 +69,13 @@
 .markdown-body :not(pre) > code {
   overflow-wrap: anywhere;
 }
-/* Click to copy. Matches `inlineCodeToCopy`. */
+/* Click to copy. Matches `inlineCodeToCopy`. The hover tint hints at it. */
 .markdown-body code:not(pre code, a code, summary code) {
   cursor: pointer;
+  transition: background-color 150ms;
+}
+.markdown-body code:not(pre code, a code, summary code):hover {
+  background-color: var(--code-bg-hover);
 }
 
 /*
