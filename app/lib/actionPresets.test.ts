@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest'
+import { validateAction } from '@core/actions/action'
+import { PR_VARIABLES } from '@core/actions/env'
+import { ACTION_PRESETS } from './actionPresets'
+
+/** The text outside double quotes, where an expanded variable would be split into words. */
+function unquoted(command: string): string {
+  return command
+    .split('"')
+    .filter((_, index) => index % 2 === 0)
+    .join(' ')
+}
+
+describe('ACTION_PRESETS', () => {
+  it('every preset can be saved', () => {
+    for (const preset of ACTION_PRESETS) expect(validateAction(preset)).toBeNull()
+  })
+
+  it('names are unique', () => {
+    const names = ACTION_PRESETS.map(preset => preset.name)
+    expect(new Set(names).size).toBe(ACTION_PRESETS.length)
+  })
+
+  it('known variables', () => {
+    const known = PR_VARIABLES.map(variable => variable.name)
+    const used = ACTION_PRESETS.flatMap(preset => [...preset.command.matchAll(/\$(RVU_\w+)/g)].map(match => match[1]))
+
+    expect(used.length).toBeGreaterThan(0)
+    for (const name of used) expect(known).toContain(name)
+  })
+
+  it('quoted', () => {
+    for (const preset of ACTION_PRESETS) expect(unquoted(preset.command)).not.toContain('$RVU_')
+  })
+
+  // Nobody types `q` into a background run, so a pager would wait forever.
+  it('no pager', () => {
+    const background = ACTION_PRESETS.filter(preset => preset.mode === 'background')
+    for (const preset of background) expect(preset.command).not.toMatch(/\bgit (log|diff)\b/)
+  })
+
+  it('one of each kind', () => {
+    const commands = ACTION_PRESETS.map(preset => preset.command)
+    expect(commands.some(command => command.startsWith('claude '))).toBe(true)
+    expect(commands.some(command => command.startsWith('codex '))).toBe(true)
+    expect(commands.some(command => command.includes('git '))).toBe(true)
+  })
+})
