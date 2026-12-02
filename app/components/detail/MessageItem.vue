@@ -80,6 +80,10 @@ const hasBody = computed(
 )
 
 const absolute = computed(() => new Date(props.event.at).toLocaleString())
+const when = computed(() => (props.event.unconfirmed ? 'Sending…' : shortAgo(props.event.at, props.now)))
+
+// A second edit would only type into a draft that sending won't pick up again.
+const editSending = computed(() => drafts.value.get(editKey(props.view.pr.key, props.event.id))?.status === 'sending')
 
 // A folded row among cards is inset so its avatar sits on the line, which runs through the cards' avatars.
 const layout = computed(() => {
@@ -149,7 +153,10 @@ watch(descriptionEditRequest, request => {
         <InlineTag v-if="isBot" class="text-muted">bot</InlineTag>
         <DetailReviewBadge v-if="event.reviewState" :state="event.reviewState" />
         <span class="min-w-0 flex-1 truncate text-muted">{{ preview }}</span>
-        <time :datetime="event.at" :title="absolute" class="text-xs text-muted">{{ shortAgo(event.at, now) }}</time>
+        <span class="flex items-center gap-1 text-xs text-muted">
+          <UIcon v-if="event.unconfirmed" name="i-lucide-loader-circle" class="size-3 animate-spin" />
+          <time :datetime="event.at" :title="absolute">{{ when }}</time>
+        </span>
         <UIcon name="i-lucide-chevron-right" class="size-3 shrink-0 text-dimmed" />
       </span>
     </button>
@@ -184,9 +191,15 @@ watch(descriptionEditRequest, request => {
           <AppTooltip v-if="event.pending" text="In your review. Nobody sees it until you submit the review.">
             <UBadge label="Pending" variant="soft" color="draft" />
           </AppTooltip>
-          <span class="min-w-0 truncate text-xs text-muted">
-            <time :datetime="event.at" :title="absolute">{{ shortAgo(event.at, now) }}</time>
-            <span v-if="event.editedAt" :title="`Edited ${new Date(event.editedAt).toLocaleString()}`"> · edited</span>
+          <span class="flex min-w-0 items-center gap-1 truncate text-xs text-muted">
+            <UIcon v-if="event.unconfirmed" name="i-lucide-loader-circle" class="size-3 shrink-0 animate-spin" />
+            <time :datetime="event.at" :title="absolute">{{ when }}</time>
+            <span
+              v-if="event.editedAt && !event.unconfirmed"
+              :title="`Edited ${new Date(event.editedAt).toLocaleString()}`"
+            >
+              · edited</span
+            >
           </span>
           <AppTooltip text="Collapse">
             <UButton
@@ -200,7 +213,13 @@ watch(descriptionEditRequest, request => {
               @click="open = false"
             />
           </AppTooltip>
-          <DetailMessageActions v-if="!editing" :event="event" :view="view" @edit="startEdit" />
+          <DetailMessageActions
+            v-if="!editing && !event.unconfirmed"
+            :event="event"
+            :view="view"
+            :edit-sending="editSending"
+            @edit="startEdit"
+          />
         </header>
         <DetailMessageEditor
           v-if="editing && editTarget"

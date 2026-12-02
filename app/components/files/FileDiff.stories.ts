@@ -1,5 +1,13 @@
 import preview from '../../../.storybook/preview'
-import { API, fileTexts, prFiles, prs, snapshots } from '../../../.storybook/fixtures'
+import {
+  API,
+  fileTexts,
+  prFiles,
+  prs,
+  sendingComment,
+  sendingCommentDraft,
+  snapshots,
+} from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
 import { withWorkspace } from '../../../.storybook/workspace'
 import { usePrFiles } from '~/composables/usePrFiles'
@@ -27,3 +35,14 @@ const picked = (path: string) => withWorkspace({ setup: () => usePrFiles().selec
 export const Changed = meta.story({ decorators: [picked('server/export.ts')] })
 export const Added = meta.story({ decorators: [picked('server/rateLimit.ts')] })
 export const Markdown = meta.story({ decorators: [picked('docs/limits.md')] })
+
+/** A comment on line 13, shown at once as sending. */
+export const CommentSending = meta.story({
+  decorators: [
+    withWorkspace({
+      snapshots: [...snapshots.filter(s => s.pr.key !== sendingComment.pr.key), sendingComment],
+      drafts: [sendingCommentDraft],
+    }),
+    picked('server/export.ts'),
+  ],
+})

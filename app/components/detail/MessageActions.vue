@@ -6,7 +6,7 @@ import type { ThreadView } from '@core/domain/threadView'
 import { canReplyIn, type ConvEvent, type ReactionContent } from '@core/domain/types'
 import { openExternal } from '~/platform/tauri'
 
-const props = defineProps<{ event: ConvEvent; view: ThreadView }>()
+const props = defineProps<{ event: ConvEvent; view: ThreadView; editSending: boolean }>()
 const emit = defineEmits<{ edit: [] }>()
 
 const { providerOf, currentLinkComments } = useWorkspace()
@@ -127,7 +127,7 @@ const menu = computed(() => {
         ]
       : []),
     [
-      ...(event.body && event.remote?.can.edit
+      ...(event.body && event.remote?.can.edit && !props.editSending
         ? [{ label: 'Edit', icon: 'i-lucide-pencil', onSelect: whenClosed(() => emit('edit')) }]
         : []),
       ...(event.remote?.can.delete
