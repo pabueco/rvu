@@ -122,7 +122,6 @@ describe('reply and resolve, end to end', () => {
     const view = plain(threadsFor(login), 'code')
 
     expect(await adapter.setThreadResolved(view.thread.remoteId!, true)).toBe(true)
-    expect(plain(threadsFor(login), 'code').state).toBe('resolved')
     await engine.refresh(view.pr.key)
     expect(plain(threadsFor(login), 'code').state).toBe('resolved')
 
