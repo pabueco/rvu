@@ -320,7 +320,21 @@ describe('the pending review', () => {
     expect(world.toasts).toEqual([])
   })
 
-  it('a failed discard shows a toast', async () => {
+  it('discarding it takes the review away at once', async () => {
+    const { world } = await worldWithPendingReview()
+    const app = await boot(world)
+    await app.openPr(1)
+    const release = world.github.holdNext('deletePendingReview')
+
+    await app.command('discard pending review', 1)
+    expect(app.pendingReviewComments()).toEqual([])
+
+    release()
+    await app.settle()
+    expect(app.pendingReviewComments()).toEqual([])
+  })
+
+  it('a failed discard brings the review back and shows a toast', async () => {
     const { world } = await worldWithPendingReview()
     const app = await boot(world)
     world.github.failNext('deletePendingReview', new Error('GitHub is down'))
@@ -328,7 +342,8 @@ describe('the pending review', () => {
     await app.command('discard pending review', 1)
 
     expect(world.github.writes).toEqual([])
-    expect(world.toasts).toEqual([{ title: 'GitHub is down', color: 'error' }])
+    expect(app.pendingReviewComments()).toEqual(['pc1', 'pc2'])
+    expect(world.toasts).toMatchObject([{ title: 'Couldn’t discard the review: GitHub is down', color: 'error' }])
   })
 })
 
@@ -337,9 +352,22 @@ describe('renaming a PR', () => {
     const { world } = await worldWithPr()
     const app = await boot(world)
 
-    expect(await app.setTitle(1, 'Fix the login')).toBe(true)
+    await app.setTitle(1, 'Fix the login')
 
     expect(world.github.writes).toEqual([{ method: 'setPrTitle', args: ['n1', 'Fix the login'] }])
+    expect(app.prInfo(1).title).toBe('Fix the login')
+  })
+
+  it('a new title shows at once, and a failed one comes back with Retry', async () => {
+    const { world } = await worldWithPr()
+    const app = await boot(world)
+    const release = world.github.holdNext('setPrTitle')
+
+    await app.setTitle(1, 'Fix the login')
+    expect(app.prInfo(1).title).toBe('Fix the login')
+
+    release()
+    await app.settle()
     expect(app.prInfo(1).title).toBe('Fix the login')
   })
 
@@ -348,7 +376,8 @@ describe('renaming a PR', () => {
     const app = await boot(world)
     world.github.failNext('setPrTitle', new Error('GitHub is down'))
 
-    expect(await app.setTitle(1, 'Fix the login')).toBe(false)
+    await app.setTitle(1, 'Fix the login')
+
     // It stays until it's used, as after leaving the PR, Retry is the way back to what was typed.
     expect(world.toasts).toMatchObject([
       { title: 'Couldn’t save the title of o/r #1: GitHub is down', color: 'error', duration: 0 },
@@ -431,6 +460,19 @@ describe('changing the state of one PR', () => {
     expect(app.prInfo(1)).toMatchObject({ status: 'closed', isDraft: false })
   })
 
+  it('closing shows at once', async () => {
+    const { world } = await worldWithPr()
+    const app = await boot(world)
+    const release = world.github.holdNext('changePrState')
+
+    await app.setPrState(1, 'closed')
+    expect(app.prInfo(1).status).toBe('closed')
+
+    release()
+    await app.settle()
+    expect(app.prInfo(1).status).toBe('closed')
+  })
+
   it('reopening a closed PR as a draft takes both steps, reopening first', async () => {
     const { world } = await worldWithPr()
     const app = await boot(world)
@@ -463,7 +505,7 @@ describe('changing the state of one PR', () => {
 
     await app.setPrState(1, 'closed')
 
-    expect(world.toasts).toEqual([{ title: 'GitHub is down', color: 'error' }])
+    expect(world.toasts).toMatchObject([{ title: 'Couldn’t change the PR’s state: GitHub is down', color: 'error' }])
     expect(world.github.writes).toEqual([])
     expect(app.prInfo(1).status).toBe('open')
   })
@@ -484,6 +526,21 @@ describe('choosing the reviewers of one PR', () => {
     ])
     expect(app.prInfo(1).reviewRequests).toEqual(['Bob', 'carol'])
     expect(world.toasts).toEqual([{ title: 'Asked @carol for review', description: 'Stopped asking @dave.' }])
+  })
+
+  it('asking a reviewer shows at once, and says so once it went through', async () => {
+    const { world } = await worldWithPr()
+    const app = await boot(world)
+    const release = world.github.holdNext('requestReviewers')
+
+    await app.setReviewers(1, ['anna'])
+    expect(app.prInfo(1).reviewRequests).toContain('anna')
+    expect(world.toasts).toEqual([])
+
+    release()
+    await app.settle()
+    expect(app.prInfo(1).reviewRequests).toContain('anna')
+    expect(world.toasts).toEqual([{ title: 'Asked @anna for review' }])
   })
 
   it('says who was asked', async () => {
@@ -523,7 +580,7 @@ describe('choosing the reviewers of one PR', () => {
 
     await app.setReviewers(1, ['carol'])
 
-    expect(world.toasts).toEqual([{ title: 'GitHub is down', color: 'error' }])
+    expect(world.toasts).toMatchObject([{ title: 'Couldn’t change the reviewers: GitHub is down', color: 'error' }])
     expect(world.github.writes).toEqual([])
     expect(app.prInfo(1).reviewRequests).toEqual(['dave'])
   })
@@ -553,6 +610,20 @@ describe('choosing the labels of one PR', () => {
     ])
     expect(app.prInfo(1).labels).toEqual(['docs', 'frontend'])
     expect(world.toasts).toEqual([])
+  })
+
+  it('labels show at once', async () => {
+    const world = await worldWithLabels(BUG)
+    const app = await boot(world)
+    await app.loadRepoLabels('o/r')
+    const release = world.github.holdNext('addLabels')
+
+    await app.setLabels(1, ['L1'], ['L1', 'L3'])
+    expect(app.prInfo(1).labels).toContain('frontend')
+
+    release()
+    await app.settle()
+    expect(app.prInfo(1).labels).toEqual(['bug', 'frontend'])
   })
 
   it('leaves a label added since the picker opened alone', async () => {
@@ -594,7 +665,7 @@ describe('choosing the labels of one PR', () => {
 
     await app.setLabels(1, [], ['L3'])
 
-    expect(world.toasts).toEqual([{ title: 'Could not resolve to a node', color: 'error' }])
+    expect(world.toasts).toMatchObject([{ title: 'Couldn’t change the labels: Could not resolve to a node', color: 'error' }])
     expect(world.github.calls('fetchPulls')).toBe(readsBefore + 1)
   })
 })
@@ -782,5 +853,68 @@ describe('bulk changes', () => {
     expect(world.toasts).toEqual([
       { title: '1 of 2 PRs couldn’t be changed', description: `#${failedNumber}: GitHub is down`, color: 'error' },
     ])
+  })
+})
+
+describe('reacting to and deleting a message', () => {
+  /** Anna's question, and the viewer's own reply under it, which can be reacted to and deleted. */
+  async function worldWithReply() {
+    const setup = await worldWithPr()
+    const reply: ConvEvent = {
+      ...comment(setup.thread.key, setup.pullRequest.key, me, '2025-12-31T10:05:00Z', 'Because'),
+      id: 'reply',
+      remote: { kind: 'review_comment', id: 'rc1', can: { edit: true, delete: true, react: true } },
+    }
+    setup.world.github.updatePullRequest(setup.pullRequest.key, {}, [reply])
+    return { ...setup, reply }
+  }
+
+  it('a reaction shows at once', async () => {
+    const { world, thread, reply } = await worldWithReply()
+    const app = await boot(world)
+    const release = world.github.holdNext('setReaction')
+
+    await app.react(thread.key, reply.id, 'HEART')
+    expect(app.reactions(thread.key, reply.id)).toEqual([{ content: 'HEART', count: 1, mine: true }])
+
+    release()
+    await app.settle()
+    expect(app.reactions(thread.key, reply.id)).toEqual([{ content: 'HEART', count: 1, mine: true }])
+    expect(world.github.writes).toEqual([{ method: 'setReaction', args: ['rc1', 'HEART', true] }])
+  })
+
+  it('a refused reaction goes away and says so', async () => {
+    const { world, thread, reply } = await worldWithReply()
+    const app = await boot(world)
+    world.github.failNext('setReaction', new Error('GitHub is down'))
+
+    await app.react(thread.key, reply.id, 'HEART')
+
+    expect(app.reactions(thread.key, reply.id)).toEqual([])
+    expect(world.toasts).toMatchObject([{ title: 'Couldn’t react: GitHub is down', color: 'error' }])
+  })
+
+  it('a deleted message goes at once', async () => {
+    const { world, thread, reply } = await worldWithReply()
+    const app = await boot(world)
+    const release = world.github.holdNext('deleteMessage')
+
+    await app.deleteMessage(thread.key, reply.id)
+    expect(app.threadMessages(thread.key)).not.toContain(reply.id)
+
+    release()
+    await app.settle()
+    expect(app.threadMessages(thread.key)).not.toContain(reply.id)
+  })
+
+  it('a deleted message comes back if GitHub refuses', async () => {
+    const { world, thread, reply } = await worldWithReply()
+    const app = await boot(world)
+    world.github.failNext('deleteMessage', new Error('GitHub is down'))
+
+    await app.deleteMessage(thread.key, reply.id)
+
+    expect(app.threadMessages(thread.key)).toContain(reply.id)
+    expect(world.toasts).toMatchObject([{ title: 'Couldn’t delete the comment: GitHub is down', color: 'error' }])
   })
 })

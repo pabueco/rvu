@@ -1,6 +1,7 @@
 import type { ConvEvent, ReactionContent, ReactorLists } from '@core/domain/types'
-import { useAttempt } from './useAttempt'
+import { withoutMessage, withReaction } from '@core/domain/unconfirmed'
 import { services } from './workspace/services'
+import { sendChange } from './workspace/unconfirmed'
 
 /** By message and its counts, so a new reaction asks again and a thread opened again doesn't. */
 const reactorLists = new Map<string, Promise<ReactorLists>>()
@@ -21,29 +22,32 @@ function reactorsOf(event: ConvEvent): Promise<ReactorLists | null> {
   })
 }
 
-/** Changing a message on the host. Each returns whether it worked, and reports it if not. */
+/** Changing a message on the host. Each shows at once, and a refusal comes back with a toast. */
 export function useMessageActions() {
-  const attempt = useAttempt()
-
-  /** The host's rendering of the text comes with this, and a failure only delays it to the next poll. */
-  const refresh = (event: ConvEvent) =>
-    services()
-      .engine.refresh(event.prKey)
-      .catch(() => null)
-
   return {
     reactorsOf,
-    react: (event: ConvEvent, content: ReactionContent) =>
-      attempt(async () => {
-        const { host, engine } = services()
-        const on = !event.reactions?.some(r => r.content === content && r.viewerReacted)
-        const reactions = await host.setReaction(event.remote!.id, content, on)
-        await engine.applyReactions(event.prKey, event.id, reactions)
-      }),
-    remove: (event: ConvEvent) =>
-      attempt(async () => {
-        await services().host.deleteMessage(event.remote!)
-        await refresh(event)
-      }),
+    react: (event: ConvEvent, content: ReactionContent) => {
+      const on = !event.reactions?.some(r => r.content === content && r.viewerReacted)
+      const { host } = services()
+
+      void sendChange({
+        prKey: event.prKey,
+        apply: snapshot => withReaction(snapshot, event.id, content, on),
+        send: async () => {
+          await host.setReaction(event.remote!.id, content, on)
+        },
+        failureTitle: message => `Couldn’t react: ${message}`,
+      })
+    },
+    remove: (event: ConvEvent) => {
+      const { host } = services()
+
+      void sendChange({
+        prKey: event.prKey,
+        apply: snapshot => withoutMessage(snapshot, event.id),
+        send: () => host.deleteMessage(event.remote!),
+        failureTitle: message => `Couldn’t delete the comment: ${message}`,
+      })
+    },
   }
 }

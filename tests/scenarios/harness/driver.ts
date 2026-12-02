@@ -6,7 +6,7 @@ import type { Action } from '@core/actions/action'
 import { isUnread, runStatus, type RunStatus } from '@core/actions/run'
 import type { NotificationSettings } from '@core/domain/notifications'
 import { editKey, editTargetOf, newDescriptionTarget, type DraftStatus } from '@core/drafts/drafts'
-import { canResolve, type CommentPlace, type ReviewVerdict } from '@core/domain/types'
+import { canResolve, type CommentPlace, type ReactionContent, type ReviewVerdict } from '@core/domain/types'
 import { plural } from '@core/domain/words'
 import type { SeenState } from '@core/domain/fileSeen'
 import type { FileSource } from '@core/domain/prFiles'
@@ -273,10 +273,20 @@ export interface App {
   loadRepoLabels(repo: string): Promise<void>
   /** The names of the labels the repo is known to offer. */
   repoLabels(repo: string): string[]
-  /** Saves the PR's title, as the header's title field does. Says whether it went through. */
-  setTitle(number: number, title: string): Promise<boolean>
+  /** Saves the PR's title, as the header's title field does. */
+  setTitle(number: number, title: string): Promise<void>
+  /** Picks or takes back the viewer's reaction on a message of the thread, as its reaction picker or chips do. */
+  react(threadKey: string, messageId: string, content: ReactionContent): Promise<void>
+  /** The message's reactions as shown. */
+  reactions(threadKey: string, messageId: string): { content: ReactionContent; count: number; mine: boolean }[]
+  /** The ids of the thread's messages as shown. */
+  threadMessages(threadKey: string): string[]
+  /** Confirms deleting a message of the thread. */
+  deleteMessage(threadKey: string, messageId: string): Promise<void>
   /** "Review" in the PR header, with the verdict it was picked with. */
   startReview(number: number, verdict?: ReviewVerdict): Promise<void>
+  /** The ids of the comments in the viewer's pending review on the open PR, as shown. Empty when there is none. */
+  pendingReviewComments(): string[]
   /** Clicks a pending review's comment. */
   openPendingComment(number: number, commentId: string): Promise<void>
   // Bulk changes
@@ -373,6 +383,7 @@ type Preferences = Started['preferences']
 type PrFiles = ReturnType<typeof import('~/composables/usePrFiles').usePrFiles>
 type PrCommandsModule = typeof import('~/composables/usePrCommands')
 type PrCommands = ReturnType<PrCommandsModule['usePrCommands']>
+type MessageActions = ReturnType<typeof import('~/composables/useMessageActions').useMessageActions>
 type PrSelection = ReturnType<typeof import('~/composables/usePrSelection').usePrSelection>
 type Stacks = ReturnType<typeof import('~/composables/useStacks').useStacks>
 type ThreadNavigation = ReturnType<typeof import('~/composables/useThreadNavigation').useThreadNavigation>
@@ -507,6 +518,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
   let prCommandsModule: PrCommandsModule
   let prCommands: PrCommands
   let prSelection: PrSelection
+  let messageActions: MessageActions
   let stacks: Stacks
   let navigation: ThreadNavigation
   let worktreesPage: WorktreesPage
@@ -523,6 +535,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     prCommandsModule = await import('~/composables/usePrCommands')
     prCommands = prCommandsModule.usePrCommands()
     prSelection = (await import('~/composables/usePrSelection')).usePrSelection()
+    messageActions = (await import('~/composables/useMessageActions')).useMessageActions()
     stacks = (await import('~/composables/useStacks')).useStacks()
     navigation = (await import('~/composables/useThreadNavigation')).useThreadNavigation()
     worktreesPage = (await import('~/composables/useWorktreesPage')).useWorktreesPage()
@@ -543,6 +556,11 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     const view = workspace.threads.value.find(t => t.thread.key === threadKey)
     if (!view) throw new Error(`No thread ${threadKey}`)
     return view
+  }
+  const messageOf = (threadKey: string, messageId: string) => {
+    const message = threadOf(threadKey).messages.find(m => m.id === messageId)
+    if (!message) throw new Error(`No message ${messageId} in ${threadKey}`)
+    return message
   }
   const promptOf = (prKey: string) => {
     const prompt = drafts.prompts.value.find(p => p.prKey === prKey)
@@ -917,24 +935,24 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     },
     async setPrState(number, target) {
       await showPr(number)
-      await prCommands.setPrState(target)
+      prCommands.setPrState(target)
       await settle()
     },
     async setReviewers(number, logins) {
       await showPr(number)
-      await prCommands.setReviewers(logins)
+      prCommands.setReviewers(logins)
       await settle()
     },
     async setLabels(number, before, after) {
       await showPr(number)
-      await prCommands.setLabels(snapshotOf(number).pr, before, after)
+      prCommands.setLabels(snapshotOf(number).pr, before, after)
       await settle()
     },
     async setLabelsAfterSwitching(opened, shown, before, after) {
       await showPr(opened)
       const pr = snapshotOf(opened).pr
       await showPr(shown)
-      await prCommands.setLabels(pr, before, after)
+      prCommands.setLabels(pr, before, after)
       await settle()
     },
     async loadRepoLabels(repo) {
@@ -944,15 +962,30 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     repoLabels: repo => (workspace.repoLabels.value[repo] ?? []).map(l => l.name),
     async setTitle(number, title) {
       await showPr(number)
-      const saved = await prCommands.setTitle(snapshotOf(number).pr, title)
+      prCommands.setTitle(snapshotOf(number).pr, title)
       await settle()
-      return saved
+    },
+    async react(threadKey, messageId, content) {
+      messageActions.react(messageOf(threadKey, messageId), content)
+      await settle()
+    },
+    reactions: (threadKey, messageId) =>
+      (messageOf(threadKey, messageId).reactions ?? []).map(r => ({
+        content: r.content,
+        count: r.count,
+        mine: r.viewerReacted,
+      })),
+    threadMessages: threadKey => threadOf(threadKey).messages.map(m => m.id),
+    async deleteMessage(threadKey, messageId) {
+      messageActions.remove(messageOf(threadKey, messageId))
+      await settle()
     },
     async startReview(number, verdict) {
       await showPr(number)
       await prCommands.startReview(verdict)
       await settle()
     },
+    pendingReviewComments: () => prCommands.pendingReview.value?.comments.map(c => c.id) ?? [],
     async openPendingComment(number, commentId) {
       await showPr(number)
       const comment = prCommands.pendingReview.value?.comments.find(c => c.id === commentId)

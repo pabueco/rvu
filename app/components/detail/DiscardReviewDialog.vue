@@ -4,11 +4,8 @@ const { discardReviewOpen } = useAppDialogs()
 
 const count = computed(() => commands.pendingReview.value?.comments.length ?? 0)
 
-const discarding = ref(false)
-async function discard() {
-  discarding.value = true
-  await commands.discardPendingReview()
-  discarding.value = false
+function discard() {
+  commands.discardPendingReview()
   discardReviewOpen.value = false
 }
 </script>
@@ -25,10 +22,9 @@ async function discard() {
           label="Cancel"
           variant="ghost"
           color="neutral"
-          :disabled="discarding"
           @click="discardReviewOpen = false"
         />
-        <UButton label="Discard" color="error" :loading="discarding" @click="discard" />
+        <UButton label="Discard" color="error" @click="discard" />
       </div>
     </template>
   </UModal>

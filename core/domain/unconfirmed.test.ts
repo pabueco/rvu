@@ -66,6 +66,21 @@ describe('withReaction', () => {
     expect(withReaction(once, event.id, 'HEART', false)).toEqual(once)
   })
 
+  it('keeps a reaction in its place when it changes', () => {
+    const reactions = [
+      { content: 'HEART' as const, count: 1, viewerReacted: false },
+      { content: 'ROCKET' as const, count: 1, viewerReacted: false },
+    ]
+    const s = snapshot(pr(1), { events: [{ ...event, reactions }] })
+
+    expect(reactionsAfter(withReaction(s, event.id, 'HEART', true))!.map(r => r.content)).toEqual(['HEART', 'ROCKET'])
+    expect(reactionsAfter(withReaction(s, event.id, 'EYES', true))!.map(r => r.content)).toEqual([
+      'HEART',
+      'ROCKET',
+      'EYES',
+    ])
+  })
+
   it('leaves another’s reaction counted', () => {
     const s = snapshot(pr(1), { events: [{ ...event, reactions: [{ content: 'HEART', count: 2, viewerReacted: false }] }] })
 

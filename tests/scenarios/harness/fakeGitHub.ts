@@ -16,6 +16,7 @@ import type {
   PrSignals,
   PullRequest,
   PullSnapshot,
+  ReactionContent,
   RepoLabel,
   ReviewVerdict,
   Viewer,
@@ -350,6 +351,26 @@ export class FakeGitHub implements HostAdapter {
     return structuredClone(this.labelsByRepo.get(repo) ?? [])
   }
 
+  /** The viewer's reaction on the message, which GitHub keeps, so the next read agrees. */
+  async setReaction(subjectId: string, content: ReactionContent, on: boolean) {
+    await this.enter('setReaction')
+    this.writes.push({ method: 'setReaction', args: [subjectId, content, on] })
+    const event = this.requireMessage(subjectId)
+    const others = (event.reactions ?? []).filter(r => r.content !== content)
+    const current = (event.reactions ?? []).find(r => r.content === content)
+    const count = (current?.count ?? 0) - (current?.viewerReacted ? 1 : 0) + (on ? 1 : 0)
+    event.reactions = count > 0 ? [...others, { content, count, viewerReacted: on }] : others
+    return structuredClone(event.reactions)
+  }
+
+  async deleteMessage(message: MessageRemote) {
+    await this.enter('deleteMessage')
+    this.writes.push({ method: 'deleteMessage', args: [message] })
+    const snapshot = [...this.snapshotsByKey.values()].find(s => s.events.some(e => e.remote?.id === message.id))
+    if (!snapshot) throw new Error(`Message ${message.id} is not seeded`)
+    snapshot.events = snapshot.events.filter(e => e.remote?.id !== message.id)
+  }
+
   /** The PR's detail shows the change at once, as with a state change. */
   async addLabels(prNodeId: string, labelIds: string[]) {
     await this.enter('addLabels')
@@ -411,9 +432,7 @@ export class FakeGitHub implements HostAdapter {
   }
 
   fetchCheckDetails = () => this.notImplemented('fetchCheckDetails')
-  setReaction = () => this.notImplemented('setReaction')
   reactors = () => this.notImplemented('reactors')
-  deleteMessage = () => this.notImplemented('deleteMessage')
   renderMarkdown = () => this.notImplemented('renderMarkdown')
   uploadAttachment = () => this.notImplemented('uploadAttachment')
   mentionableUsers = () => this.notImplemented('mentionableUsers')
@@ -433,6 +452,12 @@ export class FakeGitHub implements HostAdapter {
 
   private inRepo(repo: string) {
     return [...this.snapshotsByKey.values()].filter(s => s.pr.repo === repo)
+  }
+
+  private requireMessage(remoteId: string) {
+    const found = [...this.snapshotsByKey.values()].flatMap(s => s.events).find(e => e.remote?.id === remoteId)
+    if (!found) throw new Error(`Message ${remoteId} is not seeded`)
+    return found
   }
 
   private requireByKey(prKey: string) {

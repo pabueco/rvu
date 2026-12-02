@@ -14,7 +14,6 @@ const capitalized = computed(() => ({ 'first-letter:uppercase': Boolean(parsed.v
 const heading = ref<HTMLElement | null>(null)
 const input = ref<{ textareaRef: HTMLTextAreaElement | null } | null>(null)
 const text = ref('')
-const saving = ref(false)
 
 // Clicking or tabbing away ends the edit, and saves it. Switching to another app doesn't.
 const { composing: editing, onFocusOut } = useComposing(heading)
@@ -22,12 +21,10 @@ const { composing: editing, onFocusOut } = useComposing(heading)
 type Ending = 'enter' | 'cancel' | 'away'
 let ending: Ending = 'away'
 
-const fieldShown = computed(() => editing.value || saving.value)
-const headingClass = computed(() => (fieldShown.value ? undefined : capitalized.value))
+const headingClass = computed(() => (editing.value ? undefined : capitalized.value))
 
 async function start() {
-  // While a save is going, the field shows what's being saved, not the title to start from.
-  if (saving.value || !parsed.value) return
+  if (!parsed.value) return
   // As stored: capitalizing it here would change the title's casing on every save.
   text.value = parsed.value.description
   ending = 'away'
@@ -49,8 +46,6 @@ function onInput(value: string) {
 }
 
 function end(how: Ending) {
-  // The field is read-only while it saves, so its keys do nothing.
-  if (saving.value) return
   ending = how
   editing.value = false
 }
@@ -59,22 +54,18 @@ watch(editing, open => {
   if (open) return
   const how = ending
   ending = 'away'
-  if (how !== 'cancel') void save(how)
+  if (how !== 'cancel') save()
 })
 
-async function save(how: Exclude<Ending, 'cancel'>) {
+function save() {
   const pr = currentPr.value
   if (!pr) return
   const description = text.value.trim()
   const title = description ? descriptionReplacerFor(titleFormat.value)(pr.title, description) : pr.title
   if (title === pr.title) return
 
-  saving.value = true
-  const saved = await commands.setTitle(pr, title)
-  saving.value = false
-  // Saved with Enter, the field opens again with the text, to try again. After clicking away,
-  // focus is where the person went, so it stays there, and the toast's Retry has the text.
-  if (!saved && how === 'enter') await openField()
+  // A refusal comes back as a toast with Retry, which has the text.
+  commands.setTitle(pr, title)
 }
 
 // The heading's type and wrapping: as wide and tall as the text, up to the heading's width.
@@ -93,12 +84,11 @@ const fieldUi = {
     @focusout="onFocusOut"
   >
     <UTextarea
-      v-if="fieldShown"
+      v-if="editing"
       ref="input"
       :model-value="text"
       class="title-field max-w-full"
       variant="none"
-      :readonly="saving"
       :ui="fieldUi"
       aria-label="Title"
       @update:model-value="onInput"

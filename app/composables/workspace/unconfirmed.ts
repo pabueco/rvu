@@ -67,19 +67,34 @@ function drop(change: UnconfirmedChange) {
 
 /** Shows the change at once and sends it in turn. Resolves once settled. `quiet`: no toast, the caller sums up. */
 export function sendChange(change: Change, options: { quiet?: boolean } = {}): Promise<ChangeResult> {
-  const entry: UnconfirmedChange = { id: crypto.randomUUID(), prKey: change.prKey, apply: change.apply }
-  unconfirmed.value = [...unconfirmed.value, entry]
-  republish(change.prKey)
-
-  const before = lastOnPr.get(change.prKey) ?? Promise.resolve()
-  const settled = before.then(() => sendAndReadAgain(change, entry))
-  lastOnPr.set(change.prKey, settled)
+  const settled = queue(change)
 
   if (!options.quiet) {
     void settled.then((result) => {
       if (!result.ok) report(change, result.error)
     })
   }
+  return settled
+}
+
+function queue(change: Change): Promise<ChangeResult> {
+  const entry: UnconfirmedChange = { id: crypto.randomUUID(), prKey: change.prKey, apply: change.apply }
+
+  // A change that can't be applied would break every later `show` of its PR, so it never gets in.
+  try {
+    const confirmed = services().engine.get(change.prKey)
+    if (confirmed) change.apply(confirmed)
+  } catch (e) {
+    return Promise.resolve({ ok: false, error: errorText(e) })
+  }
+
+  unconfirmed.value = [...unconfirmed.value, entry]
+  republish(change.prKey)
+
+  const run = () => sendAndReadAgain(change, entry)
+  // Either way the earlier change ended, so a rejected one can't hold up this PR for good.
+  const settled = (lastOnPr.get(change.prKey) ?? Promise.resolve()).then(run, run)
+  lastOnPr.set(change.prKey, settled)
   return settled
 }
 

@@ -28,11 +28,18 @@ export function withReaction(s: PullSnapshot, eventId: string, content: Reaction
     events: s.events.map((event) => {
       if (event.id !== eventId) return event
 
-      const others = (event.reactions ?? []).filter(reaction => reaction.content !== content)
-      const current = (event.reactions ?? []).find(reaction => reaction.content === content)
+      const existing = event.reactions ?? []
+      const current = existing.find(reaction => reaction.content === content)
       const reactedByOthers = (current?.count ?? 0) - (current?.viewerReacted ? 1 : 0)
       const count = reactedByOthers + (on ? 1 : 0)
-      const reactions = count > 0 ? [...others, { content, count, viewerReacted: on }] : others
+      const mine = { content, count, viewerReacted: on }
+
+      // Kept in its place, so toggling doesn't make the chip jump to the end and back.
+      const reactions = !current
+        ? [...existing, ...(count > 0 ? [mine] : [])]
+        : count > 0
+          ? existing.map(reaction => (reaction === current ? mine : reaction))
+          : existing.filter(reaction => reaction !== current)
 
       return { ...event, reactions }
     }),
