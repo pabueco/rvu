@@ -47,6 +47,7 @@ Press `?` for keyboard shortcuts, `Cmd+K` to find PRs, people, and commands, or 
 - **Local and GitHub diffs.** Compare committed changes, comment on lines, and sync viewed files with GitHub.
 - **Worktrees and PR actions.** Find a PR's checkout, open files in your editor, and run your own shell commands.
 - **Keyboard navigation.** Jump between threads, files, and stacks, or find a PR by pasting its link into the command bar.
+- `Cmd+F` finds text on the page, as in a browser, code in diffs included, and highlights every match.
 - **Menu bar inbox.** Read threads and mark them done from the menu bar, with configurable desktop notifications.
 
 ## Thread states
