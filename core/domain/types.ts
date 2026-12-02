@@ -218,6 +218,8 @@ export interface ConvEvent {
   reviewId?: string
   /** In the viewer's unsubmitted review, so nobody else has seen it. */
   pending?: boolean
+  /** Shown before GitHub has it, so it may still fail. Not `pending`, which is the viewer's unsubmitted review. */
+  unconfirmed?: boolean
   minimized?: boolean
   /** Absent on what isn't a message, such as a push. */
   remote?: MessageRemote
