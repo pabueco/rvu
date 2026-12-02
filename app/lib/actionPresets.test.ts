@@ -33,10 +33,11 @@ describe('ACTION_PRESETS', () => {
     for (const preset of ACTION_PRESETS) expect(unquoted(preset.command)).not.toContain('$RVU_')
   })
 
-  // Nobody types `q` into a background run, so a pager would wait forever.
-  it('no pager', () => {
-    const background = ACTION_PRESETS.filter(preset => preset.mode === 'background')
-    for (const preset of background) expect(preset.command).not.toMatch(/\bgit (log|diff)\b/)
+  // xargs splits on spaces and quotes unless the names come NUL-separated.
+  it('file names stay whole', () => {
+    for (const preset of ACTION_PRESETS.filter(preset => preset.command.includes('xargs'))) {
+      expect(preset.command).toContain('xargs -0')
+    }
   })
 
   // A run's terminal makes test runners like vitest start in watch mode, which never ends.

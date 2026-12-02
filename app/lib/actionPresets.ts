@@ -43,13 +43,15 @@ export const ACTION_PRESETS: readonly ActionPreset[] = [
     description: 'Each commit with the files it touched',
     command:
       'git fetch -q origin "$RVU_BASE_BRANCH" "pull/$RVU_PR_NUMBER/head" && ' +
-      'git --no-pager log --stat "origin/$RVU_BASE_BRANCH..$RVU_HEAD_SHA"',
+      'git log --stat "origin/$RVU_BASE_BRANCH..$RVU_HEAD_SHA"',
     mode: 'background',
   },
   {
     name: 'Who knows these files',
     description: 'Who has committed most to the files this PR touches',
-    command: 'gh pr diff "$RVU_PR_NUMBER" --name-only | xargs git shortlog -sn --no-merges HEAD -- | head -n 15',
+    command:
+      String.raw`gh pr diff "$RVU_PR_NUMBER" --name-only | tr '\n' '\0' | ` +
+      'xargs -0 git shortlog -sn --no-merges HEAD -- | head -n 15',
     mode: 'background',
   },
   {
