@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PullRequest } from '../domain/types'
-import { prEnv } from './env'
+import { BACKGROUND_ENV, prEnv } from './env'
 
 const pr = {
   key: 'acme/web#1234',
@@ -27,5 +27,12 @@ describe('prEnv', () => {
 
   it("passes other people's text along exactly as it is", () => {
     expect(prEnv({ ...pr, headRef: '$(touch pwned)' }).RVU_BRANCH).toBe('$(touch pwned)')
+  })
+})
+
+describe('BACKGROUND_ENV', () => {
+  // Nobody presses q in a background run, so a pager would wait forever.
+  it('turns pagers off', () => {
+    expect(BACKGROUND_ENV).toMatchObject({ GIT_PAGER: 'cat', GH_PAGER: 'cat', PAGER: 'cat' })
   })
 })
