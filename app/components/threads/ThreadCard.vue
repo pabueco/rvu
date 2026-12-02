@@ -16,6 +16,8 @@ const props = defineProps<{
   resolvable?: boolean
   /** For a card under its PR's header, which already says how big the PR is. */
   hideReviewSize?: boolean
+  /** In a list sorted by how long threads wait, the time is that wait. */
+  waitingTime?: boolean
 }>()
 const {
   selectedThreadKey,
@@ -37,7 +39,15 @@ const stillOpenOn = computed(() => (props.resolvable ? hostNameOf(props.view.pr.
 const button = ref<{ $el: HTMLElement } | null>(null)
 useScrollIntoView(button, () => selected.value)
 
-const card = computed(() => threadCard(props.view, viewer.value?.login ?? '', titleParser.value, props.draft))
+const card = computed(() =>
+  threadCard(
+    props.view,
+    viewer.value?.login ?? '',
+    titleParser.value,
+    props.draft,
+    props.waitingTime ? 'waiting' : 'activity',
+  ),
+)
 
 const menu = computed(() => [
   ...(selection.value.kind === 'folder'

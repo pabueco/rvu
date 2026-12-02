@@ -5,6 +5,7 @@ import type { ThreadState } from '../domain/threadState'
 import type { ThreadView } from '../domain/threadView'
 import type { PullRequest } from '../domain/types'
 import type { DraftStatus } from '../drafts/drafts'
+import { waitingSince } from './threadViews'
 
 /**
  * What a thread's card shows. Plain data, so the same card can draw in the app and in
@@ -34,11 +35,13 @@ export interface ThreadCardModel {
   inReview: boolean
 }
 
+/** `time`: a list sorted by how long threads wait shows that wait, so the times read in its order. */
 export function threadCard(
   view: ThreadView,
   viewerLogin: string,
   parseTitle: TitleParser,
   draft?: DraftStatus,
+  time: 'activity' | 'waiting' = 'activity',
 ): ThreadCardModel {
   const activity = threadActivity(view, viewerLogin)
   const parsed = parseTitle(view.pr.title)
@@ -52,7 +55,7 @@ export function threadCard(
     compactText: activity.compactText,
     preview: activity.preview,
     compactPreview: activity.compactPreview ?? activity.preview,
-    at: activity.at,
+    at: time === 'waiting' ? waitingSince(view) : activity.at,
     unread: view.unread,
     state: view.state,
     reason: view.reason,

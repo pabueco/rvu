@@ -52,6 +52,12 @@ describe('threadCard', () => {
     expect(card.compactText).toContain('client.ts:42')
   })
 
+  it('shows since when the thread waits, for a list sorted by that', () => {
+    const waiting = view('Add retry', { awaitingSince: '2025-12-29T00:00:00Z' })
+    expect(threadCard(waiting, 'me', parse, undefined, 'waiting').at).toBe('2025-12-29T00:00:00Z')
+    expect(threadCard(waiting, 'me', parse).at).toBe('2026-01-01T00:00:00Z')
+  })
+
   it('parses the title with the format in use', () => {
     expect(threadCard(view('fix(login): keep the session'), 'me', parse)).toMatchObject({
       title: 'keep the session',

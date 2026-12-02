@@ -35,9 +35,12 @@ export function runView(view: ViewDefinition, threads: ThreadView[]): ViewGroup[
 const lastActivity = (t: ThreadView) => latestActivityAt(t) ?? t.review?.at ?? t.awaitingSince ?? t.pr.updatedAt
 export const newestFirst = (a: ThreadView, b: ThreadView) => lastActivity(b).localeCompare(lastActivity(a))
 
-/** Orders by when the thread's turn began, not by its last message, so a reply that didn't change whose turn it is doesn't reset the wait. */
-export const longestWaitingFirst = (a: ThreadView, b: ThreadView) =>
-  (a.awaitingSince ?? lastActivity(a)).localeCompare(b.awaitingSince ?? lastActivity(b))
+/**
+ * When the thread's turn began, not its last message, so a reply that didn't change whose
+ * turn it is doesn't reset the wait. A Waiting thread waits from the last thing said.
+ */
+export const waitingSince = (t: ThreadView) => t.awaitingSince ?? lastActivity(t)
+export const longestWaitingFirst = (a: ThreadView, b: ThreadView) => waitingSince(a).localeCompare(waitingSince(b))
 
 export const THREAD_SORTS: Record<OverviewSort, (a: ThreadView, b: ThreadView) => number> = {
   activity: newestFirst,
