@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { placeLabel } from '@core/domain/codeLocation'
+import { threadForAgent } from '@core/domain/threadForAgent'
 import { previewOf } from '@core/domain/preview'
 import { buildThreadTimeline } from '@core/domain/threadTimeline'
 import type { DiffThread } from '@core/views/diffComments'
@@ -47,12 +48,22 @@ const host = computed(() => {
   const repo = props.thread.view?.pr.repo ?? currentPr.value?.repo
   return repo ? hostNameOf(repo) : 'GitHub'
 })
-const menu = computed(() => [
-  [
-    { label: `Open on ${host.value}`, icon: 'i-lucide-external-link', onSelect: () => openExternal(url.value) },
-    { label: 'Copy link', icon: 'i-lucide-link', onSelect: () => copy(url.value, 'link') },
-  ],
-])
+const menu = computed(() => {
+  const view = props.thread.view
+  const copyForAgent = view?.thread.kind === 'code' && {
+    label: 'Copy for agent',
+    icon: 'i-lucide-bot',
+    onSelect: () => copy(threadForAgent(view), 'thread for an agent', { showText: false }),
+  }
+
+  return [
+    [
+      { label: `Open on ${host.value}`, icon: 'i-lucide-external-link', onSelect: () => openExternal(url.value) },
+      { label: 'Copy link', icon: 'i-lucide-link', onSelect: () => copy(url.value, 'link') },
+      ...(copyForAgent ? [copyForAgent] : []),
+    ],
+  ]
+})
 </script>
 
 <template>

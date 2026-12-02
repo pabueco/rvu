@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { lineSpan } from '@core/domain/codeLocation'
+import { threadForAgent } from '@core/domain/threadForAgent'
 import type { ThreadView } from '@core/domain/threadView'
 
 /** Above the open thread: its state, what it's on, and ways to open or copy it. */
 const props = defineProps<{ view: ThreadView }>()
 
 const commands = usePrCommands()
+const copy = useCopy()
 
 const isDescription = computed(() => props.view.thread.kind === 'description')
 
@@ -20,20 +22,22 @@ const subject = computed(() => {
 
 const lines = computed(() => lineSpan(props.view.thread.lineRange))
 
-const menu = [
-  [
-    {
-      label: 'Copy path',
-      icon: 'i-lucide-copy',
-      onSelect: commands.copyPlainPath,
-    },
-    {
-      label: 'Copy link to thread',
-      icon: 'i-lucide-link',
-      onSelect: commands.copyThreadLink,
-    },
-  ],
-]
+const menu = computed(() => {
+  const copyForAgent = {
+    label: 'Copy for agent',
+    icon: 'i-lucide-bot',
+    onSelect: () => void copy(threadForAgent(props.view), 'thread for an agent', { showText: false }),
+  }
+  const forAgent = props.view.thread.kind === 'code' ? [copyForAgent] : []
+
+  return [
+    [
+      ...forAgent,
+      { label: 'Copy path', icon: 'i-lucide-copy', onSelect: commands.copyPlainPath },
+      { label: 'Copy link to thread', icon: 'i-lucide-link', onSelect: () => void commands.copyThreadLink() },
+    ],
+  ]
+})
 </script>
 
 <template>
