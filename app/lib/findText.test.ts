@@ -1,0 +1,160 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it } from 'vitest'
+import { findRanges, firstOnScreen, followingIndex, openShadowRoots } from './findText'
+
+function texts(ranges: Range[]) {
+  return ranges.map(range => range.toString())
+}
+
+function attachShadow(host: Element, html: string) {
+  const shadow = host.attachShadow({ mode: 'open' })
+  shadow.innerHTML = html
+  return shadow
+}
+
+beforeEach(() => {
+  document.body.innerHTML = ''
+})
+
+describe('findRanges', () => {
+  it('finds every match, ignoring case', () => {
+    document.body.innerHTML = '<p>Retry and retry</p>'
+
+    expect(texts(findRanges(document.body, 'retry'))).toEqual(['Retry', 'retry'])
+  })
+
+  it('matches across inline formatting', () => {
+    document.body.innerHTML = '<p>re<b>tr</b>y now</p>'
+
+    const ranges = findRanges(document.body, 'retry')
+
+    expect(texts(ranges)).toEqual(['retry'])
+    expect(ranges[0]!.startContainer).not.toBe(ranges[0]!.endContainer)
+  })
+
+  it('never joins two blocks', () => {
+    document.body.innerHTML = '<p>re</p><p>try</p>'
+
+    expect(findRanges(document.body, 'retry')).toEqual([])
+  })
+
+  it('skips inputs, textareas and editable content', () => {
+    document.body.innerHTML = '<input value="retry"><textarea>retry</textarea>'
+      + '<div contenteditable>retry</div><div id="static" contenteditable="false">retry</div>'
+
+    const ranges = findRanges(document.body, 'retry')
+
+    expect(ranges).toHaveLength(1)
+    expect(ranges[0]!.startContainer.parentElement?.id).toBe('static')
+  })
+
+  it('searches open shadow roots', () => {
+    document.body.innerHTML = '<div id="host"></div>'
+    attachShadow(document.getElementById('host')!, '<div data-line="1"><span>re</span><span>try</span></div>')
+
+    expect(texts(findRanges(document.body, 'retry'))).toEqual(['retry'])
+  })
+
+  it('follows slots in screen order', () => {
+    document.body.innerHTML = '<div id="host"><p>retry two</p></div>'
+    attachShadow(document.getElementById('host')!, '<div>retry one</div><slot></slot><div>retry three</div>')
+
+    const ranges = findRanges(document.body, 'retry')
+
+    expect(ranges.map(range => range.startContainer.textContent)).toEqual(['retry one', 'retry two', 'retry three'])
+  })
+
+  it('skips diff line numbers', () => {
+    document.body.innerHTML = '<div id="host"></div>'
+    attachShadow(document.getElementById('host')!, '<div data-gutter><span>80</span></div><div data-line="80">x = 80</div>')
+
+    expect(findRanges(document.body, '80')).toHaveLength(1)
+  })
+
+  it('skips elements marked data-find-skip', () => {
+    document.body.innerHTML = '<div data-find-skip>retry</div><p>retry</p>'
+
+    expect(findRanges(document.body, 'retry')).toHaveLength(1)
+  })
+
+  it('skips what isn\'t visible', () => {
+    document.body.innerHTML = '<p class="folded">retry</p><p id="shown">retry</p>'
+
+    const ranges = findRanges(document.body, 'retry', element => !element.closest('.folded'))
+
+    expect(ranges).toHaveLength(1)
+    expect(ranges[0]!.startContainer.parentElement?.id).toBe('shown')
+  })
+
+  it('returns nothing for a blank query', () => {
+    document.body.innerHTML = '<p>retry</p>'
+
+    expect(findRanges(document.body, '  ')).toEqual([])
+  })
+})
+
+describe('followingIndex', () => {
+  const search = () => findRanges(document.body, 'retry')
+
+  beforeEach(() => {
+    document.body.innerHTML = '<p>a retry b <span>retry</span> c retry</p>'
+  })
+
+  it('keeps the match that starts where the previous one did', () => {
+    const old = search()
+
+    expect(followingIndex(search(), { range: old[1]!, index: 1 })).toBe(1)
+  })
+
+  it('moves to the match that followed a removed one', () => {
+    const old = search()
+    document.querySelector('span')!.textContent = 'gone'
+
+    expect(followingIndex(search(), { range: old[1]!, index: 1 })).toBe(1)
+  })
+
+  it('clamps an index past the end to the last match', () => {
+    const old = search()
+    document.body.innerHTML = '<p>retry</p>'
+
+    expect(followingIndex(search(), { range: old[2]!, index: 2 })).toBe(0)
+  })
+
+  it('starts at the first match without a previous one', () => {
+    expect(followingIndex(search(), null)).toBe(0)
+  })
+
+  it('reports no match for no ranges', () => {
+    expect(followingIndex([], null)).toBe(-1)
+  })
+})
+
+describe('openShadowRoots', () => {
+  it('includes nested shadow roots', () => {
+    document.body.innerHTML = '<div id="outer"></div>'
+    const outer = attachShadow(document.getElementById('outer')!, '<div id="inner"></div>')
+    const inner = attachShadow(outer.getElementById('inner')!, '<p>x</p>')
+
+    expect(openShadowRoots(document.body)).toEqual([outer, inner])
+  })
+})
+
+describe('firstOnScreen', () => {
+  function rangeAt(top: number) {
+    const range = document.createRange()
+    range.getBoundingClientRect = () => ({ top, bottom: top + 16, height: 16 }) as DOMRect
+    return range
+  }
+
+  it('picks the first range fully inside the viewport', () => {
+    expect(firstOnScreen([rangeAt(-50), rangeAt(120), rangeAt(900)], 800)).toBe(1)
+  })
+
+  it('falls back to the first range when none is on screen', () => {
+    expect(firstOnScreen([rangeAt(-50), rangeAt(900)], 800)).toBe(0)
+  })
+
+  it('reports no match for no ranges', () => {
+    expect(firstOnScreen([], 800)).toBe(-1)
+  })
+})
