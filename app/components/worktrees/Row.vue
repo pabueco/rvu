@@ -77,7 +77,7 @@ useScrollIntoView(root, () => props.current)
             {{ title?.description ?? branch }}
           </button>
         </AppTooltip>
-        <span class="flex min-w-0 items-center gap-1.5 text-xs text-muted">
+        <span class="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted">
           <template v-if="state">
             <UBadge
               :label="PR_STATE_LABELS[state]"

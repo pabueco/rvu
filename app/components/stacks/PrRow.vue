@@ -27,6 +27,7 @@ const props = defineProps<{
 /** `range` when Shift was held, to select every row from the last one clicked. */
 const emit = defineEmits<{ open: []; toggle: [range: boolean] }>()
 const { viewer, prLoad } = useWorkspace()
+const { of } = useWorktrees()
 const now = useNow()
 
 const indent = computed(() => `${props.item.branchDepth * LANE}px`)
@@ -39,6 +40,9 @@ const kind = computed(() => [props.item.title.type, props.item.title.scope].filt
 
 /** All of them on hover, as they give up their room first. */
 const labelNames = computed(() => props.item.pr.labels.map(label => label.name).join(', '))
+
+/** Known here too, so the tag gets a separator only when it shows. */
+const checkedOut = computed(() => Boolean(of(props.item.pr)))
 
 const byViewer = computed(() => !!viewer.value && sameLogin(props.item.pr.author?.login, viewer.value.login))
 
@@ -109,23 +113,35 @@ useScrollIntoView(root, () => props.current)
           {{ item.title.description }}
         </button>
       </AppTooltip>
-      <span class="flex min-w-0 items-center gap-1 text-xs text-muted">
-        <span v-if="showRepo" class="shrink-0">{{ item.pr.repo }} ·</span>
+      <span class="mt-0.5 flex min-w-0 items-center gap-1 text-xs text-muted">
+        <template v-if="showRepo">
+          <span class="shrink-0">{{ item.pr.repo }}</span>
+          <span class="shrink-0">·</span>
+        </template>
         <span class="shrink-0 tabular-nums">#{{ item.pr.number }}</span>
-        <span v-if="kind" class="truncate">· {{ kind }}</span>
+        <template v-if="kind">
+          <span class="shrink-0">·</span>
+          <span class="truncate">{{ kind }}</span>
+        </template>
         <template v-if="item.pr.labels.length">
           <span class="shrink-0">·</span>
           <AppTooltip :text="labelNames">
             <span class="flex min-w-0 shrink-[100] items-center gap-1 overflow-hidden">
               <UIcon name="i-lucide-tag" class="size-3 shrink-0" aria-hidden="true" />
-              <span v-for="label in item.pr.labels" :key="label.id" class="inline-flex shrink-0 items-center gap-1">
-                <LabelDot :color="label.color" class="size-1.5" />
-                {{ label.name }}
+              <!-- Wider apart than a dot and its name, so each dot reads as its own label's. -->
+              <span class="flex items-center gap-2">
+                <span v-for="label in item.pr.labels" :key="label.id" class="inline-flex shrink-0 items-center gap-1">
+                  <LabelDot :color="label.color" class="size-1.5" />
+                  {{ label.name }}
+                </span>
               </span>
             </span>
           </AppTooltip>
         </template>
-        <WorktreeTag :pr="item.pr" />
+        <template v-if="checkedOut">
+          <span class="shrink-0">·</span>
+          <WorktreeTag :pr="item.pr" />
+        </template>
       </span>
     </span>
 
@@ -139,7 +155,7 @@ useScrollIntoView(root, () => props.current)
       <StacksReviewerFaces v-else-if="item.progress?.people.length" :people="item.progress.people" />
     </span>
 
-    <span class="flex items-center text-sm">
+    <span class="flex items-center">
       <USkeleton v-if="pending && !item.pr.signals" class="h-3 w-10" />
       <PrSignals v-else :item="item" checks-popover />
     </span>
@@ -149,7 +165,7 @@ useScrollIntoView(root, () => props.current)
       <span class="truncate" :class="authorClass">{{ authorName }}</span>
     </span>
 
-    <span class="justify-end text-sm" :class="WIDE_ONLY">
+    <span class="justify-end" :class="WIDE_ONLY">
       <USkeleton v-if="pending && !item.pr.stats" class="h-3 w-14" />
       <PrStats v-else :stats="item.pr.stats" hide-files />
     </span>
@@ -158,6 +174,6 @@ useScrollIntoView(root, () => props.current)
       <CountBadge v-if="item.needsYou" :count="item.needsYou" />
     </span>
 
-    <span class="text-right text-sm tabular-nums" :class="timeClass">{{ ago }}</span>
+    <span class="text-right tabular-nums" :class="timeClass">{{ ago }}</span>
   </div>
 </template>

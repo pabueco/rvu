@@ -76,7 +76,7 @@ useScrollIntoView(root, () => props.current)
       <AppTooltip :text="stack.title">
         <span class="block truncate font-medium text-highlighted">{{ stack.title }}</span>
       </AppTooltip>
-      <span class="block truncate text-xs text-muted">{{ about }}</span>
+      <span class="mt-0.5 block truncate text-xs text-muted">{{ about }}</span>
     </span>
 
     <span class="min-w-0">
@@ -105,7 +105,7 @@ useScrollIntoView(root, () => props.current)
       </span>
     </AppTooltip>
 
-    <span class="justify-end text-sm" :class="WIDE_ONLY">
+    <span class="justify-end" :class="WIDE_ONLY">
       <PrStats :stats="stack.stats" hide-files />
     </span>
 
@@ -113,6 +113,6 @@ useScrollIntoView(root, () => props.current)
       <CountBadge v-if="stack.needsYou" :count="stack.needsYou" />
     </span>
 
-    <span class="text-right text-sm tabular-nums" :class="timeClass">{{ ago }}</span>
+    <span class="text-right tabular-nums" :class="timeClass">{{ ago }}</span>
   </div>
 </template>

@@ -167,7 +167,10 @@ const settingsLayout = prIn(WEB, 38, {
   updatedAt: minutesAgo(12),
   signals: signals(passing),
   reviewRequests: [{ kind: 'user', login: 'sam' }],
-  labels: [{ id: 'l1', name: 'ui', color: '7057ff' }],
+  labels: [
+    { id: 'l1', name: 'ui', color: '7057ff' },
+    { id: 'l2', name: 'settings', color: 'e99695' },
+  ],
 })
 
 // acme/api: failing checks, and a draft with a very long title.
