@@ -1,4 +1,4 @@
-# rvu
+# <img src="src-tauri/icons/128x128@2x.png" width="48" align="absmiddle" alt=""> rvu
 
 rvu is a macOS app for reviewing GitHub pull requests. It shows which threads need your response and which are waiting on someone else. You can read diffs, reply to comments, and submit reviews from the app.
 
