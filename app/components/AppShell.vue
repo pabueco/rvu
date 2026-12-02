@@ -119,6 +119,7 @@ const list = computed(() => {
           </template>
         </UButton>
       </AppTooltip>
+      <FindBar class="absolute inset-x-0 bottom-4 z-20 mx-auto w-fit" />
     </UDashboardGroup>
     <CommandBar />
     <AddLinkDialog />
