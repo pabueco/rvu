@@ -6,7 +6,7 @@ import { DEFAULT_NOTIFICATION_SETTINGS } from '@core/domain/notifications'
 import type { FileSource } from '@core/domain/prFiles'
 import type { Provider } from '@core/domain/prLinks'
 import { DEFAULT_TITLE_FORMAT } from '@core/domain/prTitle'
-import { DEFAULT_FOLDER_VIEWS, type FilterableFolder } from '@core/views/folders'
+import { DEFAULT_FOLDER_VIEWS, type FilterableFolder, type ThreadFolder } from '@core/views/folders'
 import type { OverviewSort } from '@core/views/overview'
 import type { RoleFilter } from '@core/views/roleFilter'
 import { DEFAULT_CODE_DISPLAY, storedCodeDisplay, type CodeDisplay } from '~/lib/codeDisplay'
@@ -27,6 +27,11 @@ export const providerModesPreference = persistedSetting<Record<string, Provider>
 // Folders added since these were saved get their defaults.
 export const folderViewsPreference = persistedSetting('folderViews', DEFAULT_FOLDER_VIEWS, {
   fromStored: stored => ({ ...DEFAULT_FOLDER_VIEWS, ...stored }),
+})
+const DEFAULT_FOLDER_SORTS: Record<ThreadFolder, OverviewSort> = { inbox: 'activity', waiting: 'activity' }
+
+export const folderSortsPreference = persistedSetting('folderSorts', DEFAULT_FOLDER_SORTS, {
+  fromStored: stored => ({ ...DEFAULT_FOLDER_SORTS, ...stored }),
 })
 export const folderFiltersPreference = persistedSetting('folderFilters', DEFAULT_FOLDER_FILTERS, {
   fromStored: stored => ({ ...DEFAULT_FOLDER_FILTERS, ...stored }),
@@ -66,6 +71,7 @@ const workspacePreferences = [
   checkoutsPreference,
   providerModesPreference,
   folderViewsPreference,
+  folderSortsPreference,
   folderFiltersPreference,
   overviewRepoPreference,
   overviewFilterPreference,

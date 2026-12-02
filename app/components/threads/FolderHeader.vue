@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { folderById, isFilterable, type FolderId } from '@core/views/folders'
+import { folderById, isFilterable, isThreadFolder, type FolderId } from '@core/views/folders'
+import { OVERVIEW_SORTS } from '@core/views/overview'
 import type { RoleCounts } from '@core/views/roleFilter'
 
 const props = defineProps<{
@@ -10,11 +11,35 @@ const props = defineProps<{
   roleCounts: RoleCounts | null
 }>()
 
-const { folderViews, setFolderView, folderFilters, setFolderFilter } = usePreferences()
+const { folderViews, setFolderView, folderSorts, setFolderSort, folderFilters, setFolderFilter } = usePreferences()
 
 const folder = computed(() => folderById(props.folderId))
 const filterable = computed(() => (isFilterable(props.folderId) ? props.folderId : null))
 const grouped = computed(() => folderViews.value[props.folderId] === 'grouped')
+const viewIcon = computed(() => (grouped.value ? 'i-lucide-list-tree' : 'i-lucide-list'))
+
+const viewMenu = computed(() => {
+  const groupings = [
+    { label: 'Group by stack and PR', view: 'grouped' as const },
+    { label: 'Flat list', view: 'flat' as const },
+  ].map(({ label, view }) => ({
+    label,
+    type: 'checkbox' as const,
+    checked: folderViews.value[props.folderId] === view,
+    onSelect: () => setFolderView(props.folderId, view),
+  }))
+
+  const threadFolder = isThreadFolder(props.folderId) ? props.folderId : null
+  if (!threadFolder) return [groupings]
+
+  const sorts = OVERVIEW_SORTS.map(({ value, label }) => ({
+    label,
+    type: 'checkbox' as const,
+    checked: folderSorts.value[threadFolder] === value,
+    onSelect: () => setFolderSort(threadFolder, value),
+  }))
+  return [groupings, sorts]
+})
 </script>
 
 <template>
@@ -34,7 +59,11 @@ const grouped = computed(() => folderViews.value[props.folderId] === 'grouped')
     />
     <span v-else />
     <div class="justify-self-end">
-      <ThreadsGroupToggle :grouped="grouped" @toggle="setFolderView(folderId, grouped ? 'flat' : 'grouped')" />
+      <UDropdownMenu :items="viewMenu" :content="{ align: 'end' }">
+        <AppTooltip text="View options">
+          <UButton :icon="viewIcon" color="neutral" variant="ghost" aria-label="View options" />
+        </AppTooltip>
+      </UDropdownMenu>
     </div>
   </header>
 </template>
