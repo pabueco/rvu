@@ -1,13 +1,17 @@
 <script setup lang="ts">
 import type { Actor } from '@core/domain/types'
 
-/** `card` is for inside a message card, where no line passes behind, so it needs no ring. */
-const props = defineProps<{ actor: Actor | null; size?: 'small' | 'regular' | 'card' }>()
+/**
+ * `card` is for inside a message card, where no line passes behind, so it needs no ring.
+ * `row` is for table rows, whose hover and selection tints a ring would show against.
+ */
+const props = defineProps<{ actor: Actor | null; size?: 'small' | 'regular' | 'card' | 'row' }>()
 
 const SIZES = {
   small: 'size-[18px] text-[9px] ring-[3px]',
   regular: 'size-6 text-[11px] ring-4',
   card: 'size-5 text-[10px]',
+  row: 'size-[18px] text-[9px]',
 }
 const sizing = computed(() => SIZES[props.size ?? 'regular'])
 const { showAvatars } = usePreferences()

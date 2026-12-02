@@ -93,12 +93,12 @@ useScrollIntoView(root, () => props.current)
     <!-- One author is named, as on a PR's row. Several are only faces, named on hover. -->
     <AppTooltip :text="authors">
       <span class="flex min-w-0 items-center gap-1.5">
-        <span class="flex shrink-0 -space-x-1">
+        <span class="flex shrink-0 gap-0.5">
           <DetailMessageAvatar
             v-for="author in stack.authors.slice(0, 4)"
             :key="author.login"
             :actor="author"
-            size="small"
+            size="row"
           />
         </span>
         <span v-if="stack.authors.length === 1" class="truncate">{{ authors }}</span>

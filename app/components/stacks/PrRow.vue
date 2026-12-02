@@ -161,7 +161,7 @@ useScrollIntoView(root, () => props.current)
     </span>
 
     <span class="flex min-w-0 items-center gap-1.5">
-      <DetailMessageAvatar :actor="item.pr.author" size="small" />
+      <DetailMessageAvatar :actor="item.pr.author" size="row" />
       <span class="truncate" :class="authorClass">{{ authorName }}</span>
     </span>
 
