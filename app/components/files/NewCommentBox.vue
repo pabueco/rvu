@@ -23,6 +23,7 @@ const emit = defineEmits<{ focused: []; toggle: [] }>()
 const { snapshots } = useWorkspace()
 const { updateNewComment, flushText, sendNewComment, discard } = useDrafts()
 const commands = usePrCommands()
+const attempt = useAttempt()
 
 const key = computed(() => props.draft.threadKey)
 const place = computed(() => props.draft.anchor.place)
@@ -47,19 +48,15 @@ watch(body, value => {
 })
 onBeforeUnmount(() => void flushText(key.value))
 
-const { busy, error: actionError, run } = useBusy<ReplyHow>()
-const error = computed(() => actionError.value ?? props.draft.error)
 const uploading = computed(() => hasUploadPlaceholder(body.value))
-const canSend = computed(() => body.value.trim().length > 0 && !busy.value && !uploading.value)
+const canSend = computed(() => body.value.trim().length > 0 && !uploading.value)
 
 const olderHead = computed(() => writtenOnOlderHead(props.draft, props.pr))
 const pendingReview = computed(() => snapshots.value.get(props.pr.key)?.pendingReview ?? null)
 
-async function send(how: ReplyHow) {
-  if (!canSend.value) return
-  await run(how, async () => {
-    await sendNewComment(key.value, how)
-  })
+// Sent, it leaves this box for a thread on its line at once. A failure brings the box back, with the error.
+function send(how: ReplyHow) {
+  if (canSend.value) void attempt(() => sendNewComment(key.value, how))
 }
 
 const action = (how: ReplyHow, label: string, tooltip: string) => ({ id: how, label, tooltip, run: () => send(how) })
@@ -135,7 +132,6 @@ async function startComposing() {
         v-model="body"
         :context="context"
         placeholder="Write a comment… Use @ to mention someone."
-        :read-only="draft.status === 'sending'"
         compact
         @submit="primary.run()"
         @submit-alternative="secondary?.run()"
@@ -145,7 +141,6 @@ async function startComposing() {
             :primary="primary"
             :secondary="secondary"
             :resolve-on-send="null"
-            :busy="busy"
             :disabled="!canSend"
             :can-discard="false"
           />
@@ -158,8 +153,8 @@ async function startComposing() {
       <p v-if="uploading" class="text-sm text-muted" role="status">
         {{ UPLOAD_PENDING_MESSAGE }}
       </p>
-      <p v-if="error" class="text-sm text-error select-text" role="alert">
-        {{ error }}
+      <p v-if="draft.error" class="text-sm text-error select-text" role="alert">
+        {{ draft.error }}
       </p>
     </div>
   </FilesCommentCard>

@@ -6,13 +6,14 @@ import type { SendAction } from './sendAction'
  * The ways a thread's reply can be sent, up to two: the first on Cmd+Enter and the second
  * on Cmd+Shift+Enter. On your own PR a reply can wait for your push. On a PR you review,
  * a code-thread reply can start a review instead, as on GitHub. `ready` says whether the
- * text can go as it is; `canSend` adds that nothing is being sent already.
+ * text can go as it is; `canSend` adds that the thread's reply isn't being sent already.
+ * Sending shows at once and doesn't wait for GitHub, which reports a failure as a toast.
  */
 export function useReplyActions(view: () => ThreadView, options: { ready: () => boolean }) {
   const { snapshots } = useWorkspace()
   const { drafts, sendThreadDraft, queueThreadDraft } = useDrafts()
   const commands = usePrCommands()
-  const { busy, error: actionError, run } = useBusy<'send' | 'queue' | 'review'>()
+  const attempt = useAttempt()
 
   const draft = computed(() => drafts.value.get(view().thread.key) ?? null)
   const isQueued = computed(() => draft.value?.status === 'queued')
@@ -23,25 +24,18 @@ export function useReplyActions(view: () => ThreadView, options: { ready: () => 
     () => view().thread.kind === 'code' && (snapshots.value.get(view().pr.key)?.pendingReview ?? null) !== null,
   )
 
-  const canSend = computed(() => options.ready() && !busy.value)
+  const canSend = computed(() => options.ready() && draft.value?.status !== 'sending')
 
   const send = () => {
-    if (!canSend.value) return
-    return run('send', async () => {
-      await sendThreadDraft(view())
-    })
+    if (canSend.value) void attempt(() => sendThreadDraft(view()))
   }
 
   const queue = () => {
-    if (!canSend.value) return
-    return run('queue', () => queueThreadDraft(view()))
+    if (canSend.value) void attempt(() => queueThreadDraft(view()))
   }
 
   const addToReview = () => {
-    if (!canSend.value) return
-    return run('review', async () => {
-      await sendThreadDraft(view(), 'review')
-    })
+    if (canSend.value) void attempt(() => sendThreadDraft(view(), 'review'))
   }
 
   const replyActions = computed<[SendAction, SendAction | null]>(() => {
@@ -83,5 +77,5 @@ export function useReplyActions(view: () => ThreadView, options: { ready: () => 
   const primary = computed(() => replyActions.value[0])
   const secondary = computed(() => replyActions.value[1])
 
-  return { busy, actionError, canSend, isQueued, joinsReview, primary, secondary }
+  return { canSend, isQueued, joinsReview, primary, secondary }
 }

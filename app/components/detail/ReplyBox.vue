@@ -24,16 +24,16 @@ const commands = usePrCommands()
 
 const key = computed(() => props.view.thread.key)
 const draft = computed(() => drafts.value.get(key.value) ?? null)
+// What's typed during a send would be lost, or left on screen but not in the draft.
+const sending = computed(() => draft.value?.status === 'sending')
 
-// The box is rebuilt per thread, so this picks up the saved draft.
-const body = ref(draft.value?.body ?? '')
+// The box is rebuilt per thread, so this picks up the saved draft. One being sent already shows in the thread.
+const body = ref(sending.value ? '' : (draft.value?.body ?? ''))
 const editor = ref<{ focus(): void; appendBlock(text: string): void } | null>(null)
 
 const editorContext = computed(() => editorContextOf(props.view))
 const canReply = computed(() => canReplyIn(props.view.thread))
 const hasText = computed(() => body.value.trim().length > 0)
-// What's typed during a send would be lost, or left on screen but not in the draft.
-const sending = computed(() => draft.value?.status === 'sending')
 const uploading = computed(() => hasUploadPlaceholder(body.value))
 
 const review = computed(() => draft.value?.review ?? null)
@@ -41,7 +41,7 @@ const pendingReview = computed(() => snapshots.value.get(props.view.pr.key)?.pen
 /** Comments already in the viewer's pending review, which go out with the review written here. */
 const pendingComments = computed(() => (review.value ? (pendingReview.value?.comments ?? []) : []))
 
-const { busy, actionError, canSend, isQueued, joinsReview, primary, secondary } = useReplyActions(() => props.view, {
+const { canSend, isQueued, joinsReview, primary, secondary } = useReplyActions(() => props.view, {
   ready: () =>
     (hasText.value || canBeEmpty({ review: review.value }, pendingComments.value.length)) && !uploading.value,
 })
@@ -60,6 +60,8 @@ watch(
 )
 
 const resolvable = computed(() => canResolve(props.view.thread))
+/** What Mark done ran into. */
+const actionError = ref<string | null>(null)
 const error = computed(() => actionError.value ?? draft.value?.error ?? null)
 
 // A review chosen before the PR closed stays visible, so it's clear what sending does.
@@ -68,6 +70,8 @@ const reviewable = computed(
 )
 
 const placeholder = computed(() => {
+  // So a box that ignores typing doesn't look broken.
+  if (sending.value) return 'Sending your reply…'
   if (review.value === 'approve' || (review.value && pendingComments.value.length)) return 'Optional comment…'
   if (review.value) return 'Write your review…'
   return undefined
@@ -87,8 +91,18 @@ watch(draft, (current, previous) => {
   if (!current && previous) body.value = ''
 })
 
+// Sent, it shows in the thread at once. If it fails, the text comes back to fix or send again.
+watch(
+  () => draft.value?.status,
+  (status, previous) => {
+    if (status === 'sending') body.value = ''
+    else if (status === 'failed' && previous === 'sending') body.value = draft.value?.body ?? ''
+  },
+)
+
+// Emptied for a send, the box leaves the draft alone.
 watch(body, value => {
-  if (value === (draft.value?.body ?? '')) return
+  if (sending.value || value === (draft.value?.body ?? '')) return
   updateText(props.view, value)
 })
 
@@ -157,7 +171,6 @@ watch(quoteRequest, request => {
             :primary="primary"
             :secondary="secondary"
             :resolve-on-send="resolvable ? (draft?.resolveOnSend ?? false) : null"
-            :busy="busy"
             :disabled="!canSend"
             :can-discard="draft !== null"
             @update:resolve-on-send="setResolveOnSend(view, $event)"
@@ -205,13 +218,12 @@ watch(quoteRequest, request => {
     <div v-if="!inDiff" class="flex flex-wrap items-center gap-2">
       <template v-if="canReply">
         <AppTooltip shortcut="send" :text="primary.tooltip">
-          <UButton :label="primary.label" :loading="busy === primary.id" :disabled="!canSend" @click="primary.run()" />
+          <UButton :label="primary.label" :disabled="!canSend" @click="primary.run()" />
         </AppTooltip>
         <AppTooltip v-if="secondary" shortcut="sendAlternative" :text="secondary.tooltip">
           <UButton
             :label="secondary.label"
             variant="soft"
-            :loading="busy === secondary.id"
             :disabled="!canSend"
             @click="secondary.run()"
           />

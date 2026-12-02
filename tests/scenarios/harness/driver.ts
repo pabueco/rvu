@@ -178,7 +178,7 @@ export interface App {
   draftStatus(threadKey: string): { status: DraftStatus; error: string | null } | null
   /** The kind of review the draft is written as, or null for a plain comment or no draft. */
   draftReview(threadKey: string): ReviewVerdict | null
-  /** Sends the draft now, as a comment or into the viewer's review. Says whether it went. */
+  /** Sends the draft now, as a comment or into the viewer's review. Says whether sending started. */
   send(threadKey: string, how?: 'comment' | 'review'): Promise<boolean>
   /** Holds the draft for the PR's next push. */
   queueForPush(threadKey: string): Promise<void>
@@ -192,11 +192,11 @@ export interface App {
   typeEdit(threadKey: string, messageId: string, text: string): void
   /** Types in the editor that writes a description for PR `o/r#<number>`, which has none yet. */
   typeNewDescription(number: number, text: string): void
-  /** The editor's Save. Says whether nothing is left to save. */
+  /** The editor's Save. Says whether the edit is on its way, or there was nothing to save. */
   saveEdit(threadKey: string, messageId: string): Promise<boolean>
   /** An upload finishing after its editor has gone, which puts the file into the draft instead. */
   finishUpload(key: string, placeholder: string, insert: string): Promise<void>
-  /** A draft card's send button. Says whether it went. */
+  /** A draft card's send button. Says whether sending started. */
   sendDraftNow(key: string): Promise<boolean>
   /** The draft status a thread's card shows, or null when it shows none. */
   threadDraftStatus(threadKey: string): DraftStatus | null
@@ -211,14 +211,14 @@ export interface App {
   startComment(path: string, place: CommentPlace): Promise<string>
   /** Types into a new comment's box. Nothing waits, as with `type`. */
   typeComment(key: string, text: string): void
-  /** Sends a new comment on its own, or into the viewer's review. Says whether it went. */
+  /** Sends a new comment on its own, or into the viewer's review. Says whether sending started. */
   sendComment(key: string, how?: 'comment' | 'review'): Promise<boolean>
   /** Clicks a draft in the Drafts folder. */
   openDraft(key: string): Promise<void>
   /** The threads the Drafts folder lists, newest first. */
   draftsFolder(): string[]
-  /** What's been said in the thread, oldest first. */
-  conversation(threadKey: string): { author: string; body: string }[]
+  /** What's been said in the thread, oldest first. `sending` marks a message GitHub hasn't confirmed yet. */
+  conversation(threadKey: string): { author: string; body: string; sending: boolean }[]
   // Runs
   /** The person's actions, as they define them in Settings. */
   defineActions(actions: Action[]): Promise<void>
@@ -778,9 +778,9 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     },
     draftReview: threadKey => drafts.drafts.value.get(threadKey)?.review ?? null,
     async send(threadKey, how) {
-      const sent = await drafts.sendThreadDraft(threadOf(threadKey), how)
+      const started = await drafts.sendThreadDraft(threadOf(threadKey), how)
       await settle()
-      return sent
+      return started !== null
     },
     async queueForPush(threadKey) {
       await drafts.queueThreadDraft(threadOf(threadKey))
@@ -825,9 +825,9 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     async sendDraftNow(key) {
       const draft = drafts.drafts.value.get(key)
       if (!draft) throw new Error(`No draft ${key}`)
-      const sent = await drafts.send(draft)
+      const started = await drafts.send(draft)
       await settle()
-      return sent
+      return started !== null
     },
     threadDraftStatus: threadKey => drafts.draftStatuses.value.get(threadKey) ?? null,
     pushPrompts: () =>
@@ -853,9 +853,9 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     },
     typeComment: (key, text) => drafts.updateNewComment(key, text),
     async sendComment(key, how) {
-      const sent = await drafts.sendNewComment(key, how)
+      const started = await drafts.sendNewComment(key, how)
       await settle()
-      return sent
+      return started !== null
     },
     async openDraft(key) {
       const draft = drafts.writtenDrafts.value.find(d => d.threadKey === key)
@@ -865,7 +865,11 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     },
     draftsFolder: () => drafts.writtenDrafts.value.map(d => d.threadKey),
     conversation: threadKey =>
-      threadOf(threadKey).messages.map(m => ({ author: m.actor?.login ?? '', body: m.body ?? '' })),
+      threadOf(threadKey).messages.map(m => ({
+        author: m.actor?.login ?? '',
+        body: m.body ?? '',
+        sending: m.unconfirmed === true,
+      })),
     // Runs
     async defineActions(actions) {
       await preferences.setActions(actions)

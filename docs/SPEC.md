@@ -141,7 +141,7 @@ The PR header has one line above the title: the type and scope first, then repo 
 - In a smart folder's flat view: threads from all PRs. A card leads with the icon, then its PR's title and number, and below that a sentence such as "evan replied in icons.ts:42".
 - In a smart folder's grouped view: a PR with one thread is that same card. A PR with more gets a header with its title and number.
 - On a PR's own threads, a card leads with where it is, such as "icons.ts:42 · evan replied" or "Main thread · lucy mentioned you".
-- A draft's icon shows where it stands: held, after the next push, sending or failed.
+- A draft's icon shows where it stands: held, after the next push, sending or failed. A sent message shows in its thread at once, marked "Sending…" where its time goes, until GitHub has it.
 - Code blocks in messages and reply previews have a copy button, which appears on hover or keyboard focus. Suggested changes don't.
 - A review's message in the right pane shows a badge with its verdict: Approved, Changes requested, Commented or Dismissed.
 - In a PR: an overview on top, then the main conversation pinned below it, with a badge for its state unless it's Quiet, then sections Needs you, Waiting, Addressed?, Quiet, and Resolved (collapsed, greyed out).
@@ -190,11 +190,11 @@ Light and dark themes follow the system setting, unless Settings picks one. The 
 
 ### Drafts and send-after-push
 
-- **Send now** posts immediately.
+- **Send now** shows the message in its thread at once, marked "Sending…", and posts it in the background. The reply box empties, and only that thread's box waits until it's sent: every other thread can be replied to meanwhile.
 - **Save draft** stores locally; drafts survive app restarts.
 - **Send after next push** marks a draft as queued on its PR. When polling sees the PR's head commit change, the app shows "Push detected on {PR title}, send 4 drafts?", with a one-line preview of what will be posted and an option to send automatically in future.
 - On send, `{commit}` placeholders are filled with a link to the new head commit, drafts are posted one by one, and "resolve when sent" is applied.
-- Failures keep the draft and show the error; nothing is lost silently.
+- If sending fails, the text comes back into the box with the error, the draft stays, and a toast says so and offers Retry and Open. Nothing is lost silently.
 - Drafts on the user's own PRs are not sent as a GitHub pending review, because that would add a "commented" review entry to the PR timeline on every batch.
 - **Start review** and **Add to review**, on a PR the user reviews, put a reply on code into their pending review on GitHub right away. `{commit}` is filled in the same way.
 - A new comment from the Files tab offers Send now, and on a PR the user reviews Start review or Add to review, but not Send after push. Once the PR's head has moved past the commit it was written on, it offers only Send now, which posts it on its own against that commit, so it can't land on the wrong lines. GitHub then shows it as outdated if those lines changed.

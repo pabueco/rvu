@@ -42,7 +42,8 @@ onBeforeUnmount(() => void flushText(key.value))
 
 async function save() {
   if (!text.value.trim() || sending.value || uploading.value) return
-  // A failure keeps the editor open, with the error on the draft.
+  // Closes once it's on its way, as the message shows the new text at once. If it can't go as
+  // it is, the editor stays open with the reason.
   if (await saveEdit(key.value)) emit('close')
 }
 

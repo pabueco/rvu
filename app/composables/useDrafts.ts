@@ -1,7 +1,9 @@
 import { placeholderEdit } from '@core/compose/attachments'
 import type { ReplyHow } from '@core/compose/reply'
 import {
+  draftLocation,
   draftStatusByThread,
+  draftThreadKey,
   editKey,
   holdDraft,
   isEdit,
@@ -12,6 +14,7 @@ import {
   newDraft,
   newEditDraft,
   pendingAfterPush,
+  planSend,
   queueForPush,
   rebaseEdit,
   reconcileInterrupted,
@@ -21,18 +24,21 @@ import {
   type PushPrompt,
 } from '@core/drafts/drafts'
 import { sendDraft } from '@core/drafts/runner'
+import { withSentDraft } from '@core/drafts/standIns'
 import type { ThreadView } from '@core/domain/threadView'
 import type { CommentPlace, PullRequest, PullSnapshot, ReviewVerdict } from '@core/domain/types'
 import { groupByStackAndPr } from '@core/views/threadGroups'
+import { renderLocally } from '~/lib/localMarkdown'
 import { nowIso, SAVE_DELAY_MS } from '~/lib/time'
 import { autoSendPreference } from './preferences/settings'
 import { usePreferences } from './usePreferences'
+import { usePrFiles } from './usePrFiles'
 import { useWorkspace } from './useWorkspace'
 import { services, whenReady } from './workspace/services'
+import { sendChange, type Change, type ChangeResult } from './workspace/unconfirmed'
 
 const drafts = shallowRef(new Map<string, Draft>())
 const { autoSend, folderViews } = usePreferences()
-const sendingPrs = ref<Record<string, boolean>>({})
 /** A new object each time, so the same count failing twice still counts. */
 const failedPromptSend = ref<{ count: number } | null>(null)
 const dismissing = new Set<string>()
@@ -76,7 +82,7 @@ const timers = new Map<string, ReturnType<typeof setTimeout>>()
 /** What's been typed, and the draft it starts if there isn't one yet. */
 const pendingText = new Map<string, { body: string; start: () => Draft }>()
 
-/** Writes what's been typed, or removes a draft it leaves with nothing in it. */
+/** Writes what's been typed, or removes a draft it leaves with nothing in it. A draft being sent stays as it is. */
 async function flushText(threadKey: string) {
   clearTimeout(timers.get(threadKey))
   timers.delete(threadKey)
@@ -85,6 +91,7 @@ async function flushText(threadKey: string) {
   pendingText.delete(threadKey)
 
   const existing = drafts.value.get(threadKey)
+  if (existing?.status === 'sending') return
   const next = { ...(existing ?? pending.start()), body: pending.body }
   if (!isWorthKeeping(next)) {
     if (existing) await remove(threadKey)
@@ -127,44 +134,92 @@ async function ensureDraft(view: ThreadView): Promise<Draft> {
   return drafts.value.get(view.thread.key) ?? newDraft(view.thread.key, view.pr.key, nowIso())
 }
 
-/** An edit is checked against GitHub as it is now, since saving it replaces what's there. */
-async function snapshotFor(draft: Draft) {
-  const fresh = isEdit(draft)
-    ? await services()
-        .engine.refresh(draft.prKey)
-        .catch(() => null)
-    : null
-  return fresh ?? useWorkspace().snapshots.value.get(draft.prKey)
+interface SendOptions {
+  /** No toast of its own, as the caller sums up. */
+  quiet?: boolean
+  /** An edit replaces a change made on GitHub meanwhile, as saving from its editor does. */
+  overwrite?: boolean
 }
 
-/** Sends now. Failure stays on the draft, so nothing is lost silently. */
-async function send(draft: Draft, how: ReplyHow = 'comment'): Promise<boolean> {
-  return sendWith(draft, await snapshotFor(draft), how)
+type Started = { settled: Promise<ChangeResult> } | null
+
+/** Shows the draft as sent at once and sends it in turn. Null when it can't go as it is: the reason is on the draft. */
+async function send(draft: Draft, how: ReplyHow = 'comment', options: SendOptions = {}): Promise<Started> {
+  const onScreen = useWorkspace().snapshots.value.get(draft.prKey)
+  const ready = rebasedIfOverwriting(draft, onScreen, options.overwrite)
+  const plan = planSend(ready, onScreen, how)
+  if (!plan.ok) {
+    await persist({ ...ready, status: 'failed', error: plan.error, updatedAt: nowIso() })
+    return null
+  }
+
+  // Saved before its turn comes, so crash recovery finds it even while it waits.
+  const sending: Draft = {
+    ...ready,
+    status: 'sending',
+    sendingAt: ready.sendingAt ?? nowIso(),
+    error: null,
+    updatedAt: nowIso(),
+  }
+  await persist(sending)
+
+  const change = sentDraftChange(sending, how, renderLocally(plan.target?.body ?? ''), options)
+  return { settled: sendChange(change, { quiet: options.quiet }) }
 }
 
-async function sendWith(draft: Draft, snapshot: PullSnapshot | undefined, how: ReplyHow = 'comment') {
-  const { host, engine } = services()
+function sentDraftChange(draft: Draft, how: ReplyHow, bodyHtml: string, options: SendOptions): Change {
+  const viewer = useWorkspace().viewer.value
+  const at = nowIso()
+
+  return {
+    prKey: draft.prKey,
+    apply: s => (viewer ? withSentDraft(s, { draft, how, viewer, at, bodyHtml }) : s),
+    send: confirmed => sendInTurn(draft.threadKey, confirmed, how, options.overwrite),
+    failureTitle: message => `Couldn’t send your ${locationOf(draft)}: ${message}`,
+    retry: () => {
+      const now = drafts.value.get(draft.threadKey)
+      if (now) void send(now, how, { overwrite: options.overwrite })
+    },
+    open: { label: 'Open', onClick: () => void openDraft(draft) },
+  }
+}
+
+function locationOf(draft: Draft) {
+  const view = useWorkspace().findThread(draftThreadKey(draft))
+  return draftLocation(view?.thread, draft)
+}
+
+/** The draft as it is by its turn, against GitHub's copy as it is then, so it never goes to a stand-in. */
+async function sendInTurn(key: string, confirmed: PullSnapshot | undefined, how: ReplyHow, overwrite?: boolean) {
+  const current = drafts.value.get(key)
+  // Discarded while it waited.
+  if (!current) return
+
+  // An edit is checked against GitHub as it is now, since saving it replaces what's there.
+  const snapshot = isEdit(current)
+    ? ((await services()
+        .engine.refresh(current.prKey)
+        .catch(() => null)) ?? confirmed)
+    : confirmed
+
+  const { host } = services()
   const { linkReply } = useWorkspace()
   const result = await sendDraft(
-    draft,
+    rebasedIfOverwriting(current, snapshot, overwrite),
     snapshot,
-    {
-      host,
-      saveDraft: persist,
-      removeDraft: remove,
-      linkReply,
-      now: nowIso,
-    },
+    { host, saveDraft: persist, removeDraft: remove, linkReply, now: nowIso },
     how,
   )
-  if (!result.ok) return false
-  // A failed refresh only delays what the next poll will bring anyway.
-  await engine.refresh(draft.prKey).catch(() => null)
-  return true
+  if (!result.ok) throw new Error(result.draft.error ?? undefined)
+}
+
+/** With `overwrite`, a stale edit takes the message as it is now as its starting point. */
+function rebasedIfOverwriting(draft: Draft, snapshot: PullSnapshot | undefined, overwrite?: boolean): Draft {
+  return overwrite && isEdit(draft) && isEditStale(draft, snapshot) ? rebaseEdit(draft, snapshot, nowIso()) : draft
 }
 
 /** With `review`, a code-thread reply goes into the viewer's pending review instead. */
-async function sendThreadDraft(view: ThreadView, how: ReplyHow = 'comment'): Promise<boolean> {
+async function sendThreadDraft(view: ThreadView, how: ReplyHow = 'comment'): Promise<Started> {
   return send(await ensureDraft(view), how)
 }
 
@@ -182,27 +237,27 @@ function updateNewComment(threadKey: string, body: string) {
 
 /**
  * Saves an edit from its editor, where the person can see the message: unlike the draft card,
- * this replaces a change made on GitHub meanwhile. True when there's nothing left to save.
+ * this replaces a change made on GitHub meanwhile. True as soon as it's on its way, or when
+ * there's nothing left to save.
  */
 async function saveEdit(key: string): Promise<boolean> {
   await flushText(key)
   const draft = drafts.value.get(key)
   if (!draft || !isEdit(draft)) return true
-  const snapshot = await snapshotFor(draft)
-  return sendWith(isEditStale(draft, snapshot) ? rebaseEdit(draft, snapshot, nowIso()) : draft, snapshot)
+  return (await send(draft, 'comment', { overwrite: true })) !== null
 }
 
-async function sendNewComment(threadKey: string, how: ReplyHow = 'comment'): Promise<boolean> {
+async function sendNewComment(threadKey: string, how: ReplyHow = 'comment'): Promise<Started> {
   await flushText(threadKey)
   const draft = drafts.value.get(threadKey)
-  return draft ? send(draft, how) : false
+  return draft ? send(draft, how) : null
 }
 
-/** Oldest first, as they were started. */
+/** Oldest first, as they were started. One being sent shows as its stand-in thread instead. */
 function newCommentsOn(prKey: string, path: string): NewCommentDraft[] {
   return [...drafts.value.values()]
     .filter(isNewComment)
-    .filter(draft => draft.prKey === prKey && draft.anchor.path === path)
+    .filter(draft => draft.prKey === prKey && draft.anchor.path === path && draft.status !== 'sending')
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
 }
 
@@ -238,23 +293,29 @@ async function discard(threadKey: string) {
   await remove(threadKey)
 }
 
+/**
+ * A reply opens in its thread, an edit at its message, and a new comment in its file's diff.
+ * Needs no setup, so a toast can call it.
+ */
+async function openDraft(draft: Draft) {
+  if (draft.anchor) return usePrFiles().reveal(draft.prKey, draft.anchor.path, draft.threadKey)
+  const { findThread, openThread } = useWorkspace()
+  const view = findThread(draftThreadKey(draft))
+  if (view) await openThread(view, draft.edit?.messageId)
+}
+
 const prompts = computed<PushPrompt[]>(() => {
   const { snapshots } = useWorkspace()
   return pendingAfterPush(drafts.value.values(), snapshots.value)
 })
 
-/** Posts a PR's queued drafts one at a time. Stops being "queued" as each one goes. */
+/** Posts a PR's queued drafts, each shown at once, and counts the ones that fail. */
 async function sendPrompt(prompt: PushPrompt) {
-  if (sendingPrs.value[prompt.prKey]) return
-  sendingPrs.value[prompt.prKey] = true
-  let failed = 0
-  try {
-    for (const draft of prompt.drafts) {
-      if (!(await send(draft))) failed++
-    }
-  } finally {
-    delete sendingPrs.value[prompt.prKey]
-  }
+  // Started together, so all are `sending` before the prompts are worked out again, and auto-send can't take one twice.
+  const started = await Promise.all(prompt.drafts.map(draft => send(draft, 'comment', { quiet: true })))
+  // One that couldn't start counts as failed, with the reason on its draft.
+  const results = await Promise.all(started.map(start => start?.settled ?? Promise.resolve(null)))
+  const failed = results.filter(result => !result?.ok).length
   // A failed draft leaves the prompt, which would otherwise look like it was sent.
   if (failed) failedPromptSend.value = { count: failed }
 }
@@ -286,13 +347,13 @@ async function recoverInterrupted(draft: Draft) {
   }
   // An edit says by itself whether it went through, and saving it again is harmless.
   if (isEdit(draft)) {
-    await sendWith(draft, snapshot)
+    await send(draft, 'comment', { quiet: true })
     return
   }
   const result = reconcileInterrupted(draft, snapshot, viewer.value!)
   if (result.kind === 'posted') {
     // The comment made it. Finish what's left, which can't repeat the post.
-    await send({ ...draft, postedAt: result.at })
+    await send({ ...draft, postedAt: result.at }, 'comment', { quiet: true })
     return
   }
   await persist({
@@ -334,7 +395,6 @@ export function useDrafts() {
     draftTree,
     draftStatuses,
     prompts,
-    sendingPrs,
     failedPromptSend,
     updateText,
     updateEditText,
@@ -351,6 +411,7 @@ export function useDrafts() {
     setResolveOnSend,
     setReview,
     discard,
+    openDraft,
     send,
     sendPrompt,
     dismissPrompt,

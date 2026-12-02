@@ -1,6 +1,6 @@
 import { isUnread } from '@core/actions/run'
 import type { ThreadView } from '@core/domain/threadView'
-import { draftThreadKey, type Draft } from '@core/drafts/drafts'
+import { draftThreadKey } from '@core/drafts/drafts'
 import { nextMatching, nextNeedingYou, nextUnsettled, stepItem, threadKeyOf } from '@core/views/navigation'
 import { collapseKeys } from '@core/views/collapseKeys'
 import { groupCollapseKey, visibleItems, type GroupNode } from '@core/views/threadGroups'
@@ -8,7 +8,6 @@ import { useActionRuns } from './useActionRuns'
 import { useCollapsed } from './useCollapsed'
 import { useDrafts } from './useDrafts'
 import { usePreferences } from './usePreferences'
-import { usePrFiles } from './usePrFiles'
 import { useWorkspace } from './useWorkspace'
 import { canMarkDone } from './workspace/threadActions'
 
@@ -31,14 +30,13 @@ export function useThreadNavigation() {
     select,
     threads,
     findThread,
-    openThread,
     markDone,
     clearOverride,
     setResolved,
   } = useWorkspace()
   const { setFolderFilter } = usePreferences()
   const { isCollapsed } = useCollapsed()
-  const { writtenDrafts, draftTree } = useDrafts()
+  const { writtenDrafts, draftTree, openDraft } = useDrafts()
   const { folderRunList, folderRunTree, selectedRunId } = useActionRuns()
 
   const shownOf = <T>(tree: GroupNode<T>[]) => visibleItems(tree, node => isCollapsed(groupCollapseKey(node), false))
@@ -66,13 +64,6 @@ export function useThreadNavigation() {
     if (!view) return
     lastIndex = visibleThreads.value.findIndex(t => t.thread.key === view.thread.key)
     stepToThread(view)
-  }
-
-  /** A reply opens in its thread, an edit at its message, and a new comment in its file's diff. */
-  async function openDraft(draft: Draft) {
-    if (draft.anchor) return usePrFiles().reveal(draft.prKey, draft.anchor.path, draft.threadKey)
-    const view = findThread(draftThreadKey(draft))
-    if (view) await openThread(view, draft.edit?.messageId)
   }
 
   /** In this list if it has one, otherwise from the inbox. */

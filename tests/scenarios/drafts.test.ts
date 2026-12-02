@@ -89,24 +89,129 @@ describe('sending', () => {
     await app.send(thread.key)
 
     expect(app.conversation(thread.key)).toEqual([
-      { author: 'anna', body: 'Why?' },
-      { author: 'me', body: 'On it' },
+      { author: 'anna', body: 'Why?', sending: false },
+      { author: 'me', body: 'On it', sending: false },
     ])
   })
 
-  it('a failed send keeps the draft with the error', async () => {
+  it('a sent reply shows at once, before GitHub answers', async () => {
     const { world, thread } = await worldWithThread()
-    let app = await boot(world)
+    const app = await boot(world)
+    const release = world.github.holdNext('replyToThread')
+    app.type(thread.key, 'Thanks')
+    await app.passTime(SAVE_DELAY_MS)
+
+    expect(await app.send(thread.key)).toBe(true)
+
+    expect(app.conversation(thread.key).at(-1)).toEqual({ author: 'me', body: 'Thanks', sending: true })
+    expect(app.draftStatus(thread.key)).toEqual({ status: 'sending', error: null })
+
+    release()
+    await app.settle()
+
+    expect(app.conversation(thread.key).filter(m => m.body === 'Thanks')).toEqual([
+      { author: 'me', body: 'Thanks', sending: false },
+    ])
+    expect(app.draftStatus(thread.key)).toBeNull()
+  })
+
+  it('a failed send puts the text back with the error, and Retry sends it', async () => {
+    const { world, thread } = await worldWithThread()
+    const app = await boot(world)
     app.type(thread.key, 'On it')
     world.github.failNext('replyToThread', new Error('GitHub is down'))
 
-    expect(await app.send(thread.key)).toBe(false)
+    expect(await app.send(thread.key)).toBe(true)
+    await app.settle()
 
     expect(app.draftText(thread.key)).toBe('On it')
     expect(app.draftStatus(thread.key)).toEqual({ status: 'failed', error: 'GitHub is down' })
+    expect(app.conversation(thread.key)).toEqual([{ author: 'anna', body: 'Why?', sending: false }])
+    expect(world.toasts.map(toast => toast.actions?.map(action => action.label))).toEqual([['Retry', 'Open']])
     expect(world.github.writes).toEqual([])
-    app = await app.restart()
-    expect(app.draftStatus(thread.key)).toEqual({ status: 'failed', error: 'GitHub is down' })
+
+    await app.chooseOnToast('Retry')
+    await app.settle()
+
+    expect(world.github.writes).toEqual([{ method: 'replyToThread', args: [thread.remoteId, 'On it', null] }])
+    expect(app.draftStatus(thread.key)).toBeNull()
+  })
+
+  it('emptying the box while a reply sends leaves its draft alone', async () => {
+    const { world, thread } = await worldWithThread()
+    const app = await boot(world)
+    const release = world.github.holdNext('replyToThread')
+    app.type(thread.key, 'Thanks')
+    await app.send(thread.key)
+
+    app.type(thread.key, '')
+    await app.passTime(SAVE_DELAY_MS)
+    expect(app.draftStatus(thread.key)).toEqual({ status: 'sending', error: null })
+    release()
+    await app.settle()
+
+    expect(world.github.writes).toEqual([{ method: 'replyToThread', args: [thread.remoteId, 'Thanks', null] }])
+  })
+
+  it('another thread can be replied to while one is sending', async () => {
+    const { world, thread, main } = await worldWithThread()
+    const app = await boot(world)
+    const release = world.github.holdNext('replyToThread')
+    app.type(thread.key, 'Thanks')
+    await app.send(thread.key)
+
+    app.type(main.key, 'And a word on the whole PR')
+    expect(await app.send(main.key)).toBe(true)
+
+    expect(app.conversation(thread.key).at(-1)).toEqual({ author: 'me', body: 'Thanks', sending: true })
+    expect(app.conversation(main.key).at(-1)).toEqual({
+      author: 'me',
+      body: 'And a word on the whole PR',
+      sending: true,
+    })
+
+    release()
+    await app.settle()
+
+    expect(world.github.writes.map(write => write.method)).toEqual(['replyToThread', 'addComment'])
+  })
+
+  it('adding to a review, then submitting at once, submits the review it started', async () => {
+    const { world, pullRequest, thread, main } = await worldWithThread()
+    const app = await boot(world)
+    const release = world.github.holdNext('startPendingReview')
+    app.type(thread.key, 'Part of my review')
+    await app.send(thread.key, 'review')
+
+    await app.setReview(main.key, 'approve')
+    await app.send(main.key)
+    release()
+    await app.settle()
+
+    expect(world.github.writes.map(write => write.method)).toEqual([
+      'startPendingReview',
+      'replyToThread',
+      'submitReview',
+    ])
+    expect(world.github.writes[2]!.args).toEqual([pullRequest.nodeId, 'approve', '', `review:${pullRequest.nodeId}`])
+  })
+
+  it('a reply GitHub already has shows once, while its re-read is out', async () => {
+    const { world, pullRequest, thread } = await worldWithThread()
+    const app = await boot(world)
+    const releaseRead = world.github.holdNext('fetchPulls')
+    app.type(thread.key, 'Thanks')
+    await app.send(thread.key)
+    expect(world.github.writes.map(write => write.method)).toEqual(['replyToThread'])
+
+    // So the sync reads the PR again, with the reply in it.
+    world.github.updatePullRequest(pullRequest.key, { updatedAt: '2026-01-01T00:00:10Z' })
+    await app.passTime(FOCUSED_INTERVAL_MS)
+
+    expect(app.conversation(thread.key).filter(m => m.body === 'Thanks')).toHaveLength(1)
+
+    releaseRead()
+    await app.settle()
   })
 
   it('a reply sent into a review goes into a pending review', async () => {
@@ -165,7 +270,7 @@ describe('sending', () => {
       { method: 'addComment', args: [pullRequest.nodeId, 'A word on the whole PR'] },
     ])
     expect(app.draftText(main.key)).toBeNull()
-    expect(app.conversation(main.key)).toEqual([{ author: 'me', body: 'A word on the whole PR' }])
+    expect(app.conversation(main.key)).toEqual([{ author: 'me', body: 'A word on the whole PR', sending: false }])
   })
 
   it('submitting a review posts it with its verdict', async () => {
@@ -400,6 +505,26 @@ describe('new comments', () => {
     expect(app.draftText(key)).toBeNull()
   })
 
+  it('a new comment shows on its line at once', async () => {
+    const { world, thread } = await worldWithThread()
+    const app = await boot(world)
+    await app.openFiles(1)
+    const key = await app.startComment('a.ts', lines)
+    app.typeComment(key, 'Rename this?')
+    const release = world.github.holdNext('postReviewComment')
+
+    expect(await app.sendComment(key)).toBe(true)
+
+    expect(app.fileThreads('a.ts')).toEqual([thread.key, key])
+
+    release()
+    await app.settle()
+
+    const shown = app.fileThreads('a.ts')
+    expect(shown).toHaveLength(2)
+    expect(shown).not.toContain(key)
+  })
+
   it('start review with a new comment', async () => {
     const { world, pullRequest } = await worldWithThread()
     const app = await boot(world)
@@ -493,6 +618,23 @@ describe('edit drafts', () => {
     expect(app.draftsFolder()).toContain(key)
   })
 
+  it('a saved edit shows at once', async () => {
+    const { world, main, mine } = await worldWithMyComment()
+    const app = await boot(world)
+    const release = world.github.holdNext('editMessage')
+    app.typeEdit(main.key, mine.id, 'New')
+
+    expect(await app.saveEdit(main.key, mine.id)).toBe(true)
+
+    expect(app.conversation(main.key).map(m => m.body)).toEqual(['New'])
+
+    release()
+    await app.settle()
+
+    expect(world.github.writes).toEqual([{ method: 'editMessage', args: [remote, 'New'] }])
+    expect(app.conversation(main.key).map(m => m.body)).toEqual(['New'])
+  })
+
   it('saving writes the edit and removes the draft', async () => {
     const { world, main, mine, key } = await worldWithMyComment()
     const app = await boot(world)
@@ -511,7 +653,9 @@ describe('edit drafts', () => {
     await app.passTime(SAVE_DELAY_MS)
     world.github.seed({ ...seeded, events: seeded.events.map(e => (e.id === mine.id ? { ...e, body: 'Theirs' } : e)) })
 
-    expect(await app.sendDraftNow(key)).toBe(false)
+    // Only GitHub's copy, read at its turn, knows of the change.
+    expect(await app.sendDraftNow(key)).toBe(true)
+    await app.settle()
     expect(app.draftStatus(key)).toEqual({
       status: 'failed',
       error: 'This changed on GitHub since you started editing.',

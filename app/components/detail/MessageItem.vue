@@ -94,7 +94,11 @@ const markdownVariant = computed(() => (props.view.thread.kind === 'description'
 const editing = ref(false)
 const editor = ref<{ focusEnd(): void } | null>(null)
 const editTarget = computed(() => editTargetOf(props.view.thread.key, props.event))
-const hasEditDraft = computed(() => drafts.value.has(editKey(props.view.pr.key, props.event.id)))
+// One being saved already shows its text, and opens again only if saving fails.
+const hasEditDraft = computed(() => {
+  const draft = drafts.value.get(editKey(props.view.pr.key, props.event.id))
+  return draft !== undefined && draft.status !== 'sending'
+})
 
 // An edit left unfinished opens again, wherever it was left.
 watch(

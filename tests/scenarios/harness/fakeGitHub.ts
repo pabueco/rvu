@@ -19,6 +19,7 @@ import type {
   ReactionContent,
   RepoLabel,
   ReviewVerdict,
+  ThreadRecord,
   Viewer,
 } from '@core/domain/types'
 
@@ -252,9 +253,31 @@ export class FakeGitHub implements HostAdapter {
     this.addViewerEvent(found.snapshot, found.thread.key, body)
   }
 
+  /** As on GitHub, the comment starts a thread at its anchor. */
   async postReviewComment(repo: string, number: number, anchor: NewCommentAnchor, body: string) {
     await this.enter('postReviewComment')
+    const snapshot = this.inRepo(repo).find(candidate => candidate.pr.number === number)
+    if (!snapshot) throw new Error(`${repo}#${number} is not seeded`)
     this.writes.push({ method: 'postReviewComment', args: [repo, number, anchor, body] })
+
+    const id = `posted:${this.writes.length}`
+    const { place } = anchor
+    const thread: ThreadRecord = {
+      key: `${snapshot.pr.key}:t:${id}`,
+      prKey: snapshot.pr.key,
+      kind: 'code',
+      remoteId: id,
+      isResolved: false,
+      isOutdated: false,
+      path: anchor.path,
+      lineRange: place.subject === 'lines' ? { start: place.start, end: place.end } : null,
+      place,
+      diffHunk: null,
+      can: { reply: true, resolve: true, unresolve: false },
+      url: '',
+    }
+    snapshot.threads.push(thread)
+    this.addViewerEvent(snapshot, thread.key, body)
   }
 
   async addReviewThread(reviewId: string, anchor: NewCommentAnchor, body: string) {
@@ -262,10 +285,13 @@ export class FakeGitHub implements HostAdapter {
     this.writes.push({ method: 'addReviewThread', args: [reviewId, anchor, body] })
   }
 
+  /** The PR's detail shows the viewer's pending review from now on, as on GitHub. */
   async startPendingReview(prNodeId: string) {
     await this.enter('startPendingReview')
     this.writes.push({ method: 'startPendingReview', args: [prNodeId] })
-    return `review:${prNodeId}`
+    const id = `review:${prNodeId}`
+    this.requireByNodeId(prNodeId).pendingReview = { id, comments: [] }
+    return id
   }
 
   async editMessage(message: MessageRemote, body: string) {
@@ -305,6 +331,7 @@ export class FakeGitHub implements HostAdapter {
     await this.enter('submitReview')
     this.writes.push({ method: 'submitReview', args: [prNodeId, verdict, body, pendingReviewId] })
     const snapshot = this.requireByNodeId(prNodeId)
+    snapshot.pendingReview = null
     this.addViewerEvent(snapshot, `${snapshot.pr.key}:main`, body, 'review')
   }
 

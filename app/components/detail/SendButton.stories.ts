@@ -7,11 +7,10 @@ const queue = { id: 'queue', label: 'Send after next push', tooltip: 'Queue unti
 
 const meta = preview.meta({
   component: SendButton,
-  args: { primary: comment, secondary: queue, resolveOnSend: false, busy: null, disabled: false, canDiscard: true },
+  args: { primary: comment, secondary: queue, resolveOnSend: false, disabled: false, canDiscard: true },
 })
 
 export const Ready = meta.story({})
 export const ResolvesOnSend = meta.story({ args: { resolveOnSend: true } })
 export const CantResolve = meta.story({ args: { resolveOnSend: null } })
-export const Sending = meta.story({ args: { busy: 'comment' } })
 export const Empty = meta.story({ args: { disabled: true, canDiscard: false } })
