@@ -56,6 +56,17 @@ export const sendingDraft: Draft = draft(threads.rateCode.key, prs.rateLimit.key
 
 export const sendingReply: PullSnapshot = withSentDraft(snapshotOf.rateLimit, sentOf(sendingDraft))
 
+/** An approval of the rate-limit PR on its way out, shown at once as its own review. */
+export const sendingReviewDraft: Draft = {
+  ...approvingDraft,
+  body: 'Looks good, thanks for the tests.',
+  status: 'sending',
+  sendingAt: minutesAgo(0),
+  updatedAt: minutesAgo(0),
+}
+
+export const sendingReview: PullSnapshot = withSentDraft(snapshotOf.rateLimit, sentOf(sendingReviewDraft))
+
 /** A comment on a line, on its way out. */
 export const sendingCommentDraft: Draft = {
   ...newCommentDraft(

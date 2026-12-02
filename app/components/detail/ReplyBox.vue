@@ -77,7 +77,7 @@ const reviewable = computed(
 
 const placeholder = computed(() => {
   // So a box that ignores typing doesn't look broken.
-  if (sending.value) return 'Sending your reply…'
+  if (sending.value) return review.value ? 'Sending your review…' : 'Sending your reply…'
   if (review.value === 'approve' || (review.value && pendingComments.value.length)) return 'Optional comment…'
   if (review.value) return 'Write your review…'
   return undefined

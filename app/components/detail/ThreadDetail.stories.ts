@@ -11,6 +11,8 @@ import {
   sam,
   sendingDraft,
   sendingReply,
+  sendingReview,
+  sendingReviewDraft,
   snapshotOf,
   snapshots,
   threads,
@@ -49,6 +51,17 @@ export const ReplySending = meta.story({
       drafts: [sendingDraft],
     }),
     opened(prs.rateLimit.key, threads.rateCode.key),
+  ],
+})
+
+/** The review shows at once in the conversation, and the main thread's box waits until GitHub has it. */
+export const ReviewSending = meta.story({
+  decorators: [
+    withWorkspace({
+      snapshots: [...snapshots.filter(s => s.pr.key !== sendingReview.pr.key), sendingReview],
+      drafts: [sendingReviewDraft],
+    }),
+    opened(prs.rateLimit.key, threads.rateMain.key),
   ],
 })
 
