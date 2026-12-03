@@ -72,8 +72,9 @@ function clear() {
 
   if (!supportsHighlights()) return
 
-  CSS.highlights.delete(MATCH_HIGHLIGHT)
-  CSS.highlights.delete(CURRENT_HIGHLIGHT)
+  const { match, current } = registeredHighlights()
+  removeAll(match)
+  removeAll(current)
 }
 
 // Waits a tick so a collapsed comment holding the match can open before it's scrolled to.
@@ -122,23 +123,42 @@ function supportsHighlights(): boolean {
   return typeof CSS !== 'undefined' && 'highlights' in CSS
 }
 
+let highlights: { match: Highlight; current: Highlight } | null = null
+
+/**
+ * One highlight per name, registered once and then changed range by range. WebKit repaints
+ * a range added to or deleted from a highlight, but not what a replaced or deleted highlight
+ * had drawn, so old matches stayed yellow until something else repainted. `@pierre/diffs`
+ * paints its own search the same way.
+ */
+function registeredHighlights() {
+  if (highlights) return highlights
+
+  const match = new Highlight()
+  const current = new Highlight()
+  // Equal priorities draw in registration order, so the current match could sit underneath.
+  current.priority = 1
+  CSS.highlights.set(MATCH_HIGHLIGHT, match)
+  CSS.highlights.set(CURRENT_HIGHLIGHT, current)
+  highlights = { match, current }
+
+  return highlights
+}
+
+function removeAll(highlight: Highlight) {
+  for (const range of [...highlight]) highlight.delete(range)
+}
+
 function paint() {
   if (!supportsHighlights()) return
 
+  const { match, current } = registeredHighlights()
+  removeAll(match)
+  removeAll(current)
+
   // Added one by one, as spreading a huge page's matches would pass too many arguments.
-  const matches = new Highlight()
-  for (const range of ranges.value) matches.add(range)
-  CSS.highlights.set(MATCH_HIGHLIGHT, matches)
-
-  if (!currentRange.value) {
-    CSS.highlights.delete(CURRENT_HIGHLIGHT)
-    return
-  }
-
-  // Equal priorities draw in registration order, which `set` keeps from the first time.
-  const current = new Highlight(currentRange.value)
-  current.priority = 1
-  CSS.highlights.set(CURRENT_HIGHLIGHT, current)
+  for (const range of ranges.value) match.add(range)
+  if (currentRange.value) current.add(currentRange.value)
 }
 
 /**
