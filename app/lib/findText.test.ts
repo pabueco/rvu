@@ -1,6 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { findRanges, firstOnScreen, followingIndex, markHits, openShadowRoots } from './findText'
+import {
+  findRanges,
+  firstOnScreen,
+  followingIndex,
+  indexFrom,
+  markHits,
+  openShadowRoots,
+  selectionToFind,
+} from './findText'
 
 function texts(ranges: Range[]) {
   return ranges.map(range => range.toString())
@@ -281,5 +289,72 @@ describe('markHits', () => {
     markHits(second, [])
 
     expect(hits()).toEqual([])
+  })
+})
+
+/** Selects `length` characters of `node`'s text from `start`, as a viewer dragging over it. */
+function select(node: Node, start: number, length: number) {
+  const range = document.createRange()
+  range.setStart(node, start)
+  range.setEnd(node, start + length)
+
+  const selection = document.getSelection()!
+  selection.removeAllRanges()
+  selection.addRange(range)
+
+  return selection
+}
+
+describe('selectionToFind', () => {
+  it('takes the selected text, trimmed, with where it sits', () => {
+    document.body.innerHTML = '<p>run the retry again</p>'
+    const text = document.querySelector('p')!.firstChild!
+
+    const found = selectionToFind(select(text, 7, 7))
+
+    expect(found?.text).toBe('retry')
+    expect(found?.range.startOffset).toBe(7)
+  })
+
+  it('ignores a collapsed selection', () => {
+    document.body.innerHTML = '<p>retry</p>'
+
+    expect(selectionToFind(select(document.querySelector('p')!.firstChild!, 2, 0))).toBeNull()
+  })
+
+  // WebKit puts a line break between blocks in a selection's text; jsdom doesn't, so this uses one in the text.
+  it('ignores a selection over several lines, which find never matches', () => {
+    document.body.innerHTML = '<pre>one\ntwo</pre>'
+
+    expect(selectionToFind(select(document.querySelector('pre')!.firstChild!, 0, 7))).toBeNull()
+  })
+})
+
+describe('indexFrom', () => {
+  it('picks the match where the selection starts', () => {
+    document.body.innerHTML = '<p>retry, retry, retry</p>'
+    const text = document.querySelector('p')!.firstChild!
+    const ranges = findRanges(document.body, 'retry')
+
+    expect(indexFrom(ranges, select(text, 7, 5).getRangeAt(0))).toBe(1)
+  })
+
+  it('picks the next match when the selection starts before one', () => {
+    document.body.innerHTML = '<p>retry and retry</p>'
+    const text = document.querySelector('p')!.firstChild!
+    const ranges = findRanges(document.body, 'retry')
+
+    expect(indexFrom(ranges, select(text, 6, 3).getRangeAt(0))).toBe(1)
+  })
+
+  it('skips matches in another tree and finds none after the last', () => {
+    document.body.innerHTML = '<div id="host"></div><p>retry</p>'
+    attachShadow(document.getElementById('host')!, '<span>retry</span>')
+    const ranges = findRanges(document.body, 'retry')
+    const end = document.createRange()
+    end.setStart(document.querySelector('p')!.firstChild!, 5)
+
+    expect(ranges).toHaveLength(2)
+    expect(indexFrom(ranges, end)).toBe(-1)
   })
 })

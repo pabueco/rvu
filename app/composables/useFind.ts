@@ -1,4 +1,13 @@
-import { findRanges, firstOnScreen, followingIndex, isSkipped, markHits, openShadowRoots } from '~/lib/findText'
+import {
+  findRanges,
+  firstOnScreen,
+  followingIndex,
+  indexFrom,
+  isSkipped,
+  markHits,
+  openShadowRoots,
+  selectionToFind,
+} from '~/lib/findText'
 
 const MATCH_HIGHLIGHT = 'find-match'
 const CURRENT_HIGHLIGHT = 'find-current'
@@ -24,9 +33,24 @@ let hits = new Set<Element>()
 let observer: MutationObserver | null = null
 let refreshFrame: number | null = null
 
+/** Where the next search starts when it was opened on selected text, instead of what's on screen. */
+let startFrom: Range | null = null
+
+/** Opens on the selected text when there is some, as in a browser. */
 function openFind() {
+  const selected = selectionToFind(document.getSelection())
+  const searching = activeQuery.value
+
+  if (selected) {
+    query.value = selected.text
+    startFrom = selected.range
+  }
+
   open.value = true
   focusRequests.value++
+
+  // The same search is already showing, so the query watcher won't start it from the selection.
+  if (selected && activeQuery.value === searching) search()
 }
 
 function close() {
@@ -41,11 +65,13 @@ function step(direction: 1 | -1) {
   void scrollToCurrent()
 }
 
-/** A new query starts from what the viewer is looking at, as in a browser. */
+/** A new query starts at the selected text it came from, or else at what the viewer is looking at. */
 function search() {
   const found = findRanges(document.body, query.value)
+  const fromSelection = startFrom ? indexFrom(found, startFrom) : -1
+  startFrom = null
 
-  show(found, firstOnScreen(found, window.innerHeight))
+  show(found, fromSelection === -1 ? firstOnScreen(found, window.innerHeight) : fromSelection)
   watchPage()
   void scrollToCurrent()
 }

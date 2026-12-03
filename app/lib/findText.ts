@@ -231,6 +231,32 @@ export function followingIndex(ranges: Range[], previous: { range: Range; index:
   return sameStart === -1 ? Math.min(index, ranges.length - 1) : sameStart
 }
 
+/**
+ * The selected text to search for, and where it sits. None for a collapsed selection, or for
+ * one over several lines, which find never matches since a match doesn't cross blocks.
+ */
+export function selectionToFind(selection: Selection | null): { text: string; range: Range } | null {
+  if (!selection || selection.isCollapsed || !selection.rangeCount) return null
+
+  const text = selection.toString().trim()
+  if (!text || /[\r\n]/.test(text)) return null
+
+  return { text, range: selection.getRangeAt(0) }
+}
+
+/**
+ * The first match starting at or after `start`, or `-1`. Only matches in `start`'s own tree
+ * are compared, as `compareBoundaryPoints` throws across shadow boundaries.
+ */
+export function indexFrom(ranges: Range[], start: Range): number {
+  const root = start.startContainer.getRootNode()
+
+  return ranges.findIndex(
+    range =>
+      range.startContainer.getRootNode() === root && range.compareBoundaryPoints(Range.START_TO_START, start) >= 0,
+  )
+}
+
 export function firstOnScreen(ranges: Range[], viewportHeight: number): number {
   if (!ranges.length) return -1
 
