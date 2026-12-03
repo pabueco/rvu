@@ -10,7 +10,7 @@ const props = defineProps<{
   /** The rows shown, which its checkbox selects. PRs in a collapsed stack aren't. */
   shown: StackPr[]
 }>()
-const { selected, selectedKeys, selecting, setSelecting, selectOnly, setState, requestReviewers, addLabels } =
+const { selected, selectedKeys, selecting, setSelecting, selectOnly, setState, changeReviewers, changeLabels } =
   usePrSelection()
 
 const count = computed(() => selected.value.length)
@@ -32,7 +32,7 @@ const stateItem = (target: BulkPrState, label: string) => ({
   onSelect: () => void setState(target),
 })
 /** The bar only adds, so what was set when the picker opened doesn't matter. */
-const addPicked = (_before: string[], after: string[]) => addLabels(after)
+const addPicked = (_before: string[], after: string[]) => changeLabels(after, [])
 
 const stateMenu = [[stateItem('open', 'Ready for review'), stateItem('draft', 'Convert to draft')]]
 
@@ -67,7 +67,12 @@ useHotkeys([
       <UButton variant="soft" color="neutral" label="Status" trailing-icon="i-lucide-chevron-down" />
     </UDropdownMenu>
     <AppTooltip :text="repos.length > 1 ? 'Pick PRs of one repo to ask for review' : undefined">
-      <ReviewerSelect :repo="repos[0] ?? ''" :chosen="[]" :disabled="repos.length !== 1" @apply="requestReviewers" />
+      <ReviewerSelect
+        :repo="repos[0] ?? ''"
+        :chosen="[]"
+        :disabled="repos.length !== 1"
+        @apply="(logins: string[]) => changeReviewers(logins, [])"
+      />
     </AppTooltip>
     <AppTooltip :text="repos.length > 1 ? 'Pick PRs of one repo to add labels' : undefined">
       <LabelSelect :repo="repos[0] ?? ''" :chosen="[]" :disabled="repos.length !== 1" @apply="addPicked" />

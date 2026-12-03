@@ -30,35 +30,69 @@ export function bulkStateChanges(
 
 export interface ReviewPlan {
   pr: PullRequest
-  logins: string[]
+  added: string[]
+  removed: string[]
 }
 
 const lower = (s: string) => s.toLowerCase()
 
 /**
- * Whom to ask on each PR. The host refuses to ask a PR's author, and asking someone
- * whose request is still open would change nothing, so both are left out.
+ * Whom to ask and whose request to take back on each PR. The host refuses to ask a PR's
+ * author, and asking someone whose request is still open would change nothing, so both
+ * are left out. Only a request that's still open can be taken back.
  */
-export function bulkReviewRequests(snapshots: PullSnapshot[], logins: string[]): ReviewPlan[] {
+export function bulkReviewerChanges(snapshots: PullSnapshot[], added: string[], removed: string[]): ReviewPlan[] {
   return snapshots
     .map(snapshot => {
       const asked = new Set(openReviewRequests(snapshot).flatMap(r => (r.kind === 'user' ? [lower(r.login)] : [])))
       const author = snapshot.pr.author && lower(snapshot.pr.author.login)
-      return { pr: snapshot.pr, logins: logins.filter(login => lower(login) !== author && !asked.has(lower(login))) }
+      return {
+        pr: snapshot.pr,
+        added: added.filter(login => lower(login) !== author && !asked.has(lower(login))),
+        removed: removed.filter(login => asked.has(lower(login))),
+      }
     })
-    .filter(plan => plan.logins.length)
+    .filter(plan => plan.added.length || plan.removed.length)
 }
 
 export interface LabelPlan {
   pr: PullRequest
-  labelIds: string[]
+  added: string[]
+  removed: string[]
 }
 
-/** Which labels to add to each PR: only those it lacks, so a PR that has them all is left out. */
-export function bulkLabelAdds(prs: PullRequest[], labelIds: string[]): LabelPlan[] {
+/** What to add to and take off each PR: only labels it lacks, and only ones it has. PRs with nothing to do are left out. */
+export function bulkLabelChanges(prs: PullRequest[], added: string[], removed: string[]): LabelPlan[] {
   return prs
-    .map(pr => ({ pr, labelIds: labelIds.filter(id => !pr.labels.some(label => label.id === id)) }))
-    .filter(plan => plan.labelIds.length)
+    .map(pr => {
+      const has = (id: string) => pr.labels.some(label => label.id === id)
+      return { pr, added: added.filter(id => !has(id)), removed: removed.filter(has) }
+    })
+    .filter(plan => plan.added.length || plan.removed.length)
+}
+
+/** What a set of PRs carries: each value on any of them, and how many have the ones not on all. */
+export interface SelectionTally {
+  /** In the order first seen. */
+  any: string[]
+  /** For each value on some PRs but not all, how many have it. */
+  partly: Record<string, number>
+  total: number
+}
+
+/** Tallies the values each PR has, such as its label ids. */
+export function selectionTally(perPr: string[][]): SelectionTally {
+  const counts = new Map<string, number>()
+  for (const values of perPr) {
+    for (const value of new Set(values)) counts.set(value, (counts.get(value) ?? 0) + 1)
+  }
+
+  const total = perPr.length
+  const partly: Record<string, number> = {}
+  for (const [value, count] of counts) {
+    if (count < total) partly[value] = count
+  }
+  return { any: [...counts.keys()], partly, total }
 }
 
 /**

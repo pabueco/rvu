@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
-  bulkLabelAdds,
-  bulkReviewRequests,
+  bulkLabelChanges,
+  bulkReviewerChanges,
   bulkStateChanges,
   keysBetween,
   labelChanges,
   reviewerChanges,
+  selectionTally,
 } from './bulkEdit'
 import type { ConvEvent, PullRequest, PullSnapshot, ReviewRequest } from './types'
 
@@ -66,27 +67,28 @@ describe('bulkStateChanges', () => {
   })
 })
 
-describe('bulkReviewRequests', () => {
+describe('bulkReviewerChanges', () => {
   const requested = (...logins: string[]): ReviewRequest[] => logins.map(login => ({ kind: 'user', login }))
 
   it('asks everyone on each PR', () => {
-    const plans = bulkReviewRequests([snapshot(pr(1)), snapshot(pr(2))], ['ann', 'bob'])
-    expect(plans.map(p => [p.pr.number, p.logins])).toEqual([
+    const plans = bulkReviewerChanges([snapshot(pr(1)), snapshot(pr(2))], ['ann', 'bob'], [])
+    expect(plans.map(p => [p.pr.number, p.added])).toEqual([
       [1, ['ann', 'bob']],
       [2, ['ann', 'bob']],
     ])
   })
 
   it('leaves out the author and anyone already asked', () => {
-    const plans = bulkReviewRequests(
+    const plans = bulkReviewerChanges(
       [
         snapshot(pr(1, { author: { login: 'Ann', kind: 'user' } })),
         snapshot(pr(2, { reviewRequests: requested('BOB') })),
         snapshot(pr(3, { reviewRequests: requested('ann', 'bob') })),
       ],
       ['ann', 'bob'],
+      [],
     )
-    expect(plans.map(p => [p.pr.number, p.logins])).toEqual([
+    expect(plans.map(p => [p.pr.number, p.added])).toEqual([
       [1, ['bob']],
       [2, ['ann']],
     ])
@@ -99,11 +101,21 @@ describe('bulkReviewRequests', () => {
       reviewState: 'APPROVED',
       at: '2026-01-02',
     } as ConvEvent
-    const plans = bulkReviewRequests(
+    const plans = bulkReviewerChanges(
       [snapshot(pr(1, { reviewRequests: requested('bob') }), [review], { bob: '2026-01-01' })],
       ['bob'],
+      [],
     )
-    expect(plans.map(p => p.logins)).toEqual([['bob']])
+    expect(plans.map(p => p.added)).toEqual([['bob']])
+  })
+
+  it('takes back only open requests, whatever the case', () => {
+    const plans = bulkReviewerChanges(
+      [snapshot(pr(1, { reviewRequests: requested('BOB') })), snapshot(pr(2))],
+      [],
+      ['bob'],
+    )
+    expect(plans.map(p => [p.pr.number, p.added, p.removed])).toEqual([[1, [], ['bob']]])
   })
 })
 
@@ -144,15 +156,29 @@ describe('labelChanges', () => {
   })
 })
 
-describe('bulkLabelAdds', () => {
+describe('bulkLabelChanges', () => {
   const has = (number: number, ...ids: string[]) =>
     pr(number, { labels: ids.map(id => ({ id, name: id, color: 'ededed' })) })
 
-  it('gives each PR only the labels it lacks, and leaves out PRs that have them all', () => {
-    const plans = bulkLabelAdds([has(1, 'L1'), has(2, 'L1', 'L2'), has(3)], ['L1', 'L2'])
-    expect(plans.map(p => [p.pr.number, p.labelIds])).toEqual([
-      [1, ['L2']],
-      [3, ['L1', 'L2']],
+  it('adds only what each PR lacks and removes only what it has, leaving out PRs with nothing to do', () => {
+    const plans = bulkLabelChanges([has(1, 'L1'), has(2, 'L1', 'L2'), has(3, 'L2')], ['L1'], ['L2'])
+    expect(plans.map(p => [p.pr.number, p.added, p.removed])).toEqual([
+      [2, [], ['L2']],
+      [3, ['L1'], ['L2']],
     ])
+  })
+})
+
+describe('selectionTally', () => {
+  it('lists every value once and counts the ones only some PRs have', () => {
+    expect(selectionTally([['a', 'b'], ['a'], ['a', 'c']])).toEqual({
+      any: ['a', 'b', 'c'],
+      partly: { b: 1, c: 1 },
+      total: 3,
+    })
+  })
+
+  it('is empty for PRs with nothing', () => {
+    expect(selectionTally([[], []])).toEqual({ any: [], partly: {}, total: 2 })
   })
 })
