@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { descriptionReplacerFor, oneLine } from '@core/domain/prTitle'
+import { descriptionReplacerFor, oneLine, shownDescription } from '@core/domain/prTitle'
 import { titleEditRequest } from '~/composables/usePrCommands'
 
 const { currentPr, selection, titleParser } = useWorkspace()
@@ -8,8 +8,7 @@ const commands = usePrCommands()
 
 const parsed = computed(() => (currentPr.value ? titleParser.value(currentPr.value.title) : null))
 const inFolder = computed(() => selection.value.kind === 'folder')
-/** A type was split off, so the rest starts mid-sentence and reads better capitalized. */
-const capitalized = computed(() => ({ 'first-letter:uppercase': Boolean(parsed.value?.type) }))
+const description = computed(() => (parsed.value ? shownDescription(parsed.value) : ''))
 
 const heading = ref<HTMLElement | null>(null)
 const input = ref<{ textareaRef: HTMLTextAreaElement | null } | null>(null)
@@ -20,8 +19,6 @@ const { composing: editing, onFocusOut } = useComposing(heading)
 /** Enter saves in place, Escape throws the edit away, and anything else leaves the field. */
 type Ending = 'enter' | 'cancel' | 'away'
 let ending: Ending = 'away'
-
-const headingClass = computed(() => (editing.value ? undefined : capitalized.value))
 
 async function start() {
   if (!parsed.value) return
@@ -80,7 +77,6 @@ const fieldUi = {
   <h2
     ref="heading"
     class="group/title mt-1 pe-8 text-2xl font-semibold leading-snug text-highlighted break-words select-text"
-    :class="headingClass"
     @focusout="onFocusOut"
   >
     <UTextarea
@@ -100,12 +96,11 @@ const fieldUi = {
         v-if="inFolder"
         type="button"
         class="cursor-pointer text-start hover:underline"
-        :class="capitalized"
         @click="commands.openPrView"
       >
-        {{ parsed?.description }}
+        {{ description }}
       </button>
-      <template v-else>{{ parsed?.description }}</template>
+      <template v-else>{{ description }}</template>
       <!-- No width of its own: it hangs into the padding after the last word. -->
       <span class="relative inline-block w-0 align-middle">
         <AppTooltip shortcut="editTitle" text="Edit title">

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { capitalize } from 'vue'
+import { shownDescription } from '@core/domain/prTitle'
 import { actionsForRepo } from '@core/actions/action'
 import { prState } from '@core/domain/prStatus'
 import {
@@ -67,7 +67,7 @@ function prItem({ pr }: CommandBarPr) {
   const badge = PR_STATE_BADGES[prState(pr)]
   const title = titleParser.value(pr.title)
   return {
-    label: title.type ? capitalize(title.description) : title.description,
+    label: shownDescription(title),
     // On its own line, since a long title would cut it off.
     description: [`#${pr.number}`, pr.repo, pr.author?.login].filter(Boolean).join(' · '),
     icon: badge.icon,

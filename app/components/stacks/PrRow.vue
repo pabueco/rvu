@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { shortAgo } from '@core/domain/preview'
+import { shownDescription } from '@core/domain/prTitle'
 import { sameLogin } from '@core/domain/threadState'
 import { isLongWait, prWaitingSince } from '@core/views/overview'
 import { isStatusLoading } from '@core/views/sidebar'
@@ -46,10 +47,8 @@ const checkedOut = computed(() => Boolean(of(props.item.pr)))
 
 const byViewer = computed(() => !!viewer.value && sameLogin(props.item.pr.author?.login, viewer.value.login))
 
-const titleClass = computed(() => [
-  props.item.pr.isDraft ? 'text-muted' : 'text-highlighted',
-  { 'first-letter:uppercase': props.item.title.type },
-])
+const titleClass = computed(() => (props.item.pr.isDraft ? 'text-muted' : 'text-highlighted'))
+const description = computed(() => shownDescription(props.item.title))
 const statusLabel = computed(() => props.item.progress?.label ?? '—')
 const statusClass = computed(() => {
   const progress = props.item.progress
@@ -110,7 +109,7 @@ useScrollIntoView(root, () => props.current)
           :aria-current="current ? 'page' : undefined"
           @click.stop="click"
         >
-          {{ item.title.description }}
+          {{ description }}
         </button>
       </AppTooltip>
       <span class="mt-0.5 flex min-w-0 items-center gap-1 text-xs text-muted">

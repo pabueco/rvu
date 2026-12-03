@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { shortAgo } from '@core/domain/preview'
 import { PR_STATE_LABELS, prState } from '@core/domain/prStatus'
+import { shownDescription } from '@core/domain/prTitle'
 import { folderName, worktreeSync } from '@core/domain/worktrees'
 import { plural } from '@core/domain/words'
 import { commitsMark, worktreeSyncNote } from '@core/views/localSync'
@@ -24,6 +25,8 @@ const sync = computed(() => (pr.value ? worktreeSync(worktree.value, pr.value) :
 const commits = computed(() => (sync.value ? commitsMark(worktree.value.counts, sync.value) : null))
 const syncNote = computed(() => (sync.value ? worktreeSyncNote(sync.value, worktree.value.changes) : undefined))
 const branch = computed(() => worktree.value.branch ?? `Detached at ${worktree.value.head?.slice(0, 7) ?? 'nothing'}`)
+/** The PR's description when there is one, otherwise the branch. */
+const name = computed(() => (title.value ? shownDescription(title.value) : branch.value))
 const opens = computed(() => {
   if (!pr.value) return 'Open the folder in your editor'
   return props.row.cached ? 'Open the PR' : 'Open the PR on GitHub'
@@ -71,10 +74,9 @@ useScrollIntoView(root, () => props.current)
           <button
             type="button"
             class="block w-full truncate text-left font-medium text-highlighted"
-            :class="{ 'first-letter:uppercase': title?.type }"
             @click.stop="$emit('open')"
           >
-            {{ title?.description ?? branch }}
+            {{ name }}
           </button>
         </AppTooltip>
         <span class="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted">

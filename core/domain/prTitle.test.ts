@@ -5,6 +5,7 @@ import {
   defaultTitleParser,
   descriptionReplacerFor,
   oneLine,
+  shownDescription,
   titleParserFor,
   type TitleParser,
 } from './prTitle'
@@ -176,5 +177,15 @@ describe('oneLine', () => {
   it('turns line breaks into single spaces', () => {
     expect(oneLine('keep\nthe  \r\n  session')).toBe('keep the session')
     expect(oneLine('one line')).toBe('one line')
+  })
+})
+
+describe('shownDescription', () => {
+  it('capitalizes a description whose type was split off', () => {
+    expect(shownDescription({ type: 'feat', description: 'use shared header' })).toBe('Use shared header')
+  })
+
+  it('leaves a title without a type as written', () => {
+    expect(shownDescription({ type: null, description: 'use shared header' })).toBe('use shared header')
   })
 })

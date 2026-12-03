@@ -1,4 +1,5 @@
 <script setup lang="ts" generic="T">
+import { capitalizeFirst } from '@core/domain/words'
 import { groupCollapseKey, prHasHeader, type PrGroup } from '@core/views/threadGroups'
 import type { PrGroupHeader } from '@core/views/threadCard'
 
@@ -15,6 +16,13 @@ const { isCollapsed, toggle } = useCollapsed()
 
 const collapseKey = computed(() => groupCollapseKey(props.group))
 const collapsed = computed(() => isCollapsed(collapseKey.value, false))
+
+const headerTitle = computed(() => {
+  const header = props.header
+  if (!header) return ''
+
+  return header.capitalize ? capitalizeFirst(header.title) : header.title
+})
 </script>
 
 <template>
@@ -24,9 +32,7 @@ const collapsed = computed(() => isCollapsed(collapseKey.value, false))
         <PrGlyph :tone="header?.tone ?? null" :approved="header?.approved" />
         <span class="min-w-0 flex items-baseline gap-1.5 text-sm" :title="header?.fullTitle ?? group.key">
           <template v-if="header">
-            <span class="truncate font-medium text-default" :class="{ 'first-letter:uppercase': header.capitalize }">{{
-              header.title
-            }}</span>
+            <span class="truncate font-medium text-default">{{ headerTitle }}</span>
             <span v-if="header.closed" class="shrink-0 text-warning">(closed)</span>
           </template>
           <span v-else class="truncate font-medium text-default">{{ group.key }}</span>
