@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { shownDescription } from '@core/domain/prTitle'
 import { describeReviewers } from '@core/domain/reviewers'
 import type { SidebarPr } from '@core/views/sidebar'
 import { progressLabelClass } from '~/lib/progressStyles'
@@ -15,10 +16,8 @@ const tone = computed(() => props.item.progress?.tone ?? null)
 // A stack's header names its scopes, so only a PR on its own shows one.
 const scope = computed(() => (props.nested ? null : props.item.title.scope))
 
-const titleClass = computed(() => ({
-  'first-letter:uppercase': props.item.title.type,
-  'text-muted': props.item.pr.isDraft,
-}))
+const description = computed(() => shownDescription(props.item.title))
+const titleClass = computed(() => ({ 'text-muted': props.item.pr.isDraft }))
 // The dot rides with the scope, so it wraps out of sight along with it.
 const scopeLabel = computed(() => (props.item.progress ? `· ${scope.value}` : scope.value))
 
@@ -41,7 +40,7 @@ const reviewersTitle = computed(() => describeReviewers(props.item.progress?.peo
     <PrGlyph :tone="tone" :approved="item.progress?.approved" :title="reviewersTitle" :class="{ 'mt-0.5': !compact }" />
 
     <template v-if="compact">
-      <span class="flex-1 truncate" :class="titleClass">{{ item.title.description }}</span>
+      <span class="flex-1 truncate" :class="titleClass">{{ description }}</span>
       <PrSignals :item="item" class="text-xs" />
       <UnreadDot v-if="hasUnreadRun" />
       <CountBadge v-if="item.needsYou" :count="item.needsYou" />
@@ -49,7 +48,7 @@ const reviewersTitle = computed(() => describeReviewers(props.item.progress?.peo
 
     <span v-else class="flex-1 min-w-0 space-y-0.5">
       <span class="flex items-center gap-1.5">
-        <span class="flex-1 truncate" :class="titleClass">{{ item.title.description }}</span>
+        <span class="flex-1 truncate" :class="titleClass">{{ description }}</span>
         <UnreadDot v-if="hasUnreadRun" />
         <CountBadge v-if="item.needsYou" :count="item.needsYou" />
       </span>

@@ -1,3 +1,5 @@
+import { capitalizeFirst } from './words'
+
 export interface ParsedTitle {
   type: string | null
   scope: string | null
@@ -6,6 +8,13 @@ export interface ParsedTitle {
 }
 
 export type TitleParser = (title: string) => ParsedTitle
+
+/**
+ * The description as shown. A split-off type leaves it mid-sentence, so it reads better
+ * capitalized. Display only: the stored description keeps its casing for editing.
+ */
+export const shownDescription = (title: Pick<ParsedTitle, 'type' | 'description'>) =>
+  title.type ? capitalizeFirst(title.description) : title.description
 
 /** The title with its description swapped for another, and everything around it kept as it was. */
 export type DescriptionReplacer = (title: string, description: string) => string

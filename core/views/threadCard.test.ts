@@ -37,7 +37,6 @@ describe('threadCard', () => {
       threadKey: 'A',
       prKey: 'o/r#7',
       title: 'Add retry',
-      capitalize: false,
       kind: 'comment',
       preview: 'please look',
       at: '2026-01-01T00:00:00Z',
@@ -58,11 +57,8 @@ describe('threadCard', () => {
     expect(threadCard(waiting, 'me', parse).at).toBe('2026-01-01T00:00:00Z')
   })
 
-  it('parses the title with the format in use', () => {
-    expect(threadCard(view('fix(login): keep the session'), 'me', parse)).toMatchObject({
-      title: 'keep the session',
-      capitalize: true,
-    })
+  it('parses the title with the format in use, capitalizing what follows a type', () => {
+    expect(threadCard(view('fix(login): keep the session'), 'me', parse).title).toBe('Keep the session')
   })
 
   it("carries the draft it's given", () => {
@@ -98,8 +94,7 @@ describe('prGroupHeader', () => {
 
   it('shows the parsed title, and keeps the whole one for hovering', () => {
     expect(prGroupHeader(pr, parse, null)).toEqual({
-      title: 'keep it',
-      capitalize: true,
+      title: 'Keep it',
       number: 7,
       closed: false,
       fullTitle: 'o/r #7 fix: keep it',

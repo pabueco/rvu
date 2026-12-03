@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { plural } from './words'
+import { capitalizeFirst, plural } from './words'
 
 describe('plural', () => {
   it('says zero and many with an s', () => {
@@ -13,5 +13,18 @@ describe('plural', () => {
 
   it('pluralizes the last word of a longer noun', () => {
     expect(plural(3, 'pending comment')).toBe('3 pending comments')
+  })
+})
+
+describe('capitalizeFirst', () => {
+  it.each([
+    ['use shared header', 'Use shared header'],
+    ['"quoted" title', '"Quoted" title'],
+    ['Already capitalized', 'Already capitalized'],
+    ['2 bugs fixed', '2 bugs fixed'],
+    ['ägypten', 'Ägypten'],
+    ['', ''],
+  ])('turns %j into %j', (text, expected) => {
+    expect(capitalizeFirst(text)).toBe(expected)
   })
 })

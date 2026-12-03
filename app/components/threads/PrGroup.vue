@@ -24,9 +24,7 @@ const collapsed = computed(() => isCollapsed(collapseKey.value, false))
         <PrGlyph :tone="header?.tone ?? null" :approved="header?.approved" />
         <span class="min-w-0 flex items-baseline gap-1.5 text-sm" :title="header?.fullTitle ?? group.key">
           <template v-if="header">
-            <span class="truncate font-medium text-default" :class="{ 'first-letter:uppercase': header.capitalize }">{{
-              header.title
-            }}</span>
+            <span class="truncate font-medium text-default">{{ header.title }}</span>
             <span v-if="header.closed" class="shrink-0 text-warning">(closed)</span>
           </template>
           <span v-else class="truncate font-medium text-default">{{ group.key }}</span>

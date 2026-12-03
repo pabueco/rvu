@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { previewOf } from '@core/domain/preview'
+import { shownDescription } from '@core/domain/prTitle'
 import { draftLocation, type PushPrompt } from '@core/drafts/drafts'
 import { plural } from '@core/domain/words'
 
@@ -14,8 +15,7 @@ function describe(prompt: PushPrompt) {
   const parsed = titleParser.value(prompt.pr.title)
   return {
     prompt,
-    title: parsed.description,
-    conventional: Boolean(parsed.type),
+    title: shownDescription(parsed),
     drafts: prompt.drafts.slice(0, MAX_PREVIEWS).map(draft => {
       const view = findThread(draft.threadKey)
       return { draft, view, where: draftLocation(view?.thread), preview: previewOf(draft.body) }
@@ -40,7 +40,7 @@ watch(failedPromptSend, failed => {
 <template>
   <div v-if="visible.length" class="border-b border-default" role="region" aria-label="Pushes detected">
     <div
-      v-for="{ prompt, title, conventional, drafts, more } in visible"
+      v-for="{ prompt, title, drafts, more } in visible"
       :key="prompt.prKey"
       class="bg-primary/10 px-3 py-2 text-sm"
       role="alert"
@@ -52,7 +52,6 @@ watch(failedPromptSend, failed => {
           <button
             type="button"
             class="min-w-0 truncate hover:underline"
-            :class="{ 'first-letter:uppercase': conventional }"
             :title="`${prompt.pr.repo}#${prompt.pr.number}: ${prompt.pr.title}`"
             @click="select({ kind: 'pr', prKey: prompt.prKey })"
           >

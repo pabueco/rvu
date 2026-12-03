@@ -64,6 +64,12 @@ const APP_SURFACE = `
   --diffs-bg-separator-override: var(--ui-bg-elevated);
 }`
 
+// The find bar's match colors from `main.css`, which page styles can't carry into the shadow root.
+const FIND_HIGHLIGHTS = `
+::highlight(find-match) { background-color: var(--color-yellow-200); color: var(--color-zinc-900); }
+::highlight(find-current) { background-color: var(--color-yellow-400); color: var(--color-zinc-900); }
+[data-find-hit] { -webkit-user-select: text; user-select: text; }`
+
 const { codeDisplay } = usePreferences()
 const colorMode = useColorMode()
 const toast = useToast()
@@ -132,7 +138,7 @@ const options = computed((): FileDiffOptions<Annotation, undefined> => ({
   ),
   loadDiffFiles: props.loadContents && loaderOf(props.loadContents),
   expandUnchanged: props.wholeFile,
-  unsafeCSS: (codeDisplay.value.themeBackground ? '' : APP_SURFACE) + marksCss.value,
+  unsafeCSS: (codeDisplay.value.themeBackground ? '' : APP_SURFACE) + FIND_HIGHLIGHTS + marksCss.value,
   enableGutterUtility: props.commenting,
   onGutterUtilityClick: (range: SelectedLineRange) => emit('comment', rangeOf(range)),
   renderAnnotation: annotationTarget,

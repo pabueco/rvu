@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { previewOf } from '@core/domain/preview'
+import { shownDescription } from '@core/domain/prTitle'
 import { draftLocation, draftThreadKey, type Draft, type DraftStatus } from '@core/drafts/drafts'
 import { DRAFT_BADGES, type Badge } from '~/lib/badges'
 
@@ -20,7 +21,7 @@ const selected = computed(() => selectedThreadKey.value === threadKey.value)
 const root = ref<HTMLElement>()
 useScrollIntoView(root, () => selected.value)
 const pr = computed(() => snapshots.value.get(props.draft.prKey)?.pr ?? null)
-const parsedTitle = computed(() => (pr.value ? titleParser.value(pr.value.title) : null))
+const prTitle = computed(() => (pr.value ? shownDescription(titleParser.value(pr.value.title)) : ''))
 
 const where = computed(() => draftLocation(view.value?.thread, props.draft))
 
@@ -51,7 +52,7 @@ const stateLabel = computed(() => (props.draft.status === 'held' ? null : state.
       @click="openDraft(draft)"
     >
       <template v-if="withTitle">
-        <ThreadsPrTitleRow v-if="pr" :title="parsedTitle!.description" :capitalize="parsedTitle!.type !== null">
+        <ThreadsPrTitleRow v-if="pr" :title="prTitle">
           <template #icon>
             <UIcon :name="state.icon" class="size-4 shrink-0" :class="state.text" :aria-label="state.label" />
           </template>
