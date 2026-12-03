@@ -130,10 +130,8 @@ function supportsHighlights(): boolean {
 let highlights: { match: Highlight; current: Highlight } | null = null
 
 /**
- * One highlight per name, registered once and then changed range by range. WebKit repaints
- * a range added to or deleted from a highlight, but not what a replaced or deleted highlight
- * had drawn, so old matches stayed yellow until something else repainted. `@pierre/diffs`
- * paints its own search the same way.
+ * One highlight per name, registered once and then changed range by range, the way
+ * `@pierre/diffs` paints its own search, so WebKit repaints exactly the ranges that change.
  */
 function registeredHighlights() {
   if (highlights) return highlights
@@ -177,7 +175,13 @@ function watchPage() {
 
   for (const root of [document.body, ...openShadowRoots(document.body)]) {
     // `open` catches a `<details>` opening or closing.
-    observer.observe(root, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['open'] })
+    observer.observe(root, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ['open'],
+    })
   }
 }
 

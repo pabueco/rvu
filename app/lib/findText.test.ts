@@ -32,7 +32,7 @@ describe('findRanges', () => {
     expect(ranges[0]!.startContainer).not.toBe(ranges[0]!.endContainer)
   })
 
-  it('ends a match exactly on a text node\'s edge', () => {
+  it("ends a match exactly on a text node's edge", () => {
     document.body.innerHTML = '<p>a <b>retry</b> c</p>'
 
     const ranges = findRanges(document.body, 'retry')
@@ -54,8 +54,9 @@ describe('findRanges', () => {
   })
 
   it('skips inputs, textareas and editable content', () => {
-    document.body.innerHTML = '<input value="retry"><textarea>retry</textarea>'
-      + '<div contenteditable>retry</div><div id="static" contenteditable="false">retry</div>'
+    document.body.innerHTML =
+      '<input value="retry"><textarea>retry</textarea>' +
+      '<div contenteditable>retry</div><div id="static" contenteditable="false">retry</div>'
 
     const ranges = findRanges(document.body, 'retry')
 
@@ -81,7 +82,10 @@ describe('findRanges', () => {
 
   it('skips diff line numbers', () => {
     document.body.innerHTML = '<div id="host"></div>'
-    attachShadow(document.getElementById('host')!, '<div data-gutter><span>80</span></div><div data-line="80">x = 80</div>')
+    attachShadow(
+      document.getElementById('host')!,
+      '<div data-gutter><span>80</span></div><div data-line="80">x = 80</div>',
+    )
 
     expect(findRanges(document.body, '80')).toHaveLength(1)
   })
@@ -93,13 +97,13 @@ describe('findRanges', () => {
   })
 
   it('skips screen-reader-only text, styles and scripts', () => {
-    document.body.innerHTML = '<span class="sr-only">retry</span><style>.retry {}</style>'
-      + '<script>retry()</script><p>retry</p>'
+    document.body.innerHTML =
+      '<span class="sr-only">retry</span><style>.retry {}</style>' + '<script>retry()</script><p>retry</p>'
 
     expect(findRanges(document.body, 'retry')).toHaveLength(1)
   })
 
-  it('skips what isn\'t visible', () => {
+  it("skips what isn't visible", () => {
     document.body.innerHTML = '<p class="folded">retry</p><p id="shown">retry</p>'
 
     const ranges = findRanges(document.body, 'retry', element => !element.closest('.folded'))
@@ -131,25 +135,29 @@ describe('findRanges in a split diff', () => {
 
   /** Pierre's split layout: the old file's column, then the new file's, with a card slotted into a row. */
   function drawSplitDiff(deletions: string, additions: string) {
-    document.body.innerHTML = '<p>retry before</p>'
-      + '<div id="host"><div slot="card" data-top="120" data-left="0">retry card</div></div>'
-      + '<p>retry after</p>'
+    document.body.innerHTML =
+      '<p>retry before</p>' +
+      '<div id="host"><div slot="card" data-top="120" data-left="0">retry card</div></div>' +
+      '<p>retry after</p>'
 
-    attachShadow(document.getElementById('host')!, '<pre data-diff-type="split">'
-      + `<code data-code data-deletions>${deletions}</code>`
-      + `<code data-code data-additions>${additions}</code>`
-      + '</pre>')
+    attachShadow(
+      document.getElementById('host')!,
+      '<pre data-diff-type="split">' +
+        `<code data-code data-deletions>${deletions}</code>` +
+        `<code data-code data-additions>${additions}</code>` +
+        '</pre>',
+    )
   }
 
   const lines = () => findRanges(document.body, 'retry').map(range => range.startContainer.textContent)
 
   it('steps row by row, counting an unchanged line once', () => {
     drawSplitDiff(
-      '<div data-line data-line-type="change-deletion" data-top="100" data-left="0">retry old</div>'
-      + '<div data-line-annotation><slot name="card"></slot></div>'
-      + '<div data-line data-line-type="context" data-top="200" data-left="0">retry same</div>',
-      '<div data-line data-line-type="change-addition" data-top="100" data-left="400">retry new</div>'
-      + '<div data-line data-line-type="context" data-top="200" data-left="400">retry same</div>',
+      '<div data-line data-line-type="change-deletion" data-top="100" data-left="0">retry old</div>' +
+        '<div data-line-annotation><slot name="card"></slot></div>' +
+        '<div data-line data-line-type="context" data-top="200" data-left="0">retry same</div>',
+      '<div data-line data-line-type="change-addition" data-top="100" data-left="400">retry new</div>' +
+        '<div data-line data-line-type="context" data-top="200" data-left="400">retry same</div>',
     )
 
     expect(lines()).toEqual(['retry before', 'retry old', 'retry new', 'retry card', 'retry same', 'retry after'])
@@ -157,11 +165,11 @@ describe('findRanges in a split diff', () => {
 
   it('places a match on a wrapped line by where it shows', () => {
     drawSplitDiff(
-      '<div data-line data-line-type="change-deletion">'
-      + '<span data-top="100" data-left="0">retry first</span> <span data-top="140" data-left="0">retry wrapped</span>'
-      + '</div>',
-      '<div data-line data-line-type="change-addition" data-top="100" data-left="400">retry new</div>'
-      + '<div data-line data-line-type="change-addition" data-top="120" data-left="400">retry next</div>',
+      '<div data-line data-line-type="change-deletion">' +
+        '<span data-top="100" data-left="0">retry first</span> <span data-top="140" data-left="0">retry wrapped</span>' +
+        '</div>',
+      '<div data-line data-line-type="change-addition" data-top="100" data-left="400">retry new</div>' +
+        '<div data-line data-line-type="change-addition" data-top="120" data-left="400">retry next</div>',
     )
 
     expect(lines()).toEqual(['retry before', 'retry first', 'retry new', 'retry next', 'retry wrapped', 'retry after'])

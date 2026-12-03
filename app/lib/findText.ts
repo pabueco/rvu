@@ -1,5 +1,27 @@
 // A match may span formatting but not blocks, so only these tags keep their text in the parent's block.
-const INLINE_TAGS = new Set(['A', 'ABBR', 'B', 'BDI', 'CODE', 'DEL', 'EM', 'G-EMOJI', 'I', 'INS', 'KBD', 'MARK', 'S', 'SAMP', 'SMALL', 'SPAN', 'STRONG', 'SUB', 'SUP', 'TIME', 'U'])
+const INLINE_TAGS = new Set([
+  'A',
+  'ABBR',
+  'B',
+  'BDI',
+  'CODE',
+  'DEL',
+  'EM',
+  'G-EMOJI',
+  'I',
+  'INS',
+  'KBD',
+  'MARK',
+  'S',
+  'SAMP',
+  'SMALL',
+  'SPAN',
+  'STRONG',
+  'SUB',
+  'SUP',
+  'TIME',
+  'U',
+])
 
 const SKIPPED_SELECTOR = [
   'input',
@@ -157,8 +179,9 @@ export function findRanges(root: Node, query: string, visible: Visible = isVisib
 
   if (!needle) return []
 
-  const matches = textRuns(root, visible)
-    .flatMap(run => rangesInRun(run, needle).map(range => ({ range, splitDiff: run.splitDiff })))
+  const matches = textRuns(root, visible).flatMap(run =>
+    rangesInRun(run, needle).map(range => ({ range, splitDiff: run.splitDiff })),
+  )
 
   return inScreenOrder(matches)
 }
@@ -196,13 +219,14 @@ export function openShadowRoots(root: Node): ShadowRoot[] {
  * Picks the match to keep current after a new search. Ranges can't be compared with
  * `compareBoundaryPoints` because it throws across shadow boundaries.
  */
-export function followingIndex(ranges: Range[], previous: { range: Range, index: number } | null): number {
+export function followingIndex(ranges: Range[], previous: { range: Range; index: number } | null): number {
   if (!ranges.length) return -1
   if (!previous) return 0
 
   const { range, index } = previous
-  const sameStart = ranges.findIndex(candidate =>
-    candidate.startContainer === range.startContainer && candidate.startOffset === range.startOffset)
+  const sameStart = ranges.findIndex(
+    candidate => candidate.startContainer === range.startContainer && candidate.startOffset === range.startOffset,
+  )
 
   return sameStart === -1 ? Math.min(index, ranges.length - 1) : sameStart
 }
@@ -210,7 +234,7 @@ export function followingIndex(ranges: Range[], previous: { range: Range, index:
 export function firstOnScreen(ranges: Range[], viewportHeight: number): number {
   if (!ranges.length) return -1
 
-  const index = ranges.findIndex((range) => {
+  const index = ranges.findIndex(range => {
     const { top, bottom, height } = range.getBoundingClientRect()
 
     return top >= 0 && bottom <= viewportHeight && height > 0

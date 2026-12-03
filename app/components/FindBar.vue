@@ -52,7 +52,7 @@ function restoreFocus() {
 
 onMounted(focusInput)
 watch(focusRequests, focusInput)
-watch(open, (isOpen) => {
+watch(open, isOpen => {
   if (!isOpen) restoreFocus()
 })
 </script>
