@@ -67,7 +67,8 @@ const APP_SURFACE = `
 // The find bar's match colors from `main.css`, which page styles can't carry into the shadow root.
 const FIND_HIGHLIGHTS = `
 ::highlight(find-match) { background-color: var(--color-yellow-200); color: var(--color-zinc-900); }
-::highlight(find-current) { background-color: var(--color-yellow-400); color: var(--color-zinc-900); }`
+::highlight(find-current) { background-color: var(--color-yellow-400); color: var(--color-zinc-900); }
+[data-find-hit] { -webkit-user-select: text; user-select: text; }`
 
 const { codeDisplay } = usePreferences()
 const colorMode = useColorMode()

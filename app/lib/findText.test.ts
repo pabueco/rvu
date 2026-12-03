@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { findRanges, firstOnScreen, followingIndex, openShadowRoots } from './findText'
+import { findRanges, firstOnScreen, followingIndex, markHits, openShadowRoots } from './findText'
 
 function texts(ranges: Range[]) {
   return ranges.map(range => range.toString())
@@ -231,5 +231,47 @@ describe('firstOnScreen', () => {
 
   it('reports no match for no ranges', () => {
     expect(firstOnScreen([], 800)).toBe(-1)
+  })
+})
+
+describe('markHits', () => {
+  const hits = () => [...document.querySelectorAll('[data-find-hit]')].map(element => element.outerHTML)
+
+  it('marks the element holding a match, such as a button’s label', () => {
+    document.body.innerHTML = '<p>Checks <button><span>Run</span></button></p>'
+
+    markHits(new Set(), findRanges(document.body, 'run'))
+
+    expect(hits()).toEqual(['<span data-find-hit="">Run</span>'])
+  })
+
+  it('marks the element a match across inline formatting sits in', () => {
+    document.body.innerHTML = '<p>re<b>tr</b>y now</p>'
+
+    markHits(new Set(), findRanges(document.body, 'retry'))
+
+    expect(hits()).toEqual(['<p data-find-hit="">re<b>tr</b>y now</p>'])
+  })
+
+  it('marks a match inside a shadow root', () => {
+    document.body.innerHTML = '<div id="host"></div>'
+    const shadow = attachShadow(document.getElementById('host')!, '<span>bothLabelsOff</span>')
+
+    markHits(new Set(), findRanges(document.body, 'bothla'))
+
+    expect(shadow.querySelector('span')!.hasAttribute('data-find-hit')).toBe(true)
+  })
+
+  it('moves the marks to the new matches, and clears them with none', () => {
+    document.body.innerHTML = '<p><span>alpha</span> <span>beta</span></p>'
+
+    const first = markHits(new Set(), findRanges(document.body, 'alpha'))
+    const second = markHits(first, findRanges(document.body, 'beta'))
+
+    expect(hits()).toEqual(['<span data-find-hit="">beta</span>'])
+
+    markHits(second, [])
+
+    expect(hits()).toEqual([])
   })
 })

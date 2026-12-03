@@ -1,4 +1,4 @@
-import { findRanges, firstOnScreen, followingIndex, isSkipped, openShadowRoots } from '~/lib/findText'
+import { findRanges, firstOnScreen, followingIndex, isSkipped, markHits, openShadowRoots } from '~/lib/findText'
 
 const MATCH_HIGHLIGHT = 'find-match'
 const CURRENT_HIGHLIGHT = 'find-current'
@@ -17,6 +17,9 @@ const currentRange = computed(() => ranges.value[currentIndex.value] ?? null)
 
 /** The query being searched for: none while the bar is closed. */
 const activeQuery = computed(() => (open.value ? query.value.trim() : ''))
+
+/** The elements holding a match, marked so WebKit paints each highlight where its match is. */
+let hits = new Set<Element>()
 
 let observer: MutationObserver | null = null
 let refreshFrame: number | null = null
@@ -75,6 +78,7 @@ function clear() {
   const { match, current } = registeredHighlights()
   removeAll(match)
   removeAll(current)
+  hits = markHits(hits, [])
 }
 
 // Waits a tick so a collapsed comment holding the match can open before it's scrolled to.
@@ -155,6 +159,8 @@ function paint() {
   const { match, current } = registeredHighlights()
   removeAll(match)
   removeAll(current)
+
+  hits = markHits(hits, ranges.value)
 
   // Added one by one, as spreading a huge page's matches would pass too many arguments.
   for (const range of ranges.value) match.add(range)

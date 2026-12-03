@@ -16,6 +16,9 @@ const SKIPPED_SELECTOR = [
 
 const SPLIT_DIFF_SELECTOR = '[data-diff-type="split"]'
 
+/** Makes a match's text selectable, through the rule next to the highlight colors. */
+const HIT_ATTRIBUTE = 'data-find-hit'
+
 type Visible = (element: Element) => boolean
 
 interface TextRun {
@@ -158,6 +161,31 @@ export function findRanges(root: Node, query: string, visible: Visible = isVisib
     .flatMap(run => rangesInRun(run, needle).map(range => ({ range, splitDiff: run.splitDiff })))
 
   return inScreenOrder(matches)
+}
+
+/** The innermost element around all of a match, even one spanning inline formatting. */
+function elementHolding(range: Range): Element | null {
+  const node = range.commonAncestorContainer
+
+  return node instanceof Element ? node : node.parentElement
+}
+
+/**
+ * Marks the element each match sits in, unmarking the ones whose matches are gone, and returns
+ * the marked ones. WebKit paints a highlight only on text that can be selected: one in
+ * `user-select: none` text, as most of the app is, is drawn on the nearest selectable text
+ * instead, such as a branch name. The mark makes a match's text selectable while it's found.
+ */
+export function markHits(marked: Set<Element>, ranges: Range[]): Set<Element> {
+  const holding = new Set(ranges.flatMap(range => elementHolding(range) ?? []))
+
+  for (const element of marked) {
+    if (!holding.has(element)) element.removeAttribute(HIT_ATTRIBUTE)
+  }
+
+  for (const element of holding) element.setAttribute(HIT_ATTRIBUTE, '')
+
+  return holding
 }
 
 export function openShadowRoots(root: Node): ShadowRoot[] {
