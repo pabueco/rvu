@@ -19,6 +19,8 @@ import { mount, type VueWrapper } from '@vue/test-utils'
 import { defineComponent } from 'vue'
 import { CONTENT_TEXT_SIZE, IMAGE_MAX_WIDTH, UI_ZOOM } from '~/lib/displaySize'
 import { errorText } from '~/lib/errorText'
+import { pickChanges, startStates } from '~/lib/mixedPick'
+import { spellLogins } from '~/lib/reviewerPicker'
 import { createWorld, setWorld, type World } from './world'
 
 /** The bounds the size settings are held to. */
@@ -297,9 +299,10 @@ export interface App {
   /** The numbers of the PRs picked. */
   bulkSelected(): number[]
   bulkChangeState(change: BulkStateChange): Promise<void>
-  bulkRequestReviewers(logins: string[]): Promise<void>
-  /** Closes the selection bar's label picker on these labels, by id. */
-  bulkAddLabels(labelIds: string[]): Promise<void>
+  /** Closes the selection bar's reviewer picker, asking and taking back these people. */
+  bulkChangeReviewers(added: string[], removed: string[]): Promise<void>
+  /** Closes the selection bar's label picker, adding and taking off these labels, by id. */
+  bulkChangeLabels(added: string[], removed: string[]): Promise<void>
   // Stacks and their names
   /** Opens PR `o/r#<number>` on its Stack tab. */
   openStack(number: number): Promise<void>
@@ -947,19 +950,25 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     },
     async setReviewers(number, logins) {
       await showPr(number)
-      prCommands.setReviewers(logins)
+      // As the picker does, which goes by lower case and spells what it hands back again.
+      const asked = prCommands.requestedReviewers.value
+      const lower = (list: string[]) => list.map(login => login.toLowerCase())
+      const { added, removed } = pickChanges(startStates(lower(asked)), startStates(lower(logins)))
+      prCommands.setReviewers(spellLogins(added, asked, logins), spellLogins(removed, asked, logins))
       await settle()
     },
     async setLabels(number, before, after) {
       await showPr(number)
-      prCommands.setLabels(snapshotOf(number).pr, before, after)
+      const { added, removed } = pickChanges(startStates(before), startStates(after))
+      prCommands.setLabels(snapshotOf(number).pr, added, removed)
       await settle()
     },
     async setLabelsAfterSwitching(opened, shown, before, after) {
       await showPr(opened)
       const pr = snapshotOf(opened).pr
       await showPr(shown)
-      prCommands.setLabels(pr, before, after)
+      const { added, removed } = pickChanges(startStates(before), startStates(after))
+      prCommands.setLabels(pr, added, removed)
       await settle()
     },
     async loadRepoLabels(repo) {
@@ -1014,12 +1023,12 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       void prSelection.setState(bulkStates[change])
       await settle()
     },
-    async bulkRequestReviewers(logins) {
-      void prSelection.requestReviewers(logins)
+    async bulkChangeReviewers(added, removed) {
+      void prSelection.changeReviewers(added, removed)
       await settle()
     },
-    async bulkAddLabels(labelIds) {
-      void prSelection.addLabels(labelIds)
+    async bulkChangeLabels(added, removed) {
+      void prSelection.changeLabels(added, removed)
       await settle()
     },
     // Stacks and their names

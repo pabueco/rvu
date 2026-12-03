@@ -548,6 +548,20 @@ describe('choosing the reviewers of one PR', () => {
     expect(world.toasts).toEqual([{ title: 'Asked @carol for review', description: 'Stopped asking @dave.' }])
   })
 
+  it('keeps the case of the logins it sends and shows', async () => {
+    const { world } = await worldWithPr({ reviewRequests: asked('Bob') })
+    const app = await boot(world)
+
+    await app.setReviewers(1, ['Carol'])
+
+    expect(world.github.writes).toEqual([
+      { method: 'requestReviewers', args: ['o/r', 1, ['Carol']] },
+      { method: 'removeReviewRequests', args: ['o/r', 1, ['Bob']] },
+    ])
+    expect(app.prInfo(1).reviewRequests).toEqual(['Carol'])
+    expect(world.toasts).toEqual([{ title: 'Asked @Carol for review', description: 'Stopped asking @Bob.' }])
+  })
+
   it('asking a reviewer shows at once, and says so once it went through', async () => {
     const { world } = await worldWithPr()
     const app = await boot(world)
@@ -808,7 +822,7 @@ describe('bulk changes', () => {
     const app = await boot(world)
     await app.bulkSelect([1, 2, 4])
 
-    await app.bulkRequestReviewers(['bob', 'anna'])
+    await app.bulkChangeReviewers(['bob', 'anna'], [])
 
     expect(byPr(world.github.writes)).toEqual([
       { method: 'requestReviewers', args: ['o/r', 1, ['anna']] },
@@ -816,7 +830,19 @@ describe('bulk changes', () => {
       { method: 'requestReviewers', args: ['o/r', 4, ['bob']] },
     ])
     expect(app.prInfo(1).reviewRequests).toEqual(['bob', 'anna'])
-    expect(world.toasts).toEqual([{ title: 'Asked for review on 3 PRs' }])
+    expect(world.toasts).toEqual([{ title: 'Changed reviewers on 3 PRs' }])
+  })
+
+  it('bulk taking back reviewers removes only open requests', async () => {
+    const world = await worldWithPrs()
+    const app = await boot(world)
+    await app.bulkSelect([1, 2])
+
+    await app.bulkChangeReviewers([], ['bob'])
+
+    expect(world.github.writes).toEqual([{ method: 'removeReviewRequests', args: ['o/r', 1, ['bob']] }])
+    expect(app.prInfo(1).reviewRequests).toEqual([])
+    expect(world.toasts).toEqual([{ title: 'Changed reviewers on 1 PR' }])
   })
 
   it('asking nobody does nothing, and everyone already asked says nothing to change', async () => {
@@ -824,8 +850,8 @@ describe('bulk changes', () => {
     const app = await boot(world)
     await app.bulkSelect([1])
 
-    await app.bulkRequestReviewers([])
-    await app.bulkRequestReviewers(['bob'])
+    await app.bulkChangeReviewers([], [])
+    await app.bulkChangeReviewers(['bob'], [])
 
     expect(world.github.writes).toEqual([])
     expect(world.toasts).toEqual([{ title: 'Nothing to change' }])
@@ -836,14 +862,44 @@ describe('bulk changes', () => {
     const app = await boot(world)
     await app.bulkSelect([1, 2])
 
-    await app.bulkAddLabels(['L1', 'L2'])
+    await app.bulkChangeLabels(['L1', 'L2'], [])
 
     expect(byPr(world.github.writes)).toEqual([
       { method: 'addLabels', args: ['n1', ['L2']] },
       { method: 'addLabels', args: ['n2', ['L1', 'L2']] },
     ])
     expect(app.prInfo(2).labels).toEqual(['bug', 'docs'])
-    expect(world.toasts).toEqual([{ title: 'Added labels to 2 PRs' }])
+    expect(world.toasts).toEqual([{ title: 'Changed labels on 2 PRs' }])
+  })
+
+  it('bulk removing labels takes them off only the PRs that have them', async () => {
+    const world = await worldWithPrs()
+    const app = await boot(world)
+    await app.bulkSelect([1, 2])
+
+    await app.bulkChangeLabels([], ['L1'])
+
+    expect(world.github.writes).toEqual([{ method: 'removeLabels', args: ['n1', ['L1']] }])
+    expect(app.prInfo(1).labels).toEqual([])
+    expect(world.toasts).toEqual([{ title: 'Changed labels on 1 PR' }])
+  })
+
+  it('a bulk label change adds and removes in one go per PR', async () => {
+    const world = await worldWithPrs()
+    const app = await boot(world)
+    await app.loadRepoLabels('o/r')
+    await app.bulkSelect([1, 2])
+
+    await app.bulkChangeLabels(['L2'], ['L1'])
+
+    expect(byPr(world.github.writes)).toEqual([
+      { method: 'removeLabels', args: ['n1', ['L1']] },
+      { method: 'addLabels', args: ['n1', ['L2']] },
+      { method: 'addLabels', args: ['n2', ['L2']] },
+    ])
+    expect(app.prInfo(1).labels).toEqual(['docs'])
+    expect(app.prInfo(2).labels).toEqual(['docs'])
+    expect(world.toasts).toEqual([{ title: 'Changed labels on 2 PRs' }])
   })
 
   it('adding none does nothing, and labels every PR already has say nothing to change', async () => {
@@ -851,8 +907,8 @@ describe('bulk changes', () => {
     const app = await boot(world)
     await app.bulkSelect([1])
 
-    await app.bulkAddLabels([])
-    await app.bulkAddLabels(['L1'])
+    await app.bulkChangeLabels([], [])
+    await app.bulkChangeLabels(['L1'], [])
 
     expect(world.github.writes).toEqual([])
     expect(world.toasts).toEqual([{ title: 'Nothing to change' }])
@@ -866,7 +922,7 @@ describe('bulk changes', () => {
     const release = world.github.holdNext('addLabels')
     world.github.failNext('addLabels', new Error('GitHub is down'))
 
-    await app.bulkAddLabels(['L2'])
+    await app.bulkChangeLabels(['L2'], [])
     expect([1, 2, 3].map(n => app.prInfo(n).labels.includes('docs'))).toEqual([true, true, true])
     expect(world.toasts).toEqual([])
 

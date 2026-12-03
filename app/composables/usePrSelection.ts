@@ -1,6 +1,6 @@
 import {
-  bulkLabelAdds,
-  bulkReviewRequests,
+  bulkLabelChanges,
+  bulkReviewerChanges,
   bulkStateChanges,
   keysBetween,
   type BulkPrState,
@@ -117,52 +117,64 @@ async function setState(toast: Toast, target: BulkPrState) {
   )
 }
 
-async function requestReviewers(toast: Toast, logins: string[]) {
-  if (!logins.length) return
+/** Asks people on every selected PR and takes back their requests, as the picker left them. */
+async function changeReviewers(toast: Toast, added: string[], removed: string[]) {
+  if (!added.length && !removed.length) return
   const { snapshots, viewer } = useWorkspace()
   if (!viewer.value) return
   const by = viewer.value.login
   const at = nowIso()
-  const plans = bulkReviewRequests(
+  const plans = bulkReviewerChanges(
     selected.value.flatMap(m => snapshots.value.get(m.pr.key) ?? []),
-    logins,
+    added,
+    removed,
   )
   await run(
     toast,
     plans,
-    ({ pr, logins }) => ({
+    ({ pr, added, removed }) => ({
       prKey: pr.key,
-      apply: snapshot => withReviewRequests(snapshot, { added: logins, removed: [], by, at }),
-      send: () => services().host.requestReviewers(pr.repo, pr.number, logins),
-      failureTitle: message => `Couldn’t ask for review: ${message}`,
+      apply: snapshot => withReviewRequests(snapshot, { added, removed, by, at }),
+      send: async () => {
+        const { host } = services()
+        if (added.length) await host.requestReviewers(pr.repo, pr.number, added)
+        if (removed.length) await host.removeReviewRequests(pr.repo, pr.number, removed)
+      },
+      failureTitle: message => `Couldn’t change the reviewers: ${message}`,
     }),
-    count => `Asked for review on ${count}`,
+    count => `Changed reviewers on ${count}`,
   )
 }
 
-async function addLabels(toast: Toast, labelIds: string[]) {
-  if (!labelIds.length) return
+/** Adds labels to and takes them off every selected PR, as the picker left them. By id. */
+async function changeLabels(toast: Toast, added: string[], removed: string[]) {
+  if (!added.length && !removed.length) return
   const { repoLabels } = useWorkspace()
-  const plans = bulkLabelAdds(
+  const plans = bulkLabelChanges(
     selected.value.map(m => m.pr),
-    labelIds,
+    added,
+    removed,
   )
   await run(
     toast,
     plans,
-    ({ pr, labelIds }) => {
+    ({ pr, added, removed }) => {
       // An id that isn't found yet only shows once the PR is read again.
       const known = [...(repoLabels.value[pr.repo] ?? []), ...pr.labels]
-      const added = labelIds.flatMap(id => known.find(label => label.id === id) ?? [])
+      const addedLabels = added.flatMap(id => known.find(label => label.id === id) ?? [])
 
       return {
         prKey: pr.key,
-        apply: snapshot => withLabels(snapshot, added, []),
-        send: () => services().host.addLabels(pr.nodeId, labelIds),
-        failureTitle: message => `Couldn’t add the labels: ${message}`,
+        apply: snapshot => withLabels(snapshot, addedLabels, removed),
+        send: async () => {
+          const { host } = services()
+          if (added.length) await host.addLabels(pr.nodeId, added)
+          if (removed.length) await host.removeLabels(pr.nodeId, removed)
+        },
+        failureTitle: message => `Couldn’t change the labels: ${message}`,
       }
     },
-    count => `Added labels to ${count}`,
+    count => `Changed labels on ${count}`,
   )
 }
 
@@ -190,7 +202,7 @@ export function usePrSelection() {
     toggle,
     selectOnly,
     setState: (target: BulkPrState) => setState(toast, target),
-    requestReviewers: (logins: string[]) => requestReviewers(toast, logins),
-    addLabels: (labelIds: string[]) => addLabels(toast, labelIds),
+    changeReviewers: (added: string[], removed: string[]) => changeReviewers(toast, added, removed),
+    changeLabels: (added: string[], removed: string[]) => changeLabels(toast, added, removed),
   }
 }

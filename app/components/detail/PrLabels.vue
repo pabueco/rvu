@@ -15,8 +15,8 @@ const more = computed(() => labels.value.length - dots.value.length)
 const names = computed(() => labels.value.map(label => label.name).join(', ') || 'No labels')
 const iconClass = computed(() => (labels.value.length ? undefined : 'text-dimmed'))
 
-function apply(before: string[], after: string[]) {
-  if (currentPr.value) commands.setLabels(currentPr.value, before, after)
+function apply(added: string[], removed: string[]) {
+  if (currentPr.value) commands.setLabels(currentPr.value, added, removed)
 }
 </script>
 
