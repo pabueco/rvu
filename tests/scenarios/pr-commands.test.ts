@@ -548,6 +548,20 @@ describe('choosing the reviewers of one PR', () => {
     expect(world.toasts).toEqual([{ title: 'Asked @carol for review', description: 'Stopped asking @dave.' }])
   })
 
+  it('keeps the case of the logins it sends and shows', async () => {
+    const { world } = await worldWithPr({ reviewRequests: asked('Bob') })
+    const app = await boot(world)
+
+    await app.setReviewers(1, ['Carol'])
+
+    expect(world.github.writes).toEqual([
+      { method: 'requestReviewers', args: ['o/r', 1, ['Carol']] },
+      { method: 'removeReviewRequests', args: ['o/r', 1, ['Bob']] },
+    ])
+    expect(app.prInfo(1).reviewRequests).toEqual(['Carol'])
+    expect(world.toasts).toEqual([{ title: 'Asked @Carol for review', description: 'Stopped asking @Bob.' }])
+  })
+
   it('asking a reviewer shows at once, and says so once it went through', async () => {
     const { world } = await worldWithPr()
     const app = await boot(world)

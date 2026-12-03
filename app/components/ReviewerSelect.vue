@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { MixedPicks } from '~/composables/useMixedPick'
+import { spellLogins } from '~/lib/reviewerPicker'
 
 // Picks people to review, searching the repo's mentionable users by login and name.
 // Picks are applied together when the menu closes, as on GitHub, so choosing several
@@ -27,8 +28,8 @@ watch(
   { immediate: true },
 )
 
-// Logins ignore case, and a request can be spelt otherwise than the user list, so rows
-// and what they hand back go by lower case.
+// Logins ignore case, and a request can be spelt otherwise than the user list, so rows go
+// by lower case. What they hand back is spelt again as people see it.
 const lower = (login: string) => login.toLowerCase()
 const mixedByLogin = computed<MixedPicks | undefined>(
   () =>
@@ -73,7 +74,8 @@ function setOpen(value: boolean) {
   open.value = value
   if (!value) {
     const { added, removed } = changes()
-    emit('apply', added, removed)
+    const users = (mentionables.value[props.repo] ?? []).map(u => u.login)
+    emit('apply', spellLogins(added, props.chosen, users), spellLogins(removed, props.chosen, users))
   }
 }
 </script>
@@ -103,7 +105,7 @@ function setOpen(value: boolean) {
       <UIcon v-if="item.mixedIcon" name="i-lucide-minus" :class="ui.itemTrailingIcon()" />
     </template>
     <template #item-leading="{ item }">
-      <DetailMessageAvatar :actor="{ login: item.value, kind: 'user' }" size="small" />
+      <DetailMessageAvatar :actor="{ login: item.label, kind: 'user' }" size="small" />
     </template>
   </USelectMenu>
 </template>

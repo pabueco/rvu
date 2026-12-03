@@ -20,6 +20,7 @@ import { defineComponent } from 'vue'
 import { CONTENT_TEXT_SIZE, IMAGE_MAX_WIDTH, UI_ZOOM } from '~/lib/displaySize'
 import { errorText } from '~/lib/errorText'
 import { pickChanges, startStates } from '~/lib/mixedPick'
+import { spellLogins } from '~/lib/reviewerPicker'
 import { createWorld, setWorld, type World } from './world'
 
 /** The bounds the size settings are held to. */
@@ -949,13 +950,11 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     },
     async setReviewers(number, logins) {
       await showPr(number)
-      // As the picker does, which goes by lower case.
+      // As the picker does, which goes by lower case and spells what it hands back again.
+      const asked = prCommands.requestedReviewers.value
       const lower = (list: string[]) => list.map(login => login.toLowerCase())
-      const { added, removed } = pickChanges(
-        startStates(lower(prCommands.requestedReviewers.value)),
-        startStates(lower(logins)),
-      )
-      prCommands.setReviewers(added, removed)
+      const { added, removed } = pickChanges(startStates(lower(asked)), startStates(lower(logins)))
+      prCommands.setReviewers(spellLogins(added, asked, logins), spellLogins(removed, asked, logins))
       await settle()
     },
     async setLabels(number, before, after) {

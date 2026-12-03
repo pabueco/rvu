@@ -34,9 +34,9 @@ const toggleAll = () => selectOnly(allShown.value ? [] : props.shown.map(m => m.
 /** Who can be asked depends on the repo, so asking takes PRs of one repo. */
 const repos = computed(() => [...new Set(selected.value.map(m => m.pr.repo))])
 
-/** People whose request is still open, in lower case as the picker goes by. A PR not read yet asks nobody. */
+/** People whose request is still open. A PR not read yet asks nobody. */
 const userRequests = (snapshot: PullSnapshot | undefined) =>
-  snapshot ? openReviewRequests(snapshot).flatMap(r => (r.kind === 'user' ? [r.login.toLowerCase()] : [])) : []
+  snapshot ? openReviewRequests(snapshot).flatMap(r => (r.kind === 'user' ? [r.login] : [])) : []
 
 const reviewerTally = computed(() =>
   selectionTally(selected.value.map(m => userRequests(snapshots.value.get(m.pr.key)))),
