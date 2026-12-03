@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { findRanges, firstOnScreen, followingIndex, openShadowRoots } from './findText'
 
 function texts(ranges: Range[]) {
@@ -116,38 +116,55 @@ describe('findRanges', () => {
 })
 
 describe('findRanges in a split diff', () => {
-  function placeAt(element: Element, top: number, left: number) {
-    element.getBoundingClientRect = () => ({ top, left }) as DOMRect
-  }
-
-  // Pierre's split layout: the old file's column, then the new file's, with a card slotted into a row.
+  // jsdom doesn't lay out, so each match sits where its element's `data-top` and `data-left` say.
   beforeEach(() => {
-    document.body.innerHTML = '<p>retry before</p>'
-      + '<div id="host"><div id="card" slot="card">retry card</div></div>'
-      + '<p>retry after</p>'
+    Range.prototype.getBoundingClientRect = function (this: Range) {
+      const { top = '0', left = '0' } = this.startContainer.parentElement?.dataset ?? {}
 
-    const shadow = attachShadow(document.getElementById('host')!, '<pre data-diff-type="split">'
-      + '<code data-code data-deletions>'
-      + '<div id="old-1" data-line data-line-type="change-deletion">retry old</div>'
-      + '<div data-line-annotation><slot name="card"></slot></div>'
-      + '<div data-line data-line-type="context">retry same</div>'
-      + '</code>'
-      + '<code data-code data-additions>'
-      + '<div id="new-1" data-line data-line-type="change-addition">retry new</div>'
-      + '<div id="same-2" data-line data-line-type="context">retry same</div>'
-      + '</code>'
-      + '</pre>')
-
-    placeAt(shadow.getElementById('old-1')!, 100, 0)
-    placeAt(shadow.getElementById('new-1')!, 100, 400)
-    placeAt(document.getElementById('card')!, 120, 0)
-    placeAt(shadow.getElementById('same-2')!, 200, 400)
+      return { top: Number(top), left: Number(left) } as DOMRect
+    }
   })
 
-  it('steps row by row, counting an unchanged line once', () => {
-    const lines = findRanges(document.body, 'retry').map(range => range.startContainer.textContent)
+  afterEach(() => {
+    Reflect.deleteProperty(Range.prototype, 'getBoundingClientRect')
+  })
 
-    expect(lines).toEqual(['retry before', 'retry old', 'retry new', 'retry card', 'retry same', 'retry after'])
+  /** Pierre's split layout: the old file's column, then the new file's, with a card slotted into a row. */
+  function drawSplitDiff(deletions: string, additions: string) {
+    document.body.innerHTML = '<p>retry before</p>'
+      + '<div id="host"><div slot="card" data-top="120" data-left="0">retry card</div></div>'
+      + '<p>retry after</p>'
+
+    attachShadow(document.getElementById('host')!, '<pre data-diff-type="split">'
+      + `<code data-code data-deletions>${deletions}</code>`
+      + `<code data-code data-additions>${additions}</code>`
+      + '</pre>')
+  }
+
+  const lines = () => findRanges(document.body, 'retry').map(range => range.startContainer.textContent)
+
+  it('steps row by row, counting an unchanged line once', () => {
+    drawSplitDiff(
+      '<div data-line data-line-type="change-deletion" data-top="100" data-left="0">retry old</div>'
+      + '<div data-line-annotation><slot name="card"></slot></div>'
+      + '<div data-line data-line-type="context" data-top="200" data-left="0">retry same</div>',
+      '<div data-line data-line-type="change-addition" data-top="100" data-left="400">retry new</div>'
+      + '<div data-line data-line-type="context" data-top="200" data-left="400">retry same</div>',
+    )
+
+    expect(lines()).toEqual(['retry before', 'retry old', 'retry new', 'retry card', 'retry same', 'retry after'])
+  })
+
+  it('places a match on a wrapped line by where it shows', () => {
+    drawSplitDiff(
+      '<div data-line data-line-type="change-deletion">'
+      + '<span data-top="100" data-left="0">retry first</span> <span data-top="140" data-left="0">retry wrapped</span>'
+      + '</div>',
+      '<div data-line data-line-type="change-addition" data-top="100" data-left="400">retry new</div>'
+      + '<div data-line data-line-type="change-addition" data-top="120" data-left="400">retry next</div>',
+    )
+
+    expect(lines()).toEqual(['retry before', 'retry first', 'retry new', 'retry next', 'retry wrapped', 'retry after'])
   })
 })
 

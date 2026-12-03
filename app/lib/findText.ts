@@ -25,9 +25,9 @@ interface TextRun {
   splitDiff: Element | null
 }
 
-interface RunMatches {
-  run: TextRun
-  ranges: Range[]
+interface Match {
+  range: Range
+  splitDiff: Element | null
 }
 
 // Older engines and jsdom lack checkVisibility; without it everything counts as visible.
@@ -123,33 +123,30 @@ function rangesInRun(run: TextRun, needle: string): Range[] {
   return ranges
 }
 
-function topLeftOf(block: Node): { top: number, left: number } {
-  return block instanceof Element ? block.getBoundingClientRect() : { top: 0, left: 0 }
-}
+function byPosition(stretch: Match[]): Match[] {
+  const positioned = stretch.map(match => ({ match, rect: match.range.getBoundingClientRect() }))
 
-function byPosition(stretch: RunMatches[]): RunMatches[] {
-  const positioned = stretch.map(found => ({ found, position: topLeftOf(found.run.block) }))
+  positioned.sort((a, b) => a.rect.top - b.rect.top || a.rect.left - b.rect.left)
 
-  positioned.sort((a, b) => a.position.top - b.position.top || a.position.left - b.position.left)
-
-  return positioned.map(({ found }) => found)
+  return positioned.map(({ match }) => match)
 }
 
 /**
  * Pierre draws a split diff as a column of old lines followed by a column of new ones, so
- * DOM order would step down one side and then the other. Its rows go by position instead.
+ * DOM order would step down one side and then the other. Its matches go by position instead,
+ * each by its own, since a wrapped line beside a short one holds matches further down.
  */
-function inScreenOrder(found: RunMatches[]): RunMatches[] {
-  const stretches: RunMatches[][] = []
+function inScreenOrder(matches: Match[]): Range[] {
+  const stretches: Match[][] = []
 
-  for (const item of found) {
+  for (const match of matches) {
     const last = stretches.at(-1)
 
-    if (item.run.splitDiff && last?.[0]!.run.splitDiff === item.run.splitDiff) last.push(item)
-    else stretches.push([item])
+    if (match.splitDiff && last?.[0]!.splitDiff === match.splitDiff) last.push(match)
+    else stretches.push([match])
   }
 
-  return stretches.flatMap(stretch => (stretch.length > 1 ? byPosition(stretch) : stretch))
+  return stretches.flatMap(stretch => (stretch.length > 1 ? byPosition(stretch) : stretch)).map(({ range }) => range)
 }
 
 export function findRanges(root: Node, query: string, visible: Visible = isVisible): Range[] {
@@ -157,11 +154,10 @@ export function findRanges(root: Node, query: string, visible: Visible = isVisib
 
   if (!needle) return []
 
-  const found = textRuns(root, visible)
-    .map(run => ({ run, ranges: rangesInRun(run, needle) }))
-    .filter(({ ranges }) => ranges.length)
+  const matches = textRuns(root, visible)
+    .flatMap(run => rangesInRun(run, needle).map(range => ({ range, splitDiff: run.splitDiff })))
 
-  return inScreenOrder(found).flatMap(({ ranges }) => ranges)
+  return inScreenOrder(matches)
 }
 
 export function openShadowRoots(root: Node): ShadowRoot[] {
