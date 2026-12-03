@@ -1,19 +1,25 @@
 <script setup lang="ts">
+import type { MixedPicks } from '~/composables/useMixedPick'
+
 // Picks people to review, searching the repo's mentionable users by login and name.
 // Picks are applied together when the menu closes, as on GitHub, so choosing several
-// makes one change rather than one per click. The slot replaces the trigger's face,
-// such as with the review status, and is told whether the menu is open.
+// makes one change rather than one per click. What changed is worked out against who
+// was asked when it opened. For several PRs, someone asked on only some shows as mixed,
+// and can be asked on all of them or taken off all of them. The slot replaces the
+// trigger's face, such as with the review status, and is told whether the menu is open.
 const props = defineProps<{
   repo: string
-  /** Who's asked now. */
+  /** Who's asked now: on the PR, or on any of the PRs it changes. */
   chosen: string[]
+  mixed?: MixedPicks
   /** People who can't be asked, such as the PR's author. */
   exclude?: string[]
   disabled?: boolean
 }>()
-const emit = defineEmits<{ apply: [logins: string[]] }>()
+const emit = defineEmits<{ apply: [added: string[], removed: string[]] }>()
 defineSlots<{ default?(props: { open: boolean }): unknown }>()
 const { mentionables, loadMentionables } = useWorkspace()
+const { picked, start, isMixed, isChanged, hint, changes } = useMixedPick()
 
 watch(
   () => props.repo,
@@ -21,9 +27,18 @@ watch(
   { immediate: true },
 )
 
+// Logins ignore case, and a request can be spelt otherwise than the user list, so rows
+// and what they hand back go by lower case.
+const lower = (login: string) => login.toLowerCase()
+const mixedByLogin = computed<MixedPicks | undefined>(
+  () =>
+    props.mixed && {
+      total: props.mixed.total,
+      partly: Object.fromEntries(Object.entries(props.mixed.partly).map(([login, count]) => [lower(login), count])),
+    },
+)
+
 const open = ref(false)
-/** Who's ticked while the menu is open. It starts from who's asked, which a sync can't change under the picker. */
-const picked = ref<string[]>([])
 const count = computed(() => (open.value ? picked.value : props.chosen).length)
 
 const items = computed(() => {
@@ -38,15 +53,29 @@ const items = computed(() => {
   const all = [...missing, ...users]
   return [...all.filter(isAsked), ...all.filter(u => !isAsked(u))].map(u => ({
     label: u.login,
-    value: u.login,
+    value: lower(u.login),
     description: u.name ?? undefined,
+    ...rowNote(lower(u.login)),
   }))
 })
 
+/** Beside a row, for several PRs: a minus while it's mixed, and how many ask them or what will change. */
+function rowNote(login: string) {
+  if (!mixedByLogin.value) return { mixedIcon: false, hint: null, hintClass: undefined }
+  return {
+    mixedIcon: isMixed(login),
+    hint: hint(login, mixedByLogin.value),
+    hintClass: isChanged(login) ? 'text-highlighted' : 'text-muted',
+  }
+}
+
 function setOpen(value: boolean) {
-  if (value) picked.value = [...props.chosen]
+  if (value) start(props.chosen.map(lower), mixedByLogin.value)
   open.value = value
-  if (!value) emit('apply', picked.value)
+  if (!value) {
+    const { added, removed } = changes()
+    emit('apply', added, removed)
+  }
 }
 </script>
 
@@ -89,6 +118,10 @@ function setOpen(value: boolean) {
           />
         </UButton>
       </slot>
+    </template>
+    <template #item-trailing="{ item, ui }">
+      <span v-if="item.hint" class="text-xs tabular-nums" :class="item.hintClass">{{ item.hint }}</span>
+      <UIcon v-if="item.mixedIcon" name="i-lucide-minus" :class="ui.itemTrailingIcon()" />
     </template>
     <template #item-leading="{ item }">
       <DetailMessageAvatar :actor="{ login: item.value, kind: 'user' }" size="small" />

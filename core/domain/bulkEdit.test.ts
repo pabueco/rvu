@@ -1,13 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  bulkLabelChanges,
-  bulkReviewerChanges,
-  bulkStateChanges,
-  keysBetween,
-  labelChanges,
-  reviewerChanges,
-  selectionTally,
-} from './bulkEdit'
+import { bulkLabelChanges, bulkReviewerChanges, bulkStateChanges, keysBetween, selectionTally } from './bulkEdit'
 import type { ConvEvent, PullRequest, PullSnapshot, ReviewRequest } from './types'
 
 const viewer = { login: 'Me' }
@@ -133,26 +125,6 @@ describe('keysBetween', () => {
 
   it("takes only the target when the start isn't listed", () => {
     expect(keysBetween(keys, 'x', 'c')).toEqual(['c'])
-  })
-})
-
-describe('reviewerChanges', () => {
-  it('adds the new and removes the dropped, ignoring case', () => {
-    expect(reviewerChanges(['ann', 'Bob'], ['bob', 'cat'])).toEqual({ added: ['cat'], removed: ['ann'] })
-  })
-
-  it('changes nothing when the same people are chosen', () => {
-    expect(reviewerChanges(['ann'], ['ANN'])).toEqual({ added: [], removed: [] })
-  })
-})
-
-describe('labelChanges', () => {
-  it('adds what was ticked and removes what was unticked, leaving the rest', () => {
-    expect(labelChanges(['L1', 'L2'], ['L2', 'L3'])).toEqual({ added: ['L3'], removed: ['L1'] })
-  })
-
-  it('has nothing to send for the same picks', () => {
-    expect(labelChanges(['L1'], ['L1'])).toEqual({ added: [], removed: [] })
   })
 })
 

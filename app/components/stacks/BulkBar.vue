@@ -31,8 +31,6 @@ const stateItem = (target: BulkPrState, label: string) => ({
   ui: { itemLeadingIcon: PR_STATE_BADGES[target].text },
   onSelect: () => void setState(target),
 })
-/** The bar only adds, so what was set when the picker opened doesn't matter. */
-const addPicked = (_before: string[], after: string[]) => changeLabels(after, [])
 
 const stateMenu = [[stateItem('open', 'Ready for review'), stateItem('draft', 'Convert to draft')]]
 
@@ -67,15 +65,10 @@ useHotkeys([
       <UButton variant="soft" color="neutral" label="Status" trailing-icon="i-lucide-chevron-down" />
     </UDropdownMenu>
     <AppTooltip :text="repos.length > 1 ? 'Pick PRs of one repo to ask for review' : undefined">
-      <ReviewerSelect
-        :repo="repos[0] ?? ''"
-        :chosen="[]"
-        :disabled="repos.length !== 1"
-        @apply="(logins: string[]) => changeReviewers(logins, [])"
-      />
+      <ReviewerSelect :repo="repos[0] ?? ''" :chosen="[]" :disabled="repos.length !== 1" @apply="changeReviewers" />
     </AppTooltip>
     <AppTooltip :text="repos.length > 1 ? 'Pick PRs of one repo to add labels' : undefined">
-      <LabelSelect :repo="repos[0] ?? ''" :chosen="[]" :disabled="repos.length !== 1" @apply="addPicked" />
+      <LabelSelect :repo="repos[0] ?? ''" :chosen="[]" :disabled="repos.length !== 1" @apply="changeLabels" />
     </AppTooltip>
     <UButton variant="ghost" color="neutral" label="Done" class="ms-2" @click="setSelecting(false)" />
   </div>

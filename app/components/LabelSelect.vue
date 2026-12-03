@@ -1,26 +1,29 @@
 <script setup lang="ts">
 import type { Label } from '@core/domain/types'
+import type { MixedPicks } from '~/composables/useMixedPick'
 import { pickerLabels } from '~/lib/labelPicker'
 
 // Picks a repo's labels, searching their names and descriptions. Picks are applied
-// together when the menu closes, as on GitHub, so ticking several makes one change. It
-// hands back the labels set when it opened along with the ones picked, so what changed
-// is worked out against what the user saw, not against what a sync brought in since.
+// together when the menu closes, as on GitHub, so ticking several makes one change. What
+// changed is worked out against the labels set when it opened, not against what a sync
+// brought in since. For several PRs, a label only some have shows as mixed, and can be
+// put on all of them or taken off all of them.
 // The slot replaces the trigger's face, and is told whether the menu is open.
 const props = defineProps<{
   repo: string
-  /** The labels set now. */
+  /** The labels set now: on the PR, or on any of the PRs it changes. */
   chosen: Label[]
+  mixed?: MixedPicks
   disabled?: boolean
 }>()
-const emit = defineEmits<{ apply: [before: string[], after: string[]] }>()
+const emit = defineEmits<{ apply: [added: string[], removed: string[]] }>()
 defineSlots<{ default?(props: { open: boolean }): unknown }>()
 const { repoLabels, loadRepoLabels } = useWorkspace()
+const { picked, start, isMixed, isChanged, hint, changes } = useMixedPick()
 
 const open = ref(false)
 /** The labels set when the menu opened, which a sync can't change under it. */
 const opened = shallowRef<Label[]>([])
-const picked = ref<string[]>([])
 
 const items = computed(() =>
   pickerLabels(opened.value, repoLabels.value[props.repo]).map(label => ({
@@ -28,22 +31,34 @@ const items = computed(() =>
     value: label.id,
     description: label.description ?? undefined,
     color: label.color,
+    ...rowNote(label.id),
   })),
 )
+
+/** Beside a row, for several PRs: a minus while it's mixed, and how many have it or what will change. */
+function rowNote(id: string) {
+  if (!props.mixed) return { mixedIcon: false, hint: null, hintClass: undefined }
+  return {
+    mixedIcon: isMixed(id),
+    hint: hint(id, props.mixed),
+    hintClass: isChanged(id) ? 'text-highlighted' : 'text-muted',
+  }
+}
 
 function setOpen(value: boolean) {
   if (value) {
     opened.value = props.chosen
-    picked.value = props.chosen.map(label => label.id)
+    start(
+      props.chosen.map(label => label.id),
+      props.mixed,
+    )
     void loadRepoLabels(props.repo)
   }
   open.value = value
-  if (!value)
-    emit(
-      'apply',
-      opened.value.map(label => label.id),
-      picked.value,
-    )
+  if (!value) {
+    const { added, removed } = changes()
+    emit('apply', added, removed)
+  }
 }
 </script>
 
@@ -85,6 +100,10 @@ function setOpen(value: boolean) {
           />
         </UButton>
       </slot>
+    </template>
+    <template #item-trailing="{ item, ui }">
+      <span v-if="item.hint" class="text-xs tabular-nums" :class="item.hintClass">{{ item.hint }}</span>
+      <UIcon v-if="item.mixedIcon" name="i-lucide-minus" :class="ui.itemTrailingIcon()" />
     </template>
     <template #item-leading="{ item }">
       <!-- Items line up at their top, so this centres it on the name rather than the name and description. -->

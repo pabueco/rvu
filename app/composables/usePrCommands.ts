@@ -1,4 +1,3 @@
-import { labelChanges, reviewerChanges } from '@core/domain/bulkEdit'
 import { lineSpan, pathWithLines } from '@core/domain/codeLocation'
 import { firstChangedLine } from '@core/domain/prFiles'
 import { checkoutCommand, githubFileUrl, prWebUrl, type Provider } from '@core/domain/prLinks'
@@ -204,10 +203,9 @@ export function usePrCommands() {
     })
   }
 
-  /** Asks the newly chosen people and takes back the requests of those no longer chosen. */
-  function setReviewers(chosen: string[]) {
+  /** Asks the people picked and takes back the requests of those unpicked. */
+  function setReviewers(added: string[], removed: string[]) {
     const pr = currentPr.value
-    const { added, removed } = reviewerChanges(requestedReviewers.value, chosen)
     if (!pr || !viewer.value || (!added.length && !removed.length)) return
     const request = { added, removed, by: viewer.value.login, at: nowIso() }
 
@@ -254,12 +252,11 @@ export function usePrCommands() {
   }
 
   /**
-   * Goes from the labels set when the picker opened to the ones picked, by id. Going by
-   * what was set at open leaves alone a label someone else added in the meantime. It takes
+   * Adds and takes off labels, by id, as the picker worked them out against what was set
+   * when it opened, which leaves alone a label someone else added in the meantime. It takes
    * the PR the picker was opened on, which may no longer be the one on screen.
    */
-  function setLabels(pr: PullRequest, before: string[], after: string[]) {
-    const { added, removed } = labelChanges(before, after)
+  function setLabels(pr: PullRequest, added: string[], removed: string[]) {
     if (!added.length && !removed.length) return
 
     // An id that isn't found yet only shows once the PR is read again.

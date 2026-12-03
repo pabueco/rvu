@@ -19,6 +19,7 @@ import { mount, type VueWrapper } from '@vue/test-utils'
 import { defineComponent } from 'vue'
 import { CONTENT_TEXT_SIZE, IMAGE_MAX_WIDTH, UI_ZOOM } from '~/lib/displaySize'
 import { errorText } from '~/lib/errorText'
+import { pickChanges, startStates } from '~/lib/mixedPick'
 import { createWorld, setWorld, type World } from './world'
 
 /** The bounds the size settings are held to. */
@@ -948,19 +949,27 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     },
     async setReviewers(number, logins) {
       await showPr(number)
-      prCommands.setReviewers(logins)
+      // As the picker does, which goes by lower case.
+      const lower = (list: string[]) => list.map(login => login.toLowerCase())
+      const { added, removed } = pickChanges(
+        startStates(lower(prCommands.requestedReviewers.value)),
+        startStates(lower(logins)),
+      )
+      prCommands.setReviewers(added, removed)
       await settle()
     },
     async setLabels(number, before, after) {
       await showPr(number)
-      prCommands.setLabels(snapshotOf(number).pr, before, after)
+      const { added, removed } = pickChanges(startStates(before), startStates(after))
+      prCommands.setLabels(snapshotOf(number).pr, added, removed)
       await settle()
     },
     async setLabelsAfterSwitching(opened, shown, before, after) {
       await showPr(opened)
       const pr = snapshotOf(opened).pr
       await showPr(shown)
-      prCommands.setLabels(pr, before, after)
+      const { added, removed } = pickChanges(startStates(before), startStates(after))
+      prCommands.setLabels(pr, added, removed)
       await settle()
     },
     async loadRepoLabels(repo) {

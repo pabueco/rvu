@@ -105,20 +105,3 @@ export function keysBetween(keys: string[], from: string, to: string): string[] 
   if (start < 0 || end < 0) return [to]
   return keys.slice(Math.min(start, end), Math.max(start, end) + 1)
 }
-
-/** Who to ask and whose request to take back, to go from the current reviewers to the chosen ones. */
-export function reviewerChanges(current: string[], chosen: string[]): { added: string[]; removed: string[] } {
-  const has = (list: string[], login: string) => list.some(other => lower(other) === lower(login))
-  return {
-    added: chosen.filter(login => !has(current, login)),
-    removed: current.filter(login => !has(chosen, login)),
-  }
-}
-
-/** What to add and take off to go from the labels set when the picker opened to the ones picked. By id. */
-export function labelChanges(before: string[], after: string[]): { added: string[]; removed: string[] } {
-  return {
-    added: after.filter(id => !before.includes(id)),
-    removed: before.filter(id => !after.includes(id)),
-  }
-}
