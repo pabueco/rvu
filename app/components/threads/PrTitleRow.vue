@@ -1,15 +1,12 @@
 <script setup lang="ts">
-import { capitalizeFirst } from '@core/domain/words'
-
-const props = defineProps<{ title: string; capitalize: boolean; unread?: boolean }>()
-const shownTitle = computed(() => (props.capitalize ? capitalizeFirst(props.title) : props.title))
+defineProps<{ title: string; unread?: boolean }>()
 </script>
 
 <template>
   <span class="flex items-center gap-1.5 leading-tight">
     <slot name="icon" />
     <UnreadDot v-if="unread" />
-    <span class="truncate" :class="unread ? 'font-semibold text-highlighted' : 'text-default'">{{ shownTitle }}</span>
+    <span class="truncate" :class="unread ? 'font-semibold text-highlighted' : 'text-default'">{{ title }}</span>
     <slot />
   </span>
 </template>

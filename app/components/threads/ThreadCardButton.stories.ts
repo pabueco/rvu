@@ -8,7 +8,6 @@ const reply: ThreadCardModel = {
   threadKey: 'acme/web#38:t:T38a',
   prKey: 'acme/web#38',
   title: 'Move the settings page to the new layout',
-  capitalize: false,
   kind: 'reply',
   text: 'anna-k replied',
   compactText: 'replied',

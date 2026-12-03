@@ -54,7 +54,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
   const commands = usePrCommands()
   const prSelection = usePrSelection()
   const { openSettings, shortcutsOpen, commandBarOpen, addRepoOpen } = useAppDialogs()
-  const find = useFind()
+  const { openFind } = useFind()
   const toast = useToast()
   const attempt = useAttempt()
 
@@ -166,7 +166,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     commandBar: () => {
       commandBarOpen.value = true
     },
-    find: () => find.openFind(),
+    find: openFind,
     showShortcuts: () => {
       shortcutsOpen.value = true
     },

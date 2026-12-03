@@ -106,7 +106,7 @@ describe('findRanges', () => {
 
   it('skips screen-reader-only text, styles and scripts', () => {
     document.body.innerHTML =
-      '<span class="sr-only">retry</span><style>.retry {}</style>' + '<script>retry()</script><p>retry</p>'
+      '<span class="sr-only">retry</span><style>.retry {}</style><script>retry()</script><p>retry</p>'
 
     expect(findRanges(document.body, 'retry')).toHaveLength(1)
   })

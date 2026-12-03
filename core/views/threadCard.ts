@@ -1,5 +1,5 @@
 import type { PrProgress, ProgressTone } from '../domain/prProgress'
-import type { TitleParser } from '../domain/prTitle'
+import { shownDescription, type TitleParser } from '../domain/prTitle'
 import { threadActivity, type ActivityKind } from '../domain/threadActivity'
 import type { ThreadState } from '../domain/threadState'
 import type { ThreadView } from '../domain/threadView'
@@ -14,9 +14,8 @@ import { waitingSince } from './threadViews'
 export interface ThreadCardModel {
   threadKey: string
   prKey: string
+  /** The description as shown, capitalized when a type was split off. */
   title: string
-  /** The format took a type off the front, so the rest starts mid-sentence. */
-  capitalize: boolean
   kind: ActivityKind
   text: string
   compactText: string
@@ -48,8 +47,7 @@ export function threadCard(
   return {
     threadKey: view.thread.key,
     prKey: view.pr.key,
-    title: parsed.description,
-    capitalize: parsed.type !== null,
+    title: shownDescription(parsed),
     kind: activity.kind,
     text: activity.text,
     compactText: activity.compactText,
@@ -70,7 +68,6 @@ export function threadCard(
 /** What the header over a PR's threads shows. */
 export interface PrGroupHeader {
   title: string
-  capitalize: boolean
   number: number
   closed: boolean
   fullTitle: string
@@ -82,8 +79,7 @@ export interface PrGroupHeader {
 export function prGroupHeader(pr: PullRequest, parseTitle: TitleParser, progress: PrProgress | null): PrGroupHeader {
   const parsed = parseTitle(pr.title)
   return {
-    title: parsed.description,
-    capitalize: parsed.type !== null,
+    title: shownDescription(parsed),
     number: pr.number,
     closed: pr.status !== 'open',
     fullTitle: `${pr.repo} #${pr.number} ${pr.title}`,

@@ -62,7 +62,7 @@ watch(open, isOpen => {
     v-if="open"
     ref="bar"
     data-find-skip
-    class="flex items-center gap-2 rounded-lg border border-default bg-default py-1.5 ps-1.5 pe-1.5 text-sm shadow-lg"
+    class="flex items-center gap-2 rounded-lg border border-default bg-default p-1.5 text-sm shadow-lg"
     role="search"
     aria-label="Find on the page"
   >

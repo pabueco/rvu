@@ -11,9 +11,5 @@ const header = computed(() => prHeaderOf(props.run.prKey))
 </script>
 
 <template>
-  <ThreadsPrTitleRow
-    :title="header?.title ?? run.prTitle"
-    :capitalize="header?.capitalize ?? false"
-    :number="header?.number ?? prNumberOf(run.prKey)"
-  />
+  <ThreadsPrTitleRow :title="header?.title ?? run.prTitle" :number="header?.number ?? prNumberOf(run.prKey)" />
 </template>

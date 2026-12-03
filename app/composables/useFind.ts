@@ -30,6 +30,8 @@ const activeQuery = computed(() => (open.value ? query.value.trim() : ''))
 /** The elements holding a match, marked so WebKit paints each highlight where its match is. */
 let hits = new Set<Element>()
 
+let highlights: { match: Highlight; current: Highlight } | null = null
+
 let observer: MutationObserver | null = null
 let refreshFrame: number | null = null
 
@@ -39,7 +41,7 @@ let startFrom: Range | null = null
 /** Opens on the selected text when there is some, as in a browser. */
 function openFind() {
   const selected = selectionToFind(document.getSelection(), openShadowRoots(document.body))
-  const searching = activeQuery.value
+  const previousQuery = activeQuery.value
 
   if (selected) {
     query.value = selected.text
@@ -50,7 +52,7 @@ function openFind() {
   focusRequests.value++
 
   // The same search is already showing, so the query watcher won't start it from the selection.
-  if (selected && activeQuery.value === searching) search()
+  if (selected && activeQuery.value === previousQuery) search()
 }
 
 function close() {
@@ -96,15 +98,7 @@ function show(found: Range[], index: number) {
 
 function clear() {
   stopWatchingPage()
-  ranges.value = []
-  currentIndex.value = -1
-
-  if (!supportsHighlights()) return
-
-  const { match, current } = registeredHighlights()
-  removeAll(match)
-  removeAll(current)
-  hits = markHits(hits, [])
+  show([], -1)
 }
 
 // Waits a tick so a collapsed comment holding the match can open before it's scrolled to.
@@ -115,14 +109,16 @@ async function scrollToCurrent() {
   const element = range?.startContainer.parentElement
   if (!range || !element) return
 
-  const pane = scrollingPane(element)
-  const rect = range.getBoundingClientRect()
-  const paneRect = pane?.getBoundingClientRect()
-
   // A third down keeps the match clear of the bar at the bottom. Not `scrollIntoView` with
   // `block: 'center'`, which can also move the page behind the pane.
-  if (pane && paneRect && (rect.top < paneRect.top || rect.bottom > paneRect.bottom)) {
-    pane.scrollTop += rect.top - paneRect.top - pane.clientHeight / 3
+  const pane = scrollingPane(element)
+  if (pane) {
+    const rect = range.getBoundingClientRect()
+    const paneRect = pane.getBoundingClientRect()
+
+    if (rect.top < paneRect.top || rect.bottom > paneRect.bottom) {
+      pane.scrollTop += rect.top - paneRect.top - pane.clientHeight / 3
+    }
   }
 
   // Only reveals a match scrolled sideways in a code column; the pane already shows its line.
@@ -153,11 +149,9 @@ function supportsHighlights(): boolean {
   return typeof CSS !== 'undefined' && 'highlights' in CSS
 }
 
-let highlights: { match: Highlight; current: Highlight } | null = null
-
 /**
- * One highlight per name, registered once and then changed range by range, the way
- * `@pierre/diffs` paints its own search, so WebKit repaints exactly the ranges that change.
+ * One highlight per name, registered once and changed in place range by range, the way
+ * `@pierre/diffs` paints its own search. Each paint empties both and fills them again.
  */
 function registeredHighlights() {
   if (highlights) return highlights

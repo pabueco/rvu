@@ -25,7 +25,6 @@ const sync = computed(() => (pr.value ? worktreeSync(worktree.value, pr.value) :
 const commits = computed(() => (sync.value ? commitsMark(worktree.value.counts, sync.value) : null))
 const syncNote = computed(() => (sync.value ? worktreeSyncNote(sync.value, worktree.value.changes) : undefined))
 const branch = computed(() => worktree.value.branch ?? `Detached at ${worktree.value.head?.slice(0, 7) ?? 'nothing'}`)
-/** The PR's description when there is one, otherwise the branch. */
 const name = computed(() => (title.value ? shownDescription(title.value) : branch.value))
 const opens = computed(() => {
   if (!pr.value) return 'Open the folder in your editor'

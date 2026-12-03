@@ -31,11 +31,13 @@ const SKIPPED_SELECTOR = [
   'script',
   '.sr-only',
   '[data-find-skip]',
+  // `@pierre/diffs` markup from here on. Line numbers sit in the gutter.
   '[data-gutter]',
   // A split diff draws each unchanged line in both columns. The new file's copy counts, as in a unified diff.
   '[data-deletions] [data-line-type^="context"]',
 ].join(', ')
 
+/** `@pierre/diffs` markup for a diff drawn in two columns. */
 const SPLIT_DIFF_SELECTOR = '[data-diff-type="split"]'
 
 /** Makes a match's text selectable, through the rule next to the highlight colors. */
@@ -216,7 +218,7 @@ export function openShadowRoots(root: Node): ShadowRoot[] {
 }
 
 /**
- * Picks the match to keep current after a new search. Ranges can't be compared with
+ * Picks the match to keep current after the page changed. Ranges can't be compared with
  * `compareBoundaryPoints` because it throws across shadow boundaries.
  */
 export function followingIndex(ranges: Range[], previous: { range: Range; index: number } | null): number {

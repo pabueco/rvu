@@ -45,7 +45,7 @@ const draftIcon = computed(() =>
     :aria-current="selected ? 'true' : undefined"
     :title="card.reason"
   >
-    <ThreadsPrTitleRow v-if="withTitle" :title="card.title" :capitalize="card.capitalize" :unread="card.unread">
+    <ThreadsPrTitleRow v-if="withTitle" :title="card.title" :unread="card.unread">
       <template #icon>
         <ThreadsActivityIcon :kind="card.kind" />
       </template>
