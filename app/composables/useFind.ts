@@ -38,12 +38,12 @@ let startFrom: Range | null = null
 
 /** Opens on the selected text when there is some, as in a browser. */
 function openFind() {
-  const selected = selectionToFind(document.getSelection())
+  const selected = selectionToFind(document.getSelection(), openShadowRoots(document.body))
   const searching = activeQuery.value
 
   if (selected) {
     query.value = selected.text
-    startFrom = selected.range
+    startFrom = selected.start
   }
 
   open.value = true

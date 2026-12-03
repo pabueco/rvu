@@ -232,16 +232,35 @@ export function followingIndex(ranges: Range[], previous: { range: Range; index:
 }
 
 /**
- * The selected text to search for, and where it sits. None for a collapsed selection, or for
+ * The selected text to search for, and where it starts. None for a collapsed selection, or for
  * one over several lines, which find never matches since a match doesn't cross blocks.
  */
-export function selectionToFind(selection: Selection | null): { text: string; range: Range } | null {
-  if (!selection || selection.isCollapsed || !selection.rangeCount) return null
+export function selectionToFind(
+  selection: Selection | null,
+  shadowRoots: ShadowRoot[],
+): { text: string; start: Range } | null {
+  // Not `isCollapsed`: WebKit reports a selection in a shadow root as collapsed at its host.
+  if (!selection?.rangeCount) return null
 
   const text = selection.toString().trim()
   if (!text || /[\r\n]/.test(text)) return null
 
-  return { text, range: selection.getRangeAt(0) }
+  const start = document.createRange()
+  const { startContainer, startOffset } = selectionStart(selection, shadowRoots)
+  start.setStart(startContainer, startOffset)
+
+  return { text, start }
+}
+
+/**
+ * `getRangeAt` moves a selection inside a shadow root, such as in a diff's code, out to its
+ * host. `getComposedRanges` keeps where it really is, in the roots it's given.
+ */
+function selectionStart(selection: Selection, shadowRoots: ShadowRoot[]): AbstractRange {
+  // Older engines and jsdom lack it.
+  const composed = 'getComposedRanges' in selection ? selection.getComposedRanges({ shadowRoots })[0] : undefined
+
+  return composed ?? selection.getRangeAt(0)
 }
 
 /**

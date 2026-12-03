@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished } from 'vitest'
 import {
   findRanges,
   firstOnScreen,
@@ -310,23 +310,51 @@ describe('selectionToFind', () => {
     document.body.innerHTML = '<p>run the retry again</p>'
     const text = document.querySelector('p')!.firstChild!
 
-    const found = selectionToFind(select(text, 7, 7))
+    const found = selectionToFind(select(text, 7, 7), [])
 
     expect(found?.text).toBe('retry')
-    expect(found?.range.startOffset).toBe(7)
+    expect(found?.start.startContainer).toBe(text)
+    expect(found?.start.startOffset).toBe(7)
+  })
+
+  // WebKit's `getRangeAt` reports a selection in a shadow root at its host, so it's read
+  // through `getComposedRanges`, which jsdom lacks and this adds as WebKit answers.
+  it('finds where a selection in a shadow root really starts', () => {
+    document.body.innerHTML = '<div id="host"></div>'
+    const shadow = attachShadow(document.getElementById('host')!, '<span>call(retry)</span>')
+    const code = shadow.querySelector('span')!.firstChild!
+    const selection = select(document.body, 0, 1)
+    // jsdom keeps one selection per document, so the stand-ins go once this test is done.
+    onTestFinished(() => {
+      Reflect.deleteProperty(selection, 'toString')
+      Reflect.deleteProperty(selection, 'getComposedRanges')
+    })
+    Object.defineProperty(selection, 'toString', { value: () => 'retry', configurable: true })
+    Object.defineProperty(selection, 'getComposedRanges', {
+      value: ({ shadowRoots }: { shadowRoots: ShadowRoot[] }) =>
+        shadowRoots.includes(shadow)
+          ? [new StaticRange({ startContainer: code, startOffset: 5, endContainer: code, endOffset: 10 })]
+          : [],
+      configurable: true,
+    })
+
+    const found = selectionToFind(selection, [shadow])
+
+    expect(found?.start.startContainer).toBe(code)
+    expect(indexFrom(findRanges(document.body, 'retry'), found!.start)).toBe(0)
   })
 
   it('ignores a collapsed selection', () => {
     document.body.innerHTML = '<p>retry</p>'
 
-    expect(selectionToFind(select(document.querySelector('p')!.firstChild!, 2, 0))).toBeNull()
+    expect(selectionToFind(select(document.querySelector('p')!.firstChild!, 2, 0), [])).toBeNull()
   })
 
   // WebKit puts a line break between blocks in a selection's text; jsdom doesn't, so this uses one in the text.
   it('ignores a selection over several lines, which find never matches', () => {
     document.body.innerHTML = '<pre>one\ntwo</pre>'
 
-    expect(selectionToFind(select(document.querySelector('pre')!.firstChild!, 0, 7))).toBeNull()
+    expect(selectionToFind(select(document.querySelector('pre')!.firstChild!, 0, 7), [])).toBeNull()
   })
 })
 
