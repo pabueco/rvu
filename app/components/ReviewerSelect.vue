@@ -5,7 +5,7 @@ import type { MixedPicks } from '~/composables/useMixedPick'
 // Picks are applied together when the menu closes, as on GitHub, so choosing several
 // makes one change rather than one per click. What changed is worked out against who
 // was asked when it opened. For several PRs, someone asked on only some shows as mixed,
-// and can be asked on all of them or taken off all of them. The slot replaces the
+// and can be asked on all of them or taken off all of them. The slot is the
 // trigger's face, such as with the review status, and is told whether the menu is open.
 const props = defineProps<{
   repo: string
@@ -17,7 +17,7 @@ const props = defineProps<{
   disabled?: boolean
 }>()
 const emit = defineEmits<{ apply: [added: string[], removed: string[]] }>()
-defineSlots<{ default?(props: { open: boolean }): unknown }>()
+defineSlots<{ default(props: { open: boolean }): unknown }>()
 const { mentionables, loadMentionables } = useWorkspace()
 const { picked, start, isMixed, isChanged, hint, changes } = useMixedPick()
 
@@ -39,7 +39,6 @@ const mixedByLogin = computed<MixedPicks | undefined>(
 )
 
 const open = ref(false)
-const count = computed(() => (open.value ? picked.value : props.chosen).length)
 
 const items = computed(() => {
   const excluded = new Set((props.exclude ?? []).map(login => login.toLowerCase()))
@@ -97,27 +96,7 @@ function setOpen(value: boolean) {
     @update:open="setOpen"
   >
     <template #default>
-      <!-- A soft button, as the header's face is, so it matches the buttons beside it. -->
-      <slot :open="open">
-        <UButton
-          as="span"
-          variant="soft"
-          color="neutral"
-          icon="i-lucide-user-plus"
-          trailing-icon="i-lucide-chevron-down"
-          :disabled="disabled"
-        >
-          Request review
-          <UBadge
-            v-if="count"
-            :label="count"
-            variant="soft"
-            color="neutral"
-            size="sm"
-            class="rounded-full bg-accented tabular-nums"
-          />
-        </UButton>
-      </slot>
+      <slot :open="open" />
     </template>
     <template #item-trailing="{ item, ui }">
       <span v-if="item.hint" class="text-xs tabular-nums" :class="item.hintClass">{{ item.hint }}</span>

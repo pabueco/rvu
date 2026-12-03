@@ -8,7 +8,7 @@ import { pickerLabels } from '~/lib/labelPicker'
 // changed is worked out against the labels set when it opened, not against what a sync
 // brought in since. For several PRs, a label only some have shows as mixed, and can be
 // put on all of them or taken off all of them.
-// The slot replaces the trigger's face, and is told whether the menu is open.
+// The slot is the trigger's face, and is told whether the menu is open.
 const props = defineProps<{
   repo: string
   /** The labels set now: on the PR, or on any of the PRs it changes. */
@@ -17,7 +17,7 @@ const props = defineProps<{
   disabled?: boolean
 }>()
 const emit = defineEmits<{ apply: [added: string[], removed: string[]] }>()
-defineSlots<{ default?(props: { open: boolean }): unknown }>()
+defineSlots<{ default(props: { open: boolean }): unknown }>()
 const { repoLabels, loadRepoLabels } = useWorkspace()
 const { picked, start, isMixed, isChanged, hint, changes } = useMixedPick()
 
@@ -80,26 +80,7 @@ function setOpen(value: boolean) {
     @update:open="setOpen"
   >
     <template #default>
-      <slot :open="open">
-        <UButton
-          as="span"
-          variant="soft"
-          color="neutral"
-          icon="i-lucide-tag"
-          trailing-icon="i-lucide-chevron-down"
-          :disabled="disabled"
-        >
-          Add labels
-          <UBadge
-            v-if="open && picked.length"
-            :label="picked.length"
-            variant="soft"
-            color="neutral"
-            size="sm"
-            class="rounded-full bg-accented tabular-nums"
-          />
-        </UButton>
-      </slot>
+      <slot :open="open" />
     </template>
     <template #item-trailing="{ item, ui }">
       <span v-if="item.hint" class="text-xs tabular-nums" :class="item.hintClass">{{ item.hint }}</span>

@@ -125,7 +125,11 @@ const RATE_HUNK = `@@ -5,3 +8,6 @@ export async function exportOrders(req: Reque
 +  if (wait > 0) {
 +    return new Response('Too many exports', {`
 
-// The viewer's stack in acme/web: three PRs, each on the one before.
+// The viewer's stack in acme/web: three PRs, each on the one before. Their labels and
+// reviewers differ, so picking them all shows both as mixed.
+
+const AUTH = { id: 'l3', name: 'auth', color: '0e8a16' }
+const NEEDS_QA = { id: 'l4', name: 'needs-qa', color: 'fbca04' }
 
 const sessionStore = prIn(WEB, 41, {
   title: 'Extract the session store',
@@ -135,6 +139,7 @@ const sessionStore = prIn(WEB, 41, {
   updatedAt: hoursAgo(2),
   signals: signals(passing, { reviewDecision: 'approved' }),
   reviewRequests: [{ kind: 'user', login: 'anna-k' }],
+  labels: [AUTH],
 })
 const refreshTokens = prIn(WEB, 42, {
   title: 'Refresh tokens before they expire',
@@ -145,6 +150,7 @@ const refreshTokens = prIn(WEB, 42, {
   updatedAt: minutesAgo(40),
   signals: signals(running),
   reviewRequests: [{ kind: 'user', login: 'jonas' }],
+  labels: [AUTH, NEEDS_QA],
 })
 const sessionBanner = prIn(WEB, 43, {
   title: 'Show a banner when the session ends',

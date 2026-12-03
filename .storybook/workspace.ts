@@ -13,6 +13,7 @@ import { useActionRuns } from '~/composables/useActionRuns'
 import { useAppDialogs } from '~/composables/useAppDialogs'
 import { useDrafts } from '~/composables/useDrafts'
 import { useFind } from '~/composables/useFind'
+import { usePrSelection } from '~/composables/usePrSelection'
 import { usePrFiles } from '~/composables/usePrFiles'
 import { useWorktrees } from '~/composables/useWorktrees'
 import { state as prFilesState, type PrFiles } from '~/composables/prFiles/load'
@@ -100,6 +101,7 @@ export function resetWorkspace() {
   find.close()
   find.query.value = ''
   useDrafts().drafts.value = new Map()
+  usePrSelection().setSelecting(false)
   useActionRuns().runs.value = []
   useWorktrees().worktrees.value = {}
   prFilesState.value = null
