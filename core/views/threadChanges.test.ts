@@ -7,6 +7,7 @@ import { baseAt, branchHead, loadThreadChanges } from './threadChanges'
 const COMMENT_AT = '2026-12-01T09:00:00Z'
 const PUSH1_AT = '2026-12-01T10:00:00Z'
 const PUSH2_AT = '2026-12-01T11:00:00Z'
+const NOW = '2026-12-04T12:00:00Z'
 
 const withBaseChanges = (baseChanges: PullSnapshot['baseChanges']) =>
   snapshot(pr(1, { baseRef: 'main', baseOid: 'm9' }), { baseChanges })
@@ -60,6 +61,18 @@ describe('baseAt', () => {
     expect(baseAt(s, 'u', headOf)).toBe('m9')
   })
 
+  it('asks for the branch the PR left as it was at that time', () => {
+    const s = withBaseChanges([{ kind: 'retarget', at: '2026-12-03T16:00:00Z', from: 'parent', to: 'main' }])
+    const asked: Array<[string, string]> = []
+    const headOf = (ref: string, at: string) => {
+      asked.push([ref, at])
+      return 'p1'
+    }
+
+    expect(baseAt(s, '2026-12-03T14:31:21Z', headOf)).toBe('p1')
+    expect(asked).toEqual([['parent', '2026-12-03T14:31:21Z']])
+  })
+
   describe('in a Graphite stack push', () => {
     // #17797: the PR's push at 11:24:51, then its parent's force push reached the PR's timeline at 11:24:54.
     const restacked = snapshot(pr(1, { baseRef: 'parent', baseOid: '58cf647' }), {
@@ -102,8 +115,42 @@ describe('branchHead', () => {
       pr(3, { repo: 'o/other', headRef: 'feat-a', headOid: 'x9', createdAt: '2026-12-01T00:00:00Z' }),
     )
 
-    expect(branchHead([older, newer, elsewhere], 'o/r', 'feat-a')).toBe('a2')
-    expect(branchHead([older, newer, elsewhere], 'o/r', 'feat-b')).toBeNull()
+    expect(branchHead([older, newer, elsewhere], 'o/r', 'feat-a', NOW)).toBe('a2')
+    expect(branchHead([older, newer, elsewhere], 'o/r', 'feat-b', NOW)).toBeNull()
+  })
+
+  describe("a merged parent's head at the time", () => {
+    // #17766, the parent of #17767: Graphite restacked it at 14:31:27 and again onto main before it merged.
+    const forcePush = (at: string, before: string, after: string): ConvEvent => ({
+      id: `force:${after}`,
+      kind: 'force_push',
+      prKey: 'o/r#1',
+      at,
+      actor: anna,
+      commit: after,
+      replacedCommit: before,
+    })
+    const parent = snapshot(pr(1, { headRef: 'parent', headOid: '1a31dab' }), {
+      events: [
+        forcePush('2026-12-03T14:31:27Z', '0c1d2e3', '17a8641'),
+        forcePush('2026-12-03T15:34:09Z', '17a8641', '1a31dab'),
+      ],
+    })
+
+    it('takes its head from the same stack push as a push seconds before it', () => {
+      expect(branchHead([parent], 'o/r', 'parent', '2026-12-03T14:31:21Z')).toBe('17a8641')
+    })
+
+    it('takes its head between its pushes', () => {
+      expect(branchHead([parent], 'o/r', 'parent', '2026-12-03T15:00:00Z')).toBe('17a8641')
+      expect(branchHead([parent], 'o/r', 'parent', '2026-12-03T16:00:00Z')).toBe('1a31dab')
+    })
+
+    it('takes its last head without its push history', () => {
+      const unread = { ...parent, events: [] }
+
+      expect(branchHead([unread], 'o/r', 'parent', '2026-12-03T15:00:00Z')).toBe('1a31dab')
+    })
   })
 })
 

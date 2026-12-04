@@ -26,7 +26,7 @@ function changesBetween(snapshot: PullSnapshot, from: SinceHead, to: SinceHead, 
     to,
     pushes,
     compare: (base, head) => compareOf(repo, base, head),
-    headOf: ref => branchHead(snapshots.value.values(), repo, ref),
+    headOf: (ref, at) => branchHead(snapshots.value.values(), repo, ref, at),
   })
 }
 

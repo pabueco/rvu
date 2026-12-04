@@ -31,7 +31,7 @@ export function useThreadChanges(thread: MaybeRefOrGetter<ThreadRecord | null>) 
         current.snapshot,
         current.thread,
         (base, head) => compareOf(repo, base, head),
-        ref => branchHead(snapshots.value.values(), repo, ref),
+        (ref, at) => branchHead(snapshots.value.values(), repo, ref, at),
       )
       if (!superseded.signal.aborted) verdicts.value = loaded
     },
