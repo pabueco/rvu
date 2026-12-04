@@ -217,8 +217,12 @@ export const seenContext = computed<SeenContext>(() => {
 
 /** Local marks on content a push has since put on the host go there, as the host keeps those. */
 async function handOverPushedMarks(pr: PullRequest, load: number) {
+  // Once another load has begun, the marks on screen may be another PR's.
+  if (load !== loadCount) return
+
   const { host, store } = services()
   for (const { path, viewedOnHost } of pushedSeenMarks(seenContext.value)) {
+    if (load !== loadCount) return
     try {
       if (!viewedOnHost) await host.setFileViewed(pr.nodeId, path, true)
       await store.setFileSeen(pr.key, path, null)

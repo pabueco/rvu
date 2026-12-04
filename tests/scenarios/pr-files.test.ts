@@ -3,7 +3,7 @@ import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
 import { describe, expect, it } from 'vitest'
 import { anna, codeThread, comment, fileChange, pr, snapshot } from '@core/testing/builders'
 import { boot } from './harness/driver'
-import { addRepoToDb, createWorld } from './harness/world'
+import { addFileSeenToDb, addRepoToDb, createWorld } from './harness/world'
 
 const CHECKOUT = '/src/r'
 
@@ -232,6 +232,31 @@ describe('switching PRs', () => {
     await app.settle()
 
     expect(paths(app)).toEqual(['two.ts'])
+  })
+
+  it("a load for a PR left behind hands none of the PR on screen's seen marks to the one left", async () => {
+    const world = createWorld()
+    const one = pr(1)
+    const two = pr(2)
+    world.github.seed(snapshot(one), snapshot(two))
+    world.github.setFiles(one.key, [fileChange('one.ts')])
+    world.github.setFiles(two.key, [fileChange('two.ts')])
+    await addRepoToDb(world, 'o/r')
+    // Marked on this machine, on content GitHub has now, so opening PR 2 hands it over.
+    await addFileSeenToDb(world, two.key, 'two.ts', 'blob:two.ts')
+    const app = await boot(world)
+
+    const releasePrOne = world.github.holdNext('fetchPrFiles')
+    await app.openFiles(1)
+    // PR 2's own hand-over fails, so its mark stays while PR 1's load finishes.
+    world.github.failNext('setFileViewed', new Error('GitHub is down'))
+    await app.openFiles(2)
+
+    releasePrOne()
+    await app.settle()
+
+    expect(world.github.writes.filter(write => write.args[0] === one.nodeId)).toEqual([])
+    expect(app.files()).toEqual([{ path: 'two.ts', seen: 'seen' }])
   })
 })
 

@@ -128,3 +128,9 @@ export async function addRunsToDb(world: World, runs: ActionRun[]) {
   await migrate(world.db)
   await new SqliteStore(world.db).saveRuns(runs)
 }
+
+/** A file marked seen on this machine before this scenario starts, by the content it had. */
+export async function addFileSeenToDb(world: World, prKey: string, path: string, contentKey: string) {
+  await migrate(world.db)
+  await new SqliteStore(world.db).setFileSeen(prKey, path, contentKey)
+}
