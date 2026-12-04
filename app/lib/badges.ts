@@ -35,6 +35,13 @@ export const REVIEW_VERDICTS = [
   { value: 'request_changes', label: 'Request changes', send: 'Request changes', ...REVIEW_BADGES.changes_requested },
 ] as const satisfies readonly (Badge & { value: ReviewVerdict; label: string; send: string })[]
 
+/** A thread whose code changed under it, as StateBadge colors it. */
+export const ADDRESSED_BADGE = {
+  icon: 'i-lucide-history',
+  color: 'warning',
+  text: 'text-warning',
+} as const satisfies Badge
+
 export const CHECK_BADGES = {
   failed: { icon: 'i-lucide-circle-x', color: 'error', text: 'text-error' },
   cancelled: { icon: 'i-lucide-circle-slash', color: 'neutral', text: 'text-muted' },

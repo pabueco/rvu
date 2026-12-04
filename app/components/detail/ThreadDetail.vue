@@ -51,6 +51,15 @@ const timeline = computed(() => {
   return buildThreadTimeline(snapshot.value, view.thread, policy.value)
 })
 
+const { verdicts } = useThreadChanges(() => selectedThread.value?.thread ?? null)
+
+// A restack outdates a thread without touching its code, which the verdicts of its pushes show.
+const outdatedByRestack = computed(() => {
+  if (!selectedThread.value?.thread.isOutdated) return false
+  const kinds = [...verdicts.value.values()].map(v => v.kind)
+  return kinds.includes('restacked') && kinds.every(kind => kind === 'unchanged' || kind === 'restacked')
+})
+
 const scroller = ref<HTMLElement | null>(null)
 const { onLoad, stopFollowing } = useFollowMessage(scroller, timeline)
 
@@ -99,7 +108,11 @@ const emptyMessage = computed(() => {
         >
           <div v-if="selectedThread.thread.diffHunk" class="space-y-2">
             <CodeNote v-if="selectedThread.thread.isOutdated" icon="i-lucide-history" tone="warning">
-              Outdated: the code here has changed since this comment.
+              {{
+                outdatedByRestack
+                  ? "Outdated by a restack: the code here didn't change."
+                  : 'Outdated: the code here has changed since this comment.'
+              }}
             </CodeNote>
             <DetailDiffHunk
               :hunk="selectedThread.thread.diffHunk"
@@ -127,7 +140,14 @@ const emptyMessage = computed(() => {
                 :now="now"
                 :highlight="highlight"
               />
-              <DetailTimelineEvent v-else :item="item" :pr-key="selectedThread.pr.key" :now="now" />
+              <DetailTimelineEvent
+                v-else
+                :item="item"
+                :pr-key="selectedThread.pr.key"
+                :now="now"
+                :change="verdicts.get(item.key)"
+                :path="selectedThread.thread.path"
+              />
             </template>
           </div>
 
