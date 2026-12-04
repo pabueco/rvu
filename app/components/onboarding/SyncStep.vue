@@ -7,6 +7,7 @@ const props = defineProps<{ repos: string[]; mode: 'setup' | 'add' }>()
 defineEmits<{ keepWorking: [] }>()
 
 const { syncStates, syncRepo } = useWorkspace()
+const { checkouts } = usePreferences()
 
 const STAGE_LABELS: Record<StageRowStage, string> = {
   listing: 'Listing open PRs',
@@ -43,7 +44,14 @@ const failures = computed(() =>
   }),
 )
 
-const hint = computed(() => (props.mode === 'setup' ? 'You can use the app after the sync.' : undefined))
+const synced = computed(() => props.repos.every(repo => syncStates.value[repo]?.progress?.stage === 'done'))
+const missingCheckout = computed(() => props.repos.some(repo => !checkouts.value[repo]))
+
+const hint = computed(() => {
+  if (synced.value && missingCheckout.value) return 'Choose a local checkout for each repo to continue.'
+  if (props.mode === 'setup') return 'You can use the app after the sync.'
+  return undefined
+})
 </script>
 
 <template>
@@ -79,9 +87,10 @@ const hint = computed(() => (props.mode === 'setup' ? 'You can use the app after
 
       <section class="space-y-2 border-t border-default pt-4">
         <div>
-          <h3 class="font-semibold text-highlighted">Local checkouts:</h3>
+          <h3 class="font-semibold text-highlighted">Local checkouts</h3>
           <p class="text-sm text-muted">
-            Select a local clone to open files in your editor and see worktrees and Graphite branches.
+            Select each repo’s local clone. rvu compares pushes in it, opens files in your editor and shows worktrees
+            and Graphite branches. The PR’s branch doesn’t need to be checked out.
           </p>
         </div>
         <OnboardingCheckoutRows :repos="repos" />

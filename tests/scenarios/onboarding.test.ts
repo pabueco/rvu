@@ -57,6 +57,41 @@ describe('onboarding', () => {
     expect(app.place()).toMatchObject({ kind: 'folder', id: 'inbox', threadKey: thread.key })
   })
 
+  it('the initial sync ends in done only once every repo has a checkout', async () => {
+    const { world } = worldWithThreadNeedingMe()
+    const app = await boot(world)
+    await app.addRepo('o/r', { initial: true })
+    expect(app.syncProgress('o/r')?.stage).toBe('done')
+    expect(app.onboardingReady(['o/r'])).toBe(false)
+
+    await app.setCheckout('o/r', '/src/r')
+    expect(app.onboardingReady(['o/r'])).toBe(true)
+  })
+
+  it("adding a repo closes once it's synced and has a checkout", async () => {
+    const { world } = worldWithThreadNeedingMe()
+    const app = await boot(world)
+    await app.setCheckout('o/r', '/src/r')
+    expect(app.onboardingReady(['o/r'])).toBe(false)
+
+    await app.addRepo('o/r', { initial: true })
+    expect(app.onboardingReady(['o/r'])).toBe(true)
+  })
+
+  it('a checkout chosen before the sync ends counts', async () => {
+    const { world } = worldWithThreadNeedingMe()
+    const app = await boot(world)
+    const release = world.github.holdNext('listOpenPulls')
+    void app.addRepo('o/r', { initial: true })
+    await app.settle()
+    await app.setCheckout('o/r', '/src/r')
+    expect(app.onboardingReady(['o/r'])).toBe(false)
+
+    release()
+    await app.settle()
+    expect(app.onboardingReady(['o/r'])).toBe(true)
+  })
+
   it('a failed repo shows its error, the other finishes, and retrying completes it', async () => {
     const world = createWorld()
     world.github.seed(snapshot(pr(1, { author: me })), snapshot(pr(2, { author: me, repo: 'o/s', key: 'o/s#2' })))

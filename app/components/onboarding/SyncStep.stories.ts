@@ -1,6 +1,7 @@
 import preview from '../../../.storybook/preview'
 import { API, WEB, firstSync } from '../../../.storybook/fixtures'
 import { withWorkspace } from '../../../.storybook/workspace'
+import { checkoutsPreference } from '~/composables/preferences/settings'
 import SyncStep from './SyncStep.vue'
 
 const meta = preview.meta({ component: SyncStep, args: { repos: [WEB], mode: 'setup' } })
@@ -29,4 +30,17 @@ export const TwoRepos = meta.story({
 export const AddMode = meta.story({
   args: { mode: 'add' },
   decorators: [withWorkspace({ syncStates: { [WEB]: firstSync(WEB, 'threads', 9, 31) } })],
+})
+
+export const SyncedWithoutCheckout = meta.story({
+  decorators: [withWorkspace({ syncStates: { [WEB]: firstSync(WEB, 'done', 31, 31) } })],
+})
+
+export const AllCheckoutsChosen = meta.story({
+  decorators: [
+    withWorkspace({
+      syncStates: { [WEB]: firstSync(WEB, 'done', 31, 31) },
+      setup: () => void checkoutsPreference.set({ [WEB]: '/Users/sam/code/web' }),
+    }),
+  ],
 })

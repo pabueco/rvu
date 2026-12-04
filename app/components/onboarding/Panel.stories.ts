@@ -4,7 +4,7 @@ import { withWorkspace } from '../../../.storybook/workspace'
 import Panel from './Panel.vue'
 
 // Only the repos step can show here: moving on needs a real `addRepo`. The later steps have
-// their own stories, in SyncStep and DoneStep.
+// their own stories, in SyncStep and DoneStep. There, a repo needs its checkout before the panel moves on.
 const meta = preview.meta({ component: Panel, args: { open: true } })
 
 const suggestions = [

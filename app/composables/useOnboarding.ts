@@ -1,9 +1,18 @@
 import { useWorkspace } from './useWorkspace'
 import { onboarding } from './workspace/state'
 
-/** First-run setup: whether it shows, and leaving it for a ready inbox. */
+/** First-run setup: whether it shows, when its repos are ready, and leaving it for a ready inbox. */
 export function useOnboarding() {
-  const { select, inboxThreads, openThread } = useWorkspace()
+  const { select, inboxThreads, openThread, syncStates } = useWorkspace()
+  const { checkouts } = usePreferences()
+
+  /** Comparing pushes runs in a repo's clone, so a repo isn't done until it's synced and has one. */
+  function isReady(repos: string[]) {
+    return (
+      repos.length > 0 &&
+      repos.every(repo => syncStates.value[repo]?.progress?.stage === 'done' && Boolean(checkouts.value[repo]))
+    )
+  }
 
   async function finish() {
     onboarding.value = false
@@ -12,5 +21,5 @@ export function useOnboarding() {
     if (newest) await openThread(newest)
   }
 
-  return { active: readonly(onboarding), finish }
+  return { active: readonly(onboarding), isReady, finish }
 }
