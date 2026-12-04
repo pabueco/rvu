@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { previewOf, shortAgo, shortDuration } from './preview'
+import { agoLabel, previewOf, shortAgo, shortDuration } from './preview'
 
 describe('previewOf', () => {
   it.each([
@@ -56,5 +56,18 @@ describe('shortAgo', () => {
 
   it('never goes negative when clocks disagree', () => {
     expect(shortAgo('2026-01-11T00:00:00Z', now)).toBe('now')
+  })
+})
+
+describe('agoLabel', () => {
+  const now = Date.parse('2026-01-10T00:00:00Z')
+  const twoHoursAgo = '2026-01-09T22:00:00Z'
+
+  it('says how long ago', () => {
+    expect(agoLabel(twoHoursAgo, now)).toBe('2h')
+  })
+
+  it('marks an approximate time', () => {
+    expect(agoLabel(twoHoursAgo, now, true)).toBe('~2h')
   })
 })

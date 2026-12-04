@@ -64,3 +64,12 @@ export const STEP_BADGES = {
   now: { icon: 'i-lucide-loader-circle', color: 'primary', text: 'text-primary animate-spin' },
   later: { icon: 'i-lucide-circle-dashed', color: 'neutral', text: 'text-dimmed' },
 } as const satisfies Record<StageRow['status'], Badge>
+
+/** The summary card's rows and the starting-point menu, and Catch up's steps, which follow the card's groups. */
+export const SUMMARY_BADGES = {
+  point: { icon: 'i-lucide-history', color: 'neutral', text: 'text-muted' },
+  waiting: { icon: 'i-lucide-reply', color: 'primary', text: 'text-primary' },
+  code: { icon: 'i-lucide-message-square-diff', color: ADDRESSED_BADGE.color, text: ADDRESSED_BADGE.text },
+  files: { icon: 'i-lucide-file-diff', color: 'neutral', text: 'text-muted' },
+  restacked: { icon: 'i-lucide-git-branch', color: 'neutral', text: 'text-dimmed' },
+} as const satisfies Record<string, Badge>

@@ -13,7 +13,7 @@ import { nowIso } from '~/lib/time'
 import { useAttempt } from './useAttempt'
 import { useWorkspace } from './useWorkspace'
 import { services } from './workspace/services'
-import { startingPointPicks } from './workspace/state'
+import { goneHeads, startingPointPicks } from './workspace/state'
 
 export interface StartingPointOption {
   choice: StartingPointChoice
@@ -57,9 +57,14 @@ export function useStartingPoint() {
     return defaultChoice(ctx)
   })
 
-  const point = computed<StartingPoint>(
+  const chosen = computed<StartingPoint>(
     () => (context.value && startingPointOf(choice.value, context.value)) ?? { kind: 'all' },
   )
+
+  /** GitHub no longer has the chosen head, so there's nothing to compare from (spec §2). */
+  const fellBack = computed(() => chosen.value.kind !== 'all' && goneHeads.value.has(chosen.value.head))
+
+  const point = computed<StartingPoint>(() => (fellBack.value ? { kind: 'all' } : chosen.value))
 
   const options = computed<StartingPointOption[]>(() => {
     const ctx = context.value
@@ -99,5 +104,5 @@ export function useStartingPoint() {
     void attempt(() => services().store.setSeenHeads(pr.key, next))
   }
 
-  return { pushes, review, choice, point, options, pick, recordLook }
+  return { pushes, review, choice, point, fellBack, options, pick, recordLook }
 }

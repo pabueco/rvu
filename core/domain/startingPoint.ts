@@ -94,7 +94,7 @@ function sinceReview(ctx: StartingPointContext): StartingPoint | null {
 }
 
 /** A push starts at the head it replaced, which became the head with the push before it. */
-function sincePush(key: string, pushes: PrPush[]): StartingPoint | null {
+export function sincePush(key: string, pushes: PrPush[]): (SinceHead & { kind: 'push' }) | null {
   const index = pushes.findIndex(p => p.key === key)
   const push = pushes[index]
   if (!push?.before) return null

@@ -1,0 +1,217 @@
+import { codeThread, comment } from '@core/testing/builders'
+import type { FileChange } from '@core/domain/prFiles'
+import type { SeenHeads } from '@core/domain/startingPoint'
+import type { Actor, ConvEvent, PullRequest, PullSnapshot, PushActivity, ThreadRecord } from '@core/domain/types'
+import type { CompareResult } from '@core/sync/interfaces'
+import { anna, coderabbit, fixAgent, jonas, sam } from './people'
+import { prs, snapshotOf, threads } from './prs'
+import { daysAgo, hoursAgo, minutesAgo } from './time'
+
+// Three PRs as the starting-point menu and the summary card find them: one sam reviewed and
+// was asked to look at again, sam's own PR an agent pushed fixes to, and one sam never opened.
+// Each comes with the compares its heads need, keyed `${base}...${head}`.
+
+export interface SummaryFixture {
+  snapshot: PullSnapshot
+  compares: Record<string, CompareResult>
+  seenHeads: Record<string, SeenHeads>
+}
+
+interface Push {
+  after: string
+  before: string | null
+  at: string
+  actor: Actor
+  forced?: boolean
+}
+
+/** The pushes as GitHub's activity lists them, and as the timeline shows them. */
+function pushHistory(pr: PullRequest, pushes: Push[]) {
+  const activity: PushActivity[] = pushes.map(push => ({
+    at: push.at,
+    after: push.after,
+    before: push.before,
+    actor: push.actor.login,
+    forced: push.forced ?? false,
+  }))
+
+  const events: ConvEvent[] = pushes.map(push => ({
+    id: `${pr.key}:push:${push.after}`,
+    kind: push.forced ? 'force_push' : 'push',
+    prKey: pr.key,
+    at: push.at,
+    actor: push.actor,
+    commit: push.after,
+    ...(push.forced && push.before ? { replacedCommit: push.before } : {}),
+  }))
+
+  return { pushActivity: activity, pushActivityHead: pushes.at(-1)?.after ?? null, events }
+}
+
+function said(thread: ThreadRecord, actor: Actor, at: string, body: string, commit: string): ConvEvent {
+  return { ...comment(thread.key, thread.prKey, actor, at, body), bodyHtml: `<p>${body}</p>`, commit }
+}
+
+/** A changed file whose patch adds `lines` from line `start`, as a compare lists it. */
+function added(path: string, start: number, lines: string[], context?: string): FileChange {
+  const header = context ? `@@ -${start - 1},1 +${start - 1},${lines.length + 1} @@` : `@@ -0,0 +1,${lines.length} @@`
+  const body = lines.map(line => `+${line}`)
+
+  return {
+    path,
+    previousPath: null,
+    status: context ? 'modified' : 'added',
+    additions: lines.length,
+    deletions: 0,
+    blobSha: `blob:${path}:${lines.join('|')}`,
+    patch: [header, ...(context ? [` ${context}`] : []), ...body].join('\n'),
+  }
+}
+
+const compared = (base: string, files: FileChange[]): CompareResult => ({ mergeBase: base, truncated: false, files })
+
+const comparesOf = (base: string, heads: Record<string, FileChange[]>): Record<string, CompareResult> =>
+  Object.fromEntries(Object.entries(heads).map(([head, files]) => [`${base}...${head}`, compared(base, files)]))
+
+// jonas's rate-limit PR. sam reviewed s1 with a comment on line 11 of export.ts, jonas
+// replied, then s2 rewrote that line and added the limiter, and s3 only restacked onto main.
+
+const rateLimit: PullRequest = { ...prs.rateLimit, headOid: 's3' }
+const rateCode: ThreadRecord = { ...threads.rateCode, originalRange: { start: 11, end: 11 } }
+
+const RATE_CONTEXT = "  const token = req.headers.get('authorization')"
+const exportWith = (overLimit: string) =>
+  added('server/export.ts', 9, ['  const wait = limit.take(token)', '  if (wait > 0) {', overLimit], RATE_CONTEXT)
+const asked = exportWith("    return new Response('Too many exports')")
+const reworked = exportWith('    return tooManyExports(wait)')
+const limitTest = added('server/export.test.ts', 1, ["it('caps exports', () => {})"])
+const limiter = added('server/limit.ts', 1, ['export const limit = tokenBucket(10)'])
+
+const samsReview: ConvEvent = {
+  id: `${rateLimit.key}:review:sam`,
+  kind: 'review',
+  prKey: rateLimit.key,
+  threadKey: threads.rateMain.key,
+  at: hoursAgo(20),
+  actor: sam,
+  body: 'One question about the limit.',
+  bodyHtml: '<p>One question about the limit.</p>',
+  reviewState: 'CHANGES_REQUESTED',
+  commit: 's1',
+}
+
+const ratePushes = pushHistory(rateLimit, [
+  { after: 's0', before: null, at: rateLimit.createdAt, actor: jonas },
+  { after: 's1', before: 's0', at: hoursAgo(22), actor: jonas },
+  { after: 's2', before: 's1', at: hoursAgo(5), actor: jonas },
+  { after: 's3', before: 's2', at: minutesAgo(30), actor: jonas, forced: true },
+])
+
+/** Someone else's PR the viewer reviewed, pushed to twice since, with a reply waiting on them. */
+export const reviewedThenPushed: SummaryFixture = {
+  snapshot: {
+    ...snapshotOf.rateLimit,
+    pr: rateLimit,
+    threads: [threads.rateMain, rateCode],
+    events: [
+      ...snapshotOf.rateLimit.events.filter(e => e.threadKey === threads.rateMain.key),
+      samsReview,
+      {
+        ...said(rateCode, sam, hoursAgo(20), 'What does a request over the limit get?', 's1'),
+        reviewId: samsReview.id,
+      },
+      said(rateCode, jonas, hoursAgo(6), 'Good point, a 429 with Retry-After. On it.', 's1'),
+      ...ratePushes.events,
+    ],
+    pushActivity: ratePushes.pushActivity,
+    pushActivityHead: ratePushes.pushActivityHead,
+    reviewRequestedAt: { sam: minutesAgo(10) },
+    reviewRequestedBy: { sam: jonas.login },
+  },
+  compares: comparesOf(rateLimit.baseOid, {
+    s0: [asked],
+    s1: [asked, limitTest],
+    s2: [reworked, limitTest, limiter],
+    s3: [reworked, limitTest, limiter],
+  }),
+  seenHeads: {
+    [rateLimit.key]: { last: { head: 's3', at: minutesAgo(20) }, before: { head: 's2', at: hoursAgo(4) } },
+  },
+}
+
+// sam's session-store PR. coderabbit commented on the first push, and an agent pushed twice
+// since: p2 changed the line under the comment, p3 added a test.
+
+const sessionStore: PullRequest = { ...prs.sessionStore, headOid: 'p3' }
+
+const STORE_CONTEXT = '  const session = store.read()'
+const storeWith = (check: string) => added('app/session/store.ts', 14, [check, '    return null', '  }'], STORE_CONTEXT)
+const storeThread = codeThread(sessionStore, 'T41a', {
+  path: 'app/session/store.ts',
+  lineRange: { start: 14, end: 14 },
+  originalRange: { start: 14, end: 14 },
+  place: { subject: 'lines', side: 'new', startSide: 'new', start: 14, end: 14 },
+  url: `${sessionStore.url}#discussion_T41a`,
+})
+const storeTest = added('app/session/store.test.ts', 1, ["it('drops an expired session', () => {})"])
+
+const storePushes = pushHistory(sessionStore, [
+  { after: 'p1', before: null, at: sessionStore.createdAt, actor: sam },
+  { after: 'p2', before: 'p1', at: hoursAgo(5), actor: fixAgent },
+  { after: 'p3', before: 'p2', at: hoursAgo(2), actor: fixAgent },
+])
+
+/** The viewer's own PR, where a review bot commented and an agent pushed fixes while they were away. */
+export const agentPushed: SummaryFixture = {
+  snapshot: {
+    ...snapshotOf.sessionStore,
+    pr: sessionStore,
+    threads: [...snapshotOf.sessionStore.threads, storeThread],
+    events: [
+      ...snapshotOf.sessionStore.events,
+      said(storeThread, coderabbit, hoursAgo(70), 'An expired session is still returned here.', 'p1'),
+      ...storePushes.events,
+    ],
+    pushActivity: storePushes.pushActivity,
+    pushActivityHead: storePushes.pushActivityHead,
+  },
+  compares: comparesOf(sessionStore.baseOid, {
+    p1: [storeWith('  if (!session) {')],
+    p2: [storeWith('  if (!session || session.expiresAt < Date.now()) {')],
+    p3: [storeWith('  if (!session || session.expiresAt < Date.now()) {'), storeTest],
+  }),
+  seenHeads: {
+    [sessionStore.key]: { last: { head: 'p3', at: minutesAgo(1) }, before: { head: 'p1', at: hoursAgo(20) } },
+  },
+}
+
+// anna's settings PR, which asks for sam's review. sam hasn't opened or reviewed it.
+
+const settingsLayout: PullRequest = { ...prs.settingsLayout, headOid: 'n3' }
+const settingsGrid = (columns: number) =>
+  added('app/pages/settings.vue', 3, [`  <SettingsGrid :columns="${String(columns)}">`], '<template>')
+const settingsShots = added('docs/settings.md', 1, ['![Settings](settings.png)'])
+
+const settingsPushes = pushHistory(settingsLayout, [
+  { after: 'n1', before: null, at: settingsLayout.createdAt, actor: anna },
+  { after: 'n2', before: 'n1', at: daysAgo(2), actor: anna },
+  { after: 'n3', before: 'n2', at: hoursAgo(1), actor: anna },
+])
+
+/** Someone else's PR the viewer was asked to review and hasn't opened. */
+export const neverOpened: SummaryFixture = {
+  snapshot: {
+    ...snapshotOf.settingsLayout,
+    pr: settingsLayout,
+    threads: [threads.settingsMain],
+    events: [...snapshotOf.settingsLayout.events.filter(e => e.kind === 'description'), ...settingsPushes.events],
+    pushActivity: settingsPushes.pushActivity,
+    pushActivityHead: settingsPushes.pushActivityHead,
+  },
+  compares: comparesOf(settingsLayout.baseOid, {
+    n1: [settingsGrid(2)],
+    n2: [settingsGrid(3)],
+    n3: [settingsGrid(3), settingsShots],
+  }),
+  seenHeads: {},
+}

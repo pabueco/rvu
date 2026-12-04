@@ -47,6 +47,8 @@ export const selectedThreadKey = ref<string | null>(null)
 export const seenHeads = shallowRef<Record<string, SeenHeads>>({})
 /** A pick per PR, kept while the PR's head is the one it was made on. Only in memory. */
 export const startingPointPicks = shallowRef<Record<string, { choice: StartingPointChoice; head: string }>>({})
+/** Heads GitHub answered 404 for, so starting points at them fall back to All changes. Only in memory. */
+export const goneHeads = shallowRef<ReadonlySet<string>>(new Set())
 /** The PR the viewer navigated to and hasn't looked at yet. Restoring a place or going back sets nothing. */
 export const arrivedAt = shallowRef<string | null>(null)
 

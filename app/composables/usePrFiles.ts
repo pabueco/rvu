@@ -28,6 +28,7 @@ import {
   content,
   contentAt,
   differing,
+  ensureLoaded,
   files,
   localDiffers,
   localVersion,
@@ -271,5 +272,6 @@ export function usePrFiles() {
     toggleSeen,
     loadContents,
     reload,
+    ensureLoaded,
   }
 }

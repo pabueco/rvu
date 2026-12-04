@@ -3,7 +3,7 @@
 import { GitHubAdapter } from '@adapters/github/adapter'
 import { SqliteStore } from '@adapters/store/sqliteStore'
 import { SyncEngine } from '@core/sync/engine'
-import type { CompareResult, RepoSuggestion } from '@core/sync/interfaces'
+import { HostError, type CompareResult, type RepoSuggestion } from '@core/sync/interfaces'
 import { setServices } from '~/composables/workspace/services'
 import { tauriDb, tauriTransport } from '~/platform/tauri'
 import { viewer } from './fixtures'
@@ -11,10 +11,12 @@ import { viewer } from './fixtures'
 /** Settings as the store saves them, JSON by key, so preferences can change in a story. */
 export const storySettings = new Map<string, string>()
 
+export type StoryCompare = CompareResult | 'pending' | 'gone'
+
 interface HostFixtures {
   involvedRepos: RepoSuggestion[]
-  /** Compares by `${base}...${head}`. */
-  compares: Map<string, CompareResult>
+  /** Compares by `${base}...${head}`: `'pending'` never answers, `'gone'` answers as GitHub does for a dropped commit. */
+  compares: Map<string, StoryCompare>
   /** File text by `${repo}@${commit}:${path}`. */
   files: Map<string, string>
 }
@@ -52,6 +54,8 @@ class StoryHost extends GitHubAdapter {
   override async fetchCompare(_repo: string, base: string, head: string): Promise<CompareResult> {
     const compare = hostFixtures.compares.get(`${base}...${head}`)
     if (!compare) throw new Error(`No compare seeded for ${base}...${head}`)
+    if (compare === 'pending') return new Promise(() => {})
+    if (compare === 'gone') throw new HostError('not_found', 'Not Found')
     return compare
   }
 

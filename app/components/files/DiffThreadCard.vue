@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { placeLabel } from '@core/domain/codeLocation'
 import { threadForAgent } from '@core/domain/threadForAgent'
-import { previewOf, shortAgo } from '@core/domain/preview'
+import { agoLabel, previewOf } from '@core/domain/preview'
 import { buildThreadTimeline } from '@core/domain/threadTimeline'
 import type { DiffThread } from '@core/views/diffComments'
 import { plural } from '@core/domain/words'
@@ -35,8 +35,7 @@ const change = computed(() => {
     const verdict = verdicts.value.get(item.key)
     if (verdict?.kind !== 'changed') continue
 
-    const ago = `${item.approx ? '~' : ''}${shortAgo(item.at, now.value)}`
-    return { actor: item.actor ?? 'Someone', ago, hunk: verdict.hunk }
+    return { actor: item.actor ?? 'Someone', ago: agoLabel(item.at, now.value, item.approx), hunk: verdict.hunk }
   }
 
   return null

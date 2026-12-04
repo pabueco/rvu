@@ -51,9 +51,10 @@ type Row = SummaryCard['rows'][number]
 
 const NOTHING_NEW = 'Nothing new'
 
-export function summaryCard(input: SummaryCardInput): SummaryCard {
+export function summaryCard(raw: SummaryCardInput): SummaryCard {
   // A starting head that's gone has already fallen back to All changes, which compares nothing.
-  const compared = input.changes?.kind === 'gone' ? null : input.changes
+  const input = raw.changes?.kind === 'gone' ? { ...raw, changes: null } : raw
+  const compared = input.changes
   const ready = compared?.kind === 'ready' ? compared.changes : null
 
   const rows = compared === null ? sizeRows(input) : ready ? changeRows(input, ready) : []

@@ -8,3 +8,6 @@ export const jonas: Actor = { login: 'jonas', kind: 'user' }
 export const lee: Actor = { login: 'lee-wong', kind: 'user' }
 export const ciBot: Actor = { login: 'ci-bot', kind: 'bot' }
 export const linearBot: Actor = { login: 'linear-code', kind: 'bot' }
+export const coderabbit: Actor = { login: 'coderabbitai', kind: 'bot' }
+/** A coding agent pushing fixes to the viewer's PR. */
+export const fixAgent: Actor = { login: 'fix-agent', kind: 'bot' }

@@ -207,6 +207,15 @@ describe('summaryCard', () => {
     expect(result.note).toBe(GONE_NOTE)
   })
 
+  it('a gone result counts the all-changes steps', () => {
+    const counted = ['a', 'b'].map(id => view(id))
+    const gone: ChangesSinceResult = { kind: 'gone', note: GONE_NOTE }
+    const result = card({ changes: gone, counted, waiting: counted.slice(0, 1) })
+
+    expect(result.rows).toEqual([{ kind: 'size', text: '4 files · 2 open comments' }])
+    expect(result.catchUp).toBe(1 + 1 + 4)
+  })
+
   it('copy for agent takes open comments whose code didn’t change', () => {
     const t1 = view('t1')
     const t2 = view('t2')

@@ -293,6 +293,18 @@ export function checkContent(head: string) {
   if (pr && !contentAt(head)) void load(pr)
 }
 
+/** Loads the PR on screen as the Files tab does, also while it's closed, unless its files are in or on their way. */
+export function ensureLoaded() {
+  const pr = useWorkspace().currentPr.value
+  if (!pr) return
+
+  const current = state.value
+  const loaded = current?.prKey === pr.key && current.headOid === pr.headOid && current.remote.status === 'ready'
+  if (loaded || loadingKey.value === recentKey(pr.key, pr.headOid)) return
+
+  void load(pr)
+}
+
 export function reload() {
   const pr = useWorkspace().currentPr.value
   if (shown.value && pr) void load(pr)

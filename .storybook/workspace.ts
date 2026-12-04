@@ -8,7 +8,7 @@ import type { LocalBranch, PullSnapshot, RepoLabel, Viewer } from '@core/domain/
 import type { LocalWorktree } from '@core/domain/worktrees'
 import type { Draft } from '@core/drafts/drafts'
 import { emptyLocalState, type LocalState } from '@core/domain/threadView'
-import type { CompareResult, RepoSuggestion } from '@core/sync/interfaces'
+import type { RepoSuggestion } from '@core/sync/interfaces'
 import type { PrTab, Selection } from '@core/views/selection'
 import { useActionRuns } from '~/composables/useActionRuns'
 import { useAppDialogs } from '~/composables/useAppDialogs'
@@ -24,7 +24,7 @@ import * as workspace from '~/composables/workspace/state'
 import type { RepoSyncState } from '~/composables/workspace/state'
 import { viewer as fixtureViewer } from './fixtures'
 import { storyGit } from './platform/tauri'
-import { hostFixtures, storySettings } from './services'
+import { hostFixtures, storySettings, type StoryCompare } from './services'
 
 export interface WorkspaceSeed {
   viewer?: Viewer | null
@@ -49,8 +49,8 @@ export interface WorkspaceSeed {
   involvedRepos?: RepoSuggestion[]
   /** File text the host serves, by `${repo}@${commit}:${path}`. */
   files?: Record<string, string>
-  /** Compares the host serves, by `${base}...${head}`. */
-  compares?: Record<string, CompareResult>
+  /** Compares the host serves, by `${base}...${head}`. `'pending'` never answers, and `'gone'` is a 404. */
+  compares?: Record<string, StoryCompare>
   /** Anything else, such as setting a preference or opening a dialog. Runs after the rest. */
   setup?: () => void
 }
@@ -96,6 +96,7 @@ export function resetWorkspace() {
   workspace.selectedThreadKey.value = null
   workspace.seenHeads.value = {}
   workspace.startingPointPicks.value = {}
+  workspace.goneHeads.value = new Set()
   workspace.arrivedAt.value = null
   workspace.prTab.value = 'conversation'
   workspace.reloading.value = false

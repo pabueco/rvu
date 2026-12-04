@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { inlineCommentsLabel, pushLabel, type TimelineItem } from '@core/domain/threadTimeline'
-import { shortAgo } from '@core/domain/preview'
+import { agoLabel } from '@core/domain/preview'
 import type { StepVerdict } from '@core/domain/changeUnderThread'
 import { ADDRESSED_BADGE } from '~/lib/badges'
 
@@ -29,7 +29,7 @@ const verb = computed(() => (props.item.kind === 'pushes' ? pushLabel(props.item
 // A push's time is only an estimate when GitHub gave just the commit's date.
 const approximate = computed(() => props.item.kind === 'pushes' && props.item.approx)
 
-const ago = computed(() => `${approximate.value ? '~' : ''}${shortAgo(props.item.at, props.now)}`)
+const ago = computed(() => agoLabel(props.item.at, props.now, approximate.value))
 
 const title = computed(() =>
   approximate.value ? 'Time is the commit date, not when it was pushed' : new Date(props.item.at).toLocaleString(),
