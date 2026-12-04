@@ -69,7 +69,9 @@ function stepVerdict(
   diff: Interdiff | null,
   lines: LineRegion,
 ): StepVerdict {
-  if (sameChanges(older.files, newer.files)) return { kind: 'restacked' }
+  // A truncated list may hide a file the push did change.
+  const complete = !older.truncated && !newer.truncated
+  if (complete && sameChanges(older.files, newer.files)) return { kind: 'restacked' }
   if (!diff) return { kind: 'unknown' }
 
   const hunk = hunkNear(diff, lines)

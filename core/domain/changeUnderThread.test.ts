@@ -109,6 +109,16 @@ describe('changesUnderThread', () => {
     expect(verdicts.get('p1')).toEqual({ kind: 'restacked' })
   })
 
+  it('a truncated compare is never taken for a restack, since its missing files may differ', () => {
+    const patch = hunk('@@ -10,3 +10,3 @@', ' a', '-b', '+B', ' c')
+
+    const verdicts = changesUnderThread(PATH, { start: 11, end: 11 }, [
+      { step: step('p1'), older: compare([file(patch)], true), newer: compare([file(patch)], true) },
+    ])
+
+    expect(verdicts.get('p1')).toEqual({ kind: 'unchanged' })
+  })
+
   it('the lines move with earlier insertions', () => {
     const first = hunk('@@ -1,3 +1,4 @@', ' a', '+new', ' b', ' c')
     const inserted = Array.from({ length: 10 }, (_, i) => `+inserted ${i + 1}`)
