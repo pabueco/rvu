@@ -194,7 +194,7 @@ export function pointLabel(choice: StartingPointChoice, pushes: PrPush[]): strin
   }
 }
 
-export function pushDescription(changes: ChangesSince, pr: PullRequest, own: boolean): string {
+export function pushDescription(changes: ChangesSince, pr: PullRequest, own: boolean, counted: ThreadView[]): string {
   if (changes.pushes.length > 0 && changes.pushes.every(entry => entry.restacked)) {
     return `Restacked onto ${pr.baseRef} · no changes of its own`
   }
@@ -202,7 +202,8 @@ export function pushDescription(changes: ChangesSince, pr: PullRequest, own: boo
   const threads = changes.threads.length
   const parts: string[] = []
   if (threads > 0) parts.push(`changed code under ${own ? plural(threads, 'comment') : `${threads} of your comments`}`)
-  if (changes.files.length > 0) parts.push(plural(changes.files.length, threads > 0 ? 'other file' : 'file'))
+  const files = otherFiles(counted, changes).length
+  if (files > 0) parts.push(plural(files, threads > 0 ? 'other file' : 'file'))
 
   return parts.length > 0 ? parts.join(' · ') : NOTHING_NEW
 }

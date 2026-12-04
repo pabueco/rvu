@@ -232,13 +232,24 @@ describe('pointLabel', () => {
 describe('pushDescription', () => {
   it('says what the push did', () => {
     const restacked = changes({ pushes: [{ push: push(1), restacked: true }] })
-    expect(pushDescription(restacked, PULL, false)).toBe('Restacked onto main · no changes of its own')
+    expect(pushDescription(restacked, PULL, false, [])).toBe('Restacked onto main · no changes of its own')
 
     const threads = changes({ threads: ['a', 'b'], files: ['x.ts'] })
-    expect(pushDescription(threads, PULL, false)).toBe('changed code under 2 of your comments · 1 other file')
-    expect(pushDescription(threads, PULL, true)).toBe('changed code under 2 comments · 1 other file')
+    expect(pushDescription(threads, PULL, false, [])).toBe('changed code under 2 of your comments · 1 other file')
+    expect(pushDescription(threads, PULL, true, [])).toBe('changed code under 2 comments · 1 other file')
 
-    expect(pushDescription(changes({ files: ['a', 'b', 'c'] }), PULL, false)).toBe('3 files')
+    expect(pushDescription(changes({ files: ['a', 'b', 'c'] }), PULL, false, [])).toBe('3 files')
+  })
+
+  it('counts other files as the card does', () => {
+    const a = view('a', { thread: { path: 'a.ts' } })
+    const result = changes({ threads: [a.thread.key], files: ['a.ts', 'b.ts'] })
+
+    const cardFiles = card({ counted: [a], changes: { kind: 'ready', changes: result } }).rows.find(
+      row => row.kind === 'files',
+    )
+    expect(cardFiles?.text).toBe('1 other file changed')
+    expect(pushDescription(result, PULL, false, [a])).toBe('changed code under 1 of your comments · 1 other file')
   })
 })
 
