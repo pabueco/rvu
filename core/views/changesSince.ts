@@ -128,13 +128,26 @@ function onlyRestacked(
   return sameChanges(older.value.files, newer.value.files)
 }
 
-/** Paths, each once by its name on its side, whose own changes differ, or that only one side changes. */
+/**
+ * Each file once, by its newer name, whose own changes differ, that only one side changes,
+ * or that one side renamed, as `sameChanges` counts a rename.
+ */
 function changedPaths(older: FileChange[], newer: FileChange[]): string[] {
-  const fileAt = (files: FileChange[], path: string) => files.find(f => f.path === path || f.previousPath === path)
+  const removed = new Set(older)
+  const changed: string[] = []
 
-  const paths = new Set([...newer, ...older].map(file => file.path))
-  return [...paths].filter(path => !sameFileChanges(fileAt(older, path), fileAt(newer, path)))
+  for (const file of newer) {
+    const before = older.find(other => sameFile(other, file))
+    if (before) removed.delete(before)
+    if (before?.path !== file.path || !sameFileChanges(before, file)) changed.push(file.path)
+  }
+
+  return [...changed, ...[...removed].map(file => file.path)]
 }
+
+/** One file on both sides, also when one of them renamed it. */
+const sameFile = (a: FileChange, b: FileChange) =>
+  a.path === b.path || a.path === b.previousPath || a.previousPath === b.path
 
 /** A counted thread whose code can be followed, and the sides it's compared between. */
 interface FollowedThread {

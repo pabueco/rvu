@@ -170,6 +170,24 @@ describe('loadChangesSince', () => {
     expect(since.pushes.map(p => p.restacked)).toEqual([false, true])
   })
 
+  it('a file renamed since counts once, by its new name', async () => {
+    const renamed = (patch: string): FileChange => ({
+      ...file(patch, 'new.ts'),
+      previousPath: 'old.ts',
+      status: 'renamed',
+    })
+    const since = (newer: FileChange) =>
+      changes(
+        input(
+          recorder({ c1: result([file(FIRST, 'old.ts')]), c2: result([file(FIRST, 'old.ts')]), c3: result([newer]) })
+            .compare,
+        ),
+      )
+
+    expect((await since(renamed(SECOND))).files).toEqual(['new.ts'])
+    expect((await since(renamed(FIRST))).files).toEqual(['new.ts'])
+  })
+
   it('a truncated compare says so', async () => {
     const { compare } = recorder({
       c1: result([file(FIRST)]),
