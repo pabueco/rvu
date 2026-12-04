@@ -12,7 +12,7 @@ import {
 import type { PullRequest } from '@core/domain/types'
 import { contentFor, type ContentCheck } from '@core/views/localSync'
 import { errorText } from '~/lib/errorText'
-import { gitDiff, gitFetchCommit, gitLocalPr } from '~/platform/tauri'
+import { gitDiff, gitFetchCommits, gitLocalPr } from '~/platform/tauri'
 import { filesSourcePreference } from '../preferences/settings'
 import { usePreferences } from '../usePreferences'
 import { useWorkspace } from '../useWorkspace'
@@ -121,7 +121,8 @@ async function withRemoteHead(
   const remote = remoteFor(raw.remotes, pr.repo)
   if (!remote) return { raw, fetchError: `No remote in this checkout points at ${pr.repo}.` }
   try {
-    await gitFetchCommit(checkout, remote, pr.headOid)
+    const unserved = await gitFetchCommits(checkout, remote, [pr.headOid])
+    if (unserved.length) return { raw, fetchError: 'Couldn’t fetch GitHub’s latest commit: GitHub doesn’t serve it.' }
   } catch (e) {
     return { raw, fetchError: `Couldn’t fetch GitHub’s latest commit: ${errorText(e)}` }
   }

@@ -65,4 +65,10 @@ export const gitDiff: typeof real.gitDiff = async () => null
 export const gitShowFile: typeof real.gitShowFile = async () => null
 export const gitWorktrees: typeof real.gitWorktrees = async checkout => storyGit.worktrees.get(checkout) ?? null
 export const gitWorktreeStatus: typeof real.gitWorktreeStatus = async folder => storyGit.statuses.get(folder) ?? null
-export const gitFetchCommit: typeof real.gitFetchCommit = unavailable
+export const gitMissingCommits: typeof real.gitMissingCommits = async () => null
+export const gitFetchCommits: typeof real.gitFetchCommits = async () => []
+export const gitRemotes: typeof real.gitRemotes = async () => null
+export const gitMergeBase: typeof real.gitMergeBase = async () => null
+export const gitRevList: typeof real.gitRevList = async () => null
+export const gitMergeFile: typeof real.gitMergeFile = async () => null
+export const EMPTY_BLOB: typeof real.EMPTY_BLOB = 'e69de29bb2d1d6434b8b29ae775ad8c2e48c5391'

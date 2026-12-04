@@ -53,6 +53,7 @@ export const tauri = {
     currentWorld().opened.push(path)
   },
   EDITOR_NOT_FOUND: 'not_found',
+  EMPTY_BLOB: 'e69de29bb2d1d6434b8b29ae775ad8c2e48c5391',
   editorOpen: async (launch, folder) => {
     currentWorld().opened.push(folder)
     currentWorld().editorLaunches.push(launch)
@@ -68,7 +69,12 @@ export const tauri = {
   gitShowFile: async (checkout, commit, path) => currentWorld().git.showFile(checkout, commit, path),
   gitWorktrees: async checkout => currentWorld().git.worktrees(checkout),
   gitWorktreeStatus: async folder => currentWorld().git.worktreeStatus(folder),
-  gitFetchCommit: async () => {},
+  gitMissingCommits: async (checkout, commits) => currentWorld().git.missingCommits(checkout, commits),
+  gitFetchCommits: async (checkout, _remote, commits) => currentWorld().git.fetchCommits(checkout, commits),
+  gitRemotes: async checkout => currentWorld().git.remotes(checkout),
+  gitMergeBase: async (checkout, a, b) => currentWorld().git.mergeBase(checkout, a, b),
+  gitRevList: async (checkout, base, head) => currentWorld().git.revList(checkout, base, head),
+  gitMergeFile: async () => null,
   tauriApfel: {
     modelInfo: async () => currentWorld().llm.modelInfo(),
     generate: async request => currentWorld().llm.generate(request),

@@ -102,12 +102,65 @@ async fn git_worktrees(checkout: String) -> Result<Option<String>, String> {
 }
 
 #[tauri::command]
-async fn git_fetch_commit(checkout: String, remote: String, commit: String) -> Result<(), String> {
+async fn git_missing_commits(
+    checkout: String,
+    commits: Vec<String>,
+) -> Result<Option<Vec<String>>, String> {
+    tauri::async_runtime::spawn_blocking(move || tools::git_missing_commits(&checkout, &commits))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn git_fetch_commits(
+    checkout: String,
+    remote: String,
+    commits: Vec<String>,
+) -> Result<Vec<String>, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        tools::git_fetch_commit(&checkout, &remote, &commit)
+        tools::git_fetch_commits(&checkout, &remote, &commits)
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn git_remotes(checkout: String) -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || tools::git_remotes(&checkout))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn git_merge_base(checkout: String, a: String, b: String) -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || tools::git_merge_base(&checkout, &a, &b))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn git_rev_list(
+    checkout: String,
+    base: String,
+    head: String,
+) -> Result<Option<Vec<String>>, String> {
+    tauri::async_runtime::spawn_blocking(move || tools::git_rev_list(&checkout, &base, &head))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn git_merge_file(
+    checkout: String,
+    ours: String,
+    base: String,
+    theirs: String,
+) -> Result<Option<tools::MergeFile>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        tools::git_merge_file(&checkout, &ours, &base, &theirs)
+    })
+    .await
+    .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -444,7 +497,12 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         git_branch_summary,
         git_local_pr,
         git_diff,
-        git_fetch_commit,
+        git_missing_commits,
+        git_fetch_commits,
+        git_remotes,
+        git_merge_base,
+        git_rev_list,
+        git_merge_file,
         git_show_file,
         git_worktrees,
         git_worktree_status,
@@ -485,7 +543,12 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         git_branch_summary,
         git_local_pr,
         git_diff,
-        git_fetch_commit,
+        git_missing_commits,
+        git_fetch_commits,
+        git_remotes,
+        git_merge_base,
+        git_rev_list,
+        git_merge_file,
         git_show_file,
         git_worktrees,
         git_worktree_status,
