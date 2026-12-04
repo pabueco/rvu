@@ -15,12 +15,13 @@ export type HeadOf = (ref: string, at: string) => string | null
 const STACK_PUSH_GAP_MS = 2 * 60_000
 
 /**
- * What a head is compared against. A parent's head of the time is one the head was pushed onto, so it holds it;
- * the base branch's tip or a branch name may have moved past it, as when GitHub shows the PR.
+ * What a head is compared against, and the parent heads of the time it holds if it was pushed onto the parent:
+ * `ref` itself, or the parent's last known head by the cut-off when the parent only moved forward from there.
+ * None for the base branch's tip or a branch name, which may have moved past the head, as when GitHub shows the PR.
  */
 export interface Base {
   ref: string
-  parentHead: boolean
+  parentHeads: string[]
 }
 
 /**
@@ -34,21 +35,25 @@ export function baseAt(s: PullSnapshot, side: SinceHead, headOf: HeadOf = () => 
   const changes = s.baseChanges ?? []
   const later = changes.filter(change => !cameBefore(change, at, until))
   const left = later.find(change => change.kind === 'retarget')
-  const parentHead = (ref: string): Base => ({ ref, parentHead: ref !== s.pr.baseOid })
+  const earlier = changes.filter(change => cameBefore(change, at, until))
+  const lastForcePushed = lastForcePushedTo(earlier)
+  const onParentHead = (ref: string): Base => {
+    if (ref === s.pr.baseOid) return { ref, parentHeads: [] }
+    return { ref, parentHeads: lastForcePushed && lastForcePushed !== ref ? [ref, lastForcePushed] : [ref] }
+  }
 
   // GitHub leaves some of a parent's force pushes off its child's timeline, so the parent PR's own pushes come first.
   // A base never force pushed under the PR, such as main, is no parent's branch, even when a release PR is from it.
   const parentBranch = left ? left.from : forcePushedUnder(changes) ? s.pr.baseRef : null
   const pushedOnto = parentBranch ? headOf(parentBranch, until) : null
-  if (pushedOnto) return parentHead(pushedOnto)
+  if (pushedOnto) return onParentHead(pushedOnto)
 
   const rewritten = nextRewritten(later)
-  if (!left) return rewritten ? parentHead(rewritten) : { ref: s.pr.baseOid, parentHead: false }
+  if (!left) return rewritten ? onParentHead(rewritten) : { ref: s.pr.baseOid, parentHeads: [] }
 
   // A branch the PR left is usually deleted, so it's compared by the commit the PR's timeline says it was force pushed to.
-  const earlier = changes.filter(change => cameBefore(change, at, until))
-  const recorded = lastForcePushedTo(earlier) ?? rewritten
-  return recorded ? parentHead(recorded) : { ref: left.from, parentHead: false }
+  const recorded = lastForcePushed ?? rewritten
+  return recorded ? onParentHead(recorded) : { ref: left.from, parentHeads: [] }
 }
 
 /** Whether the PR's current base was force pushed since the PR moved onto it, as a parent PR's branch is when restacked. */

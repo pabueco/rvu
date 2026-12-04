@@ -92,20 +92,20 @@ describe('baseAt', () => {
     expect(asked).toEqual([['parent', '2026-12-03T14:33:21.000Z']])
   })
 
-  it("says when it's a parent's head of the time, which the head holds", () => {
+  it('names the parent heads of the time the head holds, and none for the base tip or a branch name', () => {
     const s = withBaseChanges([
       { kind: 'force_push', at: '2026-12-01T10:00Z', before: 'a1', after: 'a2' },
       { kind: 'retarget', at: '2026-12-01T11:00Z', from: 'feat-a', to: 'main' },
     ])
-    const parentHead = (...args: Parameters<typeof baseAt>) => baseAt(...args).parentHead
+    const parentHeads = (...args: Parameters<typeof baseAt>) => baseAt(...args).parentHeads
+    const retargeted = withBaseChanges([{ kind: 'retarget', at: PUSH1_AT, from: 'feat-a', to: 'main' }])
 
-    expect(parentHead(s, seenAt('2026-12-01T09:00Z'))).toBe(true)
-    expect(parentHead(s, seenAt('2026-12-01T10:30Z'))).toBe(true)
-    expect(parentHead(s, seenAt('2026-12-01T10:30Z'), () => 'pa9')).toBe(true)
-    expect(parentHead(s, seenAt('2026-12-01T12:00Z'))).toBe(false)
-    expect(
-      parentHead(withBaseChanges([{ kind: 'retarget', at: PUSH1_AT, from: 'feat-a', to: 'main' }]), seenAt(COMMENT_AT)),
-    ).toBe(false)
+    expect(parentHeads(s, seenAt('2026-12-01T09:00Z'))).toEqual(['a1'])
+    expect(parentHeads(s, seenAt('2026-12-01T10:30Z'))).toEqual(['a2'])
+    // a2 is feat-a's last force push by then: pa9 may be a2 moved forward.
+    expect(parentHeads(s, seenAt('2026-12-01T10:30Z'), () => 'pa9')).toEqual(['pa9', 'a2'])
+    expect(parentHeads(s, seenAt('2026-12-01T12:00Z'))).toEqual([])
+    expect(parentHeads(retargeted, seenAt(COMMENT_AT))).toEqual([])
   })
 
   describe('a branch the PR left that no saved PR has', () => {

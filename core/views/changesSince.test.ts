@@ -472,6 +472,24 @@ describe('loadChangesSince', () => {
       expect((await changes(input(anyBase))).files).toEqual(['a.ts'])
     })
 
+    it('counts the changes of heads on a parent that only moved forward before its next force push', async () => {
+      // c1 to c3 went onto p1, the parent's force push at 09:00. A plain push then moved it on to p2,
+      // which its force push at 12:00 replaced, so c1 to c3 are compared against p2 and fork from p1.
+      const { compare: forward } = recorder({
+        c1: { ...result([file(FIRST)]), mergeBase: 'p1' },
+        c2: { ...result([file(FIRST)]), mergeBase: 'p1' },
+        c3: { ...result([file(SECOND)]), mergeBase: 'p1' },
+      })
+      const baseChanges = [
+        { kind: 'force_push' as const, at: '2026-12-01T09:00:00Z', before: 'p0', after: 'p1' },
+        { kind: 'force_push' as const, at: '2026-12-01T12:30:00Z', before: 'p2', after: 'm9' },
+      ]
+
+      const loaded = await changes(input(forward, [], { snapshot: { baseChanges, events: asEvents(PUSHES) } }))
+
+      expect(loaded.files).toEqual(['a.ts'])
+    })
+
     it('a saved release PR from main changes nothing for a PR into main', async () => {
       const { calls, compare: anyBase } = recorder({
         c1: result([file(FIRST)]),

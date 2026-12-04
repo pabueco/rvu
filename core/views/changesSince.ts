@@ -93,28 +93,36 @@ async function compareEach(
   baseOf: (side: SinceHead) => Base,
   compare: CompareFn,
 ): Promise<Compared> {
-  const keyOf = (side: SinceHead) => `${baseOf(side).ref}...${side.head}`
-  const unique = new Map(sides.map(side => [keyOf(side), side]))
+  const idOf = (side: SinceHead) => `${side.head}@${side.at}`
+  const unique = new Map(sides.map(side => [idOf(side), side]))
+  const pairs = new Map<string, Promise<CompareResult>>()
 
-  const settled = await Promise.allSettled(
-    [...unique.values()].map(side => compareOn(baseOf(side), side.head, compare)),
-  )
-  const byKey = new Map([...unique.keys()].map((key, i) => [key, settled[i]!]))
+  const checked = [...unique.values()].map(side => {
+    const base = baseOf(side)
+    const pair = `${base.ref}...${side.head}`
+    const compared = pairs.get(pair) ?? compare(base.ref, side.head)
+    pairs.set(pair, compared)
+    return compared.then(result => heldParent(base, side.head, result))
+  })
 
-  return side => byKey.get(keyOf(side))!
+  const settled = await Promise.allSettled(checked)
+  const byId = new Map([...unique.keys()].map((id, i) => [id, settled[i]!]))
+  return side => byId.get(idOf(side))!
 }
 
 /** Thrown for a compare against a parent's head the head doesn't hold, which would count the parent's changes too. */
 class UnknownParentError extends Error {}
 
 /**
- * A head pushed onto a parent's head holds it, so their merge base is that head. Any other merge base means
+ * A head pushed onto a parent's head holds it, so their merge base is that head, or the parent's
+ * last known head before it when the parent only moved forward since. Any other merge base means
  * the parent's head is from a later push than the one the head went onto.
  */
-async function compareOn(base: Base, head: string, compare: CompareFn): Promise<CompareResult> {
-  const result = await compare(base.ref, head)
-  if (base.parentHead && result.mergeBase !== base.ref) throw new UnknownParentError(`${head} isn't on ${base.ref}`)
-  return result
+function heldParent(base: Base, head: string, result: CompareResult): CompareResult {
+  const unchecked = base.parentHeads.length === 0
+  if (unchecked || base.parentHeads.includes(result.mergeBase)) return result
+
+  throw new UnknownParentError(`${head} isn't on ${base.ref}`)
 }
 
 function startFailed(error: unknown): ChangesSinceResult {
