@@ -157,7 +157,10 @@ function runsOf(changed: ChangedLine[]): ChangedLine[][] {
   return runs
 }
 
-/** All removed lines, then all added ones. A side with no lines starts at the thread's lines. */
+/**
+ * All removed lines, then all added ones. A side with no lines starts at the thread's lines.
+ * Runs with gaps between them still make one block, numbered on from its first line.
+ */
 function unifiedHunk(removed: HunkLine[], added: HunkLine[], olderStart: number, newerStart: number): string {
   const byLine = (a: HunkLine, b: HunkLine) => a.at - b.at
   removed.sort(byLine)

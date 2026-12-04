@@ -60,7 +60,6 @@ export interface RateBudget {
   resetAt: number
 }
 
-/** Everything sync needs from a code host. GitHub specifics stay behind this. */
 /** A PR's own changes at one head: what `base...head` changes, from their merge base. */
 export interface CompareResult {
   mergeBase: string
@@ -69,6 +68,7 @@ export interface CompareResult {
   truncated: boolean
 }
 
+/** Everything sync needs from a code host. GitHub specifics stay behind this. */
 export interface HostAdapter {
   viewer(): Promise<Viewer>
   repoInfo(repo: string): Promise<RepoInfo>

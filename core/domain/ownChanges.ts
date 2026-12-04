@@ -50,7 +50,7 @@ export function ownChanges(patch: string): ChangedLine[] {
 
 const sameLine = (a: ChangedLine, b: ChangedLine) => a.kind === b.kind && a.text === b.text
 
-/** The longest run of lines both sides change alike, as a longest common subsequence. Null when too big to compare. */
+/** The most lines both sides change alike, in order though not always adjacent: a longest common subsequence. Null when too big to compare. */
 export function interdiff(older: ChangedLine[], newer: ChangedLine[]): Interdiff | null {
   if (older.length * newer.length > MAX_INTERDIFF_CELLS) return null
 

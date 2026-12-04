@@ -464,13 +464,13 @@ export function mapSignals(raw: RawSignals, contexts: RawCheckContext[]): PrSign
 
 const DIFF_SIDES: Record<RawThread['diffSide'], DiffSide> = { LEFT: 'old', RIGHT: 'new' }
 
-/** An outdated thread's lines are in an older commit, so it has no place on the current diff. */
 /** Where a thread's first comment was written, in the new side's lines at its commit. */
 function originalRangeFromRaw(t: RawThread): { start: number; end: number } | null {
   if (t.subjectType === 'FILE' || t.diffSide === 'LEFT' || t.originalLine === null) return null
   return { start: t.originalStartLine ?? t.originalLine, end: t.originalLine }
 }
 
+/** An outdated thread's lines are in an older commit, so it has no place on the current diff. */
 function placeFromRaw(t: RawThread): CommentPlace | null {
   if (t.subjectType === 'FILE') return { subject: 'file' }
   if (t.isOutdated || t.line === null) return null
