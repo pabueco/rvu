@@ -96,7 +96,10 @@ const withPushes = (snapshot: PullSnapshot, compares: Record<string, CompareResu
 
 /** Each push marker says what it did under the comment, and the one that rewrote line 11 shows how. */
 export const CodeChangedByAPush = meta.story({
-  decorators: [withPushes(codeChangedByAPush, codeChangedByAPushCompares), opened(prs.rateLimit.key, threads.rateCode.key)],
+  decorators: [
+    withPushes(codeChangedByAPush, codeChangedByAPushCompares),
+    opened(prs.rateLimit.key, threads.rateCode.key),
+  ],
 })
 
 /** GitHub marks the thread outdated, but its only push restacked, so the note says the code didn’t change. */

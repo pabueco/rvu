@@ -62,7 +62,7 @@ function compareWith(context: string, limitLine: string): CompareResult {
 
 const context = "   const token = req.headers.get('authorization')"
 const asked = compareWith(context, "    return new Response('Too many exports')")
-const reworked = compareWith(context, "    return tooManyExports(wait)")
+const reworked = compareWith(context, '    return tooManyExports(wait)')
 
 /** Sam's comment, then a push that rewrote line 11, then one that only restacked. */
 export const codeChangedByAPush = snapshotWith([
@@ -87,7 +87,10 @@ export const onlyRestacked = snapshotWith([
 
 export const onlyRestackedCompares: Record<string, CompareResult> = {
   [`${baseOid}...r1`]: asked,
-  [`${baseOid}...r2`]: compareWith("   const token = req.headers.get('x-token')", "    return new Response('Too many exports')"),
+  [`${baseOid}...r2`]: compareWith(
+    "   const token = req.headers.get('x-token')",
+    "    return new Response('Too many exports')",
+  ),
 }
 
 /** The same restack, which GitHub marks outdated though the code under the comment didn't change. */

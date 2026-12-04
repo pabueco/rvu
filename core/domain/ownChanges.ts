@@ -170,8 +170,7 @@ export function sameFileChanges(older: FileChange | undefined, newer: FileChange
 /** Whether two heads make the same changes to every file: the second only restacked the first. */
 export function sameChanges(older: FileChange[], newer: FileChange[]): boolean {
   // Going by every path, previous ones included, makes a rename one side lacks count as a change.
-  const fileAt = (files: FileChange[], path: string) =>
-    files.find(f => f.path === path || f.previousPath === path)
+  const fileAt = (files: FileChange[], path: string) => files.find(f => f.path === path || f.previousPath === path)
 
   const paths = new Set([...pathsOf(older), ...pathsOf(newer)])
   return [...paths].every(path => sameFileChanges(fileAt(older, path), fileAt(newer, path)))

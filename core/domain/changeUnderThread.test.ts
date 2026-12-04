@@ -34,7 +34,7 @@ const pushes = (key: string, commit: string | null): TimelineItem => ({
 const hunk = (header: string, ...lines: string[]) => [header, ...lines].join('\n')
 
 describe('pushSteps', () => {
-  it('chains the markers from the comment\'s commit', () => {
+  it("chains the markers from the comment's commit", () => {
     const timeline: TimelineItem[] = [
       {
         kind: 'message',
@@ -203,7 +203,10 @@ describe('changesUnderThread', () => {
     ])
 
     expect(verdicts.get('p1')?.kind).toBe('changed')
-    expect(verdicts.get('p2')).toEqual({ kind: 'changed', hunk: hunk('@@ -46,1 +46,1 @@', '-part 5', '+part 5, edited') })
+    expect(verdicts.get('p2')).toEqual({
+      kind: 'changed',
+      hunk: hunk('@@ -46,1 +46,1 @@', '-part 5', '+part 5, edited'),
+    })
   })
 
   it('a missing patch or a truncated compare without the file is unknown', () => {

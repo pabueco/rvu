@@ -47,7 +47,11 @@ describe('ownChanges', () => {
 describe('interdiff', () => {
   it('is empty for the same changes', () => {
     const lines = [added('x', 3), { kind: 'del', text: 'y', at: 7 } satisfies ChangedLine]
-    expect(interdiff(lines, lines)).toEqual({ onlyOlder: [], onlyNewer: [], anchors: [bothAdd(3, 3), bothRemove(7, 7)] })
+    expect(interdiff(lines, lines)).toEqual({
+      onlyOlder: [],
+      onlyNewer: [],
+      anchors: [bothAdd(3, 3), bothRemove(7, 7)],
+    })
   })
 
   it('finds what each side has alone', () => {

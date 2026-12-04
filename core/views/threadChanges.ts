@@ -35,10 +35,7 @@ export async function loadThreadChanges(
   if (!steps.length) return new Map()
 
   // Heads in order, each against its base at the time: the comment's commit, then each push's.
-  const heads = [
-    { head: first.commit, at: first.at },
-    ...steps.map(step => ({ head: step.after, at: step.at })),
-  ]
+  const heads = [{ head: first.commit, at: first.at }, ...steps.map(step => ({ head: step.after, at: step.at }))]
   const settled = await Promise.allSettled(heads.map(({ head, at }) => compare(baseAt(s, at), head)))
 
   const verdicts = new Map<string, StepVerdict>()

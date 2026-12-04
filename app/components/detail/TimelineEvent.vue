@@ -81,6 +81,12 @@ const timeTitle = computed(() => (props.change?.kind === 'unavailable' ? props.c
         <span :class="verdict.class">{{ verdict.label }}</span>
       </template>
     </span>
-    <DetailDiffHunk v-if="changedHunk" class="col-start-2 mt-1.5" :hunk="changedHunk" :path="path ?? null" :range="null" />
+    <DetailDiffHunk
+      v-if="changedHunk"
+      class="col-start-2 mt-1.5"
+      :hunk="changedHunk"
+      :path="path ?? null"
+      :range="null"
+    />
   </div>
 </template>

@@ -8,7 +8,8 @@ const COMMENT_AT = '2026-12-01T09:00:00Z'
 const PUSH1_AT = '2026-12-01T10:00:00Z'
 const PUSH2_AT = '2026-12-01T11:00:00Z'
 
-const withBaseChanges = (baseChanges: PullSnapshot['baseChanges']) => snapshot(pr(1, { baseRef: 'main', baseOid: 'm9' }), { baseChanges })
+const withBaseChanges = (baseChanges: PullSnapshot['baseChanges']) =>
+  snapshot(pr(1, { baseRef: 'main', baseOid: 'm9' }), { baseChanges })
 
 describe('baseAt', () => {
   it('uses the base branch when it never moved', () => {
@@ -56,13 +57,26 @@ describe('loadThreadChanges', () => {
   const result = (line: string): CompareResult => ({
     mergeBase: 'b',
     truncated: false,
-    files: [{ path: 'a.ts', previousPath: null, status: 'modified', additions: 1, deletions: 0, blobSha: line, patch: patch(line) }],
+    files: [
+      {
+        path: 'a.ts',
+        previousPath: null,
+        status: 'modified',
+        additions: 1,
+        deletions: 0,
+        blobSha: line,
+        patch: patch(line),
+      },
+    ],
   })
 
   const setup = (commit: string | null = 'c1') => {
     const pullRequest = pr(1)
     const thread = codeThread(pullRequest, 't1', { originalRange: { start: 1, end: 1 } })
-    const first: ConvEvent = { ...comment(thread.key, pullRequest.key, anna, COMMENT_AT), ...(commit ? { commit } : {}) }
+    const first: ConvEvent = {
+      ...comment(thread.key, pullRequest.key, anna, COMMENT_AT),
+      ...(commit ? { commit } : {}),
+    }
     const push = (id: string, at: string, commit: string): ConvEvent => ({
       id,
       kind: 'push',
@@ -73,7 +87,10 @@ describe('loadThreadChanges', () => {
     })
     // A comment between the pushes keeps them from collapsing into one marker.
     const reply = comment(thread.key, pullRequest.key, anna, '2026-12-01T10:30:00Z')
-    const s = snapshot(pullRequest, { threads: [thread], events: [first, push('p1', PUSH1_AT, 'h2'), reply, push('p2', PUSH2_AT, 'h3')] })
+    const s = snapshot(pullRequest, {
+      threads: [thread],
+      events: [first, push('p1', PUSH1_AT, 'h2'), reply, push('p2', PUSH2_AT, 'h3')],
+    })
     return { s, thread }
   }
 

@@ -132,8 +132,13 @@ const menu = computed(() => {
       </div>
       <UCollapsible v-if="change" class="px-3 pb-3">
         <UButton variant="link" color="neutral" size="xs" class="group p-0 text-xs text-muted">
-          <UIcon name="i-lucide-chevron-right" class="size-3.5 transition-transform group-data-[state=open]:rotate-90" />
-          <span><span class="font-medium text-toned">{{ change.actor }}</span> pushed</span>
+          <UIcon
+            name="i-lucide-chevron-right"
+            class="size-3.5 transition-transform group-data-[state=open]:rotate-90"
+          />
+          <span
+            ><span class="font-medium text-toned">{{ change.actor }}</span> pushed</span
+          >
           <span> · </span>
           <span>{{ change.ago }}</span>
           <span> · </span>

@@ -232,7 +232,9 @@ describe('mapPull', () => {
   })
 
   it('review events carry their commit', () => {
-    const { events } = mapPull(rawPull({ reviews: { nodes: [review('R1', 'hi', 'COMMENTED', { commit: { oid: 'r1' } })] } }))
+    const { events } = mapPull(
+      rawPull({ reviews: { nodes: [review('R1', 'hi', 'COMMENTED', { commit: { oid: 'r1' } })] } }),
+    )
     expect(events.find(e => e.kind === 'review')!.commit).toBe('r1')
   })
 
@@ -252,7 +254,12 @@ describe('mapPull', () => {
       rawPull({
         baseRefEvents: {
           nodes: [
-            { __typename: 'BaseRefForcePushedEvent', createdAt: 't1', beforeCommit: { oid: 'a' }, afterCommit: { oid: 'b' } },
+            {
+              __typename: 'BaseRefForcePushedEvent',
+              createdAt: 't1',
+              beforeCommit: { oid: 'a' },
+              afterCommit: { oid: 'b' },
+            },
             { __typename: 'BaseRefChangedEvent', createdAt: 't2', previousRefName: 'feat-a', currentRefName: 'main' },
           ],
         },
