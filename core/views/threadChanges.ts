@@ -22,16 +22,38 @@ export function baseAt(s: PullSnapshot, side: SinceHead, headOf: HeadOf = () => 
   const pushes = prPushes(s).filter(push => !Number.isNaN(Date.parse(push.at)))
   const at = baseTime(pushes, side)
   const until = restackedUntil(pushes, at)
-  const later = (s.baseChanges ?? []).filter(change => !cameBefore(change, at, until))
+  const changes = s.baseChanges ?? []
+  const later = changes.filter(change => !cameBefore(change, at, until))
+  const left = later.find(change => change.kind === 'retarget')
+  const rewritten = nextRewritten(later)
+  if (!left) return rewritten ?? s.pr.baseOid
 
-  // Until the base is next rewritten or left it only grows, so its tip just before then holds its state at `at`.
+  // A branch the PR left is usually deleted, so it's compared by a commit: its PR's head of the time,
+  // else the one the PR's timeline says it was force pushed to.
+  const earlier = changes.filter(change => cameBefore(change, at, until))
+  return headOf(left.from, until) ?? lastForcePushedTo(earlier) ?? rewritten ?? left.from
+}
+
+/** Until the base is next rewritten or left it only grows, so its tip just before then holds its state at `at`. */
+function nextRewritten(later: BaseChange[]): string | null {
   for (const change of later) {
-    // A merged parent's branch is usually deleted, but its PR's head of the time is still there to compare against.
-    if (change.kind === 'retarget') return headOf(change.from, until) ?? change.from
+    if (change.kind === 'retarget') return null
     if (change.before !== null) return change.before
   }
 
-  return s.pr.baseOid
+  return null
+}
+
+/** What the branch the PR was on was last force pushed to, of the `earlier` changes. */
+function lastForcePushedTo(earlier: BaseChange[]): string | null {
+  let head: string | null = null
+
+  for (const change of earlier) {
+    // A force push before the PR moved onto the branch was to another one.
+    head = change.kind === 'retarget' ? null : change.after
+  }
+
+  return head
 }
 
 /**

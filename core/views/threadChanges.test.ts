@@ -53,7 +53,8 @@ describe('baseAt', () => {
     ])
 
     expect(baseAt(s, seenAt('2026-12-01T09:00Z'))).toBe('a1')
-    expect(baseAt(s, seenAt('2026-12-01T10:30Z'))).toBe('feat-a')
+    // feat-a is usually deleted by then, and its force push names the commit it held.
+    expect(baseAt(s, seenAt('2026-12-01T10:30Z'))).toBe('a2')
     expect(baseAt(s, seenAt('2026-12-01T12:00Z'))).toBe('m9')
   })
 
@@ -86,6 +87,57 @@ describe('baseAt', () => {
 
     expect(baseAt(s, seenAt('2026-12-03T14:31:21Z', 'b59a120'), headOf)).toBe('p1')
     expect(asked).toEqual([['parent', '2026-12-03T14:33:21.000Z']])
+  })
+
+  describe('a branch the PR left that no saved PR has', () => {
+    // #17690: parked on graphite-base/17690, then on its parent, parked again and retargeted onto main.
+    const parked = snapshot(pr(1, { baseRef: 'main', baseOid: 'ff4651b' }), {
+      events: [
+        ownPush('2026-11-16T18:35:44Z', '9a1498a'),
+        ownPush('2026-11-18T08:21:21Z', '15d6d5a'),
+        ownPush('2026-11-18T14:37:49Z', '3bf330b'),
+        ownPush('2026-11-18T14:38:26Z', '05a3f56'),
+      ],
+      baseChanges: [
+        { kind: 'retarget', at: '2026-11-16T16:43:11Z', from: 'main', to: 'graphite-base/17690' },
+        { kind: 'retarget', at: '2026-11-16T16:43:28Z', from: 'graphite-base/17690', to: 'marker-label-fonts' },
+        { kind: 'force_push', at: '2026-11-16T22:25:37Z', before: 'bab6b3b', after: '13713b2' },
+        { kind: 'force_push', at: '2026-11-17T21:29:37Z', before: 'db164c1', after: '9b76d7b' },
+        { kind: 'retarget', at: '2026-11-18T14:37:15Z', from: 'marker-label-fonts', to: 'graphite-base/17690' },
+        { kind: 'force_push', at: '2026-11-18T14:37:52Z', before: '9b76d7b', after: 'ff4651b' },
+        { kind: 'retarget', at: '2026-11-18T14:38:23Z', from: 'graphite-base/17690', to: 'main' },
+      ],
+    })
+
+    it("takes the branch's last force push by the end of the head's stack push", () => {
+      expect(baseAt(parked, seenAt('2026-11-18T14:37:49Z', '3bf330b'))).toBe('ff4651b')
+      expect(baseAt(parked, seenAt('2026-11-18T08:21:21Z', '15d6d5a'))).toBe('9b76d7b')
+    })
+
+    it("takes the head the branch's next force push replaced when it had none since the PR moved onto it", () => {
+      expect(baseAt(parked, seenAt('2026-11-16T18:35:44Z', '9a1498a'))).toBe('bab6b3b')
+    })
+
+    it('takes the force push from the same stack push on a branch parked for a retarget', () => {
+      // #17767: pushed 54c9b6f at 15:36:44, and its parked base was force pushed to 1703413 3 s later.
+      const s = snapshot(pr(1, { baseRef: 'main', baseOid: '249fef0' }), {
+        events: [ownPush('2026-12-03T15:36:44Z', '54c9b6f'), ownPush('2026-12-03T15:37:20Z', 'e723a7d')],
+        baseChanges: [
+          { kind: 'force_push', at: '2026-12-02T13:56:06Z', before: '4720cd7', after: '6c5c5bd' },
+          {
+            kind: 'retarget',
+            at: '2026-12-03T15:34:04Z',
+            from: 'fix-svelte-5-interop-types',
+            to: 'graphite-base/17767',
+          },
+          { kind: 'force_push', at: '2026-12-03T15:36:47Z', before: '17a8641', after: '1703413' },
+          { kind: 'retarget', at: '2026-12-03T15:37:17Z', from: 'graphite-base/17767', to: 'main' },
+        ],
+      })
+
+      expect(baseAt(s, seenAt('2026-12-03T15:36:44Z', '54c9b6f'))).toBe('1703413')
+      expect(baseAt(s, seenAt('2026-12-03T15:37:20Z', 'e723a7d'))).toBe('249fef0')
+    })
   })
 
   describe('in a Graphite stack push', () => {
