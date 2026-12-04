@@ -251,6 +251,24 @@ describe('loadChangesSince', () => {
     expect(calls.sort()).toEqual(['m9...c1', 'm9...c2', 'm9...c3'])
   })
 
+  it('a reply in a review on c1 after a starting point at c2 leaves the thread unchanged', async () => {
+    // A review begun on c1 and submitted after the starting point, as a bot's lagging review is.
+    const thread = threadWith('t1', t => [
+      written(t, COMMENT_AT, 'c1'),
+      { id: 'rv1', kind: 'review', prKey: PULL.key, at: '2026-12-01T10:40:00Z', actor: me, commit: 'c1' },
+      written(t, '2026-12-01T10:40:00Z', 'c1', { actor: me, reviewId: 'rv1' }),
+    ])
+    const { compare } = recorder({
+      c1: result([file(FIRST)]),
+      c2: result([file(SECOND)]),
+      c3: result([file(`${SECOND}\n${FAR}`)]),
+    })
+
+    const since = await changes(input(compare, [thread], { from: { head: 'c2', at: '2026-12-01T10:15:00Z' } }))
+
+    expect(since.threads).toEqual([])
+  })
+
   it("a thread without its comment's commit isn't counted", async () => {
     const thread = threadWith('t1', t => [written(t, COMMENT_AT, null)])
     const { compare } = recorder({ c1: result([file(FIRST)]), c3: result([file(SECOND)]) })

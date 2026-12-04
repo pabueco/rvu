@@ -59,7 +59,9 @@ export async function loadChangesSince(input: ChangesSinceInput): Promise<Change
   if (from.head === to.head) return { kind: 'ready', changes: { pushes: [], threads: [], files: [], truncated: false } }
 
   const range = pushesAfter(input.pushes, from.at).filter(push => push.at <= to.at)
-  const followed = countedThreads(input.threads).flatMap(view => followedThread(s, view, from, to) ?? [])
+  // Heads known to be at or after the starting point, which a thread's side may move up to.
+  const sinceFrom = new Set([from.head, ...range.map(push => push.after), to.head])
+  const followed = countedThreads(input.threads).flatMap(view => followedThread(s, view, from, to, sinceFrom) ?? [])
 
   const sides = [from, to, ...range.map(pushSide), ...followed.flatMap(thread => [thread.written, thread.side])]
   const compared = await compareEach(sides, side => baseAt(s, side.at, input.headOf), input.compare)
@@ -146,7 +148,13 @@ interface FollowedThread {
 }
 
 /** Null when the thread can't be followed, or when nothing can have changed under it since its side. */
-function followedThread(s: PullSnapshot, view: ThreadView, from: SinceHead, to: SinceHead): FollowedThread | null {
+function followedThread(
+  s: PullSnapshot,
+  view: ThreadView,
+  from: SinceHead,
+  to: SinceHead,
+  sinceFrom: Set<string>,
+): FollowedThread | null {
   const { thread, lastMessage } = view
   const first = s.events.find(e => e.threadKey === thread.key && e.kind === 'comment')
   if (!thread.path || !thread.originalRange || !first?.commit) return null
@@ -154,7 +162,7 @@ function followedThread(s: PullSnapshot, view: ThreadView, from: SinceHead, to: 
   // Answered after `to`, so whoever answered had already seen what `to` did.
   if (lastMessage && lastMessage.at > to.at) return null
 
-  const side = latestSide(s, lastMessage, from)
+  const side = latestSide(s, lastMessage, from, sinceFrom)
   if (side.head === to.head) return null
 
   return {
@@ -166,12 +174,19 @@ function followedThread(s: PullSnapshot, view: ThreadView, from: SinceHead, to: 
   }
 }
 
-/** A message after the starting point moves the thread's side up to the head it was written on, when that's known. */
-function latestSide(s: PullSnapshot, lastMessage: ConvEvent | null, from: SinceHead): SinceHead {
+/** The later of the starting point and the head the thread's latest message was written on. */
+function latestSide(
+  s: PullSnapshot,
+  lastMessage: ConvEvent | null,
+  from: SinceHead,
+  sinceFrom: Set<string>,
+): SinceHead {
   if (!lastMessage || lastMessage.at <= from.at) return from
 
+  // A review begun on an older head can be submitted after the starting point, as a bot's often is,
+  // and moving back to that head would count changes the starting point already had.
   const head = messageHead(s, lastMessage)
-  return head ? { head, at: lastMessage.at } : from
+  return head && sinceFrom.has(head) ? { head, at: lastMessage.at } : from
 }
 
 /** Whether `to` changed the code under the thread since its side. Its lines are carried from where it was written first. */
