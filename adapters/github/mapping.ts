@@ -3,6 +3,7 @@ import type { ViewedState } from '../../core/domain/fileSeen'
 import type { FileChange, FileStatus } from '../../core/domain/prFiles'
 import type {
   Actor,
+  BaseChange,
   CheckDetail,
   CheckFailure,
   CheckItem,
@@ -64,6 +65,7 @@ export interface RawThreadComment extends RawMessage {
   isMinimized: boolean
   viewerCanDelete: boolean
   pullRequestReview: { id: string } | null
+  originalCommit: { oid: string } | null
 }
 export interface RawThread {
   id: string
@@ -103,6 +105,7 @@ export interface RawReview extends RawMessage {
   url: string
   isMinimized: boolean
   comments: { totalCount: number }
+  commit: { oid: string } | null
 }
 export type RawTimelineItem =
   | { __typename: 'PullRequestCommit'; commit: { oid: string; committedDate: string } }
@@ -113,6 +116,13 @@ export type RawTimelineItem =
       beforeCommit: { oid: string } | null
       afterCommit: { oid: string } | null
     }
+  | {
+      __typename: 'BaseRefForcePushedEvent'
+      createdAt: string
+      beforeCommit: { oid: string } | null
+      afterCommit: { oid: string } | null
+    }
+  | { __typename: 'BaseRefChangedEvent'; createdAt: string; previousRefName: string; currentRefName: string }
 export interface RawReviewRequestEvent {
   createdAt: string
   actor?: RawActor | null
@@ -441,6 +451,12 @@ export function mapSignals(raw: RawSignals, contexts: RawCheckContext[]): PrSign
 const DIFF_SIDES: Record<RawThread['diffSide'], DiffSide> = { LEFT: 'old', RIGHT: 'new' }
 
 /** An outdated thread's lines are in an older commit, so it has no place on the current diff. */
+/** Where a thread's first comment was written, in the new side's lines at its commit. */
+function originalRangeFromRaw(t: RawThread): { start: number; end: number } | null {
+  if (t.subjectType === 'FILE' || t.diffSide === 'LEFT' || t.originalLine === null) return null
+  return { start: t.originalStartLine ?? t.originalLine, end: t.originalLine }
+}
+
 function placeFromRaw(t: RawThread): CommentPlace | null {
   if (t.subjectType === 'FILE') return { subject: 'file' }
   if (t.isOutdated || t.line === null) return null
@@ -545,6 +561,7 @@ export function mapPull(raw: RawPull): PullSnapshot {
         end: t.line ?? t.originalLine,
       },
       place,
+      originalRange: originalRangeFromRaw(t),
       diffHunk: first.diffHunk,
       can: { reply: t.viewerCanReply, resolve: t.viewerCanResolve, unresolve: t.viewerCanUnresolve },
       url: first.url,
@@ -564,6 +581,7 @@ export function mapPull(raw: RawPull): PullSnapshot {
         bodyHtml: c.bodyHTML,
         url: c.url,
         minimized: c.isMinimized,
+        ...(c.originalCommit ? { commit: c.originalCommit.oid } : {}),
         ...(c.pullRequestReview ? { reviewId: c.pullRequestReview.id } : {}),
         ...fields,
         // Nobody can react to what only its author sees.
@@ -612,12 +630,24 @@ export function mapPull(raw: RawPull): PullSnapshot {
       reviewState: r.state,
       minimized: r.isMinimized,
       inlineCommentCount: r.comments.totalCount,
+      ...(r.commit ? { commit: r.commit.oid } : {}),
       ...messageFields('review', r.id, r),
     })
   }
 
+  const baseChanges: BaseChange[] = []
+
   present(raw.timelineItems.nodes).forEach((item, i) => {
-    if (item.__typename === 'HeadRefForcePushedEvent') {
+    if (item.__typename === 'BaseRefForcePushedEvent') {
+      baseChanges.push({
+        kind: 'force_push',
+        at: item.createdAt,
+        before: item.beforeCommit?.oid ?? null,
+        after: item.afterCommit?.oid ?? null,
+      })
+    } else if (item.__typename === 'BaseRefChangedEvent') {
+      baseChanges.push({ kind: 'retarget', at: item.createdAt, from: item.previousRefName, to: item.currentRefName })
+    } else if (item.__typename === 'HeadRefForcePushedEvent') {
       events.push({
         id: `${prKey}:force:${i}:${item.afterCommit?.oid ?? item.createdAt}`,
         kind: 'force_push',
@@ -647,6 +677,7 @@ export function mapPull(raw: RawPull): PullSnapshot {
     detailUpdatedAt: raw.updatedAt,
     pushActivity: [],
     pushActivityHead: null,
+    baseChanges,
     reviewRequestedAt: mapReviewRequestTimes(raw),
     reviewRequestedBy: mapReviewRequesters(raw),
     pendingReview,

@@ -99,6 +99,7 @@ const rawThread = (extra: Partial<RawThread> = {}): RawThread => ({
         isMinimized: false,
         viewerCanDelete: true,
         pullRequestReview: null,
+        originalCommit: null,
         ...rawMessage,
       },
     ],
@@ -223,6 +224,47 @@ describe('mapPull', () => {
     expect(placeOfRaw({ line: null, isOutdated: true })).toBeNull()
   })
 
+  it('comment events carry the commit they were written on', () => {
+    const t = rawThread()
+    t.comments.nodes[0]!.originalCommit = { oid: 'c1' }
+    const { events } = mapPull(rawPull({ reviewThreads: { nodes: [t] } }))
+    expect(events.find(e => e.kind === 'comment')!.commit).toBe('c1')
+  })
+
+  it('review events carry their commit', () => {
+    const { events } = mapPull(rawPull({ reviews: { nodes: [review('R1', 'hi', 'COMMENTED', { commit: { oid: 'r1' } })] } }))
+    expect(events.find(e => e.kind === 'review')!.commit).toBe('r1')
+  })
+
+  it('a line thread keeps its original range', () => {
+    const rangeOf = (extra: Partial<RawThread>) =>
+      mapPull(rawPull({ reviewThreads: { nodes: [rawThread(extra)] } })).threads.find(t => t.kind === 'code')!
+        .originalRange
+
+    expect(rangeOf({ originalStartLine: 10, originalLine: 12 })).toEqual({ start: 10, end: 12 })
+    expect(rangeOf({ originalStartLine: null, originalLine: 7 })).toEqual({ start: 7, end: 7 })
+    expect(rangeOf({ diffSide: 'LEFT' })).toBeNull()
+    expect(rangeOf({ subjectType: 'FILE' })).toBeNull()
+  })
+
+  it('base ref events become base changes', () => {
+    const { baseChanges, events } = mapPull(
+      rawPull({
+        timelineItems: {
+          nodes: [
+            { __typename: 'BaseRefForcePushedEvent', createdAt: 't1', beforeCommit: { oid: 'a' }, afterCommit: { oid: 'b' } },
+            { __typename: 'BaseRefChangedEvent', createdAt: 't2', previousRefName: 'feat-a', currentRefName: 'main' },
+          ],
+        },
+      }),
+    )
+    expect(baseChanges).toEqual([
+      { kind: 'force_push', at: 't1', before: 'a', after: 'b' },
+      { kind: 'retarget', at: 't2', from: 'feat-a', to: 'main' },
+    ])
+    expect(events).toEqual([])
+  })
+
   it('places a comment that so far exists only in the pending review', () => {
     const pending = rawThread({ isOutdated: false, line: 5, diffSide: 'LEFT' })
     pending.comments.nodes[0]!.state = 'PENDING'
@@ -289,6 +331,7 @@ describe('mapPull', () => {
     url: 'u',
     isMinimized: false,
     comments: { totalCount: 0 },
+    commit: null,
     ...rawMessage,
     ...extra,
   })

@@ -7,13 +7,13 @@ const REACTIONS = 'reactionGroups { content viewerHasReacted reactors { totalCou
 const MESSAGE = `viewerCanUpdate viewerCanReact lastEditedAt ${REACTIONS}`
 
 const THREAD_COMMENT = `id ${ACTOR} createdAt body bodyHTML diffHunk url state isMinimized viewerCanDelete
-  pullRequestReview { id } ${MESSAGE}`
+  pullRequestReview { id } originalCommit { oid } ${MESSAGE}`
 const THREAD = `id isResolved isOutdated path line startLine originalLine originalStartLine
   diffSide startDiffSide subjectType
   viewerCanReply viewerCanResolve viewerCanUnresolve
   comments(first: 50) { pageInfo { hasNextPage endCursor } nodes { ${THREAD_COMMENT} } }`
 const ISSUE_COMMENT = `id ${ACTOR} createdAt body bodyHTML url isMinimized viewerCanDelete ${MESSAGE}`
-const REVIEW = `id state ${ACTOR} submittedAt createdAt body bodyHTML url isMinimized comments { totalCount } ${MESSAGE}`
+const REVIEW = `id state ${ACTOR} submittedAt createdAt body bodyHTML url isMinimized comments { totalCount } commit { oid } ${MESSAGE}`
 
 /** A PR without its conversation, which is all a PullRequest needs. */
 const PULL_SUMMARY = `
@@ -34,10 +34,12 @@ const PULL_FIELDS = `
   reviewThreads(first: 50) { pageInfo { hasNextPage endCursor } nodes { ${THREAD} } }
   comments(first: 50) { pageInfo { hasNextPage endCursor } nodes { ${ISSUE_COMMENT} } }
   reviews(first: 50) { pageInfo { hasNextPage endCursor } nodes { ${REVIEW} } }
-  timelineItems(last: 100, itemTypes: [PULL_REQUEST_COMMIT, HEAD_REF_FORCE_PUSHED_EVENT]) { nodes {
+  timelineItems(last: 100, itemTypes: [PULL_REQUEST_COMMIT, HEAD_REF_FORCE_PUSHED_EVENT, BASE_REF_FORCE_PUSHED_EVENT, BASE_REF_CHANGED_EVENT]) { nodes {
     __typename
     ... on PullRequestCommit { commit { oid committedDate } }
     ... on HeadRefForcePushedEvent { createdAt actor { login __typename } beforeCommit { oid } afterCommit { oid } }
+    ... on BaseRefForcePushedEvent { createdAt beforeCommit { oid } afterCommit { oid } }
+    ... on BaseRefChangedEvent { createdAt previousRefName currentRefName }
   } }
   reviewRequestEvents: timelineItems(last: 30, itemTypes: [REVIEW_REQUESTED_EVENT]) { nodes {
     ... on ReviewRequestedEvent { createdAt actor { login } requestedReviewer {
