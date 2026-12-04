@@ -31,8 +31,9 @@ const messages = computed(() => timeline.value.flatMap(item => (item.kind === 'm
 /** The latest push that changed the code under the thread, as one folded line. Without one, there's no line. */
 const change = computed(() => {
   for (const item of timeline.value.toReversed()) {
-    const verdict = item.kind === 'pushes' ? verdicts.value.get(item.key) : undefined
-    if (item.kind !== 'pushes' || verdict?.kind !== 'changed') continue
+    if (item.kind !== 'pushes') continue
+    const verdict = verdicts.value.get(item.key)
+    if (verdict?.kind !== 'changed') continue
 
     const ago = `${item.approx ? '~' : ''}${shortAgo(item.at, now.value)}`
     return { actor: item.actor ?? 'Someone', ago, hunk: verdict.hunk }

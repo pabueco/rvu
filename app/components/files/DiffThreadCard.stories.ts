@@ -17,7 +17,7 @@ import { withWorkspace } from '../../../.storybook/workspace'
 import { useWorkspace } from '~/composables/useWorkspace'
 import DiffThreadCard from './DiffThreadCard.vue'
 
-/** The rate-limit PR's code thread, as the diff derives it from the workspace. */
+// Its thread is the rate-limit PR's code thread as the diff derives it from the workspace, so it takes no args.
 const meta = preview.meta({
   decorators: [inFrame('w-[760px] p-4')],
   render: () => ({
