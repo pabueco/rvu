@@ -12,6 +12,8 @@ const files = usePrFiles()
 const { isCollapsed, toggle } = useCollapsed()
 const attempt = useAttempt()
 const { chooseCheckout } = useChooseCheckout()
+// Showing the Files tab after arriving at the PR is looking at it.
+usePrSummary()
 
 async function chooseCurrentCheckout() {
   if (currentPr.value) await chooseCheckout(currentPr.value.repo)

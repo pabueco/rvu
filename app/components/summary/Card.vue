@@ -7,20 +7,8 @@ import { summaryCard } from '@core/views/summaryCard'
 import { SUMMARY_BADGES } from '~/lib/badges'
 
 // On top of a PR's conversation: what waits on the viewer, and what changed since the starting point.
-const { currentPr, currentGroups, mainThread, viewer, arrivedAt, ownsCurrentPr, currentCountedThreads } = useWorkspace()
-const { point, pointPushes, fellBack, recordLook } = useStartingPoint()
-
-// Only navigating to the PR counts as looking. A sync while it's shown leaves `arrivedAt` alone,
-// and `recordLook` clears it, so this runs once per arrival (spec §1). Before `usePrSummary`,
-// so its first compare already starts from the shifted pair.
-watch(
-  () => Boolean(currentPr.value && arrivedAt.value?.prKey === currentPr.value.key),
-  arrived => {
-    if (arrived) recordLook()
-  },
-  { immediate: true },
-)
-
+const { currentPr, currentGroups, mainThread, viewer, ownsCurrentPr, currentCountedThreads } = useWorkspace()
+const { point, pointPushes, fellBack } = useStartingPoint()
 const { changes, seenPaths } = usePrSummary()
 const { summaryFolded, setSummaryFolded } = usePreferences()
 const copy = useCopy()

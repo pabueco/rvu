@@ -20,43 +20,55 @@ const addingLine = (line: string) => [
   }),
 ]
 
-/**
- * anna's PR: the viewer reviewed `h1` with a comment on line 1 of a.ts, then anna pushed `h2`, which rewrote it.
- * Both sit on the base, and the checkout has neither until it fetches them.
- */
-async function reviewedThenPushed() {
-  const world = createWorld()
-  const theirs = pr(1, { author: anna, headOid: 'h2' })
-  const thread = codeThread(theirs, 'T1', { path: 'a.ts', originalRange: { start: 1, end: 1 } })
+/** anna's PR `number`: the viewer reviewed `reviewed` with a comment on line 1 of a.ts, then anna pushed `pushed`, which rewrote it. */
+function reviewedPr(number: number, reviewed: string, pushed: string) {
+  const theirs = pr(number, { author: anna, headOid: pushed })
+  const thread = codeThread(theirs, `T${number}`, { path: 'a.ts', originalRange: { start: 1, end: 1 } })
   const review: ConvEvent = {
-    id: 'R1',
+    id: `R${number}`,
     kind: 'review',
     prKey: theirs.key,
     at: '2025-12-31T10:00:00Z',
     actor: me,
     body: 'One thing',
     reviewState: 'COMMENTED',
-    commit: 'h1',
+    commit: reviewed,
   }
-  const asked = { ...comment(thread.key, theirs.key, me, '2025-12-31T10:00:00Z'), commit: 'h1', reviewId: 'R1' }
-  const pushed: ConvEvent = {
-    id: 'P2',
+  const asked = {
+    ...comment(thread.key, theirs.key, me, '2025-12-31T10:00:00Z'),
+    commit: reviewed,
+    reviewId: review.id,
+  }
+  const push: ConvEvent = {
+    id: `P${number}-${pushed}`,
     kind: 'push',
     prKey: theirs.key,
     at: '2025-12-31T11:00:00Z',
     actor: anna,
-    commit: 'h2',
+    commit: pushed,
   }
 
-  world.github.seed(snapshot(theirs, { threads: [thread], events: [review, asked, pushed] }))
+  return { theirs, thread, seeded: snapshot(theirs, { threads: [thread], events: [review, asked, push] }) }
+}
+
+/** A checkout where each of `heads` adds its own line to a.ts on the base, and has none of them until it fetches them. */
+async function checkoutWith(world: ReturnType<typeof createWorld>, heads: string[]) {
   world.git.setHistory(CHECKOUT, {
     repo: 'o/r',
-    parents: { base: [], h1: ['base'], h2: ['base'] },
-    diffs: { 'base..h1': addingLine('return 1'), 'base..h2': addingLine('return 2') },
-    unfetched: ['h1', 'h2'],
+    parents: { base: [], ...Object.fromEntries(heads.map(head => [head, ['base']])) },
+    diffs: Object.fromEntries(heads.map(head => [`base..${head}`, addingLine(`return ${head}`)])),
+    unfetched: heads,
   })
   await addRepoToDb(world, 'o/r')
   await new SqliteStore(world.db).setSetting('checkouts', { 'o/r': CHECKOUT })
+}
+
+/** PR 1, reviewed on `h1`, then pushed to `h2`. */
+async function reviewedThenPushed() {
+  const world = createWorld()
+  const { theirs, thread, seeded } = reviewedPr(1, 'h1', 'h2')
+  world.github.seed(seeded)
+  await checkoutWith(world, ['h1', 'h2'])
 
   return { world, theirs, thread }
 }
@@ -74,6 +86,61 @@ const changedThreads = (changes: { kind: string; changes?: { threads: readonly s
   changes?.kind === 'ready' ? changes.changes?.threads : null
 
 describe('the summary of what changed', () => {
+  it('the card and the files tab share one answer', async () => {
+    const { world } = await reviewedThenPushed()
+    const app = await boot(world)
+    await app.openPr(1)
+    const { usePrSummary } = await import('~/composables/usePrSummary')
+
+    const card = usePrSummary()
+    const files = usePrSummary()
+    await app.settle()
+
+    expect(card.changes.value?.kind).toBe('ready')
+    expect(files.changes.value).toBe(card.changes.value)
+    // Since the review on h1: one diff for each side.
+    expect(world.git.calls('diff')).toBe(2)
+  })
+
+  it('a thread opened from the inbox compares nothing', async () => {
+    const { world, thread } = await reviewedThenPushed()
+    const app = await boot(world)
+    await app.select('inbox')
+    await app.openThread(thread.key)
+    const { usePrSummary } = await import('~/composables/usePrSummary')
+
+    const summary = usePrSummary()
+    await app.settle()
+
+    expect(app.place()).toMatchObject({ kind: 'folder', threadKey: thread.key })
+    expect(summary.changes.value).toBeNull()
+    expect(world.git.fetches).toEqual([])
+    expect(world.git.calls('diff')).toBe(0)
+  })
+
+  it('an answer is shown only for the PR and point it answered', async () => {
+    const world = createWorld()
+    world.github.seed(reviewedPr(1, 'h1', 'h2').seeded, reviewedPr(2, 'k1', 'k2').seeded)
+    await checkoutWith(world, ['h1', 'h2', 'k1', 'k2'])
+    const app = await boot(world)
+    await summaryOn(app, 1)
+    const { summaryChanges } = await import('~/composables/usePrSummary')
+    const answered = summaryChanges.value
+    expect(answered?.kind).toBe('ready')
+
+    const shown: unknown[] = []
+    watch(summaryChanges, changes => shown.push(changes), { flush: 'sync' })
+    const release = world.git.holdFetch()
+    await app.openPr(2)
+
+    expect(summaryChanges.value).toEqual({ kind: 'loading' })
+
+    release()
+    await app.settle()
+    expect(summaryChanges.value?.kind).toBe('ready')
+    expect(shown).not.toContain(answered)
+  })
+
   it('a synced reply on the current head takes its thread off the changed count, without a loading line', async () => {
     const { world, theirs, thread } = await reviewedThenPushed()
     const app = await boot(world)

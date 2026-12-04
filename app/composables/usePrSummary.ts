@@ -1,4 +1,14 @@
-import { computed, shallowReadonly, shallowRef, toValue, watch, type MaybeRefOrGetter } from 'vue'
+import {
+  computed,
+  effectScope,
+  shallowReadonly,
+  shallowRef,
+  toValue,
+  watch,
+  type ComputedRef,
+  type EffectScope,
+  type MaybeRefOrGetter,
+} from 'vue'
 import { seenState } from '@core/domain/fileSeen'
 import type { PrPush } from '@core/domain/prPushes'
 import { sincePush, type SinceHead } from '@core/domain/startingPoint'
@@ -30,21 +40,82 @@ function changesBetween(snapshot: PullSnapshot, from: SinceHead, to: SinceHead, 
   })
 }
 
-/** What changed since the starting point on the PR on screen. Reloads when the PR, its head or the point changes. Null on All changes. */
+interface Shared {
+  scope: EffectScope
+  /** What's compared, or null when nothing is. */
+  comparing: ComputedRef<string | null>
+  seenPaths: ComputedRef<ReadonlySet<string>>
+}
+
+/** Started by the first `usePrSummary()`, and kept for the app's life, as the summary outlives whatever first showed it. */
+const shared = shallowRef<Shared | null>(null)
+/** The last answer, and what it answered. */
+const answer = shallowRef<{ key: string; changes: ChangesState } | null>(null)
+
+// One object, so a check that's still loading doesn't read as a new value.
+const LOADING: ChangesState = { kind: 'loading' }
+
+/** What changed since the starting point on the PR on screen. One answer for the card, the Files tab and the file tree. */
+export const summaryChanges = computed<ChangesState | null>(() => {
+  const key = shared.value?.comparing.value
+  if (!key) return null
+
+  const last = answer.value
+  return last?.key === key ? last.changes : LOADING
+})
+
+/**
+ * For whatever shows the summary: the card and the Files tab. Showing it after arriving at
+ * the PR is looking at it (spec §1), so this records the look first.
+ */
 export function usePrSummary() {
-  const { currentPr, currentSnapshot: snapshot, currentCountedThreads: counted } = useWorkspace()
+  const { currentPr, arrivedAt } = useWorkspace()
+  const { recordLook } = useStartingPoint()
+
+  // Only navigating to the PR counts as looking. A sync while it's shown leaves `arrivedAt` alone,
+  // and `recordLook` clears it, so this runs once per arrival, whichever of the card and the
+  // Files tab shows first. The shared compare runs after it, so it starts from the shifted pair.
+  watch(
+    () => Boolean(currentPr.value && arrivedAt.value?.prKey === currentPr.value.key),
+    arrived => {
+      if (arrived) recordLook()
+    },
+    { immediate: true },
+  )
+
+  shared.value ??= startShared()
+  return { changes: summaryChanges, seenPaths: shared.value.seenPaths }
+}
+
+/** Forgets the answer and stops comparing, so the next `usePrSummary()` starts over. For stories. */
+export function resetPrSummary() {
+  shared.value?.scope.stop()
+  shared.value = null
+  answer.value = null
+}
+
+function startShared(): Shared {
+  const scope = effectScope(true)
+  const started = scope.run(() => ({ comparing: compareOnScreen(), seenPaths: seenPathsOnScreen() }))
+  if (!started) throw new Error('The summary’s scope stopped before it started.')
+
+  return { scope, ...started }
+}
+
+/** Compares the PR on screen whenever it, its head or the point changes, and keeps the answer. */
+function compareOnScreen() {
+  const { selection, currentSnapshot: snapshot, currentCountedThreads: counted } = useWorkspace()
   const { point, pushes } = useStartingPoint()
-  const prFiles = usePrFiles()
-  const changes = shallowRef<ChangesState | null>(null)
 
   /**
    * What's compared: a new PR, head or starting point shows the loading line until it's in.
-   * Two starting points on one head can still differ in which pushes they cover.
+   * Two starting points on one head can still differ in which pushes they cover. Only a PR's
+   * own page counts: the summary is worked out when a PR is opened, not for a thread read elsewhere.
    */
   const comparing = computed(() => {
     const s = snapshot.value
     const from = point.value
-    if (!s || from.kind === 'all') return null
+    if (selection.value.kind !== 'pr' || !s || from.kind === 'all') return null
 
     return `${s.pr.key}@${s.pr.headOid}@${from.kind}:${from.head}@${from.at}`
   })
@@ -56,41 +127,46 @@ export function usePrSummary() {
     return `${snapshot.value?.pushActivityHead ?? ''}|${messages.join()}`
   })
 
+  // After rendering, so after the callers' arrival looks. Watches that run before rendering go in the
+  // order of the components that set them up, and the Files tab can come after the card that started this.
   watch(
     [comparing, answerInputs],
-    async ([key], [previousKey], onCleanup) => {
+    async ([key], _previous, onCleanup) => {
       const superseded = new AbortController()
       onCleanup(() => superseded.abort())
 
       const s = snapshot.value
       const from = point.value
-      if (!key || !s || from.kind === 'all') {
-        changes.value = null
-        return
-      }
+      if (!key || !s || from.kind === 'all') return
 
-      if (key !== previousKey) changes.value = { kind: 'loading' }
       const to = { head: s.pr.headOid, at: nowIso() }
       const loaded = await changesBetween(s, from, to, pushes.value)
       if (superseded.signal.aborted) return
 
-      changes.value = loaded
+      answer.value = { key, changes: loaded }
       // The point then turns to All changes, which runs this again.
       if (loaded.kind === 'gone') goneHeads.value = new Set([...goneHeads.value, from.head])
     },
-    { immediate: true },
+    { immediate: true, flush: 'post' },
   )
 
-  // Seen marks come from the Files tab's own state, so marking a file seen there counts here at once.
+  return comparing
+}
+
+/** The paths marked seen on the PR on screen, read from the Files tab's own state, so marking a file seen there counts here at once. */
+function seenPathsOnScreen() {
+  const { selection, currentPr } = useWorkspace()
+  const prFiles = usePrFiles()
+
   watch(
-    () => currentPr.value && `${currentPr.value.key}@${currentPr.value.headOid}`,
+    () => selection.value.kind === 'pr' && currentPr.value && `${currentPr.value.key}@${currentPr.value.headOid}`,
     key => {
       if (key) prFiles.ensureRemoteLoaded()
     },
     { immediate: true },
   )
 
-  const seenPaths = computed<ReadonlySet<string>>(() => {
+  return computed<ReadonlySet<string>>(() => {
     const pr = currentPr.value
     const files = prFiles.state.value
     if (!pr || files?.prKey !== pr.key || files.headOid !== pr.headOid) return new Set()
@@ -99,8 +175,6 @@ export function usePrSummary() {
     const seen = files.remote.value.filter(file => seenState(file, seenContext.value) === 'seen')
     return new Set(seen.map(file => file.path))
   })
-
-  return { changes: shallowReadonly(changes), seenPaths }
 }
 
 /** Each push's own changes, loaded once `enabled` turns on, for the newest MENU_PUSHES pushes. Keyed by push. */
