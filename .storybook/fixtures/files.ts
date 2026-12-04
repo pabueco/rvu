@@ -1,5 +1,6 @@
 import type { FileChange } from '@core/domain/prFiles'
 import type { PrFiles } from '~/composables/prFiles/load'
+import type { StoryHistory } from '../platform/tauri'
 import { prs } from './prs'
 
 // The rate-limit PR's changes: what Files lists, and the text on each side of the diff.
@@ -204,13 +205,16 @@ export const prFiles: PrFiles = {
   localMarks: {},
 }
 
-/**
- * Both sides of each file, keyed as the story host looks them up. The old side is at the
- * base branch, as the story host answers the merge base with the base branch's name.
- */
+/** The checkout's history for the PR: its head sits on its base, so the base is the merge base. */
+export const prFilesHistory: StoryHistory = {
+  parents: { [pr.baseOid]: [], [pr.headOid]: [pr.baseOid] },
+  diffs: {},
+}
+
+/** Both sides of each file, keyed `${commit}:${path}` as the story's git looks them up. */
 export const fileTexts: Record<string, string> = Object.fromEntries(
   samples.flatMap(s => [
-    [`${pr.repo}@${pr.baseRef}:${s.change.path}`, s.old],
-    [`${pr.repo}@${pr.headOid}:${s.change.path}`, s.new],
+    [`${pr.baseOid}:${s.change.path}`, s.old],
+    [`${pr.headOid}:${s.change.path}`, s.new],
   ]),
 )

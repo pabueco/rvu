@@ -72,6 +72,8 @@ export const storyGit = {
   /** `git remote -v` by checkout. */
   remotes: new Map<string, string>(),
   history: null as StoryHistory | null,
+  /** File text by `${commit}:${path}`. */
+  files: new Map<string, string>(),
 }
 
 /** The seeded history's graph, without the commits that are gone. Null without a history. */
@@ -93,7 +95,8 @@ export const gitDiff: typeof real.gitDiff = async (_checkout, from, to) => {
   if (files === undefined || files === 'failing') return null
   return gitDiffOutput(files)
 }
-export const gitShowFile: typeof real.gitShowFile = async () => null
+export const gitShowFile: typeof real.gitShowFile = async (_checkout, commit, path) =>
+  storyGit.files.get(`${commit}:${path}`) ?? null
 export const gitWorktrees: typeof real.gitWorktrees = async checkout => storyGit.worktrees.get(checkout) ?? null
 export const gitWorktreeStatus: typeof real.gitWorktreeStatus = async folder => storyGit.statuses.get(folder) ?? null
 export const gitMissingCommits: typeof real.gitMissingCommits = async (_checkout, commits) => {

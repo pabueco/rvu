@@ -47,7 +47,7 @@ export interface WorkspaceSeed {
   prFiles?: PrFiles | null
   /** What the host suggests in onboarding. */
   involvedRepos?: RepoSuggestion[]
-  /** File text the host serves, by `${repo}@${commit}:${path}`. */
+  /** File text in the checkouts, by `${commit}:${path}`. Needs a history that has the commits. */
   files?: Record<string, string>
   /** The repos' history in their checkouts, which comparing reads. Every repo gets its fixture checkout. */
   history?: StoryHistory
@@ -116,7 +116,7 @@ export function resetWorkspace() {
   prFilesState.value = null
   usePrFiles().wholeFiles.value = new Set()
   hostFixtures.involvedRepos = []
-  hostFixtures.files = new Map()
+  storyGit.files = new Map()
   clearHistory()
   storyGit.worktrees.clear()
   storyGit.statuses.clear()
@@ -193,7 +193,7 @@ export function seedWorkspace(seed: WorkspaceSeed) {
   }
   if (seed.prFiles !== undefined) prFilesState.value = seed.prFiles
   if (seed.involvedRepos) hostFixtures.involvedRepos = seed.involvedRepos
-  if (seed.files) hostFixtures.files = new Map(Object.entries(seed.files))
+  if (seed.files) storyGit.files = new Map(Object.entries(seed.files))
   if (seed.history) answerHistoryWith(seed.history)
   seed.setup?.()
 }

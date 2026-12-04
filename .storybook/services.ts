@@ -13,14 +13,11 @@ export const storySettings = new Map<string, string>()
 
 interface HostFixtures {
   involvedRepos: RepoSuggestion[]
-  /** File text by `${repo}@${commit}:${path}`. */
-  files: Map<string, string>
 }
 
 /** What the story host answers with. A story fills it in through `seedWorkspace`. */
 export const hostFixtures: HostFixtures = {
   involvedRepos: [],
-  files: new Map(),
 }
 
 /** Settings live in memory, so a changed preference reads back. Everything else goes to the empty database. */
@@ -40,14 +37,6 @@ class StoryStore extends SqliteStore {
 class StoryHost extends GitHubAdapter {
   override async listInvolvedRepos(): Promise<RepoSuggestion[]> {
     return hostFixtures.involvedRepos
-  }
-
-  override async fetchFileText(repo: string, commit: string, path: string): Promise<string | null> {
-    return hostFixtures.files.get(`${repo}@${commit}:${path}`) ?? null
-  }
-
-  override async fetchMergeBase(_repo: string, base: string): Promise<string> {
-    return base
   }
 }
 

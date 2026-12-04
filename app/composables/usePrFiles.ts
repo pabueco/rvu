@@ -32,7 +32,6 @@ import {
   files,
   localDiffers,
   localVersion,
-  recentKey,
   reload,
   setSource,
   shown,
@@ -43,9 +42,10 @@ import {
 import { progress, seenOf, setSeen } from './prFiles/seen'
 import { useCollapsed } from './useCollapsed'
 import { usePreferences } from './usePreferences'
+import { historyOf } from './workspace/history'
 import { useWindowFocus } from './useWindowFocus'
 import { useWorkspace } from './useWorkspace'
-import { services, whenReady } from './workspace/services'
+import { whenReady } from './workspace/services'
 
 const filter = ref('')
 const hideSeen = ref(false)
@@ -135,37 +135,14 @@ interface Versions {
   to: string
 }
 
-/** The merge bases GitHub's patches compare with. A PR's head fixes its merge base, so they're kept by both. */
-const remoteBases = new Map<string, Promise<string>>()
-
-function remoteBase(pr: PullRequest): Promise<string> {
-  const key = recentKey(pr.key, pr.headOid)
-  const known = remoteBases.get(key)
-  if (known) return known
-  const base = services().host.fetchMergeBase(pr.repo, pr.baseRef, pr.headOid)
-  remoteBases.set(key, base)
-  base.catch(() => remoteBases.delete(key))
-  return base
-}
-
-/** Files read from GitHub. A file at a commit never changes, so they're kept for as long as the app runs. */
-const remoteFiles = new Map<string, Promise<string | null>>()
-
-function remoteFile(repo: string, commit: string, path: string): Promise<string | null> {
-  const key = `${repo}@${commit}:${path}`
-  const known = remoteFiles.get(key)
-  if (known) return known
-  const text = services().host.fetchFileText(repo, commit, path)
-  remoteFiles.set(key, text)
-  text.catch(() => remoteFiles.delete(key))
-  return text
-}
-
 async function versionsOf(pr: PullRequest, from: FileSource): Promise<Versions> {
   if (from === 'remote') {
+    const history = historyOf(pr.repo)
+    await history.ensure([pr.baseOid, pr.headOid])
+    // GitHub's patches compare the head with where it parts from the base.
     return {
-      read: (commit, path) => remoteFile(pr.repo, commit, path),
-      from: await remoteBase(pr),
+      read: (commit, path) => history.fileText(commit, path),
+      from: await history.mergeBase(pr.baseOid, pr.headOid),
       to: pr.headOid,
     }
   }

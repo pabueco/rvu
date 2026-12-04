@@ -157,26 +157,39 @@ describe('local files', () => {
   })
 })
 
+/** The checkout has PR 1's head `h1` on the base `base`, and the local branch's `m1` and `l1`. */
+function checkoutHistory(world: ReturnType<typeof createWorld>, unfetched: string[] = []) {
+  world.git.setHistory(CHECKOUT, {
+    repo: 'o/r',
+    parents: { base: [], h1: ['base'], m1: ['base'], l1: ['m1'] },
+    diffs: {},
+    unfetched,
+  })
+}
+
 describe('file contents', () => {
-  it('file contents come from the right versions', async () => {
+  it('the remote whole file reads both versions from the checkout', async () => {
     const { world } = await worldWithPr([
       fileChange('a.ts'),
       fileChange('new.ts', { previousPath: 'old.ts', status: 'renamed' }),
     ])
     localBranch(world)
+    checkoutHistory(world)
     const app = await boot(world)
     await app.setCheckout('o/r', CHECKOUT)
     await app.openFiles(1)
 
-    // GitHub's patches compare its head with where it parts from the base branch, `main`.
+    // The PR's patches compare its head with where it parts from the base, which here is `base` itself.
     expect(await app.fileContents('a.ts')).toEqual({
-      old: 'a.ts at merge-base:main..h1, from GitHub',
-      new: 'a.ts at h1, from GitHub',
+      old: `a.ts at base, from ${CHECKOUT}`,
+      new: `a.ts at h1, from ${CHECKOUT}`,
     })
     expect(await app.fileContents('new.ts')).toEqual({
-      old: 'old.ts at merge-base:main..h1, from GitHub',
-      new: 'new.ts at h1, from GitHub',
+      old: `old.ts at base, from ${CHECKOUT}`,
+      new: `new.ts at h1, from ${CHECKOUT}`,
     })
+    expect(world.git.calls('showFile')).toBe(4)
+    expect(world.github.calls('fetchPrFiles')).toBe(1)
 
     await app.setFileSource('local')
 
@@ -186,29 +199,72 @@ describe('file contents', () => {
     })
   })
 
-  it('reads each version of a file from GitHub once', async () => {
+  it('brings the head and base into the checkout before reading them', async () => {
     const { world } = await worldWithPr([fileChange('a.ts')])
+    checkoutHistory(world, ['base', 'h1'])
     const app = await boot(world)
+    await app.setCheckout('o/r', CHECKOUT)
     await app.openFiles(1)
-
-    await app.fileContents('a.ts')
-    await app.fileContents('a.ts')
-
-    expect(world.github.calls('fetchFileText')).toBe(2)
-  })
-
-  it('a failed GitHub read is tried again', async () => {
-    const { world } = await worldWithPr([fileChange('a.ts')])
-    const app = await boot(world)
-    await app.openFiles(1)
-
-    world.github.failNext('fetchFileText', new Error('offline'))
-    await expect(app.fileContents('a.ts')).rejects.toThrow('offline')
 
     expect(await app.fileContents('a.ts')).toEqual({
-      old: 'a.ts at merge-base:main..h1, from GitHub',
-      new: 'a.ts at h1, from GitHub',
+      old: `a.ts at base, from ${CHECKOUT}`,
+      new: `a.ts at h1, from ${CHECKOUT}`,
     })
+    expect(world.git.fetches).toEqual([['base', 'h1']])
+  })
+
+  it('reads each version of a file from git once', async () => {
+    const { world } = await worldWithPr([fileChange('a.ts')])
+    checkoutHistory(world)
+    const app = await boot(world)
+    await app.setCheckout('o/r', CHECKOUT)
+    await app.openFiles(1)
+
+    await app.fileContents('a.ts')
+    await app.fileContents('a.ts')
+
+    expect(world.git.calls('showFile')).toBe(2)
+  })
+
+  it('a read git failed is tried again, not remembered as missing', async () => {
+    const { world } = await worldWithPr([fileChange('a.ts')])
+    checkoutHistory(world)
+    const app = await boot(world)
+    await app.setCheckout('o/r', CHECKOUT)
+    await app.openFiles(1)
+
+    world.git.failNextShowFile()
+    await expect(app.fileContents('a.ts')).rejects.toThrow('isn’t at')
+
+    expect(await app.fileContents('a.ts')).toEqual({
+      old: `a.ts at base, from ${CHECKOUT}`,
+      new: `a.ts at h1, from ${CHECKOUT}`,
+    })
+  })
+
+  it('a repo without a checkout says so instead of reading from GitHub', async () => {
+    const { world } = await worldWithPr([fileChange('a.ts')])
+    const app = await boot(world)
+    await app.openFiles(1)
+
+    await expect(app.fileContents('a.ts')).rejects.toThrow('No local checkout set for this repo')
+  })
+})
+
+describe('the local branch behind GitHub’s head', () => {
+  it('fetches GitHub’s head once, then compares', async () => {
+    const { world } = await worldWithPr([fileChange('a.ts')])
+    localBranch(world)
+    checkoutHistory(world, ['h1'])
+    const app = await boot(world)
+    await app.setCheckout('o/r', CHECKOUT)
+    await app.openFiles(1)
+
+    await app.setFileSource('local')
+    await app.settle()
+
+    expect(paths(app)).toEqual(['a.ts'])
+    expect(world.git.fetches).toEqual([['h1']])
   })
 })
 

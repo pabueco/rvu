@@ -1,5 +1,5 @@
 import preview from '../../../.storybook/preview'
-import { API, fileTexts, prFiles, prs, snapshots } from '../../../.storybook/fixtures'
+import { API, fileTexts, prFiles, prFilesHistory, prs, snapshots } from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
 import { withWorkspace } from '../../../.storybook/workspace'
 import { usePrFiles } from '~/composables/usePrFiles'
@@ -16,6 +16,7 @@ const meta = preview.meta({
       prTab: 'files',
       prFiles,
       files: fileTexts,
+      history: prFilesHistory,
       // The picked file outlives a story, so each one picks its own.
       setup: () => usePrFiles().select('server/export.ts'),
     }),

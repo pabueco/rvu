@@ -20,7 +20,8 @@ const available = new Map<string, Promise<boolean>>()
 const mergeBases = new Map<string, Promise<string>>()
 const commitLists = new Map<string, Promise<string[]>>()
 const diffs = new Map<string, Promise<FileChange[]>>()
-const fileTexts = new Map<string, Promise<string | null>>()
+// Only files that were read: git says nothing for a file that isn't there and for one it couldn't read alike.
+const fileTexts = new Map<string, string>()
 
 function remembered<T>(cache: Map<string, Promise<T>>, key: string, read: () => Promise<T>): Promise<T> {
   const known = cache.get(key)
@@ -51,11 +52,14 @@ async function fetchMissing(checkout: string, repo: string, commits: string[]): 
   return new Set(await gitFetchCommits(checkout, remote, missing))
 }
 
-/** The checkout's history for a repo's PRs. Reads are kept for the session: commits never change. */
-export function historyOf(repo: string): History & {
+type CheckoutHistory = History & {
+  /** A file's text at a commit, which is fetched first. Null when it isn't there or git couldn't read it. */
   fileText(commit: string, path: string): Promise<string | null>
   mergeFile(ours: string, base: string, theirs: string): Promise<{ text: string; conflicts: number } | null>
-} {
+}
+
+/** The checkout's history for a repo's PRs. Reads are kept for the session: commits never change. */
+export function historyOf(repo: string): CheckoutHistory {
   // Read on each call, so a checkout set since applies.
   function checkout(): string {
     const path = usePreferences().checkouts.value[repo]
@@ -63,7 +67,7 @@ export function historyOf(repo: string): History & {
     return path
   }
 
-  return {
+  const history: CheckoutHistory = {
     async ensure(commits) {
       const at = checkout()
       const asked = [...new Set(commits)]
@@ -102,13 +106,22 @@ export function historyOf(repo: string): History & {
 
     async fileText(commit, path) {
       const at = checkout()
-      return remembered(fileTexts, `${at}:${commit}:${path}`, () => gitShowFile(at, commit, path))
+      const key = `${at}:${commit}:${path}`
+      const known = fileTexts.get(key)
+      if (known !== undefined) return known
+
+      await history.ensure([commit])
+      const text = await gitShowFile(at, commit, path)
+      if (text !== null) fileTexts.set(key, text)
+      return text
     },
 
     async mergeFile(ours, base, theirs) {
       return gitMergeFile(checkout(), ours, base, theirs)
     },
   }
+
+  return history
 }
 
 /** Forgets every read, so a story never answers from an earlier story's. */

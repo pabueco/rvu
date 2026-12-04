@@ -30,7 +30,6 @@ import {
   type RepoSuggestion,
 } from '../../core/sync/interfaces'
 import {
-  decodeFileContent,
   labelColor,
   mapActivity,
   mapCheckDetail,
@@ -46,7 +45,6 @@ import {
   type RawCheckContext,
   type RawCheckDetail,
   type RawConnection,
-  type RawFileContent,
   type RawPull,
   type RawPullFile,
   type RawPullSummary,
@@ -447,24 +445,6 @@ export class GitHubAdapter implements HostAdapter {
       hasNext = hasNextLink(res)
     }
     return files
-  }
-
-  async fetchMergeBase(repo: string, base: string, head: string): Promise<string> {
-    // One commit is enough: only the merge base is read, and the commits come paged.
-    const compare = await this.get<{ merge_base_commit: { sha: string } }>(
-      `/repos/${repo}/compare/${encodeURIComponent(base)}...${head}?per_page=1`,
-    )
-    return compare.merge_base_commit.sha
-  }
-
-  async fetchFileText(repo: string, commit: string, path: string): Promise<string | null> {
-    const encodedPath = path.split('/').map(encodeURIComponent).join('/')
-    const res = await this.send({ method: 'GET', path: `/repos/${repo}/contents/${encodedPath}?ref=${commit}` })
-    if (res.status === 404) return null
-    if (res.status !== 200) throw errorFrom(res)
-    const text = decodeFileContent(JSON.parse(res.body) as RawFileContent)
-    if (text === null) throw new HostError('query', `${path} is too large to load from GitHub.`)
-    return text
   }
 
   async fetchViewedFiles(prNodeId: string): Promise<Record<string, ViewedState>> {

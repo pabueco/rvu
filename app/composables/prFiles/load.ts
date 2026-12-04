@@ -1,4 +1,4 @@
-import { parseGitDiff, parseLocalPr, remoteFor, type RawLocalPr } from '@adapters/git/localPr'
+import { parseGitDiff, parseLocalPr, type RawLocalPr } from '@adapters/git/localPr'
 import { pushedSeenMarks, type SeenContext, type ViewedState } from '@core/domain/fileSeen'
 import {
   differingPaths,
@@ -12,10 +12,11 @@ import {
 import type { PullRequest } from '@core/domain/types'
 import { contentFor, type ContentCheck } from '@core/views/localSync'
 import { errorText } from '~/lib/errorText'
-import { gitDiff, gitFetchCommits, gitLocalPr } from '~/platform/tauri'
+import { gitDiff, gitLocalPr } from '~/platform/tauri'
 import { filesSourcePreference } from '../preferences/settings'
 import { usePreferences } from '../usePreferences'
 import { useWorkspace } from '../useWorkspace'
+import { historyOf } from '../workspace/history'
 import { services } from '../workspace/services'
 
 /** How many PRs looked at last are kept, to show again at once while they reload. */
@@ -63,7 +64,7 @@ function update(load: number, changes: Partial<PrFiles>) {
   if (load === loadCount && state.value) state.value = { ...state.value, ...changes }
 }
 
-export const recentKey = (prKey: string, headOid: string) => `${prKey}@${headOid}`
+const recentKey = (prKey: string, headOid: string) => `${prKey}@${headOid}`
 
 /** Remote files never change for a head, so ones already loaded for it are kept. */
 async function remoteFiles(pr: PullRequest): Promise<FileChange[]> {
@@ -118,11 +119,9 @@ async function withRemoteHead(
   raw: RawLocalPr,
 ): Promise<{ raw: RawLocalPr; fetchError: string | null }> {
   if (raw.counts !== null || raw.tip.trim() === pr.headOid) return { raw, fetchError: null }
-  const remote = remoteFor(raw.remotes, pr.repo)
-  if (!remote) return { raw, fetchError: `No remote in this checkout points at ${pr.repo}.` }
   try {
-    const unserved = await gitFetchCommits(checkout, remote, [pr.headOid])
-    if (unserved.length) return { raw, fetchError: 'Couldn’t fetch GitHub’s latest commit: GitHub doesn’t serve it.' }
+    const unserved = await historyOf(pr.repo).ensure([pr.headOid])
+    if (unserved.size) return { raw, fetchError: 'Couldn’t fetch GitHub’s latest commit: GitHub doesn’t serve it.' }
   } catch (e) {
     return { raw, fetchError: `Couldn’t fetch GitHub’s latest commit: ${errorText(e)}` }
   }

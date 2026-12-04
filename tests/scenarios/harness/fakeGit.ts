@@ -86,16 +86,17 @@ export class FakeGit {
   private readonly histories = new Map<string, CheckoutHistory>()
   private nextFetchError: string | null = null
   private heldFetch: Promise<void> | null = null
+  private showFileFails = false
 
   /** The commits each fetch asked for, in order. */
   readonly fetches: string[][] = []
 
-  /** How often the app ran a `git` command that reads a PR's branch: `localPr` or `diff`. */
-  calls(command: 'localPr' | 'diff') {
+  /** How often the app ran a `git` command that reads a PR's branch or a file: `localPr`, `diff` or `showFile`. */
+  calls(command: 'localPr' | 'diff' | 'showFile') {
     return this.callCounts.get(command) ?? 0
   }
 
-  private count(command: 'localPr' | 'diff') {
+  private count(command: 'localPr' | 'diff' | 'showFile') {
     this.callCounts.set(command, this.calls(command) + 1)
   }
 
@@ -116,6 +117,11 @@ export class FakeGit {
   /** Makes the next fetch throw this, as `git` does for a failure that isn't about a commit. */
   failFetch(message: string) {
     this.nextFetchError = message
+  }
+
+  /** Makes the next file read fail the way `git show` does for what it can't read: with nothing. */
+  failNextShowFile() {
+    this.showFileFails = true
   }
 
   /** The next fetch waits until the returned function is called. */
@@ -154,11 +160,15 @@ export class FakeGit {
     return {
       tip: `${local.tip}\n`,
       mergeBase: `${local.mergeBase}\n`,
-      // Behind, then ahead. The host's head is always in the checkout, as the tip or one commit back,
-      // so the app never fetches it and never reads the remotes.
-      counts: local.tip === remoteHead ? '0\t0\n' : '0\t1\n',
+      // Behind, then ahead. The host's head is in the checkout, as the tip or one commit back, unless
+      // a history says it hasn't been fetched yet, which git can't count against.
+      counts: this.histories.get(checkout)?.missing.has(remoteHead) ? null : this.countsOf(local.tip, remoteHead),
       remotes: '',
     }
+  }
+
+  private countsOf(tip: string, remoteHead: string): string {
+    return tip === remoteHead ? '0\t0\n' : '0\t1\n'
   }
 
   /** Only a branch from its merge base to its tip is scripted. Any other range, git can't say. */
@@ -223,7 +233,16 @@ export class FakeGit {
 
   // fallow-ignore-next-line unused-class-member
   showFile(checkout: string, commit: string, path: string): string | null {
-    return this.inCheckout(checkout).length ? `${path} at ${commit}, from ${checkout}` : null
+    this.count('showFile')
+    if (this.showFileFails) {
+      this.showFileFails = false
+      return null
+    }
+
+    const history = this.histories.get(checkout)
+    if (history?.missing.has(commit)) return null
+    const known = history ? history.graph.has(commit) : this.inCheckout(checkout).length > 0
+    return known ? `${path} at ${commit}, from ${checkout}` : null
   }
 
   private inCheckout(checkout: string) {

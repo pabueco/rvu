@@ -104,6 +104,19 @@ describe('the summary of what changed', () => {
     expect(world.git.fetches).toEqual([])
   })
 
+  it('an offline fetch reads as couldn’t compare, not gone', async () => {
+    const { world } = await reviewedThenPushed()
+    world.git.failFetch('Could not resolve host')
+    const app = await boot(world)
+    const summary = await summaryOn(app, 1)
+    const { goneHeads } = await import('~/composables/workspace/state')
+
+    const changes = summary.changes.value
+    expect(changes?.kind).toBe('failed')
+    expect(changes?.kind === 'failed' ? changes.reason : '').toContain('Could not resolve host')
+    expect(goneHeads.value.size).toBe(0)
+  })
+
   it('picking another starting point on the same head compares again', async () => {
     const { world, theirs } = await reviewedThenPushed()
     // anna's first push made `h1`, so From her push on `h2` also starts at `h1`, as the review does.

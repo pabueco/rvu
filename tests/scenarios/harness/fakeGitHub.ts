@@ -424,17 +424,6 @@ export class FakeGitHub implements HostAdapter {
     return structuredClone(this.prFiles.get(`${repo}#${number}`)?.files ?? [])
   }
 
-  /** Named after the branch and head it's asked about, so a commit read at it shows which ones those were. */
-  async fetchMergeBase(_repo: string, base: string, head: string) {
-    await this.enter('fetchMergeBase')
-    return `merge-base:${base}..${head}`
-  }
-
-  async fetchFileText(_repo: string, commit: string, path: string) {
-    await this.enter('fetchFileText')
-    return `${path} at ${commit}, from GitHub`
-  }
-
   async fetchViewedFiles(prNodeId: string) {
     await this.enter('fetchViewedFiles')
     const prKey = this.byNodeId(prNodeId)?.pr.key ?? ''

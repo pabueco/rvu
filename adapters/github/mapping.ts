@@ -793,19 +793,6 @@ export function mapPullFile(raw: RawPullFile): FileChange {
   }
 }
 
-/** `GET contents/{path}` for a file. Over 1 MB, it comes without its content. */
-export interface RawFileContent {
-  encoding: string
-  content: string
-}
-
-/** The file's text, or null when GitHub left it out for its size. */
-export function decodeFileContent(raw: RawFileContent): string | null {
-  if (raw.encoding !== 'base64') return null
-  const bytes = Uint8Array.from(atob(raw.content), c => c.charCodeAt(0))
-  return new TextDecoder().decode(bytes)
-}
-
 const VIEWED_STATES: Record<string, ViewedState> = { VIEWED: 'viewed', DISMISSED: 'dismissed' }
 
 export function mapViewedFiles(
