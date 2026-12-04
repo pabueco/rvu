@@ -1,12 +1,18 @@
 import preview from '../../../.storybook/preview'
 import { comment } from '@core/testing/builders'
+import type { PullSnapshot } from '@core/domain/types'
+import type { CompareResult } from '@core/sync/interfaces'
 import {
   API,
   WEB,
   anna,
   approvingDraft,
+  codeChangedByAPush,
+  codeChangedByAPushCompares,
   drafts,
   minutesAgo,
+  onlyRestackedCompares,
+  outdatedByARestack,
   prs,
   sam,
   sendingDraft,
@@ -83,6 +89,19 @@ export const LongThread = meta.story({
     withWorkspace({ snapshots: [...snapshots.filter(s => s.pr.key !== longThread.pr.key), longThread] }),
     opened(prs.settingsLayout.key, threads.settingsCode.key),
   ],
+})
+
+const withPushes = (snapshot: PullSnapshot, compares: Record<string, CompareResult>) =>
+  withWorkspace({ snapshots: [...snapshots.filter(s => s.pr.key !== snapshot.pr.key), snapshot], compares })
+
+/** Each push marker says what it did under the comment, and the one that rewrote line 11 shows how. */
+export const CodeChangedByAPush = meta.story({
+  decorators: [withPushes(codeChangedByAPush, codeChangedByAPushCompares), opened(prs.rateLimit.key, threads.rateCode.key)],
+})
+
+/** GitHub marks the thread outdated, but its only push restacked, so the note says the code didn’t change. */
+export const OutdatedByARestack = meta.story({
+  decorators: [withPushes(outdatedByARestack, onlyRestackedCompares), opened(prs.rateLimit.key, threads.rateCode.key)],
 })
 
 export const NothingOpen = meta.story({ decorators: [withWorkspace({ selection: { kind: 'folder', id: 'inbox' } })] })

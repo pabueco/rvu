@@ -89,3 +89,9 @@ export const onlyRestackedCompares: Record<string, CompareResult> = {
   [`${baseOid}...r1`]: asked,
   [`${baseOid}...r2`]: compareWith("   const token = req.headers.get('x-token')", "    return new Response('Too many exports')"),
 }
+
+/** The same restack, which GitHub marks outdated though the code under the comment didn't change. */
+export const outdatedByARestack: PullSnapshot = {
+  ...onlyRestacked,
+  threads: onlyRestacked.threads.map(t => (t.key === thread.key ? { ...t, isOutdated: true, place: null } : t)),
+}
