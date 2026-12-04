@@ -136,8 +136,8 @@ export interface App {
   place(): { kind: string; id?: string; prKey?: string; threadKey: string | null }
   /** The message the open thread was opened at, such as an edit draft's. */
   openedMessage(): string | null
-  /** The PR the viewer navigated to and hasn't looked at yet. */
-  arrivedAt(): string | null
+  /** The PR the viewer navigated to and hasn't looked at yet, and its head then. */
+  arrivedAt(): { prKey: string; head: string | null } | null
   // Files
   prTab(): 'conversation' | 'files' | 'stack'
   /** Opens PR `o/r#<number>` on its Files tab. */
@@ -718,7 +718,10 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await settle()
     },
     openedMessage: () => workspace.openedAt.value.messageId,
-    arrivedAt: () => workspace.arrivedAt.value,
+    arrivedAt() {
+      const arrived = workspace.arrivedAt.value
+      return arrived && { prKey: arrived.prKey, head: arrived.head }
+    },
     place() {
       const current = workspace.selection.value
       const threadKey = workspace.selectedThreadKey.value

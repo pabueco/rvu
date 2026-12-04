@@ -10,7 +10,6 @@ import {
   type StartingPointContext,
 } from '@core/domain/startingPoint'
 import type { PullRequest } from '@core/domain/types'
-import { nowIso } from '~/lib/time'
 import { useAttempt } from './useAttempt'
 import { useWorkspace } from './useWorkspace'
 import { services } from './workspace/services'
@@ -97,13 +96,15 @@ export function useStartingPoint() {
     startingPointPicks.value = { ...startingPointPicks.value, [pr.key]: { choice: next, head: pr.headOid } }
   }
 
+  /** Records the head the viewer arrived at: a push synced in before the look stays new (spec §1). */
   function recordLook() {
     const pr = snapshot.value?.pr
-    if (!pr || arrivedAt.value !== pr.key) return
+    const arrived = arrivedAt.value
+    if (!pr || arrived?.prKey !== pr.key) return
 
     arrivedAt.value = null
     const seen = seenHeads.value[pr.key] ?? null
-    const next = lookAt(seen, pr.headOid, nowIso())
+    const next = lookAt(seen, arrived.head ?? pr.headOid, arrived.at)
     if (next === seen) return
 
     // Set at once, so the first render already starts from the shifted pair.

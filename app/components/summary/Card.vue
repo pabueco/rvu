@@ -10,20 +10,22 @@ import { SUMMARY_BADGES } from '~/lib/badges'
 // On top of a PR's conversation: what waits on the viewer, and what changed since the starting point.
 const { currentPr, currentGroups, mainThread, viewer, arrivedAt } = useWorkspace()
 const { point, pointPushes, fellBack, recordLook } = useStartingPoint()
-const { changes, counted, seenPaths } = usePrSummary()
-const { summaryFolded, setSummaryFolded } = usePreferences()
-const copy = useCopy()
-const now = useNow(60_000)
 
 // Only navigating to the PR counts as looking. A sync while it's shown leaves `arrivedAt` alone,
-// and `recordLook` clears it, so this runs once per arrival (spec §1).
+// and `recordLook` clears it, so this runs once per arrival (spec §1). Before `usePrSummary`,
+// so its first compare already starts from the shifted pair.
 watch(
-  () => arrivedAt.value === currentPr.value?.key,
+  () => Boolean(currentPr.value && arrivedAt.value?.prKey === currentPr.value.key),
   arrived => {
     if (arrived) recordLook()
   },
   { immediate: true },
 )
+
+const { changes, counted, seenPaths } = usePrSummary()
+const { summaryFolded, setSummaryFolded } = usePreferences()
+const copy = useCopy()
+const now = useNow(60_000)
 
 const own = computed(() => Boolean(currentPr.value && viewer.value && isAuthor(currentPr.value, viewer.value)))
 const waiting = computed(() => currentGroups.value.find(group => group.key === 'needs_you')?.threads ?? [])

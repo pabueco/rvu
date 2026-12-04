@@ -49,8 +49,11 @@ export const seenHeads = shallowRef<Record<string, SeenHeads>>({})
 export const startingPointPicks = shallowRef<Record<string, { choice: StartingPointChoice; head: string }>>({})
 /** Heads GitHub answered 404 for, so starting points at them fall back to All changes. Only in memory. */
 export const goneHeads = shallowRef<ReadonlySet<string>>(new Set())
-/** The PR the viewer navigated to and hasn't looked at yet. Restoring a place or going back sets nothing. */
-export const arrivedAt = shallowRef<string | null>(null)
+/**
+ * The PR the viewer navigated to and hasn't looked at yet, with its head then (null while unknown)
+ * and when, which a sync before the look doesn't move. Restoring a place or going back sets nothing.
+ */
+export const arrivedAt = shallowRef<{ prKey: string; head: string | null; at: string } | null>(null)
 
 /** What PR view shows. It stays as PRs change, so a stack can be read file by file. */
 export const prTab = ref<PrTab>('conversation')

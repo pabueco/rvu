@@ -169,7 +169,7 @@ describe('arriving at a PR', () => {
     const app = await boot(world)
 
     await app.openPr(1)
-    expect(app.arrivedAt()).toBe('o/r#1')
+    expect(app.arrivedAt()).toEqual({ prKey: 'o/r#1', head: 'h1' })
 
     await app.select('inbox')
     expect(app.arrivedAt()).toBeNull()

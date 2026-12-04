@@ -4,6 +4,7 @@ import { type History, move, startHistory, visit } from '@core/views/history'
 import { defaultThreadForPr } from '@core/views/navigation'
 import { matchesRole } from '@core/views/roleFilter'
 import { isPage, type Place, type Selection, visitKind } from '@core/views/selection'
+import { nowIso } from '~/lib/time'
 import { usePreferences } from '../usePreferences'
 import { services } from './services'
 import { arrivedAt, openedAt, prTab, selectedThreadKey, selection, snapshots } from './state'
@@ -49,10 +50,12 @@ watch(
   { flush: 'sync' },
 )
 
+const arrival = (prKey: string) => ({ prKey, head: snapshots.value.get(prKey)?.pr.headOid ?? null, at: nowIso() })
+
 /** Not `arriving` when showing a place again, which doesn't count as looking at its PR. */
 export function select(next: Selection, { arriving = true } = {}) {
   selection.value = next
-  arrivedAt.value = arriving && next.kind === 'pr' ? next.prKey : null
+  arrivedAt.value = arriving && next.kind === 'pr' ? arrival(next.prKey) : null
   selectedThreadKey.value = null
   autoOpened = null
   if (next.kind === 'pr') void openDefaultThreadOnceLoaded(next.prKey)
@@ -139,7 +142,7 @@ async function openDefaultThreadOnceLoaded(prKey: string) {
  */
 export async function openInPrView(view: ThreadView, { arriving = true } = {}) {
   selection.value = { kind: 'pr', prKey: view.pr.key }
-  arrivedAt.value = arriving ? view.pr.key : null
+  arrivedAt.value = arriving ? arrival(view.pr.key) : null
   autoOpened = null
   if (selectedThreadKey.value !== view.thread.key) await openThread(view)
   await loadPr(view.pr.key)

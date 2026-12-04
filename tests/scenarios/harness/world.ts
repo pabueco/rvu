@@ -5,6 +5,7 @@ import { SqliteStore } from '@adapters/store/sqliteStore'
 import type { ActionRun } from '@core/actions/run'
 import type { EditorLaunch } from '@core/domain/editor'
 import type { Draft } from '@core/drafts/drafts'
+import type { SeenHeads } from '@core/domain/startingPoint'
 import type { PullSnapshot } from '@core/domain/types'
 import { FakeGit } from './fakeGit'
 import { FakeGitHub } from './fakeGitHub'
@@ -133,4 +134,10 @@ export async function addRunsToDb(world: World, runs: ActionRun[]) {
 export async function addFileSeenToDb(world: World, prKey: string, path: string, contentKey: string) {
   await migrate(world.db)
   await new SqliteStore(world.db).setFileSeen(prKey, path, contentKey)
+}
+
+/** The heads a PR was seen at before this scenario starts. */
+export async function addSeenHeadsToDb(world: World, prKey: string, heads: SeenHeads) {
+  await migrate(world.db)
+  await new SqliteStore(world.db).setSeenHeads(prKey, heads)
 }
