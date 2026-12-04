@@ -56,6 +56,31 @@ export const ChangedTheCodeHere = meta.story({
   },
 })
 
+export const ChangedManyLinesHere = meta.story({
+  args: {
+    item: push,
+    path: 'src/export.ts',
+    change: {
+      kind: 'changed',
+      hunk: [
+        '@@ -48,5 +48,7 @@',
+        '-  const rows = await fetchRows(query)',
+        '-  for (const row of rows) {',
+        '-    out.write(format(row))',
+        '-  }',
+        '-  out.end()',
+        '+  const rows = await fetchRows(query, { signal })',
+        '+  if (signal.aborted) return',
+        '+  for await (const chunk of chunked(rows, 500)) {',
+        '+    out.write(chunk.map(format).join(""))',
+        '+    await drained(out)',
+        '+  }',
+        '+  out.end()',
+      ].join('\n'),
+    },
+  },
+})
+
 export const DidntChangeIt = meta.story({ args: { item: push, change: { kind: 'unchanged' } } })
 
 export const Restacked = meta.story({ args: { item: push, change: { kind: 'restacked' } } })

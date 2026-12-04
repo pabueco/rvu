@@ -115,6 +115,136 @@ describe('mapLine', () => {
     expect(mapLine(42, diff, 'end')).toBe(49)
     expect(mapLine(43, diff)).toBe(49)
   })
+
+  it('a push restoring the first lines of a deleted block maps past them once', () => {
+    const older = [removed('a', 10), removed('b', 10), removed('c', 10)]
+    const newer = [removed('c', 12)]
+    expect(mapLine(12, interdiff(older, newer)!)).toBe(14)
+  })
+
+  it('maps back past lines the newer head removes above a line both remove', () => {
+    const older = [removed('a', 10), removed('b', 10), removed('c', 10)]
+    const newer = [removed('c', 12)]
+    expect(mapLine(14, reversed(interdiff(older, newer)!))).toBe(12)
+  })
+
+  it('maps lines the newer head removes to the start of what it put there, or just past it', () => {
+    // The older head adds `x` between base lines `a` and `b`; the newer head replaces all three with `y`.
+    const diff = interdiff([added('x', 2)], [removed('a', 1), removed('b', 1), added('y', 1)])!
+    expect([1, 2, 3].map(line => mapLine(line, diff))).toEqual([1, 1, 1])
+    expect([1, 2, 3].map(line => mapLine(line, diff, 'end'))).toEqual([2, 2, 2])
+  })
+})
+
+describe('mapLine on random pushes', () => {
+  const BASE_LINES = 8
+  const removed = (text: string, at: number): ChangedLine => ({ kind: 'del', text, at })
+
+  /** What a head does to the base: which lines it removes, and how many it adds above each line, or at the end. */
+  interface Edit {
+    removed: boolean[]
+    addedAbove: number[]
+  }
+
+  /** A small deterministic generator (mulberry32), so a failure replays. */
+  function seeded(seed: number) {
+    return () => {
+      seed = (seed + 0x6d2b79f5) | 0
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+    }
+  }
+
+  // Lines go only above a line the head keeps. A patch lists a block's removals before
+  // its additions, so lines added above a removed one would be in a place no patch shows.
+  const keptOnly = (edit: Edit): Edit => ({
+    ...edit,
+    addedAbove: edit.addedAbove.map((count, i) => (edit.removed[i] ? 0 : count)),
+  })
+
+  /** The head's lines, and its changes as `ownChanges` reads them from its patch. */
+  function apply(edit: Edit) {
+    const lines: string[] = []
+    const changes: ChangedLine[] = []
+    let removedRun: string[] = []
+    let addedRun: string[] = []
+
+    for (let i = 0; i <= BASE_LINES; i++) {
+      for (let k = 0; k < edit.addedAbove[i]!; k++) addedRun.push(`added ${i}.${k}`)
+      if (edit.removed[i]) {
+        removedRun.push(`base ${i}`)
+        continue
+      }
+
+      const at = lines.length + 1
+      changes.push(...removedRun.map(text => removed(text, at)))
+      changes.push(...addedRun.map((text, k) => added(text, at + k)))
+      lines.push(...addedRun)
+      if (i < BASE_LINES) lines.push(`base ${i}`)
+      removedRun = []
+      addedRun = []
+    }
+
+    return { lines, changes }
+  }
+
+  const random = seeded(42)
+  const randomEdit = (): Edit =>
+    keptOnly({
+      removed: Array.from({ length: BASE_LINES }, () => random() < 0.35),
+      addedAbove: Array.from({ length: BASE_LINES + 1 }, () => (random() < 0.3 ? Math.ceil(random() * 3) : 0)),
+    })
+  // A push redoes some of what the older head did.
+  const pushed = (edit: Edit): Edit =>
+    keptOnly({
+      removed: edit.removed.map(was => (random() < 0.3 ? random() < 0.35 : was)),
+      addedAbove: edit.addedAbove.map(was => (random() < 0.3 ? Math.floor(random() * 3) : was)),
+    })
+
+  const cases = Array.from({ length: 1000 }, () => {
+    const olderEdit = randomEdit()
+    return { older: apply(olderEdit), newer: apply(pushed(olderEdit)) }
+  })
+
+  it('keeps lines in order', () => {
+    for (const { older, newer } of cases) {
+      const diff = interdiff(older.changes, newer.changes)!
+      const mapped = older.lines.map((_, i) => mapLine(i + 1, diff))
+      const mappedEnds = older.lines.map((_, i) => mapLine(i + 1, diff, 'end'))
+      expect(mapped).toEqual(mapped.toSorted((a, b) => a - b))
+      expect(mappedEnds).toEqual(mappedEnds.toSorted((a, b) => a - b))
+    }
+  })
+
+  it('maps a line both heads have to it, and back', () => {
+    for (const { older, newer } of cases) {
+      const diff = interdiff(older.changes, newer.changes)!
+      older.lines.forEach((text, i) => {
+        const newerAt = newer.lines.indexOf(text) + 1
+        if (newerAt === 0) return
+
+        expect(mapLine(i + 1, diff)).toBe(newerAt)
+        expect(mapLine(newerAt, reversed(diff))).toBe(i + 1)
+      })
+    }
+  })
+
+  it('maps a line only the older head has back into the lines it has alone', () => {
+    for (const { older, newer } of cases) {
+      const diff = interdiff(older.changes, newer.changes)!
+      const alone = older.lines.map(text => !newer.lines.includes(text))
+      older.lines.forEach((_, i) => {
+        if (!alone[i]) return
+
+        const first = alone.lastIndexOf(false, i) + 2
+        const last = alone.indexOf(false, i) === -1 ? older.lines.length : alone.indexOf(false, i)
+        const back = mapLine(mapLine(i + 1, diff), reversed(diff))
+        expect(back).toBeGreaterThanOrEqual(first)
+        expect(back).toBeLessThanOrEqual(last + 1)
+      })
+    }
+  })
 })
 
 describe('sameFileChanges and sameChanges', () => {

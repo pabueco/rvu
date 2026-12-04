@@ -87,6 +87,7 @@ const timeTitle = computed(() => (props.change?.kind === 'unavailable' ? props.c
       :hunk="changedHunk"
       :path="path ?? null"
       :range="null"
+      fold="start"
     />
   </div>
 </template>

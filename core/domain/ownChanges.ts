@@ -22,6 +22,13 @@ export interface Anchor {
   kind: 'add' | 'del'
   olderAt: number
   newerAt: number
+  /**
+   * How many of `onlyOlder` and `onlyNewer` come before it in patch order, left out when
+   * none. Removals at the same `at` don't say which comes first, and only those after
+   * it are still to count: the ones before are already in its `newerAt`.
+   */
+  olderOnlyBefore?: number
+  newerOnlyBefore?: number
 }
 
 /** Past this many table cells, comparing two heads' lines costs more than it's worth. */
@@ -75,7 +82,13 @@ export function interdiff(older: ChangedLine[], newer: ChangedLine[]): Interdiff
     const newerLine = newer[j]!
 
     if (sameLine(olderLine, newerLine)) {
-      result.anchors.push({ kind: olderLine.kind, olderAt: olderLine.at, newerAt: newerLine.at })
+      result.anchors.push({
+        kind: olderLine.kind,
+        olderAt: olderLine.at,
+        newerAt: newerLine.at,
+        olderOnlyBefore: result.onlyOlder.length || undefined,
+        newerOnlyBefore: result.onlyNewer.length || undefined,
+      })
       i++
       j++
     } else if (inCommon(i + 1, j) >= inCommon(i, j + 1)) {
@@ -103,26 +116,29 @@ export function mapLine(line: number, diff: Interdiff, edge: 'start' | 'end' = '
   if (anchor?.kind === 'add' && anchor.olderAt === line) return anchor.newerAt
 
   const [olderFrom, newerFrom] = stepsTogetherAfter(anchor)
+  // By patch order, as removals sharing the anchor's `at` can't say by position which side of it they are.
+  const olderAfter = diff.onlyOlder.slice(anchor?.olderOnlyBefore ?? 0)
+  const newerAfter = diff.onlyNewer.slice(anchor?.newerOnlyBefore ?? 0)
 
   // The older head's changes are in its own numbering, so they're counted directly: a
   // line it adds is missing from the newer head, and one it removes is still there. A
   // removed line sits just before its `at`, so one at `line` comes before it too.
-  const olderOnly = diff.onlyOlder.filter(c => c.kind === 'add' && c.at >= olderFrom && c.at < line).length
-  const newerOnly = diff.onlyOlder.filter(c => c.kind === 'del' && c.at >= olderFrom && c.at <= line).length
+  const olderOnly = olderAfter.filter(c => c.kind === 'add' && c.at < line).length
+  const newerOnly = olderAfter.filter(c => c.kind === 'del' && c.at <= line).length
   let at = newerFrom + (line - olderFrom) - olderOnly + newerOnly
 
   // The newer head's are in its numbering, so they're walked in order, each one
   // before the line moving it down, or up for a line the newer head removes.
-  const replaced = diff.onlyOlder.some(c => c.kind === 'add' && c.at === line)
-  const stopAtReplacement = replaced && edge === 'start'
-  for (const change of diff.onlyNewer) {
-    if (change.at < newerFrom) continue
-
+  let replaced = olderAfter.some(c => c.kind === 'add' && c.at === line)
+  for (const change of newerAfter) {
     if (change.kind === 'del') {
+      // One at `at` is the line itself, so what the newer head adds there replaces it.
+      if (change.at === at) replaced = true
       if (change.at < at) at--
       continue
     }
 
+    const stopAtReplacement = replaced && edge === 'start'
     const isBefore = stopAtReplacement ? change.at < at : change.at <= at
     if (!isBefore) break
     at++
@@ -136,7 +152,13 @@ export function reversed(diff: Interdiff): Interdiff {
   return {
     onlyOlder: diff.onlyNewer,
     onlyNewer: diff.onlyOlder,
-    anchors: diff.anchors.map(a => ({ kind: a.kind, olderAt: a.newerAt, newerAt: a.olderAt })),
+    anchors: diff.anchors.map(a => ({
+      kind: a.kind,
+      olderAt: a.newerAt,
+      newerAt: a.olderAt,
+      olderOnlyBefore: a.newerOnlyBefore,
+      newerOnlyBefore: a.olderOnlyBefore,
+    })),
   }
 }
 

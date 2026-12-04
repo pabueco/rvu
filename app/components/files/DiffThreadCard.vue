@@ -146,7 +146,7 @@ const menu = computed(() => {
           <span :class="ADDRESSED_BADGE.text">changed the code here</span>
         </UButton>
         <template #content>
-          <DetailDiffHunk class="mt-1.5" :hunk="change.hunk" :path="thread.path" :range="null" />
+          <DetailDiffHunk class="mt-1.5" :hunk="change.hunk" :path="thread.path" :range="null" fold="start" />
         </template>
       </UCollapsible>
       <DetailReplyBox :view="thread.view" in-diff />
