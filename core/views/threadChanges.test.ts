@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { codeThread, comment, anna, pr, snapshot } from '../testing/builders'
 import type { ConvEvent, PullSnapshot } from '../domain/types'
-import type { CompareResult } from '../sync/interfaces'
+import { HostError, type CompareResult } from '../sync/interfaces'
 import { baseAt, loadThreadChanges } from './threadChanges'
 
 const COMMENT_AT = '2026-12-01T09:00:00Z'
@@ -109,6 +109,21 @@ describe('loadThreadChanges', () => {
 
     expect(verdicts.get('pushes:p1')).toEqual({ kind: 'unavailable', reason: 'no h2' })
     expect(verdicts.get('pushes:p2')).toEqual({ kind: 'unavailable', reason: 'no h2' })
+  })
+
+  it('says a commit GitHub no longer has is gone, rather than "Not Found"', async () => {
+    const { s, thread } = setup()
+    const compare = async (_base: string, head: string) => {
+      if (head === 'h2') throw new HostError('not_found', 'Not Found')
+      return result(head)
+    }
+
+    const verdicts = await loadThreadChanges(s, thread, compare)
+
+    expect(verdicts.get('pushes:p1')).toEqual({
+      kind: 'unavailable',
+      reason: 'This push’s earlier version is gone from GitHub',
+    })
   })
 
   it('steps that did not need the failed head keep their verdicts', async () => {

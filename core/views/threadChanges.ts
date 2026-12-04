@@ -1,8 +1,8 @@
 // Loads what each push did under a thread, comparing every head against the base the PR had at the time.
-import { changesUnderThread, pushSteps, type StepVerdict } from '../domain/changeUnderThread'
+import { changesUnderThread, pushSteps, type PushStep, type StepVerdict } from '../domain/changeUnderThread'
 import { buildThreadTimeline } from '../domain/threadTimeline'
 import type { PullSnapshot, ThreadRecord } from '../domain/types'
-import type { CompareResult } from '../sync/interfaces'
+import { HostError, type CompareResult } from '../sync/interfaces'
 
 export type CompareFn = (base: string, head: string) => Promise<CompareResult>
 
@@ -42,21 +42,15 @@ export async function loadThreadChanges(
   const settled = await Promise.allSettled(heads.map(({ head, at }) => compare(baseAt(s, at), head)))
 
   const verdicts = new Map<string, StepVerdict>()
-  const loaded: Array<{ step: (typeof steps)[number]; older: CompareResult; newer: CompareResult }> = []
+  const loaded: Array<{ step: PushStep; older: CompareResult; newer: CompareResult }> = []
 
   steps.forEach((step, i) => {
     const older = settled[i]!
     const newer = settled[i + 1]!
 
-    if (older.status === 'fulfilled' && newer.status === 'fulfilled') {
-      loaded.push({ step, older: older.value, newer: newer.value })
-      return
-    }
-
-    const failure = older.status === 'rejected' ? older : newer
-    if (failure.status !== 'rejected') return
-
-    verdicts.set(step.key, { kind: 'unavailable', reason: failureMessage(failure) })
+    if (older.status === 'rejected') verdicts.set(step.key, unavailable(older.reason))
+    else if (newer.status === 'rejected') verdicts.set(step.key, unavailable(newer.reason))
+    else loaded.push({ step, older: older.value, newer: newer.value })
   })
 
   // The lines carry across a failed step from the last one that loaded, which only approximates where they are.
@@ -64,7 +58,10 @@ export async function loadThreadChanges(
   return new Map([...verdicts, ...loadedVerdicts])
 }
 
-function failureMessage(failure: PromiseRejectedResult): string {
-  const reason: unknown = failure.reason
-  return reason instanceof Error ? reason.message : String(reason)
+function unavailable(error: unknown): StepVerdict {
+  // GitHub drops a force-pushed-away commit after a while, and its 404 says only "Not Found".
+  if (error instanceof HostError && error.kind === 'not_found') {
+    return { kind: 'unavailable', reason: 'This push’s earlier version is gone from GitHub' }
+  }
+  return { kind: 'unavailable', reason: error instanceof Error ? error.message : String(error) }
 }
