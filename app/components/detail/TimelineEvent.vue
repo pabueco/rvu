@@ -41,7 +41,7 @@ const verdict = computed(() => {
     case 'changed':
       return { label: 'changed the code here', class: ADDRESSED_BADGE.text }
     case 'unchanged':
-      return { label: "didn't change the code here", class: 'text-dimmed' }
+      return { label: 'didn’t change the code here', class: 'text-dimmed' }
     case 'restacked':
       return { label: 'only restacked', class: 'text-dimmed' }
     default:

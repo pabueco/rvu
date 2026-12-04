@@ -61,7 +61,7 @@ export const DidntChangeIt = meta.story({ args: { item: push, change: { kind: 'u
 export const Restacked = meta.story({ args: { item: push, change: { kind: 'restacked' } } })
 
 export const CouldntCompare = meta.story({
-  args: { item: push, change: { kind: 'unavailable', reason: "This push's earlier version is gone from GitHub" } },
+  args: { item: push, change: { kind: 'unavailable', reason: 'This push’s earlier version is gone from GitHub' } },
 })
 
 /** A commit date standing in for the push time. */
