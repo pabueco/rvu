@@ -1,0 +1,118 @@
+import { describe, expect, it } from 'vitest'
+import { codeThread, comment, anna, pr, snapshot } from '../testing/builders'
+import type { ConvEvent, PullSnapshot } from '../domain/types'
+import type { CompareResult } from '../sync/interfaces'
+import { baseAt, loadThreadChanges } from './threadChanges'
+
+const COMMENT_AT = '2026-12-01T09:00:00Z'
+const PUSH1_AT = '2026-12-01T10:00:00Z'
+const PUSH2_AT = '2026-12-01T11:00:00Z'
+
+const withBaseChanges = (baseChanges: PullSnapshot['baseChanges']) => snapshot(pr(1, { baseRef: 'main', baseOid: 'm9' }), { baseChanges })
+
+describe('baseAt', () => {
+  it('uses the base branch when it never moved', () => {
+    expect(baseAt(withBaseChanges(undefined), COMMENT_AT)).toBe('m9')
+  })
+
+  it("takes the base's head at that time after a force push", () => {
+    const s = withBaseChanges([{ kind: 'force_push', at: '2026-12-01T10:00Z', before: 'p1', after: 'p2' }])
+
+    expect(baseAt(s, '2026-12-01T09:00Z')).toBe('p1')
+    expect(baseAt(s, '2026-12-01T11:00Z')).toBe('p2')
+  })
+
+  it('follows a retarget', () => {
+    const s = withBaseChanges([{ kind: 'retarget', at: 't', from: 'feat-a', to: 'main' }])
+
+    expect(baseAt(s, 's')).toBe('feat-a')
+    expect(baseAt(s, 'u')).toBe('m9')
+  })
+})
+
+describe('loadThreadChanges', () => {
+  const patch = (line: string) => `@@ -1,1 +1,1 @@\n+${line}`
+  const result = (line: string): CompareResult => ({
+    mergeBase: 'b',
+    truncated: false,
+    files: [{ path: 'a.ts', previousPath: null, status: 'modified', additions: 1, deletions: 0, blobSha: line, patch: patch(line) }],
+  })
+
+  const setup = (commit: string | null = 'c1') => {
+    const pullRequest = pr(1)
+    const thread = codeThread(pullRequest, 't1', { originalRange: { start: 1, end: 1 } })
+    const first: ConvEvent = { ...comment(thread.key, pullRequest.key, anna, COMMENT_AT), ...(commit ? { commit } : {}) }
+    const push = (id: string, at: string, commit: string): ConvEvent => ({
+      id,
+      kind: 'push',
+      prKey: pullRequest.key,
+      at,
+      actor: anna,
+      commit,
+    })
+    // A comment between the pushes keeps them from collapsing into one marker.
+    const reply = comment(thread.key, pullRequest.key, anna, '2026-12-01T10:30:00Z')
+    const s = snapshot(pullRequest, { threads: [thread], events: [first, push('p1', PUSH1_AT, 'h2'), reply, push('p2', PUSH2_AT, 'h3')] })
+    return { s, thread }
+  }
+
+  const recorder = (failing: string[] = []) => {
+    const calls: Array<[string, string]> = []
+    const compare = async (base: string, head: string) => {
+      calls.push([base, head])
+      if (failing.includes(head)) throw new Error(`no ${head}`)
+      return result(head)
+    }
+    return { calls, compare }
+  }
+
+  it('compares each head against its base once', async () => {
+    const { s, thread } = setup()
+    const { calls, compare } = recorder()
+
+    const verdicts = await loadThreadChanges(s, thread, compare)
+
+    expect(calls).toEqual([
+      [baseAt(s, COMMENT_AT), 'c1'],
+      [baseAt(s, PUSH1_AT), 'h2'],
+      [baseAt(s, PUSH2_AT), 'h3'],
+    ])
+    expect([...verdicts.keys()]).toEqual(['pushes:p1', 'pushes:p2'])
+  })
+
+  it('a compare that fails marks only its step unavailable', async () => {
+    const { s, thread } = setup()
+    const { compare } = recorder(['h2'])
+
+    const verdicts = await loadThreadChanges(s, thread, compare)
+
+    expect(verdicts.get('pushes:p1')).toEqual({ kind: 'unavailable', reason: 'no h2' })
+    expect(verdicts.get('pushes:p2')).toEqual({ kind: 'unavailable', reason: 'no h2' })
+  })
+
+  it('steps that did not need the failed head keep their verdicts', async () => {
+    const { s, thread } = setup()
+    const { compare } = recorder(['h3'])
+
+    const verdicts = await loadThreadChanges(s, thread, compare)
+
+    expect(verdicts.get('pushes:p1')?.kind).toBe('changed')
+    expect(verdicts.get('pushes:p2')).toEqual({ kind: 'unavailable', reason: 'no h3' })
+  })
+
+  it('a thread without its comment commit gets no verdicts', async () => {
+    const { s, thread } = setup(null)
+    const { calls, compare } = recorder()
+
+    expect(await loadThreadChanges(s, thread, compare)).toEqual(new Map())
+    expect(calls).toEqual([])
+  })
+
+  it('threads on old-side lines or whole files get no verdicts', async () => {
+    const { s, thread } = setup()
+    const { calls, compare } = recorder()
+
+    expect(await loadThreadChanges(s, { ...thread, originalRange: null }, compare)).toEqual(new Map())
+    expect(calls).toEqual([])
+  })
+})
