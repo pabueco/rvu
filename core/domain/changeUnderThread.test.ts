@@ -163,6 +163,39 @@ describe('changesUnderThread', () => {
     expect(verdicts.get('p2')).toEqual({ kind: 'changed', hunk: hunk('@@ -40,1 +40,1 @@', '-q', '+Q') })
   })
 
+  it('a comment on a line that replaced a base line follows its rewrite to the next push', () => {
+    const inserted = Array.from({ length: 6 }, (_, i) => `+inserted ${i + 1}`)
+    const first = hunk('@@ -41,3 +41,3 @@', ' p41', '-base 42', '+pr 42', ' p43')
+    const second = hunk('@@ -41,3 +41,9 @@', ' p41', '-base 42', ...inserted, '+pr 42, rewritten', ' p43')
+    const third = hunk('@@ -41,3 +41,9 @@', ' p41', '-base 42', ...inserted, '+pr 42, rewritten again', ' p43')
+
+    const verdicts = changesUnderThread(PATH, { start: 42, end: 42 }, [
+      { step: step('p1'), older: compare([file(first)]), newer: compare([file(second)]) },
+      { step: step('p2'), older: compare([file(second)]), newer: compare([file(third)]) },
+    ])
+
+    expect(verdicts.get('p1')?.kind).toBe('changed')
+    expect(verdicts.get('p2')).toEqual({
+      kind: 'changed',
+      hunk: hunk('@@ -48,1 +48,1 @@', '-pr 42, rewritten', '+pr 42, rewritten again'),
+    })
+  })
+
+  it('a comment on a line rewritten into several follows all of them', () => {
+    const rewritten = (last: string) => ['+part 1', '+part 2', '+part 3', '+part 4', `+${last}`]
+    const first = hunk('@@ -41,3 +41,3 @@', ' p41', '-base 42', '+pr 42', ' p43')
+    const second = hunk('@@ -41,3 +41,7 @@', ' p41', '-base 42', ...rewritten('part 5'), ' p43')
+    const third = hunk('@@ -41,3 +41,7 @@', ' p41', '-base 42', ...rewritten('part 5, edited'), ' p43')
+
+    const verdicts = changesUnderThread(PATH, { start: 42, end: 42 }, [
+      { step: step('p1'), older: compare([file(first)]), newer: compare([file(second)]) },
+      { step: step('p2'), older: compare([file(second)]), newer: compare([file(third)]) },
+    ])
+
+    expect(verdicts.get('p1')?.kind).toBe('changed')
+    expect(verdicts.get('p2')).toEqual({ kind: 'changed', hunk: hunk('@@ -46,1 +46,1 @@', '-part 5', '+part 5, edited') })
+  })
+
   it('a missing patch or a truncated compare without the file is unknown', () => {
     const patch = hunk('@@ -10,3 +10,3 @@', ' a', '-b', '+B', ' c')
     const other = file(hunk('@@ -1,1 +1,1 @@', '-x', '+y'), 'src/other.ts')

@@ -7,12 +7,15 @@ import {
   reversed,
   sameChanges,
   sameFileChanges,
+  type Anchor,
   type ChangedLine,
   type Interdiff,
 } from './ownChanges'
 import type { FileChange } from './prFiles'
 
 const added = (text: string, at: number): ChangedLine => ({ kind: 'add', text, at })
+const bothAdd = (olderAt: number, newerAt: number): Anchor => ({ kind: 'add', olderAt, newerAt })
+const bothRemove = (olderAt: number, newerAt: number): Anchor => ({ kind: 'del', olderAt, newerAt })
 
 const file = (path: string, patch: string | null, blobSha: string | null = 'blob'): FileChange => ({
   path,
@@ -44,7 +47,7 @@ describe('ownChanges', () => {
 describe('interdiff', () => {
   it('is empty for the same changes', () => {
     const lines = [added('x', 3), { kind: 'del', text: 'y', at: 7 } satisfies ChangedLine]
-    expect(interdiff(lines, lines)).toEqual({ onlyOlder: [], onlyNewer: [], anchors: [[3, 3], [7, 7]] })
+    expect(interdiff(lines, lines)).toEqual({ onlyOlder: [], onlyNewer: [], anchors: [bothAdd(3, 3), bothRemove(7, 7)] })
   })
 
   it('finds what each side has alone', () => {
@@ -53,7 +56,7 @@ describe('interdiff', () => {
     expect(interdiff(older, newer)).toEqual({
       onlyOlder: [added('y', 6)],
       onlyNewer: [added('z', 9)],
-      anchors: [[5, 8]],
+      anchors: [bothAdd(5, 8)],
     })
   })
 
@@ -71,30 +74,42 @@ describe('mapLine', () => {
     Array.from({ length: count }, (_, i) => added(`inserted ${i + 1}`, first + i))
 
   it('shifts by the nearest anchor before it', () => {
-    const diff: Interdiff = { onlyOlder: [], onlyNewer: [], anchors: [[10, 14], [30, 30]] }
+    const diff: Interdiff = { onlyOlder: [], onlyNewer: [], anchors: [bothAdd(10, 14), bothAdd(30, 30)] }
     expect(mapLine(5, diff)).toBe(5)
     expect(mapLine(12, diff)).toBe(16)
     expect(mapLine(31, diff)).toBe(31)
   })
 
   it('counts lines the newer head inserts between the anchor and the line', () => {
-    const diff: Interdiff = { onlyOlder: [], onlyNewer: addedFrom(11, 10), anchors: [[2, 2]] }
+    const diff: Interdiff = { onlyOlder: [], onlyNewer: addedFrom(11, 10), anchors: [bothAdd(2, 2)] }
     expect(mapLine(10, diff)).toBe(10)
     expect(mapLine(30, diff)).toBe(40)
     expect(mapLine(40, reversed(diff))).toBe(30)
   })
 
   it('counts lines only one head adds or removes', () => {
-    const anchors: Array<[number, number]> = [[2, 2]]
+    const anchors = [bothAdd(2, 2)]
     expect(mapLine(30, { onlyOlder: [added('gone', 5)], onlyNewer: [], anchors })).toBe(29)
     expect(mapLine(30, { onlyOlder: [removed('kept', 5)], onlyNewer: [], anchors })).toBe(31)
     expect(mapLine(30, { onlyOlder: [], onlyNewer: [removed('dropped', 5)], anchors })).toBe(29)
   })
 
   it('maps a replaced line to the start of its replacement, or just past it', () => {
-    const diff: Interdiff = { onlyOlder: [added('old', 11)], onlyNewer: addedFrom(11, 5), anchors: [[2, 2]] }
+    const diff: Interdiff = { onlyOlder: [added('old', 11)], onlyNewer: addedFrom(11, 5), anchors: [bothAdd(2, 2)] }
     expect(mapLine(11, diff)).toBe(11)
     expect(mapLine(11, diff, 'end')).toBe(16)
+  })
+
+  it('counts from just before a line both heads remove, not from the line after it', () => {
+    // Both replace base line 42; the newer head also inserts six lines above its version.
+    const diff: Interdiff = {
+      onlyOlder: [added('pr 42', 42)],
+      onlyNewer: addedFrom(42, 7),
+      anchors: [bothRemove(42, 42)],
+    }
+    expect(mapLine(42, diff)).toBe(42)
+    expect(mapLine(42, diff, 'end')).toBe(49)
+    expect(mapLine(43, diff)).toBe(49)
   })
 })
 
