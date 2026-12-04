@@ -318,6 +318,16 @@ describe('loadChangesSince', () => {
       expect(calls).toContain('m9...c3')
     })
 
+    it("a push seconds before its parent's force push compares against the parent's new head", async () => {
+      const { calls, compare } = recorder(answers)
+      // Graphite pushes the child, and the parent's force push reaches the child's timeline 3 s later.
+      const baseChanges = [{ kind: 'force_push' as const, at: '2026-12-01T11:00:03Z', before: 'p1', after: 'm9' }]
+
+      await loadChangesSince(input(compare, [], { snapshot: { baseChanges } }))
+
+      expect(calls.sort()).toEqual(['m9...c3', 'p1...c1', 'p1...c2'])
+    })
+
     it("a retargeted child compares against the merged parent's head", async () => {
       const { calls, compare } = recorder(answers)
       const baseChanges = [{ kind: 'retarget' as const, at: REPLY_AT, from: 'feat-a', to: 'main' }]

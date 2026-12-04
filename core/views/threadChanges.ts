@@ -1,7 +1,7 @@
 // Loads what each push did under a thread, comparing every head against the base the PR had at the time.
 import { changesUnderThread, pushSteps, type PushStep, type StepVerdict } from '../domain/changeUnderThread'
 import { buildThreadTimeline } from '../domain/threadTimeline'
-import type { PullRequest, PullSnapshot, ThreadRecord } from '../domain/types'
+import type { BaseChange, PullRequest, PullSnapshot, ThreadRecord } from '../domain/types'
 import { HostError, type CompareResult } from '../sync/interfaces'
 
 export type CompareFn = (base: string, head: string) => Promise<CompareResult>
@@ -9,12 +9,15 @@ export type CompareFn = (base: string, head: string) => Promise<CompareResult>
 /** The commit a branch name stands for, when it can't be compared by name. */
 export type HeadOf = (ref: string) => string | null
 
+/** Pushes this close together belong to one stack push, such as one `gt submit` (spec §1, "From a push"). */
+const STACK_PUSH_GAP_MS = 2 * 60_000
+
 /**
  * What to compare a head against: the base at that time, or a later commit or branch that
  * still contains it, since a three-dot compare finds where the head forked from it.
  */
 export function baseAt(s: PullSnapshot, at: string, headOf: HeadOf = () => null): string {
-  const later = (s.baseChanges ?? []).filter(c => c.at > at)
+  const later = (s.baseChanges ?? []).filter(c => c.at > at && !sameStackPush(c, at))
 
   // Until the base is next rewritten or left it only grows, so its tip just before then holds its state at `at`.
   for (const change of later) {
@@ -24,6 +27,14 @@ export function baseAt(s: PullSnapshot, at: string, headOf: HeadOf = () => null)
   }
 
   return s.pr.baseOid
+}
+
+/**
+ * Graphite pushes a PR a few seconds before its parent's force push reaches the PR's timeline,
+ * so a base force push within one stack push after `at` is the restack the head at `at` was made on.
+ */
+function sameStackPush(change: BaseChange, at: string): boolean {
+  return change.kind === 'force_push' && Date.parse(change.at) - Date.parse(at) <= STACK_PUSH_GAP_MS
 }
 
 /** The head of the newest PR from `ref` in the repo, such as a merged parent whose branch is gone. */

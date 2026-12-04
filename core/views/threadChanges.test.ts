@@ -59,6 +59,39 @@ describe('baseAt', () => {
     expect(baseAt(s, 's', () => null)).toBe('feat-a')
     expect(baseAt(s, 'u', headOf)).toBe('m9')
   })
+
+  describe('in a Graphite stack push', () => {
+    // #17797: the PR's push at 11:24:51, then its parent's force push reached the PR's timeline at 11:24:54.
+    const restacked = snapshot(pr(1, { baseRef: 'parent', baseOid: '58cf647' }), {
+      baseChanges: [{ kind: 'force_push', at: '2026-12-04T11:24:54Z', before: '826050b', after: '58cf647' }],
+    })
+
+    it('a base force push seconds after a push came before it', () => {
+      expect(baseAt(restacked, '2026-12-04T11:24:51Z')).toBe('58cf647')
+    })
+
+    it('a base force push minutes after a push came after it', () => {
+      expect(baseAt(restacked, '2026-12-04T11:19:54Z')).toBe('826050b')
+    })
+
+    it('the head now is compared against the base now', () => {
+      expect(baseAt(restacked, '2026-12-04T13:00:00Z')).toBe('58cf647')
+    })
+
+    it("each push of a restacked stack takes its parent's force push from the same stack push", () => {
+      // #13150's pairs: the PR pushed 2–3 s before each base force push.
+      const s = withBaseChanges([
+        { kind: 'force_push', at: '2026-12-01T12:00:24Z', before: 'p0', after: 'p1' },
+        { kind: 'force_push', at: '2026-12-01T13:37:18Z', before: 'p1', after: 'p2' },
+        { kind: 'force_push', at: '2026-12-01T14:29:27Z', before: 'p2', after: 'p3' },
+      ])
+
+      expect(baseAt(s, '2026-12-01T12:00:22Z')).toBe('p1')
+      expect(baseAt(s, '2026-12-01T13:37:15Z')).toBe('p2')
+      expect(baseAt(s, '2026-12-01T14:29:25Z')).toBe('m9')
+      expect(baseAt(s, '2026-12-01T13:00:00Z')).toBe('p1')
+    })
+  })
 })
 
 describe('branchHead', () => {
