@@ -23,12 +23,12 @@ export interface Anchor {
   olderAt: number
   newerAt: number
   /**
-   * How many of `onlyOlder` and `onlyNewer` come before it in patch order, left out when
-   * none. Removals at the same `at` don't say which comes first, and only those after
-   * it are still to count: the ones before are already in its `newerAt`.
+   * How many of `onlyOlder` and `onlyNewer` come before it in patch order. Removals at
+   * the same `at` don't say which comes first, and only those after it are still to
+   * count: the ones before are already in its `newerAt`.
    */
-  olderOnlyBefore?: number
-  newerOnlyBefore?: number
+  olderOnlyBefore: number
+  newerOnlyBefore: number
 }
 
 /** Past this many table cells, comparing two heads' lines costs more than it's worth. */
@@ -86,8 +86,8 @@ export function interdiff(older: ChangedLine[], newer: ChangedLine[]): Interdiff
         kind: olderLine.kind,
         olderAt: olderLine.at,
         newerAt: newerLine.at,
-        olderOnlyBefore: result.onlyOlder.length || undefined,
-        newerOnlyBefore: result.onlyNewer.length || undefined,
+        olderOnlyBefore: result.onlyOlder.length,
+        newerOnlyBefore: result.onlyNewer.length,
       })
       i++
       j++
@@ -117,8 +117,8 @@ export function mapLine(line: number, diff: Interdiff, edge: 'start' | 'end' = '
 
   const [olderFrom, newerFrom] = stepsTogetherAfter(anchor)
   // By patch order, as removals sharing the anchor's `at` can't say by position which side of it they are.
-  const olderAfter = diff.onlyOlder.slice(anchor?.olderOnlyBefore ?? 0)
-  const newerAfter = diff.onlyNewer.slice(anchor?.newerOnlyBefore ?? 0)
+  const olderAfter = anchor ? diff.onlyOlder.slice(anchor.olderOnlyBefore) : diff.onlyOlder
+  const newerAfter = anchor ? diff.onlyNewer.slice(anchor.newerOnlyBefore) : diff.onlyNewer
 
   // The older head's changes are in its own numbering, so they're counted directly: a
   // line it adds is missing from the newer head, and one it removes is still there. A

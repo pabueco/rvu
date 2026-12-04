@@ -14,8 +14,20 @@ import {
 import type { FileChange } from './prFiles'
 
 const added = (text: string, at: number): ChangedLine => ({ kind: 'add', text, at })
-const bothAdd = (olderAt: number, newerAt: number): Anchor => ({ kind: 'add', olderAt, newerAt })
-const bothRemove = (olderAt: number, newerAt: number): Anchor => ({ kind: 'del', olderAt, newerAt })
+const bothAdd = (olderAt: number, newerAt: number, olderOnlyBefore = 0, newerOnlyBefore = 0): Anchor => ({
+  kind: 'add',
+  olderAt,
+  newerAt,
+  olderOnlyBefore,
+  newerOnlyBefore,
+})
+const bothRemove = (olderAt: number, newerAt: number, olderOnlyBefore = 0, newerOnlyBefore = 0): Anchor => ({
+  kind: 'del',
+  olderAt,
+  newerAt,
+  olderOnlyBefore,
+  newerOnlyBefore,
+})
 
 const file = (path: string, patch: string | null, blobSha: string | null = 'blob'): FileChange => ({
   path,
@@ -50,7 +62,7 @@ describe('interdiff', () => {
     expect(interdiff(lines, lines)).toEqual({
       onlyOlder: [],
       onlyNewer: [],
-      anchors: [bothAdd(3, 3), bothRemove(7, 7)],
+      anchors: [bothAdd(3, 3, 0, 0), bothRemove(7, 7, 0, 0)],
     })
   })
 
@@ -60,7 +72,7 @@ describe('interdiff', () => {
     expect(interdiff(older, newer)).toEqual({
       onlyOlder: [added('y', 6)],
       onlyNewer: [added('z', 9)],
-      anchors: [bothAdd(5, 8)],
+      anchors: [bothAdd(5, 8, 0, 0)],
     })
   })
 
