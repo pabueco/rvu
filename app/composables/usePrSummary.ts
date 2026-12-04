@@ -40,16 +40,25 @@ export function usePrSummary() {
   const snapshot = computed(() => (currentPr.value ? (snapshots.value.get(currentPr.value.key) ?? null) : null))
   const counted = computed(() => countedThreads(threads.value.filter(view => view.pr.key === currentPr.value?.key)))
 
-  // Push activity can arrive after the PR opens, at the same head, and it can tell restacks apart better.
-  watch(
-    () => {
-      const s = snapshot.value
-      const from = point.value
-      if (!s || from.kind === 'all') return null
+  /** What's compared: a new PR, head or starting point shows the loading line until it's in. */
+  const comparing = computed(() => {
+    const s = snapshot.value
+    const from = point.value
+    if (!s || from.kind === 'all') return null
 
-      return `${s.pr.key}@${s.pr.headOid}@${from.head}@${s.pushActivityHead ?? ''}`
-    },
-    async (key, _, onCleanup) => {
+    return `${s.pr.key}@${s.pr.headOid}@${from.head}`
+  })
+
+  // A reply moves its thread's side, and push activity arriving after the PR opens tells restacks
+  // apart better. Both change the answer, not what's compared, so the last answer stays until the new one.
+  const answerInputs = computed(() => {
+    const messages = counted.value.map(view => `${view.thread.key}:${view.lastMessage?.id ?? ''}`)
+    return `${snapshot.value?.pushActivityHead ?? ''}|${messages.join()}`
+  })
+
+  watch(
+    [comparing, answerInputs],
+    async ([key], [previousKey], onCleanup) => {
       const superseded = new AbortController()
       onCleanup(() => superseded.abort())
 
@@ -60,7 +69,7 @@ export function usePrSummary() {
         return
       }
 
-      changes.value = { kind: 'loading' }
+      if (key !== previousKey) changes.value = { kind: 'loading' }
       const to = { head: s.pr.headOid, at: nowIso() }
       const loaded = await changesBetween(s, from, to, pushes.value)
       if (superseded.signal.aborted) return
@@ -76,7 +85,7 @@ export function usePrSummary() {
   watch(
     () => currentPr.value && `${currentPr.value.key}@${currentPr.value.headOid}`,
     key => {
-      if (key) prFiles.ensureLoaded()
+      if (key) prFiles.ensureRemoteLoaded()
     },
     { immediate: true },
   )

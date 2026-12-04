@@ -52,6 +52,8 @@ export class FakeGitHub implements HostAdapter {
   private readonly snapshotsByKey = new Map<string, PullSnapshot>()
   /** Each PR's files at its head, and the viewer's Viewed checkboxes on them, by PR key. */
   private readonly prFiles = new Map<string, { files: FileChange[]; viewed: Record<string, ViewedState> }>()
+  /** Compares by `${base}...${head}`. */
+  private readonly compares = new Map<string, CompareResult>()
   /** The index's etag. Only changes to the index move it, as on GitHub. */
   private indexVersion = 1
   private readonly callCounts = new Map<keyof HostAdapter, number>()
@@ -83,6 +85,11 @@ export class FakeGitHub implements HostAdapter {
       structuredClone({ ...current, pr: { ...current.pr, ...change }, events: [...current.events, ...events] }),
     )
     this.indexVersion++
+  }
+
+  /** What comparing `base...head` lists. Any other compare fails. */
+  setCompare(base: string, head: string, compare: CompareResult) {
+    this.compares.set(`${base}...${head}`, structuredClone(compare))
   }
 
   /** The files the PR changes at its head, and which of them the viewer ticked Viewed. */
@@ -431,9 +438,11 @@ export class FakeGitHub implements HostAdapter {
     return `merge-base:${base}..${head}`
   }
 
-  async fetchCompare(): Promise<CompareResult> {
+  async fetchCompare(_repo: string, base: string, head: string): Promise<CompareResult> {
     await this.enter('fetchCompare')
-    throw new Error('unexpected fetchCompare')
+    const compare = this.compares.get(`${base}...${head}`)
+    if (!compare) throw new Error(`unexpected fetchCompare ${base}...${head}`)
+    return structuredClone(compare)
   }
 
   async fetchFileText(_repo: string, commit: string, path: string) {

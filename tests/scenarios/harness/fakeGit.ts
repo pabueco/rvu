@@ -74,6 +74,16 @@ export class FakeGit {
   private readonly branches = new Map<string, LocalBranch>()
   private readonly worktreeLists = new Map<string, string>()
   private readonly worktreeStates = new Map<string, RawWorktreeStatus>()
+  private readonly callCounts = new Map<string, number>()
+
+  /** How often the app ran a `git` command that reads a PR's branch: `localPr` or `diff`. */
+  calls(command: 'localPr' | 'diff') {
+    return this.callCounts.get(command) ?? 0
+  }
+
+  private count(command: 'localPr' | 'diff') {
+    this.callCounts.set(command, this.calls(command) + 1)
+  }
 
   setBranch(checkout: string, branch: string, local: LocalBranch) {
     this.branches.set(`${checkout}:${branch}`, structuredClone(local))
@@ -100,6 +110,7 @@ export class FakeGit {
 
   // fallow-ignore-next-line unused-class-member
   localPr(checkout: string, branch: string, remoteHead: string): RawLocalPr | null {
+    this.count('localPr')
     const local = this.branches.get(`${checkout}:${branch}`)
     if (!local) return null
     return {
@@ -115,6 +126,7 @@ export class FakeGit {
   /** Only a branch from its merge base to its tip is scripted. Any other range, git can't say. */
   // fallow-ignore-next-line unused-class-member
   diff(checkout: string, from: string, to: string): string | null {
+    this.count('diff')
     const local = this.inCheckout(checkout).find(b => b.mergeBase === from && b.tip === to)
     return local ? gitDiffOutput(local.files) : null
   }

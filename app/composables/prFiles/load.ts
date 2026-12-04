@@ -293,16 +293,31 @@ export function checkContent(head: string) {
   if (pr && !contentAt(head)) void load(pr)
 }
 
-/** Loads the PR on screen as the Files tab does, also while it's closed, unless its files are in or on their way. */
-export function ensureLoaded() {
+/** The PR and head a remote-only load is running for. */
+let remoteLoadingKey: string | null = null
+
+/**
+ * Loads only GitHub's files and Viewed marks, and the local seen marks, for the PR on screen,
+ * unless they're in or on their way. No git work and no writes: the Files tab's own load does those.
+ */
+export function ensureRemoteLoaded() {
   const pr = useWorkspace().currentPr.value
   if (!pr) return
 
+  const key = recentKey(pr.key, pr.headOid)
   const current = state.value
   const loaded = current?.prKey === pr.key && current.headOid === pr.headOid && current.remote.status === 'ready'
-  if (loaded || loadingKey.value === recentKey(pr.key, pr.headOid)) return
+  if (loaded || loadingKey.value === key || remoteLoadingKey === key) return
 
-  void load(pr)
+  const load = ++loadCount
+  // A full load this one replaces can't write any more, so it's no longer on its way.
+  loadingKey.value = null
+  remoteLoadingKey = key
+  if (current?.prKey !== pr.key || current.headOid !== pr.headOid) switchTo(pr)
+
+  void loadRemote(pr, load).finally(() => {
+    if (remoteLoadingKey === key) remoteLoadingKey = null
+  })
 }
 
 export function reload() {
