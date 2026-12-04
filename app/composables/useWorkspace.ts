@@ -69,11 +69,13 @@ import {
 } from './workspace/threadActions'
 import { publish } from './workspace/unconfirmed'
 import {
+  currentCountedThreads,
   currentGroups,
   currentLinkComments,
   currentPr,
   currentPrLinks,
   currentRoleCounts,
+  currentSnapshot,
   currentStack,
   currentThreadTree,
   filterableFolder,
@@ -86,6 +88,7 @@ import {
   mainThread,
   overviewItems,
   overviewRepo,
+  ownsCurrentPr,
   policy,
   prHeaderOf,
   providerModeOf,
@@ -188,6 +191,9 @@ export function useWorkspace() {
     selectedThread,
     prTab,
     currentPr,
+    currentSnapshot,
+    ownsCurrentPr,
+    currentCountedThreads,
     sidebar,
     overviewItems,
     currentStack,

@@ -2,15 +2,13 @@
 import type { DropdownMenuItem } from '@nuxt/ui'
 import { agoLabel } from '@core/domain/preview'
 import type { PrPush } from '@core/domain/prPushes'
-import { isAuthor } from '@core/domain/roles'
 import type { StartingPointChoice } from '@core/domain/startingPoint'
 import { plural } from '@core/domain/words'
-import { countedThreads } from '@core/views/changesSince'
 import { pointLabel, pushDescription, pushMenuEntries } from '@core/views/summaryCard'
 import { SUMMARY_BADGES } from '~/lib/badges'
 
 // Where re-reviewing the PR on screen starts, and the menu to start elsewhere.
-const { currentPr, viewer, threads } = useWorkspace()
+const { currentPr, ownsCurrentPr, currentCountedThreads } = useWorkspace()
 const { pushes, choice, fellBack, options, pick } = useStartingPoint()
 const now = useNow(60_000)
 
@@ -44,13 +42,11 @@ const optionItems = computed((): MenuItem[] =>
   })),
 )
 
-const own = computed(() => Boolean(currentPr.value && viewer.value && isAuthor(currentPr.value, viewer.value)))
-const counted = computed(() => countedThreads(threads.value.filter(view => view.pr.key === currentPr.value?.key)))
-
 function pushDetail(push: PrPush): string | undefined {
   if (!currentPr.value) return undefined
 
-  return pushDescription(pushChanges.value.get(push.key), currentPr.value, own.value, counted.value)
+  const result = pushChanges.value.get(push.key)
+  return pushDescription(result, currentPr.value, ownsCurrentPr.value, currentCountedThreads.value)
 }
 
 const pushItems = computed((): MenuItem[] => {

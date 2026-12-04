@@ -3,7 +3,7 @@ import { seenState } from '@core/domain/fileSeen'
 import type { PrPush } from '@core/domain/prPushes'
 import { sincePush, type SinceHead } from '@core/domain/startingPoint'
 import type { PullSnapshot } from '@core/domain/types'
-import { countedThreads, loadChangesSince, type ChangesSinceResult } from '@core/views/changesSince'
+import { loadChangesSince, type ChangesSinceResult } from '@core/views/changesSince'
 import { MENU_PUSHES, type ChangesState } from '@core/views/summaryCard'
 import { branchHead } from '@core/views/threadChanges'
 import { nowIso } from '~/lib/time'
@@ -32,13 +32,10 @@ function changesBetween(snapshot: PullSnapshot, from: SinceHead, to: SinceHead, 
 
 /** What changed since the starting point on the PR on screen. Reloads when the PR, its head or the point changes. Null on All changes. */
 export function usePrSummary() {
-  const { currentPr, snapshots, threads } = useWorkspace()
+  const { currentPr, currentSnapshot: snapshot, currentCountedThreads: counted } = useWorkspace()
   const { point, pushes } = useStartingPoint()
   const prFiles = usePrFiles()
   const changes = shallowRef<ChangesState | null>(null)
-
-  const snapshot = computed(() => (currentPr.value ? (snapshots.value.get(currentPr.value.key) ?? null) : null))
-  const counted = computed(() => countedThreads(threads.value.filter(view => view.pr.key === currentPr.value?.key)))
 
   /** What's compared: a new PR, head or starting point shows the loading line until it's in. */
   const comparing = computed(() => {
@@ -100,15 +97,13 @@ export function usePrSummary() {
     return new Set(seen.map(file => file.path))
   })
 
-  return { changes: shallowReadonly(changes), counted, seenPaths }
+  return { changes: shallowReadonly(changes), seenPaths }
 }
 
 /** Each push's own changes, loaded once `enabled` turns on, for the newest MENU_PUSHES pushes. Keyed by push. */
 export function usePushChanges(pushes: MaybeRefOrGetter<PrPush[]>, enabled: MaybeRefOrGetter<boolean>) {
-  const { currentPr, snapshots } = useWorkspace()
+  const { currentSnapshot: snapshot } = useWorkspace()
   const results = shallowRef(new Map<string, ChangesSinceResult>())
-
-  const snapshot = computed(() => (currentPr.value ? (snapshots.value.get(currentPr.value.key) ?? null) : null))
   const listed = computed(() =>
     toValue(pushes)
       .filter(push => push.before !== null)

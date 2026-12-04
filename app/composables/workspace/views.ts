@@ -16,12 +16,13 @@ import {
 } from '@core/domain/prLinks'
 import type { PrProgress } from '@core/domain/prProgress'
 import { titleParserFor } from '@core/domain/prTitle'
-import { deriveRole, type PrRole } from '@core/domain/roles'
+import { deriveRole, isAuthor, type PrRole } from '@core/domain/roles'
 import { findStackName } from '@core/domain/stackNames'
 import { isYourMove } from '@core/domain/stackTurn'
 import { DEFAULT_POLICY, hasGraphiteComment, type StatePolicy } from '@core/domain/threadState'
 import { deriveThreadViews, type ThreadView } from '@core/domain/threadView'
 import type { PullRequest, PullSnapshot } from '@core/domain/types'
+import { countedThreads } from '@core/views/changesSince'
 import { type FilterableFolder, folderById, isFilterable, isThreadFolder } from '@core/views/folders'
 import { buildOverviewItems, groupByTurn, type OverviewItem } from '@core/views/overview'
 import { filterByRole, roleCounts, type RoleCounts } from '@core/views/roleFilter'
@@ -264,9 +265,21 @@ export const currentStack = computed<StackView | null>(() => {
   return stackViews.value.get(pr.repo)?.find(stack => stack.members.some(m => m.pr.key === pr.key)) ?? null
 })
 
-const sources = computed(() => linkSources(linkRules.value))
+export const currentSnapshot = computed(() =>
+  currentPr.value ? (snapshots.value.get(currentPr.value.key) ?? null) : null,
+)
 
-const currentSnapshot = computed(() => (currentPr.value ? (snapshots.value.get(currentPr.value.key) ?? null) : null))
+/** Whether the viewer wrote the current PR. */
+export const ownsCurrentPr = computed(() =>
+  Boolean(currentPr.value && viewer.value && isAuthor(currentPr.value, viewer.value)),
+)
+
+/** The current PR's threads a re-review counts (spec §2, "Which threads count"). */
+export const currentCountedThreads = computed(() =>
+  countedThreads(threads.value.filter(view => view.pr.key === currentPr.value?.key)),
+)
+
+const sources = computed(() => linkSources(linkRules.value))
 
 /** Links that tools posted on the current PR, such as its Linear issues. */
 export const currentPrLinks = computed<PrLinkGroup[]>(() =>

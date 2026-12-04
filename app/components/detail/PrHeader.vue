@@ -4,7 +4,7 @@ import { PR_STATE_LABELS, prState } from '@core/domain/prStatus'
 import { PR_STATE_BADGES } from '~/lib/badges'
 import { shortcutKeys, type ShortcutId } from '~/lib/shortcuts'
 
-const { currentPr, selection, snapshots, titleParser } = useWorkspace()
+const { currentPr, currentSnapshot: snapshot, selection, titleParser } = useWorkspace()
 const commands = usePrCommands()
 
 const now = useNow(60_000)
@@ -15,8 +15,6 @@ const parsed = computed(() => (currentPr.value ? titleParser.value(currentPr.val
 const kind = computed(() => [parsed.value?.type, parsed.value?.scope].filter(Boolean).join(' · '))
 
 const state = computed(() => (currentPr.value ? prState(currentPr.value) : null))
-
-const snapshot = computed(() => (currentPr.value ? (snapshots.value.get(currentPr.value.key) ?? null) : null))
 
 const checks = computed(() => currentPr.value?.signals?.checks ?? null)
 const conflicting = computed(() => currentPr.value?.signals?.mergeable === 'conflicting')

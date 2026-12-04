@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { shortAgo } from '@core/domain/preview'
-import { isAuthor } from '@core/domain/roles'
 import { threadsForAgent } from '@core/domain/threadForAgent'
 import { plural } from '@core/domain/words'
 import { GONE_NOTE } from '@core/views/changesSince'
@@ -8,7 +7,7 @@ import { summaryCard } from '@core/views/summaryCard'
 import { SUMMARY_BADGES } from '~/lib/badges'
 
 // On top of a PR's conversation: what waits on the viewer, and what changed since the starting point.
-const { currentPr, currentGroups, mainThread, viewer, arrivedAt } = useWorkspace()
+const { currentPr, currentGroups, mainThread, viewer, arrivedAt, ownsCurrentPr, currentCountedThreads } = useWorkspace()
 const { point, pointPushes, fellBack, recordLook } = useStartingPoint()
 
 // Only navigating to the PR counts as looking. A sync while it's shown leaves `arrivedAt` alone,
@@ -22,12 +21,11 @@ watch(
   { immediate: true },
 )
 
-const { changes, counted, seenPaths } = usePrSummary()
+const { changes, seenPaths } = usePrSummary()
 const { summaryFolded, setSummaryFolded } = usePreferences()
 const copy = useCopy()
 const now = useNow(60_000)
 
-const own = computed(() => Boolean(currentPr.value && viewer.value && isAuthor(currentPr.value, viewer.value)))
 const waiting = computed(() => currentGroups.value.find(group => group.key === 'needs_you')?.threads ?? [])
 
 const card = computed(() => {
@@ -37,9 +35,9 @@ const card = computed(() => {
   return summaryCard({
     pr,
     viewer: viewer.value.login,
-    own: own.value,
+    own: ownsCurrentPr.value,
     waiting: waiting.value,
-    counted: counted.value,
+    counted: currentCountedThreads.value,
     askedAgain: mainThread.value?.reviewRequest ?? null,
     note: fellBack.value ? GONE_NOTE : null,
     seenPaths: seenPaths.value,
@@ -137,7 +135,7 @@ function copyForAgent() {
           </template>
         </UButton>
         <UButton
-          v-if="own"
+          v-if="ownsCurrentPr"
           label="Copy for agent"
           icon="i-lucide-bot"
           variant="outline"

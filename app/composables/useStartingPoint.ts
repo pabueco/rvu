@@ -26,10 +26,9 @@ export interface StartingPointOption {
 
 /** Where re-reviewing the PR on screen starts, the options to start elsewhere, and recording a look at it. */
 export function useStartingPoint() {
-  const { currentPr, snapshots, viewer, seenHeads, arrivedAt } = useWorkspace()
+  const { currentSnapshot: snapshot, viewer, seenHeads, arrivedAt } = useWorkspace()
   const attempt = useAttempt()
 
-  const snapshot = computed(() => (currentPr.value ? (snapshots.value.get(currentPr.value.key) ?? null) : null))
   const pushes = computed(() => (snapshot.value ? prPushes(snapshot.value) : []))
 
   const context = computed<StartingPointContext | null>(() => {
