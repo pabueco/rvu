@@ -64,6 +64,10 @@ interface History {
   gone?: string[]
   /** Commits that are missing until a fetch brings them. */
   unfetched?: string[]
+  /** File texts by `${commit}:${path}`. Without one, a file's text names its path and commit. */
+  files?: Record<string, string>
+  /** What `git merge-file` answers, by its sides as `${ours} ${base} ${theirs}`. Without one, git can't say. */
+  merges?: Record<string, { text: string; conflicts: number }>
 }
 
 interface CheckoutHistory {
@@ -72,6 +76,8 @@ interface CheckoutHistory {
   diffs: Record<string, FileChange[]>
   missing: Set<string>
   gone: Set<string>
+  files: Record<string, string>
+  merges: Record<string, { text: string; conflicts: number }>
 }
 
 /**
@@ -104,13 +110,15 @@ export class FakeGit {
     this.branches.set(`${checkout}:${branch}`, structuredClone(local))
   }
 
-  setHistory(checkout: string, { repo, parents, diffs, gone = [], unfetched = [] }: History) {
+  setHistory(checkout: string, { repo, parents, diffs, gone = [], unfetched = [], files = {}, merges = {} }: History) {
     this.histories.set(checkout, {
       repo,
       graph: commitGraph(parents),
       diffs: structuredClone(diffs),
       missing: new Set([...unfetched, ...gone]),
       gone: new Set(gone),
+      files: { ...files },
+      merges: structuredClone(merges),
     })
   }
 
@@ -242,7 +250,13 @@ export class FakeGit {
     const history = this.histories.get(checkout)
     if (history?.missing.has(commit)) return null
     const known = history ? history.graph.has(commit) : this.inCheckout(checkout).length > 0
-    return known ? `${path} at ${commit}, from ${checkout}` : null
+    if (!known) return null
+    return history?.files[`${commit}:${path}`] ?? `${path} at ${commit}, from ${checkout}`
+  }
+
+  // fallow-ignore-next-line unused-class-member
+  mergeFile(checkout: string, ours: string, base: string, theirs: string): { text: string; conflicts: number } | null {
+    return this.histories.get(checkout)?.merges[`${ours} ${base} ${theirs}`] ?? null
   }
 
   private inCheckout(checkout: string) {

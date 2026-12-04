@@ -74,7 +74,7 @@ export const tauri = {
   gitRemotes: async checkout => currentWorld().git.remotes(checkout),
   gitMergeBase: async (checkout, a, b) => currentWorld().git.mergeBase(checkout, a, b),
   gitRevList: async (checkout, base, head) => currentWorld().git.revList(checkout, base, head),
-  gitMergeFile: async () => null,
+  gitMergeFile: async (checkout, ours, base, theirs) => currentWorld().git.mergeFile(checkout, ours, base, theirs),
   tauriApfel: {
     modelInfo: async () => currentWorld().llm.modelInfo(),
     generate: async request => currentWorld().llm.generate(request),

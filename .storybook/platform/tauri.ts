@@ -59,6 +59,8 @@ export interface StoryHistory {
   diffs: Record<string, FileChange[] | 'pending' | 'failing'>
   /** Commits the checkout lacks and no remote serves. */
   gone?: string[]
+  /** What `git merge-file` answers, by its sides as `${ours} ${base} ${theirs}`. Without one, git can't say. */
+  merges?: Record<string, { text: string; conflicts: number }>
 }
 
 /**
@@ -116,5 +118,6 @@ export const gitRevList: typeof real.gitRevList = async (_checkout, base, head) 
   if (!story?.has(base) || !story.has(head)) return null
   return story.graph.commitsSince(base, head)
 }
-export const gitMergeFile: typeof real.gitMergeFile = async () => null
+export const gitMergeFile: typeof real.gitMergeFile = async (_checkout, ours, base, theirs) =>
+  storyGit.history?.merges?.[`${ours} ${base} ${theirs}`] ?? null
 export const EMPTY_BLOB: typeof real.EMPTY_BLOB = 'e69de29bb2d1d6434b8b29ae775ad8c2e48c5391'

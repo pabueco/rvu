@@ -1,13 +1,18 @@
 import preview from '../../../.storybook/preview'
 import {
   API,
+  exportMerge,
   fileTexts,
+  parentPushMissing,
   prFiles,
   prFilesHistory,
   prs,
+  reviewedFiles,
+  reviewedThenPushed,
   sendingComment,
   sendingCommentDraft,
   snapshots,
+  type SummaryFixture,
 } from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
 import { withWorkspace } from '../../../.storybook/workspace'
@@ -55,4 +60,53 @@ export const CommentSending = meta.story({
     }),
     picked('server/export.ts'),
   ],
+})
+
+/** The PR sam reviewed on s1, which jonas pushed to since, on its Files tab with `path` picked. */
+const sinceReview = ({ snapshot, history, seenHeads }: SummaryFixture, path: string) => [
+  withWorkspace({
+    snapshots: [snapshot],
+    history,
+    seenHeads,
+    selection: { kind: 'pr', prKey: snapshot.pr.key },
+    prFiles: { ...prFiles, headOid: snapshot.pr.headOid },
+    files: reviewedFiles,
+  }),
+  picked(path),
+]
+
+/** Only the line s3 reworded since sam's review, with jonas's thread at it. */
+export const SinceYourReview = meta.story({ decorators: sinceReview(reviewedThenPushed, 'server/export.ts') })
+
+/** The pushes since left the test as sam reviewed it, so its whole change shows, saying so. */
+export const UnchangedSinceYourReview = meta.story({
+  decorators: sinceReview(reviewedThenPushed, 'server/export.test.ts'),
+})
+
+/** s1's changes didn't apply cleanly onto the new base, so this is s1 against s3, base changes and all. */
+export const BaseChangesMayShow = meta.story({
+  decorators: sinceReview(
+    {
+      ...reviewedThenPushed,
+      history: { ...reviewedThenPushed.history, merges: { [exportMerge]: { text: '', conflicts: 1 } } },
+    },
+    'server/export.ts',
+  ),
+})
+
+/** s1 sits on a parent push GitHub left off the timeline, so the whole change shows, saying why. */
+export const CantTellSinceReview = meta.story({ decorators: sinceReview(parentPushMissing, 'server/export.ts') })
+
+/** The comparison is still out. */
+export const ComparingSince = meta.story({
+  decorators: sinceReview(
+    {
+      ...reviewedThenPushed,
+      history: {
+        ...reviewedThenPushed.history,
+        diffs: { ...reviewedThenPushed.history.diffs, [`${prs.rateLimit.baseOid}..s3`]: 'pending' },
+      },
+    },
+    'server/export.ts',
+  ),
 })

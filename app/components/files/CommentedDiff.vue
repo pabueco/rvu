@@ -14,6 +14,11 @@ const props = defineProps<{
   patch: string
   loadContents?: () => Promise<{ old: string; new: string }>
   wholeFile?: boolean
+  /**
+   * The old side isn't GitHub's, as Local's merge base or a diff since the starting point, so its
+   * line numbers can't take a comment. Threads on it go above the first hunk.
+   */
+  newSideOnly?: boolean
   /** What scrolls the diff, to bring lines into view. */
   scroller: HTMLElement | null
 }>()
@@ -27,7 +32,16 @@ const commenting = computed(() => files.canCommentOn(props.file.path))
 const drafts = computed(() =>
   newCommentsOn(props.pr.key, props.file.path).filter(draft => files.showsPlace(props.file.path, draft.anchor.place)),
 )
-const items = computed(() => commentItems(files.threadsShownFor(props.file.path), drafts.value, props.pr.headOid))
+const items = computed(() => {
+  const all = commentItems(files.threadsShownFor(props.file.path), drafts.value, props.pr.headOid)
+  if (!props.newSideOnly) return all
+
+  const onOldSide = all.onLines.filter(item => item.lines.side === 'old')
+  return {
+    above: [...all.above, ...onOldSide.map((item): CommentItem => ({ ...item, lines: null }))],
+    onLines: all.onLines.filter(item => item.lines.side === 'new'),
+  }
+})
 const itemOf = computed(
   () => new Map<string, CommentItem>([...items.value.above, ...items.value.onLines].map(item => [item.key, item])),
 )
@@ -151,9 +165,8 @@ async function startComment(place: CommentPlace) {
   )
 }
 
-/** Locally, the old side is the local merge base, whose line numbers may not be GitHub's. */
 function onComment(lines: SideLines) {
-  if (files.source.value === 'local' && lines.side === 'old') return
+  if (props.newSideOnly && lines.side === 'old') return
   void startComment({ subject: 'lines', ...lines, startSide: lines.side })
 }
 

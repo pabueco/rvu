@@ -1,7 +1,10 @@
-import type { Actor, CommentPlace, PullSnapshot, ThreadRecord } from '@core/domain/types'
+import { SqliteStore } from '@adapters/store/sqliteStore'
+import { BASE_CHANGES_NOTE } from '@core/domain/diffSince'
+import type { FileChange } from '@core/domain/prFiles'
+import type { Actor, CommentPlace, ConvEvent, PullSnapshot, ThreadRecord } from '@core/domain/types'
 import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
 import { describe, expect, it } from 'vitest'
-import { anna, codeThread, comment, fileChange, pr, snapshot } from '@core/testing/builders'
+import { anna, codeThread, comment, fileChange, me, pr, snapshot } from '@core/testing/builders'
 import { boot } from './harness/driver'
 import { addFileSeenToDb, addRepoToDb, createWorld } from './harness/world'
 
@@ -450,5 +453,156 @@ describe('comments', () => {
 
     expect(app.canCommentOn('a.ts')).toBe(false)
     expect(app.canCommentOn('b.ts')).toBe(true)
+  })
+})
+
+describe('the diff since the starting point', () => {
+  const lettersWith = (changed: Record<number, string>) =>
+    ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((line, i) => changed[i + 1] ?? line).join('\n') + '\n'
+
+  // The viewer reviewed h1, which changed line 2 of a.ts. anna then pushed h2, which also changed line 7.
+  const BASE_A = lettersWith({})
+  const H1_A = lettersWith({ 2: 'B' })
+  const H2_A = lettersWith({ 2: 'B', 7: 'G' })
+  const atH1 = fileChange('a.ts', { patch: '@@ -2 +2 @@\n-b\n+B' })
+  const atH2 = fileChange('a.ts', { patch: '@@ -2 +2 @@\n-b\n+B\n@@ -7 +7 @@\n-g\n+G' })
+  // h1's own changes laid onto h2's base, which is h1's too.
+  const H1_ON_BASE = 'base:a.ts base:a.ts h1:a.ts'
+
+  /** anna's PR 1 with a.ts and b.ts, which the viewer reviewed on h1 before anna pushed h2. */
+  async function reviewedThenPushed({
+    diffs = { 'base..h1': [atH1, fileChange('b.ts')], 'base..h2': [atH2, fileChange('b.ts')] },
+    merged = { text: H1_A, conflicts: 0 },
+    listed = [fileChange('a.ts'), fileChange('b.ts')],
+    parents = { base: [], h1: ['base'], h2: ['base'] },
+    baseChanges = [],
+  }: {
+    diffs?: Record<string, FileChange[]>
+    merged?: { text: string; conflicts: number }
+    listed?: FileChange[]
+    parents?: Record<string, string[]>
+    baseChanges?: PullSnapshot['baseChanges']
+  } = {}) {
+    const world = createWorld()
+    const theirs = pr(1, { author: anna, headOid: 'h2' })
+    const review: ConvEvent = {
+      id: 'R1',
+      kind: 'review',
+      prKey: theirs.key,
+      at: '2025-12-31T10:00:00Z',
+      actor: me,
+      body: 'Looks good',
+      reviewState: 'COMMENTED',
+      commit: 'h1',
+    }
+    const push: ConvEvent = {
+      id: 'P1',
+      kind: 'push',
+      prKey: theirs.key,
+      at: '2025-12-31T11:00:00Z',
+      actor: anna,
+      commit: 'h2',
+    }
+    world.github.seed(snapshot(theirs, { events: [review, push], baseChanges }))
+    world.github.setFiles(theirs.key, listed)
+    world.git.setHistory(CHECKOUT, {
+      repo: 'o/r',
+      parents,
+      diffs,
+      files: { 'base:a.ts': BASE_A, 'h1:a.ts': H1_A, 'h2:a.ts': H2_A },
+      merges: { [H1_ON_BASE]: merged },
+    })
+    await addRepoToDb(world, 'o/r')
+    await new SqliteStore(world.db).setSetting('checkouts', { 'o/r': CHECKOUT })
+
+    const app = await boot(world)
+    await app.openFiles(1)
+    return app
+  }
+
+  /** What the diff shows once `path` is picked, as the Files tab's diff asks for it. */
+  async function diffOf(app: Awaited<ReturnType<typeof boot>>, path: string) {
+    // After boot, so they're the booted app's own modules.
+    const { usePrFiles } = await import('~/composables/usePrFiles')
+    const { useDiffSince } = await import('~/composables/useDiffSince')
+    const files = usePrFiles()
+    files.select(path)
+    const { shown } = useDiffSince(files.selectedFile)
+    await app.settle()
+    return shown.value
+  }
+
+  const WHOLE = 'This is the PR’s whole change.'
+
+  it('a changed file shows only its changes since the review', async () => {
+    const app = await reviewedThenPushed()
+
+    const shown = await diffOf(app, 'a.ts')
+
+    expect(shown).toMatchObject({
+      kind: 'since',
+      file: { path: 'a.ts', additions: 1, deletions: 1, patch: '@@ -4,5 +4,5 @@\n d\n e\n f\n-g\n+G\n h' },
+      note: null,
+    })
+    expect(shown?.kind === 'since' && (await shown.loadContents())).toEqual({ old: H1_A, new: H2_A })
+  })
+
+  it('an unchanged file shows its whole change with a note', async () => {
+    const app = await reviewedThenPushed()
+
+    expect(await diffOf(app, 'b.ts')).toEqual({ kind: 'whole', note: `Unchanged since your review. ${WHOLE}` })
+  })
+
+  it('the diff says why it shows the whole change', async () => {
+    const failed = await reviewedThenPushed({ diffs: { 'base..h1': [atH1] } })
+    expect(await diffOf(failed, 'a.ts')).toEqual({
+      kind: 'whole',
+      note: `Can’t show only what changed since your review: couldn’t compare. ${WHOLE}`,
+    })
+
+    // h1 sits on q0, a head of the parent PR no record names, and the parent was force pushed since.
+    const unknownParent = await reviewedThenPushed({
+      parents: { m0: [], base: ['m0'], q0: ['m0'], h1: ['q0'], h2: ['base'] },
+      baseChanges: [{ kind: 'force_push', at: '2025-12-31T10:30:00Z', before: 'q1', after: 'base' }],
+    })
+    expect(await diffOf(unknownParent, 'a.ts')).toEqual({
+      kind: 'whole',
+      note: `Can’t show only what changed since your review: can’t tell what changed. ${WHOLE}`,
+    })
+  })
+
+  it('a file that can’t be read shows its whole change with the reason', async () => {
+    const app = await reviewedThenPushed()
+    app.world.git.failNextShowFile()
+
+    const shown = await diffOf(app, 'a.ts')
+
+    expect(shown?.kind).toBe('whole')
+    expect(shown?.kind === 'whole' && shown.note).toMatch(
+      /^Can’t show only what changed since your review: git couldn’t read a\.ts at h[12]\. This is the PR’s whole change\.$/,
+    )
+  })
+
+  it("old changes that don't apply show the plain diff with a note", async () => {
+    const app = await reviewedThenPushed({ merged: { text: 'conflicted', conflicts: 1 } })
+
+    expect(await diffOf(app, 'a.ts')).toMatchObject({
+      kind: 'since',
+      file: { patch: '@@ -4,5 +4,5 @@\n d\n e\n f\n-g\n+G\n h' },
+      note: BASE_CHANGES_NOTE,
+    })
+  })
+
+  it("a deleted file's diff since has no new side", async () => {
+    const removed = fileChange('a.ts', { status: 'removed', blobSha: null, patch: '@@ -1,8 +0,0 @@' })
+    const app = await reviewedThenPushed({
+      diffs: { 'base..h1': [atH1, fileChange('b.ts')], 'base..h2': [removed, fileChange('b.ts')] },
+      listed: [removed, fileChange('b.ts')],
+    })
+
+    const shown = await diffOf(app, 'a.ts')
+
+    expect(shown).toMatchObject({ kind: 'since', file: { status: 'removed', additions: 0, deletions: 8 } })
+    expect(shown?.kind === 'since' && (await shown.loadContents())).toEqual({ old: H1_A, new: '' })
   })
 })

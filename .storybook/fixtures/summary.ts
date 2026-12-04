@@ -3,6 +3,7 @@ import type { FileChange } from '@core/domain/prFiles'
 import type { SeenHeads } from '@core/domain/startingPoint'
 import type { Actor, ConvEvent, PullRequest, PullSnapshot, PushActivity, ThreadRecord } from '@core/domain/types'
 import type { StoryHistory } from '../platform/tauri'
+import { fileTextsAt } from './files'
 import { anna, coderabbit, fixAgent, jonas, sam } from './people'
 import { prs, snapshotOf, threads } from './prs'
 import { daysAgo, hoursAgo, minutesAgo } from './time'
@@ -110,6 +111,21 @@ const ratePushes = pushHistory(rateLimit, [
   { after: 's3', before: 's2', at: minutesAgo(30), actor: jonas, forced: true },
 ])
 
+// export.ts as the Files tab reads it: s3 rewords the 429's message on line 11, under jonas's thread.
+const EXPORT = 'server/export.ts'
+const atReview = fileTextsAt('s1')
+const reviewedExport = atReview[`s1:${EXPORT}`]!
+
+/** The PR's files at s1 and at s3, keyed `${commit}:${path}`, for its diff since sam's review. */
+export const reviewedFiles: Record<string, string> = {
+  ...atReview,
+  ...fileTextsAt('s3'),
+  [`s3:${EXPORT}`]: reviewedExport.replace("'Too many exports'", "'Too many exports, try again in a minute'"),
+}
+
+/** s1's changes to export.ts laid onto s3's base, which is s1's too, as `git merge-file` keys them. */
+export const exportMerge = `${rateLimit.baseOid}:${EXPORT} ${rateLimit.baseOid}:${EXPORT} s1:${EXPORT}`
+
 /** Someone else's PR the viewer reviewed, pushed to twice since, with a reply waiting on them. */
 export const reviewedThenPushed: SummaryFixture = {
   snapshot: {
@@ -131,12 +147,15 @@ export const reviewedThenPushed: SummaryFixture = {
     reviewRequestedAt: { sam: minutesAgo(10) },
     reviewRequestedBy: { sam: jonas.login },
   },
-  history: onBase(rateLimit.baseOid, {
-    s0: [asked],
-    s1: [asked, limitTest],
-    s2: [reworked, limitTest, limiter],
-    s3: [reworked, limitTest, limiter],
-  }),
+  history: {
+    ...onBase(rateLimit.baseOid, {
+      s0: [asked],
+      s1: [asked, limitTest],
+      s2: [reworked, limitTest, limiter],
+      s3: [reworked, limitTest, limiter],
+    }),
+    merges: { [exportMerge]: { text: reviewedExport, conflicts: 0 } },
+  },
   seenHeads: {
     [rateLimit.key]: { last: { head: 's3', at: minutesAgo(20) }, before: { head: 's2', at: hoursAgo(4) } },
   },

@@ -2,7 +2,7 @@ import { plural } from '../domain/words'
 import type { StartingPointChoice } from '../domain/startingPoint'
 import type { PrPush } from '../domain/prPushes'
 import { GONE_NOTE } from './changesSince'
-import { pushActorOf, type ChangesState } from './summaryCard'
+import { pointLabel, pushActorOf, type ChangesState } from './summaryCard'
 import { UNKNOWN_PARENT } from './threadChanges'
 
 /** What follows the starting point in the Files status line, and the sentence behind it. */
@@ -47,3 +47,35 @@ export function unchangedLabel(count: number, choice: StartingPointChoice, pushe
     }
   }
 }
+
+const WHOLE_CHANGE = 'This is the PR’s whole change.'
+
+/** The diff's note on a file that didn't change since the starting point. */
+export function unchangedNote(choice: StartingPointChoice, pushes: PrPush[]): string {
+  return `Unchanged ${sinceWhen(choice, pushes)}. ${WHOLE_CHANGE}`
+}
+
+/** The diff's note when the comparison couldn't say what changed since the starting point. */
+export function notComparedNote(
+  choice: StartingPointChoice,
+  pushes: PrPush[],
+  changes: Extract<ChangesState, { kind: 'failed' | 'unknown_parent' | 'gone' }>,
+): string {
+  // The status line's words, whose reason is in its tooltip.
+  const status = sinceStatus(changes, false, 0).text
+  return cantShowSince(choice, pushes, lowerFirst(status))
+}
+
+/** The diff's note when the file's versions couldn't be read, with git's reason. */
+export function unreadNote(choice: StartingPointChoice, pushes: PrPush[], reason: string): string {
+  return cantShowSince(choice, pushes, reason.replace(/\.$/, ''))
+}
+
+function cantShowSince(choice: StartingPointChoice, pushes: PrPush[], why: string): string {
+  return `Can’t show only what changed ${sinceWhen(choice, pushes)}: ${why}. ${WHOLE_CHANGE}`
+}
+
+/** "since your review", "from jonas’s push": the starting point's label, inside a sentence. */
+const sinceWhen = (choice: StartingPointChoice, pushes: PrPush[]) => lowerFirst(pointLabel(choice, pushes))
+
+const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1)

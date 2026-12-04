@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { diffSince, fileVersions } from './diffSince'
+import { diffSince, fileVersions, sinceFile } from './diffSince'
 import type { Compared } from './changeUnderThread'
 import type { FileChange } from './prFiles'
 
@@ -91,5 +91,35 @@ describe('diffSince', () => {
     const result = diffSince({ merged: 'a\n', oldHead: 'a\n', newHead: 'b\n' })
 
     expect(result.patch.startsWith('@@')).toBe(true)
+  })
+})
+
+describe('sinceFile', () => {
+  it('takes the patch since and counts its lines', () => {
+    const since = diffSince({ merged: 'a\nb\n', oldHead: 'a\nb\n', newHead: 'a\nc\nd\n' })
+
+    expect(sinceFile(change('a.ts', { additions: 9, deletions: 9 }), since)).toMatchObject({
+      path: 'a.ts',
+      status: 'modified',
+      additions: 2,
+      deletions: 1,
+      patch: since.patch,
+    })
+  })
+
+  it('a file the older side added too is modified since', () => {
+    const since = diffSince({ merged: 'a\n', oldHead: 'a\n', newHead: 'b\n' })
+
+    expect(sinceFile(change('a.ts', { status: 'added' }), since)?.status).toBe('modified')
+  })
+
+  it('a removed file stays removed', () => {
+    const since = diffSince({ merged: 'a\n', oldHead: 'a\n', newHead: '' })
+
+    expect(sinceFile(change('a.ts', { status: 'removed' }), since)).toMatchObject({ status: 'removed', deletions: 1 })
+  })
+
+  it('is null when nothing differs since', () => {
+    expect(sinceFile(change('a.ts'), diffSince({ merged: 'a\n', oldHead: 'x\n', newHead: 'a\n' }))).toBeNull()
   })
 })

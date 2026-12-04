@@ -231,10 +231,13 @@ export const prFilesHistory: StoryHistory = {
   diffs: {},
 }
 
-/** Both sides of each file, keyed `${commit}:${path}` as the story's git looks them up. */
-export const fileTexts: Record<string, string> = Object.fromEntries(
-  samples.flatMap(s => [
-    [`${pr.baseOid}:${s.change.path}`, s.old],
-    [`${pr.headOid}:${s.change.path}`, s.new],
-  ]),
-)
+/** Both sides of each file with the PR's head at `head`, keyed `${commit}:${path}` as the story's git looks them up. */
+export const fileTextsAt = (head: string): Record<string, string> =>
+  Object.fromEntries(
+    samples.flatMap(s => [
+      [`${pr.baseOid}:${s.change.path}`, s.old],
+      [`${head}:${s.change.path}`, s.new],
+    ]),
+  )
+
+export const fileTexts = fileTextsAt(pr.headOid)

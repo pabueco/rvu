@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { filePatch, isGenerated } from '@core/domain/prFiles'
 import { plural } from '@core/domain/words'
+import { SUMMARY_BADGES } from '~/lib/badges'
 import { shortcutKeys } from '~/lib/shortcuts'
 
 const files = usePrFiles()
@@ -10,9 +11,31 @@ const { currentPr } = useWorkspace()
 
 const file = computed(() => files.selectedFile.value)
 const seen = computed(() => (file.value ? files.seenOf(file.value) : null))
-const patch = computed(() => file.value && filePatch(file.value))
+
+const { shown: sinceShown } = useDiffSince(file)
+const since = computed(() => (sinceShown.value?.kind === 'since' ? sinceShown.value : null))
+/** The file as the diff shows it: since the starting point where it can, else its whole change. */
+const diffFile = computed(() => since.value?.file ?? file.value)
+const sinceNote = computed(() => {
+  const shown = sinceShown.value
+  return shown && shown.kind !== 'loading' ? shown.note : null
+})
+const comparing = computed(() => sinceShown.value?.kind === 'loading')
+const stats = computed(() => ({
+  additions: diffFile.value?.additions ?? 0,
+  deletions: diffFile.value?.deletions ?? 0,
+  changedFiles: 1,
+}))
+/** A diff since and the whole change never share a renderer. */
+const diffKey = computed(() => `${files.source.value}:${since.value ? 'since' : 'whole'}:${file.value?.path}`)
+/** Neither Local's merge base nor a diff since's older side is GitHub's, so their lines take no comments. */
+const newSideOnly = computed(() => files.source.value === 'local' || since.value !== null)
+
+const patch = computed(() => diffFile.value && filePatch(diffFile.value))
 /** One function per file, so the diff isn't set up again whenever this renders. */
 const loadContents = computed(() => {
+  if (since.value) return since.value.loadContents
+
   const shownFile = file.value
   return shownFile ? () => files.loadContents(shownFile) : undefined
 })
@@ -65,7 +88,7 @@ const emptyMessage = computed(() => {
 
 /** Why there are no lines to show, or null when there are. */
 const noLines = computed(() => {
-  if (!file.value || file.value.patch) return null
+  if (!file.value || diffFile.value?.patch) return null
   if (file.value.status === 'renamed') return `Renamed from ${file.value.previousPath}, with no changes.`
   return 'No diff to show. It’s a binary file, or too large.'
 })
@@ -73,7 +96,7 @@ const noLines = computed(() => {
 const isWholeFile = computed(() => Boolean(file.value && files.wholeFiles.value.has(file.value.path)))
 /** Only a changed file has unchanged lines to show, and they come from its contents. */
 const canShowWhole = computed(() => {
-  const status = file.value?.status
+  const status = diffFile.value?.status
   return (status === 'modified' || status === 'renamed') && Boolean(patch.value && loadContents.value && !folded.value)
 })
 /** The toggle can be on for a path that is shown differently elsewhere, so the diff also needs the toggle to be offered. */
@@ -125,15 +148,7 @@ async function toggleSeen() {
         <FilesFileIcon :status="file.status" />
         <div class="flex-1 min-w-0 flex items-center gap-3">
           <CodePath :path="file.path" @copy="commands.copyPath" />
-          <PrStats
-            :stats="{
-              additions: file.additions,
-              deletions: file.deletions,
-              changedFiles: 1,
-            }"
-            hide-files
-            class="shrink-0 text-sm @max-[440px]:hidden"
-          />
+          <PrStats :stats="stats" hide-files class="shrink-0 text-sm @max-[440px]:hidden" />
         </div>
         <AppTooltip v-if="seen" :text="seen === 'seen' ? 'Mark not seen' : 'Mark seen, and go to the next file'">
           <UButton
@@ -190,6 +205,10 @@ async function toggleSeen() {
         data-arrow-scroll
         class="flex-1 min-h-0 overflow-y-auto p-4 pb-16 space-y-2 outline-none"
       >
+        <CodeNote v-if="sinceNote" :icon="SUMMARY_BADGES.point.icon">
+          {{ sinceNote }}
+        </CodeNote>
+
         <CodeNote v-if="seen === 'changed'" icon="i-lucide-history" tone="warning">
           {{ changedNote }}
         </CodeNote>
@@ -231,16 +250,19 @@ async function toggleSeen() {
           {{ noLines }}
         </p>
 
+        <p v-else-if="comparing" class="px-4 py-6 text-center text-sm text-muted">Comparing…</p>
+
         <!-- Each version gets its own diff: the same patch can sit in different files, and lines shown are loaded from one. -->
         <FilesCommentedDiff
-          v-else-if="patch && currentPr"
+          v-else-if="patch && diffFile && currentPr"
           ref="commentedDiff"
-          :key="`${files.source.value}:${file.path}`"
+          :key="diffKey"
           :pr="currentPr"
-          :file="file"
+          :file="diffFile"
           :patch="patch"
           :load-contents="loadContents"
           :whole-file="whole"
+          :new-side-only="newSideOnly"
           :scroller="scroller"
         />
       </div>

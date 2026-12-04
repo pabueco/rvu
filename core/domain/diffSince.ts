@@ -1,7 +1,7 @@
 // A file's diff since the starting point: which versions of it to read, and the patch between them.
 import { structuredPatch, type StructuredPatchHunk } from 'diff'
 import type { Compared } from './changeUnderThread'
-import { sameFile } from './prFiles'
+import { sameFile, type FileChange } from './prFiles'
 
 /** Where each of the four versions has the file, as `<commit>:<path>`, or null where it has none. */
 export interface FileVersions {
@@ -48,6 +48,25 @@ export function diffSince(texts: { merged: string | null; oldHead: string; newHe
   }
 
   return { kind: 'own', patch: hunksBetween(texts.merged, texts.newHead), old: texts.merged, new: texts.newHead }
+}
+
+/**
+ * The file as its diff since shows it: that patch and its counts. A file the older side added
+ * has the older side's text on the left, so it shows as modified. Null when nothing differs.
+ */
+export function sinceFile(file: FileChange, since: DiffSince): FileChange | null {
+  if (!since.patch) return null
+
+  const lines = since.patch.split('\n')
+  const status = file.status === 'added' && since.old !== '' ? 'modified' : file.status
+
+  return {
+    ...file,
+    status,
+    additions: lines.filter(line => line.startsWith('+')).length,
+    deletions: lines.filter(line => line.startsWith('-')).length,
+    patch: since.patch,
+  }
 }
 
 export const BASE_CHANGES_NOTE = 'The earlier changes don’t apply cleanly onto the new base, so base changes may show.'
