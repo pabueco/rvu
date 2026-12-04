@@ -322,8 +322,16 @@ describe('loadChangesSince', () => {
       const { calls, compare } = recorder(answers)
       // Graphite pushes the child, and the parent's force push reaches the child's timeline 3 s later.
       const baseChanges = [{ kind: 'force_push' as const, at: '2026-12-01T11:00:03Z', before: 'p1', after: 'm9' }]
+      const events = PUSHES.map((push): ConvEvent => ({
+        id: push.key,
+        kind: 'push',
+        prKey: PULL.key,
+        at: push.at,
+        actor: anna,
+        commit: push.after,
+      }))
 
-      await loadChangesSince(input(compare, [], { snapshot: { baseChanges } }))
+      await loadChangesSince(input(compare, [], { snapshot: { baseChanges, events } }))
 
       expect(calls.sort()).toEqual(['m9...c3', 'p1...c1', 'p1...c2'])
     })

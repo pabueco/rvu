@@ -70,8 +70,11 @@ describe('baseAt', () => {
     expect(baseAt(s, PUSH2_AT, headOf)).toBe('m9')
   })
 
-  it('asks for the branch the PR left as it was at the end of the stack push', () => {
-    const s = withBaseChanges([{ kind: 'retarget', at: '2026-12-03T16:00:00Z', from: 'parent', to: 'main' }])
+  it("asks for the branch the PR left as it was until the end of its own push's stack push", () => {
+    const s = {
+      ...withBaseChanges([{ kind: 'retarget', at: '2026-12-03T16:00:00Z', from: 'parent', to: 'main' }]),
+      events: [ownPush('2026-12-03T14:31:21Z', 'b59a120')],
+    }
     const asked: Array<[string, string]> = []
     const headOf = (ref: string, at: string) => {
       asked.push([ref, at])
@@ -84,15 +87,18 @@ describe('baseAt', () => {
 
   describe('in a Graphite stack push', () => {
     // #17797: the PR's push at 11:24:51, then its parent's force push reached the PR's timeline at 11:24:54.
-    const restacked = snapshot(pr(1, { baseRef: 'parent', baseOid: '58cf647' }), {
-      baseChanges: [{ kind: 'force_push', at: '2026-12-04T11:24:54Z', before: '826050b', after: '58cf647' }],
-    })
+    const pushedAt = (...times: string[]) =>
+      snapshot(pr(1, { baseRef: 'parent', baseOid: '58cf647' }), {
+        events: times.map((at, i) => ownPush(at, `c${i + 2}`)),
+        baseChanges: [{ kind: 'force_push', at: '2026-12-04T11:24:54Z', before: '826050b', after: '58cf647' }],
+      })
+    const restacked = pushedAt('2026-12-04T11:24:51Z')
 
-    it('a base force push seconds after a push came before it', () => {
+    it("a base force push seconds after the PR's own push came before it", () => {
       expect(baseAt(restacked, '2026-12-04T11:24:51Z')).toBe('58cf647')
     })
 
-    it('a base force push minutes after a push came after it', () => {
+    it("a base force push minutes after the PR's own push came after it", () => {
       expect(baseAt(restacked, '2026-12-04T11:19:54Z')).toBe('826050b')
     })
 
@@ -100,31 +106,57 @@ describe('baseAt', () => {
       expect(baseAt(restacked, '2026-12-04T13:00:00Z')).toBe('58cf647')
     })
 
-    it('a stack push lasts two minutes', () => {
-      expect(baseAt(restacked, '2026-12-04T11:22:55Z')).toBe('58cf647')
-      expect(baseAt(restacked, '2026-12-04T11:22:53Z')).toBe('826050b')
+    it("a stack push lasts two minutes from the PR's own push", () => {
+      expect(baseAt(pushedAt('2026-12-04T11:22:55Z'), '2026-12-04T11:22:55Z')).toBe('58cf647')
+      expect(baseAt(pushedAt('2026-12-04T11:22:53Z'), '2026-12-04T11:22:53Z')).toBe('826050b')
     })
 
     it("a review seconds before the PR's own push belongs before that push's stack push", () => {
       // Reviewed c1 on 826050b, then `gt submit` pushed c2 30 s later and restacked the parent 3 s after that.
-      const s = { ...restacked, events: [ownPush('2026-12-04T11:24:51Z', 'c2')] }
+      expect(baseAt(restacked, '2026-12-04T11:24:21Z')).toBe('826050b')
+    })
 
-      expect(baseAt(s, '2026-12-04T11:24:21Z')).toBe('826050b')
-      expect(baseAt(s, '2026-12-04T11:24:51Z')).toBe('58cf647')
+    it("a review seconds after the PR's own push saw it on its restacked parent", () => {
+      expect(baseAt(pushedAt('2026-12-04T11:24:41Z'), '2026-12-04T11:24:51Z')).toBe('58cf647')
+    })
+
+    it('a parent pushed on its own leaves the PR on its old head', () => {
+      // Only the parent was submitted, so the PR stayed on 826050b, reviewed 30 s before.
+      expect(baseAt(pushedAt(), '2026-12-04T11:24:24Z')).toBe('826050b')
+      expect(baseAt(pushedAt('2026-12-04T10:00:00Z'), '2026-12-04T11:24:24Z')).toBe('826050b')
     })
 
     it("each push of a restacked stack takes its parent's force push from the same stack push", () => {
       // #13150's pairs: the PR pushed 2–3 s before each base force push.
-      const s = withBaseChanges([
-        { kind: 'force_push', at: '2026-12-01T12:00:24Z', before: 'p0', after: 'p1' },
-        { kind: 'force_push', at: '2026-12-01T13:37:18Z', before: 'p1', after: 'p2' },
-        { kind: 'force_push', at: '2026-12-01T14:29:27Z', before: 'p2', after: 'p3' },
-      ])
+      const s = {
+        ...withBaseChanges([
+          { kind: 'force_push', at: '2026-12-01T12:00:24Z', before: 'p0', after: 'p1' },
+          { kind: 'force_push', at: '2026-12-01T13:37:18Z', before: 'p1', after: 'p2' },
+          { kind: 'force_push', at: '2026-12-01T14:29:27Z', before: 'p2', after: 'p3' },
+        ]),
+        events: [
+          ownPush('2026-12-01T12:00:22Z', 'c2'),
+          ownPush('2026-12-01T13:37:15Z', 'c3'),
+          ownPush('2026-12-01T14:29:25Z', 'c4'),
+        ],
+      }
 
       expect(baseAt(s, '2026-12-01T12:00:22Z')).toBe('p1')
       expect(baseAt(s, '2026-12-01T13:37:15Z')).toBe('p2')
       expect(baseAt(s, '2026-12-01T14:29:25Z')).toBe('m9')
       expect(baseAt(s, '2026-12-01T13:00:00Z')).toBe('p1')
+    })
+
+    it("a time that doesn't parse shifts nothing and doesn't throw", () => {
+      const retargeted = {
+        ...withBaseChanges([{ kind: 'retarget', at: '2026-12-03T16:00:00Z', from: 'parent', to: 'main' }]),
+        events: [ownPush('not a time', 'c2')],
+      }
+      const headOf = (_ref: string, at: string) => `parent@${at}`
+
+      expect(baseAt(retargeted, '2026-12-03T14:31:21Z', headOf)).toBe('parent@2026-12-03T14:31:21Z')
+      expect(baseAt(retargeted, 'not a time', headOf)).toBe('parent@not a time')
+      expect(baseAt(pushedAt('not a time'), '2026-12-04T11:24:51Z')).toBe('826050b')
     })
   })
 })
@@ -159,12 +191,19 @@ describe('branchHead', () => {
       ],
     })
 
-    it('a push seconds before its restack compares against its head from the same stack push', () => {
-      // #17767 pushed at 14:31:21, and #17766 was restacked at 14:31:27.
-      const child = withBaseChanges([{ kind: 'retarget', at: '2026-12-03T16:00:00Z', from: 'parent', to: 'main' }])
-      const headOf = (ref: string, at: string) => branchHead([parent], 'o/r', ref, at)
+    // #17767 pushed b59a120 at 14:31:21, and #17766 was restacked at 14:31:27.
+    const child = (...pushes: ConvEvent[]) => ({
+      ...withBaseChanges([{ kind: 'retarget', at: '2026-12-03T16:00:00Z', from: 'parent', to: 'main' }]),
+      events: pushes,
+    })
+    const headOf = (ref: string, at: string) => branchHead([parent], 'o/r', ref, at)
 
-      expect(baseAt(child, '2026-12-03T14:31:21Z', headOf)).toBe('17a8641')
+    it("a push seconds before its parent's restack compares against the parent's head from the same stack push", () => {
+      expect(baseAt(child(ownPush('2026-12-03T14:31:21Z', 'b59a120')), '2026-12-03T14:31:21Z', headOf)).toBe('17a8641')
+    })
+
+    it("a review seconds before the parent's restack, with no push of the PR's, compares against the parent's head before it", () => {
+      expect(baseAt(child(ownPush('2026-12-03T13:00:00Z', 'a0')), '2026-12-03T14:31:21Z', headOf)).toBe('0c1d2e3')
     })
 
     it('takes the head its first known push replaced before it', () => {

@@ -1,6 +1,6 @@
 // Loads what each push did under a thread, comparing every head against the base the PR had at the time.
 import { changesUnderThread, pushSteps, type PushStep, type StepVerdict } from '../domain/changeUnderThread'
-import { prPushes, pushesAfter } from '../domain/prPushes'
+import { prPushes } from '../domain/prPushes'
 import { buildThreadTimeline } from '../domain/threadTimeline'
 import type { BaseChange, PullSnapshot, ThreadRecord } from '../domain/types'
 import { HostError, type CompareResult } from '../sync/interfaces'
@@ -18,34 +18,39 @@ const STACK_PUSH_GAP_MS = 2 * 60_000
  * still contains it, since a three-dot compare finds where the head forked from it.
  */
 export function baseAt(s: PullSnapshot, at: string, headOf: HeadOf = () => null): string {
-  const end = stackPushEnd(s, at)
-  const later = (s.baseChanges ?? []).filter(change => !cameBefore(change, at, end))
+  const until = restackedUntil(s, at)
+  const later = (s.baseChanges ?? []).filter(change => !cameBefore(change, at, until))
 
   // Until the base is next rewritten or left it only grows, so its tip just before then holds its state at `at`.
   for (const change of later) {
     // A merged parent's branch is usually deleted, but its PR's head of the time is still there to compare against.
-    if (change.kind === 'retarget') return headOf(change.from, new Date(end).toISOString()) ?? change.from
+    if (change.kind === 'retarget') return headOf(change.from, until) ?? change.from
     if (change.before !== null) return change.before
   }
 
   return s.pr.baseOid
 }
 
-/** When the stack push `at` falls in ends: two minutes on, or sooner with the PR's own next push. */
-function stackPushEnd(s: PullSnapshot, at: string): number {
-  const gapEnd = Date.parse(at) + STACK_PUSH_GAP_MS
-  const nextPush = pushesAfter(prPushes(s), at)[0]
+/**
+ * Until when the parent's pushes count as before `at`. Graphite pushes a PR a few seconds before
+ * its parent's force push reaches the PR's timeline, yet the PR was made on that parent, so a parent
+ * push within one stack push after the PR's latest own push by `at` came with it.
+ */
+function restackedUntil(s: PullSnapshot, at: string): string {
+  // A time that doesn't parse is after no push, so it stays `at`.
+  const ownPush = prPushes(s)
+    .filter(push => Date.parse(push.at) <= Date.parse(at))
+    .at(-1)
+  if (!ownPush) return at
 
-  return nextPush ? Math.min(gapEnd, Date.parse(nextPush.at)) : gapEnd
+  const until = Math.max(Date.parse(at), Date.parse(ownPush.at) + STACK_PUSH_GAP_MS)
+  return new Date(until).toISOString()
 }
 
-/**
- * Graphite pushes a PR a few seconds before its parent's force push reaches the PR's timeline,
- * yet the PR was made on that parent, so a base force push in the same stack push came before it.
- */
-function cameBefore(change: BaseChange, at: string, end: number): boolean {
-  if (change.at <= at) return true
-  return change.kind === 'force_push' && Date.parse(change.at) <= end
+/** A retarget counts from its own time, a base force push up to `until`. */
+function cameBefore(change: BaseChange, at: string, until: string): boolean {
+  const limit = change.kind === 'force_push' ? until : at
+  return Date.parse(change.at) <= Date.parse(limit)
 }
 
 /**
