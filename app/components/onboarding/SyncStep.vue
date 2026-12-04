@@ -8,6 +8,7 @@ defineEmits<{ keepWorking: [] }>()
 
 const { syncStates, syncRepo } = useWorkspace()
 const { checkouts } = usePreferences()
+const { isSynced } = useOnboarding()
 
 const STAGE_LABELS: Record<StageRowStage, string> = {
   listing: 'Listing open PRs',
@@ -44,11 +45,10 @@ const failures = computed(() =>
   }),
 )
 
-const synced = computed(() => props.repos.every(repo => syncStates.value[repo]?.progress?.stage === 'done'))
 const missingCheckout = computed(() => props.repos.some(repo => !checkouts.value[repo]))
 
 const hint = computed(() => {
-  if (synced.value && missingCheckout.value) return 'Choose a local checkout for each repo to continue.'
+  if (isSynced(props.repos) && missingCheckout.value) return 'Choose a local checkout for each repo to continue.'
   if (props.mode === 'setup') return 'You can use the app after the sync.'
   return undefined
 })

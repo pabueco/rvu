@@ -98,8 +98,6 @@ export interface App {
   loadingRepos(): string[]
   /** The first-run setup shows. */
   onboardingActive(): boolean
-  /** Setup or adding may move on: every repo is synced and has a local checkout. */
-  onboardingReady(repos: string[]): boolean
   finishOnboarding(): Promise<void>
   suggestRepos(): Promise<RepoSuggestion[]>
   inbox(): { threadKey: string; title: string }[]
@@ -639,7 +637,6 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     },
     loadingRepos: () => [...workspace.loadingRepos.value],
     onboardingActive: () => onboarding.active.value,
-    onboardingReady: repos => onboarding.isReady(repos),
     async finishOnboarding() {
       await onboarding.finish()
       await settle()
