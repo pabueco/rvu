@@ -13,7 +13,7 @@ export type FileTreeNode =
       children: FileTreeNode[]
     }
   /** The files that didn't change since the starting point, folded together after the ones that did. */
-  | { kind: 'unchanged'; label: string; fileCount: number; children: FileTreeNode[] }
+  | { kind: 'unchanged'; fileCount: number; children: FileTreeNode[] }
   | { kind: 'file'; file: FileChange }
 
 export interface FileTreeRow {
@@ -66,22 +66,22 @@ export function fileTree(
 export function sinceTree(
   files: FileChange[],
   options: FileTreeOptions,
-  since: { changed: ReadonlySet<string>; label: (count: number) => string } | null,
+  changedSince: ReadonlySet<string> | null,
 ): FileTreeNode[] {
-  if (!since) return fileTree(files, options)
+  if (!changedSince) return fileTree(files, options)
 
   const changed = fileTree(
-    files.filter(file => since.changed.has(file.path)),
+    files.filter(file => changedSince.has(file.path)),
     options,
   )
   const unchanged = fileTree(
-    files.filter(file => !since.changed.has(file.path)),
+    files.filter(file => !changedSince.has(file.path)),
     options,
   )
   const fileCount = countFiles(unchanged)
   if (fileCount === 0) return changed
 
-  return [...changed, { kind: 'unchanged', label: since.label(fileCount), fileCount, children: inGroup(unchanged) }]
+  return [...changed, { kind: 'unchanged', fileCount, children: inGroup(unchanged) }]
 }
 
 /** The same folders can be in both halves, so the group's get their own paths, which name them for collapsing. */

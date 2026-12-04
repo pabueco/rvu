@@ -2,7 +2,7 @@ import type { FileChange, FileSource } from '@core/domain/prFiles'
 import type { PullRequest } from '@core/domain/types'
 import { collapseKeys } from '@core/views/collapseKeys'
 import { filesOf, sinceTree, treeRows, type FileTreeNode } from '@core/views/fileTree'
-import { changedSince, unchangedLabel } from '@core/views/filesSince'
+import { changedSince } from '@core/views/filesSince'
 import { nextMatching, stepItem } from '@core/views/navigation'
 import { gitShowFile } from '~/platform/tauri'
 import { filesSourcePreference } from './preferences/settings'
@@ -43,7 +43,6 @@ import {
 import { progress, seenOf, setSeen } from './prFiles/seen'
 import { summaryChanges } from './usePrSummary'
 import { useCollapsed } from './useCollapsed'
-import { useStartingPoint } from './useStartingPoint'
 import { usePreferences } from './usePreferences'
 import { historyOf } from './workspace/history'
 import { useWindowFocus } from './useWindowFocus'
@@ -73,17 +72,8 @@ const unchangedKey = () => collapseKeys.unchangedFiles(state.value?.prKey ?? '')
 
 const pickedPath = computed(() => (state.value && pickedPaths.value[state.value.prKey]) ?? null)
 
-/** Set by the first `usePrFiles()`, which runs in a component, as the starting point's own composable needs. */
-let startingPoint: ReturnType<typeof useStartingPoint>
-
-/** What splits the list at the starting point, on Remote once the comparison is in. */
-const since = computed(() => {
-  const changed = source.value === 'remote' ? changedSince(summaryChanges.value) : null
-  if (!changed) return null
-
-  const { choice, pushes } = startingPoint
-  return { changed, label: (count: number) => unchangedLabel(count, choice.value, pushes.value) }
-})
+/** The files changed since the starting point, on Remote once the comparison is in. */
+const changed = computed(() => (source.value === 'remote' ? changedSince(summaryChanges.value) : null))
 
 const tree = computed(() =>
   sinceTree(
@@ -95,7 +85,7 @@ const tree = computed(() =>
       keepPath: pickedPath.value,
       onlyPaths: commentPaths.value,
     },
-    since.value,
+    changed.value,
   ),
 )
 
@@ -107,6 +97,14 @@ function isFolded(node: Exclude<FileTreeNode, { kind: 'file' }>) {
 }
 
 const rows = computed(() => treeRows(tree.value, isFolded))
+
+/** Whether the picked file is among those unchanged since the starting point, which start folded. */
+const pickedIsUnchanged = computed(() => {
+  const group = tree.value.find(node => node.kind === 'unchanged')
+  if (!group) return false
+
+  return filesOf(treeRows([group], () => false)).some(file => file.path === pickedPath.value)
+})
 
 const listedFiles = computed(() => filesOf(rows.value))
 
@@ -205,7 +203,10 @@ let initialized = false
 function init() {
   if (initialized) return
   initialized = true
-  startingPoint = useStartingPoint()
+  // A file picked before the comparison came in, or one opened from a draft, mustn't be folded out of the list.
+  watch(pickedIsUnchanged, unchanged => {
+    if (unchanged) useCollapsed().expand(unchangedKey())
+  })
   whenReady(async () => {
     await filesSourcePreference.load()
     const { currentPr } = useWorkspace()

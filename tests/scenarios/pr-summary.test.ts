@@ -5,7 +5,7 @@ import { contentKey } from '@core/domain/prFiles'
 import type { ConvEvent } from '@core/domain/types'
 import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
 import { anna, codeThread, comment, fileChange, me, pr, snapshot } from '@core/testing/builders'
-import { boot } from './harness/driver'
+import { boot, SAVE_DELAY_MS } from './harness/driver'
 import { addRepoToDb, createWorld } from './harness/world'
 
 const CHECKOUT = '/src/r'
@@ -309,5 +309,25 @@ describe('the summary of what changed', () => {
     expect(world.git.calls('localPr')).toBe(0)
     expect(world.git.calls('diff')).toBe(0)
     expect(world.github.writes).toEqual([])
+  })
+})
+
+describe('opening a draft on a file unchanged since the review', () => {
+  it('lists and selects that file, though the others come first', async () => {
+    const { world } = await reviewedThenPushed()
+    world.github.setFiles('o/r#1', [fileChange('a.ts'), fileChange('b.ts')])
+    const app = await boot(world)
+    await app.openFiles(1)
+    const key = await app.startComment('b.ts', { subject: 'file' })
+    app.typeComment(key, 'Split this file?')
+    await app.passTime(SAVE_DELAY_MS)
+    await summaryOn(app, 1)
+    await app.select('drafts')
+
+    await app.openDraft(key)
+    await app.settle()
+
+    expect(app.files().map(file => file.path)).toContain('b.ts')
+    expect(app.selectedFile()).toBe('b.ts')
   })
 })

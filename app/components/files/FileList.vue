@@ -4,7 +4,7 @@ import { sameLogin } from '@core/domain/threadState'
 import type { Actor } from '@core/domain/types'
 import type { CommentFilter } from '@core/views/diffComments'
 import type { FileTreeNode } from '@core/views/fileTree'
-import { sinceStatus } from '@core/views/filesSince'
+import { sinceStatus, unchangedLabel } from '@core/views/filesSince'
 import { localMark, syncSummary } from '@core/views/localSync'
 import { plural } from '@core/domain/words'
 import type { LocalUnavailable } from '~/composables/prFiles/load'
@@ -16,7 +16,7 @@ const attempt = useAttempt()
 const { chooseCheckout } = useChooseCheckout()
 // Showing the Files tab after arriving at the PR is looking at it.
 const { changes } = usePrSummary()
-const { pointPushes, fellBack } = useStartingPoint()
+const { pointPushes, fellBack, choice, pushes } = useStartingPoint()
 
 async function chooseCurrentCheckout() {
   if (currentPr.value) await chooseCheckout(currentPr.value.repo)
@@ -203,6 +203,8 @@ function rowKey(node: FileTreeNode) {
   }
 }
 
+const unchangedText = (count: number) => unchangedLabel(count, choice.value, pushes.value)
+
 const unchangedFolded = computed(() => isCollapsed(files.unchangedKey(), true))
 const unchangedIcon = computed(() => (unchangedFolded.value ? 'i-lucide-chevron-right' : 'i-lucide-chevron-down'))
 
@@ -339,7 +341,7 @@ async function toggleSeen(file: FileChange) {
       <template v-for="{ node, depth } in files.rows.value" :key="rowKey(node)">
         <UButton
           v-if="node.kind === 'unchanged'"
-          :label="node.label"
+          :label="unchangedText(node.fileCount)"
           :icon="unchangedIcon"
           color="neutral"
           variant="ghost"

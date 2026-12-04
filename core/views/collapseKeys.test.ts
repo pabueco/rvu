@@ -55,3 +55,15 @@ describe('pruneCollapsed', () => {
     expect(pruneCollapsed(kept, { repos: ['o/r'], openPrKeys: new Map() })).toBe(kept)
   })
 })
+
+describe('unchangedFiles', () => {
+  it('is no folder’s key, even for a folder named unchanged', () => {
+    expect(collapseKeys.unchangedFiles('o/r#1')).not.toBe(collapseKeys.fileFolder('o/r#1', 'unchanged'))
+  })
+
+  it('goes with its PR', () => {
+    const state = { [collapseKeys.unchangedFiles('o/r#1')]: false, [collapseKeys.unchangedFiles('o/r#2')]: false }
+    const pruned = pruneCollapsed(state, { repos: ['o/r'], openPrKeys: new Map([['o/r', new Set(['o/r#2'])]]) })
+    expect(pruned).toEqual({ [collapseKeys.unchangedFiles('o/r#2')]: false })
+  })
+})

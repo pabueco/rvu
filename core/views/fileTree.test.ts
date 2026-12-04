@@ -19,7 +19,7 @@ function outline(nodes: FileTreeNode[], indent = ''): string[] {
     node.kind === 'file'
       ? [`${indent}${nameOf(node.file.path)}`]
       : node.kind === 'unchanged'
-        ? [`${indent}${node.label}`, ...outline(node.children, `${indent}  `)]
+        ? [`${indent}unchanged ${node.fileCount}`, ...outline(node.children, `${indent}  `)]
         : [`${indent}${node.name}/ ${node.fileCount}`, ...outline(node.children, `${indent}  `)],
   )
 }
@@ -98,17 +98,14 @@ describe('fileTree', () => {
 
 describe('sinceTree', () => {
   const files = ['app/a.vue', 'app/b.vue', 'core/c.ts', 'README.md'].map(file)
-  const since = (changed: string[]) => ({
-    changed: new Set(changed),
-    label: (count: number) => `${count} unchanged`,
-  })
+  const since = (changed: string[]) => new Set(changed)
 
   it('changed files come first, the others in one group', () => {
     expect(outline(sinceTree(files, options, since(['app/b.vue', 'README.md'])))).toEqual([
       'app/ 1',
       '  b.vue',
       'README.md',
-      '2 unchanged',
+      'unchanged 2',
       '  app/ 1',
       '    a.vue',
       '  core/ 1',
@@ -128,7 +125,7 @@ describe('sinceTree', () => {
     expect(outline(sinceTree(all, narrowed, since(['app/b.vue'])))).toEqual([
       'app/ 1',
       '  b.vue',
-      '1 unchanged',
+      'unchanged 1',
       '  app/ 1',
       '    d.vue',
     ])
@@ -147,7 +144,7 @@ describe('sinceTree', () => {
 /** A row's path, which plain trees only have folders and files for. */
 function nameOfRow(node: FileTreeNode) {
   if (node.kind === 'file') return node.file.path
-  return node.kind === 'folder' ? node.path : node.label
+  return node.kind === 'folder' ? node.path : 'unchanged'
 }
 
 describe('treeRows', () => {
@@ -171,7 +168,7 @@ describe('treeRows', () => {
 })
 
 describe('treeRows with an unchanged group', () => {
-  const tree = sinceTree(['a.ts', 'b/c.ts'].map(file), options, { changed: new Set(['a.ts']), label: () => 'group' })
+  const tree = sinceTree(['a.ts', 'b/c.ts'].map(file), options, new Set(['a.ts']))
 
   it('folds the group by its own callback', () => {
     const folded = treeRows(tree, node => node.kind === 'unchanged')
