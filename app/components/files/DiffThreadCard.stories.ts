@@ -2,17 +2,17 @@ import preview from '../../../.storybook/preview'
 import { computed, h } from 'vue'
 import { diffThreadsOf } from '@core/views/diffComments'
 import type { PullSnapshot } from '@core/domain/types'
-import type { CompareResult } from '@core/sync/interfaces'
 import {
   API,
   codeChangedByAPush,
-  codeChangedByAPushCompares,
+  codeChangedByAPushHistory,
   onlyRestacked,
-  onlyRestackedCompares,
+  onlyRestackedHistory,
   snapshots,
   threads,
 } from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
+import type { StoryHistory } from '../../../.storybook/platform/tauri'
 import { withWorkspace } from '../../../.storybook/workspace'
 import { useWorkspace } from '~/composables/useWorkspace'
 import DiffThreadCard from './DiffThreadCard.vue'
@@ -36,17 +36,17 @@ const meta = preview.meta({
   }),
 })
 
-const seeded = (snapshot: PullSnapshot, compares: Record<string, CompareResult>) =>
+const seeded = (snapshot: PullSnapshot, history: StoryHistory) =>
   withWorkspace({
     repos: [API],
     snapshots: [...snapshots.filter(s => s.pr.key !== snapshot.pr.key), snapshot],
-    compares,
+    history,
   })
 
 /** The latest push that changed line 11 shows as a folded line, though a later push only restacked. */
 export const CodeChangedByAPush = meta.story({
-  decorators: [seeded(codeChangedByAPush, codeChangedByAPushCompares)],
+  decorators: [seeded(codeChangedByAPush, codeChangedByAPushHistory)],
 })
 
 /** Pushes that only moved the base under the comment leave the card as it is. */
-export const OnlyRestacked = meta.story({ decorators: [seeded(onlyRestacked, onlyRestackedCompares)] })
+export const OnlyRestacked = meta.story({ decorators: [seeded(onlyRestacked, onlyRestackedHistory)] })

@@ -51,7 +51,8 @@ const changes = (extra: Partial<ChangesSince> = {}): ChangesSince => ({
   pushes: [],
   threads: [],
   files: [],
-  truncated: false,
+  older: { base: 'm0', files: [] },
+  newer: { base: 'm0', files: [] },
   ...extra,
 })
 
@@ -140,11 +141,6 @@ describe('summaryCard', () => {
 
     const without = card({ counted: [a], changes: ready({ files }) })
     expect(without.rows.find(row => row.kind === 'files')?.text).toBe('3 files changed')
-
-    const truncated = card({ changes: ready({ files, truncated: true }) })
-    expect(truncated.rows.find(row => row.kind === 'files')?.text).toBe(
-      '3 files changed · GitHub listed only the first 300',
-    )
   })
 
   it('restack line', () => {

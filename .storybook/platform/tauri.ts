@@ -1,6 +1,8 @@
 // What stories get in place of `app/platform/tauri.ts`: there's no Tauri in a browser.
 // Each answer is the harmless one, typed against the real export so the two can't drift.
 import type { RawWorktreeStatus } from '@adapters/git/worktrees'
+import type { FileChange } from '@core/domain/prFiles'
+import { commitGraph, gitDiffOutput } from '@core/testing/commitGraph'
 import type * as real from '../../app/platform/tauri'
 
 export type { GhStatus, Update } from '../../app/platform/tauri'
@@ -49,26 +51,67 @@ export const EDITOR_NOT_FOUND: typeof real.EDITOR_NOT_FOUND = 'not_found'
 export const editorOpen: typeof real.editorOpen = async () => {}
 export const copyText: typeof real.copyText = async text => console.info('copy', text)
 
+/** A repo's history as a story seeds it. Its checkouts all have it. */
+export interface StoryHistory {
+  /** Each commit's parents. */
+  parents: Record<string, string[]>
+  /** What diffing two commits lists, by `${base}..${head}`: `'pending'` never answers, and `'failing'` is git failing. */
+  diffs: Record<string, FileChange[] | 'pending' | 'failing'>
+  /** Commits the checkout lacks and no remote serves. */
+  gone?: string[]
+}
+
 /**
- * What `git` answers about worktrees, by checkout and by folder, in its raw formats. Filled
- * from a story's seed, as the Worktrees page reads git again when it opens. Not in the real module.
+ * What `git` answers, in its raw formats: worktrees by checkout and by folder, as the Worktrees page
+ * reads git again when it opens, and the history and remotes comparing reads. Filled from a story's
+ * seed. Not in the real module.
  */
 export const storyGit = {
   worktrees: new Map<string, string>(),
   statuses: new Map<string, RawWorktreeStatus>(),
+  /** `git remote -v` by checkout. */
+  remotes: new Map<string, string>(),
+  history: null as StoryHistory | null,
+}
+
+/** The seeded history's graph, without the commits that are gone. Null without a history. */
+function storyGraph() {
+  const history = storyGit.history
+  if (!history) return null
+
+  const gone = new Set(history.gone)
+  const graph = commitGraph(history.parents)
+  return { has: (commit: string) => graph.has(commit) && !gone.has(commit), graph }
 }
 
 export const gtState: typeof real.gtState = async () => null
 export const gitBranchSummary: typeof real.gitBranchSummary = async () => null
 export const gitLocalPr: typeof real.gitLocalPr = async () => null
-export const gitDiff: typeof real.gitDiff = async () => null
+export const gitDiff: typeof real.gitDiff = async (_checkout, from, to) => {
+  const files = storyGit.history?.diffs[`${from}..${to}`]
+  if (files === 'pending') return new Promise(() => {})
+  if (files === undefined || files === 'failing') return null
+  return gitDiffOutput(files)
+}
 export const gitShowFile: typeof real.gitShowFile = async () => null
 export const gitWorktrees: typeof real.gitWorktrees = async checkout => storyGit.worktrees.get(checkout) ?? null
 export const gitWorktreeStatus: typeof real.gitWorktreeStatus = async folder => storyGit.statuses.get(folder) ?? null
-export const gitMissingCommits: typeof real.gitMissingCommits = async () => null
-export const gitFetchCommits: typeof real.gitFetchCommits = async () => []
-export const gitRemotes: typeof real.gitRemotes = async () => null
-export const gitMergeBase: typeof real.gitMergeBase = async () => null
-export const gitRevList: typeof real.gitRevList = async () => null
+export const gitMissingCommits: typeof real.gitMissingCommits = async (_checkout, commits) => {
+  const story = storyGraph()
+  return story && commits.filter(commit => !story.has(commit))
+}
+// Whatever is missing, no remote serves.
+export const gitFetchCommits: typeof real.gitFetchCommits = async (_checkout, _remote, commits) => commits
+export const gitRemotes: typeof real.gitRemotes = async checkout => storyGit.remotes.get(checkout) ?? null
+export const gitMergeBase: typeof real.gitMergeBase = async (_checkout, a, b) => {
+  const story = storyGraph()
+  if (!story?.has(a) || !story.has(b)) return null
+  return story.graph.mergeBase(a, b)
+}
+export const gitRevList: typeof real.gitRevList = async (_checkout, base, head) => {
+  const story = storyGraph()
+  if (!story?.has(base) || !story.has(head)) return null
+  return story.graph.commitsSince(base, head)
+}
 export const gitMergeFile: typeof real.gitMergeFile = async () => null
 export const EMPTY_BLOB: typeof real.EMPTY_BLOB = 'e69de29bb2d1d6434b8b29ae775ad8c2e48c5391'

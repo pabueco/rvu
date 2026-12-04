@@ -22,7 +22,6 @@ import type {
 } from '../../core/domain/types'
 import {
   HostError,
-  type CompareResult,
   type HostAdapter,
   type PullIndexPage,
   type PullThreadStates,
@@ -109,9 +108,6 @@ const NO_UPLOAD_ACCESS = 'Uploading files takes write access to this repo.'
 
 /** The most GraphQL's `nodes` takes at once. */
 const MAX_NODES = 100
-
-/** The most files GitHub's compare lists. */
-const COMPARE_FILE_LIMIT = 300
 
 const EDIT_MESSAGE: Record<MessageRemote['kind'], string> = {
   pull: UPDATE_PULL,
@@ -459,15 +455,6 @@ export class GitHubAdapter implements HostAdapter {
       `/repos/${repo}/compare/${encodeURIComponent(base)}...${head}?per_page=1`,
     )
     return compare.merge_base_commit.sha
-  }
-
-  async fetchCompare(repo: string, base: string, head: string): Promise<CompareResult> {
-    // The commits come paged and aren't read; the files come whole on every page.
-    const compare = await this.get<{ merge_base_commit: { sha: string }; files?: RawPullFile[] }>(
-      `/repos/${repo}/compare/${encodeURIComponent(base)}...${head}?per_page=1`,
-    )
-    const files = (compare.files ?? []).map(mapPullFile)
-    return { mergeBase: compare.merge_base_commit.sha, files, truncated: files.length === COMPARE_FILE_LIMIT }
   }
 
   async fetchFileText(repo: string, commit: string, path: string): Promise<string | null> {

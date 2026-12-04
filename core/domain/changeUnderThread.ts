@@ -1,8 +1,14 @@
 // What each push after a code comment did to the lines it's on, for re-reviewing a thread.
-import type { CompareResult } from '../sync/interfaces'
 import { interdiff, mapLine, ownChanges, reversed, sameChanges, type ChangedLine, type Interdiff } from './ownChanges'
+import type { FileChange } from './prFiles'
 import type { ThreadView } from './threadView'
 import type { TimelineItem } from './threadTimeline'
+
+/** A head's own changes, and the commit they're counted from. */
+export interface Compared {
+  base: string
+  files: FileChange[]
+}
 
 export interface LineRegion {
   start: number
@@ -61,7 +67,7 @@ export function pushSteps(timeline: TimelineItem[], commentCommit: string): Push
 export function changesUnderThread(
   path: string,
   region: LineRegion,
-  steps: Array<{ step: PushStep; older: CompareResult; newer: CompareResult }>,
+  steps: Array<{ step: PushStep; older: Compared; newer: Compared }>,
 ): Map<string, StepVerdict> {
   const verdicts = new Map<string, StepVerdict>()
   let lines = region
@@ -78,15 +84,8 @@ export function changesUnderThread(
   return verdicts
 }
 
-function stepVerdict(
-  older: CompareResult,
-  newer: CompareResult,
-  diff: Interdiff | null,
-  lines: LineRegion,
-): StepVerdict {
-  // A truncated list may hide a file the push did change.
-  const complete = !older.truncated && !newer.truncated
-  if (complete && sameChanges(older.files, newer.files)) return { kind: 'restacked' }
+function stepVerdict(older: Compared, newer: Compared, diff: Interdiff | null, lines: LineRegion): StepVerdict {
+  if (sameChanges(older.files, newer.files)) return { kind: 'restacked' }
   if (!diff) return { kind: 'unknown' }
 
   const hunk = hunkNear(diff, lines)
@@ -94,7 +93,7 @@ function stepVerdict(
 }
 
 /** How the file's own changes differ between the two heads. Null when that can't be told. */
-function fileInterdiff(path: string, older: CompareResult, newer: CompareResult): Interdiff | null {
+function fileInterdiff(path: string, older: Compared, newer: Compared): Interdiff | null {
   const olderChanges = ownChangesTo(path, older)
   const newerChanges = ownChangesTo(path, newer)
   if (!olderChanges || !newerChanges) return null
@@ -102,11 +101,11 @@ function fileInterdiff(path: string, older: CompareResult, newer: CompareResult)
   return interdiff(olderChanges, newerChanges)
 }
 
-/** The PR's own changes to the file at one head. Null when its patch is missing or a truncated list may hide it. */
-function ownChangesTo(path: string, compare: CompareResult): ChangedLine[] | null {
-  const file = compare.files.find(f => f.path === path || f.previousPath === path)
-  // A complete list without the file means the PR doesn't change it at this head.
-  if (!file) return compare.truncated ? null : []
+/** The PR's own changes to the file at one head. Null when its patch is missing. */
+function ownChangesTo(path: string, compared: Compared): ChangedLine[] | null {
+  const file = compared.files.find(f => f.path === path || f.previousPath === path)
+  // Without the file, the PR doesn't change it at this head.
+  if (!file) return []
   if (file.patch === null) return null
 
   return ownChanges(file.patch)

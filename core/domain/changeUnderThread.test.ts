@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { CompareResult } from '../sync/interfaces'
 import {
   changesUnderThread,
+  type Compared,
   pushSteps,
   restackOnly,
   RESTACK_REASON,
@@ -26,7 +26,7 @@ const file = (patch: string | null, path = PATH, blobSha = `blob:${patch}`): Fil
   patch,
 })
 
-const compare = (files: FileChange[], truncated = false): CompareResult => ({ mergeBase: 'base', files, truncated })
+const compared = (files: FileChange[]): Compared => ({ base: 'base', files })
 
 const step = (key: string): PushStep => ({ key, before: 'old', after: 'new', at: '2026-12-01T10:00:00Z' })
 
@@ -79,7 +79,7 @@ describe('changesUnderThread', () => {
     )
 
     const verdicts = changesUnderThread(PATH, { start: 11, end: 11 }, [
-      { step: step('p1'), older: compare([file(older)]), newer: compare([file(newer)]) },
+      { step: step('p1'), older: compared([file(older)]), newer: compared([file(newer)]) },
     ])
 
     expect(verdicts.get('p1')).toEqual({
@@ -102,7 +102,7 @@ describe('changesUnderThread', () => {
     const edited = lines.map((l, i) => (i === 69 ? 'line 70, edited' : l))
 
     const verdicts = changesUnderThread(PATH, { start: 5, end: 5 }, [
-      { step: step('p1'), older: compare([file(newFile(lines))]), newer: compare([file(newFile(edited))]) },
+      { step: step('p1'), older: compared([file(newFile(lines))]), newer: compared([file(newFile(edited))]) },
     ])
 
     expect(verdicts.get('p1')).toEqual({ kind: 'unchanged' })
@@ -113,20 +113,10 @@ describe('changesUnderThread', () => {
     const newer = hunk('@@ -14,3 +14,3 @@', ' a, rebased', '-b', '+B', ' c')
 
     const verdicts = changesUnderThread(PATH, { start: 11, end: 11 }, [
-      { step: step('p1'), older: compare([file(older)]), newer: compare([file(newer)]) },
+      { step: step('p1'), older: compared([file(older)]), newer: compared([file(newer)]) },
     ])
 
     expect(verdicts.get('p1')).toEqual({ kind: 'restacked' })
-  })
-
-  it('a truncated compare is never taken for a restack, since its missing files may differ', () => {
-    const patch = hunk('@@ -10,3 +10,3 @@', ' a', '-b', '+B', ' c')
-
-    const verdicts = changesUnderThread(PATH, { start: 11, end: 11 }, [
-      { step: step('p1'), older: compare([file(patch)], true), newer: compare([file(patch)], true) },
-    ])
-
-    expect(verdicts.get('p1')).toEqual({ kind: 'unchanged' })
   })
 
   it('the lines move with earlier insertions', () => {
@@ -137,8 +127,8 @@ describe('changesUnderThread', () => {
     const third = [second, hunk('@@ -28,3 +39,3 @@', ' p', '-q', '+Q', ' r')].join('\n')
 
     const verdicts = changesUnderThread(PATH, { start: 30, end: 30 }, [
-      { step: step('p1'), older: compare([file(first)]), newer: compare([file(second)]) },
-      { step: step('p2'), older: compare([file(second)]), newer: compare([file(third)]) },
+      { step: step('p1'), older: compared([file(first)]), newer: compared([file(second)]) },
+      { step: step('p2'), older: compared([file(second)]), newer: compared([file(third)]) },
     ])
 
     expect(verdicts.get('p1')).toEqual({ kind: 'unchanged' })
@@ -156,8 +146,8 @@ describe('changesUnderThread', () => {
     const third = newFile(rewritten('line 42, rewritten again'))
 
     const verdicts = changesUnderThread(PATH, { start: 42, end: 42 }, [
-      { step: step('p1'), older: compare([file(first)]), newer: compare([file(second)]) },
-      { step: step('p2'), older: compare([file(second)]), newer: compare([file(third)]) },
+      { step: step('p1'), older: compared([file(first)]), newer: compared([file(second)]) },
+      { step: step('p2'), older: compared([file(second)]), newer: compared([file(third)]) },
     ])
 
     expect(verdicts.get('p1')?.kind).toBe('changed')
@@ -175,8 +165,8 @@ describe('changesUnderThread', () => {
     const third = [second, hunk('@@ -28,3 +39,3 @@', ' p', '-q', '+Q', ' r')].join('\n')
 
     const verdicts = changesUnderThread(PATH, { start: 30, end: 30 }, [
-      { step: step('p1'), older: compare([file(first)]), newer: compare([file(second)]) },
-      { step: step('p2'), older: compare([file(second)]), newer: compare([file(third)]) },
+      { step: step('p1'), older: compared([file(first)]), newer: compared([file(second)]) },
+      { step: step('p2'), older: compared([file(second)]), newer: compared([file(third)]) },
     ])
 
     expect(verdicts.get('p1')).toEqual({ kind: 'unchanged' })
@@ -190,8 +180,8 @@ describe('changesUnderThread', () => {
     const third = hunk('@@ -41,3 +41,9 @@', ' p41', '-base 42', ...inserted, '+pr 42, rewritten again', ' p43')
 
     const verdicts = changesUnderThread(PATH, { start: 42, end: 42 }, [
-      { step: step('p1'), older: compare([file(first)]), newer: compare([file(second)]) },
-      { step: step('p2'), older: compare([file(second)]), newer: compare([file(third)]) },
+      { step: step('p1'), older: compared([file(first)]), newer: compared([file(second)]) },
+      { step: step('p2'), older: compared([file(second)]), newer: compared([file(third)]) },
     ])
 
     expect(verdicts.get('p1')?.kind).toBe('changed')
@@ -208,8 +198,8 @@ describe('changesUnderThread', () => {
     const third = hunk('@@ -41,3 +41,7 @@', ' p41', '-base 42', ...rewritten('part 5, edited'), ' p43')
 
     const verdicts = changesUnderThread(PATH, { start: 42, end: 42 }, [
-      { step: step('p1'), older: compare([file(first)]), newer: compare([file(second)]) },
-      { step: step('p2'), older: compare([file(second)]), newer: compare([file(third)]) },
+      { step: step('p1'), older: compared([file(first)]), newer: compared([file(second)]) },
+      { step: step('p2'), older: compared([file(second)]), newer: compared([file(third)]) },
     ])
 
     expect(verdicts.get('p1')?.kind).toBe('changed')
@@ -219,19 +209,16 @@ describe('changesUnderThread', () => {
     })
   })
 
-  it('a missing patch or a truncated compare without the file is unknown', () => {
+  it('a missing patch is unknown', () => {
     const patch = hunk('@@ -10,3 +10,3 @@', ' a', '-b', '+B', ' c')
-    const other = file(hunk('@@ -1,1 +1,1 @@', '-x', '+y'), 'src/other.ts')
     const huge = (text: string) => hunk('@@ -0,0 +1,2001 @@', ...Array.from({ length: 2001 }, () => `+${text}`))
 
     const verdicts = changesUnderThread(PATH, { start: 11, end: 11 }, [
-      { step: step('no patch'), older: compare([file(patch)]), newer: compare([file(null)]) },
-      { step: step('truncated'), older: compare([file(patch)]), newer: compare([other], true) },
-      { step: step('too big'), older: compare([file(huge('a'))]), newer: compare([file(huge('b'))]) },
+      { step: step('no patch'), older: compared([file(patch)]), newer: compared([file(null)]) },
+      { step: step('too big'), older: compared([file(huge('a'))]), newer: compared([file(huge('b'))]) },
     ])
 
     expect(verdicts.get('no patch')).toEqual({ kind: 'unknown' })
-    expect(verdicts.get('truncated')).toEqual({ kind: 'unknown' })
     expect(verdicts.get('too big')).toEqual({ kind: 'unknown' })
   })
 
@@ -239,7 +226,7 @@ describe('changesUnderThread', () => {
     const older = hunk('@@ -10,3 +10,2 @@', ' a', '-x', ' c')
 
     const verdicts = changesUnderThread(PATH, { start: 11, end: 11 }, [
-      { step: step('p1'), older: compare([file(older)]), newer: compare([]) },
+      { step: step('p1'), older: compared([file(older)]), newer: compared([]) },
     ])
 
     expect(verdicts.get('p1')).toEqual({ kind: 'changed', hunk: hunk('@@ -11,0 +11,1 @@', '+x') })

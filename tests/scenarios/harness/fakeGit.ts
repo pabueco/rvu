@@ -54,6 +54,8 @@ function worktreeStatusOutput({ changes, lastCommit, counts }: WorktreeState): R
 
 /** What a checkout's history looks like to `git`, as scripted by `setHistory`. */
 interface History {
+  /** The repo its `origin` remote points at. */
+  repo: string
   /** Each commit's parents. */
   parents: Record<string, string[]>
   /** What `git diff` prints, keyed `${base}..${head}`. */
@@ -65,6 +67,7 @@ interface History {
 }
 
 interface CheckoutHistory {
+  repo: string
   graph: ReturnType<typeof commitGraph>
   diffs: Record<string, FileChange[]>
   missing: Set<string>
@@ -82,6 +85,7 @@ export class FakeGit {
   private readonly callCounts = new Map<string, number>()
   private readonly histories = new Map<string, CheckoutHistory>()
   private nextFetchError: string | null = null
+  private heldFetch: Promise<void> | null = null
 
   /** The commits each fetch asked for, in order. */
   readonly fetches: string[][] = []
@@ -99,8 +103,9 @@ export class FakeGit {
     this.branches.set(`${checkout}:${branch}`, structuredClone(local))
   }
 
-  setHistory(checkout: string, { parents, diffs, gone = [], unfetched = [] }: History) {
+  setHistory(checkout: string, { repo, parents, diffs, gone = [], unfetched = [] }: History) {
     this.histories.set(checkout, {
+      repo,
       graph: commitGraph(parents),
       diffs: structuredClone(diffs),
       missing: new Set([...unfetched, ...gone]),
@@ -111,6 +116,15 @@ export class FakeGit {
   /** Makes the next fetch throw this, as `git` does for a failure that isn't about a commit. */
   failFetch(message: string) {
     this.nextFetchError = message
+  }
+
+  /** The next fetch waits until the returned function is called. */
+  holdFetch(): () => void {
+    let release = () => {}
+    this.heldFetch = new Promise<void>(resolve => {
+      release = resolve
+    })
+    return release
   }
 
   /** The worktrees of the repo cloned at `checkout`. Without any scripted, `git` can't say. */
@@ -165,8 +179,11 @@ export class FakeGit {
 
   /** Brings the `unfetched` commits, and returns the ones that are `gone`. */
   // fallow-ignore-next-line unused-class-member
-  fetchCommits(checkout: string, commits: string[]): string[] {
+  async fetchCommits(checkout: string, commits: string[]): Promise<string[]> {
     this.fetches.push([...commits])
+    const held = this.heldFetch
+    this.heldFetch = null
+    await held
     if (this.nextFetchError !== null) {
       const message = this.nextFetchError
       this.nextFetchError = null
@@ -183,10 +200,11 @@ export class FakeGit {
     return unserved
   }
 
-  /** No remotes are scripted: the fake fetches without reading them. Without a history, `git` can't say. */
+  /** `origin`, pointing at the history's repo. Without a history, `git` can't say. */
   // fallow-ignore-next-line unused-class-member
   remotes(checkout: string): string | null {
-    return this.histories.has(checkout) ? '' : null
+    const history = this.histories.get(checkout)
+    return history ? `origin\tgit@github.com:${history.repo}.git (fetch)\n` : null
   }
 
   // fallow-ignore-next-line unused-class-member

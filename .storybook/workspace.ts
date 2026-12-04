@@ -19,12 +19,12 @@ import { usePrFiles } from '~/composables/usePrFiles'
 import { useWorktrees } from '~/composables/useWorktrees'
 import { state as prFilesState, type PrFiles } from '~/composables/prFiles/load'
 import * as preferences from '~/composables/preferences/settings'
-import { clearCompares } from '~/composables/workspace/compares'
+import { clearHistory } from '~/composables/workspace/history'
 import * as workspace from '~/composables/workspace/state'
 import type { RepoSyncState } from '~/composables/workspace/state'
-import { viewer as fixtureViewer } from './fixtures'
-import { storyGit } from './platform/tauri'
-import { hostFixtures, storySettings, type StoryCompare } from './services'
+import { checkouts, viewer as fixtureViewer } from './fixtures'
+import { storyGit, type StoryHistory } from './platform/tauri'
+import { hostFixtures, storySettings } from './services'
 
 export interface WorkspaceSeed {
   viewer?: Viewer | null
@@ -49,8 +49,8 @@ export interface WorkspaceSeed {
   involvedRepos?: RepoSuggestion[]
   /** File text the host serves, by `${repo}@${commit}:${path}`. */
   files?: Record<string, string>
-  /** Compares the host serves, by `${base}...${head}`. `'pending'` never answers, and `'gone'` is a 404. */
-  compares?: Record<string, StoryCompare>
+  /** The repos' history in their checkouts, which comparing reads. Every repo gets its fixture checkout. */
+  history?: StoryHistory
   /** Anything else, such as setting a preference or opening a dialog. Runs after the rest. */
   setup?: () => void
 }
@@ -117,10 +117,11 @@ export function resetWorkspace() {
   usePrFiles().wholeFiles.value = new Set()
   hostFixtures.involvedRepos = []
   hostFixtures.files = new Map()
-  hostFixtures.compares = new Map()
-  clearCompares()
+  clearHistory()
   storyGit.worktrees.clear()
   storyGit.statuses.clear()
+  storyGit.remotes.clear()
+  storyGit.history = null
 }
 
 /** A story opens its dialog itself; one left open by the last story would show over this one. */
@@ -156,6 +157,15 @@ function answerGitWith(worktrees: Record<string, LocalWorktree[]>) {
   }
 }
 
+/** Has the git stand-in answer with this history in every repo's checkout, with `origin` pointing at the repo. */
+function answerHistoryWith(history: StoryHistory) {
+  storyGit.history = history
+  for (const [repo, checkout] of Object.entries(checkouts)) {
+    storyGit.remotes.set(checkout, `origin\tgit@github.com:${repo}.git (fetch)\n`)
+  }
+  void preferences.checkoutsPreference.set(checkouts)
+}
+
 const porcelain = (w: LocalWorktree) =>
   `worktree ${w.path}\0HEAD ${w.head ?? ''}\0${w.branch ? `branch refs/heads/${w.branch}` : 'detached'}\0\0`
 
@@ -184,7 +194,7 @@ export function seedWorkspace(seed: WorkspaceSeed) {
   if (seed.prFiles !== undefined) prFilesState.value = seed.prFiles
   if (seed.involvedRepos) hostFixtures.involvedRepos = seed.involvedRepos
   if (seed.files) hostFixtures.files = new Map(Object.entries(seed.files))
-  if (seed.compares) hostFixtures.compares = new Map(Object.entries(seed.compares))
+  if (seed.history) answerHistoryWith(seed.history)
   seed.setup?.()
 }
 

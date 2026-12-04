@@ -8,6 +8,7 @@ import type { ThreadView } from '../domain/threadView'
 import type { PullRequest } from '../domain/types'
 import { plural } from '../domain/words'
 import type { ChangesSince, ChangesSinceResult } from './changesSince'
+import { UNKNOWN_PARENT } from './threadChanges'
 
 /** How many pushes the From a push menu lists. */
 export const MENU_PUSHES = 10
@@ -52,7 +53,6 @@ export interface SummaryCard {
 type Row = SummaryCard['rows'][number]
 
 const NOTHING_NEW = 'Nothing new'
-const UNKNOWN_PARENT = 'Can’t tell what changed: GitHub is missing the parent’s push from then'
 
 export function summaryCard(raw: SummaryCardInput): SummaryCard {
   // A starting head that's gone has already fallen back to All changes, which compares nothing.
@@ -133,8 +133,7 @@ function changeRows(input: SummaryCardInput, changes: ChangesSince): Row[] {
   const files = otherFiles(input.counted, changes)
   if (files.length > 0) {
     const noun = changes.threads.length > 0 ? 'other file' : 'file'
-    const limit = changes.truncated ? ' · GitHub listed only the first 300' : ''
-    rows.push({ kind: 'files', text: `${plural(files.length, noun)} changed${limit}` })
+    rows.push({ kind: 'files', text: `${plural(files.length, noun)} changed` })
   }
 
   return rows

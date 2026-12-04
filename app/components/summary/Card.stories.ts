@@ -8,7 +8,7 @@ import {
   type SummaryFixture,
 } from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
-import type { StoryCompare } from '../../../.storybook/services'
+import type { StoryHistory } from '../../../.storybook/platform/tauri'
 import { withWorkspace } from '../../../.storybook/workspace'
 import { usePreferences } from '~/composables/usePreferences'
 import { useStartingPoint } from '~/composables/useStartingPoint'
@@ -20,24 +20,27 @@ const meta = preview.meta({
   parameters: { layout: 'fullscreen' },
 })
 
-/** A fixture whose compares may also be pending or gone. */
-type Shown = Pick<SummaryFixture, 'snapshot' | 'seenHeads'> & { compares: Record<string, StoryCompare> }
-
-/** The PR open on its page, with the compares its heads need. */
-const showing = ({ snapshot, compares, seenHeads }: Shown, seed: { setup?: () => void } = {}) =>
+/** The PR open on its page, with the history its heads need. */
+const showing = ({ snapshot, history, seenHeads }: SummaryFixture, seed: { setup?: () => void } = {}) =>
   withWorkspace({
     snapshots: [snapshot],
-    compares,
+    history,
     seenHeads,
     selection: { kind: 'pr', prKey: snapshot.pr.key },
     ...seed,
   })
 
-/** reviewedThenPushed with the compare of the head sam reviewed answering as given. */
-function reviewedHeadComparing(answer: StoryCompare): Shown {
-  const key = `${reviewedThenPushed.snapshot.pr.baseOid}...s1`
-  return { ...reviewedThenPushed, compares: { ...reviewedThenPushed.compares, [key]: answer } }
+/** reviewedThenPushed with the history of the head sam reviewed changed as given. */
+function reviewedHeadWith(change: (history: StoryHistory) => StoryHistory): SummaryFixture {
+  return { ...reviewedThenPushed, history: change(reviewedThenPushed.history) }
 }
+
+/** reviewedThenPushed with git answering the diff of the head sam reviewed as given. */
+const reviewedHeadDiffing = (answer: 'pending' | 'failing') =>
+  reviewedHeadWith(history => ({
+    ...history,
+    diffs: { ...history.diffs, [`${reviewedThenPushed.snapshot.pr.baseOid}..s1`]: answer },
+  }))
 
 /** jonas asked sam to look again after two pushes: a reply waits, and the code under sam's comment changed. */
 export const ReviewRequestedAgain = meta.story({ decorators: [showing(reviewedThenPushed)] })
@@ -62,14 +65,16 @@ export const OnlyRestacked = meta.story({
   decorators: [showing(reviewedThenPushed, { setup: () => useStartingPoint().pick({ kind: 'looked' }) })],
 })
 
-/** GitHub hasn't answered the compare yet: the waiting part shows, and below it a quiet loading line. */
-export const Loading = meta.story({ decorators: [showing(reviewedHeadComparing('pending'))] })
+/** git hasn't answered the diff yet: the waiting part shows, and below it a quiet loading line. */
+export const Loading = meta.story({ decorators: [showing(reviewedHeadDiffing('pending'))] })
 
 /** The head sam reviewed is gone from GitHub, so the card shows all changes and says why. */
-export const EarlierVersionGone = meta.story({ decorators: [showing(reviewedHeadComparing('gone'))] })
+export const EarlierVersionGone = meta.story({
+  decorators: [showing(reviewedHeadWith(history => ({ ...history, gone: ['s1'] })))],
+})
 
-/** GitHub failed the compare for another reason: the card says it couldn’t compare, and why, in place of the rows. */
-export const CouldntCompare = meta.story({ decorators: [showing(reviewedHeadComparing('down'))] })
+/** git failed the diff: the card says it couldn’t compare, and why, in place of the rows. */
+export const CouldntCompare = meta.story({ decorators: [showing(reviewedHeadDiffing('failing'))] })
 
 /** The head sam reviewed sits on a parent push GitHub left off the PR's timeline: the card can't tell what changed, in place of the counts. */
 export const CantTellWhatChanged = meta.story({ decorators: [showing(parentPushMissing)] })

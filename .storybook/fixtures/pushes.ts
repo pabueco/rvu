@@ -1,12 +1,14 @@
 import { comment } from '@core/testing/builders'
-import type { CompareResult } from '@core/sync/interfaces'
+import type { FileChange } from '@core/domain/prFiles'
 import type { ConvEvent, PullSnapshot } from '@core/domain/types'
+import type { StoryHistory } from '../platform/tauri'
 import { jonas, sam } from './people'
 import { hoursAgo, minutesAgo } from './time'
 import { prs, snapshotOf, threads } from './prs'
+import { onBase } from './summary'
 
 // jonas's rate-limit PR as sam left a comment on line 11 and jonas pushed after it.
-// The comments and pushes carry the commits the compares are keyed by.
+// The comments and pushes carry the commits the history has.
 
 const thread = { ...threads.rateCode, originalRange: { start: 11, end: 11 } }
 const { baseOid, key: prKey } = prs.rateLimit
@@ -33,8 +35,8 @@ const snapshotWith = (events: ConvEvent[]): PullSnapshot => ({
   events: [...snapshotOf.rateLimit.events.filter(e => e.threadKey !== thread.key), ...events],
 })
 
-/** The PR's own changes to export.ts at one head, as a compare against the base lists them. */
-function compareWith(context: string, limitLine: string): CompareResult {
+/** The PR's own changes to export.ts at one head, as diffing it from the base lists them. */
+function changesWith(context: string, limitLine: string): FileChange[] {
   const patch = [
     '@@ -5,1 +8,4 @@',
     context,
@@ -43,26 +45,23 @@ function compareWith(context: string, limitLine: string): CompareResult {
     `+${limitLine}`,
   ].join('\n')
 
-  return {
-    mergeBase: baseOid,
-    truncated: false,
-    files: [
-      {
-        path: 'server/export.ts',
-        previousPath: null,
-        status: 'modified',
-        additions: 3,
-        deletions: 0,
-        blobSha: `blob:${limitLine}`,
-        patch,
-      },
-    ],
-  }
+  return [
+    {
+      path: 'server/export.ts',
+      previousPath: null,
+      status: 'modified',
+      additions: 3,
+      deletions: 0,
+      // Without spaces, which git's raw lines split on.
+      blobSha: `blob:${limitLine.trim().replaceAll(' ', '_')}`,
+      patch,
+    },
+  ]
 }
 
 const context = "   const token = req.headers.get('authorization')"
-const asked = compareWith(context, "    return new Response('Too many exports')")
-const reworked = compareWith(context, '    return tooManyExports(wait)')
+const asked = changesWith(context, "    return new Response('Too many exports')")
+const reworked = changesWith(context, '    return tooManyExports(wait)')
 
 /** Sam's comment, then a push that rewrote line 11, then one that only restacked. */
 export const codeChangedByAPush = snapshotWith([
@@ -72,12 +71,8 @@ export const codeChangedByAPush = snapshotWith([
   pushed('push-2', minutesAgo(30), 'c3'),
 ])
 
-/** Compares by `${base}...${head}`: c3 has the same own changes as c2. */
-export const codeChangedByAPushCompares: Record<string, CompareResult> = {
-  [`${baseOid}...c1`]: asked,
-  [`${baseOid}...c2`]: reworked,
-  [`${baseOid}...c3`]: reworked,
-}
+/** c3 has the same own changes as c2. */
+export const codeChangedByAPushHistory: StoryHistory = onBase(baseOid, { c1: asked, c2: reworked, c3: reworked })
 
 /** A push whose own changes are the same as before: only the base under it moved. */
 export const onlyRestacked = snapshotWith([
@@ -85,13 +80,10 @@ export const onlyRestacked = snapshotWith([
   pushed('push-1', minutesAgo(30), 'r2'),
 ])
 
-export const onlyRestackedCompares: Record<string, CompareResult> = {
-  [`${baseOid}...r1`]: asked,
-  [`${baseOid}...r2`]: compareWith(
-    "   const token = req.headers.get('x-token')",
-    "    return new Response('Too many exports')",
-  ),
-}
+export const onlyRestackedHistory: StoryHistory = onBase(baseOid, {
+  r1: asked,
+  r2: changesWith("   const token = req.headers.get('x-token')", "    return new Response('Too many exports')"),
+})
 
 /** The same restack, which GitHub marks outdated though the code under the comment didn't change. */
 export const outdatedByARestack: PullSnapshot = {

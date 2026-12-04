@@ -1,10 +1,10 @@
 import { computed, readonly, shallowRef, toValue, watch, type MaybeRefOrGetter } from 'vue'
 import type { StepVerdict } from '@core/domain/changeUnderThread'
 import { repoOfPrKey, type ThreadRecord } from '@core/domain/types'
-import { branchHead, loadThreadChanges } from '@core/views/threadChanges'
-import { compareOf } from './workspace/compares'
+import { loadThreadChanges, savedParentHeads } from '@core/views/threadChanges'
+import { historyOf } from './workspace/history'
 
-/** What each push did under the thread's lines, loaded when the thread is shown. Compares are cached per base and head for the session. */
+/** What each push did under the thread's lines, loaded when the thread is shown. Git's reads are kept for the session. */
 export function useThreadChanges(thread: MaybeRefOrGetter<ThreadRecord | null>) {
   const verdicts = shallowRef<Map<string, StepVerdict>>(new Map())
   const { snapshots } = useWorkspace()
@@ -27,11 +27,8 @@ export function useThreadChanges(thread: MaybeRefOrGetter<ThreadRecord | null>) 
       if (!current) return
 
       const repo = repoOfPrKey(current.thread.prKey)
-      const loaded = await loadThreadChanges(
-        current.snapshot,
-        current.thread,
-        (base, head) => compareOf(repo, base, head),
-        (ref, at) => branchHead(snapshots.value.values(), repo, ref, at),
+      const loaded = await loadThreadChanges(current.snapshot, current.thread, historyOf(repo), ref =>
+        savedParentHeads(snapshots.value.values(), repo, ref),
       )
       if (!superseded.signal.aborted) verdicts.value = loaded
     },

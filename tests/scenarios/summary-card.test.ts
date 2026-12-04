@@ -6,6 +6,8 @@ import type SummaryCardComponent from '~/components/summary/Card.vue'
 import { boot } from './harness/driver'
 import { addRepoToDb, addSeenHeadsToDb, createWorld } from './harness/world'
 
+const CHECKOUT = '/src/r'
+
 // Only what the card does when it shows; its looks are the stories' job.
 const stubs = { UCard: true, SummaryStartingPointMenu: true, AppTooltip: true, UButton: true, UIcon: true }
 
@@ -87,13 +89,18 @@ describe('the summary card', () => {
       last: { head: 'h1', at: '2025-12-31T11:00:00Z' },
       before: { head: 'h0', at: '2025-12-31T10:00:00Z' },
     })
-    const unchanged = { mergeBase: 'base', truncated: false, files: [fileChange('a.ts')] }
-    world.github.setCompare('base', 'h1', unchanged)
-    world.github.setCompare('base', 'h2', unchanged)
+    const unchanged = [fileChange('a.ts')]
+    world.git.setHistory(CHECKOUT, {
+      repo: 'o/r',
+      parents: { base: [], h1: ['base'], h2: ['base'] },
+      diffs: { 'base..h1': unchanged, 'base..h2': unchanged },
+    })
+    const { app, showCard, lastSeen } = await arrived(world)
+    await app.setCheckout('o/r', CHECKOUT)
 
-    const { lastSeen } = await showingCard(world)
+    await showCard()
 
     expect(lastSeen()).toBe('h2')
-    expect(world.github.calls('fetchCompare')).toBe(2)
+    expect(world.git.calls('diff')).toBe(2)
   })
 })

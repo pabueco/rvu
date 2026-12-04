@@ -10,14 +10,20 @@ import { addRepoToDb, createWorld } from './harness/world'
 
 const CHECKOUT = '/src/r'
 
-/** The compare of a head whose own change to `a.ts` adds `line`, the line the viewer commented on. */
-const addingLine = (line: string) => ({
-  mergeBase: 'base',
-  truncated: false,
-  files: [fileChange('a.ts', { status: 'added', patch: `@@ -0,0 +1,1 @@\n+${line}`, blobSha: `blob:${line}` })],
-})
+/** A head's own change to `a.ts`, which adds `line`, the line the viewer commented on. */
+const addingLine = (line: string) => [
+  fileChange('a.ts', {
+    status: 'added',
+    patch: `@@ -0,0 +1,1 @@\n+${line}`,
+    // Without spaces, which git's raw lines split on.
+    blobSha: `blob:${line.replaceAll(' ', '_')}`,
+  }),
+]
 
-/** anna's PR: the viewer reviewed `h1` with a comment on line 1 of a.ts, then anna pushed `h2`, which rewrote it. */
+/**
+ * anna's PR: the viewer reviewed `h1` with a comment on line 1 of a.ts, then anna pushed `h2`, which rewrote it.
+ * Both sit on the base, and the checkout has neither until it fetches them.
+ */
 async function reviewedThenPushed() {
   const world = createWorld()
   const theirs = pr(1, { author: anna, headOid: 'h2' })
@@ -43,9 +49,14 @@ async function reviewedThenPushed() {
   }
 
   world.github.seed(snapshot(theirs, { threads: [thread], events: [review, asked, pushed] }))
-  world.github.setCompare('base', 'h1', addingLine('return 1'))
-  world.github.setCompare('base', 'h2', addingLine('return 2'))
+  world.git.setHistory(CHECKOUT, {
+    repo: 'o/r',
+    parents: { base: [], h1: ['base'], h2: ['base'] },
+    diffs: { 'base..h1': addingLine('return 1'), 'base..h2': addingLine('return 2') },
+    unfetched: ['h1', 'h2'],
+  })
   await addRepoToDb(world, 'o/r')
+  await new SqliteStore(world.db).setSetting('checkouts', { 'o/r': CHECKOUT })
 
   return { world, theirs, thread }
 }
@@ -80,6 +91,17 @@ describe('the summary of what changed', () => {
 
     expect(changedThreads(summary.changes.value)).toEqual([])
     expect(kinds).not.toContain('loading')
+  })
+
+  it('a repo without a local checkout says it couldn’t compare', async () => {
+    const { world } = await reviewedThenPushed()
+    const app = await boot(world)
+    await app.setCheckout('o/r', null)
+    const summary = await summaryOn(app, 1)
+    const { NO_CHECKOUT } = await import('~/composables/workspace/history')
+
+    expect(summary.changes.value).toEqual({ kind: 'failed', reason: NO_CHECKOUT })
+    expect(world.git.fetches).toEqual([])
   })
 
   it('picking another starting point on the same head compares again', async () => {
@@ -127,10 +149,9 @@ describe('the summary of what changed', () => {
     const menuOpen = ref(false)
     const pushChanges = usePushChanges(useStartingPoint().pushes, menuOpen)
     await app.settle()
-    const before = world.github.calls('fetchCompare')
 
-    // GitHub times out on one compare of push h2's, the menu's only push past the one that made the branch.
-    world.github.failNext('fetchCompare', new Error('timed out'))
+    // Fetching push h2's heads times out, the menu's only push past the one that made the branch.
+    world.git.failFetch('timed out')
     menuOpen.value = true
     await app.settle()
     expect(pushChanges.value.get('push:h2')?.kind).toBe('failed')
@@ -140,14 +161,17 @@ describe('the summary of what changed', () => {
     menuOpen.value = true
     await app.settle()
     expect(pushChanges.value.get('push:h2')?.kind).toBe('ready')
-    const asked = world.github.calls('fetchCompare')
+    const diffs = world.git.calls('diff')
 
     menuOpen.value = false
     await app.settle()
     menuOpen.value = true
     await app.settle()
-    expect(world.github.calls('fetchCompare')).toBe(asked)
-    expect(asked - before).toBe(3)
+    expect(world.git.calls('diff')).toBe(diffs)
+    expect(world.git.fetches).toEqual([
+      ['h1', 'h2'],
+      ['h1', 'h2'],
+    ])
   })
 
   it("opening the menu again while a push's compares are still loading doesn't ask for them again", async () => {
@@ -168,21 +192,21 @@ describe('the summary of what changed', () => {
     const menuOpen = ref(false)
     const pushChanges = usePushChanges(useStartingPoint().pushes, menuOpen)
     await app.settle()
-    const before = world.github.calls('fetchCompare')
 
-    const releases = [world.github.holdNext('fetchCompare'), world.github.holdNext('fetchCompare')]
+    const release = world.git.holdFetch()
     menuOpen.value = true
     await app.settle()
     menuOpen.value = false
     await app.settle()
     menuOpen.value = true
     await app.settle()
-    expect(world.github.calls('fetchCompare') - before).toBe(2)
+    expect(world.git.fetches).toHaveLength(1)
 
-    releases.forEach(release => release())
+    release()
     await app.settle()
     expect(pushChanges.value.get('push:h2')?.kind).toBe('ready')
-    expect(world.github.calls('fetchCompare') - before).toBe(2)
+    expect(world.git.fetches).toHaveLength(1)
+    expect(world.git.calls('diff')).toBe(2)
   })
 
   it('opening a PR with the Files tab hidden reads the seen marks without git work or GitHub writes', async () => {

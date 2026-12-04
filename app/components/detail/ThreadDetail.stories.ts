@@ -2,17 +2,16 @@ import { userEvent, within } from 'storybook/test'
 import preview from '../../../.storybook/preview'
 import { comment } from '@core/testing/builders'
 import type { PullSnapshot } from '@core/domain/types'
-import type { CompareResult } from '@core/sync/interfaces'
 import {
   API,
   WEB,
   anna,
   approvingDraft,
   codeChangedByAPush,
-  codeChangedByAPushCompares,
+  codeChangedByAPushHistory,
   drafts,
   minutesAgo,
-  onlyRestackedCompares,
+  onlyRestackedHistory,
   outdatedByARestack,
   prs,
   sam,
@@ -25,6 +24,7 @@ import {
   threads,
 } from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
+import type { StoryHistory } from '../../../.storybook/platform/tauri'
 import { withWorkspace } from '../../../.storybook/workspace'
 import ThreadDetail from './ThreadDetail.vue'
 
@@ -92,25 +92,25 @@ export const LongThread = meta.story({
   ],
 })
 
-const withPushes = (snapshot: PullSnapshot, compares: Record<string, CompareResult>) =>
-  withWorkspace({ snapshots: [...snapshots.filter(s => s.pr.key !== snapshot.pr.key), snapshot], compares })
+const withPushes = (snapshot: PullSnapshot, history: StoryHistory) =>
+  withWorkspace({ snapshots: [...snapshots.filter(s => s.pr.key !== snapshot.pr.key), snapshot], history })
 
 /** Each push marker says what it did under the comment, and the one that rewrote line 11 shows how. */
 export const CodeChangedByAPush = meta.story({
   decorators: [
-    withPushes(codeChangedByAPush, codeChangedByAPushCompares),
+    withPushes(codeChangedByAPush, codeChangedByAPushHistory),
     opened(prs.rateLimit.key, threads.rateCode.key),
   ],
 })
 
 /** GitHub marks the thread outdated, but its only push restacked, so the note says the code didn’t change. */
 export const OutdatedByARestack = meta.story({
-  decorators: [withPushes(outdatedByARestack, onlyRestackedCompares), opened(prs.rateLimit.key, threads.rateCode.key)],
+  decorators: [withPushes(outdatedByARestack, onlyRestackedHistory), opened(prs.rateLimit.key, threads.rateCode.key)],
 })
 
 /** The same thread with its state badge hovered: Addressed? says a restack outdated it. */
 export const OutdatedByARestackReason = meta.story({
-  decorators: [withPushes(outdatedByARestack, onlyRestackedCompares), opened(prs.rateLimit.key, threads.rateCode.key)],
+  decorators: [withPushes(outdatedByARestack, onlyRestackedHistory), opened(prs.rateLimit.key, threads.rateCode.key)],
   play: async ({ canvasElement }) => {
     await userEvent.hover(await within(canvasElement).findByText('Addressed?'))
   },

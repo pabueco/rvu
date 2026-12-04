@@ -404,53 +404,6 @@ describe('GitHubAdapter reads', () => {
     expect(requests[0]).toMatchObject({ method: 'GET', path: '/repos/o/r/activity?ref=feat%2Fx%20y&per_page=100' })
   })
 
-  describe('fetchCompare', () => {
-    const file = (name: string) => ({
-      filename: name,
-      status: 'modified',
-      additions: 1,
-      deletions: 0,
-      sha: 'blob1',
-      patch: '@@ -1 +1,2 @@\n x\n+y',
-    })
-
-    it('returns the merge base and the files', async () => {
-      const { adapter, requests } = adapterWith(() => ({
-        body: JSON.stringify({ merge_base_commit: { sha: 'm1' }, files: [file('a.ts')] }),
-      }))
-
-      expect(await adapter.fetchCompare('acme/web', 'main', 'abc123')).toMatchObject({
-        mergeBase: 'm1',
-        truncated: false,
-        files: [{ path: 'a.ts', blobSha: 'blob1', patch: '@@ -1 +1,2 @@\n x\n+y' }],
-      })
-      expect(requests[0]).toMatchObject({ method: 'GET', path: '/repos/acme/web/compare/main...abc123?per_page=1' })
-    })
-
-    it('marks 300 files as truncated', async () => {
-      const files = Array.from({ length: 300 }, (_, i) => file(`f${String(i)}.ts`))
-      const { adapter } = adapterWith(() => ({ body: JSON.stringify({ merge_base_commit: { sha: 'm1' }, files }) }))
-
-      expect((await adapter.fetchCompare('acme/web', 'main', 'abc123')).truncated).toBe(true)
-    })
-
-    it('encodes a branch name as base', async () => {
-      const { adapter, requests } = adapterWith(() => ({
-        body: JSON.stringify({ merge_base_commit: { sha: 'm1' }, files: [] }),
-      }))
-
-      await adapter.fetchCompare('acme/web', 'feat/a', 'abc123')
-
-      expect(requests[0]?.path).toBe('/repos/acme/web/compare/feat%2Fa...abc123?per_page=1')
-    })
-
-    it('passes a 404 on as an error', async () => {
-      const { adapter } = adapterWith(() => ({ status: 404, body: JSON.stringify({ message: 'Not Found' }) }))
-
-      expect(await statusOf(adapter.fetchCompare('acme/web', 'main', 'abc123'))).not.toBeNull()
-    })
-  })
-
   it('collects viewed files across pages', async () => {
     const pages = [
       { pageInfo: { hasNextPage: true, endCursor: 'c1' }, nodes: [{ path: 'a', viewerViewedState: 'VIEWED' }] },

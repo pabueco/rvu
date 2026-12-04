@@ -2,18 +2,18 @@ import { codeThread, comment } from '@core/testing/builders'
 import type { FileChange } from '@core/domain/prFiles'
 import type { SeenHeads } from '@core/domain/startingPoint'
 import type { Actor, ConvEvent, PullRequest, PullSnapshot, PushActivity, ThreadRecord } from '@core/domain/types'
-import type { CompareResult } from '@core/sync/interfaces'
+import type { StoryHistory } from '../platform/tauri'
 import { anna, coderabbit, fixAgent, jonas, sam } from './people'
 import { prs, snapshotOf, threads } from './prs'
 import { daysAgo, hoursAgo, minutesAgo } from './time'
 
 // Three PRs as the starting-point menu and the summary card find them: one sam reviewed and
 // was asked to look at again, sam's own PR an agent pushed fixes to, and one sam never opened.
-// Each comes with the compares its heads need, keyed `${base}...${head}`.
+// Each comes with the history its heads need.
 
 export interface SummaryFixture {
   snapshot: PullSnapshot
-  compares: Record<string, CompareResult>
+  history: StoryHistory
   seenHeads: Record<string, SeenHeads>
 }
 
@@ -63,15 +63,18 @@ function added(path: string, start: number, lines: string[], context?: string): 
     status: context ? 'modified' : 'added',
     additions: lines.length,
     deletions: 0,
-    blobSha: `blob:${path}:${lines.join('|')}`,
+    // Without spaces, which git's raw lines split on.
+    blobSha: `blob:${path}:${lines.join('|')}`.replaceAll(' ', '_'),
     patch: [header, ...(context ? [` ${context}`] : []), ...body].join('\n'),
   }
 }
 
-const compared = (base: string, files: FileChange[]): CompareResult => ({ mergeBase: base, truncated: false, files })
-
-const comparesOf = (base: string, heads: Record<string, FileChange[]>): Record<string, CompareResult> =>
-  Object.fromEntries(Object.entries(heads).map(([head, files]) => [`${base}...${head}`, compared(base, files)]))
+/** Each head sitting on `base`, with its own changes from there. */
+export function onBase(base: string, heads: Record<string, FileChange[]>): StoryHistory {
+  const parents = Object.fromEntries(Object.keys(heads).map(head => [head, [base]]))
+  const diffs = Object.fromEntries(Object.entries(heads).map(([head, files]) => [`${base}..${head}`, files]))
+  return { parents: { [base]: [], ...parents }, diffs }
+}
 
 // jonas's rate-limit PR. sam reviewed s1 with a comment on line 11 of export.ts, jonas
 // replied, then s2 rewrote that line and added the limiter, and s3 only restacked onto main.
@@ -128,7 +131,7 @@ export const reviewedThenPushed: SummaryFixture = {
     reviewRequestedAt: { sam: minutesAgo(10) },
     reviewRequestedBy: { sam: jonas.login },
   },
-  compares: comparesOf(rateLimit.baseOid, {
+  history: onBase(rateLimit.baseOid, {
     s0: [asked],
     s1: [asked, limitTest],
     s2: [reworked, limitTest, limiter],
@@ -139,12 +142,9 @@ export const reviewedThenPushed: SummaryFixture = {
   },
 }
 
-// The same PR stacked on jonas's export-queue PR, which isn't saved. s0 and s1 went onto a queue head whose
+// The same PR stacked on jonas's export-queue PR, which isn't saved. s0 and s1 went onto q0, a queue head whose
 // push GitHub left off this PR's timeline, so the timeline names only q1, the head the queue was restacked from
-// later. s0 and s1 don't hold q1, and against it they count the queue's own changes too.
-
-const queueWorker = added('server/queue.ts', 1, ['export const queue = new ExportQueue()'])
-const onQueue = (files: FileChange[]): CompareResult => ({ mergeBase: 'q0', truncated: false, files })
+// later. Nothing names q0, so their own changes can't be told from the queue's.
 
 /** Someone else's stacked PR the viewer reviewed, whose head then sits on a parent push GitHub didn't record. */
 export const parentPushMissing: SummaryFixture = {
@@ -154,10 +154,17 @@ export const parentPushMissing: SummaryFixture = {
     pr: { ...rateLimit, baseRef: 'export-queue' },
     baseChanges: [{ kind: 'force_push', at: hoursAgo(10), before: 'q1', after: rateLimit.baseOid }],
   },
-  compares: {
-    ...reviewedThenPushed.compares,
-    'q1...s0': onQueue([asked, queueWorker]),
-    'q1...s1': onQueue([asked, limitTest, queueWorker]),
+  history: {
+    ...reviewedThenPushed.history,
+    parents: {
+      ...reviewedThenPushed.history.parents,
+      m0: [],
+      [rateLimit.baseOid]: ['m0'],
+      q0: ['m0'],
+      q1: ['m0'],
+      s0: ['q0'],
+      s1: ['q0'],
+    },
   },
 }
 
@@ -237,7 +244,7 @@ export const agentPushed: SummaryFixture = {
     pushActivity: storePushes.pushActivity,
     pushActivityHead: storePushes.pushActivityHead,
   },
-  compares: comparesOf(sessionStore.baseOid, {
+  history: onBase(sessionStore.baseOid, {
     p1: [storeWith('  if (!session) {')],
     p2: [storeWith('  if (!session || session.expiresAt < Date.now()) {')],
     p3: [storeWith('  if (!session || session.expiresAt < Date.now()) {'), storeTest],
@@ -270,7 +277,7 @@ export const neverOpened: SummaryFixture = {
     pushActivity: settingsPushes.pushActivity,
     pushActivityHead: settingsPushes.pushActivityHead,
   },
-  compares: comparesOf(settingsLayout.baseOid, {
+  history: onBase(settingsLayout.baseOid, {
     n1: [settingsGrid(2)],
     n2: [settingsGrid(3)],
     n3: [settingsGrid(3), settingsShots],

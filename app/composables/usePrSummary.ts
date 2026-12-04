@@ -5,16 +5,16 @@ import { sincePush, type SinceHead } from '@core/domain/startingPoint'
 import type { PullSnapshot } from '@core/domain/types'
 import { loadChangesSince, type ChangesSinceResult } from '@core/views/changesSince'
 import { MENU_PUSHES, type ChangesState } from '@core/views/summaryCard'
-import { branchHead } from '@core/views/threadChanges'
+import { savedParentHeads } from '@core/views/threadChanges'
 import { nowIso } from '~/lib/time'
 import { seenContext } from './prFiles/load'
 import { usePrFiles } from './usePrFiles'
 import { useStartingPoint } from './useStartingPoint'
 import { useWorkspace } from './useWorkspace'
-import { compareOf } from './workspace/compares'
+import { historyOf } from './workspace/history'
 import { goneHeads } from './workspace/state'
 
-/** What changed between two heads of a PR, through the session's compare cache. */
+/** What changed between two heads of a PR, read from the repo's checkout. */
 function changesBetween(snapshot: PullSnapshot, from: SinceHead, to: SinceHead, pushes: PrPush[]) {
   const { snapshots, threads } = useWorkspace()
   const { repo, key } = snapshot.pr
@@ -25,8 +25,8 @@ function changesBetween(snapshot: PullSnapshot, from: SinceHead, to: SinceHead, 
     from,
     to,
     pushes,
-    compare: (base, head) => compareOf(repo, base, head),
-    headOf: (ref, at) => branchHead(snapshots.value.values(), repo, ref, at),
+    history: historyOf(repo),
+    parentHeads: ref => savedParentHeads(snapshots.value.values(), repo, ref),
   })
 }
 

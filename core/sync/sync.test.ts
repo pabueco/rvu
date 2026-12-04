@@ -266,9 +266,6 @@ class FakeHost implements HostAdapter {
   mentionableUsers = async () => []
   fetchPrFiles = async () => []
   fetchMergeBase = async () => 'base'
-  fetchCompare = async () => {
-    throw new Error('unexpected fetchCompare')
-  }
   fetchFileText = async () => null
   fetchViewedFiles = async () => ({})
   setFileViewed = async () => {}
