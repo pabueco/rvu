@@ -37,13 +37,16 @@ export function usePrSummary() {
   const prFiles = usePrFiles()
   const changes = shallowRef<ChangesState | null>(null)
 
-  /** What's compared: a new PR, head or starting point shows the loading line until it's in. */
+  /**
+   * What's compared: a new PR, head or starting point shows the loading line until it's in.
+   * Two starting points on one head can still differ in which pushes they cover.
+   */
   const comparing = computed(() => {
     const s = snapshot.value
     const from = point.value
     if (!s || from.kind === 'all') return null
 
-    return `${s.pr.key}@${s.pr.headOid}@${from.head}`
+    return `${s.pr.key}@${s.pr.headOid}@${from.kind}:${from.head}@${from.at}`
   })
 
   // A reply moves its thread's side, and push activity arriving after the PR opens tells restacks

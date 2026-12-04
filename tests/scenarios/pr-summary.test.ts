@@ -82,6 +82,33 @@ describe('the summary of what changed', () => {
     expect(kinds).not.toContain('loading')
   })
 
+  it('picking another starting point on the same head compares again', async () => {
+    const { world, theirs } = await reviewedThenPushed()
+    // anna's first push made `h1`, so From her push on `h2` also starts at `h1`, as the review does.
+    const first: ConvEvent = {
+      id: 'P1',
+      kind: 'push',
+      prKey: theirs.key,
+      at: '2025-12-31T09:00:00Z',
+      actor: anna,
+      commit: 'h1',
+    }
+    world.github.updatePullRequest(theirs.key, {}, [first])
+    const app = await boot(world)
+    const summary = await summaryOn(app, 1)
+    const { useStartingPoint } = await import('~/composables/useStartingPoint')
+    const startingPoint = useStartingPoint()
+    expect(startingPoint.point.value).toMatchObject({ kind: 'review', head: 'h1' })
+
+    const kinds: string[] = []
+    watch(summary.changes, changes => kinds.push(changes?.kind ?? 'none'), { flush: 'sync' })
+    startingPoint.pick({ kind: 'push', key: 'push:h2' })
+    await app.settle()
+
+    expect(startingPoint.point.value).toMatchObject({ kind: 'push', head: 'h1' })
+    expect(kinds).toEqual(['loading', 'ready'])
+  })
+
   it('opening a PR with the Files tab hidden reads the seen marks without git work or GitHub writes', async () => {
     const world = createWorld()
     const theirs = pr(1, { author: anna })
