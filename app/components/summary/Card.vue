@@ -52,8 +52,6 @@ const whyAgo = computed(() => card.value?.why && shortAgo(card.value.why.at, now
 const hasTop = computed(() => Boolean(card.value?.why || card.value?.waiting))
 const pushCount = computed(() => plural(pointPushes.value, 'push', 'pushes'))
 
-// Nothing new and nothing waiting: the starting point and "Nothing new" say it all.
-const showActions = computed(() => Boolean(card.value && (card.value.status?.kind !== 'nothing' || hasTop.value)))
 const catchUpColor = computed(() => (card.value?.catchUp ? 'primary' : 'neutral'))
 const catchUpVariant = computed(() => (card.value?.catchUp ? 'solid' : 'outline'))
 
@@ -126,7 +124,7 @@ function copyForAgent() {
         <p v-if="card.note" class="text-muted">{{ card.note }}</p>
       </div>
 
-      <div v-if="showActions" class="flex items-center gap-1.5">
+      <div v-if="card.actions" class="flex items-center gap-1.5">
         <UButton
           label="Catch up"
           :color="catchUpColor"

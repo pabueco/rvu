@@ -48,10 +48,9 @@ const own = computed(() => Boolean(currentPr.value && viewer.value && isAuthor(c
 const counted = computed(() => countedThreads(threads.value.filter(view => view.pr.key === currentPr.value?.key)))
 
 function pushDetail(push: PrPush): string | undefined {
-  const result = pushChanges.value.get(push.key)
-  if (result?.kind !== 'ready' || !currentPr.value) return undefined
+  if (!currentPr.value) return undefined
 
-  return pushDescription(result.changes, currentPr.value, own.value, counted.value)
+  return pushDescription(pushChanges.value.get(push.key), currentPr.value, own.value, counted.value)
 }
 
 const pushItems = computed((): MenuItem[] => {

@@ -33,10 +33,9 @@ const showing = ({ snapshot, compares, seenHeads }: Shown, seed: { setup?: () =>
   })
 
 /** reviewedThenPushed with the compare of the head sam reviewed answering as given. */
-function reviewedHeadComparing(answer: StoryCompare | null): Shown {
+function reviewedHeadComparing(answer: StoryCompare): Shown {
   const key = `${reviewedThenPushed.snapshot.pr.baseOid}...s1`
-  const others = Object.fromEntries(Object.entries(reviewedThenPushed.compares).filter(([seeded]) => seeded !== key))
-  return { ...reviewedThenPushed, compares: answer ? { ...others, [key]: answer } : others }
+  return { ...reviewedThenPushed, compares: { ...reviewedThenPushed.compares, [key]: answer } }
 }
 
 /** jonas asked sam to look again after two pushes: a reply waits, and the code under sam's comment changed. */
@@ -68,8 +67,8 @@ export const Loading = meta.story({ decorators: [showing(reviewedHeadComparing('
 /** The head sam reviewed is gone from GitHub, so the card shows all changes and says why. */
 export const EarlierVersionGone = meta.story({ decorators: [showing(reviewedHeadComparing('gone'))] })
 
-/** The compare failed for another reason, which the card says in place of the rows. */
-export const CouldntCompare = meta.story({ decorators: [showing(reviewedHeadComparing(null))] })
+/** GitHub failed the compare for another reason: the card says it couldn’t compare, and why, in place of the rows. */
+export const CouldntCompare = meta.story({ decorators: [showing(reviewedHeadComparing('down'))] })
 
 /** All changes picked: how big the PR is, and Catch up goes through every open comment and file. */
 export const AllChanges = meta.story({

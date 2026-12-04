@@ -41,6 +41,8 @@ export interface SummaryCard {
   /** One quiet line under the rows: why the card shows all changes. */
   note: string | null
   restacked: string | null
+  /** Whether Catch up and Copy for agent show: not on Nothing new with nothing waiting (spec §3). */
+  actions: boolean
   /** Catch up's unchecked steps: waiting threads, changed threads not among them, and changed files not marked seen at their current content. */
   catchUp: number
   /** Own PR only: open comments whose code didn't change, for Copy for agent. */
@@ -60,13 +62,20 @@ export function summaryCard(raw: SummaryCardInput): SummaryCard {
   const rows = compared === null ? sizeRows(input) : ready ? changeRows(input, ready) : []
   const waitingKeys = new Set(input.waiting.map(view => view.thread.key))
 
+  const why = whyLine(input)
+  const waiting = waitingLine(input)
+  const status = statusOf(compared, rows)
+  // Nothing new and nothing waiting: the starting point and "Nothing new" say it all.
+  const actions = status?.kind !== 'nothing' || Boolean(why || waiting)
+
   return {
-    why: whyLine(input),
-    waiting: waitingLine(input),
+    why,
+    waiting,
     rows,
-    status: statusOf(compared, rows),
+    status,
     note: input.note,
-    restacked: ready ? restackLine(ready, input.pr) : null,
+    restacked: ready && actions ? restackLine(ready, input.pr) : null,
+    actions,
     catchUp: input.waiting.length + otherSteps(input, ready, waitingKeys),
     forAgent: input.own && (compared === null || ready) ? unchangedThreads(input.counted, ready) : [],
   }
@@ -144,7 +153,7 @@ function otherFiles(counted: ThreadView[], changes: ChangesSince): string[] {
 
 function statusOf(compared: ChangesState | null, rows: Row[]): SummaryCard['status'] {
   if (compared?.kind === 'loading') return { kind: 'loading', text: 'Comparing…' }
-  if (compared?.kind === 'failed') return { kind: 'failed', text: compared.reason }
+  if (compared?.kind === 'failed') return { kind: 'failed', text: `Couldn’t compare: ${compared.reason}` }
 
   return rows.length === 0 ? { kind: 'nothing', text: NOTHING_NEW } : null
 }
@@ -195,7 +204,17 @@ export function pointLabel(choice: StartingPointChoice, pushes: PrPush[]): strin
   }
 }
 
-export function pushDescription(changes: ChangesSince, pr: PullRequest, own: boolean, counted: ThreadView[]): string {
+/** What a push did, for the From a push menu. Undefined while it loads. */
+export function pushDescription(
+  result: ChangesSinceResult | undefined,
+  pr: PullRequest,
+  own: boolean,
+  counted: ThreadView[],
+): string | undefined {
+  if (!result) return undefined
+  if (result.kind !== 'ready') return 'Couldn’t compare'
+
+  const { changes } = result
   if (changes.pushes.length > 0 && changes.pushes.every(entry => entry.restacked)) {
     return `Restacked onto ${pr.baseRef} · no changes of its own`
   }

@@ -148,11 +148,11 @@ describe('summaryCard', () => {
   })
 
   it('restack line', () => {
-    const restacked = (n: number) => ready({ pushes: [push(n)].map(p => ({ push: p, restacked: true })) })
-    const two = ready({ pushes: [push(1), push(2)].map(p => ({ push: p, restacked: true })) })
+    const restacked = (...pushes: PrPush[]) =>
+      ready({ files: ['a.ts'], pushes: pushes.map(p => ({ push: p, restacked: true })) })
 
-    expect(card({ changes: restacked(1) }).restacked).toBe('1 push only restacked onto main, left out')
-    expect(card({ changes: two }).restacked).toBe('2 pushes only restacked onto main, left out')
+    expect(card({ changes: restacked(push(1)) }).restacked).toBe('1 push only restacked onto main, left out')
+    expect(card({ changes: restacked(push(1), push(2)) }).restacked).toBe('2 pushes only restacked onto main, left out')
     expect(card().restacked).toBeNull()
   })
 
@@ -168,8 +168,22 @@ describe('summaryCard', () => {
     expect(card({ changes: { kind: 'loading' } }).status).toEqual({ kind: 'loading', text: 'Comparing…' })
     expect(card({ changes: { kind: 'failed', reason: 'No network' } }).status).toEqual({
       kind: 'failed',
-      text: 'No network',
+      text: 'Couldn’t compare: No network',
     })
+  })
+
+  it('nothing new and nothing waiting shows only the starting point and Nothing new', () => {
+    const onlyRestacked = ready({ pushes: [{ push: push(1), restacked: true }] })
+
+    const quiet = card({ changes: onlyRestacked })
+    expect(quiet.actions).toBe(false)
+    expect(quiet.restacked).toBeNull()
+
+    const waiting = card({ changes: onlyRestacked, waiting: [waitingOn('a', jonas)] })
+    expect(waiting.actions).toBe(true)
+    expect(waiting.restacked).toBe('1 push only restacked onto main, left out')
+
+    expect(card({ changes: ready({ files: ['a.ts'] }) }).actions).toBe(true)
   })
 
   it('catch up counts a thread in both parts once', () => {
@@ -240,14 +254,23 @@ describe('pointLabel', () => {
 
 describe('pushDescription', () => {
   it('says what the push did', () => {
-    const restacked = changes({ pushes: [{ push: push(1), restacked: true }] })
+    const restacked = ready({ pushes: [{ push: push(1), restacked: true }] })
     expect(pushDescription(restacked, PULL, false, [])).toBe('Restacked onto main · no changes of its own')
 
-    const threads = changes({ threads: ['a', 'b'], files: ['x.ts'] })
+    const threads = ready({ threads: ['a', 'b'], files: ['x.ts'] })
     expect(pushDescription(threads, PULL, false, [])).toBe('changed code under 2 of your comments · 1 other file')
     expect(pushDescription(threads, PULL, true, [])).toBe('changed code under 2 comments · 1 other file')
 
-    expect(pushDescription(changes({ files: ['a', 'b', 'c'] }), PULL, false, [])).toBe('3 files')
+    expect(pushDescription(ready({ files: ['a', 'b', 'c'] }), PULL, false, [])).toBe('3 files')
+  })
+
+  it('says when the push couldn’t be compared, and nothing while it loads', () => {
+    const failed: ChangesSinceResult = { kind: 'failed', reason: 'No network' }
+    const gone: ChangesSinceResult = { kind: 'gone', note: GONE_NOTE }
+
+    expect(pushDescription(failed, PULL, false, [])).toBe('Couldn’t compare')
+    expect(pushDescription(gone, PULL, false, [])).toBe('Couldn’t compare')
+    expect(pushDescription(undefined, PULL, false, [])).toBeUndefined()
   })
 
   it('counts other files as the card does', () => {
@@ -258,7 +281,9 @@ describe('pushDescription', () => {
       row => row.kind === 'files',
     )
     expect(cardFiles?.text).toBe('1 other file changed')
-    expect(pushDescription(result, PULL, false, [a])).toBe('changed code under 1 of your comments · 1 other file')
+    expect(pushDescription({ kind: 'ready', changes: result }, PULL, false, [a])).toBe(
+      'changed code under 1 of your comments · 1 other file',
+    )
   })
 })
 

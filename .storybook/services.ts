@@ -11,11 +11,14 @@ import { viewer } from './fixtures'
 /** Settings as the store saves them, JSON by key, so preferences can change in a story. */
 export const storySettings = new Map<string, string>()
 
-export type StoryCompare = CompareResult | 'pending' | 'gone'
+export type StoryCompare = CompareResult | 'pending' | 'gone' | 'down'
 
 interface HostFixtures {
   involvedRepos: RepoSuggestion[]
-  /** Compares by `${base}...${head}`: `'pending'` never answers, `'gone'` answers as GitHub does for a dropped commit. */
+  /**
+   * Compares by `${base}...${head}`: `'pending'` never answers, `'gone'` answers as GitHub does for a dropped commit,
+   * and `'down'` as it does when it's having trouble.
+   */
   compares: Map<string, StoryCompare>
   /** File text by `${repo}@${commit}:${path}`. */
   files: Map<string, string>
@@ -56,6 +59,7 @@ class StoryHost extends GitHubAdapter {
     if (!compare) throw new Error(`No compare seeded for ${base}...${head}`)
     if (compare === 'pending') return new Promise(() => {})
     if (compare === 'gone') throw new HostError('not_found', 'Not Found')
+    if (compare === 'down') throw new HostError('server', 'GitHub is having trouble right now')
     return compare
   }
 
