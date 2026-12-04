@@ -593,14 +593,23 @@ describe('mapRestPull', () => {
 describe('mapActivity', () => {
   it('keeps pushes and drops other activity', () => {
     const items = mapActivity([
-      { activity_type: 'push', timestamp: 't1', after: 'a', actor: { login: 'anna' } },
-      { activity_type: 'force_push', timestamp: 't2', after: 'b', actor: null },
-      { activity_type: 'branch_creation', timestamp: 't3', after: 'c', actor: null },
+      { activity_type: 'push', timestamp: 't1', before: 'z', after: 'a', actor: { login: 'anna' } },
+      { activity_type: 'force_push', timestamp: 't2', before: 'a', after: 'b', actor: null },
+      { activity_type: 'branch_creation', timestamp: 't3', before: 'b', after: 'c', actor: null },
     ])
     expect(items).toEqual([
-      { at: 't1', after: 'a', actor: 'anna', forced: false },
-      { at: 't2', after: 'b', actor: null, forced: true },
+      { at: 't1', after: 'a', before: 'z', actor: 'anna', forced: false },
+      { at: 't2', after: 'b', before: 'a', actor: null, forced: true },
     ])
+  })
+})
+
+describe('activity before', () => {
+  const raw = { activity_type: 'force_push', timestamp: 't', before: 'a', after: 'b', actor: { login: 'jonas' } }
+
+  it('activity keeps the head a push replaced', () => {
+    expect(mapActivity([raw])[0]!.before).toBe('a')
+    expect(mapActivity([{ ...raw, before: '0'.repeat(40) }])[0]!.before).toBeNull()
   })
 })
 

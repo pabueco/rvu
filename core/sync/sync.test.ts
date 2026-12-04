@@ -136,16 +136,25 @@ describe('wantsPushActivity', () => {
   const thread = { kind: 'code' } as PullSnapshot['threads'][number]
 
   it('skips PRs with no code threads', () => {
-    expect(wantsPushActivity(snapshot(pr(1)))).toBe(false)
+    expect(wantsPushActivity(snapshot(pr(1)), false)).toBe(false)
   })
 
   it('wants it for a plain-pushed PR with threads', () => {
-    expect(wantsPushActivity(snapshot(pr(1), { threads: [thread] }))).toBe(true)
+    expect(wantsPushActivity(snapshot(pr(1), { threads: [thread] }), false)).toBe(true)
   })
 
   it('skips it when the head came in through a force-push', () => {
     const forced: ConvEvent = { id: 'f', kind: 'force_push', prKey: 'o/r#1', at: 't', actor: null, commit: 'h1' }
-    expect(wantsPushActivity(snapshot(pr(1), { threads: [thread], events: [forced] }))).toBe(false)
+    expect(wantsPushActivity(snapshot(pr(1), { threads: [thread], events: [forced] }), false)).toBe(false)
+  })
+
+  it('wants it for an opened PR without code threads', () => {
+    expect(wantsPushActivity(snapshot(pr(1)), true)).toBe(true)
+  })
+
+  it('wants it for an opened PR whose head came by force push', () => {
+    const forced: ConvEvent = { id: 'f', kind: 'force_push', prKey: 'o/r#1', at: 't', actor: null, commit: 'h1' }
+    expect(wantsPushActivity(snapshot(pr(1), { events: [forced] }), true)).toBe(true)
   })
 })
 
@@ -481,6 +490,42 @@ describe('SyncEngine', () => {
     host.etag = 'e3'
     host.pulls = [pr(1, 't3', { headOid: 'moved' })]
     clock.now = 3
+    await engine.sync('o/r')
+    expect(host.activityCalls).toEqual(['b1', 'b1'])
+  })
+
+  it('opening a PR without code threads fetches its push activity', async () => {
+    const { host, engine } = setup()
+    host.pulls = [pr(1)]
+    host.involved = [1]
+    await engine.sync('o/r')
+    expect(host.activityCalls).toEqual([])
+
+    await engine.open('o/r#1')
+    expect(host.activityCalls).toEqual(['b1'])
+    expect(engine.get('o/r#1')!.pushActivityHead).toBe('h1')
+  })
+
+  it('opening it again on the same head fetches nothing', async () => {
+    const { host, engine } = setup()
+    host.pulls = [pr(1)]
+    host.involved = [1]
+    await engine.sync('o/r')
+    await engine.open('o/r#1')
+    await engine.open('o/r#1')
+    expect(host.activityCalls).toEqual(['b1'])
+  })
+
+  it("an opened PR's next head fetches activity on sync", async () => {
+    const { host, engine, clock } = setup(1)
+    host.pulls = [pr(1)]
+    host.involved = [1]
+    await engine.sync('o/r')
+    await engine.open('o/r#1')
+
+    host.etag = 'e2'
+    host.pulls = [pr(1, 't2', { headOid: 'moved' })]
+    clock.now = 2
     await engine.sync('o/r')
     expect(host.activityCalls).toEqual(['b1', 'b1'])
   })

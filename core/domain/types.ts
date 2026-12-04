@@ -263,6 +263,8 @@ export interface PushActivity {
   after: string
   actor: string | null
   forced: boolean
+  /** The head this push replaced. Null for the push that created the branch. Missing on activity stored before this was read. */
+  before?: string | null
 }
 
 export interface PullSnapshot {

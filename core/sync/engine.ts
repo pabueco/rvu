@@ -70,6 +70,8 @@ function carriedSignals(prior: PullRequest, next: PullRequest): PrSignals | null
 /** Runs sync against the two interfaces. Knows nothing about GitHub or SQL. */
 export class SyncEngine {
   private readonly snapshots = new Map<string, PullSnapshot>()
+  /** PRs the viewer opened this session, whose push activity is always read. */
+  private readonly opened = new Set<string>()
   private readonly running = new Map<string, Promise<SyncResult>>()
   private readonly lastSweepAt = new Map<string, number>()
   private readonly lastSignalsSweepAt = new Map<string, number>()
@@ -128,13 +130,21 @@ export class SyncEngine {
   async open(prKey: string) {
     const prior = this.snapshots.get(prKey)
     if (!prior) return
+    this.opened.add(prKey)
     let current = prior
     if (!this.wantsDetail(prior)) {
       current = { ...prior, followed: true }
       this.snapshots.set(prKey, current)
       await this.options.store.putSnapshots([current])
     }
-    if (needsDetail(current)) await this.refresh(prKey)
+    if (needsDetail(current)) {
+      await this.refresh(prKey)
+    } else if (current.pushActivityHead !== current.pr.headOid) {
+      const [withActivity] = await this.withPushes(current.pr.repo, [current])
+      this.snapshots.set(prKey, withActivity!)
+      await this.options.store.putSnapshots([withActivity!])
+      this.options.onChange?.([withActivity!])
+    }
   }
 
   /**
@@ -142,6 +152,7 @@ export class SyncEngine {
    * with `open`. Signals are only read where none are known, as sweeps keep the rest.
    */
   async openMany(repo: string, prKeys: string[]) {
+    for (const key of prKeys) this.opened.add(key)
     const current = () => prKeys.flatMap(key => this.snapshots.get(key) ?? [])
     const followed = current()
       .filter(s => !this.wantsDetail(s))
@@ -483,7 +494,7 @@ export class SyncEngine {
       let activity = prior?.pushActivityHead === incoming.pr.headOid ? prior.pushActivity : null
       let activityHead = activity ? incoming.pr.headOid : null
 
-      if (!activity && wantsPushActivity(incoming)) {
+      if (!activity && wantsPushActivity(incoming, this.opened.has(incoming.pr.key))) {
         try {
           activity = await this.options.host.fetchPushActivity(repo, incoming.pr.headRef)
           activityHead = incoming.pr.headOid

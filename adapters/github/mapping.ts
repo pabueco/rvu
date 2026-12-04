@@ -741,9 +741,12 @@ export function mapRestPull(raw: RawRestPull): PullRequest {
 export interface RawActivity {
   activity_type: string
   timestamp: string
+  before: string
   after: string
   actor: { login: string } | null
 }
+
+const NULL_SHA = '0'.repeat(40)
 
 export function mapActivity(items: RawActivity[]): PushActivity[] {
   return items
@@ -751,6 +754,7 @@ export function mapActivity(items: RawActivity[]): PushActivity[] {
     .map(a => ({
       at: a.timestamp,
       after: a.after,
+      before: a.before === NULL_SHA ? null : a.before,
       actor: a.actor?.login ?? null,
       forced: a.activity_type === 'force_push',
     }))
