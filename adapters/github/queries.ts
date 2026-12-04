@@ -34,17 +34,20 @@ const PULL_FIELDS = `
   reviewThreads(first: 50) { pageInfo { hasNextPage endCursor } nodes { ${THREAD} } }
   comments(first: 50) { pageInfo { hasNextPage endCursor } nodes { ${ISSUE_COMMENT} } }
   reviews(first: 50) { pageInfo { hasNextPage endCursor } nodes { ${REVIEW} } }
-  timelineItems(last: 100, itemTypes: [PULL_REQUEST_COMMIT, HEAD_REF_FORCE_PUSHED_EVENT, BASE_REF_FORCE_PUSHED_EVENT, BASE_REF_CHANGED_EVENT]) { nodes {
+  timelineItems(last: 100, itemTypes: [PULL_REQUEST_COMMIT, HEAD_REF_FORCE_PUSHED_EVENT]) { nodes {
     __typename
     ... on PullRequestCommit { commit { oid committedDate } }
     ... on HeadRefForcePushedEvent { createdAt actor { login __typename } beforeCommit { oid } afterCommit { oid } }
-    ... on BaseRefForcePushedEvent { createdAt beforeCommit { oid } afterCommit { oid } }
-    ... on BaseRefChangedEvent { createdAt previousRefName currentRefName }
   } }
   reviewRequestEvents: timelineItems(last: 30, itemTypes: [REVIEW_REQUESTED_EVENT]) { nodes {
     ... on ReviewRequestedEvent { createdAt actor { login } requestedReviewer {
       __typename ... on User { login } ... on Team { combinedSlug }
     } }
+  } }
+  baseRefEvents: timelineItems(last: 50, itemTypes: [BASE_REF_FORCE_PUSHED_EVENT, BASE_REF_CHANGED_EVENT]) { nodes {
+    __typename
+    ... on BaseRefForcePushedEvent { createdAt beforeCommit { oid } afterCommit { oid } }
+    ... on BaseRefChangedEvent { createdAt previousRefName currentRefName }
   } }
 `
 

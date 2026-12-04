@@ -116,6 +116,7 @@ export type RawTimelineItem =
       beforeCommit: { oid: string } | null
       afterCommit: { oid: string } | null
     }
+export type RawBaseRefEvent =
   | {
       __typename: 'BaseRefForcePushedEvent'
       createdAt: string
@@ -201,6 +202,7 @@ export interface RawPull extends RawMessage, RawPullSummary {
   reviews: RawConnection<RawReview>
   timelineItems: RawConnection<RawTimelineItem>
   reviewRequestEvents?: { nodes: (RawReviewRequestEvent | null)[] }
+  baseRefEvents?: { nodes: (RawBaseRefEvent | null)[] }
 }
 
 const present = <T>(items: (T | null)[]): T[] => items.filter((x): x is T => x !== null)
@@ -307,6 +309,18 @@ function mapReviewRequesters(raw: RawPull): Record<string, string> {
     if (who && by) requesters[who.toLowerCase()] = by
   }
   return requesters
+}
+
+function mapBaseChange(event: RawBaseRefEvent): BaseChange {
+  if (event.__typename === 'BaseRefChangedEvent') {
+    return { kind: 'retarget', at: event.createdAt, from: event.previousRefName, to: event.currentRefName }
+  }
+  return {
+    kind: 'force_push',
+    at: event.createdAt,
+    before: event.beforeCommit?.oid ?? null,
+    after: event.afterCommit?.oid ?? null,
+  }
 }
 
 const PASSED_CHECKS = new Set(['SUCCESS'])
@@ -635,19 +649,8 @@ export function mapPull(raw: RawPull): PullSnapshot {
     })
   }
 
-  const baseChanges: BaseChange[] = []
-
   present(raw.timelineItems.nodes).forEach((item, i) => {
-    if (item.__typename === 'BaseRefForcePushedEvent') {
-      baseChanges.push({
-        kind: 'force_push',
-        at: item.createdAt,
-        before: item.beforeCommit?.oid ?? null,
-        after: item.afterCommit?.oid ?? null,
-      })
-    } else if (item.__typename === 'BaseRefChangedEvent') {
-      baseChanges.push({ kind: 'retarget', at: item.createdAt, from: item.previousRefName, to: item.currentRefName })
-    } else if (item.__typename === 'HeadRefForcePushedEvent') {
+    if (item.__typename === 'HeadRefForcePushedEvent') {
       events.push({
         id: `${prKey}:force:${i}:${item.afterCommit?.oid ?? item.createdAt}`,
         kind: 'force_push',
@@ -677,7 +680,7 @@ export function mapPull(raw: RawPull): PullSnapshot {
     detailUpdatedAt: raw.updatedAt,
     pushActivity: [],
     pushActivityHead: null,
-    baseChanges,
+    baseChanges: present(raw.baseRefEvents?.nodes ?? []).map(mapBaseChange),
     reviewRequestedAt: mapReviewRequestTimes(raw),
     reviewRequestedBy: mapReviewRequesters(raw),
     pendingReview,

@@ -250,7 +250,7 @@ describe('mapPull', () => {
   it('base ref events become base changes', () => {
     const { baseChanges, events } = mapPull(
       rawPull({
-        timelineItems: {
+        baseRefEvents: {
           nodes: [
             { __typename: 'BaseRefForcePushedEvent', createdAt: 't1', beforeCommit: { oid: 'a' }, afterCommit: { oid: 'b' } },
             { __typename: 'BaseRefChangedEvent', createdAt: 't2', previousRefName: 'feat-a', currentRefName: 'main' },
