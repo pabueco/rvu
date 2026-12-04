@@ -19,7 +19,28 @@ describe('baseAt', () => {
     const s = withBaseChanges([{ kind: 'force_push', at: '2026-12-01T10:00Z', before: 'p1', after: 'p2' }])
 
     expect(baseAt(s, '2026-12-01T09:00Z')).toBe('p1')
-    expect(baseAt(s, '2026-12-01T11:00Z')).toBe('p2')
+    expect(baseAt(s, '2026-12-01T11:00Z')).toBe('m9')
+  })
+
+  it('takes the head before the next force push, past plain pushes since the last', () => {
+    const s = withBaseChanges([
+      { kind: 'force_push', at: '2026-12-01T10:00Z', before: 'p1', after: 'p2' },
+      // p4 is p2 fast-forwarded.
+      { kind: 'force_push', at: '2026-12-01T12:00Z', before: 'p4', after: 'p5' },
+    ])
+
+    expect(baseAt(s, '2026-12-01T11:00Z')).toBe('p4')
+  })
+
+  it('leaves force pushes to the branch the PR left behind', () => {
+    const s = withBaseChanges([
+      { kind: 'force_push', at: '2026-12-01T10:00Z', before: 'a1', after: 'a2' },
+      { kind: 'retarget', at: '2026-12-01T11:00Z', from: 'feat-a', to: 'main' },
+    ])
+
+    expect(baseAt(s, '2026-12-01T09:00Z')).toBe('a1')
+    expect(baseAt(s, '2026-12-01T10:30Z')).toBe('feat-a')
+    expect(baseAt(s, '2026-12-01T12:00Z')).toBe('m9')
   })
 
   it('follows a retarget', () => {

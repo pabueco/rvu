@@ -6,20 +6,20 @@ import type { CompareResult } from '../sync/interfaces'
 
 export type CompareFn = (base: string, head: string) => Promise<CompareResult>
 
-/** What to compare a head against: the base branch, or the commit it stood at then. */
+/**
+ * What to compare a head against: the base at that time, or a later commit or branch that
+ * still contains it, since a three-dot compare finds where the head forked from it.
+ */
 export function baseAt(s: PullSnapshot, at: string): string {
-  const changes = s.baseChanges ?? []
+  const later = (s.baseChanges ?? []).filter(c => c.at > at)
 
-  const retarget = changes.find(c => c.kind === 'retarget' && c.at > at)
-  const ref = retarget?.kind === 'retarget' ? retarget.from : s.pr.baseRef
-  // A branch the PR has left has no recorded commits, and a three-dot compare finds its fork point.
-  if (ref !== s.pr.baseRef) return ref
+  // Until the base is next rewritten or left it only grows, so its tip just before then holds its state at `at`.
+  for (const change of later) {
+    if (change.kind === 'retarget') return change.from
+    if (change.before !== null) return change.before
+  }
 
-  const forcePushes = changes.flatMap(c => (c.kind === 'force_push' ? [c] : []))
-  const before = forcePushes.filter(c => c.at <= at && c.after !== null)
-  const after = forcePushes.filter(c => c.at > at && c.before !== null)
-
-  return before.at(-1)?.after ?? after[0]?.before ?? s.pr.baseOid
+  return s.pr.baseOid
 }
 
 /** Every push marker's verdict for a thread, keyed by the marker's key. Empty when the thread can't be followed. */
