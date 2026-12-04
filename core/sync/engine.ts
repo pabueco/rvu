@@ -75,6 +75,9 @@ function readBeforeBaseChanges(s: PullSnapshot): boolean {
   return s.pr.status === 'open' && s.baseChanges === undefined
 }
 
+/** Opening a PR reads it again when GitHub says it changed, or when it was saved before base changes were read. */
+const readsAgainOnOpen = (s: PullSnapshot) => needsDetail(s) || readBeforeBaseChanges(s)
+
 /** Runs sync against the two interfaces. Knows nothing about GitHub or SQL. */
 export class SyncEngine {
   private readonly snapshots = new Map<string, PullSnapshot>()
@@ -145,7 +148,7 @@ export class SyncEngine {
       this.snapshots.set(prKey, current)
       await this.options.store.putSnapshots([current])
     }
-    if (needsDetail(current) || readBeforeBaseChanges(current)) {
+    if (readsAgainOnOpen(current)) {
       await this.refresh(prKey)
     } else if (current.pushActivityHead !== current.pr.headOid) {
       const [withActivity] = await this.withPushes(current.pr.repo, [current])
@@ -169,7 +172,7 @@ export class SyncEngine {
       for (const s of followed) this.snapshots.set(s.pr.key, s)
       await this.options.store.putSnapshots(followed)
     }
-    await this.fetchDetailsFor(repo, current().filter(needsDetail))
+    await this.fetchDetailsFor(repo, current().filter(readsAgainOnOpen))
     await this.fetchSignalsFor(current().filter(s => s.pr.status === 'open' && !s.pr.signals))
   }
 

@@ -810,6 +810,17 @@ describe('fetching only what the viewer is involved in', () => {
       ).toEqual([1, 2])
     })
 
+    it('reads again the PRs saved before base changes were read, as opening one does', async () => {
+      const { host, store, engine } = setup(1)
+      host.pulls = [pr(1), pr(2)]
+      // Both current by `updatedAt`, but #1 was saved before base changes were read.
+      await store.putSnapshots([snapshot(pr(1)), snapshot(pr(2), { baseChanges: [] })])
+      await engine.load()
+
+      await engine.openMany('o/r', ['o/r#1', 'o/r#2'])
+      expect(host.fetchCalls).toEqual([['n1']])
+    })
+
     it('reads signals only where none are known yet', async () => {
       const { host, engine } = setup(1)
       host.pulls = [pr(1), { ...pr(2), signals }]
