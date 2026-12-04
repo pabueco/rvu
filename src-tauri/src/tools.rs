@@ -541,6 +541,11 @@ pub fn git_fetch_commits(
         return Err("Not a commit id.".into());
     }
 
+    // `git fetch <remote>` with no ids would fetch its branches and move our remote refs.
+    if commits.is_empty() {
+        return Ok(Vec::new());
+    }
+
     let remotes = git_in(checkout, &["remote"], GIT_TIMEOUT).unwrap_or_default();
     if remote.starts_with('-') || !remotes.lines().any(|name| name == remote) {
         return Err(format!("No remote called {remote}."));
@@ -1010,6 +1015,17 @@ mod tests {
         assert_eq!(git_missing_commits(&checkout, &[id]), Some(vec![]));
         assert_eq!(refs(), before);
         assert!(!Path::new(&checkout).join(".git/FETCH_HEAD").exists());
+    }
+
+    #[test]
+    fn fetch_commits_with_no_commits_fetches_nothing() {
+        let (checkout, _remote) = checkout_with_remote("fetch-empty");
+        let refs = || git_in(&checkout, &["for-each-ref"], GIT_TIMEOUT).unwrap();
+        let before = refs();
+
+        assert_eq!(git_fetch_commits(&checkout, "origin", &[]), Ok(vec![]));
+
+        assert_eq!(refs(), before);
     }
 
     #[test]
