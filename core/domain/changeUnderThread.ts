@@ -1,6 +1,6 @@
 // What each push after a code comment did to the lines it's on, for re-reviewing a thread.
 import type { CompareResult } from '../sync/interfaces'
-import { interdiff, mapLine, ownChanges, sameChanges, type ChangedLine, type Interdiff } from './ownChanges'
+import { interdiff, mapLine, ownChanges, reversed, sameChanges, type ChangedLine, type Interdiff } from './ownChanges'
 import type { TimelineItem } from './threadTimeline'
 
 export interface LineRegion {
@@ -56,7 +56,8 @@ export function changesUnderThread(
     verdicts.set(step.key, stepVerdict(older, newer, diff, lines))
 
     // Without a diff there's nothing to move the lines by, so they stay where they were.
-    if (diff) lines = mapRegion(lines, diff.anchors)
+    // Only the PR's own changes move them: base lines a restack adds above them go unseen.
+    if (diff) lines = mapRegion(lines, diff)
   }
 
   return verdicts
@@ -94,10 +95,13 @@ function ownChangesTo(path: string, compare: CompareResult): ChangedLine[] | nul
   return ownChanges(file.patch)
 }
 
-const mapRegion = (region: LineRegion, anchors: Array<[number, number]>): LineRegion => ({
-  start: mapLine(region.start, anchors),
-  end: mapLine(region.end, anchors),
+const mapRegion = (region: LineRegion, diff: Interdiff): LineRegion => ({
+  start: mapLine(region.start, diff),
+  end: mapLine(region.end, diff, 'end'),
 })
+
+/** A removed line sits just before head line `at`, so on the other side it goes right after the line before that. */
+const placeRemoved = (at: number, diff: Interdiff) => mapLine(at - 1, diff) + 1
 
 /** A line of the hunk, at its position in the side it's shown on. */
 interface HunkLine {
@@ -107,21 +111,20 @@ interface HunkLine {
 
 /** A unified hunk of what changed near the lines, or null when nothing did. */
 function hunkNear(diff: Interdiff, lines: LineRegion): string | null {
-  const newerLines = mapRegion(lines, diff.anchors)
+  const newerLines = mapRegion(lines, diff)
   const olderNear = nearRuns(diff.onlyOlder, lines)
   const newerNear = nearRuns(diff.onlyNewer, newerLines)
   if (!olderNear.length && !newerNear.length) return null
 
   // A line one head adds and the other doesn't is gone from the other, and the
   // other way round for removals, so each shows on the side it's missing from.
-  const toOlder = diff.anchors.map(([olderAt, newerAt]): [number, number] => [newerAt, olderAt])
   const removed = [
     ...olderNear.filter(l => l.kind === 'add').map(l => ({ text: l.text, at: l.at })),
-    ...newerNear.filter(l => l.kind === 'del').map(l => ({ text: l.text, at: mapLine(l.at, toOlder) })),
+    ...newerNear.filter(l => l.kind === 'del').map(l => ({ text: l.text, at: placeRemoved(l.at, reversed(diff)) })),
   ]
   const added = [
     ...newerNear.filter(l => l.kind === 'add').map(l => ({ text: l.text, at: l.at })),
-    ...olderNear.filter(l => l.kind === 'del').map(l => ({ text: l.text, at: mapLine(l.at, diff.anchors) })),
+    ...olderNear.filter(l => l.kind === 'del').map(l => ({ text: l.text, at: placeRemoved(l.at, diff) })),
   ]
 
   return unifiedHunk(removed, added, lines.start, newerLines.start)

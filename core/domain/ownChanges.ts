@@ -85,14 +85,50 @@ export function interdiff(older: ChangedLine[], newer: ChangedLine[]): Interdiff
   return result
 }
 
-/** Where a line of the older head is in the newer one: shifted as far as the nearest anchor before it. */
-export function mapLine(line: number, anchors: Array<[number, number]>): number {
-  let shift = 0
-  for (const [olderAt, newerAt] of anchors) {
-    if (olderAt > line) break
-    shift = newerAt - olderAt
+/**
+ * Where a line of the older head is in the newer one: counted from the nearest anchor
+ * before it, past the lines between that only one head has. A line the newer head
+ * replaced maps to the start of what took its place, or with `end` to the line just
+ * past it, so a region mapped by both its ends covers the replacement.
+ */
+export function mapLine(line: number, diff: Interdiff, edge: 'start' | 'end' = 'start'): number {
+  const [olderAnchor, newerAnchor] = diff.anchors.findLast(([olderAt]) => olderAt <= line) ?? [0, 0]
+  if (olderAnchor === line) return newerAnchor
+
+  // The older head's changes are in its own numbering, so they're counted directly: a
+  // line it adds is missing from the newer head, and one it removes is still there. A
+  // removed line sits just before its `at`, so one at `line` comes before it too.
+  const olderOnly = diff.onlyOlder.filter(c => c.kind === 'add' && c.at > olderAnchor && c.at < line).length
+  const newerOnly = diff.onlyOlder.filter(c => c.kind === 'del' && c.at > olderAnchor && c.at <= line).length
+  let at = newerAnchor + (line - olderAnchor) - olderOnly + newerOnly
+
+  // The newer head's are in its numbering, so they're walked in order, each one
+  // before the line moving it down, or up for a line the newer head removes.
+  const replaced = diff.onlyOlder.some(c => c.kind === 'add' && c.at === line)
+  const stopAtReplacement = replaced && edge === 'start'
+  for (const change of diff.onlyNewer) {
+    if (change.at <= newerAnchor) continue
+
+    if (change.kind === 'del') {
+      if (change.at < at) at--
+      continue
+    }
+
+    const isBefore = stopAtReplacement ? change.at < at : change.at <= at
+    if (!isBefore) break
+    at++
   }
-  return line + shift
+
+  return at
+}
+
+/** The same interdiff seen from the newer head, to map its lines back to the older one. */
+export function reversed(diff: Interdiff): Interdiff {
+  return {
+    onlyOlder: diff.onlyNewer,
+    onlyNewer: diff.onlyOlder,
+    anchors: diff.anchors.map(([olderAt, newerAt]) => [newerAt, olderAt]),
+  }
 }
 
 /** Whether two heads change a file the same way. A missing patch falls back to the blob. */

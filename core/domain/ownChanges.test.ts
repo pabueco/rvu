@@ -4,9 +4,11 @@ import {
   mapLine,
   MAX_INTERDIFF_CELLS,
   ownChanges,
+  reversed,
   sameChanges,
   sameFileChanges,
   type ChangedLine,
+  type Interdiff,
 } from './ownChanges'
 import type { FileChange } from './prFiles'
 
@@ -64,11 +66,35 @@ describe('interdiff', () => {
 })
 
 describe('mapLine', () => {
+  const removed = (text: string, at: number): ChangedLine => ({ kind: 'del', text, at })
+  const addedFrom = (first: number, count: number) =>
+    Array.from({ length: count }, (_, i) => added(`inserted ${i + 1}`, first + i))
+
   it('shifts by the nearest anchor before it', () => {
-    const anchors: Array<[number, number]> = [[10, 14], [30, 30]]
-    expect(mapLine(5, anchors)).toBe(5)
-    expect(mapLine(12, anchors)).toBe(16)
-    expect(mapLine(31, anchors)).toBe(31)
+    const diff: Interdiff = { onlyOlder: [], onlyNewer: [], anchors: [[10, 14], [30, 30]] }
+    expect(mapLine(5, diff)).toBe(5)
+    expect(mapLine(12, diff)).toBe(16)
+    expect(mapLine(31, diff)).toBe(31)
+  })
+
+  it('counts lines the newer head inserts between the anchor and the line', () => {
+    const diff: Interdiff = { onlyOlder: [], onlyNewer: addedFrom(11, 10), anchors: [[2, 2]] }
+    expect(mapLine(10, diff)).toBe(10)
+    expect(mapLine(30, diff)).toBe(40)
+    expect(mapLine(40, reversed(diff))).toBe(30)
+  })
+
+  it('counts lines only one head adds or removes', () => {
+    const anchors: Array<[number, number]> = [[2, 2]]
+    expect(mapLine(30, { onlyOlder: [added('gone', 5)], onlyNewer: [], anchors })).toBe(29)
+    expect(mapLine(30, { onlyOlder: [removed('kept', 5)], onlyNewer: [], anchors })).toBe(31)
+    expect(mapLine(30, { onlyOlder: [], onlyNewer: [removed('dropped', 5)], anchors })).toBe(29)
+  })
+
+  it('maps a replaced line to the start of its replacement, or just past it', () => {
+    const diff: Interdiff = { onlyOlder: [added('old', 11)], onlyNewer: addedFrom(11, 5), anchors: [[2, 2]] }
+    expect(mapLine(11, diff)).toBe(11)
+    expect(mapLine(11, diff, 'end')).toBe(16)
   })
 })
 

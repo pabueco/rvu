@@ -125,6 +125,44 @@ describe('changesUnderThread', () => {
     expect(verdicts.get('p2')).toEqual({ kind: 'changed', hunk: hunk('@@ -40,1 +40,1 @@', '-q', '+Q') })
   })
 
+  it('a comment on added code follows its rewrite to the next push', () => {
+    const lines = Array.from({ length: 50 }, (_, i) => `line ${i + 1}`)
+    const newFile = (content: string[]) => hunk(`@@ -0,0 +1,${content.length} @@`, ...content.map(l => `+${l}`))
+    const inserted = Array.from({ length: 6 }, (_, i) => `inserted ${i + 1}`)
+    const rewritten = (line42: string) => [...lines.slice(0, 41), ...inserted, line42, ...lines.slice(42)]
+
+    const first = newFile(lines)
+    const second = newFile(rewritten('line 42, rewritten'))
+    const third = newFile(rewritten('line 42, rewritten again'))
+
+    const verdicts = changesUnderThread(PATH, { start: 42, end: 42 }, [
+      { step: step('p1'), older: compare([file(first)]), newer: compare([file(second)]) },
+      { step: step('p2'), older: compare([file(second)]), newer: compare([file(third)]) },
+    ])
+
+    expect(verdicts.get('p1')?.kind).toBe('changed')
+    expect(verdicts.get('p2')).toEqual({
+      kind: 'changed',
+      hunk: hunk('@@ -48,1 +48,1 @@', '-line 42, rewritten', '+line 42, rewritten again'),
+    })
+  })
+
+  it('a comment on context moves with lines inserted between it and the changes above', () => {
+    const first = hunk('@@ -1,3 +1,4 @@', ' a', '+new', ' b', ' c')
+    const inserted = Array.from({ length: 10 }, (_, i) => `+inserted ${i + 1}`)
+    const second = [first, hunk('@@ -9,2 +10,12 @@', ' p9', ...inserted, ' p10')].join('\n')
+    // Base line 29 is head line 40 once the ten lines are in.
+    const third = [second, hunk('@@ -28,3 +39,3 @@', ' p', '-q', '+Q', ' r')].join('\n')
+
+    const verdicts = changesUnderThread(PATH, { start: 30, end: 30 }, [
+      { step: step('p1'), older: compare([file(first)]), newer: compare([file(second)]) },
+      { step: step('p2'), older: compare([file(second)]), newer: compare([file(third)]) },
+    ])
+
+    expect(verdicts.get('p1')).toEqual({ kind: 'unchanged' })
+    expect(verdicts.get('p2')).toEqual({ kind: 'changed', hunk: hunk('@@ -40,1 +40,1 @@', '-q', '+Q') })
+  })
+
   it('a missing patch or a truncated compare without the file is unknown', () => {
     const patch = hunk('@@ -10,3 +10,3 @@', ' a', '-b', '+B', ' c')
     const other = file(hunk('@@ -1,1 +1,1 @@', '-x', '+y'), 'src/other.ts')
