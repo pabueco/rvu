@@ -1,8 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import type { CompareResult } from '../sync/interfaces'
-import { changesUnderThread, pushSteps, type PushStep } from './changeUnderThread'
+import {
+  changesUnderThread,
+  pushSteps,
+  restackOnly,
+  RESTACK_REASON,
+  stateReason,
+  type PushStep,
+  type StepVerdict,
+} from './changeUnderThread'
 import type { FileChange } from './prFiles'
+import type { ThreadState } from './threadState'
 import type { TimelineItem } from './threadTimeline'
+import type { ThreadView } from './threadView'
 
 const PATH = 'src/export.ts'
 
@@ -233,5 +243,40 @@ describe('changesUnderThread', () => {
     ])
 
     expect(verdicts.get('p1')).toEqual({ kind: 'changed', hunk: hunk('@@ -11,0 +11,1 @@', '+x') })
+  })
+})
+
+describe('restackOnly', () => {
+  const unchanged: StepVerdict = { kind: 'unchanged' }
+  const restacked: StepVerdict = { kind: 'restacked' }
+  const changed: StepVerdict = { kind: 'changed', hunk: '@@' }
+
+  it('holds when every push left the code alone and one restacked', () => {
+    expect(restackOnly([unchanged, restacked])).toBe(true)
+  })
+
+  it('fails when a push changed the code', () => {
+    expect(restackOnly([restacked, changed])).toBe(false)
+  })
+
+  it('fails without pushes, or without a restack', () => {
+    expect(restackOnly([])).toBe(false)
+    expect(restackOnly([unchanged])).toBe(false)
+  })
+})
+
+describe('stateReason', () => {
+  const view = (state: ThreadState, isOutdated: boolean) =>
+    ({ state, reason: 'because', thread: { isOutdated } }) as Pick<ThreadView, 'state' | 'reason' | 'thread'>
+  const restacked: StepVerdict[] = [{ kind: 'restacked' }]
+
+  it('names the restack for an outdated Addressed? thread', () => {
+    expect(stateReason(view('addressed', true), restacked)).toBe(RESTACK_REASON)
+  })
+
+  it('keeps the thread’s reason otherwise', () => {
+    expect(stateReason(view('addressed', false), restacked)).toBe('because')
+    expect(stateReason(view('needs_you', true), restacked)).toBe('because')
+    expect(stateReason(view('addressed', true), [{ kind: 'changed', hunk: '@@' }])).toBe('because')
   })
 })

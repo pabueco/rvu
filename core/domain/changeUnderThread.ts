@@ -1,6 +1,7 @@
 // What each push after a code comment did to the lines it's on, for re-reviewing a thread.
 import type { CompareResult } from '../sync/interfaces'
 import { interdiff, mapLine, ownChanges, reversed, sameChanges, type ChangedLine, type Interdiff } from './ownChanges'
+import type { ThreadView } from './threadView'
 import type { TimelineItem } from './threadTimeline'
 
 export interface LineRegion {
@@ -22,6 +23,20 @@ export interface PushStep {
   before: string
   after: string
   at: string
+}
+
+/** Every push left the code alone and at least one only restacked: GitHub's outdated flag says nothing. */
+export function restackOnly(verdicts: Iterable<StepVerdict>): boolean {
+  const kinds = [...verdicts].map(verdict => verdict.kind)
+  return kinds.includes('restacked') && kinds.every(kind => kind === 'unchanged' || kind === 'restacked')
+}
+
+export const RESTACK_REASON = 'Outdated by a restack: the code here didn’t change.'
+
+/** The thread's reason, unless it's Addressed? only because a restack outdated it. */
+export function stateReason(view: Pick<ThreadView, 'state' | 'reason' | 'thread'>, verdicts: Iterable<StepVerdict>) {
+  const byRestack = view.state === 'addressed' && view.thread.isOutdated && restackOnly(verdicts)
+  return byRestack ? RESTACK_REASON : view.reason
 }
 
 /** Lines this close to a thread's own count as under it. */

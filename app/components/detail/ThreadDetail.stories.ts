@@ -1,3 +1,4 @@
+import { userEvent, within } from 'storybook/test'
 import preview from '../../../.storybook/preview'
 import { comment } from '@core/testing/builders'
 import type { PullSnapshot } from '@core/domain/types'
@@ -105,6 +106,14 @@ export const CodeChangedByAPush = meta.story({
 /** GitHub marks the thread outdated, but its only push restacked, so the note says the code didn’t change. */
 export const OutdatedByARestack = meta.story({
   decorators: [withPushes(outdatedByARestack, onlyRestackedCompares), opened(prs.rateLimit.key, threads.rateCode.key)],
+})
+
+/** The same thread with its state badge hovered: Addressed? says a restack outdated it. */
+export const OutdatedByARestackReason = meta.story({
+  decorators: [withPushes(outdatedByARestack, onlyRestackedCompares), opened(prs.rateLimit.key, threads.rateCode.key)],
+  play: async ({ canvasElement }) => {
+    await userEvent.hover(await within(canvasElement).findByText('Addressed?'))
+  },
 })
 
 export const NothingOpen = meta.story({ decorators: [withWorkspace({ selection: { kind: 'folder', id: 'inbox' } })] })

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { stateReason } from '@core/domain/changeUnderThread'
 import { placeLabel } from '@core/domain/codeLocation'
 import { threadForAgent } from '@core/domain/threadForAgent'
 import { agoLabel, previewOf } from '@core/domain/preview'
@@ -54,7 +55,8 @@ const summary = computed(() => {
 
 /** The state's reason, and the lines, which the header doesn't show. */
 const stateTip = computed(() => {
-  const reason = props.thread.view?.reason ?? ''
+  const view = props.thread.view
+  const reason = view ? stateReason(view, verdicts.value.values()) : ''
   return props.thread.place ? `${reason}\n${placeLabel(props.thread.place)}` : reason
 })
 

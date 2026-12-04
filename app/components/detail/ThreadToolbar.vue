@@ -5,7 +5,7 @@ import type { ThreadView } from '@core/domain/threadView'
 import { shortcutKeys } from '~/lib/shortcuts'
 
 /** Above the open thread: its state, what it's on, and ways to open or copy it. */
-const props = defineProps<{ view: ThreadView }>()
+const props = defineProps<{ view: ThreadView; reason: string }>()
 
 const commands = usePrCommands()
 const copy = useCopy()
@@ -45,7 +45,7 @@ const menu = computed(() => {
 <template>
   <!-- As the pane narrows, the buttons lose their labels, so the path keeps room. -->
   <div class="@container flex items-center gap-2 px-4 py-1.5 border-b border-default">
-    <AppTooltip v-if="!isDescription" :text="view.reason">
+    <AppTooltip v-if="!isDescription" :text="reason">
       <StateBadge :state="view.state" class="shrink-0" />
     </AppTooltip>
 

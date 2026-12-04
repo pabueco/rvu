@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { RESTACK_REASON, restackOnly, stateReason } from '@core/domain/changeUnderThread'
 import { buildThreadTimeline } from '@core/domain/threadTimeline'
 import { canReplyIn } from '@core/domain/types'
 import { useFollowMessage } from './useFollowMessage'
@@ -57,12 +58,12 @@ const { verdicts } = useThreadChanges(() => selectedThread.value?.thread ?? null
 const outdatedNote = computed(() => {
   if (!selectedThread.value?.thread.isOutdated) return null
 
-  const kinds = [...verdicts.value.values()].map(v => v.kind)
-  const byRestack = kinds.includes('restacked') && kinds.every(kind => kind === 'unchanged' || kind === 'restacked')
-  return byRestack
-    ? 'Outdated by a restack: the code here didn’t change.'
+  return restackOnly(verdicts.value.values())
+    ? RESTACK_REASON
     : 'Outdated: the code here has changed since this comment.'
 })
+
+const reason = computed(() => (selectedThread.value ? stateReason(selectedThread.value, verdicts.value.values()) : ''))
 
 const scroller = ref<HTMLElement | null>(null)
 const { onLoad, stopFollowing } = useFollowMessage(scroller, timeline)
@@ -97,7 +98,7 @@ const emptyMessage = computed(() => {
     </div>
 
     <template v-else>
-      <DetailThreadToolbar :view="selectedThread" />
+      <DetailThreadToolbar :view="selectedThread" :reason="reason" />
 
       <!-- Only the classes change between placements, so the editor isn't rebuilt and keeps its state. -->
       <div class="flex-1 min-h-0 flex" :class="replyOnSide ? 'flex-row' : 'flex-col'">
