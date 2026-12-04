@@ -1,7 +1,8 @@
 import type { FileChange, FileSource } from '@core/domain/prFiles'
 import type { PullRequest } from '@core/domain/types'
 import { collapseKeys } from '@core/views/collapseKeys'
-import { filesOf, fileTree, treeRows } from '@core/views/fileTree'
+import { filesOf, sinceTree, treeRows, type FileTreeNode } from '@core/views/fileTree'
+import { changedSince, unchangedLabel } from '@core/views/filesSince'
 import { nextMatching, stepItem } from '@core/views/navigation'
 import { gitShowFile } from '~/platform/tauri'
 import { filesSourcePreference } from './preferences/settings'
@@ -40,7 +41,9 @@ import {
   state,
 } from './prFiles/load'
 import { progress, seenOf, setSeen } from './prFiles/seen'
+import { summaryChanges } from './usePrSummary'
 import { useCollapsed } from './useCollapsed'
+import { useStartingPoint } from './useStartingPoint'
 import { usePreferences } from './usePreferences'
 import { historyOf } from './workspace/history'
 import { useWindowFocus } from './useWindowFocus'
@@ -66,22 +69,44 @@ function folderKey(path: string) {
   return collapseKeys.fileFolder(state.value?.prKey ?? '', path)
 }
 
+const unchangedKey = () => collapseKeys.unchangedFiles(state.value?.prKey ?? '')
+
 const pickedPath = computed(() => (state.value && pickedPaths.value[state.value.prKey]) ?? null)
 
+/** Set by the first `usePrFiles()`, which runs in a component, as the starting point's own composable needs. */
+let startingPoint: ReturnType<typeof useStartingPoint>
+
+/** What splits the list at the starting point, on Remote once the comparison is in. */
+const since = computed(() => {
+  const changed = source.value === 'remote' ? changedSince(summaryChanges.value) : null
+  if (!changed) return null
+
+  const { choice, pushes } = startingPoint
+  return { changed, label: (count: number) => unchangedLabel(count, choice.value, pushes.value) }
+})
+
 const tree = computed(() =>
-  fileTree(files.value, {
-    filter: filter.value,
-    hideSeen: hideSeen.value && source.value !== 'difference',
-    seenOf: file => seenOf(file) ?? 'unseen',
-    keepPath: pickedPath.value,
-    onlyPaths: commentPaths.value,
-  }),
+  sinceTree(
+    files.value,
+    {
+      filter: filter.value,
+      hideSeen: hideSeen.value && source.value !== 'difference',
+      seenOf: file => seenOf(file) ?? 'unseen',
+      keepPath: pickedPath.value,
+      onlyPaths: commentPaths.value,
+    },
+    since.value,
+  ),
 )
 
-const rows = computed(() => {
+/** The files unchanged since the starting point start folded, and every folder open. */
+function isFolded(node: Exclude<FileTreeNode, { kind: 'file' }>) {
   const { isCollapsed } = useCollapsed()
-  return treeRows(tree.value, path => isCollapsed(folderKey(path), false))
-})
+  if (node.kind === 'unchanged') return isCollapsed(unchangedKey(), true)
+  return isCollapsed(folderKey(node.path), false)
+}
+
+const rows = computed(() => treeRows(tree.value, isFolded))
 
 const listedFiles = computed(() => filesOf(rows.value))
 
@@ -180,6 +205,7 @@ let initialized = false
 function init() {
   if (initialized) return
   initialized = true
+  startingPoint = useStartingPoint()
   whenReady(async () => {
     await filesSourcePreference.load()
     const { currentPr } = useWorkspace()
@@ -242,6 +268,7 @@ export function usePrFiles() {
     canComment,
     commentFilterMisses,
     folderKey,
+    unchangedKey,
     seenOf,
     select,
     step,

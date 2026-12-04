@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FileChange } from '../domain/prFiles'
-import { dirOf, fileTree, filesOf, nameOf, seenProgress, treeRows, type FileTreeNode } from './fileTree'
+import { dirOf, fileTree, filesOf, nameOf, seenProgress, sinceTree, treeRows, type FileTreeNode } from './fileTree'
 
 const file = (path: string): FileChange => ({
   path,
@@ -18,7 +18,9 @@ function outline(nodes: FileTreeNode[], indent = ''): string[] {
   return nodes.flatMap(node =>
     node.kind === 'file'
       ? [`${indent}${nameOf(node.file.path)}`]
-      : [`${indent}${node.name}/ ${node.fileCount}`, ...outline(node.children, `${indent}  `)],
+      : node.kind === 'unchanged'
+        ? [`${indent}${node.label}`, ...outline(node.children, `${indent}  `)]
+        : [`${indent}${node.name}/ ${node.fileCount}`, ...outline(node.children, `${indent}  `)],
   )
 }
 
@@ -94,21 +96,90 @@ describe('fileTree', () => {
   })
 })
 
+describe('sinceTree', () => {
+  const files = ['app/a.vue', 'app/b.vue', 'core/c.ts', 'README.md'].map(file)
+  const since = (changed: string[]) => ({
+    changed: new Set(changed),
+    label: (count: number) => `${count} unchanged`,
+  })
+
+  it('changed files come first, the others in one group', () => {
+    expect(outline(sinceTree(files, options, since(['app/b.vue', 'README.md'])))).toEqual([
+      'app/ 1',
+      '  b.vue',
+      'README.md',
+      '2 unchanged',
+      '  app/ 1',
+      '    a.vue',
+      '  core/ 1',
+      '    c.ts',
+    ])
+  })
+
+  it('the filter, hide seen and the comment filter apply inside both', () => {
+    const narrowed = {
+      ...options,
+      filter: 'app',
+      hideSeen: true,
+      seenOf: (f: FileChange) => (f.path === 'app/a.vue' ? ('seen' as const) : ('unseen' as const)),
+      onlyPaths: new Set(['app/a.vue', 'app/b.vue', 'app/d.vue', 'core/c.ts']),
+    }
+    const all = [...files, file('app/d.vue')]
+    expect(outline(sinceTree(all, narrowed, since(['app/b.vue'])))).toEqual([
+      'app/ 1',
+      '  b.vue',
+      '1 unchanged',
+      '  app/ 1',
+      '    d.vue',
+    ])
+  })
+
+  it('no group when nothing is unchanged', () => {
+    const tree = sinceTree(files, options, since(files.map(f => f.path)))
+    expect(tree.some(node => node.kind === 'unchanged')).toBe(false)
+  })
+
+  it("without since it's the plain tree", () => {
+    expect(sinceTree(files, options, null)).toEqual(fileTree(files, options))
+  })
+})
+
+/** A row's path, which plain trees only have folders and files for. */
+function nameOfRow(node: FileTreeNode) {
+  if (node.kind === 'file') return node.file.path
+  return node.kind === 'folder' ? node.path : node.label
+}
+
 describe('treeRows', () => {
   const tree = fileTree(['app/components/x.vue', 'app/z.vue', 'README.md'].map(file), options)
 
   it('lists every row with its depth', () => {
-    expect(
-      treeRows(tree, () => false).map(
-        ({ node, depth }) => `${depth}:${node.kind === 'file' ? node.file.path : node.path}`,
-      ),
-    ).toEqual(['0:app', '1:app/components', '2:app/components/x.vue', '1:app/z.vue', '0:README.md'])
+    expect(treeRows(tree, () => false).map(({ node, depth }) => `${depth}:${nameOfRow(node)}`)).toEqual([
+      '0:app',
+      '1:app/components',
+      '2:app/components/x.vue',
+      '1:app/z.vue',
+      '0:README.md',
+    ])
   })
 
   it("leaves out what's inside a collapsed folder, and its files from the keyboard's order", () => {
-    const rows = treeRows(tree, path => path === 'app/components')
+    const rows = treeRows(tree, node => node.kind === 'folder' && node.path === 'app/components')
     expect(filesOf(rows).map(f => f.path)).toEqual(['app/z.vue', 'README.md'])
     expect(rows).toHaveLength(4)
+  })
+})
+
+describe('treeRows with an unchanged group', () => {
+  const tree = sinceTree(['a.ts', 'b/c.ts'].map(file), options, { changed: new Set(['a.ts']), label: () => 'group' })
+
+  it('folds the group by its own callback', () => {
+    const folded = treeRows(tree, node => node.kind === 'unchanged')
+    expect(folded.map(({ node }) => node.kind)).toEqual(['file', 'unchanged'])
+    expect(filesOf(folded).map(f => f.path)).toEqual(['a.ts'])
+
+    const open = treeRows(tree, () => false)
+    expect(filesOf(open).map(f => f.path)).toEqual(['a.ts', 'b/c.ts'])
   })
 })
 

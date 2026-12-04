@@ -12,6 +12,8 @@ export type FileTreeNode =
       fileCount: number
       children: FileTreeNode[]
     }
+  /** The files that didn't change since the starting point, folded together after the ones that did. */
+  | { kind: 'unchanged'; label: string; fileCount: number; children: FileTreeNode[] }
   | { kind: 'file'; file: FileChange }
 
 export interface FileTreeRow {
@@ -60,6 +62,38 @@ export function fileTree(
   return nodesOf(root, '')
 }
 
+/** Files changed since the starting point, then the others in one group after them (spec §6). Without `since`, the plain tree. */
+export function sinceTree(
+  files: FileChange[],
+  options: FileTreeOptions,
+  since: { changed: ReadonlySet<string>; label: (count: number) => string } | null,
+): FileTreeNode[] {
+  if (!since) return fileTree(files, options)
+
+  const changed = fileTree(
+    files.filter(file => since.changed.has(file.path)),
+    options,
+  )
+  const unchanged = fileTree(
+    files.filter(file => !since.changed.has(file.path)),
+    options,
+  )
+  const fileCount = countFiles(unchanged)
+  if (fileCount === 0) return changed
+
+  return [...changed, { kind: 'unchanged', label: since.label(fileCount), fileCount, children: inGroup(unchanged) }]
+}
+
+/** The same folders can be in both halves, so the group's get their own paths, which name them for collapsing. */
+function inGroup(nodes: FileTreeNode[]): FileTreeNode[] {
+  return nodes.map(node =>
+    node.kind === 'folder' ? { ...node, path: `unchanged:${node.path}`, children: inGroup(node.children) } : node,
+  )
+}
+
+const countFiles = (nodes: FileTreeNode[]) =>
+  nodes.reduce((count, node) => count + (node.kind === 'file' ? 1 : node.fileCount), 0)
+
 function nodesOf(dir: Dir, parent: string): FileTreeNode[] {
   const folders = [...dir.dirs]
     .sort(([a], [b]) => a.localeCompare(b))
@@ -78,14 +112,17 @@ function folderNode(path: string, name: string, dir: Dir): FileTreeNode {
     dir = child
   }
   const children = nodesOf(dir, path)
-  const fileCount = children.reduce((count, node) => count + (node.kind === 'file' ? 1 : node.fileCount), 0)
-  return { kind: 'folder', path, name, fileCount, children }
+  return { kind: 'folder', path, name, fileCount: countFiles(children), children }
 }
 
 /** What's on screen, top to bottom: collapsed folders hide what's in them. */
-export function treeRows(nodes: FileTreeNode[], isCollapsed: (path: string) => boolean, depth = 0): FileTreeRow[] {
+export function treeRows(
+  nodes: FileTreeNode[],
+  isCollapsed: (node: Exclude<FileTreeNode, { kind: 'file' }>) => boolean,
+  depth = 0,
+): FileTreeRow[] {
   return nodes.flatMap(node =>
-    node.kind === 'file' || isCollapsed(node.path)
+    node.kind === 'file' || isCollapsed(node)
       ? [{ node, depth }]
       : [{ node, depth }, ...treeRows(node.children, isCollapsed, depth + 1)],
   )

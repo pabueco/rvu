@@ -3,6 +3,7 @@ import type { FileChange } from '@core/domain/prFiles'
 import { sameLogin } from '@core/domain/threadState'
 import type { Actor } from '@core/domain/types'
 import type { CommentFilter } from '@core/views/diffComments'
+import type { FileTreeNode } from '@core/views/fileTree'
 import { sinceStatus } from '@core/views/filesSince'
 import { localMark, syncSummary } from '@core/views/localSync'
 import { plural } from '@core/domain/words'
@@ -191,6 +192,20 @@ const viewMenu = computed(() => [
 /** A file's icon sits under its folder's icon, one chevron in. */
 const indent = (depth: number) => 8 + depth * 18
 
+function rowKey(node: FileTreeNode) {
+  switch (node.kind) {
+    case 'file':
+      return node.file.path
+    case 'folder':
+      return `${node.path}/`
+    case 'unchanged':
+      return 'unchanged'
+  }
+}
+
+const unchangedFolded = computed(() => isCollapsed(files.unchangedKey(), true))
+const unchangedIcon = computed(() => (unchangedFolded.value ? 'i-lucide-chevron-right' : 'i-lucide-chevron-down'))
+
 async function toggleSeen(file: FileChange) {
   await attempt(() => files.toggleSeen(file, { advance: false }))
 }
@@ -321,12 +336,20 @@ async function toggleSeen(file: FileChange) {
         />
       </div>
 
-      <template
-        v-for="{ node, depth } in files.rows.value"
-        :key="node.kind === 'file' ? node.file.path : `${node.path}/`"
-      >
+      <template v-for="{ node, depth } in files.rows.value" :key="rowKey(node)">
+        <UButton
+          v-if="node.kind === 'unchanged'"
+          :label="node.label"
+          :icon="unchangedIcon"
+          color="neutral"
+          variant="ghost"
+          class="w-full justify-start text-sm text-dimmed"
+          :style="{ paddingInlineStart: `${indent(depth)}px` }"
+          :aria-expanded="!unchangedFolded"
+          @click="toggle(files.unchangedKey(), true)"
+        />
         <FilesFolderRow
-          v-if="node.kind === 'folder'"
+          v-else-if="node.kind === 'folder'"
           :name="node.name"
           :count="node.fileCount"
           :indent="indent(depth)"

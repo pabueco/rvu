@@ -190,6 +190,9 @@ function unchangedThreads(counted: ThreadView[], ready: ChangesSince | null): Th
   return counted.filter(view => !changedKeys.has(view.thread.key))
 }
 
+/** Who pushed, for a push the PR's pushes still list. */
+export const pushActorOf = (key: string, pushes: PrPush[]) => pushes.find(push => push.key === key)?.actor
+
 export function pointLabel(choice: StartingPointChoice, pushes: PrPush[]): string {
   switch (choice.kind) {
     case 'all':
@@ -199,7 +202,7 @@ export function pointLabel(choice: StartingPointChoice, pushes: PrPush[]): strin
     case 'looked':
       return 'Since you looked'
     case 'push': {
-      const actor = pushes.find(push => push.key === choice.key)?.actor
+      const actor = pushActorOf(choice.key, pushes)
       return actor ? `From ${actor}’s push` : 'From a push'
     }
   }

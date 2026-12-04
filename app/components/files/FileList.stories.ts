@@ -1,7 +1,9 @@
 import preview from '../../../.storybook/preview'
+import { collapseKeys } from '@core/views/collapseKeys'
 import {
   API,
   fileTexts,
+  onBase,
   parentPushMissing,
   prFiles,
   prFilesHistory,
@@ -14,6 +16,7 @@ import {
 import { inFrame } from '../../../.storybook/frame'
 import { withWorkspace } from '../../../.storybook/workspace'
 import { checkoutsPreference } from '~/composables/preferences/settings'
+import { useCollapsed } from '~/composables/useCollapsed'
 import { usePrFiles } from '~/composables/usePrFiles'
 import FileList from './FileList.vue'
 
@@ -62,17 +65,35 @@ export const Failed = meta.story({
 })
 
 /** The PR on its Files tab, with the history its heads need and a local branch `ahead` commits ahead. */
-const showing = ({ snapshot, history, seenHeads }: SummaryFixture, ahead = 0) =>
+const showing = ({ snapshot, history, seenHeads }: SummaryFixture, ahead = 0, { unfolded = false } = {}) =>
   withWorkspace({
     snapshots: [snapshot],
     history,
     seenHeads,
     selection: { kind: 'pr', prKey: snapshot.pr.key },
     prFiles: prFilesWithLocal(snapshot.pr.headOid, ahead),
+    // Whether the unchanged files are folded outlives a story, so each one sets it.
+    setup: () => useCollapsed().setCollapsed([collapseKeys.unchangedFiles(snapshot.pr.key)], !unfolded),
   })
 
 /** sam reviewed jonas's PR, then it got two pushes: the starting point and its push count lead the line. */
 export const SinceYourReview = meta.story({ decorators: [showing(reviewedThenPushed)] })
+
+/** The files the pushes changed first, the others folded into one dim group. */
+export const UnchangedFolded = meta.story({ decorators: [showing(reviewedThenPushed)] })
+
+/** The group unfolded, its files listed in folders as the others are. */
+export const UnchangedOpen = meta.story({ decorators: [showing(reviewedThenPushed, 0, { unfolded: true })] })
+
+/** The pushes left every file as it was reviewed, so all of them sit in the folded group. */
+export const NothingNewSince = meta.story({
+  decorators: [
+    showing({
+      ...reviewedThenPushed,
+      history: onBase(reviewedThenPushed.snapshot.pr.baseOid, { s0: [], s1: [], s2: [], s3: [] }),
+    }),
+  ],
+})
 
 /** The local branch is two commits ahead, which the Local option marks instead of the status line. */
 export const LocalAhead = meta.story({ decorators: [showing(reviewedThenPushed, 2)] })

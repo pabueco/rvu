@@ -19,6 +19,8 @@ export const collapseKeys = {
   threadGroup: (kind: 'pr' | 'stack', key: string) => `threads:${kind}:${key}`,
   /** A folder in a PR's changed files. */
   fileFolder: (prKey: string, dir: string) => `files:${dir}:${prKey}`,
+  /** The files unchanged since the starting point, folded by default. */
+  unchangedFiles: (prKey: string) => `files:unchanged:${prKey}`,
   /** A group of links, the same on every PR. */
   links: (sourceId: string) => `links:${sourceId}`,
   checks: (kind: CheckKind) => `checks:${kind}`,
