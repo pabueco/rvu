@@ -1,7 +1,7 @@
 // What changed in a PR between two of its heads: which pushes only restacked, the counted threads whose code changed, and the files.
 import { changesUnderThread, type Compared, type LineRegion } from '../domain/changeUnderThread'
 import { sameChanges, sameFileChanges } from '../domain/ownChanges'
-import type { FileChange } from '../domain/prFiles'
+import { sameFile, type FileChange } from '../domain/prFiles'
 import { pushesAfter, type PrPush } from '../domain/prPushes'
 import type { SinceHead } from '../domain/startingPoint'
 import type { ThreadState } from '../domain/threadState'
@@ -149,10 +149,6 @@ function changedPaths(older: FileChange[], newer: FileChange[]): string[] {
 
   return [...changed, ...[...removed].map(file => file.path)]
 }
-
-/** One file on both sides, also when one of them renamed it. */
-const sameFile = (a: FileChange, b: FileChange) =>
-  a.path === b.path || a.path === b.previousPath || a.previousPath === b.path
 
 /** A counted thread whose code can be followed, and the sides it's compared between. */
 interface FollowedThread {

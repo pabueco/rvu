@@ -17,6 +17,10 @@ export interface FileChange {
   patch: string | null
 }
 
+/** One file on both sides, also when one of them renamed it. */
+export const sameFile = (a: FileChange, b: FileChange) =>
+  a.path === b.path || a.path === b.previousPath || a.previousPath === b.path
+
 /** Remote is the PR on the host, Local the local branch, and Difference how Local differs from it. */
 export type FileSource = 'remote' | 'local' | 'difference'
 
