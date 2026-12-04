@@ -3,7 +3,8 @@ import type { FileChange } from '@core/domain/prFiles'
 import { sameLogin } from '@core/domain/threadState'
 import type { Actor } from '@core/domain/types'
 import type { CommentFilter } from '@core/views/diffComments'
-import { syncSummary } from '@core/views/localSync'
+import { sinceStatus } from '@core/views/filesSince'
+import { localMark, syncSummary } from '@core/views/localSync'
 import { plural } from '@core/domain/words'
 import type { LocalUnavailable } from '~/composables/prFiles/load'
 
@@ -13,7 +14,8 @@ const { isCollapsed, toggle } = useCollapsed()
 const attempt = useAttempt()
 const { chooseCheckout } = useChooseCheckout()
 // Showing the Files tab after arriving at the PR is looking at it.
-usePrSummary()
+const { changes } = usePrSummary()
+const { pointPushes, fellBack } = useStartingPoint()
 
 async function chooseCurrentCheckout() {
   if (currentPr.value) await chooseCheckout(currentPr.value.repo)
@@ -39,6 +41,14 @@ const syncLine = computed(() => {
   return syncSummary(status, files.content.value)
 })
 
+/** What follows the starting point on Remote: its pushes, or why they can't be counted. */
+const since = computed(() => sinceStatus(changes.value, fellBack.value, pointPushes.value))
+
+const localVersionMark = computed(() => {
+  const version = files.localVersion.value
+  return version ? localMark(version.sync, version.counts) : null
+})
+
 /** Why Local can't be shown, which then takes the line. */
 const localProblem = computed(() => {
   const current = local.value
@@ -58,6 +68,9 @@ const loading = computed(() => {
   }
 })
 
+/** The starting point is the line on Remote, and the first line when there's no switch. */
+const showsStartingPoint = computed(() => Boolean(localProblem.value) || files.source.value === 'remote')
+
 const options = computed(() => [
   {
     value: 'remote' as const,
@@ -70,7 +83,7 @@ const options = computed(() => [
     value: 'local' as const,
     label: 'Local',
     icon: 'i-lucide-laptop',
-    tooltip: 'The PR as your local branch has it, pushed or not',
+    tooltip: syncLine.value ?? 'The PR as your local branch has it, pushed or not',
     loading: loading.value.local,
   },
   {
@@ -196,33 +209,47 @@ async function toggleSeen(file: FileChange) {
         @update:model-value="files.setSource"
       >
         <template #trailing="{ item }">
+          <span v-if="item.value === 'local' && localVersionMark" class="text-xs font-normal text-dimmed tabular-nums">
+            {{ localVersionMark }}
+          </span>
           <span v-if="item.value === 'difference' && differingCount" class="font-normal text-dimmed tabular-nums">
             {{ differingCount }}
           </span>
         </template>
       </SegmentedControl>
 
-      <!-- One line, the most relevant: why Local can't be shown, what's compared, or how Local stands. -->
-      <p class="flex min-h-5 items-center gap-1.5 text-sm text-muted">
-        <template v-if="localProblem">
-          <span class="truncate" :title="localProblem">{{ localProblem }}</span>
-          <UButton
-            v-if="local?.status === 'unavailable' && local.reason === 'no_checkout'"
-            label="Set local checkout…"
-            variant="link"
-            color="neutral"
-            class="shrink-0 p-0"
-            @click="chooseCurrentCheckout"
-          />
-        </template>
-        <template v-else-if="files.source.value === 'difference' && files.localVersion.value && currentPr">
-          <UIcon name="i-lucide-git-compare" class="size-3.5 shrink-0" />
-          <span class="truncate">
-            Local <span class="font-mono">{{ short(files.localVersion.value.tip) }}</span> compared with remote
-            <span class="font-mono">{{ short(currentPr.headOid) }}</span>
-          </span>
-        </template>
-        <template v-else-if="syncLine">
+      <div v-if="showsStartingPoint" class="flex min-h-8 items-center gap-1">
+        <SummaryStartingPointMenu class="min-w-0" />
+        <AppTooltip v-if="since.tip" :text="since.tip">
+          <span class="ms-auto shrink-0 text-xs text-dimmed">{{ since.text }}</span>
+        </AppTooltip>
+        <span v-else class="ms-auto shrink-0 text-xs text-dimmed">{{ since.text }}</span>
+      </div>
+
+      <!-- Below the starting point: why Local can't be shown, what's compared, or how Local stands. -->
+      <p v-if="localProblem" class="flex min-h-5 items-center gap-1.5 text-sm text-muted">
+        <span class="truncate" :title="localProblem">{{ localProblem }}</span>
+        <UButton
+          v-if="local?.status === 'unavailable' && local.reason === 'no_checkout'"
+          label="Set local checkout…"
+          variant="link"
+          color="neutral"
+          class="shrink-0 p-0"
+          @click="chooseCurrentCheckout"
+        />
+      </p>
+      <p
+        v-else-if="files.source.value === 'difference' && files.localVersion.value && currentPr"
+        class="flex min-h-8 items-center gap-1.5 text-sm text-muted"
+      >
+        <UIcon name="i-lucide-git-compare" class="size-3.5 shrink-0" />
+        <span class="truncate">
+          Local <span class="font-mono">{{ short(files.localVersion.value.tip) }}</span> compared with remote
+          <span class="font-mono">{{ short(currentPr.headOid) }}</span>
+        </span>
+      </p>
+      <p v-else-if="files.source.value === 'local'" class="flex min-h-8 items-center gap-1.5 text-sm text-muted">
+        <template v-if="syncLine">
           <UIcon :name="files.localDiffers.value ? 'i-lucide-laptop' : 'i-lucide-check'" class="size-3.5 shrink-0" />
           <span class="truncate" :title="syncLine">{{ syncLine }}</span>
         </template>

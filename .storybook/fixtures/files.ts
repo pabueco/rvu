@@ -205,6 +205,26 @@ export const prFiles: PrFiles = {
   localMarks: {},
 }
 
+/**
+ * The Files state with a local branch `ahead` commits ahead of GitHub's head `headOid`, or on it
+ * when none, as the Remote / Local / Difference switch needs it.
+ */
+export const prFilesWithLocal = (headOid: string, ahead: number): PrFiles => ({
+  ...prFiles,
+  headOid,
+  local: {
+    status: 'ready',
+    value: {
+      tip: ahead ? 'l2' : headOid,
+      mergeBase: pr.baseOid,
+      files: [],
+      sync: ahead ? { kind: 'ahead', commits: ahead } : { kind: 'in_sync' },
+      counts: { ahead, behind: 0 },
+      difference: { status: 'ready', value: [] },
+    },
+  },
+})
+
 /** The checkout's history for the PR: its head sits on its base, so the base is the merge base. */
 export const prFilesHistory: StoryHistory = {
   parents: { [pr.baseOid]: [], [pr.headOid]: [pr.baseOid] },

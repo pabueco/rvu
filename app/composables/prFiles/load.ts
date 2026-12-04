@@ -5,6 +5,7 @@ import {
   pathsOf,
   shownSource,
   syncStatus,
+  type CommitCounts,
   type FileChange,
   type FileSource,
   type SyncStatus,
@@ -32,6 +33,8 @@ interface LocalVersion {
   mergeBase: string
   files: FileChange[]
   sync: SyncStatus
+  /** Commits only one side has, when git could count them. */
+  counts: CommitCounts | null
   /** How the local branch differs from the host's head, which may first take a fetch. */
   difference: Loaded<FileChange[]>
 }
@@ -166,6 +169,7 @@ async function loadLocal(pr: PullRequest, load: number): Promise<LocalResult | n
           mergeBase: local.mergeBase,
           files,
           sync,
+          counts: local.counts,
           difference: previous ?? { status: 'loading' },
         },
       },

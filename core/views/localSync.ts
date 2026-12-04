@@ -63,6 +63,11 @@ export function commitsMark(counts: CommitCounts | null, sync: SyncStatus | null
   )
 }
 
+/** How Local stands, as the short mark on its option: null when in sync or uncounted. */
+export function localMark(status: SyncStatus, counts: CommitCounts | null): string | null {
+  return commitsMark(counts, status)
+}
+
 /** What isn't committed in a worktree, or nothing when `git` couldn't say. */
 export function changesNote(changes: number | null): string | null {
   if (changes === null) return null
