@@ -424,7 +424,7 @@ describe('GitHubAdapter reads', () => {
         truncated: false,
         files: [{ path: 'a.ts', blobSha: 'blob1', patch: '@@ -1 +1,2 @@\n x\n+y' }],
       })
-      expect(requests[0]).toMatchObject({ method: 'GET', path: '/repos/acme/web/compare/main...abc123?per_page=100' })
+      expect(requests[0]).toMatchObject({ method: 'GET', path: '/repos/acme/web/compare/main...abc123?per_page=1' })
     })
 
     it('marks 300 files as truncated', async () => {
@@ -441,7 +441,7 @@ describe('GitHubAdapter reads', () => {
 
       await adapter.fetchCompare('acme/web', 'feat/a', 'abc123')
 
-      expect(requests[0]?.path).toBe('/repos/acme/web/compare/feat%2Fa...abc123?per_page=100')
+      expect(requests[0]?.path).toBe('/repos/acme/web/compare/feat%2Fa...abc123?per_page=1')
     })
 
     it('passes a 404 on as an error', async () => {

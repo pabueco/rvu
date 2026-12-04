@@ -462,8 +462,9 @@ export class GitHubAdapter implements HostAdapter {
   }
 
   async fetchCompare(repo: string, base: string, head: string): Promise<CompareResult> {
+    // The commits come paged and aren't read; the files come whole on every page.
     const compare = await this.get<{ merge_base_commit: { sha: string }; files?: RawPullFile[] }>(
-      `/repos/${repo}/compare/${encodeURIComponent(base)}...${head}?per_page=100`,
+      `/repos/${repo}/compare/${encodeURIComponent(base)}...${head}?per_page=1`,
     )
     const files = (compare.files ?? []).map(mapPullFile)
     return { mergeBase: compare.merge_base_commit.sha, files, truncated: files.length === COMPARE_FILE_LIMIT }
