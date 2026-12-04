@@ -9,6 +9,15 @@ const PUSH1_AT = '2026-12-01T10:00:00Z'
 const PUSH2_AT = '2026-12-01T11:00:00Z'
 const NOW = '2026-12-04T12:00:00Z'
 
+const ownPush = (at: string, commit: string): ConvEvent => ({
+  id: `push:${commit}`,
+  kind: 'push',
+  prKey: 'o/r#1',
+  at,
+  actor: anna,
+  commit,
+})
+
 const withBaseChanges = (baseChanges: PullSnapshot['baseChanges']) =>
   snapshot(pr(1, { baseRef: 'main', baseOid: 'm9' }), { baseChanges })
 
@@ -46,22 +55,22 @@ describe('baseAt', () => {
   })
 
   it('follows a retarget', () => {
-    const s = withBaseChanges([{ kind: 'retarget', at: 't', from: 'feat-a', to: 'main' }])
+    const s = withBaseChanges([{ kind: 'retarget', at: PUSH1_AT, from: 'feat-a', to: 'main' }])
 
-    expect(baseAt(s, 's')).toBe('feat-a')
-    expect(baseAt(s, 'u')).toBe('m9')
+    expect(baseAt(s, COMMENT_AT)).toBe('feat-a')
+    expect(baseAt(s, PUSH2_AT)).toBe('m9')
   })
 
-  it("a branch the PR left resolves to that PR's last head", () => {
-    const s = withBaseChanges([{ kind: 'retarget', at: 't', from: 'feat-a', to: 'main' }])
+  it("a branch the PR left resolves to that PR's head", () => {
+    const s = withBaseChanges([{ kind: 'retarget', at: PUSH1_AT, from: 'feat-a', to: 'main' }])
     const headOf = (ref: string) => (ref === 'feat-a' ? 'pa9' : null)
 
-    expect(baseAt(s, 's', headOf)).toBe('pa9')
-    expect(baseAt(s, 's', () => null)).toBe('feat-a')
-    expect(baseAt(s, 'u', headOf)).toBe('m9')
+    expect(baseAt(s, COMMENT_AT, headOf)).toBe('pa9')
+    expect(baseAt(s, COMMENT_AT, () => null)).toBe('feat-a')
+    expect(baseAt(s, PUSH2_AT, headOf)).toBe('m9')
   })
 
-  it('asks for the branch the PR left as it was at that time', () => {
+  it('asks for the branch the PR left as it was at the end of the stack push', () => {
     const s = withBaseChanges([{ kind: 'retarget', at: '2026-12-03T16:00:00Z', from: 'parent', to: 'main' }])
     const asked: Array<[string, string]> = []
     const headOf = (ref: string, at: string) => {
@@ -70,7 +79,7 @@ describe('baseAt', () => {
     }
 
     expect(baseAt(s, '2026-12-03T14:31:21Z', headOf)).toBe('p1')
-    expect(asked).toEqual([['parent', '2026-12-03T14:31:21Z']])
+    expect(asked).toEqual([['parent', '2026-12-03T14:33:21.000Z']])
   })
 
   describe('in a Graphite stack push', () => {
@@ -89,6 +98,19 @@ describe('baseAt', () => {
 
     it('the head now is compared against the base now', () => {
       expect(baseAt(restacked, '2026-12-04T13:00:00Z')).toBe('58cf647')
+    })
+
+    it('a stack push lasts two minutes', () => {
+      expect(baseAt(restacked, '2026-12-04T11:22:55Z')).toBe('58cf647')
+      expect(baseAt(restacked, '2026-12-04T11:22:53Z')).toBe('826050b')
+    })
+
+    it("a review seconds before the PR's own push belongs before that push's stack push", () => {
+      // Reviewed c1 on 826050b, then `gt submit` pushed c2 30 s later and restacked the parent 3 s after that.
+      const s = { ...restacked, events: [ownPush('2026-12-04T11:24:51Z', 'c2')] }
+
+      expect(baseAt(s, '2026-12-04T11:24:21Z')).toBe('826050b')
+      expect(baseAt(s, '2026-12-04T11:24:51Z')).toBe('58cf647')
     })
 
     it("each push of a restacked stack takes its parent's force push from the same stack push", () => {
@@ -137,8 +159,16 @@ describe('branchHead', () => {
       ],
     })
 
-    it('takes its head from the same stack push as a push seconds before it', () => {
-      expect(branchHead([parent], 'o/r', 'parent', '2026-12-03T14:31:21Z')).toBe('17a8641')
+    it('a push seconds before its restack compares against its head from the same stack push', () => {
+      // #17767 pushed at 14:31:21, and #17766 was restacked at 14:31:27.
+      const child = withBaseChanges([{ kind: 'retarget', at: '2026-12-03T16:00:00Z', from: 'parent', to: 'main' }])
+      const headOf = (ref: string, at: string) => branchHead([parent], 'o/r', ref, at)
+
+      expect(baseAt(child, '2026-12-03T14:31:21Z', headOf)).toBe('17a8641')
+    })
+
+    it('takes the head its first known push replaced before it', () => {
+      expect(branchHead([parent], 'o/r', 'parent', '2026-12-03T14:00:00Z')).toBe('0c1d2e3')
     })
 
     it('takes its head between its pushes', () => {

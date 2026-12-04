@@ -1,8 +1,8 @@
 // Loads what each push did under a thread, comparing every head against the base the PR had at the time.
 import { changesUnderThread, pushSteps, type PushStep, type StepVerdict } from '../domain/changeUnderThread'
-import { prPushes } from '../domain/prPushes'
+import { prPushes, pushesAfter } from '../domain/prPushes'
 import { buildThreadTimeline } from '../domain/threadTimeline'
-import type { PullSnapshot, ThreadRecord } from '../domain/types'
+import type { BaseChange, PullSnapshot, ThreadRecord } from '../domain/types'
 import { HostError, type CompareResult } from '../sync/interfaces'
 
 export type CompareFn = (base: string, head: string) => Promise<CompareResult>
@@ -14,26 +14,38 @@ export type HeadOf = (ref: string, at: string) => string | null
 const STACK_PUSH_GAP_MS = 2 * 60_000
 
 /**
- * Whether `then` comes before `at` or in the same stack push after it. Graphite pushes a PR a few
- * seconds before its parent's force push reaches the PR's timeline, yet the PR was made on that parent.
- */
-const byStackPush = (at: string, then: string) => Date.parse(then) - Date.parse(at) <= STACK_PUSH_GAP_MS
-
-/**
  * What to compare a head against: the base at that time, or a later commit or branch that
  * still contains it, since a three-dot compare finds where the head forked from it.
  */
 export function baseAt(s: PullSnapshot, at: string, headOf: HeadOf = () => null): string {
-  const later = (s.baseChanges ?? []).filter(c => c.at > at && !(c.kind === 'force_push' && byStackPush(at, c.at)))
+  const end = stackPushEnd(s, at)
+  const later = (s.baseChanges ?? []).filter(change => !cameBefore(change, at, end))
 
   // Until the base is next rewritten or left it only grows, so its tip just before then holds its state at `at`.
   for (const change of later) {
     // A merged parent's branch is usually deleted, but its PR's head of the time is still there to compare against.
-    if (change.kind === 'retarget') return headOf(change.from, at) ?? change.from
+    if (change.kind === 'retarget') return headOf(change.from, new Date(end).toISOString()) ?? change.from
     if (change.before !== null) return change.before
   }
 
   return s.pr.baseOid
+}
+
+/** When the stack push `at` falls in ends: two minutes on, or sooner with the PR's own next push. */
+function stackPushEnd(s: PullSnapshot, at: string): number {
+  const gapEnd = Date.parse(at) + STACK_PUSH_GAP_MS
+  const nextPush = pushesAfter(prPushes(s), at)[0]
+
+  return nextPush ? Math.min(gapEnd, Date.parse(nextPush.at)) : gapEnd
+}
+
+/**
+ * Graphite pushes a PR a few seconds before its parent's force push reaches the PR's timeline,
+ * yet the PR was made on that parent, so a base force push in the same stack push came before it.
+ */
+function cameBefore(change: BaseChange, at: string, end: number): boolean {
+  if (change.at <= at) return true
+  return change.kind === 'force_push' && Date.parse(change.at) <= end
 }
 
 /**
@@ -51,8 +63,13 @@ export function branchHead(snapshots: Iterable<PullSnapshot>, repo: string, ref:
   if (!newest) return null
 
   // A parent restacked again before it merged no longer holds where its child forked from it.
-  const pushedBy = prPushes(newest).filter(push => byStackPush(at, push.at))
-  return pushedBy.at(-1)?.after ?? newest.pr.headOid
+  const pushes = prPushes(newest)
+  const pushedBy = pushes.filter(push => Date.parse(push.at) <= Date.parse(at))
+  const lastPushed = pushedBy.at(-1)
+  if (lastPushed) return lastPushed.after
+
+  // After a force push GitHub lists only the current commits, so the first push known may come after `at`.
+  return pushes[0]?.before ?? newest.pr.headOid
 }
 
 /** What a failed compare means, in a sentence. */
