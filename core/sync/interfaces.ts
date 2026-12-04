@@ -61,6 +61,14 @@ export interface RateBudget {
 }
 
 /** Everything sync needs from a code host. GitHub specifics stay behind this. */
+/** A PR's own changes at one head: what `base...head` changes, from their merge base. */
+export interface CompareResult {
+  mergeBase: string
+  files: FileChange[]
+  /** GitHub lists at most 300 files; past that the rest are missing. */
+  truncated: boolean
+}
+
 export interface HostAdapter {
   viewer(): Promise<Viewer>
   repoInfo(repo: string): Promise<RepoInfo>
@@ -102,6 +110,8 @@ export interface HostAdapter {
   fetchPrFiles(repo: string, number: number): Promise<FileChange[]>
   /** Where a branch and a head part, which is what a PR's patches compare against. */
   fetchMergeBase(repo: string, base: string, head: string): Promise<string>
+  /** The changes from where `base` and `head` part to `head`, with patches. `base` is a ref or a commit. */
+  fetchCompare(repo: string, base: string, head: string): Promise<CompareResult>
   /** A text file's content at a commit, or null when it isn't there. */
   fetchFileText(repo: string, commit: string, path: string): Promise<string | null>
   /** The viewer's Viewed checkbox per path. Paths left out are unviewed. */

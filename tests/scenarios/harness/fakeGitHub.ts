@@ -1,5 +1,6 @@
 import {
   HostError,
+  type CompareResult,
   type HostAdapter,
   type PullIndexPage,
   type RateBudget,
@@ -428,6 +429,11 @@ export class FakeGitHub implements HostAdapter {
   async fetchMergeBase(_repo: string, base: string, head: string) {
     await this.enter('fetchMergeBase')
     return `merge-base:${base}..${head}`
+  }
+
+  async fetchCompare(): Promise<CompareResult> {
+    await this.enter('fetchCompare')
+    throw new Error('unexpected fetchCompare')
   }
 
   async fetchFileText(_repo: string, commit: string, path: string) {

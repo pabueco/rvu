@@ -7,7 +7,7 @@ import type { LocalBranch, PullSnapshot, RepoLabel, Viewer } from '@core/domain/
 import type { LocalWorktree } from '@core/domain/worktrees'
 import type { Draft } from '@core/drafts/drafts'
 import { emptyLocalState, type LocalState } from '@core/domain/threadView'
-import type { RepoSuggestion } from '@core/sync/interfaces'
+import type { CompareResult, RepoSuggestion } from '@core/sync/interfaces'
 import type { PrTab, Selection } from '@core/views/selection'
 import { useActionRuns } from '~/composables/useActionRuns'
 import { useAppDialogs } from '~/composables/useAppDialogs'
@@ -46,6 +46,8 @@ export interface WorkspaceSeed {
   involvedRepos?: RepoSuggestion[]
   /** File text the host serves, by `${repo}@${commit}:${path}`. */
   files?: Record<string, string>
+  /** Compares the host serves, by `${base}...${head}`. */
+  compares?: Record<string, CompareResult>
   /** Anything else, such as setting a preference or opening a dialog. Runs after the rest. */
   setup?: () => void
 }
@@ -108,6 +110,7 @@ export function resetWorkspace() {
   usePrFiles().wholeFiles.value = new Set()
   hostFixtures.involvedRepos = []
   hostFixtures.files = new Map()
+  hostFixtures.compares = new Map()
   storyGit.worktrees.clear()
   storyGit.statuses.clear()
 }
@@ -172,6 +175,7 @@ export function seedWorkspace(seed: WorkspaceSeed) {
   if (seed.prFiles !== undefined) prFilesState.value = seed.prFiles
   if (seed.involvedRepos) hostFixtures.involvedRepos = seed.involvedRepos
   if (seed.files) hostFixtures.files = new Map(Object.entries(seed.files))
+  if (seed.compares) hostFixtures.compares = new Map(Object.entries(seed.compares))
   seed.setup?.()
 }
 

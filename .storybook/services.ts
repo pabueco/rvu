@@ -3,7 +3,7 @@
 import { GitHubAdapter } from '@adapters/github/adapter'
 import { SqliteStore } from '@adapters/store/sqliteStore'
 import { SyncEngine } from '@core/sync/engine'
-import type { RepoSuggestion } from '@core/sync/interfaces'
+import type { CompareResult, RepoSuggestion } from '@core/sync/interfaces'
 import { setServices } from '~/composables/workspace/services'
 import { tauriDb, tauriTransport } from '~/platform/tauri'
 import { viewer } from './fixtures'
@@ -13,6 +13,8 @@ export const storySettings = new Map<string, string>()
 
 interface HostFixtures {
   involvedRepos: RepoSuggestion[]
+  /** Compares by `${base}...${head}`. */
+  compares: Map<string, CompareResult>
   /** File text by `${repo}@${commit}:${path}`. */
   files: Map<string, string>
 }
@@ -21,6 +23,7 @@ interface HostFixtures {
 export const hostFixtures: HostFixtures = {
   involvedRepos: [],
   files: new Map(),
+  compares: new Map(),
 }
 
 /** Settings live in memory, so a changed preference reads back. Everything else goes to the empty database. */
@@ -44,6 +47,12 @@ class StoryHost extends GitHubAdapter {
 
   override async fetchFileText(repo: string, commit: string, path: string): Promise<string | null> {
     return hostFixtures.files.get(`${repo}@${commit}:${path}`) ?? null
+  }
+
+  override async fetchCompare(_repo: string, base: string, head: string): Promise<CompareResult> {
+    const compare = hostFixtures.compares.get(`${base}...${head}`)
+    if (!compare) throw new Error(`No compare seeded for ${base}...${head}`)
+    return compare
   }
 
   override async fetchMergeBase(_repo: string, base: string): Promise<string> {
