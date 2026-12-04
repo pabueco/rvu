@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { anna, me, pr, snapshot } from '@core/testing/builders'
 import type { ConvEvent, PullRequest } from '@core/domain/types'
 import { boot } from './harness/driver'
-import { addRepoToDb, createWorld } from './harness/world'
+import { addRepoToDb, addSnapshotToDb, createWorld } from './harness/world'
 
 /** A review of the viewer's, made on the PR's first head. */
 const reviewOf = (pullRequest: PullRequest, reviewState: ConvEvent['reviewState']): ConvEvent => ({
@@ -36,6 +36,29 @@ describe('the starting point', () => {
 
     expect(kindsOf(startingPoint.options.value)).toEqual(['all', 'review'])
     expect(startingPoint.choice.value).toEqual({ kind: 'review' })
+  })
+
+  it('re-reads a PR saved before base changes were read once on opening, so Since your review shows', async () => {
+    const theirs = pr(1, { author: anna })
+    const review = reviewOf(theirs, 'APPROVED')
+    const world = createWorld()
+    world.github.seed(snapshot(theirs, { events: [review] }))
+    // Saved before reviews kept their commit and base changes were read, and GitHub's `updatedAt` hasn't moved since.
+    await addSnapshotToDb(world, snapshot(theirs, { events: [{ ...review, commit: undefined }] }))
+    await addRepoToDb(world, 'o/r')
+    const app = await boot(world)
+    const readsBefore = world.github.calls('fetchPulls')
+
+    await app.openPr(1)
+    const { useStartingPoint } = await import('~/composables/useStartingPoint')
+
+    expect(world.github.calls('fetchPulls')).toBe(readsBefore + 1)
+    expect(useStartingPoint().choice.value).toEqual({ kind: 'review' })
+
+    await app.select('inbox')
+    await app.openPr(1)
+
+    expect(world.github.calls('fetchPulls')).toBe(readsBefore + 1)
   })
 
   it("doesn't offer Since your review on the viewer's own PR, where a comment isn't a review", async () => {

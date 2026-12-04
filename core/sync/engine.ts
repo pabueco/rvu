@@ -67,6 +67,14 @@ function carriedSignals(prior: PullRequest, next: PullRequest): PrSignals | null
   return { ...prior.signals, checks: null, mergeable: 'unknown' }
 }
 
+/**
+ * Details saved before base changes were read also lack reviews' commits, which re-review starts
+ * from, and GitHub's `updatedAt` won't ask for them again until the PR changes.
+ */
+function readBeforeBaseChanges(s: PullSnapshot): boolean {
+  return s.pr.status === 'open' && s.baseChanges === undefined
+}
+
 /** Runs sync against the two interfaces. Knows nothing about GitHub or SQL. */
 export class SyncEngine {
   private readonly snapshots = new Map<string, PullSnapshot>()
@@ -137,7 +145,7 @@ export class SyncEngine {
       this.snapshots.set(prKey, current)
       await this.options.store.putSnapshots([current])
     }
-    if (needsDetail(current)) {
+    if (needsDetail(current) || readBeforeBaseChanges(current)) {
       await this.refresh(prKey)
     } else if (current.pushActivityHead !== current.pr.headOid) {
       const [withActivity] = await this.withPushes(current.pr.repo, [current])
@@ -506,6 +514,8 @@ export class SyncEngine {
 
       result.push({
         ...incoming,
+        // Never missing once read, or `open` would read it again every time.
+        baseChanges: incoming.baseChanges ?? [],
         pr: { ...incoming.pr, signals: prior ? carriedSignals(prior.pr, incoming.pr) : null },
         followed: prior?.followed,
         events: buildPushEvents(incoming, activity ?? []),
