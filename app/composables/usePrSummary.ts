@@ -125,8 +125,10 @@ export function usePushChanges(pushes: MaybeRefOrGetter<PrPush[]>, enabled: Mayb
       if (!key || !s) return
 
       const again = key === loadedFor
-      loadedFor = key
       const toLoad = again ? listed.value.filter(push => results.value.get(push.key)?.kind === 'failed') : listed.value
+      if (again && toLoad.length === 0) return
+
+      loadedFor = key
 
       // A push asked for again shows as loading until it's in.
       const kept = again ? new Map(results.value) : new Map<string, ChangesSinceResult>()

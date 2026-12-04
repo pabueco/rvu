@@ -150,6 +150,41 @@ describe('the summary of what changed', () => {
     expect(asked - before).toBe(3)
   })
 
+  it("opening the menu again while a push's compares are still loading doesn't ask for them again", async () => {
+    const { world, theirs } = await reviewedThenPushed()
+    const first: ConvEvent = {
+      id: 'P1',
+      kind: 'push',
+      prKey: theirs.key,
+      at: '2025-12-31T09:00:00Z',
+      actor: anna,
+      commit: 'h1',
+    }
+    world.github.updatePullRequest(theirs.key, {}, [first])
+    const app = await boot(world)
+    await app.openPr(1)
+    const { usePushChanges } = await import('~/composables/usePrSummary')
+    const { useStartingPoint } = await import('~/composables/useStartingPoint')
+    const menuOpen = ref(false)
+    const pushChanges = usePushChanges(useStartingPoint().pushes, menuOpen)
+    await app.settle()
+    const before = world.github.calls('fetchCompare')
+
+    const releases = [world.github.holdNext('fetchCompare'), world.github.holdNext('fetchCompare')]
+    menuOpen.value = true
+    await app.settle()
+    menuOpen.value = false
+    await app.settle()
+    menuOpen.value = true
+    await app.settle()
+    expect(world.github.calls('fetchCompare') - before).toBe(2)
+
+    releases.forEach(release => release())
+    await app.settle()
+    expect(pushChanges.value.get('push:h2')?.kind).toBe('ready')
+    expect(world.github.calls('fetchCompare') - before).toBe(2)
+  })
+
   it('opening a PR with the Files tab hidden reads the seen marks without git work or GitHub writes', async () => {
     const world = createWorld()
     const theirs = pr(1, { author: anna })
