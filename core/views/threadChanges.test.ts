@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { codeThread, comment, anna, pr, snapshot } from '../testing/builders'
 import type { ConvEvent, PullSnapshot } from '../domain/types'
 import { HostError, type CompareResult } from '../sync/interfaces'
-import { baseAt, loadThreadChanges } from './threadChanges'
+import { baseAt, branchHead, loadThreadChanges } from './threadChanges'
 
 const COMMENT_AT = '2026-12-01T09:00:00Z'
 const PUSH1_AT = '2026-12-01T10:00:00Z'
@@ -49,6 +49,28 @@ describe('baseAt', () => {
 
     expect(baseAt(s, 's')).toBe('feat-a')
     expect(baseAt(s, 'u')).toBe('m9')
+  })
+
+  it("a branch the PR left resolves to that PR's last head", () => {
+    const s = withBaseChanges([{ kind: 'retarget', at: 't', from: 'feat-a', to: 'main' }])
+    const headOf = (ref: string) => (ref === 'feat-a' ? 'pa9' : null)
+
+    expect(baseAt(s, 's', headOf)).toBe('pa9')
+    expect(baseAt(s, 's', () => null)).toBe('feat-a')
+    expect(baseAt(s, 'u', headOf)).toBe('m9')
+  })
+})
+
+describe('branchHead', () => {
+  it('takes the head of the newest PR from the branch in the repo', () => {
+    const older = snapshot(pr(1, { headRef: 'feat-a', headOid: 'a1', createdAt: '2026-11-01T00:00:00Z' }))
+    const newer = snapshot(pr(2, { headRef: 'feat-a', headOid: 'a2', createdAt: '2026-11-20T00:00:00Z' }))
+    const elsewhere = snapshot(
+      pr(3, { repo: 'o/other', headRef: 'feat-a', headOid: 'x9', createdAt: '2026-12-01T00:00:00Z' }),
+    )
+
+    expect(branchHead([older, newer, elsewhere], 'o/r', 'feat-a')).toBe('a2')
+    expect(branchHead([older, newer, elsewhere], 'o/r', 'feat-b')).toBeNull()
   })
 })
 

@@ -1,0 +1,349 @@
+import { describe, expect, it } from 'vitest'
+import { anna, codeThread, comment, fileChange, me, pr, snapshot } from '../testing/builders'
+import type { FileChange } from '../domain/prFiles'
+import type { PrPush } from '../domain/prPushes'
+import type { ThreadState } from '../domain/threadState'
+import type { ThreadView } from '../domain/threadView'
+import type { ConvEvent, PullSnapshot, ThreadRecord } from '../domain/types'
+import { HostError, type CompareResult } from '../sync/interfaces'
+import { countedThreads, GONE_NOTE, loadChangesSince, messageHead, type ChangesSinceInput } from './changesSince'
+import type { CompareFn } from './threadChanges'
+
+const COMMENT_AT = '2026-12-01T09:00:00Z'
+const REVIEW_AT = '2026-12-01T09:30:00Z'
+const PUSH2_AT = '2026-12-01T10:00:00Z'
+const REPLY_AT = '2026-12-01T10:30:00Z'
+const PUSH3_AT = '2026-12-01T11:00:00Z'
+const NOW = '2026-12-01T12:00:00Z'
+
+const PULL = pr(1, { baseOid: 'm9', headOid: 'c3' })
+
+const hunk = (header: string, ...lines: string[]) => [header, ...lines].join('\n')
+
+// The thread's line 11 on c1, then rewritten, and a change far below it.
+const FIRST = hunk('@@ -10,3 +10,3 @@', ' before', '-old', '+first', ' after')
+const SECOND = hunk('@@ -10,3 +10,3 @@', ' before', '-old', '+second', ' after')
+const FAR = hunk('@@ -80,2 +80,3 @@', ' a', '+far', ' b')
+
+const file = (patch: string, path = 'a.ts'): FileChange => fileChange(path, { patch, blobSha: `blob:${patch}` })
+const result = (files: FileChange[], truncated = false): CompareResult => ({ mergeBase: 'mb', files, truncated })
+
+/** Answers by head whatever the base, and records each `base...head` asked for. */
+function recorder(byHead: Record<string, CompareResult | Error>) {
+  const calls: string[] = []
+  const compare: CompareFn = async (base, head) => {
+    calls.push(`${base}...${head}`)
+    const answer = byHead[head]
+    if (!answer) throw new Error(`no compare for ${head}`)
+    if (answer instanceof Error) throw answer
+    return answer
+  }
+  return { calls, compare }
+}
+
+const push = (after: string, at: string, before: string | null): PrPush => ({
+  key: `push:${after}`,
+  before,
+  after,
+  at,
+  approx: false,
+  actor: 'anna',
+  forced: false,
+})
+
+const PUSHES = [push('c2', PUSH2_AT, 'c1'), push('c3', PUSH3_AT, 'c2')]
+
+const written = (
+  thread: ThreadRecord,
+  at: string,
+  commit: string | null,
+  extra: Partial<ConvEvent> = {},
+): ConvEvent => ({
+  ...comment(thread.key, PULL.key, anna, at),
+  ...(commit ? { commit } : {}),
+  ...extra,
+})
+
+function view(thread: ThreadRecord, messages: ConvEvent[], state: ThreadState = 'waiting'): ThreadView {
+  return {
+    thread,
+    pr: PULL,
+    messages,
+    lastMessage: messages.at(-1) ?? null,
+    lastFromOthers: null,
+    review: null,
+    unread: false,
+    firstUnread: null,
+    overridden: false,
+    state,
+    reason: '',
+    awaitingSince: null,
+  }
+}
+
+/** A code thread on line 11, its messages in the snapshot and its view. */
+function threadWith(id: string, messages: (thread: ThreadRecord) => ConvEvent[], extra: Partial<ThreadRecord> = {}) {
+  const thread = codeThread(PULL, id, { originalRange: { start: 11, end: 11 }, ...extra })
+  const events = messages(thread)
+  return {
+    thread,
+    events,
+    view: view(
+      thread,
+      events.filter(e => e.kind === 'comment'),
+    ),
+  }
+}
+
+function input(
+  compare: CompareFn,
+  threads: Array<{ events: ConvEvent[]; view: ThreadView }> = [],
+  extra: Partial<ChangesSinceInput> & { snapshot?: Partial<PullSnapshot> } = {},
+): ChangesSinceInput {
+  const { snapshot: snapshotExtra, ...rest } = extra
+  return {
+    s: snapshot(PULL, { events: threads.flatMap(t => t.events), ...snapshotExtra }),
+    threads: threads.map(t => t.view),
+    from: { head: 'c1', at: REVIEW_AT },
+    to: { head: 'c3', at: NOW },
+    pushes: PUSHES,
+    compare,
+    ...rest,
+  }
+}
+
+const onC1 = (id = 't1') => threadWith(id, thread => [written(thread, COMMENT_AT, 'c1')])
+
+async function changes(given: ChangesSinceInput) {
+  const loaded = await loadChangesSince(given)
+  if (loaded.kind !== 'ready') throw new Error(`not ready: ${loaded.kind}`)
+  return loaded.changes
+}
+
+describe('loadChangesSince', () => {
+  it('the same head on both sides costs nothing', async () => {
+    const { calls, compare } = recorder({})
+
+    const loaded = await loadChangesSince(input(compare, [onC1()], { to: { head: 'c1', at: NOW } }))
+
+    expect(loaded).toEqual({ kind: 'ready', changes: { pushes: [], threads: [], files: [], truncated: false } })
+    expect(calls).toEqual([])
+  })
+
+  it('each head is compared once against its base', async () => {
+    const { calls, compare } = recorder({
+      c1: result([file(FIRST)]),
+      c2: result([file(FIRST)]),
+      c3: result([file(SECOND)]),
+    })
+
+    await loadChangesSince(input(compare, [onC1('t1'), onC1('t2')]))
+
+    expect(calls.sort()).toEqual(['m9...c1', 'm9...c2', 'm9...c3'])
+  })
+
+  it('a restack whose parent touched the same file changes nothing', async () => {
+    const restacked = hunk('@@ -14,3 +14,3 @@', ' other before', '-old', '+first', ' other after')
+    const { compare } = recorder({ c1: result([file(FIRST)]), c2: result([file(restacked)]) })
+
+    const since = await changes(input(compare, [onC1()], { to: { head: 'c2', at: NOW }, pushes: [PUSHES[0]!] }))
+
+    expect(since).toEqual({
+      pushes: [{ push: PUSHES[0], restacked: true }],
+      threads: [],
+      files: [],
+      truncated: false,
+    })
+  })
+
+  it('a file whose own changes differ is changed', async () => {
+    const { compare } = recorder({
+      c1: result([file(FIRST)]),
+      c2: result([file(FIRST), file(FAR, 'b.ts')]),
+      c3: result([file(FIRST), file(FAR, 'b.ts')]),
+    })
+
+    const since = await changes(input(compare, [onC1()]))
+
+    expect(since.files).toEqual(['b.ts'])
+    expect(since.threads).toEqual([])
+    expect(since.pushes.map(p => p.restacked)).toEqual([false, true])
+  })
+
+  it('a truncated compare says so', async () => {
+    const { compare } = recorder({
+      c1: result([file(FIRST)]),
+      c2: result([file(FIRST)], true),
+      c3: result([file(FIRST)], true),
+    })
+
+    const since = await changes(input(compare))
+
+    expect(since.truncated).toBe(true)
+    expect(since.pushes.map(p => p.restacked)).toEqual([false, false])
+  })
+
+  it('a thread counts when a push after its latest message changed its lines', async () => {
+    const thread = onC1()
+    const { compare } = recorder({ c1: result([file(FIRST)]), c2: result([file(SECOND)]) })
+
+    const since = await changes(input(compare, [thread], { to: { head: 'c2', at: NOW }, pushes: [PUSHES[0]!] }))
+
+    expect(since.threads).toEqual([thread.thread.key])
+    expect(since.files).toEqual(['a.ts'])
+  })
+
+  it('a reply after the push leaves the thread unchanged', async () => {
+    // Written before the starting point, so a compare of c0 would be the thread's.
+    const thread = threadWith('t1', t => [
+      written(t, '2026-12-01T08:00:00Z', 'c0'),
+      { id: 'rv2', kind: 'review', prKey: PULL.key, at: REPLY_AT, actor: me, commit: 'c2' },
+      written(t, REPLY_AT, 'c1', { actor: me, reviewId: 'rv2' }),
+    ])
+    const { calls, compare } = recorder({ c1: result([file(FIRST)]), c2: result([file(SECOND)]) })
+
+    const since = await changes(input(compare, [thread], { to: { head: 'c2', at: NOW }, pushes: [PUSHES[0]!] }))
+
+    expect(since.threads).toEqual([])
+    expect(calls.sort()).toEqual(['m9...c1', 'm9...c2'])
+  })
+
+  it('a bot comment counts only if a later push touched its code', async () => {
+    const bot = threadWith('t1', t => [written(t, REPLY_AT, 'c2', { actor: { login: 'coderabbit', kind: 'bot' } })])
+    const c1 = result([])
+    const c2 = result([file(FIRST)])
+
+    const far = recorder({ c1, c2, c3: result([file(`${FIRST}\n${FAR}`)]) })
+    expect((await changes(input(far.compare, [bot]))).threads).toEqual([])
+
+    const near = recorder({ c1, c2, c3: result([file(SECOND)]) })
+    expect((await changes(input(near.compare, [bot]))).threads).toEqual([bot.thread.key])
+  })
+
+  it("a push the thread answered later didn't change it, for that push", async () => {
+    const thread = threadWith('t1', t => [
+      written(t, '2026-12-01T08:00:00Z', 'c0'),
+      written(t, '2026-12-01T11:30:00Z', 'c3'),
+    ])
+    const { calls, compare } = recorder({ c1: result([file(FIRST)]), c2: result([file(SECOND)]) })
+
+    const since = await changes(input(compare, [thread], { to: { head: 'c2', at: PUSH2_AT }, pushes: [PUSHES[0]!] }))
+
+    expect(since.threads).toEqual([])
+    expect(calls.sort()).toEqual(['m9...c1', 'm9...c2'])
+  })
+
+  it('the latest message before the starting point leaves the starting point as the side', async () => {
+    // c2 adds five lines above, which moves the thread's line to 16, and c3 rewrites that line.
+    const inserted = hunk('@@ -1,1 +1,6 @@', ' top', '+i1', '+i2', '+i3', '+i4', '+i5')
+    const moved = hunk('@@ -10,3 +15,3 @@', ' before', '-old', '+first', ' after')
+    const rewritten = hunk('@@ -10,3 +15,3 @@', ' before', '-old', '+third', ' after')
+    const thread = onC1()
+    const { calls, compare } = recorder({
+      c1: result([file(FIRST)]),
+      c2: result([file(`${inserted}\n${moved}`)]),
+      c3: result([file(`${inserted}\n${rewritten}`)]),
+    })
+
+    const since = await changes(input(compare, [thread], { from: { head: 'c2', at: '2026-12-01T10:15:00Z' } }))
+
+    expect(since.threads).toEqual([thread.thread.key])
+    expect(calls.sort()).toEqual(['m9...c1', 'm9...c2', 'm9...c3'])
+  })
+
+  it("a thread without its comment's commit isn't counted", async () => {
+    const thread = threadWith('t1', t => [written(t, COMMENT_AT, null)])
+    const { compare } = recorder({ c1: result([file(FIRST)]), c3: result([file(SECOND)]) })
+
+    expect((await changes(input(compare, [thread]))).threads).toEqual([])
+  })
+
+  it("threads on old-side lines or whole files aren't counted", async () => {
+    const oldSide = threadWith('t1', t => [written(t, COMMENT_AT, 'c1')], { originalRange: null })
+    const wholeFile = threadWith('t2', t => [written(t, COMMENT_AT, 'c1')], { path: null })
+    const { compare } = recorder({ c1: result([file(FIRST)]), c3: result([file(SECOND)]) })
+
+    expect((await changes(input(compare, [oldSide, wholeFile]))).threads).toEqual([])
+  })
+
+  it('a failed thread compare leaves that thread out', async () => {
+    const lost = threadWith('t1', t => [written(t, '2026-12-01T08:00:00Z', 'c0')])
+    const kept = onC1('t2')
+    const { compare } = recorder({
+      c0: new Error('gone'),
+      c1: result([file(FIRST)]),
+      c2: result([file(FIRST)]),
+      c3: result([file(SECOND)]),
+    })
+
+    expect((await changes(input(compare, [lost, kept]))).threads).toEqual([kept.thread.key])
+  })
+
+  describe('bases', () => {
+    const answers = { c1: result([file(FIRST)]), c2: result([file(FIRST)]), c3: result([file(FIRST)]) }
+
+    it('a base that only moved forward compares against its tip now', async () => {
+      const { calls, compare } = recorder(answers)
+
+      await loadChangesSince(input(compare))
+
+      expect(calls).toContain('m9...c1')
+    })
+
+    it('a restacked parent compares against its tip before the force push', async () => {
+      const { calls, compare } = recorder(answers)
+      const baseChanges = [{ kind: 'force_push' as const, at: REPLY_AT, before: 'p1', after: 'p2' }]
+
+      await loadChangesSince(input(compare, [], { snapshot: { baseChanges } }))
+
+      expect(calls).toContain('p1...c1')
+      expect(calls).toContain('m9...c3')
+    })
+
+    it("a retargeted child compares against the merged parent's head", async () => {
+      const { calls, compare } = recorder(answers)
+      const baseChanges = [{ kind: 'retarget' as const, at: REPLY_AT, from: 'feat-a', to: 'main' }]
+      const headOf = (ref: string) => (ref === 'feat-a' ? 'pa9' : null)
+
+      await loadChangesSince(input(compare, [], { snapshot: { baseChanges }, headOf }))
+
+      expect(calls).toContain('pa9...c1')
+      expect(calls).toContain('m9...c3')
+    })
+  })
+
+  it('a starting head GitHub no longer has falls back to all changes', async () => {
+    const { compare } = recorder({ c1: new HostError('not_found', 'Not Found'), c3: result([]) })
+
+    expect(await loadChangesSince(input(compare))).toEqual({ kind: 'gone', note: GONE_NOTE })
+  })
+
+  it('another failed compare of the starting head fails the whole', async () => {
+    const { compare } = recorder({ c1: new HostError('server', 'Bad gateway'), c3: result([]) })
+
+    expect(await loadChangesSince(input(compare))).toEqual({ kind: 'failed', reason: 'Bad gateway' })
+  })
+})
+
+describe('countedThreads', () => {
+  it("countedThreads keeps open code threads you're part of", () => {
+    const states: ThreadState[] = ['needs_you', 'waiting', 'addressed', 'resolved', 'done', 'quiet']
+    const code = states.map(state => view(codeThread(PULL, state), [], state))
+    const main = view({ ...codeThread(PULL, 'main'), kind: 'main' }, [])
+    const review = view({ ...codeThread(PULL, 'review'), kind: 'review_summary' }, [])
+
+    expect(countedThreads([...code, main, review]).map(v => v.state)).toEqual(['needs_you', 'waiting', 'addressed'])
+  })
+})
+
+describe('messageHead', () => {
+  it("messageHead prefers the review's commit", () => {
+    const thread = codeThread(PULL, 't1')
+    const review: ConvEvent = { id: 'rv2', kind: 'review', prKey: PULL.key, at: REPLY_AT, actor: me, commit: 'r2' }
+    const s = snapshot(PULL, { events: [review] })
+
+    expect(messageHead(s, written(thread, REPLY_AT, 'c1', { reviewId: 'rv2' }))).toBe('r2')
+    expect(messageHead(s, written(thread, REPLY_AT, 'c1'))).toBe('c1')
+    expect(messageHead(s, written(thread, REPLY_AT, null))).toBeNull()
+  })
+})

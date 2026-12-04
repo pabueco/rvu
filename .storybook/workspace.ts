@@ -19,6 +19,7 @@ import { usePrFiles } from '~/composables/usePrFiles'
 import { useWorktrees } from '~/composables/useWorktrees'
 import { state as prFilesState, type PrFiles } from '~/composables/prFiles/load'
 import * as preferences from '~/composables/preferences/settings'
+import { clearCompares } from '~/composables/workspace/compares'
 import * as workspace from '~/composables/workspace/state'
 import type { RepoSyncState } from '~/composables/workspace/state'
 import { viewer as fixtureViewer } from './fixtures'
@@ -116,6 +117,7 @@ export function resetWorkspace() {
   hostFixtures.involvedRepos = []
   hostFixtures.files = new Map()
   hostFixtures.compares = new Map()
+  clearCompares()
   storyGit.worktrees.clear()
   storyGit.statuses.clear()
 }
