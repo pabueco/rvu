@@ -23,6 +23,7 @@ import { loadRepoLabels } from './workspace/labels'
 import { addRepo, removeRepo, resolveRepo, setCheckout, setProviderMode, suggestRepos } from './workspace/repos'
 import { runReadyCallbacks, setServices } from './workspace/services'
 import {
+  arrivedAt,
   failure,
   local,
   mentionables,
@@ -37,6 +38,7 @@ import {
   repoLabels,
   repos,
   savedStackNames,
+  seenHeads,
   selectedThreadKey,
   selection,
   snapshots,
@@ -136,6 +138,7 @@ async function load() {
   setServices({ host, store, engine })
 
   local.value = await store.loadLocalState()
+  seenHeads.value = await store.loadSeenHeads()
   await loadPreferences()
 
   await store.pruneClosed(new Date(Date.now() - CLOSED_RETENTION_MS).toISOString())
@@ -238,6 +241,8 @@ export function useWorkspace() {
     findThread,
     mainThread,
     openedAt,
+    seenHeads,
+    arrivedAt,
     markRead,
     markUnread,
     openFromOutside,

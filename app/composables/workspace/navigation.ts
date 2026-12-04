@@ -6,7 +6,7 @@ import { matchesRole } from '@core/views/roleFilter'
 import { isPage, type Place, type Selection, visitKind } from '@core/views/selection'
 import { usePreferences } from '../usePreferences'
 import { services } from './services'
-import { openedAt, prTab, selectedThreadKey, selection, snapshots } from './state'
+import { arrivedAt, openedAt, prTab, selectedThreadKey, selection, snapshots } from './state'
 import { loadPr } from './sync'
 import { markRead } from './threadActions'
 import { currentStack, findThread, roleOf, threads } from './views'
@@ -49,8 +49,10 @@ watch(
   { flush: 'sync' },
 )
 
-export function select(next: Selection) {
+/** Not `arriving` when showing a place again, which doesn't count as looking at its PR. */
+export function select(next: Selection, { arriving = true } = {}) {
   selection.value = next
+  arrivedAt.value = arriving && next.kind === 'pr' ? next.prKey : null
   selectedThreadKey.value = null
   autoOpened = null
   if (next.kind === 'pr') void openDefaultThreadOnceLoaded(next.prKey)
@@ -59,11 +61,11 @@ export function select(next: Selection) {
 /** Shows a selection again, with `view` open in it if that thread is still there. */
 function showPlace(place: Selection, view: ThreadView | null) {
   if (!view || isPage(place) || (place.kind === 'pr' && view.pr.key !== place.prKey)) {
-    select(place)
+    select(place, { arriving: false })
     return
   }
   if (place.kind === 'pr') {
-    void openInPrView(view)
+    void openInPrView(view, { arriving: false })
     return
   }
   selection.value = place
@@ -135,8 +137,9 @@ async function openDefaultThreadOnceLoaded(prKey: string) {
  * Shows a thread among the rest of its PR. Not through `select`, which would open the
  * PR's default thread on the way, and with that mark an unrelated thread read.
  */
-export async function openInPrView(view: ThreadView) {
+export async function openInPrView(view: ThreadView, { arriving = true } = {}) {
   selection.value = { kind: 'pr', prKey: view.pr.key }
+  arrivedAt.value = arriving ? view.pr.key : null
   autoOpened = null
   if (selectedThreadKey.value !== view.thread.key) await openThread(view)
   await loadPr(view.pr.key)

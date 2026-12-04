@@ -1,5 +1,6 @@
 import type { ActionMode } from '../../core/actions/action'
 import type { ActionRun, RunEnd } from '../../core/actions/run'
+import type { SeenHeads } from '../../core/domain/startingPoint'
 import type { StateOverride, ThreadState } from '../../core/domain/threadState'
 import type { LocalState } from '../../core/domain/threadView'
 import type { Draft, DraftMode, DraftStatus, EditTarget, PrStats } from '../../core/drafts/drafts'
@@ -58,6 +59,7 @@ export class SqliteStore implements Store {
       { sql: 'DELETE FROM sync_meta WHERE repo = ?', params: [repo] },
       { sql: 'DELETE FROM setting WHERE key = ?', params: [`stackNames:${repo}`] },
       { sql: 'DELETE FROM file_seen WHERE substr(pr_key, 1, ?) = ?', params: [repo.length + 1, `${repo}#`] },
+      { sql: 'DELETE FROM seen_head WHERE substr(pr_key, 1, ?) = ?', params: [repo.length + 1, `${repo}#`] },
     ])
   }
 
@@ -92,6 +94,7 @@ export class SqliteStore implements Store {
                       AND pr_key NOT IN (SELECT pr_key FROM draft)`
     await this.db.batch([
       { sql: `DELETE FROM file_seen WHERE pr_key IN (${pruned})`, params: [before] },
+      { sql: `DELETE FROM seen_head WHERE pr_key IN (${pruned})`, params: [before] },
       { sql: `DELETE FROM pr_snapshot WHERE pr_key IN (${pruned})`, params: [before] },
     ])
   }
@@ -112,6 +115,34 @@ export class SqliteStore implements Store {
             params: [prKey, path, contentKey, this.now()],
           }
         : { sql: 'DELETE FROM file_seen WHERE pr_key = ? AND path = ?', params: [prKey, path] },
+    ])
+  }
+
+  /** The heads each PR was seen at, by PR. */
+  async loadSeenHeads(): Promise<Record<string, SeenHeads>> {
+    const rows = await this.db.select('SELECT pr_key, last_head, last_at, before_head, before_at FROM seen_head')
+    return Object.fromEntries(
+      rows.map(r => [
+        String(r.pr_key),
+        {
+          last: { head: String(r.last_head), at: String(r.last_at) },
+          before: r.before_head === null ? null : { head: String(r.before_head), at: String(r.before_at) },
+        },
+      ]),
+    )
+  }
+
+  async setSeenHeads(prKey: string, heads: SeenHeads) {
+    await this.db.batch([
+      {
+        sql: `INSERT INTO seen_head (pr_key, last_head, last_at, before_head, before_at) VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT (pr_key) DO UPDATE SET
+              last_head = excluded.last_head,
+              last_at = excluded.last_at,
+              before_head = excluded.before_head,
+              before_at = excluded.before_at`,
+        params: [prKey, heads.last.head, heads.last.at, heads.before?.head ?? null, heads.before?.at ?? null],
+      },
     ])
   }
 

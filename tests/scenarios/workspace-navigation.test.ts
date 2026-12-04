@@ -160,3 +160,35 @@ describe('the last view', () => {
     expect(withoutPr.place()).toEqual({ kind: 'folder', id: 'inbox', threadKey: null })
   })
 })
+
+describe('arriving at a PR', () => {
+  it('opening a PR is arriving at it', async () => {
+    const world = createWorld()
+    seedTwoPrs(world)
+    await addRepoToDb(world, 'o/r')
+    const app = await boot(world)
+
+    await app.openPr(1)
+    expect(app.arrivedAt()).toBe('o/r#1')
+
+    await app.select('inbox')
+    expect(app.arrivedAt()).toBeNull()
+  })
+
+  it("restoring a place or going back isn't arriving", async () => {
+    const world = createWorld()
+    seedTwoPrs(world)
+    await addRepoToDb(world, 'o/r')
+    const app = await boot(world)
+    await app.openPr(1)
+    await app.openPr(2)
+
+    await app.back()
+    expect(app.place()).toMatchObject({ kind: 'pr', prKey: 'o/r#1' })
+    expect(app.arrivedAt()).toBeNull()
+
+    const restarted = await app.restart()
+    expect(restarted.place()).toMatchObject({ kind: 'pr', prKey: 'o/r#1' })
+    expect(restarted.arrivedAt()).toBeNull()
+  })
+})

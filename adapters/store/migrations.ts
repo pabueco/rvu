@@ -80,6 +80,16 @@ export const MIGRATIONS: string[][] = [
   ['ALTER TABLE draft ADD COLUMN anchor TEXT'],
   // The message an edit draft rewrites, as JSON.
   ['ALTER TABLE draft ADD COLUMN edit TEXT'],
+  [
+    // The head a PR was last seen at and the one before it, for "Since you looked".
+    `CREATE TABLE seen_head (
+      pr_key TEXT PRIMARY KEY,
+      last_head TEXT NOT NULL,
+      last_at TEXT NOT NULL,
+      before_head TEXT,
+      before_at TEXT
+    )`,
+  ],
 ]
 
 export const CACHE_VERSION = 13

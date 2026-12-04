@@ -3,6 +3,7 @@ import type { Decorator } from '@storybook-vue/nuxt'
 import { h } from 'vue'
 import type { ActionRun } from '@core/actions/run'
 import type { MentionableUser } from '@core/compose/editing'
+import type { SeenHeads } from '@core/domain/startingPoint'
 import type { LocalBranch, PullSnapshot, RepoLabel, Viewer } from '@core/domain/types'
 import type { LocalWorktree } from '@core/domain/worktrees'
 import type { Draft } from '@core/drafts/drafts'
@@ -32,6 +33,7 @@ export interface WorkspaceSeed {
   snapshots?: PullSnapshot[]
   syncStates?: Record<string, RepoSyncState>
   local?: LocalState
+  seenHeads?: Record<string, SeenHeads>
   selection?: Selection
   selectedThreadKey?: string | null
   prTab?: PrTab
@@ -91,6 +93,9 @@ export function resetWorkspace() {
   workspace.graphiteCheckouts.value = {}
   workspace.selection.value = { kind: 'folder', id: 'inbox' }
   workspace.selectedThreadKey.value = null
+  workspace.seenHeads.value = {}
+  workspace.startingPointPicks.value = {}
+  workspace.arrivedAt.value = null
   workspace.prTab.value = 'conversation'
   workspace.reloading.value = false
   workspace.refreshingPr.value = null
@@ -160,6 +165,7 @@ export function seedWorkspace(seed: WorkspaceSeed) {
   if (seed.snapshots) workspace.snapshots.value = new Map(seed.snapshots.map(s => [s.pr.key, s]))
   if (seed.syncStates) workspace.syncStates.value = seed.syncStates
   if (seed.local) workspace.local.value = seed.local
+  if (seed.seenHeads) workspace.seenHeads.value = seed.seenHeads
   if (seed.selection) workspace.selection.value = seed.selection
   if (seed.selectedThreadKey !== undefined) workspace.selectedThreadKey.value = seed.selectedThreadKey
   if (seed.prTab) workspace.prTab.value = seed.prTab

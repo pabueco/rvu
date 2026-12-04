@@ -1,5 +1,6 @@
 import type { MentionableUser } from '@core/compose/editing'
 import type { SavedStackName } from '@core/domain/stackNames'
+import type { SeenHeads, StartingPointChoice } from '@core/domain/startingPoint'
 import { emptyLocalState, type LocalState } from '@core/domain/threadView'
 import type { LocalBranch, PullSnapshot, RepoLabel, Viewer } from '@core/domain/types'
 import type { UnconfirmedChange } from '@core/domain/unconfirmed'
@@ -41,6 +42,13 @@ export const graphiteCheckouts = shallowRef<Record<string, boolean>>({})
 
 export const selection = shallowRef<Selection>({ kind: 'folder', id: 'inbox' })
 export const selectedThreadKey = ref<string | null>(null)
+
+/** The heads each PR was seen at, by PR, for "Since you looked". */
+export const seenHeads = shallowRef<Record<string, SeenHeads>>({})
+/** A pick per PR, kept while the PR's head is the one it was made on. Only in memory. */
+export const startingPointPicks = shallowRef<Record<string, { choice: StartingPointChoice; head: string }>>({})
+/** The PR the viewer navigated to and hasn't looked at yet. Restoring a place or going back sets nothing. */
+export const arrivedAt = shallowRef<string | null>(null)
 
 /** What PR view shows. It stays as PRs change, so a stack can be read file by file. */
 export const prTab = ref<PrTab>('conversation')
