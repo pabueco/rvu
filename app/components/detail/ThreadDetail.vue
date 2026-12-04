@@ -54,10 +54,14 @@ const timeline = computed(() => {
 const { verdicts } = useThreadChanges(() => selectedThread.value?.thread ?? null)
 
 // A restack outdates a thread without touching its code, which the verdicts of its pushes show.
-const outdatedByRestack = computed(() => {
-  if (!selectedThread.value?.thread.isOutdated) return false
+const outdatedNote = computed(() => {
+  if (!selectedThread.value?.thread.isOutdated) return null
+
   const kinds = [...verdicts.value.values()].map(v => v.kind)
-  return kinds.includes('restacked') && kinds.every(kind => kind === 'unchanged' || kind === 'restacked')
+  const byRestack = kinds.includes('restacked') && kinds.every(kind => kind === 'unchanged' || kind === 'restacked')
+  return byRestack
+    ? 'Outdated by a restack: the code here didn’t change.'
+    : 'Outdated: the code here has changed since this comment.'
 })
 
 const scroller = ref<HTMLElement | null>(null)
@@ -107,12 +111,8 @@ const emptyMessage = computed(() => {
           @pointerdown="stopFollowing()"
         >
           <div v-if="selectedThread.thread.diffHunk" class="space-y-2">
-            <CodeNote v-if="selectedThread.thread.isOutdated" icon="i-lucide-history" tone="warning">
-              {{
-                outdatedByRestack
-                  ? "Outdated by a restack: the code here didn't change."
-                  : 'Outdated: the code here has changed since this comment.'
-              }}
+            <CodeNote v-if="outdatedNote" icon="i-lucide-history" tone="warning">
+              {{ outdatedNote }}
             </CodeNote>
             <DetailDiffHunk
               :hunk="selectedThread.thread.diffHunk"
