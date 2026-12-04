@@ -15,27 +15,38 @@ export type HeadOf = (ref: string, at: string) => string | null
 const STACK_PUSH_GAP_MS = 2 * 60_000
 
 /**
+ * What a head is compared against. A parent's head of the time is one the head was pushed onto, so it holds it;
+ * the base branch's tip or a branch name may have moved past it, as when GitHub shows the PR.
+ */
+export interface Base {
+  ref: string
+  parentHead: boolean
+}
+
+/**
  * What to compare a head against: the base when it was pushed, or seen when its push isn't known,
  * or a later commit or branch that still contains it, since a three-dot compare finds where the head forked from it.
  */
-export function baseAt(s: PullSnapshot, side: SinceHead, headOf: HeadOf = () => null): string {
+export function baseAt(s: PullSnapshot, side: SinceHead, headOf: HeadOf = () => null): Base {
   const pushes = prPushes(s).filter(push => !Number.isNaN(Date.parse(push.at)))
   const at = baseTime(pushes, side)
   const until = restackedUntil(pushes, at)
   const changes = s.baseChanges ?? []
   const later = changes.filter(change => !cameBefore(change, at, until))
   const left = later.find(change => change.kind === 'retarget')
+  const parentHead = (ref: string): Base => ({ ref, parentHead: ref !== s.pr.baseOid })
 
   // GitHub leaves some of a parent's force pushes off its child's timeline, so the parent PR's own pushes come first.
-  const parentHead = headOf(left?.from ?? s.pr.baseRef, until)
-  if (parentHead) return parentHead
+  const pushedOnto = headOf(left?.from ?? s.pr.baseRef, until)
+  if (pushedOnto) return parentHead(pushedOnto)
 
   const rewritten = nextRewritten(later)
-  if (!left) return rewritten ?? s.pr.baseOid
+  if (!left) return rewritten ? parentHead(rewritten) : { ref: s.pr.baseOid, parentHead: false }
 
   // A branch the PR left is usually deleted, so it's compared by the commit the PR's timeline says it was force pushed to.
   const earlier = changes.filter(change => cameBefore(change, at, until))
-  return lastForcePushedTo(earlier) ?? rewritten ?? left.from
+  const recorded = lastForcePushedTo(earlier) ?? rewritten
+  return recorded ? parentHead(recorded) : { ref: left.from, parentHead: false }
 }
 
 /** Until the base is next rewritten or left it only grows, so its tip just before then holds its state at `at`. */
@@ -141,7 +152,7 @@ export async function loadThreadChanges(
 
   // Heads in order, each against its base at the time: the comment's commit, then each push's.
   const heads = [{ head: first.commit, at: first.at }, ...steps.map(step => ({ head: step.after, at: step.at }))]
-  const settled = await Promise.allSettled(heads.map(side => compare(baseAt(s, side, headOf), side.head)))
+  const settled = await Promise.allSettled(heads.map(side => compare(baseAt(s, side, headOf).ref, side.head)))
 
   const verdicts = new Map<string, StepVerdict>()
   const loaded: Array<{ step: PushStep; older: CompareResult; newer: CompareResult }> = []

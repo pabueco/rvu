@@ -2,6 +2,7 @@ import preview from '../../../.storybook/preview'
 import {
   agentPushed,
   answeredSinceReview,
+  parentPushMissing,
   reviewedLatest,
   reviewedThenPushed,
   type SummaryFixture,
@@ -69,6 +70,9 @@ export const EarlierVersionGone = meta.story({ decorators: [showing(reviewedHead
 
 /** GitHub failed the compare for another reason: the card says it couldn’t compare, and why, in place of the rows. */
 export const CouldntCompare = meta.story({ decorators: [showing(reviewedHeadComparing('down'))] })
+
+/** The head sam reviewed sits on a parent push GitHub left off the PR's timeline: the card can't tell what changed, in place of the counts. */
+export const CantTellWhatChanged = meta.story({ decorators: [showing(parentPushMissing)] })
 
 /** All changes picked: how big the PR is, and Catch up goes through every open comment and file. */
 export const AllChanges = meta.story({

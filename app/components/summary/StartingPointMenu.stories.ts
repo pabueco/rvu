@@ -1,6 +1,12 @@
 import { userEvent, within } from 'storybook/test'
 import preview from '../../../.storybook/preview'
-import { agentPushed, neverOpened, reviewedThenPushed, type SummaryFixture } from '../../../.storybook/fixtures'
+import {
+  agentPushed,
+  neverOpened,
+  parentPushMissing,
+  reviewedThenPushed,
+  type SummaryFixture,
+} from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
 import type { StoryCompare } from '../../../.storybook/services'
 import { withWorkspace } from '../../../.storybook/workspace'
@@ -43,3 +49,6 @@ export const PushCouldntCompare = meta.story({
   ],
   play: openMenu,
 })
+
+/** jonas's first two pushes sit on parent pushes GitHub left off the PR's timeline, so they can't tell what they changed. */
+export const PushCantTell = meta.story({ decorators: [showing(parentPushMissing)], play: openMenu })

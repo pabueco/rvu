@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { anna, codeThread, comment, fileChange, me, pr, snapshot } from '../testing/builders'
 import type { FileChange } from '../domain/prFiles'
 import type { PrPush } from '../domain/prPushes'
+import type { SinceHead } from '../domain/startingPoint'
 import type { ThreadState } from '../domain/threadState'
 import type { ThreadView } from '../domain/threadView'
 import type { ConvEvent, PullSnapshot, ThreadRecord } from '../domain/types'
 import { HostError, type CompareResult } from '../sync/interfaces'
 import { countedThreads, GONE_NOTE, loadChangesSince, messageHead, type ChangesSinceInput } from './changesSince'
-import type { CompareFn } from './threadChanges'
+import { branchHead, type CompareFn } from './threadChanges'
 
 const COMMENT_AT = '2026-12-01T09:00:00Z'
 const REVIEW_AT = '2026-12-01T09:30:00Z'
@@ -52,6 +53,16 @@ const push = (after: string, at: string, before: string | null): PrPush => ({
 })
 
 const PUSHES = [push('c2', PUSH2_AT, 'c1'), push('c3', PUSH3_AT, 'c2')]
+
+const asEvents = (pushes: PrPush[]) =>
+  pushes.map((push): ConvEvent => ({
+    id: push.key,
+    kind: 'push',
+    prKey: PULL.key,
+    at: push.at,
+    actor: anna,
+    commit: push.after,
+  }))
 
 const written = (
   thread: ThreadRecord,
@@ -317,15 +328,6 @@ describe('loadChangesSince', () => {
 
   describe('bases', () => {
     const answers = { c1: result([file(FIRST)]), c2: result([file(FIRST)]), c3: result([file(FIRST)]) }
-    const asEvents = (pushes: PrPush[]) =>
-      pushes.map((push): ConvEvent => ({
-        id: push.key,
-        kind: 'push',
-        prKey: PULL.key,
-        at: push.at,
-        actor: anna,
-        commit: push.after,
-      }))
 
     it('a base that only moved forward compares against its tip now', async () => {
       const { calls, compare } = recorder(answers)
@@ -400,6 +402,88 @@ describe('loadChangesSince', () => {
 
       expect(calls).toContain('pa9...c1')
       expect(calls).toContain('m9...c3')
+    })
+  })
+
+  describe("a parent's head a side wasn't pushed onto", () => {
+    // #17797: its pushes of 11-17 went onto parent heads that never reached its timeline, which names only 368be21
+    // from the next day. Neither head contains 368be21, so comparing against it counts the parent's changes: 300 files, not 19.
+    const BASE = 'fix-chart-core-shared-annotation-types'
+    const pushes = [
+      push('1c7be80', '2026-11-17T17:51:10Z', '5f4eb44'),
+      push('8acf943', '2026-11-17T18:49:06Z', '1c7be80'),
+      push('80fa85e', '2026-11-18T21:22:04Z', '8acf943'),
+    ]
+    const child: Partial<PullSnapshot> = {
+      pr: { ...PULL, baseRef: BASE, baseOid: '4a748cd', headOid: '80fa85e' },
+      events: asEvents(pushes),
+      baseChanges: [
+        { kind: 'force_push', at: '2026-11-17T17:51:12Z', before: 'a7108da', after: '515088c' },
+        { kind: 'force_push', at: '2026-12-01T10:30:34Z', before: '368be21', after: '4a748cd' },
+      ],
+    }
+    const pushOf = (key: string): SinceHead => {
+      const found = pushes.find(p => p.after === key)!
+      return { head: found.after, at: found.at }
+    }
+
+    const ownChanges = (mergeBase: string, files: FileChange[]): CompareResult => ({
+      mergeBase,
+      files,
+      truncated: false,
+    })
+    const compares: Record<string, CompareResult> = {
+      '368be21...1c7be80': ownChanges('d26551c', [file(FIRST), file(FAR, 'parent.ts')]),
+      '368be21...8acf943': ownChanges('d26551c', [file(SECOND), file(FAR, 'parent.ts')]),
+      '515088c...1c7be80': ownChanges('515088c', [file(FIRST)]),
+      '011a702...8acf943': ownChanges('011a702', [file(SECOND)]),
+    }
+    const compare: CompareFn = async (base, head) => {
+      const answer = compares[`${base}...${head}`]
+      if (!answer) throw new Error(`no compare for ${base}...${head}`)
+      return answer
+    }
+
+    const parent = snapshot(pr(2, { headRef: BASE, headOid: '4a748cd' }), {
+      pushActivity: [
+        { at: '2026-11-17T17:51:10Z', before: 'a7108da', after: '515088c', actor: 'anna', forced: true },
+        { at: '2026-11-17T18:49:06Z', before: '515088c', after: '011a702', actor: 'anna', forced: true },
+        { at: '2026-11-18T21:22:04Z', before: '011a702', after: '368be21', actor: 'anna', forced: true },
+        { at: '2026-12-01T10:30:30Z', before: '368be21', after: '4a748cd', actor: 'anna', forced: true },
+      ],
+      pushActivityHead: '4a748cd',
+    })
+    const between = (extra: Partial<ChangesSinceInput> = {}) =>
+      input(compare, [], { snapshot: child, pushes, from: pushOf('1c7be80'), to: pushOf('8acf943'), ...extra })
+
+    it("can't tell what changed when the parent isn't saved", async () => {
+      expect(await loadChangesSince(between())).toEqual({ kind: 'unknown_parent' })
+    })
+
+    it("counts the push's own changes when the parent's pushes are saved", async () => {
+      const headOf = (ref: string, at: string) => branchHead([parent], PULL.repo, ref, at)
+
+      expect((await changes(between({ headOf }))).files).toEqual(['a.ts'])
+    })
+
+    it("compares against the base branch's tip as GitHub shows the PR, whatever it forked from", async () => {
+      const { compare: anyBase } = recorder({ c1: result([file(FIRST)]), c3: result([file(SECOND)]) })
+
+      expect((await changes(input(anyBase))).files).toEqual(['a.ts'])
+    })
+
+    it("doesn't count a push compared against such a head as a restack", async () => {
+      const { compare: onParent } = recorder({
+        c1: { ...result([file(FIRST)]), mergeBase: 'p1' },
+        c2: result([file(FIRST)]),
+        c3: result([file(FIRST)]),
+      })
+      // c1 and c2 went onto p1, which c2's compare doesn't find: the parent's push that made p1 is missing.
+      const baseChanges = [{ kind: 'force_push' as const, at: REPLY_AT, before: 'p1', after: 'p2' }]
+
+      const loaded = await changes(input(onParent, [], { snapshot: { baseChanges, events: asEvents(PUSHES) } }))
+
+      expect(loaded.pushes.map(entry => entry.restacked)).toEqual([false, false])
     })
   })
 

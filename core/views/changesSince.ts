@@ -8,7 +8,7 @@ import type { ThreadState } from '../domain/threadState'
 import type { ThreadView } from '../domain/threadView'
 import type { ConvEvent, PullSnapshot } from '../domain/types'
 import { HostError, type CompareResult } from '../sync/interfaces'
-import { baseAt, compareFailure, type CompareFn, type HeadOf } from './threadChanges'
+import { baseAt, compareFailure, type Base, type CompareFn, type HeadOf } from './threadChanges'
 
 export interface ChangesSince {
   /** The pushes after the starting point, oldest first, and whether each only restacked. */
@@ -26,6 +26,11 @@ export type ChangesSinceResult =
   /** GitHub no longer has the starting head (a 404): the starting point falls back to All changes (spec §2). */
   | { kind: 'gone'; note: string }
   | { kind: 'failed'; reason: string }
+  /**
+   * A side was compared against a parent's head it doesn't hold, so the compare counts the parent's changes too.
+   * GitHub left the parent's push it was on off the PR's timeline, and the parent PR's own pushes aren't saved.
+   */
+  | { kind: 'unknown_parent' }
 
 export const GONE_NOTE = 'The earlier version is gone from GitHub, so this shows all changes.'
 
@@ -69,7 +74,7 @@ export async function loadChangesSince(input: ChangesSinceInput): Promise<Change
   const older = compared(from)
   const newer = compared(to)
   if (older.status === 'rejected') return startFailed(older.reason)
-  if (newer.status === 'rejected') return { kind: 'failed', reason: compareFailure(newer.reason) }
+  if (newer.status === 'rejected') return failed(newer.reason)
 
   const changes: ChangesSince = {
     pushes: restacks(from, range, compared),
@@ -85,21 +90,41 @@ type Compared = (side: SinceHead) => PromiseSettledResult<CompareResult>
 /** Compares every side against its base, each pair once, and looks the results up by side. */
 async function compareEach(
   sides: SinceHead[],
-  baseOf: (side: SinceHead) => string,
+  baseOf: (side: SinceHead) => Base,
   compare: CompareFn,
 ): Promise<Compared> {
-  const keyOf = (side: SinceHead) => `${baseOf(side)}...${side.head}`
+  const keyOf = (side: SinceHead) => `${baseOf(side).ref}...${side.head}`
   const unique = new Map(sides.map(side => [keyOf(side), side]))
 
-  const settled = await Promise.allSettled([...unique.values()].map(side => compare(baseOf(side), side.head)))
+  const settled = await Promise.allSettled(
+    [...unique.values()].map(side => compareOn(baseOf(side), side.head, compare)),
+  )
   const byKey = new Map([...unique.keys()].map((key, i) => [key, settled[i]!]))
 
   return side => byKey.get(keyOf(side))!
 }
 
+/** Thrown for a compare against a parent's head the head doesn't hold, which would count the parent's changes too. */
+class UnknownParentError extends Error {}
+
+/**
+ * A head pushed onto a parent's head holds it, so their merge base is that head. Any other merge base means
+ * the parent's head is from a later push than the one the head went onto.
+ */
+async function compareOn(base: Base, head: string, compare: CompareFn): Promise<CompareResult> {
+  const result = await compare(base.ref, head)
+  if (base.parentHead && result.mergeBase !== base.ref) throw new UnknownParentError(`${head} isn't on ${base.ref}`)
+  return result
+}
+
 function startFailed(error: unknown): ChangesSinceResult {
   // GitHub drops a force-pushed-away head after a while, so there's nothing left to start from.
   if (error instanceof HostError && error.kind === 'not_found') return { kind: 'gone', note: GONE_NOTE }
+  return failed(error)
+}
+
+function failed(error: unknown): ChangesSinceResult {
+  if (error instanceof UnknownParentError) return { kind: 'unknown_parent' }
   return { kind: 'failed', reason: compareFailure(error) }
 }
 

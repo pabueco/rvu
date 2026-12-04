@@ -36,7 +36,7 @@ export interface SummaryCard {
   why: { text: string; at: string } | null
   waiting: string | null
   rows: Array<{ kind: 'code' | 'files' | 'size'; text: string }>
-  /** In place of rows: comparing, a failed compare, or nothing new. */
+  /** In place of rows: comparing, a failed or unreliable compare, or nothing new. */
   status: { kind: 'loading' | 'failed' | 'nothing'; text: string } | null
   /** One quiet line under the rows: why the card shows all changes. */
   note: string | null
@@ -52,6 +52,7 @@ export interface SummaryCard {
 type Row = SummaryCard['rows'][number]
 
 const NOTHING_NEW = 'Nothing new'
+const UNKNOWN_PARENT = 'Can’t tell what changed: GitHub is missing the parent’s push from then'
 
 export function summaryCard(raw: SummaryCardInput): SummaryCard {
   // A starting head that's gone has already fallen back to All changes, which compares nothing.
@@ -154,6 +155,7 @@ function otherFiles(counted: ThreadView[], changes: ChangesSince): string[] {
 function statusOf(compared: ChangesState | null, rows: Row[]): SummaryCard['status'] {
   if (compared?.kind === 'loading') return { kind: 'loading', text: 'Comparing…' }
   if (compared?.kind === 'failed') return { kind: 'failed', text: `Couldn’t compare: ${compared.reason}` }
+  if (compared?.kind === 'unknown_parent') return { kind: 'failed', text: UNKNOWN_PARENT }
 
   return rows.length === 0 ? { kind: 'nothing', text: NOTHING_NEW } : null
 }
@@ -212,6 +214,7 @@ export function pushDescription(
   counted: ThreadView[],
 ): string | undefined {
   if (!result) return undefined
+  if (result.kind === 'unknown_parent') return 'Can’t tell: GitHub is missing the parent’s push'
   if (result.kind !== 'ready') return 'Couldn’t compare'
 
   const { changes } = result

@@ -139,6 +139,28 @@ export const reviewedThenPushed: SummaryFixture = {
   },
 }
 
+// The same PR stacked on jonas's export-queue PR, which isn't saved. s0 and s1 went onto a queue head whose
+// push GitHub left off this PR's timeline, so the timeline names only q1, the head the queue was restacked from
+// later. s0 and s1 don't hold q1, and against it they count the queue's own changes too.
+
+const queueWorker = added('server/queue.ts', 1, ['export const queue = new ExportQueue()'])
+const onQueue = (files: FileChange[]): CompareResult => ({ mergeBase: 'q0', truncated: false, files })
+
+/** Someone else's stacked PR the viewer reviewed, whose head then sits on a parent push GitHub didn't record. */
+export const parentPushMissing: SummaryFixture = {
+  ...reviewedThenPushed,
+  snapshot: {
+    ...reviewedThenPushed.snapshot,
+    pr: { ...rateLimit, baseRef: 'export-queue' },
+    baseChanges: [{ kind: 'force_push', at: hoursAgo(10), before: 'q1', after: rateLimit.baseOid }],
+  },
+  compares: {
+    ...reviewedThenPushed.compares,
+    'q1...s0': onQueue([asked, queueWorker]),
+    'q1...s1': onQueue([asked, limitTest, queueWorker]),
+  },
+}
+
 // The same PR once sam reviewed its latest head, with a question jonas hasn't answered.
 
 const samsLatestReview: ConvEvent = {

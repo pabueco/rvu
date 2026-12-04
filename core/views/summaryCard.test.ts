@@ -172,6 +172,18 @@ describe('summaryCard', () => {
     })
   })
 
+  it("can't tell what changed when a side's parent head is missing, in place of the counts", () => {
+    const unknown = card({ changes: { kind: 'unknown_parent' }, waiting: [waitingOn('a', jonas)] })
+
+    expect(unknown.status).toEqual({
+      kind: 'failed',
+      text: 'Can’t tell what changed: GitHub is missing the parent’s push from then',
+    })
+    expect(unknown.rows).toEqual([])
+    expect(unknown.restacked).toBeNull()
+    expect(unknown.catchUp).toBe(1)
+  })
+
   it('nothing new and nothing waiting shows only the starting point and Nothing new', () => {
     const onlyRestacked = ready({ pushes: [{ push: push(1), restacked: true }] })
 
@@ -273,6 +285,12 @@ describe('pushDescription', () => {
     expect(pushDescription(undefined, PULL, false, [])).toBeUndefined()
   })
 
+  it("says it can't tell when GitHub is missing the parent's push", () => {
+    expect(pushDescription({ kind: 'unknown_parent' }, PULL, false, [])).toBe(
+      'Can’t tell: GitHub is missing the parent’s push',
+    )
+  })
+
   it('counts other files as the card does', () => {
     const a = view('a', { thread: { path: 'a.ts' } })
     const result = changes({ threads: [a.thread.key], files: ['a.ts', 'b.ts'] })
@@ -312,6 +330,17 @@ describe('pushMenuEntries', () => {
       text: 'Restacked 2 times onto main · no changes of their own',
     })
     expect(entries).toHaveLength(3)
+  })
+
+  it("counts a push it can't tell about as a step, not a restack", () => {
+    const changes = restackedAt('push:p2', 'push:p3').set('push:p3', { kind: 'unknown_parent' })
+
+    expect(pushMenuEntries(pushes, changes, 'main')).toEqual([
+      { kind: 'push', push: pushes[3], label: 'Last push' },
+      { kind: 'push', push: pushes[2], label: 'Last 2 pushes' },
+      { kind: 'restacks', count: 1, text: 'Restacked onto main · no changes of its own' },
+      { kind: 'push', push: pushes[0], label: 'Last 3 pushes' },
+    ])
   })
 
   it('counts a push whose changes aren’t loaded as a step', () => {
