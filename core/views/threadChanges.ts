@@ -1,6 +1,7 @@
 // Loads what each push did under a thread, comparing every head against the base the PR had at the time.
 import { changesUnderThread, pushSteps, type PushStep, type StepVerdict } from '../domain/changeUnderThread'
-import { prPushes } from '../domain/prPushes'
+import { prPushes, type PrPush } from '../domain/prPushes'
+import type { SinceHead } from '../domain/startingPoint'
 import { buildThreadTimeline } from '../domain/threadTimeline'
 import type { BaseChange, PullSnapshot, ThreadRecord } from '../domain/types'
 import { HostError, type CompareResult } from '../sync/interfaces'
@@ -14,11 +15,13 @@ export type HeadOf = (ref: string, at: string) => string | null
 const STACK_PUSH_GAP_MS = 2 * 60_000
 
 /**
- * What to compare a head against: the base at that time, or a later commit or branch that
- * still contains it, since a three-dot compare finds where the head forked from it.
+ * What to compare a head against: the base when it was pushed, or seen when its push isn't known,
+ * or a later commit or branch that still contains it, since a three-dot compare finds where the head forked from it.
  */
-export function baseAt(s: PullSnapshot, at: string, headOf: HeadOf = () => null): string {
-  const until = restackedUntil(s, at)
+export function baseAt(s: PullSnapshot, side: SinceHead, headOf: HeadOf = () => null): string {
+  const pushes = prPushes(s).filter(push => !Number.isNaN(Date.parse(push.at)))
+  const at = baseTime(pushes, side)
+  const until = restackedUntil(pushes, at)
   const later = (s.baseChanges ?? []).filter(change => !cameBefore(change, at, until))
 
   // Until the base is next rewritten or left it only grows, so its tip just before then holds its state at `at`.
@@ -32,19 +35,29 @@ export function baseAt(s: PullSnapshot, at: string, headOf: HeadOf = () => null)
 }
 
 /**
+ * A head's base is the parent it was pushed onto, so it's read at the push that made it the head.
+ * A review or look on it later doesn't move it, even after the parent alone was pushed again.
+ */
+function baseTime(pushes: PrPush[], side: SinceHead): string {
+  return pushes.findLast(push => push.after === side.head)?.at ?? side.at
+}
+
+/**
  * Until when the parent's pushes count as before `at`. Graphite pushes a PR a few seconds before
  * its parent's force push reaches the PR's timeline, yet the PR was made on that parent, so a parent
- * push within one stack push after the PR's latest own push by `at` came with it.
+ * push within one stack push after the PR's latest own push by `at` came with it, unless the PR
+ * was pushed again first.
  */
-function restackedUntil(s: PullSnapshot, at: string): string {
+function restackedUntil(pushes: PrPush[], at: string): string {
   // A time that doesn't parse is after no push, so it stays `at`.
-  const ownPush = prPushes(s)
-    .filter(push => Date.parse(push.at) <= Date.parse(at))
-    .at(-1)
+  const index = pushes.findLastIndex(push => Date.parse(push.at) <= Date.parse(at))
+  const ownPush = pushes[index]
   if (!ownPush) return at
 
-  const until = Math.max(Date.parse(at), Date.parse(ownPush.at) + STACK_PUSH_GAP_MS)
-  return new Date(until).toISOString()
+  const next = pushes[index + 1]
+  const stackPushEnd = Date.parse(ownPush.at) + STACK_PUSH_GAP_MS
+  const until = Math.min(stackPushEnd, next ? Date.parse(next.at) : Infinity)
+  return new Date(Math.max(Date.parse(at), until)).toISOString()
 }
 
 /** A retarget counts from its own time, a base force push up to `until`. */
@@ -99,7 +112,7 @@ export async function loadThreadChanges(
 
   // Heads in order, each against its base at the time: the comment's commit, then each push's.
   const heads = [{ head: first.commit, at: first.at }, ...steps.map(step => ({ head: step.after, at: step.at }))]
-  const settled = await Promise.allSettled(heads.map(({ head, at }) => compare(baseAt(s, at, headOf), head)))
+  const settled = await Promise.allSettled(heads.map(side => compare(baseAt(s, side, headOf), side.head)))
 
   const verdicts = new Map<string, StepVerdict>()
   const loaded: Array<{ step: PushStep; older: CompareResult; newer: CompareResult }> = []

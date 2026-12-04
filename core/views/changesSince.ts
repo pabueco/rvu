@@ -64,7 +64,7 @@ export async function loadChangesSince(input: ChangesSinceInput): Promise<Change
   const followed = countedThreads(input.threads).flatMap(view => followedThread(s, view, from, to, sinceFrom) ?? [])
 
   const sides = [from, to, ...range.map(pushSide), ...followed.flatMap(thread => [thread.written, thread.side])]
-  const compared = await compareEach(sides, side => baseAt(s, side.at, input.headOf), input.compare)
+  const compared = await compareEach(sides, side => baseAt(s, side, input.headOf), input.compare)
 
   const older = compared(from)
   const newer = compared(to)

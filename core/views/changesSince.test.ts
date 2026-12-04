@@ -299,6 +299,15 @@ describe('loadChangesSince', () => {
 
   describe('bases', () => {
     const answers = { c1: result([file(FIRST)]), c2: result([file(FIRST)]), c3: result([file(FIRST)]) }
+    const asEvents = (pushes: PrPush[]) =>
+      pushes.map((push): ConvEvent => ({
+        id: push.key,
+        kind: 'push',
+        prKey: PULL.key,
+        at: push.at,
+        actor: anna,
+        commit: push.after,
+      }))
 
     it('a base that only moved forward compares against its tip now', async () => {
       const { calls, compare } = recorder(answers)
@@ -322,18 +331,46 @@ describe('loadChangesSince', () => {
       const { calls, compare } = recorder(answers)
       // Graphite pushes the child, and the parent's force push reaches the child's timeline 3 s later.
       const baseChanges = [{ kind: 'force_push' as const, at: '2026-12-01T11:00:03Z', before: 'p1', after: 'm9' }]
-      const events = PUSHES.map((push): ConvEvent => ({
-        id: push.key,
-        kind: 'push',
-        prKey: PULL.key,
-        at: push.at,
-        actor: anna,
-        commit: push.after,
-      }))
 
-      await loadChangesSince(input(compare, [], { snapshot: { baseChanges, events } }))
+      await loadChangesSince(input(compare, [], { snapshot: { baseChanges, events: asEvents(PUSHES) } }))
 
       expect(calls.sort()).toEqual(['m9...c3', 'p1...c1', 'p1...c2'])
+    })
+
+    it('a look after its parent alone was restacked compares the head against the parent it was pushed onto', async () => {
+      const { calls, compare } = recorder(answers)
+      // c1 went onto p1 at 10:00, only the parent was submitted at 11:00, and c2 came onto it at 13:00.
+      const pushes = [push('c1', '2026-12-01T10:00:00Z', null), push('c2', '2026-12-01T13:00:00Z', 'c1')]
+      const baseChanges = [{ kind: 'force_push' as const, at: '2026-12-01T11:00:00Z', before: 'p1', after: 'm9' }]
+
+      await loadChangesSince(
+        input(compare, [], {
+          snapshot: { baseChanges, events: asEvents(pushes) },
+          pushes,
+          from: { head: 'c1', at: '2026-12-01T12:00:00Z' },
+          to: { head: 'c2', at: '2026-12-01T14:00:00Z' },
+        }),
+      )
+
+      expect(calls.sort()).toEqual(['m9...c2', 'p1...c1'])
+    })
+
+    it("a review between two of the PR's own pushes keeps the parent from before the second one's restack", async () => {
+      const { calls, compare } = recorder(answers)
+      // Reviewed c1 at 11:24:30; c2 came at 11:25:00 and its parent's force push 3 s after.
+      const pushes = [push('c1', '2026-12-01T11:24:00Z', null), push('c2', '2026-12-01T11:25:00Z', 'c1')]
+      const baseChanges = [{ kind: 'force_push' as const, at: '2026-12-01T11:25:03Z', before: 'p1', after: 'm9' }]
+
+      await loadChangesSince(
+        input(compare, [], {
+          snapshot: { baseChanges, events: asEvents(pushes) },
+          pushes,
+          from: { head: 'c1', at: '2026-12-01T11:24:30Z' },
+          to: { head: 'c2', at: NOW },
+        }),
+      )
+
+      expect(calls.sort()).toEqual(['m9...c2', 'p1...c1'])
     })
 
     it("a retargeted child compares against the merged parent's head", async () => {
