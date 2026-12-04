@@ -249,6 +249,28 @@ describe('compareSide', () => {
     expect(saved('main')).toEqual(['m3', 'm4'])
     expect(await baseOf(s, { head: 'c1', at: NOW }, parents, saved)).toBe('m5')
   })
+
+  it('a parent that only moved forward since its force push counts from the head it sits on', async () => {
+    // The parent was force pushed from p1 to p2 at 10:00, then moved on to p3 and p4. c3 went onto p3 at 11:00.
+    const s = snapshot(pr(1, { baseRef: 'parent', baseOid: 'p4' }), {
+      events: [ownPush('2026-12-01T11:00:00Z', 'c3')],
+      baseChanges: [{ kind: 'force_push', at: '2026-12-01T10:00:00Z', before: 'p1', after: 'p2' }],
+    })
+    const parents = { m0: [], p1: ['m0'], p2: ['m0'], p3: ['p2'], p4: ['p3'], c3: ['p3'] }
+
+    expect(await baseOf(s, { head: 'c3', at: '2026-12-01T11:00:00Z' }, parents)).toBe('p3')
+  })
+
+  it('a look after the parent’s force push can’t tell for a head pushed before it', async () => {
+    // c1 went onto q0 at 09:00, a parent head no record names; the parent was force pushed at 10:00 and c1 looked at 12:00.
+    const s = snapshot(pr(1, { baseRef: 'parent', baseOid: 'p2' }), {
+      events: [ownPush('2026-12-01T09:00:00Z', 'c1')],
+      baseChanges: [{ kind: 'force_push', at: '2026-12-01T10:00:00Z', before: 'p1', after: 'p2' }],
+    })
+    const parents = { m0: [], q0: ['m0'], p1: ['m0'], p2: ['m0'], c1: ['q0'] }
+
+    await expect(baseOf(s, { head: 'c1', at: '2026-12-01T12:00:00Z' }, parents)).rejects.toThrow(UnknownParentError)
+  })
 })
 
 describe('savedParentHeads', () => {
