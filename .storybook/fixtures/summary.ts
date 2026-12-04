@@ -139,6 +139,46 @@ export const reviewedThenPushed: SummaryFixture = {
   },
 }
 
+// The same PR once sam reviewed its latest head, with a question jonas hasn't answered.
+
+const samsLatestReview: ConvEvent = {
+  ...samsReview,
+  id: `${rateLimit.key}:review:sam-latest`,
+  at: minutesAgo(15),
+  body: 'The 429 reads well now.',
+  bodyHtml: '<p>The 429 reads well now.</p>',
+  reviewState: 'COMMENTED',
+  commit: 's3',
+}
+const samsLatestQuestion: ConvEvent = {
+  ...said(rateCode, sam, minutesAgo(15), 'Does the bucket survive a deploy?', 's1'),
+  reviewId: samsLatestReview.id,
+}
+
+/** Someone else's PR the viewer reviewed at its latest head, with nothing waiting on them. */
+export const reviewedLatest: SummaryFixture = {
+  ...reviewedThenPushed,
+  snapshot: {
+    ...reviewedThenPushed.snapshot,
+    pr: { ...rateLimit, reviewRequests: [] },
+    events: [...reviewedThenPushed.snapshot.events, samsLatestReview, samsLatestQuestion],
+    reviewRequestedAt: {},
+    reviewRequestedBy: {},
+  },
+}
+
+/** The same after jonas answered, without pushing: a reply waits on the viewer, and the code is as they reviewed it. */
+export const answeredSinceReview: SummaryFixture = {
+  ...reviewedLatest,
+  snapshot: {
+    ...reviewedLatest.snapshot,
+    events: [
+      ...reviewedLatest.snapshot.events,
+      said(rateCode, jonas, minutesAgo(5), 'It doesn’t, the bucket lives in memory. Fine for now?', 's1'),
+    ],
+  },
+}
+
 // sam's session-store PR. coderabbit commented on the first push, and an agent pushed twice
 // since: p2 changed the line under the comment, p3 added a test.
 

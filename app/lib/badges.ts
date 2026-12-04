@@ -71,5 +71,7 @@ export const SUMMARY_BADGES = {
   waiting: { icon: 'i-lucide-reply', color: 'primary', text: 'text-primary' },
   code: { icon: 'i-lucide-message-square-diff', color: ADDRESSED_BADGE.color, text: ADDRESSED_BADGE.text },
   files: { icon: 'i-lucide-file-diff', color: 'neutral', text: 'text-muted' },
+  /** How big the PR is, on All changes. */
+  size: { icon: 'i-lucide-files', color: 'neutral', text: 'text-muted' },
   restacked: { icon: 'i-lucide-git-branch', color: 'neutral', text: 'text-dimmed' },
 } as const satisfies Record<string, Badge>

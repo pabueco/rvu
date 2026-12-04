@@ -9,6 +9,7 @@ import {
   type StartingPointChoice,
   type StartingPointContext,
 } from '@core/domain/startingPoint'
+import type { PullRequest } from '@core/domain/types'
 import { nowIso } from '~/lib/time'
 import { useAttempt } from './useAttempt'
 import { useWorkspace } from './useWorkspace'
@@ -78,9 +79,15 @@ export function useStartingPoint() {
       const candidatePoint = startingPointOf(candidate, ctx)
       if (!candidatePoint) return []
 
-      const at = candidatePoint.kind === 'all' ? ctx.s.pr.createdAt : candidatePoint.at
+      const at = startOf(candidatePoint, ctx.s.pr)
       return [{ choice: candidate, point: candidatePoint, at, pushes: pushesAfter(pushes.value, at).length }]
     })
+  })
+
+  /** How many pushes the current point covers, counted as each option counts its own. */
+  const pointPushes = computed(() => {
+    const pr = snapshot.value?.pr
+    return pr ? pushesAfter(pushes.value, startOf(point.value, pr)).length : 0
   })
 
   function pick(next: StartingPointChoice) {
@@ -104,5 +111,8 @@ export function useStartingPoint() {
     void attempt(() => services().store.setSeenHeads(pr.key, next))
   }
 
-  return { pushes, review, choice, point, fellBack, options, pick, recordLook }
+  return { pushes, review, choice, point, pointPushes, fellBack, options, pick, recordLook }
 }
+
+/** When a starting point starts: the PR's creation for All changes. */
+const startOf = (point: StartingPoint, pr: PullRequest) => (point.kind === 'all' ? pr.createdAt : point.at)
