@@ -1,4 +1,4 @@
-import { watch } from 'vue'
+import { ref, watch } from 'vue'
 import { describe, expect, it } from 'vitest'
 import { SqliteStore } from '@adapters/store/sqliteStore'
 import { contentKey } from '@core/domain/prFiles'
@@ -107,6 +107,47 @@ describe('the summary of what changed', () => {
 
     expect(startingPoint.point.value).toMatchObject({ kind: 'push', head: 'h1' })
     expect(kinds).toEqual(['loading', 'ready'])
+  })
+
+  it("a push's compare that failed is asked again when the menu opens again, and one that loaded isn't", async () => {
+    const { world, theirs } = await reviewedThenPushed()
+    const first: ConvEvent = {
+      id: 'P1',
+      kind: 'push',
+      prKey: theirs.key,
+      at: '2025-12-31T09:00:00Z',
+      actor: anna,
+      commit: 'h1',
+    }
+    world.github.updatePullRequest(theirs.key, {}, [first])
+    const app = await boot(world)
+    await app.openPr(1)
+    const { usePushChanges } = await import('~/composables/usePrSummary')
+    const { useStartingPoint } = await import('~/composables/useStartingPoint')
+    const menuOpen = ref(false)
+    const pushChanges = usePushChanges(useStartingPoint().pushes, menuOpen)
+    await app.settle()
+    const before = world.github.calls('fetchCompare')
+
+    // GitHub times out on one compare of push h2's, the menu's only push past the one that made the branch.
+    world.github.failNext('fetchCompare', new Error('timed out'))
+    menuOpen.value = true
+    await app.settle()
+    expect(pushChanges.value.get('push:h2')?.kind).toBe('failed')
+    menuOpen.value = false
+    await app.settle()
+
+    menuOpen.value = true
+    await app.settle()
+    expect(pushChanges.value.get('push:h2')?.kind).toBe('ready')
+    const asked = world.github.calls('fetchCompare')
+
+    menuOpen.value = false
+    await app.settle()
+    menuOpen.value = true
+    await app.settle()
+    expect(world.github.calls('fetchCompare')).toBe(asked)
+    expect(asked - before).toBe(3)
   })
 
   it('opening a PR with the Files tab hidden reads the seen marks without git work or GitHub writes', async () => {

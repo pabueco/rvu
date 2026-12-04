@@ -114,20 +114,28 @@ export function usePushChanges(pushes: MaybeRefOrGetter<PrPush[]>, enabled: Mayb
   )
   const listedKey = computed(() => snapshot.value && `${snapshot.value.pr.key}@${listed.value.map(p => p.key).join()}`)
 
-  // Closing the menu keeps what loaded, so opening it again shows it at once.
+  // Closing the menu keeps what loaded, so opening it again shows it at once. A compare
+  // that failed may have only timed out, so opening it again asks for that push again.
   let loadedFor: string | null = null
 
   watch(
     () => toValue(enabled) && listedKey.value,
     key => {
       const s = snapshot.value
-      if (!key || !s || key === loadedFor) return
+      if (!key || !s) return
 
+      const again = key === loadedFor
       loadedFor = key
-      results.value = new Map()
+      const toLoad = again ? listed.value.filter(push => results.value.get(push.key)?.kind === 'failed') : listed.value
+
+      // A push asked for again shows as loading until it's in.
+      const kept = again ? new Map(results.value) : new Map<string, ChangesSinceResult>()
+      for (const push of toLoad) kept.delete(push.key)
+      results.value = kept
+
       const all = toValue(pushes)
 
-      for (const push of listed.value) {
+      for (const push of toLoad) {
         const from = sincePush(push.key, all)
         if (!from) continue
 
