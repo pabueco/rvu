@@ -25,13 +25,17 @@ export function baseAt(s: PullSnapshot, side: SinceHead, headOf: HeadOf = () => 
   const changes = s.baseChanges ?? []
   const later = changes.filter(change => !cameBefore(change, at, until))
   const left = later.find(change => change.kind === 'retarget')
+
+  // GitHub leaves some of a parent's force pushes off its child's timeline, so the parent PR's own pushes come first.
+  const parentHead = headOf(left?.from ?? s.pr.baseRef, until)
+  if (parentHead) return parentHead
+
   const rewritten = nextRewritten(later)
   if (!left) return rewritten ?? s.pr.baseOid
 
-  // A branch the PR left is usually deleted, so it's compared by a commit: its PR's head of the time,
-  // else the one the PR's timeline says it was force pushed to.
+  // A branch the PR left is usually deleted, so it's compared by the commit the PR's timeline says it was force pushed to.
   const earlier = changes.filter(change => cameBefore(change, at, until))
-  return headOf(left.from, until) ?? lastForcePushedTo(earlier) ?? rewritten ?? left.from
+  return lastForcePushedTo(earlier) ?? rewritten ?? left.from
 }
 
 /** Until the base is next rewritten or left it only grows, so its tip just before then holds its state at `at`. */
@@ -89,8 +93,8 @@ function cameBefore(change: BaseChange, at: string, until: string): boolean {
 }
 
 /**
- * The head at `at` of the newest PR from `ref` in the repo, such as a merged parent whose branch is gone.
- * Its last head when its pushes aren't known.
+ * The head at `at` of the newest PR from `ref` in the repo, such as a parent or a merged parent whose branch is gone.
+ * A closed one's last head when its pushes aren't known, and null for an open one whose pushes don't reach past `at`.
  */
 export function branchHead(snapshots: Iterable<PullSnapshot>, repo: string, ref: string, at: string): string | null {
   let newest: PullSnapshot | null = null
@@ -102,8 +106,11 @@ export function branchHead(snapshots: Iterable<PullSnapshot>, repo: string, ref:
   }
   if (!newest) return null
 
-  // A parent restacked again before it merged no longer holds where its child forked from it.
+  // An open PR may have been pushed since it was saved, and only a push after `at` shows its pushes reach that far.
   const pushes = prPushes(newest)
+  if (newest.pr.status === 'open' && !pushes.some(push => Date.parse(push.at) > Date.parse(at))) return null
+
+  // A parent restacked again before it merged no longer holds where its child forked from it.
   const pushedBy = pushes.filter(push => Date.parse(push.at) <= Date.parse(at))
   const lastPushed = pushedBy.at(-1)
   if (lastPushed) return lastPushed.after

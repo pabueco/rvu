@@ -140,6 +140,60 @@ describe('baseAt', () => {
     })
   })
 
+  describe("a saved parent's own pushes", () => {
+    // #17797 on its parent #17796: the parent's pushes at 18:49:06 and the next day 21:22:04 never reached the child's timeline.
+    const BASE = 'fix-chart-core-shared-annotation-types'
+    const child = snapshot(pr(1, { baseRef: BASE, baseOid: '4a748cd' }), {
+      events: [
+        ownPush('2026-11-17T17:51:10Z', '1c7be80'),
+        ownPush('2026-11-17T18:49:06Z', '8acf943'),
+        ownPush('2026-11-18T21:22:04Z', '80fa85e'),
+        ownPush('2026-12-01T10:30:30Z', 'a3127fe'),
+      ],
+      baseChanges: [
+        { kind: 'force_push', at: '2026-11-17T17:51:12Z', before: 'a7108da', after: '515088c' },
+        { kind: 'force_push', at: '2026-12-01T10:30:34Z', before: '368be21', after: '4a748cd' },
+      ],
+    })
+    const parentPush = (at: string, before: string, after: string) => ({
+      at,
+      before,
+      after,
+      actor: 'anna',
+      forced: true,
+    })
+    const activity = [
+      parentPush('2026-11-17T17:51:10Z', 'a7108da', '515088c'),
+      parentPush('2026-11-17T18:49:06Z', '515088c', '011a702'),
+      parentPush('2026-11-18T21:22:04Z', '011a702', '368be21'),
+      parentPush('2026-12-01T10:30:30Z', '368be21', '4a748cd'),
+    ]
+    const parentWith = (pushActivity: typeof activity) => {
+      const head = pushActivity.at(-1)!.after
+      return snapshot(pr(2, { headRef: BASE, headOid: head }), { pushActivity, pushActivityHead: head })
+    }
+    const headOfIn = (parent: PullSnapshot) => (ref: string, at: string) => branchHead([parent], 'o/r', ref, at)
+
+    it("takes the parent's head from its push the child's timeline is missing", () => {
+      const headOf = headOfIn(parentWith(activity))
+
+      expect(baseAt(child, seenAt('2026-11-17T18:49:06Z', '8acf943'), headOf)).toBe('011a702')
+      expect(baseAt(child, seenAt('2026-11-18T21:22:04Z', '80fa85e'), headOf)).toBe('368be21')
+    })
+
+    it("falls back to the child's timeline when the parent isn't saved", () => {
+      expect(baseAt(child, seenAt('2026-11-17T18:49:06Z', '8acf943'), () => null)).toBe('368be21')
+    })
+
+    it("leaves a head pushed after the parent's saved pushes end to the child's timeline", () => {
+      // The parent was saved before its push on 12-01, so its pushes can't tell where it was then.
+      const headOf = headOfIn(parentWith(activity.slice(0, 3)))
+
+      expect(baseAt(child, seenAt('2026-12-01T10:30:30Z', 'a3127fe'), headOf)).toBe('4a748cd')
+      expect(baseAt(child, seenAt(NOW, 'a3127fe'), headOf)).toBe('4a748cd')
+    })
+  })
+
   describe('in a Graphite stack push', () => {
     // #17797: the PR's push at 11:24:51, then its parent's force push reached the PR's timeline at 11:24:54.
     const pushedAt = (...times: string[]) =>
@@ -275,11 +329,10 @@ describe('baseAt', () => {
 
 describe('branchHead', () => {
   it('takes the head of the newest PR from the branch in the repo', () => {
-    const older = snapshot(pr(1, { headRef: 'feat-a', headOid: 'a1', createdAt: '2026-11-01T00:00:00Z' }))
-    const newer = snapshot(pr(2, { headRef: 'feat-a', headOid: 'a2', createdAt: '2026-11-20T00:00:00Z' }))
-    const elsewhere = snapshot(
-      pr(3, { repo: 'o/other', headRef: 'feat-a', headOid: 'x9', createdAt: '2026-12-01T00:00:00Z' }),
-    )
+    const merged = { headRef: 'feat-a', status: 'closed', merged: true } as const
+    const older = snapshot(pr(1, { ...merged, headOid: 'a1', createdAt: '2026-11-01T00:00:00Z' }))
+    const newer = snapshot(pr(2, { ...merged, headOid: 'a2', createdAt: '2026-11-20T00:00:00Z' }))
+    const elsewhere = snapshot(pr(3, { ...merged, repo: 'o/other', headOid: 'x9', createdAt: '2026-12-01T00:00:00Z' }))
 
     expect(branchHead([older, newer, elsewhere], 'o/r', 'feat-a', NOW)).toBe('a2')
     expect(branchHead([older, newer, elsewhere], 'o/r', 'feat-b', NOW)).toBeNull()
@@ -296,7 +349,7 @@ describe('branchHead', () => {
       commit: after,
       replacedCommit: before,
     })
-    const parent = snapshot(pr(1, { headRef: 'parent', headOid: '1a31dab' }), {
+    const parent = snapshot(pr(1, { headRef: 'parent', headOid: '1a31dab', status: 'closed', merged: true }), {
       events: [
         forcePush('2026-12-03T14:31:27Z', '0c1d2e3', '17a8641'),
         forcePush('2026-12-03T15:34:09Z', '17a8641', '1a31dab'),
@@ -329,6 +382,13 @@ describe('branchHead', () => {
     it('takes its head between its pushes', () => {
       expect(branchHead([parent], 'o/r', 'parent', '2026-12-03T15:00:00Z')).toBe('17a8641')
       expect(branchHead([parent], 'o/r', 'parent', '2026-12-03T16:00:00Z')).toBe('1a31dab')
+    })
+
+    it('says nothing while it is open and its pushes end before the time, since it may have been pushed since', () => {
+      const open = { ...parent, pr: { ...parent.pr, status: 'open' as const, merged: false } }
+
+      expect(branchHead([open], 'o/r', 'parent', '2026-12-03T15:00:00Z')).toBe('17a8641')
+      expect(branchHead([open], 'o/r', 'parent', '2026-12-03T16:00:00Z')).toBeNull()
     })
 
     it('takes its last head without its push history', () => {
