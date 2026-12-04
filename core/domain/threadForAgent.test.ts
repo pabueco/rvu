@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { threadForAgent } from './threadForAgent'
+import { threadForAgent, threadsForAgent } from './threadForAgent'
 import type { ThreadView } from './threadView'
 
 type AgentView = Pick<ThreadView, 'thread' | 'pr' | 'messages'>
@@ -73,5 +73,14 @@ describe('threadForAgent', () => {
     const text = threadForAgent(view({ messages: [{ ...lucy, body: '  hi\n' }] }))
 
     expect(text).toContain('@lucy: hi')
+  })
+})
+
+describe('threadsForAgent', () => {
+  it('joins threads with a rule', () => {
+    const a = view()
+    const b = view({ messages: [me] })
+
+    expect(threadsForAgent([a, b] as ThreadView[])).toBe(threadForAgent(a) + '\n\n---\n\n' + threadForAgent(b))
   })
 })

@@ -2,6 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { capitalizeFirst, plural } from './words'
 
 describe('plural', () => {
+  it('takes an irregular plural', () => {
+    expect(plural(2, 'push', 'pushes')).toBe('2 pushes')
+    expect(plural(1, 'push', 'pushes')).toBe('1 push')
+  })
+
   it('says zero and many with an s', () => {
     expect(plural(0, 'file')).toBe('0 files')
     expect(plural(2, 'file')).toBe('2 files')
