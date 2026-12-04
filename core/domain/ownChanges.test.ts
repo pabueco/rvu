@@ -134,6 +134,13 @@ describe('sameFileChanges and sameChanges', () => {
     expect(sameChanges([renamed], [renamed])).toBe(true)
   })
 
+  it('count the same changes as no change, however many lines they are', () => {
+    const lines = Array.from({ length: 2001 }, (_, i) => `+line ${String(i)}`)
+    const before = file('a.ts', ['@@ -0,0 +1,2001 @@', ...lines].join('\n'))
+    const restacked = file('a.ts', ['@@ -4,0 +5,2001 @@', ...lines].join('\n'), 'other blob')
+    expect(sameFileChanges(before, restacked)).toBe(true)
+  })
+
   it('compare blobs when a patch is missing', () => {
     expect(sameFileChanges(file('a.png', null, 'x'), file('a.png', null, 'x'))).toBe(true)
     expect(sameFileChanges(file('a.png', null, 'x'), file('a.png', null, 'y'))).toBe(false)

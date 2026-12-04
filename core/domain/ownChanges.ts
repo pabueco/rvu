@@ -155,9 +155,13 @@ export function sameFileChanges(older: FileChange | undefined, newer: FileChange
   if (!older && !newer) return true
   if (!older || !newer) return false
 
+  // The same changes are the same lines in the same order, so this needs no interdiff, which gives up on big files.
   if (older.patch !== null && newer.patch !== null) {
-    const diff = interdiff(ownChanges(older.patch), ownChanges(newer.patch))
-    return diff !== null && diff.onlyOlder.length === 0 && diff.onlyNewer.length === 0
+    if (older.patch === newer.patch) return true
+
+    const olderLines = ownChanges(older.patch)
+    const newerLines = ownChanges(newer.patch)
+    return olderLines.length === newerLines.length && olderLines.every((line, i) => sameLine(line, newerLines[i]!))
   }
 
   return older.blobSha === newer.blobSha
