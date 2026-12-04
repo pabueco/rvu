@@ -204,6 +204,35 @@ describe('baseAt', () => {
       expect(refAt(child, seenAt('2026-11-17T18:49:06Z', '8acf943'), () => null)).toBe('368be21')
     })
 
+    it('reads the head a push replaced just before that push, not in its stack push', () => {
+      // 5f4eb44 sat on a7108da until 1c7be80 replaced it at 17:51:10, three seconds before the parent's restack.
+      const replaced = snapshot(pr(1, { baseRef: BASE, baseOid: '4a748cd', headOid: '1c7be80' }), {
+        pushActivity: [
+          { at: '2026-11-17T17:51:10Z', before: '5f4eb44', after: '1c7be80', actor: 'anna', forced: true },
+        ],
+        pushActivityHead: '1c7be80',
+        baseChanges: child.baseChanges,
+      })
+      const replacedAt = seenAt('2026-11-17T17:51:10Z', '5f4eb44')
+
+      expect(refAt(replaced, replacedAt)).toBe('a7108da')
+      expect(refAt(replaced, replacedAt, headOfIn(parentWith(activity)))).toBe('a7108da')
+      expect(refAt(replaced, seenAt('2026-11-17T17:51:10Z', '1c7be80'), headOfIn(parentWith(activity)))).toBe('515088c')
+    })
+
+    it('a base never force pushed under the PR is no parent, even with a saved PR from it', () => {
+      // A release PR from main, merged into production, would otherwise be every PR's parent.
+      const release = snapshot(pr(9, { headRef: 'main', headOid: 'r2', status: 'closed', merged: true }), {
+        pushActivity: [parentPush('2026-11-01T10:00:00Z', 'r0', 'r1'), parentPush('2026-12-02T10:00:00Z', 'r1', 'r2')],
+        pushActivityHead: 'r2',
+      })
+      const intoMain = snapshot(pr(1, { baseRef: 'main', baseOid: 'm9' }), {
+        events: [ownPush('2026-12-01T10:00:00Z', 'c1')],
+      })
+
+      expect(baseAt(intoMain, seenAt('2026-12-01T10:00:00Z', 'c1'), headOfIn(release)).ref).toBe('m9')
+    })
+
     it("leaves a head pushed after the parent's saved pushes end to the child's timeline", () => {
       // The parent was saved before its push on 12-01, so its pushes can't tell where it was then.
       const headOf = headOfIn(parentWith(activity.slice(0, 3)))
@@ -392,6 +421,13 @@ describe('branchHead', () => {
       const reviewed = child(ownPush('2026-12-03T13:00:00Z', 'a0'))
 
       expect(refAt(reviewed, seenAt('2026-12-03T14:31:21Z', 'a0'), headOf)).toBe('0c1d2e3')
+    })
+
+    it('leaves out a commit known only by its commit date, which may have been pushed later', () => {
+      const committed: ConvEvent = { ...ownPush('2026-12-03T14:00:00Z', 'x1'), atApprox: true }
+      const withCommit = { ...parent, events: [committed, ...parent.events] }
+
+      expect(branchHead([withCommit], 'o/r', 'parent', '2026-12-03T14:10:00Z')).toBe('0c1d2e3')
     })
 
     it('takes the head its first known push replaced before it', () => {

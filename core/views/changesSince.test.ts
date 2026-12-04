@@ -472,6 +472,22 @@ describe('loadChangesSince', () => {
       expect((await changes(input(anyBase))).files).toEqual(['a.ts'])
     })
 
+    it('a saved release PR from main changes nothing for a PR into main', async () => {
+      const { calls, compare: anyBase } = recorder({
+        c1: result([file(FIRST)]),
+        c2: result([file(FIRST)]),
+        c3: result([file(SECOND)]),
+      })
+      const release = snapshot(pr(9, { headRef: 'main', headOid: 'r1', status: 'closed', merged: true }), {
+        pushActivity: [{ at: '2026-12-02T10:00:00Z', before: 'r0', after: 'r1', actor: 'anna', forced: false }],
+        pushActivityHead: 'r1',
+      })
+      const headOf = (ref: string, at: string) => branchHead([release], PULL.repo, ref, at)
+
+      expect((await changes(input(anyBase, [], { headOf }))).files).toEqual(['a.ts'])
+      expect(calls.sort()).toEqual(['m9...c1', 'm9...c2', 'm9...c3'])
+    })
+
     it("doesn't count a push compared against such a head as a restack", async () => {
       const { compare: onParent } = recorder({
         c1: { ...result([file(FIRST)]), mergeBase: 'p1' },

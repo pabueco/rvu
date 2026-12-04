@@ -37,7 +37,9 @@ export function baseAt(s: PullSnapshot, side: SinceHead, headOf: HeadOf = () => 
   const parentHead = (ref: string): Base => ({ ref, parentHead: ref !== s.pr.baseOid })
 
   // GitHub leaves some of a parent's force pushes off its child's timeline, so the parent PR's own pushes come first.
-  const pushedOnto = headOf(left?.from ?? s.pr.baseRef, until)
+  // A base never force pushed under the PR, such as main, is no parent's branch, even when a release PR is from it.
+  const parentBranch = left ? left.from : forcePushedUnder(changes) ? s.pr.baseRef : null
+  const pushedOnto = parentBranch ? headOf(parentBranch, until) : null
   if (pushedOnto) return parentHead(pushedOnto)
 
   const rewritten = nextRewritten(later)
@@ -47,6 +49,12 @@ export function baseAt(s: PullSnapshot, side: SinceHead, headOf: HeadOf = () => 
   const earlier = changes.filter(change => cameBefore(change, at, until))
   const recorded = lastForcePushedTo(earlier) ?? rewritten
   return recorded ? parentHead(recorded) : { ref: left.from, parentHead: false }
+}
+
+/** Whether the PR's current base was force pushed since the PR moved onto it, as a parent PR's branch is when restacked. */
+function forcePushedUnder(changes: BaseChange[]): boolean {
+  const movedOnto = changes.findLastIndex(change => change.kind === 'retarget')
+  return changes.slice(movedOnto + 1).some(change => change.kind === 'force_push')
 }
 
 /** Until the base is next rewritten or left it only grows, so its tip just before then holds its state at `at`. */
@@ -76,7 +84,16 @@ function lastForcePushedTo(earlier: BaseChange[]): string | null {
  * A review or look on it later doesn't move it, even after the parent alone was pushed again.
  */
 function baseTime(pushes: PrPush[], side: SinceHead): string {
-  return pushes.findLast(push => push.after === side.head)?.at ?? side.at
+  const made = pushes.findLast(push => push.after === side.head)
+  if (made) return made.at
+
+  // A head known only as the one a push replaced was on its parent until just before then,
+  // not on the parent that push's stack push restacked.
+  const replaced = pushes.find(push => push.before === side.head)
+  if (!replaced) return side.at
+
+  const justBefore = Date.parse(replaced.at) - 1
+  return Date.parse(side.at) < justBefore ? side.at : new Date(justBefore).toISOString()
 }
 
 /**
@@ -117,8 +134,10 @@ export function branchHead(snapshots: Iterable<PullSnapshot>, repo: string, ref:
   }
   if (!newest) return null
 
+  // A commit known only by its commit date may have been pushed after `at`, onto a head the child never had.
+  const pushes = prPushes(newest).filter(push => !push.approx)
+
   // An open PR may have been pushed since it was saved, and only a push after `at` shows its pushes reach that far.
-  const pushes = prPushes(newest)
   if (newest.pr.status === 'open' && !pushes.some(push => Date.parse(push.at) > Date.parse(at))) return null
 
   // A parent restacked again before it merged no longer holds where its child forked from it.
