@@ -149,6 +149,18 @@ describe('catch up', () => {
     expect(restarted.catchUp()?.current).toBe(`thread:${t1}`)
   })
 
+  it('after a restart, answering the step on screen keeps it there', async () => {
+    const { app, t1 } = await catchingUp()
+    await app.startCatchUp(1)
+    const restarted = await app.restart()
+    await restarted.settle()
+    expect(restarted.catchUp()?.current).toBe(`thread:${t1}`)
+
+    await restarted.resolve(t1, true)
+
+    expect(restarted.catchUp()?.current).toBe(`thread:${t1}`)
+  })
+
   it('leaving finds the pr as it was', async () => {
     const { app, t9 } = await catchingUp()
     // The local branch changes both files, a.ts its own way.

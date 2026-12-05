@@ -167,12 +167,15 @@ function createCatchUp() {
     updateSession({ listed: list.map(({ key, group }) => ({ key, group })) })
   })
 
-  // Coming into view is reading it, as opening a thread anywhere is.
+  // Coming into view is reading it, as opening a thread anywhere is. The step on screen is pinned too, as
+  // after a restart, going back or a new starting point it's only the first unchecked one, and answering
+  // it would move the viewer on.
   watch(
     () => (shown.value ? current.value?.key : null),
     key => {
       if (!key) return
 
+      if (ownSession.value?.current !== key) updateSession({ current: key })
       if (!visited.value.has(key)) updateSession({ visited: new Set(visited.value).add(key) })
       const view = currentThread.value
       if (view?.unread) void workspace.markRead(view)
