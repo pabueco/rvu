@@ -121,6 +121,12 @@ const menu = computed(() => [
     : []),
 ])
 
+const seenButton = computed(() =>
+  seen.value === 'seen'
+    ? ({ icon: 'i-lucide-circle-check', label: 'Seen', variant: 'soft', color: 'success' } as const)
+    : ({ icon: 'i-lucide-circle', label: 'Mark seen', variant: 'ghost', color: 'neutral' } as const),
+)
+
 // Only the Files tab reads through a list. Elsewhere, moving on is up to the viewer.
 const seenTip = computed(() => {
   if (seen.value === 'seen') return 'Mark not seen'
@@ -143,10 +149,10 @@ async function toggleSeen() {
       </div>
       <AppTooltip v-if="seen" :text="seenTip">
         <UButton
-          :icon="seen === 'seen' ? 'i-lucide-circle-check' : 'i-lucide-circle'"
-          :label="seen === 'seen' ? 'Seen' : 'Mark seen'"
-          :variant="seen === 'seen' ? 'soft' : 'ghost'"
-          :color="seen === 'seen' ? 'success' : 'neutral'"
+          :icon="seenButton.icon"
+          :label="seenButton.label"
+          :variant="seenButton.variant"
+          :color="seenButton.color"
           class="shrink-0"
           @click="toggleSeen"
         >

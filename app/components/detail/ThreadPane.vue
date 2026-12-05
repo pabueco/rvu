@@ -56,6 +56,10 @@ const timeline = computed(() => {
   return buildThreadTimeline(snapshot.value, props.view.thread, policy.value)
 })
 
+const noMessages = computed(() =>
+  props.view.thread.kind === 'main' ? 'No description or comments yet.' : 'No messages yet.',
+)
+
 const { verdicts } = useThreadChanges(() => props.view.thread)
 
 // A restack outdates a thread without touching its code, which the verdicts of its pushes show.
@@ -123,9 +127,7 @@ const { onLoad, stopFollowing } = useFollowMessage(scroller, timeline, () => pro
           </template>
         </div>
 
-        <p v-else class="text-sm text-muted">
-          {{ view.thread.kind === 'main' ? 'No description or comments yet.' : 'No messages yet.' }}
-        </p>
+        <p v-else class="text-sm text-muted">{{ noMessages }}</p>
       </div>
 
       <UDashboardResizeHandle
