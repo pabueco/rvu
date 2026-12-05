@@ -3,13 +3,14 @@ import { shortAgo } from '@core/domain/preview'
 import { threadsForAgent } from '@core/domain/threadForAgent'
 import { plural } from '@core/domain/words'
 import { GONE_NOTE } from '@core/views/changesSince'
-import { summaryCard } from '@core/views/summaryCard'
+import { summaryCard, type SummaryCard } from '@core/views/summaryCard'
 import { SUMMARY_BADGES } from '~/lib/badges'
 
 // On top of a PR's conversation: what waits on the viewer, and what changed since the starting point.
 const { currentPr, currentGroups, mainThread, viewer, ownsCurrentPr, currentCountedThreads } = useWorkspace()
 const { point, pointPushes, fellBack } = useStartingPoint()
-const { changes, seenPaths } = usePrSummary()
+const { changes } = usePrSummary()
+const { unchecked, start } = useCatchUp()
 const { summaryFolded, setSummaryFolded } = usePreferences()
 const copy = useCopy()
 const now = useNow(60_000)
@@ -28,7 +29,6 @@ const card = computed(() => {
     counted: currentCountedThreads.value,
     askedAgain: mainThread.value?.reviewRequest ?? null,
     note: fellBack.value ? GONE_NOTE : null,
-    seenPaths: seenPaths.value,
     point: point.value,
     changes: changes.value,
   })
@@ -38,8 +38,16 @@ const whyAgo = computed(() => card.value?.why && shortAgo(card.value.why.at, now
 const hasTop = computed(() => Boolean(card.value?.why || card.value?.waiting))
 const pushCount = computed(() => plural(pointPushes.value, 'push', 'pushes'))
 
-const catchUpColor = computed(() => (card.value?.catchUp ? 'primary' : 'neutral'))
-const catchUpVariant = computed(() => (card.value?.catchUp ? 'solid' : 'outline'))
+const catchUpColor = computed(() => (unchecked.value ? 'primary' : 'neutral'))
+const catchUpVariant = computed(() => (unchecked.value ? 'solid' : 'outline'))
+
+/** A row starts Catch up at its part. The size row, on All changes, starts at the beginning. */
+function startAt(row: SummaryCard['rows'][number]) {
+  start(row.kind === 'size' ? undefined : row.kind)
+}
+
+// The rows are aligned to the start, so the chevron is pushed to the end.
+const ROW_CHEVRON = 'ms-auto text-dimmed'
 
 const foldLabel = computed(() => (summaryFolded.value ? 'Unfold the summary' : 'Fold the summary'))
 const foldIcon = computed(() => (summaryFolded.value ? 'i-lucide-chevron-down' : 'i-lucide-chevron-up'))
@@ -51,12 +59,17 @@ function copyForAgent() {
 
 <template>
   <UCard v-if="card" :ui="{ body: 'p-2 sm:p-2 space-y-2' }">
-    <!-- Catch up starts in step 3, so it shows its count but can't be pressed yet. -->
     <div v-if="summaryFolded" class="flex items-center gap-1">
       <SummaryStartingPointMenu class="min-w-0" />
-      <UButton label="Catch up" :color="catchUpColor" :variant="catchUpVariant" class="ms-auto shrink-0" disabled>
+      <UButton
+        label="Catch up"
+        :color="catchUpColor"
+        :variant="catchUpVariant"
+        class="ms-auto shrink-0"
+        @click="start()"
+      >
         <template #trailing>
-          <span class="text-xs tabular-nums">{{ card.catchUp }}</span>
+          <span class="text-xs tabular-nums">{{ unchecked }}</span>
         </template>
       </UButton>
       <AppTooltip :text="foldLabel">
@@ -77,12 +90,19 @@ function copyForAgent() {
         <span class="shrink-0 text-dimmed">{{ whyAgo }}</span>
       </p>
 
-      <div v-if="card.waiting" class="space-y-0.5 px-2.5 text-sm">
-        <p class="font-medium text-highlighted">Waiting on you</p>
-        <p class="flex items-center gap-1.5">
-          <UIcon :name="SUMMARY_BADGES.waiting.icon" class="size-4 shrink-0" :class="SUMMARY_BADGES.waiting.text" />
-          <span class="truncate text-default">{{ card.waiting }}</span>
-        </p>
+      <div v-if="card.waiting">
+        <p class="px-2.5 text-sm font-medium text-highlighted">Waiting on you</p>
+        <UButton
+          :label="card.waiting"
+          :icon="SUMMARY_BADGES.waiting.icon"
+          trailing-icon="i-lucide-chevron-right"
+          variant="ghost"
+          color="neutral"
+          block
+          class="justify-start font-normal"
+          :ui="{ leadingIcon: SUMMARY_BADGES.waiting.text, trailingIcon: ROW_CHEVRON }"
+          @click="start('waiting')"
+        />
       </div>
 
       <USeparator v-if="hasTop" />
@@ -101,13 +121,22 @@ function copyForAgent() {
         </AppTooltip>
       </div>
 
-      <div class="space-y-1 px-2.5 text-sm">
-        <p v-for="row in card.rows" :key="row.kind" class="flex items-center gap-1.5">
-          <UIcon :name="SUMMARY_BADGES[row.kind].icon" class="size-4 shrink-0" :class="SUMMARY_BADGES[row.kind].text" />
-          <span class="truncate text-default">{{ row.text }}</span>
-        </p>
-        <p v-if="card.status" class="text-muted">{{ card.status.text }}</p>
-        <p v-if="card.note" class="text-muted">{{ card.note }}</p>
+      <div>
+        <UButton
+          v-for="row in card.rows"
+          :key="row.kind"
+          :label="row.text"
+          :icon="SUMMARY_BADGES[row.kind].icon"
+          trailing-icon="i-lucide-chevron-right"
+          variant="ghost"
+          color="neutral"
+          block
+          class="justify-start font-normal"
+          :ui="{ leadingIcon: SUMMARY_BADGES[row.kind].text, trailingIcon: ROW_CHEVRON }"
+          @click="startAt(row)"
+        />
+        <p v-if="card.status" class="px-2.5 text-sm text-muted">{{ card.status.text }}</p>
+        <p v-if="card.note" class="px-2.5 text-sm text-muted">{{ card.note }}</p>
       </div>
 
       <div v-if="card.actions" class="flex items-center gap-1.5">
@@ -116,10 +145,10 @@ function copyForAgent() {
           :color="catchUpColor"
           :variant="catchUpVariant"
           class="flex-1 justify-center"
-          disabled
+          @click="start()"
         >
           <template #trailing>
-            <span class="text-xs tabular-nums">{{ card.catchUp }}</span>
+            <span class="text-xs tabular-nums">{{ unchecked }}</span>
           </template>
         </UButton>
         <UButton

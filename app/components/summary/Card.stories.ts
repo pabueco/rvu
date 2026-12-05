@@ -3,13 +3,14 @@ import {
   agentPushed,
   answeredSinceReview,
   parentPushMissing,
+  prFiles,
   reviewedLatest,
   reviewedThenPushed,
   type SummaryFixture,
 } from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
 import type { StoryHistory } from '../../../.storybook/platform/tauri'
-import { withWorkspace } from '../../../.storybook/workspace'
+import { withWorkspace, type WorkspaceSeed } from '../../../.storybook/workspace'
 import { usePreferences } from '~/composables/usePreferences'
 import { useStartingPoint } from '~/composables/useStartingPoint'
 import Card from './Card.vue'
@@ -21,7 +22,7 @@ const meta = preview.meta({
 })
 
 /** The PR open on its page, with the history its heads need. */
-const showing = ({ snapshot, history, seenHeads }: SummaryFixture, seed: { setup?: () => void } = {}) =>
+const showing = ({ snapshot, history, seenHeads }: SummaryFixture, seed: WorkspaceSeed = {}) =>
   withWorkspace({
     snapshots: [snapshot],
     history,
@@ -81,5 +82,11 @@ export const CantTellWhatChanged = meta.story({ decorators: [showing(parentPushM
 
 /** All changes picked: how big the PR is, and Catch up goes through every open comment and file. */
 export const AllChanges = meta.story({
-  decorators: [showing(reviewedThenPushed, { setup: () => useStartingPoint().pick({ kind: 'all' }) })],
+  decorators: [
+    showing(reviewedThenPushed, {
+      // On All changes, Catch up goes through the files one by one, so its count needs them loaded.
+      prFiles: { ...prFiles, headOid: reviewedThenPushed.snapshot.pr.headOid },
+      setup: () => useStartingPoint().pick({ kind: 'all' }),
+    }),
+  ],
 })

@@ -12,8 +12,10 @@ import type { SeenState } from '@core/domain/fileSeen'
 import type { FileSource } from '@core/domain/prFiles'
 import type { SyncProgress } from '@core/sync/engine'
 import type { RepoSuggestion } from '@core/sync/interfaces'
+import { isChecked } from '@core/views/catchUp'
 import type { CommentFilter, CommentMenu } from '@core/views/diffComments'
 import { filesOf } from '@core/views/fileTree'
+import type { PrTab } from '@core/views/selection'
 import type { WorktreeGroupId } from '@core/views/worktrees'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { defineComponent } from 'vue'
@@ -139,7 +141,7 @@ export interface App {
   /** The PR the viewer navigated to and hasn't looked at yet, and its head then. */
   arrivedAt(): { prKey: string; head: string | null } | null
   // Files
-  prTab(): 'conversation' | 'files' | 'stack'
+  prTab(): PrTab
   /** Opens PR `o/r#<number>` on its Files tab. */
   openFiles(number: number): Promise<void>
   /** The files listed, in order, and whether each was seen. The difference has no seen. */
@@ -173,6 +175,17 @@ export interface App {
   commentFilterMisses(): boolean
   /** Whether the file's diff offers "+" and "Comment on file". */
   canCommentOn(path: string): boolean
+  // Catch up
+  /** Catch up on PR `o/r#<number>`'s summary card: its button, or the row of a part, as `at` names it. */
+  startCatchUp(number: number, at?: 'waiting' | 'code' | 'files'): Promise<void>
+  /** Catch up's steps in order, whether each is checked or was shown, and the one on screen. Null when it isn't shown. */
+  catchUp(): { steps: { key: string; checked: boolean; read: boolean }[]; current: string | null } | null
+  /** `j`, `k`, `n`, or clicking a step. */
+  moveInCatchUp(to: 'next' | 'previous' | 'unchecked' | { key: string }): Promise<void>
+  /** Back to the PR. */
+  leaveCatchUp(): Promise<void>
+  /** The count on the card's Catch up. */
+  catchUpCount(): number
   // Drafts
   /** Types into the thread's reply box. Nothing waits, so the autosave pause stays visible. */
   type(threadKey: string, text: string): void
@@ -398,6 +411,8 @@ type WorktreesPage = ReturnType<typeof import('~/composables/useWorktreesPage').
 type WorktreeActions = ReturnType<typeof import('~/composables/useWorktreeActions').useWorktreeActions>
 type AppDialogs = ReturnType<typeof import('~/composables/useAppDialogs').useAppDialogs>
 type Onboarding = ReturnType<typeof import('~/composables/useOnboarding').useOnboarding>
+type CatchUp = ReturnType<typeof import('~/composables/useCatchUp').useCatchUp>
+type PrSummaryModule = typeof import('~/composables/usePrSummary')
 
 const stepOf = { next: 1, previous: -1 } as const
 
@@ -532,6 +547,8 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
   let worktreeActions: WorktreeActions
   let dialogs: AppDialogs
   let onboarding: Onboarding
+  let catchingUp: CatchUp
+  let prSummaryModule: PrSummaryModule
   let updatesHost: VueWrapper | null = null
   try {
     started = await startApp()
@@ -549,6 +566,10 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     worktreeActions = (await import('~/composables/useWorktreeActions')).useWorktreeActions()
     dialogs = (await import('~/composables/useAppDialogs')).useAppDialogs()
     onboarding = (await import('~/composables/useOnboarding')).useOnboarding()
+    catchingUp = (await import('~/composables/useCatchUp')).useCatchUp()
+    prSummaryModule = await import('~/composables/usePrSummary')
+    // A place restored into Catch up shows its page, which shows the summary its steps come from.
+    if (catchingUp.shown.value) prSummaryModule.usePrSummary()
     if (options.updates) updatesHost = await mountUpdates()
     await settle()
   } catch (error) {
@@ -780,6 +801,39 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     hiddenThreadCount: path => prFiles.hiddenThreadCount(path),
     commentFilterMisses: () => prFiles.commentFilterMisses.value,
     canCommentOn: path => prFiles.canCommentOn(path),
+    // Catch up
+    async startCatchUp(number, at) {
+      await showPr(number)
+      // The card the button is on shows the summary, which Catch up's steps come from.
+      prSummaryModule.usePrSummary()
+      await settle()
+      catchingUp.start(at)
+      await settle()
+    },
+    catchUp() {
+      if (!catchingUp.shown.value) return null
+
+      const visited = catchingUp.visited.value
+      return {
+        steps: catchingUp.steps.value.map(step => ({
+          key: step.key,
+          checked: isChecked(step),
+          read: visited.has(step.key),
+        })),
+        current: catchingUp.current.value?.key ?? null,
+      }
+    },
+    async moveInCatchUp(to) {
+      if (to === 'next' || to === 'previous') catchingUp.step(stepOf[to])
+      else if (to === 'unchecked') catchingUp.nextUnchecked()
+      else catchingUp.go(to.key)
+      await settle()
+    },
+    async leaveCatchUp() {
+      catchingUp.leave()
+      await settle()
+    },
+    catchUpCount: () => catchingUp.unchecked.value,
     // Drafts
     type: (threadKey, text) => drafts.updateText(threadOf(threadKey), text),
     draftText: threadKey => drafts.drafts.value.get(threadKey)?.body ?? null,

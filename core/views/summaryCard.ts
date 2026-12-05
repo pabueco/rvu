@@ -1,4 +1,4 @@
-// What the summary card says: its lines and counts, the Catch up count, and the text Copy for agent copies.
+// What the summary card says: its lines and counts, and the threads Copy for agent copies.
 import { lineSpan, pathWithLines } from '../domain/codeLocation'
 import type { PrPush } from '../domain/prPushes'
 import type { DirectRequest } from '../domain/roles'
@@ -26,8 +26,6 @@ export interface SummaryCardInput {
   askedAgain: DirectRequest | null
   /** GONE_NOTE when the starting point fell back to All changes, else null. */
   note: string | null
-  /** PR files marked seen at their current content (`seenState(...) === 'seen'`). */
-  seenPaths: ReadonlySet<string>
   point: StartingPoint
   /** Null on All changes, which compares nothing. */
   changes: ChangesState | null
@@ -44,8 +42,6 @@ export interface SummaryCard {
   restacked: string | null
   /** Whether Catch up and Copy for agent show: not on Nothing new with nothing waiting (spec §3). */
   actions: boolean
-  /** Catch up's unchecked steps: waiting threads, changed threads not among them, and changed files not marked seen at their current content. */
-  catchUp: number
   /** Own PR only: open comments whose code didn't change, for Copy for agent. */
   forAgent: ThreadView[]
 }
@@ -61,7 +57,6 @@ export function summaryCard(raw: SummaryCardInput): SummaryCard {
   const ready = compared?.kind === 'ready' ? compared.changes : null
 
   const rows = compared === null ? sizeRows(input) : ready ? changeRows(input, ready) : []
-  const waitingKeys = new Set(input.waiting.map(view => view.thread.key))
 
   const why = whyLine(input)
   const waiting = waitingLine(input)
@@ -77,7 +72,6 @@ export function summaryCard(raw: SummaryCardInput): SummaryCard {
     note: input.note,
     restacked: ready && actions ? restackLine(ready, input.pr) : null,
     actions,
-    catchUp: input.waiting.length + otherSteps(input, ready, waitingKeys),
     forAgent: input.own ? forAgentThreads(input.counted, compared) : [],
   }
 }
@@ -165,25 +159,6 @@ function restackLine(changes: ChangesSince, pr: PullRequest): string | null {
   if (restacked === 0) return null
 
   return `${plural(restacked, 'push', 'pushes')} only restacked onto ${pr.baseRef}, left out`
-}
-
-/** Catch up's steps beyond the waiting threads: comments they don't cover, and files not marked seen. */
-function otherSteps(input: SummaryCardInput, ready: ChangesSince | null, waitingKeys: Set<string>): number {
-  if (!ready) return allChangesSteps(input, waitingKeys)
-
-  const comments = ready.threads.filter(key => !waitingKeys.has(key)).length
-  const files = otherFiles(input.counted, ready).filter(path => !input.seenPaths.has(path)).length
-  return comments + files
-}
-
-/** The PR's stats count its files without naming them, so the seen ones are subtracted. */
-function allChangesSteps({ pr, counted, seenPaths, changes }: SummaryCardInput, waitingKeys: Set<string>): number {
-  // Still comparing or failed: only what's waiting on the viewer is known.
-  if (changes) return 0
-
-  const comments = counted.filter(view => !waitingKeys.has(view.thread.key)).length
-  const files = Math.max(0, (pr.stats?.changedFiles ?? 0) - seenPaths.size)
-  return comments + files
 }
 
 /** Own PR: the open comments whose code didn't change, for Copy for agent. Empty while comparing or after a failure. */

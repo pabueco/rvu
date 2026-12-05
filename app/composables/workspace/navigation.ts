@@ -3,7 +3,7 @@ import { isFolderId } from '@core/views/folders'
 import { type History, move, startHistory, visit } from '@core/views/history'
 import { defaultThreadForPr } from '@core/views/navigation'
 import { matchesRole } from '@core/views/roleFilter'
-import { isPage, type Place, type Selection, visitKind } from '@core/views/selection'
+import { isPage, type Place, sameSelection, type Selection, visitKind } from '@core/views/selection'
 import { nowIso } from '~/lib/time'
 import { usePreferences } from '../usePreferences'
 import { services } from './services'
@@ -46,6 +46,16 @@ watch(
   () => prTab.value === 'stack' && selection.value.kind === 'pr' && !currentStack.value,
   lost => {
     if (lost) prTab.value = 'conversation'
+  },
+  { flush: 'sync' },
+)
+
+// Catch up goes through one PR, so another PR opens on its conversation. Synchronous for the same
+// reason, and going back into Catch up still works, as `goBy` sets the tab after the selection.
+watch(
+  selection,
+  (next, previous) => {
+    if (prTab.value === 'catch_up' && !sameSelection(next, previous)) prTab.value = 'conversation'
   },
   { flush: 'sync' },
 )

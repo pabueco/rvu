@@ -69,7 +69,6 @@ function input(extra: Partial<SummaryCardInput> = {}): SummaryCardInput {
     counted: [],
     askedAgain: null,
     note: null,
-    seenPaths: new Set(),
     point: POINT,
     changes: ready(),
     ...extra,
@@ -177,7 +176,6 @@ describe('summaryCard', () => {
     })
     expect(unknown.rows).toEqual([])
     expect(unknown.restacked).toBeNull()
-    expect(unknown.catchUp).toBe(1)
   })
 
   it('nothing new and nothing waiting shows only the starting point and Nothing new', () => {
@@ -194,31 +192,12 @@ describe('summaryCard', () => {
     expect(card({ changes: ready({ files: ['a.ts'] }) }).actions).toBe(true)
   })
 
-  it('catch up counts a thread in both parts once', () => {
-    const t1 = view('t1')
-    const t2 = view('t2')
-    const result = ready({ threads: [t1.thread.key, t2.thread.key], files: ['x.ts', 'y.ts'] })
-
-    expect(card({ waiting: [t1], counted: [t1, t2], changes: result }).catchUp).toBe(4)
-  })
-
-  it('catch up leaves out files marked seen', () => {
-    const t1 = view('t1')
-    const t2 = view('t2')
-    const result = ready({ threads: [t1.thread.key, t2.thread.key], files: ['x.ts', 'y.ts'] })
-    const base = { waiting: [t1], counted: [t1, t2] }
-
-    expect(card({ ...base, changes: result, seenPaths: new Set(['x.ts']) }).catchUp).toBe(3)
-    expect(card({ changes: null, seenPaths: new Set(['x.ts']) }).catchUp).toBe(3)
-  })
-
   it('all changes gives the PR’s size and every open comment', () => {
     const counted = ['a', 'b', 'c'].map(id => view(id))
     const waiting = counted.slice(0, 1)
     const result = card({ point: { kind: 'all' }, changes: null, counted, waiting })
 
     expect(result.rows).toEqual([{ kind: 'size', text: '4 files · 3 open comments' }])
-    expect(result.catchUp).toBe(1 + 2 + 4)
     expect(result.note).toBeNull()
   })
 
@@ -229,13 +208,12 @@ describe('summaryCard', () => {
     expect(result.note).toBe(GONE_NOTE)
   })
 
-  it('a gone result counts the all-changes steps', () => {
+  it('a gone result gives the PR’s size', () => {
     const counted = ['a', 'b'].map(id => view(id))
     const gone: ChangesSinceResult = { kind: 'gone', note: GONE_NOTE }
     const result = card({ changes: gone, counted, waiting: counted.slice(0, 1) })
 
     expect(result.rows).toEqual([{ kind: 'size', text: '4 files · 2 open comments' }])
-    expect(result.catchUp).toBe(1 + 1 + 4)
   })
 
   it('copy for agent takes open comments whose code didn’t change', () => {

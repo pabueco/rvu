@@ -74,6 +74,11 @@ export const summaryChanges = computed<ChangesState | null>(() => {
   return last?.key === key ? last.changes : LOADING
 })
 
+const NONE_SEEN: ReadonlySet<string> = new Set()
+
+/** The paths marked seen on the PR on screen, while something shows the summary. */
+export const summarySeenPaths = computed(() => shared.value?.seenPaths.value ?? NONE_SEEN)
+
 /**
  * For whatever shows the summary: the card and the Files tab. Showing it after arriving at
  * the PR is looking at it (spec §1), so this records the look first.
