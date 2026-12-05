@@ -498,9 +498,9 @@ fn is_unserved_message(stderr: &str) -> bool {
 }
 
 /// Fetches these commits by id from `remote`, in one `git fetch`. It only adds objects:
-/// no branch, tag or `FETCH_HEAD` changes, and nothing in the working tree. It runs with
-/// the login shell's environment, which has the SSH agent and credential helpers a
-/// terminal would. Err is what `git` said.
+/// no branch, tag or `FETCH_HEAD` changes, no `gc` or maintenance, and nothing in the
+/// working tree. It runs with the login shell's environment, which has the SSH agent and
+/// credential helpers a terminal would. Err is what `git` said.
 fn fetch_commits(checkout: &str, remote: &str, commits: &[&str]) -> Result<(), String> {
     let mut cmd = git_command(checkout);
     cmd.envs(crate::shell_env::login_env())
@@ -511,6 +511,7 @@ fn fetch_commits(checkout: &str, remote: &str, commits: &[&str]) -> Result<(), S
             "--no-tags",
             "--no-write-fetch-head",
             "--no-recurse-submodules",
+            "--no-auto-maintenance",
             "--quiet",
             remote,
         ])
