@@ -75,6 +75,12 @@ describe('the diff’s notes on a starting point', () => {
   it('says a file is unchanged since the point', () => {
     expect(unchangedNote(review, pushes)).toBe('Unchanged since your review. This is the PR’s whole change.')
     expect(unchangedNote({ kind: 'looked' }, pushes)).toBe('Unchanged since you looked. This is the PR’s whole change.')
+    expect(unchangedNote({ kind: 'push', key: 'push:p1' }, pushes)).toBe(
+      'Unchanged from jonas’s push on. This is the PR’s whole change.',
+    )
+    expect(unchangedNote({ kind: 'push', key: 'push:zz' }, pushes)).toBe(
+      'Unchanged from that push on. This is the PR’s whole change.',
+    )
   })
 
   it('says why it couldn’t compare, in the status line’s words', () => {
@@ -85,7 +91,7 @@ describe('the diff’s notes on a starting point', () => {
       'Can’t show only what changed since your review: can’t tell what changed. This is the PR’s whole change.',
     )
     expect(notComparedNote({ kind: 'push', key: 'push:p1' }, pushes, { kind: 'gone', note: GONE_NOTE })).toBe(
-      'Can’t show only what changed from jonas’s push: earlier version gone. This is the PR’s whole change.',
+      'Can’t show only what changed from jonas’s push on: earlier version gone. This is the PR’s whole change.',
     )
   })
 

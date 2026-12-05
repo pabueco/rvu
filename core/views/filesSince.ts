@@ -33,19 +33,9 @@ export function changedSince(changes: ChangesState | null): ReadonlySet<string> 
 /** The folded group's line: what didn't change, since where the list starts. */
 export function unchangedLabel(count: number, choice: StartingPointChoice, pushes: PrPush[]): string {
   const files = plural(count, 'file')
+  if (choice.kind === 'all') return `${files} unchanged`
 
-  switch (choice.kind) {
-    case 'all':
-      return `${files} unchanged`
-    case 'review':
-      return `${files} unchanged since your review`
-    case 'looked':
-      return `${files} unchanged since you looked`
-    case 'push': {
-      const actor = pushActorOf(choice.key, pushes)
-      return actor ? `${files} unchanged from ${actor}’s push on` : `${files} unchanged from that push on`
-    }
-  }
+  return `${files} unchanged ${sinceWhen(choice, pushes)}`
 }
 
 const WHOLE_CHANGE = 'This is the PR’s whole change.'
@@ -75,7 +65,13 @@ function cantShowSince(choice: StartingPointChoice, pushes: PrPush[], why: strin
   return `Can’t show only what changed ${sinceWhen(choice, pushes)}: ${why}. ${WHOLE_CHANGE}`
 }
 
-/** "since your review", "from jonas’s push": the starting point's label, inside a sentence. */
-const sinceWhen = (choice: StartingPointChoice, pushes: PrPush[]) => lowerFirst(pointLabel(choice, pushes))
+/** "since your review", "from jonas’s push on": where the starting point starts, inside a sentence. */
+function sinceWhen(choice: StartingPointChoice, pushes: PrPush[]): string {
+  // "From jonas’s push" alone reads as what that push did.
+  if (choice.kind !== 'push') return lowerFirst(pointLabel(choice, pushes))
+
+  const actor = pushActorOf(choice.key, pushes)
+  return actor ? `from ${actor}’s push on` : 'from that push on'
+}
 
 const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1)
