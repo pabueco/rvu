@@ -19,8 +19,10 @@ const props = defineProps<{
   now: number
   card?: boolean
   highlight?: { messageId: string } | null
+  /** Where its thread opened, when that's not where the PR's open thread did, as for a step in Catch up. */
+  openedAt?: { messageId: string | null }
 }>()
-const { openedAt, currentLinkComments } = useWorkspace()
+const { openedAt: openThreadOpenedAt, currentLinkComments } = useWorkspace()
 const { drafts } = useDrafts()
 
 /** The group of PR links this comment feeds, such as "Storybook". */
@@ -35,7 +37,7 @@ watch(startsFolded, folded => {
 })
 // Unless it's what was asked for, such as the comment behind a PR link.
 watch(
-  openedAt,
+  () => props.openedAt ?? openThreadOpenedAt.value,
   ({ messageId }) => {
     if (messageId === props.event.id) open.value = true
   },

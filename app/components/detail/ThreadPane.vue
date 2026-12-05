@@ -110,6 +110,7 @@ const { onLoad, stopFollowing } = useFollowMessage(scroller, timeline, () => pro
               :counted="item.counted"
               :now="now"
               :highlight="highlight"
+              :opened-at="opening"
             />
             <DetailTimelineEvent
               v-else
