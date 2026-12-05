@@ -195,6 +195,8 @@ interface StepContext {
   file: FileChange | null
   viewer: string
   status: StepStatus
+  /** On All changes, which a gone comparison falls back to, the code group is open comments, not changed code. */
+  allChanges: boolean
 }
 
 export function stepRow(step: CatchUpStep, context: StepContext): StepRow {
@@ -226,10 +228,10 @@ function threadTitle(view: ThreadView | null): Omit<StepRow, 'note'> {
 
 const OUTCOME_NOTES: Record<ThreadOutcome, string> = { resolved: 'Resolved', done: 'Done', replied: 'Replied' }
 
-function threadNote(step: ThreadStep, { view, viewer, status }: StepContext): string {
+function threadNote(step: ThreadStep, { view, viewer, status, allChanges }: StepContext): string {
   if (step.outcome) return OUTCOME_NOTES[step.outcome]
   if (status === 'read') return 'Read · still open'
-  if (step.group === 'code') return 'Code changed'
+  if (step.group === 'code' && !allChanges) return 'Code changed'
 
   return view ? waitingThread(view, viewer) : ''
 }

@@ -289,7 +289,7 @@ describe('stepRow', () => {
     outcome,
   })
   const file = (seen = false): CatchUpStep => ({ kind: 'file', key: 'file:x.ts', group: 'files', path: 'x.ts', seen })
-  const context = { view: null, file: null, viewer: 'me', status: 'todo' } as const
+  const context = { view: null, file: null, viewer: 'me', status: 'todo', allChanges: false } as const
   const row = (step: CatchUpStep, extra: Partial<Parameters<typeof stepRow>[1]> = {}) =>
     stepRow(step, { ...context, ...extra })
 
@@ -328,6 +328,7 @@ describe('stepRow', () => {
 
     expect(row(thread('waiting'), { view: waiting }).note).toBe('jonas commented on limit.ts:4')
     expect(row(thread('code'), { view: waiting }).note).toBe('Code changed')
+    expect(row(thread('code'), { view: waiting, allChanges: true }).note).toBe('jonas commented on limit.ts:4')
     expect(row(file(), { file: fileChange('x.ts', { additions: 3, deletions: 2 }) }).note).toBe('+3 −2')
     expect(row(file()).note).toBe('')
 
