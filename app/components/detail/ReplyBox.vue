@@ -16,6 +16,8 @@ const props = defineProps<{
    * thread on the file would do at once. The thread's actions are in its card's header.
    */
   inDiff?: boolean
+  /** The review's verdict is picked outside the box, as on Catch up's last step, so the box only lists its pending comments. */
+  verdictOutside?: boolean
 }>()
 const { snapshots } = useWorkspace()
 const { setReplyPlacement } = usePreferences()
@@ -168,8 +170,11 @@ watch(quoteRequest, request => {
         @submit="primary.run()"
         @submit-alternative="secondary?.run()"
       >
-        <template v-if="reviewable" #intent>
+        <template v-if="reviewable && !verdictOutside" #intent>
           <DetailReviewIntent :view="view" :review="review" :pending-comments="pendingComments" :disabled="sending" />
+        </template>
+        <template v-else-if="verdictOutside && pendingComments.length" #intent>
+          <DetailPendingComments :comments="pendingComments" />
         </template>
 
         <template v-if="inDiff" #actions>

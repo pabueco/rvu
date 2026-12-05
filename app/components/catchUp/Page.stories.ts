@@ -2,11 +2,13 @@ import { watch } from 'vue'
 import preview from '../../../.storybook/preview'
 import {
   agentPushedChecked,
+  agentPushedWithWorkLeft,
   API,
   approvingDraft,
   prFiles,
   reviewedFiles,
   reviewedLatest,
+  replyInPendingReview,
   reviewedThenPushed,
   reworkedWithoutAnswer,
   twoChangedSinceReview,
@@ -16,6 +18,7 @@ import { inFrame } from '../../../.storybook/frame'
 import { withWorkspace } from '../../../.storybook/workspace'
 import type { PrFiles } from '~/composables/prFiles/load'
 import { useCatchUp } from '~/composables/useCatchUp'
+import { usePreferences } from '~/composables/usePreferences'
 import Page from './Page.vue'
 
 /**
@@ -95,12 +98,22 @@ export const Comparing = meta.story({
   ],
 })
 
-/** sam's review of jonas's PR, last: the round in a line, the verdicts, and the main thread's box. */
+/** sam's review of jonas's PR, last: the round in a line and the verdicts, waiting for one to be picked. */
 export const ReviewStep = meta.story({ decorators: [showing(reviewedThenPushed), goingTo('review')] })
 
-/** Approve picked: its button lit, and the box below asking for an optional comment. */
+/** sam answered jonas into the review on the first step: it waits, and goes out with the verdict picked here. */
+export const CommentWaitsInReview = meta.story({
+  decorators: [showing(replyInPendingReview), goingTo('review')],
+})
+
+/** Approve picked: its button lit, and the main thread's box for the review, without a verdict menu of its own. */
 export const Approving = meta.story({
   decorators: [showing(reviewedThenPushed), withWorkspace({ drafts: [approvingDraft] }), goingTo('review')],
+})
+
+/** Approve picked with a comment waiting: the box lists it, as it goes out with the review. */
+export const ApprovingWithCommentWaiting = meta.story({
+  decorators: [showing(replyInPendingReview), withWorkspace({ drafts: [approvingDraft] }), goingTo('review')],
 })
 
 /** sam already reviewed today's head, so the step is checked and only leads back. */
@@ -109,4 +122,13 @@ export const Reviewed = meta.story({ decorators: [showing(reviewedLatest), start
 /** sam's own PR, with coderabbit's comment resolved and the agent's files seen: nothing's left to check. */
 export const OwnPrDone = meta.story({
   decorators: [showing(agentPushedChecked, agentPushedChecked.prFiles), goingTo('handoff')],
+})
+
+/** sam's own PR with steps left, and coderabbit's comment on an untouched line to copy for an agent. */
+export const HandoffWithWorkLeft = meta.story({
+  decorators: [
+    showing(agentPushedWithWorkLeft),
+    withWorkspace({ setup: () => void usePreferences().setCountedBots(['coderabbitai']) }),
+    goingTo('handoff'),
+  ],
 })

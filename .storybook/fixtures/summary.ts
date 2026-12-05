@@ -182,6 +182,34 @@ export const twoChangedSinceReview: SummaryFixture = {
   },
 }
 
+const samsPendingReply: ConvEvent = {
+  ...said(rateCode, sam, minutesAgo(3), 'A minute is plenty for Retry-After.', 's3'),
+  pending: true,
+}
+
+/** The same, where sam answered jonas on export.ts into a review that isn't submitted yet. */
+export const replyInPendingReview: SummaryFixture = {
+  ...reviewedThenPushed,
+  snapshot: {
+    ...reviewedThenPushed.snapshot,
+    events: [...reviewedThenPushed.snapshot.events, samsPendingReply],
+    pendingReview: {
+      id: `${rateLimit.key}:pending-review`,
+      comments: [
+        {
+          id: samsPendingReply.id,
+          threadKey: rateCode.key,
+          path: EXPORT,
+          line: 11,
+          body: samsPendingReply.body ?? '',
+          bodyHtml: samsPendingReply.bodyHtml ?? '',
+          url: rateCode.url,
+        },
+      ],
+    },
+  },
+}
+
 /** The same, where jonas reworked the line under sam's comment without answering it: its code changed, and nothing waits on sam there. */
 export const reworkedWithoutAnswer: SummaryFixture = {
   ...twoChangedSinceReview,
@@ -322,6 +350,28 @@ export const agentPushedChecked: SummaryFixture & { prFiles: PrFiles } = {
     local: { status: 'unavailable', reason: 'no_checkout' },
     viewed: Object.fromEntries(storeAtHead.map(file => [file.path, 'viewed'])),
     localMarks: {},
+  },
+}
+
+/** Line 2 of store.ts, far from anything the agent's pushes touched. */
+const typeThread = codeThread(sessionStore, 'T41b', {
+  path: 'app/session/store.ts',
+  lineRange: { start: 2, end: 2 },
+  originalRange: { start: 2, end: 2 },
+  place: { subject: 'lines', side: 'new', startSide: 'new', start: 2, end: 2 },
+  url: `${sessionStore.url}#discussion_T41b`,
+})
+
+/** The same, where coderabbit also commented on a line no push changed, which is still open for an agent. */
+export const agentPushedWithWorkLeft: SummaryFixture = {
+  ...agentPushed,
+  snapshot: {
+    ...agentPushed.snapshot,
+    threads: [...agentPushed.snapshot.threads, typeThread],
+    events: [
+      ...agentPushed.snapshot.events,
+      said(typeThread, coderabbit, hoursAgo(70), 'Export the `Session` type from here too.', 'p1'),
+    ],
   },
 }
 

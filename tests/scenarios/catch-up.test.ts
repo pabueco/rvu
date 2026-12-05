@@ -352,10 +352,38 @@ describe('catch up', () => {
     await app.settle()
 
     expect(app.pendingReviewComments()).toEqual([])
+    const review = `review:${theirs.nodeId}`
+    expect(world.github.writes).toContainEqual({
+      method: 'replyToThread',
+      args: [expect.any(String), 'Part of my review', review],
+    })
     const reviews = world.github.writes.filter(write => write.method === 'submitReview')
-    expect(reviews).toEqual([
-      { method: 'submitReview', args: [theirs.nodeId, 'comment', '', `review:${theirs.nodeId}`] },
+    expect(reviews).toEqual([{ method: 'submitReview', args: [theirs.nodeId, 'comment', '', review] }])
+    expect(app.conversation(t1)).toContainEqual({ author: 'me', body: 'Part of my review', sending: false })
+  })
+
+  it('a review waiting from a step shows at the last step until a verdict is picked', async () => {
+    const { app, world, theirs, t1, main } = await catchingUp()
+    await app.startCatchUp(1)
+    app.type(t1, 'Part of my review')
+    await app.send(t1, 'review')
+
+    await app.moveInCatchUp({ key: 'review' })
+
+    // Moving picks no verdict: the step says the comment waits, from the pending review.
+    expect(app.draftReview(main)).toBeNull()
+    expect(app.pendingReviewComments()).toHaveLength(1)
+
+    await app.setReview(main, 'approve')
+    await app.send(main)
+    await app.passTime(FOCUSED_INTERVAL_MS)
+    await app.settle()
+
+    expect(app.pendingReviewComments()).toEqual([])
+    expect(world.github.writes.filter(write => write.method === 'submitReview')).toEqual([
+      { method: 'submitReview', args: [theirs.nodeId, 'approve', '', `review:${theirs.nodeId}`] },
     ])
+    expect(stepOf(app, 'review')?.checked).toBe(true)
   })
 
   it('a closed pr has no last step', async () => {

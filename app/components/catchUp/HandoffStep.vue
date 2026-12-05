@@ -15,8 +15,17 @@ const heading = computed(() =>
   left.value === 0 ? 'Everything checked' : `${plural(left.value, 'step')} not checked yet`,
 )
 
+/** Until git answers, which comments' code changed isn't known, so neither is what's left for an agent. */
+const comparing = computed(() => summaryChanges.value?.kind === 'loading')
 const forAgent = computed(() => forAgentThreads(currentCountedThreads.value, summaryChanges.value))
-const openLine = computed(() => `${plural(forAgent.value.length, 'open comment')} whose code didn’t change`)
+const nothingOpen = computed(() => !comparing.value && forAgent.value.length === 0)
+
+const openLine = computed(() => {
+  if (comparing.value) return 'Comparing…'
+  if (nothingOpen.value) return 'Nothing open to hand back'
+
+  return `${plural(forAgent.value.length, 'open comment')} whose code didn’t change`
+})
 
 function copyForAgent() {
   void copy(threadsForAgent(forAgent.value), 'comments for an agent', { showText: false })
@@ -29,11 +38,12 @@ function copyForAgent() {
       <h2 class="text-base font-semibold text-highlighted">{{ heading }}</h2>
       <div class="flex flex-col items-start gap-1">
         <UButton
+          v-if="!nothingOpen"
           label="Copy for agent"
           icon="i-lucide-bot"
           variant="outline"
           color="neutral"
-          :disabled="!forAgent.length"
+          :disabled="comparing"
           @click="copyForAgent"
         />
         <p class="text-sm text-muted">{{ openLine }}</p>
