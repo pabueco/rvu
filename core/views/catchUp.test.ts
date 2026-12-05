@@ -355,9 +355,9 @@ describe('stepRow', () => {
     expect(row(thread('waiting'), { view: waiting, status: 'read' }).note).toBe('Read · still open')
     expect(row(file(), { status: 'read' }).note).toBe('Read · not marked seen')
 
-    expect(row(thread('waiting'), { view: waiting }).note).toBe('jonas commented on limit.ts:4')
+    expect(row(thread('waiting'), { view: waiting }).note).toBe('jonas commented')
     expect(row(thread('code'), { view: waiting }).note).toBe('Code changed')
-    expect(row(thread('code'), { view: waiting, allChanges: true }).note).toBe('jonas commented on limit.ts:4')
+    expect(row(thread('code'), { view: waiting, allChanges: true }).note).toBe('jonas commented')
     expect(row(file(), { file: fileChange('x.ts', { additions: 3, deletions: 2 }) }).note).toBe('+3 −2')
     expect(row(file()).note).toBe('')
 

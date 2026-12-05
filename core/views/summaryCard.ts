@@ -95,13 +95,20 @@ function waitingLine({ waiting, viewer }: SummaryCardInput): string | null {
 
 /** The line naming a waiting thread: "jonas replied on limit.ts:4", "jonas reviewed". */
 export function waitingThread(view: ThreadView, viewer: string): string {
+  const who = whoSpoke(view, viewer)
+  if (view.thread.kind === 'review_summary') return who
+
+  const place = placeOf(view)
+  return place ? `${who} on ${place}` : who
+}
+
+/** Who spoke last on a thread, and how: "jonas replied", "jonas commented", "jonas reviewed". */
+export function whoSpoke(view: ThreadView, viewer: string): string {
   const author = view.lastFromOthers?.actor?.login ?? 'Someone'
   if (view.thread.kind === 'review_summary') return `${author} reviewed`
 
   const replied = view.messages.some(message => sameLogin(message.actor?.login, viewer))
-  const verb = replied ? 'replied' : 'commented'
-  const place = placeOf(view)
-  return place ? `${author} ${verb} on ${place}` : `${author} ${verb}`
+  return `${author} ${replied ? 'replied' : 'commented'}`
 }
 
 /** The file's last path segment with its lines, which says enough once the thread is open. */

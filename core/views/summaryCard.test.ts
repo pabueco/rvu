@@ -10,6 +10,7 @@ import {
   pushDescription,
   pushMenuEntries,
   summaryCard,
+  whoSpoke,
   type SummaryCardInput,
 } from './summaryCard'
 
@@ -223,6 +224,18 @@ describe('summaryCard', () => {
 
     expect(card({ own: true, counted: [t1, t2], changes: result }).forAgent).toEqual([t2])
     expect(card({ own: false, counted: [t1, t2], changes: result }).forAgent).toEqual([])
+  })
+})
+
+describe('whoSpoke', () => {
+  it('says who spoke last, and how, without the place', () => {
+    const place = { path: 'server/limit.ts', lineRange: { start: 4, end: 4 } }
+
+    expect(whoSpoke(waitingOn('a', jonas, true, place), 'me')).toBe('jonas replied')
+    expect(whoSpoke(waitingOn('a', jonas, false, place), 'me')).toBe('jonas commented')
+
+    const review = waitingOn('r', jonas, false, { kind: 'review_summary', path: null, lineRange: null })
+    expect(whoSpoke(review, 'me')).toBe('jonas reviewed')
   })
 })
 

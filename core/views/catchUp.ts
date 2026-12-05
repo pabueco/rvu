@@ -6,7 +6,7 @@ import { sameLogin } from '../domain/threadState'
 import type { ThreadView } from '../domain/threadView'
 import { plural } from '../domain/words'
 import { sinceWhen } from './filesSince'
-import { otherFiles, placeOf, waitingThread, type ChangesState } from './summaryCard'
+import { otherFiles, placeOf, whoSpoke, type ChangesState } from './summaryCard'
 
 export type CatchUpGroup = 'waiting' | 'code' | 'files' | 'then'
 export type ThreadOutcome = 'resolved' | 'done' | 'replied'
@@ -252,7 +252,8 @@ function threadNote(step: ThreadStep, { view, viewer, status, allChanges }: Step
   if (status === 'read') return 'Read · still open'
   if (step.group === 'code' && !allChanges) return 'Code changed'
 
-  return view ? waitingThread(view, viewer) : ''
+  // The title is already the place, so the note says only who spoke.
+  return view ? whoSpoke(view, viewer) : ''
 }
 
 function fileNote(step: FileStep, { file, status }: StepContext): string {
