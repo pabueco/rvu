@@ -416,6 +416,20 @@ describe('catch up', () => {
     expect(stepOf(app, 'review')?.checked).toBe(true)
   })
 
+  it('r a in catch up starts the review at its last step', async () => {
+    const { app, t1, main } = await catchingUp()
+    await app.openPr(1)
+    expect(app.place().threadKey).toBe(t1)
+    await app.startCatchUp(1)
+
+    await app.shortcut('reviewApprove')
+
+    expect(app.prTab()).toBe('catch_up')
+    expect(app.catchUp()?.current).toBe('review')
+    expect(app.place().threadKey).toBe(t1)
+    expect(app.draftReview(main)).toBe('approve')
+  })
+
   it('a review started on a step is submitted at the last step', async () => {
     const { app, world, theirs, t1, main } = await catchingUp()
     await app.startCatchUp(1)

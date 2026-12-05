@@ -1,16 +1,14 @@
 <script setup lang="ts">
-import type { ReviewVerdict } from '@core/domain/types'
 import { plural } from '@core/domain/words'
 import { roundSummary } from '@core/views/catchUp'
 import { DRAFT_BADGES, REVIEW_VERDICTS, SUMMARY_BADGES } from '~/lib/badges'
-import { requestReplyFocus } from '~/composables/useThreadNavigation'
 
 // Catch up's end on someone else's PR: the round in one line, and the review. The verdict row is the step's
 // only verdict control, and the main thread's box, shown once one is picked, writes and sends the review.
 const { currentPr, mainThread } = useWorkspace()
 const { steps, leave } = useCatchUp()
-const { drafts, setReview } = useDrafts()
-const { pendingReview } = usePrCommands()
+const { drafts } = useDrafts()
+const { pendingReview, startReview } = usePrCommands()
 
 const summary = computed(() => roundSummary(steps.value))
 const reviewed = computed(() => steps.value.some(step => step.kind === 'review' && step.reviewed))
@@ -45,17 +43,6 @@ const waitingLine = computed(() => {
 })
 
 const passesTo = computed(() => `Sending passes the turn to ${currentPr.value?.author?.login ?? 'the author'}.`)
-
-/** As starting a review elsewhere does, without opening the main thread anywhere else. */
-async function pick(verdict: ReviewVerdict) {
-  const main = mainThread.value
-  if (!main) return
-
-  await setReview(main, verdict)
-  // The reply box shows only after the next render.
-  await nextTick()
-  requestReplyFocus()
-}
 </script>
 
 <template>
@@ -86,7 +73,7 @@ async function pick(verdict: ReviewVerdict) {
             :icon="verdict.icon"
             :variant="verdict.variant"
             :color="verdict.color"
-            @click="pick(verdict.value)"
+            @click="startReview(verdict.value)"
           />
         </div>
 
