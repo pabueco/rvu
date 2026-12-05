@@ -1,5 +1,5 @@
 import { ref, watch } from 'vue'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { SqliteStore } from '@adapters/store/sqliteStore'
 import { contentKey } from '@core/domain/prFiles'
 import type { ConvEvent } from '@core/domain/types'
@@ -182,6 +182,40 @@ describe('the summary of what changed', () => {
     expect(changes?.kind).toBe('failed')
     expect(changes?.kind === 'failed' ? changes.reason : '').toContain('Could not resolve host')
     expect(goneHeads.value.size).toBe(0)
+  })
+
+  it('a compare that throws says it couldn’t compare, instead of loading for good', async () => {
+    const { world, theirs } = await reviewedThenPushed()
+    // anna's first push made `h1`, so the menu lists her push on `h2`.
+    const first: ConvEvent = {
+      id: 'P1',
+      kind: 'push',
+      prKey: theirs.key,
+      at: '2025-12-31T09:00:00Z',
+      actor: anna,
+      commit: 'h1',
+    }
+    world.github.updatePullRequest(theirs.key, {}, [first])
+    // A bug past the git reads, which `loadChangesSince` doesn't turn into an answer itself.
+    vi.doMock('@core/views/changesSince', async (original: () => Promise<object>) => ({
+      ...(await original()),
+      loadChangesSince: () => Promise.reject(new Error('Cannot read properties of undefined')),
+    }))
+
+    try {
+      const app = await boot(world)
+      const summary = await summaryOn(app, 1)
+      const { usePushChanges } = await import('~/composables/usePrSummary')
+      const { useStartingPoint } = await import('~/composables/useStartingPoint')
+      const pushChanges = usePushChanges(useStartingPoint().pushes, true)
+      await app.settle()
+
+      const failed = { kind: 'failed', reason: 'Cannot read properties of undefined' }
+      expect(summary.changes.value).toEqual(failed)
+      expect(pushChanges.value.get('push:h2')).toEqual(failed)
+    } finally {
+      vi.doUnmock('@core/views/changesSince')
+    }
   })
 
   it('picking another starting point on the same head compares again', async () => {

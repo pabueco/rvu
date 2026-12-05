@@ -24,20 +24,30 @@ import { useWorkspace } from './useWorkspace'
 import { historyOf } from './workspace/history'
 import { goneHeads } from './workspace/state'
 
-/** What changed between two heads of a PR, read from the repo's checkout. */
-function changesBetween(snapshot: PullSnapshot, from: SinceHead, to: SinceHead, pushes: PrPush[]) {
+/** What changed between two heads of a PR, read from the repo's checkout. A compare that throws failed, with its message. */
+async function changesBetween(
+  snapshot: PullSnapshot,
+  from: SinceHead,
+  to: SinceHead,
+  pushes: PrPush[],
+): Promise<ChangesSinceResult> {
   const { snapshots, threads } = useWorkspace()
   const { repo, key } = snapshot.pr
 
-  return loadChangesSince({
-    s: snapshot,
-    threads: threads.value.filter(view => view.pr.key === key),
-    from,
-    to,
-    pushes,
-    history: historyOf(repo),
-    parentHeads: ref => savedParentHeads(snapshots.value.values(), repo, ref),
-  })
+  try {
+    return await loadChangesSince({
+      s: snapshot,
+      threads: threads.value.filter(view => view.pr.key === key),
+      from,
+      to,
+      pushes,
+      history: historyOf(repo),
+      parentHeads: ref => savedParentHeads(snapshots.value.values(), repo, ref),
+    })
+  } catch (error) {
+    // Otherwise the card, the status line and the diff would say "Comparing…" for good.
+    return { kind: 'failed', reason: error instanceof Error ? error.message : String(error) }
+  }
 }
 
 interface Shared {
