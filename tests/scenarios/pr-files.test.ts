@@ -476,15 +476,22 @@ describe('the diff since the starting point', () => {
     listed = [fileChange('a.ts'), fileChange('b.ts')],
     parents = { base: [], h1: ['base'], h2: ['base'] },
     baseChanges = [],
+    baseOid = 'base',
+    files = { 'base:a.ts': BASE_A, 'h1:a.ts': H1_A, 'h2:a.ts': H2_A },
+    mergedSides = H1_ON_BASE,
   }: {
     diffs?: Record<string, FileChange[]>
     merged?: { text: string; conflicts: number }
     listed?: FileChange[]
     parents?: Record<string, string[]>
     baseChanges?: PullSnapshot['baseChanges']
+    baseOid?: string
+    files?: Record<string, string>
+    /** The sides `merged` answers, as `${newBase} ${oldBase} ${oldHead}`. */
+    mergedSides?: string
   } = {}) {
     const world = createWorld()
-    const theirs = pr(1, { author: anna, headOid: 'h2' })
+    const theirs = pr(1, { author: anna, headOid: 'h2', baseOid })
     const review: ConvEvent = {
       id: 'R1',
       kind: 'review',
@@ -509,8 +516,8 @@ describe('the diff since the starting point', () => {
       repo: 'o/r',
       parents,
       diffs,
-      files: { 'base:a.ts': BASE_A, 'h1:a.ts': H1_A, 'h2:a.ts': H2_A },
-      merges: { [H1_ON_BASE]: merged },
+      files,
+      merges: { [mergedSides]: merged },
     })
     await addRepoToDb(world, 'o/r')
     await new SqliteStore(world.db).setSetting('checkouts', { 'o/r': CHECKOUT })
@@ -545,6 +552,32 @@ describe('the diff since the starting point', () => {
       note: null,
     })
     expect(shown?.kind === 'since' && (await shown.loadContents())).toEqual({ old: H1_A, new: H2_A })
+  })
+
+  it('a base that moved shows only the changes since the review laid onto it', async () => {
+    // main changed line 1 since the review, and anna moved the PR onto it with h2.
+    const BASE2_A = lettersWith({ 1: 'A' })
+    const MERGED_A = lettersWith({ 1: 'A', 2: 'B' })
+    const H2_ON_BASE2_A = lettersWith({ 1: 'A', 2: 'B', 7: 'G' })
+    const app = await reviewedThenPushed({
+      baseOid: 'base2',
+      parents: { base: [], base2: ['base'], h1: ['base'], h2: ['base2'] },
+      diffs: { 'base..h1': [atH1, fileChange('b.ts')], 'base2..h2': [atH2, fileChange('b.ts')] },
+      files: { 'base:a.ts': BASE_A, 'base2:a.ts': BASE2_A, 'h1:a.ts': H1_A, 'h2:a.ts': H2_ON_BASE2_A },
+      mergedSides: 'base2:a.ts base:a.ts h1:a.ts',
+      merged: { text: MERGED_A, conflicts: 0 },
+    })
+
+    const shown = await diffOf(app, 'a.ts')
+
+    // Against the old head's text, line 1 would show too.
+    expect(shown).toMatchObject({
+      kind: 'since',
+      file: { patch: '@@ -4,5 +4,5 @@\n d\n e\n f\n-g\n+G\n h' },
+      note: null,
+    })
+    expect(shown?.kind === 'since' && (await shown.loadContents())).toEqual({ old: MERGED_A, new: H2_ON_BASE2_A })
+    expect(app.world.git.mergedFiles).toEqual([['base2:a.ts', 'base:a.ts', 'h1:a.ts']])
   })
 
   it('an unchanged file shows its whole change with a note', async () => {

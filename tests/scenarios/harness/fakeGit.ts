@@ -96,6 +96,8 @@ export class FakeGit {
 
   /** The commits each fetch asked for, in order. */
   readonly fetches: string[][] = []
+  /** The sides of each `git merge-file`, as `[ours, base, theirs]`. */
+  readonly mergedFiles: string[][] = []
 
   /** How often the app ran a `git` command that reads a PR's branch or a file: `localPr`, `diff` or `showFile`. */
   calls(command: 'localPr' | 'diff' | 'showFile') {
@@ -256,6 +258,7 @@ export class FakeGit {
 
   // fallow-ignore-next-line unused-class-member
   mergeFile(checkout: string, ours: string, base: string, theirs: string): { text: string; conflicts: number } | null {
+    this.mergedFiles.push([ours, base, theirs])
     return this.histories.get(checkout)?.merges[`${ours} ${base} ${theirs}`] ?? null
   }
 
