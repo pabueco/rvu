@@ -179,6 +179,18 @@ describe('catchUpSteps', () => {
     ])
   })
 
+  it('a kept code step whose thread now waits on you stays open', () => {
+    const result = steps({
+      waiting: [t2],
+      counted: [t2],
+      changes: ready({ threads: [t2.thread.key] }),
+      kept: [kept(t2, 'code')],
+    })
+
+    expect(result[0]).toMatchObject({ key: threadKey(t2), group: 'code', outcome: null })
+    expect(uncheckedCount(result)).toBe(1)
+  })
+
   it('resolved, done and in-review threads are checked', () => {
     const resolved = view('r', { state: 'resolved' })
     const done = view('d', { state: 'done' })

@@ -66,7 +66,11 @@ export function catchUpSteps(raw: CatchUpInput): CatchUpStep[] {
     ...qualifying.filter(id => id.group === group && !keptKeys.has(id.key)),
   ])
 
-  const qualifyingGroups = new Map(qualifying.map(id => [id.key, id.group]))
+  // A code step stays open once its thread also waits on the viewer: code is judged before waiting threads leave it.
+  const stillQualifying = {
+    waiting: new Set(input.waiting.map(view => view.thread.key)),
+    code: new Set(codeThreads(input).map(view => view.thread.key)),
+  }
   const views = new Map(input.threads.map(view => [view.thread.key, view]))
 
   return listed.flatMap(id => {
@@ -77,7 +81,7 @@ export function catchUpSteps(raw: CatchUpInput): CatchUpStep[] {
         const view = views.get(threadKey)
         if (!view) return []
 
-        const outcome = outcomeOf(view, qualifyingGroups.get(id.key) === id.group)
+        const outcome = outcomeOf(view, stillQualifying[id.group].has(threadKey))
         return [{ kind: 'thread', key: id.key, group: id.group, threadKey, outcome }]
       }
       case 'files': {
