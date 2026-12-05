@@ -148,9 +148,10 @@ function diffingOnce(history: History): History {
   }
 }
 
-/** What a failed compare means, in a sentence. */
-export function compareFailure(error: unknown): string {
-  if (error instanceof MissingCommitError) return 'This push’s earlier version is gone from GitHub'
+/** What a failed compare means, in a sentence. `side` is which of the two compared heads failed. */
+export function compareFailure(error: unknown, side: 'older' | 'newer'): string {
+  if (error instanceof MissingCommitError && side === 'older') return 'This push’s earlier version is gone from GitHub'
+  if (error instanceof MissingCommitError) return 'GitHub doesn’t serve this push’s commit'
   if (error instanceof UnknownParentError) return UNKNOWN_PARENT
   return error instanceof Error ? error.message : String(error)
 }
@@ -174,7 +175,8 @@ export async function loadThreadChanges(
   try {
     compared = await compareSides(s, heads, history, parentHeads)
   } catch (error) {
-    return new Map(steps.map(step => [step.key, unavailable(error)]))
+    // `ensure` failing is about no head in particular.
+    return new Map(steps.map(step => [step.key, unavailable(error, 'newer')]))
   }
 
   const verdicts = new Map<string, StepVerdict>()
@@ -184,8 +186,8 @@ export async function loadThreadChanges(
     const older = compared(heads[i]!)
     const newer = compared(heads[i + 1]!)
 
-    if (older.status === 'rejected') verdicts.set(step.key, unavailable(older.reason))
-    else if (newer.status === 'rejected') verdicts.set(step.key, unavailable(newer.reason))
+    if (older.status === 'rejected') verdicts.set(step.key, unavailable(older.reason, 'older'))
+    else if (newer.status === 'rejected') verdicts.set(step.key, unavailable(newer.reason, 'newer'))
     else loaded.push({ step, older: older.value, newer: newer.value })
   })
 
@@ -194,6 +196,6 @@ export async function loadThreadChanges(
   return new Map([...verdicts, ...loadedVerdicts])
 }
 
-function unavailable(error: unknown): StepVerdict {
-  return { kind: 'unavailable', reason: compareFailure(error) }
+function unavailable(error: unknown, side: 'older' | 'newer'): StepVerdict {
+  return { kind: 'unavailable', reason: compareFailure(error, side) }
 }

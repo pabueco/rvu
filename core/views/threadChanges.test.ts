@@ -367,12 +367,17 @@ describe('loadThreadChanges', () => {
     expect(verdicts.get('pushes:p2')).toEqual({ kind: 'unavailable', reason: 'no diff for base..h2' })
   })
 
-  it('says a commit GitHub no longer has is gone', async () => {
+  it('says which of a step’s commits GitHub no longer has', async () => {
     const { s, thread } = setup()
 
+    // h2 is what p1 pushed, and what p2 pushed over.
     const verdicts = await loadThreadChanges(s, thread, history({ gone: ['h2'] }), noParents)
 
     expect(verdicts.get('pushes:p1')).toEqual({
+      kind: 'unavailable',
+      reason: 'GitHub doesn’t serve this push’s commit',
+    })
+    expect(verdicts.get('pushes:p2')).toEqual({
       kind: 'unavailable',
       reason: 'This push’s earlier version is gone from GitHub',
     })

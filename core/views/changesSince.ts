@@ -111,7 +111,8 @@ function startFailed(error: unknown): ChangesSinceResult {
 
 function failed(error: unknown): ChangesSinceResult {
   if (error instanceof UnknownParentError) return { kind: 'unknown_parent' }
-  return { kind: 'failed', reason: compareFailure(error) }
+  // A starting head that can't be had is `gone`, so a missing commit here is the newer head's.
+  return { kind: 'failed', reason: compareFailure(error, 'newer') }
 }
 
 const pushSide = (push: PrPush): SinceHead => ({ head: push.after, at: push.at })

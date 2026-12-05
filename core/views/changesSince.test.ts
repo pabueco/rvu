@@ -380,7 +380,7 @@ describe('loadChangesSince', () => {
 
     expect(await loadChangesSince(input(git))).toEqual({
       kind: 'failed',
-      reason: 'This push’s earlier version is gone from GitHub',
+      reason: 'GitHub doesn’t serve this push’s commit',
     })
   })
 
