@@ -288,7 +288,7 @@ export interface App {
   descriptionEditRequest(): string | null
   /** Runs a command of the PR on screen, opening PR `o/r#<number>` first unless it's already there. */
   command(name: PrCommand, number: number): Promise<void>
-  /** Presses the shortcut, on whatever is on screen. */
+  /** Runs the shortcut's action, as pressing it does, on whatever is on screen. */
   shortcut(id: ShortcutId): Promise<void>
   /** Moves the PR to the state, from its header. */
   setPrState(number: number, target: PrStateTarget): Promise<void>
@@ -423,7 +423,7 @@ type AppDialogs = ReturnType<typeof import('~/composables/useAppDialogs').useApp
 type Onboarding = ReturnType<typeof import('~/composables/useOnboarding').useOnboarding>
 type CatchUp = ReturnType<typeof import('~/composables/useCatchUp').useCatchUp>
 type ShortcutActions = ReturnType<typeof import('~/composables/useKeyboardShortcuts').useShortcutActions>
-type PrSummaryModule = typeof import('~/composables/usePrSummary')
+type UsePrSummary = typeof import('~/composables/usePrSummary').usePrSummary
 
 const stepOf = { next: 1, previous: -1 } as const
 
@@ -560,7 +560,8 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
   let onboarding: Onboarding
   let catchingUp: CatchUp
   let shortcutActions: ShortcutActions
-  let prSummaryModule: PrSummaryModule
+  let usePrSummary: UsePrSummary
+  let summaryShown = false
   let updatesHost: VueWrapper | null = null
   try {
     started = await startApp()
@@ -580,9 +581,9 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     onboarding = (await import('~/composables/useOnboarding')).useOnboarding()
     catchingUp = (await import('~/composables/useCatchUp')).useCatchUp()
     shortcutActions = (await import('~/composables/useKeyboardShortcuts')).useShortcutActions()
-    prSummaryModule = await import('~/composables/usePrSummary')
+    usePrSummary = (await import('~/composables/usePrSummary')).usePrSummary
     // A place restored into Catch up shows its page, which shows the summary its steps come from.
-    if (catchingUp.shown.value) prSummaryModule.usePrSummary()
+    if (catchingUp.shown.value) showSummary()
     if (options.updates) updatesHost = await mountUpdates()
     await settle()
   } catch (error) {
@@ -617,6 +618,13 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     const found = workspace.snapshots.value.get(`o/r#${number}`)
     if (!found) throw new Error(`No PR ${number}`)
     return found
+  }
+  /** As the card or Catch up's page does. Once is enough: the summary stays for the app's life. */
+  function showSummary() {
+    if (summaryShown) return
+
+    summaryShown = true
+    usePrSummary()
   }
   /** Commands act on the PR on screen, which stays put when it's already the one. */
   const showPr = async (number: number) => {
@@ -818,7 +826,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     async startCatchUp(number, at) {
       await showPr(number)
       // The card the button is on shows the summary, which Catch up's steps come from.
-      prSummaryModule.usePrSummary()
+      showSummary()
       await settle()
       catchingUp.start(at)
       await settle()
