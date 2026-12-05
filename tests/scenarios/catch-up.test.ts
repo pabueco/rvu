@@ -3,7 +3,7 @@ import type { Actor, ConvEvent } from '@core/domain/types'
 import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
 import { anna, codeThread, comment, fileChange, me, pr, snapshot } from '@core/testing/builders'
 import { boot } from './harness/driver'
-import { CHECKOUT, checkoutWith, reviewedPr } from './harness/rereview'
+import { CHECKOUT, checkoutWith, reviewedPr } from './harness/reviewedPr'
 import { addRepoToDb, createWorld } from './harness/world'
 
 /**

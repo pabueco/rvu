@@ -6,7 +6,7 @@ import type { ConvEvent } from '@core/domain/types'
 import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
 import { anna, comment, fileChange, pr, snapshot } from '@core/testing/builders'
 import { boot, SAVE_DELAY_MS } from './harness/driver'
-import { CHECKOUT, checkoutWith, reviewedPr } from './harness/rereview'
+import { CHECKOUT, checkoutWith, reviewedPr } from './harness/reviewedPr'
 import { addRepoToDb, createWorld } from './harness/world'
 
 /** PR 1, reviewed on `h1`, then pushed to `h2`. */
