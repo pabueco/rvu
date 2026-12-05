@@ -17,7 +17,7 @@ const props = defineProps<{
    */
   inDiff?: boolean
   /** The review's verdict is picked outside the box, as on Catch up's last step, so the box only lists its pending comments. */
-  verdictOutside?: boolean
+  verdictPickedOutside?: boolean
 }>()
 const { snapshots } = useWorkspace()
 const { setReplyPlacement } = usePreferences()
@@ -170,10 +170,10 @@ watch(quoteRequest, request => {
         @submit="primary.run()"
         @submit-alternative="secondary?.run()"
       >
-        <template v-if="reviewable && !verdictOutside" #intent>
+        <template v-if="reviewable && !verdictPickedOutside" #intent>
           <DetailReviewIntent :view="view" :review="review" :pending-comments="pendingComments" :disabled="sending" />
         </template>
-        <template v-else-if="verdictOutside && pendingComments.length" #intent>
+        <template v-else-if="verdictPickedOutside && pendingComments.length" #intent>
           <DetailPendingComments :comments="pendingComments" />
         </template>
 

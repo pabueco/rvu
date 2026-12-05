@@ -77,7 +77,7 @@ const passesTo = computed(() => `Sending passes the turn to ${currentPr.value?.a
           />
         </div>
 
-        <DetailReplyBox v-if="picked" :view="mainThread" verdict-outside class="border rounded-lg" />
+        <DetailReplyBox v-if="picked" :view="mainThread" verdict-picked-outside class="border rounded-lg" />
         <div v-else class="flex flex-col gap-1 text-sm">
           <p v-if="waitingLine" class="flex items-center gap-1.5" :class="DRAFT_BADGES.held.text">
             <UIcon :name="DRAFT_BADGES.held.icon" class="size-3.5 shrink-0" />
