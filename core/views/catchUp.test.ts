@@ -128,6 +128,15 @@ describe('catchUpSteps', () => {
     expect(keys(steps({ counted: [a], changes: ready({ files }) }))).toEqual(['file:a.ts', 'file:b.ts', 'review'])
   })
 
+  it('an answered comment step still covers its file', () => {
+    const resolved = view('r', { state: 'resolved', thread: { path: 'a.ts' } })
+    const files = ['a.ts', 'b.ts']
+
+    const result = steps({ threads: [resolved], kept: [kept(resolved, 'code')], changes: ready({ files }) })
+
+    expect(keys(result)).toEqual([threadKey(resolved), 'file:b.ts', 'review'])
+  })
+
   it('while comparing or after a failure, only waiting and the end step', () => {
     const failures: ChangesSinceResult[] = [{ kind: 'failed', reason: 'No network' }, { kind: 'unknown_parent' }]
 

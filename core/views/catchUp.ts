@@ -6,7 +6,7 @@ import { sameLogin } from '../domain/threadState'
 import type { ThreadView } from '../domain/threadView'
 import { plural } from '../domain/words'
 import { sinceWhen } from './filesSince'
-import { otherFiles, placeOf, waitingThread, type ChangesState } from './summaryCard'
+import { placeOf, waitingThread, type ChangesState } from './summaryCard'
 
 export type CatchUpGroup = 'waiting' | 'code' | 'files' | 'then'
 export type ThreadOutcome = 'resolved' | 'done' | 'replied'
@@ -99,11 +99,12 @@ function qualifyingSteps(input: CatchUpInput): StepId[] {
   const code = codeThreads(input).filter(view => !waitingKeys.has(view.thread.key))
   const threadIds = (views: ThreadView[], group: CatchUpGroup) =>
     views.map(view => ({ key: `${THREAD}${view.thread.key}`, group }))
+  const threadSteps = [...threadIds(input.waiting, 'waiting'), ...threadIds(code, 'code')]
+  const covered = coveredPaths(input.threads, [...input.kept, ...threadSteps])
 
   return [
-    ...threadIds(input.waiting, 'waiting'),
-    ...threadIds(code, 'code'),
-    ...filePaths(input).map(path => ({ key: `${FILE}${path}`, group: 'files' as const })),
+    ...threadSteps,
+    ...filePaths(input, covered).map(path => ({ key: `${FILE}${path}`, group: 'files' as const })),
     ...(input.end ? [{ key: input.end, group: 'then' as const }] : []),
   ]
 }
@@ -117,10 +118,19 @@ function codeThreads({ changes, counted, viewer }: CatchUpInput): ThreadView[] {
   return counted.filter(view => changedKeys.has(view.thread.key))
 }
 
-function filePaths({ changes, counted, paths }: CatchUpInput): string[] {
+/** The files the listed comment steps are on. Kept ones count too, so answering a comment doesn't make its file new work. */
+function coveredPaths(threads: ThreadView[], listed: StepId[]): Set<string> {
+  const paths = new Map(threads.map(view => [`${THREAD}${view.thread.key}`, view.thread.path]))
+  const threadSteps = listed.filter(id => id.group === 'waiting' || id.group === 'code')
+
+  return new Set(threadSteps.flatMap(id => paths.get(id.key) ?? []))
+}
+
+/** On a comparison, the changed files no comment step covers. All changes lists every path. */
+function filePaths({ changes, paths }: CatchUpInput, covered: ReadonlySet<string>): string[] {
   if (changes === null) return paths ?? []
 
-  return changes.kind === 'ready' ? otherFiles(counted, changes.changes) : []
+  return changes.kind === 'ready' ? changes.changes.files.filter(path => !covered.has(path)) : []
 }
 
 /** A step that no longer qualifies stays listed, which is how a reply shows: it took the thread out of its group. */

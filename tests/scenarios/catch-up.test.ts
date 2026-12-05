@@ -117,10 +117,12 @@ describe('catch up', () => {
   it('resolving checks the step', async () => {
     const { app, t1 } = await catchingUp()
     await app.startCatchUp(1)
+    const count = app.catchUpCount()
 
     await app.resolve(t1, true)
 
     expect(stepOf(app, `thread:${t1}`)?.checked).toBe(true)
+    expect(app.catchUpCount()).toBe(count - 1)
   })
 
   it('coming back opens on the first unchecked step', async () => {
