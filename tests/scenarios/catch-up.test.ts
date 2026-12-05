@@ -189,6 +189,72 @@ describe('catch up', () => {
     expect(app.selectedFile()).toBe('b.ts')
   })
 
+  it('resolve acts on the step’s thread', async () => {
+    const { app, t1, t9 } = await catchingUp()
+    await app.openPr(1)
+    await app.openThread(t9)
+    await app.startCatchUp(1)
+    expect(app.catchUp()?.current).toBe(`thread:${t1}`)
+
+    await app.shortcut('resolve')
+
+    expect(app.isResolved(t1)).toBe(true)
+    expect(app.isResolved(t9)).toBe(false)
+  })
+
+  it('v marks the step’s file', async () => {
+    const { app } = await catchingUp()
+    await app.openFiles(1)
+    const { usePrFiles } = await import('~/composables/usePrFiles')
+    usePrFiles().select('a.ts')
+    await app.startCatchUp(1, 'files')
+    expect(app.catchUp()?.current).toBe('file:b.ts')
+
+    await app.shortcut('toggleSeen')
+
+    expect(stepOf(app, 'file:b.ts')?.checked).toBe(true)
+    expect(app.catchUp()?.current).toBe('file:b.ts')
+    await app.leaveCatchUp()
+    expect(app.prTab()).toBe('files')
+    expect(app.selectedFile()).toBe('a.ts')
+  })
+
+  it('j and k move between steps, and n to the next unchecked', async () => {
+    const { app, t1 } = await catchingUp()
+    await app.startCatchUp(1)
+
+    await app.shortcut('nextThread')
+    expect(app.catchUp()?.current).toBe('file:b.ts')
+    await app.toggleSeen('b.ts')
+    await app.shortcut('previousThread')
+    expect(app.catchUp()?.current).toBe(`thread:${t1}`)
+
+    await app.shortcut('nextNeedingYou')
+
+    expect(app.catchUp()?.current).toBe('review')
+  })
+
+  it('g u starts catch up from a thread in the inbox', async () => {
+    const { app, t1 } = await catchingUp()
+    await app.select('inbox')
+    await app.openThread(t1)
+
+    await app.shortcut('startCatchUp')
+
+    expect(app.place().prKey).toBe('o/r#1')
+    expect(app.prTab()).toBe('catch_up')
+  })
+
+  it('copying the path copies the step’s file', async () => {
+    const { app, world } = await catchingUp()
+    await app.startCatchUp(1)
+    await app.moveInCatchUp({ key: 'file:b.ts' })
+
+    await app.command('copy path', 1)
+
+    expect(world.copied).toEqual(['b.ts'])
+  })
+
   it('another pr opens on its conversation, not in catch up', async () => {
     const world = createWorld()
     world.github.seed(reviewedPr(2, 'k1', 'k2').seeded)

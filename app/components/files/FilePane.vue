@@ -121,8 +121,14 @@ const menu = computed(() => [
     : []),
 ])
 
+// Only the Files tab reads through a list. Elsewhere, moving on is up to the viewer.
+const seenTip = computed(() => {
+  if (seen.value === 'seen') return 'Mark not seen'
+  return files.shown.value ? 'Mark seen, and go to the next file' : 'Mark seen'
+})
+
 async function toggleSeen() {
-  await attempt(() => files.toggleSeen(file.value, { advance: true }))
+  await attempt(() => files.toggleSeen(file.value, { advance: files.shown.value }))
 }
 </script>
 
@@ -135,7 +141,7 @@ async function toggleSeen() {
         <CodePath :path="file.path" @copy="commands.copyPath" />
         <PrStats :stats="stats" hide-files class="shrink-0 text-sm @max-[440px]:hidden" />
       </div>
-      <AppTooltip v-if="seen" :text="seen === 'seen' ? 'Mark not seen' : 'Mark seen, and go to the next file'">
+      <AppTooltip v-if="seen" :text="seenTip">
         <UButton
           :icon="seen === 'seen' ? 'i-lucide-circle-check' : 'i-lucide-circle'"
           :label="seen === 'seen' ? 'Seen' : 'Mark seen'"

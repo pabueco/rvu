@@ -6,7 +6,9 @@ import { CONTENT_TEXT_SIZE, UI_ZOOM } from '~/lib/displaySize'
 import { SHORTCUTS, type ShortcutId } from '~/lib/shortcuts'
 import { useAppDialogs } from './useAppDialogs'
 import { useAttempt } from './useAttempt'
+import { useCatchUp } from './useCatchUp'
 import { useFind } from './useFind'
+import { useOnScreen } from './useOnScreen'
 import { usePrCommands } from './usePrCommands'
 import { usePreferences } from './usePreferences'
 import { usePrFiles } from './usePrFiles'
@@ -49,6 +51,8 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
   } = usePreferences()
   const navigation = useThreadNavigation()
   const files = usePrFiles()
+  const catchUp = useCatchUp()
+  const onScreen = useOnScreen()
   const stacks = useStacks()
   const worktreesPage = useWorktreesPage()
   const commands = usePrCommands()
@@ -58,18 +62,24 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
   const toast = useToast()
   const attempt = useAttempt()
 
-  /** From a smart folder, the open thread's PR comes up in PR view with that tab. */
-  function showTab(tab: PrTab) {
-    if (isPage(selection.value) || (tab === 'stack' && !currentStack.value)) return
+  /** From a smart folder, the open thread's PR comes up in PR view. Says whether a PR is on its own page. */
+  function inPrView(): boolean {
+    if (isPage(selection.value)) return false
     if (selection.value.kind === 'folder') {
-      if (!selectedThread.value) return
+      if (!selectedThread.value) return false
       commands.openPrView()
     }
-    prTab.value = tab
+    return true
+  }
+
+  function showTab(tab: PrTab) {
+    if (tab === 'stack' && !currentStack.value) return
+    if (inPrView()) prTab.value = tab
   }
 
   /** The list in front of the viewer, which `j`, `k` and `n` move through. */
   function listOnScreen(): { step: (direction: 1 | -1) => void; next: () => void } {
+    if (catchUp.shown.value) return { step: catchUp.step, next: catchUp.nextUnchecked }
     if (stacks.shown.value) return { step: stacks.step, next: stacks.nextYours }
     if (files.shown.value) return { step: files.step, next: files.selectNextUnseen }
     if (selection.value.kind === 'overview') return { step: stacks.overview.step, next: stacks.overview.nextYours }
@@ -110,26 +120,30 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     goConversation: () => showTab('conversation'),
     goFiles: () => showTab('files'),
     goStack: () => showTab('stack'),
+    startCatchUp: () => {
+      if (inPrView()) catchUp.start()
+    },
     toggleSelecting: () => {
       if (prSelection.canSelect.value) prSelection.setSelecting(!prSelection.selecting.value)
     },
     toggleSeen: () => {
-      const file = files.selectedFile.value
-      if (files.shown.value && file && files.seenOf(file) !== null)
-        void attempt(() => files.toggleSeen(file, { advance: true }))
+      const file = onScreen.file.value
+      // Only the Files tab reads through a list. In Catch up, moving on is `j`'s.
+      if (file && files.seenOf(file) !== null)
+        void attempt(() => files.toggleSeen(file, { advance: files.shown.value }))
     },
     toggleWholeFile: () => {
-      const file = files.selectedFile.value
-      if (files.shown.value && file) files.toggleWhole(file.path)
+      const file = onScreen.file.value
+      if (file) files.toggleWhole(file.path)
     },
     filterAll: () => filterBy('all'),
     filterMine: () => filterBy('mine'),
     filterReviewing: () => filterBy('reviewing'),
     reply: () => {
-      if (selectedThread.value) navigation.requestReplyFocus()
+      if (onScreen.thread.value) navigation.requestReplyFocus()
     },
     resolve: () => {
-      const view = selectedThread.value
+      const view = onScreen.thread.value
       if (!view) return
       if (canToggleResolved(view.thread)) {
         void attempt(() => navigation.toggleResolved(view))
@@ -147,7 +161,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     editTitle: commands.editTitle,
     editDescription: () => void commands.editDescription(),
     markDone: () => {
-      const view = selectedThread.value
+      const view = onScreen.thread.value
       if (view) void attempt(() => navigation.toggleDone(view))
     },
     toggleReplyPlacement: () => void setReplyPlacement(replyPlacement.value === 'right' ? 'bottom' : 'right'),

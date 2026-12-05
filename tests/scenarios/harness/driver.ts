@@ -23,6 +23,7 @@ import { CONTENT_TEXT_SIZE, IMAGE_MAX_WIDTH, UI_ZOOM } from '~/lib/displaySize'
 import { errorText } from '~/lib/errorText'
 import { pickChanges, startStates } from '~/lib/mixedPick'
 import { spellLogins } from '~/lib/reviewerPicker'
+import type { ShortcutId } from '~/lib/shortcuts'
 import { createWorld, setWorld, type World } from './world'
 
 /** The bounds the size settings are held to. */
@@ -280,6 +281,8 @@ export interface App {
   descriptionEditRequest(): string | null
   /** Runs a command of the PR on screen, opening PR `o/r#<number>` first unless it's already there. */
   command(name: PrCommand, number: number): Promise<void>
+  /** Presses the shortcut, on whatever is on screen. */
+  shortcut(id: ShortcutId): Promise<void>
   /** Moves the PR to the state, from its header. */
   setPrState(number: number, target: PrStateTarget): Promise<void>
   /** Picks exactly these people as the PR's reviewers. */
@@ -412,6 +415,7 @@ type WorktreeActions = ReturnType<typeof import('~/composables/useWorktreeAction
 type AppDialogs = ReturnType<typeof import('~/composables/useAppDialogs').useAppDialogs>
 type Onboarding = ReturnType<typeof import('~/composables/useOnboarding').useOnboarding>
 type CatchUp = ReturnType<typeof import('~/composables/useCatchUp').useCatchUp>
+type ShortcutActions = ReturnType<typeof import('~/composables/useKeyboardShortcuts').useShortcutActions>
 type PrSummaryModule = typeof import('~/composables/usePrSummary')
 
 const stepOf = { next: 1, previous: -1 } as const
@@ -548,6 +552,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
   let dialogs: AppDialogs
   let onboarding: Onboarding
   let catchingUp: CatchUp
+  let shortcutActions: ShortcutActions
   let prSummaryModule: PrSummaryModule
   let updatesHost: VueWrapper | null = null
   try {
@@ -567,6 +572,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     dialogs = (await import('~/composables/useAppDialogs')).useAppDialogs()
     onboarding = (await import('~/composables/useOnboarding')).useOnboarding()
     catchingUp = (await import('~/composables/useCatchUp')).useCatchUp()
+    shortcutActions = (await import('~/composables/useKeyboardShortcuts')).useShortcutActions()
     prSummaryModule = await import('~/composables/usePrSummary')
     // A place restored into Catch up shows its page, which shows the summary its steps come from.
     if (catchingUp.shown.value) prSummaryModule.usePrSummary()
@@ -1002,6 +1008,10 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       if (name === 'open file on GitHub') {
         for (let i = 0; i < 1000 && world.opened.length === openedBefore; i++) await nextMacrotask()
       }
+    },
+    async shortcut(id) {
+      shortcutActions[id]()
+      await settle()
     },
     async setPrState(number, target) {
       await showPr(number)
