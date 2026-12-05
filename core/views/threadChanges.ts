@@ -72,6 +72,9 @@ async function baseOf(s: PullSnapshot, side: SinceHead, history: History, parent
   const parent = ownCommits.find(commit => candidates.has(commit))
   if (parent) return parent
 
+  // A recorded parent head the base merged since is the tip itself, which isn't among the head's own commits.
+  if (candidates.has(tip)) return tip
+
   // A base rewritten or left since the head was pushed holds none of the parent commits under it any more.
   if (baseMovedAfter(s, side)) throw new UnknownParentError(`No record names the parent head ${side.head} sits on`)
   return tip

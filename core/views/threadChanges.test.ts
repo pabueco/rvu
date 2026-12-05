@@ -181,6 +181,20 @@ describe('compareSide', () => {
     expect(await baseOf(child, { head: 'b59a120', at: '2026-12-03T14:31:21Z' }, parents, saved)).toBe('pa3')
   })
 
+  it('#17767: a head on a recorded parent head that main later merged counts from it', async () => {
+    // 54c9b6f went onto pa3 at 15:36:44, the parent was force pushed to pa3 at 15:36:47, then merged into main as pa3.
+    const s = snapshot(pr(1, { baseRef: 'main', baseOid: 'm9' }), {
+      events: [ownPush('2026-12-03T15:36:44Z', '54c9b6f')],
+      baseChanges: [
+        { kind: 'force_push', at: '2026-12-03T15:36:47Z', before: 'pa2', after: 'pa3' },
+        { kind: 'retarget', at: '2026-12-03T15:37:17Z', from: 'parent', to: 'main' },
+      ],
+    })
+    const parents = { m0: [], pa2: ['m0'], pa3: ['m0'], m9: ['pa3'], '54c9b6f': ['pa3'] }
+
+    expect(await baseOf(s, { head: '54c9b6f', at: '2026-12-03T15:36:44Z' }, parents)).toBe('pa3')
+  })
+
   it('#17690: a head parked on graphite-base finds its base among that branch’s force push records', async () => {
     // Parked on graphite-base/17690, then on its parent, parked again and retargeted onto main.
     const parked = snapshot(pr(1, { baseRef: 'main', baseOid: 'ff4651b' }), {
