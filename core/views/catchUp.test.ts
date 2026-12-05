@@ -137,6 +137,14 @@ describe('catchUpSteps', () => {
     expect(keys(result)).toEqual([threadKey(resolved), 'file:b.ts', 'review'])
   })
 
+  it('a waiting thread whose code didn’t change leaves its file a step, as on the card', () => {
+    const waiting = view('w', { thread: { path: 'x.ts' } })
+
+    const result = steps({ waiting: [waiting], counted: [waiting], changes: ready({ files: ['x.ts'] }) })
+
+    expect(keys(result)).toEqual([threadKey(waiting), 'file:x.ts', 'review'])
+  })
+
   it('while comparing or after a failure, only waiting and the end step', () => {
     const failures: ChangesSinceResult[] = [{ kind: 'failed', reason: 'No network' }, { kind: 'unknown_parent' }]
 
