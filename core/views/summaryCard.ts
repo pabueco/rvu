@@ -78,7 +78,7 @@ export function summaryCard(raw: SummaryCardInput): SummaryCard {
     restacked: ready && actions ? restackLine(ready, input.pr) : null,
     actions,
     catchUp: input.waiting.length + otherSteps(input, ready, waitingKeys),
-    forAgent: input.own && (compared === null || ready) ? unchangedThreads(input.counted, ready) : [],
+    forAgent: input.own ? forAgentThreads(input.counted, compared) : [],
   }
 }
 
@@ -99,7 +99,8 @@ function waitingLine({ waiting, viewer }: SummaryCardInput): string | null {
   return authors.size > 0 ? `${count} · ${[...authors].join(', ')}` : count
 }
 
-function waitingThread(view: ThreadView, viewer: string): string {
+/** The line naming a waiting thread: "jonas replied on limit.ts:4", "jonas reviewed". */
+export function waitingThread(view: ThreadView, viewer: string): string {
   const author = view.lastFromOthers?.actor?.login ?? 'Someone'
   if (view.thread.kind === 'review_summary') return `${author} reviewed`
 
@@ -110,7 +111,7 @@ function waitingThread(view: ThreadView, viewer: string): string {
 }
 
 /** The file's last path segment with its lines, which says enough once the thread is open. */
-function placeOf({ thread }: ThreadView): string | null {
+export function placeOf({ thread }: ThreadView): string | null {
   if (!thread.path) return null
 
   const name = thread.path.split('/').at(-1) ?? thread.path
@@ -144,7 +145,7 @@ function codeText(changed: number, own: boolean): string {
 }
 
 /** The changed files the comment steps don't already cover. */
-function otherFiles(counted: ThreadView[], changes: ChangesSince): string[] {
+export function otherFiles(counted: ThreadView[], changes: ChangesSince): string[] {
   const changedKeys = new Set(changes.threads)
   const covered = new Set(counted.filter(view => changedKeys.has(view.thread.key)).map(view => view.thread.path))
 
@@ -185,8 +186,13 @@ function allChangesSteps({ pr, counted, seenPaths, changes }: SummaryCardInput, 
   return comments + files
 }
 
-function unchangedThreads(counted: ThreadView[], ready: ChangesSince | null): ThreadView[] {
-  const changedKeys = new Set(ready?.threads)
+/** Own PR: the open comments whose code didn't change, for Copy for agent. Empty while comparing or after a failure. */
+export function forAgentThreads(counted: ThreadView[], changes: ChangesState | null): ThreadView[] {
+  // A gone starting head has fallen back to All changes, where no comment's code changed.
+  if (changes === null || changes.kind === 'gone') return counted
+  if (changes.kind !== 'ready') return []
+
+  const changedKeys = new Set(changes.changes.threads)
   return counted.filter(view => !changedKeys.has(view.thread.key))
 }
 

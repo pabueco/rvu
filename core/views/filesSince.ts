@@ -66,7 +66,7 @@ function cantShowSince(choice: StartingPointChoice, pushes: PrPush[], why: strin
 }
 
 /** "since your review", "from jonas’s push on": where the starting point starts, inside a sentence. */
-function sinceWhen(choice: StartingPointChoice, pushes: PrPush[]): string {
+export function sinceWhen(choice: StartingPointChoice, pushes: PrPush[]): string {
   // "From jonas’s push" alone reads as what that push did.
   if (choice.kind !== 'push') return lowerFirst(pointLabel(choice, pushes))
 
