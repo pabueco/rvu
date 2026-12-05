@@ -249,6 +249,21 @@ describe('catch up', () => {
     expect(app.isResolved(t9)).toBe(false)
   })
 
+  it('resolving the step that’s also the open thread leaves the pr’s open thread alone', async () => {
+    const { app, t1, t9 } = await catchingUp()
+    await app.openPr(1)
+    expect(app.place().threadKey).toBe(t1)
+    const t9Unread = app.isUnread(t9)
+    await app.startCatchUp(1)
+
+    await app.shortcut('resolve')
+
+    expect(app.isResolved(t1)).toBe(true)
+    expect(app.place().threadKey).toBe(t1)
+    expect(app.isUnread(t9)).toBe(t9Unread)
+    expect(app.catchUp()?.current).toBe(`thread:${t1}`)
+  })
+
   it('v marks the step’s file', async () => {
     const { app } = await catchingUp()
     await app.openFiles(1)
