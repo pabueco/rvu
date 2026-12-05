@@ -365,3 +365,40 @@ describe('opening a draft on a file unchanged since the review', () => {
     expect(app.selectedFile()).toBe('b.ts')
   })
 })
+
+describe('a file picked while the comparison loads', () => {
+  it('opens the unchanged group on its head, and a new push folds it again', async () => {
+    const world = createWorld()
+    const { theirs, seeded } = reviewedPr(1, 'h1', 'h2')
+    world.github.seed(seeded)
+    world.github.setFiles(theirs.key, [fileChange('a.ts'), fileChange('b.ts')])
+    await checkoutWith(world, ['h1', 'h2', 'h3'])
+    const app = await boot(world)
+    const release = world.git.holdFetch()
+    await app.openFiles(1)
+    const { usePrFiles } = await import('~/composables/usePrFiles')
+    usePrFiles().select('b.ts')
+    await summaryOn(app, 1)
+
+    release()
+    await app.settle()
+    expect(app.files().map(file => file.path)).toEqual(['a.ts', 'b.ts'])
+    expect(app.selectedFile()).toBe('b.ts')
+
+    // anna pushes h3, which leaves b.ts alone too.
+    const push: ConvEvent = {
+      id: 'P1-h3',
+      kind: 'push',
+      prKey: theirs.key,
+      at: '2026-01-01T00:00:05Z',
+      actor: anna,
+      commit: 'h3',
+    }
+    world.github.updatePullRequest(theirs.key, { headOid: 'h3', updatedAt: '2026-01-01T00:00:05Z' }, [push])
+    await app.passTime(FOCUSED_INTERVAL_MS)
+    await app.settle()
+
+    expect(app.files().map(file => file.path)).toEqual(['a.ts'])
+    expect(app.selectedFile()).toBe('a.ts')
+  })
+})

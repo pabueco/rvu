@@ -205,8 +205,7 @@ function rowKey(node: FileTreeNode) {
 
 const unchangedText = (count: number) => unchangedLabel(count, choice.value, pushes.value)
 
-const unchangedFolded = computed(() => isCollapsed(files.unchangedKey(), true))
-const unchangedIcon = computed(() => (unchangedFolded.value ? 'i-lucide-chevron-right' : 'i-lucide-chevron-down'))
+const unchangedIcon = computed(() => (files.unchangedFolded.value ? 'i-lucide-chevron-right' : 'i-lucide-chevron-down'))
 
 async function toggleSeen(file: FileChange) {
   await attempt(() => files.toggleSeen(file, { advance: false }))
@@ -347,8 +346,8 @@ async function toggleSeen(file: FileChange) {
           variant="ghost"
           class="w-full justify-start text-sm text-dimmed"
           :style="{ paddingInlineStart: `${indent(depth)}px` }"
-          :aria-expanded="!unchangedFolded"
-          @click="toggle(files.unchangedKey(), true)"
+          :aria-expanded="!files.unchangedFolded.value"
+          @click="files.toggleUnchanged()"
         />
         <FilesFolderRow
           v-else-if="node.kind === 'folder'"

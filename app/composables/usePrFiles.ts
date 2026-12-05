@@ -60,8 +60,19 @@ function toggleWhole(path: string) {
   if (!next.delete(path)) next.add(path)
   wholeFiles.value = next
 }
-/** The file picked on each PR, by PR key. */
-const pickedPaths = shallowRef<Record<string, string>>({})
+interface FilePick {
+  path: string
+  /** Opened from a draft, or picked before the list split: the unchanged files open for it. */
+  opensGroup: boolean
+}
+
+/** The file picked on each PR's head. A new push starts over, as the files it changed come first. */
+const picks = shallowRef<Record<string, FilePick>>({})
+/**
+ * The PR heads whose unchanged files were opened for a pick. Only for this session, as the
+ * group starts folded on the next re-review (spec §6), and only the user's own toggle is kept.
+ */
+const openedForPick = shallowRef(new Set<string>())
 let lastIndex = 0
 
 function folderKey(path: string) {
@@ -70,7 +81,16 @@ function folderKey(path: string) {
 
 const unchangedKey = () => collapseKeys.unchangedFiles(state.value?.prKey ?? '')
 
-const pickedPath = computed(() => (state.value && pickedPaths.value[state.value.prKey]) ?? null)
+const headKey = (prKey: string, headOid: string) => `${prKey}@${headOid}`
+
+/** The PR head on screen, which picks are kept by. */
+const shownHead = computed(() => state.value && headKey(state.value.prKey, state.value.headOid))
+
+const pick = computed<FilePick | null>(() => {
+  const head = shownHead.value
+  return head ? (picks.value[head] ?? null) : null
+})
+const pickedPath = computed(() => pick.value?.path ?? null)
 
 /** The files changed since the starting point, on Remote once the comparison is in. */
 const changed = computed(() => (source.value === 'remote' ? changedSince(summaryChanges.value) : null))
@@ -89,11 +109,30 @@ const tree = computed(() =>
   ),
 )
 
+const unchangedFolded = computed(() => {
+  if (shownHead.value && openedForPick.value.has(shownHead.value)) return false
+  return useCollapsed().isCollapsed(unchangedKey(), true)
+})
+
+/** Closing the group opened for a pick only undoes that, unless the user had opened it too. */
+function toggleUnchanged() {
+  const { isCollapsed, toggle } = useCollapsed()
+  const head = shownHead.value
+
+  if (head && openedForPick.value.has(head)) {
+    const opened = new Set(openedForPick.value)
+    opened.delete(head)
+    openedForPick.value = opened
+    if (isCollapsed(unchangedKey(), true)) return
+  }
+
+  toggle(unchangedKey(), true)
+}
+
 /** The files unchanged since the starting point start folded, and every folder open. */
 function isFolded(node: Exclude<FileTreeNode, { kind: 'file' }>) {
-  const { isCollapsed } = useCollapsed()
-  if (node.kind === 'unchanged') return isCollapsed(unchangedKey(), true)
-  return isCollapsed(folderKey(node.path), false)
+  if (node.kind === 'unchanged') return unchangedFolded.value
+  return useCollapsed().isCollapsed(folderKey(node.path), false)
 }
 
 const rows = computed(() => treeRows(tree.value, isFolded))
@@ -120,13 +159,13 @@ const selectedFile = computed<FileChange | null>(() => {
 })
 
 function select(path: string) {
-  const prKey = state.value?.prKey
-  if (!prKey) return
+  const head = shownHead.value
+  if (!head) return
   lastIndex = Math.max(
     0,
     listedFiles.value.findIndex(file => file.path === path),
   )
-  pickedPaths.value = { ...pickedPaths.value, [prKey]: path }
+  picks.value = { ...picks.value, [head]: { path, opensGroup: changed.value === null } }
 }
 
 const keyOf = (file: FileChange) => file.path
@@ -190,10 +229,11 @@ async function loadContents(file: FileChange): Promise<{ old: string; new: strin
 
 /** Opens a new comment's file on Remote, where it was written, and asks its diff to show it. */
 async function reveal(prKey: string, path: string, key: string) {
-  const { select: selectPlace, prTab } = useWorkspace()
+  const { select: selectPlace, prTab, currentPr } = useWorkspace()
   selectPlace({ kind: 'pr', prKey })
   prTab.value = 'files'
-  pickedPaths.value = { ...pickedPaths.value, [prKey]: path }
+  const head = headKey(prKey, currentPr.value?.headOid ?? '')
+  picks.value = { ...picks.value, [head]: { path, opensGroup: true } }
   revealRequest.value = { key }
   await setSource('remote')
 }
@@ -203,9 +243,14 @@ let initialized = false
 function init() {
   if (initialized) return
   initialized = true
-  // A file picked before the comparison came in, or one opened from a draft, mustn't be folded out of the list.
-  watch(pickedIsUnchanged, unchanged => {
-    if (unchanged) useCollapsed().expand(unchangedKey())
+  // For the app's life, not the first caller's.
+  effectScope(true).run(() => {
+    // A file opened from a draft, or picked before the comparison came in, mustn't be folded out of the list.
+    // On each pick too, as another PR's, or the same file opened again, can be unchanged as well.
+    watch([pickedIsUnchanged, pick], ([unchanged, picked]) => {
+      const head = shownHead.value
+      if (unchanged && head && picked?.opensGroup) openedForPick.value = new Set(openedForPick.value).add(head)
+    })
   })
   whenReady(async () => {
     await filesSourcePreference.load()
@@ -269,7 +314,8 @@ export function usePrFiles() {
     canComment,
     commentFilterMisses,
     folderKey,
-    unchangedKey,
+    unchangedFolded,
+    toggleUnchanged,
     seenOf,
     select,
     step,
