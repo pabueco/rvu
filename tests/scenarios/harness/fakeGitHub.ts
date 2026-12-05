@@ -251,7 +251,22 @@ export class FakeGitHub implements HostAdapter {
     if (!found) throw new Error(`Thread ${threadId} is not seeded`)
     this.writes.push({ method: 'replyToThread', args: [threadId, body, pendingReviewId] })
     const event = this.addViewerEvent(found.snapshot, found.thread.key, body)
-    if (!pendingReviewId) return
+    if (!pendingReviewId) {
+      // As on GitHub, a lone reply comes wrapped in a bodiless review on the head of the time, in no thread.
+      const wrapper: ConvEvent = {
+        ...event,
+        id: `${event.id}:review`,
+        kind: 'review',
+        threadKey: undefined,
+        body: '',
+        reviewState: 'COMMENTED',
+        inlineCommentCount: 1,
+        commit: found.snapshot.pr.headOid,
+      }
+      found.snapshot.events.push(wrapper)
+      event.reviewId = wrapper.id
+      return
+    }
 
     // As on GitHub, a reply into the pending review waits in it until the review is submitted.
     const { snapshot, thread } = found

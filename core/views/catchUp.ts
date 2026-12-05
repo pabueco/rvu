@@ -66,11 +66,11 @@ export function catchUpSteps(raw: CatchUpInput): CatchUpStep[] {
     ...qualifying.filter(id => id.group === group && !keptKeys.has(id.key)),
   ])
 
-  // A code step stays open once its thread also waits on the viewer: code is judged before waiting threads leave it.
-  const stillQualifying = {
-    waiting: new Set(input.waiting.map(view => view.thread.key)),
-    code: new Set(codeThreads(input).map(view => view.thread.key)),
-  }
+  // A step stays open while its thread qualifies for either thread group: an author answering a code step makes
+  // it wait on the viewer, and code is judged before waiting threads leave it. Until the comparison is in, which
+  // code changed isn't known, so no step can tell it was answered.
+  const compared = input.changes === null || input.changes.kind === 'ready'
+  const qualifyingThreads = new Set([...input.waiting, ...codeThreads(input)].map(view => view.thread.key))
   const views = new Map(input.threads.map(view => [view.thread.key, view]))
 
   return listed.flatMap(id => {
@@ -81,7 +81,7 @@ export function catchUpSteps(raw: CatchUpInput): CatchUpStep[] {
         const view = views.get(threadKey)
         if (!view) return []
 
-        const outcome = outcomeOf(view, stillQualifying[id.group].has(threadKey))
+        const outcome = outcomeOf(view, !compared || qualifyingThreads.has(threadKey))
         return [{ kind: 'thread', key: id.key, group: id.group, threadKey, outcome }]
       }
       case 'files': {
@@ -138,7 +138,7 @@ function keptThreadPaths({ threads, kept }: CatchUpInput): Set<string> {
   return new Set(keptThreads.flatMap(id => paths.get(id.key) ?? []))
 }
 
-/** A step that no longer qualifies stays listed, which is how a reply shows: it took the thread out of its group. */
+/** A step that no longer qualifies stays listed, which is how a reply shows: it took the thread out of both groups. */
 function outcomeOf(view: ThreadView, qualifies: boolean): ThreadOutcome | null {
   if (view.state === 'resolved' || view.state === 'done') return view.state
   if (view.inReview || !qualifies) return 'replied'

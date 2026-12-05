@@ -3,6 +3,7 @@ import { codeThread, comment, fileChange, me, pr } from '../testing/builders'
 import type { ThreadView } from '../domain/threadView'
 import type { Actor, ThreadRecord } from '../domain/types'
 import { GONE_NOTE, type ChangesSince, type ChangesSinceResult } from './changesSince'
+import type { ChangesState } from './summaryCard'
 import {
   catchUpSteps,
   groupLabel,
@@ -194,6 +195,8 @@ describe('catchUpSteps', () => {
       [threadKey(t1), 'waiting'],
       ['review', 'then'],
     ])
+    // Its code changed, so it still qualifies, if not for the group it was listed in.
+    expect(result[0]).toMatchObject({ outcome: null })
   })
 
   it('a kept code step whose thread now waits on you stays open', () => {
@@ -206,6 +209,33 @@ describe('catchUpSteps', () => {
 
     expect(result[0]).toMatchObject({ key: threadKey(t2), group: 'code', outcome: null })
     expect(uncheckedCount(result)).toBe(1)
+  })
+
+  it('a kept code step the author answered stays open, as it now waits on you', () => {
+    // The answer is newer than the push, so the comparison no longer counts the thread as changed.
+    const result = steps({ waiting: [t2], counted: [t2], changes: ready(), kept: [kept(t2, 'code')] })
+
+    expect(result[0]).toMatchObject({ key: threadKey(t2), group: 'code', outcome: null })
+    expect(uncheckedCount(result)).toBe(1)
+  })
+
+  it('a kept code step stays open while comparing or after a failure', () => {
+    const resolved = view('r', { state: 'resolved' })
+    const notReady: ChangesState[] = [
+      { kind: 'loading' },
+      { kind: 'failed', reason: 'No network' },
+      { kind: 'unknown_parent' },
+    ]
+
+    for (const changes of notReady) {
+      const result = steps({
+        counted: [t1],
+        threads: [t1, resolved],
+        changes,
+        kept: [kept(t1, 'code'), kept(resolved, 'code')],
+      })
+      expect(result.filter(step => step.kind === 'thread').map(step => step.outcome)).toEqual([null, 'resolved'])
+    }
   })
 
   it('resolved, done and in-review threads are checked', () => {
