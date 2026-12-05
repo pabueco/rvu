@@ -179,8 +179,15 @@ export interface App {
   // Catch up
   /** Catch up on PR `o/r#<number>`'s summary card: its button, or the row of a part, as `at` names it. */
   startCatchUp(number: number, at?: 'waiting' | 'code' | 'files'): Promise<void>
-  /** Catch up's steps in order, whether each is checked or was shown, and the one on screen. Null when it isn't shown. */
-  catchUp(): { steps: { key: string; checked: boolean; read: boolean }[]; current: string | null } | null
+  /**
+   * Catch up's steps in order, whether each is checked or was shown, the one on screen, and the message a thread
+   * step opened at. Null when it isn't shown.
+   */
+  catchUp(): {
+    steps: { key: string; checked: boolean; read: boolean }[]
+    current: string | null
+    openedAt: string | null
+  } | null
   /** `j`, `k`, `n`, or clicking a step. */
   moveInCatchUp(to: 'next' | 'previous' | 'unchecked' | { key: string }): Promise<void>
   /** Back to the PR. */
@@ -827,6 +834,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
           read: visited.has(step.key),
         })),
         current: catchingUp.current.value?.key ?? null,
+        openedAt: catchingUp.openedAt.value.messageId,
       }
     },
     async moveInCatchUp(to) {

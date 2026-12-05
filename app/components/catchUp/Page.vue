@@ -4,7 +4,7 @@ import { useHotkeys } from '@tanstack/vue-hotkeys'
 
 // Catch up on the PR, over both panes: its steps on the left and the one on screen on the right.
 const { currentPr } = useWorkspace()
-const { steps, current, unchecked, currentThread, currentFile, leave } = useCatchUp()
+const { steps, current, unchecked, currentThread, currentFile, openedAt, leave } = useCatchUp()
 // Catch up's steps read the summary's comparison, which only this starts after a restart. Showing it after
 // arriving at the PR is also looking at it, as for the card.
 usePrSummary()
@@ -59,7 +59,7 @@ useHotkeys([
       <CatchUpStepList class="w-[300px] shrink-0 border-e border-default" />
 
       <div class="flex-1 min-w-0 min-h-0 flex flex-col">
-        <DetailThreadPane v-if="currentThread" :key="current?.key" :view="currentThread" />
+        <DetailThreadPane v-if="currentThread" :key="current?.key" :view="currentThread" :opened-at="openedAt" />
         <template v-else-if="current?.kind === 'file'">
           <FilesFilePane v-if="currentFile" :file="currentFile" />
           <p v-else class="flex-1 flex items-center justify-center text-sm text-muted">Loading…</p>

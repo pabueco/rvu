@@ -8,13 +8,17 @@ const PANE_PADDING = 16
  * that shows up. Images load late and push the message down, and a draft's editor grows
  * and shrinks the pane, so this stays on the message until the viewer takes over. The
  * messages are found by their `data-message-id`.
+ *
+ * `threadKey` is the thread shown: when the pane moves to another thread, the viewer's messages
+ * there aren't a reply that just arrived. `openedAt` is the opening to follow, a new object each time.
  */
 export function useFollowMessage(
   scroller: Readonly<Ref<HTMLElement | null>>,
   timeline: Readonly<Ref<TimelineItem[]>>,
   threadKey: MaybeRefOrGetter<string>,
+  openedAt: Readonly<Ref<{ messageId: string | null }>>,
 ) {
-  const { openedAt, viewer } = useWorkspace()
+  const { viewer } = useWorkspace()
 
   let following = false
   /** Where the thread was opened, or the viewer's reply once it shows up. Null is the top. */

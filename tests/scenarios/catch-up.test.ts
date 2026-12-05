@@ -31,7 +31,7 @@ async function reviewedThenAnswered(world = createWorld()) {
   })
   world.github.setFiles(theirs.key, [fileChange('a.ts'), fileChange('b.ts')])
 
-  return { world, theirs, t1: thread.key, t9: t9.key, main: main.key }
+  return { world, theirs, t1: thread.key, t9: t9.key, main: main.key, annaReplied: annaReplied.id }
 }
 
 /** As `reviewedThenAnswered`, without anna's reply: T1's code changed, and nothing waits on the viewer. */
@@ -68,6 +68,18 @@ describe('catch up', () => {
     expect(keys(app)).toEqual([`thread:${t1}`, 'file:b.ts', 'review'])
     expect(app.catchUp()?.current).toBe(`thread:${t1}`)
     expect(app.catchUpCount()).toBe(2)
+  })
+
+  it('a thread step opens at the message that waits on you', async () => {
+    const { app, t1, annaReplied } = await catchingUp()
+    await app.startCatchUp(1)
+    expect(app.catchUp()?.openedAt).toBe(annaReplied)
+
+    // Read by now, so it opens at the newest message, which is still anna's.
+    await app.moveInCatchUp('next')
+    await app.moveInCatchUp({ key: `thread:${t1}` })
+
+    expect(app.catchUp()?.openedAt).toBe(annaReplied)
   })
 
   it('moving never changes anything', async () => {

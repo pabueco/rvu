@@ -9,9 +9,11 @@ const props = defineProps<{
   view: ThreadView
   /** The message to light up, a new one on every opening. */
   highlight?: { messageId: string } | null
+  /** Where it opened, when that's not where the PR's open thread did, as for a step in Catch up. */
+  openedAt?: { messageId: string | null }
 }>()
 
-const { snapshots, policy } = useWorkspace()
+const { snapshots, policy, openedAt: openThreadOpenedAt } = useWorkspace()
 const { replyPlacement } = usePreferences()
 
 const isDescription = computed(() => props.view.thread.kind === 'description')
@@ -68,7 +70,8 @@ const outdatedNote = computed(() => {
 const reason = computed(() => stateReason(props.view, verdicts.value.values()))
 
 const scroller = ref<HTMLElement | null>(null)
-const { onLoad, stopFollowing } = useFollowMessage(scroller, timeline, () => props.view.thread.key)
+const opening = computed(() => props.openedAt ?? openThreadOpenedAt.value)
+const { onLoad, stopFollowing } = useFollowMessage(scroller, timeline, () => props.view.thread.key, opening)
 </script>
 
 <template>

@@ -1,6 +1,7 @@
-import { computed, effectScope, shallowRef, watch } from 'vue'
+import { computed, effectScope, readonly, shallowRef, watch } from 'vue'
 import type { FileChange } from '@core/domain/prFiles'
 import { latestReview } from '@core/domain/startingPoint'
+import { messageToOpenAt } from '@core/domain/threadView'
 import type { PullRequest } from '@core/domain/types'
 import {
   catchUpSteps,
@@ -124,6 +125,8 @@ function createCatchUp() {
   })
 
   const visited = computed(() => session.value?.visited ?? NEW_SESSION.visited)
+  /** Where the thread step on screen opened, as `openedAt` is for the PR's open thread. A new object each time. */
+  const openedAt = shallowRef<{ messageId: string | null }>({ messageId: null })
   const unchecked = computed(() => uncheckedCount(steps.value))
 
   const currentThread = computed(() => {
@@ -190,7 +193,7 @@ function createCatchUp() {
     { immediate: true },
   )
 
-  // Coming into view is reading it, as opening a thread anywhere is.
+  // Coming into view is reading it, as opening a thread anywhere is, and a thread opens where reading picks up.
   watch(
     () => (shown.value ? current.value?.key : null),
     key => {
@@ -198,7 +201,11 @@ function createCatchUp() {
 
       if (!visited.value.has(key)) updateSession({ visited: new Set(visited.value).add(key) })
       const view = currentThread.value
-      if (view?.unread) void workspace.markRead(view)
+      if (!view) return
+
+      // Before marking it read, which is what says where reading picks up.
+      openedAt.value = { messageId: messageToOpenAt(view) }
+      if (view.unread) void workspace.markRead(view)
     },
     { immediate: true },
   )
@@ -219,6 +226,7 @@ function createCatchUp() {
     steps,
     current,
     visited,
+    openedAt: readonly(openedAt),
     unchecked,
     currentThread,
     currentFile,
