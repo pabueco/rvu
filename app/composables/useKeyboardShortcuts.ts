@@ -62,8 +62,8 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
   const toast = useToast()
   const attempt = useAttempt()
 
-  /** From a smart folder, the open thread's PR comes up in PR view. Says whether a PR is on its own page. */
-  function inPrView(): boolean {
+  /** Brings up PR view, from a smart folder with the open thread's PR. Says whether a PR is on its own page now. */
+  function ensurePrView(): boolean {
     if (isPage(selection.value)) return false
     if (selection.value.kind === 'folder') {
       if (!selectedThread.value) return false
@@ -74,7 +74,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
 
   function showTab(tab: PrTab) {
     if (tab === 'stack' && !currentStack.value) return
-    if (inPrView()) prTab.value = tab
+    if (ensurePrView()) prTab.value = tab
   }
 
   /** The list in front of the viewer, which `j`, `k` and `n` move through. */
@@ -121,7 +121,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     goFiles: () => showTab('files'),
     goStack: () => showTab('stack'),
     startCatchUp: () => {
-      if (inPrView()) catchUp.start()
+      if (ensurePrView()) catchUp.start()
     },
     toggleSelecting: () => {
       if (prSelection.canSelect.value) prSelection.setSelecting(!prSelection.selecting.value)
