@@ -99,7 +99,7 @@ export function usePrSummary() {
   )
 
   shared.value ??= startShared()
-  return { changes: summaryChanges, seenPaths: shared.value.seenPaths }
+  return { changes: summaryChanges }
 }
 
 /** Forgets the answer and stops comparing, so the next `usePrSummary()` starts over. For stories. */

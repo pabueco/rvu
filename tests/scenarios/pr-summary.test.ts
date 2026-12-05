@@ -282,10 +282,11 @@ describe('the summary of what changed', () => {
 
     const app = await boot(world)
     await app.setCheckout('o/r', CHECKOUT)
-    const summary = await summaryOn(app, 1)
+    await summaryOn(app, 1)
+    const { summarySeenPaths } = await import('~/composables/usePrSummary')
 
     expect(app.prTab()).toBe('conversation')
-    expect([...summary.seenPaths.value]).toEqual(['a.ts'])
+    expect([...summarySeenPaths.value]).toEqual(['a.ts'])
     expect(world.git.calls('localPr')).toBe(0)
     expect(world.git.calls('diff')).toBe(0)
     expect(world.github.writes).toEqual([])

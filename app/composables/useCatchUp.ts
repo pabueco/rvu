@@ -74,7 +74,9 @@ function createCatchUp() {
 
   const waiting = computed(() => workspace.currentGroups.value.find(group => group.key === 'needs_you')?.threads ?? [])
 
-  // Until the summary answers, only the waiting threads are known, which isn't All changes.
+  // Read, not started: the summary compares and reads the seen marks once whatever shows it calls
+  // `usePrSummary()`, as Catch up's page does. Until it answers, only the waiting threads are known, which
+  // isn't All changes.
   const changes = computed(() => (point.value.kind === 'all' ? null : (summaryChanges.value ?? LOADING)))
 
   /** GitHub's files of the PR on screen, once they're in for its head. The file steps show these. */
