@@ -24,7 +24,7 @@ const file = computed<FileChange | null>(() => {
 })
 
 /** What's in front of the viewer: Catch up's step, else the Files tab's file, else the open thread. */
-export function useOnScreen(): {
+export function useThreadAndFileOnScreen(): {
   thread: ComputedRef<ThreadView | null>
   file: ComputedRef<FileChange | null>
 } {

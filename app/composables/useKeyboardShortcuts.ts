@@ -8,12 +8,12 @@ import { useAppDialogs } from './useAppDialogs'
 import { useAttempt } from './useAttempt'
 import { useCatchUp } from './useCatchUp'
 import { useFind } from './useFind'
-import { useOnScreen } from './useOnScreen'
 import { usePrCommands } from './usePrCommands'
 import { usePreferences } from './usePreferences'
 import { usePrFiles } from './usePrFiles'
 import { usePrSelection } from './usePrSelection'
 import { useStacks } from './useStacks'
+import { useThreadAndFileOnScreen } from './useThreadAndFileOnScreen'
 import { useThreadNavigation } from './useThreadNavigation'
 import { useWorkspace } from './useWorkspace'
 import { useWorktreesPage } from './useWorktreesPage'
@@ -52,7 +52,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
   const navigation = useThreadNavigation()
   const files = usePrFiles()
   const catchUp = useCatchUp()
-  const onScreen = useOnScreen()
+  const onScreen = useThreadAndFileOnScreen()
   const stacks = useStacks()
   const worktreesPage = useWorktreesPage()
   const commands = usePrCommands()

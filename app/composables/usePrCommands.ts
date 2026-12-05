@@ -15,9 +15,9 @@ import { useCatchUp } from './useCatchUp'
 import { useCopy } from './useCopy'
 import { useDrafts } from './useDrafts'
 import { useEditor } from './useEditor'
-import { useOnScreen } from './useOnScreen'
 import { usePreferences } from './usePreferences'
 import { usePrFiles } from './usePrFiles'
+import { useThreadAndFileOnScreen } from './useThreadAndFileOnScreen'
 import { requestReplyFocus } from './useThreadNavigation'
 import { useWorkspace } from './useWorkspace'
 import { useWorktrees } from './useWorktrees'
@@ -37,7 +37,7 @@ function reviewersChangedToast(added: string[], removed: string[]) {
 const { currentPr, selectedThread, selection, providerOf, hostNameOf, threadUrlFor, viewer, snapshots, repoLabels } =
   useWorkspace()
 const { checkouts } = usePreferences()
-const onScreen = useOnScreen()
+const onScreen = useThreadAndFileOnScreen()
 
 const provider = computed<Provider>(() => (currentPr.value ? providerOf(currentPr.value.repo) : 'github'))
 const hostName = computed(() => (currentPr.value ? hostNameOf(currentPr.value.repo) : 'GitHub'))
