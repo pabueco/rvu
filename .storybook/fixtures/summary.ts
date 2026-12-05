@@ -126,6 +126,8 @@ export const reviewedFiles: Record<string, string> = {
 /** s1's changes to export.ts laid onto s3's base, which is s1's too, as `git merge-file` keys them. */
 export const exportMerge = `${rateLimit.baseOid}:${EXPORT} ${rateLimit.baseOid}:${EXPORT} s1:${EXPORT}`
 
+const jonasAnswer = said(rateCode, jonas, hoursAgo(6), 'Good point, a 429 with Retry-After. On it.', 's1')
+
 /** Someone else's PR the viewer reviewed, pushed to twice since, with a reply waiting on them. */
 export const reviewedThenPushed: SummaryFixture = {
   snapshot: {
@@ -139,7 +141,7 @@ export const reviewedThenPushed: SummaryFixture = {
         ...said(rateCode, sam, hoursAgo(20), 'What does a request over the limit get?', 's1'),
         reviewId: samsReview.id,
       },
-      said(rateCode, jonas, hoursAgo(6), 'Good point, a 429 with Retry-After. On it.', 's1'),
+      jonasAnswer,
       ...ratePushes.events,
     ],
     pushActivity: ratePushes.pushActivity,
@@ -176,6 +178,15 @@ export const twoChangedSinceReview: SummaryFixture = {
       s2: [reworked, limitTest, rateLimiter],
       s3: [reworked, limitTest, rateLimiter],
     }),
+  },
+}
+
+/** The same, where jonas reworked the line under sam's comment without answering it: its code changed, and nothing waits on sam there. */
+export const reworkedWithoutAnswer: SummaryFixture = {
+  ...twoChangedSinceReview,
+  snapshot: {
+    ...reviewedThenPushed.snapshot,
+    events: reviewedThenPushed.snapshot.events.filter(event => event !== jonasAnswer),
   },
 }
 

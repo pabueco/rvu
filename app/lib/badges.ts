@@ -2,6 +2,7 @@ import type { BadgeProps } from '@nuxt/ui'
 import type { PrState } from '@core/domain/prStatus'
 import type { CheckKind, ReviewVerdict } from '@core/domain/types'
 import type { DraftStatus } from '@core/drafts/drafts'
+import type { StepStatus } from '@core/views/catchUp'
 import type { StageRow } from '@core/views/syncProgress'
 
 export type BadgeColor = NonNullable<BadgeProps['color']>
@@ -75,3 +76,10 @@ export const SUMMARY_BADGES = {
   size: { icon: 'i-lucide-files', color: 'neutral', text: 'text-muted' },
   restacked: { icon: 'i-lucide-git-branch', color: 'neutral', text: 'text-dimmed' },
 } as const satisfies Record<string, Badge>
+
+/** Catch up's steps: checked by what the viewer did, read without checking, or not looked at yet. */
+export const CATCH_UP_BADGES = {
+  checked: { icon: 'i-lucide-circle-check', color: 'success', text: 'text-success' },
+  read: { icon: 'i-lucide-circle-dot', color: 'neutral', text: 'text-muted' },
+  todo: { icon: 'i-lucide-circle', color: 'neutral', text: 'text-dimmed' },
+} as const satisfies Record<StepStatus, Badge>
