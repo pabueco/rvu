@@ -98,7 +98,7 @@ export function waitingThread(view: ThreadView, viewer: string): string {
   const who = whoSpoke(view, viewer)
   if (view.thread.kind === 'review_summary') return who
 
-  const place = placeOf(view)
+  const place = shortPlace(view)
   return place ? `${who} on ${place}` : who
 }
 
@@ -112,7 +112,7 @@ export function whoSpoke(view: ThreadView, viewer: string): string {
 }
 
 /** The file's last path segment with its lines, which says enough once the thread is open. */
-export function placeOf({ thread }: ThreadView): string | null {
+export function shortPlace({ thread }: ThreadView): string | null {
   if (!thread.path) return null
 
   const name = thread.path.split('/').at(-1) ?? thread.path

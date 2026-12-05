@@ -6,7 +6,7 @@ import { sameLogin } from '../domain/threadState'
 import type { ThreadView } from '../domain/threadView'
 import { plural } from '../domain/words'
 import { sinceWhen } from './filesSince'
-import { otherFiles, placeOf, whoSpoke, type ChangesState } from './summaryCard'
+import { otherFiles, shortPlace, whoSpoke, type ChangesState } from './summaryCard'
 
 export type CatchUpGroup = 'waiting' | 'code' | 'files' | 'then'
 export type ThreadOutcome = 'resolved' | 'done' | 'replied'
@@ -237,7 +237,7 @@ export function stepRow(step: CatchUpStep, context: StepContext): StepRow {
 }
 
 function threadTitle(view: ThreadView | null): Omit<StepRow, 'note'> {
-  const place = view && placeOf(view)
+  const place = view && shortPlace(view)
   if (place) return { title: place, mono: true }
 
   if (view?.thread.kind === 'review_summary') {
