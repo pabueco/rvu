@@ -94,10 +94,8 @@ function waitingLine({ waiting, viewer }: SummaryCardInput): string | null {
 }
 
 /** The line naming a waiting thread: "jonas replied on limit.ts:4", "jonas reviewed". */
-export function waitingThread(view: ThreadView, viewer: string): string {
+function waitingThread(view: ThreadView, viewer: string): string {
   const who = whoSpoke(view, viewer)
-  if (view.thread.kind === 'review_summary') return who
-
   const place = shortPlace(view)
   return place ? `${who} on ${place}` : who
 }

@@ -8,7 +8,7 @@ import { addRepoToDb, type World } from './world'
 export const CHECKOUT = '/src/r'
 
 /** A head's own change to `a.ts`, which adds `line`, the line the viewer commented on. */
-export const addingLine = (line: string) => [
+const addingLine = (line: string) => [
   fileChange('a.ts', {
     status: 'added',
     patch: `@@ -0,0 +1,1 @@\n+${line}`,

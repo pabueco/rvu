@@ -9,7 +9,7 @@ import { sinceWhen } from './filesSince'
 import { otherFiles, shortPlace, whoSpoke, type ChangesState } from './summaryCard'
 
 export type CatchUpGroup = 'waiting' | 'code' | 'files' | 'then'
-export type ThreadOutcome = 'resolved' | 'done' | 'replied'
+type ThreadOutcome = 'resolved' | 'done' | 'replied'
 
 /** What identifies a step across recomputing: `thread:<threadKey>`, `file:<path>`, `review` or `handoff`. */
 export interface StepId {
@@ -203,7 +203,7 @@ export function groupLabel(
   }
 }
 
-export interface StepRow {
+interface StepRow {
   title: string
   mono: boolean
   note: string
