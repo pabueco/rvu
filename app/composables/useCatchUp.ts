@@ -21,20 +21,24 @@ import { useWorkspace } from './useWorkspace'
 
 /** One PR's Catch up, from one starting head. Nothing in it is saved: what's checked is worked out. */
 interface Session {
-  key: string
   /** The steps listed so far, which stay listed once answered, so they show as checked. */
   listed: StepId[]
   /** The steps shown, for the hollow "Read" mark. */
   visited: ReadonlySet<string>
   /** The step moved to. */
   current: string | null
+  /** The tab Catch up was started from, which leaving goes back to. */
+  cameFrom: PrTab
 }
 
-const session = shallowRef<Session | null>(null)
-/** The tab Catch up was started from, which leaving goes back to. */
-let cameFrom: PrTab = 'conversation'
+const NEW_SESSION: Session = { listed: [], visited: new Set(), current: null, cameFrom: 'conversation' }
 
-const NONE_VISITED: ReadonlySet<string> = new Set()
+/**
+ * By PR and starting head, so looking at another PR and going back finds Catch up as it was left. Replaced,
+ * not changed, for the shallow ref to notice.
+ */
+const sessions = shallowRef<ReadonlyMap<string, Session>>(new Map())
+
 // One object, so a summary that's still comparing doesn't read as a new value.
 const LOADING: ChangesState = { kind: 'loading' }
 
@@ -65,15 +69,14 @@ function createCatchUp() {
     return `${pr.key}@${from.kind === 'all' ? 'all' : from.head}`
   })
 
-  /** Another PR's or starting head's session counts as none. */
-  const ownSession = computed(() => (session.value?.key === sessionKey.value ? session.value : null))
+  const session = computed(() => (sessionKey.value ? sessions.value.get(sessionKey.value) : undefined))
 
   const waiting = computed(() => workspace.currentGroups.value.find(group => group.key === 'needs_you')?.threads ?? [])
 
   // Until the summary answers, only the waiting threads are known, which isn't All changes.
   const changes = computed(() => (point.value.kind === 'all' ? null : (summaryChanges.value ?? LOADING)))
 
-  /** GitHub's files of the PR on screen, once they're in for its head. */
+  /** GitHub's files of the PR on screen, once they're in for its head. The file steps show these. */
   const remoteFiles = computed<FileChange[] | null>(() => {
     const pr = currentPr.value
     const files = prFiles.value
@@ -97,18 +100,30 @@ function createCatchUp() {
       changes: changes.value,
       paths: remoteFiles.value?.map(file => file.path) ?? null,
       seenPaths: summarySeenPaths.value,
-      kept: ownSession.value?.listed ?? [],
+      kept: session.value?.listed ?? [],
     })
+  })
+
+  /**
+   * Whether every step that qualifies is listed: until git has compared, only the waiting ones are, and on
+   * All changes the files come with GitHub's list.
+   */
+  const complete = computed(() => {
+    const compared = changes.value
+    if (compared?.kind === 'loading') return false
+
+    const allChanges = compared === null || compared.kind === 'gone'
+    return !allChanges || remoteFiles.value !== null
   })
 
   const current = computed(() => {
     const list = steps.value
-    const movedTo = ownSession.value?.current
+    const movedTo = session.value?.current
 
     return list.find(step => step.key === movedTo) ?? list.find(step => !isChecked(step)) ?? list.at(-1) ?? null
   })
 
-  const visited = computed(() => ownSession.value?.visited ?? NONE_VISITED)
+  const visited = computed(() => session.value?.visited ?? NEW_SESSION.visited)
   const unchecked = computed(() => uncheckedCount(steps.value))
 
   const currentThread = computed(() => {
@@ -124,25 +139,28 @@ function createCatchUp() {
   })
 
   /** Changes the session of the PR on screen, starting it if there's none. */
-  function updateSession(change: Partial<Omit<Session, 'key'>>) {
+  function updateSession(change: Partial<Session>) {
     const key = sessionKey.value
     if (!key) return
 
-    const base = ownSession.value ?? { key, listed: [], visited: NONE_VISITED, current: null }
-    session.value = { ...base, ...change }
+    const next = { ...(session.value ?? NEW_SESSION), ...change }
+    sessions.value = new Map(sessions.value).set(key, next)
   }
 
   function go(key: string) {
     updateSession({ current: key })
   }
 
+  /** While git still compares, no step is picked: the first unchecked one is current until the pin below. */
   function start(group?: Exclude<CatchUpGroup, 'then'>) {
-    if (prTab.value !== 'catch_up') cameFrom = prTab.value
-
-    const inGroup = group ? steps.value.filter(step => step.group === group) : steps.value
-    const first = inGroup.find(step => !isChecked(step)) ?? inGroup[0]
-    updateSession({ current: first?.key ?? null })
+    const cameFrom = prTab.value === 'catch_up' ? (session.value?.cameFrom ?? NEW_SESSION.cameFrom) : prTab.value
+    updateSession({ current: complete.value ? firstToGoThrough(group) : null, cameFrom })
     prTab.value = 'catch_up'
+  }
+
+  function firstToGoThrough(group?: Exclude<CatchUpGroup, 'then'>): string | null {
+    const inGroup = group ? steps.value.filter(step => step.group === group) : steps.value
+    return (inGroup.find(step => !isChecked(step)) ?? inGroup[0])?.key ?? null
   }
 
   function step(direction: 1 | -1) {
@@ -157,28 +175,41 @@ function createCatchUp() {
   }
 
   function leave() {
-    prTab.value = cameFrom
+    prTab.value = session.value?.cameFrom ?? NEW_SESSION.cameFrom
   }
 
-  // A step listed once stays listed for the session, so answering it checks it instead of dropping it.
-  watch(steps, list => {
-    if (joinedKeys(list) === joinedKeys(ownSession.value?.listed ?? [])) return
+  // A step listed once stays listed for the session, so answering it checks it instead of dropping it. Only
+  // while shown, so a PR only looked at gets no session.
+  watch(
+    () => (shown.value ? steps.value : null),
+    list => {
+      if (!list || joinedKeys(list) === joinedKeys(session.value?.listed ?? [])) return
 
-    updateSession({ listed: list.map(({ key, group }) => ({ key, group })) })
-  })
+      updateSession({ listed: list.map(({ key, group }) => ({ key, group })) })
+    },
+    { immediate: true },
+  )
 
-  // Coming into view is reading it, as opening a thread anywhere is. The step on screen is pinned too, as
-  // after a restart, going back or a new starting point it's only the first unchecked one, and answering
-  // it would move the viewer on.
+  // Coming into view is reading it, as opening a thread anywhere is.
   watch(
     () => (shown.value ? current.value?.key : null),
     key => {
       if (!key) return
 
-      if (ownSession.value?.current !== key) updateSession({ current: key })
       if (!visited.value.has(key)) updateSession({ visited: new Set(visited.value).add(key) })
       const view = currentThread.value
       if (view?.unread) void workspace.markRead(view)
+    },
+    { immediate: true },
+  )
+
+  // The step on screen is pinned once the list is complete, as after a restart, going back or a new starting
+  // point it's only the first unchecked one, and answering it would move the viewer on. Not before: the steps
+  // still to come may come first.
+  watch(
+    () => (shown.value && complete.value ? current.value?.key : null),
+    key => {
+      if (key && session.value?.current !== key) updateSession({ current: key })
     },
     { immediate: true },
   )
@@ -214,8 +245,7 @@ export function useCatchUp() {
   return catchUp
 }
 
-/** For stories: forgets the session. */
+/** For stories: forgets the sessions. */
 export function resetCatchUp() {
-  session.value = null
-  cameFrom = 'conversation'
+  sessions.value = new Map()
 }

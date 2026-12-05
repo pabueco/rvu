@@ -34,6 +34,19 @@ async function reviewedThenAnswered(world = createWorld()) {
   return { world, theirs, t1: thread.key, t9: t9.key, main: main.key }
 }
 
+/** As `reviewedThenAnswered`, without anna's reply: T1's code changed, and nothing waits on the viewer. */
+async function reviewedThenReworked() {
+  const world = createWorld()
+  const { theirs, thread, seeded } = reviewedPr(1, 'h1', 'h2')
+  const t9 = codeThread(theirs, 'T9', { path: 'c.ts', originalRange: { start: 1, end: 1 } })
+  const askedOnC = comment(t9.key, theirs.key, me, '2025-12-31T10:30:00Z')
+  world.github.seed({ ...seeded, threads: [...seeded.threads, t9], events: [...seeded.events, askedOnC] })
+  world.github.setFiles(theirs.key, [fileChange('a.ts'), fileChange('b.ts')])
+  await checkoutWith(world, ['h1', 'h2'], { h2: [fileChange('b.ts')] })
+
+  return { world, t1: thread.key, t9: t9.key }
+}
+
 async function catchingUp() {
   const setup = await reviewedThenAnswered()
   await checkoutWith(setup.world, ['h1', 'h2'], { h2: [fileChange('b.ts')] })
@@ -157,6 +170,32 @@ describe('catch up', () => {
     expect(restarted.catchUp()?.current).toBe(`thread:${t1}`)
   })
 
+  it('after a restart, it opens on the first unchecked step once git has compared', async () => {
+    const { world, t1 } = await reviewedThenReworked()
+    const app = await boot(world)
+    await app.startCatchUp(1)
+    expect(app.catchUp()?.current).toBe(`thread:${t1}`)
+
+    const restarted = await app.restart()
+    await restarted.settle()
+
+    expect(restarted.catchUp()?.current).toBe(`thread:${t1}`)
+  })
+
+  it('g u while git still compares opens on the first unchecked step once it has', async () => {
+    const { world, t1, t9 } = await reviewedThenReworked()
+    const app = await boot(world)
+    // Something already shows the summary, so opening the PR compares at once.
+    ;(await import('~/composables/usePrSummary')).usePrSummary()
+    await app.select('waiting')
+    await app.openThread(t9)
+
+    await app.shortcut('startCatchUp')
+
+    expect(app.prTab()).toBe('catch_up')
+    expect(app.catchUp()?.current).toBe(`thread:${t1}`)
+  })
+
   it('after a restart, answering the step on screen keeps it there', async () => {
     const { app, t1 } = await catchingUp()
     await app.startCatchUp(1)
@@ -277,20 +316,42 @@ describe('catch up', () => {
     expect(app.catchUp()).toBeNull()
   })
 
-  it('back returns into catch up', async () => {
+  it('back returns into catch up as it was left', async () => {
     const world = createWorld()
     world.github.seed(reviewedPr(2, 'k1', 'k2').seeded)
     const { t1 } = await reviewedThenAnswered(world)
     await checkoutWith(world, ['h1', 'h2', 'k1', 'k2'], { h2: [fileChange('b.ts')] })
     const app = await boot(world)
     await app.startCatchUp(1)
+    await app.resolve(t1, true)
+    await app.moveInCatchUp({ key: 'file:b.ts' })
     await app.openPr(2)
 
     await app.back()
 
     expect(app.place().prKey).toBe('o/r#1')
     expect(app.prTab()).toBe('catch_up')
-    expect(app.catchUp()?.current).toBe(`thread:${t1}`)
+    expect(app.catchUp()?.current).toBe('file:b.ts')
+    expect(stepOf(app, `thread:${t1}`)?.checked).toBe(true)
+    expect(stepOf(app, 'file:b.ts')?.read).toBe(true)
+  })
+
+  it('leaving after going back returns to the tab that pr’s catch up started from', async () => {
+    const world = createWorld()
+    world.github.seed(reviewedPr(2, 'k1', 'k2').seeded)
+    await reviewedThenAnswered(world)
+    await checkoutWith(world, ['h1', 'h2', 'k1', 'k2'], { h2: [fileChange('b.ts')] })
+    const app = await boot(world)
+    await app.openFiles(1)
+    await app.startCatchUp(1)
+    await app.startCatchUp(2)
+    expect(app.place().prKey).toBe('o/r#2')
+
+    while (app.place().prKey !== 'o/r#1') await app.back()
+    expect(app.prTab()).toBe('catch_up')
+    await app.leaveCatchUp()
+
+    expect(app.prTab()).toBe('files')
   })
 
   it('a push synced in keeps the current step', async () => {
@@ -306,7 +367,9 @@ describe('catch up', () => {
     await app.settle()
 
     expect(app.catchUp()?.current).toBe('file:b.ts')
-    expect(keys(app)).toEqual(expect.arrayContaining(listed ?? []))
+    // Only h3 changed d.ts, so its step says the push is in.
+    expect(keys(app)).toEqual([...(listed ?? []).slice(0, 2), 'file:d.ts', 'review'])
+    expect(app.catchUp()?.steps.filter(step => step.checked)).toEqual([])
   })
 
   it('all changes lists open comments and every file', async () => {
