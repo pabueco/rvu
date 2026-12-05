@@ -287,6 +287,16 @@ describe('sameFileChanges and sameChanges', () => {
     expect(sameFileChanges(before, restacked)).toBe(true)
   })
 
+  it('count two removals of a file whose base content differs as the same change', () => {
+    // #13150: the base's stores.ts grew between the reviews, and both heads remove it.
+    const removed = (patch: string | null): FileChange => ({ ...file('stores.ts', patch, null), status: 'removed' })
+    const older = removed('@@ -1,2 +0,0 @@\n-a\n-b')
+    const newer = removed('@@ -1,3 +0,0 @@\n-a\n-b\n-c')
+
+    expect(sameFileChanges(older, newer)).toBe(true)
+    expect(sameFileChanges(removed(null), removed(null))).toBe(true)
+  })
+
   it('compare blobs when a patch is missing', () => {
     expect(sameFileChanges(file('a.png', null, 'x'), file('a.png', null, 'x'))).toBe(true)
     expect(sameFileChanges(file('a.png', null, 'x'), file('a.png', null, 'y'))).toBe(false)

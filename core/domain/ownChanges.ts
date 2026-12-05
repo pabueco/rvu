@@ -177,6 +177,9 @@ export function sameFileChanges(older: FileChange | undefined, newer: FileChange
   if (!older && !newer) return true
   if (!older || !newer) return false
 
+  // A removal's patch is the base's content, which says nothing about the head: no file is no file.
+  if (older.status === 'removed' && newer.status === 'removed') return true
+
   // The same changes are the same lines in the same order, so this needs no interdiff, which gives up on big files.
   if (older.patch !== null && newer.patch !== null) {
     if (older.patch === newer.patch) return true
