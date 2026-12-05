@@ -214,7 +214,10 @@ interface StepContext {
   file: FileChange | null
   viewer: string
   status: StepStatus
-  /** On All changes, which a gone comparison falls back to, the code group is open comments, not changed code. */
+  /**
+   * On All changes, which a gone comparison falls back to, the code group is open comments, not changed code,
+   * and a file's diff is the whole PR's.
+   */
   allChanges: boolean
 }
 
@@ -256,11 +259,12 @@ function threadNote(step: ThreadStep, { view, viewer, status, allChanges }: Step
   return view ? whoSpoke(view, viewer) : ''
 }
 
-function fileNote(step: FileStep, { file, status }: StepContext): string {
+function fileNote(step: FileStep, { file, status, allChanges }: StepContext): string {
   if (step.seen) return 'Seen'
   if (status === 'read') return 'Read · not marked seen'
 
-  return file ? `+${file.additions} −${file.deletions}` : ''
+  // The counts are the whole PR's, which only All changes' diff shows: since a starting point, it's less.
+  return file && allChanges ? `+${file.additions} −${file.deletions}` : ''
 }
 
 /** The review step's line about the round, which isn't posted. */

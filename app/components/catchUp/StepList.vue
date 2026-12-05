@@ -6,10 +6,9 @@ import { CATCH_UP_BADGES } from '~/lib/badges'
 import { summaryChanges } from '~/composables/usePrSummary'
 
 // Catch up's steps in the card's groups, each marked by whether it's checked, read or still to do.
-const { steps, current, visited, go } = useCatchUp()
+const { steps, current, visited, remoteFiles, go } = useCatchUp()
 const { findThread, viewer } = useWorkspace()
 const { choice, pushes, pointPushes, fellBack } = useStartingPoint()
-const { sourceFiles } = usePrFiles()
 
 interface Row {
   key: string
@@ -32,14 +31,11 @@ const shownChoice = computed<StartingPointChoice>(() => (fellBack.value ? { kind
 const allChanges = computed(() => shownChoice.value.kind === 'all')
 const hasCode = computed(() => steps.value.some(step => step.group === 'code'))
 
-/** Catch up reads GitHub's version, so these are the files its file steps show. */
-const files = computed(() => (sourceFiles.value.status === 'ready' ? sourceFiles.value.value : []))
-
 function rowOf(step: CatchUpStep): Row {
   const status = stepStatus(step, visited.value)
   const row = stepRow(step, {
     view: step.kind === 'thread' ? findThread(step.threadKey) : null,
-    file: step.kind === 'file' ? (files.value.find(file => file.path === step.path) ?? null) : null,
+    file: step.kind === 'file' ? (remoteFiles.value?.find(file => file.path === step.path) ?? null) : null,
     viewer: viewer.value?.login ?? '',
     status,
     allChanges: allChanges.value,

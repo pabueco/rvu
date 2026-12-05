@@ -388,8 +388,11 @@ describe('stepRow', () => {
     expect(row(thread('waiting'), { view: waiting }).note).toBe('jonas commented')
     expect(row(thread('code'), { view: waiting }).note).toBe('Code changed')
     expect(row(thread('code'), { view: waiting, allChanges: true }).note).toBe('jonas commented')
-    expect(row(file(), { file: fileChange('x.ts', { additions: 3, deletions: 2 }) }).note).toBe('+3 −2')
-    expect(row(file()).note).toBe('')
+    // The whole PR's count, which the diff only shows on All changes.
+    const changed = fileChange('x.ts', { additions: 3, deletions: 2 })
+    expect(row(file(), { file: changed, allChanges: true }).note).toBe('+3 −2')
+    expect(row(file(), { file: changed }).note).toBe('')
+    expect(row(file(), { allChanges: true }).note).toBe('')
 
     expect(row({ kind: 'review', key: 'review', group: 'then', reviewed: false }).note).toBe(
       'Approve, comment or request changes',

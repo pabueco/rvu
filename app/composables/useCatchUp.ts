@@ -191,6 +191,7 @@ function createCatchUp() {
     unchecked,
     currentThread,
     currentFile,
+    remoteFiles,
     start,
     go,
     step,

@@ -19,6 +19,7 @@ import { withWorkspace } from '../../../.storybook/workspace'
 import type { PrFiles } from '~/composables/prFiles/load'
 import { useCatchUp } from '~/composables/useCatchUp'
 import { usePreferences } from '~/composables/usePreferences'
+import { useStartingPoint } from '~/composables/useStartingPoint'
 import Page from './Page.vue'
 
 /**
@@ -78,8 +79,13 @@ export const WaitingOnYouStep = meta.story({ decorators: [startingAtFirst] })
 /** jonas reworked the line under sam's comment without answering: the thread, with the push that changed it. */
 export const CommentStep = meta.story({ decorators: [showing(reworkedWithoutAnswer), startingAt('code')] })
 
-/** The rate limiter s2 added, as it changed since sam's review. */
+/** The rate limiter s2 added, as it changed since sam's review. The PR's whole count would overstate the diff. */
 export const FileStep = meta.story({ decorators: [startingAt('files')] })
+
+/** All changes picked: every file is a step, with how much the PR changed it, which is what its diff shows. */
+export const FileStepOnAllChanges = meta.story({
+  decorators: [withWorkspace({ setup: () => useStartingPoint().pick({ kind: 'all' }) }), startingAt('files')],
+})
 
 /** git hasn't answered the diff of the head sam reviewed: only what waits on sam is listed, and why. */
 export const Comparing = meta.story({
