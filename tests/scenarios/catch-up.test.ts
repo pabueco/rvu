@@ -16,14 +16,22 @@ async function reviewedThenAnswered(world = createWorld()) {
   const t9 = codeThread(theirs, 'T9', { path: 'c.ts', originalRange: { start: 1, end: 1 } })
   const annaReplied = comment(thread.key, theirs.key, anna, '2025-12-31T12:00:00Z')
   const askedOnC = comment(t9.key, theirs.key, me, '2025-12-31T10:30:00Z')
+  // The conversation, which the review step's reply box writes in.
+  const main = codeThread(theirs, 'main', {
+    key: `${theirs.key}:main`,
+    kind: 'main',
+    remoteId: theirs.nodeId,
+    path: null,
+    lineRange: null,
+  })
   world.github.seed({
     ...seeded,
-    threads: [...seeded.threads, t9],
+    threads: [...seeded.threads, t9, main],
     events: [...seeded.events, annaReplied, askedOnC],
   })
   world.github.setFiles(theirs.key, [fileChange('a.ts'), fileChange('b.ts')])
 
-  return { world, theirs, t1: thread.key, t9: t9.key }
+  return { world, theirs, t1: thread.key, t9: t9.key, main: main.key }
 }
 
 async function catchingUp() {
@@ -316,6 +324,38 @@ describe('catch up', () => {
     await app.startCatchUp(1)
 
     expect(keys(app)).toEqual([`thread:${thread.key}`, 'file:a.ts', 'file:b.ts', 'handoff'])
+  })
+
+  it('the review step is checked once you review today’s head', async () => {
+    const { app, main } = await catchingUp()
+    await app.startCatchUp(1)
+
+    await app.setReview(main, 'approve')
+    await app.send(main)
+    await app.passTime(FOCUSED_INTERVAL_MS)
+    await app.settle()
+
+    expect(stepOf(app, 'review')?.checked).toBe(true)
+  })
+
+  it('a review started on a step is submitted at the last step', async () => {
+    const { app, world, theirs, t1, main } = await catchingUp()
+    await app.startCatchUp(1)
+    app.type(t1, 'Part of my review')
+    await app.send(t1, 'review')
+    expect(app.pendingReviewComments()).toHaveLength(1)
+
+    await app.moveInCatchUp({ key: 'review' })
+    await app.setReview(main, 'comment')
+    await app.send(main)
+    await app.passTime(FOCUSED_INTERVAL_MS)
+    await app.settle()
+
+    expect(app.pendingReviewComments()).toEqual([])
+    const reviews = world.github.writes.filter(write => write.method === 'submitReview')
+    expect(reviews).toEqual([
+      { method: 'submitReview', args: [theirs.nodeId, 'comment', '', `review:${theirs.nodeId}`] },
+    ])
   })
 
   it('a closed pr has no last step', async () => {

@@ -23,13 +23,6 @@ const position = computed(() => {
   return `${index + 1} of ${steps.value.length}`
 })
 
-// For now the last step shows only its title, in place of the review or the hand-off.
-const END_TITLES = { review: 'Your review', handoff: 'Hand back to the agent' } as const
-const endTitle = computed(() => {
-  const step = current.value
-  return step?.kind === 'review' || step?.kind === 'handoff' ? END_TITLES[step.kind] : null
-})
-
 // Escape leaves, unless something else used it first, such as an open menu. The editor's own
 // Escape leaves the editor, and a second one then leaves Catch up.
 useHotkeys([
@@ -71,9 +64,8 @@ useHotkeys([
           <FilesFilePane v-if="currentFile" :file="currentFile" />
           <p v-else class="flex-1 flex items-center justify-center text-sm text-muted">Loading…</p>
         </template>
-        <p v-else-if="endTitle" class="flex-1 flex items-center justify-center text-sm text-muted">
-          {{ endTitle }}
-        </p>
+        <CatchUpReviewStep v-else-if="current?.kind === 'review'" />
+        <CatchUpHandoffStep v-else-if="current?.kind === 'handoff'" />
       </div>
     </div>
   </section>

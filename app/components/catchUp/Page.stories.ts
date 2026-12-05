@@ -1,15 +1,20 @@
 import { watch } from 'vue'
 import preview from '../../../.storybook/preview'
 import {
+  agentPushedChecked,
   API,
+  approvingDraft,
   prFiles,
   reviewedFiles,
+  reviewedLatest,
+  reviewedThenPushed,
   reworkedWithoutAnswer,
   twoChangedSinceReview,
   type SummaryFixture,
 } from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
 import { withWorkspace } from '../../../.storybook/workspace'
+import type { PrFiles } from '~/composables/prFiles/load'
 import { useCatchUp } from '~/composables/useCatchUp'
 import Page from './Page.vue'
 
@@ -17,15 +22,18 @@ import Page from './Page.vue'
  * The PR sam reviewed on s1, which jonas pushed to since, open on its page. Each story starts Catch up itself,
  * as the card does, so no step is shown, and so read, before the one it starts at.
  */
-const showing = ({ snapshot, history, seenHeads }: SummaryFixture) =>
+const showing = (
+  { snapshot, history, seenHeads }: SummaryFixture,
+  // The files GitHub lists, which the file steps show, as s2 added the rate limiter among them.
+  files: PrFiles = { ...prFiles, headOid: snapshot.pr.headOid },
+) =>
   withWorkspace({
     repos: [API],
     snapshots: [snapshot],
     history,
     seenHeads,
     selection: { kind: 'pr', prKey: snapshot.pr.key },
-    // The files GitHub lists, which the file steps show, as s2 added the rate limiter among them.
-    prFiles: { ...prFiles, headOid: snapshot.pr.headOid },
+    prFiles: files,
     files: reviewedFiles,
   })
 
@@ -37,19 +45,28 @@ const meta = preview.meta({
 
 const startingAtFirst = withWorkspace({ setup: () => useCatchUp().start() })
 
-/** Starts Catch up at `group` once git's comparison has listed its steps. */
-const startingAt = (group: 'code' | 'files') =>
+/** Runs `then` once git's comparison has listed `group`'s steps, by when the starting point has settled too. */
+const onceListed = (group: 'code' | 'files', then: (catchUp: ReturnType<typeof useCatchUp>) => void) =>
   withWorkspace({
     setup: () => {
       const catchUp = useCatchUp()
       watch(
         () => catchUp.steps.value.some(step => step.group === group),
         listed => {
-          if (listed) catchUp.start(group)
+          if (listed) then(catchUp)
         },
         { immediate: true },
       )
     },
+  })
+
+const startingAt = (group: 'code' | 'files') => onceListed(group, catchUp => catchUp.start(group))
+
+/** Goes to the last step, past the files it lists. */
+const goingTo = (key: 'review' | 'handoff') =>
+  onceListed('files', catchUp => {
+    catchUp.start()
+    catchUp.go(key)
   })
 
 /** jonas's answer under sam's comment waits on sam, and comes first. */
@@ -76,4 +93,20 @@ export const Comparing = meta.story({
     }),
     startingAtFirst,
   ],
+})
+
+/** sam's review of jonas's PR, last: the round in a line, the verdicts, and the main thread's box. */
+export const ReviewStep = meta.story({ decorators: [showing(reviewedThenPushed), goingTo('review')] })
+
+/** Approve picked: its button lit, and the box below asking for an optional comment. */
+export const Approving = meta.story({
+  decorators: [showing(reviewedThenPushed), withWorkspace({ drafts: [approvingDraft] }), goingTo('review')],
+})
+
+/** sam already reviewed today's head, so the step is checked and only leads back. */
+export const Reviewed = meta.story({ decorators: [showing(reviewedLatest), startingAtFirst] })
+
+/** sam's own PR, with coderabbit's comment resolved and the agent's files seen: nothing's left to check. */
+export const OwnPrDone = meta.story({
+  decorators: [showing(agentPushedChecked, agentPushedChecked.prFiles), goingTo('handoff')],
 })

@@ -2,6 +2,7 @@ import { codeThread, comment } from '@core/testing/builders'
 import type { FileChange } from '@core/domain/prFiles'
 import type { SeenHeads } from '@core/domain/startingPoint'
 import type { Actor, ConvEvent, PullRequest, PullSnapshot, PushActivity, ThreadRecord } from '@core/domain/types'
+import type { PrFiles } from '~/composables/prFiles/load'
 import type { StoryHistory } from '../platform/tauri'
 import { fileTextsAt } from './files'
 import { anna, coderabbit, fixAgent, jonas, sam } from './people'
@@ -272,6 +273,9 @@ const storeThread = codeThread(sessionStore, 'T41a', {
 })
 const storeTest = added('app/session/store.test.ts', 1, ["it('drops an expired session', () => {})"])
 
+/** What GitHub lists at p3. */
+const storeAtHead = [storeWith('  if (!session || session.expiresAt < Date.now()) {'), storeTest]
+
 const storePushes = pushHistory(sessionStore, [
   { after: 'p1', before: null, at: sessionStore.createdAt, actor: sam },
   { after: 'p2', before: 'p1', at: hoursAgo(5), actor: fixAgent },
@@ -295,10 +299,29 @@ export const agentPushed: SummaryFixture = {
   history: onBase(sessionStore.baseOid, {
     p1: [storeWith('  if (!session) {')],
     p2: [storeWith('  if (!session || session.expiresAt < Date.now()) {')],
-    p3: [storeWith('  if (!session || session.expiresAt < Date.now()) {'), storeTest],
+    p3: storeAtHead,
   }),
   seenHeads: {
     [sessionStore.key]: { last: { head: 'p3', at: minutesAgo(1) }, before: { head: 'p1', at: hoursAgo(20) } },
+  },
+}
+
+/** The same after sam resolved coderabbit's comment and marked both changed files viewed: nothing's left to check. */
+export const agentPushedChecked: SummaryFixture & { prFiles: PrFiles } = {
+  ...agentPushed,
+  snapshot: {
+    ...agentPushed.snapshot,
+    threads: agentPushed.snapshot.threads.map(thread =>
+      thread.key === storeThread.key ? { ...thread, isResolved: true } : thread,
+    ),
+  },
+  prFiles: {
+    prKey: sessionStore.key,
+    headOid: sessionStore.headOid,
+    remote: { status: 'ready', value: storeAtHead },
+    local: { status: 'unavailable', reason: 'no_checkout' },
+    viewed: Object.fromEntries(storeAtHead.map(file => [file.path, 'viewed'])),
+    localMarks: {},
   },
 }
 
