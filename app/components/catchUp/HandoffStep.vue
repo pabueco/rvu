@@ -2,6 +2,7 @@
 import { threadsForAgent } from '@core/domain/threadForAgent'
 import { plural } from '@core/domain/words'
 import { uncheckedCount } from '@core/views/catchUp'
+import { sinceStatus } from '@core/views/filesSince'
 import { forAgentThreads } from '@core/views/summaryCard'
 import { summaryChanges } from '~/composables/usePrSummary'
 
@@ -15,13 +16,17 @@ const heading = computed(() =>
   left.value === 0 ? 'Everything checked' : `${plural(left.value, 'step')} not checked yet`,
 )
 
-/** Until git answers, which comments' code changed isn't known, so neither is what's left for an agent. */
-const comparing = computed(() => summaryChanges.value?.kind === 'loading')
+/** Until git answers, or when it couldn't, which comments' code changed isn't known, so neither is what's left for an agent. */
+const unknown = computed(() => {
+  const kind = summaryChanges.value?.kind
+  return kind === 'loading' || kind === 'failed' || kind === 'unknown_parent'
+})
 const forAgent = computed(() => forAgentThreads(currentCountedThreads.value, summaryChanges.value))
-const nothingOpen = computed(() => !comparing.value && forAgent.value.length === 0)
+const nothingOpen = computed(() => !unknown.value && forAgent.value.length === 0)
 
 const openLine = computed(() => {
-  if (comparing.value) return 'Comparing…'
+  // "Comparing…", "Couldn’t compare" or "Can’t tell what changed", as the step list says.
+  if (unknown.value) return sinceStatus(summaryChanges.value, false, 0).text
   if (nothingOpen.value) return 'Nothing open to hand back'
 
   return `${plural(forAgent.value.length, 'open comment')} whose code didn’t change`
@@ -43,7 +48,7 @@ function copyForAgent() {
           icon="i-lucide-bot"
           variant="outline"
           color="neutral"
-          :disabled="comparing"
+          :disabled="unknown"
           @click="copyForAgent"
         />
         <p class="text-sm text-muted">{{ openLine }}</p>

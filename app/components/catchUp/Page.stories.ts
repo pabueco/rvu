@@ -19,6 +19,7 @@ import { withWorkspace } from '../../../.storybook/workspace'
 import type { PrFiles } from '~/composables/prFiles/load'
 import { useCatchUp } from '~/composables/useCatchUp'
 import { usePreferences } from '~/composables/usePreferences'
+import { summaryChanges } from '~/composables/usePrSummary'
 import { useStartingPoint } from '~/composables/useStartingPoint'
 import Page from './Page.vue'
 
@@ -136,5 +137,37 @@ export const HandoffWithWorkLeft = meta.story({
     showing(agentPushedWithWorkLeft),
     withWorkspace({ setup: () => void usePreferences().setCountedBots(['coderabbitai']) }),
     goingTo('handoff'),
+  ],
+})
+
+/** git failed the diff of the head sam last looked at, so what's still open for an agent isn't known. */
+export const HandoffCouldntCompare = meta.story({
+  decorators: [
+    showing({
+      ...agentPushedWithWorkLeft,
+      history: {
+        ...agentPushedWithWorkLeft.history,
+        diffs: {
+          ...agentPushedWithWorkLeft.history.diffs,
+          [`${agentPushedWithWorkLeft.snapshot.pr.baseOid}..p1`]: 'failing',
+        },
+      },
+    }),
+    withWorkspace({
+      setup: () => {
+        void usePreferences().setCountedBots(['coderabbitai'])
+        // No file steps come to wait for, and by the failure the starting point has settled.
+        watch(
+          () => summaryChanges.value?.kind === 'failed',
+          failed => {
+            if (!failed) return
+
+            useCatchUp().start()
+            useCatchUp().go('handoff')
+          },
+          { immediate: true },
+        )
+      },
+    }),
   ],
 })
