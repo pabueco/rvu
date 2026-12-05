@@ -161,6 +161,24 @@ export const reviewedThenPushed: SummaryFixture = {
   },
 }
 
+const rateLimiter = added('server/rateLimit.ts', 1, [
+  'export function rateLimit({ perMinute }: { perMinute: number }) {',
+])
+
+/** The same PR where s2 also added the rate limiter the Files tab lists, so two of its files changed since sam's review. */
+export const twoChangedSinceReview: SummaryFixture = {
+  ...reviewedThenPushed,
+  history: {
+    ...reviewedThenPushed.history,
+    ...onBase(rateLimit.baseOid, {
+      s0: [asked],
+      s1: [asked, limitTest],
+      s2: [reworked, limitTest, rateLimiter],
+      s3: [reworked, limitTest, rateLimiter],
+    }),
+  },
+}
+
 // The same PR stacked on jonas's export-queue PR, which isn't saved. s0 and s1 went onto q0, a queue head whose
 // push GitHub left off this PR's timeline, so the timeline names only q1, the head the queue was restacked from
 // later. Nothing names q0, so their own changes can't be told from the queue's.

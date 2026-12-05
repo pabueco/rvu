@@ -11,6 +11,7 @@ import {
   prs,
   reviewedThenPushed,
   snapshots,
+  twoChangedSinceReview,
   type SummaryFixture,
 } from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
@@ -80,7 +81,7 @@ const showing = ({ snapshot, history, seenHeads }: SummaryFixture, ahead = 0, { 
 export const SinceYourReview = meta.story({ decorators: [showing(reviewedThenPushed)] })
 
 /** The files the pushes changed first, the others folded into one dim group. */
-export const UnchangedFolded = meta.story({ decorators: [showing(reviewedThenPushed)] })
+export const UnchangedFolded = meta.story({ decorators: [showing(twoChangedSinceReview)] })
 
 /** The group unfolded, its files listed in folders as the others are. */
 export const UnchangedOpen = meta.story({ decorators: [showing(reviewedThenPushed, 0, { unfolded: true })] })
