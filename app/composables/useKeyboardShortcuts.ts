@@ -62,7 +62,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
   const toast = useToast()
   const attempt = useAttempt()
 
-  /** Brings up PR view, from a smart folder with the open thread's PR. Says whether a PR is on its own page now. */
+  /** From a smart folder, brings up the open thread's PR in PR view. Says whether a PR is on its own page now. */
   function ensurePrView(): boolean {
     if (isPage(selection.value)) return false
     if (selection.value.kind === 'folder') {

@@ -63,7 +63,7 @@ const groups = computed<Group[]>(() => {
 })
 
 /** While the comparison isn't in, or failed, why only the waiting steps are listed. */
-const status = computed(() => {
+const compareStatus = computed(() => {
   const changes = summaryChanges.value
   if (changes?.kind !== 'loading' && changes?.kind !== 'failed' && changes?.kind !== 'unknown_parent') return null
 
@@ -84,8 +84,8 @@ useScrollIntoView(currentRow, () => true)
 <template>
   <nav class="min-h-0 overflow-y-auto p-2 space-y-4" aria-label="Steps">
     <template v-for="group in groups" :key="group.key">
-      <AppTooltip v-if="status && group.key === statusBefore" :text="status.tip ?? undefined">
-        <p class="px-2 text-sm text-muted">{{ status.text }}</p>
+      <AppTooltip v-if="compareStatus && group.key === statusBefore" :text="compareStatus.tip ?? undefined">
+        <p class="px-2 text-sm text-muted">{{ compareStatus.text }}</p>
       </AppTooltip>
 
       <section>
