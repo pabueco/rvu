@@ -222,7 +222,7 @@ describe('pushesLoading', () => {
 
   it('is done once every push has one, failed or not', () => {
     const changes = answers('push:p1', 'push:p2')
-    changes.set('push:p3', { kind: 'failed' } as ChangesSinceResult)
+    changes.set('push:p3', { kind: 'failed', reason: 'git broke' })
 
     expect(pushesLoading(pushes, changes)).toBe(false)
   })
