@@ -312,6 +312,9 @@ export function keysByRepo(prs: readonly Pick<PullRequest, 'repo' | 'key'>[]): M
 
 export const makePrKey = (repo: string, number: number) => `${repo}#${number}`
 
+/** The PR's details were saved before GitHub's last `updatedAt` for it, or never. */
+export const detailsBehind = (s: PullSnapshot) => s.detailUpdatedAt !== s.pr.updatedAt
+
 export function needsDetail(s: PullSnapshot): boolean {
-  return s.pr.status === 'open' && s.detailUpdatedAt !== s.pr.updatedAt
+  return s.pr.status === 'open' && detailsBehind(s)
 }

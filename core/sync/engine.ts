@@ -1,5 +1,12 @@
 import { deriveRole, ROLE_ORDER } from '../domain/roles'
-import { needsDetail, type PrSignals, type PullRequest, type PullSnapshot, type Viewer } from '../domain/types'
+import {
+  detailsBehind,
+  needsDetail,
+  type PrSignals,
+  type PullRequest,
+  type PullSnapshot,
+  type Viewer,
+} from '../domain/types'
 import { diffIndex } from './diffIndex'
 import { HostError, type HostAdapter, type PullThreadStates, type Store } from './interfaces'
 import { buildPushEvents, wantsPushActivity } from './pushes'
@@ -80,7 +87,7 @@ function readBeforeBaseChanges(s: PullSnapshot): boolean {
  * before base changes were read. Unlike sweeps, this covers merged and closed PRs too, as ones
  * found by branch or never involved have no details yet.
  */
-const readsAgainOnOpen = (s: PullSnapshot) => s.detailUpdatedAt !== s.pr.updatedAt || readBeforeBaseChanges(s)
+const readsAgainOnOpen = (s: PullSnapshot) => detailsBehind(s) || readBeforeBaseChanges(s)
 
 /** Runs sync against the two interfaces. Knows nothing about GitHub or SQL. */
 export class SyncEngine {
