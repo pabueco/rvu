@@ -190,12 +190,12 @@ describe('pushMenuEntries', () => {
       pushes.map(p => [p.key, ready({ pushes: [{ push: p, restacked: keys.includes(p.key) }] })]),
     )
 
-  it('numbers pushes past restacks and folds them', () => {
+  it('folds restacks between pushes', () => {
     expect(pushMenuEntries(pushes, restackedAt('push:p3'), 'main')).toEqual([
-      { kind: 'push', push: pushes[3], label: 'Last push' },
+      { kind: 'push', push: pushes[3] },
       { kind: 'restacks', count: 1, text: 'Restacked onto main · no changes of its own' },
-      { kind: 'push', push: pushes[1], label: 'Last 2 pushes' },
-      { kind: 'push', push: pushes[0], label: 'Last 3 pushes' },
+      { kind: 'push', push: pushes[1] },
+      { kind: 'push', push: pushes[0] },
     ])
   })
 
@@ -210,26 +210,21 @@ describe('pushMenuEntries', () => {
     expect(entries).toHaveLength(3)
   })
 
-  it("counts a push it can't tell about as a step, not a restack", () => {
+  it("keeps a push it can't tell about, not as a restack", () => {
     const changes = restackedAt('push:p2', 'push:p3').set('push:p3', { kind: 'unknown_parent' })
 
     expect(pushMenuEntries(pushes, changes, 'main')).toEqual([
-      { kind: 'push', push: pushes[3], label: 'Last push' },
-      { kind: 'push', push: pushes[2], label: 'Last 2 pushes' },
+      { kind: 'push', push: pushes[3] },
+      { kind: 'push', push: pushes[2] },
       { kind: 'restacks', count: 1, text: 'Restacked onto main · no changes of its own' },
-      { kind: 'push', push: pushes[0], label: 'Last 3 pushes' },
+      { kind: 'push', push: pushes[0] },
     ])
   })
 
-  it('counts a push whose changes aren’t loaded as a step', () => {
+  it('keeps a push whose changes aren’t loaded', () => {
     const entries = pushMenuEntries(pushes, new Map(), 'main')
 
-    expect(entries.map(entry => (entry.kind === 'push' ? entry.label : 'restacks'))).toEqual([
-      'Last push',
-      'Last 2 pushes',
-      'Last 3 pushes',
-      'Last 4 pushes',
-    ])
+    expect(entries.map(entry => entry.kind)).toEqual(['push', 'push', 'push', 'push'])
   })
 
   it('leaves out the push that made the branch and those past the limit', () => {

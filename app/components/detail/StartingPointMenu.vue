@@ -109,7 +109,7 @@ const pushItems = computed((): PickerItem[] => {
 
     const { push } = entry
     return {
-      ...choiceItem({ kind: 'push', key: push.key }, entry.label),
+      ...choiceItem({ kind: 'push', key: push.key }, push.actor ?? 'Someone'),
       description: pushDetail(push),
       suffix: agoLabel(push.at, now.value, push.approx),
     }

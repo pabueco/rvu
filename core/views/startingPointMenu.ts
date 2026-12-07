@@ -129,10 +129,10 @@ export function pushDescription(
   return parts.length > 0 ? parts.join(' · ') : NOTHING_NEW
 }
 
-type PushMenuEntry = { kind: 'push'; push: PrPush; label: string } | { kind: 'restacks'; count: number; text: string }
+export type PushMenuEntry = { kind: 'push'; push: PrPush } | { kind: 'restacks'; count: number; text: string }
 
 /**
- * The From a push entries, newest first, numbered past restacks; runs of restacks fold into one line.
+ * The From a push entries, newest first; runs of restacks fold into one line.
  * `changes` is keyed by the push each result starts at, and `base` is the branch the PR targets.
  */
 export function pushMenuEntries(
@@ -145,12 +145,10 @@ export function pushMenuEntries(
     .reverse()
     .slice(0, MENU_PUSHES)
   const entries: PushMenuEntry[] = []
-  let steps = 0
 
   for (const push of listed) {
     if (!onlyRestacked(push, changes.get(push.key))) {
-      steps += 1
-      entries.push({ kind: 'push', push, label: stepLabel(steps) })
+      entries.push({ kind: 'push', push })
       continue
     }
 
@@ -164,8 +162,6 @@ export function pushMenuEntries(
 
   return entries
 }
-
-const stepLabel = (steps: number) => (steps === 1 ? 'Last push' : `Last ${steps} pushes`)
 
 function onlyRestacked(push: PrPush, result: ChangesSinceResult | undefined): boolean {
   if (result?.kind !== 'ready') return false
