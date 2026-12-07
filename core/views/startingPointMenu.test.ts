@@ -90,6 +90,11 @@ describe('reviewRow', () => {
     expect(reviewRow(review('me', { reviewState: 'CHANGES_REQUESTED' }), 'me')).toBe('You · requested changes')
     expect(reviewRow(review('linus'), 'me')).toBe('linus · approved')
   })
+
+  it('reads any other review as commented', () => {
+    expect(reviewRow(review('coderabbit', { reviewState: 'COMMENTED' }), 'me')).toBe('coderabbit · commented')
+    expect(reviewRow(review('linus', { reviewState: 'DISMISSED' }), 'me')).toBe('linus · commented')
+  })
 })
 
 describe('filesChangedSince', () => {
@@ -98,8 +103,10 @@ describe('filesChangedSince', () => {
     expect(filesChangedSince(ready())).toBe('Nothing new')
   })
 
-  it('says when it couldn’t compare, and nothing while it loads', () => {
+  it('says why it couldn’t compare, and nothing while it loads', () => {
     expect(filesChangedSince({ kind: 'failed', reason: 'git broke' })).toBe('Couldn’t compare')
+    expect(filesChangedSince({ kind: 'unknown_parent' })).toBe('Can’t tell: GitHub is missing the parent’s push')
+    expect(filesChangedSince({ kind: 'gone', note: GONE_NOTE })).toBe('Earlier version gone')
     expect(filesChangedSince(undefined)).toBeUndefined()
   })
 })

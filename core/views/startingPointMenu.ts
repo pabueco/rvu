@@ -1,7 +1,6 @@
 // What the starting point picker says: its labels, and what changed for each review and push row.
 import type { PrPush } from '../domain/prPushes'
 import { choiceKey, sincePush, type SinceHead, type StartingPointChoice } from '../domain/startingPoint'
-import { reviewVerdict } from '../domain/threadActivity'
 import { sameLogin } from '../domain/threadState'
 import type { ThreadView } from '../domain/threadView'
 import type { ConvEvent, PullRequest } from '../domain/types'
@@ -12,6 +11,14 @@ import type { ChangesSince, ChangesSinceResult } from './changesSince'
 export const MENU_PUSHES = 10
 
 const NOTHING_NEW = 'Nothing new'
+const CANT_TELL = 'Can’t tell: GitHub is missing the parent’s push'
+const COULDNT_COMPARE = 'Couldn’t compare'
+
+/** A review row's verdict. A comment, or a review since dismissed, reads as commented. */
+const REVIEW_VERBS: Record<string, string> = {
+  APPROVED: 'approved',
+  CHANGES_REQUESTED: 'requested changes',
+}
 
 /** The changed files the comment steps don't already cover, given all the PR's threads. */
 export function otherFiles(threads: ThreadView[], changes: ChangesSince): string[] {
@@ -51,13 +58,17 @@ export function reviewRow(review: ConvEvent, viewer: string): string {
   const login = review.actor?.login
   const who = sameLogin(login, viewer) ? 'You' : (login ?? 'Someone')
 
-  return `${who} · ${reviewVerdict(review).verb}`
+  const verb = REVIEW_VERBS[review.reviewState ?? ''] ?? 'commented'
+
+  return `${who} · ${verb}`
 }
 
 /** A review row's description: "3 files changed since". Undefined while it loads. */
 export function filesChangedSince(result: ChangesSinceResult | undefined): string | undefined {
   if (!result) return undefined
-  if (result.kind !== 'ready') return 'Couldn’t compare'
+  if (result.kind === 'unknown_parent') return CANT_TELL
+  if (result.kind === 'gone') return 'Earlier version gone'
+  if (result.kind !== 'ready') return COULDNT_COMPARE
 
   const files = result.changes.files.length
   return files > 0 ? `${plural(files, 'file')} changed since` : NOTHING_NEW
@@ -101,8 +112,8 @@ export function pushDescription(
   threads: ThreadView[],
 ): string | undefined {
   if (!result) return undefined
-  if (result.kind === 'unknown_parent') return 'Can’t tell: GitHub is missing the parent’s push'
-  if (result.kind !== 'ready') return 'Couldn’t compare'
+  if (result.kind === 'unknown_parent') return CANT_TELL
+  if (result.kind !== 'ready') return COULDNT_COMPARE
 
   const { changes } = result
   if (changes.pushes.length > 0 && changes.pushes.every(entry => entry.restacked)) {

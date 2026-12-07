@@ -4,7 +4,7 @@ import { SqliteStore } from '@adapters/store/sqliteStore'
 import { contentKey } from '@core/domain/prFiles'
 import type { ConvEvent } from '@core/domain/types'
 import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
-import { pushCompares } from '@core/views/startingPointMenu'
+import { pushCompares, reviewCompares } from '@core/views/startingPointMenu'
 import { anna, comment, fileChange, pr, snapshot } from '@core/testing/builders'
 import { boot, SAVE_DELAY_MS } from './harness/driver'
 import { CHECKOUT, checkoutWith, reviewedPr } from './harness/reviewedPr'
@@ -285,6 +285,32 @@ describe('the summary of what changed', () => {
       ['h1', 'h2'],
       ['h1', 'h2'],
     ])
+  })
+
+  it('opening the menu compares since each review, keyed by its reviewer', async () => {
+    const world = createWorld()
+    world.github.seed(reviewedPr(1, 'h1', 'h2').seeded)
+    // Since the viewer's review on h1, h2 rewrote a.ts and added b.ts.
+    await checkoutWith(world, ['h1', 'h2'], { h2: [fileChange('b.ts')] })
+    const app = await boot(world)
+    await app.openPr(1)
+    const { useMenuChanges } = await import('~/composables/usePrSummary')
+    const { useStartingPoint } = await import('~/composables/useStartingPoint')
+    const { options } = useStartingPoint()
+    const reviews = () => options.value.flatMap(option => (option.section === 'reviews' ? [option.review] : []))
+    const menuOpen = ref(false)
+    const menuChanges = useMenuChanges(
+      () => reviewCompares(reviews(), { head: 'h2', at: '2026-01-01T00:00:00Z' }),
+      menuOpen,
+    )
+    await app.settle()
+    expect(menuChanges.value.size).toBe(0)
+
+    menuOpen.value = true
+    await app.settle()
+
+    const sinceReview = menuChanges.value.get('review:me')
+    expect(sinceReview?.kind === 'ready' && [...sinceReview.changes.files].sort()).toEqual(['a.ts', 'b.ts'])
   })
 
   it("opening the menu again while a push's compares are still loading doesn't ask for them again", async () => {

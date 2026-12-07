@@ -154,9 +154,10 @@ describe('latestReviews', () => {
   })
 
   it('leaves out the author’s own', () => {
-    const s = snapshot(theirs, { events: [review('r1', T1, { actor: anna })] })
+    const linuss = review('r2', T1, { actor: linus })
+    const s = snapshot(theirs, { events: [review('r1', T2, { actor: anna }), linuss] })
 
-    expect(latestReviews(s)).toEqual([])
+    expect(latestReviews(s)).toEqual([linuss])
   })
 
   it('lists people before bots, each by latest first', () => {
