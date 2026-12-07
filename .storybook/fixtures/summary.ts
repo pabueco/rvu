@@ -343,6 +343,30 @@ export const agentPushedWaiting: SummaryFixture = {
   },
 }
 
+const storeTestThread = codeThread(sessionStore, 'T41c', {
+  path: 'app/session/store.test.ts',
+  lineRange: { start: 1, end: 1 },
+  originalRange: { start: 1, end: 1 },
+  place: { subject: 'lines', side: 'new', startSide: 'new', start: 1, end: 1 },
+  url: `${sessionStore.url}#discussion_T41c`,
+})
+
+/**
+ * The same, where jonas asked about the agent's test after its last push. From that push on, his question is listed
+ * and coderabbit's comment is quiet, as p3 left its line alone, and both wait on sam.
+ */
+export const agentPushedAsked: SummaryFixture = {
+  ...agentPushed,
+  snapshot: {
+    ...agentPushed.snapshot,
+    threads: [...agentPushed.snapshot.threads, storeTestThread],
+    events: [
+      ...agentPushed.snapshot.events,
+      said(storeTestThread, jonas, minutesAgo(30), 'Should this also check a session that expires right now?', 'p3'),
+    ],
+  },
+}
+
 // anna's settings PR, which asks for sam's review. sam hasn't opened or reviewed it.
 
 const settingsLayout: PullRequest = { ...prs.settingsLayout, headOid: 'n3' }

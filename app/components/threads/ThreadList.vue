@@ -87,7 +87,15 @@ const forAgent = computed(() => {
   return forAgentThreads(currentGroups.value, summaryChanges.value)
 })
 
-const toCopyForAgent = (group: ViewGroup) => (group.key === 'needs_you' ? forAgent.value : [])
+/** The section that offers Copy for agent: the first Needs you on screen, as the unfolded line can have another below it. */
+const copyForAgentSection = computed(() => {
+  const needsYou = entries.value.find(
+    entry => entry.kind === 'section' && entry.group.key === 'needs_you' && entry.group.threads.length > 0,
+  )
+  return needsYou?.key
+})
+
+const toCopyForAgent = (entry: SectionEntry) => (entry.key === copyForAgentSection.value ? forAgent.value : [])
 
 const emptyMessage = computed(() => {
   if (!repos.value.length) return 'Add a repo to see its threads.'
@@ -151,16 +159,14 @@ const emptyMessage = computed(() => {
               :collapsed="entry.collapsed"
               @toggle="toggle(groupKey(entry.group.key), entry.group.collapsedByDefault ?? false)"
             >
-              <template v-if="toResolve(entry.group).length || toCopyForAgent(entry.group).length" #actions>
-                <AppTooltip v-if="toCopyForAgent(entry.group).length" text="Copy these comments for an agent">
+              <template v-if="toResolve(entry.group).length || toCopyForAgent(entry).length" #actions>
+                <AppTooltip v-if="toCopyForAgent(entry).length" text="Copy these comments for an agent">
                   <UButton
-                    :label="`Copy ${toCopyForAgent(entry.group).length} for agent`"
+                    :label="`Copy ${toCopyForAgent(entry).length} for agent`"
                     size="xs"
                     variant="ghost"
                     color="neutral"
-                    @click="
-                      copy(threadsForAgent(toCopyForAgent(entry.group)), 'comments for an agent', { showText: false })
-                    "
+                    @click="copy(threadsForAgent(toCopyForAgent(entry)), 'comments for an agent', { showText: false })"
                   />
                 </AppTooltip>
                 <AppTooltip v-if="toResolve(entry.group).length" text="Resolve these threads on GitHub">
