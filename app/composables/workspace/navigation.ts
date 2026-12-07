@@ -50,6 +50,9 @@ watch(
   { flush: 'sync' },
 )
 
+/** Whether the PR's page is already on screen, which selecting it again doesn't arrive at. */
+const onPrPage = (prKey: string) => selection.value.kind === 'pr' && selection.value.prKey === prKey
+
 /** Arriving at a PR's page: a look to record, and a pick to start over. */
 function arriveAt(prKey: string) {
   arrivedAt.value = { prKey, head: snapshots.value.get(prKey)?.pr.headOid ?? null, at: nowIso() }
@@ -58,9 +61,10 @@ function arriveAt(prKey: string) {
 
 /** Not `arriving` when showing a place again, which doesn't count as looking at its PR. */
 export function select(next: Selection, { arriving = true } = {}) {
+  const arrives = arriving && next.kind === 'pr' && !onPrPage(next.prKey)
   selection.value = next
   arrivedAt.value = null
-  if (arriving && next.kind === 'pr') arriveAt(next.prKey)
+  if (arrives) arriveAt(next.prKey)
   selectedThreadKey.value = null
   autoOpened = null
   if (next.kind === 'pr') void openDefaultThreadOnceLoaded(next.prKey)
@@ -146,9 +150,10 @@ async function openDefaultThreadOnceLoaded(prKey: string) {
  * PR's default thread on the way, and with that mark an unrelated thread read.
  */
 export async function openInPrView(view: ThreadView, { arriving = true } = {}) {
+  const arrives = arriving && !onPrPage(view.pr.key)
   selection.value = { kind: 'pr', prKey: view.pr.key }
   arrivedAt.value = null
-  if (arriving) arriveAt(view.pr.key)
+  if (arrives) arriveAt(view.pr.key)
   autoOpened = null
   if (selectedThreadKey.value !== view.thread.key) await openThread(view)
   await loadPr(view.pr.key)

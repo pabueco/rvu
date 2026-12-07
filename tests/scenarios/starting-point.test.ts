@@ -143,6 +143,16 @@ describe('a pick per visit', () => {
     expect(app.startingPoint()).toEqual({ kind: 'review', login: 'me' })
   })
 
+  it('selecting the pr already on screen keeps the pick', async () => {
+    const { app } = await reviewedAndPushed()
+    await app.openPr(1)
+    await app.pickStartingPoint({ kind: 'review', login: 'me' })
+
+    await app.openPr(1)
+
+    expect(app.startingPoint()).toEqual({ kind: 'review', login: 'me' })
+  })
+
   it('leaving and coming back starts on all changes', async () => {
     const { app } = await reviewedAndPushed()
     await app.openPr(1)
