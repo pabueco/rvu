@@ -1,5 +1,11 @@
+import type { PrPush } from '../domain/prPushes'
+import type { StartingPointChoice, SinceHead } from '../domain/startingPoint'
+import { sameLogin } from '../domain/threadState'
+import type { TimelineItem } from '../domain/threadTimeline'
 import type { ThreadView } from '../domain/threadView'
+import { capitalizeFirst, plural } from '../domain/words'
 import type { ChangesState } from './changesSince'
+import { OVERVIEW_GROUP, type ViewGroup } from './threadViews'
 
 /** The open comments whose code didn't change, for Copy for agent. Empty while comparing or after a failure. */
 export function forAgentThreads(counted: ThreadView[], changes: ChangesState | null): ThreadView[] {
@@ -9,4 +15,106 @@ export function forAgentThreads(counted: ThreadView[], changes: ChangesState | n
 
   const changedKeys = new Set(changes.changes.threads)
   return counted.filter(view => !changedKeys.has(view.thread.key))
+}
+
+/** When "since" starts for messages: a push's own time, else the point's. */
+export function sinceTime(choice: StartingPointChoice, point: SinceHead, pushes: PrPush[]): string {
+  if (choice.kind !== 'push') return point.at
+
+  return pushes.find(push => push.key === choice.key)?.at ?? point.at
+}
+
+export interface SinceFilter {
+  since: string
+  /** Followed threads whose code changed. Null until the comparison is in, or when it failed. */
+  changedThreads: ReadonlySet<string> | null
+}
+
+/** A thread is listed when someone wrote in it since, or its code changed. */
+export function isListed(view: ThreadView, filter: SinceFilter): boolean {
+  if (view.messages.some(message => message.at > filter.since)) return true
+
+  return filter.changedThreads?.has(view.thread.key) ?? false
+}
+
+export interface FilteredGroups {
+  /** The overview and main groups as they were. The other sections hold only listed threads, and empty ones go. */
+  groups: ViewGroup[]
+  /** The threads of those sections that aren't listed, in section order. */
+  quiet: ThreadView[]
+  /** Listed threads, the description left out, for the tab's count. */
+  listed: number
+}
+
+const isPinned = (group: ViewGroup) => group.key === OVERVIEW_GROUP || group.key === 'main'
+
+export function filterGroups(groups: ViewGroup[], filter: SinceFilter): FilteredGroups {
+  const kept: ViewGroup[] = []
+  const quiet: ThreadView[] = []
+  let listed = 0
+
+  for (const group of groups) {
+    if (isPinned(group)) {
+      kept.push(group)
+      if (group.key !== OVERVIEW_GROUP) listed += group.threads.filter(view => isListed(view, filter)).length
+      continue
+    }
+
+    const shown = group.threads.filter(view => isListed(view, filter))
+    quiet.push(...group.threads.filter(view => !isListed(view, filter)))
+    listed += shown.length
+    if (shown.length === 0) continue
+
+    // A settled section is folded to hide what's done, but its listed threads are the news.
+    const settled = group.key === 'done' || group.key === 'resolved'
+    kept.push({ ...group, threads: shown, ...(settled && { collapsedByDefault: false }) })
+  }
+
+  return { groups: kept, quiet, listed }
+}
+
+export type CompareStatus = 'loading' | 'failed' | 'ready'
+
+const COULDNT_TELL = 'couldn’t tell whose code changed'
+
+/** The folded line's words. Null when there's nothing to fold and nothing comparing. */
+export function quietLine(
+  quiet: ThreadView[],
+  input: { when: string; viewer: string; status: CompareStatus },
+): string | null {
+  if (input.status === 'loading') return 'Comparing…'
+
+  const failure = input.status === 'failed' ? COULDNT_TELL : null
+  if (quiet.length === 0) return failure && capitalizeFirst(failure)
+
+  const parts = [`${plural(quiet.length, 'thread')} quiet ${input.when}`]
+  const waiting = quiet.filter(view => view.state === 'waiting')
+  if (waiting.length > 0) parts.push(waitingClause(waiting, input.viewer))
+  if (failure) parts.push(failure)
+
+  return parts.join(' · ')
+}
+
+function waitingClause(waiting: ThreadView[], viewer: string): string {
+  const names = [...new Set(waiting.flatMap(view => waitedOn(view, viewer)))]
+  if (names.length === 0) return `${waiting.length} waiting`
+
+  return `${waiting.length} waiting on ${names.join(', ')}`
+}
+
+/** Who a waiting thread waits on: the PR's author, or on your own PR the others who wrote in the thread. */
+export function waitedOn(view: ThreadView, viewer: string): string[] {
+  const author = view.pr.author?.login
+  if (author && !sameLogin(author, viewer)) return [author]
+
+  const others = view.messages.flatMap(message =>
+    message.actor && !sameLogin(message.actor.login, viewer) ? [message.actor.login] : [],
+  )
+  return [...new Set(others)]
+}
+
+/** The key of the timeline item the "Since…" line sits before: the first one after `since`. */
+export function sinceLineBefore(items: TimelineItem[], since: string): string | null {
+  const next = items.find(item => (item.kind === 'message' ? item.event.at : item.at) > since)
+  return next?.key ?? null
 }
