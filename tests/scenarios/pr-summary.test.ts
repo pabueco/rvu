@@ -4,7 +4,7 @@ import { SqliteStore } from '@adapters/store/sqliteStore'
 import { contentKey } from '@core/domain/prFiles'
 import type { ConvEvent } from '@core/domain/types'
 import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
-import { pushCompares, reviewCompares } from '@core/views/startingPointMenu'
+import { optionCompares, pushCompares } from '@core/views/startingPointMenu'
 import { anna, comment, fileChange, pr, snapshot } from '@core/testing/builders'
 import { boot, SAVE_DELAY_MS } from './harness/driver'
 import { CHECKOUT, checkoutWith, reviewedPr } from './harness/reviewedPr'
@@ -297,10 +297,9 @@ describe('the summary of what changed', () => {
     const { useMenuChanges } = await import('~/composables/usePrSummary')
     const { useStartingPoint } = await import('~/composables/useStartingPoint')
     const { options } = useStartingPoint()
-    const reviews = () => options.value.flatMap(option => (option.section === 'reviews' ? [option.review] : []))
     const menuOpen = ref(false)
     const menuChanges = useMenuChanges(
-      () => reviewCompares(reviews(), { head: 'h2', at: '2026-01-01T00:00:00Z' }),
+      () => optionCompares(options.value, { head: 'h2', at: '2026-01-01T00:00:00Z' }),
       menuOpen,
     )
     await app.settle()

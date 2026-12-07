@@ -1,20 +1,22 @@
 import { describe, expect, it } from 'vitest'
-import { codeThread, pr } from '../testing/builders'
+import { anna, codeThread, comment, pr } from '../testing/builders'
 import type { PrPush } from '../domain/prPushes'
 import type { ThreadView } from '../domain/threadView'
 import type { ConvEvent, ThreadRecord } from '../domain/types'
 import { GONE_NOTE, type ChangesSince, type ChangesSinceResult } from './changesSince'
 import {
-  filesChangedSince,
+  allChangesDescription,
   MENU_PUSHES,
+  optionCompares,
   pointLabel,
   pushCompares,
   pushDescription,
   pushesLoading,
   pushMenuEntries,
-  reviewCompares,
-  reviewRow,
+  reviewerName,
+  sinceDescription,
 } from './startingPointMenu'
+import type { ViewGroup } from './threadViews'
 
 const PULL = pr(1, { baseRef: 'main', stats: { additions: 1, deletions: 1, changedFiles: 4 } })
 
@@ -86,29 +88,48 @@ describe('pointLabel', () => {
   })
 })
 
-describe('reviewRow', () => {
-  it('names the reviewer, you as You, and the verdict', () => {
-    expect(reviewRow(review('me', { reviewState: 'CHANGES_REQUESTED' }), 'me')).toBe('You · requested changes')
-    expect(reviewRow(review('linus'), 'me')).toBe('linus · approved')
-  })
-
-  it('reads any other review as commented', () => {
-    expect(reviewRow(review('coderabbit', { reviewState: 'COMMENTED' }), 'me')).toBe('coderabbit · commented')
-    expect(reviewRow(review('linus', { reviewState: 'DISMISSED' }), 'me')).toBe('linus · commented')
+describe('reviewerName', () => {
+  it('names the reviewer, you as You', () => {
+    expect(reviewerName(review('me', { reviewState: 'CHANGES_REQUESTED' }), 'me')).toBe('You')
+    expect(reviewerName(review('linus'), 'me')).toBe('linus')
   })
 })
 
-describe('filesChangedSince', () => {
-  it('counts the files changed since the review', () => {
-    expect(filesChangedSince(ready({ files: ['a.ts', 'b.ts', 'c.ts'] }))).toBe('3 files changed since')
-    expect(filesChangedSince(ready())).toBe('Nothing new')
+describe('allChangesDescription', () => {
+  it('counts the PR’s files and every thread but the description', () => {
+    const threads = [view('a'), view('b'), view('d', { thread: { kind: 'description' } })]
+
+    expect(allChangesDescription(PULL, threads)).toBe('4 files · 2 threads')
+  })
+})
+
+describe('sinceDescription', () => {
+  const SINCE = '2026-12-01T10:00:00Z'
+  const said = (id: string, at: string) => comment(`o/r#1:${id}`, PULL.key, anna, at)
+  const answered = view('answered', { messages: [said('answered', '2026-12-01T11:00:00Z')] })
+  const changedUnder = view('changed', { messages: [said('changed', '2026-12-01T09:00:00Z')] })
+  const quiet = view('quiet', { messages: [said('quiet', '2026-12-01T09:00:00Z')] })
+  const groups: ViewGroup[] = [{ key: 'needs_you', label: 'Needs you', threads: [answered, changedUnder, quiet] }]
+
+  it('counts the files changed and the threads the Conversation tab lists since', () => {
+    const result = ready({ files: ['a.ts', 'b.ts'], threads: [changedUnder.thread.key] })
+
+    expect(sinceDescription(result, groups, SINCE)).toBe('2 files · 2 threads')
+  })
+
+  it('leaves out what’s 0, and says Nothing new when both are', () => {
+    expect(sinceDescription(ready({ files: ['a.ts'] }), [], SINCE)).toBe('1 file')
+    expect(sinceDescription(ready(), groups, SINCE)).toBe('1 thread')
+    expect(sinceDescription(ready(), [], SINCE)).toBe('Nothing new')
   })
 
   it('says why it couldn’t compare, and nothing while it loads', () => {
-    expect(filesChangedSince({ kind: 'failed', reason: 'git broke' })).toBe('Couldn’t compare')
-    expect(filesChangedSince({ kind: 'unknown_parent' })).toBe('Can’t tell: GitHub is missing the parent’s push')
-    expect(filesChangedSince({ kind: 'gone', note: GONE_NOTE })).toBe('Earlier version gone')
-    expect(filesChangedSince(undefined)).toBeUndefined()
+    expect(sinceDescription({ kind: 'failed', reason: 'git broke' }, groups, SINCE)).toBe('Couldn’t compare')
+    expect(sinceDescription({ kind: 'unknown_parent' }, groups, SINCE)).toBe(
+      'Can’t tell: GitHub is missing the parent’s push',
+    )
+    expect(sinceDescription({ kind: 'gone', note: GONE_NOTE }, groups, SINCE)).toBe('Earlier version gone')
+    expect(sinceDescription(undefined, groups, SINCE)).toBeUndefined()
   })
 })
 
@@ -128,12 +149,19 @@ describe('the menu’s compares', () => {
     expect(pushCompares(many).map(compare => compare.key)).toEqual(many.slice(-MENU_PUSHES).map(p => p.key))
   })
 
-  it('compares each review from the head it was made on, keyed by its reviewer', () => {
+  it('compares Since you looked and each review from where it starts, keyed by its choice, and not All changes', () => {
     const head = { head: 'h9', at: '2026-12-02T00:00:00Z' }
-    const linus = review('linus')
+    const looked = { head: 'h3', at: '2026-12-01T03:00:00Z' }
+    const linus = { head: 'h-linus', at: '2026-12-01T05:00:00Z' }
+    const options = [
+      { choice: { kind: 'all' as const }, point: { kind: 'all' as const } },
+      { choice: { kind: 'looked' as const }, point: { kind: 'looked' as const, ...looked } },
+      { choice: { kind: 'review' as const, login: 'linus' }, point: { kind: 'review' as const, ...linus } },
+    ]
 
-    expect(reviewCompares([linus], head)).toEqual([
-      { key: 'review:linus', from: { head: 'h-linus', at: linus.at }, to: head },
+    expect(optionCompares(options, head)).toEqual([
+      { key: 'looked', from: looked, to: head },
+      { key: 'review:linus', from: linus, to: head },
     ])
   })
 })
@@ -218,7 +246,7 @@ describe('pushMenuEntries', () => {
   it('folds restacks between pushes', () => {
     expect(pushMenuEntries(pushes, restackedAt('push:p3'), 'main', null)).toEqual([
       { kind: 'push', push: pushes[3] },
-      { kind: 'restacks', count: 1, text: 'Restacked onto main · no changes of its own' },
+      { kind: 'restacks', count: 1, text: '1 restack onto main', at: pushes[2]?.at },
       { kind: 'push', push: pushes[1] },
       { kind: 'push', push: pushes[0] },
     ])
@@ -228,19 +256,15 @@ describe('pushMenuEntries', () => {
     expect(pushMenuEntries(pushes, restackedAt('push:p2', 'push:p3'), 'main', 'push:p3')).toEqual([
       { kind: 'push', push: pushes[3] },
       { kind: 'push', push: pushes[2] },
-      { kind: 'restacks', count: 1, text: 'Restacked onto main · no changes of its own' },
+      { kind: 'restacks', count: 1, text: '1 restack onto main', at: pushes[1]?.at },
       { kind: 'push', push: pushes[0] },
     ])
   })
 
-  it('folds a run of restacks into one entry', () => {
+  it('folds a run of restacks into one entry, at the newest of them', () => {
     const entries = pushMenuEntries(pushes, restackedAt('push:p2', 'push:p3'), 'main', null)
 
-    expect(entries[1]).toEqual({
-      kind: 'restacks',
-      count: 2,
-      text: 'Restacked 2 times onto main · no changes of their own',
-    })
+    expect(entries[1]).toEqual({ kind: 'restacks', count: 2, text: '2 restacks onto main', at: pushes[2]?.at })
     expect(entries).toHaveLength(3)
   })
 
@@ -250,7 +274,7 @@ describe('pushMenuEntries', () => {
     expect(pushMenuEntries(pushes, changes, 'main', null)).toEqual([
       { kind: 'push', push: pushes[3] },
       { kind: 'push', push: pushes[2] },
-      { kind: 'restacks', count: 1, text: 'Restacked onto main · no changes of its own' },
+      { kind: 'restacks', count: 1, text: '1 restack onto main', at: pushes[1]?.at },
       { kind: 'push', push: pushes[0] },
     ])
   })

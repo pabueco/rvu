@@ -2,45 +2,51 @@
 import { agoLabel } from '@core/domain/preview'
 import type { PrPush } from '@core/domain/prPushes'
 import { choiceKey, type StartingPointChoice } from '@core/domain/startingPoint'
-import { plural } from '@core/domain/words'
+import type { Actor } from '@core/domain/types'
 import { GONE_NOTE } from '@core/views/changesSince'
+import { sinceTime } from '@core/views/conversationSince'
 import {
-  filesChangedSince,
+  allChangesDescription,
+  NOTHING_NEW,
+  optionCompares,
   pointLabel,
   pushCompares,
   pushDescription,
   pushesLoading,
   pushMenuEntries,
-  reviewCompares,
-  reviewRow,
+  reviewerName,
+  sinceDescription,
 } from '@core/views/startingPointMenu'
-import { STARTING_POINT_BADGES } from '~/lib/badges'
+import { reviewStateBadge, STARTING_POINT_BADGES, type Badge, type ReviewStateBadge } from '~/lib/badges'
 import { nowIso } from '~/lib/time'
 import type { StartingPointOption } from '~/composables/useStartingPoint'
 
 // Where re-reviewing the PR on screen starts, for every tab, and the menu to start elsewhere.
 const props = defineProps<{ disabled?: boolean }>()
 
-const { currentPr, ownsCurrentPr, currentPrThreads } = useWorkspace()
+const { currentPr, ownsCurrentPr, currentPrThreads, currentGroups } = useWorkspace()
 const { pushes, words, choice, fellBack, options, pick } = useStartingPoint()
 const now = useNow(60_000)
 
-/** A menu row. The button shows its `label`, and the row itself its own words, `row`, with `suffix` on the right. */
+/** What starts a row, in one column: whoever's review or push it is, or an icon. */
+type RowMark = { kind: 'face'; actor: Actor | null } | ({ kind: 'icon' } & Pick<Badge, 'icon' | 'text'>)
+
+/** A menu row. The button shows its `label`, and the row itself its own words, `row`, with when it was on the right. */
 interface PickerItem {
   type?: 'label'
   value?: string
   label: string
   row?: string
+  mark?: RowMark
+  verdict?: ReviewStateBadge
   choice?: StartingPointChoice
   description?: string
-  suffix?: string
+  ago?: string
   disabled?: boolean
-  ui?: { itemLabel: string }
+  ui?: { itemLabel?: string; itemDescription?: string }
 }
 
 const open = ref(false)
-
-const reviews = computed(() => options.value.flatMap(option => (option.section === 'reviews' ? [option.review] : [])))
 
 /** Shown at least this long once it shows, so it doesn't flash. */
 const LOADING_ROW_MIN_MS = 200
@@ -54,9 +60,9 @@ const LOADING_ROW: PickerItem = {
 // Each row's changes cost a compare, so they load only once the menu opens.
 const menuChanges = useMenuChanges(() => {
   const pr = currentPr.value
-  const sinceReviews = pr ? reviewCompares(reviews.value, { head: pr.headOid, at: nowIso() }) : []
+  const sinceOptions = pr ? optionCompares(options.value, { head: pr.headOid, at: nowIso() }) : []
 
-  return [...pushCompares(pushes.value), ...sinceReviews]
+  return [...pushCompares(pushes.value), ...sinceOptions]
 }, open)
 
 const loadingPushes = computed(() => pushesLoading(pushes.value, menuChanges.value))
@@ -89,29 +95,65 @@ const tooltip = computed(() => {
   return undefined
 })
 
-function choiceItem(itemChoice: StartingPointChoice, row = pointLabel(itemChoice, words.value)): PickerItem {
-  return { value: choiceKey(itemChoice), label: pointLabel(itemChoice, words.value), row, choice: itemChoice }
+const DIMMED = { itemLabel: 'text-dimmed', itemDescription: 'text-dimmed' }
+
+/** A pickable row. One that would show nothing new is dimmed, though it can still be picked. */
+function choiceItem(
+  itemChoice: StartingPointChoice,
+  fields: Pick<PickerItem, 'row' | 'mark' | 'verdict' | 'description' | 'ago'>,
+): PickerItem {
+  return {
+    value: choiceKey(itemChoice),
+    label: pointLabel(itemChoice, words.value),
+    choice: itemChoice,
+    ...fields,
+    ui: fields.description === NOTHING_NEW ? DIMMED : undefined,
+  }
 }
 
-const optionSuffix = (option: StartingPointOption) =>
-  `${agoLabel(option.at, now.value)} · ${plural(option.pushes, 'push', 'pushes')}`
+/** What picking an option shows, as the tabs will count it then. */
+function optionDescription(option: StartingPointOption): string | undefined {
+  const pr = currentPr.value
+  if (!pr) return undefined
+  if (option.point.kind === 'all') return allChangesDescription(pr, currentPrThreads.value)
+
+  const since = sinceTime(option.choice, option.point, pushes.value)
+  return sinceDescription(menuChanges.value.get(choiceKey(option.choice)), currentGroups.value, since)
+}
+
+const topMark = (option: StartingPointOption): RowMark => ({
+  kind: 'icon',
+  ...(option.choice.kind === 'all' ? STARTING_POINT_BADGES.all : STARTING_POINT_BADGES.looked),
+})
 
 const topItems = computed((): PickerItem[] =>
-  options.value.flatMap(option =>
-    option.section === 'top' ? [{ ...choiceItem(option.choice), suffix: optionSuffix(option) }] : [],
-  ),
+  options.value.flatMap(option => {
+    if (option.section !== 'top') return []
+
+    return [
+      choiceItem(option.choice, {
+        row: pointLabel(option.choice, words.value),
+        mark: topMark(option),
+        description: optionDescription(option),
+        ago: agoLabel(option.at, now.value),
+      }),
+    ]
+  }),
 )
 
 const reviewItems = computed((): PickerItem[] =>
   options.value.flatMap(option => {
     if (option.section !== 'reviews') return []
 
+    const { review } = option
     return [
-      {
-        ...choiceItem(option.choice, reviewRow(option.review, words.value.viewer)),
-        description: filesChangedSince(menuChanges.value.get(choiceKey(option.choice))),
-        suffix: optionSuffix(option),
-      },
+      choiceItem(option.choice, {
+        row: reviewerName(review, words.value.viewer),
+        mark: { kind: 'face', actor: review.actor ?? null },
+        verdict: reviewStateBadge(review.reviewState),
+        description: optionDescription(option),
+        ago: agoLabel(option.at, now.value),
+      }),
     ]
   }),
 )
@@ -123,6 +165,9 @@ function pushDetail(push: PrPush): string | undefined {
   return pushDescription(result, currentPr.value, ownsCurrentPr.value, currentPrThreads.value)
 }
 
+// Pushes name their pusher by login only, so a bot shows as a person would.
+const pusher = (push: PrPush): Actor | null => (push.actor ? { login: push.actor, kind: 'user' } : null)
+
 const pushItems = computed((): PickerItem[] => {
   const pr = currentPr.value
   if (!pr) return []
@@ -131,21 +176,28 @@ const pushItems = computed((): PickerItem[] => {
 
   return pushMenuEntries(pushes.value, menuChanges.value, pr.baseRef, value.value).map((entry, index) => {
     if (entry.kind === 'restacks') {
+      const { icon, text } = STARTING_POINT_BADGES.restacked
       return {
         value: `restacks:${index}`,
         label: entry.text,
         row: entry.text,
+        mark: { kind: 'icon', icon, text },
+        ago: agoLabel(entry.at, now.value),
         disabled: true,
-        ui: { itemLabel: STARTING_POINT_BADGES.restacked.text },
+        ui: { itemLabel: text },
       }
     }
 
     const { push } = entry
-    return {
-      ...choiceItem({ kind: 'push', key: push.key }, push.actor ?? 'Someone'),
-      description: pushDetail(push),
-      suffix: agoLabel(push.at, now.value, push.approx),
-    }
+    return choiceItem(
+      { kind: 'push', key: push.key },
+      {
+        row: push.actor ?? 'Someone',
+        mark: { kind: 'face', actor: pusher(push) },
+        description: pushDetail(push),
+        ago: agoLabel(push.at, now.value, push.approx),
+      },
+    )
   })
 })
 
@@ -190,15 +242,38 @@ function pickKey(key: string | null | undefined) {
         :content="{ align: 'end' }"
         :ui="{
           leadingIcon: STARTING_POINT_BADGES.point.text,
-          content: 'w-80 max-h-(--reka-combobox-content-available-height)',
+          content: 'w-88 max-h-(--reka-combobox-content-available-height)',
           itemDescription: 'whitespace-normal',
         }"
         aria-label="Starting point"
         @update:model-value="pickKey"
       >
-        <template #item-label="{ item }">{{ item.row }}</template>
+        <template #item-leading="{ item }">
+          <!-- 1px down, so the mark centres on the first line, which is 20px tall. -->
+          <DetailMessageAvatar v-if="item.mark?.kind === 'face'" :actor="item.mark.actor" size="row" class="my-px" />
+          <UIcon
+            v-else-if="item.mark"
+            :name="item.mark.icon"
+            class="my-px size-[18px] shrink-0"
+            :class="item.mark.text"
+          />
+        </template>
+        <template #item-label="{ item }">
+          <span class="flex items-center gap-1.5">
+            <span class="truncate">{{ item.row }}</span>
+            <AppTooltip v-if="item.verdict" :text="item.verdict.label">
+              <UIcon
+                :name="item.verdict.icon"
+                class="size-3.5 shrink-0"
+                :class="item.verdict.text"
+                role="img"
+                :aria-label="item.verdict.label"
+              />
+            </AppTooltip>
+          </span>
+        </template>
         <template #item-trailing="{ item }">
-          <span v-if="item.suffix" class="text-dimmed">{{ item.suffix }}</span>
+          <span v-if="item.ago" class="text-dimmed">{{ item.ago }}</span>
         </template>
       </USelectMenu>
     </span>

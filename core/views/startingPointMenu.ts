@@ -1,24 +1,27 @@
 // What the starting point picker says: its labels, and what changed for each review and push row.
 import type { PrPush } from '../domain/prPushes'
-import { choiceKey, sincePush, type SinceHead, type StartingPointChoice } from '../domain/startingPoint'
+import {
+  choiceKey,
+  sincePush,
+  type SinceHead,
+  type StartingPoint,
+  type StartingPointChoice,
+} from '../domain/startingPoint'
 import { sameLogin } from '../domain/threadState'
 import type { ThreadView } from '../domain/threadView'
 import type { ConvEvent, PullRequest } from '../domain/types'
 import { plural } from '../domain/words'
 import type { ChangesSince, ChangesSinceResult } from './changesSince'
+import { allThreadsCount, filterGroups } from './conversationSince'
+import type { ViewGroup } from './threadViews'
 
 /** How many pushes the From a push menu lists. */
 export const MENU_PUSHES = 10
 
-const NOTHING_NEW = 'Nothing new'
+/** A row's description when picking it would show nothing, which dims the row. */
+export const NOTHING_NEW = 'Nothing new'
 const CANT_TELL = 'Can’t tell: GitHub is missing the parent’s push'
 const COULDNT_COMPARE = 'Couldn’t compare'
-
-/** A review row's verdict. A comment, or a review since dismissed, reads as commented. */
-const REVIEW_VERBS: Record<string, string> = {
-  APPROVED: 'approved',
-  CHANGES_REQUESTED: 'requested changes',
-}
 
 /** The changed files the comment steps don't already cover, given all the PR's threads. */
 function otherFiles(threads: ThreadView[], changes: ChangesSince): string[] {
@@ -53,25 +56,43 @@ export function pointLabel(choice: StartingPointChoice, words: PointWords): stri
   }
 }
 
-/** A review row's words: "You · requested changes", "linus · approved". */
-export function reviewRow(review: ConvEvent, viewer: string): string {
+/** A review row's words: "You", "linus". Its verdict shows as a glyph. */
+export function reviewerName(review: ConvEvent, viewer: string): string {
   const login = review.actor?.login
-  const who = sameLogin(login, viewer) ? 'You' : (login ?? 'Someone')
-
-  const verb = REVIEW_VERBS[review.reviewState ?? ''] ?? 'commented'
-
-  return `${who} · ${verb}`
+  return sameLogin(login, viewer) ? 'You' : (login ?? 'Someone')
 }
 
-/** A review row's description: "3 files changed since". Undefined while it loads. */
-export function filesChangedSince(result: ChangesSinceResult | undefined): string | undefined {
+/** What picking a row shows, as the tabs count it: "4 files · 5 threads", leaving out what's 0. */
+function countsDescription(files: number, threads: number): string {
+  const parts: string[] = []
+  if (files > 0) parts.push(plural(files, 'file'))
+  if (threads > 0) parts.push(plural(threads, 'thread'))
+
+  return parts.length > 0 ? parts.join(' · ') : NOTHING_NEW
+}
+
+/** The All changes row's description: the PR's whole change. */
+export function allChangesDescription(pr: PullRequest, threads: ThreadView[]): string {
+  return countsDescription(pr.stats?.changedFiles ?? 0, allThreadsCount(threads))
+}
+
+/**
+ * A row's description for a point that starts at a head: the files changed since, and the threads
+ * the Conversation tab lists from `since`, given `result` as what changed. Undefined while it loads.
+ */
+export function sinceDescription(
+  result: ChangesSinceResult | undefined,
+  groups: ViewGroup[],
+  since: string,
+): string | undefined {
   if (!result) return undefined
   if (result.kind === 'unknown_parent') return CANT_TELL
   if (result.kind === 'gone') return 'Earlier version gone'
   if (result.kind !== 'ready') return COULDNT_COMPARE
 
-  const files = result.changes.files.length
-  return files > 0 ? `${plural(files, 'file')} changed since` : NOTHING_NEW
+  const { files, threads } = result.changes
+  const { listed } = filterGroups(groups, { since, changedThreads: new Set(threads) })
+  return countsDescription(files.length, listed)
 }
 
 /** Something the open menu compares, to say what changed since a row's head. */
@@ -94,14 +115,14 @@ export function pushCompares(pushes: PrPush[]): MenuCompare[] {
     })
 }
 
-/** Each review row, from the head the review was made on to `head`. Keyed as the review's choice. */
-export function reviewCompares(reviews: ConvEvent[], head: SinceHead): MenuCompare[] {
-  return reviews.flatMap(review => {
-    const login = review.actor?.login
-    if (!login || !review.commit) return []
-
-    return [{ key: choiceKey({ kind: 'review', login }), from: { head: review.commit, at: review.at }, to: head }]
-  })
+/** Each option that starts at a head, Since you looked and the reviews, from there to `head`. Keyed by choice. */
+export function optionCompares(
+  options: { choice: StartingPointChoice; point: StartingPoint }[],
+  head: SinceHead,
+): MenuCompare[] {
+  return options.flatMap(({ choice, point }) =>
+    point.kind === 'all' ? [] : [{ key: choiceKey(choice), from: { head: point.head, at: point.at }, to: head }],
+  )
 }
 
 /** What a push did, for the From a push menu. Undefined while it loads. */
@@ -137,7 +158,9 @@ export function pushesLoading(pushes: PrPush[], changes: ReadonlyMap<string, Cha
   return pushCompares(pushes).some(compare => !changes.has(compare.key))
 }
 
-export type PushMenuEntry = { kind: 'push'; push: PrPush } | { kind: 'restacks'; count: number; text: string }
+/** A push, or a run of restacks folded into one line, which shows when the newest of them was. */
+export type PushMenuEntry =
+  { kind: 'push'; push: PrPush } | { kind: 'restacks'; count: number; text: string; at: string }
 
 /**
  * The From a push entries, newest first; runs of restacks fold into one line, apart from the
@@ -164,9 +187,9 @@ export function pushMenuEntries(
 
     const previous = entries.at(-1)
     if (previous?.kind === 'restacks') {
-      entries[entries.length - 1] = restacksEntry(previous.count + 1, base)
+      entries[entries.length - 1] = restacksEntry(previous.count + 1, base, previous.at)
     } else {
-      entries.push(restacksEntry(1, base))
+      entries.push(restacksEntry(1, base, push.at))
     }
   }
 
@@ -179,10 +202,6 @@ function onlyRestacked(push: PrPush, result: ChangesSinceResult | undefined): bo
   return result.changes.pushes.find(entry => entry.push.key === push.key)?.restacked ?? false
 }
 
-function restacksEntry(count: number, base: string): PushMenuEntry {
-  const text =
-    count === 1
-      ? `Restacked onto ${base} · no changes of its own`
-      : `Restacked ${count} times onto ${base} · no changes of their own`
-  return { kind: 'restacks', count, text }
+function restacksEntry(count: number, base: string, at: string): PushMenuEntry {
+  return { kind: 'restacks', count, text: `${plural(count, 'restack')} onto ${base}`, at }
 }

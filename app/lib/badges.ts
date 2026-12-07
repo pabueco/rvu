@@ -27,7 +27,7 @@ export const REVIEW_BADGES = {
   commented: { icon: 'i-lucide-message-square', color: 'neutral', text: 'text-muted' },
 } as const satisfies Record<string, Badge>
 
-type ReviewStateBadge = Badge & { label: string }
+export type ReviewStateBadge = Badge & { label: string }
 
 /** A submitted review, by the state GitHub gives it. */
 const REVIEW_STATE_BADGES: Record<string, ReviewStateBadge> = {
@@ -81,8 +81,10 @@ export const STEP_BADGES = {
   later: { icon: 'i-lucide-circle-dashed', color: 'neutral', text: 'text-dimmed' },
 } as const satisfies Record<StageRow['status'], Badge>
 
-/** The starting point picker's: the pick itself, and the restacks it folds. */
+/** The starting point picker's: the pick itself, the rows that start with an icon, and the restacks it folds. */
 export const STARTING_POINT_BADGES = {
   point: { icon: 'i-lucide-history', color: 'neutral', text: 'text-muted' },
+  all: { icon: 'i-lucide-git-pull-request-arrow', color: 'neutral', text: 'text-dimmed' },
+  looked: { icon: 'i-lucide-eye', color: 'neutral', text: 'text-dimmed' },
   restacked: { icon: 'i-lucide-git-branch', color: 'neutral', text: 'text-dimmed' },
 } as const satisfies Record<string, Badge>

@@ -1,5 +1,8 @@
+import { mount } from '@vue/test-utils'
+import { defineComponent, h } from 'vue'
 import { describe, expect, it } from 'vitest'
 import { anna, codeThread, comment, fileChange } from '@core/testing/builders'
+import type MenuComponent from '~/components/detail/StartingPointMenu.vue'
 import { boot } from './harness/driver'
 import { checkoutWith, reviewedPr } from './harness/reviewedPr'
 import { createWorld } from './harness/world'
@@ -156,5 +159,59 @@ describe('the conversation since a starting point', () => {
     const shown = app.conversationTab()
     expect(shown.listed).toEqual(expect.arrayContaining([changed.key, quiet.key]))
     expect(shown.quiet).toEqual([])
+  })
+})
+
+describe('the starting point picker', () => {
+  // Only the rows the picker hands its menu; their looks are the stories' job.
+  const SelectMenu = defineComponent({
+    props: { items: { type: Array, required: true } },
+    emits: ['update:open'],
+    setup: () => () => h('div'),
+  })
+  const stubs = {
+    USelectMenu: SelectMenu,
+    AppTooltip: defineComponent({
+      setup:
+        (_props, { slots }) =>
+        () =>
+          slots.default?.(),
+    }),
+  }
+
+  /** The picker on the PR on screen, open, and a row's thread count by its value. */
+  async function openPicker() {
+    const menu = (await import('~/components/detail/StartingPointMenu.vue')) as { default: typeof MenuComponent }
+    const wrapper = mount(menu.default, { global: { stubs } })
+    const select = wrapper.findComponent(SelectMenu)
+    select.vm.$emit('update:open', true)
+
+    const threadsIn = (value: string) => {
+      const rows = (select.props('items') as { value?: string; description?: string }[][]).flat()
+      const description = rows.find(row => row.value === value)?.description ?? ''
+      return Number(/(\d+) threads?/.exec(description)?.[1] ?? 0)
+    }
+    return { wrapper, threadsIn }
+  }
+
+  it('a row counts the threads the Conversation tab lists once it’s picked', async () => {
+    const { world, quiet } = await reviewedWithQuietThread()
+    // anna answers on the quiet thread after the review, so it's listed for its message, not its code.
+    world.github.updatePullRequest('o/r#1', {}, [
+      { ...comment(quiet.key, 'o/r#1', anna, '2025-12-31T11:30:00Z'), commit: 'h2' },
+    ])
+    const app = await boot(world)
+    await app.openPr(1)
+    const { wrapper, threadsIn } = await openPicker()
+    await app.settle()
+
+    const sinceYourReview = threadsIn('review:me')
+    expect(threadsIn('all')).toBe(app.tabCounts().conversation)
+
+    await app.pickStartingPoint({ kind: 'review', login: 'me' })
+    expect(sinceYourReview).toBe(2)
+    expect(app.tabCounts().conversation).toBe(sinceYourReview)
+
+    wrapper.unmount()
   })
 })

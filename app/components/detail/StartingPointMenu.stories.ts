@@ -59,12 +59,16 @@ export const DisabledOnLocal = meta.story({
 })
 
 /**
- * jonas's PR sam, linus and coderabbit reviewed: Since you looked, a row per review (sam's, then linus's,
- * then the bot's), two pushes, and the restack after them folded.
+ * jonas's PR sam, linus and coderabbit reviewed: each row starts with a face or an icon, and says what picking
+ * it shows in files and threads. Since you looked and the bot's review have nothing new, so they're dimmed.
+ * Below, jonas's two pushes, and the restack after them folded into one line.
  */
 export const MenuOpen = meta.story({ decorators: [showing(reviewedThenPushed)], play: openMenu })
 
-/** sam's own PR an agent pushed to: Since you looked is there, and there's no review to start from. */
+/**
+ * sam's own PR an agent pushed to: Since you looked is there, and there's no review to start from. Pushes name
+ * only a login, so the agent shows as a person would.
+ */
 export const OwnPr = meta.story({ decorators: [showing(agentPushed)], play: openMenu })
 
 /** A PR sam was asked to review and never opened: only All changes and the pushes. */
@@ -87,7 +91,10 @@ export const PushCouldntCompare = meta.story({
 /** jonas's first two pushes sit on parent pushes GitHub left off the PR's timeline, so they can't tell what they changed. */
 export const PushCantTell = meta.story({ decorators: [showing(parentPushMissing)], play: openMenu })
 
-/** git still compares jonas's pushes, so the section holds one Loading pushes… row until they're in, then folds the restacks. */
+/**
+ * git still compares jonas's pushes, so the section holds one Loading pushes… row until they're in, then folds the
+ * restacks. The rows that compare say nothing under them yet.
+ */
 export const PushesLoading = meta.story({
   decorators: [
     showing({

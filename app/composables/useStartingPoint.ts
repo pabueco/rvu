@@ -1,4 +1,4 @@
-import { prPushes, pushesAfter } from '@core/domain/prPushes'
+import { prPushes } from '@core/domain/prPushes'
 import {
   latestReviews,
   lookAt,
@@ -25,8 +25,6 @@ export type StartingPointOption = {
   point: StartingPoint
   /** When the option starts: the PR's creation for All changes. */
   at: string
-  /** How many pushes came after `at`. */
-  pushes: number
 } & OptionSection
 
 /** Where re-reviewing the PR on screen starts, the options to start elsewhere, and recording a look at it. */
@@ -83,10 +81,7 @@ export function useStartingPoint() {
       const candidatePoint = startingPointOf(candidate, ctx)
       if (!candidatePoint) return []
 
-      const at = startOf(candidatePoint, ctx.s.pr)
-      return [
-        { choice: candidate, point: candidatePoint, at, pushes: pushesAfter(pushes.value, at).length, ...section },
-      ]
+      return [{ choice: candidate, point: candidatePoint, at: startOf(candidatePoint, ctx.s.pr), ...section }]
     }
 
     // latestReviews leaves out the author, so on your own PR there's no row for you.
