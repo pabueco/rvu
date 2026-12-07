@@ -47,7 +47,7 @@ describe('the diff’s notes on a starting point', () => {
     )
   })
 
-  it('says why it couldn’t compare, in the status line’s words', () => {
+  it('says why it couldn’t compare, in the Files tab’s note', () => {
     expect(notComparedNote(review, words, { kind: 'failed', reason: 'git broke' })).toBe(
       'Can’t show only what changed since your review: couldn’t compare. This is the PR’s whole change.',
     )
