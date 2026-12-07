@@ -101,17 +101,15 @@ useScrollIntoView(root, () => props.current)
     </span>
 
     <span class="min-w-0" :style="{ paddingLeft: indent }">
-      <AppTooltip :text="item.pr.title">
-        <button
-          type="button"
-          class="block w-full truncate text-left font-medium"
-          :class="titleClass"
-          :aria-current="current ? 'page' : undefined"
-          @click.stop="click"
-        >
-          {{ description }}
-        </button>
-      </AppTooltip>
+      <button
+        type="button"
+        class="block w-full truncate text-left font-medium"
+        :class="titleClass"
+        :aria-current="current ? 'page' : undefined"
+        @click.stop="click"
+      >
+        {{ description }}
+      </button>
       <span class="mt-0.5 flex min-w-0 items-center gap-1 text-xs text-muted">
         <template v-if="showRepo">
           <span class="shrink-0">{{ item.pr.repo }}</span>
