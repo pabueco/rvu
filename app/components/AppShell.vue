@@ -14,7 +14,6 @@ const { sidebarHidden, setSidebarHidden, setRunPanelCollapsed } = usePreferences
 const { settingsOpen, helpOpen, shortcutsOpen, addRepoOpen } = useAppDialogs()
 const { currentPrRuns, panelVisible, inActionsFolder } = useActionRuns()
 const { shown: stackShown } = useStacks()
-const { shown: catchUpShown } = useCatchUp()
 const { active: onboardingActive } = useOnboarding()
 
 /** For the button that brings the runs back: whether one is going, or is news. */
@@ -45,10 +44,7 @@ const root = 'min-h-0'
 const detailBasis = 'flex-[1_1_420px]'
 const lanesBasis = 'flex-[1_1_800px]'
 
-// Catch up has its own header, with the PR's title in its breadcrumb.
-const headerSpansLanes = computed(
-  () => selection.value.kind === 'pr' && currentPr.value !== null && !catchUpShown.value,
-)
+const headerSpansLanes = computed(() => selection.value.kind === 'pr' && currentPr.value !== null)
 const list = computed(() => {
   if (selection.value.kind === 'folder') return folderById(selection.value.id).list
   return prTab.value === 'files' ? 'files' : 'threads'
@@ -82,9 +78,8 @@ const list = computed(() => {
       </AppTooltip>
       <div class="min-w-0 min-h-0 flex flex-col" :class="lanesBasis">
         <DetailPrHeader v-if="headerSpansLanes" />
-        <!-- Catch up and the Stack tab take both panes: one walks through steps, the other compares a stack's PRs side by side. -->
-        <CatchUpPage v-if="catchUpShown" />
-        <StacksTab v-else-if="stackShown" />
+        <!-- The Stack tab takes both panes, to compare a stack's PRs side by side. -->
+        <StacksTab v-if="stackShown" />
         <OverviewPage v-else-if="selection.kind === 'overview'" />
         <WorktreesPage v-else-if="selection.kind === 'worktrees'" />
         <div v-else class="flex-1 min-h-0 flex">

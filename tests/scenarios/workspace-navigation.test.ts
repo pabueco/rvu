@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { anna, codeThread, comment, me, pr, snapshot } from '@core/testing/builders'
 import { boot } from './harness/driver'
-import { addRepoToDb, createWorld, type World } from './harness/world'
+import { addRepoToDb, addSettingToDb, createWorld, type World } from './harness/world'
 
 /**
  * Two PRs of the viewer's. Anna wrote last in the first one's thread, so it needs the viewer and
@@ -140,6 +140,26 @@ describe('the last view', () => {
 
     expect(restarted.place()).toEqual(before)
     expect(restarted.prTab()).toBe('conversation')
+  })
+
+  it('a place saved on catch up opens on conversation', async () => {
+    const world = createWorld()
+    seedTwoPrs(world)
+    await addRepoToDb(world, 'o/r')
+    // Opened once, so its snapshot is stored for the restart to find.
+    const first = await boot(world)
+    await first.openPr(1)
+    first.shutdown()
+    await addSettingToDb(world, 'lastView', {
+      selection: { kind: 'pr', prKey: 'o/r#1' },
+      threadKey: null,
+      prTab: 'catch_up',
+    })
+
+    const app = await boot(world)
+
+    expect(app.place()).toMatchObject({ kind: 'pr', prKey: 'o/r#1' })
+    expect(app.prTab()).toBe('conversation')
   })
 
   it('a view whose PR is gone is not restored', async () => {

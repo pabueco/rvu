@@ -6,7 +6,6 @@ import { CONTENT_TEXT_SIZE, UI_ZOOM } from '~/lib/displaySize'
 import { SHORTCUTS, type ShortcutId } from '~/lib/shortcuts'
 import { useAppDialogs } from './useAppDialogs'
 import { useAttempt } from './useAttempt'
-import { useCatchUp } from './useCatchUp'
 import { useFind } from './useFind'
 import { usePrCommands } from './usePrCommands'
 import { usePreferences } from './usePreferences'
@@ -51,7 +50,6 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
   } = usePreferences()
   const navigation = useThreadNavigation()
   const files = usePrFiles()
-  const catchUp = useCatchUp()
   const onScreen = useThreadAndFileOnScreen()
   const stacks = useStacks()
   const worktreesPage = useWorktreesPage()
@@ -79,7 +77,6 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
 
   /** The list in front of the viewer, which `j`, `k` and `n` move through. */
   function listOnScreen(): { step: (direction: 1 | -1) => void; next: () => void } {
-    if (catchUp.shown.value) return { step: catchUp.step, next: catchUp.nextUnchecked }
     if (stacks.shown.value) return { step: stacks.step, next: stacks.nextYours }
     if (files.shown.value) return { step: files.step, next: files.selectNextUnseen }
     if (selection.value.kind === 'overview') return { step: stacks.overview.step, next: stacks.overview.nextYours }
@@ -120,15 +117,12 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     goConversation: () => showTab('conversation'),
     goFiles: () => showTab('files'),
     goStack: () => showTab('stack'),
-    startCatchUp: () => {
-      if (ensurePrView()) catchUp.start()
-    },
     toggleSelecting: () => {
       if (prSelection.canSelect.value) prSelection.setSelecting(!prSelection.selecting.value)
     },
     toggleSeen: () => {
       const file = onScreen.file.value
-      // Only the Files tab reads through a list. In Catch up, moving on is `j`'s.
+      // Only the Files tab reads through a list.
       if (file && files.seenOf(file) !== null)
         void attempt(() => files.toggleSeen(file, { advance: files.shown.value }))
     },

@@ -1,4 +1,4 @@
-// The re-review worlds the summary and Catch up scenarios share: anna's PR the viewer reviewed, then anna pushed to.
+// The re-review worlds the summary scenarios share: anna's PR the viewer reviewed, then anna pushed to.
 import { SqliteStore } from '@adapters/store/sqliteStore'
 import type { FileChange } from '@core/domain/prFiles'
 import type { ConvEvent } from '@core/domain/types'

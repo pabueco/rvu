@@ -5,7 +5,6 @@ import { nextMatching, nextNeedingYou, nextUnsettled, stepItem, threadKeyOf } fr
 import { collapseKeys } from '@core/views/collapseKeys'
 import { groupCollapseKey, visibleItems, type GroupNode } from '@core/views/threadGroups'
 import { useActionRuns } from './useActionRuns'
-import { useCatchUp } from './useCatchUp'
 import { useCollapsed } from './useCollapsed'
 import { useDrafts } from './useDrafts'
 import { usePreferences } from './usePreferences'
@@ -39,7 +38,6 @@ export function useThreadNavigation() {
   const { isCollapsed } = useCollapsed()
   const { writtenDrafts, draftTree, openDraft } = useDrafts()
   const { folderRunList, folderRunTree, selectedRunId } = useActionRuns()
-  const catchUp = useCatchUp()
 
   const shownOf = <T>(tree: GroupNode<T>[]) => visibleItems(tree, node => isCollapsed(groupCollapseKey(node), false))
 
@@ -95,11 +93,10 @@ export function useThreadNavigation() {
   }
 
   /**
-   * Settling the open thread goes on to the next one still open, as marking a file seen does. Not in Catch up,
-   * which shows its step in front of the open thread, and where moving on is the viewer's.
+   * Settling the open thread goes on to the next one still open, as marking a file seen does.
    */
   async function settleAndAdvance(view: ThreadView, settle: () => void | Promise<void>) {
-    const isOpen = !catchUp.shown.value && view.thread.key === selectedThreadKey.value
+    const isOpen = view.thread.key === selectedThreadKey.value
     // Picked first: once settled, the thread may have left the list.
     const next = isOpen ? nextUnsettled(visibleThreads.value, view.thread.key) : null
     await settle()

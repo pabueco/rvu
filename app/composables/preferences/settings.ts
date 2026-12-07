@@ -69,8 +69,6 @@ export const imageMaxWidthPreference = persistedSetting('imageMaxWidth', IMAGE_M
   normalize: next => clampSize(next, IMAGE_MAX_WIDTH),
 })
 export const showInMenuBarPreference = persistedSetting('showInMenuBar', true)
-/** One setting for every PR, so a folded summary card stays folded. */
-export const summaryFoldedPreference = persistedSetting('summaryFolded', false)
 
 const workspacePreferences = [
   checkoutsPreference,
@@ -97,7 +95,6 @@ const workspacePreferences = [
   contentMaxWidthPreference,
   imageMaxWidthPreference,
   showInMenuBarPreference,
-  summaryFoldedPreference,
 ]
 
 /** The workspace's settings, one after another. */

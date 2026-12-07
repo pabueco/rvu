@@ -8,7 +8,6 @@ import { plural } from '@core/domain/words'
 const {
   currentGroups,
   currentThreadTree,
-  currentPr,
   selection,
   repos,
   loadingRepos,
@@ -61,8 +60,6 @@ const emptyMessage = computed(() => {
     <ThreadsFolderHeader v-if="folderId" :folder-id="folderId" :count="count" :role-counts="currentRoleCounts" />
 
     <div class="flex-1 min-h-0 overflow-y-auto p-1.5 space-y-2">
-      <SummaryCard v-if="selection.kind === 'pr' && currentPr" />
-
       <p v-if="!count" class="px-2 py-6 text-center text-sm text-muted">
         {{ emptyMessage }}
       </p>

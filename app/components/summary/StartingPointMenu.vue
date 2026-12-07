@@ -4,8 +4,8 @@ import { agoLabel } from '@core/domain/preview'
 import type { PrPush } from '@core/domain/prPushes'
 import type { StartingPointChoice } from '@core/domain/startingPoint'
 import { plural } from '@core/domain/words'
-import { pointLabel, pushDescription, pushMenuEntries } from '@core/views/summaryCard'
-import { SUMMARY_BADGES } from '~/lib/badges'
+import { pointLabel, pushDescription, pushMenuEntries } from '@core/views/startingPointMenu'
+import { STARTING_POINT_BADGES } from '~/lib/badges'
 
 // Where re-reviewing the PR on screen starts, and the menu to start elsewhere.
 const { currentPr, ownsCurrentPr, currentCountedThreads } = useWorkspace()
@@ -55,7 +55,7 @@ const pushItems = computed((): MenuItem[] => {
 
   return pushMenuEntries(pushes.value, pushChanges.value, pr.baseRef).map(entry => {
     if (entry.kind === 'restacks') {
-      return { label: entry.text, disabled: true, ui: { itemLabel: SUMMARY_BADGES.restacked.text } }
+      return { label: entry.text, disabled: true, ui: { itemLabel: STARTING_POINT_BADGES.restacked.text } }
     }
 
     const { push } = entry
@@ -86,12 +86,12 @@ const items = computed((): MenuItem[][] => {
     :ui="{ content: 'w-80', itemDescription: 'whitespace-normal' }"
   >
     <UButton
-      :icon="SUMMARY_BADGES.point.icon"
+      :icon="STARTING_POINT_BADGES.point.icon"
       :label="label"
       trailing-icon="i-lucide-chevron-down"
       variant="ghost"
       color="neutral"
-      :ui="{ leadingIcon: SUMMARY_BADGES.point.text, trailingIcon: 'text-dimmed' }"
+      :ui="{ leadingIcon: STARTING_POINT_BADGES.point.text, trailingIcon: 'text-dimmed' }"
     />
     <template #item-trailing="{ item }">
       <span v-if="item.suffix" class="text-dimmed">{{ item.suffix }}</span>

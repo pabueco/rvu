@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { filePatch, isGenerated, type FileChange } from '@core/domain/prFiles'
 import { plural } from '@core/domain/words'
-import { SUMMARY_BADGES } from '~/lib/badges'
+import { STARTING_POINT_BADGES } from '~/lib/badges'
 import { shortcutKeys } from '~/lib/shortcuts'
 
 const props = defineProps<{ file: FileChange }>()
@@ -202,7 +202,7 @@ async function toggleSeen() {
       data-arrow-scroll
       class="flex-1 min-h-0 overflow-y-auto p-4 pb-16 space-y-2 outline-none"
     >
-      <CodeNote v-if="sinceNote" :icon="SUMMARY_BADGES.point.icon">
+      <CodeNote v-if="sinceNote" :icon="STARTING_POINT_BADGES.point.icon">
         {{ sinceNote }}
       </CodeNote>
 

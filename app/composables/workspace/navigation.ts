@@ -3,7 +3,7 @@ import { isFolderId } from '@core/views/folders'
 import { type History, move, startHistory, visit } from '@core/views/history'
 import { defaultThreadForPr } from '@core/views/navigation'
 import { matchesRole } from '@core/views/roleFilter'
-import { isPage, type Place, sameSelection, type Selection, visitKind } from '@core/views/selection'
+import { isPage, isPrTab, type Place, type Selection, visitKind } from '@core/views/selection'
 import { nowIso } from '~/lib/time'
 import { usePreferences } from '../usePreferences'
 import { services } from './services'
@@ -50,16 +50,6 @@ watch(
   { flush: 'sync' },
 )
 
-// Catch up goes through one PR, so another PR opens on its conversation. Synchronous for the same
-// reason, and going back into Catch up still works, as `goBy` sets the tab after the selection.
-watch(
-  selection,
-  (next, previous) => {
-    if (prTab.value === 'catch_up' && !sameSelection(next, previous)) prTab.value = 'conversation'
-  },
-  { flush: 'sync' },
-)
-
 const arrival = (prKey: string) => ({ prKey, head: snapshots.value.get(prKey)?.pr.headOid ?? null, at: nowIso() })
 
 /** Not `arriving` when showing a place again, which doesn't count as looking at its PR. */
@@ -93,7 +83,7 @@ export async function restoreLastView() {
     const view = findThread(last.threadKey)
     // A thread with news since stays unread until the viewer opens it themselves.
     showPlace(saved, view && !view.unread ? view : null)
-    prTab.value = last.prTab ?? 'conversation'
+    prTab.value = isPrTab(last.prTab) ? last.prTab : 'conversation'
   }
   history = startHistory({ selection: selection.value, threadKey: selectedThreadKey.value, prTab: prTab.value })
   watch([selection, selectedThreadKey, prTab], ([next, threadKey, tab]) => {

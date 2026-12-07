@@ -11,7 +11,6 @@ import type { FileComment } from '@core/views/fileComments'
 import { nowIso } from '~/lib/time'
 import { openExternal } from '~/platform/tauri'
 import { useAttempt } from './useAttempt'
-import { useCatchUp } from './useCatchUp'
 import { useCopy } from './useCopy'
 import { useDrafts } from './useDrafts'
 import { useEditor } from './useEditor'
@@ -105,7 +104,6 @@ export function usePrCommands() {
   const toast = useToast()
   const attempt = useAttempt()
   const editor = useEditor()
-  const catchUp = useCatchUp()
 
   function copyPath({ withLines }: { withLines: boolean }) {
     const location = shownLocation.value
@@ -144,7 +142,6 @@ export function usePrCommands() {
   /**
    * Opens the main thread, among the rest of the PR, with its reply box set to write a
    * review. Without a verdict, one already picked stays, otherwise it's a comment.
-   * Catch up writes it on its last step instead, leaving the open thread as it is.
    * Nothing is sent: that's still up to the person.
    */
   async function startReview(verdict?: ReviewVerdict) {
@@ -152,8 +149,7 @@ export function usePrCommands() {
     if (!main || !canReview.value) return
     const { drafts, setReview } = useDrafts()
     await setReview(main, verdict ?? drafts.value.get(main.thread.key)?.review ?? 'comment')
-    if (catchUp.shown.value) catchUp.go('review')
-    else if (selection.value.kind === 'folder') await openInPrView(main)
+    if (selection.value.kind === 'folder') await openInPrView(main)
     else await openThread(main)
     // The reply box for that thread only exists after the next render.
     await nextTick()

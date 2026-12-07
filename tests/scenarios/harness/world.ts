@@ -136,6 +136,12 @@ export async function addFileSeenToDb(world: World, prKey: string, path: string,
   await new SqliteStore(world.db).setFileSeen(prKey, path, contentKey)
 }
 
+/** A setting the app saved before this scenario starts, such as the last view an older version left. */
+export async function addSettingToDb(world: World, key: string, value: unknown) {
+  await migrate(world.db)
+  await new SqliteStore(world.db).setSetting(key, value)
+}
+
 /** The heads a PR was seen at before this scenario starts. */
 export async function addSeenHeadsToDb(world: World, prKey: string, heads: SeenHeads) {
   await migrate(world.db)

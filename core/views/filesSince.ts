@@ -1,8 +1,8 @@
 import { plural } from '../domain/words'
 import type { StartingPointChoice } from '../domain/startingPoint'
 import type { PrPush } from '../domain/prPushes'
-import { GONE_NOTE } from './changesSince'
-import { pointLabel, pushActorOf, type ChangesState } from './summaryCard'
+import { GONE_NOTE, type ChangesState } from './changesSince'
+import { pointLabel, pushActorOf } from './startingPointMenu'
 import { UNKNOWN_PARENT } from './threadChanges'
 
 /** What follows the starting point in the Files status line, and the sentence behind it. */

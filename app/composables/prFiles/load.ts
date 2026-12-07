@@ -334,10 +334,6 @@ export function reload() {
 }
 
 export const source = computed<FileSource>(() => {
-  // Catch up reads GitHub's version, the only one a starting point compares. The Files tab keeps its own choice.
-  const { selection, prTab } = useWorkspace()
-  if (selection.value.kind === 'pr' && prTab.value === 'catch_up') return 'remote'
-
   const current = state.value
   return shownSource(
     preferredSource.value,

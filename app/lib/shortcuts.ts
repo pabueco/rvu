@@ -18,7 +18,6 @@ export type ShortcutId =
   | 'goConversation'
   | 'goFiles'
   | 'goStack'
-  | 'startCatchUp'
   | 'filterAll'
   | 'filterMine'
   | 'filterReviewing'
@@ -118,7 +117,6 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'goConversation', keys: ['G', 'C'], label: 'Show the PR’s conversation', group: 'Navigate' },
   { id: 'goFiles', keys: ['G', 'F'], label: 'Show the PR’s changed files', group: 'Navigate' },
   { id: 'goStack', keys: ['G', 'S'], label: 'Show the PR’s stack', group: 'Navigate' },
-  { id: 'startCatchUp', keys: ['G', 'U'], label: 'Catch up on the PR', group: 'Navigate' },
 
   { id: 'filterAll', keys: ['F', 'A'], label: 'Show everything', group: 'Filter and select' },
   { id: 'filterMine', keys: ['F', 'M'], label: 'Show only my PRs', group: 'Filter and select' },
@@ -241,7 +239,6 @@ export const PR_COMMANDS: ShortcutId[] = [
   'goConversation',
   'goFiles',
   'goStack',
-  'startCatchUp',
   'reviewComment',
   'reviewApprove',
   'reviewRequestChanges',

@@ -12,7 +12,6 @@ import type { RepoSuggestion } from '@core/sync/interfaces'
 import type { PrTab, Selection } from '@core/views/selection'
 import { useActionRuns } from '~/composables/useActionRuns'
 import { useAppDialogs } from '~/composables/useAppDialogs'
-import { resetCatchUp } from '~/composables/useCatchUp'
 import { useDrafts } from '~/composables/useDrafts'
 import { useFind } from '~/composables/useFind'
 import { usePrSelection } from '~/composables/usePrSelection'
@@ -117,7 +116,6 @@ export function resetWorkspace() {
   useWorktrees().worktrees.value = {}
   prFilesState.value = null
   resetPrSummary()
-  resetCatchUp()
   usePrFiles().wholeFiles.value = new Set()
   hostFixtures.involvedRepos = []
   storyGit.files = new Map()

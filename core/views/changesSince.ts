@@ -40,6 +40,8 @@ export type ChangesSinceResult =
    */
   | { kind: 'unknown_parent' }
 
+export type ChangesState = { kind: 'loading' } | ChangesSinceResult
+
 export const GONE_NOTE = 'The earlier version is gone from GitHub, so this shows all changes.'
 
 export interface ChangesSinceInput {
