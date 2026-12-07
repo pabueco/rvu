@@ -805,7 +805,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       quiet: conversationSince.quiet.value.map(view => view.thread.key),
       line: conversationSince.quietLine.value,
       lineOpens: conversationSince.quietOpens.value,
-      belowLine: conversationSince.quietGroups.value.map(group => ({
+      belowLine: conversationSince.belowLine.value.map(group => ({
         section: group.key,
         threads: group.threads.map(view => view.thread.key),
       })),

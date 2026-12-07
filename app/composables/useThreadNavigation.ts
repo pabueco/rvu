@@ -39,7 +39,7 @@ export function useThreadNavigation() {
   const { writtenDrafts, draftTree, openDraft } = useDrafts()
   const { folderRunList, folderRunTree, selectedRunId } = useActionRuns()
   // On a PR page, the threads the starting point leaves listed, and below its line those it leaves quiet.
-  const { groups, quietGroups } = useConversationSince()
+  const { groups, belowLine } = useConversationSince()
 
   const shownOf = <T>(tree: GroupNode<T>[]) => visibleItems(tree, node => isCollapsed(groupCollapseKey(node), false))
 
@@ -52,7 +52,7 @@ export function useThreadNavigation() {
         ? []
         : group.threads,
     )
-    return [...listed, ...quietGroups.value.flatMap(group => group.threads)]
+    return [...listed, ...belowLine.value.flatMap(group => group.threads)]
   })
 
   /** The Drafts folder's, as threads, since opening a draft opens its thread. Each thread once. */

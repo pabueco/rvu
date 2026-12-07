@@ -58,9 +58,6 @@ export function useConversationSince() {
   /** `currentGroups`, or while there's a filter, the listed threads in their sections, above the quiet line. */
   const groups = computed(() => filtered.value?.groups ?? currentGroups.value)
 
-  /** The quiet threads in their sections, below the line once it's unfolded. The line folds them, so their sections don't. */
-  const quietGroups = computed(() => (filtered.value && !quietFolded.value ? filtered.value.quietGroups : []))
-
   const quiet = computed(() => filtered.value?.quietGroups.flatMap(group => group.threads) ?? [])
 
   const quietLine = computed(() => {
@@ -78,13 +75,21 @@ export function useConversationSince() {
   /** Whether the quiet line has threads to open. While comparing, or when a failed compare left none, it only says so. */
   const quietOpens = computed(() => !comparing.value && quiet.value.length > 0)
 
+  /**
+   * The quiet threads in their sections, below the line once it's unfolded. The line folds them, so their sections
+   * don't. A line that only says something has nothing below it.
+   */
+  const belowLine = computed(() =>
+    filtered.value && quietOpens.value && !quietFolded.value ? filtered.value.quietGroups : [],
+  )
+
   /** The Conversation tab's count while filtered, else null. */
   const listedCount = computed(() => filtered.value?.listed ?? null)
 
   return {
     filter,
     groups,
-    quietGroups,
+    belowLine,
     quiet,
     quietLine,
     quietFolded,

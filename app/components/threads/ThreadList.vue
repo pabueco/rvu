@@ -27,7 +27,7 @@ const copy = useCopy()
 const { draftStatuses } = useDrafts()
 const { isCollapsed, toggle } = useCollapsed()
 // Off a PR page, and on All changes, these are the workspace's own groups.
-const { groups, quietGroups, quietLine, quietFolded, quietOpens, toggleQuiet } = useConversationSince()
+const { groups, belowLine, quietLine, quietFolded, quietOpens, toggleQuiet } = useConversationSince()
 
 const now = useNow(60_000)
 
@@ -69,7 +69,7 @@ const entries = computed<ListEntry[]>(() => {
   const line = quietLine.value
   const lineEntry: ListEntry[] = line ? [{ kind: 'quiet-line', key: 'quiet-line', label: line }] : []
 
-  return [...groups.value.map(listedSection), ...lineEntry, ...quietGroups.value.map(quietSection)]
+  return [...groups.value.map(listedSection), ...lineEntry, ...belowLine.value.map(quietSection)]
 })
 
 const toResolve = (group: ViewGroup) => (group.resolvable ? group.threads.filter(view => canResolve(view.thread)) : [])

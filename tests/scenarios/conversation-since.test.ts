@@ -99,6 +99,23 @@ describe('the conversation since a starting point', () => {
     ])
   })
 
+  it('an unfolded line shows nothing below it while comparing', async () => {
+    const { world, quiet } = await reviewedWithQuietThread()
+    const app = await boot(world)
+    // Held from arriving, which already compares since the review the pill offers.
+    const release = world.git.holdFetch()
+    await app.openPr(1)
+    await app.toggleQuietLine()
+
+    await app.pickStartingPoint({ kind: 'review', login: 'me' })
+    expect(app.conversationTab().lineOpens).toBe(false)
+    expect(app.conversationTab().belowLine).toEqual([])
+
+    release()
+    await app.settle()
+    expect(app.conversationTab().belowLine).toEqual([{ section: 'quiet', threads: [quiet.key] }])
+  })
+
   it('j and k walk on from the listed threads into those below the unfolded line, a resolved one too', async () => {
     const { app, changed, quiet, settled } = await sinceYourReview({ quietResolved: true })
     await app.toggleQuietLine()
