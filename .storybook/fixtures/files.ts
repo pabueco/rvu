@@ -225,6 +225,30 @@ export const prFilesWithLocal = (headOid: string, ahead: number): PrFiles => ({
   },
 })
 
+const EDITED_LOCALLY = 'server/rateLimit.ts'
+
+/**
+ * The Files state where export.ts was seen before a push changed it, and a local commit on GitHub's head
+ * edits the rate limiter, as the file rows' status icons say.
+ */
+export const prFilesChangedSinceSeen: PrFiles = {
+  ...prFiles,
+  viewed: { ...prFiles.viewed, 'server/export.ts': 'dismissed' },
+  local: {
+    status: 'ready',
+    value: {
+      tip: 'l1',
+      mergeBase: pr.baseOid,
+      files: samples.map(({ change }) =>
+        change.path === EDITED_LOCALLY ? { ...change, blobSha: `blob:${EDITED_LOCALLY}:edited` } : change,
+      ),
+      sync: { kind: 'ahead', commits: 1 },
+      counts: { ahead: 1, behind: 0 },
+      difference: { status: 'ready', value: [] },
+    },
+  },
+}
+
 /** The checkout's history for the PR: its head sits on its base, so the base is the merge base. */
 export const prFilesHistory: StoryHistory = {
   parents: { [pr.baseOid]: [], [pr.headOid]: [pr.baseOid] },

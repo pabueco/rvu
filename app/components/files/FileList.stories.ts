@@ -6,6 +6,7 @@ import {
   fileTexts,
   onBase,
   prFiles,
+  prFilesChangedSinceSeen,
   prFilesHistory,
   prFilesWithLocal,
   prs,
@@ -66,6 +67,9 @@ export const Failed = meta.story({
     withWorkspace({ prFiles: { ...prFiles, remote: { status: 'failed', error: 'GitHub answered 502 Bad Gateway.' } } }),
   ],
 })
+
+/** export.ts was seen before a push changed it, and a local commit edits rateLimit.ts: each row's icon says which. */
+export const ChangedSinceSeen = meta.story({ decorators: [withWorkspace({ prFiles: prFilesChangedSinceSeen })] })
 
 const SINCE_REVIEW: StartingPointChoice = { kind: 'review', login: viewer.login }
 

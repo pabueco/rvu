@@ -42,11 +42,11 @@ useScrollIntoView(root, () => props.selected)
       type="button"
       class="flex-1 min-w-0 flex items-center gap-2 py-1.5 text-left text-sm"
       :aria-current="selected ? 'true' : undefined"
-      :title="title"
       @click="$emit('select')"
     >
       <FilesFileIcon :status="file.status" :class="{ 'opacity-60': seen === 'seen' }" />
-      <span class="flex-1 truncate" :class="seen === 'seen' ? 'text-muted' : 'font-medium text-default'">
+      <!-- The path goes on the name, as the status icons have tooltips of their own. -->
+      <span class="flex-1 truncate" :class="seen === 'seen' ? 'text-muted' : 'font-medium text-default'" :title="title">
         {{ nameOf(file.path) }}
       </span>
       <AppTooltip v-if="differs" :text="DIFFERS_TEXT">
