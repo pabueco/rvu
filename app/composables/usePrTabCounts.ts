@@ -1,3 +1,4 @@
+import { allThreadsCount } from '@core/views/conversationSince'
 import { useConversationSince } from './useConversationSince'
 import { usePrFiles } from './usePrFiles'
 import { useWorkspace } from './useWorkspace'
@@ -12,7 +13,7 @@ export function usePrTabCounts() {
   const conversation = computed(() => {
     if (comparing.value) return undefined
 
-    return listedCount.value ?? currentPrThreads.value.filter(view => view.thread.kind !== 'description').length
+    return listedCount.value ?? allThreadsCount(currentPrThreads.value)
   })
 
   /** How many files were seen: since a starting point, of those changed since then. */

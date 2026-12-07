@@ -30,6 +30,9 @@ export function sinceTime(choice: StartingPointChoice, point: SinceHead, pushes:
   return pushes.find(push => push.key === choice.key)?.at ?? point.at
 }
 
+/** The Conversation tab's count on All changes: every thread, the description left out. */
+export const allThreadsCount = (views: ThreadView[]) => views.filter(view => view.thread.kind !== 'description').length
+
 export interface SinceFilter {
   since: string
   /** Followed threads whose code changed. Null until the comparison is in, or when it failed. */
