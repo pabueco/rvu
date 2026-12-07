@@ -22,7 +22,6 @@ import { isYourMove } from '@core/domain/stackTurn'
 import { DEFAULT_POLICY, hasGraphiteComment, type StatePolicy } from '@core/domain/threadState'
 import { deriveThreadViews, type ThreadView } from '@core/domain/threadView'
 import type { PullRequest, PullSnapshot } from '@core/domain/types'
-import { countedThreads } from '@core/views/changesSince'
 import { type FilterableFolder, folderById, isFilterable, isThreadFolder } from '@core/views/folders'
 import { buildOverviewItems, groupByTurn, type OverviewItem } from '@core/views/overview'
 import { filterByRole, roleCounts, type RoleCounts } from '@core/views/roleFilter'
@@ -274,10 +273,8 @@ export const ownsCurrentPr = computed(() =>
   Boolean(currentPr.value && viewer.value && isAuthor(currentPr.value, viewer.value)),
 )
 
-/** The current PR's threads a re-review counts (spec §2, "Which threads count"). */
-export const currentCountedThreads = computed(() =>
-  countedThreads(threads.value.filter(view => view.pr.key === currentPr.value?.key)),
-)
+/** The current PR's threads. */
+export const currentPrThreads = computed(() => threads.value.filter(view => view.pr.key === currentPr.value?.key))
 
 const sources = computed(() => linkSources(linkRules.value))
 

@@ -13,7 +13,7 @@ import { seenState } from '@core/domain/fileSeen'
 import type { PrPush } from '@core/domain/prPushes'
 import { sincePush, type SinceHead } from '@core/domain/startingPoint'
 import type { PullSnapshot } from '@core/domain/types'
-import { loadChangesSince, type ChangesSinceResult, type ChangesState } from '@core/views/changesSince'
+import { followedThreads, loadChangesSince, type ChangesSinceResult, type ChangesState } from '@core/views/changesSince'
 import { MENU_PUSHES } from '@core/views/startingPointMenu'
 import { savedParentHeads } from '@core/views/threadChanges'
 import { nowIso } from '~/lib/time'
@@ -31,13 +31,14 @@ async function changesBetween(
   to: SinceHead,
   pushes: PrPush[],
 ): Promise<ChangesSinceResult> {
-  const { snapshots, threads } = useWorkspace()
+  const { snapshots, threads, viewer } = useWorkspace()
   const { repo, key } = snapshot.pr
 
   try {
     return await loadChangesSince({
       s: snapshot,
       threads: threads.value.filter(view => view.pr.key === key),
+      viewer: viewer.value?.login ?? '',
       from,
       to,
       pushes,
@@ -119,7 +120,7 @@ function startShared(): Shared {
 
 /** Compares the PR on screen whenever it, its head or the point changes, and keeps the answer. */
 function compareOnScreen() {
-  const { selection, currentSnapshot: snapshot, currentCountedThreads: counted } = useWorkspace()
+  const { selection, currentSnapshot: snapshot, currentPrThreads: prThreads, viewer } = useWorkspace()
   const { point, pushes } = useStartingPoint()
 
   /**
@@ -138,7 +139,9 @@ function compareOnScreen() {
   // A reply moves its thread's side, and push activity arriving after the PR opens tells restacks
   // apart better. Both change the answer, not what's compared, so the last answer stays until the new one.
   const answerInputs = computed(() => {
-    const messages = counted.value.map(view => `${view.thread.key}:${view.lastMessage?.id ?? ''}`)
+    const messages = followedThreads(prThreads.value, viewer.value?.login ?? '').map(
+      view => `${view.thread.key}:${view.lastMessage?.id ?? ''}`,
+    )
     return `${snapshot.value?.pushActivityHead ?? ''}|${messages.join()}`
   })
 

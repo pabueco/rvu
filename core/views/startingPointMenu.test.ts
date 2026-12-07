@@ -91,6 +91,15 @@ describe('pushDescription', () => {
     )
   })
 
+  it('counts a resolved thread’s file as covered', () => {
+    const resolved = view('a', { state: 'resolved', thread: { path: 'a.ts' } })
+    const result = changes({ threads: [resolved.thread.key], files: ['a.ts', 'b.ts'] })
+
+    expect(pushDescription({ kind: 'ready', changes: result }, PULL, false, [resolved])).toBe(
+      'changed code under 1 of your comments · 1 other file',
+    )
+  })
+
   it('leaves out the files of the changed threads', () => {
     const a = view('a', { thread: { path: 'a.ts' } })
     const result = changes({ threads: [a.thread.key], files: ['a.ts', 'b.ts'] })

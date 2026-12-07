@@ -11,10 +11,10 @@ export const MENU_PUSHES = 10
 
 const NOTHING_NEW = 'Nothing new'
 
-/** The changed files the comment steps don't already cover. */
-export function otherFiles(counted: ThreadView[], changes: ChangesSince): string[] {
+/** The changed files the comment steps don't already cover, given all the PR's threads. */
+export function otherFiles(threads: ThreadView[], changes: ChangesSince): string[] {
   const changedKeys = new Set(changes.threads)
-  const covered = new Set(counted.filter(view => changedKeys.has(view.thread.key)).map(view => view.thread.path))
+  const covered = new Set(threads.filter(view => changedKeys.has(view.thread.key)).map(view => view.thread.path))
 
   return changes.files.filter(path => !covered.has(path))
 }
@@ -42,7 +42,7 @@ export function pushDescription(
   result: ChangesSinceResult | undefined,
   pr: PullRequest,
   own: boolean,
-  counted: ThreadView[],
+  threads: ThreadView[],
 ): string | undefined {
   if (!result) return undefined
   if (result.kind === 'unknown_parent') return 'Can’t tell: GitHub is missing the parent’s push'
@@ -53,11 +53,11 @@ export function pushDescription(
     return `Restacked onto ${pr.baseRef} · no changes of its own`
   }
 
-  const threads = changes.threads.length
+  const changed = changes.threads.length
   const parts: string[] = []
-  if (threads > 0) parts.push(`changed code under ${own ? plural(threads, 'comment') : `${threads} of your comments`}`)
-  const files = otherFiles(counted, changes).length
-  if (files > 0) parts.push(plural(files, threads > 0 ? 'other file' : 'file'))
+  if (changed > 0) parts.push(`changed code under ${own ? plural(changed, 'comment') : `${changed} of your comments`}`)
+  const files = otherFiles(threads, changes).length
+  if (files > 0) parts.push(plural(files, changed > 0 ? 'other file' : 'file'))
 
   return parts.length > 0 ? parts.join(' · ') : NOTHING_NEW
 }

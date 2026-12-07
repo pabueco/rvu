@@ -20,7 +20,7 @@ import {
 export interface ChangesSince {
   /** The pushes after the starting point, oldest first, and whether each only restacked. */
   pushes: Array<{ push: PrPush; restacked: boolean }>
-  /** Keys of counted threads whose code changed since, by the latest-message rule. */
+  /** Keys of followed threads whose code changed since, by the latest-message rule. */
   threads: string[]
   /** Every path whose own changes differ between the two sides. */
   files: string[]
@@ -47,6 +47,8 @@ export const GONE_NOTE = 'The earlier version is gone from GitHub, so this shows
 export interface ChangesSinceInput {
   s: PullSnapshot
   threads: ThreadView[]
+  /** The login of whoever is comparing, whose resolved threads are followed. */
+  viewer: string
   from: SinceHead
   to: SinceHead
   pushes: PrPush[]
@@ -60,6 +62,20 @@ const UNCOUNTED: ThreadState[] = ['resolved', 'done', 'quiet']
 /** Open code threads the viewer is part of: not resolved, not done, not quiet (spec §2, "Which threads count"). */
 export function countedThreads(views: ThreadView[]): ThreadView[] {
   return views.filter(view => view.thread.kind === 'code' && !UNCOUNTED.includes(view.state))
+}
+
+/** Resolved code threads the viewer wrote in: a fix under one of them is worth a look, though it's over. */
+function isFollowedResolved(view: ThreadView, viewer: string): boolean {
+  if (view.thread.kind !== 'code' || view.state !== 'resolved') return false
+
+  return view.messages.some(message => message.actor?.login === viewer)
+}
+
+/** The threads whose code a comparison follows: the counted ones, and resolved code threads the viewer wrote in. */
+export function followedThreads(views: ThreadView[], viewer: string): ThreadView[] {
+  const counted = new Set(countedThreads(views))
+
+  return views.filter(view => counted.has(view) || isFollowedResolved(view, viewer))
 }
 
 /** The head a message was written on: its review's commit, else its own. */
@@ -80,7 +96,9 @@ export async function loadChangesSince(input: ChangesSinceInput): Promise<Change
   const range = pushesAfter(input.pushes, from.at).filter(push => push.at <= to.at)
   // Heads known to be at or after the starting point, which a thread's side may move up to.
   const sinceFrom = new Set([from.head, ...range.map(push => push.after), to.head])
-  const followed = countedThreads(input.threads).flatMap(view => followedThread(s, view, from, to, sinceFrom) ?? [])
+  const followed = followedThreads(input.threads, input.viewer).flatMap(
+    view => followedThread(s, view, from, to, sinceFrom) ?? [],
+  )
 
   const sides = [from, to, ...range.map(pushSide), ...followed.flatMap(thread => [thread.written, thread.side])]
   let compared: SideResults
@@ -153,7 +171,7 @@ function changedPaths(older: FileChange[], newer: FileChange[]): string[] {
   return [...changed, ...[...removed].map(file => file.path)]
 }
 
-/** A counted thread whose code can be followed, and the sides it's compared between. */
+/** A followed thread whose code can be followed, and the sides it's compared between. */
 interface FollowedThread {
   key: string
   path: string

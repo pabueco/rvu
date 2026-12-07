@@ -10,7 +10,7 @@ import { STARTING_POINT_BADGES } from '~/lib/badges'
 // Where re-reviewing the PR on screen starts, for every tab, and the menu to start elsewhere.
 const props = defineProps<{ disabled?: boolean }>()
 
-const { currentPr, ownsCurrentPr, currentCountedThreads } = useWorkspace()
+const { currentPr, ownsCurrentPr, currentPrThreads } = useWorkspace()
 const { pushes, choice, fellBack, options, pick } = useStartingPoint()
 const now = useNow(60_000)
 
@@ -55,7 +55,7 @@ function pushDetail(push: PrPush): string | undefined {
   if (!currentPr.value) return undefined
 
   const result = pushChanges.value.get(push.key)
-  return pushDescription(result, currentPr.value, ownsCurrentPr.value, currentCountedThreads.value)
+  return pushDescription(result, currentPr.value, ownsCurrentPr.value, currentPrThreads.value)
 }
 
 const pushItems = computed((): PickerItem[] => {

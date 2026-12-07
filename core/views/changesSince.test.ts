@@ -6,7 +6,14 @@ import type { ThreadState } from '../domain/threadState'
 import type { ThreadView } from '../domain/threadView'
 import type { ConvEvent, PullSnapshot, ThreadRecord } from '../domain/types'
 import { fakeHistory } from '../testing/history'
-import { countedThreads, GONE_NOTE, loadChangesSince, messageHead, type ChangesSinceInput } from './changesSince'
+import {
+  countedThreads,
+  followedThreads,
+  GONE_NOTE,
+  loadChangesSince,
+  messageHead,
+  type ChangesSinceInput,
+} from './changesSince'
 import { savedParentHeads, type History } from './threadChanges'
 
 const COMMENT_AT = '2026-12-01T09:00:00Z'
@@ -108,6 +115,7 @@ function input(
   return {
     s: snapshot(PULL, { events: threads.flatMap(t => t.events), ...snapshotExtra }),
     threads: threads.map(t => t.view),
+    viewer: me.login,
     from: { head: 'c1', at: REVIEW_AT },
     to: { head: 'c3', at: NOW },
     pushes: PUSHES,
@@ -115,6 +123,12 @@ function input(
     parentHeads: () => [],
     ...rest,
   }
+}
+
+/** A resolved thread on line 11, written on c1 by the given actor. */
+const resolvedOnC1 = (author: typeof me) => {
+  const { events, view: open } = threadWith('t1', thread => [written(thread, COMMENT_AT, 'c1', { actor: author })])
+  return { events, view: { ...open, state: 'resolved' as const } }
 }
 
 const onC1 = (id = 't1') => threadWith(id, thread => [written(thread, COMMENT_AT, 'c1')])
@@ -136,6 +150,22 @@ describe('loadChangesSince', () => {
 
     expect(loaded).toMatchObject({ kind: 'ready', changes: { pushes: [], threads: [], files: [] } })
     expect(git.calls).toEqual([])
+  })
+
+  it('follows a resolved code thread the viewer wrote in', async () => {
+    const git = onBase({ c1: [file(FIRST)], c2: [file(FIRST)], c3: [file(SECOND)] })
+
+    const since = await changes(input(git, [resolvedOnC1(me)]))
+
+    expect(since.threads).toEqual(['o/r#1:t:t1'])
+  })
+
+  it("doesn't follow a resolved thread the viewer never wrote in", async () => {
+    const git = onBase({ c1: [file(FIRST)], c2: [file(FIRST)], c3: [file(SECOND)] })
+
+    const since = await changes(input(git, [resolvedOnC1(anna)]))
+
+    expect(since.threads).toEqual([])
   })
 
   it('each head is diffed once', async () => {
@@ -402,6 +432,16 @@ describe('countedThreads', () => {
     const review = view({ ...codeThread(PULL, 'review'), kind: 'review_summary' }, [])
 
     expect(countedThreads([...code, main, review]).map(v => v.state)).toEqual(['needs_you', 'waiting', 'addressed'])
+  })
+})
+
+describe('followedThreads', () => {
+  it('keeps counted threads and resolved code threads the viewer wrote in', () => {
+    const open = onC1('open').view
+    const mine = resolvedOnC1(me).view
+    const theirs = { ...resolvedOnC1(anna).view, thread: codeThread(PULL, 'theirs') }
+
+    expect(followedThreads([open, mine, theirs], me.login)).toEqual([open, mine])
   })
 })
 

@@ -70,7 +70,7 @@ import {
 } from './workspace/threadActions'
 import { publish } from './workspace/unconfirmed'
 import {
-  currentCountedThreads,
+  currentPrThreads,
   currentGroups,
   currentLinkComments,
   currentPr,
@@ -194,7 +194,7 @@ export function useWorkspace() {
     currentPr,
     currentSnapshot,
     ownsCurrentPr,
-    currentCountedThreads,
+    currentPrThreads,
     sidebar,
     overviewItems,
     currentStack,
