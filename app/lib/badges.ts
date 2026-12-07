@@ -27,6 +27,22 @@ export const REVIEW_BADGES = {
   commented: { icon: 'i-lucide-message-square', color: 'neutral', text: 'text-muted' },
 } as const satisfies Record<string, Badge>
 
+type ReviewStateBadge = Badge & { label: string }
+
+/** A submitted review, by the state GitHub gives it. */
+const REVIEW_STATE_BADGES: Record<string, ReviewStateBadge> = {
+  APPROVED: { label: 'Approved', ...REVIEW_BADGES.approved },
+  CHANGES_REQUESTED: { label: 'Changes requested', ...REVIEW_BADGES.changes_requested },
+  COMMENTED: { label: 'Commented', ...REVIEW_BADGES.commented },
+  DISMISSED: { label: 'Dismissed', icon: 'i-lucide-circle-slash', color: 'neutral', text: 'text-muted' },
+}
+
+const REVIEWED: ReviewStateBadge = { label: 'Reviewed', ...REVIEW_BADGES.commented }
+
+/** How a review with GitHub's `state` shows. A state GitHub adds later reads as a plain review. */
+export const reviewStateBadge = (state: string | undefined): ReviewStateBadge =>
+  REVIEW_STATE_BADGES[state ?? ''] ?? REVIEWED
+
 /** The verdicts a review is written with, in the order they're offered. `send` is what sending it says. */
 export const REVIEW_VERDICTS = [
   { value: 'comment', label: 'Comment', send: 'Submit review', ...REVIEW_BADGES.commented },
