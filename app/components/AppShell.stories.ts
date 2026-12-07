@@ -32,4 +32,18 @@ export const PrOpen = meta.story({
   ],
 })
 
+// Cards, the timeline and the reply box keep to the chosen width, centered. Without runs, the pane is wider than it.
+export const NarrowContent = meta.story({
+  decorators: [
+    withWorkspace({
+      repos: [WEB, API],
+      snapshots,
+      syncStates: { [WEB]: synced(), [API]: synced(3) },
+      selection: { kind: 'pr', prKey: prs.rateLimit.key },
+      selectedThreadKey: threads.rateMain.key,
+      setup: () => void usePreferences().setContentMaxWidth(500),
+    }),
+  ],
+})
+
 export const Overview = meta.story({ decorators: [busy, withWorkspace({ selection: { kind: 'overview' } })] })

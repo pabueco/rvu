@@ -101,7 +101,12 @@ const { onLoad, stopFollowing } = useFollowMessage(scroller, timeline, () => pro
         </div>
 
         <!-- One per thread, so writing on one PR doesn't carry over to the next. -->
-        <DetailNewDescription v-if="view.thread.kind === 'main'" :key="view.thread.key" :view="view" />
+        <DetailNewDescription
+          v-if="view.thread.kind === 'main'"
+          :key="view.thread.key"
+          :view="view"
+          class="mx-auto max-w-(--content-max-width)"
+        />
 
         <div v-if="timeline.length" class="thread-timeline">
           <template v-for="item in timeline" :key="item.key">
@@ -143,7 +148,13 @@ const { onLoad, stopFollowing } = useFollowMessage(scroller, timeline, () => pro
         :class="{ 'w-(--width) max-w-[calc(100%-280px)]': replyOnSide }"
         :style="replyOnSide ? { '--width': `${replyWidth}px` } : undefined"
       >
-        <DetailReplyBox :key="view.thread.key" :view="view" :side="replyOnSide" />
+        <!-- Below the thread, its border spans the pane while what's in it is centered with the cards. -->
+        <DetailReplyBox
+          :key="view.thread.key"
+          :view="view"
+          :side="replyOnSide"
+          :class="{ '*:mx-auto *:w-full *:max-w-(--content-max-width)': !replyOnSide }"
+        />
       </div>
     </div>
   </div>
@@ -157,6 +168,8 @@ const { onLoad, stopFollowing } = useFollowMessage(scroller, timeline, () => pro
  */
 .thread-timeline {
   position: relative;
+  max-width: var(--content-max-width);
+  margin-inline: auto;
   /* A card's border and padding. Rows that aren't cards are inset by it, so all avatars share the line. */
   --card-inset: calc(1px + 0.875rem);
 }
