@@ -46,8 +46,8 @@ export function isListed(view: ThreadView, filter: SinceFilter): boolean {
 export interface FilteredGroups {
   /** The overview and main groups as they were. The other sections hold only listed threads, and empty ones go. */
   groups: ViewGroup[]
-  /** The threads of those sections that aren't listed, in section order. */
-  quiet: ThreadView[]
+  /** Those sections' other threads, in their sections and in section order, for below the quiet line. Empty ones go. */
+  quietGroups: ViewGroup[]
   /** Listed threads, the description left out, for the tab's count. */
   listed: number
 }
@@ -60,7 +60,7 @@ const opened = (group: ViewGroup): ViewGroup => ({ ...group, collapsedByDefault:
 
 export function filterGroups(groups: ViewGroup[], filter: SinceFilter): FilteredGroups {
   const kept: ViewGroup[] = []
-  const quiet: ThreadView[] = []
+  const quietGroups: ViewGroup[] = []
   let listed = 0
 
   for (const group of groups) {
@@ -71,22 +71,17 @@ export function filterGroups(groups: ViewGroup[], filter: SinceFilter): Filtered
     }
 
     const shown = group.threads.filter(view => isListed(view, filter))
-    quiet.push(...group.threads.filter(view => !isListed(view, filter)))
+    const quiet = group.threads.filter(view => !isListed(view, filter))
     listed += shown.length
+
+    if (quiet.length > 0) quietGroups.push({ ...group, threads: quiet })
     if (shown.length === 0) continue
 
     const narrowed = { ...group, threads: shown }
     kept.push(isSettled(group) ? opened(narrowed) : narrowed)
   }
 
-  return { groups: kept, quiet, listed }
-}
-
-/** Every thread, as with the quiet line unfolded, where a settled section still opens for a listed thread. */
-export function openListedSections(groups: ViewGroup[], filter: SinceFilter): ViewGroup[] {
-  return groups.map(group =>
-    isSettled(group) && group.threads.some(view => isListed(view, filter)) ? opened(group) : group,
-  )
+  return { groups: kept, quietGroups, listed }
 }
 
 export type CompareStatus = 'loading' | 'failed' | 'ready'

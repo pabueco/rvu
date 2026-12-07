@@ -2,7 +2,6 @@ import type { ChangesState } from '@core/views/changesSince'
 import { collapseKeys } from '@core/views/collapseKeys'
 import {
   filterGroups,
-  openListedSections,
   quietLine as quietLineOf,
   sinceTime,
   type CompareStatus,
@@ -56,21 +55,18 @@ export function useConversationSince() {
 
   const quietFolded = computed(() => isCollapsed(quietKey(), true))
 
-  /** `currentGroups`, filtered while there's a filter and the quiet line is folded. Unfolded, a listed thread still opens its section. */
-  const groups = computed(() => {
-    const since = sinceFilter.value
-    if (!since || !filtered.value) return currentGroups.value
-    if (quietFolded.value) return filtered.value.groups
+  /** `currentGroups`, or while there's a filter, the listed threads in their sections, above the quiet line. */
+  const groups = computed(() => filtered.value?.groups ?? currentGroups.value)
 
-    return openListedSections(currentGroups.value, since)
-  })
+  /** The quiet threads in their sections, below the line once it's unfolded. The line folds them, so their sections don't. */
+  const quietGroups = computed(() => (filtered.value && !quietFolded.value ? filtered.value.quietGroups : []))
 
-  const quiet = computed(() => filtered.value?.quiet ?? [])
+  const quiet = computed(() => filtered.value?.quietGroups.flatMap(group => group.threads) ?? [])
 
   const quietLine = computed(() => {
     if (!filtered.value) return null
 
-    return quietLineOf(filtered.value.quiet, {
+    return quietLineOf(quiet.value, {
       when: sinceWhen(choice.value, words.value),
       viewer: viewer.value?.login ?? '',
       status: status.value,
@@ -88,6 +84,7 @@ export function useConversationSince() {
   return {
     filter,
     groups,
+    quietGroups,
     quiet,
     quietLine,
     quietFolded,

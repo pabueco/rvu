@@ -80,10 +80,10 @@ const sinceReview = ({ snapshot, history, seenHeads }: SummaryFixture, { unfolde
     },
   })
 
-/** Only the thread whose code changed since sam's review, the one nothing touched folded into a line. */
+/** Only the thread whose code changed since sam's review, the ones nothing touched folded into a line. */
 export const SinceYourReview = meta.story({ decorators: [sinceReview(quietSinceReview)] })
 
-/** The quiet line opened, every thread listed in its section. */
+/** The quiet line opened, the quiet threads below it in their sections, the resolved one's open too. */
 export const SinceYourReviewUnfolded = meta.story({
   decorators: [sinceReview(quietSinceReview, { unfolded: true })],
 })

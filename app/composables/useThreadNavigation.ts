@@ -38,19 +38,21 @@ export function useThreadNavigation() {
   const { isCollapsed } = useCollapsed()
   const { writtenDrafts, draftTree, openDraft } = useDrafts()
   const { folderRunList, folderRunTree, selectedRunId } = useActionRuns()
-  // On a PR page, the threads the starting point leaves listed.
-  const { groups } = useConversationSince()
+  // On a PR page, the threads the starting point leaves listed, and below its line those it leaves quiet.
+  const { groups, quietGroups } = useConversationSince()
 
   const shownOf = <T>(tree: GroupNode<T>[]) => visibleItems(tree, node => isCollapsed(groupCollapseKey(node), false))
 
   /** What's on screen in the middle pane, in order. */
   const visibleThreads = computed<ThreadView[]>(() => {
     if (currentThreadTree.value) return shownOf(currentThreadTree.value)
-    return groups.value.flatMap(group =>
+
+    const listed = groups.value.flatMap(group =>
       group.label && isCollapsed(collapseKeys.threadSection(group.key), group.collapsedByDefault ?? false)
         ? []
         : group.threads,
     )
+    return [...listed, ...quietGroups.value.flatMap(group => group.threads)]
   })
 
   /** The Drafts folder's, as threads, since opening a draft opens its thread. Each thread once. */

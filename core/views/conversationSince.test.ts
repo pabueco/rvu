@@ -9,13 +9,12 @@ import {
   filterGroups,
   forAgentThreads,
   isListed,
-  openListedSections,
   quietLine,
   sinceLineBefore,
   sinceTime,
   waitedOn,
 } from './conversationSince'
-import { prView, runView, type ViewGroup } from './threadViews'
+import { OVERVIEW_GROUP, prView, runView, type ViewGroup } from './threadViews'
 
 const PULL = pr(1, { baseRef: 'main', stats: { additions: 1, deletions: 1, changedFiles: 4 } })
 function view(
@@ -126,7 +125,8 @@ describe('filterGroups', () => {
   const needs = ['n1', 'n2', 'n3'].map(id => view(id, { messages: [said(id, id === 'n1' ? AFTER : BEFORE)] }))
   const waiting = view('w', { state: 'waiting', messages: [said('w', BEFORE)] })
   const resolved = view('r', { state: 'resolved', messages: [said('r', AFTER)] })
-  const groups = runView(prView(PULL.key, 'PR'), [description, main, ...needs, waiting, resolved])
+  const done = view('dn', { state: 'done', messages: [said('dn', BEFORE)] })
+  const groups = runView(prView(PULL.key, 'PR'), [description, main, ...needs, waiting, resolved, done])
   const result = filterGroups(groups, filter())
 
   it('keeps the overview and main with their threads', () => {
@@ -144,28 +144,21 @@ describe('filterGroups', () => {
     expect(result.groups.find(g => g.key === 'resolved')?.collapsedByDefault).toBe(false)
   })
 
-  it('folds the rest, in section order', () => {
-    expect(result.quiet).toEqual([needs[1], needs[2], waiting])
+  it('keeps the rest in their sections, in section order, a settled one too', () => {
+    expect(result.quietGroups.map(g => [g.key, g.threads])).toEqual([
+      ['needs_you', [needs[1], needs[2]]],
+      ['waiting', [waiting]],
+      ['done', [done]],
+    ])
+  })
+
+  it('leaves out sections with nothing quiet, and the overview, which stays above', () => {
+    expect(result.quietGroups.map(g => g.key)).not.toContain('resolved')
+    expect(result.quietGroups.map(g => g.key)).not.toContain(OVERVIEW_GROUP)
   })
 
   it('counts listed threads, the description left out', () => {
     expect(result.listed).toBe(3)
-  })
-})
-
-describe('openListedSections', () => {
-  const listed = view('r1', { state: 'resolved', messages: [said('r1', AFTER)] })
-  const done = view('d1', { state: 'done', messages: [said('d1', BEFORE)] })
-  const groups = runView(prView(PULL.key, 'PR'), [view('n'), listed, done])
-  const result = openListedSections(groups, filter())
-
-  it('keeps every thread', () => {
-    expect(result.flatMap(g => g.threads)).toEqual(groups.flatMap(g => g.threads))
-  })
-
-  it('opens a settled section that holds a listed thread, and leaves one that doesn’t folded', () => {
-    expect(result.find(g => g.key === 'resolved')?.collapsedByDefault).toBe(false)
-    expect(result.find(g => g.key === 'done')?.collapsedByDefault).toBe(true)
   })
 })
 

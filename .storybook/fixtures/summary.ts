@@ -227,16 +227,18 @@ const testThread = (id: string, line: number) =>
 
 const testNameThread = testThread('T112b', 1)
 const testSizeThread = testThread('T112c', 1)
+const testStyleThread = { ...testThread('T112d', 1), isResolved: true }
 
-/** reviewedThenPushed, with coderabbit's comment on the test from before sam's review, quiet since. */
+/** reviewedThenPushed, with coderabbit's comment on the test from before sam's review and linus's, resolved, both quiet since. */
 export const quietSinceReview: SummaryFixture = {
   ...reviewedThenPushed,
   snapshot: {
     ...reviewedThenPushed.snapshot,
-    threads: [...reviewedThenPushed.snapshot.threads, testNameThread],
+    threads: [...reviewedThenPushed.snapshot.threads, testNameThread, testStyleThread],
     events: [
       ...reviewedThenPushed.snapshot.events,
       said(testNameThread, coderabbit, hoursAgo(21), 'Name the test after the limit it checks.', 's1'),
+      said(testStyleThread, linus, hoursAgo(21), 'Could this loop over a few limits instead?', 's1'),
     ],
   },
 }

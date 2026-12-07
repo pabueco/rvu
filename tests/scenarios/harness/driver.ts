@@ -147,11 +147,19 @@ export interface App {
   pickStartingPoint(choice: StartingPointChoice): Promise<void>
   showTab(tab: PrTab): Promise<void>
   /**
-   * The Conversation tab of the PR on screen: the threads it lists, by key and the description left out,
-   * the sections shown collapsed, those folded into its quiet line, and that line's words.
+   * The Conversation tab of the PR on screen: the threads it lists above its quiet line, by key and the
+   * description left out, the sections shown collapsed there, those folded into the line, and its words.
+   * `lineOpens` is whether clicking the line opens or folds anything, and `belowLine` the sections it shows
+   * under itself once unfolded, which don't fold on their own.
    */
-  /** `lineOpens` is whether clicking the quiet line opens or folds anything. */
-  conversationTab(): { listed: string[]; collapsed: string[]; quiet: string[]; line: string | null; lineOpens: boolean }
+  conversationTab(): {
+    listed: string[]
+    collapsed: string[]
+    quiet: string[]
+    line: string | null
+    lineOpens: boolean
+    belowLine: { section: string; threads: string[] }[]
+  }
   /** Opens or folds the Conversation tab's quiet line. */
   toggleQuietLine(): Promise<void>
   /** The counts beside the PR's tabs. Undefined where none shows. */
@@ -797,6 +805,10 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       quiet: conversationSince.quiet.value.map(view => view.thread.key),
       line: conversationSince.quietLine.value,
       lineOpens: conversationSince.quietOpens.value,
+      belowLine: conversationSince.quietGroups.value.map(group => ({
+        section: group.key,
+        threads: group.threads.map(view => view.thread.key),
+      })),
     }),
     async toggleQuietLine() {
       conversationSince.toggleQuiet()

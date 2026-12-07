@@ -4,30 +4,35 @@ import { boot } from './harness/driver'
 import { checkoutWith, reviewedPr } from './harness/reviewedPr'
 import { createWorld } from './harness/world'
 
-/** PR 1, reviewed on `h1` and pushed to `h2`, which rewrote T1's line. anna's T2 on b.ts came before the review, and nothing touched it since. */
-async function reviewedWithQuietThread({ resolved = false } = {}) {
+/**
+ * PR 1, reviewed on `h1` and pushed to `h2`, which rewrote T1's line. anna's T2 on b.ts came before the review,
+ * and nothing touched it since. With `quietResolved`, so did her T3 there, which is resolved.
+ */
+async function reviewedWithQuietThread({ resolved = false, quietResolved = false } = {}) {
   const world = createWorld()
   const { theirs, thread, seeded } = reviewedPr(1, 'h1', 'h2')
   const quiet = codeThread(theirs, 'T2', { path: 'b.ts', originalRange: { start: 1, end: 1 } })
   const asked = { ...comment(quiet.key, theirs.key, anna, '2025-12-31T09:00:00Z'), commit: 'h1' }
+  const settled = codeThread(theirs, 'T3', { path: 'b.ts', originalRange: { start: 1, end: 1 }, isResolved: true })
+  const noted = { ...comment(settled.key, theirs.key, anna, '2025-12-31T08:00:00Z'), commit: 'h1' }
   world.github.seed({
     ...seeded,
-    threads: [{ ...thread, isResolved: resolved }, quiet],
-    events: [...seeded.events, asked],
+    threads: [{ ...thread, isResolved: resolved }, quiet, ...(quietResolved ? [settled] : [])],
+    events: [...seeded.events, asked, ...(quietResolved ? [noted] : [])],
   })
   world.github.setFiles(theirs.key, [fileChange('a.ts'), fileChange('b.ts')])
   await checkoutWith(world, ['h1', 'h2'])
 
-  return { world, changed: thread, quiet }
+  return { world, changed: thread, quiet, settled }
 }
 
-async function sinceYourReview(options?: { resolved?: boolean }) {
-  const { world, changed, quiet } = await reviewedWithQuietThread(options)
+async function sinceYourReview(options?: { resolved?: boolean; quietResolved?: boolean }) {
+  const { world, changed, quiet, settled } = await reviewedWithQuietThread(options)
   const app = await boot(world)
   await app.openPr(1)
   await app.pickStartingPoint({ kind: 'review', login: 'me' })
 
-  return { app, changed, quiet }
+  return { app, changed, quiet, settled }
 }
 
 describe('the conversation since a starting point', () => {
@@ -61,7 +66,7 @@ describe('the conversation since a starting point', () => {
 
     await app.toggleQuietLine()
 
-    expect(app.conversationTab().quiet).not.toEqual([])
+    expect(app.conversationTab().listed).toContain(changed.key)
     expect(app.conversationTab().collapsed).not.toContain('resolved')
   })
 
@@ -72,6 +77,37 @@ describe('the conversation since a starting point', () => {
     await app.stepThread('next')
 
     expect(app.place().threadKey).not.toBe(quiet.key)
+  })
+
+  it('unfolding the line shows the quiet threads below it in their sections, a resolved one too', async () => {
+    const { app, changed, quiet, settled } = await sinceYourReview({ quietResolved: true })
+    expect(app.conversationTab().belowLine).toEqual([])
+
+    await app.toggleQuietLine()
+
+    const shown = app.conversationTab()
+    expect(shown.listed).toContain(changed.key)
+    expect(shown.listed).not.toContain(quiet.key)
+    expect(shown.listed).not.toContain(settled.key)
+    expect(shown.line).toBe('2 threads quiet since your review')
+    expect(shown.belowLine).toEqual([
+      { section: 'quiet', threads: [quiet.key] },
+      { section: 'resolved', threads: [settled.key] },
+    ])
+  })
+
+  it('j and k walk on from the listed threads into those below the unfolded line, a resolved one too', async () => {
+    const { app, changed, quiet, settled } = await sinceYourReview({ quietResolved: true })
+    await app.toggleQuietLine()
+    await app.openThread(changed.key)
+
+    await app.stepThread('next')
+    expect(app.place().threadKey).toBe(quiet.key)
+    await app.stepThread('next')
+    expect(app.place().threadKey).toBe(settled.key)
+    await app.stepThread('previous')
+    await app.stepThread('previous')
+    expect(app.place().threadKey).toBe(changed.key)
   })
 
   it('the tab counts follow the filter, and show none while comparing', async () => {
