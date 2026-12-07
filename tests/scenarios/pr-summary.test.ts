@@ -19,6 +19,27 @@ async function reviewedThenPushed() {
   return { world, theirs, thread }
 }
 
+/**
+ * anna's PR 1, whose first push made `h1` and second `h2`. The viewer hasn't reviewed it, so arriving
+ * suggests nothing to compare, and only the push menu compares.
+ */
+async function pushedTwiceUnreviewed() {
+  const world = createWorld()
+  const { theirs, seeded } = reviewedPr(1, 'h1', 'h2')
+  const first: ConvEvent = {
+    id: 'P1',
+    kind: 'push',
+    prKey: theirs.key,
+    at: '2025-12-31T09:00:00Z',
+    actor: anna,
+    commit: 'h1',
+  }
+  world.github.seed({ ...seeded, events: [first, ...seeded.events.filter(event => event.kind !== 'review')] })
+  await checkoutWith(world, ['h1', 'h2'])
+
+  return world
+}
+
 async function summaryOn(app: Awaited<ReturnType<typeof boot>>, number: number) {
   await app.openPr(number)
   await app.pickStartingPoint({ kind: 'review' })
@@ -47,6 +68,19 @@ describe('the summary of what changed', () => {
     expect(card.changes.value?.kind).toBe('ready')
     expect(files.changes.value).toBe(card.changes.value)
     // Since the review on h1: one diff for each side.
+    expect(world.git.calls('diff')).toBe(2)
+  })
+
+  it('arriving compares since the suggested review, while the PR still shows all changes', async () => {
+    const { world } = await reviewedThenPushed()
+    const app = await boot(world)
+
+    await app.openPr(1)
+    const { summaryChanges, suggestionChanges } = await import('~/composables/usePrSummary')
+
+    expect(app.startingPoint()).toEqual({ kind: 'all' })
+    expect(summaryChanges.value).toBeNull()
+    expect(suggestionChanges.value?.kind).toBe('ready')
     expect(world.git.calls('diff')).toBe(2)
   })
 
@@ -195,16 +229,7 @@ describe('the summary of what changed', () => {
   })
 
   it("a push's compare that failed is asked again when the menu opens again, and one that loaded isn't", async () => {
-    const { world, theirs } = await reviewedThenPushed()
-    const first: ConvEvent = {
-      id: 'P1',
-      kind: 'push',
-      prKey: theirs.key,
-      at: '2025-12-31T09:00:00Z',
-      actor: anna,
-      commit: 'h1',
-    }
-    world.github.updatePullRequest(theirs.key, {}, [first])
+    const world = await pushedTwiceUnreviewed()
     const app = await boot(world)
     await app.openPr(1)
     const { usePushChanges } = await import('~/composables/usePrSummary')
@@ -238,16 +263,7 @@ describe('the summary of what changed', () => {
   })
 
   it("opening the menu again while a push's compares are still loading doesn't ask for them again", async () => {
-    const { world, theirs } = await reviewedThenPushed()
-    const first: ConvEvent = {
-      id: 'P1',
-      kind: 'push',
-      prKey: theirs.key,
-      at: '2025-12-31T09:00:00Z',
-      actor: anna,
-      commit: 'h1',
-    }
-    world.github.updatePullRequest(theirs.key, {}, [first])
+    const world = await pushedTwiceUnreviewed()
     const app = await boot(world)
     await app.openPr(1)
     const { usePushChanges } = await import('~/composables/usePrSummary')

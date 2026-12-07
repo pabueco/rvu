@@ -326,6 +326,11 @@ const progressByPr = computed(() => {
   return found
 })
 
+/** The progress of the PR on screen, as the sidebar shows it. */
+export const currentProgress = computed<PrProgress | null>(() =>
+  currentPr.value ? (progressByPr.value.get(currentPr.value.key) ?? null) : null,
+)
+
 export const prHeaderOf = (prKey: string): PrGroupHeader | null => {
   const pr = snapshots.value.get(prKey)?.pr
   return pr ? prGroupHeader(pr, titleParser.value, progressByPr.value.get(prKey) ?? null) : null

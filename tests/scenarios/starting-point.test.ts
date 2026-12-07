@@ -1,7 +1,8 @@
+import { watch } from 'vue'
 import { describe, expect, it } from 'vitest'
 import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
-import { anna, fileChange, me, pr, snapshot } from '@core/testing/builders'
-import type { ConvEvent, PullRequest } from '@core/domain/types'
+import { anna, codeThread, comment, fileChange, me, pr, snapshot } from '@core/testing/builders'
+import type { Actor, ConvEvent, PullRequest } from '@core/domain/types'
 import { boot } from './harness/driver'
 import { CHECKOUT, checkoutWith, reviewedPr } from './harness/reviewedPr'
 import { addRepoToDb, addSeenHeadsToDb, addSnapshotToDb, createWorld } from './harness/world'
@@ -90,15 +91,16 @@ describe('the starting point', () => {
   })
 })
 
-describe('a pick per visit', () => {
-  async function reviewedAndPushed() {
-    const world = createWorld()
-    const { thread, seeded } = reviewedPr(1, 'h1', 'h2')
-    world.github.seed(seeded)
-    await checkoutWith(world, ['h1', 'h2', 'h3'])
-    return { world, thread, app: await boot(world) }
-  }
+/** anna's PR 1, which the viewer reviewed on h1 and she pushed h2 to since. */
+async function reviewedAndPushed() {
+  const world = createWorld()
+  const { thread, seeded } = reviewedPr(1, 'h1', 'h2')
+  world.github.seed(seeded)
+  await checkoutWith(world, ['h1', 'h2', 'h3'])
+  return { world, thread, app: await boot(world) }
+}
 
+describe('a pick per visit', () => {
   it('arriving starts on all changes, even on a pr you reviewed', async () => {
     const { app } = await reviewedAndPushed()
 
@@ -245,5 +247,139 @@ describe('looking', () => {
     expect(lastSeen()).toBe('h2')
     expect(world.git.fetches.flat()).not.toContain('h0')
     expect(world.git.calls('diff')).toBe(2)
+  })
+})
+
+/** The viewer's own PR 1, last seen on h1, which `actor` pushed h2 to since. The viewer's first push made h1. */
+async function ownPrPushedBy(actor: Actor, world = createWorld()) {
+  const mine = pr(1, { author: me, headOid: 'h2' })
+  const pushOf = (commit: string, by: Actor, at: string): ConvEvent => ({
+    id: `P-${commit}`,
+    kind: 'push',
+    prKey: mine.key,
+    at,
+    actor: by,
+    commit,
+  })
+  world.github.seed(
+    snapshot(mine, {
+      events: [pushOf('h1', me, '2025-12-31T09:00:00Z'), pushOf('h2', actor, '2025-12-31T11:00:00Z')],
+    }),
+  )
+  await addSeenHeadsToDb(world, mine.key, { last: { head: 'h1', at: '2025-12-31T10:00:00Z' }, before: null })
+  await checkoutWith(world, ['h1', 'h2', 'h3'])
+  return { world, app: await boot(world) }
+}
+
+describe('the pill', () => {
+  it('arriving on a pr anna pushed to after your review shows the pill', async () => {
+    const { app } = await reviewedAndPushed()
+
+    await app.openPr(1)
+
+    // Her push asks for another look, so it's the viewer's turn.
+    expect(app.pill()).toEqual({ label: '1 push since your review', color: 'primary' })
+    expect(app.startingPoint()).toEqual({ kind: 'all' })
+  })
+
+  it('taking the pill filters both tabs', async () => {
+    const world = createWorld()
+    const { theirs, seeded } = reviewedPr(1, 'h1', 'h2')
+    // anna's T2 on b.ts, which no push touched since the review.
+    const quiet = codeThread(theirs, 'T2', { path: 'b.ts', originalRange: { start: 1, end: 1 } })
+    const asked = { ...comment(quiet.key, theirs.key, anna, '2025-12-31T09:00:00Z'), commit: 'h1' }
+    world.github.seed({ ...seeded, threads: [...seeded.threads, quiet], events: [...seeded.events, asked] })
+    world.github.setFiles(theirs.key, [fileChange('a.ts'), fileChange('b.ts')])
+    await checkoutWith(world, ['h1', 'h2'])
+    const app = await boot(world)
+    await app.openPr(1)
+    expect(app.tabCounts()).toEqual({ conversation: 2, files: '0/2' })
+
+    await app.takePill()
+
+    expect(app.startingPoint()).toEqual({ kind: 'review' })
+    expect(app.tabCounts()).toEqual({ conversation: 1, files: '0/1' })
+    expect(app.conversationTab().quiet).toEqual([quiet.key])
+  })
+
+  it('taking the pill shows its answer at once', async () => {
+    const { world, app } = await reviewedAndPushed()
+    await app.openPr(1)
+    const { summaryChanges } = await import('~/composables/usePrSummary')
+    const shown: string[] = []
+    watch(summaryChanges, changes => shown.push(changes?.kind ?? 'none'), { flush: 'sync' })
+    const diffs = world.git.calls('diff')
+
+    await app.takePill()
+
+    expect(app.startingPoint()).toEqual({ kind: 'review' })
+    expect(shown).toEqual(['ready'])
+    expect(world.git.calls('diff')).toBe(diffs)
+  })
+
+  it('the pill hides while a reference is picked, and comes back on all changes', async () => {
+    const { app } = await reviewedAndPushed()
+    await app.openPr(1)
+    const offered = app.pill()
+
+    await app.pickStartingPoint({ kind: 'review' })
+    expect(app.pill()).toBeNull()
+
+    await app.pickStartingPoint({ kind: 'all' })
+    expect(app.pill()).toEqual(offered)
+  })
+
+  it('a pr you pushed once shows no pill', async () => {
+    const { app } = await ownPrPushedBy(me)
+
+    await app.openPr(1)
+
+    expect(app.pill()).toBeNull()
+  })
+
+  it('a since you looked pill shows only on the visit that moved the heads', async () => {
+    const { app } = await ownPrPushedBy(anna)
+
+    await app.openPr(1)
+    expect(app.pill()?.label).toBe('1 push since you looked')
+
+    await app.select('inbox')
+    await app.openPr(1)
+    expect(app.pill()).toBeNull()
+  })
+
+  it('back to a pr records no look and offers no since you looked', async () => {
+    const world = createWorld()
+    world.github.seed(snapshot(pr(2, { author: me })))
+    const { app } = await ownPrPushedBy(anna, world)
+    const { seenHeads } = await import('~/composables/workspace/state')
+    await app.openPr(1)
+    await app.openPr(2)
+    app.world.github.push('o/r#1', 'h3')
+    await app.passTime(FOCUSED_INTERVAL_MS)
+
+    await app.back()
+
+    expect(app.place()).toMatchObject({ kind: 'pr', prKey: 'o/r#1' })
+    expect(seenHeads.value['o/r#1']?.last.head).toBe('h2')
+    expect(app.startingPoint()).toEqual({ kind: 'all' })
+    expect(app.pill()).toBeNull()
+  })
+
+  it('a gone suggested head shows no pill', async () => {
+    const world = createWorld()
+    world.github.seed(reviewedPr(1, 'h1', 'h2').seeded)
+    await checkoutWith(world, ['h1', 'h2'])
+    world.git.setHistory(CHECKOUT, {
+      repo: 'o/r',
+      parents: { base: [], h2: ['base'] },
+      diffs: { 'base..h2': [fileChange('a.ts')] },
+      gone: ['h1'],
+    })
+    const app = await boot(world)
+
+    await app.openPr(1)
+
+    expect(app.pill()).toBeNull()
   })
 })

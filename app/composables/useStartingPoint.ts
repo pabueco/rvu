@@ -4,6 +4,7 @@ import {
   latestReview,
   lookAt,
   startingPointOf,
+  suggestedChoice,
   type StartingPoint,
   type StartingPointChoice,
   type StartingPointContext,
@@ -49,7 +50,7 @@ export function useStartingPoint() {
 
   const choice = computed<StartingPointChoice>(() => visit.value?.choice ?? { kind: 'all' })
 
-  /** Arriving moved the seen heads, so a push came in since the viewer last looked. */
+  /** Arriving moved the seen heads: the head is new since the viewer last looked, or they never had. */
   const newHead = computed(() => visit.value?.newHead ?? false)
 
   const chosen = computed<StartingPoint>(
@@ -60,6 +61,20 @@ export function useStartingPoint() {
   const fellBack = computed(() => chosen.value.kind !== 'all' && goneHeads.value.has(chosen.value.head))
 
   const point = computed<StartingPoint>(() => (fellBack.value ? { kind: 'all' } : chosen.value))
+
+  /** The reference the pill offers, unless its head is gone. */
+  const suggestion = computed(() => {
+    const ctx = context.value
+    if (!ctx) return null
+
+    const suggested = suggestedChoice(ctx, newHead.value)
+    if (!suggested) return null
+
+    const suggestedPoint = startingPointOf(suggested, ctx)
+    if (!suggestedPoint || suggestedPoint.kind === 'all' || goneHeads.value.has(suggestedPoint.head)) return null
+
+    return { choice: suggested, point: suggestedPoint }
+  })
 
   const options = computed<StartingPointOption[]>(() => {
     const ctx = context.value
@@ -102,7 +117,7 @@ export function useStartingPoint() {
     void attempt(() => services().store.setSeenHeads(pr.key, next))
   }
 
-  return { pushes, review, choice, newHead, point, fellBack, options, pick, recordLook }
+  return { pushes, review, choice, newHead, point, fellBack, suggestion, options, pick, recordLook }
 }
 
 /** When a starting point starts: the PR's creation for All changes. */

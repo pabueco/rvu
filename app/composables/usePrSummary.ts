@@ -11,7 +11,7 @@ import {
 } from 'vue'
 import { seenState } from '@core/domain/fileSeen'
 import type { PrPush } from '@core/domain/prPushes'
-import { sincePush, type SinceHead } from '@core/domain/startingPoint'
+import { sincePush, type SinceHead, type StartingPoint } from '@core/domain/startingPoint'
 import type { PullSnapshot } from '@core/domain/types'
 import { followedThreads, loadChangesSince, type ChangesSinceResult, type ChangesState } from '@core/views/changesSince'
 import { MENU_PUSHES } from '@core/views/startingPointMenu'
@@ -53,27 +53,36 @@ async function changesBetween(
 
 interface Shared {
   scope: EffectScope
-  /** What's compared, or null when nothing is. */
-  comparing: ComputedRef<string | null>
+  /** What the picked point compares, or null on All changes. */
+  picked: ComputedRef<string | null>
+  /** What the suggestion compares while the PR shows All changes, or null. */
+  suggested: ComputedRef<string | null>
   seenPaths: ComputedRef<ReadonlySet<string>>
 }
 
 /** Started by the first `usePrSummary()`, and kept for the app's life, as the summary outlives whatever first showed it. */
 const shared = shallowRef<Shared | null>(null)
-/** The last answer, and what it answered. */
-const answer = shallowRef<{ key: string; changes: ChangesState } | null>(null)
+
+/** An answer, and the inputs it was worked out from. */
+interface Answer {
+  inputs: string
+  changes: ChangesState
+}
+
+/** The answers for the PR and head on screen, by what they compared. */
+const answers = shallowRef(new Map<string, Answer>())
 
 // One object, so a check that's still loading doesn't read as a new value.
 const LOADING: ChangesState = { kind: 'loading' }
 
-/** What changed since the starting point on the PR on screen. One answer for the card, the Files tab and the file tree. */
-export const summaryChanges = computed<ChangesState | null>(() => {
-  const key = shared.value?.comparing.value
-  if (!key) return null
+const answerFor = (key: string | null | undefined): ChangesState | null =>
+  key ? (answers.value.get(key)?.changes ?? LOADING) : null
 
-  const last = answer.value
-  return last?.key === key ? last.changes : LOADING
-})
+/** What changed since the picked starting point on the PR on screen. Null on All changes. One answer for every tab and the file tree. */
+export const summaryChanges = computed(() => answerFor(shared.value?.picked.value))
+
+/** The suggestion's comparison, while the PR shows All changes. Null without a suggestion. */
+export const suggestionChanges = computed(() => answerFor(shared.value?.suggested.value))
 
 const NONE_SEEN: ReadonlySet<string> = new Set()
 
@@ -107,34 +116,38 @@ export function usePrSummary() {
 export function resetPrSummary() {
   shared.value?.scope.stop()
   shared.value = null
-  answer.value = null
+  answers.value = new Map()
 }
 
 function startShared(): Shared {
   const scope = effectScope(true)
-  const started = scope.run(() => ({ comparing: compareOnScreen(), seenPaths: seenPathsOnScreen() }))
+  const started = scope.run(() => ({ ...compareOnScreen(), seenPaths: seenPathsOnScreen() }))
   if (!started) throw new Error('The summary’s scope stopped before it started.')
 
   return { scope, ...started }
 }
 
-/** Compares the PR on screen whenever it, its head or the point changes, and keeps the answer. */
+/**
+ * Compares the PR on screen from the picked point, or on All changes from the suggestion's, so
+ * taking the pill shows its answer at once (spec §2). Keeps each answer until the PR or head changes.
+ */
 function compareOnScreen() {
   const { selection, currentSnapshot: snapshot, currentPrThreads: prThreads, viewer } = useWorkspace()
-  const { point, pushes } = useStartingPoint()
+  const { point, suggestion, pushes } = useStartingPoint()
+
+  const onScreen = computed(() => snapshot.value && `${snapshot.value.pr.key}@${snapshot.value.pr.headOid}`)
 
   /**
-   * What's compared: a new PR, head or starting point shows the loading line until it's in.
-   * Two starting points on one head can still differ in which pushes they cover. Only a PR's
-   * own page counts: the summary is worked out when a PR is opened, not for a thread read elsewhere.
+   * Two starting points on one head can still differ in which pushes they cover. Only a PR's own
+   * page counts: the summary is worked out when a PR is opened, not for a thread read elsewhere.
    */
-  const comparing = computed(() => {
-    const s = snapshot.value
-    const from = point.value
-    if (selection.value.kind !== 'pr' || !s || from.kind === 'all') return null
+  const keyOf = (from: StartingPoint | undefined) =>
+    selection.value.kind === 'pr' && onScreen.value && from && from.kind !== 'all'
+      ? `${onScreen.value}@${from.kind}:${from.head}@${from.at}`
+      : null
 
-    return `${s.pr.key}@${s.pr.headOid}@${from.kind}:${from.head}@${from.at}`
-  })
+  const picked = computed(() => keyOf(point.value))
+  const suggested = computed(() => (point.value.kind === 'all' ? keyOf(suggestion.value?.point) : null))
 
   // A reply moves its thread's side, and push activity arriving after the PR opens tells restacks
   // apart better. Both change the answer, not what's compared, so the last answer stays until the new one.
@@ -145,30 +158,36 @@ function compareOnScreen() {
     return `${snapshot.value?.pushActivityHead ?? ''}|${messages.join()}`
   })
 
+  watch(onScreen, () => {
+    answers.value = new Map()
+  })
+
   // After rendering, so after the callers' arrival looks. Watches that run before rendering go in the
   // order of the components that set them up, and the Files tab can come after the card that started this.
   watch(
-    [comparing, answerInputs],
-    async ([key], _previous, onCleanup) => {
+    [() => picked.value ?? suggested.value, answerInputs],
+    async ([key, inputs], _previous, onCleanup) => {
       const superseded = new AbortController()
       onCleanup(() => superseded.abort())
 
       const s = snapshot.value
-      const from = point.value
-      if (!key || !s || from.kind === 'all') return
+      const from = point.value.kind === 'all' ? suggestion.value?.point : point.value
+      if (!key || !s || !from) return
+      // Picking the suggestion, or going back to All changes, finds its answer here.
+      if (answers.value.get(key)?.inputs === inputs) return
 
       const to = { head: s.pr.headOid, at: nowIso() }
       const loaded = await changesBetween(s, from, to, pushes.value)
       if (superseded.signal.aborted) return
 
-      answer.value = { key, changes: loaded }
-      // The point then turns to All changes, which runs this again.
+      answers.value = new Map(answers.value).set(key, { inputs, changes: loaded })
+      // The point then turns to All changes, or the suggestion goes, which runs this again.
       if (loaded.kind === 'gone') goneHeads.value = new Set([...goneHeads.value, from.head])
     },
     { immediate: true, flush: 'post' },
   )
 
-  return comparing
+  return { picked, suggested }
 }
 
 /** The paths marked seen on the PR on screen, read from the Files tab's own state, so marking a file seen there counts here at once. */

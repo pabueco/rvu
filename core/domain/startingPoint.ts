@@ -1,6 +1,7 @@
 // Where a re-review starts: which head each starting-point choice means.
 import type { PrPush } from './prPushes'
 import { wrapsInlineCommentsOnly } from './reviewers'
+import { isAuthor } from './roles'
 import { sameLogin } from './threadState'
 import type { ConvEvent, PullSnapshot, Viewer } from './types'
 
@@ -88,6 +89,18 @@ function sinceReview(ctx: StartingPointContext): StartingPoint | null {
   if (!review?.commit) return null
 
   return { kind: 'review', head: review.commit, at: review.at }
+}
+
+/**
+ * The pill's reference: your review on someone else's PR, else Since you looked on the visit that
+ * moved the seen heads, else none. Coming back to a head you've looked at offers nothing new.
+ */
+export function suggestedChoice(ctx: StartingPointContext, newHead: boolean): StartingPointChoice | null {
+  // A comment on your own PR isn't a review of it.
+  if (!isAuthor(ctx.s.pr, ctx.viewer) && latestReview(ctx.s, ctx.viewer)) return { kind: 'review' }
+  if (newHead && ctx.seen?.before) return { kind: 'looked' }
+
+  return null
 }
 
 /** A push starts at the head it replaced, which became the head with the push before it. */

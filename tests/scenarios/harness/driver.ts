@@ -155,6 +155,10 @@ export interface App {
   toggleQuietLine(): Promise<void>
   /** The counts beside the PR's tabs. Undefined where none shows. */
   tabCounts(): { conversation: number | undefined; files: string | undefined }
+  /** The pill before the starting point picker, offering the reference something came back since. Null while none shows. */
+  pill(): { label: string; color: 'primary' | 'neutral' } | null
+  /** Clicks the pill, which picks its reference. */
+  takePill(): Promise<void>
   // Files
   prTab(): PrTab
   /** Opens PR `o/r#<number>` on its Files tab. */
@@ -410,6 +414,7 @@ type PrFiles = ReturnType<typeof import('~/composables/usePrFiles').usePrFiles>
 type StartingPoint = ReturnType<typeof import('~/composables/useStartingPoint').useStartingPoint>
 type ConversationSince = ReturnType<typeof import('~/composables/useConversationSince').useConversationSince>
 type TabCounts = ReturnType<typeof import('~/composables/usePrTabCounts').usePrTabCounts>
+type SincePill = ReturnType<typeof import('~/composables/useSincePill').useSincePill>
 type Collapsed = ReturnType<typeof import('~/composables/useCollapsed').useCollapsed>
 type PrCommandsModule = typeof import('~/composables/usePrCommands')
 type PrCommands = ReturnType<PrCommandsModule['usePrCommands']>
@@ -549,6 +554,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
   let startingPoint: StartingPoint
   let conversationSince: ConversationSince
   let tabCounts: TabCounts
+  let sincePill: SincePill
   let collapsed: Collapsed
   let prCommandsModule: PrCommandsModule
   let prCommands: PrCommands
@@ -573,6 +579,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     startingPoint = (await import('~/composables/useStartingPoint')).useStartingPoint()
     conversationSince = (await import('~/composables/useConversationSince')).useConversationSince()
     tabCounts = (await import('~/composables/usePrTabCounts')).usePrTabCounts()
+    sincePill = (await import('~/composables/useSincePill')).useSincePill()
     collapsed = (await import('~/composables/useCollapsed')).useCollapsed()
     prCommandsModule = await import('~/composables/usePrCommands')
     prCommands = prCommandsModule.usePrCommands()
@@ -794,6 +801,11 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await settle()
     },
     tabCounts: () => ({ conversation: tabCounts.conversation.value, files: tabCounts.files.value }),
+    pill: () => sincePill.pill.value,
+    async takePill() {
+      sincePill.take()
+      await settle()
+    },
     // Files
     prTab: () => workspace.prTab.value,
     async openFiles(number) {

@@ -76,10 +76,11 @@ describe('the conversation since a starting point', () => {
   it('the tab counts follow the filter, and show none while comparing', async () => {
     const { world } = await reviewedWithQuietThread()
     const app = await boot(world)
+    // Held from arriving, which already compares since the review the pill offers.
+    const release = world.git.holdFetch()
     await app.openPr(1)
     expect(app.tabCounts()).toEqual({ conversation: 2, files: '0/2' })
 
-    const release = world.git.holdFetch()
     await app.pickStartingPoint({ kind: 'review' })
     expect(app.tabCounts()).toEqual({ conversation: undefined, files: undefined })
 

@@ -395,6 +395,15 @@ export const agentPushedChecked: SummaryFixture & { prFiles: PrFiles } = {
   },
 }
 
+/** The same before anna's approval, with coderabbit's comment resolved: nothing needs sam, and the PR waits on its reviewer. */
+export const agentPushedWaiting: SummaryFixture = {
+  ...agentPushed,
+  snapshot: {
+    ...agentPushedChecked.snapshot,
+    events: agentPushedChecked.snapshot.events.filter(event => event.kind !== 'review'),
+  },
+}
+
 /** Line 2 of store.ts, far from anything the agent's pushes touched. */
 const typeThread = codeThread(sessionStore, 'T41b', {
   path: 'app/session/store.ts',

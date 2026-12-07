@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
 import { anna, codeThread, comment, me, pr, snapshot } from '@core/testing/builders'
 import { boot } from './harness/driver'
 import { addRepoToDb, addSettingToDb, createWorld, type World } from './harness/world'
@@ -7,6 +8,12 @@ import { addRepoToDb, addSettingToDb, createWorld, type World } from './harness/
  * Two PRs of the viewer's. Anna wrote last in the first one's thread, so it needs the viewer and
  * opens with its PR. The viewer wrote last in the second one's, so it only opens when asked.
  */
+/** The head PR 1 was last seen at, read from the running app's own state. */
+async function lastSeenOfFirst() {
+  const { seenHeads } = await import('~/composables/workspace/state')
+  return seenHeads.value['o/r#1']?.last.head ?? null
+}
+
 function seedTwoPrs(world: World) {
   const first = pr(1, { title: 'Fix login', author: me })
   const second = pr(2, { title: 'Add logout', author: me })
@@ -205,13 +212,16 @@ describe('arriving at a PR', () => {
     const app = await boot(world)
     await app.openPr(1)
     await app.openPr(2)
+    // A new head on PR 1, which arriving there would record as looked at.
+    app.world.github.push('o/r#1', 'h1-new')
+    await app.passTime(FOCUSED_INTERVAL_MS)
 
     await app.back()
     expect(app.place()).toMatchObject({ kind: 'pr', prKey: 'o/r#1' })
-    expect(app.arrivedAt()).toBeNull()
+    expect(await lastSeenOfFirst()).toBe('h1')
 
     const restarted = await app.restart()
     expect(restarted.place()).toMatchObject({ kind: 'pr', prKey: 'o/r#1' })
-    expect(restarted.arrivedAt()).toBeNull()
+    expect(await lastSeenOfFirst()).toBe('h1')
   })
 })

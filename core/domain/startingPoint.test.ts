@@ -6,6 +6,7 @@ import {
   latestReview,
   lookAt,
   startingPointOf,
+  suggestedChoice,
   type SeenHeads,
   type StartingPointContext,
 } from './startingPoint'
@@ -181,5 +182,27 @@ describe('choiceKey', () => {
     expect(choiceKey({ kind: 'looked' })).toBe('looked')
     expect(choiceKey({ kind: 'review' })).toBe('review')
     expect(choiceKey({ kind: 'push', key: 'push:c3' })).toBe('push:c3')
+  })
+})
+
+describe('suggestedChoice', () => {
+  const mine = pr(2, { author: me })
+
+  it("offers your review on someone else's PR you reviewed", () => {
+    const s = snapshot(theirs, { events: [review('r1', T1)] })
+
+    expect(suggestedChoice(context(s), false)).toEqual({ kind: 'review' })
+  })
+
+  it('offers since you looked on the visit that moved the seen heads', () => {
+    expect(suggestedChoice(context(snapshot(mine), { seen: seenTwice }), true)).toEqual({ kind: 'looked' })
+  })
+
+  it('offers nothing on a later visit to the same head', () => {
+    expect(suggestedChoice(context(snapshot(mine), { seen: seenTwice }), false)).toBeNull()
+  })
+
+  it('offers nothing on a PR never looked at', () => {
+    expect(suggestedChoice(context(snapshot(mine)), true)).toBeNull()
   })
 })
