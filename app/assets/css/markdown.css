@@ -49,20 +49,38 @@
 .markdown-body pre {
   background-color: var(--bgColor-neutral-muted);
 }
-/* Outside the `<pre>`, so it stays in the corner when long lines scroll. */
+/* Outside the `<pre>`, so they stay in the corner when long lines scroll. */
 .markdown-body .code-block {
   position: relative;
 }
-.markdown-body .code-copy {
-  @apply absolute top-1.5 right-1.5 flex size-6 items-center justify-center rounded border text-muted opacity-0 hover:text-default;
+.markdown-body .code-actions {
+  @apply absolute top-1.5 right-1.5 flex gap-1 opacity-0;
+}
+.markdown-body .code-actions button {
+  @apply flex size-6 items-center justify-center rounded border text-muted hover:text-default;
   border-color: var(--code-bg-hover);
 }
-.markdown-body .code-copy:hover {
+.markdown-body .code-actions button:hover {
   background-color: var(--code-bg-hover);
 }
-.markdown-body .code-block:hover .code-copy,
-.markdown-body .code-copy:focus-visible {
+.markdown-body .code-block:hover .code-actions,
+.markdown-body .code-actions:has(:focus-visible) {
   opacity: 1;
+}
+/* Its first lines, the text fading into the block's background. A click anywhere opens it. */
+.markdown-body .code-block[data-folded] > pre {
+  position: relative;
+  max-height: calc(16px + 10lh);
+  overflow: hidden;
+  cursor: pointer;
+}
+.markdown-body .code-block[data-folded] > pre::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 5lh;
+  background: linear-gradient(to bottom, transparent, var(--bgColor-neutral-muted));
+  pointer-events: none;
 }
 
 /* A long path in a sentence breaks rather than push the thread sideways. */
