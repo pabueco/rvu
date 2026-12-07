@@ -31,7 +31,8 @@ const tabs = computed(() => [
     : []),
 ])
 
-// The Stack tab lists PRs, not changes, and Local and Difference have no pushes to compare.
+// The Stack tab lists PRs, not changes, and Local and Difference have no pushes to compare,
+// so there the pill has nothing to offer.
 const showsPicker = computed(() => prTab.value !== 'stack')
 const pickerDisabled = computed(() => prTab.value === 'files' && files.source.value !== 'remote')
 
@@ -69,7 +70,7 @@ function showTab(value: string | number) {
     </UTabs>
 
     <div v-if="showsPicker" class="ms-auto flex shrink-0 items-center gap-1.5">
-      <DetailSincePill />
+      <DetailSincePill v-if="!pickerDisabled" />
       <DetailStartingPointMenu :disabled="pickerDisabled" />
     </div>
   </div>
