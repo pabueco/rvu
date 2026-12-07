@@ -8,12 +8,6 @@ import { addRepoToDb, addSettingToDb, createWorld, type World } from './harness/
  * Two PRs of the viewer's. Anna wrote last in the first one's thread, so it needs the viewer and
  * opens with its PR. The viewer wrote last in the second one's, so it only opens when asked.
  */
-/** The head PR 1 was last seen at, read from the running app's own state. */
-async function lastSeenOfFirst() {
-  const { seenHeads } = await import('~/composables/workspace/state')
-  return seenHeads.value['o/r#1']?.last.head ?? null
-}
-
 function seedTwoPrs(world: World) {
   const first = pr(1, { title: 'Fix login', author: me })
   const second = pr(2, { title: 'Add logout', author: me })
@@ -30,6 +24,12 @@ function seedTwoPrs(world: World) {
     }),
   )
   return { firstThread, secondThread }
+}
+
+/** The head PR 1 was last seen at, read from the running app's own state. */
+async function lastSeenOfFirst() {
+  const { seenHeads } = await import('~/composables/workspace/state')
+  return seenHeads.value['o/r#1']?.last.head ?? null
 }
 
 describe('adding a repo', () => {

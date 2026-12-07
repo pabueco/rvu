@@ -273,10 +273,15 @@ async function ownPrPushedBy(actor: Actor, world = createWorld()) {
 
 describe('the pill', () => {
   it('arriving on a pr anna pushed to after your review shows the pill', async () => {
-    const { app } = await reviewedAndPushed()
+    const { world, app } = await reviewedAndPushed()
+    const release = world.git.holdFetch()
 
     await app.openPr(1)
+    // Not until the comparison is in, so its number never jumps.
+    expect(app.pill()).toBeNull()
 
+    release()
+    await app.settle()
     // Her push asks for another look, so it's the viewer's turn.
     expect(app.pill()).toEqual({ label: '1 push since your review', color: 'primary' })
     expect(app.startingPoint()).toEqual({ kind: 'all' })
@@ -379,7 +384,9 @@ describe('the pill', () => {
     const app = await boot(world)
 
     await app.openPr(1)
+    const { goneHeads } = await import('~/composables/workspace/state')
 
+    expect(goneHeads.value.has('h1')).toBe(true)
     expect(app.pill()).toBeNull()
   })
 })

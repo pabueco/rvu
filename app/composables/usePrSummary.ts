@@ -75,6 +75,12 @@ const answers = shallowRef(new Map<string, Answer>())
 // One object, so a check that's still loading doesn't read as a new value.
 const LOADING: ChangesState = { kind: 'loading' }
 
+function forget(key: string) {
+  const kept = new Map(answers.value)
+  kept.delete(key)
+  answers.value = kept
+}
+
 const answerFor = (key: string | null | undefined): ChangesState | null =>
   key ? (answers.value.get(key)?.changes ?? LOADING) : null
 
@@ -162,24 +168,44 @@ function compareOnScreen() {
     answers.value = new Map()
   })
 
+  // A failed compare may have only been offline, so picking it compares again, loading until then.
+  watch(
+    picked,
+    key => {
+      if (key && answers.value.get(key)?.changes.kind === 'failed') forget(key)
+    },
+    { flush: 'sync' },
+  )
+
+  /** What's being compared, so a compare superseded by another, or by leaving, is dropped when it's in. */
+  let running: { key: string; inputs: string } | null = null
+
   // After rendering, so after the callers' arrival looks. Watches that run before rendering go in the
   // order of the components that set them up, and the Files tab can come after the card that started this.
+  // Picking the suggestion keeps the key but runs this, so a failed answer is asked again.
   watch(
-    [() => picked.value ?? suggested.value, answerInputs],
-    async ([key, inputs], _previous, onCleanup) => {
-      const superseded = new AbortController()
-      onCleanup(() => superseded.abort())
+    [picked, suggested, answerInputs],
+    async ([pickedKey, suggestedKey, inputs]) => {
+      const key = pickedKey ?? suggestedKey
+      if (running && (running.key !== key || running.inputs !== inputs)) running = null
 
       const s = snapshot.value
       const from = point.value.kind === 'all' ? suggestion.value?.point : point.value
       if (!key || !s || !from) return
-      // Picking the suggestion, or going back to All changes, finds its answer here.
-      if (answers.value.get(key)?.inputs === inputs) return
 
+      // Picking the suggestion, or going back to All changes, finds its answer here.
+      const stored = answers.value.get(key)
+      if (stored?.inputs === inputs && stored.changes.kind !== 'failed') return
+      // Still comparing the same: picking the suggestion while it loads waits for that answer.
+      if (running) return
+
+      const run = { key, inputs }
+      running = run
       const to = { head: s.pr.headOid, at: nowIso() }
       const loaded = await changesBetween(s, from, to, pushes.value)
-      if (superseded.signal.aborted) return
+      if (running !== run) return
 
+      running = null
       answers.value = new Map(answers.value).set(key, { inputs, changes: loaded })
       // The point then turns to All changes, or the suggestion goes, which runs this again.
       if (loaded.kind === 'gone') goneHeads.value = new Set([...goneHeads.value, from.head])

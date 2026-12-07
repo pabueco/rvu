@@ -158,13 +158,35 @@ describe('the summary of what changed', () => {
     const { world } = await reviewedThenPushed()
     world.git.failFetch('Could not resolve host')
     const app = await boot(world)
-    const summary = await summaryOn(app, 1)
+    // Arriving compares since the review the pill would offer. Picking it would ask again.
+    await app.openPr(1)
+    const { suggestionChanges } = await import('~/composables/usePrSummary')
     const { goneHeads } = await import('~/composables/workspace/state')
 
-    const changes = summary.changes.value
+    const changes = suggestionChanges.value
     expect(changes?.kind).toBe('failed')
     expect(changes?.kind === 'failed' ? changes.reason : '').toContain('Could not resolve host')
     expect(goneHeads.value.size).toBe(0)
+  })
+
+  it('a compare that failed on arriving is asked again when its reference is picked', async () => {
+    const { world } = await reviewedThenPushed()
+    world.git.failFetch('Could not resolve host')
+    const app = await boot(world)
+    await app.openPr(1)
+    const { summaryChanges, suggestionChanges } = await import('~/composables/usePrSummary')
+    expect(suggestionChanges.value?.kind).toBe('failed')
+
+    const shown: string[] = []
+    watch(summaryChanges, changes => shown.push(changes?.kind ?? 'none'), { flush: 'sync' })
+    const release = world.git.holdFetch()
+    await app.pickStartingPoint({ kind: 'review' })
+    expect(summaryChanges.value).toEqual({ kind: 'loading' })
+
+    release()
+    await app.settle()
+    expect(shown).toEqual(['loading', 'ready'])
+    expect(world.git.fetches).toHaveLength(2)
   })
 
   it('a compare that throws says it couldn’t compare, instead of loading for good', async () => {
