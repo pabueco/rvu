@@ -84,7 +84,8 @@ watch(
   },
 )
 
-const showsLoadingRow = computed(() => loadingPushes.value || holdsLoadingRow.value)
+// Only while open: closed, the pushes stay unanswered, and the button names a picked push from its row.
+const showsLoadingRow = computed(() => open.value && (loadingPushes.value || holdsLoadingRow.value))
 
 /** All changes is no value, so the placeholder shows it, dim. A starting head GitHub no longer has shows as All changes. */
 const value = computed(() => (fellBack.value || choice.value.kind === 'all' ? null : choiceKey(choice.value)))
@@ -168,36 +169,41 @@ function pushDetail(push: PrPush): string | undefined {
 // Pushes name their pusher by login only, so a bot shows as a person would.
 const pusher = (push: PrPush): Actor | null => (push.actor ? { login: push.actor, kind: 'user' } : null)
 
+function pushItem(push: PrPush): PickerItem {
+  return choiceItem(
+    { kind: 'push', key: push.key },
+    {
+      row: push.actor ?? 'Someone',
+      mark: { kind: 'face', actor: pusher(push) },
+      description: pushDetail(push),
+      ago: agoLabel(push.at, now.value, push.approx),
+    },
+  )
+}
+
 const pushItems = computed((): PickerItem[] => {
   const pr = currentPr.value
   if (!pr) return []
 
-  if (showsLoadingRow.value) return [LOADING_ROW]
+  if (showsLoadingRow.value) {
+    // The picked push keeps its row, which the button takes its label from.
+    const picked = pushes.value.find(push => push.key === value.value)
+    return picked ? [pushItem(picked), LOADING_ROW] : [LOADING_ROW]
+  }
 
   return pushMenuEntries(pushes.value, menuChanges.value, pr.baseRef, value.value).map((entry, index) => {
-    if (entry.kind === 'restacks') {
-      const { icon, text } = STARTING_POINT_BADGES.restacked
-      return {
-        value: `restacks:${index}`,
-        label: entry.text,
-        row: entry.text,
-        mark: { kind: 'icon', icon, text },
-        ago: agoLabel(entry.at, now.value),
-        disabled: true,
-        ui: { itemLabel: text },
-      }
-    }
+    if (entry.kind === 'push') return pushItem(entry.push)
 
-    const { push } = entry
-    return choiceItem(
-      { kind: 'push', key: push.key },
-      {
-        row: push.actor ?? 'Someone',
-        mark: { kind: 'face', actor: pusher(push) },
-        description: pushDetail(push),
-        ago: agoLabel(push.at, now.value, push.approx),
-      },
-    )
+    const { icon, text } = STARTING_POINT_BADGES.restacked
+    return {
+      value: `restacks:${index}`,
+      label: entry.text,
+      row: entry.text,
+      mark: { kind: 'icon', icon, text },
+      ago: agoLabel(entry.at, now.value),
+      disabled: true,
+      ui: { itemLabel: text },
+    }
   })
 })
 

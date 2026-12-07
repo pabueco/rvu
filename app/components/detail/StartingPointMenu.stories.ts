@@ -91,19 +91,25 @@ export const PushCouldntCompare = meta.story({
 /** jonas's first two pushes sit on parent pushes GitHub left off the PR's timeline, so they can't tell what they changed. */
 export const PushCantTell = meta.story({ decorators: [showing(parentPushMissing)], play: openMenu })
 
+/** jonas's PR while git still compares every head. */
+const comparing: SummaryFixture = {
+  ...reviewedThenPushed,
+  history: {
+    ...reviewedThenPushed.history,
+    diffs: Object.fromEntries(Object.keys(reviewedThenPushed.history.diffs).map(range => [range, 'pending'])),
+  },
+}
+
 /**
  * git still compares jonas's pushes, so the section holds one Loading pushes… row until they're in, then folds the
  * restacks. The rows that compare say nothing under them yet.
  */
-export const PushesLoading = meta.story({
-  decorators: [
-    showing({
-      ...reviewedThenPushed,
-      history: {
-        ...reviewedThenPushed.history,
-        diffs: Object.fromEntries(Object.keys(reviewedThenPushed.history.diffs).map(range => [range, 'pending'])),
-      },
-    }),
-  ],
-  play: openMenu,
-})
+export const PushesLoading = meta.story({ decorators: [showing(comparing)], play: openMenu })
+
+const FROM_JONASS_PUSH: StartingPointChoice = { kind: 'push', key: 'push:s2' }
+
+/** sam picked jonas's push from 5 hours ago. Closed, the menu compares nothing, and the picker still names the push. */
+export const FromJonassPush = meta.story({ decorators: [showing(comparing, FROM_JONASS_PUSH)] })
+
+/** The same, open while the pushes compare: the picked push keeps its row above Loading pushes…. */
+export const FromJonassPushLoading = meta.story({ decorators: [showing(comparing, FROM_JONASS_PUSH)], play: openMenu })

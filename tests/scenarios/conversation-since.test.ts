@@ -165,7 +165,7 @@ describe('the conversation since a starting point', () => {
 describe('the starting point picker', () => {
   // Only the rows the picker hands its menu; their looks are the stories' job.
   const SelectMenu = defineComponent({
-    props: { items: { type: Array, required: true } },
+    props: { items: { type: Array, required: true }, modelValue: { type: String, default: null } },
     emits: ['update:open'],
     setup: () => () => h('div'),
   })
@@ -179,17 +179,30 @@ describe('the starting point picker', () => {
     }),
   }
 
-  /** The picker on the PR on screen, open, and a row's thread count by its value. */
-  async function openPicker() {
+  interface Row {
+    value?: string
+    label: string
+    description?: string
+  }
+
+  /** The picker on the PR on screen, closed, and the rows it hands its menu. */
+  async function mountPicker() {
     const menu = (await import('~/components/detail/StartingPointMenu.vue')) as { default: typeof MenuComponent }
     const wrapper = mount(menu.default, { global: { stubs } })
     const select = wrapper.findComponent(SelectMenu)
+    const rows = () => (select.props('items') as Row[][]).flat()
+
+    return { wrapper, select, rows }
+  }
+
+  /** The picker on the PR on screen, open, and a row's thread count by its value. */
+  async function openPicker() {
+    const { wrapper, select, rows } = await mountPicker()
     select.vm.$emit('update:open', true)
 
     const threadsIn = (value: string) => {
-      const rows = (select.props('items') as { value?: string; description?: string }[][]).flat()
-      const description = rows.find(row => row.value === value)?.description ?? ''
-      return Number(/(\d+) threads?/.exec(description)?.[1] ?? 0)
+      const description = rows().find(row => row.value === value)?.description ?? ''
+      return Number(/(\d+)\sthreads?/.exec(description)?.[1] ?? 0)
     }
     return { wrapper, threadsIn }
   }
@@ -211,6 +224,26 @@ describe('the starting point picker', () => {
     await app.pickStartingPoint({ kind: 'review', login: 'me' })
     expect(sinceYourReview).toBe(2)
     expect(app.tabCounts().conversation).toBe(sinceYourReview)
+
+    wrapper.unmount()
+  })
+
+  it('closed, it still names a picked push, though the menu compared none of the pushes', async () => {
+    const { world } = await reviewedWithQuietThread()
+    // anna's first push made `h1`, so her push to `h2` has a head to start from.
+    world.github.updatePullRequest('o/r#1', {}, [
+      { id: 'P1', kind: 'push', prKey: 'o/r#1', at: '2025-12-31T09:00:00Z', actor: anna, commit: 'h1' },
+    ])
+    const app = await boot(world)
+    await app.openPr(1)
+    await app.pickStartingPoint({ kind: 'push', key: 'push:h2' })
+
+    const { wrapper, select, rows } = await mountPicker()
+    await app.settle()
+
+    const picked = rows().find(row => row.value === select.props('modelValue'))
+    expect(picked?.label).toBe('From anna’s push')
+    expect(rows().map(row => row.label)).not.toContain('Loading pushes…')
 
     wrapper.unmount()
   })
