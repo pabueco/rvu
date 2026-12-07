@@ -1,5 +1,5 @@
 // Overlays lift off the app. The theme's shadow-lg is 10% black, which vanishes on the dark background.
-const overlayShadow = 'shadow-xl dark:shadow-black/80'
+const overlayShadow = 'shadow-xl dark:shadow-black/25'
 
 export default defineAppConfig({
   ui: {
@@ -12,7 +12,12 @@ export default defineAppConfig({
     dashboardResizeHandle: { base: 'before:transition-colors hover:before:bg-primary/40 active:before:bg-primary/60' },
     // The theme fixes the height to one line, and some of ours wrap. Gray to stand apart from
     // the dark app, edged to stand apart from gray buttons, and as large as the lists' text.
-    tooltip: { slots: { content: 'h-auto min-h-7 max-w-96 bg-elevated ring-accented text-sm' } },
+    tooltip: {
+      slots: {
+        content:
+          'h-auto min-h-7 max-w-96 bg-elevated ring-accented text-sm shadow-md shadow-black/15 dark:shadow-black/25',
+      },
+    },
     dropdownMenu: { slots: { content: overlayShadow } },
     contextMenu: { slots: { content: overlayShadow } },
     popover: { slots: { content: overlayShadow } },
