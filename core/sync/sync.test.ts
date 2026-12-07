@@ -780,6 +780,28 @@ describe('fetching only what the viewer is involved in', () => {
       expect(host.fetchCalls).toEqual([])
     })
 
+    it('reads a merged PR whose details were never read', async () => {
+      const { host, store, engine } = setup()
+      const merged = pr(1, 't1', { status: 'merged', merged: true })
+      host.pulls = [merged]
+      await store.putSnapshots([snapshot(merged, { detailUpdatedAt: null })])
+      await engine.load()
+
+      await engine.open('o/r#1')
+      expect(fetched(host)).toEqual(['n1'])
+    })
+
+    it("doesn't read a merged PR again when its details are current", async () => {
+      const { host, store, engine } = setup()
+      const merged = pr(1, 't1', { status: 'merged', merged: true })
+      host.pulls = [merged]
+      await store.putSnapshots([snapshot(merged)])
+      await engine.load()
+
+      await engine.open('o/r#1')
+      expect(host.fetchCalls).toEqual([])
+    })
+
     it("does nothing for a PR it doesn't know", async () => {
       const { host, engine } = setup()
       await engine.open('o/r#404')
@@ -810,6 +832,17 @@ describe('fetching only what the viewer is involved in', () => {
       host.pulls = [pr(1), pr(2)]
       // Both current by `updatedAt`, but #1 was saved before base changes were read.
       await store.putSnapshots([snapshot(pr(1)), snapshot(pr(2), { baseChanges: [] })])
+      await engine.load()
+
+      await engine.openMany('o/r', ['o/r#1', 'o/r#2'])
+      expect(host.fetchCalls).toEqual([['n1']])
+    })
+
+    it('reads a merged PR whose details were never read', async () => {
+      const { host, store, engine } = setup(1)
+      const merged = pr(1, 't1', { status: 'merged', merged: true })
+      host.pulls = [merged, pr(2)]
+      await store.putSnapshots([snapshot(merged, { detailUpdatedAt: null }), snapshot(pr(2), { baseChanges: [] })])
       await engine.load()
 
       await engine.openMany('o/r', ['o/r#1', 'o/r#2'])

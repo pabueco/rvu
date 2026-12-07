@@ -75,8 +75,12 @@ function readBeforeBaseChanges(s: PullSnapshot): boolean {
   return s.pr.status === 'open' && s.baseChanges === undefined
 }
 
-/** Opening a PR reads it again when GitHub says it changed, or when it was saved before base changes were read. */
-const readsAgainOnOpen = (s: PullSnapshot) => needsDetail(s) || readBeforeBaseChanges(s)
+/**
+ * Opening a PR reads it again when its details are behind GitHub's `updatedAt`, or it was saved
+ * before base changes were read. Unlike sweeps, this covers merged and closed PRs too, as ones
+ * found by branch or never involved have no details yet.
+ */
+const readsAgainOnOpen = (s: PullSnapshot) => s.detailUpdatedAt !== s.pr.updatedAt || readBeforeBaseChanges(s)
 
 /** Runs sync against the two interfaces. Knows nothing about GitHub or SQL. */
 export class SyncEngine {
