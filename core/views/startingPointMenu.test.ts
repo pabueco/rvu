@@ -18,6 +18,9 @@ import {
 } from './startingPointMenu'
 import type { ViewGroup } from './threadViews'
 
+/** The space descriptions keep a count and its word together with. */
+const NB = '\u00A0'
+
 const PULL = pr(1, { baseRef: 'main', stats: { additions: 1, deletions: 1, changedFiles: 4 } })
 
 function view(
@@ -99,7 +102,7 @@ describe('allChangesDescription', () => {
   it('counts the PR’s files and every thread but the description', () => {
     const threads = [view('a'), view('b'), view('d', { thread: { kind: 'description' } })]
 
-    expect(allChangesDescription(PULL, threads)).toBe('4 files · 2 threads')
+    expect(allChangesDescription(PULL, threads)).toBe(`4${NB}files · 2${NB}threads`)
   })
 })
 
@@ -114,12 +117,12 @@ describe('sinceDescription', () => {
   it('counts the files changed and the threads the Conversation tab lists since', () => {
     const result = ready({ files: ['a.ts', 'b.ts'], threads: [changedUnder.thread.key] })
 
-    expect(sinceDescription(result, groups, SINCE)).toBe('2 files · 2 threads')
+    expect(sinceDescription(result, groups, SINCE)).toBe(`2${NB}files · 2${NB}threads`)
   })
 
   it('leaves out what’s 0, and says Nothing new when both are', () => {
-    expect(sinceDescription(ready({ files: ['a.ts'] }), [], SINCE)).toBe('1 file')
-    expect(sinceDescription(ready(), groups, SINCE)).toBe('1 thread')
+    expect(sinceDescription(ready({ files: ['a.ts'] }), [], SINCE)).toBe(`1${NB}file`)
+    expect(sinceDescription(ready(), groups, SINCE)).toBe(`1${NB}thread`)
     expect(sinceDescription(ready(), [], SINCE)).toBe('Nothing new')
   })
 
@@ -172,10 +175,19 @@ describe('pushDescription', () => {
     expect(pushDescription(restacked, PULL, false, [])).toBe('Restacked onto main · no changes of its own')
 
     const threads = ready({ threads: ['a', 'b'], files: ['x.ts'] })
-    expect(pushDescription(threads, PULL, false, [])).toBe('changed code under 2 of your comments · 1 other file')
-    expect(pushDescription(threads, PULL, true, [])).toBe('changed code under 2 comments · 1 other file')
+    expect(pushDescription(threads, PULL, false, [])).toBe(
+      `changed code under 2${NB}of your comments · 1${NB}other file`,
+    )
+    expect(pushDescription(threads, PULL, true, [])).toBe(`changed code under 2${NB}comments · 1${NB}other file`)
 
-    expect(pushDescription(ready({ files: ['a', 'b', 'c'] }), PULL, false, [])).toBe('3 files')
+    expect(pushDescription(ready({ files: ['a', 'b', 'c'] }), PULL, false, [])).toBe(`3${NB}files`)
+  })
+
+  it('keeps each count with its word, so the row never wraps after a number', () => {
+    const description = pushDescription(ready({ threads: ['a', 'b'], files: ['x.ts'] }), PULL, false, [])
+
+    expect(description).not.toMatch(/\d /)
+    expect(description).toContain(`1${NB}other file`)
   })
 
   it('says when the push couldn’t be compared, and nothing while it loads', () => {
@@ -198,7 +210,7 @@ describe('pushDescription', () => {
     const result = changes({ threads: [resolved.thread.key], files: ['a.ts', 'b.ts'] })
 
     expect(pushDescription({ kind: 'ready', changes: result }, PULL, false, [resolved])).toBe(
-      'changed code under 1 of your comments · 1 other file',
+      `changed code under 1${NB}of your comments · 1${NB}other file`,
     )
   })
 
@@ -207,7 +219,7 @@ describe('pushDescription', () => {
     const result = changes({ threads: [a.thread.key], files: ['a.ts', 'b.ts'] })
 
     expect(pushDescription({ kind: 'ready', changes: result }, PULL, false, [a])).toBe(
-      'changed code under 1 of your comments · 1 other file',
+      `changed code under 1${NB}of your comments · 1${NB}other file`,
     )
   })
 })

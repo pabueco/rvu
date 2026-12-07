@@ -62,11 +62,17 @@ export function reviewerName(review: ConvEvent, viewer: string): string {
   return sameLogin(login, viewer) ? 'You' : (login ?? 'Someone')
 }
 
+/** Joins a count to the word after it, so a description wraps between its parts or words, never after a number. */
+const NUMBER_SPACE = '\u00A0'
+
+/** As `plural`, its number joined to its word. */
+const counted = (count: number, word: string) => plural(count, word).replace(' ', NUMBER_SPACE)
+
 /** What picking a row shows, as the tabs count it: "4 files · 5 threads", leaving out what's 0. */
 function countsDescription(files: number, threads: number): string {
   const parts: string[] = []
-  if (files > 0) parts.push(plural(files, 'file'))
-  if (threads > 0) parts.push(plural(threads, 'thread'))
+  if (files > 0) parts.push(counted(files, 'file'))
+  if (threads > 0) parts.push(counted(threads, 'thread'))
 
   return parts.length > 0 ? parts.join(' · ') : NOTHING_NEW
 }
@@ -143,9 +149,12 @@ export function pushDescription(
 
   const changed = changes.threads.length
   const parts: string[] = []
-  if (changed > 0) parts.push(`changed code under ${own ? plural(changed, 'comment') : `${changed} of your comments`}`)
+  if (changed > 0) {
+    const comments = own ? counted(changed, 'comment') : `${changed}${NUMBER_SPACE}of your comments`
+    parts.push(`changed code under ${comments}`)
+  }
   const files = otherFiles(threads, changes).length
-  if (files > 0) parts.push(plural(files, changed > 0 ? 'other file' : 'file'))
+  if (files > 0) parts.push(counted(files, changed > 0 ? 'other file' : 'file'))
 
   return parts.length > 0 ? parts.join(' · ') : NOTHING_NEW
 }
