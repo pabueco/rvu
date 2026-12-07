@@ -1,7 +1,19 @@
 import preview from '../../../.storybook/preview'
-import { API, WEB, hoursAgo, prs, reviewedThenPushed, snapshotOf, snapshots } from '../../../.storybook/fixtures'
+import {
+  API,
+  WEB,
+  hoursAgo,
+  prFilesWithLocal,
+  prs,
+  reviewedThenPushed,
+  snapshotOf,
+  snapshots,
+  twoChangedSinceReview,
+  viewer,
+} from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
 import { withWorkspace } from '../../../.storybook/workspace'
+import { useStartingPoint } from '~/composables/useStartingPoint'
 import PrHeader from './PrHeader.vue'
 
 const merged = {
@@ -29,13 +41,26 @@ export const Merged = meta.story({
   ],
 })
 
+const reviewedThenPushedSeed = {
+  snapshots: [...snapshots.filter(s => s.pr.key !== prs.rateLimit.key), reviewedThenPushed.snapshot],
+  history: reviewedThenPushed.history,
+}
+
 /** jonas pushed code since sam's review: the pill before the picker offers to start there. */
 export const PushedSinceYourReview = meta.story({
+  decorators: [withWorkspace(reviewedThenPushedSeed), showing(prs.rateLimit.key)],
+})
+
+/** sam picked his review: the picker reads bright, and the tabs count only what changed since, two of the files. */
+export const SinceYourReview = meta.story({
   decorators: [
     withWorkspace({
-      snapshots: [...snapshots.filter(s => s.pr.key !== prs.rateLimit.key), reviewedThenPushed.snapshot],
-      history: reviewedThenPushed.history,
+      ...reviewedThenPushedSeed,
+      history: twoChangedSinceReview.history,
+      prFiles: prFilesWithLocal(twoChangedSinceReview.snapshot.pr.headOid, 0),
+      selection: { kind: 'pr', prKey: prs.rateLimit.key },
+      // The pick lasts a visit, which the story's seed starts.
+      setup: () => useStartingPoint().pick({ kind: 'review', login: viewer.login }),
     }),
-    showing(prs.rateLimit.key),
   ],
 })
