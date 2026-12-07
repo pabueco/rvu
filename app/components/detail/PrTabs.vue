@@ -69,7 +69,8 @@ function showTab(value: string | number) {
       </template>
     </UTabs>
 
-    <div v-if="showsPicker" class="ms-auto flex shrink-0 items-center gap-1.5">
+    <!-- Lifted off the border, so their boxes line up with the tab labels rather than the row. -->
+    <div v-if="showsPicker" class="ms-auto flex shrink-0 items-center gap-1.5 pb-1.5">
       <DetailSincePill v-if="!pickerDisabled" />
       <DetailStartingPointMenu :disabled="pickerDisabled" />
     </div>
