@@ -7,14 +7,20 @@ import { capitalizeFirst, plural } from '../domain/words'
 import type { ChangesState } from './changesSince'
 import { OVERVIEW_GROUP, type ViewGroup } from './threadViews'
 
-/** The open comments whose code didn't change, for Copy for agent. Empty while comparing or after a failure. */
-export function forAgentThreads(counted: ThreadView[], changes: ChangesState | null): ThreadView[] {
+/**
+ * Needs you's code threads whose code didn't change, for Copy for agent. Given the groups before
+ * the starting point filters them, so the quiet ones count too (spec §4). Empty while comparing or after a failure.
+ */
+export function forAgentThreads(groups: ViewGroup[], changes: ChangesState | null): ThreadView[] {
+  const needsYou = groups.find(group => group.key === 'needs_you')?.threads ?? []
+  const codeThreads = needsYou.filter(view => view.thread.kind === 'code')
+
   // A gone starting head has fallen back to All changes, where no comment's code changed.
-  if (changes === null || changes.kind === 'gone') return counted
+  if (changes === null || changes.kind === 'gone') return codeThreads
   if (changes.kind !== 'ready') return []
 
   const changedKeys = new Set(changes.changes.threads)
-  return counted.filter(view => !changedKeys.has(view.thread.key))
+  return codeThreads.filter(view => !changedKeys.has(view.thread.key))
 }
 
 /** When "since" starts for messages: a push's own time, else the point's. */

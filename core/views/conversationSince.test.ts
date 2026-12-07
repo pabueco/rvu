@@ -15,7 +15,7 @@ import {
   sinceTime,
   waitedOn,
 } from './conversationSince'
-import { prView, runView } from './threadViews'
+import { prView, runView, type ViewGroup } from './threadViews'
 
 const PULL = pr(1, { baseRef: 'main', stats: { additions: 1, deletions: 1, changedFiles: 4 } })
 function view(
@@ -48,19 +48,29 @@ const ready = (threads: string[]): ChangesState => ({
 describe('forAgentThreads', () => {
   const t1 = view('t1')
   const t2 = view('t2')
+  const main = view('main', { thread: { kind: 'main' } })
+  const waiting = view('w1')
+  const groups: ViewGroup[] = [
+    { key: 'needs_you', label: 'Needs you', threads: [t1, main, t2] },
+    { key: 'waiting', label: 'Waiting', threads: [waiting] },
+  ]
 
-  it('leaves out code threads whose code changed since', () => {
-    expect(forAgentThreads([t1, t2], ready([t1.thread.key]))).toEqual([t2])
+  it('takes Needs you’s code threads whose code didn’t change since', () => {
+    expect(forAgentThreads(groups, ready([t1.thread.key]))).toEqual([t2])
   })
 
-  it('takes every comment on All changes and when the starting head is gone', () => {
-    expect(forAgentThreads([t1, t2], null)).toEqual([t1, t2])
-    expect(forAgentThreads([t1, t2], { kind: 'gone', note: 'x' })).toEqual([t1, t2])
+  it('takes every one of them on All changes and when the starting head is gone', () => {
+    expect(forAgentThreads(groups, null)).toEqual([t1, t2])
+    expect(forAgentThreads(groups, { kind: 'gone', note: 'x' })).toEqual([t1, t2])
   })
 
   it('takes none while comparing or after a failure', () => {
-    expect(forAgentThreads([t1, t2], { kind: 'loading' })).toEqual([])
-    expect(forAgentThreads([t1, t2], { kind: 'failed', reason: 'x' })).toEqual([])
+    expect(forAgentThreads(groups, { kind: 'loading' })).toEqual([])
+    expect(forAgentThreads(groups, { kind: 'failed', reason: 'x' })).toEqual([])
+  })
+
+  it('takes none without a Needs you section', () => {
+    expect(forAgentThreads(groups.slice(1), null)).toEqual([])
   })
 })
 

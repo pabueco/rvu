@@ -48,13 +48,14 @@ async function resolveGroup(group: ViewGroup) {
   if (failed) toast.add({ title: `Couldn’t resolve ${plural(failed, 'thread')}: ${error}`, color: 'error' })
 }
 
-// The Needs you comments an agent can act on: the code threads whose code didn't change since the starting point.
-const toCopyForAgent = (group: ViewGroup) => {
-  if (group.key !== 'needs_you' || selection.value.kind !== 'pr' || !ownsCurrentPr.value) return []
+// The Needs you comments an agent can act on, quiet ones too: Copy for agent doesn't follow the filter (spec §3).
+const forAgent = computed(() => {
+  if (selection.value.kind !== 'pr' || !ownsCurrentPr.value) return []
 
-  const codeThreads = group.threads.filter(view => view.thread.kind === 'code')
-  return forAgentThreads(codeThreads, summaryChanges.value)
-}
+  return forAgentThreads(currentGroups.value, summaryChanges.value)
+})
+
+const toCopyForAgent = (group: ViewGroup) => (group.key === 'needs_you' ? forAgent.value : [])
 
 const emptyMessage = computed(() => {
   if (!repos.value.length) return 'Add a repo to see its threads.'
