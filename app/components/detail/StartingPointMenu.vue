@@ -26,6 +26,7 @@ const props = defineProps<{ disabled?: boolean }>()
 
 const { currentPr, ownsCurrentPr, currentPrThreads, currentGroups } = useWorkspace()
 const { pushes, words, choice, fellBack, options, pick } = useStartingPoint()
+const { remoteFiles } = usePrFiles()
 const now = useNow(60_000)
 
 /** What starts a row, in one column: whoever's review or push it is, or an icon. */
@@ -119,7 +120,8 @@ function optionDescription(option: StartingPointOption): string | undefined {
   if (option.point.kind === 'all') return allChangesDescription(pr, currentPrThreads.value)
 
   const since = sinceTime(option.choice, option.point, pushes.value)
-  return sinceDescription(menuChanges.value.get(choiceKey(option.choice)), currentGroups.value, since)
+  const result = menuChanges.value.get(choiceKey(option.choice))
+  return sinceDescription(result, currentGroups.value, since, remoteFiles.value)
 }
 
 const topMark = (option: StartingPointOption): RowMark => ({

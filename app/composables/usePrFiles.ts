@@ -1,7 +1,7 @@
 import type { FileChange, FileSource } from '@core/domain/prFiles'
 import type { PullRequest } from '@core/domain/types'
 import { collapseKeys } from '@core/views/collapseKeys'
-import { filesOf, seenProgress, sinceTree, treeRows, type FileTreeNode } from '@core/views/fileTree'
+import { changedFiles, filesOf, seenProgress, sinceTree, treeRows, type FileTreeNode } from '@core/views/fileTree'
 import { changedSince } from '@core/views/filesSince'
 import { nextMatching, stepItem } from '@core/views/navigation'
 import { gitShowFile } from '~/platform/tauri'
@@ -101,10 +101,14 @@ const changedProgress = computed(() => {
   // `progress` is null while the files kept are another PR's.
   if (!paths || !progress.value) return null
 
-  return seenProgress(
-    files.value.filter(file => paths.has(file.path)),
-    file => seenOf(file) ?? 'unseen',
-  )
+  return seenProgress(changedFiles(files.value, paths), file => seenOf(file) ?? 'unseen')
+})
+
+/** GitHub's files for the PR on screen once they're in, whichever version the tab shows. */
+const remoteFiles = computed(() => {
+  const remote = state.value?.remote
+  // `progress` is null while the files kept are another PR's.
+  return progress.value && remote?.status === 'ready' ? remote.value : null
 })
 
 const tree = computed(() =>
@@ -307,6 +311,7 @@ export function usePrFiles() {
     selectedFile,
     progress,
     changedProgress,
+    remoteFiles,
     filter,
     hideSeen,
     wholeFiles,

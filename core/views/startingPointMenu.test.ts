@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { anna, codeThread, comment, pr } from '../testing/builders'
+import { anna, codeThread, comment, fileChange, pr } from '../testing/builders'
 import type { PrPush } from '../domain/prPushes'
 import type { ThreadView } from '../domain/threadView'
 import type { ConvEvent, ThreadRecord } from '../domain/types'
@@ -117,22 +117,29 @@ describe('sinceDescription', () => {
   it('counts the files changed and the threads the Conversation tab lists since', () => {
     const result = ready({ files: ['a.ts', 'b.ts'], threads: [changedUnder.thread.key] })
 
-    expect(sinceDescription(result, groups, SINCE)).toBe(`2${NB}files · 2${NB}threads`)
+    expect(sinceDescription(result, groups, SINCE, null)).toBe(`2${NB}files · 2${NB}threads`)
+  })
+
+  it('counts only the changed files the PR still changes, as the Files tab does, once they’re in', () => {
+    const result = ready({ files: ['a.ts', 'reverted.ts'] })
+
+    expect(sinceDescription(result, [], SINCE, [fileChange('a.ts'), fileChange('b.ts')])).toBe(`1${NB}file`)
+    expect(sinceDescription(result, [], SINCE, null)).toBe(`2${NB}files`)
   })
 
   it('leaves out what’s 0, and says Nothing new when both are', () => {
-    expect(sinceDescription(ready({ files: ['a.ts'] }), [], SINCE)).toBe(`1${NB}file`)
-    expect(sinceDescription(ready(), groups, SINCE)).toBe(`1${NB}thread`)
-    expect(sinceDescription(ready(), [], SINCE)).toBe('Nothing new')
+    expect(sinceDescription(ready({ files: ['a.ts'] }), [], SINCE, null)).toBe(`1${NB}file`)
+    expect(sinceDescription(ready(), groups, SINCE, null)).toBe(`1${NB}thread`)
+    expect(sinceDescription(ready(), [], SINCE, null)).toBe('Nothing new')
   })
 
   it('says why it couldn’t compare, and nothing while it loads', () => {
-    expect(sinceDescription({ kind: 'failed', reason: 'git broke' }, groups, SINCE)).toBe('Couldn’t compare')
-    expect(sinceDescription({ kind: 'unknown_parent' }, groups, SINCE)).toBe(
+    expect(sinceDescription({ kind: 'failed', reason: 'git broke' }, groups, SINCE, null)).toBe('Couldn’t compare')
+    expect(sinceDescription({ kind: 'unknown_parent' }, groups, SINCE, null)).toBe(
       'Can’t tell: GitHub is missing the parent’s push',
     )
-    expect(sinceDescription({ kind: 'gone', note: GONE_NOTE }, groups, SINCE)).toBe('Earlier version gone')
-    expect(sinceDescription(undefined, groups, SINCE)).toBeUndefined()
+    expect(sinceDescription({ kind: 'gone', note: GONE_NOTE }, groups, SINCE, null)).toBe('Earlier version gone')
+    expect(sinceDescription(undefined, groups, SINCE, null)).toBeUndefined()
   })
 })
 

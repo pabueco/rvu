@@ -133,6 +133,13 @@ export function filesOf(rows: FileTreeRow[]): FileChange[] {
   return rows.flatMap(({ node }) => (node.kind === 'file' ? [node.file] : []))
 }
 
+/**
+ * The PR's files among the paths changed since a starting point, which the Files tab counts. A compare also names
+ * files the PR has since stopped changing, which its list leaves out.
+ */
+export const changedFiles = (files: FileChange[], changed: ReadonlySet<string>) =>
+  files.filter(file => changed.has(file.path))
+
 export function seenProgress(files: FileChange[], seenOf: (file: FileChange) => SeenState) {
   return { seen: files.filter(file => seenOf(file) === 'seen').length, total: files.length }
 }

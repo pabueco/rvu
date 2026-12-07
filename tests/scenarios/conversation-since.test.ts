@@ -212,16 +212,16 @@ describe('the starting point picker', () => {
     return { wrapper, select, rows }
   }
 
-  /** The picker on the PR on screen, open, and a row's thread count by its value. */
+  /** The picker on the PR on screen, open, and how many files or threads a row counts, by its value. */
   async function openPicker() {
     const { wrapper, select, rows } = await mountPicker()
     select.vm.$emit('update:open', true)
 
-    const threadsIn = (value: string) => {
+    const countIn = (value: string, noun: 'file' | 'thread') => {
       const description = rows().find(row => row.value === value)?.description ?? ''
-      return Number(/(\d+)\sthreads?/.exec(description)?.[1] ?? 0)
+      return Number(new RegExp(`(\\d+)\\s${noun}s?`).exec(description)?.[1] ?? 0)
     }
-    return { wrapper, threadsIn }
+    return { wrapper, countIn }
   }
 
   it('a row counts the threads the Conversation tab lists once it’s picked', async () => {
@@ -232,15 +232,36 @@ describe('the starting point picker', () => {
     ])
     const app = await boot(world)
     await app.openPr(1)
-    const { wrapper, threadsIn } = await openPicker()
+    const { wrapper, countIn } = await openPicker()
     await app.settle()
 
-    const sinceYourReview = threadsIn('review:me')
-    expect(threadsIn('all')).toBe(app.tabCounts().conversation)
+    const sinceYourReview = countIn('review:me', 'thread')
+    expect(countIn('all', 'thread')).toBe(app.tabCounts().conversation)
 
     await app.pickStartingPoint({ kind: 'review', login: 'me' })
     expect(sinceYourReview).toBe(2)
     expect(app.tabCounts().conversation).toBe(sinceYourReview)
+
+    wrapper.unmount()
+  })
+
+  it('a row counts the files the Files tab lists once it’s picked', async () => {
+    const world = createWorld()
+    const { theirs, seeded } = reviewedPr(1, 'h1', 'h2')
+    world.github.seed(seeded)
+    world.github.setFiles(theirs.key, [fileChange('a.ts')])
+    // The reviewed head also changed a file the PR no longer does, which comparing since the review still names.
+    await checkoutWith(world, ['h1', 'h2'], { h1: [fileChange('dropped.ts')] })
+    const app = await boot(world)
+    await app.openPr(1)
+    const { wrapper, countIn } = await openPicker()
+    await app.settle()
+
+    const sinceYourReview = countIn('review:me', 'file')
+    await app.pickStartingPoint({ kind: 'review', login: 'me' })
+
+    expect(sinceYourReview).toBe(1)
+    expect(app.tabCounts().files).toBe('0/1')
 
     wrapper.unmount()
   })

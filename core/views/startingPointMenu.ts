@@ -1,4 +1,5 @@
 // What the starting point picker says: its labels, and what changed for each review and push row.
+import type { FileChange } from '../domain/prFiles'
 import type { PrPush } from '../domain/prPushes'
 import {
   choiceKey,
@@ -13,6 +14,7 @@ import type { ConvEvent, PullRequest } from '../domain/types'
 import { plural } from '../domain/words'
 import type { ChangesSince, ChangesSinceResult } from './changesSince'
 import { allThreadsCount, filterGroups } from './conversationSince'
+import { changedFiles } from './fileTree'
 import type { ViewGroup } from './threadViews'
 
 /** How many pushes the From a push menu lists. */
@@ -84,12 +86,14 @@ export function allChangesDescription(pr: PullRequest, threads: ThreadView[]): s
 
 /**
  * A row's description for a point that starts at a head: the files changed since, and the threads
- * the Conversation tab lists from `since`, given `result` as what changed. Undefined while it loads.
+ * the Conversation tab lists from `since`, given `result` as what changed. The files count as the
+ * Files tab does once `prFiles`, the PR's own, are in. Undefined while it loads.
  */
 export function sinceDescription(
   result: ChangesSinceResult | undefined,
   groups: ViewGroup[],
   since: string,
+  prFiles: FileChange[] | null,
 ): string | undefined {
   if (!result) return undefined
   if (result.kind === 'unknown_parent') return CANT_TELL
@@ -97,8 +101,9 @@ export function sinceDescription(
   if (result.kind !== 'ready') return COULDNT_COMPARE
 
   const { files, threads } = result.changes
+  const fileCount = prFiles ? changedFiles(prFiles, new Set(files)).length : files.length
   const { listed } = filterGroups(groups, { since, changedThreads: new Set(threads) })
-  return countsDescription(files.length, listed)
+  return countsDescription(fileCount, listed)
 }
 
 /** Something the open menu compares, to say what changed since a row's head. */
