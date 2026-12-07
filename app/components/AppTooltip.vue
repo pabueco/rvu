@@ -22,16 +22,27 @@ const label = computed(() => props.text ?? entry.value?.label)
     <slot />
     <template #content>
       <div v-if="list.length" class="space-y-1">
-        <p v-if="label">{{ label }}</p>
+        <p v-if="label" class="label">{{ label }}</p>
         <p v-for="item in list" :key="item.label" class="flex items-center justify-between gap-3">
           <span class="text-muted">{{ item.label }}</span>
           <ShortcutKeys :keys="item.keys" size="md" class="shrink-0" />
         </p>
       </div>
       <template v-else>
-        <span class="whitespace-pre-line">{{ label }}</span>
+        <span class="label whitespace-pre-line">{{ label }}</span>
         <ShortcutKeys v-if="entry" :keys="entry.keys" size="md" class="ms-1 shrink-0" />
       </template>
     </template>
   </UTooltip>
 </template>
+
+<style scoped>
+/*
+ * WebKit rounds the system font's metrics, which leaves 14px text half a pixel low in
+ * its line. Trimming the line to the caps and padding it back to its height centers them.
+ */
+.label {
+  text-box: trim-both cap alphabetic;
+  padding-block: calc((1lh - 1cap) / 2);
+}
+</style>
