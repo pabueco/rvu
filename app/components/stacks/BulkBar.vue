@@ -90,7 +90,7 @@ useHotkeys([
 <template>
   <div
     v-if="selecting"
-    class="flex items-center gap-2 rounded-lg border border-default bg-default py-1.5 ps-3 pe-1.5 text-sm shadow-lg"
+    class="flex items-center gap-2 rounded-lg border border-default bg-default py-1.5 ps-3 pe-1.5 text-sm shadow-xl dark:shadow-black/80"
     role="toolbar"
     aria-label="Change selected PRs"
   >

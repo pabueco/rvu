@@ -25,12 +25,12 @@ const label = computed(() => props.text ?? entry.value?.label)
         <p v-if="label">{{ label }}</p>
         <p v-for="item in list" :key="item.label" class="flex items-center justify-between gap-3">
           <span class="text-muted">{{ item.label }}</span>
-          <ShortcutKeys :keys="item.keys" size="sm" class="shrink-0" />
+          <ShortcutKeys :keys="item.keys" size="md" class="shrink-0" />
         </p>
       </div>
       <template v-else>
         <span class="whitespace-pre-line">{{ label }}</span>
-        <ShortcutKeys v-if="entry" :keys="entry.keys" size="sm" class="ms-1 shrink-0" />
+        <ShortcutKeys v-if="entry" :keys="entry.keys" size="md" class="ms-1 shrink-0" />
       </template>
     </template>
   </UTooltip>
