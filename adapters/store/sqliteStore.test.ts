@@ -161,6 +161,8 @@ describe('SqliteStore', () => {
     await store.setSetting('stackNames:o/other', [{ name: 'B', prKeys: ['o/other#2'] }])
     await store.setFileSeen('o/r#1', 'a.ts', 'blob')
     await store.setFileSeen('o/other#2', 'a.ts', 'blob')
+    await store.setSeenHeads('o/r#1', { last: { head: 'h1', at: 't1' }, before: null })
+    await store.setSeenHeads('o/other#2', { last: { head: 'h2', at: 't2' }, before: null })
 
     await store.removeRepo('o/r')
 
@@ -171,6 +173,7 @@ describe('SqliteStore', () => {
     expect(await store.getSetting('stackNames:o/other')).toEqual([{ name: 'B', prKeys: ['o/other#2'] }])
     expect(await store.listFileSeen('o/r#1')).toEqual({})
     expect(await store.listFileSeen('o/other#2')).toEqual({ 'a.ts': 'blob' })
+    expect(Object.keys(await store.loadSeenHeads())).toEqual(['o/other#2'])
   })
 
   it('keeps one seen mark per file, and forgets it', async () => {
@@ -180,6 +183,17 @@ describe('SqliteStore', () => {
     expect(await store.listFileSeen('o/r#1')).toEqual({ 'a.ts': 'two', 'b.ts': 'removed' })
     await store.setFileSeen('o/r#1', 'a.ts', null)
     expect(await store.listFileSeen('o/r#1')).toEqual({ 'b.ts': 'removed' })
+  })
+
+  it('round-trips seen heads, one pair per PR', async () => {
+    await store.setSeenHeads('o/r#1', { last: { head: 'h1', at: 't1' }, before: null })
+    await store.setSeenHeads('o/r#1', { last: { head: 'h2', at: 't2' }, before: { head: 'h1', at: 't1' } })
+    await store.setSeenHeads('o/r#2', { last: { head: 'h3', at: 't3' }, before: null })
+
+    expect(await store.loadSeenHeads()).toEqual({
+      'o/r#1': { last: { head: 'h2', at: 't2' }, before: { head: 'h1', at: 't1' } },
+      'o/r#2': { last: { head: 'h3', at: 't3' }, before: null },
+    })
   })
 
   it('defaults sync meta and updates it', async () => {
@@ -275,12 +289,15 @@ describe('SqliteStore', () => {
     await store.saveDraft(newDraft('T', 'o/r#3', 't'))
     await store.setFileSeen('o/r#1', 'a.ts', 'blob')
     await store.setFileSeen('o/r#2', 'a.ts', 'blob')
+    await store.setSeenHeads('o/r#1', { last: { head: 'h1', at: 't1' }, before: null })
+    await store.setSeenHeads('o/r#2', { last: { head: 'h2', at: 't2' }, before: null })
 
     await store.pruneClosed('2026-06-01')
 
     expect((await store.loadSnapshots()).map(s => s.pr.number).sort()).toEqual([2, 3, 4])
     expect(await store.listFileSeen('o/r#1')).toEqual({})
     expect(await store.listFileSeen('o/r#2')).toEqual({ 'a.ts': 'blob' })
+    expect(Object.keys(await store.loadSeenHeads())).toEqual(['o/r#2'])
   })
 
   it('remembers what it has notified about', async () => {

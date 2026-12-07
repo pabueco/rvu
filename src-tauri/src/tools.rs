@@ -467,19 +467,41 @@ pub fn git_show_file(checkout: &str, commit: &str, path: &str) -> Option<String>
     )
 }
 
-/// Fetches one commit by id. It only adds objects: no branch, tag or `FETCH_HEAD`
-/// changes, and nothing in the working tree. It runs with the login shell's
-/// environment, which has the SSH agent and credential helpers a terminal would.
-pub fn git_fetch_commit(checkout: &str, remote: &str, commit: &str) -> Result<(), String> {
-    if !is_commit_id(commit) {
-        return Err("Not a commit id.".into());
+/// Which of `commits` the checkout doesn't have. None if `git` can't say, or an id isn't one.
+pub fn git_missing_commits(checkout: &str, commits: &[String]) -> Option<Vec<String>> {
+    if !commits.iter().all(|id| is_commit_id(id)) {
+        return None;
     }
+    // Without this, a folder that isn't a repo would report every commit missing.
+    git_in(checkout, &["rev-parse", "--git-dir"], GIT_TIMEOUT)?;
 
-    let remotes = git_in(checkout, &["remote"], GIT_TIMEOUT).unwrap_or_default();
-    if !remotes.lines().any(|name| name == remote) {
-        return Err(format!("No remote called {remote}."));
+    let mut missing = Vec::new();
+    for id in commits {
+        let mut cmd = git_command(checkout);
+        cmd.args(["cat-file", "-e", &format!("{id}^{{commit}}")]);
+        if !output_within(cmd, GIT_TIMEOUT)?.status.success() {
+            missing.push(id.clone());
+        }
     }
+    Some(missing)
+}
 
+/// Whether `git fetch` said the remote doesn't serve a commit, as opposed to failing.
+fn is_unserved_message(stderr: &str) -> bool {
+    [
+        "not our ref",
+        "unadvertised object",
+        "couldn't find remote ref",
+    ]
+    .iter()
+    .any(|message| stderr.contains(message))
+}
+
+/// Fetches these commits by id from `remote`, in one `git fetch`. It only adds objects:
+/// no branch, tag or `FETCH_HEAD` changes, no `gc` or maintenance, and nothing in the
+/// working tree. It runs with the login shell's environment, which has the SSH agent and
+/// credential helpers a terminal would. Err is what `git` said.
+fn fetch_commits(checkout: &str, remote: &str, commits: &[&str]) -> Result<(), String> {
     let mut cmd = git_command(checkout);
     cmd.envs(crate::shell_env::login_env())
         .env("LC_ALL", "C")
@@ -489,10 +511,11 @@ pub fn git_fetch_commit(checkout: &str, remote: &str, commit: &str) -> Result<()
             "--no-tags",
             "--no-write-fetch-head",
             "--no-recurse-submodules",
+            "--no-auto-maintenance",
             "--quiet",
             remote,
-            commit,
-        ]);
+        ])
+        .args(commits);
     let out = output_within(cmd, GIT_FETCH_TIMEOUT).ok_or("Fetching took too long.")?;
     if out.status.success() {
         return Ok(());
@@ -503,6 +526,112 @@ pub fn git_fetch_commit(checkout: &str, remote: &str, commit: &str) -> Result<()
         "Fetching failed.".into()
     } else {
         error
+    })
+}
+
+/// Fetches commits by id and returns the ones the remote doesn't serve, such as after
+/// a force push that GitHub has since dropped. One refused id fails the whole fetch,
+/// so the rest are then fetched one by one. Any other failure is an Err with what
+/// `git` said, because that's not the remote's answer about the commit.
+pub fn git_fetch_commits(
+    checkout: &str,
+    remote: &str,
+    commits: &[String],
+) -> Result<Vec<String>, String> {
+    if !commits.iter().all(|id| is_commit_id(id)) {
+        return Err("Not a commit id.".into());
+    }
+
+    // `git fetch <remote>` with no ids would fetch its branches and move our remote refs.
+    if commits.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    let remotes = git_in(checkout, &["remote"], GIT_TIMEOUT).unwrap_or_default();
+    if remote.starts_with('-') || !remotes.lines().any(|name| name == remote) {
+        return Err(format!("No remote called {remote}."));
+    }
+
+    let wanted: Vec<&str> = commits.iter().map(String::as_str).collect();
+    let Err(first_error) = fetch_commits(checkout, remote, &wanted) else {
+        return Ok(Vec::new());
+    };
+    if !is_unserved_message(&first_error) {
+        return Err(first_error);
+    }
+
+    let mut unserved = Vec::new();
+    for id in git_missing_commits(checkout, commits).ok_or(first_error)? {
+        match fetch_commits(checkout, remote, &[&id]) {
+            Ok(()) => {}
+            Err(error) if is_unserved_message(&error) => unserved.push(id),
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(unserved)
+}
+
+/// `git remote -v`, or None if `git` can't say.
+pub fn git_remotes(checkout: &str) -> Option<String> {
+    git_in(checkout, &["remote", "-v"], GIT_TIMEOUT)
+}
+
+/// Where two commits part, or None when they share nothing or one isn't here.
+pub fn git_merge_base(checkout: &str, a: &str, b: &str) -> Option<String> {
+    if !is_commit_id(a) || !is_commit_id(b) {
+        return None;
+    }
+    let base = git_in(checkout, &["merge-base", a, b], GIT_TIMEOUT)?;
+    Some(base.trim().to_owned())
+}
+
+/// The commits `head` has that `base` doesn't, descendants first.
+pub fn git_rev_list(checkout: &str, base: &str, head: &str) -> Option<Vec<String>> {
+    if !is_commit_id(base) || !is_commit_id(head) {
+        return None;
+    }
+    let range_base = format!("^{base}");
+    let list = git_in(
+        checkout,
+        &["rev-list", "--topo-order", head, &range_base],
+        GIT_DIFF_TIMEOUT,
+    )?;
+    Some(list.lines().map(str::to_owned).collect())
+}
+
+/// Git's id for an empty file, which stands in for a version without the file.
+const EMPTY_BLOB: &str = "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391";
+
+/// A side of a merge: a file at a commit, or the empty file.
+fn is_merge_side(side: &str) -> bool {
+    side == EMPTY_BLOB
+        || side
+            .split_once(':')
+            .is_some_and(|(commit, path)| is_commit_id(commit) && !path.is_empty())
+}
+
+#[derive(Debug, Serialize)]
+pub struct MergeFile {
+    pub text: String,
+    pub conflicts: u32,
+}
+
+/// `git merge-file -p --object-id`: `theirs`' changes since `base`, laid onto `ours`.
+/// Each side is `<commit>:<path>` or the empty blob. The text has conflict markers where
+/// they overlap. None if `git` can't merge them.
+pub fn git_merge_file(checkout: &str, ours: &str, base: &str, theirs: &str) -> Option<MergeFile> {
+    if ![ours, base, theirs].into_iter().all(is_merge_side) {
+        return None;
+    }
+    let mut cmd = git_command(checkout);
+    cmd.args(["merge-file", "-p", "--object-id", ours, base, theirs]);
+    let out = output_within(cmd, GIT_DIFF_TIMEOUT)?;
+
+    // The exit code is the number of conflicts, up to 127. Anything above is an error.
+    let conflicts = u32::try_from(out.status.code().filter(|code| *code <= 127)?).ok()?;
+    Some(MergeFile {
+        text: String::from_utf8_lossy(&out.stdout).into_owned(),
+        conflicts,
     })
 }
 
@@ -790,7 +919,217 @@ mod tests {
     fn fetches_only_from_a_configured_remote() {
         let checkout = repo("fetch");
         let tip = rev(&checkout, "feature");
-        assert!(git_fetch_commit(&checkout, "--upload-pack=x", &tip).is_err());
-        assert!(git_fetch_commit(&checkout, "origin", "not-a-commit").is_err());
+        assert!(
+            git_fetch_commits(&checkout, "--upload-pack=x", std::slice::from_ref(&tip)).is_err()
+        );
+        assert!(git_fetch_commits(&checkout, "origin", &["not-a-commit".to_owned()]).is_err());
+    }
+
+    #[test]
+    fn merge_base_and_rev_list_follow_history() {
+        let checkout = repo("graph");
+        let (main, tip) = (rev(&checkout, "main"), rev(&checkout, "feature"));
+        assert_eq!(git_merge_base(&checkout, &main, &tip), Some(main.clone()));
+        assert_eq!(
+            git_rev_list(&checkout, &main, &tip),
+            Some(vec![tip.clone()])
+        );
+        assert_eq!(git_rev_list(&checkout, &tip, &main), Some(vec![]));
+        assert!(git_merge_base(&checkout, "--all", &tip).is_none());
+        assert!(git_merge_base(&checkout, &main, &"0".repeat(40)).is_none());
+    }
+
+    #[test]
+    fn missing_commits_lists_only_absent_ones() {
+        let checkout = repo("missing");
+        let tip = rev(&checkout, "feature");
+        let absent = "1".repeat(40);
+        assert_eq!(
+            git_missing_commits(&checkout, &[tip, absent.clone()]),
+            Some(vec![absent])
+        );
+        assert!(git_missing_commits(&checkout, &["main".to_owned()]).is_none());
+    }
+
+    /// A clone of `source` named `origin`, whose remote serves any commit by id.
+    fn checkout_with_remote(name: &str) -> (String, String) {
+        let remote = repo(&format!("{name}-remote"));
+        let git = |dir: &str, args: &[&str]| {
+            let ok = Command::new("git")
+                .arg("-C")
+                .arg(dir)
+                .args(args)
+                .output()
+                .unwrap()
+                .status
+                .success();
+            assert!(ok, "git {args:?}");
+        };
+        git(
+            &remote,
+            &["config", "uploadpack.allowAnySHA1InWant", "true"],
+        );
+
+        let checkout = repo(name);
+        git(&checkout, &["remote", "add", "origin", &remote]);
+        (checkout, remote)
+    }
+
+    /// Commits in `remote` that `checkout` doesn't have, on a branch the remote doesn't advertise.
+    fn commit_only_in(remote: &str) -> String {
+        let git = |args: &[&str]| {
+            let ok = Command::new("git")
+                .arg("-C")
+                .arg(remote)
+                .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+                .args(args)
+                .output()
+                .unwrap()
+                .status
+                .success();
+            assert!(ok, "git {args:?}");
+        };
+        fs::write(Path::new(remote).join("b.txt"), "remote only\n").unwrap();
+        git(&["add", "-A"]);
+        git(&["commit", "-qm", "remote only"]);
+        let id = rev(remote, "HEAD");
+        git(&["reset", "-q", "--hard", "HEAD~1"]);
+        id
+    }
+
+    #[test]
+    fn fetch_commits_adds_objects_and_nothing_else() {
+        let (checkout, remote) = checkout_with_remote("fetch-adds");
+        let id = commit_only_in(&remote);
+        let refs = || git_in(&checkout, &["for-each-ref"], GIT_TIMEOUT).unwrap();
+        let before = refs();
+
+        assert_eq!(
+            git_missing_commits(&checkout, std::slice::from_ref(&id)),
+            Some(vec![id.clone()])
+        );
+        assert_eq!(
+            git_fetch_commits(&checkout, "origin", std::slice::from_ref(&id)),
+            Ok(vec![])
+        );
+
+        assert_eq!(git_missing_commits(&checkout, &[id]), Some(vec![]));
+        assert_eq!(refs(), before);
+        assert!(!Path::new(&checkout).join(".git/FETCH_HEAD").exists());
+    }
+
+    #[test]
+    fn fetch_commits_with_no_commits_fetches_nothing() {
+        let (checkout, _remote) = checkout_with_remote("fetch-empty");
+        let refs = || git_in(&checkout, &["for-each-ref"], GIT_TIMEOUT).unwrap();
+        let before = refs();
+
+        assert_eq!(git_fetch_commits(&checkout, "origin", &[]), Ok(vec![]));
+
+        assert_eq!(refs(), before);
+    }
+
+    #[test]
+    fn fetch_commits_reports_unserved_commits_and_fetches_the_rest() {
+        let (checkout, remote) = checkout_with_remote("fetch-unserved");
+        let real = commit_only_in(&remote);
+        let made_up = "2".repeat(40);
+
+        let unserved =
+            git_fetch_commits(&checkout, "origin", &[made_up.clone(), real.clone()]).unwrap();
+
+        assert_eq!(unserved, vec![made_up]);
+        assert_eq!(git_missing_commits(&checkout, &[real]), Some(vec![]));
+    }
+
+    #[test]
+    fn fetch_commits_fails_whole_on_other_errors() {
+        let checkout = repo("fetch-unreachable");
+        let missing_dir =
+            env::temp_dir().join(format!("rvu-no-such-remote-{}", std::process::id()));
+        let git = Command::new("git")
+            .arg("-C")
+            .arg(&checkout)
+            .args(["remote", "add", "origin", &missing_dir.to_string_lossy()])
+            .output()
+            .unwrap();
+        assert!(git.status.success());
+
+        let error = git_fetch_commits(&checkout, "origin", &["3".repeat(40)]).unwrap_err();
+
+        assert!(!error.is_empty());
+        assert!(!is_unserved_message(&error), "{error}");
+    }
+
+    #[test]
+    fn tells_unserved_messages_from_other_failures() {
+        assert!(is_unserved_message(
+            "fatal: remote error: upload-pack: not our ref abc"
+        ));
+        assert!(is_unserved_message(
+            "fatal: remote error: unadvertised object abc"
+        ));
+        assert!(is_unserved_message("fatal: couldn't find remote ref abc"));
+        assert!(!is_unserved_message(
+            "fatal: unable to access 'x': Could not resolve host"
+        ));
+    }
+
+    #[test]
+    fn merge_file_lays_changes_onto_another_base() {
+        let dir = repo("merge-file");
+        let git = |args: &[&str]| {
+            let ok = Command::new("git")
+                .arg("-C")
+                .arg(&dir)
+                .args([
+                    "-c",
+                    "user.name=t",
+                    "-c",
+                    "user.email=t@t",
+                    "-c",
+                    "commit.gpgsign=false",
+                ])
+                .args(args)
+                .output()
+                .unwrap()
+                .status
+                .success();
+            assert!(ok, "git {args:?}");
+        };
+        let commit_file = |text: &str, message: &str| {
+            fs::write(Path::new(&dir).join("m.txt"), text).unwrap();
+            git(&["add", "m.txt"]);
+            git(&["commit", "-qm", message]);
+            rev(&dir, "HEAD")
+        };
+        let base = commit_file("1\n2\n3\n4\n5\n6\n7\n8\n", "base");
+        let top = commit_file("one\n2\n3\n4\n5\n6\n7\n8\n", "top edit");
+        let bottom = commit_file("1\n2\n3\n4\n5\n6\n7\neight\n", "bottom edit");
+        let clash = commit_file("1\n2\n3\n4\n5\n6\n7\nXX\n", "clash");
+        let at = |commit: &str| format!("{commit}:m.txt");
+
+        // Ours has the bottom edit, theirs has the top one: both land.
+        let merged = git_merge_file(&dir, &at(&bottom), &at(&base), &at(&top)).unwrap();
+        assert_eq!(merged.conflicts, 0);
+        assert_eq!(merged.text, "one\n2\n3\n4\n5\n6\n7\neight\n");
+
+        // Both changed the last line.
+        let clashing = git_merge_file(&dir, &at(&clash), &at(&base), &at(&bottom)).unwrap();
+        assert!(clashing.conflicts > 0);
+        assert!(clashing.text.contains("<<<<<<<"));
+
+        // A file that's new on one side has the empty blob as its base.
+        let added = git_merge_file(&dir, &at(&base), EMPTY_BLOB, &at(&base)).unwrap();
+        assert_eq!(added.conflicts, 0);
+
+        assert!(git_merge_file(&dir, "--help", EMPTY_BLOB, EMPTY_BLOB).is_none());
+        assert!(git_merge_file(
+            &dir,
+            &at(&base),
+            EMPTY_BLOB,
+            &format!("{}:nope", "0".repeat(40))
+        )
+        .is_none());
     }
 }

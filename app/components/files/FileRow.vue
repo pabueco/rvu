@@ -19,6 +19,9 @@ const props = defineProps<{
 }>()
 defineEmits<{ select: []; toggleSeen: [] }>()
 
+const DIFFERS_TEXT = 'Differs between your local branch and GitHub'
+const CHANGED_TEXT = 'Changed since you marked it seen'
+
 const title = computed(() =>
   props.file.previousPath ? `${props.file.path}\nRenamed from ${props.file.previousPath}` : props.file.path,
 )
@@ -39,25 +42,19 @@ useScrollIntoView(root, () => props.selected)
       type="button"
       class="flex-1 min-w-0 flex items-center gap-2 py-1.5 text-left text-sm"
       :aria-current="selected ? 'true' : undefined"
-      :title="title"
       @click="$emit('select')"
     >
       <FilesFileIcon :status="file.status" :class="{ 'opacity-60': seen === 'seen' }" />
-      <span class="flex-1 truncate" :class="seen === 'seen' ? 'text-muted' : 'font-medium text-default'">
+      <!-- The path goes on the name, as the status icons have tooltips of their own. -->
+      <span class="flex-1 truncate" :class="seen === 'seen' ? 'text-muted' : 'font-medium text-default'" :title="title">
         {{ nameOf(file.path) }}
       </span>
-      <UIcon
-        v-if="differs"
-        name="i-lucide-git-compare"
-        class="size-3 shrink-0 text-muted"
-        aria-label="Differs between local and GitHub"
-      />
-      <UIcon
-        v-if="seen === 'changed'"
-        name="i-lucide-history"
-        class="size-3 shrink-0 text-warning"
-        aria-label="Changed since you saw it"
-      />
+      <AppTooltip v-if="differs" :text="DIFFERS_TEXT">
+        <UIcon name="i-lucide-git-compare" class="size-3 shrink-0 text-muted" :aria-label="DIFFERS_TEXT" />
+      </AppTooltip>
+      <AppTooltip v-if="seen === 'changed'" :text="CHANGED_TEXT">
+        <UIcon name="i-lucide-history" class="size-3 shrink-0 text-warning" :aria-label="CHANGED_TEXT" />
+      </AppTooltip>
       <!-- As in the sidebar: every thread, then the blue count of those that need the viewer. -->
       <template v-if="threads">
         <span

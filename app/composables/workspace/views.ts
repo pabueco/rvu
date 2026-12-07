@@ -16,7 +16,7 @@ import {
 } from '@core/domain/prLinks'
 import type { PrProgress } from '@core/domain/prProgress'
 import { titleParserFor } from '@core/domain/prTitle'
-import { deriveRole, type PrRole } from '@core/domain/roles'
+import { deriveRole, isAuthor, type PrRole } from '@core/domain/roles'
 import { findStackName } from '@core/domain/stackNames'
 import { isYourMove } from '@core/domain/stackTurn'
 import { DEFAULT_POLICY, hasGraphiteComment, type StatePolicy } from '@core/domain/threadState'
@@ -264,9 +264,19 @@ export const currentStack = computed<StackView | null>(() => {
   return stackViews.value.get(pr.repo)?.find(stack => stack.members.some(m => m.pr.key === pr.key)) ?? null
 })
 
-const sources = computed(() => linkSources(linkRules.value))
+export const currentSnapshot = computed(() =>
+  currentPr.value ? (snapshots.value.get(currentPr.value.key) ?? null) : null,
+)
 
-const currentSnapshot = computed(() => (currentPr.value ? (snapshots.value.get(currentPr.value.key) ?? null) : null))
+/** Whether the viewer wrote the current PR. */
+export const ownsCurrentPr = computed(() =>
+  Boolean(currentPr.value && viewer.value && isAuthor(currentPr.value, viewer.value)),
+)
+
+/** The current PR's threads. */
+export const currentPrThreads = computed(() => threads.value.filter(view => view.pr.key === currentPr.value?.key))
+
+const sources = computed(() => linkSources(linkRules.value))
 
 /** Links that tools posted on the current PR, such as its Linear issues. */
 export const currentPrLinks = computed<PrLinkGroup[]>(() =>
@@ -315,6 +325,11 @@ const progressByPr = computed(() => {
   }
   return found
 })
+
+/** The progress of the PR on screen, as the sidebar shows it. */
+export const currentProgress = computed<PrProgress | null>(() =>
+  currentPr.value ? (progressByPr.value.get(currentPr.value.key) ?? null) : null,
+)
 
 export const prHeaderOf = (prKey: string): PrGroupHeader | null => {
   const pr = snapshots.value.get(prKey)?.pr

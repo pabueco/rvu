@@ -3,6 +3,7 @@ import type { Decorator } from '@storybook-vue/nuxt'
 import { h } from 'vue'
 import type { ActionRun } from '@core/actions/run'
 import type { MentionableUser } from '@core/compose/editing'
+import type { SeenHeads } from '@core/domain/startingPoint'
 import type { LocalBranch, PullSnapshot, RepoLabel, Viewer } from '@core/domain/types'
 import type { LocalWorktree } from '@core/domain/worktrees'
 import type { Draft } from '@core/drafts/drafts'
@@ -14,14 +15,16 @@ import { useAppDialogs } from '~/composables/useAppDialogs'
 import { useDrafts } from '~/composables/useDrafts'
 import { useFind } from '~/composables/useFind'
 import { usePrSelection } from '~/composables/usePrSelection'
+import { resetPrSummary } from '~/composables/usePrSummary'
 import { usePrFiles } from '~/composables/usePrFiles'
 import { useWorktrees } from '~/composables/useWorktrees'
 import { state as prFilesState, type PrFiles } from '~/composables/prFiles/load'
 import * as preferences from '~/composables/preferences/settings'
+import { clearHistory } from '~/composables/workspace/history'
 import * as workspace from '~/composables/workspace/state'
 import type { RepoSyncState } from '~/composables/workspace/state'
-import { viewer as fixtureViewer } from './fixtures'
-import { storyGit } from './platform/tauri'
+import { checkouts, viewer as fixtureViewer } from './fixtures'
+import { storyGit, type StoryHistory } from './platform/tauri'
 import { hostFixtures, storySettings } from './services'
 
 export interface WorkspaceSeed {
@@ -32,6 +35,7 @@ export interface WorkspaceSeed {
   snapshots?: PullSnapshot[]
   syncStates?: Record<string, RepoSyncState>
   local?: LocalState
+  seenHeads?: Record<string, SeenHeads>
   selection?: Selection
   selectedThreadKey?: string | null
   prTab?: PrTab
@@ -44,8 +48,10 @@ export interface WorkspaceSeed {
   prFiles?: PrFiles | null
   /** What the host suggests in onboarding. */
   involvedRepos?: RepoSuggestion[]
-  /** File text the host serves, by `${repo}@${commit}:${path}`. */
+  /** File text in the checkouts, by `${commit}:${path}`. Needs a history that has the commits. */
   files?: Record<string, string>
+  /** The repos' history in their checkouts, which comparing reads. Every repo gets its fixture checkout. */
+  history?: StoryHistory
   /** Anything else, such as setting a preference or opening a dialog. Runs after the rest. */
   setup?: () => void
 }
@@ -89,6 +95,10 @@ export function resetWorkspace() {
   workspace.graphiteCheckouts.value = {}
   workspace.selection.value = { kind: 'folder', id: 'inbox' }
   workspace.selectedThreadKey.value = null
+  workspace.seenHeads.value = {}
+  workspace.prVisit.value = null
+  workspace.goneHeads.value = new Set()
+  workspace.arrivedAt.value = null
   workspace.prTab.value = 'conversation'
   workspace.reloading.value = false
   workspace.refreshingPr.value = null
@@ -105,11 +115,15 @@ export function resetWorkspace() {
   useActionRuns().runs.value = []
   useWorktrees().worktrees.value = {}
   prFilesState.value = null
+  resetPrSummary()
   usePrFiles().wholeFiles.value = new Set()
   hostFixtures.involvedRepos = []
-  hostFixtures.files = new Map()
+  storyGit.files = new Map()
+  clearHistory()
   storyGit.worktrees.clear()
   storyGit.statuses.clear()
+  storyGit.remotes.clear()
+  storyGit.history = null
 }
 
 /** A story opens its dialog itself; one left open by the last story would show over this one. */
@@ -145,6 +159,15 @@ function answerGitWith(worktrees: Record<string, LocalWorktree[]>) {
   }
 }
 
+/** Has the git stand-in answer with this history in every repo's checkout, with `origin` pointing at the repo. */
+function answerHistoryWith(history: StoryHistory) {
+  storyGit.history = history
+  for (const [repo, checkout] of Object.entries(checkouts)) {
+    storyGit.remotes.set(checkout, `origin\tgit@github.com:${repo}.git (fetch)\n`)
+  }
+  void preferences.checkoutsPreference.set(checkouts)
+}
+
 const porcelain = (w: LocalWorktree) =>
   `worktree ${w.path}\0HEAD ${w.head ?? ''}\0${w.branch ? `branch refs/heads/${w.branch}` : 'detached'}\0\0`
 
@@ -157,6 +180,7 @@ export function seedWorkspace(seed: WorkspaceSeed) {
   if (seed.snapshots) workspace.snapshots.value = new Map(seed.snapshots.map(s => [s.pr.key, s]))
   if (seed.syncStates) workspace.syncStates.value = seed.syncStates
   if (seed.local) workspace.local.value = seed.local
+  if (seed.seenHeads) workspace.seenHeads.value = seed.seenHeads
   if (seed.selection) workspace.selection.value = seed.selection
   if (seed.selectedThreadKey !== undefined) workspace.selectedThreadKey.value = seed.selectedThreadKey
   if (seed.prTab) workspace.prTab.value = seed.prTab
@@ -171,7 +195,8 @@ export function seedWorkspace(seed: WorkspaceSeed) {
   }
   if (seed.prFiles !== undefined) prFilesState.value = seed.prFiles
   if (seed.involvedRepos) hostFixtures.involvedRepos = seed.involvedRepos
-  if (seed.files) hostFixtures.files = new Map(Object.entries(seed.files))
+  if (seed.files) storyGit.files = new Map(Object.entries(seed.files))
+  if (seed.history) answerHistoryWith(seed.history)
   seed.setup?.()
 }
 

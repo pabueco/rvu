@@ -5,6 +5,7 @@ import Panel from './Panel.vue'
 
 // Only the repos step can show here: moving on needs a real `addRepo`. The later steps have
 // their own stories, in SyncStep and DoneStep.
+// For the same reason `AddRepo` can't show that closing waits for a checkout. The scenarios cover it.
 const meta = preview.meta({ component: Panel, args: { open: true } })
 
 const suggestions = [

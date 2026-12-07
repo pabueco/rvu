@@ -1,11 +1,13 @@
 <script setup lang="ts">
+import { stateReason } from '@core/domain/changeUnderThread'
 import { placeLabel } from '@core/domain/codeLocation'
 import { threadForAgent } from '@core/domain/threadForAgent'
-import { previewOf } from '@core/domain/preview'
+import { agoLabel, previewOf } from '@core/domain/preview'
 import { buildThreadTimeline } from '@core/domain/threadTimeline'
 import type { DiffThread } from '@core/views/diffComments'
 import { plural } from '@core/domain/words'
 import { openExternal } from '~/platform/tauri'
+import { ADDRESSED_BADGE } from '~/lib/badges'
 
 /** `hasDraft`: the viewer's reply is waiting in it, which its collapsed row says. */
 const props = defineProps<{ thread: DiffThread; collapsed: boolean; hasDraft: boolean }>()
@@ -16,14 +18,28 @@ const copy = useCopy()
 const now = useNow(60_000)
 const actionError = ref<string | null>(null)
 
-/** The thread's messages, the viewer's pending ones included, without the pushes between them. */
-const messages = computed(() => {
+const { verdicts } = useThreadChanges(() => props.thread.view?.thread ?? null)
+
+const timeline = computed(() => {
   const view = props.thread.view
   const snapshot = view && snapshots.value.get(view.pr.key)
-  if (!view || !snapshot) return []
-  return buildThreadTimeline(snapshot, view.thread, policy.value).flatMap(item =>
-    item.kind === 'message' ? [item] : [],
-  )
+  return view && snapshot ? buildThreadTimeline(snapshot, view.thread, policy.value) : []
+})
+
+/** The thread's messages, the viewer's pending ones included, without the pushes between them. */
+const messages = computed(() => timeline.value.flatMap(item => (item.kind === 'message' ? [item] : [])))
+
+/** The latest push that changed the code under the thread, as one folded line. Without one, there's no line. */
+const change = computed(() => {
+  for (const item of timeline.value.toReversed()) {
+    if (item.kind !== 'pushes') continue
+    const verdict = verdicts.value.get(item.key)
+    if (verdict?.kind !== 'changed') continue
+
+    return { actor: item.actor ?? 'Someone', ago: agoLabel(item.at, now.value, item.approx), hunk: verdict.hunk }
+  }
+
+  return null
 })
 
 /** Who started it, how it starts, and how many messages it has. A pending-only thread has one. */
@@ -39,7 +55,8 @@ const summary = computed(() => {
 
 /** The state's reason, and the lines, which the header doesn't show. */
 const stateTip = computed(() => {
-  const reason = props.thread.view?.reason ?? ''
+  const view = props.thread.view
+  const reason = view ? stateReason(view, verdicts.value.values()) : ''
   return props.thread.place ? `${reason}\n${placeLabel(props.thread.place)}` : reason
 })
 
@@ -114,6 +131,24 @@ const menu = computed(() => {
           :now="now"
         />
       </div>
+      <UCollapsible v-if="change" class="px-3 pb-3">
+        <UButton variant="link" color="neutral" size="xs" class="group p-0 text-xs text-muted">
+          <UIcon
+            name="i-lucide-chevron-right"
+            class="size-3.5 transition-transform group-data-[state=open]:rotate-90"
+          />
+          <span
+            ><span class="font-medium text-toned">{{ change.actor }}</span> pushed</span
+          >
+          <span> · </span>
+          <span>{{ change.ago }}</span>
+          <span> · </span>
+          <span :class="ADDRESSED_BADGE.text">changed the code here</span>
+        </UButton>
+        <template #content>
+          <DetailDiffHunk class="mt-1.5" :hunk="change.hunk" :path="thread.path" :range="null" fold="start" />
+        </template>
+      </UCollapsible>
       <DetailReplyBox :view="thread.view" in-diff />
     </template>
 

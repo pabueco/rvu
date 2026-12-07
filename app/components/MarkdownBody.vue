@@ -1,5 +1,11 @@
 <script setup lang="ts">
-import { addCodeCopyButtons, codeToCopy, inlineCodeToCopy } from '~/platform/codeBlocks'
+import {
+  addCodeBlockButtons,
+  codeBlockToToggle,
+  codeToCopy,
+  inlineCodeToCopy,
+  toggleCodeBlock,
+} from '~/platform/codeBlocks'
 import { addVideoPlayers, imageToView, type ViewableImage } from '~/platform/media'
 import { sanitizeHtml } from '~/platform/sanitize'
 
@@ -11,7 +17,7 @@ const viewing = shallowRef<ViewableImage | null>(null)
 
 function enhance() {
   if (!root.value) return
-  addCodeCopyButtons(root.value)
+  addCodeBlockButtons(root.value)
   addVideoPlayers(root.value)
 }
 
@@ -27,6 +33,11 @@ function onClick(event: MouseEvent) {
     event.preventDefault()
     event.stopPropagation()
     viewing.value = image
+    return
+  }
+  const block = codeBlockToToggle(target)
+  if (block) {
+    toggleCodeBlock(block)
     return
   }
   const button = target.closest('.code-copy')

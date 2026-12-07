@@ -12,6 +12,10 @@ export type Selection =
 /** What PR view shows. It stays as PRs change, so a stack can be read file by file. */
 export type PrTab = 'conversation' | 'files' | 'stack'
 
+/** For a saved place, which may name a tab this version no longer has. */
+export const isPrTab = (value: unknown): value is PrTab =>
+  value === 'conversation' || value === 'files' || value === 'stack'
+
 /** Where the viewer is, for going back there, and for a restart to open there again. */
 export interface Place {
   selection: Selection

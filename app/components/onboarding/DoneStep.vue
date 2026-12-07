@@ -1,10 +1,7 @@
 <script setup lang="ts">
 import { CHECK_BADGES, STEP_BADGES } from '~/lib/badges'
 
-const props = defineProps<{ repos: string[] }>()
-
 const { yourMoves, folderCounts } = useWorkspace()
-const { checkouts } = usePreferences()
 const { finish } = useOnboarding()
 
 const counts = computed(() => [
@@ -18,9 +15,6 @@ const FOLDERS = [
   { name: 'Waiting', meaning: 'Threads waiting on someone else.' },
   { name: 'Overview', meaning: 'PRs and stacks grouped by next action.' },
 ]
-
-// Taken once, so a repo given a checkout here stays in the list with its tick.
-const withoutCheckout = props.repos.filter(repo => !checkouts.value[repo])
 </script>
 
 <template>
@@ -44,11 +38,6 @@ const withoutCheckout = props.repos.filter(repo => !checkouts.value[repo])
           <dd class="text-muted">{{ folder.meaning }}</dd>
         </div>
       </dl>
-
-      <section v-if="withoutCheckout.length" class="space-y-2 border-t border-default pt-4">
-        <h3 class="font-semibold text-highlighted">Add local checkouts (optional)</h3>
-        <OnboardingCheckoutRows :repos="withoutCheckout" />
-      </section>
     </div>
 
     <OnboardingFooter>

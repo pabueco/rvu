@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { changesNote, commitsMark, contentFor, syncSummary, worktreeSyncNote } from './localSync'
+import { changesNote, commitsMark, contentFor, localMark, syncSummary, worktreeSyncNote } from './localSync'
 
 describe('commitsMark', () => {
   it('marks the commits only one side has', () => {
@@ -81,5 +81,18 @@ describe('contentFor', () => {
   it('is checking only while a check runs for this PR', () => {
     expect(contentFor('tip', null, 'pr', 'pr')).toEqual({ kind: 'checking' })
     expect(contentFor('tip', null, 'other', 'pr')).toBeNull()
+  })
+})
+
+describe('localMark', () => {
+  it('marks the commits local is ahead, behind or both', () => {
+    expect(localMark({ kind: 'ahead', commits: 2 }, { ahead: 2, behind: 0 })).toBe('↑2')
+    expect(localMark({ kind: 'behind', commits: 1 }, { ahead: 0, behind: 1 })).toBe('↓1')
+    expect(localMark({ kind: 'diverged' }, { ahead: 1, behind: 2 })).toBe('↑1 ↓2')
+  })
+
+  it('marks nothing in sync or uncounted', () => {
+    expect(localMark({ kind: 'in_sync' }, { ahead: 0, behind: 0 })).toBeNull()
+    expect(localMark({ kind: 'unknown' }, null)).toBeNull()
   })
 })

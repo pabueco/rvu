@@ -23,6 +23,7 @@ import { loadRepoLabels } from './workspace/labels'
 import { addRepo, removeRepo, resolveRepo, setCheckout, setProviderMode, suggestRepos } from './workspace/repos'
 import { runReadyCallbacks, setServices } from './workspace/services'
 import {
+  arrivedAt,
   failure,
   local,
   mentionables,
@@ -31,12 +32,14 @@ import {
   phase,
   prLoad,
   prTab,
+  prVisit,
   rateBudgets,
   refreshingPr,
   reloading,
   repoLabels,
   repos,
   savedStackNames,
+  seenHeads,
   selectedThreadKey,
   selection,
   snapshots,
@@ -67,11 +70,14 @@ import {
 } from './workspace/threadActions'
 import { publish } from './workspace/unconfirmed'
 import {
+  currentPrThreads,
   currentGroups,
   currentLinkComments,
   currentPr,
   currentPrLinks,
+  currentProgress,
   currentRoleCounts,
+  currentSnapshot,
   currentStack,
   currentThreadTree,
   filterableFolder,
@@ -84,6 +90,7 @@ import {
   mainThread,
   overviewItems,
   overviewRepo,
+  ownsCurrentPr,
   policy,
   prHeaderOf,
   providerModeOf,
@@ -136,6 +143,7 @@ async function load() {
   setServices({ host, store, engine })
 
   local.value = await store.loadLocalState()
+  seenHeads.value = await store.loadSeenHeads()
   await loadPreferences()
 
   await store.pruneClosed(new Date(Date.now() - CLOSED_RETENTION_MS).toISOString())
@@ -185,6 +193,10 @@ export function useWorkspace() {
     selectedThread,
     prTab,
     currentPr,
+    currentSnapshot,
+    ownsCurrentPr,
+    currentPrThreads,
+    currentProgress,
     sidebar,
     overviewItems,
     currentStack,
@@ -238,6 +250,9 @@ export function useWorkspace() {
     findThread,
     mainThread,
     openedAt,
+    seenHeads,
+    arrivedAt,
+    prVisit,
     markRead,
     markUnread,
     openFromOutside,

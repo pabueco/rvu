@@ -1,7 +1,10 @@
 import { HostError } from '@core/sync/interfaces'
 import { FOCUSED_INTERVAL_MS, nextDelayMs } from '@core/sync/schedule'
+import { mount, type VueWrapper } from '@vue/test-utils'
+import { defineComponent, h } from 'vue'
 import { describe, expect, it } from 'vitest'
 import { anna, codeThread, comment, me, pr, snapshot } from '@core/testing/builders'
+import type PanelComponent from '~/components/onboarding/Panel.vue'
 import { boot } from './harness/driver'
 import { addRepoToDb, createWorld } from './harness/world'
 
@@ -55,6 +58,77 @@ describe('onboarding', () => {
     await app.finishOnboarding()
     expect(app.onboardingActive()).toBe(false)
     expect(app.place()).toMatchObject({ kind: 'folder', id: 'inbox', threadKey: thread.key })
+  })
+
+  describe('the panel', () => {
+    // Only where the panel goes after each step; its looks are the stories' job.
+    const stubs = {
+      UModal: defineComponent({
+        props: { open: Boolean },
+        setup:
+          (_props, { slots }) =>
+          () =>
+            h('div', slots.content?.({ close: () => {} })),
+      }),
+      OnboardingHeading: true,
+      OnboardingStepRow: true,
+      OnboardingReposStep: true,
+      OnboardingSyncStep: true,
+      OnboardingDoneStep: true,
+      UButton: true,
+    }
+
+    /** The panel after the viewer chose o/r on its repos step. */
+    async function choosingRepo(mode: 'setup' | 'add', world = worldWithThreadNeedingMe().world) {
+      const app = await boot(world)
+      const panel = (await import('~/components/onboarding/Panel.vue')) as { default: typeof PanelComponent }
+      const wrapper = mount(panel.default, { props: { mode, open: true }, global: { stubs } })
+
+      async function sync(release?: () => void) {
+        ;(wrapper.findComponent({ name: 'OnboardingReposStep' }) as VueWrapper).vm.$emit('sync', ['o/r'])
+        await app.settle()
+        release?.()
+        await app.settle()
+      }
+
+      return {
+        app,
+        sync,
+        onSyncStep: () => wrapper.findComponent({ name: 'OnboardingSyncStep' }).exists(),
+        onDoneStep: () => wrapper.findComponent({ name: 'OnboardingDoneStep' }).exists(),
+        closed: () => wrapper.emitted<[boolean]>('update:open')?.at(-1)?.[0] === false,
+      }
+    }
+
+    it('setup ends in done only once every repo has a checkout', async () => {
+      const { app, sync, onSyncStep, onDoneStep } = await choosingRepo('setup')
+      await sync()
+      expect(onSyncStep()).toBe(true)
+      expect(onDoneStep()).toBe(false)
+
+      await app.setCheckout('o/r', '/src/r')
+      await app.settle()
+      expect(onDoneStep()).toBe(true)
+    })
+
+    it("adding a repo closes once it's synced and has a checkout", async () => {
+      const { app, sync, closed } = await choosingRepo('add')
+      await sync()
+      expect(closed()).toBe(false)
+
+      await app.setCheckout('o/r', '/src/r')
+      await app.settle()
+      expect(closed()).toBe(true)
+    })
+
+    it('a checkout chosen before the sync ends counts', async () => {
+      const { world } = worldWithThreadNeedingMe()
+      const { app, sync, onDoneStep } = await choosingRepo('setup', world)
+      await app.setCheckout('o/r', '/src/r')
+      await sync(world.github.holdNext('listOpenPulls'))
+
+      expect(onDoneStep()).toBe(true)
+    })
   })
 
   it('a failed repo shows its error, the other finishes, and retrying completes it', async () => {

@@ -149,6 +149,11 @@ export interface NewCommentAnchor {
   commit: string
 }
 
+/** The base branch moving under a PR: a force push to it, or the PR pointed at another branch. */
+export type BaseChange =
+  | { kind: 'force_push'; at: string; before: string | null; after: string | null }
+  | { kind: 'retarget'; at: string; from: string; to: string }
+
 export interface ThreadRecord {
   /** "owner/name#123:main", "...:t:<id>" or "...:r:<id>" */
   key: string
@@ -162,6 +167,8 @@ export interface ThreadRecord {
   lineRange: { start: number | null; end: number | null } | null
   /** Null when the thread has no current lines, as when outdated. Missing on records stored before this was read. */
   place?: CommentPlace | null
+  /** The commented lines on the new side, at the first comment's commit. Null for old-side or whole-file threads. */
+  originalRange?: { start: number; end: number } | null
   diffHunk: string | null
   can: { reply: boolean; resolve: boolean; unresolve: boolean }
   url: string
@@ -208,6 +215,10 @@ export interface ConvEvent {
   body?: string
   bodyHtml?: string
   url?: string
+  /**
+   * On a push, the new head. On a comment, the commit it was written on, and on a review,
+   * the commit it was made on.
+   */
   commit?: string
   /** On a force-push, the head it replaced. `commit` is the new one. */
   replacedCommit?: string
@@ -252,6 +263,8 @@ export interface PushActivity {
   after: string
   actor: string | null
   forced: boolean
+  /** The head this push replaced. Null for the push that created the branch. Missing on activity stored before this was read. */
+  before?: string | null
 }
 
 export interface PullSnapshot {
@@ -264,6 +277,8 @@ export interface PullSnapshot {
   pushActivity: PushActivity[]
   /** Head commit that `pushActivity` was fetched for. */
   pushActivityHead: string | null
+  /** Force pushes to the base branch and retargets, oldest first. Missing on snapshots saved before this was read. */
+  baseChanges?: BaseChange[]
   /** When each reviewer was last asked, by lowercase login or team slug. */
   reviewRequestedAt?: Record<string, string>
   /** Who last asked each reviewer, by the same keys. */
@@ -297,6 +312,9 @@ export function keysByRepo(prs: readonly Pick<PullRequest, 'repo' | 'key'>[]): M
 
 export const makePrKey = (repo: string, number: number) => `${repo}#${number}`
 
+/** The PR's details were saved before GitHub's last `updatedAt` for it, or never. */
+export const detailsBehind = (s: PullSnapshot) => s.detailUpdatedAt !== s.pr.updatedAt
+
 export function needsDetail(s: PullSnapshot): boolean {
-  return s.pr.status === 'open' && s.detailUpdatedAt !== s.pr.updatedAt
+  return s.pr.status === 'open' && detailsBehind(s)
 }

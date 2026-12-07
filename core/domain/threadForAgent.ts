@@ -21,6 +21,11 @@ export function threadForAgent({ thread, pr, messages }: Pick<ThreadView, 'threa
   return [header, ...conversation, ...hunk].join('\n\n')
 }
 
+/** Several threads for one prompt, each as `threadForAgent` writes it, separated by a rule. */
+export function threadsForAgent(views: ThreadView[]): string {
+  return views.map(threadForAgent).join('\n\n---\n\n')
+}
+
 /** Fenced one backtick longer than any run inside, so a hunk of markdown can't close it early. */
 function fenced(text: string, language: string): string {
   const longestRun = Math.max(0, ...(text.match(/`+/g) ?? []).map(run => run.length))

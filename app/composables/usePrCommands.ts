@@ -16,6 +16,7 @@ import { useDrafts } from './useDrafts'
 import { useEditor } from './useEditor'
 import { usePreferences } from './usePreferences'
 import { usePrFiles } from './usePrFiles'
+import { useThreadAndFileOnScreen } from './useThreadAndFileOnScreen'
 import { requestReplyFocus } from './useThreadNavigation'
 import { useWorkspace } from './useWorkspace'
 import { useWorktrees } from './useWorktrees'
@@ -35,31 +36,28 @@ function reviewersChangedToast(added: string[], removed: string[]) {
 const { currentPr, selectedThread, selection, providerOf, hostNameOf, threadUrlFor, viewer, snapshots, repoLabels } =
   useWorkspace()
 const { checkouts } = usePreferences()
+const onScreen = useThreadAndFileOnScreen()
 
 const provider = computed<Provider>(() => (currentPr.value ? providerOf(currentPr.value.repo) : 'github'))
 const hostName = computed(() => (currentPr.value ? hostNameOf(currentPr.value.repo) : 'GitHub'))
 const prUrl = computed(() => (currentPr.value ? prWebUrl(currentPr.value, provider.value) : null))
 const checkout = computed(() => (currentPr.value ? checkoutCommand(currentPr.value, provider.value) : null))
 
-const threadUrl = computed(() => (selectedThread.value ? threadUrlFor(selectedThread.value) : null))
+const threadUrl = computed(() => (onScreen.thread.value ? threadUrlFor(onScreen.thread.value) : null))
 
-/** The file in the Files tab, otherwise the open thread's. */
+/** The file on screen, otherwise the thread's. */
 const editorTarget = computed(() => {
-  const files = usePrFiles()
-  const file = files.shown.value ? files.selectedFile.value : null
+  const file = onScreen.file.value
   if (file) return file.status === 'removed' ? null : { path: file.path, line: firstChangedLine(file) }
-  const thread = files.shown.value ? null : selectedThread.value?.thread
+  const thread = onScreen.thread.value?.thread
   return thread?.path ? { path: thread.path, line: thread.lineRange?.end ?? null } : null
 })
 
-/** The file on screen: the Files tab's, otherwise the open thread's, with the lines it's about. */
+/** The file on screen, otherwise the thread's, with the lines it's about. */
 const shownLocation = computed(() => {
-  const files = usePrFiles()
-  if (files.shown.value) {
-    const path = files.selectedFile.value?.path
-    return path ? { path, lines: null } : null
-  }
-  const thread = selectedThread.value?.thread
+  const file = onScreen.file.value
+  if (file) return { path: file.path, lines: null }
+  const thread = onScreen.thread.value?.thread
   return thread?.path ? { path: thread.path, lines: lineSpan(thread.lineRange) } : null
 })
 
@@ -114,9 +112,9 @@ export function usePrCommands() {
     else void copy(location.path, 'path')
   }
 
-  /** The open code thread. In the Files tab, the thread behind it isn't what's on screen. */
+  /** The code thread on screen. */
   function copyForAgent() {
-    const view = usePrFiles().shown.value ? null : selectedThread.value
+    const view = onScreen.thread.value
     if (view?.thread.kind === 'code') void copy(threadForAgent(view), 'thread for an agent', { showText: false })
   }
 
@@ -137,7 +135,7 @@ export function usePrCommands() {
 
   async function openFileOnGitHub() {
     const pr = currentPr.value
-    const path = usePrFiles().selectedFile.value?.path
+    const path = onScreen.file.value?.path
     if (pr && path) open(await githubFileUrl(pr.url, path))
   }
 

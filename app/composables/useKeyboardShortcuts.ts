@@ -12,6 +12,7 @@ import { usePreferences } from './usePreferences'
 import { usePrFiles } from './usePrFiles'
 import { usePrSelection } from './usePrSelection'
 import { useStacks } from './useStacks'
+import { useThreadAndFileOnScreen } from './useThreadAndFileOnScreen'
 import { useThreadNavigation } from './useThreadNavigation'
 import { useWorkspace } from './useWorkspace'
 import { useWorktreesPage } from './useWorktreesPage'
@@ -49,6 +50,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
   } = usePreferences()
   const navigation = useThreadNavigation()
   const files = usePrFiles()
+  const onScreen = useThreadAndFileOnScreen()
   const stacks = useStacks()
   const worktreesPage = useWorktreesPage()
   const commands = usePrCommands()
@@ -58,14 +60,19 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
   const toast = useToast()
   const attempt = useAttempt()
 
-  /** From a smart folder, the open thread's PR comes up in PR view with that tab. */
-  function showTab(tab: PrTab) {
-    if (isPage(selection.value) || (tab === 'stack' && !currentStack.value)) return
+  /** From a smart folder, brings up the open thread's PR in PR view. Says whether a PR is on its own page now. */
+  function ensurePrView(): boolean {
+    if (isPage(selection.value)) return false
     if (selection.value.kind === 'folder') {
-      if (!selectedThread.value) return
+      if (!selectedThread.value) return false
       commands.openPrView()
     }
-    prTab.value = tab
+    return true
+  }
+
+  function showTab(tab: PrTab) {
+    if (tab === 'stack' && !currentStack.value) return
+    if (ensurePrView()) prTab.value = tab
   }
 
   /** The list in front of the viewer, which `j`, `k` and `n` move through. */
@@ -114,22 +121,23 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
       if (prSelection.canSelect.value) prSelection.setSelecting(!prSelection.selecting.value)
     },
     toggleSeen: () => {
-      const file = files.selectedFile.value
-      if (files.shown.value && file && files.seenOf(file) !== null)
-        void attempt(() => files.toggleSeen(file, { advance: true }))
+      const file = onScreen.file.value
+      // Only the Files tab reads through a list.
+      if (file && files.seenOf(file) !== null)
+        void attempt(() => files.toggleSeen(file, { advance: files.shown.value }))
     },
     toggleWholeFile: () => {
-      const file = files.selectedFile.value
-      if (files.shown.value && file) files.toggleWhole(file.path)
+      const file = onScreen.file.value
+      if (file) files.toggleWhole(file.path)
     },
     filterAll: () => filterBy('all'),
     filterMine: () => filterBy('mine'),
     filterReviewing: () => filterBy('reviewing'),
     reply: () => {
-      if (selectedThread.value) navigation.requestReplyFocus()
+      if (onScreen.thread.value) navigation.requestReplyFocus()
     },
     resolve: () => {
-      const view = selectedThread.value
+      const view = onScreen.thread.value
       if (!view) return
       if (canToggleResolved(view.thread)) {
         void attempt(() => navigation.toggleResolved(view))
@@ -147,7 +155,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     editTitle: commands.editTitle,
     editDescription: () => void commands.editDescription(),
     markDone: () => {
-      const view = selectedThread.value
+      const view = onScreen.thread.value
       if (view) void attempt(() => navigation.toggleDone(view))
     },
     toggleReplyPlacement: () => void setReplyPlacement(replyPlacement.value === 'right' ? 'bottom' : 'right'),

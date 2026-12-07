@@ -1,17 +1,22 @@
 <script setup lang="ts">
 import { lineSpan } from '@core/domain/codeLocation'
-import { isNewFileHunk, parseDiffHunk, tailHunk } from '@core/domain/diffHunk'
+import { headHunk, isNewFileHunk, parseDiffHunk, tailHunk } from '@core/domain/diffHunk'
 import { filePatch } from '@core/domain/prFiles'
 import type { ThreadRecord } from '@core/domain/types'
 
 const VISIBLE_LINES = 8
 
-const props = defineProps<{
-  hunk: string
-  /** The file, so its code is highlighted as its language. */
-  path: string | null
-  range: ThreadRecord['lineRange']
-}>()
+const props = withDefaults(
+  defineProps<{
+    hunk: string
+    /** The file, so its code is highlighted as its language. */
+    path: string | null
+    range: ThreadRecord['lineRange']
+    /** Which end stays in view when folded: a thread's lines are last in its hunk, a change starts at the top of its own. */
+    fold?: 'end' | 'start'
+  }>(),
+  { fold: 'end' },
+)
 
 const bodyCount = computed(() => parseDiffHunk(props.hunk).filter(l => l.type !== 'hunk').length)
 const expanded = ref(false)
@@ -22,13 +27,17 @@ watch(
   },
 )
 
+const folded = computed(() =>
+  props.fold === 'start' ? headHunk(props.hunk, VISIBLE_LINES) : tailHunk(props.hunk, VISIBLE_LINES),
+)
+
 // A new file has no old side, which a split diff would leave as an empty column.
 const patch = computed(() =>
   filePatch({
     path: props.path ?? 'file',
     previousPath: null,
     status: isNewFileHunk(props.hunk) ? 'added' : 'modified',
-    patch: expanded.value ? props.hunk : tailHunk(props.hunk, VISIBLE_LINES),
+    patch: expanded.value ? props.hunk : folded.value,
   }),
 )
 

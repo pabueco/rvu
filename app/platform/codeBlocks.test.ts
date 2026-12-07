@@ -1,17 +1,20 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
-import { addCodeCopyButtons, codeToCopy, inlineCodeToCopy } from './codeBlocks'
+import { addCodeBlockButtons, codeBlockToToggle, codeToCopy, inlineCodeToCopy, toggleCodeBlock } from './codeBlocks'
 
 function render(html: string) {
   const root = document.createElement('div')
   root.innerHTML = html
-  addCodeCopyButtons(root)
+  addCodeBlockButtons(root)
   return root
 }
 
 const buttons = (root: Element) => [...root.querySelectorAll('button.code-copy')]
 
-describe('addCodeCopyButtons', () => {
+/** Code of the given number of lines, ending in a newline as GitHub's does. */
+const lines = (count: number) => Array.from({ length: count }, (_, i) => `line ${i + 1}`).join('\n') + '\n'
+
+describe('addCodeBlockButtons', () => {
   it.each([
     ['a plain block, as previews have', '<pre class="notranslate"><code class="notranslate">a\n</code></pre>', 'a'],
     [
@@ -34,10 +37,11 @@ describe('addCodeCopyButtons', () => {
     expect(buttons(root).map(codeToCopy)).toEqual(['one', 'two'])
   })
 
-  it("keeps the button out of the block, so it doesn't scroll with the code", () => {
-    const root = render('<pre>one</pre>')
+  it("keeps the buttons out of the block, so they don't scroll with the code", () => {
+    const root = render(`<pre>${lines(21)}</pre>`)
+    expect(root.querySelectorAll('button')).toHaveLength(2)
     expect(root.querySelector('pre')!.querySelector('button')).toBeNull()
-    expect(root.querySelector('pre')!.textContent).toBe('one')
+    expect(root.querySelector('pre')!.textContent).toBe(lines(21))
   })
 
   it("keeps the inside of a block's lines, only trimming the newline at its end", () => {
@@ -58,6 +62,61 @@ describe('addCodeCopyButtons', () => {
     ['no code', '<p>a</p>'],
   ])('adds nothing to %s', (_name, html) => {
     expect(buttons(render(html))).toEqual([])
+  })
+})
+
+describe('folding', () => {
+  const foldOf = (root: Element) => root.querySelector('button.code-fold')
+  const isFolded = (root: Element) => root.querySelector('.code-block')!.hasAttribute('data-folded')
+
+  it('starts a block of more than 20 lines folded', () => {
+    const root = render(`<pre>${lines(21)}</pre>`)
+    expect(isFolded(root)).toBe(true)
+    expect(foldOf(root)!.getAttribute('aria-label')).toBe('Expand code')
+    expect(foldOf(root)!.getAttribute('aria-expanded')).toBe('false')
+  })
+
+  it('leaves a block of 20 lines open, with no fold button', () => {
+    const root = render(`<pre>${lines(20)}</pre>`)
+    expect(isFolded(root)).toBe(false)
+    expect(foldOf(root)).toBeNull()
+  })
+
+  it('opens the block and folds it again', () => {
+    const root = render(`<pre>${lines(21)}</pre>`)
+    const fold = foldOf(root)!
+    const block = root.querySelector('.code-block')!
+
+    toggleCodeBlock(block)
+    expect(isFolded(root)).toBe(false)
+    expect(fold.getAttribute('aria-label')).toBe('Collapse code')
+    expect(fold.getAttribute('title')).toBe('Collapse code')
+    expect(fold.getAttribute('aria-expanded')).toBe('true')
+
+    toggleCodeBlock(block)
+    expect(isFolded(root)).toBe(true)
+    expect(fold.getAttribute('aria-label')).toBe('Expand code')
+  })
+
+  it('toggles from the fold button, and opens a folded block clicked anywhere', () => {
+    const root = render(`<pre><code>${lines(21)}</code></pre>`)
+    const block = root.querySelector('.code-block')
+    expect(codeBlockToToggle(foldOf(root)!)).toBe(block)
+    expect(codeBlockToToggle(root.querySelector('code')!)).toBe(block)
+  })
+
+  it("leaves a click on an open block's code, and on the copy button, alone", () => {
+    const root = render(`<pre><code>${lines(21)}</code></pre>`)
+    expect(codeBlockToToggle(buttons(root)[0]!)).toBeNull()
+
+    toggleCodeBlock(root.querySelector('.code-block')!)
+    expect(codeBlockToToggle(root.querySelector('code')!)).toBeNull()
+    expect(codeBlockToToggle(foldOf(root)!)).toBe(root.querySelector('.code-block'))
+  })
+
+  it('copies all of a folded block', () => {
+    const [button] = buttons(render(`<pre>${lines(21)}</pre>`))
+    expect(codeToCopy(button!)).toBe(lines(21).replace(/\n$/, ''))
   })
 })
 

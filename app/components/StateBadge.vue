@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { STATE_LABELS, type ThreadState } from '@core/domain/threadState'
+import { ADDRESSED_BADGE } from '~/lib/badges'
 
 const props = defineProps<{ state: ThreadState }>()
 
@@ -8,7 +9,7 @@ const color = computed(() => {
     case 'needs_you':
       return 'primary' as const
     case 'addressed':
-      return 'warning' as const
+      return ADDRESSED_BADGE.color
     case 'resolved':
       return 'success' as const
     default:

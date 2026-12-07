@@ -250,7 +250,36 @@ export class FakeGitHub implements HostAdapter {
       .find(match => match.thread.remoteId === threadId)
     if (!found) throw new Error(`Thread ${threadId} is not seeded`)
     this.writes.push({ method: 'replyToThread', args: [threadId, body, pendingReviewId] })
-    this.addViewerEvent(found.snapshot, found.thread.key, body)
+    const event = this.addViewerEvent(found.snapshot, found.thread.key, body)
+    if (!pendingReviewId) {
+      // As on GitHub, a lone reply comes wrapped in a bodiless review on the head of the time, in no thread.
+      const wrapper: ConvEvent = {
+        ...event,
+        id: `${event.id}:review`,
+        kind: 'review',
+        threadKey: undefined,
+        body: '',
+        reviewState: 'COMMENTED',
+        inlineCommentCount: 1,
+        commit: found.snapshot.pr.headOid,
+      }
+      found.snapshot.events.push(wrapper)
+      event.reviewId = wrapper.id
+      return
+    }
+
+    // As on GitHub, a reply into the pending review waits in it until the review is submitted.
+    const { snapshot, thread } = found
+    event.pending = true
+    snapshot.pendingReview?.comments.push({
+      id: event.id,
+      threadKey: thread.key,
+      path: thread.path ?? '',
+      line: thread.lineRange?.end ?? null,
+      body,
+      bodyHtml: body,
+      url: thread.url,
+    })
   }
 
   /** As on GitHub, the comment starts a thread at its anchor. */
@@ -332,7 +361,9 @@ export class FakeGitHub implements HostAdapter {
     this.writes.push({ method: 'submitReview', args: [prNodeId, verdict, body, pendingReviewId] })
     const snapshot = this.requireByNodeId(prNodeId)
     snapshot.pendingReview = null
-    this.addViewerEvent(snapshot, `${snapshot.pr.key}:main`, body, 'review')
+    for (const event of snapshot.events) event.pending = false
+    // GitHub records the head the review was on.
+    this.addViewerEvent(snapshot, `${snapshot.pr.key}:main`, body, 'review').commit = snapshot.pr.headOid
   }
 
   async deletePendingReview(reviewId: string) {
@@ -424,17 +455,6 @@ export class FakeGitHub implements HostAdapter {
     return structuredClone(this.prFiles.get(`${repo}#${number}`)?.files ?? [])
   }
 
-  /** Named after the branch and head it's asked about, so a commit read at it shows which ones those were. */
-  async fetchMergeBase(_repo: string, base: string, head: string) {
-    await this.enter('fetchMergeBase')
-    return `merge-base:${base}..${head}`
-  }
-
-  async fetchFileText(_repo: string, commit: string, path: string) {
-    await this.enter('fetchFileText')
-    return `${path} at ${commit}, from GitHub`
-  }
-
   async fetchViewedFiles(prNodeId: string) {
     await this.enter('fetchViewedFiles')
     const prKey = this.byNodeId(prNodeId)?.pr.key ?? ''
@@ -504,16 +524,17 @@ export class FakeGitHub implements HostAdapter {
    * (no new etag, no new `updatedAt`), as on GitHub, where it lags behind.
    */
   private addViewerEvent(snapshot: PullSnapshot, threadKey: string, body: string, kind: ConvEvent['kind'] = 'comment') {
-    const at = new Date().toISOString()
-    snapshot.events.push({
+    const event: ConvEvent = {
       id: `viewer:${this.writes.length}`,
       kind,
       prKey: snapshot.pr.key,
       threadKey,
-      at,
+      at: new Date().toISOString(),
       actor: { login: this.viewerIs.login, kind: 'user' },
       body,
-    })
+    }
+    snapshot.events.push(event)
+    return event
   }
 
   private byNodeId(nodeId: string) {

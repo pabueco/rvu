@@ -3,6 +3,7 @@ import type { ViewedState } from '../../core/domain/fileSeen'
 import type { FileChange, FileStatus } from '../../core/domain/prFiles'
 import type {
   Actor,
+  BaseChange,
   CheckDetail,
   CheckFailure,
   CheckItem,
@@ -64,6 +65,7 @@ export interface RawThreadComment extends RawMessage {
   isMinimized: boolean
   viewerCanDelete: boolean
   pullRequestReview: { id: string } | null
+  originalCommit: { oid: string } | null
 }
 export interface RawThread {
   id: string
@@ -103,6 +105,7 @@ export interface RawReview extends RawMessage {
   url: string
   isMinimized: boolean
   comments: { totalCount: number }
+  commit: { oid: string } | null
 }
 export type RawTimelineItem =
   | { __typename: 'PullRequestCommit'; commit: { oid: string; committedDate: string } }
@@ -113,6 +116,14 @@ export type RawTimelineItem =
       beforeCommit: { oid: string } | null
       afterCommit: { oid: string } | null
     }
+export type RawBaseRefEvent =
+  | {
+      __typename: 'BaseRefForcePushedEvent'
+      createdAt: string
+      beforeCommit: { oid: string } | null
+      afterCommit: { oid: string } | null
+    }
+  | { __typename: 'BaseRefChangedEvent'; createdAt: string; previousRefName: string; currentRefName: string }
 export interface RawReviewRequestEvent {
   createdAt: string
   actor?: RawActor | null
@@ -191,6 +202,7 @@ export interface RawPull extends RawMessage, RawPullSummary {
   reviews: RawConnection<RawReview>
   timelineItems: RawConnection<RawTimelineItem>
   reviewRequestEvents?: { nodes: (RawReviewRequestEvent | null)[] }
+  baseRefEvents?: { nodes: (RawBaseRefEvent | null)[] }
 }
 
 const present = <T>(items: (T | null)[]): T[] => items.filter((x): x is T => x !== null)
@@ -297,6 +309,18 @@ function mapReviewRequesters(raw: RawPull): Record<string, string> {
     if (who && by) requesters[who.toLowerCase()] = by
   }
   return requesters
+}
+
+function mapBaseChange(event: RawBaseRefEvent): BaseChange {
+  if (event.__typename === 'BaseRefChangedEvent') {
+    return { kind: 'retarget', at: event.createdAt, from: event.previousRefName, to: event.currentRefName }
+  }
+  return {
+    kind: 'force_push',
+    at: event.createdAt,
+    before: event.beforeCommit?.oid ?? null,
+    after: event.afterCommit?.oid ?? null,
+  }
 }
 
 const PASSED_CHECKS = new Set(['SUCCESS'])
@@ -440,6 +464,12 @@ export function mapSignals(raw: RawSignals, contexts: RawCheckContext[]): PrSign
 
 const DIFF_SIDES: Record<RawThread['diffSide'], DiffSide> = { LEFT: 'old', RIGHT: 'new' }
 
+/** Where a thread's first comment was written, in the new side's lines at its commit. */
+function originalRangeFromRaw(t: RawThread): { start: number; end: number } | null {
+  if (t.subjectType === 'FILE' || t.diffSide === 'LEFT' || t.originalLine === null) return null
+  return { start: t.originalStartLine ?? t.originalLine, end: t.originalLine }
+}
+
 /** An outdated thread's lines are in an older commit, so it has no place on the current diff. */
 function placeFromRaw(t: RawThread): CommentPlace | null {
   if (t.subjectType === 'FILE') return { subject: 'file' }
@@ -545,6 +575,7 @@ export function mapPull(raw: RawPull): PullSnapshot {
         end: t.line ?? t.originalLine,
       },
       place,
+      originalRange: originalRangeFromRaw(t),
       diffHunk: first.diffHunk,
       can: { reply: t.viewerCanReply, resolve: t.viewerCanResolve, unresolve: t.viewerCanUnresolve },
       url: first.url,
@@ -564,6 +595,7 @@ export function mapPull(raw: RawPull): PullSnapshot {
         bodyHtml: c.bodyHTML,
         url: c.url,
         minimized: c.isMinimized,
+        ...(c.originalCommit ? { commit: c.originalCommit.oid } : {}),
         ...(c.pullRequestReview ? { reviewId: c.pullRequestReview.id } : {}),
         ...fields,
         // Nobody can react to what only its author sees.
@@ -612,6 +644,7 @@ export function mapPull(raw: RawPull): PullSnapshot {
       reviewState: r.state,
       minimized: r.isMinimized,
       inlineCommentCount: r.comments.totalCount,
+      ...(r.commit ? { commit: r.commit.oid } : {}),
       ...messageFields('review', r.id, r),
     })
   }
@@ -647,6 +680,7 @@ export function mapPull(raw: RawPull): PullSnapshot {
     detailUpdatedAt: raw.updatedAt,
     pushActivity: [],
     pushActivityHead: null,
+    baseChanges: present(raw.baseRefEvents?.nodes ?? []).map(mapBaseChange),
     reviewRequestedAt: mapReviewRequestTimes(raw),
     reviewRequestedBy: mapReviewRequesters(raw),
     pendingReview,
@@ -707,9 +741,12 @@ export function mapRestPull(raw: RawRestPull): PullRequest {
 export interface RawActivity {
   activity_type: string
   timestamp: string
+  before: string
   after: string
   actor: { login: string } | null
 }
+
+const NULL_SHA = '0'.repeat(40)
 
 export function mapActivity(items: RawActivity[]): PushActivity[] {
   return items
@@ -717,6 +754,7 @@ export function mapActivity(items: RawActivity[]): PushActivity[] {
     .map(a => ({
       at: a.timestamp,
       after: a.after,
+      before: a.before === NULL_SHA ? null : a.before,
       actor: a.actor?.login ?? null,
       forced: a.activity_type === 'force_push',
     }))
@@ -753,19 +791,6 @@ export function mapPullFile(raw: RawPullFile): FileChange {
     blobSha: status === 'removed' ? null : raw.sha,
     patch: raw.patch ?? null,
   }
-}
-
-/** `GET contents/{path}` for a file. Over 1 MB, it comes without its content. */
-export interface RawFileContent {
-  encoding: string
-  content: string
-}
-
-/** The file's text, or null when GitHub left it out for its size. */
-export function decodeFileContent(raw: RawFileContent): string | null {
-  if (raw.encoding !== 'base64') return null
-  const bytes = Uint8Array.from(atob(raw.content), c => c.charCodeAt(0))
-  return new TextDecoder().decode(bytes)
 }
 
 const VIEWED_STATES: Record<string, ViewedState> = { VIEWED: 'viewed', DISMISSED: 'dismissed' }

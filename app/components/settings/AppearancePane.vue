@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import type { PrListDensity } from '~/composables/usePreferences'
-import { CONTENT_TEXT_SIZE, IMAGE_MAX_WIDTH, UI_ZOOM } from '~/lib/displaySize'
+import { CONTENT_MAX_WIDTH, CONTENT_TEXT_SIZE, IMAGE_MAX_WIDTH, UI_ZOOM } from '~/lib/displaySize'
 
 const {
   uiZoom,
   setUiZoom,
   contentTextSize,
   setContentTextSize,
+  contentMaxWidth,
+  setContentMaxWidth,
   imageMaxWidth,
   setImageMaxWidth,
   prListDensity,
@@ -40,6 +42,20 @@ const densityOptions: { label: string; value: PrListDensity; description: string
         :range="CONTENT_TEXT_SIZE"
         unit="px"
         @update:model-value="setContentTextSize"
+      />
+    </SettingsRow>
+
+    <SettingsRow
+      v-slot="{ id }"
+      label="Content max width"
+      description="The widest a thread's messages and the reply box get. Images stay within it too."
+    >
+      <SettingsSizeInput
+        :id="id"
+        :model-value="contentMaxWidth"
+        :range="CONTENT_MAX_WIDTH"
+        unit="px"
+        @update:model-value="setContentMaxWidth"
       />
     </SettingsRow>
 

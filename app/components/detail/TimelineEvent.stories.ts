@@ -34,6 +34,61 @@ export const SeveralPushesOneForced = meta.story({
   },
 })
 
+const push = {
+  kind: 'pushes',
+  key: 'p4',
+  count: 1,
+  forced: 0,
+  at: minutesAgo(20),
+  approx: false,
+  actor: 'anna-k',
+  commit: 'a1b2c3d',
+} as const
+
+export const ChangedTheCodeHere = meta.story({
+  args: {
+    item: push,
+    path: 'src/export.ts',
+    change: {
+      kind: 'changed',
+      hunk: '@@ -48,1 +48,2 @@\n-  const rows = await fetchRows(query)\n+  const rows = await fetchRows(query, { signal })\n+  if (signal.aborted) return',
+    },
+  },
+})
+
+export const ChangedManyLinesHere = meta.story({
+  args: {
+    item: push,
+    path: 'src/export.ts',
+    change: {
+      kind: 'changed',
+      hunk: [
+        '@@ -48,5 +48,7 @@',
+        '-  const rows = await fetchRows(query)',
+        '-  for (const row of rows) {',
+        '-    out.write(format(row))',
+        '-  }',
+        '-  out.end()',
+        '+  const rows = await fetchRows(query, { signal })',
+        '+  if (signal.aborted) return',
+        '+  for await (const chunk of chunked(rows, 500)) {',
+        '+    out.write(chunk.map(format).join(""))',
+        '+    await drained(out)',
+        '+  }',
+        '+  out.end()',
+      ].join('\n'),
+    },
+  },
+})
+
+export const DidntChangeIt = meta.story({ args: { item: push, change: { kind: 'unchanged' } } })
+
+export const Restacked = meta.story({ args: { item: push, change: { kind: 'restacked' } } })
+
+export const CouldntCompare = meta.story({
+  args: { item: push, change: { kind: 'unavailable', reason: 'This push’s earlier version is gone from GitHub' } },
+})
+
 /** A commit date standing in for the push time. */
 export const ApproximateTime = meta.story({
   args: {

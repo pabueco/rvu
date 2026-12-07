@@ -1,10 +1,11 @@
 <script setup lang="ts">
 // First-run setup, and File › Add Repo. Setup can't be dismissed and ends on the done
-// step. Adding is a normal dialog that closes once its repos are synced.
+// step. Adding is a normal dialog that closes once its repos are synced and each has a local checkout.
 const props = defineProps<{ mode: 'setup' | 'add' }>()
 const open = defineModel<boolean>('open', { required: true })
 
-const { addRepo, syncStates } = useWorkspace()
+const { addRepo } = useWorkspace()
+const { isReady } = useOnboarding()
 const toast = useToast()
 
 const step = ref<'repos' | 'sync' | 'done'>('repos')
@@ -39,11 +40,9 @@ async function follow(repo: string) {
   if (!chosen.value.length) step.value = 'repos'
 }
 
-const synced = computed(
-  () => chosen.value.length > 0 && chosen.value.every(repo => syncStates.value[repo]?.progress?.stage === 'done'),
-)
+const ready = computed(() => isReady(chosen.value))
 
-watch(synced, done => {
+watch(ready, done => {
   if (!done || step.value !== 'sync') return
   if (setup.value) step.value = 'done'
   else open.value = false
@@ -77,7 +76,7 @@ watch(synced, done => {
 
       <OnboardingReposStep v-if="step === 'repos'" :mode="mode" @sync="sync" />
       <OnboardingSyncStep v-else-if="step === 'sync'" :repos="chosen" :mode="mode" @keep-working="close" />
-      <OnboardingDoneStep v-else :repos="chosen" />
+      <OnboardingDoneStep v-else />
     </template>
   </UModal>
 </template>

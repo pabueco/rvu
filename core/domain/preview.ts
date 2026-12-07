@@ -38,3 +38,8 @@ export function shortAgo(iso: string, now: number): string {
   const ms = now - new Date(iso).getTime()
   return ms < 60_000 ? 'now' : shortDuration(ms)
 }
+
+/** When a push came, as its markers and the starting-point menu show it: "~2h" when the time is only a guess. */
+export function agoLabel(at: string, now: number, approx = false): string {
+  return `${approx ? '~' : ''}${shortAgo(at, now)}`
+}

@@ -1,13 +1,20 @@
+import { userEvent, within } from 'storybook/test'
 import preview from '../../../.storybook/preview'
 import { comment } from '@core/testing/builders'
+import type { PullSnapshot } from '@core/domain/types'
 import {
   API,
   WEB,
   anna,
   approvingDraft,
+  codeChangedByAPush,
+  codeChangedByAPushHistory,
   drafts,
   minutesAgo,
+  onlyRestackedHistory,
+  outdatedByARestack,
   prs,
+  reworkedWithoutAnswer,
   sam,
   sendingDraft,
   sendingReply,
@@ -16,9 +23,13 @@ import {
   snapshotOf,
   snapshots,
   threads,
+  viewer,
 } from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
+import type { StoryHistory } from '../../../.storybook/platform/tauri'
 import { withWorkspace } from '../../../.storybook/workspace'
+import { usePrSummary } from '~/composables/usePrSummary'
+import { useStartingPoint } from '~/composables/useStartingPoint'
 import ThreadDetail from './ThreadDetail.vue'
 
 const meta = preview.meta({
@@ -82,6 +93,47 @@ export const LongThread = meta.story({
   decorators: [
     withWorkspace({ snapshots: [...snapshots.filter(s => s.pr.key !== longThread.pr.key), longThread] }),
     opened(prs.settingsLayout.key, threads.settingsCode.key),
+  ],
+})
+
+const withPushes = (snapshot: PullSnapshot, history: StoryHistory) =>
+  withWorkspace({ snapshots: [...snapshots.filter(s => s.pr.key !== snapshot.pr.key), snapshot], history })
+
+/** Each push marker says what it did under the comment, and the one that rewrote line 11 shows how. */
+export const CodeChangedByAPush = meta.story({
+  decorators: [
+    withPushes(codeChangedByAPush, codeChangedByAPushHistory),
+    opened(prs.rateLimit.key, threads.rateCode.key),
+  ],
+})
+
+/** GitHub marks the thread outdated, but its only push restacked, so the note says the code didn’t change. */
+export const OutdatedByARestack = meta.story({
+  decorators: [withPushes(outdatedByARestack, onlyRestackedHistory), opened(prs.rateLimit.key, threads.rateCode.key)],
+})
+
+/** The same thread with its state badge hovered: Addressed? says a restack outdated it. */
+export const OutdatedByARestackReason = meta.story({
+  decorators: [withPushes(outdatedByARestack, onlyRestackedHistory), opened(prs.rateLimit.key, threads.rateCode.key)],
+  play: async ({ canvasElement }) => {
+    await userEvent.hover(await within(canvasElement).findByText('Addressed?'))
+  },
+})
+
+/** Since sam's review, a line marks where what came since begins: after sam's question, before the push that reworked its line. */
+export const SinceYourReviewLine = meta.story({
+  decorators: [
+    withWorkspace({
+      snapshots: [reworkedWithoutAnswer.snapshot],
+      history: reworkedWithoutAnswer.history,
+      seenHeads: reworkedWithoutAnswer.seenHeads,
+      setup: () => {
+        useStartingPoint().pick({ kind: 'review', login: viewer.login })
+        // The tab row compares the PR, which isn't in this frame.
+        usePrSummary()
+      },
+    }),
+    opened(prs.rateLimit.key, threads.rateCode.key),
   ],
 })
 

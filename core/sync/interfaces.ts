@@ -100,10 +100,6 @@ export interface HostAdapter {
   fetchPushActivity(repo: string, headRef: string): Promise<PushActivity[]>
   /** The files a PR changes at its head, with their patches. */
   fetchPrFiles(repo: string, number: number): Promise<FileChange[]>
-  /** Where a branch and a head part, which is what a PR's patches compare against. */
-  fetchMergeBase(repo: string, base: string, head: string): Promise<string>
-  /** A text file's content at a commit, or null when it isn't there. */
-  fetchFileText(repo: string, commit: string, path: string): Promise<string | null>
   /** The viewer's Viewed checkbox per path. Paths left out are unviewed. */
   fetchViewedFiles(prNodeId: string): Promise<Record<string, ViewedState>>
   setFileViewed(prNodeId: string, path: string, viewed: boolean): Promise<void>

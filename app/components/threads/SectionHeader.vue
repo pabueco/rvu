@@ -39,7 +39,7 @@ defineEmits<{ toggle: [] }>()
         :class="{ 'rotate-90': !collapsed }"
       />
     </component>
-    <div v-if="$slots.actions" class="absolute inset-y-0 right-6 flex items-center">
+    <div v-if="$slots.actions" class="absolute inset-y-0 right-6 flex items-center gap-1">
       <slot name="actions" />
     </div>
   </div>

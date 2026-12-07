@@ -1,7 +1,8 @@
 import type { FileChange, FileSource } from '@core/domain/prFiles'
 import type { PullRequest } from '@core/domain/types'
 import { collapseKeys } from '@core/views/collapseKeys'
-import { filesOf, fileTree, treeRows } from '@core/views/fileTree'
+import { changedFiles, filesOf, seenProgress, sinceTree, treeRows, type FileTreeNode } from '@core/views/fileTree'
+import { changedSince } from '@core/views/filesSince'
 import { nextMatching, stepItem } from '@core/views/navigation'
 import { gitShowFile } from '~/platform/tauri'
 import { filesSourcePreference } from './preferences/settings'
@@ -28,10 +29,10 @@ import {
   content,
   contentAt,
   differing,
+  ensureRemoteLoaded,
   files,
   localDiffers,
   localVersion,
-  recentKey,
   reload,
   setSource,
   shown,
@@ -40,11 +41,13 @@ import {
   state,
 } from './prFiles/load'
 import { progress, seenOf, setSeen } from './prFiles/seen'
+import { summaryChanges } from './usePrSummary'
 import { useCollapsed } from './useCollapsed'
 import { usePreferences } from './usePreferences'
+import { historyOf } from './workspace/history'
 import { useWindowFocus } from './useWindowFocus'
 import { useWorkspace } from './useWorkspace'
-import { services, whenReady } from './workspace/services'
+import { whenReady } from './workspace/services'
 
 const filter = ref('')
 const hideSeen = ref(false)
@@ -57,29 +60,105 @@ function toggleWhole(path: string) {
   if (!next.delete(path)) next.add(path)
   wholeFiles.value = next
 }
-/** The file picked on each PR, by PR key. */
-const pickedPaths = shallowRef<Record<string, string>>({})
+interface FilePick {
+  path: string
+  /** Opened from a draft, or picked before the list split: the unchanged files open for it. */
+  opensGroup: boolean
+}
+
+/** The file picked on each PR's head. A new push starts over, as the files it changed come first. */
+const picks = shallowRef<Record<string, FilePick>>({})
+/**
+ * The PR heads whose unchanged files were opened for a pick. Only for this session, as the
+ * group starts folded on the next re-review (spec §6), and only the user's own toggle is kept.
+ */
+const openedForPick = shallowRef(new Set<string>())
 let lastIndex = 0
 
 function folderKey(path: string) {
   return collapseKeys.fileFolder(state.value?.prKey ?? '', path)
 }
 
-const pickedPath = computed(() => (state.value && pickedPaths.value[state.value.prKey]) ?? null)
+const unchangedKey = () => collapseKeys.unchangedFiles(state.value?.prKey ?? '')
+
+const headKey = (prKey: string, headOid: string) => `${prKey}@${headOid}`
+
+/** The PR head on screen, which picks are kept by. */
+const shownHead = computed(() => state.value && headKey(state.value.prKey, state.value.headOid))
+
+const pick = computed<FilePick | null>(() => {
+  const head = shownHead.value
+  return head ? (picks.value[head] ?? null) : null
+})
+const pickedPath = computed(() => pick.value?.path ?? null)
+
+/** The files changed since the starting point, on Remote once the comparison is in. */
+const changed = computed(() => (source.value === 'remote' ? changedSince(summaryChanges.value) : null))
+
+/** Seen of the files changed since the starting point, on Remote once compared. Null otherwise. */
+const changedProgress = computed(() => {
+  const paths = changed.value
+  // `progress` is null while the files kept are another PR's.
+  if (!paths || !progress.value) return null
+
+  return seenProgress(changedFiles(files.value, paths), file => seenOf(file) ?? 'unseen')
+})
+
+/** GitHub's files for the PR on screen once they're in, whichever version the tab shows. */
+const remoteFiles = computed(() => {
+  const remote = state.value?.remote
+  // `progress` is null while the files kept are another PR's.
+  return progress.value && remote?.status === 'ready' ? remote.value : null
+})
 
 const tree = computed(() =>
-  fileTree(files.value, {
-    filter: filter.value,
-    hideSeen: hideSeen.value && source.value !== 'difference',
-    seenOf: file => seenOf(file) ?? 'unseen',
-    keepPath: pickedPath.value,
-    onlyPaths: commentPaths.value,
-  }),
+  sinceTree(
+    files.value,
+    {
+      filter: filter.value,
+      hideSeen: hideSeen.value && source.value !== 'difference',
+      seenOf: file => seenOf(file) ?? 'unseen',
+      keepPath: pickedPath.value,
+      onlyPaths: commentPaths.value,
+    },
+    changed.value,
+  ),
 )
 
-const rows = computed(() => {
-  const { isCollapsed } = useCollapsed()
-  return treeRows(tree.value, path => isCollapsed(folderKey(path), false))
+const unchangedFolded = computed(() => {
+  if (shownHead.value && openedForPick.value.has(shownHead.value)) return false
+  return useCollapsed().isCollapsed(unchangedKey(), true)
+})
+
+/** Closing the group opened for a pick only undoes that, unless the user had opened it too. */
+function toggleUnchanged() {
+  const { isCollapsed, toggle } = useCollapsed()
+  const head = shownHead.value
+
+  if (head && openedForPick.value.has(head)) {
+    const opened = new Set(openedForPick.value)
+    opened.delete(head)
+    openedForPick.value = opened
+    if (isCollapsed(unchangedKey(), true)) return
+  }
+
+  toggle(unchangedKey(), true)
+}
+
+/** The files unchanged since the starting point start folded, and every folder open. */
+function isFolded(node: Exclude<FileTreeNode, { kind: 'file' }>) {
+  if (node.kind === 'unchanged') return unchangedFolded.value
+  return useCollapsed().isCollapsed(folderKey(node.path), false)
+}
+
+const rows = computed(() => treeRows(tree.value, isFolded))
+
+/** Whether the picked file is among those unchanged since the starting point, which start folded. */
+const pickedIsUnchanged = computed(() => {
+  const group = tree.value.find(node => node.kind === 'unchanged')
+  if (!group) return false
+
+  return filesOf(treeRows([group], () => false)).some(file => file.path === pickedPath.value)
 })
 
 const listedFiles = computed(() => filesOf(rows.value))
@@ -96,13 +175,13 @@ const selectedFile = computed<FileChange | null>(() => {
 })
 
 function select(path: string) {
-  const prKey = state.value?.prKey
-  if (!prKey) return
+  const head = shownHead.value
+  if (!head) return
   lastIndex = Math.max(
     0,
     listedFiles.value.findIndex(file => file.path === path),
   )
-  pickedPaths.value = { ...pickedPaths.value, [prKey]: path }
+  picks.value = { ...picks.value, [head]: { path, opensGroup: changed.value === null } }
 }
 
 const keyOf = (file: FileChange) => file.path
@@ -134,37 +213,14 @@ interface Versions {
   to: string
 }
 
-/** The merge bases GitHub's patches compare with. A PR's head fixes its merge base, so they're kept by both. */
-const remoteBases = new Map<string, Promise<string>>()
-
-function remoteBase(pr: PullRequest): Promise<string> {
-  const key = recentKey(pr.key, pr.headOid)
-  const known = remoteBases.get(key)
-  if (known) return known
-  const base = services().host.fetchMergeBase(pr.repo, pr.baseRef, pr.headOid)
-  remoteBases.set(key, base)
-  base.catch(() => remoteBases.delete(key))
-  return base
-}
-
-/** Files read from GitHub. A file at a commit never changes, so they're kept for as long as the app runs. */
-const remoteFiles = new Map<string, Promise<string | null>>()
-
-function remoteFile(repo: string, commit: string, path: string): Promise<string | null> {
-  const key = `${repo}@${commit}:${path}`
-  const known = remoteFiles.get(key)
-  if (known) return known
-  const text = services().host.fetchFileText(repo, commit, path)
-  remoteFiles.set(key, text)
-  text.catch(() => remoteFiles.delete(key))
-  return text
-}
-
 async function versionsOf(pr: PullRequest, from: FileSource): Promise<Versions> {
   if (from === 'remote') {
+    const history = historyOf(pr.repo)
+    await history.ensure([pr.baseOid, pr.headOid])
+    // GitHub's patches compare the head with where it parts from the base.
     return {
-      read: (commit, path) => remoteFile(pr.repo, commit, path),
-      from: await remoteBase(pr),
+      read: (commit, path) => history.fileText(commit, path),
+      from: await history.mergeBase(pr.baseOid, pr.headOid),
       to: pr.headOid,
     }
   }
@@ -189,10 +245,11 @@ async function loadContents(file: FileChange): Promise<{ old: string; new: strin
 
 /** Opens a new comment's file on Remote, where it was written, and asks its diff to show it. */
 async function reveal(prKey: string, path: string, key: string) {
-  const { select: selectPlace, prTab } = useWorkspace()
+  const { select: selectPlace, prTab, currentPr } = useWorkspace()
   selectPlace({ kind: 'pr', prKey })
   prTab.value = 'files'
-  pickedPaths.value = { ...pickedPaths.value, [prKey]: path }
+  const head = headKey(prKey, currentPr.value?.headOid ?? '')
+  picks.value = { ...picks.value, [head]: { path, opensGroup: true } }
   revealRequest.value = { key }
   await setSource('remote')
 }
@@ -202,6 +259,15 @@ let initialized = false
 function init() {
   if (initialized) return
   initialized = true
+  // For the app's life, not the first caller's.
+  effectScope(true).run(() => {
+    // A file opened from a draft, or picked before the comparison came in, mustn't be folded out of the list.
+    // On each pick too, as another PR's, or the same file opened again, can be unchanged as well.
+    watch([pickedIsUnchanged, pick], ([unchanged, picked]) => {
+      const head = shownHead.value
+      if (unchanged && head && picked?.opensGroup) openedForPick.value = new Set(openedForPick.value).add(head)
+    })
+  })
   whenReady(async () => {
     await filesSourcePreference.load()
     const { currentPr } = useWorkspace()
@@ -244,6 +310,8 @@ export function usePrFiles() {
     rows,
     selectedFile,
     progress,
+    changedProgress,
+    remoteFiles,
     filter,
     hideSeen,
     wholeFiles,
@@ -264,6 +332,8 @@ export function usePrFiles() {
     canComment,
     commentFilterMisses,
     folderKey,
+    unchangedFolded,
+    toggleUnchanged,
     seenOf,
     select,
     step,
@@ -271,5 +341,6 @@ export function usePrFiles() {
     toggleSeen,
     loadContents,
     reload,
+    ensureRemoteLoaded,
   }
 }

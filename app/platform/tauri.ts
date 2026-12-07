@@ -209,9 +209,48 @@ export function gitWorktreeStatus(folder: string, remoteHead: string | null): Pr
   return invoke<RawWorktreeStatus | null>('git_worktree_status', { folder, remoteHead })
 }
 
-/** Fetches one commit into the checkout's objects, and nothing else. Throws what `git` said. */
-export function gitFetchCommit(checkout: string, remote: string, commit: string): Promise<void> {
-  return invoke('git_fetch_commit', { checkout, remote, commit })
+/** The commits of `commits` that aren't in the checkout's objects. Null when `git` can't say. */
+export function gitMissingCommits(checkout: string, commits: string[]): Promise<string[] | null> {
+  return invoke<string[] | null>('git_missing_commits', { checkout, commits })
+}
+
+/**
+ * Fetches these commits by id from `remote` in one go, adding objects only. Returns the ones the
+ * remote doesn't serve. Throws what `git` said for any other failure.
+ */
+export function gitFetchCommits(checkout: string, remote: string, commits: string[]): Promise<string[]> {
+  return invoke<string[]>('git_fetch_commits', { checkout, remote, commits })
+}
+
+/** `git remote -v`, or null when `git` can't say. */
+export function gitRemotes(checkout: string): Promise<string | null> {
+  return invoke<string | null>('git_remotes', { checkout })
+}
+
+/** Where two commits part, or null when they share nothing or one isn't here. */
+export function gitMergeBase(checkout: string, a: string, b: string): Promise<string | null> {
+  return invoke<string | null>('git_merge_base', { checkout, a, b })
+}
+
+/** `rev-list --topo-order <head> ^<base>`: the commits `head` has that `base` doesn't, descendants first. */
+export function gitRevList(checkout: string, base: string, head: string): Promise<string[] | null> {
+  return invoke<string[] | null>('git_rev_list', { checkout, base, head })
+}
+
+/** Git's id for an empty file, which stands in for a version without the file. */
+export const EMPTY_BLOB = 'e69de29bb2d1d6434b8b29ae775ad8c2e48c5391'
+
+/**
+ * `merge-file -p --object-id`: `theirs`' changes since `base`, laid onto `ours`.
+ * Each side is `<commit>:<path>` or EMPTY_BLOB.
+ */
+export function gitMergeFile(
+  checkout: string,
+  ours: string,
+  base: string,
+  theirs: string,
+): Promise<{ text: string; conflicts: number } | null> {
+  return invoke<{ text: string; conflicts: number } | null>('git_merge_file', { checkout, ours, base, theirs })
 }
 
 export const tauriApfel: ApfelTransport = {

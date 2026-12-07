@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { GitHubAdapter } from './adapter'
 import { adapterWith, statusOf } from './fakeTransport'
 import {
-  decodeFileContent,
   mapActivity,
   mapActor,
   mapCheckDetail,
@@ -99,6 +98,7 @@ const rawThread = (extra: Partial<RawThread> = {}): RawThread => ({
         isMinimized: false,
         viewerCanDelete: true,
         pullRequestReview: null,
+        originalCommit: null,
         ...rawMessage,
       },
     ],
@@ -223,6 +223,54 @@ describe('mapPull', () => {
     expect(placeOfRaw({ line: null, isOutdated: true })).toBeNull()
   })
 
+  it('comment events carry the commit they were written on', () => {
+    const t = rawThread()
+    t.comments.nodes[0]!.originalCommit = { oid: 'c1' }
+    const { events } = mapPull(rawPull({ reviewThreads: { nodes: [t] } }))
+    expect(events.find(e => e.kind === 'comment')!.commit).toBe('c1')
+  })
+
+  it('review events carry their commit', () => {
+    const { events } = mapPull(
+      rawPull({ reviews: { nodes: [review('R1', 'hi', 'COMMENTED', { commit: { oid: 'r1' } })] } }),
+    )
+    expect(events.find(e => e.kind === 'review')!.commit).toBe('r1')
+  })
+
+  it('a line thread keeps its original range', () => {
+    const rangeOf = (extra: Partial<RawThread>) =>
+      mapPull(rawPull({ reviewThreads: { nodes: [rawThread(extra)] } })).threads.find(t => t.kind === 'code')!
+        .originalRange
+
+    expect(rangeOf({ originalStartLine: 10, originalLine: 12 })).toEqual({ start: 10, end: 12 })
+    expect(rangeOf({ originalStartLine: null, originalLine: 7 })).toEqual({ start: 7, end: 7 })
+    expect(rangeOf({ diffSide: 'LEFT' })).toBeNull()
+    expect(rangeOf({ subjectType: 'FILE' })).toBeNull()
+  })
+
+  it('base ref events become base changes', () => {
+    const { baseChanges, events } = mapPull(
+      rawPull({
+        baseRefEvents: {
+          nodes: [
+            {
+              __typename: 'BaseRefForcePushedEvent',
+              createdAt: 't1',
+              beforeCommit: { oid: 'a' },
+              afterCommit: { oid: 'b' },
+            },
+            { __typename: 'BaseRefChangedEvent', createdAt: 't2', previousRefName: 'feat-a', currentRefName: 'main' },
+          ],
+        },
+      }),
+    )
+    expect(baseChanges).toEqual([
+      { kind: 'force_push', at: 't1', before: 'a', after: 'b' },
+      { kind: 'retarget', at: 't2', from: 'feat-a', to: 'main' },
+    ])
+    expect(events).toEqual([])
+  })
+
   it('places a comment that so far exists only in the pending review', () => {
     const pending = rawThread({ isOutdated: false, line: 5, diffSide: 'LEFT' })
     pending.comments.nodes[0]!.state = 'PENDING'
@@ -289,6 +337,7 @@ describe('mapPull', () => {
     url: 'u',
     isMinimized: false,
     comments: { totalCount: 0 },
+    commit: null,
     ...rawMessage,
     ...extra,
   })
@@ -543,14 +592,23 @@ describe('mapRestPull', () => {
 describe('mapActivity', () => {
   it('keeps pushes and drops other activity', () => {
     const items = mapActivity([
-      { activity_type: 'push', timestamp: 't1', after: 'a', actor: { login: 'anna' } },
-      { activity_type: 'force_push', timestamp: 't2', after: 'b', actor: null },
-      { activity_type: 'branch_creation', timestamp: 't3', after: 'c', actor: null },
+      { activity_type: 'push', timestamp: 't1', before: 'z', after: 'a', actor: { login: 'anna' } },
+      { activity_type: 'force_push', timestamp: 't2', before: 'a', after: 'b', actor: null },
+      { activity_type: 'branch_creation', timestamp: 't3', before: 'b', after: 'c', actor: null },
     ])
     expect(items).toEqual([
-      { at: 't1', after: 'a', actor: 'anna', forced: false },
-      { at: 't2', after: 'b', actor: null, forced: true },
+      { at: 't1', after: 'a', before: 'z', actor: 'anna', forced: false },
+      { at: 't2', after: 'b', before: 'a', actor: null, forced: true },
     ])
+  })
+})
+
+describe('activity before', () => {
+  const raw = { activity_type: 'force_push', timestamp: 't', before: 'a', after: 'b', actor: { login: 'jonas' } }
+
+  it('activity keeps the head a push replaced', () => {
+    expect(mapActivity([raw])[0]!.before).toBe('a')
+    expect(mapActivity([{ ...raw, before: '0'.repeat(40) }])[0]!.before).toBeNull()
   })
 })
 
@@ -587,38 +645,6 @@ describe('mapPullFile', () => {
   it('counts a copy as added and a mode change as modified', () => {
     expect(mapPullFile({ ...raw, status: 'copied' }).status).toBe('added')
     expect(mapPullFile({ ...raw, status: 'changed' }).status).toBe('modified')
-  })
-})
-
-describe('decodeFileContent', () => {
-  it("decodes UTF-8 from GitHub's line-wrapped base64", () => {
-    const content = btoa(String.fromCharCode(...new TextEncoder().encode('const é = 1\n'))).replace(/(.{8})/g, '$1\n')
-    expect(decodeFileContent({ encoding: 'base64', content })).toBe('const é = 1\n')
-  })
-
-  it('is null for a file GitHub sends without content', () => {
-    expect(decodeFileContent({ encoding: 'none', content: '' })).toBeNull()
-  })
-})
-
-describe('file contents', () => {
-  it('reads a file at a commit, encoding its path', async () => {
-    const { adapter, requests } = adapterWith(() => ({
-      body: JSON.stringify({ encoding: 'base64', content: btoa('hi') }),
-    }))
-    expect(await adapter.fetchFileText('o/r', 'abc', 'src/a b#.ts')).toBe('hi')
-    expect(requests[0]!.path).toBe('/repos/o/r/contents/src/a%20b%23.ts?ref=abc')
-  })
-
-  it("is null for a file that isn't there", async () => {
-    const { adapter } = adapterWith(() => ({ status: 404, body: '{"message":"Not Found"}' }))
-    expect(await adapter.fetchFileText('o/r', 'abc', 'a.ts')).toBeNull()
-  })
-
-  it('reads the merge base of a branch and a head', async () => {
-    const { adapter, requests } = adapterWith(() => ({ body: JSON.stringify({ merge_base_commit: { sha: 'mb' } }) }))
-    expect(await adapter.fetchMergeBase('o/r', 'release/1', 'head')).toBe('mb')
-    expect(requests[0]!.path).toBe('/repos/o/r/compare/release%2F1...head?per_page=1')
   })
 })
 

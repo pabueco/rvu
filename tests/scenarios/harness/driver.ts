@@ -10,10 +10,13 @@ import { canResolve, type CommentPlace, type ReactionContent, type ReviewVerdict
 import { plural } from '@core/domain/words'
 import type { SeenState } from '@core/domain/fileSeen'
 import type { FileSource } from '@core/domain/prFiles'
+import type { StartingPointChoice } from '@core/domain/startingPoint'
 import type { SyncProgress } from '@core/sync/engine'
 import type { RepoSuggestion } from '@core/sync/interfaces'
+import { collapseKeys } from '@core/views/collapseKeys'
 import type { CommentFilter, CommentMenu } from '@core/views/diffComments'
 import { filesOf } from '@core/views/fileTree'
+import type { PrTab } from '@core/views/selection'
 import type { WorktreeGroupId } from '@core/views/worktrees'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { defineComponent } from 'vue'
@@ -21,6 +24,7 @@ import { CONTENT_TEXT_SIZE, IMAGE_MAX_WIDTH, UI_ZOOM } from '~/lib/displaySize'
 import { errorText } from '~/lib/errorText'
 import { pickChanges, startStates } from '~/lib/mixedPick'
 import { spellLogins } from '~/lib/reviewerPicker'
+import type { ShortcutId } from '~/lib/shortcuts'
 import { createWorld, setWorld, type World } from './world'
 
 /** The bounds the size settings are held to. */
@@ -136,8 +140,36 @@ export interface App {
   place(): { kind: string; id?: string; prKey?: string; threadKey: string | null }
   /** The message the open thread was opened at, such as an edit draft's. */
   openedMessage(): string | null
+  /** The PR the viewer navigated to and hasn't looked at yet, and its head then. */
+  arrivedAt(): { prKey: string; head: string | null } | null
+  /** Where the viewer's pick on the PR page says to start from. */
+  startingPoint(): StartingPointChoice
+  pickStartingPoint(choice: StartingPointChoice): Promise<void>
+  showTab(tab: PrTab): Promise<void>
+  /**
+   * The Conversation tab of the PR on screen: the threads it lists above its quiet line, by key and the
+   * description left out, the sections shown collapsed there, those folded into the line, and its words.
+   * `lineOpens` is whether clicking the line opens or folds anything, and `belowLine` the sections it shows
+   * under itself once unfolded, which don't fold on their own.
+   */
+  conversationTab(): {
+    listed: string[]
+    collapsed: string[]
+    quiet: string[]
+    line: string | null
+    lineOpens: boolean
+    belowLine: { section: string; threads: string[] }[]
+  }
+  /** Opens or folds the Conversation tab's quiet line. */
+  toggleQuietLine(): Promise<void>
+  /** The counts beside the PR's tabs. Undefined where none shows. */
+  tabCounts(): { conversation: number | undefined; files: string | undefined }
+  /** The pill before the starting point picker, offering the reference something came back since. Null while none shows. */
+  pill(): { label: string; color: 'primary' | 'neutral' } | null
+  /** Clicks the pill, which picks its reference. */
+  takePill(): Promise<void>
   // Files
-  prTab(): 'conversation' | 'files' | 'stack'
+  prTab(): PrTab
   /** Opens PR `o/r#<number>` on its Files tab. */
   openFiles(number: number): Promise<void>
   /** The files listed, in order, and whether each was seen. The difference has no seen. */
@@ -265,6 +297,8 @@ export interface App {
   descriptionEditRequest(): string | null
   /** Runs a command of the PR on screen, opening PR `o/r#<number>` first unless it's already there. */
   command(name: PrCommand, number: number): Promise<void>
+  /** Runs the shortcut's action, as pressing it does, on whatever is on screen. */
+  shortcut(id: ShortcutId): Promise<void>
   /** Moves the PR to the state, from its header. */
   setPrState(number: number, target: PrStateTarget): Promise<void>
   /** Picks exactly these people as the PR's reviewers. */
@@ -386,6 +420,11 @@ export { MAX_RUNS } from '@core/actions/run'
 type Started = Awaited<ReturnType<typeof startApp>>
 type Preferences = Started['preferences']
 type PrFiles = ReturnType<typeof import('~/composables/usePrFiles').usePrFiles>
+type StartingPoint = ReturnType<typeof import('~/composables/useStartingPoint').useStartingPoint>
+type ConversationSince = ReturnType<typeof import('~/composables/useConversationSince').useConversationSince>
+type TabCounts = ReturnType<typeof import('~/composables/usePrTabCounts').usePrTabCounts>
+type SincePill = ReturnType<typeof import('~/composables/useSincePill').useSincePill>
+type Collapsed = ReturnType<typeof import('~/composables/useCollapsed').useCollapsed>
 type PrCommandsModule = typeof import('~/composables/usePrCommands')
 type PrCommands = ReturnType<PrCommandsModule['usePrCommands']>
 type MessageActions = ReturnType<typeof import('~/composables/useMessageActions').useMessageActions>
@@ -396,6 +435,7 @@ type WorktreesPage = ReturnType<typeof import('~/composables/useWorktreesPage').
 type WorktreeActions = ReturnType<typeof import('~/composables/useWorktreeActions').useWorktreeActions>
 type AppDialogs = ReturnType<typeof import('~/composables/useAppDialogs').useAppDialogs>
 type Onboarding = ReturnType<typeof import('~/composables/useOnboarding').useOnboarding>
+type ShortcutActions = ReturnType<typeof import('~/composables/useKeyboardShortcuts').useShortcutActions>
 
 const stepOf = { next: 1, previous: -1 } as const
 
@@ -520,6 +560,11 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
   }
   let started: Started
   let prFiles: PrFiles
+  let startingPoint: StartingPoint
+  let conversationSince: ConversationSince
+  let tabCounts: TabCounts
+  let sincePill: SincePill
+  let collapsed: Collapsed
   let prCommandsModule: PrCommandsModule
   let prCommands: PrCommands
   let prSelection: PrSelection
@@ -530,6 +575,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
   let worktreeActions: WorktreeActions
   let dialogs: AppDialogs
   let onboarding: Onboarding
+  let shortcutActions: ShortcutActions
   let updatesHost: VueWrapper | null = null
   try {
     started = await startApp()
@@ -537,6 +583,13 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     ;(await import('~/composables/useChangeToasts')).useChangeToasts()
     // What components use once the workspace is up. `startApp` already started those that start.
     prFiles = (await import('~/composables/usePrFiles')).usePrFiles()
+    // As the PR page's tab row does.
+    ;(await import('~/composables/usePrSummary')).usePrSummary()
+    startingPoint = (await import('~/composables/useStartingPoint')).useStartingPoint()
+    conversationSince = (await import('~/composables/useConversationSince')).useConversationSince()
+    tabCounts = (await import('~/composables/usePrTabCounts')).usePrTabCounts()
+    sincePill = (await import('~/composables/useSincePill')).useSincePill()
+    collapsed = (await import('~/composables/useCollapsed')).useCollapsed()
     prCommandsModule = await import('~/composables/usePrCommands')
     prCommands = prCommandsModule.usePrCommands()
     prSelection = (await import('~/composables/usePrSelection')).usePrSelection()
@@ -547,6 +600,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     worktreeActions = (await import('~/composables/useWorktreeActions')).useWorktreeActions()
     dialogs = (await import('~/composables/useAppDialogs')).useAppDialogs()
     onboarding = (await import('~/composables/useOnboarding')).useOnboarding()
+    shortcutActions = (await import('~/composables/useKeyboardShortcuts')).useShortcutActions()
     if (options.updates) updatesHost = await mountUpdates()
     await settle()
   } catch (error) {
@@ -716,12 +770,55 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await settle()
     },
     openedMessage: () => workspace.openedAt.value.messageId,
+    arrivedAt() {
+      const arrived = workspace.arrivedAt.value
+      return arrived && { prKey: arrived.prKey, head: arrived.head }
+    },
     place() {
       const current = workspace.selection.value
       const threadKey = workspace.selectedThreadKey.value
       if (current.kind === 'folder') return { kind: 'folder', id: current.id, threadKey }
       if (current.kind === 'pr') return { kind: 'pr', prKey: current.prKey, threadKey }
       return { kind: current.kind, threadKey }
+    },
+    startingPoint: () => startingPoint.choice.value,
+    async pickStartingPoint(choice) {
+      startingPoint.pick(choice)
+      await settle()
+    },
+    async showTab(tab) {
+      workspace.prTab.value = tab
+      await settle()
+    },
+    conversationTab: () => ({
+      listed: conversationSince.groups.value
+        .flatMap(group => group.threads)
+        .filter(view => view.thread.kind !== 'description')
+        .map(view => view.thread.key),
+      collapsed: conversationSince.groups.value
+        .filter(
+          group =>
+            group.label &&
+            collapsed.isCollapsed(collapseKeys.threadSection(group.key), group.collapsedByDefault ?? false),
+        )
+        .map(group => group.key),
+      quiet: conversationSince.quiet.value.map(view => view.thread.key),
+      line: conversationSince.quietLine.value,
+      lineOpens: conversationSince.quietOpens.value,
+      belowLine: conversationSince.belowLine.value.map(group => ({
+        section: group.key,
+        threads: group.threads.map(view => view.thread.key),
+      })),
+    }),
+    async toggleQuietLine() {
+      conversationSince.toggleQuiet()
+      await settle()
+    },
+    tabCounts: () => ({ conversation: tabCounts.conversation.value, files: tabCounts.files.value }),
+    pill: () => sincePill.pill.value,
+    async takePill() {
+      sincePill.take()
+      await settle()
     },
     // Files
     prTab: () => workspace.prTab.value,
@@ -942,6 +1039,10 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       if (name === 'open file on GitHub') {
         for (let i = 0; i < 1000 && world.opened.length === openedBefore; i++) await nextMacrotask()
       }
+    },
+    async shortcut(id) {
+      shortcutActions[id]()
+      await settle()
     },
     async setPrState(number, target) {
       await showPr(number)

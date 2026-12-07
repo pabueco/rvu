@@ -27,6 +27,22 @@ export const REVIEW_BADGES = {
   commented: { icon: 'i-lucide-message-square', color: 'neutral', text: 'text-muted' },
 } as const satisfies Record<string, Badge>
 
+export type ReviewStateBadge = Badge & { label: string }
+
+/** A submitted review, by the state GitHub gives it. */
+const REVIEW_STATE_BADGES: Record<string, ReviewStateBadge> = {
+  APPROVED: { label: 'Approved', ...REVIEW_BADGES.approved },
+  CHANGES_REQUESTED: { label: 'Changes requested', ...REVIEW_BADGES.changes_requested },
+  COMMENTED: { label: 'Commented', ...REVIEW_BADGES.commented },
+  DISMISSED: { label: 'Dismissed', icon: 'i-lucide-circle-slash', color: 'neutral', text: 'text-muted' },
+}
+
+const REVIEWED: ReviewStateBadge = { label: 'Reviewed', ...REVIEW_BADGES.commented }
+
+/** How a review with GitHub's `state` shows. A state GitHub adds later reads as a plain review. */
+export const reviewStateBadge = (state: string | undefined): ReviewStateBadge =>
+  REVIEW_STATE_BADGES[state ?? ''] ?? REVIEWED
+
 /** The verdicts a review is written with, in the order they're offered. `send` is what sending it says. */
 export const REVIEW_VERDICTS = [
   { value: 'comment', label: 'Comment', send: 'Submit review', ...REVIEW_BADGES.commented },
@@ -34,6 +50,13 @@ export const REVIEW_VERDICTS = [
   { value: 'approve', label: 'Approve', send: 'Approve', ...REVIEW_BADGES.approved, icon: 'i-lucide-check' },
   { value: 'request_changes', label: 'Request changes', send: 'Request changes', ...REVIEW_BADGES.changes_requested },
 ] as const satisfies readonly (Badge & { value: ReviewVerdict; label: string; send: string })[]
+
+/** A thread whose code changed under it, as StateBadge colors it. */
+export const ADDRESSED_BADGE = {
+  icon: 'i-lucide-history',
+  color: 'warning',
+  text: 'text-warning',
+} as const satisfies Badge
 
 export const CHECK_BADGES = {
   failed: { icon: 'i-lucide-circle-x', color: 'error', text: 'text-error' },
@@ -57,3 +80,11 @@ export const STEP_BADGES = {
   now: { icon: 'i-lucide-loader-circle', color: 'primary', text: 'text-primary animate-spin' },
   later: { icon: 'i-lucide-circle-dashed', color: 'neutral', text: 'text-dimmed' },
 } as const satisfies Record<StageRow['status'], Badge>
+
+/** The starting point picker's: the pick itself, the rows that start with an icon, and the restacks it folds. */
+export const STARTING_POINT_BADGES = {
+  point: { icon: 'i-lucide-history', color: 'neutral', text: 'text-muted' },
+  all: { icon: 'i-lucide-git-pull-request-arrow', color: 'neutral', text: 'text-dimmed' },
+  looked: { icon: 'i-lucide-eye', color: 'neutral', text: 'text-dimmed' },
+  restacked: { icon: 'i-lucide-git-branch', color: 'neutral', text: 'text-dimmed' },
+} as const satisfies Record<string, Badge>

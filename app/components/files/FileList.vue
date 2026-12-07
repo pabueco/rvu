@@ -3,7 +3,9 @@ import type { FileChange } from '@core/domain/prFiles'
 import { sameLogin } from '@core/domain/threadState'
 import type { Actor } from '@core/domain/types'
 import type { CommentFilter } from '@core/views/diffComments'
-import { syncSummary } from '@core/views/localSync'
+import type { FileTreeNode } from '@core/views/fileTree'
+import { unchangedLabel } from '@core/views/filesSince'
+import { localMark, syncSummary } from '@core/views/localSync'
 import { plural } from '@core/domain/words'
 import type { LocalUnavailable } from '~/composables/prFiles/load'
 
@@ -12,6 +14,8 @@ const files = usePrFiles()
 const { isCollapsed, toggle } = useCollapsed()
 const attempt = useAttempt()
 const { chooseCheckout } = useChooseCheckout()
+const { changes } = usePrSummary()
+const { choice, words } = useStartingPoint()
 
 async function chooseCurrentCheckout() {
   if (currentPr.value) await chooseCheckout(currentPr.value.repo)
@@ -35,6 +39,11 @@ const syncLine = computed(() => {
   const status = sync.value
   if (!status || files.state.value?.remote.status !== 'ready') return null
   return syncSummary(status, files.content.value)
+})
+
+const localVersionMark = computed(() => {
+  const version = files.localVersion.value
+  return version ? localMark(version.sync, version.counts) : null
 })
 
 /** Why Local can't be shown, which then takes the line. */
@@ -68,7 +77,7 @@ const options = computed(() => [
     value: 'local' as const,
     label: 'Local',
     icon: 'i-lucide-laptop',
-    tooltip: 'The PR as your local branch has it, pushed or not',
+    tooltip: syncLine.value ?? 'The PR as your local branch has it, pushed or not',
     loading: loading.value.local,
   },
   {
@@ -176,6 +185,22 @@ const viewMenu = computed(() => [
 /** A file's icon sits under its folder's icon, one chevron in. */
 const indent = (depth: number) => 8 + depth * 18
 
+function rowKey(node: FileTreeNode) {
+  switch (node.kind) {
+    case 'file':
+      return node.file.path
+    case 'folder':
+      return `${node.path}/`
+    case 'unchanged':
+      return 'unchanged'
+  }
+}
+
+const unchangedText = (count: number) => unchangedLabel(count, choice.value, words.value)
+
+/** Remote splits off the unchanged files once the comparison is in, so until then a line says it's comparing. */
+const comparing = computed(() => files.source.value === 'remote' && changes.value?.kind === 'loading')
+
 async function toggleSeen(file: FileChange) {
   await attempt(() => files.toggleSeen(file, { advance: false }))
 }
@@ -194,33 +219,39 @@ async function toggleSeen(file: FileChange) {
         @update:model-value="files.setSource"
       >
         <template #trailing="{ item }">
+          <span v-if="item.value === 'local' && localVersionMark" class="text-xs font-normal text-dimmed tabular-nums">
+            {{ localVersionMark }}
+          </span>
           <span v-if="item.value === 'difference' && differingCount" class="font-normal text-dimmed tabular-nums">
             {{ differingCount }}
           </span>
         </template>
       </SegmentedControl>
 
-      <!-- One line, the most relevant: why Local can't be shown, what's compared, or how Local stands. -->
-      <p class="flex min-h-5 items-center gap-1.5 text-sm text-muted">
-        <template v-if="localProblem">
-          <span class="truncate" :title="localProblem">{{ localProblem }}</span>
-          <UButton
-            v-if="local?.status === 'unavailable' && local.reason === 'no_checkout'"
-            label="Set local checkout…"
-            variant="link"
-            color="neutral"
-            class="shrink-0 p-0"
-            @click="chooseCurrentCheckout"
-          />
-        </template>
-        <template v-else-if="files.source.value === 'difference' && files.localVersion.value && currentPr">
-          <UIcon name="i-lucide-git-compare" class="size-3.5 shrink-0" />
-          <span class="truncate">
-            Local <span class="font-mono">{{ short(files.localVersion.value.tip) }}</span> compared with remote
-            <span class="font-mono">{{ short(currentPr.headOid) }}</span>
-          </span>
-        </template>
-        <template v-else-if="syncLine">
+      <!-- Under the switch: why Local can't be shown, what's compared, or how Local stands. -->
+      <p v-if="localProblem" class="flex min-h-5 items-center gap-1.5 text-sm text-muted">
+        <span class="truncate" :title="localProblem">{{ localProblem }}</span>
+        <UButton
+          v-if="local?.status === 'unavailable' && local.reason === 'no_checkout'"
+          label="Set local checkout…"
+          variant="link"
+          color="neutral"
+          class="shrink-0 p-0"
+          @click="chooseCurrentCheckout"
+        />
+      </p>
+      <p
+        v-else-if="files.source.value === 'difference' && files.localVersion.value && currentPr"
+        class="flex min-h-8 items-center gap-1.5 text-sm text-muted"
+      >
+        <UIcon name="i-lucide-git-compare" class="size-3.5 shrink-0" />
+        <span class="truncate">
+          Local <span class="font-mono">{{ short(files.localVersion.value.tip) }}</span> compared with remote
+          <span class="font-mono">{{ short(currentPr.headOid) }}</span>
+        </span>
+      </p>
+      <p v-else-if="files.source.value === 'local'" class="flex min-h-8 items-center gap-1.5 text-sm text-muted">
+        <template v-if="syncLine">
           <UIcon :name="files.localDiffers.value ? 'i-lucide-laptop' : 'i-lucide-check'" class="size-3.5 shrink-0" />
           <span class="truncate" :title="syncLine">{{ syncLine }}</span>
         </template>
@@ -292,12 +323,16 @@ async function toggleSeen(file: FileChange) {
         />
       </div>
 
-      <template
-        v-for="{ node, depth } in files.rows.value"
-        :key="node.kind === 'file' ? node.file.path : `${node.path}/`"
-      >
+      <template v-for="{ node, depth } in files.rows.value" :key="rowKey(node)">
+        <FoldedGroupLine
+          v-if="node.kind === 'unchanged'"
+          :label="unchangedText(node.fileCount)"
+          :folded="files.unchangedFolded.value"
+          :indent="indent(depth)"
+          @toggle="files.toggleUnchanged()"
+        />
         <FilesFolderRow
-          v-if="node.kind === 'folder'"
+          v-else-if="node.kind === 'folder'"
           :name="node.name"
           :count="node.fileCount"
           :indent="indent(depth)"
@@ -316,6 +351,7 @@ async function toggleSeen(file: FileChange) {
           @toggle-seen="toggleSeen(node.file)"
         />
       </template>
+      <FoldedGroupLine v-if="comparing" label="Comparing…" inert :folded="true" />
     </div>
   </section>
 </template>

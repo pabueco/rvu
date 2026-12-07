@@ -3,9 +3,12 @@ import type { ConvEvent, PullSnapshot, PushActivity } from '../domain/types'
 /**
  * Exact times only matter if a thread could be compared against them, and only
  * for plain pushes, because force-pushes already carry a time. If the newest
- * commit came in through a force-push, nothing is missing.
+ * commit came in through a force-push, nothing is missing. A PR the viewer
+ * opened always wants them, as its pushes are listed as starting points.
  */
-export function wantsPushActivity(s: PullSnapshot): boolean {
+export function wantsPushActivity(s: PullSnapshot, opened: boolean): boolean {
+  if (opened) return true
+
   const hasDiscussion = s.threads.some(t => t.kind === 'code')
   if (!hasDiscussion) return false
   const forced = s.events.filter(e => e.kind === 'force_push')

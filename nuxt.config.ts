@@ -26,6 +26,7 @@ export default defineNuxtConfig({
         'lucide:clipboard-check',
         'lucide:git-pull-request-draft',
         'lucide:git-pull-request',
+        'lucide:git-pull-request-arrow',
         'lucide:git-merge',
         'lucide:git-pull-request-closed',
         'lucide:circle-minus',

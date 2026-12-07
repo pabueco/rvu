@@ -1,10 +1,11 @@
-import { parseGitDiff, parseLocalPr, remoteFor, type RawLocalPr } from '@adapters/git/localPr'
+import { parseGitDiff, parseLocalPr, type RawLocalPr } from '@adapters/git/localPr'
 import { pushedSeenMarks, type SeenContext, type ViewedState } from '@core/domain/fileSeen'
 import {
   differingPaths,
   pathsOf,
   shownSource,
   syncStatus,
+  type CommitCounts,
   type FileChange,
   type FileSource,
   type SyncStatus,
@@ -12,10 +13,11 @@ import {
 import type { PullRequest } from '@core/domain/types'
 import { contentFor, type ContentCheck } from '@core/views/localSync'
 import { errorText } from '~/lib/errorText'
-import { gitDiff, gitFetchCommit, gitLocalPr } from '~/platform/tauri'
+import { gitDiff, gitLocalPr } from '~/platform/tauri'
 import { filesSourcePreference } from '../preferences/settings'
 import { usePreferences } from '../usePreferences'
 import { useWorkspace } from '../useWorkspace'
+import { historyOf } from '../workspace/history'
 import { services } from '../workspace/services'
 
 /** How many PRs looked at last are kept, to show again at once while they reload. */
@@ -31,6 +33,8 @@ interface LocalVersion {
   mergeBase: string
   files: FileChange[]
   sync: SyncStatus
+  /** Commits only one side has, when git could count them. */
+  counts: CommitCounts | null
   /** How the local branch differs from the host's head, which may first take a fetch. */
   difference: Loaded<FileChange[]>
 }
@@ -63,7 +67,7 @@ function update(load: number, changes: Partial<PrFiles>) {
   if (load === loadCount && state.value) state.value = { ...state.value, ...changes }
 }
 
-export const recentKey = (prKey: string, headOid: string) => `${prKey}@${headOid}`
+const recentKey = (prKey: string, headOid: string) => `${prKey}@${headOid}`
 
 /** Remote files never change for a head, so ones already loaded for it are kept. */
 async function remoteFiles(pr: PullRequest): Promise<FileChange[]> {
@@ -118,10 +122,9 @@ async function withRemoteHead(
   raw: RawLocalPr,
 ): Promise<{ raw: RawLocalPr; fetchError: string | null }> {
   if (raw.counts !== null || raw.tip.trim() === pr.headOid) return { raw, fetchError: null }
-  const remote = remoteFor(raw.remotes, pr.repo)
-  if (!remote) return { raw, fetchError: `No remote in this checkout points at ${pr.repo}.` }
   try {
-    await gitFetchCommit(checkout, remote, pr.headOid)
+    const unserved = await historyOf(pr.repo).ensure([pr.headOid])
+    if (unserved.size) return { raw, fetchError: 'Couldn’t fetch GitHub’s latest commit: GitHub doesn’t serve it.' }
   } catch (e) {
     return { raw, fetchError: `Couldn’t fetch GitHub’s latest commit: ${errorText(e)}` }
   }
@@ -166,6 +169,7 @@ async function loadLocal(pr: PullRequest, load: number): Promise<LocalResult | n
           mergeBase: local.mergeBase,
           files,
           sync,
+          counts: local.counts,
           difference: previous ?? { status: 'loading' },
         },
       },
@@ -217,8 +221,12 @@ export const seenContext = computed<SeenContext>(() => {
 
 /** Local marks on content a push has since put on the host go there, as the host keeps those. */
 async function handOverPushedMarks(pr: PullRequest, load: number) {
+  // Once another load has begun, the marks on screen may be another PR's.
+  if (load !== loadCount) return
+
   const { host, store } = services()
   for (const { path, viewedOnHost } of pushedSeenMarks(seenContext.value)) {
+    if (load !== loadCount) return
     try {
       if (!viewedOnHost) await host.setFileViewed(pr.nodeId, path, true)
       await store.setFileSeen(pr.key, path, null)
@@ -291,6 +299,33 @@ export function contentAt(head: string): ContentCheck | null {
 export function checkContent(head: string) {
   const pr = useWorkspace().currentPr.value
   if (pr && !contentAt(head)) void load(pr)
+}
+
+/** The PR and head a remote-only load is running for. */
+let remoteLoadingKey: string | null = null
+
+/**
+ * Loads only GitHub's files and Viewed marks, and the local seen marks, for the PR on screen,
+ * unless they're in or on their way. No git work and no writes: the Files tab's own load does those.
+ */
+export function ensureRemoteLoaded() {
+  const pr = useWorkspace().currentPr.value
+  if (!pr) return
+
+  const key = recentKey(pr.key, pr.headOid)
+  const current = state.value
+  const loaded = current?.prKey === pr.key && current.headOid === pr.headOid && current.remote.status === 'ready'
+  if (loaded || loadingKey.value === key || remoteLoadingKey === key) return
+
+  const load = ++loadCount
+  // A full load this one replaces can't write any more, so it's no longer on its way.
+  loadingKey.value = null
+  remoteLoadingKey = key
+  if (current?.prKey !== pr.key || current.headOid !== pr.headOid) switchTo(pr)
+
+  void loadRemote(pr, load).finally(() => {
+    if (remoteLoadingKey === key) remoteLoadingKey = null
+  })
 }
 
 export function reload() {

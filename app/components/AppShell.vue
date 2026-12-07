@@ -78,7 +78,7 @@ const list = computed(() => {
       </AppTooltip>
       <div class="min-w-0 min-h-0 flex flex-col" :class="lanesBasis">
         <DetailPrHeader v-if="headerSpansLanes" />
-        <!-- The Stack tab compares a stack's PRs side by side, so it takes both panes. -->
+        <!-- The Stack tab takes both panes, to compare a stack's PRs side by side. -->
         <StacksTab v-if="stackShown" />
         <OverviewPage v-else-if="selection.kind === 'overview'" />
         <WorktreesPage v-else-if="selection.kind === 'worktrees'" />

@@ -48,7 +48,19 @@ export function lastLines(lines: DiffLine[], count: number): DiffLine[] {
  * what's kept, so a renderer numbers the lines as the full hunk does.
  */
 export function tailHunk(hunk: string, count: number): string {
-  const lines = lastLines(parseDiffHunk(hunk), count)
+  return asHunk(lastLines(parseDiffHunk(hunk), count))
+}
+
+/** The first `count` body lines, renumbered: the start of a change, where the tail is the start of nothing. */
+export function headHunk(hunk: string, count: number): string {
+  return asHunk(
+    parseDiffHunk(hunk)
+      .filter(l => l.type !== 'hunk')
+      .slice(0, count),
+  )
+}
+
+function asHunk(lines: DiffLine[]): string {
   const first = lines[0]
   if (!first) return ''
   const oldCount = lines.filter(l => l.type !== 'add').length

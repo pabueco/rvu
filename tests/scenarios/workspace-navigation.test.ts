@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
 import { anna, codeThread, comment, me, pr, snapshot } from '@core/testing/builders'
 import { boot } from './harness/driver'
-import { addRepoToDb, createWorld, type World } from './harness/world'
+import { addRepoToDb, addSettingToDb, createWorld, type World } from './harness/world'
 
 /**
  * Two PRs of the viewer's. Anna wrote last in the first one's thread, so it needs the viewer and
@@ -23,6 +24,12 @@ function seedTwoPrs(world: World) {
     }),
   )
   return { firstThread, secondThread }
+}
+
+/** The head PR 1 was last seen at, read from the running app's own state. */
+async function lastSeenOfFirst() {
+  const { seenHeads } = await import('~/composables/workspace/state')
+  return seenHeads.value['o/r#1']?.last.head ?? null
 }
 
 describe('adding a repo', () => {
@@ -142,6 +149,26 @@ describe('the last view', () => {
     expect(restarted.prTab()).toBe('conversation')
   })
 
+  it('a place saved on catch up opens on conversation', async () => {
+    const world = createWorld()
+    seedTwoPrs(world)
+    await addRepoToDb(world, 'o/r')
+    // Opened once, so its snapshot is stored for the restart to find.
+    const first = await boot(world)
+    await first.openPr(1)
+    first.shutdown()
+    await addSettingToDb(world, 'lastView', {
+      selection: { kind: 'pr', prKey: 'o/r#1' },
+      threadKey: null,
+      prTab: 'catch_up',
+    })
+
+    const app = await boot(world)
+
+    expect(app.place()).toMatchObject({ kind: 'pr', prKey: 'o/r#1' })
+    expect(app.prTab()).toBe('conversation')
+  })
+
   it('a view whose PR is gone is not restored', async () => {
     const world = createWorld()
     seedTwoPrs(world)
@@ -158,5 +185,43 @@ describe('the last view', () => {
     const withoutPr = await boot(world)
 
     expect(withoutPr.place()).toEqual({ kind: 'folder', id: 'inbox', threadKey: null })
+  })
+})
+
+describe('arriving at a PR', () => {
+  it('opening a PR is arriving at it', async () => {
+    const world = createWorld()
+    seedTwoPrs(world)
+    await addRepoToDb(world, 'o/r')
+    const app = await boot(world)
+
+    // The PR page looks on arriving, which takes the arrival.
+    await app.openPr(1)
+    const { seenHeads } = await import('~/composables/workspace/state')
+    expect(seenHeads.value['o/r#1']?.last.head).toBe('h1')
+    expect(app.arrivedAt()).toBeNull()
+
+    await app.select('inbox')
+    expect(app.arrivedAt()).toBeNull()
+  })
+
+  it("restoring a place or going back isn't arriving", async () => {
+    const world = createWorld()
+    seedTwoPrs(world)
+    await addRepoToDb(world, 'o/r')
+    const app = await boot(world)
+    await app.openPr(1)
+    await app.openPr(2)
+    // A new head on PR 1, which arriving there would record as looked at.
+    app.world.github.push('o/r#1', 'h1-new')
+    await app.passTime(FOCUSED_INTERVAL_MS)
+
+    await app.back()
+    expect(app.place()).toMatchObject({ kind: 'pr', prKey: 'o/r#1' })
+    expect(await lastSeenOfFirst()).toBe('h1')
+
+    const restarted = await app.restart()
+    expect(restarted.place()).toMatchObject({ kind: 'pr', prKey: 'o/r#1' })
+    expect(await lastSeenOfFirst()).toBe('h1')
   })
 })

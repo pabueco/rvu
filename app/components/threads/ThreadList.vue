@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { canResolve } from '@core/domain/types'
+import { threadsForAgent } from '@core/domain/threadForAgent'
 import { collapseKeys } from '@core/views/collapseKeys'
 import { folderEmptyMessage, isThreadFolder } from '@core/views/folders'
+import { forAgentThreads } from '@core/views/conversationSince'
 import { OVERVIEW_GROUP, type ViewGroup } from '@core/views/threadViews'
 import { plural } from '@core/domain/words'
+import { summaryChanges } from '~/composables/usePrSummary'
 
 const {
   currentGroups,
@@ -16,11 +19,15 @@ const {
   filterableFolder,
   currentRoleCounts,
   resolveThreads,
+  ownsCurrentPr,
 } = useWorkspace()
 const { folderFilters, folderSorts } = usePreferences()
 const toast = useToast()
+const copy = useCopy()
 const { draftStatuses } = useDrafts()
 const { isCollapsed, toggle } = useCollapsed()
+// Off a PR page, and on All changes, these are the workspace's own groups.
+const { groups, belowLine, quietLine, quietFolded, quietOpens, toggleQuiet } = useConversationSince()
 
 const now = useNow(60_000)
 
@@ -33,6 +40,38 @@ const waitingTime = computed(() => {
 const count = computed(() => currentGroups.value.reduce((total, g) => total + g.threads.length, 0))
 const groupKey = collapseKeys.threadSection
 
+/** `collapsed` is undefined where a section can't fold: one without a header, or one below the quiet line. */
+interface SectionEntry {
+  kind: 'section'
+  key: string
+  group: ViewGroup
+  collapsed: boolean | undefined
+}
+type ListEntry = SectionEntry | { kind: 'quiet-line'; key: string; label: string }
+
+const listedSection = (group: ViewGroup): SectionEntry => ({
+  kind: 'section',
+  key: group.key,
+  group,
+  collapsed: group.label ? isCollapsed(groupKey(group.key), group.collapsedByDefault ?? false) : undefined,
+})
+
+// The line folds these all at once, so their own saved state doesn't apply.
+const quietSection = (group: ViewGroup): SectionEntry => ({
+  kind: 'section',
+  key: `quiet:${group.key}`,
+  group,
+  collapsed: undefined,
+})
+
+/** The sections, then the quiet line and, once it's unfolded, the quiet threads in their sections below it. */
+const entries = computed<ListEntry[]>(() => {
+  const line = quietLine.value
+  const lineEntry: ListEntry[] = line ? [{ kind: 'quiet-line', key: 'quiet-line', label: line }] : []
+
+  return [...groups.value.map(listedSection), ...lineEntry, ...belowLine.value.map(quietSection)]
+})
+
 const toResolve = (group: ViewGroup) => (group.resolvable ? group.threads.filter(view => canResolve(view.thread)) : [])
 
 // The threads show resolved at once. One toast sums up what GitHub turned down, once all are settled.
@@ -40,6 +79,23 @@ async function resolveGroup(group: ViewGroup) {
   const { failed, error } = await resolveThreads(toResolve(group))
   if (failed) toast.add({ title: `Couldn’t resolve ${plural(failed, 'thread')}: ${error}`, color: 'error' })
 }
+
+// The Needs you comments an agent can act on, quiet ones too: Copy for agent doesn't follow the filter (spec §3).
+const forAgent = computed(() => {
+  if (selection.value.kind !== 'pr' || !ownsCurrentPr.value) return []
+
+  return forAgentThreads(currentGroups.value, summaryChanges.value)
+})
+
+/** The section that offers Copy for agent: the first Needs you on screen, as the unfolded line can have another below it. */
+const copyForAgentSection = computed(() => {
+  const needsYou = entries.value.find(
+    entry => entry.kind === 'section' && entry.group.key === 'needs_you' && entry.group.threads.length > 0,
+  )
+  return needsYou?.key
+})
+
+const toCopyForAgent = (entry: SectionEntry) => (entry.key === copyForAgentSection.value ? forAgent.value : [])
 
 const emptyMessage = computed(() => {
   if (!repos.value.length) return 'Add a repo to see its threads.'
@@ -82,40 +138,59 @@ const emptyMessage = computed(() => {
       </ThreadsGroupTree>
 
       <template v-else>
-        <template v-for="group in currentGroups" :key="group.key">
-          <ThreadsPrOverview v-if="group.key === OVERVIEW_GROUP" :description="group.threads[0] ?? null" />
-          <div v-else-if="group.threads.length" class="space-y-0.5">
+        <template v-for="entry in entries" :key="entry.key">
+          <FoldedGroupLine
+            v-if="entry.kind === 'quiet-line'"
+            :label="entry.label"
+            :folded="quietFolded"
+            :inert="!quietOpens"
+            @toggle="toggleQuiet"
+          />
+          <ThreadsPrOverview
+            v-else-if="entry.group.key === OVERVIEW_GROUP"
+            :description="entry.group.threads[0] ?? null"
+          />
+          <div v-else-if="entry.group.threads.length" class="space-y-0.5">
             <ThreadsSectionHeader
-              v-if="group.label"
-              :label="group.label"
-              :count="group.threads.length"
-              :highlight="group.key === 'needs_you'"
-              :collapsed="isCollapsed(groupKey(group.key), group.collapsedByDefault ?? false)"
-              @toggle="toggle(groupKey(group.key), group.collapsedByDefault ?? false)"
+              v-if="entry.group.label"
+              :label="entry.group.label"
+              :count="entry.group.threads.length"
+              :highlight="entry.group.key === 'needs_you'"
+              :collapsed="entry.collapsed"
+              @toggle="toggle(groupKey(entry.group.key), entry.group.collapsedByDefault ?? false)"
             >
-              <template v-if="toResolve(group).length" #actions>
-                <AppTooltip text="Resolve these threads on GitHub">
+              <template v-if="toResolve(entry.group).length || toCopyForAgent(entry).length" #actions>
+                <AppTooltip v-if="toCopyForAgent(entry).length" text="Copy these comments for an agent">
                   <UButton
-                    :label="`Resolve ${toResolve(group).length}`"
+                    :label="`Copy ${toCopyForAgent(entry).length} for agent`"
                     size="xs"
                     variant="ghost"
                     color="neutral"
-                    @click="resolveGroup(group)"
+                    @click="copy(threadsForAgent(toCopyForAgent(entry)), 'comments for an agent', { showText: false })"
+                  />
+                </AppTooltip>
+                <AppTooltip v-if="toResolve(entry.group).length" text="Resolve these threads on GitHub">
+                  <UButton
+                    :label="`Resolve ${toResolve(entry.group).length}`"
+                    size="xs"
+                    variant="ghost"
+                    color="neutral"
+                    @click="resolveGroup(entry.group)"
                   />
                 </AppTooltip>
               </template>
             </ThreadsSectionHeader>
-            <template v-if="!group.label || !isCollapsed(groupKey(group.key), group.collapsedByDefault ?? false)">
+            <template v-if="!entry.collapsed">
               <ThreadsThreadCard
-                v-for="view in group.threads"
+                v-for="view in entry.group.threads"
                 :key="view.thread.key"
                 :view="view"
                 :with-title="isFolder"
                 :now="now"
-                :dimmed="group.dimmed"
-                :show-state="!isFolder && !group.label"
+                :dimmed="entry.group.dimmed"
+                :show-state="!isFolder && !entry.group.label"
                 :draft="draftStatuses.get(view.thread.key)"
-                :resolvable="group.resolvable && canResolve(view.thread)"
+                :resolvable="entry.group.resolvable && canResolve(view.thread)"
                 :hide-review-size="!isFolder"
                 :waiting-time="waitingTime"
               />

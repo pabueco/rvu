@@ -1,5 +1,6 @@
 import type { FileChange } from '@core/domain/prFiles'
 import type { PrFiles } from '~/composables/prFiles/load'
+import type { StoryHistory } from '../platform/tauri'
 import { prs } from './prs'
 
 // The rate-limit PR's changes: what Files lists, and the text on each side of the diff.
@@ -205,12 +206,62 @@ export const prFiles: PrFiles = {
 }
 
 /**
- * Both sides of each file, keyed as the story host looks them up. The old side is at the
- * base branch, as the story host answers the merge base with the base branch's name.
+ * The Files state with a local branch `ahead` commits ahead of GitHub's head `headOid`, or on it
+ * when none, as the Remote / Local / Difference switch needs it.
  */
-export const fileTexts: Record<string, string> = Object.fromEntries(
-  samples.flatMap(s => [
-    [`${pr.repo}@${pr.baseRef}:${s.change.path}`, s.old],
-    [`${pr.repo}@${pr.headOid}:${s.change.path}`, s.new],
-  ]),
-)
+export const prFilesWithLocal = (headOid: string, ahead: number): PrFiles => ({
+  ...prFiles,
+  headOid,
+  local: {
+    status: 'ready',
+    value: {
+      tip: ahead ? 'l2' : headOid,
+      mergeBase: pr.baseOid,
+      files: [],
+      sync: ahead ? { kind: 'ahead', commits: ahead } : { kind: 'in_sync' },
+      counts: { ahead, behind: 0 },
+      difference: { status: 'ready', value: [] },
+    },
+  },
+})
+
+const EDITED_LOCALLY = 'server/rateLimit.ts'
+
+/**
+ * The Files state where export.ts was seen before a push changed it, and a local commit on GitHub's head
+ * edits the rate limiter, as the file rows' status icons say.
+ */
+export const prFilesChangedSinceSeen: PrFiles = {
+  ...prFiles,
+  viewed: { ...prFiles.viewed, 'server/export.ts': 'dismissed' },
+  local: {
+    status: 'ready',
+    value: {
+      tip: 'l1',
+      mergeBase: pr.baseOid,
+      files: samples.map(({ change }) =>
+        change.path === EDITED_LOCALLY ? { ...change, blobSha: `blob:${EDITED_LOCALLY}:edited` } : change,
+      ),
+      sync: { kind: 'ahead', commits: 1 },
+      counts: { ahead: 1, behind: 0 },
+      difference: { status: 'ready', value: [] },
+    },
+  },
+}
+
+/** The checkout's history for the PR: its head sits on its base, so the base is the merge base. */
+export const prFilesHistory: StoryHistory = {
+  parents: { [pr.baseOid]: [], [pr.headOid]: [pr.baseOid] },
+  diffs: {},
+}
+
+/** Both sides of each file with the PR's head at `head`, keyed `${commit}:${path}` as the story's git looks them up. */
+export const fileTextsAt = (head: string): Record<string, string> =>
+  Object.fromEntries(
+    samples.flatMap(s => [
+      [`${pr.baseOid}:${s.change.path}`, s.old],
+      [`${head}:${s.change.path}`, s.new],
+    ]),
+  )
+
+export const fileTexts = fileTextsAt(pr.headOid)

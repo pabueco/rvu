@@ -10,7 +10,7 @@ import { DEFAULT_FOLDER_VIEWS, type FilterableFolder, type ThreadFolder } from '
 import type { OverviewSort } from '@core/views/overview'
 import type { RoleFilter } from '@core/views/roleFilter'
 import { DEFAULT_CODE_DISPLAY, storedCodeDisplay, type CodeDisplay } from '~/lib/codeDisplay'
-import { clampSize, CONTENT_TEXT_SIZE, IMAGE_MAX_WIDTH, UI_ZOOM } from '~/lib/displaySize'
+import { clampSize, CONTENT_MAX_WIDTH, CONTENT_TEXT_SIZE, IMAGE_MAX_WIDTH, UI_ZOOM } from '~/lib/displaySize'
 import { persistedSetting } from './persistedSetting'
 
 export type PrListDensity = 'default' | 'compact'
@@ -62,6 +62,9 @@ export const uiZoomPreference = persistedSetting('uiZoom', UI_ZOOM.default, {
 export const contentTextSizePreference = persistedSetting('contentTextSize', CONTENT_TEXT_SIZE.default, {
   normalize: next => clampSize(next, CONTENT_TEXT_SIZE),
 })
+export const contentMaxWidthPreference = persistedSetting('contentMaxWidth', CONTENT_MAX_WIDTH.default, {
+  normalize: next => clampSize(next, CONTENT_MAX_WIDTH),
+})
 export const imageMaxWidthPreference = persistedSetting('imageMaxWidth', IMAGE_MAX_WIDTH.default, {
   normalize: next => clampSize(next, IMAGE_MAX_WIDTH),
 })
@@ -89,6 +92,7 @@ const workspacePreferences = [
   sidebarHiddenPreference,
   uiZoomPreference,
   contentTextSizePreference,
+  contentMaxWidthPreference,
   imageMaxWidthPreference,
   showInMenuBarPreference,
 ]

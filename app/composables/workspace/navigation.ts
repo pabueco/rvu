@@ -3,10 +3,11 @@ import { isFolderId } from '@core/views/folders'
 import { type History, move, startHistory, visit } from '@core/views/history'
 import { defaultThreadForPr } from '@core/views/navigation'
 import { matchesRole } from '@core/views/roleFilter'
-import { isPage, type Place, type Selection, visitKind } from '@core/views/selection'
+import { isPage, isPrTab, type Place, type Selection, visitKind } from '@core/views/selection'
+import { nowIso } from '~/lib/time'
 import { usePreferences } from '../usePreferences'
 import { services } from './services'
-import { openedAt, prTab, selectedThreadKey, selection, snapshots } from './state'
+import { arrivedAt, openedAt, prTab, prVisit, selectedThreadKey, selection, snapshots } from './state'
 import { loadPr } from './sync'
 import { markRead } from './threadActions'
 import { currentStack, findThread, roleOf, threads } from './views'
@@ -49,8 +50,21 @@ watch(
   { flush: 'sync' },
 )
 
-export function select(next: Selection) {
+/** Whether the PR's page is already on screen, which selecting it again doesn't arrive at. */
+const onPrPage = (prKey: string) => selection.value.kind === 'pr' && selection.value.prKey === prKey
+
+/** Arriving at a PR's page: a look to record, and a pick to start over. */
+function arriveAt(prKey: string) {
+  arrivedAt.value = { prKey, head: snapshots.value.get(prKey)?.pr.headOid ?? null, at: nowIso() }
+  prVisit.value = { prKey, choice: { kind: 'all' }, newHead: false }
+}
+
+/** Not `arriving` when showing a place again, which doesn't count as looking at its PR. */
+export function select(next: Selection, { arriving = true } = {}) {
+  const arrives = arriving && next.kind === 'pr' && !onPrPage(next.prKey)
   selection.value = next
+  arrivedAt.value = null
+  if (arrives) arriveAt(next.prKey)
   selectedThreadKey.value = null
   autoOpened = null
   if (next.kind === 'pr') void openDefaultThreadOnceLoaded(next.prKey)
@@ -59,11 +73,11 @@ export function select(next: Selection) {
 /** Shows a selection again, with `view` open in it if that thread is still there. */
 function showPlace(place: Selection, view: ThreadView | null) {
   if (!view || isPage(place) || (place.kind === 'pr' && view.pr.key !== place.prKey)) {
-    select(place)
+    select(place, { arriving: false })
     return
   }
   if (place.kind === 'pr') {
-    void openInPrView(view)
+    void openInPrView(view, { arriving: false })
     return
   }
   selection.value = place
@@ -78,7 +92,7 @@ export async function restoreLastView() {
     const view = findThread(last.threadKey)
     // A thread with news since stays unread until the viewer opens it themselves.
     showPlace(saved, view && !view.unread ? view : null)
-    prTab.value = last.prTab ?? 'conversation'
+    prTab.value = isPrTab(last.prTab) ? last.prTab : 'conversation'
   }
   history = startHistory({ selection: selection.value, threadKey: selectedThreadKey.value, prTab: prTab.value })
   watch([selection, selectedThreadKey, prTab], ([next, threadKey, tab]) => {
@@ -135,8 +149,11 @@ async function openDefaultThreadOnceLoaded(prKey: string) {
  * Shows a thread among the rest of its PR. Not through `select`, which would open the
  * PR's default thread on the way, and with that mark an unrelated thread read.
  */
-export async function openInPrView(view: ThreadView) {
+export async function openInPrView(view: ThreadView, { arriving = true } = {}) {
+  const arrives = arriving && !onPrPage(view.pr.key)
   selection.value = { kind: 'pr', prKey: view.pr.key }
+  arrivedAt.value = null
+  if (arrives) arriveAt(view.pr.key)
   autoOpened = null
   if (selectedThreadKey.value !== view.thread.key) await openThread(view)
   await loadPr(view.pr.key)
