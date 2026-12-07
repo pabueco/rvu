@@ -9,6 +9,7 @@ import {
   pointLabel,
   pushCompares,
   pushDescription,
+  pushesLoading,
   pushMenuEntries,
   reviewCompares,
   reviewRow,
@@ -41,6 +42,15 @@ const open = ref(false)
 
 const reviews = computed(() => options.value.flatMap(option => (option.section === 'reviews' ? [option.review] : [])))
 
+/** Shown at least this long once it shows, so it doesn't flash. */
+const LOADING_ROW_MIN_MS = 200
+const LOADING_ROW: PickerItem = {
+  value: 'loading:pushes',
+  label: 'Loading pushes…',
+  row: 'Loading pushes…',
+  disabled: true,
+}
+
 // Each row's changes cost a compare, so they load only once the menu opens.
 const menuChanges = useMenuChanges(() => {
   const pr = currentPr.value
@@ -48,6 +58,27 @@ const menuChanges = useMenuChanges(() => {
 
   return [...pushCompares(pushes.value), ...sinceReviews]
 }, open)
+
+const loadingPushes = computed(() => pushesLoading(pushes.value, menuChanges.value))
+
+// The row waits out its minimum before giving way to the pushes.
+const holdsLoadingRow = ref(false)
+let releaseLoadingRow: ReturnType<typeof setTimeout> | undefined
+onBeforeUnmount(() => clearTimeout(releaseLoadingRow))
+
+// Compares only start on opening, so closed, the pushes stay unanswered without anyone looking.
+watch(
+  () => open.value && loadingPushes.value,
+  loading => {
+    if (!loading) return
+
+    holdsLoadingRow.value = true
+    clearTimeout(releaseLoadingRow)
+    releaseLoadingRow = setTimeout(() => (holdsLoadingRow.value = false), LOADING_ROW_MIN_MS)
+  },
+)
+
+const showsLoadingRow = computed(() => loadingPushes.value || holdsLoadingRow.value)
 
 /** All changes is no value, so the placeholder shows it, dim. A starting head GitHub no longer has shows as All changes. */
 const value = computed(() => (fellBack.value || choice.value.kind === 'all' ? null : choiceKey(choice.value)))
@@ -95,6 +126,8 @@ function pushDetail(push: PrPush): string | undefined {
 const pushItems = computed((): PickerItem[] => {
   const pr = currentPr.value
   if (!pr) return []
+
+  if (showsLoadingRow.value) return [LOADING_ROW]
 
   return pushMenuEntries(pushes.value, menuChanges.value, pr.baseRef, value.value).map((entry, index) => {
     if (entry.kind === 'restacks') {

@@ -86,3 +86,17 @@ export const PushCouldntCompare = meta.story({
 
 /** jonas's first two pushes sit on parent pushes GitHub left off the PR's timeline, so they can't tell what they changed. */
 export const PushCantTell = meta.story({ decorators: [showing(parentPushMissing)], play: openMenu })
+
+/** git still compares jonas's pushes, so the section holds one Loading pushes… row until they're in, then folds the restacks. */
+export const PushesLoading = meta.story({
+  decorators: [
+    showing({
+      ...reviewedThenPushed,
+      history: {
+        ...reviewedThenPushed.history,
+        diffs: Object.fromEntries(Object.keys(reviewedThenPushed.history.diffs).map(range => [range, 'pending'])),
+      },
+    }),
+  ],
+  play: openMenu,
+})

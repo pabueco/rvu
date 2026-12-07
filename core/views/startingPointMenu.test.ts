@@ -10,6 +10,7 @@ import {
   pointLabel,
   pushCompares,
   pushDescription,
+  pushesLoading,
   pushMenuEntries,
   reviewCompares,
   reviewRow,
@@ -180,6 +181,30 @@ describe('pushDescription', () => {
     expect(pushDescription({ kind: 'ready', changes: result }, PULL, false, [a])).toBe(
       'changed code under 1 of your comments · 1 other file',
     )
+  })
+})
+
+describe('pushesLoading', () => {
+  const pushes = [1, 2, 3].map(n => push(n))
+  const answers = (...keys: string[]) => new Map<string, ChangesSinceResult>(keys.map(key => [key, ready()]))
+
+  it('is loading while a push has no answer', () => {
+    expect(pushesLoading(pushes, answers('push:p1', 'push:p2'))).toBe(true)
+  })
+
+  it('is done once every push has one, failed or not', () => {
+    const changes = answers('push:p1', 'push:p2')
+    changes.set('push:p3', { kind: 'failed' } as ChangesSinceResult)
+
+    expect(pushesLoading(pushes, changes)).toBe(false)
+  })
+
+  it('is done when there are no pushes to compare', () => {
+    expect(pushesLoading([], new Map())).toBe(false)
+  })
+
+  it("doesn't wait for a push that has no compare", () => {
+    expect(pushesLoading([push(1, { before: null })], new Map())).toBe(false)
   })
 })
 

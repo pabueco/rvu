@@ -129,6 +129,14 @@ export function pushDescription(
   return parts.length > 0 ? parts.join(' · ') : NOTHING_NEW
 }
 
+/**
+ * Whether some push the menu compares has no answer yet. Until all are in, restacks can't be
+ * folded, so the section waits instead of showing every push and then collapsing.
+ */
+export function pushesLoading(pushes: PrPush[], changes: ReadonlyMap<string, ChangesSinceResult>): boolean {
+  return pushCompares(pushes).some(compare => !changes.has(compare.key))
+}
+
 export type PushMenuEntry = { kind: 'push'; push: PrPush } | { kind: 'restacks'; count: number; text: string }
 
 /**
