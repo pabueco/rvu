@@ -1,8 +1,24 @@
 import preview from '../../../.storybook/preview'
-import { API, WEB, crowdedSnapshots, drafts, prs, snapshots, synced, threads } from '../../../.storybook/fixtures'
+import { collapseKeys } from '@core/views/collapseKeys'
+import {
+  API,
+  WEB,
+  crowdedSnapshots,
+  drafts,
+  prs,
+  quietSinceReview,
+  snapshots,
+  synced,
+  threads,
+  waitingSinceReview,
+  type SummaryFixture,
+} from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
 import { withWorkspace } from '../../../.storybook/workspace'
+import { useCollapsed } from '~/composables/useCollapsed'
 import { usePreferences } from '~/composables/usePreferences'
+import { usePrSummary } from '~/composables/usePrSummary'
+import { useStartingPoint } from '~/composables/useStartingPoint'
 import ThreadList from './ThreadList.vue'
 
 const meta = preview.meta({
@@ -45,3 +61,43 @@ export const Empty = meta.story({ decorators: [withWorkspace({ snapshots: [] })]
 export const NoRepos = meta.story({ decorators: [withWorkspace({ repos: [], snapshots: [] })] })
 
 export const Crowded = meta.story({ decorators: [withWorkspace({ snapshots: [...snapshots, ...crowdedSnapshots] })] })
+
+/** A PR's threads since sam's review, as its tab row's picker leaves them, with the quiet line folded or not. */
+const sinceReview = ({ snapshot, history, seenHeads }: SummaryFixture, { unfolded = false } = {}) =>
+  withWorkspace({
+    snapshots: [snapshot],
+    history,
+    seenHeads,
+    selection: { kind: 'pr', prKey: snapshot.pr.key },
+    setup: () => {
+      // Whether the quiet threads are folded outlives a story, so each one sets it.
+      useCollapsed().setCollapsed([collapseKeys.quietThreads(snapshot.pr.key)], !unfolded)
+      useStartingPoint().pick({ kind: 'review' })
+      // The tab row compares the PR, which isn't in this frame.
+      usePrSummary()
+    },
+  })
+
+/** Only the thread whose code changed since sam's review, the one nothing touched folded into a line. */
+export const SinceYourReview = meta.story({ decorators: [sinceReview(quietSinceReview)] })
+
+/** The quiet line opened, every thread listed in its section. */
+export const SinceYourReviewUnfolded = meta.story({
+  decorators: [sinceReview(quietSinceReview, { unfolded: true })],
+})
+
+/** One of the quiet threads is sam's question to jonas, which the line names. */
+export const QuietWaitingOnSomeone = meta.story({ decorators: [sinceReview(waitingSinceReview)] })
+
+/** Since sam's review, while git still compares: only threads with new messages, and a line saying so. */
+export const ComparingSinceYourReview = meta.story({
+  decorators: [
+    sinceReview({
+      ...quietSinceReview,
+      history: {
+        ...quietSinceReview.history,
+        diffs: Object.fromEntries(Object.keys(quietSinceReview.history.diffs).map(range => [range, 'pending'])),
+      },
+    }),
+  ],
+})

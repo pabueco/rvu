@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest'
+import { anna, codeThread, comment, fileChange } from '@core/testing/builders'
+import { boot } from './harness/driver'
+import { checkoutWith, reviewedPr } from './harness/reviewedPr'
+import { createWorld } from './harness/world'
+
+/** PR 1, reviewed on `h1` and pushed to `h2`, which rewrote T1's line. anna's T2 on b.ts came before the review, and nothing touched it since. */
+async function reviewedWithQuietThread({ resolved = false } = {}) {
+  const world = createWorld()
+  const { theirs, thread, seeded } = reviewedPr(1, 'h1', 'h2')
+  const quiet = codeThread(theirs, 'T2', { path: 'b.ts', originalRange: { start: 1, end: 1 } })
+  const asked = { ...comment(quiet.key, theirs.key, anna, '2025-12-31T09:00:00Z'), commit: 'h1' }
+  world.github.seed({
+    ...seeded,
+    threads: [{ ...thread, isResolved: resolved }, quiet],
+    events: [...seeded.events, asked],
+  })
+  world.github.setFiles(theirs.key, [fileChange('a.ts'), fileChange('b.ts')])
+  await checkoutWith(world, ['h1', 'h2'])
+
+  return { world, changed: thread, quiet }
+}
+
+async function sinceYourReview(options?: { resolved?: boolean }) {
+  const { world, changed, quiet } = await reviewedWithQuietThread(options)
+  const app = await boot(world)
+  await app.openPr(1)
+  await app.pickStartingPoint({ kind: 'review' })
+
+  return { app, changed, quiet }
+}
+
+describe('the conversation since a starting point', () => {
+  it('on all changes, every thread is listed', async () => {
+    const { world, changed, quiet } = await reviewedWithQuietThread()
+    const app = await boot(world)
+    await app.openPr(1)
+
+    const shown = app.conversationTab()
+    expect(shown.listed).toEqual(expect.arrayContaining([changed.key, quiet.key]))
+    expect(shown.quiet).toEqual([])
+    expect(shown.line).toBeNull()
+  })
+
+  it('since your review lists the thread whose code changed and folds the rest', async () => {
+    const { app, changed, quiet } = await sinceYourReview()
+
+    const shown = app.conversationTab()
+    expect(shown.listed).toContain(changed.key)
+    expect(shown.listed).not.toContain(quiet.key)
+    expect(shown.quiet).toEqual([quiet.key])
+    expect(shown.line).toBe('1 thread quiet since your review')
+  })
+
+  it('a resolved thread whose code changed is listed', async () => {
+    const { app, changed } = await sinceYourReview({ resolved: true })
+
+    expect(app.conversationTab().listed).toContain(changed.key)
+  })
+
+  it('j moves only through listed threads', async () => {
+    const { app, changed, quiet } = await sinceYourReview()
+    await app.openThread(changed.key)
+
+    await app.stepThread('next')
+
+    expect(app.place().threadKey).not.toBe(quiet.key)
+  })
+
+  it('the tab counts follow the filter', async () => {
+    const { app } = await sinceYourReview()
+    const { useConversationSince } = await import('~/composables/useConversationSince')
+    const { usePrFiles } = await import('~/composables/usePrFiles')
+
+    expect(useConversationSince().listedCount.value).toBe(1)
+    expect(usePrFiles().changedProgress.value).toEqual({ seen: 0, total: 1 })
+    await app.settle()
+  })
+
+  it('x goes back to all changes', async () => {
+    const { app, changed, quiet } = await sinceYourReview()
+
+    await app.pickStartingPoint({ kind: 'all' })
+
+    const shown = app.conversationTab()
+    expect(shown.listed).toEqual(expect.arrayContaining([changed.key, quiet.key]))
+    expect(shown.quiet).toEqual([])
+  })
+})

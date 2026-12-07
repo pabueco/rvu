@@ -2,6 +2,7 @@
 import { RESTACK_REASON, restackOnly, stateReason } from '@core/domain/changeUnderThread'
 import type { ThreadView } from '@core/domain/threadView'
 import { buildThreadTimeline } from '@core/domain/threadTimeline'
+import { sinceLineBefore } from '@core/views/conversationSince'
 import { canReplyIn } from '@core/domain/types'
 import { useFollowMessage } from './useFollowMessage'
 
@@ -11,7 +12,8 @@ const props = defineProps<{
   highlight?: { messageId: string } | null
 }>()
 
-const { snapshots, policy, openedAt } = useWorkspace()
+const { snapshots, policy, openedAt, currentPr } = useWorkspace()
+const { filter } = useConversationSince()
 const { replyPlacement } = usePreferences()
 
 const isDescription = computed(() => props.view.thread.kind === 'description')
@@ -52,6 +54,15 @@ const timeline = computed(() => {
       : []
   }
   return buildThreadTimeline(snapshot.value, props.view.thread, policy.value)
+})
+
+/** Where what came since the starting point begins, on the PR on screen. */
+const sinceLine = computed(() => {
+  const since = filter.value
+  if (!since || props.view.pr.key !== currentPr.value?.key) return null
+
+  const before = sinceLineBefore(timeline.value, since.since)
+  return before === null ? null : { before, label: since.label }
 })
 
 const noMessages = computed(() =>
@@ -107,6 +118,8 @@ const { onLoad, stopFollowing } = useFollowMessage(scroller, timeline, () => pro
 
         <div v-if="timeline.length" class="thread-timeline">
           <template v-for="item in timeline" :key="item.key">
+            <!-- Spaced as a marker is. -->
+            <USeparator v-if="item.key === sinceLine?.before" :label="sinceLine.label" data-event />
             <DetailMessageItem
               v-if="item.kind === 'message'"
               card

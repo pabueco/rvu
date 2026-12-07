@@ -219,6 +219,48 @@ export const reworkedWithoutAnswer: SummaryFixture = {
   },
 }
 
+// The same PR with threads nothing touched since sam's review: coderabbit's on the test, which
+// s1 added and no push changed since, and sam's own question on it, waiting on jonas.
+
+/** A thread on line `line` of the limit's test, at s1. */
+const testThread = (id: string, line: number) =>
+  codeThread(rateLimit, id, {
+    path: 'server/export.test.ts',
+    lineRange: { start: line, end: line },
+    originalRange: { start: line, end: line },
+    place: { subject: 'lines', side: 'new', startSide: 'new', start: line, end: line },
+    url: `${rateLimit.url}#discussion_${id}`,
+  })
+
+const testNameThread = testThread('T112b', 1)
+const testSizeThread = testThread('T112c', 1)
+
+/** reviewedThenPushed, with coderabbit's comment on the test from before sam's review, quiet since. */
+export const quietSinceReview: SummaryFixture = {
+  ...reviewedThenPushed,
+  snapshot: {
+    ...reviewedThenPushed.snapshot,
+    threads: [...reviewedThenPushed.snapshot.threads, testNameThread],
+    events: [
+      ...reviewedThenPushed.snapshot.events,
+      said(testNameThread, coderabbit, hoursAgo(21), 'Name the test after the limit it checks.', 's1'),
+    ],
+  },
+}
+
+/** reviewedThenPushed, where sam also asked jonas something on the test before the review, which no one answered since. */
+export const waitingSinceReview: SummaryFixture = {
+  ...reviewedThenPushed,
+  snapshot: {
+    ...reviewedThenPushed.snapshot,
+    threads: [...reviewedThenPushed.snapshot.threads, testSizeThread],
+    events: [
+      ...reviewedThenPushed.snapshot.events,
+      said(testSizeThread, sam, hoursAgo(21), 'Should this also cover a burst of 11?', 's1'),
+    ],
+  },
+}
+
 // The same PR stacked on jonas's export-queue PR, which isn't saved. s0 and s1 went onto q0, a queue head whose
 // push GitHub left off this PR's timeline, so the timeline names only q1, the head the queue was restacked from
 // later. Nothing names q0, so their own changes can't be told from the queue's.

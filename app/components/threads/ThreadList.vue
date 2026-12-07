@@ -21,6 +21,8 @@ const { folderFilters, folderSorts } = usePreferences()
 const toast = useToast()
 const { draftStatuses } = useDrafts()
 const { isCollapsed, toggle } = useCollapsed()
+// Off a PR page, and on All changes, these are the workspace's own groups.
+const { groups, quietLine, quietFolded, comparing, toggleQuiet } = useConversationSince()
 
 const now = useNow(60_000)
 
@@ -82,7 +84,7 @@ const emptyMessage = computed(() => {
       </ThreadsGroupTree>
 
       <template v-else>
-        <template v-for="group in currentGroups" :key="group.key">
+        <template v-for="group in groups" :key="group.key">
           <ThreadsPrOverview v-if="group.key === OVERVIEW_GROUP" :description="group.threads[0] ?? null" />
           <div v-else-if="group.threads.length" class="space-y-0.5">
             <ThreadsSectionHeader
@@ -122,6 +124,13 @@ const emptyMessage = computed(() => {
             </template>
           </div>
         </template>
+        <FoldedGroupLine
+          v-if="quietLine"
+          :label="quietLine"
+          :folded="quietFolded"
+          :loading="comparing"
+          @toggle="toggleQuiet"
+        />
       </template>
     </div>
   </section>

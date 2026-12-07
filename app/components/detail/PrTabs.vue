@@ -3,18 +3,26 @@ const { currentPr, currentStack, prTab, threads } = useWorkspace()
 const files = usePrFiles()
 // On every tab of a PR page, so arriving counts as looking (spec §1).
 usePrSummary()
+const { listedCount } = useConversationSince()
+
+/** How many files were seen: since a starting point, of those changed since then. */
+const filesCount = computed(() => {
+  const changed = files.changedProgress.value
+  if (changed) return `${changed.seen}/${changed.total}`
+
+  const progress = files.progress.value
+  if (progress?.total) return `${progress.seen}/${progress.total}`
+
+  // Until the files are in, how many were seen isn't known, but the total already is.
+  const changedFiles = currentPr.value?.stats?.changedFiles
+  return changedFiles ? `?/${changedFiles}` : undefined
+})
 
 const tabs = computed(() => {
   const pr = currentPr.value
-  const progress = files.progress.value
-  const changedFiles = pr?.stats?.changedFiles
-  // Until the files are in, how many were seen isn't known, but the total already is.
-  const filesCount = progress?.total
-    ? `${progress.seen}/${progress.total}`
-    : changedFiles
-      ? `?/${changedFiles}`
-      : undefined
-  const threadCount = threads.value.filter(view => view.pr.key === pr?.key && view.thread.kind !== 'description').length
+  const threadCount =
+    listedCount.value ??
+    threads.value.filter(view => view.pr.key === pr?.key && view.thread.kind !== 'description').length
   return [
     {
       value: 'conversation',
@@ -26,7 +34,7 @@ const tabs = computed(() => {
       value: 'files',
       label: 'Files',
       shortcut: 'goFiles' as const,
-      count: filesCount,
+      count: filesCount.value,
     },
     // Only a PR in a stack has one.
     ...(currentStack.value

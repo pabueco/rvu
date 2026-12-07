@@ -1,7 +1,7 @@
 import type { FileChange, FileSource } from '@core/domain/prFiles'
 import type { PullRequest } from '@core/domain/types'
 import { collapseKeys } from '@core/views/collapseKeys'
-import { filesOf, sinceTree, treeRows, type FileTreeNode } from '@core/views/fileTree'
+import { filesOf, seenProgress, sinceTree, treeRows, type FileTreeNode } from '@core/views/fileTree'
 import { changedSince } from '@core/views/filesSince'
 import { nextMatching, stepItem } from '@core/views/navigation'
 import { gitShowFile } from '~/platform/tauri'
@@ -94,6 +94,18 @@ const pickedPath = computed(() => pick.value?.path ?? null)
 
 /** The files changed since the starting point, on Remote once the comparison is in. */
 const changed = computed(() => (source.value === 'remote' ? changedSince(summaryChanges.value) : null))
+
+/** Seen of the files changed since the starting point, on Remote once compared. Null otherwise. */
+const changedProgress = computed(() => {
+  const paths = changed.value
+  // `progress` is null while the files kept are another PR's.
+  if (!paths || !progress.value) return null
+
+  return seenProgress(
+    files.value.filter(file => paths.has(file.path)),
+    file => seenOf(file) ?? 'unseen',
+  )
+})
 
 const tree = computed(() =>
   sinceTree(
@@ -294,6 +306,7 @@ export function usePrFiles() {
     rows,
     selectedFile,
     progress,
+    changedProgress,
     filter,
     hideSeen,
     wholeFiles,

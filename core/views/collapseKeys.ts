@@ -21,6 +21,8 @@ export const collapseKeys = {
   fileFolder: (prKey: string, dir: string) => `files:${dir}:${prKey}`,
   /** The files unchanged since the starting point, folded by default. */
   unchangedFiles: (prKey: string) => `files-unchanged:${prKey}`,
+  /** The threads quiet since the starting point, folded by default. */
+  quietThreads: (prKey: string) => `threads-quiet:${prKey}`,
   /** A group of links, the same on every PR. */
   links: (sourceId: string) => `links:${sourceId}`,
   checks: (kind: CheckKind) => `checks:${kind}`,

@@ -6,6 +6,7 @@ import { collapseKeys } from '@core/views/collapseKeys'
 import { groupCollapseKey, visibleItems, type GroupNode } from '@core/views/threadGroups'
 import { useActionRuns } from './useActionRuns'
 import { useCollapsed } from './useCollapsed'
+import { useConversationSince } from './useConversationSince'
 import { useDrafts } from './useDrafts'
 import { usePreferences } from './usePreferences'
 import { useWorkspace } from './useWorkspace'
@@ -23,7 +24,6 @@ export function requestReplyFocus() {
 
 export function useThreadNavigation() {
   const {
-    currentGroups,
     currentThreadTree,
     selectedThreadKey,
     stepToThread,
@@ -38,13 +38,15 @@ export function useThreadNavigation() {
   const { isCollapsed } = useCollapsed()
   const { writtenDrafts, draftTree, openDraft } = useDrafts()
   const { folderRunList, folderRunTree, selectedRunId } = useActionRuns()
+  // On a PR page, the threads the starting point leaves listed.
+  const { groups } = useConversationSince()
 
   const shownOf = <T>(tree: GroupNode<T>[]) => visibleItems(tree, node => isCollapsed(groupCollapseKey(node), false))
 
   /** What's on screen in the middle pane, in order. */
   const visibleThreads = computed<ThreadView[]>(() => {
     if (currentThreadTree.value) return shownOf(currentThreadTree.value)
-    return currentGroups.value.flatMap(group =>
+    return groups.value.flatMap(group =>
       group.label && isCollapsed(collapseKeys.threadSection(group.key), group.collapsedByDefault ?? false)
         ? []
         : group.threads,

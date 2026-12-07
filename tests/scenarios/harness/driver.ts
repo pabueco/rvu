@@ -145,6 +145,11 @@ export interface App {
   startingPoint(): StartingPointChoice
   pickStartingPoint(choice: StartingPointChoice): Promise<void>
   showTab(tab: PrTab): Promise<void>
+  /**
+   * The Conversation tab of the PR on screen: the threads it lists, by key and the description left out,
+   * those folded into its quiet line, and that line's words.
+   */
+  conversationTab(): { listed: string[]; quiet: string[]; line: string | null }
   // Files
   prTab(): PrTab
   /** Opens PR `o/r#<number>` on its Files tab. */
@@ -398,6 +403,7 @@ type Started = Awaited<ReturnType<typeof startApp>>
 type Preferences = Started['preferences']
 type PrFiles = ReturnType<typeof import('~/composables/usePrFiles').usePrFiles>
 type StartingPoint = ReturnType<typeof import('~/composables/useStartingPoint').useStartingPoint>
+type ConversationSince = ReturnType<typeof import('~/composables/useConversationSince').useConversationSince>
 type PrCommandsModule = typeof import('~/composables/usePrCommands')
 type PrCommands = ReturnType<PrCommandsModule['usePrCommands']>
 type MessageActions = ReturnType<typeof import('~/composables/useMessageActions').useMessageActions>
@@ -534,6 +540,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
   let started: Started
   let prFiles: PrFiles
   let startingPoint: StartingPoint
+  let conversationSince: ConversationSince
   let prCommandsModule: PrCommandsModule
   let prCommands: PrCommands
   let prSelection: PrSelection
@@ -555,6 +562,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     // As the PR page's tab row does.
     ;(await import('~/composables/usePrSummary')).usePrSummary()
     startingPoint = (await import('~/composables/useStartingPoint')).useStartingPoint()
+    conversationSince = (await import('~/composables/useConversationSince')).useConversationSince()
     prCommandsModule = await import('~/composables/usePrCommands')
     prCommands = prCommandsModule.usePrCommands()
     prSelection = (await import('~/composables/usePrSelection')).usePrSelection()
@@ -755,6 +763,14 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       workspace.prTab.value = tab
       await settle()
     },
+    conversationTab: () => ({
+      listed: conversationSince.groups.value
+        .flatMap(group => group.threads)
+        .filter(view => view.thread.kind !== 'description')
+        .map(view => view.thread.key),
+      quiet: conversationSince.quiet.value.map(view => view.thread.key),
+      line: conversationSince.quietLine.value,
+    }),
     // Files
     prTab: () => workspace.prTab.value,
     async openFiles(number) {
