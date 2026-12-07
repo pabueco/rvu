@@ -24,7 +24,7 @@ function compareStatus(changes: ChangesState | null): CompareStatus {
 /** The Conversation tab of the PR on screen, narrowed to the threads that changed since the starting point. */
 export function useConversationSince() {
   const { selection, currentPr, currentGroups, viewer } = useWorkspace()
-  const { choice, point, pushes } = useStartingPoint()
+  const { choice, point, pushes, words } = useStartingPoint()
   const { isCollapsed, toggle } = useCollapsed()
 
   /** Null off a PR page and on All changes. */
@@ -34,7 +34,7 @@ export function useConversationSince() {
 
     return {
       since: sinceTime(choice.value, from, pushes.value),
-      label: pointLabel(choice.value, pushes.value),
+      label: pointLabel(choice.value, words.value),
       // A push starts at its own marker.
       inclusive: choice.value.kind === 'push',
     }
@@ -71,7 +71,7 @@ export function useConversationSince() {
     if (!filtered.value) return null
 
     return quietLineOf(filtered.value.quiet, {
-      when: sinceWhen(choice.value, pushes.value),
+      when: sinceWhen(choice.value, words.value),
       viewer: viewer.value?.login ?? '',
       status: status.value,
     })

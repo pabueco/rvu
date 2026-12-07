@@ -17,13 +17,20 @@ export interface SeenHeads {
 }
 
 export type StartingPointChoice =
-  { kind: 'all' } | { kind: 'review' } | { kind: 'looked' } | { kind: 'push'; key: string }
+  { kind: 'all' } | { kind: 'review'; login: string } | { kind: 'looked' } | { kind: 'push'; key: string }
 
 export type StartingPoint = { kind: 'all' } | ({ kind: 'review' | 'looked' | 'push' } & SinceHead)
 
-/** The picker's value for a choice: 'all', 'looked', 'review', or the push's key. */
+/** The picker's value for a choice: 'all', 'looked', `review:<login>`, or the push's key. */
 export function choiceKey(choice: StartingPointChoice): string {
-  return choice.kind === 'push' ? choice.key : choice.kind
+  switch (choice.kind) {
+    case 'review':
+      return `review:${choice.login}`
+    case 'push':
+      return choice.key
+    default:
+      return choice.kind
+  }
 }
 
 export interface StartingPointContext {
@@ -40,20 +47,39 @@ export function lookAt(seen: SeenHeads | null, head: string, at: string): SeenHe
   return { last: { head, at }, before: seen?.last ?? null }
 }
 
-/** The viewer's latest submitted review made on a head, leaving out reviews that only wrap replies. */
-export function latestReview(s: PullSnapshot, viewer: Viewer): ConvEvent | null {
-  let latest: ConvEvent | null = null
+/** `login`'s latest review that counts: submitted, made on a head, not one that only wraps replies. Dismissed ones count. */
+export function latestReview(s: PullSnapshot, login: string): ConvEvent | null {
+  return latestByLogin(s).get(login.toLowerCase()) ?? null
+}
+
+/** Each reviewer's latest review that counts, the PR's author left out: people by latest first, then bots by latest first. */
+export function latestReviews(s: PullSnapshot): ConvEvent[] {
+  const author = s.pr.author?.login
+  const reviews = [...latestByLogin(s).values()]
+    .filter(review => !author || !sameLogin(review.actor?.login, author))
+    .sort((a, b) => b.at.localeCompare(a.at))
+
+  const isBot = (review: ConvEvent) => review.actor?.kind === 'bot'
+  return [...reviews.filter(review => !isBot(review)), ...reviews.filter(isBot)]
+}
+
+/** The latest review that counts, by lowercased login. */
+function latestByLogin(s: PullSnapshot): Map<string, ConvEvent> {
+  const latest = new Map<string, ConvEvent>()
 
   for (const event of s.events) {
-    if (event.kind !== 'review' || event.pending || !event.commit) continue
-    if (!sameLogin(event.actor?.login, viewer.login)) continue
-    if (wrapsRepliesOnly(event, s.events)) continue
+    const login = event.actor?.login.toLowerCase()
+    if (!login || !countsAsReview(event, s.events)) continue
 
-    if (!latest || event.at > latest.at) latest = event
+    const prior = latest.get(login)
+    if (!prior || event.at > prior.at) latest.set(login, event)
   }
 
   return latest
 }
+
+const countsAsReview = (event: ConvEvent, events: ConvEvent[]) =>
+  event.kind === 'review' && !event.pending && Boolean(event.commit) && !wrapsRepliesOnly(event, events)
 
 /**
  * GitHub wraps every lone reply in a bodiless review, and a quick reply shouldn't move the
@@ -76,7 +102,7 @@ export function startingPointOf(choice: StartingPointChoice, ctx: StartingPointC
     case 'all':
       return { kind: 'all' }
     case 'review':
-      return sinceReview(ctx)
+      return sinceReview(choice.login, ctx.s)
     case 'looked':
       return ctx.seen?.before ? { kind: 'looked', ...ctx.seen.before } : null
     case 'push':
@@ -84,8 +110,8 @@ export function startingPointOf(choice: StartingPointChoice, ctx: StartingPointC
   }
 }
 
-function sinceReview(ctx: StartingPointContext): StartingPoint | null {
-  const review = latestReview(ctx.s, ctx.viewer)
+function sinceReview(login: string, s: PullSnapshot): StartingPoint | null {
+  const review = latestReview(s, login)
   if (!review?.commit) return null
 
   return { kind: 'review', head: review.commit, at: review.at }
@@ -97,7 +123,8 @@ function sinceReview(ctx: StartingPointContext): StartingPoint | null {
  */
 export function suggestedChoice(ctx: StartingPointContext, newHead: boolean): StartingPointChoice | null {
   // A comment on your own PR isn't a review of it.
-  if (!isAuthor(ctx.s.pr, ctx.viewer) && latestReview(ctx.s, ctx.viewer)) return { kind: 'review' }
+  const { login } = ctx.viewer
+  if (!isAuthor(ctx.s.pr, ctx.viewer) && latestReview(ctx.s, login)) return { kind: 'review', login }
   if (newHead && ctx.seen?.before) return { kind: 'looked' }
 
   return null

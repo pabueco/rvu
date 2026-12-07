@@ -2,9 +2,18 @@ import { describe, expect, it } from 'vitest'
 import { codeThread, pr } from '../testing/builders'
 import type { PrPush } from '../domain/prPushes'
 import type { ThreadView } from '../domain/threadView'
-import type { ThreadRecord } from '../domain/types'
+import type { ConvEvent, ThreadRecord } from '../domain/types'
 import { GONE_NOTE, type ChangesSince, type ChangesSinceResult } from './changesSince'
-import { MENU_PUSHES, pointLabel, pushDescription, pushMenuEntries } from './startingPointMenu'
+import {
+  filesChangedSince,
+  MENU_PUSHES,
+  pointLabel,
+  pushCompares,
+  pushDescription,
+  pushMenuEntries,
+  reviewCompares,
+  reviewRow,
+} from './startingPointMenu'
 
 const PULL = pr(1, { baseRef: 'main', stats: { additions: 1, deletions: 1, changedFiles: 4 } })
 
@@ -52,15 +61,72 @@ const push = (n: number, extra: Partial<PrPush> = {}): PrPush => ({
   ...extra,
 })
 
+const review = (login: string, extra: Partial<ConvEvent> = {}): ConvEvent => ({
+  id: `r-${login}`,
+  kind: 'review',
+  prKey: PULL.key,
+  at: '2026-12-01T05:00:00Z',
+  actor: { login, kind: 'user' },
+  reviewState: 'APPROVED',
+  commit: `h-${login}`,
+  ...extra,
+})
+
 describe('pointLabel', () => {
   it('names each starting point', () => {
-    const pushes = [push(1, { actor: 'jonas' }), push(2, { actor: null })]
+    const words = { pushes: [push(1, { actor: 'jonas' }), push(2, { actor: null })], viewer: 'me' }
 
-    expect(pointLabel({ kind: 'all' }, pushes)).toBe('All changes')
-    expect(pointLabel({ kind: 'review' }, pushes)).toBe('Since your review')
-    expect(pointLabel({ kind: 'looked' }, pushes)).toBe('Since you looked')
-    expect(pointLabel({ kind: 'push', key: 'push:p1' }, pushes)).toBe('From jonas’s push')
-    expect(pointLabel({ kind: 'push', key: 'push:p2' }, pushes)).toBe('From a push')
+    expect(pointLabel({ kind: 'all' }, words)).toBe('All changes')
+    expect(pointLabel({ kind: 'review', login: 'me' }, words)).toBe('Since your review')
+    expect(pointLabel({ kind: 'review', login: 'linus' }, words)).toBe('Since linus’s review')
+    expect(pointLabel({ kind: 'looked' }, words)).toBe('Since you looked')
+    expect(pointLabel({ kind: 'push', key: 'push:p1' }, words)).toBe('From jonas’s push')
+    expect(pointLabel({ kind: 'push', key: 'push:p2' }, words)).toBe('From a push')
+  })
+})
+
+describe('reviewRow', () => {
+  it('names the reviewer, you as You, and the verdict', () => {
+    expect(reviewRow(review('me', { reviewState: 'CHANGES_REQUESTED' }), 'me')).toBe('You · requested changes')
+    expect(reviewRow(review('linus'), 'me')).toBe('linus · approved')
+  })
+})
+
+describe('filesChangedSince', () => {
+  it('counts the files changed since the review', () => {
+    expect(filesChangedSince(ready({ files: ['a.ts', 'b.ts', 'c.ts'] }))).toBe('3 files changed since')
+    expect(filesChangedSince(ready())).toBe('Nothing new')
+  })
+
+  it('says when it couldn’t compare, and nothing while it loads', () => {
+    expect(filesChangedSince({ kind: 'failed', reason: 'git broke' })).toBe('Couldn’t compare')
+    expect(filesChangedSince(undefined)).toBeUndefined()
+  })
+})
+
+describe('the menu’s compares', () => {
+  it('compares each listed push from the head it replaced to the head it made', () => {
+    const pushes = [push(1, { before: null }), push(2), push(3)]
+
+    expect(pushCompares(pushes)).toEqual([
+      { key: 'push:p2', from: { head: 'p1', at: pushes[0]?.at }, to: { head: 'p2', at: pushes[1]?.at } },
+      { key: 'push:p3', from: { head: 'p2', at: pushes[1]?.at }, to: { head: 'p3', at: pushes[2]?.at } },
+    ])
+  })
+
+  it('compares only the newest pushes the menu lists', () => {
+    const many = Array.from({ length: MENU_PUSHES + 3 }, (_, i) => push(i + 1))
+
+    expect(pushCompares(many).map(compare => compare.key)).toEqual(many.slice(-MENU_PUSHES).map(p => p.key))
+  })
+
+  it('compares each review from the head it was made on, keyed by its reviewer', () => {
+    const head = { head: 'h9', at: '2026-12-02T00:00:00Z' }
+    const linus = review('linus')
+
+    expect(reviewCompares([linus], head)).toEqual([
+      { key: 'review:linus', from: { head: 'h-linus', at: linus.at }, to: head },
+    ])
   })
 })
 

@@ -2,7 +2,9 @@ import { watch } from 'vue'
 import { describe, expect, it } from 'vitest'
 import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
 import { anna, codeThread, comment, fileChange, me, pr, snapshot } from '@core/testing/builders'
+import { choiceKey } from '@core/domain/startingPoint'
 import type { Actor, ConvEvent, PullRequest } from '@core/domain/types'
+import { changedSince } from '@core/views/filesSince'
 import { boot } from './harness/driver'
 import { CHECKOUT, checkoutWith, reviewedPr } from './harness/reviewedPr'
 import { addRepoToDb, addSeenHeadsToDb, addSnapshotToDb, createWorld } from './harness/world'
@@ -67,7 +69,6 @@ describe('the starting point', () => {
     const mine = pr(1, { author: me })
     const { startingPoint } = await openWith(mine, [reviewOf(mine, 'COMMENTED')])
 
-    expect(startingPoint.review.value).toBeNull()
     expect(kindsOf(startingPoint.options.value)).toEqual(['all'])
   })
 
@@ -88,6 +89,27 @@ describe('the starting point', () => {
     expect(kindsOf(again.options.value)).toEqual(['all', 'looked'])
     await restarted.pickStartingPoint({ kind: 'looked' })
     expect(again.point.value).toMatchObject({ kind: 'looked', head: 'h-first' })
+  })
+
+  it('picking another reviewer’s review filters from the head it was made on', async () => {
+    const world = createWorld()
+    const theirs = pr(1, { author: anna, headOid: 'h2' })
+    const linus: Actor = { login: 'linus', kind: 'user' }
+    const linussReview: ConvEvent = { ...reviewOf(theirs, 'APPROVED'), actor: linus, commit: 'h1' }
+    world.github.seed(snapshot(theirs, { events: [linussReview] }))
+    // h1 changes a.ts and c.ts, and h2 changes a.ts again and adds b.ts.
+    await checkoutWith(world, ['h1', 'h2'], { h1: [fileChange('c.ts')], h2: [fileChange('b.ts'), fileChange('c.ts')] })
+    const app = await boot(world)
+    await app.openPr(1)
+    const { useStartingPoint } = await import('~/composables/useStartingPoint')
+    const { summaryChanges } = await import('~/composables/usePrSummary')
+
+    expect(useStartingPoint().options.value.map(option => choiceKey(option.choice))).toEqual(['all', 'review:linus'])
+
+    await app.pickStartingPoint({ kind: 'review', login: 'linus' })
+
+    expect(useStartingPoint().point.value).toMatchObject({ kind: 'review', head: 'h1' })
+    expect([...(changedSince(summaryChanges.value) ?? [])].sort()).toEqual(['a.ts', 'b.ts'])
   })
 })
 
@@ -112,19 +134,19 @@ describe('a pick per visit', () => {
   it('a pick lasts while switching tabs and threads', async () => {
     const { app, thread } = await reviewedAndPushed()
     await app.openPr(1)
-    await app.pickStartingPoint({ kind: 'review' })
+    await app.pickStartingPoint({ kind: 'review', login: 'me' })
 
     await app.showTab('files')
     await app.showTab('conversation')
     await app.openThread(thread.key)
 
-    expect(app.startingPoint()).toEqual({ kind: 'review' })
+    expect(app.startingPoint()).toEqual({ kind: 'review', login: 'me' })
   })
 
   it('leaving and coming back starts on all changes', async () => {
     const { app } = await reviewedAndPushed()
     await app.openPr(1)
-    await app.pickStartingPoint({ kind: 'review' })
+    await app.pickStartingPoint({ kind: 'review', login: 'me' })
 
     await app.select('inbox')
     await app.openPr(1)
@@ -135,12 +157,12 @@ describe('a pick per visit', () => {
   it('a push synced in keeps the pick', async () => {
     const { app } = await reviewedAndPushed()
     await app.openPr(1)
-    await app.pickStartingPoint({ kind: 'review' })
+    await app.pickStartingPoint({ kind: 'review', login: 'me' })
 
     app.world.github.push('o/r#1', 'h3')
     await app.passTime(FOCUSED_INTERVAL_MS)
 
-    expect(app.startingPoint()).toEqual({ kind: 'review' })
+    expect(app.startingPoint()).toEqual({ kind: 'review', login: 'me' })
   })
 })
 
@@ -302,7 +324,7 @@ describe('the pill', () => {
 
     await app.takePill()
 
-    expect(app.startingPoint()).toEqual({ kind: 'review' })
+    expect(app.startingPoint()).toEqual({ kind: 'review', login: 'me' })
     expect(app.tabCounts()).toEqual({ conversation: 1, files: '0/1' })
     expect(app.conversationTab().quiet).toEqual([quiet.key])
   })
@@ -317,7 +339,7 @@ describe('the pill', () => {
 
     await app.takePill()
 
-    expect(app.startingPoint()).toEqual({ kind: 'review' })
+    expect(app.startingPoint()).toEqual({ kind: 'review', login: 'me' })
     expect(shown).toEqual(['ready'])
     expect(world.git.calls('diff')).toBe(diffs)
   })
@@ -327,7 +349,7 @@ describe('the pill', () => {
     await app.openPr(1)
     const offered = app.pill()
 
-    await app.pickStartingPoint({ kind: 'review' })
+    await app.pickStartingPoint({ kind: 'review', login: 'me' })
     expect(app.pill()).toBeNull()
 
     await app.pickStartingPoint({ kind: 'all' })

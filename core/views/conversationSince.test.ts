@@ -79,7 +79,7 @@ describe('sinceTime', () => {
   const push: PrPush = { key: 'p1', before: 'a', after: 'b', at: AFTER, approx: false, actor: 'anna', forced: false }
 
   it('is the point’s time for a review', () => {
-    expect(sinceTime({ kind: 'review' }, { head: 'h', at: SINCE }, [push])).toBe(SINCE)
+    expect(sinceTime({ kind: 'review', login: 'me' }, { head: 'h', at: SINCE }, [push])).toBe(SINCE)
   })
 
   it('is the push’s own time for a push', () => {

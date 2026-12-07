@@ -12,6 +12,7 @@ import {
   threads,
   waitingSinceReview,
   type SummaryFixture,
+  viewer,
 } from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
 import { withWorkspace } from '../../../.storybook/workspace'
@@ -72,7 +73,7 @@ const sinceReview = ({ snapshot, history, seenHeads }: SummaryFixture, { unfolde
     setup: () => {
       // Whether the quiet threads are folded outlives a story, so each one sets it.
       useCollapsed().setCollapsed([collapseKeys.quietThreads(snapshot.pr.key)], !unfolded)
-      useStartingPoint().pick({ kind: 'review' })
+      useStartingPoint().pick({ kind: 'review', login: viewer.login })
       // The tab row compares the PR, which isn't in this frame.
       usePrSummary()
     },

@@ -4,6 +4,7 @@ import { SqliteStore } from '@adapters/store/sqliteStore'
 import { contentKey } from '@core/domain/prFiles'
 import type { ConvEvent } from '@core/domain/types'
 import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
+import { pushCompares } from '@core/views/startingPointMenu'
 import { anna, comment, fileChange, pr, snapshot } from '@core/testing/builders'
 import { boot, SAVE_DELAY_MS } from './harness/driver'
 import { CHECKOUT, checkoutWith, reviewedPr } from './harness/reviewedPr'
@@ -42,7 +43,7 @@ async function pushedTwiceUnreviewed() {
 
 async function summaryOn(app: Awaited<ReturnType<typeof boot>>, number: number) {
   await app.openPr(number)
-  await app.pickStartingPoint({ kind: 'review' })
+  await app.pickStartingPoint({ kind: 'review', login: 'me' })
   // After boot, so it's the booted app's own module.
   const { usePrSummary } = await import('~/composables/usePrSummary')
   const summary = usePrSummary()
@@ -58,7 +59,7 @@ describe('the summary of what changed', () => {
     const { world } = await reviewedThenPushed()
     const app = await boot(world)
     await app.openPr(1)
-    await app.pickStartingPoint({ kind: 'review' })
+    await app.pickStartingPoint({ kind: 'review', login: 'me' })
     const { usePrSummary } = await import('~/composables/usePrSummary')
 
     const card = usePrSummary()
@@ -114,7 +115,7 @@ describe('the summary of what changed', () => {
     watch(summaryChanges, changes => shown.push(changes), { flush: 'sync' })
     const release = world.git.holdFetch()
     await app.openPr(2)
-    await app.pickStartingPoint({ kind: 'review' })
+    await app.pickStartingPoint({ kind: 'review', login: 'me' })
 
     expect(summaryChanges.value).toEqual({ kind: 'loading' })
 
@@ -180,7 +181,7 @@ describe('the summary of what changed', () => {
     const shown: string[] = []
     watch(summaryChanges, changes => shown.push(changes?.kind ?? 'none'), { flush: 'sync' })
     const release = world.git.holdFetch()
-    await app.pickStartingPoint({ kind: 'review' })
+    await app.pickStartingPoint({ kind: 'review', login: 'me' })
     expect(summaryChanges.value).toEqual({ kind: 'loading' })
 
     release()
@@ -210,9 +211,10 @@ describe('the summary of what changed', () => {
     try {
       const app = await boot(world)
       const summary = await summaryOn(app, 1)
-      const { usePushChanges } = await import('~/composables/usePrSummary')
+      const { useMenuChanges } = await import('~/composables/usePrSummary')
       const { useStartingPoint } = await import('~/composables/useStartingPoint')
-      const pushChanges = usePushChanges(useStartingPoint().pushes, true)
+      const { pushes } = useStartingPoint()
+      const pushChanges = useMenuChanges(() => pushCompares(pushes.value), true)
       await app.settle()
 
       const failed = { kind: 'failed', reason: 'Cannot read properties of undefined' }
@@ -254,10 +256,11 @@ describe('the summary of what changed', () => {
     const world = await pushedTwiceUnreviewed()
     const app = await boot(world)
     await app.openPr(1)
-    const { usePushChanges } = await import('~/composables/usePrSummary')
+    const { useMenuChanges } = await import('~/composables/usePrSummary')
     const { useStartingPoint } = await import('~/composables/useStartingPoint')
     const menuOpen = ref(false)
-    const pushChanges = usePushChanges(useStartingPoint().pushes, menuOpen)
+    const { pushes } = useStartingPoint()
+    const pushChanges = useMenuChanges(() => pushCompares(pushes.value), menuOpen)
     await app.settle()
 
     // Fetching push h2's heads times out, the menu's only push past the one that made the branch.
@@ -288,10 +291,11 @@ describe('the summary of what changed', () => {
     const world = await pushedTwiceUnreviewed()
     const app = await boot(world)
     await app.openPr(1)
-    const { usePushChanges } = await import('~/composables/usePrSummary')
+    const { useMenuChanges } = await import('~/composables/usePrSummary')
     const { useStartingPoint } = await import('~/composables/useStartingPoint')
     const menuOpen = ref(false)
-    const pushChanges = usePushChanges(useStartingPoint().pushes, menuOpen)
+    const { pushes } = useStartingPoint()
+    const pushChanges = useMenuChanges(() => pushCompares(pushes.value), menuOpen)
     await app.settle()
 
     const release = world.git.holdFetch()

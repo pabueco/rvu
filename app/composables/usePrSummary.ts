@@ -10,11 +10,11 @@ import {
   type MaybeRefOrGetter,
 } from 'vue'
 import { seenState } from '@core/domain/fileSeen'
-import type { PrPush } from '@core/domain/prPushes'
-import { sincePush, type SinceHead, type StartingPoint } from '@core/domain/startingPoint'
+import { prPushes, type PrPush } from '@core/domain/prPushes'
+import type { SinceHead, StartingPoint } from '@core/domain/startingPoint'
 import type { PullSnapshot } from '@core/domain/types'
 import { followedThreads, loadChangesSince, type ChangesSinceResult, type ChangesState } from '@core/views/changesSince'
-import { MENU_PUSHES } from '@core/views/startingPointMenu'
+import type { MenuCompare } from '@core/views/startingPointMenu'
 import { savedParentHeads } from '@core/views/threadChanges'
 import { nowIso } from '~/lib/time'
 import { seenContext } from './prFiles/load'
@@ -240,46 +240,49 @@ function seenPathsOnScreen() {
   })
 }
 
-/** Each push's own changes, loaded once `enabled` turns on, for the newest MENU_PUSHES pushes. Keyed by push. */
-export function usePushChanges(pushes: MaybeRefOrGetter<PrPush[]>, enabled: MaybeRefOrGetter<boolean>) {
+/**
+ * What changed for each of the menu's rows, loaded once `enabled` turns on: a push's own changes,
+ * or what changed since a review. Keyed as the compares are.
+ */
+export function useMenuChanges(compares: MaybeRefOrGetter<MenuCompare[]>, enabled: MaybeRefOrGetter<boolean>) {
   const { currentSnapshot: snapshot } = useWorkspace()
   const results = shallowRef(new Map<string, ChangesSinceResult>())
-  const listed = computed(() =>
-    toValue(pushes)
-      .filter(push => push.before !== null)
-      .slice(-MENU_PUSHES),
-  )
-  const listedKey = computed(() => snapshot.value && `${snapshot.value.pr.key}@${listed.value.map(p => p.key).join()}`)
+  // Only what's compared, not when, so the time a compare ends at doesn't ask again.
+  const comparesKey = computed(() => {
+    const pr = snapshot.value?.pr
+    if (!pr) return null
+
+    const compared = toValue(compares).map(({ key, from, to }) => `${key}:${from.head}..${to.head}`)
+    return `${pr.key}@${compared.join()}`
+  })
 
   // Closing the menu keeps what loaded, so opening it again shows it at once. A compare
-  // that failed may have only timed out, so opening it again asks for that push again.
+  // that failed may have only timed out, so opening it again asks for that row again.
   let loadedFor: string | null = null
 
   watch(
-    () => toValue(enabled) && listedKey.value,
+    () => toValue(enabled) && comparesKey.value,
     key => {
       const s = snapshot.value
       if (!key || !s) return
 
       const again = key === loadedFor
-      const toLoad = again ? listed.value.filter(push => results.value.get(push.key)?.kind === 'failed') : listed.value
+      const all = toValue(compares)
+      const toLoad = again ? all.filter(compare => results.value.get(compare.key)?.kind === 'failed') : all
       if (again && toLoad.length === 0) return
 
       loadedFor = key
 
-      // A push asked for again shows as loading until it's in.
+      // A row asked for again shows as loading until it's in.
       const kept = again ? new Map(results.value) : new Map<string, ChangesSinceResult>()
-      for (const push of toLoad) kept.delete(push.key)
+      for (const compare of toLoad) kept.delete(compare.key)
       results.value = kept
 
-      const all = toValue(pushes)
+      const pushes = prPushes(s)
 
-      for (const push of toLoad) {
-        const from = sincePush(push.key, all)
-        if (!from) continue
-
-        void changesBetween(s, from, { head: push.after, at: push.at }, all).then(result => {
-          if (loadedFor === key) results.value = new Map(results.value).set(push.key, result)
+      for (const { key: compareKey, from, to } of toLoad) {
+        void changesBetween(s, from, to, pushes).then(result => {
+          if (loadedFor === key) results.value = new Map(results.value).set(compareKey, result)
         })
       }
     },

@@ -33,7 +33,7 @@ export function useDiffSince(file: MaybeRefOrGetter<FileChange | null>) {
   const { changes } = usePrSummary()
   const { source } = usePrFiles()
   const { currentPr } = useWorkspace()
-  const { choice, pushes, point } = useStartingPoint()
+  const { choice, words, point } = useStartingPoint()
 
   const planned = computed<DiffShown | SinceRead | null>(() => {
     const shownFile = toValue(file)
@@ -45,7 +45,7 @@ export function useDiffSince(file: MaybeRefOrGetter<FileChange | null>) {
     if (shownFile.patch === null || !compared || from.kind === 'all') return null
 
     if (compared.kind === 'loading') return LOADING
-    if (compared.kind !== 'ready') return { kind: 'whole', note: notComparedNote(choice.value, pushes.value, compared) }
+    if (compared.kind !== 'ready') return { kind: 'whole', note: notComparedNote(choice.value, words.value, compared) }
     if (!changedSince(compared)?.has(shownFile.path)) return unchanged()
 
     const { older, newer } = compared.changes
@@ -71,7 +71,7 @@ export function useDiffSince(file: MaybeRefOrGetter<FileChange | null>) {
 
       const shown = await readSince(wanted).catch((error: unknown): DiffShown => ({
         kind: 'whole',
-        note: unreadNote(choice.value, pushes.value, error instanceof Error ? error.message : String(error)),
+        note: unreadNote(choice.value, words.value, error instanceof Error ? error.message : String(error)),
       }))
       if (!superseded.signal.aborted) read.value = { key, shown }
     },
@@ -87,7 +87,7 @@ export function useDiffSince(file: MaybeRefOrGetter<FileChange | null>) {
 
   /** What it says when the diff since is the same as no change at all. */
   function unchanged(): DiffShown {
-    return { kind: 'whole', note: unchangedNote(choice.value, pushes.value) }
+    return { kind: 'whole', note: unchangedNote(choice.value, words.value) }
   }
 
   /** Reads the versions and diffs them: the old head's changes laid onto the new base, against the new head. */

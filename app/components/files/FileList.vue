@@ -15,7 +15,7 @@ const { isCollapsed, toggle } = useCollapsed()
 const attempt = useAttempt()
 const { chooseCheckout } = useChooseCheckout()
 const { changes } = usePrSummary()
-const { choice, pushes } = useStartingPoint()
+const { choice, words } = useStartingPoint()
 
 async function chooseCurrentCheckout() {
   if (currentPr.value) await chooseCheckout(currentPr.value.repo)
@@ -196,7 +196,7 @@ function rowKey(node: FileTreeNode) {
   }
 }
 
-const unchangedText = (count: number) => unchangedLabel(count, choice.value, pushes.value)
+const unchangedText = (count: number) => unchangedLabel(count, choice.value, words.value)
 
 /** Remote splits off the unchanged files once the comparison is in, so until then a line says it's comparing. */
 const comparing = computed(() => files.source.value === 'remote' && changes.value?.kind === 'loading')

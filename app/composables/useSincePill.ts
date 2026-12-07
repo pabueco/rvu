@@ -6,7 +6,7 @@ import { useWorkspace } from './useWorkspace'
 /** The pill before the starting point picker: on All changes, it offers the reference someone else pushed code since (spec §2). */
 export function useSincePill() {
   const { viewer, currentProgress } = useWorkspace()
-  const { choice, suggestion, pushes, pick } = useStartingPoint()
+  const { choice, suggestion, words, pick } = useStartingPoint()
 
   const pill = computed<{ label: string; color: 'primary' | 'neutral' } | null>(() => {
     const suggested = suggestion.value
@@ -17,7 +17,7 @@ export function useSincePill() {
     if (count === 0) return null
 
     return {
-      label: pillLabel(count, suggested.choice, pushes.value),
+      label: pillLabel(count, suggested.choice, words.value),
       color: currentProgress.value?.tone === 'action' ? 'primary' : 'neutral',
     }
   })

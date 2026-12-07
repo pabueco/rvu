@@ -3,9 +3,11 @@ import type { StartingPointChoice } from '@core/domain/startingPoint'
 import preview from '../../../.storybook/preview'
 import {
   agentPushed,
+  linus,
   neverOpened,
   parentPushMissing,
   reviewedThenPushed,
+  viewer,
   type SummaryFixture,
 } from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
@@ -40,16 +42,26 @@ async function openMenu({ canvasElement }: { canvasElement: HTMLElement }) {
 /** Arriving at jonas's PR: nothing picked, so the picker reads All changes, dim. */
 export const AllChanges = meta.story({ decorators: [showing(reviewedThenPushed)] })
 
+const SINCE_YOUR_REVIEW: StartingPointChoice = { kind: 'review', login: viewer.login }
+
 /** sam picked his review: the label turns bright, and an × to go back to All changes takes the chevron's place. */
-export const SinceYourReview = meta.story({ decorators: [showing(reviewedThenPushed, { kind: 'review' })] })
+export const SinceYourReview = meta.story({ decorators: [showing(reviewedThenPushed, SINCE_YOUR_REVIEW)] })
+
+/** sam picked linus's approval, from the PR's first head: the label names linus. */
+export const SinceLinussReview = meta.story({
+  decorators: [showing(reviewedThenPushed, { kind: 'review', login: linus.login })],
+})
 
 /** On the Files tab's Local version, which has no pushes to compare: dim, and the pick waits for Remote. */
 export const DisabledOnLocal = meta.story({
   args: { disabled: true },
-  decorators: [showing(reviewedThenPushed, { kind: 'review' })],
+  decorators: [showing(reviewedThenPushed, SINCE_YOUR_REVIEW)],
 })
 
-/** jonas's PR sam reviewed: all three options, two pushes, and the restack after them folded. */
+/**
+ * jonas's PR sam, linus and coderabbit reviewed: Since you looked, a row per review (sam's, then linus's,
+ * then the bot's), two pushes, and the restack after them folded.
+ */
 export const MenuOpen = meta.story({ decorators: [showing(reviewedThenPushed)], play: openMenu })
 
 /** sam's own PR an agent pushed to: Since you looked is there, and there's no review to start from. */

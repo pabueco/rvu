@@ -25,7 +25,7 @@ async function sinceYourReview(options?: { resolved?: boolean }) {
   const { world, changed, quiet } = await reviewedWithQuietThread(options)
   const app = await boot(world)
   await app.openPr(1)
-  await app.pickStartingPoint({ kind: 'review' })
+  await app.pickStartingPoint({ kind: 'review', login: 'me' })
 
   return { app, changed, quiet }
 }
@@ -81,7 +81,7 @@ describe('the conversation since a starting point', () => {
     await app.openPr(1)
     expect(app.tabCounts()).toEqual({ conversation: 2, files: '0/2' })
 
-    await app.pickStartingPoint({ kind: 'review' })
+    await app.pickStartingPoint({ kind: 'review', login: 'me' })
     expect(app.tabCounts()).toEqual({ conversation: undefined, files: undefined })
 
     release()

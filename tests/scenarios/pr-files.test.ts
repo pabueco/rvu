@@ -535,7 +535,7 @@ describe('the diff since the starting point', () => {
     const files = usePrFiles()
     // Picked before the list splits, so an unchanged file's group opens for it.
     files.select(path)
-    await app.pickStartingPoint({ kind: 'review' })
+    await app.pickStartingPoint({ kind: 'review', login: 'me' })
     const { shown } = useDiffSince(files.selectedFile)
     await app.settle()
     return shown.value

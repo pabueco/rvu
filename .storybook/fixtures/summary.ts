@@ -5,7 +5,7 @@ import type { Actor, ConvEvent, PullRequest, PullSnapshot, PushActivity, ThreadR
 import type { PrFiles } from '~/composables/prFiles/load'
 import type { StoryHistory } from '../platform/tauri'
 import { fileTextsAt } from './files'
-import { anna, coderabbit, fixAgent, jonas, sam } from './people'
+import { anna, coderabbit, fixAgent, jonas, linus, sam } from './people'
 import { prs, snapshotOf, threads } from './prs'
 import { daysAgo, hoursAgo, minutesAgo } from './time'
 
@@ -78,8 +78,9 @@ export function onBase(base: string, heads: Record<string, FileChange[]>): Story
   return { parents: { [base]: [], ...parents }, diffs }
 }
 
-// jonas's rate-limit PR. sam reviewed s1 with a comment on line 11 of export.ts, jonas
-// replied, then s2 rewrote that line and added the limiter, and s3 only restacked onto main.
+// jonas's rate-limit PR. linus approved s0, sam reviewed s1 with a comment on line 11 of export.ts,
+// jonas replied, then s2 rewrote that line and added the limiter, coderabbit reviewed s2, and s3
+// only restacked onto main.
 
 const rateLimit: PullRequest = { ...prs.rateLimit, headOid: 's3' }
 const rateCode: ThreadRecord = { ...threads.rateCode, originalRange: { start: 11, end: 11 } }
@@ -92,18 +93,37 @@ const reworked = exportWith('    return tooManyExports(wait)')
 const limitTest = added('server/export.test.ts', 1, ["it('caps exports', () => {})"])
 const limiter = added('server/limit.ts', 1, ['export const limit = tokenBucket(10)'])
 
-const samsReview: ConvEvent = {
-  id: `${rateLimit.key}:review:sam`,
-  kind: 'review',
-  prKey: rateLimit.key,
-  threadKey: threads.rateMain.key,
-  at: hoursAgo(20),
-  actor: sam,
-  body: 'One question about the limit.',
-  bodyHtml: '<p>One question about the limit.</p>',
-  reviewState: 'CHANGES_REQUESTED',
-  commit: 's1',
+/** A review on the rate-limit PR's main thread. */
+function rateReview(
+  actor: Actor,
+  at: string,
+  body: string,
+  reviewState: ConvEvent['reviewState'],
+  commit: string,
+): ConvEvent {
+  return {
+    id: `${rateLimit.key}:review:${actor.login}`,
+    kind: 'review',
+    prKey: rateLimit.key,
+    threadKey: threads.rateMain.key,
+    at,
+    actor,
+    body,
+    bodyHtml: `<p>${body}</p>`,
+    reviewState,
+    commit,
+  }
 }
+
+const samsReview = rateReview(sam, hoursAgo(20), 'One question about the limit.', 'CHANGES_REQUESTED', 's1')
+const linussApproval = rateReview(linus, hoursAgo(23), 'Looks good to me.', 'APPROVED', 's0')
+const rabbitsReview = rateReview(
+  coderabbit,
+  hoursAgo(4),
+  'Adds a token bucket in front of the export endpoint.',
+  'COMMENTED',
+  's2',
+)
 
 const ratePushes = pushHistory(rateLimit, [
   { after: 's0', before: null, at: rateLimit.createdAt, actor: jonas },
@@ -137,12 +157,14 @@ export const reviewedThenPushed: SummaryFixture = {
     threads: [threads.rateMain, rateCode],
     events: [
       ...snapshotOf.rateLimit.events.filter(e => e.threadKey === threads.rateMain.key),
+      linussApproval,
       samsReview,
       {
         ...said(rateCode, sam, hoursAgo(20), 'What does a request over the limit get?', 's1'),
         reviewId: samsReview.id,
       },
       jonasAnswer,
+      rabbitsReview,
       ...ratePushes.events,
     ],
     pushActivity: ratePushes.pushActivity,

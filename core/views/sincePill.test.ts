@@ -42,7 +42,9 @@ describe('pillPushes', () => {
 
 describe('pillLabel', () => {
   it('counts the pushes since the reference', () => {
-    expect(pillLabel(2, { kind: 'review' }, [])).toBe('2 pushes since your review')
-    expect(pillLabel(1, { kind: 'looked' }, [])).toBe('1 push since you looked')
+    expect(pillLabel(2, { kind: 'review', login: 'me' }, { pushes: [], viewer: 'me' })).toBe(
+      '2 pushes since your review',
+    )
+    expect(pillLabel(1, { kind: 'looked' }, { pushes: [], viewer: 'me' })).toBe('1 push since you looked')
   })
 })

@@ -18,52 +18,52 @@ describe('changedSince', () => {
   })
 })
 
-describe('unchangedLabel', () => {
-  const pushes = [{ key: 'push:p1', actor: 'jonas' }] as PrPush[]
+const words = { pushes: [{ key: 'push:p1', actor: 'jonas' }] as PrPush[], viewer: 'me' }
 
+describe('unchangedLabel', () => {
   it('says since when', () => {
-    expect(unchangedLabel(2, { kind: 'review' }, pushes)).toBe('2 files unchanged since your review')
-    expect(unchangedLabel(1, { kind: 'looked' }, pushes)).toBe('1 file unchanged since you looked')
+    expect(unchangedLabel(2, { kind: 'review', login: 'me' }, words)).toBe('2 files unchanged since your review')
+    expect(unchangedLabel(1, { kind: 'looked' }, words)).toBe('1 file unchanged since you looked')
+    expect(unchangedLabel(2, { kind: 'review', login: 'linus' }, words)).toBe('2 files unchanged since linus’s review')
   })
 
   it('names who pushed, when known', () => {
-    expect(unchangedLabel(3, { kind: 'push', key: 'push:p1' }, pushes)).toBe('3 files unchanged from jonas’s push on')
-    expect(unchangedLabel(3, { kind: 'push', key: 'push:zz' }, pushes)).toBe('3 files unchanged from that push on')
+    expect(unchangedLabel(3, { kind: 'push', key: 'push:p1' }, words)).toBe('3 files unchanged from jonas’s push on')
+    expect(unchangedLabel(3, { kind: 'push', key: 'push:zz' }, words)).toBe('3 files unchanged from that push on')
   })
 })
 
 describe('the diff’s notes on a starting point', () => {
-  const pushes = [{ key: 'push:p1', actor: 'jonas' }] as PrPush[]
-  const review = { kind: 'review' } as const
+  const review = { kind: 'review', login: 'me' } as const
 
   it('says a file is unchanged since the point', () => {
-    expect(unchangedNote(review, pushes)).toBe('Unchanged since your review. This is the PR’s whole change.')
-    expect(unchangedNote({ kind: 'looked' }, pushes)).toBe('Unchanged since you looked. This is the PR’s whole change.')
-    expect(unchangedNote({ kind: 'push', key: 'push:p1' }, pushes)).toBe(
+    expect(unchangedNote(review, words)).toBe('Unchanged since your review. This is the PR’s whole change.')
+    expect(unchangedNote({ kind: 'looked' }, words)).toBe('Unchanged since you looked. This is the PR’s whole change.')
+    expect(unchangedNote({ kind: 'push', key: 'push:p1' }, words)).toBe(
       'Unchanged from jonas’s push on. This is the PR’s whole change.',
     )
-    expect(unchangedNote({ kind: 'push', key: 'push:zz' }, pushes)).toBe(
+    expect(unchangedNote({ kind: 'push', key: 'push:zz' }, words)).toBe(
       'Unchanged from that push on. This is the PR’s whole change.',
     )
   })
 
   it('says why it couldn’t compare, in the status line’s words', () => {
-    expect(notComparedNote(review, pushes, { kind: 'failed', reason: 'git broke' })).toBe(
+    expect(notComparedNote(review, words, { kind: 'failed', reason: 'git broke' })).toBe(
       'Can’t show only what changed since your review: couldn’t compare. This is the PR’s whole change.',
     )
-    expect(notComparedNote(review, pushes, { kind: 'unknown_parent' })).toBe(
+    expect(notComparedNote(review, words, { kind: 'unknown_parent' })).toBe(
       'Can’t show only what changed since your review: can’t tell what changed. This is the PR’s whole change.',
     )
-    expect(notComparedNote({ kind: 'push', key: 'push:p1' }, pushes, { kind: 'gone', note: GONE_NOTE })).toBe(
+    expect(notComparedNote({ kind: 'push', key: 'push:p1' }, words, { kind: 'gone', note: GONE_NOTE })).toBe(
       'Can’t show only what changed from jonas’s push on: earlier version gone. This is the PR’s whole change.',
     )
   })
 
   it('gives git’s reason for a file it couldn’t read', () => {
-    expect(unreadNote(review, pushes, 'No local checkout set for this repo')).toBe(
+    expect(unreadNote(review, words, 'No local checkout set for this repo')).toBe(
       'Can’t show only what changed since your review: No local checkout set for this repo. This is the PR’s whole change.',
     )
-    expect(unreadNote(review, pushes, 'git couldn’t read a.ts at abc1234.')).toBe(
+    expect(unreadNote(review, words, 'git couldn’t read a.ts at abc1234.')).toBe(
       'Can’t show only what changed since your review: git couldn’t read a.ts at abc1234. This is the PR’s whole change.',
     )
   })

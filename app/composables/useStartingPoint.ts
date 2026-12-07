@@ -1,7 +1,6 @@
 import { prPushes, pushesAfter } from '@core/domain/prPushes'
-import { isAuthor } from '@core/domain/roles'
 import {
-  latestReview,
+  latestReviews,
   lookAt,
   startingPointOf,
   suggestedChoice,
@@ -9,20 +8,26 @@ import {
   type StartingPointChoice,
   type StartingPointContext,
 } from '@core/domain/startingPoint'
-import type { PullRequest } from '@core/domain/types'
+import type { ConvEvent, PullRequest } from '@core/domain/types'
+import type { PointWords } from '@core/views/startingPointMenu'
 import { useAttempt } from './useAttempt'
 import { useWorkspace } from './useWorkspace'
 import { services } from './workspace/services'
 import { goneHeads } from './workspace/state'
 
-export interface StartingPointOption {
+/** Where an option sits in the menu: All changes and Since you looked on top, then a review per reviewer. */
+type OptionSection = { section: 'top' } | { section: 'reviews'; review: ConvEvent }
+
+const TOP: OptionSection = { section: 'top' }
+
+export type StartingPointOption = {
   choice: StartingPointChoice
   point: StartingPoint
   /** When the option starts: the PR's creation for All changes. */
   at: string
   /** How many pushes came after `at`. */
   pushes: number
-}
+} & OptionSection
 
 /** Where re-reviewing the PR on screen starts, the options to start elsewhere, and recording a look at it. */
 export function useStartingPoint() {
@@ -38,13 +43,7 @@ export function useStartingPoint() {
     return { s, viewer: viewer.value, seen: seenHeads.value[s.pr.key] ?? null, pushes: pushes.value }
   })
 
-  // A comment on your own PR isn't a review of it.
-  const review = computed(() => {
-    const ctx = context.value
-    if (!ctx || isAuthor(ctx.s.pr, ctx.viewer)) return null
-
-    return latestReview(ctx.s, ctx.viewer)
-  })
+  const words = computed<PointWords>(() => ({ pushes: pushes.value, viewer: viewer.value?.login ?? '' }))
 
   const visit = computed(() => (prVisit.value?.prKey === snapshot.value?.pr.key ? prVisit.value : null))
 
@@ -80,17 +79,22 @@ export function useStartingPoint() {
     const ctx = context.value
     if (!ctx) return []
 
-    const candidates: StartingPointChoice[] = [{ kind: 'all' }]
-    if (review.value) candidates.push({ kind: 'review' })
-    candidates.push({ kind: 'looked' })
-
-    return candidates.flatMap(candidate => {
+    const option = (candidate: StartingPointChoice, section: OptionSection): StartingPointOption[] => {
       const candidatePoint = startingPointOf(candidate, ctx)
       if (!candidatePoint) return []
 
       const at = startOf(candidatePoint, ctx.s.pr)
-      return [{ choice: candidate, point: candidatePoint, at, pushes: pushesAfter(pushes.value, at).length }]
-    })
+      return [
+        { choice: candidate, point: candidatePoint, at, pushes: pushesAfter(pushes.value, at).length, ...section },
+      ]
+    }
+
+    // latestReviews leaves out the author, so on your own PR there's no row for you.
+    const reviews = latestReviews(ctx.s).flatMap(review =>
+      review.actor ? option({ kind: 'review', login: review.actor.login }, { section: 'reviews', review }) : [],
+    )
+
+    return [...option({ kind: 'all' }, TOP), ...option({ kind: 'looked' }, TOP), ...reviews]
   })
 
   function pick(next: StartingPointChoice) {
@@ -117,7 +121,7 @@ export function useStartingPoint() {
     void attempt(() => services().store.setSeenHeads(pr.key, next))
   }
 
-  return { pushes, review, choice, newHead, point, fellBack, suggestion, options, pick, recordLook }
+  return { pushes, words, choice, newHead, point, fellBack, suggestion, options, pick, recordLook }
 }
 
 /** When a starting point starts: the PR's creation for All changes. */

@@ -13,6 +13,7 @@ import {
   snapshots,
   twoChangedSinceReview,
   type SummaryFixture,
+  viewer,
 } from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
 import { withWorkspace } from '../../../.storybook/workspace'
@@ -66,7 +67,7 @@ export const Failed = meta.story({
   ],
 })
 
-const SINCE_REVIEW: StartingPointChoice = { kind: 'review' }
+const SINCE_REVIEW: StartingPointChoice = { kind: 'review', login: viewer.login }
 
 /**
  * The PR on its Files tab, with the history its heads need and a local branch `ahead` commits

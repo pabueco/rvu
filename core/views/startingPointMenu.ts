@@ -1,8 +1,10 @@
-// What the starting point picker says: its labels and what each push did.
+// What the starting point picker says: its labels, and what changed for each review and push row.
 import type { PrPush } from '../domain/prPushes'
-import type { StartingPointChoice } from '../domain/startingPoint'
+import { choiceKey, sincePush, type SinceHead, type StartingPointChoice } from '../domain/startingPoint'
+import { reviewVerdict } from '../domain/threadActivity'
+import { sameLogin } from '../domain/threadState'
 import type { ThreadView } from '../domain/threadView'
-import type { PullRequest } from '../domain/types'
+import type { ConvEvent, PullRequest } from '../domain/types'
 import { plural } from '../domain/words'
 import type { ChangesSince, ChangesSinceResult } from './changesSince'
 
@@ -22,19 +24,73 @@ export function otherFiles(threads: ThreadView[], changes: ChangesSince): string
 /** Who pushed, for a push the PR's pushes still list. */
 export const pushActorOf = (key: string, pushes: PrPush[]) => pushes.find(push => push.key === key)?.actor
 
-export function pointLabel(choice: StartingPointChoice, pushes: PrPush[]): string {
+/** What a starting point's words name: who pushed, and who's reading. */
+export interface PointWords {
+  pushes: PrPush[]
+  viewer: string
+}
+
+/** "Since your review", "Since linus’s review", … */
+export function pointLabel(choice: StartingPointChoice, words: PointWords): string {
   switch (choice.kind) {
     case 'all':
       return 'All changes'
     case 'review':
-      return 'Since your review'
+      return sameLogin(choice.login, words.viewer) ? 'Since your review' : `Since ${choice.login}’s review`
     case 'looked':
       return 'Since you looked'
     case 'push': {
-      const actor = pushActorOf(choice.key, pushes)
+      const actor = pushActorOf(choice.key, words.pushes)
       return actor ? `From ${actor}’s push` : 'From a push'
     }
   }
+}
+
+/** A review row's words: "You · requested changes", "linus · approved". */
+export function reviewRow(review: ConvEvent, viewer: string): string {
+  const login = review.actor?.login
+  const who = sameLogin(login, viewer) ? 'You' : (login ?? 'Someone')
+
+  return `${who} · ${reviewVerdict(review).verb}`
+}
+
+/** A review row's description: "3 files changed since". Undefined while it loads. */
+export function filesChangedSince(result: ChangesSinceResult | undefined): string | undefined {
+  if (!result) return undefined
+  if (result.kind !== 'ready') return 'Couldn’t compare'
+
+  const files = result.changes.files.length
+  return files > 0 ? `${plural(files, 'file')} changed since` : NOTHING_NEW
+}
+
+/** Something the open menu compares, to say what changed since a row's head. */
+export interface MenuCompare {
+  key: string
+  from: SinceHead
+  to: SinceHead
+}
+
+/** Each push the From a push menu lists, from the head it replaced to the head it made. Keyed by push. */
+export function pushCompares(pushes: PrPush[]): MenuCompare[] {
+  return pushes
+    .filter(push => push.before !== null)
+    .slice(-MENU_PUSHES)
+    .flatMap(push => {
+      const from = sincePush(push.key, pushes)
+      return from
+        ? [{ key: push.key, from: { head: from.head, at: from.at }, to: { head: push.after, at: push.at } }]
+        : []
+    })
+}
+
+/** Each review row, from the head the review was made on to `head`. Keyed as the review's choice. */
+export function reviewCompares(reviews: ConvEvent[], head: SinceHead): MenuCompare[] {
+  return reviews.flatMap(review => {
+    const login = review.actor?.login
+    if (!login || !review.commit) return []
+
+    return [{ key: choiceKey({ kind: 'review', login }), from: { head: review.commit, at: review.at }, to: head }]
+  })
 }
 
 /** What a push did, for the From a push menu. Undefined while it loads. */

@@ -4,13 +4,14 @@ import type { PrPush } from './prPushes'
 import {
   choiceKey,
   latestReview,
+  latestReviews,
   lookAt,
   startingPointOf,
   suggestedChoice,
   type SeenHeads,
   type StartingPointContext,
 } from './startingPoint'
-import type { ConvEvent, PullSnapshot } from './types'
+import type { Actor, ConvEvent, PullSnapshot } from './types'
 
 const viewer = { login: 'me', teams: [] }
 
@@ -19,6 +20,7 @@ const T2 = '2026-12-01T11:00:00Z'
 const T3 = '2026-12-01T12:00:00Z'
 
 const theirs = pr(1)
+const linus: Actor = { login: 'linus', kind: 'user' }
 
 const review = (id: string, at: string, extra: Partial<ConvEvent> = {}): ConvEvent => ({
   id,
@@ -32,7 +34,7 @@ const review = (id: string, at: string, extra: Partial<ConvEvent> = {}): ConvEve
   ...extra,
 })
 
-const bodiless = (id: string, at: string) => review(id, at, { body: '', reviewState: 'COMMENTED' })
+const bodiless = (id: string, at: string, actor = me) => review(id, at, { actor, body: '', reviewState: 'COMMENTED' })
 
 const inReview = (event: ConvEvent, reviewId: string): ConvEvent => ({ ...event, reviewId })
 
@@ -76,7 +78,7 @@ describe('latestReview', () => {
     const later = review('r2', T2)
     const s = snapshot(theirs, { events: [review('r1', T1), later] })
 
-    expect(latestReview(s, viewer)).toBe(later)
+    expect(latestReview(s, 'me')).toBe(later)
   })
 
   it("a review that only wraps a reply doesn't count", () => {
@@ -92,7 +94,7 @@ describe('latestReview', () => {
       ],
     })
 
-    expect(latestReview(s, viewer)).toBe(earlier)
+    expect(latestReview(s, 'me')).toBe(earlier)
   })
 
   it('a lone new comment counts', () => {
@@ -103,32 +105,91 @@ describe('latestReview', () => {
       events: [review('r1', T1), lone, inReview(comment(thread.key, theirs.key, me, T2), 'r2')],
     })
 
-    expect(latestReview(s, viewer)).toBe(lone)
+    expect(latestReview(s, 'me')).toBe(lone)
   })
 
   it('a dismissed review counts', () => {
     const dismissed = review('r2', T2, { reviewState: 'DISMISSED' })
     const s = snapshot(theirs, { events: [review('r1', T1), dismissed] })
 
-    expect(latestReview(s, viewer)).toBe(dismissed)
+    expect(latestReview(s, 'me')).toBe(dismissed)
   })
 
   it("pending reviews don't count", () => {
     const s = snapshot(theirs, { events: [review('r1', T1, { pending: true })] })
 
-    expect(latestReview(s, viewer)).toBeNull()
+    expect(latestReview(s, 'me')).toBeNull()
   })
 
   it("a review without its commit doesn't count", () => {
     const s = snapshot(theirs, { events: [review('r1', T1, { commit: undefined })] })
 
-    expect(latestReview(s, viewer)).toBeNull()
+    expect(latestReview(s, 'me')).toBeNull()
   })
 
   it("others' reviews don't count", () => {
     const s = snapshot(theirs, { events: [review('r1', T1, { actor: anna })] })
 
-    expect(latestReview(s, viewer)).toBeNull()
+    expect(latestReview(s, 'me')).toBeNull()
+  })
+
+  it('another reviewer’s latest review', () => {
+    const linuss = review('r2', T2, { actor: linus })
+    const s = snapshot(theirs, { events: [review('r1', T1, { actor: linus }), linuss, review('r3', T3)] })
+
+    expect(latestReview(s, 'linus')).toBe(linuss)
+  })
+})
+
+describe('latestReviews', () => {
+  const jonas: Actor = { login: 'jonas', kind: 'user' }
+  const rabbit: Actor = { login: 'coderabbit', kind: 'bot' }
+  const copilot: Actor = { login: 'copilot', kind: 'bot' }
+
+  it('takes one per login, the latest', () => {
+    const linuss = review('r2', T2, { actor: linus })
+    const s = snapshot(theirs, { events: [review('r1', T1, { actor: linus }), linuss] })
+
+    expect(latestReviews(s)).toEqual([linuss])
+  })
+
+  it('leaves out the author’s own', () => {
+    const s = snapshot(theirs, { events: [review('r1', T1, { actor: anna })] })
+
+    expect(latestReviews(s)).toEqual([])
+  })
+
+  it('lists people before bots, each by latest first', () => {
+    const events = [
+      review('r1', T1, { actor: jonas }),
+      review('r2', T2, { actor: rabbit }),
+      review('r3', T2, { actor: linus }),
+      review('r4', T3, { actor: copilot }),
+    ]
+    const s = snapshot(theirs, { events })
+
+    expect(latestReviews(s).map(r => r.id)).toEqual(['r3', 'r1', 'r4', 'r2'])
+  })
+
+  it('leaves out a review that only wraps a reply', () => {
+    const thread = codeThread(theirs, 't1')
+    const s = snapshot(theirs, {
+      threads: [thread],
+      events: [
+        comment(thread.key, theirs.key, me, T1),
+        bodiless('r2', T2, linus),
+        inReview(comment(thread.key, theirs.key, linus, T2), 'r2'),
+      ],
+    })
+
+    expect(latestReviews(s)).toEqual([])
+  })
+
+  it('keeps a dismissed one', () => {
+    const dismissed = review('r1', T1, { actor: linus, reviewState: 'DISMISSED' })
+    const s = snapshot(theirs, { events: [dismissed] })
+
+    expect(latestReviews(s)).toEqual([dismissed])
   })
 })
 
@@ -138,11 +199,15 @@ describe('startingPointOf', () => {
   it('since your review starts at the head it was made on', () => {
     const s = snapshot(theirs, { events: [review('r1', T1)] })
 
-    expect(startingPointOf({ kind: 'review' }, context(s))).toEqual({ kind: 'review', head: 'h-r1', at: T1 })
+    expect(startingPointOf({ kind: 'review', login: 'me' }, context(s))).toEqual({
+      kind: 'review',
+      head: 'h-r1',
+      at: T1,
+    })
   })
 
   it("since your review isn't there without a review", () => {
-    expect(startingPointOf({ kind: 'review' }, context(snapshot(theirs)))).toBeNull()
+    expect(startingPointOf({ kind: 'review', login: 'me' }, context(snapshot(theirs)))).toBeNull()
   })
 
   it('since you looked starts at the head seen before the last', () => {
@@ -180,7 +245,7 @@ describe('choiceKey', () => {
   it('keys each kind of choice, and a push by its own key', () => {
     expect(choiceKey({ kind: 'all' })).toBe('all')
     expect(choiceKey({ kind: 'looked' })).toBe('looked')
-    expect(choiceKey({ kind: 'review' })).toBe('review')
+    expect(choiceKey({ kind: 'review', login: 'linus' })).toBe('review:linus')
     expect(choiceKey({ kind: 'push', key: 'push:c3' })).toBe('push:c3')
   })
 })
@@ -191,7 +256,7 @@ describe('suggestedChoice', () => {
   it("offers your review on someone else's PR you reviewed", () => {
     const s = snapshot(theirs, { events: [review('r1', T1)] })
 
-    expect(suggestedChoice(context(s), false)).toEqual({ kind: 'review' })
+    expect(suggestedChoice(context(s), false)).toEqual({ kind: 'review', login: 'me' })
   })
 
   it('offers since you looked on the visit that moved the seen heads', () => {

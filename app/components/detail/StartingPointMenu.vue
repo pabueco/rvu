@@ -4,14 +4,24 @@ import type { PrPush } from '@core/domain/prPushes'
 import { choiceKey, type StartingPointChoice } from '@core/domain/startingPoint'
 import { plural } from '@core/domain/words'
 import { GONE_NOTE } from '@core/views/changesSince'
-import { pointLabel, pushDescription, pushMenuEntries } from '@core/views/startingPointMenu'
+import {
+  filesChangedSince,
+  pointLabel,
+  pushCompares,
+  pushDescription,
+  pushMenuEntries,
+  reviewCompares,
+  reviewRow,
+} from '@core/views/startingPointMenu'
 import { STARTING_POINT_BADGES } from '~/lib/badges'
+import { nowIso } from '~/lib/time'
+import type { StartingPointOption } from '~/composables/useStartingPoint'
 
 // Where re-reviewing the PR on screen starts, for every tab, and the menu to start elsewhere.
 const props = defineProps<{ disabled?: boolean }>()
 
 const { currentPr, ownsCurrentPr, currentPrThreads } = useWorkspace()
-const { pushes, choice, fellBack, options, pick } = useStartingPoint()
+const { pushes, words, choice, fellBack, options, pick } = useStartingPoint()
 const now = useNow(60_000)
 
 /** A menu row. The button shows its `label`, and the row itself its own words, `row`, with `suffix` on the right. */
@@ -28,8 +38,16 @@ interface PickerItem {
 }
 
 const open = ref(false)
-// Each push's own changes cost compares, so they load only once the menu opens.
-const pushChanges = usePushChanges(pushes, open)
+
+const reviews = computed(() => options.value.flatMap(option => (option.section === 'reviews' ? [option.review] : [])))
+
+// Each row's changes cost a compare, so they load only once the menu opens.
+const menuChanges = useMenuChanges(() => {
+  const pr = currentPr.value
+  const sinceReviews = pr ? reviewCompares(reviews.value, { head: pr.headOid, at: nowIso() }) : []
+
+  return [...pushCompares(pushes.value), ...sinceReviews]
+}, open)
 
 /** All changes is no value, so the placeholder shows it, dim. A starting head GitHub no longer has shows as All changes. */
 const value = computed(() => (fellBack.value || choice.value.kind === 'all' ? null : choiceKey(choice.value)))
@@ -40,21 +58,37 @@ const tooltip = computed(() => {
   return undefined
 })
 
-function choiceItem(itemChoice: StartingPointChoice, row = pointLabel(itemChoice, pushes.value)): PickerItem {
-  return { value: choiceKey(itemChoice), label: pointLabel(itemChoice, pushes.value), row, choice: itemChoice }
+function choiceItem(itemChoice: StartingPointChoice, row = pointLabel(itemChoice, words.value)): PickerItem {
+  return { value: choiceKey(itemChoice), label: pointLabel(itemChoice, words.value), row, choice: itemChoice }
 }
 
-const optionItems = computed((): PickerItem[] =>
-  options.value.map(option => ({
-    ...choiceItem(option.choice),
-    suffix: `${agoLabel(option.at, now.value)} · ${plural(option.pushes, 'push', 'pushes')}`,
-  })),
+const optionSuffix = (option: StartingPointOption) =>
+  `${agoLabel(option.at, now.value)} · ${plural(option.pushes, 'push', 'pushes')}`
+
+const topItems = computed((): PickerItem[] =>
+  options.value.flatMap(option =>
+    option.section === 'top' ? [{ ...choiceItem(option.choice), suffix: optionSuffix(option) }] : [],
+  ),
+)
+
+const reviewItems = computed((): PickerItem[] =>
+  options.value.flatMap(option => {
+    if (option.section !== 'reviews') return []
+
+    return [
+      {
+        ...choiceItem(option.choice, reviewRow(option.review, words.value.viewer)),
+        description: filesChangedSince(menuChanges.value.get(choiceKey(option.choice))),
+        suffix: optionSuffix(option),
+      },
+    ]
+  }),
 )
 
 function pushDetail(push: PrPush): string | undefined {
   if (!currentPr.value) return undefined
 
-  const result = pushChanges.value.get(push.key)
+  const result = menuChanges.value.get(push.key)
   return pushDescription(result, currentPr.value, ownsCurrentPr.value, currentPrThreads.value)
 }
 
@@ -62,7 +96,7 @@ const pushItems = computed((): PickerItem[] => {
   const pr = currentPr.value
   if (!pr) return []
 
-  return pushMenuEntries(pushes.value, pushChanges.value, pr.baseRef).map((entry, index) => {
+  return pushMenuEntries(pushes.value, menuChanges.value, pr.baseRef).map((entry, index) => {
     if (entry.kind === 'restacks') {
       return {
         value: `restacks:${index}`,
@@ -82,11 +116,15 @@ const pushItems = computed((): PickerItem[] => {
   })
 })
 
-const items = computed((): PickerItem[][] => {
-  if (pushItems.value.length === 0) return [optionItems.value]
+/** A labelled group of rows, or none when it has no rows. */
+const section = (label: string, rows: PickerItem[]): PickerItem[][] =>
+  rows.length > 0 ? [[{ type: 'label', label }, ...rows]] : []
 
-  return [optionItems.value, [{ type: 'label', label: 'From a push' }, ...pushItems.value]]
-})
+const items = computed((): PickerItem[][] => [
+  topItems.value,
+  ...section('Since a review', reviewItems.value),
+  ...section('From a push', pushItems.value),
+])
 
 /** Clearing gives no key, and the All changes row gives 'all'. */
 function pickKey(key: string | null | undefined) {

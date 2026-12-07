@@ -23,6 +23,7 @@ import {
   snapshotOf,
   snapshots,
   threads,
+  viewer,
 } from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
 import type { StoryHistory } from '../../../.storybook/platform/tauri'
@@ -127,7 +128,7 @@ export const SinceYourReviewLine = meta.story({
       history: reworkedWithoutAnswer.history,
       seenHeads: reworkedWithoutAnswer.seenHeads,
       setup: () => {
-        useStartingPoint().pick({ kind: 'review' })
+        useStartingPoint().pick({ kind: 'review', login: viewer.login })
         // The tab row compares the PR, which isn't in this frame.
         usePrSummary()
       },
