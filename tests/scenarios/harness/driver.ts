@@ -10,6 +10,7 @@ import { canResolve, type CommentPlace, type ReactionContent, type ReviewVerdict
 import { plural } from '@core/domain/words'
 import type { SeenState } from '@core/domain/fileSeen'
 import type { FileSource } from '@core/domain/prFiles'
+import type { StartingPointChoice } from '@core/domain/startingPoint'
 import type { SyncProgress } from '@core/sync/engine'
 import type { RepoSuggestion } from '@core/sync/interfaces'
 import type { CommentFilter, CommentMenu } from '@core/views/diffComments'
@@ -140,6 +141,10 @@ export interface App {
   openedMessage(): string | null
   /** The PR the viewer navigated to and hasn't looked at yet, and its head then. */
   arrivedAt(): { prKey: string; head: string | null } | null
+  /** Where the viewer's pick on the PR page says to start from. */
+  startingPoint(): StartingPointChoice
+  pickStartingPoint(choice: StartingPointChoice): Promise<void>
+  showTab(tab: PrTab): Promise<void>
   // Files
   prTab(): PrTab
   /** Opens PR `o/r#<number>` on its Files tab. */
@@ -392,6 +397,7 @@ export { MAX_RUNS } from '@core/actions/run'
 type Started = Awaited<ReturnType<typeof startApp>>
 type Preferences = Started['preferences']
 type PrFiles = ReturnType<typeof import('~/composables/usePrFiles').usePrFiles>
+type StartingPoint = ReturnType<typeof import('~/composables/useStartingPoint').useStartingPoint>
 type PrCommandsModule = typeof import('~/composables/usePrCommands')
 type PrCommands = ReturnType<PrCommandsModule['usePrCommands']>
 type MessageActions = ReturnType<typeof import('~/composables/useMessageActions').useMessageActions>
@@ -527,6 +533,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
   }
   let started: Started
   let prFiles: PrFiles
+  let startingPoint: StartingPoint
   let prCommandsModule: PrCommandsModule
   let prCommands: PrCommands
   let prSelection: PrSelection
@@ -545,6 +552,9 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     ;(await import('~/composables/useChangeToasts')).useChangeToasts()
     // What components use once the workspace is up. `startApp` already started those that start.
     prFiles = (await import('~/composables/usePrFiles')).usePrFiles()
+    // As the PR page's tab row does.
+    ;(await import('~/composables/usePrSummary')).usePrSummary()
+    startingPoint = (await import('~/composables/useStartingPoint')).useStartingPoint()
     prCommandsModule = await import('~/composables/usePrCommands')
     prCommands = prCommandsModule.usePrCommands()
     prSelection = (await import('~/composables/usePrSelection')).usePrSelection()
@@ -735,6 +745,15 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       if (current.kind === 'folder') return { kind: 'folder', id: current.id, threadKey }
       if (current.kind === 'pr') return { kind: 'pr', prKey: current.prKey, threadKey }
       return { kind: current.kind, threadKey }
+    },
+    startingPoint: () => startingPoint.choice.value,
+    async pickStartingPoint(choice) {
+      startingPoint.pick(choice)
+      await settle()
+    },
+    async showTab(tab) {
+      workspace.prTab.value = tab
+      await settle()
     },
     // Files
     prTab: () => workspace.prTab.value,

@@ -1,7 +1,6 @@
-// Where a re-review starts: which head each starting-point choice means, and which one a PR opens on.
+// Where a re-review starts: which head each starting-point choice means,.
 import type { PrPush } from './prPushes'
 import { wrapsInlineCommentsOnly } from './reviewers'
-import { isAuthor } from './roles'
 import { sameLogin } from './threadState'
 import type { ConvEvent, PullSnapshot, Viewer } from './types'
 
@@ -64,13 +63,6 @@ function wrapsRepliesOnly(review: ConvEvent, events: ConvEvent[]): boolean {
 
 const startsThread = (comment: ConvEvent, events: ConvEvent[]) =>
   !events.some(e => e.kind === 'comment' && e.threadKey === comment.threadKey && e.at < comment.at)
-
-export function defaultChoice(ctx: StartingPointContext): StartingPointChoice {
-  if (!isAuthor(ctx.s.pr, ctx.viewer) && latestReview(ctx.s, ctx.viewer)) return { kind: 'review' }
-  if (ctx.seen?.before) return { kind: 'looked' }
-
-  return { kind: 'all' }
-}
 
 /** Null when the choice isn't there, such as Since your review without a review. */
 export function startingPointOf(choice: StartingPointChoice, ctx: StartingPointContext): StartingPoint | null {

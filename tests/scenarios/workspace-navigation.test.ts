@@ -188,8 +188,11 @@ describe('arriving at a PR', () => {
     await addRepoToDb(world, 'o/r')
     const app = await boot(world)
 
+    // The PR page looks on arriving, which takes the arrival.
     await app.openPr(1)
-    expect(app.arrivedAt()).toEqual({ prKey: 'o/r#1', head: 'h1' })
+    const { seenHeads } = await import('~/composables/workspace/state')
+    expect(seenHeads.value['o/r#1']?.last.head).toBe('h1')
+    expect(app.arrivedAt()).toBeNull()
 
     await app.select('inbox')
     expect(app.arrivedAt()).toBeNull()

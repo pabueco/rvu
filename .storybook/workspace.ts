@@ -96,7 +96,7 @@ export function resetWorkspace() {
   workspace.selection.value = { kind: 'folder', id: 'inbox' }
   workspace.selectedThreadKey.value = null
   workspace.seenHeads.value = {}
-  workspace.startingPointPicks.value = {}
+  workspace.prVisit.value = null
   workspace.goneHeads.value = new Set()
   workspace.arrivedAt.value = null
   workspace.prTab.value = 'conversation'

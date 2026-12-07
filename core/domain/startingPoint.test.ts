@@ -1,14 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { anna, codeThread, comment, me, pr, snapshot } from '../testing/builders'
 import type { PrPush } from './prPushes'
-import {
-  defaultChoice,
-  latestReview,
-  lookAt,
-  startingPointOf,
-  type SeenHeads,
-  type StartingPointContext,
-} from './startingPoint'
+import { latestReview, lookAt, startingPointOf, type SeenHeads, type StartingPointContext } from './startingPoint'
 import type { ConvEvent, PullSnapshot } from './types'
 
 const viewer = { login: 'me', teams: [] }
@@ -18,7 +11,6 @@ const T2 = '2026-12-01T11:00:00Z'
 const T3 = '2026-12-01T12:00:00Z'
 
 const theirs = pr(1)
-const mine = pr(1, { author: me })
 
 const review = (id: string, at: string, extra: Partial<ConvEvent> = {}): ConvEvent => ({
   id,
@@ -129,32 +121,6 @@ describe('latestReview', () => {
     const s = snapshot(theirs, { events: [review('r1', T1, { actor: anna })] })
 
     expect(latestReview(s, viewer)).toBeNull()
-  })
-})
-
-describe('defaultChoice', () => {
-  const reviewed = snapshot(theirs, { events: [review('r1', T1)] })
-
-  it("someone else's PR starts from your review", () => {
-    expect(defaultChoice(context(reviewed, { seen: seenTwice }))).toEqual({ kind: 'review' })
-  })
-
-  it("someone else's PR you didn't review starts from when you looked", () => {
-    expect(defaultChoice(context(snapshot(theirs), { seen: seenTwice }))).toEqual({ kind: 'looked' })
-  })
-
-  it("someone else's PR you neither reviewed nor looked at shows all changes", () => {
-    expect(defaultChoice(context(snapshot(theirs), { seen: seenOnce }))).toEqual({ kind: 'all' })
-  })
-
-  it('your own PR starts from when you looked, even with a review on record', () => {
-    const s = snapshot(mine, { events: [review('r1', T1)] })
-
-    expect(defaultChoice(context(s, { seen: seenTwice }))).toEqual({ kind: 'looked' })
-  })
-
-  it('your own PR seen only once shows all changes', () => {
-    expect(defaultChoice(context(snapshot(mine), { seen: seenOnce }))).toEqual({ kind: 'all' })
   })
 })
 

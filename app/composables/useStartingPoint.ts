@@ -1,7 +1,6 @@
 import { prPushes, pushesAfter } from '@core/domain/prPushes'
 import { isAuthor } from '@core/domain/roles'
 import {
-  defaultChoice,
   latestReview,
   lookAt,
   startingPointOf,
@@ -13,7 +12,7 @@ import type { PullRequest } from '@core/domain/types'
 import { useAttempt } from './useAttempt'
 import { useWorkspace } from './useWorkspace'
 import { services } from './workspace/services'
-import { goneHeads, startingPointPicks } from './workspace/state'
+import { goneHeads } from './workspace/state'
 
 export interface StartingPointOption {
   choice: StartingPointChoice
@@ -26,7 +25,7 @@ export interface StartingPointOption {
 
 /** Where re-reviewing the PR on screen starts, the options to start elsewhere, and recording a look at it. */
 export function useStartingPoint() {
-  const { currentSnapshot: snapshot, viewer, seenHeads, arrivedAt } = useWorkspace()
+  const { currentSnapshot: snapshot, viewer, seenHeads, arrivedAt, prVisit } = useWorkspace()
   const attempt = useAttempt()
 
   const pushes = computed(() => (snapshot.value ? prPushes(snapshot.value) : []))
@@ -46,15 +45,12 @@ export function useStartingPoint() {
     return latestReview(ctx.s, ctx.viewer)
   })
 
-  const choice = computed<StartingPointChoice>(() => {
-    const ctx = context.value
-    if (!ctx) return { kind: 'all' }
+  const visit = computed(() => (prVisit.value?.prKey === snapshot.value?.pr.key ? prVisit.value : null))
 
-    const picked = startingPointPicks.value[ctx.s.pr.key]
-    if (picked?.head === ctx.s.pr.headOid) return picked.choice
+  const choice = computed<StartingPointChoice>(() => visit.value?.choice ?? { kind: 'all' })
 
-    return defaultChoice(ctx)
-  })
+  /** Arriving moved the seen heads, so a push came in since the viewer last looked. */
+  const newHead = computed(() => visit.value?.newHead ?? false)
 
   const chosen = computed<StartingPoint>(
     () => (context.value && startingPointOf(choice.value, context.value)) ?? { kind: 'all' },
@@ -92,7 +88,7 @@ export function useStartingPoint() {
     const pr = snapshot.value?.pr
     if (!pr) return
 
-    startingPointPicks.value = { ...startingPointPicks.value, [pr.key]: { choice: next, head: pr.headOid } }
+    prVisit.value = { prKey: pr.key, newHead: visit.value?.newHead ?? false, choice: next }
   }
 
   /** Records the head the viewer arrived at: a push synced in before the look stays new (spec §1). */
@@ -108,10 +104,11 @@ export function useStartingPoint() {
 
     // Set at once, so the first render already starts from the shifted pair.
     seenHeads.value = { ...seenHeads.value, [pr.key]: next }
+    if (prVisit.value?.prKey === pr.key) prVisit.value = { ...prVisit.value, newHead: true }
     void attempt(() => services().store.setSeenHeads(pr.key, next))
   }
 
-  return { pushes, review, choice, point, pointPushes, fellBack, options, pick, recordLook }
+  return { pushes, review, choice, newHead, point, pointPushes, fellBack, options, pick, recordLook }
 }
 
 /** When a starting point starts: the PR's creation for All changes. */

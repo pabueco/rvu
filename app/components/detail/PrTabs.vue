@@ -1,6 +1,8 @@
 <script setup lang="ts">
 const { currentPr, currentStack, prTab, threads } = useWorkspace()
 const files = usePrFiles()
+// On every tab of a PR page, so arriving counts as looking (spec §1).
+usePrSummary()
 
 const tabs = computed(() => {
   const pr = currentPr.value

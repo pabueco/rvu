@@ -45,8 +45,8 @@ export const selectedThreadKey = ref<string | null>(null)
 
 /** The heads each PR was seen at, by PR, for "Since you looked". */
 export const seenHeads = shallowRef<Record<string, SeenHeads>>({})
-/** A pick per PR, kept while the PR's head is the one it was made on. Only in memory. */
-export const startingPointPicks = shallowRef<Record<string, { choice: StartingPointChoice; head: string }>>({})
+/** The PR page arrived at last: where the viewer picked to start from, and whether arriving moved its seen heads. Only in memory. */
+export const prVisit = shallowRef<{ prKey: string; choice: StartingPointChoice; newHead: boolean } | null>(null)
 /** Heads GitHub answered 404 for, so starting points at them fall back to All changes. Only in memory. */
 export const goneHeads = shallowRef<ReadonlySet<string>>(new Set())
 /**

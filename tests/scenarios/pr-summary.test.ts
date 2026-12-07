@@ -21,6 +21,7 @@ async function reviewedThenPushed() {
 
 async function summaryOn(app: Awaited<ReturnType<typeof boot>>, number: number) {
   await app.openPr(number)
+  await app.pickStartingPoint({ kind: 'review' })
   // After boot, so it's the booted app's own module.
   const { usePrSummary } = await import('~/composables/usePrSummary')
   const summary = usePrSummary()
@@ -36,6 +37,7 @@ describe('the summary of what changed', () => {
     const { world } = await reviewedThenPushed()
     const app = await boot(world)
     await app.openPr(1)
+    await app.pickStartingPoint({ kind: 'review' })
     const { usePrSummary } = await import('~/composables/usePrSummary')
 
     const card = usePrSummary()
@@ -78,6 +80,7 @@ describe('the summary of what changed', () => {
     watch(summaryChanges, changes => shown.push(changes), { flush: 'sync' })
     const release = world.git.holdFetch()
     await app.openPr(2)
+    await app.pickStartingPoint({ kind: 'review' })
 
     expect(summaryChanges.value).toEqual({ kind: 'loading' })
 

@@ -533,7 +533,9 @@ describe('the diff since the starting point', () => {
     const { usePrFiles } = await import('~/composables/usePrFiles')
     const { useDiffSince } = await import('~/composables/useDiffSince')
     const files = usePrFiles()
+    // Picked before the list splits, so an unchanged file's group opens for it.
     files.select(path)
+    await app.pickStartingPoint({ kind: 'review' })
     const { shown } = useDiffSince(files.selectedFile)
     await app.settle()
     return shown.value
