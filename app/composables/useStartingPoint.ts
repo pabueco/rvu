@@ -78,12 +78,6 @@ export function useStartingPoint() {
     })
   })
 
-  /** How many pushes the current point covers, counted as each option counts its own. */
-  const pointPushes = computed(() => {
-    const pr = snapshot.value?.pr
-    return pr ? pushesAfter(pushes.value, startOf(point.value, pr)).length : 0
-  })
-
   function pick(next: StartingPointChoice) {
     const pr = snapshot.value?.pr
     if (!pr) return
@@ -108,7 +102,7 @@ export function useStartingPoint() {
     void attempt(() => services().store.setSeenHeads(pr.key, next))
   }
 
-  return { pushes, review, choice, newHead, point, pointPushes, fellBack, options, pick, recordLook }
+  return { pushes, review, choice, newHead, point, fellBack, options, pick, recordLook }
 }
 
 /** When a starting point starts: the PR's creation for All changes. */

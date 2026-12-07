@@ -1,10 +1,10 @@
 import preview from '../../../.storybook/preview'
+import type { StartingPointChoice } from '@core/domain/startingPoint'
 import { collapseKeys } from '@core/views/collapseKeys'
 import {
   API,
   fileTexts,
   onBase,
-  parentPushMissing,
   prFiles,
   prFilesHistory,
   prFilesWithLocal,
@@ -19,6 +19,7 @@ import { withWorkspace } from '../../../.storybook/workspace'
 import { checkoutsPreference } from '~/composables/preferences/settings'
 import { useCollapsed } from '~/composables/useCollapsed'
 import { usePrFiles } from '~/composables/usePrFiles'
+import { useStartingPoint } from '~/composables/useStartingPoint'
 import FileList from './FileList.vue'
 
 const meta = preview.meta({
@@ -65,44 +66,75 @@ export const Failed = meta.story({
   ],
 })
 
-/** The PR on its Files tab, with the history its heads need and a local branch `ahead` commits ahead. */
-const showing = ({ snapshot, history, seenHeads }: SummaryFixture, ahead = 0, { unfolded = false } = {}) =>
+const SINCE_REVIEW: StartingPointChoice = { kind: 'review' }
+
+/**
+ * The PR on its Files tab, with the history its heads need and a local branch `ahead` commits
+ * ahead, starting where `since` says.
+ */
+const showing = (
+  { snapshot, history, seenHeads }: SummaryFixture,
+  ahead = 0,
+  { unfolded = false, since }: { unfolded?: boolean; since?: StartingPointChoice } = {},
+) =>
   withWorkspace({
     snapshots: [snapshot],
     history,
     seenHeads,
     selection: { kind: 'pr', prKey: snapshot.pr.key },
     prFiles: prFilesWithLocal(snapshot.pr.headOid, ahead),
-    // Whether the unchanged files are folded outlives a story, so each one sets it.
-    setup: () => useCollapsed().setCollapsed([collapseKeys.unchangedFiles(snapshot.pr.key)], !unfolded),
+    setup: () => {
+      // Whether the unchanged files are folded outlives a story, so each one sets it.
+      useCollapsed().setCollapsed([collapseKeys.unchangedFiles(snapshot.pr.key)], !unfolded)
+      if (since) useStartingPoint().pick(since)
+    },
   })
 
-/** sam reviewed jonas's PR, then it got two pushes: the starting point and its push count lead the line. */
-export const SinceYourReview = meta.story({ decorators: [showing(reviewedThenPushed)] })
-
 /** The files the pushes changed first, the others folded into one dim group. */
-export const UnchangedFolded = meta.story({ decorators: [showing(twoChangedSinceReview)] })
+export const UnchangedFolded = meta.story({
+  decorators: [showing(twoChangedSinceReview, 0, { since: SINCE_REVIEW })],
+})
 
 /** The group unfolded, its files listed in folders as the others are. */
-export const UnchangedOpen = meta.story({ decorators: [showing(reviewedThenPushed, 0, { unfolded: true })] })
+export const UnchangedOpen = meta.story({
+  decorators: [showing(reviewedThenPushed, 0, { unfolded: true, since: SINCE_REVIEW })],
+})
 
 /** The pushes left every file as it was reviewed, so all of them sit in the folded group. */
 export const NothingNewSince = meta.story({
   decorators: [
-    showing({
-      ...reviewedThenPushed,
-      history: onBase(reviewedThenPushed.snapshot.pr.baseOid, { s0: [], s1: [], s2: [], s3: [] }),
-    }),
+    showing(
+      {
+        ...reviewedThenPushed,
+        history: onBase(reviewedThenPushed.snapshot.pr.baseOid, { s0: [], s1: [], s2: [], s3: [] }),
+      },
+      0,
+      { since: SINCE_REVIEW },
+    ),
   ],
 })
 
-/** The local branch is two commits ahead, which the Local option marks instead of the status line. */
+/** Since sam's review, while git still compares: every file listed, and a line under them saying so. */
+export const ComparingSinceYourReview = meta.story({
+  decorators: [
+    showing(
+      {
+        ...reviewedThenPushed,
+        history: {
+          ...reviewedThenPushed.history,
+          diffs: Object.fromEntries(Object.keys(reviewedThenPushed.history.diffs).map(range => [range, 'pending'])),
+        },
+      },
+      0,
+      { since: SINCE_REVIEW },
+    ),
+  ],
+})
+
+/** The local branch is two commits ahead, which the Local option marks. */
 export const LocalAhead = meta.story({ decorators: [showing(reviewedThenPushed, 2)] })
 
-/** The head sam reviewed sits on a parent push GitHub left off the timeline, so the line can't count. */
-export const CantTell = meta.story({ decorators: [showing(parentPushMissing)] })
-
-/** A repo added before checkouts were required: no switch, the starting point first, then Set local checkout…. */
+/** A repo added before checkouts were required: no switch, only why, then Set local checkout…. */
 export const NoCheckout = meta.story({
   decorators: [
     withWorkspace({

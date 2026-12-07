@@ -42,6 +42,10 @@ const tabs = computed(() => {
   ]
 })
 
+// The Stack tab lists PRs, not changes, and Local and Difference have no pushes to compare.
+const showsPicker = computed(() => prTab.value !== 'stack')
+const pickerDisabled = computed(() => prTab.value === 'files' && files.source.value !== 'remote')
+
 function showTab(value: string | number) {
   if (value === 'conversation' || value === 'files' || value === 'stack') prTab.value = value
 }
@@ -49,28 +53,34 @@ function showTab(value: string | number) {
 
 <template>
   <!-- On the header's bottom edge, so the selected tab's line sits on its border. -->
-  <UTabs
-    :model-value="prTab"
-    :items="tabs"
-    :content="false"
-    variant="link"
-    color="neutral"
-    class="mt-5 -ms-2"
-    :ui="{
-      root: 'items-start',
-      list: 'w-auto border-b-0 p-0',
-      trigger: 'px-2 pt-1 pb-2',
-    }"
-    aria-label="What to show of the PR"
-    @update:model-value="showTab"
-  >
-    <template #default="{ item }">
-      <AppTooltip :shortcut="item.shortcut">
-        <span>{{ item.label }}</span>
-      </AppTooltip>
-    </template>
-    <template #trailing="{ item }">
-      <span v-if="item.count" class="font-normal text-dimmed font-mono">{{ item.count }}</span>
-    </template>
-  </UTabs>
+  <div class="mt-5 -ms-2 flex items-center gap-2">
+    <UTabs
+      :model-value="prTab"
+      :items="tabs"
+      :content="false"
+      variant="link"
+      color="neutral"
+      class="min-w-0"
+      :ui="{
+        root: 'items-start',
+        list: 'w-auto border-b-0 p-0',
+        trigger: 'px-2 pt-1 pb-2',
+      }"
+      aria-label="What to show of the PR"
+      @update:model-value="showTab"
+    >
+      <template #default="{ item }">
+        <AppTooltip :shortcut="item.shortcut">
+          <span>{{ item.label }}</span>
+        </AppTooltip>
+      </template>
+      <template #trailing="{ item }">
+        <span v-if="item.count" class="font-normal text-dimmed font-mono">{{ item.count }}</span>
+      </template>
+    </UTabs>
+
+    <div class="ms-auto flex shrink-0 items-center gap-1.5">
+      <DetailStartingPointMenu v-if="showsPicker" :disabled="pickerDisabled" />
+    </div>
+  </div>
 </template>

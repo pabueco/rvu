@@ -1,29 +1,8 @@
 import { plural } from '../domain/words'
 import type { StartingPointChoice } from '../domain/startingPoint'
 import type { PrPush } from '../domain/prPushes'
-import { GONE_NOTE, type ChangesState } from './changesSince'
+import type { ChangesState } from './changesSince'
 import { pointLabel, pushActorOf } from './startingPointMenu'
-import { UNKNOWN_PARENT } from './threadChanges'
-
-/** What follows the starting point in the Files status line, and the sentence behind it. */
-export function sinceStatus(
-  changes: ChangesState | null,
-  fellBack: boolean,
-  pushes: number,
-): { text: string; tip: string | null } {
-  if (fellBack || changes?.kind === 'gone') return { text: 'Earlier version gone', tip: GONE_NOTE }
-
-  switch (changes?.kind) {
-    case 'loading':
-      return { text: 'Comparing…', tip: null }
-    case 'failed':
-      return { text: 'Couldn’t compare', tip: changes.reason }
-    case 'unknown_parent':
-      return { text: 'Can’t tell what changed', tip: UNKNOWN_PARENT }
-    default:
-      return { text: plural(pushes, 'push', 'pushes'), tip: null }
-  }
-}
 
 /** The paths changed since the starting point, or null when the list shouldn't split: on All changes, and unless the comparison is ready. */
 export function changedSince(changes: ChangesState | null): ReadonlySet<string> | null {
@@ -38,6 +17,15 @@ export function unchangedLabel(count: number, choice: StartingPointChoice, pushe
   return `${files} unchanged ${sinceWhen(choice, pushes)}`
 }
 
+type NotCompared = Extract<ChangesState, { kind: 'failed' | 'unknown_parent' | 'gone' }>
+
+/** Why the comparison couldn't say, in a few words. The full reason is told elsewhere. */
+const NOT_COMPARED: Record<NotCompared['kind'], string> = {
+  failed: 'couldn’t compare',
+  unknown_parent: 'can’t tell what changed',
+  gone: 'earlier version gone',
+}
+
 const WHOLE_CHANGE = 'This is the PR’s whole change.'
 
 /** The diff's note on a file that didn't change since the starting point. */
@@ -46,14 +34,8 @@ export function unchangedNote(choice: StartingPointChoice, pushes: PrPush[]): st
 }
 
 /** The diff's note when the comparison couldn't say what changed since the starting point. */
-export function notComparedNote(
-  choice: StartingPointChoice,
-  pushes: PrPush[],
-  changes: Extract<ChangesState, { kind: 'failed' | 'unknown_parent' | 'gone' }>,
-): string {
-  // The status line's words, whose reason is in its tooltip.
-  const status = sinceStatus(changes, false, 0).text
-  return cantShowSince(choice, pushes, lowerFirst(status))
+export function notComparedNote(choice: StartingPointChoice, pushes: PrPush[], changes: NotCompared): string {
+  return cantShowSince(choice, pushes, NOT_COMPARED[changes.kind])
 }
 
 /** The diff's note when the file's versions couldn't be read, with git's reason. */

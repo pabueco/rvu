@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { anna, codeThread, comment, me, pr, snapshot } from '../testing/builders'
 import type { PrPush } from './prPushes'
-import { latestReview, lookAt, startingPointOf, type SeenHeads, type StartingPointContext } from './startingPoint'
+import {
+  choiceKey,
+  latestReview,
+  lookAt,
+  startingPointOf,
+  type SeenHeads,
+  type StartingPointContext,
+} from './startingPoint'
 import type { ConvEvent, PullSnapshot } from './types'
 
 const viewer = { login: 'me', teams: [] }
@@ -165,5 +172,14 @@ describe('startingPointOf', () => {
 
   it('all changes is always there', () => {
     expect(startingPointOf({ kind: 'all' }, context(snapshot(theirs)))).toEqual({ kind: 'all' })
+  })
+})
+
+describe('choiceKey', () => {
+  it('keys each kind of choice, and a push by its own key', () => {
+    expect(choiceKey({ kind: 'all' })).toBe('all')
+    expect(choiceKey({ kind: 'looked' })).toBe('looked')
+    expect(choiceKey({ kind: 'review' })).toBe('review')
+    expect(choiceKey({ kind: 'push', key: 'push:c3' })).toBe('push:c3')
   })
 })

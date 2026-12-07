@@ -4,7 +4,7 @@ import { sameLogin } from '@core/domain/threadState'
 import type { Actor } from '@core/domain/types'
 import type { CommentFilter } from '@core/views/diffComments'
 import type { FileTreeNode } from '@core/views/fileTree'
-import { sinceStatus, unchangedLabel } from '@core/views/filesSince'
+import { unchangedLabel } from '@core/views/filesSince'
 import { localMark, syncSummary } from '@core/views/localSync'
 import { plural } from '@core/domain/words'
 import type { LocalUnavailable } from '~/composables/prFiles/load'
@@ -14,9 +14,8 @@ const files = usePrFiles()
 const { isCollapsed, toggle } = useCollapsed()
 const attempt = useAttempt()
 const { chooseCheckout } = useChooseCheckout()
-// Showing the Files tab after arriving at the PR is looking at it.
 const { changes } = usePrSummary()
-const { pointPushes, fellBack, choice, pushes } = useStartingPoint()
+const { choice, pushes } = useStartingPoint()
 
 async function chooseCurrentCheckout() {
   if (currentPr.value) await chooseCheckout(currentPr.value.repo)
@@ -42,9 +41,6 @@ const syncLine = computed(() => {
   return syncSummary(status, files.content.value)
 })
 
-/** What follows the starting point on Remote: its pushes, or why they can't be counted. */
-const since = computed(() => sinceStatus(changes.value, fellBack.value, pointPushes.value))
-
 const localVersionMark = computed(() => {
   const version = files.localVersion.value
   return version ? localMark(version.sync, version.counts) : null
@@ -68,9 +64,6 @@ const loading = computed(() => {
     difference: localLoading || files.localVersion.value?.difference.status === 'loading',
   }
 })
-
-/** The starting point is the line on Remote, and the first line when there's no switch. */
-const showsStartingPoint = computed(() => Boolean(localProblem.value) || files.source.value === 'remote')
 
 const options = computed(() => [
   {
@@ -205,7 +198,8 @@ function rowKey(node: FileTreeNode) {
 
 const unchangedText = (count: number) => unchangedLabel(count, choice.value, pushes.value)
 
-const unchangedIcon = computed(() => (files.unchangedFolded.value ? 'i-lucide-chevron-right' : 'i-lucide-chevron-down'))
+/** Remote splits off the unchanged files once the comparison is in, so until then a line says it's comparing. */
+const comparing = computed(() => files.source.value === 'remote' && changes.value?.kind === 'loading')
 
 async function toggleSeen(file: FileChange) {
   await attempt(() => files.toggleSeen(file, { advance: false }))
@@ -234,15 +228,7 @@ async function toggleSeen(file: FileChange) {
         </template>
       </SegmentedControl>
 
-      <div v-if="showsStartingPoint" class="flex min-h-8 items-center gap-1">
-        <SummaryStartingPointMenu class="min-w-0" />
-        <AppTooltip v-if="since.tip" :text="since.tip">
-          <span class="ms-auto shrink-0 text-xs text-dimmed">{{ since.text }}</span>
-        </AppTooltip>
-        <span v-else class="ms-auto shrink-0 text-xs text-dimmed">{{ since.text }}</span>
-      </div>
-
-      <!-- Below the starting point: why Local can't be shown, what's compared, or how Local stands. -->
+      <!-- Under the switch: why Local can't be shown, what's compared, or how Local stands. -->
       <p v-if="localProblem" class="flex min-h-5 items-center gap-1.5 text-sm text-muted">
         <span class="truncate" :title="localProblem">{{ localProblem }}</span>
         <UButton
@@ -338,16 +324,12 @@ async function toggleSeen(file: FileChange) {
       </div>
 
       <template v-for="{ node, depth } in files.rows.value" :key="rowKey(node)">
-        <UButton
+        <FoldedGroupLine
           v-if="node.kind === 'unchanged'"
           :label="unchangedText(node.fileCount)"
-          :icon="unchangedIcon"
-          color="neutral"
-          variant="ghost"
-          class="w-full justify-start text-sm text-dimmed"
-          :style="{ paddingInlineStart: `${indent(depth)}px` }"
-          :aria-expanded="!files.unchangedFolded.value"
-          @click="files.toggleUnchanged()"
+          :folded="files.unchangedFolded.value"
+          :indent="indent(depth)"
+          @toggle="files.toggleUnchanged()"
         />
         <FilesFolderRow
           v-else-if="node.kind === 'folder'"
@@ -369,6 +351,7 @@ async function toggleSeen(file: FileChange) {
           @toggle-seen="toggleSeen(node.file)"
         />
       </template>
+      <FoldedGroupLine v-if="comparing" label="Comparing…" loading :folded="true" />
     </div>
   </section>
 </template>

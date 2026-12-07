@@ -1,4 +1,5 @@
 import { userEvent, within } from 'storybook/test'
+import type { StartingPointChoice } from '@core/domain/startingPoint'
 import preview from '../../../.storybook/preview'
 import {
   agentPushed,
@@ -9,27 +10,49 @@ import {
 } from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
 import { withWorkspace } from '../../../.storybook/workspace'
+import { useStartingPoint } from '~/composables/useStartingPoint'
 import StartingPointMenu from './StartingPointMenu.vue'
 
 const meta = preview.meta({
   component: StartingPointMenu,
-  decorators: [inFrame('w-[380px] h-[480px]')],
+  decorators: [inFrame('w-[380px] h-[480px] items-end')],
   parameters: { layout: 'fullscreen' },
 })
 
-/** The PR open on its page, with the history its pushes need. */
-const showing = ({ snapshot, history, seenHeads }: SummaryFixture) =>
-  withWorkspace({ snapshots: [snapshot], history, seenHeads, selection: { kind: 'pr', prKey: snapshot.pr.key } })
+/** The PR open on its page, with the history its pushes need, starting where `pick` says. */
+const showing = ({ snapshot, history, seenHeads }: SummaryFixture, pick?: StartingPointChoice) =>
+  withWorkspace({
+    snapshots: [snapshot],
+    history,
+    seenHeads,
+    selection: { kind: 'pr', prKey: snapshot.pr.key },
+    // The pick lasts a visit, which the story's seed starts.
+    setup: () => {
+      if (pick) useStartingPoint().pick(pick)
+    },
+  })
 
 /** The menu shows open, as picking a starting point does. */
 async function openMenu({ canvasElement }: { canvasElement: HTMLElement }) {
-  await userEvent.click(within(canvasElement).getByRole('button'))
+  await userEvent.click(within(canvasElement).getByLabelText('Starting point'))
 }
 
-/** jonas's PR sam reviewed: all three options, two pushes, and the restack after them folded. */
-export const SomeoneElsesPr = meta.story({ decorators: [showing(reviewedThenPushed)], play: openMenu })
+/** Arriving at jonas's PR: nothing picked, so the picker reads All changes, dim. */
+export const AllChanges = meta.story({ decorators: [showing(reviewedThenPushed)] })
 
-/** sam's own PR an agent pushed to: Since you looked is current, and there's no review to start from. */
+/** sam picked his review: the label turns bright, and an × to go back to All changes takes the chevron's place. */
+export const SinceYourReview = meta.story({ decorators: [showing(reviewedThenPushed, { kind: 'review' })] })
+
+/** On the Files tab's Local version, which has no pushes to compare: dim, and the pick waits for Remote. */
+export const DisabledOnLocal = meta.story({
+  args: { disabled: true },
+  decorators: [showing(reviewedThenPushed, { kind: 'review' })],
+})
+
+/** jonas's PR sam reviewed: all three options, two pushes, and the restack after them folded. */
+export const MenuOpen = meta.story({ decorators: [showing(reviewedThenPushed)], play: openMenu })
+
+/** sam's own PR an agent pushed to: Since you looked is there, and there's no review to start from. */
 export const OwnPr = meta.story({ decorators: [showing(agentPushed)], play: openMenu })
 
 /** A PR sam was asked to review and never opened: only All changes and the pushes. */

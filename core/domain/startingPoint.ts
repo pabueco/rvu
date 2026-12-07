@@ -1,4 +1,4 @@
-// Where a re-review starts: which head each starting-point choice means,.
+// Where a re-review starts: which head each starting-point choice means.
 import type { PrPush } from './prPushes'
 import { wrapsInlineCommentsOnly } from './reviewers'
 import { sameLogin } from './threadState'
@@ -19,6 +19,11 @@ export type StartingPointChoice =
   { kind: 'all' } | { kind: 'review' } | { kind: 'looked' } | { kind: 'push'; key: string }
 
 export type StartingPoint = { kind: 'all' } | ({ kind: 'review' | 'looked' | 'push' } & SinceHead)
+
+/** The picker's value for a choice: 'all', 'looked', 'review', or the push's key. */
+export function choiceKey(choice: StartingPointChoice): string {
+  return choice.kind === 'push' ? choice.key : choice.kind
+}
 
 export interface StartingPointContext {
   s: PullSnapshot
