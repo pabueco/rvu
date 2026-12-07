@@ -46,7 +46,7 @@ async function changesBetween(
       parentHeads: ref => savedParentHeads(snapshots.value.values(), repo, ref),
     })
   } catch (error) {
-    // Otherwise the card, the status line and the diff would say "Comparing…" for good.
+    // Otherwise the picker, the status line and the diff would say "Comparing…" for good.
     return { kind: 'failed', reason: error instanceof Error ? error.message : String(error) }
   }
 }
@@ -96,7 +96,7 @@ const NONE_SEEN: ReadonlySet<string> = new Set()
 export const summarySeenPaths = computed(() => shared.value?.seenPaths.value ?? NONE_SEEN)
 
 /**
- * For whatever shows the summary: the card and the Files tab. Showing it after arriving at
+ * For whatever shows the summary: the tab row and the Files tab. Showing it after arriving at
  * the PR is looking at it (spec §1), so this records the look first.
  */
 export function usePrSummary() {
@@ -104,7 +104,7 @@ export function usePrSummary() {
   const { recordLook } = useStartingPoint()
 
   // Only navigating to the PR counts as looking. A sync while it's shown leaves `arrivedAt` alone,
-  // and `recordLook` clears it, so this runs once per arrival, whichever of the card and the
+  // and `recordLook` clears it, so this runs once per arrival, whichever of the tab row and the
   // Files tab shows first. The shared compare runs after it, so it starts from the shifted pair.
   watch(
     () => Boolean(currentPr.value && arrivedAt.value?.prKey === currentPr.value.key),
@@ -181,7 +181,7 @@ function compareOnScreen() {
   let running: { key: string; inputs: string } | null = null
 
   // After rendering, so after the callers' arrival looks. Watches that run before rendering go in the
-  // order of the components that set them up, and the Files tab can come after the card that started this.
+  // order of the components that set them up, and the Files tab can come after the tab row that started this.
   // Picking the suggestion keeps the key but runs this, so a failed answer is asked again.
   watch(
     [picked, suggested, answerInputs],
