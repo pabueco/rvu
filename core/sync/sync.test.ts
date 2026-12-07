@@ -782,7 +782,7 @@ describe('fetching only what the viewer is involved in', () => {
 
     it('reads a merged PR whose details were never read', async () => {
       const { host, store, engine } = setup()
-      const merged = pr(1, 't1', { status: 'merged', merged: true })
+      const merged = pr(1, 't1', { status: 'closed', merged: true })
       host.pulls = [merged]
       await store.putSnapshots([snapshot(merged, { detailUpdatedAt: null })])
       await engine.load()
@@ -793,7 +793,7 @@ describe('fetching only what the viewer is involved in', () => {
 
     it("doesn't read a merged PR again when its details are current", async () => {
       const { host, store, engine } = setup()
-      const merged = pr(1, 't1', { status: 'merged', merged: true })
+      const merged = pr(1, 't1', { status: 'closed', merged: true })
       host.pulls = [merged]
       await store.putSnapshots([snapshot(merged)])
       await engine.load()
@@ -840,7 +840,7 @@ describe('fetching only what the viewer is involved in', () => {
 
     it('reads a merged PR whose details were never read', async () => {
       const { host, store, engine } = setup(1)
-      const merged = pr(1, 't1', { status: 'merged', merged: true })
+      const merged = pr(1, 't1', { status: 'closed', merged: true })
       host.pulls = [merged, pr(2)]
       await store.putSnapshots([snapshot(merged, { detailUpdatedAt: null }), snapshot(pr(2), { baseChanges: [] })])
       await engine.load()
