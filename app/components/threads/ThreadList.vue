@@ -27,7 +27,7 @@ const copy = useCopy()
 const { draftStatuses } = useDrafts()
 const { isCollapsed, toggle } = useCollapsed()
 // Off a PR page, and on All changes, these are the workspace's own groups.
-const { groups, quietLine, quietFolded, comparing, toggleQuiet } = useConversationSince()
+const { groups, quietLine, quietFolded, quietOpens, toggleQuiet } = useConversationSince()
 
 const now = useNow(60_000)
 
@@ -150,7 +150,7 @@ const emptyMessage = computed(() => {
           v-if="quietLine"
           :label="quietLine"
           :folded="quietFolded"
-          :loading="comparing"
+          :inert="!quietOpens"
           @toggle="toggleQuiet"
         />
       </template>

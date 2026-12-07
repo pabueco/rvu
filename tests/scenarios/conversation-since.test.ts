@@ -50,6 +50,7 @@ describe('the conversation since a starting point', () => {
     expect(shown.listed).not.toContain(quiet.key)
     expect(shown.quiet).toEqual([quiet.key])
     expect(shown.line).toBe('1 thread quiet since your review')
+    expect(shown.lineOpens).toBe(true)
   })
 
   it('a resolved thread whose code changed is listed, its section open, folded or unfolded', async () => {
@@ -90,6 +91,25 @@ describe('the conversation since a starting point', () => {
 
     await app.pickStartingPoint({ kind: 'all' })
     expect(app.tabCounts()).toEqual({ conversation: 2, files: '0/2' })
+  })
+
+  it('a failed compare with nothing quiet says so on a line that opens nothing', async () => {
+    const world = createWorld()
+    const { theirs, thread, seeded } = reviewedPr(1, 'h1', 'h2')
+    // anna answered after the review, so by its messages alone, the thread is listed.
+    const answered = { ...comment(thread.key, theirs.key, anna, '2025-12-31T11:30:00Z'), commit: 'h2' }
+    world.github.seed({ ...seeded, events: [...seeded.events, answered] })
+    await checkoutWith(world, ['h1', 'h2'])
+    const app = await boot(world)
+    // Without a checkout, nothing can be compared.
+    await app.setCheckout('o/r', null)
+    await app.openPr(1)
+    await app.pickStartingPoint({ kind: 'review', login: 'me' })
+
+    const shown = app.conversationTab()
+    expect(shown.quiet).toEqual([])
+    expect(shown.line).toBe('Couldn’t tell whose code changed')
+    expect(shown.lineOpens).toBe(false)
   })
 
   it('x goes back to all changes', async () => {

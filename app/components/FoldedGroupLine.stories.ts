@@ -20,4 +20,9 @@ export const LongLine = meta.story({
 })
 
 /** Still comparing, so there's no group to open yet. */
-export const Comparing = meta.story({ args: { label: 'Comparing…', folded: true, loading: true } })
+export const Comparing = meta.story({ args: { label: 'Comparing…', folded: true, inert: true } })
+
+/** The Conversation tab's compare failed with no thread quiet, so the line only says why nothing is folded. */
+export const CouldntTell = meta.story({
+  args: { label: 'Couldn’t tell whose code changed', folded: true, inert: true },
+})

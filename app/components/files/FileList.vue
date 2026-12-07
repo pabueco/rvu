@@ -351,7 +351,7 @@ async function toggleSeen(file: FileChange) {
           @toggle-seen="toggleSeen(node.file)"
         />
       </template>
-      <FoldedGroupLine v-if="comparing" label="Comparing…" loading :folded="true" />
+      <FoldedGroupLine v-if="comparing" label="Comparing…" inert :folded="true" />
     </div>
   </section>
 </template>

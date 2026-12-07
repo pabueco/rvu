@@ -77,6 +77,11 @@ export function useConversationSince() {
     })
   })
 
+  const comparing = computed(() => filter.value !== null && status.value === 'loading')
+
+  /** Whether the quiet line has threads to open. While comparing, or when a failed compare left none, it only says so. */
+  const quietOpens = computed(() => !comparing.value && quiet.value.length > 0)
+
   /** The Conversation tab's count while filtered, else null. */
   const listedCount = computed(() => filtered.value?.listed ?? null)
 
@@ -86,8 +91,9 @@ export function useConversationSince() {
     quiet,
     quietLine,
     quietFolded,
+    quietOpens,
     /** Comparing since the starting point: the line folds nothing yet, and the counts aren't known. */
-    comparing: computed(() => filter.value !== null && status.value === 'loading'),
+    comparing,
     toggleQuiet: () => toggle(quietKey(), true),
     listedCount,
   }

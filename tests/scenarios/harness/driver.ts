@@ -150,7 +150,8 @@ export interface App {
    * The Conversation tab of the PR on screen: the threads it lists, by key and the description left out,
    * the sections shown collapsed, those folded into its quiet line, and that line's words.
    */
-  conversationTab(): { listed: string[]; collapsed: string[]; quiet: string[]; line: string | null }
+  /** `lineOpens` is whether clicking the quiet line opens or folds anything. */
+  conversationTab(): { listed: string[]; collapsed: string[]; quiet: string[]; line: string | null; lineOpens: boolean }
   /** Opens or folds the Conversation tab's quiet line. */
   toggleQuietLine(): Promise<void>
   /** The counts beside the PR's tabs. Undefined where none shows. */
@@ -795,6 +796,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
         .map(group => group.key),
       quiet: conversationSince.quiet.value.map(view => view.thread.key),
       line: conversationSince.quietLine.value,
+      lineOpens: conversationSince.quietOpens.value,
     }),
     async toggleQuietLine() {
       conversationSince.toggleQuiet()
