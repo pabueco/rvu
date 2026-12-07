@@ -48,6 +48,10 @@ export interface FilteredGroups {
 
 const isPinned = (group: ViewGroup) => group.key === OVERVIEW_GROUP || group.key === 'main'
 
+/** A settled section is folded to hide what's done, but its listed threads are the news. */
+const isSettled = (group: ViewGroup) => group.key === 'done' || group.key === 'resolved'
+const opened = (group: ViewGroup): ViewGroup => ({ ...group, collapsedByDefault: false })
+
 export function filterGroups(groups: ViewGroup[], filter: SinceFilter): FilteredGroups {
   const kept: ViewGroup[] = []
   const quiet: ThreadView[] = []
@@ -65,12 +69,18 @@ export function filterGroups(groups: ViewGroup[], filter: SinceFilter): Filtered
     listed += shown.length
     if (shown.length === 0) continue
 
-    // A settled section is folded to hide what's done, but its listed threads are the news.
-    const settled = group.key === 'done' || group.key === 'resolved'
-    kept.push({ ...group, threads: shown, ...(settled && { collapsedByDefault: false }) })
+    const narrowed = { ...group, threads: shown }
+    kept.push(isSettled(group) ? opened(narrowed) : narrowed)
   }
 
   return { groups: kept, quiet, listed }
+}
+
+/** Every thread, as with the quiet line unfolded, where a settled section still opens for a listed thread. */
+export function openListedSections(groups: ViewGroup[], filter: SinceFilter): ViewGroup[] {
+  return groups.map(group =>
+    isSettled(group) && group.threads.some(view => isListed(view, filter)) ? opened(group) : group,
+  )
 }
 
 export type CompareStatus = 'loading' | 'failed' | 'ready'
@@ -113,8 +123,14 @@ export function waitedOn(view: ThreadView, viewer: string): string[] {
   return [...new Set(others)]
 }
 
-/** The key of the timeline item the "Since…" line sits before: the first one after `since`. */
-export function sinceLineBefore(items: TimelineItem[], since: string): string | null {
-  const next = items.find(item => (item.kind === 'message' ? item.event.at : item.at) > since)
+/**
+ * The key of the timeline item the "Since…" line sits before: the first one after `since`, or at it when
+ * `inclusive`. A push starts at its own marker, while a review's own message shares the review's time.
+ */
+export function sinceLineBefore(items: TimelineItem[], since: string, { inclusive = false } = {}): string | null {
+  const next = items.find(item => {
+    const at = item.kind === 'message' ? item.event.at : item.at
+    return inclusive ? at >= since : at > since
+  })
   return next?.key ?? null
 }

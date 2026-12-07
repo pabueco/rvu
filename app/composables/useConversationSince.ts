@@ -2,10 +2,11 @@ import type { ChangesState } from '@core/views/changesSince'
 import { collapseKeys } from '@core/views/collapseKeys'
 import {
   filterGroups,
+  openListedSections,
   quietLine as quietLineOf,
   sinceTime,
   type CompareStatus,
-  type FilteredGroups,
+  type SinceFilter,
 } from '@core/views/conversationSince'
 import { sinceWhen } from '@core/views/filesSince'
 import { pointLabel } from '@core/views/startingPointMenu'
@@ -31,27 +32,37 @@ export function useConversationSince() {
     const from = point.value
     if (selection.value.kind !== 'pr' || from.kind === 'all') return null
 
-    return { since: sinceTime(choice.value, from, pushes.value), label: pointLabel(choice.value, pushes.value) }
+    return {
+      since: sinceTime(choice.value, from, pushes.value),
+      label: pointLabel(choice.value, pushes.value),
+      // A push starts at its own marker.
+      inclusive: choice.value.kind === 'push',
+    }
   })
 
   const status = computed(() => compareStatus(summaryChanges.value))
 
-  const filtered = computed<FilteredGroups | null>(() => {
+  const sinceFilter = computed<SinceFilter | null>(() => {
     if (!filter.value) return null
 
     const changes = summaryChanges.value
     const changedThreads = changes?.kind === 'ready' ? new Set(changes.changes.threads) : null
-    return filterGroups(currentGroups.value, { since: filter.value.since, changedThreads })
+    return { since: filter.value.since, changedThreads }
   })
+
+  const filtered = computed(() => sinceFilter.value && filterGroups(currentGroups.value, sinceFilter.value))
 
   const quietKey = () => collapseKeys.quietThreads(currentPr.value?.key ?? '')
 
   const quietFolded = computed(() => isCollapsed(quietKey(), true))
 
-  /** `currentGroups`, filtered while there's a filter and the quiet line is folded. */
+  /** `currentGroups`, filtered while there's a filter and the quiet line is folded. Unfolded, a listed thread still opens its section. */
   const groups = computed(() => {
-    if (!filtered.value || !quietFolded.value) return currentGroups.value
-    return filtered.value.groups
+    const since = sinceFilter.value
+    if (!since || !filtered.value) return currentGroups.value
+    if (quietFolded.value) return filtered.value.groups
+
+    return openListedSections(currentGroups.value, since)
   })
 
   const quiet = computed(() => filtered.value?.quiet ?? [])
@@ -75,8 +86,8 @@ export function useConversationSince() {
     quiet,
     quietLine,
     quietFolded,
-    /** Comparing, the line folds nothing yet, so there's nothing to open. */
-    comparing: computed(() => status.value === 'loading'),
+    /** Comparing since the starting point: the line folds nothing yet, and the counts aren't known. */
+    comparing: computed(() => filter.value !== null && status.value === 'loading'),
     toggleQuiet: () => toggle(quietKey(), true),
     listedCount,
   }

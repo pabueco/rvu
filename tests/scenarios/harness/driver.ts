@@ -13,6 +13,7 @@ import type { FileSource } from '@core/domain/prFiles'
 import type { StartingPointChoice } from '@core/domain/startingPoint'
 import type { SyncProgress } from '@core/sync/engine'
 import type { RepoSuggestion } from '@core/sync/interfaces'
+import { collapseKeys } from '@core/views/collapseKeys'
 import type { CommentFilter, CommentMenu } from '@core/views/diffComments'
 import { filesOf } from '@core/views/fileTree'
 import type { PrTab } from '@core/views/selection'
@@ -147,9 +148,13 @@ export interface App {
   showTab(tab: PrTab): Promise<void>
   /**
    * The Conversation tab of the PR on screen: the threads it lists, by key and the description left out,
-   * those folded into its quiet line, and that line's words.
+   * the sections shown collapsed, those folded into its quiet line, and that line's words.
    */
-  conversationTab(): { listed: string[]; quiet: string[]; line: string | null }
+  conversationTab(): { listed: string[]; collapsed: string[]; quiet: string[]; line: string | null }
+  /** Opens or folds the Conversation tab's quiet line. */
+  toggleQuietLine(): Promise<void>
+  /** The counts beside the PR's tabs. Undefined where none shows. */
+  tabCounts(): { conversation: number | undefined; files: string | undefined }
   // Files
   prTab(): PrTab
   /** Opens PR `o/r#<number>` on its Files tab. */
@@ -404,6 +409,8 @@ type Preferences = Started['preferences']
 type PrFiles = ReturnType<typeof import('~/composables/usePrFiles').usePrFiles>
 type StartingPoint = ReturnType<typeof import('~/composables/useStartingPoint').useStartingPoint>
 type ConversationSince = ReturnType<typeof import('~/composables/useConversationSince').useConversationSince>
+type TabCounts = ReturnType<typeof import('~/composables/usePrTabCounts').usePrTabCounts>
+type Collapsed = ReturnType<typeof import('~/composables/useCollapsed').useCollapsed>
 type PrCommandsModule = typeof import('~/composables/usePrCommands')
 type PrCommands = ReturnType<PrCommandsModule['usePrCommands']>
 type MessageActions = ReturnType<typeof import('~/composables/useMessageActions').useMessageActions>
@@ -541,6 +548,8 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
   let prFiles: PrFiles
   let startingPoint: StartingPoint
   let conversationSince: ConversationSince
+  let tabCounts: TabCounts
+  let collapsed: Collapsed
   let prCommandsModule: PrCommandsModule
   let prCommands: PrCommands
   let prSelection: PrSelection
@@ -563,6 +572,8 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     ;(await import('~/composables/usePrSummary')).usePrSummary()
     startingPoint = (await import('~/composables/useStartingPoint')).useStartingPoint()
     conversationSince = (await import('~/composables/useConversationSince')).useConversationSince()
+    tabCounts = (await import('~/composables/usePrTabCounts')).usePrTabCounts()
+    collapsed = (await import('~/composables/useCollapsed')).useCollapsed()
     prCommandsModule = await import('~/composables/usePrCommands')
     prCommands = prCommandsModule.usePrCommands()
     prSelection = (await import('~/composables/usePrSelection')).usePrSelection()
@@ -768,9 +779,21 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
         .flatMap(group => group.threads)
         .filter(view => view.thread.kind !== 'description')
         .map(view => view.thread.key),
+      collapsed: conversationSince.groups.value
+        .filter(
+          group =>
+            group.label &&
+            collapsed.isCollapsed(collapseKeys.threadSection(group.key), group.collapsedByDefault ?? false),
+        )
+        .map(group => group.key),
       quiet: conversationSince.quiet.value.map(view => view.thread.key),
       line: conversationSince.quietLine.value,
     }),
+    async toggleQuietLine() {
+      conversationSince.toggleQuiet()
+      await settle()
+    },
+    tabCounts: () => ({ conversation: tabCounts.conversation.value, files: tabCounts.files.value }),
     // Files
     prTab: () => workspace.prTab.value,
     async openFiles(number) {

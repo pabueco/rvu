@@ -9,6 +9,7 @@ import {
   filterGroups,
   forAgentThreads,
   isListed,
+  openListedSections,
   quietLine,
   sinceLineBefore,
   sinceTime,
@@ -142,6 +143,22 @@ describe('filterGroups', () => {
   })
 })
 
+describe('openListedSections', () => {
+  const listed = view('r1', { state: 'resolved', messages: [said('r1', AFTER)] })
+  const done = view('d1', { state: 'done', messages: [said('d1', BEFORE)] })
+  const groups = runView(prView(PULL.key, 'PR'), [view('n'), listed, done])
+  const result = openListedSections(groups, filter())
+
+  it('keeps every thread', () => {
+    expect(result.flatMap(g => g.threads)).toEqual(groups.flatMap(g => g.threads))
+  })
+
+  it('opens a settled section that holds a listed thread, and leaves one that doesn’t folded', () => {
+    expect(result.find(g => g.key === 'resolved')?.collapsedByDefault).toBe(false)
+    expect(result.find(g => g.key === 'done')?.collapsedByDefault).toBe(true)
+  })
+})
+
 describe('quietLine', () => {
   const quiet = [view('a'), view('b'), view('c', { state: 'waiting' })]
   const input = { when: 'since your review', viewer: 'me', status: 'ready' as const }
@@ -207,5 +224,13 @@ describe('sinceLineBefore', () => {
 
   it('is null when nothing came after', () => {
     expect(sinceLineBefore(items, '2026-12-01T13:00:00Z')).toBeNull()
+  })
+
+  it('leaves out an item at since itself', () => {
+    expect(sinceLineBefore(items, AFTER)).toBe('c')
+  })
+
+  it('takes an item at since itself when inclusive, as a push starts at its own marker', () => {
+    expect(sinceLineBefore(items, AFTER, { inclusive: true })).toBe('b')
   })
 })

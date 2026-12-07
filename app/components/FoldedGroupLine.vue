@@ -15,16 +15,20 @@ const style = computed(() => (props.indent === undefined ? undefined : { padding
 </script>
 
 <template>
-  <!-- Loading, there's nothing to open yet, but it shouldn't look faded. -->
+  <!--
+    Loading, there's nothing to open yet, but it shouldn't look faded. A long line wraps rather than
+    cutting off its last words, with the chevron by its first line.
+  -->
   <UButton
-    :label="label"
     :icon="icon"
     color="neutral"
     variant="ghost"
-    class="w-full justify-start text-sm text-dimmed disabled:cursor-default disabled:opacity-100"
+    class="w-full items-start justify-start text-sm text-dimmed disabled:cursor-default disabled:opacity-100"
     :style="style"
     :disabled="loading"
     :aria-expanded="expanded"
     @click="$emit('toggle')"
-  />
+  >
+    <span class="text-start">{{ label }}</span>
+  </UButton>
 </template>

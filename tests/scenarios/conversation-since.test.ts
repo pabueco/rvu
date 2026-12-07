@@ -52,10 +52,16 @@ describe('the conversation since a starting point', () => {
     expect(shown.line).toBe('1 thread quiet since your review')
   })
 
-  it('a resolved thread whose code changed is listed', async () => {
+  it('a resolved thread whose code changed is listed, its section open, folded or unfolded', async () => {
     const { app, changed } = await sinceYourReview({ resolved: true })
 
     expect(app.conversationTab().listed).toContain(changed.key)
+    expect(app.conversationTab().collapsed).not.toContain('resolved')
+
+    await app.toggleQuietLine()
+
+    expect(app.conversationTab().quiet).not.toEqual([])
+    expect(app.conversationTab().collapsed).not.toContain('resolved')
   })
 
   it('j moves only through listed threads', async () => {
@@ -67,14 +73,22 @@ describe('the conversation since a starting point', () => {
     expect(app.place().threadKey).not.toBe(quiet.key)
   })
 
-  it('the tab counts follow the filter', async () => {
-    const { app } = await sinceYourReview()
-    const { useConversationSince } = await import('~/composables/useConversationSince')
-    const { usePrFiles } = await import('~/composables/usePrFiles')
+  it('the tab counts follow the filter, and show none while comparing', async () => {
+    const { world } = await reviewedWithQuietThread()
+    const app = await boot(world)
+    await app.openPr(1)
+    expect(app.tabCounts()).toEqual({ conversation: 2, files: '0/2' })
 
-    expect(useConversationSince().listedCount.value).toBe(1)
-    expect(usePrFiles().changedProgress.value).toEqual({ seen: 0, total: 1 })
+    const release = world.git.holdFetch()
+    await app.pickStartingPoint({ kind: 'review' })
+    expect(app.tabCounts()).toEqual({ conversation: undefined, files: undefined })
+
+    release()
     await app.settle()
+    expect(app.tabCounts()).toEqual({ conversation: 1, files: '0/1' })
+
+    await app.pickStartingPoint({ kind: 'all' })
+    expect(app.tabCounts()).toEqual({ conversation: 2, files: '0/2' })
   })
 
   it('x goes back to all changes', async () => {

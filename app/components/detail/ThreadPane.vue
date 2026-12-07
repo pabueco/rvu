@@ -61,7 +61,7 @@ const sinceLine = computed(() => {
   const since = filter.value
   if (!since || props.view.pr.key !== currentPr.value?.key) return null
 
-  const before = sinceLineBefore(timeline.value, since.since)
+  const before = sinceLineBefore(timeline.value, since.since, { inclusive: since.inclusive })
   return before === null ? null : { before, label: since.label }
 })
 
