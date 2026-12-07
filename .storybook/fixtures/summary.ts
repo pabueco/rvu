@@ -2,14 +2,13 @@ import { codeThread, comment } from '@core/testing/builders'
 import type { FileChange } from '@core/domain/prFiles'
 import type { SeenHeads } from '@core/domain/startingPoint'
 import type { Actor, ConvEvent, PullRequest, PullSnapshot, PushActivity, ThreadRecord } from '@core/domain/types'
-import type { PrFiles } from '~/composables/prFiles/load'
 import type { StoryHistory } from '../platform/tauri'
 import { fileTextsAt } from './files'
 import { anna, coderabbit, fixAgent, jonas, linus, sam } from './people'
 import { prs, snapshotOf, threads } from './prs'
 import { daysAgo, hoursAgo, minutesAgo } from './time'
 
-// Three PRs as the starting-point menu and the summary card find them: one sam reviewed and
+// Three PRs as the starting-point picker and the tabs it filters find them: one sam reviewed and
 // was asked to look at again, sam's own PR an agent pushed fixes to, and one sam never opened.
 // Each comes with the history its heads need.
 
@@ -204,34 +203,6 @@ export const twoChangedSinceReview: SummaryFixture = {
   },
 }
 
-const samsPendingReply: ConvEvent = {
-  ...said(rateCode, sam, minutesAgo(3), 'A minute is plenty for Retry-After.', 's3'),
-  pending: true,
-}
-
-/** The same, where sam answered jonas on export.ts into a review that isn't submitted yet. */
-export const replyInPendingReview: SummaryFixture = {
-  ...reviewedThenPushed,
-  snapshot: {
-    ...reviewedThenPushed.snapshot,
-    events: [...reviewedThenPushed.snapshot.events, samsPendingReply],
-    pendingReview: {
-      id: `${rateLimit.key}:pending-review`,
-      comments: [
-        {
-          id: samsPendingReply.id,
-          threadKey: rateCode.key,
-          path: EXPORT,
-          line: 11,
-          body: samsPendingReply.body ?? '',
-          bodyHtml: samsPendingReply.bodyHtml ?? '',
-          url: rateCode.url,
-        },
-      ],
-    },
-  },
-}
-
 /** The same, where jonas reworked the line under sam's comment without answering it: its code changed, and nothing waits on sam there. */
 export const reworkedWithoutAnswer: SummaryFixture = {
   ...twoChangedSinceReview,
@@ -309,46 +280,6 @@ export const parentPushMissing: SummaryFixture = {
   },
 }
 
-// The same PR once sam reviewed its latest head, with a question jonas hasn't answered.
-
-const samsLatestReview: ConvEvent = {
-  ...samsReview,
-  id: `${rateLimit.key}:review:sam-latest`,
-  at: minutesAgo(15),
-  body: 'The 429 reads well now.',
-  bodyHtml: '<p>The 429 reads well now.</p>',
-  reviewState: 'COMMENTED',
-  commit: 's3',
-}
-const samsLatestQuestion: ConvEvent = {
-  ...said(rateCode, sam, minutesAgo(15), 'Does the bucket survive a deploy?', 's1'),
-  reviewId: samsLatestReview.id,
-}
-
-/** Someone else's PR the viewer reviewed at its latest head, with nothing waiting on them. */
-export const reviewedLatest: SummaryFixture = {
-  ...reviewedThenPushed,
-  snapshot: {
-    ...reviewedThenPushed.snapshot,
-    pr: { ...rateLimit, reviewRequests: [] },
-    events: [...reviewedThenPushed.snapshot.events, samsLatestReview, samsLatestQuestion],
-    reviewRequestedAt: {},
-    reviewRequestedBy: {},
-  },
-}
-
-/** The same after jonas answered, without pushing: a reply waits on the viewer, and the code is as they reviewed it. */
-export const answeredSinceReview: SummaryFixture = {
-  ...reviewedLatest,
-  snapshot: {
-    ...reviewedLatest.snapshot,
-    events: [
-      ...reviewedLatest.snapshot.events,
-      said(rateCode, jonas, minutesAgo(5), 'It doesn’t, the bucket lives in memory. Fine for now?', 's1'),
-    ],
-  },
-}
-
 // sam's session-store PR. coderabbit commented on the first push, and an agent pushed twice
 // since: p2 changed the line under the comment, p3 added a test.
 
@@ -398,53 +329,15 @@ export const agentPushed: SummaryFixture = {
   },
 }
 
-/** The same after sam resolved coderabbit's comment and marked both changed files viewed: nothing's left to check. */
-export const agentPushedChecked: SummaryFixture & { prFiles: PrFiles } = {
+/** The same with coderabbit's comment resolved and every review left out: nothing needs sam, and the PR waits on its reviewers. */
+export const agentPushedWaiting: SummaryFixture = {
   ...agentPushed,
   snapshot: {
     ...agentPushed.snapshot,
     threads: agentPushed.snapshot.threads.map(thread =>
       thread.key === storeThread.key ? { ...thread, isResolved: true } : thread,
     ),
-  },
-  prFiles: {
-    prKey: sessionStore.key,
-    headOid: sessionStore.headOid,
-    remote: { status: 'ready', value: storeAtHead },
-    local: { status: 'unavailable', reason: 'no_checkout' },
-    viewed: Object.fromEntries(storeAtHead.map(file => [file.path, 'viewed'])),
-    localMarks: {},
-  },
-}
-
-/** The same before anna's approval, with coderabbit's comment resolved: nothing needs sam, and the PR waits on its reviewer. */
-export const agentPushedWaiting: SummaryFixture = {
-  ...agentPushed,
-  snapshot: {
-    ...agentPushedChecked.snapshot,
-    events: agentPushedChecked.snapshot.events.filter(event => event.kind !== 'review'),
-  },
-}
-
-/** Line 2 of store.ts, far from anything the agent's pushes touched. */
-const typeThread = codeThread(sessionStore, 'T41b', {
-  path: 'app/session/store.ts',
-  lineRange: { start: 2, end: 2 },
-  originalRange: { start: 2, end: 2 },
-  place: { subject: 'lines', side: 'new', startSide: 'new', start: 2, end: 2 },
-  url: `${sessionStore.url}#discussion_T41b`,
-})
-
-/** The same, where coderabbit also commented on a line no push changed, which is still open for an agent. */
-export const agentPushedWithWorkLeft: SummaryFixture = {
-  ...agentPushed,
-  snapshot: {
-    ...agentPushed.snapshot,
-    threads: [...agentPushed.snapshot.threads, typeThread],
-    events: [
-      ...agentPushed.snapshot.events,
-      said(typeThread, coderabbit, hoursAgo(70), 'Export the `Session` type from here too.', 'p1'),
-    ],
+    events: agentPushed.snapshot.events.filter(event => event.kind !== 'review'),
   },
 }
 

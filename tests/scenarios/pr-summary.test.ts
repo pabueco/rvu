@@ -55,19 +55,19 @@ const changedThreads = (changes: { kind: string; changes?: { threads: readonly s
   changes?.kind === 'ready' ? changes.changes?.threads : null
 
 describe('the summary of what changed', () => {
-  it('the card and the files tab share one answer', async () => {
+  it('the tab row and the files tab share one answer', async () => {
     const { world } = await reviewedThenPushed()
     const app = await boot(world)
     await app.openPr(1)
     await app.pickStartingPoint({ kind: 'review', login: 'me' })
     const { usePrSummary } = await import('~/composables/usePrSummary')
 
-    const card = usePrSummary()
+    const tabRow = usePrSummary()
     const files = usePrSummary()
     await app.settle()
 
-    expect(card.changes.value?.kind).toBe('ready')
-    expect(files.changes.value).toBe(card.changes.value)
+    expect(tabRow.changes.value?.kind).toBe('ready')
+    expect(files.changes.value).toBe(tabRow.changes.value)
     // Since the review on h1: one diff for each side.
     expect(world.git.calls('diff')).toBe(2)
   })
@@ -353,11 +353,10 @@ describe('the summary of what changed', () => {
 
     const app = await boot(world)
     await app.setCheckout('o/r', CHECKOUT)
-    await summaryOn(app, 1)
-    const { summarySeenPaths } = await import('~/composables/usePrSummary')
+    await app.openPr(1)
 
     expect(app.prTab()).toBe('conversation')
-    expect([...summarySeenPaths.value]).toEqual(['a.ts'])
+    expect(app.tabCounts().files).toBe('1/2')
     expect(world.git.calls('localPr')).toBe(0)
     expect(world.git.calls('diff')).toBe(0)
     expect(world.github.writes).toEqual([])

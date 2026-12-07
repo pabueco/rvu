@@ -9,7 +9,6 @@ import {
   type EffectScope,
   type MaybeRefOrGetter,
 } from 'vue'
-import { seenState } from '@core/domain/fileSeen'
 import { prPushes, type PrPush } from '@core/domain/prPushes'
 import type { SinceHead, StartingPoint } from '@core/domain/startingPoint'
 import type { PullSnapshot } from '@core/domain/types'
@@ -17,7 +16,6 @@ import { followedThreads, loadChangesSince, type ChangesSinceResult, type Change
 import type { MenuCompare } from '@core/views/startingPointMenu'
 import { savedParentHeads } from '@core/views/threadChanges'
 import { nowIso } from '~/lib/time'
-import { seenContext } from './prFiles/load'
 import { usePrFiles } from './usePrFiles'
 import { useStartingPoint } from './useStartingPoint'
 import { useWorkspace } from './useWorkspace'
@@ -46,7 +44,7 @@ async function changesBetween(
       parentHeads: ref => savedParentHeads(snapshots.value.values(), repo, ref),
     })
   } catch (error) {
-    // Otherwise the picker, the status line and the diff would say "Comparing…" for good.
+    // Otherwise the picker, the tab counts and the diff would say "Comparing…" for good.
     return { kind: 'failed', reason: error instanceof Error ? error.message : String(error) }
   }
 }
@@ -57,7 +55,6 @@ interface Shared {
   picked: ComputedRef<string | null>
   /** What the suggestion compares while the PR shows All changes, or null. */
   suggested: ComputedRef<string | null>
-  seenPaths: ComputedRef<ReadonlySet<string>>
 }
 
 /** Started by the first `usePrSummary()`, and kept for the app's life, as the summary outlives whatever first showed it. */
@@ -89,11 +86,6 @@ export const summaryChanges = computed(() => answerFor(shared.value?.picked.valu
 
 /** The suggestion's comparison, while the PR shows All changes. Null without a suggestion. */
 export const suggestionChanges = computed(() => answerFor(shared.value?.suggested.value))
-
-const NONE_SEEN: ReadonlySet<string> = new Set()
-
-/** The paths marked seen on the PR on screen, while something shows the summary. */
-export const summarySeenPaths = computed(() => shared.value?.seenPaths.value ?? NONE_SEEN)
 
 /**
  * For whatever shows the summary: the tab row and the Files tab. Showing it after arriving at
@@ -127,7 +119,10 @@ export function resetPrSummary() {
 
 function startShared(): Shared {
   const scope = effectScope(true)
-  const started = scope.run(() => ({ ...compareOnScreen(), seenPaths: seenPathsOnScreen() }))
+  const started = scope.run(() => {
+    loadFilesOnScreen()
+    return compareOnScreen()
+  })
   if (!started) throw new Error('The summary’s scope stopped before it started.')
 
   return { scope, ...started }
@@ -216,8 +211,8 @@ function compareOnScreen() {
   return { picked, suggested }
 }
 
-/** The paths marked seen on the PR on screen, read from the Files tab's own state, so marking a file seen there counts here at once. */
-function seenPathsOnScreen() {
+/** Loads the PR's files as it opens, so the Files tab's count shows before the tab does. */
+function loadFilesOnScreen() {
   const { selection, currentPr } = useWorkspace()
   const prFiles = usePrFiles()
 
@@ -228,16 +223,6 @@ function seenPathsOnScreen() {
     },
     { immediate: true },
   )
-
-  return computed<ReadonlySet<string>>(() => {
-    const pr = currentPr.value
-    const files = prFiles.state.value
-    if (!pr || files?.prKey !== pr.key || files.headOid !== pr.headOid) return new Set()
-    if (files.remote.status !== 'ready') return new Set()
-
-    const seen = files.remote.value.filter(file => seenState(file, seenContext.value) === 'seen')
-    return new Set(seen.map(file => file.path))
-  })
 }
 
 /**
