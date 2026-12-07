@@ -49,7 +49,7 @@ describe('forAgentThreads', () => {
   const t1 = view('t1')
   const t2 = view('t2')
 
-  it('takes open comments whose code didn’t change', () => {
+  it('leaves out code threads whose code changed since', () => {
     expect(forAgentThreads([t1, t2], ready([t1.thread.key]))).toEqual([t2])
   })
 

@@ -7,6 +7,7 @@ import {
   drafts,
   prs,
   quietSinceReview,
+  sessionStoreWithComments,
   snapshots,
   synced,
   threads,
@@ -99,6 +100,18 @@ export const ComparingSinceYourReview = meta.story({
         ...quietSinceReview.history,
         diffs: Object.fromEntries(Object.keys(quietSinceReview.history.diffs).map(range => [range, 'pending'])),
       },
+    }),
+  ],
+})
+
+/** The viewer's own PR with two code comments waiting on them, which Copy for agent takes from the Needs you header. */
+export const OwnPrNeedsYou = meta.story({
+  decorators: [
+    withWorkspace({
+      snapshots: [sessionStoreWithComments],
+      selection: { kind: 'pr', prKey: sessionStoreWithComments.pr.key },
+      // The tab row compares the PR, which isn't in this frame.
+      setup: () => void usePrSummary(),
     }),
   ],
 })

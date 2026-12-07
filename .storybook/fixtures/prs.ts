@@ -252,6 +252,20 @@ export const snapshotOf = {
 
 export const snapshots: PullSnapshot[] = Object.values(snapshotOf)
 
+/** The viewer's own PR with two code comments from reviewers, both waiting on them. */
+const sessionStoreCommented = codeThread(sessionStore, 'T41a', 'app/session/store.ts', 14, HUNK)
+const sessionStoreAsked = codeThread(sessionStore, 'T41b', 'app/session/store.ts', 31, HUNK)
+
+export const sessionStoreWithComments: PullSnapshot = {
+  ...snapshotOf.sessionStore,
+  threads: [sessionStoreMain, sessionStoreCommented, sessionStoreAsked],
+  events: [
+    ...snapshotOf.sessionStore.events,
+    said(sessionStoreCommented, anna, hoursAgo(2), 'Should an expired session also clear the store?'),
+    said(sessionStoreAsked, jonas, minutesAgo(30), 'Can this return the reason it was null?'),
+  ],
+}
+
 /**
  * The rate-limit PR with Linear's linkback comment naming its two issues, which PR view lifts
  * out as a group of links. Apart from the rest, so the inbox's stories stay as they are.

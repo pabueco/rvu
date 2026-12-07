@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { canResolve } from '@core/domain/types'
+import { threadsForAgent } from '@core/domain/threadForAgent'
 import { collapseKeys } from '@core/views/collapseKeys'
 import { folderEmptyMessage, isThreadFolder } from '@core/views/folders'
+import { forAgentThreads } from '@core/views/conversationSince'
 import { OVERVIEW_GROUP, type ViewGroup } from '@core/views/threadViews'
 import { plural } from '@core/domain/words'
+import { summaryChanges } from '~/composables/usePrSummary'
 
 const {
   currentGroups,
@@ -16,9 +19,11 @@ const {
   filterableFolder,
   currentRoleCounts,
   resolveThreads,
+  ownsCurrentPr,
 } = useWorkspace()
 const { folderFilters, folderSorts } = usePreferences()
 const toast = useToast()
+const copy = useCopy()
 const { draftStatuses } = useDrafts()
 const { isCollapsed, toggle } = useCollapsed()
 // Off a PR page, and on All changes, these are the workspace's own groups.
@@ -41,6 +46,14 @@ const toResolve = (group: ViewGroup) => (group.resolvable ? group.threads.filter
 async function resolveGroup(group: ViewGroup) {
   const { failed, error } = await resolveThreads(toResolve(group))
   if (failed) toast.add({ title: `Couldn’t resolve ${plural(failed, 'thread')}: ${error}`, color: 'error' })
+}
+
+// The Needs you comments an agent can act on: the code threads whose code didn't change since the starting point.
+const toCopyForAgent = (group: ViewGroup) => {
+  if (group.key !== 'needs_you' || selection.value.kind !== 'pr' || !ownsCurrentPr.value) return []
+
+  const codeThreads = group.threads.filter(view => view.thread.kind === 'code')
+  return forAgentThreads(codeThreads, summaryChanges.value)
 }
 
 const emptyMessage = computed(() => {
@@ -95,8 +108,17 @@ const emptyMessage = computed(() => {
               :collapsed="isCollapsed(groupKey(group.key), group.collapsedByDefault ?? false)"
               @toggle="toggle(groupKey(group.key), group.collapsedByDefault ?? false)"
             >
-              <template v-if="toResolve(group).length" #actions>
-                <AppTooltip text="Resolve these threads on GitHub">
+              <template v-if="toResolve(group).length || toCopyForAgent(group).length" #actions>
+                <AppTooltip v-if="toCopyForAgent(group).length" text="Copy these comments for an agent">
+                  <UButton
+                    :label="`Copy ${toCopyForAgent(group).length} for agent`"
+                    size="xs"
+                    variant="ghost"
+                    color="neutral"
+                    @click="copy(threadsForAgent(toCopyForAgent(group)), 'comments for an agent', { showText: false })"
+                  />
+                </AppTooltip>
+                <AppTooltip v-if="toResolve(group).length" text="Resolve these threads on GitHub">
                   <UButton
                     :label="`Resolve ${toResolve(group).length}`"
                     size="xs"
