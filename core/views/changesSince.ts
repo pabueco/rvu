@@ -1,10 +1,10 @@
-// What changed in a PR between two of its heads: which pushes only restacked, the counted threads whose code changed, and the files.
+// What changed in a PR between two of its heads: which pushes only restacked, the followed threads whose code changed, and the files.
 import { changesUnderThread, type Compared, type LineRegion } from '../domain/changeUnderThread'
 import { sameChanges, sameFileChanges } from '../domain/ownChanges'
 import { sameFile, type FileChange } from '../domain/prFiles'
 import { pushesAfter, type PrPush } from '../domain/prPushes'
 import type { SinceHead } from '../domain/startingPoint'
-import type { ThreadState } from '../domain/threadState'
+import { sameLogin, type ThreadState } from '../domain/threadState'
 import type { ThreadView } from '../domain/threadView'
 import type { ConvEvent, PullSnapshot } from '../domain/types'
 import {
@@ -68,7 +68,7 @@ export function countedThreads(views: ThreadView[]): ThreadView[] {
 function isFollowedResolved(view: ThreadView, viewer: string): boolean {
   if (view.thread.kind !== 'code' || view.state !== 'resolved') return false
 
-  return view.messages.some(message => message.actor?.login === viewer)
+  return view.messages.some(message => sameLogin(message.actor?.login, viewer))
 }
 
 /** The threads whose code a comparison follows: the counted ones, and resolved code threads the viewer wrote in. */
@@ -171,7 +171,7 @@ function changedPaths(older: FileChange[], newer: FileChange[]): string[] {
   return [...changed, ...[...removed].map(file => file.path)]
 }
 
-/** A followed thread whose code can be followed, and the sides it's compared between. */
+/** A thread on a line of code, where it was written, and the sides its code is compared between. */
 interface FollowedThread {
   key: string
   path: string

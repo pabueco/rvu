@@ -443,6 +443,12 @@ describe('followedThreads', () => {
 
     expect(followedThreads([open, mine, theirs], me.login)).toEqual([open, mine])
   })
+
+  it('knows the viewer’s resolved threads whatever case their login is in', () => {
+    const mine = resolvedOnC1(me).view
+
+    expect(followedThreads([mine], me.login.toUpperCase())).toEqual([mine])
+  })
 })
 
 describe('messageHead', () => {
