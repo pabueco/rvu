@@ -167,6 +167,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     openWorktree: commands.openWorktree,
     copyBranch: () => void commands.copyBranch(),
     copyCheckout: () => void commands.copyCheckout(),
+    copyLocalCheckout: () => void commands.copyLocalCheckout(),
     copyPrLink: () => void commands.copyPrLink(),
     copyGitHubLink: () => void commands.copyGitHubLink(),
     copyTitle: () => void commands.copyTitle(),

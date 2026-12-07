@@ -96,6 +96,7 @@ describe('copying', () => {
     ['copy GitHub link', PR_URL, 'Copied link to GitHub'],
     ['copy thread link', THREAD_URL, 'Copied link to thread'],
     ['copy checkout', 'gh pr checkout 1', 'Copied checkout command'],
+    ['copy local checkout', 'git switch b1', 'Copied local checkout command'],
   ] as const)('%s copies %s and says so', async (command, text, title) => {
     const { world, thread } = await worldWithPr()
     const app = await boot(world)
@@ -107,16 +108,17 @@ describe('copying', () => {
     expect(world.toasts).toEqual([{ title, description: text, duration: 2000 }])
   })
 
-  it('on Graphite, the checkout command and the PR link are its own', async () => {
+  it('on Graphite, the checkout commands and the PR link are its own', async () => {
     const { world, pullRequest, thread } = await worldWithPr()
     world.github.updatePullRequest(pullRequest.key, {}, [graphiteComment(pullRequest.key)])
     const app = await boot(world)
     await app.openThread(thread.key)
 
     await app.command('copy checkout', 1)
+    await app.command('copy local checkout', 1)
     await app.command('copy PR link', 1)
 
-    expect(world.copied).toEqual(['gt get b1', GRAPHITE_PR_URL])
+    expect(world.copied).toEqual(['gt get b1', 'gt co b1', GRAPHITE_PR_URL])
   })
 
   it("the open thread's path is copied with its lines, or plain", async () => {

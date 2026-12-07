@@ -3,6 +3,7 @@ import {
   checkoutCommand,
   firstCommentId,
   githubFileUrl,
+  localCheckoutCommand,
   messageWebUrl,
   prWebUrl,
   PROVIDER_MODE_LABELS,
@@ -166,6 +167,23 @@ describe('checkoutCommand', () => {
     [`it's`, `gt get 'it'\\''s'`],
   ])("quotes a branch named %s so pasting it can't run anything", (headRef, expected) => {
     expect(checkoutCommand({ ...pr, headRef }, 'graphite')).toBe(expected)
+  })
+})
+
+describe('localCheckoutCommand', () => {
+  const pr = { headRef: 'pb/feat-1', isCrossRepository: false }
+
+  it('uses the tool the repo uses', () => {
+    expect(localCheckoutCommand(pr, 'github')).toBe('git switch pb/feat-1')
+    expect(localCheckoutCommand(pr, 'graphite')).toBe('gt co pb/feat-1')
+  })
+
+  it("uses git for a fork, which gt doesn't track", () => {
+    expect(localCheckoutCommand({ ...pr, isCrossRepository: true }, 'graphite')).toBe('git switch pb/feat-1')
+  })
+
+  it("quotes the branch so pasting it can't run anything", () => {
+    expect(localCheckoutCommand({ ...pr, headRef: '$(whoami)' }, 'github')).toBe(`git switch '$(whoami)'`)
   })
 })
 

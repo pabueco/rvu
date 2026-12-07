@@ -90,3 +90,12 @@ export function checkoutCommand(
     ? `gt get ${shellQuote(pr.headRef)}`
     : `gh pr checkout ${pr.number}`
 }
+
+/** Switches to the PR's branch once it's here. `gh pr checkout` names a fork's branch after its head too. */
+export function localCheckoutCommand(
+  pr: Pick<PullRequest, 'headRef' | 'isCrossRepository'>,
+  provider: Provider,
+): string {
+  const branch = shellQuote(pr.headRef)
+  return provider === 'graphite' && !pr.isCrossRepository ? `gt co ${branch}` : `git switch ${branch}`
+}

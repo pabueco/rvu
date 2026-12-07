@@ -44,7 +44,8 @@ function showShortcuts() {
             <li>
               <strong class="font-medium">Provider:</strong> where a repo’s PRs get reviewed. Graphite is detected from
               your checkout or from its stack comments on PRs, and you can overrule that in a repo’s ⋯ menu. With
-              Graphite, links lead there and the checkout command uses <code class="font-mono text-xs">gt get</code>.
+              Graphite, links lead there and the checkout commands use <code class="font-mono text-xs">gt get</code> and
+              <code class="font-mono text-xs">gt co</code>.
             </li>
             <li>
               <strong class="font-medium">Stack names:</strong> install <code class="font-mono text-xs">apfel</code> and

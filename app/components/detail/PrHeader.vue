@@ -54,6 +54,7 @@ const actionsMenu = computed(() => {
       menuItem('copyTitle', 'Copy title', 'i-lucide-text-cursor', commands.copyTitle),
       menuItem('copyBranch', 'Copy branch name', 'i-lucide-git-branch', commands.copyBranch),
       menuItem('copyCheckout', 'Copy checkout command', 'i-lucide-terminal', commands.copyCheckout),
+      menuItem('copyLocalCheckout', 'Copy local checkout command', 'i-lucide-terminal', commands.copyLocalCheckout),
     ],
     [menuItem('refreshPr', 'Refresh', 'i-lucide-refresh-cw', commands.refresh)],
   ]

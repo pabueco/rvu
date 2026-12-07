@@ -1,6 +1,6 @@
 import { lineSpan, pathWithLines } from '@core/domain/codeLocation'
 import { firstChangedLine } from '@core/domain/prFiles'
-import { checkoutCommand, githubFileUrl, prWebUrl, type Provider } from '@core/domain/prLinks'
+import { checkoutCommand, githubFileUrl, localCheckoutCommand, prWebUrl, type Provider } from '@core/domain/prLinks'
 import { prStateChanges, type ChangeablePrState } from '@core/domain/prStatus'
 import { openReviewRequests } from '@core/domain/reviewers'
 import { isAuthor, isDirectlyRequested } from '@core/domain/roles'
@@ -42,6 +42,7 @@ const provider = computed<Provider>(() => (currentPr.value ? providerOf(currentP
 const hostName = computed(() => (currentPr.value ? hostNameOf(currentPr.value.repo) : 'GitHub'))
 const prUrl = computed(() => (currentPr.value ? prWebUrl(currentPr.value, provider.value) : null))
 const checkout = computed(() => (currentPr.value ? checkoutCommand(currentPr.value, provider.value) : null))
+const localCheckout = computed(() => (currentPr.value ? localCheckoutCommand(currentPr.value, provider.value) : null))
 
 const threadUrl = computed(() => (onScreen.thread.value ? threadUrlFor(onScreen.thread.value) : null))
 
@@ -327,6 +328,7 @@ export function usePrCommands() {
     copyThreadLink: () => copy(threadUrl.value, 'link to thread'),
     copyBranch: () => copy(currentPr.value?.headRef, 'branch name'),
     copyCheckout: () => copy(checkout.value, 'checkout command'),
+    copyLocalCheckout: () => copy(localCheckout.value, 'local checkout command'),
     copyPrLink: () => copy(prUrl.value, 'link to PR'),
     copyGitHubLink: () => copy(currentPr.value?.url, 'link to GitHub'),
     copyTitle: () => copy(currentPr.value?.title, 'title'),

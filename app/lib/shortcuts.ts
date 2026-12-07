@@ -38,6 +38,7 @@ export type ShortcutId =
   | 'openWorktree'
   | 'copyBranch'
   | 'copyCheckout'
+  | 'copyLocalCheckout'
   | 'copyPrLink'
   | 'copyGitHubLink'
   | 'copyTitle'
@@ -159,6 +160,7 @@ export const SHORTCUTS: Shortcut[] = [
 
   { id: 'copyBranch', keys: ['C', 'B'], label: 'Copy branch name', group: 'Copy' },
   { id: 'copyCheckout', keys: ['C', 'C'], label: 'Copy checkout command', group: 'Copy' },
+  { id: 'copyLocalCheckout', keys: ['C', 'O'], label: 'Copy local checkout command', group: 'Copy' },
   { id: 'copyPrLink', keys: ['C', 'L'], label: 'Copy link to PR', group: 'Copy' },
   { id: 'copyGitHubLink', keys: ['C', 'G'], label: 'Copy link to GitHub', group: 'Copy' },
   { id: 'copyTitle', keys: ['C', 'T'], label: 'Copy title', group: 'Copy' },
@@ -252,6 +254,7 @@ export const PR_COMMANDS: ShortcutId[] = [
   'openWorktree',
   'copyBranch',
   'copyCheckout',
+  'copyLocalCheckout',
   'copyPrLink',
   'copyGitHubLink',
   'copyTitle',

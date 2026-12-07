@@ -67,6 +67,7 @@ export type PrCommand =
   | 'copy thread link'
   | 'copy branch'
   | 'copy checkout'
+  | 'copy local checkout'
   | 'copy PR link'
   | 'copy GitHub link'
   | 'copy title'
@@ -455,6 +456,7 @@ const prCommandActions: Record<PrCommand, (commands: PrCommands) => unknown> = {
   'copy thread link': c => c.copyThreadLink(),
   'copy branch': c => c.copyBranch(),
   'copy checkout': c => c.copyCheckout(),
+  'copy local checkout': c => c.copyLocalCheckout(),
   'copy PR link': c => c.copyPrLink(),
   'copy GitHub link': c => c.copyGitHubLink(),
   'copy title': c => c.copyTitle(),

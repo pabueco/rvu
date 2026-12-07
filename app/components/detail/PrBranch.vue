@@ -19,6 +19,7 @@ const branchMenu = computed(() => [
   [
     menuItem('copyBranch', 'Copy branch name', 'i-lucide-git-branch', commands.copyBranch),
     menuItem('copyCheckout', 'Copy checkout command', 'i-lucide-terminal', commands.copyCheckout),
+    menuItem('copyLocalCheckout', 'Copy local checkout command', 'i-lucide-terminal', commands.copyLocalCheckout),
   ],
 ])
 </script>
