@@ -96,7 +96,7 @@ const pushItems = computed((): PickerItem[] => {
   const pr = currentPr.value
   if (!pr) return []
 
-  return pushMenuEntries(pushes.value, menuChanges.value, pr.baseRef).map((entry, index) => {
+  return pushMenuEntries(pushes.value, menuChanges.value, pr.baseRef, value.value).map((entry, index) => {
     if (entry.kind === 'restacks') {
       return {
         value: `restacks:${index}`,

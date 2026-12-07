@@ -191,7 +191,7 @@ describe('pushMenuEntries', () => {
     )
 
   it('folds restacks between pushes', () => {
-    expect(pushMenuEntries(pushes, restackedAt('push:p3'), 'main')).toEqual([
+    expect(pushMenuEntries(pushes, restackedAt('push:p3'), 'main', null)).toEqual([
       { kind: 'push', push: pushes[3] },
       { kind: 'restacks', count: 1, text: 'Restacked onto main · no changes of its own' },
       { kind: 'push', push: pushes[1] },
@@ -199,8 +199,17 @@ describe('pushMenuEntries', () => {
     ])
   })
 
+  it('keeps the picked push on its own row, though it only restacked', () => {
+    expect(pushMenuEntries(pushes, restackedAt('push:p2', 'push:p3'), 'main', 'push:p3')).toEqual([
+      { kind: 'push', push: pushes[3] },
+      { kind: 'push', push: pushes[2] },
+      { kind: 'restacks', count: 1, text: 'Restacked onto main · no changes of its own' },
+      { kind: 'push', push: pushes[0] },
+    ])
+  })
+
   it('folds a run of restacks into one entry', () => {
-    const entries = pushMenuEntries(pushes, restackedAt('push:p2', 'push:p3'), 'main')
+    const entries = pushMenuEntries(pushes, restackedAt('push:p2', 'push:p3'), 'main', null)
 
     expect(entries[1]).toEqual({
       kind: 'restacks',
@@ -213,7 +222,7 @@ describe('pushMenuEntries', () => {
   it("keeps a push it can't tell about, not as a restack", () => {
     const changes = restackedAt('push:p2', 'push:p3').set('push:p3', { kind: 'unknown_parent' })
 
-    expect(pushMenuEntries(pushes, changes, 'main')).toEqual([
+    expect(pushMenuEntries(pushes, changes, 'main', null)).toEqual([
       { kind: 'push', push: pushes[3] },
       { kind: 'push', push: pushes[2] },
       { kind: 'restacks', count: 1, text: 'Restacked onto main · no changes of its own' },
@@ -222,14 +231,14 @@ describe('pushMenuEntries', () => {
   })
 
   it('keeps a push whose changes aren’t loaded', () => {
-    const entries = pushMenuEntries(pushes, new Map(), 'main')
+    const entries = pushMenuEntries(pushes, new Map(), 'main', null)
 
     expect(entries.map(entry => entry.kind)).toEqual(['push', 'push', 'push', 'push'])
   })
 
   it('leaves out the push that made the branch and those past the limit', () => {
     const many = Array.from({ length: MENU_PUSHES + 3 }, (_, i) => push(i + 1, i === 0 ? { before: null } : {}))
-    const entries = pushMenuEntries(many, new Map(), 'main')
+    const entries = pushMenuEntries(many, new Map(), 'main', null)
 
     expect(entries).toHaveLength(MENU_PUSHES)
     expect(entries.some(entry => entry.kind === 'push' && entry.push.before === null)).toBe(false)

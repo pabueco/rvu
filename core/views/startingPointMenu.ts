@@ -21,7 +21,7 @@ const REVIEW_VERBS: Record<string, string> = {
 }
 
 /** The changed files the comment steps don't already cover, given all the PR's threads. */
-export function otherFiles(threads: ThreadView[], changes: ChangesSince): string[] {
+function otherFiles(threads: ThreadView[], changes: ChangesSince): string[] {
   const changedKeys = new Set(changes.threads)
   const covered = new Set(threads.filter(view => changedKeys.has(view.thread.key)).map(view => view.thread.path))
 
@@ -132,13 +132,15 @@ export function pushDescription(
 export type PushMenuEntry = { kind: 'push'; push: PrPush } | { kind: 'restacks'; count: number; text: string }
 
 /**
- * The From a push entries, newest first; runs of restacks fold into one line.
- * `changes` is keyed by the push each result starts at, and `base` is the branch the PR targets.
+ * The From a push entries, newest first; runs of restacks fold into one line, apart from the
+ * `picked` push, which keeps its row so the picker can show it. `changes` is keyed by the push
+ * each result starts at, and `base` is the branch the PR targets.
  */
 export function pushMenuEntries(
   pushes: PrPush[],
   changes: ReadonlyMap<string, ChangesSinceResult>,
   base: string,
+  picked: string | null,
 ): PushMenuEntry[] {
   const listed = pushes
     .filter(push => push.before !== null)
@@ -147,7 +149,7 @@ export function pushMenuEntries(
   const entries: PushMenuEntry[] = []
 
   for (const push of listed) {
-    if (!onlyRestacked(push, changes.get(push.key))) {
+    if (push.key === picked || !onlyRestacked(push, changes.get(push.key))) {
       entries.push({ kind: 'push', push })
       continue
     }
