@@ -22,6 +22,17 @@ async function worldWithStack(authors = [me, me, me], extra?: Parameters<typeof 
   const world = createWorld()
   world.github.seed(
     ...chain(authors, extra).map(pullRequest => {
+      if (pullRequest.number === 3) {
+        const main = codeThread(pullRequest, 'main', {
+          key: 'o/r#3:main',
+          kind: 'main',
+          remoteId: pullRequest.nodeId,
+          path: null,
+          lineRange: null,
+        })
+        const events = [comment(main.key, pullRequest.key, anna, '2025-12-31T09:00:00Z')]
+        return snapshot(pullRequest, { threads: [main], events })
+      }
       if (pullRequest.number !== 2) return snapshot(pullRequest)
       const thread = codeThread(pullRequest, 'T1')
       const events = [comment(thread.key, pullRequest.key, anna, '2025-12-31T10:00:00Z')]
@@ -99,6 +110,29 @@ describe('stack pages', () => {
 
     await app.shortcut('copyPrLink')
     expect(world.copied).toEqual([])
+  })
+
+  it("a stack's conversation lists every member's threads", async () => {
+    const app = await boot(await worldWithStack())
+    await app.openStackPage(1)
+    await app.showStackTab('conversation')
+
+    expect(app.conversationTab().listed).toEqual(expect.arrayContaining(['o/r#2:t:T1', 'o/r#3:main']))
+  })
+
+  it("a reply on a stack page goes to that thread's pr", async () => {
+    const world = await worldWithStack()
+    const app = await boot(world)
+    const thread = codeThread(chain([me, me, me])[1]!, 'T1')
+    await app.openStackPage(1)
+    await app.showStackTab('conversation')
+    await app.openThread(thread.key)
+    app.type(thread.key, 'On it')
+
+    await app.send(thread.key)
+
+    expect(world.github.writes).toEqual([{ method: 'replyToThread', args: [thread.remoteId, 'On it', null] }])
+    expect(app.place().kind).toBe('stack')
   })
 
   it("j, k and n move a cursor through the stack page's prs, and enter opens one", async () => {

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isAuthor } from '@core/domain/roles'
 import { canResolve } from '@core/domain/types'
 import { threadsForAgent } from '@core/domain/threadForAgent'
 import { collapseKeys } from '@core/views/collapseKeys'
@@ -20,6 +21,7 @@ const {
   currentRoleCounts,
   resolveThreads,
   ownsCurrentPr,
+  viewer,
 } = useWorkspace()
 const { folderFilters, folderSorts } = usePreferences()
 const toast = useToast()
@@ -82,6 +84,11 @@ async function resolveGroup(group: ViewGroup) {
 
 // The Needs you comments an agent can act on, quiet ones too: Copy for agent doesn't follow the filter (spec §3).
 const forAgent = computed(() => {
+  // There's no comparison on a stack yet, so it's every Needs you thread on a PR the viewer wrote.
+  if (selection.value.kind === 'stack') {
+    const login = viewer.value?.login
+    return login ? forAgentThreads(currentGroups.value, null).filter(view => isAuthor(view.pr, { login })) : []
+  }
   if (selection.value.kind !== 'pr' || !ownsCurrentPr.value) return []
 
   return forAgentThreads(currentGroups.value, summaryChanges.value)

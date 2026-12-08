@@ -291,7 +291,8 @@ export function usePrCommands() {
 
   return {
     openPrView: () => {
-      if (selection.value.kind === 'folder' && selectedThread.value) void openInPrView(selectedThread.value)
+      const { kind } = selection.value
+      if ((kind === 'folder' || kind === 'stack') && selectedThread.value) void openInPrView(selectedThread.value)
     },
     provider,
     hostName,

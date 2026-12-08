@@ -65,6 +65,7 @@ const draftIcon = computed(() =>
       <template v-else>
         <ThreadsActivityIcon :kind="card.kind" />
         <UnreadDot v-if="card.unread" />
+        <slot name="place" />
         <span class="truncate" :class="card.unread ? 'font-semibold text-highlighted' : 'font-medium text-default'">
           {{ card.compactText }}
         </span>

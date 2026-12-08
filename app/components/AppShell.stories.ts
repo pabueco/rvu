@@ -53,6 +53,9 @@ export const StackPrs = meta.story({
   decorators: [busy, withWorkspace({ selection: { kind: 'stack', prKey: prs.sessionBanner.key } })],
 })
 
+/** #42's thread from coderabbit, the one the header's badge shows on. */
+const openThreadOnStack = stackWithThreads[1]!.threads.at(-1)!
+
 const stackKeys = new Set(stackWithThreads.map(s => s.pr.key))
 
 /** Come from a PR's Files tab, which the PR's tab still says: the page lists threads all the same. */
@@ -65,6 +68,7 @@ export const StackConversation = meta.story({
       snapshots: [...snapshots.filter(s => !stackKeys.has(s.pr.key)), ...stackWithThreads],
       selection: { kind: 'stack', prKey: prs.sessionBanner.key },
       stackTab: 'conversation',
+      selectedThreadKey: openThreadOnStack.key,
       prTab: 'files',
     }),
   ],

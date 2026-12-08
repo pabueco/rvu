@@ -2,12 +2,14 @@
 import { lineSpan } from '@core/domain/codeLocation'
 import { threadForAgent } from '@core/domain/threadForAgent'
 import type { ThreadView } from '@core/domain/threadView'
+import { stackPosition } from '@core/views/stacks'
 import { shortcutKeys } from '~/lib/shortcuts'
 
 /** Above the open thread: its state, what it's on, and ways to open or copy it. */
 const props = defineProps<{ view: ThreadView; reason: string }>()
 
 const commands = usePrCommands()
+const { selection, selectedStack, openInPrView } = useWorkspace()
 const copy = useCopy()
 
 const isDescription = computed(() => props.view.thread.kind === 'description')
@@ -19,6 +21,13 @@ const subject = computed(() => {
   if (kind === 'review_summary') return 'Review'
   if (kind === 'description') return 'Description'
   return ''
+})
+
+/** On a stack page, the PR's place in the stack tells which PR the thread is on. */
+const place = computed(() => {
+  if (selection.value.kind !== 'stack' || !selectedStack.value) return null
+
+  return stackPosition(selectedStack.value, props.view.pr.key)?.place ?? null
 })
 
 const lines = computed(() => lineSpan(props.view.thread.lineRange))
@@ -48,6 +57,8 @@ const menu = computed(() => {
     <AppTooltip v-if="!isDescription" :text="reason">
       <StateBadge :state="view.state" class="shrink-0" />
     </AppTooltip>
+
+    <StackPlace v-if="place !== null" openable :place="place" :pr="view.pr" @open="openInPrView(view)" />
 
     <div class="flex-1 min-w-0 flex">
       <CodePath v-if="view.thread.path" :path="view.thread.path" :lines="lines" @copy="commands.copyPath" />

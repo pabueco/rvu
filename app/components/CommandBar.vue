@@ -93,7 +93,7 @@ function isAvailable(id: ShortcutId): boolean {
     case 'reviewRequestChanges':
       return commands.canReview.value
     case 'goPrView':
-      return selection.value.kind === 'folder' && selectedThread.value !== null
+      return (selection.value.kind === 'folder' || selection.value.kind === 'stack') && selectedThread.value !== null
     case 'goStack':
       return currentStack.value !== null || selectedStack.value !== null
     case 'stackUp':
