@@ -7,7 +7,8 @@ import { clockTime } from '~/lib/time'
 
 // One thing that happened: who did what and when, in a row that opens it, and below it
 // what they said. A review shows its first comments and lists the rest on hover.
-const props = defineProps<{ line: ActivityLine }>()
+// While following one PR, J and K highlight lines rather than entries.
+const props = defineProps<{ line: ActivityLine; highlighted?: boolean }>()
 
 /** A review shows this many of its comments in full. */
 const SHOWN_COMMENTS = 2
@@ -51,13 +52,17 @@ const placeRun = computed(() => {
   if (list.length < 3 || !inRow) return null
   return { first: list[0]!, last: list.at(-1)! }
 })
+
+const root = ref<HTMLElement | null>(null)
+useScrollIntoView(root, () => props.highlighted)
 </script>
 
 <template>
-  <div>
+  <div ref="root">
     <button
       type="button"
       class="flex w-full cursor-pointer items-center gap-2 rounded-md py-0.5 text-left text-sm hover:bg-elevated/50 focus-visible:outline-2 focus-visible:outline-primary/50"
+      :class="{ 'list-item-selected': highlighted }"
       @click="openLine(line)"
     >
       <DetailMessageAvatar :actor="line.actor" size="small" />

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { BreadcrumbItem } from '@nuxt/ui'
 import { useHotkeys } from '@tanstack/vue-hotkeys'
-import type { ActivityCategory, ActivityDay, ActivityEntry } from '@core/views/activity'
+import { flatLines, type ActivityCategory, type ActivityDay, type ActivityEntry } from '@core/views/activity'
 import { ACTIVITY_CATEGORIES } from '~/lib/badges'
 import { ALL_REPOS, pickedRepo, repoPickerItems } from '~/lib/repoPicker'
 import { clockTime } from '~/lib/time'
@@ -19,7 +19,7 @@ const {
   activitySeenAt,
   setActivityRepo,
 } = usePreferences()
-const { page, followed, repo, cursor, showEarlier, leaveFollow, markSeen } = useActivityPage()
+const { page, followed, flat, repo, cursor, showEarlier, leaveFollow, markSeen } = useActivityPage()
 
 const repoItems = computed(() => repoPickerItems(repos.value))
 const pickRepo = (value: string) => void setActivityRepo(pickedRepo(value))
@@ -71,9 +71,6 @@ const openButton = computed(() => {
   return { label: 'Open in PR view', icon: 'i-lucide-git-pull-request', open: () => openPr(subject.prKey) }
 })
 
-/** Following one PR, its lines read under each day, like its thread, rather than as entries on a rail. */
-const flat = computed(() => followed.value?.kind === 'pr')
-
 /** In blue, as the unread dots, since it marks what's new to the viewer. */
 const seenSeparator = computed(() => ({
   label: activitySeenAt.value ? `You were here · ${clockTime(activitySeenAt.value)}` : '',
@@ -92,14 +89,10 @@ const timelineItems = (day: ActivityDay) =>
  * Following one PR, a day's lines read oldest first, like its thread, without a rail. Each line is
  * its own entry, newest first, so "You were here" goes after the newest one from before it.
  */
-function flatLines(day: ActivityDay) {
-  const lastSeen = day.seenBefore === null ? -1 : day.entries.length - day.seenBefore - 1
-  return [...day.entries].reverse().flatMap((entry, index) =>
-    entry.lines.map((line, lineIndex) => ({
-      line,
-      seenAfter: index === lastSeen && lineIndex === entry.lines.length - 1,
-    })),
-  )
+function flatDay(day: ActivityDay) {
+  const lines = flatLines(day)
+  const lastSeen = day.seenBefore === null ? -1 : lines.length - day.seenBefore - 1
+  return lines.map((line, index) => ({ line, seenAfter: index === lastSeen }))
 }
 
 const glyphOf = ({ subject }: ActivityEntry) =>
@@ -218,8 +211,8 @@ useHotkeys([
         <p v-if="!day.entries.length" class="pb-2 text-sm text-muted">Nothing yet today.</p>
 
         <div v-if="flat" class="space-y-2">
-          <template v-for="{ line, seenAfter } in flatLines(day)" :key="line.key">
-            <ActivityLine :line="line" />
+          <template v-for="{ line, seenAfter } in flatDay(day)" :key="line.key">
+            <ActivityLine :line="line" :highlighted="line.key === cursor" />
             <USeparator v-if="seenAfter" v-bind="seenSeparator" class="py-3" />
           </template>
         </div>

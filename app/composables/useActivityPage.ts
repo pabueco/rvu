@@ -1,5 +1,6 @@
 import {
   buildActivity,
+  flatLines,
   type ActivityComment,
   type ActivityEntry,
   type ActivityLine,
@@ -88,6 +89,15 @@ const page = computed(() =>
 
 const entries = computed(() => page.value.days.flatMap(day => day.entries))
 
+/** Following one PR, its lines read under each day, like its thread, rather than as entries on a rail. */
+const flat = computed(() => followed.value?.kind === 'pr')
+
+/** The followed PR's lines in the order the page lists them: days newest first, each one's lines oldest first. */
+const followedLines = computed(() => (flat.value ? page.value.days.flatMap(flatLines) : []))
+
+/** What J, K and Enter move through: the followed PR's lines, else the entries. */
+const stops = computed<{ key: string }[]>(() => (flat.value ? followedLines.value : entries.value))
+
 const isOpen = (prKey: string) => snapshots.value.get(prKey)?.pr.status === 'open'
 
 /** A PR that isn't open has no page here, so what was asked for opens on the host. */
@@ -104,13 +114,10 @@ function openThreadAt(prKey: string, threadKey: string, messageId: string | unde
 }
 
 function step(direction: 1 | -1) {
-  const next = stepItem(
-    { items: entries.value, keyOf: entry => entry.key, currentKey: cursor.value, lastIndex },
-    direction,
-  )
+  const next = stepItem({ items: stops.value, keyOf: stop => stop.key, currentKey: cursor.value, lastIndex }, direction)
   if (!next) return
   cursor.value = next.key
-  lastIndex = entries.value.indexOf(next)
+  lastIndex = stops.value.indexOf(next)
 }
 
 function openEntry(entry: ActivityEntry) {
@@ -122,6 +129,12 @@ function openEntry(entry: ActivityEntry) {
 }
 
 function openHighlighted() {
+  if (flat.value) {
+    const line = followedLines.value.find(l => l.key === cursor.value)
+    if (line) openLine(line)
+    return
+  }
+
   const entry = entries.value.find(e => e.key === cursor.value)
   if (entry) openEntry(entry)
 }
@@ -175,6 +188,7 @@ export function useActivityPage() {
   return {
     page,
     followed,
+    flat,
     repo,
     earlierDays,
     showEarlier,

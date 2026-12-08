@@ -6,6 +6,7 @@ import type { Actor, ConvEvent, PullRequest, PullSnapshot, ThreadRecord, Viewer 
 import { anna, codeThread, comment, me, pr, snapshot } from '../testing/builders'
 import {
   buildActivity,
+  flatLines,
   lineCategory,
   prEvents,
   prLines,
@@ -727,6 +728,7 @@ describe('buildActivity', () => {
       [{ kind: 'pr', prKey: 'o/r#1' }, [t(1)]],
     ])
     expect(page.days[0]!.seenBefore).toBe(1)
+    expect(flatLines(page.days[0]!).map(line => line.at)).toEqual([t(1), t(2), t(3)])
   })
 
   it('follows a stack by PR, with a push to several PRs as its own entry', () => {

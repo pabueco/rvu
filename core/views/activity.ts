@@ -690,6 +690,11 @@ function placesOf(line: ActivityLine, stack: ActivityStack): ActivityLine['place
     .sort((a, b) => a.place - b.place)
 }
 
+/** Following one PR, a day's lines as the page lists them: oldest first, like its thread. Each is its own entry. */
+export function flatLines(day: ActivityDay): ActivityLine[] {
+  return [...day.entries].reverse().flatMap(entry => entry.lines)
+}
+
 // You were here
 
 /** Marks the entry "You were here" sits above: the newest from before `seenAt`, when something is above it. */
