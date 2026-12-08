@@ -55,7 +55,7 @@ async function nameStack(repo: string, stack: SidebarStack, priority: number) {
     }
     const next = withStackName(
       savedStackNames.value[repo] ?? [],
-      { name, prKeys: stack.allMembers.map(m => m.pr.key) },
+      { name, prKeys: stack.allMembers.map(m => m.pr.key), by: 'llm' },
       open,
     )
     savedStackNames.value = { ...savedStackNames.value, [repo]: next }

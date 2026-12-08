@@ -4,9 +4,11 @@ import {
   DEFAULT_NAMING_STYLE,
   findStackName,
   MAX_NAMING_STYLE_LENGTH,
+  shownStackName,
   stackFingerprint,
   stackNameRequest,
   unnamedStacks,
+  withoutStackName,
   withStackName,
 } from './stackNames'
 import { DEFAULT_TITLE_FORMAT, titleParserFor } from './prTitle'
@@ -47,7 +49,7 @@ describe('unnamedStacks', () => {
   })
 
   it('leaves out stacks already named', () => {
-    const saved = { 'o/r': [{ name: 'Tokens', prKeys: ['o/r#1', 'o/r#2'] }] }
+    const saved = { 'o/r': [{ name: 'Tokens', prKeys: ['o/r#1', 'o/r#2'], by: 'llm' as const }] }
     expect(unnamedStacks([repo([['mine', [stack(1, 2)]]])], saved, new Set())).toEqual([])
   })
 
@@ -104,6 +106,11 @@ describe('stackNameRequest', () => {
     expect(system).not.toContain('Export error handling')
   })
 
+  it('asks for a name other than the one to avoid, on one line', () => {
+    const { prompt } = stackNameRequest([parse('feat(api): add tokens')], DEFAULT_NAMING_STYLE, 'Old\n  name')
+    expect(prompt).toBe('Pull requests:\n- add tokens (api)\n\nPick a name other than: Old name\n\nName:')
+  })
+
   it("falls back to the default style when it's empty", () => {
     expect(stackNameRequest([], '  ').system).toContain(DEFAULT_NAMING_STYLE)
   })
@@ -148,8 +155,8 @@ describe('cleanStackName', () => {
 
 describe('findStackName', () => {
   const saved = [
-    { name: 'A', prKeys: ['1', '2', '3', '4'] },
-    { name: 'B', prKeys: ['5', '6'] },
+    { name: 'A', prKeys: ['1', '2', '3', '4'], by: 'llm' as const },
+    { name: 'B', prKeys: ['5', '6'], by: 'llm' as const },
   ]
 
   it('finds the name for the same PRs', () => {
@@ -181,20 +188,48 @@ describe('findStackName', () => {
 })
 
 describe('withStackName', () => {
-  const next = { name: 'New', prKeys: ['1', '2'] }
+  const next = { name: 'New', prKeys: ['1', '2'], by: 'llm' as const }
 
   it('adds a name', () => {
     expect(withStackName([], next, new Set(['1', '2']))).toEqual([next])
   })
 
   it('replaces an older name for the same PRs', () => {
-    const old = { name: 'Old', prKeys: ['1'] }
+    const old = { name: 'Old', prKeys: ['1'], by: 'llm' as const }
     expect(withStackName([old], next, new Set(['1', '2']))).toEqual([next])
   })
 
   it('forgets names with no open PR left, and keeps the others', () => {
-    const gone = { name: 'Gone', prKeys: ['8'] }
-    const kept = { name: 'Kept', prKeys: ['3', '8'] }
+    const gone = { name: 'Gone', prKeys: ['8'], by: 'llm' as const }
+    const kept = { name: 'Kept', prKeys: ['3', '8'], by: 'llm' as const }
     expect(withStackName([gone, kept], next, new Set(['1', '2', '3']))).toEqual([kept, next])
+  })
+})
+
+describe('withoutStackName', () => {
+  it("drops the stack's current name, even one that lists a merged PR", () => {
+    const old = { name: 'Old', prKeys: ['o/r#1', 'o/r#2', 'o/r#3'], by: 'llm' as const }
+    const other = { name: 'Other', prKeys: ['o/r#9'], by: 'you' as const }
+    expect(withoutStackName([old, other], ['o/r#2', 'o/r#3'])).toEqual([other])
+  })
+
+  it('leaves the list alone when the stack has no name', () => {
+    const other = { name: 'Other', prKeys: ['o/r#9'], by: 'you' as const }
+    expect(withoutStackName([other], ['o/r#1'])).toEqual([other])
+  })
+})
+
+describe('shownStackName', () => {
+  const typed = { name: 'Mine', prKeys: ['o/r#1'], by: 'you' as const }
+  const made = { name: 'Made', prKeys: ['o/r#2'], by: 'llm' as const }
+
+  it('shows both kinds while naming is on', () => {
+    expect(shownStackName(['o/r#1'], [typed, made], true)).toBe('Mine')
+    expect(shownStackName(['o/r#2'], [typed, made], true)).toBe('Made')
+  })
+
+  it('shows only typed names while naming is off', () => {
+    expect(shownStackName(['o/r#1'], [typed, made], false)).toBe('Mine')
+    expect(shownStackName(['o/r#2'], [typed, made], false)).toBeNull()
   })
 })
