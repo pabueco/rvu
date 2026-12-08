@@ -1,6 +1,6 @@
 import { useHotkeys, type UseHotkeyDefinition } from '@tanstack/vue-hotkeys'
 import { canToggleResolved } from '@core/domain/types'
-import { isPage, type PrTab } from '@core/views/selection'
+import { isPage, type PrTab, type StackTab } from '@core/views/selection'
 import type { RoleFilter } from '@core/views/roleFilter'
 import { CONTENT_TEXT_SIZE, UI_ZOOM } from '~/lib/displaySize'
 import { SHORTCUTS, type ShortcutId } from '~/lib/shortcuts'
@@ -29,6 +29,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     goForward,
     reload,
     prTab,
+    stackTab,
     selection,
     filterableFolder,
   } = useWorkspace()
@@ -70,13 +71,22 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     return true
   }
 
+  // G C and G S on a stack page. It has no Files tab yet.
+  const STACK_TABS: Record<PrTab, StackTab | null> = { conversation: 'conversation', stack: 'prs', files: null }
+
   function showTab(tab: PrTab) {
+    if (selection.value.kind === 'stack') {
+      const target = STACK_TABS[tab]
+      if (target) stackTab.value = target
+      return
+    }
     if (tab === 'stack' && !currentStack.value) return
     if (ensurePrView()) prTab.value = tab
   }
 
   /** The list in front of the viewer, which `j`, `k` and `n` move through. */
   function listOnScreen(): { step: (direction: 1 | -1) => void; next: () => void } {
+    if (stacks.prsShown.value) return { step: stacks.page.step, next: stacks.page.nextYours }
     if (stacks.shown.value) return { step: stacks.step, next: stacks.nextYours }
     if (files.shown.value) return { step: files.step, next: files.selectNextUnseen }
     if (selection.value.kind === 'overview') return { step: stacks.overview.step, next: stacks.overview.nextYours }
@@ -107,6 +117,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     goOverview: () => select({ kind: 'overview' }),
     goWorktrees: () => select({ kind: 'worktrees' }),
     openHighlighted: () => {
+      if (stacks.prsShown.value) stacks.page.openHighlighted(prSelection)
       if (selection.value.kind === 'overview') stacks.overview.openHighlighted(prSelection)
       if (selection.value.kind === 'worktrees') worktreesPage.openHighlighted()
     },

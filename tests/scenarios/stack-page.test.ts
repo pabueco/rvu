@@ -5,7 +5,7 @@ import { boot } from './harness/driver'
 import { addRepoToDb, createWorld, type World } from './harness/world'
 
 /** PRs 1, 2 and 3, each based on the branch of the one before. */
-const chain = (authors: (typeof me)[]) =>
+const chain = (authors: (typeof me)[], extra: (number: number) => Parameters<typeof pr>[1] = () => ({})) =>
   authors.map((author, i) => {
     const number = i + 1
     return pr(number, {
@@ -13,13 +13,15 @@ const chain = (authors: (typeof me)[]) =>
       author,
       baseRef: number === 1 ? 'main' : `b${number - 1}`,
       headRef: `b${number}`,
+      url: `https://github.com/o/r/pull/${number}`,
+      ...extra(number),
     })
   })
 
-async function worldWithStack(authors = [me, me, me]) {
+async function worldWithStack(authors = [me, me, me], extra?: Parameters<typeof chain>[1]) {
   const world = createWorld()
   world.github.seed(
-    ...chain(authors).map(pullRequest => {
+    ...chain(authors, extra).map(pullRequest => {
       if (pullRequest.number !== 2) return snapshot(pullRequest)
       const thread = codeThread(pullRequest, 'T1')
       const events = [comment(thread.key, pullRequest.key, anna, '2025-12-31T10:00:00Z')]
@@ -97,5 +99,59 @@ describe('stack pages', () => {
 
     await app.shortcut('copyPrLink')
     expect(world.copied).toEqual([])
+  })
+
+  it("j, k and n move a cursor through the stack page's prs, and enter opens one", async () => {
+    const app = await boot(await worldWithStack())
+    await app.openStackPage(1)
+    await app.shortcut('nextThread')
+    expect(app.stackCursor()).toBe(3)
+    await app.shortcut('nextThread')
+    expect(app.stackCursor()).toBe(2)
+    await app.shortcut('previousThread')
+    expect(app.stackCursor()).toBe(3)
+    await app.shortcut('openHighlighted')
+    expect(app.place()).toMatchObject({ kind: 'pr', prKey: 'o/r#3' })
+    expect(app.prTab()).toBe('conversation')
+  })
+
+  it('n moves the cursor to the next pr that is yours', async () => {
+    // Anna asks the viewer to review the PRs above the bottom one, which is the viewer's draft.
+    const world = await worldWithStack([me, anna, anna], number => ({
+      isDraft: number === 1,
+      reviewRequests: number > 1 ? [{ kind: 'user', login: 'me' }] : [],
+    }))
+    const app = await boot(world)
+    await app.openStackPage(1)
+
+    // It goes by the stack's order, top first, and wraps past the draft.
+    await app.shortcut('nextNeedingYou')
+    expect(app.stackCursor()).toBe(3)
+    await app.shortcut('nextNeedingYou')
+    expect(app.stackCursor()).toBe(2)
+    await app.shortcut('nextNeedingYou')
+    expect(app.stackCursor()).toBe(3)
+  })
+
+  it("g c and g s switch the stack page's tabs", async () => {
+    const app = await boot(await worldWithStack())
+    await app.openStackPage(1)
+    await app.shortcut('goConversation')
+    expect(app.stackTab()).toBe('conversation')
+    await app.shortcut('goStack')
+    expect(app.stackTab()).toBe('prs')
+    expect(app.place().kind).toBe('stack')
+  })
+
+  it("the stack's menu copies its links bottom first and its top's checkout", async () => {
+    const world = await worldWithStack()
+    const app = await boot(world)
+    await app.openStackPage(2)
+    await app.stackMenu('copy links')
+    await app.stackMenu('copy checkout')
+    expect(world.copied).toEqual([
+      [1, 2, 3].map(n => `https://github.com/o/r/pull/${n}`).join('\n'),
+      'gh pr checkout 3',
+    ])
   })
 })

@@ -8,7 +8,7 @@ import type {
   PullSnapshot,
   ThreadRecord,
 } from '@core/domain/types'
-import { anna, ciBot, jonas, lee, linearBot, sam } from './people'
+import { anna, ciBot, coderabbit, jonas, lee, linearBot, sam } from './people'
 import { daysAgo, hoursAgo, minutesAgo } from './time'
 
 export const WEB = 'acme/web'
@@ -265,6 +265,36 @@ export const sessionStoreWithComments: PullSnapshot = {
     said(sessionStoreAsked, jonas, minutesAgo(30), 'Can this return the reason it was null?'),
   ],
 }
+
+/**
+ * The viewer's stack with a thread on each PR: Anna's question on #41 waits on them, a
+ * bot's note on #42, and a message on #43's main thread. For the stack page's Conversation.
+ */
+const sessionStoreQuestion = codeThread(sessionStore, 'T41c', 'app/session/store.ts', 22, HUNK)
+const refreshTokensNote = codeThread(refreshTokens, 'T42a', 'app/session/refresh.ts', 18, HUNK)
+
+export const stackWithThreads: PullSnapshot[] = [
+  {
+    ...snapshotOf.sessionStore,
+    threads: [...snapshotOf.sessionStore.threads, sessionStoreQuestion],
+    events: [
+      ...snapshotOf.sessionStore.events,
+      said(sessionStoreQuestion, anna, minutesAgo(25), 'Does the store need to be async, or is a getter enough?'),
+    ],
+  },
+  {
+    ...snapshotOf.refreshTokens,
+    threads: [...snapshotOf.refreshTokens.threads, refreshTokensNote],
+    events: [
+      ...snapshotOf.refreshTokens.events,
+      said(refreshTokensNote, coderabbit, hoursAgo(1), 'Consider clearing the timer when the session ends.'),
+    ],
+  },
+  {
+    ...snapshotOf.sessionBanner,
+    events: [said(mainThread(sessionBanner), jonas, minutesAgo(50), 'Should the banner offer to sign in again?')],
+  },
+]
 
 /**
  * The rate-limit PR with Linear's linkback comment naming its two issues, which PR view lifts

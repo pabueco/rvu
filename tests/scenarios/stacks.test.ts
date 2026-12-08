@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { anna, me, pr, snapshot } from '@core/testing/builders'
+import { me, pr, snapshot } from '@core/testing/builders'
 import { boot, STACK_NAMING_DEBOUNCE_MS } from './harness/driver'
 import { addRepoToDb, createWorld } from './harness/world'
 
 /** PRs 1, 2 and 3, each based on the branch of the one before. */
-const chain = (authors: (typeof me)[], extra: (number: number) => Parameters<typeof pr>[1] = () => ({})) =>
+const chain = (authors: (typeof me)[]) =>
   authors.map((author, i) => {
     const number = i + 1
     return pr(number, {
@@ -12,13 +12,12 @@ const chain = (authors: (typeof me)[], extra: (number: number) => Parameters<typ
       author,
       baseRef: number === 1 ? 'main' : `b${number - 1}`,
       headRef: `b${number}`,
-      ...extra(number),
     })
   })
 
-async function worldWithStack(authors = [me, me, me], extra?: Parameters<typeof chain>[1]) {
+async function worldWithStack(authors = [me, me, me]) {
   const world = createWorld()
-  world.github.seed(...chain(authors, extra).map(pullRequest => snapshot(pullRequest)))
+  world.github.seed(...chain(authors).map(pullRequest => snapshot(pullRequest)))
   await addRepoToDb(world, 'o/r')
   return world
 }
@@ -50,24 +49,6 @@ describe('stacks', () => {
 
     await reopened.toggleOverviewStack(1)
     expect((await reopened.restart()).overviewStacks().map(s => s.open)).toEqual([false])
-  })
-
-  it('stepping to the next PR that is yours', async () => {
-    // Anna asks the viewer to review the PRs above the bottom one, which is the viewer's draft.
-    const world = await worldWithStack([me, anna, anna], number => ({
-      isDraft: number === 1,
-      reviewRequests: number > 1 ? [{ kind: 'user', login: 'me' }] : [],
-    }))
-    const app = await boot(world)
-    await app.openStack(1)
-
-    // It goes by the stack's order, top first, and wraps past the draft.
-    await app.nextYoursInStack()
-    expect(app.place().prKey).toBe('o/r#3')
-    await app.nextYoursInStack()
-    expect(app.place().prKey).toBe('o/r#2')
-    await app.nextYoursInStack()
-    expect(app.place().prKey).toBe('o/r#3')
   })
 })
 

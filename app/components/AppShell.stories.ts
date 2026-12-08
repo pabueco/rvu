@@ -1,5 +1,5 @@
 import preview from '../../.storybook/preview'
-import { API, WEB, drafts, prs, runs, snapshots, synced, threads } from '../../.storybook/fixtures'
+import { API, WEB, drafts, prs, runs, snapshots, stackWithThreads, synced, threads } from '../../.storybook/fixtures'
 import { inFrame } from '../../.storybook/frame'
 import { withWorkspace } from '../../.storybook/workspace'
 import AppShell from './AppShell.vue'
@@ -11,13 +11,14 @@ const meta = preview.meta({
   parameters: { layout: 'fullscreen' },
 })
 
-const busy = withWorkspace({
+const busySeed = {
   repos: [WEB, API],
   snapshots,
   drafts,
   runs,
   syncStates: { [WEB]: synced(), [API]: synced(3) },
-})
+}
+const busy = withWorkspace(busySeed)
 
 export const FirstRun = meta.story({ decorators: [withWorkspace({ onboarding: true })] })
 
@@ -47,3 +48,24 @@ export const NarrowContent = meta.story({
 })
 
 export const Overview = meta.story({ decorators: [busy, withWorkspace({ selection: { kind: 'overview' } })] })
+
+export const StackPrs = meta.story({
+  decorators: [busy, withWorkspace({ selection: { kind: 'stack', prKey: prs.sessionBanner.key } })],
+})
+
+const stackKeys = new Set(stackWithThreads.map(s => s.pr.key))
+
+/** Come from a PR's Files tab, which the PR's tab still says: the page lists threads all the same. */
+export const StackConversation = meta.story({
+  decorators: [
+    // One seed, so the repos are in with the stack's PRs. PRs without their repo are in no
+    // stack, which turns a stack page into its PR's page.
+    withWorkspace({
+      ...busySeed,
+      snapshots: [...snapshots.filter(s => !stackKeys.has(s.pr.key)), ...stackWithThreads],
+      selection: { kind: 'stack', prKey: prs.sessionBanner.key },
+      stackTab: 'conversation',
+      prTab: 'files',
+    }),
+  ],
+})

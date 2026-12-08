@@ -14,6 +14,12 @@ const shown = computed(() => {
   return selection.value.kind === 'pr' && prTab.value === 'stack' && currentStack.value !== null
 })
 
+/** A stack page on its PRs tab. */
+const prsShown = computed(() => {
+  const { selection, stackTab, selectedStack } = useWorkspace()
+  return selection.value.kind === 'stack' && stackTab.value === 'prs' && selectedStack.value !== null
+})
+
 /** What the Overview lists: the picked repo's stacks and PRs, or every repo's. */
 const overviewItems = computed<OverviewItem[]>(() => {
   const { overviewItems: byRepo, overviewRepo } = useWorkspace()
@@ -85,15 +91,48 @@ const overview = {
   },
 }
 
+/** The stack page's highlighted PR, which the keys move and open. Opening a PR moves it too. */
+const pageCursor = ref<string | null>(null)
+/** The turn chip hovered in the stack page's header, whose PRs the list highlights. */
+const pageHighlight = ref<Turn | null>(null)
+
+const keyOf = (member: StackPr) => member.pr.key
+const pageMembers = () => useWorkspace().selectedStack.value?.members ?? []
+
+function highlightMember(member: StackPr | null) {
+  if (member) pageCursor.value = member.pr.key
+}
+
+const page = {
+  cursor: pageCursor,
+  highlight: pageHighlight,
+  step: (direction: 1 | -1) =>
+    highlightMember(stepItem({ items: pageMembers(), keyOf, currentKey: pageCursor.value, lastIndex: 0 }, direction)),
+  /** The next PR that's the viewer's move, top first, wrapping around. */
+  nextYours: () => highlightMember(nextMatching(pageMembers(), keyOf, pageCursor.value, m => isYourMove(m.turn))),
+  /** Highlights it first, so coming back to the page finds the cursor where it was. */
+  open: (prKey: string) => {
+    pageCursor.value = prKey
+    useWorkspace().openPr(prKey)
+  },
+  /** Opens the highlighted PR, or while picking PRs picks it. */
+  openHighlighted(selection: { selecting: Readonly<Ref<boolean>>; toggle: (prKey: string) => void }) {
+    const prKey = pageCursor.value
+    if (!prKey || !pageMembers().some(m => keyOf(m) === prKey)) return
+    if (selection.selecting.value) selection.toggle(prKey)
+    else page.open(prKey)
+  },
+}
+
 /** The PRs on screen, which are loaded together. */
 const visiblePrs = computed<StackPr[]>(() => {
-  const { selection, currentStack } = useWorkspace()
+  const { selection, currentStack, selectedStack } = useWorkspace()
+  // On every tab of a stack page, as each one reads all of its PRs.
+  if (selection.value.kind === 'stack' && selectedStack.value) return selectedStack.value.members
   if (shown.value && currentStack.value) return currentStack.value.members
   if (selection.value.kind !== 'overview') return []
   return overviewItems.value.flatMap(item => (item.kind === 'stack' ? item.stack.members : [item.pr]))
 })
-
-const keyOf = (member: StackPr) => member.pr.key
 
 function members(): StackPr[] {
   return useWorkspace().currentStack.value?.members ?? []
@@ -135,11 +174,13 @@ function init() {
   })
 }
 
-/** The Stack tab and the Overview: what's shown, moving through it, and loading all of it. */
+/** The stack page, the Stack tab and the Overview: what's shown, moving through it, and loading all of it. */
 export function useStacks() {
   init()
   return {
     shown,
+    prsShown,
+    page,
     overviewItems,
     visiblePrs,
     step,

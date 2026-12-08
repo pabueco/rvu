@@ -74,6 +74,9 @@ export type PrCommand =
   | 'edit description'
 
 /** The states a PR is moved to from its header. */
+/** An item of the stack page's ⋯ menu. */
+export type StackMenuAction = 'copy links' | 'copy checkout' | 'refresh'
+
 export type PrStateTarget = 'open' | 'draft' | 'closed'
 
 /** The bulk changes of state, by what they do to each PR. */
@@ -351,8 +354,10 @@ export interface App {
   currentPr(): number | null
   /** The stack the open PR is in, its PRs top first, or null when it's in none. */
   stack(): { title: string; prs: number[] } | null
-  /** Steps to the next PR of the open stack that's the viewer's move, wrapping around. */
-  nextYoursInStack(): Promise<void>
+  /** The number of the PR the stack page's cursor is on, if any. */
+  stackCursor(): number | null
+  /** Runs an item of the stack page's ⋯ menu. */
+  stackMenu(action: StackMenuAction): Promise<void>
   /** The stacks the Overview lists, by the number of the PR at the bottom of each. */
   overviewStacks(): { root: number; title: string; prs: number[]; open: boolean }[]
   /** Opens or closes the stack's row on the Overview. */
@@ -439,6 +444,7 @@ type PrCommands = ReturnType<PrCommandsModule['usePrCommands']>
 type MessageActions = ReturnType<typeof import('~/composables/useMessageActions').useMessageActions>
 type PrSelection = ReturnType<typeof import('~/composables/usePrSelection').usePrSelection>
 type Stacks = ReturnType<typeof import('~/composables/useStacks').useStacks>
+type StackCommands = ReturnType<typeof import('~/composables/useStackCommands').useStackCommands>
 type ThreadNavigation = ReturnType<typeof import('~/composables/useThreadNavigation').useThreadNavigation>
 type WorktreesPage = ReturnType<typeof import('~/composables/useWorktreesPage').useWorktreesPage>
 type WorktreeActions = ReturnType<typeof import('~/composables/useWorktreeActions').useWorktreeActions>
@@ -447,6 +453,12 @@ type Onboarding = ReturnType<typeof import('~/composables/useOnboarding').useOnb
 type ShortcutActions = ReturnType<typeof import('~/composables/useKeyboardShortcuts').useShortcutActions>
 
 const stepOf = { next: 1, previous: -1 } as const
+
+const stackMenuActions: Record<StackMenuAction, (commands: StackCommands) => Promise<void>> = {
+  'copy links': c => c.copyLinks(),
+  'copy checkout': c => c.copyCheckout(),
+  refresh: c => c.refresh(),
+}
 
 const prCommandActions: Record<PrCommand, (commands: PrCommands) => unknown> = {
   'open PR view': c => c.openPrView(),
@@ -580,6 +592,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
   let prSelection: PrSelection
   let messageActions: MessageActions
   let stacks: Stacks
+  let stackCommands: StackCommands
   let navigation: ThreadNavigation
   let worktreesPage: WorktreesPage
   let worktreeActions: WorktreeActions
@@ -605,6 +618,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     prSelection = (await import('~/composables/usePrSelection')).usePrSelection()
     messageActions = (await import('~/composables/useMessageActions')).useMessageActions()
     stacks = (await import('~/composables/useStacks')).useStacks()
+    stackCommands = (await import('~/composables/useStackCommands')).useStackCommands()
     navigation = (await import('~/composables/useThreadNavigation')).useThreadNavigation()
     worktreesPage = (await import('~/composables/useWorktreesPage')).useWorktreesPage()
     worktreeActions = (await import('~/composables/useWorktreeActions')).useWorktreeActions()
@@ -1167,8 +1181,12 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       const current = workspace.currentStack.value
       return current && { title: current.title, prs: current.members.map(m => m.pr.number) }
     },
-    async nextYoursInStack() {
-      stacks.nextYours()
+    stackCursor() {
+      const key = stacks.page.cursor.value
+      return key === null ? null : Number(key.slice(key.indexOf('#') + 1))
+    },
+    async stackMenu(action) {
+      await stackMenuActions[action](stackCommands)
       await settle()
     },
     overviewStacks: () =>

@@ -1,0 +1,83 @@
+<script setup lang="ts">
+import type { BreadcrumbItem } from '@nuxt/ui'
+import { allThreadsCount } from '@core/views/conversationSince'
+import { isStackTab } from '@core/views/selection'
+
+// The stack page's header across both panes: the bar, the stack's facts and chips, and its tabs.
+const { selectedStack: stack, stackTab, sidebar, currentGroups, openPr } = useWorkspace()
+const { page } = useStacks()
+const { highlight, cursor } = page
+const commands = useStackCommands()
+
+const crumbs = computed<BreadcrumbItem[]>(() => {
+  if (!stack.value) return []
+  // As the sidebar does, the repo is only named once there's more than one.
+  const repo = sidebar.value.length > 1 ? [{ label: stack.value.repo }] : []
+  return [...repo, { label: stack.value.title, icon: 'i-lucide-layers' }]
+})
+
+const menu = [
+  [
+    { label: 'Copy links to the PRs', icon: 'i-lucide-link', onSelect: () => void commands.copyLinks() },
+    { label: 'Copy checkout command', icon: 'i-lucide-terminal', onSelect: () => void commands.copyCheckout() },
+  ],
+  [{ label: 'Refresh', icon: 'i-lucide-refresh-cw', onSelect: () => void commands.refresh() }],
+]
+
+const tabs = computed(() => [
+  { value: 'prs', label: 'PRs', shortcut: 'goStack' as const, count: stack.value?.members.length },
+  {
+    value: 'conversation',
+    label: 'Conversation',
+    shortcut: 'goConversation' as const,
+    count: allThreadsCount(currentGroups.value.flatMap(g => g.threads)),
+  },
+])
+
+function showTab(value: string | number) {
+  if (isStackTab(value)) stackTab.value = value
+}
+</script>
+
+<template>
+  <div v-if="stack" class="shrink-0">
+    <PageBar :items="crumbs" :menu="menu" />
+
+    <header class="border-b border-default px-4 pt-2.5" aria-label="Stack">
+      <StacksHeader :stack="stack" :current-pr-key="cursor" @highlight="highlight = $event" @open="openPr" />
+
+      <!-- On the header's bottom edge, so the selected tab's line sits on its border. -->
+      <div class="mt-5 -ms-2 flex items-center gap-2">
+        <UTabs
+          :model-value="stackTab"
+          :items="tabs"
+          :content="false"
+          variant="link"
+          color="neutral"
+          class="min-w-0"
+          :ui="{
+            root: 'items-start',
+            list: 'w-auto border-b-0 p-0',
+            trigger: 'px-2 pt-1 pb-2',
+          }"
+          aria-label="What to show of the stack"
+          @update:model-value="showTab"
+        >
+          <template #default="{ item }">
+            <AppTooltip :shortcut="item.shortcut">
+              <span>{{ item.label }}</span>
+            </AppTooltip>
+          </template>
+          <template #trailing="{ item }">
+            <span v-if="item.count" class="font-normal text-dimmed font-mono">{{ item.count }}</span>
+          </template>
+        </UTabs>
+
+        <!-- Lifted off the border, so its box lines up with the tab labels rather than the row. -->
+        <div v-if="stackTab === 'prs'" class="ms-auto flex shrink-0 items-center pb-1.5">
+          <StacksSelectButton />
+        </div>
+      </div>
+    </header>
+  </div>
+</template>

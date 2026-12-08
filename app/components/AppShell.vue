@@ -8,12 +8,12 @@ useDisplaySize()
 // Changes are sent from everywhere, and a failure needs a toast wherever the person is by then.
 useChangeToasts()
 
-const { selection, currentPr, prTab, reload, goBack, goForward } = useWorkspace()
+const { selection, currentPr, selectedStack, prTab, reload, goBack, goForward } = useWorkspace()
 const { sidebarHidden, setSidebarHidden, setRunPanelCollapsed } = usePreferences()
 // Up here rather than in the sidebar, so they work while it's hidden.
 const { settingsOpen, helpOpen, shortcutsOpen, addRepoOpen } = useAppDialogs()
 const { currentPrRuns, panelVisible, inActionsFolder } = useActionRuns()
-const { shown: stackShown } = useStacks()
+const { shown: stackShown, prsShown: stackPrsShown } = useStacks()
 const { active: onboardingActive } = useOnboarding()
 
 /** For the button that brings the runs back: whether one is going, or is news. */
@@ -47,6 +47,8 @@ const lanesBasis = 'flex-[1_1_800px]'
 const headerSpansLanes = computed(() => selection.value.kind === 'pr' && currentPr.value !== null)
 const list = computed(() => {
   if (selection.value.kind === 'folder') return folderById(selection.value.id).list
+  // Before the PR's tab, which stays as it was on the PR the page was opened from.
+  if (selection.value.kind === 'stack') return 'threads'
   return prTab.value === 'files' ? 'files' : 'threads'
 })
 </script>
@@ -78,8 +80,10 @@ const list = computed(() => {
       </AppTooltip>
       <div class="min-w-0 min-h-0 flex flex-col" :class="lanesBasis">
         <DetailPrHeader v-if="headerSpansLanes" />
-        <!-- The Stack tab takes both panes, to compare a stack's PRs side by side. -->
-        <StacksTab v-if="stackShown" />
+        <StacksPageHeader v-else-if="selection.kind === 'stack' && selectedStack" />
+        <!-- The PRs of a stack take both panes, to compare them side by side. -->
+        <StacksPrsTab v-if="stackPrsShown" />
+        <StacksTab v-else-if="stackShown" />
         <OverviewPage v-else-if="selection.kind === 'overview'" />
         <WorktreesPage v-else-if="selection.kind === 'worktrees'" />
         <div v-else class="flex-1 min-h-0 flex">
