@@ -4,7 +4,7 @@ import type { ProgressTone } from '../domain/prProgress'
 import type { Reviewer, ReviewerState } from '../domain/reviewers'
 import type { CheckSummary, PullRequest } from '../domain/types'
 import { pr } from '../testing/builders'
-import { prSteps, rowStatus, stackSteps, threadsLabel, type StepPr } from './prSteps'
+import { prSteps, rowStatus, stackSteps, threadsLabel, trackLeft, type StepPr } from './prSteps'
 
 const passingChecks: CheckSummary = { state: 'success', total: 2, passed: 2, failed: 0, cancelled: 0, pending: 0 }
 const failingChecks: CheckSummary = { state: 'failure', total: 2, passed: 1, failed: 1, cancelled: 0, pending: 0 }
@@ -105,6 +105,11 @@ describe('prSteps', () => {
     expect(prSteps(stepPr({})).merge.tooltip).toBe('Not approved yet')
   })
 
+  it("says a draft can't merge, however approved", () => {
+    const draft = { ...stepPr({ people: [person('a', 'approved')] }), pr: pr(1, { isDraft: true }) }
+    expect(prSteps(draft).merge).toEqual({ parts: [], outlined: false, tooltip: 'Draft, so it can’t merge yet' })
+  })
+
   it('has empty steps before anything is known', () => {
     expect(prSteps(stepPr({}))).toEqual({
       review: { parts: [], outlined: false, tooltip: 'No reviewers yet' },
@@ -179,6 +184,23 @@ describe('stackSteps', () => {
   it('says how many PRs have conflicts', () => {
     const conflicting = stepPr({ signals: { reviewDecision: null, mergeable: 'conflicting', checks: null } })
     expect(stackSteps([conflicting, conflicting]).merge.tooltip).toBe('2 PRs have conflicts')
+  })
+})
+
+describe('trackLeft', () => {
+  it('is what the parts leave of the bar', () => {
+    expect(trackLeft([{ tone: 'approved', share: 0.25 }])).toBe(0.75)
+    expect(trackLeft([])).toBe(1)
+  })
+
+  it('is nothing when the parts fill the bar, rounding aside', () => {
+    const sixth = 1 / 6
+    const parts = [
+      { tone: 'changes' as const, share: sixth },
+      { tone: 'feedback' as const, share: 4 * sixth },
+      { tone: 'approved' as const, share: sixth },
+    ]
+    expect(trackLeft(parts)).toBe(0)
   })
 })
 

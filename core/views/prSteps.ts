@@ -79,6 +79,8 @@ function mergeStep({ pr, approval, blockedBelow }: StepPr): Step {
     const below = blockedBelow === 1 ? 'the PR below it is' : `the ${blockedBelow} below it are`
     return { ...step([{ tone: 'ready', share: 1 }], `Can merge once ${below} ready`), outlined: true }
   }
+  // A draft has no approval, as GitHub won't merge it, however approved.
+  if (pr.isDraft) return step([], 'Draft, so it can’t merge yet')
   return step([], approval ? APPROVAL_LABELS[approval] : 'Not approved yet')
 }
 
@@ -137,6 +139,12 @@ function count(members: StepPr[], test: (m: StepPr) => boolean): number {
 /** Each tone's PRs as a part of the bar, leaving out a tone no PR has. */
 function shares(members: StepPr[], counts: [StepTone, number][]): StepPart[] {
   return counts.filter(([, n]) => n > 0).map(([tone, n]) => ({ tone, share: n / members.length }))
+}
+
+/** What the parts leave of a bar. Nothing when they fill it, however the shares round. */
+export function trackLeft(parts: StepPart[]): number {
+  const left = 1 - parts.reduce((sum, part) => sum + part.share, 0)
+  return left > 1e-9 ? left : 0
 }
 
 function step(parts: StepPart[], tooltip: string): Step {

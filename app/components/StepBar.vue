@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Step } from '@core/views/prSteps'
+import { trackLeft, type Step } from '@core/views/prSteps'
 import { stepToneClass } from '~/lib/progressStyles'
 import { STEP_BAR } from '~/lib/rowColumns'
 
@@ -17,8 +17,8 @@ const parts = computed(() => {
 })
 
 const rest = computed(() => {
-  const filled = props.step.parts.reduce((sum, part) => sum + part.share, 0)
-  return filled < 1 ? { flex: `${1 - filled} 1 0` } : null
+  const left = trackLeft(props.step.parts)
+  return left ? { flex: `${left} 1 0` } : null
 })
 </script>
 
