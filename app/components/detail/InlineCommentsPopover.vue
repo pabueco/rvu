@@ -25,8 +25,15 @@ const groups = computed(() => {
 })
 
 // Closed rather than left out while there's nothing to list, so the slot stays the same
-// element, and keeps focus, when what's listed runs out.
+// element, and keeps focus, when what's listed runs out. Running out closes it for good, so
+// the list only comes back with the next hover.
 const open = ref(false)
+watch(
+  () => groups.value.length === 0,
+  empty => {
+    if (empty) open.value = false
+  },
+)
 </script>
 
 <template>
