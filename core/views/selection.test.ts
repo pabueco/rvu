@@ -8,6 +8,7 @@ const pr1: Selection = { kind: 'pr', prKey: 'o/r#1' }
 const pr2: Selection = { kind: 'pr', prKey: 'o/r#2' }
 const overview: Selection = { kind: 'overview' }
 const worktrees: Selection = { kind: 'worktrees' }
+const activity: Selection = { kind: 'activity' }
 
 describe('sameSelection', () => {
   it('compares folders by id and PRs by key', () => {
@@ -20,6 +21,15 @@ describe('sameSelection', () => {
   it('treats each page as one place', () => {
     expect(sameSelection(overview, { kind: 'overview' })).toBe(true)
     expect(sameSelection(worktrees, { kind: 'worktrees' })).toBe(true)
+    expect(sameSelection(activity, { kind: 'activity' })).toBe(true)
+  })
+
+  it('tells following apart', () => {
+    const followPr1: Selection = { kind: 'activity', follow: { kind: 'pr', prKey: 'o/r#1' } }
+    expect(sameSelection(activity, followPr1)).toBe(false)
+    expect(sameSelection(followPr1, followPr1)).toBe(true)
+    expect(sameSelection(followPr1, { kind: 'activity', follow: { kind: 'pr', prKey: 'o/r#2' } })).toBe(false)
+    expect(sameSelection(followPr1, { kind: 'activity', follow: { kind: 'stack', prKey: 'o/r#1' } })).toBe(false)
   })
 
   it('never matches across kinds', () => {
@@ -30,9 +40,11 @@ describe('sameSelection', () => {
 })
 
 describe('isPage', () => {
-  it('is true for the overview and the worktrees only', () => {
+  it('is true for the overview, the worktrees and the activity only', () => {
     expect(isPage(overview)).toBe(true)
     expect(isPage(worktrees)).toBe(true)
+    expect(isPage(activity)).toBe(true)
+    expect(isPage({ kind: 'activity', follow: { kind: 'stack', prKey: 'o/r#1' } })).toBe(true)
     expect(isPage(inbox)).toBe(false)
     expect(isPage(pr1)).toBe(false)
   })

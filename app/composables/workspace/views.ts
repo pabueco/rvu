@@ -135,7 +135,8 @@ const repoInputs = computed<SidebarInput[]>(() => {
 export const sidebar = computed<SidebarRepo[]>(() => repoInputs.value.map(buildSidebarRepo))
 
 /** Every stack by repo, with everyone's PRs together. */
-const stackViews = computed(
+/** Every repo's stacks, as stack view shows them. */
+export const stackViews = computed(
   () => new Map<string, StackView[]>(repoInputs.value.map(input => [input.repo, buildStackViews(input)])),
 )
 

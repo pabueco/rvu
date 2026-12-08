@@ -48,6 +48,8 @@ export function isAvailable(place: Selection): boolean {
       return true
     case 'worktrees':
       return true
+    case 'activity':
+      return !place.follow || snapshots.value.has(place.follow.prKey)
   }
 }
 
@@ -115,9 +117,15 @@ function showPlace(place: Selection, view: ThreadView | null) {
   void openThread(view)
 }
 
-/** A stack page whose PR is in no stack any more is that PR's page, as the sync would have made it. */
-const shownAs = (place: Selection): Selection =>
-  place.kind === 'stack' && !stackContaining(place.prKey) ? { kind: 'pr', prKey: place.prKey } : place
+/**
+ * A stack page whose PR is in no stack any more is that PR's page, as the sync would have made it.
+ * A followed Activity is the whole page: following isn't remembered across restarts.
+ */
+function shownAs(place: Selection): Selection {
+  if (place.kind === 'activity') return { kind: 'activity' }
+  if (place.kind === 'stack' && !stackContaining(place.prKey)) return { kind: 'pr', prKey: place.prKey }
+  return place
+}
 
 export async function restoreLastView() {
   const { store } = services()
@@ -195,14 +203,17 @@ async function openDefaultThreadOnceLoaded(prKey: string) {
  * Shows a thread among the rest of its PR. Not through `select`, which would open the
  * PR's default thread on the way, and with that mark an unrelated thread read.
  */
-export async function openInPrView(view: ThreadView, { arriving = true } = {}) {
+export async function openInPrView(
+  view: ThreadView,
+  { arriving = true, messageId }: { arriving?: boolean; messageId?: string } = {},
+) {
   const page: Selection = { kind: 'pr', prKey: view.pr.key }
   const arrives = arriving && !sameSelection(selection.value, page)
   selection.value = page
   arrivedAt.value = null
   if (arrives) arriveAt(page)
   autoOpened = null
-  if (selectedThreadKey.value !== view.thread.key) await openThread(view)
+  if (selectedThreadKey.value !== view.thread.key) await openThread(view, messageId)
   await loadPr(view.pr.key)
 }
 
