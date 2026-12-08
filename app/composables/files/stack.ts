@@ -10,17 +10,22 @@ import type { Loaded } from './load'
 
 // A stack's Files tab: its whole change along the main line, diffed in the repo's checkout.
 
+/** The stack's whole change, and each main-line PR's own, read from the same checkout. */
+export interface StackDiff {
+  /** Where the bottom PR parts from its base. */
+  base: string
+  /** The top PR's head. */
+  head: string
+  files: FileChange[]
+  /** Each main-line PR's own diff, by PR key. */
+  ownFiles: ReadonlyMap<string, FileChange[]>
+}
+
 export interface StackFiles {
   /** The subject's key, `stack:<prKey>`. */
   key: string
   repo: string
-  /** Where the bottom PR parts from its base. Empty when reading failed, which leaves no files to read it for. */
-  base: string
-  /** The top PR's head. */
-  head: string
-  combined: Loaded<FileChange[]>
-  /** Each main-line PR's own diff, by PR key. */
-  ownFiles: ReadonlyMap<string, FileChange[]>
+  diff: Loaded<StackDiff>
 }
 
 export const stackFiles = shallowRef<StackFiles | null>(null)
@@ -41,23 +46,33 @@ export const needsCheckout = computed(() => {
   return Boolean(subject && !checkoutOf(subject.stack.repo))
 })
 
-/** The stack's files, once loaded for the stack on screen. */
-export const shownStackFiles = computed(() => {
+/** The stack's files, once loaded for the stack on screen. None once its repo has no checkout to read them from. */
+const shownStackFiles = computed(() => {
   const subject = stackSubject.value
   const loaded = stackFiles.value
-  return subject && loaded?.key === subject.key ? loaded : null
+  return subject && !needsCheckout.value && loaded?.key === subject.key ? loaded : null
+})
+
+/** The combined diff on screen, once it's in. */
+export const stackDiff = computed(() => {
+  const diff = shownStackFiles.value?.diff
+  return diff?.status === 'ready' ? diff.value : null
+})
+
+/** The combined diff's files as the Files tab lists them. */
+export const stackFileList = computed<Loaded<FileChange[]>>(() => {
+  const diff = shownStackFiles.value?.diff
+  if (!diff) return { status: 'loading' }
+  return diff.status === 'ready' ? { status: 'ready', value: diff.value.files } : diff
 })
 
 /** The combined diff's files, additions and deletions, once it's in. */
-export const stackStats = computed<DiffStats | null>(() => {
-  const combined = shownStackFiles.value?.combined
-  return combined?.status === 'ready' ? statsOf(combined.value) : null
-})
+export const stackStats = computed<DiffStats | null>(() => (stackDiff.value ? statsOf(stackDiff.value.files) : null))
 
 const places = computed(() => {
   const subject = stackSubject.value
-  const loaded = shownStackFiles.value
-  return subject && loaded ? filePlaces(subject.stack, loaded.ownFiles) : new Map<string, PlacedPr[]>()
+  const diff = stackDiff.value
+  return subject && diff ? filePlaces(subject.stack, diff.ownFiles) : new Map<string, PlacedPr[]>()
 })
 
 /** The main-line PRs that changed the file, bottom first. None off a stack page. */
@@ -70,7 +85,7 @@ async function ownDiff(repo: string, { pr }: StackPr): Promise<[string, FileChan
   return [pr.key, await history.diff(base, pr.headOid)]
 }
 
-async function readStack(key: string, repo: string, line: StackPr[]): Promise<StackFiles> {
+async function readStack(repo: string, line: StackPr[]): Promise<StackDiff> {
   // A stack's main line always holds its top, which is its first member.
   const top = line[0]!.pr
   const bottom = line.at(-1)!.pr
@@ -78,32 +93,21 @@ async function readStack(key: string, repo: string, line: StackPr[]): Promise<St
   await history.ensure(line.flatMap(({ pr }) => [pr.baseOid, pr.headOid]))
 
   const base = await history.mergeBase(bottom.baseOid, top.headOid)
-  const [combined, own] = await Promise.all([
+  const [files, own] = await Promise.all([
     history.diff(base, top.headOid),
     Promise.all(line.map(member => ownDiff(repo, member))),
   ])
 
-  return {
-    key,
-    repo,
-    base,
-    head: top.headOid,
-    combined: { status: 'ready', value: combined },
-    ownFiles: new Map(own),
-  }
+  return { base, head: top.headOid, files, ownFiles: new Map(own) }
 }
 
 async function load(key: string, repo: string, line: StackPr[]) {
   const current = ++loadCount
-  const loaded = await readStack(key, repo, line).catch((e: unknown): StackFiles => ({
-    key,
-    repo,
-    base: '',
-    head: line[0]!.pr.headOid,
-    combined: { status: 'failed', error: errorText(e) },
-    ownFiles: new Map(),
-  }))
-  if (current === loadCount) stackFiles.value = loaded
+  const diff = await readStack(repo, line).then(
+    (value): Loaded<StackDiff> => ({ status: 'ready', value }),
+    (e: unknown): Loaded<StackDiff> => ({ status: 'failed', error: errorText(e) }),
+  )
+  if (current === loadCount) stackFiles.value = { key, repo, diff }
 }
 
 /**

@@ -20,7 +20,7 @@ export function usePrTabCounts() {
   })
 
   /** A stack's files have no seen marks, so it counts them: since a starting point, those changed since then. */
-  const stackFiles = computed(() => {
+  const stackFileCount = computed(() => {
     const combined = files.remoteFiles.value
     if (!combined) return undefined
 
@@ -31,7 +31,7 @@ export function usePrTabCounts() {
   /** How many files were seen: since a starting point, of those changed since then. */
   const filesSeen = computed(() => {
     if (comparing.value) return undefined
-    if (currentSubject.value?.kind === 'stack') return stackFiles.value
+    if (currentSubject.value?.kind === 'stack') return stackFileCount.value
 
     const changed = files.changedProgress.value
     if (changed) return `${changed.seen}/${changed.total}`

@@ -1,4 +1,3 @@
-import { SqliteStore } from '@adapters/store/sqliteStore'
 import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
 import { describe, expect, it } from 'vitest'
 import { anna, codeThread, comment, fileChange, me, pr, snapshot } from '@core/testing/builders'
@@ -58,7 +57,7 @@ async function withStackHistory(world: World) {
       'base..h3': [fileChange('a.ts'), fileChange('b.ts'), fileChange('c.ts')],
     },
   })
-  await new SqliteStore(world.db).setSetting('checkouts', { 'o/r': CHECKOUT })
+  await addSettingToDb(world, 'checkouts', { 'o/r': CHECKOUT })
 }
 
 /** Merges PR 1 on GitHub. The app finds out at its next sync. */
@@ -317,6 +316,19 @@ describe('stack pages', () => {
     const app = await boot(await worldWithStack())
     await app.openStackPage(1)
     await app.showStackTab('files')
+    expect(app.files()).toEqual([])
+    expect(app.needsCheckout()).toBe(true)
+  })
+
+  it("clearing the checkout on the stack's files tab clears its files", async () => {
+    const world = await worldWithStack()
+    await withStackHistory(world)
+    const app = await boot(world)
+    await app.openStackPage(1)
+    await app.showStackTab('files')
+
+    await app.setCheckout('o/r', null)
+
     expect(app.files()).toEqual([])
     expect(app.needsCheckout()).toBe(true)
   })

@@ -45,7 +45,8 @@ import {
   loadStackFilesOnScreen,
   needsCheckout,
   placesOf,
-  shownStackFiles,
+  stackDiff,
+  stackFileList,
   stackStats,
   stackSubject,
 } from './files/stack'
@@ -95,13 +96,8 @@ interface ShownFiles {
  */
 const shownFiles = computed<ShownFiles | null>(() => {
   const stack = stackSubject.value
-  if (stack) {
-    const loaded = shownStackFiles.value
-    // The comparison snapshot's head is the top PR's.
-    return loaded
-      ? { key: loaded.key, head: loaded.head, files: loaded.combined }
-      : { key: stack.key, head: stack.snapshot.pr.headOid, files: { status: 'loading' } }
-  }
+  // The comparison snapshot's head is the top PR's.
+  if (stack) return { key: stack.key, head: stack.snapshot.pr.headOid, files: stackFileList.value }
 
   const current = state.value
   return current && { key: current.prKey, head: current.headOid, files: sourceFiles.value }
@@ -143,10 +139,7 @@ const changedProgress = computed(() => {
 
 /** GitHub's files for the PR on screen once they're in, whichever version the tab shows. A stack's combined files. */
 const remoteFiles = computed(() => {
-  if (stackSubject.value) {
-    const combined = shownStackFiles.value?.combined
-    return combined?.status === 'ready' ? combined.value : null
-  }
+  if (stackSubject.value) return stackDiff.value?.files ?? null
 
   const remote = state.value?.remote
   // `progress` is null while the files kept are another PR's.
