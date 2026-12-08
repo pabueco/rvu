@@ -25,8 +25,14 @@ const crumbs = computed<BreadcrumbItem[]>(() => {
 
 const menu = [
   [
+    { label: 'Copy name', icon: 'i-lucide-text-cursor', onSelect: () => void commands.copyName() },
     { label: 'Copy links to the PRs', icon: 'i-lucide-link', onSelect: () => void commands.copyLinks() },
     { label: 'Copy checkout command', icon: 'i-lucide-terminal', onSelect: () => void commands.copyCheckout() },
+    {
+      label: 'Copy local checkout command',
+      icon: 'i-lucide-terminal',
+      onSelect: () => void commands.copyLocalCheckout(),
+    },
   ],
   [{ label: 'Refresh', icon: 'i-lucide-refresh-cw', onSelect: () => void commands.refresh() }],
 ]

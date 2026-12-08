@@ -5,6 +5,7 @@ import type { ProgressTone } from '@core/domain/prProgress'
 import type { Turn } from '@core/domain/stackTurn'
 import { isStatusLoading } from '@core/views/sidebar'
 import { authorNames, type StackView } from '@core/views/stacks'
+import { nameEditRequest } from '~/composables/useStackCommands'
 
 // What the stack is and how far along: its facts, its name, then where it stands as one
 // chip per turn, most relevant first, with how many PRs each covers. The chips use the
@@ -13,6 +14,10 @@ const props = defineProps<{ stack: StackView; currentPrKey?: string | null }>()
 const emit = defineEmits<{ highlight: [turn: Turn | null]; open: [prKey: string] }>()
 const { viewer, prLoad } = useWorkspace()
 const { stackStats } = useFiles()
+const { renameStack, regeneratingKey } = useStackNames()
+const { ready: canRegenerate } = useLlm()
+const commands = useStackCommands()
+const attempt = useAttempt()
 
 const now = useNow(60_000)
 
@@ -33,6 +38,17 @@ const updatedAgo = computed(() => {
   return ago === 'now' ? 'updated just now' : `updated ${ago} ago`
 })
 const updatedAt = computed(() => new Date(props.stack.updatedAt).toLocaleString())
+
+function rename(name: string) {
+  if (name === props.stack.title) return
+  void attempt(() => renameStack(props.stack, name))
+}
+
+const regenerating = computed(() => regeneratingKey.value === props.stack.key)
+/** It stays while its spinner turns, where otherwise it only shows on hover like the pencil. */
+const regenerateClass = computed(() =>
+  regenerating.value ? '' : 'opacity-0 transition-opacity group-hover/title:opacity-100 focus-visible:opacity-100',
+)
 
 /** More chips may come while PRs whose status isn't known yet load. */
 const loading = computed(() => props.stack.members.some(member => isStatusLoading(member, prLoad.value)))
@@ -57,7 +73,30 @@ const loading = computed(() => props.stack.members.some(member => isStatusLoadin
       <span :title="updatedAt">{{ updatedAgo }}</span>
     </p>
 
-    <h1 class="mt-1 truncate text-2xl font-semibold leading-snug text-highlighted">{{ stack.title }}</h1>
+    <EditableTitle
+      tag="h1"
+      class="mt-1"
+      :value="stack.title"
+      :edit-request="nameEditRequest"
+      edit-label="Rename the stack"
+      @save="rename"
+    >
+      {{ stack.title }}
+      <template v-if="canRegenerate" #actions>
+        <AppTooltip text="Regenerate the name">
+          <UButton
+            icon="i-lucide-sparkles"
+            size="sm"
+            variant="ghost"
+            color="neutral"
+            aria-label="Regenerate the name"
+            :loading="regenerating"
+            :class="regenerateClass"
+            @click="commands.regenerateName"
+          />
+        </AppTooltip>
+      </template>
+    </EditableTitle>
 
     <div class="mt-3 flex items-center gap-4">
       <ul class="flex flex-wrap gap-1.5" @mouseleave="emit('highlight', null)">
