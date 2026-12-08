@@ -353,7 +353,8 @@ function joinedLine(run: JoinableLine[], stack: ActivityStack): JoinableLine {
   const latest = run.at(-1)!
   // Its places, shown above it, say which PRs it's on.
   const span = { prKeys, places: placesOf(prKeys, stack) }
-  const base = { key: `joined:${run[0]!.key}`, prKey: prKeys[0]!, unread: false, span }
+  // Keyed as its oldest line, which it replaces, so it keeps the key that line had alone.
+  const base = { key: run[0]!.key, prKey: prKeys[0]!, unread: false, span }
 
   // A request's size is its PR's, so a request on several has none.
   if (latest.kind === 'request') return { ...latest, ...base, stats: null }

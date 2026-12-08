@@ -294,6 +294,17 @@ describe('buildActivity', () => {
     expect(shownLines(withPlainPush).map(line => line.action)).toEqual(['pushed'])
   })
 
+  it('keeps an entry keyed the same when a push on another PR joins its push', () => {
+    const stackOf = lookup(newStack(3, 2, 1))
+    const middle = pushedTo(2, t(1))
+
+    const before = entries(build({ snapshots: [middle], stackOf }))[0]!
+    const after = entries(build({ snapshots: [middle, pushedTo(3, t(2))], stackOf }))[0]!
+
+    expect(linesOf(after)[0]!.span).not.toBeNull()
+    expect(after.key).toBe(before.key)
+  })
+
   it('keeps pushes apart that are further apart than ten minutes', () => {
     const page = build({ snapshots: [pushedTo(2, t(0)), pushedTo(3, t(11))], stackOf: lookup(newStack(3, 2, 1)) })
 
