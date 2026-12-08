@@ -85,12 +85,16 @@ export function lineCategory(line: ActivityLine): ActivityCategory {
 
 /** Everything that happened on a PR, before any filter. */
 export function prEvents(s: PullSnapshot, policy: StatePolicy): ActivityEvent[] {
-  const conversation = s.events.filter(event => event.kind !== 'description')
+  const conversation = s.events.filter(event => event.kind !== 'description' && !openedWith(event, s.pr))
   const ignored = (actor: Actor | null) =>
     actor !== null && policy.ignoredLogins.some(login => sameLogin(actor.login, login))
 
   return [...conversation, ...prRecords(s)].filter(event => !ignored(event.actor))
 }
+
+/** A push from before the PR was opened, which "opened it" already stands for. */
+const openedWith = (event: ConvEvent, pr: PullRequest) =>
+  (event.kind === 'push' || event.kind === 'force_push') && Date.parse(event.at) <= Date.parse(pr.createdAt)
 
 function prRecords({ pr, reviewRequestedAt = {}, reviewRequestedBy = {} }: PullSnapshot): PrRecord[] {
   const records: PrRecord[] = [

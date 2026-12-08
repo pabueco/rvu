@@ -157,6 +157,16 @@ describe('prLines', () => {
     ])
   })
 
+  it('leaves out the pushes a PR was opened with, as opening it says so', () => {
+    const p = pr(1, { createdAt: t(2) })
+    const s = snapshot(p, { events: [push(p, me, t(1)), push(p, me, t(2)), push(p, me, t(3))] })
+
+    expect(lines(s).map(line => [line.kind, line.action])).toEqual([
+      ['opened', 'opened it'],
+      ['push', 'pushed'],
+    ])
+  })
+
   it('leaves out what the thread states leave out', () => {
     const p = pr(1)
     const main = mainThread(p)
