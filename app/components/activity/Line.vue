@@ -6,10 +6,9 @@ import { ACTIVITY_ACTION_TEXT } from '~/lib/badges'
 import { clockTime } from '~/lib/time'
 
 // One thing that happened: who did what and when, in a row that opens it, and below it
-// what they said. A review shows its first comments, lists the rest on hover, and shows
-// them in place on click. While
-// following one PR, J and K highlight lines rather than entries. It's the page's content,
-// so it's at the content's size, with its time a step down.
+// what they said. A review shows its first comments, and the rest on hover or, on click,
+// in place. While following one PR, J and K highlight lines rather than entries. It's the
+// page's content, so it's at the content's size, with its time a step down.
 const props = defineProps<{ line: ActivityLine; highlighted?: boolean }>()
 
 /** A review shows this many of its comments in full. */
