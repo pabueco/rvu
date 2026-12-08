@@ -15,3 +15,6 @@ export const OpenPr = meta.story({ args: { subject: { kind: 'pr', prKey: prs.ref
 export const MergedPr = meta.story({ args: { subject: { kind: 'pr', prKey: mergedToday.key } } })
 
 export const Stack = meta.story({ args: { subject: { kind: 'stack', tone: 'action' } } })
+
+/** In a page's bar, beside crumbs' icons. */
+export const MergedPrInABar = meta.story({ args: { subject: { kind: 'pr', prKey: mergedToday.key }, size: 'md' } })

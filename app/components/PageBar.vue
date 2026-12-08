@@ -1,11 +1,13 @@
-<script setup lang="ts">
+<script lang="ts">
 import type { BreadcrumbItem, DropdownMenuItem } from '@nuxt/ui'
-import StatusGlyph from '~/components/StatusGlyph.vue'
 import { shortcutKeys, type ShortcutId } from '~/lib/shortcuts'
+import type { StatusGlyphSubject } from './StatusGlyph.vue'
 
-// The page's own crumb shows its status as a glyph where the others show an icon.
-type PageCrumb = BreadcrumbItem & { glyph?: InstanceType<typeof StatusGlyph>['$props']['subject'] }
+/** The page's own crumb shows its status as a glyph where the others show an icon. */
+export type PageCrumb = BreadcrumbItem & { glyph?: StatusGlyphSubject }
+</script>
 
+<script setup lang="ts">
 // The bar on top of PR and stack pages: where the page sits, its ⋯ menu, and whatever the
 // page puts at the end. Only the last crumb gives way to a narrow window.
 const props = defineProps<{
@@ -28,7 +30,7 @@ const crumbUi = {
   <div class="flex h-11 shrink-0 items-center gap-2 border-b border-default px-4">
     <UBreadcrumb :items="crumbs" color="neutral" class="min-w-0" :ui="crumbUi">
       <template #item-leading="{ item }: { item: PageCrumb }">
-        <StatusGlyph v-if="item.glyph" :subject="item.glyph" class="size-4" />
+        <StatusGlyph v-if="item.glyph" :subject="item.glyph" size="md" />
         <UIcon v-else-if="item.icon" :name="item.icon" class="size-4 shrink-0" />
       </template>
 

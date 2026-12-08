@@ -1,14 +1,17 @@
-<script setup lang="ts">
+<script lang="ts">
 import type { ProgressTone } from '@core/domain/prProgress'
 import { prState } from '@core/domain/prStatus'
 import { PR_STATE_BADGES } from '~/lib/badges'
 import { stackIconClass } from '~/lib/progressStyles'
 
+export type StatusGlyphSubject = { kind: 'pr'; prKey: string } | { kind: 'stack'; tone: ProgressTone | null }
+</script>
+
+<script setup lang="ts">
 // How a PR or stack stands, as the sidebar shows it: an open PR's glyph, a merged or
 // closed PR's state, or a stack's icon in its tone. For Activity and the PR and stack bars.
-const props = defineProps<{
-  subject: { kind: 'pr'; prKey: string } | { kind: 'stack'; tone: ProgressTone | null }
-}>()
+// `md` takes a crumb icon's room, as in the bars. An open PR's glyph keeps its own size inside it.
+const props = withDefaults(defineProps<{ subject: StatusGlyphSubject; size?: 'sm' | 'md' }>(), { size: 'sm' })
 
 const { snapshots, prHeaderOf } = useWorkspace()
 
@@ -30,6 +33,8 @@ const glyph = computed(() => {
 </script>
 
 <template>
-  <PrGlyph v-if="glyph.kind === 'pr'" :tone="glyph.tone" :approved="glyph.approved" />
-  <UIcon v-else :name="glyph.icon" class="size-3.5 shrink-0" :class="glyph.text" aria-hidden="true" />
+  <span class="flex shrink-0 items-center justify-center" :class="size === 'md' ? 'size-4' : 'size-3.5'">
+    <PrGlyph v-if="glyph.kind === 'pr'" :tone="glyph.tone" :approved="glyph.approved" />
+    <UIcon v-else :name="glyph.icon" class="size-full" :class="glyph.text" aria-hidden="true" />
+  </span>
 </template>
