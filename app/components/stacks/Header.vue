@@ -4,7 +4,7 @@ import { shortAgo } from '@core/domain/preview'
 import type { ProgressTone } from '@core/domain/prProgress'
 import type { Turn } from '@core/domain/stackTurn'
 import { isStatusLoading } from '@core/views/sidebar'
-import { authorNames, type StackView } from '@core/views/stacks'
+import { authorNames, sharedFacts, type StackView } from '@core/views/stacks'
 import { nameEditRequest } from '~/composables/useStackCommands'
 
 // What the stack is and how far along: its facts, its name, then where it stands as one
@@ -31,6 +31,9 @@ const TURN_COLORS: Record<Turn, BadgeProps['color']> = {
 
 const authors = computed(() => authorNames(props.stack, viewer.value))
 const count = computed(() => `${props.stack.members.length} PRs`)
+/** The type and labels every PR has, said here once rather than on every row. */
+const shared = computed(() => sharedFacts(props.stack.members))
+const hasShared = computed(() => Boolean(shared.value.type || shared.value.labels.length))
 
 /** Worded as the PR header words it. */
 const updatedAgo = computed(() => {
@@ -71,6 +74,18 @@ const loading = computed(() => props.stack.members.some(member => isStatusLoadin
       </template>
       <span class="text-dimmed">·</span>
       <span :title="updatedAt">{{ updatedAgo }}</span>
+      <template v-if="hasShared">
+        <span class="text-dimmed">·</span>
+        <span>on every PR:</span>
+        <span v-if="shared.type">{{ shared.type }}</span>
+        <template v-for="(label, i) in shared.labels" :key="label.id">
+          <span v-if="i || shared.type" class="text-dimmed">·</span>
+          <span class="inline-flex items-center gap-1">
+            <LabelDot :color="label.color" class="size-1.5" />
+            {{ label.name }}
+          </span>
+        </template>
+      </template>
     </p>
 
     <EditableTitle

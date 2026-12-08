@@ -1,5 +1,5 @@
 import preview from '../../../.storybook/preview'
-import { API, WEB, prs, snapshots } from '../../../.storybook/fixtures'
+import { API, WEB, prs, snapshots, teamStack } from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
 import { withWorkspace } from '../../../.storybook/workspace'
 import { usePrSelection } from '~/composables/usePrSelection'
@@ -36,6 +36,16 @@ export const PickingPrs = meta.story({
         setSelecting(true)
         selectOnly([prs.sessionStore.key, prs.refreshTokens.key, prs.sessionBanner.key])
       },
+    }),
+  ],
+})
+
+/** A stack of the viewer's on lee's PR, where every PR is a chore with the typecheck label. */
+export const TeamStack = meta.story({
+  decorators: [
+    withWorkspace({
+      snapshots: [...snapshots, ...teamStack],
+      selection: { kind: 'stack', prKey: teamStack[2]!.pr.key },
     }),
   ],
 })

@@ -4,7 +4,7 @@ import { shownDescription } from '@core/domain/prTitle'
 import { isLongWait, prWaitingSince } from '@core/views/overview'
 import { prSteps, rowStatus } from '@core/views/prSteps'
 import { isStatusLoading } from '@core/views/sidebar'
-import { byAuthors, type StackPr } from '@core/views/stacks'
+import { byAuthors, type SharedFacts, type StackPr } from '@core/views/stacks'
 import { progressLabelClass } from '~/lib/progressStyles'
 import { LANE, ROW_COLUMNS, WIDE_ONLY } from '~/lib/rowColumns'
 
@@ -24,6 +24,8 @@ const props = defineProps<{
   /** Picking PRs to change together: a click selects it rather than opening it. */
   selecting?: boolean
   selected?: boolean
+  /** What every PR in its stack has, said once above the list, so the row leaves it out. */
+  shared?: SharedFacts
 }>()
 /** `range` when Shift was held, to select every row from the last one clicked. */
 const emit = defineEmits<{ open: []; toggle: [range: boolean] }>()
@@ -40,11 +42,16 @@ const unknown = computed(() => isStatusLoading(props.item, prLoad.value))
 const facts = computed(() => {
   const { title, pr } = props.item
   const by = byAuthors(pr.author ? [pr.author] : [], viewer.value)
-  return [title.type, title.scope, by].filter((fact): fact is string => !!fact)
+  const type = title.type === props.shared?.type ? null : title.type
+  return [type, title.scope, by].filter((fact): fact is string => !!fact)
 })
 
 /** All of them on hover, as they give up their room first. */
-const labelNames = computed(() => props.item.pr.labels.map(label => label.name).join(', '))
+const labels = computed(() => {
+  const shared = new Set(props.shared?.labels.map(label => label.id))
+  return props.item.pr.labels.filter(label => !shared.has(label.id))
+})
+const labelNames = computed(() => labels.value.map(label => label.name).join(', '))
 
 /** Known here too, so the tag gets a separator only when it shows. */
 const checkedOut = computed(() => Boolean(of(props.item.pr)))
@@ -128,14 +135,14 @@ useScrollIntoView(root, () => props.current)
           <span class="shrink-0">·</span>
           <span class="shrink-0">{{ fact }}</span>
         </template>
-        <template v-if="item.pr.labels.length">
+        <template v-if="labels.length">
           <span class="shrink-0">·</span>
           <AppTooltip :text="labelNames">
             <span class="flex min-w-0 shrink-[100] items-center gap-1 overflow-hidden">
               <UIcon name="i-lucide-tag" class="size-3 shrink-0" aria-hidden="true" />
               <!-- Wider apart than a dot and its name, so each dot reads as its own label's. -->
               <span class="flex items-center gap-2">
-                <span v-for="label in item.pr.labels" :key="label.id" class="inline-flex shrink-0 items-center gap-1">
+                <span v-for="label in labels" :key="label.id" class="inline-flex shrink-0 items-center gap-1">
                   <LabelDot :color="label.color" class="size-1.5" />
                   {{ label.name }}
                 </span>
