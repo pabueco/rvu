@@ -159,6 +159,13 @@ describe('stackPosition', () => {
 })
 
 describe('mainLine', () => {
+  it('is what the members start and end with: its top first and its bottom last', () => {
+    const stack = onlyStack([...chain, stackSnapshot(4, 'b4', 'b1')])
+
+    expect(stack.members.map(m => m.pr.number)).toEqual([3, 2, 4, 1])
+    expect(mainLine(stack).map(m => m.pr.number)).toEqual([3, 2, 1])
+  })
+
   it('lists the main line top first, without side branches', () => {
     expect(mainLine(onlyStack(forked)).map(m => m.pr.number)).toEqual([2, 1])
   })

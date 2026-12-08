@@ -28,7 +28,7 @@ import { filterByRole, roleCounts, type RoleCounts } from '@core/views/roleFilte
 import { isPage } from '@core/views/selection'
 import { buildSidebarRepo, type SidebarInput, type SidebarRepo, stackMembership } from '@core/views/sidebar'
 import { stackComparison, stackLookKey } from '@core/views/stackReferences'
-import { buildStackViews, mainLine, type StackView } from '@core/views/stacks'
+import { buildStackViews, type StackView } from '@core/views/stacks'
 import { prGroupHeader, type PrGroupHeader } from '@core/views/threadCard'
 import { groupByStackAndPr, type GroupNode, type StackRef } from '@core/views/threadGroups'
 import {
@@ -304,7 +304,7 @@ export type Subject =
   | { kind: 'pr'; key: string; snapshot: PullSnapshot }
   | { kind: 'stack'; key: string; stack: StackView; snapshot: PullSnapshot }
 
-/** The selected PR, or the selected stack compared as one PR along its main line. Null elsewhere, as in a folder. */
+/** The selected PR, or the selected stack compared as one PR. Null elsewhere, as in a folder. */
 export const currentSubject = computed<Subject | null>(() => {
   const current = selection.value
   if (current.kind === 'pr') {
@@ -315,7 +315,7 @@ export const currentSubject = computed<Subject | null>(() => {
   const stack = selectedStack.value
   if (current.kind !== 'stack' || !stack) return null
 
-  const members = mainLine(stack).flatMap(m => snapshots.value.get(m.pr.key) ?? [])
+  const members = stack.members.flatMap(m => snapshots.value.get(m.pr.key) ?? [])
   if (members.length === 0) return null
 
   return { kind: 'stack', key: stackLookKey(current.prKey), stack, snapshot: stackComparison(members) }

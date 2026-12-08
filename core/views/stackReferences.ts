@@ -9,8 +9,11 @@ const isPush = (event: ConvEvent) => event.kind === 'push' || event.kind === 'fo
 const isMessage = (event: ConvEvent) => event.kind === 'comment' || event.kind === 'review'
 
 /**
- * The stack compared as one PR: the base from the bottom, the head and pushes from the top.
- * Members top first. Never selected or acted on, so it carries nothing else, such as a pending review.
+ * The stack compared as one PR: the base from the main line's bottom, the head and pushes from its top,
+ * and the threads, comments and reviews of every member, side branches included.
+ * `members` are in `StackView.members`' order, which starts at the main line's top and ends at its
+ * bottom, with side branches in between. Never selected or acted on, so it carries nothing else,
+ * such as a pending review.
  */
 export function stackComparison(members: PullSnapshot[]): PullSnapshot {
   const top = members[0]

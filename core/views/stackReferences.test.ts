@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ConvEvent, PullSnapshot } from '../domain/types'
-import { anna, stackSnapshot } from '../testing/builders'
+import { anna, codeThread, stackSnapshot } from '../testing/builders'
 import { stackComparison } from './stackReferences'
 
 const event = (number: number, kind: ConvEvent['kind']): ConvEvent => ({
@@ -29,6 +29,15 @@ const three = member(stackSnapshot(3, 'b3', 'b2', { headOid: 'h3' }), [event(3, 
   pendingReview: { id: 'r3', comments: [] },
 })
 
+/** A side branch off PR 1, older than the stack and on another base. */
+const sideSnapshot = stackSnapshot(4, 'b4', 'b1', {
+  headOid: 'h4',
+  baseOid: 'side-base',
+  createdAt: '2025-11-01T00:00:00Z',
+})
+const sideThread = codeThread(sideSnapshot.pr, 's1')
+const side = member(sideSnapshot, [event(4, 'comment'), event(4, 'push')], { threads: [sideThread] })
+
 describe('stackComparison', () => {
   it('takes the base from the bottom and the head and pushes from the top', () => {
     const s = stackComparison([three, two, one])
@@ -53,6 +62,17 @@ describe('stackComparison', () => {
       expect.arrayContaining(['o/r#1:comment', 'o/r#2:comment', 'o/r#2:review', 'o/r#3:comment', 'o/r#3:push']),
     )
     expect(kinds).not.toContain('o/r#1:push')
+  })
+
+  it('keeps a side branch’s threads and comments, but not its push, base or head', () => {
+    // As StackView.members orders them: the main line's top first and its bottom last.
+    const s = stackComparison([three, two, side, one])
+    const kinds = s.events.map(e => `${e.prKey}:${e.kind}`)
+
+    expect(s.threads).toContain(sideThread)
+    expect(kinds).toContain('o/r#4:comment')
+    expect(kinds).not.toContain('o/r#4:push')
+    expect(s.pr).toMatchObject({ headOid: 'h3', baseOid: 'base0', createdAt: one.pr.createdAt })
   })
 
   it('has no pending review', () => {
