@@ -41,7 +41,7 @@ const pendingReview = computed(() => snapshots.value.get(props.view.pr.key)?.pen
 /** Comments already in the viewer's pending review, which go out with the review written here. */
 const pendingComments = computed(() => (review.value ? (pendingReview.value?.comments ?? []) : []))
 
-const { canSend, isQueued, joinsReview, primary, secondary } = useReplyActions(() => props.view, {
+const { canReview, canSend, isQueued, joinsReview, primary, secondary } = useReplyActions(() => props.view, {
   ready: () =>
     (hasText.value || canBeEmpty({ review: review.value }, pendingComments.value.length)) && !uploading.value,
 })
@@ -49,7 +49,7 @@ const { canSend, isQueued, joinsReview, primary, secondary } = useReplyActions((
 // Starting a pending review on GitHub doesn't change the PR, so syncing doesn't notice
 // it. Writing a review sends it along, and a reply on code can only join it.
 const reviewMatters = computed(
-  () => !props.inDiff && (review.value !== null || (props.view.thread.kind === 'code' && commands.canReview.value)),
+  () => !props.inDiff && (review.value !== null || (props.view.thread.kind === 'code' && canReview.value)),
 )
 watch(
   reviewMatters,
@@ -71,9 +71,7 @@ const actionError = ref<string | null>(null)
 const error = computed(() => actionError.value ?? draft.value?.error ?? null)
 
 // A review chosen before the PR closed stays visible, so it's clear what sending does.
-const reviewable = computed(
-  () => props.view.thread.kind === 'main' && (commands.canReview.value || review.value !== null),
-)
+const reviewable = computed(() => props.view.thread.kind === 'main' && (canReview.value || review.value !== null))
 
 const placeholder = computed(() => {
   // So a box that ignores typing doesn't look broken.

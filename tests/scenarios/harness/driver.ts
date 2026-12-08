@@ -224,6 +224,8 @@ export interface App {
   draftStatus(threadKey: string): { status: DraftStatus; error: string | null } | null
   /** The kind of review the draft is written as, or null for a plain comment or no draft. */
   draftReview(threadKey: string): ReviewVerdict | null
+  /** The labels of the thread's reply box's send buttons, Cmd+Enter's first. */
+  replyActions(threadKey: string): [string, string | null]
   /** Sends the draft now, as a comment or into the viewer's review. Says whether sending started. */
   send(threadKey: string, how?: 'comment' | 'review'): Promise<boolean>
   /** Holds the draft for the PR's next push. */
@@ -454,6 +456,7 @@ type WorktreesPage = ReturnType<typeof import('~/composables/useWorktreesPage').
 type WorktreeActions = ReturnType<typeof import('~/composables/useWorktreeActions').useWorktreeActions>
 type AppDialogs = ReturnType<typeof import('~/composables/useAppDialogs').useAppDialogs>
 type Onboarding = ReturnType<typeof import('~/composables/useOnboarding').useOnboarding>
+type ReplyActionsOf = typeof import('~/components/detail/useReplyActions').useReplyActions
 type OnScreen = ReturnType<typeof import('~/composables/useThreadAndFileOnScreen').useThreadAndFileOnScreen>
 type ShortcutActions = ReturnType<typeof import('~/composables/useKeyboardShortcuts').useShortcutActions>
 
@@ -605,6 +608,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
   let onboarding: Onboarding
   let shortcutActions: ShortcutActions
   let onScreen: OnScreen
+  let replyActionsOf: ReplyActionsOf
   let updatesHost: VueWrapper | null = null
   try {
     started = await startApp()
@@ -613,6 +617,8 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     // What components use once the workspace is up. `startApp` already started those that start.
     files = (await import('~/composables/useFiles')).useFiles()
     onScreen = (await import('~/composables/useThreadAndFileOnScreen')).useThreadAndFileOnScreen()
+    // As a thread's reply box does.
+    replyActionsOf = (await import('~/components/detail/useReplyActions')).useReplyActions
     // As the PR page's tab row does.
     ;(await import('~/composables/usePrSummary')).usePrSummary()
     startingPoint = (await import('~/composables/useStartingPoint')).useStartingPoint()
@@ -921,6 +927,10 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       return draft ? { status: draft.status, error: draft.error } : null
     },
     draftReview: threadKey => drafts.drafts.value.get(threadKey)?.review ?? null,
+    replyActions(threadKey) {
+      const { primary, secondary } = replyActionsOf(() => threadOf(threadKey), { ready: () => true })
+      return [primary.value.label, secondary.value?.label ?? null]
+    },
     async send(threadKey, how) {
       const started = await drafts.sendThreadDraft(threadOf(threadKey), how)
       await settle()

@@ -3,7 +3,7 @@ import { firstChangedLine } from '@core/domain/prFiles'
 import { checkoutCommand, githubFileUrl, localCheckoutCommand, prWebUrl, type Provider } from '@core/domain/prLinks'
 import { prStateChanges, type ChangeablePrState } from '@core/domain/prStatus'
 import { openReviewRequests } from '@core/domain/reviewers'
-import { isAuthor, isDirectlyRequested } from '@core/domain/roles'
+import { canReview as canReviewPr, isAuthor, isDirectlyRequested } from '@core/domain/roles'
 import type { PullRequest, ReviewVerdict } from '@core/domain/types'
 import { threadForAgent } from '@core/domain/threadForAgent'
 import { withLabels, withoutPendingReview, withPrState, withReviewRequests, withTitle } from '@core/domain/unconfirmed'
@@ -76,8 +76,8 @@ export const titleEditRequest = readonly(titleRequests)
 const descriptionRequest = shallowRef<{ prKey: string } | null>(null)
 export const descriptionEditRequest = readonly(descriptionRequest)
 
-/** The host doesn't let anyone review their own PR. */
-const canReview = computed(() => currentPr.value?.status === 'open' && Boolean(viewer.value) && !isMine.value)
+/** Whether the viewer may review the PR on screen. */
+const canReview = computed(() => Boolean(currentPr.value && canReviewPr(currentPr.value, viewer.value)))
 const reviewRequested = computed(() => {
   const snapshot = currentPr.value && snapshots.value.get(currentPr.value.key)
   return Boolean(snapshot && viewer.value && isDirectlyRequested(snapshot, viewer.value))

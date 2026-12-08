@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { mentionsLogin } from './mentions'
-import { deriveRole, directRequest } from './roles'
+import { canReview, deriveRole, directRequest } from './roles'
 import type { ConvEvent, PullRequest, PullSnapshot, Viewer } from './types'
 
 const viewer: Viewer = { login: 'me', teams: ['acme/core'] }
@@ -137,5 +137,14 @@ describe('mentionsLogin', () => {
 
   it('handles missing bodies', () => {
     expect(mentionsLogin(undefined, 'me')).toBe(false)
+  })
+})
+
+describe('canReview', () => {
+  it("allows reviewing someone else's open PR only", () => {
+    expect(canReview(snap().pr, viewer)).toBe(true)
+    expect(canReview(snap({ author: { login: 'ME', kind: 'user' } }).pr, viewer)).toBe(false)
+    expect(canReview(snap({ status: 'closed' }).pr, viewer)).toBe(false)
+    expect(canReview(snap().pr, null)).toBe(false)
   })
 })

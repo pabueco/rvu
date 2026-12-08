@@ -390,6 +390,16 @@ describe('stack pages', () => {
     })
   })
 
+  it("a thread in someone else's stack's diff offers to start a review on its own pr", async () => {
+    const world = await worldWithStack([anna, anna, anna])
+    await withStackHistory(world)
+    const app = await boot(world)
+    await app.openStackPage(1)
+    await app.showStackTab('files')
+
+    expect(app.replyActions('o/r#2:t:T1')).toEqual(['Send now', 'Start review'])
+  })
+
   it('stepping does nothing on a thread open in a folder', async () => {
     const app = await boot(await worldWithStack())
     await app.openThread(codeThread(chain([me, me, me])[1]!, 'T1').key)

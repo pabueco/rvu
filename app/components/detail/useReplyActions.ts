@@ -1,3 +1,4 @@
+import { canReview as canReviewPr } from '@core/domain/roles'
 import type { ThreadView } from '@core/domain/threadView'
 import { REVIEW_VERDICTS } from '~/lib/badges'
 import type { SendAction } from './sendAction'
@@ -10,10 +11,12 @@ import type { SendAction } from './sendAction'
  * Sending shows at once and doesn't wait for GitHub, which reports a failure as a toast.
  */
 export function useReplyActions(view: () => ThreadView, options: { ready: () => boolean }) {
-  const { snapshots } = useWorkspace()
+  const { snapshots, viewer } = useWorkspace()
   const { drafts, sendThreadDraft, queueThreadDraft } = useDrafts()
-  const commands = usePrCommands()
   const attempt = useAttempt()
+
+  /** By the thread's own PR, which a stack page's Files tab doesn't have on screen. */
+  const canReview = computed(() => canReviewPr(view().pr, viewer.value))
 
   const draft = computed(() => drafts.value.get(view().thread.key) ?? null)
   const isQueued = computed(() => draft.value?.status === 'queued')
@@ -51,7 +54,7 @@ export function useReplyActions(view: () => ThreadView, options: { ready: () => 
       ]
     }
     const sendNow: SendAction = { id: 'send', label: verdict.value?.send ?? 'Send now', tooltip: 'Send now', run: send }
-    if (!commands.canReview.value) {
+    if (!canReview.value) {
       if (isQueued.value) return [sendNow, null]
       return [
         sendNow,
@@ -77,5 +80,5 @@ export function useReplyActions(view: () => ThreadView, options: { ready: () => 
   const primary = computed(() => replyActions.value[0])
   const secondary = computed(() => replyActions.value[1])
 
-  return { canSend, isQueued, joinsReview, primary, secondary }
+  return { canReview, canSend, isQueued, joinsReview, primary, secondary }
 }
