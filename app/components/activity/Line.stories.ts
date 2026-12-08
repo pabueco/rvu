@@ -1,5 +1,6 @@
 import preview from '../../../.storybook/preview'
 import { computed, h } from 'vue'
+import { userEvent, within } from 'storybook/test'
 import { flatLines } from '@core/views/activity'
 import type { ActivityLine } from '@core/views/activityLines'
 import {
@@ -43,8 +44,18 @@ const showLine = (find: (line: ActivityLine) => boolean) => ({
 
 export const Commented = meta.story(showLine(line => line.kind === 'comment' && line.prKey === prs.sessionStore.key))
 
+const reviewOfThree = showLine(line => line.kind === 'review' && line.comments.length === 3)
+
 /** Two of its three comments, with their headers, and the third on hover. */
-export const ReviewWithMoreComments = meta.story(showLine(line => line.kind === 'review' && line.comments.length === 3))
+export const ReviewWithMoreComments = meta.story(reviewOfThree)
+
+/** The third shown in place too, after clicking "1 more comment". */
+export const ReviewWithAllComments = meta.story({
+  ...reviewOfThree,
+  play: async ({ canvasElement }) => {
+    await userEvent.click(await within(canvasElement).findByRole('button', { name: '1 more comment' }))
+  },
+})
 
 export const PushToTwoPrs = meta.story(showLine(line => line.kind === 'push' && line.span?.prKeys.length === 2))
 

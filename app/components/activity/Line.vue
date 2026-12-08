@@ -6,7 +6,8 @@ import { ACTIVITY_ACTION_TEXT } from '~/lib/badges'
 import { clockTime } from '~/lib/time'
 
 // One thing that happened: who did what and when, in a row that opens it, and below it
-// what they said. A review shows its first comments and lists the rest on hover. While
+// what they said. A review shows its first comments, lists the rest on hover, and shows
+// them in place on click. While
 // following one PR, J and K highlight lines rather than entries. It's the page's content,
 // so it's at the content's size, with its time a step down.
 const props = defineProps<{ line: ActivityLine; highlighted?: boolean }>()
@@ -30,10 +31,20 @@ const review = computed(() => (props.line.kind === 'review' ? props.line : null)
 const commentCount = computed(() =>
   review.value?.comments.length ? plural(review.value.comments.length, 'comment') : null,
 )
-const shownComments = computed(() => review.value?.comments.slice(0, SHOWN_COMMENTS) ?? [])
-const moreComments = computed(() => {
-  const hidden = (review.value?.comments.length ?? 0) - SHOWN_COMMENTS
-  return hidden > 0 ? plural(hidden, 'more comment') : null
+/** The viewer showed every comment of the review here. */
+const allShown = ref(false)
+const shownComments = computed(() => {
+  const comments = review.value?.comments ?? []
+  return allShown.value ? comments : comments.slice(0, SHOWN_COMMENTS)
+})
+const hiddenIds = computed(() =>
+  (review.value?.comments ?? []).slice(shownComments.value.length).map(comment => comment.event.id),
+)
+
+/** Shows the rest, then hides them again. A review with no more than it shows needs neither. */
+const moreLabel = computed(() => {
+  if ((review.value?.comments.length ?? 0) <= SHOWN_COMMENTS) return null
+  return allShown.value ? 'Show fewer comments' : plural(hiddenIds.value.length, 'more comment')
 })
 
 const stats = computed(() => (props.line.kind === 'request' ? props.line.stats : null))
@@ -113,8 +124,20 @@ useScrollIntoView(root, () => props.highlighted, { onAppear: false })
           :comment="comment"
           @open="openComment(line.prKey, comment)"
         />
-        <DetailInlineCommentsPopover v-if="moreComments" :pr-key="line.prKey" :review-ids="review.reviewIds">
-          <UButton :label="moreComments" variant="link" color="neutral" class="px-0" @click="openLine(line)" />
+        <DetailInlineCommentsPopover
+          v-if="moreLabel"
+          :pr-key="line.prKey"
+          :review-ids="review.reviewIds"
+          :only="hiddenIds"
+        >
+          <UButton
+            :label="moreLabel"
+            variant="link"
+            color="neutral"
+            class="px-0"
+            :aria-expanded="allShown"
+            @click="allShown = !allShown"
+          />
         </DetailInlineCommentsPopover>
       </template>
     </div>
