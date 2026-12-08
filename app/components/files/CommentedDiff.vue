@@ -23,7 +23,7 @@ const props = defineProps<{
   scroller: HTMLElement | null
 }>()
 
-const files = usePrFiles()
+const files = useFiles()
 const { draftStatuses, newCommentsOn, startNewComment } = useDrafts()
 const { codeDisplay } = usePreferences()
 const attempt = useAttempt()

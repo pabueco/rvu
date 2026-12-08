@@ -3,7 +3,7 @@ import { BASE_CHANGES_NOTE, diffSince, fileVersions, sinceFile, type FileVersion
 import type { FileChange } from '@core/domain/prFiles'
 import { changedSince, notComparedNote, unchangedNote, unreadNote } from '@core/views/filesSince'
 import { EMPTY_BLOB } from '~/platform/tauri'
-import { usePrFiles } from './usePrFiles'
+import { useFiles } from './useFiles'
 import { usePrSummary } from './usePrSummary'
 import { useStartingPoint } from './useStartingPoint'
 import { useWorkspace } from './useWorkspace'
@@ -31,7 +31,7 @@ const LOADING: DiffShown = { kind: 'loading' }
 /** The selected file's diff since the starting point, on Remote. Null where today's diff shows instead. */
 export function useDiffSince(file: MaybeRefOrGetter<FileChange | null>) {
   const { changes } = usePrSummary()
-  const { source } = usePrFiles()
+  const { source } = useFiles()
   const { currentPr } = useWorkspace()
   const { choice, words, point } = useStartingPoint()
 

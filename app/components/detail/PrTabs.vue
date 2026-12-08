@@ -1,6 +1,6 @@
 <script setup lang="ts">
 const { prTab } = useWorkspace()
-const files = usePrFiles()
+const files = useFiles()
 // On every tab of a PR page, so arriving counts as looking (spec §1).
 usePrSummary()
 const counts = usePrTabCounts()

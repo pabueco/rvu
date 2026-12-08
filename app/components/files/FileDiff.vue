@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const files = usePrFiles()
+const files = useFiles()
 
 const emptyMessage = computed(() => {
   const loaded = files.sourceFiles.value

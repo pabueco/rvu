@@ -7,10 +7,10 @@ import type { FileTreeNode } from '@core/views/fileTree'
 import { unchangedLabel } from '@core/views/filesSince'
 import { localMark, syncSummary } from '@core/views/localSync'
 import { plural } from '@core/domain/words'
-import type { LocalUnavailable } from '~/composables/prFiles/load'
+import type { LocalUnavailable } from '~/composables/files/load'
 
 const { currentPr, viewer } = useWorkspace()
-const files = usePrFiles()
+const files = useFiles()
 const { isCollapsed, toggle } = useCollapsed()
 const attempt = useAttempt()
 const { chooseCheckout } = useChooseCheckout()

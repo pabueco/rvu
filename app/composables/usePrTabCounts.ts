@@ -1,12 +1,12 @@
 import { allThreadsCount } from '@core/views/conversationSince'
 import { useConversationSince } from './useConversationSince'
-import { usePrFiles } from './usePrFiles'
+import { useFiles } from './useFiles'
 import { useWorkspace } from './useWorkspace'
 
 /** The counts beside the PR's Conversation and Files tabs. Undefined shows none. */
 export function usePrTabCounts() {
   const { currentPr, currentPrThreads } = useWorkspace()
-  const files = usePrFiles()
+  const files = useFiles()
   const { listedCount, comparing } = useConversationSince()
 
   // While comparing since a starting point, a count would jump once the answer is in.

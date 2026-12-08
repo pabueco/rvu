@@ -16,7 +16,7 @@ import {
 } from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
 import { withWorkspace } from '../../../.storybook/workspace'
-import { usePrFiles } from '~/composables/usePrFiles'
+import { useFiles } from '~/composables/useFiles'
 import FileDiff from './FileDiff.vue'
 
 const meta = preview.meta({
@@ -36,7 +36,7 @@ const meta = preview.meta({
   parameters: { layout: 'fullscreen' },
 })
 
-const picked = (path: string) => withWorkspace({ setup: () => usePrFiles().select(path) })
+const picked = (path: string) => withWorkspace({ setup: () => useFiles().select(path) })
 
 /** With jonas's thread on line 11. */
 export const Changed = meta.story({ decorators: [picked('server/export.ts')] })
@@ -46,7 +46,7 @@ export const Markdown = meta.story({ decorators: [picked('docs/limits.md')] })
 /** The whole of export.ts, not only its hunks. */
 export const WholeFile = meta.story({
   decorators: [
-    withWorkspace({ setup: () => void (usePrFiles().wholeFiles.value = new Set(['server/export.ts'])) }),
+    withWorkspace({ setup: () => void (useFiles().wholeFiles.value = new Set(['server/export.ts'])) }),
     picked('server/export.ts'),
   ],
 })

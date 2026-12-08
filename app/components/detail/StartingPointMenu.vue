@@ -26,7 +26,7 @@ const props = defineProps<{ disabled?: boolean }>()
 
 const { currentPr, ownsCurrentPr, currentPrThreads, currentGroups } = useWorkspace()
 const { pushes, words, choice, fellBack, options, pick } = useStartingPoint()
-const { remoteFiles } = usePrFiles()
+const { remoteFiles } = useFiles()
 const now = useNow(60_000)
 
 /** What starts a row, in one column: whoever's review or push it is, or an icon. */

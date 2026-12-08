@@ -16,7 +16,7 @@ import { followedThreads, loadChangesSince, type ChangesSinceResult, type Change
 import type { MenuCompare } from '@core/views/startingPointMenu'
 import { savedParentHeads } from '@core/views/threadChanges'
 import { nowIso } from '~/lib/time'
-import { usePrFiles } from './usePrFiles'
+import { useFiles } from './useFiles'
 import { useStartingPoint } from './useStartingPoint'
 import { useWorkspace } from './useWorkspace'
 import { historyOf } from './workspace/history'
@@ -214,12 +214,12 @@ function compareOnScreen() {
 /** Loads the PR's files as it opens, so the Files tab's count shows before the tab does. */
 function loadFilesOnScreen() {
   const { selection, currentPr } = useWorkspace()
-  const prFiles = usePrFiles()
+  const files = useFiles()
 
   watch(
     () => selection.value.kind === 'pr' && currentPr.value && `${currentPr.value.key}@${currentPr.value.headOid}`,
     key => {
-      if (key) prFiles.ensureRemoteLoaded()
+      if (key) files.ensureRemoteLoaded()
     },
     { immediate: true },
   )

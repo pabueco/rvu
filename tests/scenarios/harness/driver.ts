@@ -429,7 +429,7 @@ export { MAX_RUNS } from '@core/actions/run'
 
 type Started = Awaited<ReturnType<typeof startApp>>
 type Preferences = Started['preferences']
-type PrFiles = ReturnType<typeof import('~/composables/usePrFiles').usePrFiles>
+type Files = ReturnType<typeof import('~/composables/useFiles').useFiles>
 type StartingPoint = ReturnType<typeof import('~/composables/useStartingPoint').useStartingPoint>
 type ConversationSince = ReturnType<typeof import('~/composables/useConversationSince').useConversationSince>
 type TabCounts = ReturnType<typeof import('~/composables/usePrTabCounts').usePrTabCounts>
@@ -538,7 +538,7 @@ async function startApp() {
   ;(await import('~/composables/useCodeDisplay')).useCodeDisplay()
   ;(await import('~/composables/useWorktrees')).useWorktrees()
   ;(await import('~/composables/useWorktreesPage')).useWorktreesPage()
-  ;(await import('~/composables/usePrFiles')).usePrFiles()
+  ;(await import('~/composables/useFiles')).useFiles()
   ;(await import('~/composables/useStacks')).useStacks()
   ;(await import('~/composables/usePrSelection')).usePrSelection()
   const startFailures = await workspace.start()
@@ -577,7 +577,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     addListener.mockRestore()
   }
   let started: Started
-  let prFiles: PrFiles
+  let files: Files
   let startingPoint: StartingPoint
   let conversationSince: ConversationSince
   let tabCounts: TabCounts
@@ -601,7 +601,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     // As the app shell does, so a change GitHub turns down shows as a toast.
     ;(await import('~/composables/useChangeToasts')).useChangeToasts()
     // What components use once the workspace is up. `startApp` already started those that start.
-    prFiles = (await import('~/composables/usePrFiles')).usePrFiles()
+    files = (await import('~/composables/useFiles')).useFiles()
     // As the PR page's tab row does.
     ;(await import('~/composables/usePrSummary')).usePrSummary()
     startingPoint = (await import('~/composables/useStartingPoint')).useStartingPoint()
@@ -662,7 +662,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     workspace.select({ kind: 'pr', prKey: snapshotOf(number).pr.key })
     await settle()
   }
-  const listedFiles = () => filesOf(prFiles.rows.value)
+  const listedFiles = () => filesOf(files.rows.value)
   const fileOf = (path: string) => {
     const file = listedFiles().find(f => f.path === path)
     if (!file) throw new Error(`No file ${path} is listed`)
@@ -848,25 +848,25 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       workspace.prTab.value = 'files'
       await settle()
     },
-    files: () => listedFiles().map(file => ({ path: file.path, seen: prFiles.seenOf(file) })),
-    selectedFile: () => prFiles.selectedFile.value?.path ?? null,
+    files: () => listedFiles().map(file => ({ path: file.path, seen: files.seenOf(file) })),
+    selectedFile: () => files.selectedFile.value?.path ?? null,
     async toggleSeen(path, { advance } = { advance: false }) {
       const file = fileOf(path)
       // As the file list and the diff do: a failure shows as a toast.
       try {
-        await prFiles.toggleSeen(file, { advance })
+        await files.toggleSeen(file, { advance })
       } catch (error) {
         useToast().add({ title: errorText(error), color: 'error' })
       }
       await settle()
     },
     async nextUnseen() {
-      prFiles.selectNextUnseen()
+      files.selectNextUnseen()
       await settle()
     },
-    fileSource: () => prFiles.source.value,
+    fileSource: () => files.source.value,
     async setFileSource(source) {
-      await prFiles.setSource(source)
+      await files.setSource(source)
       await settle()
     },
     async setCheckout(repo, path) {
@@ -878,20 +878,20 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await settle()
     },
     checkouts: () => preferences.checkouts.value,
-    fileContents: path => prFiles.loadContents(fileOf(path)),
-    commentMenu: () => prFiles.commentMenu.value,
+    fileContents: path => files.loadContents(fileOf(path)),
+    commentMenu: () => files.commentMenu.value,
     async setCommentFilter(filter) {
-      prFiles.commentFilter.value = filter
+      files.commentFilter.value = filter
       await settle()
     },
     async setHideResolved(on) {
-      prFiles.hideResolved.value = on
+      files.hideResolved.value = on
       await settle()
     },
-    fileThreads: path => prFiles.threadsShownFor(path).map(t => t.key),
-    hiddenThreadCount: path => prFiles.hiddenThreadCount(path),
-    commentFilterMisses: () => prFiles.commentFilterMisses.value,
-    canCommentOn: path => prFiles.canCommentOn(path),
+    fileThreads: path => files.threadsShownFor(path).map(t => t.key),
+    hiddenThreadCount: path => files.hiddenThreadCount(path),
+    commentFilterMisses: () => files.commentFilterMisses.value,
+    canCommentOn: path => files.canCommentOn(path),
     // Drafts
     type: (threadKey, text) => drafts.updateText(threadOf(threadKey), text),
     draftText: threadKey => drafts.drafts.value.get(threadKey)?.body ?? null,

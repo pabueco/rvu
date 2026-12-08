@@ -31,7 +31,7 @@ import { renderLocally } from '~/lib/localMarkdown'
 import { nowIso, SAVE_DELAY_MS } from '~/lib/time'
 import { autoSendPreference } from './preferences/settings'
 import { usePreferences } from './usePreferences'
-import { usePrFiles } from './usePrFiles'
+import { useFiles } from './useFiles'
 import { useWorkspace } from './useWorkspace'
 import { services, whenReady } from './workspace/services'
 import { sendChange, type Change, type ChangeResult } from './workspace/unconfirmed'
@@ -334,7 +334,7 @@ async function discard(threadKey: string) {
  * Needs no setup, so a toast can call it.
  */
 async function openDraft(draft: Draft) {
-  if (draft.anchor) return usePrFiles().reveal(draft.prKey, draft.anchor.path, draft.threadKey)
+  if (draft.anchor) return useFiles().reveal(draft.prKey, draft.anchor.path, draft.threadKey)
   const { findThread, openThread } = useWorkspace()
   const view = findThread(draftThreadKey(draft))
   if (view) await openThread(view, draft.edit?.messageId)

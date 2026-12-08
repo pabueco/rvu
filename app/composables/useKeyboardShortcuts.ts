@@ -9,7 +9,7 @@ import { useAttempt } from './useAttempt'
 import { useFind } from './useFind'
 import { usePrCommands } from './usePrCommands'
 import { usePreferences } from './usePreferences'
-import { usePrFiles } from './usePrFiles'
+import { useFiles } from './useFiles'
 import { usePrSelection } from './usePrSelection'
 import { useStacks } from './useStacks'
 import { useThreadAndFileOnScreen } from './useThreadAndFileOnScreen'
@@ -51,7 +51,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     setRunPanelCollapsed,
   } = usePreferences()
   const navigation = useThreadNavigation()
-  const files = usePrFiles()
+  const files = useFiles()
   const onScreen = useThreadAndFileOnScreen()
   const stacks = useStacks()
   const worktreesPage = useWorktreesPage()

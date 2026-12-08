@@ -23,7 +23,7 @@ import {
   showsPlace,
   threadCounts,
   threadsShownFor,
-} from './prFiles/comments'
+} from './files/comments'
 import {
   checkContent,
   content,
@@ -39,8 +39,8 @@ import {
   source,
   sourceFiles,
   state,
-} from './prFiles/load'
-import { progress, seenOf, setSeen } from './prFiles/seen'
+} from './files/load'
+import { progress, seenOf, setSeen } from './files/seen'
 import { summaryChanges } from './usePrSummary'
 import { useCollapsed } from './useCollapsed'
 import { usePreferences } from './usePreferences'
@@ -293,7 +293,7 @@ function init() {
 }
 
 /** A PR's changed files in the Files tab: remote, local and how they differ, and which were seen. */
-export function usePrFiles() {
+export function useFiles() {
   init()
   return {
     shown,

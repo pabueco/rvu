@@ -6,7 +6,7 @@ import { shortcutKeys } from '~/lib/shortcuts'
 
 const props = defineProps<{ file: FileChange }>()
 
-const files = usePrFiles()
+const files = useFiles()
 const commands = usePrCommands()
 const attempt = useAttempt()
 const { currentPr } = useWorkspace()

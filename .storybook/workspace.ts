@@ -16,9 +16,9 @@ import { useDrafts } from '~/composables/useDrafts'
 import { useFind } from '~/composables/useFind'
 import { usePrSelection } from '~/composables/usePrSelection'
 import { resetPrSummary } from '~/composables/usePrSummary'
-import { usePrFiles } from '~/composables/usePrFiles'
+import { useFiles } from '~/composables/useFiles'
 import { useWorktrees } from '~/composables/useWorktrees'
-import { state as prFilesState, type PrFiles } from '~/composables/prFiles/load'
+import { state as prFilesState, type PrFiles } from '~/composables/files/load'
 import * as preferences from '~/composables/preferences/settings'
 import { clearHistory } from '~/composables/workspace/history'
 import * as workspace from '~/composables/workspace/state'
@@ -118,7 +118,7 @@ export function resetWorkspace() {
   useWorktrees().worktrees.value = {}
   prFilesState.value = null
   resetPrSummary()
-  usePrFiles().wholeFiles.value = new Set()
+  useFiles().wholeFiles.value = new Set()
   hostFixtures.involvedRepos = []
   storyGit.files = new Map()
   clearHistory()

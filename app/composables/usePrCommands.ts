@@ -15,7 +15,7 @@ import { useCopy } from './useCopy'
 import { useDrafts } from './useDrafts'
 import { useEditor } from './useEditor'
 import { usePreferences } from './usePreferences'
-import { usePrFiles } from './usePrFiles'
+import { useFiles } from './useFiles'
 import { useThreadAndFileOnScreen } from './useThreadAndFileOnScreen'
 import { requestReplyFocus } from './useThreadNavigation'
 import { useWorkspace } from './useWorkspace'
@@ -276,7 +276,7 @@ export function usePrCommands() {
 
   /** Reads the PR again now, rather than when a sync gets to it. */
   async function refresh() {
-    usePrFiles().reload()
+    useFiles().reload()
     await attempt(refreshCurrentPr)
   }
 

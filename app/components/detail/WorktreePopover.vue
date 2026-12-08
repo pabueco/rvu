@@ -12,7 +12,7 @@ const props = defineProps<{ worktree: LocalWorktree; sync: SyncStatus }>()
 
 const { prTab } = useWorkspace()
 const commands = usePrCommands()
-const files = usePrFiles()
+const files = useFiles()
 const { editorLabel } = useWorktreeActions()
 
 const needsContent = computed(() => props.sync.kind !== 'in_sync' && props.worktree.head !== null)

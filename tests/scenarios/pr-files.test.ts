@@ -530,9 +530,9 @@ describe('the diff since the starting point', () => {
   /** What the diff shows once `path` is picked, as the Files tab's diff asks for it. */
   async function diffOf(app: Awaited<ReturnType<typeof boot>>, path: string) {
     // After boot, so they're the booted app's own modules.
-    const { usePrFiles } = await import('~/composables/usePrFiles')
+    const { useFiles } = await import('~/composables/useFiles')
     const { useDiffSince } = await import('~/composables/useDiffSince')
-    const files = usePrFiles()
+    const files = useFiles()
     // Picked before the list splits, so an unchanged file's group opens for it.
     files.select(path)
     await app.pickStartingPoint({ kind: 'review', login: 'me' })
