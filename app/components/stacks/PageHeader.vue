@@ -73,9 +73,10 @@ function showTab(value: string | number) {
           </template>
         </UTabs>
 
-        <!-- Lifted off the border, so its box lines up with the tab labels rather than the row. -->
-        <div v-if="stackTab === 'prs'" class="ms-auto flex shrink-0 items-center pb-1.5">
-          <StacksSelectButton />
+        <!-- Lifted off the border, so its box lines up with the tab labels rather than the row. On
+             both tabs and a button tall, as the PR page's picker is, so switching tabs doesn't move the page. -->
+        <div class="ms-auto box-content flex h-8 shrink-0 items-center pb-1.5">
+          <StacksSelectButton v-if="stackTab === 'prs'" />
         </div>
       </div>
     </header>
