@@ -5,14 +5,7 @@ import type { SidebarPr } from '@core/views/sidebar'
 // Only what still needs doing: running and passing checks stay quiet, and so do
 // resolved threads, so a failure stands out. Failures go last, so their red lines up
 // along the edge.
-const props = defineProps<{
-  item: SidebarPr
-  /**
-   * Failing checks list what failed on hover, as in PR view's header. Not in the
-   * sidebar, whose rows are buttons, and where it would pop up while scanning.
-   */
-  checksPopover?: boolean
-}>()
+const props = defineProps<{ item: SidebarPr }>()
 
 const failing = computed(() => {
   const checks = props.item.pr.signals?.checks
@@ -41,19 +34,11 @@ const threads = computed(() => {
       </span>
     </AppTooltip>
 
-    <template v-if="failing">
-      <DetailChecksPopover v-if="checksPopover" :checks="failing" :pr-url="item.pr.url">
-        <span class="inline-flex items-center gap-0.5 text-error">
-          <UIcon name="i-lucide-circle-x" class="size-3" aria-hidden="true" />
-          {{ failing.failed }}<span class="sr-only"> failing</span>
-        </span>
-      </DetailChecksPopover>
-      <AppTooltip v-else :text="checksBreakdown(failing)">
-        <span class="inline-flex items-center gap-0.5 text-error">
-          <UIcon name="i-lucide-circle-x" class="size-3" aria-hidden="true" />
-          {{ failing.failed }}<span class="sr-only"> failing</span>
-        </span>
-      </AppTooltip>
-    </template>
+    <AppTooltip v-if="failing" :text="checksBreakdown(failing)">
+      <span class="inline-flex items-center gap-0.5 text-error">
+        <UIcon name="i-lucide-circle-x" class="size-3" aria-hidden="true" />
+        {{ failing.failed }}<span class="sr-only"> failing</span>
+      </span>
+    </AppTooltip>
   </span>
 </template>

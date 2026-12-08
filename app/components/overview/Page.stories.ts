@@ -1,7 +1,9 @@
 import preview from '../../../.storybook/preview'
-import { API, WEB, crowdedSnapshots, prs, snapshots, synced, worktrees } from '../../../.storybook/fixtures'
+import { collapseKeys } from '@core/views/collapseKeys'
+import { API, WEB, crowdedSnapshots, prs, snapshots, synced, teamStack, worktrees } from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
 import { withWorkspace } from '../../../.storybook/workspace'
+import { useCollapsed } from '~/composables/useCollapsed'
 import { usePrSelection } from '~/composables/usePrSelection'
 import Page from './Page.vue'
 
@@ -24,6 +26,19 @@ export const Busy = meta.story({})
 export const Empty = meta.story({ decorators: [withWorkspace({ snapshots: [] })] })
 
 export const Crowded = meta.story({ decorators: [withWorkspace({ snapshots: [...snapshots, ...crowdedSnapshots] })] })
+
+/**
+ * A stack of the viewer's on a colleague's PR, open: a ready PR waiting on the one below,
+ * conflicts, failing checks, and both thread counts. A stack's key is its bottom PR's.
+ */
+export const TeamStackOpen = meta.story({
+  decorators: [
+    withWorkspace({
+      snapshots: [...snapshots, ...teamStack],
+      setup: () => useCollapsed().setCollapsed([collapseKeys.overviewStack(teamStack[0]!.pr.key)], false),
+    }),
+  ],
+})
 
 export const CheckedOut = meta.story({ decorators: [withWorkspace({ worktrees })] })
 

@@ -1,16 +1,16 @@
 /**
  * The columns every row on the Overview and a stack page's PRs tab shares, so a stack, its PRs
- * and a PR on its own line up. The title stops growing where most titles end, so the
- * status follows it closely. Room left is shared evenly by the status and the strip;
- * rows that line up must be as wide.
+ * and a PR on its own line up: checkbox or chevron, glyph or icon, title, status, the three
+ * status bars (`STEP_BARS`), threads, size and time. The title takes the room left, and the
+ * status stops growing where most sentences end; rows that line up must be as wide.
  *
- * Below 64rem, measured on the nearest `@container` (the page), the strip or reviewers
- * and the size go, so the title keeps its room. Their cells take `WIDE_ONLY`.
+ * Below 64rem, measured on the nearest `@container` (the page), the size goes, so the title
+ * keeps its room. The bars and threads stay, as they're the point. Its cell takes `WIDE_ONLY`.
  */
 export const ROW_COLUMNS = [
   'grid items-center gap-x-3 px-2',
-  'grid-cols-[16px_16px_minmax(12rem,28rem)_minmax(9rem,1fr)_72px_140px_24px_48px]',
-  '@5xl:grid-cols-[16px_16px_minmax(12rem,28rem)_minmax(9rem,1fr)_minmax(160px,1fr)_72px_140px_80px_24px_48px]',
+  'grid-cols-[16px_16px_minmax(12rem,1fr)_minmax(9rem,15rem)_168px_76px_40px]',
+  '@5xl:grid-cols-[16px_16px_minmax(12rem,1fr)_minmax(9rem,15rem)_168px_76px_104px_40px]',
 ].join(' ')
 
 /** The status bars side by side: 52px wide and 6px apart, so their grid column is `168px`. */

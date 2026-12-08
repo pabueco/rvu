@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { shortAgo } from '@core/domain/preview'
 import { shownDescription } from '@core/domain/prTitle'
-import { sameLogin } from '@core/domain/threadState'
 import { isLongWait, prWaitingSince } from '@core/views/overview'
+import { prSteps, rowStatus } from '@core/views/prSteps'
 import { isStatusLoading } from '@core/views/sidebar'
-import type { StackPr } from '@core/views/stacks'
+import { byAuthors, type StackPr } from '@core/views/stacks'
 import { progressLabelClass } from '~/lib/progressStyles'
 import { LANE, ROW_COLUMNS, WIDE_ONLY } from '~/lib/rowColumns'
 
@@ -36,8 +36,12 @@ const pending = computed(() => prLoad.value[props.item.pr.key] === 'loading')
 /** Placeholders while a PR whose status isn't known yet loads. */
 const unknown = computed(() => isStatusLoading(props.item, prLoad.value))
 
-/** What the PR is about, after its number: "#12 · feat · app". */
-const kind = computed(() => [props.item.title.type, props.item.title.scope].filter(Boolean).join(' · '))
+/** What the PR is about and who wrote it, after its number: "#12 · feat · app · by anna". */
+const facts = computed(() => {
+  const { title, pr } = props.item
+  const by = byAuthors(pr.author ? [pr.author] : [], viewer.value)
+  return [title.type, title.scope, by].filter((fact): fact is string => !!fact)
+})
 
 /** All of them on hover, as they give up their room first. */
 const labelNames = computed(() => props.item.pr.labels.map(label => label.name).join(', '))
@@ -45,19 +49,22 @@ const labelNames = computed(() => props.item.pr.labels.map(label => label.name).
 /** Known here too, so the tag gets a separator only when it shows. */
 const checkedOut = computed(() => Boolean(of(props.item.pr)))
 
-const byViewer = computed(() => !!viewer.value && sameLogin(props.item.pr.author?.login, viewer.value.login))
-
 const titleClass = computed(() => (props.item.pr.isDraft ? 'text-muted' : 'text-highlighted'))
 const description = computed(() => shownDescription(props.item.title))
-const statusLabel = computed(() => props.item.progress?.label ?? '—')
-const statusClass = computed(() => {
-  const progress = props.item.progress
-  if (!progress) return 'text-dimmed'
+const status = computed(() => rowStatus(props.item))
+const statusLabel = computed(() => status.value?.label ?? '—')
+const statusClass = computed(() => (status.value ? progressLabelClass(status.value.tone) : 'text-dimmed'))
 
-  return progressLabelClass(progress.tone)
+const steps = computed(() => (unknown.value ? null : prSteps(props.item)))
+/** Failing checks list what failed on hover. */
+const checksPopover = computed(() => {
+  const checks = props.item.pr.signals?.checks
+  return checks?.state === 'failure' ? { checks, prUrl: props.item.pr.url } : null
 })
-const authorName = computed(() => (byViewer.value ? 'You' : (props.item.pr.author?.login ?? 'ghost')))
-const authorClass = computed(() => (byViewer.value ? 'font-medium text-highlighted' : 'text-default'))
+const unresolved = computed(() => {
+  const threads = props.item.threads
+  return threads ? threads.total - threads.resolved : 0
+})
 
 const since = computed(() => (props.time === 'waiting' ? prWaitingSince(props.item) : props.item.pr.updatedAt))
 /** A draft waits on nobody but its author. */
@@ -97,7 +104,7 @@ useScrollIntoView(root, () => props.current)
     </span>
     <span class="relative z-20 flex" :style="{ marginLeft: indent }">
       <USkeleton v-if="unknown" class="size-3.5 rounded-full" />
-      <PrGlyph v-else :tone="item.progress?.tone ?? null" :approved="item.progress?.approved" />
+      <PrGlyph v-else :tone="status?.tone ?? null" :approved="item.progress?.approved" />
     </span>
 
     <span class="min-w-0" :style="{ paddingLeft: indent }">
@@ -110,15 +117,16 @@ useScrollIntoView(root, () => props.current)
       >
         {{ description }}
       </button>
-      <span class="mt-0.5 flex min-w-0 items-center gap-1 text-xs text-muted">
+      <!-- Its facts are short and keep their room, so the labels and the folder give theirs up first. -->
+      <span class="mt-0.5 flex min-w-0 items-center gap-1 overflow-hidden text-xs text-muted">
         <template v-if="showRepo">
           <span class="shrink-0">{{ item.pr.repo }}</span>
           <span class="shrink-0">·</span>
         </template>
         <span class="shrink-0 tabular-nums">#{{ item.pr.number }}</span>
-        <template v-if="kind">
+        <template v-for="(fact, i) in facts" :key="i">
           <span class="shrink-0">·</span>
-          <span class="truncate">{{ kind }}</span>
+          <span class="shrink-0">{{ fact }}</span>
         </template>
         <template v-if="item.pr.labels.length">
           <span class="shrink-0">·</span>
@@ -147,28 +155,15 @@ useScrollIntoView(root, () => props.current)
       <span v-else class="block truncate" :class="statusClass">{{ statusLabel }}</span>
     </span>
 
-    <span class="min-w-0 items-center overflow-hidden" :class="WIDE_ONLY">
-      <USkeleton v-if="pending && !item.loaded" class="h-3 w-12" />
-      <StacksReviewerFaces v-else-if="item.progress?.people.length" :people="item.progress.people" />
-    </span>
+    <StepBars :steps="steps" :draft="item.pr.isDraft" :checks-popover="checksPopover" />
 
-    <span class="flex items-center">
-      <USkeleton v-if="pending && !item.pr.signals" class="h-3 w-10" />
-      <PrSignals v-else :item="item" checks-popover />
-    </span>
-
-    <span class="flex min-w-0 items-center gap-1.5">
-      <DetailMessageAvatar :actor="item.pr.author" size="row" />
-      <span class="truncate" :class="authorClass">{{ authorName }}</span>
+    <span class="flex">
+      <ThreadCounts :needs-you="item.needsYou" :unresolved="unresolved" />
     </span>
 
     <span class="justify-end" :class="WIDE_ONLY">
       <USkeleton v-if="pending && !item.pr.stats" class="h-3 w-14" />
       <PrStats v-else :stats="item.pr.stats" hide-files />
-    </span>
-
-    <span class="flex justify-center">
-      <CountBadge v-if="item.needsYou" :count="item.needsYou" />
     </span>
 
     <span class="text-right tabular-nums" :class="timeClass">{{ ago }}</span>
