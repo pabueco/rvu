@@ -37,15 +37,21 @@ const title = computed(() => {
   return { kind: 'stack', title: stack.title, where: `${repo} · ${plural(prKeys.length, 'PR')}` } as const
 })
 
-/** Each section with its PR's heading, when it has one. Sections after the first stand apart. */
+/** Each section with its PR's heading, when it has one. */
 const sections = computed(() =>
   props.entry.sections.map((section, index) => {
     const header = section.pr && prHeaderOf(section.pr.prKey)
     const heading = section.pr && header ? { ...section.pr, header } : null
-    const spacing = index > 0 ? 'mt-3' : heading ? 'mt-1' : ''
-    return { key: section.key, lines: section.lines, heading, spacing }
+    return { key: section.key, lines: section.lines, heading, spacing: sectionSpacing(index, heading !== null) }
   }),
 )
+
+/** Sections after the first stand apart, and a first one's heading keeps clear of the title. */
+function sectionSpacing(index: number, headed: boolean): string {
+  if (index > 0) return 'mt-3'
+  if (headed) return 'mt-1'
+  return ''
+}
 
 const followLabel = computed(() =>
   props.entry.subject.kind === 'stack' ? 'Show only this stack' : 'Show only this PR',
