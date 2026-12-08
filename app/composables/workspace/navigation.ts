@@ -223,8 +223,9 @@ export async function openFromOutside(threadKey: string | null) {
   select({ kind: 'folder', id: 'inbox' })
   const view = findThread(threadKey)
   if (!view) return
-  // It was asked for, so the list shouldn't hide it.
-  if (!matchesRole(folderFilters.value.inbox, roleOf.value(view.pr.key))) await setFolderFilter('inbox', 'all')
+  // It was asked for, so the list shouldn't hide it. A closed PR's thread isn't listed whatever the filter.
+  const hidden = view.pr.status === 'open' && !matchesRole(folderFilters.value.inbox, roleOf.value(view.pr.key))
+  if (hidden) await setFolderFilter('inbox', 'all')
   await openThread(view)
 }
 
