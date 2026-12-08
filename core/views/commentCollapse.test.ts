@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { deriveThreadViews, emptyLocalState, type ThreadView } from '../domain/threadView'
+import type { ThreadRecord } from '../domain/types'
 import { newCommentDraft } from '../drafts/drafts'
+import { anna, codeThread, comment, pr, snapshot } from '../testing/builders'
 import { isCollapsed, settledOf, withoutStaleChoices, type FoldChoice } from './commentCollapse'
 import type { CommentItem, DiffThread } from './diffComments'
 
@@ -20,6 +23,19 @@ function diffThread(extra: Partial<DiffThread> = {}): DiffThread {
   }
 }
 
+/** The thread's view on its own PR, where GitHub places it, or not once it's outdated. */
+function viewOf(extra: Partial<ThreadRecord> = {}): ThreadView {
+  const pullRequest = pr(1)
+  const thread = codeThread(pullRequest, 'T1', extra)
+  const events = [comment(thread.key, pullRequest.key, anna, '2026-01-01T00:00:00Z')]
+  const views = deriveThreadViews({
+    snapshots: [snapshot(pullRequest, { threads: [thread], events })],
+    viewer: { login: 'me', teams: [] },
+    local: emptyLocalState(),
+  })
+  return views.find(view => view.thread.key === thread.key)!
+}
+
 function threadItem(extra: Partial<DiffThread> = {}): CommentItem {
   const thread = diffThread(extra)
   return { kind: 'thread', key: thread.key, thread, lines: null }
@@ -37,7 +53,15 @@ describe('settledOf', () => {
     expect(settledOf(threadItem())).toBeNull()
     expect(settledOf(threadItem({ resolved: true }))).toBe('resolved')
     expect(settledOf(threadItem({ done: true }))).toBe('done')
-    expect(settledOf(threadItem({ place: null }))).toBe('outdated')
+    expect(settledOf(threadItem({ place: null, view: viewOf({ isOutdated: true }) }))).toBe('outdated')
+  })
+
+  it("keeps a thread open that the diff can't place but its own PR still does, as a stack's diff can leave it", () => {
+    expect(settledOf(threadItem({ place: null, view: viewOf() }))).toBeNull()
+    expect(isCollapsed(settledOf(threadItem({ place: null, view: viewOf() })), undefined, false)).toBe(false)
+    expect(
+      isCollapsed(settledOf(threadItem({ place: null, view: viewOf({ isOutdated: true }) })), undefined, false),
+    ).toBe(true)
   })
 
   it('keeps new comments and pending-only threads open', () => {
