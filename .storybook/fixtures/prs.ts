@@ -254,6 +254,13 @@ export const snapshotOf = {
 
 export const snapshots: PullSnapshot[] = Object.values(snapshotOf)
 
+/** The same PRs, with sam having merged the rate limit a few minutes ago, threads and all. */
+export const snapshotsWithRateLimitMerged: PullSnapshot[] = snapshots.map(s =>
+  s === snapshotOf.rateLimit
+    ? { ...s, pr: { ...rateLimit, status: 'closed', merged: true, closedAt: minutesAgo(2), closedBy: sam } }
+    : s,
+)
+
 /** The viewer's own PR with two code comments from reviewers, both waiting on them. */
 const sessionStoreCommented = codeThread(sessionStore, 'T41a', 'app/session/store.ts', 14, HUNK)
 const sessionStoreAsked = codeThread(sessionStore, 'T41b', 'app/session/store.ts', 31, HUNK)

@@ -9,6 +9,7 @@ import {
   runs,
   sideBranchPr,
   snapshots,
+  snapshotsWithRateLimitMerged,
   stackHistory,
   stackWithThreads,
   synced,
@@ -49,6 +50,19 @@ export const PrOpen = meta.story({
   decorators: [
     busy,
     withWorkspace({ selection: { kind: 'pr', prKey: prs.rateLimit.key }, selectedThreadKey: threads.rateCode.key }),
+  ],
+})
+
+/** A merged PR's page, with the threads it had, as Activity opens it. */
+export const MergedPr = meta.story({
+  decorators: [
+    withWorkspace({
+      repos: [WEB, API],
+      snapshots: snapshotsWithRateLimitMerged,
+      syncStates: { [WEB]: synced(), [API]: synced() },
+      selection: { kind: 'pr', prKey: prs.rateLimit.key },
+      selectedThreadKey: threads.rateCode.key,
+    }),
   ],
 })
 
