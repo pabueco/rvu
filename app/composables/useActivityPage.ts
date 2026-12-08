@@ -17,13 +17,13 @@ const MINUTE_MS = 60_000
 const clock = ref(new Date())
 let ticking = false
 
-/** Read as the page's "now". One interval for every caller, started when first used. */
-function useClock(): Readonly<Ref<Date>> {
-  if (!ticking) {
-    ticking = true
-    setInterval(() => (clock.value = new Date()), MINUTE_MS)
-  }
-  return clock
+/** Keeps the page's "now" current. One interval for every caller, started when first used. */
+function startClock() {
+  if (ticking) return
+  ticking = true
+  // The ref was set at import, which may be long ago.
+  clock.value = new Date()
+  setInterval(() => (clock.value = new Date()), MINUTE_MS)
 }
 
 const earlierDays = ref(0)
@@ -49,7 +49,9 @@ const stackByPr = computed(() => {
 })
 
 /** The picked repo while it's still one of the repos. */
-const repo = computed(() => (activityRepo.value && repos.value.includes(activityRepo.value) ? activityRepo.value : null))
+const repo = computed(() =>
+  activityRepo.value && repos.value.includes(activityRepo.value) ? activityRepo.value : null,
+)
 
 const followed = computed<FollowedSubject | null>(() => {
   const current = selection.value
@@ -90,7 +92,8 @@ const isOpen = (prKey: string) => snapshots.value.get(prKey)?.pr.status === 'ope
 
 /** A PR that isn't open has no page here, so what was asked for opens on the host. */
 function openOnHost(prKey: string, url: string | undefined) {
-  void openExternal(url ?? snapshots.value.get(prKey)?.pr.url ?? '')
+  const target = url ?? snapshots.value.get(prKey)?.pr.url
+  if (target) void openExternal(target)
 }
 
 /** Opens a thread at one message in PR view, or the PR itself when the thread is gone. */
@@ -101,7 +104,10 @@ function openThreadAt(prKey: string, threadKey: string, messageId: string | unde
 }
 
 function step(direction: 1 | -1) {
-  const next = stepItem({ items: entries.value, keyOf: entry => entry.key, currentKey: cursor.value, lastIndex }, direction)
+  const next = stepItem(
+    { items: entries.value, keyOf: entry => entry.key, currentKey: cursor.value, lastIndex },
+    direction,
+  )
   if (!next) return
   cursor.value = next.key
   lastIndex = entries.value.indexOf(next)
@@ -164,7 +170,7 @@ function markSeen() {
 
 /** The Activity page: what happened on the viewer's PRs, by day, and the PR or stack it's narrowed to. */
 export function useActivityPage() {
-  useClock()
+  startClock()
 
   return {
     page,

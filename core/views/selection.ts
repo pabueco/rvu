@@ -39,7 +39,8 @@ export interface Place {
 }
 
 /** A page of its own across both panes, with no threads to open. */
-export const isPage = (place: Selection) => place.kind === 'overview' || place.kind === 'worktrees' || place.kind === 'activity'
+export const isPage = (place: Selection) =>
+  place.kind === 'overview' || place.kind === 'worktrees' || place.kind === 'activity'
 
 export function sameSelection(a: Selection, b: Selection): boolean {
   switch (a.kind) {

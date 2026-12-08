@@ -370,7 +370,10 @@ export class SyncEngine {
     await this.fetchPendingDetails(repo, batchSize)
     // The index can't say whether a PR was merged or who closed it, so read once more
     // every PR whose conversation we read. Its involvement may be gone by now, as search lists open PRs only.
-    await this.fetchDetailsFor(repo, closedNow.filter(s => s.detailUpdatedAt !== null))
+    await this.fetchDetailsFor(
+      repo,
+      closedNow.filter(s => s.detailUpdatedAt !== null),
+    )
     await this.sweepThreadStates(repo)
 
     return { repo, notModified: false, pushed: diff.pushed.map(p => p.key) }
