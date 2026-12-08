@@ -91,6 +91,11 @@ export function stackPosition(stack: Pick<StackView, 'members'>, prKey: string):
   }
 }
 
+/** The members with branchDepth 0, top first: the stack's main line. */
+export function mainLine(stack: Pick<StackView, 'members'>): StackPr[] {
+  return stack.members.filter(m => m.branchDepth === 0)
+}
+
 /** Every stack of one repo's open PRs. Takes the sidebar's input, so names and order match it. */
 export function buildStackViews(input: SidebarInput): StackView[] {
   const { snapshots, viewer, stackName = () => null } = input

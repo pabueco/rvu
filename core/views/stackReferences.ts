@@ -1,0 +1,31 @@
+// A stack read as one PR, so the re-review picker can compare it as it compares a PR.
+import type { ConvEvent, PullSnapshot } from '../domain/types'
+
+/** The key a stack's look is stored under, once per member PR. */
+export const stackLookKey = (prKey: string) => `stack:${prKey}`
+
+/** Pushes move the head, so only the top's count. Comments and reviews were written on any member. */
+const isPush = (event: ConvEvent) => event.kind === 'push' || event.kind === 'force_push'
+const isMessage = (event: ConvEvent) => event.kind === 'comment' || event.kind === 'review'
+
+/**
+ * The stack compared as one PR: the base from the bottom, the head and pushes from the top.
+ * Members top first. Never selected or acted on, so it carries nothing else, such as a pending review.
+ */
+export function stackComparison(members: PullSnapshot[]): PullSnapshot {
+  const top = members[0]
+  const bottom = members.at(-1)
+  if (!top || !bottom) throw new Error('A stack has at least one PR.')
+
+  const { baseOid, baseRef, createdAt } = bottom.pr
+  return {
+    // Its stats would be the top's alone.
+    pr: { ...top.pr, baseOid, baseRef, createdAt, stats: null },
+    threads: members.flatMap(member => member.threads),
+    events: [...top.events.filter(isPush), ...members.flatMap(member => member.events.filter(isMessage))],
+    detailUpdatedAt: top.detailUpdatedAt,
+    pushActivity: top.pushActivity,
+    pushActivityHead: top.pushActivityHead,
+    baseChanges: bottom.baseChanges,
+  }
+}

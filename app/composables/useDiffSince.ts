@@ -32,15 +32,15 @@ const LOADING: DiffShown = { kind: 'loading' }
 export function useDiffSince(file: MaybeRefOrGetter<FileChange | null>) {
   const { changes } = usePrSummary()
   const { source } = useFiles()
-  const { currentPr } = useWorkspace()
+  const { currentSubject: subject } = useWorkspace()
   const { choice, words, point } = useStartingPoint()
 
   const planned = computed<DiffShown | SinceRead | null>(() => {
     const shownFile = toValue(file)
-    const pr = currentPr.value
+    const current = subject.value
     const compared = changes.value
     const from = point.value
-    if (!shownFile || !pr || source.value !== 'remote') return null
+    if (!shownFile || !current || source.value !== 'remote') return null
     // A binary file has no lines to compare, and All changes compares nothing.
     if (shownFile.patch === null || !compared || from.kind === 'all') return null
 
@@ -48,12 +48,13 @@ export function useDiffSince(file: MaybeRefOrGetter<FileChange | null>) {
     if (compared.kind !== 'ready') return { kind: 'whole', note: notComparedNote(choice.value, words.value, compared) }
     if (!changedSince(compared)?.has(shownFile.path)) return unchanged()
 
+    const { pr } = current.snapshot
     const { older, newer } = compared.changes
     const versions = fileVersions(shownFile.path, older, newer, { from: from.head, to: pr.headOid })
     // The older side didn't change it, so all of its change is since then.
     if (!versions) return null
 
-    const key = `${pr.key}@${from.head}@${pr.headOid}@${shownFile.path}`
+    const key = `${current.key}@${from.head}@${pr.headOid}@${shownFile.path}`
     return { kind: 'read', key, repo: pr.repo, file: shownFile, versions }
   })
 

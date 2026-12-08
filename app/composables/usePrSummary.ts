@@ -11,7 +11,7 @@ import {
 } from 'vue'
 import { prPushes, type PrPush } from '@core/domain/prPushes'
 import type { SinceHead, StartingPoint } from '@core/domain/startingPoint'
-import type { PullSnapshot } from '@core/domain/types'
+import type { ThreadView } from '@core/domain/threadView'
 import { followedThreads, loadChangesSince, type ChangesSinceResult, type ChangesState } from '@core/views/changesSince'
 import type { MenuCompare } from '@core/views/startingPointMenu'
 import { savedParentHeads } from '@core/views/threadChanges'
@@ -21,21 +21,27 @@ import { useStartingPoint } from './useStartingPoint'
 import { useWorkspace } from './useWorkspace'
 import { historyOf } from './workspace/history'
 import { goneHeads } from './workspace/state'
+import type { Subject } from './workspace/views'
 
-/** What changed between two heads of a PR, read from the repo's checkout. A compare that throws failed, with its message. */
+/**
+ * What changed between two heads of the subject, read from the repo's checkout, with `threads` the ones
+ * checked for changes. A compare that throws failed, with its message.
+ */
 async function changesBetween(
-  snapshot: PullSnapshot,
+  subject: Subject,
+  threads: ThreadView[],
   from: SinceHead,
   to: SinceHead,
   pushes: PrPush[],
 ): Promise<ChangesSinceResult> {
-  const { snapshots, threads, viewer } = useWorkspace()
-  const { repo, key } = snapshot.pr
+  const { snapshots, viewer } = useWorkspace()
+  const { snapshot } = subject
+  const { repo } = snapshot.pr
 
   try {
     return await loadChangesSince({
       s: snapshot,
-      threads: threads.value.filter(view => view.pr.key === key),
+      threads,
       viewer: viewer.value?.login ?? '',
       from,
       to,
@@ -92,14 +98,14 @@ export const suggestionChanges = computed(() => answerFor(shared.value?.suggeste
  * the PR is looking at it (spec §1), so this records the look first.
  */
 export function usePrSummary() {
-  const { currentPr, arrivedAt } = useWorkspace()
+  const { currentSubject, arrivedAt } = useWorkspace()
   const { recordLook } = useStartingPoint()
 
   // Only navigating to the PR counts as looking. A sync while it's shown leaves `arrivedAt` alone,
   // and `recordLook` clears it, so this runs once per arrival, whichever of the tab row and the
   // Files tab shows first. The shared compare runs after it, so it starts from the shifted pair.
   watch(
-    () => Boolean(currentPr.value && arrivedAt.value?.prKey === currentPr.value.key),
+    () => Boolean(currentSubject.value && arrivedAt.value?.key === currentSubject.value.key),
     arrived => {
       if (arrived) recordLook()
     },
@@ -133,19 +139,18 @@ function startShared(): Shared {
  * taking the pill shows its answer at once (spec §2). Keeps each answer until the PR or head changes.
  */
 function compareOnScreen() {
-  const { selection, currentSnapshot: snapshot, currentPrThreads: prThreads, viewer } = useWorkspace()
+  const { currentSubject: subject, subjectThreads, viewer } = useWorkspace()
   const { point, suggestion, pushes } = useStartingPoint()
 
-  const onScreen = computed(() => snapshot.value && `${snapshot.value.pr.key}@${snapshot.value.pr.headOid}`)
-
   /**
-   * Two starting points on one head can still differ in which pushes they cover. Only a PR's own
-   * page counts: the summary is worked out when a PR is opened, not for a thread read elsewhere.
+   * Only a subject's own page has one: the summary is worked out when a PR or stack is opened, not
+   * for a thread read elsewhere.
    */
+  const onScreen = computed(() => subject.value && `${subject.value.key}@${subject.value.snapshot.pr.headOid}`)
+
+  /** Two starting points on one head can still differ in which pushes they cover. */
   const keyOf = (from: StartingPoint | undefined) =>
-    selection.value.kind === 'pr' && onScreen.value && from && from.kind !== 'all'
-      ? `${onScreen.value}@${from.kind}:${from.head}@${from.at}`
-      : null
+    onScreen.value && from && from.kind !== 'all' ? `${onScreen.value}@${from.kind}:${from.head}@${from.at}` : null
 
   const picked = computed(() => keyOf(point.value))
   const suggested = computed(() => (point.value.kind === 'all' ? keyOf(suggestion.value?.point) : null))
@@ -153,10 +158,10 @@ function compareOnScreen() {
   // A reply moves its thread's side, and push activity arriving after the PR opens tells restacks
   // apart better. Both change the answer, not what's compared, so the last answer stays until the new one.
   const answerInputs = computed(() => {
-    const messages = followedThreads(prThreads.value, viewer.value?.login ?? '').map(
+    const messages = followedThreads(subjectThreads.value, viewer.value?.login ?? '').map(
       view => `${view.thread.key}:${view.lastMessage?.id ?? ''}`,
     )
-    return `${snapshot.value?.pushActivityHead ?? ''}|${messages.join()}`
+    return `${subject.value?.snapshot.pushActivityHead ?? ''}|${messages.join()}`
   })
 
   watch(onScreen, () => {
@@ -184,9 +189,9 @@ function compareOnScreen() {
       const key = pickedKey ?? suggestedKey
       if (running && (running.key !== key || running.inputs !== inputs)) running = null
 
-      const s = snapshot.value
+      const current = subject.value
       const from = point.value.kind === 'all' ? suggestion.value?.point : point.value
-      if (!key || !s || !from) return
+      if (!key || !current || !from) return
 
       // Picking the suggestion, or going back to All changes, finds its answer here.
       const stored = answers.value.get(key)
@@ -196,8 +201,8 @@ function compareOnScreen() {
 
       const run = { key, inputs }
       running = run
-      const to = { head: s.pr.headOid, at: nowIso() }
-      const loaded = await changesBetween(s, from, to, pushes.value)
+      const to = { head: current.snapshot.pr.headOid, at: nowIso() }
+      const loaded = await changesBetween(current, subjectThreads.value, from, to, pushes.value)
       if (running !== run) return
 
       running = null
@@ -230,15 +235,15 @@ function loadFilesOnScreen() {
  * or what changed since a review. Keyed as the compares are.
  */
 export function useMenuChanges(compares: MaybeRefOrGetter<MenuCompare[]>, enabled: MaybeRefOrGetter<boolean>) {
-  const { currentSnapshot: snapshot } = useWorkspace()
+  const { currentSubject: subject, subjectThreads } = useWorkspace()
   const results = shallowRef(new Map<string, ChangesSinceResult>())
   // Only what's compared, not when, so the time a compare ends at doesn't ask again.
   const comparesKey = computed(() => {
-    const pr = snapshot.value?.pr
-    if (!pr) return null
+    const current = subject.value
+    if (!current) return null
 
     const compared = toValue(compares).map(({ key, from, to }) => `${key}:${from.head}..${to.head}`)
-    return `${pr.key}@${compared.join()}`
+    return `${current.key}@${compared.join()}`
   })
 
   // Closing the menu keeps what loaded, so opening it again shows it at once. A compare
@@ -248,8 +253,8 @@ export function useMenuChanges(compares: MaybeRefOrGetter<MenuCompare[]>, enable
   watch(
     () => toValue(enabled) && comparesKey.value,
     key => {
-      const s = snapshot.value
-      if (!key || !s) return
+      const current = subject.value
+      if (!key || !current) return
 
       const again = key === loadedFor
       const all = toValue(compares)
@@ -263,10 +268,11 @@ export function useMenuChanges(compares: MaybeRefOrGetter<MenuCompare[]>, enable
       for (const compare of toLoad) kept.delete(compare.key)
       results.value = kept
 
-      const pushes = prPushes(s)
+      const pushes = prPushes(current.snapshot)
+      const threads = subjectThreads.value
 
       for (const { key: compareKey, from, to } of toLoad) {
-        void changesBetween(s, from, to, pushes).then(result => {
+        void changesBetween(current, threads, from, to, pushes).then(result => {
           if (loadedFor === key) results.value = new Map(results.value).set(compareKey, result)
         })
       }

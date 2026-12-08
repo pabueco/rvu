@@ -792,7 +792,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     openedMessage: () => workspace.openedAt.value.messageId,
     arrivedAt() {
       const arrived = workspace.arrivedAt.value
-      return arrived && { prKey: arrived.prKey, head: arrived.head }
+      return arrived && { prKey: arrived.key, head: arrived.head }
     },
     place() {
       const current = workspace.selection.value

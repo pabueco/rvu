@@ -25,7 +25,7 @@ const arriving = ({ snapshot, history, seenHeads }: SummaryFixture, { newHead = 
     seenHeads,
     selection: { kind: 'pr', prKey: snapshot.pr.key },
     setup: () => {
-      useWorkspace().prVisit.value = { prKey: snapshot.pr.key, choice: { kind: 'all' }, newHead }
+      useWorkspace().subjectVisit.value = { key: snapshot.pr.key, choice: { kind: 'all' }, newHead }
       usePrSummary()
     },
   })

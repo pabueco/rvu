@@ -5,7 +5,7 @@ import { useWorkspace } from './useWorkspace'
 
 /** The counts beside the PR's Conversation and Files tabs. Undefined shows none. */
 export function usePrTabCounts() {
-  const { currentPr, currentPrThreads } = useWorkspace()
+  const { currentPr, subjectThreads } = useWorkspace()
   const files = useFiles()
   const { listedCount, comparing } = useConversationSince()
 
@@ -13,7 +13,7 @@ export function usePrTabCounts() {
   const conversation = computed(() => {
     if (comparing.value) return undefined
 
-    return listedCount.value ?? allThreadsCount(currentPrThreads.value)
+    return listedCount.value ?? allThreadsCount(subjectThreads.value)
   })
 
   /** How many files were seen: since a starting point, of those changed since then. */

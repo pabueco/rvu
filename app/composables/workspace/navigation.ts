@@ -7,7 +7,7 @@ import { isPage, isPrTab, isStackTab, type Place, type Selection, visitKind } fr
 import { nowIso } from '~/lib/time'
 import { usePreferences } from '../usePreferences'
 import { services } from './services'
-import { arrivedAt, openedAt, prTab, prVisit, selectedThreadKey, selection, snapshots, stackTab } from './state'
+import { arrivedAt, openedAt, prTab, selectedThreadKey, selection, snapshots, stackTab, subjectVisit } from './state'
 import { loadPr } from './sync'
 import { markRead } from './threadActions'
 import { findThread, roleOf, stackContaining, threads } from './views'
@@ -62,8 +62,8 @@ const onPrPage = (prKey: string) => selection.value.kind === 'pr' && selection.v
 
 /** Arriving at a PR's page: a look to record, and a pick to start over. */
 function arriveAt(prKey: string) {
-  arrivedAt.value = { prKey, head: snapshots.value.get(prKey)?.pr.headOid ?? null, at: nowIso() }
-  prVisit.value = { prKey, choice: { kind: 'all' }, newHead: false }
+  arrivedAt.value = { key: prKey, head: snapshots.value.get(prKey)?.pr.headOid ?? null, at: nowIso() }
+  subjectVisit.value = { key: prKey, choice: { kind: 'all' }, newHead: false }
 }
 
 /** Not `arriving` when showing a place again, which doesn't count as looking at its PR. */

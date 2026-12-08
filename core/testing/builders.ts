@@ -1,7 +1,8 @@
 import type { ActionRun } from '@core/actions/run'
 import { newDraft, type Draft } from '@core/drafts/drafts'
 import type { FileChange } from '@core/domain/prFiles'
-import type { Actor, ConvEvent, PullRequest, PullSnapshot, ThreadRecord } from '@core/domain/types'
+import type { Actor, ConvEvent, PullRequest, PullSnapshot, ThreadRecord, Viewer } from '@core/domain/types'
+import { buildStackViews, type StackView } from '@core/views/stacks'
 
 export const me: Actor = { login: 'me', kind: 'user' }
 export const anna: Actor = { login: 'anna', kind: 'user' }
@@ -104,4 +105,34 @@ export function finishedRun(id: string, startedAt: string, extra: Partial<Action
     dismissed: false,
     ...extra,
   }
+}
+
+/** A PR in a stack of `o/r`, on branch `head` into `base`, by anna. */
+export function stackSnapshot(
+  number: number,
+  head: string,
+  base: string,
+  extra: Partial<PullRequest> = {},
+): PullSnapshot {
+  return snapshot(
+    pr(number, {
+      title: `feat(app): change ${number}`,
+      baseRef: base,
+      headRef: head,
+      headOid: 'x',
+      createdAt: '',
+      updatedAt: String(number),
+      ...extra,
+    }),
+    { detailUpdatedAt: 't' },
+  )
+}
+
+const stackViewer: Viewer = { login: 'me', teams: [] }
+
+/** The one stack the snapshots make, as `me` sees it. */
+export function onlyStack(snapshots: PullSnapshot[]): StackView {
+  const stacks = buildStackViews({ repo: 'o/r', snapshots, viewer: stackViewer })
+  if (stacks.length !== 1) throw new Error(`Expected one stack, got ${stacks.length}`)
+  return stacks[0]!
 }

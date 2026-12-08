@@ -21,13 +21,16 @@ import { reviewStateBadge, STARTING_POINT_BADGES, type Badge, type ReviewStateBa
 import { nowIso } from '~/lib/time'
 import type { StartingPointOption } from '~/composables/useStartingPoint'
 
-// Where re-reviewing the PR on screen starts, for every tab, and the menu to start elsewhere.
+// Where re-reviewing the subject on screen starts, for every tab, and the menu to start elsewhere.
 const props = defineProps<{ disabled?: boolean }>()
 
-const { currentPr, ownsCurrentPr, currentPrThreads, currentGroups } = useWorkspace()
+const { currentSubject, ownsSubject, subjectThreads, currentGroups } = useWorkspace()
 const { pushes, words, choice, fellBack, options, pick } = useStartingPoint()
 const { remoteFiles } = useFiles()
 const now = useNow(60_000)
+
+/** The PR the picker compares: the subject's own, or a stack's compared as one. */
+const comparedPr = computed(() => currentSubject.value?.snapshot.pr ?? null)
 
 /** What starts a row, in one column: whoever's review or push it is, or an icon. */
 type RowMark = { kind: 'face'; actor: Actor | null } | ({ kind: 'icon' } & Pick<Badge, 'icon' | 'text'>)
@@ -60,7 +63,7 @@ const LOADING_ROW: PickerItem = {
 
 // Each row's changes cost a compare, so they load only once the menu opens.
 const menuChanges = useMenuChanges(() => {
-  const pr = currentPr.value
+  const pr = comparedPr.value
   const sinceOptions = pr ? optionCompares(options.value, { head: pr.headOid, at: nowIso() }) : []
 
   return [...pushCompares(pushes.value), ...sinceOptions]
@@ -115,9 +118,9 @@ function choiceItem(
 
 /** What picking an option shows, as the tabs will count it then. */
 function optionDescription(option: StartingPointOption): string | undefined {
-  const pr = currentPr.value
+  const pr = comparedPr.value
   if (!pr) return undefined
-  if (option.point.kind === 'all') return allChangesDescription(pr, currentPrThreads.value)
+  if (option.point.kind === 'all') return allChangesDescription(pr.stats?.changedFiles, subjectThreads.value)
 
   const since = sinceTime(option.choice, option.point, pushes.value)
   const result = menuChanges.value.get(choiceKey(option.choice))
@@ -162,10 +165,10 @@ const reviewItems = computed((): PickerItem[] =>
 )
 
 function pushDetail(push: PrPush): string | undefined {
-  if (!currentPr.value) return undefined
+  if (!comparedPr.value) return undefined
 
   const result = menuChanges.value.get(push.key)
-  return pushDescription(result, currentPr.value, ownsCurrentPr.value, currentPrThreads.value)
+  return pushDescription(result, comparedPr.value, ownsSubject.value, subjectThreads.value)
 }
 
 // Pushes name their pusher by login only, so a bot shows as a person would.
@@ -184,7 +187,7 @@ function pushItem(push: PrPush): PickerItem {
 }
 
 const pushItems = computed((): PickerItem[] => {
-  const pr = currentPr.value
+  const pr = comparedPr.value
   if (!pr) return []
 
   if (showsLoadingRow.value) {
