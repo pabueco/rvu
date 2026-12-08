@@ -45,6 +45,16 @@ export interface StackSpan {
   places: { prKey: string; place: number }[]
 }
 
+/**
+ * The ends of three or more places in a row, which read as "#1 – #22" so a restack stays short.
+ * Fewer, or with a gap, are listed whole, which is null here.
+ */
+export function placeRun<T extends { place: number }>(places: T[]): { first: T; last: T } | null {
+  const inRow = places.every((item, index) => index === 0 || item.place === places[index - 1]!.place + 1)
+  if (places.length < 3 || !inRow) return null
+  return { first: places[0]!, last: places.at(-1)! }
+}
+
 /** A comment, on its own line or in a review's, shown with a header that says where it is. */
 export interface ActivityComment {
   event: ConvEvent

@@ -16,7 +16,7 @@ import {
   t,
 } from '../testing/activity'
 import { anna, codeThread, comment, me, pr, snapshot } from '../testing/builders'
-import { lineCategory, lineTarget, prEvents, prLines } from './activityLines'
+import { lineCategory, lineTarget, placeRun, prEvents, prLines } from './activityLines'
 
 const lines = (s: PullSnapshot, lineContext = context) => prLines(s, prEvents(s, lineContext.policy), lineContext)
 
@@ -350,5 +350,21 @@ describe('lineTarget', () => {
       { prKey: p.key, thread: null },
       { prKey: p.key, thread: null },
     ])
+  })
+})
+
+describe('placeRun', () => {
+  const at = (...places: number[]) => places.map(place => ({ place }))
+
+  it('gives the ends of three or more places in a row', () => {
+    expect(placeRun(at(1, 2, 3, 4))).toEqual({ first: { place: 1 }, last: { place: 4 } })
+  })
+
+  it('lists two places whole', () => {
+    expect(placeRun(at(2, 3))).toBeNull()
+  })
+
+  it('lists places with a gap whole', () => {
+    expect(placeRun(at(1, 2, 4))).toBeNull()
   })
 })

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { StackSpan } from '@core/views/activityLines'
+import { placeRun, type StackSpan } from '@core/views/activityLines'
 
 // The places of the PRs one line covers in a stack, as its heading names them: "#2 #3".
 const props = defineProps<{ places: StackSpan['places'] }>()
@@ -14,13 +14,7 @@ const shown = computed(() =>
   }),
 )
 
-/** Three or more places in a row read as their ends, "#1 – #22", so a restack stays short. */
-const run = computed(() => {
-  const list = shown.value
-  const inRow = list.every((item, index) => index === 0 || item.place === list[index - 1]!.place + 1)
-  if (list.length < 3 || !inRow) return null
-  return { first: list[0]!, last: list.at(-1)! }
-})
+const run = computed(() => placeRun(shown.value))
 </script>
 
 <template>
