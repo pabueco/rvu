@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canResolve, keysByRepo } from './types'
+import { canResolve, keysByRepo, prKeyOfThread } from './types'
 
 const can = { reply: true, resolve: true, unresolve: false }
 
@@ -29,5 +29,13 @@ describe('keysByRepo', () => {
 
   it('has nothing for no PRs', () => {
     expect(keysByRepo([]).size).toBe(0)
+  })
+})
+
+describe('prKeyOfThread', () => {
+  it("is the PR's key that starts every thread key", () => {
+    expect(prKeyOfThread('o/r#12:main')).toBe('o/r#12')
+    expect(prKeyOfThread('o/r#12:t:PRRT_kw')).toBe('o/r#12')
+    expect(prKeyOfThread('o/r#12:description')).toBe('o/r#12')
   })
 })

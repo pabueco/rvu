@@ -152,6 +152,51 @@ describe('moving around', () => {
   })
 })
 
+describe('a closed PR', () => {
+  it('lists its threads on its page, and opens the one that needed you', async () => {
+    const world = createWorld()
+    const { firstThread } = seedTwoPrs(world)
+    await addRepoToDb(world, 'o/r')
+    const app = await boot(world)
+    await app.setPrState(1, 'closed')
+
+    await app.openPr(1)
+
+    expect(app.place()).toEqual({ kind: 'pr', prKey: 'o/r#1', threadKey: firstThread.key })
+    expect(app.conversationTab().listed).toContain(firstThread.key)
+  })
+
+  it('opens at a message from elsewhere, as Activity does', async () => {
+    const world = createWorld()
+    const first = pr(1, { title: 'Fix login', author: me })
+    const thread = codeThread(first, 'T1')
+    const said = comment(thread.key, first.key, anna, '2025-12-31T10:00:00Z')
+    world.github.seed(snapshot(first, { threads: [thread], events: [said] }))
+    await addRepoToDb(world, 'o/r')
+    const app = await boot(world)
+    await app.setPrState(1, 'closed')
+    await app.select('inbox')
+
+    await app.openInPrViewAt(thread.key, said.id)
+
+    expect(app.place()).toEqual({ kind: 'pr', prKey: 'o/r#1', threadKey: thread.key })
+    expect(app.openedMessage()).toBe(said.id)
+  })
+
+  it('stays out of the inbox, with its page open too', async () => {
+    const world = createWorld()
+    const { firstThread } = seedTwoPrs(world)
+    await addRepoToDb(world, 'o/r')
+    const app = await boot(world)
+    expect(app.inbox().map(item => item.threadKey)).toContain(firstThread.key)
+
+    await app.setPrState(1, 'closed')
+    await app.openPr(1)
+
+    expect(app.inbox().map(item => item.threadKey)).not.toContain(firstThread.key)
+  })
+})
+
 describe('the last view', () => {
   it('comes back after a restart', async () => {
     const world = createWorld()

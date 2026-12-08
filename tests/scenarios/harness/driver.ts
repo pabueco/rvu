@@ -651,7 +651,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
   const { workspace, preferences, drafts, stackNames, actionRuns, checkoutChooser } = started
 
   const threadOf = (threadKey: string) => {
-    const view = workspace.threads.value.find(t => t.thread.key === threadKey)
+    const view = workspace.findThread(threadKey)
     if (!view) throw new Error(`No thread ${threadKey}`)
     return view
   }

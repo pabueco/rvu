@@ -19,7 +19,7 @@ import { services } from './services'
 import { arrivedAt, openedAt, prTab, selectedThreadKey, selection, snapshots, stackTab, subjectVisit } from './state'
 import { loadPr } from './sync'
 import { markRead } from './threadActions'
-import { findThread, roleOf, stackContaining, threads } from './views'
+import { findThread, pageThreads, roleOf, stackContaining } from './views'
 
 const LAST_VIEW_SETTING = 'lastView'
 
@@ -184,7 +184,7 @@ export function stepToThread(view: ThreadView) {
 }
 
 function openDefaultThread(prKey: string) {
-  const view = defaultThreadForPr(threads.value, prKey)
+  const view = defaultThreadForPr(pageThreads.value, prKey)
   if (!view || view.thread.key === selectedThreadKey.value) return
   void showThread(view)
   autoOpened = view.thread.key
