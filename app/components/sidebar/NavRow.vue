@@ -16,7 +16,7 @@ const rowClass = computed(() => {
   if (props.current) return 'list-item-selected text-highlighted'
   return ['hover:bg-elevated/50', props.quiet ? 'text-toned' : 'text-default']
 })
-const iconClass = computed(() => [props.quiet ? 'text-dimmed' : 'text-muted', { 'animate-spin': props.busy }])
+const iconClass = computed(() => ['text-muted', { 'animate-spin': props.busy }])
 </script>
 
 <template>
