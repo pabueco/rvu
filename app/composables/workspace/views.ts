@@ -99,18 +99,32 @@ export const threads = computed<ThreadView[]>(() => {
   })
 })
 
-/** A closed PR's threads, derived only when asked for, so `threads` and all it feeds keep to open PRs. */
-function closedPrThreads(prKey: string): ThreadView[] {
-  const snapshot = snapshots.value.get(prKey)
+/**
+ * A closed PR's threads, derived when first asked for and kept until what they come from
+ * changes, so `threads` and all it feeds keep to open PRs.
+ */
+const closedPrThreads = computed(() => {
+  const all = snapshots.value
   const me = viewer.value
-  if (!snapshot || snapshot.pr.status === 'open' || !me) return []
-  return closedPrThreadViews(snapshot, { viewer: me, local: local.value, policy: policy.value })
-}
+  const context = me && { viewer: me, local: local.value, policy: policy.value }
+  const derived = new Map<string, ThreadView[]>()
+  return (prKey: string): ThreadView[] => {
+    const snapshot = all.get(prKey)
+    if (!snapshot || snapshot.pr.status === 'open' || !context) return []
+
+    let views = derived.get(prKey)
+    if (!views) {
+      views = closedPrThreadViews(snapshot, context)
+      derived.set(prKey, views)
+    }
+    return views
+  }
+})
 
 /** What PR view lists: every open PR's threads, and a closed PR's while its page is shown. */
 export const pageThreads = computed<ThreadView[]>(() => {
   const current = selection.value
-  const closed = current.kind === 'pr' ? closedPrThreads(current.prKey) : []
+  const closed = current.kind === 'pr' ? closedPrThreads.value(current.prKey) : []
   return closed.length ? [...threads.value, ...closed] : threads.value
 })
 
@@ -287,7 +301,7 @@ export const folderCounts = computed(() => ({
 export function findThread(threadKey: string | null | undefined): ThreadView | null {
   if (!threadKey) return null
   const isIt = (view: ThreadView) => view.thread.key === threadKey
-  return pageThreads.value.find(isIt) ?? closedPrThreads(prKeyOfThread(threadKey)).find(isIt) ?? null
+  return pageThreads.value.find(isIt) ?? closedPrThreads.value(prKeyOfThread(threadKey)).find(isIt) ?? null
 }
 
 export const selectedThread = computed(() => findThread(selectedThreadKey.value))
