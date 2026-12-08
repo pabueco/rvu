@@ -18,11 +18,11 @@ const tooltip = computed(() => `#${props.pr.number} ${props.pr.title}`)
   <AppTooltip :text="tooltip">
     <button v-if="openable" type="button" class="shrink-0 rounded-sm" :aria-label="tooltip" @click="$emit('open')">
       <UBadge variant="outline" color="neutral" size="sm" class="font-mono">
-        <span class="text-dimmed">#</span>{{ place }}
+        <span><span class="text-dimmed">#</span>{{ place }}</span>
       </UBadge>
     </button>
     <UBadge v-else variant="outline" color="neutral" size="sm" class="shrink-0 font-mono">
-      <span class="text-dimmed">#</span>{{ place }}
+      <span><span class="text-dimmed">#</span>{{ place }}</span>
     </UBadge>
   </AppTooltip>
 </template>
