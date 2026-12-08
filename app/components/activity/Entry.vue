@@ -2,7 +2,7 @@
 import { plural } from '@core/domain/words'
 import type { ActivityEntry } from '@core/views/activity'
 
-// A run of activity on one PR or stack: its title, which opens it, and its lines, oldest
+// A run of activity on one PR or stack: its title, which opens it, and its lines, newest
 // first. Hovering it offers to show only this PR or stack.
 const props = defineProps<{ entry: ActivityEntry; highlighted: boolean }>()
 

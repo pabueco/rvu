@@ -60,7 +60,7 @@ export interface ActivityInput {
 export interface ActivityEntry {
   key: string
   subject: { kind: 'pr'; prKey: string } | { kind: 'stack'; stack: ActivityStack; prKeys: string[] }
-  /** Oldest first. */
+  /** Newest first, like the entries and days. */
   lines: ActivityLine[]
 }
 
@@ -393,12 +393,11 @@ function entryStack(line: ActivityLine, { follow, stackOf }: ActivityInput): Act
 function toEntry({ group, stack, lines }: Run): ActivityEntry {
   const newest = lines[0]!
   const key = `${group}:${newest.key}`
-  const oldestFirst = [...lines].reverse()
-  if (!stack) return { key, subject: { kind: 'pr', prKey: newest.prKey }, lines: oldestFirst }
+  if (!stack) return { key, subject: { kind: 'pr', prKey: newest.prKey }, lines }
 
   const prKeys = stack.prKeys.filter(prKey => lines.some(line => prKeysOf(line).includes(prKey)))
   // An entry of one PR names it in its title.
-  const placed = prKeys.length > 1 ? oldestFirst.map(line => ({ ...line, places: placesOf(line, stack) })) : oldestFirst
+  const placed = prKeys.length > 1 ? lines.map(line => ({ ...line, places: placesOf(line, stack) })) : lines
   return { key, subject: { kind: 'stack', stack, prKeys }, lines: placed }
 }
 
@@ -412,9 +411,9 @@ function placesOf(line: ActivityLine, stack: ActivityStack): ActivityLine['place
     .sort((a, b) => a.place - b.place)
 }
 
-/** Following one PR, a day's lines as the page lists them: oldest first, like its thread. Each is its own entry. */
+/** Following one PR, a day's lines as the page lists them, newest first. Each is its own entry. */
 export function flatLines(day: ActivityDay): ActivityLine[] {
-  return [...day.entries].reverse().flatMap(entry => entry.lines)
+  return day.entries.flatMap(entry => entry.lines)
 }
 
 // You were here
@@ -425,7 +424,7 @@ function markSeen(days: ActivityDay[], seenAt: string | null): ActivityDay[] {
 
   const seen = Date.parse(seenAt)
   const walk = days.flatMap(day => day.entries.map((entry, index) => ({ day, index, entry })))
-  const first = walk.findIndex(({ entry }) => Date.parse(entry.lines.at(-1)!.at) <= seen)
+  const first = walk.findIndex(({ entry }) => Date.parse(entry.lines[0]!.at) <= seen)
   if (first <= 0) return days
 
   const { day, index } = walk[first]!

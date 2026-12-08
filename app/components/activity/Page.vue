@@ -84,14 +84,11 @@ const timelineItems = (day: ActivityDay) =>
   day.entries.map((entry, index) => ({ entry, value: entry.key, seenAfter: index === (day.seenBefore ?? 0) - 1 }))
 
 /**
- * Following one PR, a day's lines read oldest first, like its thread, without a rail. Each line is
- * its own entry, newest first, so "You were here" goes after the newest one from before it.
+ * Following one PR, a day's lines read without a rail, newest first like the rest of the page.
+ * Each line is its own entry, so "You were here" sits above the newest one from before it.
  */
-function flatDay(day: ActivityDay) {
-  const lines = flatLines(day)
-  const lastSeen = day.seenBefore === null ? -1 : lines.length - day.seenBefore - 1
-  return lines.map((line, index) => ({ line, seenAfter: index === lastSeen }))
-}
+const flatDay = (day: ActivityDay) =>
+  flatLines(day).map((line, index) => ({ line, seenAfter: index === (day.seenBefore ?? 0) - 1 }))
 
 const glyphOf = ({ subject }: ActivityEntry) =>
   subject.kind === 'stack'
@@ -208,6 +205,7 @@ useHotkeys([
         </div>
 
         <p v-if="!day.entries.length" class="pb-2 text-sm text-muted">Nothing yet today.</p>
+        <USeparator v-if="day.seenBefore === 0" v-bind="seenSeparator" class="pb-3" />
 
         <div v-if="flat" class="space-y-2">
           <template v-for="{ line, seenAfter } in flatDay(day)" :key="line.key">
@@ -216,18 +214,15 @@ useHotkeys([
           </template>
         </div>
 
-        <template v-else>
-          <USeparator v-if="day.seenBefore === 0" v-bind="seenSeparator" class="pb-3" />
-          <UTimeline :items="timelineItems(day)" size="xs" :ui="timelineUi">
-            <template #indicator="{ item }">
-              <StatusGlyph :subject="glyphOf(item.entry)" />
-            </template>
-            <template #wrapper="{ item }">
-              <ActivityEntry :entry="item.entry" :highlighted="item.entry.key === cursor" />
-              <USeparator v-if="item.seenAfter" v-bind="seenSeparator" class="pt-5" />
-            </template>
-          </UTimeline>
-        </template>
+        <UTimeline v-else :items="timelineItems(day)" size="xs" :ui="timelineUi">
+          <template #indicator="{ item }">
+            <StatusGlyph :subject="glyphOf(item.entry)" />
+          </template>
+          <template #wrapper="{ item }">
+            <ActivityEntry :entry="item.entry" :highlighted="item.entry.key === cursor" />
+            <USeparator v-if="item.seenAfter" v-bind="seenSeparator" class="pt-5" />
+          </template>
+        </UTimeline>
       </section>
 
       <div class="pt-4 pb-6">

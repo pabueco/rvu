@@ -132,7 +132,7 @@ describe('buildActivity', () => {
     expect(page.days[0]!.entries).toHaveLength(1)
   })
 
-  it('makes one entry of a run on one PR, its lines oldest first', () => {
+  it('makes one entry of a run on one PR, its lines newest first', () => {
     const page = build({
       snapshots: [
         talk(1, [
@@ -145,7 +145,7 @@ describe('buildActivity', () => {
 
     expect(entries(page)).toHaveLength(1)
     expect(entries(page)[0]!.subject).toEqual({ kind: 'pr', prKey: 'o/r#1' })
-    expect(entries(page)[0]!.lines.map(line => line.at)).toEqual([t(1), t(2), t(3)])
+    expect(entries(page)[0]!.lines.map(line => line.at)).toEqual([t(3), t(2), t(1)])
   })
 
   it('starts a new entry when another PR comes between', () => {
@@ -216,14 +216,14 @@ describe('buildActivity', () => {
 
     expect(shown({ repo: 'x/y' })).toEqual([['x/y#2', 'comment', 'jonas']])
     expect(shown({ role: 'reviewing' })).toEqual([
-      ['o/r#3', 'comment', 'ci-bot'],
       ['o/r#3', 'comment', 'me'],
+      ['o/r#3', 'comment', 'ci-bot'],
     ])
     expect(shown({ people: { kind: 'bots' } })).toEqual([['o/r#3', 'comment', 'ci-bot']])
     expect(shown({ people: { kind: 'people' } })).toEqual([
       ['x/y#2', 'comment', 'jonas'],
-      ['o/r#1', 'comment', 'anna'],
       ['o/r#1', 'push', 'anna'],
+      ['o/r#1', 'comment', 'anna'],
     ])
     expect(shown({ categories: ['pushes'] })).toEqual([['o/r#1', 'push', 'anna']])
   })
@@ -279,8 +279,8 @@ describe('buildActivity', () => {
     const page = build({ snapshots: [pushedTo(2, t(0)), pushedTo(3, t(11))], stackOf: lookup(newStack(3, 2, 1)) })
 
     expect(shownLines(page).map(line => [line.prKey, line.action])).toEqual([
-      ['o/r#2', 'force-pushed'],
       ['o/r#3', 'force-pushed'],
+      ['o/r#2', 'force-pushed'],
     ])
   })
 
@@ -290,8 +290,8 @@ describe('buildActivity', () => {
     const one = build({ snapshots: [talk(2, [[anna, t(2)]])], stackOf })
 
     expect(shownLines(both).map(line => line.places)).toEqual([
-      [{ prKey: 'o/r#1', place: 1 }],
       [{ prKey: 'o/r#2', place: 2 }],
+      [{ prKey: 'o/r#1', place: 1 }],
     ])
     expect(shownLines(one).map(line => line.places)).toEqual([[]])
   })
@@ -416,7 +416,7 @@ describe('buildActivity', () => {
       [{ kind: 'pr', prKey: 'o/r#1' }, [t(1)]],
     ])
     expect(page.days[0]!.seenBefore).toBe(1)
-    expect(flatLines(page.days[0]!).map(line => line.at)).toEqual([t(1), t(2), t(3)])
+    expect(flatLines(page.days[0]!).map(line => line.at)).toEqual([t(3), t(2), t(1)])
   })
 
   it('follows a stack by PR, with a push to several PRs as its own entry', () => {

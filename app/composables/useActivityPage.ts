@@ -91,7 +91,7 @@ const entries = computed(() => page.value.days.flatMap(day => day.entries))
 /** Following one PR, its lines read under each day, like its thread, rather than as entries on a rail. */
 const flat = computed(() => followed.value?.kind === 'pr')
 
-/** The followed PR's lines in the order the page lists them: days newest first, each one's lines oldest first. */
+/** The followed PR's lines in the order the page lists them, newest first. */
 const followedLines = computed(() => (flat.value ? page.value.days.flatMap(flatLines) : []))
 
 /** What J, K and Enter move through: the followed PR's lines, else the entries. */
