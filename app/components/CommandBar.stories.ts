@@ -26,3 +26,8 @@ export const InInbox = meta.story({})
 export const OnAPr = meta.story({
   decorators: [withWorkspace({ selection: { kind: 'pr', prKey: prs.rateLimit.key } })],
 })
+
+/** On a stack page, the stack's commands, worded for the stack. */
+export const OnAStackPage = meta.story({
+  decorators: [withWorkspace({ selection: { kind: 'stack', prKey: prs.sessionBanner.key } })],
+})

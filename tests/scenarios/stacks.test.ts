@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { me, pr, snapshot } from '@core/testing/builders'
 import { boot, STACK_NAMING_DEBOUNCE_MS } from './harness/driver'
-import { addRepoToDb, createWorld } from './harness/world'
+import { addRepoToDb, addSettingToDb, createWorld, type World } from './harness/world'
 
 /** PRs 1, 2 and 3, each based on the branch of the one before. */
 const chain = (authors: (typeof me)[]) =>
@@ -114,6 +114,99 @@ describe('stack names', () => {
     expect(world.llm.prompts).toHaveLength(2)
     expect(world.llm.prompts[1]!.system).toContain('One word, lower case.')
     expect(world.llm.prompts[0]!.system).not.toContain('One word, lower case.')
+  })
+
+  it('a typed name replaces the generated one, survives regenerating all and shows with naming off', async () => {
+    const world = await worldWithModel()
+    world.llm.queue(NAME)
+    const app = await boot(world)
+    await app.passTime(STACK_NAMING_DEBOUNCE_MS)
+    await app.openStackPage(1)
+
+    await app.renameStack('  My   stack ')
+    expect(app.stackPage()?.title).toBe('My stack')
+
+    await app.regenerateStackNames()
+    await app.passTime(STACK_NAMING_DEBOUNCE_MS)
+    expect(app.stackPage()?.title).toBe('My stack')
+    expect(world.llm.prompts).toHaveLength(1)
+
+    await addSettingToDb(world, 'llmProvider', 'off')
+    const reopened = await app.restart()
+    await reopened.openStackPage(1)
+    expect(reopened.stackPage()?.title).toBe('My stack')
+  })
+
+  it('a name typed while the model is still answering stays', async () => {
+    const world = await worldWithModel()
+    world.llm.queue(NAME)
+    world.llm.hold()
+    const app = await boot(world)
+    await app.passTime(STACK_NAMING_DEBOUNCE_MS)
+    expect(world.llm.prompts).toHaveLength(1)
+
+    await app.openStackPage(1)
+    await app.renameStack('Mine')
+    world.llm.release()
+    await app.settle()
+
+    expect(app.stackPage()?.title).toBe('Mine')
+  })
+
+  it('clearing a typed name brings back the stack’s own name', async () => {
+    const app = await boot(await worldWithStack())
+    await app.openStackPage(1)
+
+    await app.renameStack('Mine')
+    expect(app.stackPage()?.title).toBe('Mine')
+
+    await app.renameStack('')
+    expect(app.stackPage()?.title).toBe('Stack #1')
+  })
+
+  it('regenerating asks for a different name and replaces a typed one', async () => {
+    const world = await worldWithModel()
+    world.llm.queue(NAME, 'Exports')
+    const app = await boot(world)
+    await app.passTime(STACK_NAMING_DEBOUNCE_MS)
+    await app.openStackPage(1)
+    await app.renameStack('Mine')
+
+    await app.regenerateStackName()
+
+    expect(app.stackPage()?.title).toBe('Exports')
+    expect(world.llm.prompts[1]!.prompt).toContain('Pick a name other than: Mine')
+    expect(world.toasts).toEqual([])
+  })
+
+  it.each([
+    ['the same name', (world: World) => world.llm.queue(NAME)],
+    ['nothing usable', (world: World) => world.llm.queue('***')],
+    ['an unavailable model', (world: World) => (world.llm.status = 'unavailable')],
+  ])('a regenerate that brings %s keeps the name and says so', async (_, then) => {
+    const world = await worldWithModel()
+    world.llm.queue(NAME)
+    const app = await boot(world)
+    await app.passTime(STACK_NAMING_DEBOUNCE_MS)
+    await app.openStackPage(1)
+    then(world)
+
+    await app.regenerateStackName()
+
+    expect(app.stackPage()?.title).toBe(NAME)
+    expect(world.toasts).toEqual([{ title: 'No new name came back, so the name stays.', color: 'error' }])
+  })
+
+  it('names saved before typed names existed are cleared by regenerating all', async () => {
+    const world = await worldWithModel()
+    await addSettingToDb(world, 'stackNames:o/r', [{ name: 'Legacy', prKeys: ['o/r#1', 'o/r#2', 'o/r#3'] }])
+    world.llm.queue('Exports')
+    const app = await boot(world)
+    await app.openStackPage(1)
+    expect(app.stackPage()?.title).toBe('Legacy')
+
+    await app.regenerateStackNames()
+    expect(app.stackPage()?.title).toBe('Exports')
   })
 
   it('with the model unavailable, stacks stay unnamed and nothing breaks', async () => {

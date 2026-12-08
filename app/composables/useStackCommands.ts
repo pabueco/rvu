@@ -1,12 +1,18 @@
-import { checkoutCommand, prWebUrl } from '@core/domain/prLinks'
+import { checkoutCommand, localCheckoutCommand, prWebUrl } from '@core/domain/prLinks'
 import { useAttempt } from './useAttempt'
 import { useCopy } from './useCopy'
+import { useStackNames } from './useStackNames'
 import { useWorkspace } from './useWorkspace'
 import { services } from './workspace/services'
 
-/** Copying and refreshing the stack the stack page shows, for its ⋯ menu. */
+const nameEditRequests = ref(0)
+/** Counts the requests to rename the stack, which its header's title field watches. */
+export const nameEditRequest = readonly(nameEditRequests)
+
+/** What the stack page offers for the stack it shows: its ⋯ menu, its name and its keys. */
 export function useStackCommands() {
   const { selectedStack, providerOf } = useWorkspace()
+  const { regenerateStackName } = useStackNames()
   const copy = useCopy()
   const attempt = useAttempt()
 
@@ -26,10 +32,28 @@ export function useStackCommands() {
     if (top) await copy(checkoutCommand(top, providerOf(top.repo)), 'checkout command')
   }
 
+  async function copyLocalCheckout() {
+    const top = members()[0]
+    if (top) await copy(localCheckoutCommand(top, providerOf(top.repo)), 'local checkout command')
+  }
+
+  async function regenerateName() {
+    const stack = selectedStack.value
+    if (stack) await attempt(() => regenerateStackName(stack))
+  }
+
   async function refresh() {
     const { engine } = services()
     await attempt(() => Promise.all(members().map(pr => engine.refresh(pr.key))))
   }
 
-  return { copyLinks, copyCheckout, refresh }
+  return {
+    copyLinks,
+    copyCheckout,
+    copyLocalCheckout,
+    copyName: () => copy(selectedStack.value?.title, 'stack name'),
+    editName: () => nameEditRequests.value++,
+    regenerateName,
+    refresh,
+  }
 }

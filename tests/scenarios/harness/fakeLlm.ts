@@ -20,10 +20,22 @@ export class FakeLlm {
   /** Every prompt the model was given, in order. */
   prompts: LlmRequest[] = []
   private queued: string[] = []
+  private held: (() => void)[] | null = null
 
   /** The next answers, one each. */
   queue(...replies: string[]) {
     this.queued.push(...replies)
+  }
+
+  /** Keeps the model's answers back until `release`, for something to happen while one is running. */
+  hold() {
+    this.held = []
+  }
+
+  release() {
+    const waiting = this.held ?? []
+    this.held = null
+    for (const answer of waiting) answer()
   }
 
   // fallow-ignore-next-line unused-class-member
@@ -33,8 +45,14 @@ export class FakeLlm {
   }
 
   // fallow-ignore-next-line unused-class-member
-  generate(request: LlmRequest): ApfelRun | null {
+  generate(request: LlmRequest): ApfelRun | null | Promise<ApfelRun | null> {
     this.prompts.push(request)
+    const held = this.held
+    if (held) return new Promise(resolve => held.push(() => resolve(this.answer())))
+    return this.answer()
+  }
+
+  private answer(): ApfelRun | null {
     if (this.status === 'not_installed') return null
     if (this.status === 'unavailable') return run(EXIT_UNAVAILABLE)
     const reply = this.queued.shift()

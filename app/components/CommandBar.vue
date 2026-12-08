@@ -12,7 +12,7 @@ import {
 import { ACTION_MODES } from '~/lib/actionModes'
 import { openExternal } from '~/platform/tauri'
 import { PR_STATE_BADGES } from '~/lib/badges'
-import { APP_COMMANDS, findShortcut, PR_COMMANDS, type ShortcutId } from '~/lib/shortcuts'
+import { APP_COMMANDS, findShortcut, PR_COMMANDS, STACK_COMMANDS, type ShortcutId } from '~/lib/shortcuts'
 
 const { commandBarOpen: open } = useAppDialogs()
 const {
@@ -31,6 +31,8 @@ const { checkouts, actions: prActions } = usePreferences()
 const { start } = useActionRuns()
 const actions = useShortcutActions()
 const commands = usePrCommands()
+const stackCommands = useStackCommands()
+const { ready: llmReady } = useLlm()
 const onScreen = useThreadAndFileOnScreen()
 const { chooseCheckout } = useChooseCheckout()
 const { canSelect } = usePrSelection()
@@ -123,6 +125,28 @@ function commandItem(id: ShortcutId) {
   return { label, keys, slot: 'command' as const, onSelect: () => run(actions[id]) }
 }
 
+const onStackPage = computed(() => selection.value.kind === 'stack' && selectedStack.value !== null)
+
+/** The stack page's own commands, worded for the stack. */
+const stackItems = computed(() => {
+  if (!onStackPage.value) return []
+  const items = STACK_COMMANDS.map(({ id, label }) => ({ ...commandItem(id), label }))
+  if (!llmReady.value) return items
+  const regenerate = {
+    label: 'Regenerate the name',
+    icon: 'i-lucide-sparkles',
+    onSelect: () => run(() => void stackCommands.regenerateName()),
+  }
+  return [...items, regenerate]
+})
+
+/** On a stack page, the keys the stack's commands share act on the stack, so the PR's group leaves them out. */
+const prCommandIds = computed(() => {
+  if (!onStackPage.value) return PR_COMMANDS
+  const stackIds = new Set(STACK_COMMANDS.map(command => command.id))
+  return PR_COMMANDS.filter(id => !stackIds.has(id))
+})
+
 /** The actions for the PR on screen, or the way to set up its checkout first. */
 const runItems = computed(() => {
   const pr = currentPr.value
@@ -158,7 +182,8 @@ const groups = computed(() => [
   { id: 'yours', label: 'Yours', ignoreFilter: true, items: results.value.involved.map(prItem) },
   { id: 'other', label: 'Other open', ignoreFilter: true, items: results.value.other.map(prItem) },
   { id: 'closed', label: 'Recently closed', ignoreFilter: true, items: results.value.closed.map(prItem) },
-  { id: 'pr-commands', label: 'Current PR', items: currentPr.value ? commandItems(PR_COMMANDS) : [] },
+  { id: 'stack-commands', label: 'Current stack', items: stackItems.value },
+  { id: 'pr-commands', label: 'Current PR', items: currentPr.value ? commandItems(prCommandIds.value) : [] },
   { id: 'pr-actions', label: 'Run on this PR', items: runItems.value },
   { id: 'app-commands', label: 'App', items: commandItems(APP_COMMANDS) },
   // Last, so Enter runs a matching command rather than leaving for the browser.

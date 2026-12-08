@@ -291,16 +291,49 @@ describe('stack pages', () => {
     expect(app.place()).toMatchObject({ kind: 'stack', prKey: 'o/r#3' })
   })
 
-  it("the stack's menu copies its links bottom first and its top's checkout", async () => {
+  it("the stack's menu copies its links bottom first, its top's checkouts and its name", async () => {
     const world = await worldWithStack()
     const app = await boot(world)
     await app.openStackPage(2)
     await app.stackMenu('copy links')
     await app.stackMenu('copy checkout')
+    await app.stackMenu('copy local checkout')
+    await app.stackMenu('copy name')
     expect(world.copied).toEqual([
       [1, 2, 3].map(n => `https://github.com/o/r/pull/${n}`).join('\n'),
       'gh pr checkout 3',
+      'git switch b3',
+      'Stack #1',
     ])
+  })
+
+  it("c t, c c and c o on a stack page copy its name and its top's checkouts, even with a member's thread open", async () => {
+    const world = await worldWithStack()
+    const app = await boot(world)
+    await app.openStackPage(1)
+    await app.showStackTab('conversation')
+    await app.openThread('o/r#2:t:T1')
+
+    await app.shortcut('copyTitle')
+    await app.shortcut('copyCheckout')
+    await app.shortcut('copyLocalCheckout')
+
+    expect(world.copied).toEqual(['Stack #1', 'gh pr checkout 3', 'git switch b3'])
+  })
+
+  it("mod+r on a stack page reads every pr of the stack again, not only the open thread's", async () => {
+    const world = await worldWithStack()
+    const app = await boot(world)
+    await app.openStackPage(1)
+    await app.showStackTab('conversation')
+    await app.openThread('o/r#2:t:T1')
+    world.github.updatePullRequest('o/r#1', { title: 'Step one', updatedAt: '2025-12-31T13:00:00Z' })
+    world.github.updatePullRequest('o/r#3', { title: 'Step three', updatedAt: '2025-12-31T13:00:00Z' })
+
+    await app.shortcut('refreshPr')
+
+    expect(app.prInfo(1).title).toBe('Step one')
+    expect(app.prInfo(3).title).toBe('Step three')
   })
 
   it('stepping stops at the ends and only works on a pr page', async () => {

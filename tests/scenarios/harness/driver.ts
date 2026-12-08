@@ -75,7 +75,7 @@ export type PrCommand =
   | 'edit description'
 
 /** An item of the stack page's ⋯ menu. */
-export type StackMenuAction = 'copy links' | 'copy checkout' | 'refresh'
+export type StackMenuAction = 'copy links' | 'copy checkout' | 'copy local checkout' | 'copy name' | 'refresh'
 
 /** The states a PR is moved to from its header. */
 export type PrStateTarget = 'open' | 'draft' | 'closed'
@@ -377,6 +377,10 @@ export interface App {
   setNamingStyle(style: string): Promise<void>
   /** "Regenerate names" in Settings. */
   regenerateStackNames(): Promise<void>
+  /** Saves the stack page's name, as its title field does. */
+  renameStack(name: string): Promise<void>
+  /** The stack page's regenerate button. */
+  regenerateStackName(): Promise<void>
   // Notifications
   /** Turns kinds of notification on or off in Settings, such as `{ threads: false }`. */
   changeNotifications(changes: Partial<NotificationSettings>): Promise<void>
@@ -470,6 +474,8 @@ const stepOf = { next: 1, previous: -1 } as const
 const stackMenuActions: Record<StackMenuAction, (commands: StackCommands) => Promise<void>> = {
   'copy links': c => c.copyLinks(),
   'copy checkout': c => c.copyCheckout(),
+  'copy local checkout': c => c.copyLocalCheckout(),
+  'copy name': c => c.copyName(),
   refresh: c => c.refresh(),
 }
 
@@ -1242,6 +1248,16 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     },
     async regenerateStackNames() {
       await stackNames.regenerateStackNames()
+      await settle()
+    },
+    async renameStack(name) {
+      const stack = workspace.selectedStack.value
+      if (!stack) throw new Error('No stack page is open')
+      await stackNames.renameStack(stack, name)
+      await settle()
+    },
+    async regenerateStackName() {
+      await stackCommands.regenerateName()
       await settle()
     },
     // Notifications
