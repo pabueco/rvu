@@ -73,7 +73,7 @@ interface Shared {
   scope: EffectScope
   /** What the picked point compares, or null on All changes. */
   picked: ComputedRef<string | null>
-  /** What the suggestion compares while the PR shows All changes, or null. */
+  /** What the suggestion compares while the page shows All changes, or null. */
   suggested: ComputedRef<string | null>
 }
 
@@ -86,7 +86,7 @@ interface Answer {
   changes: ChangesState
 }
 
-/** The answers for the PR and head on screen, by what they compared. */
+/** The answers for the PR or stack and head on screen, by what they compared. */
 const answers = shallowRef(new Map<string, Answer>())
 
 // One object, so a check that's still loading doesn't read as a new value.
@@ -101,21 +101,21 @@ function forget(key: string) {
 const answerFor = (key: string | null | undefined): ChangesState | null =>
   key ? (answers.value.get(key)?.changes ?? LOADING) : null
 
-/** What changed since the picked starting point on the PR on screen. Null on All changes. One answer for every tab and the file tree. */
+/** What changed since the picked starting point on the PR or stack on screen. Null on All changes. One answer for every tab and the file tree. */
 export const summaryChanges = computed(() => answerFor(shared.value?.picked.value))
 
-/** The suggestion's comparison, while the PR shows All changes. Null without a suggestion. */
+/** The suggestion's comparison, while the page shows All changes. Null without a suggestion. */
 export const suggestionChanges = computed(() => answerFor(shared.value?.suggested.value))
 
 /**
  * For whatever shows the summary: the tab row and the Files tab. Showing it after arriving at
- * the PR is looking at it (spec §1), so this records the look first.
+ * the PR or stack is looking at it (spec §1), so this records the look first.
  */
 export function usePrSummary() {
   const { currentSubject, arrivedAt } = useWorkspace()
   const { recordLook } = useStartingPoint()
 
-  // Only navigating to the PR counts as looking. A sync while it's shown leaves `arrivedAt` alone,
+  // Only navigating to the page counts as looking. A sync while it's shown leaves `arrivedAt` alone,
   // and `recordLook` clears it, so this runs once per arrival, whichever of the tab row and the
   // Files tab shows first. The shared compare runs after it, so it starts from the shifted pair.
   watch(
@@ -149,8 +149,8 @@ function startShared(): Shared {
 }
 
 /**
- * Compares the PR on screen from the picked point, or on All changes from the suggestion's, so
- * taking the pill shows its answer at once (spec §2). Keeps each answer until the PR or head changes.
+ * Compares the PR or stack on screen from the picked point, or on All changes from the suggestion's, so
+ * taking the pill shows its answer at once (spec §2). Keeps each answer until the subject or head changes.
  */
 function compareOnScreen() {
   const { currentSubject: subject, viewer } = useWorkspace()
@@ -169,7 +169,7 @@ function compareOnScreen() {
   const picked = computed(() => keyOf(point.value))
   const suggested = computed(() => (point.value.kind === 'all' ? keyOf(suggestion.value?.point) : null))
 
-  // A reply moves its thread's side, and push activity arriving after the PR opens tells restacks
+  // A reply moves its thread's side, and push activity arriving after the page opens tells restacks
   // apart better. Both change the answer, not what's compared, so the last answer stays until the new one.
   const answerInputs = computed(() => {
     const messages = followedThreads(compareThreads.value, viewer.value?.login ?? '').map(

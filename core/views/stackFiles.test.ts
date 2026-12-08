@@ -70,6 +70,12 @@ describe('placeInCombined', () => {
     expect(placeInCombined({ subject: 'file' }, own, own)).toEqual({ subject: 'file' })
   })
 
+  it('puts a range that starts on the old side above', () => {
+    const range: CommentPlace = { subject: 'lines', side: 'new', startSide: 'old', start: 2, end: 3 }
+
+    expect(placeInCombined(range, own, own)).toBeNull()
+  })
+
   it('puts a context line above when a lower pr shifted the numbering under it', () => {
     // PR 2's patch is against PR 1's head, the combined one against the stack's base.
     const second = fileChange('a.ts', { patch: '@@ -7,4 +7,5 @@\n l6\n l7\n l8\n+z\n l9' })

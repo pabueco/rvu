@@ -17,6 +17,8 @@ const { choice, words } = useStartingPoint()
 /** A stack's combined diff has no sources and no seen marks: its PRs' own Files tabs have those. */
 const onStack = computed(() => currentSubject.value?.kind === 'stack')
 
+const subjectNoun = computed(() => (onStack.value ? 'this stack' : 'this PR'))
+
 const emptyMessage = computed(() => {
   // The line under the list says why, and how to set one.
   if (files.needsCheckout.value) return null
@@ -25,7 +27,7 @@ const emptyMessage = computed(() => {
   if (!loaded || loaded.status === 'loading') return 'Loading files…'
   if (loaded.status === 'failed') return loaded.error
   if (files.commentFilterMisses.value)
-    return `${filterName.value === 'You' ? 'You haven’t' : `${filterName.value} hasn’t`} commented on this PR.`
+    return `${filterName.value === 'You' ? 'You haven’t' : `${filterName.value} hasn’t`} commented on ${subjectNoun.value}.`
   if (files.filter.value || files.hideSeen.value || files.commentFilter.value) return 'No files match.'
   return files.source.value === 'difference' ? 'Local matches remote.' : 'No files changed.'
 })

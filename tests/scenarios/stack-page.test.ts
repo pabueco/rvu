@@ -359,6 +359,32 @@ describe('stack pages', () => {
     expect(app.needsCheckout()).toBe(true)
   })
 
+  it('a stack load that failed is tried again when the window is focused', async () => {
+    const world = await worldWithStack()
+    world.git.setHistory(CHECKOUT, {
+      repo: 'o/r',
+      parents: { base: [], h1: ['base'], h2: ['h1'], h3: ['h2'] },
+      unfetched: ['h3'],
+      diffs: {
+        'base..h1': [fileChange('a.ts')],
+        'h1..h2': [fileChange('b.ts')],
+        'h2..h3': [fileChange('c.ts')],
+        'base..h3': [fileChange('a.ts'), fileChange('b.ts'), fileChange('c.ts')],
+      },
+    })
+    await addSettingToDb(world, 'checkouts', { 'o/r': CHECKOUT })
+    world.git.failFetch('Could not resolve host')
+    const app = await boot(world)
+    await app.openStackPage(1)
+    await app.showStackTab('files')
+    expect(app.files()).toEqual([])
+
+    await app.focus(false)
+    await app.focus(true)
+
+    expect(app.files().map(f => f.path)).toEqual(['a.ts', 'b.ts', 'c.ts'])
+  })
+
   it("clearing the checkout on the stack's files tab clears its files", async () => {
     const world = await worldWithStack()
     await withStackHistory(world)

@@ -280,7 +280,7 @@ export const differing = computed(() => {
 /** Local and the difference only show something Remote doesn't when a file differs. */
 export const localDiffers = computed(() => differing.value.size > 0)
 
-/** Whether the PR on screen changes the same files the same way locally as on remote, once both are in. */
+/** Whether the PR or stack on screen changes the same files the same way locally as on remote, once both are in. */
 export const content = computed<ContentCheck | null>(() => {
   const { currentPr } = useWorkspace()
   const current = state.value

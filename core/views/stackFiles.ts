@@ -43,7 +43,7 @@ export function sideBranchPrs(stack: Members): PlacedPr[] {
   )
 }
 
-export const FILE_BADGES = 3
+const FILE_BADGES = 3
 
 /** At most FILE_BADGES badges, then how many more. */
 export function badgeRow(places: PlacedPr[]): { shown: PlacedPr[]; more: number } {
@@ -64,6 +64,8 @@ export function placeInCombined(
   if (!place) return null
   // Old-side and file threads keep their place: the diff puts them above anyway.
   if (place.subject === 'file' || place.side === 'old') return place
+  // A range that starts on the old side counts from the PR's own old side, not the combined diff's.
+  if (place.startSide === 'old') return null
   if (!own?.patch || !combined?.patch) return null
 
   const diff = interdiff(ownChanges(own.patch), ownChanges(combined.patch))
@@ -73,7 +75,7 @@ export function placeInCombined(
   if (diff.onlyOlder.some(change => change.kind === 'add' && change.at === place.end)) return null
 
   const end = mapLine(place.end, diff, 'end')
-  const start = place.startSide === 'new' ? mapLine(place.start, diff) : place.start
+  const start = mapLine(place.start, diff)
 
   // The mapping counts from the PR's own base, which a lower PR or a restack can shift, so it's
   // trusted only when the line it lands on reads the same as the one the thread is on.

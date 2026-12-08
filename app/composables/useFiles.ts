@@ -137,7 +137,7 @@ const changedProgress = computed(() => {
   return seenProgress(changedFiles(shownList.value, paths), file => seenOf(file) ?? 'unseen')
 })
 
-/** GitHub's files for the PR on screen once they're in, whichever version the tab shows. A stack's combined files. */
+/** The files of the PR on screen from GitHub, whichever version the tab shows, or of the stack on screen combined, once they're in. */
 const remoteFiles = computed(() => {
   if (stackSubject.value) return stackDiff.value?.files ?? null
 

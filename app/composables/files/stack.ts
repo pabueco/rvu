@@ -5,13 +5,14 @@ import { mainLine, type StackPr } from '@core/views/stacks'
 import { errorText } from '~/lib/errorText'
 import { usePreferences } from '../usePreferences'
 import { useWorkspace } from '../useWorkspace'
+import { useWindowFocus } from '../useWindowFocus'
 import { historyOf } from '../workspace/history'
 import type { Loaded } from './load'
 
 // A stack's Files tab: its whole change along the main line, diffed in the repo's checkout.
 
 /** The stack's whole change, and each main-line PR's own, read from the same checkout. */
-export interface StackDiff {
+interface StackDiff {
   /** Where the bottom PR parts from its base. */
   base: string
   /** The top PR's head. */
@@ -21,7 +22,7 @@ export interface StackDiff {
   ownFiles: ReadonlyMap<string, FileChange[]>
 }
 
-export interface StackFiles {
+interface StackFiles {
   /** The subject's key, `stack:<prKey>`. */
   key: string
   repo: string
@@ -112,7 +113,8 @@ async function load(key: string, repo: string, line: StackPr[]) {
 
 /**
  * Loads the stack's files whenever its page is shown, on any tab, so the header's stats and the tab's
- * count show before the tab does. Again when the main line's heads or the checkout change.
+ * count show before the tab does. Again when the main line's heads or the checkout change, and when the
+ * viewer comes back after a failure, as an offline fetch fails until then.
  */
 export function loadStackFilesOnScreen() {
   const loadKey = computed(() => {
@@ -132,4 +134,12 @@ export function loadStackFilesOnScreen() {
     },
     { immediate: true },
   )
+
+  watch(useWindowFocus(), focused => {
+    const subject = stackSubject.value
+    const loaded = stackFiles.value
+    if (!focused || !subject || loaded?.key !== subject.key || loaded.diff.status !== 'failed') return
+
+    void load(subject.key, subject.stack.repo, mainLine(subject.stack))
+  })
 }
