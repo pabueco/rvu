@@ -772,6 +772,23 @@ describe('buildActivity', () => {
     expect(page.end).toBeNull()
   })
 
+  it('keeps an event just inside the two weeks, in a time zone a day ahead', () => {
+    // Noon UTC is already Friday 4 December on Kiritimati, so the range starts Saturday 21 November there.
+    const page = build({
+      timeZone: 'Pacific/Kiritimati',
+      earlierDays: 13,
+      snapshots: [
+        talk(1, [
+          [anna, on('2026-11-20', '09:30')],
+          [anna, on('2026-11-20', '10:30')],
+        ]),
+      ],
+    })
+
+    expect(dates(page)).toEqual(['2026-12-04', '2026-11-21'])
+    expect(shownLines(page).map(line => line.at)).toEqual([on('2026-11-20', '10:30')])
+  })
+
   it("keeps a review's comments on the day it was submitted", () => {
     const p = pr(1)
     const code = codeThread(p, '1')
@@ -789,5 +806,8 @@ describe('buildActivity', () => {
     expect(dates(intoTheRange)).toEqual(['2026-12-03', '2026-11-20'])
     expect(shownLines(intoTheRange)).toHaveLength(1)
     expect(reviewLine(shownLines(intoTheRange)[0]).comments).toHaveLength(1)
+
+    const writtenLongBefore = reviewed(on('2026-11-10'), on('2026-11-20', '08:00'))
+    expect(reviewLine(shownLines(writtenLongBefore)[0]).comments).toHaveLength(1)
   })
 })

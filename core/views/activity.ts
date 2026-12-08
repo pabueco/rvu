@@ -371,8 +371,8 @@ export interface ActivityPage {
   earlier: { date: string; name: string } | null
   /** What the page ends with when nothing earlier is left. */
   end: 'twoWeeks' | 'prStart' | null
-  /** Entries in the days shown, per role. */
-  roleCounts: RoleCounts
+  /** Entries in the days shown, per role. Null while following, which hides the role filter. */
+  roleCounts: RoleCounts | null
   /** Lines in the days shown, before the People filter. */
   people: PeopleCounts
 }
@@ -408,15 +408,18 @@ export function buildActivity(input: ActivityInput): ActivityPage {
   const { dates, earlier, end } = shownDays([...byDay.keys()], input, calendar.today)
   const days = dates.map(date => activityDay(date, entriesOf(byDay.get(date) ?? [], input), calendar.today))
 
-  // The People menu counts what each of its picks would show.
-  const everyoneByDay = linesByDay(datedLines(snapshots, null, input, calendar), input, input.filters.role)
+  // The People menu counts what each of its picks would show, so it counts before the People filter.
+  const everyoneByDay =
+    input.filters.people === null
+      ? byDay
+      : linesByDay(datedLines(snapshots, null, input, calendar), input, input.filters.role)
   const everyonesLines = dates.flatMap(date => everyoneByDay.get(date) ?? [])
 
   return {
     days: markSeen(days, input.seenAt),
     earlier,
     end,
-    roleCounts: countRoles(dated, dates, input),
+    roleCounts: input.follow ? null : countRoles(dated, dates, input),
     people: countPeople(everyonesLines, input),
   }
 }
@@ -511,8 +514,11 @@ function datedLines(
   input: ActivityInput,
   { start, dayOf }: Calendar,
 ): DatedLine[] {
+  // A time zone moves a time's day by less than one, so nothing listed before this is in range.
+  const cutoff = Date.parse(`${start}T00:00:00Z`) - DAY_MS
+
   return snapshots.flatMap(s => {
-    const events = datedEvents(prEvents(s, input.policy), dayOf)
+    const events = datedEvents(prEvents(s, input.policy), dayOf, cutoff)
       .filter(({ date }) => date >= start)
       .filter(({ event }) => matchesPeople(event.actor, people, input))
 
@@ -522,13 +528,17 @@ function datedLines(
   })
 }
 
-/** Each event's day. A review's comments take the review's, as they can be written the day before it's sent. */
-function datedEvents(events: ActivityEvent[], dayOf: (at: string) => string): DatedEvent[] {
-  const reviewDays = new Map(events.filter(event => event.kind === 'review').map(event => [event.id, dayOf(event.at)]))
+/**
+ * Each event's day, for those listed from `cutoff` on, which skips finding the day of all the
+ * rest. A review's comments take the review's, as they can be written the day before it's sent.
+ */
+function datedEvents(events: ActivityEvent[], dayOf: (at: string) => string, cutoff: number): DatedEvent[] {
+  const reviewTimes = new Map(events.filter(event => event.kind === 'review').map(event => [event.id, event.at]))
 
-  return events.map(event => {
-    const reviewDay = isPrRecord(event) || !event.reviewId ? undefined : reviewDays.get(event.reviewId)
-    return { date: reviewDay ?? dayOf(event.at), event }
+  return events.flatMap(event => {
+    const reviewAt = isPrRecord(event) || !event.reviewId ? undefined : reviewTimes.get(event.reviewId)
+    const listedAt = reviewAt ?? event.at
+    return Date.parse(listedAt) < cutoff ? [] : [{ date: dayOf(listedAt), event }]
   })
 }
 

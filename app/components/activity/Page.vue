@@ -166,6 +166,7 @@ useHotkeys([
         />
         <div class="grid flex-1 place-items-center">
           <RoleFilter
+            v-if="page.roleCounts"
             :model-value="activityFilter"
             :counts="page.roleCounts"
             keyed

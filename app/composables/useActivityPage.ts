@@ -27,6 +27,11 @@ function startClock() {
   setInterval(() => (clock.value = new Date()), MINUTE_MS)
 }
 
+/** The page only uses "now" to find today, so it moves when the Mac's day does, not with every tick. */
+const today = computed<Date>(previous =>
+  previous && previous.toDateString() === clock.value.toDateString() ? previous : clock.value,
+)
+
 const earlierDays = ref(0)
 const cursor = ref<string | null>(null)
 let lastIndex = 0
@@ -81,7 +86,7 @@ const page = computed(() =>
     },
     follow: followed.value,
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-    now: clock.value,
+    now: today.value,
     earlierDays: earlierDays.value,
     seenAt: activitySeenAt.value,
   }),
