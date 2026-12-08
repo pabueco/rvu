@@ -14,7 +14,8 @@ const STORE = 'app/session/store.ts'
 const REFRESH = 'app/session/refresh.ts'
 
 const READ = '  const session = store.read()'
-const EXPIRY = ['  if (!session || session.expiresAt < Date.now()) {', '    return null', '  }']
+const EXPIRED = '    return null'
+const EXPIRY = ['  if (!session || session.expiresAt < Date.now()) {', EXPIRED, '  }']
 const SAVE = 'export function saveSession(store: SessionStore, session: Session) {'
 const SAVING = ['  store.write(session)', '  scheduleRefresh(session)']
 
@@ -37,18 +38,18 @@ const banner = added('app/components/SessionBanner.vue', 1, [
 ])
 
 /** Both of the store's changes from the base, where #42's sits three lines higher than on #41's head. */
-const storeFromBase: FileChange = {
+const storeFromBase = (expiry: string[]): FileChange => ({
   ...storeSaving,
-  additions: EXPIRY.length + SAVING.length,
+  additions: expiry.length + SAVING.length,
   patch: [
-    `@@ -20,1 +20,${EXPIRY.length + 1} @@`,
+    `@@ -20,1 +20,${expiry.length + 1} @@`,
     ` ${READ}`,
-    ...EXPIRY.map(line => `+${line}`),
+    ...expiry.map(line => `+${line}`),
     `@@ -27,1 +30,${SAVING.length + 1} @@`,
     ` ${SAVE}`,
     ...SAVING.map(line => `+${line}`),
   ].join('\n'),
-}
+})
 
 export const stackHistory: StoryHistory = {
   parents: { base: [], h41: ['base'], h42: ['h41'], h43: ['h42'] },
@@ -56,7 +57,30 @@ export const stackHistory: StoryHistory = {
     'base..h41': [storeExpiry],
     'h41..h42': [storeSaving, refresh],
     'h42..h43': [banner],
-    'base..h43': [storeFromBase, refresh, banner],
+    'base..h43': [storeFromBase(EXPIRY), refresh, banner],
+  },
+}
+
+const REWRITTEN = '    return expired(session)'
+
+/**
+ * The same stack, but #43 also rewrites the line Anna asked about on #41, so her thread has no
+ * line in the combined diff and sits above its first hunk.
+ */
+export const rewrittenStackHistory: StoryHistory = {
+  ...stackHistory,
+  diffs: {
+    ...stackHistory.diffs,
+    'h42..h43': [
+      banner,
+      {
+        ...storeSaving,
+        additions: 1,
+        deletions: 1,
+        patch: ['@@ -22,1 +22,1 @@', `-${EXPIRED}`, `+${REWRITTEN}`].join('\n'),
+      },
+    ],
+    'base..h43': [storeFromBase(EXPIRY.with(1, REWRITTEN)), refresh, banner],
   },
 }
 

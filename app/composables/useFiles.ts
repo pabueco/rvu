@@ -236,6 +236,9 @@ function selectNextUnseen() {
 
 /** Marking the open file goes on to the next one left to see, as reading through does. */
 async function toggleSeen(file: FileChange, { advance }: { advance: boolean }) {
+  // Seen doesn't apply to the difference or a stack's diff, so there's nothing to mark or move on from.
+  if (seenOf(file) === null) return
+
   const seen = seenOf(file) === 'seen'
   if (!seen && advance && file.path === selectedFile.value?.path) selectNextUnseen()
   await setSeen(file, !seen)
@@ -266,11 +269,27 @@ async function versionsOf(pr: PullRequest, from: FileSource): Promise<Versions> 
   return from === 'local' ? { read, from: local.mergeBase, to: local.tip } : { read, from: pr.headOid, to: local.tip }
 }
 
-/** Both versions of a changed file in full, for the version on screen, so its diff can show the lines around the changes. */
-async function loadContents(file: FileChange): Promise<{ old: string; new: string }> {
+/** A stack's combined diff reads both versions in the checkout it was diffed in. */
+function stackVersions(): Versions {
+  const subject = stackSubject.value
+  const diff = stackDiff.value
+  if (!subject || !diff) throw new Error('This stack’s files are no longer open.')
+
+  const history = historyOf(subject.stack.repo)
+  return { read: (commit, path) => history.fileText(commit, path), from: diff.base, to: diff.head }
+}
+
+async function versionsOnScreen(): Promise<Versions> {
+  if (stackSubject.value) return stackVersions()
+
   const pr = useWorkspace().currentPr.value
   if (!pr || pr.key !== state.value?.prKey) throw new Error('This PR is no longer open.')
-  const { read, from, to } = await versionsOf(pr, source.value)
+  return versionsOf(pr, source.value)
+}
+
+/** Both versions of a changed file in full, for the version on screen, so its diff can show the lines around the changes. */
+async function loadContents(file: FileChange): Promise<{ old: string; new: string }> {
+  const { read, from, to } = await versionsOnScreen()
   const oldPath = file.previousPath ?? file.path
   const [old, next] = await Promise.all([read(from, oldPath), read(to, file.path)])
   if (old === null) throw new Error(`${oldPath} isn’t at ${from.slice(0, 7)}.`)
@@ -278,13 +297,18 @@ async function loadContents(file: FileChange): Promise<{ old: string; new: strin
   return { old, new: next }
 }
 
-/** Opens a new comment's file on Remote, where it was written, and asks its diff to show it. */
-async function reveal(prKey: string, path: string, key: string) {
+/** Opens the PR's Files tab at `path`, with the files unchanged since the starting point opened if it's among them. */
+function openFileIn(prKey: string, path: string) {
   const { select: selectPlace, prTab, currentPr } = useWorkspace()
   selectPlace({ kind: 'pr', prKey })
   prTab.value = 'files'
   const head = headKey(prKey, currentPr.value?.headOid ?? '')
   picks.value = { ...picks.value, [head]: { path, opensGroup: true } }
+}
+
+/** Opens a new comment's file on Remote, where it was written, and asks its diff to show it. */
+async function reveal(prKey: string, path: string, key: string) {
+  openFileIn(prKey, path)
   revealRequest.value = { key }
   await setSource('remote')
 }
@@ -361,6 +385,7 @@ export function useFiles() {
     threadCounts,
     revealRequest,
     reveal,
+    openFileIn,
     foldChoices,
     setFold,
     showsPlace,

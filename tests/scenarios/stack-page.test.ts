@@ -333,6 +333,63 @@ describe('stack pages', () => {
     expect(app.needsCheckout()).toBe(true)
   })
 
+  it('"open in #1" opens that pr\'s files tab at the file', async () => {
+    const world = await worldWithStack()
+    await withStackHistory(world)
+    world.github.setFiles('o/r#1', [fileChange('a.ts')])
+    const app = await boot(world)
+    await app.openStackPage(1)
+    await app.showStackTab('files')
+
+    await app.openFileIn('a.ts', 1)
+
+    expect(app.place()).toMatchObject({ kind: 'pr', prKey: 'o/r#1' })
+    expect(app.prTab()).toBe('files')
+    expect(app.selectedFile()).toBe('a.ts')
+  })
+
+  it("a main-line thread shows in the stack's diff, and can't take a new comment", async () => {
+    const world = await worldWithStack()
+    await withStackHistory(world)
+    const app = await boot(world)
+    await app.openStackPage(1)
+    await app.showStackTab('files')
+
+    expect(app.fileThreads('a.ts')).toEqual(['o/r#2:t:T1'])
+    expect(app.canCommentOn('a.ts')).toBe(false)
+  })
+
+  it("seen and comment keys do nothing on the stack's files", async () => {
+    const world = await worldWithStack()
+    await withStackHistory(world)
+    const app = await boot(world)
+    await app.openStackPage(1)
+    await app.showStackTab('files')
+
+    await app.shortcut('nextThread')
+    expect(app.selectedFile()).toBe('b.ts')
+    await app.shortcut('toggleSeen')
+    await app.shortcut('openInEditor')
+    await app.shortcut('openOnGitHub')
+
+    expect(app.fileOnScreen()).toEqual({ path: 'b.ts', seen: null })
+    expect(world.github.writes).toEqual([])
+    expect(world.opened).toEqual([])
+  })
+
+  it("whole file reads a stack's file at its base and its top's head", async () => {
+    const world = await worldWithStack()
+    await withStackHistory(world)
+    const app = await boot(world)
+    await app.openStackPage(1)
+    await app.showStackTab('files')
+
+    expect(await app.fileContents('a.ts')).toEqual({
+      old: `a.ts at base, from ${CHECKOUT}`,
+      new: `a.ts at h3, from ${CHECKOUT}`,
+    })
+  })
+
   it('stepping does nothing on a thread open in a folder', async () => {
     const app = await boot(await worldWithStack())
     await app.openThread(codeThread(chain([me, me, me])[1]!, 'T1').key)

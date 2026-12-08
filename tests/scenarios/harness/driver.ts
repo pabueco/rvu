@@ -183,6 +183,10 @@ export interface App {
   fileBadges(path: string): number[]
   /** Whether the stack page's Files tab asks for a local checkout. */
   needsCheckout(): boolean
+  /** A badge after the stack's file's path in its diff: opens PR `o/r#<number>`'s Files tab at the file. */
+  openFileIn(path: string, number: number): Promise<void>
+  /** The file in front of the viewer, which file keys act on, and whether it was seen. */
+  fileOnScreen(): { path: string; seen: SeenState | null } | null
   /** Ticks the file seen, or not. With `advance`, as from the diff, it goes on to the next unseen file. */
   toggleSeen(path: string, options?: { advance: boolean }): Promise<void>
   nextUnseen(): Promise<void>
@@ -450,6 +454,7 @@ type WorktreesPage = ReturnType<typeof import('~/composables/useWorktreesPage').
 type WorktreeActions = ReturnType<typeof import('~/composables/useWorktreeActions').useWorktreeActions>
 type AppDialogs = ReturnType<typeof import('~/composables/useAppDialogs').useAppDialogs>
 type Onboarding = ReturnType<typeof import('~/composables/useOnboarding').useOnboarding>
+type OnScreen = ReturnType<typeof import('~/composables/useThreadAndFileOnScreen').useThreadAndFileOnScreen>
 type ShortcutActions = ReturnType<typeof import('~/composables/useKeyboardShortcuts').useShortcutActions>
 
 const stepOf = { next: 1, previous: -1 } as const
@@ -599,6 +604,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
   let dialogs: AppDialogs
   let onboarding: Onboarding
   let shortcutActions: ShortcutActions
+  let onScreen: OnScreen
   let updatesHost: VueWrapper | null = null
   try {
     started = await startApp()
@@ -606,6 +612,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     ;(await import('~/composables/useChangeToasts')).useChangeToasts()
     // What components use once the workspace is up. `startApp` already started those that start.
     files = (await import('~/composables/useFiles')).useFiles()
+    onScreen = (await import('~/composables/useThreadAndFileOnScreen')).useThreadAndFileOnScreen()
     // As the PR page's tab row does.
     ;(await import('~/composables/usePrSummary')).usePrSummary()
     startingPoint = (await import('~/composables/useStartingPoint')).useStartingPoint()
@@ -856,6 +863,14 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     selectedFile: () => files.selectedFile.value?.path ?? null,
     fileBadges: path => files.placesOf(path).map(p => p.place),
     needsCheckout: () => files.needsCheckout.value,
+    async openFileIn(path, number) {
+      files.openFileIn(`o/r#${number}`, path)
+      await settle()
+    },
+    fileOnScreen() {
+      const file = onScreen.file.value
+      return file && { path: file.path, seen: files.seenOf(file) }
+    },
     async toggleSeen(path, { advance } = { advance: false }) {
       const file = fileOf(path)
       // As the file list and the diff do: a failure shows as a toast.

@@ -1,13 +1,14 @@
 import { stackPosition } from '@core/views/stacks'
 import { useWorkspace } from './useWorkspace'
 
-/** On a stack page, the PR's place in the stack tells which PR a thread is on. */
-export function useStackPlace(prKey: MaybeRefOrGetter<string>) {
+/** On a stack page, the PR's place in the stack tells which PR a thread is on. None for no PR. */
+export function useStackPlace(prKey: MaybeRefOrGetter<string | null>) {
   const { selection, selectedStack } = useWorkspace()
 
   return computed(() => {
-    if (selection.value.kind !== 'stack' || !selectedStack.value) return null
+    const key = toValue(prKey)
+    if (!key || selection.value.kind !== 'stack' || !selectedStack.value) return null
 
-    return stackPosition(selectedStack.value, toValue(prKey))?.place ?? null
+    return stackPosition(selectedStack.value, key)?.place ?? null
   })
 }

@@ -269,6 +269,9 @@ export const localVersion = computed(() => (state.value?.local.status === 'ready
 
 /** Paths whose local content differs from the host's, which needs no fetch: blob ids say it. */
 export const differing = computed(() => {
+  // A stack's files are read from the checkout alone, and the loader's state may hold another PR.
+  if (useWorkspace().currentSubject.value?.kind === 'stack') return new Set<string>()
+
   const remote = state.value?.remote
   const local = localVersion.value
   return remote?.status === 'ready' && local ? differingPaths(remote.value, local.files) : new Set<string>()

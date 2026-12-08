@@ -4,6 +4,7 @@ import {
   WEB,
   drafts,
   prs,
+  rewrittenStackHistory,
   runs,
   sideBranchPr,
   snapshots,
@@ -14,6 +15,7 @@ import {
 } from '../../.storybook/fixtures'
 import { inFrame } from '../../.storybook/frame'
 import { withWorkspace, type WorkspaceSeed } from '../../.storybook/workspace'
+import { useFiles } from '~/composables/useFiles'
 import AppShell from './AppShell.vue'
 
 // The whole window, for reviewing layout as a whole.
@@ -90,9 +92,16 @@ export const StackConversation = meta.story({
   ],
 })
 
-/** The stack's combined diff, each file with the places of the PRs that changed it. */
+const openStore = () => useFiles().select('app/session/store.ts')
+
+/** The stack's combined diff, each file with the places of the PRs that changed it, and #41's thread on its line. */
 export const StackFiles = meta.story({
-  decorators: [withWorkspace({ ...stackSeed, stackTab: 'files', history: stackHistory })],
+  decorators: [withWorkspace({ ...stackSeed, stackTab: 'files', history: stackHistory, setup: openStore })],
+})
+
+/** #43 rewrote the line of #41's thread, so the thread sits above the first hunk, and isn't outdated on #41. */
+export const StackFilesThreadAbove = meta.story({
+  decorators: [withWorkspace({ ...stackSeed, stackTab: 'files', history: rewrittenStackHistory, setup: openStore })],
 })
 
 /** #44 is also on #41's branch, so the combined diff leaves it out. */

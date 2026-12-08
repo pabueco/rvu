@@ -9,7 +9,7 @@ const props = defineProps<{ file: FileChange }>()
 const files = useFiles()
 const commands = usePrCommands()
 const attempt = useAttempt()
-const { currentPr } = useWorkspace()
+const { currentPr, currentSubject } = useWorkspace()
 
 const file = toRef(props, 'file')
 const seen = computed(() => files.seenOf(file.value))
@@ -30,8 +30,16 @@ const stats = computed(() => ({
 }))
 /** A diff since and the whole change never share a renderer. */
 const diffKey = computed(() => `${files.source.value}:${since.value ? 'since' : 'whole'}:${file.value.path}`)
-/** Neither Local's merge base nor a diff since's older side is GitHub's, so their lines take no comments. */
-const newSideOnly = computed(() => files.source.value === 'local' || since.value !== null)
+/**
+ * Neither Local's merge base, a diff since's older side nor a stack's base is GitHub's, so their lines
+ * take no comments, and threads on them go above the first hunk.
+ */
+const newSideOnly = computed(
+  () => files.source.value === 'local' || since.value !== null || currentSubject.value?.kind === 'stack',
+)
+
+/** On a stack page, the PRs that changed the file, each opening its own Files tab at it. */
+const places = computed(() => files.placesOf(file.value.path))
 
 const patch = computed(() => filePatch(diffFile.value))
 /** One function per file, so the diff isn't set up again whenever this renders. */
@@ -96,15 +104,13 @@ const canShowWhole = computed(() => {
 /** The toggle can be on for a path that is shown differently elsewhere, so the diff also needs the toggle to be offered. */
 const whole = computed(() => isWholeFile.value && canShowWhole.value)
 
+// A stack's diff is on no one PR's page on GitHub.
+const openOnGitHub = computed(() =>
+  currentPr.value ? [{ label: 'Open on GitHub', icon: 'i-lucide-github', onSelect: commands.openFileOnGitHub }] : [],
+)
+
 const menu = computed(() => [
-  [
-    {
-      label: 'Open on GitHub',
-      icon: 'i-lucide-github',
-      onSelect: commands.openFileOnGitHub,
-    },
-    { label: 'Copy path', icon: 'i-lucide-copy', onSelect: commands.copyPath },
-  ],
+  [...openOnGitHub.value, { label: 'Copy path', icon: 'i-lucide-copy', onSelect: commands.copyPath }],
   ...(canShowWhole.value
     ? [
         [
@@ -145,6 +151,18 @@ async function toggleSeen() {
       <FilesFileIcon :status="file.status" />
       <div class="flex-1 min-w-0 flex items-center gap-3">
         <CodePath :path="file.path" @copy="commands.copyPath" />
+        <div v-if="places.length" class="shrink-0 flex items-center gap-1.5 text-sm text-muted">
+          <span>·</span>
+          <span>Open in</span>
+          <StackPlace
+            v-for="{ place, pr } in places"
+            :key="pr.key"
+            openable
+            :place="place"
+            :pr="pr"
+            @open="files.openFileIn(pr.key, file.path)"
+          />
+        </div>
         <PrStats :stats="stats" hide-files class="shrink-0 text-sm @max-[440px]:hidden" />
       </div>
       <AppTooltip v-if="seen" :text="seenTip">
@@ -251,7 +269,7 @@ async function toggleSeen() {
 
       <!-- Each version gets its own diff: the same patch can sit in different files, and lines shown are loaded from one. -->
       <FilesCommentedDiff
-        v-else-if="patch && currentPr"
+        v-else-if="patch"
         ref="commentedDiff"
         :key="diffKey"
         :pr="currentPr"
