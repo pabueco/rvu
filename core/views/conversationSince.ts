@@ -1,5 +1,6 @@
 import type { PrPush } from '../domain/prPushes'
 import type { StartingPointChoice, SinceHead } from '../domain/startingPoint'
+import { isAuthor } from '../domain/roles'
 import { sameLogin } from '../domain/threadState'
 import type { TimelineItem } from '../domain/threadTimeline'
 import type { ThreadView } from '../domain/threadView'
@@ -21,6 +22,11 @@ export function forAgentThreads(groups: ViewGroup[], changes: ChangesState | nul
 
   const changedKeys = new Set(changes.changes.threads)
   return codeThreads.filter(view => !changedKeys.has(view.thread.key))
+}
+
+/** On a stack there's no comparison, so it's Needs you's code threads on the PRs the viewer wrote. */
+export function stackForAgentThreads(groups: ViewGroup[], viewer: { login: string }): ThreadView[] {
+  return forAgentThreads(groups, null).filter(view => isAuthor(view.pr, viewer))
 }
 
 /** When "since" starts for messages: a push's own time, else the point's. */

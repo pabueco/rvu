@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import { isAuthor } from '@core/domain/roles'
 import { canResolve } from '@core/domain/types'
 import { threadsForAgent } from '@core/domain/threadForAgent'
 import { collapseKeys } from '@core/views/collapseKeys'
 import { folderEmptyMessage, isThreadFolder } from '@core/views/folders'
-import { forAgentThreads } from '@core/views/conversationSince'
+import { forAgentThreads, stackForAgentThreads } from '@core/views/conversationSince'
 import { OVERVIEW_GROUP, type ViewGroup } from '@core/views/threadViews'
 import { plural } from '@core/domain/words'
 import { summaryChanges } from '~/composables/usePrSummary'
@@ -84,10 +83,8 @@ async function resolveGroup(group: ViewGroup) {
 
 // The Needs you comments an agent can act on, quiet ones too: Copy for agent doesn't follow the filter (spec §3).
 const forAgent = computed(() => {
-  // There's no comparison on a stack yet, so it's every Needs you thread on a PR the viewer wrote.
   if (selection.value.kind === 'stack') {
-    const login = viewer.value?.login
-    return login ? forAgentThreads(currentGroups.value, null).filter(view => isAuthor(view.pr, { login })) : []
+    return viewer.value ? stackForAgentThreads(currentGroups.value, viewer.value) : []
   }
   if (selection.value.kind !== 'pr' || !ownsCurrentPr.value) return []
 
