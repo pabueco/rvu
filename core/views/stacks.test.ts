@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { CheckSummary, PullRequest } from '../domain/types'
 import { onlyStack, stackSnapshot } from '../testing/builders'
-import { authorNames, mainLine, stackPosition, stripLayout, type StackPr } from './stacks'
+import { authorNames, byAuthors, mainLine, sharedFacts, stackPosition, stripLayout, type StackPr } from './stacks'
 
 const failing: CheckSummary = { state: 'failure', total: 1, passed: 0, failed: 1, cancelled: 0, pending: 0 }
 const passing: CheckSummary = { state: 'success', total: 1, passed: 1, failed: 0, cancelled: 0, pending: 0 }
@@ -211,5 +211,43 @@ describe('mainLine', () => {
 
   it('lists the main line top first, without side branches', () => {
     expect(mainLine(onlyStack(forked)).map(m => m.pr.number)).toEqual([2, 1])
+  })
+})
+
+describe('byAuthors', () => {
+  const viewer = { login: 'me', teams: [] }
+  const who = (...logins: string[]) => logins.map(login => ({ login, kind: 'user' as const }))
+
+  it('names others, and the viewer only beside them', () => {
+    expect(byAuthors(who('anna'), viewer)).toBe('by anna')
+    expect(byAuthors(who('me', 'lee'), viewer)).toBe('by you and lee')
+    expect(byAuthors(who('anna', 'lee'), viewer)).toBe('by anna and lee')
+    expect(byAuthors(who('me', 'anna', 'lee'), viewer)).toBe('by you and 2 others')
+  })
+
+  it("says nothing when it's all the viewer's", () => {
+    expect(byAuthors(who('ME'), viewer)).toBeNull()
+    expect(byAuthors([], viewer)).toBeNull()
+  })
+})
+
+describe('sharedFacts', () => {
+  it('finds the type and labels every PR has', () => {
+    const ci = { id: 'l1', name: 'skip-ci', color: 'ef4444' }
+    const qa = { id: 'l2', name: 'needs-qa', color: 'fbca04' }
+    const stack = onlyStack([
+      stackSnapshot(1, 'a', 'main', { title: 'chore(app): one', labels: [ci, qa] }),
+      stackSnapshot(2, 'b', 'a', { title: 'chore(libs): two', labels: [qa, ci] }),
+      stackSnapshot(3, 'c', 'b', { title: 'chore: three', labels: [ci] }),
+    ])
+    expect(sharedFacts(stack.members)).toEqual({ type: 'chore', labels: [ci] })
+  })
+
+  it('has no type when they differ or one has none', () => {
+    const stack = onlyStack([
+      stackSnapshot(1, 'a', 'main', { title: 'fix: one' }),
+      stackSnapshot(2, 'b', 'a', { title: 'two' }),
+    ])
+    expect(sharedFacts(stack.members)).toEqual({ type: null, labels: [] })
   })
 })

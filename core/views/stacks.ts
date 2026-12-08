@@ -8,7 +8,7 @@ import { leadingTone, memberTurns, turnBuckets, type Turn, type TurnBucket } fro
 import { detectStacks, stackTitle } from '../domain/stacks'
 import { stackSteps, type Steps } from './prSteps'
 import { sameLogin } from '../domain/threadState'
-import type { Actor, DiffStats, PullSnapshot, Viewer } from '../domain/types'
+import type { Actor, DiffStats, Label, PullSnapshot, Viewer } from '../domain/types'
 import { stackScopes, stackSignals, toSidebarPr, type SidebarInput, type SidebarPr, type StackSignals } from './sidebar'
 
 export interface StackPr extends SidebarPr {
@@ -188,6 +188,37 @@ function authorsOf(members: StackPr[], viewer: Viewer): Actor[] {
 /** Who wrote a stack's PRs as one line, the viewer as "You": "You, anna". */
 export function authorNames(stack: StackView, viewer: Viewer | null): string {
   return stack.authors.map(a => (viewer && sameLogin(a.login, viewer.login) ? 'You' : a.login)).join(', ')
+}
+
+/**
+ * Who wrote it, after "by", the viewer as "you": "by anna", "by you and lee", "by you and 2 others".
+ * Null when the viewer wrote all of it, as rows don't name the viewer on their own.
+ */
+export function byAuthors(authors: Actor[], viewer: Viewer | null): string | null {
+  const isViewer = (a: Actor) => !!viewer && sameLogin(a.login, viewer.login)
+  if (authors.every(isViewer)) return null
+
+  const [first, ...rest] = authors.map(a => (isViewer(a) ? 'you' : a.login))
+  if (!rest.length) return `by ${first}`
+  if (rest.length === 1) return `by ${first} and ${rest[0]}`
+  return `by ${first} and ${rest.length} others`
+}
+
+export interface SharedFacts {
+  /** The type every PR has, if they agree. */
+  type: string | null
+  /** Labels on every PR, in the first PR's order. */
+  labels: Label[]
+}
+
+/** What every PR in a stack has, so a stack page can say it once instead of on every row. */
+export function sharedFacts(members: Pick<StackPr, 'pr' | 'title'>[]): SharedFacts {
+  const [first, ...rest] = members
+  if (!first) return { type: null, labels: [] }
+
+  const type = rest.every(m => m.title.type === first.title.type) ? first.title.type : null
+  const labels = first.pr.labels.filter(label => rest.every(m => m.pr.labels.some(l => l.id === label.id)))
+  return { type, labels }
 }
 
 /** One glyph in a stack's strip, or several in a row with the same status. */
