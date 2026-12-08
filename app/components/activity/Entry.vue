@@ -95,7 +95,7 @@ const TITLE_LINK =
           <span v-else-if="title.kind === 'plain'" class="truncate">{{ title.title }}</span>
           <ULink v-else raw :class="[TITLE_LINK, 'truncate']" @click="openEntry(entry)">{{ title.title }}</ULink>
         </span>
-        <span class="shrink-0 text-xs text-dimmed">{{ title.where }}</span>
+        <span class="shrink-0 text-sm text-dimmed">{{ title.where }}</span>
       </span>
 
       <AppTooltip v-if="canFollow" :text="followLabel">
@@ -113,7 +113,7 @@ const TITLE_LINK =
 
     <template v-if="!collapsed">
       <div v-for="section in sections" :key="section.key" :class="section.spacing">
-        <div v-if="section.heading" class="flex min-w-0 items-center gap-2 text-sm">
+        <div v-if="section.heading" class="flex min-w-0 items-center gap-2">
           <StackPlace :place="section.heading.place" :pr="section.heading.header" />
           <!-- A stack holds open PRs only, so its PR opens in PR view. -->
           <ULink raw :class="[TITLE_LINK, 'truncate font-medium text-default']" @click="openPr(section.heading.prKey)">

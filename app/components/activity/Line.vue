@@ -6,8 +6,9 @@ import { ACTIVITY_ACTION_TEXT } from '~/lib/badges'
 import { clockTime } from '~/lib/time'
 
 // One thing that happened: who did what and when, in a row that opens it, and below it
-// what they said. A review shows its first comments and lists the rest on hover.
-// While following one PR, J and K highlight lines rather than entries.
+// what they said. A review shows its first comments and lists the rest on hover. While
+// following one PR, J and K highlight lines rather than entries. It's the page's content,
+// so it's at the content's size, with its time a step down.
 const props = defineProps<{ line: ActivityLine; highlighted?: boolean }>()
 
 /** A review shows this many of its comments in full. */
@@ -61,11 +62,11 @@ useScrollIntoView(root, () => props.highlighted, { onAppear: false })
   <div ref="root">
     <button
       type="button"
-      class="flex w-full cursor-pointer items-center gap-2 rounded-md py-0.5 text-left text-sm hover:bg-elevated/50 focus-visible:outline-2 focus-visible:outline-primary/50"
+      class="flex w-full cursor-pointer items-center gap-2 rounded-md py-0.5 text-left hover:bg-elevated/50 focus-visible:outline-2 focus-visible:outline-primary/50"
       :class="{ 'list-item-selected': highlighted }"
       @click="openLine(line)"
     >
-      <DetailMessageAvatar :actor="line.actor" size="small" />
+      <DetailMessageAvatar :actor="line.actor" size="row" />
       <UnreadDot v-if="line.unread" />
       <span class="flex min-w-0 items-center gap-1.5">
         <span class="shrink-0 text-toned">{{ name }}</span>
@@ -78,7 +79,7 @@ useScrollIntoView(root, () => props.highlighted, { onAppear: false })
         </template>
         <template v-if="stats">
           <span class="text-dimmed">·</span>
-          <PrStats :stats="stats" class="shrink-0 text-xs text-muted" />
+          <PrStats :stats="stats" class="shrink-0 text-sm text-muted" />
         </template>
       </span>
 
@@ -92,7 +93,7 @@ useScrollIntoView(root, () => props.highlighted, { onAppear: false })
         <span v-else-if="places.length" class="flex flex-wrap justify-end gap-1">
           <StackPlace v-for="place in places" :key="place.prKey" :place="place.place" :pr="place.pr" />
         </span>
-        <span class="ms-1 shrink-0 text-xs text-dimmed tabular-nums">{{ time }}</span>
+        <span class="ms-1 shrink-0 text-sm text-dimmed tabular-nums">{{ time }}</span>
       </span>
     </button>
 

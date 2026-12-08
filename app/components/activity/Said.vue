@@ -78,7 +78,7 @@ function openFolded(event: MouseEvent) {
 <template>
   <div class="said group/said relative rounded-lg px-3 py-2">
     <!-- Its end leaves room for the fold button in the corner. -->
-    <div v-if="header" class="mb-1 flex items-center gap-3 text-xs" :class="{ 'pe-7': foldable }">
+    <div v-if="header" class="mb-1 flex items-center gap-3 text-sm" :class="{ 'pe-7': foldable }">
       <ULink
         raw
         class="min-w-0 cursor-pointer rounded-sm font-mono text-muted decoration-[color:var(--ui-text-dimmed)] underline-offset-3 hover:underline focus-visible:outline-2 focus-visible:outline-primary/50"

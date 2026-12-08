@@ -86,7 +86,7 @@ const openButton = computed(() => {
 const seenSeparator = computed(() => ({
   label: activitySeenAt.value ? `You were here · ${clockTime(activitySeenAt.value)}` : '',
   color: 'primary' as const,
-  ui: { label: 'text-xs text-primary' },
+  ui: { label: 'text-sm text-primary' },
 }))
 
 /**
