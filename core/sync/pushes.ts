@@ -4,12 +4,13 @@ import type { ConvEvent, PullSnapshot, PushActivity } from '../domain/types'
  * Every push line needs its pusher and its push time, and only plain pushes
  * lack them, because force-pushes already carry both. If the newest commit
  * came in through a force-push, nothing is missing. A closed PR gets no more
- * pushes, and those it had were read while it was open. A PR the viewer opened
- * always wants them, as its pushes are listed as starting points.
+ * pushes, and those it had were read while it was open, but for any since the
+ * last sync when it closes during this one. A PR the viewer opened always
+ * wants them, as its pushes are listed as starting points.
  */
-export function wantsPushActivity(s: PullSnapshot, opened: boolean): boolean {
+export function wantsPushActivity(s: PullSnapshot, opened: boolean, closingNow = false): boolean {
   if (opened) return true
-  if (s.pr.status !== 'open') return false
+  if (s.pr.status !== 'open' && !closingNow) return false
 
   const forced = s.events.filter(e => e.kind === 'force_push')
   return !forced.some(e => e.commit === s.pr.headOid)

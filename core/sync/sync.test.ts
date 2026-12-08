@@ -162,8 +162,10 @@ describe('wantsPushActivity', () => {
     expect(wantsPushActivity(snapshot(pr(1), { events: [forced] }), false)).toBe(false)
   })
 
-  it('skips it for a closed PR, whose pushes were read while it was open', () => {
-    expect(wantsPushActivity(snapshot(pr(1, 't1', { status: 'closed' })), false)).toBe(false)
+  it('skips it for a closed PR, whose pushes were read while it was open, but as it closes', () => {
+    const closed = snapshot(pr(1, 't1', { status: 'closed' }))
+    expect(wantsPushActivity(closed, false)).toBe(false)
+    expect(wantsPushActivity(closed, false, true)).toBe(true)
   })
 
   it('wants it for an opened PR without code threads', () => {
@@ -459,6 +461,20 @@ describe('SyncEngine', () => {
     expect(host.fetchCalls.flat()).not.toContain('n2')
   })
 
+  it('reads the push activity of a PR that closes during a sync, as its last pushes may be new', async () => {
+    const { host, engine, clock } = setup(1)
+    host.pulls = [pr(1), pr(2)]
+    await engine.sync('o/r')
+    host.activityCalls = []
+    host.etag = 'e2'
+    host.pulls = [pr(1, 't2')]
+    host.closed = [pr(2, 't3', { status: 'closed', merged: true, closedAt: 't3', headOid: 'h2b' })]
+    clock.now = 2
+    await engine.sync('o/r')
+    expect(host.activityCalls).toEqual(['b2'])
+    expect(engine.get('o/r#2')!.pushActivityHead).toBe('h2b')
+  })
+
   it('reads a PR once more when it leaves the list after search stopped listing it', async () => {
     const { host, engine, clock } = setup(1)
     host.pulls = [pr(1), pr(2)]
@@ -482,6 +498,8 @@ describe('SyncEngine', () => {
     host.closed = [pr(2, 't3', { status: 'closed', merged: true, closedAt: 't3', closedBy: anna })]
     await engine.sync('o/r')
     expect(engine.get('o/r#2')!.pr).toMatchObject({ merged: true, closedBy: anna })
+    // It closed before this sync, so its pushes were as read then.
+    expect(host.activityCalls).not.toContain('b2')
 
     host.fetchCalls = []
     clock.now = 2

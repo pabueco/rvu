@@ -99,6 +99,8 @@ export class SyncEngine {
   private readonly opened = new Set<string>()
   /** Closed PRs read for their outcome this session, so one the host no longer returns is asked about once. */
   private readonly outcomesAsked = new Set<string>()
+  /** PRs that left the open list, until their outcome is read, which reads their last pushes too. */
+  private readonly closingNow = new Set<string>()
   private readonly running = new Map<string, Promise<SyncResult>>()
   private readonly lastSweepAt = new Map<string, number>()
   private readonly lastSignalsSweepAt = new Map<string, number>()
@@ -356,6 +358,7 @@ export class SyncEngine {
       const closed: PullSnapshot = { ...prior, pr: { ...prior.pr, status: 'closed' } }
       this.snapshots.set(key, closed)
       changed.push(closed)
+      this.closingNow.add(key)
     }
 
     if (changed.length) {
@@ -388,7 +391,10 @@ export class SyncEngine {
       s => s.detailUpdatedAt !== null && outcomeUnknown(s.pr) && !this.outcomesAsked.has(s.pr.key),
     )
     await this.fetchDetailsFor(repo, unknown)
-    for (const s of unknown) this.outcomesAsked.add(s.pr.key)
+    for (const s of unknown) {
+      this.outcomesAsked.add(s.pr.key)
+      this.closingNow.delete(s.pr.key)
+    }
   }
 
   /** Catches resolves and unresolves, which leave `updatedAt` alone. */
@@ -534,11 +540,12 @@ export class SyncEngine {
   }
 
   private async withPushesOf(repo: string, incoming: PullSnapshot): Promise<PullSnapshot> {
-    const prior = this.snapshots.get(incoming.pr.key)
+    const { key } = incoming.pr
+    const prior = this.snapshots.get(key)
     let activity = prior?.pushActivityHead === incoming.pr.headOid ? prior.pushActivity : null
     let activityHead = activity ? incoming.pr.headOid : null
 
-    if (!activity && wantsPushActivity(incoming, this.opened.has(incoming.pr.key))) {
+    if (!activity && wantsPushActivity(incoming, this.opened.has(key), this.closingNow.has(key))) {
       try {
         activity = await this.options.host.fetchPushActivity(repo, incoming.pr.headRef)
         activityHead = incoming.pr.headOid
