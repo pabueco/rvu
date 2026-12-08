@@ -25,9 +25,10 @@ const groups = computed(() => {
 })
 
 // Closed rather than left out while there's nothing to list, so the slot stays the same
-// element, and keeps focus, when what's listed runs out. Running out closes it for good, so
-// the list only comes back with the next hover.
+// element, and keeps focus, when what's listed runs out. Running out closes it for good, and
+// a hover or focus meanwhile doesn't count, so the list only comes back with the next one.
 const open = ref(false)
+const setOpen = (value: boolean) => (open.value = value && groups.value.length > 0)
 watch(
   () => groups.value.length === 0,
   empty => {
@@ -37,12 +38,7 @@ watch(
 </script>
 
 <template>
-  <UPopover
-    v-bind="HOVER_POPOVER"
-    :open="open && groups.length > 0"
-    :content="{ align: 'start' }"
-    @update:open="open = $event"
-  >
+  <UPopover v-bind="HOVER_POPOVER" :open="open" :content="{ align: 'start' }" @update:open="setOpen">
     <slot />
     <template #content>
       <div class="w-md max-w-[90vw] p-1">
