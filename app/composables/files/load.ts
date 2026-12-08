@@ -258,8 +258,10 @@ async function loadAll(pr: PullRequest, current: number) {
   if (remote) await handOverPushedMarks(pr, current)
 }
 
+/** A PR's Files tab, or a stack page's. */
 export const shown = computed(() => {
-  const { selection, prTab } = useWorkspace()
+  const { selection, prTab, stackTab } = useWorkspace()
+  if (selection.value.kind === 'stack') return stackTab.value === 'files'
   return selection.value.kind === 'pr' && prTab.value === 'files'
 })
 
@@ -333,7 +335,10 @@ export function reload() {
   if (shown.value && pr) void load(pr)
 }
 
+/** A stack's combined diff is only ever GitHub's heads, read from the checkout. */
 export const source = computed<FileSource>(() => {
+  if (useWorkspace().currentSubject.value?.kind === 'stack') return 'remote'
+
   const current = state.value
   return shownSource(
     preferredSource.value,

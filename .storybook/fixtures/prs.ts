@@ -145,6 +145,7 @@ const refreshTokens = prIn(WEB, 42, {
   title: 'Refresh tokens before they expire',
   author: sam,
   baseRef: 'sam/session-store',
+  baseOid: 'h41',
   headRef: 'sam/refresh-tokens',
   createdAt: daysAgo(2),
   updatedAt: minutesAgo(40),
@@ -157,6 +158,7 @@ const sessionBanner = prIn(WEB, 43, {
   author: sam,
   isDraft: true,
   baseRef: 'sam/refresh-tokens',
+  baseOid: 'h42',
   headRef: 'sam/session-banner',
   createdAt: hoursAgo(20),
   updatedAt: hoursAgo(5),
@@ -267,11 +269,17 @@ export const sessionStoreWithComments: PullSnapshot = {
 }
 
 /**
- * The viewer's stack with a thread on each PR: Anna's question on #41 waits on them, a
- * bot's note on #42, and a message on #43's main thread. For the stack page's Conversation.
+ * The viewer's stack with threads on each PR: Anna's question on #41 waits on them, a bot's
+ * note on #42, and on #43 a message on its main thread and a note on its banner. For the stack
+ * page's Conversation and Files.
  */
 const sessionStoreQuestion = codeThread(sessionStore, 'T41c', 'app/session/store.ts', 22, HUNK)
 const refreshTokensNote = codeThread(refreshTokens, 'T42a', 'app/session/refresh.ts', 18, HUNK)
+const BANNER_HUNK = `@@ -0,0 +1,3 @@
++<template>
++  <UAlert title="Your session ended" />
++</template>`
+const sessionBannerNote = codeThread(sessionBanner, 'T43a', 'app/components/SessionBanner.vue', 2, BANNER_HUNK)
 
 export const stackWithThreads: PullSnapshot[] = [
   {
@@ -292,7 +300,16 @@ export const stackWithThreads: PullSnapshot[] = [
   },
   {
     ...snapshotOf.sessionBanner,
-    events: [said(mainThread(sessionBanner), jonas, minutesAgo(50), 'Should the banner offer to sign in again?')],
+    threads: [...snapshotOf.sessionBanner.threads, sessionBannerNote],
+    events: [
+      said(mainThread(sessionBanner), jonas, minutesAgo(50), 'Should the banner offer to sign in again?'),
+      said(
+        sessionBannerNote,
+        coderabbit,
+        minutesAgo(45),
+        'Screen readers won’t announce this unless it’s a live region.',
+      ),
+    ],
   },
 ]
 

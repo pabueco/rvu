@@ -38,8 +38,17 @@ import {
   source,
   sourceFiles,
   state,
+  type Loaded,
 } from './files/load'
 import { progress, seenOf, setSeen } from './files/seen'
+import {
+  loadStackFilesOnScreen,
+  needsCheckout,
+  placesOf,
+  shownStackFiles,
+  stackStats,
+  stackSubject,
+} from './files/stack'
 import { summaryChanges } from './usePrSummary'
 import { useCollapsed } from './useCollapsed'
 import { usePreferences } from './usePreferences'
@@ -74,8 +83,26 @@ const picks = shallowRef<Record<string, FilePick>>({})
 const openedForPick = shallowRef(new Set<string>())
 let lastIndex = 0
 
-/** What the Files tab lists: a key to keep picks and folds by, the head, and the files. */
-const shownFiles = computed(() => {
+interface ShownFiles {
+  key: string
+  head: string
+  files: Loaded<FileChange[]>
+}
+
+/**
+ * What the Files tab lists: a key to keep picks and folds by, the head, and the files. On a stack page,
+ * its combined diff, as the PR loader's state may still hold the PR the page was opened from.
+ */
+const shownFiles = computed<ShownFiles | null>(() => {
+  const stack = stackSubject.value
+  if (stack) {
+    const loaded = shownStackFiles.value
+    // The comparison snapshot's head is the top PR's.
+    return loaded
+      ? { key: loaded.key, head: loaded.head, files: loaded.combined }
+      : { key: stack.key, head: stack.snapshot.pr.headOid, files: { status: 'loading' } }
+  }
+
   const current = state.value
   return current && { key: current.prKey, head: current.headOid, files: sourceFiles.value }
 })
@@ -114,8 +141,13 @@ const changedProgress = computed(() => {
   return seenProgress(changedFiles(shownList.value, paths), file => seenOf(file) ?? 'unseen')
 })
 
-/** GitHub's files for the PR on screen once they're in, whichever version the tab shows. */
+/** GitHub's files for the PR on screen once they're in, whichever version the tab shows. A stack's combined files. */
 const remoteFiles = computed(() => {
+  if (stackSubject.value) {
+    const combined = shownStackFiles.value?.combined
+    return combined?.status === 'ready' ? combined.value : null
+  }
+
   const remote = state.value?.remote
   // `progress` is null while the files kept are another PR's.
   return progress.value && remote?.status === 'ready' ? remote.value : null
@@ -277,6 +309,8 @@ function init() {
       const head = shownHead.value
       if (unchanged && head && picked?.opensGroup) openedForPick.value = new Set(openedForPick.value).add(head)
     })
+    // Git alone reads a stack's files, so they needn't wait for the services.
+    loadStackFilesOnScreen()
   })
   whenReady(async () => {
     await filesSourcePreference.load()
@@ -302,7 +336,7 @@ function init() {
   })
 }
 
-/** A PR's changed files in the Files tab: remote, local and how they differ, and which were seen. */
+/** The Files tab's changed files: a PR's remote, local and how they differ, and which were seen, or a stack's combined diff. */
 export function useFiles() {
   init()
   return {
@@ -346,6 +380,9 @@ export function useFiles() {
     unchangedFolded,
     toggleUnchanged,
     seenOf,
+    placesOf,
+    stackStats,
+    needsCheckout,
     select,
     step,
     selectNextUnseen,

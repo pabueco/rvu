@@ -2,8 +2,11 @@
 const files = useFiles()
 
 const emptyMessage = computed(() => {
-  const loaded = files.sourceFiles.value
-  if (loaded.status === 'loading') return 'Loading…'
+  // The list says why, and how to set one.
+  if (files.needsCheckout.value) return ''
+
+  const loaded = files.shownFiles.value?.files
+  if (!loaded || loaded.status === 'loading') return 'Loading…'
   return loaded.status === 'failed' ? '' : 'Select a file.'
 })
 </script>

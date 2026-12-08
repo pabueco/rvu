@@ -3,20 +3,26 @@ import type { SeenState } from '@core/domain/fileSeen'
 import type { FileChange } from '@core/domain/prFiles'
 import type { ThreadCount } from '@core/views/diffComments'
 import { nameOf } from '@core/views/fileTree'
+import { badgeRow, type PlacedPr } from '@core/views/stackFiles'
 import { plural } from '@core/domain/words'
 
-const props = defineProps<{
-  file: FileChange
-  /** Null where seen doesn't apply, as in the difference. */
-  seen: SeenState | null
-  /** Its local content isn't GitHub's. */
-  differs: boolean
-  /** Its review threads the Comments filter shows, and whether one needs the viewer. */
-  threads: ThreadCount | null
-  selected: boolean
-  /** How far in it starts, in pixels. */
-  indent: number
-}>()
+const props = withDefaults(
+  defineProps<{
+    file: FileChange
+    /** Null where seen doesn't apply, as in the difference. */
+    seen: SeenState | null
+    /** Its local content isn't GitHub's. */
+    differs: boolean
+    /** Its review threads the Comments filter shows, and whether one needs the viewer. */
+    threads: ThreadCount | null
+    selected: boolean
+    /** How far in it starts, in pixels. */
+    indent: number
+    /** On a stack page, the PRs that changed it, bottom first. */
+    places?: PlacedPr[]
+  }>(),
+  { places: () => [] },
+)
 defineEmits<{ select: []; toggleSeen: [] }>()
 
 const DIFFERS_TEXT = 'Differs between your local branch and GitHub'
@@ -25,6 +31,9 @@ const CHANGED_TEXT = 'Changed since you marked it seen'
 const title = computed(() =>
   props.file.previousPath ? `${props.file.path}\nRenamed from ${props.file.previousPath}` : props.file.path,
 )
+
+const badges = computed(() => badgeRow(props.places))
+const moreLabel = computed(() => plural(badges.value.more, 'more PR'))
 
 const root = ref<HTMLElement>()
 useScrollIntoView(root, () => props.selected)
@@ -48,6 +57,12 @@ useScrollIntoView(root, () => props.selected)
       <!-- The path goes on the name, as the status icons have tooltips of their own. -->
       <span class="flex-1 truncate" :class="seen === 'seen' ? 'text-muted' : 'font-medium text-default'" :title="title">
         {{ nameOf(file.path) }}
+      </span>
+      <span v-if="places.length" class="flex shrink-0 items-center gap-1">
+        <StackPlace v-for="{ place, pr } in badges.shown" :key="pr.key" :place="place" :pr="pr" />
+        <span v-if="badges.more" class="text-xs text-dimmed tabular-nums" :aria-label="moreLabel">
+          +{{ badges.more }}
+        </span>
       </span>
       <AppTooltip v-if="differs" :text="DIFFERS_TEXT">
         <UIcon name="i-lucide-git-compare" class="size-3 shrink-0 text-muted" :aria-label="DIFFERS_TEXT" />

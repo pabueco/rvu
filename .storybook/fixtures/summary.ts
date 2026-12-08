@@ -54,7 +54,7 @@ function said(thread: ThreadRecord, actor: Actor, at: string, body: string, comm
 }
 
 /** A changed file whose patch adds `lines` from line `start`, as a compare lists it. */
-function added(path: string, start: number, lines: string[], context?: string): FileChange {
+export function added(path: string, start: number, lines: string[], context?: string): FileChange {
   const header = context ? `@@ -${start - 1},1 +${start - 1},${lines.length + 1} @@` : `@@ -0,0 +1,${lines.length} @@`
   const body = lines.map(line => `+${line}`)
 

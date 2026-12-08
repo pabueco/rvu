@@ -1,7 +1,19 @@
 import preview from '../../.storybook/preview'
-import { API, WEB, drafts, prs, runs, snapshots, stackWithThreads, synced, threads } from '../../.storybook/fixtures'
+import {
+  API,
+  WEB,
+  drafts,
+  prs,
+  runs,
+  sideBranchPr,
+  snapshots,
+  stackHistory,
+  stackWithThreads,
+  synced,
+  threads,
+} from '../../.storybook/fixtures'
 import { inFrame } from '../../.storybook/frame'
-import { withWorkspace } from '../../.storybook/workspace'
+import { withWorkspace, type WorkspaceSeed } from '../../.storybook/workspace'
 import AppShell from './AppShell.vue'
 
 // The whole window, for reviewing layout as a whole.
@@ -58,18 +70,44 @@ const openThreadOnStack = stackWithThreads[1]!.threads.at(-1)!
 
 const stackKeys = new Set(stackWithThreads.map(s => s.pr.key))
 
+// One seed, so the repos are in with the stack's PRs. PRs without their repo are in no
+// stack, which turns a stack page into its PR's page.
+const stackSeed = {
+  ...busySeed,
+  snapshots: [...snapshots.filter(s => !stackKeys.has(s.pr.key)), ...stackWithThreads],
+  selection: { kind: 'stack', prKey: prs.sessionBanner.key },
+} satisfies WorkspaceSeed
+
 /** Come from a PR's Files tab, which the PR's tab still says: the page lists threads all the same. */
 export const StackConversation = meta.story({
   decorators: [
-    // One seed, so the repos are in with the stack's PRs. PRs without their repo are in no
-    // stack, which turns a stack page into its PR's page.
     withWorkspace({
-      ...busySeed,
-      snapshots: [...snapshots.filter(s => !stackKeys.has(s.pr.key)), ...stackWithThreads],
-      selection: { kind: 'stack', prKey: prs.sessionBanner.key },
+      ...stackSeed,
       stackTab: 'conversation',
       selectedThreadKey: openThreadOnStack.key,
       prTab: 'files',
     }),
   ],
+})
+
+/** The stack's combined diff, each file with the places of the PRs that changed it. */
+export const StackFiles = meta.story({
+  decorators: [withWorkspace({ ...stackSeed, stackTab: 'files', history: stackHistory })],
+})
+
+/** #44 is also on #41's branch, so the combined diff leaves it out. */
+export const StackSideBranches = meta.story({
+  decorators: [
+    withWorkspace({
+      ...stackSeed,
+      snapshots: [...stackSeed.snapshots, sideBranchPr],
+      stackTab: 'files',
+      history: stackHistory,
+    }),
+  ],
+})
+
+/** Without a checkout, there's nothing to diff the stack in. */
+export const StackNoCheckout = meta.story({
+  decorators: [withWorkspace({ ...stackSeed, stackTab: 'files' })],
 })

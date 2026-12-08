@@ -1,7 +1,9 @@
+import { SqliteStore } from '@adapters/store/sqliteStore'
 import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
 import { describe, expect, it } from 'vitest'
-import { anna, codeThread, comment, me, pr, snapshot } from '@core/testing/builders'
+import { anna, codeThread, comment, fileChange, me, pr, snapshot } from '@core/testing/builders'
 import { boot } from './harness/driver'
+import { CHECKOUT } from './harness/reviewedPr'
 import { addRepoToDb, addSettingToDb, createWorld, type World } from './harness/world'
 
 /** PRs 1, 2 and 3, each based on the branch of the one before. */
@@ -12,6 +14,7 @@ const chain = (authors: (typeof me)[], extra: (number: number) => Parameters<typ
       title: `Step ${number}`,
       author,
       baseRef: number === 1 ? 'main' : `b${number - 1}`,
+      baseOid: number === 1 ? 'base' : `h${number - 1}`,
       headRef: `b${number}`,
       url: `https://github.com/o/r/pull/${number}`,
       ...extra(number),
@@ -41,6 +44,21 @@ async function worldWithStack(authors = [me, me, me], extra?: Parameters<typeof 
   )
   await addRepoToDb(world, 'o/r')
   return world
+}
+
+/** A checkout with the stack's heads, `base ← h1 ← h2 ← h3`: PR 1 changes a.ts, PR 2 a.ts and b.ts, PR 3 c.ts. */
+async function withStackHistory(world: World) {
+  world.git.setHistory(CHECKOUT, {
+    repo: 'o/r',
+    parents: { base: [], h1: ['base'], h2: ['h1'], h3: ['h2'] },
+    diffs: {
+      'base..h1': [fileChange('a.ts')],
+      'h1..h2': [fileChange('a.ts'), fileChange('b.ts')],
+      'h2..h3': [fileChange('c.ts')],
+      'base..h3': [fileChange('a.ts'), fileChange('b.ts'), fileChange('c.ts')],
+    },
+  })
+  await new SqliteStore(world.db).setSetting('checkouts', { 'o/r': CHECKOUT })
 }
 
 /** Merges PR 1 on GitHub. The app finds out at its next sync. */
@@ -264,6 +282,43 @@ describe('stack pages', () => {
     await app.openStackPage(1)
     await app.shortcut('stackDown')
     expect(app.place().kind).toBe('stack')
+  })
+
+  it("the combined diff lists the stack's files with badges", async () => {
+    const world = await worldWithStack()
+    await withStackHistory(world)
+    const app = await boot(world)
+    await app.openStackPage(1)
+    await app.showStackTab('files')
+
+    expect(app.files().map(f => f.path)).toEqual(['a.ts', 'b.ts', 'c.ts'])
+    expect(app.files().every(f => f.seen === null)).toBe(true)
+    expect(app.fileBadges('a.ts')).toEqual([1, 2])
+    expect(app.fileBadges('c.ts')).toEqual([3])
+    expect(app.tabCounts().files).toBe('3')
+    // PR-wide keys have no PR here either.
+    expect(app.currentPr()).toBeNull()
+  })
+
+  it("the stack's files don't show the pr's files it came from", async () => {
+    const world = await worldWithStack()
+    await withStackHistory(world)
+    world.github.setFiles('o/r#2', [fileChange('only-in-pr-2.ts')])
+    const app = await boot(world)
+    await app.openFiles(2)
+    await app.shortcut('goStack')
+    await app.shortcut('goFiles')
+
+    expect(app.stackTab()).toBe('files')
+    expect(app.files().map(f => f.path)).toEqual(['a.ts', 'b.ts', 'c.ts'])
+  })
+
+  it('a stack without a checkout says so on its files tab', async () => {
+    const app = await boot(await worldWithStack())
+    await app.openStackPage(1)
+    await app.showStackTab('files')
+    expect(app.files()).toEqual([])
+    expect(app.needsCheckout()).toBe(true)
   })
 
   it('stepping does nothing on a thread open in a folder', async () => {

@@ -1,11 +1,14 @@
 import { allThreadsCount } from '@core/views/conversationSince'
+import { changedFiles } from '@core/views/fileTree'
+import { changedSince } from '@core/views/filesSince'
 import { useConversationSince } from './useConversationSince'
 import { useFiles } from './useFiles'
+import { summaryChanges } from './usePrSummary'
 import { useWorkspace } from './useWorkspace'
 
-/** The counts beside the PR's Conversation and Files tabs. Undefined shows none. */
+/** The counts beside the Conversation and Files tabs of a PR or a stack. Undefined shows none. */
 export function usePrTabCounts() {
-  const { currentPr, subjectThreads } = useWorkspace()
+  const { currentPr, currentSubject, subjectThreads } = useWorkspace()
   const files = useFiles()
   const { listedCount, comparing } = useConversationSince()
 
@@ -16,9 +19,19 @@ export function usePrTabCounts() {
     return listedCount.value ?? allThreadsCount(subjectThreads.value)
   })
 
+  /** A stack's files have no seen marks, so it counts them: since a starting point, those changed since then. */
+  const stackFiles = computed(() => {
+    const combined = files.remoteFiles.value
+    if (!combined) return undefined
+
+    const changed = changedSince(summaryChanges.value)
+    return String(changed ? changedFiles(combined, changed).length : combined.length)
+  })
+
   /** How many files were seen: since a starting point, of those changed since then. */
   const filesSeen = computed(() => {
     if (comparing.value) return undefined
+    if (currentSubject.value?.kind === 'stack') return stackFiles.value
 
     const changed = files.changedProgress.value
     if (changed) return `${changed.seen}/${changed.total}`

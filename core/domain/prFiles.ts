@@ -1,6 +1,6 @@
 // The files a PR changes, as GitHub has them (remote) or as the local branch has them.
 import { parseDiffHunk } from './diffHunk'
-import type { CommentPlace } from './types'
+import type { CommentPlace, DiffStats } from './types'
 
 export type FileStatus = 'added' | 'removed' | 'modified' | 'renamed'
 
@@ -27,6 +27,15 @@ export type FileSource = 'remote' | 'local' | 'difference'
 /** Every path the files are at, including where renamed ones were before. */
 export const pathsOf = (files: FileChange[]) =>
   files.flatMap(f => (f.previousPath ? [f.path, f.previousPath] : [f.path]))
+
+/** How many files the change has, and its lines added and removed, as a PR's stats count them. */
+export function statsOf(files: FileChange[]): DiffStats {
+  return {
+    changedFiles: files.length,
+    additions: files.reduce((sum, file) => sum + file.additions, 0),
+    deletions: files.reduce((sum, file) => sum + file.deletions, 0),
+  }
+}
 
 /** How far the local branch has loaded, as far as which source can show the files goes. */
 export interface SourceState {

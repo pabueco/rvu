@@ -18,9 +18,10 @@ export type PrTab = 'conversation' | 'files'
 export const isPrTab = (value: unknown): value is PrTab => value === 'conversation' || value === 'files'
 
 /** What a stack's page shows. */
-export type StackTab = 'prs' | 'conversation'
+export type StackTab = 'prs' | 'conversation' | 'files'
 
-export const isStackTab = (value: unknown): value is StackTab => value === 'prs' || value === 'conversation'
+export const isStackTab = (value: unknown): value is StackTab =>
+  value === 'prs' || value === 'conversation' || value === 'files'
 
 /** Where the viewer is, for going back there, and for a restart to open there again. */
 export interface Place {

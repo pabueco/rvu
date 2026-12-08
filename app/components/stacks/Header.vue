@@ -12,6 +12,7 @@ import { authorNames, type StackView } from '@core/views/stacks'
 const props = defineProps<{ stack: StackView; currentPrKey?: string | null }>()
 const emit = defineEmits<{ highlight: [turn: Turn | null]; open: [prKey: string] }>()
 const { viewer, prLoad } = useWorkspace()
+const { stackStats } = useFiles()
 
 const now = useNow(60_000)
 
@@ -48,6 +49,10 @@ const loading = computed(() => props.stack.members.some(member => isStatusLoadin
         <span>into</span>
         <code class="font-mono">{{ stack.baseRef }}</code>
       </span>
+      <template v-if="stackStats">
+        <span class="text-dimmed">·</span>
+        <PrStats :stats="stackStats" />
+      </template>
       <span class="text-dimmed">·</span>
       <span :title="updatedAt">{{ updatedAgo }}</span>
     </p>

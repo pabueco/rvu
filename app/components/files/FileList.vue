@@ -7,14 +7,20 @@ import type { FileTreeNode } from '@core/views/fileTree'
 import { unchangedLabel } from '@core/views/filesSince'
 import { plural } from '@core/domain/words'
 
-const { viewer } = useWorkspace()
+const { viewer, currentSubject } = useWorkspace()
 const files = useFiles()
 const { isCollapsed, toggle } = useCollapsed()
 const attempt = useAttempt()
 const { changes } = usePrSummary()
 const { choice, words } = useStartingPoint()
 
+/** A stack's combined diff has no sources and no seen marks: its PRs' own Files tabs have those. */
+const onStack = computed(() => currentSubject.value?.kind === 'stack')
+
 const emptyMessage = computed(() => {
+  // The line under the list says why, and how to set one.
+  if (files.needsCheckout.value) return null
+
   const loaded = files.shownFiles.value?.files
   if (!loaded || loaded.status === 'loading') return 'Loading files…'
   if (loaded.status === 'failed') return loaded.error
@@ -85,16 +91,21 @@ const commentMenu = computed(() => {
   ]
 })
 
+const hideSeenItem = computed(() => ({
+  label: 'Hide seen',
+  type: 'checkbox' as const,
+  checked: files.hideSeen.value,
+  onUpdateChecked: (on: boolean) => {
+    files.hideSeen.value = on
+  },
+}))
+
+/** Whether a view option hides something here, which its button's dot says. */
+const viewFiltered = computed(() => (files.hideSeen.value && !onStack.value) || files.hideResolved.value)
+
 const viewMenu = computed(() => [
   [
-    {
-      label: 'Hide seen',
-      type: 'checkbox' as const,
-      checked: files.hideSeen.value,
-      onUpdateChecked: (on: boolean) => {
-        files.hideSeen.value = on
-      },
-    },
+    ...(onStack.value ? [] : [hideSeenItem.value]),
     {
       label: 'Hide resolved threads',
       type: 'checkbox' as const,
@@ -133,7 +144,7 @@ async function toggleSeen(file: FileChange) {
 <template>
   <section class="@container h-full min-h-0 flex flex-col min-w-0" aria-label="Changed files">
     <header class="space-y-1.5 px-3 py-2 border-b border-default">
-      <FilesSourceBar />
+      <FilesSourceBar v-if="!onStack" />
 
       <div class="flex items-center gap-1.5 pt-1">
         <UInput
@@ -181,7 +192,7 @@ async function toggleSeen(file: FileChange) {
           </UFieldGroup>
 
           <UDropdownMenu :items="viewMenu" :content="{ align: 'end' }">
-            <UChip :show="files.hideSeen.value || files.hideResolved.value" size="sm" inset>
+            <UChip :show="viewFiltered" size="sm" inset>
               <UButton icon="i-lucide-sliders-horizontal" color="neutral" variant="ghost" aria-label="View options" />
             </UChip>
           </UDropdownMenu>
@@ -190,7 +201,10 @@ async function toggleSeen(file: FileChange) {
     </header>
 
     <div class="flex-1 min-h-0 overflow-y-auto p-1.5">
-      <div v-if="!files.rows.value.length" class="flex flex-col items-center gap-2 px-2 py-6 text-sm text-muted">
+      <div
+        v-if="!files.rows.value.length && emptyMessage"
+        class="flex flex-col items-center gap-2 px-2 py-6 text-sm text-muted"
+      >
         <p class="text-center">{{ emptyMessage }}</p>
         <UButton
           v-if="files.commentFilterMisses.value"
@@ -225,11 +239,18 @@ async function toggleSeen(file: FileChange) {
           :differs="files.source.value !== 'difference' && files.differing.value.has(node.file.path)"
           :threads="files.canComment.value ? (files.threadCounts.value.get(node.file.path) ?? null) : null"
           :selected="node.file.path === files.selectedFile.value?.path"
+          :places="files.placesOf(node.file.path)"
           @select="files.select(node.file.path)"
           @toggle-seen="toggleSeen(node.file)"
         />
       </template>
       <FoldedGroupLine v-if="comparing" label="Comparing…" inert :folded="true" />
+      <FilesSideBranchLine v-if="onStack" />
+      <FilesNoCheckoutLine
+        v-if="files.needsCheckout.value && currentSubject"
+        :repo="currentSubject.snapshot.pr.repo"
+        class="px-2 py-1.5"
+      />
     </div>
   </section>
 </template>

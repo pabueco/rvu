@@ -22,7 +22,10 @@ export const revealRequest = shallowRef<{ key: string } | null>(null)
 
 /** Every code thread of the PR on screen, before the Comments filter. */
 const allDiffThreads = computed<DiffThread[]>(() => {
-  const { snapshots, threads, viewer, policy } = useWorkspace()
+  const { snapshots, threads, viewer, policy, currentSubject } = useWorkspace()
+  // The PR loader's state may still hold the PR a stack page was opened from, whose threads aren't the stack's.
+  if (currentSubject.value?.kind === 'stack') return []
+
   const snapshot = state.value && snapshots.value.get(state.value.prKey)
   return snapshot && viewer.value
     ? diffThreadsOf(snapshot, threads.value, viewer.value, policy.value.ignoredLogins)

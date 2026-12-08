@@ -179,6 +179,10 @@ export interface App {
   /** The files listed, in order, and whether each was seen. The difference has no seen. */
   files(): { path: string; seen: SeenState | null }[]
   selectedFile(): string | null
+  /** The places in its stack of the PRs that changed the file, as its row's badges show them. */
+  fileBadges(path: string): number[]
+  /** Whether the stack page's Files tab asks for a local checkout. */
+  needsCheckout(): boolean
   /** Ticks the file seen, or not. With `advance`, as from the diff, it goes on to the next unseen file. */
   toggleSeen(path: string, options?: { advance: boolean }): Promise<void>
   nextUnseen(): Promise<void>
@@ -850,6 +854,8 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     },
     files: () => listedFiles().map(file => ({ path: file.path, seen: files.seenOf(file) })),
     selectedFile: () => files.selectedFile.value?.path ?? null,
+    fileBadges: path => files.placesOf(path).map(p => p.place),
+    needsCheckout: () => files.needsCheckout.value,
     async toggleSeen(path, { advance } = { advance: false }) {
       const file = fileOf(path)
       // As the file list and the diff do: a failure shows as a toast.

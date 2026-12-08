@@ -8,7 +8,7 @@ useDisplaySize()
 // Changes are sent from everywhere, and a failure needs a toast wherever the person is by then.
 useChangeToasts()
 
-const { selection, currentPr, selectedStack, prTab, reload, goBack, goForward } = useWorkspace()
+const { selection, currentPr, selectedStack, prTab, stackTab, reload, goBack, goForward } = useWorkspace()
 const { sidebarHidden, setSidebarHidden, setRunPanelCollapsed } = usePreferences()
 // Up here rather than in the sidebar, so they work while it's hidden.
 const { settingsOpen, helpOpen, shortcutsOpen, addRepoOpen } = useAppDialogs()
@@ -48,7 +48,7 @@ const headerSpansLanes = computed(() => selection.value.kind === 'pr' && current
 const list = computed(() => {
   if (selection.value.kind === 'folder') return folderById(selection.value.id).list
   // Before the PR's tab, which stays as it was on the PR the page was opened from.
-  if (selection.value.kind === 'stack') return 'threads'
+  if (selection.value.kind === 'stack') return stackTab.value === 'files' ? 'files' : 'threads'
   return prTab.value === 'files' ? 'files' : 'threads'
 })
 </script>

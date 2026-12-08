@@ -61,7 +61,8 @@ describe('isStackTab', () => {
   it('knows only the stack page’s tabs', () => {
     expect(isStackTab('prs')).toBe(true)
     expect(isStackTab('conversation')).toBe(true)
-    expect(isStackTab('files')).toBe(false)
+    expect(isStackTab('files')).toBe(true)
+    expect(isStackTab('threads')).toBe(false)
     expect(isStackTab(undefined)).toBe(false)
   })
 })

@@ -6,9 +6,13 @@ import { useWorkspace } from '../useWorkspace'
 import { services } from '../workspace/services'
 import { files, localVersion, seenContext, source, state, without, type PrFiles } from './load'
 
-/** The difference describes a change, not a version, so nothing in it is seen or not. */
+/**
+ * The difference describes a change, not a version, so nothing in it is seen or not. A stack's files
+ * are seen on their PRs' own Files tabs.
+ */
 export function seenOf(file: FileChange): SeenState | null {
-  return source.value === 'difference' ? null : seenState(file, seenContext.value)
+  if (source.value === 'difference' || useWorkspace().currentSubject.value?.kind === 'stack') return null
+  return seenState(file, seenContext.value)
 }
 
 /**

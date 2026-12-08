@@ -19,6 +19,7 @@ import { resetPrSummary } from '~/composables/usePrSummary'
 import { useFiles } from '~/composables/useFiles'
 import { useWorktrees } from '~/composables/useWorktrees'
 import { state as prFilesState, type PrFiles } from '~/composables/files/load'
+import { stackFiles } from '~/composables/files/stack'
 import * as preferences from '~/composables/preferences/settings'
 import { clearHistory } from '~/composables/workspace/history'
 import * as workspace from '~/composables/workspace/state'
@@ -117,6 +118,7 @@ export function resetWorkspace() {
   useActionRuns().runs.value = []
   useWorktrees().worktrees.value = {}
   prFilesState.value = null
+  stackFiles.value = null
   resetPrSummary()
   useFiles().wholeFiles.value = new Set()
   hostFixtures.involvedRepos = []

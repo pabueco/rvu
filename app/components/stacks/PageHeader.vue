@@ -8,6 +8,7 @@ const { selectedStack: stack, stackTab, sidebar, currentGroups } = useWorkspace(
 const { page } = useStacks()
 const { highlight, cursor, open } = page
 const commands = useStackCommands()
+const tabCounts = usePrTabCounts()
 
 // The highlight is shared with the list, and leaving the page mustn't carry it to the next stack.
 onUnmounted(() => {
@@ -44,6 +45,13 @@ const tabs = computed(() => [
     tooltip: undefined,
     shortcut: 'goConversation' as const,
     count: allThreadsCount(currentGroups.value.flatMap(g => g.threads)),
+  },
+  {
+    value: 'files',
+    label: 'Files',
+    tooltip: undefined,
+    shortcut: 'goFiles' as const,
+    count: tabCounts.files.value,
   },
 ])
 
