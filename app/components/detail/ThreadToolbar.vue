@@ -2,14 +2,13 @@
 import { lineSpan } from '@core/domain/codeLocation'
 import { threadForAgent } from '@core/domain/threadForAgent'
 import type { ThreadView } from '@core/domain/threadView'
-import { stackPosition } from '@core/views/stacks'
 import { shortcutKeys } from '~/lib/shortcuts'
 
 /** Above the open thread: its state, what it's on, and ways to open or copy it. */
 const props = defineProps<{ view: ThreadView; reason: string }>()
 
 const commands = usePrCommands()
-const { selection, selectedStack, openInPrView } = useWorkspace()
+const { openInPrView } = useWorkspace()
 const copy = useCopy()
 
 const isDescription = computed(() => props.view.thread.kind === 'description')
@@ -23,12 +22,7 @@ const subject = computed(() => {
   return ''
 })
 
-/** On a stack page, the PR's place in the stack tells which PR the thread is on. */
-const place = computed(() => {
-  if (selection.value.kind !== 'stack' || !selectedStack.value) return null
-
-  return stackPosition(selectedStack.value, props.view.pr.key)?.place ?? null
-})
+const place = useStackPlace(() => props.view.pr.key)
 
 const lines = computed(() => lineSpan(props.view.thread.lineRange))
 

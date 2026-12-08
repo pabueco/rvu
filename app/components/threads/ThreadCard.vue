@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { ThreadView } from '@core/domain/threadView'
 import type { DraftStatus } from '@core/drafts/drafts'
-import { stackPosition } from '@core/views/stacks'
 import { threadCard } from '@core/views/threadCard'
 
 const props = defineProps<{
@@ -23,7 +22,6 @@ const props = defineProps<{
 const {
   selectedThreadKey,
   selection,
-  selectedStack,
   openThread,
   openInPrView,
   markRead,
@@ -51,12 +49,7 @@ const card = computed(() =>
   ),
 )
 
-/** On a stack page, the PR's place in the stack tells which PR a thread is on. */
-const place = computed(() => {
-  if (selection.value.kind !== 'stack' || !selectedStack.value) return null
-
-  return stackPosition(selectedStack.value, props.view.pr.key)?.place ?? null
-})
+const place = useStackPlace(() => props.view.pr.key)
 
 const menu = computed(() => [
   ...(selection.value.kind !== 'pr'
