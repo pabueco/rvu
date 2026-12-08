@@ -29,6 +29,7 @@ const upTip = computed(() => tip('Up the stack', position.value?.up ?? null))
         variant="ghost"
         color="neutral"
         aria-label="Down the stack"
+        class="disabled:opacity-40"
         :disabled="!position.down"
         @click="stepPr('down')"
       />
@@ -40,6 +41,7 @@ const upTip = computed(() => tip('Up the stack', position.value?.up ?? null))
         variant="ghost"
         color="neutral"
         aria-label="Up the stack"
+        class="disabled:opacity-40"
         :disabled="!position.up"
         @click="stepPr('up')"
       />

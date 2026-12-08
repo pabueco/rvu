@@ -183,4 +183,15 @@ describe('stack pages', () => {
     await app.shortcut('stackDown')
     expect(app.place().kind).toBe('stack')
   })
+
+  it('stepping does nothing on a thread open in a folder', async () => {
+    const app = await boot(await worldWithStack())
+    await app.openThread(codeThread(chain([me, me, me])[1]!, 'T1').key)
+    const before = app.place()
+
+    await app.shortcut('stackDown')
+    await app.shortcut('stackUp')
+
+    expect(app.place()).toEqual(before)
+  })
 })
