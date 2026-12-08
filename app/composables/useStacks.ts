@@ -3,7 +3,7 @@ import { keysByRepo } from '@core/domain/types'
 import { collapseKeys } from '@core/views/collapseKeys'
 import { nextMatching, stepItem } from '@core/views/navigation'
 import { filterOverview, groupByTurn, overviewRows, type OverviewItem, type OverviewRow } from '@core/views/overview'
-import type { StackPr, StackView } from '@core/views/stacks'
+import { stackPosition, type StackPr, type StackView } from '@core/views/stacks'
 import { useCollapsed } from './useCollapsed'
 import { usePreferences } from './usePreferences'
 import { useWorkspace } from './useWorkspace'
@@ -128,6 +128,15 @@ const visiblePrs = computed<StackPr[]>(() => {
   return overviewItems.value.flatMap(item => (item.kind === 'stack' ? item.stack.members : [item.pr]))
 })
 
+/** Steps from the PR on screen to the one above or below it in its stack, which stops at the ends. */
+function stepPr(direction: 'up' | 'down') {
+  const { selection, currentPr, currentStack, select } = useWorkspace()
+  if (selection.value.kind !== 'pr' || !currentPr.value || !currentStack.value) return
+
+  const target = stackPosition(currentStack.value, currentPr.value.key)?.[direction]
+  if (target) select({ kind: 'pr', prKey: target.pr.key })
+}
+
 let initialized = false
 
 function init() {
@@ -152,6 +161,7 @@ export function useStacks() {
   return {
     prsShown,
     page,
+    stepPr,
     overviewItems,
     visiblePrs,
     overviewGroups,

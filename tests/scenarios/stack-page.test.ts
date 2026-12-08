@@ -164,4 +164,23 @@ describe('stack pages', () => {
       'gh pr checkout 3',
     ])
   })
+
+  it('stepping stops at the ends and only works on a pr page', async () => {
+    const app = await boot(await worldWithStack())
+    await app.openPr(2)
+    await app.shortcut('stackUp')
+    expect(app.place().prKey).toBe('o/r#3')
+    await app.shortcut('stackUp')
+    expect(app.place().prKey).toBe('o/r#3') // the top: nothing above
+    await app.showTab('files')
+    await app.shortcut('stackDown')
+    expect(app.place().prKey).toBe('o/r#2')
+    expect(app.prTab()).toBe('files') // the tab stays
+    await app.shortcut('stackDown')
+    await app.shortcut('stackDown')
+    expect(app.place().prKey).toBe('o/r#1') // the bottom
+    await app.openStackPage(1)
+    await app.shortcut('stackDown')
+    expect(app.place().kind).toBe('stack')
+  })
 })

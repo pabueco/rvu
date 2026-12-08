@@ -137,6 +137,8 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     goConversation: () => showTab('conversation'),
     goFiles: () => showTab('files'),
     goStack,
+    stackUp: () => stacks.stepPr('up'),
+    stackDown: () => stacks.stepPr('down'),
     toggleSelecting: () => {
       if (prSelection.canSelect.value) prSelection.setSelecting(!prSelection.selecting.value)
     },

@@ -96,6 +96,9 @@ function isAvailable(id: ShortcutId): boolean {
       return selection.value.kind === 'folder' && selectedThread.value !== null
     case 'goStack':
       return currentStack.value !== null || selectedStack.value !== null
+    case 'stackUp':
+    case 'stackDown':
+      return selection.value.kind === 'pr' && currentStack.value !== null
     case 'openThread':
       return commands.threadUrl.value !== null
     case 'openInEditor':
