@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  closedPrThreadViews,
   emptyLocalState,
   deriveThreadViews,
   isUnreadMessage,
@@ -125,6 +126,26 @@ describe('deriveThreadViews', () => {
   it('skips closed PRs', () => {
     const t = thread('o/r#1', 'a')
     expect(derive([snap(pr(1, { status: 'closed' }), [t], [message(t, 't1')])])).toEqual([])
+  })
+
+  it("gives a closed PR's threads when asked for that PR, with no review request on them", () => {
+    const merged = pr(1, {
+      status: 'closed',
+      merged: true,
+      author: { login: 'anna', kind: 'user' },
+      reviewRequests: [{ kind: 'user', login: 'me' }],
+    })
+    const code = thread(merged.key, 'a')
+    const views = closedPrThreadViews(snap(merged, [main(merged.key), code], [message(code, 't1')]), {
+      viewer,
+      local: emptyLocalState(),
+    })
+
+    expect(views.map(v => [v.thread.key, v.messages.length])).toEqual([
+      ['o/r#1:main', 0],
+      ['o/r#1:t:a', 1],
+    ])
+    expect(views.find(v => v.thread.kind === 'main')?.reviewRequest).toBeUndefined()
   })
 
   it('puts a direct review request on the main thread, before the details arrive too', () => {
