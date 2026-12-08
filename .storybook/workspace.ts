@@ -11,6 +11,7 @@ import { emptyLocalState, type LocalState } from '@core/domain/threadView'
 import type { RepoSuggestion } from '@core/sync/interfaces'
 import type { PrTab, Selection, StackTab } from '@core/views/selection'
 import { useActionRuns } from '~/composables/useActionRuns'
+import { useActivityPage } from '~/composables/useActivityPage'
 import { useAppDialogs } from '~/composables/useAppDialogs'
 import { useDrafts } from '~/composables/useDrafts'
 import { useFind } from '~/composables/useFind'
@@ -121,6 +122,9 @@ export function resetWorkspace() {
   stackFiles.value = null
   resetPrSummary()
   useFiles().wholeFiles.value = new Set()
+  const activity = useActivityPage()
+  activity.earlierDays.value = 0
+  activity.cursor.value = null
   hostFixtures.involvedRepos = []
   storyGit.files = new Map()
   clearHistory()

@@ -2,6 +2,7 @@
 import { isYourMove, TURN_LABELS } from '@core/domain/stackTurn'
 import { OVERVIEW_SORTS, overviewRoleCounts, stackRowKey, type OverviewSort } from '@core/views/overview'
 import type { StackView } from '@core/views/stacks'
+import { ALL_REPOS, pickedRepo, repoPickerItems } from '~/lib/repoPicker'
 import { ROW_COLUMNS, WIDE_ONLY } from '~/lib/rowColumns'
 
 // The Overview: every open stack and PR the viewer has a part in, of one repo or all
@@ -26,13 +27,8 @@ const {
 } = useStacks()
 const { selecting, selectedKeys, toggle: toggleSelected } = usePrSelection()
 
-/** Reka's select can't hold null, and no repo is called this, as repos are `owner/name`. */
-const ALL_REPOS = 'all'
-const repoItems = computed(() => [
-  { label: 'All repos', value: ALL_REPOS },
-  ...repos.value.map(repo => ({ label: repo, value: repo })),
-])
-const pickRepo = (value: string) => void setOverviewRepo(value === ALL_REPOS ? null : value)
+const repoItems = computed(() => repoPickerItems(repos.value))
+const pickRepo = (value: string) => void setOverviewRepo(pickedRepo(value))
 
 const roleCounts = computed(() => overviewRoleCounts(overviewItems.value))
 /** Sorted by waiting, the rows say how long each has waited, so the order can be read off them. */

@@ -14,3 +14,8 @@ export const NOTIFY_DEBOUNCE_MS = 500
 export const SAVE_DELAY_MS = 400
 /** The app stays open in the menu bar for days, so it looks for a new version now and then. */
 export const UPDATE_CHECK_EVERY_MS = 6 * 60 * 60 * 1000
+
+const clockFormat = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' })
+
+/** The time of day in the Mac's own format: "11:50", or "11:50 AM". */
+export const clockTime = (at: string) => clockFormat.format(new Date(at))

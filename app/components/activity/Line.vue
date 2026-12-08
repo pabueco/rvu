@@ -1,0 +1,95 @@
+<script setup lang="ts">
+import { sameLogin } from '@core/domain/threadState'
+import { plural } from '@core/domain/words'
+import type { ActivityLine } from '@core/views/activity'
+import { ACTIVITY_ACTION_TEXT } from '~/lib/badges'
+import { clockTime } from '~/lib/time'
+
+// One thing that happened: who did what and when, in a row that opens it, and below it
+// what they said. A review shows its first comments and lists the rest on hover.
+const props = defineProps<{ line: ActivityLine }>()
+
+/** A review shows this many of its comments in full. */
+const SHOWN_COMMENTS = 2
+
+const { viewer, snapshots } = useWorkspace()
+const { openLine, openComment } = useActivityPage()
+
+const name = computed(() => {
+  const { actor } = props.line
+  if (!actor) return 'Someone'
+  return viewer.value && sameLogin(actor.login, viewer.value.login) ? 'You' : actor.login
+})
+const bot = computed(() => props.line.actor?.kind === 'bot')
+const actionClass = computed(() => ACTIVITY_ACTION_TEXT[props.line.kind] ?? 'text-muted')
+const time = computed(() => clockTime(props.line.at))
+
+const review = computed(() => (props.line.kind === 'review' ? props.line : null))
+const commentCount = computed(() =>
+  review.value?.comments.length ? plural(review.value.comments.length, 'comment') : null,
+)
+const shownComments = computed(() => review.value?.comments.slice(0, SHOWN_COMMENTS) ?? [])
+const moreComments = computed(() => {
+  const hidden = (review.value?.comments.length ?? 0) - SHOWN_COMMENTS
+  return hidden > 0 ? plural(hidden, 'more comment') : null
+})
+
+const stats = computed(() => (props.line.kind === 'request' ? props.line.stats : null))
+
+/** Each place with its PR, for the tooltip. A PR no longer kept has none to show. */
+const places = computed(() =>
+  props.line.places.flatMap(({ prKey, place }) => {
+    const pr = snapshots.value.get(prKey)?.pr
+    return pr ? [{ prKey, place, pr }] : []
+  }),
+)
+</script>
+
+<template>
+  <div>
+    <button
+      type="button"
+      class="flex w-full cursor-pointer items-center gap-2 rounded-md py-0.5 text-left text-sm hover:bg-elevated/50 focus-visible:outline-2 focus-visible:outline-primary/50"
+      @click="openLine(line)"
+    >
+      <DetailMessageAvatar :actor="line.actor" size="small" />
+      <UnreadDot v-if="line.unread" />
+      <span class="flex min-w-0 items-center gap-1.5">
+        <span class="shrink-0 text-toned">{{ name }}</span>
+        <InlineTag v-if="bot" class="shrink-0 text-muted">bot</InlineTag>
+        <DetailReviewBadge v-if="review?.reviewState" :state="review.reviewState" />
+        <span v-if="line.action" class="truncate" :class="actionClass">{{ line.action }}</span>
+        <template v-if="commentCount">
+          <span class="text-dimmed">·</span>
+          <span class="shrink-0 text-muted">{{ commentCount }}</span>
+        </template>
+        <template v-if="stats">
+          <span class="text-dimmed">·</span>
+          <PrStats :stats="stats" class="shrink-0 text-xs text-muted" />
+        </template>
+      </span>
+
+      <span class="ms-auto flex shrink-0 items-center gap-1 ps-3">
+        <StackPlace v-for="place in places" :key="place.prKey" :place="place.place" :pr="place.pr" />
+        <span class="ms-1 text-xs text-dimmed tabular-nums">{{ time }}</span>
+      </span>
+    </button>
+
+    <div v-if="line.kind === 'comment' || review" class="space-y-1.5 ps-6.5 pt-1">
+      <ActivitySaid v-if="line.kind === 'comment'" :event="line.event" />
+      <template v-if="review">
+        <ActivitySaid v-if="review.event?.bodyHtml" :event="review.event" />
+        <ActivitySaid
+          v-for="comment in shownComments"
+          :key="comment.event.id"
+          :event="comment.event"
+          :comment="comment"
+          @open="openComment(line.prKey, comment)"
+        />
+        <DetailInlineCommentsPopover v-if="moreComments" :pr-key="line.prKey" :review-ids="review.reviewIds">
+          <UButton :label="moreComments" variant="link" color="neutral" class="px-0" @click="openLine(line)" />
+        </DetailInlineCommentsPopover>
+      </template>
+    </div>
+  </div>
+</template>

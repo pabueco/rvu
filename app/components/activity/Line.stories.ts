@@ -1,0 +1,50 @@
+import preview from '../../../.storybook/preview'
+import { computed, h } from 'vue'
+import type { ActivityLine } from '@core/views/activity'
+import { API, WEB, activityLocal, activitySnapshots, prs, threads } from '../../../.storybook/fixtures'
+import { inFrame } from '../../../.storybook/frame'
+import { withWorkspace } from '../../../.storybook/workspace'
+import { useActivityPage } from '~/composables/useActivityPage'
+import Line from './Line.vue'
+
+// One line of the Activity fixture's page, as the page forms it, so it takes no args.
+const meta = preview.meta({
+  decorators: [
+    inFrame('w-[780px] p-4'),
+    withWorkspace({
+      repos: [WEB, API],
+      snapshots: activitySnapshots,
+      local: activityLocal,
+      selection: { kind: 'activity' },
+    }),
+  ],
+})
+
+/** Renders the first line on the page that `find` picks. */
+const showLine = (find: (line: ActivityLine) => boolean) => ({
+  render: () => ({
+    setup() {
+      const { page } = useActivityPage()
+      const line = computed(() => page.value.days.flatMap(day => day.entries.flatMap(e => e.lines)).find(find))
+      return () => line.value && h(Line, { line: line.value })
+    },
+  }),
+})
+
+export const Commented = meta.story(showLine(line => line.kind === 'comment' && line.prKey === prs.sessionStore.key))
+
+/** Two of its three comments, with their headers, and the third on hover. */
+export const ReviewWithMoreComments = meta.story(showLine(line => line.kind === 'review' && line.comments.length === 3))
+
+export const PushToTwoPrs = meta.story(showLine(line => line.kind === 'push' && line.stackPrKeys?.length === 2))
+
+export const Merged = meta.story(showLine(line => line.kind === 'merged'))
+
+export const Unread = meta.story(showLine(line => line.unread))
+
+/** Folded to its first lines. */
+export const LongComment = meta.story(
+  showLine(
+    line => line.kind === 'comment' && line.thread.key === threads.settingsCode.key && line.actor?.login === 'anna-k',
+  ),
+)
