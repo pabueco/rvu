@@ -126,7 +126,8 @@ function openFolded(event: MouseEvent) {
   background-color: var(--said-bg);
 }
 
-/* As a folded code block in `markdown.css`: its first lines, fading into the box. */
+/* As a folded code block in `markdown.css`: its first lines, fading into the box. The fade is
+   whole by its last line, so a fold that lands between paragraphs still reads as cut off. */
 .folded {
   position: relative;
   cursor: pointer;
@@ -140,7 +141,7 @@ function openFolded(event: MouseEvent) {
   position: absolute;
   inset: auto 0 0;
   height: 3lh;
-  background: linear-gradient(to bottom, transparent, var(--said-bg));
+  background: linear-gradient(to bottom, transparent, var(--said-bg) 70%);
   pointer-events: none;
 }
 </style>
