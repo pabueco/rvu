@@ -23,6 +23,8 @@ const BATCH_SIZE = 25
 const INITIAL_BATCH_SIZE = 10
 const SWEEP_BATCH_SIZE = 100
 const SIGNALS_BATCH_SIZE = 25
+/** GitHub asks for requests one at a time, and bursts can trip its secondary rate limits. */
+const PUSH_ACTIVITY_AT_ONCE = 4
 
 export type SyncStage = 'listing' | 'threads' | 'checks' | 'done'
 
@@ -526,9 +528,9 @@ export class SyncEngine {
     }
   }
 
-  /** Adds push events, fetching exact times only where they can matter, for the whole batch at once. */
+  /** Adds push events, fetching exact times only where they can matter, a few PRs at a time. */
   private withPushes(repo: string, fetched: PullSnapshot[]): Promise<PullSnapshot[]> {
-    return Promise.all(fetched.map(incoming => this.withPushesOf(repo, incoming)))
+    return mapAtMost(PUSH_ACTIVITY_AT_ONCE, fetched, incoming => this.withPushesOf(repo, incoming))
   }
 
   private async withPushesOf(repo: string, incoming: PullSnapshot): Promise<PullSnapshot> {
@@ -557,4 +559,18 @@ export class SyncEngine {
       pushActivityHead: activityHead,
     }
   }
+}
+
+/** Maps every item, in order, with at most `limit` calls running at once. */
+async function mapAtMost<T, R>(limit: number, items: T[], map: (item: T) => Promise<R>): Promise<R[]> {
+  const results: R[] = []
+  let next = 0
+  const worker = async () => {
+    while (next < items.length) {
+      const index = next++
+      results[index] = await map(items[index]!)
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker))
+  return results
 }

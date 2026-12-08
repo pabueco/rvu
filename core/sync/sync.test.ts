@@ -162,6 +162,10 @@ describe('wantsPushActivity', () => {
     expect(wantsPushActivity(snapshot(pr(1), { events: [forced] }), false)).toBe(false)
   })
 
+  it('skips it for a closed PR, whose pushes were read while it was open', () => {
+    expect(wantsPushActivity(snapshot(pr(1, 't1', { status: 'closed' })), false)).toBe(false)
+  })
+
   it('wants it for an opened PR without code threads', () => {
     expect(wantsPushActivity(snapshot(pr(1)), true)).toBe(true)
   })
@@ -614,7 +618,7 @@ describe('SyncEngine', () => {
     expect(engine.all()[0]!.detailUpdatedAt).toBe('t1')
   })
 
-  it("asks for a batch's push activity all at once", async () => {
+  it("asks for a batch's push activity four PRs at a time", async () => {
     const { host, engine } = setup()
     let asking = 0
     let mostAtOnce = 0
@@ -625,9 +629,10 @@ describe('SyncEngine', () => {
       asking--
       return []
     }
-    host.pulls = [pr(1), pr(2), pr(3)]
+    host.pulls = [pr(1), pr(2), pr(3), pr(4), pr(5), pr(6)]
     await engine.sync('o/r')
-    expect(mostAtOnce).toBe(3)
+    expect(mostAtOnce).toBe(4)
+    expect(engine.all().every(s => s.pushActivityHead === s.pr.headOid)).toBe(true)
   })
 
   it('stops on a rate limit from push activity', async () => {
