@@ -264,6 +264,13 @@ describe('prLines', () => {
       reviewRequestedBy: { jonas: 'me' },
     })
     expect(requests(mine)).toMatchObject([{ action: 'asked jonas to review', actor: me, stats: null }])
+
+    const named = (reviewRequests: PullRequest['reviewRequests'], events: ConvEvent[] = []) =>
+      snapshot(pr(1, { author: me, reviewRequests }), { events, reviewRequestedAt: { 'jonas-k': t(3) } })
+    const jonasK: Actor = { login: 'Jonas-K', kind: 'user' }
+    expect(requests(named([{ kind: 'user', login: 'Jonas-K' }]))[0]!.action).toBe('asked Jonas-K to review')
+    expect(requests(named([], [review(p, jonasK, t(4), 'APPROVED')]))[0]!.action).toBe('asked Jonas-K to review')
+    expect(requests(named([]))[0]!.action).toBe('asked jonas-k to review')
   })
 
   it('lists opening, and merging or closing with who did it', () => {
@@ -411,7 +418,7 @@ describe('buildActivity', () => {
 
     expect(dates(page)).toEqual(['2026-11-30', '2026-11-27'])
     expect(page.days.map(day => day.name)).toEqual(['Today', 'Friday'])
-    expect(page.earlier).toEqual({ date: '2026-11-25', name: 'Wednesday' })
+    expect(page.earlier).toEqual({ name: 'Wednesday' })
     expect(page.end).toBeNull()
   })
 
@@ -432,7 +439,7 @@ describe('buildActivity', () => {
     const page = build({ snapshots: [s], earlierDays: 1 })
 
     expect(dates(page)).toEqual(['2026-12-03', '2026-12-02', '2026-12-01'])
-    expect(page.earlier).toEqual({ date: '2026-11-30', name: 'Monday' })
+    expect(page.earlier).toEqual({ name: 'Monday' })
   })
 
   it('ends at two weeks', () => {

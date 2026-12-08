@@ -22,6 +22,7 @@ import { isYourMove } from '@core/domain/stackTurn'
 import { DEFAULT_POLICY, hasGraphiteComment, type StatePolicy } from '@core/domain/threadState'
 import { deriveThreadViews, type ThreadView } from '@core/domain/threadView'
 import type { PullRequest, PullSnapshot } from '@core/domain/types'
+import type { ActivityStack } from '@core/views/activity'
 import { type FilterableFolder, folderById, isFilterable, isThreadFolder } from '@core/views/folders'
 import { buildOverviewItems, groupByTurn, type OverviewItem } from '@core/views/overview'
 import { filterByRole, roleCounts, type RoleCounts } from '@core/views/roleFilter'
@@ -40,7 +41,6 @@ import {
   type ViewDefinition,
   type ViewGroup,
   viewOf,
-  type StackLookup,
   waitingView,
 } from '@core/views/threadViews'
 import { overviewRepoPreference, providerModesPreference } from '../preferences/settings'
@@ -154,14 +154,22 @@ export function stackContaining(prKey: string): StackView | null {
   return stackViews.value.get(repo)?.find(stack => stack.members.some(m => m.pr.key === prKey)) ?? null
 }
 
-const stackLookup = (stack: StackView | null): StackLookup | null =>
-  stack && { key: stack.key, title: stack.title, prKeys: stack.members.map(m => m.pr.key) }
+/** A stack as the thread views and Activity look it up: its key, title, PRs top first, and tone. */
+export const stackLookup = (stack: StackView): ActivityStack => ({
+  key: stack.key,
+  title: stack.title,
+  prKeys: stack.members.map(m => m.pr.key),
+  tone: stack.tone,
+})
 
 const currentView = computed(() =>
   viewOf(
     selection.value,
     prKey => snapshots.value.get(prKey)?.pr,
-    prKey => stackLookup(stackContaining(prKey)),
+    prKey => {
+      const stack = stackContaining(prKey)
+      return stack && stackLookup(stack)
+    },
   ),
 )
 

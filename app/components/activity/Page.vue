@@ -5,12 +5,11 @@ import { flatLines, type ActivityCategory, type ActivityDay, type ActivityEntry 
 import { ACTIVITY_CATEGORIES } from '~/lib/badges'
 import { ALL_REPOS, pickedRepo, repoPickerItems } from '~/lib/repoPicker'
 import { clockTime } from '~/lib/time'
-import { openExternal } from '~/platform/tauri'
 
 // Activity: what happened on the viewer's PRs, by day, newest first, to be read rather than
 // worked through. It can narrow to one PR or stack, back to the day it was opened.
 
-const { repos, snapshots, prHeaderOf, openPr, openStack } = useWorkspace()
+const { repos, snapshots, prHeaderOf } = useWorkspace()
 const {
   activityFilter,
   setActivityFilter,
@@ -19,7 +18,7 @@ const {
   activitySeenAt,
   setActivityRepo,
 } = usePreferences()
-const { page, followed, flat, repo, cursor, showEarlier, leaveFollow, markSeen } = useActivityPage()
+const { page, followed, flat, repo, cursor, showEarlier, openSubject, leaveFollow, moveSeenToNow } = useActivityPage()
 
 const repoItems = computed(() => repoPickerItems(repos.value))
 const pickRepo = (value: string) => void setActivityRepo(pickedRepo(value))
@@ -60,15 +59,13 @@ const crumbs = computed<BreadcrumbItem[]>(() =>
 const openButton = computed(() => {
   const subject = followed.value
   if (!subject) return null
-  if (subject.kind === 'stack') {
-    return { label: 'Open in stack view', icon: 'i-lucide-layers', open: () => openStack(subject.stack.prKeys[0]!) }
-  }
 
-  const pr = snapshots.value.get(subject.prKey)?.pr
-  if (pr && pr.status !== 'open') {
-    return { label: 'Open on GitHub', icon: 'i-lucide-external-link', open: () => void openExternal(pr.url) }
+  const open = () => openSubject(subject)
+  if (subject.kind === 'stack') return { label: 'Open in stack view', icon: 'i-lucide-layers', open }
+  if (snapshots.value.get(subject.prKey)?.pr.status === 'open') {
+    return { label: 'Open in PR view', icon: 'i-lucide-git-pull-request', open }
   }
-  return { label: 'Open in PR view', icon: 'i-lucide-git-pull-request', open: () => openPr(subject.prKey) }
+  return { label: 'Open on GitHub', icon: 'i-lucide-external-link', open }
 })
 
 /** In blue, as the unread dots, since it marks what's new to the viewer. */
@@ -116,9 +113,9 @@ const endText = computed(() => {
 // "You were here" moves up to now when the viewer leaves, so it stays put while they read.
 const windowFocused = useWindowFocus()
 watch(windowFocused, focused => {
-  if (!focused) markSeen()
+  if (!focused) moveSeenToNow()
 })
-onBeforeUnmount(markSeen)
+onBeforeUnmount(moveSeenToNow)
 
 // Escape leaves following, unless something else, such as an open menu, used it.
 useHotkeys([

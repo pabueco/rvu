@@ -11,7 +11,7 @@ import { stepItem } from '@core/views/navigation'
 import { openExternal } from '~/platform/tauri'
 import { local, repos, selection, snapshots, viewer } from './workspace/state'
 import { openInPrView, openPr, openStack, select } from './workspace/navigation'
-import { findThread, policy, roleOf, stackViews } from './workspace/views'
+import { findThread, policy, roleOf, stackLookup, stackViews } from './workspace/views'
 
 const MINUTE_MS = 60_000
 
@@ -43,12 +43,7 @@ const { activityRepo, activityFilter, activityPeople, activityCategories, activi
 const stackByPr = computed(() => {
   const byPr = new Map<string, ActivityStack>()
   for (const stack of [...stackViews.value.values()].flat()) {
-    const lookup: ActivityStack = {
-      key: stack.key,
-      title: stack.title,
-      prKeys: stack.members.map(m => m.pr.key),
-      tone: stack.tone,
-    }
+    const lookup = stackLookup(stack)
     for (const prKey of lookup.prKeys) byPr.set(prKey, lookup)
   }
   return byPr
@@ -125,12 +120,16 @@ function step(direction: 1 | -1) {
   lastIndex = stops.value.indexOf(next)
 }
 
-function openEntry(entry: ActivityEntry) {
-  cursor.value = entry.key
-  const { subject } = entry
+/** A PR or stack in its own view, or a PR that isn't open on the host. */
+function openSubject(subject: FollowedSubject) {
   if (subject.kind === 'stack') openStack(subject.stack.prKeys[0]!)
   else if (isOpen(subject.prKey)) openPr(subject.prKey)
   else openOnHost(subject.prKey, undefined)
+}
+
+function openEntry(entry: ActivityEntry) {
+  cursor.value = entry.key
+  openSubject(entry.subject)
 }
 
 function openHighlighted() {
@@ -182,7 +181,7 @@ function showEarlier() {
   earlierDays.value++
 }
 
-function markSeen() {
+function moveSeenToNow() {
   void setActivitySeenAt(new Date().toISOString())
 }
 
@@ -200,11 +199,12 @@ export function useActivityPage() {
     cursor,
     step,
     openHighlighted,
+    openSubject,
     openEntry,
     openLine,
     openComment,
     follow,
     leaveFollow,
-    markSeen,
+    moveSeenToNow,
   }
 }

@@ -36,7 +36,7 @@ interface LineBase {
   /** What they did, after their name: "replied in export.ts:11", "pushed 2 commits". Empty beside a verdict badge. */
   action: string
   unread: boolean
-  /** The PRs it's on with their places in the stack, bottom first. Set by Task 5 in a stack entry of several PRs, else empty. */
+  /** The PRs it's on with their places in the stack, bottom first. Set in a stack entry of several PRs, else empty. */
   places: { prKey: string; place: number }[]
 }
 
@@ -127,7 +127,7 @@ const isPrRecord = (event: ActivityEvent): event is PrRecord => RECORD_KINDS.has
 
 const byTime = (a: { at: string }, b: { at: string }) => Date.parse(a.at) - Date.parse(b.at)
 
-/** One PR's lines from its events, already filtered and in range, oldest first. Task 5 calls it per PR and day. */
+/** One PR's lines from its events, already filtered and in range, oldest first. The page forms them a day at a time. */
 export function prLines(s: PullSnapshot, events: ActivityEvent[], context: LineContext): ActivityLine[] {
   const scope: PrScope = { ...context, s, threads: new Map(s.threads.map(thread => [thread.key, thread])) }
   const sorted = [...events].sort(byTime)
@@ -292,7 +292,9 @@ function requestAction(
   request: Extract<PrRecord, { kind: 'request' }>,
   { s, viewer }: PrScope,
 ): { action: string; stats: PullRequest['stats'] } {
-  if (!sameLogin(request.reviewer, viewer.login)) return { action: `asked ${request.reviewer} to review`, stats: null }
+  if (!sameLogin(request.reviewer, viewer.login)) {
+    return { action: `asked ${reviewerName(request.reviewer, s)} to review`, stats: null }
+  }
 
   const reviewedBefore = s.events.some(
     event =>
@@ -302,6 +304,14 @@ function requestAction(
       Date.parse(event.at) < Date.parse(request.at),
   )
   return { action: reviewedBefore ? 'asked for your review again' : 'requested your review', stats: s.pr.stats }
+}
+
+/** A reviewer as GitHub writes their login, since the request times are keyed in lowercase. */
+function reviewerName(key: string, { pr, events }: PullSnapshot): string {
+  for (const request of pr.reviewRequests) {
+    if (request.kind === 'user' && sameLogin(request.login, key)) return request.login
+  }
+  return events.find(event => sameLogin(event.actor?.login, key))?.actor?.login ?? key
 }
 
 /** Who did it, as in the Files tab's Comments menu. */
@@ -362,23 +372,20 @@ export interface ActivityDay {
   seenBefore: number | null
 }
 
-/** Lines per person, counted as the Files tab's Comments menu counts comments. */
-export type PeopleCounts = AuthorCounts
-
 export interface ActivityPage {
   days: ActivityDay[]
   /** The next earlier day with activity, for "Show Thursday". Null when following. */
-  earlier: { date: string; name: string } | null
+  earlier: { name: string } | null
   /** What the page ends with when nothing earlier is left. */
   end: 'twoWeeks' | 'prStart' | null
   /** Entries in the days shown, per role. Null while following, which hides the role filter. */
   roleCounts: RoleCounts | null
-  /** Lines in the days shown, before the People filter. */
-  people: PeopleCounts
+  /** Lines in the days shown per person, before the People filter, as the Files tab's Comments menu counts comments. */
+  people: AuthorCounts
 }
 
-export const ACTIVITY_DAYS = 14
-export const STACK_PUSH_WINDOW_MS = 10 * 60_000
+const ACTIVITY_DAYS = 14
+const STACK_PUSH_WINDOW_MS = 10 * 60_000
 
 /** Today, the first day the page reaches back to, and the day of a time, all in the viewer's time zone. */
 interface Calendar {
@@ -488,7 +495,7 @@ function shownDays(active: string[], { follow, earlierDays }: ActivityInput, tod
   const next = before[count]
   return {
     dates: [today, ...before.slice(0, count)],
-    earlier: next ? { date: next, name: dayName(next, today) } : null,
+    earlier: next ? { name: dayName(next, today) } : null,
     end: next ? null : 'twoWeeks',
   }
 }
@@ -731,7 +738,7 @@ function countRoles(dated: DatedLine[], dates: string[], input: ActivityInput): 
   return { all: count('all'), mine: count('mine'), reviewing: count('reviewing') }
 }
 
-function countPeople(lines: ActivityLine[], { viewer, policy }: ActivityInput): PeopleCounts {
+function countPeople(lines: ActivityLine[], { viewer, policy }: ActivityInput): AuthorCounts {
   // A deleted account is no one to pick.
   const actors = lines.flatMap(line => (line.actor ? [line.actor] : []))
   return countAuthors(actors, { countedBots: policy.countedBots, viewerLogin: viewer.login })

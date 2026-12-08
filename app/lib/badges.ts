@@ -36,6 +36,12 @@ export const ACTIVITY_ACTION_TEXT: Partial<Record<ActivityLine['kind'], string>>
   closed: PR_STATE_BADGES.closed.text,
 }
 
+/** What came of a review comment's thread, as Activity's comment headers say it. */
+export const THREAD_OUTCOME_BADGES = {
+  resolved: { icon: 'i-lucide-check', label: 'Resolved' },
+  outdated: { icon: 'i-lucide-history', label: 'Outdated' },
+} as const satisfies Record<string, { icon: string; label: string }>
+
 /** The verdicts every place that shows a review says the same way. The rest stay beside their users. */
 export const REVIEW_BADGES = {
   approved: { icon: 'i-lucide-circle-check', color: 'success', text: 'text-success' },

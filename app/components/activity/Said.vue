@@ -3,6 +3,7 @@ import { lineSpan } from '@core/domain/codeLocation'
 import type { ConvEvent, ThreadRecord } from '@core/domain/types'
 import { plural } from '@core/domain/words'
 import type { ActivityComment } from '@core/views/activity'
+import { THREAD_OUTCOME_BADGES } from '~/lib/badges'
 
 // What someone said, in a quiet box under their line. A review's comment starts with where
 // it is and what came of it. A long one folds as a long code block does.
@@ -14,8 +15,8 @@ const FOLD_AFTER_LINES = 8
 
 /** What came of the comment's thread. Resolving says more than the code having moved on. */
 function outcomeOf(thread: ThreadRecord) {
-  if (thread.isResolved) return { icon: 'i-lucide-check', label: 'Resolved' }
-  if (thread.isOutdated) return { icon: 'i-lucide-history', label: 'Outdated' }
+  if (thread.isResolved) return THREAD_OUTCOME_BADGES.resolved
+  if (thread.isOutdated) return THREAD_OUTCOME_BADGES.outdated
   return null
 }
 
