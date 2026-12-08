@@ -411,10 +411,10 @@ function entryStack(line: ActivityLine, { follow, stackOf }: ActivityInput): Act
 }
 
 function toEntry({ group, stack, lines }: Run): ActivityEntry {
-  const newest = lines[0]!
-  const key = `${group}:${newest.key}`
+  // Keyed by its oldest line, as new lines only join on top, so its folds and highlight stay put.
+  const key = `${group}:${lines.at(-1)!.key}`
   const one = [{ key, pr: null, lines }]
-  if (!stack) return { key, subject: { kind: 'pr', prKey: newest.prKey }, sections: one }
+  if (!stack) return { key, subject: { kind: 'pr', prKey: lines[0]!.prKey }, sections: one }
 
   const prKeys = stack.prKeys.filter(prKey => lines.some(line => prKeysOf(line).includes(prKey)))
   const subject = { kind: 'stack', stack, prKeys } as const
@@ -422,7 +422,10 @@ function toEntry({ group, stack, lines }: Run): ActivityEntry {
   return { key, subject, sections: prKeys.length > 1 ? sectionsByPr(lines, stack) : one }
 }
 
-/** A stack entry's lines by PR, each section placed by its newest line. A joined line stands on its own. */
+/**
+ * A stack entry's lines by PR, each section placed by its newest line and keyed by its oldest,
+ * as the entry is. A joined line stands on its own.
+ */
 function sectionsByPr(lines: ActivityLine[], stack: ActivityStack): ActivitySection[] {
   const sections: ActivitySection[] = []
   const byPr = new Map<string, ActivitySection>()
@@ -438,7 +441,7 @@ function sectionsByPr(lines: ActivityLine[], stack: ActivityStack): ActivitySect
     if (pr) byPr.set(pr.prKey, section)
     sections.push(section)
   }
-  return sections
+  return sections.map(section => ({ ...section, key: section.lines.at(-1)!.key }))
 }
 
 /** A day's lines as the page lists them, newest first. Following one PR, each is its own entry. */

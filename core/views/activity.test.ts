@@ -345,6 +345,23 @@ describe('buildActivity', () => {
     expect(entries(page)[0]!.sections).toMatchObject([{ pr: null }])
   })
 
+  it('keeps an entry and its sections keyed the same when newer lines join them', () => {
+    const stackOf = lookup(newStack(2, 1))
+    const bottom = talk(1, [[anna, t(1)]])
+    const top = talk(2, [[anna, t(2)]])
+    const later = (s: PullSnapshot, at: string) => ({
+      ...s,
+      events: [...s.events, comment(s.threads[0]!.key, s.pr.key, anna, at)],
+    })
+
+    const before = entries(build({ snapshots: [bottom, top], stackOf }))[0]!
+    const after = entries(build({ snapshots: [later(bottom, t(3)), later(top, t(4))], stackOf }))[0]!
+
+    expect(linesOf(after)).toHaveLength(4)
+    expect(after.key).toBe(before.key)
+    expect(after.sections.map(section => section.key)).toEqual(before.sections.map(section => section.key))
+  })
+
   it('counts entries per role, each as its tab would show them', () => {
     const roles: Record<string, PrRole> = { 'o/r#1': 'mine', 'o/r#2': 'reviewing', 'o/r#3': 'involved' }
     const snapshots = [
