@@ -1,24 +1,15 @@
 <script setup lang="ts">
-import type { BreadcrumbItem } from '@nuxt/ui'
 import { useHotkeys } from '@tanstack/vue-hotkeys'
-import { flatLines, type ActivityDay, type ActivityEntry } from '@core/views/activity'
-import type { ActivityCategory } from '@core/views/activityLines'
-import { ACTIVITY_CATEGORIES } from '~/lib/badges'
+import { flatLines, type ActivityDay, type ActivityEntry, type FollowedSubject } from '@core/views/activity'
 import { ALL_REPOS, pickedRepo, repoPickerItems } from '~/lib/repoPicker'
 import { clockTime } from '~/lib/time'
+import type { PageCrumb } from '../PageBar.vue'
 
 // Activity: what happened on the viewer's PRs, by day, newest first, to be read rather than
 // worked through. It can narrow to one PR or stack, back to the day it was opened.
 
 const { repos, prHeaderOf } = useWorkspace()
-const {
-  activityFilter,
-  setActivityFilter,
-  activityCategories,
-  setActivityCategories,
-  activitySeenAt,
-  setActivityRepo,
-} = usePreferences()
+const { activityFilter, setActivityFilter, activitySeenAt, setActivityRepo } = usePreferences()
 const {
   page,
   followed,
@@ -36,38 +27,26 @@ const {
 const repoItems = computed(() => repoPickerItems(repos.value))
 const pickRepo = (value: string) => void setActivityRepo(pickedRepo(value))
 
-const categoryItems = Object.entries(ACTIVITY_CATEGORIES).map(([value, { icon, label }]) => ({ value, icon, label }))
-const isCategory = (value: string): value is ActivityCategory => Object.hasOwn(ACTIVITY_CATEGORIES, value)
-const pickCategories = (values: string[]) => void setActivityCategories(values.filter(isCategory))
+/** A PR's glyph, or a stack's in its tone, for the rail and the followed crumb. */
+const glyphOf = (subject: FollowedSubject | ActivityEntry['subject']) =>
+  subject.kind === 'stack'
+    ? ({ kind: 'stack', tone: subject.stack.tone } as const)
+    : ({ kind: 'pr', prKey: subject.prKey } as const)
 
-/** What's followed, as the breadcrumb names it and its glyph shows it. */
-const followedCrumb = computed(() => {
+/** Back to all activity, then what's followed, with its glyph. */
+const followedCrumbs = computed<PageCrumb[] | null>(() => {
   const subject = followed.value
   if (!subject) return null
-  if (subject.kind === 'stack') {
-    return { label: subject.stack.title, glyph: { kind: 'stack', tone: subject.stack.tone } as const }
-  }
-  return {
-    label: prHeaderOf(subject.prKey)?.title ?? subject.prKey,
-    glyph: { kind: 'pr', prKey: subject.prKey } as const,
-  }
+
+  const label = subject.kind === 'stack' ? subject.stack.title : (prHeaderOf(subject.prKey)?.title ?? subject.prKey)
+  return [
+    { label: 'Activity', onClick: leaveFollow },
+    { label, glyph: glyphOf(subject) },
+  ]
 })
 
-/** At the title's size. Only the followed crumb gives way to a narrow window. */
-const crumbUi = { item: 'shrink-0 last:shrink', link: 'text-xl', separatorIcon: 'size-5' }
 /** The wrapper starts level with the circle, so the circle's middle meets the title row's (both 28px). */
 const timelineUi = { wrapper: 'min-w-0 mt-0 pb-5' }
-
-// UBreadcrumb renders a crumb with only an onClick as a span, which a keyboard can't reach,
-// so "Activity" gets a link inside.
-const crumbs = computed<BreadcrumbItem[]>(() =>
-  followedCrumb.value
-    ? [
-        { label: 'Activity', slot: 'activity' },
-        { label: followedCrumb.value.label, slot: 'followed' },
-      ]
-    : [],
-)
 
 /** Where what's followed has its own page. */
 const openButton = computed(() => {
@@ -110,11 +89,6 @@ const timelineItems = (day: ActivityDay) =>
 const flatDay = (day: ActivityDay) =>
   flatLines(day).map((line, index) => ({ line, seenAfter: index === (day.seenBefore ?? 0) - 1 }))
 
-const glyphOf = ({ subject }: ActivityEntry) =>
-  subject.kind === 'stack'
-    ? ({ kind: 'stack', tone: subject.stack.tone } as const)
-    : ({ kind: 'pr', prKey: subject.prKey } as const)
-
 const showEarlierLabel = computed(() => (page.value.earlier ? `Show ${page.value.earlier.name}` : null))
 
 const endText = computed(() => {
@@ -149,63 +123,10 @@ useHotkeys([
 
 <template>
   <section class="flex min-h-0 flex-1 flex-col" aria-label="Activity">
-    <!-- Stays put while the days scroll under it, edged as the PR and stack pages' bars are. -->
-    <header class="flex h-11 shrink-0 items-center gap-2 border-b border-default px-5">
-      <template v-if="followedCrumb">
-        <UBreadcrumb :items="crumbs" color="neutral" class="min-w-0" :ui="crumbUi">
-          <template #activity="{ item }: { item: BreadcrumbItem }">
-            <ULink
-              raw
-              class="cursor-pointer rounded-md hover:text-default focus-visible:outline-2 focus-visible:outline-primary/50"
-              @click="leaveFollow"
-            >
-              {{ item.label }}
-            </ULink>
-          </template>
-          <template #followed-leading>
-            <StatusGlyph :subject="followedCrumb.glyph" />
-          </template>
-        </UBreadcrumb>
-        <span class="flex-1" />
-      </template>
-
-      <template v-else>
-        <h2 class="mr-4 text-xl font-semibold text-highlighted">Activity</h2>
-        <USelect
-          v-if="repos.length > 1"
-          :model-value="repo ?? ALL_REPOS"
-          :items="repoItems"
-          variant="ghost"
-          :ui="{ base: 'text-muted', content: 'min-w-fit' }"
-          aria-label="Repo"
-          @update:model-value="pickRepo($event as string)"
-        />
-        <div class="grid flex-1 place-items-center">
-          <RoleFilter
-            v-if="page.roleCounts"
-            :model-value="activityFilter"
-            :counts="page.roleCounts"
-            keyed
-            @update:model-value="setActivityFilter"
-          />
-        </div>
-      </template>
-
+    <!-- Both bars stay put while the days scroll under them, edged as the PR and stack pages' are. -->
+    <PageBar v-if="followedCrumbs" :items="followedCrumbs">
       <ActivityPeopleSelect />
-      <USelectMenu
-        :model-value="activityCategories"
-        :items="categoryItems"
-        value-key="value"
-        multiple
-        :search-input="false"
-        placeholder="Everything"
-        icon="i-lucide-list-filter"
-        variant="ghost"
-        :ui="{ base: 'text-muted', placeholder: 'text-muted', content: 'min-w-60' }"
-        aria-label="What"
-        @update:model-value="pickCategories"
-      />
-
+      <ActivityWhatSelect />
       <UButton
         v-if="openButton"
         :label="openButton.label"
@@ -215,6 +136,30 @@ useHotkeys([
         class="ms-2"
         @click="openButton.open"
       />
+    </PageBar>
+
+    <header v-else class="flex h-11 shrink-0 items-center gap-2 border-b border-default px-4">
+      <h2 class="mr-4 text-xl font-semibold text-highlighted">Activity</h2>
+      <USelect
+        v-if="repos.length > 1"
+        :model-value="repo ?? ALL_REPOS"
+        :items="repoItems"
+        variant="ghost"
+        :ui="{ base: 'text-muted', content: 'min-w-fit' }"
+        aria-label="Repo"
+        @update:model-value="pickRepo($event as string)"
+      />
+      <div class="grid flex-1 place-items-center">
+        <RoleFilter
+          v-if="page.roleCounts"
+          :model-value="activityFilter"
+          :counts="page.roleCounts"
+          keyed
+          @update:model-value="setActivityFilter"
+        />
+      </div>
+      <ActivityPeopleSelect />
+      <ActivityWhatSelect />
     </header>
 
     <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-4">
@@ -249,7 +194,7 @@ useHotkeys([
                   @click="toggleCollapsed(item.entry.key)"
                 >
                   <StatusGlyph
-                    :subject="glyphOf(item.entry)"
+                    :subject="glyphOf(item.entry.subject)"
                     size="md"
                     class="group-hover/fold:hidden group-focus-visible/fold:hidden"
                   />

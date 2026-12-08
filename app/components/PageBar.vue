@@ -8,11 +8,12 @@ export type PageCrumb = BreadcrumbItem & { glyph?: StatusGlyphSubject }
 </script>
 
 <script setup lang="ts">
-// The bar on top of PR and stack pages: where the page sits, its ⋯ menu, and whatever the
-// page puts at the end. Only the last crumb gives way to a narrow window.
+// The bar on top of PR, stack and followed Activity pages: where the page sits, its ⋯ menu
+// when it has one, and whatever the page puts at the end. Only the last crumb gives way to a
+// narrow window.
 const props = defineProps<{
   items: PageCrumb[]
-  menu: (DropdownMenuItem & { shortcut?: ShortcutId })[][]
+  menu?: (DropdownMenuItem & { shortcut?: ShortcutId })[][]
 }>()
 
 // UBreadcrumb renders a crumb with only an onClick as a span, which a keyboard can't reach.
@@ -45,7 +46,7 @@ const crumbUi = {
       </template>
     </UBreadcrumb>
 
-    <UDropdownMenu :items="menu" :content="{ align: 'start' }">
+    <UDropdownMenu v-if="menu" :items="menu" :content="{ align: 'start' }">
       <AppTooltip text="More">
         <UButton
           icon="i-lucide-ellipsis"
