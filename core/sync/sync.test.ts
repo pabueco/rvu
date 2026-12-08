@@ -469,6 +469,39 @@ describe('SyncEngine', () => {
     expect(engine.all().find(s => s.pr.number === 2)!.pr).toMatchObject({ merged: true, closedBy: anna })
   })
 
+  it('reads a read PR that closed without its outcome once, as one closed before that was read', async () => {
+    const { host, engine, store, clock } = setup(1)
+    const closedUnread = snapshot(pr(2, 't1', { status: 'closed' }))
+    store.snapshots.set(closedUnread.pr.key, closedUnread)
+    await engine.load()
+    host.pulls = [pr(1)]
+    host.closed = [pr(2, 't3', { status: 'closed', merged: true, closedAt: 't3', closedBy: anna })]
+    await engine.sync('o/r')
+    expect(engine.get('o/r#2')!.pr).toMatchObject({ merged: true, closedBy: anna })
+
+    host.fetchCalls = []
+    clock.now = 2
+    await engine.sync('o/r')
+    expect(host.fetchCalls.flat()).not.toContain('n2')
+  })
+
+  it('asks about a closed PR the host no longer returns once per session', async () => {
+    const { host, engine, store, clock } = setup(1)
+    const gone = snapshot(pr(2, 't1', { status: 'closed' }))
+    store.snapshots.set(gone.pr.key, gone)
+    await engine.load()
+    host.pulls = [pr(1)]
+    await engine.sync('o/r')
+    expect(host.fetchCalls.flat()).toContain('n2')
+
+    host.fetchCalls = []
+    host.etag = 'e2'
+    host.pulls = [pr(1, 't2')]
+    clock.now = 2
+    await engine.sync('o/r')
+    expect(host.fetchCalls.flat()).not.toContain('n2')
+  })
+
   it('does not retry forever on a PR the host stopped returning', async () => {
     const { host, engine, clock } = setup(1)
     host.pulls = [pr(1)]

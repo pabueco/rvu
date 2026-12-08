@@ -1,3 +1,4 @@
+import { outcomeUnknown } from '../domain/prStatus'
 import { keysByRepo, type PullRequest } from '../domain/types'
 import { prOf, type LocalWorktree } from '../domain/worktrees'
 
@@ -78,9 +79,7 @@ export function prsToRecheck(
   rows: Pick<WorktreeRow, 'pr' | 'cached'>[],
   isAsked: (prKey: string) => boolean,
 ): Map<string, string[]> {
-  const stale = rows.flatMap(({ pr, cached }) =>
-    pr && cached && pr.status === 'closed' && !pr.closedAt && !isAsked(pr.key) ? [pr] : [],
-  )
+  const stale = rows.flatMap(({ pr, cached }) => (pr && cached && outcomeUnknown(pr) && !isAsked(pr.key) ? [pr] : []))
   return keysByRepo(stale)
 }
 

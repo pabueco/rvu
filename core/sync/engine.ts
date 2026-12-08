@@ -1,3 +1,4 @@
+import { outcomeUnknown } from '../domain/prStatus'
 import { deriveRole, ROLE_ORDER } from '../domain/roles'
 import {
   detailsBehind,
@@ -94,6 +95,8 @@ export class SyncEngine {
   private readonly snapshots = new Map<string, PullSnapshot>()
   /** PRs the viewer opened this session, whose push activity is always read. */
   private readonly opened = new Set<string>()
+  /** Closed PRs read for their outcome this session, so one the host no longer returns is asked about once. */
+  private readonly outcomesAsked = new Set<string>()
   private readonly running = new Map<string, Promise<SyncResult>>()
   private readonly lastSweepAt = new Map<string, number>()
   private readonly lastSignalsSweepAt = new Map<string, number>()
@@ -319,6 +322,7 @@ export class SyncEngine {
       await this.refreshInvolved(repo, false)
       // Still finish anything an earlier run left behind.
       await this.fetchPendingDetails(repo, batchSize)
+      await this.readOutcomes(repo)
       await this.sweepThreadStates(repo)
       return { repo, notModified: true, pushed: [] }
     }
@@ -344,14 +348,12 @@ export class SyncEngine {
 
     const changed: PullSnapshot[] = []
     for (const pr of [...diff.added, ...diff.updated]) changed.push(this.mergeIndexEntry(pr))
-    const closedNow: PullSnapshot[] = []
     for (const key of diff.gone) {
       const prior = this.snapshots.get(key)
       if (!prior) continue
       const closed: PullSnapshot = { ...prior, pr: { ...prior.pr, status: 'closed' } }
       this.snapshots.set(key, closed)
       changed.push(closed)
-      closedNow.push(closed)
     }
 
     if (changed.length) {
@@ -368,15 +370,23 @@ export class SyncEngine {
     const news = [...diff.added, ...diff.updated].some(p => !this.wantsDetail(this.snapshots.get(p.key)!))
     await this.refreshInvolved(repo, news)
     await this.fetchPendingDetails(repo, batchSize)
-    // The index can't say whether a PR was merged or who closed it, so read once more
-    // every PR whose conversation we read. Its involvement may be gone by now, as search lists open PRs only.
-    await this.fetchDetailsFor(
-      repo,
-      closedNow.filter(s => s.detailUpdatedAt !== null),
-    )
+    await this.readOutcomes(repo)
     await this.sweepThreadStates(repo)
 
     return { repo, notModified: false, pushed: diff.pushed.map(p => p.key) }
+  }
+
+  /**
+   * The index can't say whether a PR was merged or who closed it, so every closed PR whose
+   * conversation was read is read once more. Its involvement may be gone by now, as search
+   * lists open PRs only. This also catches PRs that closed before this was read.
+   */
+  private async readOutcomes(repo: string) {
+    const unknown = this.forRepo(repo).filter(
+      s => s.detailUpdatedAt !== null && outcomeUnknown(s.pr) && !this.outcomesAsked.has(s.pr.key),
+    )
+    await this.fetchDetailsFor(repo, unknown)
+    for (const s of unknown) this.outcomesAsked.add(s.pr.key)
   }
 
   /** Catches resolves and unresolves, which leave `updatedAt` alone. */
