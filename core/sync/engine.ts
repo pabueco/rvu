@@ -344,12 +344,14 @@ export class SyncEngine {
 
     const changed: PullSnapshot[] = []
     for (const pr of [...diff.added, ...diff.updated]) changed.push(this.mergeIndexEntry(pr))
+    const closedNow: PullSnapshot[] = []
     for (const key of diff.gone) {
       const prior = this.snapshots.get(key)
       if (!prior) continue
       const closed: PullSnapshot = { ...prior, pr: { ...prior.pr, status: 'closed' } }
       this.snapshots.set(key, closed)
       changed.push(closed)
+      closedNow.push(closed)
     }
 
     if (changed.length) {
@@ -366,6 +368,8 @@ export class SyncEngine {
     const news = [...diff.added, ...diff.updated].some(p => !this.wantsDetail(this.snapshots.get(p.key)!))
     await this.refreshInvolved(repo, news)
     await this.fetchPendingDetails(repo, batchSize)
+    // The index can't say whether a PR was merged or who closed it, so read it once more.
+    await this.fetchDetailsFor(repo, closedNow.filter(s => this.wantsDetail(s)))
     await this.sweepThreadStates(repo)
 
     return { repo, notModified: false, pushed: diff.pushed.map(p => p.key) }

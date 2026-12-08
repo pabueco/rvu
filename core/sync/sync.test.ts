@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ConvEvent, PrSignals, PullRequest, PullSnapshot, PushActivity, Viewer } from '../domain/types'
+import { anna } from '../testing/builders'
 import { diffIndex } from './diffIndex'
 import { patchSignals, patchThreadStates, SyncEngine, type SyncProgress } from './engine'
 import {
@@ -133,19 +134,13 @@ describe('buildPushEvents', () => {
 })
 
 describe('wantsPushActivity', () => {
-  const thread = { kind: 'code' } as PullSnapshot['threads'][number]
-
-  it('skips PRs with no code threads', () => {
-    expect(wantsPushActivity(snapshot(pr(1)), false)).toBe(false)
-  })
-
-  it('wants it for a plain-pushed PR with threads', () => {
-    expect(wantsPushActivity(snapshot(pr(1), { threads: [thread] }), false)).toBe(true)
+  it('wants it for any plain-pushed PR', () => {
+    expect(wantsPushActivity(snapshot(pr(1)), false)).toBe(true)
   })
 
   it('skips it when the head came in through a force-push', () => {
     const forced: ConvEvent = { id: 'f', kind: 'force_push', prKey: 'o/r#1', at: 't', actor: null, commit: 'h1' }
-    expect(wantsPushActivity(snapshot(pr(1), { threads: [thread], events: [forced] }), false)).toBe(false)
+    expect(wantsPushActivity(snapshot(pr(1), { events: [forced] }), false)).toBe(false)
   })
 
   it('wants it for an opened PR without code threads', () => {
@@ -213,6 +208,8 @@ class MemoryStore implements Store {
 
 class FakeHost implements HostAdapter {
   pulls: PullRequest[] = []
+  /** PRs that left the index. Detail reads still find them. */
+  closed: PullRequest[] = []
   etag = 'e1'
   pageSize = 100
   listCalls: { page: number; etag: string | null }[] = []
@@ -307,7 +304,7 @@ class FakeHost implements HostAdapter {
   fetchPulls = async (_repo: string, ids: string[]) => {
     this.fetchCalls.push(ids)
     if (this.failOverSize !== null && ids.length > this.failOverSize) throw new HostError('server', '502')
-    return this.pulls
+    return [...this.pulls, ...this.closed]
       .filter(p => ids.includes(p.nodeId) && !this.dropped.has(p.nodeId))
       .map(p => snapshot(p, this.detail(p)))
   }
@@ -421,6 +418,24 @@ describe('SyncEngine', () => {
     expect(engine.all().find(s => s.pr.number === 2)!.pr.status).toBe('closed')
   })
 
+  it('reads a PR once more when it leaves the list', async () => {
+    const { host, engine, clock } = setup(1)
+    host.pulls = [pr(1), pr(2)]
+    await engine.sync('o/r')
+    host.etag = 'e2'
+    host.pulls = [pr(1, 't2')]
+    host.closed = [pr(2, 't3', { status: 'closed', merged: true, closedAt: 't3', closedBy: anna })]
+    clock.now = 2
+    await engine.sync('o/r')
+    expect(engine.all().find(s => s.pr.number === 2)!.pr).toMatchObject({ merged: true, closedBy: anna })
+
+    host.fetchCalls = []
+    host.etag = 'e3'
+    clock.now = 3
+    await engine.sync('o/r')
+    expect(host.fetchCalls.flat()).not.toContain('n2')
+  })
+
   it('does not retry forever on a PR the host stopped returning', async () => {
     const { host, engine, clock } = setup(1)
     host.pulls = [pr(1)]
@@ -489,14 +504,11 @@ describe('SyncEngine', () => {
     expect(host.activityCalls).toEqual(['b1', 'b1'])
   })
 
-  it('opening a PR without code threads fetches its push activity', async () => {
+  it('syncing a PR without code threads fetches its push activity', async () => {
     const { host, engine } = setup()
     host.pulls = [pr(1)]
     host.involved = [1]
     await engine.sync('o/r')
-    expect(host.activityCalls).toEqual([])
-
-    await engine.open('o/r#1')
     expect(host.activityCalls).toEqual(['b1'])
     expect(engine.get('o/r#1')!.pushActivityHead).toBe('h1')
   })
