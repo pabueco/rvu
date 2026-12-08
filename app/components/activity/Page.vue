@@ -128,8 +128,9 @@ useHotkeys([
 </script>
 
 <template>
-  <section class="min-h-0 flex-1 overflow-y-auto px-5 py-4" aria-label="Activity">
-    <header class="mb-2 flex items-center gap-2 pb-1">
+  <section class="flex min-h-0 flex-1 flex-col" aria-label="Activity">
+    <!-- Stays put while the days scroll under it, edged as the PR and stack pages' bars are. -->
+    <header class="flex h-11 shrink-0 items-center gap-2 border-b border-default px-5">
       <template v-if="followedCrumb">
         <UBreadcrumb :items="crumbs" color="neutral" class="min-w-0" :ui="crumbUi">
           <template #activity="{ item }: { item: BreadcrumbItem }">
@@ -196,45 +197,47 @@ useHotkeys([
       />
     </header>
 
-    <div class="mx-auto max-w-[780px]">
-      <section v-for="day in page.days" :key="day.date" :aria-label="day.name">
-        <div class="flex items-baseline gap-2 pt-5 pb-3">
-          <h3 class="font-semibold text-highlighted">{{ day.name }}</h3>
-          <span class="text-xs text-muted">{{ day.label }}</span>
-          <USeparator class="flex-1 self-center" :ui="{ border: 'border-accented' }" />
+    <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-4">
+      <div class="mx-auto max-w-[780px]">
+        <section v-for="day in page.days" :key="day.date" :aria-label="day.name">
+          <div class="flex items-baseline gap-2 pt-5 pb-3">
+            <h3 class="font-semibold text-highlighted">{{ day.name }}</h3>
+            <span class="text-xs text-muted">{{ day.label }}</span>
+            <USeparator class="flex-1 self-center" :ui="{ border: 'border-accented' }" />
+          </div>
+
+          <p v-if="!day.entries.length" class="pb-2 text-sm text-muted">Nothing yet today.</p>
+          <USeparator v-if="day.seenBefore === 0" v-bind="seenSeparator" class="pb-3" />
+
+          <div v-if="flat" class="space-y-2">
+            <template v-for="{ line, seenAfter } in flatDay(day)" :key="line.key">
+              <ActivityLine :line="line" :highlighted="line.key === cursor" />
+              <USeparator v-if="seenAfter" v-bind="seenSeparator" class="py-3" />
+            </template>
+          </div>
+
+          <UTimeline v-else :items="timelineItems(day)" size="xs" :ui="timelineUi">
+            <template #indicator="{ item }">
+              <StatusGlyph :subject="glyphOf(item.entry)" />
+            </template>
+            <template #wrapper="{ item }">
+              <ActivityEntry :entry="item.entry" :highlighted="item.entry.key === cursor" />
+              <USeparator v-if="item.seenAfter" v-bind="seenSeparator" class="pt-5" />
+            </template>
+          </UTimeline>
+        </section>
+
+        <div class="pt-4 pb-6">
+          <UButton
+            v-if="showEarlierLabel"
+            :label="showEarlierLabel"
+            variant="link"
+            color="neutral"
+            class="px-0"
+            @click="showEarlier"
+          />
+          <p v-else-if="endText" class="text-sm text-dimmed">{{ endText }}</p>
         </div>
-
-        <p v-if="!day.entries.length" class="pb-2 text-sm text-muted">Nothing yet today.</p>
-        <USeparator v-if="day.seenBefore === 0" v-bind="seenSeparator" class="pb-3" />
-
-        <div v-if="flat" class="space-y-2">
-          <template v-for="{ line, seenAfter } in flatDay(day)" :key="line.key">
-            <ActivityLine :line="line" :highlighted="line.key === cursor" />
-            <USeparator v-if="seenAfter" v-bind="seenSeparator" class="py-3" />
-          </template>
-        </div>
-
-        <UTimeline v-else :items="timelineItems(day)" size="xs" :ui="timelineUi">
-          <template #indicator="{ item }">
-            <StatusGlyph :subject="glyphOf(item.entry)" />
-          </template>
-          <template #wrapper="{ item }">
-            <ActivityEntry :entry="item.entry" :highlighted="item.entry.key === cursor" />
-            <USeparator v-if="item.seenAfter" v-bind="seenSeparator" class="pt-5" />
-          </template>
-        </UTimeline>
-      </section>
-
-      <div class="pt-4 pb-6">
-        <UButton
-          v-if="showEarlierLabel"
-          :label="showEarlierLabel"
-          variant="link"
-          color="neutral"
-          class="px-0"
-          @click="showEarlier"
-        />
-        <p v-else-if="endText" class="text-sm text-dimmed">{{ endText }}</p>
       </div>
     </div>
   </section>
