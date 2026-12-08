@@ -7,7 +7,7 @@ import { isMessage, sameLogin, threadMessages, type StatePolicy } from '../domai
 import { collapseTimeline, isInlineOnly, pushLabel, type TimelineItem } from '../domain/threadTimeline'
 import { isUnreadMessage, type LocalState } from '../domain/threadView'
 import type { Actor, ConvEvent, PullRequest, PullSnapshot, ThreadRecord, Viewer } from '../domain/types'
-import { isBot, isOtherPerson } from './diffComments'
+import { countAuthors, isBot, isOtherPerson, type AuthorCounts } from './diffComments'
 import { matchesRole, type RoleCounts, type RoleFilter } from './roleFilter'
 import type { StackLookup } from './threadViews'
 
@@ -362,13 +362,8 @@ export interface ActivityDay {
   seenBefore: number | null
 }
 
-export interface PeopleCounts {
-  viewer: number
-  /** Everyone but the viewer, most lines first, then by login. */
-  people: { actor: Actor; count: number }[]
-  peopleTotal: number
-  botsTotal: number
-}
+/** Lines per person, counted as the Files tab's Comments menu counts comments. */
+export type PeopleCounts = AuthorCounts
 
 export interface ActivityPage {
   days: ActivityDay[]
@@ -657,7 +652,9 @@ function entriesOf(lines: ActivityLine[], input: ActivityInput): ActivityEntry[]
     // A stack is keyed by its bottom PR, so the kinds are told apart.
     const group = stack ? `stack:${stack.key}` : `pr:${line.prKey}`
     const run = runs.at(-1)
-    if (run?.group === group) run.lines.push(line)
+    // A followed PR's lines read flat, each its own entry, so "You were here" can sit between any two.
+    const joins = input.follow?.kind !== 'pr' && run?.group === group
+    if (joins) run.lines.push(line)
     else runs.push({ group, stack, lines: [line] })
   }
   return runs.map(toEntry)
@@ -665,7 +662,8 @@ function entriesOf(lines: ActivityLine[], input: ActivityInput): ActivityEntry[]
 
 /** The stack an entry of this line is named by, or null when it's named by its PR. */
 function entryStack(line: ActivityLine, { follow, stackOf }: ActivityInput): ActivityStack | null {
-  // A followed stack is in the page's title, so its entries are named by PR, but for what spans its PRs.
+  // What's followed is in the page's title, so entries are named by PR, but for what spans a stack's PRs.
+  if (follow?.kind === 'pr') return null
   if (follow?.kind === 'stack') return isStackPush(line) ? follow.stack : null
   return stackOf(line.prKey)
 }
@@ -718,25 +716,8 @@ function countRoles(dated: DatedLine[], dates: string[], input: ActivityInput): 
   return { all: count('all'), mine: count('mine'), reviewing: count('reviewing') }
 }
 
-/** Lines per person, as the Files tab's Comments menu counts comments. */
 function countPeople(lines: ActivityLine[], { viewer, policy }: ActivityInput): PeopleCounts {
   // A deleted account is no one to pick.
   const actors = lines.flatMap(line => (line.actor ? [line.actor] : []))
-  const options = { countedBots: policy.countedBots, viewerLogin: viewer.login }
-
-  const others = new Map<string, { actor: Actor; count: number }>()
-  for (const actor of actors) {
-    if (sameLogin(actor.login, viewer.login)) continue
-    const key = actor.login.toLowerCase()
-    const entry = others.get(key) ?? { actor, count: 0 }
-    entry.count++
-    others.set(key, entry)
-  }
-
-  return {
-    viewer: actors.filter(actor => sameLogin(actor.login, viewer.login)).length,
-    people: [...others.values()].sort((a, b) => b.count - a.count || a.actor.login.localeCompare(b.actor.login)),
-    peopleTotal: actors.filter(actor => isOtherPerson(actor, options)).length,
-    botsTotal: actors.filter(actor => isBot(actor, policy.countedBots)).length,
-  }
+  return countAuthors(actors, { countedBots: policy.countedBots, viewerLogin: viewer.login })
 }

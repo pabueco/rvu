@@ -638,7 +638,9 @@ describe('buildActivity', () => {
       ],
     })
     const page = build({ snapshots: [s], ...filtered({ people: { kind: 'person', login: 'jonas' } }) })
+    const ghostLines = shownLines(build({ snapshots: [s] })).filter(line => line.actor === null)
 
+    expect(ghostLines).toHaveLength(1)
     expect(page.people).toEqual({
       viewer: 1,
       people: [
@@ -704,6 +706,27 @@ describe('buildActivity', () => {
     ])
     expect(page.earlier).toBeNull()
     expect(page.end).toBe('prStart')
+  })
+
+  it('gives each line of a followed PR its own entry, so You were here can sit between them', () => {
+    const followed = talk(1, [
+      [anna, t(1)],
+      [me, t(2)],
+      [anna, t(3)],
+    ])
+    const page = build({
+      snapshots: [followed],
+      follow: { kind: 'pr', prKey: 'o/r#1' },
+      stackOf: lookup(newStack(2, 1)),
+      seenAt: t(2),
+    })
+
+    expect(page.days[0]!.entries.map(entry => [entry.subject, entry.lines.map(line => line.at)])).toEqual([
+      [{ kind: 'pr', prKey: 'o/r#1' }, [t(3)]],
+      [{ kind: 'pr', prKey: 'o/r#1' }, [t(2)]],
+      [{ kind: 'pr', prKey: 'o/r#1' }, [t(1)]],
+    ])
+    expect(page.days[0]!.seenBefore).toBe(1)
   })
 
   it('follows a stack by PR, with a push to several PRs as its own entry', () => {
