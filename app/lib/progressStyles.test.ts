@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { progressLabelClass, stackIconClass } from './progressStyles'
+import { progressLabelClass, stackIconClass, stepToneClass } from './progressStyles'
 
 describe('progressLabelClass', () => {
   it('colors what the viewer can act on', () => {
@@ -23,5 +23,15 @@ describe('stackIconClass', () => {
   it('is muted without a tone', () => {
     expect(stackIconClass(null)).toBe('text-muted')
     expect(stackIconClass(undefined)).toBe('text-muted')
+  })
+})
+
+describe('stepToneClass', () => {
+  it('colors each step tone by what it means', () => {
+    expect(stepToneClass('approved')).toBe('text-success')
+    expect(stepToneClass('changes')).toBe('text-caution')
+    expect(stepToneClass('feedback')).toBe('text-warning')
+    expect(stepToneClass('failing')).toBe('text-error')
+    expect(stepToneClass('running')).toBe('text-muted')
   })
 })

@@ -13,6 +13,12 @@ export const ROW_COLUMNS = [
   '@5xl:grid-cols-[16px_16px_minmax(12rem,28rem)_minmax(9rem,1fr)_minmax(160px,1fr)_72px_140px_80px_24px_48px]',
 ].join(' ')
 
+/** The status bars side by side: 52px wide and 6px apart, so their grid column is `168px`. */
+export const STEP_BARS = 'flex gap-1.5'
+
+/** One status bar's width. */
+export const STEP_BAR = 'w-13'
+
 /** A cell only wide rows have, see `ROW_COLUMNS`. */
 export const WIDE_ONLY = 'hidden @5xl:flex'
 

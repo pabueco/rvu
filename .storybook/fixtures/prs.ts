@@ -42,6 +42,8 @@ const failing: CheckSummary = {
 }
 const running: CheckSummary = { state: 'pending', total: 8, passed: 3, failed: 0, cancelled: 0, pending: 5, waiting: 0 }
 
+export const checkSummaries = { passing, failing, running }
+
 const signals = (checks: CheckSummary | null, extra: Partial<PrSignals> = {}): PrSignals => ({
   reviewDecision: 'review_required',
   mergeable: 'mergeable',
