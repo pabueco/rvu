@@ -13,7 +13,7 @@ const { sidebarHidden, setSidebarHidden, setRunPanelCollapsed } = usePreferences
 // Up here rather than in the sidebar, so they work while it's hidden.
 const { settingsOpen, helpOpen, shortcutsOpen, addRepoOpen } = useAppDialogs()
 const { currentPrRuns, panelVisible, inActionsFolder } = useActionRuns()
-const { shown: stackShown, prsShown: stackPrsShown } = useStacks()
+const { prsShown: stackPrsShown } = useStacks()
 const { active: onboardingActive } = useOnboarding()
 
 /** For the button that brings the runs back: whether one is going, or is news. */
@@ -83,7 +83,6 @@ const list = computed(() => {
         <StacksPageHeader v-else-if="selection.kind === 'stack' && selectedStack" />
         <!-- The PRs of a stack take both panes, to compare them side by side. -->
         <StacksPrsTab v-if="stackPrsShown" />
-        <StacksTab v-else-if="stackShown" />
         <OverviewPage v-else-if="selection.kind === 'overview'" />
         <WorktreesPage v-else-if="selection.kind === 'worktrees'" />
         <div v-else class="flex-1 min-h-0 flex">

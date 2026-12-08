@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isPage, isStackTab, sameSelection, visitKind, type Place, type Selection } from './selection'
+import { isPage, isPrTab, isStackTab, sameSelection, visitKind, type Place, type Selection } from './selection'
 
 const inbox: Selection = { kind: 'folder', id: 'inbox' }
 const waiting: Selection = { kind: 'folder', id: 'waiting' }
@@ -47,6 +47,13 @@ describe('stack pages', () => {
 
   it('are not pages of their own, since they have threads', () => {
     expect(isPage(stack3)).toBe(false)
+  })
+})
+
+describe('isPrTab', () => {
+  it('refuses the stack tab, which is now a page', () => {
+    expect(isPrTab('stack')).toBe(false)
+    expect(isPrTab('files')).toBe(true)
   })
 })
 

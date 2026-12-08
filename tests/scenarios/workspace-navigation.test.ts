@@ -169,6 +169,26 @@ describe('the last view', () => {
     expect(app.prTab()).toBe('conversation')
   })
 
+  it('a place saved on the stack tab opens on conversation', async () => {
+    const world = createWorld()
+    seedTwoPrs(world)
+    await addRepoToDb(world, 'o/r')
+    // Opened once, so its snapshot is stored for the restart to find.
+    const first = await boot(world)
+    await first.openPr(1)
+    first.shutdown()
+    await addSettingToDb(world, 'lastView', {
+      selection: { kind: 'pr', prKey: 'o/r#1' },
+      threadKey: null,
+      prTab: 'stack',
+    })
+
+    const app = await boot(world)
+
+    expect(app.place()).toMatchObject({ kind: 'pr', prKey: 'o/r#1' })
+    expect(app.prTab()).toBe('conversation')
+  })
+
   it('a view whose PR is gone is not restored', async () => {
     const world = createWorld()
     seedTwoPrs(world)

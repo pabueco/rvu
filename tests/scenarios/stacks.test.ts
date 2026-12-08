@@ -23,17 +23,19 @@ async function worldWithStack(authors = [me, me, me]) {
 }
 
 describe('stacks', () => {
-  it('PRs based on each other show as one stack in order', async () => {
+  it('PRs based on each other show as one stack in order, and g s opens it', async () => {
     const world = await worldWithStack()
     // Not part of the stack: it's based on the trunk, and nothing is based on it.
     world.github.seed(snapshot(pr(4, { title: 'Alone', author: me })))
     const app = await boot(world)
 
-    await app.openStack(2)
-
-    expect(app.stack()).toEqual({ title: 'Stack #1', prs: [3, 2, 1] })
-    await app.openStack(4)
-    expect(app.stack()).toBeNull()
+    await app.openPr(2)
+    await app.shortcut('goStack')
+    expect(app.place()).toMatchObject({ kind: 'stack', prKey: 'o/r#3' })
+    expect(app.stackPage()).toEqual({ title: 'Stack #1', prs: [3, 2, 1] })
+    await app.openPr(4)
+    await app.shortcut('goStack')
+    expect(app.place()).toMatchObject({ kind: 'pr', prKey: 'o/r#4' })
   })
 
   it('collapsing a stack is remembered', async () => {
@@ -65,18 +67,18 @@ describe('stack names', () => {
     const world = await worldWithModel()
     world.llm.queue(NAME)
     const app = await boot(world)
-    await app.openStack(1)
-    expect(app.stack()?.title).toBe('Stack #1')
+    await app.openStackPage(1)
+    expect(app.stackPage()?.title).toBe('Stack #1')
 
     await app.passTime(STACK_NAMING_DEBOUNCE_MS)
-    expect(app.stack()?.title).toBe(NAME)
+    expect(app.stackPage()?.title).toBe(NAME)
 
     // A model that has gone away can't take the name back.
     world.llm.status = 'unavailable'
     const reopened = await boot(world)
-    await reopened.openStack(1)
+    await reopened.openStackPage(1)
     await reopened.passTime(STACK_NAMING_DEBOUNCE_MS)
-    expect(reopened.stack()?.title).toBe(NAME)
+    expect(reopened.stackPage()?.title).toBe(NAME)
   })
 
   it('the same stack is not named twice', async () => {
@@ -100,15 +102,15 @@ describe('stack names', () => {
     world.llm.queue(NAME, 'Exports')
     const app = await boot(world)
     await app.passTime(STACK_NAMING_DEBOUNCE_MS)
-    await app.openStack(1)
+    await app.openStackPage(1)
 
     await app.setNamingStyle('One word, lower case.')
     // Names already made stay until asked for again.
-    expect(app.stack()?.title).toBe(NAME)
+    expect(app.stackPage()?.title).toBe(NAME)
     expect(world.llm.prompts).toHaveLength(1)
 
     await app.regenerateStackNames()
-    expect(app.stack()?.title).toBe('Exports')
+    expect(app.stackPage()?.title).toBe('Exports')
     expect(world.llm.prompts).toHaveLength(2)
     expect(world.llm.prompts[1]!.system).toContain('One word, lower case.')
     expect(world.llm.prompts[0]!.system).not.toContain('One word, lower case.')
@@ -121,10 +123,10 @@ describe('stack names', () => {
       const app = await boot(world)
 
       await app.passTime(STACK_NAMING_DEBOUNCE_MS)
-      await app.openStack(1)
+      await app.openStackPage(1)
 
       expect(app.phase()).toBe('ready')
-      expect(app.stack()).toEqual({ title: 'Stack #1', prs: [3, 2, 1] })
+      expect(app.stackPage()).toEqual({ title: 'Stack #1', prs: [3, 2, 1] })
       expect(world.llm.prompts).toEqual([])
       expect(world.toasts).toEqual([])
     }

@@ -26,6 +26,7 @@ const {
   selectedThread,
   filterableFolder,
   currentStack,
+  selectedStack,
 } = useWorkspace()
 const { checkouts, actions: prActions } = usePreferences()
 const { start } = useActionRuns()
@@ -94,7 +95,7 @@ function isAvailable(id: ShortcutId): boolean {
     case 'goPrView':
       return selection.value.kind === 'folder' && selectedThread.value !== null
     case 'goStack':
-      return currentStack.value !== null
+      return currentStack.value !== null || selectedStack.value !== null
     case 'openThread':
       return commands.threadUrl.value !== null
     case 'openInEditor':

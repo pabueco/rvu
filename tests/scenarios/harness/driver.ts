@@ -342,8 +342,6 @@ export interface App {
   /** Closes the selection bar's label picker, adding and taking off these labels, by id. */
   bulkChangeLabels(added: string[], removed: string[]): Promise<void>
   // Stacks and their names
-  /** Opens PR `o/r#<number>` on its Stack tab. */
-  openStack(number: number): Promise<void>
   /** Opens the stack page of the stack holding PR `o/r#<number>`. */
   openStackPage(number: number): Promise<void>
   /** The stack the stack page shows, members top first. Null off a stack page. */
@@ -352,8 +350,6 @@ export interface App {
   showStackTab(tab: StackTab): Promise<void>
   /** The number of the PR the panes are about, if any. */
   currentPr(): number | null
-  /** The stack the open PR is in, its PRs top first, or null when it's in none. */
-  stack(): { title: string; prs: number[] } | null
   /** The number of the PR the stack page's cursor is on, if any. */
   stackCursor(): number | null
   /** Runs an item of the stack page's ⋯ menu. */
@@ -1158,11 +1154,6 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await settle()
     },
     // Stacks and their names
-    async openStack(number) {
-      workspace.select({ kind: 'pr', prKey: `o/r#${number}` })
-      workspace.prTab.value = 'stack'
-      await settle()
-    },
     async openStackPage(number) {
       workspace.openStack(`o/r#${number}`)
       await settle()
@@ -1177,10 +1168,6 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await settle()
     },
     currentPr: () => workspace.currentPr.value?.number ?? null,
-    stack() {
-      const current = workspace.currentStack.value
-      return current && { title: current.title, prs: current.members.map(m => m.pr.number) }
-    },
     stackCursor() {
       const key = stacks.page.cursor.value
       return key === null ? null : Number(key.slice(key.indexOf('#') + 1))

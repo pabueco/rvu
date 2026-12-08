@@ -9,11 +9,6 @@ import { usePreferences } from './usePreferences'
 import { useWorkspace } from './useWorkspace'
 import { whenReady } from './workspace/services'
 
-const shown = computed(() => {
-  const { selection, prTab, currentStack } = useWorkspace()
-  return selection.value.kind === 'pr' && prTab.value === 'stack' && currentStack.value !== null
-})
-
 /** A stack page on its PRs tab. */
 const prsShown = computed(() => {
   const { selection, stackTab, selectedStack } = useWorkspace()
@@ -126,35 +121,12 @@ const page = {
 
 /** The PRs on screen, which are loaded together. */
 const visiblePrs = computed<StackPr[]>(() => {
-  const { selection, currentStack, selectedStack } = useWorkspace()
+  const { selection, selectedStack } = useWorkspace()
   // On every tab of a stack page, as each one reads all of its PRs.
   if (selection.value.kind === 'stack' && selectedStack.value) return selectedStack.value.members
-  if (shown.value && currentStack.value) return currentStack.value.members
   if (selection.value.kind !== 'overview') return []
   return overviewItems.value.flatMap(item => (item.kind === 'stack' ? item.stack.members : [item.pr]))
 })
-
-function members(): StackPr[] {
-  return useWorkspace().currentStack.value?.members ?? []
-}
-
-/** Steps to another PR of the stack, which keeps PR view on the Stack tab. */
-function open(prKey: string) {
-  useWorkspace().select({ kind: 'pr', prKey })
-}
-
-function step(direction: 1 | -1) {
-  const currentKey = useWorkspace().currentPr.value?.key ?? null
-  const next = stepItem({ items: members(), keyOf, currentKey, lastIndex: 0 }, direction)
-  if (next && next.pr.key !== currentKey) open(next.pr.key)
-}
-
-/** The next PR of the stack that's the viewer's move, wrapping around. */
-function nextYours() {
-  const currentKey = useWorkspace().currentPr.value?.key ?? null
-  const next = nextMatching(members(), keyOf, currentKey, m => isYourMove(m.turn))
-  if (next) open(next.pr.key)
-}
 
 let initialized = false
 
@@ -174,17 +146,14 @@ function init() {
   })
 }
 
-/** The stack page, the Stack tab and the Overview: what's shown, moving through it, and loading all of it. */
+/** The stack page and the Overview: what's shown, moving through it, and loading all of it. */
 export function useStacks() {
   init()
   return {
-    shown,
     prsShown,
     page,
     overviewItems,
     visiblePrs,
-    step,
-    nextYours,
     overviewGroups,
     overviewRows: overviewRowList,
     overviewCursor,

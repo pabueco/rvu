@@ -21,7 +21,9 @@ import { useWorktreesPage } from './useWorktreesPage'
 export function useShortcutActions(): Record<ShortcutId, () => void> {
   const {
     selectedThread,
+    currentPr,
     currentStack,
+    openStack,
     mainThread,
     select,
     openThread,
@@ -71,8 +73,8 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     return true
   }
 
-  // G C and G S on a stack page. It has no Files tab yet.
-  const STACK_TABS: Record<PrTab, StackTab | null> = { conversation: 'conversation', stack: 'prs', files: null }
+  // G C on a stack page. It has no Files tab yet.
+  const STACK_TABS: Record<PrTab, StackTab | null> = { conversation: 'conversation', files: null }
 
   function showTab(tab: PrTab) {
     if (selection.value.kind === 'stack') {
@@ -80,14 +82,21 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
       if (target) stackTab.value = target
       return
     }
-    if (tab === 'stack' && !currentStack.value) return
     if (ensurePrView()) prTab.value = tab
+  }
+
+  /** On a stack page, shows its PRs. Elsewhere opens the stack of the PR on screen, if it has one. */
+  function goStack() {
+    if (selection.value.kind === 'stack') {
+      stackTab.value = 'prs'
+      return
+    }
+    if (currentPr.value && currentStack.value) openStack(currentPr.value.key)
   }
 
   /** The list in front of the viewer, which `j`, `k` and `n` move through. */
   function listOnScreen(): { step: (direction: 1 | -1) => void; next: () => void } {
     if (stacks.prsShown.value) return { step: stacks.page.step, next: stacks.page.nextYours }
-    if (stacks.shown.value) return { step: stacks.step, next: stacks.nextYours }
     if (files.shown.value) return { step: files.step, next: files.selectNextUnseen }
     if (selection.value.kind === 'overview') return { step: stacks.overview.step, next: stacks.overview.nextYours }
     // Nothing there needs the viewer, so `n` has nothing to go to.
@@ -127,7 +136,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     goPrView: commands.openPrView,
     goConversation: () => showTab('conversation'),
     goFiles: () => showTab('files'),
-    goStack: () => showTab('stack'),
+    goStack,
     toggleSelecting: () => {
       if (prSelection.canSelect.value) prSelection.setSelecting(!prSelection.selecting.value)
     },

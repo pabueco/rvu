@@ -143,6 +143,16 @@ describe('stack pages', () => {
     expect(app.place().kind).toBe('stack')
   })
 
+  it('g s on a thread of a stacked pr in the inbox opens its stack page', async () => {
+    const app = await boot(await worldWithStack())
+    await app.openThread(codeThread(chain([me, me, me])[1]!, 'T1').key)
+    expect(app.place()).toMatchObject({ kind: 'folder', id: 'inbox' })
+
+    await app.shortcut('goStack')
+
+    expect(app.place()).toMatchObject({ kind: 'stack', prKey: 'o/r#3' })
+  })
+
   it("the stack's menu copies its links bottom first and its top's checkout", async () => {
     const world = await worldWithStack()
     const app = await boot(world)

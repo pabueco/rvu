@@ -25,10 +25,18 @@ const menu = [
 ]
 
 const tabs = computed(() => [
-  { value: 'prs', label: 'PRs', shortcut: 'goStack' as const, count: stack.value?.members.length },
+  {
+    value: 'prs',
+    label: 'PRs',
+    // Here G S shows the PRs, where elsewhere it opens the stack.
+    tooltip: 'Show the stack’s PRs',
+    shortcut: 'goStack' as const,
+    count: stack.value?.members.length,
+  },
   {
     value: 'conversation',
     label: 'Conversation',
+    tooltip: undefined,
     shortcut: 'goConversation' as const,
     count: allThreadsCount(currentGroups.value.flatMap(g => g.threads)),
   },
@@ -64,7 +72,7 @@ function showTab(value: string | number) {
           @update:model-value="showTab"
         >
           <template #default="{ item }">
-            <AppTooltip :shortcut="item.shortcut">
+            <AppTooltip :text="item.tooltip" :shortcut="item.shortcut">
               <span>{{ item.label }}</span>
             </AppTooltip>
           </template>

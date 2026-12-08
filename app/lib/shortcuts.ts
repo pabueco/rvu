@@ -117,7 +117,7 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'goPrView', keys: ['G', 'P'], label: 'Open the thread in PR view', group: 'Navigate' },
   { id: 'goConversation', keys: ['G', 'C'], label: 'Show the PR’s conversation', group: 'Navigate' },
   { id: 'goFiles', keys: ['G', 'F'], label: 'Show the PR’s changed files', group: 'Navigate' },
-  { id: 'goStack', keys: ['G', 'S'], label: 'Show the PR’s stack', group: 'Navigate' },
+  { id: 'goStack', keys: ['G', 'S'], label: 'Open the PR’s stack', group: 'Navigate' },
 
   { id: 'filterAll', keys: ['F', 'A'], label: 'Show everything', group: 'Filter and select' },
   { id: 'filterMine', keys: ['F', 'M'], label: 'Show only my PRs', group: 'Filter and select' },

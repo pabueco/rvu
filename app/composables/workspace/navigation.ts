@@ -10,7 +10,7 @@ import { services } from './services'
 import { arrivedAt, openedAt, prTab, prVisit, selectedThreadKey, selection, snapshots, stackTab } from './state'
 import { loadPr } from './sync'
 import { markRead } from './threadActions'
-import { currentStack, findThread, roleOf, stackContaining, threads } from './views'
+import { findThread, roleOf, stackContaining, threads } from './views'
 
 const LAST_VIEW_SETTING = 'lastView'
 
@@ -40,16 +40,6 @@ export function isAvailable(place: Selection): boolean {
       return true
   }
 }
-
-// Only a PR in a stack has a Stack tab. Synchronous, so history records the PR and
-// the tab it lands on as one step.
-watch(
-  () => prTab.value === 'stack' && selection.value.kind === 'pr' && !currentStack.value,
-  lost => {
-    if (lost) prTab.value = 'conversation'
-  },
-  { flush: 'sync' },
-)
 
 // The page is named by a PR, and once that PR is in no stack, its own page stands in.
 // A sync isn't the viewer looking.

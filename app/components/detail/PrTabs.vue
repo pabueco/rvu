@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const { currentStack, prTab } = useWorkspace()
+const { prTab } = useWorkspace()
 const files = usePrFiles()
 // On every tab of a PR page, so arriving counts as looking (spec §1).
 usePrSummary()
@@ -18,26 +18,13 @@ const tabs = computed(() => [
     shortcut: 'goFiles' as const,
     count: counts.files.value,
   },
-  // Only a PR in a stack has one.
-  ...(currentStack.value
-    ? [
-        {
-          value: 'stack',
-          label: 'Stack',
-          shortcut: 'goStack' as const,
-          count: currentStack.value.members.length,
-        },
-      ]
-    : []),
 ])
 
-// The Stack tab lists PRs, not changes, and Local and Difference have no pushes to compare,
-// so there the pill has nothing to offer.
-const showsPicker = computed(() => prTab.value !== 'stack')
+// Local and Difference have no pushes to compare, so there the pill has nothing to offer.
 const pickerDisabled = computed(() => prTab.value === 'files' && files.source.value !== 'remote')
 
 function showTab(value: string | number) {
-  if (value === 'conversation' || value === 'files' || value === 'stack') prTab.value = value
+  if (value === 'conversation' || value === 'files') prTab.value = value
 }
 </script>
 
@@ -70,7 +57,7 @@ function showTab(value: string | number) {
     </UTabs>
 
     <!-- Lifted off the border, so their boxes line up with the tab labels rather than the row. -->
-    <div v-if="showsPicker" class="ms-auto flex shrink-0 items-center gap-1.5 pb-1.5">
+    <div class="ms-auto flex shrink-0 items-center gap-1.5 pb-1.5">
       <DetailSincePill v-if="!pickerDisabled" />
       <DetailStartingPointMenu :disabled="pickerDisabled" />
     </div>
