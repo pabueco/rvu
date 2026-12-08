@@ -81,9 +81,10 @@ function openFolded(event: MouseEvent) {
     <div v-if="header" class="mb-1 flex items-center gap-3 text-xs" :class="{ 'pe-7': foldable }">
       <ULink
         raw
-        class="min-w-0 cursor-pointer rounded-sm text-muted decoration-[color:var(--ui-text-dimmed)] underline-offset-3 hover:underline focus-visible:outline-2 focus-visible:outline-primary/50"
+        class="min-w-0 cursor-pointer rounded-sm font-mono text-muted decoration-[color:var(--ui-text-dimmed)] underline-offset-3 hover:underline focus-visible:outline-2 focus-visible:outline-primary/50"
         @click="$emit('open')"
       >
+        <!-- In code's font, as the thread view and the Files tab show paths. -->
         <FilePath :path="header.path" :lines="header.lines" />
       </ULink>
       <span class="ms-auto flex shrink-0 items-center gap-1.5 text-dimmed">
