@@ -126,6 +126,8 @@ export interface PullRequest {
    * closed while only the open list was read, and on ones stored before this was read.
    */
   closedAt?: string | null
+  /** Who merged it, or else closed it. Null while open, missing on PRs stored before this was read. */
+  closedBy?: Actor | null
   /** Unknown until the detail fetch has run. Used to spot restacks. */
   stats: DiffStats | null
   /** Unknown until the detail fetch has run. */

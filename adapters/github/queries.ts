@@ -31,6 +31,10 @@ const PULL_SUMMARY = `
 const PULL_FIELDS = `
   ${PULL_SUMMARY}
   body bodyHTML locked ${MESSAGE}
+  mergedBy { login __typename }
+  closedEvents: timelineItems(last: 1, itemTypes: [CLOSED_EVENT]) { nodes {
+    ... on ClosedEvent { actor { login __typename } }
+  } }
   reviewThreads(first: 50) { pageInfo { hasNextPage endCursor } nodes { ${THREAD} } }
   comments(first: 50) { pageInfo { hasNextPage endCursor } nodes { ${ISSUE_COMMENT} } }
   reviews(first: 50) { pageInfo { hasNextPage endCursor } nodes { ${REVIEW} } }

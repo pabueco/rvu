@@ -203,6 +203,8 @@ export interface RawPull extends RawMessage, RawPullSummary {
   timelineItems: RawConnection<RawTimelineItem>
   reviewRequestEvents?: { nodes: (RawReviewRequestEvent | null)[] }
   baseRefEvents?: { nodes: (RawBaseRefEvent | null)[] }
+  mergedBy?: RawActor | null
+  closedEvents?: { nodes: ({ actor: RawActor | null } | null)[] }
 }
 
 const present = <T>(items: (T | null)[]): T[] => items.filter((x): x is T => x !== null)
@@ -484,6 +486,14 @@ function placeFromRaw(t: RawThread): CommentPlace | null {
   }
 }
 
+/** Who merged the PR, or else who closed it. Null while it is open. */
+function mapClosedBy(raw: RawPull): Actor | null {
+  if (raw.state === 'OPEN') return null
+
+  const closer = present(raw.closedEvents?.nodes ?? []).at(-1)?.actor ?? null
+  return mapActor(raw.mergedBy ?? null) ?? mapActor(closer)
+}
+
 export function mapPull(raw: RawPull): PullSnapshot {
   const repo = raw.repository.nameWithOwner
   const prKey = makePrKey(repo, raw.number)
@@ -674,7 +684,7 @@ export function mapPull(raw: RawPull): PullSnapshot {
   })
 
   return {
-    pr: mapPullRequest(raw),
+    pr: { ...mapPullRequest(raw), closedBy: mapClosedBy(raw) },
     threads,
     events,
     detailUpdatedAt: raw.updatedAt,
