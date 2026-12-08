@@ -148,7 +148,7 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'toggleSeen', keys: 'V', label: 'Mark the file seen, or not', group: 'Thread and files' },
   { id: 'toggleWholeFile', keys: 'W', label: 'Show the whole file, or only its changes', group: 'Thread and files' },
 
-  { id: 'editTitle', keys: ['E', 'T'], label: 'Edit the PR’s title', group: 'Edit' },
+  { id: 'editTitle', keys: ['E', 'T'], label: 'Edit the PR’s title or the stack’s name', group: 'Edit' },
   { id: 'editDescription', keys: ['E', 'D'], label: 'Edit the PR’s description', group: 'Edit' },
 
   { id: 'openPr', keys: ['O', 'P'], label: 'Open PR in the browser', group: 'Open' },
@@ -167,7 +167,7 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'copyLocalCheckout', keys: ['C', 'O'], label: 'Copy local checkout command', group: 'Copy' },
   { id: 'copyPrLink', keys: ['C', 'L'], label: 'Copy link to PR', group: 'Copy' },
   { id: 'copyGitHubLink', keys: ['C', 'G'], label: 'Copy link to GitHub', group: 'Copy' },
-  { id: 'copyTitle', keys: ['C', 'T'], label: 'Copy title', group: 'Copy' },
+  { id: 'copyTitle', keys: ['C', 'T'], label: 'Copy the title or the stack’s name', group: 'Copy' },
   { id: 'copyForAgent', keys: ['C', 'A'], label: 'Copy the code thread for an agent', group: 'Copy' },
 
   { id: 'toggleSidebar', keys: 'Mod+B', label: 'Show or hide the sidebar', group: 'Layout' },
@@ -204,7 +204,7 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'showShortcuts', keys: '?', label: 'Show keyboard shortcuts', group: 'App' },
   { id: 'openSettings', keys: 'Mod+,', label: 'Open settings', group: 'App' },
   // As in a browser: what's on screen, or with Shift, everything.
-  { id: 'refreshPr', keys: 'Mod+R', label: 'Refresh this PR', group: 'App' },
+  { id: 'refreshPr', keys: 'Mod+R', label: 'Refresh this PR or stack', group: 'App' },
   // Also the native menu's, which has them first. These cover the browser build.
   { id: 'reload', keys: 'Mod+Shift+R', label: 'Reload everything', group: 'App' },
   { id: 'addRepo', keys: 'Mod+N', label: 'Add a repo', group: 'App' },
@@ -264,6 +264,15 @@ export const PR_COMMANDS: ShortcutId[] = [
   'copyPrLink',
   'copyGitHubLink',
   'copyTitle',
+]
+
+/** What the command bar offers on a stack page, worded for the stack. Their keys act on it there. */
+export const STACK_COMMANDS: { id: ShortcutId; label: string }[] = [
+  { id: 'editTitle', label: 'Rename the stack' },
+  { id: 'copyTitle', label: 'Copy the stack’s name' },
+  { id: 'copyCheckout', label: 'Copy checkout command' },
+  { id: 'copyLocalCheckout', label: 'Copy local checkout command' },
+  { id: 'refreshPr', label: 'Refresh the stack’s PRs' },
 ]
 
 export type EditorShortcutId = 'send' | 'sendAlternative' | 'leaveEditor'

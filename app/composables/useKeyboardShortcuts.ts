@@ -56,11 +56,18 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
   const stacks = useStacks()
   const worktreesPage = useWorktreesPage()
   const commands = usePrCommands()
+  const stackCommands = useStackCommands()
   const prSelection = usePrSelection()
   const { openSettings, shortcutsOpen, commandBarOpen, addRepoOpen } = useAppDialogs()
   const { openFind } = useFind()
   const toast = useToast()
   const attempt = useAttempt()
+
+  /** On a stack page, keys with a stack meaning act on the stack, even with a member's thread open. */
+  const forStackOr = (onStack: () => unknown, onPr: () => unknown) => () => {
+    if (selection.value.kind === 'stack') void onStack()
+    else void onPr()
+  }
 
   /** From a smart folder, brings up the open thread's PR in PR view. Says whether a PR is on its own page now. */
   function ensurePrView(): boolean {
@@ -170,7 +177,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     reviewComment: () => void commands.startReview('comment'),
     reviewApprove: () => void commands.startReview('approve'),
     reviewRequestChanges: () => void commands.startReview('request_changes'),
-    editTitle: commands.editTitle,
+    editTitle: forStackOr(stackCommands.editName, commands.editTitle),
     editDescription: () => void commands.editDescription(),
     markDone: () => {
       const view = onScreen.thread.value
@@ -184,11 +191,11 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     openInEditor: commands.openInEditor,
     openWorktree: commands.openWorktree,
     copyBranch: () => void commands.copyBranch(),
-    copyCheckout: () => void commands.copyCheckout(),
-    copyLocalCheckout: () => void commands.copyLocalCheckout(),
+    copyCheckout: forStackOr(stackCommands.copyCheckout, commands.copyCheckout),
+    copyLocalCheckout: forStackOr(stackCommands.copyLocalCheckout, commands.copyLocalCheckout),
     copyPrLink: () => void commands.copyPrLink(),
     copyGitHubLink: () => void commands.copyGitHubLink(),
-    copyTitle: () => void commands.copyTitle(),
+    copyTitle: forStackOr(stackCommands.copyName, commands.copyTitle),
     copyForAgent: commands.copyForAgent,
     commandBar: () => {
       commandBarOpen.value = true
@@ -202,7 +209,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     addRepo: () => {
       addRepoOpen.value = true
     },
-    refreshPr: () => void commands.refresh(),
+    refreshPr: forStackOr(stackCommands.refresh, commands.refresh),
     toggleSidebar: () => void setSidebarHidden(!sidebarHidden.value),
     toggleRunPanel: () => void setRunPanelCollapsed(!runPanelCollapsed.value),
     zoomIn: () => void setUiZoom(uiZoom.value + UI_ZOOM.step),

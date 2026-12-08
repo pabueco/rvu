@@ -267,7 +267,7 @@ PR view has tabs on the header's bottom edge: Conversation, with how many thread
 
 ### Stacks
 
-**The stack page.** A stack has a page of its own, named by its top PR, so it keeps its page when the bottom PR merges. A stack down to one PR, or one that has merged, shows that PR's page instead. It opens on PRs every time; back, forward and a restart remember the tab. Its header has a bar with the repo (when several are added), the stack's icon and name, and a ⋯ menu to copy links to the PRs (bottom first, one per line), copy the checkout command of the top PR's branch, which gets the whole stack, and refresh every PR in it. There's no "Open on GitHub", as GitHub has no page for a stack. Its Files and Conversation tabs have a picker for what changed since.
+**The stack page.** A stack has a page of its own, named by its top PR, so it keeps its page when the bottom PR merges. A stack down to one PR, or one that has merged, shows that PR's page instead. It opens on PRs every time; back, forward and a restart remember the tab. Its header has a bar with the repo (when several are added), the stack's icon and name, and a ⋯ menu to copy its name, copy links to the PRs (bottom first, one per line), copy the checkout and local checkout commands of the top PR's branch, which gets the whole stack, and refresh every PR in it. The name edits in place like a PR's title, with E T or the pencil shown on hover, and the name you type is the stack's name everywhere. An empty one goes back to the stack's own name. With the model ready, a button next to the pencil asks it for a different name for this stack; if none comes, the name stays and a toast says so. On a stack page, C T, C C, C O and ⌘R act on the stack, and the command bar lists them as the stack's. There's no "Open on GitHub", as GitHub has no page for a stack. Its Files and Conversation tabs have a picker for what changed since.
 
 - **Getting there:** clicking the stack's name in the sidebar, on the Overview or in a PR's bar, or `g s` ("Open the PR’s stack") on a PR or one of its threads. Elsewhere in those rows, a stack still folds and unfolds.
 - **PRs tab:** the list below, over both panes. `j` / `k` move a cursor through the PRs, `Enter` opens the PR and `n` moves to the next one that's the user's move.
@@ -389,6 +389,7 @@ The app requires `gh` (installed and logged in) and uses `gt` when present; it n
 
 - Optional. `apfel` is a CLI for the model built into macOS 26 and later. It needs Apple Silicon and Apple Intelligence turned on.
 - Names stacks from their PR titles. Only titles are sent, and they stay on the machine.
+- A name you typed always shows, also with the model off, and stays when names are made again.
 - Sits behind a provider interface, so other providers can be added. Settings chooses the provider or turns it off.
 - Settings can change how names should read, as instructions with an example. The answer's format, and that PR titles are only data, are always added. Reset brings back the default.
 
