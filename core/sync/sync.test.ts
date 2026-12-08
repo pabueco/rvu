@@ -635,6 +635,21 @@ describe('SyncEngine', () => {
     expect(engine.all().every(s => s.pushActivityHead === s.pr.headOid)).toBe(true)
   })
 
+  it('asks for no more push activity once a rate limit stops the sync', async () => {
+    const { host, engine } = setup()
+    let calls = 0
+    host.fetchPushActivity = async () => {
+      const call = ++calls
+      await new Promise(resolve => setTimeout(resolve, 0))
+      if (call === 1) throw new HostError('rate_limited', 'slow down')
+      return []
+    }
+    host.pulls = [1, 2, 3, 4, 5, 6, 7, 8].map(n => pr(n))
+    await expect(engine.sync('o/r')).rejects.toThrow('slow down')
+    await new Promise(resolve => setTimeout(resolve, 10))
+    expect(calls).toBeLessThan(8)
+  })
+
   it('stops on a rate limit from push activity', async () => {
     const { host, engine } = setup()
     host.fetchPushActivity = async (_repo, headRef) => {

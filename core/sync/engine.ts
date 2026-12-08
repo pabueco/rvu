@@ -561,14 +561,20 @@ export class SyncEngine {
   }
 }
 
-/** Maps every item, in order, with at most `limit` calls running at once. */
+/** Maps every item, in order, with at most `limit` calls running at once. A failure stops new calls. */
 async function mapAtMost<T, R>(limit: number, items: T[], map: (item: T) => Promise<R>): Promise<R[]> {
   const results: R[] = []
   let next = 0
+  let failed = false
   const worker = async () => {
-    while (next < items.length) {
+    while (!failed && next < items.length) {
       const index = next++
-      results[index] = await map(items[index]!)
+      try {
+        results[index] = await map(items[index]!)
+      } catch (e) {
+        failed = true
+        throw e
+      }
     }
   }
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker))
