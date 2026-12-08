@@ -436,6 +436,20 @@ describe('SyncEngine', () => {
     expect(host.fetchCalls.flat()).not.toContain('n2')
   })
 
+  it('reads a PR once more when it leaves the list after search stopped listing it', async () => {
+    const { host, engine, clock } = setup(1)
+    host.pulls = [pr(1), pr(2)]
+    host.involved = [1, 2]
+    await engine.sync('o/r')
+    host.etag = 'e2'
+    host.pulls = [pr(1, 't2')]
+    host.involved = [1]
+    host.closed = [pr(2, 't3', { status: 'closed', merged: true, closedAt: 't3', closedBy: anna })]
+    clock.now = 1 + INVOLVED_CHECK_INTERVAL_MS
+    await engine.sync('o/r')
+    expect(engine.all().find(s => s.pr.number === 2)!.pr).toMatchObject({ merged: true, closedBy: anna })
+  })
+
   it('does not retry forever on a PR the host stopped returning', async () => {
     const { host, engine, clock } = setup(1)
     host.pulls = [pr(1)]
