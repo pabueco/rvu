@@ -119,7 +119,7 @@ const TITLE_LINK =
 
       <AppTooltip v-if="canFollow" :text="followLabel">
         <UButton
-          icon="i-lucide-history"
+          icon="i-lucide-focus"
           :aria-label="followLabel"
           variant="ghost"
           color="neutral"
