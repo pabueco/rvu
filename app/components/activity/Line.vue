@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { sameLogin } from '@core/domain/threadState'
 import { plural } from '@core/domain/words'
-import type { ActivityLine } from '@core/views/activity'
+import type { ActivityLine } from '@core/views/activityLines'
 import { ACTIVITY_ACTION_TEXT } from '~/lib/badges'
 import { clockTime } from '~/lib/time'
 

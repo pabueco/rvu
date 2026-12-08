@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { BreadcrumbItem } from '@nuxt/ui'
 import { useHotkeys } from '@tanstack/vue-hotkeys'
-import { flatLines, type ActivityCategory, type ActivityDay, type ActivityEntry } from '@core/views/activity'
+import { flatLines, type ActivityDay, type ActivityEntry } from '@core/views/activity'
+import type { ActivityCategory } from '@core/views/activityLines'
 import { ACTIVITY_CATEGORIES } from '~/lib/badges'
 import { ALL_REPOS, pickedRepo, repoPickerItems } from '~/lib/repoPicker'
 import { clockTime } from '~/lib/time'

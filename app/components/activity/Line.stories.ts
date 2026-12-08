@@ -1,6 +1,6 @@
 import preview from '../../../.storybook/preview'
 import { computed, h } from 'vue'
-import type { ActivityLine } from '@core/views/activity'
+import type { ActivityLine } from '@core/views/activityLines'
 import {
   API,
   WEB,

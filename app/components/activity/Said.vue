@@ -2,7 +2,7 @@
 import { lineSpan } from '@core/domain/codeLocation'
 import type { ConvEvent, ThreadRecord } from '@core/domain/types'
 import { plural } from '@core/domain/words'
-import type { ActivityComment } from '@core/views/activity'
+import type { ActivityComment } from '@core/views/activityLines'
 import { THREAD_OUTCOME_BADGES } from '~/lib/badges'
 
 // What someone said, in a quiet box under their line. A review's comment starts with where

@@ -3,7 +3,7 @@ import type { PrState } from '@core/domain/prStatus'
 import type { CheckKind, ReviewVerdict } from '@core/domain/types'
 import type { DraftStatus } from '@core/drafts/drafts'
 import type { StageRow } from '@core/views/syncProgress'
-import type { ActivityCategory, ActivityLine } from '@core/views/activity'
+import type { ActivityCategory, ActivityLine } from '@core/views/activityLines'
 
 export type BadgeColor = NonNullable<BadgeProps['color']>
 

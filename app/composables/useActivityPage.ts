@@ -1,12 +1,11 @@
 import {
   buildActivity,
   flatLines,
-  type ActivityComment,
   type ActivityEntry,
-  type ActivityLine,
   type ActivityStack,
   type FollowedSubject,
 } from '@core/views/activity'
+import type { ActivityComment, ActivityLine } from '@core/views/activityLines'
 import { stepItem } from '@core/views/navigation'
 import { openExternal } from '~/platform/tauri'
 import { local, repos, selection, snapshots, viewer } from './workspace/state'
