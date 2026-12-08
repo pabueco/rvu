@@ -1,10 +1,15 @@
 import { mentionsLogin } from '../domain/mentions'
+import type { ProgressTone } from '../domain/prProgress'
 import { wrapsInlineCommentsOnly } from '../domain/reviewers'
+import type { PrRole } from '../domain/roles'
 import { fileOf, reviewVerdict } from '../domain/threadActivity'
 import { isMessage, sameLogin, threadMessages, type StatePolicy } from '../domain/threadState'
 import { collapseTimeline, isInlineOnly, pushLabel, type TimelineItem } from '../domain/threadTimeline'
 import { isUnreadMessage, type LocalState } from '../domain/threadView'
 import type { Actor, ConvEvent, PullRequest, PullSnapshot, ThreadRecord, Viewer } from '../domain/types'
+import { isBot, isOtherPerson } from './diffComments'
+import { matchesRole, type RoleCounts, type RoleFilter } from './roleFilter'
+import type { StackLookup } from './threadViews'
 
 export type ActivityCategory = 'comments' | 'reviews' | 'requests' | 'pushes' | 'lifecycle'
 
@@ -57,7 +62,13 @@ export type ActivityLine =
       /** The review's own thread, or its first comment's. */
       threadKey: string
     })
-  | (LineBase & { kind: 'push'; /** Every PR of a stack one push covered. */ stackPrKeys: string[] | null })
+  | (LineBase & {
+      kind: 'push'
+      /** Every push in it was a force-push. */
+      forced: boolean
+      /** The stack's PRs one push to several of them covered, top first. */
+      stackPrKeys: string[] | null
+    })
   | (LineBase & { kind: 'request'; /** Only when it asks the viewer. */ stats: PullRequest['stats'] })
   | (LineBase & { kind: 'opened' | 'merged' | 'closed' })
 
@@ -262,6 +273,7 @@ function pushLine(item: Extract<TimelineItem, { kind: 'pushes' }>, { s }: PrScop
     action: pushLabel({ ...item, commit: null }),
     unread: false,
     places: [],
+    forced: item.forced === item.count,
     stackPrKeys: null,
   }
 }
@@ -290,4 +302,441 @@ function requestAction(
       Date.parse(event.at) < Date.parse(request.at),
   )
   return { action: reviewedBefore ? 'asked for your review again' : 'requested your review', stats: s.pr.stats }
+}
+
+/** Who did it, as in the Files tab's Comments menu. */
+export type PeopleFilter = { kind: 'person'; login: string } | { kind: 'people' } | { kind: 'bots' }
+
+export interface ActivityFilters {
+  /** Null for every repo. */
+  repo: string | null
+  role: RoleFilter
+  people: PeopleFilter | null
+  /** Empty for everything. */
+  categories: ActivityCategory[]
+}
+
+/** An open stack, as stack view has it (`stackContaining`): its key, title and PRs top first, and its tone. */
+export interface ActivityStack extends StackLookup {
+  tone: ProgressTone | null
+}
+
+/** What the page narrows to, once the selection's PR key is looked up. */
+export type FollowedSubject = { kind: 'pr'; prKey: string } | { kind: 'stack'; stack: ActivityStack }
+
+export interface ActivityInput {
+  snapshots: PullSnapshot[]
+  stackOf: (prKey: string) => ActivityStack | null
+  roleOf: (prKey: string) => PrRole
+  viewer: Viewer
+  local: LocalState
+  policy: StatePolicy
+  filters: ActivityFilters
+  follow: FollowedSubject | null
+  /** An IANA name, the Mac's. */
+  timeZone: string
+  now: Date
+  /** Days with activity added by "Show <day>", beyond the one the page opens with. */
+  earlierDays: number
+  /** When the viewer last read the page. */
+  seenAt: string | null
+}
+
+export interface ActivityEntry {
+  key: string
+  subject: { kind: 'pr'; prKey: string } | { kind: 'stack'; stack: ActivityStack; prKeys: string[] }
+  /** Oldest first. */
+  lines: ActivityLine[]
+}
+
+export interface ActivityDay {
+  /** "2026-12-03", in the time zone. */
+  date: string
+  /** "Today", "Yesterday", or the weekday. */
+  name: string
+  /** "Dec 3". */
+  label: string
+  /** Newest first. */
+  entries: ActivityEntry[]
+  /** The index of the entry "You were here" sits above, when it's in this day. */
+  seenBefore: number | null
+}
+
+export interface PeopleCounts {
+  viewer: number
+  /** Everyone but the viewer, most lines first, then by login. */
+  people: { actor: Actor; count: number }[]
+  peopleTotal: number
+  botsTotal: number
+}
+
+export interface ActivityPage {
+  days: ActivityDay[]
+  /** The next earlier day with activity, for "Show Thursday". Null when following. */
+  earlier: { date: string; name: string } | null
+  /** What the page ends with when nothing earlier is left. */
+  end: 'twoWeeks' | 'prStart' | null
+  /** Entries in the days shown, per role. */
+  roleCounts: RoleCounts
+  /** Lines in the days shown, before the People filter. */
+  people: PeopleCounts
+}
+
+export const ACTIVITY_DAYS = 14
+export const STACK_PUSH_WINDOW_MS = 10 * 60_000
+
+/** Today, the first day the page reaches back to, and the day of a time, all in the viewer's time zone. */
+interface Calendar {
+  today: string
+  start: string
+  dayOf: (at: string) => string
+}
+
+/** An event with the day it's listed under. */
+interface DatedEvent {
+  date: string
+  event: ActivityEvent
+}
+
+/** A line with the day it's listed under. */
+interface DatedLine {
+  date: string
+  line: ActivityLine
+}
+
+export function buildActivity(input: ActivityInput): ActivityPage {
+  const calendar = calendarOf(input)
+  const snapshots = snapshotsInScope(input)
+  const dated = datedLines(snapshots, input.filters.people, input, calendar)
+  const byDay = linesByDay(dated, input, input.filters.role)
+
+  const { dates, earlier, end } = shownDays([...byDay.keys()], input, calendar.today)
+  const days = dates.map(date => activityDay(date, entriesOf(byDay.get(date) ?? [], input), calendar.today))
+
+  // The People menu counts what each of its picks would show.
+  const everyoneByDay = linesByDay(datedLines(snapshots, null, input, calendar), input, input.filters.role)
+  const everyonesLines = dates.flatMap(date => everyoneByDay.get(date) ?? [])
+
+  return {
+    days: markSeen(days, input.seenAt),
+    earlier,
+    end,
+    roleCounts: countRoles(dated, dates, input),
+    people: countPeople(everyonesLines, input),
+  }
+}
+
+// Days
+
+const DAY_MS = 24 * 60 * 60_000
+
+/** Formats a day key, which stands for midnight UTC, with these options. */
+const dayFormat = (options: Intl.DateTimeFormatOptions) => {
+  const format = new Intl.DateTimeFormat('en-US', { ...options, timeZone: 'UTC' })
+  return (date: string) => format.format(new Date(`${date}T00:00:00Z`))
+}
+
+const weekday = dayFormat({ weekday: 'long' })
+const dayLabel = dayFormat({ month: 'short', day: 'numeric' })
+
+const addDays = (date: string, days: number) =>
+  new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10)
+
+/** The `YYYY-MM-DD` day of a time in the time zone. */
+function dayKeyIn(timeZone: string): (at: string) => string {
+  const format = new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
+  return at => {
+    const parts = new Map(format.formatToParts(new Date(at)).map(part => [part.type, part.value]))
+    return `${parts.get('year')}-${parts.get('month')}-${parts.get('day')}`
+  }
+}
+
+function calendarOf(input: ActivityInput): Calendar {
+  const dayOf = dayKeyIn(input.timeZone)
+  const today = dayOf(input.now.toISOString())
+  return { today, start: rangeStart(input, today, dayOf), dayOf }
+}
+
+/** Two weeks back, or while following, the day the PR or the stack's oldest open PR was opened. */
+function rangeStart({ follow, snapshots }: ActivityInput, today: string, dayOf: (at: string) => string): string {
+  if (!follow) return addDays(today, 1 - ACTIVITY_DAYS)
+
+  const prKeys = follow.kind === 'pr' ? [follow.prKey] : follow.stack.prKeys
+  const opened = snapshots.filter(s => prKeys.includes(s.pr.key)).map(s => s.pr.createdAt)
+  if (opened.length === 0) return today
+
+  const earliest = opened.reduce((a, b) => (Date.parse(b) < Date.parse(a) ? b : a))
+  return dayOf(earliest)
+}
+
+function dayName(date: string, today: string): string {
+  if (date === today) return 'Today'
+  if (date === addDays(today, -1)) return 'Yesterday'
+  return weekday(date)
+}
+
+interface ShownDays {
+  dates: string[]
+  earlier: ActivityPage['earlier']
+  end: ActivityPage['end']
+}
+
+/** Today, then the days with activity the page reaches: all of them while following, else as many as asked for. */
+function shownDays(active: string[], { follow, earlierDays }: ActivityInput, today: string): ShownDays {
+  const before = active.filter(date => date < today).sort((a, b) => b.localeCompare(a))
+  if (follow) return { dates: [today, ...before], earlier: null, end: follow.kind === 'pr' ? 'prStart' : null }
+
+  const count = 1 + earlierDays
+  const next = before[count]
+  return {
+    dates: [today, ...before.slice(0, count)],
+    earlier: next ? { date: next, name: dayName(next, today) } : null,
+    end: next ? null : 'twoWeeks',
+  }
+}
+
+function activityDay(date: string, entries: ActivityEntry[], today: string): ActivityDay {
+  return { date, name: dayName(date, today), label: dayLabel(date), entries, seenBefore: null }
+}
+
+// Events and lines
+
+/** The read PRs the page covers, before the role filter, which the role counts vary. */
+function snapshotsInScope({ snapshots, follow, filters }: ActivityInput): PullSnapshot[] {
+  const read = snapshots.filter(s => s.detailUpdatedAt !== null)
+  if (follow?.kind === 'pr') return read.filter(s => s.pr.key === follow.prKey)
+  if (follow?.kind === 'stack') return read.filter(s => follow.stack.prKeys.includes(s.pr.key))
+  return filters.repo === null ? read : read.filter(s => s.pr.repo === filters.repo)
+}
+
+/** Each PR's lines in range by who did them, formed a day at a time. */
+function datedLines(
+  snapshots: PullSnapshot[],
+  people: PeopleFilter | null,
+  input: ActivityInput,
+  { start, dayOf }: Calendar,
+): DatedLine[] {
+  return snapshots.flatMap(s => {
+    const events = datedEvents(prEvents(s, input.policy), dayOf)
+      .filter(({ date }) => date >= start)
+      .filter(({ event }) => matchesPeople(event.actor, people, input))
+
+    return [...groupByDate(events, ({ event }) => event)].flatMap(([date, dayEvents]) =>
+      prLines(s, dayEvents, input).map(line => ({ date, line })),
+    )
+  })
+}
+
+/** Each event's day. A review's comments take the review's, as they can be written the day before it's sent. */
+function datedEvents(events: ActivityEvent[], dayOf: (at: string) => string): DatedEvent[] {
+  const reviewDays = new Map(events.filter(event => event.kind === 'review').map(event => [event.id, dayOf(event.at)]))
+
+  return events.map(event => {
+    const reviewDay = isPrRecord(event) || !event.reviewId ? undefined : reviewDays.get(event.reviewId)
+    return { date: reviewDay ?? dayOf(event.at), event }
+  })
+}
+
+function groupByDate<T extends { date: string }, V>(items: T[], valueOf: (item: T) => V): Map<string, V[]> {
+  const byDate = new Map<string, V[]>()
+  for (const item of items) {
+    const day = byDate.get(item.date)
+    if (day) day.push(valueOf(item))
+    else byDate.set(item.date, [valueOf(item)])
+  }
+  return byDate
+}
+
+function matchesPeople(actor: Actor | null, people: PeopleFilter | null, { viewer, policy }: ActivityInput): boolean {
+  if (people === null) return true
+  // A deleted account is no one to pick.
+  if (actor === null) return false
+
+  switch (people.kind) {
+    case 'person':
+      return sameLogin(actor.login, people.login)
+    case 'people':
+      return isOtherPerson(actor, { countedBots: policy.countedBots, viewerLogin: viewer.login })
+    case 'bots':
+      return isBot(actor, policy.countedBots)
+  }
+}
+
+/** The lines of one role, with stack pushes joined and the What filter applied, by day. */
+function linesByDay(dated: DatedLine[], input: ActivityInput, role: RoleFilter): Map<string, ActivityLine[]> {
+  // Following hides the role filter.
+  const ofRole = input.follow ? dated : dated.filter(({ line }) => matchesRole(role, input.roleOf(line.prKey)))
+  const { categories } = input.filters
+  const shown = joinStackPushes(ofRole, input.stackOf).filter(
+    ({ line }) => categories.length === 0 || categories.includes(lineCategory(line)),
+  )
+  return groupByDate(shown, ({ line }) => line)
+}
+
+// Pushes to several PRs of a stack
+
+type PushLine = Extract<ActivityLine, { kind: 'push' }>
+
+/** Pushes by one person to several PRs of a stack within a few minutes, as one line on the highest of them. */
+function joinStackPushes(dated: DatedLine[], stackOf: ActivityInput['stackOf']): DatedLine[] {
+  const groups = new Map<string, { date: string; stack: ActivityStack; pushes: PushLine[] }>()
+  for (const { date, line } of dated) {
+    if (line.kind !== 'push' || !line.actor) continue
+    const stack = stackOf(line.prKey)
+    if (!stack) continue
+
+    const key = `${date} ${stack.key} ${line.actor.login.toLowerCase()}`
+    const group = groups.get(key) ?? { date, stack, pushes: [] }
+    group.pushes.push(line)
+    groups.set(key, group)
+  }
+
+  const joined = [...groups.values()].flatMap(({ date, stack, pushes }) =>
+    pushRuns(pushes)
+      .filter(run => new Set(run.map(push => push.prKey)).size > 1)
+      .map(run => ({ run, joined: { date, line: stackPush(run, stack) } })),
+  )
+
+  const replaced = new Set<ActivityLine>(joined.flatMap(({ run }) => run))
+  return [...dated.filter(({ line }) => !replaced.has(line)), ...joined.map(({ joined }) => joined)]
+}
+
+/** Pushes split where one comes more than the window after the first of its run. */
+function pushRuns(pushes: PushLine[]): PushLine[][] {
+  const runs: PushLine[][] = []
+  for (const push of [...pushes].sort(byTime)) {
+    const run = runs.at(-1)
+    const fits = run && Date.parse(push.at) - Date.parse(run[0]!.at) <= STACK_PUSH_WINDOW_MS
+    if (fits) run.push(push)
+    else runs.push([push])
+  }
+  return runs
+}
+
+function stackPush(pushes: PushLine[], stack: ActivityStack): PushLine {
+  const prKeys = stack.prKeys.filter(prKey => pushes.some(push => push.prKey === prKey))
+  const latest = pushes.at(-1)!
+  const forced = pushes.every(push => push.forced)
+  const verb = forced ? 'force-pushed' : 'pushed'
+  const which = prKeys.length === stack.prKeys.length ? `all ${prKeys.length} PRs` : `${prKeys.length} PRs`
+
+  return {
+    kind: 'push',
+    key: `stack-push:${pushes[0]!.key}`,
+    prKey: prKeys[0]!,
+    at: latest.at,
+    actor: latest.actor,
+    action: `${verb} ${which}`,
+    unread: false,
+    places: [],
+    forced,
+    stackPrKeys: prKeys,
+  }
+}
+
+const isStackPush = (line: ActivityLine): line is PushLine & { stackPrKeys: string[] } =>
+  line.kind === 'push' && line.stackPrKeys !== null
+
+/** The PRs a line is on: a push to several PRs is on all of them. */
+const prKeysOf = (line: ActivityLine): string[] => (isStackPush(line) ? line.stackPrKeys : [line.prKey])
+
+// Entries
+
+/** Lines that run on together, newest first. */
+interface Run {
+  group: string
+  stack: ActivityStack | null
+  lines: ActivityLine[]
+}
+
+/** A day's lines as entries, newest first: each run of lines on one PR, or one stack. */
+function entriesOf(lines: ActivityLine[], input: ActivityInput): ActivityEntry[] {
+  const runs: Run[] = []
+  for (const line of [...lines].sort((a, b) => byTime(b, a))) {
+    const stack = entryStack(line, input)
+    // A stack is keyed by its bottom PR, so the kinds are told apart.
+    const group = stack ? `stack:${stack.key}` : `pr:${line.prKey}`
+    const run = runs.at(-1)
+    if (run?.group === group) run.lines.push(line)
+    else runs.push({ group, stack, lines: [line] })
+  }
+  return runs.map(toEntry)
+}
+
+/** The stack an entry of this line is named by, or null when it's named by its PR. */
+function entryStack(line: ActivityLine, { follow, stackOf }: ActivityInput): ActivityStack | null {
+  // A followed stack is in the page's title, so its entries are named by PR, but for what spans its PRs.
+  if (follow?.kind === 'stack') return isStackPush(line) ? follow.stack : null
+  return stackOf(line.prKey)
+}
+
+function toEntry({ group, stack, lines }: Run): ActivityEntry {
+  const newest = lines[0]!
+  const key = `${group}:${newest.key}`
+  const oldestFirst = [...lines].reverse()
+  if (!stack) return { key, subject: { kind: 'pr', prKey: newest.prKey }, lines: oldestFirst }
+
+  const prKeys = stack.prKeys.filter(prKey => lines.some(line => prKeysOf(line).includes(prKey)))
+  // An entry of one PR names it in its title.
+  const placed = prKeys.length > 1 ? oldestFirst.map(line => ({ ...line, places: placesOf(line, stack) })) : oldestFirst
+  return { key, subject: { kind: 'stack', stack, prKeys }, lines: placed }
+}
+
+/** Where a line's PRs sit in the stack, bottom first. A push to every PR says so in its action instead. */
+function placesOf(line: ActivityLine, stack: ActivityStack): ActivityLine['places'] {
+  const prKeys = prKeysOf(line)
+  if (prKeys.length === stack.prKeys.length && isStackPush(line)) return []
+
+  return prKeys
+    .map(prKey => ({ prKey, place: stack.prKeys.length - stack.prKeys.indexOf(prKey) }))
+    .sort((a, b) => a.place - b.place)
+}
+
+// You were here
+
+/** Marks the entry "You were here" sits above: the newest from before `seenAt`, when something is above it. */
+function markSeen(days: ActivityDay[], seenAt: string | null): ActivityDay[] {
+  if (seenAt === null) return days
+
+  const seen = Date.parse(seenAt)
+  const walk = days.flatMap(day => day.entries.map((entry, index) => ({ day, index, entry })))
+  const first = walk.findIndex(({ entry }) => Date.parse(entry.lines.at(-1)!.at) <= seen)
+  if (first <= 0) return days
+
+  const { day, index } = walk[first]!
+  return days.map(other => (other === day ? { ...other, seenBefore: index } : other))
+}
+
+// Counts
+
+/** Entries in the days shown, formed again for each role so each tab's count is what it shows. */
+function countRoles(dated: DatedLine[], dates: string[], input: ActivityInput): RoleCounts {
+  const count = (role: RoleFilter) => {
+    const byDay = linesByDay(dated, input, role)
+    return dates.reduce((sum, date) => sum + entriesOf(byDay.get(date) ?? [], input).length, 0)
+  }
+  return { all: count('all'), mine: count('mine'), reviewing: count('reviewing') }
+}
+
+/** Lines per person, as the Files tab's Comments menu counts comments. */
+function countPeople(lines: ActivityLine[], { viewer, policy }: ActivityInput): PeopleCounts {
+  // A deleted account is no one to pick.
+  const actors = lines.flatMap(line => (line.actor ? [line.actor] : []))
+  const options = { countedBots: policy.countedBots, viewerLogin: viewer.login }
+
+  const others = new Map<string, { actor: Actor; count: number }>()
+  for (const actor of actors) {
+    if (sameLogin(actor.login, viewer.login)) continue
+    const key = actor.login.toLowerCase()
+    const entry = others.get(key) ?? { actor, count: 0 }
+    entry.count++
+    others.set(key, entry)
+  }
+
+  return {
+    viewer: actors.filter(actor => sameLogin(actor.login, viewer.login)).length,
+    people: [...others.values()].sort((a, b) => b.count - a.count || a.actor.login.localeCompare(b.actor.login)),
+    peopleTotal: actors.filter(actor => isOtherPerson(actor, options)).length,
+    botsTotal: actors.filter(actor => isBot(actor, policy.countedBots)).length,
+  }
 }
