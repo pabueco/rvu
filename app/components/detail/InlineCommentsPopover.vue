@@ -4,7 +4,7 @@ import { HOVER_POPOVER } from '~/lib/hoverPopover'
 
 /**
  * A review's inline comments, on hover. The slot is what's hovered. Reviews read before
- * comments were linked to them have none to list, so only the slot shows.
+ * comments were linked to them have none to list, so it stays closed.
  */
 const props = defineProps<{
   prKey: string
@@ -23,10 +23,19 @@ const groups = computed(() => {
   const { only } = props
   return groupByFile(only ? comments.filter(comment => only.includes(comment.id)) : comments)
 })
+
+// Closed rather than left out while there's nothing to list, so the slot stays the same
+// element, and keeps focus, when what's listed runs out.
+const open = ref(false)
 </script>
 
 <template>
-  <UPopover v-if="groups.length" v-bind="HOVER_POPOVER" :content="{ align: 'start' }">
+  <UPopover
+    v-bind="HOVER_POPOVER"
+    :open="open && groups.length > 0"
+    :content="{ align: 'start' }"
+    @update:open="open = $event"
+  >
     <slot />
     <template #content>
       <div class="w-md max-w-[90vw] p-1">
@@ -34,5 +43,4 @@ const groups = computed(() => {
       </div>
     </template>
   </UPopover>
-  <slot v-else />
 </template>
