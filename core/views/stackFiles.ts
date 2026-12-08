@@ -1,5 +1,5 @@
 // Where a stack's PRs and their code threads show in its combined diff.
-import { parseDiffHunk } from '../domain/diffHunk'
+import { parseDiffHunk, type DiffLine } from '../domain/diffHunk'
 import { interdiff, mapLine, ownChanges } from '../domain/ownChanges'
 import type { FileChange } from '../domain/prFiles'
 import type { CommentPlace, PullRequest } from '../domain/types'
@@ -52,7 +52,9 @@ export function badgeRow(places: PlacedPr[]): { shown: PlacedPr[]; more: number 
 
 /**
  * Where a thread placed on its PR's head sits in the combined diff. New-side lines are mapped from
- * the PR's own change (`own`) to the stack's (`combined`). Null puts it above the first hunk.
+ * the PR's own change (`own`) to the stack's (`combined`). A line counts as mapped when the line it lands
+ * on is in the combined patch and reads the same as the thread's own line. Otherwise null puts it above
+ * the first hunk.
  */
 export function placeInCombined(
   place: CommentPlace | null,
@@ -72,8 +74,16 @@ export function placeInCombined(
 
   const end = mapLine(place.end, diff, 'end')
   const start = place.startSide === 'new' ? mapLine(place.start, diff) : place.start
-  const isInPatch = parseDiffHunk(combined.patch).some(line => line.newLine === end)
-  if (!isInPatch) return null
+
+  // The mapping counts from the PR's own base, which a lower PR or a restack can shift, so it's
+  // trusted only when the line it lands on reads the same as the one the thread is on.
+  const ownLine = newSideLine(own.patch, place.end)
+  const combinedLine = newSideLine(combined.patch, end)
+  if (!ownLine || !combinedLine || ownLine.text !== combinedLine.text) return null
 
   return { ...place, start, end: Math.max(start, end) }
+}
+
+function newSideLine(patch: string, lineNumber: number): DiffLine | undefined {
+  return parseDiffHunk(patch).find(line => line.newLine === lineNumber)
 }

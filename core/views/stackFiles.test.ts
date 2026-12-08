@@ -70,6 +70,30 @@ describe('placeInCombined', () => {
     expect(placeInCombined({ subject: 'file' }, own, own)).toEqual({ subject: 'file' })
   })
 
+  it('puts a context line above when a lower pr shifted the numbering under it', () => {
+    // PR 2's patch is against PR 1's head, the combined one against the stack's base.
+    const second = fileChange('a.ts', { patch: '@@ -7,4 +7,5 @@\n l6\n l7\n l8\n+z\n l9' })
+    const combined = fileChange('a.ts', {
+      patch: '@@ -1,10 +1,12 @@\n l1\n+x\n l2\n l3\n l4\n l5\n l6\n l7\n l8\n+z\n l9\n l10',
+    })
+
+    expect(placeInCombined(lines(8), second, combined)).toBeNull()
+  })
+
+  it('puts a context line above when a later pr removed it', () => {
+    const first = fileChange('a.ts', { patch: '@@ -1,3 +1,4 @@\n a\n k\n s\n+t' })
+    const combined = fileChange('a.ts', { patch: '@@ -1,4 +1,3 @@\n a\n-k\n s\n+t' })
+
+    expect(placeInCombined(lines(2), first, combined)).toBeNull()
+  })
+
+  it('puts a line above when it lands between the combined hunks', () => {
+    const first = fileChange('a.ts', { patch: '@@ -1,3 +1,4 @@\n a\n b\n c\n+d' })
+    const combined = fileChange('a.ts', { patch: '@@ -3,1 +3,2 @@\n c\n+d' })
+
+    expect(placeInCombined(lines(2), first, combined)).toBeNull()
+  })
+
   it("puts a thread above when there's nothing to map it with", () => {
     expect(placeInCombined(lines(2), undefined, own)).toBeNull()
     expect(placeInCombined(lines(2), own, undefined)).toBeNull()
