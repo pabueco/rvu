@@ -23,7 +23,7 @@ import { services } from '../workspace/services'
 /** How many PRs looked at last are kept, to show again at once while they reload. */
 const RECENT_SIZE = 20
 
-type Loaded<T> = { status: 'loading' } | { status: 'ready'; value: T } | { status: 'failed'; error: string }
+export type Loaded<T> = { status: 'loading' } | { status: 'ready'; value: T } | { status: 'failed'; error: string }
 
 export type LocalUnavailable = 'no_checkout' | 'no_branch' | 'no_base'
 

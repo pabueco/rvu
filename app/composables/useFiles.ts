@@ -30,7 +30,6 @@ import {
   contentAt,
   differing,
   ensureRemoteLoaded,
-  files,
   localDiffers,
   localVersion,
   reload,
@@ -75,16 +74,27 @@ const picks = shallowRef<Record<string, FilePick>>({})
 const openedForPick = shallowRef(new Set<string>())
 let lastIndex = 0
 
+/** What the Files tab lists: a key to keep picks and folds by, the head, and the files. */
+const shownFiles = computed(() => {
+  const current = state.value
+  return current && { key: current.prKey, head: current.headOid, files: sourceFiles.value }
+})
+
+const shownList = computed(() => {
+  const loaded = shownFiles.value?.files
+  return loaded?.status === 'ready' ? loaded.value : []
+})
+
 function folderKey(path: string) {
-  return collapseKeys.fileFolder(state.value?.prKey ?? '', path)
+  return collapseKeys.fileFolder(shownFiles.value?.key ?? '', path)
 }
 
-const unchangedKey = () => collapseKeys.unchangedFiles(state.value?.prKey ?? '')
+const unchangedKey = () => collapseKeys.unchangedFiles(shownFiles.value?.key ?? '')
 
 const headKey = (prKey: string, headOid: string) => `${prKey}@${headOid}`
 
-/** The PR head on screen, which picks are kept by. */
-const shownHead = computed(() => state.value && headKey(state.value.prKey, state.value.headOid))
+/** The head on screen, which picks are kept by. */
+const shownHead = computed(() => shownFiles.value && headKey(shownFiles.value.key, shownFiles.value.head))
 
 const pick = computed<FilePick | null>(() => {
   const head = shownHead.value
@@ -101,7 +111,7 @@ const changedProgress = computed(() => {
   // `progress` is null while the files kept are another PR's.
   if (!paths || !progress.value) return null
 
-  return seenProgress(changedFiles(files.value, paths), file => seenOf(file) ?? 'unseen')
+  return seenProgress(changedFiles(shownList.value, paths), file => seenOf(file) ?? 'unseen')
 })
 
 /** GitHub's files for the PR on screen once they're in, whichever version the tab shows. */
@@ -113,7 +123,7 @@ const remoteFiles = computed(() => {
 
 const tree = computed(() =>
   sinceTree(
-    files.value,
+    shownList.value,
     {
       filter: filter.value,
       hideSeen: hideSeen.value && source.value !== 'difference',
@@ -301,6 +311,7 @@ export function useFiles() {
     source,
     setSource,
     sourceFiles,
+    shownFiles,
     localVersion,
     differing,
     localDiffers,
