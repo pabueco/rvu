@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { repoOfPrKey } from '@core/domain/types'
 import { plural } from '@core/domain/words'
 import type { ActivityEntry, ActivitySection } from '@core/views/activity'
 
@@ -8,7 +9,7 @@ import type { ActivityEntry, ActivitySection } from '@core/views/activity'
 // offers to show only this PR or stack. Collapsed, only the title shows.
 const props = defineProps<{ entry: ActivityEntry; highlighted: boolean; collapsed?: boolean }>()
 
-const { repos, snapshots, prHeaderOf } = useWorkspace()
+const { repos, prHeaderOf } = useWorkspace()
 const { followed, repo: pickedRepo, openEntry, follow } = useActivityPage()
 
 /**
@@ -19,7 +20,7 @@ const showsRepo = computed(() => repos.value.length > 1 && !pickedRepo.value && 
 
 /** "acme/web · #42", or "#42" where the repo goes without saying. */
 function where(prKey: string, what: string) {
-  const repo = showsRepo.value ? snapshots.value.get(prKey)?.pr.repo : undefined
+  const repo = showsRepo.value ? repoOfPrKey(prKey) : undefined
   return [repo, what].filter(Boolean).join(' · ')
 }
 
