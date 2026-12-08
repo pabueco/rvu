@@ -123,8 +123,7 @@ const refreshEvents: Dated[] = [
 
 const bannerEvents: Dated[] = [dated(0, forcePush(sessionBanner, sam, onDay(0, 6)))]
 
-// Anna's PR, which sam reviews. Opened before the two weeks.
-
+// Anna's PR, which sam reviews. Opened thirteen days ago.
 const settingsLayout: PullRequest = { ...prs.settingsLayout, createdAt: onDay(13, 400) }
 
 const LONG_REPLY = [

@@ -34,7 +34,9 @@ const header = computed(() => {
 
 const content = ref<HTMLElement | null>(null)
 const foldable = ref(false)
-const folded = ref(false)
+/** The viewer's choice, which holds as the comment grows and shrinks with the window. */
+const opened = ref(false)
+const folded = computed(() => foldable.value && !opened.value)
 
 const foldButton = computed(() =>
   folded.value
@@ -42,38 +44,46 @@ const foldButton = computed(() =>
     : { icon: 'i-lucide-chevrons-down-up', label: 'Collapse comment' },
 )
 
-/** Folds the first time it's found long, as images and fonts load. After that, it's the viewer's to fold. */
+/** Measured again as images and fonts load and the window resizes. */
 function measure() {
   const body = content.value?.firstElementChild
   if (!(body instanceof HTMLElement)) return
 
-  const tall = body.scrollHeight > FOLD_AFTER_LINES * parseFloat(getComputedStyle(body).lineHeight)
-  if (tall && !foldable.value) folded.value = true
-  foldable.value = tall
+  foldable.value = body.scrollHeight > FOLD_AFTER_LINES * parseFloat(getComputedStyle(body).lineHeight)
 }
 
-const sizes = new ResizeObserver(measure)
+// Folding shrinks the observed box, so measuring in the observer's own frame would loop.
+let frame = 0
+const sizes = new ResizeObserver(() => {
+  cancelAnimationFrame(frame)
+  frame = requestAnimationFrame(measure)
+})
 onMounted(() => {
   if (content.value) sizes.observe(content.value)
 })
-onBeforeUnmount(() => sizes.disconnect())
+onBeforeUnmount(() => {
+  sizes.disconnect()
+  cancelAnimationFrame(frame)
+})
 
-/** A click anywhere on a folded comment opens it, but on a link, which keeps its own click. */
+/** A click anywhere on a folded comment opens it, but on a link, a button or code, which keep their own click. */
 function openFolded(event: MouseEvent) {
-  if (folded.value && !(event.target as Element).closest('a')) folded.value = false
+  const target = event.target
+  if (!folded.value || !(target instanceof Element) || target.closest('a, button, code')) return
+  opened.value = true
 }
 </script>
 
 <template>
   <div class="said group/said relative rounded-lg px-3 py-2">
     <div v-if="header" class="mb-1 flex items-center gap-3 text-xs">
-      <button
-        type="button"
-        class="min-w-0 cursor-pointer rounded-sm text-muted decoration-dimmed underline-offset-3 hover:underline focus-visible:outline-2 focus-visible:outline-primary/50"
+      <ULink
+        raw
+        class="min-w-0 cursor-pointer rounded-sm text-muted decoration-[color:var(--ui-text-dimmed)] underline-offset-3 hover:underline focus-visible:outline-2 focus-visible:outline-primary/50"
         @click="$emit('open')"
       >
         <FilePath :path="header.path" :lines="header.lines" />
-      </button>
+      </ULink>
       <span class="ms-auto flex shrink-0 items-center gap-1.5 text-dimmed">
         <span v-if="header.replies" class="flex items-center gap-1">
           <UIcon name="i-lucide-reply" class="size-3.5" />
@@ -100,7 +110,7 @@ function openFolded(event: MouseEvent) {
         variant="ghost"
         color="neutral"
         class="absolute top-1 right-1 opacity-0 group-hover/said:opacity-100 focus-visible:opacity-100"
-        @click="folded = !folded"
+        @click="opened = !opened"
       />
     </AppTooltip>
   </div>

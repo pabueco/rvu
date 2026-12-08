@@ -48,6 +48,10 @@ const canFollow = computed(() => !(followed.value && props.entry.subject.kind ==
 
 const root = ref<HTMLElement | null>(null)
 useScrollIntoView(root, () => props.highlighted)
+
+/** A title reads as text until hovered. */
+const TITLE_LINK =
+  'min-w-0 cursor-pointer rounded-sm text-left decoration-[color:var(--ui-text-dimmed)] underline-offset-3 hover:underline focus-visible:outline-2 focus-visible:outline-primary/50'
 </script>
 
 <template>
@@ -56,15 +60,15 @@ useScrollIntoView(root, () => props.highlighted)
       <span class="flex min-w-0 items-baseline gap-2">
         <span class="flex min-w-0 items-baseline font-medium text-highlighted">
           <template v-if="title.kind === 'stackPr'">
-            <button type="button" class="title-link shrink-0 text-toned" @click="openStack(title.prKey)">
+            <ULink raw :class="[TITLE_LINK, 'shrink-0 text-toned']" @click="openStack(title.prKey)">
               {{ title.stack }}
-            </button>
+            </ULink>
             <span class="mx-1.5 font-normal text-dimmed">/</span>
             <!-- A stack holds open PRs only, so its PR opens in PR view. -->
-            <button type="button" class="title-link truncate" @click="openPr(title.prKey)">{{ title.title }}</button>
+            <ULink raw :class="[TITLE_LINK, 'truncate']" @click="openPr(title.prKey)">{{ title.title }}</ULink>
           </template>
           <span v-else-if="title.kind === 'plain'" class="truncate">{{ title.title }}</span>
-          <button v-else type="button" class="title-link truncate" @click="openEntry(entry)">{{ title.title }}</button>
+          <ULink v-else raw :class="[TITLE_LINK, 'truncate']" @click="openEntry(entry)">{{ title.title }}</ULink>
         </span>
         <span class="shrink-0 text-xs text-dimmed">{{ title.where }}</span>
       </span>
@@ -85,20 +89,3 @@ useScrollIntoView(root, () => props.highlighted)
     <ActivityLine v-for="line in entry.lines" :key="line.key" :line="line" class="mt-1" />
   </div>
 </template>
-
-<style scoped>
-.title-link {
-  min-width: 0;
-  cursor: pointer;
-  border-radius: var(--radius-sm);
-  text-align: left;
-  text-decoration-color: var(--ui-text-dimmed);
-  text-underline-offset: 3px;
-}
-.title-link:hover {
-  text-decoration-line: underline;
-}
-.title-link:focus-visible {
-  outline: 2px solid color-mix(in oklab, var(--ui-primary) 50%, transparent);
-}
-</style>

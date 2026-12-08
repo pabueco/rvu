@@ -31,9 +31,12 @@ const person = (label: string, actor: Actor, count: number): PeopleItem => {
 const others = computed(() => {
   const listed = page.value.people.people.map(({ actor, count }) => person(actor.login, actor, count))
   const filter = activityPeople.value
-  const isListed = (item: PeopleItem) => filter !== null && item.value === keyOf(filter)
-  if (filter?.kind !== 'person' || listed.some(isListed) || sameLogin(filter.login, viewer.value?.login ?? ''))
-    return listed
+  if (filter?.kind !== 'person') return listed
+
+  const isListed = listed.some(item => item.value === keyOf(filter))
+  const isViewer = sameLogin(filter.login, viewer.value?.login ?? '')
+  if (isListed || isViewer) return listed
+
   return [...listed, person(filter.login, { login: filter.login, kind: 'user' }, 0)]
 })
 

@@ -45,6 +45,8 @@ const followedCrumb = computed(() => {
 const crumbUi = { item: 'shrink-0 last:shrink', link: 'text-xl', separatorIcon: 'size-5' }
 const timelineUi = { wrapper: 'min-w-0 pb-5' }
 
+// UBreadcrumb renders a crumb with only an onClick as a span, which a keyboard can't reach,
+// so "Activity" gets a link inside.
 const crumbs = computed<BreadcrumbItem[]>(() =>
   followedCrumb.value
     ? [
@@ -105,6 +107,8 @@ const glyphOf = ({ subject }: ActivityEntry) =>
     ? ({ kind: 'stack', tone: subject.stack.tone } as const)
     : ({ kind: 'pr', prKey: subject.prKey } as const)
 
+const showEarlierLabel = computed(() => (page.value.earlier ? `Show ${page.value.earlier.name}` : null))
+
 const endText = computed(() => {
   switch (page.value.end) {
     case 'twoWeeks':
@@ -141,13 +145,13 @@ useHotkeys([
       <template v-if="followedCrumb">
         <UBreadcrumb :items="crumbs" color="neutral" class="min-w-0" :ui="crumbUi">
           <template #activity="{ item }: { item: BreadcrumbItem }">
-            <button
-              type="button"
+            <ULink
+              raw
               class="cursor-pointer rounded-md hover:text-default focus-visible:outline-2 focus-visible:outline-primary/50"
               @click="leaveFollow"
             >
               {{ item.label }}
-            </button>
+            </ULink>
           </template>
           <template #followed-leading>
             <StatusGlyph :subject="followedCrumb.glyph" />
@@ -236,8 +240,8 @@ useHotkeys([
 
       <div class="pt-4 pb-6">
         <UButton
-          v-if="page.earlier"
-          :label="`Show ${page.earlier.name}`"
+          v-if="showEarlierLabel"
+          :label="showEarlierLabel"
           variant="link"
           color="neutral"
           class="px-0"

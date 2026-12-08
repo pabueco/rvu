@@ -9,6 +9,7 @@ import Line from './Line.vue'
 
 // One line of the Activity fixture's page, as the page forms it, so it takes no args.
 const meta = preview.meta({
+  component: Line,
   decorators: [
     inFrame('w-[780px] p-4'),
     withWorkspace({
