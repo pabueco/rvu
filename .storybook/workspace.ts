@@ -125,6 +125,7 @@ export function resetWorkspace() {
   const activity = useActivityPage()
   activity.earlierDays.value = 0
   activity.cursor.value = null
+  activity.collapsedEntries.value = new Set()
   hostFixtures.involvedRepos = []
   storyGit.files = new Map()
   clearHistory()

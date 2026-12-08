@@ -49,6 +49,18 @@ export const YouWereHere = meta.story({
   decorators: [withWorkspace({ setup: () => void usePreferences().setActivitySeenAt(minutesAgo(40)) })],
 })
 
+/** The newest entry folded to its headline, as clicking its glyph leaves it. */
+export const CollapsedEntry = meta.story({
+  decorators: [
+    withWorkspace({
+      setup: () => {
+        const { page, toggleCollapsed } = useActivityPage()
+        toggleCollapsed(page.value.days[0]!.entries[0]!.key)
+      },
+    }),
+  ],
+})
+
 export const FollowingStack = meta.story({
   decorators: [
     withWorkspace({ selection: { kind: 'activity', follow: { kind: 'stack', prKey: prs.sessionBanner.key } } }),

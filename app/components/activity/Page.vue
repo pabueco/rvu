@@ -19,7 +19,19 @@ const {
   activitySeenAt,
   setActivityRepo,
 } = usePreferences()
-const { page, followed, flat, repo, cursor, showEarlier, openSubject, leaveFollow, moveSeenToNow } = useActivityPage()
+const {
+  page,
+  followed,
+  flat,
+  repo,
+  cursor,
+  collapsedEntries,
+  toggleCollapsed,
+  showEarlier,
+  openSubject,
+  leaveFollow,
+  moveSeenToNow,
+} = useActivityPage()
 
 const repoItems = computed(() => repoPickerItems(repos.value))
 const pickRepo = (value: string) => void setActivityRepo(pickedRepo(value))
@@ -82,7 +94,16 @@ const seenSeparator = computed(() => ({
  * rail runs on through it, as in one story. When that's the day's first, it sits under the heading.
  */
 const timelineItems = (day: ActivityDay) =>
-  day.entries.map((entry, index) => ({ entry, value: entry.key, seenAfter: index === (day.seenBefore ?? 0) - 1 }))
+  day.entries.map((entry, index) => {
+    const collapsed = collapsedEntries.value.has(entry.key)
+    return {
+      entry,
+      value: entry.key,
+      seenAfter: index === (day.seenBefore ?? 0) - 1,
+      collapsed,
+      toggleLabel: collapsed ? 'Expand' : 'Collapse',
+    }
+  })
 
 /**
  * Following one PR, a day's lines read without a rail, newest first like the rest of the page.
@@ -219,11 +240,30 @@ useHotkeys([
 
           <UTimeline v-else :items="timelineItems(day)" size="sm" :ui="timelineUi">
             <template #indicator="{ item }">
-              <!-- A size up from the sidebar's glyphs, as the circle around it is. -->
-              <StatusGlyph :subject="glyphOf(item.entry)" class="scale-125" />
+              <!-- Hovered, the glyph gives way to the chevron that folds the entry to its headline. -->
+              <AppTooltip :text="item.toggleLabel" side="left">
+                <button
+                  type="button"
+                  class="group/fold grid size-full cursor-pointer place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-primary/50"
+                  :aria-label="item.toggleLabel"
+                  :aria-expanded="!item.collapsed"
+                  @click="toggleCollapsed(item.entry.key)"
+                >
+                  <!-- A size up from the sidebar's glyphs, as the circle around it is. -->
+                  <StatusGlyph
+                    :subject="glyphOf(item.entry)"
+                    class="scale-125 group-hover/fold:hidden group-focus-visible/fold:hidden"
+                  />
+                  <UIcon
+                    name="i-lucide-chevron-right"
+                    class="hidden size-4 text-muted transition-transform group-hover/fold:block group-focus-visible/fold:block"
+                    :class="{ 'rotate-90': !item.collapsed }"
+                  />
+                </button>
+              </AppTooltip>
             </template>
             <template #wrapper="{ item }">
-              <ActivityEntry :entry="item.entry" :highlighted="item.entry.key === cursor" />
+              <ActivityEntry :entry="item.entry" :highlighted="item.entry.key === cursor" :collapsed="item.collapsed" />
               <USeparator v-if="item.seenAfter" v-bind="seenSeparator" class="pt-5" />
             </template>
           </UTimeline>

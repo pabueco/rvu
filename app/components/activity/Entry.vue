@@ -4,8 +4,8 @@ import type { ActivityEntry } from '@core/views/activity'
 
 // A run of activity on one PR or stack: its title, which opens it, and its lines, newest
 // first. A stack's PRs each head their own lines, so they're told apart by title, not
-// only by place. Hovering it offers to show only this PR or stack.
-const props = defineProps<{ entry: ActivityEntry; highlighted: boolean }>()
+// only by place. Hovering it offers to show only this PR or stack. Collapsed, only the title shows.
+const props = defineProps<{ entry: ActivityEntry; highlighted: boolean; collapsed?: boolean }>()
 
 const { snapshots, prHeaderOf, openPr, openStack } = useWorkspace()
 const { followed, openEntry, follow } = useActivityPage()
@@ -103,15 +103,17 @@ const TITLE_LINK =
       </AppTooltip>
     </div>
 
-    <div v-for="section in sections" :key="section.key" :class="section.spacing">
-      <div v-if="section.heading" class="flex min-w-0 items-center gap-2 text-sm">
-        <StackPlace :place="section.heading.place" :pr="section.heading.header" />
-        <!-- A stack holds open PRs only, so its PR opens in PR view. -->
-        <ULink raw :class="[TITLE_LINK, 'truncate font-medium text-default']" @click="openPr(section.heading.prKey)">
-          {{ section.heading.header.title }}
-        </ULink>
+    <template v-if="!collapsed">
+      <div v-for="section in sections" :key="section.key" :class="section.spacing">
+        <div v-if="section.heading" class="flex min-w-0 items-center gap-2 text-sm">
+          <StackPlace :place="section.heading.place" :pr="section.heading.header" />
+          <!-- A stack holds open PRs only, so its PR opens in PR view. -->
+          <ULink raw :class="[TITLE_LINK, 'truncate font-medium text-default']" @click="openPr(section.heading.prKey)">
+            {{ section.heading.header.title }}
+          </ULink>
+        </div>
+        <ActivityLine v-for="line in section.lines" :key="line.key" :line="line" class="mt-1" />
       </div>
-      <ActivityLine v-for="line in section.lines" :key="line.key" :line="line" class="mt-1" />
-    </div>
+    </template>
   </div>
 </template>

@@ -34,6 +34,8 @@ const today = computed<Date>(previous =>
 const earlierDays = ref(0)
 const cursor = ref<string | null>(null)
 let lastIndex = 0
+/** Entries folded to their headline. Kept for the session, so coming back finds them as left. */
+const collapsedEntries = ref(new Set<string>())
 
 const { activityRepo, activityFilter, activityPeople, activityCategories, activitySeenAt, setActivitySeenAt } =
   usePreferences()
@@ -176,6 +178,12 @@ function leaveFollow() {
   select({ kind: 'activity' })
 }
 
+function toggleCollapsed(key: string) {
+  const next = new Set(collapsedEntries.value)
+  if (!next.delete(key)) next.add(key)
+  collapsedEntries.value = next
+}
+
 function showEarlier() {
   earlierDays.value++
 }
@@ -196,6 +204,8 @@ export function useActivityPage() {
     earlierDays,
     showEarlier,
     cursor,
+    collapsedEntries,
+    toggleCollapsed,
     step,
     openHighlighted,
     openSubject,
