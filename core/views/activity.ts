@@ -351,20 +351,15 @@ function runsWithin<L extends ActivityLine>(lines: L[]): L[][] {
 function joinedLine(run: JoinableLine[], stack: ActivityStack): JoinableLine {
   const prKeys = stack.prKeys.filter(prKey => run.some(line => line.prKey === prKey))
   const latest = run.at(-1)!
-  const base = { key: `joined:${run[0]!.key}`, prKey: prKeys[0]!, unread: false }
+  // Its places, shown above it, say which PRs it's on.
+  const span = { prKeys, places: placesOf(prKeys, stack) }
+  const base = { key: `joined:${run[0]!.key}`, prKey: prKeys[0]!, unread: false, span }
 
-  if (latest.kind === 'request') {
-    // A request's size is its PR's, so a request on several has none.
-    return { ...latest, ...base, stats: null, span: { prKeys, places: placesOf(prKeys, stack) } }
-  }
+  // A request's size is its PR's, so a request on several has none.
+  if (latest.kind === 'request') return { ...latest, ...base, stats: null }
 
   const forced = run.every(line => line.kind === 'push' && line.forced)
-  const verb = forced ? 'force-pushed' : 'pushed'
-  const every = prKeys.length === stack.prKeys.length
-  const which = every ? `all ${prKeys.length} PRs` : `${prKeys.length} PRs`
-  // A push to every PR says so, so it needs no places.
-  const places = every ? [] : placesOf(prKeys, stack)
-  return { ...latest, ...base, action: `${verb} ${which}`, forced, span: { prKeys, places } }
+  return { ...latest, ...base, action: forced ? 'force-pushed' : 'pushed', forced }
 }
 
 /** Where a stack's PRs sit in it, counted from the bottom. */

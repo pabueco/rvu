@@ -249,7 +249,7 @@ describe('buildActivity', () => {
     expect(shownLines(page).map(line => line.actor?.login)).toEqual(['me'])
   })
 
-  it('reads one push to every PR of a stack as one line', () => {
+  it('reads one push to every PR of a stack as one line, its places saying which', () => {
     const session = newStack(3, 2, 1)
     const page = build({
       snapshots: [pushedTo(1, t(0)), pushedTo(2, t(1)), pushedTo(3, t(2))],
@@ -262,8 +262,15 @@ describe('buildActivity', () => {
         prKey: 'o/r#3',
         actor: me,
         at: t(2),
-        action: 'force-pushed all 3 PRs',
-        span: { prKeys: ['o/r#3', 'o/r#2', 'o/r#1'], places: [] },
+        action: 'force-pushed',
+        span: {
+          prKeys: ['o/r#3', 'o/r#2', 'o/r#1'],
+          places: [
+            { prKey: 'o/r#1', place: 1 },
+            { prKey: 'o/r#2', place: 2 },
+            { prKey: 'o/r#3', place: 3 },
+          ],
+        },
       },
     ])
   })
@@ -274,7 +281,7 @@ describe('buildActivity', () => {
 
     expect(shownLines(page)).toHaveLength(1)
     const line = shownLines(page)[0]!
-    expect(line).toMatchObject({ prKey: 'o/r#3', action: 'force-pushed 2 PRs' })
+    expect(line).toMatchObject({ prKey: 'o/r#3', action: 'force-pushed' })
     expect(line.span).toEqual({
       prKeys: ['o/r#3', 'o/r#2'],
       places: [
@@ -284,7 +291,7 @@ describe('buildActivity', () => {
     })
 
     const withPlainPush = build({ snapshots: [pushedTo(2, t(1), 'push'), pushedTo(3, t(2))], stackOf })
-    expect(shownLines(withPlainPush).map(line => line.action)).toEqual(['pushed 2 PRs'])
+    expect(shownLines(withPlainPush).map(line => line.action)).toEqual(['pushed'])
   })
 
   it('keeps pushes apart that are further apart than ten minutes', () => {

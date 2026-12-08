@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { plural } from '@core/domain/words'
-import type { ActivityEntry } from '@core/views/activity'
+import type { ActivityEntry, ActivitySection } from '@core/views/activity'
 
 // A run of activity on one PR or stack: its title, which opens it, and its lines, newest
 // first. A stack's PRs each head their own lines, so they're told apart by title, not
-// only by place. Hovering it offers to show only this PR or stack. Collapsed, only the title shows.
+// only by place, and a line on several of them is headed by their places. Hovering it
+// offers to show only this PR or stack. Collapsed, only the title shows.
 const props = defineProps<{ entry: ActivityEntry; highlighted: boolean; collapsed?: boolean }>()
 
-const { repos, snapshots, prHeaderOf, openPr, openStack } = useWorkspace()
+const { repos, snapshots, prHeaderOf } = useWorkspace()
 const { followed, repo: pickedRepo, openEntry, follow } = useActivityPage()
 
 /**
@@ -32,12 +33,9 @@ const title = computed(() => {
   if (subject.kind === 'pr') return { kind: 'pr', ...prTitle(subject.prKey) } as const
 
   const { stack, prKeys } = subject
-  // Following a stack, its name is in the page's title. Only a push to several of its PRs is
-  // named by the stack then, and the line shows their places.
-  if (followed.value) {
-    const which = prKeys.length === stack.prKeys.length ? `All ${prKeys.length} PRs` : plural(prKeys.length, 'PR')
-    return { kind: 'plain', title: which, where: '' } as const
-  }
+  // Following a stack, its name is in the page's title. Only a line on several of its PRs is
+  // named by the stack then, so the entry is titled by their places.
+  if (followed.value) return { kind: 'places', places: spanPlaces(props.entry.sections) } as const
 
   if (prKeys.length === 1) {
     return { kind: 'stackPr', stack: stack.title, prKey: prKeys[0]!, ...prTitle(prKeys[0]!) } as const
@@ -45,14 +43,33 @@ const title = computed(() => {
   return { kind: 'stack', title: stack.title, where: where(stack.prKeys[0]!, plural(prKeys.length, 'PR')) } as const
 })
 
-/** Each section with its PR's heading, when it has one. */
-const sections = computed(() =>
-  props.entry.sections.map((section, index) => {
-    const header = section.pr && prHeaderOf(section.pr.prKey)
-    const heading = section.pr && header ? { ...section.pr, header } : null
+/** The places of the lines on several PRs in these sections, bottom first. */
+function spanPlaces(sections: ActivitySection[]) {
+  const places = sections.flatMap(section => section.lines.flatMap(line => line.span?.places ?? []))
+  const unique = new Map(places.map(place => [place.prKey, place]))
+  return [...unique.values()].sort((a, b) => a.place - b.place)
+}
+
+/**
+ * Each section with its heading: its PR, or the places of its line on several. A title that
+ * names them already needs no heading under it.
+ */
+const sections = computed(() => {
+  const titled = title.value.kind === 'places' && props.entry.sections.length === 1
+  return props.entry.sections.map((section, index) => {
+    const heading = titled ? null : headingOf(section)
     return { key: section.key, lines: section.lines, heading, spacing: sectionSpacing(index, heading !== null) }
-  }),
-)
+  })
+})
+
+function headingOf(section: ActivitySection) {
+  if (section.pr) {
+    const header = prHeaderOf(section.pr.prKey)
+    return header ? ({ kind: 'pr', ...section.pr, header } as const) : null
+  }
+  const span = section.lines[0]?.span
+  return span ? ({ kind: 'places', places: span.places } as const) : null
+}
 
 /** Sections after the first stand apart, and a first one's heading keeps clear of the title. */
 function sectionSpacing(index: number, headed: boolean): string {
@@ -71,6 +88,9 @@ const followClass = computed(() =>
 /** What's followed already can't be narrowed to. */
 const canFollow = computed(() => !(followed.value && props.entry.subject.kind === 'stack'))
 
+/** One of the entry's PRs in PR view. A stack holds open PRs only, so that's where its PRs open. */
+const openPrOf = (prKey: string) => openEntry(props.entry, { kind: 'pr', prKey })
+
 const root = ref<HTMLElement | null>(null)
 useScrollIntoView(root, () => props.highlighted, { onAppear: false })
 
@@ -82,17 +102,16 @@ const TITLE_LINK =
 <template>
   <div ref="root" class="group/entry min-w-0">
     <div class="-mx-2 flex min-h-7 items-center gap-2 rounded-md px-2" :class="{ 'list-item-selected': highlighted }">
-      <span class="flex min-w-0 items-baseline gap-2">
+      <ActivityPlaces v-if="title.kind === 'places'" :places="title.places" />
+      <span v-else class="flex min-w-0 items-baseline gap-2">
         <span class="flex min-w-0 items-baseline font-medium text-highlighted">
           <template v-if="title.kind === 'stackPr'">
-            <ULink raw :class="[TITLE_LINK, 'shrink-0 text-toned']" @click="openStack(title.prKey)">
+            <ULink raw :class="[TITLE_LINK, 'shrink-0 text-toned']" @click="openEntry(entry)">
               {{ title.stack }}
             </ULink>
             <span class="mx-1.5 font-normal text-dimmed">/</span>
-            <!-- A stack holds open PRs only, so its PR opens in PR view. -->
-            <ULink raw :class="[TITLE_LINK, 'truncate']" @click="openPr(title.prKey)">{{ title.title }}</ULink>
+            <ULink raw :class="[TITLE_LINK, 'truncate']" @click="openPrOf(title.prKey)">{{ title.title }}</ULink>
           </template>
-          <span v-else-if="title.kind === 'plain'" class="truncate">{{ title.title }}</span>
           <ULink v-else raw :class="[TITLE_LINK, 'truncate']" @click="openEntry(entry)">{{ title.title }}</ULink>
         </span>
         <span class="shrink-0 text-sm text-dimmed">{{ title.where }}</span>
@@ -113,12 +132,15 @@ const TITLE_LINK =
 
     <template v-if="!collapsed">
       <div v-for="section in sections" :key="section.key" :class="section.spacing">
-        <div v-if="section.heading" class="flex min-w-0 items-center gap-2">
-          <StackPlace :place="section.heading.place" :pr="section.heading.header" />
-          <!-- A stack holds open PRs only, so its PR opens in PR view. -->
-          <ULink raw :class="[TITLE_LINK, 'truncate font-medium text-default']" @click="openPr(section.heading.prKey)">
-            {{ section.heading.header.title }}
-          </ULink>
+        <!-- A step below the title, as the PR view labels its thread groups. -->
+        <div v-if="section.heading" class="flex min-w-0 items-center gap-2 text-sm font-medium text-toned">
+          <ActivityPlaces v-if="section.heading.kind === 'places'" :places="section.heading.places" />
+          <template v-else>
+            <StackPlace :place="section.heading.place" :pr="section.heading.header" />
+            <ULink raw :class="[TITLE_LINK, 'truncate']" @click="openPrOf(section.heading.prKey)">
+              {{ section.heading.header.title }}
+            </ULink>
+          </template>
         </div>
         <ActivityLine v-for="line in section.lines" :key="line.key" :line="line" class="mt-1" />
       </div>

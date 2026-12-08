@@ -41,7 +41,7 @@ interface LineBase {
 export interface StackSpan {
   /** Top first. */
   prKeys: string[]
-  /** Their places in the stack, bottom first. Empty for a push to every PR, which says so in its action. */
+  /** Their places in the stack, bottom first. */
   places: { prKey: string; place: number }[]
 }
 

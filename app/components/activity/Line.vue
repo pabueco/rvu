@@ -13,7 +13,7 @@ const props = defineProps<{ line: ActivityLine; highlighted?: boolean }>()
 /** A review shows this many of its comments in full. */
 const SHOWN_COMMENTS = 2
 
-const { viewer, snapshots } = useWorkspace()
+const { viewer } = useWorkspace()
 const { openLine, openComment } = useActivityPage()
 
 const name = computed(() => actorName(props.line.actor?.login, viewer.value?.login ?? ''))
@@ -42,22 +42,6 @@ const moreLabel = computed(() => {
 })
 
 const stats = computed(() => (props.line.kind === 'request' ? props.line.stats : null))
-
-/** Each place with its PR, for the tooltip. A PR no longer kept has none to show. */
-const places = computed(() =>
-  (props.line.span?.places ?? []).flatMap(({ prKey, place }) => {
-    const pr = snapshots.value.get(prKey)?.pr
-    return pr ? [{ prKey, place, pr }] : []
-  }),
-)
-
-/** Three or more places in a row read as their ends, "#1 – #22", so a restack stays one short line. */
-const placeRun = computed(() => {
-  const list = places.value
-  const inRow = list.every((item, index) => index === 0 || item.place === list[index - 1]!.place + 1)
-  if (list.length < 3 || !inRow) return null
-  return { first: list[0]!, last: list.at(-1)! }
-})
 
 const root = ref<HTMLElement | null>(null)
 useScrollIntoView(root, () => props.highlighted, { onAppear: false })
@@ -88,18 +72,7 @@ useScrollIntoView(root, () => props.highlighted, { onAppear: false })
         </template>
       </span>
 
-      <!-- Only the room who and what leave, so places wrap before that text gives way. -->
-      <span class="flex grow basis-0 items-center justify-end gap-1 ps-3">
-        <span v-if="placeRun" class="flex items-center gap-1">
-          <StackPlace :place="placeRun.first.place" :pr="placeRun.first.pr" />
-          <span class="text-dimmed">–</span>
-          <StackPlace :place="placeRun.last.place" :pr="placeRun.last.pr" />
-        </span>
-        <span v-else-if="places.length" class="flex flex-wrap justify-end gap-1">
-          <StackPlace v-for="place in places" :key="place.prKey" :place="place.place" :pr="place.pr" />
-        </span>
-        <span class="ms-1 shrink-0 text-sm text-dimmed tabular-nums">{{ time }}</span>
-      </span>
+      <span class="ms-auto shrink-0 ps-3 text-sm text-dimmed tabular-nums">{{ time }}</span>
     </button>
 
     <div v-if="line.kind === 'comment' || review" class="space-y-1.5 ps-6.5 pt-1">

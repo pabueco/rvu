@@ -3,15 +3,7 @@ import { computed, h } from 'vue'
 import { userEvent, within } from 'storybook/test'
 import { flatLines } from '@core/views/activity'
 import type { ActivityLine } from '@core/views/activityLines'
-import {
-  API,
-  WEB,
-  activityLocal,
-  activitySnapshots,
-  prs,
-  stackPushedMostlySnapshots,
-  threads,
-} from '../../../.storybook/fixtures'
+import { API, WEB, activityLocal, activitySnapshots, prs, threads } from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
 import { withWorkspace } from '../../../.storybook/workspace'
 import { useActivityPage } from '~/composables/useActivityPage'
@@ -55,17 +47,6 @@ export const ReviewWithAllComments = meta.story({
   play: async ({ canvasElement }) => {
     await userEvent.click(await within(canvasElement).findByRole('button', { name: '1 more comment' }))
   },
-})
-
-export const PushToTwoPrs = meta.story(showLine(line => line.kind === 'push' && line.span?.prKeys.length === 2))
-
-/** The same review asked for on two PRs of a stack at once. */
-export const ReviewAskedOnTwoPrs = meta.story(showLine(line => line.kind === 'request' && line.span !== null))
-
-/** A restack that left one PR out: its places read as their ends, "#1 – #5". */
-export const PushToMostOfAStack = meta.story({
-  ...showLine(line => line.kind === 'push' && (line.span?.prKeys.length ?? 0) > 2),
-  decorators: [withWorkspace({ snapshots: stackPushedMostlySnapshots })],
 })
 
 export const Merged = meta.story(showLine(line => line.kind === 'merged'))
