@@ -19,7 +19,9 @@ export type TimelineItem =
 
 const isPush = (e: ConvEvent) => e.kind === 'push' || e.kind === 'force_push'
 
-const isInlineOnly = (e: ConvEvent) => wrapsInlineCommentsOnly(e) && !e.minimized && (e.inlineCommentCount ?? 0) > 0
+/** A review that only wraps inline comments, which the timeline reads as those comments. */
+export const isInlineOnly = (e: ConvEvent) =>
+  wrapsInlineCommentsOnly(e) && !e.minimized && (e.inlineCommentCount ?? 0) > 0
 
 /**
  * A thread's comments in order, with the pushes between them. Consecutive
