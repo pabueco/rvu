@@ -79,6 +79,7 @@ const loading = computed(() => props.stack.members.some(member => isStatusLoadin
       :value="stack.title"
       :edit-request="nameEditRequest"
       edit-label="Rename the stack"
+      field-label="Stack name"
       @save="rename"
     >
       {{ stack.title }}

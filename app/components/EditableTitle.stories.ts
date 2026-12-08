@@ -7,7 +7,7 @@ import EditableTitle from './EditableTitle.vue'
 // The title shows `value`, as the headers that use it show their own text in its slot.
 const meta = preview.meta({
   component: EditableTitle,
-  args: { value: 'Faster invoice PDFs', editRequest: 0, tag: 'h2', editLabel: 'Edit title' },
+  args: { value: 'Faster invoice PDFs', editRequest: 0, tag: 'h2', editLabel: 'Edit title', fieldLabel: 'Title' },
   render: args => ({
     setup: () => () => h('div', { class: 'p-8 max-w-xl' }, [h(EditableTitle, args, () => args.value)]),
   }),
@@ -22,8 +22,8 @@ export const Editing = meta.story({
 })
 
 /** A second button after the pencil, which the stack's header has for a new name. */
-export const WithActions = meta.story({
-  args: { editLabel: 'Rename the stack' },
+export const WithRegenerate = meta.story({
+  args: { editLabel: 'Rename the stack', fieldLabel: 'Stack name' },
   render: args => ({
     setup: () => () =>
       h('div', { class: 'p-8 max-w-xl' }, [

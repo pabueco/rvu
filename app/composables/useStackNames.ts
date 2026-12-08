@@ -1,5 +1,6 @@
 import {
   cleanStackName,
+  collapseWhitespace,
   findStackName,
   stackFingerprint,
   stackNameRequest,
@@ -18,6 +19,8 @@ import { useWorkspace } from './useWorkspace'
 import { services, whenReady } from './workspace/services'
 
 const SETTING_PREFIX = 'stackNames:'
+/** As stored: names saved before typed ones existed have no `by`. */
+type StoredStackName = Omit<SavedStackName, 'by'> & Partial<Pick<SavedStackName, 'by'>>
 const NO_NEW_NAME = 'No new name came back, so the name stays.'
 /** Ahead of the background naming, whose priorities are the roles' order. */
 const ASKED_PRIORITY = -1
@@ -102,8 +105,8 @@ async function loadSaved() {
   const loaded: typeof savedStackNames.value = {}
   for (const repo of repos.value) {
     // Names saved before typed ones existed were all made by the model.
-    const saved = (await store.getSetting<Partial<SavedStackName>[]>(`${SETTING_PREFIX}${repo}`)) ?? []
-    loaded[repo] = saved.map(entry => ({ by: 'llm', ...entry }) as SavedStackName)
+    const saved = (await store.getSetting<StoredStackName[]>(`${SETTING_PREFIX}${repo}`)) ?? []
+    loaded[repo] = saved.map(({ name, prKeys, by = 'llm' }) => ({ name, prKeys, by }))
   }
   savedStackNames.value = loaded
 }
@@ -125,7 +128,7 @@ async function regenerateStackNames() {
 /** Saves the name the viewer typed. An empty one drops the stack's name, so it's named as before. */
 async function renameStack(stack: StackView, name: string) {
   const prKeys = stack.members.map(m => m.pr.key)
-  const typed = name.replace(/\s+/g, ' ').trim()
+  const typed = collapseWhitespace(name)
   await storeStackName(stack.repo, prKeys, typed ? { name: typed, prKeys, by: 'you' } : null)
 }
 

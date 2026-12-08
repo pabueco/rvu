@@ -12,6 +12,8 @@ const props = withDefaults(
     tag: 'h1' | 'h2'
     /** The pencil's label and tooltip. */
     editLabel: string
+    /** The field's label, naming what it holds. */
+    fieldLabel: string
     shortcut?: ShortcutId
   }>(),
   { shortcut: 'editTitle' },
@@ -88,7 +90,7 @@ const fieldUi = {
       class="title-field max-w-full"
       variant="none"
       :ui="fieldUi"
-      :aria-label="editLabel"
+      :aria-label="fieldLabel"
       @update:model-value="onInput"
       @keydown.enter.prevent="end('enter')"
       @keydown.esc.stop.prevent="end('cancel')"

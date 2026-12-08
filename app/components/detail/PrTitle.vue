@@ -30,6 +30,7 @@ function save(text: string) {
     :value="stored"
     :edit-request="titleEditRequest"
     edit-label="Edit title"
+    field-label="Title"
     @save="save"
   >
     <button
