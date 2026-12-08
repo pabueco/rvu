@@ -44,8 +44,17 @@ export function buildThreadTimeline(s: PullSnapshot, thread: ThreadRecord, polic
 
   const merged = [...own, ...s.events.filter(e => isPush(e) && e.at > start)].sort((a, b) => a.at.localeCompare(b.at))
 
+  return collapseTimeline(merged, e => isMessage(e, thread, policy))
+}
+
+/**
+ * Events oldest first, as a timeline: pushes in a row become one marker, and so do one
+ * person's inline-only reviews. Shared with the Activity page, whose rules for what
+ * counts differ, so the caller says which messages do.
+ */
+export function collapseTimeline(events: ConvEvent[], counted: (event: ConvEvent) => boolean): TimelineItem[] {
   const items: TimelineItem[] = []
-  for (const event of merged) {
+  for (const event of events) {
     const previous = items.at(-1)
     if (isInlineOnly(event)) {
       const actor = event.actor?.login ?? null
@@ -67,7 +76,7 @@ export function buildThreadTimeline(s: PullSnapshot, thread: ThreadRecord, polic
     }
 
     if (!isPush(event)) {
-      items.push({ kind: 'message', key: event.id, event, counted: isMessage(event, thread, policy) })
+      items.push({ kind: 'message', key: event.id, event, counted: counted(event) })
       continue
     }
 

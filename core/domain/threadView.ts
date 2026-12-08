@@ -69,6 +69,22 @@ const seenThrough = (thread: ThreadRecord, pr: PullRequest, local: LocalState): 
 
 const byViewer = (m: ConvEvent, viewer: Viewer) => sameLogin(m.actor?.login, viewer.login)
 
+/**
+ * Whether someone else wrote this message after the viewer last read the thread. A thread
+ * marked unread by hand makes no single message unread: reading picks up at the top then.
+ */
+export function isUnreadMessage(
+  message: ConvEvent,
+  thread: ThreadRecord,
+  pr: PullRequest,
+  viewer: Viewer,
+  local: LocalState,
+): boolean {
+  if (local.readThrough[thread.key] === MARKED_UNREAD) return false
+  const seen = seenThrough(thread, pr, local)
+  return !byViewer(message, viewer) && (seen === undefined || message.at > seen)
+}
+
 function firstUnreadOf(
   thread: ThreadRecord,
   pr: PullRequest,
@@ -76,9 +92,7 @@ function firstUnreadOf(
   viewer: Viewer,
   local: LocalState,
 ): ConvEvent | null {
-  if (local.readThrough[thread.key] === MARKED_UNREAD) return null
-  const seen = seenThrough(thread, pr, local)
-  return messages.find(m => !byViewer(m, viewer) && (seen === undefined || m.at > seen)) ?? null
+  return messages.find(m => isUnreadMessage(m, thread, pr, viewer, local)) ?? null
 }
 
 /** The newest thing on a thread: its last message, or being asked to review or approved after it. */

@@ -97,10 +97,12 @@ function authorsOf(snapshot: PullSnapshot, threadKey: string, ignoredLogins: str
     .flatMap(({ actor }) => (actor && !ignoredLogins.some(login => sameLogin(actor.login, login)) ? [actor] : []))
 }
 
-const isBot = (actor: Actor, countedBots: string[]) =>
+/** A bot nobody asked to count, so its comments don't make a thread a conversation. */
+export const isBot = (actor: Actor, countedBots: string[]) =>
   actor.kind === 'bot' && !countedBots.some(login => sameLogin(actor.login, login))
 
-const isOtherPerson = (actor: Actor, options: Pick<CommentOptions, 'countedBots' | 'viewerLogin'>) =>
+/** Someone who isn't the viewer or an uncounted bot. */
+export const isOtherPerson = (actor: Actor, options: Pick<CommentOptions, 'countedBots' | 'viewerLogin'>) =>
   !isBot(actor, options.countedBots) && !sameLogin(actor.login, options.viewerLogin)
 
 function matches(thread: DiffThread, filter: CommentFilter | null, options: CommentOptions): boolean {

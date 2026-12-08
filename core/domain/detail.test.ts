@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { headHunk, isNewFileHunk, lastLines, parseDiffHunk, tailHunk } from './diffHunk'
 import { DEFAULT_POLICY, type StatePolicy } from './threadState'
-import { buildThreadTimeline, pushLabel, type TimelineItem } from './threadTimeline'
+import { buildThreadTimeline, collapseTimeline, pushLabel, type TimelineItem } from './threadTimeline'
 import type { ConvEvent, PullSnapshot, ThreadRecord } from './types'
 
 describe('parseDiffHunk', () => {
@@ -212,6 +212,37 @@ describe('buildThreadTimeline', () => {
   it('flags approximate times', () => {
     const [, marker] = build([say('t1'), { ...push('t2'), atApprox: true }])
     expect(marker).toMatchObject({ approx: true })
+  })
+})
+
+describe('collapseTimeline', () => {
+  const event = (id: string, extra: Partial<ConvEvent>): ConvEvent => ({
+    id,
+    kind: 'comment',
+    prKey: 'p',
+    at: id,
+    actor: { login: 'anna', kind: 'user' },
+    ...extra,
+  })
+  const push = (id: string) => event(id, { kind: 'push' })
+  const inlineReview = (id: string, count: number) =>
+    event(id, { kind: 'review', reviewState: 'COMMENTED', inlineCommentCount: count })
+
+  it('joins back-to-back pushes', () => {
+    const [item, ...rest] = collapseTimeline([push('t1'), push('t2')], () => true)
+    expect(rest).toEqual([])
+    expect(item).toMatchObject({ kind: 'pushes', count: 2 })
+  })
+
+  it("joins one person's inline-only reviews in a row", () => {
+    const [item, ...rest] = collapseTimeline([inlineReview('t1', 2), inlineReview('t2', 3)], () => true)
+    expect(rest).toEqual([])
+    expect(item).toMatchObject({ kind: 'inline', count: 5, reviewIds: ['t1', 't2'] })
+  })
+
+  it('keeps messages apart, with what counts', () => {
+    const items = collapseTimeline([event('t1', {}), event('t2', {})], e => e.id === 't2')
+    expect(items.map(i => i.kind === 'message' && i.counted)).toEqual([false, true])
   })
 })
 

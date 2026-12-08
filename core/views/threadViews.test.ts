@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   emptyLocalState,
   deriveThreadViews,
+  isUnreadMessage,
   MARKED_UNREAD,
   messageToOpenAt,
   readThroughOf,
@@ -439,6 +440,32 @@ describe('review threads', () => {
     const views = deriveThreadViews({ snapshots: [bot, human], viewer, local: emptyLocalState() })
     const sorted = [...views].sort(prView('x', '').sort)
     expect(sorted.map(t => t.review?.id)).toEqual(['H', 'R'])
+  })
+})
+
+describe('isUnreadMessage', () => {
+  const p = pr(7)
+  const t = main(p.key)
+  const unread = (event: ConvEvent, local: Partial<LocalState>) =>
+    isUnreadMessage(event, t, p, viewer, { ...emptyLocalState(), ...local })
+
+  it('is unread when someone else wrote it after the read marker', () => {
+    expect(unread(message(t, 't5'), { readThrough: { [t.key]: 't3' } })).toBe(true)
+    expect(unread(message(t, 't2'), { readThrough: { [t.key]: 't3' } })).toBe(false)
+  })
+
+  it('is read when the viewer wrote it', () => {
+    expect(unread(message(t, 't5', 'me'), { readThrough: { [t.key]: 't3' } })).toBe(false)
+  })
+
+  it('starts read before the repo was added', () => {
+    const local = { repoAddedAt: { [p.repo]: 't4' } }
+    expect(unread(message(t, 't3'), local)).toBe(false)
+    expect(unread(message(t, 't5'), local)).toBe(true)
+  })
+
+  it('is read when the thread was marked unread by hand', () => {
+    expect(unread(message(t, 't5'), { readThrough: { [t.key]: MARKED_UNREAD } })).toBe(false)
   })
 })
 
