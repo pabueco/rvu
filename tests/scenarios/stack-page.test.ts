@@ -109,7 +109,11 @@ describe('stack pages', () => {
     expect(app.currentPr()).toBeNull()
 
     await app.shortcut('copyPrLink')
+    await app.shortcut('resolve')
+    await app.shortcut('goPrView')
     expect(world.copied).toEqual([])
+    expect(world.github.writes).toEqual([])
+    expect(app.place()).toMatchObject({ kind: 'stack', prKey: 'o/r#3' })
   })
 
   it("a stack's conversation lists every member's threads", async () => {

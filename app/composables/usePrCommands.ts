@@ -33,8 +33,7 @@ function reviewersChangedToast(added: string[], removed: string[]) {
   return { title: `Asked ${handles(added)} for review`, description: stopped && `${stopped}.` }
 }
 
-const { currentPr, selectedThread, selection, providerOf, hostNameOf, threadUrlFor, viewer, snapshots, repoLabels } =
-  useWorkspace()
+const { currentPr, selection, providerOf, hostNameOf, threadUrlFor, viewer, snapshots, repoLabels } = useWorkspace()
 const { checkouts } = usePreferences()
 const onScreen = useThreadAndFileOnScreen()
 
@@ -230,7 +229,8 @@ export function usePrCommands() {
     const pr = currentPr.value
     const view = pr && (findThread(`${pr.key}:description`) ?? mainThread.value)
     if (!pr || !view) return
-    if (selection.value.kind === 'folder') await openInPrView(view)
+    // A stack page's conversation, like a folder, leaves descriptions out.
+    if (selection.value.kind === 'folder' || selection.value.kind === 'stack') await openInPrView(view)
     else await openThread(view)
     // Its editor only exists after the next render.
     await nextTick()
@@ -292,7 +292,7 @@ export function usePrCommands() {
   return {
     openPrView: () => {
       const { kind } = selection.value
-      if ((kind === 'folder' || kind === 'stack') && selectedThread.value) void openInPrView(selectedThread.value)
+      if ((kind === 'folder' || kind === 'stack') && onScreen.thread.value) void openInPrView(onScreen.thread.value)
     },
     provider,
     hostName,
