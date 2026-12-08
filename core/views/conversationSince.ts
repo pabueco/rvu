@@ -24,9 +24,13 @@ export function forAgentThreads(groups: ViewGroup[], changes: ChangesState | nul
   return codeThreads.filter(view => !changedKeys.has(view.thread.key))
 }
 
-/** On a stack there's no comparison, so it's Needs you's code threads on the PRs the viewer wrote. */
-export function stackForAgentThreads(groups: ViewGroup[], viewer: { login: string }): ThreadView[] {
-  return forAgentThreads(groups, null).filter(view => isAuthor(view.pr, viewer))
+/** On a stack, as on a PR, but only the threads on the PRs the viewer wrote. */
+export function stackForAgentThreads(
+  groups: ViewGroup[],
+  changes: ChangesState | null,
+  viewer: { login: string },
+): ThreadView[] {
+  return forAgentThreads(groups, changes).filter(view => isAuthor(view.pr, viewer))
 }
 
 /** When "since" starts for messages: a push's own time, else the point's. */

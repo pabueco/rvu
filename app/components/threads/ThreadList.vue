@@ -84,7 +84,7 @@ async function resolveGroup(group: ViewGroup) {
 // The Needs you comments an agent can act on, quiet ones too: Copy for agent doesn't follow the filter (spec §3).
 const forAgent = computed(() => {
   if (selection.value.kind === 'stack') {
-    return viewer.value ? stackForAgentThreads(currentGroups.value, viewer.value) : []
+    return viewer.value ? stackForAgentThreads(currentGroups.value, summaryChanges.value, viewer.value) : []
   }
   if (selection.value.kind !== 'pr' || !ownsCurrentPr.value) return []
 

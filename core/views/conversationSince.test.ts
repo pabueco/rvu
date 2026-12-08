@@ -76,13 +76,18 @@ describe('forAgentThreads', () => {
 
 describe('stackForAgentThreads', () => {
   const mine = view('mine')
+  const changed = view('changed')
   const theirs: ThreadView = { ...view('theirs'), pr: pr(2, { author: me }) }
   const mainOnMine = view('main', { thread: { kind: 'main' } })
-  const groups: ViewGroup[] = [{ key: 'needs_you', label: 'Needs you', threads: [mine, theirs, mainOnMine] }]
+  const groups: ViewGroup[] = [{ key: 'needs_you', label: 'Needs you', threads: [mine, changed, theirs, mainOnMine] }]
+  const viewer = { login: anna.login }
 
   it('takes the code threads on PRs the viewer wrote', () => {
-    const viewer = { login: anna.login }
-    expect(stackForAgentThreads(groups, viewer)).toEqual([mine])
+    expect(stackForAgentThreads(groups, null, viewer)).toEqual([mine, changed])
+  })
+
+  it('leaves out those whose code changed since the starting point', () => {
+    expect(stackForAgentThreads(groups, ready([changed.thread.key]), viewer)).toEqual([mine])
   })
 })
 
