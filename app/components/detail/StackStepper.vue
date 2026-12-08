@@ -11,6 +11,8 @@ const position = computed(() =>
 
 const count = computed(() => (position.value ? `${position.value.place} / ${position.value.count}` : ''))
 
+const spoken = computed(() => (position.value ? `${position.value.place} of ${position.value.count} in the stack` : ''))
+
 const tip = (direction: string, neighbour: StackPr | null) =>
   neighbour ? `${direction}: #${neighbour.pr.number} ${neighbour.pr.title}` : direction
 
@@ -20,7 +22,8 @@ const upTip = computed(() => tip('Up the stack', position.value?.up ?? null))
 
 <template>
   <div v-if="position" class="flex shrink-0 items-center gap-1">
-    <span class="me-1 text-sm text-muted tabular-nums">{{ count }}</span>
+    <span class="me-1 text-sm text-muted tabular-nums" aria-hidden="true">{{ count }}</span>
+    <span class="sr-only">{{ spoken }}</span>
 
     <AppTooltip shortcut="stackDown" :text="downTip" side="bottom">
       <UButton
