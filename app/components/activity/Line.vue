@@ -39,7 +39,7 @@ const stats = computed(() => (props.line.kind === 'request' ? props.line.stats :
 
 /** Each place with its PR, for the tooltip. A PR no longer kept has none to show. */
 const places = computed(() =>
-  props.line.places.flatMap(({ prKey, place }) => {
+  (props.line.span?.places ?? []).flatMap(({ prKey, place }) => {
     const pr = snapshots.value.get(prKey)?.pr
     return pr ? [{ prKey, place, pr }] : []
   }),

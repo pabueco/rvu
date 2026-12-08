@@ -23,8 +23,9 @@ import { minutesAgo } from './time'
 // was opened on one of those days, so no other day has activity.
 //
 // Today, newest first: sam force-pushes the stack's top two PRs after anna's review of #42
-// and its replies; lucy asks sam to review #112; anna approves #41 alone; ci-bot comments on
-// #112's code; jonas merges #40; and anna writes a long reply on #38.
+// and its replies; lucy asks sam to review #112; sam asks anna to review the stack's top two
+// PRs at once; anna approves #41 alone; ci-bot comments on #112's code; jonas merges #40; and
+// anna writes a long reply on #38.
 
 /** Today is day 0. */
 type Day = 0 | 1 | 3 | 13
@@ -123,6 +124,12 @@ const refreshEvents: Dated[] = [
 
 const bannerEvents: Dated[] = [dated(0, forcePush(sessionBanner, sam, onDay(0, 6)))]
 
+/** sam asking anna to review the stack's top two PRs, both at once. */
+const askedAnna: Pick<PullSnapshot, 'reviewRequestedAt' | 'reviewRequestedBy'> = {
+  reviewRequestedAt: { [anna.login]: onDay(0, 50) },
+  reviewRequestedBy: { [anna.login]: sam.login },
+}
+
 // Anna's PR, which sam reviews. Opened thirteen days ago.
 const settingsLayout: PullRequest = { ...prs.settingsLayout, createdAt: onDay(13, 400) }
 
@@ -196,8 +203,9 @@ function activityOn(days: Day[]): PullSnapshot[] {
       pr: refreshTokens,
       threads: [mainThread(refreshTokens), refreshNote, refreshTimer, refreshClient],
       events: on(refreshEvents),
+      ...(today && askedAnna),
     },
-    { ...bannerBase, pr: sessionBanner, events: on(bannerEvents) },
+    { ...bannerBase, pr: sessionBanner, events: on(bannerEvents), ...(today && askedAnna) },
     { ...snapshotOf.settingsLayout, pr: settingsLayout, events: on(settingsEvents) },
     {
       ...snapshotOf.rateLimit,

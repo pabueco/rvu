@@ -19,6 +19,7 @@ import { anna, codeThread, comment, me, pr, snapshot } from '../testing/builders
 import {
   buildActivity,
   flatLines,
+  type ActivityEntry,
   type ActivityFilters,
   type ActivityInput,
   type ActivityPage,
@@ -71,9 +72,15 @@ function newStack(...numbers: number[]): ActivityStack {
 
 const lookup = (stack: ActivityStack) => (prKey: string) => (stack.prKeys.includes(prKey) ? stack : null)
 
+/** A PR where the viewer asked jonas to review it. */
+function askedJonas(number: number, at: string): PullSnapshot {
+  return snapshot(pr(number), { reviewRequestedAt: { jonas: at }, reviewRequestedBy: { jonas: 'me' } })
+}
+
 const dates = (page: ActivityPage) => page.days.map(day => day.date)
 const entries = (page: ActivityPage) => page.days.flatMap(day => day.entries)
-const shownLines = (page: ActivityPage) => entries(page).flatMap(entry => entry.lines)
+const linesOf = (entry: ActivityEntry) => entry.sections.flatMap(section => section.lines)
+const shownLines = (page: ActivityPage) => entries(page).flatMap(linesOf)
 
 describe('buildActivity', () => {
   it('opens on today and the last earlier day with activity', () => {
@@ -145,7 +152,7 @@ describe('buildActivity', () => {
 
     expect(entries(page)).toHaveLength(1)
     expect(entries(page)[0]!.subject).toEqual({ kind: 'pr', prKey: 'o/r#1' })
-    expect(entries(page)[0]!.lines.map(line => line.at)).toEqual([t(3), t(2), t(1)])
+    expect(linesOf(entries(page)[0]!).map(line => line.at)).toEqual([t(3), t(2), t(1)])
   })
 
   it('starts a new entry when another PR comes between', () => {
@@ -188,7 +195,7 @@ describe('buildActivity', () => {
     })
 
     expect(entries(page)).toHaveLength(1)
-    expect(entries(page)[0]!.lines).toHaveLength(2)
+    expect(linesOf(entries(page)[0]!)).toHaveLength(2)
   })
 
   it('filters by repo, role, people and category', () => {
@@ -256,8 +263,7 @@ describe('buildActivity', () => {
         actor: me,
         at: t(2),
         action: 'force-pushed all 3 PRs',
-        stackPrKeys: ['o/r#3', 'o/r#2', 'o/r#1'],
-        places: [],
+        span: { prKeys: ['o/r#3', 'o/r#2', 'o/r#1'], places: [] },
       },
     ])
   })
@@ -268,8 +274,14 @@ describe('buildActivity', () => {
 
     expect(shownLines(page)).toHaveLength(1)
     const line = shownLines(page)[0]!
-    expect(line).toMatchObject({ prKey: 'o/r#3', action: 'force-pushed 2 PRs', stackPrKeys: ['o/r#3', 'o/r#2'] })
-    expect(line.places.map(place => place.place)).toEqual([2, 3])
+    expect(line).toMatchObject({ prKey: 'o/r#3', action: 'force-pushed 2 PRs' })
+    expect(line.span).toEqual({
+      prKeys: ['o/r#3', 'o/r#2'],
+      places: [
+        { prKey: 'o/r#2', place: 2 },
+        { prKey: 'o/r#3', place: 3 },
+      ],
+    })
 
     const withPlainPush = build({ snapshots: [pushedTo(2, t(1), 'push'), pushedTo(3, t(2))], stackOf })
     expect(shownLines(withPlainPush).map(line => line.action)).toEqual(['pushed 2 PRs'])
@@ -284,16 +296,53 @@ describe('buildActivity', () => {
     ])
   })
 
-  it('gives places only in a stack entry of several PRs', () => {
-    const stackOf = lookup(newStack(2, 1))
-    const both = build({ snapshots: [talk(1, [[anna, t(1)]]), talk(2, [[anna, t(2)]])], stackOf })
-    const one = build({ snapshots: [talk(2, [[anna, t(2)]])], stackOf })
+  it('reads one person asking for the same review on several PRs of a stack as one line', () => {
+    const page = build({ snapshots: [askedJonas(1, t(1)), askedJonas(2, t(2))], stackOf: lookup(newStack(3, 2, 1)) })
 
-    expect(shownLines(both).map(line => line.places)).toEqual([
-      [{ prKey: 'o/r#2', place: 2 }],
-      [{ prKey: 'o/r#1', place: 1 }],
+    expect(shownLines(page)).toMatchObject([
+      {
+        kind: 'request',
+        prKey: 'o/r#2',
+        at: t(2),
+        action: 'asked jonas to review',
+        span: {
+          prKeys: ['o/r#2', 'o/r#1'],
+          places: [
+            { prKey: 'o/r#1', place: 1 },
+            { prKey: 'o/r#2', place: 2 },
+          ],
+        },
+      },
     ])
-    expect(shownLines(one).map(line => line.places)).toEqual([[]])
+  })
+
+  it('gives each PR of a stack entry its own section, by its newest line', () => {
+    const middle = talk(2, [[anna, t(3)]])
+    const pushedMiddle = { ...middle, events: [...middle.events, push(middle.pr, me, t(5), { kind: 'force_push' })] }
+    const page = build({
+      snapshots: [
+        talk(1, [
+          [anna, t(1)],
+          [anna, t(4)],
+        ]),
+        pushedMiddle,
+        pushedTo(3, t(5)),
+      ],
+      stackOf: lookup(newStack(3, 2, 1)),
+    })
+
+    const [entry] = entries(page)
+    expect(entry!.sections.map(section => [section.pr, section.lines.map(line => line.at)])).toEqual([
+      [null, [t(5)]],
+      [{ prKey: 'o/r#1', place: 1 }, [t(4), t(1)]],
+      [{ prKey: 'o/r#2', place: 2 }, [t(3)]],
+    ])
+  })
+
+  it('gives a stack entry of one PR one section, as its title names the PR', () => {
+    const page = build({ snapshots: [talk(2, [[anna, t(2)]])], stackOf: lookup(newStack(2, 1)) })
+
+    expect(entries(page)[0]!.sections).toMatchObject([{ pr: null }])
   })
 
   it('counts entries per role, each as its tab would show them', () => {
@@ -410,7 +459,7 @@ describe('buildActivity', () => {
       seenAt: t(2),
     })
 
-    expect(page.days[0]!.entries.map(entry => [entry.subject, entry.lines.map(line => line.at)])).toEqual([
+    expect(page.days[0]!.entries.map(entry => [entry.subject, linesOf(entry).map(line => line.at)])).toEqual([
       [{ kind: 'pr', prKey: 'o/r#1' }, [t(3)]],
       [{ kind: 'pr', prKey: 'o/r#1' }, [t(2)]],
       [{ kind: 'pr', prKey: 'o/r#1' }, [t(1)]],

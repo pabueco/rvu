@@ -33,7 +33,15 @@ interface LineBase {
   /** What they did, after their name: "replied in export.ts:11", "pushed 2 commits". Empty beside a verdict badge. */
   action: string
   unread: boolean
-  /** The PRs it's on with their places in the stack, bottom first. Set in a stack entry of several PRs, else empty. */
+  /** Set when it's one person doing the same to several PRs of a stack at once, read as one line. */
+  span: StackSpan | null
+}
+
+/** The PRs of a stack one line covers. */
+export interface StackSpan {
+  /** Top first. */
+  prKeys: string[]
+  /** Their places in the stack, bottom first. Empty for a push to every PR, which says so in its action. */
   places: { prKey: string; place: number }[]
 }
 
@@ -63,8 +71,6 @@ export type ActivityLine =
       kind: 'push'
       /** Every push in it was a force-push. */
       forced: boolean
-      /** The stack's PRs one push to several of them covered, top first. */
-      stackPrKeys: string[] | null
     })
   | (LineBase & { kind: 'request'; /** Only when it asks the viewer. */ stats: PullRequest['stats'] })
   | (LineBase & { kind: 'opened' | 'merged' | 'closed' })
@@ -203,7 +209,7 @@ function commentLine(event: ConvEvent, scope: PrScope): ActivityLine {
     actor: event.actor,
     action: commentAction(event, thread, scope),
     unread: isUnread(event, thread, scope),
-    places: [],
+    span: null,
     event,
     thread,
   }
@@ -252,7 +258,7 @@ function reviewLine(
     actor: reviews[0]!.actor,
     action: reviewState ? '' : 'reviewed',
     unread,
-    places: [],
+    span: null,
     event,
     reviewState,
     comments,
@@ -273,16 +279,15 @@ function pushLine(item: Extract<TimelineItem, { kind: 'pushes' }>, { s }: PrScop
     actor,
     action: pushLabel({ ...item, commit: null }),
     unread: false,
-    places: [],
+    span: null,
     forced: item.forced === item.count,
-    stackPrKeys: null,
   }
 }
 
 const LIFECYCLE_ACTIONS = { opened: 'opened it', merged: 'merged it', closed: 'closed it' }
 
 function recordLine(record: PrRecord, scope: PrScope): ActivityLine {
-  const base = { key: record.id, prKey: record.prKey, at: record.at, actor: record.actor, unread: false, places: [] }
+  const base = { key: record.id, prKey: record.prKey, at: record.at, actor: record.actor, unread: false, span: null }
   if (record.kind === 'request') return { ...base, kind: 'request', ...requestAction(record, scope) }
 
   const draft = record.kind === 'opened' && scope.s.pr.isDraft

@@ -1,5 +1,6 @@
 import preview from '../../../.storybook/preview'
 import { computed, h } from 'vue'
+import { flatLines } from '@core/views/activity'
 import type { ActivityLine } from '@core/views/activityLines'
 import {
   API,
@@ -34,7 +35,7 @@ const showLine = (find: (line: ActivityLine) => boolean) => ({
   render: () => ({
     setup() {
       const { page } = useActivityPage()
-      const line = computed(() => page.value.days.flatMap(day => day.entries.flatMap(e => e.lines)).find(find))
+      const line = computed(() => page.value.days.flatMap(flatLines).find(find))
       return () => line.value && h(Line, { line: line.value })
     },
   }),
@@ -45,11 +46,14 @@ export const Commented = meta.story(showLine(line => line.kind === 'comment' && 
 /** Two of its three comments, with their headers, and the third on hover. */
 export const ReviewWithMoreComments = meta.story(showLine(line => line.kind === 'review' && line.comments.length === 3))
 
-export const PushToTwoPrs = meta.story(showLine(line => line.kind === 'push' && line.stackPrKeys?.length === 2))
+export const PushToTwoPrs = meta.story(showLine(line => line.kind === 'push' && line.span?.prKeys.length === 2))
+
+/** The same review asked for on two PRs of a stack at once. */
+export const ReviewAskedOnTwoPrs = meta.story(showLine(line => line.kind === 'request' && line.span !== null))
 
 /** A restack that left one PR out: its places read as their ends, "#1 – #5". */
 export const PushToMostOfAStack = meta.story({
-  ...showLine(line => line.kind === 'push' && (line.stackPrKeys?.length ?? 0) > 2),
+  ...showLine(line => line.kind === 'push' && (line.span?.prKeys.length ?? 0) > 2),
   decorators: [withWorkspace({ snapshots: stackPushedMostlySnapshots })],
 })
 

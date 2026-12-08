@@ -12,6 +12,7 @@ import {
   type ActivityCategory,
   type ActivityEvent,
   type ActivityLine,
+  type StackSpan,
 } from './activityLines'
 import { countAuthors, isBot, isOtherPerson, type AuthorCounts } from './diffComments'
 import { matchesRole, type RoleCounts, type RoleFilter } from './roleFilter'
@@ -60,7 +61,16 @@ export interface ActivityInput {
 export interface ActivityEntry {
   key: string
   subject: { kind: 'pr'; prKey: string } | { kind: 'stack'; stack: ActivityStack; prKeys: string[] }
-  /** Newest first, like the entries and days. */
+  /** One, but in a stack entry of several PRs, which has one per PR. Newest first, like the entries and days. */
+  sections: ActivitySection[]
+}
+
+/** Lines on one PR in an entry, or one line on several. */
+export interface ActivitySection {
+  key: string
+  /** The PR and its place, for a heading, in a stack entry of several PRs. Null where the entry's title says it. */
+  pr: { prKey: string; place: number } | null
+  /** Newest first. */
   lines: ActivityLine[]
 }
 
@@ -90,7 +100,7 @@ export interface ActivityPage {
 }
 
 const ACTIVITY_DAYS = 14
-const STACK_PUSH_WINDOW_MS = 10 * 60_000
+const STACK_JOIN_WINDOW_MS = 10 * 60_000
 
 /** Today, the first day the page reaches back to, and the day of a time, all in the viewer's time zone. */
 interface Calendar {
@@ -279,83 +289,93 @@ function matchesPeople(actor: Actor | null, people: PeopleFilter | null, { viewe
   }
 }
 
-/** The lines of one role, with stack pushes joined and the What filter applied, by day. */
+/** The lines of one role, with what was done to several PRs of a stack joined and the What filter applied, by day. */
 function linesByDay(dated: DatedLine[], input: ActivityInput, role: RoleFilter): Map<string, ActivityLine[]> {
   // Following hides the role filter.
   const ofRole = input.follow ? dated : dated.filter(({ line }) => matchesRole(role, input.roleOf(line.prKey)))
   const { categories } = input.filters
-  const shown = joinStackPushes(ofRole, input.stackOf).filter(
+  const shown = joinStackLines(ofRole, input.stackOf).filter(
     ({ line }) => categories.length === 0 || categories.includes(lineCategory(line)),
   )
   return groupByDate(shown, ({ line }) => line)
 }
 
-// Pushes to several PRs of a stack
+// The same done to several PRs of a stack
 
-type PushLine = Extract<ActivityLine, { kind: 'push' }>
+/** Only pushes and review requests join. */
+type JoinableLine = Extract<ActivityLine, { kind: 'push' | 'request' }>
 
-/** Pushes by one person to several PRs of a stack within a few minutes, as one line on the highest of them. */
-function joinStackPushes(dated: DatedLine[], stackOf: ActivityInput['stackOf']): DatedLine[] {
-  const groups = new Map<string, { date: string; stack: ActivityStack; pushes: PushLine[] }>()
+const isJoinable = (line: ActivityLine): line is JoinableLine => line.kind === 'push' || line.kind === 'request'
+
+/** What a line does, for joining it with the same on other PRs: any push, or asking the same of the same reviewer. */
+const joinKind = (line: JoinableLine) => (line.kind === 'push' ? 'push' : `request ${line.action}`)
+
+/**
+ * One person pushing to several PRs of a stack within a few minutes, or asking for the same review
+ * on them, as one line on the highest of them. Restacking and asking for a stack's review read so.
+ */
+function joinStackLines(dated: DatedLine[], stackOf: ActivityInput['stackOf']): DatedLine[] {
+  const groups = new Map<string, { date: string; stack: ActivityStack; lines: JoinableLine[] }>()
   for (const { date, line } of dated) {
-    if (line.kind !== 'push' || !line.actor) continue
     const stack = stackOf(line.prKey)
-    if (!stack) continue
+    if (!isJoinable(line) || !line.actor || !stack) continue
 
-    const key = `${date} ${stack.key} ${line.actor.login.toLowerCase()}`
-    const group = groups.get(key) ?? { date, stack, pushes: [] }
-    group.pushes.push(line)
+    const key = `${date} ${stack.key} ${line.actor.login.toLowerCase()} ${joinKind(line)}`
+    const group = groups.get(key) ?? { date, stack, lines: [] }
+    group.lines.push(line)
     groups.set(key, group)
   }
 
-  const joined = [...groups.values()].flatMap(({ date, stack, pushes }) =>
-    pushRuns(pushes)
-      .filter(run => new Set(run.map(push => push.prKey)).size > 1)
-      .map(run => ({ run, joined: { date, line: stackPush(run, stack) } })),
+  const joined = [...groups.values()].flatMap(({ date, stack, lines }) =>
+    runsWithin(lines)
+      .filter(run => new Set(run.map(line => line.prKey)).size > 1)
+      .map(run => ({ run, joined: { date, line: joinedLine(run, stack) } })),
   )
 
   const replaced = new Set<ActivityLine>(joined.flatMap(({ run }) => run))
   return [...dated.filter(({ line }) => !replaced.has(line)), ...joined.map(({ joined }) => joined)]
 }
 
-/** Pushes split where one comes more than the window after the first of its run. */
-function pushRuns(pushes: PushLine[]): PushLine[][] {
-  const runs: PushLine[][] = []
-  for (const push of [...pushes].sort(byTime)) {
+/** Lines split where one comes more than the window after the first of its run. */
+function runsWithin<L extends ActivityLine>(lines: L[]): L[][] {
+  const runs: L[][] = []
+  for (const line of [...lines].sort(byTime)) {
     const run = runs.at(-1)
-    const fits = run && Date.parse(push.at) - Date.parse(run[0]!.at) <= STACK_PUSH_WINDOW_MS
-    if (fits) run.push(push)
-    else runs.push([push])
+    const fits = run && Date.parse(line.at) - Date.parse(run[0]!.at) <= STACK_JOIN_WINDOW_MS
+    if (fits) run.push(line)
+    else runs.push([line])
   }
   return runs
 }
 
-function stackPush(pushes: PushLine[], stack: ActivityStack): PushLine {
-  const prKeys = stack.prKeys.filter(prKey => pushes.some(push => push.prKey === prKey))
-  const latest = pushes.at(-1)!
-  const forced = pushes.every(push => push.forced)
-  const verb = forced ? 'force-pushed' : 'pushed'
-  const which = prKeys.length === stack.prKeys.length ? `all ${prKeys.length} PRs` : `${prKeys.length} PRs`
+function joinedLine(run: JoinableLine[], stack: ActivityStack): JoinableLine {
+  const prKeys = stack.prKeys.filter(prKey => run.some(line => line.prKey === prKey))
+  const latest = run.at(-1)!
+  const base = { key: `joined:${run[0]!.key}`, prKey: prKeys[0]!, unread: false }
 
-  return {
-    kind: 'push',
-    key: `stack-push:${pushes[0]!.key}`,
-    prKey: prKeys[0]!,
-    at: latest.at,
-    actor: latest.actor,
-    action: `${verb} ${which}`,
-    unread: false,
-    places: [],
-    forced,
-    stackPrKeys: prKeys,
+  if (latest.kind === 'request') {
+    // A request's size is its PR's, so a request on several has none.
+    return { ...latest, ...base, stats: null, span: { prKeys, places: placesOf(prKeys, stack) } }
   }
+
+  const forced = run.every(line => line.kind === 'push' && line.forced)
+  const verb = forced ? 'force-pushed' : 'pushed'
+  const every = prKeys.length === stack.prKeys.length
+  const which = every ? `all ${prKeys.length} PRs` : `${prKeys.length} PRs`
+  // A push to every PR says so, so it needs no places.
+  const places = every ? [] : placesOf(prKeys, stack)
+  return { ...latest, ...base, action: `${verb} ${which}`, forced, span: { prKeys, places } }
 }
 
-const isStackPush = (line: ActivityLine): line is PushLine & { stackPrKeys: string[] } =>
-  line.kind === 'push' && line.stackPrKeys !== null
+/** Where a stack's PRs sit in it, counted from the bottom. */
+const placeOf = (prKey: string, stack: ActivityStack) => stack.prKeys.length - stack.prKeys.indexOf(prKey)
 
-/** The PRs a line is on: a push to several PRs is on all of them. */
-const prKeysOf = (line: ActivityLine): string[] => (isStackPush(line) ? line.stackPrKeys : [line.prKey])
+/** Places of these PRs, bottom first. */
+const placesOf = (prKeys: string[], stack: ActivityStack): StackSpan['places'] =>
+  prKeys.map(prKey => ({ prKey, place: placeOf(prKey, stack) })).sort((a, b) => a.place - b.place)
+
+/** The PRs a line is on: a joined line is on several. */
+const prKeysOf = (line: ActivityLine): string[] => line.span?.prKeys ?? [line.prKey]
 
 // Entries
 
@@ -386,34 +406,44 @@ function entriesOf(lines: ActivityLine[], input: ActivityInput): ActivityEntry[]
 function entryStack(line: ActivityLine, { follow, stackOf }: ActivityInput): ActivityStack | null {
   // What's followed is in the page's title, so entries are named by PR, but for what spans a stack's PRs.
   if (follow?.kind === 'pr') return null
-  if (follow?.kind === 'stack') return isStackPush(line) ? follow.stack : null
+  if (follow?.kind === 'stack') return line.span ? follow.stack : null
   return stackOf(line.prKey)
 }
 
 function toEntry({ group, stack, lines }: Run): ActivityEntry {
   const newest = lines[0]!
   const key = `${group}:${newest.key}`
-  if (!stack) return { key, subject: { kind: 'pr', prKey: newest.prKey }, lines }
+  const one = [{ key, pr: null, lines }]
+  if (!stack) return { key, subject: { kind: 'pr', prKey: newest.prKey }, sections: one }
 
   const prKeys = stack.prKeys.filter(prKey => lines.some(line => prKeysOf(line).includes(prKey)))
+  const subject = { kind: 'stack', stack, prKeys } as const
   // An entry of one PR names it in its title.
-  const placed = prKeys.length > 1 ? lines.map(line => ({ ...line, places: placesOf(line, stack) })) : lines
-  return { key, subject: { kind: 'stack', stack, prKeys }, lines: placed }
+  return { key, subject, sections: prKeys.length > 1 ? sectionsByPr(lines, stack) : one }
 }
 
-/** Where a line's PRs sit in the stack, bottom first. A push to every PR says so in its action instead. */
-function placesOf(line: ActivityLine, stack: ActivityStack): ActivityLine['places'] {
-  const prKeys = prKeysOf(line)
-  if (prKeys.length === stack.prKeys.length && isStackPush(line)) return []
+/** A stack entry's lines by PR, each section placed by its newest line. A joined line stands on its own. */
+function sectionsByPr(lines: ActivityLine[], stack: ActivityStack): ActivitySection[] {
+  const sections: ActivitySection[] = []
+  const byPr = new Map<string, ActivitySection>()
+  for (const line of lines) {
+    const existing = line.span ? undefined : byPr.get(line.prKey)
+    if (existing) {
+      existing.lines.push(line)
+      continue
+    }
 
-  return prKeys
-    .map(prKey => ({ prKey, place: stack.prKeys.length - stack.prKeys.indexOf(prKey) }))
-    .sort((a, b) => a.place - b.place)
+    const pr = line.span ? null : { prKey: line.prKey, place: placeOf(line.prKey, stack) }
+    const section: ActivitySection = { key: line.key, pr, lines: [line] }
+    if (pr) byPr.set(pr.prKey, section)
+    sections.push(section)
+  }
+  return sections
 }
 
-/** Following one PR, a day's lines as the page lists them, newest first. Each is its own entry. */
+/** A day's lines as the page lists them, newest first. Following one PR, each is its own entry. */
 export function flatLines(day: ActivityDay): ActivityLine[] {
-  return day.entries.flatMap(entry => entry.lines)
+  return day.entries.flatMap(entry => entry.sections.flatMap(section => section.lines))
 }
 
 // You were here
@@ -424,7 +454,7 @@ function markSeen(days: ActivityDay[], seenAt: string | null): ActivityDay[] {
 
   const seen = Date.parse(seenAt)
   const walk = days.flatMap(day => day.entries.map((entry, index) => ({ day, index, entry })))
-  const first = walk.findIndex(({ entry }) => Date.parse(entry.lines[0]!.at) <= seen)
+  const first = walk.findIndex(({ entry }) => Date.parse(entry.sections[0]!.lines[0]!.at) <= seen)
   if (first <= 0) return days
 
   const { day, index } = walk[first]!
