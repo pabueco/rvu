@@ -41,6 +41,7 @@ Press `?` for keyboard shortcuts, `Cmd+K` to find PRs, people, and commands, or 
 ## Features
 
 - **Inbox across repos.** See which threads need you and which are waiting on someone else.
+- **Activity.** Read what happened on your PRs by day, with what people said shown in place.
 - **GitHub reviews.** Write Markdown replies with code suggestions, save drafts for your next push, and submit reviews from rvu.
 - **PR management.** Check review and CI status, edit PRs, request reviews, and collect links from tools like Linear.
 - **Stacked PRs.** See what needs attention across manual and Graphite stacks, and update several PRs at once.
@@ -98,6 +99,16 @@ The **Overview** shows the stacks and standalone PRs you're involved in, across 
 With `gt` set up in a local checkout, rvu also shows your stacked branches that don't have PRs yet. rvu can detect Graphite, or you can choose it in **Settings > Repos**. With Graphite selected, PRs open in Graphite by default and the copied checkout command uses `gt get`. When both PRs are loaded, rvu can keep a child PR in its stack if a partial restack moves its base to `graphite-base/<number>`. [Graphite CLI](https://graphite.com/docs/command-line)
 
 You can install `apfel` with `brew install apfel` to name stacks from their PR titles. This requires macOS 26 or later, Apple Silicon, and Apple Intelligence. The model runs on your Mac and receives only PR titles. Choose the provider, customize the naming instructions, or turn naming off in **Settings > General**. [apfel](https://apfel.franzai.com)
+
+## Activity
+
+**Activity** (`g h`) shows what happened on your PRs by day, newest first: comments with their text, reviews, review requests, pushes, and PRs opened, merged, or closed. Activity on one PR or stack with nothing else in between reads as one entry. The page opens on today and the last day before it with activity. A button below the last day, such as **Show Thursday**, adds the day before it, back two weeks.
+
+Filter by repo, by your role on the PR with `f a`, `f m`, and `f r`, by person with **People**, and by kind with **What**. Click a line to open its thread in PR view at that message, or press `j`, `k`, and `Enter` to open an entry's PR or stack. Merged and closed PRs open on GitHub.
+
+A blue **You were here** line marks where you last read the page. It moves to now when you leave the page or switch to another app, never while you're reading.
+
+To see how one PR or stack got where it is, hover its entry and choose **Show only this PR** or **Show only this stack**. The page then goes back to the day it was opened. Press `Esc` or go back to see everything again.
 
 ## Files
 

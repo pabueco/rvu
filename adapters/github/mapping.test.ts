@@ -170,7 +170,12 @@ describe('mapPull', () => {
   })
 
   it('reads who merged a PR', () => {
-    const raw = rawPull({ state: 'MERGED', merged: true, closedAt: '2026-01-03T00:00:00Z', mergedBy: { login: 'ben', __typename: 'User' } })
+    const raw = rawPull({
+      state: 'MERGED',
+      merged: true,
+      closedAt: '2026-01-03T00:00:00Z',
+      mergedBy: { login: 'ben', __typename: 'User' },
+    })
 
     expect(mapPull(raw).pr.closedBy).toEqual({ login: 'ben', kind: 'user' })
   })

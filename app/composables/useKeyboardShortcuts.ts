@@ -4,6 +4,7 @@ import { isPage, type PrTab } from '@core/views/selection'
 import type { RoleFilter } from '@core/views/roleFilter'
 import { CONTENT_TEXT_SIZE, UI_ZOOM } from '~/lib/displaySize'
 import { SHORTCUTS, type ShortcutId } from '~/lib/shortcuts'
+import { useActivityPage } from './useActivityPage'
 import { useAppDialogs } from './useAppDialogs'
 import { useAttempt } from './useAttempt'
 import { useFind } from './useFind'
@@ -43,6 +44,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     setSidebarHidden,
     setFolderFilter,
     setOverviewFilter,
+    setActivityFilter,
     uiZoom,
     setUiZoom,
     contentTextSize,
@@ -55,6 +57,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
   const onScreen = useThreadAndFileOnScreen()
   const stacks = useStacks()
   const worktreesPage = useWorktreesPage()
+  const activityPage = useActivityPage()
   const commands = usePrCommands()
   const prSelection = usePrSelection()
   const { openSettings, shortcutsOpen, commandBarOpen, addRepoOpen } = useAppDialogs()
@@ -97,6 +100,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     if (selection.value.kind === 'overview') return { step: stacks.overview.step, next: stacks.overview.nextYours }
     // Nothing there needs the viewer, so `n` has nothing to go to.
     if (selection.value.kind === 'worktrees') return { step: worktreesPage.step, next: () => {} }
+    if (selection.value.kind === 'activity') return { step: activityPage.step, next: () => {} }
     if (selection.value.kind === 'folder' && selection.value.id === 'drafts')
       return { step: navigation.stepDraft, next: navigation.nextNeedingYou }
     if (selection.value.kind === 'folder' && selection.value.id === 'actions')
@@ -104,8 +108,10 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     return { step: navigation.step, next: navigation.nextNeedingYou }
   }
 
+  // Following one PR or stack hides Activity's role filter, since one PR has one role.
   const filterBy = (filter: RoleFilter) => {
     if (selection.value.kind === 'overview') void setOverviewFilter(filter)
+    else if (selection.value.kind === 'activity' && !selection.value.follow) void setActivityFilter(filter)
     else if (filterableFolder.value) void setFolderFilter(filterableFolder.value, filter)
   }
 
@@ -117,6 +123,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     goForward,
     goInbox: () => select({ kind: 'folder', id: 'inbox' }),
     goWaiting: () => select({ kind: 'folder', id: 'waiting' }),
+    goActivity: () => select({ kind: 'activity' }),
     goDrafts: () => select({ kind: 'folder', id: 'drafts' }),
     goActions: () => select({ kind: 'folder', id: 'actions' }),
     goOverview: () => select({ kind: 'overview' }),
@@ -125,6 +132,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
       if (stacks.prsShown.value) stacks.page.openHighlighted(prSelection)
       if (selection.value.kind === 'overview') stacks.overview.openHighlighted(prSelection)
       if (selection.value.kind === 'worktrees') worktreesPage.openHighlighted()
+      if (selection.value.kind === 'activity') activityPage.openHighlighted()
     },
     goMainThread: () => {
       if (mainThread.value) void openThread(mainThread.value)

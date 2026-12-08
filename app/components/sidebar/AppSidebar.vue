@@ -73,6 +73,15 @@ const freeWorktrees = computed(() => worktreeGroups.value.find(g => g.id === 'fr
           <span v-if="lateWaiting" class="text-xs text-caution tabular-nums">{{ lateWaiting }}</span>
         </SidebarNavRow>
       </AppTooltip>
+      <AppTooltip :shortcut="['goActivity']" side="right">
+        <SidebarNavRow
+          icon="i-lucide-activity"
+          label="Activity"
+          quiet
+          :current="selection.kind === 'activity'"
+          @select="select({ kind: 'activity' })"
+        />
+      </AppTooltip>
       <AppTooltip
         :text="navHints.drafts(writtenDrafts.length, afterPushDrafts)"
         :shortcut="[drafts.shortcut]"

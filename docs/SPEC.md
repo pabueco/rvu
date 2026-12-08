@@ -37,7 +37,7 @@ The MVP is a single-user desktop app covering all open PRs in a few manually add
 
 **Not in the MVP**
 
-- Per-PR and global timeline views
+- A per-PR timeline view (the global timeline across PRs is the Activity page now)
 - People view and board view
 - In-app uploads of other file types
 - Team or shared features
@@ -432,7 +432,7 @@ The app requires `gh` (installed and logged in) and uses `gt` when present; it n
 
 ### After the MVP
 
-- Per-PR timeline with all events, and a global timeline across PRs.
+- Per-PR timeline with all events. The global timeline across PRs is built: it's the Activity page.
 - "Since last visit" view per PR.
 - Files seen per PR on the stack page.
 - People view grouped by reviewer.
