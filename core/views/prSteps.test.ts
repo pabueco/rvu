@@ -1,0 +1,142 @@
+import { describe, expect, it } from 'vitest'
+import type { ApprovalStage } from '../domain/approval'
+import type { ProgressTone } from '../domain/prProgress'
+import type { Reviewer, ReviewerState } from '../domain/reviewers'
+import type { CheckSummary, PullRequest } from '../domain/types'
+import { pr } from '../testing/builders'
+import { prSteps, rowStatus, threadsLabel, type StepPr } from './prSteps'
+
+function person(name: string, state: ReviewerState): Reviewer {
+  return { name, kind: 'user', state, at: null }
+}
+
+function stepPr({
+  signals = null,
+  people,
+  tone,
+  approval = null,
+  blockedBelow = 0,
+}: {
+  signals?: PullRequest['signals']
+  people?: Reviewer[]
+  tone?: ProgressTone
+  approval?: ApprovalStage | null
+  blockedBelow?: number
+}): StepPr {
+  const progress =
+    people || tone ? { tone: tone ?? 'waiting', label: 'x', people: people ?? [], waitingOn: [], since: null } : null
+  return { pr: pr(1, { signals }), progress, approval, blockedBelow }
+}
+
+describe('prSteps', () => {
+  it('splits the review bar by verdict, changes first', () => {
+    const { review } = prSteps(
+      stepPr({
+        people: [
+          person('a', 'changes_requested'),
+          person('b', 'commented'),
+          person('c', 'approved'),
+          person('d', 'requested'),
+        ],
+      }),
+    )
+    expect(review.parts).toEqual([
+      { tone: 'changes', share: 0.25 },
+      { tone: 'feedback', share: 0.25 },
+      { tone: 'approved', share: 0.25 },
+    ])
+    expect(review.tooltip).toBe('@a: Changes requested\n@b: Commented\n@c: Approved\n@d: Requested')
+  })
+
+  it('fills the checks bar by their state', () => {
+    const checks = (state: CheckSummary['state']) =>
+      prSteps(
+        stepPr({
+          signals: {
+            reviewDecision: null,
+            mergeable: 'mergeable',
+            checks: { state, total: 8, passed: 8, failed: 2, cancelled: 1, pending: 5, waiting: 1 },
+          },
+        }),
+      ).checks
+    expect(checks('success')).toMatchObject({ parts: [{ tone: 'passed', share: 1 }], tooltip: '8 checks passed' })
+    expect(checks('failure')).toMatchObject({ parts: [{ tone: 'failing', share: 1 }], tooltip: '2 failing' })
+    expect(checks('cancelled')).toMatchObject({ parts: [{ tone: 'failing', share: 1 }], tooltip: '1 cancelled' })
+    expect(checks('pending')).toMatchObject({ parts: [{ tone: 'running', share: 0.5 }], tooltip: '5 running' })
+    expect(checks('waiting')).toMatchObject({ parts: [{ tone: 'waiting', share: 1 }], tooltip: '1 waiting' })
+  })
+
+  it("says conflicts on anyone's PR, before anything else", () => {
+    const { merge } = prSteps(
+      stepPr({ approval: 'ready', signals: { reviewDecision: 'approved', mergeable: 'conflicting', checks: null } }),
+    )
+    expect(merge).toEqual({ parts: [{ tone: 'conflicts', share: 1 }], outlined: false, tooltip: 'Conflicts with main' })
+  })
+
+  it('fills the merge bar when nothing below holds it back', () => {
+    expect(prSteps(stepPr({ approval: 'ready' })).merge).toEqual({
+      parts: [{ tone: 'ready', share: 1 }],
+      outlined: false,
+      tooltip: 'Ready to merge',
+    })
+  })
+
+  it('outlines the merge bar while PRs below are not ready', () => {
+    expect(prSteps(stepPr({ approval: 'ready', blockedBelow: 2 })).merge).toEqual({
+      parts: [{ tone: 'ready', share: 1 }],
+      outlined: true,
+      tooltip: 'Can merge once the 2 below it are ready',
+    })
+    expect(prSteps(stepPr({ approval: 'ready', blockedBelow: 1 })).merge.tooltip).toBe(
+      'Can merge once the PR below it is ready',
+    )
+  })
+
+  it('leaves the merge bar empty until ready, saying how far it got', () => {
+    expect(prSteps(stepPr({ approval: 'checks_running' })).merge).toEqual({
+      parts: [],
+      outlined: false,
+      tooltip: 'Approved · checks running',
+    })
+    expect(prSteps(stepPr({})).merge.tooltip).toBe('Not approved yet')
+  })
+
+  it('has empty steps before anything is known', () => {
+    expect(prSteps(stepPr({}))).toEqual({
+      review: { parts: [], outlined: false, tooltip: 'No reviewers yet' },
+      checks: { parts: [], outlined: false, tooltip: 'No checks' },
+      merge: { parts: [], outlined: false, tooltip: 'Not approved yet' },
+    })
+  })
+})
+
+describe('rowStatus', () => {
+  it("says the viewer's ready PR waits for the PRs below", () => {
+    expect(rowStatus(stepPr({ tone: 'ready', blockedBelow: 2 }))).toEqual({
+      label: 'Ready once the 2 below are',
+      tone: 'done',
+    })
+    expect(rowStatus(stepPr({ tone: 'ready', blockedBelow: 1 }))).toEqual({
+      label: 'Ready once the PR below is',
+      tone: 'done',
+    })
+  })
+
+  it('is the progress otherwise', () => {
+    expect(rowStatus(stepPr({ tone: 'ready' }))).toEqual({ label: 'x', tone: 'ready' })
+    expect(rowStatus(stepPr({}))).toBeNull()
+  })
+
+  it("leaves anyone else's approved PR as its progress says", () => {
+    expect(rowStatus(stepPr({ tone: 'done', blockedBelow: 1 }))).toEqual({ label: 'x', tone: 'done' })
+  })
+})
+
+describe('threadsLabel', () => {
+  it('names each count that is there', () => {
+    expect(threadsLabel(2, 3)).toBe('2 waiting on your reply · 3 unresolved')
+    expect(threadsLabel(0, 3)).toBe('3 unresolved')
+    expect(threadsLabel(1, 0)).toBe('1 waiting on your reply')
+    expect(threadsLabel(0, 0)).toBe('')
+  })
+})
