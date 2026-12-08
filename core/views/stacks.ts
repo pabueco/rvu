@@ -6,6 +6,7 @@ import { reviewers } from '../domain/reviewers'
 import { deriveRole } from '../domain/roles'
 import { leadingTone, memberTurns, turnBuckets, type Turn, type TurnBucket } from '../domain/stackTurn'
 import { detectStacks, stackTitle } from '../domain/stacks'
+import { stackSteps, type Steps } from './prSteps'
 import { sameLogin } from '../domain/threadState'
 import type { Actor, DiffStats, PullSnapshot, Viewer } from '../domain/types'
 import { stackScopes, stackSignals, toSidebarPr, type SidebarInput, type SidebarPr, type StackSignals } from './sidebar'
@@ -37,6 +38,8 @@ export interface StackView extends StackSignals {
   /** The viewer has a part in at least one of its PRs. */
   involved: boolean
   needsYou: number
+  /** Its review, checks and merge across all its PRs, whatever a filter shows. */
+  steps: Steps
   /** Its PRs' changes added up, or null while none of them is known. */
   stats: DiffStats | null
   updatedAt: string
@@ -136,6 +139,7 @@ export function buildStackViews(input: SidebarInput): StackView[] {
       involved: members.some(m => m.role !== 'other'),
       needsYou: members.reduce((n, m) => n + m.needsYou, 0),
       ...stackSignals(members),
+      steps: stackSteps(members),
       stats: totalStats(members),
       updatedAt: members.reduce((latest, m) => (m.pr.updatedAt > latest ? m.pr.updatedAt : latest), ''),
     }

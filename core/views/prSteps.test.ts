@@ -4,7 +4,11 @@ import type { ProgressTone } from '../domain/prProgress'
 import type { Reviewer, ReviewerState } from '../domain/reviewers'
 import type { CheckSummary, PullRequest } from '../domain/types'
 import { pr } from '../testing/builders'
-import { prSteps, rowStatus, threadsLabel, type StepPr } from './prSteps'
+import { prSteps, rowStatus, stackSteps, threadsLabel, type StepPr } from './prSteps'
+
+const passingChecks: CheckSummary = { state: 'success', total: 2, passed: 2, failed: 0, cancelled: 0, pending: 0 }
+const failingChecks: CheckSummary = { state: 'failure', total: 2, passed: 1, failed: 1, cancelled: 0, pending: 0 }
+const runningChecks: CheckSummary = { state: 'pending', total: 2, passed: 1, failed: 0, cancelled: 0, pending: 1 }
 
 function person(name: string, state: ReviewerState): Reviewer {
   return { name, kind: 'user', state, at: null }
@@ -107,6 +111,74 @@ describe('prSteps', () => {
       checks: { parts: [], outlined: false, tooltip: 'No checks' },
       merge: { parts: [], outlined: false, tooltip: 'Not approved yet' },
     })
+  })
+})
+
+describe('stackSteps', () => {
+  // Changes requested, failing and conflicting; approved, ready and passing; the same, but blocked below; nothing known.
+  const members = [
+    stepPr({
+      people: [person('a', 'changes_requested')],
+      signals: { reviewDecision: null, mergeable: 'conflicting', checks: failingChecks },
+    }),
+    stepPr({
+      people: [person('b', 'approved')],
+      approval: 'ready',
+      signals: { reviewDecision: 'approved', mergeable: 'mergeable', checks: passingChecks },
+    }),
+    stepPr({
+      people: [person('b', 'approved')],
+      approval: 'ready',
+      blockedBelow: 1,
+      signals: { reviewDecision: 'approved', mergeable: 'mergeable', checks: passingChecks },
+    }),
+    stepPr({}),
+  ]
+
+  it('fills each bar by share of its PRs', () => {
+    expect(stackSteps(members)).toEqual({
+      review: {
+        parts: [
+          { tone: 'changes', share: 0.25 },
+          { tone: 'approved', share: 0.5 },
+        ],
+        outlined: false,
+        tooltip: '2 of 4 PRs approved, changes requested on 1',
+      },
+      checks: {
+        parts: [
+          { tone: 'failing', share: 0.25 },
+          { tone: 'passed', share: 0.5 },
+        ],
+        outlined: false,
+        tooltip: 'Checks failing on 1 of 4 PRs',
+      },
+      merge: {
+        parts: [
+          { tone: 'conflicts', share: 0.25 },
+          { tone: 'ready', share: 0.25 },
+        ],
+        outlined: false,
+        tooltip: '1 PR has conflicts · 1 PR can merge',
+      },
+    })
+  })
+
+  it('adds up only what is known', () => {
+    expect(stackSteps([stepPr({}), stepPr({})]).merge.tooltip).toBe('None can merge yet')
+    expect(stackSteps([stepPr({}), stepPr({})]).review.tooltip).toBe('0 of 2 PRs approved')
+  })
+
+  it('says when every PR passes', () => {
+    const passes = stepPr({ signals: { reviewDecision: null, mergeable: 'mergeable', checks: passingChecks } })
+    const runs = stepPr({ signals: { reviewDecision: null, mergeable: 'mergeable', checks: runningChecks } })
+    expect(stackSteps([passes, passes]).checks.tooltip).toBe('Checks pass on every PR')
+    expect(stackSteps([passes, runs]).checks.tooltip).toBe('Checks pass on 1 of 2 PRs')
+  })
+
+  it('says how many PRs have conflicts', () => {
+    const conflicting = stepPr({ signals: { reviewDecision: null, mergeable: 'conflicting', checks: null } })
+    expect(stackSteps([conflicting, conflicting]).merge.tooltip).toBe('2 PRs have conflicts')
   })
 })
 

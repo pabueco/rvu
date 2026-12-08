@@ -3,6 +3,7 @@ import type { ProgressTone } from '../domain/prProgress'
 import { checksLabel } from '../domain/prStatus'
 import { describeReviewers, type ReviewerState } from '../domain/reviewers'
 import type { CheckSummary } from '../domain/types'
+import { plural } from '../domain/words'
 import type { StackPr } from './stacks'
 
 /** What a part of a bar means. The app turns it into a colour. */
@@ -79,6 +80,63 @@ function mergeStep({ pr, approval, blockedBelow }: StepPr): Step {
     return { ...step([{ tone: 'ready', share: 1 }], `Can merge once ${below} ready`), outlined: true }
   }
   return step([], approval ? APPROVAL_LABELS[approval] : 'Not approved yet')
+}
+
+/** A stack's steps: each bar filled by share of all its PRs, so it reads like its PRs added up. */
+export function stackSteps(members: StepPr[]): Steps {
+  return { review: stackReview(members), checks: stackChecks(members), merge: stackMerge(members) }
+}
+
+function stackReview(members: StepPr[]): Step {
+  const changes = count(members, m => !!m.progress?.people.some(r => r.state === 'changes_requested'))
+  const approved = count(members, m => m.approval !== null)
+  const changesNote = changes ? `, changes requested on ${changes}` : ''
+  return step(
+    shares(members, [
+      ['changes', changes],
+      ['approved', approved],
+    ]),
+    `${approved} of ${plural(members.length, 'PR')} approved${changesNote}`,
+  )
+}
+
+function stackChecks(members: StepPr[]): Step {
+  const state = (m: StepPr) => m.pr.signals?.checks?.state
+  const failing = count(members, m => state(m) === 'failure' || state(m) === 'cancelled')
+  const passing = count(members, m => state(m) === 'success')
+  const parts = shares(members, [
+    ['failing', failing],
+    ['passed', passing],
+  ])
+
+  if (failing) return step(parts, `Checks failing on ${failing} of ${plural(members.length, 'PR')}`)
+  if (passing === members.length) return step(parts, 'Checks pass on every PR')
+  return step(parts, `Checks pass on ${passing} of ${plural(members.length, 'PR')}`)
+}
+
+function stackMerge(members: StepPr[]): Step {
+  const conflicts = count(members, m => m.pr.signals?.mergeable === 'conflicting')
+  const canMerge = count(members, m => m.approval === 'ready' && m.blockedBelow === 0)
+  const sentences = [
+    conflicts ? `${plural(conflicts, 'PR')} ${conflicts === 1 ? 'has' : 'have'} conflicts` : null,
+    canMerge ? `${plural(canMerge, 'PR')} can merge` : null,
+  ].filter(Boolean)
+  return step(
+    shares(members, [
+      ['conflicts', conflicts],
+      ['ready', canMerge],
+    ]),
+    sentences.join(' · ') || 'None can merge yet',
+  )
+}
+
+function count(members: StepPr[], test: (m: StepPr) => boolean): number {
+  return members.filter(test).length
+}
+
+/** Each tone's PRs as a part of the bar, leaving out a tone no PR has. */
+function shares(members: StepPr[], counts: [StepTone, number][]): StepPart[] {
+  return counts.filter(([, n]) => n > 0).map(([tone, n]) => ({ tone, share: n / members.length }))
 }
 
 function step(parts: StepPart[], tooltip: string): Step {
