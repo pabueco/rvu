@@ -213,7 +213,8 @@ export async function openInPrView(
   arrivedAt.value = null
   if (arrives) arriveAt(page)
   autoOpened = null
-  if (selectedThreadKey.value !== view.thread.key) await openThread(view, messageId)
+  // A message asked for is opened at even in the thread already open.
+  if (messageId || selectedThreadKey.value !== view.thread.key) await openThread(view, messageId)
   await loadPr(view.pr.key)
 }
 

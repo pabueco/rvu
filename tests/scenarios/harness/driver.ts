@@ -138,6 +138,8 @@ export interface App {
   openPr(number: number): Promise<void>
   /** Opens a thread from the list or the PR view. */
   openThread(threadKey: string): Promise<void>
+  /** Opens a thread in PR view at one of its messages, as an Activity line does. */
+  openInPrViewAt(threadKey: string, messageId: string): Promise<void>
   back(): Promise<void>
   forward(): Promise<void>
   /** What's open: the folder (`id`), the PR (`prKey`) and the thread in it. */
@@ -796,6 +798,10 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     },
     async openThread(threadKey) {
       await workspace.openThread(threadOf(threadKey))
+      await settle()
+    },
+    async openInPrViewAt(threadKey, messageId) {
+      await workspace.openInPrView(threadOf(threadKey), { messageId })
       await settle()
     },
     async back() {

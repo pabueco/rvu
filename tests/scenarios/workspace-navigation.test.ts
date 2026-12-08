@@ -120,6 +120,25 @@ describe('moving around', () => {
     expect(app.place()).toEqual(there)
   })
 
+  it('opening the selected thread at a message goes to that message, on the conversation', async () => {
+    const world = createWorld()
+    const first = pr(1, { title: 'Fix login', author: me })
+    const thread = codeThread(first, 'T1')
+    const older = comment(thread.key, first.key, anna, '2025-12-31T10:00:00Z')
+    const newer = comment(thread.key, first.key, anna, '2025-12-31T11:00:00Z')
+    world.github.seed(snapshot(first, { threads: [thread], events: [older, newer] }))
+    await addRepoToDb(world, 'o/r')
+    const app = await boot(world)
+    await app.openPr(1)
+    await app.showTab('files')
+    expect(app.place().threadKey).toBe(thread.key)
+
+    await app.openInPrViewAt(thread.key, older.id)
+
+    expect(app.openedMessage()).toBe(older.id)
+    expect(app.prTab()).toBe('conversation')
+  })
+
   it.each(['waiting', 'actions', 'drafts'] as const)('opens the %s folder', async folder => {
     const app = await boot()
     await app.select(folder)
