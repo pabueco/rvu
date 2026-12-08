@@ -562,6 +562,32 @@ describe('SyncEngine', () => {
     expect(engine.all()[0]!.detailUpdatedAt).toBe('t1')
   })
 
+  it("asks for a batch's push activity all at once", async () => {
+    const { host, engine } = setup()
+    let asking = 0
+    let mostAtOnce = 0
+    host.fetchPushActivity = async () => {
+      asking++
+      mostAtOnce = Math.max(mostAtOnce, asking)
+      await new Promise(resolve => setTimeout(resolve, 0))
+      asking--
+      return []
+    }
+    host.pulls = [pr(1), pr(2), pr(3)]
+    await engine.sync('o/r')
+    expect(mostAtOnce).toBe(3)
+  })
+
+  it('stops on a rate limit from push activity', async () => {
+    const { host, engine } = setup()
+    host.fetchPushActivity = async (_repo, headRef) => {
+      if (headRef === 'b2') throw new HostError('rate_limited', 'slow down')
+      return []
+    }
+    host.pulls = [pr(1), pr(2)]
+    await expect(engine.sync('o/r')).rejects.toThrow('slow down')
+  })
+
   describe('thread state sweep', () => {
     const code = (id: string, isResolved = false) =>
       ({

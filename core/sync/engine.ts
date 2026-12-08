@@ -516,35 +516,35 @@ export class SyncEngine {
     }
   }
 
-  /** Adds push events, fetching exact times only where they can matter. */
-  private async withPushes(repo: string, fetched: PullSnapshot[]): Promise<PullSnapshot[]> {
-    const result: PullSnapshot[] = []
-    for (const incoming of fetched) {
-      const prior = this.snapshots.get(incoming.pr.key)
-      let activity = prior?.pushActivityHead === incoming.pr.headOid ? prior.pushActivity : null
-      let activityHead = activity ? incoming.pr.headOid : null
+  /** Adds push events, fetching exact times only where they can matter, for the whole batch at once. */
+  private withPushes(repo: string, fetched: PullSnapshot[]): Promise<PullSnapshot[]> {
+    return Promise.all(fetched.map(incoming => this.withPushesOf(repo, incoming)))
+  }
 
-      if (!activity && wantsPushActivity(incoming, this.opened.has(incoming.pr.key))) {
-        try {
-          activity = await this.options.host.fetchPushActivity(repo, incoming.pr.headRef)
-          activityHead = incoming.pr.headOid
-        } catch (e) {
-          // Without exact times, pushes fall back to commit dates.
-          if (e instanceof HostError && (e.kind === 'rate_limited' || e.kind === 'auth')) throw e
-        }
+  private async withPushesOf(repo: string, incoming: PullSnapshot): Promise<PullSnapshot> {
+    const prior = this.snapshots.get(incoming.pr.key)
+    let activity = prior?.pushActivityHead === incoming.pr.headOid ? prior.pushActivity : null
+    let activityHead = activity ? incoming.pr.headOid : null
+
+    if (!activity && wantsPushActivity(incoming, this.opened.has(incoming.pr.key))) {
+      try {
+        activity = await this.options.host.fetchPushActivity(repo, incoming.pr.headRef)
+        activityHead = incoming.pr.headOid
+      } catch (e) {
+        // Without exact times, pushes fall back to commit dates.
+        if (e instanceof HostError && (e.kind === 'rate_limited' || e.kind === 'auth')) throw e
       }
-
-      result.push({
-        ...incoming,
-        // Never missing once read, or `open` would read it again every time.
-        baseChanges: incoming.baseChanges ?? [],
-        pr: { ...incoming.pr, signals: prior ? carriedSignals(prior.pr, incoming.pr) : null },
-        followed: prior?.followed,
-        events: buildPushEvents(incoming, activity ?? []),
-        pushActivity: activity ?? [],
-        pushActivityHead: activityHead,
-      })
     }
-    return result
+
+    return {
+      ...incoming,
+      // Never missing once read, or `open` would read it again every time.
+      baseChanges: incoming.baseChanges ?? [],
+      pr: { ...incoming.pr, signals: prior ? carriedSignals(prior.pr, incoming.pr) : null },
+      followed: prior?.followed,
+      events: buildPushEvents(incoming, activity ?? []),
+      pushActivity: activity ?? [],
+      pushActivityHead: activityHead,
+    }
   }
 }
