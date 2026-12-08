@@ -10,7 +10,7 @@ import { clockTime } from '~/lib/time'
 // Activity: what happened on the viewer's PRs, by day, newest first, to be read rather than
 // worked through. It can narrow to one PR or stack, back to the day it was opened.
 
-const { repos, snapshots, prHeaderOf } = useWorkspace()
+const { repos, prHeaderOf } = useWorkspace()
 const {
   activityFilter,
   setActivityFilter,
@@ -69,17 +69,15 @@ const crumbs = computed<BreadcrumbItem[]>(() =>
     : [],
 )
 
-/** Where what's followed has its own page. A PR that isn't open has none here, so it's GitHub's. */
+/** Where what's followed has its own page. */
 const openButton = computed(() => {
   const subject = followed.value
   if (!subject) return null
 
   const open = () => openSubject(subject)
-  if (subject.kind === 'stack') return { label: 'Open in stack view', icon: 'i-lucide-layers', open }
-  if (snapshots.value.get(subject.prKey)?.pr.status === 'open') {
-    return { label: 'Open in PR view', icon: 'i-lucide-git-pull-request', open }
-  }
-  return { label: 'Open on GitHub', icon: 'i-lucide-external-link', open }
+  return subject.kind === 'stack'
+    ? { label: 'Open in stack view', icon: 'i-lucide-layers', open }
+    : { label: 'Open in PR view', icon: 'i-lucide-git-pull-request', open }
 })
 
 /** In blue, as the unread dots, since it marks what's new to the viewer. */

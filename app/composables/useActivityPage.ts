@@ -7,7 +7,6 @@ import {
 } from '@core/views/activity'
 import type { ActivityComment, ActivityLine } from '@core/views/activityLines'
 import { stepItem } from '@core/views/navigation'
-import { openExternal } from '~/platform/tauri'
 import { local, repos, selection, snapshots, viewer } from './workspace/state'
 import { openInPrView, openPr, openStack, select } from './workspace/navigation'
 import { findThread, policy, roleOf, stackLookup, stackViews } from './workspace/views'
@@ -99,14 +98,6 @@ const followedLines = computed(() => (flat.value ? page.value.days.flatMap(flatL
 /** What J, K and Enter move through: the followed PR's lines, else the entries. */
 const stops = computed<{ key: string }[]>(() => (flat.value ? followedLines.value : entries.value))
 
-const isOpen = (prKey: string) => snapshots.value.get(prKey)?.pr.status === 'open'
-
-/** A PR that isn't open has no page here, so what was asked for opens on the host. */
-function openOnHost(prKey: string, url: string | undefined) {
-  const target = url ?? snapshots.value.get(prKey)?.pr.url
-  if (target) void openExternal(target)
-}
-
 /** Opens a thread at one message in PR view, or the PR itself when the thread is gone. */
 function openThreadAt(prKey: string, threadKey: string, messageId: string | undefined) {
   const view = findThread(threadKey)
@@ -121,11 +112,10 @@ function step(direction: 1 | -1) {
   lastIndex = stops.value.indexOf(next)
 }
 
-/** A PR or stack in its own view, or a PR that isn't open on the host. */
+/** A PR or stack in its own view. A merged or closed PR has its page too. */
 function openSubject(subject: FollowedSubject) {
   if (subject.kind === 'stack') openStack(subject.stack.prKeys[0]!)
-  else if (isOpen(subject.prKey)) openPr(subject.prKey)
-  else openOnHost(subject.prKey, undefined)
+  else openPr(subject.prKey)
 }
 
 function openEntry(entry: ActivityEntry) {
@@ -146,23 +136,17 @@ function openHighlighted() {
 
 function openLine(line: ActivityLine) {
   if (line.kind !== 'comment' && line.kind !== 'review') {
-    if (isOpen(line.prKey)) openPr(line.prKey)
-    else openOnHost(line.prKey, undefined)
+    openPr(line.prKey)
     return
   }
 
   const event = line.event ?? (line.kind === 'review' ? line.comments[0]?.event : undefined)
-  if (!isOpen(line.prKey)) {
-    openOnHost(line.prKey, event?.url)
-    return
-  }
   openThreadAt(line.prKey, line.kind === 'comment' ? line.thread.key : line.threadKey, event?.id)
 }
 
 /** A review comment's header: its thread at that comment. */
 function openComment(prKey: string, comment: ActivityComment) {
-  if (isOpen(prKey)) openThreadAt(prKey, comment.thread.key, comment.event.id)
-  else openOnHost(prKey, comment.event.url)
+  openThreadAt(prKey, comment.thread.key, comment.event.id)
 }
 
 function follow(entry: ActivityEntry) {
