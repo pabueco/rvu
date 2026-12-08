@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { isPage, sameSelection, visitKind, type Place, type Selection } from './selection'
+import { isPage, isStackTab, sameSelection, visitKind, type Place, type Selection } from './selection'
 
 const inbox: Selection = { kind: 'folder', id: 'inbox' }
 const waiting: Selection = { kind: 'folder', id: 'waiting' }
+const stack3: Selection = { kind: 'stack', prKey: 'o/r#3' }
 const pr1: Selection = { kind: 'pr', prKey: 'o/r#1' }
 const pr2: Selection = { kind: 'pr', prKey: 'o/r#2' }
 const overview: Selection = { kind: 'overview' }
@@ -37,11 +38,38 @@ describe('isPage', () => {
   })
 })
 
+describe('stack pages', () => {
+  it('compares stack pages by the PR that names them', () => {
+    expect(sameSelection(stack3, { kind: 'stack', prKey: 'o/r#3' })).toBe(true)
+    expect(sameSelection(stack3, { kind: 'stack', prKey: 'o/r#2' })).toBe(false)
+    expect(sameSelection(stack3, { kind: 'pr', prKey: 'o/r#3' })).toBe(false)
+  })
+
+  it('are not pages of their own, since they have threads', () => {
+    expect(isPage(stack3)).toBe(false)
+  })
+})
+
+describe('isStackTab', () => {
+  it('knows only the stack page’s tabs', () => {
+    expect(isStackTab('prs')).toBe(true)
+    expect(isStackTab('conversation')).toBe(true)
+    expect(isStackTab('files')).toBe(false)
+    expect(isStackTab(undefined)).toBe(false)
+  })
+})
+
 describe('visitKind', () => {
-  const at = (selection: Selection, threadKey: string | null, prTab?: Place['prTab']): Place => ({
+  const at = (
+    selection: Selection,
+    threadKey: string | null,
+    prTab?: Place['prTab'],
+    stackTab?: Place['stackTab'],
+  ): Place => ({
     selection,
     threadKey,
     prTab,
+    stackTab,
   })
   const none = { autoOpened: null, steppedTo: null }
 
@@ -78,5 +106,15 @@ describe('visitKind', () => {
 
   it('reads a place saved before there were tabs as on the conversation', () => {
     expect(visitKind(at(pr1, 't1'), at(pr1, 't1', 'conversation'), none)).toBe('none')
+  })
+
+  it('pushes a stack tab change', () => {
+    expect(
+      visitKind(at(stack3, null, 'conversation', 'prs'), at(stack3, null, 'conversation', 'conversation'), none),
+    ).toBe('push')
+  })
+
+  it('reads a place saved before stack pages as on the prs tab', () => {
+    expect(visitKind(at(stack3, null, 'conversation'), at(stack3, null, 'conversation', 'prs'), none)).toBe('none')
   })
 })

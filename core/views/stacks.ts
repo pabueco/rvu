@@ -65,6 +65,32 @@ export function toStackViewPr(
   return toSidebarPr(s, ctx, place)
 }
 
+export interface StackPosition {
+  /** 1 is the bottom PR, counting up the stack's list, side branches included. */
+  place: number
+  /** The stack's PRs. */
+  count: number
+  /** The next PR towards the top, null at the top. */
+  up: StackPr | null
+  /** The next PR towards the base, null at the bottom. */
+  down: StackPr | null
+}
+
+/** Where a PR sits in its stack, or null if it isn't one of its members. */
+export function stackPosition(stack: Pick<StackView, 'members'>, prKey: string): StackPosition | null {
+  const { members } = stack
+  const index = members.findIndex(m => m.pr.key === prKey)
+  if (index < 0) return null
+
+  // Members come top first.
+  return {
+    place: members.length - index,
+    count: members.length,
+    up: members[index - 1] ?? null,
+    down: members[index + 1] ?? null,
+  }
+}
+
 /** Every stack of one repo's open PRs. Takes the sidebar's input, so names and order match it. */
 export function buildStackViews(input: SidebarInput): StackView[] {
   const { snapshots, viewer, stackName = () => null } = input

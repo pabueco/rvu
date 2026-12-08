@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CheckSummary, PullRequest, PullSnapshot, Viewer } from '../domain/types'
-import { authorNames, buildStackViews, stripLayout, type StackPr } from './stacks'
+import { authorNames, buildStackViews, stackPosition, stripLayout, type StackPr } from './stacks'
 
 const viewer: Viewer = { login: 'me', teams: [] }
 const failing: CheckSummary = { state: 'failure', total: 1, passed: 0, failed: 1, cancelled: 0, pending: 0 }
@@ -155,5 +155,28 @@ describe('stripLayout', () => {
     const layout = stripLayout(stack.members)
     expect(numbersOf(layout.main)).toEqual([1, 2, 3])
     expect(layout.branches.map(b => [b.parentKey, numbersOf(b.marks)])).toEqual([['o/r#1', [4]]])
+  })
+})
+
+describe('stackPosition', () => {
+  const chain = [snap(1, 'b1', 'main'), snap(2, 'b2', 'b1'), snap(3, 'b3', 'b2')]
+  const forked = [snap(1, 'b1', 'main'), snap(2, 'b2', 'b1'), snap(3, 'b3', 'b1')]
+
+  it('counts places from the bottom, and steps up towards the top', () => {
+    const stack = only(chain)
+    expect(stackPosition(stack, 'o/r#1')).toMatchObject({ place: 1, count: 3, down: null })
+    expect(stackPosition(stack, 'o/r#1')?.up?.pr.number).toBe(2)
+    expect(stackPosition(stack, 'o/r#3')).toMatchObject({ place: 3, up: null })
+    expect(stackPosition(stack, 'o/r#3')?.down?.pr.number).toBe(2)
+  })
+
+  it('gives PRs on side branches places of their own', () => {
+    const stack = only(forked)
+    const places = stack.members.map(m => stackPosition(stack, m.pr.key)?.place)
+    expect([...places].sort()).toEqual([1, 2, 3])
+  })
+
+  it('is null for a PR outside the stack', () => {
+    expect(stackPosition(only(chain), 'o/r#9')).toBeNull()
   })
 })

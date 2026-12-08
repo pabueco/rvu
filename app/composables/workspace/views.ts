@@ -39,6 +39,7 @@ import {
   type ViewDefinition,
   type ViewGroup,
   viewOf,
+  type StackLookup,
   waitingView,
 } from '@core/views/threadViews'
 import { overviewRepoPreference, providerModesPreference } from '../preferences/settings'
@@ -144,7 +145,23 @@ export const overviewItems = computed(
     ),
 )
 
-const currentView = computed(() => viewOf(selection.value, prKey => snapshots.value.get(prKey)?.pr))
+/** The stack a PR is part of, if any. */
+export function stackContaining(prKey: string): StackView | null {
+  const repo = snapshots.value.get(prKey)?.pr.repo
+  if (!repo) return null
+  return stackViews.value.get(repo)?.find(stack => stack.members.some(m => m.pr.key === prKey)) ?? null
+}
+
+const stackLookup = (stack: StackView | null): StackLookup | null =>
+  stack && { key: stack.key, title: stack.title, prKeys: stack.members.map(m => m.pr.key) }
+
+const currentView = computed(() =>
+  viewOf(
+    selection.value,
+    prKey => snapshots.value.get(prKey)?.pr,
+    prKey => stackLookup(stackContaining(prKey)),
+  ),
+)
 
 /**
  * A PR's role, worked out when asked for. Most PRs are never in these lists, and working
@@ -260,8 +277,7 @@ export const mainThread = computed(
 
 export const currentStack = computed<StackView | null>(() => {
   const pr = currentPr.value
-  if (!pr) return null
-  return stackViews.value.get(pr.repo)?.find(stack => stack.members.some(m => m.pr.key === pr.key)) ?? null
+  return pr ? stackContaining(pr.key) : null
 })
 
 export const currentSnapshot = computed(() =>

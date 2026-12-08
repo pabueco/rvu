@@ -33,6 +33,8 @@ export function isAvailable(place: Selection): boolean {
       return isFolderId(place.id)
     case 'pr':
       return snapshots.value.has(place.prKey)
+    case 'stack':
+      return snapshots.value.has(place.prKey)
     case 'overview':
       return true
     case 'worktrees':
