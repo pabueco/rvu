@@ -62,7 +62,9 @@ watch(editing, open => {
 })
 
 // The end padding holds the buttons that hang after the last word, so they never wrap onto a line of their own.
-const headingClass = computed(() => (slots.actions ? 'pe-16' : 'pe-8'))
+// Read while rendering, not in a computed: slots aren't reactive in production builds, so a computed
+// would keep the padding from before the parent's `actions` came or went.
+const paddingClass = () => (slots.actions ? 'pe-16' : 'pe-8')
 
 // The heading's type and wrapping: as wide and tall as the text, up to the heading's width.
 // `md:text-2xl` is there because the textarea's own size has a `md:` step.
@@ -76,7 +78,7 @@ const fieldUi = {
     :is="tag"
     ref="heading"
     class="group/title text-2xl font-semibold leading-snug text-highlighted break-words select-text"
-    :class="headingClass"
+    :class="paddingClass()"
     @focusout="onFocusOut"
   >
     <UTextarea

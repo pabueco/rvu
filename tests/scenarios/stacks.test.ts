@@ -137,6 +137,22 @@ describe('stack names', () => {
     expect(reopened.stackPage()?.title).toBe('My stack')
   })
 
+  it('a name typed while the model is still answering stays', async () => {
+    const world = await worldWithModel()
+    world.llm.queue(NAME)
+    world.llm.hold()
+    const app = await boot(world)
+    await app.passTime(STACK_NAMING_DEBOUNCE_MS)
+    expect(world.llm.prompts).toHaveLength(1)
+
+    await app.openStackPage(1)
+    await app.renameStack('Mine')
+    world.llm.release()
+    await app.settle()
+
+    expect(app.stackPage()?.title).toBe('Mine')
+  })
+
   it('clearing a typed name brings back the stack’s own name', async () => {
     const app = await boot(await worldWithStack())
     await app.openStackPage(1)

@@ -70,7 +70,10 @@ async function nameStack(repo: string, stack: SidebarStack, priority: number) {
     // Turned off while this was running.
     if (!stackNamesEnabled.value) return
 
+    // Named while this waited, by the viewer or a regenerate, whose name stays.
     const prKeys = stack.allMembers.map(m => m.pr.key)
+    if (findStackName(prKeys, useWorkspace().savedStackNames.value[repo] ?? [])) return
+
     await storeStackName(repo, prKeys, { name, prKeys, by: 'llm' })
   } catch (error) {
     const kind = error instanceof LlmError ? error.kind : null
