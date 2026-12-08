@@ -1,6 +1,8 @@
-import { DEFAULT_APPROVAL_RULES } from '../domain/approval'
+import { approvalStage, DEFAULT_APPROVAL_RULES, type ApprovalStage } from '../domain/approval'
 import type { ProgressTone } from '../domain/prProgress'
+import { prState } from '../domain/prStatus'
 import { defaultTitleParser } from '../domain/prTitle'
+import { reviewers } from '../domain/reviewers'
 import { deriveRole } from '../domain/roles'
 import { leadingTone, memberTurns, turnBuckets, type Turn, type TurnBucket } from '../domain/stackTurn'
 import { detectStacks, stackTitle } from '../domain/stacks'
@@ -11,6 +13,10 @@ import { stackScopes, stackSignals, toSidebarPr, type SidebarInput, type Sidebar
 export interface StackPr extends SidebarPr {
   /** Null while its status isn't known. */
   turn: Turn | null
+  /** How far its approval goes, whoever wrote it. Null unless approved, and for a draft. */
+  approval: ApprovalStage | null
+  /** The PRs down its parent chain that aren't ready to merge. It can merge only along with them. */
+  blockedBelow: number
 }
 
 /** A whole stack, everyone's PRs together, as a stack page's PRs tab and the Overview show it. */
@@ -51,7 +57,7 @@ export function toStackViewPr(
     requireAllApprovals = DEFAULT_APPROVAL_RULES.requireAllApprovals,
   }: SidebarInput,
   place?: { parentKey: string | null; branchDepth: number },
-): SidebarPr {
+): Omit<StackPr, 'turn' | 'blockedBelow'> {
   const ctx = {
     viewer,
     role: deriveRole(s, viewer),
@@ -62,7 +68,11 @@ export function toStackViewPr(
     requireAllApprovals,
     namesWaiting: true,
   }
-  return toSidebarPr(s, ctx, place)
+  return {
+    ...toSidebarPr(s, ctx, place),
+    // GitHub won't merge a draft, however approved, so it doesn't count as ready.
+    approval: prState(s.pr) === 'draft' ? null : approvalStage(s, reviewers(s, reviewBots).people, requireAllApprovals),
+  }
 }
 
 export interface StackPosition {
@@ -107,7 +117,12 @@ export function buildStackViews(input: SidebarInput): StackView[] {
       toStackViewPr(byKey.get(m.prKey)!, input, { parentKey: m.parentKey, branchDepth: m.branchDepth }),
     )
     const turns = memberTurns(prs)
-    const members: StackPr[] = prs.map(m => ({ ...m, turn: turns.get(m.pr.key) ?? null }))
+    const blocked = blockedCounts(prs)
+    const members: StackPr[] = prs.map(m => ({
+      ...m,
+      turn: turns.get(m.pr.key) ?? null,
+      blockedBelow: blocked.get(m.pr.key) ?? 0,
+    }))
     return {
       key: stack.key,
       repo: stack.repo,
@@ -125,6 +140,26 @@ export function buildStackViews(input: SidebarInput): StackView[] {
       updatedAt: members.reduce((latest, m) => (m.pr.updatedAt > latest ? m.pr.updatedAt : latest), ''),
     }
   })
+}
+
+/**
+ * How many PRs down each one's parent chain aren't ready. One pass, bottom first,
+ * as stacks can be thousands deep.
+ */
+function blockedCounts(prs: Omit<StackPr, 'turn' | 'blockedBelow'>[]): Map<string, number> {
+  const byKey = new Map(prs.map(m => [m.pr.key, m]))
+  const counts = new Map<string, number>()
+  // Members come top first, each after the PRs stacked on it, so reversed, each comes after its parent.
+  for (const m of [...prs].reverse()) {
+    const parent = m.parentKey ? byKey.get(m.parentKey) : undefined
+    if (!parent) {
+      counts.set(m.pr.key, 0)
+      continue
+    }
+    const parentCount = counts.get(parent.pr.key) ?? 0
+    counts.set(m.pr.key, parentCount + (parent.approval === 'ready' ? 0 : 1))
+  }
+  return counts
 }
 
 function totalStats(members: StackPr[]): DiffStats | null {

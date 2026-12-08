@@ -80,6 +80,13 @@ describe('buildOverviewItems', () => {
     const [item] = itemsOf([snap(3, 'c', 'main', asksMe)])
     expect(item?.kind === 'pr' && item.pr.turn).toBe('yours')
   })
+
+  it('gives a PR on its own its approval, with nothing below it', () => {
+    const passing = { state: 'success' as const, total: 1, passed: 1, failed: 0, cancelled: 0, pending: 0 }
+    const signals = { reviewDecision: 'approved' as const, mergeable: 'mergeable' as const, checks: passing }
+    const [item] = itemsOf([snap(3, 'c', 'main', { ...mine, signals })])
+    expect(item?.kind === 'pr' && item.pr).toMatchObject({ approval: 'ready', blockedBelow: 0 })
+  })
 })
 
 describe('filterOverview', () => {

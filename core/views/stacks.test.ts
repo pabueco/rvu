@@ -4,6 +4,8 @@ import { onlyStack, stackSnapshot } from '../testing/builders'
 import { authorNames, mainLine, stackPosition, stripLayout, type StackPr } from './stacks'
 
 const failing: CheckSummary = { state: 'failure', total: 1, passed: 0, failed: 1, cancelled: 0, pending: 0 }
+const passing: CheckSummary = { state: 'success', total: 1, passed: 1, failed: 0, cancelled: 0, pending: 0 }
+const approved = { signals: { reviewDecision: 'approved' as const, mergeable: 'mergeable' as const, checks: passing } }
 
 const mine = { author: { login: 'me', kind: 'user' as const } }
 const asksMe = { reviewRequests: [{ kind: 'user' as const, login: 'me' }] }
@@ -82,6 +84,47 @@ describe('buildStackViews', () => {
 
   it("isn't the viewer's when they have no part in any of its PRs", () => {
     expect(onlyStack([stackSnapshot(1, 'a', 'main'), stackSnapshot(2, 'b', 'a')]).involved).toBe(false)
+  })
+
+  it("stores how far each PR's approval goes, whoever wrote it", () => {
+    const stack = onlyStack([
+      stackSnapshot(1, 'a', 'main', approved),
+      stackSnapshot(2, 'b', 'a', { ...approved, ...mine }),
+      stackSnapshot(3, 'c', 'b'),
+    ])
+    expect(stack.members.map(m => m.approval)).toEqual([null, 'ready', 'ready'])
+  })
+
+  it('leaves a draft without an approval', () => {
+    const stack = onlyStack([
+      stackSnapshot(1, 'a', 'main', approved),
+      stackSnapshot(2, 'b', 'a', { ...approved, isDraft: true }),
+    ])
+    expect(stack.members.map(m => m.approval)).toEqual([null, 'ready'])
+  })
+
+  it('counts the PRs below that are not ready yet', () => {
+    const stack = onlyStack([
+      stackSnapshot(1, 'a', 'main'),
+      stackSnapshot(2, 'b', 'a', approved),
+      stackSnapshot(3, 'c', 'b', approved),
+    ])
+    expect(stack.members.map(m => [m.pr.number, m.blockedBelow])).toEqual([
+      [3, 1],
+      [2, 1],
+      [1, 0],
+    ])
+  })
+
+  it('counts only the PRs down its own chain', () => {
+    const stack = onlyStack([
+      stackSnapshot(1, 'a', 'main', approved),
+      stackSnapshot(2, 'b', 'a'),
+      stackSnapshot(3, 'c', 'b', approved),
+      stackSnapshot(4, 'd', 'a', approved),
+    ])
+    const below = Object.fromEntries(stack.members.map(m => [m.pr.number, m.blockedBelow]))
+    expect(below).toEqual({ 1: 0, 2: 0, 3: 1, 4: 0 })
   })
 })
 
