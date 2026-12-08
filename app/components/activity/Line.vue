@@ -54,7 +54,7 @@ const placeRun = computed(() => {
 })
 
 const root = ref<HTMLElement | null>(null)
-useScrollIntoView(root, () => props.highlighted)
+useScrollIntoView(root, () => props.highlighted, { onAppear: false })
 </script>
 
 <template>

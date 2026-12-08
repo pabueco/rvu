@@ -64,7 +64,7 @@ const followClass = computed(() =>
 const canFollow = computed(() => !(followed.value && props.entry.subject.kind === 'stack'))
 
 const root = ref<HTMLElement | null>(null)
-useScrollIntoView(root, () => props.highlighted)
+useScrollIntoView(root, () => props.highlighted, { onAppear: false })
 
 /** A title reads as text until hovered. */
 const TITLE_LINK =
