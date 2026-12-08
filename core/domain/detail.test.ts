@@ -240,6 +240,32 @@ describe('collapseTimeline', () => {
     expect(item).toMatchObject({ kind: 'inline', count: 5, reviewIds: ['t1', 't2'] })
   })
 
+  const kinds = (items: TimelineItem[]) =>
+    items.map(item => `${item.kind}:${item.kind === 'message' ? '' : item.actor}`)
+  const ben = { login: 'ben', kind: 'user' } as const
+
+  it('keeps pushes apart when a message comes between', () => {
+    const items = collapseTimeline([push('t1'), event('t2', {}), push('t3')], () => true)
+    expect(kinds(items)).toEqual(['pushes:anna', 'message:', 'pushes:anna'])
+  })
+
+  it('starts new pushes when someone else pushes', () => {
+    const items = collapseTimeline([push('t1'), push('t2'), event('t3', { kind: 'push', actor: ben })], () => true)
+    expect(kinds(items)).toEqual(['pushes:anna', 'pushes:ben'])
+    expect(items[0]).toMatchObject({ count: 2 })
+  })
+
+  it('joins a push whose pusher is unknown', () => {
+    const items = collapseTimeline([push('t1'), event('t2', { kind: 'push', actor: null })], () => true)
+    expect(kinds(items)).toEqual(['pushes:anna'])
+  })
+
+  it("starts new inline comments at another person's inline-only review", () => {
+    const theirs = { ...inlineReview('t2', 1), actor: ben }
+    const items = collapseTimeline([inlineReview('t1', 2), theirs], () => true)
+    expect(kinds(items)).toEqual(['inline:anna', 'inline:ben'])
+  })
+
   it('keeps messages apart, with what counts', () => {
     const items = collapseTimeline([event('t1', {}), event('t2', {})], e => e.id === 't2')
     expect(items.map(i => i.kind === 'message' && i.counted)).toEqual([false, true])

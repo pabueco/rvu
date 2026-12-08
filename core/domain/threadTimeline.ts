@@ -1,5 +1,5 @@
 import { wrapsInlineCommentsOnly } from './reviewers'
-import { isMessage, type StatePolicy } from './threadState'
+import { isMessage, sameLogin, type StatePolicy } from './threadState'
 import type { ConvEvent, PullSnapshot, ThreadRecord } from './types'
 import { plural } from './words'
 
@@ -50,8 +50,8 @@ export function buildThreadTimeline(s: PullSnapshot, thread: ThreadRecord, polic
 }
 
 /**
- * Events oldest first, as a timeline: pushes in a row become one marker, and so do one
- * person's inline-only reviews. Shared with the Activity page, whose rules for what
+ * Events oldest first, as a timeline: one person's pushes in a row become one marker, and so
+ * do their inline-only reviews. Shared with the Activity page, whose rules for what
  * counts differ, so the caller says which messages do.
  */
 export function collapseTimeline(events: ConvEvent[], counted: (event: ConvEvent) => boolean): TimelineItem[] {
@@ -82,7 +82,7 @@ export function collapseTimeline(events: ConvEvent[], counted: (event: ConvEvent
       continue
     }
 
-    if (previous?.kind === 'pushes') {
+    if (previous?.kind === 'pushes' && !pushedByAnother(previous.actor, event)) {
       previous.count++
       if (event.kind === 'force_push') previous.forced++
       previous.at = event.at
@@ -105,6 +105,10 @@ export function collapseTimeline(events: ConvEvent[], counted: (event: ConvEvent
 
   return items
 }
+
+/** A push by someone other than the pusher before, when both are known, which starts pushes of its own. */
+const pushedByAnother = (previous: string | null, event: ConvEvent) =>
+  previous !== null && event.actor !== null && !sameLogin(event.actor.login, previous)
 
 export const inlineCommentsLabel = (count: number) => plural(count, 'inline comment')
 

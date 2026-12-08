@@ -198,6 +198,16 @@ describe('prLines', () => {
     expect(result[0]).toMatchObject({ kind: 'push', action: 'pushed 2 commits', actor: anna, at: t(2) })
   })
 
+  it('gives back-to-back pushes by two people a line each', () => {
+    const p = pr(1)
+    const s = snapshot(p, { events: [push(p, ciBot, t(1)), push(p, ciBot, t(2)), push(p, me, t(3))] })
+
+    expect(conversation(s).map(line => [line.actor?.login, line.action])).toEqual([
+      ['ci-bot', 'pushed 2 commits'],
+      ['me', 'pushed'],
+    ])
+  })
+
   it('leaves out what the thread states leave out', () => {
     const p = pr(1)
     const main = mainThread(p)
