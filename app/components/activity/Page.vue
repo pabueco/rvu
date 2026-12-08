@@ -246,14 +246,14 @@ useHotkeys([
                 <button
                   type="button"
                   class="group/fold grid size-full cursor-pointer place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-primary/50"
-                  :aria-label="item.toggleLabel"
+                  aria-label="Entry's lines"
                   :aria-expanded="!item.collapsed"
                   @click="toggleCollapsed(item.entry.key)"
                 >
-                  <!-- A size up from the sidebar's glyphs, as the circle around it is. -->
                   <StatusGlyph
                     :subject="glyphOf(item.entry)"
-                    class="scale-125 group-hover/fold:hidden group-focus-visible/fold:hidden"
+                    size="md"
+                    class="group-hover/fold:hidden group-focus-visible/fold:hidden"
                   />
                   <UIcon
                     name="i-lucide-chevron-right"
