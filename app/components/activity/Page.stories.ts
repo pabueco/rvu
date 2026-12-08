@@ -33,6 +33,13 @@ const meta = preview.meta({
 
 export const Today = meta.story({})
 
+/** With only one repo added, titles leave its name out, as the sidebar does. */
+export const OneRepo = meta.story({
+  decorators: [
+    withWorkspace({ repos: [WEB], snapshots: activitySnapshots.filter(snapshot => snapshot.pr.repo === WEB) }),
+  ],
+})
+
 /** Nothing yesterday, so it opens on today and the last day before it with activity. */
 export const Monday = meta.story({ decorators: [withWorkspace({ snapshots: mondaySnapshots })] })
 

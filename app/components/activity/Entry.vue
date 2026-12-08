@@ -7,15 +7,24 @@ import type { ActivityEntry } from '@core/views/activity'
 // only by place. Hovering it offers to show only this PR or stack. Collapsed, only the title shows.
 const props = defineProps<{ entry: ActivityEntry; highlighted: boolean; collapsed?: boolean }>()
 
-const { snapshots, prHeaderOf, openPr, openStack } = useWorkspace()
-const { followed, openEntry, follow } = useActivityPage()
+const { repos, snapshots, prHeaderOf, openPr, openStack } = useWorkspace()
+const { followed, repo: pickedRepo, openEntry, follow } = useActivityPage()
 
-/** A PR's title and where it is: "acme/web · #42". The repo goes while following, as it's in the page's title. */
+/**
+ * Only needed to tell repos apart, as the sidebar names them: not with one repo, one picked,
+ * or while following, which the page's title already places.
+ */
+const showsRepo = computed(() => repos.value.length > 1 && !pickedRepo.value && !followed.value)
+
+/** "acme/web · #42", or "#42" where the repo goes without saying. */
+function where(prKey: string, what: string) {
+  const repo = snapshots.value.get(prKey)?.pr.repo
+  return showsRepo.value && repo ? `${repo} · ${what}` : what
+}
+
 function prTitle(prKey: string) {
   const header = prHeaderOf(prKey)
-  const repo = snapshots.value.get(prKey)?.pr.repo
-  const number = header ? `#${header.number}` : ''
-  return { title: header?.title ?? prKey, where: followed.value || !repo ? number : `${repo} · ${number}` }
+  return { title: header?.title ?? prKey, where: where(prKey, header ? `#${header.number}` : '') }
 }
 
 const title = computed(() => {
@@ -33,8 +42,7 @@ const title = computed(() => {
   if (prKeys.length === 1) {
     return { kind: 'stackPr', stack: stack.title, prKey: prKeys[0]!, ...prTitle(prKeys[0]!) } as const
   }
-  const repo = snapshots.value.get(stack.prKeys[0]!)?.pr.repo ?? ''
-  return { kind: 'stack', title: stack.title, where: `${repo} · ${plural(prKeys.length, 'PR')}` } as const
+  return { kind: 'stack', title: stack.title, where: where(stack.prKeys[0]!, plural(prKeys.length, 'PR')) } as const
 })
 
 /** Each section with its PR's heading, when it has one. */
