@@ -89,6 +89,26 @@ export function lineCategory(line: ActivityLine): ActivityCategory {
   return CATEGORIES[line.kind]
 }
 
+/** Where opening a line goes: a comment or review in its thread at its message, anything else to its PR. */
+export interface LineTarget {
+  prKey: string
+  thread: { key: string; messageId: string | undefined } | null
+}
+
+export function lineTarget(line: ActivityLine): LineTarget {
+  switch (line.kind) {
+    case 'comment':
+      return { prKey: line.prKey, thread: { key: line.thread.key, messageId: line.event.id } }
+    case 'review': {
+      // Inline comments outside a review have no message of their own, so they open at the first.
+      const event = line.event ?? line.comments[0]?.event
+      return { prKey: line.prKey, thread: { key: line.threadKey, messageId: event?.id } }
+    }
+    default:
+      return { prKey: line.prKey, thread: null }
+  }
+}
+
 /** Everything that happened on a PR, before any filter. */
 export function prEvents(s: PullSnapshot, policy: StatePolicy): ActivityEvent[] {
   const conversation = s.events.filter(event => event.kind !== 'description' && !openedWith(event, s.pr))

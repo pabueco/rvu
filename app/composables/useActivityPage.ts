@@ -5,7 +5,7 @@ import {
   type ActivityStack,
   type FollowedSubject,
 } from '@core/views/activity'
-import type { ActivityComment, ActivityLine } from '@core/views/activityLines'
+import { lineTarget, type ActivityComment, type ActivityLine } from '@core/views/activityLines'
 import { stepItem } from '@core/views/navigation'
 import { local, repos, selection, snapshots, viewer } from './workspace/state'
 import { openInPrView, openPr, openStack, select } from './workspace/navigation'
@@ -118,9 +118,10 @@ function openSubject(subject: FollowedSubject) {
   else openPr(subject.prKey)
 }
 
-function openEntry(entry: ActivityEntry) {
+/** The entry, or one of its PRs, in its own view. J and K start from the entry on coming back. */
+function openEntry(entry: ActivityEntry, subject: FollowedSubject = entry.subject) {
   cursor.value = entry.key
-  openSubject(entry.subject)
+  openSubject(subject)
 }
 
 function openHighlighted() {
@@ -134,19 +135,29 @@ function openHighlighted() {
   if (entry) openEntry(entry)
 }
 
-function openLine(line: ActivityLine) {
-  if (line.kind !== 'comment' && line.kind !== 'review') {
-    openPr(line.prKey)
+/** Highlights what a line was opened from, so coming back shows where the viewer was. */
+function markOpened(line: ActivityLine) {
+  if (flat.value) {
+    cursor.value = line.key
     return
   }
 
-  const event = line.event ?? (line.kind === 'review' ? line.comments[0]?.event : undefined)
-  openThreadAt(line.prKey, line.kind === 'comment' ? line.thread.key : line.threadKey, event?.id)
+  const holds = (entry: ActivityEntry) =>
+    entry.sections.some(section => section.lines.some(other => other.key === line.key))
+  cursor.value = entries.value.find(holds)?.key ?? cursor.value
 }
 
-/** A review comment's header: its thread at that comment. */
-function openComment(prKey: string, comment: ActivityComment) {
-  openThreadAt(prKey, comment.thread.key, comment.event.id)
+function openLine(line: ActivityLine) {
+  markOpened(line)
+  const { prKey, thread } = lineTarget(line)
+  if (thread) openThreadAt(prKey, thread.key, thread.messageId)
+  else openPr(prKey)
+}
+
+/** A comment's header: its thread at that comment. */
+function openComment(line: ActivityLine, comment: ActivityComment) {
+  markOpened(line)
+  openThreadAt(line.prKey, comment.thread.key, comment.event.id)
 }
 
 function follow(entry: ActivityEntry) {

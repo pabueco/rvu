@@ -107,7 +107,7 @@ useScrollIntoView(root, () => props.highlighted, { onAppear: false })
         v-if="line.kind === 'comment'"
         :event="line.event"
         :comment="line"
-        @open="openComment(line.prKey, line)"
+        @open="openComment(line, line)"
       />
       <template v-if="review">
         <ActivitySaid v-if="review.event?.bodyHtml" :event="review.event" />
@@ -116,7 +116,7 @@ useScrollIntoView(root, () => props.highlighted, { onAppear: false })
           :key="comment.event.id"
           :event="comment.event"
           :comment="comment"
-          @open="openComment(line.prKey, comment)"
+          @open="openComment(line, comment)"
         />
         <DetailInlineCommentsPopover
           v-if="moreLabel"

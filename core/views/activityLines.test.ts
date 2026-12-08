@@ -16,7 +16,7 @@ import {
   t,
 } from '../testing/activity'
 import { anna, codeThread, comment, me, pr, snapshot } from '../testing/builders'
-import { lineCategory, prEvents, prLines } from './activityLines'
+import { lineCategory, lineTarget, prEvents, prLines } from './activityLines'
 
 const lines = (s: PullSnapshot, lineContext = context) => prLines(s, prEvents(s, lineContext.policy), lineContext)
 
@@ -310,5 +310,45 @@ describe('lineCategory', () => {
       ['merged', 'lifecycle'],
     ])
     expect(categories(closed)).toContainEqual(['closed', 'lifecycle'])
+  })
+})
+
+describe('lineTarget', () => {
+  it('opens a comment at itself, and a review at its message', () => {
+    const p = pr(1)
+    const code = codeThread(p, '1')
+    const approval = review(p, anna, t(2), 'APPROVED', { body: 'Looks good' })
+    const said = comment(code.key, p.key, anna, t(1))
+    const s = snapshot(p, { threads: [code, summaryThread(p, approval)], events: [said, approval] })
+
+    expect(conversation(s).map(lineTarget)).toEqual([
+      { prKey: p.key, thread: { key: code.key, messageId: said.id } },
+      { prKey: p.key, thread: { key: approval.threadKey, messageId: approval.id } },
+    ])
+  })
+
+  it('opens a review without a message at its first comment', () => {
+    const p = pr(1)
+    const first = codeThread(p, '1')
+    const wrapper = review(p, anna, t(2), 'COMMENTED', { inlineCommentCount: 2 })
+    const second = codeThread(p, '2', { path: 'b.ts' })
+    const firstComment = inline(first, anna, t(1), wrapper.id)
+    const s = snapshot(p, {
+      threads: [first, second],
+      events: [firstComment, inline(second, anna, t(2), wrapper.id), wrapper],
+    })
+
+    const line = reviewLine(conversation(s)[0])
+    expect(lineTarget(line)).toEqual({ prKey: p.key, thread: { key: first.key, messageId: firstComment.id } })
+  })
+
+  it('opens the PR for anything else', () => {
+    const p = pr(1)
+    const s = snapshot(p, { events: [push(p, anna, t(3))] })
+
+    expect(lines(s).map(lineTarget)).toEqual([
+      { prKey: p.key, thread: null },
+      { prKey: p.key, thread: null },
+    ])
   })
 })
