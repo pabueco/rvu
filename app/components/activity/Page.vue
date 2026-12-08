@@ -43,7 +43,8 @@ const followedCrumb = computed(() => {
 
 /** At the title's size. Only the followed crumb gives way to a narrow window. */
 const crumbUi = { item: 'shrink-0 last:shrink', link: 'text-xl', separatorIcon: 'size-5' }
-const timelineUi = { wrapper: 'min-w-0 pb-5' }
+/** The wrapper starts level with the circle, so the circle's middle meets the title row's (both 28px). */
+const timelineUi = { wrapper: 'min-w-0 mt-0 pb-5' }
 
 // UBreadcrumb renders a crumb with only an onClick as a span, which a keyboard can't reach,
 // so "Activity" gets a link inside.
@@ -216,9 +217,10 @@ useHotkeys([
             </template>
           </div>
 
-          <UTimeline v-else :items="timelineItems(day)" size="xs" :ui="timelineUi">
+          <UTimeline v-else :items="timelineItems(day)" size="sm" :ui="timelineUi">
             <template #indicator="{ item }">
-              <StatusGlyph :subject="glyphOf(item.entry)" />
+              <!-- A size up from the sidebar's glyphs, as the circle around it is. -->
+              <StatusGlyph :subject="glyphOf(item.entry)" class="scale-125" />
             </template>
             <template #wrapper="{ item }">
               <ActivityEntry :entry="item.entry" :highlighted="item.entry.key === cursor" />
