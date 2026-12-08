@@ -18,8 +18,8 @@ const showsRepo = computed(() => repos.value.length > 1 && !pickedRepo.value && 
 
 /** "acme/web · #42", or "#42" where the repo goes without saying. */
 function where(prKey: string, what: string) {
-  const repo = snapshots.value.get(prKey)?.pr.repo
-  return showsRepo.value && repo ? `${repo} · ${what}` : what
+  const repo = showsRepo.value ? snapshots.value.get(prKey)?.pr.repo : undefined
+  return [repo, what].filter(Boolean).join(' · ')
 }
 
 function prTitle(prKey: string) {
