@@ -2,7 +2,7 @@ import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
 import { describe, expect, it } from 'vitest'
 import { anna, codeThread, comment, me, pr, snapshot } from '@core/testing/builders'
 import { boot } from './harness/driver'
-import { addRepoToDb, createWorld, type World } from './harness/world'
+import { addRepoToDb, addSettingToDb, createWorld, type World } from './harness/world'
 
 /** PRs 1, 2 and 3, each based on the branch of the one before. */
 const chain = (authors: (typeof me)[], extra: (number: number) => Parameters<typeof pr>[1] = () => ({})) =>
@@ -93,6 +93,41 @@ describe('stack pages', () => {
 
     mergeFirst(world)
     await app.passTime(FOCUSED_INTERVAL_MS)
+
+    expect(app.place()).toMatchObject({ kind: 'pr', prKey: 'o/r#2' })
+  })
+
+  it('back goes past a stack page whose stack is gone', async () => {
+    const world = await worldWithStack([me, me])
+    world.github.seed(snapshot(pr(9, { title: 'Elsewhere', author: me, baseRef: 'main', headRef: 'other' })))
+    const app = await boot(world)
+    await app.openPr(9)
+    await app.openStackPage(1)
+    await app.openPr(1)
+
+    mergeFirst(world)
+    await app.passTime(FOCUSED_INTERVAL_MS)
+    await app.back()
+
+    expect(app.place()).toMatchObject({ kind: 'pr', prKey: 'o/r#9' })
+  })
+
+  it('a restart on a stack page whose stack is gone shows its pr', async () => {
+    const world = await worldWithStack([me, me])
+    const first = await boot(world)
+    await first.openStackPage(1)
+    mergeFirst(world)
+    await first.passTime(FOCUSED_INTERVAL_MS)
+    first.shutdown()
+    // Saved before the sync that ended the stack.
+    await addSettingToDb(world, 'lastView', {
+      selection: { kind: 'stack', prKey: 'o/r#2' },
+      threadKey: null,
+      prTab: 'conversation',
+      stackTab: 'prs',
+    })
+
+    const app = await boot(world)
 
     expect(app.place()).toMatchObject({ kind: 'pr', prKey: 'o/r#2' })
   })

@@ -26,14 +26,15 @@ let autoOpened: string | null = null
 const lastRefreshed = new Map<string, number>()
 const REFRESH_AFTER_MS = 4 * 60_000
 
-/** Whether a place can still be shown: its PR or repo is still there. */
+/** Whether a place can still be shown: its PR, stack or repo is still there. */
 export function isAvailable(place: Selection): boolean {
   switch (place.kind) {
     case 'folder':
       return isFolderId(place.id)
     case 'pr':
-    case 'stack':
       return snapshots.value.has(place.prKey)
+    case 'stack':
+      return stackContaining(place.prKey) !== null
     case 'overview':
       return true
     case 'worktrees':
@@ -90,10 +91,14 @@ function showPlace(place: Selection, view: ThreadView | null) {
   void openThread(view)
 }
 
+/** A stack page whose PR is in no stack any more is that PR's page, as the sync would have made it. */
+const shownAs = (place: Selection): Selection =>
+  place.kind === 'stack' && !stackContaining(place.prKey) ? { kind: 'pr', prKey: place.prKey } : place
+
 export async function restoreLastView() {
   const { store } = services()
   const last = await store.getSetting<Place>(LAST_VIEW_SETTING)
-  const saved = last?.selection
+  const saved = last?.selection && shownAs(last.selection)
   if (saved && isAvailable(saved)) {
     const view = findThread(last.threadKey)
     // A thread with news since stays unread until the viewer opens it themselves.
