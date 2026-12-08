@@ -18,7 +18,7 @@ const crumbs = computed<BreadcrumbItem[]>(() => {
   const stack = currentStack.value
     ? [{ label: currentStack.value.title, icon: 'i-lucide-layers', onClick: () => page.openFrom(pr.key) }]
     : []
-  return [...repo, ...stack, { label: `#${pr.number} ${pr.title}` }]
+  return [...repo, ...stack, { label: `#${pr.number} ${pr.title}`, glyph: { kind: 'pr', prKey: pr.key } as const }]
 })
 
 const menuItem = (shortcut: ShortcutId, label: string, icon: string, onSelect: () => void | Promise<void>) => ({

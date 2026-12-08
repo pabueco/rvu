@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import type { BreadcrumbItem } from '@nuxt/ui'
 import { isStackTab } from '@core/views/selection'
 
 // The stack page's header across both panes: the bar, the stack's facts and chips, and its tabs.
@@ -16,11 +15,11 @@ onUnmounted(() => {
   highlight.value = null
 })
 
-const crumbs = computed<BreadcrumbItem[]>(() => {
+const crumbs = computed(() => {
   if (!stack.value) return []
   // As the sidebar does, the repo is only named once there's more than one.
   const repo = sidebar.value.length > 1 ? [{ label: stack.value.repo }] : []
-  return [...repo, { label: stack.value.title, icon: 'i-lucide-layers' }]
+  return [...repo, { label: stack.value.title, glyph: { kind: 'stack', tone: stack.value.tone } as const }]
 })
 
 const menu = [
