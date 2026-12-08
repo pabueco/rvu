@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { capitalizeFirst, plural } from './words'
+import { actorName, capitalizeFirst, plural } from './words'
 
 describe('plural', () => {
   it('takes an irregular plural', () => {
@@ -31,5 +31,13 @@ describe('capitalizeFirst', () => {
     ['', ''],
   ])('turns %j into %j', (text, expected) => {
     expect(capitalizeFirst(text)).toBe(expected)
+  })
+})
+
+describe('actorName', () => {
+  it('calls the viewer You, whatever the case, and a deleted account Someone', () => {
+    expect(actorName('ME', 'me')).toBe('You')
+    expect(actorName('linus', 'me')).toBe('linus')
+    expect(actorName(undefined, 'me')).toBe('Someone')
   })
 })

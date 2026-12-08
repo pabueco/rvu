@@ -11,7 +11,7 @@ import {
 import { sameLogin } from '../domain/threadState'
 import type { ThreadView } from '../domain/threadView'
 import type { ConvEvent, PullRequest } from '../domain/types'
-import { plural } from '../domain/words'
+import { actorName, plural } from '../domain/words'
 import type { ChangesSince, ChangesSinceResult } from './changesSince'
 import { allThreadsCount, filterGroups } from './conversationSince'
 import { changedFiles } from './fileTree'
@@ -60,8 +60,7 @@ export function pointLabel(choice: StartingPointChoice, words: PointWords): stri
 
 /** A review row's words: "You", "linus". Its verdict shows as a glyph. */
 export function reviewerName(review: ConvEvent, viewer: string): string {
-  const login = review.actor?.login
-  return sameLogin(login, viewer) ? 'You' : (login ?? 'Someone')
+  return actorName(review.actor?.login, viewer)
 }
 
 /** Joins a count to the word after it, so a description wraps between its parts or words, never after a number. */

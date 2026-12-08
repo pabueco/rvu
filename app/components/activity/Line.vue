@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { sameLogin } from '@core/domain/threadState'
-import { plural } from '@core/domain/words'
+import { actorName, plural } from '@core/domain/words'
 import type { ActivityLine } from '@core/views/activityLines'
 import { ACTIVITY_ACTION_TEXT } from '~/lib/badges'
 import { clockTime } from '~/lib/time'
@@ -17,11 +16,7 @@ const SHOWN_COMMENTS = 2
 const { viewer, snapshots } = useWorkspace()
 const { openLine, openComment } = useActivityPage()
 
-const name = computed(() => {
-  const { actor } = props.line
-  if (!actor) return 'Someone'
-  return viewer.value && sameLogin(actor.login, viewer.value.login) ? 'You' : actor.login
-})
+const name = computed(() => actorName(props.line.actor?.login, viewer.value?.login ?? ''))
 const bot = computed(() => props.line.actor?.kind === 'bot')
 const actionClass = computed(() => ACTIVITY_ACTION_TEXT[props.line.kind] ?? 'text-muted')
 const time = computed(() => clockTime(props.line.at))
