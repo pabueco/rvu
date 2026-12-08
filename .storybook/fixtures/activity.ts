@@ -1,7 +1,7 @@
 import { snapshot } from '@core/testing/builders'
 import { emptyLocalState, type LocalState } from '@core/domain/threadView'
 import type { Actor, ConvEvent, PullRequest, PullSnapshot, ThreadRecord } from '@core/domain/types'
-import { anna, ciBot, jonas, lucy, sam } from './people'
+import { anna, ciBot, jonas, lee, lucy, sam } from './people'
 import {
   HUNK,
   WEB,
@@ -223,6 +223,36 @@ export const mondaySnapshots = activityOn([0, 3, 13])
 
 /** Nothing has happened yet today. */
 export const quietTodaySnapshots = activityOn([1, 3, 13])
+
+// lee's stack of six, whose bottom five he force-pushed today after a rebase: one line with a
+// run of places, "#1 – #5".
+
+const SETTINGS_STEPS = [
+  'Move the settings page to its own route',
+  'Split the profile form out of settings',
+  'Split the notification form out of settings',
+  'Share one save bar across the settings forms',
+  'Validate the settings forms on blur',
+  'Remember the last settings tab',
+]
+
+const settingsStack = SETTINGS_STEPS.map((title, index) =>
+  prIn(WEB, 60 + index, {
+    title,
+    author: lee,
+    headRef: `lee/settings-${index + 1}`,
+    ...(index > 0 && { baseRef: `lee/settings-${index}`, baseOid: `h${59 + index}` }),
+    createdAt: onDay(3, 100 - index),
+  }),
+)
+
+/** A stack of six with a push to its bottom five, within a few minutes. */
+export const stackPushedMostlySnapshots: PullSnapshot[] = settingsStack.map((p, index) =>
+  snapshot(p, {
+    threads: [mainThread(p)],
+    events: index < 5 ? [forcePush(p, lee, onDay(0, 30 - index))] : [],
+  }),
+)
 
 /** Every thread read until a quarter of an hour ago, so only anna's latest reply is new. */
 export const activityLocal: LocalState = {

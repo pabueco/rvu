@@ -102,7 +102,7 @@ You can install `apfel` with `brew install apfel` to name stacks from their PR t
 
 ## Activity
 
-**Activity** (`g h`) shows what happened on your PRs by day, newest first: comments with their text, reviews, review requests, pushes, and PRs opened, merged, or closed. Activity on one PR or stack with nothing else in between reads as one entry. The page opens on today and the last day before it with activity. A button below the last day, such as **Show Thursday**, adds the day before it, back two weeks.
+**Activity** (`g h`) shows what happened on your PRs by day, newest first: comments with their text, reviews, review requests, pushes, and PRs opened, merged, or closed. Activity on one PR or stack with nothing else in between reads as one entry. The page opens on today and the last day before it with activity. A button below the last day, such as **Show Thursday**, adds the day before it, up to two weeks back.
 
 Filter by repo, by your role on the PR with `f a`, `f m`, and `f r`, by person with **People**, and by kind with **What**. Click a line to open its thread in PR view at that message, or press `j`, `k`, and `Enter` to open an entry's PR or stack. Merged and closed PRs open on GitHub.
 

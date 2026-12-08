@@ -1,7 +1,15 @@
 import preview from '../../../.storybook/preview'
 import { computed, h } from 'vue'
 import type { ActivityLine } from '@core/views/activity'
-import { API, WEB, activityLocal, activitySnapshots, prs, threads } from '../../../.storybook/fixtures'
+import {
+  API,
+  WEB,
+  activityLocal,
+  activitySnapshots,
+  prs,
+  stackPushedMostlySnapshots,
+  threads,
+} from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
 import { withWorkspace } from '../../../.storybook/workspace'
 import { useActivityPage } from '~/composables/useActivityPage'
@@ -38,6 +46,12 @@ export const Commented = meta.story(showLine(line => line.kind === 'comment' && 
 export const ReviewWithMoreComments = meta.story(showLine(line => line.kind === 'review' && line.comments.length === 3))
 
 export const PushToTwoPrs = meta.story(showLine(line => line.kind === 'push' && line.stackPrKeys?.length === 2))
+
+/** A restack that left one PR out: its places read as their ends, "#1 – #5". */
+export const PushToMostOfAStack = meta.story({
+  ...showLine(line => line.kind === 'push' && (line.stackPrKeys?.length ?? 0) > 2),
+  decorators: [withWorkspace({ snapshots: stackPushedMostlySnapshots })],
+})
 
 export const Merged = meta.story(showLine(line => line.kind === 'merged'))
 
