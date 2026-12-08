@@ -33,7 +33,7 @@ describe('prLines', () => {
     expect(conversation(s).map(line => line.action)).toEqual(['commented'])
   })
 
-  it('says where a code comment started or replied', () => {
+  it('says whether a code comment started its thread or replied, and how many replies followed', () => {
     const p = pr(1)
     const code = codeThread(p, '1')
     const s = snapshot(p, {
@@ -41,7 +41,11 @@ describe('prLines', () => {
       events: [comment(code.key, p.key, anna, t(1)), comment(code.key, p.key, me, t(2))],
     })
 
-    expect(conversation(s).map(line => line.action)).toEqual(['commented on a.ts:1', 'replied in a.ts:1'])
+    // The comment's header says where, as a review's comments do.
+    expect(conversation(s)).toMatchObject([
+      { action: 'commented', replies: 1 },
+      { action: 'replied', replies: 0 },
+    ])
   })
 
   it('says when someone mentions you', () => {
@@ -57,11 +61,7 @@ describe('prLines', () => {
       ],
     })
 
-    expect(conversation(s).map(line => line.action)).toEqual([
-      'mentioned you in the main thread',
-      'mentioned you in a.ts:1',
-      'commented',
-    ])
+    expect(conversation(s).map(line => line.action)).toEqual(['mentioned you', 'mentioned you', 'commented'])
   })
 
   it("folds a review's inline comments into its line", () => {
@@ -135,7 +135,7 @@ describe('prLines', () => {
     const s = snapshot(p, { threads: [code], events: [inline(code, anna, t(1), wrapper.id), wrapper] })
 
     const result = conversation(s)
-    expect(result.map(line => [line.kind, line.action])).toEqual([['comment', 'commented on a.ts:1']])
+    expect(result.map(line => [line.kind, line.action])).toEqual([['comment', 'commented']])
   })
 
   it('joins back-to-back pushes and names the pusher', () => {
@@ -194,9 +194,9 @@ describe('prLines', () => {
     })
     const countingTheBot: StatePolicy = { ...DEFAULT_POLICY, countedBots: ['ci-bot'] }
 
-    expect(conversation(s).map(line => line.action)).toEqual(['commented on a.ts:1'])
+    expect(conversation(s).map(line => line.action)).toEqual(['commented'])
     expect(conversation(s, { ...context, policy: countingTheBot }).map(line => line.action)).toEqual([
-      'commented on a.ts:1',
+      'commented',
       'commented',
     ])
   })

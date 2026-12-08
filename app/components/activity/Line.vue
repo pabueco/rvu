@@ -97,7 +97,12 @@ useScrollIntoView(root, () => props.highlighted, { onAppear: false })
     </button>
 
     <div v-if="line.kind === 'comment' || review" class="space-y-1.5 ps-6.5 pt-1">
-      <ActivitySaid v-if="line.kind === 'comment'" :event="line.event" />
+      <ActivitySaid
+        v-if="line.kind === 'comment'"
+        :event="line.event"
+        :comment="line"
+        @open="openComment(line.prKey, line)"
+      />
       <template v-if="review">
         <ActivitySaid v-if="review.event?.bodyHtml" :event="review.event" />
         <ActivitySaid

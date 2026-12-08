@@ -5,8 +5,8 @@ import { plural } from '@core/domain/words'
 import type { ActivityComment } from '@core/views/activityLines'
 import { THREAD_OUTCOME_BADGES } from '~/lib/badges'
 
-// What someone said, in a quiet box under their line. A review's comment starts with where
-// it is and what came of it. A long one folds as a long code block does.
+// What someone said, in a quiet box under their line. A code comment, on its own line or in
+// a review, starts with where it is and what came of it. A long one folds as a long code block does.
 const props = defineProps<{ event: ConvEvent; comment?: ActivityComment }>()
 defineEmits<{ open: [] }>()
 

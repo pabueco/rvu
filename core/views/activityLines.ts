@@ -30,7 +30,7 @@ interface LineBase {
   at: string
   /** Null for a deleted account. */
   actor: Actor | null
-  /** What they did, after their name: "replied in export.ts:11", "pushed 2 commits". Empty beside a verdict badge. */
+  /** What they did, after their name: "replied", "pushed 2 commits". Empty beside a verdict badge. */
   action: string
   unread: boolean
   /** Set when it's one person doing the same to several PRs of a stack at once, read as one line. */
@@ -45,7 +45,7 @@ export interface StackSpan {
   places: { prKey: string; place: number }[]
 }
 
-/** A review's comment, shown under the review's line with a header. */
+/** A comment, on its own line or in a review's, shown with a header that says where it is. */
 export interface ActivityComment {
   event: ConvEvent
   thread: ThreadRecord
@@ -54,7 +54,7 @@ export interface ActivityComment {
 }
 
 export type ActivityLine =
-  | (LineBase & { kind: 'comment'; event: ConvEvent; thread: ThreadRecord })
+  | (LineBase & ActivityComment & { kind: 'comment' })
   | (LineBase & {
       kind: 'review'
       /** The review when it says something. Null for inline comments outside a review. */
@@ -199,41 +199,43 @@ function threadOf(event: ConvEvent, scope: PrScope): ThreadRecord {
 const isUnread = (event: ConvEvent, thread: ThreadRecord, { s, viewer, local }: PrScope) =>
   s.pr.status === 'open' && isUnreadMessage(event, thread, s.pr, viewer, local)
 
-function commentLine(event: ConvEvent, scope: PrScope): ActivityLine {
+/** A comment with its thread, and how many messages followed it there. */
+function commentOf(event: ConvEvent, scope: PrScope): ActivityComment {
   const thread = threadOf(event, scope)
+  const messages = threadMessages(scope.s, thread, scope.policy)
+  const replies = messages.filter(message => Date.parse(message.at) > Date.parse(event.at)).length
+  return { event, thread, replies }
+}
+
+function commentLine(event: ConvEvent, scope: PrScope): ActivityLine {
+  const comment = commentOf(event, scope)
   return {
     kind: 'comment',
     key: event.id,
     prKey: scope.s.pr.key,
     at: event.at,
     actor: event.actor,
-    action: commentAction(event, thread, scope),
-    unread: isUnread(event, thread, scope),
+    action: commentAction(comment, scope),
+    unread: isUnread(event, comment.thread, scope),
     span: null,
-    event,
-    thread,
+    ...comment,
   }
 }
 
-function commentAction(event: ConvEvent, thread: ThreadRecord, { s, viewer, policy }: PrScope): string {
-  const file = fileOf(thread)
+/** Where it is, the comment's header says, as for a review's comments. */
+function commentAction({ event, thread }: ActivityComment, { s, viewer, policy }: PrScope): string {
   const byOthers = !sameLogin(event.actor?.login, viewer.login)
-  if (byOthers && mentionsLogin(event.body, viewer.login)) return `mentioned you in ${file ?? 'the main thread'}`
-  if (!file) return 'commented'
+  if (byOthers && mentionsLogin(event.body, viewer.login)) return 'mentioned you'
+  if (!fileOf(thread)) return 'commented'
 
   const first = threadMessages(s, thread, policy)[0]
-  return first?.id === event.id ? `commented on ${file}` : `replied in ${file}`
+  return first?.id === event.id ? 'commented' : 'replied'
 }
 
 /** The shown comments filed in these reviews, oldest first. */
 function reviewComments(reviews: ConvEvent[], shown: ConvEvent[], scope: PrScope): ActivityComment[] {
   const filed = shown.filter(event => reviews.some(review => review.id === event.reviewId))
-  return filed.map(event => {
-    const thread = threadOf(event, scope)
-    const messages = threadMessages(scope.s, thread, scope.policy)
-    const replies = messages.filter(message => Date.parse(message.at) > Date.parse(event.at)).length
-    return { event, thread, replies }
-  })
+  return filed.map(event => commentOf(event, scope))
 }
 
 /** A review that says something, or one person's inline comments outside a review (`event` null). */
