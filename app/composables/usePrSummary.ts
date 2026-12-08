@@ -13,6 +13,7 @@ import { prPushes, type PrPush } from '@core/domain/prPushes'
 import type { SinceHead, StartingPoint } from '@core/domain/startingPoint'
 import type { ThreadView } from '@core/domain/threadView'
 import { followedThreads, loadChangesSince, type ChangesSinceResult, type ChangesState } from '@core/views/changesSince'
+import { mainLine } from '@core/views/stacks'
 import type { MenuCompare } from '@core/views/startingPointMenu'
 import { savedParentHeads } from '@core/views/threadChanges'
 import { nowIso } from '~/lib/time'
@@ -21,7 +22,8 @@ import { useStartingPoint } from './useStartingPoint'
 import { useWorkspace } from './useWorkspace'
 import { historyOf } from './workspace/history'
 import { goneHeads } from './workspace/state'
-import type { Subject } from './workspace/views'
+import { loadPr } from './workspace/sync'
+import { currentSubject, subjectThreads, type Subject } from './workspace/views'
 
 /**
  * What changed between two heads of the subject, read from the repo's checkout, with `threads` the ones
@@ -54,6 +56,18 @@ async function changesBetween(
     return { kind: 'failed', reason: error instanceof Error ? error.message : String(error) }
   }
 }
+
+/**
+ * The subject's threads whose code a compare checks. On a stack, the main line's: a side branch's code
+ * isn't in the heads compared, so its threads would show as changed when they weren't (spec §7).
+ */
+const compareThreads = computed(() => {
+  const subject = currentSubject.value
+  if (subject?.kind !== 'stack') return subjectThreads.value
+
+  const onMainLine = new Set(mainLine(subject.stack).map(m => m.pr.key))
+  return subjectThreads.value.filter(view => onMainLine.has(view.pr.key))
+})
 
 interface Shared {
   scope: EffectScope
@@ -126,7 +140,7 @@ export function resetPrSummary() {
 function startShared(): Shared {
   const scope = effectScope(true)
   const started = scope.run(() => {
-    loadFilesOnScreen()
+    loadOnScreen()
     return compareOnScreen()
   })
   if (!started) throw new Error('The summary’s scope stopped before it started.')
@@ -139,7 +153,7 @@ function startShared(): Shared {
  * taking the pill shows its answer at once (spec §2). Keeps each answer until the PR or head changes.
  */
 function compareOnScreen() {
-  const { currentSubject: subject, subjectThreads, viewer } = useWorkspace()
+  const { currentSubject: subject, viewer } = useWorkspace()
   const { point, suggestion, pushes } = useStartingPoint()
 
   /**
@@ -158,7 +172,7 @@ function compareOnScreen() {
   // A reply moves its thread's side, and push activity arriving after the PR opens tells restacks
   // apart better. Both change the answer, not what's compared, so the last answer stays until the new one.
   const answerInputs = computed(() => {
-    const messages = followedThreads(subjectThreads.value, viewer.value?.login ?? '').map(
+    const messages = followedThreads(compareThreads.value, viewer.value?.login ?? '').map(
       view => `${view.thread.key}:${view.lastMessage?.id ?? ''}`,
     )
     return `${subject.value?.snapshot.pushActivityHead ?? ''}|${messages.join()}`
@@ -202,7 +216,7 @@ function compareOnScreen() {
       const run = { key, inputs }
       running = run
       const to = { head: current.snapshot.pr.headOid, at: nowIso() }
-      const loaded = await changesBetween(current, subjectThreads.value, from, to, pushes.value)
+      const loaded = await changesBetween(current, compareThreads.value, from, to, pushes.value)
       if (running !== run) return
 
       running = null
@@ -216,15 +230,26 @@ function compareOnScreen() {
   return { picked, suggested }
 }
 
-/** Loads the PR's files as it opens, so the Files tab's count shows before the tab does. */
-function loadFilesOnScreen() {
-  const { selection, currentPr } = useWorkspace()
+/**
+ * Loads what a page compares as it opens: a PR's files, so the Files tab's count shows before the tab
+ * does, and a stack's top PR, whose push activity gives the stack's pushes (spec §7).
+ */
+function loadOnScreen() {
+  const { selection, currentPr, selectedStack } = useWorkspace()
   const files = useFiles()
 
   watch(
     () => selection.value.kind === 'pr' && currentPr.value && `${currentPr.value.key}@${currentPr.value.headOid}`,
     key => {
       if (key) files.ensureRemoteLoaded()
+    },
+    { immediate: true },
+  )
+
+  watch(
+    () => selectedStack.value?.members[0]?.pr.key,
+    topKey => {
+      if (topKey) void loadPr(topKey)
     },
     { immediate: true },
   )
@@ -235,7 +260,7 @@ function loadFilesOnScreen() {
  * or what changed since a review. Keyed as the compares are.
  */
 export function useMenuChanges(compares: MaybeRefOrGetter<MenuCompare[]>, enabled: MaybeRefOrGetter<boolean>) {
-  const { currentSubject: subject, subjectThreads } = useWorkspace()
+  const { currentSubject: subject } = useWorkspace()
   const results = shallowRef(new Map<string, ChangesSinceResult>())
   // Only what's compared, not when, so the time a compare ends at doesn't ask again.
   const comparesKey = computed(() => {
@@ -269,7 +294,7 @@ export function useMenuChanges(compares: MaybeRefOrGetter<MenuCompare[]>, enable
       results.value = kept
 
       const pushes = prPushes(current.snapshot)
-      const threads = subjectThreads.value
+      const threads = compareThreads.value
 
       for (const { key: compareKey, from, to } of toLoad) {
         void changesBetween(current, threads, from, to, pushes).then(result => {

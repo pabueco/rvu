@@ -27,7 +27,7 @@ interface Push {
 }
 
 /** The pushes as GitHub's activity lists them, and as the timeline shows them. */
-function pushHistory(pr: PullRequest, pushes: Push[]) {
+export function pushHistory(pr: PullRequest, pushes: Push[]) {
   const activity: PushActivity[] = pushes.map(push => ({
     at: push.at,
     after: push.after,

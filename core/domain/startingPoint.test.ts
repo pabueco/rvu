@@ -271,4 +271,11 @@ describe('suggestedChoice', () => {
   it('offers nothing on a PR never looked at', () => {
     expect(suggestedChoice(context(snapshot(mine)), true)).toBeNull()
   })
+
+  it('offers no review with reviews off', () => {
+    const s = snapshot(theirs, { events: [review('r1', T1)] })
+
+    expect(suggestedChoice(context(s, { seen: seenTwice }), true, { reviews: false })).toEqual({ kind: 'looked' })
+    expect(suggestedChoice(context(s, { seen: seenOnce }), true, { reviews: false })).toBeNull()
+  })
 })

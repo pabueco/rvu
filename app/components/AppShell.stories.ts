@@ -4,6 +4,7 @@ import {
   WEB,
   drafts,
   prs,
+  pushedStack,
   rewrittenStackHistory,
   runs,
   sideBranchPr,
@@ -14,8 +15,12 @@ import {
   threads,
 } from '../../.storybook/fixtures'
 import { inFrame } from '../../.storybook/frame'
+import { openStartingPointMenu } from '../../.storybook/play'
 import { withWorkspace, type WorkspaceSeed } from '../../.storybook/workspace'
+import type { StartingPointChoice } from '@core/domain/startingPoint'
+import { stackLookKey } from '@core/views/stackReferences'
 import { useFiles } from '~/composables/useFiles'
+import { useWorkspace } from '~/composables/useWorkspace'
 import AppShell from './AppShell.vue'
 
 // The whole window, for reviewing layout as a whole.
@@ -119,4 +124,29 @@ export const StackSideBranches = meta.story({
 /** Without a checkout, there's nothing to diff the stack in. */
 export const StackNoCheckout = meta.story({
   decorators: [withWorkspace({ ...stackSeed, stackTab: 'files' })],
+})
+
+/** sam's stack after jonas's push to #43, on its Conversation tab. */
+const pushedStackSeed = {
+  ...stackSeed,
+  snapshots: [...snapshots.filter(s => !stackKeys.has(s.pr.key)), ...pushedStack.snapshots],
+  history: pushedStack.history,
+  seenHeads: pushedStack.seenHeads,
+  stackTab: 'conversation',
+} satisfies WorkspaceSeed
+
+/** The visit arriving at the stack started, which moved its look, so Since you looked is offered. */
+const arrivedAtStack = (choice: StartingPointChoice) => () => {
+  useWorkspace().subjectVisit.value = { key: stackLookKey(prs.sessionBanner.key), choice, newHead: true }
+}
+
+/** sam picked Since you looked: the threads touched since, and #42's untouched one folded under the quiet line. */
+export const StackSinceYouLooked = meta.story({
+  decorators: [withWorkspace({ ...pushedStackSeed, setup: arrivedAtStack({ kind: 'looked' }) })],
+})
+
+/** The stack's picker: All changes, Since you looked and #43's pushes, with no Since a review rows. */
+export const StackPickerOpen = meta.story({
+  decorators: [withWorkspace({ ...pushedStackSeed, setup: arrivedAtStack({ kind: 'all' }) })],
+  play: openStartingPointMenu,
 })

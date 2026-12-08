@@ -1,8 +1,24 @@
 // A stack read as one PR, so the re-review picker can compare it as it compares a PR.
+import type { SeenHeads } from '../domain/startingPoint'
 import type { ConvEvent, PullSnapshot } from '../domain/types'
 
 /** The key a stack's look is stored under, once per member PR. */
 export const stackLookKey = (prKey: string) => `stack:${prKey}`
+
+/**
+ * The latest look among the members' `stack:` looks. Every member holds the look, so it's still
+ * there once the bottom PR merged or a PR joined on top.
+ */
+export function stackLook(memberKeys: string[], seenHeads: Readonly<Record<string, SeenHeads>>): SeenHeads | null {
+  let latest: SeenHeads | null = null
+
+  for (const key of memberKeys) {
+    const seen = seenHeads[stackLookKey(key)]
+    if (seen && (!latest || seen.last.at > latest.last.at)) latest = seen
+  }
+
+  return latest
+}
 
 /** Pushes move the head, so only the top's count. Comments and reviews were written on any member. */
 const isPush = (event: ConvEvent) => event.kind === 'push' || event.kind === 'force_push'

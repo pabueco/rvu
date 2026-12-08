@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import type { SeenHeads } from '../domain/startingPoint'
 import type { ConvEvent, PullSnapshot } from '../domain/types'
 import { anna, codeThread, stackSnapshot } from '../testing/builders'
-import { stackComparison } from './stackReferences'
+import { stackComparison, stackLook } from './stackReferences'
 
 const event = (number: number, kind: ConvEvent['kind']): ConvEvent => ({
   id: `${kind}:${number}`,
@@ -77,5 +78,22 @@ describe('stackComparison', () => {
 
   it('has no pending review', () => {
     expect(stackComparison([three, two, one]).pendingReview).toBeUndefined()
+  })
+})
+
+describe('stackLook', () => {
+  const older: SeenHeads = { last: { head: 'g1', at: '2025-12-30T10:00:00Z' }, before: null }
+  const newer: SeenHeads = { last: { head: 'g2', at: '2025-12-31T10:00:00Z' }, before: older.last }
+
+  it('reads the latest look, after the bottom merged or a new top', () => {
+    const seen = { 'stack:o/r#1': older, 'stack:o/r#2': newer, 'stack:o/r#3': newer }
+    expect(stackLook(['o/r#3', 'o/r#2', 'o/r#1'], seen)).toBe(newer)
+    expect(stackLook(['o/r#3', 'o/r#2'], seen)).toBe(newer) // #1 merged
+    expect(stackLook(['o/r#4', 'o/r#3', 'o/r#2'], seen)).toBe(newer) // #4 on top
+    expect(stackLook(['o/r#9'], seen)).toBeNull()
+  })
+
+  it("doesn't read a pr's own look", () => {
+    expect(stackLook(['o/r#1'], { 'o/r#1': newer })).toBeNull()
   })
 })

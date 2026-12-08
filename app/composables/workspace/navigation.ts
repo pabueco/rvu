@@ -3,7 +3,16 @@ import { isFolderId } from '@core/views/folders'
 import { type History, move, startHistory, visit } from '@core/views/history'
 import { defaultThreadForPr } from '@core/views/navigation'
 import { matchesRole } from '@core/views/roleFilter'
-import { isPage, isPrTab, isStackTab, type Place, type Selection, visitKind } from '@core/views/selection'
+import {
+  isPage,
+  isPrTab,
+  isStackTab,
+  type Place,
+  sameSelection,
+  type Selection,
+  visitKind,
+} from '@core/views/selection'
+import { stackLookKey } from '@core/views/stackReferences'
 import { nowIso } from '~/lib/time'
 import { usePreferences } from '../usePreferences'
 import { services } from './services'
@@ -57,21 +66,36 @@ watch(
   { flush: 'sync' },
 )
 
-/** Whether the PR's page is already on screen, which selecting it again doesn't arrive at. */
-const onPrPage = (prKey: string) => selection.value.kind === 'pr' && selection.value.prKey === prKey
-
-/** Arriving at a PR's page: a look to record, and a pick to start over. */
-function arriveAt(prKey: string) {
-  arrivedAt.value = { key: prKey, head: snapshots.value.get(prKey)?.pr.headOid ?? null, at: nowIso() }
-  subjectVisit.value = { key: prKey, choice: { kind: 'all' }, newHead: false }
+/** What a page is looked at as: a PR at its head, or a stack at its top's head. Null for other places. */
+function lookedAt(page: Selection): { key: string; head: string | null } | null {
+  switch (page.kind) {
+    case 'pr':
+      return { key: page.prKey, head: snapshots.value.get(page.prKey)?.pr.headOid ?? null }
+    case 'stack':
+      return { key: stackLookKey(page.prKey), head: stackContaining(page.prKey)?.members[0]?.pr.headOid ?? null }
+    default:
+      return null
+  }
 }
 
-/** Not `arriving` when showing a place again, which doesn't count as looking at its PR. */
+/** Arriving at a PR's or a stack's page: a look to record, and a pick to start over. */
+function arriveAt(page: Selection) {
+  const looked = lookedAt(page)
+  if (!looked) return
+
+  arrivedAt.value = { ...looked, at: nowIso() }
+  subjectVisit.value = { key: looked.key, choice: { kind: 'all' }, newHead: false }
+}
+
+/**
+ * Not `arriving` when showing a place again, which doesn't count as looking at it. Nor does
+ * selecting the page already on screen.
+ */
 export function select(next: Selection, { arriving = true } = {}) {
-  const arrives = arriving && next.kind === 'pr' && !onPrPage(next.prKey)
+  const arrives = arriving && !sameSelection(selection.value, next)
   selection.value = next
   arrivedAt.value = null
-  if (arrives) arriveAt(next.prKey)
+  if (arrives) arriveAt(next)
   selectedThreadKey.value = null
   autoOpened = null
   if (next.kind === 'pr') void openDefaultThreadOnceLoaded(next.prKey)
@@ -172,10 +196,11 @@ async function openDefaultThreadOnceLoaded(prKey: string) {
  * PR's default thread on the way, and with that mark an unrelated thread read.
  */
 export async function openInPrView(view: ThreadView, { arriving = true } = {}) {
-  const arrives = arriving && !onPrPage(view.pr.key)
-  selection.value = { kind: 'pr', prKey: view.pr.key }
+  const page: Selection = { kind: 'pr', prKey: view.pr.key }
+  const arrives = arriving && !sameSelection(selection.value, page)
+  selection.value = page
   arrivedAt.value = null
-  if (arrives) arriveAt(view.pr.key)
+  if (arrives) arriveAt(page)
   autoOpened = null
   if (selectedThreadKey.value !== view.thread.key) await openThread(view)
   await loadPr(view.pr.key)

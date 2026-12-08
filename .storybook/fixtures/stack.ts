@@ -1,10 +1,13 @@
 import type { FileChange } from '@core/domain/prFiles'
+import type { SeenHeads } from '@core/domain/startingPoint'
 import type { PullRequest, PullSnapshot } from '@core/domain/types'
 import { snapshot } from '@core/testing/builders'
+import { stackLookKey } from '@core/views/stackReferences'
 import type { StoryHistory } from '../platform/tauri'
-import { prs } from './prs'
-import { added } from './summary'
-import { hoursAgo } from './time'
+import { jonas, sam } from './people'
+import { prs, stackWithThreads } from './prs'
+import { added, pushHistory } from './summary'
+import { hoursAgo, minutesAgo } from './time'
 
 // The viewer's stack in acme/web as its checkout has it, `base ← h41 ← h42 ← h43`, for its Files tab:
 // #41 checks a session's expiry in the store, #42 saves it and schedules a refresh, and #43 adds the banner.
@@ -101,3 +104,35 @@ const sessionMetrics: PullRequest = {
 }
 
 export const sideBranchPr: PullSnapshot = snapshot(sessionMetrics)
+
+// sam last looked at the stack while #43 was on g43, before its banner. jonas pushed the banner since.
+
+const bannerPushes = pushHistory(prs.sessionBanner, [
+  { after: 'g43', before: null, at: prs.sessionBanner.createdAt, actor: sam },
+  { after: 'h43', before: 'g43', at: minutesAgo(52), actor: jonas },
+])
+
+/** The look arriving made: on h43, after the one on g43. Stored under each of the stack's PRs. */
+const lookAtH43: SeenHeads = { last: { head: 'h43', at: minutesAgo(1) }, before: { head: 'g43', at: minutesAgo(55) } }
+
+/**
+ * The stack after jonas's push to #43, as sam arrives at its page: the PRs, the history with g43, and
+ * the stack's looks. Since the look, the banner is the only change, and #42's thread is the only one untouched.
+ */
+export const pushedStack = {
+  snapshots: stackWithThreads.map(s =>
+    s.pr.key === prs.sessionBanner.key
+      ? {
+          ...s,
+          events: [...s.events, ...bannerPushes.events],
+          pushActivity: bannerPushes.pushActivity,
+          pushActivityHead: bannerPushes.pushActivityHead,
+        }
+      : s,
+  ),
+  history: {
+    parents: { ...stackHistory.parents, g43: ['h42'] },
+    diffs: { ...stackHistory.diffs, 'base..g43': [storeFromBase(EXPIRY), refresh] },
+  } satisfies StoryHistory,
+  seenHeads: Object.fromEntries(stackWithThreads.map(s => [stackLookKey(s.pr.key), lookAtH43])),
+}

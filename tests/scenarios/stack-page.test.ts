@@ -1,9 +1,11 @@
+import { SqliteStore } from '@adapters/store/sqliteStore'
+import type { FileChange } from '@core/domain/prFiles'
 import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
 import { describe, expect, it } from 'vitest'
 import { anna, codeThread, comment, fileChange, me, pr, snapshot } from '@core/testing/builders'
 import { boot } from './harness/driver'
 import { CHECKOUT } from './harness/reviewedPr'
-import { addRepoToDb, addSettingToDb, createWorld, type World } from './harness/world'
+import { addRepoToDb, addSeenHeadsToDb, addSettingToDb, createWorld, type World } from './harness/world'
 
 /** PRs 1, 2 and 3, each based on the branch of the one before. */
 const chain = (authors: (typeof me)[], extra: (number: number) => Parameters<typeof pr>[1] = () => ({})) =>
@@ -45,19 +47,56 @@ async function worldWithStack(authors = [me, me, me], extra?: Parameters<typeof 
   return world
 }
 
-/** A checkout with the stack's heads, `base ← h1 ← h2 ← h3`: PR 1 changes a.ts, PR 2 a.ts and b.ts, PR 3 c.ts. */
-async function withStackHistory(world: World) {
+/** Commits and diffs to add to the stack's history. */
+interface MoreHistory {
+  parents?: Record<string, string[]>
+  diffs?: Record<string, FileChange[]>
+}
+
+/**
+ * A checkout with the stack's heads, `base ← h1 ← h2 ← h3`: PR 1 changes a.ts, PR 2 a.ts and b.ts, PR 3 c.ts.
+ * `more` adds commits and diffs to it.
+ */
+async function withStackHistory(world: World, more: MoreHistory = {}) {
   world.git.setHistory(CHECKOUT, {
     repo: 'o/r',
-    parents: { base: [], h1: ['base'], h2: ['h1'], h3: ['h2'] },
+    parents: { base: [], h1: ['base'], h2: ['h1'], h3: ['h2'], ...more.parents },
     diffs: {
       'base..h1': [fileChange('a.ts')],
       'h1..h2': [fileChange('a.ts'), fileChange('b.ts')],
       'h2..h3': [fileChange('c.ts')],
       'base..h3': [fileChange('a.ts'), fileChange('b.ts'), fileChange('c.ts')],
+      ...more.diffs,
     },
   })
   await addSettingToDb(world, 'checkouts', { 'o/r': CHECKOUT })
+}
+
+/**
+ * anna's stack, which asks the viewer for a review. The viewer last looked at it on `g3`, PR 3's head
+ * before anna pushed `h3` to it, which added c.ts.
+ */
+async function lookedStackWorld(more: MoreHistory = {}) {
+  const world = await worldWithStack([anna, anna, anna], () => ({ reviewRequests: [{ kind: 'user', login: 'me' }] }))
+  await withStackHistory(world, {
+    parents: { g3: ['h2'], ...more.parents },
+    diffs: { 'base..g3': [fileChange('a.ts'), fileChange('b.ts')], ...more.diffs },
+  })
+  world.github.updatePullRequest('o/r#3', {}, [
+    {
+      id: 'P3-h3',
+      kind: 'push',
+      prKey: 'o/r#3',
+      at: '2025-12-31T11:00:00Z',
+      actor: anna,
+      commit: 'h3',
+      replacedCommit: 'g3',
+    },
+  ])
+  for (const n of [1, 2, 3]) {
+    await addSeenHeadsToDb(world, `stack:o/r#${n}`, { last: { head: 'g3', at: '2025-12-31T09:30:00Z' }, before: null })
+  }
+  return world
 }
 
 /** Merges PR 1 on GitHub. The app finds out at its next sync. */
@@ -398,6 +437,65 @@ describe('stack pages', () => {
     await app.showStackTab('files')
 
     expect(app.replyActions('o/r#2:t:T1')).toEqual(['Send now', 'Start review'])
+  })
+
+  it('the pill shows on a stack someone else pushed to', async () => {
+    const app = await boot(await lookedStackWorld())
+    await app.openStackPage(1)
+    await app.settle()
+
+    expect(app.pill()).toEqual({ label: '1 push since you looked', color: 'primary' })
+    expect(app.startingPoint()).toEqual({ kind: 'all' })
+  })
+
+  it('since you looked filters both tabs', async () => {
+    const app = await boot(await lookedStackWorld())
+    await app.openStackPage(1)
+    await app.takePill()
+
+    expect(app.startingPoint()).toEqual({ kind: 'looked' })
+    await app.showStackTab('conversation')
+    expect(app.conversationTab().listed).toEqual(['o/r#2:t:T1']) // anna's 10:00 comment, after the 09:30 look
+    // Anna's 09:00 comment, before it, and the main threads of PRs 1 and 2, which have none.
+    expect(app.conversationTab().quiet).toEqual(['o/r#3:main', 'o/r#1:main', 'o/r#2:main'])
+    await app.showStackTab('files')
+    expect(app.tabCounts().files).toBe('1') // only c.ts changed since g3
+  })
+
+  it('since you looked lists a side branch’s thread with news, but not one whose code only looks changed', async () => {
+    // PR 4 branches off PR 1, beside the main line's PR 2, so its code isn't in the stack's heads.
+    const world = await lookedStackWorld({ parents: { h4: ['h1'] }, diffs: { 'base..h4': [fileChange('a.ts')] } })
+    const side = pr(4, { author: anna, baseRef: 'b1', baseOid: 'h1', headRef: 'b4', headOid: 'h4' })
+    const news = codeThread(side, 'T4')
+    // The viewer's question on c.ts, before the look. PR 3 changed c.ts since, but not PR 4's c.ts.
+    const asked = codeThread(side, 'T5', { path: 'c.ts', originalRange: { start: 1, end: 1 } })
+    world.github.seed(
+      snapshot(side, {
+        threads: [news, asked],
+        events: [
+          comment(news.key, side.key, anna, '2025-12-31T10:30:00Z'),
+          { ...comment(asked.key, side.key, me, '2025-12-31T09:00:00Z'), commit: 'h4' },
+        ],
+      }),
+    )
+    const app = await boot(world)
+    await app.openStackPage(1)
+    await app.takePill()
+    await app.showStackTab('conversation')
+
+    expect(app.stackPage()?.prs).toEqual([3, 2, 4, 1])
+    expect(app.startingPoint()).toEqual({ kind: 'looked' })
+    expect(app.conversationTab().listed).toEqual(['o/r#4:t:T4', 'o/r#2:t:T1'])
+    expect(app.conversationTab().quiet).toContain(asked.key)
+  })
+
+  it('arriving at a stack page records its look under every member', async () => {
+    const world = await lookedStackWorld()
+    const app = await boot(world)
+    await app.openStackPage(2)
+    expect(app.arrivedAt()).toBeNull()
+    const stored = await new SqliteStore(world.db).loadSeenHeads()
+    for (const n of [1, 2, 3]) expect(stored[`stack:o/r#${n}`]?.last.head).toBe('h3')
   })
 
   it('stepping does nothing on a thread open in a folder', async () => {

@@ -32,6 +32,11 @@ const now = useNow(60_000)
 /** The PR the picker compares: the subject's own, or a stack's compared as one. */
 const comparedPr = computed(() => currentSubject.value?.snapshot.pr ?? null)
 
+/** All changes' files: the stack's combined diff's, which no one PR's stats count, or the PR's own. */
+const allChangedFiles = computed(() =>
+  currentSubject.value?.kind === 'stack' ? remoteFiles.value?.length : comparedPr.value?.stats?.changedFiles,
+)
+
 /** What starts a row, in one column: whoever's review or push it is, or an icon. */
 type RowMark = { kind: 'face'; actor: Actor | null } | ({ kind: 'icon' } & Pick<Badge, 'icon' | 'text'>)
 
@@ -120,7 +125,7 @@ function choiceItem(
 function optionDescription(option: StartingPointOption): string | undefined {
   const pr = comparedPr.value
   if (!pr) return undefined
-  if (option.point.kind === 'all') return allChangesDescription(pr.stats?.changedFiles, subjectThreads.value)
+  if (option.point.kind === 'all') return allChangesDescription(allChangedFiles.value, subjectThreads.value)
 
   const since = sinceTime(option.choice, option.point, pushes.value)
   const result = menuChanges.value.get(choiceKey(option.choice))

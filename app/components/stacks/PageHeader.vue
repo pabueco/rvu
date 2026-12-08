@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import type { BreadcrumbItem } from '@nuxt/ui'
-import { allThreadsCount } from '@core/views/conversationSince'
 import { isStackTab } from '@core/views/selection'
 
 // The stack page's header across both panes: the bar, the stack's facts and chips, and its tabs.
-const { selectedStack: stack, stackTab, sidebar, currentGroups } = useWorkspace()
+const { selectedStack: stack, stackTab, sidebar } = useWorkspace()
 const { page } = useStacks()
 const { highlight, cursor, open } = page
 const commands = useStackCommands()
+// On every tab, so arriving counts as looking at the stack (spec §7).
+usePrSummary()
 const tabCounts = usePrTabCounts()
 
 // The highlight is shared with the list, and leaving the page mustn't carry it to the next stack.
@@ -44,7 +45,7 @@ const tabs = computed(() => [
     label: 'Conversation',
     tooltip: undefined,
     shortcut: 'goConversation' as const,
-    count: allThreadsCount(currentGroups.value.flatMap(g => g.threads)),
+    count: tabCounts.conversation.value,
   },
   {
     value: 'files',
@@ -95,9 +96,13 @@ function showTab(value: string | number) {
         </UTabs>
 
         <!-- Lifted off the border, so its box lines up with the tab labels rather than the row. On
-             both tabs and a button tall, as the PR page's picker is, so switching tabs doesn't move the page. -->
-        <div class="ms-auto box-content flex h-8 shrink-0 items-center pb-1.5">
+             every tab and a button tall, so switching tabs doesn't move the page. -->
+        <div class="ms-auto box-content flex h-8 shrink-0 items-center gap-1.5 pb-1.5">
           <StacksSelectButton v-if="stackTab === 'prs'" />
+          <template v-else>
+            <DetailSincePill />
+            <DetailStartingPointMenu />
+          </template>
         </div>
       </div>
     </header>
