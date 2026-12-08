@@ -1,5 +1,5 @@
 /**
- * The columns every row on the Overview and the Stack tab shares, so a stack, its PRs
+ * The columns every row on the Overview and a stack page's PRs tab shares, so a stack, its PRs
  * and a PR on its own line up. The title stops growing where most titles end, so the
  * status follows it closely. Room left is shared evenly by the status and the strip;
  * rows that line up must be as wide.

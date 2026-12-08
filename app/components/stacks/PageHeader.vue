@@ -4,10 +4,15 @@ import { allThreadsCount } from '@core/views/conversationSince'
 import { isStackTab } from '@core/views/selection'
 
 // The stack page's header across both panes: the bar, the stack's facts and chips, and its tabs.
-const { selectedStack: stack, stackTab, sidebar, currentGroups, openPr } = useWorkspace()
+const { selectedStack: stack, stackTab, sidebar, currentGroups } = useWorkspace()
 const { page } = useStacks()
-const { highlight, cursor } = page
+const { highlight, cursor, open } = page
 const commands = useStackCommands()
+
+// The highlight is shared with the list, and leaving the page mustn't carry it to the next stack.
+onUnmounted(() => {
+  highlight.value = null
+})
 
 const crumbs = computed<BreadcrumbItem[]>(() => {
   if (!stack.value) return []
@@ -52,7 +57,7 @@ function showTab(value: string | number) {
     <PageBar :items="crumbs" :menu="menu" />
 
     <header class="border-b border-default px-4 pt-2.5" aria-label="Stack">
-      <StacksHeader :stack="stack" :current-pr-key="cursor" @highlight="highlight = $event" @open="openPr" />
+      <StacksHeader :stack="stack" :current-pr-key="cursor" @highlight="highlight = $event" @open="open" />
 
       <!-- On the header's bottom edge, so the selected tab's line sits on its border. -->
       <div class="mt-5 -ms-2 flex items-center gap-2">

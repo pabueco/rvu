@@ -23,7 +23,6 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     selectedThread,
     currentPr,
     currentStack,
-    openStack,
     mainThread,
     select,
     openThread,
@@ -91,7 +90,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
       stackTab.value = 'prs'
       return
     }
-    if (currentPr.value && currentStack.value) openStack(currentPr.value.key)
+    if (currentPr.value && currentStack.value) stacks.page.openFrom(currentPr.value.key)
   }
 
   /** The list in front of the viewer, which `j`, `k` and `n` move through. */

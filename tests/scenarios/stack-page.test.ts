@@ -188,6 +188,15 @@ describe('stack pages', () => {
     expect(app.prTab()).toBe('conversation')
   })
 
+  it('g s from a pr puts the cursor on that pr', async () => {
+    const app = await boot(await worldWithStack())
+    await app.openPr(2)
+    await app.shortcut('goStack')
+    expect(app.stackCursor()).toBe(2)
+    await app.shortcut('nextThread')
+    expect(app.stackCursor()).toBe(1)
+  })
+
   it('n moves the cursor to the next pr that is yours', async () => {
     // Anna asks the viewer to review the PRs above the bottom one, which is the viewer's draft.
     const world = await worldWithStack([me, anna, anna], number => ({

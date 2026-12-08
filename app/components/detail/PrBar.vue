@@ -3,7 +3,8 @@ import type { BreadcrumbItem } from '@nuxt/ui'
 import type { ShortcutId } from '~/lib/shortcuts'
 
 // The bar on top of a PR: where it sits (repo, stack, title), its ⋯ menu, and its place in the stack.
-const { currentPr, currentStack, selection, sidebar, openStack } = useWorkspace()
+const { currentPr, currentStack, selection, sidebar } = useWorkspace()
+const { page } = useStacks()
 const commands = usePrCommands()
 
 const inFolder = computed(() => selection.value.kind === 'folder')
@@ -15,7 +16,7 @@ const crumbs = computed<BreadcrumbItem[]>(() => {
   // As the sidebar does, the repo is only named once there's more than one.
   const repo = sidebar.value.length > 1 ? [{ label: pr.repo }] : []
   const stack = currentStack.value
-    ? [{ label: currentStack.value.title, icon: 'i-lucide-layers', onClick: () => openStack(pr.key) }]
+    ? [{ label: currentStack.value.title, icon: 'i-lucide-layers', onClick: () => page.openFrom(pr.key) }]
     : []
   return [...repo, ...stack, { label: `#${pr.number} ${pr.title}` }]
 })

@@ -73,10 +73,10 @@ export type PrCommand =
   | 'copy title'
   | 'edit description'
 
-/** The states a PR is moved to from its header. */
 /** An item of the stack page's ⋯ menu. */
 export type StackMenuAction = 'copy links' | 'copy checkout' | 'refresh'
 
+/** The states a PR is moved to from its header. */
 export type PrStateTarget = 'open' | 'draft' | 'closed'
 
 /** The bulk changes of state, by what they do to each PR. */

@@ -38,7 +38,7 @@ const loading = computed(() => props.stack.members.some(member => isStatusLoadin
 </script>
 
 <template>
-  <header>
+  <div>
     <p class="flex h-4 min-w-0 gap-1.5 overflow-hidden text-xs leading-4 whitespace-nowrap text-muted">
       <span>{{ count }}</span>
       <span class="text-dimmed">·</span>
@@ -74,5 +74,5 @@ const loading = computed(() => props.stack.members.some(member => isStatusLoadin
       </ul>
       <StacksStrip :stack="stack" :current-pr-key="currentPrKey" class="ms-auto" @open="emit('open', $event)" />
     </div>
-  </header>
+  </div>
 </template>

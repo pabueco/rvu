@@ -105,6 +105,11 @@ const page = {
     highlightMember(stepItem({ items: pageMembers(), keyOf, currentKey: pageCursor.value, lastIndex: 0 }, direction)),
   /** The next PR that's the viewer's move, top first, wrapping around. */
   nextYours: () => highlightMember(nextMatching(pageMembers(), keyOf, pageCursor.value, m => isYourMove(m.turn))),
+  /** Opens the PR's stack with the cursor on that PR, so J and K go on from where the viewer was. */
+  openFrom: (prKey: string) => {
+    pageCursor.value = prKey
+    useWorkspace().openStack(prKey)
+  },
   /** Highlights it first, so coming back to the page finds the cursor where it was. */
   open: (prKey: string) => {
     pageCursor.value = prKey
