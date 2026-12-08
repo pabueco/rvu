@@ -222,10 +222,11 @@ useHotkeys([
     <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-4">
       <div class="mx-auto max-w-[780px]">
         <section v-for="day in page.days" :key="day.date" :aria-label="day.name">
-          <div class="flex items-baseline gap-2 pt-5 pb-3">
+          <!-- The date sits on the right, over the lines' times, so when reads down one edge. -->
+          <div class="flex items-baseline gap-3 pt-5 pb-3">
             <h3 class="font-semibold text-highlighted">{{ day.name }}</h3>
-            <span class="text-xs text-muted">{{ day.label }}</span>
             <USeparator class="flex-1 self-center" :ui="{ border: 'border-accented' }" />
+            <span class="text-sm text-muted tabular-nums">{{ day.label }}</span>
           </div>
 
           <p v-if="!day.entries.length" class="pb-2 text-sm text-muted">Nothing yet today.</p>
