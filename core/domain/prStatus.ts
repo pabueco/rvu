@@ -16,6 +16,12 @@ export function prState(pr: Pick<PullRequest, 'status' | 'merged' | 'isDraft'>):
   return pr.isDraft ? 'draft' : 'open'
 }
 
+/**
+ * A PR seen leaving the open list and not read since. The list holds open PRs only, so
+ * it may as well have been merged: only reading it again tells, and gives when.
+ */
+export const outcomeUnknown = (pr: Pick<PullRequest, 'status' | 'closedAt'>) => pr.status === 'closed' && !pr.closedAt
+
 /** A merged PR stays merged, so it isn't one of these. */
 export const CHANGEABLE_PR_STATES = ['draft', 'open', 'closed'] as const
 export type ChangeablePrState = (typeof CHANGEABLE_PR_STATES)[number]

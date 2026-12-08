@@ -85,6 +85,7 @@ const list = computed(() => {
         <StacksPrsTab v-if="stackPrsShown" />
         <OverviewPage v-else-if="selection.kind === 'overview'" />
         <WorktreesPage v-else-if="selection.kind === 'worktrees'" />
+        <ActivityPage v-else-if="selection.kind === 'activity'" />
         <div v-else class="flex-1 min-h-0 flex">
           <UDashboardPanel
             id="threads"

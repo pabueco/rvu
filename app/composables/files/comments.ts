@@ -56,10 +56,10 @@ const allDiffThreads = computed<DiffThread[]>(() => {
   const stack = stackSubject.value
   if (stack) return stackDiffThreads(stack.stack)
 
-  const { snapshots, threads, viewer, policy } = useWorkspace()
+  const { snapshots, pageThreads, viewer, policy } = useWorkspace()
   const snapshot = state.value && snapshots.value.get(state.value.prKey)
   return snapshot && viewer.value
-    ? diffThreadsOf(snapshot, threads.value, viewer.value, policy.value.ignoredLogins)
+    ? diffThreadsOf(snapshot, pageThreads.value, viewer.value, policy.value.ignoredLogins)
     : []
 })
 

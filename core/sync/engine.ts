@@ -1,3 +1,4 @@
+import { outcomeUnknown } from '../domain/prStatus'
 import { deriveRole, ROLE_ORDER } from '../domain/roles'
 import {
   detailsBehind,
@@ -22,6 +23,8 @@ const BATCH_SIZE = 25
 const INITIAL_BATCH_SIZE = 10
 const SWEEP_BATCH_SIZE = 100
 const SIGNALS_BATCH_SIZE = 25
+/** GitHub asks for requests one at a time, and bursts can trip its secondary rate limits. */
+const PUSH_ACTIVITY_AT_ONCE = 4
 
 export type SyncStage = 'listing' | 'threads' | 'checks' | 'done'
 
@@ -94,6 +97,10 @@ export class SyncEngine {
   private readonly snapshots = new Map<string, PullSnapshot>()
   /** PRs the viewer opened this session, whose push activity is always read. */
   private readonly opened = new Set<string>()
+  /** Closed PRs read for their outcome this session, so one the host no longer returns is asked about once. */
+  private readonly outcomesAsked = new Set<string>()
+  /** PRs that left the open list, until their outcome is read, which reads their last pushes too. */
+  private readonly closingNow = new Set<string>()
   private readonly running = new Map<string, Promise<SyncResult>>()
   private readonly lastSweepAt = new Map<string, number>()
   private readonly lastSignalsSweepAt = new Map<string, number>()
@@ -319,6 +326,7 @@ export class SyncEngine {
       await this.refreshInvolved(repo, false)
       // Still finish anything an earlier run left behind.
       await this.fetchPendingDetails(repo, batchSize)
+      await this.readOutcomes(repo)
       await this.sweepThreadStates(repo)
       return { repo, notModified: true, pushed: [] }
     }
@@ -350,6 +358,7 @@ export class SyncEngine {
       const closed: PullSnapshot = { ...prior, pr: { ...prior.pr, status: 'closed' } }
       this.snapshots.set(key, closed)
       changed.push(closed)
+      this.closingNow.add(key)
     }
 
     if (changed.length) {
@@ -366,9 +375,26 @@ export class SyncEngine {
     const news = [...diff.added, ...diff.updated].some(p => !this.wantsDetail(this.snapshots.get(p.key)!))
     await this.refreshInvolved(repo, news)
     await this.fetchPendingDetails(repo, batchSize)
+    await this.readOutcomes(repo)
     await this.sweepThreadStates(repo)
 
     return { repo, notModified: false, pushed: diff.pushed.map(p => p.key) }
+  }
+
+  /**
+   * The index can't say whether a PR was merged or who closed it, so every closed PR whose
+   * conversation was read is read once more. Its involvement may be gone by now, as search
+   * lists open PRs only. This also catches PRs that closed before this was read.
+   */
+  private async readOutcomes(repo: string) {
+    const unknown = this.forRepo(repo).filter(
+      s => s.detailUpdatedAt !== null && outcomeUnknown(s.pr) && !this.outcomesAsked.has(s.pr.key),
+    )
+    await this.fetchDetailsFor(repo, unknown)
+    for (const s of unknown) {
+      this.outcomesAsked.add(s.pr.key)
+      this.closingNow.delete(s.pr.key)
+    }
   }
 
   /** Catches resolves and unresolves, which leave `updatedAt` alone. */
@@ -508,35 +534,56 @@ export class SyncEngine {
     }
   }
 
-  /** Adds push events, fetching exact times only where they can matter. */
-  private async withPushes(repo: string, fetched: PullSnapshot[]): Promise<PullSnapshot[]> {
-    const result: PullSnapshot[] = []
-    for (const incoming of fetched) {
-      const prior = this.snapshots.get(incoming.pr.key)
-      let activity = prior?.pushActivityHead === incoming.pr.headOid ? prior.pushActivity : null
-      let activityHead = activity ? incoming.pr.headOid : null
-
-      if (!activity && wantsPushActivity(incoming, this.opened.has(incoming.pr.key))) {
-        try {
-          activity = await this.options.host.fetchPushActivity(repo, incoming.pr.headRef)
-          activityHead = incoming.pr.headOid
-        } catch (e) {
-          // Without exact times, pushes fall back to commit dates.
-          if (e instanceof HostError && (e.kind === 'rate_limited' || e.kind === 'auth')) throw e
-        }
-      }
-
-      result.push({
-        ...incoming,
-        // Never missing once read, or `open` would read it again every time.
-        baseChanges: incoming.baseChanges ?? [],
-        pr: { ...incoming.pr, signals: prior ? carriedSignals(prior.pr, incoming.pr) : null },
-        followed: prior?.followed,
-        events: buildPushEvents(incoming, activity ?? []),
-        pushActivity: activity ?? [],
-        pushActivityHead: activityHead,
-      })
-    }
-    return result
+  /** Adds push events, fetching exact times only where they can matter, a few PRs at a time. */
+  private withPushes(repo: string, fetched: PullSnapshot[]): Promise<PullSnapshot[]> {
+    return mapAtMost(PUSH_ACTIVITY_AT_ONCE, fetched, incoming => this.withPushesOf(repo, incoming))
   }
+
+  private async withPushesOf(repo: string, incoming: PullSnapshot): Promise<PullSnapshot> {
+    const { key } = incoming.pr
+    const prior = this.snapshots.get(key)
+    let activity = prior?.pushActivityHead === incoming.pr.headOid ? prior.pushActivity : null
+    let activityHead = activity ? incoming.pr.headOid : null
+
+    if (!activity && wantsPushActivity(incoming, this.opened.has(key), this.closingNow.has(key))) {
+      try {
+        activity = await this.options.host.fetchPushActivity(repo, incoming.pr.headRef)
+        activityHead = incoming.pr.headOid
+      } catch (e) {
+        // Without exact times, pushes fall back to commit dates.
+        if (e instanceof HostError && (e.kind === 'rate_limited' || e.kind === 'auth')) throw e
+      }
+    }
+
+    return {
+      ...incoming,
+      // Never missing once read, or `open` would read it again every time.
+      baseChanges: incoming.baseChanges ?? [],
+      pr: { ...incoming.pr, signals: prior ? carriedSignals(prior.pr, incoming.pr) : null },
+      followed: prior?.followed,
+      events: buildPushEvents(incoming, activity ?? []),
+      pushActivity: activity ?? [],
+      pushActivityHead: activityHead,
+    }
+  }
+}
+
+/** Maps every item, in order, with at most `limit` calls running at once. A failure stops new calls. */
+async function mapAtMost<T, R>(limit: number, items: T[], map: (item: T) => Promise<R>): Promise<R[]> {
+  const results: R[] = []
+  let next = 0
+  let failed = false
+  const worker = async () => {
+    while (!failed && next < items.length) {
+      const index = next++
+      try {
+        results[index] = await map(items[index]!)
+      } catch (e) {
+        failed = true
+        throw e
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker))
+  return results
 }

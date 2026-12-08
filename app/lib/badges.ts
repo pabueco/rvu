@@ -3,6 +3,7 @@ import type { PrState } from '@core/domain/prStatus'
 import type { CheckKind, ReviewVerdict } from '@core/domain/types'
 import type { DraftStatus } from '@core/drafts/drafts'
 import type { StageRow } from '@core/views/syncProgress'
+import type { ActivityCategory, ActivityLine } from '@core/views/activityLines'
 
 export type BadgeColor = NonNullable<BadgeProps['color']>
 
@@ -19,6 +20,27 @@ export const PR_STATE_BADGES = {
   merged: { icon: 'i-lucide-git-merge', color: 'secondary', text: 'text-secondary' },
   closed: { icon: 'i-lucide-git-pull-request-closed', color: 'error', text: 'text-error' },
 } as const satisfies Record<PrState, Badge>
+
+/** The kinds of activity the Activity page's What filter picks. */
+export const ACTIVITY_CATEGORIES = {
+  comments: { icon: 'i-lucide-messages-square', label: 'Comments' },
+  reviews: { icon: 'i-lucide-circle-check', label: 'Reviews' },
+  requests: { icon: 'i-lucide-eye', label: 'Review requests' },
+  pushes: { icon: 'i-lucide-git-commit-horizontal', label: 'Pushes' },
+  lifecycle: { icon: 'i-lucide-git-pull-request', label: 'Opened, merged, closed' },
+} as const satisfies Record<ActivityCategory, { icon: string; label: string }>
+
+/** An activity line's action, where it isn't the line's own muted color: a merge and a close, as their PRs show. */
+export const ACTIVITY_ACTION_TEXT: Partial<Record<ActivityLine['kind'], string>> = {
+  merged: PR_STATE_BADGES.merged.text,
+  closed: PR_STATE_BADGES.closed.text,
+}
+
+/** What came of a review comment's thread, as Activity's comment headers say it. */
+export const THREAD_OUTCOME_BADGES = {
+  resolved: { icon: 'i-lucide-check', label: 'Resolved' },
+  outdated: { icon: 'i-lucide-history', label: 'Outdated' },
+} as const satisfies Record<string, { icon: string; label: string }>
 
 /** The verdicts every place that shows a review says the same way. The rest stay beside their users. */
 export const REVIEW_BADGES = {

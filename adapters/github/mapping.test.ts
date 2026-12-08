@@ -169,6 +169,32 @@ describe('mapPull', () => {
     expect(mapPull(rawPull({ state: 'CLOSED' })).pr).toMatchObject({ status: 'closed', merged: false })
   })
 
+  it('reads who merged a PR', () => {
+    const raw = rawPull({
+      state: 'MERGED',
+      merged: true,
+      closedAt: '2026-01-03T00:00:00Z',
+      mergedBy: { login: 'ben', __typename: 'User' },
+    })
+
+    expect(mapPull(raw).pr.closedBy).toEqual({ login: 'ben', kind: 'user' })
+  })
+
+  it('reads who closed a PR from its closing event', () => {
+    const raw = rawPull({
+      state: 'CLOSED',
+      closedAt: '2026-01-03T00:00:00Z',
+      mergedBy: null,
+      closedEvents: { nodes: [{ actor: { login: 'lucy', __typename: 'User' } }] },
+    })
+
+    expect(mapPull(raw).pr.closedBy).toEqual({ login: 'lucy', kind: 'user' })
+  })
+
+  it('has nobody who closed an open PR', () => {
+    expect(mapPull(rawPull()).pr.closedBy).toBeNull()
+  })
+
   it('adds a description event only when there is a description', () => {
     expect(mapPull(rawPull()).events).toEqual([])
     const { events } = mapPull(rawPull({ body: 'hi', bodyHTML: '<p>hi</p>' }))
@@ -594,11 +620,18 @@ describe('mapActivity', () => {
     const items = mapActivity([
       { activity_type: 'push', timestamp: 't1', before: 'z', after: 'a', actor: { login: 'anna' } },
       { activity_type: 'force_push', timestamp: 't2', before: 'a', after: 'b', actor: null },
-      { activity_type: 'branch_creation', timestamp: 't3', before: 'b', after: 'c', actor: null },
+      { activity_type: 'branch_deletion', timestamp: 't3', before: 'b', after: '0'.repeat(40), actor: null },
     ])
     expect(items).toEqual([
       { at: 't1', after: 'a', before: 'z', actor: 'anna', forced: false },
       { at: 't2', after: 'b', before: 'a', actor: null, forced: true },
+    ])
+  })
+
+  it('reads the push that created the branch as a plain push', () => {
+    const created = { activity_type: 'branch_creation', timestamp: 't1', before: '0'.repeat(40), after: 'a' }
+    expect(mapActivity([{ ...created, actor: { login: 'anna' } }])).toEqual([
+      { at: 't1', after: 'a', before: null, actor: 'anna', forced: false },
     ])
   })
 })

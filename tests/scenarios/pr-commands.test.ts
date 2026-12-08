@@ -458,7 +458,7 @@ describe('starting a description edit', () => {
     expect(app.place().threadKey).toBe('o/r#1:description')
   })
 
-  it('does nothing on a closed PR', async () => {
+  it('opens it on a closed PR too, whose page shows its threads', async () => {
     const { world } = await worldWithDescription()
     const app = await boot(world)
     await app.openFiles(1)
@@ -466,8 +466,9 @@ describe('starting a description edit', () => {
 
     await app.command('edit description', 1)
 
-    expect(app.prTab()).toBe('files')
-    expect(app.descriptionEditRequest()).toBeNull()
+    expect(app.prTab()).toBe('conversation')
+    expect(app.place().threadKey).toBe('o/r#1:description')
+    expect(app.descriptionEditRequest()).toBe('o/r#1')
   })
 })
 

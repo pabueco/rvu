@@ -20,8 +20,9 @@ import { deriveRole, isAuthor, type PrRole } from '@core/domain/roles'
 import { findStackName } from '@core/domain/stackNames'
 import { isYourMove } from '@core/domain/stackTurn'
 import { DEFAULT_POLICY, hasGraphiteComment, type StatePolicy } from '@core/domain/threadState'
-import { deriveThreadViews, type ThreadView } from '@core/domain/threadView'
-import type { PullRequest, PullSnapshot } from '@core/domain/types'
+import { closedPrThreadViews, deriveThreadViews, type ThreadView } from '@core/domain/threadView'
+import { prKeyOfThread, type PullRequest, type PullSnapshot } from '@core/domain/types'
+import type { ActivityStack } from '@core/views/activity'
 import { type FilterableFolder, folderById, isFilterable, isThreadFolder } from '@core/views/folders'
 import { buildOverviewItems, groupByTurn, type OverviewItem } from '@core/views/overview'
 import { filterByRole, roleCounts, type RoleCounts } from '@core/views/roleFilter'
@@ -40,7 +41,6 @@ import {
   type ViewDefinition,
   type ViewGroup,
   viewOf,
-  type StackLookup,
   waitingView,
 } from '@core/views/threadViews'
 import { overviewRepoPreference, providerModesPreference } from '../preferences/settings'
@@ -99,6 +99,35 @@ export const threads = computed<ThreadView[]>(() => {
   })
 })
 
+/**
+ * A closed PR's threads, derived when first asked for and kept until what they come from
+ * changes, so `threads` and all it feeds keep to open PRs.
+ */
+const closedPrThreads = computed(() => {
+  const all = snapshots.value
+  const me = viewer.value
+  const context = me && { viewer: me, local: local.value, policy: policy.value }
+  const derived = new Map<string, ThreadView[]>()
+  return (prKey: string): ThreadView[] => {
+    const snapshot = all.get(prKey)
+    if (!snapshot || snapshot.pr.status === 'open' || !context) return []
+
+    let views = derived.get(prKey)
+    if (!views) {
+      views = closedPrThreadViews(snapshot, context)
+      derived.set(prKey, views)
+    }
+    return views
+  }
+})
+
+/** What PR view lists: every open PR's threads, and a closed PR's while its page is shown. */
+export const pageThreads = computed<ThreadView[]>(() => {
+  const current = selection.value
+  const closed = current.kind === 'pr' ? closedPrThreads.value(current.prKey) : []
+  return closed.length ? [...threads.value, ...closed] : threads.value
+})
+
 const needsYouCounts = computed(() => needsYouByPr(threads.value))
 const needsYouSince = computed(() => needsYouSinceByPr(threads.value))
 
@@ -134,8 +163,8 @@ const repoInputs = computed<SidebarInput[]>(() => {
 
 export const sidebar = computed<SidebarRepo[]>(() => repoInputs.value.map(buildSidebarRepo))
 
-/** Every stack by repo, with everyone's PRs together. */
-const stackViews = computed(
+/** Every stack by repo, with everyone's PRs together, as stack view shows them. */
+export const stackViews = computed(
   () => new Map<string, StackView[]>(repoInputs.value.map(input => [input.repo, buildStackViews(input)])),
 )
 
@@ -154,14 +183,22 @@ export function stackContaining(prKey: string): StackView | null {
   return stackViews.value.get(repo)?.find(stack => stack.members.some(m => m.pr.key === prKey)) ?? null
 }
 
-const stackLookup = (stack: StackView | null): StackLookup | null =>
-  stack && { key: stack.key, title: stack.title, prKeys: stack.members.map(m => m.pr.key) }
+/** A stack as the thread views and Activity look it up: its key, title, PRs top first, and tone. */
+export const stackLookup = (stack: StackView): ActivityStack => ({
+  key: stack.key,
+  title: stack.title,
+  prKeys: stack.members.map(m => m.pr.key),
+  tone: stack.tone,
+})
 
 const currentView = computed(() =>
   viewOf(
     selection.value,
     prKey => snapshots.value.get(prKey)?.pr,
-    prKey => stackLookup(stackContaining(prKey)),
+    prKey => {
+      const stack = stackContaining(prKey)
+      return stack && stackLookup(stack)
+    },
   ),
 )
 
@@ -193,7 +230,7 @@ export const currentGroups = computed<ViewGroup[]>(() => {
   const view = currentView.value
   if (!view) return []
   const folder = filterableFolder.value
-  const visible = folder ? filterByRole(threads.value, folderFilters.value[folder], roleOf.value) : threads.value
+  const visible = folder ? filterByRole(threads.value, folderFilters.value[folder], roleOf.value) : pageThreads.value
   return runView(withFolderSort(view), visible)
 })
 
@@ -260,8 +297,12 @@ export const folderCounts = computed(() => ({
   waiting: waitingThreads.value.length,
 }))
 
-export const findThread = (threadKey: string | null | undefined): ThreadView | null =>
-  threads.value.find(t => t.thread.key === threadKey) ?? null
+/** A thread by its key, on a closed PR too, so opening one shows its PR's page with it. */
+export function findThread(threadKey: string | null | undefined): ThreadView | null {
+  if (!threadKey) return null
+  const isIt = (view: ThreadView) => view.thread.key === threadKey
+  return pageThreads.value.find(isIt) ?? closedPrThreads.value(prKeyOfThread(threadKey)).find(isIt) ?? null
+}
 
 export const selectedThread = computed(() => findThread(selectedThreadKey.value))
 
@@ -276,7 +317,7 @@ export const currentPr = computed<PullRequest | null>(() => {
 })
 
 export const mainThread = computed(
-  () => threads.value.find(t => t.pr.key === currentPr.value?.key && t.thread.kind === 'main') ?? null,
+  () => pageThreads.value.find(t => t.pr.key === currentPr.value?.key && t.thread.kind === 'main') ?? null,
 )
 
 /** The stack the stack page shows. */
@@ -327,7 +368,7 @@ export const subjectThreads = computed(() => {
   if (!subject) return []
 
   const keys = new Set(subject.kind === 'stack' ? subject.stack.members.map(m => m.pr.key) : [subject.key])
-  return threads.value.filter(view => keys.has(view.pr.key))
+  return pageThreads.value.filter(view => keys.has(view.pr.key))
 })
 
 /** Whether the viewer wrote the subject's PR, or a stack's top PR. */

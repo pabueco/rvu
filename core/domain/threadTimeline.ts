@@ -1,5 +1,5 @@
 import { wrapsInlineCommentsOnly } from './reviewers'
-import { isMessage, type StatePolicy } from './threadState'
+import { isMessage, sameLogin, type StatePolicy } from './threadState'
 import type { ConvEvent, PullSnapshot, ThreadRecord } from './types'
 import { plural } from './words'
 
@@ -19,7 +19,9 @@ export type TimelineItem =
 
 const isPush = (e: ConvEvent) => e.kind === 'push' || e.kind === 'force_push'
 
-const isInlineOnly = (e: ConvEvent) => wrapsInlineCommentsOnly(e) && !e.minimized && (e.inlineCommentCount ?? 0) > 0
+/** A review that only wraps inline comments, which the timeline reads as those comments. */
+export const isInlineOnly = (e: ConvEvent) =>
+  wrapsInlineCommentsOnly(e) && !e.minimized && (e.inlineCommentCount ?? 0) > 0
 
 /**
  * A thread's comments in order, with the pushes between them. Consecutive
@@ -44,8 +46,17 @@ export function buildThreadTimeline(s: PullSnapshot, thread: ThreadRecord, polic
 
   const merged = [...own, ...s.events.filter(e => isPush(e) && e.at > start)].sort((a, b) => a.at.localeCompare(b.at))
 
+  return collapseTimeline(merged, e => isMessage(e, thread, policy))
+}
+
+/**
+ * Events oldest first, as a timeline: one person's pushes in a row become one marker, and so
+ * do their inline-only reviews. Shared with the Activity page, whose rules for what
+ * counts differ, so the caller says which messages do.
+ */
+export function collapseTimeline(events: ConvEvent[], counted: (event: ConvEvent) => boolean): TimelineItem[] {
   const items: TimelineItem[] = []
-  for (const event of merged) {
+  for (const event of events) {
     const previous = items.at(-1)
     if (isInlineOnly(event)) {
       const actor = event.actor?.login ?? null
@@ -67,11 +78,11 @@ export function buildThreadTimeline(s: PullSnapshot, thread: ThreadRecord, polic
     }
 
     if (!isPush(event)) {
-      items.push({ kind: 'message', key: event.id, event, counted: isMessage(event, thread, policy) })
+      items.push({ kind: 'message', key: event.id, event, counted: counted(event) })
       continue
     }
 
-    if (previous?.kind === 'pushes') {
+    if (previous?.kind === 'pushes' && !pushedByAnother(previous.actor, event)) {
       previous.count++
       if (event.kind === 'force_push') previous.forced++
       previous.at = event.at
@@ -94,6 +105,10 @@ export function buildThreadTimeline(s: PullSnapshot, thread: ThreadRecord, polic
 
   return items
 }
+
+/** A push by someone other than the pusher before, when both are known, which starts pushes of its own. */
+const pushedByAnother = (previous: string | null, event: ConvEvent) =>
+  previous !== null && event.actor !== null && !sameLogin(event.actor.login, previous)
 
 export const inlineCommentsLabel = (count: number) => plural(count, 'inline comment')
 

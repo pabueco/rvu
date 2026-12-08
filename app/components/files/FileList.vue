@@ -82,7 +82,7 @@ const commentMenu = computed(() => {
             }),
           ]
         : []),
-      ...menu.people.map(({ actor, comments: count }) =>
+      ...menu.people.map(({ actor, count }) =>
         option(actor.login, { kind: 'person', login: actor.login }, plural(count, 'comment'), { actor }),
       ),
     ],

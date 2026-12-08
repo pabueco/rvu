@@ -209,8 +209,8 @@ describe('commentMenu', () => {
       files: 2,
       viewer: 1,
       people: [
-        { actor: jade, comments: 2 },
-        { actor: ciBot, comments: 1 },
+        { actor: jade, count: 2 },
+        { actor: ciBot, count: 1 },
       ],
       peopleTotal: 2,
       botsTotal: 1,
@@ -224,7 +224,7 @@ describe('commentMenu', () => {
     )
     expect(commentMenu(threadsOf(resolved), { ...options, hideResolved: true })).toMatchObject({
       files: 1,
-      people: [{ actor: ciBot, comments: 1 }],
+      people: [{ actor: ciBot, count: 1 }],
     })
   })
 })

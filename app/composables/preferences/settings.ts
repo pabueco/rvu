@@ -7,6 +7,8 @@ import type { FileSource } from '@core/domain/prFiles'
 import type { Provider } from '@core/domain/prLinks'
 import { DEFAULT_TITLE_FORMAT } from '@core/domain/prTitle'
 import { DEFAULT_FOLDER_VIEWS, type FilterableFolder, type ThreadFolder } from '@core/views/folders'
+import type { PeopleFilter } from '@core/views/activity'
+import type { ActivityCategory } from '@core/views/activityLines'
 import type { OverviewSort } from '@core/views/overview'
 import type { RoleFilter } from '@core/views/roleFilter'
 import { DEFAULT_CODE_DISPLAY, storedCodeDisplay, type CodeDisplay } from '~/lib/codeDisplay'
@@ -40,6 +42,13 @@ export const folderFiltersPreference = persistedSetting('folderFilters', DEFAULT
 export const overviewRepoPreference = persistedSetting<string | null>('overviewRepo', null)
 export const overviewFilterPreference = persistedSetting<RoleFilter>('overviewFilter', 'all')
 export const overviewSortPreference = persistedSetting<OverviewSort>('overviewSort', 'waiting')
+/** As picked. The activity page checks it's still one of the repos. */
+export const activityRepoPreference = persistedSetting<string | null>('activityRepo', null)
+export const activityFilterPreference = persistedSetting<RoleFilter>('activityFilter', 'all')
+export const activityPeoplePreference = persistedSetting<PeopleFilter | null>('activityPeople', null)
+export const activityCategoriesPreference = persistedSetting<ActivityCategory[]>('activityCategories', [])
+/** When the viewer last read the activity page, where "You were here" sits. */
+export const activitySeenAtPreference = persistedSetting<string | null>('activitySeenAt', null)
 export const ignoredLoginsPreference = persistedSetting<string[]>('ignoredLogins', [])
 export const countedBotsPreference = persistedSetting<string[]>('countedBots', [])
 /** Bots whose reviews count toward a PR's approvals. Apart from `countedBots`, as a bot's comments can be worth reading while its verdict isn't one anyone waits for. */
@@ -79,6 +88,11 @@ const workspacePreferences = [
   overviewRepoPreference,
   overviewFilterPreference,
   overviewSortPreference,
+  activityRepoPreference,
+  activityFilterPreference,
+  activityPeoplePreference,
+  activityCategoriesPreference,
+  activitySeenAtPreference,
   ignoredLoginsPreference,
   countedBotsPreference,
   reviewBotsPreference,

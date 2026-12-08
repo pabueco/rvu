@@ -1,0 +1,230 @@
+<script setup lang="ts">
+import { useHotkeys } from '@tanstack/vue-hotkeys'
+import { flatLines, type ActivityDay, type ActivityEntry, type FollowedSubject } from '@core/views/activity'
+import { ALL_REPOS, pickedRepo, repoPickerItems } from '~/lib/repoPicker'
+import { clockTime } from '~/lib/time'
+import type { PageCrumb } from '../PageBar.vue'
+
+// Activity: what happened on the viewer's PRs, by day, newest first, to be read rather than
+// worked through. It can narrow to one PR or stack, back to the day it was opened.
+
+const { repos, prHeaderOf } = useWorkspace()
+const { activityFilter, setActivityFilter, activitySeenAt, setActivityRepo } = usePreferences()
+const {
+  page,
+  followed,
+  flat,
+  repo,
+  cursor,
+  collapsedEntries,
+  toggleCollapsed,
+  showEarlier,
+  openSubject,
+  leaveFollow,
+  moveSeenToNow,
+} = useActivityPage()
+
+const repoItems = computed(() => repoPickerItems(repos.value))
+const pickRepo = (value: string) => void setActivityRepo(pickedRepo(value))
+
+/** A PR's glyph, or a stack's in its tone, for the rail and the followed crumb. */
+const glyphOf = (subject: FollowedSubject | ActivityEntry['subject']) =>
+  subject.kind === 'stack'
+    ? ({ kind: 'stack', tone: subject.stack.tone } as const)
+    : ({ kind: 'pr', prKey: subject.prKey } as const)
+
+/** Back to all activity, then what's followed, with its glyph. */
+const followedCrumbs = computed<PageCrumb[] | null>(() => {
+  const subject = followed.value
+  if (!subject) return null
+
+  const label = subject.kind === 'stack' ? subject.stack.title : (prHeaderOf(subject.prKey)?.title ?? subject.prKey)
+  return [
+    { label: 'Activity', onClick: leaveFollow },
+    { label, glyph: glyphOf(subject) },
+  ]
+})
+
+/** The wrapper starts level with the circle, so the circle's middle meets the title row's (both 28px). */
+const timelineUi = { wrapper: 'min-w-0 mt-0 pb-5' }
+
+/** Where what's followed has its own page. */
+const openButton = computed(() => {
+  const subject = followed.value
+  if (!subject) return null
+
+  const open = () => openSubject(subject)
+  return subject.kind === 'stack'
+    ? { label: 'Open in stack view', icon: 'i-lucide-layers', open }
+    : { label: 'Open in PR view', icon: 'i-lucide-git-pull-request', open }
+})
+
+/** In blue, as the unread dots, since it marks what's new to the viewer. */
+const seenSeparator = computed(() => ({
+  label: activitySeenAt.value ? `You were here · ${clockTime(activitySeenAt.value)}` : '',
+  color: 'primary' as const,
+  ui: { label: 'text-sm text-primary' },
+}))
+
+/**
+ * A day's entries on its rail. "You were here" ends the newest entry from before that time, so the
+ * rail runs on through it, as in one story. When that's the day's first, it sits under the heading.
+ */
+const timelineItems = (day: ActivityDay) =>
+  day.entries.map((entry, index) => {
+    const collapsed = collapsedEntries.value.has(entry.key)
+    return {
+      entry,
+      value: entry.key,
+      seenAfter: index === (day.seenBefore ?? 0) - 1,
+      collapsed,
+      toggleLabel: collapsed ? 'Expand' : 'Collapse',
+    }
+  })
+
+/**
+ * Following one PR, a day's lines read without a rail, newest first like the rest of the page.
+ * Each line is its own entry, so "You were here" sits above the newest one from before it.
+ */
+const flatDay = (day: ActivityDay) =>
+  flatLines(day).map((line, index) => ({ line, seenAfter: index === (day.seenBefore ?? 0) - 1 }))
+
+const showEarlierLabel = computed(() => (page.value.earlier ? `Show ${page.value.earlier.name}` : null))
+
+const endText = computed(() => {
+  switch (page.value.end) {
+    case 'twoWeeks':
+      return 'That’s two weeks. Older activity is on each PR.'
+    case 'prStart':
+      return 'The PR started here.'
+    case null:
+      return null
+  }
+})
+
+// "You were here" moves up to now when the viewer leaves, so it stays put while they read.
+const windowFocused = useWindowFocus()
+watch(windowFocused, focused => {
+  if (!focused) moveSeenToNow()
+})
+onBeforeUnmount(moveSeenToNow)
+
+// Escape leaves following, unless something else, such as an open menu, used it.
+useHotkeys([
+  {
+    hotkey: 'Escape',
+    callback: () => {
+      if (followed.value) leaveFollow()
+    },
+    options: { ignoreInputs: true, ignoreDefaultPrevented: true, preventDefault: false, stopPropagation: false },
+  },
+])
+</script>
+
+<template>
+  <section class="flex min-h-0 flex-1 flex-col" aria-label="Activity">
+    <!-- Both bars stay put while the days scroll under them, edged as the PR and stack pages' are. -->
+    <PageBar v-if="followedCrumbs" :items="followedCrumbs">
+      <ActivityPeopleSelect />
+      <ActivityWhatSelect />
+      <UButton
+        v-if="openButton"
+        :label="openButton.label"
+        :icon="openButton.icon"
+        variant="soft"
+        color="neutral"
+        class="ms-2"
+        @click="openButton.open"
+      />
+    </PageBar>
+
+    <header v-else class="flex h-11 shrink-0 items-center gap-2 border-b border-default px-4">
+      <h2 class="mr-4 text-xl font-semibold text-highlighted">Activity</h2>
+      <USelect
+        v-if="repos.length > 1"
+        :model-value="repo ?? ALL_REPOS"
+        :items="repoItems"
+        variant="ghost"
+        :ui="{ base: 'text-muted', content: 'min-w-fit' }"
+        aria-label="Repo"
+        @update:model-value="pickRepo($event as string)"
+      />
+      <div class="grid flex-1 place-items-center">
+        <RoleFilter
+          v-if="page.roleCounts"
+          :model-value="activityFilter"
+          :counts="page.roleCounts"
+          keyed
+          @update:model-value="setActivityFilter"
+        />
+      </div>
+      <ActivityPeopleSelect />
+      <ActivityWhatSelect />
+    </header>
+
+    <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-4">
+      <div class="mx-auto max-w-[780px]">
+        <section v-for="day in page.days" :key="day.date" :aria-label="day.name">
+          <!-- The date sits on the right, over the lines' times, so when reads down one edge. -->
+          <div class="flex items-baseline gap-3 pt-5 pb-3">
+            <h3 class="font-semibold text-highlighted">{{ day.name }}</h3>
+            <USeparator class="flex-1 self-center" :ui="{ border: 'border-accented' }" />
+            <span class="text-sm text-muted tabular-nums">{{ day.label }}</span>
+          </div>
+
+          <p v-if="!day.entries.length" class="pb-2 text-sm text-muted">Nothing yet today.</p>
+          <USeparator v-if="day.seenBefore === 0" v-bind="seenSeparator" class="pb-3" />
+
+          <div v-if="flat" class="space-y-2">
+            <template v-for="{ line, seenAfter } in flatDay(day)" :key="line.key">
+              <ActivityLine :line="line" :highlighted="line.key === cursor" />
+              <USeparator v-if="seenAfter" v-bind="seenSeparator" class="py-3" />
+            </template>
+          </div>
+
+          <UTimeline v-else :items="timelineItems(day)" size="sm" :ui="timelineUi">
+            <template #indicator="{ item }">
+              <!-- Hovered, the glyph gives way to the chevron that folds the entry to its headline. -->
+              <AppTooltip :text="item.toggleLabel" side="left">
+                <button
+                  type="button"
+                  class="group/fold grid size-full cursor-pointer place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-primary/50"
+                  aria-label="Entry's lines"
+                  :aria-expanded="!item.collapsed"
+                  @click="toggleCollapsed(item.entry.key)"
+                >
+                  <StatusGlyph
+                    :subject="glyphOf(item.entry.subject)"
+                    size="md"
+                    class="group-hover/fold:hidden group-focus-visible/fold:hidden"
+                  />
+                  <UIcon
+                    name="i-lucide-chevron-right"
+                    class="hidden size-4 text-muted transition-transform group-hover/fold:block group-focus-visible/fold:block"
+                    :class="{ 'rotate-90': !item.collapsed }"
+                  />
+                </button>
+              </AppTooltip>
+            </template>
+            <template #wrapper="{ item }">
+              <ActivityEntry :entry="item.entry" :highlighted="item.entry.key === cursor" :collapsed="item.collapsed" />
+              <USeparator v-if="item.seenAfter" v-bind="seenSeparator" class="pt-5" />
+            </template>
+          </UTimeline>
+        </section>
+
+        <div class="pt-4 pb-6">
+          <UButton
+            v-if="showEarlierLabel"
+            :label="showEarlierLabel"
+            variant="link"
+            color="neutral"
+            class="px-0"
+            @click="showEarlier"
+          />
+          <p v-else-if="endText" class="text-sm text-dimmed">{{ endText }}</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</template>

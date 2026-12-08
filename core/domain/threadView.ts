@@ -1,4 +1,10 @@
-import { DEFAULT_APPROVAL_RULES, viewerApprovals, type ApprovalRules, type MergeTurn } from './approval'
+import {
+  DEFAULT_APPROVAL_RULES,
+  viewerApprovals,
+  type ApprovalRules,
+  type MergeTurn,
+  type ViewerApproval,
+} from './approval'
 import {
   deriveState,
   OVERRIDE_REASON,
@@ -7,6 +13,7 @@ import {
   type DerivedState,
   type StateOverride,
   type StatePolicy,
+  type ThreadState,
 } from './threadState'
 import { directRequest, type DirectRequest } from './roles'
 import type { ConvEvent, PullRequest, PullSnapshot, ThreadRecord, Viewer } from './types'
@@ -69,6 +76,22 @@ const seenThrough = (thread: ThreadRecord, pr: PullRequest, local: LocalState): 
 
 const byViewer = (m: ConvEvent, viewer: Viewer) => sameLogin(m.actor?.login, viewer.login)
 
+/**
+ * Whether someone else wrote this message after the viewer last read the thread. A thread
+ * marked unread by hand makes no single message unread: reading picks up at the top then.
+ */
+export function isUnreadMessage(
+  message: ConvEvent,
+  thread: ThreadRecord,
+  pr: PullRequest,
+  viewer: Viewer,
+  local: LocalState,
+): boolean {
+  if (local.readThrough[thread.key] === MARKED_UNREAD) return false
+  const seen = seenThrough(thread, pr, local)
+  return !byViewer(message, viewer) && (seen === undefined || message.at > seen)
+}
+
 function firstUnreadOf(
   thread: ThreadRecord,
   pr: PullRequest,
@@ -76,9 +99,7 @@ function firstUnreadOf(
   viewer: Viewer,
   local: LocalState,
 ): ConvEvent | null {
-  if (local.readThrough[thread.key] === MARKED_UNREAD) return null
-  const seen = seenThrough(thread, pr, local)
-  return messages.find(m => !byViewer(m, viewer) && (seen === undefined || m.at > seen)) ?? null
+  return messages.find(m => isUnreadMessage(m, thread, pr, viewer, local)) ?? null
 }
 
 /** The newest thing on a thread: its last message, or being asked to review or approved after it. */
@@ -180,63 +201,86 @@ export function deriveThreadViews({
   policy,
   approvalRules = DEFAULT_APPROVAL_RULES,
 }: DeriveInput): ThreadView[] {
-  const views: ThreadView[] = []
   const open = [...snapshots].filter(s => s.pr.status === 'open')
   const approvals = viewerApprovals(open, viewer, approvalRules)
 
-  for (const s of open) {
-    const request = directRequest(s, viewer)
-    const approved = approvals.get(s.pr.key)
+  return open.flatMap(s =>
+    prThreadViews(s, { viewer, local, policy }, directRequest(s, viewer), approvals.get(s.pr.key)),
+  )
+}
 
-    const description = s.events.find(e => e.kind === 'description')
-    if (description) views.push(descriptionView(s, description, viewer))
+/**
+ * A closed PR's threads, for its own page. Only open PRs are in `deriveThreadViews`, so closed ones
+ * stay out of every folder, count and notification. Nobody is asked to review or merge a closed PR,
+ * nor to answer on one, so its page agrees with the Inbox: what isn't settled is quiet.
+ */
+export function closedPrThreadViews(s: PullSnapshot, context: ThreadContext): ThreadView[] {
+  const reason = `The PR was ${s.pr.merged ? 'merged' : 'closed'}, so nothing is expected here.`
+  return prThreadViews(s, context, null, undefined).map(view =>
+    SETTLED.includes(view.state) ? view : { ...view, state: 'quiet', reason, awaitingSince: null },
+  )
+}
 
-    const threads =
-      request && !s.threads.some(t => t.kind === 'main') ? [mainThreadBeforeDetails(s.pr), ...s.threads] : s.threads
-    for (const thread of threads) {
-      const messages = threadMessages(s, thread, policy)
-      const derived = deriveState(s, thread, {
-        viewer,
-        override: local.overrides[thread.key],
-        sentReplyAt: local.sentReplies[thread.key],
-        reviewRequest: request,
-        approved: approved !== undefined,
-        mergeTurn: approved?.mergeTurn,
-        policy,
-      })
+const SETTLED: ThreadState[] = ['done', 'resolved', 'quiet']
 
-      // An override only counts while it's what decided the state.
-      const override = local.overrides[thread.key]
-      const overridden = Boolean(override) && derived.reason === OVERRIDE_REASON
-      const firstUnread = firstUnreadOf(thread, s.pr, messages, viewer, local)
-      const reviewRequest = thread.kind === 'main' ? (request ?? undefined) : undefined
-      const mergeTurn = thread.kind === 'main' ? (approved?.mergeTurn ?? undefined) : undefined
+type ThreadContext = Pick<DeriveInput, 'viewer' | 'local' | 'policy'>
 
-      const seen = seenThrough(thread, s.pr, local)
-      // Being asked to review, or the PR being approved, is news even without a message.
-      // A PR is either the viewer's to review or theirs to merge, never both.
-      const newsAt = reviewRequest?.at ?? mergeTurn?.at
-      const unreadNews = newsAt !== undefined && (seen === undefined || newsAt > seen)
+function prThreadViews(
+  s: PullSnapshot,
+  { viewer, local, policy }: ThreadContext,
+  request: DirectRequest | null,
+  approved: ViewerApproval | undefined,
+): ThreadView[] {
+  const views: ThreadView[] = []
 
-      views.push({
-        thread,
-        pr: s.pr,
-        messages,
-        lastMessage: messages.at(-1) ?? null,
-        lastFromOthers: messages.findLast(m => !byViewer(m, viewer)) ?? null,
-        review:
-          thread.kind === 'review_summary'
-            ? (s.events.find(e => e.kind === 'review' && e.threadKey === thread.key) ?? null)
-            : null,
-        unread: local.readThrough[thread.key] === MARKED_UNREAD || firstUnread !== null || unreadNews,
-        firstUnread,
-        overridden,
-        inReview: s.pendingReview?.comments.some(c => c.threadKey === thread.key) ?? false,
-        reviewRequest,
-        mergeTurn,
-        ...derived,
-      })
-    }
+  const description = s.events.find(e => e.kind === 'description')
+  if (description) views.push(descriptionView(s, description, viewer))
+
+  const threads =
+    request && !s.threads.some(t => t.kind === 'main') ? [mainThreadBeforeDetails(s.pr), ...s.threads] : s.threads
+  for (const thread of threads) {
+    const messages = threadMessages(s, thread, policy)
+    const derived = deriveState(s, thread, {
+      viewer,
+      override: local.overrides[thread.key],
+      sentReplyAt: local.sentReplies[thread.key],
+      reviewRequest: request,
+      approved: approved !== undefined,
+      mergeTurn: approved?.mergeTurn,
+      policy,
+    })
+
+    // An override only counts while it's what decided the state.
+    const override = local.overrides[thread.key]
+    const overridden = Boolean(override) && derived.reason === OVERRIDE_REASON
+    const firstUnread = firstUnreadOf(thread, s.pr, messages, viewer, local)
+    const reviewRequest = thread.kind === 'main' ? (request ?? undefined) : undefined
+    const mergeTurn = thread.kind === 'main' ? (approved?.mergeTurn ?? undefined) : undefined
+
+    const seen = seenThrough(thread, s.pr, local)
+    // Being asked to review, or the PR being approved, is news even without a message.
+    // A PR is either the viewer's to review or theirs to merge, never both.
+    const newsAt = reviewRequest?.at ?? mergeTurn?.at
+    const unreadNews = newsAt !== undefined && (seen === undefined || newsAt > seen)
+
+    views.push({
+      thread,
+      pr: s.pr,
+      messages,
+      lastMessage: messages.at(-1) ?? null,
+      lastFromOthers: messages.findLast(m => !byViewer(m, viewer)) ?? null,
+      review:
+        thread.kind === 'review_summary'
+          ? (s.events.find(e => e.kind === 'review' && e.threadKey === thread.key) ?? null)
+          : null,
+      unread: local.readThrough[thread.key] === MARKED_UNREAD || firstUnread !== null || unreadNews,
+      firstUnread,
+      overridden,
+      inReview: s.pendingReview?.comments.some(c => c.threadKey === thread.key) ?? false,
+      reviewRequest,
+      mergeTurn,
+      ...derived,
+    })
   }
 
   return views

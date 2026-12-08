@@ -3,7 +3,7 @@ import { mentionsLogin } from './mentions'
 import { previewOf } from './preview'
 import { sameLogin } from './threadState'
 import { approvalNews, latestActivityAt, type ThreadView } from './threadView'
-import type { ConvEvent } from './types'
+import type { ConvEvent, ThreadRecord } from './types'
 
 export type ActivityKind =
   | 'review_requested'
@@ -42,8 +42,8 @@ const REVIEW_VERDICTS: Record<string, { kind: ActivityKind; verb: string }> = {
 export const reviewVerdict = (review: Pick<ConvEvent, 'reviewState'> | null): { kind: ActivityKind; verb: string } =>
   REVIEW_VERDICTS[review?.reviewState ?? ''] ?? { kind: 'reviewed', verb: 'reviewed' }
 
-/** "icons.ts:42", for a code thread. */
-function fileOf({ thread }: Pick<ThreadView, 'thread'>): string | null {
+/** "icons.ts:42", for a code thread. Shared with the Activity page, which names the same places. */
+export function fileOf(thread: Pick<ThreadRecord, 'kind' | 'path' | 'lineRange'>): string | null {
   if (thread.kind !== 'code') return null
   const file = thread.path?.split('/').pop() ?? 'a file'
   const line = thread.lineRange?.end
@@ -61,7 +61,7 @@ export function threadActivity(view: ThreadView, viewerLogin: string): ThreadAct
   // A bot's review isn't a message, but it's still what the card is about.
   const shown = lastMessage ?? review
   const at = latestActivityAt(view) ?? review?.at ?? view.awaitingSince ?? null
-  const file = fileOf(view)
+  const file = fileOf(view.thread)
   const place = file ?? (view.thread.kind === 'main' ? 'Main thread' : null)
   const describe = (kind: ActivityKind, summary: string, preview = previewOf(shown?.body)): ThreadActivity => ({
     kind,

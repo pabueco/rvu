@@ -1,5 +1,8 @@
 import type { FolderId } from './folders'
 
+/** What Activity narrows to. A stack goes by its top PR, as stack view's selection does. */
+export type ActivityFollow = { kind: 'pr' | 'stack'; prKey: string }
+
 /** What the sidebar has picked. */
 export type Selection =
   | { kind: 'folder'; id: FolderId }
@@ -10,6 +13,8 @@ export type Selection =
   | { kind: 'overview' }
   /** Every folder the repos are checked out in. */
   | { kind: 'worktrees' }
+  /** What happened on the viewer's PRs, by day. */
+  | { kind: 'activity'; follow?: ActivityFollow }
 
 /** What PR view shows. It stays as PRs change, so a stack can be read file by file. */
 export type PrTab = 'conversation' | 'files'
@@ -34,7 +39,8 @@ export interface Place {
 }
 
 /** A page of its own across both panes, with no threads to open. */
-export const isPage = (place: Selection) => place.kind === 'overview' || place.kind === 'worktrees'
+export const isPage = (place: Selection) =>
+  place.kind === 'overview' || place.kind === 'worktrees' || place.kind === 'activity'
 
 export function sameSelection(a: Selection, b: Selection): boolean {
   switch (a.kind) {
@@ -48,6 +54,8 @@ export function sameSelection(a: Selection, b: Selection): boolean {
       return b.kind === 'overview'
     case 'worktrees':
       return b.kind === 'worktrees'
+    case 'activity':
+      return b.kind === 'activity' && a.follow?.kind === b.follow?.kind && a.follow?.prKey === b.follow?.prKey
   }
 }
 

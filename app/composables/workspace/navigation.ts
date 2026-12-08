@@ -19,7 +19,7 @@ import { services } from './services'
 import { arrivedAt, openedAt, prTab, selectedThreadKey, selection, snapshots, stackTab, subjectVisit } from './state'
 import { loadPr } from './sync'
 import { markRead } from './threadActions'
-import { findThread, roleOf, stackContaining, threads } from './views'
+import { findThread, pageThreads, roleOf, stackContaining } from './views'
 
 const LAST_VIEW_SETTING = 'lastView'
 
@@ -48,6 +48,8 @@ export function isAvailable(place: Selection): boolean {
       return true
     case 'worktrees':
       return true
+    case 'activity':
+      return !place.follow || snapshots.value.has(place.follow.prKey)
   }
 }
 
@@ -115,9 +117,15 @@ function showPlace(place: Selection, view: ThreadView | null) {
   void openThread(view)
 }
 
-/** A stack page whose PR is in no stack any more is that PR's page, as the sync would have made it. */
-const shownAs = (place: Selection): Selection =>
-  place.kind === 'stack' && !stackContaining(place.prKey) ? { kind: 'pr', prKey: place.prKey } : place
+/**
+ * A stack page whose PR is in no stack any more is that PR's page, as the sync would have made it.
+ * A followed Activity is the whole page: following isn't remembered across restarts.
+ */
+function shownAs(place: Selection): Selection {
+  if (place.kind === 'activity') return { kind: 'activity' }
+  if (place.kind === 'stack' && !stackContaining(place.prKey)) return { kind: 'pr', prKey: place.prKey }
+  return place
+}
 
 export async function restoreLastView() {
   const { store } = services()
@@ -176,7 +184,7 @@ export function stepToThread(view: ThreadView) {
 }
 
 function openDefaultThread(prKey: string) {
-  const view = defaultThreadForPr(threads.value, prKey)
+  const view = defaultThreadForPr(pageThreads.value, prKey)
   if (!view || view.thread.key === selectedThreadKey.value) return
   void showThread(view)
   autoOpened = view.thread.key
@@ -195,14 +203,18 @@ async function openDefaultThreadOnceLoaded(prKey: string) {
  * Shows a thread among the rest of its PR. Not through `select`, which would open the
  * PR's default thread on the way, and with that mark an unrelated thread read.
  */
-export async function openInPrView(view: ThreadView, { arriving = true } = {}) {
+export async function openInPrView(
+  view: ThreadView,
+  { arriving = true, messageId }: { arriving?: boolean; messageId?: string } = {},
+) {
   const page: Selection = { kind: 'pr', prKey: view.pr.key }
   const arrives = arriving && !sameSelection(selection.value, page)
   selection.value = page
   arrivedAt.value = null
   if (arrives) arriveAt(page)
   autoOpened = null
-  if (selectedThreadKey.value !== view.thread.key) await openThread(view)
+  // A message asked for is opened at even in the thread already open.
+  if (messageId || selectedThreadKey.value !== view.thread.key) await openThread(view, messageId)
   await loadPr(view.pr.key)
 }
 
@@ -211,8 +223,9 @@ export async function openFromOutside(threadKey: string | null) {
   select({ kind: 'folder', id: 'inbox' })
   const view = findThread(threadKey)
   if (!view) return
-  // It was asked for, so the list shouldn't hide it.
-  if (!matchesRole(folderFilters.value.inbox, roleOf.value(view.pr.key))) await setFolderFilter('inbox', 'all')
+  // It was asked for, so the list shouldn't hide it. A closed PR's thread isn't listed whatever the filter.
+  const hidden = view.pr.status === 'open' && !matchesRole(folderFilters.value.inbox, roleOf.value(view.pr.key))
+  if (hidden) await setFolderFilter('inbox', 'all')
   await openThread(view)
 }
 

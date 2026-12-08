@@ -11,6 +11,7 @@ import { plural } from '@core/domain/words'
 import type { SeenState } from '@core/domain/fileSeen'
 import type { FileSource } from '@core/domain/prFiles'
 import type { StartingPointChoice } from '@core/domain/startingPoint'
+import type { ThreadState } from '@core/domain/threadState'
 import type { SyncProgress } from '@core/sync/engine'
 import type { RepoSuggestion } from '@core/sync/interfaces'
 import { collapseKeys } from '@core/views/collapseKeys'
@@ -113,6 +114,8 @@ export interface App {
   waiting(): { threadKey: string }[]
   /** Whether the thread shows as unread. */
   isUnread(threadKey: string): boolean
+  /** The state the thread shows in. */
+  threadState(threadKey: string): ThreadState
   /** Resolves or reopens the thread on GitHub, going on from it if it was open. Failures show as toasts. */
   resolve(threadKey: string, resolved: boolean): Promise<void>
   /** Whether the thread shows as resolved. */
@@ -138,6 +141,8 @@ export interface App {
   openPr(number: number): Promise<void>
   /** Opens a thread from the list or the PR view. */
   openThread(threadKey: string): Promise<void>
+  /** Opens a thread in PR view at one of its messages, as an Activity line does. */
+  openInPrViewAt(threadKey: string, messageId: string): Promise<void>
   back(): Promise<void>
   forward(): Promise<void>
   /** What's open: the folder (`id`), the PR (`prKey`) and the thread in it. */
@@ -649,7 +654,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
   const { workspace, preferences, drafts, stackNames, actionRuns, checkoutChooser } = started
 
   const threadOf = (threadKey: string) => {
-    const view = workspace.threads.value.find(t => t.thread.key === threadKey)
+    const view = workspace.findThread(threadKey)
     if (!view) throw new Error(`No thread ${threadKey}`)
     return view
   }
@@ -738,6 +743,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     inbox: () => workspace.inboxThreads.value.map(view => ({ threadKey: view.thread.key, title: view.pr.title })),
     waiting: () => workspace.waitingThreads.value.map(view => ({ threadKey: view.thread.key })),
     isUnread: threadKey => threadOf(threadKey).unread,
+    threadState: threadKey => threadOf(threadKey).state,
     async resolve(threadKey, resolved) {
       const view = threadOf(threadKey)
       if (view.thread.isResolved !== resolved) await navigation.toggleResolved(view)
@@ -796,6 +802,10 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     },
     async openThread(threadKey) {
       await workspace.openThread(threadOf(threadKey))
+      await settle()
+    },
+    async openInPrViewAt(threadKey, messageId) {
+      await workspace.openInPrView(threadOf(threadKey), { messageId })
       await settle()
     },
     async back() {

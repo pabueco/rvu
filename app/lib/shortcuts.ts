@@ -9,6 +9,7 @@ export type ShortcutId =
   | 'openHighlighted'
   | 'goInbox'
   | 'goWaiting'
+  | 'goActivity'
   | 'goDrafts'
   | 'goActions'
   | 'goOverview'
@@ -111,6 +112,7 @@ export const SHORTCUTS: Shortcut[] = [
   },
   { id: 'goInbox', keys: ['G', 'I'], label: 'Go to Inbox', group: 'Navigate' },
   { id: 'goWaiting', keys: ['G', 'W'], label: 'Go to Waiting', group: 'Navigate' },
+  { id: 'goActivity', keys: ['G', 'H'], label: 'Go to Activity', group: 'Navigate' },
   { id: 'goDrafts', keys: ['G', 'D'], label: 'Go to Drafts', group: 'Navigate' },
   { id: 'goActions', keys: ['G', 'A'], label: 'Go to Actions', group: 'Navigate' },
   { id: 'goOverview', keys: ['G', 'O'], label: 'Go to the Overview', group: 'Navigate' },
@@ -214,6 +216,7 @@ export const SHORTCUTS: Shortcut[] = [
 export const APP_COMMANDS: ShortcutId[] = [
   'goInbox',
   'goWaiting',
+  'goActivity',
   'goDrafts',
   'goActions',
   'goOverview',

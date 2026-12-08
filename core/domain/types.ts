@@ -126,6 +126,8 @@ export interface PullRequest {
    * closed while only the open list was read, and on ones stored before this was read.
    */
   closedAt?: string | null
+  /** Who merged it, or else closed it. Null while open, missing on PRs stored before this was read. */
+  closedBy?: Actor | null
   /** Unknown until the detail fetch has run. Used to spot restacks. */
   stats: DiffStats | null
   /** Unknown until the detail fetch has run. */
@@ -303,6 +305,8 @@ export const canResolve = (t: Pick<ThreadRecord, 'can' | 'isResolved' | 'remoteI
 export const canReplyIn = (t: Pick<ThreadRecord, 'can' | 'kind'>) => t.can.reply && t.kind !== 'description'
 
 export const repoOfPrKey = (prKey: string) => prKey.slice(0, prKey.lastIndexOf('#'))
+/** Every thread's key starts with its PR's, as `ThreadRecord.key` says. */
+export const prKeyOfThread = (threadKey: string) => threadKey.slice(0, threadKey.indexOf(':'))
 /** The PRs' keys under each repo, in the order given. */
 export function keysByRepo(prs: readonly Pick<PullRequest, 'repo' | 'key'>[]): Map<string, string[]> {
   const byRepo = new Map<string, string[]>()

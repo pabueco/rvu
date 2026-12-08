@@ -14,7 +14,7 @@ import { daysAgo, hoursAgo, minutesAgo } from './time'
 export const WEB = 'acme/web'
 export const API = 'acme/api'
 
-function prIn(repo: string, number: number, extra: Partial<PullRequest>): PullRequest {
+export function prIn(repo: string, number: number, extra: Partial<PullRequest>): PullRequest {
   return pr(number, {
     key: `${repo}#${number}`,
     nodeId: `${repo}-${number}`,
@@ -49,7 +49,7 @@ const signals = (checks: CheckSummary | null, extra: Partial<PrSignals> = {}): P
   ...extra,
 })
 
-function mainThread(p: PullRequest): ThreadRecord {
+export function mainThread(p: PullRequest): ThreadRecord {
   return {
     key: `${p.key}:main`,
     prKey: p.key,
@@ -65,7 +65,7 @@ function mainThread(p: PullRequest): ThreadRecord {
   }
 }
 
-function codeThread(p: PullRequest, id: string, path: string, line: number, hunk: string): ThreadRecord {
+export function codeThread(p: PullRequest, id: string, path: string, line: number, hunk: string): ThreadRecord {
   return {
     key: `${p.key}:t:${id}`,
     prKey: p.key,
@@ -95,11 +95,11 @@ const description = (p: PullRequest, body: string): ConvEvent => ({
 })
 
 /** A comment on a thread, with the HTML GitHub would send along. */
-function said(thread: ThreadRecord, actor: Actor, at: string, body: string): ConvEvent {
+export function said(thread: ThreadRecord, actor: Actor, at: string, body: string): ConvEvent {
   return { ...comment(thread.key, thread.prKey, actor, at, body), bodyHtml: `<p>${body}</p>` }
 }
 
-const review = (p: PullRequest, actor: Actor, at: string, state: string, body = ''): ConvEvent => ({
+export const review = (p: PullRequest, actor: Actor, at: string, state: string, body = ''): ConvEvent => ({
   id: `${p.key}:review:${actor.login}:${at}`,
   kind: 'review',
   prKey: p.key,
@@ -111,7 +111,7 @@ const review = (p: PullRequest, actor: Actor, at: string, state: string, body = 
   reviewState: state,
 })
 
-const HUNK = `@@ -12,7 +12,9 @@ export function createSession(store: SessionStore) {
+export const HUNK = `@@ -12,7 +12,9 @@ export function createSession(store: SessionStore) {
    const session = store.read()
 -  if (!session) return null
 +  if (!session || session.expiresAt < Date.now()) {
@@ -254,6 +254,13 @@ export const snapshotOf = {
 
 export const snapshots: PullSnapshot[] = Object.values(snapshotOf)
 
+/** The same PRs, with sam having merged the rate limit a few minutes ago, threads and all. */
+export const snapshotsWithRateLimitMerged: PullSnapshot[] = snapshots.map(s =>
+  s === snapshotOf.rateLimit
+    ? { ...s, pr: { ...rateLimit, status: 'closed', merged: true, closedAt: minutesAgo(2), closedBy: sam } }
+    : s,
+)
+
 /** The viewer's own PR with two code comments from reviewers, both waiting on them. */
 const sessionStoreCommented = codeThread(sessionStore, 'T41a', 'app/session/store.ts', 14, HUNK)
 const sessionStoreAsked = codeThread(sessionStore, 'T41b', 'app/session/store.ts', 31, HUNK)
@@ -280,6 +287,9 @@ const BANNER_HUNK = `@@ -0,0 +1,3 @@
 +  <UAlert title="Your session ended" />
 +</template>`
 const sessionBannerNote = codeThread(sessionBanner, 'T43a', 'app/components/SessionBanner.vue', 2, BANNER_HUNK)
+
+/** The code threads `stackWithThreads` adds, one on each PR of the stack. */
+export const stackThreads = { sessionStoreQuestion, refreshTokensNote, sessionBannerNote }
 
 export const stackWithThreads: PullSnapshot[] = [
   {

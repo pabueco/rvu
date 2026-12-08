@@ -32,16 +32,20 @@ export interface CommentOptions {
   viewerLogin: string
 }
 
-export interface CommentMenu {
-  /** Files with a thread. */
-  files: number
-  /** Comments the viewer wrote. */
+/** What each author did, counted for a menu that picks people: the Comments menu, Activity's People. */
+export interface AuthorCounts {
+  /** By the viewer. */
   viewer: number
-  /** Everyone but the viewer who commented, most comments first, then by login. */
-  people: { actor: Actor; comments: number }[]
-  /** Comments by people other than the viewer. */
+  /** Everyone but the viewer, most first, then by login. */
+  people: { actor: Actor; count: number }[]
+  /** By people other than the viewer and uncounted bots. */
   peopleTotal: number
   botsTotal: number
+}
+
+export interface CommentMenu extends AuthorCounts {
+  /** Files with a thread. */
+  files: number
 }
 
 /**
@@ -97,10 +101,12 @@ function authorsOf(snapshot: PullSnapshot, threadKey: string, ignoredLogins: str
     .flatMap(({ actor }) => (actor && !ignoredLogins.some(login => sameLogin(actor.login, login)) ? [actor] : []))
 }
 
-const isBot = (actor: Actor, countedBots: string[]) =>
+/** A bot nobody asked to count, so its comments don't make a thread a conversation. */
+export const isBot = (actor: Actor, countedBots: string[]) =>
   actor.kind === 'bot' && !countedBots.some(login => sameLogin(actor.login, login))
 
-const isOtherPerson = (actor: Actor, options: Pick<CommentOptions, 'countedBots' | 'viewerLogin'>) =>
+/** Someone who isn't the viewer or an uncounted bot. */
+export const isOtherPerson = (actor: Actor, options: Pick<CommentOptions, 'countedBots' | 'viewerLogin'>) =>
   !isBot(actor, options.countedBots) && !sameLogin(actor.login, options.viewerLogin)
 
 function matches(thread: DiffThread, filter: CommentFilter | null, options: CommentOptions): boolean {
@@ -124,18 +130,26 @@ export function shownThreads(threads: DiffThread[], options: CommentOptions): Di
 export function commentMenu(threads: DiffThread[], options: Omit<CommentOptions, 'filter'>): CommentMenu {
   const counted = shownThreads(threads, { ...options, filter: null })
   const authors = counted.flatMap(t => t.authors)
-  const others = new Map<string, { actor: Actor; comments: number }>()
+  return { files: new Set(counted.map(t => t.path)).size, ...countAuthors(authors, options) }
+}
+
+/** Counts each actor once per time they appear. */
+export function countAuthors(
+  authors: Actor[],
+  options: Pick<CommentOptions, 'countedBots' | 'viewerLogin'>,
+): AuthorCounts {
+  const others = new Map<string, { actor: Actor; count: number }>()
   for (const actor of authors) {
     if (sameLogin(actor.login, options.viewerLogin)) continue
     const key = actor.login.toLowerCase()
-    const entry = others.get(key) ?? { actor, comments: 0 }
-    entry.comments++
+    const entry = others.get(key) ?? { actor, count: 0 }
+    entry.count++
     others.set(key, entry)
   }
+
   return {
-    files: new Set(counted.map(t => t.path)).size,
     viewer: authors.filter(a => sameLogin(a.login, options.viewerLogin)).length,
-    people: [...others.values()].sort((a, b) => b.comments - a.comments || a.actor.login.localeCompare(b.actor.login)),
+    people: [...others.values()].sort((a, b) => b.count - a.count || a.actor.login.localeCompare(b.actor.login)),
     peopleTotal: authors.filter(a => isOtherPerson(a, options)).length,
     botsTotal: authors.filter(a => isBot(a, options.countedBots)).length,
   }

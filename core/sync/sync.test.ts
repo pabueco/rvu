@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ConvEvent, PrSignals, PullRequest, PullSnapshot, PushActivity, Viewer } from '../domain/types'
+import { anna } from '../testing/builders'
 import { diffIndex } from './diffIndex'
 import { patchSignals, patchThreadStates, SyncEngine, type SyncProgress } from './engine'
 import {
@@ -130,22 +131,41 @@ describe('buildPushEvents', () => {
     const s = snapshot(pr(1), { events: [comment, commit('a', 't1')] })
     expect(buildPushEvents(s, [])[0]).toEqual(comment)
   })
+
+  it('names who pushed', () => {
+    const s = snapshot(pr(1), { events: [commit('a', 't1')] })
+    expect(buildPushEvents(s, [activity('a', 't2')])[0]!.actor).toEqual({ login: 'anna', kind: 'user' })
+  })
+
+  it('leaves out commits a force-push brought in, which shows them', () => {
+    const forced: ConvEvent = { id: 'f', kind: 'force_push', prKey: 'o/r#1', at: 't5', actor: null, commit: 'c' }
+    const s = snapshot(pr(1), { events: [commit('a', 't1'), commit('b', 't4'), commit('c', 't4'), forced] })
+
+    const withActivity = buildPushEvents(s, [activity('a', 't2'), activity('c', 't5', true)])
+    expect(withActivity.map(e => [e.kind, e.commit, e.at])).toEqual([
+      ['force_push', 'c', 't5'],
+      ['push', 'a', 't2'],
+    ])
+
+    // Each commit belongs to the first push known at or after it, which is the force-push here.
+    expect(buildPushEvents(s, []).map(e => [e.kind, e.commit])).toEqual([['force_push', 'c']])
+  })
 })
 
 describe('wantsPushActivity', () => {
-  const thread = { kind: 'code' } as PullSnapshot['threads'][number]
-
-  it('skips PRs with no code threads', () => {
-    expect(wantsPushActivity(snapshot(pr(1)), false)).toBe(false)
-  })
-
-  it('wants it for a plain-pushed PR with threads', () => {
-    expect(wantsPushActivity(snapshot(pr(1), { threads: [thread] }), false)).toBe(true)
+  it('wants it for any plain-pushed PR', () => {
+    expect(wantsPushActivity(snapshot(pr(1)), false)).toBe(true)
   })
 
   it('skips it when the head came in through a force-push', () => {
     const forced: ConvEvent = { id: 'f', kind: 'force_push', prKey: 'o/r#1', at: 't', actor: null, commit: 'h1' }
-    expect(wantsPushActivity(snapshot(pr(1), { threads: [thread], events: [forced] }), false)).toBe(false)
+    expect(wantsPushActivity(snapshot(pr(1), { events: [forced] }), false)).toBe(false)
+  })
+
+  it('skips it for a closed PR, whose pushes were read while it was open, but as it closes', () => {
+    const closed = snapshot(pr(1, 't1', { status: 'closed' }))
+    expect(wantsPushActivity(closed, false)).toBe(false)
+    expect(wantsPushActivity(closed, false, true)).toBe(true)
   })
 
   it('wants it for an opened PR without code threads', () => {
@@ -213,6 +233,8 @@ class MemoryStore implements Store {
 
 class FakeHost implements HostAdapter {
   pulls: PullRequest[] = []
+  /** PRs that left the index. Detail reads still find them. */
+  closed: PullRequest[] = []
   etag = 'e1'
   pageSize = 100
   listCalls: { page: number; etag: string | null }[] = []
@@ -307,7 +329,7 @@ class FakeHost implements HostAdapter {
   fetchPulls = async (_repo: string, ids: string[]) => {
     this.fetchCalls.push(ids)
     if (this.failOverSize !== null && ids.length > this.failOverSize) throw new HostError('server', '502')
-    return this.pulls
+    return [...this.pulls, ...this.closed]
       .filter(p => ids.includes(p.nodeId) && !this.dropped.has(p.nodeId))
       .map(p => snapshot(p, this.detail(p)))
   }
@@ -421,6 +443,87 @@ describe('SyncEngine', () => {
     expect(engine.all().find(s => s.pr.number === 2)!.pr.status).toBe('closed')
   })
 
+  it('reads a PR once more when it leaves the list', async () => {
+    const { host, engine, clock } = setup(1)
+    host.pulls = [pr(1), pr(2)]
+    await engine.sync('o/r')
+    host.etag = 'e2'
+    host.pulls = [pr(1, 't2')]
+    host.closed = [pr(2, 't3', { status: 'closed', merged: true, closedAt: 't3', closedBy: anna })]
+    clock.now = 2
+    await engine.sync('o/r')
+    expect(engine.all().find(s => s.pr.number === 2)!.pr).toMatchObject({ merged: true, closedBy: anna })
+
+    host.fetchCalls = []
+    host.etag = 'e3'
+    clock.now = 3
+    await engine.sync('o/r')
+    expect(host.fetchCalls.flat()).not.toContain('n2')
+  })
+
+  it('reads the push activity of a PR that closes during a sync, as its last pushes may be new', async () => {
+    const { host, engine, clock } = setup(1)
+    host.pulls = [pr(1), pr(2)]
+    await engine.sync('o/r')
+    host.activityCalls = []
+    host.etag = 'e2'
+    host.pulls = [pr(1, 't2')]
+    host.closed = [pr(2, 't3', { status: 'closed', merged: true, closedAt: 't3', headOid: 'h2b' })]
+    clock.now = 2
+    await engine.sync('o/r')
+    expect(host.activityCalls).toEqual(['b2'])
+    expect(engine.get('o/r#2')!.pushActivityHead).toBe('h2b')
+  })
+
+  it('reads a PR once more when it leaves the list after search stopped listing it', async () => {
+    const { host, engine, clock } = setup(1)
+    host.pulls = [pr(1), pr(2)]
+    host.involved = [1, 2]
+    await engine.sync('o/r')
+    host.etag = 'e2'
+    host.pulls = [pr(1, 't2')]
+    host.involved = [1]
+    host.closed = [pr(2, 't3', { status: 'closed', merged: true, closedAt: 't3', closedBy: anna })]
+    clock.now = 1 + INVOLVED_CHECK_INTERVAL_MS
+    await engine.sync('o/r')
+    expect(engine.all().find(s => s.pr.number === 2)!.pr).toMatchObject({ merged: true, closedBy: anna })
+  })
+
+  it('reads a read PR that closed without its outcome once, as one closed before that was read', async () => {
+    const { host, engine, store, clock } = setup(1)
+    const closedUnread = snapshot(pr(2, 't1', { status: 'closed' }))
+    store.snapshots.set(closedUnread.pr.key, closedUnread)
+    await engine.load()
+    host.pulls = [pr(1)]
+    host.closed = [pr(2, 't3', { status: 'closed', merged: true, closedAt: 't3', closedBy: anna })]
+    await engine.sync('o/r')
+    expect(engine.get('o/r#2')!.pr).toMatchObject({ merged: true, closedBy: anna })
+    // It closed before this sync, so its pushes were as read then.
+    expect(host.activityCalls).not.toContain('b2')
+
+    host.fetchCalls = []
+    clock.now = 2
+    await engine.sync('o/r')
+    expect(host.fetchCalls.flat()).not.toContain('n2')
+  })
+
+  it('asks about a closed PR the host no longer returns once per session', async () => {
+    const { host, engine, store, clock } = setup(1)
+    const gone = snapshot(pr(2, 't1', { status: 'closed' }))
+    store.snapshots.set(gone.pr.key, gone)
+    await engine.load()
+    host.pulls = [pr(1)]
+    await engine.sync('o/r')
+    expect(host.fetchCalls.flat()).toContain('n2')
+
+    host.fetchCalls = []
+    host.etag = 'e2'
+    host.pulls = [pr(1, 't2')]
+    clock.now = 2
+    await engine.sync('o/r')
+    expect(host.fetchCalls.flat()).not.toContain('n2')
+  })
+
   it('does not retry forever on a PR the host stopped returning', async () => {
     const { host, engine, clock } = setup(1)
     host.pulls = [pr(1)]
@@ -489,14 +592,11 @@ describe('SyncEngine', () => {
     expect(host.activityCalls).toEqual(['b1', 'b1'])
   })
 
-  it('opening a PR without code threads fetches its push activity', async () => {
+  it('syncing a PR without code threads fetches its push activity', async () => {
     const { host, engine } = setup()
     host.pulls = [pr(1)]
     host.involved = [1]
     await engine.sync('o/r')
-    expect(host.activityCalls).toEqual([])
-
-    await engine.open('o/r#1')
     expect(host.activityCalls).toEqual(['b1'])
     expect(engine.get('o/r#1')!.pushActivityHead).toBe('h1')
   })
@@ -534,6 +634,48 @@ describe('SyncEngine', () => {
     host.pulls = [pr(1)]
     await engine.sync('o/r')
     expect(engine.all()[0]!.detailUpdatedAt).toBe('t1')
+  })
+
+  it("asks for a batch's push activity four PRs at a time", async () => {
+    const { host, engine } = setup()
+    let asking = 0
+    let mostAtOnce = 0
+    host.fetchPushActivity = async () => {
+      asking++
+      mostAtOnce = Math.max(mostAtOnce, asking)
+      await new Promise(resolve => setTimeout(resolve, 0))
+      asking--
+      return []
+    }
+    host.pulls = [pr(1), pr(2), pr(3), pr(4), pr(5), pr(6)]
+    await engine.sync('o/r')
+    expect(mostAtOnce).toBe(4)
+    expect(engine.all().every(s => s.pushActivityHead === s.pr.headOid)).toBe(true)
+  })
+
+  it('asks for no more push activity once a rate limit stops the sync', async () => {
+    const { host, engine } = setup()
+    let calls = 0
+    host.fetchPushActivity = async () => {
+      const call = ++calls
+      await new Promise(resolve => setTimeout(resolve, 0))
+      if (call === 1) throw new HostError('rate_limited', 'slow down')
+      return []
+    }
+    host.pulls = [1, 2, 3, 4, 5, 6, 7, 8].map(n => pr(n))
+    await expect(engine.sync('o/r')).rejects.toThrow('slow down')
+    await new Promise(resolve => setTimeout(resolve, 10))
+    expect(calls).toBeLessThan(8)
+  })
+
+  it('stops on a rate limit from push activity', async () => {
+    const { host, engine } = setup()
+    host.fetchPushActivity = async (_repo, headRef) => {
+      if (headRef === 'b2') throw new HostError('rate_limited', 'slow down')
+      return []
+    }
+    host.pulls = [pr(1), pr(2)]
+    await expect(engine.sync('o/r')).rejects.toThrow('slow down')
   })
 
   describe('thread state sweep', () => {

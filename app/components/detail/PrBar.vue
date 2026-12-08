@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import type { BreadcrumbItem } from '@nuxt/ui'
 import type { ShortcutId } from '~/lib/shortcuts'
+import type { PageCrumb } from '../PageBar.vue'
 
 // The bar on top of a PR: where it sits (repo, stack, title), its ⋯ menu, and its place in the stack.
 const { currentPr, currentStack, selection, sidebar } = useWorkspace()
@@ -9,7 +9,7 @@ const commands = usePrCommands()
 
 const inFolder = computed(() => selection.value.kind === 'folder')
 
-const crumbs = computed<BreadcrumbItem[]>(() => {
+const crumbs = computed<PageCrumb[]>(() => {
   const pr = currentPr.value
   if (!pr) return []
 
@@ -18,7 +18,7 @@ const crumbs = computed<BreadcrumbItem[]>(() => {
   const stack = currentStack.value
     ? [{ label: currentStack.value.title, icon: 'i-lucide-layers', onClick: () => page.openFrom(pr.key) }]
     : []
-  return [...repo, ...stack, { label: `#${pr.number} ${pr.title}` }]
+  return [...repo, ...stack, { label: `#${pr.number} ${pr.title}`, glyph: { kind: 'pr', prKey: pr.key } }]
 })
 
 const menuItem = (shortcut: ShortcutId, label: string, icon: string, onSelect: () => void | Promise<void>) => ({

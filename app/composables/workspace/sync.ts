@@ -1,5 +1,6 @@
 import { parseBranchSummary } from '@adapters/git/branchSummary'
 import { localBranchesFromGtState } from '@adapters/graphite/state'
+import { outcomeUnknown } from '@core/domain/prStatus'
 import type { LocalBranch } from '@core/domain/types'
 import type { SyncProgress } from '@core/sync/engine'
 import { HostError } from '@core/sync/interfaces'
@@ -233,7 +234,7 @@ watch(
 watch(
   () => {
     const pr = currentPr.value
-    return pr?.status === 'closed' && !pr.merged ? pr.key : null
+    return pr && outcomeUnknown(pr) ? pr.key : null
   },
   key => {
     if (!key) return

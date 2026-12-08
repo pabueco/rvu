@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
+  closedPrThreadViews,
   emptyLocalState,
   deriveThreadViews,
+  isUnreadMessage,
   MARKED_UNREAD,
   messageToOpenAt,
   readThroughOf,
@@ -124,6 +126,42 @@ describe('deriveThreadViews', () => {
   it('skips closed PRs', () => {
     const t = thread('o/r#1', 'a')
     expect(derive([snap(pr(1, { status: 'closed' }), [t], [message(t, 't1')])])).toEqual([])
+  })
+
+  it("gives a closed PR's threads when asked for that PR, with no review request on them", () => {
+    const merged = pr(1, {
+      status: 'closed',
+      merged: true,
+      author: { login: 'anna', kind: 'user' },
+      reviewRequests: [{ kind: 'user', login: 'me' }],
+    })
+    const code = thread(merged.key, 'a')
+    const views = closedPrThreadViews(snap(merged, [main(merged.key), code], [message(code, 't1')]), {
+      viewer,
+      local: emptyLocalState(),
+    })
+
+    expect(views.map(v => [v.thread.key, v.messages.length])).toEqual([
+      ['o/r#1:main', 0],
+      ['o/r#1:t:a', 1],
+    ])
+    expect(views.find(v => v.thread.kind === 'main')?.reviewRequest).toBeUndefined()
+  })
+
+  it("leaves nothing on a closed PR to anyone, while what's settled stays so", () => {
+    const merged = pr(1, { status: 'closed', merged: true })
+    const asked = thread(merged.key, 'a')
+    const resolved = thread(merged.key, 'b', { isResolved: true })
+    const views = closedPrThreadViews(
+      snap(merged, [asked, resolved], [message(asked, 't1'), message(resolved, 't2')]),
+      { viewer, local: emptyLocalState() },
+    )
+
+    expect(views.map(v => [v.thread.key, v.state, v.awaitingSince])).toEqual([
+      ['o/r#1:t:a', 'quiet', null],
+      ['o/r#1:t:b', 'resolved', null],
+    ])
+    expect(views[0]!.reason).toBe('The PR was merged, so nothing is expected here.')
   })
 
   it('puts a direct review request on the main thread, before the details arrive too', () => {
@@ -439,6 +477,32 @@ describe('review threads', () => {
     const views = deriveThreadViews({ snapshots: [bot, human], viewer, local: emptyLocalState() })
     const sorted = [...views].sort(prView('x', '').sort)
     expect(sorted.map(t => t.review?.id)).toEqual(['H', 'R'])
+  })
+})
+
+describe('isUnreadMessage', () => {
+  const p = pr(7)
+  const t = main(p.key)
+  const unread = (event: ConvEvent, local: Partial<LocalState>) =>
+    isUnreadMessage(event, t, p, viewer, { ...emptyLocalState(), ...local })
+
+  it('is unread when someone else wrote it after the read marker', () => {
+    expect(unread(message(t, 't5'), { readThrough: { [t.key]: 't3' } })).toBe(true)
+    expect(unread(message(t, 't2'), { readThrough: { [t.key]: 't3' } })).toBe(false)
+  })
+
+  it('is read when the viewer wrote it', () => {
+    expect(unread(message(t, 't5', 'me'), { readThrough: { [t.key]: 't3' } })).toBe(false)
+  })
+
+  it('starts read before the repo was added', () => {
+    const local = { repoAddedAt: { [p.repo]: 't4' } }
+    expect(unread(message(t, 't3'), local)).toBe(false)
+    expect(unread(message(t, 't5'), local)).toBe(true)
+  })
+
+  it('is read when the thread was marked unread by hand', () => {
+    expect(unread(message(t, 't5'), { readThrough: { [t.key]: MARKED_UNREAD } })).toBe(false)
   })
 })
 
