@@ -6,7 +6,7 @@ import type { LocalBranch, PullSnapshot, RepoLabel, Viewer } from '@core/domain/
 import type { UnconfirmedChange } from '@core/domain/unconfirmed'
 import type { SyncProgress } from '@core/sync/engine'
 import type { RateBudget } from '@core/sync/interfaces'
-import type { PrTab, Selection } from '@core/views/selection'
+import type { PrTab, Selection, StackTab } from '@core/views/selection'
 
 export interface RepoSyncState {
   syncing: boolean
@@ -57,6 +57,9 @@ export const arrivedAt = shallowRef<{ prKey: string; head: string | null; at: st
 
 /** What PR view shows. It stays as PRs change, so a stack can be read file by file. */
 export const prTab = ref<PrTab>('conversation')
+
+/** What the stack page shows. Opening a stack page starts it on PRs. */
+export const stackTab = ref<StackTab>('prs')
 
 export const reloading = ref(false)
 

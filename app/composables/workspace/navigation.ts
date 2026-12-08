@@ -3,14 +3,14 @@ import { isFolderId } from '@core/views/folders'
 import { type History, move, startHistory, visit } from '@core/views/history'
 import { defaultThreadForPr } from '@core/views/navigation'
 import { matchesRole } from '@core/views/roleFilter'
-import { isPage, isPrTab, type Place, type Selection, visitKind } from '@core/views/selection'
+import { isPage, isPrTab, isStackTab, type Place, type Selection, visitKind } from '@core/views/selection'
 import { nowIso } from '~/lib/time'
 import { usePreferences } from '../usePreferences'
 import { services } from './services'
-import { arrivedAt, openedAt, prTab, prVisit, selectedThreadKey, selection, snapshots } from './state'
+import { arrivedAt, openedAt, prTab, prVisit, selectedThreadKey, selection, snapshots, stackTab } from './state'
 import { loadPr } from './sync'
 import { markRead } from './threadActions'
-import { currentStack, findThread, roleOf, threads } from './views'
+import { currentStack, findThread, roleOf, stackContaining, threads } from './views'
 
 const LAST_VIEW_SETTING = 'lastView'
 
@@ -32,7 +32,6 @@ export function isAvailable(place: Selection): boolean {
     case 'folder':
       return isFolderId(place.id)
     case 'pr':
-      return snapshots.value.has(place.prKey)
     case 'stack':
       return snapshots.value.has(place.prKey)
     case 'overview':
@@ -48,6 +47,21 @@ watch(
   () => prTab.value === 'stack' && selection.value.kind === 'pr' && !currentStack.value,
   lost => {
     if (lost) prTab.value = 'conversation'
+  },
+  { flush: 'sync' },
+)
+
+// The page is named by a PR, and once that PR is in no stack, its own page stands in.
+// A sync isn't the viewer looking.
+watch(
+  () => {
+    const current = selection.value
+    return current.kind === 'stack' && snapshots.value.has(current.prKey) && !stackContaining(current.prKey)
+      ? current.prKey
+      : null
+  },
+  prKey => {
+    if (prKey) select({ kind: 'pr', prKey }, { arriving: false })
   },
   { flush: 'sync' },
 )
@@ -95,10 +109,16 @@ export async function restoreLastView() {
     // A thread with news since stays unread until the viewer opens it themselves.
     showPlace(saved, view && !view.unread ? view : null)
     prTab.value = isPrTab(last.prTab) ? last.prTab : 'conversation'
+    stackTab.value = isStackTab(last.stackTab) ? last.stackTab : 'prs'
   }
-  history = startHistory({ selection: selection.value, threadKey: selectedThreadKey.value, prTab: prTab.value })
-  watch([selection, selectedThreadKey, prTab], ([next, threadKey, tab]) => {
-    const place: Place = { selection: next, threadKey, prTab: tab }
+  history = startHistory({
+    selection: selection.value,
+    threadKey: selectedThreadKey.value,
+    prTab: prTab.value,
+    stackTab: stackTab.value,
+  })
+  watch([selection, selectedThreadKey, prTab, stackTab], ([next, threadKey, tab, stackPageTab]) => {
+    const place: Place = { selection: next, threadKey, prTab: tab, stackTab: stackPageTab }
     void store.setSetting(LAST_VIEW_SETTING, place)
     recordVisit(place)
   })
@@ -115,12 +135,17 @@ function goBy(delta: 1 | -1) {
   if (!history) return
   const target = move(history, delta, ({ selection: place }) => isAvailable(place))
   if (!target) return
-  const { selection: place, threadKey, prTab: tab = 'conversation' } = target.entry
+  const { selection: place, threadKey, prTab: tab = 'conversation', stackTab: stackPageTab = 'prs' } = target.entry
   const view = findThread(threadKey)
   // As it will be shown, so a thread that's gone since doesn't make showing it a new step.
-  history = visit(target.history, { selection: place, threadKey: view ? threadKey : null, prTab: tab }, 'replace')
+  history = visit(
+    target.history,
+    { selection: place, threadKey: view ? threadKey : null, prTab: tab, stackTab: stackPageTab },
+    'replace',
+  )
   showPlace(place, view)
   prTab.value = tab
+  stackTab.value = stackPageTab
 }
 
 export const goBack = () => goBy(-1)
@@ -184,6 +209,14 @@ export function openThread(view: ThreadView, messageId?: string) {
 export function openPr(prKey: string) {
   prTab.value = 'conversation'
   select({ kind: 'pr', prKey })
+}
+
+/** A stack's page, named by its top PR whichever member is given. It starts on PRs. */
+export function openStack(prKey: string) {
+  const stack = stackContaining(prKey)
+  if (!stack) return
+  stackTab.value = 'prs'
+  select({ kind: 'stack', prKey: stack.members[0]!.pr.key })
 }
 
 /** Opens a thread without leaving the PR's tab, as selecting a PR or J/K does. */

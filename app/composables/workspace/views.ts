@@ -54,6 +54,7 @@ import {
   selectedThreadKey,
   selection,
   snapshots,
+  stackTab,
   syncStates,
   viewer,
 } from './state'
@@ -268,12 +269,20 @@ export const currentPr = computed<PullRequest | null>(() => {
   const current = selection.value
   if (current.kind === 'pr') return snapshots.value.get(current.prKey)?.pr ?? null
   if (isPage(current)) return null
+  // Only Conversation has a PR on screen, the open thread's.
+  if (current.kind === 'stack' && stackTab.value !== 'conversation') return null
   return selectedThread.value?.pr ?? null
 })
 
 export const mainThread = computed(
   () => threads.value.find(t => t.pr.key === currentPr.value?.key && t.thread.kind === 'main') ?? null,
 )
+
+/** The stack the stack page shows. */
+export const selectedStack = computed<StackView | null>(() => {
+  const current = selection.value
+  return current.kind === 'stack' ? stackContaining(current.prKey) : null
+})
 
 export const currentStack = computed<StackView | null>(() => {
   const pr = currentPr.value

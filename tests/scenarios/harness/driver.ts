@@ -16,7 +16,7 @@ import type { RepoSuggestion } from '@core/sync/interfaces'
 import { collapseKeys } from '@core/views/collapseKeys'
 import type { CommentFilter, CommentMenu } from '@core/views/diffComments'
 import { filesOf } from '@core/views/fileTree'
-import type { PrTab } from '@core/views/selection'
+import type { PrTab, StackTab } from '@core/views/selection'
 import type { WorktreeGroupId } from '@core/views/worktrees'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { defineComponent } from 'vue'
@@ -341,6 +341,14 @@ export interface App {
   // Stacks and their names
   /** Opens PR `o/r#<number>` on its Stack tab. */
   openStack(number: number): Promise<void>
+  /** Opens the stack page of the stack holding PR `o/r#<number>`. */
+  openStackPage(number: number): Promise<void>
+  /** The stack the stack page shows, members top first. Null off a stack page. */
+  stackPage(): { title: string; prs: number[] } | null
+  stackTab(): StackTab
+  showStackTab(tab: StackTab): Promise<void>
+  /** The number of the PR the panes are about, if any. */
+  currentPr(): number | null
   /** The stack the open PR is in, its PRs top first, or null when it's in none. */
   stack(): { title: string; prs: number[] } | null
   /** Steps to the next PR of the open stack that's the viewer's move, wrapping around. */
@@ -780,7 +788,8 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       const current = workspace.selection.value
       const threadKey = workspace.selectedThreadKey.value
       if (current.kind === 'folder') return { kind: 'folder', id: current.id, threadKey }
-      if (current.kind === 'pr') return { kind: 'pr', prKey: current.prKey, threadKey }
+      if (current.kind === 'pr' || current.kind === 'stack')
+        return { kind: current.kind, prKey: current.prKey, threadKey }
       return { kind: current.kind, threadKey }
     },
     startingPoint: () => startingPoint.choice.value,
@@ -1140,6 +1149,20 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       workspace.prTab.value = 'stack'
       await settle()
     },
+    async openStackPage(number) {
+      workspace.openStack(`o/r#${number}`)
+      await settle()
+    },
+    stackPage() {
+      const current = workspace.selectedStack.value
+      return current && { title: current.title, prs: current.members.map(m => m.pr.number) }
+    },
+    stackTab: () => workspace.stackTab.value,
+    async showStackTab(tab) {
+      workspace.stackTab.value = tab
+      await settle()
+    },
+    currentPr: () => workspace.currentPr.value?.number ?? null,
     stack() {
       const current = workspace.currentStack.value
       return current && { title: current.title, prs: current.members.map(m => m.pr.number) }

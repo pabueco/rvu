@@ -9,7 +9,7 @@ import type { LocalWorktree } from '@core/domain/worktrees'
 import type { Draft } from '@core/drafts/drafts'
 import { emptyLocalState, type LocalState } from '@core/domain/threadView'
 import type { RepoSuggestion } from '@core/sync/interfaces'
-import type { PrTab, Selection } from '@core/views/selection'
+import type { PrTab, Selection, StackTab } from '@core/views/selection'
 import { useActionRuns } from '~/composables/useActionRuns'
 import { useAppDialogs } from '~/composables/useAppDialogs'
 import { useDrafts } from '~/composables/useDrafts'
@@ -39,6 +39,7 @@ export interface WorkspaceSeed {
   selection?: Selection
   selectedThreadKey?: string | null
   prTab?: PrTab
+  stackTab?: StackTab
   localBranches?: Record<string, LocalBranch[]>
   repoLabels?: Record<string, RepoLabel[]>
   mentionables?: Record<string, MentionableUser[]>
@@ -100,6 +101,7 @@ export function resetWorkspace() {
   workspace.goneHeads.value = new Set()
   workspace.arrivedAt.value = null
   workspace.prTab.value = 'conversation'
+  workspace.stackTab.value = 'prs'
   workspace.reloading.value = false
   workspace.refreshingPr.value = null
   workspace.openedAt.value = { messageId: null }
@@ -184,6 +186,7 @@ export function seedWorkspace(seed: WorkspaceSeed) {
   if (seed.selection) workspace.selection.value = seed.selection
   if (seed.selectedThreadKey !== undefined) workspace.selectedThreadKey.value = seed.selectedThreadKey
   if (seed.prTab) workspace.prTab.value = seed.prTab
+  if (seed.stackTab) workspace.stackTab.value = seed.stackTab
   if (seed.localBranches) workspace.localBranches.value = seed.localBranches
   if (seed.repoLabels) workspace.repoLabels.value = seed.repoLabels
   if (seed.mentionables) workspace.mentionables.value = seed.mentionables
