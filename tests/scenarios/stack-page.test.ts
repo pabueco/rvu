@@ -291,15 +291,19 @@ describe('stack pages', () => {
     expect(app.place()).toMatchObject({ kind: 'stack', prKey: 'o/r#3' })
   })
 
-  it("the stack's menu copies its links bottom first and its top's checkout", async () => {
+  it("the stack's menu copies its links bottom first, its top's checkouts and its name", async () => {
     const world = await worldWithStack()
     const app = await boot(world)
     await app.openStackPage(2)
     await app.stackMenu('copy links')
     await app.stackMenu('copy checkout')
+    await app.stackMenu('copy local checkout')
+    await app.stackMenu('copy name')
     expect(world.copied).toEqual([
       [1, 2, 3].map(n => `https://github.com/o/r/pull/${n}`).join('\n'),
       'gh pr checkout 3',
+      'git switch b3',
+      'Stack #1',
     ])
   })
 

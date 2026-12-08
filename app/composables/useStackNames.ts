@@ -1,12 +1,16 @@
 import {
   cleanStackName,
+  findStackName,
   stackFingerprint,
   stackNameRequest,
   unnamedStacks,
+  withoutStackName,
   withStackName,
+  type SavedStackName,
 } from '@core/domain/stackNames'
 import { LlmError } from '@core/llm/provider'
 import type { SidebarStack } from '@core/views/sidebar'
+import type { StackView } from '@core/views/stacks'
 import { STACK_NAMING_DEBOUNCE_MS } from '~/lib/time'
 import { stackNameStylePreference } from './preferences/settings'
 import { llmQueue, stackNamesEnabled } from './useLlm'
@@ -14,6 +18,9 @@ import { useWorkspace } from './useWorkspace'
 import { services, whenReady } from './workspace/services'
 
 const SETTING_PREFIX = 'stackNames:'
+const NO_NEW_NAME = 'No new name came back, so the name stays.'
+/** Ahead of the background naming, whose priorities are the roles' order. */
+const ASKED_PRIORITY = -1
 
 /**
  * Stacks that didn't get a usable name, by what was asked. A refused prompt
@@ -24,9 +31,23 @@ const asking = new Set<string>()
 let initialized = false
 
 const namingStyle = stackNameStylePreference.ref
+/** The stack whose name is being made again, for its button's spinner. */
+const regeneratingKey = ref<string | null>(null)
+
+/** Replaces the stack's saved name with `next`, or drops it, and forgets names no open PR has. */
+async function storeStackName(repo: string, prKeys: string[], next: SavedStackName | null) {
+  const { savedStackNames, snapshots } = useWorkspace()
+  const open = new Set<string>()
+  for (const { pr } of snapshots.value.values()) {
+    if (pr.repo === repo && pr.status === 'open') open.add(pr.key)
+  }
+  const rest = withoutStackName(savedStackNames.value[repo] ?? [], prKeys)
+  const saved = next ? withStackName(rest, next, open) : rest
+  savedStackNames.value = { ...savedStackNames.value, [repo]: saved }
+  await services().store.setSetting(`${SETTING_PREFIX}${repo}`, saved)
+}
 
 async function nameStack(repo: string, stack: SidebarStack, priority: number) {
-  const { savedStackNames, snapshots } = useWorkspace()
   const key = stackFingerprint(stack)
   if (asking.has(key)) return
   asking.add(key)
@@ -49,17 +70,8 @@ async function nameStack(repo: string, stack: SidebarStack, priority: number) {
     // Turned off while this was running.
     if (!stackNamesEnabled.value) return
 
-    const open = new Set<string>()
-    for (const { pr } of snapshots.value.values()) {
-      if (pr.repo === repo && pr.status === 'open') open.add(pr.key)
-    }
-    const next = withStackName(
-      savedStackNames.value[repo] ?? [],
-      { name, prKeys: stack.allMembers.map(m => m.pr.key), by: 'llm' },
-      open,
-    )
-    savedStackNames.value = { ...savedStackNames.value, [repo]: next }
-    await services().store.setSetting(`${SETTING_PREFIX}${repo}`, next)
+    const prKeys = stack.allMembers.map(m => m.pr.key)
+    await storeStackName(repo, prKeys, { name, prKeys, by: 'llm' })
   } catch (error) {
     const kind = error instanceof LlmError ? error.kind : null
     // Neither says anything about this stack, so it can be asked again.
@@ -86,19 +98,61 @@ async function loadSaved() {
   const { store } = services()
   const loaded: typeof savedStackNames.value = {}
   for (const repo of repos.value) {
-    loaded[repo] = (await store.getSetting(`${SETTING_PREFIX}${repo}`)) ?? []
+    // Names saved before typed ones existed were all made by the model.
+    const saved = (await store.getSetting<Partial<SavedStackName>[]>(`${SETTING_PREFIX}${repo}`)) ?? []
+    loaded[repo] = saved.map(entry => ({ by: 'llm', ...entry }) as SavedStackName)
   }
   savedStackNames.value = loaded
 }
 
+/** Names the viewer typed stay. */
 async function regenerateStackNames() {
   const { repos, savedStackNames } = useWorkspace()
   const { store } = services()
   llmQueue.clear()
   failed.clear()
-  savedStackNames.value = {}
-  await Promise.all(repos.value.map(repo => store.setSetting(`${SETTING_PREFIX}${repo}`, [])))
+  const typed = Object.fromEntries(
+    repos.value.map(repo => [repo, (savedStackNames.value[repo] ?? []).filter(entry => entry.by === 'you')]),
+  )
+  savedStackNames.value = typed
+  await Promise.all(repos.value.map(repo => store.setSetting(`${SETTING_PREFIX}${repo}`, typed[repo])))
   nameMissing()
+}
+
+/** Saves the name the viewer typed. An empty one drops the stack's name, so it's named as before. */
+async function renameStack(stack: StackView, name: string) {
+  const prKeys = stack.members.map(m => m.pr.key)
+  const typed = name.replace(/\s+/g, ' ').trim()
+  await storeStackName(stack.repo, prKeys, typed ? { name: typed, prKeys, by: 'you' } : null)
+}
+
+/**
+ * Asks for a different name for this one stack, ahead of the background naming. The current
+ * name stays until the new one arrives, and throws when none does.
+ */
+async function regenerateStackName(stack: StackView) {
+  const { savedStackNames } = useWorkspace()
+  const prKeys = stack.members.map(m => m.pr.key)
+  const current = findStackName(prKeys, savedStackNames.value[stack.repo] ?? [])?.name
+
+  regeneratingKey.value = stack.key
+  let name: string | null
+  try {
+    const request = stackNameRequest(
+      stack.members.map(m => m.title),
+      namingStyle.value,
+      current,
+    )
+    name = cleanStackName(await llmQueue.request(`regenerate:${stack.key}`, request, ASKED_PRIORITY))
+  } catch (error) {
+    if (error instanceof LlmError && error.kind === 'unavailable') void useLlm().refreshStatus()
+    throw new Error(NO_NEW_NAME, { cause: error })
+  } finally {
+    regeneratingKey.value = null
+  }
+
+  if (!name || name === current) throw new Error(NO_NEW_NAME)
+  await storeStackName(stack.repo, prKeys, { name, prKeys, by: 'llm' })
 }
 
 /** Names already made stay. Stacks the old style failed on get another try. */
@@ -134,5 +188,12 @@ function init() {
 /** Keeps stacks named in the background. `app.vue` starts it. */
 export function useStackNames() {
   init()
-  return { regenerateStackNames, namingStyle, setNamingStyle }
+  return {
+    regenerateStackNames,
+    renameStack,
+    regenerateStackName,
+    regeneratingKey: readonly(regeneratingKey),
+    namingStyle,
+    setNamingStyle,
+  }
 }

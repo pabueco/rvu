@@ -17,7 +17,7 @@ import {
 import type { PrProgress } from '@core/domain/prProgress'
 import { titleParserFor } from '@core/domain/prTitle'
 import { deriveRole, isAuthor, type PrRole } from '@core/domain/roles'
-import { findStackName } from '@core/domain/stackNames'
+import { shownStackName } from '@core/domain/stackNames'
 import { isYourMove } from '@core/domain/stackTurn'
 import { DEFAULT_POLICY, hasGraphiteComment, type StatePolicy } from '@core/domain/threadState'
 import { deriveThreadViews, type ThreadView } from '@core/domain/threadView'
@@ -126,9 +126,7 @@ const repoInputs = computed<SidebarInput[]>(() => {
     titleParser: titleParser.value,
     reviewBots: reviewBots.value,
     requireAllApprovals: requireAllApprovals.value,
-    stackName: stackNamesEnabled.value
-      ? keys => findStackName(keys, savedStackNames.value[repo] ?? [])?.name ?? null
-      : undefined,
+    stackName: keys => shownStackName(keys, savedStackNames.value[repo] ?? [], stackNamesEnabled.value),
   }))
 })
 
