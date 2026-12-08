@@ -37,12 +37,13 @@ const title = computed(() => {
   return { kind: 'stack', title: stack.title, where: `${repo} · ${plural(prKeys.length, 'PR')}` } as const
 })
 
-/** Each section with its PR's heading, when it has one. */
+/** Each section with its PR's heading, when it has one. Sections after the first stand apart. */
 const sections = computed(() =>
-  props.entry.sections.map(section => {
+  props.entry.sections.map((section, index) => {
     const header = section.pr && prHeaderOf(section.pr.prKey)
     const heading = section.pr && header ? { ...section.pr, header } : null
-    return { key: section.key, lines: section.lines, heading }
+    const spacing = index > 0 ? 'mt-3' : heading ? 'mt-1' : ''
+    return { key: section.key, lines: section.lines, heading, spacing }
   }),
 )
 
@@ -96,7 +97,7 @@ const TITLE_LINK =
       </AppTooltip>
     </div>
 
-    <div v-for="section in sections" :key="section.key" :class="{ 'mt-3': section.heading }">
+    <div v-for="section in sections" :key="section.key" :class="section.spacing">
       <div v-if="section.heading" class="flex min-w-0 items-center gap-2 text-sm">
         <StackPlace :place="section.heading.place" :pr="section.heading.header" />
         <!-- A stack holds open PRs only, so its PR opens in PR view. -->
