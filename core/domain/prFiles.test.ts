@@ -8,6 +8,7 @@ import {
   pathsOf,
   shownSource,
   sourceShowsPlace,
+  statsOf,
   syncStatus,
   type FileChange,
   type SourceState,
@@ -27,6 +28,17 @@ describe('pathsOf', () => {
   it('lists each path, and where a renamed file was before', () => {
     const renamed = { ...file('new.ts', 'abc', 'renamed'), previousPath: 'old.ts' }
     expect(pathsOf([file('a.ts', 'x'), renamed])).toEqual(['a.ts', 'new.ts', 'old.ts'])
+  })
+})
+
+describe('statsOf', () => {
+  it('counts the files and adds up their lines', () => {
+    const files = [
+      { ...file('a.ts', 'x'), additions: 3, deletions: 1 },
+      { ...file('b.ts', null, 'removed'), additions: 0, deletions: 7 },
+    ]
+    expect(statsOf(files)).toEqual({ changedFiles: 2, additions: 3, deletions: 8 })
+    expect(statsOf([])).toEqual({ changedFiles: 0, additions: 0, deletions: 0 })
   })
 })
 

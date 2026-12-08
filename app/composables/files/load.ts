@@ -23,7 +23,7 @@ import { services } from '../workspace/services'
 /** How many PRs looked at last are kept, to show again at once while they reload. */
 const RECENT_SIZE = 20
 
-type Loaded<T> = { status: 'loading' } | { status: 'ready'; value: T } | { status: 'failed'; error: string }
+export type Loaded<T> = { status: 'loading' } | { status: 'ready'; value: T } | { status: 'failed'; error: string }
 
 export type LocalUnavailable = 'no_checkout' | 'no_branch' | 'no_base'
 
@@ -258,8 +258,10 @@ async function loadAll(pr: PullRequest, current: number) {
   if (remote) await handOverPushedMarks(pr, current)
 }
 
+/** A PR's Files tab, or a stack page's. */
 export const shown = computed(() => {
-  const { selection, prTab } = useWorkspace()
+  const { selection, prTab, stackTab } = useWorkspace()
+  if (selection.value.kind === 'stack') return stackTab.value === 'files'
   return selection.value.kind === 'pr' && prTab.value === 'files'
 })
 
@@ -267,6 +269,9 @@ export const localVersion = computed(() => (state.value?.local.status === 'ready
 
 /** Paths whose local content differs from the host's, which needs no fetch: blob ids say it. */
 export const differing = computed(() => {
+  // A stack's files are read from the checkout alone, and the loader's state may hold another PR.
+  if (useWorkspace().currentSubject.value?.kind === 'stack') return new Set<string>()
+
   const remote = state.value?.remote
   const local = localVersion.value
   return remote?.status === 'ready' && local ? differingPaths(remote.value, local.files) : new Set<string>()
@@ -275,7 +280,7 @@ export const differing = computed(() => {
 /** Local and the difference only show something Remote doesn't when a file differs. */
 export const localDiffers = computed(() => differing.value.size > 0)
 
-/** Whether the PR on screen changes the same files the same way locally as on remote, once both are in. */
+/** Whether the PR or stack on screen changes the same files the same way locally as on remote, once both are in. */
 export const content = computed<ContentCheck | null>(() => {
   const { currentPr } = useWorkspace()
   const current = state.value
@@ -333,7 +338,10 @@ export function reload() {
   if (shown.value && pr) void load(pr)
 }
 
+/** A stack's combined diff is only ever GitHub's heads, read from the checkout. */
 export const source = computed<FileSource>(() => {
+  if (useWorkspace().currentSubject.value?.kind === 'stack') return 'remote'
+
   const current = state.value
   return shownSource(
     preferredSource.value,

@@ -3,7 +3,7 @@ import { firstChangedLine } from '@core/domain/prFiles'
 import { checkoutCommand, githubFileUrl, localCheckoutCommand, prWebUrl, type Provider } from '@core/domain/prLinks'
 import { prStateChanges, type ChangeablePrState } from '@core/domain/prStatus'
 import { openReviewRequests } from '@core/domain/reviewers'
-import { isAuthor, isDirectlyRequested } from '@core/domain/roles'
+import { canReview as canReviewPr, isAuthor, isDirectlyRequested } from '@core/domain/roles'
 import type { PullRequest, ReviewVerdict } from '@core/domain/types'
 import { threadForAgent } from '@core/domain/threadForAgent'
 import { withLabels, withoutPendingReview, withPrState, withReviewRequests, withTitle } from '@core/domain/unconfirmed'
@@ -15,7 +15,7 @@ import { useCopy } from './useCopy'
 import { useDrafts } from './useDrafts'
 import { useEditor } from './useEditor'
 import { usePreferences } from './usePreferences'
-import { usePrFiles } from './usePrFiles'
+import { useFiles } from './useFiles'
 import { useThreadAndFileOnScreen } from './useThreadAndFileOnScreen'
 import { requestReplyFocus } from './useThreadNavigation'
 import { useWorkspace } from './useWorkspace'
@@ -33,8 +33,7 @@ function reviewersChangedToast(added: string[], removed: string[]) {
   return { title: `Asked ${handles(added)} for review`, description: stopped && `${stopped}.` }
 }
 
-const { currentPr, selectedThread, selection, providerOf, hostNameOf, threadUrlFor, viewer, snapshots, repoLabels } =
-  useWorkspace()
+const { currentPr, selection, providerOf, hostNameOf, threadUrlFor, viewer, snapshots, repoLabels } = useWorkspace()
 const { checkouts } = usePreferences()
 const onScreen = useThreadAndFileOnScreen()
 
@@ -77,8 +76,8 @@ export const titleEditRequest = readonly(titleRequests)
 const descriptionRequest = shallowRef<{ prKey: string } | null>(null)
 export const descriptionEditRequest = readonly(descriptionRequest)
 
-/** The host doesn't let anyone review their own PR. */
-const canReview = computed(() => currentPr.value?.status === 'open' && Boolean(viewer.value) && !isMine.value)
+/** Whether the viewer may review the PR on screen. */
+const canReview = computed(() => Boolean(currentPr.value && canReviewPr(currentPr.value, viewer.value)))
 const reviewRequested = computed(() => {
   const snapshot = currentPr.value && snapshots.value.get(currentPr.value.key)
   return Boolean(snapshot && viewer.value && isDirectlyRequested(snapshot, viewer.value))
@@ -230,7 +229,8 @@ export function usePrCommands() {
     const pr = currentPr.value
     const view = pr && (findThread(`${pr.key}:description`) ?? mainThread.value)
     if (!pr || !view) return
-    if (selection.value.kind === 'folder') await openInPrView(view)
+    // A stack page's conversation, like a folder, leaves descriptions out.
+    if (selection.value.kind === 'folder' || selection.value.kind === 'stack') await openInPrView(view)
     else await openThread(view)
     // Its editor only exists after the next render.
     await nextTick()
@@ -276,7 +276,7 @@ export function usePrCommands() {
 
   /** Reads the PR again now, rather than when a sync gets to it. */
   async function refresh() {
-    usePrFiles().reload()
+    useFiles().reload()
     await attempt(refreshCurrentPr)
   }
 
@@ -291,7 +291,8 @@ export function usePrCommands() {
 
   return {
     openPrView: () => {
-      if (selection.value.kind === 'folder' && selectedThread.value) void openInPrView(selectedThread.value)
+      const { kind } = selection.value
+      if ((kind === 'folder' || kind === 'stack') && onScreen.thread.value) void openInPrView(onScreen.thread.value)
     },
     provider,
     hostName,

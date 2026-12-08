@@ -4,7 +4,8 @@ import type { CommentItem } from '@core/views/diffComments'
 
 defineProps<{
   item: CommentItem
-  pr: PullRequest
+  /** Null in a stack's diff, which has no new comments. */
+  pr: PullRequest | null
   hunks: string | null
   collapsed: boolean
   /** The viewer's reply is waiting in this thread. */
@@ -47,7 +48,7 @@ function onFocusOut(event: FocusEvent) {
       @toggle="emit('toggle')"
     />
     <FilesNewCommentBox
-      v-else
+      v-else-if="pr"
       :draft="item.draft"
       :pr="pr"
       :hunks="hunks"

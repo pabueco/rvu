@@ -8,6 +8,7 @@ import { shortcutKeys } from '~/lib/shortcuts'
 const props = defineProps<{ view: ThreadView; reason: string }>()
 
 const commands = usePrCommands()
+const { openInPrView } = useWorkspace()
 const copy = useCopy()
 
 const isDescription = computed(() => props.view.thread.kind === 'description')
@@ -20,6 +21,8 @@ const subject = computed(() => {
   if (kind === 'description') return 'Description'
   return ''
 })
+
+const place = useStackPlace(() => props.view.pr.key)
 
 const lines = computed(() => lineSpan(props.view.thread.lineRange))
 
@@ -48,6 +51,8 @@ const menu = computed(() => {
     <AppTooltip v-if="!isDescription" :text="reason">
       <StateBadge :state="view.state" class="shrink-0" />
     </AppTooltip>
+
+    <StackPlace v-if="place !== null" openable :place="place" :pr="view.pr" @open="openInPrView(view)" />
 
     <div class="flex-1 min-w-0 flex">
       <CodePath v-if="view.thread.path" :path="view.thread.path" :lines="lines" @copy="commands.copyPath" />

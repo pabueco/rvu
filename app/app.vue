@@ -21,7 +21,7 @@ if (!isPanel) {
   useCodeDisplay()
   useWorktrees()
   useWorktreesPage()
-  usePrFiles()
+  useFiles()
   useStacks()
   usePrSelection()
 }

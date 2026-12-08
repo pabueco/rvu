@@ -22,10 +22,11 @@ let anchor: string | null = null
 /** Taken when the composable is set up, as `useToast` only works there. */
 type Toast = ReturnType<typeof useToast>
 
-/** The Stack tab of one stack, or the Overview: where PRs can be selected, and leaving it ends selecting. */
+/** A stack page's PRs tab or the Overview: where PRs can be selected, and leaving it ends selecting. */
 const screen = computed(() => {
-  const { selection, currentStack } = useWorkspace()
-  if (useStacks().shown.value) return `stack:${currentStack.value?.key}`
+  const { selection, selectedStack } = useWorkspace()
+  const stacks = useStacks()
+  if (stacks.prsShown.value) return `stack:${selectedStack.value?.key}`
   return selection.value.kind === 'overview' ? 'overview' : null
 })
 
@@ -188,7 +189,7 @@ function init() {
   })
 }
 
-/** Selecting PRs on the Stack tab or the Overview, and changing them together. */
+/** Selecting PRs on a stack page or the Overview, and changing them together. */
 export function usePrSelection() {
   init()
   const toast = useToast()

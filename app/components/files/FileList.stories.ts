@@ -20,7 +20,7 @@ import { inFrame } from '../../../.storybook/frame'
 import { withWorkspace } from '../../../.storybook/workspace'
 import { checkoutsPreference } from '~/composables/preferences/settings'
 import { useCollapsed } from '~/composables/useCollapsed'
-import { usePrFiles } from '~/composables/usePrFiles'
+import { useFiles } from '~/composables/useFiles'
 import { useStartingPoint } from '~/composables/useStartingPoint'
 import FileList from './FileList.vue'
 
@@ -37,7 +37,7 @@ const meta = preview.meta({
       files: fileTexts,
       history: prFilesHistory,
       // The picked file outlives a story, so each one picks its own.
-      setup: () => usePrFiles().select('server/export.ts'),
+      setup: () => useFiles().select('server/export.ts'),
     }),
   ],
   parameters: { layout: 'fullscreen' },

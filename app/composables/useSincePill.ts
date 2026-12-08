@@ -1,3 +1,4 @@
+import { isYourMove } from '@core/domain/stackTurn'
 import { pillLabel, pillPushes } from '@core/views/sincePill'
 import { suggestionChanges } from './usePrSummary'
 import { useStartingPoint } from './useStartingPoint'
@@ -5,8 +6,16 @@ import { useWorkspace } from './useWorkspace'
 
 /** The pill before the starting point picker: on All changes, it offers the reference someone else pushed code since (spec §2). */
 export function useSincePill() {
-  const { viewer, currentProgress } = useWorkspace()
+  const { viewer, currentProgress, currentSubject } = useWorkspace()
   const { choice, suggestion, words, pick } = useStartingPoint()
+
+  /** Blue when it's the viewer's move: on the PR, or on any of the stack's PRs. */
+  const yourMove = computed(() => {
+    const subject = currentSubject.value
+    if (subject?.kind === 'stack') return subject.stack.members.some(m => isYourMove(m.turn))
+
+    return currentProgress.value?.tone === 'action'
+  })
 
   const pill = computed<{ label: string; color: 'primary' | 'neutral' } | null>(() => {
     const suggested = suggestion.value
@@ -18,7 +27,7 @@ export function useSincePill() {
 
     return {
       label: pillLabel(count, suggested.choice, words.value),
-      color: currentProgress.value?.tone === 'action' ? 'primary' : 'neutral',
+      color: yourMove.value ? 'primary' : 'neutral',
     }
   })
 

@@ -18,6 +18,7 @@ import {
   needsYouSinceByPr,
   prView,
   runView,
+  stackView,
   THREAD_SORTS,
   viewOf,
   waitingView,
@@ -654,33 +655,68 @@ describe('longestWaitingFirst', () => {
   })
 })
 
+const lookup = { key: 'o/r#1', title: 'Session refresh', prKeys: ['o/r#3', 'o/r#2', 'o/r#1'] }
+
 describe('viewOf', () => {
   const prs = new Map([['o/r#7', pr(7, { title: 'Fix it' })]])
   const prOf = (key: string) => prs.get(key)
 
   it('lists the inbox and waiting folders by their views', () => {
-    expect(viewOf({ kind: 'folder', id: 'inbox' }, prOf)).toBe(inboxView)
-    expect(viewOf({ kind: 'folder', id: 'waiting' }, prOf)).toBe(waitingView)
+    expect(viewOf({ kind: 'folder', id: 'inbox' }, prOf, () => null)).toBe(inboxView)
+    expect(viewOf({ kind: 'folder', id: 'waiting' }, prOf, () => null)).toBe(waitingView)
   })
 
   it('has no thread view for the other folders', () => {
-    expect(viewOf({ kind: 'folder', id: 'drafts' }, prOf)).toBeNull()
-    expect(viewOf({ kind: 'folder', id: 'actions' }, prOf)).toBeNull()
+    expect(viewOf({ kind: 'folder', id: 'drafts' }, prOf, () => null)).toBeNull()
+    expect(viewOf({ kind: 'folder', id: 'actions' }, prOf, () => null)).toBeNull()
   })
 
   it('lists a PR by its own view, titled with its number', () => {
-    const view = viewOf({ kind: 'pr', prKey: 'o/r#7' }, prOf)
+    const view = viewOf({ kind: 'pr', prKey: 'o/r#7' }, prOf, () => null)
     expect(view?.id).toBe('pr:o/r#7')
     expect(view?.title).toBe('#7 Fix it')
   })
 
   it('has none for a PR that is gone', () => {
-    expect(viewOf({ kind: 'pr', prKey: 'o/r#8' }, prOf)).toBeNull()
+    expect(viewOf({ kind: 'pr', prKey: 'o/r#8' }, prOf, () => null)).toBeNull()
+  })
+
+  it('lists a stack page by its stack’s view', () => {
+    const view = viewOf({ kind: 'stack', prKey: 'o/r#3' }, prOf, () => lookup)
+    expect(view?.id).toBe('stack:o/r#1')
+    expect(view?.title).toBe('Session refresh')
+  })
+
+  it('has none for a stack page whose PR is in no stack', () => {
+    expect(viewOf({ kind: 'stack', prKey: 'o/r#3' }, prOf, () => null)).toBeNull()
   })
 
   it('has none for a page', () => {
-    expect(viewOf({ kind: 'overview' }, prOf)).toBeNull()
-    expect(viewOf({ kind: 'worktrees' }, prOf)).toBeNull()
+    expect(viewOf({ kind: 'overview' }, prOf, () => null)).toBeNull()
+    expect(viewOf({ kind: 'worktrees' }, prOf, () => null)).toBeNull()
+  })
+})
+
+describe('stackView', () => {
+  it('lists every member’s threads in the state sections, main threads too, and no descriptions', () => {
+    const [p1, p2, p3, p9] = [pr(1), pr(2), pr(3), pr(9)] as [PullRequest, PullRequest, PullRequest, PullRequest]
+    const code1 = thread(p1.key, 'c1')
+    const main3 = main(p3.key)
+    const views = derive([
+      snap(p1, [code1], [message(code1, '2026-01-01T10:00:00Z')]),
+      snap(p2, [], [description(p2, 'anna', 'Why this?')]),
+      snap(p3, [main3], [message(main3, '2026-01-01T11:00:00Z')]),
+      snap(p9, [thread(p9.key, 'c9')]),
+    ])
+
+    const groups = runView(stackView(lookup), views)
+    const listed = groups.flatMap(g => g.threads)
+
+    expect(listed.map(t => t.thread.key)).toEqual(expect.arrayContaining([code1.key, main3.key]))
+    expect(listed.some(t => t.pr.key === p9.key)).toBe(false)
+    expect(listed.some(t => t.thread.kind === 'description')).toBe(false)
+    // Only state sections: none of a PR's unlabelled description and main groups.
+    expect(groups.every(g => g.label !== null)).toBe(true)
   })
 })
 

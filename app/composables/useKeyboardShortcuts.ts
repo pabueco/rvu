@@ -9,7 +9,7 @@ import { useAttempt } from './useAttempt'
 import { useFind } from './useFind'
 import { usePrCommands } from './usePrCommands'
 import { usePreferences } from './usePreferences'
-import { usePrFiles } from './usePrFiles'
+import { useFiles } from './useFiles'
 import { usePrSelection } from './usePrSelection'
 import { useStacks } from './useStacks'
 import { useThreadAndFileOnScreen } from './useThreadAndFileOnScreen'
@@ -21,6 +21,7 @@ import { useWorktreesPage } from './useWorktreesPage'
 export function useShortcutActions(): Record<ShortcutId, () => void> {
   const {
     selectedThread,
+    currentPr,
     currentStack,
     mainThread,
     select,
@@ -29,6 +30,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     goForward,
     reload,
     prTab,
+    stackTab,
     selection,
     filterableFolder,
   } = useWorkspace()
@@ -49,7 +51,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     setRunPanelCollapsed,
   } = usePreferences()
   const navigation = useThreadNavigation()
-  const files = usePrFiles()
+  const files = useFiles()
   const onScreen = useThreadAndFileOnScreen()
   const stacks = useStacks()
   const worktreesPage = useWorktreesPage()
@@ -70,14 +72,27 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     return true
   }
 
+  /** A stack page has tabs of the same names, so G C and G F work there too. */
   function showTab(tab: PrTab) {
-    if (tab === 'stack' && !currentStack.value) return
+    if (selection.value.kind === 'stack') {
+      stackTab.value = tab
+      return
+    }
     if (ensurePrView()) prTab.value = tab
+  }
+
+  /** On a stack page, shows its PRs. Elsewhere opens the stack of the PR on screen, if it has one. */
+  function goStack() {
+    if (selection.value.kind === 'stack') {
+      stackTab.value = 'prs'
+      return
+    }
+    if (currentPr.value && currentStack.value) stacks.page.openFrom(currentPr.value.key)
   }
 
   /** The list in front of the viewer, which `j`, `k` and `n` move through. */
   function listOnScreen(): { step: (direction: 1 | -1) => void; next: () => void } {
-    if (stacks.shown.value) return { step: stacks.step, next: stacks.nextYours }
+    if (stacks.prsShown.value) return { step: stacks.page.step, next: stacks.page.nextYours }
     if (files.shown.value) return { step: files.step, next: files.selectNextUnseen }
     if (selection.value.kind === 'overview') return { step: stacks.overview.step, next: stacks.overview.nextYours }
     // Nothing there needs the viewer, so `n` has nothing to go to.
@@ -107,6 +122,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     goOverview: () => select({ kind: 'overview' }),
     goWorktrees: () => select({ kind: 'worktrees' }),
     openHighlighted: () => {
+      if (stacks.prsShown.value) stacks.page.openHighlighted(prSelection)
       if (selection.value.kind === 'overview') stacks.overview.openHighlighted(prSelection)
       if (selection.value.kind === 'worktrees') worktreesPage.openHighlighted()
     },
@@ -116,7 +132,9 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     goPrView: commands.openPrView,
     goConversation: () => showTab('conversation'),
     goFiles: () => showTab('files'),
-    goStack: () => showTab('stack'),
+    goStack,
+    stackUp: () => stacks.stepPr('up'),
+    stackDown: () => stacks.stepPr('down'),
     toggleSelecting: () => {
       if (prSelection.canSelect.value) prSelection.setSelecting(!prSelection.selecting.value)
     },

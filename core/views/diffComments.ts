@@ -83,6 +83,12 @@ export function diffThreadsOf(
   return [...threads, ...pendingOnly]
 }
 
+/**
+ * Outdated on its own PR: GitHub no longer has its lines at the PR's head. Not the same as having
+ * no place in the diff on screen, which a stack's combined diff can't always give it.
+ */
+export const isOutdated = (thread: DiffThread) => thread.view !== null && placeOf(thread.view.thread) === null
+
 /** Hidden comments say nothing about who took part. */
 function authorsOf(snapshot: PullSnapshot, threadKey: string, ignoredLogins: string[]): Actor[] {
   return snapshot.events

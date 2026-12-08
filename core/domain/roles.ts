@@ -18,6 +18,10 @@ export const ROLE_LABELS: Record<PrRole, string> = {
 export const isAuthor = (pr: Pick<PullRequest, 'author'>, viewer: Pick<Viewer, 'login'>) =>
   sameLogin(pr.author?.login, viewer.login)
 
+/** The host doesn't let anyone review their own PR, nor a closed one. */
+export const canReview = (pr: Pick<PullRequest, 'author' | 'status'>, viewer: Pick<Viewer, 'login'> | null) =>
+  pr.status === 'open' && viewer !== null && !isAuthor(pr, viewer)
+
 export function isDirectlyRequested(
   s: Pick<PullSnapshot, 'pr' | 'events' | 'reviewRequestedAt'>,
   viewer: Viewer,

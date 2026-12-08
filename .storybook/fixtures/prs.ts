@@ -8,7 +8,7 @@ import type {
   PullSnapshot,
   ThreadRecord,
 } from '@core/domain/types'
-import { anna, ciBot, jonas, lee, linearBot, sam } from './people'
+import { anna, ciBot, coderabbit, jonas, lee, linearBot, sam } from './people'
 import { daysAgo, hoursAgo, minutesAgo } from './time'
 
 export const WEB = 'acme/web'
@@ -145,6 +145,7 @@ const refreshTokens = prIn(WEB, 42, {
   title: 'Refresh tokens before they expire',
   author: sam,
   baseRef: 'sam/session-store',
+  baseOid: 'h41',
   headRef: 'sam/refresh-tokens',
   createdAt: daysAgo(2),
   updatedAt: minutesAgo(40),
@@ -157,6 +158,7 @@ const sessionBanner = prIn(WEB, 43, {
   author: sam,
   isDraft: true,
   baseRef: 'sam/refresh-tokens',
+  baseOid: 'h42',
   headRef: 'sam/session-banner',
   createdAt: hoursAgo(20),
   updatedAt: hoursAgo(5),
@@ -265,6 +267,51 @@ export const sessionStoreWithComments: PullSnapshot = {
     said(sessionStoreAsked, jonas, minutesAgo(30), 'Can this return the reason it was null?'),
   ],
 }
+
+/**
+ * The viewer's stack with threads on each PR: Anna's question on #41 waits on them, a bot's
+ * note on #42, and on #43 a message on its main thread and a note on its banner. For the stack
+ * page's Conversation and Files.
+ */
+const sessionStoreQuestion = codeThread(sessionStore, 'T41c', 'app/session/store.ts', 22, HUNK)
+const refreshTokensNote = codeThread(refreshTokens, 'T42a', 'app/session/refresh.ts', 18, HUNK)
+const BANNER_HUNK = `@@ -0,0 +1,3 @@
++<template>
++  <UAlert title="Your session ended" />
++</template>`
+const sessionBannerNote = codeThread(sessionBanner, 'T43a', 'app/components/SessionBanner.vue', 2, BANNER_HUNK)
+
+export const stackWithThreads: PullSnapshot[] = [
+  {
+    ...snapshotOf.sessionStore,
+    threads: [...snapshotOf.sessionStore.threads, sessionStoreQuestion],
+    events: [
+      ...snapshotOf.sessionStore.events,
+      said(sessionStoreQuestion, anna, minutesAgo(25), 'Does the store need to be async, or is a getter enough?'),
+    ],
+  },
+  {
+    ...snapshotOf.refreshTokens,
+    threads: [...snapshotOf.refreshTokens.threads, refreshTokensNote],
+    events: [
+      ...snapshotOf.refreshTokens.events,
+      said(refreshTokensNote, coderabbit, hoursAgo(1), 'Consider clearing the timer when the session ends.'),
+    ],
+  },
+  {
+    ...snapshotOf.sessionBanner,
+    threads: [...snapshotOf.sessionBanner.threads, sessionBannerNote],
+    events: [
+      said(mainThread(sessionBanner), jonas, minutesAgo(50), 'Should the banner offer to sign in again?'),
+      said(
+        sessionBannerNote,
+        coderabbit,
+        minutesAgo(45),
+        'Screen readers won’t announce this unless it’s a live region.',
+      ),
+    ],
+  },
+]
 
 /**
  * The rate-limit PR with Linear's linkback comment naming its two issues, which PR view lifts

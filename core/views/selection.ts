@@ -4,17 +4,24 @@ import type { FolderId } from './folders'
 export type Selection =
   | { kind: 'folder'; id: FolderId }
   | { kind: 'pr'; prKey: string }
+  /** A stack's page, named by its top PR when opened. */
+  | { kind: 'stack'; prKey: string }
   /** The stacks and PRs the viewer has a part in, of the repo `overviewRepo` picks. */
   | { kind: 'overview' }
   /** Every folder the repos are checked out in. */
   | { kind: 'worktrees' }
 
 /** What PR view shows. It stays as PRs change, so a stack can be read file by file. */
-export type PrTab = 'conversation' | 'files' | 'stack'
+export type PrTab = 'conversation' | 'files'
 
 /** For a saved place, which may name a tab this version no longer has. */
-export const isPrTab = (value: unknown): value is PrTab =>
-  value === 'conversation' || value === 'files' || value === 'stack'
+export const isPrTab = (value: unknown): value is PrTab => value === 'conversation' || value === 'files'
+
+/** What a stack's page shows. */
+export type StackTab = 'prs' | 'conversation' | 'files'
+
+export const isStackTab = (value: unknown): value is StackTab =>
+  value === 'prs' || value === 'conversation' || value === 'files'
 
 /** Where the viewer is, for going back there, and for a restart to open there again. */
 export interface Place {
@@ -22,6 +29,8 @@ export interface Place {
   threadKey: string | null
   /** Missing from places saved before there were tabs. */
   prTab?: PrTab
+  /** Missing from places saved before there were stack pages. */
+  stackTab?: StackTab
 }
 
 /** A page of its own across both panes, with no threads to open. */
@@ -33,6 +42,8 @@ export function sameSelection(a: Selection, b: Selection): boolean {
       return b.kind === 'folder' && a.id === b.id
     case 'pr':
       return b.kind === 'pr' && a.prKey === b.prKey
+    case 'stack':
+      return b.kind === 'stack' && a.prKey === b.prKey
     case 'overview':
       return b.kind === 'overview'
     case 'worktrees':
@@ -49,7 +60,10 @@ export function visitKind(
   next: Place,
   passing: { autoOpened: string | null; steppedTo: string | null },
 ): 'none' | 'push' | 'replace' {
-  const samePlace = sameSelection(current.selection, next.selection) && (current.prTab ?? 'conversation') === next.prTab
+  const samePlace =
+    sameSelection(current.selection, next.selection) &&
+    (current.prTab ?? 'conversation') === next.prTab &&
+    (current.stackTab ?? 'prs') === (next.stackTab ?? 'prs')
   // Going back or forward lands exactly on the entry it went to.
   if (samePlace && current.threadKey === next.threadKey) return 'none'
   // A PR's default thread is part of selecting it, and J/K skim within one place.

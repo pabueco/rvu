@@ -16,7 +16,7 @@ import type { RepoSuggestion } from '@core/sync/interfaces'
 import { collapseKeys } from '@core/views/collapseKeys'
 import type { CommentFilter, CommentMenu } from '@core/views/diffComments'
 import { filesOf } from '@core/views/fileTree'
-import type { PrTab } from '@core/views/selection'
+import type { PrTab, StackTab } from '@core/views/selection'
 import type { WorktreeGroupId } from '@core/views/worktrees'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { defineComponent } from 'vue'
@@ -72,6 +72,9 @@ export type PrCommand =
   | 'copy GitHub link'
   | 'copy title'
   | 'edit description'
+
+/** An item of the stack page's ⋯ menu. */
+export type StackMenuAction = 'copy links' | 'copy checkout' | 'refresh'
 
 /** The states a PR is moved to from its header. */
 export type PrStateTarget = 'open' | 'draft' | 'closed'
@@ -176,6 +179,14 @@ export interface App {
   /** The files listed, in order, and whether each was seen. The difference has no seen. */
   files(): { path: string; seen: SeenState | null }[]
   selectedFile(): string | null
+  /** The places in its stack of the PRs that changed the file, as its row's badges show them. */
+  fileBadges(path: string): number[]
+  /** Whether the stack page's Files tab asks for a local checkout. */
+  needsCheckout(): boolean
+  /** A badge after the stack's file's path in its diff: opens PR `o/r#<number>`'s Files tab at the file. */
+  openFileIn(path: string, number: number): Promise<void>
+  /** The file in front of the viewer, which file keys act on, and whether it was seen. */
+  fileOnScreen(): { path: string; seen: SeenState | null } | null
   /** Ticks the file seen, or not. With `advance`, as from the diff, it goes on to the next unseen file. */
   toggleSeen(path: string, options?: { advance: boolean }): Promise<void>
   nextUnseen(): Promise<void>
@@ -213,6 +224,8 @@ export interface App {
   draftStatus(threadKey: string): { status: DraftStatus; error: string | null } | null
   /** The kind of review the draft is written as, or null for a plain comment or no draft. */
   draftReview(threadKey: string): ReviewVerdict | null
+  /** The labels of the thread's reply box's send buttons, Cmd+Enter's first. */
+  replyActions(threadKey: string): [string, string | null]
   /** Sends the draft now, as a comment or into the viewer's review. Says whether sending started. */
   send(threadKey: string, how?: 'comment' | 'review'): Promise<boolean>
   /** Holds the draft for the PR's next push. */
@@ -339,12 +352,18 @@ export interface App {
   /** Closes the selection bar's label picker, adding and taking off these labels, by id. */
   bulkChangeLabels(added: string[], removed: string[]): Promise<void>
   // Stacks and their names
-  /** Opens PR `o/r#<number>` on its Stack tab. */
-  openStack(number: number): Promise<void>
-  /** The stack the open PR is in, its PRs top first, or null when it's in none. */
-  stack(): { title: string; prs: number[] } | null
-  /** Steps to the next PR of the open stack that's the viewer's move, wrapping around. */
-  nextYoursInStack(): Promise<void>
+  /** Opens the stack page of the stack holding PR `o/r#<number>`. */
+  openStackPage(number: number): Promise<void>
+  /** The stack the stack page shows, members top first. Null off a stack page. */
+  stackPage(): { title: string; prs: number[] } | null
+  stackTab(): StackTab
+  showStackTab(tab: StackTab): Promise<void>
+  /** The number of the PR the panes are about, if any. */
+  currentPr(): number | null
+  /** The number of the PR the stack page's cursor is on, if any. */
+  stackCursor(): number | null
+  /** Runs an item of the stack page's ⋯ menu. */
+  stackMenu(action: StackMenuAction): Promise<void>
   /** The stacks the Overview lists, by the number of the PR at the bottom of each. */
   overviewStacks(): { root: number; title: string; prs: number[]; open: boolean }[]
   /** Opens or closes the stack's row on the Overview. */
@@ -420,7 +439,7 @@ export { MAX_RUNS } from '@core/actions/run'
 
 type Started = Awaited<ReturnType<typeof startApp>>
 type Preferences = Started['preferences']
-type PrFiles = ReturnType<typeof import('~/composables/usePrFiles').usePrFiles>
+type Files = ReturnType<typeof import('~/composables/useFiles').useFiles>
 type StartingPoint = ReturnType<typeof import('~/composables/useStartingPoint').useStartingPoint>
 type ConversationSince = ReturnType<typeof import('~/composables/useConversationSince').useConversationSince>
 type TabCounts = ReturnType<typeof import('~/composables/usePrTabCounts').usePrTabCounts>
@@ -431,14 +450,23 @@ type PrCommands = ReturnType<PrCommandsModule['usePrCommands']>
 type MessageActions = ReturnType<typeof import('~/composables/useMessageActions').useMessageActions>
 type PrSelection = ReturnType<typeof import('~/composables/usePrSelection').usePrSelection>
 type Stacks = ReturnType<typeof import('~/composables/useStacks').useStacks>
+type StackCommands = ReturnType<typeof import('~/composables/useStackCommands').useStackCommands>
 type ThreadNavigation = ReturnType<typeof import('~/composables/useThreadNavigation').useThreadNavigation>
 type WorktreesPage = ReturnType<typeof import('~/composables/useWorktreesPage').useWorktreesPage>
 type WorktreeActions = ReturnType<typeof import('~/composables/useWorktreeActions').useWorktreeActions>
 type AppDialogs = ReturnType<typeof import('~/composables/useAppDialogs').useAppDialogs>
 type Onboarding = ReturnType<typeof import('~/composables/useOnboarding').useOnboarding>
+type ReplyActionsOf = typeof import('~/components/detail/useReplyActions').useReplyActions
+type OnScreen = ReturnType<typeof import('~/composables/useThreadAndFileOnScreen').useThreadAndFileOnScreen>
 type ShortcutActions = ReturnType<typeof import('~/composables/useKeyboardShortcuts').useShortcutActions>
 
 const stepOf = { next: 1, previous: -1 } as const
+
+const stackMenuActions: Record<StackMenuAction, (commands: StackCommands) => Promise<void>> = {
+  'copy links': c => c.copyLinks(),
+  'copy checkout': c => c.copyCheckout(),
+  refresh: c => c.refresh(),
+}
 
 const prCommandActions: Record<PrCommand, (commands: PrCommands) => unknown> = {
   'open PR view': c => c.openPrView(),
@@ -522,7 +550,7 @@ async function startApp() {
   ;(await import('~/composables/useCodeDisplay')).useCodeDisplay()
   ;(await import('~/composables/useWorktrees')).useWorktrees()
   ;(await import('~/composables/useWorktreesPage')).useWorktreesPage()
-  ;(await import('~/composables/usePrFiles')).usePrFiles()
+  ;(await import('~/composables/useFiles')).useFiles()
   ;(await import('~/composables/useStacks')).useStacks()
   ;(await import('~/composables/usePrSelection')).usePrSelection()
   const startFailures = await workspace.start()
@@ -561,7 +589,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     addListener.mockRestore()
   }
   let started: Started
-  let prFiles: PrFiles
+  let files: Files
   let startingPoint: StartingPoint
   let conversationSince: ConversationSince
   let tabCounts: TabCounts
@@ -572,19 +600,25 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
   let prSelection: PrSelection
   let messageActions: MessageActions
   let stacks: Stacks
+  let stackCommands: StackCommands
   let navigation: ThreadNavigation
   let worktreesPage: WorktreesPage
   let worktreeActions: WorktreeActions
   let dialogs: AppDialogs
   let onboarding: Onboarding
   let shortcutActions: ShortcutActions
+  let onScreen: OnScreen
+  let replyActionsOf: ReplyActionsOf
   let updatesHost: VueWrapper | null = null
   try {
     started = await startApp()
     // As the app shell does, so a change GitHub turns down shows as a toast.
     ;(await import('~/composables/useChangeToasts')).useChangeToasts()
     // What components use once the workspace is up. `startApp` already started those that start.
-    prFiles = (await import('~/composables/usePrFiles')).usePrFiles()
+    files = (await import('~/composables/useFiles')).useFiles()
+    onScreen = (await import('~/composables/useThreadAndFileOnScreen')).useThreadAndFileOnScreen()
+    // As a thread's reply box does.
+    replyActionsOf = (await import('~/components/detail/useReplyActions')).useReplyActions
     // As the PR page's tab row does.
     ;(await import('~/composables/usePrSummary')).usePrSummary()
     startingPoint = (await import('~/composables/useStartingPoint')).useStartingPoint()
@@ -597,6 +631,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     prSelection = (await import('~/composables/usePrSelection')).usePrSelection()
     messageActions = (await import('~/composables/useMessageActions')).useMessageActions()
     stacks = (await import('~/composables/useStacks')).useStacks()
+    stackCommands = (await import('~/composables/useStackCommands')).useStackCommands()
     navigation = (await import('~/composables/useThreadNavigation')).useThreadNavigation()
     worktreesPage = (await import('~/composables/useWorktreesPage')).useWorktreesPage()
     worktreeActions = (await import('~/composables/useWorktreeActions')).useWorktreeActions()
@@ -644,7 +679,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     workspace.select({ kind: 'pr', prKey: snapshotOf(number).pr.key })
     await settle()
   }
-  const listedFiles = () => filesOf(prFiles.rows.value)
+  const listedFiles = () => filesOf(files.rows.value)
   const fileOf = (path: string) => {
     const file = listedFiles().find(f => f.path === path)
     if (!file) throw new Error(`No file ${path} is listed`)
@@ -774,13 +809,14 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     openedMessage: () => workspace.openedAt.value.messageId,
     arrivedAt() {
       const arrived = workspace.arrivedAt.value
-      return arrived && { prKey: arrived.prKey, head: arrived.head }
+      return arrived && { prKey: arrived.key, head: arrived.head }
     },
     place() {
       const current = workspace.selection.value
       const threadKey = workspace.selectedThreadKey.value
       if (current.kind === 'folder') return { kind: 'folder', id: current.id, threadKey }
-      if (current.kind === 'pr') return { kind: 'pr', prKey: current.prKey, threadKey }
+      if (current.kind === 'pr' || current.kind === 'stack')
+        return { kind: current.kind, prKey: current.prKey, threadKey }
       return { kind: current.kind, threadKey }
     },
     startingPoint: () => startingPoint.choice.value,
@@ -829,25 +865,35 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       workspace.prTab.value = 'files'
       await settle()
     },
-    files: () => listedFiles().map(file => ({ path: file.path, seen: prFiles.seenOf(file) })),
-    selectedFile: () => prFiles.selectedFile.value?.path ?? null,
+    files: () => listedFiles().map(file => ({ path: file.path, seen: files.seenOf(file) })),
+    selectedFile: () => files.selectedFile.value?.path ?? null,
+    fileBadges: path => files.placesOf(path).map(p => p.place),
+    needsCheckout: () => files.needsCheckout.value,
+    async openFileIn(path, number) {
+      files.openFileIn(`o/r#${number}`, path)
+      await settle()
+    },
+    fileOnScreen() {
+      const file = onScreen.file.value
+      return file && { path: file.path, seen: files.seenOf(file) }
+    },
     async toggleSeen(path, { advance } = { advance: false }) {
       const file = fileOf(path)
       // As the file list and the diff do: a failure shows as a toast.
       try {
-        await prFiles.toggleSeen(file, { advance })
+        await files.toggleSeen(file, { advance })
       } catch (error) {
         useToast().add({ title: errorText(error), color: 'error' })
       }
       await settle()
     },
     async nextUnseen() {
-      prFiles.selectNextUnseen()
+      files.selectNextUnseen()
       await settle()
     },
-    fileSource: () => prFiles.source.value,
+    fileSource: () => files.source.value,
     async setFileSource(source) {
-      await prFiles.setSource(source)
+      await files.setSource(source)
       await settle()
     },
     async setCheckout(repo, path) {
@@ -859,20 +905,20 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await settle()
     },
     checkouts: () => preferences.checkouts.value,
-    fileContents: path => prFiles.loadContents(fileOf(path)),
-    commentMenu: () => prFiles.commentMenu.value,
+    fileContents: path => files.loadContents(fileOf(path)),
+    commentMenu: () => files.commentMenu.value,
     async setCommentFilter(filter) {
-      prFiles.commentFilter.value = filter
+      files.commentFilter.value = filter
       await settle()
     },
     async setHideResolved(on) {
-      prFiles.hideResolved.value = on
+      files.hideResolved.value = on
       await settle()
     },
-    fileThreads: path => prFiles.threadsShownFor(path).map(t => t.key),
-    hiddenThreadCount: path => prFiles.hiddenThreadCount(path),
-    commentFilterMisses: () => prFiles.commentFilterMisses.value,
-    canCommentOn: path => prFiles.canCommentOn(path),
+    fileThreads: path => files.threadsShownFor(path).map(t => t.key),
+    hiddenThreadCount: path => files.hiddenThreadCount(path),
+    commentFilterMisses: () => files.commentFilterMisses.value,
+    canCommentOn: path => files.canCommentOn(path),
     // Drafts
     type: (threadKey, text) => drafts.updateText(threadOf(threadKey), text),
     draftText: threadKey => drafts.drafts.value.get(threadKey)?.body ?? null,
@@ -881,6 +927,10 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       return draft ? { status: draft.status, error: draft.error } : null
     },
     draftReview: threadKey => drafts.drafts.value.get(threadKey)?.review ?? null,
+    replyActions(threadKey) {
+      const { primary, secondary } = replyActionsOf(() => threadOf(threadKey), { ready: () => true })
+      return [primary.value.label, secondary.value?.label ?? null]
+    },
     async send(threadKey, how) {
       const started = await drafts.sendThreadDraft(threadOf(threadKey), how)
       await settle()
@@ -1135,17 +1185,26 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await settle()
     },
     // Stacks and their names
-    async openStack(number) {
-      workspace.select({ kind: 'pr', prKey: `o/r#${number}` })
-      workspace.prTab.value = 'stack'
+    async openStackPage(number) {
+      workspace.openStack(`o/r#${number}`)
       await settle()
     },
-    stack() {
-      const current = workspace.currentStack.value
+    stackPage() {
+      const current = workspace.selectedStack.value
       return current && { title: current.title, prs: current.members.map(m => m.pr.number) }
     },
-    async nextYoursInStack() {
-      stacks.nextYours()
+    stackTab: () => workspace.stackTab.value,
+    async showStackTab(tab) {
+      workspace.stackTab.value = tab
+      await settle()
+    },
+    currentPr: () => workspace.currentPr.value?.number ?? null,
+    stackCursor() {
+      const key = stacks.page.cursor.value
+      return key === null ? null : Number(key.slice(key.indexOf('#') + 1))
+    },
+    async stackMenu(action) {
+      await stackMenuActions[action](stackCommands)
       await settle()
     },
     overviewStacks: () =>

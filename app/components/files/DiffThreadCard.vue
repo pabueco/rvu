@@ -4,7 +4,7 @@ import { placeLabel } from '@core/domain/codeLocation'
 import { threadForAgent } from '@core/domain/threadForAgent'
 import { agoLabel, previewOf } from '@core/domain/preview'
 import { buildThreadTimeline } from '@core/domain/threadTimeline'
-import type { DiffThread } from '@core/views/diffComments'
+import { isOutdated, type DiffThread } from '@core/views/diffComments'
 import { plural } from '@core/domain/words'
 import { openExternal } from '~/platform/tauri'
 import { ADDRESSED_BADGE } from '~/lib/badges'
@@ -19,6 +19,9 @@ const now = useNow(60_000)
 const actionError = ref<string | null>(null)
 
 const { verdicts } = useThreadChanges(() => props.thread.view?.thread ?? null)
+/** On a stack page, which PR the thread is on. */
+const place = useStackPlace(() => props.thread.view?.pr.key ?? null)
+const outdated = computed(() => isOutdated(props.thread))
 
 const timeline = computed(() => {
   const view = props.thread.view
@@ -91,12 +94,13 @@ const menu = computed(() => {
 <template>
   <FilesCommentCard :collapsed="collapsed" @toggle="emit('toggle')">
     <template #badges>
+      <StackPlace v-if="place !== null && thread.view" :place="place" :pr="thread.view.pr" />
       <UBadge v-if="!thread.view" label="Pending" color="draft" variant="soft" class="shrink-0" />
       <AppTooltip v-else :text="stateTip">
         <StateBadge :state="thread.view.state" class="shrink-0" />
       </AppTooltip>
       <UBadge
-        v-if="thread.view && !thread.place"
+        v-if="outdated"
         label="Outdated"
         icon="i-lucide-history"
         variant="outline"

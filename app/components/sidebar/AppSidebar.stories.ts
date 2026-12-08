@@ -42,6 +42,18 @@ export const StackedPrOpen = meta.story({
   ],
 })
 
+/** The stack's own page open: its header row is the selected one. */
+export const StackPageOpen = meta.story({
+  decorators: [
+    withWorkspace({
+      repos: [WEB],
+      snapshots: webSnapshots,
+      syncStates: { [WEB]: synced() },
+      selection: { kind: 'stack', prKey: prs.sessionBanner.key },
+    }),
+  ],
+})
+
 export const TwoRepos = meta.story({
   decorators: [withWorkspace({ repos: [WEB, API], snapshots, syncStates: { [WEB]: synced(), [API]: synced(4) } })],
 })

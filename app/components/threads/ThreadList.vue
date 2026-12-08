@@ -3,7 +3,7 @@ import { canResolve } from '@core/domain/types'
 import { threadsForAgent } from '@core/domain/threadForAgent'
 import { collapseKeys } from '@core/views/collapseKeys'
 import { folderEmptyMessage, isThreadFolder } from '@core/views/folders'
-import { forAgentThreads } from '@core/views/conversationSince'
+import { forAgentThreads, stackForAgentThreads } from '@core/views/conversationSince'
 import { OVERVIEW_GROUP, type ViewGroup } from '@core/views/threadViews'
 import { plural } from '@core/domain/words'
 import { summaryChanges } from '~/composables/usePrSummary'
@@ -20,6 +20,7 @@ const {
   currentRoleCounts,
   resolveThreads,
   ownsCurrentPr,
+  viewer,
 } = useWorkspace()
 const { folderFilters, folderSorts } = usePreferences()
 const toast = useToast()
@@ -82,6 +83,9 @@ async function resolveGroup(group: ViewGroup) {
 
 // The Needs you comments an agent can act on, quiet ones too: Copy for agent doesn't follow the filter (spec §3).
 const forAgent = computed(() => {
+  if (selection.value.kind === 'stack') {
+    return viewer.value ? stackForAgentThreads(currentGroups.value, summaryChanges.value, viewer.value) : []
+  }
   if (selection.value.kind !== 'pr' || !ownsCurrentPr.value) return []
 
   return forAgentThreads(currentGroups.value, summaryChanges.value)
@@ -105,6 +109,7 @@ const emptyMessage = computed(() => {
     if (load === 'failed') return 'Couldn’t load this PR’s threads. Select it again to retry.'
     return 'No threads on this PR yet.'
   }
+  if (selection.value.kind === 'stack') return 'No threads on this stack yet.'
   if (loadingRepos.value.length) return 'Loading open PRs…'
   const folder = filterableFolder.value
   return folder ? folderEmptyMessage(folder, folderFilters.value[folder]) : ''

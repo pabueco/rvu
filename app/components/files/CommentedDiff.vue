@@ -9,7 +9,8 @@ import type { LineMark } from '~/lib/diffMarks'
 
 /** A file's diff with its threads and new comments, at their lines or beside them. */
 const props = defineProps<{
-  pr: PullRequest
+  /** Null for a stack's diff, which is no one PR's, so it takes no new comments. */
+  pr: PullRequest | null
   file: FileChange
   patch: string
   loadContents?: () => Promise<{ old: string; new: string }>
@@ -23,17 +24,21 @@ const props = defineProps<{
   scroller: HTMLElement | null
 }>()
 
-const files = usePrFiles()
+const files = useFiles()
 const { draftStatuses, newCommentsOn, startNewComment } = useDrafts()
 const { codeDisplay } = usePreferences()
 const attempt = useAttempt()
 
-const commenting = computed(() => files.canCommentOn(props.file.path))
-const drafts = computed(() =>
-  newCommentsOn(props.pr.key, props.file.path).filter(draft => files.showsPlace(props.file.path, draft.anchor.place)),
-)
+const commenting = computed(() => props.pr !== null && files.canCommentOn(props.file.path))
+const drafts = computed(() => {
+  const pr = props.pr
+  if (!pr) return []
+
+  return newCommentsOn(pr.key, props.file.path).filter(draft => files.showsPlace(props.file.path, draft.anchor.place))
+})
 const items = computed(() => {
-  const all = commentItems(files.threadsShownFor(props.file.path), drafts.value, props.pr.headOid)
+  // Only drafts are placed by the head, and there are none without a PR.
+  const all = commentItems(files.threadsShownFor(props.file.path), drafts.value, props.pr?.headOid ?? '')
   if (!props.newSideOnly) return all
 
   const onOldSide = all.onLines.filter(item => item.lines.side === 'old')
@@ -157,9 +162,12 @@ const collapsed = (item: CommentItem) =>
 const focusing = ref<string | null>(null)
 
 async function startComment(place: CommentPlace) {
+  const pr = props.pr
+  if (!pr) return
+
   await attempt(
     async () => {
-      focusing.value = await startNewComment(props.pr, props.file.path, place)
+      focusing.value = await startNewComment(pr, props.file.path, place)
     },
     message => `Couldn’t start a comment: ${message}`,
   )

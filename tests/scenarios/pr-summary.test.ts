@@ -392,8 +392,8 @@ describe('a file picked while the comparison loads', () => {
     const app = await boot(world)
     const release = world.git.holdFetch()
     await app.openFiles(1)
-    const { usePrFiles } = await import('~/composables/usePrFiles')
-    usePrFiles().select('b.ts')
+    const { useFiles } = await import('~/composables/useFiles')
+    useFiles().select('b.ts')
     await summaryOn(app, 1)
 
     release()

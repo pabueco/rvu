@@ -20,16 +20,16 @@ function compareStatus(changes: ChangesState | null): CompareStatus {
   return changes.kind === 'ready' ? 'ready' : 'failed'
 }
 
-/** The Conversation tab of the PR on screen, narrowed to the threads that changed since the starting point. */
+/** The Conversation tab of the subject on screen, narrowed to the threads that changed since the starting point. */
 export function useConversationSince() {
-  const { selection, currentPr, currentGroups, viewer } = useWorkspace()
+  const { currentSubject, currentGroups, viewer } = useWorkspace()
   const { choice, point, pushes, words } = useStartingPoint()
   const { isCollapsed, toggle } = useCollapsed()
 
-  /** Null off a PR page and on All changes. */
+  /** Null without a subject and on All changes. */
   const filter = computed(() => {
     const from = point.value
-    if (selection.value.kind !== 'pr' || from.kind === 'all') return null
+    if (!currentSubject.value || from.kind === 'all') return null
 
     return {
       since: sinceTime(choice.value, from, pushes.value),
@@ -51,7 +51,7 @@ export function useConversationSince() {
 
   const filtered = computed(() => sinceFilter.value && filterGroups(currentGroups.value, sinceFilter.value))
 
-  const quietKey = () => collapseKeys.quietThreads(currentPr.value?.key ?? '')
+  const quietKey = () => collapseKeys.quietThreads(currentSubject.value?.key ?? '')
 
   const quietFolded = computed(() => isCollapsed(quietKey(), true))
 

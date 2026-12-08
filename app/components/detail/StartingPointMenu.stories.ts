@@ -1,4 +1,3 @@
-import { userEvent, within } from 'storybook/test'
 import type { StartingPointChoice } from '@core/domain/startingPoint'
 import preview from '../../../.storybook/preview'
 import {
@@ -11,6 +10,7 @@ import {
   type SummaryFixture,
 } from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
+import { openStartingPointMenu as openMenu } from '../../../.storybook/play'
 import { withWorkspace } from '../../../.storybook/workspace'
 import { useStartingPoint } from '~/composables/useStartingPoint'
 import StartingPointMenu from './StartingPointMenu.vue'
@@ -33,11 +33,6 @@ const showing = ({ snapshot, history, seenHeads }: SummaryFixture, pick?: Starti
       if (pick) useStartingPoint().pick(pick)
     },
   })
-
-/** The menu shows open, as picking a starting point does. */
-async function openMenu({ canvasElement }: { canvasElement: HTMLElement }) {
-  await userEvent.click(within(canvasElement).getByLabelText('Starting point'))
-}
 
 /** Arriving at jonas's PR: nothing picked, so the picker reads All changes, dim. */
 export const AllChanges = meta.story({ decorators: [showing(reviewedThenPushed)] })

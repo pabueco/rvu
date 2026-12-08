@@ -3,15 +3,16 @@ import { keysByRepo } from '@core/domain/types'
 import { collapseKeys } from '@core/views/collapseKeys'
 import { nextMatching, stepItem } from '@core/views/navigation'
 import { filterOverview, groupByTurn, overviewRows, type OverviewItem, type OverviewRow } from '@core/views/overview'
-import type { StackPr, StackView } from '@core/views/stacks'
+import { stackPosition, type StackPr, type StackView } from '@core/views/stacks'
 import { useCollapsed } from './useCollapsed'
 import { usePreferences } from './usePreferences'
 import { useWorkspace } from './useWorkspace'
 import { whenReady } from './workspace/services'
 
-const shown = computed(() => {
-  const { selection, prTab, currentStack } = useWorkspace()
-  return selection.value.kind === 'pr' && prTab.value === 'stack' && currentStack.value !== null
+/** A stack page on its PRs tab. */
+const prsShown = computed(() => {
+  const { selection, stackTab, selectedStack } = useWorkspace()
+  return selection.value.kind === 'stack' && stackTab.value === 'prs' && selectedStack.value !== null
 })
 
 /** What the Overview lists: the picked repo's stacks and PRs, or every repo's. */
@@ -85,36 +86,60 @@ const overview = {
   },
 }
 
+/** The stack page's highlighted PR, which the keys move and open. Opening a PR moves it too. */
+const pageCursor = ref<string | null>(null)
+/** The turn chip hovered in the stack page's header, whose PRs the list highlights. */
+const pageHighlight = ref<Turn | null>(null)
+
+const keyOf = (member: StackPr) => member.pr.key
+const pageMembers = () => useWorkspace().selectedStack.value?.members ?? []
+
+function highlightMember(member: StackPr | null) {
+  if (member) pageCursor.value = member.pr.key
+}
+
+const page = {
+  cursor: pageCursor,
+  highlight: pageHighlight,
+  step: (direction: 1 | -1) =>
+    highlightMember(stepItem({ items: pageMembers(), keyOf, currentKey: pageCursor.value, lastIndex: 0 }, direction)),
+  /** The next PR that's the viewer's move, top first, wrapping around. */
+  nextYours: () => highlightMember(nextMatching(pageMembers(), keyOf, pageCursor.value, m => isYourMove(m.turn))),
+  /** Opens the PR's stack with the cursor on that PR, so J and K go on from where the viewer was. */
+  openFrom: (prKey: string) => {
+    pageCursor.value = prKey
+    useWorkspace().openStack(prKey)
+  },
+  /** Highlights it first, so coming back to the page finds the cursor where it was. */
+  open: (prKey: string) => {
+    pageCursor.value = prKey
+    useWorkspace().openPr(prKey)
+  },
+  /** Opens the highlighted PR, or while picking PRs picks it. */
+  openHighlighted(selection: { selecting: Readonly<Ref<boolean>>; toggle: (prKey: string) => void }) {
+    const prKey = pageCursor.value
+    if (!prKey || !pageMembers().some(m => keyOf(m) === prKey)) return
+    if (selection.selecting.value) selection.toggle(prKey)
+    else page.open(prKey)
+  },
+}
+
 /** The PRs on screen, which are loaded together. */
 const visiblePrs = computed<StackPr[]>(() => {
-  const { selection, currentStack } = useWorkspace()
-  if (shown.value && currentStack.value) return currentStack.value.members
+  const { selection, selectedStack } = useWorkspace()
+  // On every tab of a stack page, as each one reads all of its PRs.
+  if (selection.value.kind === 'stack' && selectedStack.value) return selectedStack.value.members
   if (selection.value.kind !== 'overview') return []
   return overviewItems.value.flatMap(item => (item.kind === 'stack' ? item.stack.members : [item.pr]))
 })
 
-const keyOf = (member: StackPr) => member.pr.key
+/** Steps from the PR on screen to the one above or below it in its stack, which stops at the ends. */
+function stepPr(direction: 'up' | 'down') {
+  const { selection, currentPr, currentStack, select } = useWorkspace()
+  if (selection.value.kind !== 'pr' || !currentPr.value || !currentStack.value) return
 
-function members(): StackPr[] {
-  return useWorkspace().currentStack.value?.members ?? []
-}
-
-/** Steps to another PR of the stack, which keeps PR view on the Stack tab. */
-function open(prKey: string) {
-  useWorkspace().select({ kind: 'pr', prKey })
-}
-
-function step(direction: 1 | -1) {
-  const currentKey = useWorkspace().currentPr.value?.key ?? null
-  const next = stepItem({ items: members(), keyOf, currentKey, lastIndex: 0 }, direction)
-  if (next && next.pr.key !== currentKey) open(next.pr.key)
-}
-
-/** The next PR of the stack that's the viewer's move, wrapping around. */
-function nextYours() {
-  const currentKey = useWorkspace().currentPr.value?.key ?? null
-  const next = nextMatching(members(), keyOf, currentKey, m => isYourMove(m.turn))
-  if (next) open(next.pr.key)
+  const target = stackPosition(currentStack.value, currentPr.value.key)?.[direction]
+  if (target) select({ kind: 'pr', prKey: target.pr.key })
 }
 
 let initialized = false
@@ -135,15 +160,15 @@ function init() {
   })
 }
 
-/** The Stack tab and the Overview: what's shown, moving through it, and loading all of it. */
+/** The stack page and the Overview: what's shown, moving through it, and loading all of it. */
 export function useStacks() {
   init()
   return {
-    shown,
+    prsShown,
+    page,
+    stepPr,
     overviewItems,
     visiblePrs,
-    step,
-    nextYours,
     overviewGroups,
     overviewRows: overviewRowList,
     overviewCursor,

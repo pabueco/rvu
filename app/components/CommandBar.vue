@@ -23,14 +23,15 @@ const {
   select,
   titleParser,
   selection,
-  selectedThread,
   filterableFolder,
   currentStack,
+  selectedStack,
 } = useWorkspace()
 const { checkouts, actions: prActions } = usePreferences()
 const { start } = useActionRuns()
 const actions = useShortcutActions()
 const commands = usePrCommands()
+const onScreen = useThreadAndFileOnScreen()
 const { chooseCheckout } = useChooseCheckout()
 const { canSelect } = usePrSelection()
 
@@ -92,9 +93,12 @@ function isAvailable(id: ShortcutId): boolean {
     case 'reviewRequestChanges':
       return commands.canReview.value
     case 'goPrView':
-      return selection.value.kind === 'folder' && selectedThread.value !== null
+      return (selection.value.kind === 'folder' || selection.value.kind === 'stack') && onScreen.thread.value !== null
     case 'goStack':
-      return currentStack.value !== null
+      return currentStack.value !== null || selectedStack.value !== null
+    case 'stackUp':
+    case 'stackDown':
+      return selection.value.kind === 'pr' && currentStack.value !== null
     case 'openThread':
       return commands.threadUrl.value !== null
     case 'openInEditor':

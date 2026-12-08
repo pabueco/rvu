@@ -1,4 +1,4 @@
-import type { CommentItem, DiffThread } from './diffComments'
+import { isOutdated, type CommentItem, type DiffThread } from './diffComments'
 
 /** Why a card starts collapsed: its thread is settled one way or another. Null for one that starts open. */
 export type Settled = 'resolved' | 'done' | 'outdated' | null
@@ -17,7 +17,8 @@ export function settledOf(item: CommentItem): Settled {
 function threadSettled(thread: DiffThread): Settled {
   if (thread.resolved) return 'resolved'
   if (thread.done) return 'done'
-  return thread.place === null && thread.pending === null ? 'outdated' : null
+  // Outdated on its own PR, not merely without a line in the diff on screen, as a stack's can leave it.
+  return isOutdated(thread) ? 'outdated' : null
 }
 
 /**

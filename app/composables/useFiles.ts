@@ -23,14 +23,13 @@ import {
   showsPlace,
   threadCounts,
   threadsShownFor,
-} from './prFiles/comments'
+} from './files/comments'
 import {
   checkContent,
   content,
   contentAt,
   differing,
   ensureRemoteLoaded,
-  files,
   localDiffers,
   localVersion,
   reload,
@@ -39,8 +38,18 @@ import {
   source,
   sourceFiles,
   state,
-} from './prFiles/load'
-import { progress, seenOf, setSeen } from './prFiles/seen'
+  type Loaded,
+} from './files/load'
+import { progress, seenOf, setSeen } from './files/seen'
+import {
+  loadStackFilesOnScreen,
+  needsCheckout,
+  placesOf,
+  stackDiff,
+  stackFileList,
+  stackStats,
+  stackSubject,
+} from './files/stack'
 import { summaryChanges } from './usePrSummary'
 import { useCollapsed } from './useCollapsed'
 import { usePreferences } from './usePreferences'
@@ -75,16 +84,40 @@ const picks = shallowRef<Record<string, FilePick>>({})
 const openedForPick = shallowRef(new Set<string>())
 let lastIndex = 0
 
-function folderKey(path: string) {
-  return collapseKeys.fileFolder(state.value?.prKey ?? '', path)
+interface ShownFiles {
+  key: string
+  head: string
+  files: Loaded<FileChange[]>
 }
 
-const unchangedKey = () => collapseKeys.unchangedFiles(state.value?.prKey ?? '')
+/**
+ * What the Files tab lists: a key to keep picks and folds by, the head, and the files. On a stack page,
+ * its combined diff, as the PR loader's state may still hold the PR the page was opened from.
+ */
+const shownFiles = computed<ShownFiles | null>(() => {
+  const stack = stackSubject.value
+  // The comparison snapshot's head is the top PR's.
+  if (stack) return { key: stack.key, head: stack.snapshot.pr.headOid, files: stackFileList.value }
+
+  const current = state.value
+  return current && { key: current.prKey, head: current.headOid, files: sourceFiles.value }
+})
+
+const shownList = computed(() => {
+  const loaded = shownFiles.value?.files
+  return loaded?.status === 'ready' ? loaded.value : []
+})
+
+function folderKey(path: string) {
+  return collapseKeys.fileFolder(shownFiles.value?.key ?? '', path)
+}
+
+const unchangedKey = () => collapseKeys.unchangedFiles(shownFiles.value?.key ?? '')
 
 const headKey = (prKey: string, headOid: string) => `${prKey}@${headOid}`
 
-/** The PR head on screen, which picks are kept by. */
-const shownHead = computed(() => state.value && headKey(state.value.prKey, state.value.headOid))
+/** The head on screen, which picks are kept by. */
+const shownHead = computed(() => shownFiles.value && headKey(shownFiles.value.key, shownFiles.value.head))
 
 const pick = computed<FilePick | null>(() => {
   const head = shownHead.value
@@ -101,11 +134,13 @@ const changedProgress = computed(() => {
   // `progress` is null while the files kept are another PR's.
   if (!paths || !progress.value) return null
 
-  return seenProgress(changedFiles(files.value, paths), file => seenOf(file) ?? 'unseen')
+  return seenProgress(changedFiles(shownList.value, paths), file => seenOf(file) ?? 'unseen')
 })
 
-/** GitHub's files for the PR on screen once they're in, whichever version the tab shows. */
+/** The files of the PR on screen from GitHub, whichever version the tab shows, or of the stack on screen combined, once they're in. */
 const remoteFiles = computed(() => {
+  if (stackSubject.value) return stackDiff.value?.files ?? null
+
   const remote = state.value?.remote
   // `progress` is null while the files kept are another PR's.
   return progress.value && remote?.status === 'ready' ? remote.value : null
@@ -113,7 +148,7 @@ const remoteFiles = computed(() => {
 
 const tree = computed(() =>
   sinceTree(
-    files.value,
+    shownList.value,
     {
       filter: filter.value,
       hideSeen: hideSeen.value && source.value !== 'difference',
@@ -201,6 +236,9 @@ function selectNextUnseen() {
 
 /** Marking the open file goes on to the next one left to see, as reading through does. */
 async function toggleSeen(file: FileChange, { advance }: { advance: boolean }) {
+  // Seen doesn't apply to the difference or a stack's diff, so there's nothing to mark or move on from.
+  if (seenOf(file) === null) return
+
   const seen = seenOf(file) === 'seen'
   if (!seen && advance && file.path === selectedFile.value?.path) selectNextUnseen()
   await setSeen(file, !seen)
@@ -231,11 +269,27 @@ async function versionsOf(pr: PullRequest, from: FileSource): Promise<Versions> 
   return from === 'local' ? { read, from: local.mergeBase, to: local.tip } : { read, from: pr.headOid, to: local.tip }
 }
 
-/** Both versions of a changed file in full, for the version on screen, so its diff can show the lines around the changes. */
-async function loadContents(file: FileChange): Promise<{ old: string; new: string }> {
+/** A stack's combined diff reads both versions in the checkout it was diffed in. */
+function stackVersions(): Versions {
+  const subject = stackSubject.value
+  const diff = stackDiff.value
+  if (!subject || !diff) throw new Error('This stack’s files are no longer open.')
+
+  const history = historyOf(subject.stack.repo)
+  return { read: (commit, path) => history.fileText(commit, path), from: diff.base, to: diff.head }
+}
+
+async function versionsOnScreen(): Promise<Versions> {
+  if (stackSubject.value) return stackVersions()
+
   const pr = useWorkspace().currentPr.value
   if (!pr || pr.key !== state.value?.prKey) throw new Error('This PR is no longer open.')
-  const { read, from, to } = await versionsOf(pr, source.value)
+  return versionsOf(pr, source.value)
+}
+
+/** Both versions of a changed file in full, for the version on screen, so its diff can show the lines around the changes. */
+async function loadContents(file: FileChange): Promise<{ old: string; new: string }> {
+  const { read, from, to } = await versionsOnScreen()
   const oldPath = file.previousPath ?? file.path
   const [old, next] = await Promise.all([read(from, oldPath), read(to, file.path)])
   if (old === null) throw new Error(`${oldPath} isn’t at ${from.slice(0, 7)}.`)
@@ -243,13 +297,18 @@ async function loadContents(file: FileChange): Promise<{ old: string; new: strin
   return { old, new: next }
 }
 
-/** Opens a new comment's file on Remote, where it was written, and asks its diff to show it. */
-async function reveal(prKey: string, path: string, key: string) {
+/** Opens the PR's Files tab at `path`, with the files unchanged since the starting point opened if it's among them. */
+function openFileIn(prKey: string, path: string) {
   const { select: selectPlace, prTab, currentPr } = useWorkspace()
   selectPlace({ kind: 'pr', prKey })
   prTab.value = 'files'
   const head = headKey(prKey, currentPr.value?.headOid ?? '')
   picks.value = { ...picks.value, [head]: { path, opensGroup: true } }
+}
+
+/** Opens a new comment's file on Remote, where it was written, and asks its diff to show it. */
+async function reveal(prKey: string, path: string, key: string) {
+  openFileIn(prKey, path)
   revealRequest.value = { key }
   await setSource('remote')
 }
@@ -267,6 +326,8 @@ function init() {
       const head = shownHead.value
       if (unchanged && head && picked?.opensGroup) openedForPick.value = new Set(openedForPick.value).add(head)
     })
+    // Git alone reads a stack's files, so they needn't wait for the services.
+    loadStackFilesOnScreen()
   })
   whenReady(async () => {
     await filesSourcePreference.load()
@@ -292,8 +353,8 @@ function init() {
   })
 }
 
-/** A PR's changed files in the Files tab: remote, local and how they differ, and which were seen. */
-export function usePrFiles() {
+/** The Files tab's changed files: a PR's remote, local and how they differ, and which were seen, or a stack's combined diff. */
+export function useFiles() {
   init()
   return {
     shown,
@@ -301,6 +362,7 @@ export function usePrFiles() {
     source,
     setSource,
     sourceFiles,
+    shownFiles,
     localVersion,
     differing,
     localDiffers,
@@ -323,6 +385,7 @@ export function usePrFiles() {
     threadCounts,
     revealRequest,
     reveal,
+    openFileIn,
     foldChoices,
     setFold,
     showsPlace,
@@ -335,6 +398,9 @@ export function usePrFiles() {
     unchangedFolded,
     toggleUnchanged,
     seenOf,
+    placesOf,
+    stackStats,
+    needsCheckout,
     select,
     step,
     selectNextUnseen,

@@ -67,19 +67,47 @@ export const isLongWaiting = (t: ThreadView, now: number) => isLongWait(lastActi
 /** The group a PR's list draws as its overview: the description, then links. */
 export const OVERVIEW_GROUP = 'overview'
 
+/** What a stack's thread list needs to know of the stack. */
+export interface StackLookup {
+  key: string
+  title: string
+  prKeys: readonly string[]
+}
+
 /** The thread list for what the sidebar picked, if it has one. A PR that's gone has none. */
 export function viewOf(
   selection: Selection,
   prOf: (prKey: string) => Pick<PullRequest, 'key' | 'number' | 'title'> | undefined,
+  stackOf: (prKey: string) => StackLookup | null,
 ): ViewDefinition | null {
   if (selection.kind === 'pr') {
     const pr = prOf(selection.prKey)
     return pr ? prView(pr.key, `#${pr.number} ${pr.title}`) : null
   }
+  if (selection.kind === 'stack') {
+    const stack = stackOf(selection.prKey)
+    return stack ? stackView(stack) : null
+  }
   if (isPage(selection)) return null
   if (selection.id === 'inbox') return inboxView
   if (selection.id === 'waiting') return waitingView
   return null
+}
+
+/** One section per state, the ones with threads only. */
+function stateSections(threads: ThreadView[]): ViewGroup[] {
+  const section = (state: ThreadState): ViewGroup => {
+    const settled = state === 'done' || state === 'resolved'
+    return {
+      key: state,
+      label: STATE_LABELS[state],
+      threads: threads.filter(t => t.state === state),
+      collapsedByDefault: settled,
+      dimmed: settled,
+      resolvable: state === 'done' || state === 'addressed',
+    }
+  }
+  return STATE_ORDER.map(section).filter(g => g.threads.length > 0)
 }
 
 /** The description and the main conversation pinned on top, then one section per state. */
@@ -93,23 +121,23 @@ export function prView(prKey: string, title: string): ViewDefinition {
       const overview = threads.filter(t => t.thread.kind === 'description')
       const pinned = threads.filter(t => t.thread.kind === 'main')
       const rest = threads.filter(t => t.thread.kind !== 'main' && t.thread.kind !== 'description')
-      const section = (state: ThreadState): ViewGroup => {
-        const settled = state === 'done' || state === 'resolved'
-        return {
-          key: state,
-          label: STATE_LABELS[state],
-          threads: rest.filter(t => t.state === state),
-          collapsedByDefault: settled,
-          dimmed: settled,
-          resolvable: state === 'done' || state === 'addressed',
-        }
-      }
       return [
         { key: OVERVIEW_GROUP, label: null, threads: overview },
         { key: 'main', label: null, threads: pinned },
-        ...STATE_ORDER.map(section).filter(g => g.threads.length > 0),
+        ...stateSections(rest),
       ]
     },
+  }
+}
+
+/** Every thread of the stack's PRs, one section per state. Descriptions stay on the PRs' own pages. */
+export function stackView(stack: StackLookup): ViewDefinition {
+  return {
+    id: `stack:${stack.key}`,
+    title: stack.title,
+    filter: t => stack.prKeys.includes(t.pr.key) && t.thread.kind !== 'description',
+    sort: newestFirst,
+    group: stateSections,
   }
 }
 

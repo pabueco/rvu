@@ -79,9 +79,9 @@ function countsDescription(files: number, threads: number): string {
   return parts.length > 0 ? parts.join(' · ') : NOTHING_NEW
 }
 
-/** The All changes row's description: the PR's whole change. */
-export function allChangesDescription(pr: PullRequest, threads: ThreadView[]): string {
-  return countsDescription(pr.stats?.changedFiles ?? 0, allThreadsCount(threads))
+/** The All changes row's description: the whole change, of `changedFiles` files. */
+export function allChangesDescription(changedFiles: number | undefined, threads: ThreadView[]): string {
+  return countsDescription(changedFiles ?? 0, allThreadsCount(threads))
 }
 
 /**

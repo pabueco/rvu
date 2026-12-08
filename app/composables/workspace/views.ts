@@ -27,6 +27,7 @@ import { buildOverviewItems, groupByTurn, type OverviewItem } from '@core/views/
 import { filterByRole, roleCounts, type RoleCounts } from '@core/views/roleFilter'
 import { isPage } from '@core/views/selection'
 import { buildSidebarRepo, type SidebarInput, type SidebarRepo, stackMembership } from '@core/views/sidebar'
+import { stackComparison, stackLookKey } from '@core/views/stackReferences'
 import { buildStackViews, type StackView } from '@core/views/stacks'
 import { prGroupHeader, type PrGroupHeader } from '@core/views/threadCard'
 import { groupByStackAndPr, type GroupNode, type StackRef } from '@core/views/threadGroups'
@@ -39,6 +40,7 @@ import {
   type ViewDefinition,
   type ViewGroup,
   viewOf,
+  type StackLookup,
   waitingView,
 } from '@core/views/threadViews'
 import { overviewRepoPreference, providerModesPreference } from '../preferences/settings'
@@ -53,6 +55,7 @@ import {
   selectedThreadKey,
   selection,
   snapshots,
+  stackTab,
   syncStates,
   viewer,
 } from './state'
@@ -144,7 +147,23 @@ export const overviewItems = computed(
     ),
 )
 
-const currentView = computed(() => viewOf(selection.value, prKey => snapshots.value.get(prKey)?.pr))
+/** The stack a PR is part of, if any. */
+export function stackContaining(prKey: string): StackView | null {
+  const repo = snapshots.value.get(prKey)?.pr.repo
+  if (!repo) return null
+  return stackViews.value.get(repo)?.find(stack => stack.members.some(m => m.pr.key === prKey)) ?? null
+}
+
+const stackLookup = (stack: StackView | null): StackLookup | null =>
+  stack && { key: stack.key, title: stack.title, prKeys: stack.members.map(m => m.pr.key) }
+
+const currentView = computed(() =>
+  viewOf(
+    selection.value,
+    prKey => snapshots.value.get(prKey)?.pr,
+    prKey => stackLookup(stackContaining(prKey)),
+  ),
+)
 
 /**
  * A PR's role, worked out when asked for. Most PRs are never in these lists, and working
@@ -251,6 +270,8 @@ export const currentPr = computed<PullRequest | null>(() => {
   const current = selection.value
   if (current.kind === 'pr') return snapshots.value.get(current.prKey)?.pr ?? null
   if (isPage(current)) return null
+  // Only Conversation has a PR on screen, the open thread's.
+  if (current.kind === 'stack' && stackTab.value !== 'conversation') return null
   return selectedThread.value?.pr ?? null
 })
 
@@ -258,10 +279,15 @@ export const mainThread = computed(
   () => threads.value.find(t => t.pr.key === currentPr.value?.key && t.thread.kind === 'main') ?? null,
 )
 
+/** The stack the stack page shows. */
+export const selectedStack = computed<StackView | null>(() => {
+  const current = selection.value
+  return current.kind === 'stack' ? stackContaining(current.prKey) : null
+})
+
 export const currentStack = computed<StackView | null>(() => {
   const pr = currentPr.value
-  if (!pr) return null
-  return stackViews.value.get(pr.repo)?.find(stack => stack.members.some(m => m.pr.key === pr.key)) ?? null
+  return pr ? stackContaining(pr.key) : null
 })
 
 export const currentSnapshot = computed(() =>
@@ -273,8 +299,42 @@ export const ownsCurrentPr = computed(() =>
   Boolean(currentPr.value && viewer.value && isAuthor(currentPr.value, viewer.value)),
 )
 
-/** The current PR's threads. */
-export const currentPrThreads = computed(() => threads.value.filter(view => view.pr.key === currentPr.value?.key))
+/** What a PR or stack page is about, with the snapshot its re-review picker compares. */
+export type Subject =
+  | { kind: 'pr'; key: string; snapshot: PullSnapshot }
+  | { kind: 'stack'; key: string; stack: StackView; snapshot: PullSnapshot }
+
+/** The selected PR, or the selected stack compared as one PR. Null elsewhere, as in a folder. */
+export const currentSubject = computed<Subject | null>(() => {
+  const current = selection.value
+  if (current.kind === 'pr') {
+    const snapshot = snapshots.value.get(current.prKey)
+    return snapshot ? { kind: 'pr', key: current.prKey, snapshot } : null
+  }
+
+  const stack = selectedStack.value
+  if (current.kind !== 'stack' || !stack) return null
+
+  const members = stack.members.flatMap(m => snapshots.value.get(m.pr.key) ?? [])
+  if (members.length === 0) return null
+
+  return { kind: 'stack', key: stackLookKey(current.prKey), stack, snapshot: stackComparison(members) }
+})
+
+/** The subject's threads: the PR's, or every member's of the stack. */
+export const subjectThreads = computed(() => {
+  const subject = currentSubject.value
+  if (!subject) return []
+
+  const keys = new Set(subject.kind === 'stack' ? subject.stack.members.map(m => m.pr.key) : [subject.key])
+  return threads.value.filter(view => keys.has(view.pr.key))
+})
+
+/** Whether the viewer wrote the subject's PR, or a stack's top PR. */
+export const ownsSubject = computed(() => {
+  const pr = currentSubject.value?.snapshot.pr
+  return Boolean(pr && viewer.value && isAuthor(pr, viewer.value))
+})
 
 const sources = computed(() => linkSources(linkRules.value))
 

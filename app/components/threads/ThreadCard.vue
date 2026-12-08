@@ -49,8 +49,10 @@ const card = computed(() =>
   ),
 )
 
+const place = useStackPlace(() => props.view.pr.key)
+
 const menu = computed(() => [
-  ...(selection.value.kind === 'folder'
+  ...(selection.value.kind !== 'pr'
     ? [[{ label: 'Open in PR view', icon: 'i-lucide-git-pull-request', onSelect: () => void openInPrView(props.view) }]]
     : []),
   [
@@ -74,6 +76,10 @@ const menu = computed(() => [
       :still-open-on="stillOpenOn"
       :hide-review-size="hideReviewSize"
       @click="openThread(view)"
-    />
+    >
+      <template v-if="place !== null" #place>
+        <StackPlace :place="place" :pr="view.pr" />
+      </template>
+    </ThreadsThreadCardButton>
   </UContextMenu>
 </template>

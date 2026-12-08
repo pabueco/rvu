@@ -14,6 +14,7 @@ import {
   commentItems,
   commentMenu,
   diffThreadsOf,
+  isOutdated,
   shownThreads,
   threadCountsByPath,
   type DiffThread,
@@ -137,6 +138,24 @@ describe('diffThreadsOf', () => {
     const threads = threadsOf(s)
     expect(threads.map(t => t.key)).toEqual([t1.key, 'pending:p1'])
     expect(threads[1]).toMatchObject({ path: 'b.ts', view: null, authors: [me], pending: { id: 'p1' } })
+  })
+})
+
+describe('isOutdated', () => {
+  it("an unmapped thread isn't outdated", () => {
+    const t1 = thread('t1')
+    const [onItsLine] = threadsOf(snapshot([t1], [comment(t1.key, jade)]))
+    // As a stack's diff leaves a thread whose line it can't find: above the first hunk.
+    expect(isOutdated({ ...onItsLine!, place: null })).toBe(false)
+
+    const t2 = thread('t2', { isOutdated: true })
+    const [outdated] = threadsOf(snapshot([t2], [comment(t2.key, jade)]))
+    expect(isOutdated(outdated!)).toBe(true)
+  })
+
+  it('says a pending comment is not outdated', () => {
+    const [pending] = threadsOf(snapshot([], [], [pendingComment('p1', null)]))
+    expect(isOutdated({ ...pending!, place: null })).toBe(false)
   })
 })
 

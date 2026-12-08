@@ -102,7 +102,7 @@ describe('allChangesDescription', () => {
   it('counts the PR’s files and every thread but the description', () => {
     const threads = [view('a'), view('b'), view('d', { thread: { kind: 'description' } })]
 
-    expect(allChangesDescription(PULL, threads)).toBe(`4${NB}files · 2${NB}threads`)
+    expect(allChangesDescription(4, threads)).toBe(`4${NB}files · 2${NB}threads`)
   })
 })
 

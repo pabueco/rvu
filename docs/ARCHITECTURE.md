@@ -9,7 +9,7 @@ rvu is a local desktop app for GitHub PR conversations. Every thread has a deriv
         │
  app/composables              reactive glue: holds snapshots, runs views
    workspace/   the workspace's state, views, sync and actions, behind useWorkspace
-   prFiles/     the Files tab's loading, seen marks and comments, behind usePrFiles
+   files/       the Files tab's loading, seen marks and comments, behind useFiles
    preferences/ the settings' definitions, behind usePreferences
         │
  core/                        pure TS, no I/O, no Vue, no GitHub types
@@ -28,7 +28,7 @@ rvu is a local desktop app for GitHub PR conversations. Every thread has a deriv
 
 Dependencies only point downward. ESLint stops `core/` importing anything outside itself.
 
-`useWorkspace`, `usePrFiles` and `usePreferences` assemble their folder's modules, which import each other one way and aren't auto-imported. Settings are read and written through `usePreferences`, apart from the LLM provider (`useLlm`), the stack naming style (`useStackNames`) and the Files tab's source (`usePrFiles`), which the composables that act on them own. A new one is declared with `persistedSetting` in `app/composables/preferences/`. Composables reach Tauri only through `app/platform/`. Each app-wide composable starts on its first call, and `app/app.vue` starts them all before `start()`, which runs their startup work in that order once the workspace is open. A feature that fails to start is logged and shown in a toast, and the rest of the app keeps running.
+`useWorkspace`, `useFiles` and `usePreferences` assemble their folder's modules, which import each other one way and aren't auto-imported. Settings are read and written through `usePreferences`, apart from the LLM provider (`useLlm`), the stack naming style (`useStackNames`) and the Files tab's source (`useFiles`), which the composables that act on them own. A new one is declared with `persistedSetting` in `app/composables/preferences/`. Composables reach Tauri only through `app/platform/`. Each app-wide composable starts on its first call, and `app/app.vue` starts them all before `start()`, which runs their startup work in that order once the workspace is open. A feature that fails to start is logged and shown in a toast, and the rest of the app keeps running.
 
 ## Rust or TypeScript
 
@@ -191,7 +191,7 @@ An action is a command in the `actions` setting. A run is one execution of it on
 
 ## Files tab
 
-`core/domain/prFiles.ts` and `fileSeen.ts` hold the rules, `core/views/fileTree.ts` the grouping, `adapters/git/localPr.ts` reads `git`, and `usePrFiles` is the reactive glue. Like `useActionRuns`, it reads the workspace, which only knows the tab.
+`core/domain/prFiles.ts` and `fileSeen.ts` hold the rules, `core/views/fileTree.ts` the grouping, `adapters/git/localPr.ts` reads `git`, and `useFiles` is the reactive glue. Like `useActionRuns`, it reads the workspace, which only knows the tab.
 
 - **Remote** comes from REST `pulls/{n}/files`, which has each file's patch and blob id. GraphQL's `files` only adds the viewer's Viewed state. A head's files never change, so they're kept in memory by head SHA, while Viewed is read on every load. Loading starts when the tab is shown, never in a sync.
 - **Local** is `git diff --raw -p` from the merge base to the local branch's tip. The raw lines give each file's status and blob, which a patch leaves out for a pure rename. The base is the local base branch and every remote's copy of it, all passed to one `git merge-base`, which picks the newest. That's right for a stale local `main` and for a parent restacked locally.

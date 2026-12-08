@@ -6,7 +6,7 @@ import type { StackPr } from '@core/views/stacks'
 import { useHotkeys } from '@tanstack/vue-hotkeys'
 import { PR_STATE_BADGES } from '~/lib/badges'
 
-// Floats over the bottom of the Stack tab or the Overview while PRs are being picked,
+// Floats over the bottom of a stack page's PRs tab or the Overview while PRs are being picked,
 // with one control per change that can be made to all of them. The pickers' faces show
 // the reviewers and labels the picked PRs have, faded where only some have them.
 const props = defineProps<{

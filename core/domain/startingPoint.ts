@@ -120,11 +120,16 @@ function sinceReview(login: string, s: PullSnapshot): StartingPoint | null {
 /**
  * The pill's reference: your review on someone else's PR, else Since you looked on the visit that
  * moved the seen heads, else none. Coming back to a head you've looked at offers nothing new.
+ * Without `reviews`, as on a stack, a review is never offered.
  */
-export function suggestedChoice(ctx: StartingPointContext, newHead: boolean): StartingPointChoice | null {
+export function suggestedChoice(
+  ctx: StartingPointContext,
+  newHead: boolean,
+  { reviews = true }: { reviews?: boolean } = {},
+): StartingPointChoice | null {
   // A comment on your own PR isn't a review of it.
   const { login } = ctx.viewer
-  if (!isAuthor(ctx.s.pr, ctx.viewer) && latestReview(ctx.s, login)) return { kind: 'review', login }
+  if (reviews && !isAuthor(ctx.s.pr, ctx.viewer) && latestReview(ctx.s, login)) return { kind: 'review', login }
   if (newHead && ctx.seen?.before) return { kind: 'looked' }
 
   return null

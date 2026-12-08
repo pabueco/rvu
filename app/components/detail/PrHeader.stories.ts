@@ -64,3 +64,21 @@ export const SinceYourReview = meta.story({
     }),
   ],
 })
+
+/** One repo in the sidebar: the crumb doesn't name it. */
+export const OneRepo = meta.story({
+  decorators: [
+    withWorkspace({ repos: [WEB], snapshots: snapshots.filter(s => s.pr.repo === WEB) }),
+    showing(prs.refreshTokens.key),
+  ],
+})
+
+/** A thread of a stacked PR in the inbox: the stack's name and ⋯ show, but not the count. */
+export const InAFolder = meta.story({
+  decorators: [
+    withWorkspace({
+      selection: { kind: 'folder', id: 'inbox' },
+      selectedThreadKey: snapshotOf.refreshTokens.threads[0]!.key,
+    }),
+  ],
+})

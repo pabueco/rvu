@@ -19,7 +19,7 @@ const props = defineProps<{
   time?: 'updated' | 'waiting'
 }>()
 defineEmits<{ toggle: []; open: [prKey: string] }>()
-const { viewer } = useWorkspace()
+const { viewer, openStack } = useWorkspace()
 const now = useNow()
 
 const lead = computed(() => props.stack.buckets[0] ?? null)
@@ -74,7 +74,13 @@ useScrollIntoView(root, () => props.current)
 
     <span class="min-w-0">
       <AppTooltip :text="stack.title">
-        <span class="block truncate font-medium text-highlighted">{{ stack.title }}</span>
+        <button
+          type="button"
+          class="block max-w-full cursor-pointer truncate text-left font-medium text-highlighted hover:underline"
+          @click.stop="openStack(stack.key)"
+        >
+          {{ stack.title }}
+        </button>
       </AppTooltip>
       <span class="mt-0.5 block truncate text-xs text-muted">{{ about }}</span>
     </span>

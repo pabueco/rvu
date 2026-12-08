@@ -9,16 +9,17 @@ import type { LocalWorktree } from '@core/domain/worktrees'
 import type { Draft } from '@core/drafts/drafts'
 import { emptyLocalState, type LocalState } from '@core/domain/threadView'
 import type { RepoSuggestion } from '@core/sync/interfaces'
-import type { PrTab, Selection } from '@core/views/selection'
+import type { PrTab, Selection, StackTab } from '@core/views/selection'
 import { useActionRuns } from '~/composables/useActionRuns'
 import { useAppDialogs } from '~/composables/useAppDialogs'
 import { useDrafts } from '~/composables/useDrafts'
 import { useFind } from '~/composables/useFind'
 import { usePrSelection } from '~/composables/usePrSelection'
 import { resetPrSummary } from '~/composables/usePrSummary'
-import { usePrFiles } from '~/composables/usePrFiles'
+import { useFiles } from '~/composables/useFiles'
 import { useWorktrees } from '~/composables/useWorktrees'
-import { state as prFilesState, type PrFiles } from '~/composables/prFiles/load'
+import { state as prFilesState, type PrFiles } from '~/composables/files/load'
+import { stackFiles } from '~/composables/files/stack'
 import * as preferences from '~/composables/preferences/settings'
 import { clearHistory } from '~/composables/workspace/history'
 import * as workspace from '~/composables/workspace/state'
@@ -39,6 +40,7 @@ export interface WorkspaceSeed {
   selection?: Selection
   selectedThreadKey?: string | null
   prTab?: PrTab
+  stackTab?: StackTab
   localBranches?: Record<string, LocalBranch[]>
   repoLabels?: Record<string, RepoLabel[]>
   mentionables?: Record<string, MentionableUser[]>
@@ -96,10 +98,11 @@ export function resetWorkspace() {
   workspace.selection.value = { kind: 'folder', id: 'inbox' }
   workspace.selectedThreadKey.value = null
   workspace.seenHeads.value = {}
-  workspace.prVisit.value = null
+  workspace.subjectVisit.value = null
   workspace.goneHeads.value = new Set()
   workspace.arrivedAt.value = null
   workspace.prTab.value = 'conversation'
+  workspace.stackTab.value = 'prs'
   workspace.reloading.value = false
   workspace.refreshingPr.value = null
   workspace.openedAt.value = { messageId: null }
@@ -115,8 +118,9 @@ export function resetWorkspace() {
   useActionRuns().runs.value = []
   useWorktrees().worktrees.value = {}
   prFilesState.value = null
+  stackFiles.value = null
   resetPrSummary()
-  usePrFiles().wholeFiles.value = new Set()
+  useFiles().wholeFiles.value = new Set()
   hostFixtures.involvedRepos = []
   storyGit.files = new Map()
   clearHistory()
@@ -184,6 +188,7 @@ export function seedWorkspace(seed: WorkspaceSeed) {
   if (seed.selection) workspace.selection.value = seed.selection
   if (seed.selectedThreadKey !== undefined) workspace.selectedThreadKey.value = seed.selectedThreadKey
   if (seed.prTab) workspace.prTab.value = seed.prTab
+  if (seed.stackTab) workspace.stackTab.value = seed.stackTab
   if (seed.localBranches) workspace.localBranches.value = seed.localBranches
   if (seed.repoLabels) workspace.repoLabels.value = seed.repoLabels
   if (seed.mentionables) workspace.mentionables.value = seed.mentionables

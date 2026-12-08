@@ -1,5 +1,5 @@
 import type { FileChange } from '@core/domain/prFiles'
-import type { PrFiles } from '~/composables/prFiles/load'
+import type { PrFiles } from '~/composables/files/load'
 import type { StoryHistory } from '../platform/tauri'
 import { prs } from './prs'
 

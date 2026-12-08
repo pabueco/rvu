@@ -12,6 +12,7 @@ import {
   quietLine,
   sinceLineBefore,
   sinceTime,
+  stackForAgentThreads,
   waitedOn,
 } from './conversationSince'
 import { OVERVIEW_GROUP, prView, runView, type ViewGroup } from './threadViews'
@@ -70,6 +71,23 @@ describe('forAgentThreads', () => {
 
   it('takes none without a Needs you section', () => {
     expect(forAgentThreads(groups.slice(1), null)).toEqual([])
+  })
+})
+
+describe('stackForAgentThreads', () => {
+  const mine = view('mine')
+  const changed = view('changed')
+  const theirs: ThreadView = { ...view('theirs'), pr: pr(2, { author: me }) }
+  const mainOnMine = view('main', { thread: { kind: 'main' } })
+  const groups: ViewGroup[] = [{ key: 'needs_you', label: 'Needs you', threads: [mine, changed, theirs, mainOnMine] }]
+  const viewer = { login: anna.login }
+
+  it('takes the code threads on PRs the viewer wrote', () => {
+    expect(stackForAgentThreads(groups, null, viewer)).toEqual([mine, changed])
+  })
+
+  it('leaves out those whose code changed since the starting point', () => {
+    expect(stackForAgentThreads(groups, ready([changed.thread.key]), viewer)).toEqual([mine])
   })
 })
 
