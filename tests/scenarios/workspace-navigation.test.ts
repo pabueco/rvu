@@ -153,17 +153,26 @@ describe('moving around', () => {
 })
 
 describe('a closed PR', () => {
-  it('lists its threads on its page, and opens the one that needed you', async () => {
+  it('lists its threads on its page, quiet, and opens on its main thread', async () => {
     const world = createWorld()
-    const { firstThread } = seedTwoPrs(world)
+    const first = pr(1, { title: 'Fix login', author: me })
+    const thread = codeThread(first, 'T1')
+    const main = codeThread(first, 'main', { key: `${first.key}:main`, kind: 'main', path: null })
+    world.github.seed(
+      snapshot(first, {
+        threads: [thread, main],
+        events: [comment(thread.key, first.key, anna, '2025-12-31T10:00:00Z')],
+      }),
+    )
     await addRepoToDb(world, 'o/r')
     const app = await boot(world)
     await app.setPrState(1, 'closed')
 
     await app.openPr(1)
 
-    expect(app.place()).toEqual({ kind: 'pr', prKey: 'o/r#1', threadKey: firstThread.key })
-    expect(app.conversationTab().listed).toContain(firstThread.key)
+    expect(app.place()).toEqual({ kind: 'pr', prKey: 'o/r#1', threadKey: main.key })
+    expect(app.conversationTab().listed).toContain(thread.key)
+    expect(app.threadState(thread.key)).toBe('quiet')
   })
 
   it('opens at a message from elsewhere, as Activity does', async () => {

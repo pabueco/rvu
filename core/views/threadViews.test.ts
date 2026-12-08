@@ -148,6 +148,22 @@ describe('deriveThreadViews', () => {
     expect(views.find(v => v.thread.kind === 'main')?.reviewRequest).toBeUndefined()
   })
 
+  it("leaves nothing on a closed PR to anyone, while what's settled stays so", () => {
+    const merged = pr(1, { status: 'closed', merged: true })
+    const asked = thread(merged.key, 'a')
+    const resolved = thread(merged.key, 'b', { isResolved: true })
+    const views = closedPrThreadViews(
+      snap(merged, [asked, resolved], [message(asked, 't1'), message(resolved, 't2')]),
+      { viewer, local: emptyLocalState() },
+    )
+
+    expect(views.map(v => [v.thread.key, v.state, v.awaitingSince])).toEqual([
+      ['o/r#1:t:a', 'quiet', null],
+      ['o/r#1:t:b', 'resolved', null],
+    ])
+    expect(views[0]!.reason).toBe('The PR was merged, so nothing is expected here.')
+  })
+
   it('puts a direct review request on the main thread, before the details arrive too', () => {
     const others = { author: { login: 'anna', kind: 'user' as const } }
     const direct = derive([snap(pr(1, { ...others, reviewRequests: [{ kind: 'user', login: 'me' }] }), [])])

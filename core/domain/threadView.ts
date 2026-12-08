@@ -13,6 +13,7 @@ import {
   type DerivedState,
   type StateOverride,
   type StatePolicy,
+  type ThreadState,
 } from './threadState'
 import { directRequest, type DirectRequest } from './roles'
 import type { ConvEvent, PullRequest, PullSnapshot, ThreadRecord, Viewer } from './types'
@@ -210,11 +211,17 @@ export function deriveThreadViews({
 
 /**
  * A closed PR's threads, for its own page. Only open PRs are in `deriveThreadViews`, so closed ones
- * stay out of every folder, count and notification. Nobody is asked to review or merge a closed PR.
+ * stay out of every folder, count and notification. Nobody is asked to review or merge a closed PR,
+ * nor to answer on one, so its page agrees with the Inbox: what isn't settled is quiet.
  */
 export function closedPrThreadViews(s: PullSnapshot, context: ThreadContext): ThreadView[] {
-  return prThreadViews(s, context, null, undefined)
+  const reason = `The PR was ${s.pr.merged ? 'merged' : 'closed'}, so nothing is expected here.`
+  return prThreadViews(s, context, null, undefined).map(view =>
+    SETTLED.includes(view.state) ? view : { ...view, state: 'quiet', reason, awaitingSince: null },
+  )
 }
+
+const SETTLED: ThreadState[] = ['done', 'resolved', 'quiet']
 
 type ThreadContext = Pick<DeriveInput, 'viewer' | 'local' | 'policy'>
 
