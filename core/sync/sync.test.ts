@@ -131,6 +131,25 @@ describe('buildPushEvents', () => {
     const s = snapshot(pr(1), { events: [comment, commit('a', 't1')] })
     expect(buildPushEvents(s, [])[0]).toEqual(comment)
   })
+
+  it('names who pushed', () => {
+    const s = snapshot(pr(1), { events: [commit('a', 't1')] })
+    expect(buildPushEvents(s, [activity('a', 't2')])[0]!.actor).toEqual({ login: 'anna', kind: 'user' })
+  })
+
+  it('leaves out commits a force-push brought in, which shows them', () => {
+    const forced: ConvEvent = { id: 'f', kind: 'force_push', prKey: 'o/r#1', at: 't5', actor: null, commit: 'c' }
+    const s = snapshot(pr(1), { events: [commit('a', 't1'), commit('b', 't4'), commit('c', 't4'), forced] })
+
+    const withActivity = buildPushEvents(s, [activity('a', 't2'), activity('c', 't5', true)])
+    expect(withActivity.map(e => [e.kind, e.commit, e.at])).toEqual([
+      ['force_push', 'c', 't5'],
+      ['push', 'a', 't2'],
+    ])
+
+    // Each commit belongs to the first push known at or after it, which is the force-push here.
+    expect(buildPushEvents(s, []).map(e => [e.kind, e.commit])).toEqual([['force_push', 'c']])
+  })
 })
 
 describe('wantsPushActivity', () => {

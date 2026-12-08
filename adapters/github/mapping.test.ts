@@ -620,11 +620,18 @@ describe('mapActivity', () => {
     const items = mapActivity([
       { activity_type: 'push', timestamp: 't1', before: 'z', after: 'a', actor: { login: 'anna' } },
       { activity_type: 'force_push', timestamp: 't2', before: 'a', after: 'b', actor: null },
-      { activity_type: 'branch_creation', timestamp: 't3', before: 'b', after: 'c', actor: null },
+      { activity_type: 'branch_deletion', timestamp: 't3', before: 'b', after: '0'.repeat(40), actor: null },
     ])
     expect(items).toEqual([
       { at: 't1', after: 'a', before: 'z', actor: 'anna', forced: false },
       { at: 't2', after: 'b', before: 'a', actor: null, forced: true },
+    ])
+  })
+
+  it('reads the push that created the branch as a plain push', () => {
+    const created = { activity_type: 'branch_creation', timestamp: 't1', before: '0'.repeat(40), after: 'a' }
+    expect(mapActivity([{ ...created, actor: { login: 'anna' } }])).toEqual([
+      { at: 't1', after: 'a', before: null, actor: 'anna', forced: false },
     ])
   })
 })

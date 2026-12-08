@@ -758,9 +758,12 @@ export interface RawActivity {
 
 const NULL_SHA = '0'.repeat(40)
 
+/** A branch's first push shows up as its creation, which is a plain push like the rest. */
+const PUSH_TYPES = new Set(['push', 'force_push', 'branch_creation'])
+
 export function mapActivity(items: RawActivity[]): PushActivity[] {
   return items
-    .filter(a => a.activity_type === 'push' || a.activity_type === 'force_push')
+    .filter(a => PUSH_TYPES.has(a.activity_type))
     .map(a => ({
       at: a.timestamp,
       after: a.after,

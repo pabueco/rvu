@@ -394,7 +394,7 @@ describe('GitHubAdapter reads', () => {
       body: JSON.stringify([
         { activity_type: 'push', timestamp: '2026-01-01T00:00:00Z', after: 'a1', actor: { login: 'ann' } },
         { activity_type: 'force_push', timestamp: '2026-01-02T00:00:00Z', after: 'a2', actor: null },
-        { activity_type: 'branch_creation', timestamp: '2026-01-03T00:00:00Z', after: 'a3', actor: { login: 'ben' } },
+        { activity_type: 'branch_deletion', timestamp: '2026-01-03T00:00:00Z', after: 'a3', actor: { login: 'ben' } },
       ]),
     }))
     expect(await adapter.fetchPushActivity('o/r', 'feat/x y')).toEqual([
