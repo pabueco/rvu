@@ -27,15 +27,21 @@ const inFolder = computed(() => selection.value.kind === 'folder')
     <DetailPrBar />
 
     <header class="px-4 pt-2.5 border-b border-default" :class="inFolder ? 'pb-2.5' : 'pb-0'" aria-label="Pull request">
+      <!-- The buttons sit beside the facts and the title together, so they don't push the facts line down from the bar. -->
       <div class="flex items-center gap-3">
-        <!-- One line: what doesn't fit wraps out of sight, last items first. -->
-        <p
-          class="meta flex h-4 min-w-0 flex-1 flex-wrap overflow-hidden text-xs leading-4 whitespace-nowrap text-muted *:min-w-0 *:truncate *:select-text"
-        >
-          <span v-if="currentPr.author">@{{ currentPr.author.login }}</span>
-          <PrStats :stats="currentPr.stats" />
-          <span v-if="updatedAt" :title="new Date(updatedAt).toLocaleString()">{{ updatedAgo }}</span>
-        </p>
+        <div class="min-w-0 flex-1">
+          <!-- One line: what doesn't fit wraps out of sight, last items first. -->
+          <p
+            class="meta flex h-4 min-w-0 flex-wrap overflow-hidden text-xs leading-4 whitespace-nowrap text-muted *:min-w-0 *:truncate *:select-text"
+          >
+            <span v-if="currentPr.author">@{{ currentPr.author.login }}</span>
+            <PrStats :stats="currentPr.stats" />
+            <span v-if="updatedAt" :title="new Date(updatedAt).toLocaleString()">{{ updatedAgo }}</span>
+          </p>
+
+          <!-- One per PR, so a save that's still going when another PR opens can't show here. -->
+          <DetailPrTitle :key="currentPr.key" />
+        </div>
 
         <div class="flex shrink-0 items-center gap-1.5">
           <!-- A folder shows one thread, so working on the PR happens in PR view, which this leads to. -->
@@ -64,9 +70,6 @@ const inFolder = computed(() => selection.value.kind === 'folder')
           </AppTooltip>
         </div>
       </div>
-
-      <!-- One per PR, so a save that's still going when another PR opens can't show here. -->
-      <DetailPrTitle :key="currentPr.key" />
 
       <div class="mt-3.5 flex items-center gap-1.5 text-xs">
         <!-- Only the author changes the state here, and nobody changes a merged PR's. -->

@@ -76,7 +76,7 @@ useScrollIntoView(root, () => props.current)
       <AppTooltip :text="stack.title">
         <button
           type="button"
-          class="block max-w-full truncate text-left font-medium text-highlighted hover:underline"
+          class="block max-w-full cursor-pointer truncate text-left font-medium text-highlighted hover:underline"
           @click.stop="openStack(stack.key)"
         >
           {{ stack.title }}

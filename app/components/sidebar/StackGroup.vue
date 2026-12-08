@@ -60,7 +60,7 @@ const hasUnreadRun = computed(() => props.stack.members.some(member => unread.va
             <span class="flex h-5 min-w-0 flex-1 flex-wrap items-baseline gap-x-1.5 overflow-hidden leading-5">
               <button
                 type="button"
-                class="min-w-0 truncate text-left text-sm font-medium text-toned hover:underline"
+                class="min-w-0 cursor-pointer truncate text-left text-sm font-medium text-toned hover:underline"
                 @click.stop="openStack(stack.stack.rootPrKey)"
               >
                 {{ stack.title }}
