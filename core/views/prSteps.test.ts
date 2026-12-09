@@ -181,6 +181,10 @@ describe('stackSteps', () => {
     expect(stackSteps([passes, runs]).checks.tooltip).toBe('Checks pass on 1 of 2 PRs')
   })
 
+  it('says when no PR has checks', () => {
+    expect(stackSteps([stepPr({}), stepPr({})]).checks).toEqual({ parts: [], outlined: false, tooltip: 'No checks' })
+  })
+
   it('says how many PRs have conflicts', () => {
     const conflicting = stepPr({ signals: { reviewDecision: null, mergeable: 'conflicting', checks: null } })
     expect(stackSteps([conflicting, conflicting]).merge.tooltip).toBe('2 PRs have conflicts')

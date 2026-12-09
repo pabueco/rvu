@@ -111,6 +111,7 @@ function stackChecks(members: StepPr[]): Step {
     ['passed', passing],
   ])
 
+  if (members.every(m => !state(m))) return step(parts, 'No checks')
   if (failing) return step(parts, `Checks failing on ${failing} of ${plural(members.length, 'PR')}`)
   if (passing === members.length) return step(parts, 'Checks pass on every PR')
   return step(parts, `Checks pass on ${passing} of ${plural(members.length, 'PR')}`)
