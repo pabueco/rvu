@@ -6,7 +6,7 @@ import { reviewers } from '../domain/reviewers'
 import { deriveRole } from '../domain/roles'
 import { leadingTone, memberTurns, turnBuckets, type Turn, type TurnBucket } from '../domain/stackTurn'
 import { detectStacks, stackTitle } from '../domain/stacks'
-import { stackSteps, type Steps } from './prSteps'
+import { mergeSnag, stackSteps, type SnagBelow, type Steps } from './prSteps'
 import { sameLogin } from '../domain/threadState'
 import type { Actor, DiffStats, Label, PullSnapshot, Viewer } from '../domain/types'
 import { stackScopes, stackSignals, toSidebarPr, type SidebarInput, type SidebarPr, type StackSignals } from './sidebar'
@@ -18,6 +18,8 @@ export interface StackPr extends SidebarPr {
   approval: ApprovalStage | null
   /** The PRs down its parent chain that aren't ready to merge. It can merge only along with them. */
   blockedBelow: number
+  /** The nearest PR down its parent chain that conflicts or is a draft. Null when there's none. */
+  snagBelow: SnagBelow | null
 }
 
 /** A whole stack, everyone's PRs together, as a stack page's PRs tab and the Overview show it. */
@@ -45,6 +47,9 @@ export interface StackView extends StackSignals {
   updatedAt: string
 }
 
+/** A PR before the facts that need its whole stack. */
+type StackViewPr = Omit<StackPr, 'turn' | 'blockedBelow' | 'snagBelow'>
+
 /**
  * A PR as a stack page's PRs tab and the Overview show it. With everyone's PRs together,
  * "Waiting for review" wouldn't say whose move it is, so it names who.
@@ -60,7 +65,7 @@ export function toStackViewPr(
     requireAllApprovals = DEFAULT_APPROVAL_RULES.requireAllApprovals,
   }: SidebarInput,
   place?: { parentKey: string | null; branchDepth: number },
-): Omit<StackPr, 'turn' | 'blockedBelow'> {
+): StackViewPr {
   const ctx = {
     viewer,
     role: deriveRole(s, viewer),
@@ -121,10 +126,12 @@ export function buildStackViews(input: SidebarInput): StackView[] {
     )
     const turns = memberTurns(prs)
     const blocked = blockedCounts(prs)
+    const snags = snagsBelow(prs)
     const members: StackPr[] = prs.map(m => ({
       ...m,
       turn: turns.get(m.pr.key) ?? null,
       blockedBelow: blocked.get(m.pr.key) ?? 0,
+      snagBelow: snags.get(m.pr.key) ?? null,
     }))
     return {
       key: stack.key,
@@ -150,7 +157,7 @@ export function buildStackViews(input: SidebarInput): StackView[] {
  * How many PRs down each one's parent chain aren't ready. One pass, bottom first,
  * as stacks can be thousands deep.
  */
-function blockedCounts(prs: Omit<StackPr, 'turn' | 'blockedBelow'>[]): Map<string, number> {
+function blockedCounts(prs: StackViewPr[]): Map<string, number> {
   const byKey = new Map(prs.map(m => [m.pr.key, m]))
   const counts = new Map<string, number>()
   // Members come top first, each after the PRs stacked on it, so reversed, each comes after its parent.
@@ -164,6 +171,23 @@ function blockedCounts(prs: Omit<StackPr, 'turn' | 'blockedBelow'>[]): Map<strin
     counts.set(m.pr.key, parentCount + (parent.approval === 'ready' ? 0 : 1))
   }
   return counts
+}
+
+/** The nearest PR down each one's parent chain with a merge snag. One pass, bottom first, like `blockedCounts`. */
+function snagsBelow(prs: StackViewPr[]): Map<string, SnagBelow | null> {
+  const byKey = new Map(prs.map(m => [m.pr.key, m]))
+  const below = new Map<string, SnagBelow | null>()
+  for (const m of [...prs].reverse()) {
+    const parent = m.parentKey ? byKey.get(m.parentKey) : undefined
+    if (!parent) {
+      below.set(m.pr.key, null)
+      continue
+    }
+    const parentBelow = below.get(parent.pr.key) ?? null
+    const snag = mergeSnag(parent.pr)
+    below.set(m.pr.key, snag ? { number: parent.pr.number, snag, count: 1 + (parentBelow?.count ?? 0) } : parentBelow)
+  }
+  return below
 }
 
 function totalStats(members: StackPr[]): DiffStats | null {

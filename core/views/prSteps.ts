@@ -2,9 +2,26 @@ import { APPROVAL_LABELS } from '../domain/approval'
 import type { ProgressTone } from '../domain/prProgress'
 import { checksLabel } from '../domain/prStatus'
 import { describeReviewers, type ReviewerState } from '../domain/reviewers'
-import type { CheckSummary } from '../domain/types'
+import type { CheckSummary, PullRequest } from '../domain/types'
 import { plural } from '../domain/words'
 import type { StackPr } from './stacks'
+
+/** What on the merge side stands in a PR's way. */
+export type MergeSnag = 'conflicts' | 'draft'
+
+/** The nearest PR down a PR's chain with a merge snag, and how many PRs down there have one. */
+export interface SnagBelow {
+  number: number
+  snag: MergeSnag
+  count: number
+}
+
+/** A PR's own merge snag. Conflicts win over being a draft. */
+export function mergeSnag(pr: Pick<PullRequest, 'isDraft' | 'signals'>): MergeSnag | null {
+  if (pr.signals?.mergeable === 'conflicting') return 'conflicts'
+  if (pr.isDraft) return 'draft'
+  return null
+}
 
 /** What a part of a bar means. The app turns it into a colour. */
 export type StepTone =

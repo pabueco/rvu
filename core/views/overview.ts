@@ -21,7 +21,7 @@ export function buildOverviewItems(input: SidebarInput, stacks: StackView[]): Ov
     ...prs.map(pr => ({
       kind: 'pr' as const,
       key: pr.pr.key,
-      pr: { ...pr, turn: memberTurns([pr]).get(pr.pr.key) ?? null, blockedBelow: 0 },
+      pr: { ...pr, turn: memberTurns([pr]).get(pr.pr.key) ?? null, blockedBelow: 0, snagBelow: null },
     })),
   ]
 }
