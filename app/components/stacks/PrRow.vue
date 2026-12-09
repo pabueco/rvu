@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { shortAgo } from '@core/domain/preview'
+import { unresolvedThreads } from '@core/domain/prStatus'
 import { shownDescription } from '@core/domain/prTitle'
 import { isLongWait, prWaitingSince } from '@core/views/overview'
 import { prSteps, rowStatus } from '@core/views/prSteps'
@@ -46,11 +47,12 @@ const facts = computed(() => {
   return [type, title.scope, by].filter((fact): fact is string => !!fact)
 })
 
-/** All of them on hover, as they give up their room first. */
+/** The labels its stack doesn't already say every PR has. */
 const labels = computed(() => {
   const shared = new Set(props.shared?.labels.map(label => label.id))
   return props.item.pr.labels.filter(label => !shared.has(label.id))
 })
+/** All of them on hover, as they give up their room first. */
 const labelNames = computed(() => labels.value.map(label => label.name).join(', '))
 
 /** Known here too, so the tag gets a separator only when it shows. */
@@ -68,10 +70,7 @@ const checksPopover = computed(() => {
   const checks = props.item.pr.signals?.checks
   return checks?.state === 'failure' ? { checks, prUrl: props.item.pr.url } : null
 })
-const unresolved = computed(() => {
-  const threads = props.item.threads
-  return threads ? threads.total - threads.resolved : 0
-})
+const unresolved = computed(() => unresolvedThreads(props.item.threads))
 
 const since = computed(() => (props.time === 'waiting' ? prWaitingSince(props.item) : props.item.pr.updatedAt))
 /** A draft waits on nobody but its author. */

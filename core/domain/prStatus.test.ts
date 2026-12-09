@@ -8,6 +8,7 @@ import {
   prStateChanges,
   reviewStatus,
   threadProgress,
+  unresolvedThreads,
 } from './prStatus'
 import type { CheckItem, CheckKind, ConvEvent, PrSignals, PullRequest, PullSnapshot, ThreadRecord } from './types'
 
@@ -86,6 +87,16 @@ describe('checkSections', () => {
 
   it('has nothing to list for a summary cached before it held the checks', () => {
     expect(checkSections({})).toEqual([])
+  })
+})
+
+describe('unresolvedThreads', () => {
+  it('counts the code threads still open', () => {
+    expect(unresolvedThreads({ resolved: 2, total: 5 })).toBe(3)
+  })
+
+  it('is 0 without any', () => {
+    expect(unresolvedThreads(null)).toBe(0)
   })
 })
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { checksBreakdown } from '@core/domain/prStatus'
+import { checksBreakdown, unresolvedThreads } from '@core/domain/prStatus'
 import type { SidebarPr } from '@core/views/sidebar'
 
 // Only what still needs doing: running and passing checks stay quiet, and so do
@@ -13,7 +13,7 @@ const failing = computed(() => {
 })
 const threads = computed(() => {
   const progress = props.item.threads
-  const open = progress ? progress.total - progress.resolved : 0
+  const open = unresolvedThreads(progress)
   return open && progress ? { open, total: progress.total } : null
 })
 </script>

@@ -2,7 +2,7 @@ import { DEFAULT_APPROVAL_RULES } from '../domain/approval'
 import { deriveRole, ROLE_ORDER, type PrRole } from '../domain/roles'
 import { prProgress, type PrProgress, type ProgressTone } from '../domain/prProgress'
 import { isYourMove, leadingTone, memberTurns, turnBuckets, type Turn, type TurnBucket } from '../domain/stackTurn'
-import { threadProgress, type ThreadProgress } from '../domain/prStatus'
+import { threadProgress, unresolvedThreads, type ThreadProgress } from '../domain/prStatus'
 import { defaultTitleParser, type ParsedTitle, type TitleParser } from '../domain/prTitle'
 import { detectStacks, stackTitle, type Stack } from '../domain/stacks'
 import type { LocalBranch, PullRequest, PullSnapshot, Viewer } from '../domain/types'
@@ -112,7 +112,7 @@ export function stackSignals(members: SidebarPr[]): StackSignals {
   return {
     failing: members.filter(m => m.pr.signals?.checks?.state === 'failure').length,
     conflicts: members.filter(m => m.conflicts).length,
-    openThreads: members.reduce((n, m) => n + (m.threads ? m.threads.total - m.threads.resolved : 0), 0),
+    openThreads: members.reduce((n, m) => n + unresolvedThreads(m.threads), 0),
   }
 }
 

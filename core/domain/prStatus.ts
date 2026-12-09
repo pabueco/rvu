@@ -92,6 +92,11 @@ export function threadProgress({ threads }: Pick<PullSnapshot, 'threads'>): Thre
   return code.length ? { resolved: code.filter(t => t.isResolved).length, total: code.length } : null
 }
 
+/** The code threads still open, 0 without any. */
+export function unresolvedThreads(progress: ThreadProgress | null): number {
+  return progress ? progress.total - progress.resolved : 0
+}
+
 export function checksLabel(checks: CheckSummary): string {
   switch (checks.state) {
     // Every check can have been skipped, which leaves nothing to count.
