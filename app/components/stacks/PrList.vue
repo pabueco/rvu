@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Turn } from '@core/domain/stackTurn'
-import type { StackPr } from '@core/views/stacks'
+import type { SharedFacts, StackPr } from '@core/views/stacks'
 import { ROW_COLUMNS } from '~/lib/rowColumns'
 import { laneX, railGeometry } from './stackGeometry'
 
@@ -17,6 +17,8 @@ const props = defineProps<{
   /** Picking PRs to change together, see `StacksPrRow`. */
   selecting?: boolean
   selectedKeys?: ReadonlySet<string>
+  /** What every PR has, which the rows leave out, see `StacksPrRow`. */
+  shared?: SharedFacts
 }>()
 const emit = defineEmits<{ open: [prKey: string]; toggle: [prKey: string, range: boolean] }>()
 
@@ -44,6 +46,7 @@ const rail = computed(() => railGeometry(props.members))
           :time="time"
           :selecting="selecting"
           :selected="selectedKeys?.has(member.pr.key)"
+          :shared="shared"
           @open="emit('open', member.pr.key)"
           @toggle="emit('toggle', member.pr.key, $event)"
         />

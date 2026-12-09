@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { sharedFacts } from '@core/views/stacks'
+
 // The stack page's PRs tab: the stack's PRs, across both panes. A PR clicked here opens on
 // its conversation, and j, k and n move a cursor through them. While selecting, a click
 // picks PRs to change together instead.
@@ -7,6 +9,8 @@ const { cursor, highlight, open } = useStacks().page
 const { selecting, selectedKeys, toggle } = usePrSelection()
 const shownKeys = computed(() => stack.value?.members.map(m => m.pr.key) ?? [])
 const toggleRow = (prKey: string, range: boolean) => toggle(prKey, range ? shownKeys.value : undefined)
+/** Said once in the stack's header, so the rows leave it out. */
+const shared = computed(() => (stack.value ? sharedFacts(stack.value.members) : undefined))
 </script>
 
 <template>
@@ -18,12 +22,14 @@ const toggleRow = (prKey: string, range: boolean) => toggle(prKey, range ? shown
       :class="{ 'pb-20': selecting }"
       aria-label="PRs"
     >
+      <RowHeader first="PR" time="Updated" />
       <StacksPrList
         :members="stack.members"
         :current-pr-key="cursor"
         :highlight="highlight"
         :selecting="selecting"
         :selected-keys="selectedKeys"
+        :shared="shared"
         @open="open"
         @toggle="toggleRow"
       />

@@ -2,12 +2,13 @@
 import { shortAgo } from '@core/domain/preview'
 import { turnHeadline } from '@core/domain/stackTurn'
 import { isLongWait, stackWaitingSince } from '@core/views/overview'
-import { authorNames, type StackView } from '@core/views/stacks'
+import { plural } from '@core/domain/words'
+import { byAuthors, type StackView } from '@core/views/stacks'
 import { progressLabelClass, stackIconClass } from '~/lib/progressStyles'
 import { ROW_COLUMNS, WIDE_ONLY } from '~/lib/rowColumns'
 
 // A stack on the Overview, on the PR rows' columns: what it is, its most relevant turn
-// as its status, its strip where a PR has its reviewers, then its PRs' facts added up.
+// as its status, then its PRs' bars, threads and size added up.
 const props = defineProps<{
   stack: StackView
   open: boolean
@@ -18,20 +19,21 @@ const props = defineProps<{
   /** Whether its time says when it last changed, or how long it has waited where it stands. */
   time?: 'updated' | 'waiting'
 }>()
-defineEmits<{ toggle: []; open: [prKey: string] }>()
+defineEmits<{ toggle: [] }>()
 const { viewer, openStack } = useWorkspace()
 const now = useNow()
 
 const lead = computed(() => props.stack.buckets[0] ?? null)
+/** What it is, what it's about and who wrote it: "acme/api · 3 PRs · api · by lee-wong". */
 const about = computed(() => {
-  const parts = [`${props.stack.members.length} PRs`, ...props.stack.scopes]
-  if (props.showRepo) parts.unshift(props.stack.repo)
-
-  return parts.join(' · ')
+  const { repo, members, scopes, authors } = props.stack
+  const by = byAuthors(authors, viewer.value)
+  return [props.showRepo ? repo : null, plural(members.length, 'PR'), ...scopes, by].filter(
+    (part): part is string => !!part,
+  )
 })
 const statusClass = computed(() => progressLabelClass(props.stack.tone))
 const iconClass = computed(() => stackIconClass(props.stack.tone))
-const authors = computed(() => authorNames(props.stack, viewer.value))
 const since = computed(() => (props.time === 'waiting' ? stackWaitingSince(props.stack) : props.stack.updatedAt))
 const ago = computed(() => (since.value ? shortAgo(since.value, now.value) : ''))
 /** A draft waits on nobody but its author. */
@@ -82,7 +84,12 @@ useScrollIntoView(root, () => props.current)
           {{ stack.title }}
         </button>
       </AppTooltip>
-      <span class="mt-0.5 block truncate text-xs text-muted">{{ about }}</span>
+      <span class="mt-0.5 flex min-w-0 items-center gap-1 text-xs text-muted">
+        <template v-for="(part, i) in about" :key="i">
+          <span v-if="i" class="shrink-0">·</span>
+          <span class="truncate">{{ part }}</span>
+        </template>
+      </span>
     </span>
 
     <span class="min-w-0">
@@ -90,33 +97,14 @@ useScrollIntoView(root, () => props.current)
       <USkeleton v-else class="h-3 w-32" />
     </span>
 
-    <span class="overflow-hidden" :class="WIDE_ONLY">
-      <StacksStrip :stack="stack" @open="$emit('open', $event)" />
+    <StepBars :steps="stack.steps" />
+
+    <span class="flex">
+      <ThreadCounts :needs-you="stack.needsYou" :unresolved="stack.openThreads" />
     </span>
-
-    <StackSignals :signals="stack" />
-
-    <!-- One author is named, as on a PR's row. Several are only faces, named on hover. -->
-    <AppTooltip :text="authors">
-      <span class="flex min-w-0 items-center gap-1.5">
-        <span class="flex shrink-0 gap-0.5">
-          <DetailMessageAvatar
-            v-for="author in stack.authors.slice(0, 4)"
-            :key="author.login"
-            :actor="author"
-            size="row"
-          />
-        </span>
-        <span v-if="stack.authors.length === 1" class="truncate">{{ authors }}</span>
-      </span>
-    </AppTooltip>
 
     <span class="justify-end" :class="WIDE_ONLY">
       <PrStats :stats="stack.stats" hide-files />
-    </span>
-
-    <span class="flex justify-center">
-      <CountBadge v-if="stack.needsYou" :count="stack.needsYou" />
     </span>
 
     <span class="text-right tabular-nums" :class="timeClass">{{ ago }}</span>

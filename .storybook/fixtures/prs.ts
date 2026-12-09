@@ -42,6 +42,8 @@ const failing: CheckSummary = {
 }
 const running: CheckSummary = { state: 'pending', total: 8, passed: 3, failed: 0, cancelled: 0, pending: 5, waiting: 0 }
 
+export const checkSummaries = { passing, failing, running }
+
 const signals = (checks: CheckSummary | null, extra: Partial<PrSignals> = {}): PrSignals => ({
   reviewDecision: 'review_required',
   mergeable: 'mergeable',
@@ -321,6 +323,78 @@ export const stackWithThreads: PullSnapshot[] = [
       ),
     ],
   },
+]
+
+// acme/api: a stack of the viewer's on a colleague's PR. Every PR shares a type and a label.
+
+const TYPECHECK = { id: 'l5', name: 'typecheck', color: '1d76db' }
+
+/** lee's PR at the bottom, approved, while its checks still run. */
+const strictConfig = prIn(API, 120, {
+  title: 'chore(api): turn on strict mode',
+  author: lee,
+  headRef: 'lee/strict-config',
+  createdAt: daysAgo(3),
+  updatedAt: hoursAgo(1),
+  signals: signals(running, { reviewDecision: 'approved' }),
+  labels: [TYPECHECK],
+})
+/** Ready to merge, but only along with the PR under it. */
+const typedHandlers = prIn(API, 121, {
+  title: 'chore(api): type the route handlers',
+  author: sam,
+  baseRef: 'lee/strict-config',
+  baseOid: 'h120',
+  headRef: 'sam/typed-handlers',
+  createdAt: daysAgo(2),
+  updatedAt: hoursAgo(3),
+  signals: signals(passing, { reviewDecision: 'approved' }),
+  labels: [TYPECHECK],
+})
+/** Changes requested, failing checks and conflicts, with a thread waiting on the viewer. */
+const typedQueries = prIn(API, 122, {
+  title: 'chore(api): type the database queries',
+  author: sam,
+  baseRef: 'sam/typed-handlers',
+  baseOid: 'h121',
+  headRef: 'sam/typed-queries',
+  createdAt: daysAgo(1),
+  updatedAt: minutesAgo(30),
+  signals: signals(failing, { reviewDecision: 'changes_requested', mergeable: 'conflicting' }),
+  labels: [TYPECHECK],
+})
+const typedQueriesCode = codeThread(typedQueries, 'T122a', 'server/db/queries.ts', 14, HUNK)
+/** Clean, with no reviewers yet, but it can't merge before the conflicts below it are fixed. */
+const typedWebhooks = prIn(API, 123, {
+  title: 'chore(api): type the webhook payloads',
+  author: sam,
+  baseRef: 'sam/typed-queries',
+  baseOid: 'h122',
+  headRef: 'sam/typed-webhooks',
+  createdAt: hoursAgo(20),
+  updatedAt: hoursAgo(2),
+  signals: signals(passing),
+  labels: [TYPECHECK],
+})
+
+/** A stack in acme/api, bottom first: lee's approved PR, then three of the viewer's. */
+export const teamStack: PullSnapshot[] = [
+  snapshot(strictConfig, {
+    threads: [mainThread(strictConfig)],
+    events: [review(strictConfig, anna, hoursAgo(2), 'APPROVED')],
+  }),
+  snapshot(typedHandlers, {
+    threads: [mainThread(typedHandlers)],
+    events: [review(typedHandlers, jonas, hoursAgo(4), 'APPROVED')],
+  }),
+  snapshot(typedQueries, {
+    threads: [mainThread(typedQueries), typedQueriesCode],
+    events: [
+      review(typedQueries, anna, hoursAgo(1), 'CHANGES_REQUESTED', 'The query types drift from the schema.'),
+      said(typedQueriesCode, anna, minutesAgo(30), 'Can this come from the generated schema types instead?'),
+    ],
+  }),
+  snapshot(typedWebhooks, { threads: [mainThread(typedWebhooks)] }),
 ]
 
 /**

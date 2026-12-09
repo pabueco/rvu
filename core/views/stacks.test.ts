@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { CheckSummary, PullRequest } from '../domain/types'
 import { onlyStack, stackSnapshot } from '../testing/builders'
-import { authorNames, mainLine, stackPosition, stripLayout, type StackPr } from './stacks'
+import { authorNames, byAuthors, mainLine, sharedFacts, stackPosition, stripLayout, type StackPr } from './stacks'
 
 const failing: CheckSummary = { state: 'failure', total: 1, passed: 0, failed: 1, cancelled: 0, pending: 0 }
+const passing: CheckSummary = { state: 'success', total: 1, passed: 1, failed: 0, cancelled: 0, pending: 0 }
+const approved = { signals: { reviewDecision: 'approved' as const, mergeable: 'mergeable' as const, checks: passing } }
+const conflicting = { signals: { reviewDecision: null, mergeable: 'conflicting' as const, checks: null } }
+const unchecked = { signals: { reviewDecision: null, mergeable: 'unknown' as const, checks: null } }
 
 const mine = { author: { login: 'me', kind: 'user' as const } }
 const asksMe = { reviewRequests: [{ kind: 'user' as const, login: 'me' }] }
@@ -82,6 +86,87 @@ describe('buildStackViews', () => {
 
   it("isn't the viewer's when they have no part in any of its PRs", () => {
     expect(onlyStack([stackSnapshot(1, 'a', 'main'), stackSnapshot(2, 'b', 'a')]).involved).toBe(false)
+  })
+
+  it("stores how far each PR's approval goes, whoever wrote it", () => {
+    const stack = onlyStack([
+      stackSnapshot(1, 'a', 'main', approved),
+      stackSnapshot(2, 'b', 'a', { ...approved, ...mine }),
+      stackSnapshot(3, 'c', 'b'),
+    ])
+    expect(stack.members.map(m => m.approval)).toEqual([null, 'ready', 'ready'])
+  })
+
+  it('leaves a draft without an approval', () => {
+    const stack = onlyStack([
+      stackSnapshot(1, 'a', 'main', approved),
+      stackSnapshot(2, 'b', 'a', { ...approved, isDraft: true }),
+    ])
+    expect(stack.members.map(m => m.approval)).toEqual([null, 'ready'])
+  })
+
+  it('counts the PRs below that are not ready yet', () => {
+    const stack = onlyStack([
+      stackSnapshot(1, 'a', 'main'),
+      stackSnapshot(2, 'b', 'a', approved),
+      stackSnapshot(3, 'c', 'b', approved),
+    ])
+    expect(stack.members.map(m => [m.pr.number, m.blockedBelow])).toEqual([
+      [3, 1],
+      [2, 1],
+      [1, 0],
+    ])
+  })
+
+  it('counts only the PRs down its own chain', () => {
+    const stack = onlyStack([
+      stackSnapshot(1, 'a', 'main', approved),
+      stackSnapshot(2, 'b', 'a'),
+      stackSnapshot(3, 'c', 'b', approved),
+      stackSnapshot(4, 'd', 'a', approved),
+    ])
+    const below = Object.fromEntries(stack.members.map(m => [m.pr.number, m.blockedBelow]))
+    expect(below).toEqual({ 1: 0, 2: 0, 3: 1, 4: 0 })
+  })
+
+  it('finds the nearest merge snag down each chain, and counts them', () => {
+    const stack = onlyStack([
+      stackSnapshot(1, 'a', 'main', conflicting),
+      stackSnapshot(2, 'b', 'a', { isDraft: true }),
+      stackSnapshot(3, 'c', 'b', approved),
+      stackSnapshot(4, 'd', 'c'),
+    ])
+    const below = Object.fromEntries(stack.members.map(m => [m.pr.number, m.snagBelow]))
+    expect(below).toEqual({
+      1: null,
+      2: { number: 1, snag: 'conflicts', count: 1 },
+      3: { number: 2, snag: 'draft', count: 2 },
+      4: { number: 2, snag: 'draft', count: 2 },
+    })
+  })
+
+  it('names a conflicting draft below by its conflicts', () => {
+    const stack = onlyStack([
+      stackSnapshot(1, 'a', 'main', { ...conflicting, isDraft: true }),
+      stackSnapshot(2, 'b', 'a'),
+    ])
+    expect(stack.members[0]!.snagBelow).toEqual({ number: 1, snag: 'conflicts', count: 1 })
+  })
+
+  it("ignores a PR below that GitHub hasn't checked", () => {
+    const stack = onlyStack([stackSnapshot(1, 'a', 'main', unchecked), stackSnapshot(2, 'b', 'a')])
+    expect(stack.members[0]!.snagBelow).toBeNull()
+  })
+
+  it('takes snags only from its own chain', () => {
+    const stack = onlyStack([
+      stackSnapshot(1, 'a', 'main'),
+      stackSnapshot(2, 'b', 'a', conflicting),
+      stackSnapshot(3, 'c', 'b'),
+      stackSnapshot(4, 'd', 'a'),
+    ])
+    const below = Object.fromEntries(stack.members.map(m => [m.pr.number, m.snagBelow?.number ?? null]))
+    expect(below).toEqual({ 1: null, 2: null, 3: 2, 4: null })
   })
 })
 
@@ -168,5 +253,43 @@ describe('mainLine', () => {
 
   it('lists the main line top first, without side branches', () => {
     expect(mainLine(onlyStack(forked)).map(m => m.pr.number)).toEqual([2, 1])
+  })
+})
+
+describe('byAuthors', () => {
+  const viewer = { login: 'me', teams: [] }
+  const who = (...logins: string[]) => logins.map(login => ({ login, kind: 'user' as const }))
+
+  it('names others, and the viewer only beside them', () => {
+    expect(byAuthors(who('anna'), viewer)).toBe('by anna')
+    expect(byAuthors(who('me', 'lee'), viewer)).toBe('by you and lee')
+    expect(byAuthors(who('anna', 'lee'), viewer)).toBe('by anna and lee')
+    expect(byAuthors(who('me', 'anna', 'lee'), viewer)).toBe('by you and 2 others')
+  })
+
+  it("says nothing when it's all the viewer's", () => {
+    expect(byAuthors(who('ME'), viewer)).toBeNull()
+    expect(byAuthors([], viewer)).toBeNull()
+  })
+})
+
+describe('sharedFacts', () => {
+  it('finds the type and labels every PR has', () => {
+    const ci = { id: 'l1', name: 'skip-ci', color: 'ef4444' }
+    const qa = { id: 'l2', name: 'needs-qa', color: 'fbca04' }
+    const stack = onlyStack([
+      stackSnapshot(1, 'a', 'main', { title: 'chore(app): one', labels: [ci, qa] }),
+      stackSnapshot(2, 'b', 'a', { title: 'chore(libs): two', labels: [qa, ci] }),
+      stackSnapshot(3, 'c', 'b', { title: 'chore: three', labels: [ci] }),
+    ])
+    expect(sharedFacts(stack.members)).toEqual({ type: 'chore', labels: [ci] })
+  })
+
+  it('has no type when they differ or one has none', () => {
+    const stack = onlyStack([
+      stackSnapshot(1, 'a', 'main', { title: 'fix: one' }),
+      stackSnapshot(2, 'b', 'a', { title: 'two' }),
+    ])
+    expect(sharedFacts(stack.members)).toEqual({ type: null, labels: [] })
   })
 })

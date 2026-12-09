@@ -10,6 +10,7 @@ import {
   type OverviewItem,
   type TurnGroup,
 } from './overview'
+import { stackSteps } from './prSteps'
 import { buildStackViews, type StackPr, type StackView } from './stacks'
 
 const viewer: Viewer = { login: 'me', teams: [] }
@@ -80,6 +81,13 @@ describe('buildOverviewItems', () => {
     const [item] = itemsOf([snap(3, 'c', 'main', asksMe)])
     expect(item?.kind === 'pr' && item.pr.turn).toBe('yours')
   })
+
+  it('gives a PR on its own its approval, with nothing below it', () => {
+    const passing = { state: 'success' as const, total: 1, passed: 1, failed: 0, cancelled: 0, pending: 0 }
+    const signals = { reviewDecision: 'approved' as const, mergeable: 'mergeable' as const, checks: passing }
+    const [item] = itemsOf([snap(3, 'c', 'main', { ...mine, signals })])
+    expect(item?.kind === 'pr' && item.pr).toMatchObject({ approval: 'ready', blockedBelow: 0, snagBelow: null })
+  })
 })
 
 describe('filterOverview', () => {
@@ -96,6 +104,19 @@ describe('filterOverview', () => {
   it('sums a stack up by its PRs in that role', () => {
     const [stack] = filterOverview(items(), 'reviewing')
     expect(stack?.kind === 'stack' && stack.stack.buckets.map(b => b.prKeys)).toEqual([['o/r#2']])
+  })
+
+  it("keeps a stack's steps when filtering", () => {
+    const passing = { state: 'success' as const, total: 1, passed: 1, failed: 0, cancelled: 0, pending: 0 }
+    const ready = { signals: { reviewDecision: 'approved' as const, mergeable: 'mergeable' as const, checks: passing } }
+    const all = itemsOf([snap(1, 'a', 'main', mine), snap(2, 'b', 'a', ready)])
+    const [stack] = all
+    const [filtered] = filterOverview(all, 'mine')
+
+    expect(stack?.kind === 'stack' && stack.stack.steps).toEqual(
+      stackSteps(stack?.kind === 'stack' ? stack.stack.members : []),
+    )
+    expect(filtered?.kind === 'stack' && filtered.stack.steps).toEqual(stack?.kind === 'stack' && stack.stack.steps)
   })
 
   it('counts what each filter would show', () => {

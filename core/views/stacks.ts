@@ -1,16 +1,25 @@
-import { DEFAULT_APPROVAL_RULES } from '../domain/approval'
+import { approvalStage, DEFAULT_APPROVAL_RULES, type ApprovalStage } from '../domain/approval'
 import type { ProgressTone } from '../domain/prProgress'
+import { prState } from '../domain/prStatus'
 import { defaultTitleParser } from '../domain/prTitle'
+import { reviewers } from '../domain/reviewers'
 import { deriveRole } from '../domain/roles'
 import { leadingTone, memberTurns, turnBuckets, type Turn, type TurnBucket } from '../domain/stackTurn'
 import { detectStacks, stackTitle } from '../domain/stacks'
+import { mergeSnag, stackSteps, type SnagBelow, type Steps } from './prSteps'
 import { sameLogin } from '../domain/threadState'
-import type { Actor, DiffStats, PullSnapshot, Viewer } from '../domain/types'
+import type { Actor, DiffStats, Label, PullSnapshot, Viewer } from '../domain/types'
 import { stackScopes, stackSignals, toSidebarPr, type SidebarInput, type SidebarPr, type StackSignals } from './sidebar'
 
 export interface StackPr extends SidebarPr {
   /** Null while its status isn't known. */
   turn: Turn | null
+  /** How far its approval goes, whoever wrote it. Null unless approved, and for a draft. */
+  approval: ApprovalStage | null
+  /** The PRs down its parent chain that aren't ready to merge. It can merge only along with them. */
+  blockedBelow: number
+  /** The nearest PR down its parent chain that conflicts or is a draft. Null when there's none. */
+  snagBelow: SnagBelow | null
 }
 
 /** A whole stack, everyone's PRs together, as a stack page's PRs tab and the Overview show it. */
@@ -31,10 +40,15 @@ export interface StackView extends StackSignals {
   /** The viewer has a part in at least one of its PRs. */
   involved: boolean
   needsYou: number
+  /** Its review, checks and merge across all its PRs, whatever a filter shows. */
+  steps: Steps
   /** Its PRs' changes added up, or null while none of them is known. */
   stats: DiffStats | null
   updatedAt: string
 }
+
+/** A PR before the facts that need its whole stack. */
+type StackViewPr = Omit<StackPr, 'turn' | 'blockedBelow' | 'snagBelow'>
 
 /**
  * A PR as a stack page's PRs tab and the Overview show it. With everyone's PRs together,
@@ -51,7 +65,7 @@ export function toStackViewPr(
     requireAllApprovals = DEFAULT_APPROVAL_RULES.requireAllApprovals,
   }: SidebarInput,
   place?: { parentKey: string | null; branchDepth: number },
-): SidebarPr {
+): StackViewPr {
   const ctx = {
     viewer,
     role: deriveRole(s, viewer),
@@ -62,7 +76,11 @@ export function toStackViewPr(
     requireAllApprovals,
     namesWaiting: true,
   }
-  return toSidebarPr(s, ctx, place)
+  return {
+    ...toSidebarPr(s, ctx, place),
+    // GitHub won't merge a draft, however approved, so it doesn't count as ready.
+    approval: prState(s.pr) === 'draft' ? null : approvalStage(s, reviewers(s, reviewBots).people, requireAllApprovals),
+  }
 }
 
 export interface StackPosition {
@@ -107,7 +125,14 @@ export function buildStackViews(input: SidebarInput): StackView[] {
       toStackViewPr(byKey.get(m.prKey)!, input, { parentKey: m.parentKey, branchDepth: m.branchDepth }),
     )
     const turns = memberTurns(prs)
-    const members: StackPr[] = prs.map(m => ({ ...m, turn: turns.get(m.pr.key) ?? null }))
+    const blocked = blockedCounts(prs)
+    const snags = snagsBelow(prs)
+    const members: StackPr[] = prs.map(m => ({
+      ...m,
+      turn: turns.get(m.pr.key) ?? null,
+      blockedBelow: blocked.get(m.pr.key) ?? 0,
+      snagBelow: snags.get(m.pr.key) ?? null,
+    }))
     return {
       key: stack.key,
       repo: stack.repo,
@@ -121,10 +146,48 @@ export function buildStackViews(input: SidebarInput): StackView[] {
       involved: members.some(m => m.role !== 'other'),
       needsYou: members.reduce((n, m) => n + m.needsYou, 0),
       ...stackSignals(members),
+      steps: stackSteps(members),
       stats: totalStats(members),
       updatedAt: members.reduce((latest, m) => (m.pr.updatedAt > latest ? m.pr.updatedAt : latest), ''),
     }
   })
+}
+
+/**
+ * How many PRs down each one's parent chain aren't ready. One pass, bottom first,
+ * as stacks can be thousands deep.
+ */
+function blockedCounts(prs: StackViewPr[]): Map<string, number> {
+  const byKey = new Map(prs.map(m => [m.pr.key, m]))
+  const counts = new Map<string, number>()
+  // Members come top first, each after the PRs stacked on it, so reversed, each comes after its parent.
+  for (const m of [...prs].reverse()) {
+    const parent = m.parentKey ? byKey.get(m.parentKey) : undefined
+    if (!parent) {
+      counts.set(m.pr.key, 0)
+      continue
+    }
+    const parentCount = counts.get(parent.pr.key) ?? 0
+    counts.set(m.pr.key, parentCount + (parent.approval === 'ready' ? 0 : 1))
+  }
+  return counts
+}
+
+/** The nearest PR down each one's parent chain with a merge snag. One pass, bottom first, like `blockedCounts`. */
+function snagsBelow(prs: StackViewPr[]): Map<string, SnagBelow | null> {
+  const byKey = new Map(prs.map(m => [m.pr.key, m]))
+  const below = new Map<string, SnagBelow | null>()
+  for (const m of [...prs].reverse()) {
+    const parent = m.parentKey ? byKey.get(m.parentKey) : undefined
+    if (!parent) {
+      below.set(m.pr.key, null)
+      continue
+    }
+    const parentBelow = below.get(parent.pr.key) ?? null
+    const snag = mergeSnag(parent.pr)
+    below.set(m.pr.key, snag ? { number: parent.pr.number, snag, count: 1 + (parentBelow?.count ?? 0) } : parentBelow)
+  }
+  return below
 }
 
 function totalStats(members: StackPr[]): DiffStats | null {
@@ -149,6 +212,37 @@ function authorsOf(members: StackPr[], viewer: Viewer): Actor[] {
 /** Who wrote a stack's PRs as one line, the viewer as "You": "You, anna". */
 export function authorNames(stack: StackView, viewer: Viewer | null): string {
   return stack.authors.map(a => (viewer && sameLogin(a.login, viewer.login) ? 'You' : a.login)).join(', ')
+}
+
+/**
+ * Who wrote it, after "by", the viewer as "you": "by anna", "by you and lee", "by you and 2 others".
+ * Null when the viewer wrote all of it, as rows don't name the viewer on their own.
+ */
+export function byAuthors(authors: Actor[], viewer: Viewer | null): string | null {
+  const isViewer = (a: Actor) => !!viewer && sameLogin(a.login, viewer.login)
+  if (authors.every(isViewer)) return null
+
+  const [first, ...rest] = authors.map(a => (isViewer(a) ? 'you' : a.login))
+  if (!rest.length) return `by ${first}`
+  if (rest.length === 1) return `by ${first} and ${rest[0]}`
+  return `by ${first} and ${rest.length} others`
+}
+
+export interface SharedFacts {
+  /** The type every PR has, if they agree. */
+  type: string | null
+  /** Labels on every PR, in the first PR's order. */
+  labels: Label[]
+}
+
+/** What every PR in a stack has, so a stack page can say it once instead of on every row. */
+export function sharedFacts(members: Pick<StackPr, 'pr' | 'title'>[]): SharedFacts {
+  const [first, ...rest] = members
+  if (!first) return { type: null, labels: [] }
+
+  const type = rest.every(m => m.title.type === first.title.type) ? first.title.type : null
+  const labels = first.pr.labels.filter(label => rest.every(m => m.pr.labels.some(l => l.id === label.id)))
+  return { type, labels }
 }
 
 /** One glyph in a stack's strip, or several in a row with the same status. */

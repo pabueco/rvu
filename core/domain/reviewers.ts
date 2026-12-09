@@ -25,23 +25,9 @@ export function describeReviewers(people: Reviewer[]): string {
   return people.map(r => `${r.kind === 'team' ? r.name : `@${r.name}`}: ${REVIEWER_STATE_LABELS[r.state]}`).join('\n')
 }
 
-/** What a reviewer has said, as far as it counts: anyone asked or dismissed still owes a verdict. */
-export type Verdict = 'changes_requested' | 'approved' | 'commented' | 'pending'
-
-const VERDICT_ORDER: Verdict[] = ['changes_requested', 'approved', 'commented', 'pending']
-
 /** Still owe a decision: asked and not answered, only commented, or had their verdict dismissed. */
 export const owesVerdict = (r: Reviewer) =>
   r.state === 'requested' || r.state === 'commented' || r.state === 'dismissed'
-
-const verdictOf = (r: Reviewer): Verdict => (r.state === 'requested' || r.state === 'dismissed' ? 'pending' : r.state)
-
-/** Reviewers by verdict, blocking first, keeping their order within each. */
-export function verdictGroups(people: Reviewer[]): { verdict: Verdict; people: Reviewer[] }[] {
-  return VERDICT_ORDER.map(verdict => ({ verdict, people: people.filter(r => verdictOf(r) === verdict) })).filter(
-    group => group.people.length,
-  )
-}
 
 export interface Reviewers {
   /** Everyone whose verdict counts, blocking first. */

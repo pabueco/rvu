@@ -3,7 +3,6 @@ import { isYourMove, TURN_LABELS } from '@core/domain/stackTurn'
 import { OVERVIEW_SORTS, overviewRoleCounts, stackRowKey, type OverviewSort } from '@core/views/overview'
 import type { StackView } from '@core/views/stacks'
 import { ALL_REPOS, pickedRepo, repoPickerItems } from '~/lib/repoPicker'
-import { ROW_COLUMNS, WIDE_ONLY } from '~/lib/rowColumns'
 
 // The Overview: every open stack and PR the viewer has a part in, of one repo or all
 // of them, grouped by whose move it is. Stacks start collapsed, and open to the same
@@ -26,6 +25,9 @@ const {
   setStacksOpen,
 } = useStacks()
 const { selecting, selectedKeys, toggle: toggleSelected } = usePrSelection()
+
+/** Rows name their repo only when PRs of several are listed together. */
+const showRepo = computed(() => !overviewRepo.value && repos.value.length > 1)
 
 const repoItems = computed(() => repoPickerItems(repos.value))
 const pickRepo = (value: string) => void setOverviewRepo(pickedRepo(value))
@@ -138,21 +140,7 @@ const toggleStackRow = (stack: StackView) => {
         {{ emptyMessage }}
       </p>
 
-      <!-- Stays in view while scrolling, above the rows' glyphs and rails. Sticking stops
-           short of the page's padding, so it's offset by that padding to reach the top edge. -->
-      <div
-        v-else
-        :class="[ROW_COLUMNS, 'sticky -top-4 z-30 h-8 border-b border-default bg-default text-xs text-muted']"
-      >
-        <span class="col-start-3">Stack or PR</span>
-        <span>Status</span>
-        <span :class="WIDE_ONLY">Progress</span>
-        <span>Signals</span>
-        <span>Author</span>
-        <span class="justify-end" :class="WIDE_ONLY">Size</span>
-        <span />
-        <span class="text-right">{{ timeLabel }}</span>
-      </div>
+      <RowHeader v-else first="Stack or PR" :time="timeLabel" />
 
       <div v-for="group in groups" :key="group.turn" class="pt-3">
         <ThreadsSectionHeader
@@ -173,10 +161,9 @@ const toggleStackRow = (stack: StackView) => {
                 :stack="item.stack"
                 :open="isStackOpen(item.stack)"
                 :current="overviewCursor === stackRowKey(item.stack)"
-                :show-repo="!overviewRepo"
+                :show-repo="showRepo"
                 :time="time"
                 @toggle="toggleStackRow(item.stack)"
-                @open="open"
               />
               <StacksPrList
                 v-if="isStackOpen(item.stack)"
@@ -192,7 +179,7 @@ const toggleStackRow = (stack: StackView) => {
             <StacksPrRow
               v-else
               :item="item.pr"
-              :show-repo="!overviewRepo"
+              :show-repo="showRepo"
               :time="time"
               :selecting="selecting"
               :current="overviewCursor === item.key"
