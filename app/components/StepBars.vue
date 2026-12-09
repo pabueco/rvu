@@ -19,7 +19,7 @@ const rowClass = computed(() => [STEP_BARS, { 'opacity-50': props.draft }])
 
 <template>
   <span v-if="!steps" :class="STEP_BARS" aria-hidden="true">
-    <USkeleton v-for="n in 3" :key="n" :class="STEP_BAR" class="h-1.5 rounded-full" />
+    <USkeleton v-for="n in 3" :key="n" :class="STEP_BAR" class="h-[7px] rounded-full" />
   </span>
 
   <span v-else :class="rowClass">

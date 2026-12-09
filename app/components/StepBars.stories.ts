@@ -1,19 +1,17 @@
-import type { Step, Steps } from '@core/views/prSteps'
+import type { Step, Steps, StepTone } from '@core/views/prSteps'
 import preview from '../../.storybook/preview'
 import { checkSummaries, prs } from '../../.storybook/fixtures'
 import StepBars from './StepBars.vue'
 
-const empty = (tooltip: string): Step => ({ parts: [], outlined: false, tooltip })
-const full = (tone: Step['parts'][number]['tone'], tooltip: string, outlined = false): Step => ({
-  parts: [{ tone, share: 1 }],
-  outlined,
+const full = (tone: StepTone, tooltip: string, outlined?: boolean): Step => ({
+  parts: [{ tone, share: 1, outlined }],
   tooltip,
 })
 
 const approved: Steps = {
   review: full('approved', '@anna: Approved\n@jonas: Approved'),
   checks: full('passed', '8 checks passed'),
-  merge: full('ready', 'Ready to merge'),
+  merge: full('ready', 'Nothing in the way of merging'),
 }
 
 const changesRequested: Steps = {
@@ -22,23 +20,22 @@ const changesRequested: Steps = {
       { tone: 'changes', share: 0.5 },
       { tone: 'feedback', share: 0.25 },
     ],
-    outlined: false,
     tooltip: '@anna: Changes requested\n@lee: Commented\n@jonas: Requested\n@sam: Requested',
   },
-  checks: { parts: [{ tone: 'running', share: 0.5 }], outlined: false, tooltip: '5 running' },
-  merge: empty('Not approved yet'),
+  checks: { parts: [{ tone: 'running', share: 0.5 }], tooltip: '5 running' },
+  merge: full('ready', 'Nothing in the way of merging'),
 }
 
 const checksFailing: Steps = {
-  review: { parts: [{ tone: 'approved', share: 0.5 }], outlined: false, tooltip: '@anna: Approved\n@jonas: Requested' },
+  review: { parts: [{ tone: 'approved', share: 0.5 }], tooltip: '@anna: Approved\n@jonas: Requested' },
   checks: full('failing', '2 failing'),
-  merge: empty('Not approved yet'),
+  merge: full('ready', 'Nothing in the way of merging'),
 }
 
 const afterBelow: Steps = {
   review: full('approved', '@jonas: Approved'),
   checks: full('passed', '8 checks passed'),
-  merge: full('ready', 'Can merge once the 2 below it are ready', true),
+  merge: full('ready', 'Waits for #41 below, which is a draft', true),
 }
 
 const conflicts: Steps = {
@@ -53,7 +50,6 @@ const stackShares: Steps = {
       { tone: 'changes', share: 0.25 },
       { tone: 'approved', share: 0.5 },
     ],
-    outlined: false,
     tooltip: '2 of 4 PRs approved, changes requested on 1',
   },
   checks: {
@@ -61,16 +57,15 @@ const stackShares: Steps = {
       { tone: 'failing', share: 0.25 },
       { tone: 'passed', share: 0.5 },
     ],
-    outlined: false,
     tooltip: 'Checks failing on 1 of 4 PRs',
   },
   merge: {
     parts: [
       { tone: 'conflicts', share: 0.25 },
+      { tone: 'ready', share: 0.25, outlined: true },
       { tone: 'ready', share: 0.25 },
     ],
-    outlined: false,
-    tooltip: '1 PR has conflicts · 1 PR can merge',
+    tooltip: '1 PR has conflicts · 1 waits for PRs below · 1 clear',
   },
 }
 

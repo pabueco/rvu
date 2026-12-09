@@ -8,24 +8,31 @@ import { STEP_BAR } from '~/lib/rowColumns'
 // parts meet the gaps with a straight edge.
 const props = defineProps<{ step: Step }>()
 
-const parts = computed(() => {
-  // An outline fills the whole bar, and rounds with it so its corners aren't clipped.
-  const fill = props.step.outlined ? 'rounded-full ring-[1.5px] ring-current ring-inset' : 'bg-current'
-  return props.step.parts.map((part, i) => ({
-    key: i,
-    class: [stepToneClass(part.tone), fill],
-    style: { flex: `${part.share} 1 0` },
-  }))
-})
-
 const rest = computed(() => {
   const left = trackLeft(props.step.parts)
   return left ? { flex: `${left} 1 0` } : null
 })
+
+const parts = computed(() => {
+  const count = props.step.parts.length
+  return props.step.parts.map((part, i) => {
+    const isLast = i === count - 1 && !rest.value
+    return {
+      key: i,
+      class: [stepToneClass(part.tone), part.outlined ? outlineClass(i === 0, isLast) : 'bg-current'],
+      style: { flex: `${part.share} 1 0` },
+    }
+  })
+})
+
+// An outline at an end of the bar rounds that side with it, so the bar's clip doesn't cut its ring.
+function outlineClass(isFirst: boolean, isLast: boolean) {
+  return ['ring-[1.5px] ring-current ring-inset', { 'rounded-l-full': isFirst, 'rounded-r-full': isLast }]
+}
 </script>
 
 <template>
-  <span :class="STEP_BAR" class="flex h-1.5 gap-[1.5px] overflow-hidden rounded-full">
+  <span :class="STEP_BAR" class="flex h-[7px] gap-[1.5px] overflow-hidden rounded-full">
     <span v-for="part in parts" :key="part.key" :class="part.class" :style="part.style" />
     <span v-if="rest" class="bg-accented" :style="rest" />
     <span class="sr-only">{{ step.tooltip }}</span>
