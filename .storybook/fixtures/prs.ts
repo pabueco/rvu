@@ -364,8 +364,20 @@ const typedQueries = prIn(API, 122, {
   labels: [TYPECHECK],
 })
 const typedQueriesCode = codeThread(typedQueries, 'T122a', 'server/db/queries.ts', 14, HUNK)
+/** Clean, with no reviewers yet, but it can't merge before the conflicts below it are fixed. */
+const typedWebhooks = prIn(API, 123, {
+  title: 'chore(api): type the webhook payloads',
+  author: sam,
+  baseRef: 'sam/typed-queries',
+  baseOid: 'h122',
+  headRef: 'sam/typed-webhooks',
+  createdAt: hoursAgo(20),
+  updatedAt: hoursAgo(2),
+  signals: signals(passing),
+  labels: [TYPECHECK],
+})
 
-/** A stack in acme/api, bottom first: lee's approved PR, then two of the viewer's. */
+/** A stack in acme/api, bottom first: lee's approved PR, then three of the viewer's. */
 export const teamStack: PullSnapshot[] = [
   snapshot(strictConfig, {
     threads: [mainThread(strictConfig)],
@@ -382,6 +394,7 @@ export const teamStack: PullSnapshot[] = [
       said(typedQueriesCode, anna, minutesAgo(30), 'Can this come from the generated schema types instead?'),
     ],
   }),
+  snapshot(typedWebhooks, { threads: [mainThread(typedWebhooks)] }),
 ]
 
 /**
