@@ -6,7 +6,7 @@ const meta = preview.meta({ component: MarkdownBody })
 export const Comment = meta.story({
   args: {
     variant: 'comment',
-    html: '<p>Good call, done. It reads <code>expiresAt</code> now, and the tests cover an expired session.</p><ul><li>One less round trip</li><li>No 401 flash on load</li></ul>',
+    html: "<p>Good call, done. It reads <code>expiresAt</code> now, and the tests cover an expired session.</p><ul><li>One less round trip</li><li>No 401 flash on load</li></ul><h3>Still open</h3><p>Refreshing a token that expires mid-request still fails once. I'd leave that for a follow-up.</p>",
   },
 })
 
