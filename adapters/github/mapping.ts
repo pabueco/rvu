@@ -419,8 +419,9 @@ export function mapChecks(contexts: RawCheckContext[]): CheckSummary | null {
   const cancelled = count('cancelled')
   const pending = count('running')
   const waiting = count('waiting')
-  // A required status shows as expected until its run starts, so the PR only waits on it once nothing runs.
-  const state = failed ? 'failure' : cancelled ? 'cancelled' : pending ? 'pending' : waiting ? 'waiting' : 'success'
+  // Nothing is final while checks run, as more can still fail. A required status shows as
+  // expected until its run starts, so the PR only waits on it once nothing runs.
+  const state = pending ? 'pending' : failed ? 'failure' : cancelled ? 'cancelled' : waiting ? 'waiting' : 'success'
   return {
     state,
     total: items.length,

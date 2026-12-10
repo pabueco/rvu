@@ -65,11 +65,6 @@ const statusLabel = computed(() => status.value?.label ?? '—')
 const statusClass = computed(() => (status.value ? progressLabelClass(status.value.tone) : 'text-dimmed'))
 
 const steps = computed(() => (unknown.value ? null : prSteps(props.item)))
-/** Failing checks list what failed on hover. */
-const checksPopover = computed(() => {
-  const checks = props.item.pr.signals?.checks
-  return checks?.state === 'failure' ? { checks, prUrl: props.item.pr.url } : null
-})
 const unresolved = computed(() => unresolvedThreads(props.item.threads))
 
 const since = computed(() => (props.time === 'waiting' ? prWaitingSince(props.item) : props.item.pr.updatedAt))
@@ -161,7 +156,7 @@ useScrollIntoView(root, () => props.current)
       <span v-else class="block truncate" :class="statusClass">{{ statusLabel }}</span>
     </span>
 
-    <StepBars :steps="steps" :draft="item.pr.isDraft" :checks-popover="checksPopover" />
+    <StepBars :steps="steps" :draft="item.pr.isDraft" />
 
     <span class="flex">
       <ThreadCounts :needs-you="item.needsYou" :unresolved="unresolved" />

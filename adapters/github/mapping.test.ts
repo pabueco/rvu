@@ -790,7 +790,17 @@ describe('mapSignals', () => {
       { __typename: 'StatusContext', context: 'ci/old', state: 'ERROR', targetUrl: null },
       { __typename: 'StatusContext', context: 'ci/wait', state: 'PENDING', targetUrl: null },
     ])
-    expect(checks).toMatchObject({ state: 'failure', total: 7, passed: 1, failed: 2, cancelled: 1, pending: 2 })
+    expect(checks).toMatchObject({ state: 'pending', total: 7, passed: 1, failed: 2, cancelled: 1, pending: 2 })
+  })
+
+  it('says checks still run before saying any failed, and fail once nothing runs', () => {
+    const busy = run('ci', 'busy', null, earlier, 'IN_PROGRESS')
+    const bad = run('ci', 'bad', 'FAILURE')
+    const stop = run('ci', 'stop', 'CANCELLED')
+    expect(mapChecks([busy, bad, stop])?.state).toBe('pending')
+    expect(mapChecks([busy, stop])?.state).toBe('pending')
+    expect(mapChecks([bad, stop])?.state).toBe('failure')
+    expect(mapChecks([stop, run('ci', 'ok', 'SUCCESS')])?.state).toBe('cancelled')
   })
 
   it("says checks wait once nothing runs, and that one still waiting isn't running", () => {

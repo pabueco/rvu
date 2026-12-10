@@ -19,7 +19,8 @@ const parts = computed(() => {
     const isLast = i === count - 1 && !rest.value
     return {
       key: i,
-      class: [stepToneClass(part.tone), part.outlined ? outlineClass(i === 0, isLast) : 'bg-current'],
+      // A minimum width, so one running check among forty passed still shows, even in the round end.
+      class: ['min-w-2', stepToneClass(part.tone), part.outlined ? outlineClass(i === 0, isLast) : 'bg-current'],
       style: { flex: `${part.share} 1 0` },
     }
   })

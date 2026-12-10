@@ -106,8 +106,15 @@ export function checksLabel(checks: CheckSummary): string {
       return `${checks.failed} failing`
     case 'cancelled':
       return `${checks.cancelled} cancelled`
+    // Running wins over failing, as more can still fail, but what already went wrong is said too.
     case 'pending':
-      return `${checks.pending} running`
+      return [
+        `${checks.pending} running`,
+        checks.failed && `${checks.failed} failing`,
+        checks.cancelled && `${checks.cancelled} cancelled`,
+      ]
+        .filter(Boolean)
+        .join(', ')
     case 'waiting':
       return `${checks.waiting ?? 0} waiting`
   }
@@ -120,7 +127,7 @@ export const CHECK_FAILURE_LABELS: Record<CheckFailure, string> = {
   error: 'Error',
 }
 
-/** Most in need of a look first, the same order the badge picks its state in. */
+/** Most in need of a look first. */
 const CHECK_SECTIONS: { kind: CheckKind; label: string }[] = [
   { kind: 'failed', label: 'Failing' },
   { kind: 'cancelled', label: 'Cancelled' },
@@ -144,19 +151,19 @@ export function checkSections({ items = [] }: Pick<CheckSummary, 'items'>): Chec
   })).filter(section => section.checks.length)
 }
 
-/** Everything the label leaves out, such as "40 passed, 40 cancelled, 7 skipped". */
+/** Every count there is, one per line in the sections' order, such as "1 cancelled\n40 passed\n7 skipped". */
 export function checksBreakdown({ total, passed, failed, cancelled, pending, waiting = 0 }: CheckSummary): string {
   const skipped = total - passed - failed - cancelled - pending - waiting
   return [
     failed && `${failed} failing`,
+    cancelled && `${cancelled} cancelled`,
     pending && `${pending} running`,
     waiting && `${waiting} waiting`,
     passed && `${passed} passed`,
-    cancelled && `${cancelled} cancelled`,
     skipped > 0 && `${skipped} skipped`,
   ]
     .filter(Boolean)
-    .join(', ')
+    .join('\n')
 }
 
 /** The open PR created last, which makes a sample that looks like what the viewer is working on. */
