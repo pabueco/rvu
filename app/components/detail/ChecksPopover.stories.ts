@@ -44,3 +44,25 @@ export const Running = meta.story({
     },
   },
 })
+
+/** A job of the run a push replaced stays cancelled while the new run is still going. */
+export const RunningWithCancelled = meta.story({
+  args: {
+    checks: {
+      state: 'pending',
+      total: 12,
+      passed: 8,
+      failed: 0,
+      cancelled: 1,
+      pending: 3,
+      waiting: 0,
+      items: [
+        { id: 'c1', name: 'ci / ci-result', url: null, kind: 'cancelled' },
+        { id: 'c2', name: 'ci / test-client', url: null, kind: 'running' },
+        { id: 'c3', name: 'ci / typecheck', url: null, kind: 'running' },
+        { id: 'c4', name: 'ci / e2e-tests', url: null, kind: 'running' },
+        { id: 'c5', name: 'ci / lint', url: null, kind: 'passed' },
+      ],
+    },
+  },
+})

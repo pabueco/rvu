@@ -36,7 +36,7 @@ const openCheck = (check: CheckItem) => void openExternal(check.url ?? `${props.
     <template #content>
       <div class="w-md max-w-full text-sm">
         <!-- A summary cached before it held the checks has only its counts. -->
-        <p v-if="!sections.length" class="px-3 py-2 text-muted">
+        <p v-if="!sections.length" class="px-3 py-2 whitespace-pre-line text-muted">
           {{ checksBreakdown(checks) }}
         </p>
         <div v-else class="max-h-96 overflow-y-auto p-1">
