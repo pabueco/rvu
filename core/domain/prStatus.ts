@@ -151,18 +151,35 @@ export function checkSections({ items = [] }: Pick<CheckSummary, 'items'>): Chec
   })).filter(section => section.checks.length)
 }
 
-/** Every count there is, one per line in the sections' order, such as "1 cancelled\n40 passed\n7 skipped". */
-export function checksBreakdown({ total, passed, failed, cancelled, pending, waiting = 0 }: CheckSummary): string {
+const CHECK_COUNT_WORDS: Record<CheckKind, string> = {
+  failed: 'failing',
+  cancelled: 'cancelled',
+  running: 'running',
+  waiting: 'waiting',
+  passed: 'passed',
+  skipped: 'skipped',
+}
+
+/** How many checks had one kind of result, in words, such as "40 passed". */
+export interface CheckCount {
+  kind: CheckKind
+  text: string
+}
+
+/** Every kind of result there is, in the sections' order, working out the skipped ones. */
+export function checkCounts({ total, passed, failed, cancelled, pending, waiting = 0 }: CheckSummary): CheckCount[] {
   const skipped = total - passed - failed - cancelled - pending - waiting
-  return [
-    failed && `${failed} failing`,
-    cancelled && `${cancelled} cancelled`,
-    pending && `${pending} running`,
-    waiting && `${waiting} waiting`,
-    passed && `${passed} passed`,
-    skipped > 0 && `${skipped} skipped`,
-  ]
-    .filter(Boolean)
+  const counts: Record<CheckKind, number> = { failed, cancelled, running: pending, waiting, passed, skipped }
+  return CHECK_SECTIONS.filter(({ kind }) => counts[kind] > 0).map(({ kind }) => ({
+    kind,
+    text: `${counts[kind]} ${CHECK_COUNT_WORDS[kind]}`,
+  }))
+}
+
+/** Every count there is, one per line, such as "1 cancelled\n40 passed\n7 skipped". */
+export function checksBreakdown(checks: CheckSummary): string {
+  return checkCounts(checks)
+    .map(count => count.text)
     .join('\n')
 }
 

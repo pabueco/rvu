@@ -28,8 +28,9 @@ export const stackIconClass = (tone: ProgressTone | null | undefined) =>
 
 /**
  * A status bar's part, as a text color the part fills or outlines with `currentColor`.
- * Green is done, red failing or in the way, orange blocked on someone, and yellow
- * feedback that is the author's move.
+ * Green is done, red failing or in the way, orange blocked on someone, and grey stopped
+ * without a result. Yellow is under way: feedback that is the author's move, or checks
+ * still running, as on the PR page.
  */
 const STEP_TONE_CLASSES: Record<StepTone, string> = {
   approved: 'text-success',
@@ -40,7 +41,8 @@ const STEP_TONE_CLASSES: Record<StepTone, string> = {
   feedback: 'text-warning',
   failing: 'text-error',
   conflicts: 'text-error',
-  running: 'text-muted',
+  running: 'text-warning',
+  cancelled: 'text-muted',
 }
 
 export const stepToneClass = (tone: StepTone) => STEP_TONE_CLASSES[tone]

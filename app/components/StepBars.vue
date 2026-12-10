@@ -26,6 +26,9 @@ const rowClass = computed(() => [STEP_BARS, 'self-stretch', { 'opacity-50': prop
 
     <AppTooltip :text="steps.checks.tooltip">
       <span class="flex items-center"><StepBar :step="steps.checks" /></span>
+      <template v-if="steps.checks.lines.length" #content>
+        <CheckLines :lines="steps.checks.lines" />
+      </template>
     </AppTooltip>
 
     <AppTooltip :text="steps.merge.tooltip">

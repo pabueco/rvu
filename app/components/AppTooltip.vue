@@ -18,20 +18,27 @@ const label = computed(() => props.text ?? entry.value?.label)
 
 <template>
   <!-- Keyboard focus only, so a closing menu or dialog handing focus back doesn't open it. -->
-  <UTooltip :disabled="!label && !list.length" :content="side ? { side } : undefined" ignore-non-keyboard-focus>
+  <UTooltip
+    :disabled="!label && !list.length && !$slots.content"
+    :content="side ? { side } : undefined"
+    ignore-non-keyboard-focus
+  >
     <slot />
     <template #content>
-      <div v-if="list.length" class="space-y-1">
-        <p v-if="label" class="label">{{ label }}</p>
-        <p v-for="item in list" :key="item.label" class="flex items-center justify-between gap-3">
-          <span class="text-muted">{{ item.label }}</span>
-          <ShortcutKeys :keys="item.keys" size="md" class="shrink-0" />
-        </p>
-      </div>
-      <template v-else>
-        <span class="label whitespace-pre-line">{{ label }}</span>
-        <ShortcutKeys v-if="entry" :keys="entry.keys" size="md" class="ms-1 shrink-0" />
-      </template>
+      <!-- Richer than text, such as a list with icons. -->
+      <slot name="content">
+        <div v-if="list.length" class="space-y-1">
+          <p v-if="label" class="label">{{ label }}</p>
+          <p v-for="item in list" :key="item.label" class="flex items-center justify-between gap-3">
+            <span class="text-muted">{{ item.label }}</span>
+            <ShortcutKeys :keys="item.keys" size="md" class="shrink-0" />
+          </p>
+        </div>
+        <template v-else>
+          <span class="label whitespace-pre-line">{{ label }}</span>
+          <ShortcutKeys v-if="entry" :keys="entry.keys" size="md" class="ms-1 shrink-0" />
+        </template>
+      </slot>
     </template>
   </UTooltip>
 </template>

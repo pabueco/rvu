@@ -1,7 +1,7 @@
 import type { ProgressTone } from '../domain/prProgress'
-import { checksBreakdown } from '../domain/prStatus'
+import { checkCounts } from '../domain/prStatus'
 import { describeReviewers, type ReviewerState } from '../domain/reviewers'
-import type { PullRequest } from '../domain/types'
+import type { CheckKind, CheckSummary, PullRequest } from '../domain/types'
 import { plural } from '../domain/words'
 import type { StackPr } from './stacks'
 
@@ -24,7 +24,16 @@ export function mergeSnag(pr: Pick<PullRequest, 'isDraft' | 'signals'>): MergeSn
 
 /** What a part of a bar means. The app turns it into a colour. */
 export type StepTone =
-  'approved' | 'changes' | 'feedback' | 'passed' | 'failing' | 'running' | 'waiting' | 'conflicts' | 'ready'
+  | 'approved'
+  | 'changes'
+  | 'feedback'
+  | 'passed'
+  | 'failing'
+  | 'cancelled'
+  | 'running'
+  | 'waiting'
+  | 'conflicts'
+  | 'ready'
 
 export interface StepPart {
   tone: StepTone
@@ -41,9 +50,23 @@ export interface Step {
   tooltip: string
 }
 
+/** A line of the checks bar's tooltip: a count, the kind of check it counts, and that kind's tone in the bar. */
+export interface CheckLine {
+  /** Null for PRs without checks. */
+  kind: CheckKind | null
+  /** Null for what the bar leaves out, such as skipped checks. */
+  tone: StepTone | null
+  text: string
+}
+
+export interface ChecksStep extends Step {
+  /** The tooltip, one count per line. Empty when there is nothing to count. */
+  lines: CheckLine[]
+}
+
 export interface Steps {
   review: Step
-  checks: Step
+  checks: ChecksStep
   merge: Step
 }
 
@@ -55,6 +78,16 @@ const REVIEW_PARTS: [ReviewerState, StepTone][] = [
   ['commented', 'feedback'],
   ['approved', 'approved'],
 ]
+
+/** The tone of each kind of check in the checks bar. Skipped ones don't count. */
+const CHECK_TONES: Record<CheckKind, StepTone | null> = {
+  failed: 'failing',
+  cancelled: 'cancelled',
+  running: 'running',
+  waiting: 'waiting',
+  passed: 'passed',
+  skipped: null,
+}
 
 /** A PR's review, checks and merge, as facts that look the same whoever looks. */
 export function prSteps(pr: StepPr): Steps {
@@ -73,27 +106,34 @@ function reviewStep({ progress }: StepPr): Step {
 }
 
 /**
- * The checks bar's parts, settled first, like the review bar: what went wrong, what
- * passed, then what is still to come. Skipped checks don't count.
+ * The checks bar's parts, settled first, like the review bar: what failed, what was
+ * stopped, what passed, then what is still to come. Skipped checks don't count.
  */
-function checksStep({ pr }: StepPr): Step {
+function checksStep({ pr }: StepPr): ChecksStep {
   const checks = pr.signals?.checks
-  if (!checks) return step([], 'No checks')
+  if (!checks) return NO_CHECKS
 
-  const failing = checks.failed + checks.cancelled
+  const lines = checkCounts(checks).map(count => ({ ...count, tone: CHECK_TONES[count.kind] }))
   const waiting = checks.waiting ?? 0
-  const counted = failing + checks.passed + checks.pending + waiting
-  const tooltip = checksBreakdown(checks)
+  const counted = checks.failed + checks.cancelled + checks.passed + checks.pending + waiting
   // Every check skipped leaves nothing to count, and nothing in the way.
-  if (!counted) return step([{ tone: 'passed', share: 1 }], tooltip)
+  if (!counted) return checksStepOf([{ tone: 'passed', share: 1 }], lines)
 
   const parts = shares(counted, [
-    ['failing', failing],
+    ['failing', checks.failed],
+    ['cancelled', checks.cancelled],
     ['passed', checks.passed],
     ['running', checks.pending],
     ['waiting', waiting],
   ])
-  return step(parts, tooltip)
+  return checksStepOf(parts, lines)
+}
+
+const NO_CHECKS: ChecksStep = { parts: [], tooltip: 'No checks', lines: [] }
+
+/** A checks step whose tooltip says its lines. */
+function checksStepOf(parts: StepPart[], lines: CheckLine[]): ChecksStep {
+  return { parts, tooltip: lines.map(line => line.text).join('\n'), lines }
 }
 
 /** Only the merge side counts, here and below: review and checks have bars of their own. */
@@ -130,37 +170,34 @@ function stackReview(members: StepPr[]): Step {
   )
 }
 
-/** Each PR by its checks' state, in the order of a PR's own checks bar. */
-function stackChecks(members: StepPr[]): Step {
+/** A stack's PRs by their checks' state, in the order of a PR's own checks bar. */
+const STACK_CHECKS: { state: CheckSummary['state']; kind: CheckKind; tone: StepTone; what: string }[] = [
+  { state: 'failure', kind: 'failed', tone: 'failing', what: 'failing' },
+  { state: 'cancelled', kind: 'cancelled', tone: 'cancelled', what: 'cancelled' },
+  { state: 'success', kind: 'passed', tone: 'passed', what: 'passing' },
+  { state: 'pending', kind: 'running', tone: 'running', what: 'running' },
+  { state: 'waiting', kind: 'waiting', tone: 'waiting', what: 'waiting' },
+]
+
+function stackChecks(members: StepPr[]): ChecksStep {
   const states = members.map(m => m.pr.signals?.checks?.state)
-  if (states.every(state => !state)) return step([], 'No checks')
+  if (states.every(state => !state)) return NO_CHECKS
 
-  const failing = states.filter(state => state === 'failure' || state === 'cancelled').length
-  const passing = states.filter(state => state === 'success').length
-  const running = states.filter(state => state === 'pending').length
-  const waiting = states.filter(state => state === 'waiting').length
-  const parts = shares(members.length, [
-    ['failing', failing],
-    ['passed', passing],
-    ['running', running],
-    ['waiting', waiting],
-  ])
-  if (passing === members.length) return step(parts, 'Checks pass on every PR')
+  const counts = STACK_CHECKS.map(row => ({ ...row, n: states.filter(state => state === row.state).length }))
+  const parts = shares(
+    members.length,
+    counts.map(({ tone, n }): [StepTone, number] => [tone, n]),
+  )
+  if (states.every(state => state === 'success')) {
+    return checksStepOf(parts, [{ kind: 'passed', tone: 'passed', text: 'Checks pass on every PR' }])
+  }
 
-  const none = members.length - failing - passing - running - waiting
-  const lines = [
-    [failing, 'failing'],
-    [passing, 'passing'],
-    [running, 'running'],
-    [waiting, 'waiting'],
-    [none, 'without checks'],
-  ] as const
+  const none = { kind: null, tone: null, what: 'without checks', n: states.filter(state => !state).length }
   // Only the first line says what is counted: "1 PR failing", then "2 running".
-  const tooltip = lines
-    .filter(([n]) => n > 0)
-    .map(([n, what], i) => `${i ? n : plural(n, 'PR')} ${what}`)
-    .join('\n')
-  return step(parts, tooltip)
+  const lines = [...counts, none]
+    .filter(({ n }) => n > 0)
+    .map(({ kind, tone, what, n }, i) => ({ kind, tone, text: `${i ? n : plural(n, 'PR')} ${what}` }))
+  return checksStepOf(parts, lines)
 }
 
 function stackMerge(members: StepPr[]): Step {

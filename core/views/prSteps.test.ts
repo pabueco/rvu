@@ -65,19 +65,28 @@ describe('prSteps', () => {
     const checks: CheckSummary = { state: 'pending', total: 20, passed: 8, failed: 2, cancelled: 2, pending: 3, waiting: 1 }
     expect(checksOf(checks)).toEqual({
       parts: [
-        { tone: 'failing', share: 0.25 },
+        { tone: 'failing', share: 0.125 },
+        { tone: 'cancelled', share: 0.125 },
         { tone: 'passed', share: 0.5 },
         { tone: 'running', share: 0.1875 },
         { tone: 'waiting', share: 0.0625 },
       ],
       tooltip: '2 failing\n2 cancelled\n3 running\n1 waiting\n8 passed\n4 skipped',
+      lines: [
+        { kind: 'failed', tone: 'failing', text: '2 failing' },
+        { kind: 'cancelled', tone: 'cancelled', text: '2 cancelled' },
+        { kind: 'running', tone: 'running', text: '3 running' },
+        { kind: 'waiting', tone: 'waiting', text: '1 waiting' },
+        { kind: 'passed', tone: 'passed', text: '8 passed' },
+        { kind: 'skipped', tone: null, text: '4 skipped' },
+      ],
     })
   })
 
   it('fills the checks bar when they all pass, or every one was skipped', () => {
     expect(checksOf(passingChecks).parts).toEqual([{ tone: 'passed', share: 1 }])
     const skipped: CheckSummary = { state: 'success', total: 3, passed: 0, failed: 0, cancelled: 0, pending: 0 }
-    expect(checksOf(skipped)).toEqual({ parts: [{ tone: 'passed', share: 1 }], tooltip: '3 skipped' })
+    expect(checksOf(skipped)).toMatchObject({ parts: [{ tone: 'passed', share: 1 }], tooltip: '3 skipped' })
   })
 
   it("says conflicts on anyone's PR, before anything else", () => {
@@ -129,7 +138,7 @@ describe('prSteps', () => {
   it('has empty steps before anything is known', () => {
     expect(prSteps(stepPr({}))).toEqual({
       review: { parts: [], tooltip: 'No reviewers yet' },
-      checks: { parts: [], tooltip: 'No checks' },
+      checks: { parts: [], tooltip: 'No checks', lines: [] },
       merge: { parts: [], tooltip: 'Not checked for conflicts yet' },
     })
   })
@@ -171,6 +180,11 @@ describe('stackSteps', () => {
           { tone: 'passed', share: 0.5 },
         ],
         tooltip: '1 PR failing\n2 passing\n1 without checks',
+        lines: [
+          { kind: 'failed', tone: 'failing', text: '1 PR failing' },
+          { kind: 'passed', tone: 'passed', text: '2 passing' },
+          { kind: null, tone: null, text: '1 without checks' },
+        ],
       },
       merge: {
         parts: [
@@ -197,7 +211,7 @@ describe('stackSteps', () => {
     const passes = stepPr({ signals: { reviewDecision: null, mergeable: 'mergeable', checks: passingChecks } })
     const runs = stepPr({ signals: { reviewDecision: null, mergeable: 'mergeable', checks: runningChecks } })
     expect(stackSteps([passes, passes]).checks.tooltip).toBe('Checks pass on every PR')
-    expect(stackSteps([passes, runs]).checks).toEqual({
+    expect(stackSteps([passes, runs]).checks).toMatchObject({
       parts: [
         { tone: 'passed', share: 0.5 },
         { tone: 'running', share: 0.5 },
@@ -206,8 +220,21 @@ describe('stackSteps', () => {
     })
   })
 
+  it('tells cancelled checks apart from failing ones', () => {
+    const cancelledChecks: CheckSummary = { state: 'cancelled', total: 2, passed: 1, failed: 0, cancelled: 1, pending: 0 }
+    const stopped = stepPr({ signals: { reviewDecision: null, mergeable: 'mergeable', checks: cancelledChecks } })
+    const fails = stepPr({ signals: { reviewDecision: null, mergeable: 'mergeable', checks: failingChecks } })
+    expect(stackSteps([fails, stopped]).checks).toMatchObject({
+      parts: [
+        { tone: 'failing', share: 0.5 },
+        { tone: 'cancelled', share: 0.5 },
+      ],
+      tooltip: '1 PR failing\n1 cancelled',
+    })
+  })
+
   it('says when no PR has checks', () => {
-    expect(stackSteps([stepPr({}), stepPr({})]).checks).toEqual({ parts: [], tooltip: 'No checks' })
+    expect(stackSteps([stepPr({}), stepPr({})]).checks).toEqual({ parts: [], tooltip: 'No checks', lines: [] })
   })
 
   it('says how many PRs have conflicts', () => {

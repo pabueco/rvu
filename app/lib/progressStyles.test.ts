@@ -32,6 +32,7 @@ describe('stepToneClass', () => {
     expect(stepToneClass('changes')).toBe('text-caution')
     expect(stepToneClass('feedback')).toBe('text-warning')
     expect(stepToneClass('failing')).toBe('text-error')
-    expect(stepToneClass('running')).toBe('text-muted')
+    expect(stepToneClass('running')).toBe('text-warning')
+    expect(stepToneClass('cancelled')).toBe('text-muted')
   })
 })
