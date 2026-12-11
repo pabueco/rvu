@@ -146,13 +146,23 @@ interface RailMember extends Keyed {
   branchDepth: number
 }
 
-/** A stack's PRs, top first, joined on a rail: each to its parent, or else down to the trunk. */
-export function railGeometry(members: RailMember[]) {
+/**
+ * A stack's PRs, top first, joined on a rail: each to its parent, or else down to the trunk.
+ * `fromAbove`, when a row above heads the list, raises the rail to that row's glyph from the
+ * top of the main line, passing any side branch above it.
+ */
+export function railGeometry(members: RailMember[], { fromAbove = false }: { fromAbove?: boolean } = {}) {
   const railWidth = laneX(Math.max(0, ...members.map(member => member.branchDepth))) + 12
   const trunkY = members.length * ROW_HEIGHT + RAIL_TRUNK / 2
 
   const index = new Map(members.map((member, i) => [member.pr.key, i]))
   const paths: string[] = []
+
+  const mainTop = members.findIndex(member => member.branchDepth === 0)
+  if (fromAbove && mainTop !== -1) {
+    paths.push(`M${laneX(0)} ${-ROW_HEIGHT / 2 + RAIL_CLEAR} V${rowY(mainTop) - RAIL_CLEAR}`)
+  }
+
   members.forEach((member, i) => {
     const parentIndex = member.parentKey ? index.get(member.parentKey) : undefined
     const x = laneX(member.branchDepth)
