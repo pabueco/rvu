@@ -46,22 +46,14 @@ const longWait = computed(
 )
 const timeClass = computed(() => (longWait.value ? 'text-caution' : 'text-muted'))
 
-const background = computed(() => {
-  if (props.current) return 'list-item-selected'
-  return props.open ? 'bg-elevated/50 hover:bg-elevated/70' : 'hover:bg-elevated/50'
-})
+const background = computed(() => (props.current ? 'list-item-selected' : 'hover:bg-elevated/50'))
 
 const root = ref<HTMLElement>()
 useScrollIntoView(root, () => props.current)
 </script>
 
 <template>
-  <!-- Open, it heads its PRs: tinted, and square, as its frame rounds the corners. -->
-  <div
-    ref="root"
-    :class="[ROW_COLUMNS, 'h-13 cursor-default text-sm', background, { 'rounded-md': !open }]"
-    @click="$emit('toggle')"
-  >
+  <div ref="root" :class="[ROW_COLUMNS, 'h-13 cursor-default rounded-md text-sm', background]" @click="$emit('toggle')">
     <button
       type="button"
       class="flex size-4 items-center justify-center rounded text-dimmed"
@@ -69,7 +61,7 @@ useScrollIntoView(root, () => props.current)
       :aria-label="`${open ? 'Collapse' : 'Expand'} ${stack.title}`"
       @click.stop="$emit('toggle')"
     >
-      <UIcon name="i-lucide-chevron-right" class="size-3.5 transition-transform" :class="{ 'rotate-90': open }" />
+      <UIcon name="i-lucide-chevron-right" class="size-4 transition-transform" :class="{ 'rotate-90': open }" />
     </button>
 
     <UIcon name="i-lucide-layers" class="size-3.5" :class="iconClass" />

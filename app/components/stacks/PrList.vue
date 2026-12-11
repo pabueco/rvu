@@ -6,7 +6,8 @@ import { laneX, railGeometry } from './stackGeometry'
 
 // A stack's PRs, top first, each a PR row whose glyph sits on a rail that shows what
 // it's stacked on. Side branches get lanes of their own, and their line curves into
-// their parent. The rail ends at the branch the stack goes into.
+// their parent. The rail ends at the branch the stack goes into, and under its stack's
+// row it starts at that row's icon.
 const props = defineProps<{
   members: StackPr[]
   currentPrKey?: string | null
@@ -19,16 +20,18 @@ const props = defineProps<{
   selectedKeys?: ReadonlySet<string>
   /** What every PR has, which the rows leave out, see `StacksPrRow`. */
   shared?: SharedFacts
+  /** The list sits under its stack's row, as on the Overview, so the rail starts at that row's icon. */
+  underStackRow?: boolean
 }>()
 const emit = defineEmits<{ open: [prKey: string]; toggle: [prKey: string, range: boolean] }>()
 
-const rail = computed(() => railGeometry(props.members))
+const rail = computed(() => railGeometry(props.members, { fromAbove: props.underStackRow }))
 </script>
 
 <template>
   <div class="relative">
     <svg
-      class="pointer-events-none absolute left-0 top-0 z-10 text-(--ui-border-accented)"
+      class="pointer-events-none absolute left-0 top-0 z-10 overflow-visible text-(--ui-border-accented)"
       :width="rail.railWidth"
       :height="rail.trunkY + 6"
       aria-hidden="true"

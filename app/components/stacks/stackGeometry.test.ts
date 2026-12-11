@@ -139,4 +139,20 @@ describe('railGeometry', () => {
 
     expect(paths).toEqual(['M43 35 V59'])
   })
+
+  it('rises to the row above', () => {
+    const { paths } = railGeometry([member('a', null)], { fromAbove: true })
+
+    expect(paths).toEqual(['M43 -17 V17', 'M43 35 V59'])
+  })
+
+  it('passes a side branch at the top to reach the main line', () => {
+    const { paths } = railGeometry([member('a', 'b', 1), member('b', null)], { fromAbove: true })
+
+    expect(paths[0]).toBe(`M43 -17 V${rowY(1) - 9}`)
+  })
+
+  it('adds nothing above without members', () => {
+    expect(railGeometry([], { fromAbove: true }).paths).toEqual([])
+  })
 })

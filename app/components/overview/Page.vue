@@ -8,9 +8,6 @@ import { ALL_REPOS, pickedRepo, repoPickerItems } from '~/lib/repoPicker'
 // of them, grouped by whose move it is. Stacks start collapsed, and open to the same
 // list as a stack page's PRs tab. While selecting, a click picks PRs to change together.
 
-/** The border around an open stack and its PRs. */
-const STACK_FRAME = 'overflow-hidden rounded-lg pb-2 outline outline-(--ui-border) -outline-offset-1'
-
 const { repos, overviewRepo, setOverviewRepo, openPr, loadingRepos } = useWorkspace()
 const { overviewFilter, setOverviewFilter, overviewSort, setOverviewSort } = usePreferences()
 const {
@@ -153,10 +150,9 @@ const toggleStackRow = (stack: StackView) => {
         <!-- Items are always this far apart, so opening a stack only adds rows below it. -->
         <div v-if="!isGroupCollapsed(group.turn)" class="space-y-1">
           <template v-for="item in group.items" :key="item.key">
-            <!-- An open stack and its PRs share a frame, so it's clear where the stack ends.
-                 An outline takes no room and draws over the rows, so their columns and hover
-                 stay as they are. -->
-            <div v-if="item.kind === 'stack'" :class="{ [STACK_FRAME]: isStackOpen(item.stack) }">
+            <!-- An open stack needs no frame: its rail joins its row to its PRs and ends at the
+                 branch it goes into, and the space below sets it apart from the next row. -->
+            <div v-if="item.kind === 'stack'" :class="{ 'pb-3': isStackOpen(item.stack) }">
               <OverviewStackRow
                 :stack="item.stack"
                 :open="isStackOpen(item.stack)"
@@ -172,6 +168,7 @@ const toggleStackRow = (stack: StackView) => {
                 :time="time"
                 :selecting="selecting"
                 :selected-keys="selectedKeys"
+                under-stack-row
                 @open="open"
                 @toggle="toggleRow"
               />
