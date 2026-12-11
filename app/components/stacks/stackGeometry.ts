@@ -134,8 +134,8 @@ export function stripPaths({ mainMarks, sides, mainRow }: PlacedStrip<Keyed>): s
 // PR list rail
 
 const RAIL_TRUNK = 24
-/** How far a rail line stays clear of a glyph's center. */
-const RAIL_CLEAR = 9
+/** How far a rail line stays clear of a glyph's center: past a row's 16px glyph, then 2px. */
+const RAIL_CLEAR = 10
 
 export const laneX = (depth: number) => GLYPH_X + depth * LANE
 

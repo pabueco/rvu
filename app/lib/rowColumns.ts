@@ -28,5 +28,12 @@ export const ROW_HEIGHT = 52
 /** Where a row's glyph is centered: past the padding, the chevron and a gap, then half a glyph. */
 export const GLYPH_X = 8 + 16 + 12 + 7
 
+/**
+ * Rows draw their 14px glyphs at 16px, filling their column, as two lines of text sit beside
+ * them. Scaled rather than resized, so the glyph's box, which `GLYPH_X` and a stack's rail are
+ * measured from, stays put, and the glyph keeps its size everywhere else.
+ */
+export const ROW_GLYPH = 'scale-[calc(16/14)]'
+
 /** How far right a side branch goes per level. */
 export const LANE = 14

@@ -7,7 +7,7 @@ import { prSteps, rowStatus } from '@core/views/prSteps'
 import { isStatusLoading } from '@core/views/sidebar'
 import { byAuthors, type SharedFacts, type StackPr } from '@core/views/stacks'
 import { progressLabelClass } from '~/lib/progressStyles'
-import { LANE, ROW_COLUMNS, WIDE_ONLY } from '~/lib/rowColumns'
+import { LANE, ROW_COLUMNS, ROW_GLYPH, WIDE_ONLY } from '~/lib/rowColumns'
 
 // A PR as one row on the Overview and a stack page's PRs tab, on a stack row's columns, whether
 // it's in a stack or on its own. A side branch's glyph and title move right a lane per
@@ -104,8 +104,8 @@ useScrollIntoView(root, () => props.current)
       <UCheckbox v-if="selecting" :model-value="selected" :aria-label="`Select ${item.pr.title}`" />
     </span>
     <span class="relative z-20 flex" :style="{ marginLeft: indent }">
-      <USkeleton v-if="unknown" class="size-3.5 rounded-full" />
-      <PrGlyph v-else :tone="status?.tone ?? null" :approved="item.progress?.approved" />
+      <USkeleton v-if="unknown" class="size-3.5 rounded-full" :class="ROW_GLYPH" />
+      <PrGlyph v-else :tone="status?.tone ?? null" :approved="item.progress?.approved" :class="ROW_GLYPH" />
     </span>
 
     <span class="min-w-0" :style="{ paddingLeft: indent }">

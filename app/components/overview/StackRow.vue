@@ -5,7 +5,7 @@ import { isLongWait, stackWaitingSince } from '@core/views/overview'
 import { plural } from '@core/domain/words'
 import { byAuthors, type StackView } from '@core/views/stacks'
 import { progressLabelClass, stackIconClass } from '~/lib/progressStyles'
-import { ROW_COLUMNS, WIDE_ONLY } from '~/lib/rowColumns'
+import { ROW_COLUMNS, ROW_GLYPH, WIDE_ONLY } from '~/lib/rowColumns'
 
 // A stack on the Overview, on the PR rows' columns: what it is, its most relevant turn
 // as its status, then its PRs' bars, threads and size added up.
@@ -64,7 +64,7 @@ useScrollIntoView(root, () => props.current)
       <UIcon name="i-lucide-chevron-right" class="size-4 transition-transform" :class="{ 'rotate-90': open }" />
     </button>
 
-    <UIcon name="i-lucide-layers" class="size-3.5" :class="iconClass" />
+    <UIcon name="i-lucide-layers" class="size-3.5" :class="[iconClass, ROW_GLYPH]" />
 
     <span class="min-w-0">
       <AppTooltip :text="stack.title">

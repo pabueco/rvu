@@ -112,7 +112,7 @@ describe('railGeometry', () => {
   const member = (key: string, parentKey: string | null, branchDepth = 0) => ({ pr: { key }, parentKey, branchDepth })
 
   it('draws a lone PR up to the trunk', () => {
-    expect(railGeometry([member('a', null)])).toEqual({ railWidth: 55, trunkY: 64, paths: ['M43 35 V59'] })
+    expect(railGeometry([member('a', null)])).toEqual({ railWidth: 55, trunkY: 64, paths: ['M43 36 V59'] })
   })
 
   it('has only the trunk without members', () => {
@@ -122,13 +122,13 @@ describe('railGeometry', () => {
   it('draws a PR straight up to its parent', () => {
     const { paths } = railGeometry([member('a', 'b'), member('b', null)])
 
-    expect(paths[0]).toBe(`M43 ${rowY(0) + 9} V${rowY(1) - 9}`)
+    expect(paths[0]).toBe(`M43 ${rowY(0) + 10} V${rowY(1) - 10}`)
   })
 
   it('curves a side branch into its parent and widens the rail', () => {
     const { railWidth, paths } = railGeometry([member('a', 'b', 1), member('b', null)])
-    const from = rowY(0) + 9
-    const to = rowY(1) - 9
+    const from = rowY(0) + 10
+    const to = rowY(1) - 10
 
     expect(railWidth).toBe(69)
     expect(paths[0]).toBe(`M57 ${from} V${to - 12} C57 ${to - 2} 43 ${to - 8} 43 ${to}`)
@@ -137,19 +137,19 @@ describe('railGeometry', () => {
   it('treats a PR whose parent is not listed as a root', () => {
     const { paths } = railGeometry([member('a', 'gone')])
 
-    expect(paths).toEqual(['M43 35 V59'])
+    expect(paths).toEqual(['M43 36 V59'])
   })
 
   it('rises to the row above', () => {
     const { paths } = railGeometry([member('a', null)], { fromAbove: true })
 
-    expect(paths).toEqual(['M43 -17 V17', 'M43 35 V59'])
+    expect(paths).toEqual(['M43 -16 V16', 'M43 36 V59'])
   })
 
   it('passes a side branch at the top to reach the main line', () => {
     const { paths } = railGeometry([member('a', 'b', 1), member('b', null)], { fromAbove: true })
 
-    expect(paths[0]).toBe(`M43 -17 V${rowY(1) - 9}`)
+    expect(paths[0]).toBe(`M43 -16 V${rowY(1) - 10}`)
   })
 
   it('adds nothing above without members', () => {
