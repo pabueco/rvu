@@ -62,6 +62,9 @@ function send(how: ReplyHow) {
   if (canSend.value) void attempt(() => sendNewComment(key.value, how))
 }
 
+/** A question is about lines, so a comment on the whole file has no Ask agent. */
+const onLines = computed(() => place.value.subject === 'lines')
+
 /** Why the text can't go to the agent instead, said in its tooltip. Typing can't fix a blocker, so it comes first. */
 const cantAsk = computed(() => {
   const blocked = blocker(props.pr)
@@ -70,7 +73,7 @@ const cantAsk = computed(() => {
 })
 
 function askAgent() {
-  if (!cantAsk.value) void attempt(() => askAboutLines(props.pr, props.draft, body.value.trim()))
+  if (onLines.value && !cantAsk.value) void attempt(() => askAboutLines(props.pr, props.draft, body.value.trim()))
 }
 
 const action = (how: ReplyHow, label: string, tooltip: string) => ({ id: how, label, tooltip, run: () => send(how) })
@@ -153,7 +156,7 @@ async function startComposing() {
         <template #actions>
           <!-- Together, so when there's no room beside the tools they move below them as one. -->
           <div class="ms-auto flex items-center gap-1">
-            <AppTooltip :text="cantAsk ?? undefined">
+            <AppTooltip v-if="onLines" :text="cantAsk ?? undefined">
               <!-- The tooltip goes on this, because a disabled button gets no pointer events. -->
               <span class="inline-flex">
                 <UButton
