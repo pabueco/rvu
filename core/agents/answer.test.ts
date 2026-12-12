@@ -91,6 +91,11 @@ describe('answerForGitHub', () => {
     expect(forGitHub('fine  [1]')).toBe('fine (`server/plans.ts:12`)')
   })
 
+  it('keeps the line break before a marker that opens a line', () => {
+    expect(forGitHub('Done.\n\n[1] more')).toBe('Done.\n\n(`server/plans.ts:12`) more')
+    expect(forGitHub('[1] first')).toBe('(`server/plans.ts:12`) first')
+  })
+
   it("leaves brackets that aren't markers alone", () => {
     const untouched = [
       '`rows[1]` is the header',
