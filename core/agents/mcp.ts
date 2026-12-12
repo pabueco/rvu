@@ -1,0 +1,35 @@
+export interface McpTool {
+  name: string
+  description: string
+  inputSchema: Record<string, unknown>
+}
+
+/** A tool call from an agent, as rvu's MCP server forwards it. `meta` is the call's `_meta`, as the client sent it. */
+export interface ToolCall {
+  callId: string
+  runId: string
+  tool: string
+  arguments: unknown
+  meta: unknown
+}
+
+export interface ToolReply {
+  text: string
+  isError: boolean
+}
+
+/** The config an agent reads to find rvu's server. */
+export function mcpConfig(url: string): string {
+  return JSON.stringify({ mcpServers: { rvu: { type: 'http', url } } })
+}
+
+/** The session an agent says it's in, for agents that name their own: Codex's `x-codex-turn-metadata.thread_id`. */
+export function reportedSession(meta: unknown): string | null {
+  if (typeof meta !== 'object' || meta === null) return null
+
+  const turn = (meta as Record<string, unknown>)['x-codex-turn-metadata']
+  if (typeof turn !== 'object' || turn === null) return null
+
+  const threadId = (turn as Record<string, unknown>).thread_id
+  return typeof threadId === 'string' ? threadId : null
+}
