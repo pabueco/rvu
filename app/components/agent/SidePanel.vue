@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { QuestionSubject } from '@core/agents/conversation'
 import { pathWithLines, type LineSpan } from '@core/domain/codeLocation'
+import type { DropdownMenuItem } from '@nuxt/ui'
 import type { AgentPanel } from '~/composables/useAgentQuestions'
 
 /**
@@ -9,7 +10,7 @@ import type { AgentPanel } from '~/composables/useAgentQuestions'
  */
 const props = defineProps<{ panel: AgentPanel }>()
 
-const { panelConversation, closePanel, remove } = useAgentQuestions()
+const { panelConversation, closePanel, remove, sessionCommandOf, openInHerdr, herdrInstalled } = useAgentQuestions()
 const { snapshots } = useWorkspace()
 const attempt = useAttempt()
 const copy = useCopy()
@@ -59,7 +60,25 @@ const menu = computed(() => {
   const shown = conversation.value
   if (!shown) return []
 
+  const sessionCommand = sessionCommandOf(shown.id)
+  const session: DropdownMenuItem[] = []
+  if (sessionCommand) {
+    session.push({
+      label: 'Copy session command',
+      icon: 'i-lucide-terminal',
+      onSelect: () => void copy(sessionCommand, 'session command'),
+    })
+  }
+  if (sessionCommand && herdrInstalled.value) {
+    session.push({
+      label: 'Continue in Herdr',
+      icon: 'i-lucide-square-arrow-out-up-right',
+      onSelect: () => void attempt(() => openInHerdr(shown.id)),
+    })
+  }
+
   return [
+    ...(session.length ? [session] : []),
     [
       {
         label: 'Delete',

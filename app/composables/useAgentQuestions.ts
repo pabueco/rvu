@@ -6,6 +6,7 @@ import {
   failTurn,
   interruptTurns,
   isUnread,
+  latestSession,
   newConversation,
   newestFirst,
   newTurn,
@@ -23,6 +24,7 @@ import {
   type Turn,
   type TurnRun,
 } from '@core/agents/conversation'
+import { fillSession, sessionCommand } from '@core/agents/variables'
 import { reportedSession, type ToolCall, type ToolReply } from '@core/agents/mcp'
 import { followUpPrompt, questionPrompt, subjectText } from '@core/agents/prompt'
 import type { RegionSource, Version } from '@core/agents/regions'
@@ -33,7 +35,7 @@ import type { NewCommentAnchor, PullRequest } from '@core/domain/types'
 import { stepItem } from '@core/views/navigation'
 import { errorText } from '~/lib/errorText'
 import { nowIso } from '~/lib/time'
-import { agentRunsPrune } from '~/platform/agents'
+import { agentRunsPrune, herdrAvailable, herdrOpenTab } from '~/platform/agents'
 import { needsCheckout, useAgentRuns, type RunSetup } from './useAgentRuns'
 import { useDrafts } from './useDrafts'
 import { notify } from './useNotifications'
@@ -63,6 +65,9 @@ const selectedId = ref<string | null>(null)
 const panel = shallowRef<AgentPanel | null>(null)
 /** Conversations whose next turn is being started, so asking again meanwhile doesn't start it twice. */
 const starting = new Set<string>()
+
+/** Read once: installing Herdr meanwhile shows up at the next start. */
+const herdrInstalled = ref(false)
 
 const find = (id: string) => conversations.value.find(conversation => conversation.id === id) ?? null
 
@@ -304,6 +309,31 @@ function placeOf({ subject, prKey }: Conversation): string {
   return subjectPlace(subject, thread) ?? snapshots.value.get(prKey)?.pr.title ?? prKey
 }
 
+/** The session to continue in a terminal, with the agent's command for it, once an answer has named one. */
+function terminalSession(conversationId: string) {
+  const conversation = find(conversationId)
+  const session = conversation && latestSession(conversation)
+  const terminalCommand = agents.value.find(agent => agent.id === session?.agentId)?.terminalCommand
+  if (!conversation || !session || !terminalCommand) return null
+
+  return { conversation, ...session, terminalCommand }
+}
+
+/** What to run in a terminal to continue the question's session, or null when its agent can't. */
+function sessionCommandOf(conversationId: string): string | null {
+  const session = terminalSession(conversationId)
+  return session && sessionCommand(session.worktree, session.terminalCommand, session.sessionId)
+}
+
+/** A tab of Herdr in rvu's worktree, running the agent's terminal command. */
+async function openInHerdr(conversationId: string) {
+  const session = terminalSession(conversationId)
+  if (!session) return
+
+  const command = fillSession(session.terminalCommand, session.sessionId)
+  await herdrOpenTab(`Agent · ${placeOf(session.conversation)}`, session.worktree, command)
+}
+
 /** A message whose run hasn't started ends as stopped, and its run never starts. */
 async function stop(conversationId: string, turnId: string) {
   const turn = turnOf(conversationId, turnId)
@@ -390,6 +420,7 @@ async function load() {
   const { store } = services()
   const stored = await store.listConversations()
   conversations.value = stored.map(interruptTurns)
+  herdrInstalled.value = await herdrAvailable()
 
   const unsettled = stored.filter(conversation => !isSettled(conversation))
   for (const conversation of unsettled) await store.saveConversation(interruptTurns(conversation))
@@ -477,5 +508,8 @@ export function useAgentQuestions() {
     step,
     useInReply,
     useInComment,
+    herdrInstalled: readonly(herdrInstalled),
+    sessionCommandOf,
+    openInHerdr,
   }
 }

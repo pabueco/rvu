@@ -7,13 +7,15 @@ import { previewOf } from '@core/domain/preview'
 /** Agent › Questions' right pane: what the question is about, quoted, then its conversation. */
 const props = defineProps<{ conversation: Conversation }>()
 
-const { remove } = useAgentQuestions()
+const { remove, sessionCommandOf, openInHerdr, herdrInstalled } = useAgentQuestions()
 const { snapshots, findThread, openThread } = useWorkspace()
 const { openFileIn } = useFiles()
 const attempt = useAttempt()
 const copy = useCopy()
 
 const pr = computed(() => snapshots.value.get(props.conversation.prKey)?.pr ?? null)
+
+const sessionCommand = computed(() => sessionCommandOf(props.conversation.id))
 
 const menu = computed(() => [
   [
@@ -73,6 +75,10 @@ const lines = computed(() => {
   return { path, span, region, base, head }
 })
 
+function continueInHerdr() {
+  void attempt(() => openInHerdr(props.conversation.id))
+}
+
 function copyPath(path: string, span: LineSpan | null) {
   void copy(pathWithLines(path, span), span ? 'path and lines' : 'path')
 }
@@ -83,6 +89,27 @@ function copyPath(path: string, span: LineSpan | null) {
     <div class="flex min-h-11 items-center gap-2 border-b border-default px-4 py-1.5">
       <UIcon name="i-lucide-lock" class="size-4 shrink-0 text-muted" />
       <span class="flex-1 min-w-0 truncate text-sm text-muted">Only you see this</span>
+      <template v-if="sessionCommand">
+        <UButton
+          label="Copy session command"
+          icon="i-lucide-terminal"
+          size="sm"
+          variant="ghost"
+          color="neutral"
+          class="shrink-0"
+          @click="copy(sessionCommand, 'session command')"
+        />
+        <UButton
+          v-if="herdrInstalled"
+          label="Continue in Herdr"
+          icon="i-lucide-square-arrow-out-up-right"
+          size="sm"
+          variant="ghost"
+          color="neutral"
+          class="shrink-0"
+          @click="continueInHerdr"
+        />
+      </template>
       <UDropdownMenu :items="menu" :content="{ align: 'end' }">
         <AppTooltip text="More">
           <UButton icon="i-lucide-ellipsis" size="sm" variant="ghost" color="neutral" aria-label="More" />

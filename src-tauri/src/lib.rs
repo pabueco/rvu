@@ -5,6 +5,7 @@ mod db;
 mod drive;
 mod editor;
 mod github;
+mod herdr;
 mod mcp;
 #[cfg(target_os = "macos")]
 mod mouse_nav;
@@ -236,6 +237,20 @@ async fn editor_open(
     env: std::collections::HashMap<String, String>,
 ) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || editor::open(&launch, &folder, &env))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn herdr_available() -> bool {
+    tauri::async_runtime::spawn_blocking(herdr::available)
+        .await
+        .unwrap_or(false)
+}
+
+#[tauri::command]
+async fn herdr_open_tab(name: String, folder: String, command: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || herdr::open_tab(&name, &folder, &command))
         .await
         .map_err(|e| e.to_string())?
 }
@@ -669,6 +684,8 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         agent_worktrees_list,
         agent_worktrees_root,
         editor_open,
+        herdr_available,
+        herdr_open_tab,
         apfel_info,
         apfel_generate,
         github_request,
@@ -728,6 +745,8 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         agent_worktrees_list,
         agent_worktrees_root,
         editor_open,
+        herdr_available,
+        herdr_open_tab,
         apfel_info,
         apfel_generate,
         github_request,

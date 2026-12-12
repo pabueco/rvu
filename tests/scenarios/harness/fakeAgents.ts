@@ -20,6 +20,9 @@ export class FakeAgents {
   /** The MCP tokens that are open, and the run and tools each serves. */
   open = new Map<string, { runId: string; tools: McpTool[] }>()
   cancelled: string[] = []
+  herdrInstalled = true
+  /** The tabs the app asked Herdr to open. */
+  herdrTabs: { name: string; folder: string; command: string }[] = []
   private endListener: ((ended: RunEnded) => void) | null = null
   private callListener: ((call: ToolCall) => void) | null = null
   private readonly waitingCalls = new Map<string, (reply: ToolReply) => void>()
@@ -107,6 +110,11 @@ export class FakeAgents {
   reply(callId: string, reply: ToolReply) {
     this.waitingCalls.get(callId)?.(structuredClone(reply))
     this.waitingCalls.delete(callId)
+  }
+
+  // fallow-ignore-next-line unused-class-member
+  openHerdrTab(name: string, folder: string, command: string) {
+    this.herdrTabs.push({ name, folder, command })
   }
 
   /** The agent's process ends. The app hears of it if it's listening. */

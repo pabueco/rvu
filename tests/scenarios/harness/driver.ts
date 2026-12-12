@@ -10,6 +10,7 @@ import type { NotificationSettings } from '@core/domain/notifications'
 import { editKey, editTargetOf, isNewComment, newDescriptionTarget, type DraftStatus } from '@core/drafts/drafts'
 import { canResolve, type CommentPlace, type ReactionContent, type ReviewVerdict } from '@core/domain/types'
 import { plural } from '@core/domain/words'
+import { useCopy } from '~/composables/useCopy'
 import type { SeenState } from '@core/domain/fileSeen'
 import type { FileSource } from '@core/domain/prFiles'
 import type { StartingPointChoice } from '@core/domain/startingPoint'
@@ -328,6 +329,12 @@ export interface App {
   useInComment(conversationId: string, turnId: string): Promise<void>
   /** Delete in a question's ⋯ menu. */
   deleteQuestion(conversationId: string): Promise<void>
+  /** The command Copy session command copies, or null when the question has none to offer. */
+  sessionCommandOf(conversationId: string): string | null
+  /** Copy session command. */
+  copySessionCommand(conversationId: string): Promise<void>
+  /** Continue in Herdr. */
+  continueInHerdr(conversationId: string): Promise<void>
   /** What Show output shows for a message whose run ended without an answer. */
   questionOutput(conversationId: string, turnId: string): Promise<string>
   /** The new comments started on a file of PR `o/r#<number>`, oldest first. */
@@ -1191,6 +1198,15 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     },
     async deleteQuestion(conversationId) {
       await agentQuestions.remove(conversationId)
+      await settle()
+    },
+    sessionCommandOf: conversationId => agentQuestions.sessionCommandOf(conversationId),
+    async copySessionCommand(conversationId) {
+      await useCopy()(agentQuestions.sessionCommandOf(conversationId), 'session command')
+      await settle()
+    },
+    async continueInHerdr(conversationId) {
+      await agentQuestions.openInHerdr(conversationId)
       await settle()
     },
     questionOutput(conversationId, turnId) {

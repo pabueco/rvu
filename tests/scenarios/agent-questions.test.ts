@@ -4,6 +4,7 @@ import type { Turn } from '@core/agents/conversation'
 import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
 import { anna, codeThread, comment, fileChange, me, pr, snapshot } from '@core/testing/builders'
 import { describe, expect, it } from 'vitest'
+import { AGENT_PRESETS } from '~/lib/agentPresets'
 import { boot, SAVE_DELAY_MS, type App } from './harness/driver'
 import { addRepoToDb, createWorld } from './harness/world'
 
@@ -474,6 +475,51 @@ describe('using an answer', () => {
       },
     ])
     expect(app.world.toasts.map(toast => toast.title)).toEqual(['Started a comment on a.ts:3'])
+  })
+})
+
+describe('continuing a session in a terminal', () => {
+  const withTerminal: Agent = { ...claude, terminalCommand: 'claude --resume "$RVU_SESSION_ID"' }
+
+  it("copy session command fills in the session in rvu's worktree", async () => {
+    const { app, world, first } = await openApp({ agents: [withTerminal] })
+    const { id } = await answered(app, { threadKey: first.key })
+    const sessionId = world.agents.started[0]!.env.RVU_SESSION_ID
+
+    await app.copySessionCommand(id)
+
+    expect(world.copied).toEqual([`cd '${WORKTREE}' && claude --resume "${sessionId}"`])
+  })
+
+  it("without a terminal command there's no session command", async () => {
+    const { app, first } = await openApp()
+    const { id } = await answered(app, { threadKey: first.key })
+
+    expect(app.sessionCommandOf(id)).toBeNull()
+  })
+
+  it('the session command names the session the agent reported', async () => {
+    const codex = { ...AGENT_PRESETS.find(preset => preset.name === 'Codex')!.agent, id: 'codex' }
+    const { app, world, first } = await openApp({ agents: [codex] })
+    const id = await app.askAgent(1, { threadKey: first.key }, 'Why 42?')
+    await callAnswer(app, runIdOf(app, 0), goodAnswer, { 'x-codex-turn-metadata': { thread_id: 'codex-thread-1' } })
+    await end(app, runIdOf(app, 0), 0)
+
+    await app.copySessionCommand(id)
+
+    expect(world.copied).toEqual([`cd '${WORKTREE}' && env -u OPENAI_API_KEY codex resume "codex-thread-1"`])
+  })
+
+  it('continue in Herdr opens a tab in the worktree with the filled-in command', async () => {
+    const { app, world, first } = await openApp({ agents: [withTerminal] })
+    const { id } = await answered(app, { threadKey: first.key })
+    const sessionId = world.agents.started[0]!.env.RVU_SESSION_ID
+
+    await app.continueInHerdr(id)
+
+    expect(world.agents.herdrTabs).toEqual([
+      { name: 'Agent · a.ts:3', folder: WORKTREE, command: `claude --resume "${sessionId}"` },
+    ])
   })
 })
 

@@ -18,6 +18,8 @@ export const agentRunOutput: typeof real.agentRunOutput = async () =>
 export const agentRunsPrune: typeof real.agentRunsPrune = async () => {}
 export const agentRunDirWrite: typeof real.agentRunDirWrite = async runId => `/rvu-data/agent-runs/${runId}`
 export const onAgentRunEnded: typeof real.onAgentRunEnded = async () => () => {}
+export const herdrAvailable: typeof real.herdrAvailable = async () => true
+export const herdrOpenTab: typeof real.herdrOpenTab = async () => {}
 export const mcpPort: typeof real.mcpPort = async () => 0
 export const mcpOpen: typeof real.mcpOpen = async () => {}
 export const mcpClose: typeof real.mcpClose = async () => {}
