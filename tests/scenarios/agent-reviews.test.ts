@@ -1092,3 +1092,170 @@ describe('the agent tab', () => {
     expect(app.reviewing(1)!.since).toBe(pressed)
   })
 })
+
+describe('breakdown', () => {
+  const mapping: ReviewType = { ...thorough, id: 'm', name: 'Mapping', breakdown: true }
+  const highLevel: ReviewType = {
+    id: 'h',
+    name: 'High level',
+    agentId: 'a',
+    instructions: 'Map it.',
+    kinds: [],
+    breakdown: true,
+    checkBotComments: false,
+  }
+
+  /** A claim on `a.ts:3`, as p1, unless told otherwise. */
+  const claim = (extra: Record<string, unknown> = {}) => ({
+    id: 'p1',
+    kind: 'claim',
+    order: 1,
+    title: 'Changes the answer',
+    quote: 'Fix login',
+    fit: 'matches',
+    changes: [answerLine],
+    ...extra,
+  })
+
+  /** openApp, with the review types that break down the PR too. */
+  async function openWithMaps() {
+    const opened = await openApp()
+    await opened.app.defineReviewTypes([thorough, mapping, highLevel])
+    return opened
+  }
+
+  const openTools = (app: App) => [...app.world.agents.open.values()][0]!.tools.map(tool => tool.name)
+
+  it('a review that breaks down the PR is offered the map’s tools first', async () => {
+    const { app, world } = await openWithMaps()
+    await app.runReview(1, 'm')
+
+    expect(openTools(app)).toEqual(['report_part', 'map_done', 'report_finding', 'check_thread', 'finish_review'])
+
+    await end(app, runIdOf(app, 0), 0)
+    await reviewed(app, [finding()])
+    await app.runReview(1, 'h')
+
+    expect(openTools(app)).toEqual(['report_part', 'map_done', 'finish_review'])
+    expect(runFile(app, 2, 'findings.json')).toBeUndefined()
+    expect(world.agents.started[2]!.stdin).not.toContain('findings.json')
+  })
+
+  it('findings wait for the map', async () => {
+    const { app } = await openWithMaps()
+    await app.runReview(1, 'm')
+    const runId = runIdOf(app, 0)
+
+    expect(await call(app, runId, 'report_finding', finding())).toEqual({
+      text: 'Finish the map first: call map_done, then look for findings.',
+      isError: true,
+    })
+    expect(await call(app, runId, 'finish_review', finish)).toEqual({
+      text: 'Finish the map first: call map_done.',
+      isError: true,
+    })
+    expect(await call(app, runId, 'map_done', {})).toEqual({
+      text: 'Report the parts first, with report_part.',
+      isError: true,
+    })
+    expect(app.findings(1)).toEqual([])
+  })
+
+  it('map_done names the lines no part covers, until a part does', async () => {
+    const { app } = await openWithMaps()
+    await app.runReview(1, 'm')
+    const runId = runIdOf(app, 0)
+
+    expect(await call(app, runId, 'report_part', claim())).toEqual({ text: 'Recorded p1.', isError: false })
+
+    const unfinished = await call(app, runId, 'map_done', {})
+
+    expect(unfinished.isError).toBe(false)
+    expect(unfinished.text).toContain('- `b.ts:2`')
+
+    const unmentioned = { id: 'p2', kind: 'unmentioned', title: 'Always passes the check', changes: [checkLine] }
+
+    expect(await call(app, runId, 'report_part', unmentioned)).toEqual({ text: 'Recorded p2.', isError: false })
+    expect(app.reviews(1)[0]!.mapped?.uncovered).toEqual([])
+    expect(await call(app, runId, 'map_done', {})).toEqual({ text: 'The map is complete.', isError: false })
+    expect(await call(app, runId, 'report_finding', finding())).toEqual({ text: 'Recorded as f1.', isError: false })
+  })
+
+  it('the same id replaces a part', async () => {
+    const { app } = await openWithMaps()
+    await app.runReview(1, 'm')
+    const runId = runIdOf(app, 0)
+    await call(app, runId, 'report_part', claim())
+
+    const reply = await call(app, runId, 'report_part', claim({ title: 'Answers 42' }))
+
+    expect(reply).toEqual({ text: 'Replaced p1.', isError: false })
+    expect(app.reviews(1)[0]!.parts.map(part => part.title)).toEqual(['Answers 42'])
+  })
+
+  it('a part’s checks reach the agent', async () => {
+    const { app } = await openWithMaps()
+    await app.runReview(1, 'm')
+    const importLine = {
+      path: 'a.ts',
+      at: 'head',
+      start: 1,
+      end: 1,
+      firstLine: 'import { x } from "x"',
+      role: 'Import',
+    }
+
+    const reply = await call(app, runIdOf(app, 0), 'report_part', {
+      id: 'p1',
+      kind: 'unmentioned',
+      title: 'Imports x',
+      changes: [importLine],
+    })
+
+    expect(reply.isError).toBe(true)
+    expect(reply.text).toContain('changes[0] has no changed lines')
+    expect(app.reviews(1)[0]!.parts).toEqual([])
+  })
+
+  it('a review that ends before map_done keeps its parts', async () => {
+    const { app } = await openWithMaps()
+    await app.runReview(1, 'm')
+    const runId = runIdOf(app, 0)
+    await call(app, runId, 'report_part', claim())
+
+    await end(app, runId, 1)
+
+    const [review] = app.reviews(1)
+    expect(review).toMatchObject({ status: 'failed', mapped: null })
+    expect(review!.parts.map(part => part.id)).toEqual(['p1'])
+  })
+
+  it('a map-only review’s notification names its parts', async () => {
+    const { app, world } = await openWithMaps()
+    await app.focus(false)
+    await app.runReview(1, 'h')
+    const runId = runIdOf(app, 0)
+    await call(app, runId, 'report_part', claim())
+    await call(app, runId, 'report_part', { id: 'p2', kind: 'unmentioned', title: 'Passes', changes: [checkLine] })
+    await call(app, runId, 'map_done', {})
+
+    await call(app, runId, 'finish_review', finish)
+    await end(app, runId, 0)
+
+    expect(world.notifications.map(({ title }) => title)).toContain('Review done · 2 parts')
+  })
+
+  it('a findings review after a map-only one diffs since the last findings review', async () => {
+    const { app, world, pullRequest } = await openWithMaps()
+    await reviewed(app, [finding()])
+    await pushTo(app, pullRequest, 'h2')
+    await app.runReview(1, 'h')
+    await end(app, runIdOf(app, 1), 0)
+
+    await reviewed(app)
+
+    expect(runFile(app, 1, 'since.txt')).toBeUndefined()
+    expect(runFile(app, 2, 'since.txt')).toContain('+const pushed = true')
+    expect(world.agents.started[2]!.stdin).toContain('since.txt is what changed since the last review, at h1.')
+  })
+})

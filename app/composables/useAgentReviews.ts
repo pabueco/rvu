@@ -14,7 +14,9 @@ import {
   type ReviewPoint,
 } from '@core/agents/findings'
 import { reportedSession, toolReply, type ToolCall, type ToolReply } from '@core/agents/mcp'
-import { checkRegions, type Region } from '@core/agents/regions'
+import { checkPart, generatedPaths, mapDoneReply, uncoveredLines } from '@core/agents/partChecks'
+import { MAP_DONE_TOOL, parsePart, REPORT_PART_TOOL, type Part, type PartInput } from '@core/agents/parts'
+import { checkRegions, type Region, type RegionInput } from '@core/agents/regions'
 import {
   endReview,
   interruptReview,
@@ -27,6 +29,8 @@ import {
   reviewNotification,
   verdictReply,
   withFinish,
+  withMapped,
+  withPart,
   withVerdict,
   type Review,
   type ReviewContext,
@@ -47,7 +51,7 @@ import {
   UPDATE_FINDING_TOOL,
   type FindingInput,
 } from '@core/agents/reviewTools'
-import { reviewAgent, reviewScope, type ReviewType } from '@core/agents/reviewType'
+import { reviewAgent, reviewScope, type ReviewScope, type ReviewType } from '@core/agents/reviewType'
 import { findingsFile, verdictsFile } from '@core/agents/runFolder'
 import { subjectLabel } from '@core/agents/subject'
 import { fillSession, sessionCommand } from '@core/agents/variables'
@@ -80,6 +84,7 @@ interface Starting {
 interface ReviewRun {
   reviewId: string
   type: ReviewType
+  scope: ReviewScope
   setup: RunSetup
   /** The earlier findings' regions, carried to the run's head, by key. */
   carried: ReadonlyMap<string, (LineRegion | null)[]>
@@ -172,11 +177,15 @@ async function runReview(pr: PullRequest, typeId: string) {
 
 async function launchOf(reviewId: string, type: ReviewType, agent: Agent, setup: RunSetup): Promise<AgentLaunch> {
   const { pr, base, head, own } = setup
-  const earlier = findings.findingsOf(pr.key).filter(finding => sectionOf(finding) !== 'addressed')
-  const carried = await carryEarlier(earlier, setup)
-  const since = await sinceLastReview(setup)
-  const judged = type.checkBotComments ? judgedThreads(reviewsOf(pr.key), threadsOf(pr.key)) : []
-  const run: ReviewRun = { reviewId, type, setup, carried }
+  const scope = reviewScope(type)
+  const maps = scope !== 'findings'
+  const finds = scope !== 'map'
+  // A map-only review looks for no findings, so what earlier reviews found is nothing to it.
+  const earlier = finds ? findings.findingsOf(pr.key).filter(finding => sectionOf(finding) !== 'addressed') : []
+  const carried = finds ? await carryEarlier(earlier, setup) : new Map<string, (LineRegion | null)[]>()
+  const since = finds ? await sinceLastReview(setup) : NO_SINCE
+  const judged = finds && type.checkBotComments ? judgedThreads(reviewsOf(pr.key), threadsOf(pr.key)) : []
+  const run: ReviewRun = { reviewId, type, scope, setup, carried }
   // A review is a new conversation, so it never continues a session.
   const sessionId = crypto.randomUUID()
 
@@ -187,9 +196,10 @@ async function launchOf(reviewId: string, type: ReviewType, agent: Agent, setup:
     ...(judged.length > 0 ? verdictsFile(judged) : {}),
   }
   const tools = [
-    reportFindingTool(type.kinds),
+    ...(maps ? [REPORT_PART_TOOL, MAP_DONE_TOOL] : []),
+    ...(finds ? [reportFindingTool(type.kinds)] : []),
     ...(earlier.length > 0 ? [UPDATE_FINDING_TOOL] : []),
-    ...(type.checkBotComments ? [CHECK_THREAD_TOOL] : []),
+    ...(finds && type.checkBotComments ? [CHECK_THREAD_TOOL] : []),
     FINISH_REVIEW_TOOL,
   ]
 
@@ -240,28 +250,33 @@ async function carryEarlier(earlier: Finding[], setup: RunSetup): Promise<Map<st
   return new Map(await Promise.all(earlier.map(async finding => [finding.key, await carry(finding)] as const)))
 }
 
-/**
- * since.txt is written only when the head moved and the merge base didn't: then the plain diff from the
- * last reviewed head is exactly what the PR changed since. Otherwise the prompt says it was rebased.
- */
-async function sinceLastReview({ pr, base, head }: RunSetup): Promise<{
+interface Since {
   head: string | null
   text: string
   rebased: boolean
-}> {
-  const last = latestReview(pr.key)
-  if (!last || last.head === head) return { head: null, text: '', rebased: false }
+}
+
+const NO_SINCE: Since = { head: null, text: '', rebased: false }
+
+/**
+ * since.txt is written only when the head moved and the merge base didn't: then the plain diff from the
+ * last reviewed head is exactly what the PR changed since. Otherwise the prompt says it was rebased.
+ * The last review is the last that looked for findings: a map-only one looked at no lines for them.
+ */
+async function sinceLastReview({ pr, base, head }: RunSetup): Promise<Since> {
+  const last = newestReview(reviewsOf(pr.key).filter(review => review.scope !== 'map'))
+  if (!last || last.head === head) return NO_SINCE
 
   const history = historyOf(pr.repo)
   // A head git no longer has was pushed over, as a rebase does.
   const lastBase = await history.mergeBase(pr.baseOid, last.head).catch(() => null)
-  if (lastBase !== base) return { head: null, text: '', rebased: true }
+  if (lastBase !== base) return { ...NO_SINCE, rebased: true }
 
   return { head: last.head, text: numberedDiff(await history.diff(last.head, head)), rebased: false }
 }
 
 /** Makes the review's record as its process starts, unless it was stopped while its run was being prepared. */
-function recordStart({ reviewId, type, setup }: ReviewRun, agent: Agent, sessionId: string): boolean {
+function recordStart({ reviewId, type, scope, setup }: ReviewRun, agent: Agent, sessionId: string): boolean {
   const preparing = starting.value.get(setup.pr.key)
   if (preparing?.stopped) return false
 
@@ -270,7 +285,7 @@ function recordStart({ reviewId, type, setup }: ReviewRun, agent: Agent, session
     prKey: setup.pr.key,
     typeId: type.id,
     typeName: type.name,
-    scope: reviewScope(type),
+    scope,
     agentId: agent.id,
     runId: setup.runId,
     sessionId,
@@ -306,6 +321,10 @@ async function reviewCall(run: ReviewRun, call: ToolCall): Promise<ToolReply> {
   }
 
   switch (call.tool) {
+    case 'report_part':
+      return reportPart(run, call.arguments)
+    case 'map_done':
+      return mapDone(run)
     case 'report_finding':
       return reportFinding(run, call.arguments)
     case 'update_finding':
@@ -319,7 +338,63 @@ async function reviewCall(run: ReviewRun, call: ToolCall): Promise<ToolReply> {
   }
 }
 
+/** With a scope that maps, findings and the finish wait for map_done. */
+function waitsForMap(run: ReviewRun): boolean {
+  return run.scope !== 'findings' && find(run.reviewId)?.mapped === null
+}
+
+async function reportPart(run: ReviewRun, args: unknown): Promise<ToolReply> {
+  const parsed = parsePart(args)
+  if (!parsed.ok) return refuse(parsed.error)
+
+  const input = parsed.value
+  // Changes, then each move's two sides, so the checked regions split back by position.
+  const regions: RegionInput[] = [...input.changes, ...input.moves.flatMap(move => [move.from, move.to])]
+  const sourceOf = await runs.readRegions(run.setup, regions)
+  const checked = checkRegions(regions, sourceOf)
+  if (!checked.ok) return refuse(checked.errors.join('\n'))
+
+  const review = find(run.reviewId)
+  if (!review) return refuse('This review is over.')
+
+  const part = withCheckedRegions(input, checked.regions)
+  const problems = checkPart(part, {
+    partIds: new Set([...review.parts.map(({ id }) => id), part.id]),
+    files: run.setup.files,
+    // A base region names its file at base, which for a renamed file is its old path.
+    linesOf: region => (sourceOf(region.path, region.at).text ?? '').split('\n').slice(region.start - 1, region.end),
+  })
+  if (problems.length > 0) return refuse(problems.join('\n'))
+
+  const { review: withNew, replaced } = withPart(review, part)
+  // Once mapped, the coverage follows the parts, so what map_done said never goes stale.
+  const mapped = withNew.mapped && { ...withNew.mapped, uncovered: uncoveredLines(run.setup.files, withNew.parts) }
+  await save(mapped ? withMapped(withNew, mapped) : withNew)
+  return toolReply(checked, `${replaced ? 'Replaced' : 'Recorded'} ${part.id}.`)
+}
+
+/** The part as reported, with its regions as checked, which come in the order reportPart read them. */
+function withCheckedRegions(input: PartInput, checked: Region[]): Part {
+  const changes = checked.slice(0, input.changes.length)
+  const sides = checked.slice(input.changes.length)
+  const moves = input.moves.map((move, index) => ({ ...move, from: sides[index * 2]!, to: sides[index * 2 + 1]! }))
+
+  return { ...input, changes, moves }
+}
+
+async function mapDone(run: ReviewRun): Promise<ToolReply> {
+  const parts = find(run.reviewId)?.parts ?? []
+  if (parts.length === 0) return refuse('Report the parts first, with report_part.')
+
+  const { files } = run.setup
+  const mapped = { uncovered: uncoveredLines(files, parts), generated: generatedPaths(files) }
+  await change(run.reviewId, review => withMapped(review, mapped))
+  return { text: mapDoneReply(mapped.uncovered), isError: false }
+}
+
 async function reportFinding(run: ReviewRun, args: unknown): Promise<ToolReply> {
+  if (waitsForMap(run)) return refuse('Finish the map first: call map_done, then look for findings.')
+
   const parsed = parseFinding(args, run.type.kinds)
   if (!parsed.ok) return refuse(parsed.error)
 
@@ -407,6 +482,8 @@ async function checkThread(run: ReviewRun, args: unknown): Promise<ToolReply> {
 }
 
 async function finishReview(run: ReviewRun, args: unknown): Promise<ToolReply> {
+  if (waitsForMap(run)) return refuse('Finish the map first: call map_done.')
+
   const parsed = parseFinish(args)
   if (!parsed.ok) return refuse(parsed.error)
 
