@@ -1,3 +1,4 @@
+mod agent_runs;
 mod agent_worktrees;
 mod db;
 #[cfg(debug_assertions)]
@@ -22,10 +23,11 @@ mod tray {
     pub(crate) fn show_panel(_app: &tauri::AppHandle) {}
 }
 
+use agent_runs::AgentRuns;
 use agent_worktrees::{AgentPaths, AgentWorktree, AgentWorktreeEntry};
 use db::{Db, Statement};
 use github::{GitHub, GithubRequest, GithubResponse};
-use runs::{RunSpec, RunStatus, Runs};
+use runs::{PipedSpec, RunSpec, RunStatus, Runs};
 use serde_json::{Map, Value};
 use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::menu::{Menu, MenuItem, MenuItemKind, Submenu};
@@ -359,11 +361,71 @@ async fn runs_list(runs: State<'_, Runs>) -> Result<Vec<RunStatus>, String> {
     Ok(runs.list())
 }
 
+/// Blocking, because the first run waits for the login environment to resolve.
+#[tauri::command]
+async fn agent_run_start(app: AppHandle, spec: PipedSpec) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let handle = app.clone();
+        app.state::<AgentRuns>().0.start_piped(
+            spec,
+            &shell_env::shell(),
+            shell_env::login_env(),
+            move |ended| {
+                let _ = handle.emit("agent-run-ended", ended);
+            },
+        )
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Blocking, for up to the grace period a run gets to stop.
+#[tauri::command]
+async fn agent_run_cancel(app: AppHandle, run_id: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || app.state::<AgentRuns>().0.cancel(&run_id))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn agent_run_output(runs: State<'_, AgentRuns>, run_id: String) -> Result<String, String> {
+    runs.0.output(&run_id, agent_runs::OUTPUT_TAIL)
+}
+
+/// Deletes the logs and run folders of every agent run not in `keep`.
+#[tauri::command]
+async fn agent_runs_prune(
+    runs: State<'_, AgentRuns>,
+    paths: State<'_, AgentPaths>,
+    keep: Vec<String>,
+) -> Result<(), String> {
+    runs.0.prune(&keep);
+    agent_runs::prune_run_dirs(&paths.runs, &keep);
+    Ok(())
+}
+
+#[tauri::command]
+async fn agent_run_dir_write(
+    paths: State<'_, AgentPaths>,
+    run_id: String,
+    files: std::collections::HashMap<String, String>,
+) -> Result<String, String> {
+    agent_runs::write_run_dir(&paths.runs, &run_id, &files).map(|dir| dir.display().to_string())
+}
+
+/// Stops action runs and agent runs together, so quitting waits one grace period, not two.
+fn cancel_every_run(app: &AppHandle) {
+    std::thread::scope(|scope| {
+        scope.spawn(|| app.state::<AgentRuns>().0.cancel_all());
+        app.state::<Runs>().cancel_all();
+    });
+}
+
 /// After the person confirmed quitting with runs going. Waits for them to stop, then exits.
 #[tauri::command]
 async fn app_quit(app: AppHandle) -> Result<(), String> {
     let handle = app.clone();
-    tauri::async_runtime::spawn_blocking(move || handle.state::<Runs>().cancel_all())
+    tauri::async_runtime::spawn_blocking(move || cancel_every_run(&handle))
         .await
         .map_err(|e| e.to_string())?;
     app.exit(0);
@@ -374,7 +436,7 @@ async fn app_quit(app: AppHandle) -> Result<(), String> {
 #[tauri::command]
 async fn app_restart(app: AppHandle) -> Result<(), String> {
     let handle = app.clone();
-    tauri::async_runtime::spawn_blocking(move || handle.state::<Runs>().cancel_all())
+    tauri::async_runtime::spawn_blocking(move || cancel_every_run(&handle))
         .await
         .map_err(|e| e.to_string())?;
     // The new version gets these arguments too, and after launch at login
@@ -573,6 +635,11 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         run_cancel,
         runs_list,
         runs_prune,
+        agent_run_start,
+        agent_run_cancel,
+        agent_run_output,
+        agent_runs_prune,
+        agent_run_dir_write,
         app_quit,
         app_restart,
         tray::menu_bar_configure,
@@ -623,6 +690,11 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         run_cancel,
         runs_list,
         runs_prune,
+        agent_run_start,
+        agent_run_cancel,
+        agent_run_output,
+        agent_runs_prune,
+        agent_run_dir_write,
         app_quit,
         app_restart,
         tray::menu_bar_configure
@@ -661,9 +733,12 @@ pub fn run() {
             app.manage(db);
             app.manage(GitHub::new());
             app.manage(Runs::new(dir.join("runs")));
-            app.manage(AgentPaths {
+            let agent_paths = AgentPaths {
                 worktrees: dir.join("worktrees"),
-            });
+                runs: dir.join("agent-runs"),
+            };
+            app.manage(AgentRuns(Runs::new(agent_paths.runs.clone())));
+            app.manage(agent_paths);
 
             if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
                 fit_to_screen(&window);

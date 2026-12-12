@@ -1,14 +1,17 @@
-//! Runs of PR actions: each one a shell command in its own PTY.
+//! Runs of shell commands: a PR action's in its own PTY, an agent's with piped stdio.
 //!
 //! Rust keeps each run's output, so a terminal can attach whenever it's first shown,
 //! and a reload of the webview loses nothing. What a run means (its action, its PR,
 //! whether it's read) is the webview's business. Here a run is only an id.
 
-use portable_pty::{native_pty_system, Child, CommandBuilder, MasterPty, PtySize};
+use portable_pty::{native_pty_system, CommandBuilder, ExitStatus, MasterPty, PtySize};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet, VecDeque};
-use std::io::{Read, Write};
+use std::fs::File;
+use std::io::{Read, Seek, SeekFrom, Write};
+use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
@@ -33,6 +36,18 @@ pub struct RunSpec {
     pub env: HashMap<String, String>,
     pub cols: u16,
     pub rows: u16,
+}
+
+/// A run without a terminal: its input is `stdin`, written once, and its output is
+/// stdout and stderr together.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PipedSpec {
+    pub run_id: String,
+    pub command: String,
+    pub cwd: String,
+    pub env: HashMap<String, String>,
+    pub stdin: String,
 }
 
 /// How a run ended. Exactly one of the two is set.
@@ -60,11 +75,19 @@ struct Output {
     ended: Option<RunEnded>,
 }
 
+/// How the webview reaches a run while it's going: a terminal's keys and size, or not at all.
+enum RunIo {
+    Pty {
+        master: Mutex<Box<dyn MasterPty + Send>>,
+        writer: Mutex<Box<dyn Write + Send>>,
+    },
+    Piped,
+}
+
 struct Run {
     pid: Option<u32>,
     output: Mutex<Output>,
-    master: Mutex<Box<dyn MasterPty + Send>>,
-    writer: Mutex<Box<dyn Write + Send>>,
+    io: RunIo,
 }
 
 impl Run {
@@ -87,6 +110,26 @@ impl Run {
     fn is_running(&self) -> bool {
         self.output().ended.is_none()
     }
+
+    fn new(pid: Option<u32>, io: RunIo) -> Arc<Self> {
+        Arc::new(Self {
+            pid,
+            output: Mutex::new(Output {
+                backlog: VecDeque::new(),
+                channel: None,
+                ended: None,
+            }),
+            io,
+        })
+    }
+}
+
+/// The id names a log file and a run folder, so it can't be allowed to name a path.
+pub(crate) fn is_run_id(run_id: &str) -> bool {
+    !run_id.is_empty()
+        && run_id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-')
 }
 
 /// Every run this process started, and where their logs go once they end.
@@ -117,6 +160,50 @@ impl Runs {
         self.log_dir.join(format!("{run_id}.log"))
     }
 
+    /// What every start checks before spawning anything.
+    fn check_new(&self, run_id: &str, cwd: &str) -> Result<(), String> {
+        if !is_run_id(run_id) {
+            return Err("invalid run id".into());
+        }
+        if !Path::new(cwd).is_dir() {
+            return Err(format!("The checkout {cwd} isn't a folder."));
+        }
+        if self.runs().contains_key(run_id) {
+            return Err("a run with this id exists".into());
+        }
+        Ok(())
+    }
+
+    /// Waits on its own thread for the run to end and its output to drain, then keeps
+    /// how it ended, writes its log and tells `on_end`.
+    fn finish_when_ended(
+        &self,
+        run_id: String,
+        run: Arc<Run>,
+        wait: impl FnOnce() -> std::io::Result<ExitStatus> + Send + 'static,
+        drained: Vec<mpsc::Receiver<()>>,
+        on_end: impl FnOnce(RunEnded) + Send + 'static,
+    ) {
+        let log_path = self.log_path(&run_id);
+        thread::spawn(move || {
+            let ended = to_ended(run_id, wait());
+            let deadline = Instant::now() + DRAIN_WAIT;
+            for drain in drained {
+                let _ = drain.recv_timeout(deadline.saturating_duration_since(Instant::now()));
+            }
+            let backlog: Vec<u8> = {
+                let mut output = run.output();
+                output.ended = Some(ended.clone());
+                output.backlog.iter().copied().collect()
+            };
+            if let Some(dir) = log_path.parent() {
+                let _ = std::fs::create_dir_all(dir);
+            }
+            let _ = std::fs::write(&log_path, backlog);
+            on_end(ended);
+        });
+    }
+
     /// Spawns `shell -c command` in a PTY, with `base_env` and the spec's variables over it.
     /// `on_end` hears how it ended, once its last output is in and its log is written.
     pub fn start(
@@ -126,21 +213,7 @@ impl Runs {
         base_env: &HashMap<String, String>,
         on_end: impl FnOnce(RunEnded) + Send + 'static,
     ) -> Result<(), String> {
-        // The id names a log file, so it can't be allowed to name a path.
-        if spec.run_id.is_empty()
-            || !spec
-                .run_id
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || c == '-')
-        {
-            return Err("invalid run id".into());
-        }
-        if !Path::new(&spec.cwd).is_dir() {
-            return Err(format!("The checkout {} isn't a folder.", spec.cwd));
-        }
-        if self.runs().contains_key(&spec.run_id) {
-            return Err("a run with this id exists".into());
-        }
+        self.check_new(&spec.run_id, &spec.cwd)?;
 
         let pair = native_pty_system()
             .openpty(PtySize {
@@ -160,42 +233,98 @@ impl Runs {
             cmd.env(key, value);
         }
 
-        let child = pair.slave.spawn_command(cmd).map_err(|e| e.to_string())?;
+        let mut child = pair.slave.spawn_command(cmd).map_err(|e| e.to_string())?;
         // The reader only sees the end once no one holds the other side.
         drop(pair.slave);
         let reader = pair.master.try_clone_reader().map_err(|e| e.to_string())?;
         let writer = pair.master.take_writer().map_err(|e| e.to_string())?;
 
-        let run = Arc::new(Run {
-            pid: child.process_id(),
-            output: Mutex::new(Output {
-                backlog: VecDeque::new(),
-                channel: None,
-                ended: None,
-            }),
-            master: Mutex::new(pair.master),
-            writer: Mutex::new(writer),
-        });
+        let run = Run::new(
+            child.process_id(),
+            RunIo::Pty {
+                master: Mutex::new(pair.master),
+                writer: Mutex::new(writer),
+            },
+        );
         self.runs().insert(spec.run_id.clone(), run.clone());
 
         let drained = read_output(run.clone(), reader);
-        let log_path = self.log_path(&spec.run_id);
-        let run_id = spec.run_id;
-        thread::spawn(move || {
-            let ended = wait_for_end(child, run_id);
-            let _ = drained.recv_timeout(DRAIN_WAIT);
-            let backlog: Vec<u8> = {
-                let mut output = run.output();
-                output.ended = Some(ended.clone());
-                output.backlog.iter().copied().collect()
-            };
-            if let Some(dir) = log_path.parent() {
-                let _ = std::fs::create_dir_all(dir);
-            }
-            let _ = std::fs::write(&log_path, backlog);
-            on_end(ended);
-        });
+        self.finish_when_ended(
+            spec.run_id,
+            run,
+            move || child.wait(),
+            vec![drained],
+            on_end,
+        );
         Ok(())
+    }
+
+    /// Spawns `shell -c command` with piped stdio, `base_env` and the spec's variables over
+    /// it, and the spec's `stdin` as its input. In a process group of its own, so `cancel`
+    /// reaches what it starts, as it does for a PTY's session.
+    pub fn start_piped(
+        &self,
+        spec: PipedSpec,
+        shell: &str,
+        base_env: &HashMap<String, String>,
+        on_end: impl FnOnce(RunEnded) + Send + 'static,
+    ) -> Result<(), String> {
+        self.check_new(&spec.run_id, &spec.cwd)?;
+
+        let mut child = Command::new(shell)
+            .arg("-c")
+            .arg(&spec.command)
+            .current_dir(&spec.cwd)
+            .env_clear()
+            .envs(base_env)
+            .envs(&spec.env)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .process_group(0)
+            .spawn()
+            .map_err(|e| e.to_string())?;
+        let (Some(mut stdin), Some(stdout), Some(stderr)) =
+            (child.stdin.take(), child.stdout.take(), child.stderr.take())
+        else {
+            return Err("the run's pipes weren't set up".into());
+        };
+
+        let run = Run::new(Some(child.id()), RunIo::Piped);
+        self.runs().insert(spec.run_id.clone(), run.clone());
+
+        // Closing stdin once it's written is how the command knows the input is complete.
+        // A command that exits without reading it all makes the write fail, which is fine.
+        let input = spec.stdin;
+        thread::spawn(move || {
+            let _ = stdin.write_all(input.as_bytes());
+        });
+        let drained = vec![
+            read_output(run.clone(), stdout),
+            read_output(run.clone(), stderr),
+        ];
+        self.finish_when_ended(
+            spec.run_id,
+            run,
+            move || child.wait().map(ExitStatus::from),
+            drained,
+            on_end,
+        );
+        Ok(())
+    }
+
+    /// The last `max_bytes` of the run's output, lossily decoded.
+    pub fn output(&self, run_id: &str, max_bytes: usize) -> Result<String, String> {
+        let tail = match self.get(run_id) {
+            Some(run) => {
+                let output = run.output();
+                let start = output.backlog.len().saturating_sub(max_bytes);
+                output.backlog.range(start..).copied().collect()
+            }
+            None => read_tail(&self.log_path(run_id), max_bytes)
+                .map_err(|_| format!("No output for run {run_id}."))?,
+        };
+        Ok(String::from_utf8_lossy(&tail).into_owned())
     }
 
     /// Sends what the run has printed, then what it prints from now on. Both under the
@@ -221,7 +350,10 @@ impl Runs {
 
     pub fn input(&self, run_id: &str, data: &str) -> Result<(), String> {
         let run = self.get(run_id).ok_or("no such run")?;
-        let mut writer = run.writer.lock().map_err(|e| e.to_string())?;
+        let RunIo::Pty { writer, .. } = &run.io else {
+            return Err("Not a terminal run".into());
+        };
+        let mut writer = writer.lock().map_err(|e| e.to_string())?;
         writer
             .write_all(data.as_bytes())
             .map_err(|e| e.to_string())?;
@@ -230,7 +362,10 @@ impl Runs {
 
     pub fn resize(&self, run_id: &str, cols: u16, rows: u16) -> Result<(), String> {
         let run = self.get(run_id).ok_or("no such run")?;
-        let master = run.master.lock().map_err(|e| e.to_string())?;
+        let RunIo::Pty { master, .. } = &run.io else {
+            return Err("Not a terminal run".into());
+        };
+        let master = master.lock().map_err(|e| e.to_string())?;
         master
             .resize(PtySize {
                 rows: rows.max(1),
@@ -251,7 +386,8 @@ impl Runs {
             return;
         }
 
-        // The PTY's child is a session leader, so its pid is also its group's.
+        // The PTY's child is a session leader, and a piped one leads its own group, so
+        // either way its pid is also its group's.
         // SAFETY: signals the process group of a child this started.
         unsafe { libc::killpg(pid as libc::pid_t, libc::SIGTERM) };
 
@@ -335,9 +471,9 @@ impl Runs {
     }
 }
 
-/// Reads output on its own thread, until the PTY closes. On macOS that shows up as
-/// EIO once the last process holding it has gone. The receiver hears when it's done.
-fn read_output(run: Arc<Run>, mut reader: Box<dyn Read + Send>) -> mpsc::Receiver<()> {
+/// Reads output on its own thread, until the PTY or pipe closes. On macOS a PTY's close
+/// shows up as EIO once the last process holding it has gone. The receiver hears when it's done.
+fn read_output(run: Arc<Run>, mut reader: impl Read + Send + 'static) -> mpsc::Receiver<()> {
     let (done, drained) = mpsc::channel();
     thread::spawn(move || {
         let mut buffer = vec![0u8; READ_BUFFER];
@@ -352,8 +488,18 @@ fn read_output(run: Arc<Run>, mut reader: Box<dyn Read + Send>) -> mpsc::Receive
     drained
 }
 
-fn wait_for_end(mut child: Box<dyn Child + Send + Sync>, run_id: String) -> RunEnded {
-    match child.wait() {
+/// The last `max_bytes` of a file.
+fn read_tail(path: &Path, max_bytes: usize) -> std::io::Result<Vec<u8>> {
+    let mut file = File::open(path)?;
+    let start = file.metadata()?.len().saturating_sub(max_bytes as u64);
+    file.seek(SeekFrom::Start(start))?;
+    let mut tail = Vec::new();
+    file.read_to_end(&mut tail)?;
+    Ok(tail)
+}
+
+fn to_ended(run_id: String, status: std::io::Result<ExitStatus>) -> RunEnded {
+    match status {
         Ok(status) => match status.signal() {
             Some(signal) => RunEnded {
                 run_id,
@@ -407,6 +553,34 @@ mod tests {
     fn start(runs: &Runs, spec: RunSpec) -> Receiver<RunEnded> {
         let (tx, rx) = mpsc::channel();
         runs.start(spec, "/bin/sh", &base_env(), move |ended| {
+            let _ = tx.send(ended);
+        })
+        .unwrap();
+        rx
+    }
+
+    fn piped(
+        run_id: &str,
+        command: &str,
+        cwd: &Path,
+        env: &[(&str, &str)],
+        stdin: &str,
+    ) -> PipedSpec {
+        PipedSpec {
+            run_id: run_id.into(),
+            command: command.into(),
+            cwd: cwd.display().to_string(),
+            env: env
+                .iter()
+                .map(|(k, v)| (k.to_string(), v.to_string()))
+                .collect(),
+            stdin: stdin.into(),
+        }
+    }
+
+    fn start_piped(runs: &Runs, spec: PipedSpec) -> Receiver<RunEnded> {
+        let (tx, rx) = mpsc::channel();
+        runs.start_piped(spec, "/bin/sh", &base_env(), move |ended| {
             let _ = tx.send(ended);
         })
         .unwrap();
@@ -502,6 +676,86 @@ mod tests {
         // SAFETY: signal 0 only asks whether the process exists.
         let alive = unsafe { libc::kill(sleep_pid, 0) } == 0;
         assert!(!alive, "sleep {sleep_pid} survived");
+    }
+
+    #[test]
+    fn piped_run_gets_stdin_and_variables() {
+        let dir = temp_dir("piped").join("with space");
+        std::fs::create_dir_all(&dir).unwrap();
+        let runs = Runs::new(dir.join("logs"));
+        let ended = start_piped(
+            &runs,
+            piped(
+                "piped",
+                r#"cat; printf '%s' "$X""#,
+                &dir,
+                &[("X", "it's $HOME")],
+                "hello ",
+            ),
+        );
+
+        let ended = ended.recv_timeout(Duration::from_secs(10)).unwrap();
+        assert_eq!(ended.exit_code, Some(0), "{ended:?}");
+        assert_eq!(runs.output("piped", 1024).unwrap(), "hello it's $HOME");
+    }
+
+    #[test]
+    fn piped_run_records_stderr_and_exit_code() {
+        let dir = temp_dir("piped-stderr");
+        let runs = Runs::new(dir.join("logs"));
+        let ended = start_piped(
+            &runs,
+            piped("stderr", "echo oops >&2; exit 3", &dir, &[], ""),
+        );
+
+        let ended = ended.recv_timeout(Duration::from_secs(10)).unwrap();
+        assert_eq!(ended.exit_code, Some(3));
+        assert!(runs.output("stderr", 1024).unwrap().contains("oops"));
+    }
+
+    #[test]
+    fn piped_cancel_stops_grandchildren() {
+        let dir = temp_dir("piped-cancel");
+        let runs = Runs::new(dir.join("logs"));
+        let pid_file = dir.join("sleep.pid");
+        let command = format!("sleep 100 & echo $! > '{}'; wait", pid_file.display());
+        let ended = start_piped(&runs, piped("cancel", &command, &dir, &[], ""));
+
+        let started = Instant::now();
+        while !pid_file.exists() && started.elapsed() < Duration::from_secs(5) {
+            thread::sleep(Duration::from_millis(20));
+        }
+        thread::sleep(Duration::from_millis(100));
+        let sleep_pid: i32 = std::fs::read_to_string(&pid_file)
+            .unwrap()
+            .trim()
+            .parse()
+            .unwrap();
+
+        runs.cancel("cancel");
+        let ended = ended.recv_timeout(Duration::from_secs(10)).unwrap();
+        assert!(
+            ended.signal.is_some() || ended.exit_code != Some(0),
+            "{ended:?}"
+        );
+        thread::sleep(Duration::from_millis(200));
+        // SAFETY: signal 0 only asks whether the process exists.
+        let alive = unsafe { libc::kill(sleep_pid, 0) } == 0;
+        assert!(!alive, "sleep {sleep_pid} survived");
+    }
+
+    #[test]
+    fn output_is_the_lossy_tail_of_the_log() {
+        let dir = temp_dir("output");
+        let runs = Runs::new(dir.join("logs"));
+        let ended = start_piped(&runs, piped("bytes", r"printf 'abc\377def'", &dir, &[], ""));
+        ended.recv_timeout(Duration::from_secs(10)).unwrap();
+
+        assert_eq!(runs.output("bytes", 4).unwrap(), "\u{FFFD}def");
+        // After a restart, from the log.
+        let restarted = Runs::new(dir.join("logs"));
+        assert_eq!(restarted.output("bytes", 4).unwrap(), "\u{FFFD}def");
+        assert!(runs.output("unknown", 4).is_err());
     }
 
     #[test]

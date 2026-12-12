@@ -13,9 +13,10 @@ use std::time::Duration;
 /// Adding a worktree checks out every file, which takes a while in a big repo.
 const WORKTREE_TIMEOUT: Duration = Duration::from_secs(120);
 
-/// Where agents' worktrees go, in the app's data folder.
+/// Where agents' worktrees and run folders go, in the app's data folder.
 pub struct AgentPaths {
     pub worktrees: PathBuf,
+    pub runs: PathBuf,
 }
 
 #[derive(Debug, Serialize)]
