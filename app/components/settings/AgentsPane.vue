@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { reviewTypeSummary } from '@core/agents/reviewType'
+import { REVIEW_ICON } from '~/lib/badges'
 
 // Changes save at once, through the agent editor or the remove button.
 const { agents, setAgents, reviewTypes, setReviewTypes, questionAgentId, setQuestionAgentId } = usePreferences()
@@ -85,7 +86,7 @@ async function removeReviewType(id: string) {
 
   <SettingsSection v-if="reviewTypes.length">
     <div v-for="type in reviewTypes" :key="type.id" class="flex items-center gap-2 px-3 py-1.5 text-sm">
-      <UIcon name="i-lucide-list-checks" class="size-4 shrink-0 text-muted" />
+      <UIcon :name="REVIEW_ICON" class="size-4 shrink-0 text-muted" />
       <span class="min-w-0 flex-1 truncate">
         <span class="font-medium text-highlighted">{{ type.name }}</span>
         <span class="text-muted"> · </span>

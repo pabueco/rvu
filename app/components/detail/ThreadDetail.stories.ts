@@ -32,6 +32,7 @@ import {
   snapshotOf,
   snapshots,
   threads,
+  unsureReview,
   viewer,
 } from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
@@ -188,30 +189,36 @@ export const AskWithoutAgent = meta.story({
   ],
 })
 
-/** coderabbit's threads on the rate-limit PR, after a Thorough review that agrees with one and not the other. */
-const reviewedBotThreads = withWorkspace({
-  snapshots: [...snapshots.filter(s => s.pr.key !== botThreadsSnapshot.pr.key), botThreadsSnapshot],
-  history: questionsHistory,
-  files: fileTexts,
-  reviews: [judgedReview],
-  findings: Object.values(findings),
-  setup: () => void agentsPreference.set(agents),
-})
+/** coderabbit's threads on the rate-limit PR, after a Thorough review that agrees with one and judges the other. */
+const reviewedBotThreads = (review = judgedReview) =>
+  withWorkspace({
+    snapshots: [...snapshots.filter(s => s.pr.key !== botThreadsSnapshot.pr.key), botThreadsSnapshot],
+    history: questionsHistory,
+    files: fileTexts,
+    reviews: [review],
+    findings: Object.values(findings),
+    setup: () => void agentsPreference.set(agents),
+  })
 
 /** A finding repeats coderabbit's comment, so its thread says the review agrees. */
 export const ReviewAgrees = meta.story({
-  decorators: [reviewedBotThreads, opened(prs.rateLimit.key, rabbitThread.key)],
+  decorators: [reviewedBotThreads(), opened(prs.rateLimit.key, rabbitThread.key)],
 })
 
 /** The review's verdict on coderabbit's comment, as a line under it. */
 export const ReviewDoesntHold = meta.story({
-  decorators: [reviewedBotThreads, opened(prs.rateLimit.key, rabbitLimitThread.key)],
+  decorators: [reviewedBotThreads(), opened(prs.rateLimit.key, rabbitLimitThread.key)],
+})
+
+/** The review couldn’t tell whether coderabbit's comment holds, and says what would. */
+export const ReviewCantTell = meta.story({
+  decorators: [reviewedBotThreads(unsureReview), opened(prs.rateLimit.key, rabbitLimitThread.key)],
 })
 
 /** The verdict's line opens the panel, with the reason, its code and Use in a reply above the question. */
 export const VerdictBeside = meta.story({
   decorators: [
-    reviewedBotThreads,
+    reviewedBotThreads(),
     withWorkspace({
       setup: () =>
         useAgentQuestions().openPanel({ kind: 'thread', prKey: prs.rateLimit.key, threadKey: rabbitLimitThread.key }),

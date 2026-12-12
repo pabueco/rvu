@@ -6,7 +6,7 @@ import { agoText } from '@core/domain/preview'
 import { repoOfPrKey } from '@core/domain/types'
 import { shortSha } from '@core/domain/words'
 import { addressedBy, foundLine, statusLine } from '@core/views/findingList'
-import { FINDING_STATUS_BADGES } from '~/lib/badges'
+import { FINDING_STATUS_BADGES, REVIEW_ICON } from '~/lib/badges'
 import { renderLocally } from '~/lib/localMarkdown'
 
 /** Agent › Findings' right pane: what the review found, its code, a follow-up, and what to do with it. */
@@ -28,7 +28,7 @@ const followUp = computed(() => followUpOf(props.finding.prKey, props.finding.ke
 const menu = computed(() => {
   const { found, history } = props.finding
   const about = [
-    { label: `${found.typeName} · ${agoText(found.at, now.value)}`, icon: 'i-lucide-list-checks', disabled: true },
+    { label: `${found.typeName} · ${agoText(found.at, now.value)}`, icon: REVIEW_ICON, disabled: true },
     { label: foundLine(props.finding), icon: 'i-lucide-git-commit-horizontal', disabled: true },
     ...history.map(entry => ({ label: statusLine(entry), icon: 'i-lucide-history', disabled: true })),
   ]
@@ -120,7 +120,7 @@ const unconfirmedHtml = computed(() => (props.finding.unconfirmed ? renderLocall
 
       <h2 class="text-lg font-semibold text-highlighted select-text">{{ finding.title }}</h2>
 
-      <div v-if="laterNote" class="finding-note space-y-2.5">
+      <AgentQuotedCard v-if="laterNote">
         <p class="flex items-center gap-1.5 text-sm text-toned">
           <UIcon :name="laterNote.badge.icon" class="size-4 shrink-0" :class="laterNote.badge.text" />
           <span>{{ laterNote.title }}</span>
@@ -134,7 +134,7 @@ const unconfirmedHtml = computed(() => (props.finding.unconfirmed ? renderLocall
           :base="laterNote.base"
           :head="laterNote.head"
         />
-      </div>
+      </AgentQuotedCard>
 
       <div class="space-y-3">
         <div>
@@ -195,14 +195,6 @@ const unconfirmedHtml = computed(() => (props.finding.unconfirmed ? renderLocall
 </template>
 
 <style scoped>
-/* What a later review saw, set apart from the finding as the question's subject is. */
-.finding-note {
-  padding: 0.75rem 0.875rem;
-  border-radius: 0.5rem;
-  background-color: color-mix(in oklab, var(--ui-bg-elevated) 40%, var(--ui-bg));
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ui-border-accented) 70%, transparent);
-}
-
 /* An aside, so it reads quieter and smaller than the finding, with the agent's text running on from the label. */
 .finding-unconfirmed :deep(.markdown-body) {
   --fgColor-default: var(--ui-text-muted);

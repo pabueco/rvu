@@ -117,6 +117,9 @@ export const STARTING_POINT_BADGES = {
 /** The one icon for an agent, wherever the app shows one. */
 export const AGENT_ICON = 'i-lucide-bot'
 
+/** The one icon for an agent's review, wherever what it said shows. */
+export const REVIEW_ICON = 'i-lucide-list-checks'
+
 /** A message to the agent being answered, or ended without its answer. As a run's, which these are. */
 export const TURN_BADGES = {
   running: { icon: 'i-lucide-loader-circle', color: 'neutral', text: 'text-muted animate-spin' },

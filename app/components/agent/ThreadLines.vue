@@ -4,12 +4,10 @@ import { sectionOf } from '@core/agents/findings'
 import { verdictTitle } from '@core/agents/review'
 import { previewOf } from '@core/domain/preview'
 import { prKeyOfThread } from '@core/domain/types'
-import { AGENT_ICON } from '~/lib/badges'
+import { AGENT_ICON, REVIEW_ICON } from '~/lib/badges'
 
 /** Under a thread's messages, a dashed line for each thing the agent said about it: a question, a finding, a verdict. */
 const props = defineProps<{ threadKey: string }>()
-
-const REVIEW_ICON = 'i-lucide-list-checks'
 
 const { conversationOfThread, openPanel } = useAgentQuestions()
 const { findingsOf } = useAgentFindings()

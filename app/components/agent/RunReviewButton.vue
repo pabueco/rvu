@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
 import type { PullRequest } from '@core/domain/types'
+import { REVIEW_ICON } from '~/lib/badges'
 
 /** Run review: a button with one review type, else a menu of them, in Settings' order. */
 const props = defineProps<{
@@ -23,7 +24,7 @@ const onlyType = computed(() => (reviewTypes.value.length === 1 ? reviewTypes.va
 const run = (typeId: string) => void attempt(() => runReview(props.pr, typeId))
 
 const menu = computed((): DropdownMenuItem[][] => [
-  reviewTypes.value.map(type => ({ label: type.name, icon: 'i-lucide-list-checks', onSelect: () => run(type.id) })),
+  reviewTypes.value.map(type => ({ label: type.name, icon: REVIEW_ICON, onSelect: () => run(type.id) })),
   [{ label: 'Edit review types…', icon: 'i-lucide-settings', onSelect: () => openSettings('agents') }],
 ])
 </script>

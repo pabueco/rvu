@@ -2,6 +2,7 @@
 import { verdictTitle, type Review, type ThreadVerdict } from '@core/agents/review'
 import { agoText } from '@core/domain/preview'
 import { repoOfPrKey } from '@core/domain/types'
+import { REVIEW_ICON } from '~/lib/badges'
 import { renderLocally } from '~/lib/localMarkdown'
 
 /** Above a bot thread's question in the side panel: what the review made of the thread, and why. */
@@ -18,11 +19,11 @@ const repo = computed(() => repoOfPrKey(props.review.prKey))
 </script>
 
 <template>
-  <blockquote class="verdict-card">
+  <AgentQuotedCard>
     <!-- Two lines, as the panel is too narrow for the title and when on one. -->
     <div class="text-sm">
       <p class="flex items-center gap-1.5 font-semibold text-toned">
-        <UIcon name="i-lucide-list-checks" class="size-4 shrink-0 text-muted" />
+        <UIcon :name="REVIEW_ICON" class="size-4 shrink-0 text-muted" />
         <span>{{ title }}</span>
       </p>
       <p class="ps-5.5 text-muted">{{ about }}</p>
@@ -49,18 +50,5 @@ const repo = computed(() => repoOfPrKey(props.review.prKey))
       class="self-start"
       @click="attempt(() => useVerdictInReply(review.prKey, verdict.threadKey))"
     />
-  </blockquote>
+  </AgentQuotedCard>
 </template>
-
-<style scoped>
-/* The review's word on the thread, set apart from the question's messages like a quoted card. */
-.verdict-card {
-  display: flex;
-  flex-direction: column;
-  gap: 0.625rem;
-  padding: 0.75rem 0.875rem;
-  border-radius: 0.5rem;
-  background-color: color-mix(in oklab, var(--ui-bg-elevated) 40%, var(--ui-bg));
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ui-border-accented) 70%, transparent);
-}
-</style>

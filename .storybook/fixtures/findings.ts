@@ -167,6 +167,17 @@ export const judgedReview: Review = {
   ],
 }
 
+/** The same review, unsure about coderabbit's limit thread instead. */
+export const unsureReview: Review = {
+  ...judgedReview,
+  verdicts: judgedReview.verdicts.map(verdict => ({
+    ...verdict,
+    verdict: 'cant-tell',
+    reason: 'Whether scripts export without a token isn’t in the repo. The access logs would say.',
+    regions: verdict.regions.slice(0, 1),
+  })),
+}
+
 const f1 = reported(
   'f1',
   'Regression',
