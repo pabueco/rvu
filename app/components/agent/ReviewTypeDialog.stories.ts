@@ -21,3 +21,6 @@ const meta = preview.meta({
 
 export const NewReviewType = meta.story({ decorators: [editing(null)] })
 export const EditingReviewType = meta.story({ decorators: [editing(reviewTypes[0]!)] })
+export const BreakdownOnly = meta.story({
+  decorators: [editing(reviewTypes.find(type => type.name === 'High level')!)],
+})

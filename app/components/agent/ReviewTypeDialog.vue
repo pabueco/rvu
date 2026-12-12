@@ -12,6 +12,7 @@ const name = ref('')
 const agentId = ref<string | null>(null)
 const instructions = ref('')
 const kinds = ref<FindingKind[]>([])
+const breakdown = ref(false)
 const checkBotComments = ref(false)
 /** The example the fields were last filled from, by name. */
 const presetName = ref<string>()
@@ -34,6 +35,7 @@ watch(
     agentId.value = edit.type?.agentId ?? null
     instructions.value = edit.type?.instructions ?? ''
     kinds.value = edit.type?.kinds.map(kind => ({ ...kind })) ?? [{ name: '', meaning: '' }]
+    breakdown.value = edit.type?.breakdown ?? false
     checkBotComments.value = edit.type?.checkBotComments ?? false
     presetName.value = undefined
   },
@@ -56,6 +58,7 @@ function applyPreset(picked: string) {
   name.value = preset.type.name
   instructions.value = preset.type.instructions
   kinds.value = preset.type.kinds.map(kind => ({ ...kind }))
+  breakdown.value = preset.type.breakdown
   checkBotComments.value = preset.type.checkBotComments
 
   const agent = agents.value.find(candidate => candidate.name === preset.agentName)
@@ -79,6 +82,7 @@ const draft = computed<ReviewType>(() => ({
   agentId: agentId.value,
   instructions: instructions.value,
   kinds: kinds.value,
+  breakdown: breakdown.value,
   checkBotComments: checkBotComments.value,
 }))
 
@@ -172,6 +176,14 @@ async function save() {
             </div>
             <UButton label="Add kind" icon="i-lucide-plus" variant="soft" color="neutral" size="sm" @click="addKind" />
           </div>
+        </UFormField>
+
+        <UFormField
+          label="Break down the PR"
+          description="Maps its parts against the description, before looking for findings."
+          orientation="horizontal"
+        >
+          <USwitch v-model="breakdown" />
         </UFormField>
 
         <UFormField

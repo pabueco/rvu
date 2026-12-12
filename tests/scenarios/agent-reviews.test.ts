@@ -32,6 +32,7 @@ const thorough: ReviewType = {
     { name: 'Regression', meaning: 'something that worked breaks' },
     { name: 'Bug', meaning: 'a new defect' },
   ],
+  breakdown: false,
   checkBotComments: true,
 }
 

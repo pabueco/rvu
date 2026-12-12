@@ -28,6 +28,7 @@ Write plain, short sentences. Name code by its identifiers, in backticks. Titles
         { name: 'Architecture', meaning: "Doesn't fit how the code is organized" },
         { name: 'Naming', meaning: 'A name that misleads' },
       ],
+      breakdown: true,
       checkBotComments: true,
     },
   },
@@ -46,6 +47,21 @@ Write plain, short sentences. Name code by its identifiers, in backticks. No pra
         { name: 'Naming', meaning: 'A name that misleads' },
         { name: 'Readability', meaning: 'Hard to follow for the next person' },
       ],
+      breakdown: false,
+      checkBotComments: false,
+    },
+  },
+  {
+    name: 'High level',
+    description: 'What the PR does, against its description',
+    agentName: 'Claude Code · Opus',
+    type: {
+      name: 'High level',
+      instructions: `Map the PR for someone who wants the big picture before reading code: what it does, how that compares with what the description says, and what it changes that the description doesn't mention. Keep summaries about intent and how the pieces connect, not about single lines.
+
+Write plain, short sentences. Name code by its identifiers, in backticks. No praise and no hedging.`,
+      kinds: [],
+      breakdown: true,
       checkBotComments: false,
     },
   },
