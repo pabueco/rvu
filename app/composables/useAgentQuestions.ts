@@ -1,5 +1,5 @@
 import { questionAgent } from '@core/agents/agent'
-import { ANSWER_TOOL, answerReply, checkAnswer, parseAnswer, type AnswerInput } from '@core/agents/answer'
+import { ANSWER_TOOL, answerForGitHub, answerReply, checkAnswer, parseAnswer, type AnswerInput } from '@core/agents/answer'
 import {
   answerTurn,
   endTurn,
@@ -375,8 +375,8 @@ function closePanel() {
 /** The answer's text, with the question it answers. */
 function answerOf(conversationId: string, turnId: string) {
   const conversation = find(conversationId)
-  const text = conversation?.turns.find(turn => turn.id === turnId)?.answer?.text
-  return conversation && text ? { conversation, text } : null
+  const answer = conversation?.turns.find(turn => turn.id === turnId)?.answer
+  return conversation && answer?.text ? { conversation, text: answer.text, regions: answer.regions } : null
 }
 
 /** Goes after the draft's text. The draft is written straight away, as no editor holds it. */
@@ -486,7 +486,8 @@ export function useAgentQuestions() {
     const view = useWorkspace().findThread(subject.threadKey)
     if (!view) throw new Error('That thread isn’t there any more.')
 
-    if (!(await requestAppend(subject.threadKey, answer.text))) await addToReplyDraft(view, answer.text)
+    const text = answerForGitHub(answer)
+    if (!(await requestAppend(subject.threadKey, text))) await addToReplyDraft(view, text)
     // Said either way: the box that took it can be out of sight, beside a file in a long diff.
     toast.add({ title: `Added to your reply in ${subjectLabel(subject, view)}` })
   }
@@ -501,7 +502,7 @@ export function useAgentQuestions() {
     if (!pr) throw new Error('That PR isn’t stored any more.')
 
     const { path, place } = subject.anchor
-    await useDrafts().startNewComment(pr, path, place, answer.text)
+    await useDrafts().startNewComment(pr, path, place, answerForGitHub(answer))
     toast.add({ title: `Started a comment on ${subjectPlace(subject, null)}` })
   }
 

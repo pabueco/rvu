@@ -13,6 +13,10 @@ const input: QuestionPromptInput = {
 }
 
 describe('questionPrompt', () => {
+  it('asks for markers right after the statement they back', () => {
+    expect(questionPrompt(input)).toContain('right after the statement they back')
+  })
+
   it('puts the fixed rules first, the question next, then the data, and Always last', () => {
     const prompt = questionPrompt(input)
     const headings = [

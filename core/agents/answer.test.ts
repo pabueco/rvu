@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { answerReply, checkAnswer, parseAnswer, type AnswerInput } from './answer'
-import type { RegionInput } from './regions'
+import { answerForGitHub, answerReply, checkAnswer, parseAnswer, type AnswerInput } from './answer'
+import type { Region, RegionInput } from './regions'
 
 const region: RegionInput = { path: 'a.ts', at: 'head', start: 1, end: 2, firstLine: 'l1', role: 'why' }
 
@@ -66,5 +66,40 @@ describe('answerReply', () => {
 
   it('gives the errors when refused', () => {
     expect(answerReply({ ok: false, errors: ['one', 'two'] })).toEqual({ text: 'one\ntwo', isError: true })
+  })
+})
+
+describe('answerForGitHub', () => {
+  const regions: Region[] = [
+    { ...region, path: 'server/plans.ts', start: 12, end: 12, commit: 'c', changed: false },
+    { ...region, path: 'lib/csv.ts', at: 'base', start: 5, end: 7, commit: 'c', changed: false },
+  ]
+  const forGitHub = (text: string) => answerForGitHub({ text, regions })
+
+  it('turns a marker into its place', () => {
+    expect(forGitHub('It is fine [1].')).toBe('It is fine (`server/plans.ts:12`).')
+  })
+
+  it('turns a run of markers into one list', () => {
+    const both = 'Both (`server/plans.ts:12`, `lib/csv.ts:5-7` before this PR).'
+
+    expect(forGitHub('Both [1][2].')).toBe(both)
+    expect(forGitHub('Both [1], [2].')).toBe(both)
+  })
+
+  it('keeps the space before a run to one', () => {
+    expect(forGitHub('fine  [1]')).toBe('fine (`server/plans.ts:12`)')
+  })
+
+  it("leaves brackets that aren't markers alone", () => {
+    const untouched = [
+      '`rows[1]` is the header',
+      '```\na[1]\n```',
+      '[1](https://x.test)',
+      '[text][1]',
+      'see [3]',
+    ]
+
+    for (const text of untouched) expect(forGitHub(text)).toBe(text)
   })
 })

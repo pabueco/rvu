@@ -1,4 +1,5 @@
 import type { McpTool, ToolReply } from './mcp'
+import { pathWithLines } from '../domain/codeLocation'
 import { checkRegion, type Region, type RegionInput, type RegionSource, type Version } from './regions'
 
 export interface AnswerInput {
@@ -92,6 +93,35 @@ export function answerReply(result: ReturnType<typeof checkAnswer>): ToolReply {
   if (!result.ok) return { text: result.errors.join('\n'), isError: true }
 
   return { text: ['Answer received.', ...result.notes].join('\n'), isError: false }
+}
+
+/** `server/plans.ts:12` in backticks, and " before this PR" for a base region. */
+export function placeOfRegion(region: Pick<Region, 'path' | 'at' | 'start' | 'end'>): string {
+  const place = `\`${pathWithLines(region.path, { start: region.start, end: region.end })}\``
+
+  return region.at === 'base' ? `${place} before this PR` : place
+}
+
+const CODE = /(```[\s\S]*?```|`[^`\n]*`)/
+// A run of markers like [1][2] or [1], [2]. Not the label of a link or reference ([x][1], [1](url), [1]: url).
+const MARKER_RUN = /(?<!\])\s*(\[\d+\](?:,?\s*\[\d+\])*)(?![(:])/g
+
+/** The answer's text with each run of region markers turned into the places they point at, for GitHub. */
+export function answerForGitHub(answer: { text: string; regions: readonly Region[] }): string {
+  const parts = answer.text.split(CODE)
+
+  // Split keeps the code pieces at the odd positions; they stay as written.
+  return parts.map((part, index) => (index % 2 === 1 ? part : placesForMarkers(part, answer.regions))).join('')
+}
+
+function placesForMarkers(text: string, regions: readonly Region[]): string {
+  return text.replace(MARKER_RUN, (run, markers: string) => {
+    const numbers = [...markers.matchAll(/\d+/g)].map(match => Number(match[0]))
+    const named = numbers.flatMap(number => regions[number - 1] ?? [])
+    if (named.length < numbers.length) return run
+
+    return ` (${named.map(placeOfRegion).join(', ')})`
+  })
 }
 
 const fieldsOf = (value: unknown): Record<string, unknown> =>
