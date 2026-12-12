@@ -3,8 +3,12 @@ import {
   API,
   WEB,
   drafts,
+  agents,
+  fileTexts,
   prs,
   pushedStack,
+  questions,
+  questionsHistory,
   rewrittenStackHistory,
   runs,
   sideBranchPr,
@@ -20,6 +24,8 @@ import { openStartingPointMenu } from '../../.storybook/play'
 import { withWorkspace, type WorkspaceSeed } from '../../.storybook/workspace'
 import type { StartingPointChoice } from '@core/domain/startingPoint'
 import { stackLookKey } from '@core/views/stackReferences'
+import { agentsPreference } from '~/composables/preferences/settings'
+import { useAgentQuestions } from '~/composables/useAgentQuestions'
 import { useFiles } from '~/composables/useFiles'
 import { useWorkspace } from '~/composables/useWorkspace'
 import AppShell from './AppShell.vue'
@@ -163,4 +169,22 @@ export const StackSinceYouLooked = meta.story({
 export const StackPickerOpen = meta.story({
   decorators: [withWorkspace({ ...pushedStackSeed, setup: arrivedAtStack({ kind: 'all' }) })],
   play: openStartingPointMenu,
+})
+
+/** The PR's Agent tab: its questions, with one answered on sam's thread open. */
+export const AgentQuestions = meta.story({
+  decorators: [
+    busy,
+    withWorkspace({
+      selection: { kind: 'pr', prKey: prs.rateLimit.key },
+      prTab: 'agent',
+      questions: Object.values(questions),
+      history: questionsHistory,
+      files: fileTexts,
+      setup: () => {
+        void agentsPreference.set(agents)
+        useAgentQuestions().selectedId.value = questions.answeredOnThread.id
+      },
+    }),
+  ],
 })

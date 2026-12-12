@@ -253,9 +253,9 @@ async function sendThreadDraft(view: ThreadView, how: ReplyHow = 'comment'): Pro
   return send(await ensureDraft(view), how)
 }
 
-/** Saved at once, empty, so the box it shows in is there after a restart. */
-async function startNewComment(pr: PullRequest, path: string, place: CommentPlace): Promise<string> {
-  const draft = newCommentDraft(pr.key, crypto.randomUUID(), { path, place, commit: pr.headOid }, nowIso())
+/** Saved at once, so the box it shows in is there after a restart. */
+async function startNewComment(pr: PullRequest, path: string, place: CommentPlace, body = ''): Promise<string> {
+  const draft = { ...newCommentDraft(pr.key, crypto.randomUUID(), { path, place, commit: pr.headOid }, nowIso()), body }
   await persist(draft)
   return draft.threadKey
 }

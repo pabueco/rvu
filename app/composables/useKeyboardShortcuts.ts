@@ -1,10 +1,11 @@
 import { useHotkeys, type UseHotkeyDefinition } from '@tanstack/vue-hotkeys'
 import { canToggleResolved } from '@core/domain/types'
-import { isPage, type PrTab, type StackTab } from '@core/views/selection'
+import { isPage, isStackTab, type PrTab } from '@core/views/selection'
 import type { RoleFilter } from '@core/views/roleFilter'
 import { CONTENT_TEXT_SIZE, UI_ZOOM } from '~/lib/displaySize'
 import { SHORTCUTS, type ShortcutId } from '~/lib/shortcuts'
 import { useActivityPage } from './useActivityPage'
+import { useAgentQuestions } from './useAgentQuestions'
 import { useAppDialogs } from './useAppDialogs'
 import { useAttempt } from './useAttempt'
 import { useFind } from './useFind'
@@ -54,6 +55,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
   } = usePreferences()
   const navigation = useThreadNavigation()
   const files = useFiles()
+  const questions = useAgentQuestions()
   const onScreen = useThreadAndFileOnScreen()
   const stacks = useStacks()
   const worktreesPage = useWorktreesPage()
@@ -82,10 +84,10 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     return true
   }
 
-  /** A stack page has tabs of the same names, so G C and G F work there too. */
-  function showTab(tab: Extract<PrTab, StackTab>) {
+  /** A stack page has Conversation and Files tabs too, so G C and G F work there. It has no Agent tab. */
+  function showTab(tab: PrTab) {
     if (selection.value.kind === 'stack') {
-      stackTab.value = tab
+      if (isStackTab(tab)) stackTab.value = tab
       return
     }
     if (ensurePrView()) prTab.value = tab
@@ -108,6 +110,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     // Nothing there needs the viewer, so `n` has nothing to go to.
     if (selection.value.kind === 'worktrees') return { step: worktreesPage.step, next: () => {} }
     if (selection.value.kind === 'activity') return { step: activityPage.step, next: () => {} }
+    if (selection.value.kind === 'pr' && prTab.value === 'agent') return { step: questions.step, next: () => {} }
     if (selection.value.kind === 'folder' && selection.value.id === 'drafts')
       return { step: navigation.stepDraft, next: navigation.nextNeedingYou }
     if (selection.value.kind === 'folder' && selection.value.id === 'actions')
@@ -147,6 +150,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     goPrView: commands.openPrView,
     goConversation: () => showTab('conversation'),
     goFiles: () => showTab('files'),
+    goAgent: () => showTab('agent'),
     goStack,
     stackUp: () => stacks.stepPr('up'),
     stackDown: () => stacks.stepPr('down'),

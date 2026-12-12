@@ -9,7 +9,7 @@ import DetailMessageCard from '../detail/MessageCard.vue'
 /** One message to the agent: the question, its answer, and where its run is. */
 const props = defineProps<{ conversation: Conversation; turn: Turn }>()
 
-const { stop, tryAgain, output } = useAgentQuestions()
+const { stop, tryAgain, output, useInReply, useInComment } = useAgentQuestions()
 const attempt = useAttempt()
 const now = useNow()
 
@@ -27,8 +27,8 @@ const commits = computed(() => {
 })
 const useAnswer = computed(() =>
   props.conversation.subject.kind === 'thread'
-    ? { label: 'Use in a reply', icon: 'i-lucide-message-square-reply' }
-    : { label: 'Use in a comment', icon: 'i-lucide-message-square-plus' },
+    ? { label: 'Use in a reply', icon: 'i-lucide-message-square-reply', run: useInReply }
+    : { label: 'Use in a comment', icon: 'i-lucide-message-square-plus', run: useInComment },
 )
 
 const elapsed = computed(() => {
@@ -107,7 +107,15 @@ async function toggleOutput() {
           :head="commits.head"
         />
       </div>
-      <UButton :label="useAnswer.label" :icon="useAnswer.icon" size="sm" variant="soft" color="neutral" class="mt-4" />
+      <UButton
+        :label="useAnswer.label"
+        :icon="useAnswer.icon"
+        size="sm"
+        variant="soft"
+        color="neutral"
+        class="mt-4"
+        @click="attempt(() => useAnswer.run(conversation.id, turn.id))"
+      />
     </DetailMessageCard>
 
     <div v-if="turn.status === 'running'" class="flex items-center gap-2 text-sm text-muted">

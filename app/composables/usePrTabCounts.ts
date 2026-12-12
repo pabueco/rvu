@@ -1,16 +1,18 @@
 import { allThreadsCount } from '@core/views/conversationSince'
 import { changedFiles } from '@core/views/fileTree'
 import { changedSince } from '@core/views/filesSince'
+import { useAgentQuestions } from './useAgentQuestions'
 import { useConversationSince } from './useConversationSince'
 import { useFiles } from './useFiles'
 import { summaryChanges } from './usePrSummary'
 import { useWorkspace } from './useWorkspace'
 
-/** The counts beside the Conversation and Files tabs of a PR or a stack. Undefined shows none. */
+/** The counts beside the tabs of a PR or a stack. Undefined shows none. */
 export function usePrTabCounts() {
   const { currentPr, currentSubject, subjectThreads } = useWorkspace()
   const files = useFiles()
   const { listedCount, comparing } = useConversationSince()
+  const { unreadCount } = useAgentQuestions()
 
   // While comparing since a starting point, a count would jump once the answer is in.
   const conversation = computed(() => {
@@ -44,5 +46,8 @@ export function usePrTabCounts() {
     return changedFiles ? `?/${changedFiles}` : undefined
   })
 
-  return { conversation, files: filesSeen }
+  /** Questions with an answer the viewer hasn't seen. */
+  const agent = computed(() => (currentPr.value ? unreadCount(currentPr.value.key) : undefined))
+
+  return { conversation, files: filesSeen, agent }
 }

@@ -18,6 +18,7 @@ export type ShortcutId =
   | 'goPrView'
   | 'goConversation'
   | 'goFiles'
+  | 'goAgent'
   | 'goStack'
   | 'stackUp'
   | 'stackDown'
@@ -121,6 +122,7 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'goPrView', keys: ['G', 'P'], label: 'Open the thread in PR view', group: 'Navigate' },
   { id: 'goConversation', keys: ['G', 'C'], label: 'Show the PR’s conversation', group: 'Navigate' },
   { id: 'goFiles', keys: ['G', 'F'], label: 'Show the PR’s changed files', group: 'Navigate' },
+  { id: 'goAgent', keys: ['G', 'E'], label: 'Show the PR’s questions to the agent', group: 'Navigate' },
   { id: 'goStack', keys: ['G', 'S'], label: 'Open the PR’s stack', group: 'Navigate' },
   { id: 'stackUp', keys: 'Shift+K', label: 'Up the stack', group: 'Navigate' },
   { id: 'stackDown', keys: 'Shift+J', label: 'Down the stack', group: 'Navigate' },
@@ -247,6 +249,7 @@ export const PR_COMMANDS: ShortcutId[] = [
   'goPrView',
   'goConversation',
   'goFiles',
+  'goAgent',
   'goStack',
   'stackUp',
   'stackDown',

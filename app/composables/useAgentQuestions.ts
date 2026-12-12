@@ -27,15 +27,18 @@ import { reportedSession, type ToolCall, type ToolReply } from '@core/agents/mcp
 import { followUpPrompt, questionPrompt, subjectText } from '@core/agents/prompt'
 import type { RegionSource, Version } from '@core/agents/regions'
 import { questionFile } from '@core/agents/runFolder'
-import { subjectPlace } from '@core/agents/subject'
+import { subjectLabel, subjectPlace } from '@core/agents/subject'
+import type { ThreadView } from '@core/domain/threadView'
 import type { NewCommentAnchor, PullRequest } from '@core/domain/types'
 import { stepItem } from '@core/views/navigation'
 import { errorText } from '~/lib/errorText'
 import { nowIso } from '~/lib/time'
 import { agentRunsPrune } from '~/platform/agents'
 import { needsCheckout, useAgentRuns, type RunSetup } from './useAgentRuns'
+import { useDrafts } from './useDrafts'
 import { notify } from './useNotifications'
 import { usePreferences } from './usePreferences'
+import { requestAppend } from './useThreadNavigation'
 import { useWindowFocus } from './useWindowFocus'
 import { useWorkspace } from './useWorkspace'
 import { services, whenReady } from './workspace/services'
@@ -96,13 +99,16 @@ const prQuestions = computed(() => {
   return newestFirst(conversations.value.filter(conversation => conversation.prKey === prKey))
 })
 
+/** The current PR's question Agent › Questions shows. */
+const selectedQuestion = computed(() => prQuestions.value.find(c => c.id === selectedId.value) ?? null)
+
 /** The questions on screen: the panel's, and the selected one on the Agent tab. */
 const onScreen = computed(() => {
   const { currentPr, prTab } = useWorkspace()
   const prKey = currentPr.value?.key
   const open = panel.value
   const inPanel = open && open.prKey === prKey ? panelConversation(open) : null
-  const selected = prTab.value === 'agent' ? prQuestions.value.find(c => c.id === selectedId.value) : null
+  const selected = prTab.value === 'agent' ? selectedQuestion.value : null
 
   return [inPanel?.id, selected?.id].filter(id => id !== undefined)
 })
@@ -327,6 +333,24 @@ function closePanel() {
   panel.value = null
 }
 
+/** The answer's text, with the question it answers. */
+function answerOf(conversationId: string, turnId: string) {
+  const conversation = find(conversationId)
+  const text = conversation?.turns.find(turn => turn.id === turnId)?.answer?.text
+  return conversation && text ? { conversation, text } : null
+}
+
+/** Goes after the draft's text. The draft is written straight away, as no editor holds it. */
+async function addToReplyDraft(view: ThreadView, text: string) {
+  const { drafts, updateText, flushText } = useDrafts()
+  const key = view.thread.key
+  await flushText(key)
+
+  const existing = drafts.value.get(key)?.body.trimEnd() ?? ''
+  updateText(view, existing ? `${existing}\n\n${text}` : text)
+  await flushText(key)
+}
+
 const output = (turn: Turn) => (turn.runId ? runs.runOutput(turn.runId) : Promise.resolve(''))
 
 const unreadCount = (prKey: string) =>
@@ -377,6 +401,14 @@ async function load() {
     runs.stopRun(runId).catch((e: unknown) => console.error('Couldn’t stop an agent run', e))
   }
 
+  // A PR's questions open with its newest one, and so does deleting the one shown.
+  watch(
+    [prQuestions, selectedId],
+    ([list, selected]) => {
+      if (!list.some(conversation => conversation.id === selected)) selectedId.value = list[0]?.id ?? null
+    },
+    { immediate: true },
+  )
   // Coming into view is reading it.
   watch(watchedUnread, seen => {
     for (const conversation of seen) void change(conversation.id, c => ({ ...c, readAt: nowIso() }))
@@ -394,10 +426,41 @@ function init() {
 /** What a question is: its messages and answers, kept and queued, and where it shows. */
 export function useAgentQuestions() {
   init()
+  const toast = useToast()
+
+  /** Puts the answer into the thread's reply: through its box when one is on screen, else into its draft. */
+  async function useInReply(conversationId: string, turnId: string) {
+    const answer = answerOf(conversationId, turnId)
+    const subject = answer?.conversation.subject
+    if (!answer || subject?.kind !== 'thread') return
+    if (await requestAppend(subject.threadKey, answer.text)) return
+
+    const view = useWorkspace().findThread(subject.threadKey)
+    if (!view) throw new Error('That thread isn’t there any more.')
+
+    await addToReplyDraft(view, answer.text)
+    toast.add({ title: `Added to your reply in ${subjectLabel(subject, view)}` })
+  }
+
+  /** Starts a draft comment on the lines asked about, with the answer as its text. */
+  async function useInComment(conversationId: string, turnId: string) {
+    const answer = answerOf(conversationId, turnId)
+    const subject = answer?.conversation.subject
+    if (!answer || subject?.kind !== 'lines') return
+
+    const pr = useWorkspace().snapshots.value.get(answer.conversation.prKey)?.pr
+    if (!pr) throw new Error('That PR isn’t stored any more.')
+
+    const { path, place } = subject.anchor
+    await useDrafts().startNewComment(pr, path, place, answer.text)
+    toast.add({ title: `Started a comment on ${subjectPlace(subject, null)}` })
+  }
+
   return {
     conversations: shallowReadonly(conversations),
     prQuestions,
     selectedId,
+    selectedQuestion,
     panel: shallowReadonly(panel),
     panelConversation,
     conversationOfThread,
@@ -412,5 +475,7 @@ export function useAgentQuestions() {
     closePanel,
     unreadCount,
     step,
+    useInReply,
+    useInComment,
   }
 }

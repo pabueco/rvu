@@ -439,3 +439,111 @@ describe('what questions leave alone', () => {
     expect({ state: app.threadState(first.key), unread: app.isUnread(first.key), inbox: app.inbox() }).toEqual(before)
   })
 })
+
+/** Asks about the thread or lines and gets `goodAnswer`. Gives the conversation's and its message's ids. */
+async function answered(app: App, subject: Parameters<App['askAgent']>[1], index = 0) {
+  const id = await app.askAgent(1, subject, 'Why 42?')
+  await callAnswer(app, runIdOf(app, index), goodAnswer)
+  await end(app, runIdOf(app, index), 0)
+  return { id, turnId: turnsOf(app, id)[0]!.id }
+}
+
+describe('using an answer', () => {
+  it("use in a reply adds the answer after the reply draft's text", async () => {
+    const { app, first } = await openApp()
+    app.type(first.key, 'Thanks.')
+    await app.passTime(SAVE_DELAY_MS)
+    const { id, turnId } = await answered(app, { threadKey: first.key })
+
+    await app.useInReply(id, turnId)
+
+    expect(app.draftText(first.key)).toBe('Thanks.\n\nIt is fine [1].')
+    expect(app.world.toasts.map(toast => toast.title)).toEqual(["Added to your reply in anna's thread · a.ts:3"])
+  })
+
+  it('use in a comment starts a draft comment on the lines with the answer', async () => {
+    const { app } = await openApp()
+    const { id, turnId } = await answered(app, { path: 'a.ts', start: 3, end: 4 })
+
+    await app.useInComment(id, turnId)
+
+    expect(app.newComments(1, 'a.ts')).toEqual([
+      {
+        place: { subject: 'lines', side: 'new', startSide: 'new', start: 3, end: 4 },
+        body: 'It is fine [1].',
+      },
+    ])
+    expect(app.world.toasts.map(toast => toast.title)).toEqual(['Started a comment on a.ts:3'])
+  })
+})
+
+describe('the agent tab', () => {
+  it('the agent tab counts unread answers, and G E opens it', async () => {
+    const { app, first } = await openApp()
+    await app.focus(true)
+    await app.openPr(1)
+    await answered(app, { threadKey: first.key })
+
+    expect(app.agentTabCount()).toBe(1)
+
+    await app.shortcut('goAgent')
+
+    expect(app.prTab()).toBe('agent')
+    // The newest question shows, which reads it.
+    expect(app.agentTabCount()).toBe(0)
+  })
+
+  it('restoring history keeps the agent tab', async () => {
+    const { app } = await openApp()
+    await app.openPr(1)
+    await app.showTab('agent')
+    await app.select('inbox')
+
+    await app.back()
+
+    expect(app.place()).toMatchObject({ kind: 'pr', prKey: 'o/r#1' })
+    expect(app.prTab()).toBe('agent')
+
+    await app.forward()
+    await app.back()
+
+    expect(app.prTab()).toBe('agent')
+  })
+
+  it("j and k step through the questions in the list's order", async () => {
+    const { app, first, second } = await openApp()
+    const older = await answered(app, { threadKey: first.key }, 0)
+    await app.passTime(60_000)
+    const newer = await answered(app, { threadKey: second.key }, 1)
+    await app.openPr(1)
+    await app.shortcut('goAgent')
+
+    expect(app.selectedQuestion()).toBe(newer.id)
+
+    await app.shortcut('nextThread')
+
+    expect(app.selectedQuestion()).toBe(older.id)
+
+    await app.shortcut('previousThread')
+
+    expect(app.selectedQuestion()).toBe(newer.id)
+  })
+
+  it('deleting a question stops its run and forgets it', async () => {
+    const { app, world, first } = await openApp()
+    const id = await app.askAgent(1, { threadKey: first.key }, 'Why 42?')
+
+    await app.deleteQuestion(id)
+
+    expect(world.agents.cancelled).toEqual([runIdOf(app, 0)])
+    expect(app.questions(1)).toEqual([])
+  })
+
+  it("show output reads the run's output", async () => {
+    const { app, first } = await openApp()
+    const id = await app.askAgent(1, { threadKey: first.key }, 'Why 42?')
+    await end(app, runIdOf(app, 0), 1)
+
+    expect(await app.questionOutput(id, turnsOf(app, id)[0]!.id)).toBe(`The output of ${runIdOf(app, 0)}`)
+  })
+})

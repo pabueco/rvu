@@ -14,6 +14,7 @@ const { sidebarHidden, setSidebarHidden, setRunPanelCollapsed } = usePreferences
 const { settingsOpen, helpOpen, shortcutsOpen, addRepoOpen } = useAppDialogs()
 const { currentPrRuns, panelVisible, inActionsFolder } = useActionRuns()
 const { prsShown: stackPrsShown } = useStacks()
+const { selectedQuestion } = useAgentQuestions()
 const { active: onboardingActive } = useOnboarding()
 
 /** For the button that brings the runs back: whether one is going, or is news. */
@@ -49,6 +50,7 @@ const list = computed(() => {
   if (selection.value.kind === 'folder') return folderById(selection.value.id).list
   // Before the PR's tab, which stays as it was on the PR the page was opened from.
   if (selection.value.kind === 'stack') return stackTab.value === 'files' ? 'files' : 'threads'
+  if (prTab.value === 'agent') return 'agent'
   return prTab.value === 'files' ? 'files' : 'threads'
 })
 </script>
@@ -98,11 +100,15 @@ const list = computed(() => {
             <ActionsRunList v-if="list === 'runs'" />
             <ThreadsDraftsList v-else-if="list === 'drafts'" />
             <FilesFileList v-else-if="list === 'files'" />
+            <AgentQuestionList v-else-if="list === 'agent'" />
             <ThreadsThreadList v-else />
           </UDashboardPanel>
           <UDashboardPanel id="detail" :ui="{ root: [root, detailBasis] }">
             <ActionsRunDetail v-if="list === 'runs'" />
             <FilesFileDiff v-else-if="list === 'files'" />
+            <template v-else-if="list === 'agent'">
+              <AgentQuestionDetail v-if="selectedQuestion" :conversation="selectedQuestion" />
+            </template>
             <DetailThreadDetail v-else />
           </UDashboardPanel>
         </div>

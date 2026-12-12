@@ -123,13 +123,22 @@ async function startComposing() {
   editor.value?.focus()
 }
 
-const { focusRequest, quoteRequest } = useThreadNavigation()
+const { focusRequest, quoteRequest, appendRequest } = useThreadNavigation()
 // The reply shortcut is for the thread open in Conversation, not the many boxes in a diff.
 watch(focusRequest, () => {
   if (!props.inDiff) editor.value?.focus()
 })
 watch(quoteRequest, request => {
   if (request?.threadKey === key.value) editor.value?.appendBlock(quoteBlock(request.text))
+})
+// Taken here, so the text goes in through the editor. In a diff, the box opens for it first.
+watch(appendRequest, async request => {
+  if (request?.threadKey !== key.value || !canReply.value) return
+
+  appendRequest.value = null
+  if (props.inDiff) composing.value = true
+  await nextTick()
+  editor.value?.appendBlock(request.text)
 })
 </script>
 

@@ -175,6 +175,8 @@ export interface App {
   toggleQuietLine(): Promise<void>
   /** The counts beside the PR's tabs. Undefined where none shows. */
   tabCounts(): { conversation: number | undefined; files: string | undefined }
+  /** The count beside the PR's Agent tab: questions with an answer not yet seen. */
+  agentTabCount(): number | undefined
   /** The pill before the starting point picker, offering the reference something came back since. Null while none shows. */
   pill(): { label: string; color: 'primary' | 'neutral' } | null
   /** Clicks the pill, which picks its reference. */
@@ -320,6 +322,16 @@ export interface App {
   askBlocker(number: number): { message: string; fix: 'checkout' | 'agents' } | null
   /** The question selected in Agent › Questions. */
   selectedQuestion(): string | null
+  /** An answer's Use in a reply, on a question about a thread. */
+  useInReply(conversationId: string, turnId: string): Promise<void>
+  /** An answer's Use in a comment, on a question about lines. */
+  useInComment(conversationId: string, turnId: string): Promise<void>
+  /** Delete in a question's ⋯ menu. */
+  deleteQuestion(conversationId: string): Promise<void>
+  /** What Show output shows for a message whose run ended without an answer. */
+  questionOutput(conversationId: string, turnId: string): Promise<string>
+  /** The new comments started on a file of PR `o/r#<number>`, oldest first. */
+  newComments(number: number, path: string): { place: CommentPlace; body: string }[]
   // PR commands
   /** PR `o/r#<number>` as the app shows it. */
   prInfo(number: number): {
@@ -901,6 +913,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await settle()
     },
     tabCounts: () => ({ conversation: tabCounts.conversation.value, files: tabCounts.files.value }),
+    agentTabCount: () => tabCounts.agent.value,
     pill: () => sincePill.pill.value,
     async takePill() {
       sincePill.take()
@@ -1168,6 +1181,29 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     },
     askBlocker: number => agentQuestions.blocker(snapshotOf(number).pr),
     selectedQuestion: () => agentQuestions.selectedId.value,
+    async useInReply(conversationId, turnId) {
+      await agentQuestions.useInReply(conversationId, turnId)
+      await settle()
+    },
+    async useInComment(conversationId, turnId) {
+      await agentQuestions.useInComment(conversationId, turnId)
+      await settle()
+    },
+    async deleteQuestion(conversationId) {
+      await agentQuestions.remove(conversationId)
+      await settle()
+    },
+    questionOutput(conversationId, turnId) {
+      const turn = agentQuestions.conversations.value
+        .find(conversation => conversation.id === conversationId)
+        ?.turns.find(t => t.id === turnId)
+      if (!turn) throw new Error(`No message ${turnId} in ${conversationId}`)
+      return agentQuestions.output(turn)
+    },
+    newComments: (number, path) =>
+      drafts
+        .newCommentsOn(snapshotOf(number).pr.key, path)
+        .map(draft => ({ place: draft.anchor.place, body: draft.body })),
     // PR commands
     prInfo(number) {
       const { pr } = snapshotOf(number)

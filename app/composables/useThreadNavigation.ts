@@ -15,11 +15,28 @@ import { canMarkDone } from './workspace/threadActions'
 const focusRequest = ref(0)
 /** A new object each time, so quoting the same text twice still counts. For one thread's reply box. */
 const quoteRequest = shallowRef<{ threadKey: string; text: string } | null>(null)
+/** For one thread's reply box, which clears it once it has taken the text. */
+const appendRequest = shallowRef<{ threadKey: string; text: string } | null>(null)
 let lastIndex = 0
 
 /** Asks the open thread's reply box to take the focus. Needs no setup, so it works after an `await`. */
 export function requestReplyFocus() {
   focusRequest.value++
+}
+
+/**
+ * Asks the thread's reply box to add the text at its end, as the box owns its text while it's
+ * open. Says whether one on screen took it. Needs no setup.
+ */
+export async function requestAppend(threadKey: string, text: string): Promise<boolean> {
+  const request = { threadKey, text }
+  appendRequest.value = request
+  // A box's watcher runs before this resolves.
+  await nextTick()
+  if (appendRequest.value !== request) return true
+
+  appendRequest.value = null
+  return false
 }
 
 export function useThreadNavigation() {
@@ -129,6 +146,7 @@ export function useThreadNavigation() {
   return {
     focusRequest,
     quoteRequest,
+    appendRequest,
     openDraft,
     step: (direction: 1 | -1) => {
       open(
