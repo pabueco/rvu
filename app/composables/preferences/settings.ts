@@ -1,4 +1,5 @@
 import type { Action } from '@core/actions/action'
+import type { Agent } from '@core/agents/agent'
 import { DEFAULT_APPROVAL_RULES } from '@core/domain/approval'
 import type { LinkRule } from '@core/domain/commentLinks'
 import { DEFAULT_EDITOR, editorSettingFrom, type EditorSetting } from '@core/domain/editor'
@@ -78,6 +79,9 @@ export const imageMaxWidthPreference = persistedSetting('imageMaxWidth', IMAGE_M
   normalize: next => clampSize(next, IMAGE_MAX_WIDTH),
 })
 export const showInMenuBarPreference = persistedSetting('showInMenuBar', true)
+export const agentsPreference = persistedSetting<Agent[]>('agents', [])
+/** As picked. Questions use the first agent when it's unset or gone. */
+export const questionAgentPreference = persistedSetting<string | null>('questionAgent', null)
 
 const workspacePreferences = [
   checkoutsPreference,
@@ -109,6 +113,8 @@ const workspacePreferences = [
   contentMaxWidthPreference,
   imageMaxWidthPreference,
   showInMenuBarPreference,
+  agentsPreference,
+  questionAgentPreference,
 ]
 
 /** The workspace's settings, one after another. */

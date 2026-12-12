@@ -1,0 +1,47 @@
+import type { Agent } from '@core/agents/agent'
+
+export interface AgentPreset {
+  name: string
+  description: string
+  agent: Omit<Agent, 'id'>
+}
+
+// Claude Code runs on the personal subscription, and an API key in the environment can't switch it to API billing.
+const CLAUDE_START = 'env -u ANTHROPIC_API_KEY CLAUDE_CONFIG_DIR="$HOME/.claude-personal" claude -p'
+const CLAUDE_TERMINAL = 'env CLAUDE_CONFIG_DIR="$HOME/.claude-personal" claude --resume "$RVU_SESSION_ID"'
+const CLAUDE_TOOLS =
+  '--mcp-config "$RVU_MCP_CONFIG" --add-dir "$RVU_RUN_DIR" --allowedTools "mcp__rvu" --permission-mode bypassPermissions'
+
+function claudeCode(name: string, model: string, effort: string, description: string): AgentPreset {
+  const startCommand = `${CLAUDE_START} --model ${model} --effort ${effort} --session-id "$RVU_SESSION_ID" ${CLAUDE_TOOLS}`
+
+  return {
+    name,
+    description,
+    agent: {
+      name,
+      startCommand,
+      continueCommand: startCommand.replace('--session-id', '--resume'),
+      terminalCommand: CLAUDE_TERMINAL,
+    },
+  }
+}
+
+// Codex names its own session, which rvu learns from its tool calls. It runs without the sandbox so it can read the run folder.
+const CODEX_OPTIONS = '-c mcp_servers.rvu.url="$RVU_MCP_URL" --dangerously-bypass-approvals-and-sandbox'
+
+/** Examples the agent editor offers to start from. Picking one only copies its text into the editor. */
+export const AGENT_PRESETS: readonly AgentPreset[] = [
+  claudeCode('Claude Code · Opus', 'opus', 'high', 'Opus at high effort'),
+  claudeCode('Claude Code · Sonnet', 'sonnet', 'medium', 'Sonnet, quicker'),
+  {
+    name: 'Codex',
+    description: 'Uses your Codex settings',
+    agent: {
+      name: 'Codex',
+      startCommand: `env -u OPENAI_API_KEY codex exec ${CODEX_OPTIONS}`,
+      continueCommand: `env -u OPENAI_API_KEY codex exec resume ${CODEX_OPTIONS} "$RVU_SESSION_ID" -`,
+      terminalCommand: 'codex resume "$RVU_SESSION_ID"',
+    },
+  },
+]

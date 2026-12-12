@@ -146,6 +146,7 @@ function closeDialogs() {
   dialogs.addRepoOpen.value = false
   dialogs.linkRuleEdit.value = null
   dialogs.actionEdit.value = null
+  dialogs.agentEdit.value = null
   dialogs.stopRunsRequest.value = null
   dialogs.discardReviewOpen.value = false
 }
