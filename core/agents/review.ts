@@ -159,3 +159,8 @@ export function verdictReply({ reason, regions }: ThreadVerdict): string {
 
   return `${reason}\n\nSee ${regions.map(placeOfRegion).join(', ')}.`
 }
+
+const VERDICT_WORDS: Record<VerdictKind, string> = { 'doesnt-hold': 'doesn’t hold', 'cant-tell': 'can’t tell' }
+
+/** "The review: doesn’t hold", on the thread's line and above its reason in the side panel. */
+export const verdictTitle = (kind: VerdictKind): string => `The review: ${VERDICT_WORDS[kind]}`

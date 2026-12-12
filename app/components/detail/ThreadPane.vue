@@ -15,7 +15,7 @@ const props = defineProps<{
 const { snapshots, policy, openedAt, currentPr } = useWorkspace()
 const { filter } = useConversationSince()
 const { replyPlacement } = usePreferences()
-const { panel, conversationOfThread } = useAgentQuestions()
+const { panel } = useAgentQuestions()
 
 const isDescription = computed(() => props.view.thread.kind === 'description')
 
@@ -50,8 +50,6 @@ const {
   minSize: 320,
   maxSize: 900,
 })
-
-const askedAgent = computed(() => conversationOfThread(props.view.thread.key))
 
 const now = useNow(60_000)
 
@@ -159,7 +157,7 @@ const { onLoad, stopFollowing } = useFollowMessage(scroller, timeline, () => pro
 
           <p v-else class="text-sm text-muted">{{ noMessages }}</p>
 
-          <AgentThreadLine v-if="askedAgent" :conversation="askedAgent" class="mx-auto max-w-(--content-max-width)" />
+          <AgentThreadLines :thread-key="view.thread.key" class="mx-auto max-w-(--content-max-width)" />
         </div>
 
         <UDashboardResizeHandle

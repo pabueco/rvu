@@ -121,6 +121,52 @@ export const findingsSnapshot: PullSnapshot = {
   ],
 }
 
+/** coderabbit's comment on the anonymous bucket, which the review says doesn't hold. */
+export const rabbitLimitThread = codeThread(
+  pr,
+  'T112l',
+  'server/rateLimit.ts',
+  10,
+  `@@ -0,0 +8,3 @@
++    take(key: string | null): number {
++      const now = Date.now()
++      const id = key ?? 'anonymous'`,
+)
+
+/** The rate-limit PR with coderabbit's two threads, the export's and the limit's. */
+export const botThreadsSnapshot: PullSnapshot = {
+  ...findingsSnapshot,
+  threads: [...findingsSnapshot.threads, rabbitLimitThread],
+  events: [
+    ...findingsSnapshot.events,
+    said(
+      rabbitLimitThread,
+      coderabbit,
+      hoursAgo(3),
+      'Requests without a token all share the anonymous bucket, so one busy script can lock out every other anonymous caller.',
+    ),
+  ],
+}
+
+/** The Thorough review, with its verdict on coderabbit's limit thread. */
+export const judgedReview: Review = {
+  ...thoroughReview,
+  verdicts: [
+    {
+      threadKey: rabbitLimitThread.key,
+      verdict: 'doesnt-hold',
+      reason:
+        'A request without a token gets no rows, since the query filters by token, so sharing one bucket costs anonymous callers nothing.',
+      regions: [
+        region('server/rateLimit.ts', 10, 10, "      const id = key ?? 'anonymous'", 'the shared bucket', true),
+        region(EXPORT, 16, 16, '  const rows = await db.orders.findMany({ where: { token } })', 'the query', false),
+      ],
+      threadAt: hoursAgo(3),
+      at: minutesAgo(12),
+    },
+  ],
+}
+
 const f1 = reported(
   'f1',
   'Regression',

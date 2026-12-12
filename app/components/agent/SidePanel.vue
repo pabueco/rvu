@@ -11,6 +11,7 @@ import type { AgentPanel } from '~/composables/useAgentQuestions'
 const props = defineProps<{ panel: AgentPanel }>()
 
 const { panelConversation, closePanel, remove, sessionCommandOf, openInHerdr, herdrInstalled } = useAgentQuestions()
+const { latestVerdict } = useAgentReviews()
 const { snapshots } = useWorkspace()
 const attempt = useAttempt()
 const copy = useCopy()
@@ -42,6 +43,11 @@ const subject = computed((): QuestionSubject | null => {
   if (panel.kind === 'thread') return { kind: 'thread', threadKey: panel.threadKey }
   return conversation.value?.subject ?? null
 })
+
+/** On a bot thread, what the review made of it, above the question. */
+const verdict = computed(() =>
+  props.panel.kind === 'thread' ? latestVerdict(props.panel.prKey, props.panel.threadKey) : null,
+)
 
 /** For lines, where they are, which the panel names above the messages. */
 const lines = computed(() => {
@@ -142,6 +148,7 @@ function copyPath(path: string, span: LineSpan | null) {
           <span class="shrink-0">Lines</span>
           <CodePath :path="lines.path" :lines="lines.span" @copy="copyPath(lines.path, lines.span)" />
         </div>
+        <AgentVerdictCard v-if="verdict" :verdict="verdict.verdict" :review="verdict.review" />
       </AgentConversation>
     </aside>
   </div>

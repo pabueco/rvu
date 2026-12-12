@@ -394,6 +394,8 @@ export interface App {
   findingSectionFolded(number: number, section: FindingSection): boolean
   /** A bot thread's newest verdict, from the reviews of PR `o/r#<number>`. */
   latestVerdict(number: number, threadKey: string): { verdict: ThreadVerdict; review: Review } | null
+  /** Use in a reply on a bot thread's verdict, in the agent's side panel. */
+  useVerdictInReply(number: number, threadKey: string): Promise<void>
   /** The segment the Agent tab shows. */
   agentSegment(): AgentSegment
   /** Picks a segment of the Agent tab. */
@@ -1389,6 +1391,10 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     },
     findingSectionFolded: (number, section) => agentFindings.isFolded(snapshotOf(number).pr.key, section),
     latestVerdict: (number, threadKey) => agentReviews.latestVerdict(snapshotOf(number).pr.key, threadKey),
+    async useVerdictInReply(number, threadKey) {
+      await agentReviews.useVerdictInReply(snapshotOf(number).pr.key, threadKey)
+      await settle()
+    },
     agentSegment: () => preferences.agentSegment.value,
     async showAgentSegment(segment) {
       await preferences.setAgentSegment(segment)

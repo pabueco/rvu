@@ -25,6 +25,7 @@ import {
   newReview,
   reviewContext,
   reviewNotification,
+  verdictReply,
   withFinish,
   withVerdict,
   type Review,
@@ -48,6 +49,7 @@ import {
 } from '@core/agents/reviewTools'
 import { reviewAgent, type ReviewType } from '@core/agents/reviewType'
 import { findingsFile, verdictsFile } from '@core/agents/runFolder'
+import { subjectLabel } from '@core/agents/subject'
 import { fillSession, sessionCommand } from '@core/agents/variables'
 import type { LineRegion } from '@core/domain/changeUnderThread'
 import type { PullRequest } from '@core/domain/types'
@@ -56,6 +58,7 @@ import { herdrOpenTab } from '~/platform/agents'
 import { useAgentFindings } from './useAgentFindings'
 import { needsCheckout, useAgentRuns, type AgentLaunch, type RunSetup } from './useAgentRuns'
 import { useCopy } from './useCopy'
+import { useDrafts } from './useDrafts'
 import { notify } from './useNotifications'
 import { usePreferences } from './usePreferences'
 import { useWindowFocus } from './useWindowFocus'
@@ -536,6 +539,21 @@ function init() {
 /** Reviews of PRs: running them, what their agents report, and where they show. */
 export function useAgentReviews() {
   init()
+  const toast = useToast()
+
+  /** Puts the verdict's reason and places into the thread's reply, as an answer's Use in a reply does. */
+  async function useVerdictInReply(prKey: string, threadKey: string) {
+    const latest = latestVerdict(prKey, threadKey)
+    if (!latest) return
+
+    const view = useWorkspace().findThread(threadKey)
+    if (!view) throw new Error('That thread isn’t there any more.')
+
+    await useDrafts().appendToReply(view, verdictReply(latest.verdict))
+    // Said either way: the box that took it can be out of sight.
+    toast.add({ title: `Added to your reply in ${subjectLabel({ kind: 'thread', threadKey }, view)}` })
+  }
+
   return {
     reviews: shallowReadonly(reviews),
     latestReview,
@@ -549,6 +567,7 @@ export function useAgentReviews() {
     openInHerdr,
     continueInTerminal,
     latestVerdict,
+    useVerdictInReply,
     reviewContextOf,
   }
 }

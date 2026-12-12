@@ -17,7 +17,7 @@ const { snapshots, policy, currentPr, hostNameOf } = useWorkspace()
 const copy = useCopy()
 const now = useNow(60_000)
 const actionError = ref<string | null>(null)
-const { openPanel, conversationOfThread } = useAgentQuestions()
+const { openPanel } = useAgentQuestions()
 
 const { verdicts } = useThreadChanges(() => props.thread.view?.thread ?? null)
 /** On a stack page, which PR the thread is on. */
@@ -62,11 +62,6 @@ const stateTip = computed(() => {
   const view = props.thread.view
   const reason = view ? stateReason(view, verdicts.value.values()) : ''
   return props.thread.place ? `${reason}\n${placeLabel(props.thread.place)}` : reason
-})
-
-const askedAgent = computed(() => {
-  const view = props.thread.view
-  return view ? conversationOfThread(view.thread.key) : null
 })
 
 const url = computed(() => props.thread.view?.thread.url ?? props.thread.pending?.url ?? '')
@@ -173,7 +168,7 @@ const menu = computed(() => {
           <DetailDiffHunk class="mt-1.5" :hunk="change.hunk" :path="thread.path" :range="null" fold="start" />
         </template>
       </UCollapsible>
-      <AgentThreadLine v-if="askedAgent" :conversation="askedAgent" class="mx-3 mb-3" />
+      <AgentThreadLines :thread-key="thread.view.thread.key" class="mx-3 mb-3" />
       <DetailReplyBox :view="thread.view" in-diff />
     </template>
 

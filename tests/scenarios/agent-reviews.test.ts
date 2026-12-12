@@ -556,6 +556,20 @@ describe('bot threads', () => {
 
     expect(runFile(app, 2, 'verdicts.json')).toBeUndefined()
   })
+
+  it('use in a reply on a verdict adds the reason and its places to the reply draft', async () => {
+    const { app, bot } = await openApp()
+    await app.runReview(1, 't')
+    const verdict = { verdict: 'doesnt_hold', reason: 'Callers pass 42 already.', regions: [answerLine] }
+    await call(app, runIdOf(app, 0), 'check_thread', { thread: bot.key, ...verdict })
+
+    await app.useVerdictInReply(1, bot.key)
+
+    expect(app.draftText(bot.key)).toBe('Callers pass 42 already.\n\nSee `a.ts:3`.')
+    expect(app.world.toasts.map(toast => toast.title)).toEqual([
+      "Added to your reply in coderabbitai[bot]'s thread · a.ts:3",
+    ])
+  })
 })
 
 const answerOnLine = { text: 'It is fine [1].', regions: [answerLine] }

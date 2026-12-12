@@ -1,45 +1,34 @@
 <script setup lang="ts">
-import { lastAnswer, type Conversation } from '@core/agents/conversation'
-import { previewOf } from '@core/domain/preview'
-import { AGENT_ICON } from '~/lib/badges'
-
-/** Under a thread's messages: that the viewer asked the agent about it, and what it said last. */
-const props = defineProps<{ conversation: Conversation }>()
-
-const { openPanel } = useAgentQuestions()
-
-const answer = computed(() => previewOf(lastAnswer(props.conversation)?.text, 80))
-
-function openBeside() {
-  const { subject, prKey, id } = props.conversation
-  openPanel(
-    subject.kind === 'thread'
-      ? { kind: 'thread', prKey, threadKey: subject.threadKey }
-      : { kind: 'lines', prKey, conversationId: id },
-  )
-}
+/**
+ * Under a thread's messages: what the agent said about it, which only the viewer sees. The line opens
+ * it; without a button, a chevron says so.
+ */
+defineProps<{ icon: string; lead: string; text: string; button?: string }>()
+const emit = defineEmits<{ open: []; button: [] }>()
 </script>
 
 <template>
   <div class="agent-line">
-    <button type="button" class="flex-1 min-w-0 flex items-center gap-2 text-left cursor-pointer" @click="openBeside">
-      <UIcon :name="AGENT_ICON" class="size-4 shrink-0" />
-      <span class="truncate">
-        <span class="font-medium text-toned">You asked the agent</span>
-        <template v-if="answer">
+    <button type="button" class="flex-1 min-w-0 flex items-center gap-2 text-left cursor-pointer" @click="emit('open')">
+      <UIcon :name="icon" class="size-4 shrink-0" />
+      <span class="flex-1 min-w-0 truncate">
+        <span class="font-medium text-toned">{{ lead }}</span>
+        <template v-if="text">
           <span> · </span>
-          <span>{{ answer }}</span>
+          <span>{{ text }}</span>
         </template>
       </span>
+      <UIcon v-if="!button" name="i-lucide-chevron-right" class="me-1.5 size-4 shrink-0" />
     </button>
     <UButton
-      label="Open in Agent"
+      v-if="button"
+      :label="button"
       icon="i-lucide-arrow-right"
       size="sm"
       variant="ghost"
       color="neutral"
       class="shrink-0"
-      @click="openQuestion(conversation.id)"
+      @click="emit('button')"
     />
   </div>
 </template>

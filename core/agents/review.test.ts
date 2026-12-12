@@ -13,6 +13,7 @@ import {
   reviewContext,
   reviewNotification,
   verdictReply,
+  verdictTitle,
   withFinish,
   withVerdict,
   type Review,
@@ -204,5 +205,12 @@ describe('verdictReply', () => {
 
   it('is only the reason without regions', () => {
     expect(verdictReply(verdict({ reason: 'Fine.' }))).toBe('Fine.')
+  })
+})
+
+describe('verdictTitle', () => {
+  it('says what the review made of the thread', () => {
+    expect(verdictTitle('doesnt-hold')).toBe('The review: doesn’t hold')
+    expect(verdictTitle('cant-tell')).toBe('The review: can’t tell')
   })
 })
