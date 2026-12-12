@@ -8,7 +8,8 @@ export interface AgentPreset {
 
 // Claude Code runs on the personal subscription, and an API key in the environment can't switch it to API billing.
 const CLAUDE_START = 'env -u ANTHROPIC_API_KEY CLAUDE_CONFIG_DIR="$HOME/.claude-personal" claude -p'
-const CLAUDE_TERMINAL = 'env CLAUDE_CONFIG_DIR="$HOME/.claude-personal" claude --resume "$RVU_SESSION_ID"'
+const CLAUDE_TERMINAL =
+  'env -u ANTHROPIC_API_KEY CLAUDE_CONFIG_DIR="$HOME/.claude-personal" claude --resume "$RVU_SESSION_ID"'
 const CLAUDE_TOOLS =
   '--mcp-config "$RVU_MCP_CONFIG" --add-dir "$RVU_RUN_DIR" --allowedTools "mcp__rvu" --permission-mode bypassPermissions'
 
@@ -41,7 +42,7 @@ export const AGENT_PRESETS: readonly AgentPreset[] = [
       name: 'Codex',
       startCommand: `env -u OPENAI_API_KEY codex exec ${CODEX_OPTIONS}`,
       continueCommand: `env -u OPENAI_API_KEY codex exec resume ${CODEX_OPTIONS} "$RVU_SESSION_ID" -`,
-      terminalCommand: 'codex resume "$RVU_SESSION_ID"',
+      terminalCommand: 'env -u OPENAI_API_KEY codex resume "$RVU_SESSION_ID"',
     },
   },
 ]
