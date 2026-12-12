@@ -145,7 +145,12 @@ async function save() {
         <UFormField label="Finding kinds">
           <div class="space-y-2">
             <div v-for="(kind, index) in kinds" :key="index" class="flex items-center gap-2">
-              <UInput v-model="kind.name" class="w-36 shrink-0" placeholder="Name" :aria-label="`Kind ${index + 1} name`" />
+              <UInput
+                v-model="kind.name"
+                class="w-36 shrink-0"
+                placeholder="Name"
+                :aria-label="`Kind ${index + 1} name`"
+              />
               <UInput
                 v-model="kind.meaning"
                 class="min-w-0 flex-1"

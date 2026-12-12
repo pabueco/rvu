@@ -149,7 +149,8 @@ async function save() {
             spellcheck="false"
           />
           <template #help>
-            Starts a conversation, with the prompt on stdin. Runs with your shell in rvu’s worktree for the PR, or in your own checkout for your PRs.
+            Starts a conversation, with the prompt on stdin. Runs with your shell in rvu’s worktree for the PR, or in
+            your own checkout for your PRs.
           </template>
         </UFormField>
 

@@ -97,13 +97,7 @@ describe('answerForGitHub', () => {
   })
 
   it("leaves brackets that aren't markers alone", () => {
-    const untouched = [
-      '`rows[1]` is the header',
-      '```\na[1]\n```',
-      '[1](https://x.test)',
-      '[text][1]',
-      'see [3]',
-    ]
+    const untouched = ['`rows[1]` is the header', '```\na[1]\n```', '[1](https://x.test)', '[text][1]', 'see [3]']
 
     for (const text of untouched) expect(forGitHub(text)).toBe(text)
   })

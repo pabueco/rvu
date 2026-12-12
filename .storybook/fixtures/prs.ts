@@ -41,7 +41,15 @@ const failing: CheckSummary = {
   ],
 }
 // A job of the run a push replaced stays cancelled until the new run gets to it.
-const running: CheckSummary = { state: 'pending', total: 12, passed: 6, failed: 0, cancelled: 1, pending: 3, waiting: 0 }
+const running: CheckSummary = {
+  state: 'pending',
+  total: 12,
+  passed: 6,
+  failed: 0,
+  cancelled: 1,
+  pending: 3,
+  waiting: 0,
+}
 
 export const checkSummaries = { passing, failing, running }
 
