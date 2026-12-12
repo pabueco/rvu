@@ -7,7 +7,8 @@ import type { CommentPlace } from '../domain/types'
 import type { Region } from './regions'
 import { isOpenBotThread, type FindingInput, type Severity, type UpdateInput } from './reviewTools'
 
-export type DismissReason = 'wrong' | 'doesnt-matter' | 'out-of-scope'
+export const DISMISS_REASONS = ['wrong', 'doesnt-matter', 'out-of-scope'] as const
+export type DismissReason = (typeof DISMISS_REASONS)[number]
 
 export type Handoff =
   | { kind: 'comment'; draftKey: string; path: string; place: CommentPlace }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { sectionOf, type DismissReason, type Finding } from '@core/agents/findings'
+import { DISMISS_REASONS, sectionOf, type DismissReason, type Finding } from '@core/agents/findings'
 import { pathWithLines, sideLines } from '@core/domain/codeLocation'
 import { isAuthor } from '@core/domain/roles'
 import { decisionLine, REASON_LABELS } from '@core/views/findingList'
@@ -69,7 +69,7 @@ const draft = computed(() => {
 })
 
 const dismissal = computed(() => (props.finding.decision?.kind === 'dismissed' ? props.finding.decision : null))
-const REASONS = (Object.keys(REASON_LABELS) as DismissReason[]).map(reason => ({
+const REASONS = DISMISS_REASONS.map(reason => ({
   reason,
   label: REASON_LABELS[reason],
   icon: DISMISS_REASON_BADGES[reason].icon,

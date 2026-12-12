@@ -227,7 +227,10 @@ async function startRun(conversation: Conversation, turn: Turn) {
       tools: [ANSWER_TOOL],
       onStart: () => markStarted(conversation.id, turn.id, { ...run, at: nowIso() }),
       onCall: call => answerCall(conversation.id, turn.id, setup, call),
-      onEnd: end => void finishTurn(conversation.id, turn.id, end),
+      onEnd: end =>
+        void finishTurn(conversation.id, turn.id, end).catch((e: unknown) =>
+          console.error('Couldn’t save how an answer ended', e),
+        ),
     }
   })
 }
@@ -272,8 +275,9 @@ async function contextOf(prKey: string, subject: QuestionSubject, setup: RunSetu
   if (subject.kind === 'thread') {
     return { thread: useWorkspace().findThread(subject.threadKey), lines: null, finding: null }
   }
-  if (subject.kind === 'finding')
+  if (subject.kind === 'finding') {
     return { thread: null, lines: null, finding: findingTextOf(prKey, subject.findingKey, setup) }
+  }
 
   return { thread: null, lines: await linesOf(subject.anchor, setup), finding: null }
 }

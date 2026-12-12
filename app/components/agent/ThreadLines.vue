@@ -11,7 +11,7 @@ const props = defineProps<{ threadKey: string }>()
 
 const { conversationOfThread, openPanel } = useAgentQuestions()
 const { findingsOf } = useAgentFindings()
-const { latestVerdict } = useAgentReviews()
+const { verdictOn } = useAgentReviews()
 
 const prKey = computed(() => prKeyOfThread(props.threadKey))
 
@@ -30,7 +30,7 @@ const agreeing = computed(() =>
 )
 
 const verdict = computed(() => {
-  const latest = latestVerdict(prKey.value, props.threadKey)
+  const latest = verdictOn(prKey.value, props.threadKey)
   return latest && { title: verdictTitle(latest.verdict.verdict), reason: previewOf(latest.verdict.reason) }
 })
 

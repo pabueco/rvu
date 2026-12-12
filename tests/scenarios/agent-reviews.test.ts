@@ -698,17 +698,18 @@ describe('follow-ups on a finding', () => {
     await app.focus(false)
     await app.openPr(1)
 
-    const { runId } = await askedAboutFinding(app)
+    const { id, runId } = await askedAboutFinding(app)
     await call(app, runId, 'answer', answerOnLine)
     await end(app, runId, 0)
 
     // Only the finding to check counts: a follow-up never does.
     expect(app.agentTabCount()).toBe(1)
-    expect(app.questions(1).filter(conversation => conversation.subject.kind !== 'finding')).toEqual([])
+    expect(app.questions(1).map(conversation => conversation.id)).toEqual([id])
+    expect(app.questionList()).toEqual([])
     expect(app.selectedQuestion()).toBeNull()
   })
 
-  it('a question on a PR with findings gets the how the review went and the finding titles', async () => {
+  it('a question on a PR with findings gets how the review went and the finding titles', async () => {
     const { app, world, first } = await openApp()
     await reviewed(app, [finding()])
 
@@ -898,6 +899,24 @@ describe('deciding on findings', () => {
     await app.shortcut('reply')
 
     expect(sectionOf(app.findings(1)[0]!)).toBe('to-check')
+  })
+
+  it('decision keys leave an addressed finding alone', async () => {
+    const { app, pullRequest } = await openApp({ reviewing: true })
+    await reviewed(app, [finding()])
+    await pushTo(app, pullRequest, 'h2')
+    await app.runReview(1, 't')
+    const update = { key: 'f1', status: 'addressed', note: 'The new line fixes it.', regions: [fixLine] }
+    await call(app, runIdOf(app, 1), 'update_finding', update)
+    await onFindings(app)
+    expect(app.selectedFinding()).toBe('f1')
+
+    await app.shortcut('agree')
+    await app.shortcut('markDone')
+    await app.shortcut('reply')
+
+    expect(app.findings(1)[0]!.decision).toBeNull()
+    expect(app.newComments(1, 'a.ts')).toEqual([])
   })
 
   it('on your own PR, R R does nothing', async () => {

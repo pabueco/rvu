@@ -11,7 +11,7 @@ import type { AgentPanel } from '~/composables/useAgentQuestions'
 const props = defineProps<{ panel: AgentPanel }>()
 
 const { panelConversation, closePanel, remove, sessionCommandOf, openInHerdr, herdrInstalled } = useAgentQuestions()
-const { latestVerdict } = useAgentReviews()
+const { verdictOn } = useAgentReviews()
 const { snapshots } = useWorkspace()
 const attempt = useAttempt()
 const copy = useCopy()
@@ -46,7 +46,7 @@ const subject = computed((): QuestionSubject | null => {
 
 /** On a bot thread, what the review made of it, above the question. */
 const verdict = computed(() =>
-  props.panel.kind === 'thread' ? latestVerdict(props.panel.prKey, props.panel.threadKey) : null,
+  props.panel.kind === 'thread' ? verdictOn(props.panel.prKey, props.panel.threadKey) : null,
 )
 
 /** For lines, where they are, which the panel names above the messages. */

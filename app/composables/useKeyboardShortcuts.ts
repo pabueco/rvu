@@ -1,4 +1,5 @@
 import { useHotkeys, type UseHotkeyDefinition } from '@tanstack/vue-hotkeys'
+import { sectionOf, type Finding } from '@core/agents/findings'
 import { canToggleResolved } from '@core/domain/types'
 import { isPage, isStackTab, type PrTab } from '@core/views/selection'
 import type { RoleFilter } from '@core/views/roleFilter'
@@ -111,6 +112,9 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     return onFindings ? findings.selectedFinding.value : null
   }
 
+  // An addressed finding stays in Addressed whatever is decided, and its footer offers no decision.
+  const decidable = (finding: Finding) => sectionOf(finding) !== 'addressed'
+
   /** The list in front of the viewer, which `j`, `k` and `n` move through. */
   function listOnScreen(): { step: (direction: 1 | -1) => void; next: () => void } {
     if (stacks.prsShown.value) return { step: stacks.page.step, next: stacks.page.nextYours }
@@ -185,7 +189,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
       const finding = findingOnScreen()
       if (finding) {
         // The viewer's own PR has nobody to comment to.
-        if (!commands.isMine.value) void attempt(() => findings.toggleComment(finding))
+        if (!commands.isMine.value && decidable(finding)) void attempt(() => findings.toggleComment(finding))
         return
       }
       if (onScreen.thread.value) navigation.requestReplyFocus()
@@ -211,7 +215,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     markDone: () => {
       const finding = findingOnScreen()
       if (finding) {
-        void attempt(() => findings.toggleDismiss(finding))
+        if (decidable(finding)) void attempt(() => findings.toggleDismiss(finding))
         return
       }
       const view = onScreen.thread.value
@@ -219,7 +223,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     },
     agree: () => {
       const finding = findingOnScreen()
-      if (finding) void attempt(() => findings.toggleAgree(finding))
+      if (finding && decidable(finding)) void attempt(() => findings.toggleAgree(finding))
     },
     toggleReplyPlacement: () => void setReplyPlacement(replyPlacement.value === 'right' ? 'bottom' : 'right'),
     toggleSplitPreview: () => void setSplitPreview(!splitPreview.value),

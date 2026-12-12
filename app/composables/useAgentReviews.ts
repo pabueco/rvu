@@ -20,7 +20,7 @@ import {
   interruptReview,
   isReviewUnread,
   judgedThreads,
-  latestVerdict as newestVerdict,
+  latestVerdict,
   newestReview,
   newReview,
   reviewContext,
@@ -160,8 +160,10 @@ async function runReview(pr: PullRequest, typeId: string) {
   try {
     await runs.startRun(pr, setup => launchOf(reviewId, type, agent, setup))
   } catch (e) {
-    // Its record may have been made just before its process failed to start.
-    await change(reviewId, review => endReview(review, { exitCode: null, stopped: false }, nowIso()))
+    // Its record may have been made just before its process failed to start. The start error is the one to show.
+    await change(reviewId, review => endReview(review, { exitCode: null, stopped: false }, nowIso())).catch(
+      (saveError: unknown) => console.error('Couldn’t save a review that failed to start', saveError),
+    )
     throw e
   } finally {
     if (!find(reviewId)) setStarting(pr.key, null)
@@ -211,7 +213,8 @@ async function launchOf(reviewId: string, type: ReviewType, agent: Agent, setup:
     tools,
     onStart: () => recordStart(run, agent, sessionId),
     onCall: call => reviewCall(run, call),
-    onEnd: end => void endRun(reviewId, end),
+    onEnd: end =>
+      void endRun(reviewId, end).catch((e: unknown) => console.error('Couldn’t save how a review ended', e)),
   }
 }
 
@@ -221,15 +224,17 @@ async function carryEarlier(earlier: Finding[], setup: RunSetup): Promise<Map<st
   const newer = { base: setup.base, files: setup.files }
 
   // Diffs are kept, so findings found at one head read it once.
+  async function diffsOf({ base, head }: ReviewPoint) {
+    const older = { base, files: await history.diff(base, head) }
+    const between = base === setup.base ? null : await history.diff(head, setup.head)
+    return { older, between }
+  }
+
   async function carry(finding: Finding): Promise<(LineRegion | null)[]> {
-    const { base, head } = finding.found
-    try {
-      const older = { base, files: await history.diff(base, head) }
-      const between = base === setup.base ? null : await history.diff(head, setup.head)
-      return carryRegions(finding.regions, older, newer, between)
-    } catch {
-      return finding.regions.map(() => null)
-    }
+    const diffs = await diffsOf(finding.found).catch(() => null)
+    if (!diffs) return finding.regions.map(() => null)
+
+    return carryRegions(finding.regions, diffs.older, newer, diffs.between)
   }
 
   return new Map(await Promise.all(earlier.map(async finding => [finding.key, await carry(finding)] as const)))
@@ -496,7 +501,7 @@ async function continueInTerminal(finding: Finding) {
   await findings.agreeWith(finding, { kind: 'terminal', herdr })
 }
 
-const latestVerdict = (prKey: string, threadKey: string) => newestVerdict(reviewsOf(prKey), threadKey)
+const verdictOn = (prKey: string, threadKey: string) => latestVerdict(reviewsOf(prKey), threadKey)
 
 const reviewContextOf = (prKey: string): ReviewContext | null =>
   reviewContext(reviewsOf(prKey), findings.findingsOf(prKey))
@@ -550,7 +555,7 @@ export function useAgentReviews() {
 
   /** Puts the verdict's reason and places into the thread's reply, as an answer's Use in a reply does. */
   async function useVerdictInReply(prKey: string, threadKey: string) {
-    const latest = latestVerdict(prKey, threadKey)
+    const latest = verdictOn(prKey, threadKey)
     if (!latest) return
 
     const view = useWorkspace().findThread(threadKey)
@@ -573,7 +578,7 @@ export function useAgentReviews() {
     sessionCommandOf,
     openInHerdr,
     continueInTerminal,
-    latestVerdict,
+    verdictOn,
     useVerdictInReply,
     reviewContextOf,
     openReview,

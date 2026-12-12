@@ -264,7 +264,6 @@ function init() {
 export function useAgentFindings() {
   init()
   return {
-    findings: shallowReadonly(findings),
     prFindings,
     selectedKey,
     selectedFinding,

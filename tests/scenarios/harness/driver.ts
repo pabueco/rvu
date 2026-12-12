@@ -336,6 +336,8 @@ export interface App {
   askAgain(conversationId: string, question: string): Promise<void>
   /** PR `o/r#<number>`'s questions, with their messages. */
   questions(number: number): Conversation[]
+  /** The questions Agent › Questions lists for the open PR, by id. */
+  questionList(): string[]
   stopQuestion(conversationId: string, turnId: string): Promise<void>
   tryAgainQuestion(conversationId: string, turnId: string): Promise<void>
   /** Why Ask agent can't be used on PR `o/r#<number>`, or null when it can. */
@@ -1315,6 +1317,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     },
     questions: number =>
       agentQuestions.conversations.value.filter(conversation => conversation.prKey === snapshotOf(number).pr.key),
+    questionList: () => agentQuestions.prQuestions.value.map(conversation => conversation.id),
     async stopQuestion(conversationId, turnId) {
       await agentQuestions.stop(conversationId, turnId)
       await settle()
@@ -1422,7 +1425,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await settle()
     },
     findingSectionFolded: (number, section) => agentFindings.isFolded(snapshotOf(number).pr.key, section),
-    latestVerdict: (number, threadKey) => agentReviews.latestVerdict(snapshotOf(number).pr.key, threadKey),
+    latestVerdict: (number, threadKey) => agentReviews.verdictOn(snapshotOf(number).pr.key, threadKey),
     async useVerdictInReply(number, threadKey) {
       await agentReviews.useVerdictInReply(snapshotOf(number).pr.key, threadKey)
       await settle()
