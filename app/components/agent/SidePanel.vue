@@ -14,6 +14,7 @@ const { panelConversation, closePanel, remove, sessionCommandOf, openInHerdr, he
 const { snapshots } = useWorkspace()
 const attempt = useAttempt()
 const copy = useCopy()
+usePanelOnScreen()
 
 const {
   el,

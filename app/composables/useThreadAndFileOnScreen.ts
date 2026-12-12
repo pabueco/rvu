@@ -5,11 +5,13 @@ import { useFiles } from './useFiles'
 import { useStacks } from './useStacks'
 import { useWorkspace } from './useWorkspace'
 
-const { selectedThread } = useWorkspace()
+const { selectedThread, selection, prTab } = useWorkspace()
 
-/** None behind a list that hides it: a PR's Files tab or a stack page's PRs. */
+const agentTabShown = computed(() => selection.value.kind === 'pr' && prTab.value === 'agent')
+
+/** None behind a pane that hides it: a PR's Files or Agent tab, or a stack page's PRs. */
 const thread = computed<ThreadView | null>(() =>
-  useFiles().shown.value || useStacks().prsShown.value ? null : selectedThread.value,
+  useFiles().shown.value || useStacks().prsShown.value || agentTabShown.value ? null : selectedThread.value,
 )
 
 const file = computed<FileChange | null>(() => {

@@ -414,6 +414,53 @@ describe('notifications', () => {
   })
 })
 
+describe('what the viewer is looking at', () => {
+  it('an answer in the panel beside its thread is read at once', async () => {
+    const { app, world, first } = await openApp()
+    await app.focus(true)
+    await app.openPr(1)
+    await app.openThread(first.key)
+    const panel = await app.openAgentPanel(first.key)
+
+    await answered(app, { threadKey: first.key })
+
+    expect(app.agentTabCount()).toBe(0)
+    expect(world.notifications).toEqual([])
+    panel.unmount()
+  })
+
+  it('an answer whose panel stayed with another thread counts and notifies', async () => {
+    const { app, world, first, second } = await openApp()
+    await app.focus(true)
+    await app.openPr(1)
+    await app.openThread(first.key)
+    const panel = await app.openAgentPanel(first.key)
+    const id = await app.askAgent(1, { threadKey: first.key }, 'Why 42?')
+
+    await app.openThread(second.key)
+    panel.unmount()
+    await app.settle()
+    await callAnswer(app, runIdOf(app, 0), goodAnswer)
+    await end(app, runIdOf(app, 0), 0)
+
+    expect(app.agentTabCount()).toBe(1)
+    expect(app.questions(1).find(c => c.id === id)?.readAt).toBeNull()
+    expect(world.notifications).toMatchObject([{ title: 'Agent answered · a.ts:3' }])
+  })
+
+  it("on the agent tab, D leaves the conversation tab's thread as it was", async () => {
+    const { app, first } = await openApp()
+    await app.openPr(1)
+    await app.openThread(first.key)
+    const before = app.threadState(first.key)
+    await app.showTab('agent')
+
+    await app.shortcut('markDone')
+
+    expect(app.threadState(first.key)).toEqual(before)
+  })
+})
+
 describe('what questions leave alone', () => {
   it("a merged PR's worktree is removed", async () => {
     const { app, world, first } = await openApp()

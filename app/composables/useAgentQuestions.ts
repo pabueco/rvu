@@ -63,6 +63,11 @@ const conversations = shallowRef<Conversation[]>([])
 /** One for the whole app: the question Agent › Questions shows. */
 const selectedId = ref<string | null>(null)
 const panel = shallowRef<AgentPanel | null>(null)
+/**
+ * The panel's components on screen. The panel is one for the whole app, but shows only beside its own
+ * thread or file. A count, as one beside another pane can mount before the last one unmounts.
+ */
+const mountedPanels = ref(0)
 /** Conversations whose next turn is being started, so asking again meanwhile doesn't start it twice. */
 const starting = new Set<string>()
 
@@ -107,13 +112,11 @@ const prQuestions = computed(() => {
 /** The current PR's question Agent › Questions shows. */
 const selectedQuestion = computed(() => prQuestions.value.find(c => c.id === selectedId.value) ?? null)
 
-/** The questions on screen: the panel's, and the selected one on the Agent tab. */
+/** The questions on screen: the panel's while it shows, and the selected one on the Agent tab. */
 const onScreen = computed(() => {
-  const { currentPr, prTab } = useWorkspace()
-  const prKey = currentPr.value?.key
   const open = panel.value
-  const inPanel = open && open.prKey === prKey ? panelConversation(open) : null
-  const selected = prTab.value === 'agent' ? selectedQuestion.value : null
+  const inPanel = open && mountedPanels.value > 0 ? panelConversation(open) : null
+  const selected = useWorkspace().prTab.value === 'agent' ? selectedQuestion.value : null
 
   return [inPanel?.id, selected?.id].filter(id => id !== undefined)
 })
@@ -353,6 +356,12 @@ async function remove(conversationId: string) {
   const running = conversation.turns.find(turn => turn.status === 'running')
   if (running?.runId) await runs.stopRun(running.runId)
   await services().store.deleteConversation(conversationId)
+}
+
+/** For the panel's component: counts it as on screen while it's mounted. */
+export function usePanelOnScreen() {
+  onMounted(() => mountedPanels.value++)
+  onUnmounted(() => mountedPanels.value--)
 }
 
 function openPanel(open: AgentPanel) {

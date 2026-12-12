@@ -29,6 +29,7 @@ import { errorText } from '~/lib/errorText'
 import { pickChanges, startStates } from '~/lib/mixedPick'
 import { spellLogins } from '~/lib/reviewerPicker'
 import type { ShortcutId } from '~/lib/shortcuts'
+import type SidePanelComponent from '~/components/agent/SidePanel.vue'
 import { createWorld, setWorld, type World } from './world'
 
 /** The bounds the size settings are held to. */
@@ -313,6 +314,11 @@ export interface App {
   askAgentInComment(key: string): Promise<string>
   /** What the agent's side panel shows, or null when it's closed. */
   agentPanel(): AgentPanel | null
+  /**
+   * Opens the agent's panel beside the thread, mounted as the thread's pane mounts it. Unmounting it
+   * is what that pane does once another thread shows, as the panel shows only beside its own.
+   */
+  openAgentPanel(threadKey: string): Promise<VueWrapper>
   /** Sends the next message of a question. */
   askAgain(conversationId: string, question: string): Promise<void>
   /** PR `o/r#<number>`'s questions, with their messages. */
@@ -1172,6 +1178,16 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       return open.conversationId
     },
     agentPanel: () => agentQuestions.panel.value,
+    async openAgentPanel(threadKey) {
+      const open: AgentPanel = { kind: 'thread', prKey: threadOf(threadKey).pr.key, threadKey }
+      agentQuestions.openPanel(open)
+      // From this boot's module graph, so it counts in this boot's questions.
+      const sidePanel = (await import('~/components/agent/SidePanel.vue')) as { default: typeof SidePanelComponent }
+      // Only whether it's on screen counts here. What it draws is the stories' job.
+      const panel = mount(sidePanel.default, { props: { panel: open }, shallow: true })
+      await settle()
+      return panel
+    },
     async askAgain(conversationId, question) {
       await agentQuestions.askAgain(conversationId, question)
       await settle()
