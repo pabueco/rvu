@@ -140,6 +140,32 @@ describe('checkPart', () => {
       ])
     })
 
+    it('a rename is a rename where the name is part of a longer one', () => {
+      const renameRow = part({ id: 'p4', kind: 'mechanical', mechanical: { kind: 'rename', from: 'row', to: 'line' } })
+
+      expect(checkPart(renameRow, withPatch('@@ -1 +1 @@\n-const row = rows[0]\n+const line = rows[0]'))).toEqual([])
+    })
+
+    it('a rename takes the new name as it is, with its $ signs', () => {
+      const renameScope = part({
+        id: 'p4',
+        kind: 'mechanical',
+        mechanical: { kind: 'rename', from: 'scope', to: '$$scope' },
+      })
+
+      expect(checkPart(renameScope, withPatch('@@ -1 +1 @@\n-use(scope)\n+use($$scope)'))).toEqual([])
+    })
+
+    it('a block that only removes lines is named by its lines before this PR', () => {
+      const formatting = part({ id: 'p5', kind: 'mechanical', mechanical: { kind: 'formatting' } }, [
+        region({ at: 'base', start: 5, end: 6 }),
+      ])
+
+      expect(checkPart(formatting, withPatch('@@ -5,2 +4,0 @@\n-x\n-y'))).toEqual([
+        "p5 isn't only formatting: lines 5-6 of a.ts before this PR change more. Put them in the part whose behavior they change.",
+      ])
+    })
+
     it('formatting is only whitespace', () => {
       const formatting = part({ id: 'p5', kind: 'mechanical', mechanical: { kind: 'formatting' } })
 
@@ -157,6 +183,27 @@ describe('checkPart', () => {
       expect(checkPart(imports, withPatch(added.replace('+1,2', '+1,3') + '\n+y()'))).toEqual([
         "p6 isn't only imports: lines 1-3 of a.ts change more. Put them in the part whose behavior they change.",
       ])
+    })
+
+    it('imports span lines, as in TS, CommonJS, Go and Python', () => {
+      const imports = part({ id: 'p6', kind: 'mechanical', mechanical: { kind: 'imports' } })
+      const lines = [
+        'import {',
+        '  a,',
+        '  type B,',
+        '  c as d',
+        '} from "x"',
+        'const fs = require("fs")',
+        'import (',
+        '  "fmt"',
+        "  'os',",
+        ')',
+        '])',
+        '};',
+      ]
+      const added = `@@ -1,0 +1,${lines.length} @@\n${lines.map(line => `+${line}`).join('\n')}`
+
+      expect(checkPart(imports, withPatch(added))).toEqual([])
     })
 
     it("other mechanical parts aren't checked", () => {

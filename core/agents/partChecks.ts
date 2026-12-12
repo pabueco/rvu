@@ -125,7 +125,26 @@ const squash = (text: string) => text.replace(/\s+/g, '')
 const textOf = (lines: ChangeBlock['removed']) => lines.map(line => line.text).join('\n')
 
 function isOnlyRename(block: ChangeBlock, from: string, to: string): boolean {
-  return squash(textOf(block.removed).replaceAll(from, to)) === squash(textOf(block.added))
+  const added = squash(textOf(block.added))
+
+  return renamed(textOf(block.removed), from, to).some(text => squash(text) === added)
+}
+
+const IDENTIFIER = /^[A-Za-z_$][\w$]*$/
+
+/**
+ * The text with `from` replaced by `to`, everywhere and, for an identifier, only as a whole word:
+ * renaming `row` to `line` leaves `rows` as it is, while a rename of part of a name changes it too.
+ */
+function renamed(text: string, from: string, to: string): string[] {
+  // A replacer function, so `$&` or `$$` in the new name are taken as they are.
+  const plain = text.replaceAll(from, () => to)
+  if (!IDENTIFIER.test(from)) return [plain]
+
+  // An identifier's only character with a meaning in a pattern is `$`.
+  const wholeWord = new RegExp(`(?<![\\w$])${from.replaceAll('$', '\\$')}(?![\\w$])`, 'g')
+
+  return [plain, text.replace(wholeWord, () => to)]
 }
 
 function isOnlyFormatting(block: ChangeBlock): boolean {
@@ -139,21 +158,27 @@ function isOnlyImports(block: ChangeBlock): boolean {
 const IMPORT_LINES = [
   /^$/,
   /^(import |use |#include|require\()/,
+  /^(const|let|var) [\w$]+ = require\(/,
   /^from \S+ import/,
   /^export .* from /,
   /^\} from /,
-  // An entry of an import list that spans lines.
-  /^(type )?[\w$]+( as [\w$]+)?,$/,
+  // The parts of an import that spans lines: its entries, Go's quoted paths, and its closing brackets.
+  /^(type )?[\w$]+( as [\w$]+)?,?$/,
+  /^(["'])[^"']*\1,?$/,
+  /^[)\]}]+;?$/,
 ]
 
 const isImportLine = (text: string) => IMPORT_LINES.some(pattern => pattern.test(text.trim()))
 
-function notOnlyError(partId: string, name: string, { path, start, end }: ChangedRange): string {
+function notOnlyError(partId: string, name: string, { path, at, start, end }: ChangedRange): string {
+  // Base lines are numbered as the file was, as mapDoneReply marks them.
+  const file = at === 'base' ? `${path} before this PR` : path
+
   if (start === end) {
-    return `${partId} isn't only ${name}: line ${start} of ${path} changes more. Put it in the part whose behavior it changes.`
+    return `${partId} isn't only ${name}: line ${start} of ${file} changes more. Put it in the part whose behavior it changes.`
   }
 
-  return `${partId} isn't only ${name}: lines ${start}-${end} of ${path} change more. Put them in the part whose behavior they change.`
+  return `${partId} isn't only ${name}: lines ${start}-${end} of ${file} change more. Put them in the part whose behavior they change.`
 }
 
 /** Changed lines no part covers. */
