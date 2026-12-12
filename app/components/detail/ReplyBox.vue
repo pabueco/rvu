@@ -19,6 +19,7 @@ const props = defineProps<{
 }>()
 const { snapshots } = useWorkspace()
 const { setReplyPlacement } = usePreferences()
+const { panel } = useAgentQuestions()
 const { drafts, updateText, flushText, replaceInDraft, unqueueThreadDraft, setResolveOnSend, discard } = useDrafts()
 const commands = usePrCommands()
 
@@ -112,6 +113,12 @@ watch(body, value => {
 
 onBeforeUnmount(() => void flushText(key.value))
 
+/** Beside the thread's agent panel, the reply stays below the thread wherever it's set to go. */
+const canMove = computed(() => {
+  const open = panel.value
+  return !(open?.kind === 'thread' && open.threadKey === key.value)
+})
+
 /** In the diff, the editor shows while it's used or holds a draft, and is one line otherwise. */
 const box = ref<HTMLElement | null>(null)
 const { composing, onFocusOut, onEscape } = useComposing(box)
@@ -191,7 +198,7 @@ watch(appendRequest, async request => {
           />
         </template>
 
-        <template v-else #tools>
+        <template v-else-if="canMove" #tools>
           <AppTooltip
             shortcut="toggleReplyPlacement"
             :text="side ? 'Move reply below the thread' : 'Move reply to the right'"
