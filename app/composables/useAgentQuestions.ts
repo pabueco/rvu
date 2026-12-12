@@ -1,5 +1,12 @@
 import { questionAgent } from '@core/agents/agent'
-import { ANSWER_TOOL, answerForGitHub, answerReply, checkAnswer, parseAnswer, type AnswerInput } from '@core/agents/answer'
+import {
+  ANSWER_TOOL,
+  answerForGitHub,
+  answerReply,
+  checkAnswer,
+  parseAnswer,
+  type AnswerInput,
+} from '@core/agents/answer'
 import {
   answerTurn,
   endTurn,
@@ -229,13 +236,20 @@ async function promptFor(
   const { pr, base, head, own } = setup
   if (plan.kind === 'continue') return runDir => followUpPrompt({ question, base, head, runDir })
 
-  const context =
-    subject.kind === 'thread'
-      ? { thread: useWorkspace().findThread(subject.threadKey), lines: null }
-      : { thread: null, lines: await linesOf(subject.anchor, setup) }
-  const about = subjectText(subject, context)
+  const about = subjectText(subject, await contextOf(subject, setup))
 
-  return runDir => questionPrompt({ pr, base, head, own, runDir, subject: about, question, earlier: plan.earlier })
+  return runDir =>
+    questionPrompt({ pr, base, head, own, runDir, subject: about, question, earlier: plan.earlier, review: null })
+}
+
+/** A finding has no text here yet: follow-ups on findings come with the review. */
+async function contextOf(subject: QuestionSubject, setup: RunSetup) {
+  if (subject.kind === 'thread') {
+    return { thread: useWorkspace().findThread(subject.threadKey), lines: null, finding: null }
+  }
+  if (subject.kind === 'finding') return { thread: null, lines: null, finding: null }
+
+  return { thread: null, lines: await linesOf(subject.anchor, setup), finding: null }
 }
 
 async function linesOf({ path, place }: NewCommentAnchor, setup: RunSetup): Promise<string | null> {

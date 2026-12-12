@@ -3,7 +3,8 @@ import type { ConvEvent, PullRequest, ThreadRecord } from '../domain/types'
 import type { FileChange } from '../domain/prFiles'
 import type { ThreadView } from '../domain/threadView'
 import { numberedDiff } from './diff'
-import { prDataFiles, questionFile, type PrData } from './runFolder'
+import type { Finding } from './findings'
+import { findingsFile, prDataFiles, questionFile, verdictsFile, type PrData } from './runFolder'
 
 const file: FileChange = {
   path: 'package-lock.json',
@@ -126,6 +127,10 @@ describe('questionFile', () => {
     expect(read(questionFile({ kind: 'thread', threadKey: 'k' }))).toEqual({ kind: 'thread', id: 'k' })
   })
 
+  it('names a finding by its key', () => {
+    expect(read(questionFile({ kind: 'finding', findingKey: 'f1' }))).toEqual({ kind: 'finding', key: 'f1' })
+  })
+
   it('names lines by their place', () => {
     const anchor = {
       path: 'a.ts',
@@ -140,5 +145,72 @@ describe('questionFile', () => {
       start: 2,
       end: 4,
     })
+  })
+})
+
+describe('findings.json', () => {
+  const finding = (decision: Finding['decision']) =>
+    ({
+      key: 'f1',
+      kind: 'Regression',
+      title: 'A failure halfway saves a cut-off file',
+      before: 'b',
+      now: 'n',
+      howToCheck: 'h',
+      decision,
+      found: { at: '2026-12-01T10:00:00Z' },
+      regions: [
+        { path: 'a.ts', at: 'head', start: 4, end: 6, role: 'r', commit: 'c1', firstLine: 'x', changed: true },
+        { path: 'b.ts', at: 'base', start: 1, end: 2, role: 's', commit: 'c0', firstLine: 'y', changed: false },
+      ],
+    }) as unknown as Finding
+  const read = (entries: Parameters<typeof findingsFile>[0]) =>
+    JSON.parse(findingsFile(entries)['findings.json'] as string) as Record<string, unknown>[]
+
+  it('has each finding with its regions, and where they are now', () => {
+    const [entry] = read([{ finding: finding(null), now: [{ start: 8, end: 10 }, null] }])
+
+    expect(entry).toEqual({
+      key: 'f1',
+      kind: 'Regression',
+      title: 'A failure halfway saves a cut-off file',
+      before: 'b',
+      now: 'n',
+      howToCheck: 'h',
+      decision: 'to check',
+      reason: null,
+      note: null,
+      foundAt: '2026-12-01T10:00:00Z',
+      regions: [
+        { path: 'a.ts', at: 'head', start: 4, end: 6, role: 'r', commit: 'c1' },
+        { path: 'b.ts', at: 'base', start: 1, end: 2, role: 's', commit: 'c0' },
+      ],
+      regionsNow: [{ path: 'a.ts', at: 'head', start: 8, end: 10 }, null],
+    })
+  })
+
+  it('has no reason or note for an agreed finding', () => {
+    const [entry] = read([{ finding: finding({ kind: 'agreed', at: 'T', handoff: null }), now: [null, null] }])
+
+    expect(entry).toMatchObject({ decision: 'agreed', reason: null, note: null })
+  })
+
+  it("words a dismissal's reason and keeps its note", () => {
+    const [entry] = read([
+      {
+        finding: finding({ kind: 'dismissed', at: 'T', reason: 'doesnt-matter', note: 'rare' }),
+        now: [null, null],
+      },
+    ])
+
+    expect(entry).toMatchObject({ decision: 'dismissed', reason: "it doesn't matter", note: 'rare' })
+  })
+})
+
+describe('verdicts.json', () => {
+  it('lists the judged threads', () => {
+    const judged = [{ thread: 't1', verdict: 'doesnt-hold' as const, reason: 'Guarded.' }]
+
+    expect(JSON.parse(verdictsFile(judged)['verdicts.json'] as string)).toEqual(judged)
   })
 })

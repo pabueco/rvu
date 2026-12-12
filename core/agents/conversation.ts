@@ -4,7 +4,10 @@ import type { NewCommentAnchor } from '../domain/types'
 import type { Agent } from './agent'
 import type { Region } from './regions'
 
-export type QuestionSubject = { kind: 'thread'; threadKey: string } | { kind: 'lines'; anchor: NewCommentAnchor }
+export type QuestionSubject =
+  | { kind: 'thread'; threadKey: string }
+  | { kind: 'lines'; anchor: NewCommentAnchor }
+  | { kind: 'finding'; findingKey: string }
 
 export type TurnStatus = 'queued' | 'running' | 'answered' | 'failed' | 'stopped' | 'interrupted'
 

@@ -5,8 +5,10 @@ import type { QuestionSubject } from './conversation'
 
 const fileName = (path: string) => path.split('/').pop() ?? path
 
-/** 'plans.ts:12', the file's name and the first line; null for a thread not on code. */
+/** 'plans.ts:12', the file's name and the first line; null for a thread not on code. A finding's is findingPlace's. */
 export function subjectPlace(subject: QuestionSubject, thread: ThreadRecord | null): string | null {
+  if (subject.kind === 'finding') return null
+
   if (subject.kind === 'lines') {
     const { path, place } = subject.anchor
     const first = place.subject === 'lines' ? place.start : null
@@ -22,6 +24,7 @@ export function subjectPlace(subject: QuestionSubject, thread: ThreadRecord | nu
 
 /** "coderabbit's thread · plans.ts:12", "lines stream.ts:2". */
 export function subjectLabel(subject: QuestionSubject, thread: ThreadView | null): string {
+  if (subject.kind === 'finding') return 'a finding'
   if (subject.kind === 'lines') return `lines ${subjectPlace(subject, null)}`
 
   const author = thread?.messages[0]?.actor?.login

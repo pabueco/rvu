@@ -42,6 +42,13 @@ describe('subject', () => {
     expect(subjectLabel(subject, null)).toBe('lines stream.ts:2')
   })
 
+  it('has no place for a finding, and calls it a finding', () => {
+    const subject = { kind: 'finding', findingKey: 'f1' } as const
+
+    expect(subjectPlace(subject, null)).toBeNull()
+    expect(subjectLabel(subject, null)).toBe('a finding')
+  })
+
   it('has no place for a thread not on code', () => {
     const thread = record({ kind: 'main', path: null, lineRange: null })
     const subject = { kind: 'thread', threadKey: thread.key } as const

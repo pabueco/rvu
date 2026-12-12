@@ -80,6 +80,7 @@ export type NotificationTarget =
   | { kind: 'inbox' }
   | { kind: 'run'; runId: string }
   | { kind: 'question'; conversationId: string }
+  | { kind: 'review'; prKey: string }
 
 export interface NotificationContent {
   title: string

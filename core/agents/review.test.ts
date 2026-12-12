@@ -1,0 +1,196 @@
+import { describe, expect, it } from 'vitest'
+import type { ThreadView } from '../domain/threadView'
+import type { Finding } from './findings'
+import {
+  endReview,
+  interruptReview,
+  isReviewUnread,
+  judgedThreads,
+  latestVerdict,
+  newReview,
+  reviewContext,
+  reviewNotification,
+  verdictReply,
+  withFinish,
+  withVerdict,
+  type Review,
+  type ThreadVerdict,
+} from './review'
+
+const review = (over: Partial<Review> = {}): Review => ({
+  ...newReview({
+    id: 'r1',
+    prKey: 'o/r#214',
+    typeId: 't',
+    typeName: 'Default',
+    agentId: 'a',
+    runId: 'run1',
+    sessionId: 's',
+    worktree: '/w',
+    own: false,
+    base: 'b',
+    head: 'h',
+    startedAt: '2026-12-01T10:00:00Z',
+  }),
+  ...over,
+})
+
+const verdict = (over: Partial<ThreadVerdict> = {}): ThreadVerdict => ({
+  threadKey: 't1',
+  verdict: 'doesnt-hold',
+  reason: 'The guard is there.',
+  regions: [],
+  threadAt: '2026-12-01T09:00:00Z',
+  at: '2026-12-01T10:30:00Z',
+  ...over,
+})
+
+const finished = { summary: 'Adds plans.', notCovered: 'Docs.' }
+
+describe('ending', () => {
+  it('is done when it finished, whatever the exit code', () => {
+    const done = withFinish(review(), finished)
+
+    expect(endReview(done, { exitCode: 0, stopped: false }, 'T').status).toBe('done')
+    expect(endReview(done, { exitCode: 1, stopped: false }, 'T').status).toBe('done')
+  })
+
+  it('failed without finishing, with the exit code', () => {
+    expect(endReview(review(), { exitCode: 2, stopped: false }, 'T')).toMatchObject({
+      status: 'failed',
+      exitCode: 2,
+      endedAt: 'T',
+    })
+  })
+
+  it('is stopped when the viewer stopped it', () => {
+    expect(endReview(review(), { exitCode: null, stopped: true }, 'T').status).toBe('stopped')
+  })
+
+  it('interrupts a running one and leaves an ended one', () => {
+    expect(interruptReview(review()).status).toBe('interrupted')
+
+    const done = endReview(withFinish(review(), finished), { exitCode: 0, stopped: false }, 'T')
+    expect(interruptReview(done)).toBe(done)
+  })
+
+  it('is unread once ended, until read', () => {
+    const ended = endReview(review(), { exitCode: 0, stopped: false }, 'T')
+
+    expect(isReviewUnread(review())).toBe(false)
+    expect(isReviewUnread(ended)).toBe(true)
+    expect(isReviewUnread({ ...ended, readAt: 'T2' })).toBe(false)
+  })
+})
+
+describe('verdicts', () => {
+  it('replaces the verdict on the same thread', () => {
+    const once = withVerdict(review(), verdict())
+    const twice = withVerdict(once, verdict({ verdict: 'cant-tell' }))
+
+    expect(twice.verdicts).toHaveLength(1)
+    expect(twice.verdicts[0]?.verdict).toBe('cant-tell')
+  })
+
+  it('takes the newest verdict on a thread across reviews', () => {
+    const r1 = withVerdict(review({ id: 'r1' }), verdict({ at: '2026-12-01T10:30:00Z' }))
+    const r2 = withVerdict(review({ id: 'r2' }), verdict({ at: '2026-12-02T10:30:00Z' }))
+
+    expect(latestVerdict([r1, r2], 't1')?.review.id).toBe('r2')
+    expect(latestVerdict([r1, r2], 'other')).toBeNull()
+  })
+
+  it('lists threads not changed since their verdict', () => {
+    const judged = withVerdict(withVerdict(review(), verdict()), verdict({ threadKey: 't2' }))
+    const view = (key: string, at: string) => ({ thread: { key }, lastMessage: { at } }) as unknown as ThreadView
+
+    expect(judgedThreads([judged], [view('t1', '2026-12-01T09:00:00Z'), view('t2', '2026-12-01T09:30:00Z')])).toEqual([
+      { thread: 't1', verdict: 'doesnt-hold', reason: 'The guard is there.' },
+    ])
+  })
+})
+
+describe('reviewContext', () => {
+  const finding = (key: string, over: Partial<Finding> = {}) =>
+    ({ key, kind: 'Regression', title: `Title ${key}`, decision: null, history: [], ...over }) as Finding
+
+  it('has the newest done review summary and every finding with its section', () => {
+    const old = endReview(
+      withFinish(review({ id: 'r1' }), { ...finished, summary: 'Old.' }),
+      { exitCode: 0, stopped: false },
+      'T',
+    )
+    const newer = endReview(
+      withFinish(review({ id: 'r2', startedAt: '2026-12-02T10:00:00Z' }), finished),
+      { exitCode: 0, stopped: false },
+      'T',
+    )
+    const agreed = finding('f2', { decision: { kind: 'agreed', at: 'T', handoff: null } })
+
+    expect(reviewContext([newer, old], [finding('f1'), agreed])).toEqual({
+      summary: 'Adds plans.',
+      findings: [
+        { key: 'f1', kind: 'Regression', section: 'to-check', title: 'Title f1' },
+        { key: 'f2', kind: 'Regression', section: 'agreed', title: 'Title f2' },
+      ],
+    })
+  })
+
+  it('has an empty summary when none finished, and is null with nothing', () => {
+    expect(reviewContext([review()], [finding('f1')])?.summary).toBe('')
+    expect(reviewContext([review()], [])).toBeNull()
+  })
+})
+
+describe('notifications', () => {
+  const pr = { number: 214, title: 'Add plans' }
+  const target = { kind: 'review', prKey: 'o/r#214' }
+  const done = endReview(withFinish(review(), finished), { exitCode: 0, stopped: false }, 'T')
+  const failed = endReview(review(), { exitCode: 1, stopped: false }, 'T')
+
+  it('says how many findings to check', () => {
+    expect(reviewNotification(done, 3, pr, 'always')).toEqual({
+      title: 'Review done · 3 findings to check',
+      body: 'Add plans',
+      target,
+    })
+    expect(reviewNotification(done, 1, pr, 'always')?.title).toBe('Review done · 1 finding to check')
+    expect(reviewNotification(done, 0, pr, 'always')?.title).toBe('Review done · nothing to check')
+  })
+
+  it('reports a failure unless notifications are off', () => {
+    expect(reviewNotification(failed, 0, pr, 'failures')?.title).toBe('The review stopped without finishing · #214')
+    expect(reviewNotification(failed, 0, pr, 'never')).toBeNull()
+    expect(reviewNotification(done, 3, pr, 'failures')).toBeNull()
+  })
+
+  it('is silent for what the viewer did', () => {
+    const stopped = endReview(review(), { exitCode: null, stopped: true }, 'T')
+
+    expect(reviewNotification(stopped, 0, pr, 'always')).toBeNull()
+    expect(reviewNotification(interruptReview(review()), 0, pr, 'always')).toBeNull()
+  })
+})
+
+describe('verdictReply', () => {
+  const place = (path: string, start: number) => ({
+    path,
+    at: 'head' as const,
+    start,
+    end: start,
+    firstLine: '',
+    role: '',
+    commit: 'h',
+    changed: true,
+  })
+
+  it('gives the reason, then the places', () => {
+    expect(
+      verdictReply(verdict({ reason: 'Every account gets a plan.', regions: [place('server/accounts.ts', 40)] })),
+    ).toBe('Every account gets a plan.\n\nSee `server/accounts.ts:40`.')
+  })
+
+  it('is only the reason without regions', () => {
+    expect(verdictReply(verdict({ reason: 'Fine.' }))).toBe('Fine.')
+  })
+})

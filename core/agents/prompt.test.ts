@@ -11,6 +11,7 @@ const input: QuestionPromptInput = {
   question: 'why the lock?',
   earlier: [],
   own: false,
+  review: null,
 }
 
 describe('questionPrompt', () => {
@@ -81,6 +82,25 @@ describe('questionPrompt', () => {
     expect(questionPrompt(input)).not.toContain('The conversation so far')
   })
 
+  it('tells what the last review found, after the rules on pointing at code', () => {
+    const prompt = questionPrompt({
+      ...input,
+      review: {
+        summary: 'Adds plans.',
+        findings: [
+          { key: 'f1', kind: 'Regression', section: 'to-check', title: 'A failure halfway saves a cut-off file' },
+        ],
+      },
+    })
+
+    expect(prompt).toContain(
+      '## What the last review found\n\nAdds plans.\n\nIts findings, by key:\n- f1 (Regression, to check): A failure halfway saves a cut-off file',
+    )
+    expect(prompt.indexOf('## What the last review found')).toBeGreaterThan(prompt.indexOf('## Pointing at code'))
+    expect(prompt.indexOf('## What the last review found')).toBeLessThan(prompt.indexOf('## The question is about'))
+    expect(questionPrompt(input)).not.toContain('What the last review found')
+  })
+
   it('has no variables or commands', () => {
     expect(questionPrompt(input)).not.toMatch(/\$RVU_/)
   })
@@ -108,8 +128,14 @@ describe('subjectText', () => {
   } as const
 
   it('gives lines with their place, version and text', () => {
-    expect(subjectText({ kind: 'lines', anchor }, { thread: null, lines: 'x\ny' })).toBe(
+    expect(subjectText({ kind: 'lines', anchor }, { thread: null, lines: 'x\ny', finding: null })).toBe(
       'a.ts:2-3 at BASE\n\n```\nx\ny\n```',
+    )
+  })
+
+  it('is the finding as text', () => {
+    expect(subjectText({ kind: 'finding', findingKey: 'f1' }, { thread: null, lines: null, finding: 'TEXT' })).toBe(
+      'TEXT',
     )
   })
 })
