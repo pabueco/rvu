@@ -19,6 +19,20 @@ pub struct AgentPaths {
     pub runs: PathBuf,
 }
 
+impl AgentPaths {
+    /// The worktrees folder is made and resolved up front, because `git worktree list`
+    /// prints real paths, and they're told apart by starting with it. A data folder
+    /// reached through a symlink, such as one under `/tmp`, would otherwise never match.
+    pub fn new(data: &Path) -> std::io::Result<Self> {
+        let worktrees = data.join("worktrees");
+        fs::create_dir_all(&worktrees)?;
+        Ok(Self {
+            worktrees: fs::canonicalize(worktrees)?,
+            runs: data.join("agent-runs"),
+        })
+    }
+}
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AgentWorktree {
@@ -226,6 +240,20 @@ mod tests {
             .status()
             .unwrap()
             .success()
+    }
+
+    #[test]
+    fn paths_resolve_a_data_folder_reached_through_a_symlink() {
+        let dir = std::env::temp_dir().join(format!("rvu-agent-paths-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("real")).unwrap();
+        std::os::unix::fs::symlink(dir.join("real"), dir.join("link")).unwrap();
+
+        let paths = AgentPaths::new(&dir.join("link")).unwrap();
+
+        let real = fs::canonicalize(dir.join("real")).unwrap();
+        assert_eq!(paths.worktrees, real.join("worktrees"));
+        assert!(paths.worktrees.is_dir());
     }
 
     #[test]

@@ -733,10 +733,7 @@ pub fn run() {
             app.manage(db);
             app.manage(GitHub::new());
             app.manage(Runs::new(dir.join("runs")));
-            let agent_paths = AgentPaths {
-                worktrees: dir.join("worktrees"),
-                runs: dir.join("agent-runs"),
-            };
+            let agent_paths = AgentPaths::new(&dir)?;
             app.manage(AgentRuns(Runs::new(agent_paths.runs.clone())));
             app.manage(agent_paths);
 
