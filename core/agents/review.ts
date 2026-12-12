@@ -53,11 +53,14 @@ export const newReview = (run: Started): Review => ({
   readAt: null,
 })
 
-/** What it reported is complete once it finished, whatever the exit code says. */
+/**
+ * What it reported is complete once it finished, whatever the exit code says. Stopping it is the
+ * viewer's own doing, so it's no news to them, as a cancelled action run isn't.
+ */
 export function endReview(review: Review, end: { exitCode: number | null; stopped: boolean }, at: string): Review {
   const ended = { ...review, endedAt: at, exitCode: end.exitCode }
   if (review.finished) return { ...ended, status: 'done' }
-  if (end.stopped) return { ...ended, status: 'stopped' }
+  if (end.stopped) return { ...ended, status: 'stopped', readAt: at }
 
   return { ...ended, status: 'failed' }
 }

@@ -66,8 +66,11 @@ describe('ending', () => {
     })
   })
 
-  it('is stopped when the viewer stopped it', () => {
-    expect(endReview(review(), { exitCode: null, stopped: true }, 'T').status).toBe('stopped')
+  it('is stopped, and read, when the viewer stopped it', () => {
+    const stopped = endReview(review(), { exitCode: null, stopped: true }, 'T')
+
+    expect(stopped).toMatchObject({ status: 'stopped', readAt: 'T' })
+    expect(isReviewUnread(stopped)).toBe(false)
   })
 
   it('interrupts a running one, as read, since quitting cut it off; it leaves an ended one', () => {
