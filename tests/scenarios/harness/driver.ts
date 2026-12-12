@@ -21,6 +21,7 @@ import type { ThreadState } from '@core/domain/threadState'
 import type { SyncProgress } from '@core/sync/engine'
 import type { RepoSuggestion } from '@core/sync/interfaces'
 import { collapseKeys } from '@core/views/collapseKeys'
+import { entryKey } from '@core/views/runList'
 import type { CommentFilter, CommentMenu } from '@core/views/diffComments'
 import { decisionLine, rowDetail, type HandoffState } from '@core/views/findingList'
 import { filesOf } from '@core/views/fileTree'
@@ -307,6 +308,12 @@ export interface App {
   /** "Clear finished" in the PR's run panel. */
   clearFinished(number: number): Promise<void>
   markRunRead(runId: string): Promise<void>
+  /** The sidebar's Actions row: spinning while a run or review is going, with a dot while one is unread. */
+  actionsRow(): { busy: boolean; unread: boolean }
+  /** What the Actions folder lists, newest first, as `run:<id>` and `review:<id>`. */
+  actionsFolder(): string[]
+  /** Clicks a review in the Actions folder. */
+  openFolderReview(reviewId: string): Promise<void>
   // Agents
   /** The person's agents, as Settings defines them, and the one questions use. */
   defineAgents(agents: Agent[], questionAgentId?: string): Promise<void>
@@ -1236,6 +1243,19 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     },
     async markRunRead(runId) {
       await actionRuns.markRead(runOf(runId))
+      await settle()
+    },
+    actionsRow: () => ({
+      busy: actionRuns.runningCount.value > 0,
+      unread: actionRuns.unread.value.folders.has('actions'),
+    }),
+    actionsFolder: () => actionRuns.folderEntryList.value.map(entryKey),
+    async openFolderReview(reviewId) {
+      const listed = actionRuns.folderEntryList.value.find(
+        entry => entry.kind === 'review' && entry.review.id === reviewId,
+      )
+      if (listed?.kind !== 'review') throw new Error(`No review ${reviewId} is listed`)
+      agentReviews.openReview(listed.review.prKey)
       await settle()
     },
     // Agents

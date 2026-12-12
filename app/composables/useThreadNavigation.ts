@@ -54,7 +54,7 @@ export function useThreadNavigation() {
   const { setFolderFilter } = usePreferences()
   const { isCollapsed } = useCollapsed()
   const { writtenDrafts, draftTree, openDraft } = useDrafts()
-  const { folderRunList, folderRunTree, selectedRunId } = useActionRuns()
+  const { folderEntryList, folderEntryTree, selectedRunId } = useActionRuns()
   // On a PR page, the threads the starting point leaves listed, and below its line those it leaves quiet.
   const { groups, belowLine } = useConversationSince()
 
@@ -79,7 +79,11 @@ export function useThreadNavigation() {
     return [...keys].flatMap(key => findThread(key) ?? [])
   })
 
-  const visibleRuns = computed(() => (folderRunTree.value ? shownOf(folderRunTree.value) : folderRunList.value))
+  /** The Actions folder's runs. Its reviews are links to their PRs, which stepping would leave the folder for. */
+  const visibleRuns = computed(() => {
+    const entries = folderEntryTree.value ? shownOf(folderEntryTree.value) : folderEntryList.value
+    return entries.flatMap(entry => (entry.kind === 'run' ? [entry.run] : []))
+  })
 
   function open(view: ThreadView | null) {
     if (!view) return

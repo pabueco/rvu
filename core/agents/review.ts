@@ -62,9 +62,9 @@ export function endReview(review: Review, end: { exitCode: number | null; stoppe
   return { ...ended, status: 'failed' }
 }
 
-/** After a load, a run that was going is no longer. */
-export const interruptReview = (review: Review): Review =>
-  review.status === 'running' ? { ...review, status: 'interrupted' } : review
+/** After a load, a run that was going is no longer. Quitting cut it off, which is no news, as for an action run. */
+export const interruptReview = (review: Review, at: string): Review =>
+  review.status === 'running' ? { ...review, status: 'interrupted', endedAt: at, readAt: at } : review
 
 export const withVerdict = (review: Review, verdict: ThreadVerdict): Review => ({
   ...review,

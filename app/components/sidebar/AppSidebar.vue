@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { isRunning } from '@core/actions/run'
 import { folderById, type FolderId } from '@core/views/folders'
 import { navHints } from '@core/views/navHints'
 import { isLongWaiting } from '@core/views/threadViews'
@@ -9,7 +8,7 @@ const { setSidebarHidden, checkouts } = usePreferences()
 const { worktrees } = useWorktrees()
 const { groups: worktreeGroups } = useWorktreesPage()
 const { writtenDrafts } = useDrafts()
-const { runs, unread } = useActionRuns()
+const { runningCount, unread } = useActionRuns()
 const { openSettings, helpOpen, addRepoOpen } = useAppDialogs()
 const now = useNow(60_000)
 
@@ -24,7 +23,6 @@ const openFolder = (id: FolderId) => select({ kind: 'folder', id })
 /** Waiting on others is no task; having waited two days or more is worth a nudge. */
 const lateWaiting = computed(() => waitingThreads.value.filter(t => isLongWaiting(t, now.value)).length)
 const afterPushDrafts = computed(() => writtenDrafts.value.filter(d => d.mode === 'after_push').length)
-const runningCount = computed(() => runs.value.filter(isRunning).length)
 
 /** Only with a checkout is there anything to list. */
 const hasCheckout = computed(() => Object.keys(checkouts.value).length > 0)

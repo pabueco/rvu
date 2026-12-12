@@ -70,11 +70,14 @@ describe('ending', () => {
     expect(endReview(review(), { exitCode: null, stopped: true }, 'T').status).toBe('stopped')
   })
 
-  it('interrupts a running one and leaves an ended one', () => {
-    expect(interruptReview(review()).status).toBe('interrupted')
+  it('interrupts a running one, as read, since quitting cut it off; it leaves an ended one', () => {
+    const interrupted = interruptReview(review(), 'T')
+
+    expect(interrupted).toMatchObject({ status: 'interrupted', endedAt: 'T', readAt: 'T' })
+    expect(isReviewUnread(interrupted)).toBe(false)
 
     const done = endReview(withFinish(review(), finished), { exitCode: 0, stopped: false }, 'T')
-    expect(interruptReview(done)).toBe(done)
+    expect(interruptReview(done, 'T2')).toBe(done)
   })
 
   it('is unread once ended, until read', () => {
@@ -181,7 +184,7 @@ describe('notifications', () => {
     const stopped = endReview(review(), { exitCode: null, stopped: true }, 'T')
 
     expect(reviewNotification(stopped, 0, pr, 'always')).toBeNull()
-    expect(reviewNotification(interruptReview(review()), 0, pr, 'always')).toBeNull()
+    expect(reviewNotification(interruptReview(review(), 'T'), 0, pr, 'always')).toBeNull()
   })
 })
 

@@ -385,6 +385,50 @@ describe('how a review ends', () => {
   })
 })
 
+describe('in the Actions folder', () => {
+  it('a running review spins the Actions row; once done it has a dot until its findings are seen', async () => {
+    const { app } = await openApp()
+    await app.runReview(1, 't')
+    const review = app.reviews(1)[0]!
+
+    expect(app.actionsFolder()).toEqual([`review:${review.id}`])
+    expect(app.actionsRow()).toEqual({ busy: true, unread: false })
+
+    const runId = runIdOf(app, 0)
+    await call(app, runId, 'report_finding', finding())
+    await call(app, runId, 'finish_review', finish)
+    await end(app, runId, 0)
+
+    expect(app.actionsRow()).toEqual({ busy: false, unread: true })
+
+    await onFindings(app)
+    await app.focus(true)
+
+    expect(app.actionsRow()).toEqual({ busy: false, unread: false })
+  })
+
+  it('clicking a review in the folder opens its PR’s Agent tab', async () => {
+    const { app, pullRequest } = await openApp()
+    await reviewed(app, [finding()])
+    await app.select('actions')
+
+    await app.openFolderReview(app.reviews(1)[0]!.id)
+
+    expect(app.place()).toMatchObject({ kind: 'pr', prKey: pullRequest.key })
+    expect(app.prTab()).toBe('agent')
+    expect(app.agentSegment()).toBe('findings')
+  })
+
+  it('a restart leaves an interrupted review read, as an interrupted run is', async () => {
+    const { app } = await openApp()
+    await app.runReview(1, 't')
+
+    const again = await app.restart()
+
+    expect(again.actionsRow()).toEqual({ busy: false, unread: false })
+  })
+})
+
 describe('later reviews', () => {
   it('a later review gets the earlier findings, and update_finding moves one to Addressed', async () => {
     const { app, pullRequest } = await openApp()

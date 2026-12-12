@@ -15,7 +15,7 @@ import {
 } from '@core/actions/run'
 import { repoOfPrKey, type PullRequest } from '@core/domain/types'
 import { matchesRole } from '@core/views/roleFilter'
-import { folderRuns, panelRuns, prNumberOf } from '@core/views/runList'
+import { entryPrKey, folderEntries, panelRuns, prNumberOf } from '@core/views/runList'
 import { groupByStackAndPr } from '@core/views/threadGroups'
 import { unreadMarks } from '@core/views/unread'
 import { disposeTerminal, lastTerminalSize } from '~/platform/terminals'
@@ -23,6 +23,7 @@ import { errorText } from '~/lib/errorText'
 import { onRunEnded, runCancel, runsList, runsPrune, runStart, type RunEnded } from '~/platform/runs'
 import { nowIso } from '~/lib/time'
 import { actionsPreference, runPanelCollapsedPreference } from './preferences/settings'
+import { allReviews } from './useAgentReviews'
 import { useAttempt } from './useAttempt'
 import { notify } from './useNotifications'
 import { usePreferences } from './usePreferences'
@@ -83,19 +84,24 @@ const inActionsFolder = computed(() => {
   return selection.kind === 'folder' && selection.id === 'actions'
 })
 
-/** What the Actions folder lists, as its filter has it. */
-const folderRunList = computed(() => {
+/** What the Actions folder lists, runs and reviews, as its filter has it. */
+const folderEntryList = computed(() => {
   const { roleOf } = useWorkspace()
-  return folderRuns(runs.value, folderFilters.value.actions, roleOf.value)
+  return folderEntries(runs.value, allReviews.value, folderFilters.value.actions, roleOf.value)
 })
 
 /** The same, by stack and PR, while the folder is grouped. */
-const folderRunTree = computed(() => {
+const folderEntryTree = computed(() => {
   const { stackOf } = useWorkspace()
   return folderViews.value.actions === 'grouped'
-    ? groupByStackAndPr(folderRunList.value, run => run.prKey, stackOf.value)
+    ? groupByStackAndPr(folderEntryList.value, entryPrKey, stackOf.value)
     : null
 })
+
+/** Runs and reviews going, for the Actions row's spinner. */
+const runningCount = computed(
+  () => runs.value.filter(isRunning).length + allReviews.value.filter(review => review.status === 'running').length,
+)
 
 const panelVisible = computed(
   () => currentPrRuns.value.length > 0 && !runPanelCollapsed.value && !inActionsFolder.value,
@@ -110,8 +116,8 @@ const shownRunId = computed(() => {
 /** The run in front of the viewer, if any. Its ending is no news to them. */
 const watchedRunId = computed(() => (windowFocused.value ? shownRunId.value : null))
 
-/** Where unread dots show: the Inbox for threads, and Actions and PR rows for runs. */
-const unread = computed(() => unreadMarks(useWorkspace().inboxThreads.value, runs.value))
+/** Where unread dots show: the Inbox for threads, and Actions and PR rows for runs and reviews. */
+const unread = computed(() => unreadMarks(useWorkspace().inboxThreads.value, runs.value, allReviews.value))
 
 /** Selects the run and brings the panel back, which is where it shows outside the Actions folder. */
 function showRun(run: ActionRun) {
@@ -318,8 +324,9 @@ export function useActionRuns() {
   return {
     runs,
     currentPrRuns,
-    folderRunList,
-    folderRunTree,
+    folderEntryList,
+    folderEntryTree,
+    runningCount,
     selectedRunId,
     panelVisible,
     inActionsFolder,

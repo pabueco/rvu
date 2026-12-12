@@ -94,6 +94,8 @@ const findings = useAgentFindings()
 const windowFocused = useWindowFocus()
 
 const reviews = shallowRef<Review[]>([])
+/** Read-only, for what lists reviews outside their PR and is built once for the app: the Actions folder and row. */
+export const allReviews = shallowReadonly(reviews)
 /** By PR. A new map on each change, so what reads it follows. */
 const starting = shallowRef(new Map<string, Starting>())
 
@@ -513,10 +515,11 @@ export function setReviews(seeded: Review[]) {
 async function load() {
   const { store } = services()
   const stored = await store.listReviews()
-  reviews.value = stored.map(interruptReview)
+  const at = nowIso()
+  reviews.value = stored.map(review => interruptReview(review, at))
 
   const running = stored.filter(review => review.status === 'running')
-  for (const review of running) await store.saveReview(interruptReview(review))
+  for (const review of running) await store.saveReview(interruptReview(review, at))
   // Not awaited: each process gets a few seconds to stop, which would hold up every later feature's start.
   for (const review of running) {
     runs.stopRun(review.runId).catch((e: unknown) => console.error('Couldn’t stop an agent run', e))
@@ -555,7 +558,7 @@ export function useAgentReviews() {
   }
 
   return {
-    reviews: shallowReadonly(reviews),
+    reviews: allReviews,
     latestReview,
     reviewing,
     blocker,
@@ -569,5 +572,6 @@ export function useAgentReviews() {
     latestVerdict,
     useVerdictInReply,
     reviewContextOf,
+    openReview,
   }
 }
