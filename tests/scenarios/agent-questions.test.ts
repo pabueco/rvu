@@ -5,8 +5,10 @@ import type { Region } from '@core/agents/regions'
 import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
 import { anna, codeThread, comment, fileChange, me, pr, snapshot } from '@core/testing/builders'
 import { mount } from '@vue/test-utils'
+import { defineComponent, h } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 import type SnippetComponent from '~/components/agent/Snippet.vue'
+import type ReplyBoxComponent from '~/components/detail/ReplyBox.vue'
 import { AGENT_PRESETS } from '~/lib/agentPresets'
 import { boot, SAVE_DELAY_MS, type App } from './harness/driver'
 import { addRepoToDb, createWorld } from './harness/world'
@@ -523,6 +525,37 @@ describe('using an answer', () => {
 
     expect(app.draftText(first.key)).toBe('Thanks.\n\nIt is fine [1].')
     expect(app.world.toasts.map(toast => toast.title)).toEqual(["Added to your reply in anna's thread · a.ts:3"])
+  })
+
+  it("use in a reply puts the answer into the thread's reply box on screen", async () => {
+    const { app, first } = await openApp()
+    const { id, turnId } = await answered(app, { threadKey: first.key })
+    const appended: string[] = []
+    // Only what the box hands its editor counts here: the editor's own appending is its own.
+    const ReplyEditor = defineComponent({
+      setup(_props, { expose }) {
+        expose({ focus: () => {}, appendBlock: (text: string) => appended.push(text) })
+        return () => h('div')
+      },
+    })
+    const { useWorkspace } = await import('~/composables/useWorkspace')
+    const replyBox = (await import('~/components/detail/ReplyBox.vue')) as { default: typeof ReplyBoxComponent }
+    const box = mount(replyBox.default, {
+      props: { view: useWorkspace().findThread(first.key)! },
+      shallow: true,
+      global: { stubs: { EditorReplyEditor: ReplyEditor } },
+    })
+    await app.settle()
+
+    await app.useInReply(id, turnId)
+
+    expect(appended).toEqual(['It is fine [1].'])
+    const { useThreadNavigation } = await import('~/composables/useThreadNavigation')
+    expect(useThreadNavigation().appendRequest.value).toBeNull()
+    // Not written past the box, which owns its text while it's open.
+    expect(app.draftText(first.key)).toBeNull()
+    expect(app.world.toasts.map(toast => toast.title)).toEqual(["Added to your reply in anna's thread · a.ts:3"])
+    box.unmount()
   })
 
   it('use in a comment starts a draft comment on the lines with the answer', async () => {

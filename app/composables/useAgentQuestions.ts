@@ -477,12 +477,12 @@ export function useAgentQuestions() {
     const answer = answerOf(conversationId, turnId)
     const subject = answer?.conversation.subject
     if (!answer || subject?.kind !== 'thread') return
-    if (await requestAppend(subject.threadKey, answer.text)) return
 
     const view = useWorkspace().findThread(subject.threadKey)
     if (!view) throw new Error('That thread isn’t there any more.')
 
-    await addToReplyDraft(view, answer.text)
+    if (!(await requestAppend(subject.threadKey, answer.text))) await addToReplyDraft(view, answer.text)
+    // Said either way: the box that took it can be out of sight, beside a file in a long diff.
     toast.add({ title: `Added to your reply in ${subjectLabel(subject, view)}` })
   }
 
