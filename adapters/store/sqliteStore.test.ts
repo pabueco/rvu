@@ -1,6 +1,8 @@
 import { DatabaseSync } from 'node:sqlite'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { endRun, startRun } from '../../core/actions/run'
+import type { Finding } from '../../core/agents/findings'
+import { newReview, type Review } from '../../core/agents/review'
 import { newConversation, newTurn, type Conversation } from '../../core/agents/conversation'
 import { newCommentDraft, newDraft, newEditDraft } from '../../core/drafts/drafts'
 import { MARKED_UNREAD } from '../../core/domain/threadView'
@@ -362,6 +364,97 @@ describe('SqliteStore', () => {
       await store.pruneClosed('2026-06-01')
 
       expect((await store.listConversations()).map(c => c.id)).toEqual(['c2'])
+    })
+  })
+
+  describe('reviews and findings', () => {
+    const review = (id: string, prKey: string, summary = ''): Review => ({
+      ...newReview({
+        id,
+        prKey,
+        typeId: 't',
+        typeName: 'Default',
+        agentId: 'a',
+        runId: `${id}-run`,
+        sessionId: 's',
+        worktree: '/w',
+        own: false,
+        base: 'b1',
+        head: 'h1',
+        startedAt: '2026-12-12T10:00:00Z',
+      }),
+      finished: { summary, notCovered: '' },
+    })
+
+    const finding = (prKey: string, key: string, title = 'Drops rows'): Finding => ({
+      prKey,
+      key,
+      order: 1,
+      kind: 'Regression',
+      severity: 'medium',
+      title,
+      before: 'kept',
+      now: 'dropped',
+      regions: [],
+      howToCheck: 'run it',
+      unconfirmed: '',
+      threadKey: null,
+      found: { reviewId: 'r1', typeName: 'Default', base: 'b1', head: 'h1', own: false, at: '2026-12-12T10:00:00Z' },
+      decision: null,
+      history: [],
+    })
+
+    const closed = (n: number) => {
+      const s = snapshot(n)
+      return { ...s, pr: { ...s.pr, status: 'closed' as const, updatedAt: '2026-01-01' } }
+    }
+
+    it('a review and a finding round-trip, and saving again replaces them', async () => {
+      const savedReview = review('r1', 'o/r#1', 'first')
+      const savedFinding = finding('o/r#1', 'f1')
+      await store.saveReview(savedReview)
+      await store.saveFinding(savedFinding)
+
+      expect(await store.listReviews()).toEqual([savedReview])
+      expect(await store.listFindings()).toEqual([savedFinding])
+
+      await store.saveReview(review('r1', 'o/r#1', 'second'))
+      await store.saveFinding(finding('o/r#1', 'f1', 'Other title'))
+
+      expect((await store.listReviews()).map(r => r.finished?.summary)).toEqual(['second'])
+      expect((await store.listFindings()).map(f => f.title)).toEqual(['Other title'])
+    })
+
+    it('keeps findings with the same key on different PRs apart', async () => {
+      await store.saveFinding(finding('o/r#1', 'f1'))
+      await store.saveFinding(finding('o/r#2', 'f1'))
+
+      expect((await store.listFindings()).map(f => f.prKey).sort()).toEqual(['o/r#1', 'o/r#2'])
+    })
+
+    it('removing a repo removes its reviews and findings', async () => {
+      await store.saveReview(review('r1', 'o/r#1'))
+      await store.saveReview(review('r2', 'o/s#1'))
+      await store.saveFinding(finding('o/r#1', 'f1'))
+      await store.saveFinding(finding('o/s#1', 'f1'))
+
+      await store.removeRepo('o/r')
+
+      expect((await store.listReviews()).map(r => r.id)).toEqual(['r2'])
+      expect((await store.listFindings()).map(f => f.prKey)).toEqual(['o/s#1'])
+    })
+
+    it('pruning a closed PR removes its reviews and findings', async () => {
+      await store.putSnapshots([closed(1), closed(2)])
+      await store.saveReview(review('r1', 'o/r#1'))
+      await store.saveReview(review('r2', 'o/r#3'))
+      await store.saveFinding(finding('o/r#1', 'f1'))
+      await store.saveFinding(finding('o/r#3', 'f1'))
+
+      await store.pruneClosed('2026-06-01')
+
+      expect((await store.listReviews()).map(r => r.id)).toEqual(['r2'])
+      expect((await store.listFindings()).map(f => f.prKey)).toEqual(['o/r#3'])
     })
   })
 

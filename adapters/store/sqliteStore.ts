@@ -1,6 +1,8 @@
 import type { ActionMode } from '../../core/actions/action'
 import type { ActionRun, RunEnd } from '../../core/actions/run'
 import type { Conversation } from '../../core/agents/conversation'
+import type { Finding } from '../../core/agents/findings'
+import type { Review } from '../../core/agents/review'
 import type { SeenHeads } from '../../core/domain/startingPoint'
 import type { StateOverride, ThreadState } from '../../core/domain/threadState'
 import type { LocalState } from '../../core/domain/threadView'
@@ -65,6 +67,8 @@ export class SqliteStore implements Store {
         sql: 'DELETE FROM agent_conversation WHERE substr(pr_key, 1, ?) = ?',
         params: [repo.length + 1, `${repo}#`],
       },
+      { sql: 'DELETE FROM agent_review WHERE substr(pr_key, 1, ?) = ?', params: [repo.length + 1, `${repo}#`] },
+      { sql: 'DELETE FROM agent_finding WHERE substr(pr_key, 1, ?) = ?', params: [repo.length + 1, `${repo}#`] },
     ])
   }
 
@@ -101,6 +105,8 @@ export class SqliteStore implements Store {
       { sql: `DELETE FROM file_seen WHERE pr_key IN (${pruned})`, params: [before] },
       { sql: `DELETE FROM seen_head WHERE pr_key IN (${pruned})`, params: [before] },
       { sql: `DELETE FROM agent_conversation WHERE pr_key IN (${pruned})`, params: [before] },
+      { sql: `DELETE FROM agent_review WHERE pr_key IN (${pruned})`, params: [before] },
+      { sql: `DELETE FROM agent_finding WHERE pr_key IN (${pruned})`, params: [before] },
       { sql: `DELETE FROM pr_snapshot WHERE pr_key IN (${pruned})`, params: [before] },
     ])
   }
@@ -352,6 +358,34 @@ export class SqliteStore implements Store {
 
   async deleteConversation(id: string) {
     await this.db.batch([{ sql: 'DELETE FROM agent_conversation WHERE id = ?', params: [id] }])
+  }
+
+  async listReviews(): Promise<Review[]> {
+    const rows = await this.db.select('SELECT data FROM agent_review')
+    return rows.map(r => JSON.parse(String(r.data)) as Review)
+  }
+
+  async saveReview(review: Review) {
+    await this.db.batch([
+      {
+        sql: 'INSERT OR REPLACE INTO agent_review (id, pr_key, data) VALUES (?, ?, ?)',
+        params: [review.id, review.prKey, JSON.stringify(review)],
+      },
+    ])
+  }
+
+  async listFindings(): Promise<Finding[]> {
+    const rows = await this.db.select('SELECT data FROM agent_finding')
+    return rows.map(r => JSON.parse(String(r.data)) as Finding)
+  }
+
+  async saveFinding(finding: Finding) {
+    await this.db.batch([
+      {
+        sql: 'INSERT OR REPLACE INTO agent_finding (pr_key, key, data) VALUES (?, ?, ?)',
+        params: [finding.prKey, finding.key, JSON.stringify(finding)],
+      },
+    ])
   }
 
   async getSetting<T>(key: string): Promise<T | null> {
