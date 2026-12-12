@@ -65,6 +65,12 @@ export const failedReview: Review = {
   finished: null,
 }
 
+/** The same review, stopped by the viewer before it finished. */
+export const stoppedReview: Review = { ...thoroughReview, status: 'stopped', exitCode: null, finished: null }
+
+/** The same review, cut off by rvu closing while it ran. */
+export const interruptedReview: Review = { ...thoroughReview, status: 'interrupted', exitCode: null, finished: null }
+
 const found: ReviewPoint = {
   reviewId: thoroughReview.id,
   typeName: thoroughReview.typeName,

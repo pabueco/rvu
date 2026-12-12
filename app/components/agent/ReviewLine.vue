@@ -107,28 +107,16 @@ async function toggleOutput(review: Review) {
         <InlineTag v-if="exit" class="shrink-0 font-mono text-muted">{{ exit }}</InlineTag>
         <span class="flex-1" />
 
-        <template v-if="last.status === 'done'">
-          <AgentRunReviewButton :pr="pr" quiet class="shrink-0" />
-          <UDropdownMenu :items="menu" :content="{ align: 'end' }">
-            <AppTooltip text="More">
-              <UButton icon="i-lucide-ellipsis" size="sm" variant="ghost" color="neutral" aria-label="More" />
-            </AppTooltip>
-          </UDropdownMenu>
-        </template>
-        <UButton
-          v-else-if="last.status !== 'failed'"
-          label="Try again"
-          icon="i-lucide-undo-2"
-          size="sm"
-          variant="soft"
-          color="neutral"
-          class="shrink-0"
-          @click="again(last)"
-        />
+        <AgentRunReviewButton :pr="pr" quiet class="shrink-0" />
+        <UDropdownMenu :items="menu" :content="{ align: 'end' }">
+          <AppTooltip text="More">
+            <UButton icon="i-lucide-ellipsis" size="sm" variant="ghost" color="neutral" aria-label="More" />
+          </AppTooltip>
+        </UDropdownMenu>
       </div>
 
       <!-- On a line of their own, so the line above keeps room to say how it ended. -->
-      <template v-if="last.status === 'failed'">
+      <template v-if="last.status !== 'done'">
         <div class="flex gap-2">
           <UButton
             label="Try again"
@@ -139,6 +127,7 @@ async function toggleOutput(review: Review) {
             @click="again(last)"
           />
           <UButton
+            v-if="last.status === 'failed'"
             :label="outputText === null ? 'Show output' : 'Hide output'"
             icon="i-lucide-terminal"
             size="sm"

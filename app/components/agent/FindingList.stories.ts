@@ -8,10 +8,12 @@ import {
   failedReview,
   findings,
   findingsSnapshot,
+  interruptedReview,
   prs,
   questionsHistory,
   reviewTypes,
   runningReview,
+  stoppedReview,
   thoroughReview,
 } from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
@@ -45,6 +47,9 @@ const meta = preview.meta({
 /** Two review types, so Run review is a menu of them. */
 export const NoReviewYet = meta.story()
 
+// "Starting the review…" and "Stopping…" show only while a run is prepared, which is private to
+// `useAgentReviews`, so they have no story.
+
 /** Three minutes in, with two findings reported so far. */
 export const Running = meta.story({
   decorators: [
@@ -75,4 +80,14 @@ export const NarrowPane = meta.story({ decorators: [inFrame('w-[260px] h-[760px]
 /** The agent ended before finishing: what it reported stays, and Try again starts from it. */
 export const ReviewFailed = meta.story({
   decorators: [withWorkspace({ reviews: [failedReview], findings: [findings.f1, findings.f3] })],
+})
+
+/** Stopped by the viewer: Try again sits under the line, which keeps Run review and its menu. */
+export const ReviewStopped = meta.story({
+  decorators: [withWorkspace({ reviews: [stoppedReview], findings: [findings.f1, findings.f3] })],
+})
+
+/** Cut off by a restart while it ran: Try again sits under the line, which keeps Run review and its menu. */
+export const ReviewInterrupted = meta.story({
+  decorators: [withWorkspace({ reviews: [interruptedReview], findings: [findings.f1, findings.f3] })],
 })
