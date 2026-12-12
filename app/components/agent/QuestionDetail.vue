@@ -57,13 +57,13 @@ const lines = computed(() => {
   const base = run?.base ?? pr.value?.baseOid ?? null
   const head = run?.head ?? commit
 
-  // Lines are picked on the PR's diff, so they're drawn from it.
+  // Lines are picked on the PR's diff, so they're drawn from it. The anchor's commit is the head, for either side.
   const region: Region | null =
-    place.subject === 'lines'
+    place.subject === 'lines' && base
       ? {
           path,
           at: place.side === 'old' ? 'base' : 'head',
-          commit,
+          commit: place.side === 'old' ? base : head,
           start: place.start,
           end: place.end,
           firstLine: '',

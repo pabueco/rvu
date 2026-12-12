@@ -1,9 +1,12 @@
 import { prEnv } from '@core/actions/env'
 import type { Agent } from '@core/agents/agent'
 import type { Turn } from '@core/agents/conversation'
+import type { Region } from '@core/agents/regions'
 import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
 import { anna, codeThread, comment, fileChange, me, pr, snapshot } from '@core/testing/builders'
+import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
+import type SnippetComponent from '~/components/agent/Snippet.vue'
 import { AGENT_PRESETS } from '~/lib/agentPresets'
 import { boot, SAVE_DELAY_MS, type App } from './harness/driver'
 import { addRepoToDb, createWorld } from './harness/world'
@@ -651,5 +654,41 @@ describe('the agent tab', () => {
     await end(app, runIdOf(app, 0), 1)
 
     expect(await app.questionOutput(id, turnsOf(app, id)[0]!.id)).toBe(`The output of ${runIdOf(app, 0)}`)
+  })
+})
+
+describe('snippets', () => {
+  /** Line 1 of `a.ts` at `h1`, which the PR didn't change. */
+  const lineOne: Region = { ...goodRegion, at: 'head', start: 1, end: 1, firstLine: '', commit: 'h1', changed: false }
+
+  /** A snippet of the region, its code left to stubs: a changed hunk draws as `DiffHunk`, other code as `CodeDiff`. */
+  async function mountSnippet(region: Region) {
+    const snippet = (await import('~/components/agent/Snippet.vue')) as { default: typeof SnippetComponent }
+    return mount(snippet.default, {
+      props: { region, repo: 'o/r', base: 'base', head: 'h1', codeOnly: true },
+      shallow: true,
+    })
+  }
+
+  it('the same region again keeps its code on screen', async () => {
+    const { app } = await openApp()
+    const snippet = await mountSnippet(lineOne)
+    await app.settle()
+    expect(snippet.findComponent({ name: 'CodeDiff' }).exists()).toBe(true)
+
+    await snippet.setProps({ region: { ...lineOne } })
+
+    expect(snippet.findComponent({ name: 'CodeDiff' }).exists()).toBe(true)
+    snippet.unmount()
+  })
+
+  it('lines asked about outside every hunk show as they are', async () => {
+    const { app } = await openApp()
+
+    const snippet = await mountSnippet({ ...lineOne, changed: true })
+    await app.settle()
+
+    expect(snippet.findComponent({ name: 'CodeDiff' }).props('patch')).toContain(' import { x } from "x"')
+    snippet.unmount()
   })
 })

@@ -32,7 +32,8 @@ async function changedSnippet(region: Region): Promise<Snippet> {
   const patch = files.find(file => file.path === region.path)?.patch
   const side = region.at === 'head' ? 'new' : 'old'
   const hunk = patch ? clipPatch(patch, side, region.start, region.end) : null
-  if (!hunk) return { kind: 'unavailable' }
+  // Lines picked in the diff's expanded context are in no hunk.
+  if (!hunk) return unchangedSnippet(region)
 
   const lines = parseDiffHunk(hunk)
   return {
@@ -63,12 +64,18 @@ async function load(region: Region): Promise<Snippet> {
   }
 }
 
+/** What the code is read from. A region built again with the same values keeps the code it has. */
+const source = computed(() => {
+  const { path, at, commit, start, end, changed } = props.region
+  return JSON.stringify([path, at, commit, start, end, changed, props.repo, props.base, props.head])
+})
+
 watch(
-  () => [props.region, props.repo, props.base, props.head] as const,
-  async ([region]) => {
+  source,
+  async key => {
     snippet.value = { kind: 'loading' }
-    const loaded = await load(region)
-    if (props.region === region) snippet.value = loaded
+    const loaded = await load(props.region)
+    if (source.value === key) snippet.value = loaded
   },
   { immediate: true },
 )
