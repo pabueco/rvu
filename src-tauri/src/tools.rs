@@ -123,7 +123,7 @@ pub fn gh_token() -> Result<String, String> {
 }
 
 /// Runs a command, giving up after a timeout, so a stuck CLI can't hang a poll.
-fn output_within(mut cmd: Command, timeout: Duration) -> Option<Output> {
+pub(crate) fn output_within(mut cmd: Command, timeout: Duration) -> Option<Output> {
     let mut child = cmd
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

@@ -1,8 +1,12 @@
 //! Opens a tab in the user's Herdr, to continue an agent's session there.
 
+use std::time::Duration;
+
 use serde_json::Value;
 
 const PROGRAM: &str = "herdr-app";
+/// Long enough for Herdr to start its app, short enough that a hung one doesn't hold a thread.
+const TAB_TIMEOUT: Duration = Duration::from_secs(10);
 
 pub fn available() -> bool {
     crate::tools::resolve(PROGRAM).is_some()
@@ -25,14 +29,14 @@ pub fn tab_args(name: &str, folder: &str, command: &str, shell: &str) -> Vec<Str
     .to_vec()
 }
 
-/// Fails with Herdr's own `error`, or what it wrote to stderr.
+/// Fails with Herdr's own `error`, what it wrote to stderr, or when it doesn't answer in time.
 pub fn open_tab(name: &str, folder: &str, command: &str) -> Result<(), String> {
     let herdr = crate::tools::resolve(PROGRAM).ok_or_else(|| "Herdr was not found".to_owned())?;
     let args = tab_args(name, folder, command, &crate::shell_env::shell());
-    let output = crate::tools::command(&herdr)
-        .args(args)
-        .output()
-        .map_err(|e| e.to_string())?;
+    let mut cmd = crate::tools::command(&herdr);
+    cmd.args(args);
+    let output = crate::tools::output_within(cmd, TAB_TIMEOUT)
+        .ok_or_else(|| "Herdr didn't answer".to_owned())?;
     if output.status.success() {
         return Ok(());
     }
