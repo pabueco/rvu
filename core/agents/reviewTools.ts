@@ -312,16 +312,16 @@ export function checkVerdictThread(threadKey: string, views: readonly ThreadView
   return `${threadKey} isn't an open bot thread on code in comments.json. Give verdicts only on those.`
 }
 
-const textOf = (value: unknown) => (typeof value === 'string' ? value : '')
+export const textOf = (value: unknown) => (typeof value === 'string' ? value : '')
 
-const textOrNull = (value: unknown) => (typeof value === 'string' && value !== '' ? value : null)
+export const textOrNull = (value: unknown) => (typeof value === 'string' && value !== '' ? value : null)
 
 /** What's wrong with a text field's length. `missingHint` is null for a field that may be empty. */
-function lengthErrors(name: string, text: string, max: number, missingHint: string | null): string[] {
+export function lengthErrors(name: string, text: string, max: number, missingHint: string | null): string[] {
   if (text.trim() === '' && missingHint !== null) return [`${name} is missing: ${missingHint}.`]
   if (text.length > max) return [`${name} is ${text.length} characters; keep it to ${max}.`]
 
   return []
 }
 
-const failed = (errors: string[]): { ok: false; error: string } => ({ ok: false, error: errors.join('\n') })
+export const failed = (errors: string[]): { ok: false; error: string } => ({ ok: false, error: errors.join('\n') })

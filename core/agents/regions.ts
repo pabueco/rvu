@@ -160,7 +160,7 @@ const lineNumber = (value: unknown) =>
   typeof value === 'number' && Number.isInteger(value) && value >= 1 ? value : null
 
 /** Built field by field, so nothing else the agent sent is kept. */
-function parseRegion(
+export function parseRegion(
   value: unknown,
   name: string,
 ): { ok: true; region: RegionInput } | { ok: false; errors: string[] } {
