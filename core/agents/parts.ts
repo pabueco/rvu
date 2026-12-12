@@ -142,7 +142,8 @@ export function parsePart(args: unknown): Parsed<PartInput> {
   if (specific) errors.push(...specific.errors)
 
   // Skipped while the regions themselves are wrong, so one mistake gives one error.
-  const noCode = specific?.part && changes.errors.length === 0 ? codeError(specific.part) : null
+  const noCode =
+    specific?.part && changes.errors.length === 0 && moves.errors.length === 0 ? codeError(specific.part) : null
   if (noCode) errors.push(noCode)
 
   if (errors.length > 0 || !specific?.part) return failed(errors)
@@ -238,8 +239,9 @@ function codeError(part: PartInput): string | null {
 function parseMoves(value: unknown): { moves: Move<RegionInput>[]; errors: string[] } {
   if (value === undefined) return { moves: [], errors: [] }
   if (!Array.isArray(value)) return { moves: [], errors: ['moves must be a list.'] }
-  if (value.length > MAX_MOVES)
+  if (value.length > MAX_MOVES) {
     return { moves: [], errors: [`moves has ${value.length} entries; at most ${MAX_MOVES}.`] }
+  }
 
   const moves: Move<RegionInput>[] = []
   const errors: string[] = []

@@ -100,6 +100,12 @@ describe('parsePart', () => {
     expect(errorOf({ ...claim, moves: [{ from: region, note: '' }] })).toMatch(/^moves\[0\]\.to/)
   })
 
+  it('gives one error for a bad move, not two', () => {
+    const error = errorOf({ ...claim, changes: [], moves: [{ from: region, note: '' }] })
+
+    expect(error?.split('\n').every(line => line.startsWith('moves[0].to'))).toBe(true)
+  })
+
   it('needs no code for a missing claim', () => {
     const parsed = parsePart({ ...claim, fit: 'missing', fitNote: 'nothing reports progress', changes: [] })
 

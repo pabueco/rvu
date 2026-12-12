@@ -314,7 +314,7 @@ export function checkVerdictThread(threadKey: string, views: readonly ThreadView
 
 export const textOf = (value: unknown) => (typeof value === 'string' ? value : '')
 
-export const textOrNull = (value: unknown) => (typeof value === 'string' && value !== '' ? value : null)
+const textOrNull = (value: unknown) => (typeof value === 'string' && value !== '' ? value : null)
 
 /** What's wrong with a text field's length. `missingHint` is null for a field that may be empty. */
 export function lengthErrors(name: string, text: string, max: number, missingHint: string | null): string[] {
