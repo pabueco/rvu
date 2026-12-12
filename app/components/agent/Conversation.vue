@@ -21,16 +21,20 @@ const fix = computed(() =>
 )
 
 const question = ref('')
+const { busy, run } = useBusy<'send'>()
+const sending = computed(() => busy.value === 'send')
 
 async function send() {
   const text = question.value.trim()
-  if (!text) return
+  if (!text || sending.value) return
 
   const conversation = props.conversation
-  const sent = await attempt(() =>
-    conversation ? askAgain(conversation.id, text) : ask(props.pr, props.subject, text),
-  )
-  if (sent) question.value = ''
+  await run('send', async () => {
+    const sent = await attempt(() =>
+      conversation ? askAgain(conversation.id, text) : ask(props.pr, props.subject, text),
+    )
+    if (sent) question.value = ''
+  })
 }
 
 // A new message goes at the end, where its answer will come.
@@ -70,14 +74,20 @@ watch(
             @click="fix.run"
           />
         </div>
-        <EditorMarkdownEditor
-          v-else
-          v-model="question"
-          placeholder="Ask agent…"
-          :mentions="[]"
-          :participants="[]"
-          @submit="send"
-        />
+        <div v-else class="flex items-end gap-2">
+          <EditorMarkdownEditor
+            v-model="question"
+            class="flex-1 min-w-0"
+            placeholder="Ask agent…"
+            :mentions="[]"
+            :participants="[]"
+            @submit="send"
+          />
+          <AppTooltip shortcut="send" text="Send">
+            <UButton label="Send" :disabled="!question.trim()" :loading="sending" @click="send" />
+          </AppTooltip>
+        </div>
+        <slot name="footer" />
       </div>
     </div>
   </div>

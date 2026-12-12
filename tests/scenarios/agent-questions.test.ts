@@ -8,6 +8,7 @@ import { mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 import type SnippetComponent from '~/components/agent/Snippet.vue'
+import type ConversationComponent from '~/components/agent/Conversation.vue'
 import type ReplyBoxComponent from '~/components/detail/ReplyBox.vue'
 import { AGENT_PRESETS } from '~/lib/agentPresets'
 import { boot, SAVE_DELAY_MS, type App } from './harness/driver'
@@ -310,6 +311,47 @@ describe('more messages', () => {
     const soFar = secondRun!.stdin.slice(secondRun!.stdin.indexOf('## The conversation so far'))
     expect(soFar).toContain('Why 42?')
     expect(soFar).toContain('It is fine [1].')
+  })
+})
+
+describe('the conversation box', () => {
+  it('the Send button asks, and is off while the box is empty', async () => {
+    const { app, first } = await openApp()
+    const Editor = defineComponent({
+      props: { modelValue: { type: String, default: '' } },
+      emits: ['update:modelValue'],
+      setup: (props, { emit }) => () =>
+        h('textarea', { value: props.modelValue, onInput: (e: Event) => emit('update:modelValue', (e.target as HTMLTextAreaElement).value) }),
+    })
+    const SendButton = defineComponent({
+      props: { label: { type: String, default: '' }, disabled: Boolean },
+      emits: ['click'],
+      setup: (props, { emit }) => () => h('button', { disabled: props.disabled, onClick: () => emit('click') }, props.label),
+    })
+    const { useWorkspace } = await import('~/composables/useWorkspace')
+    const conversationBox = (await import('~/components/agent/Conversation.vue')) as { default: typeof ConversationComponent }
+    const box = mount(conversationBox.default, {
+      props: {
+        conversation: null,
+        subject: { kind: 'thread', threadKey: first.key },
+        pr: useWorkspace().findThread(first.key)!.pr,
+      },
+      shallow: true,
+      global: { stubs: { EditorMarkdownEditor: Editor, UButton: SendButton, AppTooltip: { template: '<slot />' } } },
+    })
+    const send = () => box.findAll('button').find(button => button.text() === 'Send')!
+
+    expect(send().attributes('disabled')).toBeDefined()
+
+    await box.find('textarea').setValue('Why 42?')
+    expect(send().attributes('disabled')).toBeUndefined()
+
+    await send().trigger('click')
+    await app.settle()
+
+    expect(app.questions(1)[0]!.turns[0]!.question).toBe('Why 42?')
+    expect(box.find('textarea').element.value).toBe('')
+    box.unmount()
   })
 })
 
