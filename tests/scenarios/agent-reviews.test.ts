@@ -287,6 +287,33 @@ describe('findings', () => {
     expect(app.findings(1)[0]!.found.head).toBe('h1')
     expect(app.reviews(1)[0]!.head).toBe('h1')
   })
+
+  it('a second finding of the same kind on overlapping lines is its own finding', async () => {
+    const { app } = await openApp()
+    await app.runReview(1, 't')
+    const runId = runIdOf(app, 0)
+    await call(app, runId, 'report_finding', finding())
+
+    const reply = await call(app, runId, 'report_finding', finding({ title: 'The answer is cached' }))
+
+    expect(reply).toEqual({ text: 'Recorded as f2.', isError: false })
+    expect(app.findings(1).map(f => f.title)).toEqual(['The answer is off by one', 'The answer is cached'])
+    expect(app.findings(1)[0]!.history).toEqual([])
+  })
+
+  it('a push during a review that changed the lines shows as code changed since the review', async () => {
+    const { app, world, pullRequest } = await openApp({ reviewing: true })
+    await app.runReview(1, 't')
+    const pushedAt = new Date().toISOString()
+    world.github.updatePullRequest(pullRequest.key, { headOid: 'h2', updatedAt: pushedAt }, [
+      { id: 'P2', kind: 'push', prKey: pullRequest.key, at: pushedAt, actor: anna, commit: 'h2' },
+    ])
+    await app.passTime(FOCUSED_INTERVAL_MS)
+
+    await call(app, runIdOf(app, 0), 'report_finding', finding())
+
+    expect(await app.findingChange(1, 'f1')).toEqual({ by: 'anna', head: 'h2', at: pushedAt })
+  })
 })
 
 describe('how a review ends', () => {
@@ -459,6 +486,24 @@ describe('later reviews', () => {
       head: 'h2',
       regions: [{ ...fixLine, commit: 'h2' }],
     })
+  })
+
+  it('update_finding refuses a finding the same review reported', async () => {
+    const { app } = await openApp()
+    await reviewed(app, [finding()])
+    await app.runReview(1, 't')
+    const runId = runIdOf(app, 1)
+    await call(app, runId, 'report_finding', checkFinding())
+
+    const reply = await call(app, runId, 'update_finding', {
+      key: 'f2',
+      status: 'addressed',
+      note: 'Fixed by now.',
+      regions: [fixLine],
+    })
+
+    expect(reply).toEqual({ text: "f2 isn't an earlier finding of this PR.", isError: true })
+    expect(sectionOf(app.findings(1)[1]!)).toBe('to-check')
   })
 
   it('a dismissed finding reported again with sameAs stays dismissed, seen again', async () => {

@@ -1,7 +1,7 @@
 import { computed, readonly, shallowRef, toValue, watch, type MaybeRefOrGetter } from 'vue'
 import type { Finding } from '@core/agents/findings'
-import { prPushes, pushesAfter } from '@core/domain/prPushes'
-import { repoOfPrKey } from '@core/domain/types'
+import { prPushes } from '@core/domain/prPushes'
+import { repoOfPrKey, type PullSnapshot } from '@core/domain/types'
 import { loadRegionChange, savedParentHeads } from '@core/views/threadChanges'
 import { historyOf } from './workspace/history'
 
@@ -53,11 +53,20 @@ export function useFindingChange(finding: MaybeRefOrGetter<Finding | null>) {
       )
       if (superseded.signal.aborted || verdict?.kind !== 'changed') return
 
-      const push = pushesAfter(prPushes(current.snapshot), found.at).at(-1)
-      if (push) changed.value = { by: push.actor, head: push.after, at: push.at }
+      changed.value = headPush(current.snapshot)
     },
     { immediate: true },
   )
 
   return { changed: readonly(changed) }
+}
+
+/**
+ * The push that made the current head. Not the pushes after the finding: a push can land while the review
+ * runs, before the agent reports. Without push data, who pushed is unknown.
+ */
+function headPush(snapshot: PullSnapshot): RegionChange {
+  const { headOid, updatedAt } = snapshot.pr
+  const push = prPushes(snapshot).findLast(push => push.after === headOid)
+  return push ? { by: push.actor, head: push.after, at: push.at } : { by: null, head: headOid, at: updatedAt }
 }

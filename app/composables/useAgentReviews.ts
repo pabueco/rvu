@@ -336,13 +336,17 @@ async function reportFinding(run: ReviewRun, args: unknown): Promise<ToolReply> 
 /** The earlier finding the report repeats, noted as reported again, or null for a new one. */
 async function reportedBefore(run: ReviewRun, input: FindingInput, first: Region): Promise<Finding | null> {
   const prKey = run.setup.pr.key
-  const candidates = candidatesAt(findings.findingsOf(prKey), run.setup.head, run.carried)
-  const earlier = matchEarlier({ kind: input.kind, sameAs: input.sameAs, first }, candidates)
-  if (!earlier) return null
+  const earlier = findings.findingsOf(prKey).filter(finding => isEarlier(run, finding))
+  const candidates = candidatesAt(earlier, run.setup.head, run.carried)
+  const repeated = matchEarlier({ kind: input.kind, sameAs: input.sameAs, first }, candidates)
+  if (!repeated) return null
 
-  await findings.change(prKey, earlier.key, finding => reportedAgain(finding, pointOf(run)))
-  return earlier
+  await findings.change(prKey, repeated.key, finding => reportedAgain(finding, pointOf(run)))
+  return repeated
 }
+
+/** Matching and updating are for what earlier reviews found: two findings of one review are two problems. */
+const isEarlier = (run: ReviewRun, finding: Finding) => finding.found.reviewId !== run.reviewId
 
 function reportedAgainReply({ key, decision }: Finding): string {
   if (decision?.kind === 'dismissed')
@@ -359,7 +363,7 @@ async function updateFinding(run: ReviewRun, args: unknown): Promise<ToolReply> 
   const update = parsed.value
   const problem = checkUpdate(update, key => {
     const finding = findings.findingOf(prKey, key)
-    return finding ? sectionOf(finding) : null
+    return finding && isEarlier(run, finding) ? sectionOf(finding) : null
   })
   if (problem) return refuse(problem)
 

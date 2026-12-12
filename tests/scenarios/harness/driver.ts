@@ -28,7 +28,7 @@ import { filesOf } from '@core/views/fileTree'
 import type { AgentSegment, PrTab, StackTab } from '@core/views/selection'
 import type { WorktreeGroupId } from '@core/views/worktrees'
 import { mount, type VueWrapper } from '@vue/test-utils'
-import { defineComponent } from 'vue'
+import { defineComponent, effectScope } from 'vue'
 import { CONTENT_TEXT_SIZE, IMAGE_MAX_WIDTH, UI_ZOOM } from '~/lib/displaySize'
 import { errorText } from '~/lib/errorText'
 import { pickChanges, startStates } from '~/lib/mixedPick'
@@ -377,6 +377,8 @@ export interface App {
   tryAgainReview(reviewId: string): Promise<void>
   /** The review being prepared or running on PR `o/r#<number>`, or null. */
   reviewing(number: number): { typeName: string; since: string; review: Review | null; stopped: boolean } | null
+  /** "Code changed since the review" on a finding of PR `o/r#<number>`: who pushed which head, or null. */
+  findingChange(number: number, key: string): Promise<{ by: string | null; head: string; at: string } | null>
   /** Agree on a finding of PR `o/r#<number>`, or undoing it when it's agreed, as A does. */
   agreeFinding(number: number, key: string): Promise<void>
   /** Comment on the PR, or Reply in a bot's thread, on a finding. */
@@ -1370,6 +1372,16 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await untilStarted(agentReviews.tryAgain(reviewId))
     },
     reviewing: number => agentReviews.reviewing(snapshotOf(number).pr.key),
+    async findingChange(number, key) {
+      // After boot, so it's the booted app's own module. The finding's pane watches it, so it needs a scope.
+      const { useFindingChange } = await import('~/composables/useFindingChange')
+      const scope = effectScope()
+      const { changed } = scope.run(() => useFindingChange(findingOf(number, key)))!
+      await settle()
+      const result = changed.value
+      scope.stop()
+      return result
+    },
     async agreeFinding(number, key) {
       await agentFindings.toggleAgree(findingOf(number, key))
       await settle()
