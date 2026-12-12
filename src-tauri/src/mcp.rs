@@ -35,6 +35,8 @@ pub const CALL_TIMEOUT: Duration = Duration::from_secs(30);
 
 const TIMED_OUT: &str = "rvu didn't answer in time. Send the call again.";
 
+const ACCEPT_RETRY_DELAY: Duration = Duration::from_millis(100);
+
 /// A tool call, as the app gets it.
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -175,8 +177,15 @@ async fn serve(listener: TcpListener, state: Arc<State>) {
     ));
 
     loop {
-        let Ok((stream, _)) = listener.accept().await else {
-            continue;
+        let stream = match listener.accept().await {
+            Ok((stream, _)) => stream,
+            Err(error) => {
+                // An error like running out of file descriptors lasts, and retrying at
+                // once would spin a core.
+                eprintln!("The MCP server couldn't accept a connection: {error}");
+                tokio::time::sleep(ACCEPT_RETRY_DELAY).await;
+                continue;
+            }
         };
         let state = state.clone();
         let rmcp = rmcp.clone();
