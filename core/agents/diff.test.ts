@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FileChange } from '../domain/prFiles'
-import { changedLines, numberedDiff } from './diff'
+import { changeBlocks, changedLines, numberedDiff } from './diff'
 
 const file = (over: Partial<FileChange>): FileChange => ({
   path: 'a.ts',
@@ -50,5 +50,19 @@ describe('changedLines', () => {
 
     expect([...(base.get('a.ts') ?? [])]).toEqual([119])
     expect([...(head.get('a.ts') ?? [])]).toEqual([123, 124])
+  })
+})
+
+describe('changeBlocks', () => {
+  it('splits a hunk at its context lines', () => {
+    expect(changeBlocks('@@ -1,4 +1,3 @@\n a\n-b\n+B\n c\n-d')).toEqual([
+      {
+        removed: [{ type: 'del', text: 'b', oldLine: 2, newLine: null }],
+        added: [{ type: 'add', text: 'B', oldLine: null, newLine: 2 }],
+      },
+      { removed: [{ type: 'del', text: 'd', oldLine: 4, newLine: null }], added: [] },
+    ])
+
+    expect(changeBlocks(null)).toEqual([])
   })
 })
