@@ -144,6 +144,16 @@ describe('endTurn', () => {
   })
 })
 
+describe('failTurn', () => {
+  it('fails a turn whose run could not start, unless the viewer stopped it meanwhile', () => {
+    const queued = newTurn('t1', 'q', 'now')
+    const stopped = endTurn(queued, { exitCode: null, stopped: true })
+
+    expect(failTurn(queued, 'no')).toMatchObject({ status: 'failed', error: 'no' })
+    expect(failTurn(stopped, 'no')).toBe(stopped)
+  })
+})
+
 describe('interruptTurns', () => {
   it('settles what was going when the page loaded', () => {
     const running = startTurn(newTurn('t1', 'q', 'now'), run('s1'))

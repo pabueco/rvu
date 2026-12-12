@@ -328,6 +328,21 @@ describe('runs that end without an answer', () => {
     expect(turnsOf(app, id)[0]!.status).toBe('stopped')
   })
 
+  it('stop while a run fails to start keeps it stopped', async () => {
+    const { app, world, pullRequest, first } = await openApp()
+    world.github.push(pullRequest.key, 'force-pushed-away')
+    await app.passTime(FOCUSED_INTERVAL_MS)
+    const fetched = world.git.holdFetch()
+    const id = await app.askAgent(1, { threadKey: first.key }, 'Why 42?')
+
+    await app.stopQuestion(id, turnsOf(app, id)[0]!.id)
+    fetched()
+    await app.settle()
+
+    expect(world.git.fetches.at(-1)).toContain('force-pushed-away')
+    expect(turnsOf(app, id)[0]).toMatchObject({ status: 'stopped', error: null })
+  })
+
   it('a restart interrupts a running question', async () => {
     const { app, world, first } = await openApp()
     const id = await app.askAgent(1, { threadKey: first.key }, 'Why 42?')
