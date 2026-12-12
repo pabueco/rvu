@@ -367,11 +367,14 @@ async function load() {
   conversations.value = stored.map(interruptTurns)
 
   const unsettled = stored.filter(conversation => !isSettled(conversation))
-  const running = unsettled.flatMap(conversation => conversation.turns).filter(turn => turn.status === 'running')
-  await Promise.all(runIdsOf(running).map(runId => runs.stopRun(runId)))
   for (const conversation of unsettled) await store.saveConversation(interruptTurns(conversation))
-
   await agentRunsPrune(runIdsOf(stored.flatMap(conversation => conversation.turns)))
+
+  // Not awaited: each process gets a few seconds to stop, which would hold up every later feature's start.
+  const running = unsettled.flatMap(conversation => conversation.turns).filter(turn => turn.status === 'running')
+  for (const runId of runIdsOf(running)) {
+    runs.stopRun(runId).catch((e: unknown) => console.error('Couldn’t stop an agent run', e))
+  }
 
   // Coming into view is reading it.
   watch(watchedUnread, seen => {
