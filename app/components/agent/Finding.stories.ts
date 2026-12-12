@@ -69,6 +69,7 @@ export const Agreed = meta.story(showing(findings.f4))
 /** After Comment on the PR: agreed, with the comment still the viewer's draft. */
 export const DraftComment = meta.story(showing(f1Commented, { drafts: [f1Draft] }))
 
+/** Dismissed as wrong, with a note: the picked reason stands out from the others. */
 export const Dismissed = meta.story(showing(findings.f5))
 
 /** jonas's own PR: the finding goes to an agent, not to GitHub. */

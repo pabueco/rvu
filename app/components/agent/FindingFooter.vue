@@ -184,8 +184,11 @@ function run(action: (finding: Finding) => Promise<unknown>) {
           :label="chip.label"
           :icon="chip.icon"
           size="xs"
-          :variant="dismissal.reason === chip.reason ? 'soft' : 'outline'"
+          variant="outline"
+          active-variant="solid"
           color="neutral"
+          :active="dismissal.reason === chip.reason"
+          :aria-pressed="dismissal.reason === chip.reason"
           @click="pickReason(chip.reason)"
         />
       </div>
