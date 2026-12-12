@@ -11,6 +11,7 @@ import {
   mapReview,
   moveTexts,
   movesCsvHelpers,
+  movesQuote,
   prs,
   questionsHistory,
 } from '../../../.storybook/fixtures'
@@ -43,6 +44,9 @@ const showing = (part: PartRecord) => ({ args: { part, review: mapReview } })
 
 /** Board S3's claim: the helpers moved as they were but for the header line, with the finding on it to check. */
 export const WithMove = meta.story(showing(movesCsvHelpers))
+
+/** A move that changed no line: a quiet line instead of the code. */
+export const MovedAsTheyWere = meta.story(showing(movesQuote))
 
 /** A claim the code doesn't do, so it has no code to show. */
 export const ClaimMissing = meta.story(showing(logsRefusals))

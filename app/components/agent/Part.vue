@@ -4,8 +4,7 @@ import type { Part } from '@core/agents/parts'
 import type { Review } from '@core/agents/review'
 import { agoText } from '@core/domain/preview'
 import { repoOfPrKey } from '@core/domain/types'
-import { shortSha } from '@core/domain/words'
-import { FIT_LABELS, groupOf, PART_GROUP_LABELS } from '@core/views/partList'
+import { FIT_LABELS, groupOf, mappedLine, PART_GROUP_LABELS } from '@core/views/partList'
 import { openFinding } from '~/composables/useAgentFindings'
 import { FIT_BADGES, REVIEW_ICON } from '~/lib/badges'
 import { renderLocally } from '~/lib/localMarkdown'
@@ -21,14 +20,12 @@ const groupLabel = computed(() => PART_GROUP_LABELS[groupOf(props.part)])
 
 /** Where the part comes from, as disabled lines: nothing can be done with it yet. */
 const menu = computed(() => {
-  const { typeName, own, head, endedAt, startedAt } = props.review
-  // A snapshot of the viewer's checkout was never pushed, so its SHA would name nothing they know.
-  const mapped = own ? 'Mapped in your checkout' : `Mapped at ${shortSha(head)}`
+  const { typeName, endedAt, startedAt } = props.review
 
   return [
     [
       { label: `${typeName} · ${agoText(endedAt ?? startedAt, now.value)}`, icon: REVIEW_ICON, disabled: true },
-      { label: mapped, icon: 'i-lucide-git-commit-horizontal', disabled: true },
+      { label: mappedLine(props.review), icon: 'i-lucide-git-commit-horizontal', disabled: true },
     ],
   ]
 })

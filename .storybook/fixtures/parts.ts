@@ -276,6 +276,25 @@ export const movesCsvHelpers: Part = {
   ],
 }
 
+/** A claim whose move changed no line: quote() arrives in lib/csv.ts as it was at base. */
+export const movesQuote: Part = {
+  id: 'p11',
+  kind: 'claim',
+  order: 2,
+  title: 'Moves quote to lib/csv.ts',
+  summary: '',
+  quote: 'Moved the CSV helpers into lib/csv.ts so the admin report can reuse them.',
+  fit: { kind: 'matches' },
+  changes: [],
+  moves: [
+    {
+      from: at('base', EXPORT, 40, 45, '/** Quotes a value that holds a comma, a quote or a line break. */', 'quote'),
+      to: head(CSV, 1, 6, '/** Quotes a value that holds a comma, a quote or a line break. */', 'quote'),
+      note: '',
+    },
+  ],
+}
+
 /** f2, the missing byte order mark, on the header line where the helpers moved to. */
 export const bomFinding: Finding = {
   ...findings.f2,

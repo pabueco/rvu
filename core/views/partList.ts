@@ -3,9 +3,9 @@ import { sectionOf, type Finding } from '../agents/findings'
 import type { ChangedRange } from '../agents/partChecks'
 import type { FitKind, Part, PartKind } from '../agents/parts'
 import type { Region } from '../agents/regions'
-import type { Mapped } from '../agents/review'
+import type { Mapped, Review } from '../agents/review'
 import { pathWithLines } from '../domain/codeLocation'
-import { plural } from '../domain/words'
+import { plural, shortSha } from '../domain/words'
 
 export type PartGroup = 'claims' | 'unmentioned' | 'mechanical' | 'tests'
 
@@ -140,6 +140,11 @@ type Lines = Pick<Region, 'path' | 'at' | 'start' | 'end'>
 
 const overlap = (a: Lines, b: Lines): boolean =>
   a.path === b.path && a.at === b.at && a.start <= b.end && b.start <= a.end
+
+/** "Mapped at 4f2a1c9": the head the review read, in a part's ⋯. */
+export const mappedLine = ({ own, head }: Pick<Review, 'own' | 'head'>): string =>
+  // A snapshot of the viewer's checkout was never pushed, so its SHA would name nothing they know.
+  own ? 'Mapped in your checkout' : `Mapped at ${shortSha(head)}`
 
 export function uncoveredLine(mapped: Mapped | null): string | null {
   if (!mapped || mapped.uncovered.length === 0) return null

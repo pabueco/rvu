@@ -98,13 +98,14 @@ const toLines = computed(() => ({ start: props.move.to.start, end: props.move.to
 const fromLines = computed(() => ({ start: props.move.from.start, end: props.move.from.end }))
 const noteHtml = computed(() => (props.move.note ? renderLocally(props.move.note) : null))
 
+const movedAsTheyWere = (count: number) => `${plural(count, 'line')} moved as they were`
+const unchanged = computed(() => drawn.value.kind === 'moved' && drawn.value.blocks.length === 0)
+// A move that changed nothing says so below, where +0 −0 would only be noise.
 const stats = computed(() =>
-  drawn.value.kind === 'moved'
+  drawn.value.kind === 'moved' && !unchanged.value
     ? { additions: drawn.value.additions, deletions: drawn.value.deletions, changedFiles: 1 }
     : null,
 )
-const movedAsTheyWere = (count: number) => `${plural(count, 'line')} moved as they were`
-const unchanged = computed(() => drawn.value.kind === 'moved' && drawn.value.blocks.length === 0)
 const unchangedText = computed(() => movedAsTheyWere(toLines.value.end - toLines.value.start + 1))
 </script>
 
@@ -162,6 +163,7 @@ const unchangedText = computed(() => movedAsTheyWere(toLines.value.end - toLines
 
 <style scoped>
 /* One frame around the hunks and the folds between them, rather than one around each hunk. */
+/* Relies on CodeDiff's root being its bordered <figure>, which takes this component's scope id. */
 .move-code > figure {
   border: 0;
   border-radius: 0;
