@@ -5,15 +5,19 @@ import type { PullSnapshot } from '@core/domain/types'
 import {
   API,
   WEB,
+  agents,
   anna,
   approvingDraft,
   codeChangedByAPush,
   codeChangedByAPushHistory,
   drafts,
+  fileTexts,
   minutesAgo,
   onlyRestackedHistory,
   outdatedByARestack,
   prs,
+  questions,
+  questionsHistory,
   reworkedWithoutAnswer,
   sam,
   sendingDraft,
@@ -28,6 +32,8 @@ import {
 import { inFrame } from '../../../.storybook/frame'
 import type { StoryHistory } from '../../../.storybook/platform/tauri'
 import { withWorkspace } from '../../../.storybook/workspace'
+import { useAgentQuestions } from '~/composables/useAgentQuestions'
+import { agentsPreference, replyPlacementPreference } from '~/composables/preferences/settings'
 import { usePrSummary } from '~/composables/usePrSummary'
 import { useStartingPoint } from '~/composables/useStartingPoint'
 import ThreadDetail from './ThreadDetail.vue'
@@ -133,6 +139,38 @@ export const SinceYourReviewLine = meta.story({
         usePrSummary()
       },
     }),
+    opened(prs.rateLimit.key, threads.rateCode.key),
+  ],
+})
+
+/** sam's thread on the limit, which the viewer asked the agent about, and its answer. */
+const askedTheAgent = withWorkspace({
+  history: questionsHistory,
+  files: fileTexts,
+  questions: [questions.answeredOnThread],
+  setup: () => void agentsPreference.set(agents),
+})
+
+const agentPanelOpen = withWorkspace({
+  setup: () =>
+    useAgentQuestions().openPanel({ kind: 'thread', prKey: prs.rateLimit.key, threadKey: threads.rateCode.key }),
+})
+
+/** The dashed line under the messages, with the start of the answer. */
+export const AskedTheAgent = meta.story({
+  decorators: [askedTheAgent, opened(prs.rateLimit.key, threads.rateCode.key)],
+})
+
+export const AgentPanelOpen = meta.story({
+  decorators: [askedTheAgent, agentPanelOpen, opened(prs.rateLimit.key, threads.rateCode.key)],
+})
+
+/** A reply placed on the right goes below the thread while the panel is open, as three columns don't fit. */
+export const AgentPanelWithReplyOnTheRight = meta.story({
+  decorators: [
+    askedTheAgent,
+    agentPanelOpen,
+    withWorkspace({ setup: () => void replyPlacementPreference.set('right') }),
     opened(prs.rateLimit.key, threads.rateCode.key),
   ],
 })

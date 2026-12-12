@@ -4,7 +4,7 @@ import type { Turn } from '@core/agents/conversation'
 import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
 import { anna, codeThread, comment, fileChange, me, pr, snapshot } from '@core/testing/builders'
 import { describe, expect, it } from 'vitest'
-import { boot, type App } from './harness/driver'
+import { boot, SAVE_DELAY_MS, type App } from './harness/driver'
 import { addRepoToDb, createWorld } from './harness/world'
 
 const CHECKOUT = '/src/r'
@@ -140,6 +140,27 @@ describe('asking', () => {
       status: 'failed',
       error: 'Couldn’t fetch the PR’s commits: GitHub doesn’t serve them.',
     })
+  })
+
+  it("Ask agent on lines sends the box's text as a question and drops the draft", async () => {
+    const { app, pullRequest } = await openApp()
+    await app.openFiles(1)
+    const lines = { subject: 'lines' as const, side: 'new' as const, startSide: 'new' as const, start: 3, end: 3 }
+    const key = await app.startComment('a.ts', lines)
+    app.typeComment(key, 'Why 42?')
+    await app.passTime(SAVE_DELAY_MS)
+    expect(app.draftsFolder()).toEqual([key])
+
+    const id = await app.askAgentInComment(key)
+
+    expect(app.draftsFolder()).toEqual([])
+    const question = app.questions(1).find(c => c.id === id)
+    expect(question?.subject).toEqual({
+      kind: 'lines',
+      anchor: { path: 'a.ts', place: lines, commit: pullRequest.headOid },
+    })
+    expect(question?.turns[0]!.question).toBe('Why 42?')
+    expect(app.agentPanel()).toEqual({ kind: 'lines', prKey: pullRequest.key, conversationId: id })
   })
 
   it('asking without an agent says why', async () => {

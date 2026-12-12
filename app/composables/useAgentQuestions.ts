@@ -107,6 +107,7 @@ const onScreen = computed(() => {
   return [inPanel?.id, selected?.id].filter(id => id !== undefined)
 })
 
+/** The question a panel shows, or null before a thread's first message. */
 function panelConversation(open: AgentPanel): Conversation | null {
   return open.kind === 'thread' ? conversationOfThread(open.threadKey) : find(open.conversationId)
 }
@@ -398,6 +399,7 @@ export function useAgentQuestions() {
     prQuestions,
     selectedId,
     panel: shallowReadonly(panel),
+    panelConversation,
     conversationOfThread,
     blocker,
     ask,

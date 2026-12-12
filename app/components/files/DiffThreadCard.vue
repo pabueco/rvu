@@ -7,7 +7,7 @@ import { buildThreadTimeline } from '@core/domain/threadTimeline'
 import { isOutdated, type DiffThread } from '@core/views/diffComments'
 import { plural } from '@core/domain/words'
 import { openExternal } from '~/platform/tauri'
-import { ADDRESSED_BADGE } from '~/lib/badges'
+import { ADDRESSED_BADGE, AGENT_ICON } from '~/lib/badges'
 
 /** `hasDraft`: the viewer's reply is waiting in it, which its collapsed row says. */
 const props = defineProps<{ thread: DiffThread; collapsed: boolean; hasDraft: boolean }>()
@@ -17,6 +17,7 @@ const { snapshots, policy, currentPr, hostNameOf } = useWorkspace()
 const copy = useCopy()
 const now = useNow(60_000)
 const actionError = ref<string | null>(null)
+const { openPanel, conversationOfThread } = useAgentQuestions()
 
 const { verdicts } = useThreadChanges(() => props.thread.view?.thread ?? null)
 /** On a stack page, which PR the thread is on. */
@@ -63,6 +64,11 @@ const stateTip = computed(() => {
   return props.thread.place ? `${reason}\n${placeLabel(props.thread.place)}` : reason
 })
 
+const askedAgent = computed(() => {
+  const view = props.thread.view
+  return view ? conversationOfThread(view.thread.key) : null
+})
+
 const url = computed(() => props.thread.view?.thread.url ?? props.thread.pending?.url ?? '')
 const host = computed(() => {
   const repo = props.thread.view?.pr.repo ?? currentPr.value?.repo
@@ -81,10 +87,24 @@ const menu = computed(() => {
         ]
       : []
 
+  // In the menu, as a button would wrap the header of a card in the default column.
+  const askAgent = view
+    ? [
+        [
+          {
+            label: 'Ask agent',
+            icon: AGENT_ICON,
+            onSelect: () => openPanel({ kind: 'thread', prKey: view.pr.key, threadKey: view.thread.key }),
+          },
+        ],
+      ]
+    : []
+
   return [
+    ...askAgent,
     [
-      { label: `Open on ${host.value}`, icon: 'i-lucide-external-link', onSelect: () => openExternal(url.value) },
-      { label: 'Copy link', icon: 'i-lucide-link', onSelect: () => copy(url.value, 'link') },
+      { label: `Open on ${host.value}`, icon: 'i-lucide-external-link', onSelect: () => void openExternal(url.value) },
+      { label: 'Copy link', icon: 'i-lucide-link', onSelect: () => void copy(url.value, 'link') },
       ...copyForAgent,
     ],
   ]
@@ -153,6 +173,7 @@ const menu = computed(() => {
           <DetailDiffHunk class="mt-1.5" :hunk="change.hunk" :path="thread.path" :range="null" fold="start" />
         </template>
       </UCollapsible>
+      <AgentThreadLine v-if="askedAgent" :conversation="askedAgent" class="mx-3 mb-3" />
       <DetailReplyBox :view="thread.view" in-diff />
     </template>
 

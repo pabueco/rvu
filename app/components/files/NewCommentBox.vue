@@ -6,6 +6,8 @@ import { placeLabel, sideLines } from '@core/domain/codeLocation'
 import { previewOf } from '@core/domain/preview'
 import type { PullRequest } from '@core/domain/types'
 import { writtenOnOlderHead, type NewCommentDraft } from '@core/drafts/drafts'
+import { AGENT_ICON } from '~/lib/badges'
+import { askAboutLines } from './askAboutLines'
 
 /**
  * `hunks` are the file's, for suggesting changes to the lines commented on. With `autofocus`,
@@ -24,6 +26,7 @@ const { snapshots } = useWorkspace()
 const { updateNewComment, flushText, sendNewComment, discard } = useDrafts()
 const commands = usePrCommands()
 const attempt = useAttempt()
+const { blocker } = useAgentQuestions()
 
 const key = computed(() => props.draft.threadKey)
 const place = computed(() => props.draft.anchor.place)
@@ -57,6 +60,17 @@ const pendingReview = computed(() => snapshots.value.get(props.pr.key)?.pendingR
 // Sent, it leaves this box for a thread on its line at once. A failure brings the box back, with the error.
 function send(how: ReplyHow) {
   if (canSend.value) void attempt(() => sendNewComment(key.value, how))
+}
+
+/** Why the text can't go to the agent instead, said in its tooltip. Typing can't fix a blocker, so it comes first. */
+const cantAsk = computed(() => {
+  const blocked = blocker(props.pr)
+  if (blocked) return blocked.message
+  return body.value.trim() ? null : 'Write a question first'
+})
+
+function askAgent() {
+  if (!cantAsk.value) void attempt(() => askAboutLines(props.pr, props.draft, body.value.trim()))
 }
 
 const action = (how: ReplyHow, label: string, tooltip: string) => ({ id: how, label, tooltip, run: () => send(how) })
@@ -137,13 +151,29 @@ async function startComposing() {
         @submit-alternative="secondary?.run()"
       >
         <template #actions>
-          <DetailSendButton
-            :primary="primary"
-            :secondary="secondary"
-            :resolve-on-send="null"
-            :disabled="!canSend"
-            :can-discard="false"
-          />
+          <!-- Together, so when there's no room beside the tools they move below them as one. -->
+          <div class="ms-auto flex items-center gap-1">
+            <AppTooltip :text="cantAsk ?? undefined">
+              <!-- The tooltip goes on this, because a disabled button gets no pointer events. -->
+              <span class="inline-flex">
+                <UButton
+                  label="Ask agent"
+                  :icon="AGENT_ICON"
+                  variant="outline"
+                  color="neutral"
+                  :disabled="cantAsk !== null"
+                  @click="askAgent"
+                />
+              </span>
+            </AppTooltip>
+            <DetailSendButton
+              :primary="primary"
+              :secondary="secondary"
+              :resolve-on-send="null"
+              :disabled="!canSend"
+              :can-discard="false"
+            />
+          </div>
         </template>
       </EditorReplyEditor>
 

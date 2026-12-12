@@ -7,7 +7,7 @@ import type { Agent } from '@core/agents/agent'
 import type { Conversation, QuestionSubject } from '@core/agents/conversation'
 import { isUnread, runStatus, type RunStatus } from '@core/actions/run'
 import type { NotificationSettings } from '@core/domain/notifications'
-import { editKey, editTargetOf, newDescriptionTarget, type DraftStatus } from '@core/drafts/drafts'
+import { editKey, editTargetOf, isNewComment, newDescriptionTarget, type DraftStatus } from '@core/drafts/drafts'
 import { canResolve, type CommentPlace, type ReactionContent, type ReviewVerdict } from '@core/domain/types'
 import { plural } from '@core/domain/words'
 import type { SeenState } from '@core/domain/fileSeen'
@@ -306,6 +306,10 @@ export interface App {
     subject: { threadKey: string } | { path: string; start: number; end: number },
     question: string,
   ): Promise<string>
+  /** Ask agent in a new comment's box, with the text it holds. Gives the conversation's id. */
+  askAgentInComment(key: string): Promise<string>
+  /** What the agent's side panel shows, or null when it's closed. */
+  agentPanel(): AgentPanel | null
   /** Sends the next message of a question. */
   askAgain(conversationId: string, question: string): Promise<void>
   /** PR `o/r#<number>`'s questions, with their messages. */
@@ -486,7 +490,9 @@ type WorktreesPage = ReturnType<typeof import('~/composables/useWorktreesPage').
 type WorktreeActions = ReturnType<typeof import('~/composables/useWorktreeActions').useWorktreeActions>
 type AppDialogs = ReturnType<typeof import('~/composables/useAppDialogs').useAppDialogs>
 type Onboarding = ReturnType<typeof import('~/composables/useOnboarding').useOnboarding>
+type AgentPanel = import('~/composables/useAgentQuestions').AgentPanel
 type ReplyActionsOf = typeof import('~/components/detail/useReplyActions').useReplyActions
+type AskAboutLines = typeof import('~/components/files/askAboutLines').askAboutLines
 type OnScreen = ReturnType<typeof import('~/composables/useThreadAndFileOnScreen').useThreadAndFileOnScreen>
 type ShortcutActions = ReturnType<typeof import('~/composables/useKeyboardShortcuts').useShortcutActions>
 
@@ -642,6 +648,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
   let shortcutActions: ShortcutActions
   let onScreen: OnScreen
   let replyActionsOf: ReplyActionsOf
+  let askAboutLines: AskAboutLines
   let updatesHost: VueWrapper | null = null
   try {
     started = await startApp()
@@ -652,6 +659,8 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     onScreen = (await import('~/composables/useThreadAndFileOnScreen')).useThreadAndFileOnScreen()
     // As a thread's reply box does.
     replyActionsOf = (await import('~/components/detail/useReplyActions')).useReplyActions
+    // As a new comment's box does.
+    askAboutLines = (await import('~/components/files/askAboutLines')).askAboutLines
     // As the PR page's tab row does.
     ;(await import('~/composables/usePrSummary')).usePrSummary()
     startingPoint = (await import('~/composables/useStartingPoint')).useStartingPoint()
@@ -1129,6 +1138,20 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await settle()
       return id
     },
+    async askAgentInComment(key) {
+      await drafts.flushText(key)
+      const draft = drafts.drafts.value.get(key)
+      if (!draft || !isNewComment(draft)) throw new Error(`No new comment ${key}`)
+      const pullRequest = workspace.snapshots.value.get(draft.prKey)?.pr
+      if (!pullRequest) throw new Error(`No PR ${draft.prKey}`)
+
+      await askAboutLines(pullRequest, draft, draft.body)
+      await settle()
+      const open = agentQuestions.panel.value
+      if (open?.kind !== 'lines') throw new Error('The question didn’t open beside the file')
+      return open.conversationId
+    },
+    agentPanel: () => agentQuestions.panel.value,
     async askAgain(conversationId, question) {
       await agentQuestions.askAgain(conversationId, question)
       await settle()

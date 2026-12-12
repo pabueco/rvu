@@ -2,6 +2,7 @@
 import { lineSpan } from '@core/domain/codeLocation'
 import { threadForAgent } from '@core/domain/threadForAgent'
 import type { ThreadView } from '@core/domain/threadView'
+import { AGENT_ICON } from '~/lib/badges'
 import { shortcutKeys } from '~/lib/shortcuts'
 
 /** Above the open thread: its state, what it's on, and ways to open or copy it. */
@@ -10,6 +11,7 @@ const props = defineProps<{ view: ThreadView; reason: string }>()
 const commands = usePrCommands()
 const { openInPrView } = useWorkspace()
 const copy = useCopy()
+const { panel, openPanel } = useAgentQuestions()
 
 const isDescription = computed(() => props.view.thread.kind === 'description')
 
@@ -21,6 +23,13 @@ const subject = computed(() => {
   if (kind === 'description') return 'Description'
   return ''
 })
+
+/** Pressed while the thread's panel is open. */
+const askingAgent = computed(() => panel.value?.kind === 'thread' && panel.value.threadKey === props.view.thread.key)
+
+function askAgent() {
+  openPanel({ kind: 'thread', prKey: props.view.pr.key, threadKey: props.view.thread.key })
+}
 
 const place = useStackPlace(() => props.view.pr.key)
 
@@ -60,6 +69,20 @@ const menu = computed(() => {
         {{ subject }}
       </p>
     </div>
+
+    <!-- The description has no reply box, which an answer would go into. -->
+    <AppTooltip v-if="!isDescription" text="Ask agent">
+      <UButton
+        :icon="AGENT_ICON"
+        :variant="askingAgent ? 'soft' : 'ghost'"
+        color="neutral"
+        label="Ask agent"
+        aria-label="Ask agent"
+        class="shrink-0"
+        :ui="{ label: '@max-[620px]:hidden' }"
+        @click="askAgent"
+      />
+    </AppTooltip>
 
     <AppTooltip v-if="commands.canOpenInEditor.value" shortcut="openInEditor" text="Open in editor">
       <UButton
