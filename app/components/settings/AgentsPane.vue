@@ -25,8 +25,8 @@ async function remove(id: string) {
 <template>
   <div class="flex items-center justify-between gap-3">
     <p class="text-sm text-muted">
-      Agents answer your questions about PRs, in a worktree of rvu’s own. Each agent is a set of commands. rvu passes the
-      prompt on stdin, and the session, its tools and the PR’s data as
+      Agents answer your questions about PRs, in a worktree of rvu’s own. Each agent is a set of commands. rvu passes
+      the prompt on stdin, and the session, its tools and the PR’s data as
       <code class="font-mono">RVU_*</code> variables.
     </p>
     <UButton

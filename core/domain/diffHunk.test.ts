@@ -8,7 +8,15 @@ describe('contextHunk', () => {
 })
 
 describe('clipPatch', () => {
-  const patch = ['@@ -10,4 +10,5 @@', ' ten', '-old eleven', '+new eleven', '+new twelve', ' thirteen', ' fourteen'].join('\n')
+  const patch = [
+    '@@ -10,4 +10,5 @@',
+    ' ten',
+    '-old eleven',
+    '+new eleven',
+    '+new twelve',
+    ' thirteen',
+    ' fourteen',
+  ].join('\n')
 
   it('keeps the new lines in range, with the removed lines between them', () => {
     const withGap = patch.replace('+new twelve', '-gap\n+new twelve')
@@ -26,9 +34,7 @@ describe('clipPatch', () => {
   })
 
   it('clips on the old side too', () => {
-    expect(clipPatch(patch, 'old', 10, 11)).toBe(
-      ['@@ -10,2 +10,1 @@', ' ten', '-old eleven'].join('\n'),
-    )
+    expect(clipPatch(patch, 'old', 10, 11)).toBe(['@@ -10,2 +10,1 @@', ' ten', '-old eleven'].join('\n'))
   })
 
   it('is null when no hunk reaches the range', () => {

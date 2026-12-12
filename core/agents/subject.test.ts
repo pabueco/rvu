@@ -20,7 +20,11 @@ const record = (over: Partial<ThreadRecord>): ThreadRecord => ({
 const view = (thread: ThreadRecord, author: string) =>
   ({ thread, messages: [{ actor: { login: author, kind: 'user' } }] }) as unknown as ThreadView
 
-const anchor = { path: 'server/stream.ts', commit: 'h', place: { subject: 'lines', side: 'new', startSide: 'new', start: 2, end: 4 } } as const
+const anchor = {
+  path: 'server/stream.ts',
+  commit: 'h',
+  place: { subject: 'lines', side: 'new', startSide: 'new', start: 2, end: 4 },
+} as const
 
 describe('subject', () => {
   it('names a code thread by its file and first line', () => {

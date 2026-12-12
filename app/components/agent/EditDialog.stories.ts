@@ -5,7 +5,8 @@ import { withWorkspace } from '../../../.storybook/workspace'
 import { useAppDialogs } from '~/composables/useAppDialogs'
 import EditDialog from './EditDialog.vue'
 
-const editing = (agent: Agent | null) => withWorkspace({ setup: () => void (useAppDialogs().agentEdit.value = { agent }) })
+const editing = (agent: Agent | null) =>
+  withWorkspace({ setup: () => void (useAppDialogs().agentEdit.value = { agent }) })
 
 const meta = preview.meta({
   component: EditDialog,

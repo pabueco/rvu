@@ -303,13 +303,20 @@ describe('SqliteStore', () => {
 
   describe('conversations', () => {
     const conversation = (id: string, prKey: string, question = 'why?'): Conversation =>
-      newConversation(id, prKey, { kind: 'thread', threadKey: `${prKey}:t:1` }, newTurn(`${id}-t`, question, '2026-12-01T10:00:00Z'))
+      newConversation(
+        id,
+        prKey,
+        { kind: 'thread', threadKey: `${prKey}:t:1` },
+        newTurn(`${id}-t`, question, '2026-12-01T10:00:00Z'),
+      )
 
     it('round-trips a conversation', async () => {
       const saved = conversation('c1', 'o/r#1')
       saved.turns[0]!.answer = {
         text: 'because',
-        regions: [{ path: 'a.ts', at: 'head', start: 1, end: 2, firstLine: 'x', role: 'r', commit: 'h', changed: true }],
+        regions: [
+          { path: 'a.ts', at: 'head', start: 1, end: 2, firstLine: 'x', role: 'r', commit: 'h', changed: true },
+        ],
         at: '2026-12-01T10:05:00Z',
       }
 

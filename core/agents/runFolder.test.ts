@@ -87,7 +87,14 @@ describe('prDataFiles', () => {
 
   it('writes files.json with generated files marked', () => {
     expect(json('files.json')).toEqual([
-      { path: 'package-lock.json', previousPath: 'old.json', status: 'renamed', additions: 3, deletions: 1, generated: true },
+      {
+        path: 'package-lock.json',
+        previousPath: 'old.json',
+        status: 'renamed',
+        additions: 3,
+        deletions: 1,
+        generated: true,
+      },
     ])
   })
 
@@ -120,8 +127,18 @@ describe('questionFile', () => {
   })
 
   it('names lines by their place', () => {
-    const anchor = { path: 'a.ts', commit: 'h', place: { subject: 'lines', side: 'new', startSide: 'new', start: 2, end: 4 } } as const
+    const anchor = {
+      path: 'a.ts',
+      commit: 'h',
+      place: { subject: 'lines', side: 'new', startSide: 'new', start: 2, end: 4 },
+    } as const
 
-    expect(read(questionFile({ kind: 'lines', anchor }))).toEqual({ kind: 'lines', path: 'a.ts', at: 'head', start: 2, end: 4 })
+    expect(read(questionFile({ kind: 'lines', anchor }))).toEqual({
+      kind: 'lines',
+      path: 'a.ts',
+      at: 'head',
+      start: 2,
+      end: 4,
+    })
   })
 })
