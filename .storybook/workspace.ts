@@ -13,7 +13,7 @@ import type { RepoSuggestion } from '@core/sync/interfaces'
 import type { PrTab, Selection, StackTab } from '@core/views/selection'
 import { useActionRuns } from '~/composables/useActionRuns'
 import { useActivityPage } from '~/composables/useActivityPage'
-import { setQuestions, useAgentQuestions } from '~/composables/useAgentQuestions'
+import { setHerdrInstalled, setQuestions, useAgentQuestions } from '~/composables/useAgentQuestions'
 import { useAppDialogs } from '~/composables/useAppDialogs'
 import { useDrafts } from '~/composables/useDrafts'
 import { useFind } from '~/composables/useFind'
@@ -122,6 +122,7 @@ export function resetWorkspace() {
   usePrSelection().setSelecting(false)
   useActionRuns().runs.value = []
   setQuestions([])
+  setHerdrInstalled(false)
   const questions = useAgentQuestions()
   questions.selectedId.value = null
   questions.closePanel()

@@ -111,8 +111,8 @@ const stoppedWithoutAnswer = conversation('q-failed', linesOfExport(3, 5), [
   },
 ])
 
-/** Answered by an agent with no terminal command, whose session can't be opened. */
-const withoutTerminalCommand = conversation('q-without-terminal', linesOfExport(5, 5), [
+/** Asked about line 5, and answered by an agent with no terminal command, whose session can't be opened. */
+const answeredOnLines = conversation('q-without-terminal', linesOfExport(5, 5), [
   answered(
     running('t-without-terminal', 'Is the limit kept per server process?', 8, agentWithoutTerminal.id),
     'Yes. `rateLimit` counts in memory, so each process counts on its own and a restart clears the counts. With two servers, a token gets up to 20 exports a minute.',
@@ -129,4 +129,4 @@ const withoutTerminalCommand = conversation('q-without-terminal', linesOfExport(
   ),
 ])
 
-export const questions = { answeredOnThread, asking, queued, stoppedWithoutAnswer, withoutTerminalCommand }
+export const questions = { answeredOnThread, asking, queued, stoppedWithoutAnswer, answeredOnLines }

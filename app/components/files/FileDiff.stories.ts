@@ -81,13 +81,13 @@ export const AgentPanelOnLines = meta.story({
   decorators: [
     withWorkspace({
       history: questionsHistory,
-      questions: [questions.withoutTerminalCommand],
+      questions: [questions.answeredOnLines],
       setup: () => {
         void agentsPreference.set(agents)
         useAgentQuestions().openPanel({
           kind: 'lines',
           prKey: prs.rateLimit.key,
-          conversationId: questions.withoutTerminalCommand.id,
+          conversationId: questions.answeredOnLines.id,
         })
       },
     }),

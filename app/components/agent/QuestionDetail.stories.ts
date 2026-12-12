@@ -12,6 +12,7 @@ import {
 import { inFrame } from '../../../.storybook/frame'
 import { withWorkspace } from '../../../.storybook/workspace'
 import { agentsPreference } from '~/composables/preferences/settings'
+import { setHerdrInstalled } from '~/composables/useAgentQuestions'
 import QuestionDetail from './QuestionDetail.vue'
 
 const meta = preview.meta({
@@ -41,15 +42,21 @@ export const Asking = meta.story(showing(questions.asking))
 
 export const Answered = meta.story(showing(questions.answeredOnThread))
 
+/** With Herdr installed, the session can be continued in a tab of it too. */
+export const AnsweredWithHerdr = meta.story({
+  args: { conversation: questions.answeredOnThread },
+  decorators: [withWorkspace({ questions: [questions.answeredOnThread], setup: () => setHerdrInstalled(true) })],
+})
+
 export const Queued = meta.story(showing(questions.queued))
 
 export const StoppedWithoutAnswer = meta.story(showing(questions.stoppedWithoutAnswer))
 
 export const WithoutTerminalCommand = meta.story({
-  args: { conversation: questions.withoutTerminalCommand },
+  args: { conversation: questions.answeredOnLines },
   decorators: [
     withWorkspace({
-      questions: [questions.withoutTerminalCommand],
+      questions: [questions.answeredOnLines],
       setup: () => void agentsPreference.set([agentWithoutTerminal]),
     }),
   ],

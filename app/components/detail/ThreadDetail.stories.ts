@@ -33,7 +33,7 @@ import { inFrame } from '../../../.storybook/frame'
 import type { StoryHistory } from '../../../.storybook/platform/tauri'
 import { withWorkspace } from '../../../.storybook/workspace'
 import { useAgentQuestions } from '~/composables/useAgentQuestions'
-import { agentsPreference, replyPlacementPreference } from '~/composables/preferences/settings'
+import { agentsPreference } from '~/composables/preferences/settings'
 import { usePrSummary } from '~/composables/usePrSummary'
 import { useStartingPoint } from '~/composables/useStartingPoint'
 import ThreadDetail from './ThreadDetail.vue'
@@ -165,12 +165,20 @@ export const AgentPanelOpen = meta.story({
   decorators: [askedTheAgent, agentPanelOpen, opened(prs.rateLimit.key, threads.rateCode.key)],
 })
 
-/** A reply placed on the right goes below the thread while the panel is open, as three columns don't fit. */
-export const AgentPanelWithReplyOnTheRight = meta.story({
+/** The panel on a thread not asked about yet, in a repo without a checkout: the agent has nowhere to run. */
+export const AskWithoutCheckout = meta.story({
   decorators: [
-    askedTheAgent,
+    withWorkspace({ setup: () => void agentsPreference.set(agents) }),
     agentPanelOpen,
-    withWorkspace({ setup: () => void replyPlacementPreference.set('right') }),
+    opened(prs.rateLimit.key, threads.rateCode.key),
+  ],
+})
+
+/** The panel on a thread not asked about yet, with no agent set up to answer. */
+export const AskWithoutAgent = meta.story({
+  decorators: [
+    withWorkspace({ history: questionsHistory, files: fileTexts }),
+    agentPanelOpen,
     opened(prs.rateLimit.key, threads.rateCode.key),
   ],
 })

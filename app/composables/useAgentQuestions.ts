@@ -414,6 +414,11 @@ export function openQuestion(conversationId: string) {
   selectedId.value = conversationId
 }
 
+/** Whether Herdr shows as installed, which only the app's start finds out. For stories. */
+export function setHerdrInstalled(installed: boolean) {
+  herdrInstalled.value = installed
+}
+
 /** Puts these in place of the questions in memory, without storing them. For stories. */
 export function setQuestions(seeded: Conversation[]) {
   conversations.value = seeded
