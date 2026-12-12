@@ -99,11 +99,24 @@ const stats = computed(() =>
 
 <template>
   <div class="min-w-0 space-y-1.5">
-    <div v-if="!codeOnly" class="flex items-center gap-2 text-sm text-muted">
-      <CodePath :path="region.path" :lines="lines" @copy="copy(pathWithLines(region.path, lines), 'path and lines')" />
-      <span class="shrink-0">·</span>
-      <span class="min-w-0 truncate">{{ caption }}</span>
-      <PrStats :stats="stats" hide-files class="shrink-0" />
+    <!-- Narrow, as beside a thread, what it is goes below the path, so both stay readable. -->
+    <div v-if="!codeOnly" class="@container">
+      <div
+        class="flex items-center gap-2 text-sm text-muted @max-[30rem]:flex-col @max-[30rem]:items-start @max-[30rem]:gap-0.5"
+      >
+        <div class="flex min-w-0 max-w-full">
+          <CodePath
+            :path="region.path"
+            :lines="lines"
+            @copy="copy(pathWithLines(region.path, lines), 'path and lines')"
+          />
+        </div>
+        <span class="shrink-0 @max-[30rem]:hidden">·</span>
+        <span class="flex min-w-0 items-center gap-2">
+          <span class="min-w-0 truncate @max-[30rem]:whitespace-normal">{{ caption }}</span>
+          <PrStats :stats="stats" hide-files class="shrink-0" />
+        </span>
+      </div>
     </div>
 
     <DetailDiffHunk

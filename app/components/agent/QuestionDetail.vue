@@ -86,29 +86,40 @@ function copyPath(path: string, span: LineSpan | null) {
 
 <template>
   <section class="h-full min-h-0 flex flex-col min-w-0" aria-label="Question">
-    <div class="flex min-h-11 items-center gap-2 border-b border-default px-4 py-1.5">
-      <UIcon name="i-lucide-lock" class="size-4 shrink-0 text-muted" />
-      <span class="flex-1 min-w-0 truncate text-sm text-muted">Only you see this</span>
+    <!-- As the pane narrows, the sentence leaves its lock, then the buttons their labels, Herdr's first. -->
+    <div class="@container flex min-h-11 items-center gap-2 border-b border-default px-4 py-1.5">
+      <AppTooltip text="Only you see this">
+        <UIcon name="i-lucide-lock" class="size-4 shrink-0 text-muted" />
+      </AppTooltip>
+      <span class="min-w-0 truncate text-sm text-muted @max-[38rem]:sr-only">Only you see this</span>
+      <span class="flex-1" />
       <template v-if="sessionCommand">
-        <UButton
-          label="Copy session command"
-          icon="i-lucide-terminal"
-          size="sm"
-          variant="ghost"
-          color="neutral"
-          class="shrink-0"
-          @click="copy(sessionCommand, 'session command')"
-        />
-        <UButton
-          v-if="herdrInstalled"
-          label="Continue in Herdr"
-          icon="i-lucide-square-arrow-out-up-right"
-          size="sm"
-          variant="ghost"
-          color="neutral"
-          class="shrink-0"
-          @click="continueInHerdr"
-        />
+        <AppTooltip text="Copy session command">
+          <UButton
+            label="Copy session command"
+            aria-label="Copy session command"
+            icon="i-lucide-terminal"
+            size="sm"
+            variant="ghost"
+            color="neutral"
+            class="shrink-0"
+            :ui="{ label: '@max-[20rem]:hidden' }"
+            @click="copy(sessionCommand, 'session command')"
+          />
+        </AppTooltip>
+        <AppTooltip v-if="herdrInstalled" text="Continue in Herdr">
+          <UButton
+            label="Continue in Herdr"
+            aria-label="Continue in Herdr"
+            icon="i-lucide-square-arrow-out-up-right"
+            size="sm"
+            variant="ghost"
+            color="neutral"
+            class="shrink-0"
+            :ui="{ label: '@max-[34rem]:hidden' }"
+            @click="continueInHerdr"
+          />
+        </AppTooltip>
       </template>
       <UDropdownMenu :items="menu" :content="{ align: 'end' }">
         <AppTooltip text="More">
@@ -124,7 +135,8 @@ function copyPath(path: string, span: LineSpan | null) {
       :subject="conversation.subject"
       :pr="pr"
     >
-      <blockquote v-if="thread" class="question-subject">
+      <!-- Narrow, the button keeps only its icon, so the file's name stays readable. -->
+      <blockquote v-if="thread" class="question-subject @container">
         <div class="flex items-center gap-1.5 text-sm">
           <DetailMessageAvatar :actor="thread.author" size="card" />
           <span class="shrink-0 font-semibold text-toned">{{ thread.author?.login ?? 'ghost' }}</span>
@@ -133,33 +145,41 @@ function copyPath(path: string, span: LineSpan | null) {
             <CodePath :path="thread.path" :lines="thread.lines" @copy="copyPath(thread.path, thread.lines)" />
           </template>
           <span class="flex-1" />
-          <UButton
-            label="Open in Conversation"
-            icon="i-lucide-arrow-right"
-            size="sm"
-            variant="ghost"
-            color="neutral"
-            class="shrink-0"
-            @click="openThread(thread.view)"
-          />
+          <AppTooltip text="Open in Conversation">
+            <UButton
+              label="Open in Conversation"
+              aria-label="Open in Conversation"
+              icon="i-lucide-arrow-right"
+              size="sm"
+              variant="ghost"
+              color="neutral"
+              class="shrink-0"
+              :ui="{ label: '@max-[30rem]:hidden' }"
+              @click="openThread(thread.view)"
+            />
+          </AppTooltip>
         </div>
         <p v-if="thread.text" class="line-clamp-3 text-sm text-muted select-text">{{ thread.text }}</p>
       </blockquote>
 
-      <blockquote v-else-if="lines" class="question-subject">
+      <blockquote v-else-if="lines" class="question-subject @container">
         <div class="flex items-center gap-1.5 text-sm">
           <span class="shrink-0 font-semibold text-toned">Lines</span>
           <CodePath :path="lines.path" :lines="lines.span" @copy="copyPath(lines.path, lines.span)" />
           <span class="flex-1" />
-          <UButton
-            label="Open in Files"
-            icon="i-lucide-arrow-right"
-            size="sm"
-            variant="ghost"
-            color="neutral"
-            class="shrink-0"
-            @click="openFileIn(conversation.prKey, lines.path)"
-          />
+          <AppTooltip text="Open in Files">
+            <UButton
+              label="Open in Files"
+              aria-label="Open in Files"
+              icon="i-lucide-arrow-right"
+              size="sm"
+              variant="ghost"
+              color="neutral"
+              class="shrink-0"
+              :ui="{ label: '@max-[30rem]:hidden' }"
+              @click="openFileIn(conversation.prKey, lines.path)"
+            />
+          </AppTooltip>
         </div>
         <AgentSnippet
           v-if="lines.region && lines.base"
