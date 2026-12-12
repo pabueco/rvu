@@ -1,7 +1,6 @@
 import { shortSha } from '../domain/words'
-import { FIT_LABELS } from '../views/partList'
 import { placeOfRegion } from './answer'
-import type { Mechanical, Move, Part } from './parts'
+import { FIT_LABELS, type Mechanical, type Move, type Part } from './parts'
 import type { Review } from './review'
 
 const MECHANICAL_LINES: Record<Exclude<Mechanical['kind'], 'rename'>, string> = {

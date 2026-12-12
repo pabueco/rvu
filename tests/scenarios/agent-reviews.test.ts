@@ -5,6 +5,7 @@ import type { ReviewType } from '@core/agents/reviewType'
 import { clipPatch } from '@core/domain/diffHunk'
 import type { Actor, PullRequest } from '@core/domain/types'
 import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
+import type { AgentSegment } from '@core/views/selection'
 import { anna, codeThread, comment, fileChange, me, pr, snapshot } from '@core/testing/builders'
 import { describe, expect, it } from 'vitest'
 import { boot, type App } from './harness/driver'
@@ -1381,6 +1382,49 @@ describe('breakdown', () => {
     expect(again).toBe(id)
     expect(app.questions(1)).toHaveLength(1)
     expect(app.questions(1)[0]!.turns.map(turn => turn.question)).toEqual(['Why 42?', 'And if it is 41?'])
+  })
+
+  /** A Mapping review of PR 1 with p1, done, and Agent › <segment> showing the PR. */
+  async function mappedAndShowing(app: App, segment: AgentSegment) {
+    await app.focus(true)
+    await app.openPr(1)
+    await app.runReview(1, 'm')
+    const mapRun = runIdOf(app, 0)
+    await call(app, mapRun, 'report_part', claim())
+    await call(app, mapRun, 'map_done', {})
+    await call(app, mapRun, 'finish_review', finish)
+    await end(app, mapRun, 0)
+    await app.showTab('agent')
+    await app.showAgentSegment(segment)
+  }
+
+  /** Asks about p1, and the agent answers. Gives the conversation. */
+  async function answeredOnPart(app: App) {
+    const id = await app.askAgent(1, { partId: 'p1' }, 'Why 42?')
+    const runId = runIdOf(app, app.world.agents.started.length - 1)
+    await call(app, runId, 'answer', answerOnLine)
+    await end(app, runId, 0)
+    return app.questions(1).find(conversation => conversation.id === id)!
+  }
+
+  it('an answer on the part Breakdown shows is read at once and doesn’t notify', async () => {
+    const { app, world } = await openWithMaps()
+    await mappedAndShowing(app, 'breakdown')
+    expect(app.selectedPart()).toBe('p1')
+
+    const asked = await answeredOnPart(app)
+
+    expect(asked.readAt).not.toBeNull()
+    expect(world.notifications.map(({ title }) => title)).not.toContainEqual(expect.stringContaining('answered'))
+  })
+
+  it('an answer on a part stays unread while Findings shows', async () => {
+    const { app } = await openWithMaps()
+    await mappedAndShowing(app, 'findings')
+
+    const asked = await answeredOnPart(app)
+
+    expect(asked.readAt).toBeNull()
   })
 
   it('a map-only review’s notification opens Breakdown, even with a newer review going', async () => {

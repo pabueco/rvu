@@ -4,6 +4,13 @@ import { failed, lengthErrors, textOf, type Parsed } from './reviewTools'
 
 export type PartKind = 'claim' | 'unmentioned' | 'mechanical' | 'tests'
 export type FitKind = 'matches' | 'partly' | 'missing'
+
+export const FIT_LABELS: Record<FitKind, string> = {
+  matches: 'Matches',
+  partly: 'Partly',
+  missing: 'Missing',
+}
+
 export type Fit = { kind: 'matches' } | { kind: 'partly' | 'missing'; note: string }
 export type Mechanical = { kind: 'rename'; from: string; to: string } | { kind: 'imports' | 'formatting' | 'other' }
 

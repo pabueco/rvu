@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import type { QuestionSubject } from '@core/agents/conversation'
 import { sectionOf, toCheckText } from '@core/agents/findings'
-import type { Part } from '@core/agents/parts'
+import { FIT_LABELS, type Part } from '@core/agents/parts'
 import type { Review } from '@core/agents/review'
 import { agoText } from '@core/domain/preview'
 import { repoOfPrKey } from '@core/domain/types'
-import { FIT_LABELS, groupOf, mappedLine, PART_GROUP_LABELS } from '@core/views/partList'
+import { groupOf, mappedLine, PART_GROUP_LABELS } from '@core/views/partList'
 import { openFinding } from '~/composables/useAgentFindings'
 import { FIT_BADGES, REVIEW_ICON } from '~/lib/badges'
 import { renderLocally } from '~/lib/localMarkdown'

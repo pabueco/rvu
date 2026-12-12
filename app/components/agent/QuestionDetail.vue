@@ -11,6 +11,7 @@ const props = defineProps<{ conversation: Conversation }>()
 const { remove, sessionCommandOf, openInHerdr, herdrInstalled } = useAgentQuestions()
 const { snapshots, findThread, openThread } = useWorkspace()
 const { shownMap, openPart } = useAgentParts()
+const { reviews } = useAgentReviews()
 const { openFileIn } = useFiles()
 const attempt = useAttempt()
 const copy = useCopy()
@@ -78,19 +79,20 @@ const lines = computed(() => {
 })
 
 /**
- * A part: its title, and its group's icon while its map is the one Breakdown shows, which is also when it
- * can be opened there. A part of an older map keeps a neutral icon.
+ * A part: its title and its group's icon, which turns neutral once its review is gone. It opens in Breakdown
+ * only while its map is the one shown there.
  */
 const part = computed(() => {
   const { subject } = props.conversation
   if (subject.kind !== 'part') return null
 
-  const map = shownMap.value
-  const shown = map?.id === subject.reviewId ? map.parts.find(({ id }) => id === subject.partId) : undefined
+  const review = reviews.value.find(({ id }) => id === subject.reviewId)
+  const found = review?.parts.find(({ id }) => id === subject.partId)
+  const shown = found && shownMap.value?.id === subject.reviewId
 
   return {
     title: subject.title,
-    icon: shown ? PART_ICONS[shown.kind] : 'i-lucide-square-dashed',
+    icon: found ? PART_ICONS[found.kind] : 'i-lucide-square-dashed',
     open: shown ? () => openPart(props.conversation.prKey, subject.reviewId, subject.partId) : null,
   }
 })

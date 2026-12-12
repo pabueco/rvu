@@ -1,7 +1,7 @@
 // What Agent › Breakdown says: the groups of a map's parts, a row's second line, and the closing lines.
 import { sectionOf, type Finding } from '../agents/findings'
 import type { ChangedRange } from '../agents/partChecks'
-import type { FitKind, Part, PartKind } from '../agents/parts'
+import { FIT_LABELS, type Part, type PartKind } from '../agents/parts'
 import type { Region } from '../agents/regions'
 import type { Mapped, Review } from '../agents/review'
 import { pathWithLines } from '../domain/codeLocation'
@@ -14,12 +14,6 @@ export const PART_GROUP_LABELS: Record<PartGroup, string> = {
   unmentioned: 'Not in the description',
   mechanical: 'Mechanical',
   tests: 'Tests',
-}
-
-export const FIT_LABELS: Record<FitKind, string> = {
-  matches: 'Matches',
-  partly: 'Partly',
-  missing: 'Missing',
 }
 
 const GROUP_OF_KIND: Record<PartKind, PartGroup> = {
