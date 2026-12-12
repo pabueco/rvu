@@ -5,6 +5,7 @@ import type { RoleFilter } from '@core/views/roleFilter'
 import { CONTENT_TEXT_SIZE, UI_ZOOM } from '~/lib/displaySize'
 import { SHORTCUTS, type ShortcutId } from '~/lib/shortcuts'
 import { useActivityPage } from './useActivityPage'
+import { useAgentFindings } from './useAgentFindings'
 import { useAgentQuestions } from './useAgentQuestions'
 import { useAppDialogs } from './useAppDialogs'
 import { useAttempt } from './useAttempt'
@@ -52,10 +53,12 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     setContentTextSize,
     runPanelCollapsed,
     setRunPanelCollapsed,
+    agentSegment,
   } = usePreferences()
   const navigation = useThreadNavigation()
   const files = useFiles()
   const questions = useAgentQuestions()
+  const findings = useAgentFindings()
   const onScreen = useThreadAndFileOnScreen()
   const stacks = useStacks()
   const worktreesPage = useWorktreesPage()
@@ -100,6 +103,12 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
       return
     }
     if (currentPr.value && currentStack.value) stacks.page.openFrom(currentPr.value.key)
+  }
+
+  /** The finding Agent › Findings shows, which A, D, R R and C A decide on. */
+  function findingOnScreen() {
+    const onFindings = selection.value.kind === 'pr' && prTab.value === 'agent' && agentSegment.value === 'findings'
+    return onFindings ? findings.selectedFinding.value : null
   }
 
   /** The list in front of the viewer, which `j`, `k` and `n` move through. */
@@ -171,6 +180,12 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     filterMine: () => filterBy('mine'),
     filterReviewing: () => filterBy('reviewing'),
     reply: () => {
+      const finding = findingOnScreen()
+      if (finding) {
+        // The viewer's own PR has nobody to comment to.
+        if (!commands.isMine.value) void attempt(() => findings.toggleComment(finding))
+        return
+      }
       if (onScreen.thread.value) navigation.requestReplyFocus()
     },
     resolve: () => {
@@ -192,8 +207,17 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     editTitle: forStackOr(stackCommands.editName, commands.editTitle),
     editDescription: () => void commands.editDescription(),
     markDone: () => {
+      const finding = findingOnScreen()
+      if (finding) {
+        void attempt(() => findings.toggleDismiss(finding))
+        return
+      }
       const view = onScreen.thread.value
       if (view) void attempt(() => navigation.toggleDone(view))
+    },
+    agree: () => {
+      const finding = findingOnScreen()
+      if (finding) void attempt(() => findings.toggleAgree(finding))
     },
     toggleReplyPlacement: () => void setReplyPlacement(replyPlacement.value === 'right' ? 'bottom' : 'right'),
     toggleSplitPreview: () => void setSplitPreview(!splitPreview.value),
@@ -208,7 +232,11 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     copyPrLink: () => void commands.copyPrLink(),
     copyGitHubLink: () => void commands.copyGitHubLink(),
     copyTitle: forStackOr(stackCommands.copyName, commands.copyTitle),
-    copyForAgent: commands.copyForAgent,
+    copyForAgent: () => {
+      const finding = findingOnScreen()
+      if (finding) void attempt(() => findings.copyForAgent(finding))
+      else commands.copyForAgent()
+    },
     commandBar: () => {
       commandBarOpen.value = true
     },

@@ -32,6 +32,7 @@ import { nowIso, SAVE_DELAY_MS } from '~/lib/time'
 import { autoSendPreference } from './preferences/settings'
 import { usePreferences } from './usePreferences'
 import { useFiles } from './useFiles'
+import { requestAppend } from './useThreadNavigation'
 import { useWorkspace } from './useWorkspace'
 import { services, whenReady } from './workspace/services'
 import { sendChange, type Change, type ChangeResult } from './workspace/unconfirmed'
@@ -129,6 +130,21 @@ async function replaceInDraft(key: string, placeholder: string, insert: string) 
   if (!draft || !edit) return
   scheduleText(key, draft.body.slice(0, edit.from) + edit.insert + draft.body.slice(edit.to), () => draft)
   await flushText(key)
+}
+
+/** Goes after the draft's text. The draft is written straight away, as no editor holds it. */
+async function addToReplyDraft(view: ThreadView, text: string) {
+  const key = view.thread.key
+  await flushText(key)
+
+  const existing = drafts.value.get(key)?.body.trimEnd() ?? ''
+  updateText(view, existing ? `${existing}\n\n${text}` : text)
+  await flushText(key)
+}
+
+/** After the reply's text: through the thread's open box when there is one, else into its draft. */
+async function appendToReply(view: ThreadView, text: string) {
+  if (!(await requestAppend(view.thread.key, text))) await addToReplyDraft(view, text)
 }
 
 async function ensureDraft(view: ThreadView): Promise<Draft> {
@@ -445,6 +461,7 @@ export function useDrafts() {
     saveEdit,
     flushText,
     replaceInDraft,
+    appendToReply,
     sendThreadDraft,
     startNewComment,
     updateNewComment,

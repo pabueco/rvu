@@ -55,6 +55,7 @@ import { nowIso } from '~/lib/time'
 import { herdrOpenTab } from '~/platform/agents'
 import { useAgentFindings } from './useAgentFindings'
 import { needsCheckout, useAgentRuns, type AgentLaunch, type RunSetup } from './useAgentRuns'
+import { useCopy } from './useCopy'
 import { notify } from './useNotifications'
 import { usePreferences } from './usePreferences'
 import { useWindowFocus } from './useWindowFocus'
@@ -471,6 +472,18 @@ async function openInHerdr(reviewId: string) {
   )
 }
 
+/** Agrees, and continues the review's session in Herdr when installed, else copies the command. */
+async function continueInTerminal(finding: Finding) {
+  const { reviewId } = finding.found
+  const command = sessionCommandOf(reviewId)
+  if (!command) return
+
+  const herdr = runs.herdrInstalled.value
+  if (herdr) await openInHerdr(reviewId)
+  else await useCopy()(command, 'session command')
+  await findings.agreeWith(finding, { kind: 'terminal', herdr })
+}
+
 const latestVerdict = (prKey: string, threadKey: string) => newestVerdict(reviewsOf(prKey), threadKey)
 
 const reviewContextOf = (prKey: string): ReviewContext | null =>
@@ -531,6 +544,7 @@ export function useAgentReviews() {
     output,
     sessionCommandOf,
     openInHerdr,
+    continueInTerminal,
     latestVerdict,
     reviewContextOf,
   }

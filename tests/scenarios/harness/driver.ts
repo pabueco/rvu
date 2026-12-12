@@ -5,7 +5,7 @@ import { afterEach, vi } from 'vitest'
 import type { Action } from '@core/actions/action'
 import type { Agent } from '@core/agents/agent'
 import type { Conversation, QuestionSubject } from '@core/agents/conversation'
-import { dismiss, withReason, type DismissReason, type Finding } from '@core/agents/findings'
+import type { DismissReason, Finding, FindingSection } from '@core/agents/findings'
 import type { Review, ThreadVerdict } from '@core/agents/review'
 import type { ReviewType } from '@core/agents/reviewType'
 import { isUnread, runStatus, type RunStatus } from '@core/actions/run'
@@ -22,6 +22,7 @@ import type { SyncProgress } from '@core/sync/engine'
 import type { RepoSuggestion } from '@core/sync/interfaces'
 import { collapseKeys } from '@core/views/collapseKeys'
 import type { CommentFilter, CommentMenu } from '@core/views/diffComments'
+import { decisionLine, foldedByDefault, rowDetail, type HandoffState } from '@core/views/findingList'
 import { filesOf } from '@core/views/fileTree'
 import type { AgentSegment, PrTab, StackTab } from '@core/views/selection'
 import type { WorktreeGroupId } from '@core/views/worktrees'
@@ -367,8 +368,24 @@ export interface App {
   tryAgainReview(reviewId: string): Promise<void>
   /** The review being prepared or running on PR `o/r#<number>`, or null. */
   reviewing(number: number): { typeName: string; since: string; review: Review | null } | null
+  /** Agree on a finding of PR `o/r#<number>`, or undoing it when it's agreed, as A does. */
+  agreeFinding(number: number, key: string): Promise<void>
+  /** Comment on the PR, or Reply in a bot's thread, on a finding. */
+  commentOnFinding(number: number, key: string): Promise<void>
   /** Dismiss on a finding, then a reason and a note. */
   dismissFinding(number: number, key: string, reason: DismissReason, note: string): Promise<void>
+  /** Undo on a decided finding. */
+  undoFinding(number: number, key: string): Promise<void>
+  /** Continue in terminal on a finding of the viewer's own PR. */
+  continueFindingInTerminal(number: number, key: string): Promise<void>
+  /** Copy agreed findings for agent, in the review line's ⋯. */
+  copyAgreedFindings(number: number): Promise<void>
+  /** Where the comment or reply a finding handed off to stands. */
+  findingHandoff(number: number, key: string): HandoffState
+  /** What a finding's row says under its title, and its footer's line after a decision. */
+  findingRow(number: number, key: string): { detail: string; line: string | null }
+  /** Whether a section of PR `o/r#<number>`'s findings is folded. */
+  findingSectionFolded(number: number, section: FindingSection): boolean
   /** A bot thread's newest verdict, from the reviews of PR `o/r#<number>`. */
   latestVerdict(number: number, threadKey: string): { verdict: ThreadVerdict; review: Review } | null
   /** The segment the Agent tab shows. */
@@ -802,6 +819,11 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
   const snapshotOf = (number: number) => {
     const found = workspace.snapshots.value.get(`o/r#${number}`)
     if (!found) throw new Error(`No PR ${number}`)
+    return found
+  }
+  const findingOf = (number: number, key: string) => {
+    const found = agentFindings.findingOf(snapshotOf(number).pr.key, key)
+    if (!found) throw new Error(`No finding ${key} on PR ${number}`)
     return found
   }
   /** Commands act on the PR on screen, which stays put when it's already the one. */
@@ -1317,11 +1339,39 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await untilStarted(agentReviews.tryAgain(reviewId))
     },
     reviewing: number => agentReviews.reviewing(snapshotOf(number).pr.key),
-    async dismissFinding(number, key, reason, note) {
-      const dismissed = (finding: Finding) => withReason(dismiss(finding, new Date().toISOString()), reason, note)
-      await agentFindings.change(snapshotOf(number).pr.key, key, dismissed)
+    async agreeFinding(number, key) {
+      await agentFindings.toggleAgree(findingOf(number, key))
       await settle()
     },
+    async commentOnFinding(number, key) {
+      await agentFindings.toggleComment(findingOf(number, key))
+      await settle()
+    },
+    async dismissFinding(number, key, reason, note) {
+      await agentFindings.toggleDismiss(findingOf(number, key))
+      await agentFindings.setReason(findingOf(number, key), reason, note)
+      await settle()
+    },
+    async undoFinding(number, key) {
+      await agentFindings.undo(findingOf(number, key))
+      await settle()
+    },
+    async continueFindingInTerminal(number, key) {
+      await agentReviews.continueInTerminal(findingOf(number, key))
+      await settle()
+    },
+    async copyAgreedFindings(number) {
+      await agentFindings.copyAgreedForAgent(snapshotOf(number).pr.key)
+      await settle()
+    },
+    findingHandoff: (number, key) => agentFindings.handoffState(findingOf(number, key)),
+    findingRow(number, key) {
+      const finding = findingOf(number, key)
+      const handoff = agentFindings.handoffState(finding)
+      return { detail: rowDetail(finding, handoff), line: decisionLine(finding, handoff) }
+    },
+    findingSectionFolded: (number, section) =>
+      collapsed.isCollapsed(collapseKeys.findingSection(section, snapshotOf(number).pr.key), foldedByDefault(section)),
     latestVerdict: (number, threadKey) => agentReviews.latestVerdict(snapshotOf(number).pr.key, threadKey),
     agentSegment: () => preferences.agentSegment.value,
     newComments: (number, path) =>

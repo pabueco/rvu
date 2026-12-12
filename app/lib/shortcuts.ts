@@ -32,6 +32,7 @@ export type ShortcutId =
   | 'reviewRequestChanges'
   | 'resolve'
   | 'markDone'
+  | 'agree'
   | 'toggleSeen'
   | 'editTitle'
   | 'editDescription'
@@ -149,6 +150,7 @@ export const SHORTCUTS: Shortcut[] = [
   // Shift, because it changes the thread on GitHub for everyone, where `d` only hides it from you.
   { id: 'resolve', keys: 'Shift+D', label: 'Resolve or unresolve on GitHub', group: 'Thread and files' },
   { id: 'markDone', keys: 'D', label: 'Mark done locally, or undo it', group: 'Thread and files' },
+  { id: 'agree', keys: 'A', label: 'Agree with the finding, or undo it', group: 'Thread and files' },
   { id: 'toggleSeen', keys: 'V', label: 'Mark the file seen, or not', group: 'Thread and files' },
   { id: 'toggleWholeFile', keys: 'W', label: 'Show the whole file, or only its changes', group: 'Thread and files' },
 

@@ -1,0 +1,155 @@
+// What Agent › Findings says about each finding: its section, its row's second line and the footer's line.
+import {
+  lastStatus,
+  sectionOf,
+  SECTIONS,
+  sortFindings,
+  type DismissReason,
+  type Finding,
+  type FindingSection,
+  type Handoff,
+} from '../agents/findings'
+import { pathWithLines, placeOf, sideLines } from '../domain/codeLocation'
+import { sameLogin } from '../domain/threadState'
+import type { ThreadView } from '../domain/threadView'
+import type { CommentPlace } from '../domain/types'
+
+/** Where a comment or reply the finding handed off to stands: still a draft, on GitHub, or neither. */
+export type HandoffState = 'draft' | 'sent' | 'none'
+
+export const SECTION_LABELS: Record<FindingSection, string> = {
+  'to-check': 'To check',
+  agreed: 'Agreed',
+  addressed: 'Addressed',
+  dismissed: 'Dismissed',
+}
+
+export const REASON_LABELS: Record<DismissReason, string> = {
+  wrong: "It's wrong",
+  'doesnt-matter': "It doesn't matter",
+  'out-of-scope': 'Out of scope',
+}
+
+/** Addressed and Dismissed need nothing more, so they start folded. */
+export const foldedByDefault = (section: FindingSection) => section === 'addressed' || section === 'dismissed'
+
+const SHORT_SHA_LENGTH = 7
+
+const FIXED_LATER = "Later reviews tell you when it's fixed."
+
+/** The sections that have findings, in order, each with its findings sorted. */
+export function findingSections(findings: readonly Finding[]): { section: FindingSection; findings: Finding[] }[] {
+  const sorted = sortFindings(findings)
+
+  return SECTIONS.map(section => ({
+    section,
+    findings: sorted.filter(finding => sectionOf(finding) === section),
+  })).filter(({ findings: inSection }) => inSection.length > 0)
+}
+
+/** The findings `j` and `k` step through: section order, folded sections left out. */
+export function findingOrder(findings: readonly Finding[], folded: (section: FindingSection) => boolean): Finding[] {
+  return findingSections(findings)
+    .filter(({ section }) => !folded(section))
+    .flatMap(({ findings: inSection }) => inSection)
+}
+
+/** "server/export.ts:20": the first region's path and first line. */
+function firstPlace(finding: Finding): string {
+  const first = finding.regions[0]
+  return first ? pathWithLines(first.path, { start: first.start, end: first.start }) : ''
+}
+
+/** What the handoff became, for the row. */
+function agreedLabel(handoff: Handoff | null, state: HandoffState): string {
+  if (handoff?.kind === 'comment' && state === 'draft') return 'Draft comment'
+  if (handoff?.kind === 'comment' && state === 'sent') return 'You commented'
+  if (handoff?.kind === 'reply' && state === 'draft') return 'Draft reply'
+  if (handoff?.kind === 'reply' && state === 'sent') return 'You replied'
+  return 'Agreed'
+}
+
+/** What the row says before the place, or null for one to check that has nothing to add. */
+function rowLabel(finding: Finding, handoff: HandoffState): string | null {
+  const { decision } = finding
+  const last = lastStatus(finding)
+
+  switch (sectionOf(finding)) {
+    case 'agreed':
+      return agreedLabel(decision?.kind === 'agreed' ? decision.handoff : null, handoff)
+    case 'dismissed': {
+      const reason = decision?.kind === 'dismissed' && decision.reason ? REASON_LABELS[decision.reason] : 'Dismissed'
+      return last?.event === 'seen-again' ? `${reason} · seen again` : reason
+    }
+    case 'addressed': {
+      const verb = last?.event === 'gone' ? 'Gone' : 'Addressed'
+      return last ? `${verb} at ${last.head.slice(0, SHORT_SHA_LENGTH)}` : verb
+    }
+    case 'to-check':
+      return last?.event === 'worse' ? 'Worse since you dismissed it' : null
+  }
+}
+
+/** A row's second line: "server/export.ts:20", "Draft comment · …", "It's wrong · seen again · …". */
+export function rowDetail(finding: Finding, handoff: HandoffState): string {
+  const label = rowLabel(finding, handoff)
+  const place = firstPlace(finding)
+
+  return label ? `${label} · ${place}` : place
+}
+
+function agreedLine(handoff: Handoff | null, state: HandoffState): string {
+  switch (handoff?.kind) {
+    case 'terminal':
+      return handoff.herdr
+        ? 'Agreed. Opened in Herdr.'
+        : 'Agreed. Copied, paste in your terminal to continue the review there.'
+    case 'copy':
+      return 'Agreed. Copied for your agent.'
+    case 'comment':
+      return state === 'sent' ? `Agreed, and you commented. ${FIXED_LATER}` : `Agreed. ${FIXED_LATER}`
+    case 'reply':
+      return state === 'sent' ? `Agreed, and you replied. ${FIXED_LATER}` : `Agreed. ${FIXED_LATER}`
+    default:
+      return `Agreed. ${FIXED_LATER}`
+  }
+}
+
+/** The footer's line after a decision, or null while it's to check or addressed. */
+export function decisionLine(finding: Finding, handoff: HandoffState): string | null {
+  const { decision } = finding
+
+  switch (sectionOf(finding)) {
+    case 'agreed':
+      return agreedLine(decision?.kind === 'agreed' ? decision.handoff : null, handoff)
+    case 'dismissed':
+      return "Moved to Dismissed. Later reviews won't raise it again."
+    default:
+      return null
+  }
+}
+
+/** Whether the viewer has a thread on these lines: their comment went out. */
+export function viewerCommentedOn(
+  views: readonly ThreadView[],
+  viewer: string,
+  path: string,
+  place: CommentPlace,
+): boolean {
+  const lines = sideLines(place)
+
+  return views.some(view => {
+    if (view.thread.path !== path || !sameLogin(view.messages[0]?.actor?.login, viewer)) return false
+
+    const commented = placeOf(view.thread)
+    if (!lines) return commented?.subject === 'file'
+
+    const theirs = sideLines(commented)
+    return theirs !== null && theirs.side === lines.side && theirs.start <= lines.end && lines.start <= theirs.end
+  })
+}
+
+/** Whether the viewer wrote in the thread after `since`. */
+export function viewerRepliedIn(view: ThreadView | null, viewer: string, since: string): boolean {
+  return view?.messages.some(message => sameLogin(message.actor?.login, viewer) && message.at > since) ?? false
+}

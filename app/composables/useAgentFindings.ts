@@ -1,7 +1,29 @@
-import { sectionOf, sortFindings, type Finding } from '@core/agents/findings'
+import {
+  agree,
+  dismiss,
+  sectionOf,
+  sortFindings,
+  undoDecision,
+  withReason,
+  type DismissReason,
+  type Finding,
+  type Handoff,
+} from '@core/agents/findings'
+import { commentPlace, commentText, findingForAgent, findingsForAgent, type RegionCode } from '@core/agents/findingText'
+import type { Region } from '@core/agents/regions'
+import { clipPatch } from '@core/domain/diffHunk'
+import { isAuthor } from '@core/domain/roles'
+import type { PullRequest } from '@core/domain/types'
+import { collapseKeys } from '@core/views/collapseKeys'
+import { viewerCommentedOn, viewerRepliedIn, type HandoffState } from '@core/views/findingList'
+import { nowIso } from '~/lib/time'
 import { agentSegmentPreference } from './preferences/settings'
+import { useCollapsed } from './useCollapsed'
+import { useCopy } from './useCopy'
+import { useDrafts } from './useDrafts'
 import { usePreferences } from './usePreferences'
 import { useWorkspace } from './useWorkspace'
+import { historyOf } from './workspace/history'
 import { services, whenReady } from './workspace/services'
 
 const { setAgentSegment } = usePreferences()
@@ -34,6 +56,134 @@ async function change(prKey: string, key: string, edit: (finding: Finding) => Fi
   const changed = edit(finding)
   await save(changed)
   return changed
+}
+
+/** Changes it as it is now, then opens the section it's in, so it stays in view where it went. */
+async function decide(finding: Finding, edit: (current: Finding) => Finding) {
+  const changed = await change(finding.prKey, finding.key, edit)
+  if (changed) useCollapsed().expand(collapseKeys.findingSection(sectionOf(changed), changed.prKey))
+}
+
+/** Toggles: the same decision again undoes it. */
+const toggleAgree = (finding: Finding) =>
+  decide(finding, current =>
+    current.decision?.kind === 'agreed' ? undoDecision(current) : agree(current, nowIso(), null),
+  )
+
+const toggleDismiss = (finding: Finding) =>
+  decide(finding, current =>
+    current.decision?.kind === 'dismissed' ? undoDecision(current) : dismiss(current, nowIso()),
+  )
+
+/** A comment it handed off to stays: it's the viewer's own writing. */
+const undo = (finding: Finding) => decide(finding, undoDecision)
+
+/** Agrees, saying where the finding went from here. */
+const agreeWith = (finding: Finding, handoff: Handoff) => decide(finding, current => agree(current, nowIso(), handoff))
+
+async function setReason(finding: Finding, reason: DismissReason | null, note: string) {
+  await change(finding.prKey, finding.key, current => withReason(current, reason, note))
+}
+
+function prOf(prKey: string): PullRequest {
+  const pr = useWorkspace().snapshots.value.get(prKey)?.pr
+  if (!pr) throw new Error('That PR isn’t stored any more.')
+  return pr
+}
+
+/** The file's patch between the commits the finding was found at. */
+async function patchOf(repo: string, { found }: Finding, path: string): Promise<string | null> {
+  const files = await historyOf(repo).diff(found.base, found.head)
+  return files.find(file => file.path === path)?.patch ?? null
+}
+
+/** A reply in the thread the finding repeats, else a new comment on its first region. Nothing goes to GitHub. */
+async function startComment(finding: Finding): Promise<Handoff> {
+  const text = commentText(finding)
+  const { threadKey } = finding
+  if (threadKey) {
+    const view = useWorkspace().findThread(threadKey)
+    if (!view) throw new Error('That thread isn’t there any more.')
+    await useDrafts().appendToReply(view, text)
+    return { kind: 'reply', threadKey }
+  }
+
+  // A finding has at least one region.
+  const first = finding.regions[0]!
+  const pr = prOf(finding.prKey)
+  const place = commentPlace(first, await patchOf(pr.repo, finding, first.path))
+  const draftKey = await useDrafts().startNewComment(pr, first.path, place, text)
+  return { kind: 'comment', draftKey, path: first.path, place }
+}
+
+/** Agrees and drafts a comment on the first region, or a reply in its linked thread. Again, undoes; the draft stays. */
+async function toggleComment(finding: Finding) {
+  const handoff = finding.decision?.kind === 'agreed' ? finding.decision.handoff : null
+  if (handoff?.kind === 'comment' || handoff?.kind === 'reply') return undo(finding)
+
+  await agreeWith(finding, await startComment(finding))
+}
+
+/** Derived, never stored: the draft is the viewer's to send or drop, and GitHub has what went out. */
+function handoffState(finding: Finding): HandoffState {
+  const { decision } = finding
+  const handoff = decision?.kind === 'agreed' ? decision.handoff : null
+  if (!decision || (handoff?.kind !== 'comment' && handoff?.kind !== 'reply')) return 'none'
+
+  const { drafts } = useDrafts()
+  const { viewer, threads, findThread } = useWorkspace()
+  const login = viewer.value?.login
+  if (handoff.kind === 'comment') {
+    if (drafts.value.has(handoff.draftKey)) return 'draft'
+    const views = threads.value.filter(view => view.pr.key === finding.prKey)
+    return login && viewerCommentedOn(views, login, handoff.path, handoff.place) ? 'sent' : 'none'
+  }
+
+  if (drafts.value.has(handoff.threadKey)) return 'draft'
+  return login && viewerRepliedIn(findThread(handoff.threadKey), login, decision.at) ? 'sent' : 'none'
+}
+
+/** As `AgentSnippet` shows it: the diff clipped to it when the PR changed it, else its lines. Null when unreadable. */
+async function regionCode(repo: string, finding: Finding, region: Region): Promise<RegionCode | null> {
+  try {
+    if (region.changed) {
+      const patch = await patchOf(repo, finding, region.path)
+      const hunk = patch && clipPatch(patch, region.at === 'head' ? 'new' : 'old', region.start, region.end)
+      // Lines picked in the diff's expanded context are in no hunk.
+      if (hunk) return { kind: 'diff', text: hunk }
+    }
+
+    const text = await historyOf(repo).fileText(region.commit, region.path)
+    if (text === null) return null
+
+    const lines = text.split('\n').slice(region.start - 1, region.end)
+    return { kind: 'code', text: lines.join('\n') }
+  } catch {
+    // The checkout is gone, or the commit isn't served any more: the finding goes without its code.
+    return null
+  }
+}
+
+async function textForAgent(finding: Finding, pr: PullRequest): Promise<string> {
+  const read = finding.regions.map(async region => [region, await regionCode(pr.repo, finding, region)] as const)
+  const codes = new Map(await Promise.all(read))
+  return findingForAgent(finding, pr, region => codes.get(region) ?? null)
+}
+
+/** On the viewer's own PR it also agrees: the agent it goes to is there to fix it. */
+async function copyForAgent(finding: Finding) {
+  const pr = prOf(finding.prKey)
+  await useCopy()(await textForAgent(finding, pr), 'finding for an agent', { showText: false })
+
+  const viewer = useWorkspace().viewer.value
+  if (viewer && isAuthor(pr, viewer)) await agreeWith(finding, { kind: 'copy' })
+}
+
+async function copyAgreedForAgent(prKey: string) {
+  const pr = prOf(prKey)
+  const agreed = sortFindings(findingsOf(prKey).filter(finding => sectionOf(finding) === 'agreed'))
+  const texts = await Promise.all(agreed.map(finding => textForAgent(finding, pr)))
+  await useCopy()(findingsForAgent(texts), 'agreed findings for an agent', { showText: false })
 }
 
 /** The current PR's findings, as the list orders them. */
@@ -95,5 +245,14 @@ export function useAgentFindings() {
     toCheckCount,
     add: save,
     change,
+    handoffState,
+    toggleAgree,
+    toggleDismiss,
+    toggleComment,
+    setReason,
+    undo,
+    agreeWith,
+    copyForAgent,
+    copyAgreedForAgent,
   }
 }

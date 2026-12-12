@@ -2,6 +2,7 @@
 // to: a PR key ("owner/name#12") for a PR or a stack, which is named after its root PR,
 // or a repo for a repo's own sections. That ending is enough to forget a key once its
 // PR or repo is gone, without storing anything beside it.
+import type { FindingSection } from '../agents/findings'
 import type { CheckKind } from '../domain/types'
 import type { PrRole } from '../domain/roles'
 import type { Turn } from '../domain/stackTurn'
@@ -23,6 +24,8 @@ export const collapseKeys = {
   unchangedFiles: (prKey: string) => `files-unchanged:${prKey}`,
   /** The threads quiet since the starting point, folded by default. */
   quietThreads: (prKey: string) => `threads-quiet:${prKey}`,
+  /** A section of a PR's findings on its Agent tab. */
+  findingSection: (section: FindingSection, prKey: string) => `findings:${section}:${prKey}`,
   /** A group of links, the same on every PR. */
   links: (sourceId: string) => `links:${sourceId}`,
   checks: (kind: CheckKind) => `checks:${kind}`,

@@ -1,6 +1,8 @@
 import type { Agent } from '@core/agents/agent'
-import { sectionOf } from '@core/agents/findings'
+import { sectionOf, type Finding } from '@core/agents/findings'
+import { commentText, findingForAgent } from '@core/agents/findingText'
 import type { ReviewType } from '@core/agents/reviewType'
+import { clipPatch } from '@core/domain/diffHunk'
 import type { Actor, PullRequest } from '@core/domain/types'
 import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
 import { anna, codeThread, comment, fileChange, me, pr, snapshot } from '@core/testing/builders'
@@ -74,13 +76,16 @@ const checkFinding = (extra: Record<string, unknown> = {}) =>
 const finish = { summary: 'It changes the answer.', notCovered: '' }
 
 /**
- * The viewer's PR 1 at `h1`, with `first`, Anna's thread on `a.ts:1`, and `bot`, an open coderabbit thread
- * on `a.ts` 3–4. The checkout has `h2`, a push on `h1`, and `h3`, the PR rebased onto `base2`. Agent `a`
- * runs review type `t`, Thorough.
+ * The viewer's PR 1 at `h1`, or with `reviewing` Anna's, which asks the viewer for a review. It has `first`,
+ * Anna's thread on `a.ts:1`, and `bot`, an open coderabbit thread on `a.ts` 3–4. The checkout has `h2`, a
+ * push on `h1`, and `h3`, the PR rebased onto `base2`. Agent `a` runs review type `t`, Thorough. Herdr is
+ * installed unless told otherwise.
  */
-async function openApp() {
+async function openApp({ reviewing = false, herdr = true }: { reviewing?: boolean; herdr?: boolean } = {}) {
   const world = createWorld()
-  const pullRequest = pr(1, { title: 'Fix login', author: me })
+  world.agents.herdrInstalled = herdr
+  const asked = { author: anna, reviewRequests: [{ kind: 'user' as const, login: me.login }] }
+  const pullRequest = pr(1, { title: 'Fix login', ...(reviewing ? asked : { author: me }) })
   const first = codeThread(pullRequest, 'T1', { path: 'a.ts', lineRange: { start: 1, end: 1 } })
   const bot = codeThread(pullRequest, 'T2', { path: 'a.ts', lineRange: { start: 3, end: 4 } })
   world.github.seed(
@@ -642,5 +647,218 @@ describe('follow-ups on a finding', () => {
 
     expect(app.questions(1).find(conversation => conversation.id === id)?.readAt).not.toBeNull()
     expect(world.notifications.map(({ title }) => title)).not.toContainEqual(expect.stringContaining('answered'))
+  })
+})
+
+/** A finding on `b.ts` 2–3, of which only line 2 is in the diff's hunk. */
+const checkToEnd = () => checkFinding({ regions: [{ ...checkLine, end: 3 }] })
+
+/** The viewer's PR checked out in their own folder, which reviews run in. */
+function checkedOutHere(app: App, pullRequest: PullRequest) {
+  app.world.git.setWorktrees(CHECKOUT, [
+    { path: CHECKOUT, head: 'base', branch: 'main' },
+    { path: OWN_FOLDER, head: pullRequest.headOid, branch: pullRequest.headRef },
+  ])
+  app.world.agents.nextSnapshot = 'snap'
+}
+
+/** PR 1 on screen, on Agent › Findings, with the first finding to check selected. */
+async function onFindings(app: App) {
+  await app.openPr(1)
+  await app.showTab('agent')
+}
+
+const handoffOf = (f: Finding) => (f.decision?.kind === 'agreed' ? f.decision.handoff : null)
+
+describe('deciding on findings', () => {
+  it('comment on the PR agrees and starts a draft comment on the first region with the finding’s text', async () => {
+    const { app } = await openApp({ reviewing: true })
+    await reviewed(app, [checkToEnd()])
+
+    await app.commentOnFinding(1, 'f1')
+
+    const f1 = app.findings(1)[0]!
+    expect(app.newComments(1, 'b.ts')).toEqual([
+      { place: { subject: 'lines', side: 'new', startSide: 'new', start: 2, end: 2 }, body: commentText(f1) },
+    ])
+    expect(sectionOf(f1)).toBe('agreed')
+    expect(handoffOf(f1)).toMatchObject({ kind: 'comment', path: 'b.ts' })
+    expect(app.findingHandoff(1, 'f1')).toBe('draft')
+    expect(app.findingRow(1, 'f1')).toEqual({
+      detail: 'Draft comment · b.ts:2',
+      line: "Agreed. Later reviews tell you when it's fixed.",
+    })
+  })
+
+  it('a finding that repeats a bot replies in its thread instead', async () => {
+    const { app, bot } = await openApp({ reviewing: true })
+    await reviewed(app, [finding({ regions: [{ ...answerLine, end: 4 }] })])
+
+    await app.commentOnFinding(1, 'f1')
+
+    const f1 = app.findings(1)[0]!
+    expect(app.draftText(bot.key)?.endsWith(commentText(f1))).toBe(true)
+    expect(handoffOf(f1)).toEqual({ kind: 'reply', threadKey: bot.key })
+    expect(app.findingRow(1, 'f1').detail).toBe('Draft reply · a.ts:3')
+  })
+
+  it('undo after commenting keeps the draft', async () => {
+    const { app } = await openApp({ reviewing: true })
+    await reviewed(app, [checkToEnd()])
+    await app.commentOnFinding(1, 'f1')
+
+    await app.undoFinding(1, 'f1')
+
+    expect(sectionOf(app.findings(1)[0]!)).toBe('to-check')
+    expect(app.newComments(1, 'b.ts')).toHaveLength(1)
+  })
+
+  it('once the comment is on GitHub, the row says You commented', async () => {
+    const { app } = await openApp({ reviewing: true })
+    await reviewed(app, [checkToEnd()])
+    await app.commentOnFinding(1, 'f1')
+    const handoff = handoffOf(app.findings(1)[0]!)
+    if (handoff?.kind !== 'comment') throw new Error('No comment was started')
+
+    expect(await app.sendComment(handoff.draftKey)).toBe(true)
+
+    expect(app.newComments(1, 'b.ts')).toEqual([])
+    expect(app.findingHandoff(1, 'f1')).toBe('sent')
+    expect(app.findingRow(1, 'f1').detail).toMatch(/^You commented/)
+    expect(app.findingRow(1, 'f1').line).toBe("Agreed, and you commented. Later reviews tell you when it's fixed.")
+  })
+
+  it('dismiss acts at once; the reason and note go to later reviews', async () => {
+    const { app } = await openApp()
+    await reviewed(app, [finding()])
+    expect(app.findingSectionFolded(1, 'dismissed')).toBe(true)
+
+    await app.dismissFinding(1, 'f1', 'wrong', 'reads the first page first')
+
+    expect(sectionOf(app.findings(1)[0]!)).toBe('dismissed')
+    expect(app.findingSectionFolded(1, 'dismissed')).toBe(false)
+
+    await app.runReview(1, 't')
+
+    expect(findingsJson(app, 1)).toMatchObject([
+      { key: 'f1', decision: 'dismissed', reason: "it's wrong", note: 'reads the first page first' },
+    ])
+  })
+
+  it("pressing a decision's key again undoes it; the finding stays selected", async () => {
+    const { app } = await openApp({ reviewing: true })
+    await reviewed(app, [finding()])
+    await onFindings(app)
+    expect(app.selectedFinding()).toBe('f1')
+
+    await app.shortcut('agree')
+
+    expect(sectionOf(app.findings(1)[0]!)).toBe('agreed')
+    expect(app.selectedFinding()).toBe('f1')
+
+    await app.shortcut('agree')
+
+    expect(sectionOf(app.findings(1)[0]!)).toBe('to-check')
+
+    await app.shortcut('markDone')
+
+    expect(sectionOf(app.findings(1)[0]!)).toBe('dismissed')
+    expect(app.selectedFinding()).toBe('f1')
+
+    await app.shortcut('markDone')
+
+    expect(sectionOf(app.findings(1)[0]!)).toBe('to-check')
+
+    await app.shortcut('reply')
+
+    expect(handoffOf(app.findings(1)[0]!)).toMatchObject({ kind: 'reply' })
+
+    await app.shortcut('reply')
+
+    expect(sectionOf(app.findings(1)[0]!)).toBe('to-check')
+  })
+
+  it('on your own PR, R R does nothing', async () => {
+    const { app } = await openApp()
+    await reviewed(app, [checkToEnd()])
+    await onFindings(app)
+
+    await app.shortcut('reply')
+
+    expect(sectionOf(app.findings(1)[0]!)).toBe('to-check')
+    expect(app.newComments(1, 'b.ts')).toEqual([])
+  })
+
+  it('continue in terminal on your own PR copies the command without Herdr', async () => {
+    const { app, world, pullRequest } = await openApp({ herdr: false })
+    checkedOutHere(app, pullRequest)
+    await reviewed(app, [finding()])
+    const { sessionId } = app.reviews(1)[0]!
+
+    await app.continueFindingInTerminal(1, 'f1')
+
+    expect(world.copied).toEqual([`cd '${OWN_FOLDER}' && a resume "${sessionId}"`])
+    expect(world.agents.herdrTabs).toEqual([])
+    expect(sectionOf(app.findings(1)[0]!)).toBe('agreed')
+    expect(app.findingRow(1, 'f1').line).toBe('Agreed. Copied, paste in your terminal to continue the review there.')
+  })
+
+  it('continue in terminal on your own PR opens Herdr when it is installed', async () => {
+    const { app, world, pullRequest } = await openApp()
+    checkedOutHere(app, pullRequest)
+    await reviewed(app, [finding()])
+    const { sessionId } = app.reviews(1)[0]!
+
+    await app.continueFindingInTerminal(1, 'f1')
+
+    expect(world.agents.herdrTabs).toEqual([
+      { name: 'Review · Thorough · #1', folder: OWN_FOLDER, command: `a resume "${sessionId}"` },
+    ])
+    expect(world.copied).toEqual([])
+    expect(app.findingRow(1, 'f1').line).toBe('Agreed. Opened in Herdr.')
+  })
+
+  it('copy for agent on your own PR agrees and copies the finding with its code', async () => {
+    const { app, world, pullRequest } = await openApp()
+    checkedOutHere(app, pullRequest)
+    await reviewed(app, [finding()])
+    await onFindings(app)
+
+    await app.shortcut('copyForAgent')
+
+    const f1 = app.findings(1)[0]!
+    expect(world.copied).toHaveLength(1)
+    expect(world.copied[0]).toBe(
+      findingForAgent(f1, pullRequest, () => ({ kind: 'diff', text: clipPatch(aAtH1.patch!, 'new', 3, 3)! })),
+    )
+    expect(world.copied[0]).toContain('```diff\n')
+    expect(handoffOf(f1)).toEqual({ kind: 'copy' })
+    expect(app.findingRow(1, 'f1').line).toBe('Agreed. Copied for your agent.')
+  })
+
+  it('copy agreed findings for agent', async () => {
+    const { app, world } = await openApp()
+    await reviewed(app, [finding(), checkFinding()])
+    await app.agreeFinding(1, 'f1')
+    await app.agreeFinding(1, 'f2')
+
+    await app.copyAgreedFindings(1)
+
+    const parts = world.copied[0]!.split('\n\n---\n\n')
+    expect(parts).toHaveLength(2)
+    expect(parts[0]).toMatch(/^Regression: The answer is off by one/)
+    expect(parts[1]).toMatch(/^Bug: The check always passes/)
+  })
+
+  it("on someone else's PR, C A copies without deciding", async () => {
+    const { app, world } = await openApp({ reviewing: true })
+    await reviewed(app, [finding()])
+    await onFindings(app)
+
+    await app.shortcut('copyForAgent')
+
+    expect(world.copied).toHaveLength(1)
+    expect(world.copied[0]).toMatch(/^Regression: The answer is off by one \(PR #1, found at h1\)/)
+    expect(sectionOf(app.findings(1)[0]!)).toBe('to-check')
   })
 })

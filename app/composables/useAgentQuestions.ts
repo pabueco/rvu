@@ -30,7 +30,6 @@ import { reportedSession, type ToolCall, type ToolReply } from '@core/agents/mcp
 import { followUpPrompt, questionPrompt, subjectText } from '@core/agents/prompt'
 import { questionFile } from '@core/agents/runFolder'
 import { subjectLabel, subjectPlace } from '@core/agents/subject'
-import type { ThreadView } from '@core/domain/threadView'
 import type { NewCommentAnchor, PullRequest } from '@core/domain/types'
 import { stepItem } from '@core/views/navigation'
 import { isQuestion } from '@core/views/questionList'
@@ -43,7 +42,6 @@ import { needsCheckout, useAgentRuns, type RunSetup } from './useAgentRuns'
 import { useDrafts } from './useDrafts'
 import { notify } from './useNotifications'
 import { usePreferences } from './usePreferences'
-import { requestAppend } from './useThreadNavigation'
 import { useWindowFocus } from './useWindowFocus'
 import { useWorkspace } from './useWorkspace'
 import { services, whenReady } from './workspace/services'
@@ -413,17 +411,6 @@ function answerOf(conversationId: string, turnId: string) {
   return conversation && answer?.text ? { conversation, text: answer.text, regions: answer.regions } : null
 }
 
-/** Goes after the draft's text. The draft is written straight away, as no editor holds it. */
-async function addToReplyDraft(view: ThreadView, text: string) {
-  const { drafts, updateText, flushText } = useDrafts()
-  const key = view.thread.key
-  await flushText(key)
-
-  const existing = drafts.value.get(key)?.body.trimEnd() ?? ''
-  updateText(view, existing ? `${existing}\n\n${text}` : text)
-  await flushText(key)
-}
-
 const output = (turn: Turn) => (turn.runId ? runs.runOutput(turn.runId) : Promise.resolve(''))
 
 const unreadCount = (prKey: string) =>
@@ -515,8 +502,7 @@ export function useAgentQuestions() {
     const view = useWorkspace().findThread(subject.threadKey)
     if (!view) throw new Error('That thread isn’t there any more.')
 
-    const text = answerForGitHub(answer)
-    if (!(await requestAppend(subject.threadKey, text))) await addToReplyDraft(view, text)
+    await useDrafts().appendToReply(view, answerForGitHub(answer))
     // Said either way: the box that took it can be out of sight, beside a file in a long diff.
     toast.add({ title: `Added to your reply in ${subjectLabel(subject, view)}` })
   }
