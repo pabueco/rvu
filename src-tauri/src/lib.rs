@@ -5,6 +5,7 @@ mod db;
 mod drive;
 mod editor;
 mod github;
+mod mcp;
 #[cfg(target_os = "macos")]
 mod mouse_nav;
 mod runs;
@@ -27,6 +28,7 @@ use agent_runs::AgentRuns;
 use agent_worktrees::{AgentPaths, AgentWorktree, AgentWorktreeEntry};
 use db::{Db, Statement};
 use github::{GitHub, GithubRequest, GithubResponse};
+use mcp::{Mcp, ToolReply};
 use runs::{PipedSpec, RunSpec, RunStatus, Runs};
 use serde_json::{Map, Value};
 use tauri::ipc::{Channel, InvokeResponseBody};
@@ -413,6 +415,33 @@ async fn agent_run_dir_write(
     agent_runs::write_run_dir(&paths.runs, &run_id, &files).map(|dir| dir.display().to_string())
 }
 
+#[tauri::command]
+async fn mcp_port(mcp: State<'_, Mcp>) -> Result<u16, String> {
+    Ok(mcp.port())
+}
+
+#[tauri::command]
+async fn mcp_open(
+    mcp: State<'_, Mcp>,
+    token: String,
+    run_id: String,
+    tools: Vec<Value>,
+) -> Result<(), String> {
+    mcp.open(token, run_id, tools)
+}
+
+#[tauri::command]
+async fn mcp_close(mcp: State<'_, Mcp>, token: String) -> Result<(), String> {
+    mcp.close(&token);
+    Ok(())
+}
+
+#[tauri::command]
+async fn mcp_reply(mcp: State<'_, Mcp>, call_id: String, reply: ToolReply) -> Result<(), String> {
+    mcp.reply(&call_id, reply);
+    Ok(())
+}
+
 /// Stops action runs and agent runs together, so quitting waits one grace period, not two.
 fn cancel_every_run(app: &AppHandle) {
     std::thread::scope(|scope| {
@@ -640,6 +669,10 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         agent_run_output,
         agent_runs_prune,
         agent_run_dir_write,
+        mcp_port,
+        mcp_open,
+        mcp_close,
+        mcp_reply,
         app_quit,
         app_restart,
         tray::menu_bar_configure,
@@ -695,6 +728,10 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         agent_run_output,
         agent_runs_prune,
         agent_run_dir_write,
+        mcp_port,
+        mcp_open,
+        mcp_close,
+        mcp_reply,
         app_quit,
         app_restart,
         tray::menu_bar_configure
@@ -736,6 +773,11 @@ pub fn run() {
             let agent_paths = AgentPaths::new(&dir)?;
             app.manage(AgentRuns(Runs::new(agent_paths.runs.clone())));
             app.manage(agent_paths);
+            let handle = app.handle().clone();
+            let mcp = Mcp::start(&dir.join("mcp-port"), mcp::CALL_TIMEOUT, move |call| {
+                let _ = handle.emit_to(MAIN_WINDOW, "mcp-call", call);
+            })?;
+            app.manage(mcp);
 
             if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
                 fit_to_screen(&window);
