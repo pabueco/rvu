@@ -16,8 +16,10 @@ const props = withDefaults(
     fold?: 'end' | 'start'
     /** One column whatever the layout setting. */
     unified?: boolean
+    /** What the code is, for screen readers. */
+    label?: string
   }>(),
-  { fold: 'end' },
+  { fold: 'end', label: 'Code this thread is about' },
 )
 
 const bodyCount = computed(() => parseDiffHunk(props.hunk).filter(l => l.type !== 'hunk').length)
@@ -50,7 +52,7 @@ const highlight = computed(() => {
 </script>
 
 <template>
-  <CodeDiff label="Code this thread is about" :patch="patch" :highlight="highlight" :unified="unified">
+  <CodeDiff :label="label" :patch="patch" :highlight="highlight" :unified="unified">
     <!-- Looks like the diff's own separators, which show hidden lines in the Files tab. -->
     <button
       v-if="bodyCount > VISIBLE_LINES"

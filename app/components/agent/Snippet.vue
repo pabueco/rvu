@@ -108,6 +108,7 @@ const stats = computed(() =>
 
     <DetailDiffHunk
       v-if="snippet.kind === 'changed'"
+      label="Code the agent points at"
       :hunk="snippet.hunk"
       :path="region.path"
       :range="null"

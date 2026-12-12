@@ -98,9 +98,10 @@ async function toggleOutput() {
       </template>
       <MarkdownBody :html="answerHtml" variant="comment" />
       <div v-if="commits && answer.regions.length" class="mt-4 space-y-3">
+        <!-- By place in the answer, which is stored and never reordered: two regions can start on one line. -->
         <AgentSnippet
-          v-for="region in answer.regions"
-          :key="`${region.at}:${region.path}:${region.start}`"
+          v-for="(region, index) in answer.regions"
+          :key="index"
           :region="region"
           :repo="repo"
           :base="commits.base"
