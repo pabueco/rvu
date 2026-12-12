@@ -232,8 +232,11 @@ const review = (over: Partial<Review> = {}): Review => ({
 })
 
 describe('reviewLine', () => {
-  it('says how long a running review has been going', () => {
-    expect(reviewLine(review(), NOW)).toBe('Agent is reviewing · 14:00')
+  it('says how long a running review has been going, in whole minutes', () => {
+    expect(reviewLine(review(), NOW)).toBe('Agent is reviewing · 14m')
+    expect(reviewLine(review({ startedAt: '2026-12-12T10:11:30Z' }), NOW)).toBe('Agent is reviewing · <1m')
+    expect(reviewLine(review({ startedAt: '2026-12-12T10:10:59Z' }), NOW)).toBe('Agent is reviewing · 1m')
+    expect(reviewLine(review({ startedAt: '2026-12-12T08:47:00Z' }), NOW)).toBe('Agent is reviewing · 85m')
   })
 
   it('names what a done review read, and when it ended', () => {
@@ -254,12 +257,14 @@ describe('notCoveredLine', () => {
   const finished = (startedAt: string, notCovered: string) =>
     review({ status: 'done', startedAt, finished: { summary: 's', notCovered } })
 
-  it('is what the newest finished review didn’t cover', () => {
-    const older = finished('2026-12-12T09:00:00Z', 'Didn’t cover the docs.')
-    const newer = finished('2026-12-12T10:00:00Z', 'Didn’t cover admin/report.ts.')
+  it('says what the newest finished review didn’t cover', () => {
+    const older = finished('2026-12-12T09:00:00Z', 'the docs.')
+    const newer = finished('2026-12-12T10:00:00Z', 'admin/report.ts, which uses these helpers but isn’t in this PR.')
     const failedSince = review({ status: 'failed', startedAt: '2026-12-12T11:00:00Z' })
 
-    expect(notCoveredLine([newer, older, failedSince])).toBe('Didn’t cover admin/report.ts.')
+    expect(notCoveredLine([newer, older, failedSince])).toBe(
+      'Didn’t cover admin/report.ts, which uses these helpers but isn’t in this PR.',
+    )
   })
 
   it('is null when it covered everything, or none finished', () => {

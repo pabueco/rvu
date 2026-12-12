@@ -56,20 +56,21 @@ export const Running = meta.story({
   ],
 })
 
-/** Every section: one comment still a draft, and Dismissed opened, with one seen again. */
-export const ToCheckAndDismissed = meta.story({
-  decorators: [
-    withWorkspace({
-      reviews: [thoroughReview],
-      findings: [f1Commented, findings.f2, findings.f3, findings.f4, f5SeenAgain, findings.f6],
-      drafts: [f1Draft],
-      setup: () => {
-        useCollapsed().expand(collapseKeys.findingSection('dismissed', prs.rateLimit.key))
-        useAgentFindings().selectedKey.value = 'f2'
-      },
-    }),
-  ],
+const everySection = withWorkspace({
+  reviews: [thoroughReview],
+  findings: [f1Commented, findings.f2, findings.f3, findings.f4, f5SeenAgain, findings.f6],
+  drafts: [f1Draft],
+  setup: () => {
+    useCollapsed().expand(collapseKeys.findingSection('dismissed', prs.rateLimit.key))
+    useAgentFindings().selectedKey.value = 'f2'
+  },
 })
+
+/** Every section: one comment still a draft, and Dismissed opened, with one seen again. */
+export const ToCheckAndDismissed = meta.story({ decorators: [everySection] })
+
+/** As narrow as the app lets the middle pane get: the review line's text gives way to its buttons. */
+export const NarrowPane = meta.story({ decorators: [inFrame('w-[260px] h-[760px]'), everySection] })
 
 /** The agent ended before finishing: what it reported stays, and Try again starts from it. */
 export const ReviewFailed = meta.story({

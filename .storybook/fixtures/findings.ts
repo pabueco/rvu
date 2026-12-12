@@ -40,7 +40,7 @@ export const thoroughReview: Review = {
   exitCode: 0,
   finished: {
     summary: 'Exports stream now. A failure halfway is the one regression.',
-    notCovered: 'Didn’t cover admin/report.ts, which uses these helpers but isn’t in this PR.',
+    notCovered: 'admin/report.ts, which uses these helpers but isn’t in this PR.',
   },
   verdicts: [],
   readAt: minutesAgo(11),

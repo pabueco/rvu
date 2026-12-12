@@ -53,7 +53,7 @@ const menu = computed((): DropdownMenuItem[][] => {
     disabled: !anyAgreed,
     onSelect: () => void attempt(() => copyAgreedForAgent(props.pr.key)),
   }
-  return [[agreed], session]
+  return [[agreed], session].filter(group => group.length > 0)
 })
 
 const stop = () => void attempt(() => stopReview(props.pr.key))
@@ -103,7 +103,7 @@ async function toggleOutput(review: Review) {
     <template v-else-if="last">
       <!-- Close together, as its ghost buttons bring their own padding, so the line keeps room for its words. -->
       <div class="flex min-h-8 items-center gap-1">
-        <span class="min-w-0 truncate text-muted">{{ lastText }}</span>
+        <span class="min-w-0 truncate text-muted" :title="lastText">{{ lastText }}</span>
         <InlineTag v-if="exit" class="shrink-0 font-mono text-muted">{{ exit }}</InlineTag>
         <span class="flex-1" />
 

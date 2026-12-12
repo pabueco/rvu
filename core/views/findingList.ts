@@ -18,7 +18,6 @@ import { sameLogin } from '../domain/threadState'
 import { shortSha } from '../domain/words'
 import type { ThreadView } from '../domain/threadView'
 import type { CommentPlace } from '../domain/types'
-import { formatElapsed } from './runList'
 
 /** Where a comment or reply the finding handed off to stands: still a draft, on GitHub, or neither. */
 export type HandoffState = 'draft' | 'sent' | 'none'
@@ -135,13 +134,19 @@ export function rowMark(finding: Finding, handoff: HandoffState): FindingMark | 
   return section
 }
 
-/** The line on top of the findings: "Agent is reviewing · 3:04", "Thorough · 4f2a1c9 · 12m ago". */
+/** "3m", or "<1m" in its first minute: a review takes minutes, so seconds would only flicker. */
+function minutesSince(startedAt: string, now: number): string {
+  const minutes = Math.floor((now - Date.parse(startedAt)) / 60_000)
+  return minutes < 1 ? '<1m' : `${minutes}m`
+}
+
+/** The line on top of the findings: "Agent is reviewing · 3m", "Thorough · 4f2a1c9 · 12m ago". */
 export function reviewLine(review: Review, now: number): string {
   const { typeName } = review
 
   switch (review.status) {
     case 'running':
-      return `Agent is reviewing · ${formatElapsed(now - Date.parse(review.startedAt))}`
+      return `Agent is reviewing · ${minutesSince(review.startedAt, now)}`
     case 'done': {
       // A snapshot of the viewer's checkout was never pushed, so its SHA would name nothing they know.
       const read = review.own ? 'your checkout' : shortSha(review.head)
@@ -156,10 +161,10 @@ export function reviewLine(review: Review, now: number): string {
   }
 }
 
-/** What the newest finished review says it didn't cover, or null when it covered everything. */
+/** "Didn’t cover …": what the newest finished review says it left out, or null when it covered everything. */
 export function notCoveredLine(reviews: readonly Review[]): string | null {
-  const newest = newestReview(reviews.filter(review => review.finished !== null))
-  return newest?.finished?.notCovered || null
+  const notCovered = newestReview(reviews.filter(review => review.finished !== null))?.finished?.notCovered
+  return notCovered ? `Didn’t cover ${notCovered}` : null
 }
 
 function agreedLine(handoff: Handoff | null, state: HandoffState): string {
