@@ -76,7 +76,10 @@ export function wantedThreads(fresh: ThreadView[], settings: NotificationSetting
 
 /** What clicking a notification opens. */
 export type NotificationTarget =
-  { kind: 'thread'; threadKey: string } | { kind: 'inbox' } | { kind: 'run'; runId: string }
+  | { kind: 'thread'; threadKey: string }
+  | { kind: 'inbox' }
+  | { kind: 'run'; runId: string }
+  | { kind: 'question'; conversationId: string }
 
 export interface NotificationContent {
   title: string

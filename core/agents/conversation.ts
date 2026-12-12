@@ -1,0 +1,200 @@
+import type { NotificationContent, NotificationSettings } from '../domain/notifications'
+import { previewOf } from '../domain/preview'
+import type { NewCommentAnchor } from '../domain/types'
+import type { Agent } from './agent'
+import type { Region } from './regions'
+
+export type QuestionSubject = { kind: 'thread'; threadKey: string } | { kind: 'lines'; anchor: NewCommentAnchor }
+
+export type TurnStatus = 'queued' | 'running' | 'answered' | 'failed' | 'stopped' | 'interrupted'
+
+export interface Answer {
+  text: string
+  regions: Region[]
+  at: string
+}
+
+export interface Turn {
+  id: string
+  question: string
+  askedAt: string
+  status: TurnStatus
+  /** Set when it starts. */
+  agentId: string | null
+  runId: string | null
+  sessionId: string | null
+  worktree: string | null
+  /** The run's merge base and head, which its regions and snippets are read at. */
+  base: string | null
+  head: string | null
+  startedAt: string | null
+  answer: Answer | null
+  /** For a run that exited without answering. */
+  exitCode: number | null
+  /** For a run that couldn't start. */
+  error: string | null
+}
+
+export interface Conversation {
+  id: string
+  prKey: string
+  subject: QuestionSubject
+  createdAt: string
+  readAt: string | null
+  turns: Turn[]
+}
+
+export function newConversation(id: string, prKey: string, subject: QuestionSubject, firstTurn: Turn): Conversation {
+  return { id, prKey, subject, createdAt: firstTurn.askedAt, readAt: null, turns: [firstTurn] }
+}
+
+export function newTurn(id: string, question: string, now: string): Turn {
+  return {
+    id,
+    question,
+    askedAt: now,
+    status: 'queued',
+    agentId: null,
+    runId: null,
+    sessionId: null,
+    worktree: null,
+    base: null,
+    head: null,
+    startedAt: null,
+    answer: null,
+    exitCode: null,
+    error: null,
+  }
+}
+
+export const withTurn = (conversation: Conversation, turn: Turn): Conversation => ({
+  ...conversation,
+  turns: [...conversation.turns, turn],
+})
+
+export const updateTurn = (conversation: Conversation, turnId: string, change: (turn: Turn) => Turn): Conversation => ({
+  ...conversation,
+  turns: conversation.turns.map(turn => (turn.id === turnId ? change(turn) : turn)),
+})
+
+/** The next queued turn, when none is running. */
+export function nextToRun(conversation: Conversation): Turn | null {
+  if (conversation.turns.some(turn => turn.status === 'running')) return null
+  return conversation.turns.find(turn => turn.status === 'queued') ?? null
+}
+
+export type RunPlan =
+  | { kind: 'continue'; command: string; sessionId: string }
+  | { kind: 'start'; command: string; sessionId: string; earlier: { question: string; answer: string }[] }
+
+/**
+ * Continues the previous message's session when the same agent answered it and can continue.
+ * Otherwise starts a new session, which is told the conversation so far.
+ */
+export function planRun(conversation: Conversation, turnId: string, agent: Agent, newSessionId: string): RunPlan {
+  const index = conversation.turns.findIndex(turn => turn.id === turnId)
+  const before = conversation.turns.slice(0, index)
+  const previous = before.at(-1)
+
+  if (agent.continueCommand && previous?.status === 'answered' && previous.agentId === agent.id && previous.sessionId) {
+    return { kind: 'continue', command: agent.continueCommand, sessionId: previous.sessionId }
+  }
+
+  const earlier = before.flatMap(turn => (turn.answer ? [{ question: turn.question, answer: turn.answer.text }] : []))
+
+  return { kind: 'start', command: agent.startCommand, sessionId: newSessionId, earlier }
+}
+
+export interface TurnRun {
+  agentId: string
+  runId: string
+  sessionId: string
+  worktree: string
+  base: string
+  head: string
+  at: string
+}
+
+export const startTurn = (turn: Turn, run: TurnRun): Turn => ({
+  ...turn,
+  status: 'running',
+  agentId: run.agentId,
+  runId: run.runId,
+  sessionId: run.sessionId,
+  worktree: run.worktree,
+  base: run.base,
+  head: run.head,
+  startedAt: run.at,
+})
+
+/** Keeps the status: the run is still going until it ends. */
+export const answerTurn = (turn: Turn, answer: Answer): Turn => ({ ...turn, answer })
+
+/** The session the agent reported, in place of the one rvu chose. */
+export const reportSession = (turn: Turn, sessionId: string): Turn => ({ ...turn, sessionId })
+
+export function endTurn(turn: Turn, end: { exitCode: number | null; stopped: boolean }): Turn {
+  if (turn.answer) return { ...turn, status: 'answered', exitCode: end.exitCode }
+  if (end.stopped) return { ...turn, status: 'stopped', exitCode: end.exitCode }
+
+  return { ...turn, status: 'failed', exitCode: end.exitCode }
+}
+
+export const failTurn = (turn: Turn, error: string): Turn => ({ ...turn, status: 'failed', error })
+
+/** Back to a queued message, with nothing of the failed run kept, so its session is never reused. */
+export const retryTurn = (turn: Turn): Turn => newTurn(turn.id, turn.question, turn.askedAt)
+
+/** After a load: running and queued turns become answered (if they have an answer) or interrupted. */
+export function interruptTurns(conversation: Conversation): Conversation {
+  const settle = (turn: Turn): Turn => {
+    if (turn.status !== 'running' && turn.status !== 'queued') return turn
+    return { ...turn, status: turn.answer ? 'answered' : 'interrupted' }
+  }
+
+  return { ...conversation, turns: conversation.turns.map(settle) }
+}
+
+export function lastAnswer(conversation: Conversation): Answer | null {
+  return conversation.turns.findLast(turn => turn.answer)?.answer ?? null
+}
+
+/** The newest answered turn's session and agent, for Copy session command. */
+export function latestSession(conversation: Conversation): { sessionId: string; agentId: string; worktree: string } | null {
+  const turn = conversation.turns.findLast(({ status }) => status === 'answered')
+  if (!turn?.sessionId || !turn.agentId || !turn.worktree) return null
+
+  return { sessionId: turn.sessionId, agentId: turn.agentId, worktree: turn.worktree }
+}
+
+export function lastActivity(conversation: Conversation): string {
+  const times = conversation.turns.flatMap(turn => (turn.answer ? [turn.askedAt, turn.answer.at] : [turn.askedAt]))
+
+  return times.reduce((newest, time) => (time > newest ? time : newest), conversation.createdAt)
+}
+
+export function isUnread(conversation: Conversation): boolean {
+  const answer = lastAnswer(conversation)
+  if (!answer) return false
+
+  return conversation.readAt === null || answer.at > conversation.readAt
+}
+
+/** Only an answer or a run that ended without one is news. Stopping and interrupting are the viewer's own doing. */
+export function questionNotification(
+  conversation: Conversation,
+  turn: Turn,
+  place: string,
+  setting: NotificationSettings['runs'],
+): NotificationContent | null {
+  const target = { kind: 'question', conversationId: conversation.id } as const
+
+  if (turn.status === 'answered' && setting === 'always') {
+    return { title: `Agent answered · ${place}`, body: previewOf(turn.answer?.text), target }
+  }
+  if (turn.status === 'failed' && setting !== 'never') {
+    return { title: `The agent stopped without answering · ${place}`, body: previewOf(turn.question), target }
+  }
+
+  return null
+}

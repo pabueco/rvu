@@ -1,0 +1,78 @@
+import { describe, expect, it } from 'vitest'
+import type { PullRequest } from '../domain/types'
+import { followUpPrompt, questionPrompt, subjectText, type QuestionPromptInput } from './prompt'
+
+const input: QuestionPromptInput = {
+  pr: { number: 7, repo: 'o/r', title: 'Add plans' } as PullRequest,
+  base: 'bbbbbbb',
+  head: 'hhhhhhh',
+  runDir: '/data/run 1',
+  subject: 'plans.ts:12 (PR #7)',
+  question: 'why the lock?',
+  earlier: [],
+}
+
+describe('questionPrompt', () => {
+  it('puts the fixed rules first, the question next, then the data, and Always last', () => {
+    const prompt = questionPrompt(input)
+    const headings = [
+      '## What you can trust',
+      '## Where you are',
+      '## How to answer',
+      '## Pointing at code',
+      '## The question is about',
+      '## The question',
+      "## The PR's data",
+      '## Always',
+    ]
+    const positions = headings.map(heading => prompt.indexOf(`\n${heading}`))
+
+    expect(positions.every(position => position > 0)).toBe(true)
+    expect([...positions].sort((a, b) => a - b)).toEqual(positions)
+    expect(prompt.slice(prompt.indexOf('## Always'))).toMatch(/^## Always\n\nAnswer only with the answer tool[^]*say\.$/)
+  })
+
+  it('fills in the PR, the commits, the subject and the question', () => {
+    const prompt = questionPrompt(input)
+
+    expect(prompt).toContain('pull request #7 in o/r, "Add plans"')
+    expect(prompt).toContain('checked out at HEAD (hhhhhhh). BASE is the merge base (bbbbbbb)')
+    expect(prompt).toContain('## The question is about\n\nplans.ts:12 (PR #7)')
+    expect(prompt).toContain("## The question\n\nwhy the lock?\n\n## The PR's data, in /data/run 1\n")
+  })
+
+  it('puts earlier messages before the question, in order, when starting again', () => {
+    const prompt = questionPrompt({
+      ...input,
+      earlier: [
+        { question: 'q1', answer: 'a1' },
+        { question: 'q2', answer: 'a2' },
+      ],
+    })
+
+    const order = ['## The conversation so far', 'asked:\nq1', 'answered:\na1', 'asked:\nq2', 'answered:\na2', '## The question\n']
+    const positions = order.map(part => prompt.indexOf(part))
+
+    expect(positions.every(position => position > 0)).toBe(true)
+    expect([...positions].sort((a, b) => a - b)).toEqual(positions)
+    expect(questionPrompt(input)).not.toContain('The conversation so far')
+  })
+
+  it('has no variables or commands', () => {
+    expect(questionPrompt(input)).not.toMatch(/\$RVU_/)
+  })
+})
+
+describe('followUpPrompt', () => {
+  it('is the question and a short reminder', () => {
+    expect(followUpPrompt('why?')).toMatch(/^The developer asks:\nwhy\?\n\n\(Same rules/)
+  })
+})
+
+describe('subjectText', () => {
+  const anchor = { path: 'a.ts', commit: 'h', place: { subject: 'lines', side: 'old', startSide: 'old', start: 2, end: 3 } } as const
+
+  it('gives lines with their place, version and text', () => {
+    expect(subjectText({ kind: 'lines', anchor }, { thread: null, lines: 'x\ny' })).toBe('a.ts:2-3 at BASE\n\n```\nx\ny\n```')
+  })
+})

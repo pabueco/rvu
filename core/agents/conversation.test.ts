@@ -1,0 +1,194 @@
+import { describe, expect, it } from 'vitest'
+import { previewOf } from '../domain/preview'
+import type { Agent } from './agent'
+import {
+  answerTurn,
+  endTurn,
+  interruptTurns,
+  isUnread,
+  latestSession,
+  newConversation,
+  newTurn,
+  nextToRun,
+  planRun,
+  questionNotification,
+  reportSession,
+  retryTurn,
+  startTurn,
+  withTurn,
+  failTurn,
+  updateTurn,
+  type Answer,
+  type Conversation,
+  type Turn,
+} from './conversation'
+
+const agent: Agent = {
+  id: 'a',
+  name: 'A',
+  startCommand: 'start',
+  continueCommand: 'continue',
+  terminalCommand: null,
+}
+const run = (sessionId: string, agentId = 'a') => ({
+  agentId,
+  runId: 'r',
+  sessionId,
+  worktree: '/w',
+  base: 'b',
+  head: 'h',
+  at: '2026-12-01T10:00:00Z',
+})
+const answer = (at = '2026-12-01T10:05:00Z'): Answer => ({ text: 'because', regions: [], at })
+const subject = { kind: 'thread', threadKey: 'o/r#1:t:1' } as const
+
+const answered = (id: string, question: string, sessionId: string, agentId = 'a', text = `a-${id}`): Turn =>
+  endTurn(
+    answerTurn(startTurn(newTurn(id, question, '2026-12-01T09:00:00Z'), run(sessionId, agentId)), { ...answer(), text }),
+    { exitCode: 0, stopped: false },
+  )
+
+const conversationOf = (...turns: Turn[]): Conversation => {
+  const [first, ...rest] = turns as [Turn, ...Turn[]]
+  return rest.reduce(withTurn, newConversation('c', 'o/r#1', subject, first))
+}
+
+describe('planRun', () => {
+  it('starts a session with the first message', () => {
+    const conversation = conversationOf(newTurn('t1', 'q1', 'now'))
+
+    expect(planRun(conversation, 't1', agent, 'new')).toEqual({
+      kind: 'start',
+      command: 'start',
+      sessionId: 'new',
+      earlier: [],
+    })
+  })
+
+  it('continues the answered session on the same agent', () => {
+    const conversation = conversationOf(answered('t1', 'q1', 's1'), newTurn('t2', 'q2', 'now'))
+
+    expect(planRun(conversation, 't2', agent, 'new')).toEqual({
+      kind: 'continue',
+      command: 'continue',
+      sessionId: 's1',
+    })
+  })
+
+  it('starts again with the conversation so far without a continue command, or on another agent', () => {
+    const conversation = conversationOf(answered('t1', 'q1', 's1', 'a', 'a1'), newTurn('t2', 'q2', 'now'))
+    const expected = { kind: 'start', sessionId: 'new', earlier: [{ question: 'q1', answer: 'a1' }] }
+
+    expect(planRun(conversation, 't2', { ...agent, continueCommand: null }, 'new')).toMatchObject(expected)
+    expect(planRun(conversation, 't2', { ...agent, id: 'b' }, 'new')).toMatchObject(expected)
+  })
+
+  it('continues the session the agent reported', () => {
+    const reported = endTurn(
+      answerTurn(reportSession(startTurn(newTurn('t1', 'q1', 'now'), run('s1')), 't1'), answer()),
+      { exitCode: 0, stopped: false },
+    )
+    const conversation = conversationOf(reported, newTurn('t2', 'q2', 'now'))
+
+    expect(planRun(conversation, 't2', agent, 'new')).toMatchObject({ kind: 'continue', sessionId: 't1' })
+    expect(latestSession(conversation)).toEqual({ sessionId: 't1', agentId: 'a', worktree: '/w' })
+  })
+
+  it('never reuses a failed session on try again', () => {
+    const failed = failTurn(startTurn(newTurn('t1', 'q1', 'now'), run('s1')), 'no')
+    const conversation = conversationOf(retryTurn(failed))
+
+    expect(planRun(conversation, 't1', agent, 'new')).toMatchObject({ kind: 'start', sessionId: 'new' })
+  })
+})
+
+describe('nextToRun', () => {
+  it('is null while a turn runs, and the oldest queued turn otherwise', () => {
+    const queued = [newTurn('t2', 'q2', 'now'), newTurn('t3', 'q3', 'now')]
+    const running = startTurn(newTurn('t1', 'q1', 'now'), run('s1'))
+
+    expect(nextToRun(conversationOf(running, ...queued))).toBeNull()
+    expect(nextToRun(conversationOf(answered('t1', 'q1', 's1'), ...queued))?.id).toBe('t2')
+  })
+})
+
+describe('endTurn', () => {
+  const started = startTurn(newTurn('t1', 'q', 'now'), run('s1'))
+
+  it('answers a turn that has an answer', () => {
+    expect(endTurn(answerTurn(started, answer()), { exitCode: 0, stopped: false }).status).toBe('answered')
+  })
+
+  it('stops a turn the viewer stopped', () => {
+    expect(endTurn(started, { exitCode: null, stopped: true }).status).toBe('stopped')
+  })
+
+  it('fails a turn that ended without an answer, with its exit code', () => {
+    expect(endTurn(started, { exitCode: 2, stopped: false })).toMatchObject({ status: 'failed', exitCode: 2 })
+  })
+})
+
+describe('interruptTurns', () => {
+  it('settles what was going when the page loaded', () => {
+    const running = startTurn(newTurn('t1', 'q', 'now'), run('s1'))
+    const conversation = conversationOf(
+      running,
+      { ...answerTurn(startTurn(newTurn('t2', 'q', 'now'), run('s2')), answer()) },
+      newTurn('t3', 'q', 'now'),
+    )
+
+    const statuses = interruptTurns(conversation).turns.map(turn => turn.status)
+
+    expect(statuses).toEqual(['interrupted', 'answered', 'interrupted'])
+  })
+})
+
+describe('isUnread', () => {
+  const read = (readAt: string | null): Conversation => ({
+    ...conversationOf(answered('t1', 'q', 's1')),
+    readAt,
+  })
+
+  it('is unread when the answer is later than readAt', () => {
+    expect(isUnread(read(null))).toBe(true)
+    expect(isUnread(read('2026-12-01T10:00:00Z'))).toBe(true)
+    expect(isUnread(read('2026-12-01T10:10:00Z'))).toBe(false)
+  })
+
+  it('has nothing to read without an answer', () => {
+    expect(isUnread(conversationOf(newTurn('t1', 'q', 'now')))).toBe(false)
+  })
+})
+
+describe('questionNotification', () => {
+  const conversation = conversationOf(answered('t1', 'q', 's1'))
+  const turn = conversation.turns[0] as Turn
+  const target = { kind: 'question', conversationId: 'c' }
+
+  it('says an answer arrived', () => {
+    expect(questionNotification(conversation, turn, 'plans.ts:12', 'always')).toEqual({
+      title: 'Agent answered · plans.ts:12',
+      body: previewOf('a-t1'),
+      target,
+    })
+    expect(questionNotification(conversation, turn, 'plans.ts:12', 'failures')).toBeNull()
+  })
+
+  it('says a run stopped without answering', () => {
+    const failed = endTurn(startTurn(newTurn('t2', 'q', 'now'), run('s2')), { exitCode: 1, stopped: false })
+
+    expect(questionNotification(conversation, failed, 'plans.ts:12', 'failures')).toMatchObject({
+      title: 'The agent stopped without answering · plans.ts:12',
+      target,
+    })
+    expect(questionNotification(conversation, failed, 'plans.ts:12', 'never')).toBeNull()
+  })
+
+  it('is quiet for a stopped or interrupted turn', () => {
+    const stopped = endTurn(startTurn(newTurn('t2', 'q', 'now'), run('s2')), { exitCode: null, stopped: true })
+    const interrupted = updateTurn(conversation, 't1', t => ({ ...t, status: 'interrupted' })).turns[0] as Turn
+
+    expect(questionNotification(conversation, stopped, 'p', 'always')).toBeNull()
+    expect(questionNotification(conversation, interrupted, 'p', 'always')).toBeNull()
+  })
+})
