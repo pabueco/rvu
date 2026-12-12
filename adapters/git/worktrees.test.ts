@@ -15,9 +15,19 @@ const LIST =
     `worktree /w/repo-locked\0HEAD ${MAIN}\0branch refs/heads/locked\0locked on usb\0`,
   ].join('\0') + '\0'
 
+/** `git worktree list --porcelain -z` for these worktrees, detached where no branch is given. */
+function porcelain(worktrees: { path: string; branch?: string; head?: string }[]): string {
+  return worktrees
+    .map(({ path, branch, head = MAIN }) => {
+      const where = branch ? `branch refs/heads/${branch}` : 'detached'
+      return `worktree ${path}\0HEAD ${head}\0${where}\0\0`
+    })
+    .join('')
+}
+
 describe('parseWorktrees', () => {
   it('reads each worktree, leaving out one whose folder is gone', () => {
-    expect(parseWorktrees(LIST)).toEqual([
+    expect(parseWorktrees(LIST, null)).toEqual([
       { path: '/w/repo', branch: 'main', head: MAIN, isMain: true },
       { path: '/w/repo-detached', branch: null, head: MAIN, isMain: false },
       { path: '/w/repo feat', branch: 'feat', head: FEAT, isMain: false },
@@ -27,12 +37,20 @@ describe('parseWorktrees', () => {
 
   it('leaves out a bare repo, without taking another worktree for the main one', () => {
     expect(
-      parseWorktrees(`worktree /w/bare.git\0bare\0\0worktree /w/wt\0HEAD ${FEAT}\0branch refs/heads/feat\0\0`),
+      parseWorktrees(`worktree /w/bare.git\0bare\0\0worktree /w/wt\0HEAD ${FEAT}\0branch refs/heads/feat\0\0`, null),
     ).toEqual([{ path: '/w/wt', branch: 'feat', head: FEAT, isMain: false }])
   })
 
+  it("leaves out rvu's own worktrees", () => {
+    const output = porcelain([
+      { path: '/src/r', branch: 'main' },
+      { path: '/data/worktrees/o/r/1', head: 'abc' },
+    ])
+    expect(parseWorktrees(output, '/data/worktrees').map(w => w.path)).toEqual(['/src/r'])
+  })
+
   it('reads nothing from nothing', () => {
-    expect(parseWorktrees('')).toEqual([])
+    expect(parseWorktrees('', null)).toEqual([])
   })
 })
 

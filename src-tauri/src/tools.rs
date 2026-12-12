@@ -229,18 +229,35 @@ fn git_command(checkout: &str) -> Command {
     cmd
 }
 
-/// What `git` printed, or None if it failed or took too long.
-fn git_in(checkout: &str, args: &[&str], timeout: Duration) -> Option<String> {
+/// Git's stdout, or its stderr's last line as the error.
+pub(crate) fn git_checked(
+    checkout: &str,
+    args: &[&str],
+    timeout: Duration,
+) -> Result<String, String> {
     let mut cmd = git_command(checkout);
     cmd.args(args);
-    let out = output_within(cmd, timeout)?;
-    out.status
-        .success()
-        .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+    let out = output_within(cmd, timeout).ok_or("git didn't start, or took too long.")?;
+    if out.status.success() {
+        return Ok(String::from_utf8_lossy(&out.stdout).into_owned());
+    }
+
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    let last_line = stderr
+        .lines()
+        .rev()
+        .map(str::trim)
+        .find(|line| !line.is_empty());
+    Err(last_line.unwrap_or("git failed.").to_owned())
+}
+
+/// What `git` printed, or None if it failed or took too long.
+fn git_in(checkout: &str, args: &[&str], timeout: Duration) -> Option<String> {
+    git_checked(checkout, args, timeout).ok()
 }
 
 /// A full commit id, so it can't be taken for an option or a range.
-fn is_commit_id(text: &str) -> bool {
+pub(crate) fn is_commit_id(text: &str) -> bool {
     matches!(text.len(), 40 | 64) && text.chars().all(|c| c.is_ascii_hexdigit())
 }
 

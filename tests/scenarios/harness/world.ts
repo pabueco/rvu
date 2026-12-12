@@ -7,6 +7,7 @@ import type { EditorLaunch } from '@core/domain/editor'
 import type { Draft } from '@core/drafts/drafts'
 import type { SeenHeads } from '@core/domain/startingPoint'
 import type { PullSnapshot } from '@core/domain/types'
+import { FakeAgents } from './fakeAgents'
 import { FakeGit } from './fakeGit'
 import { FakeGitHub } from './fakeGitHub'
 import { FakeLlm } from './fakeLlm'
@@ -34,6 +35,7 @@ export interface World {
   github: FakeGitHub
   git: FakeGit
   runs: FakeRuns
+  agents: FakeAgents
   llm: FakeLlm
   updater: FakeUpdater
   toasts: ToastRecord[]
@@ -79,6 +81,7 @@ export function createWorld(): World {
     github: new FakeGitHub(),
     git: new FakeGit(),
     runs: new FakeRuns(),
+    agents: new FakeAgents(),
     llm: new FakeLlm(),
     updater: new FakeUpdater(),
     toasts: [],

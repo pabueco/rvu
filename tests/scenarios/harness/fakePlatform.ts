@@ -95,6 +95,14 @@ export const runs = {
   },
 } satisfies typeof import('~/platform/runs')
 
+export const agents = {
+  agentWorktreePrepare: async (_checkout, repo, number, head, moveToHead) =>
+    currentWorld().agents.prepare(repo, number, head, moveToHead),
+  agentWorktreeRemove: async (_checkout, repo, number) => currentWorld().agents.remove(repo, number),
+  agentWorktreesList: async () => currentWorld().agents.list(),
+  agentWorktreesRoot: async () => currentWorld().agents.root,
+} satisfies typeof import('~/platform/agents')
+
 // xterm needs a canvas. Runs never get a terminal in a scenario.
 export const terminals = {
   lastTerminalSize: () => ({ cols: 100, rows: 30 }),

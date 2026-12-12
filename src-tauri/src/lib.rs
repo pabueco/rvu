@@ -1,3 +1,4 @@
+mod agent_worktrees;
 mod db;
 #[cfg(debug_assertions)]
 mod drive;
@@ -21,6 +22,7 @@ mod tray {
     pub(crate) fn show_panel(_app: &tauri::AppHandle) {}
 }
 
+use agent_worktrees::{AgentPaths, AgentWorktree, AgentWorktreeEntry};
 use db::{Db, Statement};
 use github::{GitHub, GithubRequest, GithubResponse};
 use runs::{RunSpec, RunStatus, Runs};
@@ -173,6 +175,53 @@ async fn git_worktree_status(
     })
     .await
     .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn agent_worktree_prepare(
+    paths: State<'_, AgentPaths>,
+    checkout: String,
+    repo: String,
+    number: u64,
+    head: String,
+    move_to_head: bool,
+) -> Result<AgentWorktree, String> {
+    let root = paths.worktrees.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        agent_worktrees::prepare(&root, &checkout, &repo, number, &head, move_to_head)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn agent_worktree_remove(
+    paths: State<'_, AgentPaths>,
+    checkout: String,
+    repo: String,
+    number: u64,
+) -> Result<(), String> {
+    let root = paths.worktrees.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        agent_worktrees::remove(&root, &checkout, &repo, number)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn agent_worktrees_list(
+    paths: State<'_, AgentPaths>,
+) -> Result<Vec<AgentWorktreeEntry>, String> {
+    let root = paths.worktrees.clone();
+    tauri::async_runtime::spawn_blocking(move || agent_worktrees::list(&root))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn agent_worktrees_root(paths: State<'_, AgentPaths>) -> Result<String, String> {
+    Ok(paths.worktrees.display().to_string())
 }
 
 /// Blocking, because the first open waits for the login environment to resolve.
@@ -506,6 +555,10 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         git_show_file,
         git_worktrees,
         git_worktree_status,
+        agent_worktree_prepare,
+        agent_worktree_remove,
+        agent_worktrees_list,
+        agent_worktrees_root,
         editor_open,
         apfel_info,
         apfel_generate,
@@ -552,6 +605,10 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         git_show_file,
         git_worktrees,
         git_worktree_status,
+        agent_worktree_prepare,
+        agent_worktree_remove,
+        agent_worktrees_list,
+        agent_worktrees_root,
         editor_open,
         apfel_info,
         apfel_generate,
@@ -604,6 +661,9 @@ pub fn run() {
             app.manage(db);
             app.manage(GitHub::new());
             app.manage(Runs::new(dir.join("runs")));
+            app.manage(AgentPaths {
+                worktrees: dir.join("worktrees"),
+            });
 
             if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
                 fit_to_screen(&window);

@@ -1,3 +1,4 @@
+import type { Action } from '@core/actions/action'
 import { describe, expect, it } from 'vitest'
 import { pr, snapshot } from '@core/testing/builders'
 import { boot } from './harness/driver'
@@ -117,6 +118,28 @@ describe('the worktrees page', () => {
     await app.openWorktreeRow('/w/r-scratch')
 
     expect(world.editorLaunches).toEqual([{ kind: 'program', program: 'code', args: ['/w/r-scratch'] }])
+  })
+})
+
+describe("rvu's own worktrees", () => {
+  it("rvu's agent worktree is neither listed nor where the PR is checked out", async () => {
+    const agentWorktree: Worktree = {
+      path: '/data/worktrees/o/r/1',
+      head: 'h1',
+      branch: null,
+      changes: 0,
+      at: '2025-12-31T11:00:00+01:00',
+    }
+    const { app, world } = await openApp([agentWorktree])
+
+    expect(app.worktrees()).toEqual([
+      { id: 'in_use', rows: [{ path: CHECKOUT, branch: 'main', changes: 0, pr: null, cached: false }] },
+    ])
+
+    const test: Action = { id: 'test', name: 'Test', command: 'pnpm test', mode: 'background', repos: null }
+    await app.defineActions([test])
+    await app.runAction('test', 1)
+    expect(world.runs.started[0]).toMatchObject({ cwd: CHECKOUT })
   })
 })
 
