@@ -8,6 +8,8 @@ import {
   type Finding,
   type FindingSection,
   type Handoff,
+  type StatusEntry,
+  type StatusEvent,
 } from '../agents/findings'
 import { pathWithLines, placeOf, sideLines } from '../domain/codeLocation'
 import { sameLogin } from '../domain/threadState'
@@ -28,6 +30,14 @@ export const REASON_LABELS: Record<DismissReason, string> = {
   wrong: 'It’s wrong',
   'doesnt-matter': 'It doesn’t matter',
   'out-of-scope': 'Out of scope',
+}
+
+const STATUS_LABELS: Record<StatusEvent, string> = {
+  'still-there': 'Still there',
+  addressed: 'Addressed',
+  gone: 'Gone',
+  'seen-again': 'Seen again',
+  worse: 'Worse',
 }
 
 /** Addressed and Dismissed need nothing more, so they start folded. */
@@ -52,6 +62,22 @@ export function findingOrder(findings: readonly Finding[], folded: (section: Fin
   return findingSections(findings)
     .filter(({ section }) => !folded(section))
     .flatMap(({ findings: inSection }) => inSection)
+}
+
+export const shortSha = (sha: string) => sha.slice(0, SHORT_SHA_LENGTH)
+
+/** "Found at 4f2a1c9", or in the viewer's checkout, whose snapshot was never pushed. */
+export const foundLine = ({ found }: Finding): string =>
+  found.own ? 'Found in your checkout' : `Found at ${shortSha(found.head)}`
+
+/** "Addressed at 9be012a": what a later review saw, at the head it read. */
+export const statusLine = (entry: StatusEntry): string => `${STATUS_LABELS[entry.event]} at ${shortSha(entry.head)}`
+
+/** The later review's entry that moved it to Addressed, with the code that addressed it. */
+export function addressedBy(finding: Finding): StatusEntry | null {
+  if (sectionOf(finding) !== 'addressed') return null
+
+  return finding.history.findLast(entry => entry.event === 'addressed' || entry.event === 'gone') ?? null
 }
 
 /** "server/export.ts:20": the first region's path and first line. */
@@ -83,7 +109,7 @@ function rowLabel(finding: Finding, handoff: HandoffState): string | null {
     }
     case 'addressed': {
       const verb = last?.event === 'gone' ? 'Gone' : 'Addressed'
-      return last ? `${verb} at ${last.head.slice(0, SHORT_SHA_LENGTH)}` : verb
+      return last ? `${verb} at ${shortSha(last.head)}` : verb
     }
     case 'to-check':
       return last?.event === 'worse' ? 'Worse since you dismissed it' : null

@@ -130,3 +130,22 @@ const answeredOnLines = conversation('q-without-terminal', linesOfExport(5, 5), 
 ])
 
 export const questions = { answeredOnThread, asking, queued, stoppedWithoutAnswer, answeredOnLines }
+
+/** A follow-up on finding f1, asked after jonas pushed, and answered with the code that fixes it. */
+export const findingFollowUp = conversation('q-follow-up', { kind: 'finding', findingKey: 'f1' }, [
+  answered(
+    running('t-follow-up', 'jonas pushed again. Does it fix this?', 6),
+    'Not yet. The rows are still read in full before the response starts, so a failing query still answers 500, but a failure while sending still cuts the file off.',
+    [
+      {
+        ...changedRegion,
+        start: 16,
+        end: 17,
+        firstLine: '  const rows = await db.orders.findMany({ where: { token } })',
+        role: 'where the rows go out',
+        changed: false,
+      },
+    ],
+    5,
+  ),
+])
