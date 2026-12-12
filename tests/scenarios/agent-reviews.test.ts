@@ -1313,6 +1313,35 @@ describe('breakdown', () => {
     expect(app.selectedPart()).toBe('p2')
   })
 
+  it('the selection stays with its map: another map opens on its first part', async () => {
+    const { app, world } = await openWithMaps()
+    world.github.seed(snapshot(pr(2, { title: 'Other', author: me })))
+    await app.passTime(FOCUSED_INTERVAL_MS)
+    const unmentioned = { id: 'p2', kind: 'unmentioned', title: 'Passes', changes: [checkLine] }
+    await app.runReview(1, 'm')
+    await call(app, runIdOf(app, 0), 'report_part', claim())
+    await call(app, runIdOf(app, 0), 'report_part', unmentioned)
+    await app.runReview(2, 'm')
+    await call(app, runIdOf(app, 1), 'report_part', claim())
+    await call(app, runIdOf(app, 1), 'report_part', { ...unmentioned, changes: [fixLine] })
+    await onBreakdown(app)
+    await app.shortcut('nextThread')
+    expect(app.selectedPart()).toBe('p2')
+
+    await app.openPr(2)
+
+    expect(app.selectedPart()).toBe('p1')
+
+    await app.shortcut('nextThread')
+    expect(app.selectedPart()).toBe('p2')
+    await end(app, runIdOf(app, 1), 0)
+    await app.runReview(2, 'm')
+    await call(app, runIdOf(app, 2), 'report_part', claim())
+    await call(app, runIdOf(app, 2), 'report_part', { ...unmentioned, changes: [fixLine] })
+
+    expect(app.selectedPart()).toBe('p1')
+  })
+
   it('a part lists the findings found on its lines', async () => {
     const { app } = await openWithMaps()
     await app.runReview(1, 'm')

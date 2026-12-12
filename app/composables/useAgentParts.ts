@@ -16,9 +16,6 @@ import { whenReady } from './workspace/services'
 
 const { setAgentSegment } = usePreferences()
 
-/** One for the whole app: the part Agent › Breakdown shows. Ids repeat across maps, so it's of the map shown. */
-const selectedPartId = ref<string | null>(null)
-
 /** The newest review of the PR whose scope maps, in any state: a map that stopped halfway still shows. */
 const mapReviewOf = (prKey: string): Review | null =>
   newestReview(allReviews.value.filter(review => review.prKey === prKey && review.scope !== 'findings'))
@@ -26,6 +23,18 @@ const mapReviewOf = (prKey: string): Review | null =>
 const shownMap = computed(() => {
   const prKey = useWorkspace().currentPr.value?.key
   return prKey ? mapReviewOf(prKey) : null
+})
+
+/** The part Agent › Breakdown shows, with the review whose map it's in: every map numbers its parts from p1. */
+const selection = shallowRef<{ reviewId: string; partId: string } | null>(null)
+
+/** One for the whole app: the selected part of the map shown, or null when the selection is another map's. */
+const selectedPartId = computed({
+  get: () => (selection.value?.reviewId === shownMap.value?.id ? (selection.value?.partId ?? null) : null),
+  set: partId => {
+    const reviewId = shownMap.value?.id
+    selection.value = reviewId && partId ? { reviewId, partId } : null
+  },
 })
 
 const selectedPart = computed(() => shownMap.value?.parts.find(part => part.id === selectedPartId.value) ?? null)
@@ -67,19 +76,22 @@ function openPart(prKey: string, reviewId: string, partId: string) {
   openPr(prKey)
   prTab.value = 'agent'
   void setAgentSegment('breakdown')
-  if (mapReviewOf(prKey)?.id === reviewId) selectedPartId.value = partId
+  selection.value = { reviewId, partId }
 }
 
 function start() {
-  // A PR's map opens on its first part in view, and so does a new map that hasn't the one shown.
-  watch(
-    [shownMap, selectedPartId],
-    ([map, selected]) => {
-      if (map?.parts.some(part => part.id === selected)) return
-      selectedPartId.value = map ? (partsInView(map)[0]?.id ?? null) : null
-    },
-    { immediate: true },
-  )
+  // Lives as long as the app, not as long as the component that first asked for the parts.
+  effectScope(true).run(() => {
+    // A map opens on its first part in view, and so does losing the one shown.
+    watch(
+      [shownMap, selectedPartId],
+      ([map, selected]) => {
+        if (map?.parts.some(part => part.id === selected)) return
+        selectedPartId.value = map ? (partsInView(map)[0]?.id ?? null) : null
+      },
+      { immediate: true },
+    )
+  })
 }
 
 let initialized = false

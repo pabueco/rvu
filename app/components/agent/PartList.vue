@@ -55,7 +55,7 @@ const uncovered = computed(() => {
     />
 
     <template v-else-if="currentPr && prKey">
-      <AgentReviewLine :pr="currentPr" :review="shownMap ?? undefined" />
+      <AgentReviewLine :pr="currentPr" :review="shownMap" />
 
       <div v-for="group in groups" :key="group.group" class="mt-1.5">
         <ThreadsSectionHeader
