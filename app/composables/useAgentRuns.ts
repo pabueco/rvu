@@ -81,8 +81,11 @@ const worktreeCalls = new Map<string, Promise<unknown>>()
 
 const runningOn = (prKey: string) => (reservations.get(prKey) ?? 0) > 0
 
-function reserve(prKey: string) {
-  reservations.set(prKey, (reservations.get(prKey) ?? 0) + 1)
+/** True when no other run holds the PR. */
+function reserve(prKey: string): boolean {
+  const held = reservations.get(prKey) ?? 0
+  reservations.set(prKey, held + 1)
+  return held === 0
 }
 
 function release(prKey: string) {
@@ -111,17 +114,19 @@ function newToken(): string {
  * message is for the user, e.g. "Needs a local checkout of o/r".
  */
 async function startRun(pr: PullRequest, build: (setup: RunSetup) => Promise<AgentLaunch>): Promise<void> {
-  reserve(pr.key)
+  // Decided now, not once its worktree call's turn comes: later asks may have reserved by then.
+  // A run that's going works where the worktree is, so only a run that finds none moves it to the PR's head.
+  const moveToHead = reserve(pr.key)
   let started = false
   try {
-    const setup = await prepareRun(pr)
+    const setup = await prepareRun(pr, moveToHead)
     started = await launchRun(setup, await build(setup))
   } finally {
     if (!started) release(pr.key)
   }
 }
 
-async function prepareRun(pr: PullRequest): Promise<RunSetup> {
+async function prepareRun(pr: PullRequest, moveToHead: boolean): Promise<RunSetup> {
   const checkout = checkouts.value[pr.repo]
   if (!checkout) throw new Error(needsCheckout(pr.repo))
 
@@ -129,11 +134,9 @@ async function prepareRun(pr: PullRequest): Promise<RunSetup> {
   const unserved = await history.ensure([pr.headOid, pr.baseOid])
   if (unserved.size > 0) throw new Error('Couldn’t fetch the PR’s commits: GitHub doesn’t serve them.')
 
-  const worktree = await onWorktree(pr.key, () => {
-    // A run that's going works where the worktree is, so it only moves to the PR's head when no other run holds it.
-    const alone = reservations.get(pr.key) === 1
-    return agentWorktreePrepare(checkout, pr.repo, pr.number, pr.headOid, alone)
-  })
+  const worktree = await onWorktree(pr.key, () =>
+    agentWorktreePrepare(checkout, pr.repo, pr.number, pr.headOid, moveToHead),
+  )
   const base = await history.mergeBase(pr.baseOid, worktree.head)
   const files = await history.diff(base, worktree.head)
 

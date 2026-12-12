@@ -37,7 +37,7 @@ const goodAnswer = { text: 'It is fine [1].', regions: [goodRegion] }
  * The viewer's PR 1 with two threads on `a.ts`, the first on line 3, and its checkout's history: `h1`, and
  * `h2` once pushed. The checkout and the agents are set unless told otherwise.
  */
-async function openApp(options: { checkout?: boolean; agents?: Agent[] } = {}) {
+async function openApp(options: { checkout?: boolean; agents?: Agent[]; unfetched?: string[] } = {}) {
   const world = createWorld()
   // The viewer's own, so its threads are read and Anna's messages need them.
   const pullRequest = pr(1, { title: 'Fix login', author: me })
@@ -58,6 +58,7 @@ async function openApp(options: { checkout?: boolean; agents?: Agent[] } = {}) {
     parents: { base: [], h1: ['base'], h2: ['h1'] },
     diffs: { 'base..h1': [changed], 'base..h2': [changed] },
     files: { 'h1:a.ts': AT_H1, 'h2:a.ts': AT_H2 },
+    unfetched: options.unfetched ?? [],
   })
   await addRepoToDb(world, 'o/r')
 
@@ -214,16 +215,20 @@ describe('answers', () => {
     expect(turnsOf(app, id)[0]!.answer).toBeNull()
   })
 
-  it('two questions asked at once on a PR take turns with its worktree, and both start', async () => {
-    const { app, world, first, second } = await openApp()
-    const release = world.agents.holdPrepare()
+  it('two questions asked at once on a PR take turns with its worktree, and only the first moves it', async () => {
+    const { app, world, first, second } = await openApp({ unfetched: ['h1'] })
+    // The first is still fetching the head when the second is asked.
+    const fetched = world.git.holdFetch()
+    const prepared = world.agents.holdPrepare()
 
     await app.askAgent(1, { threadKey: first.key }, 'Why 42?')
     await app.askAgent(1, { threadKey: second.key }, 'Why this import?')
+    fetched()
+    await app.settle()
 
     expect(world.agents.prepared).toHaveLength(1)
 
-    release()
+    prepared()
     await app.settle()
 
     expect(world.agents.prepared.map(prepared => prepared.moveToHead)).toEqual([true, false])
