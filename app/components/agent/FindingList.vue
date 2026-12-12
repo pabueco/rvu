@@ -1,7 +1,10 @@
 <script setup lang="ts">
-import { findingSections, notCoveredLine, SECTION_LABELS } from '@core/views/findingList'
+import { findingSections, notCoveredLine, nothingFoundLine, SECTION_LABELS } from '@core/views/findingList'
 
-/** Agent › Findings' list: the review line, the findings by section, and what the review didn't cover. */
+/**
+ * Agent › Findings' list: the review line, the findings by section or the review's summary when it
+ * found nothing, and what the review didn't cover.
+ */
 const { currentPr } = useWorkspace()
 const { prFindings, selectedKey, isFolded, toggleSection } = useAgentFindings()
 const { reviews, latestReview, reviewing, blocker } = useAgentReviews()
@@ -34,7 +37,9 @@ const sections = computed(() =>
   })),
 )
 
-const notCovered = computed(() => notCoveredLine(reviews.value.filter(review => review.prKey === prKey.value)))
+const prReviews = computed(() => reviews.value.filter(review => review.prKey === prKey.value))
+const nothingFound = computed(() => nothingFoundLine(prReviews.value, prFindings.value))
+const notCovered = computed(() => notCoveredLine(prReviews.value))
 </script>
 
 <template>
@@ -53,6 +58,8 @@ const notCovered = computed(() => notCoveredLine(reviews.value.filter(review => 
 
     <template v-else-if="currentPr && prKey">
       <AgentReviewLine :pr="currentPr" />
+
+      <FoldedGroupLine v-if="nothingFound" :label="nothingFound" :folded="false" inert class="mt-1.5" />
 
       <div v-for="group in sections" :key="group.section" class="mt-1.5">
         <ThreadsSectionHeader

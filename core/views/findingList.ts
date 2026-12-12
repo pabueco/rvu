@@ -183,10 +183,20 @@ export function reviewLine(review: Review, now: number): string {
   }
 }
 
+const newestFinished = (reviews: readonly Review[]) =>
+  newestReview(reviews.filter(review => review.finished !== null))?.finished ?? null
+
 /** "Didn’t cover …": what the newest finished review says it left out, or null when it covered everything. */
 export function notCoveredLine(reviews: readonly Review[]): string | null {
-  const notCovered = newestReview(reviews.filter(review => review.finished !== null))?.finished?.notCovered
+  const notCovered = newestFinished(reviews)?.notCovered
   return notCovered ? `Didn’t cover ${notCovered}` : null
+}
+
+/** The newest finished review's summary, when the PR has no findings to show under the review line. */
+export function nothingFoundLine(reviews: readonly Review[], findings: readonly Finding[]): string | null {
+  if (findings.length > 0) return null
+
+  return newestFinished(reviews)?.summary.trim() || null
 }
 
 function agreedLine(handoff: Handoff | null, state: HandoffState): string {

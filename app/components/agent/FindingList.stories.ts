@@ -2,6 +2,7 @@ import preview from '../../../.storybook/preview'
 import {
   API,
   agents,
+  emptyReview,
   f1Commented,
   f1Draft,
   f5SeenAgain,
@@ -76,6 +77,9 @@ export const ToCheckAndDismissed = meta.story({ decorators: [everySection] })
 
 /** As narrow as the app lets the middle pane get: the review line's text gives way to its buttons. */
 export const NarrowPane = meta.story({ decorators: [inFrame('w-[260px] h-[760px]'), everySection] })
+
+/** The review found nothing: its summary sits under the review line instead. */
+export const NothingFound = meta.story({ decorators: [withWorkspace({ reviews: [emptyReview] })] })
 
 /** The agent ended before finishing: what it reported stays, and Try again starts from it. */
 export const ReviewFailed = meta.story({

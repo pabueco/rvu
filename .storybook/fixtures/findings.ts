@@ -46,6 +46,15 @@ export const thoroughReview: Review = {
   readAt: minutesAgo(11),
 }
 
+/** The same review, finished without a single finding. */
+export const emptyReview: Review = {
+  ...thoroughReview,
+  finished: {
+    summary: 'Exports stream now, and the limit holds per token. Nothing in the change needs a second look.',
+    notCovered: thoroughReview.finished?.notCovered ?? '',
+  },
+}
+
 /** The same review while its agent is still at it, three minutes in. */
 export const runningReview: Review = {
   ...thoroughReview,

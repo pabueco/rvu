@@ -11,6 +11,7 @@ import {
   findingSections,
   foundLine,
   notCoveredLine,
+  nothingFoundLine,
   raisedTooLine,
   replyPlace,
   reviewLine,
@@ -315,5 +316,26 @@ describe('notCoveredLine', () => {
   it('is null when it covered everything, or none finished', () => {
     expect(notCoveredLine([finished('2026-12-12T10:00:00Z', '')])).toBeNull()
     expect(notCoveredLine([review({ status: 'failed' })])).toBeNull()
+  })
+})
+
+describe('nothingFoundLine', () => {
+  const finished = (startedAt: string, summary: string) =>
+    review({ status: 'done', startedAt, finished: { summary, notCovered: '' } })
+
+  it('gives the newest finished review’s summary when the PR has no findings', () => {
+    const older = finished('2026-12-12T09:00:00Z', 'Old news.')
+    const newer = finished('2026-12-12T10:00:00Z', 'The export streams cleanly; nothing to flag.')
+    const runningSince = review({ startedAt: '2026-12-12T11:00:00Z' })
+
+    expect(nothingFoundLine([older, newer, runningSince], [])).toBe('The export streams cleanly; nothing to flag.')
+  })
+
+  it('is null when there are findings, an empty summary, or no finished review', () => {
+    const done = finished('2026-12-12T10:00:00Z', 'Nothing to flag.')
+
+    expect(nothingFoundLine([done], [finding()])).toBeNull()
+    expect(nothingFoundLine([finished('2026-12-12T10:00:00Z', '  ')], [])).toBeNull()
+    expect(nothingFoundLine([review({ status: 'failed' })], [])).toBeNull()
   })
 })
