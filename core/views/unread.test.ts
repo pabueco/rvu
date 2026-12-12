@@ -13,6 +13,7 @@ const review = (id: string, prKey: string) =>
     prKey,
     typeId: 't',
     typeName: 'Thorough',
+    scope: 'findings',
     agentId: 'a',
     runId: `run-${id}`,
     sessionId: 's',

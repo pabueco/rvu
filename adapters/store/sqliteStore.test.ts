@@ -374,6 +374,7 @@ describe('SqliteStore', () => {
         prKey,
         typeId: 't',
         typeName: 'Default',
+        scope: 'findings',
         agentId: 'a',
         runId: `${id}-run`,
         sessionId: 's',
@@ -423,6 +424,26 @@ describe('SqliteStore', () => {
 
       expect((await store.listReviews()).map(r => r.finished?.summary)).toEqual(['second'])
       expect((await store.listFindings()).map(f => f.title)).toEqual(['Other title'])
+    })
+
+    it('a review stored before Breakdown reads as a findings review with no map', async () => {
+      const { scope, parts, mapped, ...stored } = review('r1', 'o/r#1')
+      await db.batch([
+        {
+          sql: 'INSERT INTO agent_review (id, pr_key, data) VALUES (?, ?, ?)',
+          params: ['r1', 'o/r#1', JSON.stringify(stored)],
+        },
+      ])
+
+      expect(await store.listReviews()).toEqual([{ ...stored, scope: 'findings', parts: [], mapped: null }])
+    })
+
+    it('a review saved with parts and a map reads back equal', async () => {
+      const mapped = { uncovered: [{ path: 'a.ts', at: 'head' as const, start: 3, end: 4 }], generated: ['lock.json'] }
+      const withMap: Review = { ...review('r1', 'o/r#1'), scope: 'map', parts: [], mapped }
+      await store.saveReview(withMap)
+
+      expect(await store.listReviews()).toEqual([withMap])
     })
 
     it('keeps findings with the same key on different PRs apart', async () => {

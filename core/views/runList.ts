@@ -1,8 +1,7 @@
 import { shortAgo } from '../domain/preview'
 import type { PrRole } from '../domain/roles'
-import { plural } from '../domain/words'
 import { isUnread, runStatus, type ActionRun, type RunStatus } from '../actions/run'
-import { isReviewUnread, type Review, type ReviewStatus } from '../agents/review'
+import { isReviewUnread, reviewNews, type Review, type ReviewStatus } from '../agents/review'
 import { filterByRole, roleCounts, type RoleCounts, type RoleFilter } from './roleFilter'
 
 const newestFirst = (a: ActionRun, b: ActionRun) => b.startedAt.localeCompare(a.startedAt)
@@ -104,7 +103,7 @@ function reviewDetail(review: Review, toCheck: number): string | null {
   if (review.status === 'failed') return 'stopped without finishing'
   if (review.status !== 'done') return null
 
-  return toCheck === 0 ? 'nothing to check' : `${plural(toCheck, 'finding')} to check`
+  return reviewNews(review, toCheck)
 }
 
 /** `toCheck` is its PR's findings to check, which is what's left of a review to look at. */

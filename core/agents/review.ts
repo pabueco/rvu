@@ -2,8 +2,11 @@ import { plural } from '../domain/words'
 import type { NotificationContent, NotificationSettings } from '../domain/notifications'
 import type { ThreadView } from '../domain/threadView'
 import { placeOfRegion } from './answer'
-import { sectionOf, type Finding, type FindingSection } from './findings'
+import { sectionOf, toCheckText, type Finding, type FindingSection } from './findings'
+import type { Part } from './parts'
 import type { Region } from './regions'
+import type { ChangedRange } from './partChecks'
+import type { ReviewScope } from './reviewType'
 import type { VerdictKind } from './reviewTools'
 
 export type ReviewStatus = 'running' | 'done' | 'failed' | 'stopped' | 'interrupted'
@@ -18,12 +21,20 @@ export interface ThreadVerdict {
   at: string
 }
 
+/** The map's coverage: what no part covers, and what rvu leaves out. */
+export interface Mapped {
+  uncovered: ChangedRange[]
+  /** Generated files, which rvu leaves out of the map. */
+  generated: string[]
+}
+
 /** One run of a review type on a PR. It has no messages: follow-ups are conversations about its findings. */
 export interface Review {
   id: string
   prKey: string
   typeId: string
   typeName: string
+  scope: ReviewScope
   agentId: string
   runId: string
   sessionId: string
@@ -38,10 +49,14 @@ export interface Review {
   exitCode: number | null
   finished: { summary: string; notCovered: string } | null
   verdicts: ThreadVerdict[]
+  /** In the order first reported. A part reported again keeps its place. */
+  parts: Part[]
+  /** Set by map_done, and kept up to date by later parts. Null until the map is done. */
+  mapped: Mapped | null
   readAt: string | null
 }
 
-type Started = Omit<Review, 'status' | 'endedAt' | 'exitCode' | 'finished' | 'verdicts' | 'readAt'>
+type Started = Omit<Review, 'status' | 'endedAt' | 'exitCode' | 'finished' | 'verdicts' | 'parts' | 'mapped' | 'readAt'>
 
 export const newReview = (run: Started): Review => ({
   ...run,
@@ -50,6 +65,8 @@ export const newReview = (run: Started): Review => ({
   exitCode: null,
   finished: null,
   verdicts: [],
+  parts: [],
+  mapped: null,
   readAt: null,
 })
 
@@ -73,6 +90,15 @@ export const withVerdict = (review: Review, verdict: ThreadVerdict): Review => (
   ...review,
   verdicts: [...review.verdicts.filter(({ threadKey }) => threadKey !== verdict.threadKey), verdict],
 })
+
+export function withPart(review: Review, part: Part): { review: Review; replaced: boolean } {
+  const replaced = review.parts.some(({ id }) => id === part.id)
+  const parts = replaced ? review.parts.map(other => (other.id === part.id ? part : other)) : [...review.parts, part]
+
+  return { review: { ...review, parts }, replaced }
+}
+
+export const withMapped = (review: Review, mapped: Mapped): Review => ({ ...review, mapped })
 
 export const withFinish = (review: Review, finished: { summary: string; notCovered: string }): Review => ({
   ...review,
@@ -136,6 +162,10 @@ export function reviewContext(reviews: readonly Review[], findings: readonly Fin
   }
 }
 
+/** What a finished review left: its findings to check, or a map-only review's parts. */
+export const reviewNews = (review: Review, toCheck: number): string =>
+  review.scope === 'map' ? plural(review.parts.length, 'part') : toCheckText(toCheck)
+
 /** Only a result or a run that ended without one is news. Stopping and interrupting are the viewer's own doing. */
 export function reviewNotification(
   review: Review,
@@ -146,8 +176,7 @@ export function reviewNotification(
   const target = { kind: 'review', prKey: review.prKey } as const
 
   if (review.status === 'done' && setting === 'always') {
-    const news = toCheck === 0 ? 'nothing to check' : `${plural(toCheck, 'finding')} to check`
-    return { title: `Review done · ${news}`, body: pr.title, target }
+    return { title: `Review done · ${reviewNews(review, toCheck)}`, body: pr.title, target }
   }
   if (review.status === 'failed' && setting !== 'never') {
     return { title: `The review stopped without finishing · #${pr.number}`, body: pr.title, target }

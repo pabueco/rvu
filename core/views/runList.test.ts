@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { endRun, startRun, type ActionRun } from '../actions/run'
+import type { Part } from '../agents/parts'
 import { endReview, interruptReview, newReview, withFinish, type Review } from '../agents/review'
 import type { PrRole } from '../domain/roles'
 import {
@@ -23,6 +24,7 @@ const review = (id: string, prKey: string, minute: number): Review =>
     prKey,
     typeId: 't',
     typeName: 'Thorough',
+    scope: 'findings',
     agentId: 'a',
     runId: `run-${id}`,
     sessionId: 's',
@@ -130,6 +132,20 @@ describe('reviewCard', () => {
     })
     expect(reviewCard(done, 1, now).detail).toBe('1 finding to check')
     expect(reviewCard(done, 0, now).detail).toBe('nothing to check')
+  })
+
+  it("says a done map review's parts", () => {
+    const part: Part = { id: 'p1', kind: 'unmentioned', title: 'T', summary: '', changes: [], moves: [] }
+    const map = endReview(
+      withFinish(
+        { ...review('r', 'p', 1), scope: 'map', parts: [part, { ...part, id: 'p2' }] },
+        { summary: 'S', notCovered: '' },
+      ),
+      { exitCode: 0, stopped: false },
+      at(5),
+    )
+
+    expect(reviewCard(map, 0, now).detail).toBe('2 parts')
   })
 
   it('says a failed review stopped without finishing; stopped and interrupted ones say nothing more', () => {

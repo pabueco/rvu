@@ -15,6 +15,7 @@ import {
   reportedAgain,
   sectionOf,
   sortFindings,
+  toCheckText,
   undoDecision,
   withReason,
   type Finding,
@@ -29,6 +30,14 @@ const update = (status: 'addressed' | 'still_there' | 'gone' | 'worse', note = '
   status,
   note,
   regions: [],
+})
+
+describe('toCheckText', () => {
+  it('says nothing, one finding or several', () => {
+    expect(toCheckText(0)).toBe('nothing to check')
+    expect(toCheckText(1)).toBe('1 finding to check')
+    expect(toCheckText(3)).toBe('3 findings to check')
+  })
 })
 
 describe('sections', () => {

@@ -47,7 +47,7 @@ import {
   UPDATE_FINDING_TOOL,
   type FindingInput,
 } from '@core/agents/reviewTools'
-import { reviewAgent, type ReviewType } from '@core/agents/reviewType'
+import { reviewAgent, reviewScope, type ReviewType } from '@core/agents/reviewType'
 import { findingsFile, verdictsFile } from '@core/agents/runFolder'
 import { subjectLabel } from '@core/agents/subject'
 import { fillSession, sessionCommand } from '@core/agents/variables'
@@ -270,6 +270,7 @@ function recordStart({ reviewId, type, setup }: ReviewRun, agent: Agent, session
     prKey: setup.pr.key,
     typeId: type.id,
     typeName: type.name,
+    scope: reviewScope(type),
     agentId: agent.id,
     runId: setup.runId,
     sessionId,

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { ThreadView } from '../domain/threadView'
 import { finding } from '../testing/builders'
 import type { Finding } from './findings'
+import type { Part } from './parts'
 import {
   endReview,
   interruptReview,
@@ -11,10 +12,13 @@ import {
   newestReview,
   newReview,
   reviewContext,
+  reviewNews,
   reviewNotification,
   verdictReply,
   verdictTitle,
   withFinish,
+  withMapped,
+  withPart,
   withVerdict,
   type Review,
   type ThreadVerdict,
@@ -26,6 +30,7 @@ const review = (over: Partial<Review> = {}): Review => ({
     prKey: 'o/r#214',
     typeId: 't',
     typeName: 'Default',
+    scope: 'findings',
     agentId: 'a',
     runId: 'run1',
     sessionId: 's',
@@ -161,11 +166,62 @@ describe('reviewContext', () => {
   })
 })
 
+const part = (id: string, title = id): Part => ({
+  id,
+  kind: 'unmentioned',
+  title,
+  summary: '',
+  changes: [],
+  moves: [],
+})
+
+describe('parts', () => {
+  it('withPart adds a part, and the same id replaces it in place', () => {
+    const first = withPart(withPart(review(), part('p1')).review, part('p2')).review
+    const again = withPart(first, part('p1', 'New title'))
+    const added = withPart(again.review, part('p3'))
+
+    expect(again.replaced).toBe(true)
+    expect(again.review.parts.map(p => p.title)).toEqual(['New title', 'p2'])
+    expect(added.replaced).toBe(false)
+    expect(added.review.parts.map(p => p.id)).toEqual(['p1', 'p2', 'p3'])
+  })
+
+  it('withMapped records the coverage', () => {
+    const mapped = { uncovered: [], generated: ['lock.json'] }
+
+    expect(withMapped(review(), mapped).mapped).toEqual(mapped)
+  })
+})
+
+describe('reviewNews', () => {
+  it('says what a findings review left to check', () => {
+    expect(reviewNews(review(), 0)).toBe('nothing to check')
+    expect(reviewNews(review(), 3)).toBe('3 findings to check')
+  })
+
+  it("says a map review's parts", () => {
+    const map = { ...review({ scope: 'map' }), parts: [part('p1'), part('p2')] }
+
+    expect(reviewNews(map, 0)).toBe('2 parts')
+  })
+})
+
 describe('notifications', () => {
   const pr = { number: 214, title: 'Add plans' }
   const target = { kind: 'review', prKey: 'o/r#214' }
   const done = endReview(withFinish(review(), finished), { exitCode: 0, stopped: false }, 'T')
   const failed = endReview(review(), { exitCode: 1, stopped: false }, 'T')
+
+  it("says a map review's parts", () => {
+    const map = endReview(
+      withFinish({ ...review({ scope: 'map' }), parts: [part('p1'), part('p2')] }, finished),
+      { exitCode: 0, stopped: false },
+      'T',
+    )
+
+    expect(reviewNotification(map, 0, pr, 'always')?.title).toBe('Review done · 2 parts')
+  })
 
   it('says how many findings to check', () => {
     expect(reviewNotification(done, 3, pr, 'always')).toEqual({

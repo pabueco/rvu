@@ -4,6 +4,7 @@ import { placeOf, sideLines } from '../domain/codeLocation'
 import type { FileChange } from '../domain/prFiles'
 import type { ThreadView } from '../domain/threadView'
 import type { CommentPlace } from '../domain/types'
+import { plural } from '../domain/words'
 import type { Region } from './regions'
 import { isOpenBotThread, type FindingInput, type Severity, type UpdateInput } from './reviewTools'
 
@@ -104,6 +105,10 @@ export function newFinding(
 export function lastStatus(finding: Finding): StatusEntry | null {
   return finding.history.at(-1) ?? null
 }
+
+/** 'nothing to check', '1 finding to check', '3 findings to check'. */
+export const toCheckText = (count: number): string =>
+  count === 0 ? 'nothing to check' : `${plural(count, 'finding')} to check`
 
 export function sectionOf(finding: Finding): FindingSection {
   if (finding.decision?.kind === 'dismissed') return 'dismissed'

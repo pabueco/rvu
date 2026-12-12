@@ -27,6 +27,7 @@ export const thoroughReview: Review = {
   prKey: pr.key,
   typeId: thorough.id,
   typeName: thorough.name,
+  scope: 'findings',
   agentId: agents[0]!.id,
   runId: 'run-review-thorough',
   sessionId: 'session-review-thorough',
@@ -43,6 +44,8 @@ export const thoroughReview: Review = {
     notCovered: 'admin/report.ts, which uses these helpers but isn’t in this PR.',
   },
   verdicts: [],
+  parts: [],
+  mapped: null,
   readAt: minutesAgo(11),
 }
 

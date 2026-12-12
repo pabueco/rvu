@@ -265,6 +265,7 @@ const review = (over: Partial<Review> = {}): Review => ({
     prKey: 'o/r#214',
     typeId: 't',
     typeName: 'Thorough',
+    scope: 'findings',
     agentId: 'a',
     runId: 'run1',
     sessionId: 's',
