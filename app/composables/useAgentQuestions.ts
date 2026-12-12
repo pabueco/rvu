@@ -21,6 +21,7 @@ import {
   type QuestionSubject,
   type RunPlan,
   type Turn,
+  type TurnRun,
 } from '@core/agents/conversation'
 import { reportedSession, type ToolCall, type ToolReply } from '@core/agents/mcp'
 import { followUpPrompt, questionPrompt, subjectText } from '@core/agents/prompt'
@@ -86,6 +87,8 @@ async function change(id: string, edit: (conversation: Conversation) => Conversa
 
 const changeTurn = (id: string, turnId: string, edit: (turn: Turn) => Turn) =>
   change(id, conversation => updateTurn(conversation, turnId, edit))
+
+const turnOf = (id: string, turnId: string) => find(id)?.turns.find(turn => turn.id === turnId) ?? null
 
 /** The current PR's questions, most recent activity first. */
 const prQuestions = computed(() => {
@@ -169,32 +172,38 @@ async function startRun(conversation: Conversation, turn: Turn) {
   const pr = useWorkspace().snapshots.value.get(conversation.prKey)?.pr
   if (!pr) throw new Error('That PR isn’t stored any more.')
 
-  const setup = await runs.prepareRun(pr)
-  const plan = planRun(conversation, turn.id, agent, crypto.randomUUID())
-  const prompt = await promptFor(conversation.subject, turn.question, plan, setup)
+  await runs.startRun(pr, async setup => {
+    const plan = planRun(conversation, turn.id, agent, crypto.randomUUID())
+    const run = {
+      agentId: agent.id,
+      runId: setup.runId,
+      sessionId: plan.sessionId,
+      worktree: setup.worktree,
+      base: setup.base,
+      head: setup.head,
+    }
 
-  const run = {
-    agentId: agent.id,
-    runId: setup.runId,
-    sessionId: plan.sessionId,
-    worktree: setup.worktree,
-    base: setup.base,
-    head: setup.head,
-    at: nowIso(),
-  }
-  const started = await changeTurn(conversation.id, turn.id, queued => startTurn(queued, run))
-  // The question was deleted while its run was being prepared.
-  if (!started) return
-
-  await runs.launchRun(setup, {
-    command: plan.command,
-    sessionId: plan.sessionId,
-    prompt,
-    files: questionFile(conversation.subject),
-    tools: [ANSWER_TOOL],
-    onCall: call => answerCall(conversation.id, turn.id, setup, call),
-    onEnd: end => void finishTurn(conversation.id, turn.id, end),
+    return {
+      command: plan.command,
+      sessionId: plan.sessionId,
+      prompt: await promptFor(conversation.subject, turn.question, plan, setup),
+      files: questionFile(conversation.subject),
+      tools: [ANSWER_TOOL],
+      onStart: () => markStarted(conversation.id, turn.id, { ...run, at: nowIso() }),
+      onCall: call => answerCall(conversation.id, turn.id, setup, call),
+      onEnd: end => void finishTurn(conversation.id, turn.id, end),
+    }
   })
+}
+
+/** Starts the turn unless it was stopped or deleted while its run was being prepared. */
+function markStarted(conversationId: string, turnId: string, run: TurnRun): boolean {
+  if (turnOf(conversationId, turnId)?.status !== 'queued') return false
+
+  changeTurn(conversationId, turnId, queued => startTurn(queued, run)).catch((e: unknown) =>
+    console.error('Couldn’t save a started question', e),
+  )
+  return true
 }
 
 /** The prompt, once the run folder it names exists. A continued session already has the rules. */
@@ -232,7 +241,7 @@ async function linesOf({ path, place }: NewCommentAnchor, setup: RunSetup): Prom
 async function answerCall(conversationId: string, turnId: string, setup: RunSetup, call: ToolCall): Promise<ToolReply> {
   // Whatever the call's outcome: the session is the one to continue.
   const reported = reportedSession(call.meta)
-  const turn = find(conversationId)?.turns.find(t => t.id === turnId)
+  const turn = turnOf(conversationId, turnId)
   if (reported && turn && reported !== turn.sessionId) {
     await changeTurn(conversationId, turnId, running => reportSession(running, reported))
   }
@@ -288,8 +297,12 @@ function placeOf({ subject, prKey }: Conversation): string {
   return subjectPlace(subject, thread) ?? snapshots.value.get(prKey)?.pr.title ?? prKey
 }
 
+/** A message whose run hasn't started ends as stopped, and its run never starts. */
 async function stop(conversationId: string, turnId: string) {
-  const turn = find(conversationId)?.turns.find(t => t.id === turnId)
+  const turn = turnOf(conversationId, turnId)
+  if (turn?.status === 'queued') {
+    await changeTurn(conversationId, turnId, queued => endTurn(queued, { exitCode: null, stopped: true }))
+  }
   if (turn?.status === 'running' && turn.runId) await runs.stopRun(turn.runId)
 }
 

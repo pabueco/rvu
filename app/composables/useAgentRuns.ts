@@ -48,6 +48,11 @@ export interface AgentLaunch {
   /** Added to the PR's data in the run folder. */
   files: Record<string, string>
   tools: McpTool[]
+  /**
+   * Just before the process starts, with nothing awaited between: false when the run is no longer
+   * wanted (stopped or deleted while it was being prepared), and it doesn't start.
+   */
+  onStart: () => boolean
   onCall: (call: ToolCall) => Promise<ToolReply>
   onEnd: (end: { exitCode: number | null; stopped: boolean }) => void
 }
@@ -68,7 +73,30 @@ const { checkouts } = usePreferences()
 
 const live = new Map<string, LiveRun>()
 
-const runningOn = (prKey: string) => [...live.values()].some(run => run.prKey === prKey)
+/** Each PR's runs from the start of their prepare until they end or don't start, so its worktree stays still. */
+const reservations = new Map<string, number>()
+
+/** Each PR's last worktree call, so two git commands never work in one worktree at once. */
+const worktreeCalls = new Map<string, Promise<unknown>>()
+
+const runningOn = (prKey: string) => (reservations.get(prKey) ?? 0) > 0
+
+function reserve(prKey: string) {
+  reservations.set(prKey, (reservations.get(prKey) ?? 0) + 1)
+}
+
+function release(prKey: string) {
+  const left = (reservations.get(prKey) ?? 0) - 1
+  if (left > 0) reservations.set(prKey, left)
+  else reservations.delete(prKey)
+}
+
+/** Runs `call` once the PR's earlier worktree calls are done, whether or not they worked. */
+function onWorktree<T>(prKey: string, call: () => Promise<T>): Promise<T> {
+  const next = (worktreeCalls.get(prKey) ?? Promise.resolve()).catch(() => {}).then(call)
+  worktreeCalls.set(prKey, next)
+  return next
+}
 
 export const needsCheckout = (repo: string) => `Needs a local checkout of ${repo}`
 
@@ -78,15 +106,34 @@ function newToken(): string {
   return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')
 }
 
-/** Throws an Error whose message is for the user, e.g. "Needs a local checkout of o/r". */
+/**
+ * Prepares the PR's worktree, has `build` say what to run there, and starts it. Throws an Error whose
+ * message is for the user, e.g. "Needs a local checkout of o/r".
+ */
+async function startRun(pr: PullRequest, build: (setup: RunSetup) => Promise<AgentLaunch>): Promise<void> {
+  reserve(pr.key)
+  let started = false
+  try {
+    const setup = await prepareRun(pr)
+    started = await launchRun(setup, await build(setup))
+  } finally {
+    if (!started) release(pr.key)
+  }
+}
+
 async function prepareRun(pr: PullRequest): Promise<RunSetup> {
   const checkout = checkouts.value[pr.repo]
   if (!checkout) throw new Error(needsCheckout(pr.repo))
 
   const history = historyOf(pr.repo)
-  await history.ensure([pr.headOid, pr.baseOid])
-  // A run that's going works where the worktree is, so it only moves to the PR's head when none is.
-  const worktree = await agentWorktreePrepare(checkout, pr.repo, pr.number, pr.headOid, !runningOn(pr.key))
+  const unserved = await history.ensure([pr.headOid, pr.baseOid])
+  if (unserved.size > 0) throw new Error('Couldn’t fetch the PR’s commits: GitHub doesn’t serve them.')
+
+  const worktree = await onWorktree(pr.key, () => {
+    // A run that's going works where the worktree is, so it only moves to the PR's head when no other run holds it.
+    const alone = reservations.get(pr.key) === 1
+    return agentWorktreePrepare(checkout, pr.repo, pr.number, pr.headOid, alone)
+  })
   const base = await history.mergeBase(pr.baseOid, worktree.head)
   const files = await history.diff(base, worktree.head)
 
@@ -119,7 +166,8 @@ function prData({ pr, base, head, files }: RunSetup): PrData {
   }
 }
 
-async function launchRun(setup: RunSetup, launch: AgentLaunch): Promise<void> {
+/** True once the process started; false when the run was no longer wanted. */
+async function launchRun(setup: RunSetup, launch: AgentLaunch): Promise<boolean> {
   const { runId, pr } = setup
   const token = newToken()
   const mcpUrl = `http://127.0.0.1:${await mcpPort()}/mcp/${token}`
@@ -128,8 +176,13 @@ async function launchRun(setup: RunSetup, launch: AgentLaunch): Promise<void> {
     ...launch.files,
     'mcp.json': mcpConfig(mcpUrl),
   })
-
   await mcpOpen(token, runId, launch.tools)
+
+  if (!launch.onStart()) {
+    await mcpClose(token)
+    return false
+  }
+
   // Before it starts, so neither its first call nor a quick end can come too early.
   live.set(runId, { prKey: pr.key, token, onCall: launch.onCall, onEnd: launch.onEnd, stopping: false })
   try {
@@ -138,7 +191,8 @@ async function launchRun(setup: RunSetup, launch: AgentLaunch): Promise<void> {
       command: launch.command,
       cwd: setup.worktree,
       env: {
-        ...prEnv(pr),
+        // The worktree's head, which is the PR's only when no other run held it.
+        ...prEnv({ ...pr, headOid: setup.head }),
         ...BACKGROUND_ENV,
         ...agentEnv({ sessionId: launch.sessionId, mcpUrl, mcpConfig: `${runDir}/mcp.json`, runDir }),
       },
@@ -149,6 +203,7 @@ async function launchRun(setup: RunSetup, launch: AgentLaunch): Promise<void> {
     await mcpClose(token)
     throw e
   }
+  return true
 }
 
 async function stopRun(runId: string): Promise<void> {
@@ -182,6 +237,7 @@ async function onEnded({ runId, exitCode }: RunEnded) {
   if (!run) return
 
   live.delete(runId)
+  release(run.prKey)
   await mcpClose(run.token)
   run.onEnd({ exitCode, stopped: run.stopping })
   cleanUpWorktrees()
@@ -193,9 +249,12 @@ async function removeFinishedWorktrees() {
   for (const { repo, number } of await agentWorktreesList()) {
     const prKey = `${repo}#${number}`
     const checkout = checkouts.value[repo]
-    if (!checkout || runningOn(prKey) || snapshots.value.get(prKey)?.pr.status === 'open') continue
+    if (!checkout || snapshots.value.get(prKey)?.pr.status === 'open') continue
 
-    await agentWorktreeRemove(checkout, repo, number)
+    // Checked once it's this call's turn: a run may have begun preparing meanwhile.
+    await onWorktree(prKey, async () => {
+      if (!runningOn(prKey)) await agentWorktreeRemove(checkout, repo, number)
+    })
   }
 }
 
@@ -230,5 +289,5 @@ function init() {
 /** How an agent's run happens: the worktree, the run folder, the MCP token and the process. */
 export function useAgentRuns() {
   init()
-  return { prepareRun, launchRun, stopRun, runOutput: agentRunOutput, fileAt }
+  return { startRun, stopRun, runOutput: agentRunOutput, fileAt }
 }

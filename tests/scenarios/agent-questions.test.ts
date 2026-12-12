@@ -127,6 +127,20 @@ describe('asking', () => {
     expect(turnsOf(app, id)[0]).toMatchObject({ status: 'failed', error: 'Needs a local checkout of o/r' })
   })
 
+  it('a head GitHub no longer serves fails with a sentence', async () => {
+    const { app, world, pullRequest, first } = await openApp()
+    world.github.push(pullRequest.key, 'force-pushed-away')
+    await app.passTime(FOCUSED_INTERVAL_MS)
+
+    const id = await app.askAgent(1, { threadKey: first.key }, 'Why 42?')
+
+    expect(world.agents.prepared).toEqual([])
+    expect(turnsOf(app, id)[0]).toMatchObject({
+      status: 'failed',
+      error: 'Couldn’t fetch the PR’s commits: GitHub doesn’t serve them.',
+    })
+  })
+
   it('asking without an agent says why', async () => {
     const { app } = await openApp({ agents: [] })
 
@@ -180,12 +194,29 @@ describe('answers', () => {
 
     expect(world.agents.prepared[1]).toEqual({ repo: 'o/r', number: 1, head: 'h2', moveToHead: false })
     expect(turnsOf(app, id)[0]).toMatchObject({ status: 'running', head: 'h1' })
+    expect(world.agents.started[1]!.env.RVU_HEAD_SHA).toBe('h1')
 
     const onlyAtNewHead = { path: 'a.ts', at: 'head', start: 5, end: 5, firstLine: 'const pushed = true', role: 'New' }
     const reply = await callAnswer(app, runIdOf(app, 1), { text: 'See [1].', regions: [onlyAtNewHead] })
 
     expect(reply.isError).toBe(true)
     expect(turnsOf(app, id)[0]!.answer).toBeNull()
+  })
+
+  it('two questions asked at once on a PR take turns with its worktree, and both start', async () => {
+    const { app, world, first, second } = await openApp()
+    const release = world.agents.holdPrepare()
+
+    await app.askAgent(1, { threadKey: first.key }, 'Why 42?')
+    await app.askAgent(1, { threadKey: second.key }, 'Why this import?')
+
+    expect(world.agents.prepared).toHaveLength(1)
+
+    release()
+    await app.settle()
+
+    expect(world.agents.prepared.map(prepared => prepared.moveToHead)).toEqual([true, false])
+    expect(world.agents.started).toHaveLength(2)
   })
 })
 
@@ -265,6 +296,19 @@ describe('runs that end without an answer', () => {
     await app.stopQuestion(id, turnsOf(app, id)[0]!.id)
 
     expect(world.agents.cancelled).toEqual([runIdOf(app, 0)])
+    expect(turnsOf(app, id)[0]!.status).toBe('stopped')
+  })
+
+  it('stop before the run starts ends the message, and the run never starts', async () => {
+    const { app, world, first } = await openApp()
+    const release = world.agents.holdPrepare()
+    const id = await app.askAgent(1, { threadKey: first.key }, 'Why 42?')
+
+    await app.stopQuestion(id, turnsOf(app, id)[0]!.id)
+    release()
+    await app.settle()
+
+    expect(world.agents.started).toEqual([])
     expect(turnsOf(app, id)[0]!.status).toBe('stopped')
   })
 

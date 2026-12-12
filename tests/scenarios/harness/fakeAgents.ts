@@ -24,11 +24,24 @@ export class FakeAgents {
   private callListener: ((call: ToolCall) => void) | null = null
   private readonly waitingCalls = new Map<string, (reply: ToolReply) => void>()
   private callCount = 0
+  private heldPrepare: Promise<void> | null = null
+
+  /** The next prepare waits until the returned function is called, as a slow `worktree add` does. */
+  holdPrepare(): () => void {
+    let release = () => {}
+    this.heldPrepare = new Promise<void>(resolve => {
+      release = resolve
+    })
+    return release
+  }
 
   /** A worktree that's there keeps its head unless told to move. */
   // fallow-ignore-next-line unused-class-member
-  prepare(repo: string, number: number, head: string, moveToHead: boolean): AgentWorktree {
+  async prepare(repo: string, number: number, head: string, moveToHead: boolean): Promise<AgentWorktree> {
     this.prepared.push({ repo, number, head, moveToHead })
+    const held = this.heldPrepare
+    this.heldPrepare = null
+    await held
     const key = `${repo}#${number}`
     const existing = this.worktrees.get(key)
     const worktree = existing && !moveToHead ? existing : { path: `${this.root}/${repo}/${number}`, head }
