@@ -44,7 +44,10 @@ const subject = { kind: 'thread', threadKey: 'o/r#1:t:1' } as const
 
 const answered = (id: string, question: string, sessionId: string, agentId = 'a', text = `a-${id}`): Turn =>
   endTurn(
-    answerTurn(startTurn(newTurn(id, question, '2026-12-01T09:00:00Z'), run(sessionId, agentId)), { ...answer(), text }),
+    answerTurn(startTurn(newTurn(id, question, '2026-12-01T09:00:00Z'), run(sessionId, agentId)), {
+      ...answer(),
+      text,
+    }),
     { exitCode: 0, stopped: false },
   )
 
@@ -99,6 +102,18 @@ describe('planRun', () => {
     const conversation = conversationOf(retryTurn(failed))
 
     expect(planRun(conversation, 't1', agent, 'new')).toMatchObject({ kind: 'start', sessionId: 'new' })
+  })
+
+  it('tries again only a message that ended without its answer', () => {
+    const started = startTurn(newTurn('t1', 'q1', 'now'), run('s1'))
+    const ended = (stopped: boolean) => endTurn(started, { exitCode: null, stopped })
+
+    for (const turn of [ended(false), ended(true), interruptTurns(conversationOf(started)).turns[0]!]) {
+      expect(retryTurn(turn)).toEqual(newTurn('t1', 'q1', 'now'))
+    }
+    for (const turn of [newTurn('t1', 'q1', 'now'), started, answered('t1', 'q1', 's1')]) {
+      expect(retryTurn(turn)).toBe(turn)
+    }
   })
 })
 

@@ -26,13 +26,19 @@ describe('parseAnswer', () => {
     })
     expect(zero).toEqual({ ok: false, error: 'regions[0].start must be a line number from 1.' })
   })
+
+  it("keeps only a region's own fields", () => {
+    const parsed = parseAnswer({ text: 'hi [1]', regions: [{ ...region, commit: 'c', changed: true, note: 'x' }] })
+
+    expect(parsed).toEqual({ ok: true, answer: { text: 'hi [1]', regions: [region] } })
+  })
 })
 
 describe('checkAnswer', () => {
   const answer: AnswerInput = { text: 'hi', regions: [region, { ...region, path: 'b.ts' }] }
   const source = (text: string | null) => ({ text, commit: 'c', changed: new Set<number>() })
 
-  it('collects every region\'s error', () => {
+  it("collects every region's error", () => {
     const result = checkAnswer(answer, () => source(null))
 
     expect(result).toEqual({

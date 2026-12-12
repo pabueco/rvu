@@ -184,6 +184,17 @@ describe('answers', () => {
     expect(turnsOf(app, id)[0]!.answer).toMatchObject({ text: 'Fixed: it is fine [1].', regions: [{ start: 3 }] })
   })
 
+  it('a call to a tool other than answer is refused', async () => {
+    const { app, first } = await openApp()
+    const id = await app.askAgent(1, { threadKey: first.key }, 'Why 42?')
+
+    const reply = app.world.agents.call(runIdOf(app, 0), 'review', goodAnswer)
+    await app.settle()
+
+    expect(await reply).toEqual({ text: 'Unknown tool review.', isError: true })
+    expect(turnsOf(app, id)[0]!.answer).toBeNull()
+  })
+
   it('a question asked while another runs on the PR keeps the worktree where it is', async () => {
     const { app, world, pullRequest, first, second } = await openApp()
     await app.askAgent(1, { threadKey: first.key }, 'Why 42?')

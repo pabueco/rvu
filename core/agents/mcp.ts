@@ -23,6 +23,9 @@ export function mcpConfig(url: string): string {
   return JSON.stringify({ mcpServers: { rvu: { type: 'http', url } } })
 }
 
+// Copy session command pastes it into a shell command, so it may only be an ID.
+const SESSION_ID = /^[A-Za-z0-9._:-]{1,128}$/
+
 /** The session an agent says it's in, for agents that name their own: Codex's `x-codex-turn-metadata.thread_id`. */
 export function reportedSession(meta: unknown): string | null {
   if (typeof meta !== 'object' || meta === null) return null
@@ -31,5 +34,5 @@ export function reportedSession(meta: unknown): string | null {
   if (typeof turn !== 'object' || turn === null) return null
 
   const threadId = (turn as Record<string, unknown>).thread_id
-  return typeof threadId === 'string' ? threadId : null
+  return typeof threadId === 'string' && SESSION_ID.test(threadId) ? threadId : null
 }

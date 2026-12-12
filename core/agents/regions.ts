@@ -31,10 +31,13 @@ const squash = (line: string) => line.replace(/\s+/g, '')
 export function checkRegion(input: RegionInput, source: RegionSource): RegionCheck {
   const { path, at, start, end } = input
   if (source.text === null) return refuse(`\`${path}\` doesn't exist at ${at}.`)
+  if (source.text.includes('\0')) return refuse(`\`${path}\` is binary; point at text files.`)
 
   const length = end - start + 1
   if (length > MAX_REGION_LINES) {
-    return refuse(`Lines ${start}–${end} are ${length} lines; a region is at most ${MAX_REGION_LINES}. Point at the lines that matter.`)
+    return refuse(
+      `Lines ${start}–${end} are ${length} lines; a region is at most ${MAX_REGION_LINES}. Point at the lines that matter.`,
+    )
   }
 
   const lines = source.text.replace(/\n$/, '').split('\n')
@@ -47,7 +50,8 @@ export function checkRegion(input: RegionInput, source: RegionSource): RegionChe
   const near = `\`${input.firstLine.trim()}\``
   const where = `Line ${start} of \`${path}\` at ${at} is \`${(lines[start - 1] ?? '').trim()}\``
   if (found.length === 0) return refuse(`${where}, and ${near} isn't within ${FIRST_LINE_SEARCH} lines of it.`)
-  if (found.length > 1) return refuse(`${where}, and ${near} is on more than one line within ${FIRST_LINE_SEARCH} lines of it.`)
+  if (found.length > 1)
+    return refuse(`${where}, and ${near} is on more than one line within ${FIRST_LINE_SEARCH} lines of it.`)
 
   const moved = { ...input, start: found[0] as number, end: (found[0] as number) + length - 1 }
   if (!isInside(lines, moved.start, moved.end)) return refuse(outsideError(moved, lines.length))

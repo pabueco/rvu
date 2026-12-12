@@ -142,8 +142,14 @@ export function endTurn(turn: Turn, end: { exitCode: number | null; stopped: boo
 
 export const failTurn = (turn: Turn, error: string): Turn => ({ ...turn, status: 'failed', error })
 
-/** Back to a queued message, with nothing of the failed run kept, so its session is never reused. */
-export const retryTurn = (turn: Turn): Turn => newTurn(turn.id, turn.question, turn.askedAt)
+const RETRYABLE: readonly TurnStatus[] = ['failed', 'stopped', 'interrupted']
+
+/**
+ * A message that ended without its answer goes back to queued, with nothing of the failed run kept, so its
+ * session is never reused. Any other stays as it is.
+ */
+export const retryTurn = (turn: Turn): Turn =>
+  RETRYABLE.includes(turn.status) ? newTurn(turn.id, turn.question, turn.askedAt) : turn
 
 /** After a load: running and queued turns become answered (if they have an answer) or interrupted. */
 export function interruptTurns(conversation: Conversation): Conversation {
@@ -160,7 +166,9 @@ export function lastAnswer(conversation: Conversation): Answer | null {
 }
 
 /** The newest answered turn's session and agent, for Copy session command. */
-export function latestSession(conversation: Conversation): { sessionId: string; agentId: string; worktree: string } | null {
+export function latestSession(
+  conversation: Conversation,
+): { sessionId: string; agentId: string; worktree: string } | null {
   const turn = conversation.turns.findLast(({ status }) => status === 'answered')
   if (!turn?.sessionId || !turn.agentId || !turn.worktree) return null
 

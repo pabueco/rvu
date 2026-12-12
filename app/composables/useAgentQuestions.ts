@@ -246,6 +246,8 @@ async function answerCall(conversationId: string, turnId: string, setup: RunSetu
     await changeTurn(conversationId, turnId, running => reportSession(running, reported))
   }
 
+  if (call.tool !== ANSWER_TOOL.name) return { text: `Unknown tool ${call.tool}.`, isError: true }
+
   const parsed = parseAnswer(call.arguments)
   if (!parsed.ok) return { text: parsed.error, isError: true }
 

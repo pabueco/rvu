@@ -30,7 +30,12 @@ export const ANSWER_TOOL: McpTool = {
             start: { type: 'integer', minimum: 1 },
             end: { type: 'integer', minimum: 1 },
             firstLine: { type: 'string', minLength: 1, maxLength: MAX_FIRST_LINE },
-            role: { type: 'string', minLength: 1, maxLength: MAX_ROLE, description: 'Why this code is involved, in a few words' },
+            role: {
+              type: 'string',
+              minLength: 1,
+              maxLength: MAX_ROLE,
+              description: 'Why this code is involved, in a few words',
+            },
           },
           required: ['path', 'at', 'start', 'end', 'firstLine', 'role'],
         },
@@ -41,20 +46,26 @@ export const ANSWER_TOOL: McpTool = {
 }
 
 export function parseAnswer(args: unknown): { ok: true; answer: AnswerInput } | { ok: false; error: string } {
-  const input = (typeof args === 'object' && args !== null ? args : {}) as Record<string, unknown>
-  const errors = textErrors(input.text)
+  const input = fieldsOf(args)
+  const text = typeof input.text === 'string' ? input.text : ''
+  const errors = textErrors(text)
+  const regions: RegionInput[] = []
 
   if (!Array.isArray(input.regions)) {
     errors.push('regions is missing: list the code the answer points at, or an empty array.')
   } else if (input.regions.length > MAX_REGIONS) {
     errors.push(`regions has ${input.regions.length} entries; at most ${MAX_REGIONS}.`)
   } else {
-    input.regions.forEach((region, index) => errors.push(...regionErrors(region, index)))
+    input.regions.forEach((value: unknown, index) => {
+      const parsed = parseRegion(value, index)
+      if (parsed.ok) regions.push(parsed.region)
+      else errors.push(...parsed.errors)
+    })
   }
 
   if (errors.length > 0) return { ok: false, error: errors.join('\n') }
 
-  return { ok: true, answer: { text: input.text as string, regions: input.regions as RegionInput[] } }
+  return { ok: true, answer: { text, regions } }
 }
 
 export function checkAnswer(
@@ -83,37 +94,52 @@ export function answerReply(result: ReturnType<typeof checkAnswer>): ToolReply {
   return { text: ['Answer received.', ...result.notes].join('\n'), isError: false }
 }
 
-function textErrors(text: unknown): string[] {
-  if (typeof text !== 'string' || text.length === 0) return ['text is missing: write your answer in markdown.']
+const fieldsOf = (value: unknown): Record<string, unknown> =>
+  typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {}
+
+function textErrors(text: string): string[] {
+  if (text.length === 0) return ['text is missing: write your answer in markdown.']
   if (text.length > MAX_TEXT) return [`text is ${text.length} characters; keep it to ${MAX_TEXT}.`]
 
   return []
 }
 
-function regionErrors(region: unknown, index: number): string[] {
-  const at = `regions[${index}]`
-  const fields = (typeof region === 'object' && region !== null ? region : {}) as Record<string, unknown>
+const lineNumber = (value: unknown) =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 1 ? value : null
+
+/** Built field by field, so nothing else the agent sent is kept. */
+function parseRegion(
+  value: unknown,
+  index: number,
+): { ok: true; region: RegionInput } | { ok: false; errors: string[] } {
+  const name = `regions[${index}]`
+  const fields = fieldsOf(value)
+  const path = typeof fields.path === 'string' ? fields.path : ''
+  const at = fields.at === 'base' || fields.at === 'head' ? fields.at : null
+  const start = lineNumber(fields.start)
+  const end = lineNumber(fields.end)
+  const firstLine = typeof fields.firstLine === 'string' ? fields.firstLine : ''
+  const role = typeof fields.role === 'string' ? fields.role : ''
   const errors: string[] = []
 
-  if (typeof fields.path !== 'string' || fields.path === '') errors.push(`${at}.path is missing.`)
-  if (fields.at !== 'base' && fields.at !== 'head') errors.push(`${at}.at must be "base" or "head".`)
+  if (path === '') errors.push(`${name}.path is missing.`)
+  if (at === null) errors.push(`${name}.at must be "base" or "head".`)
+  if (start === null) errors.push(`${name}.start must be a line number from 1.`)
+  if (end === null) errors.push(`${name}.end must be a line number from 1.`)
 
-  for (const key of ['start', 'end']) {
-    const line = fields[key]
-    if (!Number.isInteger(line) || (line as number) < 1) errors.push(`${at}.${key} must be a line number from 1.`)
+  if (firstLine === '') {
+    errors.push(`${name}.firstLine is missing: copy the region's first line.`)
+  } else if (firstLine.length > MAX_FIRST_LINE) {
+    errors.push(`${name}.firstLine is ${firstLine.length} characters; keep it to ${MAX_FIRST_LINE}.`)
   }
 
-  if (typeof fields.firstLine !== 'string' || fields.firstLine === '') {
-    errors.push(`${at}.firstLine is missing: copy the region's first line.`)
-  } else if (fields.firstLine.length > MAX_FIRST_LINE) {
-    errors.push(`${at}.firstLine is ${fields.firstLine.length} characters; keep it to ${MAX_FIRST_LINE}.`)
+  if (role === '') {
+    errors.push(`${name}.role is missing: say in a few words why the region is involved.`)
+  } else if (role.length > MAX_ROLE) {
+    errors.push(`${name}.role is ${role.length} characters; keep it to ${MAX_ROLE}.`)
   }
 
-  if (typeof fields.role !== 'string' || fields.role === '') {
-    errors.push(`${at}.role is missing: say in a few words why the region is involved.`)
-  } else if (fields.role.length > MAX_ROLE) {
-    errors.push(`${at}.role is ${fields.role.length} characters; keep it to ${MAX_ROLE}.`)
-  }
+  if (errors.length > 0 || at === null || start === null || end === null) return { ok: false, errors }
 
-  return errors
+  return { ok: true, region: { path, at, start, end, firstLine, role } }
 }
