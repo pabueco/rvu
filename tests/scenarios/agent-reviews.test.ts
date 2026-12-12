@@ -354,6 +354,9 @@ describe('how a review ends', () => {
     expect(app.reviewing(1)).toMatchObject({ typeName: 'Thorough', review: null })
 
     await app.stopReview(1)
+
+    expect(app.reviewing(1)).toMatchObject({ review: null, stopped: true })
+
     release()
     await app.settle()
 
@@ -596,8 +599,8 @@ describe('follow-ups on a finding', () => {
     await call(app, runId, 'answer', answerOnLine)
     await end(app, runId, 0)
 
-    // Findings join the tab's count with the Agent tab's own changes; a follow-up never counts.
-    expect(app.agentTabCount()).toBe(0)
+    // Only the finding to check counts: a follow-up never does.
+    expect(app.agentTabCount()).toBe(1)
     expect(app.questions(1).filter(conversation => conversation.subject.kind !== 'finding')).toEqual([])
     expect(app.selectedQuestion()).toBeNull()
   })
@@ -889,5 +892,80 @@ describe('deciding on findings', () => {
     expect(world.copied).toHaveLength(1)
     expect(world.copied[0]).toMatch(/^Regression: The answer is off by one \(PR #1, found at h1\)/)
     expect(sectionOf(app.findings(1)[0]!)).toBe('to-check')
+  })
+})
+
+describe('the agent tab', () => {
+  it('the agent tab counts findings to check and unread questions, and spins while a review runs', async () => {
+    const { app, first } = await openApp()
+    await app.focus(false)
+    await app.openPr(1)
+    await reviewed(app, [finding(), checkFinding()])
+    await app.askAgent(1, { threadKey: first.key }, 'Why this import?')
+    const runId = runIdOf(app, app.world.agents.started.length - 1)
+    await call(app, runId, 'answer', answerOnLine)
+    await end(app, runId, 0)
+
+    expect(app.agentTabCount()).toBe(3)
+    expect(app.agentTabBusy()).toBe(false)
+
+    await app.runReview(1, 't')
+
+    expect(app.agentTabBusy()).toBe(true)
+  })
+
+  it('the tab remembers its segment', async () => {
+    const { app, world } = await openApp()
+    world.github.seed(snapshot(pr(2, { title: 'Other', author: me })))
+    await app.passTime(FOCUSED_INTERVAL_MS)
+    await app.openPr(1)
+    await app.showTab('agent')
+
+    await app.showAgentSegment('questions')
+    await app.openPr(2)
+    await app.showTab('agent')
+
+    expect(app.agentSegment()).toBe('questions')
+
+    await app.openPr(1)
+
+    expect(app.agentSegment()).toBe('questions')
+  })
+
+  it('j and k step through findings in section order, skipping folded sections', async () => {
+    const { app } = await openApp({ reviewing: true })
+    await reviewed(app, [finding(), checkFinding()])
+    await app.dismissFinding(1, 'f1', 'wrong', '')
+    await onFindings(app)
+    expect(app.selectedFinding()).toBe('f2')
+    // Dismissing opened Dismissed, so it stayed in view.
+    await app.toggleFindingSection(1, 'dismissed')
+
+    await app.shortcut('nextThread')
+
+    expect(app.selectedFinding()).toBe('f2')
+
+    await app.toggleFindingSection(1, 'dismissed')
+    await app.shortcut('nextThread')
+
+    expect(app.selectedFinding()).toBe('f1')
+
+    await app.shortcut('previousThread')
+
+    expect(app.selectedFinding()).toBe('f2')
+  })
+
+  it('the clock runs on from when Run review was pressed', async () => {
+    const { app, world } = await openApp()
+    const release = world.agents.holdPrepare()
+    await app.runReview(1, 't')
+    const pressed = app.reviewing(1)!.since
+
+    await app.passTime(5_000)
+    release()
+    await app.settle()
+
+    expect(app.reviews(1)[0]!.startedAt).toBe(pressed)
+    expect(app.reviewing(1)!.since).toBe(pressed)
   })
 })

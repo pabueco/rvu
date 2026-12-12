@@ -55,7 +55,7 @@ export type AskBlocker = { message: string; fix: 'checkout' | 'agents' }
 
 const NO_AGENT = 'Add an agent in Settings › Agents to ask questions'
 
-const { agents, questionAgentId, checkouts, notificationSettings, agentSegment } = usePreferences()
+const { agents, questionAgentId, checkouts, notificationSettings, agentSegment, setAgentSegment } = usePreferences()
 const runs = useAgentRuns()
 // Shared and cheap to start, and `isWatched` below needs it before any caller exists.
 const windowFocused = useWindowFocus()
@@ -134,11 +134,12 @@ const shownFollowUp = computed(() => {
   return followUpOf(currentPr.value.key, key)
 })
 
-/** The questions on screen: the panel's while it shows, the selected one on the Agent tab, and the shown finding's. */
+/** The questions on screen: the panel's while it shows, the one Agent › Questions shows, and the shown finding's. */
 const onScreen = computed(() => {
   const open = panel.value
   const inPanel = open && mountedPanels.value > 0 ? panelConversation(open) : null
-  const selected = useWorkspace().prTab.value === 'agent' ? selectedQuestion.value : null
+  const onQuestions = useWorkspace().prTab.value === 'agent' && agentSegment.value === 'questions'
+  const selected = onQuestions ? selectedQuestion.value : null
 
   return [inPanel?.id, selected?.id, shownFollowUp.value?.id].filter(id => id !== undefined)
 })
@@ -438,6 +439,7 @@ export function openQuestion(conversationId: string) {
   const { openPr, prTab } = useWorkspace()
   openPr(conversation.prKey)
   prTab.value = 'agent'
+  void setAgentSegment('questions')
   selectedId.value = conversationId
 }
 

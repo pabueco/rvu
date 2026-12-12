@@ -7,6 +7,7 @@ import {
   withReason,
   type DismissReason,
   type Finding,
+  type FindingSection,
   type Handoff,
 } from '@core/agents/findings'
 import { commentPlace, commentText, findingForAgent, findingsForAgent, type RegionCode } from '@core/agents/findingText'
@@ -15,7 +16,14 @@ import { clipPatch } from '@core/domain/diffHunk'
 import { isAuthor } from '@core/domain/roles'
 import type { PullRequest } from '@core/domain/types'
 import { collapseKeys } from '@core/views/collapseKeys'
-import { viewerCommentedOn, viewerRepliedIn, type HandoffState } from '@core/views/findingList'
+import {
+  findingOrder,
+  foldedByDefault,
+  viewerCommentedOn,
+  viewerRepliedIn,
+  type HandoffState,
+} from '@core/views/findingList'
+import { stepItem } from '@core/views/navigation'
 import { nowIso } from '~/lib/time'
 import { agentSegmentPreference } from './preferences/settings'
 import { useCollapsed } from './useCollapsed'
@@ -195,6 +203,25 @@ const prFindings = computed(() => {
 
 const selectedFinding = computed(() => prFindings.value.find(finding => finding.key === selectedKey.value) ?? null)
 
+const isFolded = (prKey: string, section: FindingSection) =>
+  useCollapsed().isCollapsed(collapseKeys.findingSection(section, prKey), foldedByDefault(section))
+
+const toggleSection = (prKey: string, section: FindingSection) =>
+  useCollapsed().toggle(collapseKeys.findingSection(section, prKey), foldedByDefault(section))
+
+/** `j` and `k`: through the findings in view, as the list shows them. */
+function step(direction: 1 | -1) {
+  const prKey = useWorkspace().currentPr.value?.key
+  if (!prKey) return
+
+  const inView = findingOrder(prFindings.value, section => isFolded(prKey, section))
+  const next = stepItem(
+    { items: inView, keyOf: finding => finding.key, currentKey: selectedKey.value, lastIndex: 0 },
+    direction,
+  )
+  if (next) selectedKey.value = next.key
+}
+
 /** From a notification or a link: Agent › Findings on its PR, with it selected. */
 export function openFinding(prKey: string, key: string) {
   const { openPr, prTab } = useWorkspace()
@@ -244,6 +271,9 @@ export function useAgentFindings() {
     findingOf,
     findingsOf,
     toCheckCount,
+    isFolded,
+    toggleSection,
+    step,
     add: save,
     change,
     handoffState,

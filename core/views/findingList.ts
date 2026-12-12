@@ -1,4 +1,4 @@
-// What Agent › Findings says about each finding: its section, its row's second line and the footer's line.
+// What Agent › Findings says: sections, a row's second line and mark, the footer's line, and the review line.
 import {
   lastStatus,
   sectionOf,
@@ -11,14 +11,20 @@ import {
   type StatusEntry,
   type StatusEvent,
 } from '../agents/findings'
+import { newestReview, type Review } from '../agents/review'
 import { pathWithLines, placeOf, sideLines } from '../domain/codeLocation'
+import { agoText } from '../domain/preview'
 import { sameLogin } from '../domain/threadState'
 import { shortSha } from '../domain/words'
 import type { ThreadView } from '../domain/threadView'
 import type { CommentPlace } from '../domain/types'
+import { formatElapsed } from './runList'
 
 /** Where a comment or reply the finding handed off to stands: still a draft, on GitHub, or neither. */
 export type HandoffState = 'draft' | 'sent' | 'none'
+
+/** What a row's second line starts with: what was decided, or the viewer's unsent draft. */
+export type FindingMark = 'draft' | 'agreed' | 'addressed' | 'dismissed'
 
 export const SECTION_LABELS: Record<FindingSection, string> = {
   'to-check': 'To check',
@@ -119,6 +125,41 @@ export function rowDetail(finding: Finding, handoff: HandoffState): string {
   const place = firstPlace(finding)
 
   return label ? `${label} · ${place}` : place
+}
+
+/** The row's mark, or null for one to check: those have nothing decided yet. */
+export function rowMark(finding: Finding, handoff: HandoffState): FindingMark | null {
+  const section = sectionOf(finding)
+  if (section === 'to-check') return null
+  if (section === 'agreed' && handoff === 'draft') return 'draft'
+  return section
+}
+
+/** The line on top of the findings: "Agent is reviewing · 3:04", "Thorough · 4f2a1c9 · 12m ago". */
+export function reviewLine(review: Review, now: number): string {
+  const { typeName } = review
+
+  switch (review.status) {
+    case 'running':
+      return `Agent is reviewing · ${formatElapsed(now - Date.parse(review.startedAt))}`
+    case 'done': {
+      // A snapshot of the viewer's checkout was never pushed, so its SHA would name nothing they know.
+      const read = review.own ? 'your checkout' : shortSha(review.head)
+      return `${typeName} · ${read} · ${agoText(review.endedAt ?? review.startedAt, now)}`
+    }
+    case 'failed':
+      return `${typeName} · stopped without finishing`
+    case 'stopped':
+      return `${typeName} · stopped`
+    case 'interrupted':
+      return `${typeName} · interrupted`
+  }
+}
+
+/** What the newest finished review says it didn't cover, or null when it covered everything. */
+export function notCoveredLine(reviews: readonly Review[]): string | null {
+  const newest = newestReview(reviews.filter(review => review.finished !== null))
+  return newest?.finished?.notCovered || null
 }
 
 function agreedLine(handoff: Handoff | null, state: HandoffState): string {

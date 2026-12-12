@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Finding, Handoff, StatusEntry, StatusEvent } from '../agents/findings'
+import { newReview, type Review } from '../agents/review'
 import type { ThreadView } from '../domain/threadView'
 import type { CommentPlace } from '../domain/types'
 import { finding } from '../testing/builders'
@@ -9,7 +10,10 @@ import {
   findingOrder,
   findingSections,
   foundLine,
+  notCoveredLine,
+  reviewLine,
   rowDetail,
+  rowMark,
   statusLine,
   viewerCommentedOn,
   viewerRepliedIn,
@@ -192,5 +196,74 @@ describe('findingSections and findingOrder', () => {
   it('steps through to check, then agreed, leaving out folded sections', () => {
     expect(findingOrder(all, () => false).map(f => f.key)).toEqual(['f2', 'f1', 'f3', 'f4'])
     expect(findingOrder(all, section => section === 'addressed').map(f => f.key)).toEqual(['f2', 'f1', 'f3'])
+  })
+})
+
+describe('rowMark', () => {
+  it('marks a decided finding, and a draft as the viewer’s unsent writing', () => {
+    expect(rowMark(finding(), 'none')).toBeNull()
+    expect(rowMark(agreed(null), 'none')).toBe('agreed')
+    expect(rowMark(agreed(comment), 'draft')).toBe('draft')
+    expect(rowMark(agreed(reply), 'draft')).toBe('draft')
+    expect(rowMark(agreed(comment), 'sent')).toBe('agreed')
+    expect(rowMark(dismissed(), 'none')).toBe('dismissed')
+    expect(rowMark(finding({ history: [entry('addressed')] }), 'none')).toBe('addressed')
+  })
+})
+
+const NOW = Date.parse('2026-12-12T10:12:00Z')
+
+const review = (over: Partial<Review> = {}): Review => ({
+  ...newReview({
+    id: 'r1',
+    prKey: 'o/r#214',
+    typeId: 't',
+    typeName: 'Thorough',
+    agentId: 'a',
+    runId: 'run1',
+    sessionId: 's',
+    worktree: '/w',
+    own: false,
+    base: 'b1',
+    head: '4f2a1c90000',
+    startedAt: '2026-12-12T09:58:00Z',
+  }),
+  ...over,
+})
+
+describe('reviewLine', () => {
+  it('says how long a running review has been going', () => {
+    expect(reviewLine(review(), NOW)).toBe('Agent is reviewing · 14:00')
+  })
+
+  it('names what a done review read, and when it ended', () => {
+    const done = review({ status: 'done', endedAt: AT })
+
+    expect(reviewLine(done, NOW)).toBe('Thorough · 4f2a1c9 · 12m ago')
+    expect(reviewLine({ ...done, own: true }, NOW)).toBe('Thorough · your checkout · 12m ago')
+  })
+
+  it('says how one ended without finishing', () => {
+    expect(reviewLine(review({ status: 'failed', endedAt: AT }), NOW)).toBe('Thorough · stopped without finishing')
+    expect(reviewLine(review({ status: 'stopped', endedAt: AT }), NOW)).toBe('Thorough · stopped')
+    expect(reviewLine(review({ status: 'interrupted' }), NOW)).toBe('Thorough · interrupted')
+  })
+})
+
+describe('notCoveredLine', () => {
+  const finished = (startedAt: string, notCovered: string) =>
+    review({ status: 'done', startedAt, finished: { summary: 's', notCovered } })
+
+  it('is what the newest finished review didn’t cover', () => {
+    const older = finished('2026-12-12T09:00:00Z', 'Didn’t cover the docs.')
+    const newer = finished('2026-12-12T10:00:00Z', 'Didn’t cover admin/report.ts.')
+    const failedSince = review({ status: 'failed', startedAt: '2026-12-12T11:00:00Z' })
+
+    expect(notCoveredLine([newer, older, failedSince])).toBe('Didn’t cover admin/report.ts.')
+  })
+
+  it('is null when it covered everything, or none finished', () => {
+    expect(notCoveredLine([finished('2026-12-12T10:00:00Z', '')])).toBeNull()
+    expect(notCoveredLine([review({ status: 'failed' })])).toBeNull()
   })
 })

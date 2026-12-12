@@ -64,6 +64,12 @@ function showTab(value: string | number) {
       </template>
       <template #trailing="{ item }">
         <span v-if="item.count" class="font-normal text-dimmed font-mono">{{ item.count }}</span>
+        <UIcon
+          v-if="item.value === 'agent' && counts.agentBusy.value"
+          name="i-lucide-loader-circle"
+          class="size-3.5 animate-spin text-dimmed"
+          aria-label="A review is running"
+        />
       </template>
     </UTabs>
 

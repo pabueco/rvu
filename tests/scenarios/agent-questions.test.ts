@@ -378,16 +378,26 @@ describe('the conversation box', () => {
     const Editor = defineComponent({
       props: { modelValue: { type: String, default: '' } },
       emits: ['update:modelValue'],
-      setup: (props, { emit }) => () =>
-        h('textarea', { value: props.modelValue, onInput: (e: Event) => emit('update:modelValue', (e.target as HTMLTextAreaElement).value) }),
+      setup:
+        (props, { emit }) =>
+        () =>
+          h('textarea', {
+            value: props.modelValue,
+            onInput: (e: Event) => emit('update:modelValue', (e.target as HTMLTextAreaElement).value),
+          }),
     })
     const SendButton = defineComponent({
       props: { label: { type: String, default: '' }, disabled: Boolean },
       emits: ['click'],
-      setup: (props, { emit }) => () => h('button', { disabled: props.disabled, onClick: () => emit('click') }, props.label),
+      setup:
+        (props, { emit }) =>
+        () =>
+          h('button', { disabled: props.disabled, onClick: () => emit('click') }, props.label),
     })
     const { useWorkspace } = await import('~/composables/useWorkspace')
-    const conversationBox = (await import('~/components/agent/Conversation.vue')) as { default: typeof ConversationComponent }
+    const conversationBox = (await import('~/components/agent/Conversation.vue')) as {
+      default: typeof ConversationComponent
+    }
     const box = mount(conversationBox.default, {
       props: {
         conversation: null,
@@ -732,6 +742,11 @@ describe('the agent tab', () => {
     await app.shortcut('goAgent')
 
     expect(app.prTab()).toBe('agent')
+    // It opens on Findings, where the question doesn't show.
+    expect(app.agentTabCount()).toBe(1)
+
+    await app.showAgentSegment('questions')
+
     // The newest question shows, which reads it.
     expect(app.agentTabCount()).toBe(0)
   })
@@ -760,6 +775,7 @@ describe('the agent tab', () => {
     const newer = await answered(app, { threadKey: second.key }, 1)
     await app.openPr(1)
     await app.shortcut('goAgent')
+    await app.showAgentSegment('questions')
 
     expect(app.selectedQuestion()).toBe(newer.id)
 

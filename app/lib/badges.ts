@@ -4,6 +4,7 @@ import type { DismissReason, StatusEvent } from '@core/agents/findings'
 import type { PrState } from '@core/domain/prStatus'
 import type { CheckKind, ReviewVerdict } from '@core/domain/types'
 import type { DraftStatus } from '@core/drafts/drafts'
+import type { FindingMark } from '@core/views/findingList'
 import type { StageRow } from '@core/views/syncProgress'
 import type { ActivityCategory, ActivityLine } from '@core/views/activityLines'
 
@@ -145,3 +146,11 @@ export const FINDING_STATUS_BADGES = {
   gone: { icon: 'i-lucide-circle-dashed', color: 'neutral', text: 'text-muted' },
   worse: { icon: 'i-lucide-circle-alert', color: 'neutral', text: 'text-muted' },
 } as const satisfies Partial<Record<StatusEvent, Badge>>
+
+/** A finding row's mark, from the looks the pane and drafts already give these: a draft is the viewer's unsent writing. */
+export const FINDING_MARK_BADGES = {
+  draft: DRAFT_BADGES.held,
+  agreed: FINDING_DECISION_BADGES.agreed,
+  addressed: FINDING_STATUS_BADGES.addressed,
+  dismissed: FINDING_DECISION_BADGES.dismissed,
+} as const satisfies Record<FindingMark, Badge>

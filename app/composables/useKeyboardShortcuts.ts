@@ -119,7 +119,9 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     // Nothing there needs the viewer, so `n` has nothing to go to.
     if (selection.value.kind === 'worktrees') return { step: worktreesPage.step, next: () => {} }
     if (selection.value.kind === 'activity') return { step: activityPage.step, next: () => {} }
-    if (selection.value.kind === 'pr' && prTab.value === 'agent') return { step: questions.step, next: () => {} }
+    if (selection.value.kind === 'pr' && prTab.value === 'agent') {
+      return { step: agentSegment.value === 'findings' ? findings.step : questions.step, next: () => {} }
+    }
     if (selection.value.kind === 'folder' && selection.value.id === 'drafts')
       return { step: navigation.stepDraft, next: navigation.nextNeedingYou }
     if (selection.value.kind === 'folder' && selection.value.id === 'actions')

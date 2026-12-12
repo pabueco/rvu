@@ -46,6 +46,25 @@ export const thoroughReview: Review = {
   readAt: minutesAgo(11),
 }
 
+/** The same review while its agent is still at it, three minutes in. */
+export const runningReview: Review = {
+  ...thoroughReview,
+  startedAt: minutesAgo(3),
+  status: 'running',
+  endedAt: null,
+  exitCode: null,
+  finished: null,
+  readAt: null,
+}
+
+/** The same review, ended by its agent before it finished. */
+export const failedReview: Review = {
+  ...thoroughReview,
+  status: 'failed',
+  exitCode: 1,
+  finished: null,
+}
+
 const found: ReviewPoint = {
   reviewId: thoroughReview.id,
   typeName: thoroughReview.typeName,

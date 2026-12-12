@@ -9,12 +9,13 @@ useDisplaySize()
 useChangeToasts()
 
 const { selection, currentPr, selectedStack, prTab, stackTab, reload, goBack, goForward } = useWorkspace()
-const { sidebarHidden, setSidebarHidden, setRunPanelCollapsed } = usePreferences()
+const { sidebarHidden, setSidebarHidden, setRunPanelCollapsed, agentSegment } = usePreferences()
 // Up here rather than in the sidebar, so they work while it's hidden.
 const { settingsOpen, helpOpen, shortcutsOpen, addRepoOpen } = useAppDialogs()
 const { currentPrRuns, panelVisible, inActionsFolder } = useActionRuns()
 const { prsShown: stackPrsShown } = useStacks()
 const { selectedQuestion } = useAgentQuestions()
+const { selectedFinding } = useAgentFindings()
 const { active: onboardingActive } = useOnboarding()
 
 /** For the button that brings the runs back: whether one is going, or is news. */
@@ -100,14 +101,17 @@ const list = computed(() => {
             <ActionsRunList v-if="list === 'runs'" />
             <ThreadsDraftsList v-else-if="list === 'drafts'" />
             <FilesFileList v-else-if="list === 'files'" />
-            <AgentQuestionList v-else-if="list === 'agent'" />
+            <AgentListPane v-else-if="list === 'agent'" />
             <ThreadsThreadList v-else />
           </UDashboardPanel>
           <UDashboardPanel id="detail" :ui="{ root: [root, detailBasis] }">
             <ActionsRunDetail v-if="list === 'runs'" />
             <FilesFileDiff v-else-if="list === 'files'" />
             <template v-else-if="list === 'agent'">
-              <AgentQuestionDetail v-if="selectedQuestion" :conversation="selectedQuestion" />
+              <template v-if="agentSegment === 'findings'">
+                <AgentFinding v-if="selectedFinding" :finding="selectedFinding" />
+              </template>
+              <AgentQuestionDetail v-else-if="selectedQuestion" :conversation="selectedQuestion" />
             </template>
             <DetailThreadDetail v-else />
           </UDashboardPanel>

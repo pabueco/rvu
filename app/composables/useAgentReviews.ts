@@ -127,12 +127,13 @@ async function change(id: string, edit: (review: Review) => Review): Promise<Rev
 
 const latestReview = (prKey: string) => newestReview(reviewsOf(prKey))
 
-function reviewing(prKey: string): { typeName: string; since: string; review: Review | null } | null {
+/** The review going on the PR: running, or still being prepared, when `stopped` says Stop was pressed. */
+function reviewing(prKey: string): { typeName: string; since: string; review: Review | null; stopped: boolean } | null {
   const running = reviewsOf(prKey).find(review => review.status === 'running')
-  if (running) return { typeName: running.typeName, since: running.startedAt, review: running }
+  if (running) return { typeName: running.typeName, since: running.startedAt, review: running, stopped: false }
 
   const preparing = starting.value.get(prKey)
-  return preparing ? { typeName: preparing.typeName, since: preparing.since, review: null } : null
+  return preparing ? { ...preparing, review: null } : null
 }
 
 function blocker(pr: PullRequest): ReviewBlocker | null {
@@ -251,7 +252,8 @@ async function sinceLastReview({ pr, base, head }: RunSetup): Promise<{
 
 /** Makes the review's record as its process starts, unless it was stopped while its run was being prepared. */
 function recordStart({ reviewId, type, setup }: ReviewRun, agent: Agent, sessionId: string): boolean {
-  if (starting.value.get(setup.pr.key)?.stopped) return false
+  const preparing = starting.value.get(setup.pr.key)
+  if (preparing?.stopped) return false
 
   const review = newReview({
     id: reviewId,
@@ -265,7 +267,8 @@ function recordStart({ reviewId, type, setup }: ReviewRun, agent: Agent, session
     own: setup.own,
     base: setup.base,
     head: setup.head,
-    startedAt: nowIso(),
+    // From when Run review was pressed, so the clock runs on as the run gets going.
+    startedAt: preparing?.since ?? nowIso(),
   })
   save(review).catch((e: unknown) => console.error('Couldn’t save a started review', e))
   setStarting(setup.pr.key, null)

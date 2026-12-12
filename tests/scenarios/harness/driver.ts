@@ -22,7 +22,7 @@ import type { SyncProgress } from '@core/sync/engine'
 import type { RepoSuggestion } from '@core/sync/interfaces'
 import { collapseKeys } from '@core/views/collapseKeys'
 import type { CommentFilter, CommentMenu } from '@core/views/diffComments'
-import { decisionLine, foldedByDefault, rowDetail, type HandoffState } from '@core/views/findingList'
+import { decisionLine, rowDetail, type HandoffState } from '@core/views/findingList'
 import { filesOf } from '@core/views/fileTree'
 import type { AgentSegment, PrTab, StackTab } from '@core/views/selection'
 import type { WorktreeGroupId } from '@core/views/worktrees'
@@ -181,8 +181,10 @@ export interface App {
   toggleQuietLine(): Promise<void>
   /** The counts beside the PR's tabs. Undefined where none shows. */
   tabCounts(): { conversation: number | undefined; files: string | undefined }
-  /** The count beside the PR's Agent tab: questions with an answer not yet seen. */
+  /** The count beside the PR's Agent tab: findings to check and questions with an answer not yet seen. */
   agentTabCount(): number | undefined
+  /** Whether the PR's Agent tab spins, as it does while a review is going. */
+  agentTabBusy(): boolean
   /** The pill before the starting point picker, offering the reference something came back since. Null while none shows. */
   pill(): { label: string; color: 'primary' | 'neutral' } | null
   /** Clicks the pill, which picks its reference. */
@@ -367,7 +369,7 @@ export interface App {
   /** Try again on a review that ended without finishing. */
   tryAgainReview(reviewId: string): Promise<void>
   /** The review being prepared or running on PR `o/r#<number>`, or null. */
-  reviewing(number: number): { typeName: string; since: string; review: Review | null } | null
+  reviewing(number: number): { typeName: string; since: string; review: Review | null; stopped: boolean } | null
   /** Agree on a finding of PR `o/r#<number>`, or undoing it when it's agreed, as A does. */
   agreeFinding(number: number, key: string): Promise<void>
   /** Comment on the PR, or Reply in a bot's thread, on a finding. */
@@ -386,12 +388,16 @@ export interface App {
   findingHandoff(number: number, key: string): HandoffState
   /** What a finding's row says under its title, and its footer's line after a decision. */
   findingRow(number: number, key: string): { detail: string; line: string | null }
+  /** Clicks a section's header in Agent › Findings of PR `o/r#<number>`, which folds or opens it. */
+  toggleFindingSection(number: number, section: FindingSection): Promise<void>
   /** Whether a section of PR `o/r#<number>`'s findings is folded. */
   findingSectionFolded(number: number, section: FindingSection): boolean
   /** A bot thread's newest verdict, from the reviews of PR `o/r#<number>`. */
   latestVerdict(number: number, threadKey: string): { verdict: ThreadVerdict; review: Review } | null
   /** The segment the Agent tab shows. */
   agentSegment(): AgentSegment
+  /** Picks a segment of the Agent tab. */
+  showAgentSegment(segment: AgentSegment): Promise<void>
   /** The new comments started on a file of PR `o/r#<number>`, oldest first, with the head each was written on. */
   newComments(number: number, path: string): { place: CommentPlace; body: string; commit: string }[]
   // PR commands
@@ -1015,6 +1021,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     },
     tabCounts: () => ({ conversation: tabCounts.conversation.value, files: tabCounts.files.value }),
     agentTabCount: () => tabCounts.agent.value,
+    agentTabBusy: () => tabCounts.agentBusy.value,
     pill: () => sincePill.pill.value,
     async takePill() {
       sincePill.take()
@@ -1376,10 +1383,17 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       const handoff = agentFindings.handoffState(finding)
       return { detail: rowDetail(finding, handoff), line: decisionLine(finding, handoff) }
     },
-    findingSectionFolded: (number, section) =>
-      collapsed.isCollapsed(collapseKeys.findingSection(section, snapshotOf(number).pr.key), foldedByDefault(section)),
+    async toggleFindingSection(number, section) {
+      agentFindings.toggleSection(snapshotOf(number).pr.key, section)
+      await settle()
+    },
+    findingSectionFolded: (number, section) => agentFindings.isFolded(snapshotOf(number).pr.key, section),
     latestVerdict: (number, threadKey) => agentReviews.latestVerdict(snapshotOf(number).pr.key, threadKey),
     agentSegment: () => preferences.agentSegment.value,
+    async showAgentSegment(segment) {
+      await preferences.setAgentSegment(segment)
+      await settle()
+    },
     newComments: (number, path) =>
       drafts
         .newCommentsOn(snapshotOf(number).pr.key, path)
