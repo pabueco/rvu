@@ -3,6 +3,8 @@
 import { useToast } from '#imports'
 import { afterEach, vi } from 'vitest'
 import type { Action } from '@core/actions/action'
+import type { Agent } from '@core/agents/agent'
+import type { Conversation, QuestionSubject } from '@core/agents/conversation'
 import { isUnread, runStatus, type RunStatus } from '@core/actions/run'
 import type { NotificationSettings } from '@core/domain/notifications'
 import { editKey, editTargetOf, newDescriptionTarget, type DraftStatus } from '@core/drafts/drafts'
@@ -295,6 +297,25 @@ export interface App {
   /** "Clear finished" in the PR's run panel. */
   clearFinished(number: number): Promise<void>
   markRunRead(runId: string): Promise<void>
+  // Agents
+  /** The person's agents, as Settings defines them, and the one questions use. */
+  defineAgents(agents: Agent[], questionAgentId?: string): Promise<void>
+  /** Ask agent on a thread, or on lines of the new side, of PR `o/r#<number>`. Gives the conversation's id. */
+  askAgent(
+    number: number,
+    subject: { threadKey: string } | { path: string; start: number; end: number },
+    question: string,
+  ): Promise<string>
+  /** Sends the next message of a question. */
+  askAgain(conversationId: string, question: string): Promise<void>
+  /** PR `o/r#<number>`'s questions, with their messages. */
+  questions(number: number): Conversation[]
+  stopQuestion(conversationId: string, turnId: string): Promise<void>
+  tryAgainQuestion(conversationId: string, turnId: string): Promise<void>
+  /** Why Ask agent can't be used on PR `o/r#<number>`, or null when it can. */
+  askBlocker(number: number): { message: string; fix: 'checkout' | 'agents' } | null
+  /** The question selected in Agent › Questions. */
+  selectedQuestion(): string | null
   // PR commands
   /** PR `o/r#<number>` as the app shows it. */
   prInfo(number: number): {
@@ -557,6 +578,7 @@ async function startApp() {
   const stackNames = (await import('~/composables/useStackNames')).useStackNames()
   ;(await import('~/composables/useMenuBar')).useMenuBar()
   const actionRuns = (await import('~/composables/useActionRuns')).useActionRuns()
+  const agentQuestions = (await import('~/composables/useAgentQuestions')).useAgentQuestions()
   ;(await import('~/composables/useEditor')).useEditor()
   ;(await import('~/composables/useCodeDisplay')).useCodeDisplay()
   ;(await import('~/composables/useWorktrees')).useWorktrees()
@@ -567,7 +589,7 @@ async function startApp() {
   const startFailures = await workspace.start()
   // The app only reports these, but a scenario that boots a broken feature has nothing to test.
   if (startFailures.length) throw new Error(`Startup failed: ${startFailures.map(errorText).join('; ')}`)
-  return { workspace, preferences, drafts, stackNames, actionRuns, checkoutChooser }
+  return { workspace, preferences, drafts, stackNames, actionRuns, agentQuestions, checkoutChooser }
 }
 
 /**
@@ -657,7 +679,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     vi.clearAllTimers()
     throw error
   }
-  const { workspace, preferences, drafts, stackNames, actionRuns, checkoutChooser } = started
+  const { workspace, preferences, drafts, stackNames, actionRuns, agentQuestions, checkoutChooser } = started
 
   const threadOf = (threadKey: string) => {
     const view = workspace.findThread(threadKey)
@@ -717,6 +739,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       // Only the running app's: a stale one's shutdown mustn't silence a newer app's listener.
       if (running === app) {
         world.runs.stopListening()
+        world.agents.stopListening()
         running = null
       }
     },
@@ -1083,6 +1106,45 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await actionRuns.markRead(runOf(runId))
       await settle()
     },
+    // Agents
+    async defineAgents(agents, questionAgentId) {
+      await preferences.setAgents(agents)
+      if (questionAgentId !== undefined) await preferences.setQuestionAgentId(questionAgentId)
+      await settle()
+    },
+    async askAgent(number, subject, question) {
+      const pullRequest = snapshotOf(number).pr
+      const asked: QuestionSubject =
+        'threadKey' in subject
+          ? { kind: 'thread', threadKey: subject.threadKey }
+          : {
+              kind: 'lines',
+              anchor: {
+                path: subject.path,
+                place: { subject: 'lines', side: 'new', startSide: 'new', start: subject.start, end: subject.end },
+                commit: pullRequest.headOid,
+              },
+            }
+      const id = await agentQuestions.ask(pullRequest, asked, question)
+      await settle()
+      return id
+    },
+    async askAgain(conversationId, question) {
+      await agentQuestions.askAgain(conversationId, question)
+      await settle()
+    },
+    questions: number =>
+      agentQuestions.conversations.value.filter(conversation => conversation.prKey === snapshotOf(number).pr.key),
+    async stopQuestion(conversationId, turnId) {
+      await agentQuestions.stop(conversationId, turnId)
+      await settle()
+    },
+    async tryAgainQuestion(conversationId, turnId) {
+      await agentQuestions.tryAgain(conversationId, turnId)
+      await settle()
+    },
+    askBlocker: number => agentQuestions.blocker(snapshotOf(number).pr),
+    selectedQuestion: () => agentQuestions.selectedId.value,
     // PR commands
     prInfo(number) {
       const { pr } = snapshotOf(number)

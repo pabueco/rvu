@@ -1,6 +1,6 @@
 import { useHotkeys, type UseHotkeyDefinition } from '@tanstack/vue-hotkeys'
 import { canToggleResolved } from '@core/domain/types'
-import { isPage, type PrTab } from '@core/views/selection'
+import { isPage, type PrTab, type StackTab } from '@core/views/selection'
 import type { RoleFilter } from '@core/views/roleFilter'
 import { CONTENT_TEXT_SIZE, UI_ZOOM } from '~/lib/displaySize'
 import { SHORTCUTS, type ShortcutId } from '~/lib/shortcuts'
@@ -83,7 +83,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
   }
 
   /** A stack page has tabs of the same names, so G C and G F work there too. */
-  function showTab(tab: PrTab) {
+  function showTab(tab: Extract<PrTab, StackTab>) {
     if (selection.value.kind === 'stack') {
       stackTab.value = tab
       return

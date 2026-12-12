@@ -2,6 +2,7 @@
 import type { Decorator } from '@storybook-vue/nuxt'
 import { h } from 'vue'
 import type { ActionRun } from '@core/actions/run'
+import type { Conversation } from '@core/agents/conversation'
 import type { MentionableUser } from '@core/compose/editing'
 import type { SeenHeads } from '@core/domain/startingPoint'
 import type { LocalBranch, PullSnapshot, RepoLabel, Viewer } from '@core/domain/types'
@@ -12,6 +13,7 @@ import type { RepoSuggestion } from '@core/sync/interfaces'
 import type { PrTab, Selection, StackTab } from '@core/views/selection'
 import { useActionRuns } from '~/composables/useActionRuns'
 import { useActivityPage } from '~/composables/useActivityPage'
+import { setQuestions, useAgentQuestions } from '~/composables/useAgentQuestions'
 import { useAppDialogs } from '~/composables/useAppDialogs'
 import { useDrafts } from '~/composables/useDrafts'
 import { useFind } from '~/composables/useFind'
@@ -47,6 +49,8 @@ export interface WorkspaceSeed {
   mentionables?: Record<string, MentionableUser[]>
   drafts?: Draft[]
   runs?: ActionRun[]
+  /** Questions to agents, with their messages. */
+  questions?: Conversation[]
   worktrees?: Record<string, LocalWorktree[]>
   prFiles?: PrFiles | null
   /** What the host suggests in onboarding. */
@@ -117,6 +121,10 @@ export function resetWorkspace() {
   useDrafts().drafts.value = new Map()
   usePrSelection().setSelecting(false)
   useActionRuns().runs.value = []
+  setQuestions([])
+  const questions = useAgentQuestions()
+  questions.selectedId.value = null
+  questions.closePanel()
   useWorktrees().worktrees.value = {}
   prFilesState.value = null
   stackFiles.value = null
@@ -200,6 +208,7 @@ export function seedWorkspace(seed: WorkspaceSeed) {
   if (seed.mentionables) workspace.mentionables.value = seed.mentionables
   if (seed.drafts) useDrafts().drafts.value = new Map(seed.drafts.map(d => [d.threadKey, d]))
   if (seed.runs) useActionRuns().runs.value = seed.runs
+  if (seed.questions) setQuestions(seed.questions)
   if (seed.worktrees) {
     useWorktrees().worktrees.value = seed.worktrees
     answerGitWith(seed.worktrees)

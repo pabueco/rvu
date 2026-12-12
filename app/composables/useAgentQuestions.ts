@@ -1,0 +1,398 @@
+import { questionAgent } from '@core/agents/agent'
+import { ANSWER_TOOL, answerReply, checkAnswer, parseAnswer, type AnswerInput } from '@core/agents/answer'
+import {
+  answerTurn,
+  endTurn,
+  failTurn,
+  interruptTurns,
+  isUnread,
+  lastActivity,
+  newConversation,
+  newTurn,
+  nextToRun,
+  planRun,
+  questionNotification,
+  reportSession,
+  retryTurn,
+  startTurn,
+  updateTurn,
+  withTurn,
+  type Conversation,
+  type QuestionSubject,
+  type RunPlan,
+  type Turn,
+} from '@core/agents/conversation'
+import { reportedSession, type ToolCall, type ToolReply } from '@core/agents/mcp'
+import { followUpPrompt, questionPrompt, subjectText } from '@core/agents/prompt'
+import type { RegionSource, Version } from '@core/agents/regions'
+import { questionFile } from '@core/agents/runFolder'
+import { subjectPlace } from '@core/agents/subject'
+import type { NewCommentAnchor, PullRequest } from '@core/domain/types'
+import { stepItem } from '@core/views/navigation'
+import { errorText } from '~/lib/errorText'
+import { nowIso } from '~/lib/time'
+import { agentRunsPrune } from '~/platform/agents'
+import { needsCheckout, useAgentRuns, type RunSetup } from './useAgentRuns'
+import { notify } from './useNotifications'
+import { usePreferences } from './usePreferences'
+import { useWindowFocus } from './useWindowFocus'
+import { useWorkspace } from './useWorkspace'
+import { services, whenReady } from './workspace/services'
+
+/** What the side panel beside a thread or some lines is about. */
+export type AgentPanel =
+  { kind: 'thread'; prKey: string; threadKey: string } | { kind: 'lines'; prKey: string; conversationId: string }
+
+/** Why Ask agent can't be used, and what fixes it. */
+export type AskBlocker = { message: string; fix: 'checkout' | 'agents' }
+
+const NO_AGENT = 'Add an agent in Settings › Agents to ask questions'
+
+const { agents, questionAgentId, checkouts, notificationSettings } = usePreferences()
+const runs = useAgentRuns()
+// Shared and cheap to start, and `isWatched` below needs it before any caller exists.
+const windowFocused = useWindowFocus()
+
+const conversations = shallowRef<Conversation[]>([])
+/** One for the whole app: the question Agent › Questions shows. */
+const selectedId = ref<string | null>(null)
+const panel = shallowRef<AgentPanel | null>(null)
+/** Conversations whose next turn is being started, so asking again meanwhile doesn't start it twice. */
+const starting = new Set<string>()
+
+const find = (id: string) => conversations.value.find(conversation => conversation.id === id) ?? null
+
+const conversationOfThread = (threadKey: string) =>
+  conversations.value.find(({ subject }) => subject.kind === 'thread' && subject.threadKey === threadKey) ?? null
+
+function apply(conversation: Conversation) {
+  conversations.value = [...conversations.value.filter(c => c.id !== conversation.id), conversation]
+}
+
+async function save(conversation: Conversation) {
+  apply(conversation)
+  await services().store.saveConversation(conversation)
+}
+
+/** Changes the conversation as it is now, which a run may have changed since it was read. Null once it's gone. */
+async function change(id: string, edit: (conversation: Conversation) => Conversation): Promise<Conversation | null> {
+  const conversation = find(id)
+  if (!conversation) return null
+
+  const changed = edit(conversation)
+  await save(changed)
+  return changed
+}
+
+const changeTurn = (id: string, turnId: string, edit: (turn: Turn) => Turn) =>
+  change(id, conversation => updateTurn(conversation, turnId, edit))
+
+/** The current PR's questions, most recent activity first. */
+const prQuestions = computed(() => {
+  const prKey = useWorkspace().currentPr.value?.key
+  return conversations.value
+    .filter(conversation => conversation.prKey === prKey)
+    .sort((a, b) => lastActivity(b).localeCompare(lastActivity(a)))
+})
+
+/** The questions on screen: the panel's, and the selected one on the Agent tab. */
+const onScreen = computed(() => {
+  const { currentPr, prTab } = useWorkspace()
+  const prKey = currentPr.value?.key
+  const open = panel.value
+  const inPanel = open && open.prKey === prKey ? panelConversation(open) : null
+  const selected = prTab.value === 'agent' ? prQuestions.value.find(c => c.id === selectedId.value) : null
+
+  return [inPanel?.id, selected?.id].filter(id => id !== undefined)
+})
+
+function panelConversation(open: AgentPanel): Conversation | null {
+  return open.kind === 'thread' ? conversationOfThread(open.threadKey) : find(open.conversationId)
+}
+
+/** In front of the viewer, so its news is no news to them. */
+const isWatched = (id: string) => windowFocused.value && onScreen.value.includes(id)
+
+/** Questions with news the viewer is looking at, which are read at once. */
+const watchedUnread = computed(() => conversations.value.filter(c => isWatched(c.id) && isUnread(c)))
+
+function blocker(pr: PullRequest): AskBlocker | null {
+  if (!checkouts.value[pr.repo]) return { message: needsCheckout(pr.repo), fix: 'checkout' }
+  if (!questionAgent(agents.value, questionAgentId.value)) return { message: NO_AGENT, fix: 'agents' }
+  return null
+}
+
+/** A thread's question gets the message as its next turn; lines start a new one. Returns the conversation's id. */
+async function ask(pr: PullRequest, subject: QuestionSubject, question: string): Promise<string> {
+  const turn = newTurn(crypto.randomUUID(), question, nowIso())
+  const existing = subject.kind === 'thread' ? conversationOfThread(subject.threadKey) : null
+  const conversation = existing ? withTurn(existing, turn) : newConversation(crypto.randomUUID(), pr.key, subject, turn)
+
+  await save(conversation)
+  void schedule(conversation.id)
+  return conversation.id
+}
+
+async function askAgain(conversationId: string, question: string) {
+  const changed = await change(conversationId, conversation =>
+    withTurn(conversation, newTurn(crypto.randomUUID(), question, nowIso())),
+  )
+  if (changed) void schedule(conversationId)
+}
+
+async function tryAgain(conversationId: string, turnId: string) {
+  const changed = await changeTurn(conversationId, turnId, retryTurn)
+  if (changed) void schedule(conversationId)
+}
+
+/** Starts the conversation's next queued turn, unless one is running. A turn that can't start fails, and the next one goes. */
+async function schedule(conversationId: string) {
+  const conversation = find(conversationId)
+  const turn = conversation && nextToRun(conversation)
+  if (!turn || starting.has(conversationId)) return
+
+  starting.add(conversationId)
+  try {
+    await startRun(conversation, turn)
+  } catch (e) {
+    await changeTurn(conversationId, turn.id, failed => failTurn(failed, errorText(e)))
+  } finally {
+    starting.delete(conversationId)
+  }
+  // Starts nothing while this one runs. If it couldn't start, the next queued one goes.
+  await schedule(conversationId)
+}
+
+async function startRun(conversation: Conversation, turn: Turn) {
+  const agent = questionAgent(agents.value, questionAgentId.value)
+  if (!agent) throw new Error(NO_AGENT)
+  const pr = useWorkspace().snapshots.value.get(conversation.prKey)?.pr
+  if (!pr) throw new Error('That PR isn’t stored any more.')
+
+  const setup = await runs.prepareRun(pr)
+  const plan = planRun(conversation, turn.id, agent, crypto.randomUUID())
+  const prompt = await promptFor(conversation.subject, turn.question, plan, setup)
+
+  const run = {
+    agentId: agent.id,
+    runId: setup.runId,
+    sessionId: plan.sessionId,
+    worktree: setup.worktree,
+    base: setup.base,
+    head: setup.head,
+    at: nowIso(),
+  }
+  const started = await changeTurn(conversation.id, turn.id, queued => startTurn(queued, run))
+  // The question was deleted while its run was being prepared.
+  if (!started) return
+
+  await runs.launchRun(setup, {
+    command: plan.command,
+    sessionId: plan.sessionId,
+    prompt,
+    files: questionFile(conversation.subject),
+    tools: [ANSWER_TOOL],
+    onCall: call => answerCall(conversation.id, turn.id, setup, call),
+    onEnd: end => void finishTurn(conversation.id, turn.id, end),
+  })
+}
+
+/** The prompt, once the run folder it names exists. A continued session already has the rules. */
+async function promptFor(
+  subject: QuestionSubject,
+  question: string,
+  plan: RunPlan,
+  setup: RunSetup,
+): Promise<(runDir: string) => string> {
+  if (plan.kind === 'continue') return () => followUpPrompt(question)
+
+  const context =
+    subject.kind === 'thread'
+      ? { thread: useWorkspace().findThread(subject.threadKey), lines: null }
+      : { thread: null, lines: await linesOf(subject.anchor, setup) }
+  const about = subjectText(subject, context)
+  const { pr, base, head } = setup
+
+  return runDir => questionPrompt({ pr, base, head, runDir, subject: about, question, earlier: plan.earlier })
+}
+
+async function linesOf({ path, place }: NewCommentAnchor, setup: RunSetup): Promise<string | null> {
+  if (place.subject !== 'lines') return null
+
+  const text = await runs.fileAt(setup, path, place.side === 'old' ? 'base' : 'head')
+  if (text === null) return null
+
+  return text
+    .split('\n')
+    .slice(place.start - 1, place.end)
+    .join('\n')
+}
+
+/** Checks the answer against the run's own base and head, and keeps it only when it passes. */
+async function answerCall(conversationId: string, turnId: string, setup: RunSetup, call: ToolCall): Promise<ToolReply> {
+  // Whatever the call's outcome: the session is the one to continue.
+  const reported = reportedSession(call.meta)
+  const turn = find(conversationId)?.turns.find(t => t.id === turnId)
+  if (reported && turn && reported !== turn.sessionId) {
+    await changeTurn(conversationId, turnId, running => reportSession(running, reported))
+  }
+
+  const parsed = parseAnswer(call.arguments)
+  if (!parsed.ok) return { text: parsed.error, isError: true }
+
+  const result = checkAnswer(parsed.answer, await regionSources(parsed.answer, setup))
+  if (result.ok) {
+    const answer = { text: result.text, regions: result.regions, at: nowIso() }
+    await changeTurn(conversationId, turnId, running => answerTurn(running, answer))
+  }
+  return answerReply(result)
+}
+
+/** Reads each file the regions name once, at the version they name. */
+async function regionSources(
+  answer: AnswerInput,
+  setup: RunSetup,
+): Promise<(path: string, at: Version) => RegionSource> {
+  const keyOf = (path: string, at: Version) => `${at}:${path}`
+  const wanted = new Map(answer.regions.map(({ path, at }) => [keyOf(path, at), { path, at }]))
+  const read = [...wanted].map(async ([key, { path, at }]) => [key, await runs.fileAt(setup, path, at)] as const)
+  const texts = new Map(await Promise.all(read))
+
+  return (path, at) => ({
+    text: texts.get(keyOf(path, at)) ?? null,
+    commit: at === 'base' ? setup.base : setup.head,
+    changed: setup.changed[at].get(path) ?? new Set(),
+  })
+}
+
+async function finishTurn(conversationId: string, turnId: string, end: { exitCode: number | null; stopped: boolean }) {
+  const conversation = await changeTurn(conversationId, turnId, running => endTurn(running, end))
+  if (!conversation) return
+
+  notifyEnd(conversation, turnId)
+  await schedule(conversationId)
+}
+
+function notifyEnd(conversation: Conversation, turnId: string) {
+  const turn = conversation.turns.find(t => t.id === turnId)
+  if (!turn || isWatched(conversation.id)) return
+
+  const notification = questionNotification(conversation, turn, placeOf(conversation), notificationSettings.value.runs)
+  if (notification) notify(notification)
+}
+
+/** "a.ts:3", or the PR's title for a thread not on code. */
+function placeOf({ subject, prKey }: Conversation): string {
+  const { findThread, snapshots } = useWorkspace()
+  const thread = subject.kind === 'thread' ? (findThread(subject.threadKey)?.thread ?? null) : null
+  return subjectPlace(subject, thread) ?? snapshots.value.get(prKey)?.pr.title ?? prKey
+}
+
+async function stop(conversationId: string, turnId: string) {
+  const turn = find(conversationId)?.turns.find(t => t.id === turnId)
+  if (turn?.status === 'running' && turn.runId) await runs.stopRun(turn.runId)
+}
+
+async function remove(conversationId: string) {
+  const conversation = find(conversationId)
+  if (!conversation) return
+
+  // Out of the list before its run stops, so the run's end can't save it again.
+  conversations.value = conversations.value.filter(c => c.id !== conversationId)
+  if (selectedId.value === conversationId) selectedId.value = null
+  const running = conversation.turns.find(turn => turn.status === 'running')
+  if (running?.runId) await runs.stopRun(running.runId)
+  await services().store.deleteConversation(conversationId)
+}
+
+function openPanel(open: AgentPanel) {
+  panel.value = open
+}
+
+function closePanel() {
+  panel.value = null
+}
+
+const output = (turn: Turn) => (turn.runId ? runs.runOutput(turn.runId) : Promise.resolve(''))
+
+const unreadCount = (prKey: string) =>
+  conversations.value.filter(conversation => conversation.prKey === prKey && isUnread(conversation)).length
+
+function step(direction: 1 | -1) {
+  const next = stepItem(
+    { items: prQuestions.value, keyOf: conversation => conversation.id, currentKey: selectedId.value, lastIndex: 0 },
+    direction,
+  )
+  if (next) selectedId.value = next.id
+}
+
+/** From a notification or a panel: Agent › Questions on its PR, with it selected. */
+export function openQuestion(conversationId: string) {
+  const conversation = find(conversationId)
+  if (!conversation) return
+
+  const { openPr, prTab } = useWorkspace()
+  openPr(conversation.prKey)
+  prTab.value = 'agent'
+  selectedId.value = conversationId
+}
+
+/** Puts these in place of the questions in memory, without storing them. For stories. */
+export function setQuestions(seeded: Conversation[]) {
+  conversations.value = seeded
+}
+
+const isSettled = (conversation: Conversation) =>
+  conversation.turns.every(turn => turn.status !== 'running' && turn.status !== 'queued')
+
+const runIdsOf = (turns: Turn[]) => turns.flatMap(turn => (turn.runId ? [turn.runId] : []))
+
+/** Settles what the last page left running: nothing outlives the page that started it. */
+async function load() {
+  const { store } = services()
+  const stored = await store.listConversations()
+  conversations.value = stored.map(interruptTurns)
+
+  const unsettled = stored.filter(conversation => !isSettled(conversation))
+  const running = unsettled.flatMap(conversation => conversation.turns).filter(turn => turn.status === 'running')
+  await Promise.all(runIdsOf(running).map(runId => runs.stopRun(runId)))
+  for (const conversation of unsettled) await store.saveConversation(interruptTurns(conversation))
+
+  await agentRunsPrune(runIdsOf(stored.flatMap(conversation => conversation.turns)))
+
+  // Coming into view is reading it.
+  watch(watchedUnread, seen => {
+    for (const conversation of seen) void change(conversation.id, c => ({ ...c, readAt: nowIso() }))
+  })
+}
+
+let initialized = false
+
+function init() {
+  if (initialized) return
+  initialized = true
+  whenReady(load)
+}
+
+/** What a question is: its messages and answers, kept and queued, and where it shows. */
+export function useAgentQuestions() {
+  init()
+  return {
+    conversations: shallowReadonly(conversations),
+    prQuestions,
+    selectedId,
+    panel: shallowReadonly(panel),
+    conversationOfThread,
+    blocker,
+    ask,
+    askAgain,
+    tryAgain,
+    stop,
+    remove,
+    output,
+    openPanel,
+    closePanel,
+    unreadCount,
+    step,
+  }
+}

@@ -17,10 +17,11 @@ export type Selection =
   | { kind: 'activity'; follow?: ActivityFollow }
 
 /** What PR view shows. It stays as PRs change, so a stack can be read file by file. */
-export type PrTab = 'conversation' | 'files'
+export type PrTab = 'conversation' | 'files' | 'agent'
 
 /** For a saved place, which may name a tab this version no longer has. */
-export const isPrTab = (value: unknown): value is PrTab => value === 'conversation' || value === 'files'
+export const isPrTab = (value: unknown): value is PrTab =>
+  value === 'conversation' || value === 'files' || value === 'agent'
 
 /** What a stack's page shows. */
 export type StackTab = 'prs' | 'conversation' | 'files'

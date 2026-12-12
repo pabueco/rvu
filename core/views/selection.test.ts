@@ -67,6 +67,10 @@ describe('isPrTab', () => {
     expect(isPrTab('stack')).toBe(false)
     expect(isPrTab('files')).toBe(true)
   })
+
+  it('knows the Agent tab', () => {
+    expect(isPrTab('agent')).toBe(true)
+  })
 })
 
 describe('isStackTab', () => {

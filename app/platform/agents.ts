@@ -1,4 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
+import type { McpTool, ToolCall, ToolReply } from '@core/agents/mcp'
+import type { RunEnded } from './runs'
+import { listenTo } from './tauri'
 
 /** One of rvu's own worktrees, where agents run: detached, in the app's data folder. */
 export interface AgentWorktree {
@@ -27,3 +30,47 @@ export const agentWorktreesList = (): Promise<{ repo: string; number: number }[]
 
 /** The folder rvu's own worktrees are in. */
 export const agentWorktreesRoot = (): Promise<string> => invoke('agent_worktrees_root')
+
+export interface AgentRunSpec {
+  runId: string
+  command: string
+  /** rvu's worktree of the PR. */
+  cwd: string
+  /** Over the user's login environment. */
+  env: Record<string, string>
+  /** Written once, then closed: the prompt. */
+  stdin: string
+}
+
+export const agentRunStart = (spec: AgentRunSpec): Promise<void> => invoke('agent_run_start', { spec })
+
+/** Resolves once the run has stopped, or was killed after a few seconds. */
+export const agentRunCancel = (runId: string): Promise<void> => invoke('agent_run_cancel', { runId })
+
+/** The last part of what the run printed, decoded with replacement characters. */
+export const agentRunOutput = (runId: string): Promise<string> => invoke('agent_run_output', { runId })
+
+/** Deletes the logs and run folders of every agent run not in `keep`. */
+export const agentRunsPrune = (keep: string[]): Promise<void> => invoke('agent_runs_prune', { keep })
+
+/** Writes the files into the run's folder, and gives the folder's path. */
+export const agentRunDirWrite = (runId: string, files: Record<string, string>): Promise<string> =>
+  invoke('agent_run_dir_write', { runId, files })
+
+export const onAgentRunEnded = (handler: (ended: RunEnded) => void): Promise<() => void> =>
+  listenTo<RunEnded>('agent-run-ended', handler)
+
+/** The port rvu's MCP server listens on, at 127.0.0.1. */
+export const mcpPort = (): Promise<number> => invoke('mcp_port')
+
+/** Lets the token's URL serve these tools, for the run's calls, until it's closed. */
+export const mcpOpen = (token: string, runId: string, tools: McpTool[]): Promise<void> =>
+  invoke('mcp_open', { token, runId, tools })
+
+export const mcpClose = (token: string): Promise<void> => invoke('mcp_close', { token })
+
+/** The app's answer to a tool call, which the server is holding the agent's request for. */
+export const mcpReply = (callId: string, reply: ToolReply): Promise<void> => invoke('mcp_reply', { callId, reply })
+
+export const onMcpCall = (handler: (call: ToolCall) => void): Promise<() => void> =>
+  listenTo<ToolCall>('mcp-call', handler)

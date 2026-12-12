@@ -15,6 +15,7 @@ import {
 import { NOTIFY_DEBOUNCE_MS } from '~/lib/time'
 import { notificationsPreference } from './preferences/settings'
 import { openRun } from './useActionRuns'
+import { openQuestion } from './useAgentQuestions'
 import { usePreferences } from './usePreferences'
 import { useWorkspace } from './useWorkspace'
 import { services, whenReady } from './workspace/services'
@@ -93,6 +94,7 @@ function openClicked(id: number | undefined) {
   const target = (id !== undefined && targets.get(id)) || lastTarget
   void showMainWindow()
   if (target.kind === 'run') void openRun(target.runId)
+  else if (target.kind === 'question') openQuestion(target.conversationId)
   else void useWorkspace().openFromOutside(target.kind === 'thread' ? target.threadKey : null)
 }
 
