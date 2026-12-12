@@ -139,17 +139,29 @@ mod tests {
             .unwrap()
     }
 
-    fn temp_dir(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("rvu-snapshot-{name}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).unwrap();
-        dir
+    /// A test's folder in the temp folder, removed when the test ends, whether it passed or not.
+    struct TestDir(PathBuf);
+
+    impl TestDir {
+        fn new(name: &str) -> Self {
+            let dir =
+                std::env::temp_dir().join(format!("rvu-snapshot-{name}-{}", std::process::id()));
+            let _ = fs::remove_dir_all(&dir);
+            fs::create_dir_all(&dir).unwrap();
+            Self(dir)
+        }
+    }
+
+    impl Drop for TestDir {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
     }
 
     /// A repo with every kind of change: an edit not staged, a staged one, an untracked file,
     /// an ignored one and a stash entry.
-    fn folder_with_changes(name: &str) -> PathBuf {
-        let folder = temp_dir(name).join("repo");
+    fn folder_with_changes(dir: &TestDir) -> PathBuf {
+        let folder = dir.0.join("repo");
         fs::create_dir_all(&folder).unwrap();
         git(&folder, &["init", "-q", "-b", "main"]);
         fs::write(folder.join("a.txt"), "one\n").unwrap();
@@ -206,7 +218,8 @@ mod tests {
 
     #[test]
     fn snapshot_holds_the_folder_as_it_is() {
-        let folder = folder_with_changes("holds");
+        let dir = TestDir::new("holds");
+        let folder = folder_with_changes(&dir);
 
         let id = snapshot(&folder.display().to_string()).unwrap();
 
@@ -215,7 +228,8 @@ mod tests {
 
     #[test]
     fn snapshot_changes_nothing() {
-        let folder = folder_with_changes("nothing");
+        let dir = TestDir::new("nothing");
+        let folder = folder_with_changes(&dir);
         let before = state_of(&folder);
 
         snapshot(&folder.display().to_string()).unwrap();
@@ -226,8 +240,9 @@ mod tests {
 
     #[test]
     fn snapshot_works_in_a_linked_worktree() {
-        let main = folder_with_changes("linked");
-        let linked = main.parent().unwrap().join("linked");
+        let dir = TestDir::new("linked");
+        let main = folder_with_changes(&dir);
+        let linked = dir.0.join("linked");
         git(
             &main,
             &[
@@ -261,8 +276,8 @@ mod tests {
 
     #[test]
     fn the_index_copy_keeps_its_modified_time() {
-        let dir = temp_dir("mtime");
-        let own = dir.join("index");
+        let dir = TestDir::new("mtime");
+        let own = dir.0.join("index");
         fs::write(&own, "index").unwrap();
         let past = std::time::SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000_000);
         fs::File::options()
@@ -271,7 +286,7 @@ mod tests {
             .unwrap()
             .set_modified(past)
             .unwrap();
-        let copy = dir.join("copy");
+        let copy = dir.0.join("copy");
 
         copy_index(&own, &copy).unwrap();
 
@@ -280,8 +295,8 @@ mod tests {
 
     #[test]
     fn snapshot_refuses_a_folder_that_isnt_a_repo() {
-        let folder = temp_dir("not-a-repo");
+        let dir = TestDir::new("not-a-repo");
 
-        assert!(snapshot(&folder.display().to_string()).is_err());
+        assert!(snapshot(&dir.0.display().to_string()).is_err());
     }
 }
