@@ -59,12 +59,25 @@ Answer only with the answer tool, once, when you're done; text outside it is nev
   ].join('\n\n')
 }
 
-/** For a session that already has the rules. */
-export const followUpPrompt = (question: string) =>
-  `The developer asks:\n${question}\n\n(Same rules: answer first, a region for each statement about the code, and only through the answer tool.)`
+/** For a session that already has the rules. Each run has its own folder, and the worktree may have moved since the session began. */
+export function followUpPrompt({
+  question,
+  base,
+  head,
+  runDir,
+}: Pick<QuestionPromptInput, 'question' | 'base' | 'head' | 'runDir'>): string {
+  return [
+    `The developer asks:\n${question}`,
+    '(Same rules: answer first, a region for each statement about the code, and only through the answer tool.)',
+    `HEAD is now ${head} and BASE ${base}. This message's data is in ${runDir}.`,
+  ].join('\n\n')
+}
 
 /** What the question is about, for the prompt: threadForAgent, or the lines with their text. */
-export function subjectText(subject: QuestionSubject, context: { thread: ThreadView | null; lines: string | null }): string {
+export function subjectText(
+  subject: QuestionSubject,
+  context: { thread: ThreadView | null; lines: string | null },
+): string {
   if (subject.kind === 'thread') {
     return context.thread ? threadForAgent(context.thread) : 'A thread that is no longer on the PR.'
   }

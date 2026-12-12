@@ -206,6 +206,7 @@ describe('more messages', () => {
     expect(secondRun).toMatchObject({ command: claude.continueCommand })
     expect(secondRun!.env.RVU_SESSION_ID).toBe(firstRun!.env.RVU_SESSION_ID)
     expect(secondRun!.stdin.startsWith('The developer asks:')).toBe(true)
+    expect(secondRun!.stdin).toContain(`This message's data is in ${secondRun!.env.RVU_RUN_DIR}.`)
     expect(turnsOf(app, id)[1]!.status).toBe('running')
   })
 

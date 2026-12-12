@@ -204,14 +204,14 @@ async function promptFor(
   plan: RunPlan,
   setup: RunSetup,
 ): Promise<(runDir: string) => string> {
-  if (plan.kind === 'continue') return () => followUpPrompt(question)
+  const { pr, base, head } = setup
+  if (plan.kind === 'continue') return runDir => followUpPrompt({ question, base, head, runDir })
 
   const context =
     subject.kind === 'thread'
       ? { thread: useWorkspace().findThread(subject.threadKey), lines: null }
       : { thread: null, lines: await linesOf(subject.anchor, setup) }
   const about = subjectText(subject, context)
-  const { pr, base, head } = setup
 
   return runDir => questionPrompt({ pr, base, head, runDir, subject: about, question, earlier: plan.earlier })
 }

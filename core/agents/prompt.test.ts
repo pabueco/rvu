@@ -29,7 +29,9 @@ describe('questionPrompt', () => {
 
     expect(positions.every(position => position > 0)).toBe(true)
     expect([...positions].sort((a, b) => a - b)).toEqual(positions)
-    expect(prompt.slice(prompt.indexOf('## Always'))).toMatch(/^## Always\n\nAnswer only with the answer tool[^]*say\.$/)
+    expect(prompt.slice(prompt.indexOf('## Always'))).toMatch(
+      /^## Always\n\nAnswer only with the answer tool[^]*say\.$/,
+    )
   })
 
   it('fills in the PR, the commits, the subject and the question', () => {
@@ -50,7 +52,14 @@ describe('questionPrompt', () => {
       ],
     })
 
-    const order = ['## The conversation so far', 'asked:\nq1', 'answered:\na1', 'asked:\nq2', 'answered:\na2', '## The question\n']
+    const order = [
+      '## The conversation so far',
+      'asked:\nq1',
+      'answered:\na1',
+      'asked:\nq2',
+      'answered:\na2',
+      '## The question\n',
+    ]
     const positions = order.map(part => prompt.indexOf(part))
 
     expect(positions.every(position => position > 0)).toBe(true)
@@ -64,15 +73,29 @@ describe('questionPrompt', () => {
 })
 
 describe('followUpPrompt', () => {
+  const followUp = { question: 'why?', base: 'b2', head: 'h2', runDir: '/data/run 2' }
+
   it('is the question and a short reminder', () => {
-    expect(followUpPrompt('why?')).toMatch(/^The developer asks:\nwhy\?\n\n\(Same rules/)
+    expect(followUpPrompt(followUp)).toMatch(/^The developer asks:\nwhy\?\n\n\(Same rules/)
+  })
+
+  it("names this run's head, base and data, which may have moved since the session began", () => {
+    expect(followUpPrompt(followUp).split('\n').at(-1)).toBe(
+      "HEAD is now h2 and BASE b2. This message's data is in /data/run 2.",
+    )
   })
 })
 
 describe('subjectText', () => {
-  const anchor = { path: 'a.ts', commit: 'h', place: { subject: 'lines', side: 'old', startSide: 'old', start: 2, end: 3 } } as const
+  const anchor = {
+    path: 'a.ts',
+    commit: 'h',
+    place: { subject: 'lines', side: 'old', startSide: 'old', start: 2, end: 3 },
+  } as const
 
   it('gives lines with their place, version and text', () => {
-    expect(subjectText({ kind: 'lines', anchor }, { thread: null, lines: 'x\ny' })).toBe('a.ts:2-3 at BASE\n\n```\nx\ny\n```')
+    expect(subjectText({ kind: 'lines', anchor }, { thread: null, lines: 'x\ny' })).toBe(
+      'a.ts:2-3 at BASE\n\n```\nx\ny\n```',
+    )
   })
 })
