@@ -3,7 +3,7 @@ import type { Agent } from '@core/agents/agent'
 import type { Turn } from '@core/agents/conversation'
 import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
 import { anna, codeThread, comment, fileChange, me, pr, snapshot } from '@core/testing/builders'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { AGENT_PRESETS } from '~/lib/agentPresets'
 import { boot, SAVE_DELAY_MS, type App } from './harness/driver'
 import { addRepoToDb, createWorld } from './harness/world'
@@ -378,6 +378,19 @@ describe('runs that end without an answer', () => {
 
     expect(world.git.fetches.at(-1)).toContain('force-pushed-away')
     expect(turnsOf(app, id)[0]).toMatchObject({ status: 'stopped', error: null })
+  })
+
+  it("a Herdr lookup that fails doesn't stop questions from loading", async () => {
+    const { app, world, first } = await openApp()
+    const id = await app.askAgent(1, { threadKey: first.key }, 'Why 42?')
+    world.agents.herdrInstalled = new Error('no login shell')
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    const again = await app.restart()
+
+    expect(turnsOf(again, id)[0]!.status).toBe('interrupted')
+    expect(logged).toHaveBeenCalledWith('Couldn’t look for Herdr', expect.any(Error))
+    logged.mockRestore()
   })
 
   it('a restart interrupts a running question', async () => {

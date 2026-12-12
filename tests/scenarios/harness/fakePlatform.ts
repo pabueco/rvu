@@ -110,7 +110,11 @@ export const agents = {
     currentWorld().agents.listenForEnds(handler)
     return () => {}
   },
-  herdrAvailable: async () => currentWorld().agents.herdrInstalled,
+  herdrAvailable: async () => {
+    const installed = currentWorld().agents.herdrInstalled
+    if (installed instanceof Error) throw installed
+    return installed
+  },
   herdrOpenTab: async (name, folder, command) => currentWorld().agents.openHerdrTab(name, folder, command),
   mcpPort: async () => currentWorld().agents.port,
   mcpOpen: async (token, runId, tools) => currentWorld().agents.openToken(token, runId, tools),

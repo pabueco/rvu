@@ -20,7 +20,8 @@ export class FakeAgents {
   /** The MCP tokens that are open, and the run and tools each serves. */
   open = new Map<string, { runId: string; tools: McpTool[] }>()
   cancelled: string[] = []
-  herdrInstalled = true
+  /** An error when looking for it fails, as a broken login shell makes it. */
+  herdrInstalled: boolean | Error = true
   /** The tabs the app asked Herdr to open. */
   herdrTabs: { name: string; folder: string; command: string }[] = []
   private endListener: ((ended: RunEnded) => void) | null = null

@@ -429,7 +429,6 @@ async function load() {
   const { store } = services()
   const stored = await store.listConversations()
   conversations.value = stored.map(interruptTurns)
-  herdrInstalled.value = await herdrAvailable()
 
   const unsettled = stored.filter(conversation => !isSettled(conversation))
   for (const conversation of unsettled) await store.saveConversation(interruptTurns(conversation))
@@ -453,6 +452,11 @@ async function load() {
   watch(watchedUnread, seen => {
     for (const conversation of seen) void change(conversation.id, c => ({ ...c, readAt: nowIso() }))
   })
+
+  // Not awaited: without Herdr, looking for it asks the login shell, and opening the app shouldn't wait for that.
+  herdrAvailable()
+    .then(found => (herdrInstalled.value = found))
+    .catch((e: unknown) => console.error('Couldn’t look for Herdr', e))
 }
 
 let initialized = false
