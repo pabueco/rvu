@@ -5,6 +5,7 @@ import type { ThreadView } from '../domain/threadView'
 import {
   agree,
   applyUpdate,
+  candidatesAt,
   carryRegions,
   dismiss,
   linkedThread,
@@ -196,6 +197,36 @@ describe('matchEarlier', () => {
 
     expect(matchEarlier({ kind: 'Regression', sameAs: null, first }, candidates)).toBeNull()
     expect(matchEarlier({ kind: 'Regression', sameAs: 'f1', first }, candidates)?.key).toBe('f1')
+  })
+})
+
+describe('candidatesAt', () => {
+  const addressed = applyUpdate(
+    finding({ key: 'f3' }),
+    { status: 'addressed', note: 'fixed', regions: [] },
+    point('r2'),
+  )
+
+  it("leaves out addressed findings, and gives the rest's first region carried to the head", () => {
+    const earlier = finding({ key: 'f1', found: { ...point(), head: 'h0' } })
+    const carried = new Map([['f1', [{ start: 30, end: 31 }]]])
+
+    expect(candidatesAt([earlier, addressed], 'h1', carried)).toEqual([
+      { finding: earlier, firstNow: { start: 30, end: 31 } },
+    ])
+  })
+
+  it('takes the first region as it is for a finding found at the same head', () => {
+    const sameHead = finding({ key: 'f2' })
+
+    expect(candidatesAt([sameHead], 'h1', new Map())).toEqual([{ finding: sameHead, firstNow: { start: 20, end: 21 } }])
+  })
+
+  it("gives no lines for a finding whose regions couldn't be carried", () => {
+    const earlier = finding({ found: { ...point(), head: 'h0' } })
+
+    expect(candidatesAt([earlier], 'h1', new Map([['f1', [null]]]))[0]?.firstNow).toBeNull()
+    expect(candidatesAt([earlier], 'h1', new Map())[0]?.firstNow).toBeNull()
   })
 })
 

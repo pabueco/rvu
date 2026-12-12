@@ -172,6 +172,31 @@ export interface Candidate {
   firstNow: LineRegion | null
 }
 
+/**
+ * The findings a report at `head` can repeat: all but the addressed ones. A finding found at that head has
+ * its own first region; an earlier one has it as `carried` to the head, by key, or no lines.
+ */
+export function candidatesAt(
+  findings: readonly Finding[],
+  head: string,
+  carried: ReadonlyMap<string, readonly (LineRegion | null)[]>,
+): Candidate[] {
+  return findings
+    .filter(finding => sectionOf(finding) !== 'addressed')
+    .map(finding => ({ finding, firstNow: firstRegionAt(finding, head, carried) }))
+}
+
+function firstRegionAt(
+  finding: Finding,
+  head: string,
+  carried: ReadonlyMap<string, readonly (LineRegion | null)[]>,
+): LineRegion | null {
+  const first = finding.regions[0]
+  if (finding.found.head !== head) return carried.get(finding.key)?.[0] ?? null
+
+  return first ? { start: first.start, end: first.end } : null
+}
+
 const overlap = (a: LineRegion, b: LineRegion) => a.start <= b.end && b.start <= a.end
 
 /** The earlier finding a report repeats: the one it names, else one of its kind on the same lines. */

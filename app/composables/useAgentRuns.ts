@@ -1,7 +1,7 @@
 import { BACKGROUND_ENV, prEnv } from '@core/actions/env'
 import { changedLines, type ChangedLines } from '@core/agents/diff'
 import { mcpConfig, type McpTool, type ToolCall, type ToolReply } from '@core/agents/mcp'
-import type { Version } from '@core/agents/regions'
+import type { RegionInput, RegionSource, Version } from '@core/agents/regions'
 import { prDataFiles, type PrData } from '@core/agents/runFolder'
 import { agentEnv } from '@core/agents/variables'
 import type { FileChange } from '@core/domain/prFiles'
@@ -11,11 +11,13 @@ import {
   agentRunCancel,
   agentRunDirWrite,
   agentRunOutput,
+  agentRunsPrune,
   agentRunStart,
   agentSnapshot,
   agentWorktreePrepare,
   agentWorktreeRemove,
   agentWorktreesList,
+  herdrAvailable,
   mcpClose,
   mcpOpen,
   mcpPort,
@@ -29,7 +31,7 @@ import { usePreferences } from './usePreferences'
 import { useWorkspace } from './useWorkspace'
 import { useWorktrees } from './useWorktrees'
 import { historyOf } from './workspace/history'
-import { whenReady } from './workspace/services'
+import { services, whenReady } from './workspace/services'
 import { stackContaining } from './workspace/views'
 
 /** Where a run works, at which head, and the diff from the merge base. */
@@ -78,6 +80,9 @@ const RUN_OVER: ToolReply = { text: 'This run is over.', isError: true }
 const { checkouts } = usePreferences()
 
 const live = new Map<string, LiveRun>()
+
+/** Read once: installing Herdr meanwhile shows up at the next start. */
+const herdrInstalled = ref(false)
 
 /** Each PR's runs from the start of their prepare until they end or don't start, so its worktree stays still. */
 const reservations = new Map<string, number>()
@@ -252,6 +257,23 @@ async function fileAt(
   return historyOf(setup.pr.repo).fileText(at === 'base' ? setup.base : setup.head, path)
 }
 
+/** Each file the regions name, read once at the run's base or head. */
+async function readRegions(
+  setup: RunSetup,
+  regions: readonly RegionInput[],
+): Promise<(path: string, at: Version) => RegionSource> {
+  const keyOf = (path: string, at: Version) => `${at}:${path}`
+  const wanted = new Map(regions.map(({ path, at }) => [keyOf(path, at), { path, at }]))
+  const read = [...wanted].map(async ([key, { path, at }]) => [key, await fileAt(setup, path, at)] as const)
+  const texts = new Map(await Promise.all(read))
+
+  return (path, at) => ({
+    text: texts.get(keyOf(path, at)) ?? null,
+    commit: at === 'base' ? setup.base : setup.head,
+    changed: setup.changed[at].get(path) ?? new Set(),
+  })
+}
+
 /** Routes the call to its run. A failure goes back as an error the agent can read, so it isn't left waiting. */
 async function answerCall(call: ToolCall) {
   const run = live.get(call.runId)
@@ -303,11 +325,28 @@ const closedPrs = computed(() =>
     .join(' '),
 )
 
+/** Keeps the run folders of every stored question and review, and deletes the rest. */
+async function pruneRuns() {
+  const { store } = services()
+  const [conversations, reviews] = await Promise.all([store.listConversations(), store.listReviews()])
+  const turns = conversations.flatMap(conversation => conversation.turns)
+  const turnRuns = turns.flatMap(turn => (turn.runId ? [turn.runId] : []))
+
+  await agentRunsPrune([...turnRuns, ...reviews.map(review => review.runId)])
+}
+
 async function listen() {
   await onMcpCall(call => void answerCall(call))
   await onAgentRunEnded(ended => void onEnded(ended))
   cleanUpWorktrees()
   watch(closedPrs, cleanUpWorktrees)
+
+  // Not awaited: without Herdr, looking for it asks the login shell, and opening the app shouldn't wait for that.
+  herdrAvailable()
+    .then(found => (herdrInstalled.value = found))
+    .catch((e: unknown) => console.error('Couldn’t look for Herdr', e))
+
+  await pruneRuns()
 }
 
 let initialized = false
@@ -318,8 +357,20 @@ function init() {
   whenReady(listen)
 }
 
+/** Whether Herdr shows as installed, which only the app's start finds out. For stories. */
+export function setHerdrInstalled(installed: boolean) {
+  herdrInstalled.value = installed
+}
+
 /** How an agent's run happens: the worktree, the run folder, the MCP token and the process. */
 export function useAgentRuns() {
   init()
-  return { startRun, stopRun, runOutput: agentRunOutput, fileAt }
+  return {
+    startRun,
+    stopRun,
+    runOutput: agentRunOutput,
+    fileAt,
+    readRegions,
+    herdrInstalled: readonly(herdrInstalled),
+  }
 }

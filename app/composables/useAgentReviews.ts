@@ -1,0 +1,537 @@
+import type { Agent } from '@core/agents/agent'
+import { numberedDiff } from '@core/agents/diff'
+import {
+  applyUpdate,
+  candidatesAt,
+  carryRegions,
+  linkedThread,
+  matchEarlier,
+  newFinding,
+  nextKey,
+  reportedAgain,
+  sectionOf,
+  type Finding,
+  type ReviewPoint,
+} from '@core/agents/findings'
+import { reportedSession, toolReply, type ToolCall, type ToolReply } from '@core/agents/mcp'
+import { checkRegions, type Region } from '@core/agents/regions'
+import {
+  endReview,
+  interruptReview,
+  isReviewUnread,
+  judgedThreads,
+  latestVerdict as newestVerdict,
+  newestReview,
+  newReview,
+  reviewContext,
+  reviewNotification,
+  withFinish,
+  withVerdict,
+  type Review,
+  type ReviewContext,
+  type ThreadVerdict,
+} from '@core/agents/review'
+import { reviewPrompt } from '@core/agents/reviewPrompt'
+import {
+  CHECK_THREAD_TOOL,
+  checkFindingRegions,
+  checkUpdate,
+  checkVerdictThread,
+  FINISH_REVIEW_TOOL,
+  parseFinding,
+  parseFinish,
+  parseUpdate,
+  parseVerdict,
+  reportFindingTool,
+  UPDATE_FINDING_TOOL,
+  type FindingInput,
+} from '@core/agents/reviewTools'
+import { reviewAgent, type ReviewType } from '@core/agents/reviewType'
+import { findingsFile, verdictsFile } from '@core/agents/runFolder'
+import { fillSession, sessionCommand } from '@core/agents/variables'
+import type { LineRegion } from '@core/domain/changeUnderThread'
+import type { PullRequest } from '@core/domain/types'
+import { nowIso } from '~/lib/time'
+import { herdrOpenTab } from '~/platform/agents'
+import { useAgentFindings } from './useAgentFindings'
+import { needsCheckout, useAgentRuns, type AgentLaunch, type RunSetup } from './useAgentRuns'
+import { notify } from './useNotifications'
+import { usePreferences } from './usePreferences'
+import { useWindowFocus } from './useWindowFocus'
+import { useWorkspace } from './useWorkspace'
+import { historyOf } from './workspace/history'
+import { services, whenReady } from './workspace/services'
+
+/** Why Run review can't be used, and what fixes it. */
+export type ReviewBlocker = { message: string; fix: 'checkout' | 'agents' }
+
+/** A review whose run is being prepared: its record is made once its process starts. */
+interface Starting {
+  typeName: string
+  since: string
+  stopped: boolean
+}
+
+/** What a running review's tool calls need: which review, of which type, read at which commits. */
+interface ReviewRun {
+  reviewId: string
+  type: ReviewType
+  setup: RunSetup
+  /** The earlier findings' regions, carried to the run's head, by key. */
+  carried: ReadonlyMap<string, (LineRegion | null)[]>
+}
+
+const NO_REVIEW_TYPES = 'Add a review type in Settings › Agents to run reviews'
+
+const { agents, reviewTypes, checkouts, notificationSettings, agentSegment, setAgentSegment } = usePreferences()
+const runs = useAgentRuns()
+const findings = useAgentFindings()
+// Shared and cheap to start, and `isWatched` below needs it before any caller exists.
+const windowFocused = useWindowFocus()
+
+const reviews = shallowRef<Review[]>([])
+/** By PR. A new map on each change, so what reads it follows. */
+const starting = shallowRef(new Map<string, Starting>())
+
+function setStarting(prKey: string, entry: Starting | null) {
+  const next = new Map(starting.value)
+  if (entry) next.set(prKey, entry)
+  else next.delete(prKey)
+  starting.value = next
+}
+
+const find = (id: string) => reviews.value.find(review => review.id === id) ?? null
+
+const reviewsOf = (prKey: string) => reviews.value.filter(review => review.prKey === prKey)
+
+const threadsOf = (prKey: string) => useWorkspace().threads.value.filter(view => view.pr.key === prKey)
+
+async function save(review: Review) {
+  const known = reviews.value.some(other => other.id === review.id)
+  reviews.value = known
+    ? reviews.value.map(other => (other.id === review.id ? review : other))
+    : [...reviews.value, review]
+  await services().store.saveReview(review)
+}
+
+/** Changes the review as it is now, which its run may have changed since it was read. Null once it's gone. */
+async function change(id: string, edit: (review: Review) => Review): Promise<Review | null> {
+  const review = find(id)
+  if (!review) return null
+
+  const changed = edit(review)
+  await save(changed)
+  return changed
+}
+
+const latestReview = (prKey: string) => newestReview(reviewsOf(prKey))
+
+function reviewing(prKey: string): { typeName: string; since: string; review: Review | null } | null {
+  const running = reviewsOf(prKey).find(review => review.status === 'running')
+  if (running) return { typeName: running.typeName, since: running.startedAt, review: running }
+
+  const preparing = starting.value.get(prKey)
+  return preparing ? { typeName: preparing.typeName, since: preparing.since, review: null } : null
+}
+
+function blocker(pr: PullRequest): ReviewBlocker | null {
+  if (!checkouts.value[pr.repo]) return { message: needsCheckout(pr.repo), fix: 'checkout' }
+  if (reviewTypes.value.length === 0) return { message: NO_REVIEW_TYPES, fix: 'agents' }
+  return null
+}
+
+/** Throws an Error whose message is for the user. Starts nothing while a review is going on the PR. */
+async function runReview(pr: PullRequest, typeId: string) {
+  const type = reviewTypes.value.find(candidate => candidate.id === typeId)
+  if (!type) throw new Error('That review type isn’t there any more.')
+  const agent = reviewAgent(type, agents.value)
+  if (!agent) throw new Error(`${type.name}’s agent is gone. Pick one in Settings › Agents.`)
+  if (reviewing(pr.key)) return
+
+  const reviewId = crypto.randomUUID()
+  setStarting(pr.key, { typeName: type.name, since: nowIso(), stopped: false })
+  try {
+    await runs.startRun(pr, setup => launchOf(reviewId, type, agent, setup))
+  } catch (e) {
+    // Its record may have been made just before its process failed to start.
+    await change(reviewId, review => endReview(review, { exitCode: null, stopped: false }, nowIso()))
+    throw e
+  } finally {
+    if (!find(reviewId)) setStarting(pr.key, null)
+  }
+}
+
+async function launchOf(reviewId: string, type: ReviewType, agent: Agent, setup: RunSetup): Promise<AgentLaunch> {
+  const { pr, base, head, own } = setup
+  const earlier = findings.findingsOf(pr.key).filter(finding => sectionOf(finding) !== 'addressed')
+  const carried = await carryEarlier(earlier, setup)
+  const since = await sinceLastReview(setup)
+  const judged = type.checkBotComments ? judgedThreads(reviewsOf(pr.key), threadsOf(pr.key)) : []
+  const run: ReviewRun = { reviewId, type, setup, carried }
+  // A review is a new conversation, so it never continues a session.
+  const sessionId = crypto.randomUUID()
+
+  const earlierNow = earlier.map(finding => ({ finding, now: carried.get(finding.key) ?? [] }))
+  const files = {
+    ...(earlier.length > 0 ? findingsFile(earlierNow) : {}),
+    ...(since.head !== null ? { 'since.txt': since.text } : {}),
+    ...(judged.length > 0 ? verdictsFile(judged) : {}),
+  }
+  const tools = [
+    reportFindingTool(type.kinds),
+    ...(earlier.length > 0 ? [UPDATE_FINDING_TOOL] : []),
+    ...(type.checkBotComments ? [CHECK_THREAD_TOOL] : []),
+    FINISH_REVIEW_TOOL,
+  ]
+
+  return {
+    command: agent.startCommand,
+    sessionId,
+    prompt: runDir =>
+      reviewPrompt({
+        pr,
+        base,
+        head,
+        own,
+        runDir,
+        type,
+        earlier: earlier.length > 0,
+        since: since.head,
+        rebased: since.rebased,
+        judged: judged.length > 0,
+      }),
+    files,
+    tools,
+    onStart: () => recordStart(run, agent, sessionId),
+    onCall: call => reviewCall(run, call),
+    onEnd: end => void endRun(reviewId, end),
+  }
+}
+
+/** Each finding's regions carried to the run's head. Where git can't compare, such as with a head pushed over, they go as found. */
+async function carryEarlier(earlier: Finding[], setup: RunSetup): Promise<Map<string, (LineRegion | null)[]>> {
+  const history = historyOf(setup.pr.repo)
+  const newer = { base: setup.base, files: setup.files }
+
+  // Diffs are kept, so findings found at one head read it once.
+  async function carry(finding: Finding): Promise<(LineRegion | null)[]> {
+    const { base, head } = finding.found
+    try {
+      const older = { base, files: await history.diff(base, head) }
+      const between = base === setup.base ? null : await history.diff(head, setup.head)
+      return carryRegions(finding.regions, older, newer, between)
+    } catch {
+      return finding.regions.map(() => null)
+    }
+  }
+
+  return new Map(await Promise.all(earlier.map(async finding => [finding.key, await carry(finding)] as const)))
+}
+
+/**
+ * since.txt is written only when the head moved and the merge base didn't: then the plain diff from the
+ * last reviewed head is exactly what the PR changed since. Otherwise the prompt says it was rebased.
+ */
+async function sinceLastReview({ pr, base, head }: RunSetup): Promise<{
+  head: string | null
+  text: string
+  rebased: boolean
+}> {
+  const last = latestReview(pr.key)
+  if (!last || last.head === head) return { head: null, text: '', rebased: false }
+
+  const history = historyOf(pr.repo)
+  // A head git no longer has was pushed over, as a rebase does.
+  const lastBase = await history.mergeBase(pr.baseOid, last.head).catch(() => null)
+  if (lastBase !== base) return { head: null, text: '', rebased: true }
+
+  return { head: last.head, text: numberedDiff(await history.diff(last.head, head)), rebased: false }
+}
+
+/** Makes the review's record as its process starts, unless it was stopped while its run was being prepared. */
+function recordStart({ reviewId, type, setup }: ReviewRun, agent: Agent, sessionId: string): boolean {
+  if (starting.value.get(setup.pr.key)?.stopped) return false
+
+  const review = newReview({
+    id: reviewId,
+    prKey: setup.pr.key,
+    typeId: type.id,
+    typeName: type.name,
+    agentId: agent.id,
+    runId: setup.runId,
+    sessionId,
+    worktree: setup.worktree,
+    own: setup.own,
+    base: setup.base,
+    head: setup.head,
+    startedAt: nowIso(),
+  })
+  save(review).catch((e: unknown) => console.error('Couldn’t save a started review', e))
+  setStarting(setup.pr.key, null)
+  return true
+}
+
+/** Where the review reads the code: its own base and head, never the PR's newer ones. */
+const pointOf = ({ reviewId, type, setup }: ReviewRun): ReviewPoint => ({
+  reviewId,
+  typeName: type.name,
+  base: setup.base,
+  head: setup.head,
+  own: setup.own,
+  at: nowIso(),
+})
+
+const refuse = (text: string): ToolReply => ({ text, isError: true })
+
+async function reviewCall(run: ReviewRun, call: ToolCall): Promise<ToolReply> {
+  // Whatever the call's outcome: the session is the one to continue.
+  const reported = reportedSession(call.meta)
+  if (reported && find(run.reviewId)?.sessionId !== reported) {
+    await change(run.reviewId, review => ({ ...review, sessionId: reported }))
+  }
+
+  switch (call.tool) {
+    case 'report_finding':
+      return reportFinding(run, call.arguments)
+    case 'update_finding':
+      return updateFinding(run, call.arguments)
+    case 'check_thread':
+      return checkThread(run, call.arguments)
+    case 'finish_review':
+      return finishReview(run, call.arguments)
+    default:
+      return refuse(`Unknown tool ${call.tool}.`)
+  }
+}
+
+async function reportFinding(run: ReviewRun, args: unknown): Promise<ToolReply> {
+  const parsed = parseFinding(args, run.type.kinds)
+  if (!parsed.ok) return refuse(parsed.error)
+
+  const input = parsed.value
+  const checked = checkFindingRegions(input.regions, await runs.readRegions(run.setup, input.regions))
+  if (!checked.ok) return refuse(checked.errors.join('\n'))
+
+  // parseFinding asks for at least one region.
+  const first = checked.regions[0]!
+  const earlier = await reportedBefore(run, input, first)
+  if (earlier) return { text: reportedAgainReply(earlier), isError: false }
+
+  const prKey = run.setup.pr.key
+  const at = nextKey(findings.findingsOf(prKey))
+  const threadKey = linkedThread(input.thread, first, threadsOf(prKey))
+  await findings.add(newFinding({ ...input, regions: checked.regions }, { prKey, ...at }, pointOf(run), threadKey))
+  return toolReply(checked, `Recorded as ${at.key}.`)
+}
+
+/** The earlier finding the report repeats, noted as reported again, or null for a new one. */
+async function reportedBefore(run: ReviewRun, input: FindingInput, first: Region): Promise<Finding | null> {
+  const prKey = run.setup.pr.key
+  const candidates = candidatesAt(findings.findingsOf(prKey), run.setup.head, run.carried)
+  const earlier = matchEarlier({ kind: input.kind, sameAs: input.sameAs, first }, candidates)
+  if (!earlier) return null
+
+  await findings.change(prKey, earlier.key, finding => reportedAgain(finding, pointOf(run)))
+  return earlier
+}
+
+function reportedAgainReply({ key, decision }: Finding): string {
+  if (decision?.kind === 'dismissed')
+    return `That's ${key}, which the developer dismissed: noted, and it stays dismissed.`
+
+  return `That's ${key}, reported before: noted as still there. Use update_finding for earlier findings.`
+}
+
+async function updateFinding(run: ReviewRun, args: unknown): Promise<ToolReply> {
+  const parsed = parseUpdate(args)
+  if (!parsed.ok) return refuse(parsed.error)
+
+  const prKey = run.setup.pr.key
+  const update = parsed.value
+  const problem = checkUpdate(update, key => {
+    const finding = findings.findingOf(prKey, key)
+    return finding ? sectionOf(finding) : null
+  })
+  if (problem) return refuse(problem)
+
+  const checked = checkRegions(update.regions, await runs.readRegions(run.setup, update.regions))
+  if (!checked.ok) return refuse(checked.errors.join('\n'))
+
+  const updated = { status: update.status, note: update.note, regions: checked.regions }
+  await findings.change(prKey, update.key, finding => applyUpdate(finding, updated, pointOf(run)))
+  return toolReply(checked, `Updated ${update.key}.`)
+}
+
+async function checkThread(run: ReviewRun, args: unknown): Promise<ToolReply> {
+  const parsed = parseVerdict(args)
+  if (!parsed.ok) return refuse(parsed.error)
+
+  const input = parsed.value
+  const threads = threadsOf(run.setup.pr.key)
+  const problem = checkVerdictThread(input.thread, threads)
+  if (problem) return refuse(problem)
+
+  const checked = checkRegions(input.regions, await runs.readRegions(run.setup, input.regions))
+  if (!checked.ok) return refuse(checked.errors.join('\n'))
+
+  const judgedAt = threads.find(view => view.thread.key === input.thread)?.lastMessage?.at ?? ''
+  const verdict: ThreadVerdict = {
+    threadKey: input.thread,
+    verdict: input.verdict,
+    reason: input.reason,
+    regions: checked.regions,
+    threadAt: judgedAt,
+    at: nowIso(),
+  }
+  await change(run.reviewId, review => withVerdict(review, verdict))
+  return toolReply(checked, 'Verdict recorded.')
+}
+
+async function finishReview(run: ReviewRun, args: unknown): Promise<ToolReply> {
+  const parsed = parseFinish(args)
+  if (!parsed.ok) return refuse(parsed.error)
+
+  await change(run.reviewId, review => withFinish(review, parsed.value))
+  return { text: 'Review finished. You can stop now.', isError: false }
+}
+
+/** In front of the viewer, so its news is no news to them: Agent › Findings on its PR, in a focused window. */
+function isWatched(prKey: string): boolean {
+  const { currentPr, prTab } = useWorkspace()
+  return (
+    windowFocused.value &&
+    currentPr.value?.key === prKey &&
+    prTab.value === 'agent' &&
+    agentSegment.value === 'findings'
+  )
+}
+
+/** Ended reviews the viewer is looking at, which are read at once. */
+const watchedUnread = computed(() => reviews.value.filter(review => isReviewUnread(review) && isWatched(review.prKey)))
+
+async function endRun(reviewId: string, end: { exitCode: number | null; stopped: boolean }) {
+  const review = await change(reviewId, running => endReview(running, end, nowIso()))
+  if (!review || isWatched(review.prKey)) return
+
+  const pr = useWorkspace().snapshots.value.get(review.prKey)?.pr
+  if (!pr) return
+
+  const toCheck = findings.toCheckCount(review.prKey)
+  const notification = reviewNotification(review, toCheck, pr, notificationSettings.value.runs)
+  if (notification) notify(notification)
+}
+
+/** Starts a new review of the same type, which gets what this one reported as earlier findings. */
+async function tryAgain(reviewId: string) {
+  const review = find(reviewId)
+  if (!review) return
+
+  const pr = useWorkspace().snapshots.value.get(review.prKey)?.pr
+  if (!pr) throw new Error('That PR isn’t stored any more.')
+  await runReview(pr, review.typeId)
+}
+
+/** While its run is prepared, the review never starts; once it runs, its process is stopped. */
+async function stopReview(prKey: string) {
+  const preparing = starting.value.get(prKey)
+  if (preparing) {
+    setStarting(prKey, { ...preparing, stopped: true })
+    return
+  }
+
+  const running = reviewing(prKey)?.review
+  if (running) await runs.stopRun(running.runId)
+}
+
+const output = (review: Review) => runs.runOutput(review.runId)
+
+/** The review's session, with its agent's command to continue it in a terminal, or null when the agent has none. */
+function terminalSession(reviewId: string) {
+  const review = find(reviewId)
+  const terminalCommand = agents.value.find(agent => agent.id === review?.agentId)?.terminalCommand
+  return review && terminalCommand ? { review, terminalCommand } : null
+}
+
+function sessionCommandOf(reviewId: string): string | null {
+  const session = terminalSession(reviewId)
+  return session && sessionCommand(session.review.worktree, session.terminalCommand, session.review.sessionId)
+}
+
+/** A tab of Herdr where the review ran, continuing its session. */
+async function openInHerdr(reviewId: string) {
+  const session = terminalSession(reviewId)
+  const pr = session && useWorkspace().snapshots.value.get(session.review.prKey)?.pr
+  if (!session || !pr) return
+
+  const { review, terminalCommand } = session
+  await herdrOpenTab(
+    `Review · ${review.typeName} · #${pr.number}`,
+    review.worktree,
+    fillSession(terminalCommand, review.sessionId),
+  )
+}
+
+const latestVerdict = (prKey: string, threadKey: string) => newestVerdict(reviewsOf(prKey), threadKey)
+
+const reviewContextOf = (prKey: string): ReviewContext | null =>
+  reviewContext(reviewsOf(prKey), findings.findingsOf(prKey))
+
+/** From a notification or the Actions folder: Agent › Findings on the PR. */
+export function openReview(prKey: string) {
+  const { openPr, prTab } = useWorkspace()
+  openPr(prKey)
+  prTab.value = 'agent'
+  void setAgentSegment('findings')
+}
+
+/** Puts these in place of the reviews in memory, without storing them, and with none starting. For stories. */
+export function setReviews(seeded: Review[]) {
+  reviews.value = seeded
+  starting.value = new Map()
+}
+
+/** Settles what the last page left running: nothing outlives the page that started it. */
+async function load() {
+  const { store } = services()
+  const stored = await store.listReviews()
+  reviews.value = stored.map(interruptReview)
+
+  const running = stored.filter(review => review.status === 'running')
+  for (const review of running) await store.saveReview(interruptReview(review))
+  // Not awaited: each process gets a few seconds to stop, which would hold up every later feature's start.
+  for (const review of running) {
+    runs.stopRun(review.runId).catch((e: unknown) => console.error('Couldn’t stop an agent run', e))
+  }
+
+  // Coming into view is reading it.
+  watch(watchedUnread, seen => {
+    for (const review of seen) void change(review.id, unread => ({ ...unread, readAt: nowIso() }))
+  })
+}
+
+let initialized = false
+
+function init() {
+  if (initialized) return
+  initialized = true
+  whenReady(load)
+}
+
+/** Reviews of PRs: running them, what their agents report, and where they show. */
+export function useAgentReviews() {
+  init()
+  return {
+    reviews: shallowReadonly(reviews),
+    latestReview,
+    reviewing,
+    blocker,
+    runReview,
+    stopReview,
+    tryAgain,
+    output,
+    sessionCommandOf,
+    openInHerdr,
+    latestVerdict,
+    reviewContextOf,
+  }
+}

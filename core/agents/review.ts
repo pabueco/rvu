@@ -111,11 +111,15 @@ export interface ReviewContext {
   findings: { key: string; kind: string; section: FindingSection; title: string }[]
 }
 
+export const newestReview = (reviews: readonly Review[]): Review | null =>
+  reviews.reduce<Review | null>(
+    (latest, review) => (latest && latest.startedAt > review.startedAt ? latest : review),
+    null,
+  )
+
 /** For prompts: the newest finished review's summary and the PR's findings. Null when there's neither. */
 export function reviewContext(reviews: readonly Review[], findings: readonly Finding[]): ReviewContext | null {
-  const newest = reviews
-    .filter(review => review.status === 'done')
-    .reduce<Review | null>((latest, review) => (latest && latest.startedAt > review.startedAt ? latest : review), null)
+  const newest = newestReview(reviews.filter(review => review.status === 'done'))
   if (!newest && findings.length === 0) return null
 
   return {

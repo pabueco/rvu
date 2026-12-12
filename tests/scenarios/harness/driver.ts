@@ -5,6 +5,9 @@ import { afterEach, vi } from 'vitest'
 import type { Action } from '@core/actions/action'
 import type { Agent } from '@core/agents/agent'
 import type { Conversation, QuestionSubject } from '@core/agents/conversation'
+import { dismiss, withReason, type DismissReason, type Finding } from '@core/agents/findings'
+import type { Review, ThreadVerdict } from '@core/agents/review'
+import type { ReviewType } from '@core/agents/reviewType'
 import { isUnread, runStatus, type RunStatus } from '@core/actions/run'
 import type { NotificationSettings } from '@core/domain/notifications'
 import { editKey, editTargetOf, isNewComment, newDescriptionTarget, type DraftStatus } from '@core/drafts/drafts'
@@ -20,7 +23,7 @@ import type { RepoSuggestion } from '@core/sync/interfaces'
 import { collapseKeys } from '@core/views/collapseKeys'
 import type { CommentFilter, CommentMenu } from '@core/views/diffComments'
 import { filesOf } from '@core/views/fileTree'
-import type { PrTab, StackTab } from '@core/views/selection'
+import type { AgentSegment, PrTab, StackTab } from '@core/views/selection'
 import type { WorktreeGroupId } from '@core/views/worktrees'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { defineComponent } from 'vue'
@@ -343,6 +346,31 @@ export interface App {
   continueInHerdr(conversationId: string): Promise<void>
   /** What Show output shows for a message whose run ended without an answer. */
   questionOutput(conversationId: string, turnId: string): Promise<string>
+  /** The person's review types, as Settings defines them. */
+  defineReviewTypes(types: ReviewType[]): Promise<void>
+  /**
+   * Run review on PR `o/r#<number>`, with that type. Returns once the review started, or while its run is
+   * still being prepared. Rejects when it couldn't start, which the app shows as a toast.
+   */
+  runReview(number: number, typeId: string): Promise<void>
+  /** Why Run review can't be used on PR `o/r#<number>`, or null when it can. */
+  reviewBlocker(number: number): { message: string; fix: 'checkout' | 'agents' } | null
+  /** PR `o/r#<number>`'s reviews, in the order they started. */
+  reviews(number: number): Review[]
+  /** PR `o/r#<number>`'s findings, in the order they were reported. */
+  findings(number: number): Finding[]
+  /** Stop on the review line of PR `o/r#<number>`. */
+  stopReview(number: number): Promise<void>
+  /** Try again on a review that ended without finishing. */
+  tryAgainReview(reviewId: string): Promise<void>
+  /** The review being prepared or running on PR `o/r#<number>`, or null. */
+  reviewing(number: number): { typeName: string; since: string; review: Review | null } | null
+  /** Dismiss on a finding, then a reason and a note. */
+  dismissFinding(number: number, key: string, reason: DismissReason, note: string): Promise<void>
+  /** A bot thread's newest verdict, from the reviews of PR `o/r#<number>`. */
+  latestVerdict(number: number, threadKey: string): { verdict: ThreadVerdict; review: Review } | null
+  /** The segment the Agent tab shows. */
+  agentSegment(): AgentSegment
   /** The new comments started on a file of PR `o/r#<number>`, oldest first. */
   newComments(number: number, path: string): { place: CommentPlace; body: string }[]
   // PR commands
@@ -485,6 +513,17 @@ async function settle() {
   await nextMacrotask()
 }
 
+/**
+ * Waits for a review to start, or for what's going to run out while its run is being prepared, which a
+ * held prepare stretches out. Rejects when it couldn't start by then, as the app shows a toast.
+ */
+async function untilStarted(starting: Promise<void>) {
+  // A held prepare's later failure is no scenario's concern.
+  starting.catch(() => {})
+  await Promise.race([starting, settle()])
+  await settle()
+}
+
 // The app's own timings, under the names the scenarios use.
 export {
   CLOSED_RETENTION_MS,
@@ -610,6 +649,7 @@ async function startApp() {
   ;(await import('~/composables/useMenuBar')).useMenuBar()
   const actionRuns = (await import('~/composables/useActionRuns')).useActionRuns()
   const agentQuestions = (await import('~/composables/useAgentQuestions')).useAgentQuestions()
+  const agentReviews = (await import('~/composables/useAgentReviews')).useAgentReviews()
   ;(await import('~/composables/useEditor')).useEditor()
   ;(await import('~/composables/useCodeDisplay')).useCodeDisplay()
   ;(await import('~/composables/useWorktrees')).useWorktrees()
@@ -620,7 +660,19 @@ async function startApp() {
   const startFailures = await workspace.start()
   // The app only reports these, but a scenario that boots a broken feature has nothing to test.
   if (startFailures.length) throw new Error(`Startup failed: ${startFailures.map(errorText).join('; ')}`)
-  return { workspace, preferences, drafts, stackNames, actionRuns, agentQuestions, checkoutChooser }
+  // Not started by the app on its own: the reviews start it.
+  const agentFindings = (await import('~/composables/useAgentFindings')).useAgentFindings()
+  return {
+    workspace,
+    preferences,
+    drafts,
+    stackNames,
+    actionRuns,
+    agentQuestions,
+    agentReviews,
+    agentFindings,
+    checkoutChooser,
+  }
 }
 
 /**
@@ -713,7 +765,17 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     vi.clearAllTimers()
     throw error
   }
-  const { workspace, preferences, drafts, stackNames, actionRuns, agentQuestions, checkoutChooser } = started
+  const {
+    workspace,
+    preferences,
+    drafts,
+    stackNames,
+    actionRuns,
+    agentQuestions,
+    agentReviews,
+    agentFindings,
+    checkoutChooser,
+  } = started
 
   const threadOf = (threadKey: string) => {
     const view = workspace.findThread(threadKey)
@@ -1232,6 +1294,31 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       if (!turn) throw new Error(`No message ${turnId} in ${conversationId}`)
       return agentQuestions.output(turn)
     },
+    async defineReviewTypes(types) {
+      await preferences.setReviewTypes(types)
+      await settle()
+    },
+    async runReview(number, typeId) {
+      await untilStarted(agentReviews.runReview(snapshotOf(number).pr, typeId))
+    },
+    reviewBlocker: number => agentReviews.blocker(snapshotOf(number).pr),
+    reviews: number => agentReviews.reviews.value.filter(review => review.prKey === snapshotOf(number).pr.key),
+    findings: number => agentFindings.findingsOf(snapshotOf(number).pr.key),
+    async stopReview(number) {
+      await agentReviews.stopReview(snapshotOf(number).pr.key)
+      await settle()
+    },
+    async tryAgainReview(reviewId) {
+      await untilStarted(agentReviews.tryAgain(reviewId))
+    },
+    reviewing: number => agentReviews.reviewing(snapshotOf(number).pr.key),
+    async dismissFinding(number, key, reason, note) {
+      const dismissed = (finding: Finding) => withReason(dismiss(finding, new Date().toISOString()), reason, note)
+      await agentFindings.change(snapshotOf(number).pr.key, key, dismissed)
+      await settle()
+    },
+    latestVerdict: (number, threadKey) => agentReviews.latestVerdict(snapshotOf(number).pr.key, threadKey),
+    agentSegment: () => preferences.agentSegment.value,
     newComments: (number, path) =>
       drafts
         .newCommentsOn(snapshotOf(number).pr.key, path)

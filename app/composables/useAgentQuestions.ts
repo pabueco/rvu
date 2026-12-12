@@ -1,12 +1,5 @@
 import { questionAgent } from '@core/agents/agent'
-import {
-  ANSWER_TOOL,
-  answerForGitHub,
-  answerReply,
-  checkAnswer,
-  parseAnswer,
-  type AnswerInput,
-} from '@core/agents/answer'
+import { ANSWER_TOOL, answerForGitHub, answerReply, checkAnswer, parseAnswer } from '@core/agents/answer'
 import {
   answerTurn,
   endTurn,
@@ -34,7 +27,6 @@ import {
 import { fillSession, sessionCommand } from '@core/agents/variables'
 import { reportedSession, type ToolCall, type ToolReply } from '@core/agents/mcp'
 import { followUpPrompt, questionPrompt, subjectText } from '@core/agents/prompt'
-import type { RegionSource, Version } from '@core/agents/regions'
 import { questionFile } from '@core/agents/runFolder'
 import { subjectLabel, subjectPlace } from '@core/agents/subject'
 import type { ThreadView } from '@core/domain/threadView'
@@ -42,7 +34,7 @@ import type { NewCommentAnchor, PullRequest } from '@core/domain/types'
 import { stepItem } from '@core/views/navigation'
 import { errorText } from '~/lib/errorText'
 import { nowIso } from '~/lib/time'
-import { agentRunsPrune, herdrAvailable, herdrOpenTab } from '~/platform/agents'
+import { herdrOpenTab } from '~/platform/agents'
 import { needsCheckout, useAgentRuns, type RunSetup } from './useAgentRuns'
 import { useDrafts } from './useDrafts'
 import { notify } from './useNotifications'
@@ -77,9 +69,6 @@ const panel = shallowRef<AgentPanel | null>(null)
 const mountedPanels = ref(0)
 /** Conversations whose next turn is being started, so asking again meanwhile doesn't start it twice. */
 const starting = new Set<string>()
-
-/** Read once: installing Herdr meanwhile shows up at the next start. */
-const herdrInstalled = ref(false)
 
 const find = (id: string) => conversations.value.find(conversation => conversation.id === id) ?? null
 
@@ -278,29 +267,12 @@ async function answerCall(conversationId: string, turnId: string, setup: RunSetu
   const parsed = parseAnswer(call.arguments)
   if (!parsed.ok) return { text: parsed.error, isError: true }
 
-  const result = checkAnswer(parsed.answer, await regionSources(parsed.answer, setup))
+  const result = checkAnswer(parsed.answer, await runs.readRegions(setup, parsed.answer.regions))
   if (result.ok) {
     const answer = { text: result.text, regions: result.regions, at: nowIso() }
     await changeTurn(conversationId, turnId, running => answerTurn(running, answer))
   }
   return answerReply(result)
-}
-
-/** Reads each file the regions name once, at the version they name. */
-async function regionSources(
-  answer: AnswerInput,
-  setup: RunSetup,
-): Promise<(path: string, at: Version) => RegionSource> {
-  const keyOf = (path: string, at: Version) => `${at}:${path}`
-  const wanted = new Map(answer.regions.map(({ path, at }) => [keyOf(path, at), { path, at }]))
-  const read = [...wanted].map(async ([key, { path, at }]) => [key, await runs.fileAt(setup, path, at)] as const)
-  const texts = new Map(await Promise.all(read))
-
-  return (path, at) => ({
-    text: texts.get(keyOf(path, at)) ?? null,
-    commit: at === 'base' ? setup.base : setup.head,
-    changed: setup.changed[at].get(path) ?? new Set(),
-  })
 }
 
 async function finishTurn(conversationId: string, turnId: string, end: { exitCode: number | null; stopped: boolean }) {
@@ -428,11 +400,6 @@ export function openQuestion(conversationId: string) {
   selectedId.value = conversationId
 }
 
-/** Whether Herdr shows as installed, which only the app's start finds out. For stories. */
-export function setHerdrInstalled(installed: boolean) {
-  herdrInstalled.value = installed
-}
-
 /** Puts these in place of the questions in memory, without storing them. For stories. */
 export function setQuestions(seeded: Conversation[]) {
   conversations.value = seeded
@@ -451,7 +418,6 @@ async function load() {
 
   const unsettled = stored.filter(conversation => !isSettled(conversation))
   for (const conversation of unsettled) await store.saveConversation(interruptTurns(conversation))
-  await agentRunsPrune(runIdsOf(stored.flatMap(conversation => conversation.turns)))
 
   // Not awaited: each process gets a few seconds to stop, which would hold up every later feature's start.
   const running = unsettled.flatMap(conversation => conversation.turns).filter(turn => turn.status === 'running')
@@ -471,11 +437,6 @@ async function load() {
   watch(watchedUnread, seen => {
     for (const conversation of seen) void change(conversation.id, c => ({ ...c, readAt: nowIso() }))
   })
-
-  // Not awaited: without Herdr, looking for it asks the login shell, and opening the app shouldn't wait for that.
-  herdrAvailable()
-    .then(found => (herdrInstalled.value = found))
-    .catch((e: unknown) => console.error('Couldn’t look for Herdr', e))
 }
 
 let initialized = false
@@ -541,7 +502,7 @@ export function useAgentQuestions() {
     step,
     useInReply,
     useInComment,
-    herdrInstalled: readonly(herdrInstalled),
+    herdrInstalled: runs.herdrInstalled,
     sessionCommandOf,
     openInHerdr,
   }

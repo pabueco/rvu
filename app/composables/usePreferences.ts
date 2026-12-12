@@ -10,6 +10,7 @@ import {
   activityPeoplePreference,
   activityRepoPreference,
   activitySeenAtPreference,
+  agentSegmentPreference,
   agentsPreference,
   autoSendPreference,
   checkoutsPreference,
@@ -134,6 +135,8 @@ export function usePreferences() {
     setQuestionAgentId: questionAgentPreference.set,
     runPanelCollapsed: runPanelCollapsedPreference.ref,
     setRunPanelCollapsed: runPanelCollapsedPreference.set,
+    agentSegment: agentSegmentPreference.ref,
+    setAgentSegment: agentSegmentPreference.set,
     autoSend: autoSendPreference.ref,
     setAutoSend: autoSendPreference.set,
   }

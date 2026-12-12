@@ -13,6 +13,7 @@ import type { PeopleFilter } from '@core/views/activity'
 import type { ActivityCategory } from '@core/views/activityLines'
 import type { OverviewSort } from '@core/views/overview'
 import type { RoleFilter } from '@core/views/roleFilter'
+import type { AgentSegment } from '@core/views/selection'
 import { DEFAULT_CODE_DISPLAY, storedCodeDisplay, type CodeDisplay } from '~/lib/codeDisplay'
 import { clampSize, CONTENT_MAX_WIDTH, CONTENT_TEXT_SIZE, IMAGE_MAX_WIDTH, UI_ZOOM } from '~/lib/displaySize'
 import { persistedSetting } from './persistedSetting'
@@ -139,6 +140,8 @@ export const notificationsPreference = persistedSetting('notifications', DEFAULT
 })
 export const actionsPreference = persistedSetting<Action[]>('actions', [])
 export const runPanelCollapsedPreference = persistedSetting('runPanelCollapsed', false)
+/** The Agent tab's last segment, which every PR opens on. */
+export const agentSegmentPreference = persistedSetting<AgentSegment>('agentSegment', 'findings')
 export const autoSendPreference = persistedSetting('autoSendAfterPush', false)
 export const filesSourcePreference = persistedSetting<FileSource>('filesSource', 'remote')
 /** How stack names should read. Empty means the default. */

@@ -3,6 +3,8 @@ import type { Decorator } from '@storybook-vue/nuxt'
 import { h } from 'vue'
 import type { ActionRun } from '@core/actions/run'
 import type { Conversation } from '@core/agents/conversation'
+import type { Finding } from '@core/agents/findings'
+import type { Review } from '@core/agents/review'
 import type { MentionableUser } from '@core/compose/editing'
 import type { SeenHeads } from '@core/domain/startingPoint'
 import type { LocalBranch, PullSnapshot, RepoLabel, Viewer } from '@core/domain/types'
@@ -13,7 +15,10 @@ import type { RepoSuggestion } from '@core/sync/interfaces'
 import type { PrTab, Selection, StackTab } from '@core/views/selection'
 import { useActionRuns } from '~/composables/useActionRuns'
 import { useActivityPage } from '~/composables/useActivityPage'
-import { setHerdrInstalled, setQuestions, useAgentQuestions } from '~/composables/useAgentQuestions'
+import { setFindings, useAgentFindings } from '~/composables/useAgentFindings'
+import { setQuestions, useAgentQuestions } from '~/composables/useAgentQuestions'
+import { setReviews } from '~/composables/useAgentReviews'
+import { setHerdrInstalled } from '~/composables/useAgentRuns'
 import { useAppDialogs } from '~/composables/useAppDialogs'
 import { useDrafts } from '~/composables/useDrafts'
 import { useFind } from '~/composables/useFind'
@@ -51,6 +56,9 @@ export interface WorkspaceSeed {
   runs?: ActionRun[]
   /** Questions to agents, with their messages. */
   questions?: Conversation[]
+  /** Reviews by agents, and what they found. */
+  reviews?: Review[]
+  findings?: Finding[]
   worktrees?: Record<string, LocalWorktree[]>
   prFiles?: PrFiles | null
   /** What the host suggests in onboarding. */
@@ -74,6 +82,7 @@ export async function resetPreferences() {
     preferences.notificationsPreference,
     preferences.actionsPreference,
     preferences.runPanelCollapsedPreference,
+    preferences.agentSegmentPreference,
     preferences.autoSendPreference,
     preferences.filesSourcePreference,
     preferences.stackNameStylePreference,
@@ -126,6 +135,9 @@ export function resetWorkspace() {
   const questions = useAgentQuestions()
   questions.selectedId.value = null
   questions.closePanel()
+  setReviews([])
+  setFindings([])
+  useAgentFindings().selectedKey.value = null
   useWorktrees().worktrees.value = {}
   prFilesState.value = null
   stackFiles.value = null
@@ -211,6 +223,8 @@ export function seedWorkspace(seed: WorkspaceSeed) {
   if (seed.drafts) useDrafts().drafts.value = new Map(seed.drafts.map(d => [d.threadKey, d]))
   if (seed.runs) useActionRuns().runs.value = seed.runs
   if (seed.questions) setQuestions(seed.questions)
+  if (seed.reviews) setReviews(seed.reviews)
+  if (seed.findings) setFindings(seed.findings)
   if (seed.worktrees) {
     useWorktrees().worktrees.value = seed.worktrees
     answerGitWith(seed.worktrees)

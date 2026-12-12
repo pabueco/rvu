@@ -12,7 +12,7 @@ import {
 import { inFrame } from '../../../.storybook/frame'
 import { withWorkspace } from '../../../.storybook/workspace'
 import { agentsPreference } from '~/composables/preferences/settings'
-import { setHerdrInstalled } from '~/composables/useAgentQuestions'
+import { setHerdrInstalled } from '~/composables/useAgentRuns'
 import QuestionDetail from './QuestionDetail.vue'
 
 const meta = preview.meta({

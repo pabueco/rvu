@@ -24,6 +24,8 @@ export class FakeAgents {
   /** The MCP tokens that are open, and the run and tools each serves. */
   open = new Map<string, { runId: string; tools: McpTool[] }>()
   cancelled: string[] = []
+  /** The run ids kept each time the app pruned the run folders. */
+  pruned: string[][] = []
   /** An error when looking for it fails, as a broken login shell makes it. */
   herdrInstalled: boolean | Error = true
   /** The tabs the app asked Herdr to open. */
@@ -84,6 +86,11 @@ export class FakeAgents {
   // fallow-ignore-next-line unused-class-member
   start(spec: AgentRunSpec) {
     this.started.push(structuredClone(spec))
+  }
+
+  // fallow-ignore-next-line unused-class-member
+  prune(keep: string[]) {
+    this.pruned.push([...keep])
   }
 
   /** Gives the folder's path, as Rust does. */

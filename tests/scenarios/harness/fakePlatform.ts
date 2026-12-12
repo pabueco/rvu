@@ -105,7 +105,7 @@ export const agents = {
   agentRunStart: async spec => currentWorld().agents.start(spec),
   agentRunCancel: async runId => currentWorld().agents.cancel(runId),
   agentRunOutput: async runId => `The output of ${runId}`,
-  agentRunsPrune: async () => {},
+  agentRunsPrune: async keep => currentWorld().agents.prune(keep),
   agentRunDirWrite: async (runId, files) => currentWorld().agents.writeRunDir(runId, files),
   onAgentRunEnded: async handler => {
     currentWorld().agents.listenForEnds(handler)

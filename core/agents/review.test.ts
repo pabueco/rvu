@@ -7,6 +7,7 @@ import {
   isReviewUnread,
   judgedThreads,
   latestVerdict,
+  newestReview,
   newReview,
   reviewContext,
   reviewNotification,
@@ -107,6 +108,17 @@ describe('verdicts', () => {
     expect(judgedThreads([judged], [view('t1', '2026-12-01T09:00:00Z'), view('t2', '2026-12-01T09:30:00Z')])).toEqual([
       { thread: 't1', verdict: 'doesnt-hold', reason: 'The guard is there.' },
     ])
+  })
+})
+
+describe('newestReview', () => {
+  it('is the one started last, whatever the order', () => {
+    const older = review({ id: 'r1', startedAt: '2026-12-01T10:00:00Z' })
+    const newer = review({ id: 'r2', startedAt: '2026-12-02T10:00:00Z' })
+
+    expect(newestReview([newer, older])?.id).toBe('r2')
+    expect(newestReview([older, newer])?.id).toBe('r2')
+    expect(newestReview([])).toBeNull()
   })
 })
 
