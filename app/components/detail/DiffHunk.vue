@@ -14,6 +14,8 @@ const props = withDefaults(
     range: ThreadRecord['lineRange']
     /** Which end stays in view when folded: a thread's lines are last in its hunk, a change starts at the top of its own. */
     fold?: 'end' | 'start'
+    /** One column whatever the layout setting. */
+    unified?: boolean
   }>(),
   { fold: 'end' },
 )
@@ -48,7 +50,7 @@ const highlight = computed(() => {
 </script>
 
 <template>
-  <CodeDiff label="Code this thread is about" :patch="patch" :highlight="highlight">
+  <CodeDiff label="Code this thread is about" :patch="patch" :highlight="highlight" :unified="unified">
     <!-- Looks like the diff's own separators, which show hidden lines in the Files tab. -->
     <button
       v-if="bodyCount > VISIBLE_LINES"

@@ -1,7 +1,10 @@
+import { newConversation, newTurn, type Conversation, type QuestionSubject, type Turn } from '@core/agents/conversation'
 import type { Region } from '@core/agents/regions'
 import type { StoryHistory } from '../platform/tauri'
+import { agents, agentWithoutTerminal } from './agents'
 import { prFiles } from './files'
-import { prs } from './prs'
+import { prs, threads } from './prs'
+import { minutesAgo } from './time'
 
 // What the Agent tab's stories point at: lines of the rate-limit PR's server/export.ts.
 
@@ -36,3 +39,94 @@ export const unchangedRegion: Region = {
   role: 'where the token is read',
   changed: false,
 }
+
+/** Lines of server/export.ts at the PR's head, as the Files tab's line box asks about them. */
+const linesOfExport = (start: number, end: number): QuestionSubject => ({
+  kind: 'lines',
+  anchor: {
+    path: 'server/export.ts',
+    place: { subject: 'lines', side: 'new', startSide: 'new', start, end },
+    commit: headOid,
+  },
+})
+
+const WORKTREE = '/Users/sam/Library/Application Support/rvu/worktrees/acme/api/112'
+
+/** A message whose run started `minutes` ago, in rvu's worktree of the PR. */
+function running(id: string, question: string, minutes: number, agentId = agents[0]!.id): Turn {
+  return {
+    ...newTurn(id, question, minutesAgo(minutes)),
+    status: 'running',
+    agentId,
+    runId: `run-${id}`,
+    sessionId: `session-${id}`,
+    worktree: WORKTREE,
+    base: baseOid,
+    head: headOid,
+    startedAt: minutesAgo(minutes),
+  }
+}
+
+const answered = (turn: Turn, text: string, regions: Region[], minutes: number): Turn => ({
+  ...turn,
+  status: 'answered',
+  exitCode: 0,
+  answer: { text, regions, at: minutesAgo(minutes) },
+})
+
+const conversation = (id: string, subject: QuestionSubject, turns: Turn[]): Conversation => ({
+  ...newConversation(id, prs.rateLimit.key, subject, turns[0]!),
+  turns,
+})
+
+// The rate-limit PR's questions, one in each state.
+
+/** Asked on sam's thread about the limit, and answered with the code it points at. */
+const answeredOnThread = conversation('q-answered', { kind: 'thread', threadKey: threads.rateCode.key }, [
+  answered(
+    running('t-answered', 'Does a request over the limit still use up one of the token’s ten?', 20),
+    'No. `limit.take(token)` takes a slot only when one is free. Otherwise it returns how long to wait, and the export answers **429** with `Retry-After` before it reads any rows.\n\nThe token is read from the `authorization` header as before, so each token has a limit of its own.',
+    [changedRegion, unchangedRegion],
+    19,
+  ),
+])
+
+/** Lines just asked about, with the agent at work for 40 seconds. */
+const asking = conversation('q-asking', linesOfExport(9, 12), [
+  running('t-asking', 'Why is the limit per token and not per account?', 40 / 60),
+])
+
+/** A second message on the main thread, waiting for the first one's run. */
+const queued = conversation('q-queued', { kind: 'thread', threadKey: threads.rateMain.key }, [
+  running('t-queued-first', 'Is 10 a minute enough for the nightly sync job?', 40 / 60),
+  newTurn('t-queued-second', 'Does it share the limit with the other endpoints?', minutesAgo(0.2)),
+])
+
+/** A run that exited without calling `answer`. */
+const stoppedWithoutAnswer = conversation('q-failed', linesOfExport(3, 5), [
+  {
+    ...running('t-failed', 'Why a module of its own and not the limiter in middleware/?', 2),
+    status: 'failed',
+    exitCode: 1,
+  },
+])
+
+/** Answered by an agent with no terminal command, whose session can't be opened. */
+const withoutTerminalCommand = conversation('q-without-terminal', linesOfExport(5, 5), [
+  answered(
+    running('t-without-terminal', 'Is the limit kept per server process?', 8, agentWithoutTerminal.id),
+    'Yes. `rateLimit` counts in memory, so each process counts on its own and a restart clears the counts. With two servers, a token gets up to 20 exports a minute.',
+    [
+      {
+        ...changedRegion,
+        start: 5,
+        end: 5,
+        firstLine: 'const limit = rateLimit({ perMinute: 10 })',
+        role: 'where the limit is made',
+      },
+    ],
+    7,
+  ),
+])
+
+export const questions = { answeredOnThread, asking, queued, stoppedWithoutAnswer, withoutTerminalCommand }

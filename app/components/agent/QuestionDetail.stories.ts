@@ -1,0 +1,56 @@
+import preview from '../../../.storybook/preview'
+import {
+  API,
+  agentWithoutTerminal,
+  agents,
+  fileTexts,
+  prs,
+  questions,
+  questionsHistory,
+  snapshots,
+} from '../../../.storybook/fixtures'
+import { inFrame } from '../../../.storybook/frame'
+import { withWorkspace } from '../../../.storybook/workspace'
+import { agentsPreference } from '~/composables/preferences/settings'
+import QuestionDetail from './QuestionDetail.vue'
+
+const meta = preview.meta({
+  component: QuestionDetail,
+  decorators: [
+    inFrame('w-[900px] h-[760px]'),
+    withWorkspace({
+      repos: [API],
+      snapshots,
+      selection: { kind: 'pr', prKey: prs.rateLimit.key },
+      prTab: 'agent',
+      history: questionsHistory,
+      files: fileTexts,
+      setup: () => void agentsPreference.set(agents),
+    }),
+  ],
+  parameters: { layout: 'fullscreen' },
+})
+
+/** Each story shows one of the PR's questions, seeded as Agent › Questions has it. */
+const showing = (conversation: (typeof questions)[keyof typeof questions]) => ({
+  args: { conversation },
+  decorators: [withWorkspace({ questions: [conversation] })],
+})
+
+export const Asking = meta.story(showing(questions.asking))
+
+export const Answered = meta.story(showing(questions.answeredOnThread))
+
+export const Queued = meta.story(showing(questions.queued))
+
+export const StoppedWithoutAnswer = meta.story(showing(questions.stoppedWithoutAnswer))
+
+export const WithoutTerminalCommand = meta.story({
+  args: { conversation: questions.withoutTerminalCommand },
+  decorators: [
+    withWorkspace({
+      questions: [questions.withoutTerminalCommand],
+      setup: () => void agentsPreference.set([agentWithoutTerminal]),
+    }),
+  ],
+})

@@ -14,6 +14,8 @@ const props = defineProps<{
   /** What the PR's changes are against, and the commit they end at. */
   base: string
   head: string
+  /** Only the code, where its path shows already. */
+  codeOnly?: boolean
 }>()
 
 type Snippet =
@@ -90,7 +92,7 @@ const stats = computed(() =>
 
 <template>
   <div class="min-w-0 space-y-1.5">
-    <div class="flex items-center gap-2 text-sm text-muted">
+    <div v-if="!codeOnly" class="flex items-center gap-2 text-sm text-muted">
       <CodePath :path="region.path" :lines="lines" @copy="copy(pathWithLines(region.path, lines), 'path and lines')" />
       <span class="shrink-0">·</span>
       <span class="min-w-0 truncate">{{ caption }}</span>
@@ -103,12 +105,14 @@ const stats = computed(() =>
       :path="region.path"
       :range="null"
       fold="start"
+      unified
     />
     <CodeDiff
       v-else-if="unchangedPatch"
       label="Code the agent points at"
       :patch="unchangedPatch"
       :highlight="{ side: 'new', ...lines }"
+      unified
     />
   </div>
 </template>

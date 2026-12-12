@@ -1,4 +1,5 @@
 import type { BadgeProps } from '@nuxt/ui'
+import type { TurnStatus } from '@core/agents/conversation'
 import type { PrState } from '@core/domain/prStatus'
 import type { CheckKind, ReviewVerdict } from '@core/domain/types'
 import type { DraftStatus } from '@core/drafts/drafts'
@@ -113,3 +114,11 @@ export const STARTING_POINT_BADGES = {
 
 /** The one icon for an agent, wherever the app shows one. */
 export const AGENT_ICON = 'i-lucide-bot'
+
+/** A message to the agent being answered, or ended without its answer. As a run's, which these are. */
+export const TURN_BADGES = {
+  running: { icon: 'i-lucide-loader-circle', color: 'neutral', text: 'text-muted animate-spin' },
+  failed: { icon: 'i-lucide-circle-x', color: 'error', text: 'text-error' },
+  stopped: { icon: 'i-lucide-circle-slash', color: 'neutral', text: 'text-muted' },
+  interrupted: { icon: 'i-lucide-circle-alert', color: 'warning', text: 'text-warning' },
+} as const satisfies Partial<Record<TurnStatus, Badge>>

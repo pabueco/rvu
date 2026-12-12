@@ -1,0 +1,161 @@
+<script setup lang="ts">
+import type { Conversation } from '@core/agents/conversation'
+import type { Region } from '@core/agents/regions'
+import { lineSpan, pathWithLines, type LineSpan } from '@core/domain/codeLocation'
+import { previewOf } from '@core/domain/preview'
+
+/** Agent › Questions' right pane: what the question is about, quoted, then its conversation. */
+const props = defineProps<{ conversation: Conversation }>()
+
+const { remove } = useAgentQuestions()
+const { snapshots, findThread, openThread } = useWorkspace()
+const { openFileIn } = useFiles()
+const attempt = useAttempt()
+const copy = useCopy()
+
+const pr = computed(() => snapshots.value.get(props.conversation.prKey)?.pr ?? null)
+
+const menu = computed(() => [
+  [
+    {
+      label: 'Delete',
+      icon: 'i-lucide-trash-2',
+      color: 'error' as const,
+      onSelect: () => void attempt(() => remove(props.conversation.id)),
+    },
+  ],
+])
+
+/** A thread: who started it, where, and how. */
+const thread = computed(() => {
+  const { subject } = props.conversation
+  const view = subject.kind === 'thread' ? findThread(subject.threadKey) : null
+  if (!view) return null
+
+  const first = view.messages[0]
+  return {
+    view,
+    author: first?.actor ?? null,
+    path: view.thread.path,
+    lines: lineSpan(view.thread.lineRange),
+    // Whole sentences, for the three lines it gets.
+    text: previewOf(first?.body, 600),
+  }
+})
+
+/** Lines: where they are, and the lines themselves, drawn as the agent's snippets are. */
+const lines = computed(() => {
+  const { subject, turns } = props.conversation
+  if (subject.kind !== 'lines') return null
+
+  const { path, place, commit } = subject.anchor
+  const span: LineSpan | null = place.subject === 'lines' ? { start: place.start, end: place.end } : null
+  // The commits a run read them at, or before any has, the PR's.
+  const run = turns.find(turn => turn.base && turn.head)
+  const base = run?.base ?? pr.value?.baseOid ?? null
+  const head = run?.head ?? commit
+
+  // Lines are picked on the PR's diff, so they're drawn from it.
+  const region: Region | null =
+    place.subject === 'lines'
+      ? {
+          path,
+          at: place.side === 'old' ? 'base' : 'head',
+          commit,
+          start: place.start,
+          end: place.end,
+          firstLine: '',
+          role: 'the lines asked about',
+          changed: true,
+        }
+      : null
+
+  return { path, span, region, base, head }
+})
+
+function copyPath(path: string, span: LineSpan | null) {
+  void copy(pathWithLines(path, span), span ? 'path and lines' : 'path')
+}
+</script>
+
+<template>
+  <section class="h-full min-h-0 flex flex-col min-w-0" aria-label="Question">
+    <div class="flex min-h-11 items-center gap-2 border-b border-default px-4 py-1.5">
+      <UIcon name="i-lucide-lock" class="size-4 shrink-0 text-muted" />
+      <span class="flex-1 min-w-0 truncate text-sm text-muted">Only you see this</span>
+      <UDropdownMenu :items="menu" :content="{ align: 'end' }">
+        <AppTooltip text="More">
+          <UButton icon="i-lucide-ellipsis" size="sm" variant="ghost" color="neutral" aria-label="More" />
+        </AppTooltip>
+      </UDropdownMenu>
+    </div>
+
+    <AgentConversation
+      v-if="pr"
+      :key="conversation.id"
+      :conversation="conversation"
+      :subject="conversation.subject"
+      :pr="pr"
+    >
+      <blockquote v-if="thread" class="question-subject">
+        <div class="flex items-center gap-1.5 text-sm">
+          <DetailMessageAvatar :actor="thread.author" size="card" />
+          <span class="shrink-0 font-semibold text-toned">{{ thread.author?.login ?? 'ghost' }}</span>
+          <template v-if="thread.path">
+            <span class="shrink-0 text-muted">on</span>
+            <CodePath :path="thread.path" :lines="thread.lines" @copy="copyPath(thread.path, thread.lines)" />
+          </template>
+          <span class="flex-1" />
+          <UButton
+            label="Open in Conversation"
+            icon="i-lucide-arrow-right"
+            size="sm"
+            variant="ghost"
+            color="neutral"
+            class="shrink-0"
+            @click="openThread(thread.view)"
+          />
+        </div>
+        <p v-if="thread.text" class="line-clamp-3 text-sm text-muted select-text">{{ thread.text }}</p>
+      </blockquote>
+
+      <blockquote v-else-if="lines" class="question-subject">
+        <div class="flex items-center gap-1.5 text-sm">
+          <span class="shrink-0 font-semibold text-toned">Lines</span>
+          <CodePath :path="lines.path" :lines="lines.span" @copy="copyPath(lines.path, lines.span)" />
+          <span class="flex-1" />
+          <UButton
+            label="Open in Files"
+            icon="i-lucide-arrow-right"
+            size="sm"
+            variant="ghost"
+            color="neutral"
+            class="shrink-0"
+            @click="openFileIn(conversation.prKey, lines.path)"
+          />
+        </div>
+        <AgentSnippet
+          v-if="lines.region && lines.base"
+          :region="lines.region"
+          :repo="pr.repo"
+          :base="lines.base"
+          :head="lines.head"
+          code-only
+        />
+      </blockquote>
+    </AgentConversation>
+  </section>
+</template>
+
+<style scoped>
+/* What the question is about, set apart from the messages like a quoted card. */
+.question-subject {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  padding: 0.75rem 0.875rem;
+  border-radius: 0.5rem;
+  background-color: color-mix(in oklab, var(--ui-bg-elevated) 40%, var(--ui-bg));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ui-border-accented) 70%, transparent);
+}
+</style>
