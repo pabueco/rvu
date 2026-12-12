@@ -1,5 +1,5 @@
 import type { ThreadView } from '../domain/threadView'
-import type { McpTool, ToolReply } from './mcp'
+import type { McpTool } from './mcp'
 import {
   checkRegions,
   fieldsOf,
@@ -54,9 +54,23 @@ export interface FinishInput {
 }
 
 const MAX_TITLE = 120
+const MAX_BEFORE_NOW = 600
+const MAX_HOW_TO_CHECK = 400
+const MAX_UNCONFIRMED = 400
+const MAX_NOTE = 400
+const MAX_REASON = 200
+const MAX_SUMMARY = 600
+const MAX_NOT_COVERED = 300
 const MAX_REGIONS = 8
 const SEVERITIES: readonly Severity[] = ['high', 'medium', 'low']
 const UPDATE_STATUSES: readonly UpdateStatus[] = ['addressed', 'still_there', 'gone', 'worse']
+
+const textSchema = (min: 0 | 1, maxLength: number, description?: string) => ({
+  type: 'string',
+  minLength: min,
+  maxLength,
+  ...(description ? { description } : {}),
+})
 
 const regionsSchema = (minItems: number) => ({
   type: 'array',
@@ -75,22 +89,18 @@ export function reportFindingTool(kinds: readonly FindingKind[]): McpTool {
     inputSchema: {
       type: 'object',
       properties: {
-        title: { type: 'string', minLength: 1, maxLength: MAX_TITLE, description: 'The problem, stated plainly.' },
+        title: textSchema(1, MAX_TITLE, 'The problem, stated plainly.'),
         kind: { type: 'string', enum: kinds.map(kind => kind.name), description: `One of: ${meanings}` },
         severity: { type: 'string', enum: SEVERITIES },
-        before: { type: 'string', minLength: 1, description: 'What happened at BASE.' },
-        now: { type: 'string', minLength: 1, description: 'What happens at HEAD, in the same terms.' },
+        before: textSchema(1, MAX_BEFORE_NOW, 'What happened at BASE.'),
+        now: textSchema(1, MAX_BEFORE_NOW, 'What happens at HEAD, in the same terms.'),
         regions: regionsSchema(1),
-        howToCheck: {
-          type: 'string',
-          minLength: 1,
-          description: 'The quickest way to see it yourself, in a sentence or two.',
-        },
-        unconfirmed: {
-          type: 'string',
-          description:
-            "Each step you inferred but couldn't confirm in code. Empty when every step is backed by a region.",
-        },
+        howToCheck: textSchema(1, MAX_HOW_TO_CHECK, 'The quickest way to see it yourself, in a sentence or two.'),
+        unconfirmed: textSchema(
+          0,
+          MAX_UNCONFIRMED,
+          "Each step you inferred but couldn't confirm in code. Empty when every step is backed by a region.",
+        ),
         thread: {
           type: 'string',
           description: 'The id of a thread in comments.json that raises the same problem.',
@@ -114,7 +124,7 @@ export const UPDATE_FINDING_TOOL: McpTool = {
     properties: {
       key: { type: 'string', minLength: 1 },
       status: { type: 'string', enum: UPDATE_STATUSES },
-      note: { type: 'string' },
+      note: textSchema(1, MAX_NOTE),
       regions: regionsSchema(0),
     },
     required: ['key', 'status', 'note', 'regions'],
@@ -130,8 +140,8 @@ export const CHECK_THREAD_TOOL: McpTool = {
     properties: {
       thread: { type: 'string', minLength: 1 },
       verdict: { type: 'string', enum: ['doesnt_hold', 'cant_tell'] },
-      reason: { type: 'string', minLength: 1 },
-      regions: regionsSchema(0),
+      reason: textSchema(1, MAX_REASON),
+      regions: regionsSchema(1),
     },
     required: ['thread', 'verdict', 'reason', 'regions'],
   },
@@ -144,8 +154,8 @@ export const FINISH_REVIEW_TOOL: McpTool = {
   inputSchema: {
     type: 'object',
     properties: {
-      summary: { type: 'string', minLength: 1 },
-      notCovered: { type: 'string' },
+      summary: textSchema(1, MAX_SUMMARY),
+      notCovered: textSchema(0, MAX_NOT_COVERED),
     },
     required: ['summary', 'notCovered'],
   },
@@ -161,20 +171,21 @@ export function parseFinding(args: unknown, kinds: readonly FindingKind[]): Pars
   const before = textOf(input.before)
   const now = textOf(input.now)
   const howToCheck = textOf(input.howToCheck)
+  const unconfirmed = textOf(input.unconfirmed)
   const regions = parseRegions(input.regions, 'regions', { min: 1, max: MAX_REGIONS })
   const errors: string[] = []
 
-  if (title === '') errors.push('title is missing: state the problem plainly.')
-  else if (title.length > MAX_TITLE) errors.push(`title is ${title.length} characters; keep it to ${MAX_TITLE}.`)
+  errors.push(...lengthErrors('title', title, MAX_TITLE, 'state the problem plainly'))
 
   if (!kind) {
     errors.push(`kind "${kindName}" isn't one of this review's kinds: ${kinds.map(item => item.name).join(', ')}.`)
   }
 
   if (!severity) errors.push('severity must be "high", "medium" or "low".')
-  if (before === '') errors.push('before is missing: say what happened at BASE.')
-  if (now === '') errors.push('now is missing: say what happens at HEAD.')
-  if (howToCheck === '') errors.push('howToCheck is missing: say how to see it yourself.')
+  errors.push(...lengthErrors('before', before, MAX_BEFORE_NOW, 'say what happened at BASE'))
+  errors.push(...lengthErrors('now', now, MAX_BEFORE_NOW, 'say what happens at HEAD'))
+  errors.push(...lengthErrors('howToCheck', howToCheck, MAX_HOW_TO_CHECK, 'say how to see it yourself'))
+  errors.push(...lengthErrors('unconfirmed', unconfirmed, MAX_UNCONFIRMED, null))
   errors.push(...regions.errors)
 
   if (errors.length > 0 || !kind || !severity) return failed(errors)
@@ -189,7 +200,7 @@ export function parseFinding(args: unknown, kinds: readonly FindingKind[]): Pars
       now,
       regions: regions.regions,
       howToCheck,
-      unconfirmed: textOf(input.unconfirmed),
+      unconfirmed,
       thread: textOrNull(input.thread),
       sameAs: textOrNull(input.sameAs),
     },
@@ -200,16 +211,18 @@ export function parseUpdate(args: unknown): Parsed<UpdateInput> {
   const input = fieldsOf(args)
   const key = textOf(input.key)
   const status = UPDATE_STATUSES.find(candidate => candidate === input.status)
+  const note = textOf(input.note)
   const regions = parseRegions(input.regions, 'regions', { min: 0, max: MAX_REGIONS })
   const errors: string[] = []
 
   if (key === '') errors.push('key is missing: the key of the earlier finding.')
   if (!status) errors.push('status must be "addressed", "still_there", "gone" or "worse".')
+  errors.push(...lengthErrors('note', note, MAX_NOTE, 'say what you found'))
   errors.push(...regions.errors)
 
   if (errors.length > 0 || !status) return failed(errors)
 
-  return { ok: true, value: { key, status, note: textOf(input.note), regions: regions.regions } }
+  return { ok: true, value: { key, status, note, regions: regions.regions } }
 }
 
 export function parseVerdict(args: unknown): Parsed<VerdictInput> {
@@ -217,12 +230,12 @@ export function parseVerdict(args: unknown): Parsed<VerdictInput> {
   const thread = textOf(input.thread)
   const verdict = input.verdict === 'doesnt_hold' ? 'doesnt-hold' : input.verdict === 'cant_tell' ? 'cant-tell' : null
   const reason = textOf(input.reason)
-  const regions = parseRegions(input.regions, 'regions', { min: 0, max: MAX_REGIONS })
+  const regions = parseRegions(input.regions, 'regions', { min: 1, max: MAX_REGIONS })
   const errors: string[] = []
 
   if (thread === '') errors.push('thread is missing: the id of the thread in comments.json.')
   if (!verdict) errors.push('verdict must be "doesnt_hold" or "cant_tell".')
-  if (reason === '') errors.push('reason is missing: say why in one sentence.')
+  errors.push(...lengthErrors('reason', reason, MAX_REASON, 'say why in one sentence'))
   errors.push(...regions.errors)
 
   if (errors.length > 0 || !verdict) return failed(errors)
@@ -233,10 +246,15 @@ export function parseVerdict(args: unknown): Parsed<VerdictInput> {
 export function parseFinish(args: unknown): Parsed<FinishInput> {
   const input = fieldsOf(args)
   const summary = textOf(input.summary)
+  const notCovered = textOf(input.notCovered)
+  const errors = [
+    ...lengthErrors('summary', summary, MAX_SUMMARY, 'say what the PR does and what you found'),
+    ...lengthErrors('notCovered', notCovered, MAX_NOT_COVERED, null),
+  ]
 
-  if (summary === '') return failed(['summary is missing: say what the PR does and what you found.'])
+  if (errors.length > 0) return failed(errors)
 
-  return { ok: true, value: { summary, notCovered: textOf(input.notCovered) } }
+  return { ok: true, value: { summary, notCovered } }
 }
 
 /** The regions checked, and the first one changed in the PR. */
@@ -290,18 +308,16 @@ export function checkVerdictThread(threadKey: string, views: readonly ThreadView
   return `${threadKey} isn't an open bot thread on code in comments.json. Give verdicts only on those.`
 }
 
-/** "<okText>" plus notes, or the errors with isError. */
-export function toolReply(
-  result: { ok: true; notes: string[] } | { ok: false; errors: string[] },
-  okText: string,
-): ToolReply {
-  if (!result.ok) return { text: result.errors.join('\n'), isError: true }
-
-  return { text: [okText, ...result.notes].join('\n'), isError: false }
-}
-
 const textOf = (value: unknown) => (typeof value === 'string' ? value : '')
 
 const textOrNull = (value: unknown) => (typeof value === 'string' && value !== '' ? value : null)
+
+/** What's wrong with a text field's length. `missingHint` is null for a field that may be empty. */
+function lengthErrors(name: string, text: string, max: number, missingHint: string | null): string[] {
+  if (text === '' && missingHint !== null) return [`${name} is missing: ${missingHint}.`]
+  if (text.length > max) return [`${name} is ${text.length} characters; keep it to ${max}.`]
+
+  return []
+}
 
 const failed = (errors: string[]): { ok: false; error: string } => ({ ok: false, error: errors.join('\n') })

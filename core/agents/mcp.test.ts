@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { mcpConfig, reportedSession } from './mcp'
+import { mcpConfig, reportedSession, toolReply } from './mcp'
 
 describe('reportedSession', () => {
   it('reads the thread Codex reports', () => {
@@ -28,5 +28,18 @@ describe('mcpConfig', () => {
     expect(JSON.parse(mcpConfig('http://127.0.0.1:1/mcp/t'))).toEqual({
       mcpServers: { rvu: { type: 'http', url: 'http://127.0.0.1:1/mcp/t' } },
     })
+  })
+})
+
+describe('toolReply', () => {
+  it('puts the notes after the text', () => {
+    expect(toolReply({ ok: true, notes: ['n'] }, 'Recorded as f1.')).toEqual({
+      text: 'Recorded as f1.\nn',
+      isError: false,
+    })
+  })
+
+  it('joins the errors', () => {
+    expect(toolReply({ ok: false, errors: ['a', 'b'] }, 'ok')).toEqual({ text: 'a\nb', isError: true })
   })
 })

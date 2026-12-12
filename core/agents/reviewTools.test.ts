@@ -6,9 +6,14 @@ import {
   checkFindingRegions,
   checkUpdate,
   checkVerdictThread,
+  CHECK_THREAD_TOOL,
+  FINISH_REVIEW_TOOL,
+  UPDATE_FINDING_TOOL,
   parseFinding,
+  parseFinish,
+  parseUpdate,
+  parseVerdict,
   reportFindingTool,
-  toolReply,
   type UpdateInput,
 } from './reviewTools'
 
@@ -94,7 +99,7 @@ describe('checkUpdate', () => {
   const update = (over: Partial<UpdateInput>): UpdateInput => ({
     key: 'f1',
     status: 'still_there',
-    note: '',
+    note: 'why',
     regions: [],
     ...over,
   })
@@ -125,7 +130,8 @@ describe('checkVerdictThread', () => {
       thread: { key, kind: over.kind ?? 'code', isResolved: over.resolved ?? false },
       messages: [{ actor: { login: 'x', kind: over.author ?? 'bot' } }],
     }) as unknown as ThreadView
-  const refusal = (key: string) => `${key} isn't an open bot thread on code in comments.json. Give verdicts only on those.`
+  const refusal = (key: string) =>
+    `${key} isn't an open bot thread on code in comments.json. Give verdicts only on those.`
 
   it('accepts only open bot threads on code', () => {
     const views = [
@@ -163,15 +169,117 @@ describe('the tools schemas', () => {
   })
 })
 
-describe('toolReply', () => {
-  it('puts the notes after the text', () => {
-    expect(toolReply({ ok: true, notes: ['n'] }, 'Recorded as f1.')).toEqual({
-      text: 'Recorded as f1.\nn',
-      isError: false,
-    })
+const errorOf = (parsed: { ok: boolean; error?: string }) => (parsed.ok ? null : parsed.error)
+const long = (length: number) => 'x'.repeat(length)
+
+describe('length limits', () => {
+  const tooLong = (field: string, max: number) => `${field} is ${max + 1} characters; keep it to ${max}.`
+
+  it.each([
+    ['before', 600],
+    ['now', 600],
+    ['howToCheck', 400],
+    ['unconfirmed', 400],
+  ])('report_finding refuses a long %s', (field, max) => {
+    expect(errorOf(parseFinding({ ...valid, [field]: long(max + 1) }, kinds))).toBe(tooLong(field, max))
   })
 
-  it('joins the errors', () => {
-    expect(toolReply({ ok: false, errors: ['a', 'b'] }, 'ok')).toEqual({ text: 'a\nb', isError: true })
+  it('update_finding refuses a long or missing note', () => {
+    const update = { key: 'f1', status: 'gone', regions: [] }
+
+    expect(errorOf(parseUpdate({ ...update, note: long(401) }))).toBe(tooLong('note', 400))
+    expect(errorOf(parseUpdate(update))).toBe('note is missing: say what you found.')
+  })
+
+  it('check_thread refuses a long reason', () => {
+    const verdict = { thread: 't1', verdict: 'cant_tell', regions: [region] }
+
+    expect(errorOf(parseVerdict({ ...verdict, reason: long(201) }))).toBe(tooLong('reason', 200))
+  })
+
+  it('finish_review refuses a long summary or notCovered', () => {
+    expect(errorOf(parseFinish({ summary: long(601), notCovered: '' }))).toBe(tooLong('summary', 600))
+    expect(errorOf(parseFinish({ summary: 's', notCovered: long(301) }))).toBe(tooLong('notCovered', 300))
+  })
+
+  it('puts the limits in the schemas', () => {
+    const limits = (tool: { inputSchema: Record<string, unknown> }) =>
+      Object.fromEntries(
+        Object.entries(tool.inputSchema.properties as Record<string, { minLength?: number; maxLength?: number }>)
+          .filter(([, property]) => property.maxLength !== undefined)
+          .map(([name, property]) => [name, [property.minLength ?? 0, property.maxLength]]),
+      )
+
+    expect(limits(reportFindingTool(kinds))).toEqual({
+      title: [1, 120],
+      before: [1, 600],
+      now: [1, 600],
+      howToCheck: [1, 400],
+      unconfirmed: [0, 400],
+    })
+    expect(limits(UPDATE_FINDING_TOOL)).toEqual({ note: [1, 400] })
+    expect(limits(CHECK_THREAD_TOOL)).toEqual({ reason: [1, 200] })
+    expect(limits(FINISH_REVIEW_TOOL)).toEqual({ summary: [1, 600], notCovered: [0, 300] })
+  })
+})
+
+describe('parseUpdate', () => {
+  it('keeps the fields', () => {
+    const update = { key: 'f1', status: 'addressed', note: 'fixed', regions: [region] }
+
+    expect(parseUpdate(update)).toEqual({ ok: true, value: update })
+  })
+
+  it('names each problem', () => {
+    expect(errorOf(parseUpdate({ key: 'f1', status: 'fine', note: 'n', regions: [] }))).toBe(
+      'status must be "addressed", "still_there", "gone" or "worse".',
+    )
+    expect(errorOf(parseUpdate({ status: 'gone', note: 'n', regions: [] }))).toBe(
+      'key is missing: the key of the earlier finding.',
+    )
+  })
+})
+
+describe('parseVerdict', () => {
+  it('turns the wire verdicts into kinds', () => {
+    const verdict = (wire: string) => parseVerdict({ thread: 't1', verdict: wire, reason: 'r', regions: [region] })
+
+    expect(verdict('doesnt_hold')).toEqual({
+      ok: true,
+      value: { thread: 't1', verdict: 'doesnt-hold', reason: 'r', regions: [region] },
+    })
+    expect(verdict('cant_tell')).toMatchObject({ ok: true, value: { verdict: 'cant-tell' } })
+    expect(errorOf(verdict('maybe'))).toBe('verdict must be "doesnt_hold" or "cant_tell".')
+  })
+
+  it('needs a region', () => {
+    expect(errorOf(parseVerdict({ thread: 't1', verdict: 'cant_tell', reason: 'r', regions: [] }))).toBe(
+      'regions needs at least 1 entry: the changed code first.',
+    )
+  })
+})
+
+describe('parseFinish', () => {
+  it('keeps the fields, and notCovered may be empty', () => {
+    expect(parseFinish({ summary: 'It does x.' })).toEqual({
+      ok: true,
+      value: { summary: 'It does x.', notCovered: '' },
+    })
+    expect(errorOf(parseFinish({}))).toBe('summary is missing: say what the PR does and what you found.')
+  })
+})
+
+describe('the other tools schemas', () => {
+  const regionsOf = (tool: { inputSchema: Record<string, unknown> }) =>
+    (tool.inputSchema.properties as Record<string, { minItems?: number; maxItems?: number }>).regions
+
+  it('require their fields and bound regions', () => {
+    expect(UPDATE_FINDING_TOOL.inputSchema.required).toEqual(['key', 'status', 'note', 'regions'])
+    expect(CHECK_THREAD_TOOL.inputSchema.required).toEqual(['thread', 'verdict', 'reason', 'regions'])
+    expect(FINISH_REVIEW_TOOL.inputSchema.required).toEqual(['summary', 'notCovered'])
+
+    expect(regionsOf(UPDATE_FINDING_TOOL)).toMatchObject({ minItems: 0, maxItems: 8 })
+    expect(regionsOf(CHECK_THREAD_TOOL)).toMatchObject({ minItems: 1, maxItems: 8 })
+    expect(regionsOf(reportFindingTool(kinds))).toMatchObject({ minItems: 1, maxItems: 8 })
   })
 })

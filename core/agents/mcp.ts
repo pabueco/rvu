@@ -18,6 +18,16 @@ export interface ToolReply {
   isError: boolean
 }
 
+/** "<okText>" plus notes, or the errors with isError. */
+export function toolReply(
+  result: { ok: true; notes: string[] } | { ok: false; errors: string[] },
+  okText: string,
+): ToolReply {
+  if (!result.ok) return { text: result.errors.join('\n'), isError: true }
+
+  return { text: [okText, ...result.notes].join('\n'), isError: false }
+}
+
 /** The config an agent reads to find rvu's server. */
 export function mcpConfig(url: string): string {
   return JSON.stringify({ mcpServers: { rvu: { type: 'http', url } } })

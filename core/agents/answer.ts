@@ -1,4 +1,4 @@
-import type { McpTool, ToolReply } from './mcp'
+import { toolReply, type McpTool, type ToolReply } from './mcp'
 import { pathWithLines } from '../domain/codeLocation'
 import {
   checkRegions,
@@ -10,7 +10,6 @@ import {
   type RegionSource,
   type Version,
 } from './regions'
-import { toolReply } from './reviewTools'
 
 export interface AnswerInput {
   text: string
