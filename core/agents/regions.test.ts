@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkRegion, type RegionInput, type RegionSource } from './regions'
+import { checkRegion, parseRegions, type RegionInput, type RegionSource } from './regions'
 
 const lines = Array.from({ length: 100 }, (_, i) => `line ${i + 1}`)
 const source = (over: Partial<RegionSource> = {}): RegionSource => ({
@@ -91,5 +91,13 @@ describe('checkRegion', () => {
       ok: false,
       error: 'Lines 1–81 are 81 lines; a region is at most 80. Point at the lines that matter.',
     })
+  })
+})
+
+describe('parseRegions', () => {
+  it('names the field', () => {
+    const parsed = parseRegions([{}], 'evidence', { min: 1, max: 8 })
+
+    expect(parsed.errors[0]).toMatch(/^evidence\[0\]\.path is missing\./)
   })
 })

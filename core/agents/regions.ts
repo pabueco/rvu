@@ -80,3 +80,112 @@ function linesNear(lines: string[], line: number): number[] {
 
   return Array.from({ length: to - from + 1 }, (_, i) => from + i)
 }
+
+const MAX_ROLE = 80
+const MAX_FIRST_LINE = 400
+
+/** The schema of one entry in a tool's `regions`. */
+export const REGION_SCHEMA = {
+  type: 'object',
+  properties: {
+    path: { type: 'string' },
+    at: { type: 'string', enum: ['base', 'head'] },
+    start: { type: 'integer', minimum: 1 },
+    end: { type: 'integer', minimum: 1 },
+    firstLine: { type: 'string', minLength: 1, maxLength: MAX_FIRST_LINE },
+    role: {
+      type: 'string',
+      minLength: 1,
+      maxLength: MAX_ROLE,
+      description: 'Why this code is involved, in a few words',
+    },
+  },
+  required: ['path', 'at', 'start', 'end', 'firstLine', 'role'],
+}
+
+export const fieldsOf = (value: unknown): Record<string, unknown> =>
+  typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {}
+
+/** The regions a tool call lists, and what's wrong with them. `field` names the list in the errors. */
+export function parseRegions(
+  value: unknown,
+  field: string,
+  limits: { min: number; max: number },
+): { regions: RegionInput[]; errors: string[] } {
+  if (!Array.isArray(value)) return { regions: [], errors: [`${field} is missing: list the code it points at.`] }
+
+  if (value.length > limits.max) {
+    return { regions: [], errors: [`${field} has ${value.length} entries; at most ${limits.max}.`] }
+  }
+
+  if (value.length < limits.min) {
+    return { regions: [], errors: [`${field} needs at least ${limits.min} entry: the changed code first.`] }
+  }
+
+  const regions: RegionInput[] = []
+  const errors: string[] = []
+  value.forEach((entry: unknown, index) => {
+    const parsed = parseRegion(entry, `${field}[${index}]`)
+    if (parsed.ok) regions.push(parsed.region)
+    else errors.push(...parsed.errors)
+  })
+
+  return { regions, errors }
+}
+
+export function checkRegions(
+  regions: readonly RegionInput[],
+  sourceOf: (path: string, at: Version) => RegionSource,
+): { ok: true; regions: Region[]; notes: string[] } | { ok: false; errors: string[] } {
+  const checks = regions.map(region => checkRegion(region, sourceOf(region.path, region.at)))
+
+  const errors = checks.flatMap(check => (check.ok ? [] : [check.error]))
+  if (errors.length > 0) return { ok: false, errors }
+
+  const accepted = checks.flatMap(check => (check.ok ? [check] : []))
+
+  return {
+    ok: true,
+    regions: accepted.map(check => check.region),
+    notes: accepted.flatMap(check => (check.note ? [check.note] : [])),
+  }
+}
+
+const lineNumber = (value: unknown) =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 1 ? value : null
+
+/** Built field by field, so nothing else the agent sent is kept. */
+function parseRegion(
+  value: unknown,
+  name: string,
+): { ok: true; region: RegionInput } | { ok: false; errors: string[] } {
+  const fields = fieldsOf(value)
+  const path = typeof fields.path === 'string' ? fields.path : ''
+  const at = fields.at === 'base' || fields.at === 'head' ? fields.at : null
+  const start = lineNumber(fields.start)
+  const end = lineNumber(fields.end)
+  const firstLine = typeof fields.firstLine === 'string' ? fields.firstLine : ''
+  const role = typeof fields.role === 'string' ? fields.role : ''
+  const errors: string[] = []
+
+  if (path === '') errors.push(`${name}.path is missing.`)
+  if (at === null) errors.push(`${name}.at must be "base" or "head".`)
+  if (start === null) errors.push(`${name}.start must be a line number from 1.`)
+  if (end === null) errors.push(`${name}.end must be a line number from 1.`)
+
+  if (firstLine === '') {
+    errors.push(`${name}.firstLine is missing: copy the region's first line.`)
+  } else if (firstLine.length > MAX_FIRST_LINE) {
+    errors.push(`${name}.firstLine is ${firstLine.length} characters; keep it to ${MAX_FIRST_LINE}.`)
+  }
+
+  if (role === '') {
+    errors.push(`${name}.role is missing: say in a few words why the region is involved.`)
+  } else if (role.length > MAX_ROLE) {
+    errors.push(`${name}.role is ${role.length} characters; keep it to ${MAX_ROLE}.`)
+  }
+
+  if (errors.length > 0 || at === null || start === null || end === null) return { ok: false, errors }
+
+  return { ok: true, region: { path, at, start, end, firstLine, role } }
+}

@@ -1,0 +1,307 @@
+import type { ThreadView } from '../domain/threadView'
+import type { McpTool, ToolReply } from './mcp'
+import {
+  checkRegions,
+  fieldsOf,
+  parseRegions,
+  REGION_SCHEMA,
+  type RegionInput,
+  type RegionSource,
+  type Version,
+} from './regions'
+import type { FindingKind } from './reviewType'
+
+export type Parsed<T> = { ok: true; value: T } | { ok: false; error: string }
+
+export type Severity = 'high' | 'medium' | 'low'
+
+export interface FindingInput {
+  title: string
+  kind: string
+  severity: Severity
+  before: string
+  now: string
+  regions: RegionInput[]
+  howToCheck: string
+  unconfirmed: string
+  /** A comments.json thread id the finding repeats. */
+  thread: string | null
+  /** An earlier finding's key it repeats. */
+  sameAs: string | null
+}
+
+export type UpdateStatus = 'addressed' | 'still_there' | 'gone' | 'worse'
+
+export interface UpdateInput {
+  key: string
+  status: UpdateStatus
+  note: string
+  regions: RegionInput[]
+}
+
+export type VerdictKind = 'doesnt-hold' | 'cant-tell'
+
+export interface VerdictInput {
+  thread: string
+  verdict: VerdictKind
+  reason: string
+  regions: RegionInput[]
+}
+
+export interface FinishInput {
+  summary: string
+  notCovered: string
+}
+
+const MAX_TITLE = 120
+const MAX_REGIONS = 8
+const SEVERITIES: readonly Severity[] = ['high', 'medium', 'low']
+const UPDATE_STATUSES: readonly UpdateStatus[] = ['addressed', 'still_there', 'gone', 'worse']
+
+const regionsSchema = (minItems: number) => ({
+  type: 'array',
+  minItems,
+  maxItems: MAX_REGIONS,
+  items: REGION_SCHEMA,
+})
+
+export function reportFindingTool(kinds: readonly FindingKind[]): McpTool {
+  const meanings = kinds.map(kind => `${kind.name}: ${kind.meaning}`).join('; ')
+
+  return {
+    name: 'report_finding',
+    description:
+      "Report one finding: a problem this PR causes, as a claim the developer can check. Call it once per finding, as soon as you're sure of it. The first region is changed code, where a review comment would go.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        title: { type: 'string', minLength: 1, maxLength: MAX_TITLE, description: 'The problem, stated plainly.' },
+        kind: { type: 'string', enum: kinds.map(kind => kind.name), description: `One of: ${meanings}` },
+        severity: { type: 'string', enum: SEVERITIES },
+        before: { type: 'string', minLength: 1, description: 'What happened at BASE.' },
+        now: { type: 'string', minLength: 1, description: 'What happens at HEAD, in the same terms.' },
+        regions: regionsSchema(1),
+        howToCheck: {
+          type: 'string',
+          minLength: 1,
+          description: 'The quickest way to see it yourself, in a sentence or two.',
+        },
+        unconfirmed: {
+          type: 'string',
+          description:
+            "Each step you inferred but couldn't confirm in code. Empty when every step is backed by a region.",
+        },
+        thread: {
+          type: 'string',
+          description: 'The id of a thread in comments.json that raises the same problem.',
+        },
+        sameAs: {
+          type: 'string',
+          description: 'The key of an earlier finding in findings.json that this one repeats.',
+        },
+      },
+      required: ['title', 'kind', 'severity', 'before', 'now', 'regions', 'howToCheck', 'unconfirmed'],
+    },
+  }
+}
+
+export const UPDATE_FINDING_TOOL: McpTool = {
+  name: 'update_finding',
+  description:
+    'Say what became of an earlier finding from findings.json, by its key: addressed (with the code that fixes it), still_there, gone (the code it was about is no longer there), or worse (only for one the developer dismissed).',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      key: { type: 'string', minLength: 1 },
+      status: { type: 'string', enum: UPDATE_STATUSES },
+      note: { type: 'string' },
+      regions: regionsSchema(0),
+    },
+    required: ['key', 'status', 'note', 'regions'],
+  },
+}
+
+export const CHECK_THREAD_TOOL: McpTool = {
+  name: 'check_thread',
+  description:
+    "Your verdict on an open bot thread on code, when its point doesn't hold or you can't tell: the reason in one sentence, and the code that shows it. A point that holds is a finding instead.",
+  inputSchema: {
+    type: 'object',
+    properties: {
+      thread: { type: 'string', minLength: 1 },
+      verdict: { type: 'string', enum: ['doesnt_hold', 'cant_tell'] },
+      reason: { type: 'string', minLength: 1 },
+      regions: regionsSchema(0),
+    },
+    required: ['thread', 'verdict', 'reason', 'regions'],
+  },
+}
+
+export const FINISH_REVIEW_TOOL: McpTool = {
+  name: 'finish_review',
+  description:
+    "Call once, at the end: what the PR does and what you found, in two or three sentences, and what you didn't cover and why.",
+  inputSchema: {
+    type: 'object',
+    properties: {
+      summary: { type: 'string', minLength: 1 },
+      notCovered: { type: 'string' },
+    },
+    required: ['summary', 'notCovered'],
+  },
+}
+
+/** Kind matched case-insensitively and returned in the type's spelling. */
+export function parseFinding(args: unknown, kinds: readonly FindingKind[]): Parsed<FindingInput> {
+  const input = fieldsOf(args)
+  const title = textOf(input.title)
+  const kindName = textOf(input.kind).trim()
+  const kind = kinds.find(candidate => candidate.name.trim().toLowerCase() === kindName.toLowerCase())
+  const severity = SEVERITIES.find(candidate => candidate === input.severity)
+  const before = textOf(input.before)
+  const now = textOf(input.now)
+  const howToCheck = textOf(input.howToCheck)
+  const regions = parseRegions(input.regions, 'regions', { min: 1, max: MAX_REGIONS })
+  const errors: string[] = []
+
+  if (title === '') errors.push('title is missing: state the problem plainly.')
+  else if (title.length > MAX_TITLE) errors.push(`title is ${title.length} characters; keep it to ${MAX_TITLE}.`)
+
+  if (!kind) {
+    errors.push(`kind "${kindName}" isn't one of this review's kinds: ${kinds.map(item => item.name).join(', ')}.`)
+  }
+
+  if (!severity) errors.push('severity must be "high", "medium" or "low".')
+  if (before === '') errors.push('before is missing: say what happened at BASE.')
+  if (now === '') errors.push('now is missing: say what happens at HEAD.')
+  if (howToCheck === '') errors.push('howToCheck is missing: say how to see it yourself.')
+  errors.push(...regions.errors)
+
+  if (errors.length > 0 || !kind || !severity) return failed(errors)
+
+  return {
+    ok: true,
+    value: {
+      title,
+      kind: kind.name,
+      severity,
+      before,
+      now,
+      regions: regions.regions,
+      howToCheck,
+      unconfirmed: textOf(input.unconfirmed),
+      thread: textOrNull(input.thread),
+      sameAs: textOrNull(input.sameAs),
+    },
+  }
+}
+
+export function parseUpdate(args: unknown): Parsed<UpdateInput> {
+  const input = fieldsOf(args)
+  const key = textOf(input.key)
+  const status = UPDATE_STATUSES.find(candidate => candidate === input.status)
+  const regions = parseRegions(input.regions, 'regions', { min: 0, max: MAX_REGIONS })
+  const errors: string[] = []
+
+  if (key === '') errors.push('key is missing: the key of the earlier finding.')
+  if (!status) errors.push('status must be "addressed", "still_there", "gone" or "worse".')
+  errors.push(...regions.errors)
+
+  if (errors.length > 0 || !status) return failed(errors)
+
+  return { ok: true, value: { key, status, note: textOf(input.note), regions: regions.regions } }
+}
+
+export function parseVerdict(args: unknown): Parsed<VerdictInput> {
+  const input = fieldsOf(args)
+  const thread = textOf(input.thread)
+  const verdict = input.verdict === 'doesnt_hold' ? 'doesnt-hold' : input.verdict === 'cant_tell' ? 'cant-tell' : null
+  const reason = textOf(input.reason)
+  const regions = parseRegions(input.regions, 'regions', { min: 0, max: MAX_REGIONS })
+  const errors: string[] = []
+
+  if (thread === '') errors.push('thread is missing: the id of the thread in comments.json.')
+  if (!verdict) errors.push('verdict must be "doesnt_hold" or "cant_tell".')
+  if (reason === '') errors.push('reason is missing: say why in one sentence.')
+  errors.push(...regions.errors)
+
+  if (errors.length > 0 || !verdict) return failed(errors)
+
+  return { ok: true, value: { thread, verdict, reason, regions: regions.regions } }
+}
+
+export function parseFinish(args: unknown): Parsed<FinishInput> {
+  const input = fieldsOf(args)
+  const summary = textOf(input.summary)
+
+  if (summary === '') return failed(['summary is missing: say what the PR does and what you found.'])
+
+  return { ok: true, value: { summary, notCovered: textOf(input.notCovered) } }
+}
+
+/** The regions checked, and the first one changed in the PR. */
+export function checkFindingRegions(
+  regions: readonly RegionInput[],
+  sourceOf: (path: string, at: Version) => RegionSource,
+): ReturnType<typeof checkRegions> {
+  const checked = checkRegions(regions, sourceOf)
+  if (!checked.ok || checked.regions[0]?.changed !== false) return checked
+
+  return {
+    ok: false,
+    errors: [
+      "regions[0] isn't changed in this PR. The first region is where a review comment would go: point it at lines the PR changes.",
+    ],
+  }
+}
+
+/** Null when the update fits the finding the key names; else why not. */
+export function checkUpdate(
+  update: UpdateInput,
+  sectionOfKey: (key: string) => 'to-check' | 'agreed' | 'addressed' | 'dismissed' | null,
+): string | null {
+  const { key, status } = update
+  const section = sectionOfKey(key)
+
+  if (section === null) return `${key} isn't an earlier finding of this PR.`
+  if (section === 'addressed') return `${key} is addressed already.`
+  if (status === 'worse' && section !== 'dismissed') return 'worse is only for findings the developer dismissed.'
+
+  if (section === 'dismissed' && status !== 'worse') {
+    return `${key} was dismissed: use worse only if the PR made it clearly worse, else leave it.`
+  }
+
+  if (status === 'addressed' && update.regions.length === 0) {
+    return 'addressed needs the code that fixes it in regions.'
+  }
+
+  return null
+}
+
+/** An unresolved thread on code whose first message is a bot's. */
+export function isOpenBotThread(view: ThreadView): boolean {
+  return !view.thread.isResolved && view.thread.kind === 'code' && view.messages[0]?.actor?.kind === 'bot'
+}
+
+export function checkVerdictThread(threadKey: string, views: readonly ThreadView[]): string | null {
+  const view = views.find(candidate => candidate.thread.key === threadKey)
+  if (view && isOpenBotThread(view)) return null
+
+  return `${threadKey} isn't an open bot thread on code in comments.json. Give verdicts only on those.`
+}
+
+/** "<okText>" plus notes, or the errors with isError. */
+export function toolReply(
+  result: { ok: true; notes: string[] } | { ok: false; errors: string[] },
+  okText: string,
+): ToolReply {
+  if (!result.ok) return { text: result.errors.join('\n'), isError: true }
+
+  return { text: [okText, ...result.notes].join('\n'), isError: false }
+}
+
+const textOf = (value: unknown) => (typeof value === 'string' ? value : '')
+
+const textOrNull = (value: unknown) => (typeof value === 'string' && value !== '' ? value : null)
+
+const failed = (errors: string[]): { ok: false; error: string } => ({ ok: false, error: errors.join('\n') })
