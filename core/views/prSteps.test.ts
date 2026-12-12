@@ -62,7 +62,15 @@ describe('prSteps', () => {
     prSteps(stepPr({ signals: { reviewDecision: null, mergeable: 'mergeable', checks } })).checks
 
   it('splits the checks bar by result, what went wrong first and what is still to come last', () => {
-    const checks: CheckSummary = { state: 'pending', total: 20, passed: 8, failed: 2, cancelled: 2, pending: 3, waiting: 1 }
+    const checks: CheckSummary = {
+      state: 'pending',
+      total: 20,
+      passed: 8,
+      failed: 2,
+      cancelled: 2,
+      pending: 3,
+      waiting: 1,
+    }
     expect(checksOf(checks)).toEqual({
       parts: [
         { tone: 'failing', share: 0.125 },
@@ -221,7 +229,14 @@ describe('stackSteps', () => {
   })
 
   it('tells cancelled checks apart from failing ones', () => {
-    const cancelledChecks: CheckSummary = { state: 'cancelled', total: 2, passed: 1, failed: 0, cancelled: 1, pending: 0 }
+    const cancelledChecks: CheckSummary = {
+      state: 'cancelled',
+      total: 2,
+      passed: 1,
+      failed: 0,
+      cancelled: 1,
+      pending: 0,
+    }
     const stopped = stepPr({ signals: { reviewDecision: null, mergeable: 'mergeable', checks: cancelledChecks } })
     const fails = stepPr({ signals: { reviewDecision: null, mergeable: 'mergeable', checks: failingChecks } })
     expect(stackSteps([fails, stopped]).checks).toMatchObject({

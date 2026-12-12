@@ -310,7 +310,7 @@ export interface App {
   /** Ask agent on a thread, or on lines of the new side, of PR `o/r#<number>`. Gives the conversation's id. */
   askAgent(
     number: number,
-    subject: { threadKey: string } | { path: string; start: number; end: number },
+    subject: { threadKey: string } | { findingKey: string } | { path: string; start: number; end: number },
     question: string,
   ): Promise<string>
   /** Ask agent in a new comment's box, with the text it holds. Gives the conversation's id. */
@@ -332,6 +332,8 @@ export interface App {
   askBlocker(number: number): { message: string; fix: 'checkout' | 'agents' } | null
   /** The question selected in Agent › Questions. */
   selectedQuestion(): string | null
+  /** The key of the finding selected in Agent › Findings. */
+  selectedFinding(): string | null
   /** An answer's Use in a reply, on a question about a thread. */
   useInReply(conversationId: string, turnId: string): Promise<void>
   /** An answer's Use in a comment, on a question about lines. */
@@ -1214,14 +1216,16 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       const asked: QuestionSubject =
         'threadKey' in subject
           ? { kind: 'thread', threadKey: subject.threadKey }
-          : {
-              kind: 'lines',
-              anchor: {
-                path: subject.path,
-                place: { subject: 'lines', side: 'new', startSide: 'new', start: subject.start, end: subject.end },
-                commit: pullRequest.headOid,
-              },
-            }
+          : 'findingKey' in subject
+            ? { kind: 'finding', findingKey: subject.findingKey }
+            : {
+                kind: 'lines',
+                anchor: {
+                  path: subject.path,
+                  place: { subject: 'lines', side: 'new', startSide: 'new', start: subject.start, end: subject.end },
+                  commit: pullRequest.headOid,
+                },
+              }
       const id = await agentQuestions.ask(pullRequest, asked, question)
       await settle()
       return id
@@ -1266,6 +1270,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     },
     askBlocker: number => agentQuestions.blocker(snapshotOf(number).pr),
     selectedQuestion: () => agentQuestions.selectedId.value,
+    selectedFinding: () => agentFindings.selectedKey.value,
     async useInReply(conversationId, turnId) {
       await agentQuestions.useInReply(conversationId, turnId)
       await settle()

@@ -10,12 +10,15 @@ export interface QuestionRow {
   at: string
 }
 
+/** A finding's follow-up is shown beside the finding, not among the questions. */
+export const isQuestion = ({ subject }: Conversation) => subject.kind !== 'finding'
+
 /** The conversations as rows, in the order given: `newestFirst`, which stepping follows too. */
 export function questionRows(
   conversations: readonly Conversation[],
   threadOf: (key: string) => ThreadView | null,
 ): QuestionRow[] {
-  return conversations.map(conversation => {
+  return conversations.filter(isQuestion).map(conversation => {
     const { subject } = conversation
 
     return {

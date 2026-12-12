@@ -32,4 +32,10 @@ describe('questionRows', () => {
       { id: 'c', question: 'why?', about: 'lines b.ts:2', unread: true, at: '2026-12-01T10:02:00Z' },
     ])
   })
+
+  it("leaves out a finding's follow-up", () => {
+    const followUp = newConversation('f', 'o/r#1', { kind: 'finding', findingKey: 'f1' }, newTurn('f-t', 'real?', 't'))
+
+    expect(questionRows([followUp, conversation('c', 'why?', 't')], () => null).map(row => row.id)).toEqual(['c'])
+  })
 })

@@ -549,3 +549,98 @@ describe('bot threads', () => {
     expect(runFile(app, 2, 'verdicts.json')).toBeUndefined()
   })
 })
+
+const answerOnLine = { text: 'It is fine [1].', regions: [answerLine] }
+
+/** Reviews PR 1 with its one finding, f1, and asks about it. Gives the conversation's id. */
+async function askedAboutFinding(app: App, question = 'Is this real?') {
+  await reviewed(app, [finding()])
+  const id = await app.askAgent(1, { findingKey: 'f1' }, question)
+  return { id, runId: runIdOf(app, app.world.agents.started.length - 1) }
+}
+
+describe('follow-ups on a finding', () => {
+  it('Ask agent on a finding starts its follow-up with the finding in the prompt', async () => {
+    const { app, world } = await openApp()
+
+    const { id, runId } = await askedAboutFinding(app)
+
+    const stdin = world.agents.started.at(-1)!.stdin
+    expect(stdin).toContain('## The question is about')
+    expect(stdin).toContain('Regression: The answer is off by one (PR #1, found at h1)')
+    expect(JSON.parse(world.agents.runDirs.get(runId)?.['question.json'] ?? 'null')).toEqual({
+      kind: 'finding',
+      key: 'f1',
+    })
+
+    await call(app, runId, 'answer', answerOnLine)
+    await end(app, runId, 0)
+    const again = await app.askAgent(1, { findingKey: 'f1' }, 'And if it is 41?')
+
+    expect(again).toBe(id)
+    expect(app.questions(1)).toHaveLength(1)
+    expect(app.questions(1)[0]!.turns.map(turn => turn.question)).toEqual(['Is this real?', 'And if it is 41?'])
+  })
+
+  it("follow-ups aren't listed under Questions, and don't count in the tab", async () => {
+    const { app } = await openApp()
+    await app.focus(false)
+    await app.openPr(1)
+
+    const { runId } = await askedAboutFinding(app)
+    await call(app, runId, 'answer', answerOnLine)
+    await end(app, runId, 0)
+
+    // Findings join the tab's count with the Agent tab's own changes; a follow-up never counts.
+    expect(app.agentTabCount()).toBe(0)
+    expect(app.questions(1).filter(conversation => conversation.subject.kind !== 'finding')).toEqual([])
+    expect(app.selectedQuestion()).toBeNull()
+  })
+
+  it('a question on a PR with findings gets the how the review went and the finding titles', async () => {
+    const { app, world, first } = await openApp()
+    await reviewed(app, [finding()])
+
+    await app.askAgent(1, { threadKey: first.key }, 'Why this import?')
+
+    const stdin = world.agents.started.at(-1)!.stdin
+    expect(stdin).toContain('## What the last review found')
+    expect(stdin).toContain('It changes the answer.')
+    expect(stdin).toContain('- f1 (Regression, to check):')
+  })
+
+  it("a follow-up's answer while away notifies, and opening it shows the finding", async () => {
+    const { app, world } = await openApp()
+    await app.focus(false)
+    await app.openPr(1)
+
+    const { runId } = await askedAboutFinding(app)
+    await call(app, runId, 'answer', answerOnLine)
+    await end(app, runId, 0)
+
+    // The review's own news came first.
+    expect(world.notifications.at(-1)).toMatchObject({ title: 'Agent answered · a.ts:3' })
+
+    await app.clickNotification(world.notifications.length - 1)
+
+    expect(app.agentSegment()).toBe('findings')
+    expect(app.selectedFinding()).toBe('f1')
+    expect(app.prTab()).toBe('agent')
+  })
+
+  it("an answer on the finding being shown is read at once and doesn't notify", async () => {
+    const { app, world } = await openApp()
+    await app.focus(true)
+    await app.openPr(1)
+    await reviewed(app, [finding()])
+    await app.showTab('agent')
+    const id = await app.askAgent(1, { findingKey: 'f1' }, 'Is this real?')
+    const runId = runIdOf(app, app.world.agents.started.length - 1)
+
+    await call(app, runId, 'answer', answerOnLine)
+    await end(app, runId, 0)
+
+    expect(app.questions(1).find(conversation => conversation.id === id)?.readAt).not.toBeNull()
+    expect(world.notifications.map(({ title }) => title)).not.toContainEqual(expect.stringContaining('answered'))
+  })
+})

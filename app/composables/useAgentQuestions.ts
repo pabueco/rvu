@@ -24,6 +24,7 @@ import {
   type Turn,
   type TurnRun,
 } from '@core/agents/conversation'
+import { findingForAgent, findingPlace } from '@core/agents/findingText'
 import { fillSession, sessionCommand } from '@core/agents/variables'
 import { reportedSession, type ToolCall, type ToolReply } from '@core/agents/mcp'
 import { followUpPrompt, questionPrompt, subjectText } from '@core/agents/prompt'
@@ -32,9 +33,12 @@ import { subjectLabel, subjectPlace } from '@core/agents/subject'
 import type { ThreadView } from '@core/domain/threadView'
 import type { NewCommentAnchor, PullRequest } from '@core/domain/types'
 import { stepItem } from '@core/views/navigation'
+import { isQuestion } from '@core/views/questionList'
 import { errorText } from '~/lib/errorText'
 import { nowIso } from '~/lib/time'
 import { herdrOpenTab } from '~/platform/agents'
+import { openFinding, useAgentFindings } from './useAgentFindings'
+import { useAgentReviews } from './useAgentReviews'
 import { needsCheckout, useAgentRuns, type RunSetup } from './useAgentRuns'
 import { useDrafts } from './useDrafts'
 import { notify } from './useNotifications'
@@ -53,7 +57,7 @@ export type AskBlocker = { message: string; fix: 'checkout' | 'agents' }
 
 const NO_AGENT = 'Add an agent in Settings › Agents to ask questions'
 
-const { agents, questionAgentId, checkouts, notificationSettings } = usePreferences()
+const { agents, questionAgentId, checkouts, notificationSettings, agentSegment } = usePreferences()
 const runs = useAgentRuns()
 // Shared and cheap to start, and `isWatched` below needs it before any caller exists.
 const windowFocused = useWindowFocus()
@@ -74,6 +78,19 @@ const find = (id: string) => conversations.value.find(conversation => conversati
 
 const conversationOfThread = (threadKey: string) =>
   conversations.value.find(({ subject }) => subject.kind === 'thread' && subject.threadKey === threadKey) ?? null
+
+/** A finding's one follow-up. */
+const followUpOf = (prKey: string, findingKey: string) =>
+  conversations.value.find(
+    ({ prKey: key, subject }) => key === prKey && subject.kind === 'finding' && subject.findingKey === findingKey,
+  ) ?? null
+
+/** The conversation a new message on this subject goes to, or null when it starts one. */
+function existingOf(prKey: string, subject: QuestionSubject): Conversation | null {
+  if (subject.kind === 'thread') return conversationOfThread(subject.threadKey)
+  if (subject.kind === 'finding') return followUpOf(prKey, subject.findingKey)
+  return null
+}
 
 function apply(conversation: Conversation) {
   conversations.value = [...conversations.value.filter(c => c.id !== conversation.id), conversation]
@@ -102,19 +119,30 @@ const turnOf = (id: string, turnId: string) => find(id)?.turns.find(turn => turn
 /** The current PR's questions, most recent activity first. */
 const prQuestions = computed(() => {
   const prKey = useWorkspace().currentPr.value?.key
-  return newestFirst(conversations.value.filter(conversation => conversation.prKey === prKey))
+  return newestFirst(
+    conversations.value.filter(conversation => conversation.prKey === prKey && isQuestion(conversation)),
+  )
 })
 
 /** The current PR's question Agent › Questions shows. */
 const selectedQuestion = computed(() => prQuestions.value.find(c => c.id === selectedId.value) ?? null)
 
-/** The questions on screen: the panel's while it shows, and the selected one on the Agent tab. */
+/** The follow-up of the finding Agent › Findings shows, or null while another segment does. */
+const shownFollowUp = computed(() => {
+  const { currentPr, prTab } = useWorkspace()
+  const key = useAgentFindings().selectedKey.value
+  if (!currentPr.value || !key || prTab.value !== 'agent' || agentSegment.value !== 'findings') return null
+
+  return followUpOf(currentPr.value.key, key)
+})
+
+/** The questions on screen: the panel's while it shows, the selected one on the Agent tab, and the shown finding's. */
 const onScreen = computed(() => {
   const open = panel.value
   const inPanel = open && mountedPanels.value > 0 ? panelConversation(open) : null
   const selected = useWorkspace().prTab.value === 'agent' ? selectedQuestion.value : null
 
-  return [inPanel?.id, selected?.id].filter(id => id !== undefined)
+  return [inPanel?.id, selected?.id, shownFollowUp.value?.id].filter(id => id !== undefined)
 })
 
 /** The question a panel shows, or null before a thread's first message. */
@@ -134,10 +162,10 @@ function blocker(pr: PullRequest): AskBlocker | null {
   return null
 }
 
-/** A thread's question gets the message as its next turn; lines start a new one. Returns the conversation's id. */
+/** A thread's or finding's question gets the message as its next turn; lines start a new one. Returns the conversation's id. */
 async function ask(pr: PullRequest, subject: QuestionSubject, question: string): Promise<string> {
   const turn = newTurn(crypto.randomUUID(), question, nowIso())
-  const existing = subject.kind === 'thread' ? conversationOfThread(subject.threadKey) : null
+  const existing = existingOf(pr.key, subject)
   const conversation = existing ? withTurn(existing, turn) : newConversation(crypto.randomUUID(), pr.key, subject, turn)
 
   await save(conversation)
@@ -195,7 +223,7 @@ async function startRun(conversation: Conversation, turn: Turn) {
     return {
       command: plan.command,
       sessionId: plan.sessionId,
-      prompt: await promptFor(conversation.subject, turn.question, plan, setup),
+      prompt: await promptFor(conversation, turn.question, plan, setup),
       files: questionFile(conversation.subject),
       tools: [ANSWER_TOOL],
       onStart: () => markStarted(conversation.id, turn.id, { ...run, at: nowIso() }),
@@ -217,7 +245,7 @@ function markStarted(conversationId: string, turnId: string, run: TurnRun): bool
 
 /** The prompt, once the run folder it names exists. A continued session already has the rules. */
 async function promptFor(
-  subject: QuestionSubject,
+  { subject, prKey }: Conversation,
   question: string,
   plan: RunPlan,
   setup: RunSetup,
@@ -225,20 +253,36 @@ async function promptFor(
   const { pr, base, head, own } = setup
   if (plan.kind === 'continue') return runDir => followUpPrompt({ question, base, head, runDir })
 
-  const about = subjectText(subject, await contextOf(subject, setup))
+  const about = subjectText(subject, await contextOf(prKey, subject, setup))
 
   return runDir =>
-    questionPrompt({ pr, base, head, own, runDir, subject: about, question, earlier: plan.earlier, review: null })
+    questionPrompt({
+      pr,
+      base,
+      head,
+      own,
+      runDir,
+      subject: about,
+      question,
+      earlier: plan.earlier,
+      review: useAgentReviews().reviewContextOf(prKey),
+    })
 }
 
-/** A finding has no text here yet: follow-ups on findings come with the review. */
-async function contextOf(subject: QuestionSubject, setup: RunSetup) {
+async function contextOf(prKey: string, subject: QuestionSubject, setup: RunSetup) {
   if (subject.kind === 'thread') {
     return { thread: useWorkspace().findThread(subject.threadKey), lines: null, finding: null }
   }
-  if (subject.kind === 'finding') return { thread: null, lines: null, finding: null }
+  if (subject.kind === 'finding')
+    return { thread: null, lines: null, finding: findingTextOf(prKey, subject.findingKey, setup) }
 
   return { thread: null, lines: await linesOf(subject.anchor, setup), finding: null }
+}
+
+/** The finding as the prompt gives it, with no code: the agent has the checkout to read. Null once it's gone. */
+function findingTextOf(prKey: string, findingKey: string, { pr }: RunSetup): string | null {
+  const finding = useAgentFindings().findingOf(prKey, findingKey)
+  return finding && findingForAgent(finding, pr, () => null)
 }
 
 async function linesOf({ path, place }: NewCommentAnchor, setup: RunSetup): Promise<string | null> {
@@ -294,6 +338,10 @@ function notifyEnd(conversation: Conversation, turnId: string) {
 /** "a.ts:3", or the PR's title for a thread not on code. */
 function placeOf({ subject, prKey }: Conversation): string {
   const { findThread, snapshots } = useWorkspace()
+  if (subject.kind === 'finding') {
+    const finding = useAgentFindings().findingOf(prKey, subject.findingKey)
+    if (finding) return findingPlace(finding)
+  }
   const thread = subject.kind === 'thread' ? (findThread(subject.threadKey)?.thread ?? null) : null
   return subjectPlace(subject, thread) ?? snapshots.value.get(prKey)?.pr.title ?? prKey
 }
@@ -379,7 +427,9 @@ async function addToReplyDraft(view: ThreadView, text: string) {
 const output = (turn: Turn) => (turn.runId ? runs.runOutput(turn.runId) : Promise.resolve(''))
 
 const unreadCount = (prKey: string) =>
-  conversations.value.filter(conversation => conversation.prKey === prKey && isUnread(conversation)).length
+  conversations.value.filter(
+    conversation => conversation.prKey === prKey && isQuestion(conversation) && isUnread(conversation),
+  ).length
 
 function step(direction: 1 | -1) {
   const next = stepItem(
@@ -389,10 +439,14 @@ function step(direction: 1 | -1) {
   if (next) selectedId.value = next.id
 }
 
-/** From a notification or a panel: Agent › Questions on its PR, with it selected. */
+/** From a notification or a panel: Agent › Questions on its PR, with it selected. A follow-up opens its finding. */
 export function openQuestion(conversationId: string) {
   const conversation = find(conversationId)
   if (!conversation) return
+  if (conversation.subject.kind === 'finding') {
+    openFinding(conversation.prKey, conversation.subject.findingKey)
+    return
+  }
 
   const { openPr, prTab } = useWorkspace()
   openPr(conversation.prKey)
@@ -489,6 +543,7 @@ export function useAgentQuestions() {
     panel: shallowReadonly(panel),
     panelConversation,
     conversationOfThread,
+    followUpOf,
     blocker,
     ask,
     askAgain,
