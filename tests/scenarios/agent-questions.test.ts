@@ -196,7 +196,8 @@ describe('asking', () => {
     const started = world.agents.started[0]!
     expect(started.cwd).toBe(OWN_FOLDER)
     expect(started.env.RVU_HEAD_SHA).toBe('snap')
-    expect(started.stdin).toContain("the developer's own checkout")
+    expect(started.stdin).toContain("Don't change, commit or stash anything")
+    expect(started.stdin).not.toContain("rvu's own worktree")
   })
 
   it("someone else's PR checked out in your folder still runs in rvu's worktree", async () => {
@@ -323,6 +324,23 @@ describe('more messages', () => {
     expect(secondRun!.stdin.startsWith('The developer asks:')).toBe(true)
     expect(secondRun!.stdin).toContain(`This message's data is in ${secondRun!.env.RVU_RUN_DIR}.`)
     expect(turnsOf(app, id)[1]!.status).toBe('running')
+  })
+
+  it('a follow-up after your PR is checked out in your folder starts a new session there', async () => {
+    const { app, world, pullRequest, first } = await openApp()
+    const id = await app.askAgent(1, { threadKey: first.key }, 'Why 42?')
+    await callAnswer(app, runIdOf(app, 0), goodAnswer)
+    await end(app, runIdOf(app, 0), 0)
+    checkOutInOwnFolder(app, pullRequest)
+
+    await app.askAgain(id, 'And why not 43?')
+
+    const [firstRun, secondRun] = world.agents.started
+    expect(firstRun!.cwd).toBe(WORKTREE)
+    expect(secondRun).toMatchObject({ command: claude.startCommand, cwd: OWN_FOLDER })
+    expect(secondRun!.env.RVU_SESSION_ID).not.toBe(firstRun!.env.RVU_SESSION_ID)
+    expect(secondRun!.stdin).toContain("Don't change, commit or stash anything")
+    expect(secondRun!.stdin).toContain(`You answered:\n${goodAnswer.text}`)
   })
 
   it('an agent that names its own session is continued in it', async () => {

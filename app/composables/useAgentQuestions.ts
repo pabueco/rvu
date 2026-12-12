@@ -186,7 +186,7 @@ async function startRun(conversation: Conversation, turn: Turn) {
   if (!pr) throw new Error('That PR isn’t stored any more.')
 
   await runs.startRun(pr, async setup => {
-    const plan = planRun(conversation, turn.id, agent, crypto.randomUUID())
+    const plan = planRun(conversation, turn.id, agent, { folder: setup.worktree, newSessionId: crypto.randomUUID() })
     const run = {
       agentId: agent.id,
       runId: setup.runId,

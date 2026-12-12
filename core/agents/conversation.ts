@@ -88,21 +88,29 @@ export type RunPlan =
   | { kind: 'start'; command: string; sessionId: string; earlier: { question: string; answer: string }[] }
 
 /**
- * Continues the previous message's session when the same agent answered it and can continue.
- * Otherwise starts a new session, which is told the conversation so far.
+ * Continues the previous message's session when the same agent answered it, in the folder this run works in,
+ * and can continue. Otherwise starts a new session, which is told the conversation so far. A session from
+ * another folder would keep that folder's rules: rvu's worktree allows what the developer's own folder doesn't.
  */
-export function planRun(conversation: Conversation, turnId: string, agent: Agent, newSessionId: string): RunPlan {
+export function planRun(
+  conversation: Conversation,
+  turnId: string,
+  agent: Agent,
+  run: { folder: string; newSessionId: string },
+): RunPlan {
   const index = conversation.turns.findIndex(turn => turn.id === turnId)
   const before = conversation.turns.slice(0, index)
   const previous = before.at(-1)
 
-  if (agent.continueCommand && previous?.status === 'answered' && previous.agentId === agent.id && previous.sessionId) {
+  const sameSession =
+    previous?.status === 'answered' && previous.agentId === agent.id && previous.worktree === run.folder
+  if (agent.continueCommand && sameSession && previous.sessionId) {
     return { kind: 'continue', command: agent.continueCommand, sessionId: previous.sessionId }
   }
 
   const earlier = before.flatMap(turn => (turn.answer ? [{ question: turn.question, answer: turn.answer.text }] : []))
 
-  return { kind: 'start', command: agent.startCommand, sessionId: newSessionId, earlier }
+  return { kind: 'start', command: agent.startCommand, sessionId: run.newSessionId, earlier }
 }
 
 export interface TurnRun {

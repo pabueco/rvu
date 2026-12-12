@@ -42,6 +42,8 @@ const run = (sessionId: string, agentId = 'a') => ({
 })
 const answer = (at = '2026-12-01T10:05:00Z'): Answer => ({ text: 'because', regions: [], at })
 const subject = { kind: 'thread', threadKey: 'o/r#1:t:1' } as const
+/** The run works where the earlier ones did. */
+const inSameFolder = { folder: '/w', newSessionId: 'new' }
 
 const answered = (id: string, question: string, sessionId: string, agentId = 'a', text = `a-${id}`): Turn =>
   endTurn(
@@ -61,7 +63,7 @@ describe('planRun', () => {
   it('starts a session with the first message', () => {
     const conversation = conversationOf(newTurn('t1', 'q1', 'now'))
 
-    expect(planRun(conversation, 't1', agent, 'new')).toEqual({
+    expect(planRun(conversation, 't1', agent, inSameFolder)).toEqual({
       kind: 'start',
       command: 'start',
       sessionId: 'new',
@@ -72,7 +74,7 @@ describe('planRun', () => {
   it('continues the answered session on the same agent', () => {
     const conversation = conversationOf(answered('t1', 'q1', 's1'), newTurn('t2', 'q2', 'now'))
 
-    expect(planRun(conversation, 't2', agent, 'new')).toEqual({
+    expect(planRun(conversation, 't2', agent, inSameFolder)).toEqual({
       kind: 'continue',
       command: 'continue',
       sessionId: 's1',
@@ -83,8 +85,19 @@ describe('planRun', () => {
     const conversation = conversationOf(answered('t1', 'q1', 's1', 'a', 'a1'), newTurn('t2', 'q2', 'now'))
     const expected = { kind: 'start', sessionId: 'new', earlier: [{ question: 'q1', answer: 'a1' }] }
 
-    expect(planRun(conversation, 't2', { ...agent, continueCommand: null }, 'new')).toMatchObject(expected)
-    expect(planRun(conversation, 't2', { ...agent, id: 'b' }, 'new')).toMatchObject(expected)
+    expect(planRun(conversation, 't2', { ...agent, continueCommand: null }, inSameFolder)).toMatchObject(expected)
+    expect(planRun(conversation, 't2', { ...agent, id: 'b' }, inSameFolder)).toMatchObject(expected)
+  })
+
+  it('starts again with the conversation so far when the run works in another folder', () => {
+    const conversation = conversationOf(answered('t1', 'q1', 's1', 'a', 'a1'), newTurn('t2', 'q2', 'now'))
+
+    expect(planRun(conversation, 't2', agent, { folder: '/own', newSessionId: 'new' })).toEqual({
+      kind: 'start',
+      command: 'start',
+      sessionId: 'new',
+      earlier: [{ question: 'q1', answer: 'a1' }],
+    })
   })
 
   it('continues the session the agent reported', () => {
@@ -94,7 +107,7 @@ describe('planRun', () => {
     )
     const conversation = conversationOf(reported, newTurn('t2', 'q2', 'now'))
 
-    expect(planRun(conversation, 't2', agent, 'new')).toMatchObject({ kind: 'continue', sessionId: 't1' })
+    expect(planRun(conversation, 't2', agent, inSameFolder)).toMatchObject({ kind: 'continue', sessionId: 't1' })
     expect(latestSession(conversation)).toEqual({ sessionId: 't1', agentId: 'a', worktree: '/w' })
   })
 
@@ -102,7 +115,7 @@ describe('planRun', () => {
     const failed = failTurn(startTurn(newTurn('t1', 'q1', 'now'), run('s1')), 'no')
     const conversation = conversationOf(retryTurn(failed))
 
-    expect(planRun(conversation, 't1', agent, 'new')).toMatchObject({ kind: 'start', sessionId: 'new' })
+    expect(planRun(conversation, 't1', agent, inSameFolder)).toMatchObject({ kind: 'start', sessionId: 'new' })
   })
 
   it('tries again only a message that ended without its answer', () => {
