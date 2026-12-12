@@ -1,6 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { endRun, startRun } from '../../core/actions/run'
+import { newConversation, newTurn, type Conversation } from '../../core/agents/conversation'
 import { newCommentDraft, newDraft, newEditDraft } from '../../core/drafts/drafts'
 import { MARKED_UNREAD } from '../../core/domain/threadView'
 import type { PullSnapshot } from '../../core/domain/types'
@@ -298,6 +299,63 @@ describe('SqliteStore', () => {
     expect(await store.listFileSeen('o/r#1')).toEqual({})
     expect(await store.listFileSeen('o/r#2')).toEqual({ 'a.ts': 'blob' })
     expect(Object.keys(await store.loadSeenHeads())).toEqual(['o/r#2'])
+  })
+
+  describe('conversations', () => {
+    const conversation = (id: string, prKey: string, question = 'why?'): Conversation =>
+      newConversation(id, prKey, { kind: 'thread', threadKey: `${prKey}:t:1` }, newTurn(`${id}-t`, question, '2026-12-01T10:00:00Z'))
+
+    it('round-trips a conversation', async () => {
+      const saved = conversation('c1', 'o/r#1')
+      saved.turns[0]!.answer = {
+        text: 'because',
+        regions: [{ path: 'a.ts', at: 'head', start: 1, end: 2, firstLine: 'x', role: 'r', commit: 'h', changed: true }],
+        at: '2026-12-01T10:05:00Z',
+      }
+
+      await store.saveConversation(saved)
+
+      expect(await store.listConversations()).toEqual([saved])
+    })
+
+    it('replaces a conversation saved again', async () => {
+      await store.saveConversation(conversation('c1', 'o/r#1', 'first'))
+      await store.saveConversation(conversation('c1', 'o/r#1', 'second'))
+
+      expect((await store.listConversations()).map(c => c.turns[0]!.question)).toEqual(['second'])
+    })
+
+    it('deletes a conversation', async () => {
+      await store.saveConversation(conversation('c1', 'o/r#1'))
+      await store.saveConversation(conversation('c2', 'o/r#1'))
+
+      await store.deleteConversation('c1')
+
+      expect((await store.listConversations()).map(c => c.id)).toEqual(['c2'])
+    })
+
+    it("goes with its repo's removal, and only that repo's", async () => {
+      await store.saveConversation(conversation('c1', 'o/r#1'))
+      await store.saveConversation(conversation('c2', 'o/s#1'))
+
+      await store.removeRepo('o/r')
+
+      expect((await store.listConversations()).map(c => c.id)).toEqual(['c2'])
+    })
+
+    it('goes with a pruned closed PR', async () => {
+      const closed = (n: number) => {
+        const s = snapshot(n)
+        return { ...s, pr: { ...s.pr, status: 'closed' as const, updatedAt: '2026-01-01' } }
+      }
+      await store.putSnapshots([closed(1), closed(2)])
+      await store.saveConversation(conversation('c1', 'o/r#1'))
+      await store.saveConversation(conversation('c2', 'o/r#3'))
+
+      await store.pruneClosed('2026-06-01')
+
+      expect((await store.listConversations()).map(c => c.id)).toEqual(['c2'])
+    })
   })
 
   it('remembers what it has notified about', async () => {

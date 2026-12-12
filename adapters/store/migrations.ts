@@ -90,6 +90,7 @@ export const MIGRATIONS: string[][] = [
       before_at TEXT
     )`,
   ],
+  [`CREATE TABLE agent_conversation (id TEXT PRIMARY KEY, pr_key TEXT NOT NULL, data TEXT NOT NULL)`],
 ]
 
 export const CACHE_VERSION = 13

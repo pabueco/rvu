@@ -1,5 +1,6 @@
 import type { ActionMode } from '../../core/actions/action'
 import type { ActionRun, RunEnd } from '../../core/actions/run'
+import type { Conversation } from '../../core/agents/conversation'
 import type { SeenHeads } from '../../core/domain/startingPoint'
 import type { StateOverride, ThreadState } from '../../core/domain/threadState'
 import type { LocalState } from '../../core/domain/threadView'
@@ -60,6 +61,10 @@ export class SqliteStore implements Store {
       { sql: 'DELETE FROM setting WHERE key = ?', params: [`stackNames:${repo}`] },
       { sql: 'DELETE FROM file_seen WHERE substr(pr_key, 1, ?) = ?', params: [repo.length + 1, `${repo}#`] },
       { sql: 'DELETE FROM seen_head WHERE substr(pr_key, 1, ?) = ?', params: [repo.length + 1, `${repo}#`] },
+      {
+        sql: 'DELETE FROM agent_conversation WHERE substr(pr_key, 1, ?) = ?',
+        params: [repo.length + 1, `${repo}#`],
+      },
     ])
   }
 
@@ -95,6 +100,7 @@ export class SqliteStore implements Store {
     await this.db.batch([
       { sql: `DELETE FROM file_seen WHERE pr_key IN (${pruned})`, params: [before] },
       { sql: `DELETE FROM seen_head WHERE pr_key IN (${pruned})`, params: [before] },
+      { sql: `DELETE FROM agent_conversation WHERE pr_key IN (${pruned})`, params: [before] },
       { sql: `DELETE FROM pr_snapshot WHERE pr_key IN (${pruned})`, params: [before] },
     ])
   }
@@ -328,6 +334,24 @@ export class SqliteStore implements Store {
   async deleteRuns(ids: string[]) {
     if (!ids.length) return
     await this.db.batch(ids.map(id => ({ sql: 'DELETE FROM action_run WHERE id = ?', params: [id] })))
+  }
+
+  async listConversations(): Promise<Conversation[]> {
+    const rows = await this.db.select('SELECT data FROM agent_conversation')
+    return rows.map(r => JSON.parse(String(r.data)) as Conversation)
+  }
+
+  async saveConversation(conversation: Conversation) {
+    await this.db.batch([
+      {
+        sql: 'INSERT OR REPLACE INTO agent_conversation (id, pr_key, data) VALUES (?, ?, ?)',
+        params: [conversation.id, conversation.prKey, JSON.stringify(conversation)],
+      },
+    ])
+  }
+
+  async deleteConversation(id: string) {
+    await this.db.batch([{ sql: 'DELETE FROM agent_conversation WHERE id = ?', params: [id] }])
   }
 
   async getSetting<T>(key: string): Promise<T | null> {
