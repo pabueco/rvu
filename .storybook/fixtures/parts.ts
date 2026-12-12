@@ -1,7 +1,9 @@
+import type { Finding } from '@core/agents/findings'
 import type { Part } from '@core/agents/parts'
 import type { Region } from '@core/agents/regions'
 import type { Review } from '@core/agents/review'
-import { thoroughReview } from './findings'
+import { fileTexts } from './files'
+import { findings, thoroughReview } from './findings'
 import { prs } from './prs'
 import { minutesAgo } from './time'
 
@@ -12,6 +14,7 @@ const { baseOid, headOid } = pr
 const EXPORT = 'server/export.ts'
 const RATE_LIMIT = 'server/rateLimit.ts'
 const EXPORT_TEST = 'server/export.test.ts'
+const CSV = 'lib/csv.ts'
 
 const at = (version: 'base' | 'head', path: string, start: number, end: number, firstLine: string, role: string) =>
   ({
@@ -73,7 +76,7 @@ const answers429: Part = {
   moves: [],
 }
 
-const logsRefusals: Part = {
+export const logsRefusals: Part = {
   id: 'p4',
   kind: 'claim',
   order: 4,
@@ -132,9 +135,7 @@ const testsLimit: Part = {
   covers: ['p3'],
   title: 'Tests the 429 over the limit',
   summary: '',
-  changes: [
-    head(EXPORT_TEST, 8, 13, "it('answers 429 with Retry-After over the limit', async () => {", 'the test'),
-  ],
+  changes: [head(EXPORT_TEST, 8, 13, "it('answers 429 with Retry-After over the limit', async () => {", 'the test')],
   moves: [],
 }
 
@@ -176,4 +177,107 @@ export const runningMapReview: Review = {
   parts: parts.slice(0, 2),
   mapped: null,
   readAt: null,
+}
+
+/** The CSV helpers, with the header line as each side has it. */
+const csvHelpers = (headerLine: string) => `/** Quotes a value that holds a comma, a quote or a line break. */
+export function quote(value: unknown): string {
+  const text = value === null || value === undefined ? '' : String(value)
+  if (!/[",\\n]/.test(text)) return text
+  return '"' + text.replaceAll('"', '""') + '"'
+}
+
+/** The first line: the columns' names. */
+export function csvHeader(columns: string[]): string {
+${headerLine}
+}
+
+/** One row, in the columns' order. */
+export function toCsvLine(row: Record<string, unknown>, columns: string[]): string {
+  return columns.map(column => quote(row[column])).join(',') + '\\n'
+}
+
+/** The header, then a line per row. */
+export function toCsvLines(rows: Record<string, unknown>[], columns: string[]): string[] {
+  return [csvHeader(columns), ...rows.map(row => toCsvLine(row, columns))]
+}
+
+export const CSV_TYPE = 'text/csv; charset=utf-8'
+export const CSV_EXTENSION = '.csv'
+`
+
+/** What sits between the export and the helpers at base, so the helpers start at line 40. */
+const otherExports = `
+export async function exportCustomers(req: Request) {
+  const token = req.headers.get('authorization')
+  const rows = await db.customers.findMany({ where: { token } })
+  return new Response(toCsv(rows), {
+    headers: { 'content-type': 'text/csv' },
+  })
+}
+
+export async function exportInvoices(req: Request) {
+  const token = req.headers.get('authorization')
+  const rows = await db.invoices.findMany({ where: { token } })
+  return new Response(toCsv(rows), {
+    headers: { 'content-type': 'text/csv' },
+  })
+}
+
+export async function exportRefunds(req: Request) {
+  const token = req.headers.get('authorization')
+  const rows = await db.refunds.findMany({ where: { token } })
+  return new Response(toCsv(rows), {
+    headers: { 'content-type': 'text/csv' },
+  })
+}
+
+// The CSV helpers, shared by every export above. The PR moves them to
+// lib/csv.ts, so the admin report can use them without importing the
+// exports.
+
+`
+
+/**
+ * The move's two sides, for a story's `files` after the shared texts: the base export with the CSV helpers at
+ * lines 40–63, and lib/csv.ts at head with them at lines 1–24, apart from the byte order mark (board S3).
+ */
+export const moveTexts: Record<string, string> = {
+  [`${baseOid}:${EXPORT}`]:
+    (fileTexts[`${baseOid}:${EXPORT}`] ?? '') +
+    otherExports +
+    csvHelpers("  return '\\uFEFF' + columns.map(quote).join(',') + '\\n'"),
+  [`${headOid}:${CSV}`]: csvHelpers("  return columns.map(quote).join(',') + '\\n'"),
+}
+
+/** Board S3's second claim: the helpers moved to lib/csv.ts as they were, apart from one line. */
+export const movesCsvHelpers: Part = {
+  id: 'p10',
+  kind: 'claim',
+  order: 2,
+  title: 'Moves the CSV helpers to lib/csv.ts',
+  summary: 'csvHeader, quote and toCsvLine move from server/export.ts as they were, apart from one line.',
+  quote: 'Moved the CSV helpers into lib/csv.ts so the admin report can reuse them.',
+  fit: { kind: 'matches' },
+  changes: [],
+  moves: [
+    {
+      from: at(
+        'base',
+        EXPORT,
+        40,
+        63,
+        '/** Quotes a value that holds a comma, a quote or a line break. */',
+        'the helpers',
+      ),
+      to: head(CSV, 1, 24, '/** Quotes a value that holds a comma, a quote or a line break. */', 'the helpers'),
+      note: 'The header line no longer starts with a byte order mark.',
+    },
+  ],
+}
+
+/** f2, the missing byte order mark, on the header line where the helpers moved to. */
+export const bomFinding: Finding = {
+  ...findings.f2,
+  regions: [head(CSV, 10, 10, "  return columns.map(quote).join(',') + '\\n'", 'the header line')],
 }

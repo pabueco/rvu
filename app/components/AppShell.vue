@@ -16,6 +16,7 @@ const { currentPrRuns, panelVisible, inActionsFolder } = useActionRuns()
 const { prsShown: stackPrsShown } = useStacks()
 const { selectedQuestion } = useAgentQuestions()
 const { selectedFinding } = useAgentFindings()
+const { selectedPart, shownMap } = useAgentParts()
 const { active: onboardingActive } = useOnboarding()
 
 /** For the button that brings the runs back: whether one is going, or is news. */
@@ -108,13 +109,15 @@ const list = computed(() => {
             <ActionsRunDetail v-if="list === 'runs'" />
             <FilesFileDiff v-else-if="list === 'files'" />
             <template v-else-if="list === 'agent'">
-              <template v-if="agentSegment === 'findings'">
+              <template v-if="agentSegment === 'breakdown'">
+                <AgentPart v-if="selectedPart && shownMap" :part="selectedPart" :review="shownMap" />
+              </template>
+              <template v-else-if="agentSegment === 'findings'">
                 <AgentFinding v-if="selectedFinding" :finding="selectedFinding" />
               </template>
-              <AgentQuestionDetail
-                v-else-if="agentSegment === 'questions' && selectedQuestion"
-                :conversation="selectedQuestion"
-              />
+              <template v-else-if="agentSegment === 'questions'">
+                <AgentQuestionDetail v-if="selectedQuestion" :conversation="selectedQuestion" />
+              </template>
             </template>
             <DetailThreadDetail v-else />
           </UDashboardPanel>

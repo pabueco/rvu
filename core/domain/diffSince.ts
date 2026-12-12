@@ -71,17 +71,36 @@ export function sinceFile(file: FileChange, since: DiffSince): FileChange | null
 
 export const BASE_CHANGES_NOTE = 'The earlier changes don’t apply cleanly onto the new base, so base changes may show.'
 
-/** The hunks only, as git writes them and `FileChange.patch` holds them. */
-function hunksBetween(oldText: string, newText: string): string {
-  const { hunks } = structuredPatch('a', 'b', oldText, newText, undefined, undefined, { context: 3 })
-
-  return hunks.map(formatHunk).join('\n')
+/** Where each text starts in its file. */
+interface Starts {
+  old: number
+  new: number
 }
 
-function formatHunk(hunk: StructuredPatchHunk): string {
+/**
+ * Unified hunks from one text to another, numbered from the lines each text starts at in its file:
+ * only the hunks, as git writes them and `FileChange.patch` holds them. `ignoreWhitespace` compares
+ * lines without the whitespace around them or a trailing `\r`, for code that moved and was re-indented.
+ */
+export function hunksBetween(
+  oldText: string,
+  newText: string,
+  starts: Starts = { old: 1, new: 1 },
+  { ignoreWhitespace = false } = {},
+): string {
+  const { hunks } = structuredPatch('a', 'b', oldText, newText, undefined, undefined, {
+    context: 3,
+    ignoreWhitespace,
+    stripTrailingCr: ignoreWhitespace,
+  })
+
+  return hunks.map(hunk => formatHunk(hunk, starts)).join('\n')
+}
+
+function formatHunk(hunk: StructuredPatchHunk, starts: Starts): string {
   // A side with no lines is placed at the line before, as git does.
-  const oldStart = hunk.oldLines === 0 ? hunk.oldStart - 1 : hunk.oldStart
-  const newStart = hunk.newLines === 0 ? hunk.newStart - 1 : hunk.newStart
+  const oldStart = (hunk.oldLines === 0 ? hunk.oldStart - 1 : hunk.oldStart) + starts.old - 1
+  const newStart = (hunk.newLines === 0 ? hunk.newStart - 1 : hunk.newStart) + starts.new - 1
   const header = `@@ -${range(oldStart, hunk.oldLines)} +${range(newStart, hunk.newLines)} @@`
 
   return [header, ...hunk.lines].join('\n')
