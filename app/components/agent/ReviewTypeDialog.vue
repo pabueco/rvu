@@ -127,13 +127,15 @@ async function save() {
           @update:model-value="applyPreset"
         />
 
-        <UFormField label="Name">
-          <UInput v-model="name" class="w-full" placeholder="Thorough" autofocus />
-        </UFormField>
+        <div class="grid grid-cols-2 gap-3">
+          <UFormField label="Name">
+            <UInput v-model="name" class="w-full" placeholder="Thorough" autofocus />
+          </UFormField>
 
-        <UFormField label="Agent">
-          <USelect v-model="pickedAgentId" :items="agentItems" placeholder="Pick an agent" class="w-full" />
-        </UFormField>
+          <UFormField label="Agent">
+            <USelect v-model="pickedAgentId" :items="agentItems" placeholder="Pick an agent" class="w-full" />
+          </UFormField>
+        </div>
 
         <UFormField label="Instructions">
           <UTextarea v-model="instructions" class="w-full" :rows="8" autoresize />
@@ -142,7 +144,10 @@ async function save() {
           </template>
         </UFormField>
 
-        <UFormField label="Finding kinds">
+        <UFormField
+          label="Finding kinds"
+          description="Each finding carries one of these. A meaning helps the agent pick."
+        >
           <div class="space-y-2">
             <div v-for="(kind, index) in kinds" :key="index" class="flex items-center gap-2">
               <UInput
@@ -158,7 +163,7 @@ async function save() {
                 :aria-label="`Kind ${index + 1} meaning`"
               />
               <UButton
-                icon="i-lucide-x"
+                icon="i-lucide-trash-2"
                 variant="ghost"
                 color="neutral"
                 :aria-label="`Remove kind ${index + 1}`"
@@ -167,12 +172,14 @@ async function save() {
             </div>
             <UButton label="Add kind" icon="i-lucide-plus" variant="soft" color="neutral" size="sm" @click="addKind" />
           </div>
-          <template #help>Each finding carries one of these. A meaning helps the agent pick.</template>
         </UFormField>
 
-        <UFormField label="Check bot comments">
+        <UFormField
+          label="Check bot comments"
+          description="Says on each open bot thread whether its point holds."
+          orientation="horizontal"
+        >
           <USwitch v-model="checkBotComments" />
-          <template #help>Says on each open bot thread whether its point holds.</template>
         </UFormField>
 
         <div class="flex items-center justify-between gap-3">
