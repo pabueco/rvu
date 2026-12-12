@@ -8,7 +8,7 @@ defineProps<{
 
 const commands = usePrCommands()
 
-const menuItem = (shortcut: ShortcutId, label: string, icon: string, onSelect: () => void | Promise<void>) => ({
+const menuItem = (shortcut: ShortcutId, label: string, icon: string, onSelect: () => unknown) => ({
   label,
   icon,
   shortcut,

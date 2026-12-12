@@ -82,12 +82,12 @@ describe('rowDetail', () => {
   })
 
   it('gives a dismissed one its reason, and says when it was seen again', () => {
-    expect(rowDetail(dismissed(), 'none')).toBe("It's wrong · server/export.ts:20")
+    expect(rowDetail(dismissed(), 'none')).toBe('It’s wrong · server/export.ts:20')
     expect(rowDetail(finding({ decision: { kind: 'dismissed', at: AT, reason: null, note: '' } }), 'none')).toBe(
       'Dismissed · server/export.ts:20',
     )
     expect(rowDetail(dismissed({ history: [entry('seen-again')] }), 'none')).toBe(
-      "It's wrong · seen again · server/export.ts:20",
+      'It’s wrong · seen again · server/export.ts:20',
     )
   })
 
@@ -107,18 +107,18 @@ describe('rowDetail', () => {
 
 describe('decisionLine', () => {
   it('says where a decided finding went and what later reviews do with it', () => {
-    expect(decisionLine(agreed(null), 'none')).toBe("Agreed. Later reviews tell you when it's fixed.")
-    expect(decisionLine(agreed(comment), 'draft')).toBe("Agreed. Later reviews tell you when it's fixed.")
+    expect(decisionLine(agreed(null), 'none')).toBe('Agreed. Later reviews tell you when it’s fixed.')
+    expect(decisionLine(agreed(comment), 'draft')).toBe('Agreed. Later reviews tell you when it’s fixed.')
     expect(decisionLine(agreed(comment), 'sent')).toBe(
-      "Agreed, and you commented. Later reviews tell you when it's fixed.",
+      'Agreed, and you commented. Later reviews tell you when it’s fixed.',
     )
-    expect(decisionLine(agreed(reply), 'sent')).toBe("Agreed, and you replied. Later reviews tell you when it's fixed.")
+    expect(decisionLine(agreed(reply), 'sent')).toBe('Agreed, and you replied. Later reviews tell you when it’s fixed.')
     expect(decisionLine(agreed({ kind: 'terminal', herdr: false }), 'none')).toBe(
       'Agreed. Copied, paste in your terminal to continue the review there.',
     )
     expect(decisionLine(agreed({ kind: 'terminal', herdr: true }), 'none')).toBe('Agreed. Opened in Herdr.')
     expect(decisionLine(agreed({ kind: 'copy' }), 'none')).toBe('Agreed. Copied for your agent.')
-    expect(decisionLine(dismissed(), 'none')).toBe("Moved to Dismissed. Later reviews won't raise it again.")
+    expect(decisionLine(dismissed(), 'none')).toBe('Moved to Dismissed. Later reviews won’t raise it again.')
   })
 
   it('has nothing to say while it is to check or addressed', () => {

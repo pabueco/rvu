@@ -668,6 +668,7 @@ describe('using an answer', () => {
       {
         place: { subject: 'lines', side: 'new', startSide: 'new', start: 3, end: 4 },
         body: 'It is fine (`a.ts:3`).',
+        commit: 'h1',
       },
     ])
     expect(app.world.toasts.map(toast => toast.title)).toEqual(['Started a comment on a.ts:3'])

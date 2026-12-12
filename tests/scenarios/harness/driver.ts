@@ -378,6 +378,8 @@ export interface App {
   undoFinding(number: number, key: string): Promise<void>
   /** Continue in terminal on a finding of the viewer's own PR. */
   continueFindingInTerminal(number: number, key: string): Promise<void>
+  /** Copy for agent on a finding, from its footer or its ⋯. */
+  copyFindingForAgent(number: number, key: string): Promise<void>
   /** Copy agreed findings for agent, in the review line's ⋯. */
   copyAgreedFindings(number: number): Promise<void>
   /** Where the comment or reply a finding handed off to stands. */
@@ -390,8 +392,8 @@ export interface App {
   latestVerdict(number: number, threadKey: string): { verdict: ThreadVerdict; review: Review } | null
   /** The segment the Agent tab shows. */
   agentSegment(): AgentSegment
-  /** The new comments started on a file of PR `o/r#<number>`, oldest first. */
-  newComments(number: number, path: string): { place: CommentPlace; body: string }[]
+  /** The new comments started on a file of PR `o/r#<number>`, oldest first, with the head each was written on. */
+  newComments(number: number, path: string): { place: CommentPlace; body: string; commit: string }[]
   // PR commands
   /** PR `o/r#<number>` as the app shows it. */
   prInfo(number: number): {
@@ -581,7 +583,7 @@ type ShortcutActions = ReturnType<typeof import('~/composables/useKeyboardShortc
 
 const stepOf = { next: 1, previous: -1 } as const
 
-const stackMenuActions: Record<StackMenuAction, (commands: StackCommands) => Promise<void>> = {
+const stackMenuActions: Record<StackMenuAction, (commands: StackCommands) => Promise<unknown>> = {
   'copy links': c => c.copyLinks(),
   'copy checkout': c => c.copyCheckout(),
   'copy local checkout': c => c.copyLocalCheckout(),
@@ -1360,6 +1362,10 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await agentReviews.continueInTerminal(findingOf(number, key))
       await settle()
     },
+    async copyFindingForAgent(number, key) {
+      await agentFindings.copyForAgent(findingOf(number, key))
+      await settle()
+    },
     async copyAgreedFindings(number) {
       await agentFindings.copyAgreedForAgent(snapshotOf(number).pr.key)
       await settle()
@@ -1377,7 +1383,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     newComments: (number, path) =>
       drafts
         .newCommentsOn(snapshotOf(number).pr.key, path)
-        .map(draft => ({ place: draft.anchor.place, body: draft.body })),
+        .map(draft => ({ place: draft.anchor.place, body: draft.body, commit: draft.anchor.commit })),
     // PR commands
     prInfo(number) {
       const { pr } = snapshotOf(number)

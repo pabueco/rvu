@@ -47,6 +47,8 @@ export interface World {
   chosenFolder: string | null
   /** What was copied to the clipboard. */
   copied: string[]
+  /** Set to make copying fail with it, as a clipboard the app can't write to does. */
+  copyError: Error | null
   notifications: { id?: number; title: string; body?: string }[]
   /** What the app registered to hear about clicks on notifications, once it has. */
   notificationClicked: ((id: number | undefined) => void) | null
@@ -88,6 +90,7 @@ export function createWorld(): World {
     opened: [],
     chosenFolder: null,
     copied: [],
+    copyError: null,
     editorLaunches: [],
     notifications: [],
     notificationClicked: null,

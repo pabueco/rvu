@@ -679,15 +679,31 @@ describe('deciding on findings', () => {
 
     const f1 = app.findings(1)[0]!
     expect(app.newComments(1, 'b.ts')).toEqual([
-      { place: { subject: 'lines', side: 'new', startSide: 'new', start: 2, end: 2 }, body: commentText(f1) },
+      {
+        place: { subject: 'lines', side: 'new', startSide: 'new', start: 2, end: 2 },
+        body: commentText(f1),
+        commit: 'h1',
+      },
     ])
     expect(sectionOf(f1)).toBe('agreed')
     expect(handoffOf(f1)).toMatchObject({ kind: 'comment', path: 'b.ts' })
     expect(app.findingHandoff(1, 'f1')).toBe('draft')
     expect(app.findingRow(1, 'f1')).toEqual({
       detail: 'Draft comment · b.ts:2',
-      line: "Agreed. Later reviews tell you when it's fixed.",
+      line: 'Agreed. Later reviews tell you when it’s fixed.',
     })
+  })
+
+  it("after a push, the comment is written on the review's head, whose lines it names", async () => {
+    const { app, pullRequest } = await openApp({ reviewing: true })
+    await reviewed(app, [checkToEnd()])
+    await pushTo(app, pullRequest, 'h2')
+
+    await app.commentOnFinding(1, 'f1')
+
+    const comments = app.newComments(1, 'b.ts')
+    expect(comments).toHaveLength(1)
+    expect(comments[0]).toMatchObject({ place: { start: 2, end: 2 }, commit: 'h1' })
   })
 
   it('a finding that repeats a bot replies in its thread instead', async () => {
@@ -725,7 +741,7 @@ describe('deciding on findings', () => {
     expect(app.newComments(1, 'b.ts')).toEqual([])
     expect(app.findingHandoff(1, 'f1')).toBe('sent')
     expect(app.findingRow(1, 'f1').detail).toMatch(/^You commented/)
-    expect(app.findingRow(1, 'f1').line).toBe("Agreed, and you commented. Later reviews tell you when it's fixed.")
+    expect(app.findingRow(1, 'f1').line).toBe('Agreed, and you commented. Later reviews tell you when it’s fixed.')
   })
 
   it('dismiss acts at once; the reason and note go to later reviews', async () => {
@@ -848,6 +864,19 @@ describe('deciding on findings', () => {
     expect(parts).toHaveLength(2)
     expect(parts[0]).toMatch(/^Regression: The answer is off by one/)
     expect(parts[1]).toMatch(/^Bug: The check always passes/)
+  })
+
+  it("a copy that fails doesn't decide", async () => {
+    const { app, world, pullRequest } = await openApp({ herdr: false })
+    checkedOutHere(app, pullRequest)
+    await reviewed(app, [finding()])
+    world.copyError = new Error('The clipboard is busy')
+
+    await app.continueFindingInTerminal(1, 'f1')
+    await app.copyFindingForAgent(1, 'f1')
+
+    expect(sectionOf(app.findings(1)[0]!)).toBe('to-check')
+    expect(world.toasts.map(toast => toast.title)).toEqual(['The clipboard is busy', 'The clipboard is busy'])
   })
 
   it("on someone else's PR, C A copies without deciding", async () => {

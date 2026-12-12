@@ -269,9 +269,18 @@ async function sendThreadDraft(view: ThreadView, how: ReplyHow = 'comment'): Pro
   return send(await ensureDraft(view), how)
 }
 
-/** Saved at once, so the box it shows in is there after a restart. */
-async function startNewComment(pr: PullRequest, path: string, place: CommentPlace, body = ''): Promise<string> {
-  const draft = { ...newCommentDraft(pr.key, crypto.randomUUID(), { path, place, commit: pr.headOid }, nowIso()), body }
+/**
+ * Saved at once, so the box it shows in is there after a restart. `commit` is the head the place was read at,
+ * which, when it's older than the PR's, the comment goes out against.
+ */
+async function startNewComment(
+  pr: PullRequest,
+  path: string,
+  place: CommentPlace,
+  body = '',
+  commit = pr.headOid,
+): Promise<string> {
+  const draft = { ...newCommentDraft(pr.key, crypto.randomUUID(), { path, place, commit }, nowIso()), body }
   await persist(draft)
   return draft.threadKey
 }

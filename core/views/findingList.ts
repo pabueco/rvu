@@ -25,8 +25,8 @@ export const SECTION_LABELS: Record<FindingSection, string> = {
 }
 
 export const REASON_LABELS: Record<DismissReason, string> = {
-  wrong: "It's wrong",
-  'doesnt-matter': "It doesn't matter",
+  wrong: 'It’s wrong',
+  'doesnt-matter': 'It doesn’t matter',
   'out-of-scope': 'Out of scope',
 }
 
@@ -35,7 +35,7 @@ export const foldedByDefault = (section: FindingSection) => section === 'address
 
 const SHORT_SHA_LENGTH = 7
 
-const FIXED_LATER = "Later reviews tell you when it's fixed."
+const FIXED_LATER = 'Later reviews tell you when it’s fixed.'
 
 /** The sections that have findings, in order, each with its findings sorted. */
 export function findingSections(findings: readonly Finding[]): { section: FindingSection; findings: Finding[] }[] {
@@ -90,7 +90,7 @@ function rowLabel(finding: Finding, handoff: HandoffState): string | null {
   }
 }
 
-/** A row's second line: "server/export.ts:20", "Draft comment · …", "It's wrong · seen again · …". */
+/** A row's second line: "server/export.ts:20", "Draft comment · …", "It’s wrong · seen again · …". */
 export function rowDetail(finding: Finding, handoff: HandoffState): string {
   const label = rowLabel(finding, handoff)
   const place = firstPlace(finding)
@@ -123,7 +123,7 @@ export function decisionLine(finding: Finding, handoff: HandoffState): string | 
     case 'agreed':
       return agreedLine(decision?.kind === 'agreed' ? decision.handoff : null, handoff)
     case 'dismissed':
-      return "Moved to Dismissed. Later reviews won't raise it again."
+      return 'Moved to Dismissed. Later reviews won’t raise it again.'
     default:
       return null
   }

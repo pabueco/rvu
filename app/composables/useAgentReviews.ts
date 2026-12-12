@@ -480,7 +480,7 @@ async function continueInTerminal(finding: Finding) {
 
   const herdr = runs.herdrInstalled.value
   if (herdr) await openInHerdr(reviewId)
-  else await useCopy()(command, 'session command')
+  else if (!(await useCopy()(command, 'session command'))) return
   await findings.agreeWith(finding, { kind: 'terminal', herdr })
 }
 

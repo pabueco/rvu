@@ -60,6 +60,8 @@ export const tauri = {
   },
   chooseFolder: async () => currentWorld().chosenFolder,
   copyText: async (text: string) => {
+    const { copyError } = currentWorld()
+    if (copyError) throw copyError
     currentWorld().copied.push(text)
   },
   gtState: async () => null,

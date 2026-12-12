@@ -21,7 +21,7 @@ const crumbs = computed<PageCrumb[]>(() => {
   return [...repo, ...stack, { label: `#${pr.number} ${pr.title}`, glyph: { kind: 'pr', prKey: pr.key } }]
 })
 
-const menuItem = (shortcut: ShortcutId, label: string, icon: string, onSelect: () => void | Promise<void>) => ({
+const menuItem = (shortcut: ShortcutId, label: string, icon: string, onSelect: () => unknown) => ({
   label,
   icon,
   shortcut,

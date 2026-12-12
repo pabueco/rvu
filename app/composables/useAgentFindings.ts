@@ -112,7 +112,8 @@ async function startComment(finding: Finding): Promise<Handoff> {
   const first = finding.regions[0]!
   const pr = prOf(finding.prKey)
   const place = commentPlace(first, await patchOf(pr.repo, finding, first.path))
-  const draftKey = await useDrafts().startNewComment(pr, first.path, place, text)
+  // At the head the review read, where the place's lines are: the draft goes out against it if the PR moved on.
+  const draftKey = await useDrafts().startNewComment(pr, first.path, place, text, finding.found.head)
   return { kind: 'comment', draftKey, path: first.path, place }
 }
 
@@ -173,10 +174,10 @@ async function textForAgent(finding: Finding, pr: PullRequest): Promise<string> 
 /** On the viewer's own PR it also agrees: the agent it goes to is there to fix it. */
 async function copyForAgent(finding: Finding) {
   const pr = prOf(finding.prKey)
-  await useCopy()(await textForAgent(finding, pr), 'finding for an agent', { showText: false })
+  const copied = await useCopy()(await textForAgent(finding, pr), 'finding for an agent', { showText: false })
 
   const viewer = useWorkspace().viewer.value
-  if (viewer && isAuthor(pr, viewer)) await agreeWith(finding, { kind: 'copy' })
+  if (copied && viewer && isAuthor(pr, viewer)) await agreeWith(finding, { kind: 'copy' })
 }
 
 async function copyAgreedForAgent(prKey: string) {
