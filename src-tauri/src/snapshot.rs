@@ -22,7 +22,8 @@ const IDENTITY: [(&str, &str); 4] = [
     ("GIT_COMMITTER_EMAIL", "rvu@localhost"),
 ];
 
-/// A file in the temp folder, removed when dropped, whatever happened meanwhile.
+/// A file in the temp folder, removed when dropped, whatever happened meanwhile. Its lock goes too:
+/// a `git add` killed at the timeout leaves one beside it.
 struct TempFile(PathBuf);
 
 impl TempFile {
@@ -37,7 +38,29 @@ impl TempFile {
 impl Drop for TempFile {
     fn drop(&mut self) {
         let _ = fs::remove_file(&self.0);
+        let _ = fs::remove_file(lock_of(&self.0));
     }
+}
+
+/// The lock git takes beside an index while it writes it.
+fn lock_of(index: &Path) -> PathBuf {
+    let mut lock = index.as_os_str().to_owned();
+    lock.push(".lock");
+    PathBuf::from(lock)
+}
+
+/// The copy keeps the index's modified time: git rehashes the entries changed as late as the index
+/// itself (racy git), and a newer copy would trust their stat data instead.
+fn copy_index(own: &Path, copy: &Path) -> Result<(), String> {
+    let modified = fs::metadata(own)
+        .and_then(|meta| meta.modified())
+        .map_err(|e| e.to_string())?;
+    fs::copy(own, copy).map_err(|e| e.to_string())?;
+    fs::File::options()
+        .write(true)
+        .open(copy)
+        .and_then(|file| file.set_modified(modified))
+        .map_err(|e| e.to_string())
 }
 
 /// Git in the folder, with hooks off and the temporary index.
@@ -64,7 +87,7 @@ pub fn snapshot(folder: &str) -> Result<String, String> {
     )?;
     let own_index = Path::new(folder).join(own_index.trim());
     if own_index.exists() {
-        fs::copy(&own_index, &index.0).map_err(|e| e.to_string())?;
+        copy_index(&own_index, &index.0)?;
     }
 
     git(folder, &index.0, &["add", "-A"])?;
@@ -222,6 +245,37 @@ mod tests {
         let id = snapshot(&linked.display().to_string()).unwrap();
 
         assert_holds_the_folder(&linked, &id);
+    }
+
+    #[test]
+    fn the_temporary_index_takes_a_left_lock_along() {
+        let index = TempFile::new();
+        let lock = lock_of(&index.0);
+        fs::write(&index.0, "").unwrap();
+        fs::write(&lock, "").unwrap();
+
+        drop(index);
+
+        assert!(!lock.exists());
+    }
+
+    #[test]
+    fn the_index_copy_keeps_its_modified_time() {
+        let dir = temp_dir("mtime");
+        let own = dir.join("index");
+        fs::write(&own, "index").unwrap();
+        let past = std::time::SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000_000);
+        fs::File::options()
+            .write(true)
+            .open(&own)
+            .unwrap()
+            .set_modified(past)
+            .unwrap();
+        let copy = dir.join("copy");
+
+        copy_index(&own, &copy).unwrap();
+
+        assert_eq!(fs::metadata(&copy).unwrap().modified().unwrap(), past);
     }
 
     #[test]
