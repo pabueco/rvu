@@ -1,37 +1,25 @@
 import { describe, expect, it } from 'vitest'
+import { finding, region, reviewPoint } from '../testing/builders'
 import type { Finding } from './findings'
 import { commentPlace, commentText, findingForAgent, findingPlace, findingsForAgent } from './findingText'
 import type { Region } from './regions'
 
-const region = (over: Partial<Region>): Region => ({
-  path: 'server/export.ts',
-  at: 'head',
-  start: 20,
-  end: 21,
-  firstLine: '',
-  role: "the route's response",
-  commit: 'h',
-  changed: true,
-  ...over,
-})
-
-const finding = (over: Partial<Finding> = {}): Finding =>
-  ({
+/** A finding with the canvas's texts, on a changed region and an unchanged one. */
+const csvFinding = (over: Partial<Finding> = {}): Finding =>
+  finding({
     prKey: 'o/r#214',
-    key: 'f1',
-    kind: 'Regression',
     title: 'A failure halfway saves a cut-off file',
     before: 'A failing query returned 500.',
     now: 'Rows go out with 200 before the query ends.',
     howToCheck: 'Make the query fail after the first page.',
     unconfirmed: 'whether anyone opens these in Excel.',
     regions: [
-      region({}),
+      region({ role: "the route's response" }),
       region({ path: 'server/errors.ts', start: 9, end: 9, changed: false, role: "catches this route's errors" }),
     ],
-    found: { reviewId: 'r1', typeName: 'Default', base: 'b', head: '4f2a1c9aaaa', own: false, at: 'T' },
+    found: reviewPoint({ head: '4f2a1c9aaaa' }),
     ...over,
-  }) as Finding
+  })
 
 const codeOf = (r: Region) =>
   r.changed
@@ -40,7 +28,7 @@ const codeOf = (r: Region) =>
 
 describe('findingForAgent', () => {
   it('is the claim, then its regions with their code', () => {
-    expect(findingForAgent(finding(), { number: 214 }, codeOf))
+    expect(findingForAgent(csvFinding(), { number: 214 }, codeOf))
       .toBe(`Regression: A failure halfway saves a cut-off file (PR #214, found at 4f2a1c9)
 
 Before: A failing query returned 500.
@@ -61,11 +49,11 @@ server/errors.ts:9 at head · not changed · catches this route's errors
   })
 
   it("leaves out Couldn't confirm when everything was confirmed", () => {
-    expect(findingForAgent(finding({ unconfirmed: '' }), { number: 214 }, codeOf)).not.toContain("Couldn't confirm")
+    expect(findingForAgent(csvFinding({ unconfirmed: '' }), { number: 214 }, codeOf)).not.toContain("Couldn't confirm")
   })
 
   it("says it was found in the developer's checkout", () => {
-    const own = finding({ found: { ...finding().found, own: true } })
+    const own = csvFinding({ found: reviewPoint({ own: true }) })
 
     expect(findingForAgent(own, { number: 214 }, codeOf).split('\n')[0]).toBe(
       'Regression: A failure halfway saves a cut-off file (PR #214, found in your checkout)',
@@ -73,7 +61,7 @@ server/errors.ts:9 at head · not changed · catches this route's errors
   })
 
   it('has only the header line for a region whose code is unknown', () => {
-    const text = findingForAgent(finding(), { number: 214 }, () => null)
+    const text = findingForAgent(csvFinding(), { number: 214 }, () => null)
 
     expect(text).toContain(
       "server/export.ts:20-21 at head · changed in this PR · the route's response\n\nserver/errors.ts",
@@ -90,13 +78,13 @@ describe('findingsForAgent', () => {
 
 describe('commentText', () => {
   it('is the title as a sentence, then what happens now', () => {
-    expect(commentText(finding())).toBe(
+    expect(commentText(csvFinding())).toBe(
       'A failure halfway saves a cut-off file. Rows go out with 200 before the query ends.',
     )
   })
 
   it('keeps a title that ends in a question mark', () => {
-    expect(commentText(finding({ title: 'Is the lock released?' }))).toBe(
+    expect(commentText(csvFinding({ title: 'Is the lock released?' }))).toBe(
       'Is the lock released? Rows go out with 200 before the query ends.',
     )
   })
@@ -125,13 +113,13 @@ describe('commentPlace', () => {
 
   it('is the whole file when no changed line is near', () => {
     expect(commentPlace(region({ start: 90, end: 95 }), patch)).toEqual({ subject: 'file' })
-    expect(commentPlace(region({}), null)).toEqual({ subject: 'file' })
+    expect(commentPlace(region(), null)).toEqual({ subject: 'file' })
   })
 })
 
 describe('findingPlace', () => {
   it("is the first region's file name and first line", () => {
-    expect(findingPlace(finding({ regions: [region({ path: 'server/export.ts', start: 20, end: 25 })] }))).toBe(
+    expect(findingPlace(csvFinding({ regions: [region({ path: 'server/export.ts', start: 20, end: 25 })] }))).toBe(
       'export.ts:20',
     )
   })

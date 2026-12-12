@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ThreadView } from '../domain/threadView'
+import { finding } from '../testing/builders'
 import type { Finding } from './findings'
 import {
   endReview,
@@ -123,8 +124,7 @@ describe('newestReview', () => {
 })
 
 describe('reviewContext', () => {
-  const finding = (key: string, over: Partial<Finding> = {}) =>
-    ({ key, kind: 'Regression', title: `Title ${key}`, decision: null, history: [], ...over }) as Finding
+  const titled = (key: string, over: Partial<Finding> = {}) => finding({ key, title: `Title ${key}`, ...over })
 
   it('has the newest done review summary and every finding with its section', () => {
     const old = endReview(
@@ -137,9 +137,9 @@ describe('reviewContext', () => {
       { exitCode: 0, stopped: false },
       'T',
     )
-    const agreed = finding('f2', { decision: { kind: 'agreed', at: 'T', handoff: null } })
+    const agreed = titled('f2', { decision: { kind: 'agreed', at: 'T', handoff: null } })
 
-    expect(reviewContext([newer, old], [finding('f1'), agreed])).toEqual({
+    expect(reviewContext([newer, old], [titled('f1'), agreed])).toEqual({
       summary: 'Adds plans.',
       findings: [
         { key: 'f1', kind: 'Regression', section: 'to-check', title: 'Title f1' },
@@ -149,7 +149,7 @@ describe('reviewContext', () => {
   })
 
   it('has an empty summary when none finished, and is null with nothing', () => {
-    expect(reviewContext([review()], [finding('f1')])?.summary).toBe('')
+    expect(reviewContext([review()], [titled('f1')])?.summary).toBe('')
     expect(reviewContext([review()], [])).toBeNull()
   })
 })

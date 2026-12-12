@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { ConvEvent, PullRequest, ThreadRecord } from '../domain/types'
 import type { FileChange } from '../domain/prFiles'
 import type { ThreadView } from '../domain/threadView'
+import { finding, region, reviewPoint } from '../testing/builders'
 import { numberedDiff } from './diff'
 import type { Finding } from './findings'
 import { findingsFile, prDataFiles, questionFile, verdictsFile, type PrData } from './runFolder'
@@ -149,26 +150,24 @@ describe('questionFile', () => {
 })
 
 describe('findings.json', () => {
-  const finding = (decision: Finding['decision']) =>
-    ({
-      key: 'f1',
-      kind: 'Regression',
+  const decided = (decision: Finding['decision']) =>
+    finding({
       title: 'A failure halfway saves a cut-off file',
       before: 'b',
       now: 'n',
       howToCheck: 'h',
       decision,
-      found: { at: '2026-12-01T10:00:00Z' },
+      found: reviewPoint({ at: '2026-12-01T10:00:00Z' }),
       regions: [
-        { path: 'a.ts', at: 'head', start: 4, end: 6, role: 'r', commit: 'c1', firstLine: 'x', changed: true },
-        { path: 'b.ts', at: 'base', start: 1, end: 2, role: 's', commit: 'c0', firstLine: 'y', changed: false },
+        region({ path: 'a.ts', start: 4, end: 6, role: 'r', commit: 'c1' }),
+        region({ path: 'b.ts', at: 'base', start: 1, end: 2, role: 's', commit: 'c0', changed: false }),
       ],
-    }) as unknown as Finding
+    })
   const read = (entries: Parameters<typeof findingsFile>[0]) =>
     JSON.parse(findingsFile(entries)['findings.json'] as string) as Record<string, unknown>[]
 
   it('has each finding with its regions, and where they are now', () => {
-    const [entry] = read([{ finding: finding(null), now: [{ start: 8, end: 10 }, null] }])
+    const [entry] = read([{ finding: decided(null), now: [{ start: 8, end: 10 }, null] }])
 
     expect(entry).toEqual({
       key: 'f1',
@@ -190,7 +189,7 @@ describe('findings.json', () => {
   })
 
   it('has no reason or note for an agreed finding', () => {
-    const [entry] = read([{ finding: finding({ kind: 'agreed', at: 'T', handoff: null }), now: [null, null] }])
+    const [entry] = read([{ finding: decided({ kind: 'agreed', at: 'T', handoff: null }), now: [null, null] }])
 
     expect(entry).toMatchObject({ decision: 'agreed', reason: null, note: null })
   })
@@ -198,7 +197,7 @@ describe('findings.json', () => {
   it("words a dismissal's reason and keeps its note", () => {
     const [entry] = read([
       {
-        finding: finding({ kind: 'dismissed', at: 'T', reason: 'doesnt-matter', note: 'rare' }),
+        finding: decided({ kind: 'dismissed', at: 'T', reason: 'doesnt-matter', note: 'rare' }),
         now: [null, null],
       },
     ])

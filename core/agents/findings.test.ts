@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Compared } from '../domain/changeUnderThread'
 import type { FileChange } from '../domain/prFiles'
 import type { ThreadView } from '../domain/threadView'
+import { finding, region, reviewPoint } from '../testing/builders'
 import {
   agree,
   applyUpdate,
@@ -17,51 +18,12 @@ import {
   undoDecision,
   withReason,
   type Finding,
-  type ReviewPoint,
 } from './findings'
-import type { Region } from './regions'
 
 const PATH = 'server/export.ts'
 
-const region = (over: Partial<Region> = {}): Region => ({
-  path: PATH,
-  at: 'head',
-  start: 20,
-  end: 21,
-  firstLine: 'x',
-  role: 'the change',
-  commit: 'c1',
-  changed: true,
-  ...over,
-})
-
-const point = (reviewId = 'r1'): ReviewPoint => ({
-  reviewId,
-  typeName: 'Regressions',
-  base: 'b1',
-  head: 'h1',
-  own: true,
-  at: '2026-12-12T10:00:00Z',
-})
-
-const finding = (over: Partial<Finding> = {}): Finding => ({
-  prKey: 'o/r#1',
-  key: 'f1',
-  order: 1,
-  kind: 'Regression',
-  severity: 'medium',
-  title: 'Drops rows',
-  before: 'kept',
-  now: 'dropped',
-  regions: [region()],
-  howToCheck: 'run it',
-  unconfirmed: '',
-  threadKey: null,
-  found: point(),
-  decision: null,
-  history: [],
-  ...over,
-})
+/** The review after the one that found it. */
+const later = reviewPoint({ reviewId: 'r2' })
 
 const update = (status: 'addressed' | 'still_there' | 'gone' | 'worse', note = 'note') => ({
   status,
@@ -75,18 +37,18 @@ describe('sections', () => {
     expect(sectionOf(f)).toBe('to-check')
     expect(sectionOf(agree(f, 't', null))).toBe('agreed')
     expect(sectionOf(dismiss(f, 't'))).toBe('dismissed')
-    expect(sectionOf(applyUpdate(f, update('addressed'), point('r2')))).toBe('addressed')
-    expect(sectionOf(applyUpdate(agree(f, 't', null), update('addressed'), point('r2')))).toBe('addressed')
-    expect(sectionOf(applyUpdate(agree(f, 't', null), update('still_there'), point('r2')))).toBe('agreed')
+    expect(sectionOf(applyUpdate(f, update('addressed'), later))).toBe('addressed')
+    expect(sectionOf(applyUpdate(agree(f, 't', null), update('addressed'), later))).toBe('addressed')
+    expect(sectionOf(applyUpdate(agree(f, 't', null), update('still_there'), later))).toBe('agreed')
   })
 
   it('puts a gone finding in addressed, and keeps a to-check one there when it is still there', () => {
-    expect(sectionOf(applyUpdate(finding(), update('gone'), point('r2')))).toBe('addressed')
-    expect(sectionOf(applyUpdate(finding(), update('still_there'), point('r2')))).toBe('to-check')
+    expect(sectionOf(applyUpdate(finding(), update('gone'), later))).toBe('addressed')
+    expect(sectionOf(applyUpdate(finding(), update('still_there'), later))).toBe('to-check')
   })
 
   it('reopens a dismissed finding that got worse', () => {
-    const worse = applyUpdate(dismiss(finding(), 't'), update('worse', 'now crashes'), point('r2'))
+    const worse = applyUpdate(dismiss(finding(), 't'), update('worse', 'now crashes'), later)
 
     expect(sectionOf(worse)).toBe('to-check')
     expect(worse.decision).toBeNull()
@@ -137,21 +99,21 @@ describe('nextKey', () => {
 
 describe('reportedAgain', () => {
   it('adds seen-again once per review on a dismissed finding', () => {
-    const once = reportedAgain(dismiss(finding(), 't'), point('r2'))
-    const twice = reportedAgain(once, point('r2'))
+    const once = reportedAgain(dismiss(finding(), 't'), later)
+    const twice = reportedAgain(once, later)
 
     expect(once.history.map(e => e.event)).toEqual(['seen-again'])
     expect(twice.history).toHaveLength(1)
   })
 
   it('adds nothing when the review already updated the finding', () => {
-    const updated = applyUpdate(finding(), update('still_there'), point('r2'))
+    const updated = applyUpdate(finding(), update('still_there'), later)
 
-    expect(reportedAgain(updated, point('r2'))).toBe(updated)
+    expect(reportedAgain(updated, later)).toBe(updated)
   })
 
   it('adds still-there on another', () => {
-    expect(reportedAgain(agree(finding(), 't', null), point('r2')).history.map(e => e.event)).toEqual(['still-there'])
+    expect(reportedAgain(agree(finding(), 't', null), later).history.map(e => e.event)).toEqual(['still-there'])
   })
 })
 
@@ -201,14 +163,10 @@ describe('matchEarlier', () => {
 })
 
 describe('candidatesAt', () => {
-  const addressed = applyUpdate(
-    finding({ key: 'f3' }),
-    { status: 'addressed', note: 'fixed', regions: [] },
-    point('r2'),
-  )
+  const addressed = applyUpdate(finding({ key: 'f3' }), { status: 'addressed', note: 'fixed', regions: [] }, later)
 
   it("leaves out addressed findings, and gives the rest's first region carried to the head", () => {
-    const earlier = finding({ key: 'f1', found: { ...point(), head: 'h0' } })
+    const earlier = finding({ key: 'f1', found: reviewPoint({ head: 'h0' }) })
     const carried = new Map([['f1', [{ start: 30, end: 31 }]]])
 
     expect(candidatesAt([earlier, addressed], 'h1', carried)).toEqual([
@@ -223,7 +181,7 @@ describe('candidatesAt', () => {
   })
 
   it("gives no lines for a finding whose regions couldn't be carried", () => {
-    const earlier = finding({ found: { ...point(), head: 'h0' } })
+    const earlier = finding({ found: reviewPoint({ head: 'h0' }) })
 
     expect(candidatesAt([earlier], 'h1', new Map([['f1', [null]]]))[0]?.firstNow).toBeNull()
     expect(candidatesAt([earlier], 'h1', new Map())[0]?.firstNow).toBeNull()

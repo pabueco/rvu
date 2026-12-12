@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { Finding, Handoff, StatusEntry, StatusEvent } from '../agents/findings'
-import type { Region } from '../agents/regions'
 import type { ThreadView } from '../domain/threadView'
 import type { CommentPlace } from '../domain/types'
+import { finding } from '../testing/builders'
 import {
   decisionLine,
   findingOrder,
@@ -14,37 +14,6 @@ import {
 
 const PATH = 'server/export.ts'
 const AT = '2026-12-12T10:00:00Z'
-
-const region = (over: Partial<Region> = {}): Region => ({
-  path: PATH,
-  at: 'head',
-  start: 20,
-  end: 22,
-  firstLine: 'x',
-  role: 'the change',
-  commit: 'h1',
-  changed: true,
-  ...over,
-})
-
-const finding = (over: Partial<Finding> = {}): Finding => ({
-  prKey: 'o/r#1',
-  key: 'f1',
-  order: 1,
-  kind: 'Regression',
-  severity: 'medium',
-  title: 'Drops rows',
-  before: 'kept',
-  now: 'dropped',
-  regions: [region()],
-  howToCheck: 'run it',
-  unconfirmed: '',
-  threadKey: null,
-  found: { reviewId: 'r1', typeName: 'Thorough', base: 'b1', head: 'h1', own: false, at: AT },
-  decision: null,
-  history: [],
-  ...over,
-})
 
 const entry = (event: StatusEvent): StatusEntry => ({
   reviewId: 'r2',
