@@ -5,6 +5,7 @@ import type { ThreadView } from '@core/domain/threadView'
 import type { ConvEvent } from '@core/domain/types'
 import { editKey, editTargetOf } from '@core/drafts/drafts'
 import { descriptionEditRequest } from '~/composables/usePrCommands'
+import DetailMessageCard from './MessageCard.vue'
 
 /**
  * `card` draws an open message as a card, as the Conversation tab does. A Files tab thread is a card
@@ -42,7 +43,7 @@ watch(
   { immediate: true },
 )
 
-const article = ref<HTMLElement | null>(null)
+const root = ref<HTMLElement | { $el: HTMLElement } | null>(null)
 const highlighted = ref(false)
 watch(
   () => props.highlight,
@@ -57,7 +58,7 @@ watch(
     await nextTick()
     // Another message may have been opened meanwhile.
     if (props.highlight?.messageId !== props.event.id) return
-    void article.value?.getBoundingClientRect()
+    void (root.value instanceof HTMLElement ? root.value : root.value?.$el)?.getBoundingClientRect()
     highlighted.value = true
   },
 )
@@ -85,9 +86,12 @@ const when = computed(() => (props.event.unconfirmed ? 'Sending…' : shortAgo(p
 // A second edit would only type into a draft that sending won't pick up again.
 const editSending = computed(() => drafts.value.get(editKey(props.view.pr.key, props.event.id))?.status === 'sending')
 
+// An open message in a card is the card's own shell, so the highlight and the layout classes go on it.
+const inCard = computed(() => props.card && open.value)
+
 // A folded row among cards is inset so its avatar sits on the line, which runs through the cards' avatars.
 const layout = computed(() => {
-  if (props.card && open.value) return 'message-card'
+  if (inCard.value) return ''
   if (props.card) return 'grid grid-cols-[1.25rem_minmax(0,1fr)] gap-x-1.5 ps-(--card-inset)'
   return 'grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-2.5'
 })
@@ -132,12 +136,13 @@ watch(descriptionEditRequest, request => {
 </script>
 
 <template>
-  <article
-    ref="article"
+  <component
+    :is="inCard ? DetailMessageCard : 'article'"
+    ref="root"
     class="group/message"
     :class="[layout, { 'message-highlight': highlighted }]"
     :data-collapsed="open ? undefined : ''"
-    :data-pending="event.pending ? '' : undefined"
+    v-bind="inCard ? { pending: event.pending } : { 'data-pending': event.pending ? '' : undefined }"
     @animationend.self="highlighted = false"
   >
     <button
@@ -243,23 +248,10 @@ watch(descriptionEditRequest, request => {
         </div>
       </div>
     </template>
-  </article>
+  </component>
 </template>
 
 <style scoped>
-/* Opaque, so the line stops at the card instead of showing through it. */
-.message-card {
-  position: relative;
-  padding: 0.625rem 0.875rem 0.875rem;
-  border: 1px solid color-mix(in oklab, var(--ui-border-accented) 70%, transparent);
-  border-radius: 0.5rem;
-  background-color: color-mix(in oklab, var(--ui-bg-elevated) 40%, var(--ui-bg));
-}
-.message-card[data-pending] {
-  border-style: dashed;
-  border-color: color-mix(in oklab, var(--ui-draft) 50%, transparent);
-}
-
 /* Says which message a thread opened at, in the colors of the selected card. */
 .message-highlight {
   border-radius: 2px;
