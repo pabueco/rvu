@@ -79,6 +79,11 @@ describe('sections', () => {
     expect(sectionOf(applyUpdate(agree(f, 't', null), update('still_there'), point('r2')))).toBe('agreed')
   })
 
+  it('puts a gone finding in addressed, and keeps a to-check one there when it is still there', () => {
+    expect(sectionOf(applyUpdate(finding(), update('gone'), point('r2')))).toBe('addressed')
+    expect(sectionOf(applyUpdate(finding(), update('still_there'), point('r2')))).toBe('to-check')
+  })
+
   it('reopens a dismissed finding that got worse', () => {
     const worse = applyUpdate(dismiss(finding(), 't'), update('worse', 'now crashes'), point('r2'))
 
@@ -138,6 +143,12 @@ describe('reportedAgain', () => {
     expect(twice.history).toHaveLength(1)
   })
 
+  it('adds nothing when the review already updated the finding', () => {
+    const updated = applyUpdate(finding(), update('still_there'), point('r2'))
+
+    expect(reportedAgain(updated, point('r2'))).toBe(updated)
+  })
+
   it('adds still-there on another', () => {
     expect(reportedAgain(agree(finding(), 't', null), point('r2')).history.map(e => e.event)).toEqual(['still-there'])
   })
@@ -172,6 +183,12 @@ describe('matchEarlier', () => {
     expect(matchEarlier({ ...report, kind: 'Other' }, [candidate({})])).toBeNull()
     expect(matchEarlier({ ...report, first: region({ path: 'z.ts', start: 21, end: 22 }) }, [candidate({})])).toBeNull()
     expect(matchEarlier(report, [candidate({}, { start: 30, end: 31 })])).toBeNull()
+  })
+
+  it("a base-side candidate doesn't match a head-side report on the same lines", () => {
+    const base = candidate({ regions: [region({ at: 'base' })] })
+
+    expect(matchEarlier({ kind: 'Regression', sameAs: null, first }, [base])).toBeNull()
   })
 
   it('matches a candidate without lines only by name', () => {

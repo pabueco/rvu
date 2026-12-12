@@ -1,7 +1,6 @@
 // A review finding's lifecycle: where it sits, what the developer decided, and what later reviews found.
 import { carryLines, type Compared, type LineRegion } from '../domain/changeUnderThread'
 import { placeOf, sideLines } from '../domain/codeLocation'
-import { interdiff, mapLine, ownChanges } from '../domain/ownChanges'
 import type { FileChange } from '../domain/prFiles'
 import type { ThreadView } from '../domain/threadView'
 import type { CommentPlace } from '../domain/types'
@@ -187,10 +186,12 @@ export function matchEarlier(
 
   const kind = report.kind.toLowerCase()
   const match = candidates.find(({ finding, firstNow }) => {
+    const { path, at } = finding.regions[0] ?? {}
     return (
       firstNow !== null &&
       finding.kind.toLowerCase() === kind &&
-      finding.regions[0]?.path === report.first.path &&
+      path === report.first.path &&
+      at === report.first.at &&
       overlap(firstNow, report.first)
     )
   })
@@ -229,7 +230,7 @@ export function carryRegions(
     const ownToPR = hasFile(older, region.path) || hasFile(newer, region.path)
     if (ownToPR || between === null) return carryLines(region.path, lines, older, newer)
 
-    return carryBetween(region.path, lines, between)
+    return carryBetween(region.path, lines, older, newer, between)
   })
 }
 
@@ -238,11 +239,10 @@ const isFile = (path: string) => (file: FileChange) => file.path === path || fil
 const hasFile = (compared: Compared, path: string) => compared.files.some(isFile(path))
 
 /** The older head stands in for a base: the lines move by what the plain diff changed above them. */
-function carryBetween(path: string, lines: LineRegion, between: readonly FileChange[]): LineRegion | null {
-  const file = between.find(isFile(path))
-  if (!file) return lines
-  if (file.patch === null) return null
-
-  const diff = interdiff([], ownChanges(file.patch))
-  return diff && { start: mapLine(lines.start, diff), end: mapLine(lines.end, diff, 'end') }
-}
+const carryBetween = (
+  path: string,
+  lines: LineRegion,
+  older: Compared,
+  newer: Compared,
+  between: readonly FileChange[],
+) => carryLines(path, lines, { ...older, files: [] }, { ...newer, files: [...between] })
