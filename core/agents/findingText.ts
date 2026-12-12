@@ -2,10 +2,9 @@ import type { CommentPlace } from '../domain/types'
 import { parseDiffHunk, splitHunks } from '../domain/diffHunk'
 import { fenced } from '../domain/threadForAgent'
 import { pathWithLines } from '../domain/codeLocation'
+import { shortSha } from '../domain/words'
 import type { Finding } from './findings'
 import type { Region } from './regions'
-
-const SHORT_SHA_LENGTH = 7
 
 export type RegionCode = { kind: 'diff' | 'code'; text: string }
 
@@ -28,7 +27,7 @@ export function findingForAgent(
   pr: { number: number },
   codeOf: (region: Region) => RegionCode | null,
 ): string {
-  const found = finding.found.own ? 'in your checkout' : `at ${finding.found.head.slice(0, SHORT_SHA_LENGTH)}`
+  const found = finding.found.own ? 'in your checkout' : `at ${shortSha(finding.found.head)}`
   const header = `${finding.kind}: ${finding.title} (PR #${pr.number}, found ${found})`
 
   const claim = [

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { shortAgo } from '@core/domain/preview'
+import { agoText } from '@core/domain/preview'
 import { PR_STATE_LABELS, prState } from '@core/domain/prStatus'
 import { PR_STATE_BADGES } from '~/lib/badges'
 
@@ -14,10 +14,7 @@ const checks = computed(() => currentPr.value?.signals?.checks ?? null)
 const conflicting = computed(() => currentPr.value?.signals?.mergeable === 'conflicting')
 
 const updatedAt = computed(() => currentPr.value?.updatedAt ?? null)
-const updatedAgo = computed(() => {
-  const ago = updatedAt.value ? shortAgo(updatedAt.value, now.value) : ''
-  return ago === 'now' ? 'updated just now' : `updated ${ago} ago`
-})
+const updatedAgo = computed(() => (updatedAt.value ? `updated ${agoText(updatedAt.value, now.value)}` : ''))
 
 const inFolder = computed(() => selection.value.kind === 'folder')
 </script>

@@ -1,5 +1,6 @@
 import type { BadgeProps } from '@nuxt/ui'
 import type { TurnStatus } from '@core/agents/conversation'
+import type { DismissReason, StatusEvent } from '@core/agents/findings'
 import type { PrState } from '@core/domain/prStatus'
 import type { CheckKind, ReviewVerdict } from '@core/domain/types'
 import type { DraftStatus } from '@core/drafts/drafts'
@@ -122,3 +123,25 @@ export const TURN_BADGES = {
   stopped: { icon: 'i-lucide-circle-slash', color: 'neutral', text: 'text-muted' },
   interrupted: { icon: 'i-lucide-circle-alert', color: 'warning', text: 'text-warning' },
 } as const satisfies Partial<Record<TurnStatus, Badge>>
+
+/** What was done with a finding, as the line under its Ask box starts. */
+export const FINDING_DECISION_BADGES = {
+  agreed: { icon: 'i-lucide-check', color: 'neutral', text: 'text-muted' },
+  dismissed: { icon: 'i-lucide-x', color: 'neutral', text: 'text-muted' },
+  terminal: { icon: 'i-lucide-terminal', color: 'neutral', text: 'text-muted' },
+  copy: { icon: 'i-lucide-copy', color: 'neutral', text: 'text-muted' },
+} as const satisfies Record<string, Badge>
+
+/** Why a finding was dismissed, as its chips show it. */
+export const DISMISS_REASON_BADGES = {
+  wrong: { icon: 'i-lucide-circle-x', color: 'neutral', text: 'text-muted' },
+  'doesnt-matter': { icon: 'i-lucide-circle-minus', color: 'neutral', text: 'text-muted' },
+  'out-of-scope': { icon: 'i-lucide-circle-arrow-out-up-right', color: 'neutral', text: 'text-muted' },
+} as const satisfies Record<DismissReason, Badge>
+
+/** What a later review saw that a finding's pane calls out. */
+export const FINDING_STATUS_BADGES = {
+  addressed: { icon: 'i-lucide-circle-check', color: 'neutral', text: 'text-muted' },
+  gone: { icon: 'i-lucide-circle-dashed', color: 'neutral', text: 'text-muted' },
+  worse: { icon: 'i-lucide-circle-alert', color: 'neutral', text: 'text-muted' },
+} as const satisfies Partial<Record<StatusEvent, Badge>>

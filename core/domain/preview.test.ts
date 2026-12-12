@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { agoLabel, previewOf, shortAgo, shortDuration } from './preview'
+import { agoLabel, agoText, previewOf, shortAgo, shortDuration } from './preview'
 
 describe('previewOf', () => {
   it.each([
@@ -31,6 +31,14 @@ describe('shortDuration', () => {
     expect(shortDuration(3 * 3_600_000 + 59_000)).toBe('3h')
     expect(shortDuration(65 * 86_400_000)).toBe('2mo')
     expect(shortDuration(-5)).toBe('0s')
+  })
+})
+
+describe('agoText', () => {
+  const now = new Date('2026-01-10T00:00:00Z').getTime()
+  it('says how long ago, or just now', () => {
+    expect(agoText('2026-01-09T23:30:00Z', now)).toBe('30m ago')
+    expect(agoText('2026-01-09T23:59:50Z', now)).toBe('just now')
   })
 })
 

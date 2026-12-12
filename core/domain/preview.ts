@@ -39,6 +39,12 @@ export function shortAgo(iso: string, now: number): string {
   return ms < 60_000 ? 'now' : shortDuration(ms)
 }
 
+/** "12m ago", or "just now": how long ago, in words. */
+export function agoText(iso: string, now: number): string {
+  const ago = shortAgo(iso, now)
+  return ago === 'now' ? 'just now' : `${ago} ago`
+}
+
 /** When a push came, as its markers and the starting-point menu show it: "~2h" when the time is only a guess. */
 export function agoLabel(at: string, now: number, approx = false): string {
   return `${approx ? '~' : ''}${shortAgo(at, now)}`

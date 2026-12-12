@@ -130,7 +130,7 @@ const f2: Finding = {
       now: 'The header line drops it. Excel opens the file as Windows-1252, and “Zoë” comes out as “ZoÃ«”.',
       howToCheck: 'Export an order whose customer is “Zoë” and open the file in Excel.',
     },
-    [region(EXPORT, 17, 18, '  return new Response(toCsv(rows), {', 'the header line', false)],
+    [region(EXPORT, 15, 18, '  }', 'the header line', true)],
   ),
   unconfirmed: 'whether anyone opens these exports in Excel. Nothing in the repo says.',
   threadKey: rabbitThread.key,
@@ -146,7 +146,7 @@ const f3 = reported(
     now: '`toCsv()` returns a Transform stream, but reads like the old helper. In `new Response(toCsv(rows))` it looks like a value, not a step.',
     howToCheck: 'Read the call in `exportOrders` without the import above it.',
   },
-  [region(EXPORT, 17, 17, '  return new Response(toCsv(rows), {', 'where the stream is made', false)],
+  [region(EXPORT, 15, 17, '  }', 'where the stream is made', true)],
 )
 
 const f4: Finding = {
@@ -176,7 +176,7 @@ const f5: Finding = {
       now: 'Nothing is sent until the first page is read, so a slow query can still hit it.',
       howToCheck: 'Export a year of orders through the proxy.',
     },
-    [region(EXPORT, 16, 16, '  const rows = await db.orders.findMany({ where: { token } })', 'the first read', false)],
+    [region(EXPORT, 15, 16, '  }', 'the first read', true)],
   ),
   decision: {
     kind: 'dismissed',

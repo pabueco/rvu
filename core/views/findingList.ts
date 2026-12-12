@@ -13,6 +13,7 @@ import {
 } from '../agents/findings'
 import { pathWithLines, placeOf, sideLines } from '../domain/codeLocation'
 import { sameLogin } from '../domain/threadState'
+import { shortSha } from '../domain/words'
 import type { ThreadView } from '../domain/threadView'
 import type { CommentPlace } from '../domain/types'
 
@@ -43,8 +44,6 @@ const STATUS_LABELS: Record<StatusEvent, string> = {
 /** Addressed and Dismissed need nothing more, so they start folded. */
 export const foldedByDefault = (section: FindingSection) => section === 'addressed' || section === 'dismissed'
 
-const SHORT_SHA_LENGTH = 7
-
 const FIXED_LATER = 'Later reviews tell you when it’s fixed.'
 
 /** The sections that have findings, in order, each with its findings sorted. */
@@ -63,8 +62,6 @@ export function findingOrder(findings: readonly Finding[], folded: (section: Fin
     .filter(({ section }) => !folded(section))
     .flatMap(({ findings: inSection }) => inSection)
 }
-
-export const shortSha = (sha: string) => sha.slice(0, SHORT_SHA_LENGTH)
 
 /** "Found at 4f2a1c9", or in the viewer's checkout, whose snapshot was never pushed. */
 export const foundLine = ({ found }: Finding): string =>

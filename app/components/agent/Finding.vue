@@ -2,9 +2,11 @@
 import type { QuestionSubject } from '@core/agents/conversation'
 import { lastStatus, type Finding } from '@core/agents/findings'
 import { findingPlace } from '@core/agents/findingText'
-import { shortAgo } from '@core/domain/preview'
+import { agoText } from '@core/domain/preview'
 import { repoOfPrKey } from '@core/domain/types'
-import { addressedBy, foundLine, shortSha, statusLine } from '@core/views/findingList'
+import { shortSha } from '@core/domain/words'
+import { addressedBy, foundLine, statusLine } from '@core/views/findingList'
+import { FINDING_STATUS_BADGES } from '~/lib/badges'
 import { renderLocally } from '~/lib/localMarkdown'
 
 /** Agent › Findings' right pane: what the review found, its code, a follow-up, and what to do with it. */
@@ -22,16 +24,11 @@ const repo = computed(() => repoOfPrKey(props.finding.prKey))
 const subject = computed((): QuestionSubject => ({ kind: 'finding', findingKey: props.finding.key }))
 const followUp = computed(() => followUpOf(props.finding.prKey, props.finding.key))
 
-function ago(iso: string): string {
-  const short = shortAgo(iso, now.value)
-  return short === 'now' ? 'just now' : `${short} ago`
-}
-
 /** Where it comes from, and what later reviews saw, as disabled lines above what can be done. */
 const menu = computed(() => {
   const { found, history } = props.finding
   const about = [
-    { label: `${found.typeName} · ${ago(found.at)}`, icon: 'i-lucide-list-checks', disabled: true },
+    { label: `${found.typeName} · ${agoText(found.at, now.value)}`, icon: 'i-lucide-list-checks', disabled: true },
     { label: foundLine(props.finding), icon: 'i-lucide-git-commit-horizontal', disabled: true },
     ...history.map(entry => ({ label: statusLine(entry), icon: 'i-lucide-history', disabled: true })),
   ]
@@ -47,7 +44,7 @@ const menu = computed(() => {
 const changedSince = computed(() => {
   if (!changed.value) return null
   const { by, head, at } = changed.value
-  return `${by ?? 'Someone'} pushed ${shortSha(head)} ${ago(at)}`
+  return `${by ?? 'Someone'} pushed ${shortSha(head)} ${agoText(at, now.value)}`
 })
 
 /** The bot's thread on the same lines, which the finding repeats. */
@@ -64,14 +61,14 @@ const laterNote = computed(() => {
   const addressed = addressedBy(props.finding)
   if (addressed) {
     const { event, note, regions, base, head } = addressed
-    const icon = event === 'gone' ? 'i-lucide-circle-dashed' : 'i-lucide-circle-check'
-    return { icon, title: statusLine(addressed), html: renderLocally(note ?? ''), regions, base, head }
+    const badge = event === 'gone' ? FINDING_STATUS_BADGES.gone : FINDING_STATUS_BADGES.addressed
+    return { badge, title: statusLine(addressed), html: renderLocally(note ?? ''), regions, base, head }
   }
 
   const last = lastStatus(props.finding)
   if (last?.event !== 'worse') return null
   return {
-    icon: 'i-lucide-circle-alert',
+    badge: FINDING_STATUS_BADGES.worse,
     title: 'Worse since you dismissed it',
     html: renderLocally(last.note ?? ''),
     regions: last.regions,
@@ -83,9 +80,7 @@ const laterNote = computed(() => {
 const beforeHtml = computed(() => renderLocally(props.finding.before))
 const nowHtml = computed(() => renderLocally(props.finding.now))
 const howToCheckHtml = computed(() => renderLocally(props.finding.howToCheck))
-const unconfirmedHtml = computed(() =>
-  props.finding.unconfirmed ? renderLocally(`The agent couldn’t confirm: ${props.finding.unconfirmed}`) : null,
-)
+const unconfirmedHtml = computed(() => (props.finding.unconfirmed ? renderLocally(props.finding.unconfirmed) : null))
 </script>
 
 <template>
@@ -127,7 +122,7 @@ const unconfirmedHtml = computed(() =>
 
       <div v-if="laterNote" class="finding-note space-y-2.5">
         <p class="flex items-center gap-1.5 text-sm text-toned">
-          <UIcon :name="laterNote.icon" class="size-4 shrink-0 text-muted" />
+          <UIcon :name="laterNote.badge.icon" class="size-4 shrink-0" :class="laterNote.badge.text" />
           <span>{{ laterNote.title }}</span>
         </p>
         <MarkdownBody v-if="laterNote.html" :html="laterNote.html" variant="comment" />
@@ -164,9 +159,12 @@ const unconfirmedHtml = computed(() =>
         />
       </div>
 
-      <div v-if="unconfirmedHtml" class="flex gap-1.5 text-muted">
-        <UIcon name="i-lucide-circle-help" class="mt-1 size-4 shrink-0" />
-        <MarkdownBody :html="unconfirmedHtml" variant="comment" class="finding-muted" />
+      <div v-if="unconfirmedHtml" class="flex gap-1.5 text-sm text-muted">
+        <UIcon name="i-lucide-circle-help" class="mt-0.5 size-4 shrink-0" />
+        <div class="finding-unconfirmed min-w-0">
+          <span class="me-1">The agent couldn’t confirm:</span>
+          <MarkdownBody :html="unconfirmedHtml" variant="comment" />
+        </div>
       </div>
 
       <UCollapsible>
@@ -175,7 +173,9 @@ const unconfirmedHtml = computed(() =>
           <span>How to check</span>
         </UButton>
         <template #content>
-          <MarkdownBody :html="howToCheckHtml" variant="comment" class="mt-2 ps-5.5" />
+          <div class="mt-2 ps-5.5">
+            <MarkdownBody :html="howToCheckHtml" variant="comment" />
+          </div>
         </template>
       </UCollapsible>
 
@@ -203,8 +203,18 @@ const unconfirmedHtml = computed(() =>
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ui-border-accented) 70%, transparent);
 }
 
-/* "The agent couldn't confirm" is an aside, so it reads quieter than the finding. */
-.finding-muted {
-  color: var(--ui-text-muted);
+/* An aside, so it reads quieter and smaller than the finding, with the agent's text running on from the label. */
+.finding-unconfirmed :deep(.markdown-body) {
+  --fgColor-default: var(--ui-text-muted);
+  display: inline;
+  font-size: inherit;
+}
+.finding-unconfirmed :deep(.markdown-body > p:first-child) {
+  display: inline;
+}
+/* GitHub's clearfix would put the text on a line of its own. */
+.finding-unconfirmed :deep(.markdown-body)::before,
+.finding-unconfirmed :deep(.markdown-body)::after {
+  display: none;
 }
 </style>

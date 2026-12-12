@@ -30,6 +30,7 @@ export default defineNuxtConfig({
         'lucide:git-merge',
         'lucide:git-pull-request-closed',
         'lucide:circle-minus',
+        'lucide:circle-arrow-out-up-right',
         'lucide:circle-pause',
         'lucide:inbox',
         'lucide:triangle-alert',
