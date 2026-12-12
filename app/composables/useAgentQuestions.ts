@@ -6,8 +6,8 @@ import {
   failTurn,
   interruptTurns,
   isUnread,
-  lastActivity,
   newConversation,
+  newestFirst,
   newTurn,
   nextToRun,
   planRun,
@@ -93,9 +93,7 @@ const turnOf = (id: string, turnId: string) => find(id)?.turns.find(turn => turn
 /** The current PR's questions, most recent activity first. */
 const prQuestions = computed(() => {
   const prKey = useWorkspace().currentPr.value?.key
-  return conversations.value
-    .filter(conversation => conversation.prKey === prKey)
-    .sort((a, b) => lastActivity(b).localeCompare(lastActivity(a)))
+  return newestFirst(conversations.value.filter(conversation => conversation.prKey === prKey))
 })
 
 /** The questions on screen: the panel's, and the selected one on the Agent tab. */

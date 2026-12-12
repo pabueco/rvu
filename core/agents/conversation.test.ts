@@ -8,6 +8,7 @@ import {
   isUnread,
   latestSession,
   newConversation,
+  newestFirst,
   newTurn,
   nextToRun,
   planRun,
@@ -155,6 +156,22 @@ describe('interruptTurns', () => {
     const statuses = interruptTurns(conversation).turns.map(turn => turn.status)
 
     expect(statuses).toEqual(['interrupted', 'answered', 'interrupted'])
+  })
+})
+
+describe('newestFirst', () => {
+  it('puts the newest activity first, an answer counting as activity', () => {
+    const old = newConversation('old', 'o/r#1', subject, newTurn('t1', 'q', '2026-12-01T10:00:00Z'))
+    const fresh = newConversation('new', 'o/r#1', subject, newTurn('t2', 'q', '2026-12-02T10:00:00Z'))
+    const askedFirst = startTurn(newTurn('t3', 'q', '2026-11-30T10:00:00Z'), run('s'))
+    const answeredLater = newConversation(
+      'answered',
+      'o/r#1',
+      subject,
+      answerTurn(askedFirst, answer('2026-12-03T10:00:00Z')),
+    )
+
+    expect(newestFirst([old, fresh, answeredLater]).map(c => c.id)).toEqual(['answered', 'new', 'old'])
   })
 })
 

@@ -96,7 +96,7 @@ export function clipPatch(patch: string, side: DiffSide, start: number, end: num
     return number !== null && number >= start && number <= end
   }
 
-  const clipped = hunksOf(parseDiffHunk(patch)).flatMap(hunk => {
+  const clipped = splitHunks(parseDiffHunk(patch)).flatMap(({ lines: hunk }) => {
     const first = hunk.findIndex(isInside)
     const last = hunk.findLastIndex(isInside)
     return first === -1 ? [] : [asHunk(hunk.slice(first, last + 1))]
@@ -105,12 +105,13 @@ export function clipPatch(patch: string, side: DiffSide, start: number, end: num
   return clipped.length > 0 ? clipped.join('\n') : null
 }
 
-function hunksOf(lines: DiffLine[]): DiffLine[][] {
-  const hunks: DiffLine[][] = []
+/** The patch's lines, hunk by hunk, each with the text of its `@@` line. */
+export function splitHunks(lines: DiffLine[]): { header: string; lines: DiffLine[] }[] {
+  const hunks: { header: string; lines: DiffLine[] }[] = []
 
   for (const line of lines) {
-    if (line.type === 'hunk') hunks.push([])
-    else hunks.at(-1)?.push(line)
+    if (line.type === 'hunk') hunks.push({ header: line.text, lines: [] })
+    else hunks.at(-1)?.lines.push(line)
   }
 
   return hunks

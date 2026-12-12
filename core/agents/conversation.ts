@@ -181,6 +181,10 @@ export function lastActivity(conversation: Conversation): string {
   return times.reduce((newest, time) => (time > newest ? time : newest), conversation.createdAt)
 }
 
+/** Newest activity first: the order Agent › Questions lists them in, and steps through. */
+export const newestFirst = (conversations: readonly Conversation[]): Conversation[] =>
+  [...conversations].sort((a, b) => lastActivity(b).localeCompare(lastActivity(a)))
+
 export function isUnread(conversation: Conversation): boolean {
   const answer = lastAnswer(conversation)
   if (!answer) return false

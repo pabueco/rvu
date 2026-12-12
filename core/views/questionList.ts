@@ -10,22 +10,20 @@ export interface QuestionRow {
   at: string
 }
 
-/** The conversations as rows, the one with the newest activity first. */
+/** The conversations as rows, in the order given: `newestFirst`, which stepping follows too. */
 export function questionRows(
   conversations: readonly Conversation[],
   threadOf: (key: string) => ThreadView | null,
 ): QuestionRow[] {
-  return conversations
-    .map(conversation => {
-      const { subject } = conversation
+  return conversations.map(conversation => {
+    const { subject } = conversation
 
-      return {
-        id: conversation.id,
-        question: conversation.turns[0]?.question ?? '',
-        about: subjectLabel(subject, subject.kind === 'thread' ? threadOf(subject.threadKey) : null),
-        unread: isUnread(conversation),
-        at: lastActivity(conversation),
-      }
-    })
-    .sort((a, b) => b.at.localeCompare(a.at))
+    return {
+      id: conversation.id,
+      question: conversation.turns[0]?.question ?? '',
+      about: subjectLabel(subject, subject.kind === 'thread' ? threadOf(subject.threadKey) : null),
+      unread: isUnread(conversation),
+      at: lastActivity(conversation),
+    }
+  })
 }

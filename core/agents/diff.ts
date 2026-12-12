@@ -1,4 +1,4 @@
-import { parseDiffHunk, type DiffLine } from '../domain/diffHunk'
+import { parseDiffHunk, splitHunks, type DiffLine } from '../domain/diffHunk'
 import type { FileChange } from '../domain/prFiles'
 
 export interface ChangedLines {
@@ -16,7 +16,10 @@ export function changedLines(files: readonly FileChange[]): ChangedLines {
 
   for (const file of files) {
     const lines = parseDiffHunk(file.patch)
-    base.set(file.previousPath ?? file.path, new Set(lines.flatMap(l => (l.type === 'del' && l.oldLine ? [l.oldLine] : []))))
+    base.set(
+      file.previousPath ?? file.path,
+      new Set(lines.flatMap(l => (l.type === 'del' && l.oldLine ? [l.oldLine] : []))),
+    )
     head.set(file.path, new Set(lines.flatMap(l => (l.type === 'add' && l.newLine ? [l.newLine] : []))))
   }
 
@@ -45,17 +48,6 @@ function fileHeading(file: FileChange): string {
   const notes = file.patch === null ? [file.status, 'no text diff'] : [file.status]
 
   return `== ${name} (${notes.join(', ')})`
-}
-
-function splitHunks(lines: DiffLine[]): { header: string; lines: DiffLine[] }[] {
-  const hunks: { header: string; lines: DiffLine[] }[] = []
-
-  for (const line of lines) {
-    if (line.type === 'hunk') hunks.push({ header: line.text, lines: [] })
-    else hunks.at(-1)?.lines.push(line)
-  }
-
-  return hunks
 }
 
 function hunkHeading(number: number, header: string): string {
