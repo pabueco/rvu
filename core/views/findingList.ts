@@ -12,12 +12,12 @@ import {
   type StatusEvent,
 } from '../agents/findings'
 import { newestReview, type Review } from '../agents/review'
-import { pathWithLines, placeOf, sideLines } from '../domain/codeLocation'
+import { lineSpan, pathWithLines, placeOf, sideLines } from '../domain/codeLocation'
 import { agoText } from '../domain/preview'
 import { sameLogin } from '../domain/threadState'
 import { shortSha } from '../domain/words'
 import type { ThreadView } from '../domain/threadView'
-import type { CommentPlace } from '../domain/types'
+import type { CommentPlace, ThreadRecord } from '../domain/types'
 
 /** Where a comment or reply the finding handed off to stands: still a draft, on GitHub, or neither. */
 export type HandoffState = 'draft' | 'sent' | 'none'
@@ -118,10 +118,32 @@ function rowLabel(finding: Finding, handoff: HandoffState): string | null {
   }
 }
 
-/** A row's second line: "server/export.ts:20", "Draft comment · …", "It’s wrong · seen again · …". */
-export function rowDetail(finding: Finding, handoff: HandoffState): string {
+/** Where a reply in a thread not on code goes, as the reply box says it. */
+const MAIN_CONVERSATION = 'main conversation'
+
+/** Where a reply in the thread goes: "server/export.ts:18" for one on code, or the main conversation. */
+export function replyPlace(thread: ThreadRecord): string {
+  if (thread.kind !== 'code' || !thread.path) return MAIN_CONVERSATION
+
+  const span = lineSpan(thread.lineRange)
+  return pathWithLines(thread.path, span && { start: span.start, end: span.start })
+}
+
+/** The reply's thread once the viewer answered the finding there, or else the finding's first region. */
+function rowPlace(finding: Finding, thread: ThreadRecord | null): string {
+  const { decision } = finding
+  const replied = sectionOf(finding) === 'agreed' && decision?.kind === 'agreed' && decision.handoff?.kind === 'reply'
+
+  return replied && thread ? replyPlace(thread) : firstPlace(finding)
+}
+
+/**
+ * A row's second line: "server/export.ts:20", "Draft comment · …", "It’s wrong · seen again · …".
+ * `thread` is the one the finding repeats, where a reply to it goes.
+ */
+export function rowDetail(finding: Finding, handoff: HandoffState, thread: ThreadRecord | null): string {
   const label = rowLabel(finding, handoff)
-  const place = firstPlace(finding)
+  const place = rowPlace(finding, thread)
 
   return label ? `${label} · ${place}` : place
 }
@@ -196,6 +218,23 @@ export function decisionLine(finding: Finding, handoff: HandoffState): string | 
     default:
       return null
   }
+}
+
+/** Whether the viewer started the thread, so the finding says "you" rather than their own login. */
+function startedByViewer(view: ThreadView, viewer: string | null): boolean {
+  return viewer !== null && sameLogin(view.messages[0]?.actor?.login, viewer)
+}
+
+const authorOf = (view: ThreadView) => view.messages[0]?.actor?.login ?? 'ghost'
+
+/** "coderabbit raised this too", or "You raised this too" when the finding repeats the viewer's thread. */
+export function raisedTooLine(view: ThreadView, viewer: string | null): string {
+  return startedByViewer(view, viewer) ? 'You raised this too' : `${authorOf(view)} raised this too`
+}
+
+/** "coderabbit’s thread", or "your thread": the thread a reply to the finding goes in. */
+export function threadName(view: ThreadView, viewer: string | null): string {
+  return startedByViewer(view, viewer) ? 'your thread' : `${authorOf(view)}’s thread`
 }
 
 /** Whether the viewer has a thread on these lines: their comment went out. */

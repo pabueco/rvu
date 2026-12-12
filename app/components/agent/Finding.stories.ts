@@ -7,6 +7,7 @@ import {
   f1Addressed,
   f1Commented,
   f1Draft,
+  f2RepeatsYours,
   f5SeenAgain,
   f5Worse,
   fileTexts,
@@ -15,6 +16,7 @@ import {
   findingsSnapshot,
   jonas,
   laterHistory,
+  ownSummarySnapshot,
   prs,
   pushedSnapshot,
   questionsHistory,
@@ -58,6 +60,9 @@ export const ToCheck = meta.story(showing(findings.f1))
 
 /** Repeats coderabbit's thread, and says what the agent couldn't confirm. */
 export const CouldntConfirm = meta.story(showing(findings.f2))
+
+/** Repeats the viewer's own review summary: it says "you", and a reply goes to the main conversation. */
+export const RepeatsYourReview = meta.story(showing(f2RepeatsYours, { snapshots: [ownSummarySnapshot] }))
 
 export const Agreed = meta.story(showing(findings.f4))
 

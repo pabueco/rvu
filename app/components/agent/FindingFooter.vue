@@ -2,7 +2,7 @@
 import { DISMISS_REASONS, sectionOf, type DismissReason, type Finding } from '@core/agents/findings'
 import { pathWithLines, sideLines } from '@core/domain/codeLocation'
 import { isAuthor } from '@core/domain/roles'
-import { decisionLine, REASON_LABELS } from '@core/views/findingList'
+import { decisionLine, REASON_LABELS, threadName } from '@core/views/findingList'
 import { DISMISS_REASON_BADGES, DRAFT_BADGES, FINDING_DECISION_BADGES } from '~/lib/badges'
 
 /** What to do with a finding, under the Ask box: decide on it, or see what was decided and undo it. */
@@ -24,12 +24,12 @@ const ownPr = computed(() => {
 })
 const canContinue = computed(() => sessionCommandOf(props.finding.found.reviewId) !== null)
 
-/** The bot's thread the finding repeats, whose author a reply answers. */
+/** The thread the finding repeats, which a reply goes in. */
 const thread = computed(() => {
   const view = props.finding.threadKey ? findThread(props.finding.threadKey) : null
-  return view && { view, login: view.messages[0]?.actor?.login ?? 'ghost' }
+  return view && { view, name: threadName(view, viewer.value?.login ?? null) }
 })
-const commentLabel = computed(() => (thread.value ? `Reply in ${thread.value.login}’s thread` : 'Comment on the PR'))
+const commentLabel = computed(() => (thread.value ? `Reply in ${thread.value.name}` : 'Comment on the PR'))
 const commentIcon = computed(() => (thread.value ? 'i-lucide-message-square-reply' : 'i-lucide-message-square-plus'))
 
 const lineBadge = computed(() => {
@@ -62,7 +62,7 @@ const draft = computed(() => {
   if (started?.kind !== 'reply' || !view) return null
   return {
     label: 'Your draft reply',
-    where: `in ${thread.value.login}’s thread · not sent yet`,
+    where: `in ${thread.value.name} · not sent yet`,
     action: 'Open in Conversation',
     open: () => openThread(view),
   }

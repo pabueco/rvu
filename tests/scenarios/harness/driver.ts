@@ -1418,7 +1418,8 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     findingRow(number, key) {
       const finding = findingOf(number, key)
       const handoff = agentFindings.handoffState(finding)
-      return { detail: rowDetail(finding, handoff), line: decisionLine(finding, handoff) }
+      const thread = workspace.findThread(finding.threadKey)?.thread ?? null
+      return { detail: rowDetail(finding, handoff, thread), line: decisionLine(finding, handoff) }
     },
     async toggleFindingSection(number, section) {
       agentFindings.toggleSection(snapshotOf(number).pr.key, section)

@@ -1,18 +1,17 @@
 <script setup lang="ts">
 import type { QuestionSubject } from '@core/agents/conversation'
 import { lastStatus, type Finding } from '@core/agents/findings'
-import { findingPlace } from '@core/agents/findingText'
 import { agoText } from '@core/domain/preview'
 import { repoOfPrKey } from '@core/domain/types'
 import { shortSha } from '@core/domain/words'
-import { addressedBy, foundLine, statusLine } from '@core/views/findingList'
+import { addressedBy, foundLine, raisedTooLine, replyPlace, statusLine } from '@core/views/findingList'
 import { FINDING_STATUS_BADGES, REVIEW_ICON } from '~/lib/badges'
 import { renderLocally } from '~/lib/localMarkdown'
 
 /** Agent › Findings' right pane: what the review found, its code, a follow-up, and what to do with it. */
 const props = defineProps<{ finding: Finding }>()
 
-const { snapshots, findThread, openThread } = useWorkspace()
+const { snapshots, viewer, findThread, openThread } = useWorkspace()
 const { copyForAgent } = useAgentFindings()
 const { followUpOf } = useAgentQuestions()
 const { changed } = useFindingChange(() => props.finding)
@@ -47,13 +46,17 @@ const changedSince = computed(() => {
   return `${by ?? 'Someone'} pushed ${shortSha(head)} ${agoText(at, now.value)}`
 })
 
-/** The bot's thread on the same lines, which the finding repeats. */
+/** The thread the finding repeats, and where a reply in it goes. */
 const raisedToo = computed(() => {
   const view = props.finding.threadKey ? findThread(props.finding.threadKey) : null
   if (!view) return null
 
-  const author = view.messages[0]?.actor ?? null
-  return { view, author, text: `${author?.login ?? 'ghost'} raised this too`, place: findingPlace(props.finding) }
+  return {
+    view,
+    author: view.messages[0]?.actor ?? null,
+    text: raisedTooLine(view, viewer.value?.login ?? null),
+    place: replyPlace(view.thread),
+  }
 })
 
 /** What a later review saw that the viewer needs: the code that addressed it, or that it got worse. */
