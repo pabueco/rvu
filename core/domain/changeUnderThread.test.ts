@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  carryLines,
   changesUnderThread,
   type Compared,
   pushSteps,
@@ -265,5 +266,15 @@ describe('stateReason', () => {
     expect(stateReason(view('addressed', false), restacked)).toBe('because')
     expect(stateReason(view('needs_you', true), restacked)).toBe('because')
     expect(stateReason(view('addressed', true), [{ kind: 'changed', hunk: '@@' }])).toBe('because')
+  })
+})
+
+describe('carryLines', () => {
+  const older = compared([file(hunk('@@ -1,1 +1,2 @@', ' a', '+b'))])
+  const newer = compared([file(hunk('@@ -1,1 +1,3 @@', ' a', '+x', '+b'))])
+
+  it("moves lines by the PR's own changes, and is null without a patch", () => {
+    expect(carryLines(PATH, { start: 2, end: 2 }, older, newer)).toEqual({ start: 3, end: 3 })
+    expect(carryLines(PATH, { start: 2, end: 2 }, older, compared([file(null)]))).toBeNull()
   })
 })
