@@ -9,7 +9,14 @@ interface ListedVariable {
   value?: (pr: PullRequest) => string
 }
 
-defineProps<{ variables: readonly ListedVariable[] }>()
+const props = withDefaults(
+  defineProps<{
+    variables: readonly ListedVariable[]
+    /** When the values reach the command. */
+    filledIn?: string
+  }>(),
+  { filledIn: 'Set on every run' },
+)
 const emit = defineEmits<{ insert: [name: string] }>()
 
 const { currentPr, snapshots } = useWorkspace()
@@ -20,8 +27,9 @@ const samplePr = computed<PullRequest | null>(() => currentPr.value ?? newestOpe
 const sampleOf = (variable: ListedVariable) => (samplePr.value ? variable.value?.(samplePr.value) : undefined)
 
 const variablesIntro = computed(() => {
-  const shownFor = samplePr.value ? `, shown for #${samplePr.value.number}` : ''
-  return `Set on every run${shownFor}. Click one to add it.`
+  const shownFor =
+    samplePr.value && props.variables.some(variable => variable.value) ? `, shown for #${samplePr.value.number}` : ''
+  return `${props.filledIn}${shownFor}. Click one to add it.`
 })
 </script>
 

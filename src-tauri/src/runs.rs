@@ -166,7 +166,7 @@ impl Runs {
             return Err("invalid run id".into());
         }
         if !Path::new(cwd).is_dir() {
-            return Err(format!("The checkout {cwd} isn't a folder."));
+            return Err(format!("{cwd} isn't a folder."));
         }
         if self.runs().contains_key(run_id) {
             return Err("a run with this id exists".into());

@@ -177,7 +177,11 @@ async function save() {
 
         <UFormField label="Terminal command · optional">
           <template #hint>
-            <ActionsVariablesPopover :variables="TERMINAL_VARIABLES" @insert="insertVariable('terminal', $event)" />
+            <ActionsVariablesPopover
+              :variables="TERMINAL_VARIABLES"
+              filled-in="Filled in as text when you copy or continue a session"
+              @insert="insertVariable('terminal', $event)"
+            />
           </template>
           <UTextarea
             :ref="inputs.terminal"
@@ -191,7 +195,9 @@ async function save() {
             autocomplete="off"
             spellcheck="false"
           />
-          <template #help>Opens the conversation in a terminal, for Copy session command and Continue in Herdr.</template>
+          <template #help>
+            Opens the conversation in a terminal, for Copy session command and Continue in Herdr.
+          </template>
         </UFormField>
 
         <div class="flex items-center justify-between gap-3">
