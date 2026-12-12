@@ -1,5 +1,6 @@
 import type { Action } from '@core/actions/action'
 import type { Agent } from '@core/agents/agent'
+import type { ReviewType } from '@core/agents/reviewType'
 import type { RuleDraft } from '@core/domain/commentLinks'
 
 /** Asks before stopping the runs that are going, to quit or to restart into an update. */
@@ -26,6 +27,8 @@ const linkRuleEdit = shallowRef<{ draft: RuleDraft; ruleId: string | null } | nu
 const actionEdit = shallowRef<{ action: Action | null } | null>(null)
 /** An agent being made, or changed when there is one. */
 const agentEdit = shallowRef<{ agent: Agent | null } | null>(null)
+/** A review type being made, or changed when there is one. */
+const reviewTypeEdit = shallowRef<{ type: ReviewType | null } | null>(null)
 const stopRunsRequest = shallowRef<StopRunsRequest | null>(null)
 /** Asks before discarding the viewer's pending review, from either list of its comments. */
 const discardReviewOpen = ref(false)
@@ -48,6 +51,7 @@ export function useAppDialogs() {
     linkRuleEdit,
     actionEdit,
     agentEdit,
+    reviewTypeEdit,
     stopRunsRequest,
     discardReviewOpen,
   }

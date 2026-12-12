@@ -1,5 +1,6 @@
 import type { Action } from '@core/actions/action'
 import type { Agent } from '@core/agents/agent'
+import type { ReviewType } from '@core/agents/reviewType'
 import { DEFAULT_APPROVAL_RULES } from '@core/domain/approval'
 import type { LinkRule } from '@core/domain/commentLinks'
 import { DEFAULT_EDITOR, editorSettingFrom, type EditorSetting } from '@core/domain/editor'
@@ -80,6 +81,7 @@ export const imageMaxWidthPreference = persistedSetting('imageMaxWidth', IMAGE_M
 })
 export const showInMenuBarPreference = persistedSetting('showInMenuBar', true)
 export const agentsPreference = persistedSetting<Agent[]>('agents', [])
+export const reviewTypesPreference = persistedSetting<ReviewType[]>('reviewTypes', [])
 /** As picked. Questions use the first agent when it's unset or gone. */
 export const questionAgentPreference = persistedSetting<string | null>('questionAgent', null)
 
@@ -114,6 +116,7 @@ const workspacePreferences = [
   imageMaxWidthPreference,
   showInMenuBarPreference,
   agentsPreference,
+  reviewTypesPreference,
   questionAgentPreference,
 ]
 

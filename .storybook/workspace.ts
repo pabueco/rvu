@@ -156,6 +156,7 @@ function closeDialogs() {
   dialogs.linkRuleEdit.value = null
   dialogs.actionEdit.value = null
   dialogs.agentEdit.value = null
+  dialogs.reviewTypeEdit.value = null
   dialogs.stopRunsRequest.value = null
   dialogs.discardReviewOpen.value = false
 }

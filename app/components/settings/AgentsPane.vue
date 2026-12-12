@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { reviewTypeSummary } from '@core/agents/reviewType'
+
 // Changes save at once, through the agent editor or the remove button.
-const { agents, setAgents, questionAgentId, setQuestionAgentId } = usePreferences()
-const { agentEdit } = useAppDialogs()
+const { agents, setAgents, reviewTypes, setReviewTypes, questionAgentId, setQuestionAgentId } = usePreferences()
+const { agentEdit, reviewTypeEdit } = useAppDialogs()
 
 const FIRST_AGENT = 'first'
 
@@ -20,13 +22,17 @@ const choose = (value: string) => setQuestionAgentId(value === FIRST_AGENT ? nul
 async function remove(id: string) {
   await setAgents(agents.value.filter(agent => agent.id !== id))
 }
+
+async function removeReviewType(id: string) {
+  await setReviewTypes(reviewTypes.value.filter(type => type.id !== id))
+}
 </script>
 
 <template>
   <div class="flex items-center justify-between gap-3">
     <p class="text-sm text-muted">
-      Agents answer your questions about PRs, in a worktree of rvu’s own. Each agent is a set of commands. rvu passes
-      the prompt on stdin, and the session, its tools and the PR’s data as
+      Agents answer your questions and review PRs, in a worktree of rvu’s own. Each agent is a set of commands. rvu
+      passes the prompt on stdin, and the session, its tools and the PR’s data as
       <code class="font-mono">RVU_*</code> variables.
     </p>
     <UButton
@@ -64,6 +70,43 @@ async function remove(id: string) {
   </SettingsSection>
 
   <p v-else class="text-sm text-muted">No agents yet. Add one to ask it about a PR.</p>
+
+  <div class="flex items-center justify-between gap-3">
+    <h3 class="px-0.5 text-xs font-medium text-muted">Review types</h3>
+    <UButton
+      label="Add review type…"
+      icon="i-lucide-plus"
+      variant="soft"
+      color="neutral"
+      class="shrink-0"
+      @click="reviewTypeEdit = { type: null }"
+    />
+  </div>
+
+  <SettingsSection v-if="reviewTypes.length">
+    <div v-for="type in reviewTypes" :key="type.id" class="flex items-center gap-2 px-3 py-1.5 text-sm">
+      <UIcon name="i-lucide-list-checks" class="size-4 shrink-0 text-muted" />
+      <span class="min-w-0 flex-1 truncate">
+        <span class="font-medium text-highlighted">{{ type.name }}</span>
+        <span class="text-muted"> · </span>
+        <span class="text-muted">{{ reviewTypeSummary(type, agents) }}</span>
+      </span>
+      <UButton
+        icon="i-lucide-pencil"
+        variant="ghost"
+        color="neutral"
+        :aria-label="`Edit ${type.name}`"
+        @click="reviewTypeEdit = { type }"
+      />
+      <UButton
+        icon="i-lucide-trash-2"
+        variant="ghost"
+        color="neutral"
+        :aria-label="`Remove ${type.name}`"
+        @click="removeReviewType(type.id)"
+      />
+    </div>
+  </SettingsSection>
 
   <SettingsSection v-if="agents.length" label="Questions">
     <SettingsRow label="Questions use" description="Answers Ask agent on threads and lines.">
