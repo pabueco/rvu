@@ -30,7 +30,7 @@ const SEVERITY_RULE =
 
 const FINISHING_SECTION = `## Finishing
 
-When you're done, call finish_review once: what the PR does and what you found, in two or three sentences, and what you didn't cover and why.`
+When you're done, call finish_review once: what the PR does and what you found, in two or three sentences, and what you didn't cover and why, as a phrase that follows 'Didn't cover'.`
 
 const ALWAYS_SECTION = `## Always
 

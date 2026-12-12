@@ -155,7 +155,11 @@ export const FINISH_REVIEW_TOOL: McpTool = {
     type: 'object',
     properties: {
       summary: textSchema(1, MAX_SUMMARY),
-      notCovered: textSchema(0, MAX_NOT_COVERED),
+      notCovered: textSchema(
+        0,
+        MAX_NOT_COVERED,
+        "What you didn't cover and why, as a phrase that follows 'Didn't cover', e.g. 'admin/report.ts, which uses these helpers but isn't in this PR'. Empty when you covered everything.",
+      ),
     },
     required: ['summary', 'notCovered'],
   },
@@ -314,7 +318,7 @@ const textOrNull = (value: unknown) => (typeof value === 'string' && value !== '
 
 /** What's wrong with a text field's length. `missingHint` is null for a field that may be empty. */
 function lengthErrors(name: string, text: string, max: number, missingHint: string | null): string[] {
-  if (text === '' && missingHint !== null) return [`${name} is missing: ${missingHint}.`]
+  if (text.trim() === '' && missingHint !== null) return [`${name} is missing: ${missingHint}.`]
   if (text.length > max) return [`${name} is ${text.length} characters; keep it to ${max}.`]
 
   return []

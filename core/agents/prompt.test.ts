@@ -56,6 +56,7 @@ describe('questionPrompt', () => {
     expect(prompt).toContain('HEAD here means hhhhhhh')
     expect(prompt).toContain("Don't change, commit or stash anything")
     expect(prompt).not.toContain("rvu's own worktree")
+    expect(prompt).not.toContain('worktree')
   })
 
   it('puts earlier messages before the question, in order, when starting again', () => {
@@ -99,6 +100,13 @@ describe('questionPrompt', () => {
     expect(prompt.indexOf('## What the last review found')).toBeGreaterThan(prompt.indexOf('## Pointing at code'))
     expect(prompt.indexOf('## What the last review found')).toBeLessThan(prompt.indexOf('## The question is about'))
     expect(questionPrompt(input)).not.toContain('What the last review found')
+  })
+
+  it('leaves out the list of findings when the last review found none', () => {
+    const prompt = questionPrompt({ ...input, review: { summary: 'Adds plans.', findings: [] } })
+
+    expect(prompt).toContain('## What the last review found\n\nAdds plans.\n\n## The question is about')
+    expect(prompt).not.toContain('Its findings')
   })
 
   it('has no variables or commands', () => {

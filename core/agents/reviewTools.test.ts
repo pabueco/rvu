@@ -43,8 +43,9 @@ describe('parseFinding', () => {
     expect(error({ title: 'x'.repeat(121) })).toBe('title is 121 characters; keep it to 120.')
     expect(error({ kind: 'bugs' })).toBe('kind "bugs" isn\'t one of this review\'s kinds: Regression, Bug.')
     expect(error({ severity: 'urgent' })).toBe('severity must be "high", "medium" or "low".')
-    expect(error({ regions: [] })).toBe('regions needs at least 1 entry: the changed code first.')
+    expect(error({ regions: [] })).toBe('regions needs at least 1 entry: list the code it points at.')
     expect(error({ before: undefined })).toBe('before is missing: say what happened at BASE.')
+    expect(error({ title: '   ' })).toBe('title is missing: state the problem plainly.')
   })
 
   it('defaults what may be left out', () => {
@@ -254,7 +255,7 @@ describe('parseVerdict', () => {
 
   it('needs a region', () => {
     expect(errorOf(parseVerdict({ thread: 't1', verdict: 'cant_tell', reason: 'r', regions: [] }))).toBe(
-      'regions needs at least 1 entry: the changed code first.',
+      'regions needs at least 1 entry: list the code it points at.',
     )
   })
 })
@@ -266,6 +267,12 @@ describe('parseFinish', () => {
       value: { summary: 'It does x.', notCovered: '' },
     })
     expect(errorOf(parseFinish({}))).toBe('summary is missing: say what the PR does and what you found.')
+  })
+
+  it('asks for notCovered as a phrase that follows "Didn\'t cover"', () => {
+    const properties = FINISH_REVIEW_TOOL.inputSchema.properties as Record<string, { description?: string }>
+
+    expect(properties.notCovered!.description).toContain("as a phrase that follows 'Didn't cover'")
   })
 })
 

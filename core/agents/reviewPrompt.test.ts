@@ -55,6 +55,10 @@ describe('reviewPrompt', () => {
     expect(prompt).not.toContain('That includes the thread')
   })
 
+  it('asks for what wasn\'t covered as a phrase that follows "Didn\'t cover"', () => {
+    expect(reviewPrompt(input)).toContain("what you didn't cover and why, as a phrase that follows 'Didn't cover'")
+  })
+
   it('puts earlier findings after the comments', () => {
     const prompt = reviewPrompt({ ...input, earlier: true })
     const at = positions(prompt, ['## Comments on the PR', '## Earlier findings', '## Pointing at code'])

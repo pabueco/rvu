@@ -1,3 +1,5 @@
+import { plural } from '../domain/words'
+
 export type Version = 'base' | 'head'
 
 export interface RegionInput {
@@ -119,7 +121,10 @@ export function parseRegions(
   }
 
   if (value.length < limits.min) {
-    return { regions: [], errors: [`${field} needs at least ${limits.min} entry: the changed code first.`] }
+    return {
+      regions: [],
+      errors: [`${field} needs at least ${plural(limits.min, 'entry', 'entries')}: list the code it points at.`],
+    }
   }
 
   const regions: RegionInput[] = []
