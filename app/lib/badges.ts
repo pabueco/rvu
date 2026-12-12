@@ -110,3 +110,6 @@ export const STARTING_POINT_BADGES = {
   looked: { icon: 'i-lucide-eye', color: 'neutral', text: 'text-dimmed' },
   restacked: { icon: 'i-lucide-git-branch', color: 'neutral', text: 'text-dimmed' },
 } as const satisfies Record<string, Badge>
+
+/** The one icon for an agent, wherever the app shows one. */
+export const AGENT_ICON = 'i-lucide-bot'
