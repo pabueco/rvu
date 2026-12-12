@@ -7,23 +7,13 @@ import { findingSections, notCoveredLine, nothingFoundLine, SECTION_LABELS } fro
  */
 const { currentPr } = useWorkspace()
 const { prFindings, selectedKey, isFolded, toggleSection } = useAgentFindings()
-const { reviews, latestReview, reviewing, blocker } = useAgentReviews()
-const { chooseCheckout } = useChooseCheckout()
-const { openSettings } = useAppDialogs()
+const { reviews, latestReview, reviewing } = useAgentReviews()
 
 const prKey = computed(() => currentPr.value?.key ?? null)
 
 const noReview = computed(() => {
   const key = prKey.value
   return key !== null && !latestReview(key) && !reviewing(key) && prFindings.value.length === 0
-})
-
-const blocked = computed(() => (currentPr.value ? blocker(currentPr.value) : null))
-const fix = computed(() => {
-  const repo = currentPr.value?.repo
-  return blocked.value?.fix === 'checkout' && repo
-    ? { label: 'Set checkout…', icon: 'i-lucide-folder-open', run: () => void chooseCheckout(repo) }
-    : { label: 'Open Settings', icon: 'i-lucide-settings', run: () => openSettings('agents') }
 })
 
 /** To check can't fold: it's what the viewer is here for. */
@@ -44,17 +34,12 @@ const notCovered = computed(() => notCoveredLine(prReviews.value))
 
 <template>
   <div class="flex-1 min-h-0 overflow-y-auto p-1.5">
-    <div v-if="noReview && currentPr" class="space-y-3 px-2.5 py-4 text-sm">
-      <div>
-        <p class="text-toned">No review yet</p>
-        <p class="text-muted">A review reports findings to check.</p>
-      </div>
-      <div v-if="blocked" class="space-y-2">
-        <p class="text-muted">{{ blocked.message }}</p>
-        <UButton :label="fix.label" :icon="fix.icon" size="sm" variant="soft" color="neutral" @click="fix.run" />
-      </div>
-      <AgentRunReviewButton v-else :pr="currentPr" />
-    </div>
+    <AgentNoReview
+      v-if="noReview && currentPr"
+      :pr="currentPr"
+      title="No review yet"
+      hint="A review reports findings to check."
+    />
 
     <template v-else-if="currentPr && prKey">
       <AgentReviewLine :pr="currentPr" />

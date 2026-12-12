@@ -1,20 +1,24 @@
 <script setup lang="ts">
+import { breakdownCount } from '@core/views/partList'
 import type { AgentSegment } from '@core/views/selection'
 import type { Segment } from '../SegmentedControl.vue'
 
-/** Agent tab's middle pane: Findings or Questions, picked on top, the tab remembering which. */
+/** Agent tab's middle pane: Breakdown, Findings or Questions, picked on top, the tab remembering which. */
 const { currentPr } = useWorkspace()
 const { agentSegment, setAgentSegment } = usePreferences()
+const { shownMap } = useAgentParts()
 const { toCheckCount } = useAgentFindings()
 const { prQuestions } = useAgentQuestions()
 
 const SEGMENTS: Segment<AgentSegment>[] = [
+  { value: 'breakdown', label: 'Breakdown' },
   { value: 'findings', label: 'Findings' },
   { value: 'questions', label: 'Questions' },
 ]
 
-/** Findings to check, and every question. */
+/** The map's claims and what the description leaves out, findings to check, and every question. */
 const counts = computed((): Record<AgentSegment, number> => ({
+  breakdown: breakdownCount(shownMap.value?.parts ?? []),
   findings: currentPr.value ? toCheckCount(currentPr.value.key) : 0,
   questions: prQuestions.value.length,
 }))
@@ -36,7 +40,8 @@ const counts = computed((): Record<AgentSegment, number> => ({
       </SegmentedControl>
     </header>
 
-    <AgentFindingList v-if="agentSegment === 'findings'" />
+    <AgentPartList v-if="agentSegment === 'breakdown'" />
+    <AgentFindingList v-else-if="agentSegment === 'findings'" />
     <AgentQuestionList v-else />
   </section>
 </template>

@@ -6,8 +6,11 @@ import type { PullRequest } from '@core/domain/types'
 import { reviewLine } from '@core/views/findingList'
 import { TURN_BADGES } from '~/lib/badges'
 
-/** On top of Agent › Findings: the review going on, or how the last one went, and what can be done next. */
-const props = defineProps<{ pr: PullRequest }>()
+/**
+ * On top of Agent › Findings and Breakdown: the review going on, or how the last one went, and what can be done
+ * next. With `review`, the last one is that review, as Breakdown names the review whose map it shows.
+ */
+const props = defineProps<{ pr: PullRequest; review?: Review }>()
 
 const { reviewing, latestReview, stopReview, tryAgain, output, sessionCommandOf, openInHerdr } = useAgentReviews()
 const { findingsOf, copyAgreedForAgent } = useAgentFindings()
@@ -18,7 +21,7 @@ const now = useNow()
 
 const going = computed(() => reviewing(props.pr.key))
 // While one is going, the line is about it, not the one before.
-const last = computed(() => (going.value ? null : latestReview(props.pr.key)))
+const last = computed(() => (going.value ? null : (props.review ?? latestReview(props.pr.key))))
 
 /** Before its run starts there's no review yet, only its preparation. */
 const preparingText = computed(() => (going.value?.stopped ? 'Stopping…' : 'Starting the review…'))

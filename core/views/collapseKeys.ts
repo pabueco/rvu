@@ -6,6 +6,7 @@ import type { FindingSection } from '../agents/findings'
 import type { CheckKind } from '../domain/types'
 import type { PrRole } from '../domain/roles'
 import type { Turn } from '../domain/stackTurn'
+import type { PartGroup } from './partList'
 
 export const collapseKeys = {
   repo: (repo: string) => `repo:${repo}`,
@@ -26,6 +27,8 @@ export const collapseKeys = {
   quietThreads: (prKey: string) => `threads-quiet:${prKey}`,
   /** A section of a PR's findings on its Agent tab. */
   findingSection: (section: FindingSection, prKey: string) => `findings:${section}:${prKey}`,
+  /** A group of the map on a PR's Agent tab. */
+  partGroup: (group: PartGroup, prKey: string) => `parts:${group}:${prKey}`,
   /** A group of links, the same on every PR. */
   links: (sourceId: string) => `links:${sourceId}`,
   checks: (kind: CheckKind) => `checks:${kind}`,

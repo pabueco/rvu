@@ -491,14 +491,14 @@ async function finishReview(run: ReviewRun, args: unknown): Promise<ToolReply> {
   return { text: 'Review finished. You can stop now.', isError: false }
 }
 
-/** In front of the viewer, so its news is no news to them: Agent › Findings on its PR, in a focused window. */
+/** In front of the viewer, so its news is no news to them: Agent › Breakdown or Findings on its PR, in a focused window. */
 function isWatched(prKey: string): boolean {
   const { currentPr, prTab } = useWorkspace()
   return (
     windowFocused.value &&
     currentPr.value?.key === prKey &&
     prTab.value === 'agent' &&
-    agentSegment.value === 'findings'
+    agentSegment.value !== 'questions'
   )
 }
 
@@ -584,12 +584,15 @@ const verdictOn = (prKey: string, threadKey: string) => latestVerdict(reviewsOf(
 const reviewContextOf = (prKey: string): ReviewContext | null =>
   reviewContext(reviewsOf(prKey), findings.findingsOf(prKey))
 
-/** From a notification or the Actions folder: Agent › Findings on the PR. */
-export function openReview(prKey: string) {
+/**
+ * From a notification or the Actions folder: Agent › Breakdown on the PR for a map-only review, else Findings.
+ * By the review it's about, not the PR's latest, which may have started since.
+ */
+export function openReview(prKey: string, reviewId: string) {
   const { openPr, prTab } = useWorkspace()
   openPr(prKey)
   prTab.value = 'agent'
-  void setAgentSegment('findings')
+  void setAgentSegment(find(reviewId)?.scope === 'map' ? 'breakdown' : 'findings')
 }
 
 /** Puts these in place of the reviews in memory, without storing them, and with none starting. For stories. */

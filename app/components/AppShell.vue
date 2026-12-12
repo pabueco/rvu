@@ -111,7 +111,10 @@ const list = computed(() => {
               <template v-if="agentSegment === 'findings'">
                 <AgentFinding v-if="selectedFinding" :finding="selectedFinding" />
               </template>
-              <AgentQuestionDetail v-else-if="selectedQuestion" :conversation="selectedQuestion" />
+              <AgentQuestionDetail
+                v-else-if="agentSegment === 'questions' && selectedQuestion"
+                :conversation="selectedQuestion"
+              />
             </template>
             <DetailThreadDetail v-else />
           </UDashboardPanel>

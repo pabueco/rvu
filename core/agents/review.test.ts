@@ -209,7 +209,7 @@ describe('reviewNews', () => {
 
 describe('notifications', () => {
   const pr = { number: 214, title: 'Add plans' }
-  const target = { kind: 'review', prKey: 'o/r#214' }
+  const target = { kind: 'review', prKey: 'o/r#214', reviewId: 'r1' }
   const done = endReview(withFinish(review(), finished), { exitCode: 0, stopped: false }, 'T')
   const failed = endReview(review(), { exitCode: 1, stopped: false }, 'T')
 

@@ -1,0 +1,179 @@
+import type { Part } from '@core/agents/parts'
+import type { Region } from '@core/agents/regions'
+import type { Review } from '@core/agents/review'
+import { thoroughReview } from './findings'
+import { prs } from './prs'
+import { minutesAgo } from './time'
+
+// A Thorough review of the rate-limit PR that broke it down first: its map, on the PR's files.
+
+const pr = prs.rateLimit
+const { baseOid, headOid } = pr
+const EXPORT = 'server/export.ts'
+const RATE_LIMIT = 'server/rateLimit.ts'
+const EXPORT_TEST = 'server/export.test.ts'
+
+const at = (version: 'base' | 'head', path: string, start: number, end: number, firstLine: string, role: string) =>
+  ({
+    path,
+    at: version,
+    commit: version === 'base' ? baseOid : headOid,
+    start,
+    end,
+    firstLine,
+    role,
+    changed: true,
+  }) satisfies Region
+
+const head = (path: string, start: number, end: number, firstLine: string, role: string) =>
+  at('head', path, start, end, firstLine, role)
+
+const capsExports: Part = {
+  id: 'p1',
+  kind: 'claim',
+  order: 1,
+  title: 'Caps exports at 10 a minute per token',
+  summary: 'A token bucket per token, refilled evenly over the minute.',
+  quote: 'Caps exports at 10 a minute per token.',
+  fit: { kind: 'matches' },
+  changes: [
+    head(RATE_LIMIT, 1, 20, '/** A token bucket per key: `perMinute` takes, refilled evenly. */', 'the bucket'),
+    head(EXPORT, 9, 9, '  const wait = limit.take(token)', 'the check'),
+  ],
+  moves: [],
+}
+
+const readsAfterCheck: Part = {
+  id: 'p2',
+  kind: 'claim',
+  order: 2,
+  title: 'Reads the orders only once the limit allows it',
+  summary: 'The query moved below the check, so a refused export costs no database time.',
+  quote: 'Refused exports never reach the database.',
+  fit: { kind: 'matches' },
+  changes: [],
+  moves: [
+    {
+      from: at('base', EXPORT, 6, 6, '  const rows = await db.orders.findMany({ where: { token } })', 'the query'),
+      to: head(EXPORT, 16, 16, '  const rows = await db.orders.findMany({ where: { token } })', 'the query'),
+      note: 'Below the check.',
+    },
+  ],
+}
+
+const answers429: Part = {
+  id: 'p3',
+  kind: 'claim',
+  order: 3,
+  title: 'Answers 429 with Retry-After in seconds',
+  summary: '',
+  quote: 'Over the limit, the API answers 429 with a Retry-After header in seconds.',
+  fit: { kind: 'partly', note: 'The body is plain text, where every other error is JSON.' },
+  changes: [head(EXPORT, 10, 14, '  if (wait > 0) {', 'the refusal')],
+  moves: [],
+}
+
+const logsRefusals: Part = {
+  id: 'p4',
+  kind: 'claim',
+  order: 4,
+  title: 'Logs each refused export',
+  summary: '',
+  quote: 'Refusals are logged, so we can tune the limit.',
+  fit: { kind: 'missing', note: 'Nothing logs a refused export.' },
+  changes: [],
+  moves: [],
+}
+
+const perServer: Part = {
+  id: 'p5',
+  kind: 'unmentioned',
+  title: 'The limit is per server, not shared between them',
+  summary: 'Each process keeps its own buckets, so two servers allow 20 a minute.',
+  changes: [head(EXPORT, 5, 5, 'const limit = rateLimit({ perMinute: 10 })', 'the limiter')],
+  moves: [],
+}
+
+const sharedBucket: Part = {
+  id: 'p6',
+  kind: 'unmentioned',
+  title: 'Requests without a token share one bucket',
+  summary: '',
+  changes: [head(RATE_LIMIT, 10, 10, "      const id = key ?? 'anonymous'", 'the shared bucket')],
+  moves: [],
+}
+
+const renamesCsv: Part = {
+  id: 'p7',
+  kind: 'mechanical',
+  mechanical: { kind: 'rename', from: 'buildCsv', to: 'toCsv' },
+  title: 'Renames buildCsv to toCsv',
+  summary: '',
+  changes: [
+    head(EXPORT, 2, 2, "import { toCsv } from './csv'", 'the import'),
+    head(EXPORT, 17, 17, '  return new Response(toCsv(rows), {', 'the call'),
+  ],
+  moves: [],
+}
+
+const importsLimit: Part = {
+  id: 'p8',
+  kind: 'mechanical',
+  mechanical: { kind: 'imports' },
+  title: 'Imports the rate limiter',
+  summary: '',
+  changes: [head(EXPORT, 3, 3, "import { rateLimit } from './rateLimit'", 'the import')],
+  moves: [],
+}
+
+const testsLimit: Part = {
+  id: 'p9',
+  kind: 'tests',
+  covers: ['p3'],
+  title: 'Tests the 429 over the limit',
+  summary: '',
+  changes: [
+    head(EXPORT_TEST, 8, 13, "it('answers 429 with Retry-After over the limit', async () => {", 'the test'),
+  ],
+  moves: [],
+}
+
+/** Board S3's map: four claims, two changes the description leaves out, two mechanical edits, and tests. */
+export const parts: Part[] = [
+  capsExports,
+  readsAfterCheck,
+  answers429,
+  logsRefusals,
+  perServer,
+  sharedBucket,
+  renamesCsv,
+  importsLimit,
+  testsLimit,
+]
+
+/** The Thorough review with its map done: the docs' lines are in no part, and the lock file is generated. */
+export const mapReview: Review = {
+  ...thoroughReview,
+  id: 'review-map',
+  runId: 'run-review-map',
+  sessionId: 'session-review-map',
+  scope: 'map-and-findings',
+  parts,
+  mapped: {
+    uncovered: [{ path: 'docs/limits.md', at: 'head', start: 3, end: 4 }],
+    generated: ['pnpm-lock.yaml'],
+  },
+}
+
+/** The same review two minutes in, with its first two parts reported. */
+export const runningMapReview: Review = {
+  ...mapReview,
+  startedAt: minutesAgo(2),
+  status: 'running',
+  endedAt: null,
+  exitCode: null,
+  finished: null,
+  parts: parts.slice(0, 2),
+  mapped: null,
+  readAt: null,
+}

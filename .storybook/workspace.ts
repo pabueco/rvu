@@ -16,6 +16,7 @@ import type { PrTab, Selection, StackTab } from '@core/views/selection'
 import { useActionRuns } from '~/composables/useActionRuns'
 import { useActivityPage } from '~/composables/useActivityPage'
 import { setFindings, useAgentFindings } from '~/composables/useAgentFindings'
+import { useAgentParts } from '~/composables/useAgentParts'
 import { setQuestions, useAgentQuestions } from '~/composables/useAgentQuestions'
 import { setReviews } from '~/composables/useAgentReviews'
 import { setHerdrInstalled } from '~/composables/useAgentRuns'
@@ -138,6 +139,7 @@ export function resetWorkspace() {
   setReviews([])
   setFindings([])
   useAgentFindings().selectedKey.value = null
+  useAgentParts().selectedPartId.value = null
   useWorktrees().worktrees.value = {}
   prFilesState.value = null
   stackFiles.value = null

@@ -1,6 +1,7 @@
 import type { BadgeProps } from '@nuxt/ui'
 import type { TurnStatus } from '@core/agents/conversation'
 import type { DismissReason, StatusEvent } from '@core/agents/findings'
+import type { FitKind, PartKind } from '@core/agents/parts'
 import type { PrState } from '@core/domain/prStatus'
 import type { CheckKind, ReviewVerdict } from '@core/domain/types'
 import type { DraftStatus } from '@core/drafts/drafts'
@@ -157,3 +158,18 @@ export const FINDING_MARK_BADGES = {
   addressed: FINDING_STATUS_BADGES.addressed,
   dismissed: FINDING_DECISION_BADGES.dismissed,
 } as const satisfies Record<FindingMark, Badge>
+
+/** How well the code does what a claim says. Neutral: Partly and Missing stand out by tone, as no color means this. */
+export const FIT_BADGES = {
+  matches: { icon: 'i-lucide-circle-check', color: 'neutral', text: 'text-muted' },
+  partly: { icon: 'i-lucide-contrast', color: 'neutral', text: 'text-toned' },
+  missing: { icon: 'i-lucide-circle-dashed', color: 'neutral', text: 'text-toned' },
+} as const satisfies Record<FitKind, Badge>
+
+/** A part of a review's map, by its kind. A claim's row leads with its number instead. */
+export const PART_ICONS = {
+  claim: 'i-lucide-quote',
+  unmentioned: 'i-lucide-circle-dot',
+  mechanical: 'i-lucide-wrench',
+  tests: 'i-lucide-flask-conical',
+} as const satisfies Record<PartKind, string>

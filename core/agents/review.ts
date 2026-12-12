@@ -173,7 +173,7 @@ export function reviewNotification(
   pr: { number: number; title: string },
   setting: NotificationSettings['runs'],
 ): NotificationContent | null {
-  const target = { kind: 'review', prKey: review.prKey } as const
+  const target = { kind: 'review', prKey: review.prKey, reviewId: review.id } as const
 
   if (review.status === 'done' && setting === 'always') {
     return { title: `Review done · ${reviewNews(review, toCheck)}`, body: pr.title, target }

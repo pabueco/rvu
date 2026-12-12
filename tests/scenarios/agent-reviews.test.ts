@@ -1258,4 +1258,101 @@ describe('breakdown', () => {
     expect(runFile(app, 2, 'since.txt')).toContain('+const pushed = true')
     expect(world.agents.started[2]!.stdin).toContain('since.txt is what changed since the last review, at h1.')
   })
+
+  /** A mechanical edit on `b.ts:2`, as p2. */
+  const mechanical = { id: 'p2', kind: 'mechanical', mechanical: 'other', title: 'Fixes a typo', changes: [checkLine] }
+
+  async function onBreakdown(app: App) {
+    await app.openPr(1)
+    await app.showTab('agent')
+    await app.showAgentSegment('breakdown')
+  }
+
+  it('Breakdown shows the newest map', async () => {
+    const { app } = await openWithMaps()
+    await app.runReview(1, 'm')
+    const mapRun = runIdOf(app, 0)
+    await call(app, mapRun, 'report_part', claim())
+    await call(app, mapRun, 'report_part', { id: 'p2', kind: 'unmentioned', title: 'Passes', changes: [checkLine] })
+    await call(app, mapRun, 'map_done', {})
+    await call(app, mapRun, 'finish_review', finish)
+    await end(app, mapRun, 0)
+
+    await reviewed(app)
+
+    expect(app.shownParts(1)).toEqual(['p1', 'p2'])
+
+    await app.runReview(1, 'm')
+    await call(app, runIdOf(app, 2), 'report_part', claim({ id: 'p3' }))
+
+    expect(app.shownParts(1)).toEqual(['p3'])
+  })
+
+  it('Mechanical and Tests start folded, and j and k skip them', async () => {
+    const { app } = await openWithMaps()
+    await app.runReview(1, 'h')
+    const runId = runIdOf(app, 0)
+    await call(app, runId, 'report_part', claim())
+    await call(app, runId, 'report_part', mechanical)
+    await onBreakdown(app)
+
+    expect(app.shownParts(1)).toEqual(['p1'])
+    expect(app.partGroupFolded(1, 'mechanical')).toBe(true)
+    expect(app.selectedPart()).toBe('p1')
+
+    await app.shortcut('nextThread')
+
+    expect(app.selectedPart()).toBe('p1')
+
+    await app.togglePartGroup(1, 'mechanical')
+
+    expect(app.shownParts(1)).toEqual(['p1', 'p2'])
+
+    await app.shortcut('nextThread')
+
+    expect(app.selectedPart()).toBe('p2')
+  })
+
+  it('a part lists the findings found on its lines', async () => {
+    const { app } = await openWithMaps()
+    await app.runReview(1, 'm')
+    const runId = runIdOf(app, 0)
+    await call(app, runId, 'report_part', claim())
+    await call(app, runId, 'map_done', {})
+    await call(app, runId, 'report_finding', finding())
+
+    await app.openPr(1)
+
+    expect(app.partFindings(1, 'p1')).toEqual(['f1'])
+  })
+
+  it('a map-only review’s notification opens Breakdown, even with a newer review going', async () => {
+    const { app, world } = await openWithMaps()
+    await app.focus(false)
+    await app.runReview(1, 'h')
+    const mapRun = runIdOf(app, 0)
+    await call(app, mapRun, 'report_part', claim())
+    await call(app, mapRun, 'map_done', {})
+    await call(app, mapRun, 'finish_review', finish)
+    await end(app, mapRun, 0)
+    await app.runReview(1, 't')
+
+    await app.clickNotification(0)
+
+    expect(app.agentSegment()).toBe('breakdown')
+
+    await app.focus(true)
+
+    // Breakdown counts as watching the review, so it's read, and the next one's news needs the viewer elsewhere.
+    expect(app.reviews(1)[0]!.readAt).not.toBeNull()
+    await app.showTab('conversation')
+    const thoroughRun = runIdOf(app, 1)
+    await call(app, thoroughRun, 'finish_review', finish)
+    await end(app, thoroughRun, 0)
+    expect(world.notifications).toHaveLength(2)
+
+    await app.clickNotification(1)
+
+    expect(app.agentSegment()).toBe('findings')
+  })
 })

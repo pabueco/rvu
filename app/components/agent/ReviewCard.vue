@@ -19,7 +19,7 @@ const stop = () => void attempt(() => stopReview(props.review.prKey))
 
 <template>
   <div class="flex items-center rounded-md border border-transparent transition-colors hover:bg-elevated/50">
-    <button type="button" class="flex-1 min-w-0 px-2.5 py-1.5 text-left" @click="openReview(review.prKey)">
+    <button type="button" class="flex-1 min-w-0 px-2.5 py-1.5 text-left" @click="openReview(review.prKey, review.id)">
       <slot />
       <span class="flex items-center gap-1.5 text-sm">
         <ActionsRunStatusIcon :status="card.status" />

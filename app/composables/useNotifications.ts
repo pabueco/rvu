@@ -96,7 +96,7 @@ function openClicked(id: number | undefined) {
   void showMainWindow()
   if (target.kind === 'run') void openRun(target.runId)
   else if (target.kind === 'question') openQuestion(target.conversationId)
-  else if (target.kind === 'review') openReview(target.prKey)
+  else if (target.kind === 'review') openReview(target.prKey, target.reviewId)
   else void useWorkspace().openFromOutside(target.kind === 'thread' ? target.threadKey : null)
 }
 

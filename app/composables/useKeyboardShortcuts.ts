@@ -1,12 +1,13 @@
 import { useHotkeys, type UseHotkeyDefinition } from '@tanstack/vue-hotkeys'
 import { sectionOf, type Finding } from '@core/agents/findings'
 import { canToggleResolved } from '@core/domain/types'
-import { isPage, isStackTab, type PrTab } from '@core/views/selection'
+import { isPage, isStackTab, type AgentSegment, type PrTab } from '@core/views/selection'
 import type { RoleFilter } from '@core/views/roleFilter'
 import { CONTENT_TEXT_SIZE, UI_ZOOM } from '~/lib/displaySize'
 import { SHORTCUTS, type ShortcutId } from '~/lib/shortcuts'
 import { useActivityPage } from './useActivityPage'
 import { useAgentFindings } from './useAgentFindings'
+import { useAgentParts } from './useAgentParts'
 import { useAgentQuestions } from './useAgentQuestions'
 import { useAppDialogs } from './useAppDialogs'
 import { useAttempt } from './useAttempt'
@@ -60,6 +61,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
   const files = useFiles()
   const questions = useAgentQuestions()
   const findings = useAgentFindings()
+  const parts = useAgentParts()
   const onScreen = useThreadAndFileOnScreen()
   const stacks = useStacks()
   const worktreesPage = useWorktreesPage()
@@ -115,6 +117,12 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
   // An addressed finding stays in Addressed whatever is decided, and its footer offers no decision.
   const decidable = (finding: Finding) => sectionOf(finding) !== 'addressed'
 
+  const agentSteps: Record<AgentSegment, (direction: 1 | -1) => void> = {
+    breakdown: parts.step,
+    findings: findings.step,
+    questions: questions.step,
+  }
+
   /** The list in front of the viewer, which `j`, `k` and `n` move through. */
   function listOnScreen(): { step: (direction: 1 | -1) => void; next: () => void } {
     if (stacks.prsShown.value) return { step: stacks.page.step, next: stacks.page.nextYours }
@@ -124,7 +132,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     if (selection.value.kind === 'worktrees') return { step: worktreesPage.step, next: () => {} }
     if (selection.value.kind === 'activity') return { step: activityPage.step, next: () => {} }
     if (selection.value.kind === 'pr' && prTab.value === 'agent') {
-      return { step: agentSegment.value === 'findings' ? findings.step : questions.step, next: () => {} }
+      return { step: agentSteps[agentSegment.value], next: () => {} }
     }
     if (selection.value.kind === 'folder' && selection.value.id === 'drafts')
       return { step: navigation.stepDraft, next: navigation.nextNeedingYou }

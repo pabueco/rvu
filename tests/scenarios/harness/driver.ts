@@ -25,6 +25,7 @@ import { entryKey } from '@core/views/runList'
 import type { CommentFilter, CommentMenu } from '@core/views/diffComments'
 import { decisionLine, rowDetail, type HandoffState } from '@core/views/findingList'
 import { filesOf } from '@core/views/fileTree'
+import { partOrder, type PartGroup } from '@core/views/partList'
 import type { AgentSegment, PrTab, StackTab } from '@core/views/selection'
 import type { WorktreeGroupId } from '@core/views/worktrees'
 import { mount, type VueWrapper } from '@vue/test-utils'
@@ -407,6 +408,16 @@ export interface App {
   latestVerdict(number: number, threadKey: string): { verdict: ThreadVerdict; review: Review } | null
   /** Use in a reply on a bot thread's verdict, in the agent's side panel. */
   useVerdictInReply(number: number, threadKey: string): Promise<void>
+  /** The ids of PR `o/r#<number>`'s newest map, as Agent › Breakdown lists them, leaving out folded groups. */
+  shownParts(number: number): string[]
+  /** The id of the part selected in Agent › Breakdown. */
+  selectedPart(): string | null
+  /** Clicks a group's header in Agent › Breakdown of PR `o/r#<number>`, which folds or opens it. */
+  togglePartGroup(number: number, group: PartGroup): Promise<void>
+  /** Whether a group of PR `o/r#<number>`'s parts is folded. */
+  partGroupFolded(number: number, group: PartGroup): boolean
+  /** The keys of the findings a part of the map shown lists, with PR `o/r#<number>` open. */
+  partFindings(number: number, partId: string): string[]
   /** The segment the Agent tab shows. */
   agentSegment(): AgentSegment
   /** Picks a segment of the Agent tab. */
@@ -702,6 +713,8 @@ async function startApp() {
   if (startFailures.length) throw new Error(`Startup failed: ${startFailures.map(errorText).join('; ')}`)
   // Not started by the app on its own: the reviews start it.
   const agentFindings = (await import('~/composables/useAgentFindings')).useAgentFindings()
+  // Started by Breakdown's list and the shortcuts, which a scenario doesn't mount.
+  const agentParts = (await import('~/composables/useAgentParts')).useAgentParts()
   return {
     workspace,
     preferences,
@@ -711,6 +724,7 @@ async function startApp() {
     agentQuestions,
     agentReviews,
     agentFindings,
+    agentParts,
     checkoutChooser,
   }
 }
@@ -814,6 +828,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     agentQuestions,
     agentReviews,
     agentFindings,
+    agentParts,
     checkoutChooser,
   } = started
 
@@ -1259,7 +1274,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
         entry => entry.kind === 'review' && entry.review.id === reviewId,
       )
       if (listed?.kind !== 'review') throw new Error(`No review ${reviewId} is listed`)
-      agentReviews.openReview(listed.review.prKey)
+      agentReviews.openReview(listed.review.prKey, listed.review.id)
       await settle()
     },
     // Agents
@@ -1430,6 +1445,24 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     async useVerdictInReply(number, threadKey) {
       await agentReviews.useVerdictInReply(snapshotOf(number).pr.key, threadKey)
       await settle()
+    },
+    shownParts(number) {
+      const prKey = snapshotOf(number).pr.key
+      const parts = agentParts.mapReviewOf(prKey)?.parts ?? []
+      return partOrder(parts, group => agentParts.isFolded(prKey, group)).map(part => part.id)
+    },
+    selectedPart: () => agentParts.selectedPartId.value,
+    async togglePartGroup(number, group) {
+      agentParts.toggleGroup(snapshotOf(number).pr.key, group)
+      await settle()
+    },
+    partGroupFolded: (number, group) => agentParts.isFolded(snapshotOf(number).pr.key, group),
+    partFindings(number, partId) {
+      const map = agentParts.shownMap.value
+      if (map?.prKey !== snapshotOf(number).pr.key) throw new Error(`PR ${number}'s map isn't shown`)
+      const part = map.parts.find(candidate => candidate.id === partId)
+      if (!part) throw new Error(`No part ${partId} in the map shown`)
+      return agentParts.partFindings(part).map(finding => finding.key)
     },
     agentSegment: () => preferences.agentSegment.value,
     async showAgentSegment(segment) {
