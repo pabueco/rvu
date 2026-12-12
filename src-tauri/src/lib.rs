@@ -415,30 +415,48 @@ async fn agent_run_dir_write(
     agent_runs::write_run_dir(&paths.runs, &run_id, &files).map(|dir| dir.display().to_string())
 }
 
+/// rvu's MCP server, or why it couldn't start. The app opens either way, since only agents need it.
+struct McpServer(Result<Mcp, String>);
+
+impl McpServer {
+    fn get(&self) -> Result<&Mcp, String> {
+        self.0
+            .as_ref()
+            .map_err(|error| format!("rvu's server for agents couldn't start: {error}"))
+    }
+}
+
 #[tauri::command]
-async fn mcp_port(mcp: State<'_, Mcp>) -> Result<u16, String> {
-    Ok(mcp.port())
+async fn mcp_port(mcp: State<'_, McpServer>) -> Result<u16, String> {
+    Ok(mcp.get()?.port())
 }
 
 #[tauri::command]
 async fn mcp_open(
-    mcp: State<'_, Mcp>,
+    mcp: State<'_, McpServer>,
     token: String,
     run_id: String,
     tools: Vec<Value>,
 ) -> Result<(), String> {
-    mcp.open(token, run_id, tools)
+    mcp.get()?.open(token, run_id, tools)
 }
 
+/// Without a server, no token was opened, so there's nothing to close.
 #[tauri::command]
-async fn mcp_close(mcp: State<'_, Mcp>, token: String) -> Result<(), String> {
-    mcp.close(&token);
+async fn mcp_close(mcp: State<'_, McpServer>, token: String) -> Result<(), String> {
+    if let Ok(mcp) = mcp.get() {
+        mcp.close(&token);
+    }
     Ok(())
 }
 
 #[tauri::command]
-async fn mcp_reply(mcp: State<'_, Mcp>, call_id: String, reply: ToolReply) -> Result<(), String> {
-    mcp.reply(&call_id, reply);
+async fn mcp_reply(
+    mcp: State<'_, McpServer>,
+    call_id: String,
+    reply: ToolReply,
+) -> Result<(), String> {
+    mcp.get()?.reply(&call_id, reply);
     Ok(())
 }
 
@@ -776,8 +794,12 @@ pub fn run() {
             let handle = app.handle().clone();
             let mcp = Mcp::start(&dir.join("mcp-port"), mcp::CALL_TIMEOUT, move |call| {
                 let _ = handle.emit_to(MAIN_WINDOW, "mcp-call", call);
-            })?;
-            app.manage(mcp);
+            })
+            .map_err(|error| {
+                eprintln!("The MCP server couldn't start: {error}");
+                error.to_string()
+            });
+            app.manage(McpServer(mcp));
 
             if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
                 fit_to_screen(&window);
