@@ -1355,6 +1355,34 @@ describe('breakdown', () => {
     expect(app.partFindings(1, 'p1')).toEqual(['f1'])
   })
 
+  it('asking about a part puts the part in the prompt', async () => {
+    const { app, world } = await openWithMaps()
+    await app.runReview(1, 'm')
+    const mapRun = runIdOf(app, 0)
+    await call(app, mapRun, 'report_part', claim())
+    await call(app, mapRun, 'map_done', {})
+    await call(app, mapRun, 'finish_review', finish)
+    await end(app, mapRun, 0)
+
+    const id = await app.askAgent(1, { partId: 'p1' }, 'Why 42?')
+    const askRun = runIdOf(app, 1)
+
+    expect(world.agents.started[1]!.stdin).toContain('Part: Changes the answer (PR #1, mapped at h1)')
+    expect(JSON.parse(world.agents.runDirs.get(askRun)?.['question.json'] ?? 'null')).toEqual({
+      kind: 'part',
+      id: 'p1',
+      title: 'Changes the answer',
+    })
+
+    await call(app, askRun, 'answer', answerOnLine)
+    await end(app, askRun, 0)
+    const again = await app.askAgent(1, { partId: 'p1' }, 'And if it is 41?')
+
+    expect(again).toBe(id)
+    expect(app.questions(1)).toHaveLength(1)
+    expect(app.questions(1)[0]!.turns.map(turn => turn.question)).toEqual(['Why 42?', 'And if it is 41?'])
+  })
+
   it('a map-only review’s notification opens Breakdown, even with a newer review going', async () => {
     const { app, world } = await openWithMaps()
     await app.focus(false)

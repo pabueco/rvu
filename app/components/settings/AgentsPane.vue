@@ -110,7 +110,7 @@ async function removeReviewType(id: string) {
   </SettingsSection>
 
   <SettingsSection v-if="agents.length" label="Questions">
-    <SettingsRow label="Questions use" description="Answers Ask agent on threads and lines.">
+    <SettingsRow label="Questions use" description="Answers Ask agent on threads, lines and parts.">
       <template #default="{ id }">
         <USelect :id="id" :model-value="chosen" :items="questionItems" class="w-56" @update:model-value="choose" />
       </template>

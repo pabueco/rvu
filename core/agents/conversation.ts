@@ -8,6 +8,8 @@ export type QuestionSubject =
   | { kind: 'thread'; threadKey: string }
   | { kind: 'lines'; anchor: NewCommentAnchor }
   | { kind: 'finding'; findingKey: string }
+  /** Part ids repeat across maps, so the review names the map. The title lets it read without the review. */
+  | { kind: 'part'; reviewId: string; partId: string; title: string }
 
 export type TurnStatus = 'queued' | 'running' | 'answered' | 'failed' | 'stopped' | 'interrupted'
 

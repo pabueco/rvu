@@ -38,4 +38,11 @@ describe('questionRows', () => {
 
     expect(questionRows([followUp, conversation('c', 'why?', 't')], () => null).map(row => row.id)).toEqual(['c'])
   })
+
+  it('lists a question about a part, about its title', () => {
+    const subject = { kind: 'part', reviewId: 'r1', partId: 'p1', title: 'Moves the CSV helpers' } as const
+    const aboutPart = newConversation('p', 'o/r#1', subject, newTurn('p-t', 'why?', 't'))
+
+    expect(questionRows([aboutPart], () => null).map(row => row.about)).toEqual(['part: Moves the CSV helpers'])
+  })
 })

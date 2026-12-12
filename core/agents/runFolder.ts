@@ -96,6 +96,9 @@ function authorKindOf(actor: Actor | null, viewer: string): 'you' | 'bot' | 'per
 export function questionFile(subject: QuestionSubject): Record<string, string> {
   if (subject.kind === 'thread') return { 'question.json': json({ kind: 'thread', id: subject.threadKey }) }
   if (subject.kind === 'finding') return { 'question.json': json({ kind: 'finding', key: subject.findingKey }) }
+  if (subject.kind === 'part') {
+    return { 'question.json': json({ kind: 'part', id: subject.partId, title: subject.title }) }
+  }
 
   const { path, place } = subject.anchor
   const lines = sideLines(place)

@@ -3,12 +3,14 @@ import type { Conversation } from '@core/agents/conversation'
 import type { Region } from '@core/agents/regions'
 import { lineSpan, pathWithLines, type LineSpan } from '@core/domain/codeLocation'
 import { previewOf } from '@core/domain/preview'
+import { PART_ICONS } from '~/lib/badges'
 
 /** Agent › Questions' right pane: what the question is about, quoted, then its conversation. */
 const props = defineProps<{ conversation: Conversation }>()
 
 const { remove, sessionCommandOf, openInHerdr, herdrInstalled } = useAgentQuestions()
 const { snapshots, findThread, openThread } = useWorkspace()
+const { shownMap, openPart } = useAgentParts()
 const { openFileIn } = useFiles()
 const attempt = useAttempt()
 const copy = useCopy()
@@ -73,6 +75,24 @@ const lines = computed(() => {
       : null
 
   return { path, span, region, base, head }
+})
+
+/**
+ * A part: its title, and its group's icon while its map is the one Breakdown shows, which is also when it
+ * can be opened there. A part of an older map keeps a neutral icon.
+ */
+const part = computed(() => {
+  const { subject } = props.conversation
+  if (subject.kind !== 'part') return null
+
+  const map = shownMap.value
+  const shown = map?.id === subject.reviewId ? map.parts.find(({ id }) => id === subject.partId) : undefined
+
+  return {
+    title: subject.title,
+    icon: shown ? PART_ICONS[shown.kind] : 'i-lucide-square-dashed',
+    open: shown ? () => openPart(props.conversation.prKey, subject.reviewId, subject.partId) : null,
+  }
 })
 
 function continueInHerdr() {
@@ -189,6 +209,28 @@ function copyPath(path: string, span: LineSpan | null) {
           :head="lines.head"
           code-only
         />
+      </AgentQuotedCard>
+
+      <AgentQuotedCard v-else-if="part" class="@container">
+        <div class="flex items-center gap-1.5 text-sm">
+          <UIcon :name="part.icon" class="size-4 shrink-0 text-muted" />
+          <span class="shrink-0 font-semibold text-toned">Part</span>
+          <span class="min-w-0 truncate text-toned select-text">{{ part.title }}</span>
+          <span class="flex-1" />
+          <AppTooltip v-if="part.open" text="Open in Breakdown">
+            <UButton
+              label="Open in Breakdown"
+              aria-label="Open in Breakdown"
+              icon="i-lucide-arrow-right"
+              size="sm"
+              variant="ghost"
+              color="neutral"
+              class="shrink-0"
+              :ui="{ label: '@max-[30rem]:hidden' }"
+              @click="part.open"
+            />
+          </AppTooltip>
+        </div>
       </AgentQuotedCard>
     </AgentConversation>
   </section>

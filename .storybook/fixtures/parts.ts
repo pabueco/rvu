@@ -5,6 +5,7 @@ import type { Review } from '@core/agents/review'
 import { fileTexts } from './files'
 import { findings, thoroughReview } from './findings'
 import { prs } from './prs'
+import { answeredTurn, prConversation, runningTurn } from './questions'
 import { minutesAgo } from './time'
 
 // A Thorough review of the rate-limit PR that broke it down first: its map, on the PR's files.
@@ -275,6 +276,33 @@ export const movesCsvHelpers: Part = {
     },
   ],
 }
+
+/** The map with the moved helpers among its claims, so a question about them opens in Breakdown. */
+export const mapWithMove: Review = { ...mapReview, parts: [...parts, movesCsvHelpers] }
+
+/** Asked about the moved helpers, and answered with the header line on both sides of the move. */
+export const partQuestion = prConversation(
+  'q-part',
+  { kind: 'part', reviewId: mapWithMove.id, partId: movesCsvHelpers.id, title: movesCsvHelpers.title },
+  [
+    answeredTurn(
+      runningTurn('t-part', 'Is dropping the byte order mark on purpose?', 12),
+      'It looks deliberate: the header line in `lib/csv.ts` [1] no longer starts with the `\\uFEFF` it had in `server/export.ts` [2], and it is the only line the move changed. Without it, Excel reads the file as ANSI, so names with accents come out garbled there.',
+      [
+        head(CSV, 10, 10, "  return columns.map(quote).join(',') + '\\n'", 'the header line now'),
+        at(
+          'base',
+          EXPORT,
+          49,
+          49,
+          "  return '\\uFEFF' + columns.map(quote).join(',') + '\\n'",
+          'the header line before',
+        ),
+      ],
+      11,
+    ),
+  ],
+)
 
 /** A claim whose move changed no line: quote() arrives in lib/csv.ts as it was at base. */
 export const movesQuote: Part = {

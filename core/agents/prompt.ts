@@ -126,12 +126,16 @@ export function followUpPrompt({
   ].join('\n\n')
 }
 
-/** What the question is about, for the prompt: threadForAgent, the finding as findingForAgent writes it, or the lines with their text. */
+/**
+ * What the question is about, for the prompt: threadForAgent, the finding as findingForAgent writes it, the
+ * part as partForAgent does, or the lines with their text.
+ */
 export function subjectText(
   subject: QuestionSubject,
-  context: { thread: ThreadView | null; lines: string | null; finding: string | null },
+  context: { thread: ThreadView | null; lines: string | null; finding: string | null; part: string | null },
 ): string {
   if (subject.kind === 'finding') return context.finding ?? 'A finding that is no longer on the PR.'
+  if (subject.kind === 'part') return context.part ?? 'A part that is no longer on the PR.'
 
   if (subject.kind === 'thread') {
     return context.thread ? threadForAgent(context.thread) : 'A thread that is no longer on the PR.'

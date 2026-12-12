@@ -136,14 +136,20 @@ describe('subjectText', () => {
   } as const
 
   it('gives lines with their place, version and text', () => {
-    expect(subjectText({ kind: 'lines', anchor }, { thread: null, lines: 'x\ny', finding: null })).toBe(
+    expect(subjectText({ kind: 'lines', anchor }, { thread: null, lines: 'x\ny', finding: null, part: null })).toBe(
       'a.ts:2-3 at BASE\n\n```\nx\ny\n```',
     )
   })
 
   it('is the finding as text', () => {
-    expect(subjectText({ kind: 'finding', findingKey: 'f1' }, { thread: null, lines: null, finding: 'TEXT' })).toBe(
-      'TEXT',
-    )
+    expect(
+      subjectText({ kind: 'finding', findingKey: 'f1' }, { thread: null, lines: null, finding: 'TEXT', part: null }),
+    ).toBe('TEXT')
+  })
+
+  it('is the part as text', () => {
+    const subject = { kind: 'part', reviewId: 'r1', partId: 'p1', title: 'Moves the CSV helpers' } as const
+
+    expect(subjectText(subject, { thread: null, lines: null, finding: null, part: 'TEXT' })).toBe('TEXT')
   })
 })

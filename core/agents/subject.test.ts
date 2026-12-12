@@ -49,6 +49,13 @@ describe('subject', () => {
     expect(subjectLabel(subject, null)).toBe('a finding')
   })
 
+  it('names a part by its title, with no place', () => {
+    const subject = { kind: 'part', reviewId: 'r1', partId: 'p1', title: 'Moves the CSV helpers' } as const
+
+    expect(subjectPlace(subject, null)).toBeNull()
+    expect(subjectLabel(subject, null)).toBe('part: Moves the CSV helpers')
+  })
+
   it('has no place for a thread not on code', () => {
     const thread = record({ kind: 'main', path: null, lineRange: null })
     const subject = { kind: 'thread', threadKey: thread.key } as const

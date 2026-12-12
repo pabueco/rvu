@@ -11,7 +11,13 @@ import type { ReviewType } from '@core/agents/reviewType'
 import { isUnread, runStatus, type RunStatus } from '@core/actions/run'
 import type { NotificationSettings } from '@core/domain/notifications'
 import { editKey, editTargetOf, isNewComment, newDescriptionTarget, type DraftStatus } from '@core/drafts/drafts'
-import { canResolve, type CommentPlace, type ReactionContent, type ReviewVerdict } from '@core/domain/types'
+import {
+  canResolve,
+  type CommentPlace,
+  type PullRequest,
+  type ReactionContent,
+  type ReviewVerdict,
+} from '@core/domain/types'
 import { plural } from '@core/domain/words'
 import { useCopy } from '~/composables/useCopy'
 import type { SeenState } from '@core/domain/fileSeen'
@@ -318,10 +324,17 @@ export interface App {
   // Agents
   /** The person's agents, as Settings defines them, and the one questions use. */
   defineAgents(agents: Agent[], questionAgentId?: string): Promise<void>
-  /** Ask agent on a thread, or on lines of the new side, of PR `o/r#<number>`. Gives the conversation's id. */
+  /**
+   * Ask agent on a thread, a finding, a part of the map Breakdown shows, or lines of the new side, of PR
+   * `o/r#<number>`. Gives the conversation's id.
+   */
   askAgent(
     number: number,
-    subject: { threadKey: string } | { findingKey: string } | { path: string; start: number; end: number },
+    subject:
+      | { threadKey: string }
+      | { findingKey: string }
+      | { partId: string }
+      | { path: string; start: number; end: number },
     question: string,
   ): Promise<string>
   /** Ask agent in a new comment's box, with the text it holds. Gives the conversation's id. */
@@ -862,6 +875,27 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     if (!found) throw new Error(`No finding ${key} on PR ${number}`)
     return found
   }
+  /** What Ask agent is about. A part is one of the map Breakdown shows for the PR. */
+  const askedSubject = (pullRequest: PullRequest, subject: Parameters<App['askAgent']>[1]): QuestionSubject => {
+    if ('threadKey' in subject) return { kind: 'thread', threadKey: subject.threadKey }
+    if ('findingKey' in subject) return { kind: 'finding', findingKey: subject.findingKey }
+    if ('partId' in subject) {
+      const map = agentParts.mapReviewOf(pullRequest.key)
+      const part = map?.parts.find(({ id }) => id === subject.partId)
+      if (!map || !part) throw new Error(`No part ${subject.partId} on ${pullRequest.key}`)
+      return { kind: 'part', reviewId: map.id, partId: part.id, title: part.title }
+    }
+
+    const { path, start, end } = subject
+    return {
+      kind: 'lines',
+      anchor: {
+        path,
+        place: { subject: 'lines', side: 'new', startSide: 'new', start, end },
+        commit: pullRequest.headOid,
+      },
+    }
+  }
   /** Commands act on the PR on screen, which stays put when it's already the one. */
   const showPr = async (number: number) => {
     if (workspace.currentPr.value?.number === number) return
@@ -1285,19 +1319,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     },
     async askAgent(number, subject, question) {
       const pullRequest = snapshotOf(number).pr
-      const asked: QuestionSubject =
-        'threadKey' in subject
-          ? { kind: 'thread', threadKey: subject.threadKey }
-          : 'findingKey' in subject
-            ? { kind: 'finding', findingKey: subject.findingKey }
-            : {
-                kind: 'lines',
-                anchor: {
-                  path: subject.path,
-                  place: { subject: 'lines', side: 'new', startSide: 'new', start: subject.start, end: subject.end },
-                  commit: pullRequest.headOid,
-                },
-              }
+      const asked = askedSubject(pullRequest, subject)
       const id = await agentQuestions.ask(pullRequest, asked, question)
       await settle()
       return id

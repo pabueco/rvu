@@ -132,6 +132,12 @@ describe('questionFile', () => {
     expect(read(questionFile({ kind: 'finding', findingKey: 'f1' }))).toEqual({ kind: 'finding', key: 'f1' })
   })
 
+  it('names a part by its id and title', () => {
+    const subject = { kind: 'part', reviewId: 'r1', partId: 'p1', title: 'Moves the CSV helpers' } as const
+
+    expect(read(questionFile(subject))).toEqual({ kind: 'part', id: 'p1', title: 'Moves the CSV helpers' })
+  })
+
   it('names lines by their place', () => {
     const anchor = {
       path: 'a.ts',

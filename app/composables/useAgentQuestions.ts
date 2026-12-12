@@ -25,6 +25,7 @@ import {
   type TurnRun,
 } from '@core/agents/conversation'
 import { findingForAgent, findingPlace } from '@core/agents/findingText'
+import { partForAgent } from '@core/agents/partText'
 import { fillSession, sessionCommand } from '@core/agents/variables'
 import { reportedSession, type ToolCall, type ToolReply } from '@core/agents/mcp'
 import { followUpPrompt, questionPrompt, subjectText } from '@core/agents/prompt'
@@ -37,7 +38,8 @@ import { errorText } from '~/lib/errorText'
 import { nowIso } from '~/lib/time'
 import { herdrOpenTab } from '~/platform/agents'
 import { openFinding, useAgentFindings } from './useAgentFindings'
-import { useAgentReviews } from './useAgentReviews'
+import { useAgentParts } from './useAgentParts'
+import { allReviews, useAgentReviews } from './useAgentReviews'
 import { needsCheckout, useAgentRuns, type RunSetup } from './useAgentRuns'
 import { useDrafts } from './useDrafts'
 import { notify } from './useNotifications'
@@ -83,10 +85,17 @@ const followUpOf = (prKey: string, findingKey: string) =>
     ({ prKey: key, subject }) => key === prKey && subject.kind === 'finding' && subject.findingKey === findingKey,
   ) ?? null
 
+/** A part's one conversation. Every map numbers its parts from p1, so the review tells them apart. */
+const conversationOfPart = (reviewId: string, partId: string) =>
+  conversations.value.find(
+    ({ subject }) => subject.kind === 'part' && subject.reviewId === reviewId && subject.partId === partId,
+  ) ?? null
+
 /** The conversation a new message on this subject goes to, or null when it starts one. */
 function existingOf(prKey: string, subject: QuestionSubject): Conversation | null {
   if (subject.kind === 'thread') return conversationOfThread(subject.threadKey)
   if (subject.kind === 'finding') return followUpOf(prKey, subject.findingKey)
+  if (subject.kind === 'part') return conversationOfPart(subject.reviewId, subject.partId)
   return null
 }
 
@@ -125,16 +134,26 @@ const prQuestions = computed(() => {
 /** The current PR's question Agent › Questions shows. */
 const selectedQuestion = computed(() => prQuestions.value.find(c => c.id === selectedId.value) ?? null)
 
-/** The follow-up of the finding Agent › Findings shows, or null while another segment does. */
+/**
+ * The conversation shown under the selected item: the finding's follow-up on Agent › Findings, or the part's
+ * on Agent › Breakdown. Null while another segment shows.
+ */
 const shownFollowUp = computed(() => {
   const { currentPr, prTab } = useWorkspace()
-  const key = useAgentFindings().selectedKey.value
-  if (!currentPr.value || !key || prTab.value !== 'agent' || agentSegment.value !== 'findings') return null
+  if (!currentPr.value || prTab.value !== 'agent') return null
 
-  return followUpOf(currentPr.value.key, key)
+  if (agentSegment.value === 'findings') {
+    const key = useAgentFindings().selectedKey.value
+    return key ? followUpOf(currentPr.value.key, key) : null
+  }
+  if (agentSegment.value === 'breakdown') {
+    const { shownMap, selectedPartId } = useAgentParts()
+    return shownMap.value && selectedPartId.value ? conversationOfPart(shownMap.value.id, selectedPartId.value) : null
+  }
+  return null
 })
 
-/** The questions on screen: the panel's while it shows, the one Agent › Questions shows, and the shown finding's. */
+/** The questions on screen: the panel's while it shows, the one Agent › Questions shows, and the shown finding's or part's. */
 const onScreen = computed(() => {
   const open = panel.value
   const inPanel = open && mountedPanels.value > 0 ? panelConversation(open) : null
@@ -273,19 +292,29 @@ async function promptFor(
 
 async function contextOf(prKey: string, subject: QuestionSubject, setup: RunSetup) {
   if (subject.kind === 'thread') {
-    return { thread: useWorkspace().findThread(subject.threadKey), lines: null, finding: null }
+    return { thread: useWorkspace().findThread(subject.threadKey), lines: null, finding: null, part: null }
   }
   if (subject.kind === 'finding') {
-    return { thread: null, lines: null, finding: findingTextOf(prKey, subject.findingKey, setup) }
+    return { thread: null, lines: null, finding: findingTextOf(prKey, subject.findingKey, setup), part: null }
+  }
+  if (subject.kind === 'part') {
+    return { thread: null, lines: null, finding: null, part: partTextOf(subject, setup) }
   }
 
-  return { thread: null, lines: await linesOf(subject.anchor, setup), finding: null }
+  return { thread: null, lines: await linesOf(subject.anchor, setup), finding: null, part: null }
 }
 
 /** The finding as the prompt gives it, with no code: the agent has the checkout to read. Null once it's gone. */
 function findingTextOf(prKey: string, findingKey: string, { pr }: RunSetup): string | null {
   const finding = useAgentFindings().findingOf(prKey, findingKey)
   return finding && findingForAgent(finding, pr, () => null)
+}
+
+/** The part as the prompt gives it, from the review whose map it's in. Null once either is gone. */
+function partTextOf({ reviewId, partId }: { reviewId: string; partId: string }, { pr }: RunSetup): string | null {
+  const review = allReviews.value.find(({ id }) => id === reviewId)
+  const part = review?.parts.find(({ id }) => id === partId)
+  return review && part ? partForAgent(part, review, pr) : null
 }
 
 async function linesOf({ path, place }: NewCommentAnchor, setup: RunSetup): Promise<string | null> {
@@ -338,9 +367,10 @@ function notifyEnd(conversation: Conversation, turnId: string) {
   if (notification) notify(notification)
 }
 
-/** "a.ts:3", or the PR's title for a thread not on code. */
+/** "a.ts:3", a part's title, or the PR's title for a thread not on code. */
 function placeOf({ subject, prKey }: Conversation): string {
   const { findThread, snapshots } = useWorkspace()
+  if (subject.kind === 'part') return subject.title
   if (subject.kind === 'finding') {
     const finding = useAgentFindings().findingOf(prKey, subject.findingKey)
     if (finding) return findingPlace(finding)
@@ -536,6 +566,7 @@ export function useAgentQuestions() {
     panelConversation,
     conversationOfThread,
     followUpOf,
+    conversationOfPart,
     blocker,
     ask,
     askAgain,
