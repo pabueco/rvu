@@ -14,6 +14,10 @@ export class FakeAgents {
   worktrees = new Map<string, AgentWorktree>()
   prepared: { repo: string; number: number; head: string; moveToHead: boolean }[] = []
   removed: string[] = []
+  /** The folders the app took a snapshot of. */
+  snapshots: string[] = []
+  /** The commit the next snapshot makes, which the fake history should have. Without one, the folder's HEAD. */
+  nextSnapshot: string | null = null
   started: AgentRunSpec[] = []
   /** What the app wrote into each run's folder, by run id. */
   runDirs = new Map<string, Record<string, string>>()
@@ -51,6 +55,15 @@ export class FakeAgents {
     const worktree = existing && !moveToHead ? existing : { path: `${this.root}/${repo}/${number}`, head }
     this.worktrees.set(key, worktree)
     return { ...worktree }
+  }
+
+  /** A folder with nothing uncommitted has its HEAD's files, which a snapshot of it holds. */
+  // fallow-ignore-next-line unused-class-member
+  snapshot(folder: string, head: string | null): string {
+    this.snapshots.push(folder)
+    const commit = this.nextSnapshot ?? head
+    if (!commit) throw new Error('fatal: not a git repository (or any of the parent directories): .git')
+    return commit
   }
 
   // fallow-ignore-next-line unused-class-member

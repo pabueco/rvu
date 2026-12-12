@@ -8,6 +8,7 @@ export const agentWorktreePrepare: typeof real.agentWorktreePrepare = () =>
 export const agentWorktreeRemove: typeof real.agentWorktreeRemove = async () => {}
 export const agentWorktreesList: typeof real.agentWorktreesList = async () => []
 export const agentWorktreesRoot: typeof real.agentWorktreesRoot = async () => '/rvu-data/worktrees'
+export const agentSnapshot: typeof real.agentSnapshot = () => Promise.reject(new Error('Not available in Storybook'))
 
 // No agent runs: a question shows only what its story seeds.
 export const agentRunStart: typeof real.agentRunStart = () => Promise.reject(new Error('Not available in Storybook'))

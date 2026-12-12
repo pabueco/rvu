@@ -1,0 +1,233 @@
+//! Snapshots of the user's own folder, where agents on their own PR run.
+//!
+//! Everything goes through a temporary index, so the folder's files, index, stash and refs
+//! stay as they were. The commit is only in the object store, where nothing points at it.
+
+use crate::tools::{git_checked, git_command, run_git};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
+
+/// `git add -A` hashes every changed file, which takes a while in a big repo.
+const SNAPSHOT_TIMEOUT: Duration = Duration::from_secs(60);
+
+const HOOKS_OFF: &str = "core.hooksPath=/dev/null";
+
+/// An identity of rvu's own, so a folder without one set can still be snapshotted.
+const IDENTITY: [(&str, &str); 4] = [
+    ("GIT_AUTHOR_NAME", "rvu"),
+    ("GIT_AUTHOR_EMAIL", "rvu@localhost"),
+    ("GIT_COMMITTER_NAME", "rvu"),
+    ("GIT_COMMITTER_EMAIL", "rvu@localhost"),
+];
+
+/// A file in the temp folder, removed when dropped, whatever happened meanwhile.
+struct TempFile(PathBuf);
+
+impl TempFile {
+    fn new() -> Self {
+        static COUNT: AtomicU64 = AtomicU64::new(0);
+        let n = COUNT.fetch_add(1, Ordering::Relaxed);
+        let name = format!("rvu-snapshot-index-{}-{n}", std::process::id());
+        Self(std::env::temp_dir().join(name))
+    }
+}
+
+impl Drop for TempFile {
+    fn drop(&mut self) {
+        let _ = fs::remove_file(&self.0);
+    }
+}
+
+/// Git in the folder, with hooks off and the temporary index.
+fn git(folder: &str, index: &Path, args: &[&str]) -> Result<String, String> {
+    let mut cmd = git_command(folder);
+    cmd.env("GIT_INDEX_FILE", index)
+        .envs(IDENTITY)
+        .args(["-c", HOOKS_OFF])
+        .args(args);
+    run_git(cmd, SNAPSHOT_TIMEOUT).map(|out| out.trim().to_owned())
+}
+
+/// A commit of the folder's files as they are, tracked, changed and untracked (not ignored), with HEAD as
+/// its parent. Made through a temporary index, so the folder, its index, stash and refs stay as they were.
+pub fn snapshot(folder: &str) -> Result<String, String> {
+    let index = TempFile::new();
+
+    // Starting from a copy of the folder's index, its stat cache saves rehashing unchanged files.
+    // Asked without the temporary index, as `--git-path index` gives `GIT_INDEX_FILE` when it's set.
+    let own_index = git_checked(
+        folder,
+        &["-c", HOOKS_OFF, "rev-parse", "--git-path", "index"],
+        SNAPSHOT_TIMEOUT,
+    )?;
+    let own_index = Path::new(folder).join(own_index.trim());
+    if own_index.exists() {
+        fs::copy(&own_index, &index.0).map_err(|e| e.to_string())?;
+    }
+
+    git(folder, &index.0, &["add", "-A"])?;
+    let tree = git(folder, &index.0, &["write-tree"])?;
+    git(
+        folder,
+        &index.0,
+        &[
+            "commit-tree",
+            "--no-gpg-sign",
+            &tree,
+            "-p",
+            "HEAD",
+            "-m",
+            "rvu snapshot",
+        ],
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::process::Command;
+
+    fn git(dir: &Path, args: &[&str]) -> String {
+        let out = git_output(dir, args);
+        assert!(
+            out.status.success(),
+            "git {args:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        String::from_utf8_lossy(&out.stdout).trim().to_owned()
+    }
+
+    fn git_output(dir: &Path, args: &[&str]) -> std::process::Output {
+        Command::new("git")
+            .arg("-C")
+            .arg(dir)
+            .args([
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@t",
+                "-c",
+                "commit.gpgsign=false",
+            ])
+            .args(args)
+            .output()
+            .unwrap()
+    }
+
+    fn temp_dir(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("rvu-snapshot-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    /// A repo with every kind of change: an edit not staged, a staged one, an untracked file,
+    /// an ignored one and a stash entry.
+    fn folder_with_changes(name: &str) -> PathBuf {
+        let folder = temp_dir(name).join("repo");
+        fs::create_dir_all(&folder).unwrap();
+        git(&folder, &["init", "-q", "-b", "main"]);
+        fs::write(folder.join("a.txt"), "one\n").unwrap();
+        fs::write(folder.join(".gitignore"), "ignored.txt\n").unwrap();
+        git(&folder, &["add", "-A"]);
+        git(&folder, &["commit", "-qm", "one"]);
+        add_changes(&folder);
+        folder
+    }
+
+    fn add_changes(folder: &Path) {
+        fs::write(folder.join("stashed.txt"), "stashed\n").unwrap();
+        git(folder, &["stash", "push", "-q", "-u"]);
+
+        fs::write(folder.join("b.txt"), "committed\n").unwrap();
+        git(folder, &["add", "b.txt"]);
+        git(folder, &["commit", "-qm", "b"]);
+        fs::write(folder.join("b.txt"), "staged\n").unwrap();
+        git(folder, &["add", "b.txt"]);
+
+        fs::write(folder.join("a.txt"), "edited\n").unwrap();
+        fs::write(folder.join("new.txt"), "new\n").unwrap();
+        fs::write(folder.join("ignored.txt"), "ignored\n").unwrap();
+    }
+
+    fn assert_holds_the_folder(folder: &Path, id: &str) {
+        assert_eq!(git(folder, &["show", &format!("{id}:a.txt")]), "edited");
+        assert_eq!(git(folder, &["show", &format!("{id}:b.txt")]), "staged");
+        assert_eq!(git(folder, &["show", &format!("{id}:new.txt")]), "new");
+        assert!(!git_output(folder, &["show", &format!("{id}:ignored.txt")])
+            .status
+            .success());
+        assert_eq!(
+            git(folder, &["rev-parse", &format!("{id}^")]),
+            git(folder, &["rev-parse", "HEAD"])
+        );
+    }
+
+    /// What the folder's git state reads as, including the index's bytes.
+    fn state_of(folder: &Path) -> (Vec<String>, Vec<u8>) {
+        let reads = [
+            // Without optional locks, so reading doesn't refresh the index it compares.
+            vec!["--no-optional-locks", "status", "--porcelain=v2"],
+            vec!["rev-parse", "HEAD"],
+            vec!["stash", "list"],
+            vec!["for-each-ref"],
+        ]
+        .iter()
+        .map(|args| git(folder, args))
+        .collect();
+        let index = folder.join(git(folder, &["rev-parse", "--git-path", "index"]));
+        (reads, fs::read(index).unwrap())
+    }
+
+    #[test]
+    fn snapshot_holds_the_folder_as_it_is() {
+        let folder = folder_with_changes("holds");
+
+        let id = snapshot(&folder.display().to_string()).unwrap();
+
+        assert_holds_the_folder(&folder, &id);
+    }
+
+    #[test]
+    fn snapshot_changes_nothing() {
+        let folder = folder_with_changes("nothing");
+        let before = state_of(&folder);
+
+        snapshot(&folder.display().to_string()).unwrap();
+
+        assert_eq!(state_of(&folder), before);
+        assert_eq!(git(&folder, &["stash", "list"]).lines().count(), 1);
+    }
+
+    #[test]
+    fn snapshot_works_in_a_linked_worktree() {
+        let main = folder_with_changes("linked");
+        let linked = main.parent().unwrap().join("linked");
+        git(
+            &main,
+            &[
+                "worktree",
+                "add",
+                "-q",
+                "-b",
+                "feature",
+                &linked.display().to_string(),
+                "HEAD~1",
+            ],
+        );
+        add_changes(&linked);
+
+        let id = snapshot(&linked.display().to_string()).unwrap();
+
+        assert_holds_the_folder(&linked, &id);
+    }
+
+    #[test]
+    fn snapshot_refuses_a_folder_that_isnt_a_repo() {
+        let folder = temp_dir("not-a-repo");
+
+        assert!(snapshot(&folder.display().to_string()).is_err());
+    }
+}

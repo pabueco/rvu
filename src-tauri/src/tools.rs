@@ -219,7 +219,7 @@ const GIT_DIFF_TIMEOUT: Duration = Duration::from_secs(20);
 const GIT_FETCH_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// `git` with the checkout set, and with English output, because it's parsed.
-fn git_command(checkout: &str) -> Command {
+pub(crate) fn git_command(checkout: &str) -> Command {
     let mut cmd = Command::new("git");
     cmd.env("PATH", child_path())
         .env("LC_ALL", "C")
@@ -237,6 +237,11 @@ pub(crate) fn git_checked(
 ) -> Result<String, String> {
     let mut cmd = git_command(checkout);
     cmd.args(args);
+    run_git(cmd, timeout)
+}
+
+/// Runs a `git_command` that's ready, as `git_checked` does.
+pub(crate) fn run_git(cmd: Command, timeout: Duration) -> Result<String, String> {
     let out = output_within(cmd, timeout).ok_or("git didn't start, or took too long.")?;
     if out.status.success() {
         return Ok(String::from_utf8_lossy(&out.stdout).into_owned());

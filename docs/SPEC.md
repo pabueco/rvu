@@ -319,6 +319,7 @@ A repo's checkout is often one of several folders it's checked out in. The app r
 - **Free to reuse:** a worktree whose PR is merged or closed, with nothing uncommitted and nothing committed since the PR closed, so nothing there would be lost. The repo's own checkout and detached ones never are. The rest are In use.
 - **PRs the app doesn't have:** a branch with no PR the app knows of is looked up on GitHub once, for its newest closed or merged PR from the repo itself rather than a fork. A closed PR the app has is read again once, since syncing only notices that it closed, not when or whether it was merged.
 - The app creates, moves and removes only its own worktrees, made for agents in its own folder (`<app data>/worktrees`). It never touches anyone else's; those are left to the user's terminal or their actions.
+- Agents on your own PR run in the folder that has it checked out, at a snapshot rvu commits with a temporary index, and only read and run tests there. The app still never changes a checkout's branch.
 
 ### Command bar
 

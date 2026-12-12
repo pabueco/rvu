@@ -226,7 +226,7 @@ async function promptFor(
   plan: RunPlan,
   setup: RunSetup,
 ): Promise<(runDir: string) => string> {
-  const { pr, base, head } = setup
+  const { pr, base, head, own } = setup
   if (plan.kind === 'continue') return runDir => followUpPrompt({ question, base, head, runDir })
 
   const context =
@@ -235,7 +235,7 @@ async function promptFor(
       : { thread: null, lines: await linesOf(subject.anchor, setup) }
   const about = subjectText(subject, context)
 
-  return runDir => questionPrompt({ pr, base, head, runDir, subject: about, question, earlier: plan.earlier })
+  return runDir => questionPrompt({ pr, base, head, own, runDir, subject: about, question, earlier: plan.earlier })
 }
 
 async function linesOf({ path, place }: NewCommentAnchor, setup: RunSetup): Promise<string | null> {

@@ -11,6 +11,7 @@ mod mcp;
 mod mouse_nav;
 mod runs;
 mod shell_env;
+mod snapshot;
 mod tools;
 #[cfg(target_os = "macos")]
 mod tray;
@@ -222,6 +223,14 @@ async fn agent_worktrees_list(
     tauri::async_runtime::spawn_blocking(move || agent_worktrees::list(&root))
         .await
         .map_err(|e| e.to_string())
+}
+
+/// A commit of the user's own folder as it is, which changes nothing in it.
+#[tauri::command]
+async fn agent_snapshot(folder: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || snapshot::snapshot(&folder))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -683,6 +692,7 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         agent_worktree_remove,
         agent_worktrees_list,
         agent_worktrees_root,
+        agent_snapshot,
         editor_open,
         herdr_available,
         herdr_open_tab,
@@ -744,6 +754,7 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         agent_worktree_remove,
         agent_worktrees_list,
         agent_worktrees_root,
+        agent_snapshot,
         editor_open,
         herdr_available,
         herdr_open_tab,

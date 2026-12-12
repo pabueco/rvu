@@ -2,6 +2,7 @@ import { prEnv } from '@core/actions/env'
 import type { Agent } from '@core/agents/agent'
 import type { Turn } from '@core/agents/conversation'
 import type { Region } from '@core/agents/regions'
+import type { PullRequest } from '@core/domain/types'
 import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
 import { anna, codeThread, comment, fileChange, me, pr, snapshot } from '@core/testing/builders'
 import { mount } from '@vue/test-utils'
@@ -16,6 +17,7 @@ import { addRepoToDb, createWorld } from './harness/world'
 
 const CHECKOUT = '/src/r'
 const WORKTREE = '/data/worktrees/o/r/1'
+const OWN_FOLDER = '/src/r-feature'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 const claude: Agent = {
@@ -41,10 +43,13 @@ const goodRegion = { path: 'a.ts', at: 'head', start: 3, end: 3, firstLine: 'con
 const goodAnswer = { text: 'It is fine [1].', regions: [goodRegion] }
 
 /**
- * The viewer's PR 1 with two threads on `a.ts`, the first on line 3, and its checkout's history: `h1`, and
- * `h2` once pushed. The checkout and the agents are set unless told otherwise.
+ * The viewer's PR 1 with two threads on `a.ts`, the first on line 3, and its checkout's history: `h1`, `h2`
+ * once pushed, and `snap`, a snapshot of a folder at `h1`. Anna's PR 2 is at `h2` when asked for. The checkout
+ * and the agents are set unless told otherwise.
  */
-async function openApp(options: { checkout?: boolean; agents?: Agent[]; unfetched?: string[] } = {}) {
+async function openApp(
+  options: { checkout?: boolean; agents?: Agent[]; unfetched?: string[]; annasPr?: boolean } = {},
+) {
   const world = createWorld()
   // The viewer's own, so its threads are read and Anna's messages need them.
   const pullRequest = pr(1, { title: 'Fix login', author: me })
@@ -59,11 +64,12 @@ async function openApp(options: { checkout?: boolean; agents?: Agent[]; unfetche
       ],
     }),
   )
+  if (options.annasPr) world.github.seed(snapshot(pr(2)))
   const changed = fileChange('a.ts', { patch: '@@ -3 +3 @@\n-const answer = 41\n+const answer = 42' })
   world.git.setHistory(CHECKOUT, {
     repo: 'o/r',
-    parents: { base: [], h1: ['base'], h2: ['h1'] },
-    diffs: { 'base..h1': [changed], 'base..h2': [changed] },
+    parents: { base: [], h1: ['base'], h2: ['h1'], snap: ['h1'] },
+    diffs: { 'base..h1': [changed], 'base..h2': [changed], 'base..snap': [changed] },
     files: { 'h1:a.ts': AT_H1, 'h2:a.ts': AT_H2 },
     unfetched: options.unfetched ?? [],
   })
@@ -73,6 +79,14 @@ async function openApp(options: { checkout?: boolean; agents?: Agent[]; unfetche
   if (options.checkout ?? true) await app.setCheckout('o/r', CHECKOUT)
   await app.defineAgents(options.agents ?? [claude])
   return { app, world, pullRequest, first, second }
+}
+
+/** The viewer has the PR's branch checked out in their own folder, beside the repo's checkout. */
+function checkOutInOwnFolder(app: App, pullRequest: PullRequest) {
+  app.world.git.setWorktrees(CHECKOUT, [
+    { path: CHECKOUT, head: 'base', branch: 'main' },
+    { path: OWN_FOLDER, head: pullRequest.headOid, branch: pullRequest.headRef },
+  ])
 }
 
 /** The agent calls rvu's answer tool in its run, and gets the app's reply. */
@@ -168,6 +182,32 @@ describe('asking', () => {
     })
     expect(question?.turns[0]!.question).toBe('Why 42?')
     expect(app.agentPanel()).toEqual({ kind: 'lines', prKey: pullRequest.key, conversationId: id })
+  })
+
+  it('a question on your own PR runs in your folder, at a snapshot', async () => {
+    const { app, world, pullRequest, first } = await openApp()
+    checkOutInOwnFolder(app, pullRequest)
+    world.agents.nextSnapshot = 'snap'
+
+    await app.askAgent(1, { threadKey: first.key }, 'Why 42?')
+
+    expect(world.agents.snapshots).toEqual([OWN_FOLDER])
+    expect(world.agents.prepared).toEqual([])
+    const started = world.agents.started[0]!
+    expect(started.cwd).toBe(OWN_FOLDER)
+    expect(started.env.RVU_HEAD_SHA).toBe('snap')
+    expect(started.stdin).toContain("the developer's own checkout")
+  })
+
+  it("someone else's PR checked out in your folder still runs in rvu's worktree", async () => {
+    const { app, world } = await openApp({ annasPr: true })
+    const annas = pr(2)
+    checkOutInOwnFolder(app, annas)
+
+    await app.askAgent(2, { path: 'a.ts', start: 3, end: 3 }, 'Why 42?')
+
+    expect(world.agents.prepared[0]).toMatchObject({ repo: 'o/r', number: 2, head: annas.headOid })
+    expect(world.agents.snapshots).toEqual([])
   })
 
   it('asking without an agent says why', async () => {

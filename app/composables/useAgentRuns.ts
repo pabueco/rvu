@@ -12,6 +12,7 @@ import {
   agentRunDirWrite,
   agentRunOutput,
   agentRunStart,
+  agentSnapshot,
   agentWorktreePrepare,
   agentWorktreeRemove,
   agentWorktreesList,
@@ -21,19 +22,24 @@ import {
   mcpReply,
   onAgentRunEnded,
   onMcpCall,
+  type AgentWorktree,
 } from '~/platform/agents'
 import type { RunEnded } from '~/platform/runs'
 import { usePreferences } from './usePreferences'
 import { useWorkspace } from './useWorkspace'
+import { useWorktrees } from './useWorktrees'
 import { historyOf } from './workspace/history'
 import { whenReady } from './workspace/services'
 import { stackContaining } from './workspace/views'
 
-/** Where a run works: rvu's worktree of the PR, at the head it's at, and the diff from the merge base. */
+/** Where a run works, at which head, and the diff from the merge base. */
 export interface RunSetup {
   runId: string
   pr: PullRequest
+  /** Where the agent runs: rvu's worktree of the PR, or the viewer's own folder that has their PR checked out. */
   worktree: string
+  /** In the viewer's own folder, at a snapshot: the agent may only read and run tests there. */
+  own: boolean
   base: string
   head: string
   files: FileChange[]
@@ -130,25 +136,48 @@ async function prepareRun(pr: PullRequest, moveToHead: boolean): Promise<RunSetu
   const checkout = checkouts.value[pr.repo]
   if (!checkout) throw new Error(needsCheckout(pr.repo))
 
-  const history = historyOf(pr.repo)
-  const unserved = await history.ensure([pr.headOid, pr.baseOid])
-  if (unserved.size > 0) throw new Error('Couldn’t fetch the PR’s commits: GitHub doesn’t serve them.')
+  const ownFolder = await ownFolderOf(pr)
+  const { path, head } = ownFolder
+    ? await snapshotFolder(pr, ownFolder)
+    : await prepareWorktree(pr, checkout, moveToHead)
 
-  const worktree = await onWorktree(pr.key, () =>
-    agentWorktreePrepare(checkout, pr.repo, pr.number, pr.headOid, moveToHead),
-  )
-  const base = await history.mergeBase(pr.baseOid, worktree.head)
-  const files = await history.diff(base, worktree.head)
+  const history = historyOf(pr.repo)
+  const base = await history.mergeBase(pr.baseOid, head)
+  const files = await history.diff(base, head)
 
   return {
     runId: crypto.randomUUID(),
     pr,
-    worktree: worktree.path,
+    worktree: path,
+    own: ownFolder !== null,
     base,
-    head: worktree.head,
+    head,
     files,
     changed: changedLines(files),
   }
+}
+
+/** The folder the viewer has their own PR checked out in. Someone else's PR runs in rvu's worktree wherever it's checked out. */
+async function ownFolderOf(pr: PullRequest): Promise<string | null> {
+  if (useWorkspace().roleOf.value(pr.key) !== 'mine') return null
+  return useWorktrees().checkedOutIn(pr)
+}
+
+async function ensureCommits(pr: PullRequest, commits: string[]) {
+  const unserved = await historyOf(pr.repo).ensure(commits)
+  if (unserved.size > 0) throw new Error('Couldn’t fetch the PR’s commits: GitHub doesn’t serve them.')
+}
+
+/** The viewer's folder as it is, uncommitted changes too, left untouched. Its head may be ahead of what's pushed. */
+async function snapshotFolder(pr: PullRequest, folder: string): Promise<AgentWorktree> {
+  await ensureCommits(pr, [pr.baseOid])
+  return { path: folder, head: await agentSnapshot(folder) }
+}
+
+/** rvu's worktree of the PR, at its head unless another run holds it. */
+async function prepareWorktree(pr: PullRequest, checkout: string, moveToHead: boolean): Promise<AgentWorktree> {
+  await ensureCommits(pr, [pr.headOid, pr.baseOid])
+  return onWorktree(pr.key, () => agentWorktreePrepare(checkout, pr.repo, pr.number, pr.headOid, moveToHead))
 }
 
 /** What the run folder says about the PR, from the local data. */
@@ -194,7 +223,7 @@ async function launchRun(setup: RunSetup, launch: AgentLaunch): Promise<boolean>
       command: launch.command,
       cwd: setup.worktree,
       env: {
-        // The worktree's head, which is the PR's only when no other run held it.
+        // The worktree's head, which is the PR's only when no other run held it, or the snapshot.
         ...prEnv({ ...pr, headOid: setup.head }),
         ...BACKGROUND_ENV,
         ...agentEnv({ sessionId: launch.sessionId, mcpUrl, mcpConfig: `${runDir}/mcp.json`, runDir }),

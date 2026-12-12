@@ -31,10 +31,16 @@ export const agentWorktreesList = (): Promise<{ repo: string; number: number }[]
 /** The folder rvu's own worktrees are in. */
 export const agentWorktreesRoot = (): Promise<string> => invoke('agent_worktrees_root')
 
+/**
+ * A commit of the folder's files as they are, uncommitted and untracked ones too, with HEAD as its parent.
+ * The folder, its index, stash and refs stay as they were.
+ */
+export const agentSnapshot = (folder: string): Promise<string> => invoke('agent_snapshot', { folder })
+
 export interface AgentRunSpec {
   runId: string
   command: string
-  /** rvu's worktree of the PR. */
+  /** rvu's worktree of the PR, or the viewer's own folder that has their PR checked out. */
   cwd: string
   /** Over the user's login environment. */
   env: Record<string, string>

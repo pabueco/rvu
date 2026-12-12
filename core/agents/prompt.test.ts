@@ -10,6 +10,7 @@ const input: QuestionPromptInput = {
   subject: 'plans.ts:12 (PR #7)',
   question: 'why the lock?',
   earlier: [],
+  own: false,
 }
 
 describe('questionPrompt', () => {
@@ -45,6 +46,15 @@ describe('questionPrompt', () => {
     expect(prompt).toContain('checked out at HEAD (hhhhhhh). BASE is the merge base (bbbbbbb)')
     expect(prompt).toContain('## The question is about\n\nplans.ts:12 (PR #7)')
     expect(prompt).toContain("## The question\n\nwhy the lock?\n\n## The PR's data, in /data/run 1\n")
+  })
+
+  it("in the viewer's own folder, the prompt says it's theirs and only to read", () => {
+    const prompt = questionPrompt({ ...input, own: true })
+
+    expect(prompt).toContain("the developer's own checkout")
+    expect(prompt).toContain('HEAD here means hhhhhhh')
+    expect(prompt).toContain("Don't change, commit or stash anything")
+    expect(prompt).not.toContain("rvu's own worktree")
   })
 
   it('puts earlier messages before the question, in order, when starting again', () => {

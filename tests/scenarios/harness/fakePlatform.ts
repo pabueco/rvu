@@ -101,6 +101,7 @@ export const agents = {
   agentWorktreeRemove: async (_checkout, repo, number) => currentWorld().agents.remove(repo, number),
   agentWorktreesList: async () => currentWorld().agents.list(),
   agentWorktreesRoot: async () => currentWorld().agents.root,
+  agentSnapshot: async folder => currentWorld().agents.snapshot(folder, currentWorld().git.headIn(folder)),
   agentRunStart: async spec => currentWorld().agents.start(spec),
   agentRunCancel: async runId => currentWorld().agents.cancel(runId),
   agentRunOutput: async runId => `The output of ${runId}`,
