@@ -268,7 +268,8 @@ async function continueInTerminal(finding: Finding) {
   await findings.agreeWith(finding, null)
 }
 
-const verdictOn = (prKey: string, threadKey: string) => latestVerdict(reviewsOf(prKey), threadKey)
+const verdictOn = (prKey: string, threadKey: string) =>
+  latestVerdict(reviewsOf(prKey), findings.findingsOf(prKey), threadKey)
 
 const reviewContextOf = (prKey: string): ReviewContext | null =>
   reviewContext(reviewsOf(prKey), findings.findingsOf(prKey))

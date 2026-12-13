@@ -98,8 +98,17 @@ describe('verdicts', () => {
     const r1 = withVerdict(review({ id: 'r1' }), verdict({ at: '2026-12-01T10:30:00Z' }))
     const r2 = withVerdict(review({ id: 'r2' }), verdict({ at: '2026-12-02T10:30:00Z' }))
 
-    expect(latestVerdict([r1, r2], 't1')?.review.id).toBe('r2')
-    expect(latestVerdict([r1, r2], 'other')).toBeNull()
+    expect(latestVerdict([r1, r2], [], 't1')?.review.id).toBe('r2')
+    expect(latestVerdict([r1, r2], [], 'other')).toBeNull()
+  })
+
+  it('a finding on the thread from a later review replaces the verdict', () => {
+    const r1 = withVerdict(review({ id: 'r1' }), verdict({ verdict: 'cant-tell', at: '2026-12-01T10:30:00Z' }))
+    const later = finding({ threadKey: 't1', found: { ...finding().found, at: '2026-12-02T10:30:00Z' } })
+    const earlier = finding({ threadKey: 't1', found: { ...finding().found, at: '2026-12-01T10:00:00Z' } })
+
+    expect(latestVerdict([r1], [later], 't1')).toBeNull()
+    expect(latestVerdict([r1], [earlier], 't1')?.review.id).toBe('r1')
   })
 })
 

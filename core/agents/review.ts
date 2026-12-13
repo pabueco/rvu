@@ -104,18 +104,26 @@ export const withFinish = (review: Review, finished: { summary: string; notCover
 
 export const isReviewUnread = (review: Review): boolean => review.endedAt !== null && review.readAt === null
 
+/**
+ * The newest verdict on a thread. A later review that finds the point holds reports a finding on the
+ * thread rather than a verdict, so a finding found after the verdict replaces it.
+ */
 export function latestVerdict(
   reviews: readonly Review[],
+  findings: readonly Finding[],
   threadKey: string,
 ): { verdict: ThreadVerdict; review: Review } | null {
   const all = reviews.flatMap(review =>
     review.verdicts.filter(verdict => verdict.threadKey === threadKey).map(verdict => ({ verdict, review })),
   )
-
-  return all.reduce<(typeof all)[number] | null>(
-    (newest, entry) => (newest === null || entry.verdict.at > newest.verdict.at ? entry : newest),
+  const newest = all.reduce<(typeof all)[number] | null>(
+    (latest, entry) => (latest === null || entry.verdict.at > latest.verdict.at ? entry : latest),
     null,
   )
+  if (!newest) return null
+
+  const raisedLater = findings.some(finding => finding.threadKey === threadKey && finding.found.at > newest.verdict.at)
+  return raisedLater ? null : newest
 }
 
 export interface ReviewContext {
