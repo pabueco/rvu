@@ -424,20 +424,12 @@ async fn agent_run_dir_write(
     agent_runs::write_run_dir(&paths.runs, &run_id, &files).map(|dir| dir.display().to_string())
 }
 
-/// rvu's MCP server, or why it couldn't start. The app opens either way, since only agents need it.
-struct McpServer(Result<Mcp, String>);
-
-impl McpServer {
-    fn get(&self) -> Result<&Mcp, String> {
-        self.0
-            .as_ref()
-            .map_err(|error| format!("rvu's server for agents couldn't start: {error}"))
-    }
-}
+/// rvu's MCP server, which agents report through.
+struct McpServer(Mcp);
 
 #[tauri::command]
 async fn mcp_port(mcp: State<'_, McpServer>) -> Result<u16, String> {
-    Ok(mcp.get()?.port())
+    Ok(mcp.0.port())
 }
 
 #[tauri::command]
@@ -447,15 +439,12 @@ async fn mcp_open(
     run_id: String,
     tools: Vec<Value>,
 ) -> Result<(), String> {
-    mcp.get()?.open(token, run_id, tools)
+    mcp.0.open(token, run_id, tools)
 }
 
-/// Without a server, no token was opened, so there's nothing to close.
 #[tauri::command]
 async fn mcp_close(mcp: State<'_, McpServer>, token: String) -> Result<(), String> {
-    if let Ok(mcp) = mcp.get() {
-        mcp.close(&token);
-    }
+    mcp.0.close(&token);
     Ok(())
 }
 
@@ -465,7 +454,7 @@ async fn mcp_reply(
     call_id: String,
     reply: ToolReply,
 ) -> Result<(), String> {
-    mcp.get()?.reply(&call_id, reply);
+    mcp.0.reply(&call_id, reply);
     Ok(())
 }
 
@@ -807,10 +796,7 @@ pub fn run() {
             let mcp = Mcp::start(&dir.join("mcp-port"), mcp::CALL_TIMEOUT, move |call| {
                 let _ = handle.emit_to(MAIN_WINDOW, "mcp-call", call);
             })
-            .map_err(|error| {
-                eprintln!("The MCP server couldn't start: {error}");
-                error.to_string()
-            });
+            .map_err(|error| format!("rvu's server for agents couldn't start: {error}"))?;
             app.manage(McpServer(mcp));
 
             if let Some(window) = app.get_webview_window(MAIN_WINDOW) {

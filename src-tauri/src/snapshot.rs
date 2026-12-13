@@ -22,8 +22,7 @@ const IDENTITY: [(&str, &str); 4] = [
     ("GIT_COMMITTER_EMAIL", "rvu@localhost"),
 ];
 
-/// A file in the temp folder, removed when dropped, whatever happened meanwhile. Its lock goes too:
-/// a `git add` killed at the timeout leaves one beside it.
+/// A file in the temp folder, removed when dropped, whatever happened meanwhile.
 struct TempFile(PathBuf);
 
 impl TempFile {
@@ -38,15 +37,7 @@ impl TempFile {
 impl Drop for TempFile {
     fn drop(&mut self) {
         let _ = fs::remove_file(&self.0);
-        let _ = fs::remove_file(lock_of(&self.0));
     }
-}
-
-/// The lock git takes beside an index while it writes it.
-fn lock_of(index: &Path) -> PathBuf {
-    let mut lock = index.as_os_str().to_owned();
-    lock.push(".lock");
-    PathBuf::from(lock)
 }
 
 /// The copy keeps the index's modified time: git rehashes the entries changed as late as the index
@@ -260,18 +251,6 @@ mod tests {
         let id = snapshot(&linked.display().to_string()).unwrap();
 
         assert_holds_the_folder(&linked, &id);
-    }
-
-    #[test]
-    fn the_temporary_index_takes_a_left_lock_along() {
-        let index = TempFile::new();
-        let lock = lock_of(&index.0);
-        fs::write(&index.0, "").unwrap();
-        fs::write(&lock, "").unwrap();
-
-        drop(index);
-
-        assert!(!lock.exists());
     }
 
     #[test]
