@@ -6,10 +6,9 @@ export interface AgentPreset {
   agent: Omit<Agent, 'id'>
 }
 
-// Claude Code runs on the personal subscription, and an API key in the environment can't switch it to API billing.
-const CLAUDE_START = 'env -u ANTHROPIC_API_KEY CLAUDE_CONFIG_DIR="$HOME/.claude-personal" claude -p'
-const CLAUDE_TERMINAL =
-  'env -u ANTHROPIC_API_KEY CLAUDE_CONFIG_DIR="$HOME/.claude-personal" claude --resume "$RVU_SESSION_ID"'
+// Claude Code runs on the user's subscription, and an API key in the environment would switch it to API billing.
+const CLAUDE_START = 'env -u ANTHROPIC_API_KEY claude -p'
+const CLAUDE_TERMINAL = 'env -u ANTHROPIC_API_KEY claude --resume "$RVU_SESSION_ID"'
 const CLAUDE_TOOLS =
   '--mcp-config "$RVU_MCP_CONFIG" --add-dir "$RVU_RUN_DIR" --allowedTools "mcp__rvu" --permission-mode bypassPermissions'
 

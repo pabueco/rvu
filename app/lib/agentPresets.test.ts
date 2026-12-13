@@ -12,7 +12,7 @@ describe('AGENT_PRESETS', () => {
       expect(agent.startCommand).toMatch(/^env -u (ANTHROPIC|OPENAI)_API_KEY /)
       expect(agent.terminalCommand).toMatch(/^env -u (ANTHROPIC|OPENAI)_API_KEY /)
       if (agent.startCommand.includes(' claude ')) {
-        expect(agent.startCommand).toContain('CLAUDE_CONFIG_DIR="$HOME/.claude-personal" claude -p ')
+        expect(agent.startCommand).toContain('env -u ANTHROPIC_API_KEY claude -p ')
       }
       expect(agent.startCommand).toMatch(/"\$RVU_MCP_(CONFIG|URL)"/)
     }
@@ -24,7 +24,7 @@ describe('AGENT_PRESETS', () => {
       expect(agent.startCommand).toContain('--session-id "$RVU_SESSION_ID"')
       expect(agent.continueCommand).toBe(agent.startCommand.replace('--session-id', '--resume'))
       expect(agent.terminalCommand).toBe(
-        'env -u ANTHROPIC_API_KEY CLAUDE_CONFIG_DIR="$HOME/.claude-personal" claude --resume "$RVU_SESSION_ID"',
+        'env -u ANTHROPIC_API_KEY claude --resume "$RVU_SESSION_ID"',
       )
     }
     expect(codex!.agent.continueCommand).toBe(
