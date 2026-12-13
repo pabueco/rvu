@@ -1,6 +1,6 @@
 import type { BadgeProps } from '@nuxt/ui'
 import type { TurnStatus } from '@core/agents/conversation'
-import type { DismissReason, StatusEvent } from '@core/agents/findings'
+import type { DismissReason } from '@core/agents/findings'
 import type { FitKind, PartKind } from '@core/agents/parts'
 import type { PrState } from '@core/domain/prStatus'
 import type { CheckKind, ReviewVerdict } from '@core/domain/types'
@@ -147,9 +147,7 @@ export const DISMISS_REASON_BADGES = {
 /** What a later review saw that a finding's pane calls out. */
 export const FINDING_STATUS_BADGES = {
   addressed: { icon: 'i-lucide-circle-check', color: 'neutral', text: 'text-muted' },
-  gone: { icon: 'i-lucide-circle-dashed', color: 'neutral', text: 'text-muted' },
-  worse: { icon: 'i-lucide-circle-alert', color: 'neutral', text: 'text-muted' },
-} as const satisfies Partial<Record<StatusEvent, Badge>>
+} as const satisfies Record<string, Badge>
 
 /** A finding row's mark, from the looks the pane and drafts already give these: a draft is the viewer's unsent writing. */
 export const FINDING_MARK_BADGES = {

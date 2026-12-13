@@ -172,8 +172,8 @@ describe('findings.json', () => {
   const read = (entries: Parameters<typeof findingsFile>[0]) =>
     JSON.parse(findingsFile(entries)['findings.json'] as string) as Record<string, unknown>[]
 
-  it('has each finding with its regions, and where they are now', () => {
-    const [entry] = read([{ finding: decided(null), now: [{ start: 8, end: 10 }, null] }])
+  it('has each finding with its regions, at the commit they were found at', () => {
+    const [entry] = read([decided(null)])
 
     expect(entry).toEqual({
       key: 'f1',
@@ -190,23 +190,17 @@ describe('findings.json', () => {
         { path: 'a.ts', at: 'head', start: 4, end: 6, role: 'r', commit: 'c1' },
         { path: 'b.ts', at: 'base', start: 1, end: 2, role: 's', commit: 'c0' },
       ],
-      regionsNow: [{ path: 'a.ts', at: 'head', start: 8, end: 10 }, null],
     })
   })
 
   it('has no reason or note for an agreed finding', () => {
-    const [entry] = read([{ finding: decided({ kind: 'agreed', at: 'T', handoff: null }), now: [null, null] }])
+    const [entry] = read([decided({ kind: 'agreed', at: 'T', handoff: null })])
 
     expect(entry).toMatchObject({ decision: 'agreed', reason: null, note: null })
   })
 
   it("words a dismissal's reason and keeps its note", () => {
-    const [entry] = read([
-      {
-        finding: decided({ kind: 'dismissed', at: 'T', reason: 'doesnt-matter', note: 'rare' }),
-        now: [null, null],
-      },
-    ])
+    const [entry] = read([decided({ kind: 'dismissed', at: 'T', reason: 'doesnt-matter', note: 'rare' })])
 
     expect(entry).toMatchObject({ decision: 'dismissed', reason: "it doesn't matter", note: 'rare' })
   })

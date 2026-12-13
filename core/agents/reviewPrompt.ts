@@ -98,9 +98,9 @@ function commentsSection({ type, judged }: Pick<ReviewPromptInput, 'type' | 'jud
 
 function earlierSection({ since, rebased }: Pick<ReviewPromptInput, 'since' | 'rebased'>): string {
   const rules = [
-    "- For each one the developer hasn't dismissed, check it at HEAD and call update_finding: addressed, with the code that fixes it; still_there; or gone, when the code it was about is no longer there. Code that only moved isn't addressed.",
-    "- Don't check dismissed ones again, and don't report them again in other words. Only if the PR made one clearly worse, call update_finding with worse, and say what changed.",
-    "- Before you report a new finding, compare it with every earlier one, dismissed ones too. If it's the same problem, name the earlier key in sameAs.",
+    "- For each one the developer hasn't dismissed, check it at HEAD. If the PR now fixes it, or the code it was about is gone, call mark_addressed with a note saying which, and the code that fixes it. Code that only moved isn't addressed. Leave the others alone.",
+    "- Don't check dismissed ones again.",
+    "- Before you report a new finding, compare it with every earlier one, dismissed ones too. If it's the same problem, name the earlier key in sameAs, and rvu keeps the earlier one.",
   ]
   if (since) rules.push(`- since.txt is what changed since the last review, at ${since}. Look hardest there.`)
   if (rebased) {
@@ -111,7 +111,7 @@ function earlierSection({ since, rebased }: Pick<ReviewPromptInput, 'since' | 'r
 
   return [
     '## Earlier findings',
-    `This PR was reviewed before. findings.json has the earlier findings: each one's key, the developer's decision and note, and its regions as found, with where rvu could carry them to HEAD.\n${rules.join('\n')}`,
+    `This PR was reviewed before. findings.json has the earlier findings: each one's key, the developer's decision and note, and its regions as found, at the commit they were found at.\n${rules.join('\n')}`,
   ].join('\n\n')
 }
 

@@ -3,7 +3,6 @@ import { isGenerated, type FileChange } from '../domain/prFiles'
 import { sameLogin } from '../domain/threadState'
 import type { ThreadView } from '../domain/threadView'
 import type { Actor, ConvEvent, PullRequest } from '../domain/types'
-import type { LineRegion } from '../domain/changeUnderThread'
 import type { QuestionSubject } from './conversation'
 import { numberedDiff } from './diff'
 import type { DismissReason, Finding } from './findings'
@@ -132,13 +131,11 @@ function decisionEntry({ decision }: Finding) {
   return { decision: decision ? 'agreed' : 'to check', reason: null, note: null }
 }
 
-/** findings.json: each earlier finding with the developer's decision, and where its regions are at the new head. */
-export function findingsFile(
-  entries: readonly { finding: Finding; now: (LineRegion | null)[] }[],
-): Record<string, string> {
+/** findings.json: each earlier finding with the developer's decision, and its regions as found, at their commit. */
+export function findingsFile(findings: readonly Finding[]): Record<string, string> {
   return {
     'findings.json': json(
-      entries.map(({ finding, now }) => ({
+      findings.map(finding => ({
         key: finding.key,
         kind: finding.kind,
         title: finding.title,
@@ -155,10 +152,6 @@ export function findingsFile(
           role,
           commit,
         })),
-        regionsNow: finding.regions.map((region, index) => {
-          const lines = now[index]
-          return lines ? { path: region.path, at: region.at, start: lines.start, end: lines.end } : null
-        }),
       })),
     ),
   }

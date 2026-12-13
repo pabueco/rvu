@@ -1,14 +1,11 @@
 import type { Agent } from '@core/agents/agent'
 import { numberedDiff } from '@core/agents/diff'
 import {
-  applyUpdate,
-  candidatesAt,
-  carryRegions,
+  earlierNamed,
   linkedThread,
-  matchEarlier,
+  markAddressed,
   newFinding,
   nextKey,
-  reportedAgain,
   sectionOf,
   type Finding,
   type ReviewPoint,
@@ -39,23 +36,21 @@ import {
 import { reviewPrompt } from '@core/agents/reviewPrompt'
 import {
   CHECK_THREAD_TOOL,
+  checkAddressed,
   checkFindingRegions,
-  checkUpdate,
   checkVerdictThread,
   FINISH_REVIEW_TOOL,
+  MARK_ADDRESSED_TOOL,
+  parseAddressed,
   parseFinding,
   parseFinish,
-  parseUpdate,
   parseVerdict,
   reportFindingTool,
-  UPDATE_FINDING_TOOL,
-  type FindingInput,
 } from '@core/agents/reviewTools'
 import { reviewAgent, reviewScope, type ReviewScope, type ReviewType } from '@core/agents/reviewType'
 import { findingsFile, verdictsFile } from '@core/agents/runFolder'
 import { subjectLabel } from '@core/agents/subject'
 import { fillSession, sessionCommand } from '@core/agents/variables'
-import type { LineRegion } from '@core/domain/changeUnderThread'
 import type { PullRequest } from '@core/domain/types'
 import { nowIso } from '~/lib/time'
 import { herdrOpenTab } from '~/platform/agents'
@@ -86,8 +81,6 @@ interface ReviewRun {
   type: ReviewType
   scope: ReviewScope
   setup: RunSetup
-  /** The earlier findings' regions, carried to the run's head, by key. */
-  carried: ReadonlyMap<string, (LineRegion | null)[]>
 }
 
 const NO_REVIEW_TYPES = 'Add a review type in Settings › Agents to run reviews'
@@ -185,23 +178,21 @@ async function launchOf(reviewId: string, type: ReviewType, agent: Agent, setup:
   const finds = scope !== 'map'
   // A map-only review looks for no findings, so what earlier reviews found is nothing to it.
   const earlier = finds ? findings.findingsOf(pr.key).filter(finding => sectionOf(finding) !== 'addressed') : []
-  const carried = finds ? await carryEarlier(earlier, setup) : new Map<string, (LineRegion | null)[]>()
   const since = finds ? await sinceLastReview(setup) : NO_SINCE
   const judged = finds && type.checkBotComments ? judgedThreads(reviewsOf(pr.key), threadsOf(pr.key)) : []
-  const run: ReviewRun = { reviewId, type, scope, setup, carried }
+  const run: ReviewRun = { reviewId, type, scope, setup }
   // A review is a new conversation, so it never continues a session.
   const sessionId = crypto.randomUUID()
 
-  const earlierNow = earlier.map(finding => ({ finding, now: carried.get(finding.key) ?? [] }))
   const files = {
-    ...(earlier.length > 0 ? findingsFile(earlierNow) : {}),
+    ...(earlier.length > 0 ? findingsFile(earlier) : {}),
     ...(since.head !== null ? { 'since.txt': since.text } : {}),
     ...(judged.length > 0 ? verdictsFile(judged) : {}),
   }
   const tools = [
     ...(maps ? [REPORT_PART_TOOL, MAP_DONE_TOOL] : []),
     ...(finds ? [reportFindingTool(type.kinds)] : []),
-    ...(earlier.length > 0 ? [UPDATE_FINDING_TOOL] : []),
+    ...(earlier.length > 0 ? [MARK_ADDRESSED_TOOL] : []),
     ...(finds && type.checkBotComments ? [CHECK_THREAD_TOOL] : []),
     FINISH_REVIEW_TOOL,
   ]
@@ -229,28 +220,6 @@ async function launchOf(reviewId: string, type: ReviewType, agent: Agent, setup:
     onEnd: end =>
       void endRun(reviewId, end).catch((e: unknown) => console.error('Couldn’t save how a review ended', e)),
   }
-}
-
-/** Each finding's regions carried to the run's head. Where git can't compare, such as with a head pushed over, they go as found. */
-async function carryEarlier(earlier: Finding[], setup: RunSetup): Promise<Map<string, (LineRegion | null)[]>> {
-  const history = historyOf(setup.pr.repo)
-  const newer = { base: setup.base, files: setup.files }
-
-  // Diffs are kept, so findings found at one head read it once.
-  async function diffsOf({ base, head }: ReviewPoint) {
-    const older = { base, files: await history.diff(base, head) }
-    const between = base === setup.base ? null : await history.diff(head, setup.head)
-    return { older, between }
-  }
-
-  async function carry(finding: Finding): Promise<(LineRegion | null)[]> {
-    const diffs = await diffsOf(finding.found).catch(() => null)
-    if (!diffs) return finding.regions.map(() => null)
-
-    return carryRegions(finding.regions, diffs.older, newer, diffs.between)
-  }
-
-  return new Map(await Promise.all(earlier.map(async finding => [finding.key, await carry(finding)] as const)))
 }
 
 interface Since {
@@ -330,8 +299,8 @@ async function reviewCall(run: ReviewRun, call: ToolCall): Promise<ToolReply> {
       return mapDone(run)
     case 'report_finding':
       return reportFinding(run, call.arguments)
-    case 'update_finding':
-      return updateFinding(run, call.arguments)
+    case 'mark_addressed':
+      return markFindingAddressed(run, call.arguments)
     case 'check_thread':
       return checkThread(run, call.arguments)
     case 'finish_review':
@@ -393,58 +362,41 @@ async function reportFinding(run: ReviewRun, args: unknown): Promise<ToolReply> 
   const checked = checkFindingRegions(input.regions, await runs.readRegions(run.setup, input.regions))
   if (!checked.ok) return refuse(checked.errors.join('\n'))
 
-  // parseFinding asks for at least one region.
-  const first = checked.regions[0]!
-  const earlier = await reportedBefore(run, input, first)
-  if (earlier) return { text: reportedAgainReply(earlier), isError: false }
-
   const prKey = run.setup.pr.key
+  const named = earlierNamed(input.sameAs, earlierOf(run))
+  if (!named.ok) return refuse(named.error)
+  if (named.finding) return { text: `That's ${named.finding.key}, on the list already: nothing added.`, isError: false }
+
   const at = nextKey(findings.findingsOf(prKey))
-  const threadKey = linkedThread(input.thread, first, threadsOf(prKey))
+  const threadKey = linkedThread(input.thread, threadsOf(prKey))
   await findings.add(newFinding({ ...input, regions: checked.regions }, { prKey, ...at }, pointOf(run), threadKey))
   return toolReply(checked, `Recorded as ${at.key}.`)
 }
 
-/** The earlier finding the report repeats, noted as reported again, or null for a new one. */
-async function reportedBefore(run: ReviewRun, input: FindingInput, first: Region): Promise<Finding | null> {
-  const prKey = run.setup.pr.key
-  const earlier = findings.findingsOf(prKey).filter(finding => isEarlier(run, finding))
-  const candidates = candidatesAt(earlier, run.setup.head, run.carried)
-  const repeated = matchEarlier({ kind: input.kind, sameAs: input.sameAs, first }, candidates)
-  if (!repeated) return null
+/** What earlier reviews found and nobody settled: what findings.json lists. Two findings of one review are two problems. */
+const earlierOf = (run: ReviewRun) =>
+  findings
+    .findingsOf(run.setup.pr.key)
+    .filter(finding => finding.found.reviewId !== run.reviewId && sectionOf(finding) !== 'addressed')
 
-  await findings.change(prKey, repeated.key, finding => reportedAgain(finding, pointOf(run)))
-  return repeated
-}
-
-/** Matching and updating are for what earlier reviews found: two findings of one review are two problems. */
-const isEarlier = (run: ReviewRun, finding: Finding) => finding.found.reviewId !== run.reviewId
-
-function reportedAgainReply({ key, decision }: Finding): string {
-  if (decision?.kind === 'dismissed')
-    return `That's ${key}, which the developer dismissed: noted, and it stays dismissed.`
-
-  return `That's ${key}, reported before: noted as still there. Use update_finding for earlier findings.`
-}
-
-async function updateFinding(run: ReviewRun, args: unknown): Promise<ToolReply> {
-  const parsed = parseUpdate(args)
+async function markFindingAddressed(run: ReviewRun, args: unknown): Promise<ToolReply> {
+  const parsed = parseAddressed(args)
   if (!parsed.ok) return refuse(parsed.error)
 
   const prKey = run.setup.pr.key
-  const update = parsed.value
-  const problem = checkUpdate(update, key => {
+  const input = parsed.value
+  const problem = checkAddressed(input.key, key => {
     const finding = findings.findingOf(prKey, key)
-    return finding && isEarlier(run, finding) ? sectionOf(finding) : null
+    return finding && finding.found.reviewId !== run.reviewId ? sectionOf(finding) : null
   })
   if (problem) return refuse(problem)
 
-  const checked = checkRegions(update.regions, await runs.readRegions(run.setup, update.regions))
+  const checked = checkRegions(input.regions, await runs.readRegions(run.setup, input.regions))
   if (!checked.ok) return refuse(checked.errors.join('\n'))
 
-  const updated = { status: update.status, note: update.note, regions: checked.regions }
-  await findings.change(prKey, update.key, finding => applyUpdate(finding, updated, pointOf(run)))
-  return toolReply(checked, `Updated ${update.key}.`)
+  const update = { note: input.note, regions: checked.regions }
+  await findings.change(prKey, input.key, finding => markAddressed(finding, update, pointOf(run)))
+  return toolReply(checked, `Marked ${input.key} addressed.`)
 }
 
 async function checkThread(run: ReviewRun, args: unknown): Promise<ToolReply> {

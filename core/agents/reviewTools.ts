@@ -30,11 +30,8 @@ export interface FindingInput {
   sameAs: string | null
 }
 
-export type UpdateStatus = 'addressed' | 'still_there' | 'gone' | 'worse'
-
-export interface UpdateInput {
+export interface AddressedInput {
   key: string
-  status: UpdateStatus
   note: string
   regions: RegionInput[]
 }
@@ -56,7 +53,6 @@ export interface FinishInput {
 /** How many snippets a finding or verdict draws. */
 const MAX_REGIONS = 8
 const SEVERITIES: readonly Severity[] = ['high', 'medium', 'low']
-const UPDATE_STATUSES: readonly UpdateStatus[] = ['addressed', 'still_there', 'gone', 'worse']
 
 const textSchema = (min: 0 | 1, description?: string) => ({
   type: 'string',
@@ -106,19 +102,18 @@ export function reportFindingTool(kinds: readonly FindingKind[]): McpTool {
   }
 }
 
-export const UPDATE_FINDING_TOOL: McpTool = {
-  name: 'update_finding',
+export const MARK_ADDRESSED_TOOL: McpTool = {
+  name: 'mark_addressed',
   description:
-    'Say what became of an earlier finding from findings.json, by its key: addressed (with the code that fixes it), still_there, gone (the code it was about is no longer there), or worse (only for one the developer dismissed).',
+    "Mark an earlier finding from findings.json addressed, by its key: the PR now fixes it, or the code it was about is gone. Say which in the note, and point at the code that fixes it, if any. Leave the ones that aren't fixed alone.",
   inputSchema: {
     type: 'object',
     properties: {
       key: { type: 'string', minLength: 1 },
-      status: { type: 'string', enum: UPDATE_STATUSES },
       note: textSchema(1),
       regions: regionsSchema(0),
     },
-    required: ['key', 'status', 'note', 'regions'],
+    required: ['key', 'note'],
   },
 }
 
@@ -200,22 +195,20 @@ export function parseFinding(args: unknown, kinds: readonly FindingKind[]): Pars
   }
 }
 
-export function parseUpdate(args: unknown): Parsed<UpdateInput> {
+export function parseAddressed(args: unknown): Parsed<AddressedInput> {
   const input = fieldsOf(args)
   const key = textOf(input.key)
-  const status = UPDATE_STATUSES.find(candidate => candidate === input.status)
   const note = textOf(input.note)
-  const regions = parseRegions(input.regions, 'regions', { min: 0, max: MAX_REGIONS })
+  const regions = parseRegions(input.regions ?? [], 'regions', { min: 0, max: MAX_REGIONS })
   const errors: string[] = []
 
   if (key === '') errors.push('key is missing: the key of the earlier finding.')
-  if (!status) errors.push('status must be "addressed", "still_there", "gone" or "worse".')
-  errors.push(...missingErrors('note', note, 'say what you found'))
+  errors.push(...missingErrors('note', note, 'say what fixed it, or that the code is gone'))
   errors.push(...regions.errors)
 
-  if (errors.length > 0 || !status) return failed(errors)
+  if (errors.length > 0) return failed(errors)
 
-  return { ok: true, value: { key, status, note, regions: regions.regions } }
+  return { ok: true, value: { key, note, regions: regions.regions } }
 }
 
 export function parseVerdict(args: unknown): Parsed<VerdictInput> {
@@ -263,27 +256,22 @@ export function checkFindingRegions(
   }
 }
 
-/** Null when the update fits the finding the key names; else why not. */
-export function checkUpdate(
-  update: UpdateInput,
+/** Null when the key names an earlier open finding; else why it can't be marked addressed. */
+export function checkAddressed(
+  key: string,
   sectionOfKey: (key: string) => 'to-check' | 'agreed' | 'addressed' | 'dismissed' | null,
 ): string | null {
-  const { key, status } = update
-  const section = sectionOfKey(key)
-
-  if (section === null) return `${key} isn't an earlier finding of this PR.`
-  if (section === 'addressed') return `${key} is addressed already.`
-  if (status === 'worse' && section !== 'dismissed') return 'worse is only for findings the developer dismissed.'
-
-  if (section === 'dismissed' && status !== 'worse') {
-    return `${key} was dismissed: use worse only if the PR made it clearly worse, else leave it.`
+  switch (sectionOfKey(key)) {
+    case null:
+      return `${key} isn't an earlier finding of this PR.`
+    case 'addressed':
+      return `${key} is addressed already.`
+    case 'dismissed':
+      return `The developer dismissed ${key}, so it stays dismissed. Leave it.`
+    case 'to-check':
+    case 'agreed':
+      return null
   }
-
-  if (status === 'addressed' && update.regions.length === 0) {
-    return 'addressed needs the code that fixes it in regions.'
-  }
-
-  return null
 }
 
 /** An unresolved thread on code whose first message is a bot's. */

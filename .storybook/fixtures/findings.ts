@@ -1,4 +1,4 @@
-import type { Finding, ReviewPoint, StatusEntry } from '@core/agents/findings'
+import type { Finding, ReviewPoint } from '@core/agents/findings'
 import type { Region } from '@core/agents/regions'
 import type { Review } from '@core/agents/review'
 import type { FileChange } from '@core/domain/prFiles'
@@ -114,7 +114,7 @@ const reported = (
   threadKey: null,
   found,
   decision: null,
-  history: [],
+  addressed: null,
 })
 
 /** coderabbit's comment on the export's content type, which f2 repeats. */
@@ -379,32 +379,17 @@ export const pushedSnapshot: PullSnapshot = {
 
 const laterPoint: ReviewPoint = { ...found, reviewId: 'review-later', head: laterHead, at: minutesAgo(2) }
 
-const later = (event: StatusEntry['event'], note: string | null, regions: Region[] = []): StatusEntry => ({
-  ...laterPoint,
-  event,
-  note,
-  regions,
-})
-
 /** f1 as a review of the later head found it: addressed, with the code that does it. */
 export const f1Addressed: Finding = {
   ...f1Commented,
-  history: [
-    later('addressed', 'A failure now destroys the response, so the download fails instead of saving a cut-off file.', [
+  addressed: {
+    by: laterPoint,
+    note: 'A failure now destroys the response, so the download fails instead of saving a cut-off file.',
+    regions: [
       {
         ...region(EXPORT, 17, 17, '  return new Response(toCsvStream(rows), {', 'the stream', true),
         commit: laterHead,
       },
-    ]),
-  ],
-}
-
-/** f5, dismissed, which the later review reported again. */
-export const f5SeenAgain: Finding = { ...f5, history: [later('seen-again', null)] }
-
-/** f5, dismissed, which the later review found worse: back to check. */
-export const f5Worse: Finding = {
-  ...f5,
-  decision: null,
-  history: [later('worse', 'The proxy now also waits for `toCsvStream` to start, which reads a second page first.')],
+    ],
+  },
 }

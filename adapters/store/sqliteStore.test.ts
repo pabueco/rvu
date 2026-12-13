@@ -402,7 +402,7 @@ describe('SqliteStore', () => {
       threadKey: null,
       found: { reviewId: 'r1', typeName: 'Default', base: 'b1', head: 'h1', own: false, at: '2026-12-12T10:00:00Z' },
       decision: null,
-      history: [],
+      addressed: null,
     })
 
     const closed = (n: number) => {

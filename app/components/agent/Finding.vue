@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import type { QuestionSubject } from '@core/agents/conversation'
-import { lastStatus, type Finding } from '@core/agents/findings'
+import type { Finding } from '@core/agents/findings'
 import { agoText } from '@core/domain/preview'
 import { repoOfPrKey } from '@core/domain/types'
 import { shortSha } from '@core/domain/words'
-import { addressedBy, foundLine, raisedTooLine, replyPlace, statusLine } from '@core/views/findingList'
+import { foundLine, raisedTooLine, replyPlace } from '@core/views/findingList'
 import { FINDING_STATUS_BADGES, REVIEW_ICON } from '~/lib/badges'
 import { renderLocally } from '~/lib/localMarkdown'
 
@@ -23,13 +23,12 @@ const repo = computed(() => repoOfPrKey(props.finding.prKey))
 const subject = computed((): QuestionSubject => ({ kind: 'finding', findingKey: props.finding.key }))
 const followUp = computed(() => followUpOf(props.finding.prKey, props.finding.key))
 
-/** Where it comes from, and what later reviews saw, as disabled lines above what can be done. */
+/** Where it comes from, as disabled lines above what can be done. */
 const menu = computed(() => {
-  const { found, history } = props.finding
+  const { found } = props.finding
   const about = [
     { label: `${found.typeName} · ${agoText(found.at, now.value)}`, icon: REVIEW_ICON, disabled: true },
     { label: foundLine(props.finding), icon: 'i-lucide-git-commit-horizontal', disabled: true },
-    ...history.map(entry => ({ label: statusLine(entry), icon: 'i-lucide-history', disabled: true })),
   ]
   const copy = {
     label: 'Copy for agent',
@@ -59,24 +58,19 @@ const raisedToo = computed(() => {
   }
 })
 
-/** What a later review saw that the viewer needs: the code that addressed it, or that it got worse. */
+/** A later review's word that it's addressed, with the code that addressed it. */
 const laterNote = computed(() => {
-  const addressed = addressedBy(props.finding)
-  if (addressed) {
-    const { event, note, regions, base, head } = addressed
-    const badge = event === 'gone' ? FINDING_STATUS_BADGES.gone : FINDING_STATUS_BADGES.addressed
-    return { badge, title: statusLine(addressed), html: renderLocally(note ?? ''), regions, base, head }
-  }
+  const { addressed } = props.finding
+  if (!addressed) return null
 
-  const last = lastStatus(props.finding)
-  if (last?.event !== 'worse') return null
+  const { note, regions, by } = addressed
   return {
-    badge: FINDING_STATUS_BADGES.worse,
-    title: 'Worse since you dismissed it',
-    html: renderLocally(last.note ?? ''),
-    regions: last.regions,
-    base: last.base,
-    head: last.head,
+    badge: FINDING_STATUS_BADGES.addressed,
+    title: `Addressed at ${shortSha(by.head)}`,
+    html: renderLocally(note),
+    regions,
+    base: by.base,
+    head: by.head,
   }
 })
 

@@ -1,4 +1,3 @@
-import { userEvent, within } from 'storybook/test'
 import preview from '../../../.storybook/preview'
 import type { Finding as FindingRecord } from '@core/agents/findings'
 import {
@@ -8,8 +7,6 @@ import {
   f1Commented,
   f1Draft,
   f2RepeatsYours,
-  f5SeenAgain,
-  f5Worse,
   fileTexts,
   findingFollowUp,
   findings,
@@ -82,17 +79,6 @@ export const OwnPrNarrow = meta.story({ ...ownPr, decorators: [inFrame('w-[340px
 
 /** jonas pushed after the review, changing f1's lines. */
 export const CodeChangedSince = meta.story(showing(findings.f1, { snapshots: [pushedSnapshot], history: laterHistory }))
-
-/** Dismissed, and a later review reported it again: it stays dismissed, with the line in its ⋯ menu, open here. */
-export const SeenAgainAfterDismissal = meta.story({
-  ...showing(f5SeenAgain),
-  play: async ({ canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByLabelText('More'))
-  },
-})
-
-/** Dismissed, and a later review found it worse: it's back to check. */
-export const WorseSinceDismissed = meta.story(showing(f5Worse))
 
 /** A later review found the code that addressed it. */
 export const Addressed = meta.story(showing(f1Addressed, { history: laterHistory }))

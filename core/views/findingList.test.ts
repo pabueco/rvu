@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import type { Finding, Handoff, StatusEntry, StatusEvent } from '../agents/findings'
+import type { Addressed, Finding, Handoff } from '../agents/findings'
 import { newReview, type Review } from '../agents/review'
 import type { ThreadView } from '../domain/threadView'
 import type { CommentPlace } from '../domain/types'
 import { codeThread, finding, pr } from '../testing/builders'
 import {
-  addressedBy,
   decisionLine,
   findingOrder,
   findingSections,
@@ -17,7 +16,6 @@ import {
   reviewLine,
   rowDetail,
   rowMark,
-  statusLine,
   threadName,
   viewerCommentedOn,
   viewerRepliedIn,
@@ -26,17 +24,11 @@ import {
 const PATH = 'server/export.ts'
 const AT = '2026-12-12T10:00:00Z'
 
-const entry = (event: StatusEvent): StatusEntry => ({
-  reviewId: 'r2',
-  typeName: 'Thorough',
-  base: 'b1',
-  head: '9be012a0000',
-  own: false,
-  at: AT,
-  event,
-  note: null,
+const addressed: Addressed = {
+  by: { reviewId: 'r2', typeName: 'Thorough', base: 'b1', head: '9be012a0000', own: false, at: AT },
+  note: 'Fixed.',
   regions: [],
-})
+}
 
 const agreed = (handoff: Handoff | null) => finding({ decision: { kind: 'agreed', at: AT, handoff } })
 
@@ -71,27 +63,15 @@ describe('rowDetail', () => {
     expect(rowDetail(finding(), 'none', summary)).toBe('server/export.ts:20')
   })
 
-  it('gives a dismissed one its reason, and says when it was seen again', () => {
+  it('gives a dismissed one its reason', () => {
     expect(rowDetail(dismissed(), 'none', null)).toBe('It’s wrong · server/export.ts:20')
     expect(rowDetail(finding({ decision: { kind: 'dismissed', at: AT, reason: null, note: '' } }), 'none', null)).toBe(
       'Dismissed · server/export.ts:20',
     )
-    expect(rowDetail(dismissed({ history: [entry('seen-again')] }), 'none', null)).toBe(
-      'It’s wrong · seen again · server/export.ts:20',
-    )
   })
 
-  it('says at which head it was addressed or went away', () => {
-    expect(rowDetail(finding({ history: [entry('addressed')] }), 'none', null)).toBe(
-      'Addressed at 9be012a · server/export.ts:20',
-    )
-    expect(rowDetail(finding({ history: [entry('gone')] }), 'none', null)).toBe('Gone at 9be012a · server/export.ts:20')
-  })
-
-  it('says when one came back worse', () => {
-    expect(rowDetail(finding({ history: [entry('worse')] }), 'none', null)).toBe(
-      'Worse since you dismissed it · server/export.ts:20',
-    )
+  it('says at which head it was addressed', () => {
+    expect(rowDetail(finding({ addressed }), 'none', null)).toBe('Addressed at 9be012a · server/export.ts:20')
   })
 })
 
@@ -114,34 +94,14 @@ describe('decisionLine', () => {
   it('has nothing to say while it is to check or addressed', () => {
     expect(decisionLine(finding(), 'none')).toBeNull()
     expect(decisionLine(agreed(null), 'none')).not.toBeNull()
-    expect(decisionLine({ ...agreed(null), history: [entry('addressed')] }, 'none')).toBeNull()
+    expect(decisionLine({ ...agreed(null), addressed }, 'none')).toBeNull()
   })
 })
 
-describe('foundLine and statusLine', () => {
+describe('foundLine', () => {
   it('says where the review found it', () => {
     expect(foundLine(finding({ found: { ...finding().found, head: '4f2a1c9e000' } }))).toBe('Found at 4f2a1c9')
     expect(foundLine(finding({ found: { ...finding().found, own: true } }))).toBe('Found in your checkout')
-  })
-
-  it('says what a later review saw, at its head', () => {
-    expect(statusLine(entry('addressed'))).toBe('Addressed at 9be012a')
-    expect(statusLine(entry('seen-again'))).toBe('Seen again at 9be012a')
-    expect(statusLine(entry('still-there'))).toBe('Still there at 9be012a')
-    expect(statusLine(entry('worse'))).toBe('Worse at 9be012a')
-    expect(statusLine(entry('gone'))).toBe('Gone at 9be012a')
-  })
-})
-
-describe('addressedBy', () => {
-  it('is the entry that addressed it, even with a later one after', () => {
-    const addressed = entry('addressed')
-    expect(addressedBy(finding({ history: [entry('still-there'), addressed, entry('seen-again')] }))).toBe(addressed)
-  })
-
-  it('is null while it isn’t addressed', () => {
-    expect(addressedBy(finding({ history: [entry('still-there')] }))).toBeNull()
-    expect(addressedBy(dismissed({ history: [entry('gone')] }))).toBeNull()
   })
 })
 
@@ -228,8 +188,8 @@ describe('findingSections and findingOrder', () => {
   const toCheck = finding({ key: 'f1', order: 1, severity: 'low' })
   const urgent = finding({ key: 'f2', order: 2, severity: 'high' })
   const agreedOne = { ...agreed(null), key: 'f3', order: 3 }
-  const addressed = finding({ key: 'f4', order: 4, history: [entry('addressed')] })
-  const all = [addressed, agreedOne, toCheck, urgent]
+  const addressedOne = finding({ key: 'f4', order: 4, addressed })
+  const all = [addressedOne, agreedOne, toCheck, urgent]
 
   it('gives the sections that have findings in order, each sorted', () => {
     expect(findingSections(all).map(({ section, findings }) => [section, findings.map(f => f.key)])).toEqual([
@@ -253,7 +213,7 @@ describe('rowMark', () => {
     expect(rowMark(agreed(reply), 'draft')).toBe('draft')
     expect(rowMark(agreed(comment), 'sent')).toBe('agreed')
     expect(rowMark(dismissed(), 'none')).toBe('dismissed')
-    expect(rowMark(finding({ history: [entry('addressed')] }), 'none')).toBe('addressed')
+    expect(rowMark(finding({ addressed }), 'none')).toBe('addressed')
   })
 })
 

@@ -1,6 +1,5 @@
 // What Agent › Findings says: sections, a row's second line and mark, the footer's line, and the review line.
 import {
-  lastStatus,
   sectionOf,
   SECTIONS,
   sortFindings,
@@ -8,8 +7,6 @@ import {
   type Finding,
   type FindingSection,
   type Handoff,
-  type StatusEntry,
-  type StatusEvent,
 } from '../agents/findings'
 import { newestReview, type Review } from '../agents/review'
 import { lineSpan, pathWithLines, placeOf, sideLines } from '../domain/codeLocation'
@@ -38,14 +35,6 @@ export const REASON_LABELS: Record<DismissReason, string> = {
   'out-of-scope': 'Out of scope',
 }
 
-const STATUS_LABELS: Record<StatusEvent, string> = {
-  'still-there': 'Still there',
-  addressed: 'Addressed',
-  gone: 'Gone',
-  'seen-again': 'Seen again',
-  worse: 'Worse',
-}
-
 /** Addressed and Dismissed need nothing more, so they start folded. */
 export const foldedByDefault = (section: FindingSection) => section === 'addressed' || section === 'dismissed'
 
@@ -72,16 +61,6 @@ export function findingOrder(findings: readonly Finding[], folded: (section: Fin
 export const foundLine = ({ found }: Finding): string =>
   found.own ? 'Found in your checkout' : `Found at ${shortSha(found.head)}`
 
-/** "Addressed at 9be012a": what a later review saw, at the head it read. */
-export const statusLine = (entry: StatusEntry): string => `${STATUS_LABELS[entry.event]} at ${shortSha(entry.head)}`
-
-/** The later review's entry that moved it to Addressed, with the code that addressed it. */
-export function addressedBy(finding: Finding): StatusEntry | null {
-  if (sectionOf(finding) !== 'addressed') return null
-
-  return finding.history.findLast(entry => entry.event === 'addressed' || entry.event === 'gone') ?? null
-}
-
 /** "server/export.ts:20": the first region's path and first line. */
 function firstPlace(finding: Finding): string {
   const first = finding.regions[0]
@@ -99,22 +78,17 @@ function agreedLabel(handoff: Handoff | null, state: HandoffState): string {
 
 /** What the row says before the place, or null for one to check that has nothing to add. */
 function rowLabel(finding: Finding, handoff: HandoffState): string | null {
-  const { decision } = finding
-  const last = lastStatus(finding)
+  const { decision, addressed } = finding
 
   switch (sectionOf(finding)) {
     case 'agreed':
       return agreedLabel(decision?.kind === 'agreed' ? decision.handoff : null, handoff)
-    case 'dismissed': {
-      const reason = decision?.kind === 'dismissed' && decision.reason ? REASON_LABELS[decision.reason] : 'Dismissed'
-      return last?.event === 'seen-again' ? `${reason} · seen again` : reason
-    }
-    case 'addressed': {
-      const verb = last?.event === 'gone' ? 'Gone' : 'Addressed'
-      return last ? `${verb} at ${shortSha(last.head)}` : verb
-    }
+    case 'dismissed':
+      return decision?.kind === 'dismissed' && decision.reason ? REASON_LABELS[decision.reason] : 'Dismissed'
+    case 'addressed':
+      return addressed ? `Addressed at ${shortSha(addressed.by.head)}` : 'Addressed'
     case 'to-check':
-      return last?.event === 'worse' ? 'Worse since you dismissed it' : null
+      return null
   }
 }
 
@@ -138,7 +112,7 @@ function rowPlace(finding: Finding, thread: ThreadRecord | null): string {
 }
 
 /**
- * A row's second line: "server/export.ts:20", "Draft comment · …", "It’s wrong · seen again · …".
+ * A row's second line: "server/export.ts:20", "Draft comment · …", "It’s wrong · …".
  * `thread` is the one the finding repeats, where a reply to it goes.
  */
 export function rowDetail(finding: Finding, handoff: HandoffState, thread: ThreadRecord | null): string {

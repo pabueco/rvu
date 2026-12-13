@@ -92,12 +92,6 @@ function stepVerdict(older: Compared, newer: Compared, diff: Interdiff | null, l
   return hunk === null ? { kind: 'unchanged' } : { kind: 'changed', hunk }
 }
 
-/** The lines carried from the older head to the newer by the PR's own changes to the file. Null when that can't be told. */
-export function carryLines(path: string, lines: LineRegion, older: Compared, newer: Compared): LineRegion | null {
-  const diff = fileInterdiff(path, older, newer)
-  return diff && mapRegion(lines, diff)
-}
-
 /** How the file's own changes differ between the two heads. Null when that can't be told. */
 function fileInterdiff(path: string, older: Compared, newer: Compared): Interdiff | null {
   const olderChanges = ownChangesTo(path, older)

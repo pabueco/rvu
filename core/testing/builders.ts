@@ -184,7 +184,7 @@ export function finding(extra: Partial<Finding> = {}): Finding {
     threadKey: null,
     found: reviewPoint(),
     decision: null,
-    history: [],
+    addressed: null,
     ...extra,
   }
 }

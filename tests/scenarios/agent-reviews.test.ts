@@ -269,16 +269,6 @@ describe('findings', () => {
     expect(app.findings(1)).toEqual([])
   })
 
-  it("a finding on a bot thread's lines links the thread", async () => {
-    const { app, bot } = await openApp()
-    await app.runReview(1, 't')
-    const onBotLines = { ...answerLine, end: 4 }
-
-    await call(app, runIdOf(app, 0), 'report_finding', finding({ regions: [onBotLines] }))
-
-    expect(app.findings(1)[0]!.threadKey).toBe(bot.key)
-  })
-
   it('a push during a review leaves its findings at the head it read', async () => {
     const { app, pullRequest } = await openApp()
     await app.runReview(1, 't')
@@ -300,7 +290,6 @@ describe('findings', () => {
 
     expect(reply).toEqual({ text: 'Recorded as f2.', isError: false })
     expect(app.findings(1).map(f => f.title)).toEqual(['The answer is off by one', 'The answer is cached'])
-    expect(app.findings(1)[0]!.history).toEqual([])
   })
 
   it('a push during a review that changed the lines shows as code changed since the review', async () => {
@@ -362,7 +351,7 @@ describe('how a review ends', () => {
     expect(world.agents.started).toHaveLength(2)
     expect(findingsJson(app, 1)?.map(entry => entry.key)).toEqual(['f1'])
     const tools = [...world.agents.open.values()][0]!.tools.map(tool => tool.name)
-    expect(tools).toContain('update_finding')
+    expect(tools).toContain('mark_addressed')
     expect(app.reviews(1).map(review => review.status)).toEqual(['failed', 'running'])
   })
 
@@ -459,7 +448,7 @@ describe('in the Actions folder', () => {
 })
 
 describe('later reviews', () => {
-  it('a later review gets the earlier findings, and update_finding moves one to Addressed', async () => {
+  it('a later review gets the earlier findings, and mark_addressed moves one to Addressed', async () => {
     const { app, pullRequest } = await openApp()
     await reviewed(app, [finding(), checkFinding()])
     await app.dismissFinding(1, 'f2', 'wrong', 'n')
@@ -472,43 +461,36 @@ describe('later reviews', () => {
       { key: 'f2', decision: 'dismissed', reason: "it's wrong", note: 'n' },
     ])
 
-    const reply = await call(app, runIdOf(app, 1), 'update_finding', {
+    const reply = await call(app, runIdOf(app, 1), 'mark_addressed', {
       key: 'f1',
-      status: 'addressed',
       note: 'The new line fixes it.',
       regions: [fixLine],
     })
 
-    expect(reply).toEqual({ text: 'Updated f1.', isError: false })
+    expect(reply).toEqual({ text: 'Marked f1 addressed.', isError: false })
     const f1 = app.findings(1)[0]!
     expect(sectionOf(f1)).toBe('addressed')
-    expect(f1.history.at(-1)).toMatchObject({
-      event: 'addressed',
-      reviewId: app.reviews(1)[1]!.id,
-      head: 'h2',
+    expect(f1.addressed).toMatchObject({
+      by: { reviewId: app.reviews(1)[1]!.id, head: 'h2' },
+      note: 'The new line fixes it.',
       regions: [{ ...fixLine, commit: 'h2' }],
     })
   })
 
-  it('update_finding refuses a finding the same review reported', async () => {
+  it('mark_addressed refuses a finding the same review reported', async () => {
     const { app } = await openApp()
     await reviewed(app, [finding()])
     await app.runReview(1, 't')
     const runId = runIdOf(app, 1)
     await call(app, runId, 'report_finding', checkFinding())
 
-    const reply = await call(app, runId, 'update_finding', {
-      key: 'f2',
-      status: 'addressed',
-      note: 'Fixed by now.',
-      regions: [fixLine],
-    })
+    const reply = await call(app, runId, 'mark_addressed', { key: 'f2', note: 'Fixed by now.', regions: [fixLine] })
 
     expect(reply).toEqual({ text: "f2 isn't an earlier finding of this PR.", isError: true })
     expect(sectionOf(app.findings(1)[1]!)).toBe('to-check')
   })
 
-  it('a dismissed finding reported again with sameAs stays dismissed, seen again', async () => {
+  it('a dismissed finding reported again with sameAs stays dismissed, and nothing is added', async () => {
     const { app } = await openApp()
     await reviewed(app, [finding(), checkFinding()])
     await app.dismissFinding(1, 'f2', 'wrong', 'n')
@@ -516,69 +498,9 @@ describe('later reviews', () => {
 
     const reply = await call(app, runIdOf(app, 1), 'report_finding', checkFinding({ sameAs: 'f2' }))
 
-    expect(reply).toEqual({
-      text: "That's f2, which the developer dismissed: noted, and it stays dismissed.",
-      isError: false,
-    })
+    expect(reply).toEqual({ text: "That's f2, on the list already: nothing added.", isError: false })
     expect(app.findings(1).map(f => f.key)).toEqual(['f1', 'f2'])
-    const f2 = app.findings(1)[1]!
-    expect(sectionOf(f2)).toBe('dismissed')
-    expect(f2.history.at(-1)).toMatchObject({ event: 'seen-again', reviewId: app.reviews(1)[1]!.id })
-  })
-
-  it('a finding reported again that is still to check is noted as still there', async () => {
-    const { app } = await openApp()
-    await reviewed(app, [finding()])
-    await app.runReview(1, 't')
-
-    const reply = await call(app, runIdOf(app, 1), 'report_finding', finding({ title: 'Off by one, again' }))
-
-    expect(reply.text).toBe(
-      "That's f1, reported before: noted as still there. Use update_finding for earlier findings.",
-    )
-    expect(app.findings(1)).toHaveLength(1)
-    expect(app.findings(1)[0]!.history.at(-1)!.event).toBe('still-there')
-  })
-
-  it('a dismissed finding raised again in other words, after a push moved it, stays dismissed', async () => {
-    const { app, pullRequest } = await openApp()
-    await reviewed(app, [finding(), checkFinding()])
-    await app.dismissFinding(1, 'f2', 'wrong', 'n')
-    await pushTo(app, pullRequest, 'h2')
-    await app.runReview(1, 't')
-
-    const f2Now = findingsJson(app, 1)?.find(entry => entry.key === 'f2')?.regionsNow
-    expect(f2Now).toEqual([{ path: 'b.ts', at: 'head', start: 4, end: 4 }])
-
-    const movedByTwo = { ...checkLine, start: 4, end: 4 }
-    const reply = await call(
-      app,
-      runIdOf(app, 1),
-      'report_finding',
-      checkFinding({ title: 'check() never fails', regions: [movedByTwo] }),
-    )
-
-    expect(reply.text).toBe("That's f2, which the developer dismissed: noted, and it stays dismissed.")
-    expect(app.findings(1).map(f => f.key)).toEqual(['f1', 'f2'])
-  })
-
-  it("worse brings a dismissed finding back to To check, with the agent's note", async () => {
-    const { app } = await openApp()
-    await reviewed(app, [finding(), checkFinding()])
-    await app.dismissFinding(1, 'f2', 'wrong', 'n')
-    await app.runReview(1, 't')
-
-    const reply = await call(app, runIdOf(app, 1), 'update_finding', {
-      key: 'f2',
-      status: 'worse',
-      note: 'Now no caller checks it either.',
-      regions: [],
-    })
-
-    expect(reply).toEqual({ text: 'Updated f2.', isError: false })
-    const f2 = app.findings(1)[1]!
-    expect(sectionOf(f2)).toBe('to-check')
-    expect(f2.history.at(-1)).toMatchObject({ event: 'worse', note: 'Now no caller checks it either.' })
+    expect(sectionOf(app.findings(1)[1]!)).toBe('dismissed')
   })
 
   it('since.txt when the head moved on the same base, none after a rebase', async () => {
@@ -599,8 +521,6 @@ describe('later reviews', () => {
 
     expect(runFile(app, 2, 'since.txt')).toBeUndefined()
     expect(world.agents.started[2]!.stdin).toContain('The PR was rebased since the last review')
-    // The earlier finding's regions can't be carried past the rebase, so it's given as found.
-    expect(findingsJson(app, 2)).toMatchObject([{ key: 'f1', regionsNow: [null] }])
   })
 })
 
@@ -817,7 +737,7 @@ describe('deciding on findings', () => {
 
   it('a finding that repeats a bot replies in its thread instead', async () => {
     const { app, bot } = await openApp({ reviewing: true })
-    await reviewed(app, [finding({ regions: [{ ...answerLine, end: 4 }] })])
+    await reviewed(app, [finding({ thread: bot.key })])
 
     await app.commentOnFinding(1, 'f1')
 
@@ -871,8 +791,8 @@ describe('deciding on findings', () => {
   })
 
   it("pressing a decision's key again undoes it; the finding stays selected", async () => {
-    const { app } = await openApp({ reviewing: true })
-    await reviewed(app, [finding()])
+    const { app, bot } = await openApp({ reviewing: true })
+    await reviewed(app, [finding({ thread: bot.key })])
     await onFindings(app)
     expect(app.selectedFinding()).toBe('f1')
 
@@ -908,8 +828,8 @@ describe('deciding on findings', () => {
     await reviewed(app, [finding()])
     await pushTo(app, pullRequest, 'h2')
     await app.runReview(1, 't')
-    const update = { key: 'f1', status: 'addressed', note: 'The new line fixes it.', regions: [fixLine] }
-    await call(app, runIdOf(app, 1), 'update_finding', update)
+    const update = { key: 'f1', note: 'The new line fixes it.', regions: [fixLine] }
+    await call(app, runIdOf(app, 1), 'mark_addressed', update)
     await onFindings(app)
     expect(app.selectedFinding()).toBe('f1')
 

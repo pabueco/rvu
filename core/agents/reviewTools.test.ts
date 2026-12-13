@@ -4,17 +4,16 @@ import type { ThreadKind } from '../domain/types'
 import type { Region, RegionInput, RegionSource } from './regions'
 import {
   checkFindingRegions,
-  checkUpdate,
+  checkAddressed,
   checkVerdictThread,
   CHECK_THREAD_TOOL,
   FINISH_REVIEW_TOOL,
-  UPDATE_FINDING_TOOL,
+  MARK_ADDRESSED_TOOL,
   parseFinding,
   parseFinish,
-  parseUpdate,
+  parseAddressed,
   parseVerdict,
   reportFindingTool,
-  type UpdateInput,
 } from './reviewTools'
 
 const kinds = [
@@ -93,38 +92,25 @@ describe('checkFindingRegions', () => {
   })
 })
 
-describe('checkUpdate', () => {
+describe('checkAddressed', () => {
   const sections: Record<string, 'to-check' | 'dismissed' | 'addressed' | undefined> = {
     f1: 'to-check',
     f2: 'dismissed',
     f3: 'addressed',
   }
   const sectionOf = (key: string) => sections[key] ?? null
-  const update = (over: Partial<UpdateInput>): UpdateInput => ({
-    key: 'f1',
-    status: 'still_there',
-    note: 'why',
-    regions: [],
-    ...over,
+
+  it('takes an open earlier finding', () => {
+    expect(checkAddressed('f1', sectionOf)).toBeNull()
   })
 
-  it('refuses an update that does not fit', () => {
-    expect(checkUpdate(update({ key: 'f9' }), sectionOf)).toBe("f9 isn't an earlier finding of this PR.")
-    expect(checkUpdate(update({ status: 'worse' }), sectionOf)).toBe(
-      'worse is only for findings the developer dismissed.',
-    )
-    expect(checkUpdate(update({ key: 'f2', status: 'addressed', regions: [region] }), sectionOf)).toBe(
-      'f2 was dismissed: use worse only if the PR made it clearly worse, else leave it.',
-    )
-    expect(checkUpdate(update({ status: 'addressed' }), sectionOf)).toBe(
-      'addressed needs the code that fixes it in regions.',
-    )
-    expect(checkUpdate(update({ key: 'f3' }), sectionOf)).toBe('f3 is addressed already.')
+  it('marking a dismissed finding addressed leaves it dismissed', () => {
+    expect(checkAddressed('f2', sectionOf)).toBe('The developer dismissed f2, so it stays dismissed. Leave it.')
   })
 
-  it('accepts a fitting update', () => {
-    expect(checkUpdate(update({ status: 'addressed', regions: [region] }), sectionOf)).toBeNull()
-    expect(checkUpdate(update({ key: 'f2', status: 'worse' }), sectionOf)).toBeNull()
+  it('refuses a key that is no earlier open finding', () => {
+    expect(checkAddressed('f9', sectionOf)).toBe("f9 isn't an earlier finding of this PR.")
+    expect(checkAddressed('f3', sectionOf)).toBe('f3 is addressed already.')
   })
 })
 
@@ -176,25 +162,25 @@ describe('the tools schemas', () => {
 const errorOf = (parsed: { ok: boolean; error?: string }) => (parsed.ok ? null : parsed.error)
 
 describe('notes', () => {
-  it('update_finding needs a note', () => {
-    expect(errorOf(parseUpdate({ key: 'f1', status: 'gone', regions: [] }))).toBe('note is missing: say what you found.')
+  it('mark_addressed needs a note', () => {
+    expect(errorOf(parseAddressed({ key: 'f1' }))).toBe('note is missing: say what fixed it, or that the code is gone.')
   })
 })
 
-describe('parseUpdate', () => {
-  it('keeps the fields', () => {
-    const update = { key: 'f1', status: 'addressed', note: 'fixed', regions: [region] }
-
-    expect(parseUpdate(update)).toEqual({ ok: true, value: update })
+describe('parseAddressed', () => {
+  it('keeps the fields, and regions may be left out', () => {
+    expect(parseAddressed({ key: 'f1', note: 'fixed', regions: [region] })).toEqual({
+      ok: true,
+      value: { key: 'f1', note: 'fixed', regions: [region] },
+    })
+    expect(parseAddressed({ key: 'f1', note: 'gone' })).toEqual({
+      ok: true,
+      value: { key: 'f1', note: 'gone', regions: [] },
+    })
   })
 
   it('names each problem', () => {
-    expect(errorOf(parseUpdate({ key: 'f1', status: 'fine', note: 'n', regions: [] }))).toBe(
-      'status must be "addressed", "still_there", "gone" or "worse".',
-    )
-    expect(errorOf(parseUpdate({ status: 'gone', note: 'n', regions: [] }))).toBe(
-      'key is missing: the key of the earlier finding.',
-    )
+    expect(errorOf(parseAddressed({ note: 'n' }))).toBe('key is missing: the key of the earlier finding.')
   })
 })
 
@@ -238,11 +224,11 @@ describe('the other tools schemas', () => {
     (tool.inputSchema.properties as Record<string, { minItems?: number; maxItems?: number }>).regions
 
   it('require their fields and bound regions', () => {
-    expect(UPDATE_FINDING_TOOL.inputSchema.required).toEqual(['key', 'status', 'note', 'regions'])
+    expect(MARK_ADDRESSED_TOOL.inputSchema.required).toEqual(['key', 'note'])
     expect(CHECK_THREAD_TOOL.inputSchema.required).toEqual(['thread', 'verdict', 'reason', 'regions'])
     expect(FINISH_REVIEW_TOOL.inputSchema.required).toEqual(['summary', 'notCovered'])
 
-    expect(regionsOf(UPDATE_FINDING_TOOL)).toMatchObject({ minItems: 0, maxItems: 8 })
+    expect(regionsOf(MARK_ADDRESSED_TOOL)).toMatchObject({ minItems: 0, maxItems: 8 })
     expect(regionsOf(CHECK_THREAD_TOOL)).toMatchObject({ minItems: 1, maxItems: 8 })
     expect(regionsOf(reportFindingTool(kinds))).toMatchObject({ minItems: 1, maxItems: 8 })
   })

@@ -5,7 +5,6 @@ import {
   emptyReview,
   f1Commented,
   f1Draft,
-  f5SeenAgain,
   failedReview,
   findings,
   findingsSnapshot,
@@ -64,7 +63,7 @@ export const Running = meta.story({
 
 const everySection = withWorkspace({
   reviews: [thoroughReview],
-  findings: [f1Commented, findings.f2, findings.f3, findings.f4, f5SeenAgain, findings.f6],
+  findings: [f1Commented, findings.f2, findings.f3, findings.f4, findings.f5, findings.f6],
   drafts: [f1Draft],
   setup: () => {
     useCollapsed().expand(collapseKeys.findingSection('dismissed', prs.rateLimit.key))
