@@ -146,7 +146,9 @@ export function subjectText(
   context: { thread: ThreadView | null; lines: string | null; finding: string | null; part: string | null },
 ): string {
   if (subject.kind === 'finding') {
-    return context.finding ? `Finding ${subject.findingKey}.\n\n${context.finding}` : 'A finding that is no longer on the PR.'
+    return context.finding
+      ? `Finding ${subject.findingKey}.\n\n${context.finding}`
+      : 'A finding that is no longer on the PR.'
   }
   if (subject.kind === 'part') {
     return context.part ? `Part ${subject.partId}.\n\n${context.part}` : 'A part that is no longer on the PR.'
@@ -154,7 +156,9 @@ export function subjectText(
 
   if (subject.kind === 'thread') {
     const { thread } = context
-    return thread ? `Thread ${subject.threadKey} in comments.json.\n\n${threadForAgent(thread)}` : 'A thread that is no longer on the PR.'
+    return thread
+      ? `Thread ${subject.threadKey} in comments.json.\n\n${threadForAgent(thread)}`
+      : 'A thread that is no longer on the PR.'
   }
 
   const { path, place } = subject.anchor

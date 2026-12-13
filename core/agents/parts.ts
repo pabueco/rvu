@@ -65,10 +65,7 @@ export const REPORT_PART_TOOL: McpTool = {
       title: textSchema(1, "What it does, in the code's terms, under 70 characters."),
       summary: textSchema(0, "At most two sentences, with what the code doesn't show at a glance."),
       order: { type: 'integer', minimum: 1, description: 'Claims: where the description makes the claim, from 1.' },
-      quote: textSchema(
-        1,
-        'Claims: the claim, word for word from the title or description, shortened with … if long.',
-      ),
+      quote: textSchema(1, 'Claims: the claim, word for word from the title or description, shortened with … if long.'),
       fit: { type: 'string', enum: FIT_KINDS, description: 'Claims: whether the code does what the claim says.' },
       fitNote: textSchema(1, "Claims that fit partly or are missing: what's missing, in one sentence."),
       covers: {

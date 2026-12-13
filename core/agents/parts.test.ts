@@ -60,7 +60,13 @@ describe('parsePart', () => {
     const moved = parsePart({ ...claim, moves: [move] })
     expect(moved.ok && moved.value.moves).toEqual([move])
 
-    const mechanical = parsePart({ id: 'p2', kind: 'mechanical', title: 'Renames it', summary: 'a to b', changes: [region] })
+    const mechanical = parsePart({
+      id: 'p2',
+      kind: 'mechanical',
+      title: 'Renames it',
+      summary: 'a to b',
+      changes: [region],
+    })
     expect(mechanical.ok && mechanical.value).toEqual({
       id: 'p2',
       kind: 'mechanical',

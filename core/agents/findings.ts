@@ -120,11 +120,7 @@ export function undoDecision(finding: Finding): Finding {
 }
 
 /** Addressed in a later review's eyes, whatever the developer decided. A dismissed finding never gets here. */
-export function markAddressed(
-  finding: Finding,
-  update: { note: string; regions: Region[] },
-  by: ReviewPoint,
-): Finding {
+export function markAddressed(finding: Finding, update: { note: string; regions: Region[] }, by: ReviewPoint): Finding {
   return { ...finding, addressed: { by, ...update } }
 }
 

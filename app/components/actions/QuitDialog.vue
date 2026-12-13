@@ -68,11 +68,7 @@ async function proceed() {
 </script>
 
 <template>
-  <UModal
-    v-model:open="open"
-    :title="title"
-    :description="copy.description"
-  >
+  <UModal v-model:open="open" :title="title" :description="copy.description">
     <template #footer>
       <div class="flex w-full justify-end gap-2">
         <UButton label="Cancel" color="neutral" variant="ghost" :disabled="proceeding" @click="open = false" />

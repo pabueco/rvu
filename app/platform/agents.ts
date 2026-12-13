@@ -66,7 +66,6 @@ export const agentRunDirWrite = (runId: string, files: Record<string, string>): 
 export const onAgentRunEnded = (handler: (ended: RunEnded) => void): Promise<() => void> =>
   listenTo<RunEnded>('agent-run-ended', handler)
 
-
 /** The port rvu's MCP server listens on, at 127.0.0.1. */
 export const mcpPort = (): Promise<number> => invoke('mcp_port')
 

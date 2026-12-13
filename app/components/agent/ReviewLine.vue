@@ -85,7 +85,14 @@ const outputRun = computed(() => (last.value?.status === 'failed' ? last.value.r
 
       <!-- On a line of their own, so the line above keeps room to say how it ended. -->
       <AgentRunEnding v-if="last.status !== 'done'" :run-id="outputRun">
-        <UButton label="Try again" icon="i-lucide-undo-2" size="sm" variant="soft" color="neutral" @click="again(last)" />
+        <UButton
+          label="Try again"
+          icon="i-lucide-undo-2"
+          size="sm"
+          variant="soft"
+          color="neutral"
+          @click="again(last)"
+        />
       </AgentRunEnding>
     </template>
 

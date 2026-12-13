@@ -87,7 +87,6 @@ const { checkouts } = usePreferences()
 
 const live = new Map<string, LiveRun>()
 
-
 /** Each PR's runs from the start of their prepare until they end or don't start, so its worktree stays still. */
 const reservations = new Map<string, number>()
 
@@ -128,7 +127,10 @@ function newToken(): string {
  * Prepares the PR's worktree, has `build` say what to run there, and starts it. Throws an Error whose
  * message is for the user, e.g. "Needs a local checkout of o/r".
  */
-async function startRun(pr: PullRequest, build: (setup: RunSetup) => AgentLaunch | Promise<AgentLaunch>): Promise<void> {
+async function startRun(
+  pr: PullRequest,
+  build: (setup: RunSetup) => AgentLaunch | Promise<AgentLaunch>,
+): Promise<void> {
   // Decided now, not once its worktree call's turn comes: later asks may have reserved by then.
   // A run that's going works where the worktree is, so only a run that finds none moves it to the PR's head.
   const moveToHead = reserve(pr.key)

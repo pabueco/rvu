@@ -23,9 +23,7 @@ describe('AGENT_PRESETS', () => {
     for (const { agent } of [reviews!, questions!]) {
       expect(agent.startCommand).toContain('--session-id "$RVU_SESSION_ID"')
       expect(agent.continueCommand).toBe(agent.startCommand.replace('--session-id', '--resume'))
-      expect(agent.terminalCommand).toBe(
-        'env -u ANTHROPIC_API_KEY claude --resume "$RVU_SESSION_ID"',
-      )
+      expect(agent.terminalCommand).toBe('env -u ANTHROPIC_API_KEY claude --resume "$RVU_SESSION_ID"')
     }
     expect(codex!.agent.continueCommand).toBe(
       'env -u OPENAI_API_KEY codex exec resume -c mcp_servers.rvu.url="$RVU_MCP_URL" --dangerously-bypass-approvals-and-sandbox "$RVU_SESSION_ID" -',

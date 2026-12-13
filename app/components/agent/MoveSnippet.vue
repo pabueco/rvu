@@ -86,7 +86,9 @@ const stats = computed(() =>
     ? { additions: drawn.value.additions, deletions: drawn.value.deletions, changedFiles: 1 }
     : null,
 )
-const unchangedText = computed(() => `${plural(toLines.value.end - toLines.value.start + 1, 'line')} moved as they were`)
+const unchangedText = computed(
+  () => `${plural(toLines.value.end - toLines.value.start + 1, 'line')} moved as they were`,
+)
 </script>
 
 <template>
@@ -127,4 +129,3 @@ const unchangedText = computed(() => `${plural(toLines.value.end - toLines.value
     <CodeDiff v-else-if="drawn.kind === 'moved' && drawn.patch" label="Code that moved" :patch="drawn.patch" unified />
   </div>
 </template>
-
