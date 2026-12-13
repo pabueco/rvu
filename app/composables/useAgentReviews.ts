@@ -67,8 +67,6 @@ export type ReviewBlocker = { message: string; fix: 'checkout' | 'agents' }
 /** A review whose run is being prepared: its record is made once its process starts. */
 interface Starting {
   typeName: string
-  since: string
-  stopped: boolean
 }
 
 /** What a running review's tool calls need: which review, of which type, read at which commits. */
@@ -129,10 +127,10 @@ const latestReview = (prKey: string) => newestReview(reviewsOf(prKey))
 /** The PR's reviews that looked for findings: a map-only one looked at no lines for them. */
 const findingsReviewsOf = (prKey: string) => reviewsOf(prKey).filter(review => review.scope !== 'map')
 
-/** The review going on the PR: running, or still being prepared, when `stopped` says Stop was pressed. */
-function reviewing(prKey: string): { typeName: string; since: string; review: Review | null; stopped: boolean } | null {
+/** The review going on the PR: running, or still being prepared, when it has no record yet. */
+function reviewing(prKey: string): { typeName: string; review: Review | null } | null {
   const running = reviewsOf(prKey).find(review => review.status === 'running')
-  if (running) return { typeName: running.typeName, since: running.startedAt, review: running, stopped: false }
+  if (running) return { typeName: running.typeName, review: running }
 
   const preparing = starting.value.get(prKey)
   return preparing ? { ...preparing, review: null } : null
@@ -153,7 +151,7 @@ async function runReview(pr: PullRequest, typeId: string) {
   if (reviewing(pr.key)) return
 
   const reviewId = crypto.randomUUID()
-  setStarting(pr.key, { typeName: type.name, since: nowIso(), stopped: false })
+  setStarting(pr.key, { typeName: type.name })
   try {
     await runs.startRun(pr, setup => launchOf(reviewId, type, agent, setup))
   } catch (e) {
@@ -206,7 +204,10 @@ function launchOf(reviewId: string, type: ReviewType, agent: Agent, setup: RunSe
       }),
     files,
     tools,
-    onStart: () => recordStart(run, agent, sessionId),
+    onStart: () => {
+      recordStart(run, agent, sessionId)
+      return true
+    },
     onCall: call => reviewCall(run, call),
     onSession: async reported => {
       await change(reviewId, review => ({ ...review, sessionId: reported }))
@@ -226,11 +227,8 @@ function sinceLastReview({ pr, head }: RunSetup): string | null {
   return last && last.head !== head ? last.head : null
 }
 
-/** Makes the review's record as its process starts, unless it was stopped while its run was being prepared. */
-function recordStart({ reviewId, type, scope, setup }: ReviewRun, agent: Agent, sessionId: string): boolean {
-  const preparing = starting.value.get(setup.pr.key)
-  if (preparing?.stopped) return false
-
+/** Makes the review's record as its process starts. */
+function recordStart({ reviewId, type, scope, setup }: ReviewRun, agent: Agent, sessionId: string) {
   const review = newReview({
     id: reviewId,
     prKey: setup.pr.key,
@@ -244,12 +242,10 @@ function recordStart({ reviewId, type, scope, setup }: ReviewRun, agent: Agent, 
     own: setup.own,
     base: setup.base,
     head: setup.head,
-    // From when Run review was pressed, so the clock runs on as the run gets going.
-    startedAt: preparing?.since ?? nowIso(),
+    startedAt: nowIso(),
   })
   save(review).catch((e: unknown) => console.error('Couldn’t save a started review', e))
   setStarting(setup.pr.key, null)
-  return true
 }
 
 /** Where the review reads the code: its own base and head, never the PR's newer ones. */
@@ -439,14 +435,8 @@ async function tryAgain(reviewId: string) {
   await runReview(pr, review.typeId)
 }
 
-/** While its run is prepared, the review never starts; once it runs, its process is stopped. */
+/** Stops the review's process. One still being prepared has none yet, and starts. */
 async function stopReview(prKey: string) {
-  const preparing = starting.value.get(prKey)
-  if (preparing) {
-    setStarting(prKey, { ...preparing, stopped: true })
-    return
-  }
-
   const running = reviewing(prKey)?.review
   if (running) await runs.stopRun(running.runId)
 }

@@ -23,8 +23,6 @@ const going = computed(() => reviewing(props.pr.key))
 // While one is going, the line is about it, not the one before.
 const last = computed(() => (going.value ? null : (props.review ?? latestReview(props.pr.key))))
 
-/** Before its run starts there's no review yet, only its preparation. */
-const preparingText = computed(() => (going.value?.stopped ? 'Stopping…' : 'Starting the review…'))
 const runningText = computed(() => (going.value?.review ? reviewLine(going.value.review, now.value) : ''))
 const lastText = computed(() => (last.value ? reviewLine(last.value, now.value) : ''))
 const exit = computed(() => {
@@ -79,14 +77,14 @@ async function toggleOutput(review: Review) {
     <div v-if="going" class="flex min-h-8 items-center gap-2">
       <UIcon :name="TURN_BADGES.running.icon" class="size-4 shrink-0" :class="TURN_BADGES.running.text" />
       <span v-if="going.review" class="flex-1 min-w-0 truncate tabular-nums text-toned">{{ runningText }}</span>
-      <span v-else class="flex-1 min-w-0 truncate text-toned">{{ preparingText }}</span>
+      <span v-else class="flex-1 min-w-0 truncate text-toned">Starting the review…</span>
       <UButton
+        v-if="going.review"
         label="Stop"
         icon="i-lucide-square"
         size="sm"
         variant="ghost"
         color="neutral"
-        :disabled="going.stopped"
         @click="stop"
       />
     </div>

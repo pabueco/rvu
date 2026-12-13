@@ -398,7 +398,7 @@ export interface App {
   /** Try again on a review that ended without finishing. */
   tryAgainReview(reviewId: string): Promise<void>
   /** The review being prepared or running on PR `o/r#<number>`, or null. */
-  reviewing(number: number): { typeName: string; since: string; review: Review | null; stopped: boolean } | null
+  reviewing(number: number): { typeName: string; review: Review | null } | null
   /** "Code changed since the review" on a finding of PR `o/r#<number>`: who pushed which head, or null. */
   findingChange(number: number, key: string): Promise<{ by: string | null; head: string; at: string } | null>
   /** Agree on a finding of PR `o/r#<number>`, or undoing it when it's agreed, as A does. */

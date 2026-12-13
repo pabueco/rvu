@@ -169,9 +169,8 @@ export function endTurn(turn: Turn, end: { exitCode: number | null; stopped: boo
   return { ...turn, status: 'failed', exitCode: end.exitCode }
 }
 
-/** For a run that couldn't start. A turn the viewer stopped meanwhile stays stopped. */
-export const failTurn = (turn: Turn, error: string): Turn =>
-  turn.status === 'stopped' ? turn : { ...turn, status: 'failed', error }
+/** For a run that couldn't start. */
+export const failTurn = (turn: Turn, error: string): Turn => ({ ...turn, status: 'failed', error })
 
 const RETRYABLE: readonly TurnStatus[] = ['failed', 'stopped', 'interrupted']
 

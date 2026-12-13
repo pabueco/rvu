@@ -449,49 +449,6 @@ describe('runs that end without an answer', () => {
     expect(turnsOf(app, id)[0]!.status).toBe('stopped')
   })
 
-  it('stop before the run starts ends the message, and the run never starts', async () => {
-    const { app, world, first } = await openApp()
-    const release = world.agents.holdPrepare()
-    const id = await app.askAgent(1, { threadKey: first.key }, 'Why 42?')
-
-    await app.stopQuestion(id, turnsOf(app, id)[0]!.id)
-    release()
-    await app.settle()
-
-    expect(world.agents.started).toEqual([])
-    expect(turnsOf(app, id)[0]!.status).toBe('stopped')
-  })
-
-  it('stop, then try again while the run is being prepared, starts it once', async () => {
-    const { app, world, first } = await openApp()
-    const release = world.agents.holdPrepare()
-    const id = await app.askAgent(1, { threadKey: first.key }, 'Why 42?')
-    const turnId = turnsOf(app, id)[0]!.id
-
-    await app.stopQuestion(id, turnId)
-    await app.tryAgainQuestion(id, turnId)
-    release()
-    await app.settle()
-
-    expect(world.agents.started).toHaveLength(1)
-    expect(turnsOf(app, id)[0]).toMatchObject({ status: 'running', runId: runIdOf(app, 0) })
-  })
-
-  it('stop while a run fails to start keeps it stopped', async () => {
-    const { app, world, pullRequest, first } = await openApp()
-    world.github.push(pullRequest.key, 'force-pushed-away')
-    await app.passTime(FOCUSED_INTERVAL_MS)
-    const fetched = world.git.holdFetch()
-    const id = await app.askAgent(1, { threadKey: first.key }, 'Why 42?')
-
-    await app.stopQuestion(id, turnsOf(app, id)[0]!.id)
-    fetched()
-    await app.settle()
-
-    expect(world.git.fetches.at(-1)).toContain('force-pushed-away')
-    expect(turnsOf(app, id)[0]).toMatchObject({ status: 'stopped', error: null })
-  })
-
   it('a restart interrupts a running question', async () => {
     const { app, world, first } = await openApp()
     const id = await app.askAgent(1, { threadKey: first.key }, 'Why 42?')

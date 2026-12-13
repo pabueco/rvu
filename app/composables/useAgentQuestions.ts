@@ -387,9 +387,6 @@ function terminalSession(conversationId: string): TerminalSession | null {
 /** A message whose run hasn't started ends as stopped, and its run never starts. */
 async function stop(conversationId: string, turnId: string) {
   const turn = turnOf(conversationId, turnId)
-  if (turn?.status === 'queued') {
-    await changeTurn(conversationId, turnId, queued => endTurn(queued, { exitCode: null, stopped: true }))
-  }
   if (turn?.status === 'running' && turn.runId) await runs.stopRun(turn.runId)
 }
 

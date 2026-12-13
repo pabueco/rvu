@@ -159,12 +159,8 @@ describe('endTurn', () => {
 })
 
 describe('failTurn', () => {
-  it('fails a turn whose run could not start, unless the viewer stopped it meanwhile', () => {
-    const queued = newTurn('t1', 'q', 'now')
-    const stopped = endTurn(queued, { exitCode: null, stopped: true })
-
-    expect(failTurn(queued, 'no')).toMatchObject({ status: 'failed', error: 'no' })
-    expect(failTurn(stopped, 'no')).toBe(stopped)
+  it('fails a turn whose run could not start', () => {
+    expect(failTurn(newTurn('t1', 'q', 'now'), 'no')).toMatchObject({ status: 'failed', error: 'no' })
   })
 })
 

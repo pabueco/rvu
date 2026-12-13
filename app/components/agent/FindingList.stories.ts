@@ -47,8 +47,8 @@ const meta = preview.meta({
 /** Two review types, so Run review is a menu of them. */
 export const NoReviewYet = meta.story()
 
-// "Starting the review…" and "Stopping…" show only while a run is prepared, which is private to
-// `useAgentReviews`, so they have no story.
+// "Starting the review…" shows only while a run is prepared, which is private to `useAgentReviews`, so it has
+// no story.
 
 /** Three minutes in, with two findings reported so far. */
 export const Running = meta.story({

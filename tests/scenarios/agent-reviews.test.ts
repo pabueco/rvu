@@ -363,22 +363,17 @@ describe('how a review ends', () => {
     expect(app.reviews(1)[0]!.status).toBe('stopped')
   })
 
-  it('stop while the review is being prepared starts nothing', async () => {
+  it('a review shows no stop while it prepares', async () => {
     const { app, world } = await openApp()
     const release = world.agents.holdPrepare()
     await app.runReview(1, 't')
-    expect(app.reviewing(1)).toMatchObject({ typeName: 'Thorough', review: null })
 
-    await app.stopReview(1)
-
-    expect(app.reviewing(1)).toMatchObject({ review: null, stopped: true })
+    expect(app.reviewing(1)).toEqual({ typeName: 'Thorough', review: null })
 
     release()
     await app.settle()
 
-    expect(world.agents.started).toEqual([])
-    expect(app.reviews(1)).toEqual([])
-    expect(app.reviewing(1)).toBeNull()
+    expect(app.reviews(1).map(review => review.status)).toEqual(['running'])
   })
 
   it('a restart interrupts a running review', async () => {
@@ -971,20 +966,6 @@ describe('the agent tab', () => {
     await app.shortcut('previousThread')
 
     expect(app.selectedFinding()).toBe('f2')
-  })
-
-  it('the clock runs on from when Run review was pressed', async () => {
-    const { app, world } = await openApp()
-    const release = world.agents.holdPrepare()
-    await app.runReview(1, 't')
-    const pressed = app.reviewing(1)!.since
-
-    await app.passTime(5_000)
-    release()
-    await app.settle()
-
-    expect(app.reviews(1)[0]!.startedAt).toBe(pressed)
-    expect(app.reviewing(1)!.since).toBe(pressed)
   })
 })
 
