@@ -107,9 +107,8 @@ function mechanicalCheck(mechanical: Mechanical): MechanicalCheck | null {
     case 'formatting':
       return { name: 'formatting', holds: isOnlyFormatting }
     case 'imports':
-      return { name: 'imports', holds: isOnlyImports }
     case 'other':
-      // Comment and doc typos can't be told from other edits by their text.
+      // Telling imports, or comment and doc typos, from other edits needs the language: the agent's word goes.
       return null
   }
 }
@@ -150,25 +149,6 @@ function renamed(text: string, from: string, to: string): string[] {
 function isOnlyFormatting(block: ChangeBlock): boolean {
   return squash(textOf(block.removed)) === squash(textOf(block.added))
 }
-
-function isOnlyImports(block: ChangeBlock): boolean {
-  return [...block.removed, ...block.added].every(line => isImportLine(line.text))
-}
-
-const IMPORT_LINES = [
-  /^$/,
-  /^(import |use |#include|require\()/,
-  /^(const|let|var) [\w$]+ = require\(/,
-  /^from \S+ import/,
-  /^export .* from /,
-  /^\} from /,
-  // The parts of an import that spans lines: its entries, Go's quoted paths, and its closing brackets.
-  /^(type )?[\w$]+( as [\w$]+)?,?$/,
-  /^(["'])[^"']*\1,?$/,
-  /^[)\]}]+;?$/,
-]
-
-const isImportLine = (text: string) => IMPORT_LINES.some(pattern => pattern.test(text.trim()))
 
 function notOnlyError(partId: string, name: string, { path, at, start, end }: ChangedRange): string {
   // Base lines are numbered as the file was, as mapDoneReply marks them.

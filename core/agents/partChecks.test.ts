@@ -175,41 +175,12 @@ describe('checkPart', () => {
       ])
     })
 
-    it('imports are only imports', () => {
-      const imports = part({ id: 'p6', kind: 'mechanical', mechanical: { kind: 'imports' } })
-      const added = '@@ -1,0 +1,2 @@\n+import { y } from "y"\n+import z from "z"'
+    it("imports and other mechanical parts aren't checked", () => {
+      for (const kind of ['imports', 'other'] as const) {
+        const unchecked = part({ kind: 'mechanical', mechanical: { kind } })
 
-      expect(checkPart(imports, withPatch(added))).toEqual([])
-      expect(checkPart(imports, withPatch(added.replace('+1,2', '+1,3') + '\n+y()'))).toEqual([
-        "p6 isn't only imports: lines 1-3 of a.ts change more. Put them in the part whose behavior they change.",
-      ])
-    })
-
-    it('imports span lines, as in TS, CommonJS, Go and Python', () => {
-      const imports = part({ id: 'p6', kind: 'mechanical', mechanical: { kind: 'imports' } })
-      const lines = [
-        'import {',
-        '  a,',
-        '  type B,',
-        '  c as d',
-        '} from "x"',
-        'const fs = require("fs")',
-        'import (',
-        '  "fmt"',
-        "  'os',",
-        ')',
-        '])',
-        '};',
-      ]
-      const added = `@@ -1,0 +1,${lines.length} @@\n${lines.map(line => `+${line}`).join('\n')}`
-
-      expect(checkPart(imports, withPatch(added))).toEqual([])
-    })
-
-    it("other mechanical parts aren't checked", () => {
-      const other = part({ kind: 'mechanical', mechanical: { kind: 'other' } })
-
-      expect(checkPart(other, withPatch('@@ -1 +1 @@\n-f(a,b)\n+g(b, a)'))).toEqual([])
+        expect(checkPart(unchecked, withPatch('@@ -1 +1 @@\n-f(a,b)\n+g(b, a)'))).toEqual([])
+      }
     })
   })
 })
