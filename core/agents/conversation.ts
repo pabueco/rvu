@@ -11,6 +11,22 @@ export type QuestionSubject =
   /** Part ids repeat across maps, so the review names the map. The title lets it read without the review. */
   | { kind: 'part'; reviewId: string; partId: string; title: string }
 
+/**
+ * Where an answer can go on GitHub: a thread's into its reply, an answer about lines into a comment on them.
+ * A finding or a part has its own way to comment, so their follow-ups offer none.
+ */
+export function answerUse(subject: QuestionSubject): 'reply' | 'comment' | null {
+  switch (subject.kind) {
+    case 'thread':
+      return 'reply'
+    case 'lines':
+      return 'comment'
+    case 'finding':
+    case 'part':
+      return null
+  }
+}
+
 export type TurnStatus = 'queued' | 'running' | 'answered' | 'failed' | 'stopped' | 'interrupted'
 
 export interface Answer {

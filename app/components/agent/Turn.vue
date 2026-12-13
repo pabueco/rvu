@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Conversation, Turn } from '@core/agents/conversation'
+import { answerUse, type Conversation, type Turn } from '@core/agents/conversation'
 import { shortAgo, shortDuration } from '@core/domain/preview'
 import { repoOfPrKey } from '@core/domain/types'
 import { AGENT_ICON, TURN_BADGES } from '~/lib/badges'
@@ -25,11 +25,21 @@ const commits = computed(() => {
   const { base, head } = props.turn
   return base && head ? { base, head } : null
 })
-const useAnswer = computed(() =>
-  props.conversation.subject.kind === 'thread'
-    ? { label: 'Use in a reply', icon: 'i-lucide-message-square-reply', run: useInReply }
-    : { label: 'Use in a comment', icon: 'i-lucide-message-square-plus', run: useInComment },
-)
+const useAnswer = computed(() => {
+  switch (answerUse(props.conversation.subject)) {
+    case 'reply':
+      return { label: 'Use in a reply', icon: 'i-lucide-message-square-reply', run: useInReply }
+    case 'comment':
+      return { label: 'Use in a comment', icon: 'i-lucide-message-square-plus', run: useInComment }
+    case null:
+      return null
+  }
+})
+
+function applyAnswer() {
+  const use = useAnswer.value
+  if (use) void attempt(() => use.run(props.conversation.id, props.turn.id))
+}
 
 const elapsed = computed(() => {
   const started = Date.parse(props.turn.startedAt ?? props.turn.askedAt)
@@ -109,13 +119,14 @@ async function toggleOutput() {
         />
       </div>
       <UButton
+        v-if="useAnswer"
         :label="useAnswer.label"
         :icon="useAnswer.icon"
         size="sm"
         variant="soft"
         color="neutral"
         class="mt-4"
-        @click="attempt(() => useAnswer.run(conversation.id, turn.id))"
+        @click="applyAnswer"
       />
     </DetailMessageCard>
 

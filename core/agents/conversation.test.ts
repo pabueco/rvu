@@ -3,6 +3,7 @@ import { previewOf } from '../domain/preview'
 import type { Agent } from './agent'
 import {
   answerTurn,
+  answerUse,
   endTurn,
   interruptTurns,
   isUnread,
@@ -245,5 +246,21 @@ describe('questionNotification', () => {
 
     expect(questionNotification(conversation, stopped, 'p', 'always')).toBeNull()
     expect(questionNotification(conversation, interrupted, 'p', 'always')).toBeNull()
+  })
+})
+
+describe('answerUse', () => {
+  it("puts a thread's answer into a reply", () => {
+    expect(answerUse({ kind: 'thread', threadKey: 'o/r#1:t:1' })).toBe('reply')
+  })
+
+  it('starts a comment with an answer about lines', () => {
+    const anchor = { path: 'a.ts', place: { subject: 'file' }, commit: 'h' } as const
+    expect(answerUse({ kind: 'lines', anchor })).toBe('comment')
+  })
+
+  it("offers nothing for a finding's or a part's follow-up", () => {
+    expect(answerUse({ kind: 'finding', findingKey: 'f1' })).toBeNull()
+    expect(answerUse({ kind: 'part', reviewId: 'r', partId: 'p1', title: 'T' })).toBeNull()
   })
 })
