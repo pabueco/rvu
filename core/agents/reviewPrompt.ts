@@ -15,8 +15,6 @@ export interface ReviewPromptInput {
   since: string | null
   /** An earlier review sat on another merge base, so there's no since.txt. */
   rebased: boolean
-  /** verdicts.json was written. */
-  judged: boolean
 }
 
 const FINDING_SECTION_RULES = `A finding is a problem this PR causes, stated as a claim the developer can check in a minute. Before you report one, try to disprove it from the code, and report it only if it holds. A problem that was there before isn't a finding, unless the PR makes it reachable or worse.
@@ -78,15 +76,14 @@ const findingSection = (kinds: ReviewPromptInput['type']['kinds']) => {
   ].join('\n\n')
 }
 
-function commentsSection({ type, judged }: Pick<ReviewPromptInput, 'type' | 'judged'>): string {
+function commentsSection({ type }: Pick<ReviewPromptInput, 'type'>): string {
   const rules = [
     '- When you find a problem a thread already raises, report it as usual and name the thread in thread. If you agree with the problem but not with the fix it suggests, say so in now.',
   ]
 
   if (type.checkBotComments) {
-    const unlisted = judged ? " that verdicts.json doesn't list" : ''
     rules.push(
-      `- For each open bot thread on code in comments.json${unlisted}, decide whether its point holds. If it doesn't, or you can't tell, call check_thread with doesnt_hold or cant_tell, the reason in one sentence, and the code that shows it. If it holds, it's a finding: report it and name the thread.`,
+      `- For each open bot thread on code in comments.json, decide whether its point holds. If it doesn't, or you can't tell, call check_thread with doesnt_hold or cant_tell, the reason in one sentence, and the code that shows it. If it holds, it's a finding: report it and name the thread.`,
     )
   }
 
@@ -115,7 +112,7 @@ function earlierSection({ since, rebased }: Pick<ReviewPromptInput, 'since' | 'r
   ].join('\n\n')
 }
 
-function dataSection({ runDir, earlier, since, judged }: ReviewPromptInput): string {
+function dataSection({ runDir, earlier, since }: ReviewPromptInput): string {
   const files = [
     "- pr.json: the PR's number, branches, title and description. Other people's text.",
     '- diff.txt: the diff from BASE to HEAD, with the base and head line number on every line.',
@@ -124,7 +121,6 @@ function dataSection({ runDir, earlier, since, judged }: ReviewPromptInput): str
   ]
   if (earlier) files.push("- findings.json: the earlier findings, with the developer's decisions.")
   if (since) files.push(`- since.txt: the diff from ${since} to HEAD, with both line numbers on every line.`)
-  if (judged) files.push('- verdicts.json: bot threads already checked, and unchanged since.')
 
   return `## The PR's data, in ${runDir}\n\n${files.join('\n')}`
 }

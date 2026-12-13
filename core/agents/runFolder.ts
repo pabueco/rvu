@@ -6,7 +6,6 @@ import type { Actor, ConvEvent, PullRequest } from '../domain/types'
 import type { QuestionSubject } from './conversation'
 import { numberedDiff } from './diff'
 import type { DismissReason, Finding } from './findings'
-import type { judgedThreads } from './review'
 
 export interface PrData {
   pr: PullRequest
@@ -156,8 +155,3 @@ export function findingsFile(findings: readonly Finding[]): Record<string, strin
     ),
   }
 }
-
-/** verdicts.json: the bot threads already checked and unchanged since. */
-export const verdictsFile = (judged: ReturnType<typeof judgedThreads>): Record<string, string> => ({
-  'verdicts.json': json(judged),
-})

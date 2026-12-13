@@ -18,7 +18,6 @@ import {
   endReview,
   interruptReview,
   isReviewUnread,
-  judgedThreads,
   latestVerdict,
   newestReview,
   newReview,
@@ -48,7 +47,7 @@ import {
   reportFindingTool,
 } from '@core/agents/reviewTools'
 import { reviewAgent, reviewScope, type ReviewScope, type ReviewType } from '@core/agents/reviewType'
-import { findingsFile, verdictsFile } from '@core/agents/runFolder'
+import { findingsFile } from '@core/agents/runFolder'
 import { subjectLabel } from '@core/agents/subject'
 import { fillSession, sessionCommand } from '@core/agents/variables'
 import type { PullRequest } from '@core/domain/types'
@@ -179,7 +178,6 @@ async function launchOf(reviewId: string, type: ReviewType, agent: Agent, setup:
   // A map-only review looks for no findings, so what earlier reviews found is nothing to it.
   const earlier = finds ? findings.findingsOf(pr.key).filter(finding => sectionOf(finding) !== 'addressed') : []
   const since = finds ? await sinceLastReview(setup) : NO_SINCE
-  const judged = finds && type.checkBotComments ? judgedThreads(reviewsOf(pr.key), threadsOf(pr.key)) : []
   const run: ReviewRun = { reviewId, type, scope, setup }
   // A review is a new conversation, so it never continues a session.
   const sessionId = crypto.randomUUID()
@@ -187,7 +185,6 @@ async function launchOf(reviewId: string, type: ReviewType, agent: Agent, setup:
   const files = {
     ...(earlier.length > 0 ? findingsFile(earlier) : {}),
     ...(since.head !== null ? { 'since.txt': since.text } : {}),
-    ...(judged.length > 0 ? verdictsFile(judged) : {}),
   }
   const tools = [
     ...(maps ? [REPORT_PART_TOOL, MAP_DONE_TOOL] : []),
@@ -211,7 +208,6 @@ async function launchOf(reviewId: string, type: ReviewType, agent: Agent, setup:
         earlier: earlier.length > 0,
         since: since.head,
         rebased: since.rebased,
-        judged: judged.length > 0,
       }),
     files,
     tools,
@@ -411,13 +407,11 @@ async function checkThread(run: ReviewRun, args: unknown): Promise<ToolReply> {
   const checked = checkRegions(input.regions, await runs.readRegions(run.setup, input.regions))
   if (!checked.ok) return refuse(checked.errors.join('\n'))
 
-  const judgedAt = threads.find(view => view.thread.key === input.thread)?.lastMessage?.at ?? ''
   const verdict: ThreadVerdict = {
     threadKey: input.thread,
     verdict: input.verdict,
     reason: input.reason,
     regions: checked.regions,
-    threadAt: judgedAt,
     at: nowIso(),
   }
   await change(run.reviewId, review => withVerdict(review, verdict))

@@ -195,7 +195,6 @@ export const judgedReview: Review = {
         region('server/rateLimit.ts', 10, 10, "      const id = key ?? 'anonymous'", 'the shared bucket', true),
         region(EXPORT, 16, 16, '  const rows = await db.orders.findMany({ where: { token } })', 'the query', false),
       ],
-      threadAt: hoursAgo(3),
       at: minutesAgo(12),
     },
   ],

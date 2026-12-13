@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import type { ThreadView } from '../domain/threadView'
 import { finding } from '../testing/builders'
 import type { Finding } from './findings'
 import type { Part } from './parts'
@@ -7,7 +6,6 @@ import {
   endReview,
   interruptReview,
   isReviewUnread,
-  judgedThreads,
   latestVerdict,
   newestReview,
   newReview,
@@ -48,7 +46,6 @@ const verdict = (over: Partial<ThreadVerdict> = {}): ThreadVerdict => ({
   verdict: 'doesnt-hold',
   reason: 'The guard is there.',
   regions: [],
-  threadAt: '2026-12-01T09:00:00Z',
   at: '2026-12-01T10:30:00Z',
   ...over,
 })
@@ -106,21 +103,12 @@ describe('verdicts', () => {
     expect(twice.verdicts[0]?.verdict).toBe('cant-tell')
   })
 
-  it('takes the newest verdict on a thread across reviews', () => {
+  it("a later review's verdict replaces the earlier one on screen", () => {
     const r1 = withVerdict(review({ id: 'r1' }), verdict({ at: '2026-12-01T10:30:00Z' }))
     const r2 = withVerdict(review({ id: 'r2' }), verdict({ at: '2026-12-02T10:30:00Z' }))
 
     expect(latestVerdict([r1, r2], 't1')?.review.id).toBe('r2')
     expect(latestVerdict([r1, r2], 'other')).toBeNull()
-  })
-
-  it('lists threads not changed since their verdict', () => {
-    const judged = withVerdict(withVerdict(review(), verdict()), verdict({ threadKey: 't2' }))
-    const view = (key: string, at: string) => ({ thread: { key }, lastMessage: { at } }) as unknown as ThreadView
-
-    expect(judgedThreads([judged], [view('t1', '2026-12-01T09:00:00Z'), view('t2', '2026-12-01T09:30:00Z')])).toEqual([
-      { thread: 't1', verdict: 'doesnt-hold', reason: 'The guard is there.' },
-    ])
   })
 })
 

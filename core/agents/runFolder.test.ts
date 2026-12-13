@@ -5,7 +5,7 @@ import type { ThreadView } from '../domain/threadView'
 import { finding, region, reviewPoint } from '../testing/builders'
 import { numberedDiff } from './diff'
 import type { Finding } from './findings'
-import { findingsFile, prDataFiles, questionFile, verdictsFile, type PrData } from './runFolder'
+import { findingsFile, prDataFiles, questionFile, type PrData } from './runFolder'
 
 const file: FileChange = {
   path: 'package-lock.json',
@@ -203,13 +203,5 @@ describe('findings.json', () => {
     const [entry] = read([decided({ kind: 'dismissed', at: 'T', reason: 'doesnt-matter', note: 'rare' })])
 
     expect(entry).toMatchObject({ decision: 'dismissed', reason: "it doesn't matter", note: 'rare' })
-  })
-})
-
-describe('verdicts.json', () => {
-  it('lists the judged threads', () => {
-    const judged = [{ thread: 't1', verdict: 'doesnt-hold' as const, reason: 'Guarded.' }]
-
-    expect(JSON.parse(verdictsFile(judged)['verdicts.json'] as string)).toEqual(judged)
   })
 })

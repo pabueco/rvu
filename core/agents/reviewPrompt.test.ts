@@ -21,7 +21,6 @@ const input: ReviewPromptInput = {
   earlier: false,
   since: null,
   rebased: false,
-  judged: false,
 }
 
 const positions = (prompt: string, headings: string[]) => headings.map(heading => prompt.indexOf(`\n${heading}`))
@@ -127,14 +126,11 @@ describe('reviewPrompt', () => {
     expect(prompt).toContain('  - Regression: Worked before, breaks now\n  - Smell\n- severity:')
   })
 
-  it('adds the verdict rule for bot comments, and verdicts.json when there is one', () => {
+  it('adds the verdict rule for bot comments', () => {
     const checking = { ...input, type: { ...input.type, checkBotComments: true } }
 
     expect(reviewPrompt(checking)).toContain('check_thread')
-    expect(reviewPrompt(checking)).not.toContain('verdicts.json')
-    expect(reviewPrompt({ ...checking, judged: true })).toContain("that verdicts.json doesn't list")
-    expect(reviewPrompt({ ...checking, judged: true })).toContain('- verdicts.json: bot threads already checked')
-    expect(reviewPrompt(input)).not.toMatch(/check_thread|verdicts\.json/)
+    expect(reviewPrompt(input)).not.toContain('check_thread')
   })
 
   it('names the last reviewed head for since.txt', () => {
@@ -160,6 +156,6 @@ describe('reviewPrompt', () => {
   })
 
   it('has no variables', () => {
-    expect(reviewPrompt({ ...input, earlier: true, since: 'c', judged: true })).not.toMatch(/\$RVU_/)
+    expect(reviewPrompt({ ...input, earlier: true, since: 'c' })).not.toMatch(/\$RVU_/)
   })
 })

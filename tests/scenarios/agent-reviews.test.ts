@@ -537,35 +537,9 @@ describe('bot threads', () => {
     expect(app.latestVerdict(1, bot.key)?.verdict).toMatchObject({
       verdict: 'doesnt-hold',
       reason: 'Callers pass 42 already.',
-      threadAt: '2025-12-31T10:05:00Z',
     })
     expect(refused.isError).toBe(true)
     expect(app.latestVerdict(1, first.key)).toBeNull()
-  })
-
-  it('a later review skips bot threads judged and unchanged since', async () => {
-    const { app, world, pullRequest, bot } = await openApp()
-    await app.runReview(1, 't')
-    const verdict = { verdict: 'doesnt_hold', reason: 'Callers pass 42 already.', regions: [answerLine] }
-    await call(app, runIdOf(app, 0), 'check_thread', { thread: bot.key, ...verdict })
-    await call(app, runIdOf(app, 0), 'finish_review', finish)
-    await end(app, runIdOf(app, 0), 0)
-
-    await reviewed(app)
-
-    expect(JSON.parse(runFile(app, 1, 'verdicts.json') ?? '[]')).toEqual([
-      { thread: bot.key, verdict: 'doesnt-hold', reason: 'Callers pass 42 already.' },
-    ])
-
-    const at = '2026-01-01T01:00:00Z'
-    world.github.updatePullRequest(pullRequest.key, { updatedAt: at }, [
-      comment(bot.key, pullRequest.key, coderabbit, at, 'Still breaks callers.'),
-    ])
-    await app.passTime(FOCUSED_INTERVAL_MS)
-
-    await app.runReview(1, 't')
-
-    expect(runFile(app, 2, 'verdicts.json')).toBeUndefined()
   })
 
   it('use in a reply on a verdict adds the reason and its places to the reply draft', async () => {

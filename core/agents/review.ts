@@ -1,6 +1,5 @@
 import { plural } from '../domain/words'
 import type { NotificationContent, NotificationSettings } from '../domain/notifications'
-import type { ThreadView } from '../domain/threadView'
 import { placeOfRegion } from './answer'
 import { sectionOf, toCheckText, type Finding, type FindingSection } from './findings'
 import type { Part } from './parts'
@@ -16,8 +15,6 @@ export interface ThreadVerdict {
   verdict: VerdictKind
   reason: string
   regions: Region[]
-  /** The thread's newest message when it was judged. A newer one makes it due again. */
-  threadAt: string
   at: string
 }
 
@@ -119,20 +116,6 @@ export function latestVerdict(
     (newest, entry) => (newest === null || entry.verdict.at > newest.verdict.at ? entry : newest),
     null,
   )
-}
-
-/** Bot threads whose newest verdict is newer than their newest message: verdicts.json. */
-export function judgedThreads(
-  reviews: readonly Review[],
-  views: readonly ThreadView[],
-): { thread: string; verdict: VerdictKind; reason: string }[] {
-  return views.flatMap(view => {
-    const latest = latestVerdict(reviews, view.thread.key)
-    const changedSince = latest !== null && (view.lastMessage?.at ?? '') > latest.verdict.threadAt
-    if (latest === null || changedSince) return []
-
-    return [{ thread: view.thread.key, verdict: latest.verdict.verdict, reason: latest.verdict.reason }]
-  })
 }
 
 export interface ReviewContext {
