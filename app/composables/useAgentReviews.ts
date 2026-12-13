@@ -1,18 +1,7 @@
 import type { Agent } from '@core/agents/agent'
-import {
-  earlierNamed,
-  linkedThread,
-  markAddressed,
-  newFinding,
-  nextKey,
-  sectionOf,
-  type Finding,
-  type ReviewPoint,
-} from '@core/agents/findings'
-import { toolReply, type ToolCall, type ToolReply } from '@core/agents/mcp'
-import { checkPart, generatedPaths, mapDoneReply, uncoveredLines } from '@core/agents/partChecks'
-import { MAP_DONE_TOOL, parsePart, REPORT_PART_TOOL, type Part, type PartInput } from '@core/agents/parts'
-import { checkRegions, type Region, type RegionInput } from '@core/agents/regions'
+import { sectionOf, type Finding } from '@core/agents/findings'
+import { generatedPaths } from '@core/agents/partChecks'
+import { MAP_DONE_TOOL, REPORT_PART_TOOL } from '@core/agents/parts'
 import {
   endReview,
   interruptReview,
@@ -23,34 +12,18 @@ import {
   reviewContext,
   reviewNotification,
   verdictReply,
-  withFinish,
-  withMapped,
-  withPart,
-  withVerdict,
   type Review,
   type ReviewContext,
-  type ThreadVerdict,
 } from '@core/agents/review'
 import { reviewPrompt } from '@core/agents/reviewPrompt'
-import {
-  CHECK_THREAD_TOOL,
-  checkAddressed,
-  checkFindingRegions,
-  checkVerdictThread,
-  FINISH_REVIEW_TOOL,
-  MARK_ADDRESSED_TOOL,
-  parseAddressed,
-  parseFinding,
-  parseFinish,
-  parseVerdict,
-  reportFindingTool,
-} from '@core/agents/reviewTools'
-import { reviewAgent, reviewScope, type ReviewScope, type ReviewType } from '@core/agents/reviewType'
+import { CHECK_THREAD_TOOL, FINISH_REVIEW_TOOL, MARK_ADDRESSED_TOOL, reportFindingTool } from '@core/agents/reviewTools'
+import { reviewAgent, reviewScope, type ReviewType } from '@core/agents/reviewType'
 import { findingsFile } from '@core/agents/runFolder'
 import { subjectLabel } from '@core/agents/subject'
 import type { TerminalSession } from '@core/agents/variables'
 import type { PullRequest } from '@core/domain/types'
 import { nowIso } from '~/lib/time'
+import { reviewCall, type ReviewRun } from './reviewCalls'
 import { useAgentFindings } from './useAgentFindings'
 import { needsCheckout, useAgentRuns, type AgentLaunch, type RunSetup } from './useAgentRuns'
 import { useDrafts } from './useDrafts'
@@ -67,14 +40,6 @@ export type ReviewBlocker = { message: string; fix: 'checkout' | 'agents' }
 /** A review whose run is being prepared: its record is made once its process starts. */
 interface Starting {
   typeName: string
-}
-
-/** What a running review's tool calls need: which review, of which type, read at which commits. */
-interface ReviewRun {
-  reviewId: string
-  type: ReviewType
-  scope: ReviewScope
-  setup: RunSetup
 }
 
 const NO_REVIEW_TYPES = 'Add a review type in Settings › Agents to run reviews'
@@ -101,8 +66,6 @@ function setStarting(prKey: string, entry: Starting | null) {
 const find = (id: string) => reviews.value.find(review => review.id === id) ?? null
 
 const reviewsOf = (prKey: string) => reviews.value.filter(review => review.prKey === prKey)
-
-const threadsOf = (prKey: string) => useWorkspace().threads.value.filter(view => view.pr.key === prKey)
 
 async function save(review: Review) {
   const known = reviews.value.some(other => other.id === review.id)
@@ -208,7 +171,7 @@ function launchOf(reviewId: string, type: ReviewType, agent: Agent, setup: RunSe
       recordStart(run, agent, sessionId)
       return true
     },
-    onCall: call => reviewCall(run, call),
+    onCall: call => reviewCall(run, call, { find, change }),
     onSession: async reported => {
       await change(reviewId, review => ({ ...review, sessionId: reported }))
     },
@@ -246,157 +209,6 @@ function recordStart({ reviewId, type, scope, setup }: ReviewRun, agent: Agent, 
   })
   save(review).catch((e: unknown) => console.error('Couldn’t save a started review', e))
   setStarting(setup.pr.key, null)
-}
-
-/** Where the review reads the code: its own base and head, never the PR's newer ones. */
-const pointOf = ({ reviewId, type, setup }: ReviewRun): ReviewPoint => ({
-  reviewId,
-  typeName: type.name,
-  base: setup.base,
-  head: setup.head,
-  own: setup.own,
-  at: nowIso(),
-})
-
-const refuse = (text: string): ToolReply => ({ text, isError: true })
-
-async function reviewCall(run: ReviewRun, call: ToolCall): Promise<ToolReply> {
-  switch (call.tool) {
-    case 'report_part':
-      return reportPart(run, call.arguments)
-    case 'map_done':
-      return mapDone(run)
-    case 'report_finding':
-      return reportFinding(run, call.arguments)
-    case 'mark_addressed':
-      return markFindingAddressed(run, call.arguments)
-    case 'check_thread':
-      return checkThread(run, call.arguments)
-    case 'finish_review':
-      return finishReview(run, call.arguments)
-    default:
-      return refuse(`Unknown tool ${call.tool}.`)
-  }
-}
-
-async function reportPart(run: ReviewRun, args: unknown): Promise<ToolReply> {
-  const parsed = parsePart(args)
-  if (!parsed.ok) return refuse(parsed.error)
-
-  const input = parsed.value
-  // Changes, then each move's two sides, so the checked regions split back by position.
-  const regions: RegionInput[] = [...input.changes, ...input.moves.flatMap(move => [move.from, move.to])]
-  const sourceOf = await runs.readRegions(run.setup, regions)
-  const checked = checkRegions(regions, sourceOf)
-  if (!checked.ok) return refuse(checked.errors.join('\n'))
-
-  const review = find(run.reviewId)
-  if (!review) return refuse('This review is over.')
-
-  const part = withCheckedRegions(input, checked.regions)
-  const problems = checkPart(part)
-  if (problems.length > 0) return refuse(problems.join('\n'))
-
-  const { review: withNew, replaced } = withPart(review, part)
-  // Once mapped, the coverage follows the parts, so what map_done said never goes stale.
-  const mapped = withNew.mapped && { ...withNew.mapped, uncovered: uncoveredLines(run.setup.files, withNew.parts) }
-  await save(mapped ? withMapped(withNew, mapped) : withNew)
-  return toolReply(checked, `${replaced ? 'Replaced' : 'Recorded'} ${part.id}.`)
-}
-
-/** The part as reported, with its regions as checked, which come in the order reportPart read them. */
-function withCheckedRegions(input: PartInput, checked: Region[]): Part {
-  const changes = checked.slice(0, input.changes.length)
-  const sides = checked.slice(input.changes.length)
-  const moves = input.moves.map((move, index) => ({ ...move, from: sides[index * 2]!, to: sides[index * 2 + 1]! }))
-
-  return { ...input, changes, moves }
-}
-
-async function mapDone(run: ReviewRun): Promise<ToolReply> {
-  const parts = find(run.reviewId)?.parts ?? []
-  if (parts.length === 0) return refuse('Report the parts first, with report_part.')
-
-  const { files } = run.setup
-  const mapped = { uncovered: uncoveredLines(files, parts), generated: generatedPaths(files) }
-  await change(run.reviewId, review => withMapped(review, mapped))
-  return { text: mapDoneReply(mapped.uncovered), isError: false }
-}
-
-async function reportFinding(run: ReviewRun, args: unknown): Promise<ToolReply> {
-  const parsed = parseFinding(args, run.type.kinds)
-  if (!parsed.ok) return refuse(parsed.error)
-
-  const input = parsed.value
-  const checked = checkFindingRegions(input.regions, await runs.readRegions(run.setup, input.regions))
-  if (!checked.ok) return refuse(checked.errors.join('\n'))
-
-  const prKey = run.setup.pr.key
-  const named = earlierNamed(input.sameAs, earlierOf(run))
-  if (!named.ok) return refuse(named.error)
-  if (named.finding) return { text: `That's ${named.finding.key}, on the list already: nothing added.`, isError: false }
-
-  const at = nextKey(findings.findingsOf(prKey))
-  const threadKey = linkedThread(input.thread, threadsOf(prKey))
-  await findings.add(newFinding({ ...input, regions: checked.regions }, { prKey, ...at }, pointOf(run), threadKey))
-  return toolReply(checked, `Recorded as ${at.key}.`)
-}
-
-/** What earlier reviews found and nobody settled: what findings.json lists. Two findings of one review are two problems. */
-const earlierOf = (run: ReviewRun) =>
-  findings
-    .findingsOf(run.setup.pr.key)
-    .filter(finding => finding.found.reviewId !== run.reviewId && sectionOf(finding) !== 'addressed')
-
-async function markFindingAddressed(run: ReviewRun, args: unknown): Promise<ToolReply> {
-  const parsed = parseAddressed(args)
-  if (!parsed.ok) return refuse(parsed.error)
-
-  const prKey = run.setup.pr.key
-  const input = parsed.value
-  const problem = checkAddressed(input.key, key => {
-    const finding = findings.findingOf(prKey, key)
-    return finding && finding.found.reviewId !== run.reviewId ? sectionOf(finding) : null
-  })
-  if (problem) return refuse(problem)
-
-  const checked = checkRegions(input.regions, await runs.readRegions(run.setup, input.regions))
-  if (!checked.ok) return refuse(checked.errors.join('\n'))
-
-  const update = { note: input.note, regions: checked.regions }
-  await findings.change(prKey, input.key, finding => markAddressed(finding, update, pointOf(run)))
-  return toolReply(checked, `Marked ${input.key} addressed.`)
-}
-
-async function checkThread(run: ReviewRun, args: unknown): Promise<ToolReply> {
-  const parsed = parseVerdict(args)
-  if (!parsed.ok) return refuse(parsed.error)
-
-  const input = parsed.value
-  const threads = threadsOf(run.setup.pr.key)
-  const problem = checkVerdictThread(input.thread, threads)
-  if (problem) return refuse(problem)
-
-  const checked = checkRegions(input.regions, await runs.readRegions(run.setup, input.regions))
-  if (!checked.ok) return refuse(checked.errors.join('\n'))
-
-  const verdict: ThreadVerdict = {
-    threadKey: input.thread,
-    verdict: input.verdict,
-    reason: input.reason,
-    regions: checked.regions,
-    at: nowIso(),
-  }
-  await change(run.reviewId, review => withVerdict(review, verdict))
-  return toolReply(checked, 'Verdict recorded.')
-}
-
-async function finishReview(run: ReviewRun, args: unknown): Promise<ToolReply> {
-  const parsed = parseFinish(args)
-  if (!parsed.ok) return refuse(parsed.error)
-
-  await change(run.reviewId, review => withFinish(review, parsed.value))
-  return { text: 'Review finished. You can stop now.', isError: false }
 }
 
 /** In front of the viewer, so its news is no news to them: Agent › Breakdown or Findings on its PR, in a focused window. */
