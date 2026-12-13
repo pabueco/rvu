@@ -558,7 +558,8 @@ const QUIT_MENU_ID: &str = "quit";
 /// Where every way to quit leads. With runs going, the window asks first, and its
 /// Quit calls `app_quit`. Closing the window only hides it, so runs keep going then.
 pub(crate) fn request_quit(app: &AppHandle) {
-    let running = app.state::<Runs>().running_count();
+    // Quitting stops agents' runs too, so they count as much as actions'.
+    let running = app.state::<Runs>().running_count() + app.state::<AgentRuns>().0.running_count();
     if running == 0 {
         app.exit(0);
         return;
