@@ -2,13 +2,13 @@ import type { Finding, ReviewPoint } from '@core/agents/findings'
 import type { Region } from '@core/agents/regions'
 import type { Review } from '@core/agents/review'
 import type { FileChange } from '@core/domain/prFiles'
-import type { CommentPlace, ConvEvent, PullSnapshot, ThreadRecord } from '@core/domain/types'
+import type { CommentPlace, PullSnapshot } from '@core/domain/types'
 import { newCommentDraft, type Draft } from '@core/drafts/drafts'
 import type { StoryHistory } from '../platform/tauri'
 import { agents } from './agents'
 import { prFiles } from './files'
-import { coderabbit, jonas, sam } from './people'
-import { codeThread, mainThread, prs, review, said, snapshotOf } from './prs'
+import { coderabbit, jonas } from './people'
+import { codeThread, prs, said, snapshotOf } from './prs'
 import { questionsHistory } from './questions'
 import { reviewTypes } from './reviewTypes'
 import { pushHistory } from './summary'
@@ -137,22 +137,6 @@ export const findingsSnapshot: PullSnapshot = {
     ...snapshotOf.rateLimit.events,
     said(rabbitThread, coderabbit, hoursAgo(3), 'The file has no byte order mark, so Excel reads it as Windows-1252.'),
   ],
-}
-
-/** The thread GitHub gives sam's own review: a reply in it goes to the main conversation. */
-export const samSummaryThread: ThreadRecord = { ...mainThread(pr), key: `${pr.key}:r:sam-bom`, kind: 'review_summary' }
-
-/** sam's review, whose summary raised the BOM before the agent did. */
-const samReview: ConvEvent = {
-  ...review(pr, sam, hoursAgo(2), 'COMMENTED', 'The header line drops the BOM, so Excel will mangle accents.'),
-  threadKey: samSummaryThread.key,
-}
-
-/** The rate-limit PR with sam's review summary on it. */
-export const ownSummarySnapshot: PullSnapshot = {
-  ...findingsSnapshot,
-  threads: [...findingsSnapshot.threads, samSummaryThread],
-  events: [...findingsSnapshot.events, samReview],
 }
 
 /** coderabbit's comment on the anonymous bucket, which the review says doesn't hold. */
@@ -313,9 +297,6 @@ const f6: Finding = {
 
 /** What the review found: three to check, one agreed, two dismissed. */
 export const findings = { f1, f2, f3, f4, f5, f6 }
-
-/** f2, repeating the viewer's own review summary instead of coderabbit's thread. */
-export const f2RepeatsYours: Finding = { ...f2, threadKey: samSummaryThread.key }
 
 // f1 after Comment on the PR: agreed, with its comment a draft on its first lines.
 

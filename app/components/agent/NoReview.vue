@@ -6,8 +6,6 @@ const props = defineProps<{
   pr: PullRequest
   title: string
   hint: string
-  /** Run review offers only the types that break the PR down. */
-  breakdownOnly?: boolean
 }>()
 
 const { blocker } = useAgentReviews()
@@ -33,6 +31,6 @@ const fix = computed(() => {
       <p class="text-muted">{{ blocked.message }}</p>
       <UButton :label="fix.label" :icon="fix.icon" size="sm" variant="soft" color="neutral" @click="fix.run" />
     </div>
-    <AgentRunReviewButton v-else :pr="pr" :breakdown-only="breakdownOnly" />
+    <AgentRunReviewButton v-else :pr="pr" />
   </div>
 </template>

@@ -1,17 +1,18 @@
 <script setup lang="ts">
 import type { QuestionSubject } from '@core/agents/conversation'
 import type { Finding } from '@core/agents/findings'
+import { findingPlace } from '@core/agents/findingText'
 import { agoText } from '@core/domain/preview'
 import { repoOfPrKey } from '@core/domain/types'
 import { shortSha } from '@core/domain/words'
-import { foundLine, raisedTooLine, replyPlace } from '@core/views/findingList'
+import { foundLine } from '@core/views/findingList'
 import { FINDING_STATUS_BADGES, REVIEW_ICON } from '~/lib/badges'
 import { renderLocally } from '~/lib/localMarkdown'
 
 /** Agent › Findings' right pane: what the review found, its code, a follow-up, and what to do with it. */
 const props = defineProps<{ finding: Finding }>()
 
-const { snapshots, viewer, findThread, openThread } = useWorkspace()
+const { snapshots, findThread, openThread } = useWorkspace()
 const { copyForAgent } = useAgentFindings()
 const { followUpOf } = useAgentQuestions()
 const { changed } = useFindingChange(() => props.finding)
@@ -51,12 +52,8 @@ const raisedToo = computed(() => {
   const view = props.finding.threadKey ? findThread(props.finding.threadKey) : null
   if (!view) return null
 
-  return {
-    view,
-    author: view.messages[0]?.actor ?? null,
-    text: raisedTooLine(view, viewer.value?.login ?? null),
-    place: replyPlace(view.thread),
-  }
+  const author = view.messages[0]?.actor ?? null
+  return { view, author, text: `${author?.login ?? 'ghost'} raised this too`, place: findingPlace(props.finding) }
 })
 
 /** A later review's word that it's addressed, with the code that addressed it. */

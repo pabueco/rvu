@@ -3,11 +3,10 @@ import type { QuestionSubject } from '@core/agents/conversation'
 import { sectionOf, toCheckText } from '@core/agents/findings'
 import { FIT_LABELS, type Part } from '@core/agents/parts'
 import type { Review } from '@core/agents/review'
-import { agoText } from '@core/domain/preview'
 import { repoOfPrKey } from '@core/domain/types'
-import { groupOf, mappedLine, PART_GROUP_LABELS } from '@core/views/partList'
+import { groupOf, PART_GROUP_LABELS } from '@core/views/partList'
 import { openFinding } from '~/composables/useAgentFindings'
-import { FIT_BADGES, REVIEW_ICON } from '~/lib/badges'
+import { FIT_BADGES } from '~/lib/badges'
 import { renderLocally } from '~/lib/localMarkdown'
 
 /**
@@ -19,7 +18,6 @@ const props = defineProps<{ part: Part; review: Review }>()
 const { snapshots } = useWorkspace()
 const { partFindings } = useAgentParts()
 const { conversationOfPart } = useAgentQuestions()
-const now = useNow()
 
 const pr = computed(() => snapshots.value.get(props.review.prKey)?.pr ?? null)
 const repo = computed(() => repoOfPrKey(props.review.prKey))
@@ -32,18 +30,6 @@ const subject = computed((): QuestionSubject => ({
 const conversation = computed(() => conversationOfPart(props.review.id, props.part.id))
 useConversationShown(() => conversation.value?.id ?? null)
 const groupLabel = computed(() => PART_GROUP_LABELS[groupOf(props.part)])
-
-/** Where the part comes from, as disabled lines: nothing can be done with it yet. */
-const menu = computed(() => {
-  const { typeName, endedAt, startedAt } = props.review
-
-  return [
-    [
-      { label: `${typeName} · ${agoText(endedAt ?? startedAt, now.value)}`, icon: REVIEW_ICON, disabled: true },
-      { label: mappedLine(props.review), icon: 'i-lucide-git-commit-horizontal', disabled: true },
-    ],
-  ]
-})
 
 /** What the description claims, and how well the code does it. Fit notes are plain text, as titles are. */
 const claim = computed(() => {
@@ -70,12 +56,6 @@ const toCheckClass = computed(() => (toCheck.value > 0 ? 'text-primary' : 'text-
   <section class="h-full min-h-0 flex flex-col min-w-0" aria-label="Part">
     <div class="flex min-h-11 items-center gap-2 border-b border-default px-4 py-1.5">
       <InlineTag>{{ groupLabel }}</InlineTag>
-      <span class="flex-1" />
-      <UDropdownMenu :items="menu" :content="{ align: 'end' }">
-        <AppTooltip text="More">
-          <UButton icon="i-lucide-ellipsis" size="sm" variant="ghost" color="neutral" aria-label="More" />
-        </AppTooltip>
-      </UDropdownMenu>
     </div>
 
     <AgentConversation

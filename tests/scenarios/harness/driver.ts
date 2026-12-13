@@ -1526,8 +1526,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     findingDrafted: (number, key) => agentFindings.hasDraft(findingOf(number, key)),
     findingRow(number, key) {
       const finding = findingOf(number, key)
-      const thread = workspace.findThread(finding.threadKey)?.thread ?? null
-      return { detail: rowDetail(finding, agentFindings.hasDraft(finding), thread), line: decisionLine(finding) }
+      return { detail: rowDetail(finding, agentFindings.hasDraft(finding)), line: decisionLine(finding) }
     },
     async toggleFindingSection(number, section) {
       agentFindings.toggleSection(snapshotOf(number).pr.key, section)

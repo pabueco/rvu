@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Agent } from './agent'
-import { reviewScope, reviewTypeSummary, storedReviewType, validateReviewType, type ReviewType } from './reviewType'
+import { reviewScope, reviewTypeSummary, validateReviewType, type ReviewType } from './reviewType'
 
 const opus: Agent = {
   id: 'opus',
@@ -67,15 +67,6 @@ describe('reviewScope', () => {
     expect(reviewScope(reviewType({ breakdown: false }))).toBe('findings')
     expect(reviewScope(reviewType({ breakdown: true }))).toBe('map-and-findings')
     expect(reviewScope(reviewType({ kinds: [], breakdown: true }))).toBe('map')
-  })
-})
-
-describe('storedReviewType', () => {
-  it('reads a type saved before Breakdown with it off', () => {
-    const { breakdown: _, ...old } = reviewType()
-
-    expect(storedReviewType(old).breakdown).toBe(false)
-    expect(storedReviewType({ ...old, breakdown: true }).breakdown).toBe(true)
   })
 })
 

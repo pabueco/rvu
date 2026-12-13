@@ -362,9 +362,7 @@ export class SqliteStore implements Store {
 
   async listReviews(): Promise<Review[]> {
     const rows = await this.db.select('SELECT data FROM agent_review')
-    // Reviews saved before Breakdown have no scope or map.
-    const unmapped = { scope: 'findings', parts: [], mapped: null }
-    return rows.map(r => ({ ...unmapped, ...JSON.parse(String(r.data)) }) as Review)
+    return rows.map(r => JSON.parse(String(r.data)) as Review)
   }
 
   async saveReview(review: Review) {

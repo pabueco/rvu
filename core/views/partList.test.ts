@@ -8,7 +8,6 @@ import {
   generatedLine,
   groupOf,
   linkedFindings,
-  mappedLine,
   partDetail,
   partGroupFoldedByDefault,
   partGroups,
@@ -207,12 +206,5 @@ describe('generatedLine', () => {
       '2 generated files, not mapped: pnpm-lock.yaml, api/schema.gen.ts',
     )
     expect(generatedLine([])).toBeNull()
-  })
-})
-
-describe('mappedLine', () => {
-  it("names the head the review read, or the checkout when it was the viewer's own", () => {
-    expect(mappedLine({ own: false, head: '4f2a1c9d0e8b' })).toBe('Mapped at 4f2a1c9')
-    expect(mappedLine({ own: true, head: '4f2a1c9d0e8b' })).toBe('Mapped in your checkout')
   })
 })

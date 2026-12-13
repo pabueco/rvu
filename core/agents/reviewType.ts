@@ -49,11 +49,6 @@ export function reviewScope(type: Pick<ReviewType, 'kinds' | 'breakdown'>): Revi
   return type.kinds.length === 0 ? 'map' : 'map-and-findings'
 }
 
-/** A type as saved before Breakdown existed reads with it off. */
-export function storedReviewType(stored: Omit<ReviewType, 'breakdown'> & { breakdown?: boolean }): ReviewType {
-  return { ...stored, breakdown: stored.breakdown ?? false }
-}
-
 /** The agent that runs the review type, or null when none is picked or it was removed. */
 export function reviewAgent(type: ReviewType, agents: readonly Agent[]): Agent | null {
   return agents.find(agent => agent.id === type.agentId) ?? null

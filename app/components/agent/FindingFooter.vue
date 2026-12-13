@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { DISMISS_REASONS, sectionOf, type DismissReason, type Finding } from '@core/agents/findings'
 import { isAuthor } from '@core/domain/roles'
-import { decisionLine, firstPlace, REASON_LABELS, threadName } from '@core/views/findingList'
+import { decisionLine, firstPlace, REASON_LABELS } from '@core/views/findingList'
 import { DISMISS_REASON_BADGES, DRAFT_BADGES, FINDING_DECISION_BADGES } from '~/lib/badges'
 
 /** What to do with a finding, under the Ask box: decide on it, or see what was decided and undo it. */
@@ -25,7 +25,7 @@ const canContinue = computed(() => terminalSession(props.finding.found.reviewId)
 /** The thread the finding repeats, which a reply goes in. */
 const thread = computed(() => {
   const view = props.finding.threadKey ? findThread(props.finding.threadKey) : null
-  return view && { view, name: threadName(view, viewer.value?.login ?? null) }
+  return view && { view, name: `${view.messages[0]?.actor?.login ?? 'ghost'}’s thread` }
 })
 const commentLabel = computed(() => (thread.value ? `Reply in ${thread.value.name}` : 'Comment on the PR'))
 const commentIcon = computed(() => (thread.value ? 'i-lucide-message-square-reply' : 'i-lucide-message-square-plus'))

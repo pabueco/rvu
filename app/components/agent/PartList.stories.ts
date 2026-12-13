@@ -35,7 +35,7 @@ const meta = preview.meta({
   parameters: { layout: 'fullscreen' },
 })
 
-/** Thorough and Code quality, of which only Thorough breaks the PR down, so Run review is a button for it. */
+/** No map yet, with Thorough and Code quality to run. */
 export const NoBreakdownYet = meta.story({
   decorators: [withWorkspace({ setup: () => void reviewTypesPreference.set(reviewTypes.slice(0, 2)) })],
 })

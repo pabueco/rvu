@@ -51,7 +51,6 @@ const uncovered = computed(() => {
       :pr="currentPr"
       title="No breakdown yet"
       hint="A review that breaks down the PR maps its parts against the description."
-      breakdown-only
     />
 
     <template v-else-if="currentPr && prKey">

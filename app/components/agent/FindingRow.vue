@@ -7,15 +7,12 @@ import { FINDING_MARK_BADGES } from '~/lib/badges'
 const props = defineProps<{ finding: Finding; selected: boolean }>()
 
 const { hasDraft } = useAgentFindings()
-const { findThread } = useWorkspace()
 
 const root = ref<HTMLElement | null>(null)
 useScrollIntoView(root, () => props.selected)
 
 const drafted = computed(() => hasDraft(props.finding))
-// The thread the finding repeats, where a reply to it goes.
-const thread = computed(() => findThread(props.finding.threadKey)?.thread ?? null)
-const detail = computed(() => rowDetail(props.finding, drafted.value, thread.value))
+const detail = computed(() => rowDetail(props.finding, drafted.value))
 const mark = computed(() => {
   const kind = rowMark(props.finding, drafted.value)
   return kind ? FINDING_MARK_BADGES[kind] : null
