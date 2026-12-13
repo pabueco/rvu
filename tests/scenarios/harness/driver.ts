@@ -44,6 +44,9 @@ import type { ShortcutId } from '~/lib/shortcuts'
 import type FindingListComponent from '~/components/agent/FindingList.vue'
 import type NoReviewComponent from '~/components/agent/NoReview.vue'
 import type SidePanelComponent from '~/components/agent/SidePanel.vue'
+import type FindingComponent from '~/components/agent/Finding.vue'
+import type PartComponent from '~/components/agent/Part.vue'
+import type QuestionDetailComponent from '~/components/agent/QuestionDetail.vue'
 import { createWorld, setWorld, type World } from './world'
 
 /** The bounds the size settings are held to. */
@@ -348,6 +351,11 @@ export interface App {
    * is what that pane does once another thread shows, as the panel shows only beside its own.
    */
   openAgentPanel(threadKey: string): Promise<VueWrapper>
+  /**
+   * Mounts what the Agent tab's detail pane shows for the selection: the finding, the part or the question, by
+   * the segment. Null when nothing is selected. Unmounting it is the pane going away.
+   */
+  showAgentDetail(): Promise<VueWrapper | null>
   /** Sends the next message of a question. */
   askAgain(conversationId: string, question: string): Promise<void>
   /** PR `o/r#<number>`'s questions, with their messages. */
@@ -886,6 +894,40 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     if (!found) throw new Error(`No finding ${key} on PR ${number}`)
     return found
   }
+  /**
+   * Mounts what the Agent tab's detail pane shows for the segment and its selection. From this boot's module graph,
+   * as openAgentPanel's, and shallow: only whether it's on screen counts.
+   */
+  async function mountAgentDetail(): Promise<VueWrapper | null> {
+    const prKey = workspace.currentPr.value?.key
+    if (!prKey) return null
+
+    switch (preferences.agentSegment.value) {
+      case 'findings': {
+        const key = agentFindings.selectedKey.value
+        const finding = key ? agentFindings.findingOf(prKey, key) : null
+        if (!finding) return null
+        const component = (await import('~/components/agent/Finding.vue')) as { default: typeof FindingComponent }
+        return mount(component.default, { props: { finding }, shallow: true })
+      }
+      case 'breakdown': {
+        const review = agentParts.shownMap.value
+        const part = review?.parts.find(({ id }) => id === agentParts.selectedPartId.value)
+        if (!review || !part) return null
+        const component = (await import('~/components/agent/Part.vue')) as { default: typeof PartComponent }
+        return mount(component.default, { props: { review, part }, shallow: true })
+      }
+      case 'questions': {
+        const conversation = agentQuestions.selectedQuestion.value
+        if (!conversation) return null
+        const component = (await import('~/components/agent/QuestionDetail.vue')) as {
+          default: typeof QuestionDetailComponent
+        }
+        return mount(component.default, { props: { conversation }, shallow: true })
+      }
+    }
+  }
+
   /** Picks a session action of the question's, as its ⋯ menu does. */
   async function runSessionAction(conversationId: string, label: string) {
     const items = sessionActions.sessionItems(agentQuestions.terminalSession(conversationId))
@@ -1367,6 +1409,11 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       const panel = mount(sidePanel.default, { props: { panel: open }, shallow: true })
       await settle()
       return panel
+    },
+    async showAgentDetail() {
+      const wrapper = await mountAgentDetail()
+      await settle()
+      return wrapper
     },
     async askAgain(conversationId, question) {
       await agentQuestions.askAgain(conversationId, question)

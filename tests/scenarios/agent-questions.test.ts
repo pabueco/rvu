@@ -475,11 +475,13 @@ describe('notifications', () => {
     expect(app.place()).toMatchObject({ kind: 'pr', prKey: 'o/r#1' })
     expect(app.prTab()).toBe('agent')
     expect(app.selectedQuestion()).toBe(id)
+    const shown = await app.showAgentDetail()
     expect(app.questions(1)[0]!.readAt).toBeNull()
 
     await app.focus(true)
 
     expect(app.questions(1)[0]!.readAt).not.toBeNull()
+    shown?.unmount()
   })
 })
 
@@ -699,9 +701,11 @@ describe('the agent tab', () => {
     expect(app.agentTabCount()).toBe(1)
 
     await app.showAgentSegment('questions')
+    const shown = await app.showAgentDetail()
 
     // The newest question shows, which reads it.
     expect(app.agentTabCount()).toBe(0)
+    shown?.unmount()
   })
 
   it('restoring history keeps the agent tab', async () => {

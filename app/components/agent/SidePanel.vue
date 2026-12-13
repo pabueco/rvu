@@ -16,7 +16,6 @@ const { verdictOn } = useAgentReviews()
 const { snapshots } = useWorkspace()
 const attempt = useAttempt()
 const copy = useCopy()
-usePanelOnScreen()
 
 const {
   el,
@@ -34,6 +33,7 @@ const {
 })
 
 const conversation = computed(() => panelConversation(props.panel))
+useConversationShown(() => conversation.value?.id ?? null)
 const pr = computed(() => snapshots.value.get(props.panel.prKey)?.pr ?? null)
 
 /** One per thread or lines, so what's typed stays with them, and a thread's first message keeps its box. */

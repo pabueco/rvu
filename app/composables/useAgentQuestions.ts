@@ -36,7 +36,6 @@ import { isQuestion } from '@core/views/questionList'
 import { errorText } from '~/lib/errorText'
 import { nowIso } from '~/lib/time'
 import { openFinding, useAgentFindings } from './useAgentFindings'
-import { useAgentParts } from './useAgentParts'
 import { allReviews, useAgentReviews } from './useAgentReviews'
 import { needsCheckout, useAgentRuns, type RunSetup } from './useAgentRuns'
 import { useDrafts } from './useDrafts'
@@ -55,7 +54,7 @@ export type AskBlocker = { message: string; fix: 'checkout' | 'agents' }
 
 const NO_AGENT = 'Add an agent in Settings › Agents to ask questions'
 
-const { agents, questionAgentId, checkouts, notificationSettings, agentSegment, setAgentSegment } = usePreferences()
+const { agents, questionAgentId, checkouts, notificationSettings, setAgentSegment } = usePreferences()
 const runs = useAgentRuns()
 // Shared and cheap to start, and `isWatched` below needs it before any caller exists.
 const windowFocused = useWindowFocus()
@@ -65,10 +64,10 @@ const conversations = shallowRef<Conversation[]>([])
 const selectedId = ref<string | null>(null)
 const panel = shallowRef<AgentPanel | null>(null)
 /**
- * The panel's components on screen. The panel is one for the whole app, but shows only beside its own
- * thread or file. A count, as one beside another pane can mount before the last one unmounts.
+ * The conversations components on screen show, once for each component: one beside another pane can mount
+ * before the last one unmounts.
  */
-const mountedPanels = ref(0)
+const shownIds = shallowRef<readonly string[]>([])
 /** Conversations whose next turn is being started, so asking again meanwhile doesn't start it twice. */
 const starting = new Set<string>()
 
@@ -132,42 +131,13 @@ const prQuestions = computed(() => {
 /** The current PR's question Agent › Questions shows. */
 const selectedQuestion = computed(() => prQuestions.value.find(c => c.id === selectedId.value) ?? null)
 
-/**
- * The conversation shown under the selected item: the finding's follow-up on Agent › Findings, or the part's
- * on Agent › Breakdown. Null while another segment shows.
- */
-const shownFollowUp = computed(() => {
-  const { currentPr, prTab } = useWorkspace()
-  if (!currentPr.value || prTab.value !== 'agent') return null
-
-  if (agentSegment.value === 'findings') {
-    const key = useAgentFindings().selectedKey.value
-    return key ? followUpOf(currentPr.value.key, key) : null
-  }
-  if (agentSegment.value === 'breakdown') {
-    const { shownMap, selectedPartId } = useAgentParts()
-    return shownMap.value && selectedPartId.value ? conversationOfPart(shownMap.value.id, selectedPartId.value) : null
-  }
-  return null
-})
-
-/** The questions on screen: the panel's while it shows, the one Agent › Questions shows, and the shown finding's or part's. */
-const onScreen = computed(() => {
-  const open = panel.value
-  const inPanel = open && mountedPanels.value > 0 ? panelConversation(open) : null
-  const onQuestions = useWorkspace().prTab.value === 'agent' && agentSegment.value === 'questions'
-  const selected = onQuestions ? selectedQuestion.value : null
-
-  return [inPanel?.id, selected?.id, shownFollowUp.value?.id].filter(id => id !== undefined)
-})
-
 /** The question a panel shows, or null before a thread's first message. */
 function panelConversation(open: AgentPanel): Conversation | null {
   return open.kind === 'thread' ? conversationOfThread(open.threadKey) : find(open.conversationId)
 }
 
 /** In front of the viewer, so its news is no news to them. */
-const isWatched = (id: string) => windowFocused.value && onScreen.value.includes(id)
+const isWatched = (id: string) => windowFocused.value && shownIds.value.includes(id)
 
 /** Questions with news the viewer is looking at, which are read at once. */
 const watchedUnread = computed(() => conversations.value.filter(c => isWatched(c.id) && isUnread(c)))
@@ -402,10 +372,26 @@ async function remove(conversationId: string) {
   await services().store.deleteConversation(conversationId)
 }
 
-/** For the panel's component: counts it as on screen while it's mounted. */
-export function usePanelOnScreen() {
-  onMounted(() => mountedPanels.value++)
-  onUnmounted(() => mountedPanels.value--)
+/** For a component showing a conversation: counts it as on screen while mounted, so its news is read at once. */
+export function useConversationShown(id: MaybeRefOrGetter<string | null>) {
+  let shown: string | null = null
+
+  function forget() {
+    const at = shown === null ? -1 : shownIds.value.indexOf(shown)
+    if (at >= 0) shownIds.value = shownIds.value.filter((_, index) => index !== at)
+    shown = null
+  }
+
+  watch(
+    () => toValue(id),
+    next => {
+      forget()
+      if (next !== null) shownIds.value = [...shownIds.value, next]
+      shown = next
+    },
+    { immediate: true },
+  )
+  onUnmounted(forget)
 }
 
 function openPanel(open: AgentPanel) {

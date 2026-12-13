@@ -22,6 +22,7 @@ const pr = computed(() => snapshots.value.get(props.finding.prKey)?.pr ?? null)
 const repo = computed(() => repoOfPrKey(props.finding.prKey))
 const subject = computed((): QuestionSubject => ({ kind: 'finding', findingKey: props.finding.key }))
 const followUp = computed(() => followUpOf(props.finding.prKey, props.finding.key))
+useConversationShown(() => followUp.value?.id ?? null)
 
 /** Where it comes from, as disabled lines above what can be done. */
 const menu = computed(() => {

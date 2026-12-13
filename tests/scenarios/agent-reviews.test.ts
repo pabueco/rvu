@@ -637,6 +637,7 @@ describe('follow-ups on a finding', () => {
     await reviewed(app, [finding()])
     await app.showTab('agent')
     const id = await app.askAgent(1, { findingKey: 'f1' }, 'Is this real?')
+    const shown = await app.showAgentDetail()
     const runId = runIdOf(app, app.world.agents.started.length - 1)
 
     await call(app, runId, 'answer', answerOnLine)
@@ -644,6 +645,7 @@ describe('follow-ups on a finding', () => {
 
     expect(app.questions(1).find(conversation => conversation.id === id)?.readAt).not.toBeNull()
     expect(world.notifications.map(({ title }) => title)).not.toContainEqual(expect.stringContaining('answered'))
+    shown?.unmount()
   })
 })
 
@@ -1301,20 +1303,24 @@ describe('breakdown', () => {
     const { app, world } = await openWithMaps()
     await mappedAndShowing(app, 'breakdown')
     expect(app.selectedPart()).toBe('p1')
+    const shown = await app.showAgentDetail()
 
     const asked = await answeredOnPart(app)
 
     expect(asked.readAt).not.toBeNull()
     expect(world.notifications.map(({ title }) => title)).not.toContainEqual(expect.stringContaining('answered'))
+    shown?.unmount()
   })
 
   it('an answer on a part stays unread while Findings shows', async () => {
     const { app } = await openWithMaps()
     await mappedAndShowing(app, 'findings')
+    const shown = await app.showAgentDetail()
 
     const asked = await answeredOnPart(app)
 
     expect(asked.readAt).toBeNull()
+    shown?.unmount()
   })
 
   it('a map-only review’s notification opens Breakdown, even with a newer review going', async () => {

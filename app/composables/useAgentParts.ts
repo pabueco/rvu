@@ -11,9 +11,6 @@ import { useCollapsed } from './useCollapsed'
 import { useWorkspace } from './useWorkspace'
 import { whenReady } from './workspace/services'
 
-// The reviews and findings are read only inside functions: useAgentReviews reaches this module again through
-// its notifications, so neither is there yet while this one loads.
-
 const { setAgentSegment } = usePreferences()
 
 /** The newest review of the PR whose scope maps, in any state: a map that stopped halfway still shows. */

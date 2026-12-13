@@ -18,6 +18,7 @@ const attempt = useAttempt()
 const copy = useCopy()
 
 const pr = computed(() => snapshots.value.get(props.conversation.prKey)?.pr ?? null)
+useConversationShown(() => props.conversation.id)
 
 /** As the pane narrows, the later button drops its label first. */
 const LABEL_HIDDEN_BELOW = ['@max-[20rem]:hidden', '@max-[34rem]:hidden']

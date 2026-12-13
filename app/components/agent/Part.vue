@@ -30,6 +30,7 @@ const subject = computed((): QuestionSubject => ({
   title: props.part.title,
 }))
 const conversation = computed(() => conversationOfPart(props.review.id, props.part.id))
+useConversationShown(() => conversation.value?.id ?? null)
 const groupLabel = computed(() => PART_GROUP_LABELS[groupOf(props.part)])
 
 /** Where the part comes from, as disabled lines: nothing can be done with it yet. */
