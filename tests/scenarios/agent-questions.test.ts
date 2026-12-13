@@ -130,10 +130,7 @@ describe('asking', () => {
     expect(Object.keys(world.agents.runDirs.get(started.runId)!).sort()).toEqual([
       'comments.json',
       'diff.txt',
-      'files.json',
       'mcp.json',
-      'pr.json',
-      'question.json',
     ])
   })
 

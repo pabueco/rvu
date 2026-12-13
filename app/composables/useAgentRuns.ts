@@ -32,7 +32,6 @@ import { useWorkspace } from './useWorkspace'
 import { useWorktrees } from './useWorktrees'
 import { historyOf } from './workspace/history'
 import { services, whenReady } from './workspace/services'
-import { stackContaining } from './workspace/views'
 
 /** Where a run works, at which head, and the diff from the merge base. */
 export interface RunSetup {
@@ -46,6 +45,8 @@ export interface RunSetup {
   head: string
   files: FileChange[]
   changed: ChangedLines
+  /** The PR's description as rvu has it, for the prompt. */
+  description: string | null
 }
 
 export interface AgentLaunch {
@@ -124,7 +125,7 @@ function newToken(): string {
  * Prepares the PR's worktree, has `build` say what to run there, and starts it. Throws an Error whose
  * message is for the user, e.g. "Needs a local checkout of o/r".
  */
-async function startRun(pr: PullRequest, build: (setup: RunSetup) => Promise<AgentLaunch>): Promise<void> {
+async function startRun(pr: PullRequest, build: (setup: RunSetup) => AgentLaunch | Promise<AgentLaunch>): Promise<void> {
   // Decided now, not once its worktree call's turn comes: later asks may have reserved by then.
   // A run that's going works where the worktree is, so only a run that finds none moves it to the PR's head.
   const moveToHead = reserve(pr.key)
@@ -159,7 +160,13 @@ async function prepareRun(pr: PullRequest, moveToHead: boolean): Promise<RunSetu
     head,
     files,
     changed: changedLines(files),
+    description: descriptionOf(pr.key),
   }
+}
+
+function descriptionOf(prKey: string): string | null {
+  const events = useWorkspace().snapshots.value.get(prKey)?.events
+  return events?.find(event => event.kind === 'description')?.body ?? null
 }
 
 /** The folder the viewer has their own PR checked out in. Someone else's PR runs in rvu's worktree wherever it's checked out. */
@@ -186,17 +193,10 @@ async function prepareWorktree(pr: PullRequest, checkout: string, moveToHead: bo
 }
 
 /** What the run folder says about the PR, from the local data. */
-function prData({ pr, base, head, files }: RunSetup): PrData {
-  const { snapshots, threads, viewer } = useWorkspace()
-  const description = snapshots.value.get(pr.key)?.events.find(event => event.kind === 'description')
-  const stack = stackContaining(pr.key)
+function prData({ pr, files }: RunSetup): PrData {
+  const { threads, viewer } = useWorkspace()
 
   return {
-    pr,
-    description: description?.body ?? null,
-    stack: stack ? stack.members.map(member => member.pr.number).reverse() : null,
-    base,
-    head,
     files,
     threads: threads.value.filter(view => view.pr.key === pr.key),
     viewer: viewer.value?.login ?? '',

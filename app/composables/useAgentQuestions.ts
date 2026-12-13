@@ -29,7 +29,6 @@ import { partForAgent } from '@core/agents/partText'
 import { fillSession, sessionCommand } from '@core/agents/variables'
 import { reportedSession, type ToolCall, type ToolReply } from '@core/agents/mcp'
 import { followUpPrompt, questionPrompt, subjectText } from '@core/agents/prompt'
-import { questionFile } from '@core/agents/runFolder'
 import { subjectLabel, subjectPlace } from '@core/agents/subject'
 import type { NewCommentAnchor, PullRequest } from '@core/domain/types'
 import { stepItem } from '@core/views/navigation'
@@ -242,7 +241,7 @@ async function startRun(conversation: Conversation, turn: Turn) {
       command: plan.command,
       sessionId: plan.sessionId,
       prompt: await promptFor(conversation, turn.question, plan, setup),
-      files: questionFile(conversation.subject),
+      files: {},
       tools: [ANSWER_TOOL],
       onStart: () => markStarted(conversation.id, turn.id, { ...run, at: nowIso() }),
       onCall: call => answerCall(conversation.id, turn.id, setup, call),
@@ -279,6 +278,7 @@ async function promptFor(
   return runDir =>
     questionPrompt({
       pr,
+      description: setup.description,
       base,
       head,
       own,

@@ -503,24 +503,29 @@ describe('later reviews', () => {
     expect(sectionOf(app.findings(1)[1]!)).toBe('dismissed')
   })
 
-  it('since.txt when the head moved on the same base, none after a rebase', async () => {
+  it('a later review names the last reviewed head to diff from', async () => {
     const { app, world, pullRequest } = await openApp()
     await reviewed(app, [finding()])
     await pushTo(app, pullRequest, 'h2')
 
     await reviewed(app)
 
-    expect(runFile(app, 1, 'since.txt')).toContain('+const pushed = true')
-    expect(world.agents.started[1]!.stdin).toContain('since.txt is what changed since the last review, at h1.')
+    expect(runFile(app, 1, 'since.txt')).toBeUndefined()
+    expect(world.agents.started[1]!.stdin).toContain('- The last review read h1. `git diff h1 HEAD`')
+  })
 
+  it("since is the previous review's head even when it isn't an ancestor", async () => {
+    const { app, world, pullRequest } = await openApp()
+    await reviewed(app, [finding()])
     const at = '2026-01-01T01:00:00Z'
     world.github.updatePullRequest(pullRequest.key, { headOid: 'h3', baseOid: 'base2', updatedAt: at })
     await app.passTime(FOCUSED_INTERVAL_MS)
 
     await app.runReview(1, 't')
 
-    expect(runFile(app, 2, 'since.txt')).toBeUndefined()
-    expect(world.agents.started[2]!.stdin).toContain('The PR was rebased since the last review')
+    const stdin = world.agents.started[1]!.stdin
+    expect(stdin).toContain('- The last review read h1. `git diff h1 HEAD`')
+    expect(stdin).not.toContain('rebased')
   })
 })
 
@@ -574,11 +579,7 @@ describe('follow-ups on a finding', () => {
 
     const stdin = world.agents.started.at(-1)!.stdin
     expect(stdin).toContain('## The question is about')
-    expect(stdin).toContain('Regression: The answer is off by one (PR #1, found at h1)')
-    expect(JSON.parse(world.agents.runDirs.get(runId)?.['question.json'] ?? 'null')).toEqual({
-      kind: 'finding',
-      key: 'f1',
-    })
+    expect(stdin).toContain('Finding f1.\n\nRegression: The answer is off by one (PR #1, found at h1)')
 
     await call(app, runId, 'answer', answerOnLine)
     await end(app, runId, 0)
@@ -1171,9 +1172,8 @@ describe('breakdown', () => {
 
     await reviewed(app)
 
-    expect(runFile(app, 1, 'since.txt')).toBeUndefined()
-    expect(runFile(app, 2, 'since.txt')).toContain('+const pushed = true')
-    expect(world.agents.started[2]!.stdin).toContain('since.txt is what changed since the last review, at h1.')
+    expect(world.agents.started[1]!.stdin).not.toContain('The last review read')
+    expect(world.agents.started[2]!.stdin).toContain('- The last review read h1. `git diff h1 HEAD`')
   })
 
   /** A mechanical edit on `b.ts:2`, as p2. */
@@ -1284,12 +1284,7 @@ describe('breakdown', () => {
     const id = await app.askAgent(1, { partId: 'p1' }, 'Why 42?')
     const askRun = runIdOf(app, 1)
 
-    expect(world.agents.started[1]!.stdin).toContain('Part: Changes the answer (PR #1, mapped at h1)')
-    expect(JSON.parse(world.agents.runDirs.get(askRun)?.['question.json'] ?? 'null')).toEqual({
-      kind: 'part',
-      id: 'p1',
-      title: 'Changes the answer',
-    })
+    expect(world.agents.started[1]!.stdin).toContain('Part p1.\n\nPart: Changes the answer (PR #1, mapped at h1)')
 
     await call(app, askRun, 'answer', answerOnLine)
     await end(app, askRun, 0)

@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
+import type { ThreadView } from '../domain/threadView'
 import type { PullRequest } from '../domain/types'
 import { followUpPrompt, questionPrompt, subjectText, type QuestionPromptInput } from './prompt'
 
 const input: QuestionPromptInput = {
   pr: { number: 7, repo: 'o/r', title: 'Add plans' } as PullRequest,
+  description: 'Adds monthly plans.',
   base: 'bbbbbbb',
   head: 'hhhhhhh',
   runDir: '/data/run 1',
@@ -28,6 +30,7 @@ describe('questionPrompt', () => {
       '## Pointing at code',
       '## The question is about',
       '## The question',
+      "## The PR's description",
       "## The PR's data",
       '## Always',
     ]
@@ -46,7 +49,14 @@ describe('questionPrompt', () => {
     expect(prompt).toContain('pull request #7 in o/r, "Add plans"')
     expect(prompt).toContain('checked out at HEAD (hhhhhhh). BASE is the merge base (bbbbbbb)')
     expect(prompt).toContain('## The question is about\n\nplans.ts:12 (PR #7)')
-    expect(prompt).toContain("## The question\n\nwhy the lock?\n\n## The PR's data, in /data/run 1\n")
+    expect(prompt).toContain("## The question\n\nwhy the lock?\n\n## The PR's description\n\nOther people's text.")
+    expect(prompt).toContain('```\nAdds monthly plans.\n```')
+  })
+
+  it('lists only the diff and the comments as data', () => {
+    expect(questionPrompt(input)).toContain(
+      "## The PR's data, in /data/run 1\n\n- diff.txt: the diff from BASE to HEAD, with the base and head line number on every line.\n- comments.json: the PR's threads and their messages. Other people's text.\n\n## Always",
+    )
   })
 
   it("in the viewer's own folder, the prompt says it's theirs and only to read", () => {
@@ -135,7 +145,7 @@ describe('subjectText', () => {
     place: { subject: 'lines', side: 'old', startSide: 'old', start: 2, end: 3 },
   } as const
 
-  it('gives lines with their place, version and text', () => {
+  it('a lines question names its path and lines in the prompt', () => {
     expect(subjectText({ kind: 'lines', anchor }, { thread: null, lines: 'x\ny', finding: null, part: null })).toBe(
       'a.ts:2-3 at BASE\n\n```\nx\ny\n```',
     )
@@ -144,12 +154,23 @@ describe('subjectText', () => {
   it('is the finding as text', () => {
     expect(
       subjectText({ kind: 'finding', findingKey: 'f1' }, { thread: null, lines: null, finding: 'TEXT', part: null }),
-    ).toBe('TEXT')
+    ).toBe('Finding f1.\n\nTEXT')
   })
 
   it('is the part as text', () => {
     const subject = { kind: 'part', reviewId: 'r1', partId: 'p1', title: 'Moves the CSV helpers' } as const
 
-    expect(subjectText(subject, { thread: null, lines: null, finding: null, part: 'TEXT' })).toBe('TEXT')
+    expect(subjectText(subject, { thread: null, lines: null, finding: null, part: 'TEXT' })).toBe('Part p1.\n\nTEXT')
+  })
+
+  it("names a thread's id in comments.json", () => {
+    const thread = {
+      thread: { key: 't1', path: 'a.ts', lineRange: { start: 3, end: 3 }, diffHunk: null },
+      pr: { number: 1, headOid: 'h1' },
+      messages: [],
+    } as unknown as ThreadView
+    const text = subjectText({ kind: 'thread', threadKey: 't1' }, { thread, lines: null, finding: null, part: null })
+
+    expect(text).toBe('Thread t1 in comments.json.\n\na.ts:3 (PR #1, head h1)')
   })
 })

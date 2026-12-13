@@ -1,5 +1,4 @@
 import type { Agent } from '@core/agents/agent'
-import { numberedDiff } from '@core/agents/diff'
 import {
   earlierNamed,
   linkedThread,
@@ -61,7 +60,6 @@ import { notify } from './useNotifications'
 import { usePreferences } from './usePreferences'
 import { useWindowFocus } from './useWindowFocus'
 import { useWorkspace } from './useWorkspace'
-import { historyOf } from './workspace/history'
 import { services, whenReady } from './workspace/services'
 
 /** Why Run review can't be used, and what fixes it. */
@@ -170,22 +168,19 @@ async function runReview(pr: PullRequest, typeId: string) {
   }
 }
 
-async function launchOf(reviewId: string, type: ReviewType, agent: Agent, setup: RunSetup): Promise<AgentLaunch> {
+function launchOf(reviewId: string, type: ReviewType, agent: Agent, setup: RunSetup): AgentLaunch {
   const { pr, base, head, own } = setup
   const scope = reviewScope(type)
   const maps = scope !== 'findings'
   const finds = scope !== 'map'
   // A map-only review looks for no findings, so what earlier reviews found is nothing to it.
   const earlier = finds ? findings.findingsOf(pr.key).filter(finding => sectionOf(finding) !== 'addressed') : []
-  const since = finds ? await sinceLastReview(setup) : NO_SINCE
+  const since = finds ? sinceLastReview(setup) : null
   const run: ReviewRun = { reviewId, type, scope, setup }
   // A review is a new conversation, so it never continues a session.
   const sessionId = crypto.randomUUID()
 
-  const files = {
-    ...(earlier.length > 0 ? findingsFile(earlier) : {}),
-    ...(since.head !== null ? { 'since.txt': since.text } : {}),
-  }
+  const files = earlier.length > 0 ? findingsFile(earlier) : {}
   const tools = [
     ...(maps ? [REPORT_PART_TOOL, MAP_DONE_TOOL] : []),
     ...(finds ? [reportFindingTool(type.kinds)] : []),
@@ -206,8 +201,9 @@ async function launchOf(reviewId: string, type: ReviewType, agent: Agent, setup:
         runDir,
         type,
         earlier: earlier.length > 0,
-        since: since.head,
-        rebased: since.rebased,
+        since,
+        generated: generatedPaths(setup.files),
+        description: setup.description,
       }),
     files,
     tools,
@@ -218,29 +214,14 @@ async function launchOf(reviewId: string, type: ReviewType, agent: Agent, setup:
   }
 }
 
-interface Since {
-  head: string | null
-  text: string
-  rebased: boolean
-}
-
-const NO_SINCE: Since = { head: null, text: '', rebased: false }
-
 /**
- * since.txt is written only when the head moved and the merge base didn't: then the plain diff from the
- * last reviewed head is exactly what the PR changed since. Otherwise the prompt says it was rebased.
- * The last review is the last that looked for findings: a map-only one looked at no lines for them.
+ * The head the last review read, when this one reads another. After a rebase it's no ancestor, but
+ * `git diff` from it still shows what changed. The last review is the last that looked for findings:
+ * a map-only one looked at no lines for them.
  */
-async function sinceLastReview({ pr, base, head }: RunSetup): Promise<Since> {
+function sinceLastReview({ pr, head }: RunSetup): string | null {
   const last = newestReview(findingsReviewsOf(pr.key))
-  if (!last || last.head === head) return NO_SINCE
-
-  const history = historyOf(pr.repo)
-  // A head git no longer has was pushed over, as a rebase does.
-  const lastBase = await history.mergeBase(pr.baseOid, last.head).catch(() => null)
-  if (lastBase !== base) return { ...NO_SINCE, rebased: true }
-
-  return { head: last.head, text: numberedDiff(await history.diff(last.head, head)), rebased: false }
+  return last && last.head !== head ? last.head : null
 }
 
 /** Makes the review's record as its process starts, unless it was stopped while its run was being prepared. */

@@ -5,6 +5,7 @@ import { reviewPrompt, type ReviewPromptInput } from './reviewPrompt'
 
 const input: ReviewPromptInput = {
   pr: { number: 214, repo: 'o/r', title: 'Export CSV' } as PullRequest,
+  description: 'Streams the rows.',
   base: 'bbbbbbb',
   head: 'hhhhhhh',
   own: false,
@@ -20,7 +21,7 @@ const input: ReviewPromptInput = {
   },
   earlier: false,
   since: null,
-  rebased: false,
+  generated: [],
 }
 
 const positions = (prompt: string, headings: string[]) => headings.map(heading => prompt.indexOf(`\n${heading}`))
@@ -36,6 +37,7 @@ describe('reviewPrompt', () => {
       '## Pointing at code',
       '## Finishing',
       "## The review's instructions",
+      "## The PR's description",
       "## The PR's data, in /data/run 1",
       '## Always',
     ]
@@ -43,7 +45,7 @@ describe('reviewPrompt', () => {
 
     expect(at.every(position => position > 0)).toBe(true)
     expect([...at].sort((a, b) => a - b)).toEqual(at)
-    expect(prompt).toContain("## The review's instructions\n\nLook for regressions.\n\n## The PR's data")
+    expect(prompt).toContain("## The review's instructions\n\nLook for regressions.\n\n## The PR's description")
     expect(prompt.slice(prompt.indexOf('## Always'))).toMatch(/^## Always\n\nReport only through rvu's tools[^]*say\.$/)
   })
 
@@ -58,6 +60,7 @@ describe('reviewPrompt', () => {
       '## Pointing at code',
       '## Finishing',
       "## The review's instructions",
+      "## The PR's description",
       "## The PR's data, in /data/run 1",
       '## Always',
     ]
@@ -79,6 +82,7 @@ describe('reviewPrompt', () => {
       '## Pointing at code',
       '## Finishing',
       "## The review's instructions",
+      "## The PR's description",
       "## The PR's data, in /data/run 1",
       '## Always',
     ]
@@ -133,19 +137,32 @@ describe('reviewPrompt', () => {
     expect(reviewPrompt(input)).not.toContain('check_thread')
   })
 
-  it('names the last reviewed head for since.txt', () => {
-    const prompt = reviewPrompt({ ...input, earlier: true, since: 'ccccccc' })
+  it('the review prompt gives the shas, title and description', () => {
+    const prompt = reviewPrompt(input)
 
-    expect(prompt).toContain('since.txt is what changed since the last review, at ccccccc')
-    expect(prompt).toContain('- since.txt: the diff from ccccccc to HEAD')
-    expect(prompt).not.toContain('rebased')
+    expect(prompt).toContain('pull request #214 in o/r, "Export CSV"')
+    expect(prompt).toContain('checked out at HEAD (hhhhhhh). BASE is the merge base (bbbbbbb)')
+    expect(prompt).toContain("## The PR's description\n\nOther people's text.\n\n```\nStreams the rows.\n```")
+    expect(reviewPrompt({ ...input, description: null })).toContain("## The PR's description\n\nThe PR has none.")
+    expect(prompt).not.toMatch(/pr\.json|files\.json|since\.txt/)
   })
 
-  it('says a rebase left no diff since the last review', () => {
-    const prompt = reviewPrompt({ ...input, earlier: true, rebased: true })
+  it('the review prompt lists generated paths', () => {
+    const mapping = { ...input, type: { ...input.type, breakdown: true } }
 
-    expect(prompt).toContain('rebased')
-    expect(prompt).not.toContain('since.txt')
+    expect(reviewPrompt({ ...mapping, generated: ['pnpm-lock.yaml', 'api.gen.ts'] })).toContain(
+      'Leave out generated files: rvu shows them itself. Those are pnpm-lock.yaml and api.gen.ts.',
+    )
+    expect(reviewPrompt(mapping)).toContain('First, map the PR. Read diff.txt.')
+    expect(reviewPrompt(mapping)).not.toContain('generated')
+  })
+
+  it('names the last reviewed head and how to diff since it', () => {
+    const prompt = reviewPrompt({ ...input, earlier: true, since: 'ccccccc' })
+
+    expect(prompt).toContain(
+      '- The last review read ccccccc. `git diff ccccccc HEAD` is what changed since then: look hardest there.',
+    )
   })
 
   it("in the developer's own folder, uses the own where-you-are text", () => {
