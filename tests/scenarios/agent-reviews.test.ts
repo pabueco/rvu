@@ -80,12 +80,10 @@ const finish = { summary: 'It changes the answer.', notCovered: '' }
 /**
  * The viewer's PR 1 at `h1`, or with `reviewing` Anna's, which asks the viewer for a review. It has `first`,
  * Anna's thread on `a.ts:1`, and `bot`, an open coderabbit thread on `a.ts` 3–4. The checkout has `h2`, a
- * push on `h1`, and `h3`, the PR rebased onto `base2`. Agent `a` runs review type `t`, Thorough. Herdr is
- * installed unless told otherwise.
+ * push on `h1`, and `h3`, the PR rebased onto `base2`. Agent `a` runs review type `t`, Thorough.
  */
-async function openApp({ reviewing = false, herdr = true }: { reviewing?: boolean; herdr?: boolean } = {}) {
+async function openApp({ reviewing = false }: { reviewing?: boolean } = {}) {
   const world = createWorld()
-  world.agents.herdrInstalled = herdr
   const asked = { author: anna, reviewRequests: [{ kind: 'user' as const, login: me.login }] }
   const pullRequest = pr(1, { title: 'Fix login', ...(reviewing ? asked : { author: me }) })
   const first = codeThread(pullRequest, 'T1', { path: 'a.ts', lineRange: { start: 1, end: 1 } })
@@ -828,21 +826,7 @@ describe('deciding on findings', () => {
     expect(app.newComments(1, 'b.ts')).toEqual([])
   })
 
-  it('continue in terminal on your own PR copies the command without Herdr', async () => {
-    const { app, world, pullRequest } = await openApp({ herdr: false })
-    checkedOutHere(app, pullRequest)
-    await reviewed(app, [finding()])
-    const { sessionId } = app.reviews(1)[0]!
-
-    await app.continueFindingInTerminal(1, 'f1')
-
-    expect(world.copied).toEqual([`cd '${OWN_FOLDER}' && a resume "${sessionId}"`])
-    expect(world.agents.herdrTabs).toEqual([])
-    expect(sectionOf(app.findings(1)[0]!)).toBe('agreed')
-    expect(app.findingRow(1, 'f1').line).toBe('Agreed. Later reviews tell you when it’s fixed.')
-  })
-
-  it('continue in terminal on your own PR opens Herdr when it is installed', async () => {
+  it('continue in terminal on your own PR copies the command without a terminal command', async () => {
     const { app, world, pullRequest } = await openApp()
     checkedOutHere(app, pullRequest)
     await reviewed(app, [finding()])
@@ -850,9 +834,23 @@ describe('deciding on findings', () => {
 
     await app.continueFindingInTerminal(1, 'f1')
 
-    expect(world.agents.herdrTabs).toEqual([
-      { name: 'Review · Thorough · #1', folder: OWN_FOLDER, command: `a resume "${sessionId}"` },
-    ])
+    expect(world.copied).toEqual([`cd '${OWN_FOLDER}' && a resume "${sessionId}"`])
+    expect(world.editorLaunches).toEqual([])
+    expect(sectionOf(app.findings(1)[0]!)).toBe('agreed')
+    expect(app.findingRow(1, 'f1').line).toBe('Agreed. Later reviews tell you when it’s fixed.')
+  })
+
+  it('continue in terminal on your own PR runs the terminal command when one is set', async () => {
+    const { app, world, pullRequest } = await openApp()
+    checkedOutHere(app, pullRequest)
+    await reviewed(app, [finding()])
+    const { sessionId } = app.reviews(1)[0]!
+    await app.setTerminalCommand('open-terminal "$RVU_SESSION_COMMAND"')
+
+    await app.continueFindingInTerminal(1, 'f1')
+
+    expect(world.editorLaunches).toEqual([{ kind: 'shell', command: 'open-terminal "$RVU_SESSION_COMMAND"' }])
+    expect(world.editorEnvs).toEqual([{ RVU_SESSION_COMMAND: `cd '${OWN_FOLDER}' && a resume "${sessionId}"` }])
     expect(world.copied).toEqual([])
     expect(app.findingRow(1, 'f1').line).toBe('Agreed. Later reviews tell you when it’s fixed.')
   })
@@ -890,7 +888,7 @@ describe('deciding on findings', () => {
   })
 
   it("a copy that fails doesn't decide", async () => {
-    const { app, world, pullRequest } = await openApp({ herdr: false })
+    const { app, world, pullRequest } = await openApp()
     checkedOutHere(app, pullRequest)
     await reviewed(app, [finding()])
     world.copyError = new Error('The clipboard is busy')

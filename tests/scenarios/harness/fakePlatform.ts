@@ -54,9 +54,10 @@ export const tauri = {
   },
   EDITOR_NOT_FOUND: 'not_found',
   EMPTY_BLOB: 'e69de29bb2d1d6434b8b29ae775ad8c2e48c5391',
-  editorOpen: async (launch, folder) => {
+  editorOpen: async (launch, folder, env) => {
     currentWorld().opened.push(folder)
     currentWorld().editorLaunches.push(launch)
+    currentWorld().editorEnvs.push(env)
   },
   chooseFolder: async () => currentWorld().chosenFolder,
   copyText: async (text: string) => {
@@ -113,12 +114,6 @@ export const agents = {
     currentWorld().agents.listenForEnds(handler)
     return () => {}
   },
-  herdrAvailable: async () => {
-    const installed = currentWorld().agents.herdrInstalled
-    if (installed instanceof Error) throw installed
-    return installed
-  },
-  herdrOpenTab: async (name, folder, command) => currentWorld().agents.openHerdrTab(name, folder, command),
   mcpPort: async () => currentWorld().agents.port,
   mcpOpen: async (token, runId, tools) => currentWorld().agents.openToken(token, runId, tools),
   mcpClose: async token => currentWorld().agents.closeToken(token),

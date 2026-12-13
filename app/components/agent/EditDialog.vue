@@ -197,7 +197,7 @@ async function save() {
             spellcheck="false"
           />
           <template #help>
-            Opens the conversation in a terminal, for Copy session command and Continue in Herdr.
+            Continues the conversation in a terminal, for Copy session command and Continue in terminal.
           </template>
         </UFormField>
 

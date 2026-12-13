@@ -26,7 +26,7 @@ import {
 } from '@core/agents/conversation'
 import { findingForAgent, findingPlace } from '@core/agents/findingText'
 import { partForAgent } from '@core/agents/partText'
-import { fillSession, sessionCommand } from '@core/agents/variables'
+import type { TerminalSession } from '@core/agents/variables'
 import type { ToolCall, ToolReply } from '@core/agents/mcp'
 import { followUpPrompt, questionPrompt, subjectText } from '@core/agents/prompt'
 import { subjectLabel, subjectPlace } from '@core/agents/subject'
@@ -35,7 +35,6 @@ import { stepItem } from '@core/views/navigation'
 import { isQuestion } from '@core/views/questionList'
 import { errorText } from '~/lib/errorText'
 import { nowIso } from '~/lib/time'
-import { herdrOpenTab } from '~/platform/agents'
 import { openFinding, useAgentFindings } from './useAgentFindings'
 import { useAgentParts } from './useAgentParts'
 import { allReviews, useAgentReviews } from './useAgentReviews'
@@ -375,29 +374,14 @@ function placeOf({ subject, prKey }: Conversation): string {
   return subjectPlace(subject, thread) ?? snapshots.value.get(prKey)?.pr.title ?? prKey
 }
 
-/** The session to continue in a terminal, with the agent's command for it, once an answer has named one. */
-function terminalSession(conversationId: string) {
+/** The session to continue in a terminal, once an answer has named one and its agent can continue it. */
+function terminalSession(conversationId: string): TerminalSession | null {
   const conversation = find(conversationId)
   const session = conversation && latestSession(conversation)
-  const terminalCommand = agents.value.find(agent => agent.id === session?.agentId)?.terminalCommand
-  if (!conversation || !session || !terminalCommand) return null
+  const resumeCommand = agents.value.find(agent => agent.id === session?.agentId)?.terminalCommand
+  if (!session || !resumeCommand) return null
 
-  return { conversation, ...session, terminalCommand }
-}
-
-/** What to run in a terminal to continue the question's session, or null when its agent can't. */
-function sessionCommandOf(conversationId: string): string | null {
-  const session = terminalSession(conversationId)
-  return session && sessionCommand(session.worktree, session.terminalCommand, session.sessionId)
-}
-
-/** A tab of Herdr in rvu's worktree, running the agent's terminal command. */
-async function openInHerdr(conversationId: string) {
-  const session = terminalSession(conversationId)
-  if (!session) return
-
-  const command = fillSession(session.terminalCommand, session.sessionId)
-  await herdrOpenTab(`Agent · ${placeOf(session.conversation)}`, session.worktree, command)
+  return { worktree: session.worktree, resumeCommand, sessionId: session.sessionId }
 }
 
 /** A message whose run hasn't started ends as stopped, and its run never starts. */
@@ -576,8 +560,6 @@ export function useAgentQuestions() {
     step,
     useInReply,
     useInComment,
-    herdrInstalled: runs.herdrInstalled,
-    sessionCommandOf,
-    openInHerdr,
+    terminalSession,
   }
 }

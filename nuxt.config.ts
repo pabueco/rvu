@@ -37,6 +37,7 @@ export default defineNuxtConfig({
         'lucide:file-pen-line',
         'lucide:play',
         'lucide:square-terminal',
+        'lucide:square-arrow-out-up-right',
         'lucide:download',
       ],
     },

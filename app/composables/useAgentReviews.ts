@@ -48,16 +48,15 @@ import {
 import { reviewAgent, reviewScope, type ReviewScope, type ReviewType } from '@core/agents/reviewType'
 import { findingsFile } from '@core/agents/runFolder'
 import { subjectLabel } from '@core/agents/subject'
-import { fillSession, sessionCommand } from '@core/agents/variables'
+import type { TerminalSession } from '@core/agents/variables'
 import type { PullRequest } from '@core/domain/types'
 import { nowIso } from '~/lib/time'
-import { herdrOpenTab } from '~/platform/agents'
 import { useAgentFindings } from './useAgentFindings'
 import { needsCheckout, useAgentRuns, type AgentLaunch, type RunSetup } from './useAgentRuns'
-import { useCopy } from './useCopy'
 import { useDrafts } from './useDrafts'
 import { notify } from './useNotifications'
 import { usePreferences } from './usePreferences'
+import { useSessionActions } from './useSessionActions'
 import { useWindowFocus } from './useWindowFocus'
 import { useWorkspace } from './useWorkspace'
 import { services, whenReady } from './workspace/services'
@@ -454,41 +453,18 @@ async function stopReview(prKey: string) {
 
 const output = (review: Review) => runs.runOutput(review.runId)
 
-/** The review's session, with its agent's command to continue it in a terminal, or null when the agent has none. */
-function terminalSession(reviewId: string) {
+/** The review's session to continue in a terminal, or null when its agent can't continue one. */
+function terminalSession(reviewId: string): TerminalSession | null {
   const review = find(reviewId)
-  const terminalCommand = agents.value.find(agent => agent.id === review?.agentId)?.terminalCommand
-  return review && terminalCommand ? { review, terminalCommand } : null
+  const resumeCommand = agents.value.find(agent => agent.id === review?.agentId)?.terminalCommand
+  return review && resumeCommand ? { worktree: review.worktree, resumeCommand, sessionId: review.sessionId } : null
 }
 
-function sessionCommandOf(reviewId: string): string | null {
-  const session = terminalSession(reviewId)
-  return session && sessionCommand(session.review.worktree, session.terminalCommand, session.review.sessionId)
-}
-
-/** A tab of Herdr where the review ran, continuing its session. */
-async function openInHerdr(reviewId: string) {
-  const session = terminalSession(reviewId)
-  const pr = session && useWorkspace().snapshots.value.get(session.review.prKey)?.pr
-  if (!session || !pr) return
-
-  const { review, terminalCommand } = session
-  await herdrOpenTab(
-    `Review · ${review.typeName} · #${pr.number}`,
-    review.worktree,
-    fillSession(terminalCommand, review.sessionId),
-  )
-}
-
-/** Agrees, and continues the review's session in Herdr when installed, else copies the command. */
+/** Agrees, and continues the review's session through the terminal command, or copies its command. */
 async function continueInTerminal(finding: Finding) {
-  const { reviewId } = finding.found
-  const command = sessionCommandOf(reviewId)
-  if (!command) return
+  const session = terminalSession(finding.found.reviewId)
+  if (!session || !(await useSessionActions().continueSession(session))) return
 
-  const herdr = runs.herdrInstalled.value
-  if (herdr) await openInHerdr(reviewId)
-  else if (!(await useCopy()(command, 'session command'))) return
   await findings.agreeWith(finding, null)
 }
 
@@ -570,8 +546,7 @@ export function useAgentReviews() {
     stopReview,
     tryAgain,
     output,
-    sessionCommandOf,
-    openInHerdr,
+    terminalSession,
     continueInTerminal,
     verdictOn,
     useVerdictInReply,

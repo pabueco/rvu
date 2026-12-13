@@ -17,7 +17,6 @@ import {
   agentWorktreePrepare,
   agentWorktreeRemove,
   agentWorktreesList,
-  herdrAvailable,
   mcpClose,
   mcpOpen,
   mcpPort,
@@ -88,8 +87,6 @@ const { checkouts } = usePreferences()
 
 const live = new Map<string, LiveRun>()
 
-/** Read once: installing Herdr meanwhile shows up at the next start. */
-const herdrInstalled = ref(false)
 
 /** Each PR's runs from the start of their prepare until they end or don't start, so its worktree stays still. */
 const reservations = new Map<string, number>()
@@ -368,11 +365,6 @@ async function listen() {
   cleanUpWorktrees()
   watch(closedPrs, cleanUpWorktrees)
 
-  // Not awaited: without Herdr, looking for it asks the login shell, and opening the app shouldn't wait for that.
-  herdrAvailable()
-    .then(found => (herdrInstalled.value = found))
-    .catch((e: unknown) => console.error('Couldn’t look for Herdr', e))
-
   await pruneRuns()
 }
 
@@ -384,11 +376,6 @@ function init() {
   whenReady(listen)
 }
 
-/** Whether Herdr shows as installed, which only the app's start finds out. For stories. */
-export function setHerdrInstalled(installed: boolean) {
-  herdrInstalled.value = installed
-}
-
 /** How an agent's run happens: the worktree, the run folder, the MCP token and the process. */
 export function useAgentRuns() {
   init()
@@ -398,6 +385,5 @@ export function useAgentRuns() {
     runOutput: agentRunOutput,
     fileAt,
     readRegions,
-    herdrInstalled: readonly(herdrInstalled),
   }
 }

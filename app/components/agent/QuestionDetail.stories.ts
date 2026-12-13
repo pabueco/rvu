@@ -14,8 +14,7 @@ import {
 } from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
 import { withWorkspace } from '../../../.storybook/workspace'
-import { agentsPreference } from '~/composables/preferences/settings'
-import { setHerdrInstalled } from '~/composables/useAgentRuns'
+import { agentsPreference, terminalCommandPreference } from '~/composables/preferences/settings'
 import QuestionDetail from './QuestionDetail.vue'
 
 const meta = preview.meta({
@@ -45,10 +44,15 @@ export const Asking = meta.story(showing(questions.asking))
 
 export const Answered = meta.story(showing(questions.answeredOnThread))
 
-/** With Herdr installed, the session can be continued in a tab of it too. */
-export const AnsweredWithHerdr = meta.story({
+/** With a terminal command set, the session can be continued in a terminal too. */
+export const AnsweredWithTerminalCommand = meta.story({
   args: { conversation: questions.answeredOnThread },
-  decorators: [withWorkspace({ questions: [questions.answeredOnThread], setup: () => setHerdrInstalled(true) })],
+  decorators: [
+    withWorkspace({
+      questions: [questions.answeredOnThread],
+      setup: () => void terminalCommandPreference.set('open -na Ghostty --args -e "$RVU_SESSION_COMMAND"'),
+    }),
+  ],
 })
 
 export const Queued = meta.story(showing(questions.queued))

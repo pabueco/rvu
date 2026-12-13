@@ -19,7 +19,6 @@ import { setFindings, useAgentFindings } from '~/composables/useAgentFindings'
 import { useAgentParts } from '~/composables/useAgentParts'
 import { setQuestions, useAgentQuestions } from '~/composables/useAgentQuestions'
 import { setReviews } from '~/composables/useAgentReviews'
-import { setHerdrInstalled } from '~/composables/useAgentRuns'
 import { useAppDialogs } from '~/composables/useAppDialogs'
 import { useDrafts } from '~/composables/useDrafts'
 import { useFind } from '~/composables/useFind'
@@ -132,7 +131,6 @@ export function resetWorkspace() {
   usePrSelection().setSelecting(false)
   useActionRuns().runs.value = []
   setQuestions([])
-  setHerdrInstalled(false)
   const questions = useAgentQuestions()
   questions.selectedId.value = null
   questions.closePanel()

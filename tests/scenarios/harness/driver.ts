@@ -19,7 +19,6 @@ import {
   type ReviewVerdict,
 } from '@core/domain/types'
 import { plural } from '@core/domain/words'
-import { useCopy } from '~/composables/useCopy'
 import type { SeenState } from '@core/domain/fileSeen'
 import type { FileSource } from '@core/domain/prFiles'
 import type { StartingPointChoice } from '@core/domain/startingPoint'
@@ -30,6 +29,7 @@ import { collapseKeys } from '@core/views/collapseKeys'
 import { entryKey } from '@core/views/runList'
 import type { CommentFilter, CommentMenu } from '@core/views/diffComments'
 import { decisionLine, rowDetail } from '@core/views/findingList'
+import { sessionCommand } from '@core/agents/variables'
 import { filesOf } from '@core/views/fileTree'
 import { partOrder, type PartGroup } from '@core/views/partList'
 import type { AgentSegment, PrTab, StackTab } from '@core/views/selection'
@@ -372,8 +372,12 @@ export interface App {
   sessionCommandOf(conversationId: string): string | null
   /** Copy session command. */
   copySessionCommand(conversationId: string): Promise<void>
-  /** Continue in Herdr. */
-  continueInHerdr(conversationId: string): Promise<void>
+  /** The session actions a question's ⋯ menu offers, by label. */
+  sessionActions(conversationId: string): string[]
+  /** Picks one of them. */
+  runSessionAction(conversationId: string, label: string): Promise<void>
+  /** Settings › Agents › Open a session in a terminal. */
+  setTerminalCommand(command: string): Promise<void>
   /** What Show output shows for a message whose run ended without an answer. */
   questionOutput(conversationId: string, turnId: string): Promise<string>
   /** The person's review types, as Settings defines them. */
@@ -718,6 +722,7 @@ async function startApp() {
   const actionRuns = (await import('~/composables/useActionRuns')).useActionRuns()
   const agentQuestions = (await import('~/composables/useAgentQuestions')).useAgentQuestions()
   const agentReviews = (await import('~/composables/useAgentReviews')).useAgentReviews()
+  const sessionActions = (await import('~/composables/useSessionActions')).useSessionActions()
   ;(await import('~/composables/useEditor')).useEditor()
   ;(await import('~/composables/useCodeDisplay')).useCodeDisplay()
   ;(await import('~/composables/useWorktrees')).useWorktrees()
@@ -742,6 +747,7 @@ async function startApp() {
     agentReviews,
     agentFindings,
     agentParts,
+    sessionActions,
     checkoutChooser,
   }
 }
@@ -846,6 +852,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     agentReviews,
     agentFindings,
     agentParts,
+    sessionActions,
     checkoutChooser,
   } = started
 
@@ -879,6 +886,15 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     if (!found) throw new Error(`No finding ${key} on PR ${number}`)
     return found
   }
+  /** Picks a session action of the question's, as its ⋯ menu does. */
+  async function runSessionAction(conversationId: string, label: string) {
+    const items = sessionActions.sessionItems(agentQuestions.terminalSession(conversationId))
+    const item = items.find(each => each.label === label)
+    if (!item) throw new Error(`No session action ${label}`)
+    item.onSelect()
+    await settle()
+  }
+
   /** What Ask agent is about. A part is one of the map Breakdown shows for the PR. */
   const askedSubject = (pullRequest: PullRequest, subject: Parameters<App['askAgent']>[1]): QuestionSubject => {
     if ('threadKey' in subject) return { kind: 'thread', threadKey: subject.threadKey }
@@ -1382,13 +1398,18 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await agentQuestions.remove(conversationId)
       await settle()
     },
-    sessionCommandOf: conversationId => agentQuestions.sessionCommandOf(conversationId),
-    async copySessionCommand(conversationId) {
-      await useCopy()(agentQuestions.sessionCommandOf(conversationId), 'session command')
-      await settle()
+    sessionCommandOf(conversationId) {
+      const session = agentQuestions.terminalSession(conversationId)
+      return session && sessionCommand(session)
     },
-    async continueInHerdr(conversationId) {
-      await agentQuestions.openInHerdr(conversationId)
+    async copySessionCommand(conversationId) {
+      await runSessionAction(conversationId, 'Copy session command')
+    },
+    sessionActions: conversationId =>
+      sessionActions.sessionItems(agentQuestions.terminalSession(conversationId)).map(item => item.label),
+    runSessionAction,
+    async setTerminalCommand(command) {
+      await preferences.setTerminalCommand(command)
       await settle()
     },
     questionOutput(conversationId, turnId) {

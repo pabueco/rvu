@@ -14,6 +14,18 @@ export const AGENT_VARIABLES: readonly CommandVariable[] = [
 /** The terminal command runs outside any one run, so it only knows the session. */
 export const TERMINAL_VARIABLES: readonly CommandVariable[] = AGENT_VARIABLES.slice(0, 1)
 
+/** What the user's command for opening a session in a terminal gets. */
+export const TERMINAL_COMMAND_VARIABLES: readonly CommandVariable[] = [
+  { name: 'RVU_SESSION_COMMAND', description: 'The command that continues the session, in its folder' },
+]
+
+/** A session that can be continued in a terminal: where it ran, and its agent's command to continue it. */
+export interface TerminalSession {
+  worktree: string
+  resumeCommand: string
+  sessionId: string
+}
+
 export interface AgentRunValues {
   sessionId: string
   mcpUrl: string
@@ -32,14 +44,9 @@ export function agentEnv(values: AgentRunValues): Record<string, string> {
 
 const SESSION_VARIABLE = /\$\{RVU_SESSION_ID\}|\$RVU_SESSION_ID(?![A-Za-z0-9_])/g
 
-/** The command alone, filled in the same way, for Herdr, which gets the folder separately. */
-export function fillSession(terminalCommand: string, sessionId: string): string {
-  return terminalCommand.replace(SESSION_VARIABLE, () => sessionId)
-}
-
 /** `cd '<worktree>' && <command>`, with $RVU_SESSION_ID and ${RVU_SESSION_ID} filled in. */
-export function sessionCommand(worktree: string, terminalCommand: string, sessionId: string): string {
+export function sessionCommand({ worktree, resumeCommand, sessionId }: TerminalSession): string {
   // fish, zsh and bash all read '\'' as a quote inside single quotes.
   const folder = `'${worktree.replaceAll("'", `'\\''`)}'`
-  return `cd ${folder} && ${fillSession(terminalCommand, sessionId)}`
+  return `cd ${folder} && ${resumeCommand.replace(SESSION_VARIABLE, () => sessionId)}`
 }

@@ -66,12 +66,6 @@ export const agentRunDirWrite = (runId: string, files: Record<string, string>): 
 export const onAgentRunEnded = (handler: (ended: RunEnded) => void): Promise<() => void> =>
   listenTo<RunEnded>('agent-run-ended', handler)
 
-/** Whether Herdr is installed, to continue an agent's session in a tab of it. */
-export const herdrAvailable = (): Promise<boolean> => invoke('herdr_available')
-
-/** Opens a tab in Herdr, in the folder, running the command in the user's shell. */
-export const herdrOpenTab = (name: string, folder: string, command: string): Promise<void> =>
-  invoke('herdr_open_tab', { name, folder, command })
 
 /** The port rvu's MCP server listens on, at 127.0.0.1. */
 export const mcpPort = (): Promise<number> => invoke('mcp_port')

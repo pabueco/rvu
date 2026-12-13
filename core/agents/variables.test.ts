@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { agentEnv, fillSession, sessionCommand } from './variables'
+import { agentEnv, sessionCommand } from './variables'
 
 describe('agentEnv', () => {
   it('passes the run values as variables', () => {
@@ -14,9 +14,15 @@ describe('agentEnv', () => {
 
 describe('sessionCommand', () => {
   it('fills in the session and quotes the folder', () => {
-    expect(sessionCommand("/Library/Application Support/it's", 'claude --resume "$RVU_SESSION_ID"', 'id-1')).toBe(
-      `cd '/Library/Application Support/it'\\''s' && claude --resume "id-1"`,
+    const session = {
+      worktree: "/Library/Application Support/it's",
+      resumeCommand: 'claude --resume "$RVU_SESSION_ID"',
+      sessionId: 'id-1',
+    }
+
+    expect(sessionCommand(session)).toBe(`cd '/Library/Application Support/it'\\''s' && claude --resume "id-1"`)
+    expect(sessionCommand({ ...session, worktree: '/w', resumeCommand: 'x ${RVU_SESSION_ID} $RVU_SESSION_IDS' })).toBe(
+      "cd '/w' && x id-1 $RVU_SESSION_IDS",
     )
-    expect(fillSession('x ${RVU_SESSION_ID} $RVU_SESSION_IDS', 'id-1')).toBe('x id-1 $RVU_SESSION_IDS')
   })
 })

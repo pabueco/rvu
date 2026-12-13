@@ -8,7 +8,7 @@ import { DISMISS_REASON_BADGES, DRAFT_BADGES, FINDING_DECISION_BADGES } from '~/
 const props = defineProps<{ finding: Finding }>()
 
 const { hasDraft, toggleAgree, toggleDismiss, toggleComment, setReason, undo, copyForAgent } = useAgentFindings()
-const { continueInTerminal, sessionCommandOf } = useAgentReviews()
+const { continueInTerminal, terminalSession } = useAgentReviews()
 const { snapshots, viewer, findThread, openThread } = useWorkspace()
 const { reveal } = useFiles()
 const attempt = useAttempt()
@@ -20,7 +20,7 @@ const ownPr = computed(() => {
   const pr = snapshots.value.get(props.finding.prKey)?.pr
   return !!pr && !!viewer.value && isAuthor(pr, viewer.value)
 })
-const canContinue = computed(() => sessionCommandOf(props.finding.found.reviewId) !== null)
+const canContinue = computed(() => terminalSession(props.finding.found.reviewId) !== null)
 
 /** The thread the finding repeats, which a reply goes in. */
 const thread = computed(() => {

@@ -7,7 +7,7 @@ import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
 import { anna, codeThread, comment, fileChange, me, pr, snapshot } from '@core/testing/builders'
 import { mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import type SnippetComponent from '~/components/agent/Snippet.vue'
 import type ConversationComponent from '~/components/agent/Conversation.vue'
 import type ReplyBoxComponent from '~/components/detail/ReplyBox.vue'
@@ -492,19 +492,6 @@ describe('runs that end without an answer', () => {
     expect(turnsOf(app, id)[0]).toMatchObject({ status: 'stopped', error: null })
   })
 
-  it("a Herdr lookup that fails doesn't stop questions from loading", async () => {
-    const { app, world, first } = await openApp()
-    const id = await app.askAgent(1, { threadKey: first.key }, 'Why 42?')
-    world.agents.herdrInstalled = new Error('no login shell')
-    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
-
-    const again = await app.restart()
-
-    expect(turnsOf(again, id)[0]!.status).toBe('interrupted')
-    expect(logged).toHaveBeenCalledWith('Couldn’t look for Herdr', expect.any(Error))
-    logged.mockRestore()
-  })
-
   it('a restart interrupts a running question', async () => {
     const { app, world, first } = await openApp()
     const id = await app.askAgent(1, { threadKey: first.key }, 'Why 42?')
@@ -714,16 +701,28 @@ describe('continuing a session in a terminal', () => {
     expect(world.copied).toEqual([`cd '${WORKTREE}' && env -u OPENAI_API_KEY codex resume "codex-thread-1"`])
   })
 
-  it('continue in Herdr opens a tab in the worktree with the filled-in command', async () => {
+  it('session actions without a terminal command offer only copying', async () => {
+    const { app, first } = await openApp({ agents: [withTerminal] })
+    const { id } = await answered(app, { threadKey: first.key })
+
+    expect(app.sessionActions(id)).toEqual(['Copy session command'])
+
+    await app.setTerminalCommand('open-terminal "$RVU_SESSION_COMMAND"')
+
+    expect(app.sessionActions(id)).toEqual(['Copy session command', 'Continue in terminal'])
+  })
+
+  it('continuing a question in the terminal runs the set command with the session command', async () => {
     const { app, world, first } = await openApp({ agents: [withTerminal] })
     const { id } = await answered(app, { threadKey: first.key })
     const sessionId = world.agents.started[0]!.env.RVU_SESSION_ID
+    await app.setTerminalCommand('open-terminal "$RVU_SESSION_COMMAND"')
 
-    await app.continueInHerdr(id)
+    await app.runSessionAction(id, 'Continue in terminal')
 
-    expect(world.agents.herdrTabs).toEqual([
-      { name: 'Agent · a.ts:3', folder: WORKTREE, command: `claude --resume "${sessionId}"` },
-    ])
+    expect(world.editorLaunches).toEqual([{ kind: 'shell', command: 'open-terminal "$RVU_SESSION_COMMAND"' }])
+    expect(world.opened).toEqual([WORKTREE])
+    expect(world.editorEnvs).toEqual([{ RVU_SESSION_COMMAND: `cd '${WORKTREE}' && claude --resume "${sessionId}"` }])
   })
 })
 

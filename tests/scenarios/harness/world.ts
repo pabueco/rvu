@@ -43,6 +43,8 @@ export interface World {
   opened: string[]
   /** How the editor was started each time, which says the file and line it went to. */
   editorLaunches: EditorLaunch[]
+  /** The variables the editor command got each time. */
+  editorEnvs: Record<string, string>[]
   /** What the native folder picker returns, or null when it is cancelled. */
   chosenFolder: string | null
   /** What was copied to the clipboard. */
@@ -92,6 +94,7 @@ export function createWorld(): World {
     copied: [],
     copyError: null,
     editorLaunches: [],
+    editorEnvs: [],
     notifications: [],
     notificationClicked: null,
     eventHandlers: new Map(),

@@ -13,10 +13,9 @@ import { TURN_BADGES } from '~/lib/badges'
  */
 const props = defineProps<{ pr: PullRequest; review?: Review | null }>()
 
-const { reviewing, latestReview, stopReview, tryAgain, output, sessionCommandOf, openInHerdr } = useAgentReviews()
+const { reviewing, latestReview, stopReview, tryAgain, output, terminalSession } = useAgentReviews()
 const { findingsOf, copyAgreedForAgent } = useAgentFindings()
-const { herdrInstalled } = useAgentRuns()
-const copy = useCopy()
+const { sessionItems } = useSessionActions()
 const attempt = useAttempt()
 const now = useNow()
 
@@ -38,19 +37,7 @@ const menu = computed((): DropdownMenuItem[][] => {
   if (!review) return []
 
   const anyAgreed = findingsOf(props.pr.key).some(finding => sectionOf(finding) === 'agreed')
-  const command = sessionCommandOf(review.id)
-  const session: DropdownMenuItem[] = []
-  if (command) {
-    session.push({
-      label: 'Copy session command',
-      icon: 'i-lucide-copy',
-      onSelect: () => void copy(command, 'session command'),
-    })
-  }
-  if (command && herdrInstalled.value) {
-    const openTab = () => void attempt(() => openInHerdr(review.id))
-    session.push({ label: 'Continue in Herdr', icon: 'i-lucide-square-terminal', onSelect: openTab })
-  }
+  const session = sessionItems(terminalSession(review.id))
   const agreed = {
     label: 'Copy agreed findings for agent',
     icon: 'i-lucide-copy',

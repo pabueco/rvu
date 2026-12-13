@@ -10,7 +10,8 @@ import type { AgentPanel } from '~/composables/useAgentQuestions'
  */
 const props = defineProps<{ panel: AgentPanel }>()
 
-const { panelConversation, closePanel, remove, sessionCommandOf, openInHerdr, herdrInstalled } = useAgentQuestions()
+const { panelConversation, closePanel, remove, terminalSession } = useAgentQuestions()
+const { sessionItems } = useSessionActions()
 const { verdictOn } = useAgentReviews()
 const { snapshots } = useWorkspace()
 const attempt = useAttempt()
@@ -63,26 +64,11 @@ async function deleteQuestion(conversationId: string) {
   if (await attempt(() => remove(conversationId))) closePanel()
 }
 
-const menu = computed(() => {
+const menu = computed((): DropdownMenuItem[][] => {
   const shown = conversation.value
   if (!shown) return []
 
-  const sessionCommand = sessionCommandOf(shown.id)
-  const session: DropdownMenuItem[] = []
-  if (sessionCommand) {
-    session.push({
-      label: 'Copy session command',
-      icon: 'i-lucide-terminal',
-      onSelect: () => void copy(sessionCommand, 'session command'),
-    })
-  }
-  if (sessionCommand && herdrInstalled.value) {
-    session.push({
-      label: 'Continue in Herdr',
-      icon: 'i-lucide-square-arrow-out-up-right',
-      onSelect: () => void attempt(() => openInHerdr(shown.id)),
-    })
-  }
+  const session = sessionItems(terminalSession(shown.id))
 
   return [
     ...(session.length ? [session] : []),

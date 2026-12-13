@@ -8,7 +8,8 @@ import { PART_ICONS } from '~/lib/badges'
 /** Agent › Questions' right pane: what the question is about, quoted, then its conversation. */
 const props = defineProps<{ conversation: Conversation }>()
 
-const { remove, sessionCommandOf, openInHerdr, herdrInstalled } = useAgentQuestions()
+const { remove, terminalSession } = useAgentQuestions()
+const { sessionItems } = useSessionActions()
 const { snapshots, findThread, openThread } = useWorkspace()
 const { shownMap, openPart } = useAgentParts()
 const { reviews } = useAgentReviews()
@@ -18,7 +19,16 @@ const copy = useCopy()
 
 const pr = computed(() => snapshots.value.get(props.conversation.prKey)?.pr ?? null)
 
-const sessionCommand = computed(() => sessionCommandOf(props.conversation.id))
+/** As the pane narrows, the later button drops its label first. */
+const LABEL_HIDDEN_BELOW = ['@max-[20rem]:hidden', '@max-[34rem]:hidden']
+
+/** Copy session command, and Continue in terminal once there's a terminal command, as buttons. */
+const sessionButtons = computed(() =>
+  sessionItems(terminalSession(props.conversation.id)).map((item, index) => ({
+    ...item,
+    labelClass: LABEL_HIDDEN_BELOW[index],
+  })),
+)
 
 const menu = computed(() => [
   [
@@ -97,10 +107,6 @@ const part = computed(() => {
   }
 })
 
-function continueInHerdr() {
-  void attempt(() => openInHerdr(props.conversation.id))
-}
-
 function copyPath(path: string, span: LineSpan | null) {
   void copy(pathWithLines(path, span), span ? 'path and lines' : 'path')
 }
@@ -108,41 +114,26 @@ function copyPath(path: string, span: LineSpan | null) {
 
 <template>
   <section class="h-full min-h-0 flex flex-col min-w-0" aria-label="Question">
-    <!-- As the pane narrows, the sentence leaves its lock, then the buttons their labels, Herdr's first. -->
+    <!-- As the pane narrows, the sentence leaves its lock, then the buttons their labels. -->
     <div class="@container flex min-h-11 items-center gap-2 border-b border-default px-4 py-1.5">
       <AppTooltip text="Only you see this">
         <UIcon name="i-lucide-lock" class="size-4 shrink-0 text-muted" />
       </AppTooltip>
       <span class="min-w-0 truncate text-sm text-muted @max-[38rem]:sr-only">Only you see this</span>
       <span class="flex-1" />
-      <template v-if="sessionCommand">
-        <AppTooltip text="Copy session command">
-          <UButton
-            label="Copy session command"
-            aria-label="Copy session command"
-            icon="i-lucide-terminal"
-            size="sm"
-            variant="ghost"
-            color="neutral"
-            class="shrink-0"
-            :ui="{ label: '@max-[20rem]:hidden' }"
-            @click="copy(sessionCommand, 'session command')"
-          />
-        </AppTooltip>
-        <AppTooltip v-if="herdrInstalled" text="Continue in Herdr">
-          <UButton
-            label="Continue in Herdr"
-            aria-label="Continue in Herdr"
-            icon="i-lucide-square-arrow-out-up-right"
-            size="sm"
-            variant="ghost"
-            color="neutral"
-            class="shrink-0"
-            :ui="{ label: '@max-[34rem]:hidden' }"
-            @click="continueInHerdr"
-          />
-        </AppTooltip>
-      </template>
+      <AppTooltip v-for="button in sessionButtons" :key="button.label" :text="button.label">
+        <UButton
+          :label="button.label"
+          :aria-label="button.label"
+          :icon="button.icon"
+          size="sm"
+          variant="ghost"
+          color="neutral"
+          class="shrink-0"
+          :ui="{ label: button.labelClass }"
+          @click="button.onSelect"
+        />
+      </AppTooltip>
       <UDropdownMenu :items="menu" :content="{ align: 'end' }">
         <AppTooltip text="More">
           <UButton icon="i-lucide-ellipsis" size="sm" variant="ghost" color="neutral" aria-label="More" />
