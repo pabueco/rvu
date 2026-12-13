@@ -3,7 +3,7 @@ import { previewOf } from '../domain/preview'
 import type { Agent } from './agent'
 import {
   answerTurn,
-  askedLines,
+  askedCode,
   answerUse,
   endTurn,
   interruptTurns,
@@ -262,33 +262,42 @@ describe('answerUse', () => {
   })
 })
 
-describe('askedLines', () => {
+describe('askedCode', () => {
   const anchor = {
     path: 'a.ts',
     place: { subject: 'lines' as const, side: 'new' as const, startSide: 'new' as const, start: 3, end: 5 },
     commit: 'h1',
   }
+  const old = { ...anchor, place: { ...anchor.place, side: 'old' as const, startSide: 'old' as const } }
 
   it('reads new-side lines at the commit they were picked on, as they are', () => {
-    expect(askedLines(anchor, 'b1')).toEqual({
-      path: 'a.ts',
-      at: 'head',
-      commit: 'h1',
-      start: 3,
-      end: 5,
-      firstLine: '',
-      role: 'the lines asked about',
-      changed: false,
+    expect(askedCode(anchor, [], 'tip')).toEqual({
+      region: {
+        path: 'a.ts',
+        at: 'head',
+        commit: 'h1',
+        start: 3,
+        end: 5,
+        firstLine: '',
+        role: 'the lines asked about',
+        changed: false,
+      },
+      base: 'tip',
+      head: 'h1',
     })
   })
 
-  it('reads old-side lines at the base', () => {
-    const old = { ...anchor, place: { ...anchor.place, side: 'old' as const, startSide: 'old' as const } }
+  it('reads old-side lines at the merge base its runs used, as Files diffs from', () => {
+    const ran = { ...newTurn('t1', 'Why?', '2026-12-12T10:00:00Z'), base: 'mb', head: 'h1' }
 
-    expect(askedLines(old, 'b1')).toMatchObject({ at: 'base', commit: 'b1' })
+    expect(askedCode(old, [ran], 'tip')).toMatchObject({ region: { at: 'base', commit: 'mb' }, base: 'mb' })
+  })
+
+  it("reads old-side lines at the PR's base before any run", () => {
+    expect(askedCode(old, [], 'tip')).toMatchObject({ region: { at: 'base', commit: 'tip' }, base: 'tip' })
   })
 
   it('has no lines for a question about a whole file', () => {
-    expect(askedLines({ ...anchor, place: { subject: 'file' } }, 'b1')).toBeNull()
+    expect(askedCode({ ...anchor, place: { subject: 'file' } }, [], 'tip')).toBeNull()
   })
 })

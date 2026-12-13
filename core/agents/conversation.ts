@@ -12,14 +12,20 @@ export type QuestionSubject =
   | { kind: 'part'; reviewId: string; partId: string; title: string }
 
 /**
- * The lines a question is about, to draw as they are at the commit they were picked on: the anchor's head, or for
- * the old side the base. Null for a question about a whole file.
+ * The code a question about lines shows: the lines as they are at the commit they were picked on, the anchor's head,
+ * or for the old side the merge base its runs read, as Files diffs from. Before any run, the PR's base. Null for a
+ * question about a whole file.
  */
-export function askedLines({ path, place, commit }: NewCommentAnchor, base: string): Region | null {
+export function askedCode(
+  { path, place, commit }: NewCommentAnchor,
+  turns: readonly Turn[],
+  prBase: string,
+): { region: Region; base: string; head: string } | null {
   if (place.subject !== 'lines') return null
 
+  const base = turns.find(turn => turn.base)?.base ?? prBase
   const old = place.side === 'old'
-  return {
+  const region: Region = {
     path,
     at: old ? 'base' : 'head',
     commit: old ? base : commit,
@@ -29,6 +35,8 @@ export function askedLines({ path, place, commit }: NewCommentAnchor, base: stri
     role: 'the lines asked about',
     changed: false,
   }
+
+  return { region, base, head: commit }
 }
 
 /**

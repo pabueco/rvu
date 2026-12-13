@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { askedLines, type Conversation } from '@core/agents/conversation'
+import { askedCode, type Conversation } from '@core/agents/conversation'
 import type { Region } from '@core/agents/regions'
 import { lineSpan, pathWithLines, type LineSpan } from '@core/domain/codeLocation'
 import { previewOf } from '@core/domain/preview'
@@ -89,12 +89,12 @@ const about = computed((): About | null => {
     case 'lines': {
       const { anchor } = subject
       const { place, path } = anchor
-      const base = pr.value?.baseOid
-      const region = base ? askedLines(anchor, base) : null
+      const prBase = pr.value?.baseOid
+      const code = prBase ? askedCode(anchor, props.conversation.turns, prBase) : null
       return {
         label: 'Lines',
         place: { path, lines: place.subject === 'lines' ? { start: place.start, end: place.end } : null },
-        code: region && base ? { region, base, head: anchor.commit } : undefined,
+        code: code ?? undefined,
         open: { label: 'Open in Files', run: () => openFileIn(prKey, path) },
       }
     }
