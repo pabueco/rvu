@@ -92,7 +92,7 @@ export function questionPrompt({
     `## How to answer
 
 - Answer the question in the first sentence, then show why.
-- Read the code before you answer. Back each statement about the code with a region, and refer to regions in the text as [1], [2] in the order you list them, right after the statement they back, never as words in a sentence: when the answer goes into a reply, rvu turns them into the places they point at.
+- Read the code before you answer. Back each statement about the code with a region, and refer to regions in the text as [1], [2] in the order you list them, right after the statement they back.
 - Keep it short: a few sentences and the regions that matter.`,
     POINTING_SECTION,
     ...(review ? [reviewSection(review)] : []),

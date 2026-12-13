@@ -76,29 +76,19 @@ describe('answerForGitHub', () => {
   ]
   const forGitHub = (text: string) => answerForGitHub({ text, regions })
 
-  it('turns a marker into its place', () => {
-    expect(forGitHub('It is fine [1].')).toBe('It is fine (`server/plans.ts:12`).')
+  it('appends one line per region', () => {
+    expect(forGitHub('See [1] and [2].')).toBe(
+      'See [1] and [2].\n\n[1] `server/plans.ts:12`\n[2] `lib/csv.ts:5-7` before this PR',
+    )
   })
 
-  it('turns a run of markers into one list', () => {
-    const both = 'Both (`server/plans.ts:12`, `lib/csv.ts:5-7` before this PR).'
-
-    expect(forGitHub('Both [1][2].')).toBe(both)
-    expect(forGitHub('Both [1], [2].')).toBe(both)
+  it('lists every region even without markers', () => {
+    expect(answerForGitHub({ text: 'It is fine.', regions: regions.slice(0, 1) })).toBe(
+      'It is fine.\n\n[1] `server/plans.ts:12`',
+    )
   })
 
-  it('keeps the space before a run to one', () => {
-    expect(forGitHub('fine  [1]')).toBe('fine (`server/plans.ts:12`)')
-  })
-
-  it('keeps the line break before a marker that opens a line', () => {
-    expect(forGitHub('Done.\n\n[1] more')).toBe('Done.\n\n(`server/plans.ts:12`) more')
-    expect(forGitHub('[1] first')).toBe('(`server/plans.ts:12`) first')
-  })
-
-  it("leaves brackets that aren't markers alone", () => {
-    const untouched = ['`rows[1]` is the header', '```\na[1]\n```', '[1](https://x.test)', '[text][1]', 'see [3]']
-
-    for (const text of untouched) expect(forGitHub(text)).toBe(text)
+  it('leaves an answer without regions as written', () => {
+    expect(answerForGitHub({ text: 'Fine [1], `rows[1]`.', regions: [] })).toBe('Fine [1], `rows[1]`.')
   })
 })

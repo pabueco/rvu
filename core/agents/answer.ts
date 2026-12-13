@@ -64,30 +64,13 @@ export function placeOfRegion(region: Pick<Region, 'path' | 'at' | 'start' | 'en
   return region.at === 'base' ? `${place} before this PR` : place
 }
 
-const CODE = /(```[\s\S]*?```|`[^`\n]*`)/
-// A run of markers like [1][2] or [1], [2]. Not the label of a link or reference ([x][1], [1](url), [1]: url).
-const MARKER_RUN = /(?<!\])([ \t]*)(\[\d+\](?:,?\s*\[\d+\])*)(?![(:])/g
-
-/** The answer's text with each run of region markers turned into the places they point at, for GitHub. */
+/** The answer as the agent wrote it, with the places its `[n]` markers point at listed under it, for GitHub. */
 export function answerForGitHub(answer: { text: string; regions: readonly Region[] }): string {
-  const parts = answer.text.split(CODE)
+  if (answer.regions.length === 0) return answer.text
 
-  // Split keeps the code pieces at the odd positions; they stay as written.
-  return parts.map((part, index) => (index % 2 === 1 ? part : placesForMarkers(part, answer.regions))).join('')
-}
+  const places = answer.regions.map((region, index) => `[${index + 1}] ${placeOfRegion(region)}`)
 
-function placesForMarkers(text: string, regions: readonly Region[]): string {
-  return text.replace(MARKER_RUN, (run, indent: string, markers: string, offset: number) => {
-    const numbers = [...markers.matchAll(/\d+/g)].map(match => Number(match[0]))
-    const named = numbers.flatMap(number => regions[number - 1] ?? [])
-    if (named.length < numbers.length) return run
-
-    const places = `(${named.map(placeOfRegion).join(', ')})`
-    const startsLine = /(^|\n)$/.test(text.slice(0, offset))
-
-    // A marker that opens a line keeps its indent and the line break before it.
-    return startsLine ? `${indent}${places}` : ` ${places}`
-  })
+  return `${answer.text}\n\n${places.join('\n')}`
 }
 
 function textErrors(text: string): string[] {

@@ -633,7 +633,7 @@ describe('using an answer', () => {
 
     await app.useInReply(id, turnId)
 
-    expect(app.draftText(first.key)).toBe('Thanks.\n\nIt is fine (`a.ts:3`).')
+    expect(app.draftText(first.key)).toBe('Thanks.\n\nIt is fine [1].\n\n[1] `a.ts:3`')
     expect(app.world.toasts.map(toast => toast.title)).toEqual(["Added to your reply in anna's thread · a.ts:3"])
   })
 
@@ -659,7 +659,7 @@ describe('using an answer', () => {
 
     await app.useInReply(id, turnId)
 
-    expect(appended).toEqual(['It is fine (`a.ts:3`).'])
+    expect(appended).toEqual(['It is fine [1].\n\n[1] `a.ts:3`'])
     const { useThreadNavigation } = await import('~/composables/useThreadNavigation')
     expect(useThreadNavigation().appendRequest.value).toBeNull()
     // Not written past the box, which owns its text while it's open.
@@ -677,7 +677,7 @@ describe('using an answer', () => {
     expect(app.newComments(1, 'a.ts')).toEqual([
       {
         place: { subject: 'lines', side: 'new', startSide: 'new', start: 3, end: 4 },
-        body: 'It is fine (`a.ts:3`).',
+        body: 'It is fine [1].\n\n[1] `a.ts:3`',
         commit: 'h1',
       },
     ])
