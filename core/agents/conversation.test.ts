@@ -3,6 +3,7 @@ import { previewOf } from '../domain/preview'
 import type { Agent } from './agent'
 import {
   answerTurn,
+  askedLines,
   answerUse,
   endTurn,
   interruptTurns,
@@ -258,5 +259,36 @@ describe('answerUse', () => {
   it("offers nothing for a finding's or a part's follow-up", () => {
     expect(answerUse({ kind: 'finding', findingKey: 'f1' })).toBeNull()
     expect(answerUse({ kind: 'part', reviewId: 'r', partId: 'p1', title: 'T' })).toBeNull()
+  })
+})
+
+describe('askedLines', () => {
+  const anchor = {
+    path: 'a.ts',
+    place: { subject: 'lines' as const, side: 'new' as const, startSide: 'new' as const, start: 3, end: 5 },
+    commit: 'h1',
+  }
+
+  it('reads new-side lines at the commit they were picked on, as they are', () => {
+    expect(askedLines(anchor, 'b1')).toEqual({
+      path: 'a.ts',
+      at: 'head',
+      commit: 'h1',
+      start: 3,
+      end: 5,
+      firstLine: '',
+      role: 'the lines asked about',
+      changed: false,
+    })
+  })
+
+  it('reads old-side lines at the base', () => {
+    const old = { ...anchor, place: { ...anchor.place, side: 'old' as const, startSide: 'old' as const } }
+
+    expect(askedLines(old, 'b1')).toMatchObject({ at: 'base', commit: 'b1' })
+  })
+
+  it('has no lines for a question about a whole file', () => {
+    expect(askedLines({ ...anchor, place: { subject: 'file' } }, 'b1')).toBeNull()
   })
 })

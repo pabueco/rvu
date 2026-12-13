@@ -788,14 +788,4 @@ describe('snippets', () => {
     expect(snippet.findComponent({ name: 'CodeDiff' }).exists()).toBe(true)
     snippet.unmount()
   })
-
-  it('lines asked about outside every hunk show as they are', async () => {
-    const { app } = await openApp()
-
-    const snippet = await mountSnippet({ ...lineOne, changed: true })
-    await app.settle()
-
-    expect(snippet.findComponent({ name: 'CodeDiff' }).props('patch')).toContain(' import { x } from "x"')
-    snippet.unmount()
-  })
 })

@@ -441,8 +441,6 @@ async function stopReview(prKey: string) {
   if (running) await runs.stopRun(running.runId)
 }
 
-const output = (review: Review) => runs.runOutput(review.runId)
-
 /** The review's session to continue in a terminal, or null when its agent can't continue one. */
 function terminalSession(reviewId: string): TerminalSession | null {
   const review = find(reviewId)
@@ -535,7 +533,6 @@ export function useAgentReviews() {
     runReview,
     stopReview,
     tryAgain,
-    output,
     terminalSession,
     continueInTerminal,
     verdictOn,

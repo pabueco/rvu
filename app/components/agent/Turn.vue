@@ -9,7 +9,7 @@ import DetailMessageCard from '../detail/MessageCard.vue'
 /** One message to the agent: the question, its answer, and where its run is. */
 const props = defineProps<{ conversation: Conversation; turn: Turn }>()
 
-const { stop, tryAgain, output, useInReply, useInComment } = useAgentQuestions()
+const { stop, tryAgain, useInReply, useInComment } = useAgentQuestions()
 const attempt = useAttempt()
 const now = useNow()
 
@@ -58,30 +58,13 @@ const ending = computed(() => {
   return { badge: TURN_BADGES.failed, text: 'The agent stopped without answering', exit }
 })
 // A run that couldn't start has no output.
-const hasOutput = computed(() => props.turn.status === 'failed' && !props.turn.error && props.turn.runId !== null)
+const outputRun = computed(() => (props.turn.status === 'failed' && !props.turn.error ? props.turn.runId : null))
 
 const stopping = ref(false)
 async function stopRun() {
   stopping.value = true
   await attempt(() => stop(props.conversation.id, props.turn.id))
   stopping.value = false
-}
-
-const outputText = ref<string | null>(null)
-const outputBox = ref<HTMLElement | null>(null)
-
-/** Its last lines are what say why it stopped, so it opens scrolled to the end. */
-async function toggleOutput() {
-  if (outputText.value !== null) {
-    outputText.value = null
-    return
-  }
-
-  await attempt(async () => {
-    outputText.value = await output(props.turn)
-  })
-  await nextTick()
-  outputBox.value?.scrollTo({ top: outputBox.value.scrollHeight })
 }
 </script>
 
@@ -152,7 +135,7 @@ async function toggleOutput() {
         <span class="min-w-0 text-toned select-text">{{ ending.text }}</span>
         <InlineTag v-if="ending.exit" class="mt-0.5 shrink-0 font-mono text-muted">{{ ending.exit }}</InlineTag>
       </div>
-      <div class="flex gap-2">
+      <AgentRunEnding :run-id="outputRun">
         <UButton
           label="Try again"
           icon="i-lucide-undo-2"
@@ -161,22 +144,7 @@ async function toggleOutput() {
           color="neutral"
           @click="attempt(() => tryAgain(conversation.id, turn.id))"
         />
-        <UButton
-          v-if="hasOutput"
-          :label="outputText === null ? 'Show output' : 'Hide output'"
-          icon="i-lucide-terminal"
-          size="sm"
-          variant="ghost"
-          color="neutral"
-          :aria-expanded="outputText !== null"
-          @click="toggleOutput"
-        />
-      </div>
-      <pre
-        v-if="outputText !== null"
-        ref="outputBox"
-        class="max-h-64 overflow-auto rounded-md bg-elevated p-2.5 font-mono text-xs whitespace-pre-wrap select-text"
-        >{{ outputText || 'No output.' }}</pre>
+      </AgentRunEnding>
     </div>
   </div>
 </template>

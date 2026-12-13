@@ -409,8 +409,6 @@ function answerOf(conversationId: string, turnId: string) {
   return conversation && answer?.text ? { conversation, text: answer.text, regions: answer.regions } : null
 }
 
-const output = (turn: Turn) => (turn.runId ? runs.runOutput(turn.runId) : Promise.resolve(''))
-
 const unreadCount = (prKey: string) =>
   conversations.value.filter(
     conversation => conversation.prKey === prKey && isQuestion(conversation) && isUnread(conversation),
@@ -536,7 +534,6 @@ export function useAgentQuestions() {
     tryAgain,
     stop,
     remove,
-    output,
     openPanel,
     closePanel,
     unreadCount,

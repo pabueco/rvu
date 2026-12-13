@@ -13,7 +13,7 @@ import { TURN_BADGES } from '~/lib/badges'
  */
 const props = defineProps<{ pr: PullRequest; review?: Review | null }>()
 
-const { reviewing, latestReview, stopReview, tryAgain, output, terminalSession } = useAgentReviews()
+const { reviewing, latestReview, stopReview, tryAgain, terminalSession } = useAgentReviews()
 const { findingsOf, copyAgreedForAgent } = useAgentFindings()
 const { sessionItems } = useSessionActions()
 const attempt = useAttempt()
@@ -47,29 +47,8 @@ const menu = computed((): DropdownMenuItem[][] => {
 
 const stop = () => void attempt(() => stopReview(props.pr.key))
 const again = (review: Review) => void attempt(() => tryAgain(review.id))
-
-const outputText = ref<string | null>(null)
-const outputBox = ref<HTMLElement | null>(null)
-
-// Another review's output is no answer to this one's Show output.
-watch(
-  () => last.value?.id,
-  () => (outputText.value = null),
-)
-
-/** Its last lines are what say why it stopped, so it opens scrolled to the end. */
-async function toggleOutput(review: Review) {
-  if (outputText.value !== null) {
-    outputText.value = null
-    return
-  }
-
-  await attempt(async () => {
-    outputText.value = await output(review)
-  })
-  await nextTick()
-  outputBox.value?.scrollTo({ top: outputBox.value.scrollHeight })
-}
+// A review stopped or cut off by rvu closing left nothing that says why.
+const outputRun = computed(() => (last.value?.status === 'failed' ? last.value.runId : null))
 </script>
 
 <template>
@@ -105,33 +84,9 @@ async function toggleOutput(review: Review) {
       </div>
 
       <!-- On a line of their own, so the line above keeps room to say how it ended. -->
-      <template v-if="last.status !== 'done'">
-        <div class="flex gap-2">
-          <UButton
-            label="Try again"
-            icon="i-lucide-undo-2"
-            size="sm"
-            variant="soft"
-            color="neutral"
-            @click="again(last)"
-          />
-          <UButton
-            v-if="last.status === 'failed'"
-            :label="outputText === null ? 'Show output' : 'Hide output'"
-            icon="i-lucide-terminal"
-            size="sm"
-            variant="ghost"
-            color="neutral"
-            :aria-expanded="outputText !== null"
-            @click="toggleOutput(last)"
-          />
-        </div>
-        <pre
-          v-if="outputText !== null"
-          ref="outputBox"
-          class="max-h-48 overflow-auto rounded-md bg-elevated p-2.5 font-mono text-xs whitespace-pre-wrap select-text"
-          >{{ outputText || 'No output.' }}</pre>
-      </template>
+      <AgentRunEnding v-if="last.status !== 'done'" :run-id="outputRun">
+        <UButton label="Try again" icon="i-lucide-undo-2" size="sm" variant="soft" color="neutral" @click="again(last)" />
+      </AgentRunEnding>
     </template>
 
     <div v-else class="flex min-h-8 items-center">

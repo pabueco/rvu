@@ -730,6 +730,7 @@ async function startApp() {
   const actionRuns = (await import('~/composables/useActionRuns')).useActionRuns()
   const agentQuestions = (await import('~/composables/useAgentQuestions')).useAgentQuestions()
   const agentReviews = (await import('~/composables/useAgentReviews')).useAgentReviews()
+  const agentRuns = (await import('~/composables/useAgentRuns')).useAgentRuns()
   const sessionActions = (await import('~/composables/useSessionActions')).useSessionActions()
   ;(await import('~/composables/useEditor')).useEditor()
   ;(await import('~/composables/useCodeDisplay')).useCodeDisplay()
@@ -755,6 +756,7 @@ async function startApp() {
     agentReviews,
     agentFindings,
     agentParts,
+    agentRuns,
     sessionActions,
     checkoutChooser,
   }
@@ -860,6 +862,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     agentReviews,
     agentFindings,
     agentParts,
+    agentRuns,
     sessionActions,
     checkoutChooser,
   } = started
@@ -1463,8 +1466,8 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       const turn = agentQuestions.conversations.value
         .find(conversation => conversation.id === conversationId)
         ?.turns.find(t => t.id === turnId)
-      if (!turn) throw new Error(`No message ${turnId} in ${conversationId}`)
-      return agentQuestions.output(turn)
+      if (!turn?.runId) throw new Error(`No run for message ${turnId} in ${conversationId}`)
+      return agentRuns.runOutput(turn.runId)
     },
     async defineReviewTypes(types) {
       await preferences.setReviewTypes(types)

@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { pathWithLines } from '@core/domain/codeLocation'
-import { clipPatch, contextHunk, parseDiffHunk } from '@core/domain/diffHunk'
+import { contextHunk, parseDiffHunk } from '@core/domain/diffHunk'
 import { filePatch } from '@core/domain/prFiles'
 import type { Region } from '@core/agents/regions'
-import { historyOf } from '~/composables/workspace/history'
+import { historyOf, regionHunk } from '~/composables/workspace/history'
 
 /** Lines of the file shown above and below code the PR didn't change. */
 const CONTEXT_LINES = 2
@@ -28,12 +28,8 @@ const snippet = ref<Snippet>({ kind: 'loading' })
 const copy = useCopy()
 
 async function changedSnippet(region: Region): Promise<Snippet> {
-  const files = await historyOf(props.repo).diff(props.base, props.head)
-  const patch = files.find(file => file.path === region.path)?.patch
-  const side = region.at === 'head' ? 'new' : 'old'
-  const hunk = patch ? clipPatch(patch, side, region.start, region.end) : null
-  // Lines picked in the diff's expanded context are in no hunk.
-  if (!hunk) return unchangedSnippet(region)
+  const hunk = await regionHunk(props.repo, props.base, props.head, region)
+  if (!hunk) return { kind: 'unavailable' }
 
   const lines = parseDiffHunk(hunk)
   return {

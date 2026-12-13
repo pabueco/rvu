@@ -12,6 +12,26 @@ export type QuestionSubject =
   | { kind: 'part'; reviewId: string; partId: string; title: string }
 
 /**
+ * The lines a question is about, to draw as they are at the commit they were picked on: the anchor's head, or for
+ * the old side the base. Null for a question about a whole file.
+ */
+export function askedLines({ path, place, commit }: NewCommentAnchor, base: string): Region | null {
+  if (place.subject !== 'lines') return null
+
+  const old = place.side === 'old'
+  return {
+    path,
+    at: old ? 'base' : 'head',
+    commit: old ? base : commit,
+    start: place.start,
+    end: place.end,
+    firstLine: '',
+    role: 'the lines asked about',
+    changed: false,
+  }
+}
+
+/**
  * Where an answer can go on GitHub: a thread's into its reply, an answer about lines into a comment on them.
  * A finding or a part has its own way to comment, so their follow-ups offer none.
  */

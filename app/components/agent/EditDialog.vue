@@ -3,13 +3,12 @@ import { PR_VARIABLES } from '@core/actions/env'
 import { validateAgent, type Agent } from '@core/agents/agent'
 import { AGENT_VARIABLES, TERMINAL_VARIABLES } from '@core/agents/variables'
 import { AGENT_PRESETS } from '~/lib/agentPresets'
-import { errorText } from '~/lib/errorText'
 import { insertAtCursor } from '~/lib/insertAtCursor'
 
 // Makes or changes an agent. Saving writes the list at once, like the action editor does.
 const { agentEdit } = useAppDialogs()
 const { agents, setAgents } = usePreferences()
-const toast = useToast()
+const attempt = useAttempt()
 
 type CommandField = 'start' | 'continue' | 'terminal'
 type Textarea = { textareaRef: HTMLTextAreaElement | null }
@@ -24,6 +23,50 @@ const inputs: Record<CommandField, Ref<Textarea | null>> = {
   continue: ref(null),
   terminal: ref(null),
 }
+
+const runVariables = [...AGENT_VARIABLES, ...PR_VARIABLES]
+
+interface Field {
+  key: CommandField
+  label: string
+  help: string
+  variables: readonly { name: string; description: string }[]
+  /** How the variables are filled in, when not on every run. */
+  filledIn: string | undefined
+  rows: number
+  maxrows: number
+}
+
+/** The three commands' fields, in the order an agent uses them. */
+const fields: Field[] = [
+  {
+    key: 'start',
+    label: 'Start command',
+    help: 'Starts a conversation, with the prompt on stdin. Runs with your shell in rvu’s worktree for the PR, or in your own checkout for your PRs.',
+    variables: runVariables,
+    filledIn: undefined,
+    rows: 3,
+    maxrows: 10,
+  },
+  {
+    key: 'continue',
+    label: 'Continue command · optional',
+    help: 'Sends the next message. Without it, each message starts a new session with the conversation so far in its prompt.',
+    variables: runVariables,
+    filledIn: undefined,
+    rows: 3,
+    maxrows: 10,
+  },
+  {
+    key: 'terminal',
+    label: 'Terminal command · optional',
+    help: 'Continues the conversation in a terminal, for Copy session command and Continue in terminal.',
+    variables: TERMINAL_VARIABLES,
+    filledIn: 'Filled in as text when you copy or continue a session',
+    rows: 2,
+    maxrows: 6,
+  },
+]
 
 const editing = computed(() => agentEdit.value?.agent != null)
 
@@ -64,8 +107,6 @@ function applyPreset(picked: string) {
   commands.terminal = preset.agent.terminalCommand ?? ''
 }
 
-const runVariables = [...AGENT_VARIABLES, ...PR_VARIABLES]
-
 function insertVariable(field: CommandField, variable: string) {
   const area = inputs[field].value?.textareaRef ?? null
   const inserted = insertAtCursor(area, commands[field], variable)
@@ -93,18 +134,12 @@ async function save() {
   if (problem.value || saving.value) return
   saving.value = true
   const agent: Agent = { ...draft.value, id: draft.value.id || crypto.randomUUID() }
-  try {
-    await setAgents(
-      editing.value
-        ? agents.value.map(existing => (existing.id === agent.id ? agent : existing))
-        : [...agents.value, agent],
-    )
-    agentEdit.value = null
-  } catch (e) {
-    toast.add({ title: errorText(e), color: 'error' })
-  } finally {
-    saving.value = false
-  }
+  const list = editing.value
+    ? agents.value.map(existing => (existing.id === agent.id ? agent : existing))
+    : [...agents.value, agent]
+
+  if (await attempt(() => setAgents(list))) agentEdit.value = null
+  saving.value = false
 }
 </script>
 
@@ -132,73 +167,26 @@ async function save() {
           <UInput v-model="name" class="w-full" placeholder="Claude Code · Opus" autofocus />
         </UFormField>
 
-        <UFormField label="Start command">
-          <template #hint>
-            <ActionsVariablesPopover :variables="runVariables" @insert="insertVariable('start', $event)" />
-          </template>
-          <UTextarea
-            :ref="inputs.start"
-            v-model="commands.start"
-            class="w-full"
-            :ui="{ base: 'font-mono text-xs' }"
-            :rows="3"
-            autoresize
-            :maxrows="10"
-            autocapitalize="off"
-            autocomplete="off"
-            spellcheck="false"
-          />
-          <template #help>
-            Starts a conversation, with the prompt on stdin. Runs with your shell in rvu’s worktree for the PR, or in
-            your own checkout for your PRs.
-          </template>
-        </UFormField>
-
-        <UFormField label="Continue command · optional">
-          <template #hint>
-            <ActionsVariablesPopover :variables="runVariables" @insert="insertVariable('continue', $event)" />
-          </template>
-          <UTextarea
-            :ref="inputs.continue"
-            v-model="commands.continue"
-            class="w-full"
-            :ui="{ base: 'font-mono text-xs' }"
-            :rows="3"
-            autoresize
-            :maxrows="10"
-            autocapitalize="off"
-            autocomplete="off"
-            spellcheck="false"
-          />
-          <template #help>
-            Sends the next message. Without it, each message starts a new session with the conversation so far in its
-            prompt.
-          </template>
-        </UFormField>
-
-        <UFormField label="Terminal command · optional">
+        <UFormField v-for="field in fields" :key="field.key" :label="field.label" :help="field.help">
           <template #hint>
             <ActionsVariablesPopover
-              :variables="TERMINAL_VARIABLES"
-              filled-in="Filled in as text when you copy or continue a session"
-              @insert="insertVariable('terminal', $event)"
+              :variables="field.variables"
+              :filled-in="field.filledIn"
+              @insert="insertVariable(field.key, $event)"
             />
           </template>
           <UTextarea
-            :ref="inputs.terminal"
-            v-model="commands.terminal"
+            :ref="inputs[field.key]"
+            v-model="commands[field.key]"
             class="w-full"
             :ui="{ base: 'font-mono text-xs' }"
-            :rows="2"
+            :rows="field.rows"
             autoresize
-            :maxrows="6"
+            :maxrows="field.maxrows"
             autocapitalize="off"
             autocomplete="off"
             spellcheck="false"
           />
-          <template #help>
-            Continues the conversation in a terminal, for Copy session command and Continue in terminal.
-          </template>
         </UFormField>
 
         <div class="flex items-center justify-between gap-3">

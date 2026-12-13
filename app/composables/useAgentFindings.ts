@@ -12,7 +12,6 @@ import {
 } from '@core/agents/findings'
 import { commentPlace, commentText, findingForAgent, findingsForAgent, type RegionCode } from '@core/agents/findingText'
 import type { Region } from '@core/agents/regions'
-import { clipPatch } from '@core/domain/diffHunk'
 import { isAuthor } from '@core/domain/roles'
 import type { PullRequest } from '@core/domain/types'
 import { collapseKeys } from '@core/views/collapseKeys'
@@ -25,7 +24,7 @@ import { useCopy } from './useCopy'
 import { useDrafts } from './useDrafts'
 import { usePreferences } from './usePreferences'
 import { useWorkspace } from './useWorkspace'
-import { historyOf } from './workspace/history'
+import { historyOf, regionHunk } from './workspace/history'
 import { services, whenReady } from './workspace/services'
 
 const { setAgentSegment } = usePreferences()
@@ -139,12 +138,9 @@ function hasDraft(finding: Finding): boolean {
 /** As `AgentSnippet` shows it: the diff clipped to it when the PR changed it, else its lines. Null when unreadable. */
 async function regionCode(repo: string, finding: Finding, region: Region): Promise<RegionCode | null> {
   try {
-    if (region.changed) {
-      const patch = await patchOf(repo, finding, region.path)
-      const hunk = patch && clipPatch(patch, region.at === 'head' ? 'new' : 'old', region.start, region.end)
-      // Lines picked in the diff's expanded context are in no hunk.
-      if (hunk) return { kind: 'diff', text: hunk }
-    }
+    const { base, head } = finding.found
+    const hunk = region.changed ? await regionHunk(repo, base, head, region) : null
+    if (hunk) return { kind: 'diff', text: hunk }
 
     const text = await historyOf(repo).fileText(region.commit, region.path)
     if (text === null) return null

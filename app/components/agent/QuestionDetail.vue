@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import type { Conversation } from '@core/agents/conversation'
+import { askedLines, type Conversation } from '@core/agents/conversation'
 import type { Region } from '@core/agents/regions'
 import { lineSpan, pathWithLines, type LineSpan } from '@core/domain/codeLocation'
 import { previewOf } from '@core/domain/preview'
+import type { Actor } from '@core/domain/types'
 import { PART_ICONS } from '~/lib/badges'
 
 /** Agent › Questions' right pane: what the question is about, quoted, then its conversation. */
@@ -42,69 +43,80 @@ const menu = computed(() => [
   ],
 ])
 
-/** A thread: who started it, where, and how. */
-const thread = computed(() => {
-  const { subject } = props.conversation
-  const view = subject.kind === 'thread' ? findThread(subject.threadKey) : null
-  if (!view) return null
+/** Where a quote's "Open in …" button goes. */
+interface Open {
+  label: string
+  run: () => void
+}
 
-  const first = view.messages[0]
-  return {
-    view,
-    author: first?.actor ?? null,
-    path: view.thread.path,
-    lines: lineSpan(view.thread.lineRange),
-    // Whole sentences, for the three lines it gets.
-    text: previewOf(first?.body, 600),
-  }
-})
+/** What the question is about, quoted above it: a thread, lines of a file, or a part of the review's map. */
+interface About {
+  label: string
+  /** Before the label: a thread's author, or a part's group. */
+  mark?: { kind: 'avatar'; actor: Actor | null } | { kind: 'icon'; name: string }
+  /** "on" before a thread's path; lines have only theirs. */
+  placeWord?: string
+  place?: { path: string; lines: LineSpan | null }
+  title?: string
+  text?: string
+  /** The asked lines, drawn as they are. */
+  code?: { region: Region; base: string; head: string }
+  open: Open | null
+}
 
-/** Lines: where they are, and the lines themselves, drawn as the agent's snippets are. */
-const lines = computed(() => {
-  const { subject, turns } = props.conversation
-  if (subject.kind !== 'lines') return null
+const about = computed((): About | null => {
+  const { subject, prKey } = props.conversation
 
-  const { path, place, commit } = subject.anchor
-  const span: LineSpan | null = place.subject === 'lines' ? { start: place.start, end: place.end } : null
-  // The commits a run read them at, or before any has, the PR's.
-  const run = turns.find(turn => turn.base && turn.head)
-  const base = run?.base ?? pr.value?.baseOid ?? null
-  const head = run?.head ?? commit
+  switch (subject.kind) {
+    case 'thread': {
+      const view = findThread(subject.threadKey)
+      if (!view) return null
 
-  // Lines are picked on the PR's diff, so they're drawn from it. The anchor's commit is the head, for either side.
-  const region: Region | null =
-    place.subject === 'lines' && base
-      ? {
-          path,
-          at: place.side === 'old' ? 'base' : 'head',
-          commit: place.side === 'old' ? base : head,
-          start: place.start,
-          end: place.end,
-          firstLine: '',
-          role: 'the lines asked about',
-          changed: true,
-        }
-      : null
+      const first = view.messages[0]
+      const author = first?.actor ?? null
+      const { path, lineRange } = view.thread
+      return {
+        label: author?.login ?? 'ghost',
+        mark: { kind: 'avatar', actor: author },
+        placeWord: 'on',
+        place: path ? { path, lines: lineSpan(lineRange) } : undefined,
+        // Whole sentences, for the three lines it gets.
+        text: previewOf(first?.body, 600),
+        open: { label: 'Open in Conversation', run: () => void openThread(view) },
+      }
+    }
 
-  return { path, span, region, base, head }
-})
+    case 'lines': {
+      const { anchor } = subject
+      const { place, path } = anchor
+      const base = pr.value?.baseOid
+      const region = base ? askedLines(anchor, base) : null
+      return {
+        label: 'Lines',
+        place: { path, lines: place.subject === 'lines' ? { start: place.start, end: place.end } : null },
+        code: region && base ? { region, base, head: anchor.commit } : undefined,
+        open: { label: 'Open in Files', run: () => openFileIn(prKey, path) },
+      }
+    }
 
-/**
- * A part: its title and its group's icon, which turns neutral once its review is gone. It opens in Breakdown
- * only while its map is the one shown there.
- */
-const part = computed(() => {
-  const { subject } = props.conversation
-  if (subject.kind !== 'part') return null
+    case 'part': {
+      // Its group's icon, which turns neutral once its review is gone. It opens in Breakdown only while its map is
+      // the one shown there.
+      const review = reviews.value.find(({ id }) => id === subject.reviewId)
+      const found = review?.parts.find(({ id }) => id === subject.partId)
+      const shown = found && shownMap.value?.id === subject.reviewId
+      return {
+        label: 'Part',
+        mark: { kind: 'icon', name: found ? PART_ICONS[found.kind] : 'i-lucide-square-dashed' },
+        title: subject.title,
+        open: shown
+          ? { label: 'Open in Breakdown', run: () => openPart(prKey, subject.reviewId, subject.partId) }
+          : null,
+      }
+    }
 
-  const review = reviews.value.find(({ id }) => id === subject.reviewId)
-  const found = review?.parts.find(({ id }) => id === subject.partId)
-  const shown = found && shownMap.value?.id === subject.reviewId
-
-  return {
-    title: subject.title,
-    icon: found ? PART_ICONS[found.kind] : 'i-lucide-square-dashed',
-    open: shown ? () => openPart(props.conversation.prKey, subject.reviewId, subject.partId) : null,
+    case 'finding':
+      return null
   }
 })
 
@@ -150,81 +162,44 @@ function copyPath(path: string, span: LineSpan | null) {
       :pr="pr"
     >
       <!-- Narrow, the button keeps only its icon, so the file's name stays readable. -->
-      <AgentQuotedCard v-if="thread" class="@container">
+      <AgentQuotedCard v-if="about" class="@container">
         <div class="flex items-center gap-1.5 text-sm">
-          <DetailMessageAvatar :actor="thread.author" size="card" />
-          <span class="shrink-0 font-semibold text-toned">{{ thread.author?.login ?? 'ghost' }}</span>
-          <template v-if="thread.path">
-            <span class="shrink-0 text-muted">on</span>
-            <CodePath :path="thread.path" :lines="thread.lines" @copy="copyPath(thread.path, thread.lines)" />
+          <DetailMessageAvatar v-if="about.mark?.kind === 'avatar'" :actor="about.mark.actor" size="card" />
+          <UIcon v-else-if="about.mark" :name="about.mark.name" class="size-4 shrink-0 text-muted" />
+          <span class="shrink-0 font-semibold text-toned">{{ about.label }}</span>
+          <template v-if="about.place">
+            <span v-if="about.placeWord" class="shrink-0 text-muted">{{ about.placeWord }}</span>
+            <CodePath
+              :path="about.place.path"
+              :lines="about.place.lines"
+              @copy="copyPath(about.place.path, about.place.lines)"
+            />
           </template>
+          <span v-if="about.title" class="min-w-0 truncate text-toned select-text">{{ about.title }}</span>
           <span class="flex-1" />
-          <AppTooltip text="Open in Conversation">
+          <AppTooltip v-if="about.open" :text="about.open.label">
             <UButton
-              label="Open in Conversation"
-              aria-label="Open in Conversation"
+              :label="about.open.label"
+              :aria-label="about.open.label"
               icon="i-lucide-arrow-right"
               size="sm"
               variant="ghost"
               color="neutral"
               class="shrink-0"
               :ui="{ label: '@max-[30rem]:hidden' }"
-              @click="openThread(thread.view)"
+              @click="about.open.run"
             />
           </AppTooltip>
         </div>
-        <p v-if="thread.text" class="line-clamp-3 text-sm text-muted select-text">{{ thread.text }}</p>
-      </AgentQuotedCard>
-
-      <AgentQuotedCard v-else-if="lines" class="@container">
-        <div class="flex items-center gap-1.5 text-sm">
-          <span class="shrink-0 font-semibold text-toned">Lines</span>
-          <CodePath :path="lines.path" :lines="lines.span" @copy="copyPath(lines.path, lines.span)" />
-          <span class="flex-1" />
-          <AppTooltip text="Open in Files">
-            <UButton
-              label="Open in Files"
-              aria-label="Open in Files"
-              icon="i-lucide-arrow-right"
-              size="sm"
-              variant="ghost"
-              color="neutral"
-              class="shrink-0"
-              :ui="{ label: '@max-[30rem]:hidden' }"
-              @click="openFileIn(conversation.prKey, lines.path)"
-            />
-          </AppTooltip>
-        </div>
+        <p v-if="about.text" class="line-clamp-3 text-sm text-muted select-text">{{ about.text }}</p>
         <AgentSnippet
-          v-if="lines.region && lines.base"
-          :region="lines.region"
+          v-if="about.code"
+          :region="about.code.region"
           :repo="pr.repo"
-          :base="lines.base"
-          :head="lines.head"
+          :base="about.code.base"
+          :head="about.code.head"
           code-only
         />
-      </AgentQuotedCard>
-
-      <AgentQuotedCard v-else-if="part" class="@container">
-        <div class="flex items-center gap-1.5 text-sm">
-          <UIcon :name="part.icon" class="size-4 shrink-0 text-muted" />
-          <span class="shrink-0 font-semibold text-toned">Part</span>
-          <span class="min-w-0 truncate text-toned select-text">{{ part.title }}</span>
-          <span class="flex-1" />
-          <AppTooltip v-if="part.open" text="Open in Breakdown">
-            <UButton
-              label="Open in Breakdown"
-              aria-label="Open in Breakdown"
-              icon="i-lucide-arrow-right"
-              size="sm"
-              variant="ghost"
-              color="neutral"
-              class="shrink-0"
-              :ui="{ label: '@max-[30rem]:hidden' }"
-              @click="part.open"
-            />
-          </AppTooltip>
-        </div>
       </AgentQuotedCard>
     </AgentConversation>
   </section>
