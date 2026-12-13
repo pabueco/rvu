@@ -9,7 +9,7 @@ import {
   type Finding,
   type ReviewPoint,
 } from '@core/agents/findings'
-import { reportedSession, toolReply, type ToolCall, type ToolReply } from '@core/agents/mcp'
+import { toolReply, type ToolCall, type ToolReply } from '@core/agents/mcp'
 import { checkPart, generatedPaths, mapDoneReply, uncoveredLines } from '@core/agents/partChecks'
 import { MAP_DONE_TOOL, parsePart, REPORT_PART_TOOL, type Part, type PartInput } from '@core/agents/parts'
 import { checkRegions, type Region, type RegionInput } from '@core/agents/regions'
@@ -209,6 +209,9 @@ function launchOf(reviewId: string, type: ReviewType, agent: Agent, setup: RunSe
     tools,
     onStart: () => recordStart(run, agent, sessionId),
     onCall: call => reviewCall(run, call),
+    onSession: async reported => {
+      await change(reviewId, review => ({ ...review, sessionId: reported }))
+    },
     onEnd: end =>
       void endRun(reviewId, end).catch((e: unknown) => console.error('Couldn’t save how a review ended', e)),
   }
@@ -263,12 +266,6 @@ const pointOf = ({ reviewId, type, setup }: ReviewRun): ReviewPoint => ({
 const refuse = (text: string): ToolReply => ({ text, isError: true })
 
 async function reviewCall(run: ReviewRun, call: ToolCall): Promise<ToolReply> {
-  // Whatever the call's outcome: the session is the one to continue.
-  const reported = reportedSession(call.meta)
-  if (reported && find(run.reviewId)?.sessionId !== reported) {
-    await change(run.reviewId, review => ({ ...review, sessionId: reported }))
-  }
-
   switch (call.tool) {
     case 'report_part':
       return reportPart(run, call.arguments)

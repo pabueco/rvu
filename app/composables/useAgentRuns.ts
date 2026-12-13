@@ -1,6 +1,6 @@
 import { BACKGROUND_ENV, prEnv } from '@core/actions/env'
 import { changedLines, type ChangedLines } from '@core/agents/diff'
-import { mcpConfig, type McpTool, type ToolCall, type ToolReply } from '@core/agents/mcp'
+import { mcpConfig, reportedSession, type McpTool, type ToolCall, type ToolReply } from '@core/agents/mcp'
 import type { RegionInput, RegionSource, Version } from '@core/agents/regions'
 import { prDataFiles, type PrData } from '@core/agents/runFolder'
 import { agentEnv } from '@core/agents/variables'
@@ -63,6 +63,8 @@ export interface AgentLaunch {
    */
   onStart: () => boolean
   onCall: (call: ToolCall) => Promise<ToolReply>
+  /** The agent named a session of its own, not `sessionId`: that's the one to continue. At most once a run. */
+  onSession: (sessionId: string) => Promise<void>
   onEnd: (end: { exitCode: number | null; stopped: boolean }) => void
 }
 
@@ -70,8 +72,12 @@ export interface AgentLaunch {
 interface LiveRun {
   prKey: string
   token: string
+  sessionId: string
   onCall: AgentLaunch['onCall']
+  onSession: AgentLaunch['onSession']
   onEnd: AgentLaunch['onEnd']
+  /** The agent named its session, which it does on every call. */
+  sessionHeard: boolean
   /** Asked to stop, so its end isn't the agent's own doing. */
   stopping: boolean
 }
@@ -221,7 +227,16 @@ async function launchRun(setup: RunSetup, launch: AgentLaunch): Promise<boolean>
   }
 
   // Before it starts, so neither its first call nor a quick end can come too early.
-  live.set(runId, { prKey: pr.key, token, onCall: launch.onCall, onEnd: launch.onEnd, stopping: false })
+  live.set(runId, {
+    prKey: pr.key,
+    token,
+    sessionId: launch.sessionId,
+    onCall: launch.onCall,
+    onSession: launch.onSession,
+    onEnd: launch.onEnd,
+    sessionHeard: false,
+    stopping: false,
+  })
   try {
     await agentRunStart({
       runId,
@@ -279,11 +294,23 @@ async function answerCall(call: ToolCall) {
   const run = live.get(call.runId)
   let reply = RUN_OVER
   try {
-    if (run) reply = await run.onCall(call)
+    if (run) {
+      await heardSession(run, call)
+      reply = await run.onCall(call)
+    }
   } catch (e) {
     reply = { text: errorText(e), isError: true }
   }
   await mcpReply(call.callId, reply)
+}
+
+/** Whatever the call's outcome: a session the agent names is the one to continue. Only Codex names one. */
+async function heardSession(run: LiveRun, call: ToolCall) {
+  const reported = reportedSession(call.meta)
+  if (!reported || run.sessionHeard) return
+
+  run.sessionHeard = true
+  if (reported !== run.sessionId) await run.onSession(reported)
 }
 
 async function onEnded({ runId, exitCode }: RunEnded) {

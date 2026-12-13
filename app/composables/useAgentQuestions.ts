@@ -27,7 +27,7 @@ import {
 import { findingForAgent, findingPlace } from '@core/agents/findingText'
 import { partForAgent } from '@core/agents/partText'
 import { fillSession, sessionCommand } from '@core/agents/variables'
-import { reportedSession, type ToolCall, type ToolReply } from '@core/agents/mcp'
+import type { ToolCall, ToolReply } from '@core/agents/mcp'
 import { followUpPrompt, questionPrompt, subjectText } from '@core/agents/prompt'
 import { subjectLabel, subjectPlace } from '@core/agents/subject'
 import type { NewCommentAnchor, PullRequest } from '@core/domain/types'
@@ -245,6 +245,9 @@ async function startRun(conversation: Conversation, turn: Turn) {
       tools: [ANSWER_TOOL],
       onStart: () => markStarted(conversation.id, turn.id, { ...run, at: nowIso() }),
       onCall: call => answerCall(conversation.id, turn.id, setup, call),
+      onSession: async sessionId => {
+        await changeTurn(conversation.id, turn.id, running => reportSession(running, sessionId))
+      },
       onEnd: end =>
         void finishTurn(conversation.id, turn.id, end).catch((e: unknown) =>
           console.error('Couldn’t save how an answer ended', e),
@@ -331,13 +334,6 @@ async function linesOf({ path, place }: NewCommentAnchor, setup: RunSetup): Prom
 
 /** Checks the answer against the run's own base and head, and keeps it only when it passes. */
 async function answerCall(conversationId: string, turnId: string, setup: RunSetup, call: ToolCall): Promise<ToolReply> {
-  // Whatever the call's outcome: the session is the one to continue.
-  const reported = reportedSession(call.meta)
-  const turn = turnOf(conversationId, turnId)
-  if (reported && turn && reported !== turn.sessionId) {
-    await changeTurn(conversationId, turnId, running => reportSession(running, reported))
-  }
-
   if (call.tool !== ANSWER_TOOL.name) return { text: `Unknown tool ${call.tool}.`, isError: true }
 
   const parsed = parseAnswer(call.arguments)
