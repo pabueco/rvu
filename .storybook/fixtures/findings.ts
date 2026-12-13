@@ -272,7 +272,7 @@ const f4: Finding = {
     },
     [region('server/rateLimit.ts', 8, 14, '    take(key: string | null): number {', 'the lookup', true)],
   ),
-  decision: { kind: 'agreed', at: minutesAgo(9), handoff: null },
+  decision: { kind: 'agreed', at: minutesAgo(9), draft: null },
 }
 
 const f5: Finding = {
@@ -332,7 +332,7 @@ export const f1Commented: Finding = {
   decision: {
     kind: 'agreed',
     at: minutesAgo(6),
-    handoff: { kind: 'comment', draftKey: f1Draft.threadKey, path: EXPORT, place: commentPlace },
+    draft: { kind: 'comment', draftKey: f1Draft.threadKey },
   },
 }
 

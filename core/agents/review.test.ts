@@ -149,7 +149,7 @@ describe('reviewContext', () => {
       { exitCode: 0, stopped: false },
       'T',
     )
-    const agreed = titled('f2', { decision: { kind: 'agreed', at: 'T', handoff: null } })
+    const agreed = titled('f2', { decision: { kind: 'agreed', at: 'T', draft: null } })
 
     expect(reviewContext([newer, old], [titled('f1'), agreed])).toEqual({
       summary: 'Adds plans.',

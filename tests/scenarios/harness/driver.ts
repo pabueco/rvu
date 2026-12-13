@@ -29,7 +29,7 @@ import type { RepoSuggestion } from '@core/sync/interfaces'
 import { collapseKeys } from '@core/views/collapseKeys'
 import { entryKey } from '@core/views/runList'
 import type { CommentFilter, CommentMenu } from '@core/views/diffComments'
-import { decisionLine, rowDetail, type HandoffState } from '@core/views/findingList'
+import { decisionLine, rowDetail } from '@core/views/findingList'
 import { filesOf } from '@core/views/fileTree'
 import { partOrder, type PartGroup } from '@core/views/partList'
 import type { AgentSegment, PrTab, StackTab } from '@core/views/selection'
@@ -412,7 +412,7 @@ export interface App {
   /** Copy agreed findings for agent, in the review line's ⋯. */
   copyAgreedFindings(number: number): Promise<void>
   /** Where the comment or reply a finding handed off to stands. */
-  findingHandoff(number: number, key: string): HandoffState
+  findingDrafted(number: number, key: string): boolean
   /** What a finding's row says under its title, and its footer's line after a decision. */
   findingRow(number: number, key: string): { detail: string; line: string | null }
   /** Clicks a section's header in Agent › Findings of PR `o/r#<number>`, which folds or opens it. */
@@ -1455,12 +1455,11 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await agentFindings.copyAgreedForAgent(snapshotOf(number).pr.key)
       await settle()
     },
-    findingHandoff: (number, key) => agentFindings.handoffState(findingOf(number, key)),
+    findingDrafted: (number, key) => agentFindings.hasDraft(findingOf(number, key)),
     findingRow(number, key) {
       const finding = findingOf(number, key)
-      const handoff = agentFindings.handoffState(finding)
       const thread = workspace.findThread(finding.threadKey)?.thread ?? null
-      return { detail: rowDetail(finding, handoff, thread), line: decisionLine(finding, handoff) }
+      return { detail: rowDetail(finding, agentFindings.hasDraft(finding), thread), line: decisionLine(finding) }
     },
     async toggleFindingSection(number, section) {
       agentFindings.toggleSection(snapshotOf(number).pr.key, section)

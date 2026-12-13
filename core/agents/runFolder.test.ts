@@ -194,7 +194,7 @@ describe('findings.json', () => {
   })
 
   it('has no reason or note for an agreed finding', () => {
-    const [entry] = read([decided({ kind: 'agreed', at: 'T', handoff: null })])
+    const [entry] = read([decided({ kind: 'agreed', at: 'T', draft: null })])
 
     expect(entry).toMatchObject({ decision: 'agreed', reason: null, note: null })
   })

@@ -7,8 +7,8 @@ import {
   withReason,
   type DismissReason,
   type Finding,
+  type FindingDraft,
   type FindingSection,
-  type Handoff,
 } from '@core/agents/findings'
 import { commentPlace, commentText, findingForAgent, findingsForAgent, type RegionCode } from '@core/agents/findingText'
 import type { Region } from '@core/agents/regions'
@@ -16,13 +16,7 @@ import { clipPatch } from '@core/domain/diffHunk'
 import { isAuthor } from '@core/domain/roles'
 import type { PullRequest } from '@core/domain/types'
 import { collapseKeys } from '@core/views/collapseKeys'
-import {
-  findingOrder,
-  foldedByDefault,
-  viewerCommentedOn,
-  viewerRepliedIn,
-  type HandoffState,
-} from '@core/views/findingList'
+import { findingOrder, foldedByDefault } from '@core/views/findingList'
 import { stepItem } from '@core/views/navigation'
 import { nowIso } from '~/lib/time'
 import { agentSegmentPreference } from './preferences/settings'
@@ -86,8 +80,9 @@ const toggleDismiss = (finding: Finding) =>
 /** A comment it handed off to stays: it's the viewer's own writing. */
 const undo = (finding: Finding) => decide(finding, undoDecision)
 
-/** Agrees, saying where the finding went from here. */
-const agreeWith = (finding: Finding, handoff: Handoff) => decide(finding, current => agree(current, nowIso(), handoff))
+/** Agrees, with the draft it started, if any. */
+const agreeWith = (finding: Finding, draft: FindingDraft | null) =>
+  decide(finding, current => agree(current, nowIso(), draft))
 
 async function setReason(finding: Finding, reason: DismissReason | null, note: string) {
   await change(finding.prKey, finding.key, current => withReason(current, reason, note))
@@ -106,7 +101,7 @@ async function patchOf(repo: string, { found }: Finding, path: string): Promise<
 }
 
 /** A reply in the thread the finding repeats, else a new comment on its first region. Nothing goes to GitHub. */
-async function startComment(finding: Finding): Promise<Handoff> {
+async function startComment(finding: Finding): Promise<FindingDraft> {
   const text = commentText(finding)
   const { threadKey } = finding
   if (threadKey) {
@@ -122,34 +117,23 @@ async function startComment(finding: Finding): Promise<Handoff> {
   const place = commentPlace(first, await patchOf(pr.repo, finding, first.path))
   // At the head the review read, where the place's lines are: the draft goes out against it if the PR moved on.
   const draftKey = await useDrafts().startNewComment(pr, first.path, place, text, finding.found.head)
-  return { kind: 'comment', draftKey, path: first.path, place }
+  return { kind: 'comment', draftKey }
 }
 
 /** Agrees and drafts a comment on the first region, or a reply in its linked thread. Again, undoes; the draft stays. */
 async function toggleComment(finding: Finding) {
-  const handoff = finding.decision?.kind === 'agreed' ? finding.decision.handoff : null
-  if (handoff?.kind === 'comment' || handoff?.kind === 'reply') return undo(finding)
+  if (finding.decision?.kind === 'agreed' && finding.decision.draft) return undo(finding)
 
   await agreeWith(finding, await startComment(finding))
 }
 
-/** Derived, never stored: the draft is the viewer's to send or drop, and GitHub has what went out. */
-function handoffState(finding: Finding): HandoffState {
-  const { decision } = finding
-  const handoff = decision?.kind === 'agreed' ? decision.handoff : null
-  if (!decision || (handoff?.kind !== 'comment' && handoff?.kind !== 'reply')) return 'none'
+/** Whether the draft the agreement started is still there: the viewer's to send or drop, so never stored. */
+function hasDraft(finding: Finding): boolean {
+  const draft = finding.decision?.kind === 'agreed' ? finding.decision.draft : null
+  if (!draft) return false
 
   const { drafts } = useDrafts()
-  const { viewer, threads, findThread } = useWorkspace()
-  const login = viewer.value?.login
-  if (handoff.kind === 'comment') {
-    if (drafts.value.has(handoff.draftKey)) return 'draft'
-    const views = threads.value.filter(view => view.pr.key === finding.prKey)
-    return login && viewerCommentedOn(views, login, handoff.path, handoff.place) ? 'sent' : 'none'
-  }
-
-  if (drafts.value.has(handoff.threadKey)) return 'draft'
-  return login && viewerRepliedIn(findThread(handoff.threadKey), login, decision.at) ? 'sent' : 'none'
+  return drafts.value.has(draft.kind === 'comment' ? draft.draftKey : draft.threadKey)
 }
 
 /** As `AgentSnippet` shows it: the diff clipped to it when the PR changed it, else its lines. Null when unreadable. */
@@ -185,7 +169,7 @@ async function copyForAgent(finding: Finding) {
   const copied = await useCopy()(await textForAgent(finding, pr), 'finding for an agent', { showText: false })
 
   const viewer = useWorkspace().viewer.value
-  if (copied && viewer && isAuthor(pr, viewer)) await agreeWith(finding, { kind: 'copy' })
+  if (copied && viewer && isAuthor(pr, viewer)) await agreeWith(finding, null)
 }
 
 async function copyAgreedForAgent(prKey: string) {
@@ -275,7 +259,7 @@ export function useAgentFindings() {
     step,
     add: save,
     change,
-    handoffState,
+    hasDraft,
     toggleAgree,
     toggleDismiss,
     toggleComment,

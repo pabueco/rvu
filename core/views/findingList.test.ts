@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { Addressed, Finding, Handoff } from '../agents/findings'
+import type { Addressed, Finding, FindingDraft } from '../agents/findings'
 import { newReview, type Review } from '../agents/review'
 import type { ThreadView } from '../domain/threadView'
-import type { CommentPlace } from '../domain/types'
 import { codeThread, finding, pr } from '../testing/builders'
 import {
   decisionLine,
@@ -17,8 +16,6 @@ import {
   rowDetail,
   rowMark,
   threadName,
-  viewerCommentedOn,
-  viewerRepliedIn,
 } from './findingList'
 
 const PATH = 'server/export.ts'
@@ -30,71 +27,60 @@ const addressed: Addressed = {
   regions: [],
 }
 
-const agreed = (handoff: Handoff | null) => finding({ decision: { kind: 'agreed', at: AT, handoff } })
+const agreed = (draft: FindingDraft | null) => finding({ decision: { kind: 'agreed', at: AT, draft } })
 
-const place: CommentPlace = { subject: 'lines', side: 'new', startSide: 'new', start: 20, end: 22 }
-const comment: Handoff = { kind: 'comment', draftKey: 'd1', path: PATH, place }
-const reply: Handoff = { kind: 'reply', threadKey: 't1' }
+const comment: FindingDraft = { kind: 'comment', draftKey: 'd1' }
+const reply: FindingDraft = { kind: 'reply', threadKey: 't1' }
 
 const dismissed = (over: Partial<Finding> = {}) =>
   finding({ decision: { kind: 'dismissed', at: AT, reason: 'wrong', note: '' }, ...over })
 
 describe('rowDetail', () => {
   it('names the first region to check', () => {
-    expect(rowDetail(finding(), 'none', null)).toBe('server/export.ts:20')
+    expect(rowDetail(finding(), false, null)).toBe('server/export.ts:20')
   })
 
   it('says where an agreed one went', () => {
-    expect(rowDetail(agreed(comment), 'draft', null)).toBe('Draft comment · server/export.ts:20')
-    expect(rowDetail(agreed(comment), 'sent', null)).toBe('You commented · server/export.ts:20')
-    expect(rowDetail(agreed(comment), 'none', null)).toBe('Agreed · server/export.ts:20')
-    expect(rowDetail(agreed(reply), 'draft', null)).toBe('Draft reply · server/export.ts:20')
-    expect(rowDetail(agreed(reply), 'sent', null)).toBe('You replied · server/export.ts:20')
-    expect(rowDetail(agreed(null), 'none', null)).toBe('Agreed · server/export.ts:20')
+    expect(rowDetail(agreed(comment), true, null)).toBe('Draft comment · server/export.ts:20')
+    expect(rowDetail(agreed(comment), false, null)).toBe('Agreed · server/export.ts:20')
+    expect(rowDetail(agreed(reply), true, null)).toBe('Draft reply · server/export.ts:20')
+    expect(rowDetail(agreed(reply), false, null)).toBe('Agreed · server/export.ts:20')
+    expect(rowDetail(agreed(null), false, null)).toBe('Agreed · server/export.ts:20')
   })
 
   it('says where a reply went: the thread’s lines, or the main conversation', () => {
     const onCode = codeThread(pr(1), 'r', { path: 'server/csv.ts', lineRange: { start: 4, end: 6 } })
     const summary = { ...codeThread(pr(1), 's'), kind: 'review_summary' as const, path: null, lineRange: null }
 
-    expect(rowDetail(agreed(reply), 'draft', onCode)).toBe('Draft reply · server/csv.ts:4')
-    expect(rowDetail(agreed(reply), 'sent', summary)).toBe('You replied · main conversation')
-    expect(rowDetail(agreed(comment), 'draft', summary)).toBe('Draft comment · server/export.ts:20')
-    expect(rowDetail(finding(), 'none', summary)).toBe('server/export.ts:20')
+    expect(rowDetail(agreed(reply), true, onCode)).toBe('Draft reply · server/csv.ts:4')
+    expect(rowDetail(agreed(reply), false, summary)).toBe('Agreed · main conversation')
+    expect(rowDetail(agreed(comment), true, summary)).toBe('Draft comment · server/export.ts:20')
+    expect(rowDetail(finding(), false, summary)).toBe('server/export.ts:20')
   })
 
   it('gives a dismissed one its reason', () => {
-    expect(rowDetail(dismissed(), 'none', null)).toBe('It’s wrong · server/export.ts:20')
-    expect(rowDetail(finding({ decision: { kind: 'dismissed', at: AT, reason: null, note: '' } }), 'none', null)).toBe(
+    expect(rowDetail(dismissed(), false, null)).toBe('It’s wrong · server/export.ts:20')
+    expect(rowDetail(finding({ decision: { kind: 'dismissed', at: AT, reason: null, note: '' } }), false, null)).toBe(
       'Dismissed · server/export.ts:20',
     )
   })
 
   it('says at which head it was addressed', () => {
-    expect(rowDetail(finding({ addressed }), 'none', null)).toBe('Addressed at 9be012a · server/export.ts:20')
+    expect(rowDetail(finding({ addressed }), false, null)).toBe('Addressed at 9be012a · server/export.ts:20')
   })
 })
 
 describe('decisionLine', () => {
   it('says where a decided finding went and what later reviews do with it', () => {
-    expect(decisionLine(agreed(null), 'none')).toBe('Agreed. Later reviews tell you when it’s fixed.')
-    expect(decisionLine(agreed(comment), 'draft')).toBe('Agreed. Later reviews tell you when it’s fixed.')
-    expect(decisionLine(agreed(comment), 'sent')).toBe(
-      'Agreed, and you commented. Later reviews tell you when it’s fixed.',
-    )
-    expect(decisionLine(agreed(reply), 'sent')).toBe('Agreed, and you replied. Later reviews tell you when it’s fixed.')
-    expect(decisionLine(agreed({ kind: 'terminal', herdr: false }), 'none')).toBe(
-      'Agreed. Copied, paste in your terminal to continue the review there.',
-    )
-    expect(decisionLine(agreed({ kind: 'terminal', herdr: true }), 'none')).toBe('Agreed. Opened in Herdr.')
-    expect(decisionLine(agreed({ kind: 'copy' }), 'none')).toBe('Agreed. Copied for your agent.')
-    expect(decisionLine(dismissed(), 'none')).toBe('Moved to Dismissed. Later reviews won’t raise it again.')
+    expect(decisionLine(agreed(null))).toBe('Agreed. Later reviews tell you when it’s fixed.')
+    expect(decisionLine(agreed(comment))).toBe('Agreed. Later reviews tell you when it’s fixed.')
+    expect(decisionLine(dismissed())).toBe('Moved to Dismissed. Later reviews won’t raise it again.')
   })
 
   it('has nothing to say while it is to check or addressed', () => {
-    expect(decisionLine(finding(), 'none')).toBeNull()
-    expect(decisionLine(agreed(null), 'none')).not.toBeNull()
-    expect(decisionLine({ ...agreed(null), addressed }, 'none')).toBeNull()
+    expect(decisionLine(finding())).toBeNull()
+    expect(decisionLine(agreed(null))).not.toBeNull()
+    expect(decisionLine({ ...agreed(null), addressed })).toBeNull()
   })
 })
 
@@ -122,18 +108,6 @@ const view = (
       at,
     })),
   }) as unknown as ThreadView
-
-describe('viewerCommentedOn', () => {
-  it("finds the viewer's thread on the lines", () => {
-    expect(viewerCommentedOn([view('t1', 'Me')], 'me', PATH, place)).toBe(true)
-  })
-
-  it("leaves out someone else's thread, and the viewer's on other lines or files", () => {
-    expect(viewerCommentedOn([view('t1', 'anna')], 'me', PATH, place)).toBe(false)
-    expect(viewerCommentedOn([view('t1', 'me', { start: 30, end: 31 })], 'me', PATH, place)).toBe(false)
-    expect(viewerCommentedOn([view('t1', 'me', { path: 'other.ts' })], 'me', PATH, place)).toBe(false)
-  })
-})
 
 describe('raisedTooLine and threadName', () => {
   it('name the thread by its author', () => {
@@ -167,23 +141,6 @@ describe('replyPlace', () => {
   })
 })
 
-describe('viewerRepliedIn', () => {
-  const later = '2026-12-12T11:00:00Z'
-
-  it('finds a message of the viewer after the time', () => {
-    const thread = view('t1', 'bot', {
-      messages: [
-        { login: 'bot', at: AT },
-        { login: 'me', at: later },
-      ],
-    })
-
-    expect(viewerRepliedIn(thread, 'me', AT)).toBe(true)
-    expect(viewerRepliedIn(thread, 'me', later)).toBe(false)
-    expect(viewerRepliedIn(null, 'me', AT)).toBe(false)
-  })
-})
-
 describe('findingSections and findingOrder', () => {
   const toCheck = finding({ key: 'f1', order: 1, severity: 'low' })
   const urgent = finding({ key: 'f2', order: 2, severity: 'high' })
@@ -207,13 +164,13 @@ describe('findingSections and findingOrder', () => {
 
 describe('rowMark', () => {
   it('marks a decided finding, and a draft as the viewer’s unsent writing', () => {
-    expect(rowMark(finding(), 'none')).toBeNull()
-    expect(rowMark(agreed(null), 'none')).toBe('agreed')
-    expect(rowMark(agreed(comment), 'draft')).toBe('draft')
-    expect(rowMark(agreed(reply), 'draft')).toBe('draft')
-    expect(rowMark(agreed(comment), 'sent')).toBe('agreed')
-    expect(rowMark(dismissed(), 'none')).toBe('dismissed')
-    expect(rowMark(finding({ addressed }), 'none')).toBe('addressed')
+    expect(rowMark(finding(), false)).toBeNull()
+    expect(rowMark(agreed(null), false)).toBe('agreed')
+    expect(rowMark(agreed(comment), true)).toBe('draft')
+    expect(rowMark(agreed(reply), true)).toBe('draft')
+    expect(rowMark(agreed(comment), false)).toBe('agreed')
+    expect(rowMark(dismissed(), false)).toBe('dismissed')
+    expect(rowMark(finding({ addressed }), false)).toBe('addressed')
   })
 })
 

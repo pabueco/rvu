@@ -133,8 +133,6 @@ export const TURN_BADGES = {
 export const FINDING_DECISION_BADGES = {
   agreed: { icon: 'i-lucide-check', color: 'neutral', text: 'text-muted' },
   dismissed: { icon: 'i-lucide-x', color: 'neutral', text: 'text-muted' },
-  terminal: { icon: 'i-lucide-terminal', color: 'neutral', text: 'text-muted' },
-  copy: { icon: 'i-lucide-copy', color: 'neutral', text: 'text-muted' },
 } as const satisfies Record<string, Badge>
 
 /** Why a finding was dismissed, as its chips show it. */

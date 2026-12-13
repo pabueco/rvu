@@ -517,7 +517,7 @@ async function continueInTerminal(finding: Finding) {
   const herdr = runs.herdrInstalled.value
   if (herdr) await openInHerdr(reviewId)
   else if (!(await useCopy()(command, 'session command'))) return
-  await findings.agreeWith(finding, { kind: 'terminal', herdr })
+  await findings.agreeWith(finding, null)
 }
 
 const verdictOn = (prKey: string, threadKey: string) => latestVerdict(reviewsOf(prKey), threadKey)

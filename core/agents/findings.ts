@@ -1,6 +1,5 @@
 // A review finding's lifecycle: where it sits, what the developer decided, and whether a later review saw it fixed.
 import type { ThreadView } from '../domain/threadView'
-import type { CommentPlace } from '../domain/types'
 import { plural } from '../domain/words'
 import type { Region } from './regions'
 import type { FindingInput, Severity } from './reviewTools'
@@ -8,14 +7,11 @@ import type { FindingInput, Severity } from './reviewTools'
 export const DISMISS_REASONS = ['wrong', 'doesnt-matter', 'out-of-scope'] as const
 export type DismissReason = (typeof DISMISS_REASONS)[number]
 
-export type Handoff =
-  | { kind: 'comment'; draftKey: string; path: string; place: CommentPlace }
-  | { kind: 'reply'; threadKey: string }
-  | { kind: 'terminal'; herdr: boolean }
-  | { kind: 'copy' }
+/** The draft an agreement started: a comment on the first region, or a reply in the thread it repeats. */
+export type FindingDraft = { kind: 'comment'; draftKey: string } | { kind: 'reply'; threadKey: string }
 
 export type Decision =
-  | { kind: 'agreed'; at: string; handoff: Handoff | null }
+  | { kind: 'agreed'; at: string; draft: FindingDraft | null }
   | { kind: 'dismissed'; at: string; reason: DismissReason | null; note: string }
 
 /** A review's point of view: which review, of which type, and the commits its regions are read at. */
@@ -104,8 +100,8 @@ export function sortFindings(findings: readonly Finding[]): Finding[] {
   return [...findings].sort((a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity] || a.order - b.order)
 }
 
-export function agree(finding: Finding, at: string, handoff: Handoff | null): Finding {
-  return { ...finding, decision: { kind: 'agreed', at, handoff } }
+export function agree(finding: Finding, at: string, draft: FindingDraft | null): Finding {
+  return { ...finding, decision: { kind: 'agreed', at, draft } }
 }
 
 export function dismiss(finding: Finding, at: string): Finding {
@@ -118,7 +114,7 @@ export function withReason(finding: Finding, reason: DismissReason | null, note:
   return { ...finding, decision: { ...finding.decision, reason, note } }
 }
 
-/** A comment the agreement handed off to stays: the draft isn't the finding's to remove. */
+/** A draft the agreement started stays: it isn't the finding's to remove. */
 export function undoDecision(finding: Finding): Finding {
   return { ...finding, decision: null }
 }

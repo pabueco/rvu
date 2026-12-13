@@ -1,22 +1,20 @@
 <script setup lang="ts">
 import { DISMISS_REASONS, sectionOf, type DismissReason, type Finding } from '@core/agents/findings'
-import { pathWithLines, sideLines } from '@core/domain/codeLocation'
 import { isAuthor } from '@core/domain/roles'
-import { decisionLine, REASON_LABELS, threadName } from '@core/views/findingList'
+import { decisionLine, firstPlace, REASON_LABELS, threadName } from '@core/views/findingList'
 import { DISMISS_REASON_BADGES, DRAFT_BADGES, FINDING_DECISION_BADGES } from '~/lib/badges'
 
 /** What to do with a finding, under the Ask box: decide on it, or see what was decided and undo it. */
 const props = defineProps<{ finding: Finding }>()
 
-const { handoffState, toggleAgree, toggleDismiss, toggleComment, setReason, undo, copyForAgent } = useAgentFindings()
+const { hasDraft, toggleAgree, toggleDismiss, toggleComment, setReason, undo, copyForAgent } = useAgentFindings()
 const { continueInTerminal, sessionCommandOf } = useAgentReviews()
 const { snapshots, viewer, findThread, openThread } = useWorkspace()
 const { reveal } = useFiles()
 const attempt = useAttempt()
 
 const section = computed(() => sectionOf(props.finding))
-const handoff = computed(() => handoffState(props.finding))
-const line = computed(() => decisionLine(props.finding, handoff.value))
+const line = computed(() => decisionLine(props.finding))
 
 const ownPr = computed(() => {
   const pr = snapshots.value.get(props.finding.prKey)?.pr
@@ -32,29 +30,25 @@ const thread = computed(() => {
 const commentLabel = computed(() => (thread.value ? `Reply in ${thread.value.name}` : 'Comment on the PR'))
 const commentIcon = computed(() => (thread.value ? 'i-lucide-message-square-reply' : 'i-lucide-message-square-plus'))
 
-const lineBadge = computed(() => {
-  const { decision } = props.finding
-  if (decision?.kind === 'dismissed') return FINDING_DECISION_BADGES.dismissed
-  if (decision?.handoff?.kind === 'terminal') return FINDING_DECISION_BADGES.terminal
-  if (decision?.handoff?.kind === 'copy') return FINDING_DECISION_BADGES.copy
-  return FINDING_DECISION_BADGES.agreed
-})
+const lineBadge = computed(() =>
+  props.finding.decision?.kind === 'dismissed' ? FINDING_DECISION_BADGES.dismissed : FINDING_DECISION_BADGES.agreed,
+)
 
 /** The comment or reply the agreement started, while it's still the viewer's unsent draft. */
 const draft = computed(() => {
-  const { decision, prKey } = props.finding
-  const started = decision?.kind === 'agreed' ? decision.handoff : null
-  if (handoff.value !== 'draft') return null
+  const { decision, prKey, regions } = props.finding
+  const started = decision?.kind === 'agreed' ? decision.draft : null
+  if (!hasDraft(props.finding)) return null
 
-  if (started?.kind === 'comment') {
-    const lines = sideLines(started.place)
-    const place = pathWithLines(started.path, lines && { start: lines.start, end: lines.start })
+  // A comment starts on the first region.
+  const path = regions[0]?.path
+  if (started?.kind === 'comment' && path) {
     return {
       label: 'Your draft comment',
-      where: `on ${place} · not sent yet`,
+      where: `on ${firstPlace(props.finding)} · not sent yet`,
       action: 'Edit in Files',
       // The draft's file on Remote, scrolled to it.
-      open: () => void attempt(() => reveal(prKey, started.path, started.draftKey)),
+      open: () => void attempt(() => reveal(prKey, path, started.draftKey)),
     }
   }
 

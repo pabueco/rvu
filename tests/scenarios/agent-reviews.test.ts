@@ -697,7 +697,7 @@ async function onFindings(app: App) {
   await app.showTab('agent')
 }
 
-const handoffOf = (f: Finding) => (f.decision?.kind === 'agreed' ? f.decision.handoff : null)
+const draftOf = (f: Finding) => (f.decision?.kind === 'agreed' ? f.decision.draft : null)
 
 describe('deciding on findings', () => {
   it('comment on the PR agrees and starts a draft comment on the first region with the finding’s text', async () => {
@@ -715,8 +715,8 @@ describe('deciding on findings', () => {
       },
     ])
     expect(sectionOf(f1)).toBe('agreed')
-    expect(handoffOf(f1)).toMatchObject({ kind: 'comment', path: 'b.ts' })
-    expect(app.findingHandoff(1, 'f1')).toBe('draft')
+    expect(draftOf(f1)).toMatchObject({ kind: 'comment' })
+    expect(app.findingDrafted(1, 'f1')).toBe(true)
     expect(app.findingRow(1, 'f1')).toEqual({
       detail: 'Draft comment · b.ts:2',
       line: 'Agreed. Later reviews tell you when it’s fixed.',
@@ -743,7 +743,7 @@ describe('deciding on findings', () => {
 
     const f1 = app.findings(1)[0]!
     expect(app.draftText(bot.key)?.endsWith(commentText(f1))).toBe(true)
-    expect(handoffOf(f1)).toEqual({ kind: 'reply', threadKey: bot.key })
+    expect(draftOf(f1)).toEqual({ kind: 'reply', threadKey: bot.key })
     expect(app.findingRow(1, 'f1').detail).toBe('Draft reply · a.ts:3')
   })
 
@@ -758,19 +758,20 @@ describe('deciding on findings', () => {
     expect(app.newComments(1, 'b.ts')).toHaveLength(1)
   })
 
-  it('once the comment is on GitHub, the row says You commented', async () => {
+  it('once the comment is sent, the row says Agreed', async () => {
     const { app } = await openApp({ reviewing: true })
     await reviewed(app, [checkToEnd()])
     await app.commentOnFinding(1, 'f1')
-    const handoff = handoffOf(app.findings(1)[0]!)
-    if (handoff?.kind !== 'comment') throw new Error('No comment was started')
+    const draft = draftOf(app.findings(1)[0]!)
+    if (draft?.kind !== 'comment') throw new Error('No comment was started')
 
-    expect(await app.sendComment(handoff.draftKey)).toBe(true)
+    expect(await app.sendComment(draft.draftKey)).toBe(true)
 
-    expect(app.newComments(1, 'b.ts')).toEqual([])
-    expect(app.findingHandoff(1, 'f1')).toBe('sent')
-    expect(app.findingRow(1, 'f1').detail).toMatch(/^You commented/)
-    expect(app.findingRow(1, 'f1').line).toBe('Agreed, and you commented. Later reviews tell you when it’s fixed.')
+    expect(app.findingDrafted(1, 'f1')).toBe(false)
+    expect(app.findingRow(1, 'f1')).toEqual({
+      detail: 'Agreed · b.ts:2',
+      line: 'Agreed. Later reviews tell you when it’s fixed.',
+    })
   })
 
   it('dismiss acts at once; the reason and note go to later reviews', async () => {
@@ -816,7 +817,7 @@ describe('deciding on findings', () => {
 
     await app.shortcut('reply')
 
-    expect(handoffOf(app.findings(1)[0]!)).toMatchObject({ kind: 'reply' })
+    expect(draftOf(app.findings(1)[0]!)).toMatchObject({ kind: 'reply' })
 
     await app.shortcut('reply')
 
@@ -863,7 +864,7 @@ describe('deciding on findings', () => {
     expect(world.copied).toEqual([`cd '${OWN_FOLDER}' && a resume "${sessionId}"`])
     expect(world.agents.herdrTabs).toEqual([])
     expect(sectionOf(app.findings(1)[0]!)).toBe('agreed')
-    expect(app.findingRow(1, 'f1').line).toBe('Agreed. Copied, paste in your terminal to continue the review there.')
+    expect(app.findingRow(1, 'f1').line).toBe('Agreed. Later reviews tell you when it’s fixed.')
   })
 
   it('continue in terminal on your own PR opens Herdr when it is installed', async () => {
@@ -878,7 +879,7 @@ describe('deciding on findings', () => {
       { name: 'Review · Thorough · #1', folder: OWN_FOLDER, command: `a resume "${sessionId}"` },
     ])
     expect(world.copied).toEqual([])
-    expect(app.findingRow(1, 'f1').line).toBe('Agreed. Opened in Herdr.')
+    expect(app.findingRow(1, 'f1').line).toBe('Agreed. Later reviews tell you when it’s fixed.')
   })
 
   it('copy for agent on your own PR agrees and copies the finding with its code', async () => {
@@ -895,8 +896,8 @@ describe('deciding on findings', () => {
       findingForAgent(f1, pullRequest, () => ({ kind: 'diff', text: clipPatch(aAtH1.patch!, 'new', 3, 3)! })),
     )
     expect(world.copied[0]).toContain('```diff\n')
-    expect(handoffOf(f1)).toEqual({ kind: 'copy' })
-    expect(app.findingRow(1, 'f1').line).toBe('Agreed. Copied for your agent.')
+    expect(sectionOf(f1)).toBe('agreed')
+    expect(draftOf(f1)).toBeNull()
   })
 
   it('copy agreed findings for agent', async () => {

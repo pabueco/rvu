@@ -68,8 +68,7 @@ describe('earlierNamed', () => {
 
 describe('decisions', () => {
   it('undo after a comment keeps nothing but the finding', () => {
-    const place = { subject: 'lines', side: 'new', startSide: 'new', start: 20, end: 21 } as const
-    const agreed = agree(finding(), 't', { kind: 'comment', draftKey: 'd1', path: PATH, place })
+    const agreed = agree(finding(), 't', { kind: 'comment', draftKey: 'd1' })
 
     expect(undoDecision(agreed).decision).toBeNull()
   })
