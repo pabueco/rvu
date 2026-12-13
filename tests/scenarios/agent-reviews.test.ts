@@ -1142,24 +1142,27 @@ describe('breakdown', () => {
     expect(world.agents.started[2]!.stdin).not.toContain('findings.json')
   })
 
-  it('findings wait for the map', async () => {
+  it('takes findings and the finish before the map is done', async () => {
     const { app } = await openWithMaps()
     await app.runReview(1, 'm')
     const runId = runIdOf(app, 0)
 
-    expect(await call(app, runId, 'report_finding', finding())).toEqual({
-      text: 'Finish the map first: call map_done, then look for findings.',
-      isError: true,
-    })
+    expect(await call(app, runId, 'report_finding', finding())).toEqual({ text: 'Recorded as f1.', isError: false })
     expect(await call(app, runId, 'finish_review', finish)).toEqual({
-      text: 'Finish the map first: call map_done.',
-      isError: true,
+      text: 'Review finished. You can stop now.',
+      isError: false,
     })
+  })
+
+  it('map_done needs parts', async () => {
+    const { app } = await openWithMaps()
+    await app.runReview(1, 'm')
+    const runId = runIdOf(app, 0)
+
     expect(await call(app, runId, 'map_done', {})).toEqual({
       text: 'Report the parts first, with report_part.',
       isError: true,
     })
-    expect(app.findings(1)).toEqual([])
   })
 
   it('map_done names the lines no part covers, until a part does', async () => {
@@ -1262,30 +1265,6 @@ describe('breakdown', () => {
     await end(app, runId, 0)
 
     expect(await app.findingsShowNoReview()).toBe(true)
-  })
-
-  it('before map_done, update_finding and check_thread are not held back', async () => {
-    const { app, bot } = await openWithMaps()
-    await reviewed(app, [finding()])
-    await app.runReview(1, 'm')
-    const runId = runIdOf(app, 1)
-
-    const updated = await call(app, runId, 'update_finding', {
-      key: 'f1',
-      status: 'addressed',
-      note: 'The new line fixes it.',
-      regions: [answerLine],
-    })
-    const checked = await call(app, runId, 'check_thread', {
-      thread: bot.key,
-      verdict: 'doesnt_hold',
-      reason: 'Callers pass 42 already.',
-      regions: [answerLine],
-    })
-
-    expect(updated).toEqual({ text: 'Updated f1.', isError: false })
-    expect(checked).toEqual({ text: 'Verdict recorded.', isError: false })
-    expect(app.reviews(1)[1]!.mapped).toBeNull()
   })
 
   it('a findings review after a map-only one diffs since the last findings review', async () => {

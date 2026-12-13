@@ -341,11 +341,6 @@ async function reviewCall(run: ReviewRun, call: ToolCall): Promise<ToolReply> {
   }
 }
 
-/** With a scope that maps, findings and the finish wait for map_done. */
-function waitsForMap(run: ReviewRun): boolean {
-  return run.scope !== 'findings' && find(run.reviewId)?.mapped === null
-}
-
 async function reportPart(run: ReviewRun, args: unknown): Promise<ToolReply> {
   const parsed = parsePart(args)
   if (!parsed.ok) return refuse(parsed.error)
@@ -391,8 +386,6 @@ async function mapDone(run: ReviewRun): Promise<ToolReply> {
 }
 
 async function reportFinding(run: ReviewRun, args: unknown): Promise<ToolReply> {
-  if (waitsForMap(run)) return refuse('Finish the map first: call map_done, then look for findings.')
-
   const parsed = parseFinding(args, run.type.kinds)
   if (!parsed.ok) return refuse(parsed.error)
 
@@ -480,8 +473,6 @@ async function checkThread(run: ReviewRun, args: unknown): Promise<ToolReply> {
 }
 
 async function finishReview(run: ReviewRun, args: unknown): Promise<ToolReply> {
-  if (waitsForMap(run)) return refuse('Finish the map first: call map_done.')
-
   const parsed = parseFinish(args)
   if (!parsed.ok) return refuse(parsed.error)
 

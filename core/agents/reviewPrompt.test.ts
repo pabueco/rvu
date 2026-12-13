@@ -66,7 +66,8 @@ describe('reviewPrompt', () => {
 
     expect(at.every(position => position > 0)).toBe(true)
     expect([...at].sort((a, b) => a - b)).toEqual(at)
-    expect(prompt).toContain('rvu takes findings only after map_done')
+    expect(prompt).toContain('Then look for findings, starting from the parts')
+    expect(prompt).not.toContain('only after map_done')
     expect(prompt).not.toContain('Then call finish_review.')
   })
 
@@ -89,7 +90,6 @@ describe('reviewPrompt', () => {
     expect(prompt).not.toMatch(/report_finding|update_finding|check_thread/)
     expect(prompt).not.toMatch(/## (What a finding is|Comments on the PR|Earlier findings)/)
     expect(prompt).toContain('Then call finish_review.')
-    expect(prompt).not.toContain('rvu takes findings only after map_done')
     expect(prompt.slice(prompt.indexOf('## Finishing'))).toContain('how it compares with its description')
   })
 

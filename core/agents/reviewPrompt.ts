@@ -56,7 +56,7 @@ When every part is reported, call map_done. rvu answers with any changed lines n
 
 const AFTER_MAP: Record<Exclude<ReviewScope, 'findings'>, string> = {
   'map-and-findings':
-    "Then look for findings, starting from the parts: a claim's intent decides whether a change is a regression, and changes the description doesn't mention are where regressions hide. rvu takes findings only after map_done.",
+    "Then look for findings, starting from the parts: a claim's intent decides whether a change is a regression, and changes the description doesn't mention are where regressions hide.",
   map: 'Then call finish_review.',
 }
 
