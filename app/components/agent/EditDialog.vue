@@ -18,10 +18,10 @@ const commands = reactive<Record<CommandField, string>>({ start: '', continue: '
 /** The example the fields were last filled from, by name. */
 const presetName = ref<string>()
 const saving = ref(false)
-const inputs: Record<CommandField, Ref<Textarea | null>> = {
-  start: ref(null),
-  continue: ref(null),
-  terminal: ref(null),
+const inputs: Partial<Record<CommandField, Textarea | null>> = {}
+/** A function ref, since a `:ref` inside `v-for` collects an array. */
+const keepInput = (field: CommandField) => (input: unknown) => {
+  inputs[field] = input as Textarea | null
 }
 
 const runVariables = [...AGENT_VARIABLES, ...PR_VARIABLES]
@@ -108,7 +108,7 @@ function applyPreset(picked: string) {
 }
 
 function insertVariable(field: CommandField, variable: string) {
-  const area = inputs[field].value?.textareaRef ?? null
+  const area = inputs[field]?.textareaRef ?? null
   const inserted = insertAtCursor(area, commands[field], variable)
   commands[field] = inserted.value
   void nextTick(() => {
@@ -176,7 +176,7 @@ async function save() {
             />
           </template>
           <UTextarea
-            :ref="inputs[field.key]"
+            :ref="keepInput(field.key)"
             v-model="commands[field.key]"
             class="w-full"
             :ui="{ base: 'font-mono text-xs' }"

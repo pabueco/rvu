@@ -6,10 +6,11 @@ import type { PullRequest } from '@core/domain/types'
 import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
 import { anna, codeThread, comment, fileChange, me, pr, snapshot } from '@core/testing/builders'
 import { mount } from '@vue/test-utils'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, nextTick, ref } from 'vue'
 import { describe, expect, it } from 'vitest'
 import type SnippetComponent from '~/components/agent/Snippet.vue'
 import type ConversationComponent from '~/components/agent/Conversation.vue'
+import type EditDialogComponent from '~/components/agent/EditDialog.vue'
 import type ReplyBoxComponent from '~/components/detail/ReplyBox.vue'
 import { AGENT_PRESETS } from '~/lib/agentPresets'
 import { boot, SAVE_DELAY_MS, type App } from './harness/driver'
@@ -682,6 +683,59 @@ describe('continuing a session in a terminal', () => {
     expect(world.editorLaunches).toEqual([{ kind: 'shell', command: 'open-terminal "$RVU_SESSION_COMMAND"' }])
     expect(world.opened).toEqual([WORKTREE])
     expect(world.editorEnvs).toEqual([{ RVU_SESSION_COMMAND: `cd '${WORKTREE}' && claude --resume "${sessionId}"` }])
+  })
+})
+
+describe('the agent editor', () => {
+  it('a variable goes in where the cursor is in that command', async () => {
+    await openApp()
+    const Textarea = defineComponent({
+      props: { modelValue: { type: String, default: '' } },
+      emits: ['update:modelValue'],
+      setup(props, { emit, expose }) {
+        const textareaRef = ref<HTMLTextAreaElement | null>(null)
+        expose({ textareaRef })
+        return () =>
+          h('textarea', {
+            ref: textareaRef,
+            value: props.modelValue,
+            onInput: (e: Event) => emit('update:modelValue', (e.target as HTMLTextAreaElement).value),
+          })
+      },
+    })
+    const Popover = defineComponent({ emits: ['insert'], setup: () => () => h('span') })
+    const passSlots = defineComponent({
+      setup:
+        (_props, { slots }) =>
+        () =>
+          h('div', [slots.hint?.(), slots.body?.(), slots.default?.()]),
+    })
+    const { useAppDialogs } = await import('~/composables/useAppDialogs')
+    useAppDialogs().agentEdit.value = { agent: null }
+    const editor = (await import('~/components/agent/EditDialog.vue')) as { default: typeof EditDialogComponent }
+    const dialog = mount(editor.default, {
+      attachTo: document.body,
+      global: {
+        stubs: {
+          UModal: passSlots,
+          UFormField: passSlots,
+          UTextarea: Textarea,
+          ActionsVariablesPopover: Popover,
+          USelectMenu: true,
+          UInput: true,
+          UButton: true,
+        },
+      },
+    })
+    const start = dialog.findAll('textarea')[0]!
+    await start.setValue('claude --mcp-config  -p')
+    ;(start.element as HTMLTextAreaElement).setSelectionRange(20, 20)
+
+    dialog.findAllComponents(Popover)[0]!.vm.$emit('insert', 'RVU_MCP_CONFIG')
+    await nextTick()
+
+    expect((start.element as HTMLTextAreaElement).value).toBe('claude --mcp-config "$RVU_MCP_CONFIG" -p')
+    dialog.unmount()
   })
 })
 
