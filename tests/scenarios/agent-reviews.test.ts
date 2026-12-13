@@ -1303,7 +1303,7 @@ describe('breakdown', () => {
   })
 
   /** A mechanical edit on `b.ts:2`, as p2. */
-  const mechanical = { id: 'p2', kind: 'mechanical', mechanical: 'other', title: 'Fixes a typo', changes: [checkLine] }
+  const mechanical = { id: 'p2', kind: 'mechanical', title: 'Fixes a typo', changes: [checkLine] }
 
   async function onBreakdown(app: App) {
     await app.openPr(1)

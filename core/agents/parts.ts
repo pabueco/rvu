@@ -12,7 +12,6 @@ export const FIT_LABELS: Record<FitKind, string> = {
 }
 
 export type Fit = { kind: 'matches' } | { kind: 'partly' | 'missing'; note: string }
-export type Mechanical = { kind: 'rename'; from: string; to: string } | { kind: 'imports' | 'formatting' | 'other' }
 
 /** Code that moved: where it was at base and where it is at head. */
 export interface Move<R = Region> {
@@ -33,14 +32,13 @@ interface PartBase<R> {
 export type Part<R = Region> =
   | (PartBase<R> & { kind: 'claim'; order: number; quote: string; fit: Fit })
   | (PartBase<R> & { kind: 'unmentioned' })
-  | (PartBase<R> & { kind: 'mechanical'; mechanical: Mechanical })
+  | (PartBase<R> & { kind: 'mechanical' })
   | (PartBase<R> & { kind: 'tests'; covers: string[] })
 
 export type PartInput = Part<RegionInput>
 
 const PART_KINDS: readonly PartKind[] = ['claim', 'unmentioned', 'mechanical', 'tests']
 const FIT_KINDS: readonly FitKind[] = ['matches', 'partly', 'missing']
-const MECHANICAL_KINDS = ['rename', 'imports', 'formatting', 'other'] as const
 
 const ID_PATTERN = /^p[1-9][0-9]*$/
 
@@ -73,9 +71,6 @@ export const REPORT_PART_TOOL: McpTool = {
       ),
       fit: { type: 'string', enum: FIT_KINDS, description: 'Claims: whether the code does what the claim says.' },
       fitNote: textSchema(1, "Claims that fit partly or are missing: what's missing, in one sentence."),
-      mechanical: { type: 'string', enum: MECHANICAL_KINDS, description: 'Mechanical parts: which kind of edit.' },
-      renamedFrom: textSchema(1, 'Renames: the old name and the new one.'),
-      renamedTo: textSchema(1, 'Renames: the old name and the new one.'),
       covers: {
         type: 'array',
         items: { type: 'string' },
@@ -147,9 +142,8 @@ function parseKindFields(kind: PartKind, input: Record<string, unknown>, base: B
     case 'claim':
       return parseClaim(input, base)
     case 'unmentioned':
-      return { part: { ...base, kind }, errors: [] }
     case 'mechanical':
-      return parseMechanical(input, base)
+      return { part: { ...base, kind }, errors: [] }
     case 'tests':
       return parseTests(input, base)
   }
@@ -177,23 +171,6 @@ function parseClaim(input: Record<string, unknown>, base: Base): KindFields {
   const fit: Fit = fitKind === 'matches' ? { kind: 'matches' } : { kind: fitKind, note: fitNote }
 
   return { part: { ...base, kind: 'claim', order, quote, fit }, errors: [] }
-}
-
-function parseMechanical(input: Record<string, unknown>, base: Base): KindFields {
-  const kind = MECHANICAL_KINDS.find(candidate => candidate === input.mechanical)
-  if (!kind) return { part: null, errors: ['mechanical must be "rename", "imports", "formatting" or "other".'] }
-  if (kind !== 'rename') return { part: { ...base, kind: 'mechanical', mechanical: { kind } }, errors: [] }
-
-  const from = textOf(input.renamedFrom)
-  const to = textOf(input.renamedTo)
-  if (from.trim() === '' || to.trim() === '') {
-    return {
-      part: null,
-      errors: ['renamedFrom and renamedTo are missing: a rename names the old name and the new one.'],
-    }
-  }
-
-  return { part: { ...base, kind: 'mechanical', mechanical: { kind, from, to } }, errors: [] }
 }
 
 function parseTests(input: Record<string, unknown>, base: Base): KindFields {

@@ -1,15 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { FileChange } from '../domain/prFiles'
 import type { Move, Part } from './parts'
-import {
-  checkPart,
-  generatedPaths,
-  mapDoneReply,
-  moveMatch,
-  uncoveredLines,
-  type ChangedRange,
-  type PartContext,
-} from './partChecks'
+import { checkPart, generatedPaths, mapDoneReply, uncoveredLines, type ChangedRange } from './partChecks'
 import type { Region } from './regions'
 
 const region = (over: Partial<Region> = {}): Region => ({
@@ -48,140 +40,42 @@ const file = (over: Partial<FileChange>): FileChange => ({
   ...over,
 })
 
-/** Texts by `path@version`, so a region's lines come from its file at its version. */
-const context = (over: Partial<PartContext> & { texts?: Record<string, string[]> } = {}): PartContext => {
-  const texts = over.texts ?? {}
-
-  return {
-    partIds: new Set(['p1']),
-    files: [],
-    linesOf: checked => (texts[`${checked.path}@${checked.at}`] ?? []).slice(checked.start - 1, checked.end),
-    ...over,
-  }
-}
-
 const unmentioned: KindFields = { kind: 'unmentioned' }
 
-const moveBetween = (from: string[], to: string[]) => {
-  const move: Move = {
-    from: region({ path: 'old.ts', at: 'base', start: 1, end: from.length }),
-    to: region({ path: 'new.ts', at: 'head', start: 1, end: to.length }),
-    note: '',
-  }
-  const texts = { 'old.ts@base': from, 'new.ts@head': to }
-
-  return { move, texts }
-}
+const move = (over: Partial<Move> = {}): Move => ({
+  from: region({ path: 'old.ts', at: 'base', start: 1, end: 3 }),
+  to: region({ path: 'new.ts', at: 'head', start: 1, end: 3 }),
+  note: '',
+  ...over,
+})
 
 describe('checkPart', () => {
   it('a change must have changed lines', () => {
     const changes = [region(), region({ start: 5, end: 6, changed: false })]
 
-    expect(checkPart(part(unmentioned, changes), context())).toEqual([
+    expect(checkPart(part(unmentioned, changes))).toEqual([
       'changes[1] has no changed lines: changes are lines this PR changes. Put moved code in moves, and leave unchanged code out.',
     ])
   })
 
   it('a move goes from base to head', () => {
-    const { move, texts } = moveBetween(['a'], ['a'])
-    const backwards = { ...move, from: { ...move.from, at: 'head' as const } }
+    const backwards = move({ from: region({ path: 'old.ts', at: 'head' }) })
 
-    expect(
-      checkPart(part(unmentioned, [], [backwards]), context({ texts: { ...texts, 'old.ts@head': ['a'] } })),
-    ).toEqual(['moves[0].from must be at base, and moves[0].to at head.'])
-  })
-
-  it("a rewrite isn't a move", () => {
-    const from = Array.from({ length: 20 }, (_, i) => `old ${i}`)
-    const to = from.map((line, i) => (i < 3 ? line : `new ${i}`))
-    const { move, texts } = moveBetween(from, to)
-
-    expect(checkPart(part(unmentioned, [], [move]), context({ texts }))).toEqual([
-      "moves[0] isn't a move: only 3 of 20 lines match.",
+    expect(checkPart(part(unmentioned, [], [backwards]))).toEqual([
+      'moves[0].from must be at base, and moves[0].to at head.',
     ])
   })
 
-  it('a move re-indented, with trailing spaces and CRLF, is a move', () => {
-    const from = ['function a() {', '  return 1', '}', 'function b() {', '  return 2', '}']
-    const to = from.map(line => `  ${line}`)
-    to[1] = `${to[1]} `
-    to[4] = `${to[4]}\r`
-    const { move, texts } = moveBetween(from, to)
-
-    expect(checkPart(part(unmentioned, [], [move]), context({ texts }))).toEqual([])
+  it('a move whose two sides differ is accepted', () => {
+    expect(checkPart(part(unmentioned, [], [move()]))).toEqual([])
   })
 
-  it('moveMatch counts the lines that match in order', () => {
-    expect(moveMatch(['a', 'b', 'c', 'd'], ['a', 'c', 'x', 'd'])).toEqual({ same: 3, of: 4 })
+  it('a mechanical part needs no sub-kind', () => {
+    expect(checkPart(part({ kind: 'mechanical' }))).toEqual([])
   })
 
-  it('covers names reported parts', () => {
-    const tests = part({ kind: 'tests', covers: ['p9'] })
-
-    expect(checkPart(tests, context({ partIds: new Set(['p1', 'p2']) }))).toEqual([
-      "covers names p9, which isn't a part yet. Report the parts it tests first.",
-    ])
-  })
-
-  describe('mechanical parts', () => {
-    const renamedPatch = '@@ -1,2 +1,2 @@\n-const parseRow = 1\n-use(parseRow)\n+const parseLine = 1\n+use(parseLine)'
-    const rename = part(
-      { id: 'p4', kind: 'mechanical', mechanical: { kind: 'rename', from: 'parseRow', to: 'parseLine' } },
-      [region({ start: 1, end: 1 })],
-    )
-    const withPatch = (patch: string) => context({ files: [file({ patch })] })
-
-    it('a rename is only a rename', () => {
-      expect(checkPart(rename, withPatch(renamedPatch))).toEqual([])
-
-      const more = renamedPatch.replace('+use(parseLine)', '+use(parseLine, 2)')
-      expect(checkPart(rename, withPatch(more))).toEqual([
-        "p4 isn't only a rename of parseRow to parseLine: lines 1-2 of a.ts change more. Put them in the part whose behavior they change.",
-      ])
-    })
-
-    it('a rename is a rename where the name is part of a longer one', () => {
-      const renameRow = part({ id: 'p4', kind: 'mechanical', mechanical: { kind: 'rename', from: 'row', to: 'line' } })
-
-      expect(checkPart(renameRow, withPatch('@@ -1 +1 @@\n-const row = rows[0]\n+const line = rows[0]'))).toEqual([])
-    })
-
-    it('a rename takes the new name as it is, with its $ signs', () => {
-      const renameScope = part({
-        id: 'p4',
-        kind: 'mechanical',
-        mechanical: { kind: 'rename', from: 'scope', to: '$$scope' },
-      })
-
-      expect(checkPart(renameScope, withPatch('@@ -1 +1 @@\n-use(scope)\n+use($$scope)'))).toEqual([])
-    })
-
-    it('a block that only removes lines is named by its lines before this PR', () => {
-      const formatting = part({ id: 'p5', kind: 'mechanical', mechanical: { kind: 'formatting' } }, [
-        region({ at: 'base', start: 5, end: 6 }),
-      ])
-
-      expect(checkPart(formatting, withPatch('@@ -5,2 +4,0 @@\n-x\n-y'))).toEqual([
-        "p5 isn't only formatting: lines 5-6 of a.ts before this PR change more. Put them in the part whose behavior they change.",
-      ])
-    })
-
-    it('formatting is only whitespace', () => {
-      const formatting = part({ id: 'p5', kind: 'mechanical', mechanical: { kind: 'formatting' } })
-
-      expect(checkPart(formatting, withPatch('@@ -1 +1 @@\n-f(a,b)\n+f(a, b)'))).toEqual([])
-      expect(checkPart(formatting, withPatch('@@ -1 +1 @@\n-f(a,b)\n+f(b, a)'))).toEqual([
-        "p5 isn't only formatting: line 1 of a.ts changes more. Put it in the part whose behavior it changes.",
-      ])
-    })
-
-    it("imports and other mechanical parts aren't checked", () => {
-      for (const kind of ['imports', 'other'] as const) {
-        const unchecked = part({ kind: 'mechanical', mechanical: { kind } })
-
-        expect(checkPart(unchecked, withPatch('@@ -1 +1 @@\n-f(a,b)\n+g(b, a)'))).toEqual([])
-      }
-    })
+  it('a tests part covering an unknown part is accepted', () => {
+    expect(checkPart(part({ kind: 'tests', covers: ['p9'] }))).toEqual([])
   })
 })
 
@@ -219,10 +113,13 @@ describe('coverage', () => {
         file({ path: 'old.ts', patch: '@@ -1,2 +0,0 @@\n-a\n-b' }),
         file({ path: 'new.ts', patch: '@@ -0,0 +1,2 @@\n+a\n+b' }),
       ]
-      const { move } = moveBetween(['a', 'b'], ['a', 'b'])
+      const sides = move({
+        from: region({ path: 'old.ts', at: 'base', start: 1, end: 2 }),
+        to: region({ path: 'new.ts', at: 'head', start: 1, end: 2 }),
+      })
 
       expect(uncoveredLines(moved, [])).toHaveLength(2)
-      expect(uncoveredLines(moved, [part(unmentioned, [], [move])])).toEqual([])
+      expect(uncoveredLines(moved, [part(unmentioned, [], [sides])])).toEqual([])
     })
   })
 

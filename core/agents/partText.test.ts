@@ -63,9 +63,7 @@ Moves:
 
   it('names what kind of part it is', () => {
     expect(secondLine({ ...bare, kind: 'unmentioned' })).toBe('Not in the description.')
-    expect(
-      secondLine({ ...bare, kind: 'mechanical', mechanical: { kind: 'rename', from: 'parseRow', to: 'parseLine' } }),
-    ).toBe('Mechanical: renames parseRow to parseLine.')
+    expect(secondLine({ ...bare, kind: 'mechanical' })).toBe("Mechanical: an edit that doesn't change behavior.")
     expect(secondLine({ ...bare, kind: 'tests', covers: [] })).toBe('Tests.')
   })
 

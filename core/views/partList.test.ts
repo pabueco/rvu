@@ -44,7 +44,6 @@ const p4: Part = {
   id: 'p4',
   title: 'Rename',
   kind: 'mechanical',
-  mechanical: { kind: 'rename', from: 'parseRow', to: 'parseLine' },
   changes: [region({ path: 'a.ts' }), region({ path: 'b.ts' }), region({ path: 'a.ts', start: 40, end: 40 })],
 }
 const p5: Part = {
@@ -116,11 +115,8 @@ describe('partDetail', () => {
     expect(partDetail(deletion, parts, 0)).toBe('lib/csv.ts:20 (removed)')
   })
 
-  it('counts a mechanical part’s files, naming a rename', () => {
-    expect(partDetail(p4, parts, 0)).toBe('parseRow → parseLine · 2 files')
-
-    const imports: Part = { ...p4, mechanical: { kind: 'imports' } }
-    expect(partDetail(imports, parts, 0)).toBe('2 files')
+  it('counts a mechanical part’s files', () => {
+    expect(partDetail(p4, parts, 0)).toBe('2 files')
   })
 
   it('names the parts tests cover, in order, skipping unknown ids', () => {

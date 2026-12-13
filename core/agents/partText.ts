@@ -1,13 +1,7 @@
 import { shortSha } from '../domain/words'
 import { placeOfRegion } from './answer'
-import { FIT_LABELS, type Mechanical, type Move, type Part } from './parts'
+import { FIT_LABELS, type Move, type Part } from './parts'
 import type { Review } from './review'
-
-const MECHANICAL_LINES: Record<Exclude<Mechanical['kind'], 'rename'>, string> = {
-  imports: 'Mechanical: imports.',
-  formatting: 'Mechanical: formatting.',
-  other: "Mechanical: an edit that doesn't change behavior.",
-}
 
 /** A part as text for an agent's prompt, without code: the agent has the checkout to read. */
 export function partForAgent(
@@ -34,9 +28,7 @@ function kindText(part: Part, parts: readonly Part[]): string {
     case 'unmentioned':
       return 'Not in the description.'
     case 'mechanical':
-      return part.mechanical.kind === 'rename'
-        ? `Mechanical: renames ${part.mechanical.from} to ${part.mechanical.to}.`
-        : MECHANICAL_LINES[part.mechanical.kind]
+      return "Mechanical: an edit that doesn't change behavior."
     case 'tests':
       return testsText(part, parts)
   }

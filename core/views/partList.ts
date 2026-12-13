@@ -97,9 +97,7 @@ function detailParts(part: Part, parts: readonly Part[]): string[] {
     case 'unmentioned':
       return [firstLine(part)]
     case 'mechanical':
-      return part.mechanical.kind === 'rename'
-        ? [`${part.mechanical.from} → ${part.mechanical.to}`, fileCount(part)]
-        : [fileCount(part)]
+      return [fileCount(part)]
     case 'tests':
       return [testsDetail(part, parts)]
   }

@@ -361,12 +361,7 @@ async function reportPart(run: ReviewRun, args: unknown): Promise<ToolReply> {
   if (!review) return refuse('This review is over.')
 
   const part = withCheckedRegions(input, checked.regions)
-  const problems = checkPart(part, {
-    partIds: new Set([...review.parts.map(({ id }) => id), part.id]),
-    files: run.setup.files,
-    // A base region names its file at base, which for a renamed file is its old path.
-    linesOf: region => (sourceOf(region.path, region.at).text ?? '').split('\n').slice(region.start - 1, region.end),
-  })
+  const problems = checkPart(part)
   if (problems.length > 0) return refuse(problems.join('\n'))
 
   const { review: withNew, replaced } = withPart(review, part)

@@ -1,17 +1,8 @@
-import { diffArrays } from 'diff'
 import { isGenerated, type FileChange } from '../domain/prFiles'
 import { placeOfRegion } from './answer'
 import { changeBlocks, type ChangeBlock } from './diff'
-import type { Mechanical, Move, Part } from './parts'
+import type { Move, Part } from './parts'
 import type { Region, Version } from './regions'
-
-export interface PartContext {
-  /** The ids of the parts reported so far, this part's own included. */
-  partIds: ReadonlySet<string>
-  files: readonly FileChange[]
-  /** A checked region's lines, from its file at its version. */
-  linesOf: (region: Region) => readonly string[]
-}
 
 /** Changed lines no part covers. */
 export interface ChangedRange {
@@ -21,18 +12,14 @@ export interface ChangedRange {
   end: number
 }
 
-type MechanicalPart = Extract<Part, { kind: 'mechanical' }>
-
 const MAX_UNCOVERED_LISTED = 30
 
-/** Why the part can't be taken as reported; empty when it can. */
-export function checkPart(part: Part, context: PartContext): string[] {
-  return [
-    ...unchangedChangeErrors(part.changes),
-    ...part.moves.flatMap((move, index) => moveErrors(move, index, context)),
-    ...(part.kind === 'tests' ? coversErrors(part.covers, context.partIds) : []),
-    ...(part.kind === 'mechanical' ? mechanicalErrors(part, context.files) : []),
-  ]
+/**
+ * Why the part can't be taken as reported; empty when it can. Only what drawing it needs: changes on
+ * changed lines, and moves from base to head. What the part says about the code is the agent's word.
+ */
+export function checkPart(part: Part): string[] {
+  return [...unchangedChangeErrors(part.changes), ...part.moves.flatMap(moveErrors)]
 }
 
 function unchangedChangeErrors(changes: readonly Region[]): string[] {
@@ -45,120 +32,10 @@ function unchangedChangeErrors(changes: readonly Region[]): string[] {
   })
 }
 
-function moveErrors(move: Move, index: number, context: PartContext): string[] {
-  const name = `moves[${index}]`
-  const errors: string[] = []
+function moveErrors(move: Move, index: number): string[] {
+  if (move.from.at === 'base' && move.to.at === 'head') return []
 
-  if (move.from.at !== 'base' || move.to.at !== 'head') {
-    errors.push(`${name}.from must be at base, and ${name}.to at head.`)
-  }
-
-  const { same, of } = moveMatch(context.linesOf(move.from), context.linesOf(move.to))
-  if (same * 2 < of) errors.push(`${name} isn't a move: only ${same} of ${of} lines match.`)
-
-  return errors
-}
-
-/** How many lines are the same, in order, ignoring each line's surrounding whitespace, out of the longer side. */
-export function moveMatch(from: readonly string[], to: readonly string[]): { same: number; of: number } {
-  // Trimmed, so code re-indented into a new block, or with trailing spaces or CRLF, still matches.
-  const changes = diffArrays(
-    from.map(line => line.trim()),
-    to.map(line => line.trim()),
-  )
-  const same = changes
-    .filter(change => !change.added && !change.removed)
-    .reduce((sum, change) => sum + change.value.length, 0)
-
-  return { same, of: Math.max(from.length, to.length) }
-}
-
-function coversErrors(covers: readonly string[], partIds: ReadonlySet<string>): string[] {
-  return covers
-    .filter(id => !partIds.has(id))
-    .map(id => `covers names ${id}, which isn't a part yet. Report the parts it tests first.`)
-}
-
-interface MechanicalCheck {
-  /** What the part claims to be, as the error names it. */
-  name: string
-  holds: (block: ChangeBlock) => boolean
-}
-
-function mechanicalErrors(part: MechanicalPart, files: readonly FileChange[]): string[] {
-  const check = mechanicalCheck(part.mechanical)
-  if (!check) return []
-
-  return files.flatMap(file =>
-    changeBlocks(file.patch)
-      .filter(block => part.changes.some(region => touches(region, file, block)))
-      .filter(block => !check.holds(block))
-      .map(block => notOnlyError(part.id, check.name, blockRange(file, block))),
-  )
-}
-
-function mechanicalCheck(mechanical: Mechanical): MechanicalCheck | null {
-  switch (mechanical.kind) {
-    case 'rename':
-      return {
-        name: `a rename of ${mechanical.from} to ${mechanical.to}`,
-        holds: block => isOnlyRename(block, mechanical.from, mechanical.to),
-      }
-    case 'formatting':
-      return { name: 'formatting', holds: isOnlyFormatting }
-    case 'imports':
-    case 'other':
-      // Telling imports, or comment and doc typos, from other edits needs the language: the agent's word goes.
-      return null
-  }
-}
-
-/** Whether the block has an added line inside a head region, or a removed line inside a base region. */
-function touches(region: Region, file: FileChange, block: ChangeBlock): boolean {
-  if (region.path !== pathAt(file, region.at)) return false
-
-  return linesAt(block, region.at).some(line => line >= region.start && line <= region.end)
-}
-
-const squash = (text: string) => text.replace(/\s+/g, '')
-const textOf = (lines: ChangeBlock['removed']) => lines.map(line => line.text).join('\n')
-
-function isOnlyRename(block: ChangeBlock, from: string, to: string): boolean {
-  const added = squash(textOf(block.added))
-
-  return renamed(textOf(block.removed), from, to).some(text => squash(text) === added)
-}
-
-const IDENTIFIER = /^[A-Za-z_$][\w$]*$/
-
-/**
- * The text with `from` replaced by `to`, everywhere and, for an identifier, only as a whole word:
- * renaming `row` to `line` leaves `rows` as it is, while a rename of part of a name changes it too.
- */
-function renamed(text: string, from: string, to: string): string[] {
-  // A replacer function, so `$&` or `$$` in the new name are taken as they are.
-  const plain = text.replaceAll(from, () => to)
-  if (!IDENTIFIER.test(from)) return [plain]
-
-  // An identifier's only character with a meaning in a pattern is `$`.
-  const wholeWord = new RegExp(`(?<![\\w$])${from.replaceAll('$', '\\$')}(?![\\w$])`, 'g')
-
-  return [plain, text.replace(wholeWord, () => to)]
-}
-
-function isOnlyFormatting(block: ChangeBlock): boolean {
-  return squash(textOf(block.removed)) === squash(textOf(block.added))
-}
-
-function notOnlyError(partId: string, name: string, { path, at, start, end }: ChangedRange): string {
-  // Base lines are numbered as the file was, as mapDoneReply marks them.
-  const file = at === 'base' ? `${path} before this PR` : path
-
-  if (start === end) {
-    return `${partId} isn't only ${name}: line ${start} of ${file} changes more. Put it in the part whose behavior it changes.`
-  }
-
-  return `${partId} isn't only ${name}: lines ${start}-${end} of ${file} change more. Put them in the part whose behavior they change.`
+  return [`moves[${index}].from must be at base, and moves[${index}].to at head.`]
 }
 
 /** Changed lines no part covers. */
@@ -203,13 +80,6 @@ export function mapDoneReply(uncovered: readonly ChangedRange[]): string {
  * lines go with it; only a pure deletion has nothing there to name.
  */
 const namedSide = (block: ChangeBlock): Version => (block.added.length > 0 ? 'head' : 'base')
-
-function blockRange(file: FileChange, block: ChangeBlock): ChangedRange {
-  const at = namedSide(block)
-  const lines = linesAt(block, at)
-
-  return { path: pathAt(file, at), at, start: Math.min(...lines), end: Math.max(...lines) }
-}
 
 /** The block's line numbers at a version: its added lines at head, its removed ones at base. */
 function linesAt(block: ChangeBlock, at: Version): number[] {

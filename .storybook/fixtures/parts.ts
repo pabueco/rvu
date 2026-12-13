@@ -110,7 +110,6 @@ const sharedBucket: Part = {
 const renamesCsv: Part = {
   id: 'p7',
   kind: 'mechanical',
-  mechanical: { kind: 'rename', from: 'buildCsv', to: 'toCsv' },
   title: 'Renames buildCsv to toCsv',
   summary: '',
   changes: [
@@ -123,7 +122,6 @@ const renamesCsv: Part = {
 const importsLimit: Part = {
   id: 'p8',
   kind: 'mechanical',
-  mechanical: { kind: 'imports' },
   title: 'Imports the rate limiter',
   summary: '',
   changes: [head(EXPORT, 3, 3, "import { rateLimit } from './rateLimit'", 'the import')],

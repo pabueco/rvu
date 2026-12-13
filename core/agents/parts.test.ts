@@ -60,16 +60,15 @@ describe('parsePart', () => {
     const moved = parsePart({ ...claim, moves: [move] })
     expect(moved.ok && moved.value.moves).toEqual([move])
 
-    const rename = parsePart({
+    const mechanical = parsePart({ id: 'p2', kind: 'mechanical', title: 'Renames it', summary: 'a to b', changes: [region] })
+    expect(mechanical.ok && mechanical.value).toEqual({
       id: 'p2',
       kind: 'mechanical',
       title: 'Renames it',
-      mechanical: 'rename',
-      renamedFrom: 'a',
-      renamedTo: 'b',
+      summary: 'a to b',
       changes: [region],
+      moves: [],
     })
-    expect(rename.ok && rename.value).toMatchObject({ mechanical: { kind: 'rename', from: 'a', to: 'b' } })
 
     const tests = parsePart({ id: 'p3', kind: 'tests', title: 'Tests', covers: ['p1'], changes: [region] })
     expect(tests.ok && tests.value).toMatchObject({ kind: 'tests', covers: ['p1'] })
@@ -84,14 +83,6 @@ describe('parsePart', () => {
     expect(errorOf({ ...claim, fit: 'mostly' })).toBe('fit must be "matches", "partly" or "missing".')
     expect(errorOf({ ...claim, fit: 'partly' })).toBe("fitNote is missing: say in one sentence what's missing.")
     expect(errorOf({ ...claim, changes: undefined })).toBe('changes is missing: list the code it points at.')
-
-    const mechanical = { id: 'p2', kind: 'mechanical', title: 'Renames it', changes: [region] }
-    expect(errorOf({ ...mechanical, mechanical: 'typo' })).toBe(
-      'mechanical must be "rename", "imports", "formatting" or "other".',
-    )
-    expect(errorOf({ ...mechanical, mechanical: 'rename' })).toBe(
-      'renamedFrom and renamedTo are missing: a rename names the old name and the new one.',
-    )
 
     const tests = { id: 'p3', kind: 'tests', title: 'Tests', changes: [region] }
     expect(errorOf({ ...tests, covers: 'p1' })).toBe('covers must be a list of part ids.')
