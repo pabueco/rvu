@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { finding } from '../testing/builders'
+import { finding, review as reviewOf } from '../testing/builders'
 import type { Finding } from './findings'
 import type { Part } from './parts'
 import {
@@ -8,7 +8,6 @@ import {
   isReviewUnread,
   latestVerdict,
   newestReview,
-  newReview,
   reviewContext,
   reviewNews,
   reviewNotification,
@@ -22,24 +21,16 @@ import {
   type ThreadVerdict,
 } from './review'
 
-const review = (over: Partial<Review> = {}): Review => ({
-  ...newReview({
-    id: 'r1',
+const review = (over: Partial<Review> = {}): Review =>
+  reviewOf({
     prKey: 'o/r#214',
-    typeId: 't',
     typeName: 'Default',
-    scope: 'findings',
-    agentId: 'a',
     runId: 'run1',
-    sessionId: 's',
-    worktree: '/w',
-    own: false,
     base: 'b',
     head: 'h',
     startedAt: '2026-12-01T10:00:00Z',
-  }),
-  ...over,
-})
+    ...over,
+  })
 
 const verdict = (over: Partial<ThreadVerdict> = {}): ThreadVerdict => ({
   threadKey: 't1',

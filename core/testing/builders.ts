@@ -1,6 +1,7 @@
 import type { ActionRun } from '@core/actions/run'
 import type { Finding, ReviewPoint } from '@core/agents/findings'
 import type { Region } from '@core/agents/regions'
+import { newReview, type Review } from '@core/agents/review'
 import { newDraft, type Draft } from '@core/drafts/drafts'
 import type { FileChange } from '@core/domain/prFiles'
 import type { Actor, ConvEvent, PullRequest, PullSnapshot, ThreadRecord, Viewer } from '@core/domain/types'
@@ -150,6 +151,28 @@ export function region(extra: Partial<Region> = {}): Region {
     role: 'the change',
     commit: 'h1',
     changed: true,
+    ...extra,
+  }
+}
+
+/** Review `r1` of `o/r#1`, of type Thorough, running since 10:00, read at `b1..h1`. */
+export function review(extra: Partial<Review> = {}): Review {
+  return {
+    ...newReview({
+      id: 'r1',
+      prKey: 'o/r#1',
+      typeId: 't',
+      typeName: 'Thorough',
+      scope: 'findings',
+      agentId: 'a',
+      runId: 'run-r1',
+      sessionId: 's',
+      worktree: '/w',
+      own: false,
+      base: 'b1',
+      head: 'h1',
+      startedAt: '2026-12-12T10:00:00Z',
+    }),
     ...extra,
   }
 }

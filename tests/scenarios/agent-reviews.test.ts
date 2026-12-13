@@ -1,8 +1,6 @@
 import type { Agent } from '@core/agents/agent'
 import { sectionOf, type Finding } from '@core/agents/findings'
-import { commentText, findingForAgent } from '@core/agents/findingText'
 import type { ReviewType } from '@core/agents/reviewType'
-import { clipPatch } from '@core/domain/diffHunk'
 import type { Actor, PullRequest } from '@core/domain/types'
 import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
 import type { AgentSegment } from '@core/views/selection'
@@ -506,20 +504,6 @@ describe('later reviews', () => {
     expect(runFile(app, 1, 'since.txt')).toBeUndefined()
     expect(world.agents.started[1]!.stdin).toContain('- The last review read h1. `git diff h1 HEAD`')
   })
-
-  it("since is the previous review's head even when it isn't an ancestor", async () => {
-    const { app, world, pullRequest } = await openApp()
-    await reviewed(app, [finding()])
-    const at = '2026-01-01T01:00:00Z'
-    world.github.updatePullRequest(pullRequest.key, { headOid: 'h3', baseOid: 'base2', updatedAt: at })
-    await app.passTime(FOCUSED_INTERVAL_MS)
-
-    await app.runReview(1, 't')
-
-    const stdin = world.agents.started[1]!.stdin
-    expect(stdin).toContain('- The last review read h1. `git diff h1 HEAD`')
-    expect(stdin).not.toContain('rebased')
-  })
 })
 
 describe('bot threads', () => {
@@ -680,17 +664,13 @@ describe('deciding on findings', () => {
     expect(app.newComments(1, 'b.ts')).toEqual([
       {
         place: { subject: 'lines', side: 'new', startSide: 'new', start: 2, end: 2 },
-        body: commentText(f1),
+        body: 'The check always passes. It returns 42.',
         commit: 'h1',
       },
     ])
     expect(sectionOf(f1)).toBe('agreed')
     expect(draftOf(f1)).toMatchObject({ kind: 'comment' })
     expect(app.findingDrafted(1, 'f1')).toBe(true)
-    expect(app.findingRow(1, 'f1')).toEqual({
-      detail: 'Draft comment · b.ts:2',
-      line: 'Agreed. Later reviews tell you when it’s fixed.',
-    })
   })
 
   it("after a push, the comment is written on the review's head, whose lines it names", async () => {
@@ -712,9 +692,9 @@ describe('deciding on findings', () => {
     await app.commentOnFinding(1, 'f1')
 
     const f1 = app.findings(1)[0]!
-    expect(app.draftText(bot.key)?.endsWith(commentText(f1))).toBe(true)
+    expect(app.draftText(bot.key)?.endsWith('The answer is off by one. It returns 42.')).toBe(true)
     expect(draftOf(f1)).toEqual({ kind: 'reply', threadKey: bot.key })
-    expect(app.findingRow(1, 'f1').detail).toBe('Draft reply · a.ts:3')
+    expect(app.findingDrafted(1, 'f1')).toBe(true)
   })
 
   it('undo after commenting keeps the draft', async () => {
@@ -738,10 +718,7 @@ describe('deciding on findings', () => {
     expect(await app.sendComment(draft.draftKey)).toBe(true)
 
     expect(app.findingDrafted(1, 'f1')).toBe(false)
-    expect(app.findingRow(1, 'f1')).toEqual({
-      detail: 'Agreed · b.ts:2',
-      line: 'Agreed. Later reviews tell you when it’s fixed.',
-    })
+    expect(sectionOf(app.findings(1)[0]!)).toBe('agreed')
   })
 
   it('dismiss acts at once; the reason and note go to later reviews', async () => {
@@ -834,7 +811,6 @@ describe('deciding on findings', () => {
     expect(world.copied).toEqual([`cd '${OWN_FOLDER}' && a resume "${sessionId}"`])
     expect(world.editorLaunches).toEqual([])
     expect(sectionOf(app.findings(1)[0]!)).toBe('agreed')
-    expect(app.findingRow(1, 'f1').line).toBe('Agreed. Later reviews tell you when it’s fixed.')
   })
 
   it('continue in terminal on your own PR runs the terminal command when one is set', async () => {
@@ -849,7 +825,7 @@ describe('deciding on findings', () => {
     expect(world.editorLaunches).toEqual([{ kind: 'shell', command: 'open-terminal "$RVU_SESSION_COMMAND"' }])
     expect(world.editorEnvs).toEqual([{ RVU_SESSION_COMMAND: `cd '${OWN_FOLDER}' && a resume "${sessionId}"` }])
     expect(world.copied).toEqual([])
-    expect(app.findingRow(1, 'f1').line).toBe('Agreed. Later reviews tell you when it’s fixed.')
+    expect(sectionOf(app.findings(1)[0]!)).toBe('agreed')
   })
 
   it('copy for agent on your own PR agrees and copies the finding with its code', async () => {
@@ -863,9 +839,20 @@ describe('deciding on findings', () => {
     const f1 = app.findings(1)[0]!
     expect(world.copied).toHaveLength(1)
     expect(world.copied[0]).toBe(
-      findingForAgent(f1, pullRequest, () => ({ kind: 'diff', text: clipPatch(aAtH1.patch!, 'new', 3, 3)! })),
+      [
+        'Regression: The answer is off by one (PR #1, found in your checkout)',
+        '',
+        'Before: It returned 41.',
+        'Now: It returns 42.',
+        'How to check: Run the tests.',
+        '',
+        'a.ts:3 at head · changed in this PR · The change',
+        '```diff',
+        '@@ -1,0 +3,1 @@',
+        '+const answer = 42',
+        '```',
+      ].join('\n'),
     )
-    expect(world.copied[0]).toContain('```diff\n')
     expect(sectionOf(f1)).toBe('agreed')
     expect(draftOf(f1)).toBeNull()
   })

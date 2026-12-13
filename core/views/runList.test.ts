@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { endRun, startRun, type ActionRun } from '../actions/run'
 import type { Part } from '../agents/parts'
-import { endReview, interruptReview, newReview, withFinish, type Review } from '../agents/review'
+import { endReview, interruptReview, withFinish, type Review } from '../agents/review'
+import { review as reviewOf } from '../testing/builders'
 import type { PrRole } from '../domain/roles'
 import {
   entryRoleCounts,
@@ -19,21 +20,7 @@ const at = (minute: number) => `2026-11-09T10:${String(minute).padStart(2, '0')}
 const run = (id: string, prKey: string, minute: number): ActionRun =>
   startRun(action, { key: prKey, title: 'T' }, id, at(minute))
 const review = (id: string, prKey: string, minute: number): Review =>
-  newReview({
-    id,
-    prKey,
-    typeId: 't',
-    typeName: 'Thorough',
-    scope: 'findings',
-    agentId: 'a',
-    runId: `run-${id}`,
-    sessionId: 's',
-    worktree: '/w',
-    own: false,
-    base: 'b',
-    head: 'h',
-    startedAt: at(minute),
-  })
+  reviewOf({ id, prKey, runId: `run-${id}`, base: 'b', head: 'h', startedAt: at(minute) })
 
 describe('panelRuns', () => {
   it("lists the PR's runs that aren't dismissed, newest first", () => {

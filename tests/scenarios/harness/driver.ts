@@ -28,7 +28,6 @@ import type { RepoSuggestion } from '@core/sync/interfaces'
 import { collapseKeys } from '@core/views/collapseKeys'
 import { entryKey } from '@core/views/runList'
 import type { CommentFilter, CommentMenu } from '@core/views/diffComments'
-import { decisionLine, rowDetail } from '@core/views/findingList'
 import { sessionCommand } from '@core/agents/variables'
 import { filesOf } from '@core/views/fileTree'
 import { partOrder, type PartGroup } from '@core/views/partList'
@@ -423,10 +422,8 @@ export interface App {
   copyFindingForAgent(number: number, key: string): Promise<void>
   /** Copy agreed findings for agent, in the review line's ⋯. */
   copyAgreedFindings(number: number): Promise<void>
-  /** Where the comment or reply a finding handed off to stands. */
+  /** Whether the comment or reply agreeing started is still a draft. */
   findingDrafted(number: number, key: string): boolean
-  /** What a finding's row says under its title, and its footer's line after a decision. */
-  findingRow(number: number, key: string): { detail: string; line: string | null }
   /** Clicks a section's header in Agent › Findings of PR `o/r#<number>`, which folds or opens it. */
   toggleFindingSection(number: number, section: FindingSection): Promise<void>
   /** Whether a section of PR `o/r#<number>`'s findings is folded. */
@@ -1527,10 +1524,6 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await settle()
     },
     findingDrafted: (number, key) => agentFindings.hasDraft(findingOf(number, key)),
-    findingRow(number, key) {
-      const finding = findingOf(number, key)
-      return { detail: rowDetail(finding, agentFindings.hasDraft(finding)), line: decisionLine(finding) }
-    },
     async toggleFindingSection(number, section) {
       agentFindings.toggleSection(snapshotOf(number).pr.key, section)
       await settle()

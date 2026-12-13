@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Addressed, Finding, FindingDraft } from '../agents/findings'
-import { newReview, type Review } from '../agents/review'
-import { finding } from '../testing/builders'
+import type { Review } from '../agents/review'
+import { finding, review as reviewOf } from '../testing/builders'
 import {
   decisionLine,
   findingOrder,
@@ -111,24 +111,8 @@ describe('rowMark', () => {
 
 const NOW = Date.parse('2026-12-12T10:12:00Z')
 
-const review = (over: Partial<Review> = {}): Review => ({
-  ...newReview({
-    id: 'r1',
-    prKey: 'o/r#214',
-    typeId: 't',
-    typeName: 'Thorough',
-    scope: 'findings',
-    agentId: 'a',
-    runId: 'run1',
-    sessionId: 's',
-    worktree: '/w',
-    own: false,
-    base: 'b1',
-    head: '4f2a1c90000',
-    startedAt: '2026-12-12T09:58:00Z',
-  }),
-  ...over,
-})
+const review = (over: Partial<Review> = {}): Review =>
+  reviewOf({ prKey: 'o/r#214', runId: 'run1', head: '4f2a1c90000', startedAt: '2026-12-12T09:58:00Z', ...over })
 
 describe('reviewLine', () => {
   it('says how long a running review has been going, in whole minutes', () => {

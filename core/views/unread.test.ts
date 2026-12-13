@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { endRun, startRun } from '../actions/run'
-import { endReview, newReview } from '../agents/review'
+import { endReview } from '../agents/review'
+import { review as reviewOf } from '../testing/builders'
 import { unreadMarks } from './unread'
 
 const action = { id: 'a', name: 'Test', command: 'true', mode: 'background' as const }
@@ -8,21 +9,7 @@ const run = (id: string, prKey: string) => startRun(action, { key: prKey, title:
 const ended = (id: string, prKey: string, watched: boolean) =>
   endRun(run(id, prKey), { status: 'succeeded', at: '2026-11-09T10:01:00Z' }, watched)
 const review = (id: string, prKey: string) =>
-  newReview({
-    id,
-    prKey,
-    typeId: 't',
-    typeName: 'Thorough',
-    scope: 'findings',
-    agentId: 'a',
-    runId: `run-${id}`,
-    sessionId: 's',
-    worktree: '/w',
-    own: false,
-    base: 'b',
-    head: 'h',
-    startedAt: '2026-11-09T10:00:00Z',
-  })
+  reviewOf({ id, prKey, runId: `run-${id}`, base: 'b', head: 'h', startedAt: '2026-11-09T10:00:00Z' })
 const endedReview = (id: string, prKey: string) =>
   endReview(review(id, prKey), { exitCode: 0, stopped: false }, '2026-11-09T10:01:00Z')
 

@@ -2,7 +2,8 @@ import { DatabaseSync } from 'node:sqlite'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { endRun, startRun } from '../../core/actions/run'
 import type { Finding } from '../../core/agents/findings'
-import { newReview, type Review } from '../../core/agents/review'
+import type { Review } from '../../core/agents/review'
+import { review as reviewOf } from '../../core/testing/builders'
 import { newConversation, newTurn, type Conversation } from '../../core/agents/conversation'
 import { newCommentDraft, newDraft, newEditDraft } from '../../core/drafts/drafts'
 import { MARKED_UNREAD } from '../../core/domain/threadView'
@@ -368,24 +369,8 @@ describe('SqliteStore', () => {
   })
 
   describe('reviews and findings', () => {
-    const review = (id: string, prKey: string, summary = ''): Review => ({
-      ...newReview({
-        id,
-        prKey,
-        typeId: 't',
-        typeName: 'Default',
-        scope: 'findings',
-        agentId: 'a',
-        runId: `${id}-run`,
-        sessionId: 's',
-        worktree: '/w',
-        own: false,
-        base: 'b1',
-        head: 'h1',
-        startedAt: '2026-12-12T10:00:00Z',
-      }),
-      finished: { summary, notCovered: '' },
-    })
+    const review = (id: string, prKey: string, summary = ''): Review =>
+      reviewOf({ id, prKey, typeName: 'Default', runId: `${id}-run`, finished: { summary, notCovered: '' } })
 
     const finding = (prKey: string, key: string, title = 'Drops rows'): Finding => ({
       prKey,
