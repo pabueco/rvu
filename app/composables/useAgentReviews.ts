@@ -137,6 +137,9 @@ async function change(id: string, edit: (review: Review) => Review): Promise<Rev
 
 const latestReview = (prKey: string) => newestReview(reviewsOf(prKey))
 
+/** The PR's reviews that looked for findings: a map-only one looked at no lines for them. */
+const findingsReviewsOf = (prKey: string) => reviewsOf(prKey).filter(review => review.scope !== 'map')
+
 /** The review going on the PR: running, or still being prepared, when `stopped` says Stop was pressed. */
 function reviewing(prKey: string): { typeName: string; since: string; review: Review | null; stopped: boolean } | null {
   const running = reviewsOf(prKey).find(review => review.status === 'running')
@@ -264,7 +267,7 @@ const NO_SINCE: Since = { head: null, text: '', rebased: false }
  * The last review is the last that looked for findings: a map-only one looked at no lines for them.
  */
 async function sinceLastReview({ pr, base, head }: RunSetup): Promise<Since> {
-  const last = newestReview(reviewsOf(pr.key).filter(review => review.scope !== 'map'))
+  const last = newestReview(findingsReviewsOf(pr.key))
   if (!last || last.head === head) return NO_SINCE
 
   const history = historyOf(pr.repo)
@@ -650,6 +653,7 @@ export function useAgentReviews() {
   return {
     reviews: allReviews,
     latestReview,
+    findingsReviewsOf,
     reviewing,
     blocker,
     runReview,

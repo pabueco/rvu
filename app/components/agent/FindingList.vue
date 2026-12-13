@@ -1,19 +1,23 @@
 <script setup lang="ts">
+import { newestReview } from '@core/agents/review'
 import { findingSections, notCoveredLine, nothingFoundLine, SECTION_LABELS } from '@core/views/findingList'
 
 /**
  * Agent › Findings' list: the review line, the findings by section or the review's summary when it
- * found nothing, and what the review didn't cover.
+ * found nothing, and what the review didn't cover. Map-only reviews looked for no findings, so they
+ * count only while going, on the review line.
  */
 const { currentPr } = useWorkspace()
 const { prFindings, selectedKey, isFolded, toggleSection } = useAgentFindings()
-const { reviews, latestReview, reviewing } = useAgentReviews()
+const { findingsReviewsOf, reviewing } = useAgentReviews()
 
 const prKey = computed(() => currentPr.value?.key ?? null)
+const prReviews = computed(() => (prKey.value ? findingsReviewsOf(prKey.value) : []))
+const lastReview = computed(() => newestReview(prReviews.value))
 
 const noReview = computed(() => {
   const key = prKey.value
-  return key !== null && !latestReview(key) && !reviewing(key) && prFindings.value.length === 0
+  return key !== null && prReviews.value.length === 0 && !reviewing(key) && prFindings.value.length === 0
 })
 
 /** To check can't fold: it's what the viewer is here for. */
@@ -27,7 +31,6 @@ const sections = computed(() =>
   })),
 )
 
-const prReviews = computed(() => reviews.value.filter(review => review.prKey === prKey.value))
 const nothingFound = computed(() => nothingFoundLine(prReviews.value, prFindings.value))
 const notCovered = computed(() => notCoveredLine(prReviews.value))
 </script>
@@ -42,7 +45,7 @@ const notCovered = computed(() => notCoveredLine(prReviews.value))
     />
 
     <template v-else-if="currentPr && prKey">
-      <AgentReviewLine :pr="currentPr" />
+      <AgentReviewLine :pr="currentPr" :review="lastReview" />
 
       <FoldedGroupLine v-if="nothingFound" :label="nothingFound" :folded="false" inert class="mt-1.5" />
 

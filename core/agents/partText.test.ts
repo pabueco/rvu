@@ -3,7 +3,6 @@ import { region } from '../testing/builders'
 import type { Part } from './parts'
 import { partForAgent } from './partText'
 
-const review = { head: '4f2a1c9aaaa', own: false }
 const pr = { number: 214 }
 
 /** Board S3's claim: the helpers moved as they were but for the BOM line, with the line that changed. */
@@ -26,6 +25,10 @@ const movesHelpers: Part = {
 }
 
 const bare = { id: 'p1', title: 'Moves the CSV helpers', summary: '', changes: [], moves: [] }
+
+const dropsBom: Part = { ...bare, id: 'p3', kind: 'unmentioned', title: 'Drops the BOM' }
+
+const review = { head: '4f2a1c9aaaa', own: false, parts: [movesHelpers, dropsBom] }
 
 /** The line under the header: what kind of part it is. */
 const secondLine = (part: Part) => partForAgent(part, review, pr).split('\n\n')[1]
@@ -63,7 +66,13 @@ Moves:
     expect(
       secondLine({ ...bare, kind: 'mechanical', mechanical: { kind: 'rename', from: 'parseRow', to: 'parseLine' } }),
     ).toBe('Mechanical: renames parseRow to parseLine.')
-    expect(secondLine({ ...bare, kind: 'tests', covers: ['p1', 'p3'] })).toBe('Tests, for: p1, p3.')
+    expect(secondLine({ ...bare, kind: 'tests', covers: [] })).toBe('Tests.')
+  })
+
+  it('names the parts tests cover by title, skipping unknown ids', () => {
+    expect(secondLine({ ...bare, kind: 'tests', covers: ['p2', 'p9', 'p3'] })).toBe(
+      'Tests, for: Moves the CSV helpers to lib/csv.ts, Drops the BOM.',
+    )
   })
 
   it('leaves out empty sections', () => {

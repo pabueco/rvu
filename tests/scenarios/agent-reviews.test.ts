@@ -1246,6 +1246,48 @@ describe('breakdown', () => {
     expect(world.notifications.map(({ title }) => title)).toContain('Review done · 2 parts')
   })
 
+  it('Findings shows no review after a map-only one, though it shows it going', async () => {
+    const { app } = await openWithMaps()
+    await app.openPr(1)
+    await app.showTab('agent')
+    await app.runReview(1, 'h')
+    const runId = runIdOf(app, 0)
+
+    expect(await app.findingsShowNoReview()).toBe(false)
+
+    await call(app, runId, 'report_part', claim())
+    await call(app, runId, 'report_part', { id: 'p2', kind: 'unmentioned', title: 'Passes', changes: [checkLine] })
+    await call(app, runId, 'map_done', {})
+    await call(app, runId, 'finish_review', { summary: 'It changes the answer.', notCovered: 'the tests' })
+    await end(app, runId, 0)
+
+    expect(await app.findingsShowNoReview()).toBe(true)
+  })
+
+  it('before map_done, update_finding and check_thread are not held back', async () => {
+    const { app, bot } = await openWithMaps()
+    await reviewed(app, [finding()])
+    await app.runReview(1, 'm')
+    const runId = runIdOf(app, 1)
+
+    const updated = await call(app, runId, 'update_finding', {
+      key: 'f1',
+      status: 'addressed',
+      note: 'The new line fixes it.',
+      regions: [answerLine],
+    })
+    const checked = await call(app, runId, 'check_thread', {
+      thread: bot.key,
+      verdict: 'doesnt_hold',
+      reason: 'Callers pass 42 already.',
+      regions: [answerLine],
+    })
+
+    expect(updated).toEqual({ text: 'Updated f1.', isError: false })
+    expect(checked).toEqual({ text: 'Verdict recorded.', isError: false })
+    expect(app.reviews(1)[1]!.mapped).toBeNull()
+  })
+
   it('a findings review after a map-only one diffs since the last findings review', async () => {
     const { app, world, pullRequest } = await openWithMaps()
     await reviewed(app, [finding()])

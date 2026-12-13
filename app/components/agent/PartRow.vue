@@ -35,4 +35,3 @@ const fit = computed(() => (props.part.kind === 'claim' ? FIT_BADGES[props.part.
     </span>
   </button>
 </template>
-

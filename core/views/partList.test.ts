@@ -111,6 +111,11 @@ describe('partDetail', () => {
     expect(partDetail(p2, parts, 0)).toBe('lib/csv.ts:13')
   })
 
+  it('marks an unmentioned part’s first line removed when it’s at base', () => {
+    const deletion: Part = { ...p2, changes: [region({ path: 'lib/csv.ts', at: 'base', start: 20, end: 24 })] }
+    expect(partDetail(deletion, parts, 0)).toBe('lib/csv.ts:20 (removed)')
+  })
+
   it('counts a mechanical part’s files, naming a rename', () => {
     expect(partDetail(p4, parts, 0)).toBe('parseRow → parseLine · 2 files')
 
@@ -161,6 +166,18 @@ describe('linkedFindings', () => {
       ],
     }
     const linked = onA()
+    expect(linkedFindings(moved, [linked], 'h1')).toEqual([linked])
+  })
+
+  it('links through the lines a move came from', () => {
+    const moved: Part = {
+      ...p2,
+      changes: [],
+      moves: [
+        { from: region({ path: 'old.ts', at: 'base', start: 10, end: 20 }), to: region({ path: 'a.ts' }), note: '' },
+      ],
+    }
+    const linked = onA({ regions: [region({ path: 'old.ts', at: 'base', start: 12, end: 12 })] })
     expect(linkedFindings(moved, [linked], 'h1')).toEqual([linked])
   })
 })

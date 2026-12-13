@@ -60,7 +60,8 @@ const AFTER_MAP: Record<Exclude<ReviewScope, 'findings'>, string> = {
   map: 'Then call finish_review.',
 }
 
-const mapSection = (scope: Exclude<ReviewScope, 'findings'>) => `## The map\n\n${MAP_SECTION_RULES}\n${AFTER_MAP[scope]}`
+const mapSection = (scope: Exclude<ReviewScope, 'findings'>) =>
+  `## The map\n\n${MAP_SECTION_RULES}\n${AFTER_MAP[scope]}`
 
 const findingSection = (kinds: ReviewPromptInput['type']['kinds']) => {
   const kindLines = kinds.map(({ name, meaning }) => `  - ${name}${meaning ? `: ${meaning}` : ''}`)

@@ -41,6 +41,8 @@ import { errorText } from '~/lib/errorText'
 import { pickChanges, startStates } from '~/lib/mixedPick'
 import { spellLogins } from '~/lib/reviewerPicker'
 import type { ShortcutId } from '~/lib/shortcuts'
+import type FindingListComponent from '~/components/agent/FindingList.vue'
+import type NoReviewComponent from '~/components/agent/NoReview.vue'
 import type SidePanelComponent from '~/components/agent/SidePanel.vue'
 import { createWorld, setWorld, type World } from './world'
 
@@ -421,6 +423,8 @@ export interface App {
   latestVerdict(number: number, threadKey: string): { verdict: ThreadVerdict; review: Review } | null
   /** Use in a reply on a bot thread's verdict, in the agent's side panel. */
   useVerdictInReply(number: number, threadKey: string): Promise<void>
+  /** Whether Agent › Findings of the PR open shows its empty state, "No review yet". */
+  findingsShowNoReview(): Promise<boolean>
   /** The ids of PR `o/r#<number>`'s newest map, as Agent › Breakdown lists them, leaving out folded groups. */
   shownParts(number: number): string[]
   /** The id of the part selected in Agent › Breakdown. */
@@ -1467,6 +1471,19 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     async useVerdictInReply(number, threadKey) {
       await agentReviews.useVerdictInReply(snapshotOf(number).pr.key, threadKey)
       await settle()
+    },
+    async findingsShowNoReview() {
+      // From this boot's module graph, so it reads this boot's reviews.
+      const findingList = (await import('~/components/agent/FindingList.vue')) as {
+        default: typeof FindingListComponent
+      }
+      const noReview = (await import('~/components/agent/NoReview.vue')) as { default: typeof NoReviewComponent }
+      // Only which state it's in counts here. What it draws is the stories' job.
+      const list = mount(findingList.default, { shallow: true })
+      await settle()
+      const shown = list.findComponent(noReview.default).exists()
+      list.unmount()
+      return shown
     },
     shownParts(number) {
       const prKey = snapshotOf(number).pr.key

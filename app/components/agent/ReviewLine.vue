@@ -8,7 +8,8 @@ import { TURN_BADGES } from '~/lib/badges'
 
 /**
  * On top of Agent › Findings and Breakdown: the review going on, or how the last one went, and what can be done
- * next. With `review`, the last one is that review, as Breakdown names the review whose map it shows.
+ * next. With `review`, the last one is that review: Breakdown names the review whose map it shows, and Findings
+ * the last one that looked for findings.
  */
 const props = defineProps<{ pr: PullRequest; review?: Review | null }>()
 

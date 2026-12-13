@@ -32,10 +32,13 @@ export const partGroupFoldedByDefault = (group: PartGroup): boolean => group ===
 
 export const groupOf = (part: Part): PartGroup => GROUP_OF_KIND[part.kind]
 
-/** The regions that show a part's code at head: its changes, and where its moves arrived. */
-const headRegions = (part: Part): Region[] => [...part.changes, ...part.moves.map(move => move.to)]
+/** Where a part's code is now: its changes (at base for a deletion), and where its moves arrived. */
+const placedRegions = (part: Part): Region[] => [...part.changes, ...part.moves.map(move => move.to)]
 
-const filesOf = (part: Part): string[] => headRegions(part).map(region => region.path)
+/** Every region a part names: its changes, and both sides of its moves. */
+const allRegions = (part: Part): Region[] => [...part.changes, ...part.moves.flatMap(move => [move.from, move.to])]
+
+const filesOf = (part: Part): string[] => placedRegions(part).map(region => region.path)
 
 const distinct = (values: readonly string[]): string[] => [...new Set(values)]
 
@@ -105,10 +108,10 @@ function detailParts(part: Part, parts: readonly Part[]): string[] {
 const fileCount = (part: Part): string => plural(distinct(filesOf(part)).length, 'file')
 
 function firstLine(part: Part): string {
-  const first = headRegions(part)[0]
+  const first = placedRegions(part)[0]
   if (!first) return ''
 
-  return pathWithLines(first.path, { start: first.start, end: first.start })
+  return rangeText({ path: first.path, at: first.at, start: first.start, end: first.start })
 }
 
 function testsDetail(part: Extract<Part, { kind: 'tests' }>, parts: readonly Part[]): string {
@@ -118,9 +121,9 @@ function testsDetail(part: Extract<Part, { kind: 'tests' }>, parts: readonly Par
   return `Tests ${covered.join(', ')}`
 }
 
-/** The findings found at `head` on the part's lines, dismissed ones left out. */
+/** The findings found at `head` on the part's lines or either side of its moves, dismissed ones left out. */
 export function linkedFindings(part: Part, findings: readonly Finding[], head: string): Finding[] {
-  const regions = headRegions(part)
+  const regions = allRegions(part)
 
   return findings.filter(
     finding =>
