@@ -1,6 +1,6 @@
 import type { McpTool } from './mcp'
 import { fieldsOf, parseRegion, parseRegions, REGION_SCHEMA, type Region, type RegionInput } from './regions'
-import { failed, lengthErrors, textOf, type Parsed } from './reviewTools'
+import { failed, missingErrors, textOf, type Parsed } from './reviewTools'
 
 export type PartKind = 'claim' | 'unmentioned' | 'mechanical' | 'tests'
 export type FitKind = 'matches' | 'partly' | 'missing'
@@ -43,22 +43,8 @@ const FIT_KINDS: readonly FitKind[] = ['matches', 'partly', 'missing']
 const MECHANICAL_KINDS = ['rename', 'imports', 'formatting', 'other'] as const
 
 const ID_PATTERN = /^p[1-9][0-9]*$/
-const MAX_TITLE = 80
-const MAX_SUMMARY = 400
-const MAX_QUOTE = 300
-const MAX_FIT_NOTE = 200
-const MAX_RENAMED = 100
-const MAX_COVERS = 20
-const MAX_CHANGES = 40
-const MAX_MOVES = 20
-const MAX_MOVE_NOTE = 200
 
-const textSchema = (min: 0 | 1, maxLength: number, description: string) => ({
-  type: 'string',
-  minLength: min,
-  maxLength,
-  description,
-})
+const textSchema = (min: 0 | 1, description: string) => ({ type: 'string', minLength: min, description })
 
 export const REPORT_PART_TOOL: McpTool = {
   name: 'report_part',
@@ -78,41 +64,37 @@ export const REPORT_PART_TOOL: McpTool = {
         description:
           "claim: a claim from the title or description. unmentioned: a behavior change they don't mention. mechanical: a rename, imports, formatting or another edit that doesn't change behavior. tests: test files and fixtures.",
       },
-      title: textSchema(1, MAX_TITLE, "What it does, in the code's terms, under 70 characters."),
-      summary: textSchema(0, MAX_SUMMARY, "At most two sentences, with what the code doesn't show at a glance."),
+      title: textSchema(1, "What it does, in the code's terms, under 70 characters."),
+      summary: textSchema(0, "At most two sentences, with what the code doesn't show at a glance."),
       order: { type: 'integer', minimum: 1, description: 'Claims: where the description makes the claim, from 1.' },
       quote: textSchema(
         1,
-        MAX_QUOTE,
         'Claims: the claim, word for word from the title or description, shortened with … if long.',
       ),
       fit: { type: 'string', enum: FIT_KINDS, description: 'Claims: whether the code does what the claim says.' },
-      fitNote: textSchema(1, MAX_FIT_NOTE, "Claims that fit partly or are missing: what's missing, in one sentence."),
+      fitNote: textSchema(1, "Claims that fit partly or are missing: what's missing, in one sentence."),
       mechanical: { type: 'string', enum: MECHANICAL_KINDS, description: 'Mechanical parts: which kind of edit.' },
-      renamedFrom: textSchema(1, MAX_RENAMED, 'Renames: the old name and the new one.'),
-      renamedTo: textSchema(1, MAX_RENAMED, 'Renames: the old name and the new one.'),
+      renamedFrom: textSchema(1, 'Renames: the old name and the new one.'),
+      renamedTo: textSchema(1, 'Renames: the old name and the new one.'),
       covers: {
         type: 'array',
-        maxItems: MAX_COVERS,
         items: { type: 'string' },
         description: 'Tests: the ids of the parts they test.',
       },
       changes: {
         type: 'array',
-        maxItems: MAX_CHANGES,
         items: REGION_SCHEMA,
         description: 'The changed lines that belong to this part, as regions. Moved lines go in moves instead.',
       },
       moves: {
         type: 'array',
-        maxItems: MAX_MOVES,
         description: 'Code that moved: where it was at base (from) and where it is at head (to).',
         items: {
           type: 'object',
           properties: {
             from: REGION_SCHEMA,
             to: REGION_SCHEMA,
-            note: textSchema(0, MAX_MOVE_NOTE, 'Only when lines changed on the way change behavior: how.'),
+            note: textSchema(0, 'Only when lines changed on the way change behavior: how.'),
           },
           required: ['from', 'to'],
         },
@@ -134,14 +116,13 @@ export function parsePart(args: unknown): Parsed<PartInput> {
   const kind = PART_KINDS.find(candidate => candidate === input.kind)
   const title = textOf(input.title)
   const summary = textOf(input.summary)
-  const changes = parseRegions(input.changes, 'changes', { min: 0, max: MAX_CHANGES })
+  const changes = parseRegions(input.changes, 'changes', { min: 0 })
   const moves = parseMoves(input.moves)
   const errors: string[] = []
 
   if (!ID_PATTERN.test(id)) errors.push('id must be p followed by a number, like p1.')
   if (!kind) errors.push('kind must be "claim", "unmentioned", "mechanical" or "tests".')
-  errors.push(...lengthErrors('title', title, MAX_TITLE, "say what it does in the code's terms"))
-  errors.push(...lengthErrors('summary', summary, MAX_SUMMARY, null))
+  errors.push(...missingErrors('title', title, "say what it does in the code's terms"))
   errors.push(...changes.errors, ...moves.errors)
 
   const base = { id, title, summary, changes: changes.regions, moves: moves.moves }
@@ -183,12 +164,12 @@ function parseClaim(input: Record<string, unknown>, base: Base): KindFields {
   const errors: string[] = []
 
   if (order === null) errors.push('order must be a whole number from 1: where the description makes the claim.')
-  errors.push(...lengthErrors('quote', quote, MAX_QUOTE, 'a claim quotes the description word for word'))
+  errors.push(...missingErrors('quote', quote, 'a claim quotes the description word for word'))
 
   if (!fitKind) {
     errors.push('fit must be "matches", "partly" or "missing".')
   } else if (fitKind !== 'matches') {
-    errors.push(...lengthErrors('fitNote', fitNote, MAX_FIT_NOTE, "say in one sentence what's missing"))
+    errors.push(...missingErrors('fitNote', fitNote, "say in one sentence what's missing"))
   }
 
   if (errors.length > 0 || order === null || !fitKind) return { part: null, errors }
@@ -212,12 +193,6 @@ function parseMechanical(input: Record<string, unknown>, base: Base): KindFields
     }
   }
 
-  const errors = [
-    ...lengthErrors('renamedFrom', from, MAX_RENAMED, null),
-    ...lengthErrors('renamedTo', to, MAX_RENAMED, null),
-  ]
-  if (errors.length > 0) return { part: null, errors }
-
   return { part: { ...base, kind: 'mechanical', mechanical: { kind, from, to } }, errors: [] }
 }
 
@@ -226,10 +201,6 @@ function parseTests(input: Record<string, unknown>, base: Base): KindFields {
 
   if (!Array.isArray(covers) || covers.some(entry => typeof entry !== 'string')) {
     return { part: null, errors: ['covers must be a list of part ids.'] }
-  }
-
-  if (covers.length > MAX_COVERS) {
-    return { part: null, errors: [`covers has ${covers.length} entries; at most ${MAX_COVERS}.`] }
   }
 
   return { part: { ...base, kind: 'tests', covers: covers as string[] }, errors: [] }
@@ -246,9 +217,6 @@ function codeError(part: PartInput): string | null {
 function parseMoves(value: unknown): { moves: Move<RegionInput>[]; errors: string[] } {
   if (value === undefined) return { moves: [], errors: [] }
   if (!Array.isArray(value)) return { moves: [], errors: ['moves must be a list.'] }
-  if (value.length > MAX_MOVES) {
-    return { moves: [], errors: [`moves has ${value.length} entries; at most ${MAX_MOVES}.`] }
-  }
 
   const moves: Move<RegionInput>[] = []
   const errors: string[] = []
@@ -262,7 +230,6 @@ function parseMoves(value: unknown): { moves: Move<RegionInput>[]; errors: strin
 
     if (!from.ok) errors.push(...from.errors)
     if (!to.ok) errors.push(...to.errors)
-    errors.push(...lengthErrors(`${name}.note`, note, MAX_MOVE_NOTE, null))
 
     if (from.ok && to.ok) moves.push({ from: from.region, to: to.region, note })
   })

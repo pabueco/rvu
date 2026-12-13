@@ -23,7 +23,6 @@ describe('checkRegion', () => {
     expect(checkRegion(input({ firstLine: '  line 10 ' }), source())).toEqual({
       ok: true,
       region: { ...input({ firstLine: '  line 10 ' }), commit: 'abc', changed: false },
-      note: null,
     })
   })
 
@@ -33,29 +32,10 @@ describe('checkRegion', () => {
     expect(result).toMatchObject({ ok: true, region: { changed: true } })
   })
 
-  it('corrects a first line off by a few', () => {
-    const result = checkRegion(input({ firstLine: 'line 14' }), source())
-
-    expect(result).toMatchObject({
-      ok: true,
-      region: { start: 14, end: 16 },
-      note: 'firstLine of `a.ts` is at 14, not 10: corrected.',
-    })
-  })
-
-  it("refuses a first line it can't find", () => {
-    expect(checkRegion(input({ firstLine: 'nope' }), source())).toEqual({
+  it("refuses a first line that isn't at start, with the line that is", () => {
+    expect(checkRegion(input({ firstLine: 'line 14' }), source())).toEqual({
       ok: false,
-      error: "Line 10 of `a.ts` at head is `line 10`, and `nope` isn't within 30 lines of it.",
-    })
-  })
-
-  it('refuses a first line found twice', () => {
-    const text = lines.map((l, i) => (i === 11 || i === 14 ? 'x' : l)).join('\n')
-
-    expect(checkRegion(input({ firstLine: 'x' }), source({ text }))).toEqual({
-      ok: false,
-      error: 'Line 10 of `a.ts` at head is `line 10`, and `x` is on more than one line within 30 lines of it.',
+      error: 'Line 10 of `a.ts` at head is `line 10`, not `line 14`.',
     })
   })
 
@@ -78,12 +58,6 @@ describe('checkRegion', () => {
       ok: false,
       error: "Lines 98–103 aren't all in `a.ts` at head, which has 100 lines.",
     })
-  })
-
-  it('refuses a correction that leaves the file', () => {
-    const result = checkRegion(input({ start: 90, end: 99, firstLine: 'line 95' }), source())
-
-    expect(result).toMatchObject({ ok: false, error: expect.stringContaining("aren't all in") as string })
   })
 
   it('refuses a long region', () => {

@@ -77,7 +77,7 @@ describe('parsePart', () => {
 
   it('names each problem', () => {
     expect(errorOf({ ...claim, id: 'part1' })).toBe('id must be p followed by a number, like p1.')
-    expect(errorOf({ ...claim, title: 'x'.repeat(81) })).toBe('title is 81 characters; keep it to 80.')
+    expect(errorOf({ ...claim, title: ' ' })).toBe("title is missing: say what it does in the code's terms.")
     expect(errorOf({ ...claim, quote: undefined })).toBe(
       'quote is missing: a claim quotes the description word for word.',
     )

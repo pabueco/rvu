@@ -40,12 +40,15 @@ describe('parseFinding', () => {
   }
 
   it('names each problem', () => {
-    expect(error({ title: 'x'.repeat(121) })).toBe('title is 121 characters; keep it to 120.')
     expect(error({ kind: 'bugs' })).toBe('kind "bugs" isn\'t one of this review\'s kinds: Regression, Bug.')
     expect(error({ severity: 'urgent' })).toBe('severity must be "high", "medium" or "low".')
     expect(error({ regions: [] })).toBe('regions needs at least 1 entry: list the code it points at.')
     expect(error({ before: undefined })).toBe('before is missing: say what happened at BASE.')
     expect(error({ title: '   ' })).toBe('title is missing: state the problem plainly.')
+  })
+
+  it('accepts a long title', () => {
+    expect(error({ title: 'x'.repeat(500) })).toBeNull()
   })
 
   it('defaults what may be left out', () => {
@@ -171,56 +174,10 @@ describe('the tools schemas', () => {
 })
 
 const errorOf = (parsed: { ok: boolean; error?: string }) => (parsed.ok ? null : parsed.error)
-const long = (length: number) => 'x'.repeat(length)
 
-describe('length limits', () => {
-  const tooLong = (field: string, max: number) => `${field} is ${max + 1} characters; keep it to ${max}.`
-
-  it.each([
-    ['before', 600],
-    ['now', 600],
-    ['howToCheck', 400],
-    ['unconfirmed', 400],
-  ])('report_finding refuses a long %s', (field, max) => {
-    expect(errorOf(parseFinding({ ...valid, [field]: long(max + 1) }, kinds))).toBe(tooLong(field, max))
-  })
-
-  it('update_finding refuses a long or missing note', () => {
-    const update = { key: 'f1', status: 'gone', regions: [] }
-
-    expect(errorOf(parseUpdate({ ...update, note: long(401) }))).toBe(tooLong('note', 400))
-    expect(errorOf(parseUpdate(update))).toBe('note is missing: say what you found.')
-  })
-
-  it('check_thread refuses a long reason', () => {
-    const verdict = { thread: 't1', verdict: 'cant_tell', regions: [region] }
-
-    expect(errorOf(parseVerdict({ ...verdict, reason: long(201) }))).toBe(tooLong('reason', 200))
-  })
-
-  it('finish_review refuses a long summary or notCovered', () => {
-    expect(errorOf(parseFinish({ summary: long(601), notCovered: '' }))).toBe(tooLong('summary', 600))
-    expect(errorOf(parseFinish({ summary: 's', notCovered: long(301) }))).toBe(tooLong('notCovered', 300))
-  })
-
-  it('puts the limits in the schemas', () => {
-    const limits = (tool: { inputSchema: Record<string, unknown> }) =>
-      Object.fromEntries(
-        Object.entries(tool.inputSchema.properties as Record<string, { minLength?: number; maxLength?: number }>)
-          .filter(([, property]) => property.maxLength !== undefined)
-          .map(([name, property]) => [name, [property.minLength ?? 0, property.maxLength]]),
-      )
-
-    expect(limits(reportFindingTool(kinds))).toEqual({
-      title: [1, 120],
-      before: [1, 600],
-      now: [1, 600],
-      howToCheck: [1, 400],
-      unconfirmed: [0, 400],
-    })
-    expect(limits(UPDATE_FINDING_TOOL)).toEqual({ note: [1, 400] })
-    expect(limits(CHECK_THREAD_TOOL)).toEqual({ reason: [1, 200] })
-    expect(limits(FINISH_REVIEW_TOOL)).toEqual({ summary: [1, 600], notCovered: [0, 300] })
+describe('notes', () => {
+  it('update_finding needs a note', () => {
+    expect(errorOf(parseUpdate({ key: 'f1', status: 'gone', regions: [] }))).toBe('note is missing: say what you found.')
   })
 })
 

@@ -32,11 +32,8 @@ describe('mcpConfig', () => {
 })
 
 describe('toolReply', () => {
-  it('puts the notes after the text', () => {
-    expect(toolReply({ ok: true, notes: ['n'] }, 'Recorded as f1.')).toEqual({
-      text: 'Recorded as f1.\nn',
-      isError: false,
-    })
+  it('gives the text when it took the call', () => {
+    expect(toolReply({ ok: true }, 'Recorded as f1.')).toEqual({ text: 'Recorded as f1.', isError: false })
   })
 
   it('joins the errors', () => {

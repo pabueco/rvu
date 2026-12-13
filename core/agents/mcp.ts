@@ -18,14 +18,11 @@ export interface ToolReply {
   isError: boolean
 }
 
-/** "<okText>" plus notes, or the errors with isError. */
-export function toolReply(
-  result: { ok: true; notes: string[] } | { ok: false; errors: string[] },
-  okText: string,
-): ToolReply {
+/** "<okText>", or the errors with isError. */
+export function toolReply(result: { ok: true } | { ok: false; errors: string[] }, okText: string): ToolReply {
   if (!result.ok) return { text: result.errors.join('\n'), isError: true }
 
-  return { text: [okText, ...result.notes].join('\n'), isError: false }
+  return { text: okText, isError: false }
 }
 
 /** The config an agent reads to find rvu's server. */

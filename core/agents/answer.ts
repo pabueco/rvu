@@ -16,7 +16,7 @@ export interface AnswerInput {
   regions: RegionInput[]
 }
 
-const MAX_TEXT = 2000
+/** How many snippets an answer draws. */
 const MAX_REGIONS = 8
 
 export const ANSWER_TOOL: McpTool = {
@@ -26,7 +26,7 @@ export const ANSWER_TOOL: McpTool = {
   inputSchema: {
     type: 'object',
     properties: {
-      text: { type: 'string', minLength: 1, maxLength: MAX_TEXT },
+      text: { type: 'string', minLength: 1 },
       regions: { type: 'array', maxItems: MAX_REGIONS, items: REGION_SCHEMA },
     },
     required: ['text', 'regions'],
@@ -36,7 +36,7 @@ export const ANSWER_TOOL: McpTool = {
 export function parseAnswer(args: unknown): { ok: true; answer: AnswerInput } | { ok: false; error: string } {
   const input = fieldsOf(args)
   const text = typeof input.text === 'string' ? input.text : ''
-  const errors = textErrors(text)
+  const errors = text === '' ? ['text is missing: write your answer in markdown.'] : []
   const parsed = parseRegions(input.regions, 'regions', { min: 0, max: MAX_REGIONS })
   errors.push(...parsed.errors)
 
@@ -48,7 +48,7 @@ export function parseAnswer(args: unknown): { ok: true; answer: AnswerInput } | 
 export function checkAnswer(
   answer: AnswerInput,
   sourceOf: (path: string, at: Version) => RegionSource,
-): { ok: true; text: string; regions: Region[]; notes: string[] } | { ok: false; errors: string[] } {
+): { ok: true; text: string; regions: Region[] } | { ok: false; errors: string[] } {
   const checked = checkRegions(answer.regions, sourceOf)
   if (!checked.ok) return checked
 
@@ -71,11 +71,4 @@ export function answerForGitHub(answer: { text: string; regions: readonly Region
   const places = answer.regions.map((region, index) => `[${index + 1}] ${placeOfRegion(region)}`)
 
   return `${answer.text}\n\n${places.join('\n')}`
-}
-
-function textErrors(text: string): string[] {
-  if (text.length === 0) return ['text is missing: write your answer in markdown.']
-  if (text.length > MAX_TEXT) return [`text is ${text.length} characters; keep it to ${MAX_TEXT}.`]
-
-  return []
 }

@@ -53,22 +53,14 @@ export interface FinishInput {
   notCovered: string
 }
 
-const MAX_TITLE = 120
-const MAX_BEFORE_NOW = 600
-const MAX_HOW_TO_CHECK = 400
-const MAX_UNCONFIRMED = 400
-const MAX_NOTE = 400
-const MAX_REASON = 200
-const MAX_SUMMARY = 600
-const MAX_NOT_COVERED = 300
+/** How many snippets a finding or verdict draws. */
 const MAX_REGIONS = 8
 const SEVERITIES: readonly Severity[] = ['high', 'medium', 'low']
 const UPDATE_STATUSES: readonly UpdateStatus[] = ['addressed', 'still_there', 'gone', 'worse']
 
-const textSchema = (min: 0 | 1, maxLength: number, description?: string) => ({
+const textSchema = (min: 0 | 1, description?: string) => ({
   type: 'string',
   minLength: min,
-  maxLength,
   ...(description ? { description } : {}),
 })
 
@@ -89,16 +81,15 @@ export function reportFindingTool(kinds: readonly FindingKind[]): McpTool {
     inputSchema: {
       type: 'object',
       properties: {
-        title: textSchema(1, MAX_TITLE, 'The problem, stated plainly.'),
+        title: textSchema(1, 'The problem, stated plainly.'),
         kind: { type: 'string', enum: kinds.map(kind => kind.name), description: `One of: ${meanings}` },
         severity: { type: 'string', enum: SEVERITIES },
-        before: textSchema(1, MAX_BEFORE_NOW, 'What happened at BASE.'),
-        now: textSchema(1, MAX_BEFORE_NOW, 'What happens at HEAD, in the same terms.'),
+        before: textSchema(1, 'What happened at BASE.'),
+        now: textSchema(1, 'What happens at HEAD, in the same terms.'),
         regions: regionsSchema(1),
-        howToCheck: textSchema(1, MAX_HOW_TO_CHECK, 'The quickest way to see it yourself, in a sentence or two.'),
+        howToCheck: textSchema(1, 'The quickest way to see it yourself, in a sentence or two.'),
         unconfirmed: textSchema(
           0,
-          MAX_UNCONFIRMED,
           "Each step you inferred but couldn't confirm in code. Empty when every step is backed by a region.",
         ),
         thread: {
@@ -124,7 +115,7 @@ export const UPDATE_FINDING_TOOL: McpTool = {
     properties: {
       key: { type: 'string', minLength: 1 },
       status: { type: 'string', enum: UPDATE_STATUSES },
-      note: textSchema(1, MAX_NOTE),
+      note: textSchema(1),
       regions: regionsSchema(0),
     },
     required: ['key', 'status', 'note', 'regions'],
@@ -140,7 +131,7 @@ export const CHECK_THREAD_TOOL: McpTool = {
     properties: {
       thread: { type: 'string', minLength: 1 },
       verdict: { type: 'string', enum: ['doesnt_hold', 'cant_tell'] },
-      reason: textSchema(1, MAX_REASON),
+      reason: textSchema(1),
       regions: regionsSchema(1),
     },
     required: ['thread', 'verdict', 'reason', 'regions'],
@@ -154,10 +145,9 @@ export const FINISH_REVIEW_TOOL: McpTool = {
   inputSchema: {
     type: 'object',
     properties: {
-      summary: textSchema(1, MAX_SUMMARY),
+      summary: textSchema(1),
       notCovered: textSchema(
         0,
-        MAX_NOT_COVERED,
         "What you didn't cover and why, as a phrase that follows 'Didn't cover', e.g. 'admin/report.ts, which uses these helpers but isn't in this PR'. Empty when you covered everything.",
       ),
     },
@@ -179,17 +169,16 @@ export function parseFinding(args: unknown, kinds: readonly FindingKind[]): Pars
   const regions = parseRegions(input.regions, 'regions', { min: 1, max: MAX_REGIONS })
   const errors: string[] = []
 
-  errors.push(...lengthErrors('title', title, MAX_TITLE, 'state the problem plainly'))
+  errors.push(...missingErrors('title', title, 'state the problem plainly'))
 
   if (!kind) {
     errors.push(`kind "${kindName}" isn't one of this review's kinds: ${kinds.map(item => item.name).join(', ')}.`)
   }
 
   if (!severity) errors.push('severity must be "high", "medium" or "low".')
-  errors.push(...lengthErrors('before', before, MAX_BEFORE_NOW, 'say what happened at BASE'))
-  errors.push(...lengthErrors('now', now, MAX_BEFORE_NOW, 'say what happens at HEAD'))
-  errors.push(...lengthErrors('howToCheck', howToCheck, MAX_HOW_TO_CHECK, 'say how to see it yourself'))
-  errors.push(...lengthErrors('unconfirmed', unconfirmed, MAX_UNCONFIRMED, null))
+  errors.push(...missingErrors('before', before, 'say what happened at BASE'))
+  errors.push(...missingErrors('now', now, 'say what happens at HEAD'))
+  errors.push(...missingErrors('howToCheck', howToCheck, 'say how to see it yourself'))
   errors.push(...regions.errors)
 
   if (errors.length > 0 || !kind || !severity) return failed(errors)
@@ -221,7 +210,7 @@ export function parseUpdate(args: unknown): Parsed<UpdateInput> {
 
   if (key === '') errors.push('key is missing: the key of the earlier finding.')
   if (!status) errors.push('status must be "addressed", "still_there", "gone" or "worse".')
-  errors.push(...lengthErrors('note', note, MAX_NOTE, 'say what you found'))
+  errors.push(...missingErrors('note', note, 'say what you found'))
   errors.push(...regions.errors)
 
   if (errors.length > 0 || !status) return failed(errors)
@@ -239,7 +228,7 @@ export function parseVerdict(args: unknown): Parsed<VerdictInput> {
 
   if (thread === '') errors.push('thread is missing: the id of the thread in comments.json.')
   if (!verdict) errors.push('verdict must be "doesnt_hold" or "cant_tell".')
-  errors.push(...lengthErrors('reason', reason, MAX_REASON, 'say why in one sentence'))
+  errors.push(...missingErrors('reason', reason, 'say why in one sentence'))
   errors.push(...regions.errors)
 
   if (errors.length > 0 || !verdict) return failed(errors)
@@ -251,10 +240,7 @@ export function parseFinish(args: unknown): Parsed<FinishInput> {
   const input = fieldsOf(args)
   const summary = textOf(input.summary)
   const notCovered = textOf(input.notCovered)
-  const errors = [
-    ...lengthErrors('summary', summary, MAX_SUMMARY, 'say what the PR does and what you found'),
-    ...lengthErrors('notCovered', notCovered, MAX_NOT_COVERED, null),
-  ]
+  const errors = missingErrors('summary', summary, 'say what the PR does and what you found')
 
   if (errors.length > 0) return failed(errors)
 
@@ -316,12 +302,9 @@ export const textOf = (value: unknown) => (typeof value === 'string' ? value : '
 
 const textOrNull = (value: unknown) => (typeof value === 'string' && value !== '' ? value : null)
 
-/** What's wrong with a text field's length. `missingHint` is null for a field that may be empty. */
-export function lengthErrors(name: string, text: string, max: number, missingHint: string | null): string[] {
-  if (text.trim() === '' && missingHint !== null) return [`${name} is missing: ${missingHint}.`]
-  if (text.length > max) return [`${name} is ${text.length} characters; keep it to ${max}.`]
-
-  return []
+/** A required text field left empty, with a hint at what goes in it. */
+export function missingErrors(name: string, text: string, hint: string): string[] {
+  return text.trim() === '' ? [`${name} is missing: ${hint}.`] : []
 }
 
 export const failed = (errors: string[]): { ok: false; error: string } => ({ ok: false, error: errors.join('\n') })

@@ -23,10 +23,10 @@ export interface RegionSource {
   changed: ReadonlySet<number>
 }
 
-export type RegionCheck = { ok: true; region: Region; note: string | null } | { ok: false; error: string }
+export type RegionCheck = { ok: true; region: Region } | { ok: false; error: string }
 
+/** A snippet shows the whole region, so it stays short. */
 export const MAX_REGION_LINES = 80
-export const FIRST_LINE_SEARCH = 30
 
 const squash = (line: string) => line.replace(/\s+/g, '')
 
@@ -45,46 +45,27 @@ export function checkRegion(input: RegionInput, source: RegionSource): RegionChe
   const lines = source.text.replace(/\n$/, '').split('\n')
   if (!isInside(lines, start, end)) return refuse(outsideError(input, lines.length))
 
-  const first = squash(input.firstLine)
-  if (squash(lines[start - 1] ?? '') === first) return accept(input, source, null)
+  const there = lines[start - 1] ?? ''
+  if (squash(there) !== squash(input.firstLine)) {
+    return refuse(`Line ${start} of \`${path}\` at ${at} is \`${there.trim()}\`, not \`${input.firstLine.trim()}\`.`)
+  }
 
-  const found = linesNear(lines, start).filter(line => squash(lines[line - 1] ?? '') === first)
-  const near = `\`${input.firstLine.trim()}\``
-  const where = `Line ${start} of \`${path}\` at ${at} is \`${(lines[start - 1] ?? '').trim()}\``
-  if (found.length === 0) return refuse(`${where}, and ${near} isn't within ${FIRST_LINE_SEARCH} lines of it.`)
-  if (found.length > 1)
-    return refuse(`${where}, and ${near} is on more than one line within ${FIRST_LINE_SEARCH} lines of it.`)
-
-  const moved = { ...input, start: found[0] as number, end: (found[0] as number) + length - 1 }
-  if (!isInside(lines, moved.start, moved.end)) return refuse(outsideError(moved, lines.length))
-
-  return accept(moved, source, `firstLine of \`${path}\` is at ${moved.start}, not ${start}: corrected.`)
+  return accept(input, source)
 }
 
 const refuse = (error: string): RegionCheck => ({ ok: false, error })
 
-function accept(input: RegionInput, source: RegionSource, note: string | null): RegionCheck {
+function accept(input: RegionInput, source: RegionSource): RegionCheck {
   let changed = false
   for (let line = input.start; line <= input.end; line++) changed ||= source.changed.has(line)
 
-  return { ok: true, region: { ...input, commit: source.commit, changed }, note }
+  return { ok: true, region: { ...input, commit: source.commit, changed } }
 }
 
 const isInside = (lines: string[], start: number, end: number) => start >= 1 && end >= start && end <= lines.length
 
 const outsideError = ({ path, at, start, end }: RegionInput, lineCount: number) =>
   `Lines ${start}–${end} aren't all in \`${path}\` at ${at}, which has ${lineCount} lines.`
-
-/** The line numbers within the search distance of `line`, that are in the file. */
-function linesNear(lines: string[], line: number): number[] {
-  const from = Math.max(1, line - FIRST_LINE_SEARCH)
-  const to = Math.min(lines.length, line + FIRST_LINE_SEARCH)
-
-  return Array.from({ length: to - from + 1 }, (_, i) => from + i)
-}
-
-const MAX_ROLE = 80
-const MAX_FIRST_LINE = 400
 
 /** The schema of one entry in a tool's `regions`. */
 export const REGION_SCHEMA = {
@@ -94,11 +75,10 @@ export const REGION_SCHEMA = {
     at: { type: 'string', enum: ['base', 'head'] },
     start: { type: 'integer', minimum: 1 },
     end: { type: 'integer', minimum: 1 },
-    firstLine: { type: 'string', minLength: 1, maxLength: MAX_FIRST_LINE },
+    firstLine: { type: 'string', minLength: 1 },
     role: {
       type: 'string',
       minLength: 1,
-      maxLength: MAX_ROLE,
       description: 'Why this code is involved, in a few words',
     },
   },
@@ -112,11 +92,11 @@ export const fieldsOf = (value: unknown): Record<string, unknown> =>
 export function parseRegions(
   value: unknown,
   field: string,
-  limits: { min: number; max: number },
+  limits: { min: number; max?: number },
 ): { regions: RegionInput[]; errors: string[] } {
   if (!Array.isArray(value)) return { regions: [], errors: [`${field} is missing: list the code it points at.`] }
 
-  if (value.length > limits.max) {
+  if (limits.max !== undefined && value.length > limits.max) {
     return { regions: [], errors: [`${field} has ${value.length} entries; at most ${limits.max}.`] }
   }
 
@@ -141,19 +121,13 @@ export function parseRegions(
 export function checkRegions(
   regions: readonly RegionInput[],
   sourceOf: (path: string, at: Version) => RegionSource,
-): { ok: true; regions: Region[]; notes: string[] } | { ok: false; errors: string[] } {
+): { ok: true; regions: Region[] } | { ok: false; errors: string[] } {
   const checks = regions.map(region => checkRegion(region, sourceOf(region.path, region.at)))
 
   const errors = checks.flatMap(check => (check.ok ? [] : [check.error]))
   if (errors.length > 0) return { ok: false, errors }
 
-  const accepted = checks.flatMap(check => (check.ok ? [check] : []))
-
-  return {
-    ok: true,
-    regions: accepted.map(check => check.region),
-    notes: accepted.flatMap(check => (check.note ? [check.note] : [])),
-  }
+  return { ok: true, regions: checks.flatMap(check => (check.ok ? [check.region] : [])) }
 }
 
 const lineNumber = (value: unknown) =>
@@ -178,17 +152,8 @@ export function parseRegion(
   if (start === null) errors.push(`${name}.start must be a line number from 1.`)
   if (end === null) errors.push(`${name}.end must be a line number from 1.`)
 
-  if (firstLine === '') {
-    errors.push(`${name}.firstLine is missing: copy the region's first line.`)
-  } else if (firstLine.length > MAX_FIRST_LINE) {
-    errors.push(`${name}.firstLine is ${firstLine.length} characters; keep it to ${MAX_FIRST_LINE}.`)
-  }
-
-  if (role === '') {
-    errors.push(`${name}.role is missing: say in a few words why the region is involved.`)
-  } else if (role.length > MAX_ROLE) {
-    errors.push(`${name}.role is ${role.length} characters; keep it to ${MAX_ROLE}.`)
-  }
+  if (firstLine === '') errors.push(`${name}.firstLine is missing: copy the region's first line.`)
+  if (role === '') errors.push(`${name}.role is missing: say in a few words why the region is involved.`)
 
   if (errors.length > 0 || at === null || start === null || end === null) return { ok: false, errors }
 
