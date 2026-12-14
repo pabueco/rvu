@@ -71,10 +71,13 @@ export async function highlightCodeBlocks(root: Element, theme: string) {
   }
 }
 
-/** A fence's class, GitHub's class on the block around it, or a `lang` as GitHub gives languages it doesn't color. */
+/**
+ * A fence's class, GitHub's class on the block around it, or a `lang` as GitHub gives languages it doesn't color.
+ * GitHub names a scope, whose first part is the language: `source-ts`, `text-html-basic`, `source-css-scss`.
+ */
 export function codeBlockLanguage(pre: Element): string {
   const fence = pre.querySelector('code')?.className.match(/\blanguage-(\S+)/)
-  const github = pre.closest('.highlight')?.className.match(/\bhighlight-source-(\S+)/)
+  const github = pre.closest('.highlight')?.className.match(/\bhighlight-(?:source|text)-([^\s-]+)/)
   return fence?.[1] ?? github?.[1] ?? pre.getAttribute('lang') ?? 'text'
 }
 

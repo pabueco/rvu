@@ -170,6 +170,11 @@ describe('codeBlockLanguage', () => {
   it.each([
     ['a fence', '<pre><code class="language-ts">a</code></pre>', 'ts'],
     ["GitHub's highlighted block", '<div class="highlight highlight-source-python"><pre>a</pre></div>', 'python'],
+    [
+      "GitHub's block for a markup language",
+      '<div class="highlight highlight-text-html-basic"><pre>a</pre></div>',
+      'html',
+    ],
     ["a preview's block", '<pre lang="rust"><code>a</code></pre>', 'rust'],
     ['a block without one', '<pre>a</pre>', 'text'],
   ])('reads the language of %s', (_name, html, language) => {
