@@ -59,4 +59,18 @@ describe('renderDocument', () => {
   it('keeps web images as they are', () => {
     expect(render('![w](https://example.com/a.png)').html).toContain('src="https://example.com/a.png"')
   })
+
+  it('keeps data images as they are', () => {
+    expect(render('![d](data:image/png;base64,AAAA)').html).toContain('src="data:image/png;base64,AAAA"')
+  })
+
+  it('decodes the file name of a local image', () => {
+    expect(render('![d](<my img.png>)').html).toContain('data-local-src="/docs/my img.png"')
+  })
+
+  it('drops the query and hash of a local image', () => {
+    const { html } = render('![d](a.png?x=1#top)')
+
+    expect(html).toContain('data-local-src="/docs/a.png"')
+  })
 })

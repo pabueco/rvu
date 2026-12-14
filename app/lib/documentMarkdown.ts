@@ -24,7 +24,8 @@ export interface RenderedDocument {
   headings: DocumentHeading[]
 }
 
-const WEB_SOURCE = /^https?:/i
+// A scheme (http:, data:, blob:, ...) or a protocol-relative `//host` is not a file path.
+const REMOTE_SOURCE = /^[a-z][a-z0-9+.-]*:|^\/\//i
 const HEADING_DEPTHS: Record<string, 2 | 3 | undefined> = { h2: 2, h3: 3 }
 
 /** Joins a relative path onto a folder, resolving `.` and `..` segments. */
@@ -70,9 +71,9 @@ function collectHeading(element: Element, headings: DocumentHeading[]) {
 
 function moveLocalImage(element: Element, folder: string) {
   const source = element.properties.src
-  if (element.tagName !== 'img' || typeof source !== 'string' || WEB_SOURCE.test(source)) return
+  if (element.tagName !== 'img' || typeof source !== 'string' || REMOTE_SOURCE.test(source)) return
 
-  element.properties['dataLocalSrc'] = resolvePath(folder, source)
+  element.properties['dataLocalSrc'] = resolvePath(folder, decodeURI(source.replace(/[?#].*$/, '')))
   delete element.properties.src
 }
 
