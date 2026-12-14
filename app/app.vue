@@ -17,6 +17,8 @@ if (!isPanel) {
   useStackNames()
   useMenuBar()
   useActionRuns()
+  useAgentQuestions()
+  useAgentReviews()
   useEditor()
   useCodeDisplay()
   useWorktrees()

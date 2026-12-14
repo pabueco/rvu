@@ -1,4 +1,6 @@
 import type { Action } from '@core/actions/action'
+import type { Agent } from '@core/agents/agent'
+import type { ReviewType } from '@core/agents/reviewType'
 import { DEFAULT_APPROVAL_RULES } from '@core/domain/approval'
 import type { LinkRule } from '@core/domain/commentLinks'
 import { DEFAULT_EDITOR, editorSettingFrom, type EditorSetting } from '@core/domain/editor'
@@ -11,6 +13,7 @@ import type { PeopleFilter } from '@core/views/activity'
 import type { ActivityCategory } from '@core/views/activityLines'
 import type { OverviewSort } from '@core/views/overview'
 import type { RoleFilter } from '@core/views/roleFilter'
+import type { AgentSegment } from '@core/views/selection'
 import { DEFAULT_CODE_DISPLAY, storedCodeDisplay, type CodeDisplay } from '~/lib/codeDisplay'
 import { clampSize, CONTENT_MAX_WIDTH, CONTENT_TEXT_SIZE, IMAGE_MAX_WIDTH, UI_ZOOM } from '~/lib/displaySize'
 import { persistedSetting } from './persistedSetting'
@@ -78,6 +81,12 @@ export const imageMaxWidthPreference = persistedSetting('imageMaxWidth', IMAGE_M
   normalize: next => clampSize(next, IMAGE_MAX_WIDTH),
 })
 export const showInMenuBarPreference = persistedSetting('showInMenuBar', true)
+export const agentsPreference = persistedSetting<Agent[]>('agents', [])
+export const reviewTypesPreference = persistedSetting<ReviewType[]>('reviewTypes', [])
+/** As picked. Questions use the first agent when it's unset or gone. */
+export const questionAgentPreference = persistedSetting<string | null>('questionAgent', null)
+/** The user's command that opens an agent's session in a terminal. Empty: sessions can only be copied. */
+export const terminalCommandPreference = persistedSetting('terminalCommand', '')
 
 const workspacePreferences = [
   checkoutsPreference,
@@ -109,6 +118,10 @@ const workspacePreferences = [
   contentMaxWidthPreference,
   imageMaxWidthPreference,
   showInMenuBarPreference,
+  agentsPreference,
+  reviewTypesPreference,
+  questionAgentPreference,
+  terminalCommandPreference,
 ]
 
 /** The workspace's settings, one after another. */
@@ -130,6 +143,8 @@ export const notificationsPreference = persistedSetting('notifications', DEFAULT
 })
 export const actionsPreference = persistedSetting<Action[]>('actions', [])
 export const runPanelCollapsedPreference = persistedSetting('runPanelCollapsed', false)
+/** The Agent tab's last segment, which every PR opens on. */
+export const agentSegmentPreference = persistedSetting<AgentSegment>('agentSegment', 'findings')
 export const autoSendPreference = persistedSetting('autoSendAfterPush', false)
 export const filesSourcePreference = persistedSetting<FileSource>('filesSource', 'remote')
 /** How stack names should read. Empty means the default. */

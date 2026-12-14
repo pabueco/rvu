@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { diffSince, fileVersions, sinceFile } from './diffSince'
+import { diffSince, fileVersions, hunksBetween, sinceFile } from './diffSince'
 import type { Compared } from './changeUnderThread'
 import type { FileChange } from './prFiles'
 
@@ -91,6 +91,23 @@ describe('diffSince', () => {
     const result = diffSince({ merged: 'a\n', oldHead: 'a\n', newHead: 'b\n' })
 
     expect(result.patch.startsWith('@@')).toBe(true)
+  })
+})
+
+describe('hunksBetween', () => {
+  it('hunksBetween numbers lines from where the texts start', () => {
+    expect(hunksBetween('a\nb\nc\n', 'a\nB\nc\n', { old: 40, new: 1 })).toBe('@@ -40,3 +1,3 @@\n a\n-b\n+B\n c')
+    expect(hunksBetween('a\nb\nc\n', 'a\nB\nc\n')).toBe('@@ -1,3 +1,3 @@\n a\n-b\n+B\n c')
+  })
+
+  it('can ignore whitespace around lines and CRLF, so a re-indented move shows only what changed', () => {
+    const before = '  a\r\n  b\r\n  c\r\n'
+    const after = 'a  \nB\nc\n'
+
+    expect(hunksBetween(before, after, { old: 1, new: 1 }, { ignoreWhitespace: true })).toBe(
+      '@@ -1,3 +1,3 @@\n a  \n-  b\n+B\n c',
+    )
+    expect(hunksBetween(before, after, { old: 1, new: 1 }, { ignoreWhitespace: false })).toContain('-  a')
   })
 })
 

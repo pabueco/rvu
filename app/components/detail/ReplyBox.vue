@@ -19,6 +19,7 @@ const props = defineProps<{
 }>()
 const { snapshots } = useWorkspace()
 const { setReplyPlacement } = usePreferences()
+const { panel } = useAgentQuestions()
 const { drafts, updateText, flushText, replaceInDraft, unqueueThreadDraft, setResolveOnSend, discard } = useDrafts()
 const commands = usePrCommands()
 
@@ -112,6 +113,12 @@ watch(body, value => {
 
 onBeforeUnmount(() => void flushText(key.value))
 
+/** Beside the thread's agent panel, the reply stays below the thread wherever it's set to go. */
+const canMove = computed(() => {
+  const open = panel.value
+  return !(open?.kind === 'thread' && open.threadKey === key.value)
+})
+
 /** In the diff, the editor shows while it's used or holds a draft, and is one line otherwise. */
 const box = ref<HTMLElement | null>(null)
 const { composing, onFocusOut, onEscape } = useComposing(box)
@@ -123,13 +130,22 @@ async function startComposing() {
   editor.value?.focus()
 }
 
-const { focusRequest, quoteRequest } = useThreadNavigation()
+const { focusRequest, quoteRequest, appendRequest } = useThreadNavigation()
 // The reply shortcut is for the thread open in Conversation, not the many boxes in a diff.
 watch(focusRequest, () => {
   if (!props.inDiff) editor.value?.focus()
 })
 watch(quoteRequest, request => {
   if (request?.threadKey === key.value) editor.value?.appendBlock(quoteBlock(request.text))
+})
+// Taken here, so the text goes in through the editor. In a diff, the box opens for it first.
+watch(appendRequest, async request => {
+  if (request?.threadKey !== key.value || !canReply.value) return
+
+  appendRequest.value = null
+  if (props.inDiff) composing.value = true
+  await nextTick()
+  editor.value?.appendBlock(request.text)
 })
 </script>
 
@@ -182,7 +198,7 @@ watch(quoteRequest, request => {
           />
         </template>
 
-        <template v-else #tools>
+        <template v-else-if="canMove" #tools>
           <AppTooltip
             shortcut="toggleReplyPlacement"
             :text="side ? 'Move reply below the thread' : 'Move reply to the right'"

@@ -1,4 +1,6 @@
 import { parseGitDiff, remoteFor } from '@adapters/git/localPr'
+import type { Region } from '@core/agents/regions'
+import { clipPatch } from '@core/domain/diffHunk'
 import type { FileChange } from '@core/domain/prFiles'
 import type { History } from '@core/views/threadChanges'
 import {
@@ -122,6 +124,18 @@ export function historyOf(repo: string): CheckoutHistory {
   }
 
   return history
+}
+
+/** The PR's diff from `base` to `head`, clipped to the region's lines: null when they're in no hunk. */
+export async function regionHunk(
+  repo: string,
+  base: string,
+  head: string,
+  { path, at, start, end }: Pick<Region, 'path' | 'at' | 'start' | 'end'>,
+): Promise<string | null> {
+  const files = await historyOf(repo).diff(base, head)
+  const patch = files.find(file => file.path === path)?.patch
+  return patch ? clipPatch(patch, at === 'head' ? 'new' : 'old', start, end) : null
 }
 
 /** Forgets every read, so a story never answers from an earlier story's. */

@@ -3,6 +3,7 @@ import {
   changesUnderThread,
   pushSteps,
   type Compared,
+  type LineRegion,
   type PushStep,
   type StepVerdict,
 } from '../domain/changeUnderThread'
@@ -198,4 +199,33 @@ export async function loadThreadChanges(
 
 function unavailable(error: unknown, side: 'older' | 'newer'): StepVerdict {
   return { kind: 'unavailable', reason: compareFailure(error, side) }
+}
+
+/** What the pushes since `from` did to the lines. Null when the PR's head is still `from.head`. */
+export async function loadRegionChange(
+  s: PullSnapshot,
+  path: string,
+  lines: LineRegion,
+  from: SinceHead,
+  history: History,
+  parentHeads: ParentHeads,
+): Promise<StepVerdict | null> {
+  if (s.pr.headOid === from.head) return null
+
+  const now = { head: s.pr.headOid, at: prPushes(s).at(-1)?.at ?? from.at }
+  let compared: SideResults
+  try {
+    compared = await compareSides(s, [from, now], history, parentHeads)
+  } catch (error) {
+    return unavailable(error, 'newer')
+  }
+
+  const older = compared(from)
+  const newer = compared(now)
+  if (older.status === 'rejected') return unavailable(older.reason, 'older')
+  if (newer.status === 'rejected') return unavailable(newer.reason, 'newer')
+
+  const step = { key: 'region', before: from.head, after: now.head, at: now.at }
+  const verdicts = changesUnderThread(path, lines, [{ step, older: older.value, newer: newer.value }])
+  return verdicts.get(step.key)!
 }

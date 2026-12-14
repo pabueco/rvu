@@ -29,6 +29,13 @@ const copy = computed(() =>
     : { description: 'Quitting stops them.', confirm: 'Quit' },
 )
 
+// Quitting counts agents' runs too, so the title names both.
+const title = computed(() =>
+  shown.value?.running === 1
+    ? 'An action or agent is still running'
+    : `${shown.value?.running} actions and agents are still running`,
+)
+
 let stopListening: (() => void) | null = null
 onMounted(async () => {
   stopListening = await onQuitRequested(running => {
@@ -61,11 +68,7 @@ async function proceed() {
 </script>
 
 <template>
-  <UModal
-    v-model:open="open"
-    :title="shown?.running === 1 ? 'An action is still running' : `${shown?.running} actions are still running`"
-    :description="copy.description"
-  >
+  <UModal v-model:open="open" :title="title" :description="copy.description">
     <template #footer>
       <div class="flex w-full justify-end gap-2">
         <UButton label="Cancel" color="neutral" variant="ghost" :disabled="proceeding" @click="open = false" />

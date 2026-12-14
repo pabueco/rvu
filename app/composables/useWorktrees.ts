@@ -1,6 +1,7 @@
 import { parseWorktrees, parseWorktreeStatus } from '@adapters/git/worktrees'
 import type { PullRequest } from '@core/domain/types'
 import { prOf, worktreeOf, type LocalWorktree } from '@core/domain/worktrees'
+import { agentWorktreesRoot } from '~/platform/agents'
 import { gitWorktrees, gitWorktreeStatus } from '~/platform/tauri'
 import { REFOCUS_AFTER_MS } from '~/lib/time'
 import { usePreferences } from './usePreferences'
@@ -13,6 +14,13 @@ const worktrees = shallowRef<Record<string, LocalWorktree[]>>({})
 /** A refresh asked for while one runs gets that one, as both would read the same. */
 const refreshing = new Map<string, Promise<void>>()
 let focusRefreshedAt = 0
+/** Where rvu keeps its agents' worktrees, which are left out. It never changes, so it's asked once. */
+let ownRoot: Promise<string | null> | null = null
+
+function ownWorktreesRoot(): Promise<string | null> {
+  ownRoot ??= agentWorktreesRoot().catch(() => null)
+  return ownRoot
+}
 
 /** Each worktree's commits are counted against its PR's head, as the Files tab counts them. */
 async function readWorktrees(repo: string): Promise<LocalWorktree[]> {
@@ -23,7 +31,7 @@ async function readWorktrees(repo: string): Promise<LocalWorktree[]> {
   const raw = await gitWorktrees(checkout).catch(() => null)
   const prs = [...snapshots.value.values()].filter(s => s.pr.repo === repo).map(s => s.pr)
   return Promise.all(
-    parseWorktrees(raw ?? '').map(async worktree => {
+    parseWorktrees(raw ?? '', await ownWorktreesRoot()).map(async worktree => {
       const status = await gitWorktreeStatus(worktree.path, prOf(worktree, prs)?.headOid ?? null).catch(() => null)
       return { ...worktree, repo, ...parseWorktreeStatus(status) }
     }),
@@ -77,7 +85,7 @@ async function checkedOutIn(pr: PullRequest): Promise<string | null> {
   if (!checkout) return null
   const raw = await gitWorktrees(checkout).catch(() => null)
   void refresh(pr.repo)
-  return worktreeOf(parseWorktrees(raw ?? ''), pr)?.path ?? null
+  return worktreeOf(parseWorktrees(raw ?? '', await ownWorktreesRoot()), pr)?.path ?? null
 }
 
 /** Where the PR's code is: the worktree it's checked out in, or else the repo's checkout. Null without a checkout. */

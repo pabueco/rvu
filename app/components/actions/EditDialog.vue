@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { validateAction, type Action, type ActionMode } from '@core/actions/action'
+import { PR_VARIABLES } from '@core/actions/env'
 import { ACTION_MODES } from '~/lib/actionModes'
 import { ACTION_PRESETS } from '~/lib/actionPresets'
 import { errorText } from '~/lib/errorText'
+import { insertAtCursor } from '~/lib/insertAtCursor'
 
 // Makes or changes an action. Saving writes the list at once, like the PR links do.
 const { actionEdit } = useAppDialogs()
@@ -68,16 +70,14 @@ function applyPreset(picked: string) {
 /** Repos that are gone stay listed while the action still names them, so saving doesn't drop them unseen. */
 const repoItems = computed(() => [...new Set([...repos.value, ...scope.value])].sort())
 
-/** Puts the variable at the cursor, quoted, so a value with spaces stays one word. */
+/** Puts the variable at the cursor. */
 function insertVariable(variable: string) {
-  const text = `"$${variable}"`
-  const area = commandInput.value?.textareaRef
-  const start = area?.selectionStart ?? command.value.length
-  const end = area?.selectionEnd ?? command.value.length
-  command.value = command.value.slice(0, start) + text + command.value.slice(end)
+  const area = commandInput.value?.textareaRef ?? null
+  const inserted = insertAtCursor(area, command.value, variable)
+  command.value = inserted.value
   void nextTick(() => {
     area?.focus()
-    area?.setSelectionRange(start + text.length, start + text.length)
+    area?.setSelectionRange(inserted.cursor, inserted.cursor)
   })
 }
 
@@ -135,7 +135,7 @@ async function save() {
 
         <UFormField label="Command">
           <template #hint>
-            <ActionsVariablesPopover @insert="insertVariable" />
+            <ActionsVariablesPopover :variables="PR_VARIABLES" @insert="insertVariable" />
           </template>
           <UTextarea
             ref="commandInput"

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { actorName, capitalizeFirst, plural } from './words'
+import { actorName, capitalizeFirst, plural, shortSha } from './words'
 
 describe('plural', () => {
   it('takes an irregular plural', () => {
@@ -39,5 +39,11 @@ describe('actorName', () => {
     expect(actorName('ME', 'me')).toBe('You')
     expect(actorName('linus', 'me')).toBe('linus')
     expect(actorName(undefined, 'me')).toBe('Someone')
+  })
+})
+
+describe('shortSha', () => {
+  it('keeps a commit’s first seven characters', () => {
+    expect(shortSha('9be012a5c31')).toBe('9be012a')
   })
 })

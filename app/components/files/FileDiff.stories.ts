@@ -1,21 +1,27 @@
 import preview from '../../../.storybook/preview'
 import {
   API,
+  agents,
   exportMerge,
   fileTexts,
   parentPushMissing,
   prFiles,
   prFilesHistory,
   prs,
+  questions,
+  questionsHistory,
   reviewedFiles,
   reviewedThenPushed,
   sendingComment,
   sendingCommentDraft,
   snapshots,
+  writingCommentDraft,
   type SummaryFixture,
 } from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
 import { withWorkspace } from '../../../.storybook/workspace'
+import { agentsPreference } from '~/composables/preferences/settings'
+import { useAgentQuestions } from '~/composables/useAgentQuestions'
 import { useFiles } from '~/composables/useFiles'
 import FileDiff from './FileDiff.vue'
 
@@ -57,6 +63,33 @@ export const CommentSending = meta.story({
     withWorkspace({
       snapshots: [...snapshots.filter(s => s.pr.key !== sendingComment.pr.key), sendingComment],
       drafts: [sendingCommentDraft],
+    }),
+    picked('server/export.ts'),
+  ],
+})
+
+/** A comment being written on lines 9–12, which Ask agent would send to the agent instead. */
+export const WritingAComment = meta.story({
+  decorators: [
+    withWorkspace({ drafts: [writingCommentDraft], setup: () => void agentsPreference.set(agents) }),
+    picked('server/export.ts'),
+  ],
+})
+
+/** A question on line 5, answered, open beside the file. */
+export const AgentPanelOnLines = meta.story({
+  decorators: [
+    withWorkspace({
+      history: questionsHistory,
+      questions: [questions.answeredOnLines],
+      setup: () => {
+        void agentsPreference.set(agents)
+        useAgentQuestions().openPanel({
+          kind: 'lines',
+          prKey: prs.rateLimit.key,
+          conversationId: questions.answeredOnLines.id,
+        })
+      },
     }),
     picked('server/export.ts'),
   ],

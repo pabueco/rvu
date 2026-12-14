@@ -7,6 +7,7 @@ import type { EditorLaunch } from '@core/domain/editor'
 import type { Draft } from '@core/drafts/drafts'
 import type { SeenHeads } from '@core/domain/startingPoint'
 import type { PullSnapshot } from '@core/domain/types'
+import { FakeAgents } from './fakeAgents'
 import { FakeGit } from './fakeGit'
 import { FakeGitHub } from './fakeGitHub'
 import { FakeLlm } from './fakeLlm'
@@ -34,6 +35,7 @@ export interface World {
   github: FakeGitHub
   git: FakeGit
   runs: FakeRuns
+  agents: FakeAgents
   llm: FakeLlm
   updater: FakeUpdater
   toasts: ToastRecord[]
@@ -41,10 +43,14 @@ export interface World {
   opened: string[]
   /** How the editor was started each time, which says the file and line it went to. */
   editorLaunches: EditorLaunch[]
+  /** The variables the editor command got each time. */
+  editorEnvs: Record<string, string>[]
   /** What the native folder picker returns, or null when it is cancelled. */
   chosenFolder: string | null
   /** What was copied to the clipboard. */
   copied: string[]
+  /** Set to make copying fail with it, as a clipboard the app can't write to does. */
+  copyError: Error | null
   notifications: { id?: number; title: string; body?: string }[]
   /** What the app registered to hear about clicks on notifications, once it has. */
   notificationClicked: ((id: number | undefined) => void) | null
@@ -79,13 +85,16 @@ export function createWorld(): World {
     github: new FakeGitHub(),
     git: new FakeGit(),
     runs: new FakeRuns(),
+    agents: new FakeAgents(),
     llm: new FakeLlm(),
     updater: new FakeUpdater(),
     toasts: [],
     opened: [],
     chosenFolder: null,
     copied: [],
+    copyError: null,
     editorLaunches: [],
+    editorEnvs: [],
     notifications: [],
     notificationClicked: null,
     eventHandlers: new Map(),

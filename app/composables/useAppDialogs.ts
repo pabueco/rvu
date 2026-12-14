@@ -1,4 +1,6 @@
 import type { Action } from '@core/actions/action'
+import type { Agent } from '@core/agents/agent'
+import type { ReviewType } from '@core/agents/reviewType'
 import type { RuleDraft } from '@core/domain/commentLinks'
 
 /** Asks before stopping the runs that are going, to quit or to restart into an update. */
@@ -10,7 +12,7 @@ export interface StopRunsRequest {
 }
 
 export type SettingsPane =
-  'general' | 'notifications' | 'appearance' | 'replying' | 'code' | 'people' | 'links' | 'actions' | 'repos'
+  'general' | 'notifications' | 'appearance' | 'replying' | 'code' | 'people' | 'links' | 'actions' | 'agents' | 'repos'
 
 const settingsOpen = ref(false)
 /** Kept while Settings is closed, so it opens where it was left. */
@@ -23,6 +25,10 @@ const addRepoOpen = ref(false)
 const linkRuleEdit = shallowRef<{ draft: RuleDraft; ruleId: string | null } | null>(null)
 /** An action being made, or changed when there is one. */
 const actionEdit = shallowRef<{ action: Action | null } | null>(null)
+/** An agent being made, or changed when there is one. */
+const agentEdit = shallowRef<{ agent: Agent | null } | null>(null)
+/** A review type being made, or changed when there is one. */
+const reviewTypeEdit = shallowRef<{ type: ReviewType | null } | null>(null)
 const stopRunsRequest = shallowRef<StopRunsRequest | null>(null)
 /** Asks before discarding the viewer's pending review, from either list of its comments. */
 const discardReviewOpen = ref(false)
@@ -44,6 +50,8 @@ export function useAppDialogs() {
     addRepoOpen,
     linkRuleEdit,
     actionEdit,
+    agentEdit,
+    reviewTypeEdit,
     stopRunsRequest,
     discardReviewOpen,
   }

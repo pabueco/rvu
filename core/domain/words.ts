@@ -14,3 +14,8 @@ export const actorName = (login: string | undefined, viewerLogin: string) =>
  */
 export const capitalizeFirst = (text: string) =>
   text.replace(/^(\p{P}*)(\p{L})/u, (_, lead: string, letter: string) => lead + letter.toUpperCase())
+
+const SHORT_SHA_LENGTH = 7
+
+/** "9be012a": a commit as people read it. */
+export const shortSha = (sha: string) => sha.slice(0, SHORT_SHA_LENGTH)

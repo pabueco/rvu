@@ -1,7 +1,11 @@
 import type { BadgeProps } from '@nuxt/ui'
+import type { TurnStatus } from '@core/agents/conversation'
+import type { DismissReason } from '@core/agents/findings'
+import type { FitKind, PartKind } from '@core/agents/parts'
 import type { PrState } from '@core/domain/prStatus'
 import type { CheckKind, ReviewVerdict } from '@core/domain/types'
 import type { DraftStatus } from '@core/drafts/drafts'
+import type { FindingMark } from '@core/views/findingList'
 import type { StageRow } from '@core/views/syncProgress'
 import type { ActivityCategory, ActivityLine } from '@core/views/activityLines'
 
@@ -110,3 +114,58 @@ export const STARTING_POINT_BADGES = {
   looked: { icon: 'i-lucide-eye', color: 'neutral', text: 'text-dimmed' },
   restacked: { icon: 'i-lucide-git-branch', color: 'neutral', text: 'text-dimmed' },
 } as const satisfies Record<string, Badge>
+
+/** The one icon for an agent, wherever the app shows one. */
+export const AGENT_ICON = 'i-lucide-bot'
+
+/** The one icon for an agent's review, wherever what it said shows. */
+export const REVIEW_ICON = 'i-lucide-list-checks'
+
+/** A message to the agent being answered, or ended without its answer. As a run's, which these are. */
+export const TURN_BADGES = {
+  running: { icon: 'i-lucide-loader-circle', color: 'neutral', text: 'text-muted animate-spin' },
+  failed: { icon: 'i-lucide-circle-x', color: 'error', text: 'text-error' },
+  stopped: { icon: 'i-lucide-circle-slash', color: 'neutral', text: 'text-muted' },
+  interrupted: { icon: 'i-lucide-circle-alert', color: 'warning', text: 'text-warning' },
+} as const satisfies Partial<Record<TurnStatus, Badge>>
+
+/** What was done with a finding, as the line under its Ask box starts. */
+export const FINDING_DECISION_BADGES = {
+  agreed: { icon: 'i-lucide-check', color: 'neutral', text: 'text-muted' },
+  dismissed: { icon: 'i-lucide-x', color: 'neutral', text: 'text-muted' },
+} as const satisfies Record<string, Badge>
+
+/** Why a finding was dismissed, as its chips show it. */
+export const DISMISS_REASON_BADGES = {
+  wrong: { icon: 'i-lucide-circle-x', color: 'neutral', text: 'text-muted' },
+  'doesnt-matter': { icon: 'i-lucide-circle-minus', color: 'neutral', text: 'text-muted' },
+  'out-of-scope': { icon: 'i-lucide-circle-arrow-out-up-right', color: 'neutral', text: 'text-muted' },
+} as const satisfies Record<DismissReason, Badge>
+
+/** What a later review saw that a finding's pane calls out. */
+export const FINDING_STATUS_BADGES = {
+  addressed: { icon: 'i-lucide-circle-check', color: 'neutral', text: 'text-muted' },
+} as const satisfies Record<string, Badge>
+
+/** A finding row's mark, from the looks the pane and drafts already give these: a draft is the viewer's unsent writing. */
+export const FINDING_MARK_BADGES = {
+  draft: DRAFT_BADGES.held,
+  agreed: FINDING_DECISION_BADGES.agreed,
+  addressed: FINDING_STATUS_BADGES.addressed,
+  dismissed: FINDING_DECISION_BADGES.dismissed,
+} as const satisfies Record<FindingMark, Badge>
+
+/** How well the code does what a claim says. Neutral: Partly and Missing stand out by tone, as no color means this. */
+export const FIT_BADGES = {
+  matches: { icon: 'i-lucide-circle-check', color: 'neutral', text: 'text-muted' },
+  partly: { icon: 'i-lucide-contrast', color: 'neutral', text: 'text-toned' },
+  missing: { icon: 'i-lucide-circle-dashed', color: 'neutral', text: 'text-toned' },
+} as const satisfies Record<FitKind, Badge>
+
+/** A part of a review's map, by its kind. A claim's row leads with its number instead. */
+export const PART_ICONS = {
+  claim: 'i-lucide-quote',
+  unmentioned: 'i-lucide-circle-dot',
+  mechanical: 'i-lucide-wrench',
+  tests: 'i-lucide-flask-conical',
+} as const satisfies Record<PartKind, string>

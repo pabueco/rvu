@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest'
+import { answerForGitHub, answerReply, checkAnswer, parseAnswer, type AnswerInput } from './answer'
+import type { Region, RegionInput } from './regions'
+
+const region: RegionInput = { path: 'a.ts', at: 'head', start: 1, end: 2, firstLine: 'l1', role: 'why' }
+
+describe('parseAnswer', () => {
+  it('accepts a valid answer', () => {
+    expect(parseAnswer({ text: 'hi [1]', regions: [region] })).toEqual({
+      ok: true,
+      answer: { text: 'hi [1]', regions: [region] },
+    })
+  })
+
+  it('names each problem', () => {
+    const empty = parseAnswer({ text: '', regions: [] })
+    const tooMany = parseAnswer({ text: 'x', regions: Array.from({ length: 9 }, () => region) })
+    const noRole = parseAnswer({ text: 'x', regions: [{ ...region, role: undefined }] })
+    const zero = parseAnswer({ text: 'x', regions: [{ ...region, start: 0 }] })
+
+    expect(empty).toEqual({ ok: false, error: 'text is missing: write your answer in markdown.' })
+    expect(tooMany).toEqual({ ok: false, error: 'regions has 9 entries; at most 8.' })
+    expect(noRole).toEqual({
+      ok: false,
+      error: 'regions[0].role is missing: say in a few words why the region is involved.',
+    })
+    expect(zero).toEqual({ ok: false, error: 'regions[0].start must be a line number from 1.' })
+  })
+
+  it("keeps only a region's own fields", () => {
+    const parsed = parseAnswer({ text: 'hi [1]', regions: [{ ...region, commit: 'c', changed: true, note: 'x' }] })
+
+    expect(parsed).toEqual({ ok: true, answer: { text: 'hi [1]', regions: [region] } })
+  })
+})
+
+describe('checkAnswer', () => {
+  const answer: AnswerInput = { text: 'hi', regions: [region, { ...region, path: 'b.ts' }] }
+  const source = (text: string | null) => ({ text, commit: 'c', changed: new Set<number>() })
+
+  it("collects every region's error", () => {
+    const result = checkAnswer(answer, () => source(null))
+
+    expect(result).toEqual({
+      ok: false,
+      errors: ["`a.ts` doesn't exist at head.", "`b.ts` doesn't exist at head."],
+    })
+  })
+
+  it('returns the text and regions when all are fine', () => {
+    const result = checkAnswer(answer, () => source('l1\nl2\nl3'))
+
+    expect(result).toMatchObject({ ok: true, text: 'hi', regions: [{ path: 'a.ts' }, { path: 'b.ts' }] })
+  })
+})
+
+describe('answerReply', () => {
+  it('confirms an answer it took', () => {
+    expect(answerReply({ ok: true, text: 't', regions: [] })).toEqual({ text: 'Answer received.', isError: false })
+  })
+
+  it('gives the errors when refused', () => {
+    expect(answerReply({ ok: false, errors: ['one', 'two'] })).toEqual({ text: 'one\ntwo', isError: true })
+  })
+})
+
+describe('answerForGitHub', () => {
+  const regions: Region[] = [
+    { ...region, path: 'server/plans.ts', start: 12, end: 12, commit: 'c', changed: false },
+    { ...region, path: 'lib/csv.ts', at: 'base', start: 5, end: 7, commit: 'c', changed: false },
+  ]
+  const forGitHub = (text: string) => answerForGitHub({ text, regions })
+
+  it('appends one line per region', () => {
+    expect(forGitHub('See [1] and [2].')).toBe(
+      'See [1] and [2].\n\n[1] `server/plans.ts:12`\n[2] `lib/csv.ts:5-7` before this PR',
+    )
+  })
+
+  it('lists every region even without markers', () => {
+    expect(answerForGitHub({ text: 'It is fine.', regions: regions.slice(0, 1) })).toBe(
+      'It is fine.\n\n[1] `server/plans.ts:12`',
+    )
+  })
+
+  it('leaves an answer without regions as written', () => {
+    expect(answerForGitHub({ text: 'Fine [1], `rows[1]`.', regions: [] })).toBe('Fine [1], `rows[1]`.')
+  })
+})

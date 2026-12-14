@@ -1,16 +1,22 @@
 import { allThreadsCount } from '@core/views/conversationSince'
 import { changedFiles } from '@core/views/fileTree'
 import { changedSince } from '@core/views/filesSince'
+import { useAgentFindings } from './useAgentFindings'
+import { useAgentQuestions } from './useAgentQuestions'
+import { useAgentReviews } from './useAgentReviews'
 import { useConversationSince } from './useConversationSince'
 import { useFiles } from './useFiles'
 import { summaryChanges } from './usePrSummary'
 import { useWorkspace } from './useWorkspace'
 
-/** The counts beside the Conversation and Files tabs of a PR or a stack. Undefined shows none. */
+/** The counts beside the tabs of a PR or a stack. Undefined shows none. */
 export function usePrTabCounts() {
   const { currentPr, currentSubject, subjectThreads } = useWorkspace()
   const files = useFiles()
   const { listedCount, comparing } = useConversationSince()
+  const { unreadCount } = useAgentQuestions()
+  const { toCheckCount } = useAgentFindings()
+  const { reviewing } = useAgentReviews()
 
   // While comparing since a starting point, a count would jump once the answer is in.
   const conversation = computed(() => {
@@ -44,5 +50,14 @@ export function usePrTabCounts() {
     return changedFiles ? `?/${changedFiles}` : undefined
   })
 
-  return { conversation, files: filesSeen }
+  /** Findings to check, and questions with an answer the viewer hasn't seen. */
+  const agent = computed(() => {
+    const prKey = currentPr.value?.key
+    return prKey ? toCheckCount(prKey) + unreadCount(prKey) : undefined
+  })
+
+  /** A running review is worth seeing wherever the viewer is on the PR. */
+  const agentBusy = computed(() => (currentPr.value ? reviewing(currentPr.value.key) !== null : false))
+
+  return { conversation, files: filesSeen, agent, agentBusy }
 }

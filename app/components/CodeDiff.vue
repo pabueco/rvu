@@ -38,6 +38,8 @@ const props = defineProps<{
   wholeFile?: boolean
   /** Offers a "+" on line numbers, which can be dragged over a range. */
   commenting?: boolean
+  /** One column whatever the layout setting, for a few lines in a card, where a split would only repeat them. */
+  unified?: boolean
 }>()
 const emit = defineEmits<{
   comment: [range: LineRange]
@@ -76,7 +78,7 @@ const toast = useToast()
 
 const host = ref<HTMLElement | null>(null)
 const width = useElementWidth(host)
-const diffStyle = computed(() => diffStyleFor(codeDisplay.value.layout, width.value))
+const diffStyle = computed(() => (props.unified ? 'unified' : diffStyleFor(codeDisplay.value.layout, width.value)))
 
 function loadedFiles(diff: FileDiffMetadata, contents: Contents): FileDiffLoadedChangedFiles {
   return {

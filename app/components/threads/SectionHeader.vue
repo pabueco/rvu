@@ -5,7 +5,7 @@
 withDefaults(
   defineProps<{
     label: string
-    count?: number
+    count?: number | string
     /** Leave out for a header that can't be collapsed. */
     collapsed?: boolean
     /** In the primary color, for the section that's the viewer's turn. */

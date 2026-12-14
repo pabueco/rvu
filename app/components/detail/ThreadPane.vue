@@ -15,14 +15,26 @@ const props = defineProps<{
 const { snapshots, policy, openedAt, currentPr } = useWorkspace()
 const { filter } = useConversationSince()
 const { replyPlacement } = usePreferences()
+const { panel } = useAgentQuestions()
 
 const isDescription = computed(() => props.view.thread.kind === 'description')
 
 // The description can't be answered or marked done, so it has no reply box at all.
 const hasReplyBox = computed(() => !isDescription.value)
 
-// With nothing to write, there'd be only a few buttons next to the thread.
-const replyOnSide = computed(() => replyPlacement.value === 'right' && canReplyIn(props.view.thread))
+/** The agent's panel, when it's this thread's. */
+const agentPanel = computed(() => {
+  const open = panel.value
+  return open?.kind === 'thread' && open.threadKey === props.view.thread.key ? open : null
+})
+
+/**
+ * With nothing to write, there'd be only a few buttons next to the thread. Beside the agent's panel
+ * there's no room for three columns at the pane's usual widths, so the reply goes below the thread.
+ */
+const replyOnSide = computed(
+  () => replyPlacement.value === 'right' && canReplyIn(props.view.thread) && agentPanel.value === null,
+)
 
 const {
   el: replyPane,
@@ -90,81 +102,88 @@ const { onLoad, stopFollowing } = useFollowMessage(scroller, timeline, () => pro
   <div class="flex-1 min-h-0 flex flex-col min-w-0">
     <DetailThreadToolbar :view="view" :reason="reason" />
 
-    <!-- Only the classes change between placements, so the editor isn't rebuilt and keeps its state. -->
-    <div class="flex-1 min-h-0 flex" :class="replyOnSide ? 'flex-row' : 'flex-col'">
-      <div
-        ref="scroller"
-        tabindex="-1"
-        data-arrow-scroll
-        class="flex-1 min-w-0 min-h-0 overflow-y-auto p-4 pb-16 space-y-4 outline-none"
-        @load.capture="onLoad"
-        @wheel.passive="stopFollowing()"
-        @pointerdown="stopFollowing()"
-      >
-        <div v-if="view.thread.diffHunk" class="space-y-2">
-          <CodeNote v-if="outdatedNote" icon="i-lucide-history" tone="warning">
-            {{ outdatedNote }}
-          </CodeNote>
-          <DetailDiffHunk :hunk="view.thread.diffHunk" :path="view.thread.path" :range="view.thread.lineRange" />
+    <!-- The agent's panel goes beside the thread and its reply box. -->
+    <div class="flex-1 min-h-0 flex">
+      <!-- Only the classes change between placements, so the editor isn't rebuilt and keeps its state. -->
+      <div class="flex-1 min-w-0 min-h-0 flex" :class="replyOnSide ? 'flex-row' : 'flex-col'">
+        <div
+          ref="scroller"
+          tabindex="-1"
+          data-arrow-scroll
+          class="flex-1 min-w-0 min-h-0 overflow-y-auto p-4 pb-16 space-y-4 outline-none"
+          @load.capture="onLoad"
+          @wheel.passive="stopFollowing()"
+          @pointerdown="stopFollowing()"
+        >
+          <div v-if="view.thread.diffHunk" class="space-y-2">
+            <CodeNote v-if="outdatedNote" icon="i-lucide-history" tone="warning">
+              {{ outdatedNote }}
+            </CodeNote>
+            <DetailDiffHunk :hunk="view.thread.diffHunk" :path="view.thread.path" :range="view.thread.lineRange" />
+          </div>
+
+          <!-- One per thread, so writing on one PR doesn't carry over to the next. -->
+          <DetailNewDescription
+            v-if="view.thread.kind === 'main'"
+            :key="view.thread.key"
+            :view="view"
+            class="mx-auto max-w-(--content-max-width)"
+          />
+
+          <div v-if="timeline.length" class="thread-timeline">
+            <template v-for="item in timeline" :key="item.key">
+              <!-- Spaced as a marker is. -->
+              <USeparator v-if="item.key === sinceLine?.before" :label="sinceLine.label" data-event />
+              <DetailMessageItem
+                v-if="item.kind === 'message'"
+                card
+                :data-message-id="item.event.id"
+                :event="item.event"
+                :view="view"
+                :counted="item.counted"
+                :now="now"
+                :highlight="highlight"
+              />
+              <DetailTimelineEvent
+                v-else
+                :item="item"
+                :pr-key="view.pr.key"
+                :now="now"
+                :change="verdicts.get(item.key)"
+                :path="view.thread.path"
+              />
+            </template>
+          </div>
+
+          <p v-else class="text-sm text-muted">{{ noMessages }}</p>
+
+          <AgentThreadLines :thread-key="view.thread.key" class="mx-auto max-w-(--content-max-width)" />
         </div>
 
-        <!-- One per thread, so writing on one PR doesn't carry over to the next. -->
-        <DetailNewDescription
-          v-if="view.thread.kind === 'main'"
-          :key="view.thread.key"
-          :view="view"
-          class="mx-auto max-w-(--content-max-width)"
+        <UDashboardResizeHandle
+          v-if="replyOnSide"
+          @mousedown="onMouseDown"
+          @touchstart="onTouchStart"
+          @dblclick="onDoubleClick"
         />
-
-        <div v-if="timeline.length" class="thread-timeline">
-          <template v-for="item in timeline" :key="item.key">
-            <!-- Spaced as a marker is. -->
-            <USeparator v-if="item.key === sinceLine?.before" :label="sinceLine.label" data-event />
-            <DetailMessageItem
-              v-if="item.kind === 'message'"
-              card
-              :data-message-id="item.event.id"
-              :event="item.event"
-              :view="view"
-              :counted="item.counted"
-              :now="now"
-              :highlight="highlight"
-            />
-            <DetailTimelineEvent
-              v-else
-              :item="item"
-              :pr-key="view.pr.key"
-              :now="now"
-              :change="verdicts.get(item.key)"
-              :path="view.thread.path"
-            />
-          </template>
+        <div
+          v-if="hasReplyBox"
+          ref="replyPane"
+          class="min-w-0 shrink-0"
+          :class="{ 'w-(--width) max-w-[calc(100%-280px)]': replyOnSide }"
+          :style="replyOnSide ? { '--width': `${replyWidth}px` } : undefined"
+        >
+          <!-- Below the thread, its border spans the pane while what's in it is centered with the cards. -->
+          <DetailReplyBox
+            :key="view.thread.key"
+            :view="view"
+            :side="replyOnSide"
+            :class="{ '*:mx-auto *:w-full *:max-w-(--content-max-width)': !replyOnSide }"
+          />
         </div>
-
-        <p v-else class="text-sm text-muted">{{ noMessages }}</p>
       </div>
 
-      <UDashboardResizeHandle
-        v-if="replyOnSide"
-        @mousedown="onMouseDown"
-        @touchstart="onTouchStart"
-        @dblclick="onDoubleClick"
-      />
-      <div
-        v-if="hasReplyBox"
-        ref="replyPane"
-        class="min-w-0 shrink-0"
-        :class="{ 'w-(--width) max-w-[calc(100%-280px)]': replyOnSide }"
-        :style="replyOnSide ? { '--width': `${replyWidth}px` } : undefined"
-      >
-        <!-- Below the thread, its border spans the pane while what's in it is centered with the cards. -->
-        <DetailReplyBox
-          :key="view.thread.key"
-          :view="view"
-          :side="replyOnSide"
-          :class="{ '*:mx-auto *:w-full *:max-w-(--content-max-width)': !replyOnSide }"
-        />
-      </div>
+      <AgentSidePanel v-if="agentPanel" :panel="agentPanel" />
     </div>
   </div>
 </template>

@@ -18,6 +18,7 @@ export type ShortcutId =
   | 'goPrView'
   | 'goConversation'
   | 'goFiles'
+  | 'goAgent'
   | 'goStack'
   | 'stackUp'
   | 'stackDown'
@@ -31,6 +32,7 @@ export type ShortcutId =
   | 'reviewRequestChanges'
   | 'resolve'
   | 'markDone'
+  | 'agree'
   | 'toggleSeen'
   | 'editTitle'
   | 'editDescription'
@@ -121,6 +123,7 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'goPrView', keys: ['G', 'P'], label: 'Open the thread in PR view', group: 'Navigate' },
   { id: 'goConversation', keys: ['G', 'C'], label: 'Show the PR’s conversation', group: 'Navigate' },
   { id: 'goFiles', keys: ['G', 'F'], label: 'Show the PR’s changed files', group: 'Navigate' },
+  { id: 'goAgent', keys: ['G', 'E'], label: 'Show the PR’s questions to the agent', group: 'Navigate' },
   { id: 'goStack', keys: ['G', 'S'], label: 'Open the PR’s stack', group: 'Navigate' },
   { id: 'stackUp', keys: 'Shift+K', label: 'Up the stack', group: 'Navigate' },
   { id: 'stackDown', keys: 'Shift+J', label: 'Down the stack', group: 'Navigate' },
@@ -147,6 +150,7 @@ export const SHORTCUTS: Shortcut[] = [
   // Shift, because it changes the thread on GitHub for everyone, where `d` only hides it from you.
   { id: 'resolve', keys: 'Shift+D', label: 'Resolve or unresolve on GitHub', group: 'Thread and files' },
   { id: 'markDone', keys: 'D', label: 'Mark done locally, or undo it', group: 'Thread and files' },
+  { id: 'agree', keys: 'A', label: 'Agree with the finding, or undo it', group: 'Thread and files' },
   { id: 'toggleSeen', keys: 'V', label: 'Mark the file seen, or not', group: 'Thread and files' },
   { id: 'toggleWholeFile', keys: 'W', label: 'Show the whole file, or only its changes', group: 'Thread and files' },
 
@@ -247,6 +251,7 @@ export const PR_COMMANDS: ShortcutId[] = [
   'goPrView',
   'goConversation',
   'goFiles',
+  'goAgent',
   'goStack',
   'stackUp',
   'stackDown',

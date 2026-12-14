@@ -54,12 +54,15 @@ export const tauri = {
   },
   EDITOR_NOT_FOUND: 'not_found',
   EMPTY_BLOB: 'e69de29bb2d1d6434b8b29ae775ad8c2e48c5391',
-  editorOpen: async (launch, folder) => {
+  editorOpen: async (launch, folder, env) => {
     currentWorld().opened.push(folder)
     currentWorld().editorLaunches.push(launch)
+    currentWorld().editorEnvs.push(env)
   },
   chooseFolder: async () => currentWorld().chosenFolder,
   copyText: async (text: string) => {
+    const { copyError } = currentWorld()
+    if (copyError) throw copyError
     currentWorld().copied.push(text)
   },
   gtState: async () => null,
@@ -94,6 +97,32 @@ export const runs = {
     return () => {}
   },
 } satisfies typeof import('~/platform/runs')
+
+export const agents = {
+  agentWorktreePrepare: async (_checkout, repo, number, head, moveToHead) =>
+    currentWorld().agents.prepare(repo, number, head, moveToHead),
+  agentWorktreeRemove: async (_checkout, repo, number) => currentWorld().agents.remove(repo, number),
+  agentWorktreesList: async () => currentWorld().agents.list(),
+  agentWorktreesRoot: async () => currentWorld().agents.root,
+  agentSnapshot: async folder => currentWorld().agents.snapshot(folder, currentWorld().git.headIn(folder)),
+  agentRunStart: async spec => currentWorld().agents.start(spec),
+  agentRunCancel: async runId => currentWorld().agents.cancel(runId),
+  agentRunOutput: async runId => `The output of ${runId}`,
+  agentRunsPrune: async keep => currentWorld().agents.prune(keep),
+  agentRunDirWrite: async (runId, files) => currentWorld().agents.writeRunDir(runId, files),
+  onAgentRunEnded: async handler => {
+    currentWorld().agents.listenForEnds(handler)
+    return () => {}
+  },
+  mcpPort: async () => currentWorld().agents.port,
+  mcpOpen: async (token, runId, tools) => currentWorld().agents.openToken(token, runId, tools),
+  mcpClose: async token => currentWorld().agents.closeToken(token),
+  mcpReply: async (callId, reply) => currentWorld().agents.reply(callId, reply),
+  onMcpCall: async handler => {
+    currentWorld().agents.listenForCalls(handler)
+    return () => {}
+  },
+} satisfies typeof import('~/platform/agents')
 
 // xterm needs a canvas. Runs never get a terminal in a scenario.
 export const terminals = {

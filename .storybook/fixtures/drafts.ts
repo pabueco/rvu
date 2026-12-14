@@ -84,4 +84,19 @@ export const sendingCommentDraft: Draft = {
   sendingAt: minutesAgo(0),
 }
 
+/** A comment on the rate limit check, being written, which the viewer could ask the agent instead. */
+export const writingCommentDraft: Draft = {
+  ...newCommentDraft(
+    prs.rateLimit.key,
+    'writing',
+    {
+      path: 'server/export.ts',
+      place: { subject: 'lines', side: 'new', startSide: 'new', start: 9, end: 12 },
+      commit: prs.rateLimit.headOid,
+    },
+    minutesAgo(1),
+  ),
+  body: 'Why is the limit per token and not per account?',
+}
+
 export const sendingComment: PullSnapshot = withSentDraft(snapshotOf.rateLimit, sentOf(sendingCommentDraft))

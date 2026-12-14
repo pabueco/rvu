@@ -1,10 +1,14 @@
 import { useHotkeys, type UseHotkeyDefinition } from '@tanstack/vue-hotkeys'
+import { sectionOf, type Finding } from '@core/agents/findings'
 import { canToggleResolved } from '@core/domain/types'
-import { isPage, type PrTab } from '@core/views/selection'
+import { isPage, isStackTab, type AgentSegment, type PrTab } from '@core/views/selection'
 import type { RoleFilter } from '@core/views/roleFilter'
 import { CONTENT_TEXT_SIZE, UI_ZOOM } from '~/lib/displaySize'
 import { SHORTCUTS, type ShortcutId } from '~/lib/shortcuts'
 import { useActivityPage } from './useActivityPage'
+import { useAgentFindings } from './useAgentFindings'
+import { useAgentParts } from './useAgentParts'
+import { useAgentQuestions } from './useAgentQuestions'
 import { useAppDialogs } from './useAppDialogs'
 import { useAttempt } from './useAttempt'
 import { useFind } from './useFind'
@@ -51,9 +55,13 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     setContentTextSize,
     runPanelCollapsed,
     setRunPanelCollapsed,
+    agentSegment,
   } = usePreferences()
   const navigation = useThreadNavigation()
   const files = useFiles()
+  const questions = useAgentQuestions()
+  const findings = useAgentFindings()
+  const parts = useAgentParts()
   const onScreen = useThreadAndFileOnScreen()
   const stacks = useStacks()
   const worktreesPage = useWorktreesPage()
@@ -82,10 +90,10 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     return true
   }
 
-  /** A stack page has tabs of the same names, so G C and G F work there too. */
+  /** A stack page has Conversation and Files tabs too, so G C and G F work there. It has no Agent tab. */
   function showTab(tab: PrTab) {
     if (selection.value.kind === 'stack') {
-      stackTab.value = tab
+      if (isStackTab(tab)) stackTab.value = tab
       return
     }
     if (ensurePrView()) prTab.value = tab
@@ -100,6 +108,21 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     if (currentPr.value && currentStack.value) stacks.page.openFrom(currentPr.value.key)
   }
 
+  /** The finding Agent › Findings shows, which A, D, R R and C A decide on. */
+  function findingOnScreen() {
+    const onFindings = selection.value.kind === 'pr' && prTab.value === 'agent' && agentSegment.value === 'findings'
+    return onFindings ? findings.selectedFinding.value : null
+  }
+
+  // An addressed finding stays in Addressed whatever is decided, and its footer offers no decision.
+  const decidable = (finding: Finding) => sectionOf(finding) !== 'addressed'
+
+  const agentSteps: Record<AgentSegment, (direction: 1 | -1) => void> = {
+    breakdown: parts.step,
+    findings: findings.step,
+    questions: questions.step,
+  }
+
   /** The list in front of the viewer, which `j`, `k` and `n` move through. */
   function listOnScreen(): { step: (direction: 1 | -1) => void; next: () => void } {
     if (stacks.prsShown.value) return { step: stacks.page.step, next: stacks.page.nextYours }
@@ -108,6 +131,9 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     // Nothing there needs the viewer, so `n` has nothing to go to.
     if (selection.value.kind === 'worktrees') return { step: worktreesPage.step, next: () => {} }
     if (selection.value.kind === 'activity') return { step: activityPage.step, next: () => {} }
+    if (selection.value.kind === 'pr' && prTab.value === 'agent') {
+      return { step: agentSteps[agentSegment.value], next: () => {} }
+    }
     if (selection.value.kind === 'folder' && selection.value.id === 'drafts')
       return { step: navigation.stepDraft, next: navigation.nextNeedingYou }
     if (selection.value.kind === 'folder' && selection.value.id === 'actions')
@@ -147,6 +173,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     goPrView: commands.openPrView,
     goConversation: () => showTab('conversation'),
     goFiles: () => showTab('files'),
+    goAgent: () => showTab('agent'),
     goStack,
     stackUp: () => stacks.stepPr('up'),
     stackDown: () => stacks.stepPr('down'),
@@ -167,6 +194,12 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     filterMine: () => filterBy('mine'),
     filterReviewing: () => filterBy('reviewing'),
     reply: () => {
+      const finding = findingOnScreen()
+      if (finding) {
+        // The viewer's own PR has nobody to comment to.
+        if (!commands.isMine.value && decidable(finding)) void attempt(() => findings.toggleComment(finding))
+        return
+      }
       if (onScreen.thread.value) navigation.requestReplyFocus()
     },
     resolve: () => {
@@ -188,8 +221,17 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     editTitle: forStackOr(stackCommands.editName, commands.editTitle),
     editDescription: () => void commands.editDescription(),
     markDone: () => {
+      const finding = findingOnScreen()
+      if (finding) {
+        if (decidable(finding)) void attempt(() => findings.toggleDismiss(finding))
+        return
+      }
       const view = onScreen.thread.value
       if (view) void attempt(() => navigation.toggleDone(view))
+    },
+    agree: () => {
+      const finding = findingOnScreen()
+      if (finding && decidable(finding)) void attempt(() => findings.toggleAgree(finding))
     },
     toggleReplyPlacement: () => void setReplyPlacement(replyPlacement.value === 'right' ? 'bottom' : 'right'),
     toggleSplitPreview: () => void setSplitPreview(!splitPreview.value),
@@ -204,7 +246,11 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     copyPrLink: () => void commands.copyPrLink(),
     copyGitHubLink: () => void commands.copyGitHubLink(),
     copyTitle: forStackOr(stackCommands.copyName, commands.copyTitle),
-    copyForAgent: commands.copyForAgent,
+    copyForAgent: () => {
+      const finding = findingOnScreen()
+      if (finding) void attempt(() => findings.copyForAgent(finding))
+      else commands.copyForAgent()
+    },
     commandBar: () => {
       commandBarOpen.value = true
     },

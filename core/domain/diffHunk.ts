@@ -1,3 +1,5 @@
+import type { DiffSide } from './types'
+
 export interface DiffLine {
   type: 'hunk' | 'context' | 'add' | 'del'
   text: string
@@ -71,4 +73,46 @@ function asHunk(lines: DiffLine[]): string {
   const sign = { hunk: '', context: ' ', add: '+', del: '-' }
   const body = lines.map(l => sign[l.type] + l.text)
   return [`@@ -${oldStart},${oldCount} +${newStart},${newCount} @@`, ...body].join('\n')
+}
+
+/** Lines start..end of a text as a hunk of context lines, for drawing unchanged code. */
+export function contextHunk(text: string, start: number, end: number): string {
+  const lines = text
+    .split('\n')
+    .slice(start - 1, end)
+    .map((line, i): DiffLine => ({ type: 'context', text: line, oldLine: start + i, newLine: start + i }))
+
+  return asHunk(lines)
+}
+
+/**
+ * The patch's lines on `side` within start..end, with the removed or added lines between them, as hunks.
+ * Null when none fall inside.
+ */
+export function clipPatch(patch: string, side: DiffSide, start: number, end: number): string | null {
+  const numberOf = (line: DiffLine) => (side === 'new' ? line.newLine : line.oldLine)
+  const isInside = (line: DiffLine) => {
+    const number = numberOf(line)
+    return number !== null && number >= start && number <= end
+  }
+
+  const clipped = splitHunks(parseDiffHunk(patch)).flatMap(({ lines: hunk }) => {
+    const first = hunk.findIndex(isInside)
+    const last = hunk.findLastIndex(isInside)
+    return first === -1 ? [] : [asHunk(hunk.slice(first, last + 1))]
+  })
+
+  return clipped.length > 0 ? clipped.join('\n') : null
+}
+
+/** The patch's lines, hunk by hunk, each with the text of its `@@` line. */
+export function splitHunks(lines: DiffLine[]): { header: string; lines: DiffLine[] }[] {
+  const hunks: { header: string; lines: DiffLine[] }[] = []
+
+  for (const line of lines) {
+    if (line.type === 'hunk') hunks.push({ header: line.text, lines: [] })
+    else hunks.at(-1)?.lines.push(line)
+  }
+
+  return hunks
 }

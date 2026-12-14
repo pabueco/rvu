@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { isPrTab } from '@core/views/selection'
+
 const { prTab } = useWorkspace()
 const files = useFiles()
 // On every tab of a PR page, so arriving counts as looking (spec §1).
@@ -18,13 +20,22 @@ const tabs = computed(() => [
     shortcut: 'goFiles' as const,
     count: counts.files.value,
   },
+  {
+    value: 'agent',
+    label: 'Agent',
+    shortcut: 'goAgent' as const,
+    count: counts.agent.value,
+  },
 ])
 
 // Local and Difference have no pushes to compare, so there the pill has nothing to offer.
-const pickerDisabled = computed(() => prTab.value === 'files' && files.source.value !== 'remote')
+// The agent's answers are about the PR as it is, which "since" doesn't narrow.
+const pickerDisabled = computed(
+  () => prTab.value === 'agent' || (prTab.value === 'files' && files.source.value !== 'remote'),
+)
 
 function showTab(value: string | number) {
-  if (value === 'conversation' || value === 'files') prTab.value = value
+  if (isPrTab(value)) prTab.value = value
 }
 </script>
 
@@ -53,6 +64,12 @@ function showTab(value: string | number) {
       </template>
       <template #trailing="{ item }">
         <span v-if="item.count" class="font-normal text-dimmed font-mono">{{ item.count }}</span>
+        <UIcon
+          v-if="item.value === 'agent' && counts.agentBusy.value"
+          name="i-lucide-loader-circle"
+          class="size-3.5 animate-spin text-dimmed"
+          aria-label="A review is running"
+        />
       </template>
     </UTabs>
 

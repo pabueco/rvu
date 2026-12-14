@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { BadgeProps } from '@nuxt/ui'
-import { shortAgo } from '@core/domain/preview'
+import { agoText } from '@core/domain/preview'
 import type { ProgressTone } from '@core/domain/prProgress'
 import type { Turn } from '@core/domain/stackTurn'
 import { isStatusLoading } from '@core/views/sidebar'
@@ -36,10 +36,7 @@ const shared = computed(() => sharedFacts(props.stack.members))
 const hasShared = computed(() => Boolean(shared.value.type || shared.value.labels.length))
 
 /** Worded as the PR header words it. */
-const updatedAgo = computed(() => {
-  const ago = shortAgo(props.stack.updatedAt, now.value)
-  return ago === 'now' ? 'updated just now' : `updated ${ago} ago`
-})
+const updatedAgo = computed(() => `updated ${agoText(props.stack.updatedAt, now.value)}`)
 const updatedAt = computed(() => new Date(props.stack.updatedAt).toLocaleString())
 
 function rename(name: string) {

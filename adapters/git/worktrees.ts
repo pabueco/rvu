@@ -5,9 +5,10 @@ import { parseCounts } from './localPr'
 /**
  * Reads `git worktree list --porcelain -z`: fields end in NUL, and an empty field
  * ends a worktree. The repo's own folder comes first. A bare repo or a worktree whose
- * folder is gone is left out, as there's nothing there to open or run in.
+ * folder is gone is left out, as there's nothing there to open or run in. So are rvu's
+ * own worktrees, under `ownRoot`, which belong to its agents.
  */
-export function parseWorktrees(output: string): Worktree[] {
+export function parseWorktrees(output: string, ownRoot: string | null): Worktree[] {
   const worktrees: Worktree[] = []
   let fields: string[] = []
   let first = true
@@ -18,12 +19,14 @@ export function parseWorktrees(output: string): Worktree[] {
     }
     if (!fields.length) continue
     const worktree = toWorktree(fields, first)
-    if (worktree) worktrees.push(worktree)
+    if (worktree && !isUnder(worktree.path, ownRoot)) worktrees.push(worktree)
     fields = []
     first = false
   }
   return worktrees
 }
+
+const isUnder = (path: string, root: string | null) => root !== null && path.startsWith(`${root}/`)
 
 function toWorktree(fields: string[], isMain: boolean): Worktree | null {
   // A flag such as `prunable` may come with a reason after it.

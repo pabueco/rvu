@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { codeThread, comment, anna, fileChange, pr, snapshot } from '../testing/builders'
 import { fakeHistory } from '../testing/history'
+import type { FileChange } from '../domain/prFiles'
 import type { ConvEvent, PullSnapshot } from '../domain/types'
-import { compareSide, loadThreadChanges, savedParentHeads, UnknownParentError, type ParentHeads } from './threadChanges'
+import {
+  compareSide,
+  loadRegionChange,
+  loadThreadChanges,
+  savedParentHeads,
+  UnknownParentError,
+  type ParentHeads,
+} from './threadChanges'
 
 const COMMENT_AT = '2026-12-01T09:00:00Z'
 const PUSH1_AT = '2026-12-01T10:00:00Z'
@@ -406,5 +414,59 @@ describe('loadThreadChanges', () => {
 
     expect(await loadThreadChanges(s, { ...thread, originalRange: null }, git, noParents)).toEqual(new Map())
     expect(git.calls).toEqual([])
+  })
+})
+
+describe('loadRegionChange', () => {
+  const FROM = { head: 'h1', at: COMMENT_AT }
+  const lines = { start: 1, end: 3 }
+  const edit = (...hunks: string[]) => [fileChange('a.ts', { blobSha: hunks.join(), patch: hunks.join('\n') })]
+  const nearby = '@@ -1,0 +2,1 @@\n+near'
+  const faraway = '@@ -40,0 +41,1 @@\n+far'
+
+  /** A PR at h2, pushed once over h1, with each head diffable from the base. */
+  const setup = (headOid = 'h2') => {
+    const s = snapshot(pr(1, { headOid }), { events: [ownPush(PUSH1_AT, headOid)] })
+    const git = (files: Record<string, FileChange[]>, gone: string[] = []) =>
+      fakeHistory({
+        parents: { base: [], h1: ['base'], h2: ['base'] },
+        diffs: Object.fromEntries(Object.entries(files).map(([head, changes]) => [`base..${head}`, changes])),
+        gone,
+      })
+    return { s, git }
+  }
+
+  it('a push that edits the region’s lines says changed', async () => {
+    const { s, git } = setup()
+    const history = git({ h1: edit(faraway), h2: edit(faraway, nearby) })
+
+    const verdict = await loadRegionChange(s, 'a.ts', lines, FROM, history, noParents)
+
+    expect(verdict?.kind).toBe('changed')
+  })
+
+  it('a push that edits lines 40 away says unchanged', async () => {
+    const { s, git } = setup()
+    const history = git({ h1: edit(nearby), h2: edit(nearby, faraway) })
+
+    expect(await loadRegionChange(s, 'a.ts', lines, FROM, history, noParents)).toEqual({ kind: 'unchanged' })
+  })
+
+  it('is null when the head is still the one compared from', async () => {
+    const { s, git } = setup('h1')
+    const history = git({ h1: edit(nearby) })
+
+    expect(await loadRegionChange(s, 'a.ts', lines, FROM, history, noParents)).toBeNull()
+    expect(history.calls).toEqual([])
+  })
+
+  it('is unavailable when a head can’t be fetched', async () => {
+    const { s, git } = setup()
+    const history = git({ h1: edit(nearby), h2: edit(nearby) }, ['h2'])
+
+    expect(await loadRegionChange(s, 'a.ts', lines, FROM, history, noParents)).toEqual({
+      kind: 'unavailable',
+      reason: 'GitHub doesn’t serve this push’s commit',
+    })
   })
 })

@@ -9,9 +9,10 @@ const app = resolve(here, '../../app/platform')
 const stubs = new Map([
   [resolve(app, 'tauri.ts'), resolve(here, 'tauri.ts')],
   [resolve(app, 'runs.ts'), resolve(here, 'runs.ts')],
+  [resolve(app, 'agents.ts'), resolve(here, 'agents.ts')],
 ])
 
-const CANDIDATE = /(^|\/)(tauri|runs)(\.ts)?$/
+const CANDIDATE = /(^|\/)(tauri|runs|agents)(\.ts)?$/
 
 /**
  * Serves the stand-ins however the real modules are imported: `~/platform/tauri` from the

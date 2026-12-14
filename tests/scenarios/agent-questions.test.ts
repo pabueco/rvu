@@ -1,0 +1,845 @@
+import { prEnv } from '@core/actions/env'
+import type { Agent } from '@core/agents/agent'
+import type { Turn } from '@core/agents/conversation'
+import type { Region } from '@core/agents/regions'
+import type { PullRequest } from '@core/domain/types'
+import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
+import { anna, codeThread, comment, fileChange, me, pr, snapshot } from '@core/testing/builders'
+import { mount } from '@vue/test-utils'
+import { defineComponent, h, nextTick, ref } from 'vue'
+import { describe, expect, it } from 'vitest'
+import type SnippetComponent from '~/components/agent/Snippet.vue'
+import type ConversationComponent from '~/components/agent/Conversation.vue'
+import type EditDialogComponent from '~/components/agent/EditDialog.vue'
+import type ReplyBoxComponent from '~/components/detail/ReplyBox.vue'
+import { AGENT_PRESETS } from '~/lib/agentPresets'
+import { boot, SAVE_DELAY_MS, type App } from './harness/driver'
+import { addRepoToDb, createWorld } from './harness/world'
+
+const CHECKOUT = '/src/r'
+const WORKTREE = '/data/worktrees/o/r/1'
+const OWN_FOLDER = '/src/r-feature'
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+
+const claude: Agent = {
+  id: 'claude',
+  name: 'Claude Code',
+  startCommand: 'claude -p --session-id "$RVU_SESSION_ID"',
+  continueCommand: 'claude -p --resume "$RVU_SESSION_ID"',
+  terminalCommand: null,
+}
+const oneShot: Agent = {
+  id: 'one-shot',
+  name: 'One shot',
+  startCommand: 'agent run',
+  continueCommand: null,
+  terminalCommand: null,
+}
+
+const AT_H1 = 'import { x } from "x"\nconst a = 1\nconst answer = 42\nexport { a }\n'
+// The push adds a fifth line.
+const AT_H2 = `${AT_H1}const pushed = true\n`
+
+const goodRegion = { path: 'a.ts', at: 'head', start: 3, end: 3, firstLine: 'const answer = 42', role: 'The value' }
+const goodAnswer = { text: 'It is fine [1].', regions: [goodRegion] }
+
+/**
+ * The viewer's PR 1 with two threads on `a.ts`, the first on line 3, and its checkout's history: `h1`, `h2`
+ * once pushed, and `snap`, a snapshot of a folder at `h1`. Anna's PR 2 is at `h2` when asked for. The checkout
+ * and the agents are set unless told otherwise.
+ */
+async function openApp(
+  options: { checkout?: boolean; agents?: Agent[]; unfetched?: string[]; annasPr?: boolean } = {},
+) {
+  const world = createWorld()
+  // The viewer's own, so its threads are read and Anna's messages need them.
+  const pullRequest = pr(1, { title: 'Fix login', author: me })
+  const first = codeThread(pullRequest, 'T1', { path: 'a.ts', lineRange: { start: 3, end: 3 } })
+  const second = codeThread(pullRequest, 'T2', { path: 'a.ts', lineRange: { start: 1, end: 1 } })
+  world.github.seed(
+    snapshot(pullRequest, {
+      threads: [first, second],
+      events: [
+        comment(first.key, pullRequest.key, anna, '2025-12-31T10:00:00Z', 'Is 42 right?'),
+        comment(second.key, pullRequest.key, anna, '2025-12-31T10:05:00Z', 'Why this import?'),
+      ],
+    }),
+  )
+  if (options.annasPr) world.github.seed(snapshot(pr(2)))
+  const changed = fileChange('a.ts', { patch: '@@ -3 +3 @@\n-const answer = 41\n+const answer = 42' })
+  world.git.setHistory(CHECKOUT, {
+    repo: 'o/r',
+    parents: { base: [], h1: ['base'], h2: ['h1'], snap: ['h1'] },
+    diffs: { 'base..h1': [changed], 'base..h2': [changed], 'base..snap': [changed] },
+    files: { 'h1:a.ts': AT_H1, 'h2:a.ts': AT_H2 },
+    unfetched: options.unfetched ?? [],
+  })
+  await addRepoToDb(world, 'o/r')
+
+  const app = await boot(world)
+  if (options.checkout ?? true) await app.setCheckout('o/r', CHECKOUT)
+  await app.defineAgents(options.agents ?? [claude])
+  return { app, world, pullRequest, first, second }
+}
+
+/** The viewer has the PR's branch checked out in their own folder, beside the repo's checkout. */
+function checkOutInOwnFolder(app: App, pullRequest: PullRequest) {
+  app.world.git.setWorktrees(CHECKOUT, [
+    { path: CHECKOUT, head: 'base', branch: 'main' },
+    { path: OWN_FOLDER, head: pullRequest.headOid, branch: pullRequest.headRef },
+  ])
+}
+
+/** The agent calls rvu's answer tool in its run, and gets the app's reply. */
+async function callAnswer(app: App, runId: string, args: unknown, meta: unknown = null) {
+  const reply = app.world.agents.call(runId, 'answer', args, meta)
+  await app.settle()
+  return reply
+}
+
+/** The agent's process ends. */
+async function end(app: App, runId: string, exitCode: number) {
+  app.world.agents.end(runId, exitCode)
+  await app.settle()
+}
+
+function turnsOf(app: App, conversationId: string): Turn[] {
+  const conversation = app.questions(1).find(c => c.id === conversationId)
+  if (!conversation) throw new Error(`No question ${conversationId}`)
+  return conversation.turns
+}
+
+const runIdOf = (app: App, index: number) => app.world.agents.started[index]!.runId
+
+describe('asking', () => {
+  it("asking about a thread runs the question agent in rvu's worktree", async () => {
+    const { app, world, pullRequest, first } = await openApp()
+
+    await app.askAgent(1, { threadKey: first.key }, 'Why 42?')
+
+    expect(world.agents.prepared[0]).toEqual({ repo: 'o/r', number: 1, head: pullRequest.headOid, moveToHead: true })
+    const started = world.agents.started[0]!
+    expect(started).toMatchObject({ command: claude.startCommand, cwd: WORKTREE })
+    expect(started.stdin).toContain('Why 42?')
+    expect(started.stdin).toContain('## Always')
+
+    const { env } = started
+    expect(env).toMatchObject(prEnv(pullRequest))
+    expect(env.RVU_SESSION_ID).toMatch(UUID)
+    expect(env.RVU_MCP_CONFIG).toBe(`${env.RVU_RUN_DIR}/mcp.json`)
+    expect(env.RVU_MCP_URL).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/mcp\/[0-9a-f]{64}$/)
+    expect(Object.keys(world.agents.runDirs.get(started.runId)!).sort()).toEqual([
+      'comments.json',
+      'diff.txt',
+      'mcp.json',
+    ])
+  })
+
+  it('asking without a checkout says why', async () => {
+    const { app, world } = await openApp({ checkout: false })
+
+    expect(app.askBlocker(1)).toEqual({ message: 'Needs a local checkout of o/r', fix: 'checkout' })
+
+    const id = await app.askAgent(1, { path: 'a.ts', start: 3, end: 3 }, 'Why 42?')
+
+    expect(world.agents.prepared).toEqual([])
+    expect(world.agents.started).toEqual([])
+    expect(turnsOf(app, id)[0]).toMatchObject({ status: 'failed', error: 'Needs a local checkout of o/r' })
+  })
+
+  it('a head GitHub no longer serves fails with a sentence', async () => {
+    const { app, world, pullRequest, first } = await openApp()
+    world.github.push(pullRequest.key, 'force-pushed-away')
+    await app.passTime(FOCUSED_INTERVAL_MS)
+
+    const id = await app.askAgent(1, { threadKey: first.key }, 'Why 42?')
+
+    expect(world.agents.prepared).toEqual([])
+    expect(turnsOf(app, id)[0]).toMatchObject({
+      status: 'failed',
+      error: 'Couldn’t fetch the PR’s commits: GitHub doesn’t serve them.',
+    })
+  })
+
+  it("Ask agent on lines sends the box's text as a question and drops the draft", async () => {
+    const { app, pullRequest } = await openApp()
+    await app.openFiles(1)
+    const lines = { subject: 'lines' as const, side: 'new' as const, startSide: 'new' as const, start: 3, end: 3 }
+    const key = await app.startComment('a.ts', lines)
+    app.typeComment(key, 'Why 42?')
+    await app.passTime(SAVE_DELAY_MS)
+    expect(app.draftsFolder()).toEqual([key])
+
+    const id = await app.askAgentInComment(key)
+
+    expect(app.draftsFolder()).toEqual([])
+    const question = app.questions(1).find(c => c.id === id)
+    expect(question?.subject).toEqual({
+      kind: 'lines',
+      anchor: { path: 'a.ts', place: lines, commit: pullRequest.headOid },
+    })
+    expect(question?.turns[0]!.question).toBe('Why 42?')
+    expect(app.agentPanel()).toEqual({ kind: 'lines', prKey: pullRequest.key, conversationId: id })
+  })
+
+  it('a question on your own PR runs in your folder, at a snapshot', async () => {
+    const { app, world, pullRequest, first } = await openApp()
+    checkOutInOwnFolder(app, pullRequest)
+    world.agents.nextSnapshot = 'snap'
+
+    await app.askAgent(1, { threadKey: first.key }, 'Why 42?')
+
+    expect(world.agents.snapshots).toEqual([OWN_FOLDER])
+    expect(world.agents.prepared).toEqual([])
+    const started = world.agents.started[0]!
+    expect(started.cwd).toBe(OWN_FOLDER)
+    expect(started.env.RVU_HEAD_SHA).toBe('snap')
+    expect(started.stdin).toContain("Don't change, commit or stash anything")
+    expect(started.stdin).not.toContain("rvu's own worktree")
+  })
+
+  it("someone else's PR checked out in your folder still runs in rvu's worktree", async () => {
+    const { app, world } = await openApp({ annasPr: true })
+    const annas = pr(2)
+    checkOutInOwnFolder(app, annas)
+
+    await app.askAgent(2, { path: 'a.ts', start: 3, end: 3 }, 'Why 42?')
+
+    expect(world.agents.prepared[0]).toMatchObject({ repo: 'o/r', number: 2, head: annas.headOid })
+    expect(world.agents.snapshots).toEqual([])
+  })
+
+  it('asking without an agent says why', async () => {
+    const { app } = await openApp({ agents: [] })
+
+    expect(app.askBlocker(1)).toEqual({ message: 'Add an agent in Settings › Agents to ask questions', fix: 'agents' })
+  })
+})
+
+describe('answers', () => {
+  it("an answer shows, and the run's end makes it answered", async () => {
+    const { app, world, first } = await openApp()
+    const id = await app.askAgent(1, { threadKey: first.key }, 'Why 42?')
+    const runId = runIdOf(app, 0)
+
+    const reply = await callAnswer(app, runId, goodAnswer)
+
+    expect(reply).toEqual({ text: 'Answer received.', isError: false })
+    expect(turnsOf(app, id)[0]).toMatchObject({ status: 'running', answer: { text: 'It is fine [1].' } })
+
+    await end(app, runId, 0)
+
+    expect(turnsOf(app, id)[0]!.status).toBe('answered')
+    expect([...world.agents.open.values()]).toEqual([])
+  })
+
+  it('a refused answer stores nothing, and the next accepted one shows', async () => {
+    const { app, first } = await openApp()
+    const id = await app.askAgent(1, { threadKey: first.key }, 'Why 42?')
+    const runId = runIdOf(app, 0)
+
+    const refused = await callAnswer(app, runId, {
+      text: 'It is fine [1].',
+      regions: [{ ...goodRegion, firstLine: 'nothing like this is in the file' }],
+    })
+
+    expect(refused.isError).toBe(true)
+    expect(turnsOf(app, id)[0]!.answer).toBeNull()
+
+    const accepted = await callAnswer(app, runId, { ...goodAnswer, text: 'Fixed: it is fine [1].' })
+
+    expect(accepted.isError).toBe(false)
+    expect(turnsOf(app, id)[0]!.answer).toMatchObject({ text: 'Fixed: it is fine [1].', regions: [{ start: 3 }] })
+  })
+
+  it('a call to a tool other than answer is refused', async () => {
+    const { app, first } = await openApp()
+    const id = await app.askAgent(1, { threadKey: first.key }, 'Why 42?')
+
+    const reply = app.world.agents.call(runIdOf(app, 0), 'review', goodAnswer)
+    await app.settle()
+
+    expect(await reply).toEqual({ text: 'Unknown tool review.', isError: true })
+    expect(turnsOf(app, id)[0]!.answer).toBeNull()
+  })
+
+  it('a question asked while another runs on the PR keeps the worktree where it is', async () => {
+    const { app, world, pullRequest, first, second } = await openApp()
+    await app.askAgent(1, { threadKey: first.key }, 'Why 42?')
+    world.github.push(pullRequest.key, 'h2')
+    await app.passTime(FOCUSED_INTERVAL_MS)
+
+    const id = await app.askAgent(1, { threadKey: second.key }, 'Why this import?')
+
+    expect(world.agents.prepared[1]).toEqual({ repo: 'o/r', number: 1, head: 'h2', moveToHead: false })
+    expect(turnsOf(app, id)[0]).toMatchObject({ status: 'running', head: 'h1' })
+    expect(world.agents.started[1]!.env.RVU_HEAD_SHA).toBe('h1')
+
+    const onlyAtNewHead = { path: 'a.ts', at: 'head', start: 5, end: 5, firstLine: 'const pushed = true', role: 'New' }
+    const reply = await callAnswer(app, runIdOf(app, 1), { text: 'See [1].', regions: [onlyAtNewHead] })
+
+    expect(reply.isError).toBe(true)
+    expect(turnsOf(app, id)[0]!.answer).toBeNull()
+  })
+
+  it('two questions asked at once on a PR take turns with its worktree, and only the first moves it', async () => {
+    const { app, world, first, second } = await openApp({ unfetched: ['h1'] })
+    // The first is still fetching the head when the second is asked.
+    const fetched = world.git.holdFetch()
+    const prepared = world.agents.holdPrepare()
+
+    await app.askAgent(1, { threadKey: first.key }, 'Why 42?')
+    await app.askAgent(1, { threadKey: second.key }, 'Why this import?')
+    fetched()
+    await app.settle()
+
+    expect(world.agents.prepared).toHaveLength(1)
+
+    prepared()
+    await app.settle()
+
+    expect(world.agents.prepared.map(prepared => prepared.moveToHead)).toEqual([true, false])
+    expect(world.agents.started).toHaveLength(2)
+  })
+})
+
+describe('more messages', () => {
+  it('a second message waits, then continues the session', async () => {
+    const { app, world, first } = await openApp()
+    const id = await app.askAgent(1, { threadKey: first.key }, 'Why 42?')
+
+    await app.askAgain(id, 'And why not 43?')
+
+    expect(turnsOf(app, id)[1]!.status).toBe('queued')
+    expect(world.agents.started).toHaveLength(1)
+
+    await callAnswer(app, runIdOf(app, 0), goodAnswer)
+    await end(app, runIdOf(app, 0), 0)
+
+    const [firstRun, secondRun] = world.agents.started
+    expect(secondRun).toMatchObject({ command: claude.continueCommand })
+    expect(secondRun!.env.RVU_SESSION_ID).toBe(firstRun!.env.RVU_SESSION_ID)
+    expect(secondRun!.stdin.startsWith('The developer asks:')).toBe(true)
+    expect(secondRun!.stdin).toContain(`This message's data is in ${secondRun!.env.RVU_RUN_DIR}.`)
+    expect(turnsOf(app, id)[1]!.status).toBe('running')
+  })
+
+  it('a follow-up after your PR is checked out in your folder starts a new session there', async () => {
+    const { app, world, pullRequest, first } = await openApp()
+    const id = await app.askAgent(1, { threadKey: first.key }, 'Why 42?')
+    await callAnswer(app, runIdOf(app, 0), goodAnswer)
+    await end(app, runIdOf(app, 0), 0)
+    checkOutInOwnFolder(app, pullRequest)
+
+    await app.askAgain(id, 'And why not 43?')
+
+    const [firstRun, secondRun] = world.agents.started
+    expect(firstRun!.cwd).toBe(WORKTREE)
+    expect(secondRun).toMatchObject({ command: claude.startCommand, cwd: OWN_FOLDER })
+    expect(secondRun!.env.RVU_SESSION_ID).not.toBe(firstRun!.env.RVU_SESSION_ID)
+    expect(secondRun!.stdin).toContain("Don't change, commit or stash anything")
+    expect(secondRun!.stdin).toContain(`You answered:\n${goodAnswer.text}`)
+  })
+
+  it('an agent that names its own session is continued in it', async () => {
+    const { app, world, first } = await openApp()
+    const id = await app.askAgent(1, { threadKey: first.key }, 'Why 42?')
+    await callAnswer(app, runIdOf(app, 0), goodAnswer, { 'x-codex-turn-metadata': { thread_id: 'codex-thread-1' } })
+    await end(app, runIdOf(app, 0), 0)
+
+    await app.askAgain(id, 'And why not 43?')
+
+    expect(world.agents.started[1]).toMatchObject({ command: claude.continueCommand })
+    expect(world.agents.started[1]!.env.RVU_SESSION_ID).toBe('codex-thread-1')
+  })
+
+  it('without a continue command, the next message starts again with the conversation so far', async () => {
+    const { app, world, first } = await openApp({ agents: [oneShot] })
+    const id = await app.askAgent(1, { threadKey: first.key }, 'Why 42?')
+    await callAnswer(app, runIdOf(app, 0), goodAnswer)
+    await end(app, runIdOf(app, 0), 0)
+
+    await app.askAgain(id, 'And why not 43?')
+
+    const [firstRun, secondRun] = world.agents.started
+    expect(secondRun!.command).toBe(oneShot.startCommand)
+    expect(secondRun!.env.RVU_SESSION_ID).not.toBe(firstRun!.env.RVU_SESSION_ID)
+    const soFar = secondRun!.stdin.slice(secondRun!.stdin.indexOf('## The conversation so far'))
+    expect(soFar).toContain('Why 42?')
+    expect(soFar).toContain('It is fine [1].')
+  })
+})
+
+describe('the conversation box', () => {
+  it('the Send button asks, and is off while the box is empty', async () => {
+    const { app, first } = await openApp()
+    const Editor = defineComponent({
+      props: { modelValue: { type: String, default: '' } },
+      emits: ['update:modelValue'],
+      setup:
+        (props, { emit }) =>
+        () =>
+          h('textarea', {
+            value: props.modelValue,
+            onInput: (e: Event) => emit('update:modelValue', (e.target as HTMLTextAreaElement).value),
+          }),
+    })
+    const SendButton = defineComponent({
+      props: { label: { type: String, default: '' }, disabled: Boolean },
+      emits: ['click'],
+      setup:
+        (props, { emit }) =>
+        () =>
+          h('button', { disabled: props.disabled, onClick: () => emit('click') }, props.label),
+    })
+    const { useWorkspace } = await import('~/composables/useWorkspace')
+    const conversationBox = (await import('~/components/agent/Conversation.vue')) as {
+      default: typeof ConversationComponent
+    }
+    const box = mount(conversationBox.default, {
+      props: {
+        conversation: null,
+        subject: { kind: 'thread', threadKey: first.key },
+        pr: useWorkspace().findThread(first.key)!.pr,
+      },
+      shallow: true,
+      global: { stubs: { EditorMarkdownEditor: Editor, UButton: SendButton, AppTooltip: { template: '<slot />' } } },
+    })
+    const send = () => box.findAll('button').find(button => button.text() === 'Send')!
+
+    expect(send().attributes('disabled')).toBeDefined()
+
+    await box.find('textarea').setValue('Why 42?')
+    expect(send().attributes('disabled')).toBeUndefined()
+
+    await send().trigger('click')
+    await app.settle()
+
+    expect(app.questions(1)[0]!.turns[0]!.question).toBe('Why 42?')
+    expect(box.find('textarea').element.value).toBe('')
+    box.unmount()
+  })
+})
+
+describe('runs that end without an answer', () => {
+  it('an agent that exits without answering can be tried again on a new session', async () => {
+    const { app, world, first } = await openApp()
+    await app.changeNotifications({ runs: 'failures' })
+    const id = await app.askAgent(1, { threadKey: first.key }, 'Why 42?')
+    const turn = turnsOf(app, id)[0]!
+
+    await end(app, runIdOf(app, 0), 1)
+
+    expect(turnsOf(app, id)[0]).toMatchObject({ status: 'failed', exitCode: 1 })
+    expect(world.notifications.map(n => n.title)).toEqual(['The agent stopped without answering · a.ts:3'])
+
+    await app.tryAgainQuestion(id, turn.id)
+
+    expect(world.agents.started).toHaveLength(2)
+    expect(world.agents.started[1]!.env.RVU_SESSION_ID).not.toBe(world.agents.started[0]!.env.RVU_SESSION_ID)
+    expect(turnsOf(app, id)[0]!.status).toBe('running')
+  })
+
+  it("stop ends the run's process and says stopped", async () => {
+    const { app, world, first } = await openApp()
+    const id = await app.askAgent(1, { threadKey: first.key }, 'Why 42?')
+
+    await app.stopQuestion(id, turnsOf(app, id)[0]!.id)
+
+    expect(world.agents.cancelled).toEqual([runIdOf(app, 0)])
+    expect(turnsOf(app, id)[0]!.status).toBe('stopped')
+  })
+
+  it('a restart interrupts a running question', async () => {
+    const { app, world, first } = await openApp()
+    const id = await app.askAgent(1, { threadKey: first.key }, 'Why 42?')
+
+    const again = await app.restart()
+
+    expect(turnsOf(again, id)[0]!.status).toBe('interrupted')
+    expect(world.agents.cancelled).toEqual([runIdOf(again, 0)])
+  })
+})
+
+describe('notifications', () => {
+  it('an answer while away notifies', async () => {
+    const { app, world, first } = await openApp()
+    await app.focus(false)
+    const id = await app.askAgent(1, { threadKey: first.key }, 'Why 42?')
+    await callAnswer(app, runIdOf(app, 0), goodAnswer)
+    await end(app, runIdOf(app, 0), 0)
+
+    expect(world.notifications).toMatchObject([{ title: 'Agent answered · a.ts:3' }])
+
+    await app.clickNotification(0)
+
+    expect(app.place()).toMatchObject({ kind: 'pr', prKey: 'o/r#1' })
+    expect(app.prTab()).toBe('agent')
+    expect(app.selectedQuestion()).toBe(id)
+    const shown = await app.showAgentDetail()
+    expect(app.questions(1)[0]!.readAt).toBeNull()
+
+    await app.focus(true)
+
+    expect(app.questions(1)[0]!.readAt).not.toBeNull()
+    shown?.unmount()
+  })
+})
+
+describe('what the viewer is looking at', () => {
+  it('an answer in the panel beside its thread is read at once', async () => {
+    const { app, world, first } = await openApp()
+    await app.focus(true)
+    await app.openPr(1)
+    await app.openThread(first.key)
+    const panel = await app.openAgentPanel(first.key)
+
+    await answered(app, { threadKey: first.key })
+
+    expect(app.agentTabCount()).toBe(0)
+    expect(world.notifications).toEqual([])
+    panel.unmount()
+  })
+
+  it('an answer whose panel stayed with another thread counts and notifies', async () => {
+    const { app, world, first, second } = await openApp()
+    await app.focus(true)
+    await app.openPr(1)
+    await app.openThread(first.key)
+    const panel = await app.openAgentPanel(first.key)
+    const id = await app.askAgent(1, { threadKey: first.key }, 'Why 42?')
+
+    await app.openThread(second.key)
+    panel.unmount()
+    await app.settle()
+    await callAnswer(app, runIdOf(app, 0), goodAnswer)
+    await end(app, runIdOf(app, 0), 0)
+
+    expect(app.agentTabCount()).toBe(1)
+    expect(app.questions(1).find(c => c.id === id)?.readAt).toBeNull()
+    expect(world.notifications).toMatchObject([{ title: 'Agent answered · a.ts:3' }])
+  })
+
+  it("on the agent tab, D leaves the conversation tab's thread as it was", async () => {
+    const { app, first } = await openApp()
+    await app.openPr(1)
+    await app.openThread(first.key)
+    const before = app.threadState(first.key)
+    await app.showTab('agent')
+
+    await app.shortcut('markDone')
+
+    expect(app.threadState(first.key)).toEqual(before)
+  })
+})
+
+describe('what questions leave alone', () => {
+  it("a merged PR's worktree is removed", async () => {
+    const { app, world, first } = await openApp()
+    await app.askAgent(1, { threadKey: first.key }, 'Why 42?')
+    await callAnswer(app, runIdOf(app, 0), goodAnswer)
+    await end(app, runIdOf(app, 0), 0)
+    expect(world.agents.removed).toEqual([])
+
+    const at = '2026-01-02T00:00:00Z'
+    world.github.updatePullRequest('o/r#1', { status: 'closed', merged: true, closedAt: at, updatedAt: at })
+    await app.passTime(FOCUSED_INTERVAL_MS)
+
+    expect(world.agents.removed).toEqual(['o/r#1'])
+  })
+
+  it("questions change no thread's state", async () => {
+    const { app, first } = await openApp()
+    const before = { state: app.threadState(first.key), unread: app.isUnread(first.key), inbox: app.inbox() }
+
+    await app.askAgent(1, { threadKey: first.key }, 'Why 42?')
+    await callAnswer(app, runIdOf(app, 0), goodAnswer)
+    await end(app, runIdOf(app, 0), 0)
+
+    expect({ state: app.threadState(first.key), unread: app.isUnread(first.key), inbox: app.inbox() }).toEqual(before)
+  })
+})
+
+/** Asks about the thread or lines and gets `goodAnswer`. Gives the conversation's and its message's ids. */
+async function answered(app: App, subject: Parameters<App['askAgent']>[1], index = 0) {
+  const id = await app.askAgent(1, subject, 'Why 42?')
+  await callAnswer(app, runIdOf(app, index), goodAnswer)
+  await end(app, runIdOf(app, index), 0)
+  return { id, turnId: turnsOf(app, id)[0]!.id }
+}
+
+describe('using an answer', () => {
+  it("use in a reply adds the answer after the reply draft's text", async () => {
+    const { app, first } = await openApp()
+    app.type(first.key, 'Thanks.')
+    await app.passTime(SAVE_DELAY_MS)
+    const { id, turnId } = await answered(app, { threadKey: first.key })
+
+    await app.useInReply(id, turnId)
+
+    expect(app.draftText(first.key)).toBe('Thanks.\n\nIt is fine [1].\n\n[1] `a.ts:3`')
+    expect(app.world.toasts.map(toast => toast.title)).toEqual(["Added to your reply in anna's thread · a.ts:3"])
+  })
+
+  it("use in a reply puts the answer into the thread's reply box on screen", async () => {
+    const { app, first } = await openApp()
+    const { id, turnId } = await answered(app, { threadKey: first.key })
+    const appended: string[] = []
+    // Only what the box hands its editor counts here: the editor's own appending is its own.
+    const ReplyEditor = defineComponent({
+      setup(_props, { expose }) {
+        expose({ focus: () => {}, appendBlock: (text: string) => appended.push(text) })
+        return () => h('div')
+      },
+    })
+    const { useWorkspace } = await import('~/composables/useWorkspace')
+    const replyBox = (await import('~/components/detail/ReplyBox.vue')) as { default: typeof ReplyBoxComponent }
+    const box = mount(replyBox.default, {
+      props: { view: useWorkspace().findThread(first.key)! },
+      shallow: true,
+      global: { stubs: { EditorReplyEditor: ReplyEditor } },
+    })
+    await app.settle()
+
+    await app.useInReply(id, turnId)
+
+    expect(appended).toEqual(['It is fine [1].\n\n[1] `a.ts:3`'])
+    const { useThreadNavigation } = await import('~/composables/useThreadNavigation')
+    expect(useThreadNavigation().appendRequest.value).toBeNull()
+    // Not written past the box, which owns its text while it's open.
+    expect(app.draftText(first.key)).toBeNull()
+    expect(app.world.toasts.map(toast => toast.title)).toEqual(["Added to your reply in anna's thread · a.ts:3"])
+    box.unmount()
+  })
+
+  it('use in a comment starts a draft comment on the lines with the answer', async () => {
+    const { app } = await openApp()
+    const { id, turnId } = await answered(app, { path: 'a.ts', start: 3, end: 4 })
+
+    await app.useInComment(id, turnId)
+
+    expect(app.newComments(1, 'a.ts')).toEqual([
+      {
+        place: { subject: 'lines', side: 'new', startSide: 'new', start: 3, end: 4 },
+        body: 'It is fine [1].\n\n[1] `a.ts:3`',
+        commit: 'h1',
+      },
+    ])
+    expect(app.world.toasts.map(toast => toast.title)).toEqual(['Started a comment on a.ts:3'])
+  })
+})
+
+describe('continuing a session in a terminal', () => {
+  const withTerminal: Agent = { ...claude, terminalCommand: 'claude --resume "$RVU_SESSION_ID"' }
+
+  it("copy session command fills in the session in rvu's worktree", async () => {
+    const { app, world, first } = await openApp({ agents: [withTerminal] })
+    const { id } = await answered(app, { threadKey: first.key })
+    const sessionId = world.agents.started[0]!.env.RVU_SESSION_ID
+
+    await app.copySessionCommand(id)
+
+    expect(world.copied).toEqual([`cd '${WORKTREE}' && claude --resume "${sessionId}"`])
+  })
+
+  it("without a terminal command there's no session command", async () => {
+    const { app, first } = await openApp()
+    const { id } = await answered(app, { threadKey: first.key })
+
+    expect(app.sessionCommandOf(id)).toBeNull()
+  })
+
+  it('the session command names the session the agent reported', async () => {
+    const codex = { ...AGENT_PRESETS.find(preset => preset.name === 'Codex')!.agent, id: 'codex' }
+    const { app, world, first } = await openApp({ agents: [codex] })
+    const id = await app.askAgent(1, { threadKey: first.key }, 'Why 42?')
+    await callAnswer(app, runIdOf(app, 0), goodAnswer, { 'x-codex-turn-metadata': { thread_id: 'codex-thread-1' } })
+    await end(app, runIdOf(app, 0), 0)
+
+    await app.copySessionCommand(id)
+
+    expect(world.copied).toEqual([`cd '${WORKTREE}' && env -u OPENAI_API_KEY codex resume "codex-thread-1"`])
+  })
+
+  it('session actions without a terminal command offer only copying', async () => {
+    const { app, first } = await openApp({ agents: [withTerminal] })
+    const { id } = await answered(app, { threadKey: first.key })
+
+    expect(app.sessionActions(id)).toEqual(['Copy session command'])
+
+    await app.setTerminalCommand('open-terminal "$RVU_SESSION_COMMAND"')
+
+    expect(app.sessionActions(id)).toEqual(['Copy session command', 'Continue in terminal'])
+  })
+
+  it('continuing a question in the terminal runs the set command with the session command', async () => {
+    const { app, world, first } = await openApp({ agents: [withTerminal] })
+    const { id } = await answered(app, { threadKey: first.key })
+    const sessionId = world.agents.started[0]!.env.RVU_SESSION_ID
+    await app.setTerminalCommand('open-terminal "$RVU_SESSION_COMMAND"')
+
+    await app.runSessionAction(id, 'Continue in terminal')
+
+    expect(world.editorLaunches).toEqual([{ kind: 'shell', command: 'open-terminal "$RVU_SESSION_COMMAND"' }])
+    expect(world.opened).toEqual([WORKTREE])
+    expect(world.editorEnvs).toEqual([{ RVU_SESSION_COMMAND: `cd '${WORKTREE}' && claude --resume "${sessionId}"` }])
+  })
+})
+
+describe('the agent editor', () => {
+  it('a variable goes in where the cursor is in that command', async () => {
+    await openApp()
+    const Textarea = defineComponent({
+      props: { modelValue: { type: String, default: '' } },
+      emits: ['update:modelValue'],
+      setup(props, { emit, expose }) {
+        const textareaRef = ref<HTMLTextAreaElement | null>(null)
+        expose({ textareaRef })
+        return () =>
+          h('textarea', {
+            ref: textareaRef,
+            value: props.modelValue,
+            onInput: (e: Event) => emit('update:modelValue', (e.target as HTMLTextAreaElement).value),
+          })
+      },
+    })
+    const Popover = defineComponent({ emits: ['insert'], setup: () => () => h('span') })
+    const passSlots = defineComponent({
+      setup:
+        (_props, { slots }) =>
+        () =>
+          h('div', [slots.hint?.(), slots.body?.(), slots.default?.()]),
+    })
+    const { useAppDialogs } = await import('~/composables/useAppDialogs')
+    useAppDialogs().agentEdit.value = { agent: null }
+    const editor = (await import('~/components/agent/EditDialog.vue')) as { default: typeof EditDialogComponent }
+    const dialog = mount(editor.default, {
+      attachTo: document.body,
+      global: {
+        stubs: {
+          UModal: passSlots,
+          UFormField: passSlots,
+          UTextarea: Textarea,
+          ActionsVariablesPopover: Popover,
+          USelectMenu: true,
+          UInput: true,
+          UButton: true,
+        },
+      },
+    })
+    const start = dialog.findAll('textarea')[0]!
+    await start.setValue('claude --mcp-config  -p')
+    ;(start.element as HTMLTextAreaElement).setSelectionRange(20, 20)
+
+    dialog.findAllComponents(Popover)[0]!.vm.$emit('insert', 'RVU_MCP_CONFIG')
+    await nextTick()
+
+    expect((start.element as HTMLTextAreaElement).value).toBe('claude --mcp-config "$RVU_MCP_CONFIG" -p')
+    dialog.unmount()
+  })
+})
+
+describe('the agent tab', () => {
+  it('the agent tab counts unread answers, and G E opens it', async () => {
+    const { app, first } = await openApp()
+    await app.focus(true)
+    await app.openPr(1)
+    await answered(app, { threadKey: first.key })
+
+    expect(app.agentTabCount()).toBe(1)
+
+    await app.shortcut('goAgent')
+
+    expect(app.prTab()).toBe('agent')
+    // It opens on Findings, where the question doesn't show.
+    expect(app.agentTabCount()).toBe(1)
+
+    await app.showAgentSegment('questions')
+    const shown = await app.showAgentDetail()
+
+    // The newest question shows, which reads it.
+    expect(app.agentTabCount()).toBe(0)
+    shown?.unmount()
+  })
+
+  it('restoring history keeps the agent tab', async () => {
+    const { app } = await openApp()
+    await app.openPr(1)
+    await app.showTab('agent')
+    await app.select('inbox')
+
+    await app.back()
+
+    expect(app.place()).toMatchObject({ kind: 'pr', prKey: 'o/r#1' })
+    expect(app.prTab()).toBe('agent')
+
+    await app.forward()
+    await app.back()
+
+    expect(app.prTab()).toBe('agent')
+  })
+
+  it("j and k step through the questions in the list's order", async () => {
+    const { app, first, second } = await openApp()
+    const older = await answered(app, { threadKey: first.key }, 0)
+    await app.passTime(60_000)
+    const newer = await answered(app, { threadKey: second.key }, 1)
+    await app.openPr(1)
+    await app.shortcut('goAgent')
+    await app.showAgentSegment('questions')
+
+    expect(app.selectedQuestion()).toBe(newer.id)
+
+    await app.shortcut('nextThread')
+
+    expect(app.selectedQuestion()).toBe(older.id)
+
+    await app.shortcut('previousThread')
+
+    expect(app.selectedQuestion()).toBe(newer.id)
+  })
+
+  it('deleting a question stops its run and forgets it', async () => {
+    const { app, world, first } = await openApp()
+    const id = await app.askAgent(1, { threadKey: first.key }, 'Why 42?')
+
+    await app.deleteQuestion(id)
+
+    expect(world.agents.cancelled).toEqual([runIdOf(app, 0)])
+    expect(app.questions(1)).toEqual([])
+  })
+
+  it("show output reads the run's output", async () => {
+    const { app, first } = await openApp()
+    const id = await app.askAgent(1, { threadKey: first.key }, 'Why 42?')
+    await end(app, runIdOf(app, 0), 1)
+
+    expect(await app.questionOutput(id, turnsOf(app, id)[0]!.id)).toBe(`The output of ${runIdOf(app, 0)}`)
+  })
+})
+
+describe('snippets', () => {
+  /** Line 1 of `a.ts` at `h1`, which the PR didn't change. */
+  const lineOne: Region = { ...goodRegion, at: 'head', start: 1, end: 1, firstLine: '', commit: 'h1', changed: false }
+
+  /** A snippet of the region, its code left to stubs: a changed hunk draws as `DiffHunk`, other code as `CodeDiff`. */
+  async function mountSnippet(region: Region) {
+    const snippet = (await import('~/components/agent/Snippet.vue')) as { default: typeof SnippetComponent }
+    return mount(snippet.default, {
+      props: { region, repo: 'o/r', base: 'base', head: 'h1', codeOnly: true },
+      shallow: true,
+    })
+  }
+
+  it('the same region again keeps its code on screen', async () => {
+    const { app } = await openApp()
+    const snippet = await mountSnippet(lineOne)
+    await app.settle()
+    expect(snippet.findComponent({ name: 'CodeDiff' }).exists()).toBe(true)
+
+    await snippet.setProps({ region: { ...lineOne } })
+
+    expect(snippet.findComponent({ name: 'CodeDiff' }).exists()).toBe(true)
+    snippet.unmount()
+  })
+})

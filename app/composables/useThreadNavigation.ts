@@ -15,11 +15,28 @@ import { canMarkDone } from './workspace/threadActions'
 const focusRequest = ref(0)
 /** A new object each time, so quoting the same text twice still counts. For one thread's reply box. */
 const quoteRequest = shallowRef<{ threadKey: string; text: string } | null>(null)
+/** For one thread's reply box, which clears it once it has taken the text. */
+const appendRequest = shallowRef<{ threadKey: string; text: string } | null>(null)
 let lastIndex = 0
 
 /** Asks the open thread's reply box to take the focus. Needs no setup, so it works after an `await`. */
 export function requestReplyFocus() {
   focusRequest.value++
+}
+
+/**
+ * Asks the thread's reply box to add the text at its end, as the box owns its text while it's
+ * open. Says whether one on screen took it. Needs no setup.
+ */
+export async function requestAppend(threadKey: string, text: string): Promise<boolean> {
+  const request = { threadKey, text }
+  appendRequest.value = request
+  // A box's watcher runs before this resolves.
+  await nextTick()
+  if (appendRequest.value !== request) return true
+
+  appendRequest.value = null
+  return false
 }
 
 export function useThreadNavigation() {
@@ -37,7 +54,7 @@ export function useThreadNavigation() {
   const { setFolderFilter } = usePreferences()
   const { isCollapsed } = useCollapsed()
   const { writtenDrafts, draftTree, openDraft } = useDrafts()
-  const { folderRunList, folderRunTree, selectedRunId } = useActionRuns()
+  const { folderEntryList, folderEntryTree, selectedRunId } = useActionRuns()
   // On a PR page, the threads the starting point leaves listed, and below its line those it leaves quiet.
   const { groups, belowLine } = useConversationSince()
 
@@ -62,7 +79,11 @@ export function useThreadNavigation() {
     return [...keys].flatMap(key => findThread(key) ?? [])
   })
 
-  const visibleRuns = computed(() => (folderRunTree.value ? shownOf(folderRunTree.value) : folderRunList.value))
+  /** The Actions folder's runs. Its reviews are links to their PRs, which stepping would leave the folder for. */
+  const visibleRuns = computed(() => {
+    const entries = folderEntryTree.value ? shownOf(folderEntryTree.value) : folderEntryList.value
+    return entries.flatMap(entry => (entry.kind === 'run' ? [entry.run] : []))
+  })
 
   function open(view: ThreadView | null) {
     if (!view) return
@@ -129,6 +150,7 @@ export function useThreadNavigation() {
   return {
     focusRequest,
     quoteRequest,
+    appendRequest,
     openDraft,
     step: (direction: 1 | -1) => {
       open(

@@ -5,15 +5,24 @@ import type { PullSnapshot } from '@core/domain/types'
 import {
   API,
   WEB,
+  agents,
   anna,
   approvingDraft,
+  botThreadsSnapshot,
   codeChangedByAPush,
   codeChangedByAPushHistory,
   drafts,
+  fileTexts,
+  findings,
+  judgedReview,
   minutesAgo,
   onlyRestackedHistory,
   outdatedByARestack,
   prs,
+  questions,
+  questionsHistory,
+  rabbitLimitThread,
+  rabbitThread,
   reworkedWithoutAnswer,
   sam,
   sendingDraft,
@@ -23,11 +32,14 @@ import {
   snapshotOf,
   snapshots,
   threads,
+  unsureReview,
   viewer,
 } from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
 import type { StoryHistory } from '../../../.storybook/platform/tauri'
 import { withWorkspace } from '../../../.storybook/workspace'
+import { useAgentQuestions } from '~/composables/useAgentQuestions'
+import { agentsPreference } from '~/composables/preferences/settings'
 import { usePrSummary } from '~/composables/usePrSummary'
 import { useStartingPoint } from '~/composables/useStartingPoint'
 import ThreadDetail from './ThreadDetail.vue'
@@ -134,6 +146,84 @@ export const SinceYourReviewLine = meta.story({
       },
     }),
     opened(prs.rateLimit.key, threads.rateCode.key),
+  ],
+})
+
+/** sam's thread on the limit, which the viewer asked the agent about, and its answer. */
+const askedTheAgent = withWorkspace({
+  history: questionsHistory,
+  files: fileTexts,
+  questions: [questions.answeredOnThread],
+  setup: () => void agentsPreference.set(agents),
+})
+
+const agentPanelOpen = withWorkspace({
+  setup: () =>
+    useAgentQuestions().openPanel({ kind: 'thread', prKey: prs.rateLimit.key, threadKey: threads.rateCode.key }),
+})
+
+/** The dashed line under the messages, with the start of the answer. */
+export const AskedTheAgent = meta.story({
+  decorators: [askedTheAgent, opened(prs.rateLimit.key, threads.rateCode.key)],
+})
+
+export const AgentPanelOpen = meta.story({
+  decorators: [askedTheAgent, agentPanelOpen, opened(prs.rateLimit.key, threads.rateCode.key)],
+})
+
+/** The panel on a thread not asked about yet, in a repo without a checkout: the agent has nowhere to run. */
+export const AskWithoutCheckout = meta.story({
+  decorators: [
+    withWorkspace({ setup: () => void agentsPreference.set(agents) }),
+    agentPanelOpen,
+    opened(prs.rateLimit.key, threads.rateCode.key),
+  ],
+})
+
+/** The panel on a thread not asked about yet, with no agent set up to answer. */
+export const AskWithoutAgent = meta.story({
+  decorators: [
+    withWorkspace({ history: questionsHistory, files: fileTexts }),
+    agentPanelOpen,
+    opened(prs.rateLimit.key, threads.rateCode.key),
+  ],
+})
+
+/** coderabbit's threads on the rate-limit PR, after a Thorough review that agrees with one and judges the other. */
+const reviewedBotThreads = (review = judgedReview) =>
+  withWorkspace({
+    snapshots: [...snapshots.filter(s => s.pr.key !== botThreadsSnapshot.pr.key), botThreadsSnapshot],
+    history: questionsHistory,
+    files: fileTexts,
+    reviews: [review],
+    findings: Object.values(findings),
+    setup: () => void agentsPreference.set(agents),
+  })
+
+/** A finding repeats coderabbit's comment, so its thread says the review agrees. */
+export const ReviewAgrees = meta.story({
+  decorators: [reviewedBotThreads(), opened(prs.rateLimit.key, rabbitThread.key)],
+})
+
+/** The review's verdict on coderabbit's comment, as a line under it. */
+export const ReviewDoesntHold = meta.story({
+  decorators: [reviewedBotThreads(), opened(prs.rateLimit.key, rabbitLimitThread.key)],
+})
+
+/** The review couldn’t tell whether coderabbit's comment holds, and says what would. */
+export const ReviewCantTell = meta.story({
+  decorators: [reviewedBotThreads(unsureReview), opened(prs.rateLimit.key, rabbitLimitThread.key)],
+})
+
+/** The verdict's line opens the panel, with the reason, its code and Use in a reply above the question. */
+export const VerdictBeside = meta.story({
+  decorators: [
+    reviewedBotThreads(),
+    withWorkspace({
+      setup: () =>
+        useAgentQuestions().openPanel({ kind: 'thread', prKey: prs.rateLimit.key, threadKey: rabbitLimitThread.key }),
+    }),
+    opened(prs.rateLimit.key, rabbitLimitThread.key),
   ],
 })
 

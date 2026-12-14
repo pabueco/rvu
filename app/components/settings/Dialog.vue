@@ -4,7 +4,7 @@ import type { SettingsPane } from '~/composables/useAppDialogs'
 const open = defineModel<boolean>('open', { required: true })
 const { settingsPane } = useAppDialogs()
 const { repos } = useWorkspace()
-const { linkRules, actions } = usePreferences()
+const { linkRules, actions, agents } = usePreferences()
 
 interface PaneEntry {
   id: SettingsPane
@@ -71,6 +71,13 @@ const groups = computed<{ label?: string; panes: PaneEntry[] }[]>(() => [
         icon: 'i-lucide-play',
         description: 'Commands to run on a PR from its header, in the repo’s checkout.',
         count: actions.value.length,
+      },
+      {
+        id: 'agents',
+        label: 'Agents',
+        icon: 'i-lucide-bot',
+        description: 'Commands that answer your questions about PRs, in a worktree of rvu’s own.',
+        count: agents.value.length,
       },
     ],
   },
@@ -153,6 +160,7 @@ const current = computed(
             <SettingsPeoplePane v-else-if="settingsPane === 'people'" />
             <SettingsLinksPane v-else-if="settingsPane === 'links'" />
             <SettingsActionsPane v-else-if="settingsPane === 'actions'" />
+            <SettingsAgentsPane v-else-if="settingsPane === 'agents'" />
             <SettingsReposPane v-else-if="settingsPane === 'repos'" />
           </div>
         </section>

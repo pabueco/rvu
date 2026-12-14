@@ -3,8 +3,15 @@ import {
   API,
   WEB,
   drafts,
+  agents,
+  fileTexts,
+  findings,
+  findingsSnapshot,
   prs,
   pushedStack,
+  questions,
+  questionsHistory,
+  reviewTypes,
   rewrittenStackHistory,
   runs,
   sideBranchPr,
@@ -13,6 +20,7 @@ import {
   stackHistory,
   stackWithThreads,
   synced,
+  thoroughReview,
   threads,
 } from '../../.storybook/fixtures'
 import { inFrame } from '../../.storybook/frame'
@@ -20,6 +28,9 @@ import { openStartingPointMenu } from '../../.storybook/play'
 import { withWorkspace, type WorkspaceSeed } from '../../.storybook/workspace'
 import type { StartingPointChoice } from '@core/domain/startingPoint'
 import { stackLookKey } from '@core/views/stackReferences'
+import { agentSegmentPreference, agentsPreference, reviewTypesPreference } from '~/composables/preferences/settings'
+import { useAgentFindings } from '~/composables/useAgentFindings'
+import { useAgentQuestions } from '~/composables/useAgentQuestions'
 import { useFiles } from '~/composables/useFiles'
 import { useWorkspace } from '~/composables/useWorkspace'
 import AppShell from './AppShell.vue'
@@ -163,4 +174,45 @@ export const StackSinceYouLooked = meta.story({
 export const StackPickerOpen = meta.story({
   decorators: [withWorkspace({ ...pushedStackSeed, setup: arrivedAtStack({ kind: 'all' }) })],
   play: openStartingPointMenu,
+})
+
+/** The PR's Agent tab: its questions, with one answered on sam's thread open. */
+export const AgentQuestions = meta.story({
+  decorators: [
+    busy,
+    withWorkspace({
+      selection: { kind: 'pr', prKey: prs.rateLimit.key },
+      prTab: 'agent',
+      questions: Object.values(questions),
+      history: questionsHistory,
+      files: fileTexts,
+      setup: () => {
+        void agentsPreference.set(agents)
+        void agentSegmentPreference.set('questions')
+        useAgentQuestions().selectedId.value = questions.answeredOnThread.id
+      },
+    }),
+  ],
+})
+
+/** The PR's Agent tab on Findings, after a Thorough review, with the first finding to check open. */
+export const AgentFindings = meta.story({
+  decorators: [
+    busy,
+    withWorkspace({
+      snapshots: [...snapshots.filter(snapshot => snapshot.pr.key !== prs.rateLimit.key), findingsSnapshot],
+      selection: { kind: 'pr', prKey: prs.rateLimit.key },
+      prTab: 'agent',
+      questions: Object.values(questions),
+      reviews: [thoroughReview],
+      findings: Object.values(findings),
+      history: questionsHistory,
+      files: fileTexts,
+      setup: () => {
+        void agentsPreference.set(agents)
+        void reviewTypesPreference.set(reviewTypes)
+        useAgentFindings().selectedKey.value = 'f1'
+      },
+    }),
+  ],
 })

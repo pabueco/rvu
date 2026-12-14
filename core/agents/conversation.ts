@@ -1,0 +1,270 @@
+import type { NotificationContent, NotificationSettings } from '../domain/notifications'
+import { previewOf } from '../domain/preview'
+import type { NewCommentAnchor } from '../domain/types'
+import type { Agent } from './agent'
+import type { Region } from './regions'
+
+export type QuestionSubject =
+  | { kind: 'thread'; threadKey: string }
+  | { kind: 'lines'; anchor: NewCommentAnchor }
+  | { kind: 'finding'; findingKey: string }
+  /** Part ids repeat across maps, so the review names the map. The title lets it read without the review. */
+  | { kind: 'part'; reviewId: string; partId: string; title: string }
+
+/**
+ * The code a question about lines shows: the lines as they are at the commit they were picked on, the anchor's head,
+ * or for the old side the merge base its runs read, as Files diffs from. Before any run, the PR's base. Null for a
+ * question about a whole file.
+ */
+export function askedCode(
+  { path, place, commit }: NewCommentAnchor,
+  turns: readonly Turn[],
+  prBase: string,
+): { region: Region; base: string; head: string } | null {
+  if (place.subject !== 'lines') return null
+
+  const base = turns.find(turn => turn.base)?.base ?? prBase
+  const old = place.side === 'old'
+  const region: Region = {
+    path,
+    at: old ? 'base' : 'head',
+    commit: old ? base : commit,
+    start: place.start,
+    end: place.end,
+    firstLine: '',
+    role: 'the lines asked about',
+    changed: false,
+  }
+
+  return { region, base, head: commit }
+}
+
+/**
+ * Where an answer can go on GitHub: a thread's into its reply, an answer about lines into a comment on them.
+ * A finding or a part has its own way to comment, so their follow-ups offer none.
+ */
+export function answerUse(subject: QuestionSubject): 'reply' | 'comment' | null {
+  switch (subject.kind) {
+    case 'thread':
+      return 'reply'
+    case 'lines':
+      return 'comment'
+    case 'finding':
+    case 'part':
+      return null
+  }
+}
+
+export type TurnStatus = 'queued' | 'running' | 'answered' | 'failed' | 'stopped' | 'interrupted'
+
+export interface Answer {
+  text: string
+  regions: Region[]
+  at: string
+}
+
+export interface Turn {
+  id: string
+  question: string
+  askedAt: string
+  status: TurnStatus
+  /** Set when it starts. */
+  agentId: string | null
+  runId: string | null
+  sessionId: string | null
+  worktree: string | null
+  /** The run's merge base and head, which its regions and snippets are read at. */
+  base: string | null
+  head: string | null
+  startedAt: string | null
+  answer: Answer | null
+  /** For a run that exited without answering. */
+  exitCode: number | null
+  /** For a run that couldn't start. */
+  error: string | null
+}
+
+export interface Conversation {
+  id: string
+  prKey: string
+  subject: QuestionSubject
+  createdAt: string
+  readAt: string | null
+  turns: Turn[]
+}
+
+export function newConversation(id: string, prKey: string, subject: QuestionSubject, firstTurn: Turn): Conversation {
+  return { id, prKey, subject, createdAt: firstTurn.askedAt, readAt: null, turns: [firstTurn] }
+}
+
+export function newTurn(id: string, question: string, now: string): Turn {
+  return {
+    id,
+    question,
+    askedAt: now,
+    status: 'queued',
+    agentId: null,
+    runId: null,
+    sessionId: null,
+    worktree: null,
+    base: null,
+    head: null,
+    startedAt: null,
+    answer: null,
+    exitCode: null,
+    error: null,
+  }
+}
+
+export const withTurn = (conversation: Conversation, turn: Turn): Conversation => ({
+  ...conversation,
+  turns: [...conversation.turns, turn],
+})
+
+export const updateTurn = (conversation: Conversation, turnId: string, change: (turn: Turn) => Turn): Conversation => ({
+  ...conversation,
+  turns: conversation.turns.map(turn => (turn.id === turnId ? change(turn) : turn)),
+})
+
+/** The next queued turn, when none is running. */
+export function nextToRun(conversation: Conversation): Turn | null {
+  if (conversation.turns.some(turn => turn.status === 'running')) return null
+  return conversation.turns.find(turn => turn.status === 'queued') ?? null
+}
+
+export type RunPlan =
+  | { kind: 'continue'; command: string; sessionId: string }
+  | { kind: 'start'; command: string; sessionId: string; earlier: { question: string; answer: string }[] }
+
+/**
+ * Continues the previous message's session when the same agent answered it, in the folder this run works in,
+ * and can continue. Otherwise starts a new session, which is told the conversation so far. A session from
+ * another folder would keep that folder's rules: rvu's worktree allows what the developer's own folder doesn't.
+ */
+export function planRun(
+  conversation: Conversation,
+  turnId: string,
+  agent: Agent,
+  run: { folder: string; newSessionId: string },
+): RunPlan {
+  const index = conversation.turns.findIndex(turn => turn.id === turnId)
+  const before = conversation.turns.slice(0, index)
+  const previous = before.at(-1)
+
+  const sameSession =
+    previous?.status === 'answered' && previous.agentId === agent.id && previous.worktree === run.folder
+  if (agent.continueCommand && sameSession && previous.sessionId) {
+    return { kind: 'continue', command: agent.continueCommand, sessionId: previous.sessionId }
+  }
+
+  const earlier = before.flatMap(turn => (turn.answer ? [{ question: turn.question, answer: turn.answer.text }] : []))
+
+  return { kind: 'start', command: agent.startCommand, sessionId: run.newSessionId, earlier }
+}
+
+export interface TurnRun {
+  agentId: string
+  runId: string
+  sessionId: string
+  worktree: string
+  base: string
+  head: string
+  at: string
+}
+
+export const startTurn = (turn: Turn, run: TurnRun): Turn => ({
+  ...turn,
+  status: 'running',
+  agentId: run.agentId,
+  runId: run.runId,
+  sessionId: run.sessionId,
+  worktree: run.worktree,
+  base: run.base,
+  head: run.head,
+  startedAt: run.at,
+})
+
+/** Keeps the status: the run is still going until it ends. */
+export const answerTurn = (turn: Turn, answer: Answer): Turn => ({ ...turn, answer })
+
+/** The session the agent reported, in place of the one rvu chose. */
+export const reportSession = (turn: Turn, sessionId: string): Turn => ({ ...turn, sessionId })
+
+export function endTurn(turn: Turn, end: { exitCode: number | null; stopped: boolean }): Turn {
+  if (turn.answer) return { ...turn, status: 'answered', exitCode: end.exitCode }
+  if (end.stopped) return { ...turn, status: 'stopped', exitCode: end.exitCode }
+
+  return { ...turn, status: 'failed', exitCode: end.exitCode }
+}
+
+/** For a run that couldn't start. */
+export const failTurn = (turn: Turn, error: string): Turn => ({ ...turn, status: 'failed', error })
+
+const RETRYABLE: readonly TurnStatus[] = ['failed', 'stopped', 'interrupted']
+
+/**
+ * A message that ended without its answer goes back to queued, with nothing of the failed run kept, so its
+ * session is never reused. Any other stays as it is.
+ */
+export const retryTurn = (turn: Turn): Turn =>
+  RETRYABLE.includes(turn.status) ? newTurn(turn.id, turn.question, turn.askedAt) : turn
+
+/** After a load: running and queued turns become answered (if they have an answer) or interrupted. */
+export function interruptTurns(conversation: Conversation): Conversation {
+  const settle = (turn: Turn): Turn => {
+    if (turn.status !== 'running' && turn.status !== 'queued') return turn
+    return { ...turn, status: turn.answer ? 'answered' : 'interrupted' }
+  }
+
+  return { ...conversation, turns: conversation.turns.map(settle) }
+}
+
+export function lastAnswer(conversation: Conversation): Answer | null {
+  return conversation.turns.findLast(turn => turn.answer)?.answer ?? null
+}
+
+/** The newest answered turn's session and agent, for Copy session command. */
+export function latestSession(
+  conversation: Conversation,
+): { sessionId: string; agentId: string; worktree: string } | null {
+  const turn = conversation.turns.findLast(({ status }) => status === 'answered')
+  if (!turn?.sessionId || !turn.agentId || !turn.worktree) return null
+
+  return { sessionId: turn.sessionId, agentId: turn.agentId, worktree: turn.worktree }
+}
+
+export function lastActivity(conversation: Conversation): string {
+  const times = conversation.turns.flatMap(turn => (turn.answer ? [turn.askedAt, turn.answer.at] : [turn.askedAt]))
+
+  return times.reduce((newest, time) => (time > newest ? time : newest), conversation.createdAt)
+}
+
+/** Newest activity first: the order Agent › Questions lists them in, and steps through. */
+export const newestFirst = (conversations: readonly Conversation[]): Conversation[] =>
+  [...conversations].sort((a, b) => lastActivity(b).localeCompare(lastActivity(a)))
+
+export function isUnread(conversation: Conversation): boolean {
+  const answer = lastAnswer(conversation)
+  if (!answer) return false
+
+  return conversation.readAt === null || answer.at > conversation.readAt
+}
+
+/** Only an answer or a run that ended without one is news. Stopping and interrupting are the viewer's own doing. */
+export function questionNotification(
+  conversation: Conversation,
+  turn: Turn,
+  place: string,
+  setting: NotificationSettings['runs'],
+): NotificationContent | null {
+  const target = { kind: 'question', conversationId: conversation.id } as const
+
+  if (turn.status === 'answered' && setting === 'always') {
+    return { title: `Agent answered · ${place}`, body: previewOf(turn.answer?.text), target }
+  }
+  if (turn.status === 'failed' && setting !== 'never') {
+    return { title: `The agent stopped without answering · ${place}`, body: previewOf(turn.question), target }
+  }
+
+  return null
+}

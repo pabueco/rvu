@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { filePatch, isGenerated, type FileChange } from '@core/domain/prFiles'
 import { plural } from '@core/domain/words'
+import type { AgentPanel } from '~/composables/useAgentQuestions'
 import { STARTING_POINT_BADGES } from '~/lib/badges'
 import { shortcutKeys } from '~/lib/shortcuts'
 
@@ -9,7 +10,8 @@ const props = defineProps<{ file: FileChange }>()
 const files = useFiles()
 const commands = usePrCommands()
 const attempt = useAttempt()
-const { currentPr, currentSubject } = useWorkspace()
+const { currentPr, currentSubject, findThread } = useWorkspace()
+const { panel, panelConversation } = useAgentQuestions()
 
 const file = toRef(props, 'file')
 const seen = computed(() => files.seenOf(file.value))
@@ -81,6 +83,28 @@ const hiddenCommentsNote = computed(() => {
   return `${plural(hiddenComments.value, 'comment')} on this file ${verb} only shown in Remote.`
 })
 const commentedDiff = ref<{ startComment(place: { subject: 'file' }): Promise<void> } | null>(null)
+
+/** The PRs whose files are on screen: the PR's, or a stack's members'. */
+const prKeys = computed(() => {
+  const subject = currentSubject.value
+  if (!subject) return []
+  return subject.kind === 'pr' ? [subject.key] : subject.stack.members.map(member => member.pr.key)
+})
+
+/** The agent's panel, when it's about lines of this file or a thread on it. */
+const agentPanel = computed(() => {
+  const open = panel.value
+  if (!open || !prKeys.value.includes(open.prKey)) return null
+
+  return pathOf(open) === file.value.path ? open : null
+})
+
+function pathOf(open: AgentPanel): string | null {
+  if (open.kind === 'thread') return findThread(open.threadKey)?.thread.path ?? null
+
+  const subject = panelConversation(open)?.subject
+  return subject?.kind === 'lines' ? subject.anchor.path : null
+}
 
 const scroller = ref<HTMLElement | null>(null)
 watch(
@@ -214,72 +238,76 @@ async function toggleSeen() {
       </UDropdownMenu>
     </div>
 
-    <div
-      ref="scroller"
-      tabindex="-1"
-      data-arrow-scroll
-      class="flex-1 min-h-0 overflow-y-auto p-4 pb-16 space-y-2 outline-none"
-    >
-      <CodeNote v-if="sinceNote" :icon="STARTING_POINT_BADGES.point.icon">
-        {{ sinceNote }}
-      </CodeNote>
-
-      <CodeNote v-if="seen === 'changed'" icon="i-lucide-history" tone="warning">
-        {{ changedNote }}
-      </CodeNote>
-
-      <CodeNote v-if="files.source.value === 'remote' && differs" icon="i-lucide-git-compare">
-        Your local branch has a different version of this file.
-      </CodeNote>
-
-      <CodeNote v-if="files.source.value === 'difference'" icon="i-lucide-git-compare">
-        {{ differenceNote }}
-      </CodeNote>
-
-      <CodeNote v-if="hiddenComments" icon="i-lucide-message-square">
-        {{ hiddenCommentsNote }}
-        <UButton label="Show in Remote" variant="link" size="xs" class="p-0" @click="files.setSource('remote')" />
-      </CodeNote>
-
-      <CodeNote v-if="file.previousPath && file.patch">
-        Renamed from <span class="font-mono">{{ file.previousPath }}</span>
-      </CodeNote>
-
+    <div class="flex-1 min-h-0 flex">
       <div
-        v-if="folded"
-        class="rounded-md border border-dashed border-accented px-4 py-6 text-center text-sm text-muted space-y-2"
+        ref="scroller"
+        tabindex="-1"
+        data-arrow-scroll
+        class="flex-1 min-w-0 min-h-0 overflow-y-auto p-4 pb-16 space-y-2 outline-none"
       >
-        <p>Generated file. Its diff is hidden.</p>
-        <UButton
-          label="Show diff"
-          variant="soft"
-          color="neutral"
-          @click="shownGenerated = new Set([...shownGenerated, file.path])"
+        <CodeNote v-if="sinceNote" :icon="STARTING_POINT_BADGES.point.icon">
+          {{ sinceNote }}
+        </CodeNote>
+
+        <CodeNote v-if="seen === 'changed'" icon="i-lucide-history" tone="warning">
+          {{ changedNote }}
+        </CodeNote>
+
+        <CodeNote v-if="files.source.value === 'remote' && differs" icon="i-lucide-git-compare">
+          Your local branch has a different version of this file.
+        </CodeNote>
+
+        <CodeNote v-if="files.source.value === 'difference'" icon="i-lucide-git-compare">
+          {{ differenceNote }}
+        </CodeNote>
+
+        <CodeNote v-if="hiddenComments" icon="i-lucide-message-square">
+          {{ hiddenCommentsNote }}
+          <UButton label="Show in Remote" variant="link" size="xs" class="p-0" @click="files.setSource('remote')" />
+        </CodeNote>
+
+        <CodeNote v-if="file.previousPath && file.patch">
+          Renamed from <span class="font-mono">{{ file.previousPath }}</span>
+        </CodeNote>
+
+        <div
+          v-if="folded"
+          class="rounded-md border border-dashed border-accented px-4 py-6 text-center text-sm text-muted space-y-2"
+        >
+          <p>Generated file. Its diff is hidden.</p>
+          <UButton
+            label="Show diff"
+            variant="soft"
+            color="neutral"
+            @click="shownGenerated = new Set([...shownGenerated, file.path])"
+          />
+        </div>
+
+        <p
+          v-else-if="noLines"
+          class="rounded-md border border-dashed border-accented px-4 py-6 text-center text-sm text-muted"
+        >
+          {{ noLines }}
+        </p>
+
+        <p v-else-if="comparing" class="px-4 py-6 text-center text-sm text-muted">Comparing…</p>
+
+        <!-- Each version gets its own diff: the same patch can sit in different files, and lines shown are loaded from one. -->
+        <FilesCommentedDiff
+          v-else-if="patch"
+          ref="commentedDiff"
+          :key="diffKey"
+          :pr="currentPr"
+          :file="diffFile"
+          :patch="patch"
+          :load-contents="loadContents"
+          :whole-file="whole"
+          :new-side-only="newSideOnly"
+          :scroller="scroller"
         />
       </div>
 
-      <p
-        v-else-if="noLines"
-        class="rounded-md border border-dashed border-accented px-4 py-6 text-center text-sm text-muted"
-      >
-        {{ noLines }}
-      </p>
-
-      <p v-else-if="comparing" class="px-4 py-6 text-center text-sm text-muted">Comparing…</p>
-
-      <!-- Each version gets its own diff: the same patch can sit in different files, and lines shown are loaded from one. -->
-      <FilesCommentedDiff
-        v-else-if="patch"
-        ref="commentedDiff"
-        :key="diffKey"
-        :pr="currentPr"
-        :file="diffFile"
-        :patch="patch"
-        :load-contents="loadContents"
-        :whole-file="whole"
-        :new-side-only="newSideOnly"
-        :scroller="scroller"
-      />
+      <AgentSidePanel v-if="agentPanel" :panel="agentPanel" />
     </div>
   </div>
 </template>
