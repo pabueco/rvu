@@ -40,6 +40,15 @@ function resolvePath(folder: string, relative: string): string {
   return segments.join('/').replace(/^\/*/, '/')
 }
 
+/** A malformed escape (`%zz`) is kept as written instead of failing the whole document. */
+function decodeFilePath(path: string): string {
+  try {
+    return decodeURI(path)
+  } catch {
+    return path
+  }
+}
+
 function plainText(node: RootContent | Root): string {
   if (node.type === 'text') return node.value
   return 'children' in node ? node.children.map(plainText).join('') : ''
@@ -73,7 +82,7 @@ function moveLocalImage(element: Element, folder: string) {
   const source = element.properties.src
   if (element.tagName !== 'img' || typeof source !== 'string' || REMOTE_SOURCE.test(source)) return
 
-  element.properties['dataLocalSrc'] = resolvePath(folder, decodeURI(source.replace(/[?#].*$/, '')))
+  element.properties['dataLocalSrc'] = resolvePath(folder, decodeFilePath(source.replace(/[?#].*$/, '')))
   delete element.properties.src
 }
 

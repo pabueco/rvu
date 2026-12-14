@@ -73,4 +73,8 @@ describe('renderDocument', () => {
 
     expect(html).toContain('data-local-src="/docs/a.png"')
   })
+
+  it('keeps a malformed escape in a local image path', () => {
+    expect(render('![d](a%zz.png)').html).toContain('data-local-src="/docs/a%zz.png"')
+  })
 })
