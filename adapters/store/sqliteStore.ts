@@ -6,6 +6,7 @@ import type { Review } from '../../core/agents/review'
 import type { SeenHeads } from '../../core/domain/startingPoint'
 import type { StateOverride, ThreadState } from '../../core/domain/threadState'
 import type { LocalState } from '../../core/domain/threadView'
+import type { DocumentEntry } from '../../core/documents/documents'
 import type { Draft, DraftMode, DraftStatus, EditTarget, PrStats } from '../../core/drafts/drafts'
 import type { NewCommentAnchor, PullSnapshot, ReviewVerdict } from '../../core/domain/types'
 import type { Store, SyncMeta } from '../../core/sync/interfaces'
@@ -358,6 +359,28 @@ export class SqliteStore implements Store {
 
   async deleteConversation(id: string) {
     await this.db.batch([{ sql: 'DELETE FROM agent_conversation WHERE id = ?', params: [id] }])
+  }
+
+  async listDocuments(): Promise<DocumentEntry[]> {
+    const rows = await this.db.select('SELECT id, path, data FROM document')
+    return rows.map(r => {
+      const rest = JSON.parse(String(r.data)) as Omit<DocumentEntry, 'id' | 'path'>
+      return { id: String(r.id), path: String(r.path), ...rest }
+    })
+  }
+
+  async saveDocument({ id, path, ...rest }: DocumentEntry) {
+    await this.db.batch([
+      {
+        sql: `INSERT INTO document (id, path, data) VALUES (?, ?, ?)
+              ON CONFLICT (id) DO UPDATE SET path = excluded.path, data = excluded.data`,
+        params: [id, path, JSON.stringify(rest)],
+      },
+    ])
+  }
+
+  async deleteDocument(id: string) {
+    await this.db.batch([{ sql: 'DELETE FROM document WHERE id = ?', params: [id] }])
   }
 
   async listReviews(): Promise<Review[]> {

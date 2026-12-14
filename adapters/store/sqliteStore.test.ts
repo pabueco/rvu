@@ -1,6 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { endRun, startRun } from '../../core/actions/run'
+import type { DocumentEntry } from '../../core/documents/documents'
 import type { Finding } from '../../core/agents/findings'
 import type { Review } from '../../core/agents/review'
 import { review as reviewOf } from '../../core/testing/builders'
@@ -502,6 +503,29 @@ describe('SqliteStore', () => {
     await store.deleteRuns(['r1'])
     await store.deleteRuns([])
     expect(await store.listRuns()).toEqual([])
+  })
+
+  it('round-trips documents and deletes them', async () => {
+    const document = (id: string, openedAt: string): DocumentEntry => ({
+      id,
+      path: `/docs/${id}.md`,
+      title: id === 'd1' ? 'First' : null,
+      addedAt: '2026-12-14T09:00:00Z',
+      openedAt,
+    })
+    const first = document('d1', '2026-12-14T10:00:00Z')
+    const second = document('d2', '2026-12-14T11:00:00Z')
+    await store.saveDocument(first)
+    await store.saveDocument(second)
+
+    expect(await store.listDocuments()).toEqual([first, second])
+
+    const reopened = { ...first, openedAt: '2026-12-14T12:00:00Z' }
+    await store.saveDocument(reopened)
+    expect(await store.listDocuments()).toEqual([reopened, second])
+
+    await store.deleteDocument('d1')
+    expect(await store.listDocuments()).toEqual([second])
   })
 
   it('round-trips settings', async () => {

@@ -95,6 +95,7 @@ export const MIGRATIONS: string[][] = [
     `CREATE TABLE agent_review (id TEXT PRIMARY KEY, pr_key TEXT NOT NULL, data TEXT NOT NULL)`,
     `CREATE TABLE agent_finding (pr_key TEXT NOT NULL, key TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY (pr_key, key))`,
   ],
+  [`CREATE TABLE document (id TEXT PRIMARY KEY, path TEXT NOT NULL UNIQUE, data TEXT NOT NULL)`],
 ]
 
 export const CACHE_VERSION = 13
