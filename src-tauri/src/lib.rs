@@ -1,6 +1,7 @@
 mod agent_runs;
 mod agent_worktrees;
 mod db;
+mod documents;
 #[cfg(debug_assertions)]
 mod drive;
 mod editor;
@@ -691,6 +692,9 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         mcp_open,
         mcp_close,
         mcp_reply,
+        documents::document_read,
+        documents::document_image,
+        documents::documents_take_opened,
         app_quit,
         app_restart,
         tray::menu_bar_configure,
@@ -751,6 +755,9 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         mcp_open,
         mcp_close,
         mcp_reply,
+        documents::document_read,
+        documents::document_image,
+        documents::documents_take_opened,
         app_quit,
         app_restart,
         tray::menu_bar_configure
@@ -792,6 +799,7 @@ pub fn run() {
             let agent_paths = AgentPaths::new(&dir)?;
             app.manage(AgentRuns(Runs::new(agent_paths.runs.clone())));
             app.manage(agent_paths);
+            app.manage(documents::OpenedDocuments::default());
             let handle = app.handle().clone();
             let mcp = Mcp::start(&dir.join("mcp-port"), mcp::CALL_TIMEOUT, move |call| {
                 let _ = handle.emit_to(MAIN_WINDOW, "mcp-call", call);
@@ -825,10 +833,12 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building rvu")
         .run(|_app, _event| {
-            // Clicking the dock icon brings the hidden window back.
             #[cfg(target_os = "macos")]
-            if let tauri::RunEvent::Reopen { .. } = _event {
-                show_main_window(_app);
+            match _event {
+                // Clicking the dock icon brings the hidden window back.
+                tauri::RunEvent::Reopen { .. } => show_main_window(_app),
+                tauri::RunEvent::Opened { urls } => documents::on_opened(_app, &urls),
+                _ => {}
             }
         });
 }

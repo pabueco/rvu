@@ -1,6 +1,7 @@
 import { setTheme } from '@tauri-apps/api/app'
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { emitTo, listen } from '@tauri-apps/api/event'
+import { homeDir } from '@tauri-apps/api/path'
 import { getCurrentWebview } from '@tauri-apps/api/webview'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import {
@@ -155,6 +156,42 @@ export function chooseFolder(defaultPath: string | null): Promise<string | null>
 
 export function revealInFinder(path: string) {
   return revealItemInDir(path)
+}
+
+/** The home folder, without a trailing slash. */
+export async function homeFolder(): Promise<string> {
+  return (await homeDir()).replace(/\/$/, '')
+}
+
+export interface DocumentFile {
+  text: string
+  modifiedMs: number
+}
+
+/** What `documentRead` throws when the file isn't there. */
+export const DOCUMENT_NOT_FOUND = 'not_found'
+
+/** A markdown file's text. Throws DOCUMENT_NOT_FOUND when it's gone, and what reading said otherwise. */
+export function documentRead(path: string): Promise<DocumentFile> {
+  return invoke<DocumentFile>('document_read', { path })
+}
+
+/** The bytes of an image a document shows. Only image files are served. */
+export async function documentImage(path: string): Promise<Uint8Array> {
+  return new Uint8Array(await invoke<ArrayBuffer>('document_image', { path }))
+}
+
+/** The markdown files opened with rvu since the last call. */
+export function documentsTakeOpened(): Promise<string[]> {
+  return invoke<string[]>('documents_take_opened')
+}
+
+/** Files were opened with rvu: `documentsTakeOpened` has them. */
+export const onDocumentsOpened = (handler: () => void): Promise<() => void> => listenTo('documents-opened', handler)
+
+/** Asks for a markdown file in the system's picker. Null when cancelled. */
+export function chooseDocument(): Promise<string | null> {
+  return openDialog({ filters: [{ name: 'Markdown', extensions: ['md', 'markdown'] }] })
 }
 
 /** What `editorOpen` throws when the editor's command isn't installed. */

@@ -60,6 +60,13 @@ export const tauri = {
     currentWorld().editorEnvs.push(env)
   },
   chooseFolder: async () => currentWorld().chosenFolder,
+  homeFolder: async () => '/Users/you',
+  DOCUMENT_NOT_FOUND: 'not_found',
+  documentRead: () => Promise.reject(new Error('not_found')),
+  documentImage: notFaked('documentImage'),
+  documentsTakeOpened: async () => [],
+  onDocumentsOpened: async () => () => {},
+  chooseDocument: async () => null,
   copyText: async (text: string) => {
     const { copyError } = currentWorld()
     if (copyError) throw copyError

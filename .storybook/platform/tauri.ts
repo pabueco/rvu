@@ -5,7 +5,7 @@ import type { FileChange } from '@core/domain/prFiles'
 import { commitGraph, gitDiffOutput } from '@core/testing/commitGraph'
 import type * as real from '../../app/platform/tauri'
 
-export type { GhStatus, Update } from '../../app/platform/tauri'
+export type { DocumentFile, GhStatus, Update } from '../../app/platform/tauri'
 
 const unavailable = () => Promise.reject(new Error('Not available in Storybook'))
 const noUnlisten = async () => () => {}
@@ -47,6 +47,13 @@ export const openNotificationSettings: typeof real.openNotificationSettings = as
 export const openExternal: typeof real.openExternal = async url => console.info('open', url)
 export const chooseFolder: typeof real.chooseFolder = async () => null
 export const revealInFinder: typeof real.revealInFinder = async path => console.info('reveal', path)
+export const homeFolder: typeof real.homeFolder = async () => '/Users/you'
+export const DOCUMENT_NOT_FOUND: typeof real.DOCUMENT_NOT_FOUND = 'not_found'
+export const documentRead: typeof real.documentRead = () => Promise.reject(new Error(DOCUMENT_NOT_FOUND))
+export const documentImage: typeof real.documentImage = unavailable
+export const documentsTakeOpened: typeof real.documentsTakeOpened = async () => []
+export const onDocumentsOpened: typeof real.onDocumentsOpened = noUnlisten
+export const chooseDocument: typeof real.chooseDocument = async () => null
 export const EDITOR_NOT_FOUND: typeof real.EDITOR_NOT_FOUND = 'not_found'
 export const editorOpen: typeof real.editorOpen = async () => {}
 export const copyText: typeof real.copyText = async text => console.info('copy', text)

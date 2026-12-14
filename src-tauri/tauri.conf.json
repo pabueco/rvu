@@ -26,7 +26,7 @@
       "csp": {
         "default-src": "'self'",
         "connect-src": "'self' ipc: http://ipc.localhost",
-        "img-src": "'self' https: data:",
+        "img-src": "'self' https: data: blob:",
         "style-src": "'self' 'unsafe-inline'",
         "font-src": "'self' data:",
         "script-src": "'self' 'wasm-unsafe-eval'",
@@ -43,7 +43,10 @@
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
     "macOS": {
       "signingIdentity": "-"
-    }
+    },
+    "fileAssociations": [
+      { "ext": ["md", "markdown"], "name": "Markdown document", "role": "Viewer", "rank": "Alternate" }
+    ]
   },
   "plugins": {
     "updater": {
