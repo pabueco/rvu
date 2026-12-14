@@ -158,6 +158,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     goWaiting: () => select({ kind: 'folder', id: 'waiting' }),
     goActivity: () => select({ kind: 'activity' }),
     goDrafts: () => select({ kind: 'folder', id: 'drafts' }),
+    goDocuments: () => select({ kind: 'folder', id: 'documents' }),
     goActions: () => select({ kind: 'folder', id: 'actions' }),
     goOverview: () => select({ kind: 'overview' }),
     goWorktrees: () => select({ kind: 'worktrees' }),

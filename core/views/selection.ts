@@ -15,6 +15,8 @@ export type Selection =
   | { kind: 'worktrees' }
   /** What happened on the viewer's PRs, by day. */
   | { kind: 'activity'; follow?: ActivityFollow }
+  /** A markdown file from the Documents folder, by its entry's id. */
+  | { kind: 'document'; id: string }
 
 /** What PR view shows. It stays as PRs change, so a stack can be read file by file. */
 export type PrTab = 'conversation' | 'files' | 'agent'
@@ -44,7 +46,7 @@ export interface Place {
 
 /** A page of its own across both panes, with no threads to open. */
 export const isPage = (place: Selection) =>
-  place.kind === 'overview' || place.kind === 'worktrees' || place.kind === 'activity'
+  place.kind === 'overview' || place.kind === 'worktrees' || place.kind === 'activity' || place.kind === 'document'
 
 export function sameSelection(a: Selection, b: Selection): boolean {
   switch (a.kind) {
@@ -60,6 +62,8 @@ export function sameSelection(a: Selection, b: Selection): boolean {
       return b.kind === 'worktrees'
     case 'activity':
       return b.kind === 'activity' && a.follow?.kind === b.follow?.kind && a.follow?.prKey === b.follow?.prKey
+    case 'document':
+      return b.kind === 'document' && a.id === b.id
   }
 }
 

@@ -16,7 +16,17 @@ import { stackLookKey } from '@core/views/stackReferences'
 import { nowIso } from '~/lib/time'
 import { usePreferences } from '../usePreferences'
 import { services } from './services'
-import { arrivedAt, openedAt, prTab, selectedThreadKey, selection, snapshots, stackTab, subjectVisit } from './state'
+import {
+  arrivedAt,
+  documents,
+  openedAt,
+  prTab,
+  selectedThreadKey,
+  selection,
+  snapshots,
+  stackTab,
+  subjectVisit,
+} from './state'
 import { loadPr } from './sync'
 import { markRead } from './threadActions'
 import { findThread, pageThreads, roleOf, stackContaining } from './views'
@@ -35,7 +45,7 @@ let autoOpened: string | null = null
 const lastRefreshed = new Map<string, number>()
 const REFRESH_AFTER_MS = 4 * 60_000
 
-/** Whether a place can still be shown: its PR, stack or repo is still there. */
+/** Whether a place can still be shown: its PR, stack, repo or document is still there. */
 export function isAvailable(place: Selection): boolean {
   switch (place.kind) {
     case 'folder':
@@ -50,6 +60,8 @@ export function isAvailable(place: Selection): boolean {
       return true
     case 'activity':
       return !place.follow || snapshots.value.has(place.follow.prKey)
+    case 'document':
+      return documents.value.some(doc => doc.id === place.id)
   }
 }
 

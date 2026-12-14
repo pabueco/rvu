@@ -25,6 +25,7 @@ import { addRepo, removeRepo, resolveRepo, setCheckout, setProviderMode, suggest
 import { runReadyCallbacks, setServices } from './workspace/services'
 import {
   arrivedAt,
+  documents,
   failure,
   local,
   mentionables,
@@ -155,6 +156,7 @@ async function load() {
   await store.pruneClosed(new Date(Date.now() - CLOSED_RETENTION_MS).toISOString())
   publish(await engine.load())
   repos.value = await store.listRepos()
+  documents.value = await store.listDocuments()
   await restoreLastView()
 }
 

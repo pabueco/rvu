@@ -49,7 +49,13 @@ export const chooseFolder: typeof real.chooseFolder = async () => null
 export const revealInFinder: typeof real.revealInFinder = async path => console.info('reveal', path)
 export const homeFolder: typeof real.homeFolder = async () => '/Users/you'
 export const DOCUMENT_NOT_FOUND: typeof real.DOCUMENT_NOT_FOUND = 'not_found'
-export const documentRead: typeof real.documentRead = () => Promise.reject(new Error(DOCUMENT_NOT_FOUND))
+/** Document texts by path. Filled from a story's seed. Not in the real module. */
+export const storyDocuments = new Map<string, string>()
+export const documentRead: typeof real.documentRead = async path => {
+  const text = storyDocuments.get(path)
+  if (text === undefined) throw new Error(DOCUMENT_NOT_FOUND)
+  return { text, modifiedMs: 0 }
+}
 export const documentImage: typeof real.documentImage = unavailable
 export const documentsTakeOpened: typeof real.documentsTakeOpened = async () => []
 export const onDocumentsOpened: typeof real.onDocumentsOpened = noUnlisten

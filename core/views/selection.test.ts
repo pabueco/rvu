@@ -9,6 +9,7 @@ const pr2: Selection = { kind: 'pr', prKey: 'o/r#2' }
 const overview: Selection = { kind: 'overview' }
 const worktrees: Selection = { kind: 'worktrees' }
 const activity: Selection = { kind: 'activity' }
+const documentA: Selection = { kind: 'document', id: 'a' }
 
 describe('sameSelection', () => {
   it('compares folders by id and PRs by key', () => {
@@ -59,6 +60,18 @@ describe('stack pages', () => {
 
   it('are not pages of their own, since they have threads', () => {
     expect(isPage(stack3)).toBe(false)
+  })
+})
+
+describe('document pages', () => {
+  it('compares documents by id', () => {
+    expect(sameSelection(documentA, { kind: 'document', id: 'a' })).toBe(true)
+    expect(sameSelection(documentA, { kind: 'document', id: 'b' })).toBe(false)
+    expect(sameSelection(documentA, { kind: 'folder', id: 'documents' })).toBe(false)
+  })
+
+  it('are pages of their own', () => {
+    expect(isPage(documentA)).toBe(true)
   })
 })
 

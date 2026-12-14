@@ -3,7 +3,7 @@ import type { RoleFilter } from './roleFilter'
 export type FolderView = 'flat' | 'grouped'
 
 /** What a folder's list holds, which decides what draws it. */
-type FolderList = 'threads' | 'drafts' | 'runs'
+type FolderList = 'threads' | 'drafts' | 'runs' | 'documents'
 
 interface FolderDefinition {
   id: string
@@ -14,6 +14,8 @@ interface FolderDefinition {
   defaultView: FolderView
   /** Whether it has the All, Mine and Reviewing filter. A short list doesn't need one. */
   filterable: boolean
+  /** Whether its header has the view menu, for grouping and sorting. */
+  viewOptions: boolean
   list: FolderList
 }
 
@@ -26,6 +28,7 @@ export const FOLDERS = [
     shortcut: 'goInbox',
     defaultView: 'flat',
     filterable: true,
+    viewOptions: true,
     list: 'threads',
   },
   {
@@ -35,6 +38,7 @@ export const FOLDERS = [
     shortcut: 'goWaiting',
     defaultView: 'flat',
     filterable: true,
+    viewOptions: true,
     list: 'threads',
   },
   {
@@ -44,7 +48,18 @@ export const FOLDERS = [
     shortcut: 'goDrafts',
     defaultView: 'grouped',
     filterable: false,
+    viewOptions: true,
     list: 'drafts',
+  },
+  {
+    id: 'documents',
+    label: 'Documents',
+    icon: 'i-lucide-file-text',
+    shortcut: 'goDocuments',
+    defaultView: 'flat',
+    filterable: false,
+    viewOptions: false,
+    list: 'documents',
   },
   {
     id: 'actions',
@@ -53,6 +68,7 @@ export const FOLDERS = [
     shortcut: 'goActions',
     defaultView: 'flat',
     filterable: true,
+    viewOptions: true,
     list: 'runs',
   },
 ] as const satisfies readonly FolderDefinition[]

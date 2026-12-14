@@ -1,4 +1,5 @@
 import type { MentionableUser } from '@core/compose/editing'
+import type { DocumentEntry } from '@core/documents/documents'
 import type { SavedStackName } from '@core/domain/stackNames'
 import type { SeenHeads, StartingPointChoice } from '@core/domain/startingPoint'
 import { emptyLocalState, type LocalState } from '@core/domain/threadView'
@@ -76,3 +77,6 @@ export const mentionables = shallowRef<Record<string, MentionableUser[]>>({})
 
 /** The labels each repo offers, by repo. */
 export const repoLabels = shallowRef<Record<string, RepoLabel[]>>({})
+
+/** The markdown files in the Documents folder. */
+export const documents = shallowRef<DocumentEntry[]>([])

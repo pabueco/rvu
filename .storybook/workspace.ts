@@ -6,6 +6,7 @@ import type { Conversation } from '@core/agents/conversation'
 import type { Finding } from '@core/agents/findings'
 import type { Review } from '@core/agents/review'
 import type { MentionableUser } from '@core/compose/editing'
+import type { DocumentEntry } from '@core/documents/documents'
 import type { SeenHeads } from '@core/domain/startingPoint'
 import type { LocalBranch, PullSnapshot, RepoLabel, Viewer } from '@core/domain/types'
 import type { LocalWorktree } from '@core/domain/worktrees'
@@ -33,7 +34,7 @@ import { clearHistory } from '~/composables/workspace/history'
 import * as workspace from '~/composables/workspace/state'
 import type { RepoSyncState } from '~/composables/workspace/state'
 import { checkouts, viewer as fixtureViewer } from './fixtures'
-import { storyGit, type StoryHistory } from './platform/tauri'
+import { storyDocuments, storyGit, type StoryHistory } from './platform/tauri'
 import { hostFixtures, storySettings } from './services'
 
 export interface WorkspaceSeed {
@@ -67,6 +68,10 @@ export interface WorkspaceSeed {
   files?: Record<string, string>
   /** The repos' history in their checkouts, which comparing reads. Every repo gets its fixture checkout. */
   history?: StoryHistory
+  /** The Documents folder's files. */
+  documents?: DocumentEntry[]
+  /** What reading a document answers, by its path. A path without one isn't there. */
+  documentTexts?: Record<string, string>
   /** Anything else, such as setting a preference or opening a dialog. Runs after the rest. */
   setup?: () => void
 }
@@ -122,6 +127,7 @@ export function resetWorkspace() {
   workspace.openedAt.value = { messageId: null }
   workspace.mentionables.value = {}
   workspace.repoLabels.value = {}
+  workspace.documents.value = []
 
   closeDialogs()
   const find = useFind()
@@ -154,6 +160,7 @@ export function resetWorkspace() {
   storyGit.statuses.clear()
   storyGit.remotes.clear()
   storyGit.history = null
+  storyDocuments.clear()
 }
 
 /** A story opens its dialog itself; one left open by the last story would show over this one. */
@@ -233,6 +240,8 @@ export function seedWorkspace(seed: WorkspaceSeed) {
   if (seed.involvedRepos) hostFixtures.involvedRepos = seed.involvedRepos
   if (seed.files) storyGit.files = new Map(Object.entries(seed.files))
   if (seed.history) answerHistoryWith(seed.history)
+  if (seed.documents) workspace.documents.value = seed.documents
+  if (seed.documentTexts) for (const [path, text] of Object.entries(seed.documentTexts)) storyDocuments.set(path, text)
   seed.setup?.()
 }
 
