@@ -21,6 +21,7 @@ import { useAgentParts } from '~/composables/useAgentParts'
 import { setQuestions, useAgentQuestions } from '~/composables/useAgentQuestions'
 import { setReviews } from '~/composables/useAgentReviews'
 import { useAppDialogs } from '~/composables/useAppDialogs'
+import { resetDocuments } from '~/composables/useDocuments'
 import { useDrafts } from '~/composables/useDrafts'
 import { useFind } from '~/composables/useFind'
 import { usePrSelection } from '~/composables/usePrSelection'
@@ -148,6 +149,7 @@ export function resetWorkspace() {
   prFilesState.value = null
   stackFiles.value = null
   resetPrSummary()
+  resetDocuments()
   useFiles().wholeFiles.value = new Set()
   const activity = useActivityPage()
   activity.earlierDays.value = 0

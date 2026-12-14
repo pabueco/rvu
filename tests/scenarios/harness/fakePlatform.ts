@@ -5,6 +5,15 @@ import { currentWorld, type ToastAction, type ToastRecord } from './world'
 
 const notFaked = (name: string) => () => Promise.reject(new Error(`${name} is not faked`))
 
+const listenTo: typeof import('~/platform/tauri').listenTo = async (event, handler) => {
+  const { eventHandlers } = currentWorld()
+  eventHandlers.set(event, handler as (payload: unknown) => void)
+  // Only its own registration, as a newer one may have replaced it by then.
+  return () => {
+    if (eventHandlers.get(event) === handler) eventHandlers.delete(event)
+  }
+}
+
 export const tauri = {
   insideTauri: () => false,
   insideMenuBarPanel: () => false,
@@ -12,14 +21,7 @@ export const tauri = {
   setWebviewZoom: async () => {},
   setAppTheme: async () => {},
   menuBarConfigure: async () => {},
-  listenTo: async (event, handler) => {
-    const { eventHandlers } = currentWorld()
-    eventHandlers.set(event, handler as (payload: unknown) => void)
-    // Only its own registration, as a newer one may have replaced it by then.
-    return () => {
-      if (eventHandlers.get(event) === handler) eventHandlers.delete(event)
-    }
-  },
+  listenTo,
   emitToWindow: async () => {},
   hideCurrentWindow: async () => {},
   notificationsPermitted: async () => true,
@@ -62,11 +64,16 @@ export const tauri = {
   chooseFolder: async () => currentWorld().chosenFolder,
   homeFolder: async () => '/Users/you',
   DOCUMENT_NOT_FOUND: 'not_found',
-  documentRead: () => Promise.reject(new Error('not_found')),
+  // Each read says the file was written just now, so a scenario that edits one lets time pass first.
+  documentRead: async (path: string) => {
+    const text = currentWorld().documents.files[path]
+    if (text === undefined) throw new Error('not_found')
+    return { text, modifiedMs: Date.now() }
+  },
   documentImage: notFaked('documentImage'),
-  documentsTakeOpened: async () => [],
-  onDocumentsOpened: async () => () => {},
-  chooseDocument: async () => null,
+  documentsTakeOpened: async () => currentWorld().documents.opened.splice(0),
+  onDocumentsOpened: handler => listenTo('documents-opened', handler),
+  chooseDocument: async () => currentWorld().documents.chosen,
   copyText: async (text: string) => {
     const { copyError } = currentWorld()
     if (copyError) throw copyError

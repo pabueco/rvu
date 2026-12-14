@@ -4,6 +4,7 @@ import { migrate } from '@adapters/store/migrations'
 import { SqliteStore } from '@adapters/store/sqliteStore'
 import type { ActionRun } from '@core/actions/run'
 import type { EditorLaunch } from '@core/domain/editor'
+import type { DocumentEntry } from '@core/documents/documents'
 import type { Draft } from '@core/drafts/drafts'
 import type { SeenHeads } from '@core/domain/startingPoint'
 import type { PullSnapshot } from '@core/domain/types'
@@ -47,6 +48,14 @@ export interface World {
   editorEnvs: Record<string, string>[]
   /** What the native folder picker returns, or null when it is cancelled. */
   chosenFolder: string | null
+  documents: {
+    /** The markdown files on disk, by path. */
+    files: Record<string, string>
+    /** Files opened with rvu from Finder that the app hasn't taken yet. */
+    opened: string[]
+    /** What the native file picker returns, or null when it is cancelled. */
+    chosen: string | null
+  }
   /** What was copied to the clipboard. */
   copied: string[]
   /** Set to make copying fail with it, as a clipboard the app can't write to does. */
@@ -91,6 +100,7 @@ export function createWorld(): World {
     toasts: [],
     opened: [],
     chosenFolder: null,
+    documents: { files: {}, opened: [], chosen: null },
     copied: [],
     copyError: null,
     editorLaunches: [],
@@ -155,4 +165,10 @@ export async function addSettingToDb(world: World, key: string, value: unknown) 
 export async function addSeenHeadsToDb(world: World, prKey: string, heads: SeenHeads) {
   await migrate(world.db)
   await new SqliteStore(world.db).setSeenHeads(prKey, heads)
+}
+
+/** A document the person opened before this scenario starts. */
+export async function addDocumentToDb(world: World, document: DocumentEntry) {
+  await migrate(world.db)
+  await new SqliteStore(world.db).saveDocument(document)
 }

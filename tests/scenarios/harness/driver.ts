@@ -40,6 +40,7 @@ import { errorText } from '~/lib/errorText'
 import { pickChanges, startStates } from '~/lib/mixedPick'
 import { spellLogins } from '~/lib/reviewerPicker'
 import type { ShortcutId } from '~/lib/shortcuts'
+import type { DocumentContent } from '~/composables/useDocuments'
 import type FindingListComponent from '~/components/agent/FindingList.vue'
 import type NoReviewComponent from '~/components/agent/NoReview.vue'
 import type SidePanelComponent from '~/components/agent/SidePanel.vue'
@@ -156,7 +157,7 @@ export interface App {
   addRepo(input: string, options?: { initial?: boolean }): Promise<string | null>
   removeRepo(repo: string): Promise<void>
   /** Opens a sidebar place. Worktrees and the overview are pages of their own. */
-  select(place: 'inbox' | 'waiting' | 'actions' | 'drafts' | 'overview' | 'worktrees'): Promise<void>
+  select(place: 'inbox' | 'waiting' | 'actions' | 'drafts' | 'documents' | 'overview' | 'worktrees'): Promise<void>
   /** Clicks a PR of `o/r` in the sidebar. */
   openPr(number: number): Promise<void>
   /** Opens a thread from the list or the PR view. */
@@ -576,6 +577,25 @@ export interface App {
   openWorktreeInEditor(path: string): Promise<void>
   /** "Reveal in Finder" in a worktree's menu. */
   revealWorktree(path: string): Promise<void>
+  // Documents
+  /** The Documents folder's rows, newest first, with the path as it's shown. */
+  documents(): { path: string; shownPath: string; title: string | null }[]
+  /** The document on screen, beside the list or in full view, and what it shows. Null when none is. */
+  shownDocument(): { path: string; content: DocumentContent } | null
+  /** "Open…" in the Documents folder: opens what the file picker returns. */
+  openDocumentFromPicker(): Promise<void>
+  /** Opens files with rvu from Finder while it runs. */
+  openWithRvu(paths: string[]): Promise<void>
+  /** Clicks a document's row. */
+  showDocument(path: string): Promise<void>
+  /** J or K among the documents. */
+  stepDocument(direction: 'next' | 'previous'): Promise<void>
+  /** "Full view" on the document shown beside the list. */
+  openDocumentInFullView(): Promise<void>
+  /** "Remove from Documents" on the document shown. */
+  removeShownDocument(): Promise<void>
+  /** "Open in editor" on the document shown. */
+  openShownDocumentInEditor(): Promise<void>
 }
 
 // Captured before any test fakes the timers. Nothing in a scenario does real I/O, so once
@@ -736,6 +756,7 @@ async function startApp() {
   ;(await import('~/composables/useFiles')).useFiles()
   ;(await import('~/composables/useStacks')).useStacks()
   ;(await import('~/composables/usePrSelection')).usePrSelection()
+  const documents = (await import('~/composables/useDocuments')).useDocuments()
   const startFailures = await workspace.start()
   // The app only reports these, but a scenario that boots a broken feature has nothing to test.
   if (startFailures.length) throw new Error(`Startup failed: ${startFailures.map(errorText).join('; ')}`)
@@ -756,6 +777,7 @@ async function startApp() {
     agentRuns,
     sessionActions,
     checkoutChooser,
+    documents,
   }
 }
 
@@ -862,6 +884,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     agentRuns,
     sessionActions,
     checkoutChooser,
+    documents,
   } = started
 
   const threadOf = (threadKey: string) => {
@@ -963,6 +986,11 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     if (workspace.currentPr.value?.number === number) return
     workspace.select({ kind: 'pr', prKey: snapshotOf(number).pr.key })
     await settle()
+  }
+  const documentIdOf = (path: string) => {
+    const found = documents.documents.value.find(doc => doc.path === path)
+    if (!found) throw new Error(`No document ${path} is listed`)
+    return found.id
   }
   const listedFiles = () => filesOf(files.rows.value)
   const fileOf = (path: string) => {
@@ -1071,7 +1099,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await settle()
     },
     async select(place) {
-      const folders = ['inbox', 'waiting', 'actions', 'drafts'] as const
+      const folders = ['inbox', 'waiting', 'actions', 'drafts', 'documents'] as const
       const folder = folders.find(id => id === place)
       if (folder) workspace.select({ kind: 'folder', id: folder })
       else workspace.select({ kind: place === 'overview' ? 'overview' : 'worktrees' })
@@ -1845,6 +1873,52 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     },
     async revealWorktree(path) {
       worktreeActions.reveal(path)
+      await settle()
+    },
+    // Documents
+    documents: () =>
+      documents.documents.value.map(doc => ({
+        path: doc.path,
+        shownPath: documents.shortPathOf(doc.path),
+        title: doc.title,
+      })),
+    shownDocument() {
+      const shown = documents.documents.value.find(doc => doc.id === documents.shownDocumentId.value)
+      return shown ? { path: shown.path, content: documents.contentOf(shown.id) } : null
+    },
+    async openDocumentFromPicker() {
+      await documents.chooseAndOpen()
+      await settle()
+    },
+    async openWithRvu(paths) {
+      world.documents.opened.push(...paths)
+      const handler = world.eventHandlers.get('documents-opened')
+      if (!handler) throw new Error('The app is not listening for opened files')
+      handler(null)
+      await settle()
+    },
+    async showDocument(path) {
+      documents.show(documentIdOf(path))
+      await settle()
+    },
+    async stepDocument(direction) {
+      documents.step(stepOf[direction])
+      await settle()
+    },
+    async openDocumentInFullView() {
+      const id = documents.shownDocumentId.value
+      if (!id) throw new Error('No document is shown')
+      workspace.select({ kind: 'document', id })
+      await settle()
+    },
+    async removeShownDocument() {
+      const id = documents.shownDocumentId.value
+      if (!id) throw new Error('No document is shown')
+      await documents.remove(id)
+      await settle()
+    },
+    async openShownDocumentInEditor() {
+      await documents.openInEditor()
       await settle()
     },
   }
