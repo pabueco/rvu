@@ -3,11 +3,13 @@ import {
   addCodeBlockButtons,
   codeBlockToToggle,
   codeToCopy,
+  highlightCodeBlocks,
   inlineCodeToCopy,
   toggleCodeBlock,
 } from '~/platform/codeBlocks'
 import { addVideoPlayers, imageToView, type ViewableImage } from '~/platform/media'
 import { sanitizeHtml } from '~/platform/sanitize'
+import { shownThemeFor } from '~/lib/codeDisplay'
 
 const props = defineProps<{ html: string; variant?: 'comment' }>()
 const copy = useCopy()
@@ -15,14 +17,33 @@ const root = ref<HTMLElement | null>(null)
 const clean = computed(() => sanitizeHtml(props.html))
 const viewing = shallowRef<ViewableImage | null>(null)
 
+const { codeDisplay } = usePreferences()
+const colorMode = useColorMode()
+const codeTheme = computed(() => shownThemeFor(codeDisplay.value, colorMode.value === 'light' ? 'light' : 'dark'))
+
+const classes = computed(() => ({
+  'markdown-comment': props.variant === 'comment',
+  'code-theme-background': codeDisplay.value.themeBackground,
+}))
+
+/**
+ * The buttons go first, as highlighting waits for the highlighter: added after it, they could land
+ * twice on content `v-html` replaced in the meantime. Highlighting leaves them in place.
+ */
 function enhance() {
   if (!root.value) return
   addCodeBlockButtons(root.value)
   addVideoPlayers(root.value)
+  highlight()
+}
+
+function highlight() {
+  if (root.value) void highlightCodeBlocks(root.value, codeTheme.value)
 }
 
 // `v-html` only replaces the content when it changes, which takes the additions with it.
 watch(clean, enhance, { flush: 'post' })
+watch(codeTheme, highlight)
 onMounted(enhance)
 
 function onClick(event: MouseEvent) {
@@ -49,13 +70,7 @@ function onClick(event: MouseEvent) {
 
 <template>
   <!-- eslint-disable vue/no-v-html -- sanitized above -->
-  <div
-    ref="root"
-    class="markdown-body select-text"
-    :class="{ 'markdown-comment': variant === 'comment' }"
-    @click="onClick"
-    v-html="clean"
-  />
+  <div ref="root" class="markdown-body select-text" :class="classes" @click="onClick" v-html="clean" />
   <!-- eslint-enable vue/no-v-html -->
   <ImageViewer v-if="viewing" :image="viewing" @close="viewing = null" />
 </template>

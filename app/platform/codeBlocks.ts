@@ -1,3 +1,6 @@
+import { getSharedHighlighter } from '@pierre/diffs'
+import { CODE_HIGHLIGHTER } from '~/lib/codeDisplay'
+
 const icon = (shapes: string) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shapes}</svg>`
 
@@ -36,6 +39,43 @@ export function addCodeBlockButtons(root: Element) {
       setFolded(block, fold, true)
     }
   }
+}
+
+/** The theme each root's code was last asked for. A call whose theme had to load can finish after a later one. */
+const askedTheme = new WeakMap<Element, string>()
+
+/**
+ * Colors each code block in rendered markdown with the Files tab's highlighter, in place of
+ * whatever colors it came with. Blocks that already have their buttons can be colored again,
+ * as the buttons sit outside the `<pre>`. The theme's text and background colors go on the
+ * block as variables, for the stylesheet to choose between the theme's background and the app's.
+ */
+export async function highlightCodeBlocks(root: Element, theme: string) {
+  askedTheme.set(root, theme)
+  const highlighter = await getSharedHighlighter({
+    themes: [theme],
+    langs: [],
+    preferredHighlighter: CODE_HIGHLIGHTER,
+  })
+  if (askedTheme.get(root) !== theme) return
+
+  for (const pre of root.querySelectorAll('pre')) {
+    const template = document.createElement('template')
+    template.innerHTML = highlighter.codeToHtml(pre.textContent, { lang: codeBlockLanguage(pre), theme })
+    const highlighted = template.content.querySelector('pre')!
+
+    const code = pre.querySelector('code') ?? pre
+    code.innerHTML = highlighted.querySelector('code')!.innerHTML
+    pre.style.setProperty('--code-theme-fg', highlighted.style.color)
+    pre.style.setProperty('--code-theme-bg', highlighted.style.backgroundColor)
+  }
+}
+
+/** A fence's class, GitHub's class on the block around it, or a `lang` as GitHub gives languages it doesn't color. */
+export function codeBlockLanguage(pre: Element): string {
+  const fence = pre.querySelector('code')?.className.match(/\blanguage-(\S+)/)
+  const github = pre.closest('.highlight')?.className.match(/\bhighlight-source-(\S+)/)
+  return fence?.[1] ?? github?.[1] ?? pre.getAttribute('lang') ?? 'text'
 }
 
 /**

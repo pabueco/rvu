@@ -1,6 +1,14 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
-import { addCodeBlockButtons, codeBlockToToggle, codeToCopy, inlineCodeToCopy, toggleCodeBlock } from './codeBlocks'
+import {
+  addCodeBlockButtons,
+  codeBlockLanguage,
+  codeBlockToToggle,
+  codeToCopy,
+  highlightCodeBlocks,
+  inlineCodeToCopy,
+  toggleCodeBlock,
+} from './codeBlocks'
 
 function render(html: string) {
   const root = document.createElement('div')
@@ -149,5 +157,82 @@ describe('inlineCodeToCopy', () => {
     ['text outside code', '<p data-target>a <code>b</code></p>'],
   ])('finds nothing for %s', (_name, html) => {
     expect(inlineCodeToCopy(clickTarget(html))).toBeNull()
+  })
+})
+
+describe('codeBlockLanguage', () => {
+  function preOf(html: string) {
+    const root = document.createElement('div')
+    root.innerHTML = html
+    return root.querySelector('pre')!
+  }
+
+  it.each([
+    ['a fence', '<pre><code class="language-ts">a</code></pre>', 'ts'],
+    ["GitHub's highlighted block", '<div class="highlight highlight-source-python"><pre>a</pre></div>', 'python'],
+    ["a preview's block", '<pre lang="rust"><code>a</code></pre>', 'rust'],
+    ['a block without one', '<pre>a</pre>', 'text'],
+  ])('reads the language of %s', (_name, html, language) => {
+    expect(codeBlockLanguage(preOf(html))).toBe(language)
+  })
+})
+
+describe('highlightCodeBlocks', () => {
+  const THEME = 'pierre-dark-soft'
+
+  function root(html: string) {
+    const element = document.createElement('div')
+    element.innerHTML = html
+    return element
+  }
+
+  const colored = (element: Element) => element.querySelectorAll('pre span[style*="color"]')
+
+  it('colors the code, keeping its text', async () => {
+    const element = root('<pre><code class="language-ts">const a = 1</code></pre>')
+    await highlightCodeBlocks(element, THEME)
+    expect(element.querySelector('pre')!.textContent).toBe('const a = 1')
+    expect(colored(element).length).toBeGreaterThan(1)
+  })
+
+  it('keeps the text of a language it doesn’t know', async () => {
+    const element = root('<pre><code class="language-mermaid">graph TD\n  A --> B</code></pre>')
+    await highlightCodeBlocks(element, THEME)
+    expect(element.querySelector('pre')!.textContent).toBe('graph TD\n  A --> B')
+  })
+
+  it('leaves the code to copy as it was, before or after the buttons', async () => {
+    const before = root('<pre><code class="language-ts">const a = 1\n</code></pre>')
+    await highlightCodeBlocks(before, THEME)
+    addCodeBlockButtons(before)
+
+    const after = root('<pre><code class="language-ts">const a = 1\n</code></pre>')
+    addCodeBlockButtons(after)
+    await highlightCodeBlocks(after, THEME)
+
+    expect(codeToCopy(buttons(before)[0]!)).toBe('const a = 1')
+    expect(codeToCopy(buttons(after)[0]!)).toBe('const a = 1')
+  })
+
+  it('colors a block again in another theme', async () => {
+    const element = root('<pre><code class="language-ts">const a = 1</code></pre>')
+    await highlightCodeBlocks(element, THEME)
+    const dark = element.querySelector('pre')!.innerHTML
+    await highlightCodeBlocks(element, 'pierre-light-soft')
+    expect(element.querySelector('pre')!.innerHTML).not.toBe(dark)
+    expect(element.querySelector('pre')!.textContent).toBe('const a = 1')
+  })
+
+  it('keeps the theme asked for last, when an earlier call finishes after it', async () => {
+    const code = '<pre><code class="language-ts">const a = 1</code></pre>'
+    const expected = root(code)
+    await highlightCodeBlocks(expected, THEME)
+
+    // Its theme still has to load, so it finishes after the second call.
+    const element = root(code)
+    const earlier = highlightCodeBlocks(element, 'dracula')
+    await highlightCodeBlocks(element, THEME)
+    await earlier
+    expect(element.innerHTML).toBe(expected.innerHTML)
   })
 })

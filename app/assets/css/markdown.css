@@ -1,7 +1,7 @@
 /*
  * The GitHub stylesheet brings its own palette, which is tinted blue. Pointing its
  * variables at the app's theme keeps markdown in step with it, in both color modes.
- * Syntax highlighting and alerts keep GitHub's colors, which carry meaning.
+ * Alerts keep GitHub's colors, which carry meaning. Code takes the user's code theme.
  */
 .markdown-body {
   --bgColor-default: transparent;
@@ -45,9 +45,18 @@
   list-style: none;
 }
 
-/* The same as inline code, a step above a card's background, which is itself a tint of `--ui-bg-elevated`. */
-.markdown-body pre {
-  background-color: var(--bgColor-neutral-muted);
+/*
+ * The same as inline code, a step above a card's background, which is itself a tint of `--ui-bg-elevated`.
+ * The code theme's own background instead, when that's chosen, as in diffs. `highlightCodeBlocks` sets
+ * the theme's colors. GitHub's `.highlight` blocks are named too, as its stylesheet gives them their own.
+ */
+.markdown-body :is(pre, .highlight pre) {
+  --code-block-bg: var(--bgColor-neutral-muted);
+  color: var(--code-theme-fg, var(--fgColor-default));
+  background-color: var(--code-block-bg);
+}
+.markdown-body.code-theme-background :is(pre, .highlight pre) {
+  --code-block-bg: var(--code-theme-bg, var(--bgColor-neutral-muted));
 }
 /* Outside the `<pre>`, so they stay in the corner when long lines scroll. */
 .markdown-body .code-block {
@@ -79,7 +88,7 @@
   position: absolute;
   inset: auto 0 0;
   height: 5lh;
-  background: linear-gradient(to bottom, transparent, var(--bgColor-neutral-muted));
+  background: linear-gradient(to bottom, transparent, var(--code-block-bg));
   pointer-events: none;
 }
 

@@ -1,4 +1,7 @@
 import preview from '../../.storybook/preview'
+import { withWorkspace } from '../../.storybook/workspace'
+import { codeDisplayPreference } from '~/composables/preferences/settings'
+import { DEFAULT_CODE_DISPLAY } from '~/lib/codeDisplay'
 import MarkdownBody from './MarkdownBody.vue'
 
 const meta = preview.meta({ component: MarkdownBody })
@@ -14,6 +17,35 @@ export const CodeBlock = meta.story({
   args: {
     html: '<p>Something like this?</p><pre><code class="language-ts">if (!session || session.expiresAt &lt; Date.now()) {\n  return null\n}</code></pre>',
   },
+})
+
+/** A block in each of two languages, and one in a language the highlighter doesn't know, as plain text. */
+const codeInThreeLanguages = [
+  '<pre><code class="language-ts">export function expired(session: Session): boolean {\n  // A minute early, so a request in flight still gets through.\n  return session.expiresAt - 60_000 &lt; Date.now()\n}</code></pre>',
+  '<pre><code class="language-python">def retry_after(wait_ms: int) -&gt; str:\n    """Seconds, rounded up, as the header wants."""\n    return str(math.ceil(wait_ms / 1000))</code></pre>',
+  '<pre><code class="language-not-a-language">limit: 10/min per token\nburst: 2</code></pre>',
+].join('')
+
+/** Colored with the code theme for the look, on the app's background. */
+export const CodeInYourTheme = meta.story({ args: { html: codeInThreeLanguages } })
+
+/**
+ * With "Use the theme’s background" on in Settings, as diffs have it. Pierre's themes share the
+ * app's background, so these are themes with their own.
+ */
+export const CodeOnTheThemeBackground = meta.story({
+  args: { html: codeInThreeLanguages },
+  decorators: [
+    withWorkspace({
+      setup: () =>
+        void codeDisplayPreference.set({
+          ...DEFAULT_CODE_DISPLAY,
+          lightTheme: 'solarized-light',
+          darkTheme: 'dracula',
+          themeBackground: true,
+        }),
+    }),
+  ],
 })
 
 // Over 20 lines, so it starts folded.
