@@ -29,6 +29,11 @@ const uploading = computed(() => hasUploadPlaceholder(edited.value ?? ''))
 const canSave = computed(() => Boolean(edited.value?.trim()) && !uploading.value)
 const editor = ref<{ focusEnd(): void } | null>(null)
 
+/** Also offered while it's being edited, when it keeps what was typed. */
+function startEdit() {
+  if (edited.value === null) updateEdit(props.comment.id, props.comment.body)
+}
+
 /** The menu would hand the focus back to its button, which Edit wants in the editor. */
 function onMenuClosed(event: Event) {
   if (edited.value === null) return
@@ -47,7 +52,7 @@ function finishUpload(placeholder: string, insert: string) {
 }
 
 const menu = computed<DropdownMenuItem[]>(() => [
-  { label: 'Edit', icon: 'i-lucide-pencil', onSelect: () => updateEdit(props.comment.id, props.comment.body) },
+  { label: 'Edit', icon: 'i-lucide-pencil', onSelect: startEdit },
   {
     label: 'Delete',
     icon: 'i-lucide-trash-2',

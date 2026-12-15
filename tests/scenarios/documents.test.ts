@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import type { DropdownMenuItem } from '@nuxt/ui'
 import { defineComponent, h, type PropType } from 'vue'
 import type CommentComponent from '~/components/documents/Comment.vue'
@@ -558,14 +558,13 @@ describe('commenting on documents', () => {
     })
 
     const page = mount(Host, { attachTo: document.body, global: { stubs: { AppTooltip: passThrough } } })
+    onTestFinished(() => page.unmount())
     await app.passTime(10)
     expect(document.body.textContent).toContain('Comment')
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'h', code: 'KeyH', bubbles: true }))
     await app.passTime(1000)
 
     expect(usePreferences().documentMarksHidden.value).toBe(true)
-    page.unmount()
-    vi.unstubAllGlobals()
   })
 
   it('takes in the words the keyboard adds to the selection', async () => {
@@ -587,6 +586,7 @@ describe('commenting on documents', () => {
       },
       global: { stubs: { DocumentsSelectionMenu: Menu } },
     })
+    onTestFinished(() => page.unmount())
     const words = page.get('[data-s]').element.firstChild!
     const pickedSource = () => (page.getComponent(Menu).props('picked') as PickedWords).source
 
@@ -599,9 +599,6 @@ describe('commenting on documents', () => {
     document.dispatchEvent(new Event('selectionchange'))
     await app.passTime(50)
     expect(pickedSource()).toEqual({ start: 0, end: 9 })
-
-    page.unmount()
-    vi.unstubAllGlobals()
   })
 
   it('keeps what was typed into a comment when its card goes and comes back', async () => {
@@ -614,6 +611,9 @@ describe('commenting on documents', () => {
     card.unmount()
 
     const again = await mountFirstCard()
+    expect(again.get('textarea').element.value).toBe('Which ones exactly?')
+
+    await again.get('[data-test="Edit"]').trigger('click')
     expect(again.get('textarea').element.value).toBe('Which ones exactly?')
     again.unmount()
   })
@@ -643,6 +643,19 @@ describe('commenting on documents', () => {
 
     await app.pickDocumentWords('Redis')
     expect(app.documentDraft()).toEqual({ body: 'Which one?', words: ['login'] })
+  })
+
+  it('shows the hidden comment being written again instead of starting another', async () => {
+    const { app } = await worldWithPlanShown()
+    const { usePreferences } = await import('~/composables/usePreferences')
+    await app.startDocumentComment('Steps', 'Which ones?')
+    await app.shortcut('toggleDocumentMarks')
+    expect(usePreferences().documentMarksHidden.value).toBe(true)
+
+    await app.pickDocumentWords('Redis')
+
+    expect(usePreferences().documentMarksHidden.value).toBe(false)
+    expect(app.documentDraft()).toEqual({ body: 'Which ones?', words: ['Steps'] })
   })
 
   it('keeps a comment being written on each document', async () => {
@@ -712,6 +725,7 @@ describe('commenting on documents', () => {
 
 /** jsdom has none. */
 function stubResizeObserver() {
+  onTestFinished(() => void vi.unstubAllGlobals())
   vi.stubGlobal(
     'ResizeObserver',
     class {

@@ -17,7 +17,9 @@ const draftOf = (documentId: string): CommentDraft | null => drafts.value[docume
 /** Whether the new comment has text, which only adding or discarding it takes away. */
 const isWriting = (documentId: string) => Boolean(draftOf(documentId)?.body.trim())
 
+/** Starts a comment on these words, unless one with text is still there. */
 function startDraft(documentId: string, place: CommentPlace) {
+  if (isWriting(documentId)) return
   drafts.value = { ...drafts.value, [documentId]: { documentId, places: [place], body: '' } }
 }
 

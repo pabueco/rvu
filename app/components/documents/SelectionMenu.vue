@@ -8,6 +8,7 @@ const emit = defineEmits<{ close: [] }>()
 
 const { commentsOf, start, addPlace } = useDocumentComments()
 const { isWriting } = useCommentWriting()
+const { documentMarksHidden } = usePreferences()
 
 /** The text stays what's being worked with: it keeps the focus, and so the selection, and the app's shortcuts stay on. */
 const content = computed(() => ({
@@ -29,7 +30,8 @@ const reference = computed(() => {
   }
 })
 
-const writing = computed(() => isWriting(props.documentId))
+/** While comments are hidden, Comment brings back the one being written instead. */
+const blocked = computed(() => isWriting(props.documentId) && !documentMarksHidden.value)
 
 function comment() {
   start(props.documentId, props.picked.source)
@@ -60,7 +62,7 @@ const addToItems = computed(() => [[{ type: 'label' as const, label: 'Add the se
     @update:open="emit('close')"
   >
     <template #content>
-      <AppTooltip :text="writing ? 'Add or discard the comment you’re writing first' : undefined">
+      <AppTooltip :text="blocked ? 'Add or discard the comment you’re writing first' : undefined">
         <!-- The tooltip goes on this, because a disabled button gets no pointer events. -->
         <span>
           <UButton
@@ -68,7 +70,7 @@ const addToItems = computed(() => [[{ type: 'label' as const, label: 'Add the se
             label="Comment"
             variant="ghost"
             color="neutral"
-            :disabled="writing"
+            :disabled="blocked"
             @click="comment"
           />
         </span>

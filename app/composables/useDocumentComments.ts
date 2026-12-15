@@ -102,10 +102,10 @@ export function useDocumentComments() {
     await save(comment)
   }
 
-  /** Starts a comment on the words picked, unless one's being written. Hidden comments show again for it. */
+  /** Starts a comment on the words picked, or goes to the one being written. Hidden comments show again for it. */
   function start(documentId: string, range: SourceRange) {
     const place = placeOn(documentId, range)
-    if (!place || isWriting(documentId)) return
+    if (!place) return
 
     startDraft(documentId, place)
     selectedId.value = NEW_COMMENT_ID
