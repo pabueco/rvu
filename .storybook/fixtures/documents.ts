@@ -1,4 +1,4 @@
-import type { DocumentEntry } from '@core/documents/documents'
+import { NO_COMMENTS, type DocumentEntry } from '@core/documents/documents'
 import { daysAgo, minutesAgo } from './time'
 
 /** Markdown files the viewer has opened, in the stand-in home folder. The README hasn't been read, so it has no title yet. */
@@ -9,6 +9,7 @@ export const documents: DocumentEntry[] = [
     title: 'Rate-limit the export endpoint',
     addedAt: daysAgo(1),
     openedAt: minutesAgo(3),
+    ...NO_COMMENTS,
   },
   {
     id: 'doc-onboarding',
@@ -16,6 +17,7 @@ export const documents: DocumentEntry[] = [
     title: 'Onboarding rewrite',
     addedAt: daysAgo(6),
     openedAt: daysAgo(2),
+    ...NO_COMMENTS,
   },
   {
     id: 'doc-readme',
@@ -23,6 +25,7 @@ export const documents: DocumentEntry[] = [
     title: null,
     addedAt: daysAgo(20),
     openedAt: daysAgo(7),
+    ...NO_COMMENTS,
   },
 ]
 
@@ -92,6 +95,7 @@ export const longDocument: DocumentEntry = {
   title: 'Background sync',
   addedAt: daysAgo(3),
   openedAt: minutesAgo(40),
+  ...NO_COMMENTS,
 }
 
 const syncDesign = `# Background sync

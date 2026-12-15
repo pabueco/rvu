@@ -6,7 +6,16 @@ export interface DocumentEntry {
   title: string | null
   addedAt: string
   openedAt: string
+  /** The text the comments' offsets point into. Set when a comment is saved. */
+  seenText: string | null
+  /** The last time its comments were copied for an agent. */
+  lastRound: { round: number; copiedAt: string } | null
+  /** Whether its resolved comments show. */
+  showResolved: boolean
 }
+
+/** Where a document without comments stands. */
+export const NO_COMMENTS = { seenText: null, lastRound: null, showResolved: false } satisfies Partial<DocumentEntry>
 
 export const isMarkdownPath = (path: string) => /\.(md|markdown)$/i.test(path)
 
@@ -32,7 +41,7 @@ export function withOpened(
   const known = docs.find(doc => doc.path === path)
 
   if (!known) {
-    const added: DocumentEntry = { id: newId(), path, title: null, addedAt: now, openedAt: now }
+    const added: DocumentEntry = { id: newId(), path, title: null, addedAt: now, openedAt: now, ...NO_COMMENTS }
     return { documents: [...docs, added], id: added.id }
   }
 

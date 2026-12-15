@@ -4,7 +4,7 @@ import { migrate } from '@adapters/store/migrations'
 import { SqliteStore } from '@adapters/store/sqliteStore'
 import type { ActionRun } from '@core/actions/run'
 import type { EditorLaunch } from '@core/domain/editor'
-import type { DocumentEntry } from '@core/documents/documents'
+import { NO_COMMENTS, type DocumentEntry } from '@core/documents/documents'
 import type { Draft } from '@core/drafts/drafts'
 import type { SeenHeads } from '@core/domain/startingPoint'
 import type { PullSnapshot } from '@core/domain/types'
@@ -167,8 +167,8 @@ export async function addSeenHeadsToDb(world: World, prKey: string, heads: SeenH
   await new SqliteStore(world.db).setSeenHeads(prKey, heads)
 }
 
-/** A document the person opened before this scenario starts. */
-export async function addDocumentToDb(world: World, document: DocumentEntry) {
+/** A document the person opened before this scenario starts, without comments. */
+export async function addDocumentToDb(world: World, document: Omit<DocumentEntry, keyof typeof NO_COMMENTS>) {
   await migrate(world.db)
-  await new SqliteStore(world.db).saveDocument(document)
+  await new SqliteStore(world.db).saveDocument({ ...document, ...NO_COMMENTS })
 }

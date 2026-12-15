@@ -7,6 +7,9 @@ const entry = (id: string, openedAt: string, path = `/${id}.md`): DocumentEntry 
   title: null,
   addedAt: '2026-01-01T00:00:00Z',
   openedAt,
+  seenText: null,
+  lastRound: null,
+  showResolved: false,
 })
 
 describe('isMarkdownPath', () => {
@@ -61,7 +64,18 @@ describe('withOpened', () => {
     const { documents, id } = withOpened(input, '/a.md', 'T', () => 'id1')
 
     expect(id).toBe('id1')
-    expect(documents).toEqual([{ id: 'id1', path: '/a.md', title: null, addedAt: 'T', openedAt: 'T' }])
+    expect(documents).toEqual([
+      {
+        id: 'id1',
+        path: '/a.md',
+        title: null,
+        addedAt: 'T',
+        openedAt: 'T',
+        seenText: null,
+        lastRound: null,
+        showResolved: false,
+      },
+    ])
     expect(input).toEqual([])
   })
 
