@@ -7,8 +7,8 @@ export interface MentionableUser {
   name: string | null
 }
 
-/** What an editor needs to know about where its text goes. */
-export interface EditorContext {
+export interface PrEditorContext {
+  kind: 'pr'
   repo: string
   /** Logins to offer first when @-mentioning. */
   participants: string[]
@@ -18,12 +18,16 @@ export interface EditorContext {
   webUrl: string
 }
 
+/** What an editor needs to know about where its text goes: to GitHub, or into a comment on a document. */
+export type EditorContext = PrEditorContext | { kind: 'document'; documentId: string }
+
 export function editorContextOf(view: {
   pr: Pick<ThreadView['pr'], 'repo'>
   thread: Pick<ThreadRecord, 'kind' | 'diffHunk' | 'lineRange' | 'isOutdated' | 'url'>
   messages: Pick<ThreadView['messages'][number], 'actor'>[]
-}): EditorContext {
+}): PrEditorContext {
   return {
+    kind: 'pr',
     repo: view.pr.repo,
     participants: [...new Set(view.messages.flatMap(m => (m.actor ? [m.actor.login] : [])))],
     suggestion: suggestionBlock(view.thread),

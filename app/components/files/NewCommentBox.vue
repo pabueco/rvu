@@ -34,6 +34,7 @@ const place = computed(() => props.draft.anchor.place)
 const context = computed<EditorContext>(() => {
   const lines = sideLines(place.value)
   return {
+    kind: 'pr',
     repo: props.pr.repo,
     participants: [],
     suggestion:

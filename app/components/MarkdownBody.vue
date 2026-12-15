@@ -11,7 +11,12 @@ import { addVideoPlayers, imageToView, loadLocalImages, type ViewableImage } fro
 import { sanitizeHtml } from '~/platform/sanitize'
 import { shownThemeFor } from '~/lib/codeDisplay'
 
-const props = defineProps<{ html: string; variant?: 'comment' | 'document' }>()
+const props = defineProps<{
+  html: string
+  variant?: 'comment' | 'document'
+  /** Shows images from disk. Only for text the user wrote or opened, never for a comment from someone else. */
+  localImages?: boolean
+}>()
 const copy = useCopy()
 const root = ref<HTMLElement | null>(null)
 const clean = computed(() => sanitizeHtml(props.html))
@@ -35,13 +40,12 @@ function enhance() {
   if (!root.value) return
   addCodeBlockButtons(root.value)
   addVideoPlayers(root.value)
-  if (props.variant === 'document') showLocalImages(root.value)
+  if (props.variant === 'document' || props.localImages) showLocalImages(root.value)
   highlight()
 }
 
 let freeLocalImages = () => {}
 
-// Only a document's own images: they are read from disk, which a comment from someone else shouldn't reach.
 function showLocalImages(element: HTMLElement) {
   freeLocalImages()
   freeLocalImages = loadLocalImages(element)

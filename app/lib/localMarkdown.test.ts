@@ -1,5 +1,7 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
-import { rememberUpload, renderLocally } from './localMarkdown'
+import { sanitizeHtml } from '~/platform/sanitize'
+import { rememberUpload, renderDocumentComment, renderLocally } from './localMarkdown'
 
 describe('renderLocally', () => {
   it('renders GitHub-flavored markdown, with line breaks as in comments', () => {
@@ -31,5 +33,30 @@ describe('renderLocally', () => {
 
     expect(renderLocally('![b](https://example.com/b.png)')).toContain('src="https://example.com/b.png"')
     expect(renderLocally('https://github.com/user-attachments/assets/2')).not.toContain('data:')
+  })
+})
+
+describe('renderDocumentComment', () => {
+  function shown(markdown: string) {
+    const root = document.createElement('div')
+    root.innerHTML = sanitizeHtml(renderDocumentComment(markdown))
+    return root
+  }
+
+  it('leaves an image on disk for `MarkdownBody` to load, by its whole path', () => {
+    const path = '/Users/you/Library/Application Support/rvu/documents/d1/a.png'
+    const image = shown(`![shot "1"](<${path}>)`).querySelector('img')!
+
+    expect(image.dataset.localSrc).toBe(path)
+    expect(image.alt).toBe('shot "1"')
+    expect(image.hasAttribute('src')).toBe(false)
+  })
+
+  it('keeps web images as they are', () => {
+    expect(shown('![b](https://example.com/b.png)').querySelector('img')!.src).toBe('https://example.com/b.png')
+  })
+
+  it('breaks lines as in other comments', () => {
+    expect(renderDocumentComment('a\nb')).toContain('<br>')
   })
 })

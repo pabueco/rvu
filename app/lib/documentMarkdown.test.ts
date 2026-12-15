@@ -143,7 +143,12 @@ describe('source runs', () => {
     for (const run of runs) {
       const source = text.slice(run.start, run.end)
       const aligned = alignToSource(run.text, source)
-      expect(run.text.split('').map((_, i) => source[aligned[i]!]).join('')).toBe(run.text)
+      expect(
+        run.text
+          .split('')
+          .map((_, i) => source[aligned[i]!])
+          .join(''),
+      ).toBe(run.text)
     }
     expect(runs.map(run => text.slice(run.start, run.end))).toEqual([
       'Each ',
