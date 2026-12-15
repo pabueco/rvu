@@ -47,7 +47,7 @@ const askedTheme = new WeakMap<Element, string>()
 /**
  * Colors each code block in rendered markdown with the Files tab's highlighter, in place of
  * whatever colors it came with. Blocks that already have their buttons can be colored again,
- * as the buttons sit outside the `<pre>`. The theme's text and background colors go on the
+ * as the buttons sit outside the `<pre>`. Marks stay on their characters. The theme's text and background colors go on the
  * block as variables, for the stylesheet to choose between the theme's background and the app's.
  */
 export async function highlightCodeBlocks(root: Element, theme: string) {
@@ -68,10 +68,54 @@ export async function highlightCodeBlocks(root: Element, theme: string) {
     // Plain text has nothing to color, and rewriting it would drop the links a bot's raw `<pre>` carries.
     if (language !== 'text') {
       const code = pre.querySelector('code') ?? pre
+      const marks = marksIn(code)
       code.innerHTML = highlighted.querySelector('code')!.innerHTML
+      for (const mark of marks) restoreMark(code, mark)
     }
     pre.style.setProperty('--code-theme-fg', highlighted.style.color)
     pre.style.setProperty('--code-theme-bg', highlighted.style.backgroundColor)
+  }
+}
+
+/** A comment's mark in a block's code, as text offsets that outlast the elements around it. */
+interface CodeMark {
+  element: Element
+  start: number
+  end: number
+}
+
+function textNodesIn(code: Element): Text[] {
+  const walker = document.createTreeWalker(code, NodeFilter.SHOW_TEXT)
+  const nodes: Text[] = []
+  while (walker.nextNode()) nodes.push(walker.currentNode as Text)
+  return nodes
+}
+
+function marksIn(code: Element): CodeMark[] {
+  return [...code.querySelectorAll('mark')].map(element => {
+    const before = document.createRange()
+    before.setStart(code, 0)
+    before.setEndBefore(element)
+    const start = before.toString().length
+
+    return { element, start, end: start + element.textContent.length }
+  })
+}
+
+/** Wraps the same characters again, in a copy of the mark for each piece of colored text it crosses. */
+function restoreMark(code: Element, { element, start, end }: CodeMark) {
+  let offset = 0
+
+  for (const text of textNodesIn(code)) {
+    const from = Math.max(start - offset, 0)
+    const to = Math.min(end - offset, text.length)
+    offset += text.length
+    if (from >= to) continue
+
+    const range = document.createRange()
+    range.setStart(text, from)
+    range.setEnd(text, to)
+    range.surroundContents(element.cloneNode(false))
   }
 }
 

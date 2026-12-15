@@ -229,6 +229,22 @@ describe('highlightCodeBlocks', () => {
     expect(codeToCopy(buttons(after)[0]!)).toBe('const a = 1')
   })
 
+  it('keeps a comment’s marks on the same characters, in every theme', async () => {
+    const element = root(
+      '<pre><code class="language-ts">const <mark data-comments="c1" data-places="c1/0">a = 1\nconst</mark> b = 2\n</code></pre>',
+    )
+
+    for (const theme of [THEME, 'pierre-light']) {
+      await highlightCodeBlocks(element, theme)
+      const marks = [...element.querySelectorAll<HTMLElement>('mark')]
+
+      expect(marks.map(mark => mark.textContent).join('')).toBe('a = 1\nconst')
+      for (const mark of marks) expect(mark.dataset).toMatchObject({ comments: 'c1', places: 'c1/0' })
+      expect(element.querySelector('pre')!.textContent).toBe('const a = 1\nconst b = 2\n')
+      expect(colored(element).length).toBeGreaterThan(1)
+    }
+  })
+
   it('colors a block again in another theme', async () => {
     const element = root('<pre><code class="language-ts">const a = 1</code></pre>')
     await highlightCodeBlocks(element, THEME)
