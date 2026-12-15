@@ -101,6 +101,7 @@ const list = computed(() => {
           >
             <ActionsRunList v-if="list === 'runs'" />
             <ThreadsDraftsList v-else-if="list === 'drafts'" />
+            <DocumentsList v-else-if="list === 'documents'" />
             <FilesFileList v-else-if="list === 'files'" />
             <AgentListPane v-else-if="list === 'agent'" />
             <ThreadsThreadList v-else />

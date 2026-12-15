@@ -15,6 +15,7 @@ const now = useNow(60_000)
 const inbox = folderById('inbox')
 const waiting = folderById('waiting')
 const drafts = folderById('drafts')
+const documents = folderById('documents')
 const actions = folderById('actions')
 
 const isCurrent = (id: FolderId) => selection.value.kind === 'folder' && selection.value.id === id
@@ -97,6 +98,15 @@ const freeWorktrees = computed(() => worktreeGroups.value.find(g => g.id === 'fr
             {{ writtenDrafts.length }}
           </span>
         </SidebarNavRow>
+      </AppTooltip>
+      <AppTooltip :shortcut="[documents.shortcut]" side="right">
+        <SidebarNavRow
+          :icon="documents.icon"
+          :label="documents.label"
+          quiet
+          :current="isCurrent(documents.id) || selection.kind === 'document'"
+          @select="openFolder(documents.id)"
+        />
       </AppTooltip>
       <AppTooltip :text="navHints.actions(runningCount)" :shortcut="[actions.shortcut]" side="right">
         <SidebarNavRow

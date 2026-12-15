@@ -11,6 +11,7 @@ import { useAgentParts } from './useAgentParts'
 import { useAgentQuestions } from './useAgentQuestions'
 import { useAppDialogs } from './useAppDialogs'
 import { useAttempt } from './useAttempt'
+import { useDocuments } from './useDocuments'
 import { useFind } from './useFind'
 import { usePrCommands } from './usePrCommands'
 import { usePreferences } from './usePreferences'
@@ -66,6 +67,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
   const stacks = useStacks()
   const worktreesPage = useWorktreesPage()
   const activityPage = useActivityPage()
+  const documents = useDocuments()
   const commands = usePrCommands()
   const stackCommands = useStackCommands()
   const prSelection = usePrSelection()
@@ -131,6 +133,9 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     // Nothing there needs the viewer, so `n` has nothing to go to.
     if (selection.value.kind === 'worktrees') return { step: worktreesPage.step, next: () => {} }
     if (selection.value.kind === 'activity') return { step: activityPage.step, next: () => {} }
+    const onDocuments =
+      selection.value.kind === 'document' || (selection.value.kind === 'folder' && selection.value.id === 'documents')
+    if (onDocuments) return { step: documents.step, next: () => {} }
     if (selection.value.kind === 'pr' && prTab.value === 'agent') {
       return { step: agentSteps[agentSegment.value], next: () => {} }
     }
