@@ -18,7 +18,7 @@ const meta = preview.meta({
 /** Nothing set for documents yet: they read in sans, at the threads' size and width. */
 export const Inherited = meta.story({})
 
-/** Larger serif text in a narrower column: the size and width offer to go back to the threads'. */
+/** Larger serif text, spaced wider in a narrower column: each size offers its way back. */
 export const Overridden = meta.story({
   decorators: [
     withWorkspace({

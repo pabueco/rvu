@@ -3,7 +3,8 @@ import { CONTENT_MAX_WIDTH, CONTENT_TEXT_SIZE, LINE_SPACING } from '~/lib/displa
 import { shownReading } from '~/lib/documentReading'
 
 // The sizes documents read at, for the reader's Aa menu and Settings alike. Text size and width
-// follow the threads' until they're set here, and "Use that" goes back to following them.
+// follow the threads' until they're set here, and "Use that" goes back to following them, or for
+// line spacing back to its default.
 const { documentReading, setDocumentReading, contentTextSize, contentMaxWidth } = usePreferences()
 
 const shown = computed(() =>
@@ -42,14 +43,31 @@ const shown = computed(() =>
     </template>
   </SettingsRow>
 
-  <SettingsRow v-slot="{ id }" label="Line spacing" description="Times the text size.">
-    <SettingsSizeInput
-      :id="id"
-      :model-value="documentReading.lineSpacing"
-      :range="LINE_SPACING"
-      unit=""
-      @update:model-value="setDocumentReading({ lineSpacing: $event })"
-    />
+  <SettingsRow label="Line spacing">
+    <template #description>
+      <span v-if="documentReading.lineSpacing === LINE_SPACING.default">Times the text size</span>
+      <template v-else>
+        <span>Default is {{ LINE_SPACING.default }}</span>
+        <span> · </span>
+        <UButton
+          label="Use that"
+          variant="link"
+          color="neutral"
+          class="p-0 underline"
+          @click="setDocumentReading({ lineSpacing: LINE_SPACING.default })"
+        />
+      </template>
+    </template>
+    <template #default="{ id }">
+      <SettingsSizeInput
+        :id="id"
+        :model-value="documentReading.lineSpacing"
+        :range="LINE_SPACING"
+        unit=""
+        no-reset
+        @update:model-value="setDocumentReading({ lineSpacing: $event })"
+      />
+    </template>
   </SettingsRow>
 
   <SettingsRow label="Max width">
