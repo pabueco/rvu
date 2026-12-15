@@ -14,6 +14,9 @@ export const CONTENT_TEXT_SIZE: SizeRange = { min: 11, max: 20, step: 1, default
 /** The widest a thread's messages and its reply box get, in pixels. */
 export const CONTENT_MAX_WIDTH: SizeRange = { min: 400, max: 2000, step: 50, default: 900 }
 
+/** The space between the lines of a document, as a multiple of its text size. */
+export const LINE_SPACING: SizeRange = { min: 1.2, max: 2.4, step: 0.05, default: 1.75 }
+
 /** The widest an image in a comment gets, in pixels. */
 export const IMAGE_MAX_WIDTH: SizeRange = { min: 200, max: 2000, step: 50, default: 750 }
 
