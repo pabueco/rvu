@@ -1,4 +1,4 @@
-import { placeholderEdit } from '@core/compose/attachments'
+import { replacePlaceholder } from '@core/compose/attachments'
 import type { ReplyHow } from '@core/compose/reply'
 import {
   draftStatusByThread,
@@ -126,9 +126,9 @@ function updateEditText(prKey: string, edit: EditTarget, body: string) {
 async function replaceInDraft(key: string, placeholder: string, insert: string) {
   await flushText(key)
   const draft = drafts.value.get(key)
-  const edit = draft && placeholderEdit(draft.body, placeholder, insert)
-  if (!draft || !edit) return
-  scheduleText(key, draft.body.slice(0, edit.from) + edit.insert + draft.body.slice(edit.to), () => draft)
+  const body = draft && replacePlaceholder(draft.body, placeholder, insert)
+  if (!draft || body == null) return
+  scheduleText(key, body, () => draft)
   await flushText(key)
 }
 

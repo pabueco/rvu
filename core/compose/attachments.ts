@@ -125,3 +125,9 @@ export function placeholderEdit(
   }
   return { from, to, insert }
 }
+
+/** The text with a placeholder swapped for its result, or null if it's been deleted. */
+export function replacePlaceholder(body: string, placeholder: string, insert: string): string | null {
+  const edit = placeholderEdit(body, placeholder, insert)
+  return edit && body.slice(0, edit.from) + edit.insert + body.slice(edit.to)
+}

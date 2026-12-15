@@ -2,6 +2,7 @@ import type { BadgeProps } from '@nuxt/ui'
 import type { TurnStatus } from '@core/agents/conversation'
 import type { DismissReason } from '@core/agents/findings'
 import type { FitKind, PartKind } from '@core/agents/parts'
+import type { CommentStatus } from '@core/documents/comments'
 import type { PrState } from '@core/domain/prStatus'
 import type { CheckKind, ReviewVerdict } from '@core/domain/types'
 import type { DraftStatus } from '@core/drafts/drafts'
@@ -83,6 +84,13 @@ export const ADDRESSED_BADGE = {
   color: 'warning',
   text: 'text-warning',
 } as const satisfies Badge
+
+/** Where a comment on a document stands. */
+export const DOCUMENT_COMMENT_BADGES = {
+  unsent: { icon: 'i-lucide-pencil', color: 'draft', text: 'text-draft' },
+  sent: { icon: 'i-lucide-send', color: 'neutral', text: 'text-muted' },
+  resolved: { icon: 'i-lucide-check', color: 'neutral', text: 'text-dimmed' },
+} as const satisfies Record<CommentStatus['kind'], Badge>
 
 export const CHECK_BADGES = {
   failed: { icon: 'i-lucide-circle-x', color: 'error', text: 'text-error' },

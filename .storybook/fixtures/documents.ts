@@ -1,3 +1,4 @@
+import { placeIn, type CommentPlace, type DocumentComment } from '@core/documents/comments'
 import { NO_COMMENTS, type DocumentEntry } from '@core/documents/documents'
 import { daysAgo, minutesAgo } from './time'
 
@@ -87,6 +88,57 @@ export const documentTexts: Record<string, string> = {
   '/Users/you/dev/acme/api/docs/plans/export-rate-limit.md': rateLimitPlan,
   '/Users/you/notes/plans/onboarding.md': onboardingPlan,
 }
+
+/** The place from the start of `first` to the end of `last` in the rate-limit plan. */
+function planPlace(first: string, last = first): CommentPlace {
+  const start = rateLimitPlan.indexOf(first)
+  return placeIn(rateLimitPlan, { start, end: rateLimitPlan.indexOf(last, start) + last.length })!
+}
+
+const planComment = (
+  comment: Pick<DocumentComment, 'id' | 'body' | 'places' | 'status'>,
+  written: string,
+): DocumentComment => ({ ...comment, documentId: 'doc-rate-limit', createdAt: written, updatedAt: written })
+
+/** What the viewer wrote on the rate-limit plan, one in each state. */
+export const planComments = {
+  unsent: planComment(
+    {
+      id: 'redis',
+      body: 'We don’t run Redis. Can the window live in the `rate_limits` table instead?',
+      places: [planPlace('Redis')],
+      status: { kind: 'unsent' },
+    },
+    minutesAgo(4),
+  ),
+  onTwoPlaces: planComment(
+    {
+      id: 'setting',
+      body: 'Make the limit a setting rather than a constant, so ops can change it without a deploy.',
+      places: [planPlace('10 exports a minute'), planPlace('lives in `rateLimit.ts`')],
+      status: { kind: 'sent', round: 1 },
+    },
+    minutesAgo(50),
+  ),
+  onParagraphs: planComment(
+    {
+      id: 'repeats',
+      body: 'Steps 3 and 4 repeat this. Keep the details in the steps and drop them here.',
+      places: [planPlace('Requests over the limit', 'Test the limit and the header.')],
+      status: { kind: 'unsent' },
+    },
+    minutesAgo(3),
+  ),
+  resolved: planComment(
+    {
+      id: 'admins',
+      body: 'Yes: admins and the export bot.',
+      places: [planPlace('Should admins be exempt?')],
+      status: { kind: 'resolved', round: 1 },
+    },
+    minutesAgo(48),
+  ),
+} satisfies Record<string, DocumentComment>
 
 /** A design long enough to scroll through, kept apart so the list stories keep their three rows. */
 export const longDocument: DocumentEntry = {

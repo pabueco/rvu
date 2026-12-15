@@ -119,7 +119,7 @@ async function startComposing() {
 </script>
 
 <template>
-  <FilesCommentCard :collapsed="collapsed" @toggle="emit('toggle')">
+  <CommentCard :collapsed="collapsed" @toggle="emit('toggle')">
     <template #badges>
       <AppTooltip :text="placeLabel(place)">
         <UBadge label="Your draft" color="draft" variant="soft" class="shrink-0" />
@@ -191,5 +191,5 @@ async function startComposing() {
         {{ draft.error }}
       </p>
     </div>
-  </FilesCommentCard>
+  </CommentCard>
 </template>

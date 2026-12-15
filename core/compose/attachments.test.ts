@@ -8,6 +8,7 @@ import {
   hasUploadPlaceholder,
   localImageMarkdown,
   placeholderEdit,
+  replacePlaceholder,
   uploadPlaceholder,
   withoutUploadPlaceholders,
 } from './attachments'
@@ -155,5 +156,12 @@ describe('placeholderEdit', () => {
 
   it('gives nothing when the placeholder is gone, which cancels the insert', () => {
     expect(placeholderEdit('a', 'P', 'URL')).toBeNull()
+  })
+})
+
+describe('replacePlaceholder', () => {
+  it('gives the text with the result in it, or null when the placeholder is gone', () => {
+    expect(replacePlaceholder('a\n\nP\n\nb', 'P', 'URL')).toBe('a\n\nURL\n\nb')
+    expect(replacePlaceholder('a', 'P', 'URL')).toBeNull()
   })
 })
