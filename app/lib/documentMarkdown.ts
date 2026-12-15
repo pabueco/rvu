@@ -1,4 +1,5 @@
 import { HEADING_ID_PREFIX, localPath } from '@core/documents/links'
+import { nameOf } from '@core/views/fileTree'
 import type { Element, Root, RootContent } from 'hast'
 import rehypeSlug from 'rehype-slug'
 import rehypeStringify from 'rehype-stringify'
@@ -15,8 +16,11 @@ export interface DocumentHeading {
 
 export interface RenderedDocument {
   html: string
-  /** The text's leading `#` heading, which the reader shows above the text instead of in it. */
-  title: string | null
+  /**
+   * The text's leading `#` heading, which the reader shows above the text instead of
+   * in it, else the file name. The Documents list shows it too.
+   */
+  title: string
   headings: DocumentHeading[]
 }
 
@@ -31,7 +35,7 @@ function plainText(node: RootContent | Root): string {
  * Collects the h2/h3 headings and points local images at `data-local-src`,
  * since their bytes are loaded separately from the webview's own origin.
  */
-function readDocument(documentPath: string, headings: DocumentHeading[]) {
+function readDocument(tree: Root, documentPath: string, headings: DocumentHeading[]) {
   const visit = (node: Root | RootContent) => {
     if (node.type === 'element') {
       collectHeading(node, headings)
@@ -41,7 +45,7 @@ function readDocument(documentPath: string, headings: DocumentHeading[]) {
     if ('children' in node) node.children.forEach(visit)
   }
 
-  return (tree: Root) => visit(tree)
+  visit(tree)
 }
 
 /** Takes the leading h1 out of the tree and gives its text. */
@@ -72,21 +76,17 @@ function moveLocalImage(element: Element, documentPath: string) {
 }
 
 export function renderDocument(text: string, path: string): RenderedDocument {
-  const headings: DocumentHeading[] = []
-  let title: string | null = null
-
-  const html = unified()
+  const processor = unified()
     .use(remarkParse)
     .use(remarkGfm)
     .use(remarkRehype)
     .use(rehypeSlug, { prefix: HEADING_ID_PREFIX })
-    .use(() => (tree: Root) => {
-      title = takeTitle(tree)
-    })
-    .use(() => readDocument(path, headings))
     .use(rehypeStringify)
-    .processSync(text)
-    .toString()
 
-  return { html, title, headings }
+  const tree = processor.runSync(processor.parse(text))
+  const heading = takeTitle(tree)
+  const headings: DocumentHeading[] = []
+  readDocument(tree, path, headings)
+
+  return { html: processor.stringify(tree), title: heading || nameOf(path), headings }
 }

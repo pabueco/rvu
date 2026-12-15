@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { byOpened, documentTitle, isMarkdownPath, shortPath, withOpened, type DocumentEntry } from './documents'
+import { byOpened, isMarkdownPath, shortPath, withOpened, type DocumentEntry } from './documents'
 
 const entry = (id: string, openedAt: string, path = `/${id}.md`): DocumentEntry => ({
   id,
@@ -14,24 +14,6 @@ describe('isMarkdownPath', () => {
     expect(isMarkdownPath('/a/b.md')).toBe(true)
     expect(isMarkdownPath('/a/B.MARKDOWN')).toBe(true)
     expect(isMarkdownPath('/a/b.txt')).toBe(false)
-  })
-})
-
-describe('documentTitle', () => {
-  it('uses the first top-level heading', () => {
-    expect(documentTitle('# Rate-limit the export endpoint\n\ntext', '/x/plan.md')).toBe('Rate-limit the export endpoint')
-  })
-
-  it('falls back to the file name without a top-level heading', () => {
-    expect(documentTitle('just text', '/x/plan.md')).toBe('plan.md')
-  })
-
-  it('does not count a second-level heading', () => {
-    expect(documentTitle('## Not a title\n\ntext', '/x/plan.md')).toBe('plan.md')
-  })
-
-  it('ignores a heading inside a code fence', () => {
-    expect(documentTitle('```sh\n# a comment\n```\n\n# Real title', '/x/plan.md')).toBe('Real title')
   })
 })
 

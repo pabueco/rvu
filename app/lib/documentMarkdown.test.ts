@@ -32,11 +32,15 @@ describe('renderDocument', () => {
     expect(html).toContain('<h1 id="doc-later">Later</h1>')
   })
 
-  it('has no title when the text starts with something else', () => {
+  it('is titled by the file name when the text starts with something else', () => {
     const { html, title } = render('Intro\n\n# Heading')
 
-    expect(title).toBeNull()
+    expect(title).toBe('plan.md')
     expect(html).toContain('<h1 id="doc-heading">Heading</h1>')
+  })
+
+  it('is titled by the file name when the leading heading is empty', () => {
+    expect(render('# \n\nBody').title).toBe('plan.md')
   })
 
   it('keeps heading ids that clash with DOM properties through sanitizing', () => {

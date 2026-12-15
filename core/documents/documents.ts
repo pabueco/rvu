@@ -1,5 +1,3 @@
-import { nameOf } from '../views/fileTree'
-
 /** A markdown file the user has opened in the reader. */
 export interface DocumentEntry {
   id: string
@@ -11,22 +9,6 @@ export interface DocumentEntry {
 }
 
 export const isMarkdownPath = (path: string) => /\.(md|markdown)$/i.test(path)
-
-/** The first top-level heading outside code fences, else the file name. */
-export function documentTitle(text: string, path: string): string {
-  let inFence = false
-
-  for (const line of text.split('\n')) {
-    if (line.startsWith('```')) {
-      inFence = !inFence
-      continue
-    }
-
-    if (!inFence && line.startsWith('# ')) return line.slice(2).trim()
-  }
-
-  return nameOf(path)
-}
 
 export function shortPath(path: string, home: string): string {
   return path.startsWith(`${home}/`) ? `~${path.slice(home.length)}` : path
@@ -51,5 +33,4 @@ export function withOpened(
   }
 }
 
-export const byOpened = (docs: DocumentEntry[]) =>
-  [...docs].sort((a, b) => b.openedAt.localeCompare(a.openedAt))
+export const byOpened = (docs: DocumentEntry[]) => [...docs].sort((a, b) => b.openedAt.localeCompare(a.openedAt))

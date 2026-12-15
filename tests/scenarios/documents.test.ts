@@ -60,6 +60,23 @@ describe('opening documents', () => {
     ])
   })
 
+  it('lists a document under the title its reader shows: the leading heading’s text, else the file name', async () => {
+    const world = await worldWithFiles()
+    const LATE = '/Users/you/late.md'
+    world.documents.files[PLAN] = '# Plan for `login`\n\nSteps.'
+    world.documents.files[LATE] = 'Intro first.\n\n# A later heading'
+    const app = await boot(world)
+    await app.select('documents')
+
+    world.documents.chosen = PLAN
+    await app.openDocumentFromPicker()
+    await app.passTime(1000)
+    world.documents.chosen = LATE
+    await app.openDocumentFromPicker()
+
+    expect(app.documents().map(doc => doc.title)).toEqual(['late.md', 'Plan for login'])
+  })
+
   it('leaves the list alone when the picker is cancelled', async () => {
     const world = await worldWithFiles()
     const app = await boot(world)

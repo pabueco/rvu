@@ -1,5 +1,6 @@
-import { byOpened, documentTitle, shortPath, withOpened } from '@core/documents/documents'
+import { byOpened, shortPath, withOpened } from '@core/documents/documents'
 import { dirOf, nameOf } from '@core/views/fileTree'
+import { renderDocument } from '~/lib/documentMarkdown'
 import { errorText } from '~/lib/errorText'
 import { nowIso } from '~/lib/time'
 import {
@@ -110,7 +111,7 @@ async function read(id: string) {
   if (unchanged) return
   contents.value = { ...contents.value, [id]: content }
 
-  if (content.state === 'ready') await saveTitle(id, documentTitle(content.text, entry.path))
+  if (content.state === 'ready') await saveTitle(id, renderDocument(content.text, entry.path).title)
 }
 
 async function saveTitle(id: string, title: string) {
