@@ -7,14 +7,20 @@ const props = defineProps<{ documentId: string }>()
 
 const { select } = useWorkspace()
 const { documents, shortPathOf } = useDocuments()
+const copy = useCopy()
 
-const crumbs = computed((): PageCrumb[] => {
+const crumbs = computed<PageCrumb[]>(() => {
   const folder = folderById('documents')
+  const back = {
+    label: folder.label,
+    icon: folder.icon,
+    onClick: () => select({ kind: 'folder', id: folder.id }),
+  }
+
   const entry = documents.value.find(doc => doc.id === props.documentId)
-  return [
-    { label: folder.label, icon: folder.icon, onClick: () => select({ kind: 'folder', id: folder.id }) },
-    { label: entry ? shortPathOf(entry.path) : '' },
-  ]
+  if (!entry) return [back]
+
+  return [back, { file: { path: shortPathOf(entry.path), copy: () => void copy(entry.path, 'path') } }]
 })
 </script>
 

@@ -3,8 +3,14 @@ import type { BreadcrumbItem, DropdownMenuItem } from '@nuxt/ui'
 import { shortcutKeys, type ShortcutId } from '~/lib/shortcuts'
 import type { StatusGlyphSubject } from './StatusGlyph.vue'
 
-/** The page's own crumb shows its status as a glyph where the others show an icon. */
-export type PageCrumb = BreadcrumbItem & { glyph?: StatusGlyphSubject }
+/**
+ * The page's own crumb shows its status as a glyph where the others show an icon. A crumb for a file
+ * shows its path, as the app shows paths elsewhere, and copies it on click.
+ */
+export type PageCrumb = BreadcrumbItem & {
+  glyph?: StatusGlyphSubject
+  file?: { path: string; copy: () => void }
+}
 </script>
 
 <script setup lang="ts">
@@ -18,7 +24,14 @@ const props = defineProps<{
 
 // UBreadcrumb renders a crumb with only an onClick as a span, which a keyboard can't reach.
 // Those get a button inside, whose click bubbles up to the span's handler.
-const crumbs = computed(() => props.items.map(item => (item.onClick ? { ...item, slot: 'action' } : item)))
+function crumbOf(item: PageCrumb): PageCrumb {
+  // Weighted as the app's other paths, not as a title.
+  if (item.file) return { ...item, slot: 'file', class: 'font-normal' }
+  if (item.onClick) return { ...item, slot: 'action' }
+  return item
+}
+
+const crumbs = computed(() => props.items.map(crumbOf))
 
 const crumbUi = {
   item: 'shrink-0 last:shrink',
@@ -43,6 +56,10 @@ const crumbUi = {
           <UIcon v-if="item.icon" :name="item.icon" class="size-4 shrink-0" />
           <span class="truncate">{{ item.label }}</span>
         </button>
+      </template>
+
+      <template #file="{ item }: { item: PageCrumb }">
+        <CodePath v-if="item.file" :path="item.file.path" @copy="item.file.copy" />
       </template>
     </UBreadcrumb>
 
