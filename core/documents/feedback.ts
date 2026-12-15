@@ -39,17 +39,6 @@ interface QuotedLine {
   text: string
 }
 
-/** The source lines a place is on, or the paragraph it was in when its words aren't there anymore. */
-function linesToQuote(text: string, place: CommentPlace): QuotedLine[] {
-  if (!isInPlace(text, place)) {
-    return place.context.split('\n').map((line, i) => ({ id: `${place.context}/${i}`, text: line }))
-  }
-
-  const { first, last } = linesOf(text, place)
-  const lines = text.split('\n').slice(first - 1, last)
-  return lines.map((line, i) => ({ id: String(first + i), text: line }))
-}
-
 /** A longer range without the lines between its first and last. */
 function shortened(lines: QuotedLine[]): QuotedLine[] {
   if (lines.length <= MAX_QUOTED_LINES) return lines
@@ -59,10 +48,24 @@ function shortened(lines: QuotedLine[]): QuotedLine[] {
   return [first, { id: `${first.id}–${last.id}`, text: `(${lines.length - 2} more lines)` }, last]
 }
 
+/**
+ * The source lines a place is on, or the paragraph it was in when its words aren't there anymore. That one is quoted
+ * whole, as it has no line numbers to find the rest by.
+ */
+function linesToQuote(text: string, place: CommentPlace): QuotedLine[] {
+  if (!isInPlace(text, place)) {
+    return place.context.split('\n').map((line, i) => ({ id: `${place.context}/${i}`, text: line }))
+  }
+
+  const { first, last } = linesOf(text, place)
+  const lines = text.split('\n').slice(first - 1, last)
+  return shortened(lines.map((line, i) => ({ id: String(first + i), text: line })))
+}
+
 /** What the places are on, each line once. */
 function quoteLines(text: string, places: CommentPlace[]): string[] {
   const quote = new Map<string, string>()
-  for (const line of places.flatMap(place => shortened(linesToQuote(text, place)))) quote.set(line.id, line.text)
+  for (const line of places.flatMap(place => linesToQuote(text, place))) quote.set(line.id, line.text)
 
   return [...quote.values()].map(line => `> ${line}`.trimEnd())
 }

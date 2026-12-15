@@ -71,12 +71,13 @@ Revise the file in place. Answer questions in the file, where they belong.
     expect(feedbackOn([both], `New.\n\n${text}`).match(/> Each/g)).toHaveLength(1)
   })
 
-  it('shortens a long paragraph whose words moved', () => {
-    const steps = comment('a', 'Reorder these.', 'Count requests.')
+  it('quotes all of a long paragraph whose words moved, as there’s no line to find them by', () => {
+    const steps = comment('a', 'Why this?', 'Retry-After')
 
     expect(feedbackOn([steps], `New.\n\n${text}`)).toContain(`
    > 1. Count requests.
-   > (2 more lines)
+   > 2. Return a \`429\`.
+   > 3. Add \`Retry-After\`.
    > 4. Test the limit and the header.
 `)
   })
