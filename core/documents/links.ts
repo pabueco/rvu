@@ -1,4 +1,4 @@
-import { dirOf } from '@core/views/fileTree'
+import { dirOf } from '../views/fileTree'
 import { isMarkdownPath } from './documents'
 
 /**
@@ -16,8 +16,8 @@ export type DocumentLink =
 
 // A scheme (http:, data:, blob:, ...) or a protocol-relative `//host` is not a file path.
 const REMOTE_SOURCE = /^[a-z][a-z0-9+.-]*:|^\/\//i
-// The schemes the app's link handler hands to the system.
-const WEB_LINK = /^(https?|vscode):/i
+// Only web links: anyone can write a `vscode:` link into a file on disk.
+const WEB_LINK = /^https?:/i
 
 /** Joins a relative path onto a folder, resolving `.` and `..` segments. */
 function resolvePath(folder: string, relative: string): string {

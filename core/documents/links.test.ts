@@ -2,10 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { documentLink, localPath } from './links'
 
 describe('documentLink', () => {
-  it('leaves links the app opens in the browser to its link handler', () => {
+  it('leaves web links to the app’s link handler, which opens them in the browser', () => {
     expect(documentLink('https://x.y', '/d/plan.md')).toEqual({ kind: 'web' })
     expect(documentLink('http://x.y/a?b#c', '/d/plan.md')).toEqual({ kind: 'web' })
-    expect(documentLink('vscode://file/a', '/d/plan.md')).toEqual({ kind: 'web' })
   })
 
   it('points a fragment at the prefixed heading id', () => {
@@ -24,6 +23,7 @@ describe('documentLink', () => {
   })
 
   it('ignores every other scheme', () => {
+    expect(documentLink('vscode://file/a', '/d/plan.md')).toEqual({ kind: 'none' })
     expect(documentLink('javascript:alert(1)', '/d/plan.md')).toEqual({ kind: 'none' })
     expect(documentLink('data:text/html,hi', '/d/plan.md')).toEqual({ kind: 'none' })
     expect(documentLink('file:///etc/passwd', '/d/plan.md')).toEqual({ kind: 'none' })
