@@ -7,7 +7,14 @@ import {
   inlineCodeToCopy,
   toggleCodeBlock,
 } from '~/platform/codeBlocks'
-import { addVideoPlayers, imageToView, loadLocalImages, type ViewableImage } from '~/platform/media'
+import {
+  addVideoPlayers,
+  freeLocalImages,
+  imageToView,
+  loadLocalImages,
+  type LocalImage,
+  type ViewableImage,
+} from '~/platform/media'
 import { sanitizeHtml } from '~/platform/sanitize'
 import { shownThemeFor } from '~/lib/codeDisplay'
 
@@ -32,23 +39,20 @@ const classes = computed(() => ({
   'code-theme-background': codeDisplay.value.themeBackground,
 }))
 
+// Both outlast the content, which is replaced whenever it changes, as when a document gets a comment.
+const openedCode = new Set<string>()
+const shownImages = new Map<string, LocalImage>()
+
 /**
  * The buttons go first, as highlighting waits for the highlighter: added after it, they could land
  * twice on content `v-html` replaced in the meantime. Highlighting leaves them in place.
  */
 function enhance() {
   if (!root.value) return
-  addCodeBlockButtons(root.value)
+  addCodeBlockButtons(root.value, openedCode)
   addVideoPlayers(root.value)
-  if (props.variant === 'document' || props.localImages) showLocalImages(root.value)
+  if (props.variant === 'document' || props.localImages) loadLocalImages(root.value, shownImages)
   highlight()
-}
-
-let freeLocalImages = () => {}
-
-function showLocalImages(element: HTMLElement) {
-  freeLocalImages()
-  freeLocalImages = loadLocalImages(element)
 }
 
 function highlight() {
@@ -59,7 +63,7 @@ function highlight() {
 watch(clean, enhance, { flush: 'post' })
 watch(codeTheme, highlight)
 onMounted(enhance)
-onUnmounted(() => freeLocalImages())
+onUnmounted(() => freeLocalImages(shownImages))
 
 function onClick(event: MouseEvent) {
   const target = event.target as Element
@@ -76,7 +80,7 @@ function onClick(event: MouseEvent) {
   }
   const block = codeBlockToToggle(target)
   if (block) {
-    toggleCodeBlock(block)
+    toggleCodeBlock(block, openedCode)
     return
   }
   const button = target.closest('.code-copy')

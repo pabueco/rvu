@@ -55,29 +55,49 @@ export function addVideoPlayers(root: Element) {
   }
 }
 
-/**
- * Shows a document's local images, which the webview can't load from their paths, from their bytes.
- * Gives back what frees them again. An image replaced while it loaded is left alone.
- */
-export function loadLocalImages(root: Element): () => void {
-  const urls: string[] = []
+/** A local image on the page, with the bytes it was read from. */
+export interface LocalImage {
+  url: string
+  bytes: Uint8Array
+}
 
+const isSameImage = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((byte, i) => byte === b[i])
+
+/**
+ * Shows a document's local images, which the webview can't load from their paths, from their bytes. `shown` holds
+ * the ones it has by path: rendered again, they show at once, so the text doesn't jump, and only change with the
+ * file. An image replaced while it loaded is left alone.
+ */
+export function loadLocalImages(root: Element, shown: Map<string, LocalImage>) {
   for (const img of root.querySelectorAll<HTMLImageElement>('img[data-local-src]')) {
     const path = img.dataset.localSrc ?? ''
     // The webview only draws an SVG it's told is one.
     const type = path.toLowerCase().endsWith('.svg') ? 'image/svg+xml' : ''
+    const before = shown.get(path)
+    if (before) img.src = before.url
 
     documentImage(path)
       .then(bytes => {
         if (!img.isConnected) return
+        // The path's other images may have loaded it meanwhile.
+        const current = shown.get(path)
+        if (current && isSameImage(current.bytes, bytes)) {
+          if (img.src !== current.url) img.src = current.url
+          return
+        }
+
         const url = URL.createObjectURL(new Blob([bytes], { type }))
-        urls.push(url)
+        shown.set(path, { url, bytes })
         img.src = url
+        if (current) URL.revokeObjectURL(current.url)
       })
       .catch((e: unknown) => console.error(`Couldn’t load the image ${path}`, e))
   }
+}
 
-  return () => urls.forEach(url => URL.revokeObjectURL(url))
+export function freeLocalImages(shown: Map<string, LocalImage>) {
+  for (const { url } of shown.values()) URL.revokeObjectURL(url)
+  shown.clear()
 }
 
 export interface ZoomView {

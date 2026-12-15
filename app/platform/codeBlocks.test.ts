@@ -10,10 +10,10 @@ import {
   toggleCodeBlock,
 } from './codeBlocks'
 
-function render(html: string) {
+function render(html: string, opened = new Set<string>()) {
   const root = document.createElement('div')
   root.innerHTML = html
-  addCodeBlockButtons(root)
+  addCodeBlockButtons(root, opened)
   return root
 }
 
@@ -95,15 +95,27 @@ describe('folding', () => {
     const fold = foldOf(root)!
     const block = root.querySelector('.code-block')!
 
-    toggleCodeBlock(block)
+    toggleCodeBlock(block, new Set())
     expect(isFolded(root)).toBe(false)
     expect(fold.getAttribute('aria-label')).toBe('Collapse code')
     expect(fold.getAttribute('title')).toBe('Collapse code')
     expect(fold.getAttribute('aria-expanded')).toBe('true')
 
-    toggleCodeBlock(block)
+    toggleCodeBlock(block, new Set())
     expect(isFolded(root)).toBe(true)
     expect(fold.getAttribute('aria-label')).toBe('Expand code')
+  })
+
+  it('keeps a block opened by hand open when its text renders again', () => {
+    const opened = new Set<string>()
+    const html = `<pre>${lines(21)}</pre>`
+    const block = render(html, opened).querySelector('.code-block')!
+
+    toggleCodeBlock(block, opened)
+    expect(isFolded(render(html, opened))).toBe(false)
+
+    toggleCodeBlock(block, opened)
+    expect(isFolded(render(html, opened))).toBe(true)
   })
 
   it('toggles from the fold button, and opens a folded block clicked anywhere', () => {
@@ -117,7 +129,7 @@ describe('folding', () => {
     const root = render(`<pre><code>${lines(21)}</code></pre>`)
     expect(codeBlockToToggle(buttons(root)[0]!)).toBeNull()
 
-    toggleCodeBlock(root.querySelector('.code-block')!)
+    toggleCodeBlock(root.querySelector('.code-block')!, new Set())
     expect(codeBlockToToggle(root.querySelector('code')!)).toBeNull()
     expect(codeBlockToToggle(foldOf(root)!)).toBe(root.querySelector('.code-block'))
   })
@@ -219,10 +231,10 @@ describe('highlightCodeBlocks', () => {
   it('leaves the code to copy as it was, before or after the buttons', async () => {
     const before = root('<pre><code class="language-ts">const a = 1\n</code></pre>')
     await highlightCodeBlocks(before, THEME)
-    addCodeBlockButtons(before)
+    addCodeBlockButtons(before, new Set())
 
     const after = root('<pre><code class="language-ts">const a = 1\n</code></pre>')
-    addCodeBlockButtons(after)
+    addCodeBlockButtons(after, new Set())
     await highlightCodeBlocks(after, THEME)
 
     expect(codeToCopy(buttons(before)[0]!)).toBe('const a = 1')

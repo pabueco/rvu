@@ -18,8 +18,9 @@ const OPEN = { icon: icon('<path d="m7 20 5-5 5 5"/><path d="m7 4 5 5 5-5"/>'), 
  * Adds a copy button to each code block in rendered markdown, and a fold button to a long one,
  * which starts folded. This works on the DOM rather than the HTML, so sanitized HTML isn't parsed
  * a second time. Buttons inside the `<pre>` would scroll away with long lines, hence the wrapper.
+ * `opened` holds the code of the blocks opened by hand, which stay open when the same text renders again.
  */
-export function addCodeBlockButtons(root: Element) {
+export function addCodeBlockButtons(root: Element, opened: ReadonlySet<string>) {
   for (const pre of root.querySelectorAll('pre')) {
     const block = document.createElement('div')
     block.className = 'code-block'
@@ -36,7 +37,7 @@ export function addCodeBlockButtons(root: Element) {
     if (codeOf(pre).split('\n').length > FOLD_AFTER_LINES) {
       const fold = actionButton('code-fold', FOLDED.label)
       actions.prepend(fold)
-      setFolded(block, fold, true)
+      setFolded(block, fold, !opened.has(codeOf(pre)))
     }
   }
 }
@@ -139,9 +140,16 @@ export function codeBlockToToggle(target: Element): Element | null {
   return target.closest('.code-fold') || block.hasAttribute('data-folded') ? block : null
 }
 
-export function toggleCodeBlock(block: Element) {
+/** Folds or unfolds a block, and notes it in `opened`. */
+export function toggleCodeBlock(block: Element, opened: Set<string>) {
   const button = block.querySelector('.code-fold')
-  if (button) setFolded(block, button, !block.hasAttribute('data-folded'))
+  const pre = block.querySelector('pre')
+  if (!button || !pre) return
+
+  const folded = !block.hasAttribute('data-folded')
+  setFolded(block, button, folded)
+  if (folded) opened.delete(codeOf(pre))
+  else opened.add(codeOf(pre))
 }
 
 /** The code a copy button belongs to. GitHub's own copy of it only comes with some blocks. */
