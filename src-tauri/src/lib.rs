@@ -781,6 +781,9 @@ pub fn run() {
     let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
 
     builder
+        // On the builder, not in `setup`: a launch by opening a file brings the files
+        // before `setup` runs.
+        .manage(documents::OpenedDocuments::default())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
@@ -799,7 +802,6 @@ pub fn run() {
             let agent_paths = AgentPaths::new(&dir)?;
             app.manage(AgentRuns(Runs::new(agent_paths.runs.clone())));
             app.manage(agent_paths);
-            app.manage(documents::OpenedDocuments::default());
             let handle = app.handle().clone();
             let mcp = Mcp::start(&dir.join("mcp-port"), mcp::CALL_TIMEOUT, move |call| {
                 let _ = handle.emit_to(MAIN_WINDOW, "mcp-call", call);
