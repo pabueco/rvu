@@ -32,6 +32,8 @@ const pickedId = shallowRef<string | null>(null)
 const contents = shallowRef<Record<string, DocumentContent>>({})
 /** Null until known. */
 const home = shallowRef<string | null>(null)
+/** Whether the contents show beside the list. Not saved, but kept from one document to the next. */
+const contentsOpen = ref(false)
 
 const sorted = computed(() => byOpened(documents.value))
 
@@ -157,10 +159,11 @@ function init(attempt: Attempt) {
   })
 }
 
-/** For stories, which each start with nothing picked or read. */
+/** For stories, which each start with nothing picked or read, and the contents closed. */
 export function resetDocuments() {
   pickedId.value = null
   contents.value = {}
+  contentsOpen.value = false
 }
 
 /** The markdown files in the Documents folder: opening, showing and removing them. */
@@ -193,6 +196,7 @@ export function useDocuments() {
     documents: sorted,
     openDocumentId,
     shownDocumentId,
+    contentsOpen,
     contentOf,
     shortPathOf,
     open,

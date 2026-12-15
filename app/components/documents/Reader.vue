@@ -58,8 +58,8 @@ const readingStyle = computed(() => {
 
 const remove = () => void documents.remove(props.documentId)
 
-/** Beside the list the contents take room from the text, so they wait for the button. */
-const contentsOpen = ref(false)
+// Beside the list the contents take room from the text, so they wait for the button.
+const { contentsOpen } = documents
 const contentsShown = computed(() => props.full || contentsOpen.value)
 
 const menu = computed((): MenuItem[][] => {

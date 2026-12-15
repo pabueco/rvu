@@ -1,4 +1,7 @@
+import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
+import { defineComponent, h } from 'vue'
+import type ReaderComponent from '~/components/documents/Reader.vue'
 import { boot } from './harness/driver'
 import { addDocumentToDb, addRepoToDb, createWorld } from './harness/world'
 
@@ -160,6 +163,26 @@ describe('reading documents', () => {
     expect(app.place()).toMatchObject({ kind: 'folder', id: 'documents' })
   })
 
+  it('keeps the contents open beside the list while stepping with J and K', async () => {
+    const world = await worldWithFiles()
+    const app = await boot(world)
+    await app.select('documents')
+    world.documents.chosen = NOTES
+    await app.openDocumentFromPicker()
+    await app.passTime(1000)
+    world.documents.chosen = PLAN
+    await app.openDocumentFromPicker()
+    const wrapper = await mountReaderBesideTheList()
+    await app.settle()
+
+    await wrapper.get('button[aria-label="Contents"]').trigger('click')
+    await app.stepDocument('next')
+
+    expect(app.shownDocument()?.path).toBe(NOTES)
+    expect(wrapper.find('[data-test="contents"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
   it('shows what changed in the file once the window gets the focus again', async () => {
     const world = await worldWithFiles()
     const app = await boot(world)
@@ -245,3 +268,35 @@ describe('removing documents', () => {
     expect(app.documents()).toEqual([])
   })
 })
+
+/** The reader as the detail pane shows it beside the list: one per document. Its text and contents are the stories' job. */
+async function mountReaderBesideTheList() {
+  const { useDocuments } = await import('~/composables/useDocuments')
+  const reader = (await import('~/components/documents/Reader.vue')) as { default: typeof ReaderComponent }
+  const passThrough = defineComponent({
+    inheritAttrs: false,
+    setup:
+      (_props, { slots }) =>
+      () =>
+        slots.default?.(),
+  })
+  const Host = defineComponent({
+    setup() {
+      const { openDocumentId } = useDocuments()
+      return () => {
+        const id = openDocumentId.value
+        return id ? h(reader.default, { key: id, documentId: id, full: false }) : null
+      }
+    },
+  })
+  return mount(Host, {
+    global: {
+      stubs: {
+        AppTooltip: passThrough,
+        UDropdownMenu: passThrough,
+        MarkdownBody: true,
+        DocumentsToc: defineComponent({ setup: () => () => h('nav', { 'data-test': 'contents' }) }),
+      },
+    },
+  })
+}
