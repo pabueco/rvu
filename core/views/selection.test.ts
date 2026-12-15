@@ -141,6 +141,13 @@ describe('visitKind', () => {
     ).toBe('push')
   })
 
+  it('replaces a document J/K stepped to in full view, and pushes one reached otherwise', () => {
+    const documentB: Selection = { kind: 'document', id: 'b' }
+    const from = at(documentA, null, 'conversation')
+    expect(visitKind(from, at(documentB, null, 'conversation'), { autoOpened: null, steppedTo: 'b' })).toBe('replace')
+    expect(visitKind(from, at(documentB, null, 'conversation'), none)).toBe('push')
+  })
+
   it('reads a place saved before there were tabs as on the conversation', () => {
     expect(visitKind(at(pr1, 't1'), at(pr1, 't1', 'conversation'), none)).toBe('none')
   })

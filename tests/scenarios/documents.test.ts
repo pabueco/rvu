@@ -127,6 +127,24 @@ describe('reading documents', () => {
     expect(app.shownDocument()?.path).toBe(PLAN)
   })
 
+  it('goes back from full view to the list, past the documents stepped through there', async () => {
+    const world = await worldWithFiles()
+    const app = await boot(world)
+    await app.select('documents')
+    world.documents.chosen = NOTES
+    await app.openDocumentFromPicker()
+    await app.passTime(1000)
+    world.documents.chosen = PLAN
+    await app.openDocumentFromPicker()
+    await app.openDocumentInFullView()
+
+    await app.stepDocument('next')
+    expect(app.shownDocument()?.path).toBe(NOTES)
+    await app.back()
+
+    expect(app.place()).toMatchObject({ kind: 'folder', id: 'documents' })
+  })
+
   it('shows what changed in the file once the window gets the focus again', async () => {
     const world = await worldWithFiles()
     const app = await boot(world)

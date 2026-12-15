@@ -85,5 +85,12 @@ export function visitKind(
   // A PR's default thread is part of selecting it, and J/K skim within one place.
   const passingThrough =
     next.threadKey !== null && (next.threadKey === passing.autoOpened || next.threadKey === passing.steppedTo)
-  return samePlace && passingThrough ? 'replace' : 'push'
+  if (samePlace && passingThrough) return 'replace'
+
+  // J/K skim between documents in full view too.
+  const steppedToDocument =
+    current.selection.kind === 'document' &&
+    next.selection.kind === 'document' &&
+    next.selection.id === passing.steppedTo
+  return steppedToDocument ? 'replace' : 'push'
 }

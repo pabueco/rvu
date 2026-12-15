@@ -37,7 +37,7 @@ const { folderFilters, setFolderFilter } = usePreferences()
 
 /** Starts once the last view is back, so restoring it isn't a step to go back through. */
 let history: History<Place> | null = null
-/** The thread J/K/N opened, which doesn't count as a step of its own. */
+/** The thread J/K/N opened, or the document J/K went to in full view, which doesn't count as a step of its own. */
 let steppedTo: string | null = null
 /** The thread that selecting a PR opened, until the viewer picks one themselves. */
 let autoOpened: string | null = null
@@ -112,6 +112,7 @@ export function select(next: Selection, { arriving = true } = {}) {
   if (arrives) arriveAt(next)
   selectedThreadKey.value = null
   autoOpened = null
+  steppedTo = null
   if (next.kind === 'pr') void openDefaultThreadOnceLoaded(next.prKey)
 }
 
@@ -193,6 +194,11 @@ export const goForward = () => goBy(1)
 export function stepToThread(view: ThreadView) {
   void showThread(view)
   steppedTo = view.thread.key
+}
+
+export function stepToDocument(id: string) {
+  select({ kind: 'document', id })
+  steppedTo = id
 }
 
 function openDefaultThread(prKey: string) {

@@ -13,7 +13,7 @@ import {
 import { useAttempt } from './useAttempt'
 import { useEditor } from './useEditor'
 import { useWindowFocus } from './useWindowFocus'
-import { select } from './workspace/navigation'
+import { select, stepToDocument } from './workspace/navigation'
 import { services, whenReady } from './workspace/services'
 import { documents, selection } from './workspace/state'
 
@@ -30,7 +30,7 @@ const removeFailed = (message: string) => `Couldn’t remove the document: ${mes
 const pickedId = shallowRef<string | null>(null)
 /** What each document read as when it was last shown, by id. */
 const contents = shallowRef<Record<string, DocumentContent>>({})
-/** Null until the workspace starts. */
+/** Null until known. */
 const home = shallowRef<string | null>(null)
 
 const sorted = computed(() => byOpened(documents.value))
@@ -53,9 +53,9 @@ const shortPathOf = (path: string) => (home.value ? shortPath(path, home.value) 
 
 const findDocument = (id: string | null) => documents.value.find(doc => doc.id === id)
 
-/** Beside the list, or in full view when one is already there. */
+/** Beside the list, or in full view when one is already there, where it isn't a step to go back through. */
 function show(id: string) {
-  if (selection.value.kind === 'document') select({ kind: 'document', id })
+  if (selection.value.kind === 'document') stepToDocument(id)
   else pickedId.value = id
 }
 
@@ -145,8 +145,12 @@ function init(attempt: Attempt) {
     })
   })
 
+  // Not on `whenReady` either, so stories shorten paths too. Without it paths show in full, so a failure is only logged.
+  homeFolder()
+    .then(folder => (home.value = folder))
+    .catch((e: unknown) => console.error('Couldn’t find the home folder', e))
+
   whenReady(async () => {
-    home.value = await homeFolder()
     // Listening before taking, so a file opened in between isn't left waiting.
     await onDocumentsOpened(() => void attempt(openTaken, openFailed))
     await openTaken()
