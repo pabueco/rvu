@@ -7,8 +7,16 @@ export default defineMain({
   framework: '@storybook-vue/nuxt',
   viteFinal(config) {
     config.plugins = [...(config.plugins ?? []), stubPlatform()]
-    // The framework pre-bundles only what's listed, and the documents' markdown pipeline imports CommonJS (`extend`, `debug`).
-    const markdown = ['unified', 'remark-parse', 'remark-gfm', 'remark-rehype', 'rehype-slug', 'rehype-stringify']
+    // The framework pre-bundles only what's listed, and the documents' markdown pipeline imports CommonJS (`extend`, `debug`, `format`).
+    const markdown = [
+      'unified',
+      'remark-parse',
+      'remark-frontmatter',
+      'remark-gfm',
+      'remark-rehype',
+      'rehype-slug',
+      'rehype-stringify',
+    ]
     const include = [...(config.optimizeDeps?.include ?? []), ...markdown]
     config.optimizeDeps = { ...config.optimizeDeps, include }
     return config
