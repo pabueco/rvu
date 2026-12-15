@@ -19,10 +19,11 @@ const props = defineProps<{ documentId: string; full: boolean }>()
 defineSlots<{ bar?: (props: { menu: MenuItem[][] }) => unknown }>()
 
 const documents = useDocuments()
-const { commentsOf, draft, resolvedCount, setShowResolved } = useDocumentComments()
+const { commentsOf, draft, unsentCount, resolvedCount, setShowResolved } = useDocumentComments()
 const { select } = useWorkspace()
 const { documentReading, documentMarksHidden, setDocumentMarksHidden, contentTextSize, contentMaxWidth } =
   usePreferences()
+const { removeDocumentId } = useAppDialogs()
 const copy = useCopy()
 const now = useNow(60_000)
 
@@ -75,7 +76,11 @@ const readingStyle = computed(() => {
   }
 })
 
-const remove = () => void documents.remove(props.documentId)
+/** Comments the agent hasn't had yet are only here, so losing them is asked about. */
+function remove() {
+  if (unsentCount(props.documentId) > 0) removeDocumentId.value = props.documentId
+  else void documents.remove(props.documentId)
+}
 
 // Beside the list the contents take room from the text, so they wait for the button.
 const { contentsOpen } = documents

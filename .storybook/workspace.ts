@@ -186,6 +186,7 @@ function closeDialogs() {
   dialogs.reviewTypeEdit.value = null
   dialogs.stopRunsRequest.value = null
   dialogs.discardReviewOpen.value = false
+  dialogs.removeDocumentId.value = null
 }
 
 /**

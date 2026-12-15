@@ -42,6 +42,8 @@ const reviewTypeEdit = shallowRef<{ type: ReviewType | null } | null>(null)
 const stopRunsRequest = shallowRef<StopRunsRequest | null>(null)
 /** Asks before discarding the viewer's pending review, from either list of its comments. */
 const discardReviewOpen = ref(false)
+/** The document to ask about before removing it with its unsent comments. */
+const removeDocumentId = ref<string | null>(null)
 
 function openSettings(pane?: SettingsPane) {
   if (pane) settingsPane.value = pane
@@ -64,5 +66,6 @@ export function useAppDialogs() {
     reviewTypeEdit,
     stopRunsRequest,
     discardReviewOpen,
+    removeDocumentId,
   }
 }

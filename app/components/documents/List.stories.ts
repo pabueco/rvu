@@ -1,6 +1,6 @@
 import { userEvent, within } from 'storybook/test'
 import preview from '../../../.storybook/preview'
-import { documents } from '../../../.storybook/fixtures'
+import { documents, minutesAgo, planComments } from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
 import { withWorkspace } from '../../../.storybook/workspace'
 import DocumentsList from './List.vue'
@@ -14,6 +14,22 @@ const meta = preview.meta({
 export const Empty = meta.story({})
 
 export const ThreeDocuments = meta.story({ decorators: [withWorkspace({ documents })] })
+
+/** One with unsent comments, one sent for a round, and one without any. */
+export const WithComments = meta.story({
+  decorators: [
+    withWorkspace({
+      documents: documents.map(doc =>
+        doc.id === 'doc-onboarding' ? { ...doc, lastRound: { round: 1, copiedAt: minutesAgo(50) } } : doc,
+      ),
+      documentComments: [
+        planComments.unsent,
+        planComments.onParagraphs,
+        { ...planComments.onTwoPlaces, documentId: 'doc-onboarding' },
+      ],
+    }),
+  ],
+})
 
 /** Open offers the file picker, or a path to type or paste. */
 export const OpenMenu = meta.story({

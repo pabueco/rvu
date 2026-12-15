@@ -1,5 +1,6 @@
 import { commentImageNames } from '@core/compose/attachments'
 import {
+  documentStatus,
   inDocumentOrder,
   NEW_COMMENT_ID,
   newComment,
@@ -53,6 +54,9 @@ function commentsOf(documentId: string): DocumentComment[] {
   const showResolved = entryOf(documentId)?.showResolved ?? false
   return inDocumentOrder(allOf(documentId).filter(comment => showResolved || comment.status.kind !== 'resolved'))
 }
+
+/** One line on where a document's comments stand. */
+const statusOf = (documentId: string) => documentStatus(entryOf(documentId)?.lastRound ?? null, allOf(documentId))
 
 const isFolded = (comment: DocumentComment) => folds.value[comment.id] ?? comment.status.kind === 'resolved'
 
@@ -207,6 +211,7 @@ export function useDocumentComments() {
 
   return {
     commentsOf,
+    statusOf,
     unsentCount: (documentId: string) => unsentOf(documentId).length,
     resolvedCount: (documentId: string) => resolvedOf(documentId).length,
     draft: readonly(draft),
