@@ -694,6 +694,9 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         mcp_reply,
         documents::document_read,
         documents::document_image,
+        documents::document_comment_image_save,
+        documents::document_comment_images_delete,
+        documents::document_comment_images_delete_all,
         documents::documents_take_opened,
         app_quit,
         app_restart,
@@ -757,6 +760,9 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         mcp_reply,
         documents::document_read,
         documents::document_image,
+        documents::document_comment_image_save,
+        documents::document_comment_images_delete,
+        documents::document_comment_images_delete_all,
         documents::documents_take_opened,
         app_quit,
         app_restart,
@@ -797,6 +803,7 @@ pub fn run() {
                 .unwrap_or(dir);
             let db = Db::open(&dir.join("rvu.db"))?;
             app.manage(db);
+            app.manage(documents::CommentImages(dir.join("documents")));
             app.manage(GitHub::new());
             app.manage(Runs::new(dir.join("runs")));
             let agent_paths = AgentPaths::new(&dir)?;

@@ -14,6 +14,9 @@ const listenTo: typeof import('~/platform/tauri').listenTo = async (event, handl
   }
 }
 
+/** Has a space, as the real one does. */
+const commentImagesOf = (documentId: string) => `/Users/you/Library/Application Support/rvu/documents/${documentId}/`
+
 export const tauri = {
   insideTauri: () => false,
   insideMenuBarPanel: () => false,
@@ -71,6 +74,20 @@ export const tauri = {
     return { text, modifiedMs: Date.now() }
   },
   documentImage: notFaked('documentImage'),
+  saveCommentImage: async (documentId, name) => {
+    const path = commentImagesOf(documentId) + name
+    currentWorld().documents.commentImages.push(path)
+    return path
+  },
+  deleteCommentImages: async (documentId, names) => {
+    const { documents } = currentWorld()
+    const deleted = new Set(names.map(name => commentImagesOf(documentId) + name))
+    documents.commentImages = documents.commentImages.filter(path => !deleted.has(path))
+  },
+  deleteAllCommentImages: async documentId => {
+    const { documents } = currentWorld()
+    documents.commentImages = documents.commentImages.filter(path => !path.startsWith(commentImagesOf(documentId)))
+  },
   documentsTakeOpened: async () => currentWorld().documents.opened.splice(0),
   onDocumentsOpened: handler => listenTo('documents-opened', handler),
   chooseDocument: async () => currentWorld().documents.chosen,

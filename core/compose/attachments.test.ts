@@ -4,7 +4,9 @@ import {
   attachmentSizeError,
   blockAt,
   classifyAttachment,
+  commentImageNames,
   hasUploadPlaceholder,
+  localImageMarkdown,
   placeholderEdit,
   uploadPlaceholder,
   withoutUploadPlaceholders,
@@ -76,6 +78,27 @@ describe('attachmentMarkdown', () => {
   it('can’t be broken out of by a file name', () => {
     expect(attachmentMarkdown('image', 'a]b[c\\.png', 'https://x/1')).toBe('![a\\]b\\[c\\\\.png](https://x/1)')
     expect(attachmentMarkdown('image', 'a\nb.png', 'https://x/1')).toBe('![a b.png](https://x/1)')
+  })
+})
+
+describe('images on disk', () => {
+  const folder = '/Users/you/Library/Application Support/rvu/documents'
+
+  it('are linked whole, with the space in rvu’s data folder', () => {
+    expect(localImageMarkdown('shot.png', `${folder}/d1/a.png`)).toBe(
+      '![shot.png](</Users/you/Library/Application Support/rvu/documents/d1/a.png>)',
+    )
+  })
+
+  it('are found again in a comment, only those of its document', () => {
+    const body = [
+      localImageMarkdown('we]ird.png', `${folder}/d1/a.png`),
+      'In between.',
+      localImageMarkdown('other.png', `${folder}/d2/b.png`),
+      localImageMarkdown('two.png', `${folder}/d1/c.png`),
+    ].join('\n')
+
+    expect(commentImageNames(body, 'd1')).toEqual(['a.png', 'c.png'])
   })
 })
 

@@ -70,6 +70,19 @@ export function attachmentMarkdown(kind: AttachmentKind, name: string, url: stri
   return kind === 'video' ? url : `![${escapeAlt(name)}](${url})`
 }
 
+/** In angle brackets, as rvu's data folder has a space in its path. */
+export const localImageMarkdown = (name: string, path: string) => `![${escapeAlt(name)}](<${path}>)`
+
+const LOCAL_IMAGE = /\]\(<([^>\n]+)>\)/g
+
+/** The files of the images a comment links to in its document's folder. */
+export function commentImageNames(body: string, documentId: string): string[] {
+  return [...body.matchAll(LOCAL_IMAGE)]
+    .map(match => match[1]!.split('/').slice(-3))
+    .filter(([root, folder]) => root === 'documents' && folder === documentId)
+    .map(([, , name]) => name!)
+}
+
 export function uploadPlaceholder(name: string, id: string): string {
   return `![Uploading ${escapeAlt(name)}…](${PLACEHOLDER_SCHEME}:${id})`
 }

@@ -59,6 +59,10 @@ export const documentRead: typeof real.documentRead = async path => {
   return { text, modifiedMs: storyDocumentsEdited }
 }
 export const documentImage: typeof real.documentImage = unavailable
+export const saveCommentImage: typeof real.saveCommentImage = async (documentId, name) =>
+  `/stories/documents/${documentId}/${name}`
+export const deleteCommentImages: typeof real.deleteCommentImages = async () => {}
+export const deleteAllCommentImages: typeof real.deleteAllCommentImages = async () => {}
 export const documentsTakeOpened: typeof real.documentsTakeOpened = async () => []
 export const onDocumentsOpened: typeof real.onDocumentsOpened = noUnlisten
 export const chooseDocument: typeof real.chooseDocument = async () => null

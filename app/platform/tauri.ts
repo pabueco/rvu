@@ -181,6 +181,22 @@ export async function documentImage(path: string): Promise<Uint8Array<ArrayBuffe
   return new Uint8Array(await invoke<ArrayBuffer>('document_image', { path }))
 }
 
+/** Keeps an image pasted into a comment on a document, in rvu's data folder. Resolves to its path. */
+export function saveCommentImage(documentId: string, name: string, bytes: Uint8Array): Promise<string> {
+  return invoke<string>('document_comment_image_save', bytes, {
+    headers: { 'x-document-id': documentId, 'x-file-name': name },
+  })
+}
+
+/** Ones that are gone already are fine. */
+export function deleteCommentImages(documentId: string, names: string[]): Promise<void> {
+  return invoke('document_comment_images_delete', { documentId, names })
+}
+
+export function deleteAllCommentImages(documentId: string): Promise<void> {
+  return invoke('document_comment_images_delete_all', { documentId })
+}
+
 /** The markdown files opened with rvu since the last call. */
 export function documentsTakeOpened(): Promise<string[]> {
   return invoke<string[]>('documents_take_opened')

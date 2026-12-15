@@ -55,6 +55,8 @@ export interface World {
     opened: string[]
     /** What the native file picker returns, or null when it is cancelled. */
     chosen: string | null
+    /** The images of comments in rvu's data folder, by path. */
+    commentImages: string[]
   }
   /** What was copied to the clipboard. */
   copied: string[]
@@ -100,7 +102,7 @@ export function createWorld(): World {
     toasts: [],
     opened: [],
     chosenFolder: null,
-    documents: { files: {}, opened: [], chosen: null },
+    documents: { files: {}, opened: [], chosen: null, commentImages: [] },
     copied: [],
     copyError: null,
     editorLaunches: [],
