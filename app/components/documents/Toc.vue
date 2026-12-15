@@ -14,14 +14,27 @@ const READING_LINE = '100000px 0px -90% 0px'
 /** The ids of the headings scrolled past the reading line. */
 const passed = shallowRef(new Set<string>())
 
+/** Scrolled to the end, where a short last section never reaches the reading line. */
+const atEnd = ref(false)
+
 /** Null while the title is still the part being read. */
-const currentId = computed(() => props.headings.findLast(heading => passed.value.has(heading.id))?.id ?? null)
+const currentId = computed(() => {
+  if (atEnd.value) return props.headings.at(-1)?.id ?? null
+  return props.headings.findLast(heading => passed.value.has(heading.id))?.id ?? null
+})
 
 // After rendering, so the text's headings are on the page to observe.
 watchPostEffect(onCleanup => {
   passed.value = new Set()
+  atEnd.value = false
   const root = props.scroller
   if (!root) return
+
+  // Scrolled at all, so a text that fits on screen keeps its title current.
+  const onScroll = () => {
+    atEnd.value = root.scrollTop > 0 && root.scrollTop + root.clientHeight >= root.scrollHeight - 1
+  }
+  root.addEventListener('scroll', onScroll, { passive: true })
 
   const observer = new IntersectionObserver(
     entries => {
@@ -38,7 +51,10 @@ watchPostEffect(onCleanup => {
     const element = root.querySelector(`#${CSS.escape(heading.id)}`)
     if (element) observer.observe(element)
   }
-  onCleanup(() => observer.disconnect())
+  onCleanup(() => {
+    observer.disconnect()
+    root.removeEventListener('scroll', onScroll)
+  })
 })
 
 const INDENT = { title: 'ps-2.5', 2: 'ps-5', 3: 'ps-8' } as const

@@ -33,3 +33,20 @@ export const LongDocument = meta.story({
     heading.scrollIntoView({ block: 'start' })
   },
 })
+
+/** Read to the end: the short last section is marked, though it never reaches the reading line. */
+export const ReadToTheEnd = meta.story({
+  args: { documentId: longDocument.id },
+  decorators: [
+    withWorkspace({
+      documents: [...documents, longDocument],
+      documentTexts: longDocumentTexts,
+      selection: { kind: 'document', id: longDocument.id },
+    }),
+  ],
+  play: async ({ canvasElement }) => {
+    const article = await within(canvasElement).findByRole('article')
+    const scroller = article.parentElement
+    scroller?.scrollTo({ top: scroller.scrollHeight })
+  },
+})
