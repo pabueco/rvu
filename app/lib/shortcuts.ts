@@ -54,6 +54,7 @@ export type ShortcutId =
   | 'toggleRunPanel'
   | 'toggleReplyPlacement'
   | 'toggleSplitPreview'
+  | 'toggleDocumentMarks'
   | 'zoomIn'
   | 'zoomOut'
   | 'zoomReset'
@@ -176,7 +177,12 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'copyPrLink', keys: ['C', 'L'], label: 'Copy link to PR', group: 'Copy' },
   { id: 'copyGitHubLink', keys: ['C', 'G'], label: 'Copy link to GitHub', group: 'Copy' },
   { id: 'copyTitle', keys: ['C', 'T'], label: 'Copy the title or the stack’s name', group: 'Copy' },
-  { id: 'copyForAgent', keys: ['C', 'A'], label: 'Copy the code thread for an agent', group: 'Copy' },
+  {
+    id: 'copyForAgent',
+    keys: ['C', 'A'],
+    label: 'Copy the code thread or the document’s comments for an agent',
+    group: 'Copy',
+  },
 
   { id: 'toggleSidebar', keys: 'Mod+B', label: 'Show or hide the sidebar', group: 'Layout' },
   { id: 'toggleRunPanel', keys: 'Mod+J', label: 'Show or hide the runs', group: 'Layout' },
@@ -187,6 +193,7 @@ export const SHORTCUTS: Shortcut[] = [
     label: 'Show or hide the preview next to the editor',
     group: 'Layout',
   },
+  { id: 'toggleDocumentMarks', keys: 'H', label: 'Hide or show comments and changes', group: 'Layout' },
   // The aliases cover what these keys type elsewhere. Unshifted, a German keyboard has
   // `+`. With Shift, a US keyboard types `+` and `_`, and a German one `*` and `_`.
   { id: 'zoomIn', keys: 'Mod+=', aliases: ['Mod++'], label: 'Zoom in', group: 'Layout' },

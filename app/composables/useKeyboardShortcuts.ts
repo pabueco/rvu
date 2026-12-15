@@ -11,6 +11,7 @@ import { useAgentParts } from './useAgentParts'
 import { useAgentQuestions } from './useAgentQuestions'
 import { useAppDialogs } from './useAppDialogs'
 import { useAttempt } from './useAttempt'
+import { useDocumentComments } from './useDocumentComments'
 import { useDocuments } from './useDocuments'
 import { useFind } from './useFind'
 import { usePrCommands } from './usePrCommands'
@@ -56,6 +57,8 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     setContentTextSize,
     documentReading,
     setDocumentReading,
+    documentMarksHidden,
+    setDocumentMarksHidden,
     runPanelCollapsed,
     setRunPanelCollapsed,
     agentSegment,
@@ -70,6 +73,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
   const worktreesPage = useWorktreesPage()
   const activityPage = useActivityPage()
   const documents = useDocuments()
+  const documentComments = useDocumentComments()
   const commands = usePrCommands()
   const stackCommands = useStackCommands()
   const prSelection = usePrSelection()
@@ -256,6 +260,9 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     },
     toggleReplyPlacement: () => void setReplyPlacement(replyPlacement.value === 'right' ? 'bottom' : 'right'),
     toggleSplitPreview: () => void setSplitPreview(!splitPreview.value),
+    toggleDocumentMarks: () => {
+      if (documents.shownDocumentId.value) void setDocumentMarksHidden(!documentMarksHidden.value)
+    },
     openPr: commands.openPr,
     openThread: commands.openThread,
     openOnGitHub: commands.openOnGitHub,
@@ -271,6 +278,10 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     copyGitHubLink: () => void commands.copyGitHubLink(),
     copyTitle: forStackOr(stackCommands.copyName, commands.copyTitle),
     copyForAgent: () => {
+      if (documents.shownDocumentId.value) {
+        void documentComments.copyForAgent(documents.shownDocumentId.value)
+        return
+      }
       const finding = findingOnScreen()
       if (finding) void attempt(() => findings.copyForAgent(finding))
       else commands.copyForAgent()

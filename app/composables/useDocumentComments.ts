@@ -19,6 +19,7 @@ import { deleteCommentImages } from '~/platform/tauri'
 import { useAttempt } from './useAttempt'
 import { useCopy } from './useCopy'
 import { changeDocument, useDocuments } from './useDocuments'
+import { usePreferences } from './usePreferences'
 import { services } from './workspace/services'
 import { documentComments, documents } from './workspace/state'
 
@@ -90,6 +91,7 @@ export function resetDocumentComments() {
 /** The comments on documents: writing and changing them, and handing them to an agent in rounds. */
 export function useDocumentComments() {
   const { contentOf, shortPathOf } = useDocuments()
+  const { setDocumentMarksHidden } = usePreferences()
   const attempt = useAttempt()
   const copy = useCopy()
 
@@ -111,13 +113,14 @@ export function useDocumentComments() {
     await save(comment)
   }
 
-  /** Starts a comment on the words picked, in place of one being written. */
+  /** Starts a comment on the words picked, in place of one being written. Hidden comments show again for it. */
   function start(documentId: string, range: SourceRange) {
     const place = placeOn(documentId, range)
     if (!place) return
 
     draft.value = { documentId, places: [place], body: '' }
     selectedId.value = NEW_COMMENT_ID
+    void setDocumentMarksHidden(false)
   }
 
   async function addDraft() {
@@ -141,6 +144,7 @@ export function useDocumentComments() {
 
     await attempt(() => savePicked(withPlace(comment, place, nowIso())), saveFailed)
     selectedId.value = commentId
+    void setDocumentMarksHidden(false)
   }
 
   async function edit(id: string, body: string) {

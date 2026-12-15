@@ -1,5 +1,13 @@
 <script setup lang="ts">
+import type { CommentPlacement } from '~/lib/codeDisplay'
+
 const { documentReading, setDocumentReading } = usePreferences()
+
+const commentOptions: { label: string; value: CommentPlacement }[] = [
+  { label: 'Auto', value: 'auto' },
+  { label: 'Beside', value: 'beside' },
+  { label: 'Inline', value: 'inline' },
+]
 </script>
 
 <template>
@@ -20,5 +28,19 @@ const { documentReading, setDocumentReading } = usePreferences()
 
   <SettingsSection label="Size">
     <SettingsDocumentSizes />
+  </SettingsSection>
+
+  <SettingsSection label="Comments">
+    <SettingsRow
+      label="Place comments"
+      description="Auto puts them beside the text when there’s room, and between the paragraphs when it’s narrow."
+    >
+      <SegmentedControl
+        :model-value="documentReading.comments"
+        :items="commentOptions"
+        aria-label="Place comments"
+        @update:model-value="setDocumentReading({ comments: $event })"
+      />
+    </SettingsRow>
   </SettingsSection>
 </template>

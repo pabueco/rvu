@@ -86,6 +86,8 @@ export const documentReadingPreference = persistedSetting<DocumentReading>(
     normalize: clampedReading,
   },
 )
+/** Marks, bands and comment cards in every document. */
+export const documentMarksHiddenPreference = persistedSetting('documentMarksHidden', false)
 export const imageMaxWidthPreference = persistedSetting('imageMaxWidth', IMAGE_MAX_WIDTH.default, {
   normalize: next => clampSize(next, IMAGE_MAX_WIDTH),
 })
@@ -127,6 +129,7 @@ const workspacePreferences = [
   contentMaxWidthPreference,
   imageMaxWidthPreference,
   documentReadingPreference,
+  documentMarksHiddenPreference,
   showInMenuBarPreference,
   agentsPreference,
   reviewTypesPreference,

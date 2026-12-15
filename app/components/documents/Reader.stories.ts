@@ -1,9 +1,10 @@
 import { userEvent, within } from 'storybook/test'
 import preview from '../../../.storybook/preview'
-import { documents, documentTexts } from '../../../.storybook/fixtures'
+import { documents, documentTexts, planComments } from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
 import { withWorkspace } from '../../../.storybook/workspace'
 import { useDocuments } from '~/composables/useDocuments'
+import { usePreferences } from '~/composables/usePreferences'
 import DocumentsReader from './Reader.vue'
 
 const meta = preview.meta({
@@ -31,5 +32,26 @@ export const FileMissing = meta.story({
 export const ContentsOpen = meta.story({
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByLabelText('Contents'))
+  },
+})
+
+const { unsent, onTwoPlaces, onParagraphs, resolved } = planComments
+
+/** The marks and cards are gone, and the bar still counts them. */
+export const CommentsHidden = meta.story({
+  decorators: [
+    withWorkspace({
+      documentComments: [unsent, onTwoPlaces, onParagraphs],
+      setup: () => void usePreferences().setDocumentMarksHidden(true),
+    }),
+  ],
+})
+
+/** The agent has had every comment, so Copy for agent waits for a new one. */
+export const NothingToCopy = meta.story({
+  decorators: [withWorkspace({ documentComments: [onTwoPlaces, resolved] })],
+  play: async ({ canvasElement }) => {
+    // The bar's, before the one on the card.
+    await userEvent.click(within(canvasElement).getAllByLabelText('More')[0]!)
   },
 })

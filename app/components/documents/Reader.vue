@@ -19,9 +19,10 @@ const props = defineProps<{ documentId: string; full: boolean }>()
 defineSlots<{ bar?: (props: { menu: MenuItem[][] }) => unknown }>()
 
 const documents = useDocuments()
-const { commentsOf, draft } = useDocumentComments()
+const { commentsOf, draft, resolvedCount, setShowResolved } = useDocumentComments()
 const { select } = useWorkspace()
-const { documentReading, contentTextSize, contentMaxWidth } = usePreferences()
+const { documentReading, documentMarksHidden, setDocumentMarksHidden, contentTextSize, contentMaxWidth } =
+  usePreferences()
 const copy = useCopy()
 const now = useNow(60_000)
 
@@ -80,6 +81,27 @@ const remove = () => void documents.remove(props.documentId)
 const { contentsOpen } = documents
 const contentsShown = computed(() => props.full || contentsOpen.value)
 
+const commentItems = computed((): MenuItem[] => {
+  const hidden = documentMarksHidden.value
+  const marks: MenuItem = {
+    label: hidden ? 'Show comments and changes' : 'Hide comments and changes',
+    icon: hidden ? 'i-lucide-eye' : 'i-lucide-eye-off',
+    shortcut: 'toggleDocumentMarks',
+    onSelect: () => void setDocumentMarksHidden(!hidden),
+  }
+  if (resolvedCount(props.documentId) === 0) return [marks]
+
+  const resolvedShown = entry.value?.showResolved ?? false
+  return [
+    marks,
+    {
+      label: resolvedShown ? 'Hide resolved comments' : 'Show resolved comments',
+      icon: 'i-lucide-circle-check',
+      onSelect: () => void setShowResolved(props.documentId, !resolvedShown),
+    },
+  ]
+})
+
 const menu = computed((): MenuItem[][] => {
   const path = entry.value?.path ?? ''
   return [
@@ -93,6 +115,7 @@ const menu = computed((): MenuItem[][] => {
       { label: 'Show in Finder', icon: 'i-lucide-folder-open', onSelect: () => void revealInFinder(path) },
       { label: 'Copy path', icon: 'i-lucide-copy', onSelect: () => void copy(path, 'path') },
     ],
+    commentItems.value,
     [{ label: 'Remove from Documents', icon: 'i-lucide-trash-2', onSelect: remove }],
   ]
 })
@@ -149,7 +172,7 @@ function follow(link: DocumentLink) {
         </AppTooltip>
         <span class="min-w-0 flex-1 truncate font-mono text-sm text-toned">{{ fileName }}</span>
 
-        <DocumentsReadingPopover />
+        <DocumentsBarActions :document-id="documentId" />
         <UButton
           icon="i-lucide-maximize-2"
           label="Full view"

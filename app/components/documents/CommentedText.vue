@@ -16,7 +16,7 @@ const props = defineProps<{
 }>()
 
 const { selectedId } = useDocumentComments()
-const { documentReading } = usePreferences()
+const { documentReading, documentMarksHidden } = usePreferences()
 
 const container = ref<HTMLElement | null>(null)
 const article = ref<HTMLElement | null>(null)
@@ -35,11 +35,14 @@ const layout = computed(() =>
   }),
 )
 
+/** Hidden, the column keeps its room, so the text doesn't move. */
+const shownComments = computed(() => (documentMarksHidden.value ? [] : props.comments))
+
 const places = useCommentPlaces(article, () => props.html)
 
 /** One band behind all the blocks of a place, rather than one behind each with the text's gaps between them. */
 const bands = computed(() =>
-  props.comments.flatMap(comment =>
+  shownComments.value.flatMap(comment =>
     comment.places.flatMap((_place, index) => {
       const key = `${comment.id}/${index}`
       const box = places.value.get(key)
@@ -93,6 +96,7 @@ const onMouseUp = () => requestAnimationFrame(readSelection)
 /** Selects the comment on the words clicked. Clicking again goes on to the next one there. */
 function onTextClick(event: MouseEvent) {
   const target = event.target as Element
+  if (documentMarksHidden.value) return
   // Dragging across the words also ends in a click, and a card in the text is no part of it.
   if (!window.getSelection()?.isCollapsed || target.closest('.doc-inline-comments')) return
 
@@ -110,7 +114,12 @@ function onTextClick(event: MouseEvent) {
     @mouseup="onMouseUp"
     @keyup="readSelection"
   >
-    <article ref="article" class="text-column relative isolate min-w-0 flex-1" @click="onTextClick">
+    <article
+      ref="article"
+      class="text-column relative isolate min-w-0 flex-1"
+      :class="{ 'marks-hidden': documentMarksHidden }"
+      @click="onTextClick"
+    >
       <div
         v-for="band in bands"
         :key="band.key"
@@ -127,7 +136,7 @@ function onTextClick(event: MouseEvent) {
       v-if="layout.placement === 'beside'"
       class="shrink-0"
       :style="{ width: `${layout.column}px` }"
-      :comments="comments"
+      :comments="shownComments"
       :places="places"
       :selected-id="selectedId"
       :gap="GAP"
@@ -136,7 +145,7 @@ function onTextClick(event: MouseEvent) {
         <DocumentsCommentById :id="id" :document-id="documentId" />
       </template>
     </DocumentsCommentColumn>
-    <template v-for="{ id } in comments" v-else :key="id">
+    <template v-for="{ id } in shownComments" v-else :key="id">
       <Teleport v-if="inlineSlots.has(id)" :to="inlineSlots.get(id)">
         <DocumentsCommentById :id="id" :document-id="documentId" />
       </Teleport>

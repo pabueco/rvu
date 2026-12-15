@@ -36,6 +36,7 @@ const changes: Record<SettingName, [value: unknown, expected: unknown]> = {
     { textSize: CONTENT_TEXT_SIZE.max + 5, lineSpacing: 1.35 + 0.05 },
     { ...DEFAULT_DOCUMENT_READING, textSize: CONTENT_TEXT_SIZE.max, lineSpacing: 1.4 },
   ],
+  documentMarksHidden: [true, true],
   imageMaxWidth: [IMAGE_MAX_WIDTH.max + 5000, IMAGE_MAX_WIDTH.max],
   showInMenuBar: [false, false],
 }

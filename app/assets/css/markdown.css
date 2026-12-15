@@ -233,6 +233,11 @@
   --mark-bg: color-mix(in oklab, var(--ui-draft) 36%, transparent);
 }
 
+/* Still there, so ones shown again are where they were. */
+.marks-hidden .markdown-document mark[data-comments] {
+  --mark-bg: transparent;
+}
+
 /* A document's comment without room beside the text, below the block its words end in. The card is the app's, not the text's. */
 .markdown-document .doc-inline-comments {
   margin-block: 0.5rem 1rem;

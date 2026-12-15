@@ -29,7 +29,7 @@ const crumbs = computed<PageCrumb[]>(() => {
   <DocumentsReader :key="documentId" :document-id="documentId" full class="flex-1">
     <template #bar="{ menu }">
       <PageBar :items="crumbs" :menu="menu">
-        <DocumentsReadingPopover />
+        <DocumentsBarActions :document-id="documentId" />
       </PageBar>
     </template>
   </DocumentsReader>

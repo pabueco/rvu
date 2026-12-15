@@ -431,6 +431,35 @@ describe('commenting on documents', () => {
     expect(documents[0]?.lastRound?.round).toBe(2)
   })
 
+  it('copies the comments of the document shown with C A', async () => {
+    const { world, app } = await worldWithPlanShown()
+    await app.commentOnDocument('Steps', 'Which ones?')
+
+    await app.shortcut('copyForAgent')
+
+    expect(world.copied).toHaveLength(1)
+    expect(app.documentComments()).toMatchObject([{ status: 'sent round 1' }])
+  })
+
+  it('hides the comments with H, and shows them again for a new one', async () => {
+    const { app } = await worldWithPlanShown()
+
+    await app.shortcut('toggleDocumentMarks')
+    expect(app.setting('documentMarksHidden')).toBe(true)
+
+    await app.startDocumentComment('Steps', 'Which ones?')
+    expect(app.setting('documentMarksHidden')).toBe(false)
+  })
+
+  it('leaves H alone while no document is shown', async () => {
+    const { app } = await worldWithPlanShown()
+    await app.select('inbox')
+
+    await app.shortcut('toggleDocumentMarks')
+
+    expect(app.setting('documentMarksHidden')).toBe(false)
+  })
+
   it('makes a sent comment unsent when it’s edited', async () => {
     const { app } = await worldWithPlanShown()
     await app.commentOnDocument('Steps', 'Which ones?')

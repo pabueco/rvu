@@ -70,6 +70,7 @@ export type SettingName =
   | 'uiZoom'
   | 'contentTextSize'
   | 'documentReading'
+  | 'documentMarksHidden'
   | 'imageMaxWidth'
   | 'showInMenuBar'
 
@@ -735,6 +736,7 @@ function settingOf(
     uiZoom: [preferences.uiZoom, preferences.setUiZoom],
     contentTextSize: [preferences.contentTextSize, preferences.setContentTextSize],
     documentReading: [preferences.documentReading, preferences.setDocumentReading],
+    documentMarksHidden: [preferences.documentMarksHidden, preferences.setDocumentMarksHidden],
     imageMaxWidth: [preferences.imageMaxWidth, preferences.setImageMaxWidth],
     showInMenuBar: [preferences.showInMenuBar, preferences.setShowInMenuBar],
   } as const
