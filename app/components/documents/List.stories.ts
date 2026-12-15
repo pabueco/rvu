@@ -1,3 +1,4 @@
+import { userEvent, within } from 'storybook/test'
 import preview from '../../../.storybook/preview'
 import { documents } from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
@@ -13,3 +14,11 @@ const meta = preview.meta({
 export const Empty = meta.story({})
 
 export const ThreeDocuments = meta.story({ decorators: [withWorkspace({ documents })] })
+
+/** Open offers the file picker, or a path to type or paste. */
+export const OpenMenu = meta.story({
+  decorators: [withWorkspace({ documents })],
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Open' }))
+  },
+})

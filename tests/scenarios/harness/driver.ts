@@ -585,6 +585,8 @@ export interface App {
   shownDocument(): { path: string; content: DocumentContent } | null
   /** "Open…" in the Documents folder: opens what the file picker returns. */
   openDocumentFromPicker(): Promise<void>
+  /** Open › Path…, with this typed. Resolves to the problem the dialog shows, or null once it opened. */
+  openDocumentByPath(typed: string): Promise<string | null>
   /** Opens files with rvu from Finder while it runs. */
   openWithRvu(paths: string[]): Promise<void>
   /** Clicks a document's row. */
@@ -1891,6 +1893,11 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     async openDocumentFromPicker() {
       await documents.chooseAndOpen()
       await settle()
+    },
+    async openDocumentByPath(typed) {
+      const problem = await documents.openTypedPath(typed)
+      await settle()
+      return problem
     },
     async openWithRvu(paths) {
       world.documents.opened.push(...paths)

@@ -89,6 +89,44 @@ describe('opening documents', () => {
   })
 })
 
+describe('opening documents by path', () => {
+  it('opens a pasted path beside the list, quoted and from the home folder', async () => {
+    const world = await worldWithFiles()
+    const app = await boot(world)
+    await app.select('documents')
+
+    const problem = await app.openDocumentByPath('  "~/plans/login.md"\n')
+
+    expect(problem).toBeNull()
+    expect(app.documents().map(doc => doc.path)).toEqual([PLAN])
+    expect(app.place()).toMatchObject({ kind: 'folder', id: 'documents' })
+    expect(app.shownDocument()).toMatchObject({ path: PLAN, content: { state: 'ready' } })
+  })
+
+  it('says a path that isn’t there can’t be found, and lists nothing', async () => {
+    const world = await worldWithFiles()
+    const app = await boot(world)
+    await app.select('documents')
+
+    const problem = await app.openDocumentByPath('/Users/you/plans/logn.md')
+
+    expect(problem).toBe('Can’t find this file.')
+    expect(app.documents()).toEqual([])
+  })
+
+  it('refuses a file that isn’t markdown', async () => {
+    const world = await worldWithFiles()
+    world.documents.files['/Users/you/notes.txt'] = 'Plain text.'
+    const app = await boot(world)
+    await app.select('documents')
+
+    const problem = await app.openDocumentByPath('/Users/you/notes.txt')
+
+    expect(problem).toBe('Only markdown files open here, ending in .md or .markdown.')
+    expect(app.documents()).toEqual([])
+  })
+})
+
 describe('reading documents', () => {
   it('says a listed file that was moved or deleted can’t be found', async () => {
     const world = await worldWithFiles()

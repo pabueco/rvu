@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { byOpened, isMarkdownPath, shortPath, withOpened, type DocumentEntry } from './documents'
+import { byOpened, cleanTypedPath, isMarkdownPath, shortPath, withOpened, type DocumentEntry } from './documents'
 
 const entry = (id: string, openedAt: string, path = `/${id}.md`): DocumentEntry => ({
   id,
@@ -25,6 +25,33 @@ describe('shortPath', () => {
   it('leaves paths outside home alone', () => {
     expect(shortPath('/opt/a.md', '/Users/p')).toBe('/opt/a.md')
     expect(shortPath('/Users/pat/a.md', '/Users/p')).toBe('/Users/pat/a.md')
+  })
+})
+
+describe('cleanTypedPath', () => {
+  it('trims the whitespace around a pasted path', () => {
+    expect(cleanTypedPath('  /a/b.md\n', '/Users/p')).toBe('/a/b.md')
+  })
+
+  it('drops one pair of surrounding quotes', () => {
+    expect(cleanTypedPath(`'/a/my plan.md'`, '/Users/p')).toBe('/a/my plan.md')
+    expect(cleanTypedPath(' "/a/b.md" ', '/Users/p')).toBe('/a/b.md')
+    expect(cleanTypedPath(`"'/a/b.md'"`, '/Users/p')).toBe(`'/a/b.md'`)
+  })
+
+  it('keeps quotes that don’t pair up', () => {
+    expect(cleanTypedPath(`"/a/b.md'`, '/Users/p')).toBe(`"/a/b.md'`)
+    expect(cleanTypedPath('"', '/Users/p')).toBe('"')
+  })
+
+  it('expands a leading ~/ with the home folder', () => {
+    expect(cleanTypedPath('~/dev/a.md', '/Users/p')).toBe('/Users/p/dev/a.md')
+    expect(cleanTypedPath('"~/dev/a.md"', '/Users/p')).toBe('/Users/p/dev/a.md')
+    expect(cleanTypedPath('/a/~/b.md', '/Users/p')).toBe('/a/~/b.md')
+  })
+
+  it('leaves ~/ alone while the home folder isn’t known', () => {
+    expect(cleanTypedPath('~/dev/a.md', null)).toBe('~/dev/a.md')
   })
 })
 

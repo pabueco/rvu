@@ -14,6 +14,15 @@ export function shortPath(path: string, home: string): string {
   return path.startsWith(`${home}/`) ? `~${path.slice(home.length)}` : path
 }
 
+/** A path as typed or pasted: trimmed, out of one pair of quotes, and with `~/` as the home folder when it's known. */
+export function cleanTypedPath(typed: string, home: string | null): string {
+  const trimmed = typed.trim()
+  const quoted = /^(['"]).*\1$/s.test(trimmed)
+  const path = quoted ? trimmed.slice(1, -1) : trimmed
+
+  return home && path.startsWith('~/') ? `${home}${path.slice(1)}` : path
+}
+
 export function withOpened(
   docs: DocumentEntry[],
   path: string,

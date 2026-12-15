@@ -1,4 +1,4 @@
-import { byOpened, shortPath, withOpened } from '@core/documents/documents'
+import { byOpened, cleanTypedPath, isMarkdownPath, shortPath, withOpened } from '@core/documents/documents'
 import { dirOf, nameOf } from '@core/views/fileTree'
 import { renderDocument } from '~/lib/documentMarkdown'
 import { errorText } from '~/lib/errorText'
@@ -100,6 +100,14 @@ async function readContent(path: string): Promise<DocumentContent> {
   }
 }
 
+/** Why a typed path can't open, or null when it can. Read first, so a typo never lands in the list. */
+async function typedPathProblem(path: string): Promise<string | null> {
+  if (!isMarkdownPath(path)) return 'Only markdown files open here, ending in .md or .markdown.'
+
+  const content = await readContent(path)
+  return content.state === 'error' ? content.message : null
+}
+
 /** Keeps what's on screen while the file is unchanged, and the title in step with its text. */
 async function read(id: string) {
   const entry = findDocument(id)
@@ -184,6 +192,16 @@ export function useDocuments() {
     }, openFailed)
   }
 
+  /** Opens a typed or pasted path beside the list. Resolves to why it can't, for the dialog to say. */
+  async function openTypedPath(typed: string): Promise<string | null> {
+    const path = cleanTypedPath(typed, home.value)
+    const problem = await typedPathProblem(path)
+    if (problem) return problem
+
+    await open(path, 'beside')
+    return null
+  }
+
   async function remove(id: string) {
     await attempt(() => removeDocument(id), removeFailed)
   }
@@ -202,6 +220,7 @@ export function useDocuments() {
     shortPathOf,
     open,
     chooseAndOpen,
+    openTypedPath,
     show,
     step,
     remove,
