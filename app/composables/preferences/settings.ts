@@ -78,10 +78,14 @@ export const contentTextSizePreference = persistedSetting('contentTextSize', CON
 export const contentMaxWidthPreference = persistedSetting('contentMaxWidth', CONTENT_MAX_WIDTH.default, {
   normalize: next => clampSize(next, CONTENT_MAX_WIDTH),
 })
-export const documentReadingPreference = persistedSetting<DocumentReading>('documentReading', DEFAULT_DOCUMENT_READING, {
-  fromStored: storedReading,
-  normalize: clampedReading,
-})
+export const documentReadingPreference = persistedSetting<DocumentReading>(
+  'documentReading',
+  DEFAULT_DOCUMENT_READING,
+  {
+    fromStored: storedReading,
+    normalize: clampedReading,
+  },
+)
 export const imageMaxWidthPreference = persistedSetting('imageMaxWidth', IMAGE_MAX_WIDTH.default, {
   normalize: next => clampSize(next, IMAGE_MAX_WIDTH),
 })
