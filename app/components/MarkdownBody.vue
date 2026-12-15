@@ -7,11 +7,11 @@ import {
   inlineCodeToCopy,
   toggleCodeBlock,
 } from '~/platform/codeBlocks'
-import { addVideoPlayers, imageToView, type ViewableImage } from '~/platform/media'
+import { addVideoPlayers, imageToView, loadLocalImages, type ViewableImage } from '~/platform/media'
 import { sanitizeHtml } from '~/platform/sanitize'
 import { shownThemeFor } from '~/lib/codeDisplay'
 
-const props = defineProps<{ html: string; variant?: 'comment' }>()
+const props = defineProps<{ html: string; variant?: 'comment' | 'document' }>()
 const copy = useCopy()
 const root = ref<HTMLElement | null>(null)
 const clean = computed(() => sanitizeHtml(props.html))
@@ -23,6 +23,7 @@ const codeTheme = computed(() => shownThemeFor(codeDisplay.value, colorMode.valu
 
 const classes = computed(() => ({
   'markdown-comment': props.variant === 'comment',
+  'markdown-document': props.variant === 'document',
   'code-theme-background': codeDisplay.value.themeBackground,
 }))
 
@@ -34,7 +35,16 @@ function enhance() {
   if (!root.value) return
   addCodeBlockButtons(root.value)
   addVideoPlayers(root.value)
+  if (props.variant === 'document') showLocalImages(root.value)
   highlight()
+}
+
+let freeLocalImages = () => {}
+
+// Only a document's own images: they are read from disk, which a comment from someone else shouldn't reach.
+function showLocalImages(element: HTMLElement) {
+  freeLocalImages()
+  freeLocalImages = loadLocalImages(element)
 }
 
 function highlight() {
@@ -45,6 +55,7 @@ function highlight() {
 watch(clean, enhance, { flush: 'post' })
 watch(codeTheme, highlight)
 onMounted(enhance)
+onUnmounted(() => freeLocalImages())
 
 function onClick(event: MouseEvent) {
   const target = event.target as Element

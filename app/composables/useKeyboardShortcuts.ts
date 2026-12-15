@@ -244,7 +244,10 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     openPr: commands.openPr,
     openThread: commands.openThread,
     openOnGitHub: commands.openOnGitHub,
-    openInEditor: commands.openInEditor,
+    openInEditor: () => {
+      if (documents.shownDocumentId.value) void documents.openInEditor()
+      else commands.openInEditor()
+    },
     openWorktree: commands.openWorktree,
     copyBranch: () => void commands.copyBranch(),
     copyCheckout: forStackOr(stackCommands.copyCheckout, commands.copyCheckout),

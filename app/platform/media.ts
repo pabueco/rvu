@@ -1,4 +1,5 @@
 import { classifyAttachment } from '@core/compose/attachments'
+import { documentImage } from './tauri'
 
 export interface ViewableImage {
   src: string
@@ -52,6 +53,31 @@ export function addVideoPlayers(root: Element) {
     link.hidden = link.textContent.trim() === link.href
     link.after(video)
   }
+}
+
+/**
+ * Shows a document's local images, which the webview can't load from their paths, from their bytes.
+ * Gives back what frees them again. An image replaced while it loaded is left alone.
+ */
+export function loadLocalImages(root: Element): () => void {
+  const urls: string[] = []
+
+  for (const img of root.querySelectorAll<HTMLImageElement>('img[data-local-src]')) {
+    const path = img.dataset.localSrc ?? ''
+    // The webview only draws an SVG it's told is one.
+    const type = path.toLowerCase().endsWith('.svg') ? 'image/svg+xml' : ''
+
+    documentImage(path)
+      .then(bytes => {
+        if (!img.isConnected) return
+        const url = URL.createObjectURL(new Blob([bytes], { type }))
+        urls.push(url)
+        img.src = url
+      })
+      .catch((e: unknown) => console.error(`Couldn’t load the image ${path}`, e))
+  }
+
+  return () => urls.forEach(url => URL.revokeObjectURL(url))
 }
 
 export interface ZoomView {

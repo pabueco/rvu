@@ -18,6 +18,7 @@ const { selectedQuestion } = useAgentQuestions()
 const { selectedFinding } = useAgentFindings()
 const { selectedPart, shownMap } = useAgentParts()
 const { active: onboardingActive } = useOnboarding()
+const { openDocumentId } = useDocuments()
 
 /** For the button that brings the runs back: whether one is going, or is news. */
 const hiddenRuns = computed(() => ({
@@ -109,6 +110,15 @@ const list = computed(() => {
           <UDashboardPanel id="detail" :ui="{ root: [root, detailBasis] }">
             <ActionsRunDetail v-if="list === 'runs'" />
             <FilesFileDiff v-else-if="list === 'files'" />
+            <template v-else-if="list === 'documents'">
+              <!-- One per document, so each opens at its top. -->
+              <DocumentsReader
+                v-if="openDocumentId"
+                :key="openDocumentId"
+                :document-id="openDocumentId"
+                :full="false"
+              />
+            </template>
             <template v-else-if="list === 'agent'">
               <template v-if="agentSegment === 'breakdown'">
                 <AgentPart v-if="selectedPart && shownMap" :part="selectedPart" :review="shownMap" />

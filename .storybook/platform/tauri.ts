@@ -51,10 +51,12 @@ export const homeFolder: typeof real.homeFolder = async () => '/Users/you'
 export const DOCUMENT_NOT_FOUND: typeof real.DOCUMENT_NOT_FOUND = 'not_found'
 /** Document texts by path. Filled from a story's seed. Not in the real module. */
 export const storyDocuments = new Map<string, string>()
+/** When every story document was last edited: a few minutes ago, as they're being worked on. */
+const storyDocumentsEdited = Date.now() - 3 * 60_000
 export const documentRead: typeof real.documentRead = async path => {
   const text = storyDocuments.get(path)
   if (text === undefined) throw new Error(DOCUMENT_NOT_FOUND)
-  return { text, modifiedMs: 0 }
+  return { text, modifiedMs: storyDocumentsEdited }
 }
 export const documentImage: typeof real.documentImage = unavailable
 export const documentsTakeOpened: typeof real.documentsTakeOpened = async () => []

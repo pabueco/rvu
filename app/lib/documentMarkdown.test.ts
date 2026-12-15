@@ -24,6 +24,21 @@ describe('renderDocument', () => {
     ])
   })
 
+  it('takes a leading h1 out of the text as the title', () => {
+    const { html, title } = render('# Rate *limit*\n\nBody\n\n# Later')
+
+    expect(title).toBe('Rate limit')
+    expect(html).not.toContain('Rate')
+    expect(html).toContain('<h1 id="doc-later">Later</h1>')
+  })
+
+  it('has no title when the text starts with something else', () => {
+    const { html, title } = render('Intro\n\n# Heading')
+
+    expect(title).toBeNull()
+    expect(html).toContain('<h1 id="doc-heading">Heading</h1>')
+  })
+
   it('keeps heading ids that clash with DOM properties through sanitizing', () => {
     const { html } = render('## Images')
 

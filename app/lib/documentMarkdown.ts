@@ -15,6 +15,8 @@ export interface DocumentHeading {
 
 export interface RenderedDocument {
   html: string
+  /** The text's leading `#` heading, which the reader shows above the text instead of in it. */
+  title: string | null
   headings: DocumentHeading[]
 }
 
@@ -42,6 +44,15 @@ function readDocument(documentPath: string, headings: DocumentHeading[]) {
   return (tree: Root) => visit(tree)
 }
 
+/** Takes the leading h1 out of the tree and gives its text. */
+function takeTitle(tree: Root): string | null {
+  const first = tree.children.find((node): node is Element => node.type === 'element')
+  if (first?.tagName !== 'h1') return null
+
+  tree.children = tree.children.filter(node => node !== first)
+  return plainText(first)
+}
+
 function collectHeading(element: Element, headings: DocumentHeading[]) {
   const depth = HEADING_DEPTHS[element.tagName]
   if (!depth || typeof element.properties.id !== 'string') return
@@ -62,16 +73,20 @@ function moveLocalImage(element: Element, documentPath: string) {
 
 export function renderDocument(text: string, path: string): RenderedDocument {
   const headings: DocumentHeading[] = []
+  let title: string | null = null
 
   const html = unified()
     .use(remarkParse)
     .use(remarkGfm)
     .use(remarkRehype)
     .use(rehypeSlug, { prefix: HEADING_ID_PREFIX })
+    .use(() => (tree: Root) => {
+      title = takeTitle(tree)
+    })
     .use(() => readDocument(path, headings))
     .use(rehypeStringify)
     .processSync(text)
     .toString()
 
-  return { html, headings }
+  return { html, title, headings }
 }

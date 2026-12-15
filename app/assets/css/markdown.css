@@ -202,3 +202,27 @@
 .markdown-body.markdown-comment hr {
   height: 1px;
 }
+
+/*
+ * A document is a page to read: its size, spacing and fonts come from the reading settings, which the
+ * reader sets as these variables. Its headings stay a step above the text, without GitHub's rules.
+ */
+.markdown-body.markdown-document {
+  font-family: var(--doc-font);
+  font-size: var(--doc-size);
+  line-height: var(--doc-leading);
+}
+.markdown-body.markdown-document :is(h1, h2, h3, h4, h5, h6) {
+  padding-bottom: 0;
+  border-bottom: 0;
+  font-family: var(--doc-heading-font);
+}
+.markdown-body.markdown-document h1 {
+  font-size: 1.6em;
+}
+.markdown-body.markdown-document h2 {
+  font-size: 1.3em;
+}
+.markdown-body.markdown-document h3 {
+  font-size: 1.1em;
+}

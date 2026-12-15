@@ -177,7 +177,7 @@ export function documentRead(path: string): Promise<DocumentFile> {
 }
 
 /** The bytes of an image a document shows. Only image files are served. */
-export async function documentImage(path: string): Promise<Uint8Array> {
+export async function documentImage(path: string): Promise<Uint8Array<ArrayBuffer>> {
   return new Uint8Array(await invoke<ArrayBuffer>('document_image', { path }))
 }
 
