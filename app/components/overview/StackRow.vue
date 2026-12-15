@@ -67,15 +67,13 @@ useScrollIntoView(root, () => props.current)
     <UIcon name="i-lucide-layers" class="size-3.5" :class="[iconClass, ROW_GLYPH]" />
 
     <span class="min-w-0">
-      <AppTooltip :text="stack.title">
-        <button
-          type="button"
-          class="block max-w-full cursor-pointer truncate text-left font-medium text-highlighted hover:underline"
-          @click.stop="openStack(stack.key)"
-        >
-          {{ stack.title }}
-        </button>
-      </AppTooltip>
+      <button
+        type="button"
+        class="block max-w-full cursor-pointer truncate text-left font-medium text-highlighted hover:underline"
+        @click.stop="openStack(stack.key)"
+      >
+        {{ stack.title }}
+      </button>
       <span class="mt-0.5 flex min-w-0 items-center gap-1 text-xs text-muted">
         <template v-for="(part, i) in about" :key="i">
           <span v-if="i" class="shrink-0">·</span>

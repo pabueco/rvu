@@ -56,7 +56,6 @@ const freeWorktrees = computed(() => worktreeGroups.value.find(g => g.id === 'fr
         </SidebarNavRow>
       </AppTooltip>
       <!-- Overview and Inbox are where the work is; the rest is checked now and then. -->
-      <USeparator class="my-1 px-2" />
       <AppTooltip
         :text="navHints.waiting(folderCounts.waiting, lateWaiting)"
         :shortcut="[waiting.shortcut]"
@@ -71,15 +70,6 @@ const freeWorktrees = computed(() => worktreeGroups.value.find(g => g.id === 'fr
         >
           <span v-if="lateWaiting" class="text-xs text-caution tabular-nums">{{ lateWaiting }}</span>
         </SidebarNavRow>
-      </AppTooltip>
-      <AppTooltip :shortcut="['goActivity']" side="right">
-        <SidebarNavRow
-          icon="i-lucide-activity"
-          label="Activity"
-          quiet
-          :current="selection.kind === 'activity'"
-          @select="select({ kind: 'activity' })"
-        />
       </AppTooltip>
       <AppTooltip
         :text="navHints.drafts(writtenDrafts.length, afterPushDrafts)"
@@ -98,6 +88,16 @@ const freeWorktrees = computed(() => worktreeGroups.value.find(g => g.id === 'fr
             {{ writtenDrafts.length }}
           </span>
         </SidebarNavRow>
+      </AppTooltip>
+      <USeparator class="my-1 px-2" />
+      <AppTooltip :shortcut="['goActivity']" side="right">
+        <SidebarNavRow
+          icon="i-lucide-activity"
+          label="Activity"
+          quiet
+          :current="selection.kind === 'activity'"
+          @select="select({ kind: 'activity' })"
+        />
       </AppTooltip>
       <AppTooltip :shortcut="[documents.shortcut]" side="right">
         <SidebarNavRow
