@@ -201,9 +201,19 @@ describe('highlightCodeBlocks', () => {
   })
 
   it('keeps the text of a language it doesn’t know', async () => {
-    const element = root('<pre><code class="language-mermaid">graph TD\n  A --> B</code></pre>')
+    const element = root('<pre><code class="language-not-a-language">graph TD\n  A --> B</code></pre>')
     await highlightCodeBlocks(element, THEME)
     expect(element.querySelector('pre')!.textContent).toBe('graph TD\n  A --> B')
+  })
+
+  it('keeps the links and markup of a block without a language, in the theme’s colors', async () => {
+    const html = '<pre>See <a href="https://example.com">the run</a> and <b>this</b></pre>'
+    const element = root(html)
+    await highlightCodeBlocks(element, THEME)
+
+    const pre = element.querySelector('pre')!
+    expect(pre.innerHTML).toBe(root(html).querySelector('pre')!.innerHTML)
+    expect(pre.style.getPropertyValue('--code-theme-bg')).not.toBe('')
   })
 
   it('leaves the code to copy as it was, before or after the buttons', async () => {

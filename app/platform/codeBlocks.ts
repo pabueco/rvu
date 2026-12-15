@@ -60,12 +60,16 @@ export async function highlightCodeBlocks(root: Element, theme: string) {
   if (askedTheme.get(root) !== theme) return
 
   for (const pre of root.querySelectorAll('pre')) {
+    const language = codeBlockLanguage(pre)
     const template = document.createElement('template')
-    template.innerHTML = highlighter.codeToHtml(pre.textContent, { lang: codeBlockLanguage(pre), theme })
+    template.innerHTML = highlighter.codeToHtml(pre.textContent, { lang: language, theme })
     const highlighted = template.content.querySelector('pre')!
 
-    const code = pre.querySelector('code') ?? pre
-    code.innerHTML = highlighted.querySelector('code')!.innerHTML
+    // Plain text has nothing to color, and rewriting it would drop the links a bot's raw `<pre>` carries.
+    if (language !== 'text') {
+      const code = pre.querySelector('code') ?? pre
+      code.innerHTML = highlighted.querySelector('code')!.innerHTML
+    }
     pre.style.setProperty('--code-theme-fg', highlighted.style.color)
     pre.style.setProperty('--code-theme-bg', highlighted.style.backgroundColor)
   }
