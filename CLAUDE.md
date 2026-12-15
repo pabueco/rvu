@@ -2,7 +2,7 @@
 
 ## Guiding principle
 
-Aim for a clean, maintainable architecture and clean, readable code. Keep it as simple as the problem allows, but not so simple that the next change becomes hard.
+Aim for a clean, maintainable architecture and clean, readable code. Keep it as simple as the problem allows, but not so simple that the next change becomes hard. Never give up a clean architecture just to make a feature simpler.
 
 ## Architecture
 
@@ -10,6 +10,8 @@ Aim for a clean, maintainable architecture and clean, readable code. Keep it as 
 - Put new code where it naturally belongs and follow the patterns the codebase already uses. If you introduce a new pattern, there should be a real reason for it.
 - Keep code that changes together in one place. Don't split one concern across many files just to make the files smaller.
 - Separate pure logic from side effects (I/O, network, persistence, UI) wherever it's cheap to do so. That keeps logic easy to test and change.
+- Reuse before you write. If something close already exists but behaves slightly differently, adjust it cleanly to cover both cases instead of writing a second implementation. Keep them separate only if merging would tangle two different jobs.
+- Share what you write. When new code does what is already duplicated elsewhere, switch those places over to it in the same change.
 
 ## Code
 
@@ -63,9 +65,10 @@ Aim for a clean, maintainable architecture and clean, readable code. Keep it as 
 ## Avoid overengineering
 
 - Build for today's requirements. Don't add abstractions, options, generics, layers or extension points for hypothetical future needs.
-- Wait for the third occurrence before abstracting. A little duplication is cheaper than the wrong abstraction.
+- Don't cover every last edge case or add safeguards for theoretical, unproven or unlikely problems.
+- Weigh duplication by its size before abstracting. A few repeated lines can stay even at three copies, since a little duplication is cheaper than the wrong abstraction. A substantial piece of logic or a component should already be shared at its second copy.
 - No wrappers, factories, interfaces or config that have exactly one trivial use and add nothing.
-- Don't pull in a dependency for something a few lines of code can do.
+- Don't pull in a dependency for something a few lines of code can do (~10 lines). However if there is a popular and maintained library that replace/avoid writing a 100 line custom implementation we should consider it, just ask the user.
 - Every piece of complexity has to earn its place. If you can't say what it buys, leave it out.
 
 ## Simple but adjustable
@@ -77,4 +80,5 @@ Aim for a clean, maintainable architecture and clean, readable code. Keep it as 
 ## Scope
 
 - Keep changes focused on the task. Don't refactor unrelated code along the way. Mention it instead if it's worth doing.
+- The exception is duplication your change can remove: when you add or change something that existing code duplicates, move that code onto it, even outside the task's area. Clean up nothing beyond that.
 - Before you finish, reread the change and ask whether it could be simpler.
