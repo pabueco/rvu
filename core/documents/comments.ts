@@ -98,6 +98,15 @@ export const isInPlace = (text: string, place: CommentPlace) => text.slice(place
 export const inDocumentOrder = (comments: DocumentComment[]): DocumentComment[] =>
   [...comments].sort((a, b) => byStart(a.places[0]!, b.places[0]!))
 
+/** What's lost when the document is removed, as a sentence, or null for nothing: the agent has the sent ones. */
+export function removeWarning(unsent: number, writing: boolean): string | null {
+  const comments = unsent === 1 ? 'unsent comment' : `${unsent} unsent comments`
+
+  if (unsent > 0 && writing) return `Its ${comments} and the one you’re writing are deleted with it.`
+  if (unsent > 0) return `Its ${comments} ${unsent === 1 ? 'is' : 'are'} deleted with it.`
+  return writing ? 'The comment you’re writing is deleted with it.' : null
+}
+
 /** One line on where the comments stand, for the list. */
 export function documentStatus(lastRound: { round: number } | null, comments: DocumentComment[]): string {
   const unsent = comments.filter(comment => comment.status.kind === 'unsent').length

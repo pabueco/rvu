@@ -671,6 +671,27 @@ describe('commenting on documents', () => {
     card.unmount()
   })
 
+  it('asks before removing a document with a comment being written', async () => {
+    const { world, app } = await worldWithPlanShown()
+    const { useAppDialogs } = await import('~/composables/useAppDialogs')
+    await app.startDocumentComment('Steps', 'Which ones?')
+    const reader = await mountReaderBesideTheList()
+
+    // Without its text, the reader offers the removal right there.
+    await app.focus(false)
+    delete world.documents.files[PLAN]
+    await app.passTime(1000)
+    await app.focus(true)
+    await reader
+      .findAll('button')
+      .find(button => button.text() === 'Remove from Documents')!
+      .trigger('click')
+
+    expect(app.documents()).toHaveLength(1)
+    expect(useAppDialogs().removeDocumentId.value).not.toBeNull()
+    reader.unmount()
+  })
+
   it('marks nothing for a comment being written once its words moved', async () => {
     const { world, app } = await worldWithPlanShown()
     await app.startDocumentComment('Steps', 'Which ones?')
@@ -751,9 +772,9 @@ async function mountFirstCard() {
 /** The card of the comment being written on the document shown. */
 async function mountDraftCard() {
   const { useDocuments } = await import('~/composables/useDocuments')
-  const { useDocumentComments } = await import('~/composables/useDocumentComments')
+  const { useCommentWriting } = await import('~/composables/useCommentWriting')
   const card = (await import('~/components/documents/NewComment.vue')) as { default: typeof NewCommentComponent }
-  const { draftOf } = useDocumentComments()
+  const { draftOf } = useCommentWriting()
   const documentId = useDocuments().shownDocumentId.value!
   const Host = defineComponent({
     setup: () => () => {

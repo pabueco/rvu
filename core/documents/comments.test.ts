@@ -5,6 +5,7 @@ import {
   isInPlace,
   newComment,
   placeIn,
+  removeWarning,
   resolved,
   sentInRound,
   withBody,
@@ -113,5 +114,16 @@ describe('documentStatus', () => {
     expect(documentStatus(null, unsent)).toBe('2 unsent')
     expect(documentStatus({ round: 1 }, sent)).toBe('Round 1 sent')
     expect(documentStatus({ round: 1 }, [...sent, ...unsent])).toBe('2 unsent')
+  })
+})
+
+describe('removeWarning', () => {
+  it('names what is lost with the document, if anything', () => {
+    expect(removeWarning(0, false)).toBeNull()
+    expect(removeWarning(1, false)).toBe('Its unsent comment is deleted with it.')
+    expect(removeWarning(2, false)).toBe('Its 2 unsent comments are deleted with it.')
+    expect(removeWarning(0, true)).toBe('The comment you’re writing is deleted with it.')
+    expect(removeWarning(1, true)).toBe('Its unsent comment and the one you’re writing are deleted with it.')
+    expect(removeWarning(2, true)).toBe('Its 2 unsent comments and the one you’re writing are deleted with it.')
   })
 })

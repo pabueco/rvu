@@ -22,6 +22,7 @@ import { useAgentParts } from '~/composables/useAgentParts'
 import { setQuestions, useAgentQuestions } from '~/composables/useAgentQuestions'
 import { setReviews } from '~/composables/useAgentReviews'
 import { useAppDialogs } from '~/composables/useAppDialogs'
+import { resetCommentWriting } from '~/composables/useCommentWriting'
 import { resetDocumentComments } from '~/composables/useDocumentComments'
 import { resetDocuments } from '~/composables/useDocuments'
 import { useDrafts } from '~/composables/useDrafts'
@@ -156,6 +157,7 @@ export function resetWorkspace() {
   resetPrSummary()
   resetDocuments()
   resetDocumentComments()
+  resetCommentWriting()
   useFiles().wholeFiles.value = new Set()
   const activity = useActivityPage()
   activity.earlierDays.value = 0

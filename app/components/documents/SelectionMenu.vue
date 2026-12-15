@@ -6,7 +6,8 @@ import type { PickedWords } from '~/platform/documentSelection'
 const props = defineProps<{ documentId: string; picked: PickedWords }>()
 const emit = defineEmits<{ close: [] }>()
 
-const { commentsOf, isWriting, start, addPlace } = useDocumentComments()
+const { commentsOf, start, addPlace } = useDocumentComments()
+const { isWriting } = useCommentWriting()
 
 /** The text stays what's being worked with: it keeps the focus, and so the selection, and the app's shortcuts stay on. */
 const content = computed(() => ({

@@ -5,6 +5,7 @@ import {
   NEW_COMMENT_ID,
   newComment,
   placeIn,
+  removeWarning,
   resolved,
   sentInRound,
   withBody,
@@ -18,27 +19,17 @@ import { plural } from '@core/domain/words'
 import { nowIso } from '~/lib/time'
 import { deleteCommentImages } from '~/platform/tauri'
 import { useAttempt } from './useAttempt'
+import { useCommentWriting } from './useCommentWriting'
 import { useCopy } from './useCopy'
 import { changeDocument, useDocuments } from './useDocuments'
 import { usePreferences } from './usePreferences'
 import { services } from './workspace/services'
 import { documentComments, documents } from './workspace/state'
 
-/** The comment being written, which is saved once it's added. */
-export interface CommentDraft {
-  documentId: string
-  places: readonly CommentPlace[]
-  body: string
-}
-
-/** One per document, by its id. */
-const drafts = shallowRef<Record<string, CommentDraft>>({})
 /** The comment whose words and card stand out, or `NEW_COMMENT_ID` for the one being written. */
 const selectedId = ref<string | null>(null)
 /** The cards folded or unfolded by hand, by comment. */
 const folds = ref<Record<string, boolean>>({})
-/** The text of the comments being edited, by comment. Kept here, as their cards come and go. */
-const edits = ref<Record<string, string>>({})
 
 const saveFailed = (message: string) => `Couldn’t save the comment: ${message}`
 const deleteFailed = (message: string) => `Couldn’t delete the comment: ${message}`
@@ -68,17 +59,6 @@ function toggleFold(id: string) {
   if (comment) folds.value = { ...folds.value, [id]: !isFolded(comment) }
 }
 
-const editOf = (id: string): string | null => edits.value[id] ?? null
-
-function updateEdit(id: string, body: string) {
-  edits.value = { ...edits.value, [id]: body }
-}
-
-function dropEdit(id: string) {
-  const { [id]: _edit, ...otherEdits } = edits.value
-  edits.value = otherEdits
-}
-
 /** Puts changed or new comments in place of what was there, once they're saved. */
 function publish(changed: DocumentComment[]) {
   const ids = new Set(changed.map(comment => comment.id))
@@ -90,34 +70,17 @@ async function save(comment: DocumentComment) {
   publish([comment])
 }
 
-const draftOf = (documentId: string): CommentDraft | null => drafts.value[documentId] ?? null
-
-/** Whether something's been written, which only adding or discarding it takes away. */
-const isWriting = (documentId: string) => Boolean(draftOf(documentId)?.body.trim())
-
-function updateDraft(documentId: string, body: string) {
-  const draft = draftOf(documentId)
-  if (draft) drafts.value = { ...drafts.value, [documentId]: { ...draft, body } }
-}
-
-function dropDraft(documentId: string) {
-  const { [documentId]: _draft, ...otherDrafts } = drafts.value
-  drafts.value = otherDrafts
-  if (selectedId.value === NEW_COMMENT_ID) selectedId.value = null
-}
-
-/** For stories, which each start with nothing being written, edited, selected or folded. */
+/** For stories, which each start with nothing selected or folded. */
 export function resetDocumentComments() {
-  drafts.value = {}
   selectedId.value = null
   folds.value = {}
-  edits.value = {}
 }
 
-/** The comments on documents: writing and changing them, and handing them to an agent in rounds. */
+/** The comments on documents: saving and changing them, and handing them to an agent in rounds. */
 export function useDocumentComments() {
   const { contentOf, shortPathOf } = useDocuments()
   const { setDocumentMarksHidden } = usePreferences()
+  const { draftOf, isWriting, startDraft, dropDraft, dropEdit } = useCommentWriting()
   const attempt = useAttempt()
   const copy = useCopy()
 
@@ -144,7 +107,7 @@ export function useDocumentComments() {
     const place = placeOn(documentId, range)
     if (!place || isWriting(documentId)) return
 
-    drafts.value = { ...drafts.value, [documentId]: { documentId, places: [place], body: '' } }
+    startDraft(documentId, place)
     selectedId.value = NEW_COMMENT_ID
     void setDocumentMarksHidden(false)
   }
@@ -239,20 +202,15 @@ export function useDocumentComments() {
     commentsOf,
     statusOf,
     unsentCount: (documentId: string) => unsentOf(documentId).length,
+    /** What removing the document would lose, or null for nothing. */
+    removeWarningFor: (documentId: string) => removeWarning(unsentOf(documentId).length, isWriting(documentId)),
     resolvedCount: (documentId: string) => resolvedOf(documentId).length,
-    draftOf,
-    isWriting,
     selectedId,
     isFolded,
     toggleFold,
     start,
-    updateDraft,
-    dropDraft,
     addDraft,
     addPlace,
-    editOf,
-    updateEdit,
-    dropEdit,
     edit,
     resolve,
     remove,

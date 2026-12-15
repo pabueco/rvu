@@ -19,7 +19,8 @@ const props = defineProps<{ documentId: string; full: boolean }>()
 defineSlots<{ bar?: (props: { menu: MenuItem[][] }) => unknown }>()
 
 const documents = useDocuments()
-const { commentsOf, draftOf, unsentCount, resolvedCount, setShowResolved } = useDocumentComments()
+const { commentsOf, removeWarningFor, resolvedCount, setShowResolved } = useDocumentComments()
+const { draftOf } = useCommentWriting()
 const { select } = useWorkspace()
 const { documentReading, documentMarksHidden, setDocumentMarksHidden, contentTextSize, contentMaxWidth } =
   usePreferences()
@@ -80,9 +81,9 @@ const readingStyle = computed(() => {
   }
 })
 
-/** Comments the agent hasn't had yet are only here, so losing them is asked about. */
+/** Comments the agent hasn't had yet, and one being written, are only here, so losing them is asked about. */
 function remove() {
-  if (unsentCount(props.documentId) > 0) removeDocumentId.value = props.documentId
+  if (removeWarningFor(props.documentId)) removeDocumentId.value = props.documentId
   else void documents.remove(props.documentId)
 }
 

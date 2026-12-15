@@ -1,7 +1,7 @@
 <script setup lang="ts">
 const { removeDocumentId } = useAppDialogs()
 const { remove } = useDocuments()
-const { unsentCount } = useDocumentComments()
+const { removeWarningFor } = useDocumentComments()
 
 const open = computed({
   get: () => removeDocumentId.value !== null,
@@ -10,18 +10,14 @@ const open = computed({
   },
 })
 
-/** Kept while the dialog closes, when there's no document to count for. */
-const count = ref(0)
+/** Kept while the dialog closes, when there's no document to warn about. */
+const warning = ref('')
 watch(
   removeDocumentId,
   id => {
-    if (id) count.value = unsentCount(id)
+    if (id) warning.value = removeWarningFor(id) ?? ''
   },
   { immediate: true },
-)
-
-const description = computed(
-  () => `Its ${count.value === 1 ? 'unsent comment is' : `${count.value} unsent comments are`} deleted with it.`,
 )
 
 function confirm() {
@@ -31,7 +27,7 @@ function confirm() {
 </script>
 
 <template>
-  <UModal v-model:open="open" title="Remove this document?" :description="description">
+  <UModal v-model:open="open" title="Remove this document?" :description="warning">
     <template #body>
       <div class="flex justify-end gap-2">
         <UButton label="Cancel" variant="ghost" color="neutral" @click="open = false" />

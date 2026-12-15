@@ -4,6 +4,7 @@ import preview from '../../../.storybook/preview'
 import { documents, documentTexts, planComments } from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
 import { withWorkspace } from '../../../.storybook/workspace'
+import { useCommentWriting } from '~/composables/useCommentWriting'
 import { useDocumentComments } from '~/composables/useDocumentComments'
 import DocumentsReader from './Reader.vue'
 
@@ -87,10 +88,9 @@ export const Writing = meta.story({
 export const SelectingWhileWriting = meta.story({
   decorators: [commented([unsent, onTwoPlaces, onParagraphs]), inFrame('w-[1160px] h-[860px]')],
   play: async ({ canvasElement }) => {
-    const { start, updateDraft } = useDocumentComments()
     await within(canvasElement).findByText(content => content.includes('with a sliding window'))
-    start('doc-rate-limit', planComments.onStep.places[0]!)
-    updateDraft('doc-rate-limit', 'Is this still needed?')
+    useDocumentComments().start('doc-rate-limit', planComments.onStep.places[0]!)
+    useCommentWriting().updateDraft('doc-rate-limit', 'Is this still needed?')
     await within(canvasElement).findByText('Is this still needed?')
     await pickWords(canvasElement, 'with a sliding window')
   },

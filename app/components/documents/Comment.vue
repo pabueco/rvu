@@ -9,7 +9,8 @@ import { renderDocumentComment } from '~/lib/localMarkdown'
 /** A comment on a document. Clicking it selects it, so its words stand out. */
 const props = defineProps<{ comment: DocumentComment; selected: boolean }>()
 
-const { selectedId, isFolded, toggleFold, editOf, updateEdit, dropEdit, edit, resolve, remove } = useDocumentComments()
+const { selectedId, isFolded, toggleFold, edit, resolve, remove } = useDocumentComments()
+const { editOf, updateEdit, dropEdit } = useCommentWriting()
 
 const badge = computed(() => {
   const { status } = props.comment

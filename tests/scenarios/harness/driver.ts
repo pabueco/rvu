@@ -786,6 +786,7 @@ async function startApp() {
   ;(await import('~/composables/usePrSelection')).usePrSelection()
   const documents = (await import('~/composables/useDocuments')).useDocuments()
   const documentComments = (await import('~/composables/useDocumentComments')).useDocumentComments()
+  const commentWriting = (await import('~/composables/useCommentWriting')).useCommentWriting()
   const startFailures = await workspace.start()
   // The app only reports these, but a scenario that boots a broken feature has nothing to test.
   if (startFailures.length) throw new Error(`Startup failed: ${startFailures.map(errorText).join('; ')}`)
@@ -808,6 +809,7 @@ async function startApp() {
     checkoutChooser,
     documents,
     documentComments,
+    commentWriting,
   }
 }
 
@@ -916,6 +918,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     checkoutChooser,
     documents,
     documentComments,
+    commentWriting,
   } = started
 
   const threadOf = (threadKey: string) => {
@@ -1983,11 +1986,11 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     },
     async startDocumentComment(words, body) {
       await app.pickDocumentWords(words)
-      documentComments.updateDraft(shownDocumentId(), body)
+      commentWriting.updateDraft(shownDocumentId(), body)
       await settle()
     },
     documentDraft() {
-      const draft = documentComments.draftOf(shownDocumentId())
+      const draft = commentWriting.draftOf(shownDocumentId())
       return draft && { body: draft.body, words: draft.places.map(place => place.quote) }
     },
     async addDocumentComment() {

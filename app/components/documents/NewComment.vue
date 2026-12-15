@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { hasUploadPlaceholder, replacePlaceholder, UPLOAD_PENDING_MESSAGE } from '@core/compose/attachments'
 import { previewOf } from '@core/domain/preview'
-import type { CommentDraft } from '~/composables/useDocumentComments'
+import type { CommentDraft } from '~/composables/useCommentWriting'
 
 /** The comment being written. It takes the focus when it opens, and Escape drops it while it's empty. */
 const props = defineProps<{ draft: CommentDraft }>()
 
-const { updateDraft, dropDraft, addDraft } = useDocumentComments()
+const { updateDraft, dropDraft } = useCommentWriting()
+const { addDraft } = useDocumentComments()
 
 const body = computed({
   get: () => props.draft.body,
