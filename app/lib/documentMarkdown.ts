@@ -3,6 +3,7 @@ import { nameOf } from '@core/views/fileTree'
 import type { Element, Root, RootContent } from 'hast'
 import rehypeSlug from 'rehype-slug'
 import rehypeStringify from 'rehype-stringify'
+import remarkFrontmatter from 'remark-frontmatter'
 import remarkGfm from 'remark-gfm'
 import remarkParse from 'remark-parse'
 import remarkRehype from 'remark-rehype'
@@ -78,6 +79,8 @@ function moveLocalImage(element: Element, documentPath: string) {
 export function renderDocument(text: string, path: string): RenderedDocument {
   const processor = unified()
     .use(remarkParse)
+    // Front matter is the file's metadata: otherwise it renders as a rule and a heading.
+    .use(remarkFrontmatter)
     .use(remarkGfm)
     .use(remarkRehype)
     .use(rehypeSlug, { prefix: HEADING_ID_PREFIX })

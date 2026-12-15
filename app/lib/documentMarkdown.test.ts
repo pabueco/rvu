@@ -43,6 +43,15 @@ describe('renderDocument', () => {
     expect(render('# \n\nBody').title).toBe('plan.md')
   })
 
+  it('leaves YAML front matter out, so the leading heading after it is still the title', () => {
+    const { html, title, headings } = render('---\ntitle: x\ntags: [a]\n---\n\n# Plan\n\n## Steps')
+
+    expect(title).toBe('Plan')
+    expect(html).not.toContain('title: x')
+    expect(html).not.toContain('<hr>')
+    expect(headings.map(heading => heading.text)).toEqual(['Steps'])
+  })
+
   it('keeps heading ids that clash with DOM properties through sanitizing', () => {
     const { html } = render('## Images')
 
