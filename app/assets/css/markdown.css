@@ -205,7 +205,8 @@
 
 /*
  * A document is a page to read: its size, spacing and fonts come from the reading settings, which the
- * reader sets as these variables. Its headings stay a step above the text, without GitHub's rules.
+ * reader sets as these variables. Its headings stand well clear of the text, without GitHub's rules, and
+ * stay below the reader's title, as the leading h1 becomes that title.
  */
 .markdown-body.markdown-document {
   font-family: var(--doc-font);
@@ -218,13 +219,16 @@
   font-family: var(--doc-heading-font);
 }
 .markdown-body.markdown-document h1 {
-  font-size: 1.6em;
+  font-size: 2em;
 }
 .markdown-body.markdown-document h2 {
-  font-size: 1.3em;
+  font-size: 1.75em;
 }
 .markdown-body.markdown-document h3 {
-  font-size: 1.1em;
+  font-size: 1.375em;
+}
+.markdown-body.markdown-document h4 {
+  font-size: 1.125em;
 }
 /* Clear of the reader's top edge when the contents or a link scroll to one. */
 .markdown-body.markdown-document :is(h2, h3) {

@@ -184,7 +184,7 @@ function follow(link: DocumentLink) {
 }
 .reader-title {
   font-family: var(--doc-heading-font);
-  font-size: calc(var(--doc-size) * 1.875);
+  font-size: calc(var(--doc-size) * 2.25);
   line-height: 1.25;
 }
 </style>
