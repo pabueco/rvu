@@ -4,35 +4,37 @@ export interface SourceRange {
   end: number
 }
 
-/** Inline code shows a line break in its source as a space. */
-const isSame = (shown: string, source: string) => shown === source || (shown === ' ' && source === '\n')
-
 /** An entity such as `&lt;` at the start of a text, which is shown as one character. */
 const ENTITY = /^&(?:#\d+|#x[\da-f]+|[a-z][a-z\d]*);/i
 
-/** The source of one shown character. */
-function sourceOf(value: string, index: number, source: string, from: number): SourceRange | null {
+/** Whether a character shown is the one at an offset of the source. Inline code shows a line break as a space. */
+const isAt = (character: string, source: string, at: number) =>
+  source.startsWith(character, at) || (character === ' ' && source.charAt(at) === '\n')
+
+/** The source of the character shown at an index of `value`, at or after an offset. */
+function sourceOf(character: string, value: string, index: number, source: string, from: number): SourceRange | null {
   for (let at = from; at < source.length; at++) {
     const entity = source.charAt(at) === '&' ? ENTITY.exec(source.slice(at))?.[0] : undefined
     // Code and unknown entities are shown as they're written.
     if (entity && !value.startsWith(entity, index)) return { start: at, end: at + entity.length }
-    if (isSame(value.charAt(index), source.charAt(at))) return { start: at, end: at + 1 }
+    if (isAt(character, source, at)) return { start: at, end: at + character.length }
   }
   return null
 }
 
 /**
- * For each character of `value`, the piece of `source` it came from. `value` is `source` with markup taken out, so
- * each character is the next equal one in the source, or the next entity.
+ * For each index into `value`, the piece of `source` its character came from. `value` is `source` with markup taken
+ * out, so each character is the next equal one in the source, or the next entity.
  */
 export function alignToSource(value: string, source: string): SourceRange[] {
   const aligned: SourceRange[] = []
   let next = 0
 
-  for (let index = 0; index < value.length; index++) {
-    // One that isn't in the source, as the second half of an entity's emoji, takes no room there.
-    const found = sourceOf(value, index, source, next) ?? { start: next, end: next }
-    aligned.push(found)
+  // By character, as an emoji takes two indexes, which both stand for all of it.
+  for (const character of value) {
+    // One that isn't in the source takes no room there.
+    const found = sourceOf(character, value, aligned.length, source, next) ?? { start: next, end: next }
+    for (let unit = 0; unit < character.length; unit++) aligned.push(found)
     next = found.end
   }
 

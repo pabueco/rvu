@@ -77,6 +77,19 @@ describe('sourceBetween', () => {
     expect(pickWords('amp')).toBe('amp')
   })
 
+  it('takes an emoji written as an entity as one character', () => {
+    const source = 'Party &#x1F389; time &amp; more'
+    const value = 'Party 🎉 time & more'
+    const pickWords = (words: string) => pick(value, source, value.indexOf(words), value.indexOf(words) + words.length)
+
+    expect(pickWords('🎉')).toBe('&#x1F389;')
+    expect(pickWords('time')).toBe('time')
+    expect(pickWords('& more')).toBe('&amp; more')
+
+    const afterEmoji = source.indexOf(' time')
+    expect(valueIndexAt(alignToSource(value, source), afterEmoji)).toBe(value.indexOf(' time'))
+  })
+
   it('takes what looks like an entity as it is where the text shows it so', () => {
     expect(pick('a &lt; b', '`a &lt; b`', 2, 6)).toBe('&lt;')
     expect(pick('R&D; b', 'R&D; b', 1, 4)).toBe('&D;')
