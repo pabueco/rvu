@@ -174,3 +174,15 @@ export async function addDocumentToDb(world: World, document: Omit<DocumentEntry
   await migrate(world.db)
   await new SqliteStore(world.db).saveDocument({ ...document, ...NO_COMMENTS })
 }
+
+/** What's saved about the documents and their comments, as a restart would find it. */
+export async function savedDocuments(world: World) {
+  const store = new SqliteStore(world.db)
+  const rounds = await world.db.select('SELECT round, data FROM document_round ORDER BY document_id, round')
+
+  return {
+    documents: await store.listDocuments(),
+    comments: await store.listDocumentComments(),
+    rounds: rounds.map(row => ({ round: row.round, ...(JSON.parse(String(row.data)) as { text: string }) })),
+  }
+}

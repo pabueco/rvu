@@ -2,8 +2,10 @@ import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import { defineComponent, h } from 'vue'
 import type ReaderComponent from '~/components/documents/Reader.vue'
+import { localImageMarkdown } from '@core/compose/attachments'
 import { boot } from './harness/driver'
-import { addDocumentToDb, addRepoToDb, createWorld } from './harness/world'
+import { tauri } from './harness/fakePlatform'
+import { addDocumentToDb, addRepoToDb, createWorld, savedDocuments } from './harness/world'
 
 const PLAN = '/Users/you/plans/login.md'
 const NOTES = '/Users/you/notes.md'
@@ -352,6 +354,150 @@ describe('removing documents', () => {
     app = await app.restart()
 
     expect(app.documents()).toEqual([])
+  })
+})
+
+describe('commenting on documents', () => {
+  const TEXT = '# Login plan\n\nSteps for **login**.\n\nCounted in Redis.'
+
+  async function worldWithPlanShown() {
+    const world = await worldWithFiles()
+    world.documents.files[PLAN] = TEXT
+    world.documents.chosen = PLAN
+    const app = await boot(world)
+    await app.select('documents')
+    await app.openDocumentFromPicker()
+    return { world, app }
+  }
+
+  it('saves a comment on the words picked, with the text they were picked in', async () => {
+    const { world, app } = await worldWithPlanShown()
+
+    await app.commentOnDocument('Steps', 'Which ones?')
+
+    expect(app.documentComments()).toEqual([{ body: 'Which ones?', words: ['Steps'], status: 'unsent' }])
+    const { documents, comments } = await savedDocuments(world)
+    expect(documents[0]?.seenText).toBe(TEXT)
+    expect(comments).toMatchObject([{ body: 'Which ones?', places: [{ quote: 'Steps' }] }])
+  })
+
+  it('keeps the comments across a restart', async () => {
+    const { app } = await worldWithPlanShown()
+    await app.commentOnDocument('Redis', 'We don’t run it.')
+    await app.commentOnDocument('Steps', 'Which ones?')
+
+    const restarted = await app.restart()
+    await restarted.select('documents')
+
+    expect(restarted.documentComments().map(comment => comment.body)).toEqual(['Which ones?', 'We don’t run it.'])
+  })
+
+  it('adds more words to a comment', async () => {
+    const { world, app } = await worldWithPlanShown()
+    await app.commentOnDocument('Redis', 'One setting for both.')
+
+    await app.addWordsToDocumentComment('One setting for both.', 'Steps')
+
+    expect(app.documentComments()).toEqual([
+      { body: 'One setting for both.', words: ['Steps', 'Redis'], status: 'unsent' },
+    ])
+    expect((await savedDocuments(world)).comments).toHaveLength(1)
+  })
+
+  it('copies the unsent comments as a round, and only new ones in the next', async () => {
+    const { world, app } = await worldWithPlanShown()
+    await app.commentOnDocument('Steps', 'Which ones?')
+    await app.commentOnDocument('Redis', 'We don’t run it.')
+
+    await app.copyDocumentForAgent()
+
+    expect(world.copied[0]).toMatch(/^Feedback on ~\/plans\/login.md, round 1\.\n/)
+    expect(world.copied[0]).toContain('2. Line 5, “Redis”\n   > Counted in Redis.\n\n   We don’t run it.\n')
+    expect(world.toasts.map(toast => toast.title)).toContain('Copied 2 comments for round 1')
+    expect(app.documentComments().map(comment => comment.status)).toEqual(['sent round 1', 'sent round 1'])
+
+    await app.commentOnDocument('login', 'With SSO?')
+    await app.copyDocumentForAgent()
+
+    expect(world.copied[1]).toContain('login.md, round 2.')
+    expect(world.copied[1]).toContain('With SSO?')
+    expect(world.copied[1]).not.toContain('Which ones?')
+    expect(world.toasts.map(toast => toast.title)).toContain('Copied 1 comment for round 2')
+    const { documents, rounds } = await savedDocuments(world)
+    expect(rounds).toMatchObject([
+      { round: 1, text: TEXT },
+      { round: 2, text: TEXT },
+    ])
+    expect(documents[0]?.lastRound?.round).toBe(2)
+  })
+
+  it('makes a sent comment unsent when it’s edited', async () => {
+    const { app } = await worldWithPlanShown()
+    await app.commentOnDocument('Steps', 'Which ones?')
+    await app.copyDocumentForAgent()
+
+    await app.editDocumentComment('Which ones?', 'List them.')
+
+    expect(app.documentComments()).toEqual([{ body: 'List them.', words: ['Steps'], status: 'unsent' }])
+  })
+
+  it('hides a resolved comment until resolved ones are shown, also after a restart', async () => {
+    const { app } = await worldWithPlanShown()
+    await app.commentOnDocument('Steps', 'Which ones?')
+    await app.copyDocumentForAgent()
+
+    await app.resolveDocumentComment('Which ones?')
+    expect(app.documentComments()).toEqual([])
+
+    await app.showResolvedDocumentComments()
+    expect(app.documentComments()).toMatchObject([{ body: 'Which ones?', status: 'resolved round 1' }])
+
+    const restarted = await app.restart()
+    await restarted.select('documents')
+    expect(restarted.documentComments()).toHaveLength(1)
+  })
+
+  it('deletes a comment with the images in it, and no others', async () => {
+    const { world, app } = await worldWithPlanShown()
+    const documentId = (await savedDocuments(world)).documents[0]!.id
+    const first = await tauri.saveCommentImage(documentId, 'one.png', new Uint8Array([1]))
+    const second = await tauri.saveCommentImage(documentId, 'two.png', new Uint8Array([2]))
+    const body = `Like this:\n\n${localImageMarkdown('shot.png', first)}`
+    await app.commentOnDocument('Steps', body)
+    await app.commentOnDocument('Redis', localImageMarkdown('shot.png', second))
+
+    await app.deleteDocumentComment(body)
+
+    expect(app.documentComments()).toHaveLength(1)
+    expect((await savedDocuments(world)).comments).toHaveLength(1)
+    expect(world.documents.commentImages).toEqual([second])
+  })
+
+  it('removes a document with its comments, rounds and images', async () => {
+    const { world, app } = await worldWithPlanShown()
+    const documentId = (await savedDocuments(world)).documents[0]!.id
+    const image = await tauri.saveCommentImage(documentId, 'one.png', new Uint8Array([1]))
+    await app.commentOnDocument('Steps', localImageMarkdown('shot.png', image))
+    await app.copyDocumentForAgent()
+
+    await app.removeShownDocument()
+
+    expect(await savedDocuments(world)).toEqual({ documents: [], comments: [], rounds: [] })
+    expect(world.documents.commentImages).toEqual([])
+  })
+
+  it('starts no round when the clipboard can’t be written', async () => {
+    const { world, app } = await worldWithPlanShown()
+    await app.commentOnDocument('Steps', 'Which ones?')
+    world.copyError = new Error('The clipboard is locked')
+
+    await app.copyDocumentForAgent()
+
+    expect(world.toasts.map(toast => toast.title)).toContain('The clipboard is locked')
+    expect(app.documentComments()).toMatchObject([{ status: 'unsent' }])
+    const { documents, rounds } = await savedDocuments(world)
+    expect(rounds).toEqual([])
+    expect(documents[0]?.lastRound).toBeNull()
   })
 })
 

@@ -74,7 +74,7 @@ export const tauri = {
     return { text, modifiedMs: Date.now() }
   },
   documentImage: notFaked('documentImage'),
-  saveCommentImage: async (documentId, name) => {
+  saveCommentImage: async (documentId: string, name: string, _bytes: Uint8Array) => {
     const path = commentImagesOf(documentId) + name
     currentWorld().documents.commentImages.push(path)
     return path

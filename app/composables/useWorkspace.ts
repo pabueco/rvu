@@ -25,6 +25,7 @@ import { addRepo, removeRepo, resolveRepo, setCheckout, setProviderMode, suggest
 import { runReadyCallbacks, setServices } from './workspace/services'
 import {
   arrivedAt,
+  documentComments,
   documents,
   failure,
   local,
@@ -157,6 +158,7 @@ async function load() {
   publish(await engine.load())
   repos.value = await store.listRepos()
   documents.value = await store.listDocuments()
+  documentComments.value = await store.listDocumentComments()
   await restoreLastView()
 }
 

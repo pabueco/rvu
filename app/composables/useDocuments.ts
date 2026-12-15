@@ -1,10 +1,18 @@
-import { byOpened, cleanTypedPath, isMarkdownPath, shortPath, withOpened } from '@core/documents/documents'
+import {
+  byOpened,
+  cleanTypedPath,
+  isMarkdownPath,
+  shortPath,
+  withOpened,
+  type DocumentEntry,
+} from '@core/documents/documents'
 import { dirOf, nameOf } from '@core/views/fileTree'
 import { renderDocument } from '~/lib/documentMarkdown'
 import { errorText } from '~/lib/errorText'
 import { nowIso } from '~/lib/time'
 import {
   chooseDocument,
+  deleteAllCommentImages,
   DOCUMENT_NOT_FOUND,
   documentRead,
   documentsTakeOpened,
@@ -16,7 +24,7 @@ import { useEditor } from './useEditor'
 import { useWindowFocus } from './useWindowFocus'
 import { select, stepToDocument } from './workspace/navigation'
 import { services, whenReady } from './workspace/services'
-import { documents, selection } from './workspace/state'
+import { documentComments, documents, selection } from './workspace/state'
 
 export type DocumentContent =
   { state: 'loading' } | { state: 'ready'; text: string; modifiedMs: number } | { state: 'error'; message: string }
@@ -85,9 +93,12 @@ async function openDocument(path: string, how: 'beside' | 'full') {
 async function removeDocument(id: string) {
   await services().store.deleteDocument(id)
   documents.value = documents.value.filter(doc => doc.id !== id)
+  documentComments.value = documentComments.value.filter(comment => comment.documentId !== id)
 
   const current = selection.value
   if (current.kind === 'document' && current.id === id) select({ kind: 'folder', id: 'documents' })
+
+  await deleteAllCommentImages(id)
 }
 
 async function readContent(path: string): Promise<DocumentContent> {
@@ -123,13 +134,17 @@ async function read(id: string) {
 }
 
 async function saveTitle(id: string, title: string) {
-  // Looked up again, as it may have been removed while the file was read.
-  const entry = findDocument(id)
-  if (!entry || entry.title === title) return
+  if (findDocument(id)?.title !== title) await changeDocument(id, { title })
+}
 
-  const titled = { ...entry, title }
-  documents.value = documents.value.map(doc => (doc.id === id ? titled : doc))
-  await services().store.saveDocument(titled)
+/** Saves a change to a document. One that was removed in the meantime stays removed. */
+export async function changeDocument(id: string, change: Partial<Omit<DocumentEntry, 'id' | 'path'>>) {
+  const entry = findDocument(id)
+  if (!entry) return
+
+  const changed = { ...entry, ...change }
+  documents.value = documents.value.map(doc => (doc.id === id ? changed : doc))
+  await services().store.saveDocument(changed)
 }
 
 /** Files opened with rvu from Finder, or dropped on its Dock icon, open in full view. */

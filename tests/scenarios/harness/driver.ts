@@ -599,6 +599,24 @@ export interface App {
   removeShownDocument(): Promise<void>
   /** "Open in editor" on the document shown. */
   openShownDocumentInEditor(): Promise<void>
+  // Comments on the document shown
+  /** The cards, in order, with the words each is on. */
+  documentComments(): { body: string; words: string[]; status: string }[]
+  /** Selects words of the document, picks "Comment" and writes this, without adding it. */
+  startDocumentComment(words: string, body: string): Promise<void>
+  /** "Add comment" on the one being written. */
+  addDocumentComment(): Promise<void>
+  /** Selects words of the document, comments on them and adds the comment. */
+  commentOnDocument(words: string, body: string): Promise<void>
+  /** Selects words of the document and picks "Add to" and the comment with this text. */
+  addWordsToDocumentComment(body: string, words: string): Promise<void>
+  editDocumentComment(body: string, newBody: string): Promise<void>
+  resolveDocumentComment(body: string): Promise<void>
+  deleteDocumentComment(body: string): Promise<void>
+  /** "Show resolved comments" in the document's menu. */
+  showResolvedDocumentComments(): Promise<void>
+  /** "Copy for agent" on the document. */
+  copyDocumentForAgent(): Promise<void>
 }
 
 // Captured before any test fakes the timers. Nothing in a scenario does real I/O, so once
@@ -761,6 +779,7 @@ async function startApp() {
   ;(await import('~/composables/useStacks')).useStacks()
   ;(await import('~/composables/usePrSelection')).usePrSelection()
   const documents = (await import('~/composables/useDocuments')).useDocuments()
+  const documentComments = (await import('~/composables/useDocumentComments')).useDocumentComments()
   const startFailures = await workspace.start()
   // The app only reports these, but a scenario that boots a broken feature has nothing to test.
   if (startFailures.length) throw new Error(`Startup failed: ${startFailures.map(errorText).join('; ')}`)
@@ -782,6 +801,7 @@ async function startApp() {
     sessionActions,
     checkoutChooser,
     documents,
+    documentComments,
   }
 }
 
@@ -889,6 +909,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     sessionActions,
     checkoutChooser,
     documents,
+    documentComments,
   } = started
 
   const threadOf = (threadKey: string) => {
@@ -995,6 +1016,23 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     const found = documents.documents.value.find(doc => doc.path === path)
     if (!found) throw new Error(`No document ${path} is listed`)
     return found.id
+  }
+  const shownDocumentId = () => {
+    const id = documents.shownDocumentId.value
+    if (!id) throw new Error('No document is shown')
+    return id
+  }
+  /** Where words of the document shown are in its source, as selecting them gives. */
+  const rangeOfWords = (words: string) => {
+    const content = documents.contentOf(shownDocumentId())
+    const start = content.state === 'ready' ? content.text.indexOf(words) : -1
+    if (start === -1) throw new Error(`The document doesn’t say “${words}”`)
+    return { start, end: start + words.length }
+  }
+  const documentCommentOf = (body: string) => {
+    const comment = documentComments.commentsOf(shownDocumentId()).find(c => c.body === body)
+    if (!comment) throw new Error(`No comment “${body}” on the document`)
+    return comment
   }
   const listedFiles = () => filesOf(files.rows.value)
   const fileOf = (path: string) => {
@@ -1915,19 +1953,59 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await settle()
     },
     async openDocumentInFullView() {
-      const id = documents.shownDocumentId.value
-      if (!id) throw new Error('No document is shown')
-      workspace.select({ kind: 'document', id })
+      workspace.select({ kind: 'document', id: shownDocumentId() })
       await settle()
     },
     async removeShownDocument() {
-      const id = documents.shownDocumentId.value
-      if (!id) throw new Error('No document is shown')
-      await documents.remove(id)
+      await documents.remove(shownDocumentId())
       await settle()
     },
     async openShownDocumentInEditor() {
       await documents.openInEditor()
+      await settle()
+    },
+    // Comments on the document shown
+    documentComments: () =>
+      documentComments.commentsOf(shownDocumentId()).map(({ body, places, status }) => ({
+        body,
+        words: places.map(place => place.quote),
+        status: status.kind === 'unsent' ? 'unsent' : `${status.kind} round ${status.round}`,
+      })),
+    async startDocumentComment(words, body) {
+      documentComments.start(shownDocumentId(), rangeOfWords(words))
+      documentComments.updateDraft(body)
+      await settle()
+    },
+    async addDocumentComment() {
+      await documentComments.addDraft()
+      await settle()
+    },
+    async commentOnDocument(words, body) {
+      await app.startDocumentComment(words, body)
+      await app.addDocumentComment()
+    },
+    async addWordsToDocumentComment(body, words) {
+      await documentComments.addPlace(documentCommentOf(body).id, rangeOfWords(words))
+      await settle()
+    },
+    async editDocumentComment(body, newBody) {
+      await documentComments.edit(documentCommentOf(body).id, newBody)
+      await settle()
+    },
+    async resolveDocumentComment(body) {
+      await documentComments.resolve(documentCommentOf(body).id)
+      await settle()
+    },
+    async deleteDocumentComment(body) {
+      await documentComments.remove(documentCommentOf(body).id)
+      await settle()
+    },
+    async showResolvedDocumentComments() {
+      await documentComments.setShowResolved(shownDocumentId(), true)
+      await settle()
+    },
+    async copyDocumentForAgent() {
+      await documentComments.copyForAgent(shownDocumentId())
       await settle()
     },
   }
