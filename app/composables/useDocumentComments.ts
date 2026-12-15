@@ -31,7 +31,8 @@ export interface CommentDraft {
   body: string
 }
 
-const draft = shallowRef<CommentDraft | null>(null)
+/** One per document, by its id. */
+const drafts = shallowRef<Record<string, CommentDraft>>({})
 /** The comment whose words and card stand out, or `NEW_COMMENT_ID` for the one being written. */
 const selectedId = ref<string | null>(null)
 /** The cards folded or unfolded by hand, by comment. */
@@ -89,18 +90,25 @@ async function save(comment: DocumentComment) {
   publish([comment])
 }
 
-function updateDraft(body: string) {
-  if (draft.value) draft.value = { ...draft.value, body }
+const draftOf = (documentId: string): CommentDraft | null => drafts.value[documentId] ?? null
+
+/** Whether something's been written, which only adding or discarding it takes away. */
+const isWriting = (documentId: string) => Boolean(draftOf(documentId)?.body.trim())
+
+function updateDraft(documentId: string, body: string) {
+  const draft = draftOf(documentId)
+  if (draft) drafts.value = { ...drafts.value, [documentId]: { ...draft, body } }
 }
 
-function dropDraft() {
-  draft.value = null
+function dropDraft(documentId: string) {
+  const { [documentId]: _draft, ...otherDrafts } = drafts.value
+  drafts.value = otherDrafts
   if (selectedId.value === NEW_COMMENT_ID) selectedId.value = null
 }
 
 /** For stories, which each start with nothing being written, edited, selected or folded. */
 export function resetDocumentComments() {
-  draft.value = null
+  drafts.value = {}
   selectedId.value = null
   folds.value = {}
   edits.value = {}
@@ -131,27 +139,27 @@ export function useDocumentComments() {
     await save(comment)
   }
 
-  /** Starts a comment on the words picked, in place of one being written. Hidden comments show again for it. */
+  /** Starts a comment on the words picked, unless one's being written. Hidden comments show again for it. */
   function start(documentId: string, range: SourceRange) {
     const place = placeOn(documentId, range)
-    if (!place) return
+    if (!place || isWriting(documentId)) return
 
-    draft.value = { documentId, places: [place], body: '' }
+    drafts.value = { ...drafts.value, [documentId]: { documentId, places: [place], body: '' } }
     selectedId.value = NEW_COMMENT_ID
     void setDocumentMarksHidden(false)
   }
 
-  async function addDraft() {
-    const writing = draft.value
-    const place = writing?.places[0]
-    if (!writing || !place || !writing.body.trim()) return
+  async function addDraft(documentId: string) {
+    const draft = draftOf(documentId)
+    const place = draft?.places[0]
+    if (!place || !draft.body.trim()) return
 
-    const { documentId, body } = writing
+    const { body } = draft
     const comment = newComment({ id: crypto.randomUUID(), documentId, place, body: body.trim(), now: nowIso() })
     const saved = await attempt(() => savePicked(comment), saveFailed)
     if (!saved) return
 
-    dropDraft()
+    dropDraft(documentId)
     selectedId.value = comment.id
   }
 
@@ -232,7 +240,8 @@ export function useDocumentComments() {
     statusOf,
     unsentCount: (documentId: string) => unsentOf(documentId).length,
     resolvedCount: (documentId: string) => resolvedOf(documentId).length,
-    draft: readonly(draft),
+    draftOf,
+    isWriting,
     selectedId,
     isFolded,
     toggleFold,

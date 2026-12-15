@@ -4,12 +4,13 @@ import { NEW_COMMENT_ID } from '@core/documents/comments'
 /** The card of a comment in the text, which may be the one being written. */
 const props = defineProps<{ documentId: string; id: string }>()
 
-const { commentsOf, draft, selectedId } = useDocumentComments()
+const { commentsOf, draftOf, selectedId } = useDocumentComments()
 
+const draft = computed(() => (props.id === NEW_COMMENT_ID ? draftOf(props.documentId) : null))
 const comment = computed(() => commentsOf(props.documentId).find(({ id }) => id === props.id))
 </script>
 
 <template>
-  <DocumentsNewComment v-if="id === NEW_COMMENT_ID && draft" :draft="draft" />
+  <DocumentsNewComment v-if="draft" :draft="draft" />
   <DocumentsComment v-else-if="comment" :comment="comment" :selected="id === selectedId" />
 </template>

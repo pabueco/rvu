@@ -3,10 +3,13 @@ import { describe, expect, it, vi } from 'vitest'
 import type { DropdownMenuItem } from '@nuxt/ui'
 import { defineComponent, h, type PropType } from 'vue'
 import type CommentComponent from '~/components/documents/Comment.vue'
+import type CommentedTextComponent from '~/components/documents/CommentedText.vue'
+import type NewCommentComponent from '~/components/documents/NewComment.vue'
 import type ReaderComponent from '~/components/documents/Reader.vue'
 import type SelectionMenuComponent from '~/components/documents/SelectionMenu.vue'
 import { localImageMarkdown } from '@core/compose/attachments'
 import type { MarkedComment } from '~/lib/documentAnnotations'
+import type { PickedWords } from '~/platform/documentSelection'
 import { boot } from './harness/driver'
 import { tauri } from './harness/fakePlatform'
 import { addDocumentToDb, addRepoToDb, createWorld, savedDocuments } from './harness/world'
@@ -542,14 +545,7 @@ describe('commenting on documents', () => {
     const menu = (await import('~/components/documents/SelectionMenu.vue')) as {
       default: typeof SelectionMenuComponent
     }
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        observe() {}
-        unobserve() {}
-        disconnect() {}
-      },
-    )
+    stubResizeObserver()
     const range = document.createRange()
     range.getClientRects = () => [] as unknown as DOMRectList
     range.getBoundingClientRect = () => new DOMRect()
@@ -561,13 +557,49 @@ describe('commenting on documents', () => {
       },
     })
 
-    const page = mount(Host, { attachTo: document.body })
+    const page = mount(Host, { attachTo: document.body, global: { stubs: { AppTooltip: passThrough } } })
     await app.passTime(10)
     expect(document.body.textContent).toContain('Comment')
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'h', code: 'KeyH', bubbles: true }))
     await app.passTime(1000)
 
     expect(usePreferences().documentMarksHidden.value).toBe(true)
+    page.unmount()
+    vi.unstubAllGlobals()
+  })
+
+  it('takes in the words the keyboard adds to the selection', async () => {
+    const { app } = await worldWithPlanShown()
+    const text = (await import('~/components/documents/CommentedText.vue')) as {
+      default: typeof CommentedTextComponent
+    }
+    stubResizeObserver()
+    const Menu = defineComponent({ props: { picked: { type: Object, required: true } }, setup: () => () => null })
+    const page = mount(text.default, {
+      attachTo: document.body,
+      props: {
+        documentId: 'd1',
+        text: 'Steps for login.',
+        html: '<p><span data-s="0" data-e="16">Steps for login.</span></p>',
+        title: 'Plan',
+        facts: '',
+        comments: [],
+      },
+      global: { stubs: { DocumentsSelectionMenu: Menu } },
+    })
+    const words = page.get('[data-s]').element.firstChild!
+    const pickedSource = () => (page.getComponent(Menu).props('picked') as PickedWords).source
+
+    window.getSelection()!.setBaseAndExtent(words, 0, words, 5)
+    await page.trigger('mouseup')
+    await app.passTime(50)
+    expect(pickedSource()).toEqual({ start: 0, end: 5 })
+
+    window.getSelection()!.extend(words, 9)
+    document.dispatchEvent(new Event('selectionchange'))
+    await app.passTime(50)
+    expect(pickedSource()).toEqual({ start: 0, end: 9 })
+
     page.unmount()
     vi.unstubAllGlobals()
   })
@@ -602,6 +634,43 @@ describe('commenting on documents', () => {
     card.unmount()
   })
 
+  it('keeps the comment being written until it’s added, and takes the words picked next while it’s empty', async () => {
+    const { app } = await worldWithPlanShown()
+
+    await app.startDocumentComment('Steps', '')
+    await app.startDocumentComment('login', 'Which one?')
+    expect(app.documentDraft()).toEqual({ body: 'Which one?', words: ['login'] })
+
+    await app.pickDocumentWords('Redis')
+    expect(app.documentDraft()).toEqual({ body: 'Which one?', words: ['login'] })
+  })
+
+  it('keeps a comment being written on each document', async () => {
+    const { app } = await worldWithPlanShown()
+    await app.startDocumentComment('Steps', 'Which ones?')
+
+    await app.openDocumentByPath(NOTES)
+    await app.startDocumentComment('notes', 'On what?')
+    expect(app.documentDraft()?.body).toBe('On what?')
+
+    await app.showDocument(PLAN)
+    expect(app.documentDraft()).toEqual({ body: 'Which ones?', words: ['Steps'] })
+  })
+
+  it('drops the comment being written on Escape only while it’s empty', async () => {
+    const { app } = await worldWithPlanShown()
+    await app.startDocumentComment('Steps', 'Which ones?')
+    const card = await mountDraftCard()
+
+    await card.get('textarea').trigger('keydown', { key: 'Escape' })
+    expect(app.documentDraft()?.body).toBe('Which ones?')
+
+    await card.get('textarea').setValue(' ')
+    await card.get('textarea').trigger('keydown', { key: 'Escape' })
+    expect(app.documentDraft()).toBeNull()
+    card.unmount()
+  })
+
   it('marks nothing for a comment being written once its words moved', async () => {
     const { world, app } = await worldWithPlanShown()
     await app.startDocumentComment('Steps', 'Which ones?')
@@ -620,6 +689,18 @@ describe('commenting on documents', () => {
   })
 })
 
+/** jsdom has none. */
+function stubResizeObserver() {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  )
+}
+
 /** Only its content, for what needs the app's providers around it. */
 const passThrough = defineComponent({
   inheritAttrs: false,
@@ -629,7 +710,24 @@ const passThrough = defineComponent({
       slots.default?.(),
 })
 
-/** The card of the document's first comment, with its menu open and a plain text field for the editor. */
+/** A plain text field for the editor, with a button that submits it. */
+const PlainEditor = defineComponent({
+  inheritAttrs: false,
+  props: { modelValue: { type: String, required: true } },
+  emits: ['update:modelValue', 'submit'],
+  setup(props, { emit, expose }) {
+    expose({ focus: () => {} })
+    return () => [
+      h('textarea', {
+        value: props.modelValue,
+        onInput: (event: Event) => emit('update:modelValue', (event.target as HTMLTextAreaElement).value),
+      }),
+      h('button', { 'data-test': 'submit', onClick: () => emit('submit') }),
+    ]
+  },
+})
+
+/** The card of the document's first comment, with its menu open. */
 async function mountFirstCard() {
   const { useDocuments } = await import('~/composables/useDocuments')
   const { useDocumentComments } = await import('~/composables/useDocumentComments')
@@ -644,24 +742,26 @@ async function mountFirstCard() {
         h('button', { 'data-test': item.label, onClick: (event: Event) => item.onSelect?.(event) }),
       ),
   })
-  const Editor = defineComponent({
-    inheritAttrs: false,
-    props: { modelValue: { type: String, required: true } },
-    emits: ['update:modelValue', 'submit'],
-    setup:
-      (props, { emit }) =>
-      () => [
-        h('textarea', {
-          value: props.modelValue,
-          onInput: (event: Event) => emit('update:modelValue', (event.target as HTMLTextAreaElement).value),
-        }),
-        h('button', { 'data-test': 'submit', onClick: () => emit('submit') }),
-      ],
-  })
   return mount(card.default, {
     props: { comment, selected: false },
-    global: { stubs: { AppTooltip: passThrough, UDropdownMenu: Menu, EditorReplyEditor: Editor } },
+    global: { stubs: { AppTooltip: passThrough, UDropdownMenu: Menu, EditorReplyEditor: PlainEditor } },
   })
+}
+
+/** The card of the comment being written on the document shown. */
+async function mountDraftCard() {
+  const { useDocuments } = await import('~/composables/useDocuments')
+  const { useDocumentComments } = await import('~/composables/useDocumentComments')
+  const card = (await import('~/components/documents/NewComment.vue')) as { default: typeof NewCommentComponent }
+  const { draftOf } = useDocumentComments()
+  const documentId = useDocuments().shownDocumentId.value!
+  const Host = defineComponent({
+    setup: () => () => {
+      const draft = draftOf(documentId)
+      return draft && h(card.default, { draft })
+    },
+  })
+  return mount(Host, { global: { stubs: { AppTooltip: passThrough, EditorReplyEditor: PlainEditor } } })
 }
 
 /** The reader as the detail pane shows it beside the list: one per document. Its text and contents are the stories' job. */

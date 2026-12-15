@@ -19,7 +19,7 @@ const commented = (documentComments: DocumentComment[], selected: string | null 
     },
   })
 
-const { unsent, onTwoPlaces, onParagraphs, resolved } = planComments
+const { unsent, onStep, onTwoPlaces, onParagraphs, resolved } = planComments
 
 /** Selects the words as dragging over them does. They have to be in one piece of the text. */
 async function pickWords(canvas: HTMLElement, words: string) {
@@ -53,6 +53,12 @@ export const InlineWhenNarrow = meta.story({
   decorators: [commented([unsent, onTwoPlaces, onParagraphs], onTwoPlaces.id), inFrame('w-[640px] h-[800px]')],
 })
 
+/** The card follows the list item, not the whole list. */
+export const InlineInAList = meta.story({
+  args: { full: false },
+  decorators: [commented([onStep], onStep.id), inFrame('w-[640px] h-[800px]')],
+})
+
 export const Selecting = meta.story({
   decorators: [commented([unsent, onTwoPlaces, onParagraphs]), inFrame('w-[1160px] h-[860px]')],
   play: async ({ canvasElement }) => {
@@ -74,6 +80,19 @@ export const Writing = meta.story({
   play: async ({ canvasElement }) => {
     await pickWords(canvasElement, 'with a sliding window')
     await userEvent.click(await within(document.body).findByRole('button', { name: 'Comment' }))
+  },
+})
+
+/** What's being written stays until it's added or discarded, so there's no starting another. */
+export const SelectingWhileWriting = meta.story({
+  decorators: [commented([unsent, onTwoPlaces, onParagraphs]), inFrame('w-[1160px] h-[860px]')],
+  play: async ({ canvasElement }) => {
+    const { start, updateDraft } = useDocumentComments()
+    await within(canvasElement).findByText(content => content.includes('with a sliding window'))
+    start('doc-rate-limit', planComments.onStep.places[0]!)
+    updateDraft('doc-rate-limit', 'Is this still needed?')
+    await within(canvasElement).findByText('Is this still needed?')
+    await pickWords(canvasElement, 'with a sliding window')
   },
 })
 

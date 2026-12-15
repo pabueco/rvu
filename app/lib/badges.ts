@@ -87,10 +87,10 @@ export const ADDRESSED_BADGE = {
 
 /** Where a comment on a document stands. */
 export const DOCUMENT_COMMENT_BADGES = {
-  unsent: { icon: 'i-lucide-pencil', color: 'draft', text: 'text-draft' },
-  sent: { icon: 'i-lucide-send', color: 'neutral', text: 'text-muted' },
-  resolved: { icon: 'i-lucide-check', color: 'neutral', text: 'text-dimmed' },
-} as const satisfies Record<CommentStatus['kind'], Badge>
+  unsent: { color: 'draft', text: 'text-draft' },
+  sent: { color: 'neutral', text: 'text-muted' },
+  resolved: { color: 'neutral', text: 'text-dimmed' },
+} as const satisfies Record<CommentStatus['kind'], Omit<Badge, 'icon'>>
 
 export const CHECK_BADGES = {
   failed: { icon: 'i-lucide-circle-x', color: 'error', text: 'text-error' },

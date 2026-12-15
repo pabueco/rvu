@@ -61,7 +61,10 @@ export function useAttachmentUpload(options: {
       const message = errorText(e)
       // The website lets anyone who can comment upload, so the handoff still works.
       if (e instanceof HostError && e.kind === 'not_found' && editor.value) offerHandoff(message)
-      else toast.add({ title: `Couldn’t upload ${file.name}`, description: message, color: 'error' })
+      else {
+        const action = context().kind === 'document' ? 'save' : 'upload'
+        toast.add({ title: `Couldn’t ${action} ${file.name}`, description: message, color: 'error' })
+      }
     }
   }
 

@@ -3,12 +3,15 @@ import { hasUploadPlaceholder, replacePlaceholder, UPLOAD_PENDING_MESSAGE } from
 import { previewOf } from '@core/domain/preview'
 import type { CommentDraft } from '~/composables/useDocumentComments'
 
-/** The comment being written. It takes the focus when it opens, and Escape drops it. */
+/** The comment being written. It takes the focus when it opens, and Escape drops it while it's empty. */
 const props = defineProps<{ draft: CommentDraft }>()
 
 const { updateDraft, dropDraft, addDraft } = useDocumentComments()
 
-const body = computed({ get: () => props.draft.body, set: updateDraft })
+const body = computed({
+  get: () => props.draft.body,
+  set: text => updateDraft(props.draft.documentId, text),
+})
 const folded = ref(false)
 const uploading = computed(() => hasUploadPlaceholder(body.value))
 const canAdd = computed(() => body.value.trim().length > 0 && !uploading.value)
@@ -17,7 +20,14 @@ const editor = ref<{ focus(): void } | null>(null)
 onMounted(() => editor.value?.focus())
 
 function add() {
-  if (canAdd.value) void addDraft()
+  if (canAdd.value) void addDraft(props.draft.documentId)
+}
+
+const discard = () => dropDraft(props.draft.documentId)
+
+/** With something written, Escape only leaves the editor, which does that itself. */
+function onEscape() {
+  if (!body.value.trim()) discard()
 }
 
 /** An upload can finish while the card is folded, when there's no editor to put it in. */
@@ -36,11 +46,11 @@ function finishUpload(placeholder: string, insert: string) {
 
     <template #actions>
       <AppTooltip text="Discard">
-        <UButton icon="i-lucide-trash-2" aria-label="Discard" variant="ghost" color="neutral" @click="dropDraft" />
+        <UButton icon="i-lucide-trash-2" aria-label="Discard" variant="ghost" color="neutral" @click="discard" />
       </AppTooltip>
     </template>
 
-    <div class="p-3" @keydown.esc="dropDraft">
+    <div class="p-3" @keydown.esc="onEscape">
       <EditorReplyEditor
         ref="editor"
         v-model="body"

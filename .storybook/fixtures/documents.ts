@@ -111,6 +111,15 @@ export const planComments = {
     },
     minutesAgo(4),
   ),
+  onStep: planComment(
+    {
+      id: 'step',
+      body: 'Before the query, or before the permission check too?',
+      places: [planPlace('before the query')],
+      status: { kind: 'unsent' },
+    },
+    minutesAgo(3),
+  ),
   onTwoPlaces: planComment(
     {
       id: 'setting',

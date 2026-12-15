@@ -603,8 +603,12 @@ export interface App {
   // Comments on the document shown
   /** The cards, in order, with the words each is on. */
   documentComments(): { body: string; words: string[]; status: string }[]
+  /** Selects words of the document and picks "Comment". */
+  pickDocumentWords(words: string): Promise<void>
   /** Selects words of the document, picks "Comment" and writes this, without adding it. */
   startDocumentComment(words: string, body: string): Promise<void>
+  /** The comment being written on the document shown. */
+  documentDraft(): { body: string; words: string[] } | null
   /** "Add comment" on the one being written. */
   addDocumentComment(): Promise<void>
   /** Selects words of the document, comments on them and adds the comment. */
@@ -1973,13 +1977,21 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
         words: places.map(place => place.quote),
         status: status.kind === 'unsent' ? 'unsent' : `${status.kind} round ${status.round}`,
       })),
-    async startDocumentComment(words, body) {
+    async pickDocumentWords(words) {
       documentComments.start(shownDocumentId(), rangeOfWords(words))
-      documentComments.updateDraft(body)
       await settle()
     },
+    async startDocumentComment(words, body) {
+      await app.pickDocumentWords(words)
+      documentComments.updateDraft(shownDocumentId(), body)
+      await settle()
+    },
+    documentDraft() {
+      const draft = documentComments.draftOf(shownDocumentId())
+      return draft && { body: draft.body, words: draft.places.map(place => place.quote) }
+    },
     async addDocumentComment() {
-      await documentComments.addDraft()
+      await documentComments.addDraft(shownDocumentId())
       await settle()
     },
     async commentOnDocument(words, body) {

@@ -93,6 +93,13 @@ function readSelection() {
 /** A click inside a selection clears it only after the mouse is up. */
 const onMouseUp = () => requestAnimationFrame(readSelection)
 
+// Once words are picked, the keyboard can take in more or fewer of them.
+function onSelectionChange() {
+  if (picked.value) readSelection()
+}
+onMounted(() => document.addEventListener('selectionchange', onSelectionChange))
+onBeforeUnmount(() => document.removeEventListener('selectionchange', onSelectionChange))
+
 /** Selects the comment on the words clicked. Clicking again goes on to the next one there. */
 function onTextClick(event: MouseEvent) {
   const target = event.target as Element
@@ -107,13 +114,7 @@ function onTextClick(event: MouseEvent) {
 </script>
 
 <template>
-  <div
-    ref="container"
-    class="flex items-start justify-center"
-    :style="{ columnGap: `${GAP}px` }"
-    @mouseup="onMouseUp"
-    @keyup="readSelection"
-  >
+  <div ref="container" class="flex items-start justify-center" :style="{ columnGap: `${GAP}px` }" @mouseup="onMouseUp">
     <article
       ref="article"
       class="text-column relative isolate min-w-0 flex-1"

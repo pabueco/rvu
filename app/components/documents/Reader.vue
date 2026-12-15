@@ -19,7 +19,7 @@ const props = defineProps<{ documentId: string; full: boolean }>()
 defineSlots<{ bar?: (props: { menu: MenuItem[][] }) => unknown }>()
 
 const documents = useDocuments()
-const { commentsOf, draft, unsentCount, resolvedCount, setShowResolved } = useDocumentComments()
+const { commentsOf, draftOf, unsentCount, resolvedCount, setShowResolved } = useDocumentComments()
 const { select } = useWorkspace()
 const { documentReading, documentMarksHidden, setDocumentMarksHidden, contentTextSize, contentMaxWidth } =
   usePreferences()
@@ -31,7 +31,7 @@ const entry = computed(() => documents.documents.value.find(doc => doc.id === pr
 const content = computed(() => documents.contentOf(props.documentId))
 
 // On its own, so typing the comment doesn't render the document again.
-const draftPlaces = computed(() => (draft.value?.documentId === props.documentId ? draft.value.places : null))
+const draftPlaces = computed(() => draftOf(props.documentId)?.places ?? null)
 
 /** The comments with a card, and the places whose words are still where they were. */
 const comments = computed<MarkedComment[]>(() => {
