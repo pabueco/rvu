@@ -22,7 +22,9 @@ const crumbs = computed((): PageCrumb[] => {
   <!-- One per document, so each opens at its top. -->
   <DocumentsReader :key="documentId" :document-id="documentId" full class="flex-1">
     <template #bar="{ menu }">
-      <PageBar :items="crumbs" :menu="menu" />
+      <PageBar :items="crumbs" :menu="menu">
+        <DocumentsReadingPopover />
+      </PageBar>
     </template>
   </DocumentsReader>
 </template>

@@ -2,14 +2,20 @@
 import type { SizeRange } from '~/lib/displaySize'
 
 // A size within its range, with a Reset that only shows once it's changed.
-defineProps<{ range: SizeRange; unit: string; id?: string }>()
+defineProps<{
+  range: SizeRange
+  unit: string
+  id?: string
+  /** For a size whose row offers its own way back, such as following the threads' size. */
+  noReset?: boolean
+}>()
 const value = defineModel<number>({ required: true })
 </script>
 
 <template>
   <div class="flex shrink-0 items-center gap-2">
     <UButton
-      v-if="value !== range.default"
+      v-if="!noReset && value !== range.default"
       label="Reset"
       variant="ghost"
       color="neutral"

@@ -47,6 +47,12 @@ const groups = computed<{ label?: string; panes: PaneEntry[] }[]>(() => [
         icon: 'i-lucide-code',
         description: 'How diffs look, the font for code everywhere, and your editor.',
       },
+      {
+        id: 'documents',
+        label: 'Documents',
+        icon: 'i-lucide-file-text',
+        description: 'How documents read: fonts, sizes and spacing.',
+      },
     ],
   },
   {
@@ -157,6 +163,7 @@ const current = computed(
             <SettingsAppearancePane v-else-if="settingsPane === 'appearance'" />
             <SettingsReplyingPane v-else-if="settingsPane === 'replying'" />
             <SettingsCodePane v-else-if="settingsPane === 'code'" />
+            <SettingsDocumentsPane v-else-if="settingsPane === 'documents'" />
             <SettingsPeoplePane v-else-if="settingsPane === 'people'" />
             <SettingsLinksPane v-else-if="settingsPane === 'links'" />
             <SettingsActionsPane v-else-if="settingsPane === 'actions'" />

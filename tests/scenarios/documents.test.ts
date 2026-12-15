@@ -213,6 +213,37 @@ describe('reading documents', () => {
   })
 })
 
+describe('document text size', () => {
+  it('⌘⇧± with a document shown changes the document’s text, starting from the threads’ size', async () => {
+    const world = await worldWithFiles()
+    const app = await boot(world)
+    await app.select('documents')
+    world.documents.chosen = PLAN
+    await app.openDocumentFromPicker()
+
+    await app.shortcut('contentTextLarger')
+    await app.shortcut('contentTextLarger')
+    await app.shortcut('contentTextSmaller')
+
+    expect(app.setting('documentReading')).toMatchObject({ textSize: 17 })
+    expect(app.setting('contentTextSize')).toBe(16)
+  })
+
+  it('⌘⇧± in a thread folder still changes the threads’ text', async () => {
+    const world = await worldWithFiles()
+    const app = await boot(world)
+    await app.select('documents')
+    world.documents.chosen = PLAN
+    await app.openDocumentFromPicker()
+    await app.select('inbox')
+
+    await app.shortcut('contentTextLarger')
+
+    expect(app.setting('contentTextSize')).toBe(17)
+    expect(app.setting('documentReading')).toMatchObject({ textSize: null })
+  })
+})
+
 describe('opening documents from Finder', () => {
   it('opens a file opened with rvu before the window was ready in full view', async () => {
     const world = await worldWithFiles()

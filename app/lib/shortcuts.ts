@@ -196,14 +196,14 @@ export const SHORTCUTS: Shortcut[] = [
     id: 'contentTextLarger',
     keys: 'Mod+Shift+=',
     aliases: ['Mod+Shift++', 'Mod+Shift+*'],
-    label: 'Make thread text larger',
+    label: 'Make thread or document text larger',
     group: 'Layout',
   },
   {
     id: 'contentTextSmaller',
     keys: 'Mod+Shift+-',
     aliases: ['Mod+Shift+_'],
-    label: 'Make thread text smaller',
+    label: 'Make thread or document text smaller',
     group: 'Layout',
   },
 

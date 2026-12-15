@@ -131,10 +131,7 @@ function follow(link: DocumentLink) {
         </AppTooltip>
         <span class="min-w-0 flex-1 truncate font-mono text-sm text-toned">{{ fileName }}</span>
 
-        <!-- Until the reading settings have their popover. -->
-        <AppTooltip text="Reading settings">
-          <UButton icon="i-lucide-a-large-small" variant="ghost" color="neutral" aria-label="Reading settings" />
-        </AppTooltip>
+        <DocumentsReadingPopover />
         <UButton
           icon="i-lucide-maximize-2"
           label="Full view"

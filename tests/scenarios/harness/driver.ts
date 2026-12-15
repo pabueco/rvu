@@ -69,6 +69,7 @@ export type SettingName =
   | 'sidebarHidden'
   | 'uiZoom'
   | 'contentTextSize'
+  | 'documentReading'
   | 'imageMaxWidth'
   | 'showInMenuBar'
 
@@ -713,6 +714,7 @@ function settingOf(
     sidebarHidden: [preferences.sidebarHidden, preferences.setSidebarHidden],
     uiZoom: [preferences.uiZoom, preferences.setUiZoom],
     contentTextSize: [preferences.contentTextSize, preferences.setContentTextSize],
+    documentReading: [preferences.documentReading, preferences.setDocumentReading],
     imageMaxWidth: [preferences.imageMaxWidth, preferences.setImageMaxWidth],
     showInMenuBar: [preferences.showInMenuBar, preferences.setShowInMenuBar],
   } as const

@@ -12,7 +12,17 @@ export interface StopRunsRequest {
 }
 
 export type SettingsPane =
-  'general' | 'notifications' | 'appearance' | 'replying' | 'code' | 'people' | 'links' | 'actions' | 'agents' | 'repos'
+  | 'general'
+  | 'notifications'
+  | 'appearance'
+  | 'replying'
+  | 'code'
+  | 'documents'
+  | 'people'
+  | 'links'
+  | 'actions'
+  | 'agents'
+  | 'repos'
 
 const settingsOpen = ref(false)
 /** Kept while Settings is closed, so it opens where it was left. */

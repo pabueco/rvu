@@ -54,6 +54,8 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     setUiZoom,
     contentTextSize,
     setContentTextSize,
+    documentReading,
+    setDocumentReading,
     runPanelCollapsed,
     setRunPanelCollapsed,
     agentSegment,
@@ -144,6 +146,17 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     if (selection.value.kind === 'folder' && selection.value.id === 'actions')
       return { step: navigation.stepRun, next: navigation.nextUnreadRun }
     return { step: navigation.step, next: navigation.nextNeedingYou }
+  }
+
+  /** With a document shown, its text alone, starting from the size it shows, which may be the threads'. */
+  function changeTextSize(direction: 1 | -1) {
+    const change = direction * CONTENT_TEXT_SIZE.step
+    if (!documents.shownDocumentId.value) {
+      void setContentTextSize(contentTextSize.value + change)
+      return
+    }
+    const shown = documentReading.value.textSize ?? contentTextSize.value
+    void setDocumentReading({ textSize: shown + change })
   }
 
   // Following one PR or stack hides Activity's role filter, since one PR has one role.
@@ -280,8 +293,8 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     zoomIn: () => void setUiZoom(uiZoom.value + UI_ZOOM.step),
     zoomOut: () => void setUiZoom(uiZoom.value - UI_ZOOM.step),
     zoomReset: () => void setUiZoom(UI_ZOOM.default),
-    contentTextLarger: () => void setContentTextSize(contentTextSize.value + CONTENT_TEXT_SIZE.step),
-    contentTextSmaller: () => void setContentTextSize(contentTextSize.value - CONTENT_TEXT_SIZE.step),
+    contentTextLarger: () => changeTextSize(1),
+    contentTextSmaller: () => changeTextSize(-1),
   }
 }
 
