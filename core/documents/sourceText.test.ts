@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { alignToSource, blockAround, lineAt, sourceEndAt, sourceStartAt, valueIndexAt } from './sourceText'
+import {
+  alignToSource,
+  blockAround,
+  lineAt,
+  sourceBetween,
+  sourceEndAt,
+  sourceStartAt,
+  valueIndexAt,
+} from './sourceText'
 
 describe('alignToSource', () => {
   it('skips the backslash of an escaped character', () => {
@@ -37,6 +45,22 @@ describe('reading an alignment', () => {
   it('finds the first character at or after a source offset', () => {
     expect(valueIndexAt([0, 2, 3, 4], 1)).toBe(1)
     expect(valueIndexAt([0, 2, 3, 4], 9)).toBe(3)
+  })
+})
+
+describe('sourceBetween', () => {
+  const pick = (value: string, source: string, from: number, to: number) => {
+    const { start, end } = sourceBetween(alignToSource(value, source), source, from, to)
+    return source.slice(start, end)
+  }
+
+  it('keeps the backslash of an escaped character it starts with', () => {
+    expect(pick('a*b', 'a\\*b', 1, 2)).toBe('\\*')
+    expect(pick('a*b', 'a\\*b', 0, 1)).toBe('a')
+  })
+
+  it('leaves other skipped markup before it out', () => {
+    expect(pick('a\nb', 'a\n> b', 2, 3)).toBe('b')
   })
 })
 

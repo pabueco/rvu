@@ -38,6 +38,14 @@ export const sourceStartAt = (aligned: number[], index: number): number => align
 export const sourceEndAt = (aligned: number[], index: number): number =>
   index === 0 ? aligned[0]! : aligned[index - 1]! + 1
 
+/** The source of the text between two indexes, with the backslash when it starts at an escaped character. */
+export function sourceBetween(aligned: number[], source: string, from: number, to: number): SourceRange {
+  const start = sourceStartAt(aligned, from)
+  const isEscaped = start > sourceEndAt(aligned, from) && source.charAt(start - 1) === '\\'
+
+  return { start: isEscaped ? start - 1 : start, end: sourceEndAt(aligned, to) }
+}
+
 /** The first text index that comes from a source offset or after it. */
 export function valueIndexAt(aligned: number[], offset: number): number {
   const index = aligned.findIndex(source => source >= offset)
