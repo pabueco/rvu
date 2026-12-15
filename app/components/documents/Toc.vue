@@ -85,7 +85,7 @@ function go(id: string | null) {
       v-for="entry in entries"
       :key="entry.id ?? 'title'"
       type="button"
-      class="rounded-md py-1 pe-2 text-left text-sm"
+      class="shrink-0 rounded-md py-1 pe-2 text-left text-sm"
       :class="[entry.layout, entryClass(entry.id)]"
       :aria-current="entry.id === currentId ? 'location' : undefined"
       @click="go(entry.id)"
