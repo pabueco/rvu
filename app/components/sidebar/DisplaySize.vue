@@ -21,7 +21,7 @@ const tone = (changed: boolean) => (changed ? 'text-default' : 'text-dimmed')
     />
   </AppTooltip>
   <AppTooltip
-    text="Thread text size · click to reset · the keys size what’s shown"
+    text="Thread text size · click to reset. The keys resize the open thread or document"
     :shortcut="['contentTextLarger', 'contentTextSmaller']"
   >
     <UButton
