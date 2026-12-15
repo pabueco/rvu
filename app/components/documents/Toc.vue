@@ -57,11 +57,12 @@ watchPostEffect(onCleanup => {
   })
 })
 
-const INDENT = { title: 'ps-2.5', 2: 'ps-5', 3: 'ps-8' } as const
+// The title is right above the text, so one line of it is enough to find the top again.
+const LAYOUT = { title: 'ps-2.5 truncate', 2: 'ps-5 break-words', 3: 'ps-8 break-words' } as const
 
 const entries = computed(() => [
-  { id: null, text: props.title, indent: INDENT.title },
-  ...props.headings.map(heading => ({ id: heading.id, text: heading.text, indent: INDENT[heading.depth] })),
+  { id: null, text: props.title, layout: LAYOUT.title },
+  ...props.headings.map(heading => ({ id: heading.id, text: heading.text, layout: LAYOUT[heading.depth] })),
 ])
 
 function entryClass(id: string | null) {
@@ -84,8 +85,8 @@ function go(id: string | null) {
       v-for="entry in entries"
       :key="entry.id ?? 'title'"
       type="button"
-      class="rounded-md py-1 pe-2 text-left text-sm break-words"
-      :class="[entry.indent, entryClass(entry.id)]"
+      class="rounded-md py-1 pe-2 text-left text-sm"
+      :class="[entry.layout, entryClass(entry.id)]"
       :aria-current="entry.id === currentId ? 'location' : undefined"
       @click="go(entry.id)"
     >
