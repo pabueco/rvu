@@ -145,6 +145,21 @@ describe('reading documents', () => {
     expect(app.place()).toMatchObject({ kind: 'folder', id: 'documents' })
   })
 
+  it('opens the picked document in full view with Enter, and goes back to the list', async () => {
+    const world = await worldWithFiles()
+    const app = await boot(world)
+    await app.select('documents')
+    world.documents.chosen = PLAN
+    await app.openDocumentFromPicker()
+
+    await app.shortcut('openHighlighted')
+    expect(app.place()).toMatchObject({ kind: 'document' })
+    expect(app.shownDocument()?.path).toBe(PLAN)
+
+    await app.shortcut('goBack')
+    expect(app.place()).toMatchObject({ kind: 'folder', id: 'documents' })
+  })
+
   it('shows what changed in the file once the window gets the focus again', async () => {
     const world = await worldWithFiles()
     const app = await boot(world)

@@ -91,6 +91,7 @@ const list = computed(() => {
         <OverviewPage v-else-if="selection.kind === 'overview'" />
         <WorktreesPage v-else-if="selection.kind === 'worktrees'" />
         <ActivityPage v-else-if="selection.kind === 'activity'" />
+        <DocumentsPage v-else-if="selection.kind === 'document'" :document-id="selection.id" />
         <div v-else class="flex-1 min-h-0 flex">
           <UDashboardPanel
             id="threads"

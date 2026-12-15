@@ -11,7 +11,7 @@ import { revealInFinder } from '~/platform/tauri'
 
 type MenuItem = DropdownMenuItem & { shortcut?: ShortcutId }
 
-/** A document from the Documents folder, read: its bar, its title and its text. Full view brings its own bar. */
+/** A document from the Documents folder, read: its bar, its contents, its title and its text. Full view brings its own bar. */
 const props = defineProps<{ documentId: string; full: boolean }>()
 
 defineSlots<{ bar?: (props: { menu: MenuItem[][] }) => unknown }>()
@@ -57,6 +57,10 @@ const readingStyle = computed(() => {
 })
 
 const remove = () => void documents.remove(props.documentId)
+
+/** Beside the list the contents take room from the text, so they wait for the button. */
+const contentsOpen = ref(false)
+const contentsShown = computed(() => props.full || contentsOpen.value)
 
 const menu = computed((): MenuItem[][] => {
   const path = entry.value?.path ?? ''
@@ -113,6 +117,18 @@ function follow(link: DocumentLink) {
   <section v-if="entry" class="h-full min-h-0 flex flex-col min-w-0" aria-label="Document">
     <slot name="bar" :menu="menu">
       <div class="flex min-h-11 items-center gap-2 border-b border-default px-4 py-1.5">
+        <AppTooltip text="Contents">
+          <UButton
+            icon="i-lucide-list"
+            variant="ghost"
+            color="neutral"
+            active-variant="soft"
+            :active="contentsOpen"
+            aria-label="Contents"
+            :aria-pressed="contentsOpen"
+            @click="contentsOpen = !contentsOpen"
+          />
+        </AppTooltip>
         <span class="min-w-0 flex-1 truncate font-mono text-sm text-toned">{{ fileName }}</span>
 
         <!-- Until the reading settings have their popover. -->
@@ -146,12 +162,21 @@ function follow(link: DocumentLink) {
       <UButton icon="i-lucide-trash-2" label="Remove from Documents" variant="soft" color="neutral" @click="remove" />
     </div>
 
-    <div v-else ref="scroller" class="flex-1 min-h-0 overflow-y-auto px-7 pt-8 pb-12" :style="readingStyle">
-      <article v-if="rendered" class="reader-column mx-auto" @click="onClick">
-        <h1 class="reader-title font-bold text-highlighted select-text">{{ title }}</h1>
-        <p class="mt-2 mb-6 text-sm text-muted">{{ facts }}</p>
-        <MarkdownBody :html="rendered.html" variant="document" />
-      </article>
+    <div v-else class="flex flex-1 min-h-0">
+      <DocumentsToc
+        v-if="contentsShown && rendered"
+        :title="title"
+        :headings="rendered.headings"
+        :scroller="scroller"
+        class="w-52 shrink-0 overflow-y-auto px-4 pt-8 pb-12"
+      />
+      <div ref="scroller" class="flex-1 min-w-0 overflow-y-auto px-7 pt-8 pb-12" :style="readingStyle">
+        <article v-if="rendered" class="reader-column mx-auto" @click="onClick">
+          <h1 class="reader-title font-bold text-highlighted select-text">{{ title }}</h1>
+          <p class="mt-2 mb-6 text-sm text-muted">{{ facts }}</p>
+          <MarkdownBody :html="rendered.html" variant="document" />
+        </article>
+      </div>
     </div>
   </section>
 </template>

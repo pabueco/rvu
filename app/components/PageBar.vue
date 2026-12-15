@@ -8,7 +8,7 @@ export type PageCrumb = BreadcrumbItem & { glyph?: StatusGlyphSubject }
 </script>
 
 <script setup lang="ts">
-// The bar on top of PR, stack and followed Activity pages: where the page sits, its ⋯ menu
+// The bar on top of PR, stack, document and followed Activity pages: where the page sits, its ⋯ menu
 // when it has one, and whatever the page puts at the end. Only the last crumb gives way to a
 // narrow window.
 const props = defineProps<{

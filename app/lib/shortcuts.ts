@@ -100,7 +100,7 @@ export const SHORTCUTS: Shortcut[] = [
   {
     id: 'openHighlighted',
     keys: 'Enter',
-    label: 'Open the highlighted row on the Overview or Worktrees',
+    label: 'Open the highlighted row on the Overview or Worktrees, or the document in full view',
     group: 'Navigate',
   },
   // As in a browser. Cmd+← and Cmd+[ also move the cursor and outdent in the editor.

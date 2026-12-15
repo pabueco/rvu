@@ -1,0 +1,28 @@
+<script setup lang="ts">
+import { folderById } from '@core/views/folders'
+import type { PageCrumb } from '../PageBar.vue'
+
+/** A document in full view, across both panes: the reader under a bar that leads back to the Documents folder. */
+const props = defineProps<{ documentId: string }>()
+
+const { select } = useWorkspace()
+const { documents, shortPathOf } = useDocuments()
+
+const crumbs = computed((): PageCrumb[] => {
+  const folder = folderById('documents')
+  const entry = documents.value.find(doc => doc.id === props.documentId)
+  return [
+    { label: folder.label, icon: folder.icon, onClick: () => select({ kind: 'folder', id: folder.id }) },
+    { label: entry ? shortPathOf(entry.path) : '' },
+  ]
+})
+</script>
+
+<template>
+  <!-- One per document, so each opens at its top. -->
+  <DocumentsReader :key="documentId" :document-id="documentId" full class="flex-1">
+    <template #bar="{ menu }">
+      <PageBar :items="crumbs" :menu="menu" />
+    </template>
+  </DocumentsReader>
+</template>

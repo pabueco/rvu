@@ -125,6 +125,8 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     questions: questions.step,
   }
 
+  const inDocumentsFolder = () => selection.value.kind === 'folder' && selection.value.id === 'documents'
+
   /** The list in front of the viewer, which `j`, `k` and `n` move through. */
   function listOnScreen(): { step: (direction: 1 | -1) => void; next: () => void } {
     if (stacks.prsShown.value) return { step: stacks.page.step, next: stacks.page.nextYours }
@@ -133,9 +135,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     // Nothing there needs the viewer, so `n` has nothing to go to.
     if (selection.value.kind === 'worktrees') return { step: worktreesPage.step, next: () => {} }
     if (selection.value.kind === 'activity') return { step: activityPage.step, next: () => {} }
-    const onDocuments =
-      selection.value.kind === 'document' || (selection.value.kind === 'folder' && selection.value.id === 'documents')
-    if (onDocuments) return { step: documents.step, next: () => {} }
+    if (selection.value.kind === 'document' || inDocumentsFolder()) return { step: documents.step, next: () => {} }
     if (selection.value.kind === 'pr' && prTab.value === 'agent') {
       return { step: agentSteps[agentSegment.value], next: () => {} }
     }
@@ -172,6 +172,8 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
       if (selection.value.kind === 'overview') stacks.overview.openHighlighted(prSelection)
       if (selection.value.kind === 'worktrees') worktreesPage.openHighlighted()
       if (selection.value.kind === 'activity') activityPage.openHighlighted()
+      const pickedDocument = documents.openDocumentId.value
+      if (inDocumentsFolder() && pickedDocument) select({ kind: 'document', id: pickedDocument })
     },
     goMainThread: () => {
       if (mainThread.value) void openThread(mainThread.value)

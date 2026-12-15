@@ -1,3 +1,4 @@
+import { userEvent, within } from 'storybook/test'
 import preview from '../../../.storybook/preview'
 import { documents, documentTexts } from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
@@ -25,4 +26,10 @@ export const WithCodeAndTable = meta.story({
 export const FileMissing = meta.story({
   args: { documentId: 'doc-readme' },
   decorators: [withWorkspace({ setup: () => useDocuments().show('doc-readme') })],
+})
+
+export const ContentsOpen = meta.story({
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByLabelText('Contents'))
+  },
 })

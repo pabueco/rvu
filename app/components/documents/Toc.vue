@@ -1,0 +1,79 @@
+<script setup lang="ts">
+import type { DocumentHeading } from '~/lib/documentMarkdown'
+
+/** The document's sections down its side, the one being read marked as the text scrolls, each a click away. */
+const props = defineProps<{ title: string; headings: DocumentHeading[]; scroller: HTMLElement | null }>()
+
+/**
+ * A heading counts as passed once it's above a line near the top, below where a click on it scrolls it to. The
+ * observed area reaches far above the top, so a heading crossing that line is seen whichever way it goes and
+ * however far one scroll jumps.
+ */
+const READING_LINE = '100000px 0px -90% 0px'
+
+/** The ids of the headings scrolled past the reading line. */
+const passed = shallowRef(new Set<string>())
+
+/** Null while the title is still the part being read. */
+const currentId = computed(() => props.headings.findLast(heading => passed.value.has(heading.id))?.id ?? null)
+
+// After rendering, so the text's headings are on the page to observe.
+watchPostEffect(onCleanup => {
+  passed.value = new Set()
+  const root = props.scroller
+  if (!root) return
+
+  const observer = new IntersectionObserver(
+    entries => {
+      const next = new Set(passed.value)
+      for (const entry of entries) {
+        if (entry.isIntersecting) next.add(entry.target.id)
+        else next.delete(entry.target.id)
+      }
+      passed.value = next
+    },
+    { root, rootMargin: READING_LINE },
+  )
+  for (const heading of props.headings) {
+    const element = root.querySelector(`#${CSS.escape(heading.id)}`)
+    if (element) observer.observe(element)
+  }
+  onCleanup(() => observer.disconnect())
+})
+
+const INDENT = { title: 'ps-2.5', 2: 'ps-5', 3: 'ps-8' } as const
+
+const entries = computed(() => [
+  { id: null, text: props.title, indent: INDENT.title },
+  ...props.headings.map(heading => ({ id: heading.id, text: heading.text, indent: INDENT[heading.depth] })),
+])
+
+function entryClass(id: string | null) {
+  return id === currentId.value ? 'list-item-selected text-highlighted' : 'text-muted hover:bg-elevated/50'
+}
+
+function go(id: string | null) {
+  const root = props.scroller
+  if (!root) return
+
+  if (id === null) root.scrollTo({ top: 0, behavior: 'smooth' })
+  else root.querySelector(`#${CSS.escape(id)}`)?.scrollIntoView({ behavior: 'smooth' })
+}
+</script>
+
+<template>
+  <nav class="flex flex-col gap-0.5" aria-label="Contents">
+    <p class="mb-2 px-2.5 text-xs font-medium text-muted">Contents</p>
+    <button
+      v-for="entry in entries"
+      :key="entry.id ?? 'title'"
+      type="button"
+      class="rounded-md py-1 pe-2 text-left text-sm"
+      :class="[entry.indent, entryClass(entry.id)]"
+      :aria-current="entry.id === currentId ? 'location' : undefined"
+      @click="go(entry.id)"
+    >
+      {{ entry.text }}
+    </button>
+  </nav>
+</template>

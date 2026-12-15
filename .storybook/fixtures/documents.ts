@@ -84,3 +84,69 @@ export const documentTexts: Record<string, string> = {
   '/Users/you/dev/acme/api/docs/plans/export-rate-limit.md': rateLimitPlan,
   '/Users/you/notes/plans/onboarding.md': onboardingPlan,
 }
+
+/** A design long enough to scroll through, kept apart so the list stories keep their three rows. */
+export const longDocument: DocumentEntry = {
+  id: 'doc-sync-design',
+  path: '/Users/you/dev/acme/api/docs/design/background-sync.md',
+  title: 'Background sync',
+  addedAt: daysAgo(3),
+  openedAt: minutesAgo(40),
+}
+
+const syncDesign = `# Background sync
+
+## Why
+
+The app fetches everything when it opens, so the first minute after a restart is spent waiting. Fetching in the background keeps what's on screen fresh without that wait.
+
+People also leave the app open for days. Today it only catches up when they press reload, so a review can sit unseen for hours.
+
+## What changes
+
+The app keeps a sync loop running while it's open. Each round asks for what changed since the last one, and only those PRs are fetched in full.
+
+### Rounds
+
+A round starts every two minutes, and right away when the window gets the focus. Rounds never overlap: a round that would start while one runs waits for it.
+
+### What a round fetches
+
+Only the PRs whose \`updatedAt\` moved since the last round. The list query is cheap, and the full fetch, with threads and checks, is the expensive part.
+
+### Errors
+
+A failed round is logged and retried at the next one. Three failures in a row show the sync error in the sidebar, as today.
+
+## Storage
+
+Fetched PRs go to the store as they arrive, not at the end of the round, so a restart mid-round keeps what was already fetched.
+
+### Schema
+
+No new tables. Each snapshot gets a \`fetchedAt\` column, which the round compares against \`updatedAt\` to skip what's already current.
+
+### Migration
+
+The column starts empty, which reads as "never fetched", so the first round after the update fetches everything once.
+
+## Rate limits
+
+GitHub allows 5,000 points an hour. A round over 40 PRs costs about 60 points, so a round every two minutes stays near 1,800 an hour.
+
+### When the limit is near
+
+Below 500 points left, rounds slow to one every ten minutes until the limit resets.
+
+## Testing
+
+Scenario tests drive rounds with fake timers: one for the happy path, one for a failure and its retry, and one for a restart mid-round.
+
+## Open questions
+
+- Should a round run while the window is hidden?
+- Do we sync repos the viewer hasn't opened in a month?
+`
+
+/** The long document's text, by path. */
+export const longDocumentTexts: Record<string, string> = { [longDocument.path]: syncDesign }

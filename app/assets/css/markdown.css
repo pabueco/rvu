@@ -226,3 +226,7 @@
 .markdown-body.markdown-document h3 {
   font-size: 1.1em;
 }
+/* Clear of the reader's top edge when the contents or a link scroll to one. */
+.markdown-body.markdown-document :is(h2, h3) {
+  scroll-margin-top: 2rem;
+}
