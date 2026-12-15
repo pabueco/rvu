@@ -9,7 +9,7 @@ import { renderDocumentComment } from '~/lib/localMarkdown'
 /** A comment on a document. Clicking it selects it, so its words stand out. */
 const props = defineProps<{ comment: DocumentComment; selected: boolean }>()
 
-const { selectedId, isFolded, toggleFold, edit, resolve, remove } = useDocumentComments()
+const { selectedId, isFolded, toggleFold, editOf, updateEdit, dropEdit, edit, resolve, remove } = useDocumentComments()
 
 const badge = computed(() => {
   const { status } = props.comment
@@ -23,7 +23,7 @@ const badge = computed(() => {
 const html = computed(() => renderDocumentComment(props.comment.body))
 
 /** The text while it's being edited, else null. */
-const edited = ref<string | null>(null)
+const edited = computed(() => editOf(props.comment.id))
 const uploading = computed(() => hasUploadPlaceholder(edited.value ?? ''))
 const canSave = computed(() => Boolean(edited.value?.trim()) && !uploading.value)
 const editor = ref<{ focusEnd(): void } | null>(null)
@@ -35,19 +35,18 @@ function onMenuClosed(event: Event) {
   editor.value?.focusEnd()
 }
 
-async function save() {
-  if (edited.value === null || !canSave.value) return
-  await edit(props.comment.id, edited.value)
-  edited.value = null
+function save() {
+  if (edited.value !== null && canSave.value) void edit(props.comment.id, edited.value)
 }
 
 /** An upload can finish while the card is folded, when there's no editor to put it in. */
 function finishUpload(placeholder: string, insert: string) {
-  edited.value = replacePlaceholder(edited.value ?? '', placeholder, insert) ?? edited.value
+  const body = replacePlaceholder(edited.value ?? '', placeholder, insert)
+  if (body !== null) updateEdit(props.comment.id, body)
 }
 
 const menu = computed<DropdownMenuItem[]>(() => [
-  { label: 'Edit', icon: 'i-lucide-pencil', onSelect: () => (edited.value = props.comment.body) },
+  { label: 'Edit', icon: 'i-lucide-pencil', onSelect: () => updateEdit(props.comment.id, props.comment.body) },
   {
     label: 'Delete',
     icon: 'i-lucide-trash-2',
@@ -88,16 +87,17 @@ const menu = computed<DropdownMenuItem[]>(() => [
       <EditorReplyEditor
         v-else
         ref="editor"
-        v-model="edited"
+        :model-value="edited"
         :context="{ kind: 'document', documentId: comment.documentId }"
         :replace-detached="finishUpload"
         placeholder="Write a comment…"
         preview-variant="comment"
         compact
+        @update:model-value="updateEdit(comment.id, $event)"
         @submit="save"
       >
         <template #actions>
-          <UButton label="Cancel" variant="ghost" color="neutral" @click="edited = null" />
+          <UButton label="Cancel" variant="ghost" color="neutral" @click="dropEdit(comment.id)" />
           <AppTooltip shortcut="send" text="Save">
             <UButton label="Save" :disabled="!canSave" @click="save" />
           </AppTooltip>

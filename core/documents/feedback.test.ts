@@ -55,6 +55,26 @@ Revise the file in place. Answer questions in the file, where they belong.
 `)
   })
 
+  it('quotes the paragraph as it was for words that moved or changed since', () => {
+    const redis = comment('a', 'Why Redis?', 'Redis')
+    const revised = `A new first paragraph.\n\n${text}`
+
+    expect(feedbackOn([redis], revised)).toContain(`1. “Redis” (moved or changed since)
+   > Each **token** gets 10 exports a minute, counted in Redis.
+
+   Why Redis?`)
+  })
+
+  it('shortens a long paragraph whose words moved', () => {
+    const steps = comment('a', 'Reorder these.', 'Count requests.')
+
+    expect(feedbackOn([steps], `New.\n\n${text}`)).toContain(`
+   > 1. Count requests.
+   > (2 more lines)
+   > 4. Test the limit and the header.
+`)
+  })
+
   it('quotes a line once when two places are on it', () => {
     const both = withPlace(comment('a', 'Both?', 'token'), placeOf(text, 'Redis'), 'T2')
 

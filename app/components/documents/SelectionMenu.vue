@@ -8,6 +8,13 @@ const emit = defineEmits<{ close: [] }>()
 
 const { commentsOf, start, addPlace } = useDocumentComments()
 
+/** The text stays what's being worked with: it keeps the focus, and so the selection, and the app's shortcuts stay on. */
+const content = {
+  align: 'end' as const,
+  'data-keeps-shortcuts': '',
+  onOpenAutoFocus: (event: Event) => event.preventDefault(),
+}
+
 /** The last line of the words. A triple click also takes in the start of the next paragraph, which has no width. */
 const reference = computed(() => {
   const { range } = props.picked
@@ -39,11 +46,10 @@ const addToItems = computed(() => [[{ type: 'label' as const, label: 'Add the se
 </script>
 
 <template>
-  <!-- The focus stays in the text, so its selection does too. -->
   <UPopover
     open
     :reference="reference"
-    :content="{ align: 'end', onOpenAutoFocus: event => event.preventDefault() }"
+    :content="content"
     :ui="{ content: 'flex gap-1 p-1' }"
     @update:open="emit('close')"
   >

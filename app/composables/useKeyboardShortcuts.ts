@@ -314,7 +314,9 @@ export function useKeyboardShortcuts() {
   const handlers = useShortcutActions()
 
   // A key meant for an open dialog or menu shouldn't also act on what's behind it.
-  const overlayOpen = () => Boolean(document.querySelector('[role="dialog"], [role="menu"]'))
+  // Every popover has the dialog role, also one that only offers something for a selection.
+  const overlayOpen = () =>
+    Boolean(document.querySelector('[role="dialog"]:not([data-keeps-shortcuts]), [role="menu"]'))
   // Every key in a terminal is the program's. Cmd combos would otherwise get through,
   // since only single keys are left to a focused text field, which xterm's input is.
   const inTerminal = () => Boolean(document.activeElement?.closest('.xterm'))

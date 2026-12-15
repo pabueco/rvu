@@ -91,9 +91,8 @@ export function sentInRound(comments: DocumentComment[], round: number, now: str
     .map(comment => ({ ...comment, status: { kind: 'sent', round }, updatedAt: now }))
 }
 
-/** The places whose words are still where they were. */
-export const shownPlaces = (text: string, comment: DocumentComment): CommentPlace[] =>
-  comment.places.filter(place => text.slice(place.start, place.end) === place.quote)
+/** Whether the words are still where they were picked, as the file may have been revised since. */
+export const isInPlace = (text: string, place: CommentPlace) => text.slice(place.start, place.end) === place.quote
 
 /** By their first place. */
 export const inDocumentOrder = (comments: DocumentComment[]): DocumentComment[] =>

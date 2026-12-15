@@ -1,4 +1,4 @@
-import { inDocumentOrder, type CommentPlace, type DocumentComment } from './comments'
+import { inDocumentOrder, isInPlace, type CommentPlace, type DocumentComment } from './comments'
 import { lineAt } from './sourceText'
 
 /** A longer quote is named by its first and last words. */
@@ -25,25 +25,41 @@ const linesOf = (text: string, place: CommentPlace) => ({
 })
 
 function namePlace(text: string, place: CommentPlace): string {
+  if (!isInPlace(text, place)) return `${nameWords(place.quote)} (moved or changed since)`
+
   const { first, last } = linesOf(text, place)
   const lines = first === last ? `line ${first}` : `lines ${first}–${last}`
 
   return `${lines}, ${nameWords(place.quote)}`
 }
 
+const quoted = (line: string) => `> ${line}`.trimEnd()
+
+/** The paragraph the words were in, for a place whose words aren't there anymore. */
+function quoteContext({ context }: CommentPlace): string[] {
+  const lines = context.split('\n')
+  if (lines.length <= MAX_QUOTED_LINES) return lines.map(quoted)
+  return [quoted(lines[0]!), `> (${lines.length - 2} more lines)`, quoted(lines.at(-1)!)]
+}
+
 /** The source lines the places are on, each one once. */
 function quoteLines(text: string, places: CommentPlace[]): string[] {
   const source = text.split('\n')
-  const quoted = new Set<number>()
+  const added = new Set<number>()
   const quote: string[] = []
 
   const addLine = (line: number) => {
-    if (quoted.has(line)) return
-    quoted.add(line)
-    quote.push(`> ${source[line - 1] ?? ''}`.trimEnd())
+    if (added.has(line)) return
+    added.add(line)
+    quote.push(quoted(source[line - 1] ?? ''))
   }
 
   for (const place of places) {
+    if (!isInPlace(text, place)) {
+      quote.push(...quoteContext(place))
+      continue
+    }
+
     const { first, last } = linesOf(text, place)
     const count = last - first + 1
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
-import { NEW_COMMENT_ID, shownPlaces } from '@core/documents/comments'
+import { isInPlace, NEW_COMMENT_ID, type CommentPlace } from '@core/documents/comments'
 import { documentLink, type DocumentLink } from '@core/documents/links'
 import { agoText } from '@core/domain/preview'
 import { plural } from '@core/domain/words'
@@ -38,9 +38,13 @@ const comments = computed<MarkedComment[]>(() => {
   if (content.value.state !== 'ready') return []
 
   const { text } = content.value
-  const written = commentsOf(props.documentId).map(comment => ({ id: comment.id, places: shownPlaces(text, comment) }))
-  if (!draftPlaces.value) return written
-  return [...written, { id: NEW_COMMENT_ID, places: [...draftPlaces.value] }]
+  const marked = (id: string, places: readonly CommentPlace[]) => ({
+    id,
+    places: places.filter(place => isInPlace(text, place)),
+  })
+
+  const written = commentsOf(props.documentId).map(({ id, places }) => marked(id, places))
+  return draftPlaces.value ? [...written, marked(NEW_COMMENT_ID, draftPlaces.value)] : written
 })
 
 const rendered = computed(() => {

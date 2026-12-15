@@ -1,8 +1,12 @@
 import { mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
-import { defineComponent, h } from 'vue'
+import { describe, expect, it, vi } from 'vitest'
+import type { DropdownMenuItem } from '@nuxt/ui'
+import { defineComponent, h, type PropType } from 'vue'
+import type CommentComponent from '~/components/documents/Comment.vue'
 import type ReaderComponent from '~/components/documents/Reader.vue'
+import type SelectionMenuComponent from '~/components/documents/SelectionMenu.vue'
 import { localImageMarkdown } from '@core/compose/attachments'
+import type { MarkedComment } from '~/lib/documentAnnotations'
 import { boot } from './harness/driver'
 import { tauri } from './harness/fakePlatform'
 import { addDocumentToDb, addRepoToDb, createWorld, savedDocuments } from './harness/world'
@@ -528,19 +532,142 @@ describe('commenting on documents', () => {
     expect(rounds).toEqual([])
     expect(documents[0]?.lastRound).toBeNull()
   })
+
+  it('keeps the app’s shortcuts on while words are picked', async () => {
+    const { app } = await worldWithPlanShown()
+    const { useDocuments } = await import('~/composables/useDocuments')
+    const { shownDocumentId } = useDocuments()
+    const { useKeyboardShortcuts } = await import('~/composables/useKeyboardShortcuts')
+    const { usePreferences } = await import('~/composables/usePreferences')
+    const menu = (await import('~/components/documents/SelectionMenu.vue')) as {
+      default: typeof SelectionMenuComponent
+    }
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    )
+    const range = document.createRange()
+    range.getClientRects = () => [] as unknown as DOMRectList
+    range.getBoundingClientRect = () => new DOMRect()
+    const Host = defineComponent({
+      setup() {
+        useKeyboardShortcuts()
+        const picked = { source: { start: 0, end: 5 }, range }
+        return () => h(menu.default, { documentId: shownDocumentId.value!, picked })
+      },
+    })
+
+    const page = mount(Host, { attachTo: document.body })
+    await app.passTime(10)
+    expect(document.body.textContent).toContain('Comment')
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'h', code: 'KeyH', bubbles: true }))
+    await app.passTime(1000)
+
+    expect(usePreferences().documentMarksHidden.value).toBe(true)
+    page.unmount()
+    vi.unstubAllGlobals()
+  })
+
+  it('keeps what was typed into a comment when its card goes and comes back', async () => {
+    const { app } = await worldWithPlanShown()
+    await app.commentOnDocument('Steps', 'Which ones?')
+
+    const card = await mountFirstCard()
+    await card.get('[data-test="Edit"]').trigger('click')
+    await card.get('textarea').setValue('Which ones exactly?')
+    card.unmount()
+
+    const again = await mountFirstCard()
+    expect(again.get('textarea').element.value).toBe('Which ones exactly?')
+    again.unmount()
+  })
+
+  it('keeps the editor open with its text when saving fails', async () => {
+    const { world, app } = await worldWithPlanShown()
+    await app.commentOnDocument('Steps', 'Which ones?')
+    const card = await mountFirstCard()
+    await card.get('[data-test="Edit"]').trigger('click')
+    await card.get('textarea').setValue('Which ones exactly?')
+
+    vi.spyOn(world.db, 'batch').mockRejectedValueOnce(new Error('The disk is full'))
+    await card.get('[data-test="submit"]').trigger('click')
+    await app.passTime(10)
+
+    expect(card.get('textarea').element.value).toBe('Which ones exactly?')
+    expect(app.documentComments()).toMatchObject([{ body: 'Which ones?' }])
+    card.unmount()
+  })
+
+  it('marks nothing for a comment being written once its words moved', async () => {
+    const { world, app } = await worldWithPlanShown()
+    await app.startDocumentComment('Steps', 'Which ones?')
+    const reader = await mountReaderBesideTheList()
+    const placesShown = () =>
+      (reader.getComponent({ name: 'DocumentsCommentedText' }).props('comments') as MarkedComment[])[0]?.places.length
+    expect(placesShown()).toBe(1)
+
+    await app.focus(false)
+    world.documents.files[PLAN] = '# Login plan\n\nA new paragraph.\n\nSteps.'
+    await app.passTime(1000)
+    await app.focus(true)
+
+    expect(placesShown()).toBe(0)
+    reader.unmount()
+  })
 })
+
+/** Only its content, for what needs the app's providers around it. */
+const passThrough = defineComponent({
+  inheritAttrs: false,
+  setup:
+    (_props, { slots }) =>
+    () =>
+      slots.default?.(),
+})
+
+/** The card of the document's first comment, with its menu open and a plain text field for the editor. */
+async function mountFirstCard() {
+  const { useDocuments } = await import('~/composables/useDocuments')
+  const { useDocumentComments } = await import('~/composables/useDocumentComments')
+  const card = (await import('~/components/documents/Comment.vue')) as { default: typeof CommentComponent }
+  const comment = useDocumentComments().commentsOf(useDocuments().shownDocumentId.value!)[0]!
+
+  const Menu = defineComponent({
+    inheritAttrs: false,
+    props: { items: { type: Array as PropType<DropdownMenuItem[]>, required: true } },
+    setup: props => () =>
+      props.items.map(item =>
+        h('button', { 'data-test': item.label, onClick: (event: Event) => item.onSelect?.(event) }),
+      ),
+  })
+  const Editor = defineComponent({
+    inheritAttrs: false,
+    props: { modelValue: { type: String, required: true } },
+    emits: ['update:modelValue', 'submit'],
+    setup:
+      (props, { emit }) =>
+      () => [
+        h('textarea', {
+          value: props.modelValue,
+          onInput: (event: Event) => emit('update:modelValue', (event.target as HTMLTextAreaElement).value),
+        }),
+        h('button', { 'data-test': 'submit', onClick: () => emit('submit') }),
+      ],
+  })
+  return mount(card.default, {
+    props: { comment, selected: false },
+    global: { stubs: { AppTooltip: passThrough, UDropdownMenu: Menu, EditorReplyEditor: Editor } },
+  })
+}
 
 /** The reader as the detail pane shows it beside the list: one per document. Its text and contents are the stories' job. */
 async function mountReaderBesideTheList() {
   const { useDocuments } = await import('~/composables/useDocuments')
   const reader = (await import('~/components/documents/Reader.vue')) as { default: typeof ReaderComponent }
-  const passThrough = defineComponent({
-    inheritAttrs: false,
-    setup:
-      (_props, { slots }) =>
-      () =>
-        slots.default?.(),
-  })
   const Host = defineComponent({
     setup() {
       const { openDocumentId } = useDocuments()

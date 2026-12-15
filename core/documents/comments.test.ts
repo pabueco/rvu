@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest'
 import {
   documentStatus,
   inDocumentOrder,
+  isInPlace,
   newComment,
   placeIn,
   resolved,
   sentInRound,
-  shownPlaces,
   withBody,
   withPlace,
   type CommentPlace,
@@ -86,13 +86,12 @@ describe('sentInRound', () => {
   })
 })
 
-describe('shownPlaces', () => {
-  it('keeps the places whose words are still there', () => {
-    const text = 'counted in Redis'
-    const both = comment('c1', { kind: 'unsent' }, [place(0, 'counted'), place(11, 'Redis')])
+describe('isInPlace', () => {
+  it('tells whether the words are still where they were picked', () => {
+    const redis = place(11, 'Redis')
 
-    expect(shownPlaces(text, both)).toEqual(both.places)
-    expect(shownPlaces('counted in the table', both)).toEqual([place(0, 'counted')])
+    expect(isInPlace('counted in Redis', redis)).toBe(true)
+    expect(isInPlace('now counted in Redis', redis)).toBe(false)
   })
 })
 

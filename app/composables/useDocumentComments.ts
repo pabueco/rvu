@@ -36,6 +36,8 @@ const draft = shallowRef<CommentDraft | null>(null)
 const selectedId = ref<string | null>(null)
 /** The cards folded or unfolded by hand, by comment. */
 const folds = ref<Record<string, boolean>>({})
+/** The text of the comments being edited, by comment. Kept here, as their cards come and go. */
+const edits = ref<Record<string, string>>({})
 
 const saveFailed = (message: string) => `Couldn’t save the comment: ${message}`
 const deleteFailed = (message: string) => `Couldn’t delete the comment: ${message}`
@@ -65,6 +67,17 @@ function toggleFold(id: string) {
   if (comment) folds.value = { ...folds.value, [id]: !isFolded(comment) }
 }
 
+const editOf = (id: string): string | null => edits.value[id] ?? null
+
+function updateEdit(id: string, body: string) {
+  edits.value = { ...edits.value, [id]: body }
+}
+
+function dropEdit(id: string) {
+  const { [id]: _edit, ...otherEdits } = edits.value
+  edits.value = otherEdits
+}
+
 /** Puts changed or new comments in place of what was there, once they're saved. */
 function publish(changed: DocumentComment[]) {
   const ids = new Set(changed.map(comment => comment.id))
@@ -85,11 +98,12 @@ function dropDraft() {
   if (selectedId.value === NEW_COMMENT_ID) selectedId.value = null
 }
 
-/** For stories, which each start with nothing being written, selected or folded. */
+/** For stories, which each start with nothing being written, edited, selected or folded. */
 export function resetDocumentComments() {
   draft.value = null
   selectedId.value = null
   folds.value = {}
+  edits.value = {}
 }
 
 /** The comments on documents: writing and changing them, and handing them to an agent in rounds. */
@@ -153,7 +167,10 @@ export function useDocumentComments() {
 
   async function edit(id: string, body: string) {
     const comment = commentOf(id)
-    if (comment) await attempt(() => save(withBody(comment, body.trim(), nowIso())), saveFailed)
+    if (!comment) return
+
+    const saved = await attempt(() => save(withBody(comment, body.trim(), nowIso())), saveFailed)
+    if (saved) dropEdit(id)
   }
 
   async function resolve(id: string) {
@@ -178,6 +195,7 @@ export function useDocumentComments() {
       await services().store.deleteDocumentComment(documentId, id)
       documentComments.value = documentComments.value.filter(other => other.id !== id)
       if (selectedId.value === id) selectedId.value = null
+      dropEdit(id)
 
       await deleteCommentImages(documentId, commentImageNames(body, documentId))
     }, deleteFailed)
@@ -223,6 +241,9 @@ export function useDocumentComments() {
     dropDraft,
     addDraft,
     addPlace,
+    editOf,
+    updateEdit,
+    dropEdit,
     edit,
     resolve,
     remove,
