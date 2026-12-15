@@ -157,26 +157,34 @@ function replaceText(run: Run, pieces: ElementContent[]) {
   run.parent.children.splice(run.parent.children.indexOf(run.text), 1, ...pieces)
 }
 
-/** Where a comment's card goes when there's no room beside the text: after the block its last place ends in. */
+/**
+ * Where a comment's card goes when there's no room beside the text: after the block its last place ends in, or in a
+ * list after the item, as an item itself.
+ */
 function addInlineSlots(tree: Root, runs: Run[], comments: MarkedComment[]) {
   const slotsAfter = new Map<RootContent | null, Element[]>()
 
   for (const { id, places } of comments) {
     const last = places.at(-1)
-    const block = (last && runs.findLast(run => overlaps(run, last))?.topLevel) ?? null
+    const run = last && runs.findLast(run => overlaps(run, last))
+    const item = run?.blocks.findLast(block => block.tagName === 'li')
+    const block = item ?? run?.topLevel ?? null
     const slot: Element = {
       type: 'element',
-      tagName: 'div',
+      tagName: item ? 'li' : 'div',
       properties: { className: ['doc-inline-comments'], dataComments: id },
       children: [],
     }
     slotsAfter.set(block, [...(slotsAfter.get(block) ?? []), slot])
   }
 
-  tree.children = [
-    ...(slotsAfter.get(null) ?? []),
-    ...tree.children.flatMap(child => [child, ...(slotsAfter.get(child) ?? [])]),
-  ]
+  const addSlots = (parent: Root | Element) => {
+    for (const child of parent.children) if (child.type === 'element') addSlots(child)
+    const children = parent.children.flatMap(child => [child, ...(slotsAfter.get(child) ?? [])])
+    parent.children = children
+  }
+  addSlots(tree)
+  tree.children.unshift(...(slotsAfter.get(null) ?? []))
 }
 
 /**

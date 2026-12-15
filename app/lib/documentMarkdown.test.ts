@@ -143,12 +143,7 @@ describe('source runs', () => {
     for (const run of runs) {
       const source = text.slice(run.start, run.end)
       const aligned = alignToSource(run.text, source)
-      expect(
-        run.text
-          .split('')
-          .map((_, i) => source[aligned[i]!])
-          .join(''),
-      ).toBe(run.text)
+      expect(aligned.map(({ start, end }) => source.slice(start, end)).join('')).toBe(run.text)
     }
     expect(runs.map(run => text.slice(run.start, run.end))).toEqual([
       'Each ',
@@ -267,13 +262,26 @@ describe('comment bands', () => {
 })
 
 describe('room for inline comments', () => {
-  it('follows the whole list a comment ends in', () => {
-    const text = 'Intro.\n\n1. One here.\n2. Two.\n\nOutro.'
-    const root = shown(text, [{ id: 'c1', places: [placeOf(text, 'One')] }])
-    const slot = root.querySelector('.doc-inline-comments')!
+  it('follows the block a comment ends in', () => {
+    const text = 'Intro.\n\nMore.\n\nOutro.'
+    const slot = shown(text, [{ id: 'c1', places: [placeOf(text, 'More')] }]).querySelector('.doc-inline-comments')!
 
     expect(slot.getAttribute('data-comments')).toBe('c1')
-    expect(slot.previousElementSibling?.tagName).toBe('OL')
+    expect(slot.previousElementSibling?.textContent).toBe('More.')
+  })
+
+  it('follows the list item a comment ends in, as an item itself', () => {
+    const text = '1. One here.\n   - Inner one.\n   - Inner two.\n2. Two.'
+    const root = shown(text, [
+      { id: 'c1', places: [placeOf(text, 'One')] },
+      { id: 'c2', places: [placeOf(text, 'Inner one.')] },
+    ])
+    const [inner, outer] = root.querySelectorAll('.doc-inline-comments')
+
+    expect(inner?.matches('ul > li[data-comments="c2"]')).toBe(true)
+    expect(inner?.previousElementSibling?.textContent).toBe('Inner one.')
+    expect(outer?.matches('ol > li[data-comments="c1"]')).toBe(true)
+    expect(outer?.nextElementSibling?.textContent).toBe('Two.')
   })
 
   it('comes first for a comment with no place left, below the title', () => {

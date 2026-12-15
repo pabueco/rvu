@@ -238,8 +238,9 @@
   --mark-bg: transparent;
 }
 
-/* A document's comment without room beside the text, below the block its words end in. The card is the app's, not the text's. */
+/* A document's comment without room beside the text, below the block or list item its words end in. The card is the app's, not the text's. */
 .markdown-document .doc-inline-comments {
+  display: block;
   margin-block: 0.5rem 1rem;
   font-family: var(--font-sans);
   font-size: 1rem;
