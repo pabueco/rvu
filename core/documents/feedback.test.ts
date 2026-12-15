@@ -65,6 +65,12 @@ Revise the file in place. Answer questions in the file, where they belong.
    Why Redis?`)
   })
 
+  it('quotes a paragraph once when two places in it moved', () => {
+    const both = withPlace(comment('a', 'Both?', 'token'), placeOf(text, 'Redis'), 'T2')
+
+    expect(feedbackOn([both], `New.\n\n${text}`).match(/> Each/g)).toHaveLength(1)
+  })
+
   it('shortens a long paragraph whose words moved', () => {
     const steps = comment('a', 'Reorder these.', 'Count requests.')
 

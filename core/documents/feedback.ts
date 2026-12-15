@@ -33,46 +33,38 @@ function namePlace(text: string, place: CommentPlace): string {
   return `${lines}, ${nameWords(place.quote)}`
 }
 
-const quoted = (line: string) => `> ${line}`.trimEnd()
-
-/** The paragraph the words were in, for a place whose words aren't there anymore. */
-function quoteContext({ context }: CommentPlace): string[] {
-  const lines = context.split('\n')
-  if (lines.length <= MAX_QUOTED_LINES) return lines.map(quoted)
-  return [quoted(lines[0]!), `> (${lines.length - 2} more lines)`, quoted(lines.at(-1)!)]
+/** A line to quote. The same one has the same `id`, also from another place. */
+interface QuotedLine {
+  id: string
+  text: string
 }
 
-/** The source lines the places are on, each one once. */
+/** The source lines a place is on, or the paragraph it was in when its words aren't there anymore. */
+function linesToQuote(text: string, place: CommentPlace): QuotedLine[] {
+  if (!isInPlace(text, place)) {
+    return place.context.split('\n').map((line, i) => ({ id: `${place.context}/${i}`, text: line }))
+  }
+
+  const { first, last } = linesOf(text, place)
+  const lines = text.split('\n').slice(first - 1, last)
+  return lines.map((line, i) => ({ id: String(first + i), text: line }))
+}
+
+/** A longer range without the lines between its first and last. */
+function shortened(lines: QuotedLine[]): QuotedLine[] {
+  if (lines.length <= MAX_QUOTED_LINES) return lines
+
+  const first = lines[0]!
+  const last = lines.at(-1)!
+  return [first, { id: `${first.id}–${last.id}`, text: `(${lines.length - 2} more lines)` }, last]
+}
+
+/** What the places are on, each line once. */
 function quoteLines(text: string, places: CommentPlace[]): string[] {
-  const source = text.split('\n')
-  const added = new Set<number>()
-  const quote: string[] = []
+  const quote = new Map<string, string>()
+  for (const line of places.flatMap(place => shortened(linesToQuote(text, place)))) quote.set(line.id, line.text)
 
-  const addLine = (line: number) => {
-    if (added.has(line)) return
-    added.add(line)
-    quote.push(quoted(source[line - 1] ?? ''))
-  }
-
-  for (const place of places) {
-    if (!isInPlace(text, place)) {
-      quote.push(...quoteContext(place))
-      continue
-    }
-
-    const { first, last } = linesOf(text, place)
-    const count = last - first + 1
-
-    if (count > MAX_QUOTED_LINES) {
-      addLine(first)
-      quote.push(`> (${count - 2} more lines)`)
-      addLine(last)
-    } else {
-      for (let line = first; line <= last; line++) addLine(line)
-    }
-  }
-
-  return quote
+  return [...quote.values()].map(line => `> ${line}`.trimEnd())
 }
 
 const capitalize = (sentence: string) => sentence.charAt(0).toUpperCase() + sentence.slice(1)
