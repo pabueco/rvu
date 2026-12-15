@@ -140,9 +140,14 @@ export const MIN_CODE_WIDTH_BESIDE = 560
 type CommentLayout = { placement: 'inline' } | { placement: 'beside'; column: number }
 
 /** On `auto`, the column gives up width before the comments move between the lines. */
-export function commentLayoutFor(setting: CommentPlacement, width: number, wanted: number): CommentLayout {
+export function commentLayoutFor(
+  setting: CommentPlacement,
+  width: number,
+  wanted: number,
+  { gap, minWidth } = { gap: COMMENT_GAP, minWidth: MIN_CODE_WIDTH_BESIDE },
+): CommentLayout {
   if (setting === 'inline') return { placement: 'inline' }
-  const room = width - MIN_CODE_WIDTH_BESIDE - COMMENT_GAP
+  const room = width - minWidth - gap
   if (setting === 'auto' && room < COMMENT_COLUMN.min) return { placement: 'inline' }
   return { placement: 'beside', column: Math.max(COMMENT_COLUMN.min, Math.min(wanted, room)) }
 }

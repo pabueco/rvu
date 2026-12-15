@@ -63,6 +63,9 @@ onUnmounted(() => freeLocalImages())
 
 function onClick(event: MouseEvent) {
   const target = event.target as Element
+  // A comment shown between a document's blocks is markdown of its own.
+  if (target.closest('.markdown-body') !== root.value) return
+
   const image = imageToView(target)
   if (image) {
     // Before the app sends the image's link to the browser.

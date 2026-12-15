@@ -25,7 +25,7 @@ import { documentComments, documents } from './workspace/state'
 /** The comment being written, which is saved once it's added. */
 export interface CommentDraft {
   documentId: string
-  places: CommentPlace[]
+  places: readonly CommentPlace[]
   body: string
 }
 

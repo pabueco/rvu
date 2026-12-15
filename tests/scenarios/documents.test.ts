@@ -526,7 +526,7 @@ async function mountReaderBesideTheList() {
       stubs: {
         AppTooltip: passThrough,
         UDropdownMenu: passThrough,
-        MarkdownBody: true,
+        DocumentsCommentedText: true,
         DocumentsToc: defineComponent({ setup: () => () => h('nav', { 'data-test': 'contents' }) }),
       },
     },

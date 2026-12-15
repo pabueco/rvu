@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
+import { NEW_COMMENT_ID, shownPlaces } from '@core/documents/comments'
 import { documentLink, type DocumentLink } from '@core/documents/links'
 import { agoText } from '@core/domain/preview'
 import { plural } from '@core/domain/words'
 import { nameOf } from '@core/views/fileTree'
+import type { MarkedComment } from '~/lib/documentAnnotations'
 import { renderDocument } from '~/lib/documentMarkdown'
 import { shownReading } from '~/lib/documentReading'
 import { shortcutKeys, type ShortcutId } from '~/lib/shortcuts'
@@ -17,6 +19,7 @@ const props = defineProps<{ documentId: string; full: boolean }>()
 defineSlots<{ bar?: (props: { menu: MenuItem[][] }) => unknown }>()
 
 const documents = useDocuments()
+const { commentsOf, draft } = useDocumentComments()
 const { select } = useWorkspace()
 const { documentReading, contentTextSize, contentMaxWidth } = usePreferences()
 const copy = useCopy()
@@ -25,9 +28,24 @@ const now = useNow(60_000)
 const entry = computed(() => documents.documents.value.find(doc => doc.id === props.documentId) ?? null)
 const content = computed(() => documents.contentOf(props.documentId))
 
+// On its own, so typing the comment doesn't render the document again.
+const draftPlaces = computed(() => (draft.value?.documentId === props.documentId ? draft.value.places : null))
+
+/** The comments with a card, and the places whose words are still where they were. */
+const comments = computed<MarkedComment[]>(() => {
+  if (content.value.state !== 'ready') return []
+
+  const { text } = content.value
+  const written = commentsOf(props.documentId).map(comment => ({ id: comment.id, places: shownPlaces(text, comment) }))
+  if (!draftPlaces.value) return written
+  return [...written, { id: NEW_COMMENT_ID, places: [...draftPlaces.value] }]
+})
+
 const rendered = computed(() => {
   if (!entry.value || content.value.state !== 'ready') return null
-  return renderDocument(content.value.text, entry.value.path)
+
+  const { text } = content.value
+  return { text, ...renderDocument(text, entry.value.path, comments.value) }
 })
 
 const fileName = computed(() => (entry.value ? nameOf(entry.value.path) : ''))
@@ -168,23 +186,17 @@ function follow(link: DocumentLink) {
         class="w-1/4 max-w-fit shrink-0 overflow-x-hidden overflow-y-auto px-4 pt-8 pb-12"
       />
       <div ref="scroller" class="flex-1 min-w-0 overflow-y-auto px-7 pt-8 pb-12" :style="readingStyle">
-        <article v-if="rendered" class="reader-column mx-auto" @click="onClick">
-          <h1 class="reader-title font-bold text-highlighted select-text">{{ title }}</h1>
-          <p class="mt-2 mb-6 text-sm text-muted">{{ facts }}</p>
-          <MarkdownBody :html="rendered.html" variant="document" />
-        </article>
+        <DocumentsCommentedText
+          v-if="rendered"
+          :document-id="documentId"
+          :text="rendered.text"
+          :html="rendered.html"
+          :title="title"
+          :facts="facts"
+          :comments="comments"
+          @click="onClick"
+        />
       </div>
     </div>
   </section>
 </template>
-
-<style scoped>
-.reader-column {
-  max-width: var(--doc-width);
-}
-.reader-title {
-  font-family: var(--doc-heading-font);
-  font-size: calc(var(--doc-size) * 2.25);
-  line-height: 1.25;
-}
-</style>

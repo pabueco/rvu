@@ -1,3 +1,4 @@
+import type { CommentPlacement } from './codeDisplay'
 import { clampSize, CONTENT_MAX_WIDTH, CONTENT_TEXT_SIZE, LINE_SPACING } from './displaySize'
 
 export type FontChoice = 'sans' | 'serif' | 'mono' | { name: string }
@@ -22,6 +23,8 @@ export interface DocumentReading {
   lineSpacing: number
   bodyFont: FontChoice
   headingFont: FontChoice
+  /** Where the comments sit. */
+  comments: CommentPlacement
 }
 
 export const DEFAULT_DOCUMENT_READING: DocumentReading = {
@@ -30,6 +33,7 @@ export const DEFAULT_DOCUMENT_READING: DocumentReading = {
   lineSpacing: LINE_SPACING.default,
   bodyFont: 'sans',
   headingFont: 'sans',
+  comments: 'auto',
 }
 
 /** The reading settings as the reader shows them, ready for CSS. */

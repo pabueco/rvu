@@ -103,7 +103,7 @@ const menu = computed<DropdownMenuItem[]>(() => [
           </AppTooltip>
         </template>
       </EditorReplyEditor>
-      <p v-if="uploading" class="mt-2 text-sm text-muted" role="status">{{ UPLOAD_PENDING_MESSAGE }}</p>
+      <div v-if="uploading" class="mt-2 text-sm text-muted" role="status">{{ UPLOAD_PENDING_MESSAGE }}</div>
     </div>
 
     <template #footer><DocumentsCommentWords :places="comment.places" /></template>

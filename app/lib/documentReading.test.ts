@@ -44,6 +44,7 @@ describe('storedReading', () => {
   it('fills what an older save lacks', () => {
     expect(storedReading({ lineSpacing: 2 })).toEqual({ ...DEFAULT_DOCUMENT_READING, lineSpacing: 2 })
     expect(storedReading(null)).toEqual(DEFAULT_DOCUMENT_READING)
+    expect(storedReading({ lineSpacing: 2 }).comments).toBe('auto')
   })
 })
 

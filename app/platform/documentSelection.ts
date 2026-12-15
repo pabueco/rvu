@@ -1,5 +1,11 @@
 import { alignToSource, sourceBetween, type SourceRange } from '@core/documents/sourceText'
 
+/** Words picked in a document: where they are in its source, and on the page. */
+export interface PickedWords {
+  source: SourceRange
+  range: Range
+}
+
 /** Where in an element's text a range's end sits, or null when it's outside the element. */
 function textIndexIn(element: Element, container: Node, offset: number): number | null {
   if (!element.contains(container)) return null

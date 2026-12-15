@@ -29,6 +29,13 @@ describe('commentLayoutFor', () => {
     expect(commentLayoutFor('auto', 883, 380)).toEqual({ placement: 'inline' })
   })
 
+  it('takes another gap and least width beside the column', () => {
+    const room = { gap: 40, minWidth: 460 }
+
+    expect(commentLayoutFor('auto', 1000, 600, room)).toEqual({ placement: 'beside', column: 500 })
+    expect(commentLayoutFor('auto', 799, 300, room)).toEqual({ placement: 'inline' })
+  })
+
   it('keeps beside at any width, at no less than the narrowest column', () => {
     expect(commentLayoutFor('beside', 500, 380)).toEqual({ placement: 'beside', column: 300 })
   })

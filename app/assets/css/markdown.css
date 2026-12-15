@@ -185,25 +185,6 @@
 }
 
 /*
- * A comment is part of a conversation, not a page: it spaces its blocks as GitHub does, like the
- * description, but its headings stay near the text's size and its rules stay thin.
- */
-.markdown-body.markdown-comment :is(h1, h2, h3, h4, h5, h6) {
-  padding-bottom: 0;
-  border-bottom: 0;
-  font-size: 1em;
-}
-.markdown-body.markdown-comment h1 {
-  font-size: 1.2em;
-}
-.markdown-body.markdown-comment h2 {
-  font-size: 1.1em;
-}
-.markdown-body.markdown-comment hr {
-  height: 1px;
-}
-
-/*
  * A document is a page to read: its size, spacing and fonts come from the reading settings, which the
  * reader sets as these variables. Its headings stand well clear of the text, without GitHub's rules, and
  * stay below the reader's title, as the leading h1 becomes that title.
@@ -233,4 +214,57 @@
 /* Clear of the reader's top edge when the contents or a link scroll to one. */
 .markdown-body.markdown-document :is(h2, h3) {
   scroll-margin-top: 2rem;
+}
+
+/*
+ * The words a comment is on. The shadow reaches a little past the letters without moving them. A band behind
+ * whole blocks is the reader's own.
+ */
+.markdown-document mark[data-comments] {
+  --mark-bg: color-mix(in oklab, var(--ui-draft) 20%, transparent);
+  color: inherit;
+  background: var(--mark-bg);
+  border-radius: 2px;
+  box-shadow: 0 0 0 2px var(--mark-bg);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.markdown-document mark[data-comments].selected {
+  --mark-bg: color-mix(in oklab, var(--ui-draft) 36%, transparent);
+}
+
+/* A document's comment without room beside the text, below the block its words end in. The card is the app's, not the text's. */
+.markdown-document .doc-inline-comments {
+  margin-block: 0.5rem 1rem;
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+/* The cards are beside the text, so the first block is still the first. */
+.markdown-document .doc-inline-comments:empty {
+  display: none;
+}
+.markdown-document > :nth-child(1 of :not(.doc-inline-comments:empty)) {
+  margin-top: 0 !important;
+}
+
+/*
+ * A comment is part of a conversation, not a page: it spaces its blocks as GitHub does, like the
+ * description, but its headings stay near the text's size and its rules stay thin. After the document's
+ * rules, as a comment can sit between a document's blocks.
+ */
+.markdown-body.markdown-comment :is(h1, h2, h3, h4, h5, h6) {
+  padding-bottom: 0;
+  border-bottom: 0;
+  font-family: inherit;
+  font-size: 1em;
+}
+.markdown-body.markdown-comment h1 {
+  font-size: 1.2em;
+}
+.markdown-body.markdown-comment h2 {
+  font-size: 1.1em;
+}
+.markdown-body.markdown-comment hr {
+  height: 1px;
 }
