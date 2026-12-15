@@ -19,7 +19,7 @@ const shown = computed(() =>
     <template #description>
       <span v-if="documentReading.textSize === null">Same as threads</span>
       <template v-else>
-        <span>Threads: {{ contentTextSize }}px</span>
+        <span>Thread text is {{ contentTextSize }}</span>
         <span> · </span>
         <UButton
           label="Use that"
@@ -56,7 +56,7 @@ const shown = computed(() =>
     <template #description>
       <span v-if="documentReading.maxWidth === null">Same as threads</span>
       <template v-else>
-        <span>Threads: {{ contentMaxWidth }}px</span>
+        <span>Thread width is {{ contentMaxWidth }}</span>
         <span> · </span>
         <UButton
           label="Use that"
