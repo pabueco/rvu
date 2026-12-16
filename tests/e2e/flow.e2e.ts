@@ -108,6 +108,37 @@ describe('reply and resolve, end to end', () => {
     expect(discarded?.events.some(e => e.pending)).toBe(false)
   })
 
+  it('a new comment in a review is a pending thread, which can be edited and deleted', async () => {
+    const { pr } = plain(threadsFor(login), 'code')
+    const body = `e2e pending thread ${Date.now()}`
+    const ours = () => threadsFor(login).find(v => v.messages.some(m => m.body?.startsWith(body)))
+
+    const reviewId = await adapter.startPendingReview(pr.nodeId)
+    try {
+      const place = { subject: 'lines', side: 'new', startSide: 'new', start: 1, end: 1 } as const
+      await adapter.addReviewThread(reviewId, { path: 'plain.txt', place, commit: pr.headOid }, body)
+      await engine.refresh(pr.key)
+      expect(ours()).toMatchObject({
+        state: 'pending',
+        thread: { path: 'plain.txt', place, can: { reply: false, resolve: false } },
+        messages: [{ pending: true, remote: { can: { edit: true, delete: true } } }],
+      })
+
+      const remote = ours()!.messages[0]!.remote!
+      await adapter.editMessage(remote, `${body} edited`)
+      await engine.refresh(pr.key)
+      expect(ours()).toMatchObject({ state: 'pending', messages: [{ body: `${body} edited` }] })
+
+      await adapter.deleteMessage(remote)
+      const deleted = await engine.refresh(pr.key)
+      expect(ours()).toBeUndefined()
+      expect(deleted?.events.some(e => e.pending)).toBe(false)
+    } finally {
+      const left = await engine.refresh(pr.key)
+      if (left?.pendingReview) await adapter.deletePendingReview(left.pendingReview.id)
+    }
+  })
+
   it('a main-thread comment shows up as the viewer waiting', async () => {
     const view = plain(threadsFor(login), 'main')
     const body = `e2e main ${Date.now()}`
