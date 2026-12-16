@@ -52,7 +52,8 @@ const inFolder = computed(() => selection.value.kind === 'folder')
             />
           </AppTooltip>
           <template v-else>
-            <ActionsActionMenu :pr="currentPr" />
+            <!-- One per PR, so a menu left open doesn't carry its note and ticks over to the next PR. -->
+            <ActionsRunMenu :key="currentPr.key" :pr="currentPr" />
             <DetailReviewButton v-if="commands.canReview.value" />
           </template>
 

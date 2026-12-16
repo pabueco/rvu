@@ -1,26 +1,15 @@
 import type { ItemRef } from '@core/actions/items'
-import type { Agent } from '@core/agents/agent'
 import { anna, codeThread, commandAction, comment, pr, promptAction, snapshot } from '@core/testing/builders'
 import { describe, expect, it } from 'vitest'
+import { address, CHECKOUT, claude } from './harness/commentedPr'
 import { boot, type App } from './harness/driver'
 import { addRepoToDb, createWorld, type World } from './harness/world'
 
-const CHECKOUT = '/src/r'
 const ON_MAIN = { path: CHECKOUT, head: 'base', branch: 'main' }
 
-const address = promptAction()
 const test = commandAction()
 /** The viewer's own way to check a PR out: an agent that finds a free worktree. */
 const free = promptAction({ id: 'free', name: 'Check out with Claude', prompt: 'Check it out', checksOutPr: true })
-
-const claude: Agent = {
-  id: 'claude',
-  name: 'Claude Code',
-  startCommand: 'claude -p',
-  continueCommand: null,
-  terminalStartCommand: 'claude --session-id "$RVU_SESSION_ID" -- "$RVU_PROMPT"',
-  terminalContinueCommand: null,
-}
 
 /** PR 1 on screen, with a comment that isn't ticked by itself, and PR 2. Neither is checked out. */
 async function openApp() {

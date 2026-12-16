@@ -1,39 +1,15 @@
 import { prEnv } from '@core/actions/env'
 import type { ItemRef } from '@core/actions/items'
 import type { StartOptions } from '@core/actions/run'
-import type { Agent } from '@core/agents/agent'
 import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
 import { describe, expect, it } from 'vitest'
-import {
-  anna,
-  codeThread,
-  commandAction,
-  comment,
-  finding,
-  finishedRun,
-  me,
-  pr,
-  promptAction,
-  snapshot,
-} from '@core/testing/builders'
+import { anna, commandAction, finishedRun, pr, snapshot } from '@core/testing/builders'
+import { CHECKOUT, claude, count, openCommentedApp } from './harness/commentedPr'
 import { boot, MAX_RUNS, type App } from './harness/driver'
-import { addFindingToDb, addRepoToDb, addRunsToDb, createWorld } from './harness/world'
-
-const CHECKOUT = '/src/r'
+import { addRepoToDb, addRunsToDb, createWorld } from './harness/world'
 
 const test = commandAction()
 const watch = commandAction({ id: 'watch', name: 'Watch', command: 'pnpm dev', mode: 'terminal' })
-const address = promptAction()
-const count = commandAction({ id: 'count', name: 'Count', command: 'echo "$RVU_ITEMS" "$RVU_NOTE" | wc' })
-
-const claude: Agent = {
-  id: 'claude',
-  name: 'Claude Code',
-  startCommand: 'claude -p',
-  continueCommand: null,
-  terminalStartCommand: 'claude --session-id "$RVU_SESSION_ID" -- "$RVU_PROMPT"',
-  terminalContinueCommand: null,
-}
 
 /** PR 1 on GitHub, checked out in the repo's checkout, and the actions defined. Opens the app with a checkout set, unless told not to. */
 async function openApp(
@@ -184,43 +160,6 @@ describe('starting a run', () => {
     expect(world.runs.started.map(spec => spec.command)).toEqual(['pnpm test', 'pnpm test --fixed'])
   })
 })
-
-/**
- * PR 1 by anna, checked out, with a comment that needs the viewer, one that waits for anna, and a finding they agreed
- * with. `address` is a prompt for `claude`, and `count` a command that takes everything.
- */
-async function openCommentedApp() {
-  const world = createWorld()
-  const pullRequest = pr(1, { title: 'Fix login' })
-  const answered = codeThread(pullRequest, 'T1', { path: 'a.ts' })
-  const waiting = codeThread(pullRequest, 'T2', { path: 'b.ts' })
-  const seeded = snapshot(pullRequest, {
-    threads: [answered, waiting],
-    events: [
-      comment(answered.key, pullRequest.key, me, '2025-12-31T10:00:00Z', 'Why 42?'),
-      comment(answered.key, pullRequest.key, anna, '2025-12-31T10:05:00Z', 'It is the answer'),
-      comment(waiting.key, pullRequest.key, me, '2025-12-31T10:10:00Z', 'Rename this'),
-    ],
-  })
-  world.github.seed(seeded)
-  world.git.setWorktrees(CHECKOUT, [
-    { path: CHECKOUT, head: 'base', branch: 'main' },
-    { path: '/src/r-1', head: 'h1', branch: 'b1' },
-  ])
-  await addRepoToDb(world, 'o/r')
-  await addFindingToDb(world, finding({ decision: { kind: 'agreed', at: '2025-12-31T11:00:00Z', draft: null } }))
-
-  const app = await boot(world)
-  await app.setCheckout('o/r', CHECKOUT)
-  await app.defineAgents([claude])
-  await app.defineActions([address, count])
-
-  const ticked: ItemRef[] = [
-    { kind: 'comment', key: answered.key },
-    { kind: 'finding', key: 'f1' },
-  ]
-  return { app, world, pullRequest, seeded, answered, waiting, ticked }
-}
 
 /** What `git` says once nothing has the PR checked out. */
 const NOT_CHECKED_OUT = [{ path: CHECKOUT, head: 'base', branch: 'main' }]
