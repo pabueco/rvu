@@ -14,7 +14,7 @@ import {
 } from '@core/documents/comments'
 import { agentFeedback } from '@core/documents/feedback'
 import type { SourceRange } from '@core/documents/sourceText'
-import { documentStatus } from '@core/documents/yourTurn'
+import { commentsToCheck, documentStatus } from '@core/documents/yourTurn'
 import { plural } from '@core/domain/words'
 import { nowIso } from '~/lib/time'
 import { deleteCommentImages } from '~/platform/tauri'
@@ -55,6 +55,12 @@ function commentsOf(documentId: string): DocumentComment[] {
 function statusOf(documentId: string): string {
   const entry = entryOf(documentId)
   return entry ? documentStatus(entry, commentsOn(documentId)) : ''
+}
+
+/** How many of a document's comments had their words changed, for the user to look at. */
+function toCheckCount(documentId: string): number {
+  const entry = entryOf(documentId)
+  return entry ? commentsToCheck(entry, commentsOn(documentId)) : 0
 }
 
 const isFolded = (comment: DocumentComment) => folds.value[comment.id] ?? comment.status.kind === 'resolved'
@@ -219,6 +225,7 @@ export function useDocumentComments() {
     commentsOf,
     commentedTextOf,
     statusOf,
+    toCheckCount,
     unsentCount: (documentId: string) => unsentOf(documentId).length,
     /** What removing the document would lose, or null for nothing. */
     removeWarningFor: (documentId: string) => removeWarning(unsentOf(documentId).length, isWriting(documentId)),

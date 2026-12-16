@@ -6,6 +6,7 @@ import { isLongWaiting } from '@core/views/threadViews'
 const { sidebar, repos, selection, select, folderCounts, waitingThreads, yourMoves } = useWorkspace()
 const { setSidebarHidden, checkouts } = usePreferences()
 const { worktrees } = useWorktrees()
+const { yourTurnCount } = useDocuments()
 const { groups: worktreeGroups } = useWorktreesPage()
 const { writtenDrafts } = useDrafts()
 const { runningCount, unread } = useActionRuns()
@@ -99,14 +100,16 @@ const freeWorktrees = computed(() => worktreeGroups.value.find(g => g.id === 'fr
           @select="select({ kind: 'activity' })"
         />
       </AppTooltip>
-      <AppTooltip :shortcut="[documents.shortcut]" side="right">
+      <AppTooltip :text="navHints.documents(yourTurnCount)" :shortcut="[documents.shortcut]" side="right">
         <SidebarNavRow
           :icon="documents.icon"
           :label="documents.label"
           quiet
           :current="isCurrent(documents.id) || selection.kind === 'document'"
           @select="openFolder(documents.id)"
-        />
+        >
+          <CountBadge v-if="yourTurnCount" :count="yourTurnCount" />
+        </SidebarNavRow>
       </AppTooltip>
       <AppTooltip :text="navHints.actions(runningCount)" :shortcut="[actions.shortcut]" side="right">
         <SidebarNavRow
