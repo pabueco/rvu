@@ -1,4 +1,4 @@
-import { questionAgent } from '@core/agents/agent'
+import { defaultAgent } from '@core/agents/agent'
 import { ANSWER_TOOL, answerForGitHub, answerReply, checkAnswer, parseAnswer } from '@core/agents/answer'
 import {
   answerTurn,
@@ -54,7 +54,7 @@ export type AskBlocker = { message: string; fix: 'checkout' | 'agents' }
 
 const NO_AGENT = 'Add an agent in Settings › Agents to ask questions'
 
-const { agents, questionAgentId, checkouts, notificationSettings, setAgentSegment } = usePreferences()
+const { agents, defaultAgentId, checkouts, notificationSettings, setAgentSegment } = usePreferences()
 const runs = useAgentRuns()
 // Shared and cheap to start, and `isWatched` below needs it before any caller exists.
 const windowFocused = useWindowFocus()
@@ -144,7 +144,7 @@ const watchedUnread = computed(() => conversations.value.filter(c => isWatched(c
 
 function blocker(pr: PullRequest): AskBlocker | null {
   if (!checkouts.value[pr.repo]) return { message: needsCheckout(pr.repo), fix: 'checkout' }
-  if (!questionAgent(agents.value, questionAgentId.value)) return { message: NO_AGENT, fix: 'agents' }
+  if (!defaultAgent(agents.value, defaultAgentId.value)) return { message: NO_AGENT, fix: 'agents' }
   return null
 }
 
@@ -190,7 +190,7 @@ async function schedule(conversationId: string) {
 }
 
 async function startRun(conversation: Conversation, turn: Turn) {
-  const agent = questionAgent(agents.value, questionAgentId.value)
+  const agent = defaultAgent(agents.value, defaultAgentId.value)
   if (!agent) throw new Error(NO_AGENT)
   const pr = useWorkspace().snapshots.value.get(conversation.prKey)?.pr
   if (!pr) throw new Error('That PR isn’t stored any more.')
@@ -348,7 +348,7 @@ function placeOf({ subject, prKey }: Conversation): string {
 function terminalSession(conversationId: string): TerminalSession | null {
   const conversation = find(conversationId)
   const session = conversation && latestSession(conversation)
-  const resumeCommand = agents.value.find(agent => agent.id === session?.agentId)?.terminalCommand
+  const resumeCommand = agents.value.find(agent => agent.id === session?.agentId)?.terminalContinueCommand
   if (!session || !resumeCommand) return null
 
   return { worktree: session.worktree, resumeCommand, sessionId: session.sessionId }

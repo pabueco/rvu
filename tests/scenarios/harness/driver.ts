@@ -331,7 +331,7 @@ export interface App {
   openFolderReview(reviewId: string): Promise<void>
   // Agents
   /** The person's agents, as Settings defines them, and the one questions use. */
-  defineAgents(agents: Agent[], questionAgentId?: string): Promise<void>
+  defineAgents(agents: Agent[], defaultAgentId?: string): Promise<void>
   /**
    * Ask agent on a thread, a finding, a part of the map Breakdown shows, or lines of the new side, of PR
    * `o/r#<number>`. Gives the conversation's id.
@@ -1462,9 +1462,9 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await settle()
     },
     // Agents
-    async defineAgents(agents, questionAgentId) {
+    async defineAgents(agents, defaultAgentId) {
       await preferences.setAgents(agents)
-      if (questionAgentId !== undefined) await preferences.setQuestionAgentId(questionAgentId)
+      if (defaultAgentId !== undefined) await preferences.setDefaultAgentId(defaultAgentId)
       await settle()
     },
     async askAgent(number, subject, question) {

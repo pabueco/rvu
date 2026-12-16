@@ -10,5 +10,6 @@ export const agentWithoutTerminal: Agent = {
   name: 'Script',
   startCommand: './ask-agent.sh',
   continueCommand: null,
-  terminalCommand: null,
+  terminalStartCommand: null,
+  terminalContinueCommand: null,
 }

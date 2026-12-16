@@ -256,7 +256,7 @@ async function stopReview(prKey: string) {
 /** The review's session to continue in a terminal, or null when its agent can't continue one. */
 function terminalSession(reviewId: string): TerminalSession | null {
   const review = find(reviewId)
-  const resumeCommand = agents.value.find(agent => agent.id === review?.agentId)?.terminalCommand
+  const resumeCommand = agents.value.find(agent => agent.id === review?.agentId)?.terminalContinueCommand
   return review && resumeCommand ? { worktree: review.worktree, resumeCommand, sessionId: review.sessionId } : null
 }
 

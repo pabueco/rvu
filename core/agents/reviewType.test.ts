@@ -7,7 +7,8 @@ const opus: Agent = {
   name: 'Claude Code · Opus',
   startCommand: 'claude -p',
   continueCommand: null,
-  terminalCommand: null,
+  terminalStartCommand: null,
+  terminalContinueCommand: null,
 }
 const sonnet: Agent = { ...opus, id: 'sonnet', name: 'Claude Code · Sonnet' }
 const agents = [opus, sonnet]

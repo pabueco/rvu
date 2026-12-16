@@ -11,8 +11,11 @@ export const AGENT_VARIABLES: readonly CommandVariable[] = [
   { name: 'RVU_RUN_DIR', description: 'The PR’s data for this run' },
 ]
 
-/** The terminal command runs outside any one run, so it only knows the session. */
-export const TERMINAL_VARIABLES: readonly CommandVariable[] = AGENT_VARIABLES.slice(0, 1)
+/** What an agent's terminal start command gets: the same, and the prompt to start with. */
+export const TERMINAL_START_VARIABLES: readonly CommandVariable[] = [
+  ...AGENT_VARIABLES,
+  { name: 'RVU_PROMPT', description: 'The prompt to start with' },
+]
 
 /** What the user's command for opening a session in a terminal gets. */
 export const TERMINAL_COMMAND_VARIABLES: readonly CommandVariable[] = [

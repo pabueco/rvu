@@ -31,7 +31,8 @@ const agent: Agent = {
   name: 'A',
   startCommand: 'start',
   continueCommand: 'continue',
-  terminalCommand: null,
+  terminalStartCommand: null,
+  terminalContinueCommand: null,
 }
 const run = (sessionId: string, agentId = 'a') => ({
   agentId,

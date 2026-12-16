@@ -26,14 +26,16 @@ const claude: Agent = {
   name: 'Claude Code',
   startCommand: 'claude -p --session-id "$RVU_SESSION_ID"',
   continueCommand: 'claude -p --resume "$RVU_SESSION_ID"',
-  terminalCommand: null,
+  terminalStartCommand: null,
+  terminalContinueCommand: null,
 }
 const oneShot: Agent = {
   id: 'one-shot',
   name: 'One shot',
   startCommand: 'agent run',
   continueCommand: null,
-  terminalCommand: null,
+  terminalStartCommand: null,
+  terminalContinueCommand: null,
 }
 
 const AT_H1 = 'import { x } from "x"\nconst a = 1\nconst answer = 42\nexport { a }\n'
@@ -630,7 +632,7 @@ describe('using an answer', () => {
 })
 
 describe('continuing a session in a terminal', () => {
-  const withTerminal: Agent = { ...claude, terminalCommand: 'claude --resume "$RVU_SESSION_ID"' }
+  const withTerminal: Agent = { ...claude, terminalContinueCommand: 'claude --resume "$RVU_SESSION_ID"' }
 
   it("copy session command fills in the session in rvu's worktree", async () => {
     const { app, world, first } = await openApp({ agents: [withTerminal] })
@@ -658,7 +660,9 @@ describe('continuing a session in a terminal', () => {
 
     await app.copySessionCommand(id)
 
-    expect(world.copied).toEqual([`cd '${WORKTREE}' && env -u OPENAI_API_KEY codex resume "codex-thread-1"`])
+    expect(world.copied).toEqual([
+      `cd '${WORKTREE}' && env -u OPENAI_API_KEY codex resume -c mcp_servers.rvu.url="$RVU_MCP_URL" "codex-thread-1"`,
+    ])
   })
 
   it('session actions without a terminal command offer only copying', async () => {

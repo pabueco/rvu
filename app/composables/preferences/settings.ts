@@ -1,5 +1,5 @@
 import type { Action } from '@core/actions/action'
-import type { Agent } from '@core/agents/agent'
+import { storedAgents, type Agent } from '@core/agents/agent'
 import type { ReviewType } from '@core/agents/reviewType'
 import { DEFAULT_APPROVAL_RULES } from '@core/domain/approval'
 import type { LinkRule } from '@core/domain/commentLinks'
@@ -92,10 +92,10 @@ export const imageMaxWidthPreference = persistedSetting('imageMaxWidth', IMAGE_M
   normalize: next => clampSize(next, IMAGE_MAX_WIDTH),
 })
 export const showInMenuBarPreference = persistedSetting('showInMenuBar', true)
-export const agentsPreference = persistedSetting<Agent[]>('agents', [])
+export const agentsPreference = persistedSetting<Agent[]>('agents', [], { fromStored: storedAgents })
 export const reviewTypesPreference = persistedSetting<ReviewType[]>('reviewTypes', [])
-/** As picked. Questions use the first agent when it's unset or gone. */
-export const questionAgentPreference = persistedSetting<string | null>('questionAgent', null)
+/** As picked. The default agent is the first one when it's unset or gone. */
+export const defaultAgentPreference = persistedSetting<string | null>('questionAgent', null)
 /** The user's command that opens an agent's session in a terminal. Empty: sessions can only be copied. */
 export const terminalCommandPreference = persistedSetting('terminalCommand', '')
 
@@ -133,7 +133,7 @@ const workspacePreferences = [
   showInMenuBarPreference,
   agentsPreference,
   reviewTypesPreference,
-  questionAgentPreference,
+  defaultAgentPreference,
   terminalCommandPreference,
 ]
 

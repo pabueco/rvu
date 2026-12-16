@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { defaultAgent } from '@core/agents/agent'
 import { reviewTypeSummary } from '@core/agents/reviewType'
 import { TERMINAL_COMMAND_VARIABLES } from '@core/agents/variables'
 import { REVIEW_ICON } from '~/lib/badges'
@@ -9,26 +10,16 @@ const {
   setAgents,
   reviewTypes,
   setReviewTypes,
-  questionAgentId,
-  setQuestionAgentId,
+  defaultAgentId,
+  setDefaultAgentId,
   terminalCommand,
   setTerminalCommand,
 } = usePreferences()
 const { agentEdit, reviewTypeEdit } = useAppDialogs()
 
-const FIRST_AGENT = 'first'
+const agentItems = computed(() => agents.value.map(agent => ({ value: agent.id, label: agent.name })))
 
-/** Agents keep the order they were added in, since "the first agent" answers until one is chosen. */
-const questionItems = computed(() => [
-  { value: FIRST_AGENT, label: 'The first agent' },
-  ...agents.value.map(agent => ({ value: agent.id, label: agent.name })),
-])
-
-const chosen = computed(() =>
-  agents.value.some(agent => agent.id === questionAgentId.value) ? questionAgentId.value! : FIRST_AGENT,
-)
-
-const choose = (value: string) => setQuestionAgentId(value === FIRST_AGENT ? null : value)
+const chosen = computed(() => defaultAgent(agents.value, defaultAgentId.value)?.id)
 
 async function remove(id: string) {
   await setAgents(agents.value.filter(agent => agent.id !== id))
@@ -124,10 +115,16 @@ const { text: terminalText, commit: commitTerminalCommand } = useEditedText(
     </div>
   </SettingsSection>
 
-  <SettingsSection v-if="agents.length" label="Questions">
-    <SettingsRow label="Questions use" description="Answers Ask agent on threads, lines and parts.">
+  <SettingsSection v-if="agents.length" label="Default">
+    <SettingsRow label="Default agent" description="Answers Ask agent and runs prompts.">
       <template #default="{ id }">
-        <USelect :id="id" :model-value="chosen" :items="questionItems" class="w-56" @update:model-value="choose" />
+        <USelect
+          :id="id"
+          :model-value="chosen"
+          :items="agentItems"
+          class="w-56"
+          @update:model-value="setDefaultAgentId"
+        />
       </template>
     </SettingsRow>
   </SettingsSection>

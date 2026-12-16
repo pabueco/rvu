@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { PR_VARIABLES } from '@core/actions/env'
 import { validateAgent, type Agent } from '@core/agents/agent'
-import { AGENT_VARIABLES, TERMINAL_VARIABLES } from '@core/agents/variables'
+import { AGENT_VARIABLES, TERMINAL_START_VARIABLES } from '@core/agents/variables'
 import { AGENT_PRESETS } from '~/lib/agentPresets'
 import { insertAtCursor } from '~/lib/insertAtCursor'
 
@@ -10,11 +10,16 @@ const { agentEdit } = useAppDialogs()
 const { agents, setAgents } = usePreferences()
 const attempt = useAttempt()
 
-type CommandField = 'start' | 'continue' | 'terminal'
+type CommandField = 'start' | 'continue' | 'terminalStart' | 'terminalContinue'
 type Textarea = { textareaRef: HTMLTextAreaElement | null }
 
 const name = ref('')
-const commands = reactive<Record<CommandField, string>>({ start: '', continue: '', terminal: '' })
+const commands = reactive<Record<CommandField, string>>({
+  start: '',
+  continue: '',
+  terminalStart: '',
+  terminalContinue: '',
+})
 /** The example the fields were last filled from, by name. */
 const presetName = ref<string>()
 const saving = ref(false)
@@ -37,34 +42,58 @@ interface Field {
   maxrows: number
 }
 
-/** The three commands' fields, in the order an agent uses them. */
-const fields: Field[] = [
+interface FieldGroup {
+  title: string
+  fields: Field[]
+}
+
+/** The commands' fields: how an agent runs in the background, and how it runs in a terminal. */
+const groups: FieldGroup[] = [
   {
-    key: 'start',
-    label: 'Start command',
-    help: 'Starts a conversation, with the prompt on stdin. Runs with your shell in rvu’s worktree for the PR, or in your own checkout for your PRs.',
-    variables: runVariables,
-    filledIn: undefined,
-    rows: 3,
-    maxrows: 10,
+    title: 'In the background',
+    fields: [
+      {
+        key: 'start',
+        label: 'Start',
+        help: 'Starts a conversation, with the prompt on stdin. Runs with your shell in rvu’s worktree for the PR, or in your own checkout for your PRs.',
+        variables: runVariables,
+        filledIn: undefined,
+        rows: 3,
+        maxrows: 10,
+      },
+      {
+        key: 'continue',
+        label: 'Follow up · optional',
+        help: 'Sends the next message. Without it, each message starts a new session with the conversation so far in its prompt.',
+        variables: runVariables,
+        filledIn: undefined,
+        rows: 3,
+        maxrows: 10,
+      },
+    ],
   },
   {
-    key: 'continue',
-    label: 'Continue command · optional',
-    help: 'Sends the next message. Without it, each message starts a new session with the conversation so far in its prompt.',
-    variables: runVariables,
-    filledIn: undefined,
-    rows: 3,
-    maxrows: 10,
-  },
-  {
-    key: 'terminal',
-    label: 'Terminal command · optional',
-    help: 'Continues the conversation in a terminal, for Copy session command and Continue in terminal.',
-    variables: TERMINAL_VARIABLES,
-    filledIn: 'Filled in as text when you copy or continue a session',
-    rows: 2,
-    maxrows: 6,
+    title: 'In a terminal',
+    fields: [
+      {
+        key: 'terminalStart',
+        label: 'Start · optional',
+        help: 'Starts a conversation you can talk in. The prompt comes as $RVU_PROMPT.',
+        variables: TERMINAL_START_VARIABLES,
+        filledIn: undefined,
+        rows: 2,
+        maxrows: 6,
+      },
+      {
+        key: 'terminalContinue',
+        label: 'Continue · optional',
+        help: 'Continues the conversation, for Copy session command and Continue in terminal.',
+        variables: AGENT_VARIABLES,
+        filledIn: 'Filled in as text when you copy or continue a session',
+        rows: 2,
+        maxrows: 6,
+      },
+    ],
   },
 ]
 
@@ -84,7 +113,8 @@ watch(
     name.value = edit.agent?.name ?? ''
     commands.start = edit.agent?.startCommand ?? ''
     commands.continue = edit.agent?.continueCommand ?? ''
-    commands.terminal = edit.agent?.terminalCommand ?? ''
+    commands.terminalStart = edit.agent?.terminalStartCommand ?? ''
+    commands.terminalContinue = edit.agent?.terminalContinueCommand ?? ''
     presetName.value = undefined
   },
   { immediate: true },
@@ -96,15 +126,22 @@ const presetItems = AGENT_PRESETS.map(preset => ({
   description: preset.description,
 }))
 
-/** Replaces what was typed: the examples sit above the fields, so they're picked before typing. */
+/** Adding replaces what was typed, since the examples sit above the fields. Editing only fills what's empty. */
 function applyPreset(picked: string) {
   const preset = AGENT_PRESETS.find(candidate => candidate.name === picked)
   if (!preset) return
   presetName.value = preset.name
-  name.value = preset.agent.name
-  commands.start = preset.agent.startCommand
-  commands.continue = preset.agent.continueCommand ?? ''
-  commands.terminal = preset.agent.terminalCommand ?? ''
+
+  const example: Record<CommandField, string> = {
+    start: preset.agent.startCommand,
+    continue: preset.agent.continueCommand ?? '',
+    terminalStart: preset.agent.terminalStartCommand ?? '',
+    terminalContinue: preset.agent.terminalContinueCommand ?? '',
+  }
+  if (!editing.value) name.value = preset.agent.name
+  for (const key of Object.keys(example) as CommandField[]) {
+    if (!editing.value || !commands[key].trim()) commands[key] = example[key]
+  }
 }
 
 function insertVariable(field: CommandField, variable: string) {
@@ -125,7 +162,8 @@ const draft = computed<Agent>(() => ({
   name: name.value.trim(),
   startCommand: commands.start,
   continueCommand: optional(commands.continue),
-  terminalCommand: optional(commands.terminal),
+  terminalStartCommand: optional(commands.terminalStart),
+  terminalContinueCommand: optional(commands.terminalContinue),
 }))
 
 const problem = computed(() => validateAgent(draft.value))
@@ -153,11 +191,10 @@ async function save() {
     <template #body>
       <form class="space-y-4" @submit.prevent="save">
         <USelectMenu
-          v-if="!editing"
           :model-value="presetName"
           :items="presetItems"
           value-key="value"
-          placeholder="Start from an example"
+          :placeholder="editing ? 'Fill empty fields from an example…' : 'Start from an example'"
           :search-input="false"
           class="w-full"
           @update:model-value="applyPreset"
@@ -167,27 +204,32 @@ async function save() {
           <UInput v-model="name" class="w-full" placeholder="Claude Code · Opus" autofocus />
         </UFormField>
 
-        <UFormField v-for="field in fields" :key="field.key" :label="field.label" :help="field.help">
-          <template #hint>
-            <ActionsVariablesPopover
-              :variables="field.variables"
-              :filled-in="field.filledIn"
-              @insert="insertVariable(field.key, $event)"
+        <fieldset v-for="group in groups" :key="group.title" class="space-y-4">
+          <legend class="mb-2 text-sm font-medium text-highlighted">
+            {{ group.title }}
+          </legend>
+          <UFormField v-for="field in group.fields" :key="field.key" :label="field.label" :help="field.help">
+            <template #hint>
+              <ActionsVariablesPopover
+                :variables="field.variables"
+                :filled-in="field.filledIn"
+                @insert="insertVariable(field.key, $event)"
+              />
+            </template>
+            <UTextarea
+              :ref="keepInput(field.key)"
+              v-model="commands[field.key]"
+              class="w-full"
+              :ui="{ base: 'font-mono text-xs' }"
+              :rows="field.rows"
+              autoresize
+              :maxrows="field.maxrows"
+              autocapitalize="off"
+              autocomplete="off"
+              spellcheck="false"
             />
-          </template>
-          <UTextarea
-            :ref="keepInput(field.key)"
-            v-model="commands[field.key]"
-            class="w-full"
-            :ui="{ base: 'font-mono text-xs' }"
-            :rows="field.rows"
-            autoresize
-            :maxrows="field.maxrows"
-            autocapitalize="off"
-            autocomplete="off"
-            spellcheck="false"
-          />
-        </UFormField>
+          </UFormField>
+        </fieldset>
 
         <div class="flex items-center justify-between gap-3">
           <p class="text-sm text-muted" role="status">

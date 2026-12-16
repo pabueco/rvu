@@ -3,7 +3,14 @@ import { validateReviewType } from '@core/agents/reviewType'
 import { AGENT_PRESETS } from './agentPresets'
 import { REVIEW_TYPE_PRESETS } from './reviewTypePresets'
 
-const agent = { id: 'a', name: 'A', startCommand: 'x', continueCommand: null, terminalCommand: null }
+const agent = {
+  id: 'a',
+  name: 'A',
+  startCommand: 'x',
+  continueCommand: null,
+  terminalStartCommand: null,
+  terminalContinueCommand: null,
+}
 
 describe('REVIEW_TYPE_PRESETS', () => {
   it('every preset is valid with an agent', () => {

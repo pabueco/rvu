@@ -3,7 +3,7 @@ import { API, WEB, agents, reviewTypes } from '../../../.storybook/fixtures'
 import { withWorkspace } from '../../../.storybook/workspace'
 import {
   agentsPreference,
-  questionAgentPreference,
+  defaultAgentPreference,
   reviewTypesPreference,
   terminalCommandPreference,
 } from '~/composables/preferences/settings'
@@ -29,7 +29,7 @@ export const WithPresets = meta.story({
     withWorkspace({
       setup: () => {
         void agentsPreference.set(agents)
-        void questionAgentPreference.set(agents[1]!.id)
+        void defaultAgentPreference.set(agents[1]!.id)
         void reviewTypesPreference.set(reviewTypes)
       },
     }),

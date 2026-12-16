@@ -2,12 +2,31 @@
 export interface Agent {
   id: string
   name: string
-  /** Starts a conversation, with the prompt on stdin. */
+  /** Background: the prompt comes on stdin. */
   startCommand: string
-  /** Sends the next message. Without it, each message starts a new session. */
+  /** Background: sends the next message. Without it, each message starts a new session. */
   continueCommand: string | null
-  /** Opens the conversation in a terminal. */
-  terminalCommand: string | null
+  /** Terminal: the prompt comes as $RVU_PROMPT. */
+  terminalStartCommand: string | null
+  /** Terminal: continues the conversation. */
+  terminalContinueCommand: string | null
+}
+
+/** An agent saved before it could start in a terminal had one command, which only continued. */
+type StoredAgent = Omit<Agent, 'terminalStartCommand' | 'terminalContinueCommand'> &
+  Partial<Pick<Agent, 'terminalStartCommand' | 'terminalContinueCommand'>> & { terminalCommand?: string | null }
+
+/** Agents as saved by any version. One from before it could start in a terminal can't. */
+export function storedAgents(stored: unknown): Agent[] {
+  if (!Array.isArray(stored)) return []
+
+  return (stored as StoredAgent[]).map(
+    ({ terminalCommand, terminalStartCommand, terminalContinueCommand, ...agent }) => ({
+      ...agent,
+      terminalStartCommand: terminalStartCommand ?? null,
+      terminalContinueCommand: terminalContinueCommand ?? terminalCommand ?? null,
+    }),
+  )
 }
 
 /** What's wrong with an agent, or null when it can be saved. The commands are run as written, so nothing else is checked. */
@@ -18,6 +37,6 @@ export function validateAgent(agent: Agent): string | null {
 }
 
 /** The chosen agent, or the first one when the choice is unset or gone. */
-export function questionAgent(agents: readonly Agent[], chosenId: string | null): Agent | null {
+export function defaultAgent(agents: readonly Agent[], chosenId: string | null): Agent | null {
   return agents.find(agent => agent.id === chosenId) ?? agents[0] ?? null
 }

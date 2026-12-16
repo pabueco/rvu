@@ -19,7 +19,8 @@ const agent: Agent = {
   name: 'Agent A',
   startCommand: 'a start --session "$RVU_SESSION_ID"',
   continueCommand: 'a continue --session "$RVU_SESSION_ID"',
-  terminalCommand: 'a resume "$RVU_SESSION_ID"',
+  terminalStartCommand: null,
+  terminalContinueCommand: 'a resume "$RVU_SESSION_ID"',
 }
 
 const thorough: ReviewType = {
