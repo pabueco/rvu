@@ -1,6 +1,8 @@
 import type { Action } from '@core/actions/action'
 import type { ActionRun } from '@core/actions/run'
+import type { RunState } from '@core/actions/runState'
 import { finishedRun } from '@core/testing/builders'
+import { agents } from './agents'
 import { prs } from './prs'
 import { minutesAgo } from './time'
 
@@ -46,3 +48,20 @@ export const runs: ActionRun[] = [
     readAt: null,
   }),
 ]
+
+const [agent] = agents
+
+/** An agent's session in a terminal on the same PR, still open. */
+export const session: ActionRun = finishedRun('session', minutesAgo(4), {
+  ...onRateLimit,
+  actionId: 'address',
+  actionName: 'Address comments',
+  command: agent!.terminalStartCommand!,
+  mode: 'terminal',
+  agent: { id: agent!.id, name: agent!.name, sessionId: 'session-1' },
+  end: null,
+  readAt: null,
+})
+
+/** What the session says while it waits for a permission. */
+export const asksPermission: RunState = { phase: 'blocked', message: 'approve Bash: pnpm test' }

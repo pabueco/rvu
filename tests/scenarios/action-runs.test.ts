@@ -21,7 +21,7 @@ const watch: Action = {
   name: 'Watch',
   does: 'command',
   command: 'pnpm dev',
-  mode: 'background',
+  mode: 'terminal',
   checksOutPr: false,
   repos: null,
 }
@@ -172,6 +172,99 @@ describe('a run ending', () => {
   })
 })
 
+describe("a session's state", () => {
+  /** A terminal action's run, with nobody looking. */
+  async function openSession() {
+    const { app, world } = await openApp()
+    await app.focus(false)
+    return { app, world, run: await start(app, 'watch') }
+  }
+
+  it('tells you when a session needs you, and stops when it goes on', async () => {
+    const { app, world, run } = await openSession()
+
+    world.runs.report(run.id, 'state=working')
+    world.runs.report(run.id, 'state=blocked:kind=permission')
+    await app.settle()
+    expect(app.runs()[0]).toMatchObject({ status: 'needs_you', unread: true })
+    expect(app.actionsRow()).toEqual({ busy: false, unread: true })
+    expect(world.notifications.map(n => n.title)).toEqual(['Watch needs you'])
+
+    world.runs.report(run.id, 'state=working')
+    await app.settle()
+    expect(app.runs()[0]).toMatchObject({ status: 'running', unread: false })
+    expect(app.actionsRow()).toEqual({ busy: true, unread: false })
+  })
+
+  it('a finished turn nobody saw stays news when the session ends, and is told once', async () => {
+    const { app, world, run } = await openSession()
+
+    world.runs.report(run.id, 'state=working')
+    world.runs.report(run.id, 'state=done')
+    await app.settle()
+    expect(app.runs()[0]).toMatchObject({ status: 'idle', unread: true })
+
+    world.runs.end(run.id, 0)
+    await app.settle()
+    expect(app.runs()[0]).toMatchObject({ status: 'succeeded', unread: true })
+    expect(world.notifications.map(n => n.title)).toEqual(['✓ Watch'])
+  })
+
+  it('quitting a session whose finished turn you saw is no news', async () => {
+    const { app, world, run } = await openSession()
+    await app.openPr(1)
+    world.runs.report(run.id, 'state=done')
+    await app.settle()
+    expect(app.runs()[0]!.unread).toBe(true)
+
+    // Coming back to it is looking at it.
+    await app.focus(true)
+    expect(app.runs()[0]!.unread).toBe(false)
+    await app.focus(false)
+
+    world.runs.end(run.id, 0)
+    await app.settle()
+    expect(app.runs()[0]).toMatchObject({ status: 'succeeded', unread: false })
+    expect(world.notifications.map(n => n.title)).toEqual(['✓ Watch'])
+  })
+
+  it('a session in front of you is no news', async () => {
+    const { app, world } = await openApp()
+    await app.openPr(1)
+    await app.focus(true)
+    const run = await start(app, 'watch')
+
+    world.runs.report(run.id, 'state=blocked')
+    await app.settle()
+
+    expect(app.runs()[0]).toMatchObject({ status: 'needs_you', unread: false })
+    expect(world.notifications).toEqual([])
+  })
+
+  it('a session can be marked as read while it goes on', async () => {
+    const { app, world, run } = await openSession()
+    world.runs.report(run.id, 'state=blocked')
+    await app.settle()
+
+    await app.markRunRead(run.id)
+
+    expect(app.runs()[0]).toMatchObject({ status: 'needs_you', unread: false })
+  })
+
+  it('an ended run takes no state, as when a background job still prints', async () => {
+    const { app, world, run } = await openSession()
+    world.runs.end(run.id, 1)
+    await app.settle()
+    await app.markRunRead(run.id)
+
+    world.runs.report(run.id, 'state=blocked')
+    await app.settle()
+
+    expect(app.runs()[0]).toMatchObject({ status: 'failed', unread: false })
+    expect(world.notifications.map(n => n.title)).toEqual(['✗ Watch failed (exit 1)'])
+  })
+})
+
 describe('dismissing runs', () => {
   it('dismiss and clear finished hide only finished runs', async () => {
     const { app, world } = await openApp()
@@ -211,6 +304,16 @@ describe('after a restart', () => {
     const restarted = await app.restart()
 
     expect(restarted.runs()).toEqual([expect.objectContaining({ id: run.id, status: 'interrupted', unread: false })])
+  })
+
+  it('a session still going has the state it last said', async () => {
+    const { app, world } = await openApp()
+    await start(app, 'watch')
+    world.runs.live[0]!.state = 'state=blocked'
+
+    const restarted = await app.restart()
+
+    expect(restarted.runs()[0]).toMatchObject({ status: 'needs_you', unread: false })
   })
 
   it('a run the host saw end gets its real outcome', async () => {

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { isRunning, isUnread, type ActionRun } from '@core/actions/run'
-import { runCard } from '@core/views/runList'
+import { isRunning, type ActionRun } from '@core/actions/run'
+import { runCard, STATUS_LABELS } from '@core/views/runList'
 
 const props = defineProps<{
   run: ActionRun
@@ -14,17 +14,17 @@ const props = defineProps<{
 }>()
 defineEmits<{ select: [] }>()
 
-const { cancel, dismiss, runAgain, markRead, markUnread, cancelling } = useActionRuns()
+const { cancel, dismiss, runAgain, markRead, markUnread, cancelling, states, hasNews } = useActionRuns()
 const copy = useCopy()
 
-const card = computed(() => runCard(props.run, props.now))
+const card = computed(() => runCard(props.run, states.value.get(props.run.id), hasNews(props.run), props.now))
 const isCancelling = computed(() => cancelling.value.has(props.run.id))
 const nameClass = computed(() => (card.value.unread ? 'font-semibold text-highlighted' : 'font-medium text-default'))
 
 const menu = computed(() => [
   [{ label: 'Run again', icon: 'i-lucide-rotate-cw', onSelect: () => void runAgain(props.run) }],
   [
-    isUnread(props.run)
+    card.value.unread
       ? { label: 'Mark as read', icon: 'i-lucide-mail-open', onSelect: () => void markRead(props.run) }
       : {
           label: 'Mark as unread',
@@ -75,12 +75,19 @@ useScrollIntoView(root, () => props.selected)
           <UnreadDot v-if="card.unread" />
           <span class="truncate" :class="nameClass">{{ card.name }}</span>
           <span v-if="isCancelling" class="shrink-0 text-muted">Cancelling…</span>
+          <span
+            v-else-if="card.status === 'needs_you'"
+            class="shrink-0 text-primary"
+            :title="card.message ?? undefined"
+          >
+            {{ STATUS_LABELS.needs_you }}
+          </span>
           <span v-else-if="card.detail" class="shrink-0 text-error">{{ card.detail }}</span>
           <span class="flex-1" />
           <span class="shrink-0 text-muted tabular-nums">{{ card.time }}</span>
         </span>
       </button>
-      <AppTooltip v-if="card.status === 'running'" text="Cancel">
+      <AppTooltip v-if="isRunning(run)" text="Cancel">
         <UButton
           icon="i-lucide-square"
           size="xs"

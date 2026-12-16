@@ -4,9 +4,9 @@ import { formatElapsed, runCard, STATUS_LABELS } from '@core/views/runList'
 
 const props = defineProps<{ run: ActionRun; now: number }>()
 
-const { cancel, runAgain, cancelling } = useActionRuns()
+const { cancel, runAgain, cancelling, states, hasNews } = useActionRuns()
 
-const card = computed(() => runCard(props.run, props.now))
+const card = computed(() => runCard(props.run, states.value.get(props.run.id), hasNews(props.run), props.now))
 const duration = computed(() => {
   const end = props.run.end ? new Date(props.run.end.at).getTime() : props.now
   return formatElapsed(end - new Date(props.run.startedAt).getTime())

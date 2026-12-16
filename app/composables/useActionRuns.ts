@@ -4,7 +4,6 @@ import {
   endRun,
   failedToStart,
   isRunning,
-  isUnread,
   outcomeOf,
   reconcile,
   runNotification,
@@ -12,7 +11,17 @@ import {
   staleRuns,
   startRun,
   type ActionRun,
+  type LiveRun,
 } from '@core/actions/run'
+import {
+  hasNews,
+  isBusy,
+  newsAfter,
+  readRunState,
+  runStatus,
+  stateNotification,
+  type RunState,
+} from '@core/actions/runState'
 import { repoOfPrKey, type PullRequest } from '@core/domain/types'
 import { matchesRole } from '@core/views/roleFilter'
 import { entryPrKey, folderEntries, panelRuns, prNumberOf } from '@core/views/runList'
@@ -20,7 +29,15 @@ import { groupByStackAndPr } from '@core/views/threadGroups'
 import { unreadMarks } from '@core/views/unread'
 import { disposeTerminal, lastTerminalSize } from '~/platform/terminals'
 import { errorText } from '~/lib/errorText'
-import { onRunEnded, runCancel, runsList, runsPrune, type RunEnded } from '~/platform/runs'
+import {
+  onRunEnded,
+  onRunState,
+  runCancel,
+  runsList,
+  runsPrune,
+  type RunEnded,
+  type RunStateCode,
+} from '~/platform/runs'
 import { nowIso } from '~/lib/time'
 import { actionsPreference, runPanelCollapsedPreference } from './preferences/settings'
 import { allReviews } from './useAgentReviews'
@@ -54,6 +71,10 @@ const selectedRunId = ref<string | null>(null)
 const starting = shallowRef(new Set<string>())
 /** Runs the viewer asked to stop, until they have. */
 const cancelling = shallowRef(new Set<string>())
+/** What the running programs last said about themselves, by run id. One that says nothing has none. */
+const states = shallowRef<ReadonlyMap<string, RunState>>(new Map())
+/** The running sessions that need the viewer or finished their turn, and weren't looked at since. */
+const news = shallowRef<ReadonlySet<string>>(new Set())
 /** A new object each time, so asking twice for the same run still counts. */
 const focusRequest = shallowRef<{ runId: string } | null>(null)
 // Shared and cheap to start, and `watchedRunId` below needs it before any caller exists.
@@ -99,9 +120,11 @@ const folderEntryTree = computed(() => {
     : null
 })
 
-/** Runs and reviews going, for the Actions row's spinner. */
-const runningCount = computed(
-  () => runs.value.filter(isRunning).length + allReviews.value.filter(review => review.status === 'running').length,
+/** Runs and reviews at work, for the Actions row's spinner. A session waiting for the viewer isn't. */
+const busyCount = computed(
+  () =>
+    runs.value.filter(run => isBusy(run, states.value.get(run.id))).length +
+    allReviews.value.filter(review => review.status === 'running').length,
 )
 
 const panelVisible = computed(
@@ -118,7 +141,7 @@ const shownRunId = computed(() => {
 const watchedRunId = computed(() => (windowFocused.value ? shownRunId.value : null))
 
 /** Where unread dots show: the Inbox for threads, and Actions and PR rows for runs and reviews. */
-const unread = computed(() => unreadMarks(useWorkspace().inboxThreads.value, runs.value, allReviews.value))
+const unread = computed(() => unreadMarks(useWorkspace().inboxThreads.value, runs.value, allReviews.value, news.value))
 
 /** Selects the run and brings the panel back, which is where it shows outside the Actions folder. */
 function showRun(run: ActionRun) {
@@ -126,7 +149,18 @@ function showRun(run: ActionRun) {
   if (runPanelCollapsed.value && !inActionsFolder.value) void setRunPanelCollapsed(false)
 }
 
-const markRead = (run: ActionRun) => save([{ ...run, readAt: nowIso() }])
+function setNews(runId: string, isNews: boolean) {
+  const next = new Set(news.value)
+  if (isNews) next.add(runId)
+  else next.delete(runId)
+  news.value = next
+}
+
+/** A running session's news isn't stored, so only an ended run is saved as read. */
+async function markRead(run: ActionRun) {
+  setNews(run.id, false)
+  if (!isRunning(run)) await save([{ ...run, readAt: nowIso() }])
+}
 const markUnread = (run: ActionRun) => save([{ ...run, readAt: null }])
 
 async function dismiss(run: ActionRun) {
@@ -141,32 +175,64 @@ async function clearFinished(prKey: string) {
   for (const run of finished) disposeTerminal(run.id)
 }
 
-async function onEnded({ runId, exitCode, signal }: RunEnded) {
-  await processEnded(runId)
+function setState(runId: string, state: RunState) {
+  states.value = new Map(states.value).set(runId, state)
+}
 
+/** A run that ended takes no state: a job it left in the background can still print one. */
+function onState({ runId, code }: RunStateCode) {
   const run = findRun(runId)
-  if (!run || !isRunning(run)) return
+  const state = readRunState(code)
+  if (!run || !isRunning(run) || !state) return
 
-  const end = outcomeOf({ exitCode, signal }, cancelling.value.has(runId), nowIso())
-  const watched = watchedRunId.value === runId
-  const ended = endRun(run, end, watched)
+  const before = states.value.get(runId)
+  const isNews = newsAfter(news.value.has(runId), before, state, watchedRunId.value === runId)
+  setState(runId, state)
+  setNews(runId, isNews)
+  if (!isNews || before?.phase === state.phase) return
+
+  const notification = stateNotification(run, state, prNumberOf(run.prKey), notificationSettings.value.runs)
+  if (notification) notify(notification)
+}
+
+async function onEnded(ended: RunEnded) {
+  const run = findRun(ended.runId)
+  if (run && isRunning(run)) await recordEnd(run, ended)
+
+  await processEnded(ended.runId)
+}
+
+async function recordEnd(run: ActionRun, exit: RunEnded) {
+  const watched = watchedRunId.value === run.id
+  // Quitting a session that had nothing to do is no news, though a finished turn nobody saw still is.
+  const rested = runStatus(run, states.value.get(run.id)) === 'idle'
+  const known = watched || (rested && !news.value.has(run.id))
+  const ended = endRun(run, outcomeOf(exit, cancelling.value.has(run.id), nowIso()), known)
+  forgetProgress(run.id)
   await save([ended])
 
-  const notification = watched
-    ? null
-    : runNotification(
-        ended,
-        useWorkspace().snapshots.value.get(run.prKey)?.pr.number ?? prNumberOf(run.prKey),
-        notificationSettings.value.runs,
-      )
+  const notification =
+    watched || rested ? null : runNotification(ended, prNumberOf(run.prKey), notificationSettings.value.runs)
   if (notification) notify(notification)
-
-  const next = new Set(cancelling.value)
-  next.delete(runId)
-  cancelling.value = next
 
   // Actions often add worktrees, or commit in them.
   void useWorktrees().refresh(repoOfPrKey(run.prKey))
+}
+
+/** Drops what only a running run has. */
+function forgetProgress(runId: string) {
+  states.value = new Map([...states.value].filter(([id]) => id !== runId))
+  setNews(runId, false)
+  cancelling.value = new Set([...cancelling.value].filter(id => id !== runId))
+}
+
+/** One heard since the host was asked is newer than its answer. */
+function adoptStates(live: LiveRun[]) {
+  for (const { runId, state: code } of live) {
+    const run = findRun(runId)
+    const state = code && readRunState(code)
+    if (run && isRunning(run) && state && !states.value.has(runId)) setState(runId, state)
+  }
 }
 
 /** Pulls in what happened while the page wasn't there, and trims the history. */
@@ -175,11 +241,14 @@ async function load() {
   await actionsPreference.load()
   await runPanelCollapsedPreference.load()
 
-  // Before listing, so an end between the two isn't missed. One before it is in the list.
+  // Before listing, so an end or a state between the two isn't missed. One before it is in the list.
   await onRunEnded(ended => void onEnded(ended))
+  await onRunState(onState)
   runs.value = await store.listRuns()
-  const reconciled = reconcile(runs.value, await runsList(), nowIso())
+  const live = await runsList()
+  const reconciled = reconcile(runs.value, live, nowIso())
   apply(reconciled)
+  adoptStates(live)
   // Panels open with only what's news.
   await save([...reconciled, ...staleRuns(runs.value).map(run => ({ ...run, dismissed: true }))])
 
@@ -205,7 +274,7 @@ function watchSelection() {
   // Coming into view is reading it.
   watch(watchedRunId, id => {
     const run = findRun(id)
-    if (run && isUnread(run)) void markRead(run)
+    if (run && hasNews(run, news.value)) void markRead(run)
   })
 }
 
@@ -353,10 +422,13 @@ export function useActionRuns() {
 
   return {
     runs,
+    states,
+    news,
+    hasNews: (run: ActionRun) => hasNews(run, news.value),
     currentPrRuns,
     folderEntryList,
     folderEntryTree,
-    runningCount,
+    busyCount,
     selectedRunId,
     panelVisible,
     inActionsFolder,

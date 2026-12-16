@@ -1,4 +1,3 @@
-import { isUnread } from '@core/actions/run'
 import type { ThreadView } from '@core/domain/threadView'
 import { draftThreadKey } from '@core/drafts/drafts'
 import { nextMatching, nextNeedingYou, nextUnsettled, stepItem, threadKeyOf } from '@core/views/navigation'
@@ -54,7 +53,7 @@ export function useThreadNavigation() {
   const { setFolderFilter } = usePreferences()
   const { isCollapsed } = useCollapsed()
   const { writtenDrafts, draftTree, openDraft } = useDrafts()
-  const { folderEntryList, folderEntryTree, selectedRunId } = useActionRuns()
+  const { folderEntryList, folderEntryTree, selectedRunId, hasNews } = useActionRuns()
   // On a PR page, the threads the starting point leaves listed, and below its line those it leaves quiet.
   const { groups, belowLine } = useConversationSince()
 
@@ -184,7 +183,7 @@ export function useThreadNavigation() {
       if (next) selectedRunId.value = next.id
     },
     nextUnreadRun: () => {
-      const next = nextMatching(visibleRuns.value, run => run.id, selectedRunId.value, isUnread)
+      const next = nextMatching(visibleRuns.value, run => run.id, selectedRunId.value, hasNews)
       if (next) selectedRunId.value = next.id
     },
     requestReplyFocus,

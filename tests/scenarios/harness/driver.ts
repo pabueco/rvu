@@ -8,7 +8,7 @@ import type { Conversation, QuestionSubject } from '@core/agents/conversation'
 import type { DismissReason, Finding, FindingSection } from '@core/agents/findings'
 import type { Review, ThreadVerdict } from '@core/agents/review'
 import type { ReviewType } from '@core/agents/reviewType'
-import { isUnread, runStatus, type RunStatus } from '@core/actions/run'
+import { runStatus, type RunStatus } from '@core/actions/runState'
 import type { NotificationSettings } from '@core/domain/notifications'
 import { editKey, editTargetOf, isNewComment, newDescriptionTarget, type DraftStatus } from '@core/drafts/drafts'
 import {
@@ -323,7 +323,7 @@ export interface App {
   /** "Clear finished" in the PR's run panel. */
   clearFinished(number: number): Promise<void>
   markRunRead(runId: string): Promise<void>
-  /** The sidebar's Actions row: spinning while a run or review is going, with a dot while one is unread. */
+  /** The sidebar's Actions row: spinning while a run or review is at work, with a dot while one has news. */
   actionsRow(): { busy: boolean; unread: boolean }
   /** What the Actions folder lists, newest first, as `run:<id>` and `review:<id>`. */
   actionsFolder(): string[]
@@ -1423,9 +1423,9 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       actionRuns.runs.value.map(run => ({
         id: run.id,
         actionId: run.actionId,
-        status: runStatus(run),
+        status: runStatus(run, actionRuns.states.value.get(run.id)),
         error: run.end?.status === 'failed' ? run.end.error : null,
-        unread: isUnread(run),
+        unread: actionRuns.hasNews(run),
         dismissed: run.dismissed,
       })),
     async runAgain(runId) {
@@ -1449,7 +1449,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await settle()
     },
     actionsRow: () => ({
-      busy: actionRuns.runningCount.value > 0,
+      busy: actionRuns.busyCount.value > 0,
       unread: actionRuns.unread.value.folders.has('actions'),
     }),
     actionsFolder: () => actionRuns.folderEntryList.value.map(entryKey),

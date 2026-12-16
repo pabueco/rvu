@@ -2,6 +2,7 @@
 import type { Decorator } from '@storybook-vue/nuxt'
 import { h } from 'vue'
 import type { ActionRun } from '@core/actions/run'
+import type { RunState } from '@core/actions/runState'
 import type { Conversation } from '@core/agents/conversation'
 import type { Finding } from '@core/agents/findings'
 import type { Review } from '@core/agents/review'
@@ -59,6 +60,10 @@ export interface WorkspaceSeed {
   mentionables?: Record<string, MentionableUser[]>
   drafts?: Draft[]
   runs?: ActionRun[]
+  /** What running runs last said about themselves, by run id. */
+  runStates?: Record<string, RunState>
+  /** The ids of the running runs with news. */
+  runNews?: string[]
   /** Questions to agents, with their messages. */
   questions?: Conversation[]
   /** Reviews by agents, and what they found. */
@@ -145,7 +150,10 @@ export function resetWorkspace() {
   find.query.value = ''
   useDrafts().drafts.value = new Map()
   usePrSelection().setSelecting(false)
-  useActionRuns().runs.value = []
+  const actionRuns = useActionRuns()
+  actionRuns.runs.value = []
+  actionRuns.states.value = new Map()
+  actionRuns.news.value = new Set()
   setQuestions([])
   const questions = useAgentQuestions()
   questions.selectedId.value = null
@@ -243,6 +251,8 @@ export function seedWorkspace(seed: WorkspaceSeed) {
   if (seed.mentionables) workspace.mentionables.value = seed.mentionables
   if (seed.drafts) useDrafts().drafts.value = new Map(seed.drafts.map(d => [d.threadKey, d]))
   if (seed.runs) useActionRuns().runs.value = seed.runs
+  if (seed.runStates) useActionRuns().states.value = new Map(Object.entries(seed.runStates))
+  if (seed.runNews) useActionRuns().news.value = new Set(seed.runNews)
   if (seed.questions) setQuestions(seed.questions)
   if (seed.reviews) setReviews(seed.reviews)
   if (seed.findings) setFindings(seed.findings)

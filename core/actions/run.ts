@@ -10,8 +10,6 @@ export type RunEnd =
   /** The app quit or crashed while it ran, so how it ended is unknown. */
   | { status: 'interrupted'; at: string }
 
-export type RunStatus = 'running' | RunEnd['status']
-
 /** The agent a run talks to. */
 export interface RunAgent {
   id: string
@@ -71,13 +69,14 @@ export function startRun(run: NewRun, id: string, at: string): ActionRun {
 
 export const isRunning = (run: ActionRun) => run.end === null
 
-export const runStatus = (run: ActionRun): RunStatus => run.end?.status ?? 'running'
-
 export const isUnread = (run: ActionRun) => run.end !== null && run.readAt === null
+
+/** Ctrl+C in the terminal: a shell's code for it, or the signal itself when the program didn't catch it. */
+const wasInterrupted = (exit: RunExit) => exit.exitCode === 130 || Boolean(exit.signal?.startsWith('Interrupt'))
 
 /** What an exit means. A run the viewer cancelled ended because they asked, whatever its code. */
 export function outcomeOf(exit: RunExit, cancelled: boolean, at: string): RunEnd {
-  if (cancelled) return { status: 'cancelled', at }
+  if (cancelled || wasInterrupted(exit)) return { status: 'cancelled', at }
   if (exit.exitCode === 0) return { status: 'succeeded', at }
   return { status: 'failed', at, exitCode: exit.exitCode, error: null }
 }

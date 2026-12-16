@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { isRunning, isUnread } from '@core/actions/run'
+import { isBusy } from '@core/actions/runState'
 import { folderById } from '@core/views/folders'
 import { listenTo } from '~/platform/tauri'
 
@@ -12,7 +12,7 @@ const { selection, currentPr, selectedStack, prTab, stackTab, reload, goBack, go
 const { sidebarHidden, setSidebarHidden, setRunPanelCollapsed, agentSegment } = usePreferences()
 // Up here rather than in the sidebar, so they work while it's hidden.
 const { settingsOpen, helpOpen, shortcutsOpen, addRepoOpen } = useAppDialogs()
-const { currentPrRuns, panelVisible, inActionsFolder } = useActionRuns()
+const { currentPrRuns, panelVisible, inActionsFolder, states, hasNews } = useActionRuns()
 const { prsShown: stackPrsShown } = useStacks()
 const { selectedQuestion } = useAgentQuestions()
 const { selectedFinding } = useAgentFindings()
@@ -20,10 +20,10 @@ const { selectedPart, shownMap } = useAgentParts()
 const { active: onboardingActive } = useOnboarding()
 const { openDocumentId } = useDocuments()
 
-/** For the button that brings the runs back: whether one is going, or is news. */
+/** For the button that brings the runs back: whether one is at work, or has news. */
 const hiddenRuns = computed(() => ({
-  running: currentPrRuns.value.some(isRunning),
-  unread: currentPrRuns.value.some(isUnread),
+  busy: currentPrRuns.value.some(run => isBusy(run, states.value.get(run.id))),
+  unread: currentPrRuns.value.some(hasNews),
 }))
 
 let stopListening: (() => void)[] = []
@@ -138,11 +138,11 @@ const list = computed(() => {
       <ActionsRunPanel v-if="panelVisible" />
       <AppTooltip v-else-if="currentPrRuns.length && !inActionsFolder" shortcut="toggleRunPanel" side="left">
         <UButton
-          :icon="hiddenRuns.running ? 'i-lucide-loader-circle' : 'i-lucide-panel-right-open'"
+          :icon="hiddenRuns.busy ? 'i-lucide-loader-circle' : 'i-lucide-panel-right-open'"
           variant="ghost"
           color="neutral"
           class="absolute bottom-2 right-2 z-10"
-          :ui="{ leadingIcon: hiddenRuns.running ? 'animate-spin' : '' }"
+          :ui="{ leadingIcon: hiddenRuns.busy ? 'animate-spin' : '' }"
           aria-label="Show the runs"
           @click="setRunPanelCollapsed(false)"
         >

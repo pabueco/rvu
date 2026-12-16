@@ -46,24 +46,41 @@ describe('runCard', () => {
   const now = new Date(at(10)).getTime()
 
   it('counts up while running', () => {
-    expect(runCard(run('r', 'p', 9), now)).toEqual({
+    expect(runCard(run('r', 'p', 9), undefined, false, now)).toEqual({
       status: 'running',
       name: 'Run tests',
       detail: null,
+      message: null,
       time: '1:00',
       unread: false,
     })
   })
 
+  it('says what a session needs the viewer for', () => {
+    const blocked = { phase: 'blocked', message: 'approve Bash: touch made.txt' } as const
+    expect(runCard(run('r', 'p', 9), blocked, true, now)).toMatchObject({
+      status: 'needs_you',
+      detail: null,
+      message: 'approve Bash: touch made.txt',
+      time: '1:00',
+      unread: true,
+    })
+  })
+
   it('says how a failure ended, and when', () => {
     const failed = endRun(run('r', 'p', 1), { status: 'failed', at: at(5), exitCode: 1, error: null }, false)
-    expect(runCard(failed, now)).toMatchObject({ status: 'failed', detail: 'exit 1', time: '5m', unread: true })
+    expect(runCard(failed, undefined, true, now)).toMatchObject({
+      status: 'failed',
+      detail: 'exit 1',
+      time: '5m',
+      unread: true,
+    })
     const unstarted = endRun(
       run('r', 'p', 1),
       { status: 'failed', at: at(5), exitCode: null, error: 'no such folder' },
       false,
     )
-    expect(runCard(unstarted, now).detail).toBe('couldn’t start')
+    expect(runCard(unstarted, undefined, true, now).detail).toBe('couldn’t start')
   })
 })
 
@@ -97,6 +114,7 @@ describe('reviewCard', () => {
       status: 'running',
       name: 'Review · Thorough',
       detail: null,
+      message: null,
       time: '1:00',
       unread: false,
     })
@@ -113,6 +131,7 @@ describe('reviewCard', () => {
       status: 'succeeded',
       name: 'Review · Thorough',
       detail: '3 findings to check',
+      message: null,
       time: '5m',
       unread: true,
     })

@@ -9,7 +9,7 @@ const { worktrees } = useWorktrees()
 const { yourTurnCount } = useDocuments()
 const { groups: worktreeGroups } = useWorktreesPage()
 const { writtenDrafts } = useDrafts()
-const { runningCount, unread } = useActionRuns()
+const { busyCount, unread } = useActionRuns()
 const { openSettings, helpOpen, addRepoOpen } = useAppDialogs()
 const now = useNow(60_000)
 
@@ -111,13 +111,13 @@ const freeWorktrees = computed(() => worktreeGroups.value.find(g => g.id === 'fr
           <CountBadge v-if="yourTurnCount" :count="yourTurnCount" />
         </SidebarNavRow>
       </AppTooltip>
-      <AppTooltip :text="navHints.actions(runningCount)" :shortcut="[actions.shortcut]" side="right">
+      <AppTooltip :text="navHints.actions(busyCount)" :shortcut="[actions.shortcut]" side="right">
         <SidebarNavRow
           :icon="actions.icon"
           :label="actions.label"
           quiet
           :current="isCurrent(actions.id)"
-          :busy="runningCount > 0"
+          :busy="busyCount > 0"
           @select="openFolder(actions.id)"
         >
           <UnreadDot v-if="unread.folders.has(actions.id)" />

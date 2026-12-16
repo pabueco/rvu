@@ -1,6 +1,7 @@
 import { shortAgo } from '../domain/preview'
 import type { PrRole } from '../domain/roles'
-import { isUnread, runStatus, type ActionRun, type RunStatus } from '../actions/run'
+import type { ActionRun } from '../actions/run'
+import { runStatus, type RunState, type RunStatus } from '../actions/runState'
 import { isReviewUnread, reviewNews, type Review, type ReviewStatus } from '../agents/review'
 import { filterByRole, roleCounts, type RoleCounts, type RoleFilter } from './roleFilter'
 
@@ -49,7 +50,7 @@ export const entryRoleCounts = (
   roleOf: (prKey: string) => PrRole,
 ): RoleCounts => roleCounts(byPr(runs, reviews), roleOf)
 
-/** The number in a PR key, "owner/name#123", for a run whose PR is no longer cached. */
+/** The number in a PR key, "owner/name#123", which works for a PR that's no longer cached. */
 export const prNumberOf = (prKey: string) => Number(prKey.slice(prKey.lastIndexOf('#') + 1))
 
 export interface RunCardModel {
@@ -57,6 +58,8 @@ export interface RunCardModel {
   name: string
   /** What the status icon can't say, such as the exit code. */
   detail: string | null
+  /** What a session says it's about, such as what it needs the viewer for. */
+  message: string | null
   /** How long it's been running, or how long ago it ended. */
   time: string
   unread: boolean
@@ -80,13 +83,14 @@ function detailOf(run: ActionRun): string | null {
 const timeOf = (startedAt: string, endedAt: string | null, now: number) =>
   endedAt ? shortAgo(endedAt, now) : formatElapsed(now - new Date(startedAt).getTime())
 
-export function runCard(run: ActionRun, now: number): RunCardModel {
+export function runCard(run: ActionRun, state: RunState | undefined, hasNews: boolean, now: number): RunCardModel {
   return {
-    status: runStatus(run),
+    status: runStatus(run, state),
     name: run.actionName,
     detail: detailOf(run),
+    message: state?.message ?? null,
     time: timeOf(run.startedAt, run.end?.at ?? null, now),
-    unread: isUnread(run),
+    unread: hasNews,
   }
 }
 
@@ -112,6 +116,7 @@ export function reviewCard(review: Review, toCheck: number, now: number): RunCar
     status: REVIEW_RUN_STATUSES[review.status],
     name: `Review · ${review.typeName}`,
     detail: reviewDetail(review, toCheck),
+    message: null,
     time: timeOf(review.startedAt, review.endedAt, now),
     unread: isReviewUnread(review),
   }
@@ -119,6 +124,8 @@ export function reviewCard(review: Review, toCheck: number, now: number): RunCar
 
 export const STATUS_LABELS: Record<RunStatus, string> = {
   running: 'Running',
+  needs_you: 'Needs you',
+  idle: 'Idle',
   succeeded: 'Succeeded',
   failed: 'Failed',
   cancelled: 'Cancelled',

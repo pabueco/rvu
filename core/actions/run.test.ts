@@ -58,6 +58,11 @@ describe('outcomeOf', () => {
     })
   })
 
+  it('calls Ctrl+C cancelled, whether the program caught it or not', () => {
+    expect(outcomeOf({ exitCode: 130, signal: null }, false, T1)).toEqual({ status: 'cancelled', at: T1 })
+    expect(outcomeOf({ exitCode: null, signal: 'Interrupt: 2' }, false, T1)).toEqual({ status: 'cancelled', at: T1 })
+  })
+
   it('calls a run the viewer stopped cancelled, whatever it exited with', () => {
     expect(outcomeOf({ exitCode: null, signal: 'Terminated: 15' }, true, T1)).toEqual({ status: 'cancelled', at: T1 })
   })
