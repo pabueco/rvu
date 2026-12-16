@@ -42,6 +42,7 @@ const oneShot: Agent = {
 const AT_H1 = 'import { x } from "x"\nconst a = 1\nconst answer = 42\nexport { a }\n'
 // The push adds a fifth line.
 const AT_H2 = `${AT_H1}const pushed = true\n`
+const LONG_FILE = Array.from({ length: 132 }, (_, index) => `line ${index + 1}`).join('\n')
 
 const goodAnswer = { text: 'It is fine [1].', references: [{ path: 'a.ts', start: 3 }] }
 
@@ -51,7 +52,7 @@ const goodAnswer = { text: 'It is fine [1].', references: [{ path: 'a.ts', start
  * and the agents are set unless told otherwise.
  */
 async function openApp(
-  options: { checkout?: boolean; agents?: Agent[]; unfetched?: string[]; annasPr?: boolean } = {},
+  options: { checkout?: boolean; agents?: Agent[]; unfetched?: string[]; gone?: string[]; annasPr?: boolean } = {},
 ) {
   const world = createWorld()
   // The viewer's own, so its threads are read and Anna's messages need them.
@@ -69,12 +70,14 @@ async function openApp(
   )
   if (options.annasPr) world.github.seed(snapshot(pr(2)))
   const changed = fileChange('a.ts', { patch: '@@ -3 +3 @@\n-const answer = 41\n+const answer = 42' })
+  const renamed = fileChange('new.ts', { previousPath: 'old.ts', status: 'renamed' })
   world.git.setHistory(CHECKOUT, {
     repo: 'o/r',
     parents: { base: [], h1: ['base'], h2: ['h1'], snap: ['h1'] },
-    diffs: { 'base..h1': [changed], 'base..h2': [changed], 'base..snap': [changed] },
-    files: { 'h1:a.ts': AT_H1, 'h2:a.ts': AT_H2 },
+    diffs: { 'base..h1': [changed, renamed], 'base..h2': [changed], 'base..snap': [changed] },
+    files: { 'h1:a.ts': AT_H1, 'h2:a.ts': AT_H2, 'h1:long.ts': LONG_FILE },
     unfetched: options.unfetched ?? [],
+    gone: options.gone ?? [],
   })
   await addRepoToDb(world, 'o/r')
 
@@ -1042,6 +1045,54 @@ describe('snippets', () => {
     }
   })
 
+  it("fetches the commits the checkout doesn't have", async () => {
+    const { app } = await openApp({ unfetched: ['base', 'h1'] })
+
+    expect((await mountSnippet(app, atHead(3))).text()).toContain('Changed in this PR')
+    expect((await mountSnippet(app, atHead(1))).text()).toContain('Not changed')
+  })
+
+  it("isn't available when GitHub doesn't serve its commits any more", async () => {
+    const { app } = await openApp({ gone: ['h1'] })
+
+    expect((await mountSnippet(app, atHead(3))).text()).toContain('Code not available')
+  })
+
+  it('finds lines before the PR by the path a renamed file had then', async () => {
+    const { app } = await openApp()
+    const snippet = await mountSnippet(app, { path: 'old.ts', at: 'base', start: 1, end: 1 })
+
+    expect(snippet.text()).toContain('Changed in this PR')
+    expect(snippet.getComponent({ name: 'DetailDiffHunk' }).props('hunk')).toContain('-old')
+  })
+
+  it('cuts off more than 40 lines, with a button below them that shows the rest', async () => {
+    const { app } = await openApp()
+    const CodeDiff = defineComponent({
+      props: { patch: { type: String, default: '' } },
+      setup:
+        (props, { slots }) =>
+        () =>
+          h('figure', [slots.default?.(), h('pre', props.patch), slots.footer?.()]),
+    })
+    const module = (await import('~/components/agent/Snippet.vue')) as { default: typeof SnippetComponent }
+    const snippet = mount(module.default, {
+      props: { lines: { path: 'long.ts', at: 'head', start: 1, end: 132 }, repo: 'o/r', base: 'base', head: 'h1' },
+      global: { stubs: { CodeDiff, CodePath: true, PrStats: true, UIcon: true } },
+    })
+    await app.settle()
+    const code = () => snippet.get('pre').text()
+    const button = () => snippet.get('pre + button')
+
+    expect(code()).toContain('line 40')
+    expect(code()).not.toContain('line 41')
+    expect(button().text()).toBe('Show all 132 lines')
+
+    await button().trigger('click')
+
+    expect(code()).toContain('line 132')
+  })
+
   it('the same lines again keep their code on screen', async () => {
     const { app } = await openApp()
     const snippet = await mountSnippet(app, atHead(1))
@@ -1053,7 +1104,9 @@ describe('snippets', () => {
 })
 
 describe('references', () => {
-  async function mountReferences(references: Reference[]) {
+  const atH1 = { base: 'base', head: 'h1' }
+
+  async function mountReferences(app: App, references: Reference[], code: { base: string; head: string } | null) {
     const module = (await import('~/components/agent/References.vue')) as { default: typeof ReferencesComponent }
     const LinkButton = defineComponent({
       props: { label: { type: String, default: '' } },
@@ -1063,21 +1116,27 @@ describe('references', () => {
         () =>
           h('button', { onClick: () => emit('click') }, props.label),
     })
-    return mount(module.default, {
-      props: { references, prKey: 'o/r#1', code: { base: 'base', head: 'h1' } },
+    const list = mount(module.default, {
+      props: { references, prKey: 'o/r#1', code },
       shallow: true,
       global: { stubs: { UButton: LinkButton } },
     })
+    await app.settle()
+    return list
   }
 
   it('a comment opens in its thread and a file in Files, each under its number', async () => {
     const { app, second } = await openApp()
     await app.openPr(1)
     await app.showTab('agent')
-    const list = await mountReferences([
-      { kind: 'comment', threadKey: second.key },
-      { kind: 'file', path: 'a.ts' },
-    ])
+    const list = await mountReferences(
+      app,
+      [
+        { kind: 'comment', threadKey: second.key },
+        { kind: 'file', path: 'a.ts' },
+      ],
+      atH1,
+    )
     expect(list.findAll('li').map(item => item.text())).toEqual(["[1]anna's thread · a.ts:1", '[2]a.ts'])
     const [comment, file] = list.findAll('button')
 
@@ -1091,16 +1150,30 @@ describe('references', () => {
   })
 
   it('a comment that is gone, and an item, are only text', async () => {
-    await openApp()
-    const list = await mountReferences([
-      { kind: 'comment', threadKey: 'o/r#1:t:gone' },
-      { kind: 'item', itemKey: 'i2' },
-    ])
+    const { app } = await openApp()
+    const list = await mountReferences(
+      app,
+      [
+        { kind: 'comment', threadKey: 'o/r#1:t:gone' },
+        { kind: 'item', itemKey: 'i2' },
+      ],
+      atH1,
+    )
 
     expect(list.findAll('li').map(item => item.text())).toEqual([
       '[1]A comment that isn’t there any more',
       '[2]Item i2',
     ])
     expect(list.findAll('button')).toEqual([])
+  })
+
+  it("a file Files doesn't list is only its path", async () => {
+    const { app } = await openApp()
+    const unchanged = await mountReferences(app, [{ kind: 'file', path: 'other.ts' }], atH1)
+    const withoutCode = await mountReferences(app, [{ kind: 'file', path: 'a.ts' }], null)
+    const unreadable = await mountReferences(app, [{ kind: 'file', path: 'a.ts' }], { base: 'base', head: 'nowhere' })
+
+    expect([unchanged, withoutCode, unreadable].map(list => list.text())).toEqual(['[1]other.ts', '[1]a.ts', '[1]a.ts'])
+    for (const list of [unchanged, withoutCode, unreadable]) expect(list.find('button').exists()).toBe(false)
   })
 })

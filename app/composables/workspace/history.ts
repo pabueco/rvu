@@ -129,13 +129,16 @@ export function historyOf(repo: string): CheckoutHistory {
 
 type Commits = Pick<CodeVersion, 'base' | 'head'>
 
+/** What the PR changed, as of the commits an agent read. They're fetched first. */
+export async function changesIn(repo: string, { base, head }: Commits): Promise<FileChange[]> {
+  const history = historyOf(repo)
+  await history.ensure([base, head])
+  return history.diff(base, head)
+}
+
 /** The PR's diff clipped to these lines. Null when it changed none of them. */
-async function changedHunk(
-  repo: string,
-  { base, head }: Commits,
-  { path, at, start, end }: CodeLines,
-): Promise<string | null> {
-  const files = await historyOf(repo).diff(base, head)
+async function changedHunk(repo: string, code: Commits, { path, at, start, end }: CodeLines): Promise<string | null> {
+  const files = await changesIn(repo, code)
   const pathThen = (file: FileChange) => (at === 'base' && file.previousPath) || file.path
   const patch = files.find(file => pathThen(file) === path)?.patch
   const hunk = patch ? clipPatch(patch, at === 'head' ? 'new' : 'old', start, end) : null

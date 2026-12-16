@@ -3,6 +3,7 @@ import type { CodeLines, CodeVersion, Reference } from '@core/agents/references'
 import { subjectLabel } from '@core/agents/subject'
 import { pathWithLines } from '@core/domain/codeLocation'
 import { repoOfPrKey } from '@core/domain/types'
+import { changesIn } from '~/composables/workspace/history'
 
 /** What an agent points at, under the numbers its text names them by: code as snippets, the rest as links. */
 const props = defineProps<{
@@ -14,6 +15,23 @@ const props = defineProps<{
 
 const { findThread, openThread } = useWorkspace()
 const { openFileIn } = useFiles()
+
+const repo = computed(() => repoOfPrKey(props.prKey))
+
+/** The files the PR changed, which are the ones Files lists. None until they're read, or when they can't be. */
+const changedPaths = shallowRef<ReadonlySet<string>>(new Set())
+watch(
+  [repo, () => props.code?.base, () => props.code?.head],
+  async ([repo, base, head]) => {
+    changedPaths.value = new Set()
+    if (!base || !head) return
+
+    const files = await changesIn(repo, { base, head }).catch(() => [])
+    const isCurrent = props.code?.base === base && props.code.head === head
+    if (isCurrent) changedPaths.value = new Set(files.map(file => file.path))
+  },
+  { immediate: true },
+)
 
 type Shown =
   | { kind: 'code'; lines: CodeLines; base: string; head: string }
@@ -29,6 +47,8 @@ function shownOf(reference: Reference): Shown {
         : { kind: 'text', text: pathWithLines(reference.path, reference) }
 
     case 'file':
+      if (!changedPaths.value.has(reference.path)) return { kind: 'text', text: reference.path }
+
       return {
         kind: 'link',
         icon: 'i-lucide-file',
@@ -53,7 +73,6 @@ function shownOf(reference: Reference): Shown {
   }
 }
 
-const repo = computed(() => repoOfPrKey(props.prKey))
 const shown = computed(() => props.references.map(shownOf))
 </script>
 

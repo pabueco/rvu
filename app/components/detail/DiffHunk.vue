@@ -45,6 +45,9 @@ const patch = computed(() =>
   }),
 )
 
+/** The button goes where lines are cut off: below the code for its start, above it for its end. */
+const buttonSlot = computed(() => (props.fold === 'start' ? 'footer' : 'default'))
+
 const highlight = computed(() => {
   const span = lineSpan(props.range)
   return span && { side: 'new' as const, ...span }
@@ -53,15 +56,17 @@ const highlight = computed(() => {
 
 <template>
   <CodeDiff :label="label" :patch="patch" :highlight="highlight" :unified="unified">
-    <!-- Looks like the diff's own separators, which show hidden lines in the Files tab. -->
-    <button
-      v-if="bodyCount > visibleLines"
-      type="button"
-      class="w-full flex items-center gap-1.5 px-2 py-1 text-left text-xs bg-elevated text-dimmed hover:text-toned"
-      @click="expanded = !expanded"
-    >
-      <UIcon :name="expanded ? 'i-lucide-fold-vertical' : 'i-lucide-unfold-vertical'" class="size-3.5 shrink-0" />
-      {{ expanded ? 'Show fewer lines' : `Show all ${bodyCount} lines` }}
-    </button>
+    <template #[buttonSlot]>
+      <!-- Looks like the diff's own separators, which show hidden lines in the Files tab. -->
+      <button
+        v-if="bodyCount > visibleLines"
+        type="button"
+        class="w-full flex items-center gap-1.5 px-2 py-1 text-left text-xs bg-elevated text-dimmed hover:text-toned"
+        @click="expanded = !expanded"
+      >
+        <UIcon :name="expanded ? 'i-lucide-fold-vertical' : 'i-lucide-unfold-vertical'" class="size-3.5 shrink-0" />
+        {{ expanded ? 'Show fewer lines' : `Show all ${bodyCount} lines` }}
+      </button>
+    </template>
   </CodeDiff>
 </template>

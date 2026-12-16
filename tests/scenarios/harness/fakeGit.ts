@@ -205,7 +205,9 @@ export class FakeGit {
   // fallow-ignore-next-line unused-class-member
   diff(checkout: string, from: string, to: string): string | null {
     this.count('diff')
-    const scripted = this.histories.get(checkout)?.diffs[`${from}..${to}`]
+    const history = this.histories.get(checkout)
+    if (history?.missing.has(from) || history?.missing.has(to)) return null
+    const scripted = history?.diffs[`${from}..${to}`]
     if (scripted) return gitDiffOutput(scripted)
     const local = this.inCheckout(checkout).find(b => b.mergeBase === from && b.tip === to)
     return local ? gitDiffOutput(local.files) : null
