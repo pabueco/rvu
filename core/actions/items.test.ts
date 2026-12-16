@@ -82,6 +82,12 @@ describe('pickableItems', () => {
     expect(main).toMatchObject({ author: 'anna', place: 'Main thread', preview: 'Second' })
   })
 
+  it('lists a main thread only the viewer wrote in, with their last message', () => {
+    const [main] = pickableItems([threadView('main', { kind: 'main', messages: [message('m1', 'me', 'Mine')] })], [])
+
+    expect(main).toMatchObject({ ticked: false, author: 'me', preview: 'Mine' })
+  })
+
   it('names a review thread', () => {
     const [review] = pickableItems([threadView('r1', { kind: 'review_summary', state: 'waiting' })], [])
 

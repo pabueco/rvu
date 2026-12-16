@@ -3,6 +3,7 @@ import { sectionOf, sortFindings, type Finding } from '../agents/findings'
 import { previewOf } from '../domain/preview'
 import { fileOf } from '../domain/threadActivity'
 import type { ThreadView } from '../domain/threadView'
+import type { ThreadRecord } from '../domain/types'
 
 /** A comment or finding an action was given to work on. */
 export interface ItemRef {
@@ -33,6 +34,12 @@ export const itemId = (ref: ItemRef): string => `${ref.kind}:${ref.key}`
 
 const SECTION_ORDER = Object.keys(ITEM_SECTIONS) as ItemSection[]
 
+function placeOf(thread: ThreadRecord): string {
+  if (thread.kind === 'code') return fileOf(thread) ?? 'a file'
+
+  return thread.kind === 'review_summary' ? 'Review' : 'Main thread'
+}
+
 function commentItem(view: ThreadView): PickableItem | null {
   const { thread } = view
   if (thread.kind === 'description' || view.state === 'done' || view.state === 'resolved') return null
@@ -46,7 +53,7 @@ function commentItem(view: ThreadView): PickableItem | null {
     section: 'comments',
     ticked: thread.kind === 'code' && view.state === 'needs_you',
     author: shown.actor?.login ?? null,
-    place: fileOf(thread) ?? (thread.kind === 'review_summary' ? 'Review' : 'Main thread'),
+    place: placeOf(thread),
     preview: previewOf(shown.body),
   }
 }
@@ -66,15 +73,19 @@ function findingItem(finding: Finding): PickableItem | null {
 }
 
 /**
- * What an action can take along from one PR, in the list's order, and which of it starts ticked: the
- * code comments that need you and the findings the user agreed with. A comment whose code changed
- * since is Addressed, so it isn't ticked.
+ * What an action can take along from a PR, in the list's order, and which of it starts ticked: the
+ * code comments in state needs_you and the findings the user agreed with. A thread whose code
+ * changed is in state addressed, not needs_you, so the state alone keeps it unticked. Takes all of
+ * the PR's views and findings, not a filtered list.
  */
 export function pickableItems(views: readonly ThreadView[], findings: readonly Finding[]): PickableItem[] {
   const items = [...views.map(commentItem), ...sortFindings(findings).map(findingItem)].filter(
     (item): item is PickableItem => item !== null,
   )
 
-  const rank = (item: PickableItem) => SECTION_ORDER.indexOf(item.section) * 2 + (item.ticked ? 0 : 1)
-  return items.sort((a, b) => rank(a) - rank(b))
+  const bySection = (a: PickableItem, b: PickableItem) =>
+    SECTION_ORDER.indexOf(a.section) - SECTION_ORDER.indexOf(b.section)
+  const tickedFirst = (a: PickableItem, b: PickableItem) => Number(b.ticked) - Number(a.ticked)
+
+  return items.sort((a, b) => bySection(a, b) || tickedFirst(a, b))
 }
