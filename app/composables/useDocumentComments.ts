@@ -10,7 +10,6 @@ import {
   sentInRound,
   withBody,
   withPlace,
-  type CommentPlace,
   type DocumentComment,
 } from '@core/documents/comments'
 import { agentFeedback } from '@core/documents/feedback'
@@ -90,11 +89,6 @@ export function useDocumentComments() {
     return content.state === 'ready' ? content.text : null
   }
 
-  function placeOn(documentId: string, range: SourceRange): CommentPlace | null {
-    const text = textOf(documentId)
-    return text === null ? null : placeIn(text, range)
-  }
-
   /** Saves a comment with words just picked, and the text they're in. */
   async function savePicked(comment: DocumentComment) {
     const seenText = textOf(comment.documentId)
@@ -104,7 +98,8 @@ export function useDocumentComments() {
 
   /** Starts a comment on the words picked, or goes to the one being written. Hidden comments show again for it. */
   function start(documentId: string, range: SourceRange) {
-    const place = placeOn(documentId, range)
+    const text = textOf(documentId)
+    const place = text === null ? null : placeIn(text, range)
     if (!place) return
 
     startDraft(documentId, place)
@@ -128,10 +123,13 @@ export function useDocumentComments() {
 
   async function addPlace(commentId: string, range: SourceRange) {
     const comment = commentOf(commentId)
-    const place = comment && placeOn(comment.documentId, range)
+    const text = comment ? textOf(comment.documentId) : null
+    if (!comment || text === null) return
+
+    const place = placeIn(text, range)
     if (!place) return
 
-    await attempt(() => savePicked(withPlace(comment, place, nowIso())), saveFailed)
+    await attempt(() => savePicked(withPlace(comment, text, place, nowIso())), saveFailed)
     selectedId.value = commentId
     void setDocumentMarksHidden(false)
   }
@@ -140,7 +138,8 @@ export function useDocumentComments() {
     const comment = commentOf(id)
     if (!comment) return
 
-    const saved = await attempt(() => save(withBody(comment, body.trim(), nowIso())), saveFailed)
+    const text = entryOf(comment.documentId)?.seenText ?? ''
+    const saved = await attempt(() => save(withBody(comment, text, body.trim(), nowIso())), saveFailed)
     if (saved) dropEdit(id)
   }
 

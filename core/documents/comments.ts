@@ -1,3 +1,5 @@
+import type { ChangeSet } from '@codemirror/state'
+import { carryRange, sameWords, textChanges } from './changes'
 import { blockAround, type SourceRange } from './sourceText'
 
 /** Words a comment is on, as offsets into the document's markdown source. */
@@ -62,18 +64,30 @@ export function newComment(input: {
   }
 }
 
-/** Unsent again, so the new text goes out in the next round. */
-export const withBody = (comment: DocumentComment, body: string, now: string): DocumentComment => ({
+/** Its words were deleted. It stays where they were. */
+export const isGone = (place: SourceRange): boolean => place.start === place.end
+
+/** With the words as they are now, which the agent gets next. A place that's gone keeps the ones it had. */
+const placeNow = (text: string, place: CommentPlace): CommentPlace => placeIn(text, place) ?? place
+
+/** Unsent again, so the new body goes out in the next round. `text` is the document's. */
+export const withBody = (comment: DocumentComment, text: string, body: string, now: string): DocumentComment => ({
   ...comment,
   body,
+  places: comment.places.map(place => placeNow(text, place)),
   status: { kind: 'unsent' },
   updatedAt: now,
 })
 
-/** Unsent again, as what the comment is about changed. */
-export const withPlace = (comment: DocumentComment, place: CommentPlace, now: string): DocumentComment => ({
+/** Unsent again, as what the comment is about changed. `text` is the document's. */
+export const withPlace = (
+  comment: DocumentComment,
+  text: string,
+  place: CommentPlace,
+  now: string,
+): DocumentComment => ({
   ...comment,
-  places: [...comment.places, place].sort(byStart),
+  places: [...comment.places.map(old => placeNow(text, old)), place].sort(byStart),
   status: { kind: 'unsent' },
   updatedAt: now,
 })
@@ -89,6 +103,55 @@ export function sentInRound(comments: DocumentComment[], round: number, now: str
   return comments
     .filter(comment => comment.status.kind === 'unsent')
     .map(comment => ({ ...comment, status: { kind: 'sent', round }, updatedAt: now }))
+}
+
+/** A document's new text, and how it came from the one before. */
+export interface Revision {
+  text: string
+  before: string
+  changes: ChangeSet
+}
+
+export const revisionOf = (before: string, text: string): Revision => ({
+  text,
+  before,
+  changes: textChanges(before, text),
+})
+
+/**
+ * A place in the document's new text. `follows`: the quote is what the words are now, as the agent hasn't had them
+ * yet. Otherwise it stays what the agent was told.
+ */
+export function carriedPlace(place: CommentPlace, revision: Revision, follows: boolean): CommentPlace {
+  const { text, before, changes } = revision
+  const isThere = !follows || before.slice(place.start, place.end) === place.quote
+  const range = carryRange(place, changes)
+  const carried = isThere ? placeIn(text, range) : null
+
+  if (!carried) return { ...place, start: range.start, end: range.start }
+  return follows ? carried : { ...place, start: carried.start, end: carried.end }
+}
+
+export const carriedComment = (comment: DocumentComment, revision: Revision): DocumentComment => ({
+  ...comment,
+  places: comment.places.map(place => carriedPlace(place, revision, comment.status.kind === 'unsent')),
+})
+
+/** What happened to the words a comment is on. */
+export type WordsState = 'same' | 'changed' | 'gone'
+
+export function placeState(text: string, place: CommentPlace): WordsState {
+  if (isGone(place)) return 'gone'
+  return sameWords(text.slice(place.start, place.end), place.quote) ? 'same' : 'changed'
+}
+
+/** Since the agent was told, so an unsent comment's words are the same until all of them are gone. */
+export function wordsState(text: string, comment: DocumentComment): WordsState {
+  const states = comment.places.map(place => placeState(text, place))
+
+  if (states.every(state => state === 'gone')) return 'gone'
+  if (comment.status.kind === 'unsent') return 'same'
+  return states.every(state => state === 'same') ? 'same' : 'changed'
 }
 
 /** Whether the words are still where they were picked, as the file may have been revised since. */

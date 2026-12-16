@@ -26,6 +26,7 @@ describe('agentFeedback', () => {
         'Make the limit a setting.\n![shot](</Users/you/Library/Application Support/rvu/documents/d1/a.png>)',
         '10 exports a minute',
       ),
+      text,
       placeOf(text, 'lives in `rateLimit.ts`'),
       'T2',
     )
@@ -66,7 +67,7 @@ Revise the file in place. Answer questions in the file, where they belong.
   })
 
   it('quotes a paragraph once when two places in it moved', () => {
-    const both = withPlace(comment('a', 'Both?', 'token'), placeOf(text, 'Redis'), 'T2')
+    const both = withPlace(comment('a', 'Both?', 'token'), text, placeOf(text, 'Redis'), 'T2')
 
     expect(feedbackOn([both], `New.\n\n${text}`).match(/> Each/g)).toHaveLength(1)
   })
@@ -83,7 +84,7 @@ Revise the file in place. Answer questions in the file, where they belong.
   })
 
   it('quotes a line once when two places are on it', () => {
-    const both = withPlace(comment('a', 'Both?', 'token'), placeOf(text, 'Redis'), 'T2')
+    const both = withPlace(comment('a', 'Both?', 'token'), text, placeOf(text, 'Redis'), 'T2')
 
     expect(feedbackOn([both])).toContain(
       '1. Line 3, “token”; line 3, “Redis”\n   > Each **token** gets 10 exports a minute, counted in Redis.\n\n   Both?\n',
