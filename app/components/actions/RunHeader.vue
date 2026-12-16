@@ -7,7 +7,8 @@ import { CONTINUE_ICON } from '~/lib/badges'
 const props = defineProps<{ run: ActionRun; now: number }>()
 
 const { cancel, cancelling, states, hasNews } = useActionRuns()
-const { runAgain, canRunAgain, continueSession } = usePrActions()
+const { runAgain, canRunAgain } = usePrActions()
+const { continueSession } = useSessionActions()
 const { agents } = usePreferences()
 const { isOwnCopy } = useWorktrees()
 

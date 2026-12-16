@@ -22,9 +22,6 @@ export interface ProcessStart {
   onStart?: () => boolean
 }
 
-/** The token in each run's address, while it's open. */
-const tokens = new Map<string, string>()
-
 /** 32 random bytes as hex: the run's MCP URL is all an agent needs to call rvu's tools. */
 function newToken(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(32))
@@ -55,7 +52,6 @@ export async function startProcess(start: ProcessStart): Promise<boolean> {
   const { runId } = start
   const { token, values } = await writeRunDir(runId, start.sessionId, start.files)
   await mcpOpen(token, runId, start.tools)
-  tokens.set(runId, token)
 
   if (start.onStart && !start.onStart()) {
     await processEnded(runId)
@@ -90,10 +86,4 @@ function spawn(start: ProcessStart, values: AgentRunValues): Promise<void> {
 }
 
 /** Closes the run's address for rvu's tools. For every run that ended, however it was started. */
-export async function processEnded(runId: string): Promise<void> {
-  const token = tokens.get(runId)
-  if (!token) return
-
-  tokens.delete(runId)
-  await mcpClose(token)
-}
+export const processEnded = (runId: string): Promise<void> => mcpClose(runId)

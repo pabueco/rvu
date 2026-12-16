@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { actionProblem, validateAction, type Action, type ActionMode } from '@core/actions/action'
+import { programOf, validateAction, type Action, type ActionMode } from '@core/actions/action'
 import { INPUT_VARIABLES, PR_VARIABLES } from '@core/actions/env'
 import { ACTION_MODES, actionIcon } from '~/lib/actionModes'
 import { ACTION_PRESETS, type ActionPreset } from '~/lib/actionPresets'
@@ -147,7 +147,12 @@ const draft = computed<Action>(() => {
 const problem = computed(() => validateAction(draft.value))
 
 /** Why it can't be saved, or else why it won't run. */
-const status = computed(() => problem.value ?? actionProblem(draft.value, agents.value, defaultAgentId.value) ?? '')
+const status = computed(() => {
+  if (problem.value) return problem.value
+
+  const program = programOf(draft.value, agents.value, defaultAgentId.value)
+  return program.ok ? '' : program.problem
+})
 
 async function save() {
   if (problem.value || saving.value) return

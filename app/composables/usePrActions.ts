@@ -1,32 +1,29 @@
 import {
-  actionProblem,
   actionsForRepo,
-  agentFor,
+  programOf,
   takesItems,
   takesNote,
   type Action,
   type CommandAction,
+  type Program,
 } from '@core/actions/action'
 import { itemsText, promptText } from '@core/actions/agentText'
 import { builtInCheckouts, type Checkout } from '@core/actions/checkouts'
 import { usesVariable } from '@core/actions/env'
 import { pickableItems, type ItemRef, type PickableItem } from '@core/actions/items'
-import { isRunning, type ActionRun, type NewRun, type StartOptions } from '@core/actions/run'
-import { isGoing, runStatus, type RunStatus } from '@core/actions/runState'
-import type { TerminalSession } from '@core/actions/session'
-import type { Agent } from '@core/agents/agent'
+import type { ActionRun, NewRun, StartOptions } from '@core/actions/run'
+import { isGoing } from '@core/actions/runState'
 import { threadForAgent } from '@core/domain/threadForAgent'
 import type { PullRequest } from '@core/domain/types'
-import { folderName, trimEndSlash } from '@core/domain/worktrees'
+import { folderName } from '@core/domain/worktrees'
 import { prNumberOf } from '@core/views/runList'
-import type { WatchSource } from 'vue'
 import { useActionRuns } from './useActionRuns'
 import { useAgentFindings } from './useAgentFindings'
 import { useAppDialogs, type CheckoutRequest } from './useAppDialogs'
 import { usePreferences } from './usePreferences'
 import { useWorkspace } from './useWorkspace'
+import { resetWaitingActions, startKey, useWaitingActions } from './useWaitingActions'
 import { useWorktrees } from './useWorktrees'
-import { whenReady } from './workspace/services'
 
 /**
  * The starts whose run isn't listed yet, by PR and action, each with the id its run gets: finding the
@@ -34,31 +31,14 @@ import { whenReady } from './workspace/services'
  */
 const preparing = shallowRef<ReadonlyMap<string, Promise<string | null>>>(new Map())
 
-const startKey = (action: Action, pr: PullRequest) => `${pr.key} ${action.id}`
-
 function donePreparing(key: string) {
   preparing.value = new Map([...preparing.value].filter(([other]) => other !== key))
-}
-
-/** An action whose PR is being checked out. */
-interface WaitingAction extends CheckoutRequest {
-  /** The run that checks it out. */
-  runId: string
-  /** Where that ends up, as in `Checkout`. */
-  folder: string | null
-}
-
-/** One per action and PR. Not stored, so quitting or reloading the page forgets them. */
-let waiting: readonly WaitingAction[] = []
-
-function stopWaiting(key: string) {
-  waiting = waiting.filter(({ action, pr }) => startKey(action, pr) !== key)
 }
 
 /** Forgets the starts that are on their way. */
 export function resetPrActions() {
   preparing.value = new Map()
-  waiting = []
+  resetWaitingActions()
 }
 
 /** One of the viewer's actions, as it stands on a PR. */
@@ -76,12 +56,6 @@ interface Given {
   items: ItemRef[]
 }
 
-/** The command that starts an action, and the agent behind it for a prompt. */
-interface Program {
-  command: string
-  agent: Agent | null
-}
-
 /** The command as it ran, for an action that's deleted. Whether it checked the PR out isn't stored. */
 const actionOfRun = (run: ActionRun): CommandAction => ({
   id: run.actionId,
@@ -93,36 +67,34 @@ const actionOfRun = (run: ActionRun): CommandAction => ({
   repos: null,
 })
 
-let initialized = false
-
-/** Looks at the waiting actions whenever their checkouts may have changed. */
-function init(checkoutRuns: WatchSource[], startWaiting: () => void) {
-  if (initialized) return
-  initialized = true
-  whenReady(() => void watch(checkoutRuns, startWaiting))
-}
-
 /** What can run on a PR, and the one way to start it. */
 export function usePrActions() {
   const { actions, agents, defaultAgentId, checkouts } = usePreferences()
   const { snapshots, findThread, threadsOfPr, providerOf } = useWorkspace()
   const { findingOf, findingsOf, textForAgent } = useAgentFindings()
   const { runs, states, launch, showGoing } = useActionRuns()
-  const { worktrees, checkedOutIn, isOwnCopy } = useWorktrees()
+  const { checkedOutIn, gitPath } = useWorktrees()
   const { checkoutRequest, confirm } = useAppDialogs()
+  const { waitFor, stopWaiting } = useWaitingActions((folder, action, pr, options) =>
+    startIn(folder, action, pr, options),
+  )
   const toast = useToast()
 
   const goingRun = (action: Action, pr: PullRequest) =>
     runs.value.find(run => run.actionId === action.id && run.prKey === pr.key && isGoing(run, states.value.get(run.id)))
 
-  const problemOf = (action: Action) => actionProblem(action, agents.value, defaultAgentId.value)
+  const programFor = (action: Action) => programOf(action, agents.value, defaultAgentId.value)
 
   const actionsOn = (pr: PullRequest): PrAction[] =>
-    actionsForRepo(actions.value, pr.repo).map(action => ({
-      action,
-      going: preparing.value.has(startKey(action, pr)) || goingRun(action, pr) !== undefined,
-      problem: problemOf(action),
-    }))
+    actionsForRepo(actions.value, pr.repo).map(action => {
+      const program = programFor(action)
+
+      return {
+        action,
+        going: preparing.value.has(startKey(action, pr)) || goingRun(action, pr) !== undefined,
+        problem: program.ok ? null : program.problem,
+      }
+    })
 
   const itemsOn = (pr: PullRequest): PickableItem[] => pickableItems(threadsOfPr(pr.key), findingsOf(pr.key))
 
@@ -139,13 +111,6 @@ export function usePrActions() {
     }
   }
 
-  function programOf(action: Action): Program | null {
-    if (action.does === 'command') return { command: action.command, agent: null }
-
-    const agent = agentFor(action, agents.value, defaultAgentId.value)
-    return agent?.terminalStartCommand ? { command: agent.terminalStartCommand, agent } : null
-  }
-
   /** The comment or finding as it reads now. Null once it's gone. */
   async function textOf(ref: ItemRef, pr: PullRequest): Promise<string | null> {
     if (ref.kind === 'comment') {
@@ -158,7 +123,13 @@ export function usePrActions() {
   }
 
   /** The run in that folder, and what it's started with, once the items are read. */
-  async function prepare(folder: string, action: Action, program: Program, pr: PullRequest, { note, items }: Given) {
+  async function prepare(
+    folder: string,
+    action: Action,
+    program: Extract<Program, { ok: true }>,
+    pr: PullRequest,
+    { note, items }: Given,
+  ) {
     const read = await Promise.all(items.map(async ref => ({ ref, text: await textOf(ref, pr) })))
     const found = read.flatMap(({ ref, text }) => (text === null ? [] : [{ ref, text }]))
     const texts = found.map(item => item.text)
@@ -210,9 +181,9 @@ export function usePrActions() {
       return going.id
     }
 
-    const program = programOf(action)
-    if (!program) {
-      refuse(problemOf(action) ?? `Couldn’t start ${action.name}.`)
+    const program = programFor(action)
+    if (!program.ok) {
+      refuse(program.problem)
       return null
     }
 
@@ -261,14 +232,6 @@ export function usePrActions() {
     return [main, worktree, ...own.map(action => ({ action, folder: null }))]
   }
 
-  /** The folder as `git` prints it: for the main checkout, that can differ from the path in Settings, as links are resolved. */
-  function gitPath(folder: string, repo: string): string {
-    const path = trimEndSlash(folder)
-    const checkout = checkouts.value[repo]
-    const main = worktrees.value[repo]?.find(worktree => worktree.isMain)
-    return main && checkout && path === trimEndSlash(checkout) ? main.path : path
-  }
-
   /** Asks before another branch takes the place of the one that runs are working on. */
   async function maySwitchBranch(folder: string, repo: string): Promise<boolean> {
     const path = gitPath(folder, repo)
@@ -306,43 +269,8 @@ export function usePrActions() {
     const runId = await startCheckout(checkout, pr)
     if (!runId) return
 
-    const one: WaitingAction = { ...next, pr, runId, folder: checkout.folder }
-    // Asked for again, the action still waits once.
-    stopWaiting(startKey(next.action, pr))
-    waiting = [...waiting, one]
-    // The run may have ended by now, as when it couldn't start.
-    await startAfterCheckout(one)
+    await waitFor({ ...next, pr, runId, folder: checkout.folder })
   }
-
-  /** Where the PR is by now. Null after a checkout that didn't work, whatever it left behind. */
-  async function checkedOutAfter(status: RunStatus, { pr, folder }: WaitingAction): Promise<string | null> {
-    if (status === 'succeeded') return folder ?? checkedOutIn(pr)
-    return status === 'idle' ? checkedOutIn(pr) : null
-  }
-
-  /** Starts the action once its PR is checked out, or says that it won't be. Until then it keeps waiting. */
-  async function startAfterCheckout(one: WaitingAction) {
-    const { action, pr, options } = one
-    const run = runs.value.find(({ id }) => id === one.runId)
-    const state = states.value.get(one.runId)
-    if (!run || isGoing(run, state)) return
-
-    const status = runStatus(run, state)
-    const folder = await checkedOutAfter(status, one)
-    // An agent can rest before it's done, as when it only just opened.
-    if (!folder && status === 'idle') return
-
-    // Another look may have settled it while the folder was looked up.
-    if (!waiting.includes(one)) return
-    stopWaiting(startKey(action, pr))
-
-    if (folder) await startIn(folder, action, pr, options)
-    else refuse(`${action.name} didn’t start: #${pr.number} isn’t checked out.`)
-  }
-
-  init([runs, states], () => {
-    for (const one of waiting) void startAfterCheckout(one)
-  })
 
   const definedAction = (run: ActionRun) => actions.value.find(action => action.id === run.actionId)
 
@@ -366,56 +294,5 @@ export function usePrActions() {
     await start(definedAction(run) ?? actionOfRun(run), pr, { note: run.note, items: run.items, fresh: true })
   }
 
-  /** Asks before a session goes on in a folder of the viewer's that has another branch by now. */
-  async function mayContinueIn({ folder, run }: TerminalSession, pr: PullRequest): Promise<boolean> {
-    // rvu's copy has no branch, and an action that checks the PR out started on another one.
-    if (isOwnCopy(folder) || (run && definedAction(run)?.checksOutPr)) return true
-    if ((await checkedOutIn(pr)) === gitPath(folder, pr.repo)) return true
-
-    return confirm({
-      title: `${folderName(folder)} is on another branch now`,
-      description: 'Continue there anyway?',
-      confirm: 'Continue',
-    })
-  }
-
-  /**
-   * Goes on with an agent's session in the run panel, in the folder it ran in, or shows it when it's still open
-   * there. False when the viewer decided against it, or it couldn't start.
-   */
-  async function continueSession(session: TerminalSession): Promise<boolean> {
-    const { agent, command, folder, prKey, name, run } = session
-    const pr = snapshots.value.get(prKey)?.pr
-    if (!pr) {
-      refuse('That PR isn’t stored any more, so its session can’t continue.')
-      return false
-    }
-
-    const openRun = () => runs.value.find(other => isRunning(other) && other.agent?.sessionId === agent.sessionId)
-    if (!openRun() && !(await mayContinueIn(session, pr))) return false
-
-    // Looked up again, as a second click may have started it meanwhile.
-    const open = openRun()
-    if (open) {
-      showGoing(open)
-      return true
-    }
-
-    const continued: NewRun = {
-      actionId: run?.actionId ?? 'session',
-      actionName: name,
-      command,
-      mode: 'terminal',
-      prKey,
-      prTitle: pr.title,
-      folder,
-      agent,
-      note: run?.note ?? '',
-      items: run?.items ?? [],
-    }
-    const runId = await launch(continued, pr, { env: {}, sessionId: agent.sessionId })
-    return runs.value.some(({ id, end }) => id === runId && end === null)
-  }
-
-  return { actionsOn, itemsOn, start, runAgain, canRunAgain, continueSession, checkoutsOn, checkOut }
+  return { actionsOn, itemsOn, start, runAgain, canRunAgain, checkoutsOn, checkOut }
 }

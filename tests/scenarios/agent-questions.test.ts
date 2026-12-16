@@ -782,6 +782,24 @@ describe('continuing a session in a terminal', () => {
     expect(app.sessionActions(id)).toEqual(offered)
   })
 
+  it('Continue on an ended run refuses while a follow-up runs in its session', async () => {
+    const { app, world, id } = await openAnswered()
+    await app.runSessionAction(id, 'Continue in terminal')
+    const ended = app.runs()[0]!
+    world.runs.end(ended.id, 0)
+    await app.settle()
+    await app.askAgain(id, 'And why not 43?')
+    expect(turnsOf(app, id)[1]!.status).toBe('running')
+
+    await app.continueRun(ended.id)
+
+    expect(app.runs()).toHaveLength(1)
+    expect(world.runs.started).toHaveLength(1)
+    expect(world.toasts.map(toast => toast.title)).toEqual([
+      'The agent is still working in this session. Continue once it’s done.',
+    ])
+  })
+
   it("a question leaves rvu's copy of the PR where it is while a session goes on there", async () => {
     const { app, world, id, second } = await openAnswered()
     const moved = () => world.agents.prepared.at(-1)!.moveToHead

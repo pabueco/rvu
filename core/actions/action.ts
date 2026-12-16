@@ -76,14 +76,18 @@ export function agentFor(action: PromptAction, agents: readonly Agent[], default
   return agents.find(agent => agent.id === action.agentId) ?? defaultAgent(agents, defaultId)
 }
 
-/** Why the action can't run, or null: "Claude Code has no terminal command". */
-export function actionProblem(action: Action, agents: readonly Agent[], defaultId: string | null): string | null {
-  if (action.does === 'command') return null
+export type Program = { ok: true; command: string; agent: Agent | null } | { ok: false; problem: string }
+
+/** What starts the action, or why nothing can. In the background that's the agent's `startCommand`. */
+export function programOf(action: Action, agents: readonly Agent[], defaultId: string | null): Program {
+  if (action.does === 'command') return { ok: true, command: action.command, agent: null }
 
   const agent = agentFor(action, agents, defaultId)
-  if (!agent) return 'Add an agent in Settings first'
-  if (action.mode === 'terminal' && !agent.terminalStartCommand) return `${agent.name} has no terminal command`
-  return null
+  if (!agent) return { ok: false, problem: 'Add an agent in Settings first' }
+  if (action.mode === 'background') return { ok: true, command: agent.startCommand, agent }
+  if (!agent.terminalStartCommand) return { ok: false, problem: `${agent.name} has no terminal command` }
+
+  return { ok: true, command: agent.terminalStartCommand, agent }
 }
 
 /** The actions that apply to a PR in this repo, by name. */

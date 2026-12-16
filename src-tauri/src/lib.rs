@@ -449,8 +449,8 @@ async fn mcp_open(
 }
 
 #[tauri::command]
-async fn mcp_close(mcp: State<'_, McpServer>, token: String) -> Result<(), String> {
-    mcp.0.close(&token);
+async fn mcp_close(mcp: State<'_, McpServer>, run_id: String) -> Result<(), String> {
+    mcp.0.close(&run_id);
     Ok(())
 }
 

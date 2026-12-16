@@ -102,8 +102,8 @@ export class FakeAgents {
   }
 
   // fallow-ignore-next-line unused-class-member
-  closeToken(token: string) {
-    this.open.delete(token)
+  close(runId: string) {
+    for (const [token, open] of this.open) if (open.runId === runId) this.open.delete(token)
   }
 
   /**

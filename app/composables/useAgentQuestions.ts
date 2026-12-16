@@ -377,6 +377,13 @@ function terminalSession(conversationId: string): TerminalSession | null {
   })
 }
 
+/** Whether a message is being answered in that session, which can't go on elsewhere meanwhile. */
+function isWorkingIn(sessionId: string): boolean {
+  return conversations.value.some(conversation =>
+    conversation.turns.some(turn => turn.status === 'running' && turn.sessionId === sessionId),
+  )
+}
+
 /** A message whose run hasn't started ends as stopped, and its run never starts. */
 async function stop(conversationId: string, turnId: string) {
   const turn = turnOf(conversationId, turnId)
@@ -564,5 +571,6 @@ export function useAgentQuestions() {
     useInReply,
     useInComment,
     terminalSession,
+    isWorkingIn,
   }
 }

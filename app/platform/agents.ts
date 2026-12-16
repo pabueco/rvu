@@ -73,7 +73,7 @@ export const mcpPort = (): Promise<number> => invoke('mcp_port')
 export const mcpOpen = (token: string, runId: string, tools: McpTool[]): Promise<void> =>
   invoke('mcp_open', { token, runId, tools })
 
-export const mcpClose = (token: string): Promise<void> => invoke('mcp_close', { token })
+export const mcpClose = (runId: string): Promise<void> => invoke('mcp_close', { runId })
 
 /** The app's answer to a tool call, which the server is holding the agent's request for. */
 export const mcpReply = (callId: string, reply: ToolReply): Promise<void> => invoke('mcp_reply', { callId, reply })

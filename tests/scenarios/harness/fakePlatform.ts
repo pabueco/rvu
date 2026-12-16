@@ -150,7 +150,7 @@ export const agents = {
   },
   mcpPort: async () => currentWorld().agents.port,
   mcpOpen: async (token, runId, tools) => currentWorld().agents.openToken(token, runId, tools),
-  mcpClose: async token => currentWorld().agents.closeToken(token),
+  mcpClose: async runId => currentWorld().agents.close(runId),
   mcpReply: async (callId, reply) => currentWorld().agents.reply(callId, reply),
   onMcpCall: async handler => {
     currentWorld().agents.listenForCalls(handler)

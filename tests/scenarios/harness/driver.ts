@@ -1522,7 +1522,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     canRunAgain: runId => prActions.canRunAgain(runOf(runId)),
     async continueRun(runId) {
       // Not awaited, as it can ask about the folder first.
-      void prActions.continueSession(sessionOfRun(runId))
+      void sessionActions.continueSession(sessionOfRun(runId))
       await settle()
     },
     async copyRunSessionCommand(runId) {

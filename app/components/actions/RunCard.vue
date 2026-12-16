@@ -18,8 +18,8 @@ const props = defineProps<{
 defineEmits<{ select: [] }>()
 
 const { cancel, dismiss, markRead, markUnread, cancelling, states, hasNews } = useActionRuns()
-const { runAgain, canRunAgain, continueSession } = usePrActions()
-const { copySessionCommand } = useSessionActions()
+const { runAgain, canRunAgain } = usePrActions()
+const { copySessionCommand, continueSession } = useSessionActions()
 const { agents } = usePreferences()
 const copy = useCopy()
 

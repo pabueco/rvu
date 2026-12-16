@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest'
 import type { Agent } from '../agents/agent'
 import { commandAction, promptAction } from '../testing/builders'
 import {
-  actionProblem,
   actionsForRepo,
   agentFor,
+  programOf,
   storedActions,
   takesItems,
   takesNote,
@@ -92,18 +92,29 @@ describe('agentFor', () => {
   })
 })
 
-describe('actionProblem', () => {
+describe('programOf', () => {
+  const noTerminal = { ...claude, terminalStartCommand: null }
+
   it('says why a prompt can’t run', () => {
-    const noTerminal = { ...claude, terminalStartCommand: null }
-    expect(actionProblem(prompt, [noTerminal], null)).toBe('Claude Code has no terminal command')
-    expect(actionProblem(prompt, [], null)).toBe('Add an agent in Settings first')
-    expect(actionProblem({ ...prompt, agentId: 'gone' }, [claude], null)).toBeNull()
-    expect(actionProblem(command, [], null)).toBeNull()
+    expect(programOf(prompt, [noTerminal], null)).toEqual({ ok: false, problem: 'Claude Code has no terminal command' })
+    expect(programOf(prompt, [], null)).toEqual({ ok: false, problem: 'Add an agent in Settings first' })
+    expect(programOf({ ...prompt, agentId: 'gone' }, [claude], null)).toMatchObject({ ok: true })
   })
 
-  it('needs no terminal command for a background prompt', () => {
-    const noTerminal = { ...claude, terminalStartCommand: null }
-    expect(actionProblem({ ...prompt, mode: 'background' }, [noTerminal], null)).toBeNull()
+  it('starts a command as written, with no agent', () => {
+    expect(programOf(command, [], null)).toEqual({ ok: true, command: command.command, agent: null })
+  })
+
+  it('starts a terminal prompt with its agent’s terminal command', () => {
+    expect(programOf(prompt, [claude], null)).toEqual({ ok: true, command: claude.terminalStartCommand, agent: claude })
+  })
+
+  it('starts a background prompt with its agent’s start command, which needs no terminal command', () => {
+    expect(programOf({ ...prompt, mode: 'background' }, [noTerminal], null)).toEqual({
+      ok: true,
+      command: noTerminal.startCommand,
+      agent: noTerminal,
+    })
   })
 })
 

@@ -1,6 +1,6 @@
 import { isUnder, parseWorktrees, parseWorktreeStatus } from '@adapters/git/worktrees'
 import type { PullRequest } from '@core/domain/types'
-import { prOf, worktreeOf, type LocalWorktree } from '@core/domain/worktrees'
+import { prOf, trimEndSlash, worktreeOf, type LocalWorktree } from '@core/domain/worktrees'
 import { agentWorktreesRoot } from '~/platform/agents'
 import { gitWorktrees, gitWorktreeStatus } from '~/platform/tauri'
 import { REFOCUS_AFTER_MS } from '~/lib/time'
@@ -98,8 +98,16 @@ async function folderOf(pr: PullRequest): Promise<string | null> {
   return (await checkedOutIn(pr)) ?? usePreferences().checkouts.value[pr.repo] ?? null
 }
 
+/** The folder as `git` prints it: for the main checkout, that can differ from the path in Settings, as links are resolved. */
+function gitPath(folder: string, repo: string): string {
+  const path = trimEndSlash(folder)
+  const checkout = usePreferences().checkouts.value[repo]
+  const main = worktrees.value[repo]?.find(worktree => worktree.isMain)
+  return main && checkout && path === trimEndSlash(checkout) ? main.path : path
+}
+
 /** Where PRs are checked out. Reads the workspace, which never reads this. */
 export function useWorktrees() {
   init()
-  return { worktrees, of, checkedOutIn, folderOf, isOwnCopy, refresh, refreshAll }
+  return { worktrees, of, checkedOutIn, folderOf, isOwnCopy, gitPath, refresh, refreshAll }
 }
