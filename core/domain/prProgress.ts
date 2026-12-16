@@ -206,9 +206,10 @@ function forReviewer(s: ProgressInput, people: Reviewer[], ctx: ProgressContext,
     )
   }
 
-  // Changes requested, a comment, or a dismissed approval: the author's move, until they push.
+  // The author's move, until they reply or ask again: a push alone doesn't ask for anything.
   const lastReview = myReviews.at(-1)?.at ?? null
-  const pushed = latestPushTime(s)
+  // A dismissed verdict is still owed, so there a push is enough.
+  const pushed = me.state === 'dismissed' ? latestPushTime(s) : null
   if (lastReview && pushed && pushed > lastReview) return status('action', 'Updated since your review', pushed)
   return status(
     'waiting',

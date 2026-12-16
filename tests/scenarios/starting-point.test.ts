@@ -314,8 +314,8 @@ describe('the pill', () => {
 
     release()
     await app.settle()
-    // Her push asks for another look, so it's the viewer's turn.
-    expect(app.pill()).toEqual({ label: '1 push since your review', color: 'primary' })
+    // A push alone doesn't ask for another look, so it's not the viewer's turn.
+    expect(app.pill()).toEqual({ label: '1 push since your review', color: 'neutral' })
     expect(app.startingPoint()).toEqual({ kind: 'all' })
   })
 
