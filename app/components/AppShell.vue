@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { isBusy } from '@core/actions/runState'
 import { folderById } from '@core/views/folders'
 import { listenTo } from '~/platform/tauri'
 
@@ -9,22 +8,16 @@ useDisplaySize()
 useChangeToasts()
 
 const { selection, currentPr, selectedStack, prTab, stackTab, reload, goBack, goForward } = useWorkspace()
-const { sidebarHidden, setSidebarHidden, setRunPanelCollapsed, agentSegment } = usePreferences()
+const { sidebarHidden, setSidebarHidden, agentSegment } = usePreferences()
 // Up here rather than in the sidebar, so they work while it's hidden.
 const { settingsOpen, helpOpen, shortcutsOpen, addRepoOpen } = useAppDialogs()
-const { currentPrRuns, panelVisible, inActionsFolder, states, hasNews } = useActionRuns()
+const { panelVisible } = useActionRuns()
 const { prsShown: stackPrsShown } = useStacks()
 const { selectedQuestion } = useAgentQuestions()
 const { selectedFinding } = useAgentFindings()
 const { selectedPart, shownMap } = useAgentParts()
 const { active: onboardingActive } = useOnboarding()
 const { openDocumentId } = useDocuments()
-
-/** For the button that brings the runs back: whether one is at work, or has news. */
-const hiddenRuns = computed(() => ({
-  busy: currentPrRuns.value.some(run => isBusy(run, states.value.get(run.id))),
-  unread: currentPrRuns.value.some(hasNews),
-}))
 
 let stopListening: (() => void)[] = []
 onMounted(async () => {
@@ -136,21 +129,6 @@ const list = computed(() => {
         </div>
       </div>
       <ActionsRunPanel v-if="panelVisible" />
-      <AppTooltip v-else-if="currentPrRuns.length && !inActionsFolder" shortcut="toggleRunPanel" side="left">
-        <UButton
-          :icon="hiddenRuns.busy ? 'i-lucide-loader-circle' : 'i-lucide-panel-right-open'"
-          variant="ghost"
-          color="neutral"
-          class="absolute bottom-2 right-2 z-10"
-          :ui="{ leadingIcon: hiddenRuns.busy ? 'animate-spin' : '' }"
-          aria-label="Show the runs"
-          @click="setRunPanelCollapsed(false)"
-        >
-          <template v-if="hiddenRuns.unread" #trailing>
-            <UnreadDot />
-          </template>
-        </UButton>
-      </AppTooltip>
       <FindBar class="absolute inset-x-0 bottom-4 z-20 mx-auto w-fit" />
     </UDashboardGroup>
     <CommandBar />

@@ -59,8 +59,6 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     setDocumentReading,
     documentMarksHidden,
     setDocumentMarksHidden,
-    runPanelCollapsed,
-    setRunPanelCollapsed,
     agentSegment,
   } = usePreferences()
   const navigation = useThreadNavigation()
@@ -79,6 +77,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
   const prSelection = usePrSelection()
   const { openSettings, shortcutsOpen, commandBarOpen, addRepoOpen } = useAppDialogs()
   const { openFind } = useFind()
+  const { togglePanel } = useActionRuns()
   const toast = useToast()
   const attempt = useAttempt()
 
@@ -300,7 +299,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     },
     refreshPr: forStackOr(stackCommands.refresh, commands.refresh),
     toggleSidebar: () => void setSidebarHidden(!sidebarHidden.value),
-    toggleRunPanel: () => void setRunPanelCollapsed(!runPanelCollapsed.value),
+    toggleRunPanel: () => void togglePanel(),
     zoomIn: () => void setUiZoom(uiZoom.value + UI_ZOOM.step),
     zoomOut: () => void setUiZoom(uiZoom.value - UI_ZOOM.step),
     zoomReset: () => void setUiZoom(UI_ZOOM.default),

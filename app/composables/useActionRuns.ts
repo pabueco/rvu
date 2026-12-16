@@ -39,7 +39,7 @@ import {
   type RunStateCode,
 } from '~/platform/runs'
 import { nowIso } from '~/lib/time'
-import { actionsPreference, runPanelCollapsedPreference } from './preferences/settings'
+import { actionsPreference, runPanelOpenPreference } from './preferences/settings'
 import { allReviews } from './useAgentReviews'
 import { useAttempt } from './useAttempt'
 import { notify } from './useNotifications'
@@ -50,15 +50,8 @@ import { useWorktrees } from './useWorktrees'
 import { processEnded, startProcess } from './workspace/runProcess'
 import { services, whenReady } from './workspace/services'
 
-const {
-  actions,
-  runPanelCollapsed,
-  setRunPanelCollapsed,
-  folderViews,
-  folderFilters,
-  setFolderFilter,
-  notificationSettings,
-} = usePreferences()
+const { actions, runPanelOpen, setRunPanelOpen, folderViews, folderFilters, setFolderFilter, notificationSettings } =
+  usePreferences()
 
 /** Every run in the history, newest first. */
 const runs = shallowRef<ActionRun[]>([])
@@ -75,6 +68,8 @@ const cancelling = shallowRef(new Set<string>())
 const states = shallowRef<ReadonlyMap<string, RunState>>(new Map())
 /** The running sessions that need the viewer or finished their turn, and weren't looked at since. */
 const news = shallowRef<ReadonlySet<string>>(new Set())
+/** The PRs a run opened the panel for, whatever the setting says. */
+const openedFor = shallowRef<ReadonlySet<string>>(new Set())
 /** A new object each time, so asking twice for the same run still counts. */
 const focusRequest = shallowRef<{ runId: string } | null>(null)
 // Shared and cheap to start, and `watchedRunId` below needs it before any caller exists.
@@ -127,9 +122,15 @@ const busyCount = computed(
     allReviews.value.filter(review => review.status === 'running').length,
 )
 
-const panelVisible = computed(
-  () => currentPrRuns.value.length > 0 && !runPanelCollapsed.value && !inActionsFolder.value,
-)
+const panelOpenFor = (prKey: string) => runPanelOpen.value || openedFor.value.has(prKey)
+
+/** Where the panel can show: on a PR, which the Actions folder's own detail pane already does for its runs. */
+const panelAvailable = computed(() => useWorkspace().currentPr.value !== null && !inActionsFolder.value)
+
+const panelVisible = computed(() => {
+  const pr = useWorkspace().currentPr.value
+  return panelAvailable.value && pr !== null && panelOpenFor(pr.key)
+})
 
 /** The run whose terminal is on screen, if any. */
 const shownRunId = computed(() => {
@@ -143,10 +144,23 @@ const watchedRunId = computed(() => (windowFocused.value ? shownRunId.value : nu
 /** Where unread dots show: the Inbox for threads, and Actions and PR rows for runs and reviews. */
 const unread = computed(() => unreadMarks(useWorkspace().inboxThreads.value, runs.value, allReviews.value, news.value))
 
-/** Selects the run and brings the panel back, which is where it shows outside the Actions folder. */
+/** Selects the run and opens the panel for its PR, which is where it shows outside the Actions folder. */
 function showRun(run: ActionRun) {
   selectedRunId.value = run.id
-  if (runPanelCollapsed.value && !inActionsFolder.value) void setRunPanelCollapsed(false)
+  openedFor.value = new Set(openedFor.value).add(run.prKey)
+}
+
+const openPanel = () => setRunPanelOpen(true)
+
+async function closePanel() {
+  const pr = useWorkspace().currentPr.value
+  if (pr) openedFor.value = new Set([...openedFor.value].filter(key => key !== pr.key))
+  await setRunPanelOpen(false)
+}
+
+async function togglePanel() {
+  if (!panelAvailable.value) return
+  await (panelVisible.value ? closePanel() : openPanel())
 }
 
 function setNews(runId: string, isNews: boolean) {
@@ -239,7 +253,7 @@ function adoptStates(live: LiveRun[]) {
 async function load() {
   const { store } = services()
   await actionsPreference.load()
-  await runPanelCollapsedPreference.load()
+  await runPanelOpenPreference.load()
 
   // Before listing, so an end or a state between the two isn't missed. One before it is in the list.
   await onRunEnded(ended => void onEnded(ended))
@@ -319,7 +333,7 @@ export function useActionRuns() {
       return
     }
     if (!busy) selectedRunId.value = run.id
-    if (runPanelCollapsed.value && !inActionsFolder.value) {
+    if (!panelOpenFor(run.prKey) && !inActionsFolder.value) {
       toast.add({ title: `Started ${run.actionName}`, actions: [{ label: 'Show', onClick: () => showRun(run) }] })
     }
   }
@@ -430,7 +444,12 @@ export function useActionRuns() {
     folderEntryTree,
     busyCount,
     selectedRunId,
+    openedFor,
+    panelAvailable,
     panelVisible,
+    openPanel,
+    closePanel,
+    togglePanel,
     inActionsFolder,
     unread,
     starting,

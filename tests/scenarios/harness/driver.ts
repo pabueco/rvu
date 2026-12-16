@@ -323,6 +323,12 @@ export interface App {
   /** "Clear finished" in the PR's run panel. */
   clearFinished(number: number): Promise<void>
   markRunRead(runId: string): Promise<void>
+  /** Whether the run panel is on screen for the PR on screen. */
+  runPanelShown(): boolean
+  /** The button in the PR's bar, or `Mod+J`: opens the panel, also with no runs. */
+  openRunPanel(): Promise<void>
+  /** The panel's hide button. */
+  closeRunPanel(): Promise<void>
   /** The sidebar's Actions row: spinning while a run or review is at work, with a dot while one has news. */
   actionsRow(): { busy: boolean; unread: boolean }
   /** What the Actions folder lists, newest first, as `run:<id>` and `review:<id>`. */
@@ -1446,6 +1452,15 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     },
     async markRunRead(runId) {
       await actionRuns.markRead(runOf(runId))
+      await settle()
+    },
+    runPanelShown: () => actionRuns.panelVisible.value,
+    async openRunPanel() {
+      await actionRuns.openPanel()
+      await settle()
+    },
+    async closeRunPanel() {
+      await actionRuns.closePanel()
       await settle()
     },
     actionsRow: () => ({

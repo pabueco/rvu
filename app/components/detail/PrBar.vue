@@ -58,5 +58,6 @@ const actionsMenu = computed(() => {
 <template>
   <PageBar v-if="currentPr" :items="crumbs" :menu="actionsMenu">
     <DetailStackStepper v-if="!inFolder && currentStack" />
+    <ActionsPanelButton />
   </PageBar>
 </template>

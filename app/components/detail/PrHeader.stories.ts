@@ -6,6 +6,7 @@ import {
   prFilesWithLocal,
   prs,
   reviewedThenPushed,
+  runs,
   snapshotOf,
   snapshots,
   twoChangedSinceReview,
@@ -33,6 +34,10 @@ export const Open = meta.story({ decorators: [showing(prs.settingsLayout.key)] }
 export const YourStackedPr = meta.story({ decorators: [showing(prs.refreshTokens.key)] })
 export const Draft = meta.story({ decorators: [showing(prs.sessionBanner.key)] })
 export const ChecksFailing = meta.story({ decorators: [showing(prs.rateLimit.key)] })
+/** The button at the bar's end spins while a run is at work. */
+export const RunsAtWork = meta.story({
+  decorators: [withWorkspace({ runs: [runs[2]!] }), showing(prs.rateLimit.key)],
+})
 export const LongTitle = meta.story({ decorators: [showing(prs.longTitle.key)] })
 export const Merged = meta.story({
   decorators: [

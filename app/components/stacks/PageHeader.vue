@@ -68,7 +68,10 @@ function showTab(value: string | number) {
 
 <template>
   <div v-if="stack" class="shrink-0">
-    <PageBar :items="crumbs" :menu="menu" />
+    <PageBar :items="crumbs" :menu="menu">
+      <!-- Only the Conversation tab has a PR on screen, so only there does the button show. -->
+      <ActionsPanelButton />
+    </PageBar>
 
     <header class="border-b border-default px-4 pt-2.5" aria-label="Stack">
       <StacksHeader :stack="stack" :current-pr-key="cursor" @highlight="highlight = $event" @open="open" />

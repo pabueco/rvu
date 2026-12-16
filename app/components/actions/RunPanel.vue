@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { isRunning } from '@core/actions/run'
 
-const { currentPrRuns, selectedRunId, clearFinished, starting } = useActionRuns()
-const { setRunPanelCollapsed } = usePreferences()
+const { currentPrRuns, selectedRunId, clearFinished, starting, closePanel } = useActionRuns()
 const { currentPr } = useWorkspace()
 
 const now = useNow()
@@ -72,12 +71,14 @@ function startResize(event: PointerEvent) {
           variant="ghost"
           color="neutral"
           aria-label="Hide the runs"
-          @click="setRunPanelCollapsed(true)"
+          @click="closePanel"
         />
       </AppTooltip>
     </header>
 
-    <div class="max-h-[40%] shrink-0 overflow-y-auto p-1.5 space-y-0.5 border-b border-default">
+    <p v-if="!currentPrRuns.length" class="p-3 text-sm text-muted">No runs on this PR yet.</p>
+
+    <div v-else class="max-h-[40%] shrink-0 overflow-y-auto p-1.5 space-y-0.5 border-b border-default">
       <ActionsRunCard
         v-for="run in currentPrRuns"
         :key="run.id"

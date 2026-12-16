@@ -86,6 +86,9 @@ describe('with runs going', () => {
     const app = await boot(world, { updates: true })
     await app.setCheckout('o/r', '/src/r')
     await app.defineActions([watch])
+    // With the panel closed, a background run says so in a toast, which these tests don't count.
+    await app.openPr(1)
+    await app.openRunPanel()
     await app.runAction('watch', 1)
     world.updater.offer(VERSION)
     await app.checkForUpdatesFromMenu()

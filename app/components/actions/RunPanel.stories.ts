@@ -17,6 +17,9 @@ const meta = preview.meta({
 
 export const ThreeRuns = meta.story({ decorators: [withWorkspace({ runs })] })
 
+/** Opened from the button, before any action ran. */
+export const Empty = meta.story({})
+
 export const OnlyFinished = meta.story({ decorators: [withWorkspace({ runs: runs.filter(r => r.end) })] })
 
 /** Selected, so its header shows too. */

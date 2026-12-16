@@ -27,10 +27,13 @@ const watch: Action = {
 }
 
 /** PR 1 on GitHub, and the actions defined. Opens the app with a checkout set, unless told not to. */
-async function openApp(options: { checkout?: boolean; world?: ReturnType<typeof createWorld> } = {}) {
+async function openApp(
+  options: { checkout?: boolean; secondPr?: boolean; world?: ReturnType<typeof createWorld> } = {},
+) {
   const world = options.world ?? createWorld()
   const pullRequest = pr(1, { title: 'Fix login' })
   world.github.seed(snapshot(pullRequest))
+  if (options.secondPr) world.github.seed(snapshot(pr(2, { title: 'Add logout' })))
   await addRepoToDb(world, 'o/r')
   const app = await boot(world)
   if (options.checkout ?? true) await app.setCheckout('o/r', CHECKOUT)
@@ -113,6 +116,49 @@ describe('starting a run', () => {
   })
 })
 
+describe('the run panel', () => {
+  it('is closed on a PR until opened, and opens on any PR, also with no runs', async () => {
+    const { app } = await openApp({ secondPr: true })
+
+    await app.openPr(1)
+    expect(app.runPanelShown()).toBe(false)
+    await app.openRunPanel()
+    expect(app.runPanelShown()).toBe(true)
+
+    await app.openPr(2)
+    expect(app.runPanelShown()).toBe(true)
+  })
+
+  it('a terminal run opens it for its PR only, and closing it there keeps it closed', async () => {
+    const { app } = await openApp({ secondPr: true })
+    await app.openPr(1)
+
+    await start(app, 'watch')
+    expect(app.runPanelShown()).toBe(true)
+    await app.openPr(2)
+    expect(app.runPanelShown()).toBe(false)
+
+    await app.openPr(1)
+    await app.closeRunPanel()
+    expect(app.runPanelShown()).toBe(false)
+    await app.openPr(2)
+    expect(app.runPanelShown()).toBe(false)
+  })
+
+  it('a background run leaves it closed, and Show opens it for that PR only', async () => {
+    const { app } = await openApp({ secondPr: true })
+    await app.openPr(1)
+
+    await start(app, 'test')
+    expect(app.runPanelShown()).toBe(false)
+    await app.chooseOnToast('Show')
+
+    expect(app.runPanelShown()).toBe(true)
+    await app.openPr(2)
+    expect(app.runPanelShown()).toBe(false)
+  })
+})
+
 describe('a run ending', () => {
   it('a run that ends records its exit code', async () => {
     const { app, world } = await openApp()
@@ -148,6 +194,7 @@ describe('a run ending', () => {
   it('a run ending while you watch it is read and silent', async () => {
     const { app, world } = await openApp()
     await app.openPr(1)
+    await app.openRunPanel()
     await app.focus(true)
     const run = await start(app, 'test')
 

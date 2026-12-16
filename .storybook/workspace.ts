@@ -99,7 +99,7 @@ export async function resetPreferences() {
     preferences.codeDisplayPreference,
     preferences.notificationsPreference,
     preferences.actionsPreference,
-    preferences.runPanelCollapsedPreference,
+    preferences.runPanelOpenPreference,
     preferences.agentSegmentPreference,
     preferences.autoSendPreference,
     preferences.filesSourcePreference,
@@ -154,6 +154,7 @@ export function resetWorkspace() {
   actionRuns.runs.value = []
   actionRuns.states.value = new Map()
   actionRuns.news.value = new Set()
+  actionRuns.openedFor.value = new Set()
   setQuestions([])
   const questions = useAgentQuestions()
   questions.selectedId.value = null
