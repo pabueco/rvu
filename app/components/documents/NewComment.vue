@@ -71,6 +71,6 @@ function finishUpload(placeholder: string, insert: string) {
       <div v-if="uploading" class="mt-2 text-sm text-muted" role="status">{{ UPLOAD_PENDING_MESSAGE }}</div>
     </div>
 
-    <template #footer><DocumentsCommentWords :places="draft.places" /></template>
+    <template #footer><DocumentsCommentWords :places="draft.places" :text="draft.text" /></template>
   </CommentCard>
 </template>

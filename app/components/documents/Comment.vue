@@ -1,24 +1,37 @@
 <script setup lang="ts">
 import { hasUploadPlaceholder, replacePlaceholder, UPLOAD_PENDING_MESSAGE } from '@core/compose/attachments'
 import type { DropdownMenuItem } from '@nuxt/ui'
-import type { DocumentComment } from '@core/documents/comments'
+import { wordsState, type DocumentComment } from '@core/documents/comments'
 import { previewOf } from '@core/domain/preview'
-import { DOCUMENT_COMMENT_BADGES } from '~/lib/badges'
+import { COMMENT_WORDS_BADGES, DOCUMENT_COMMENT_BADGES } from '~/lib/badges'
 import { renderDocumentComment } from '~/lib/localMarkdown'
 
 /** A comment on a document. Clicking it selects it, so its words stand out. */
 const props = defineProps<{ comment: DocumentComment; selected: boolean }>()
 
-const { selectedId, isFolded, toggleFold, edit, resolve, remove } = useDocumentComments()
+const { commentedTextOf, selectedId, isFolded, toggleFold, edit, resolve, remove } = useDocumentComments()
 const { editOf, updateEdit, dropEdit } = useCommentWriting()
 
-const badge = computed(() => {
+const text = computed(() => commentedTextOf(props.comment.documentId))
+
+const statusBadge = computed(() => {
   const { status } = props.comment
   const { color } = DOCUMENT_COMMENT_BADGES[status.kind]
+  const look = { color, variant: 'soft', icon: undefined } as const
 
-  if (status.kind === 'unsent') return { color, label: 'Unsent' }
-  if (status.kind === 'resolved') return { color, label: 'Resolved' }
-  return { color, label: `Sent in round ${status.round}` }
+  if (status.kind === 'unsent') return { ...look, label: 'Unsent' }
+  if (status.kind === 'resolved') return { ...look, label: 'Resolved' }
+  return { ...look, label: `Sent in round ${status.round}` }
+})
+
+/** What became of its words says more than the round a comment was sent in. A resolved one is done either way. */
+const badges = computed(() => {
+  const { kind } = props.comment.status
+  const words = wordsState(text.value, props.comment)
+  if (kind === 'resolved' || words === 'same') return [statusBadge.value]
+
+  const wordsBadge = COMMENT_WORDS_BADGES[words]
+  return kind === 'unsent' ? [statusBadge.value, wordsBadge] : [wordsBadge]
 })
 
 const html = computed(() => renderDocumentComment(props.comment.body))
@@ -70,7 +83,15 @@ const menu = computed<DropdownMenuItem[]>(() => [
     @click="selectedId = comment.id"
   >
     <template #badges>
-      <UBadge :label="badge.label" :color="badge.color" variant="soft" class="shrink-0" />
+      <UBadge
+        v-for="badge in badges"
+        :key="badge.label"
+        :icon="badge.icon"
+        :label="badge.label"
+        :color="badge.color"
+        :variant="badge.variant"
+        class="shrink-0"
+      />
     </template>
 
     <template #summary>{{ previewOf(comment.body, 80) }}</template>
@@ -112,6 +133,6 @@ const menu = computed<DropdownMenuItem[]>(() => [
       <div v-if="uploading" class="mt-2 text-sm text-muted" role="status">{{ UPLOAD_PENDING_MESSAGE }}</div>
     </div>
 
-    <template #footer><DocumentsCommentWords :places="comment.places" /></template>
+    <template #footer><DocumentsCommentWords :places="comment.places" :text="text" /></template>
   </CommentCard>
 </template>

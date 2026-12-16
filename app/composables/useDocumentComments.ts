@@ -42,6 +42,9 @@ const resolvedOf = (documentId: string) => commentsOn(documentId).filter(comment
 const entryOf = (documentId: string) => documents.value.find(doc => doc.id === documentId)
 const commentOf = (id: string) => documentComments.value.find(comment => comment.id === id)
 
+/** The text a document's comments point into, which is the one on screen while it can be read. */
+const commentedTextOf = (documentId: string): string => entryOf(documentId)?.seenText ?? ''
+
 /** The ones with a card: open, and resolved when the document shows them. */
 function commentsOf(documentId: string): DocumentComment[] {
   const showResolved = entryOf(documentId)?.showResolved ?? false
@@ -160,8 +163,8 @@ export function useDocumentComments() {
     const comment = commentOf(id)
     if (!comment) return
 
-    const text = entryOf(comment.documentId)?.seenText ?? ''
-    const saved = await attempt(() => save(withBody(comment, text, body.trim(), nowIso())), saveFailed)
+    const changed = withBody(comment, commentedTextOf(comment.documentId), body.trim(), nowIso())
+    const saved = await attempt(() => save(changed), saveFailed)
     if (saved) dropEdit(id)
   }
 
@@ -214,6 +217,7 @@ export function useDocumentComments() {
 
   return {
     commentsOf,
+    commentedTextOf,
     statusOf,
     unsentCount: (documentId: string) => unsentOf(documentId).length,
     /** What removing the document would lose, or null for nothing. */

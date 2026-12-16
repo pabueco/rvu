@@ -1,4 +1,11 @@
-import { placeIn, type CommentPlace, type DocumentComment } from '@core/documents/comments'
+import {
+  carriedComment,
+  placeIn,
+  revisionOf,
+  type CommentPlace,
+  type DocumentComment,
+  type DocumentRound,
+} from '@core/documents/comments'
 import { NO_COMMENTS, type DocumentEntry } from '@core/documents/documents'
 import { daysAgo, minutesAgo } from './time'
 
@@ -150,6 +157,71 @@ export const planComments = {
     minutesAgo(48),
   ),
 } satisfies Record<string, DocumentComment>
+
+/** The plan once the agent revised it for round 1. */
+export const revisedPlan = `# Rate-limit the export endpoint
+
+## Goal
+
+Exports hit the database hard when a script calls them in a loop. Cap them, so one client can’t slow the app down for everyone else.
+
+## Approach
+
+Each **token** gets \`EXPORT_LIMIT\` exports a minute (10 unless set), counted in the \`rate_limits\` table with a sliding window.
+
+The limit lives in \`rateLimit.ts\`.
+
+## Steps
+
+1. Add a \`rateLimit({ perMinute })\` middleware.
+2. Wire it into \`exportOrders\` before the query.
+3. Return \`429\` with \`Retry-After\` in seconds.
+4. Test the limit and the header.
+5. Document \`EXPORT_LIMIT\` in the ops runbook.
+
+## Open questions
+
+- Admins and the export bot are exempt.
+- Do we need a per-account limit as well? The [README](../../README.md) promises none.
+`
+
+/** The comments went to the agent with the plan's first text. */
+export const planRound: DocumentRound = {
+  documentId: 'doc-rate-limit',
+  round: 1,
+  text: rateLimitPlan,
+  copiedAt: minutesAgo(25),
+}
+
+const planRevision = revisionOf(rateLimitPlan, revisedPlan)
+const sentAndRevised = (comment: DocumentComment): DocumentComment =>
+  carriedComment({ ...comment, status: { kind: 'sent', round: planRound.round } }, planRevision)
+
+/** The plan's comments, all sent in round 1, on the revised plan. */
+export const revisedComments: Record<keyof typeof planComments, DocumentComment> = {
+  unsent: sentAndRevised(planComments.unsent),
+  onStep: sentAndRevised(planComments.onStep),
+  onTwoPlaces: sentAndRevised(planComments.onTwoPlaces),
+  onParagraphs: sentAndRevised(planComments.onParagraphs),
+  resolved: sentAndRevised(planComments.resolved),
+}
+
+/** Seeds the plan as the agent left it after round 1, without its comments. */
+export const revisedPlanSeed = {
+  documents: documents.map(doc =>
+    doc.id === planRound.documentId
+      ? { ...doc, seenText: revisedPlan, lastRound: { round: planRound.round, copiedAt: planRound.copiedAt } }
+      : doc,
+  ),
+  documentTexts: { ...documentTexts, [documents[0]!.path]: revisedPlan },
+  documentRounds: [planRound],
+}
+
+/** The comment once the agent deleted the words it's on. */
+export const withWordsDeleted = (comment: DocumentComment): DocumentComment => ({
+  ...comment,
+  places: comment.places.map(place => ({ ...place, end: place.start })),
+})
 
 /** A design long enough to scroll through, kept apart so the list stories keep their three rows. */
 export const longDocument: DocumentEntry = {

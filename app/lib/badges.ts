@@ -92,6 +92,17 @@ export const DOCUMENT_COMMENT_BADGES = {
   resolved: { color: 'neutral', text: 'text-dimmed' },
 } as const satisfies Record<CommentStatus['kind'], Omit<Badge, 'icon'>>
 
+/** What became of the words of an open comment on a document, instead of the round it was sent in. */
+export const COMMENT_WORDS_BADGES = {
+  changed: { icon: ADDRESSED_BADGE.icon, color: ADDRESSED_BADGE.color, variant: 'soft', label: 'Text changed' },
+  gone: {
+    icon: THREAD_OUTCOME_BADGES.outdated.icon,
+    color: 'neutral',
+    variant: 'outline',
+    label: THREAD_OUTCOME_BADGES.outdated.label,
+  },
+} as const
+
 export const CHECK_BADGES = {
   failed: { icon: 'i-lucide-circle-x', color: 'error', text: 'text-error' },
   cancelled: { icon: 'i-lucide-circle-slash', color: 'neutral', text: 'text-muted' },

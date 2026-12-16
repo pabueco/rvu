@@ -1,9 +1,18 @@
 import { h } from 'vue'
 import { userEvent, within } from 'storybook/test'
 import preview from '../../../.storybook/preview'
-import { documents, documentTexts, planComments, rateLimitPlan } from '../../../.storybook/fixtures'
+import {
+  documents,
+  documentTexts,
+  planComments,
+  rateLimitPlan,
+  revisedComments,
+  revisedPlanSeed,
+  withWordsDeleted,
+} from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
 import { withWorkspace } from '../../../.storybook/workspace'
+import { useDocumentComments } from '~/composables/useDocumentComments'
 import DocumentsComment from './Comment.vue'
 import DocumentsNewComment from './NewComment.vue'
 
@@ -30,6 +39,32 @@ export const Editing = meta.story({
     await userEvent.click(await within(document.body).findByRole('menuitem', { name: 'Edit' }))
   },
 })
+
+const afterRevision = [withWorkspace({ ...revisedPlanSeed, documentComments: Object.values(revisedComments) })]
+
+/** The agent rewrote its words, which is likely its answer. */
+export const TextChanged = meta.story({ decorators: afterRevision, args: { comment: revisedComments.unsent } })
+
+export const TextChangedOnTwoPlaces = meta.story({
+  decorators: afterRevision,
+  args: { comment: revisedComments.onTwoPlaces },
+})
+
+export const TextChangedFolded = meta.story({
+  decorators: [
+    ...afterRevision,
+    withWorkspace({ setup: () => useDocumentComments().toggleFold(revisedComments.unsent.id) }),
+  ],
+  args: { comment: revisedComments.unsent },
+})
+
+export const Outdated = meta.story({
+  decorators: afterRevision,
+  args: { comment: withWordsDeleted(revisedComments.unsent) },
+})
+
+/** Its words went before the agent had it. */
+export const UnsentAndOutdated = meta.story({ args: { comment: withWordsDeleted(planComments.unsent) } })
 
 /** The card while a comment is being written, before it's one of the document's. */
 export const NewComment = meta.story({

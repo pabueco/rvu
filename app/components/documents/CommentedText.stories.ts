@@ -1,7 +1,7 @@
 import { fireEvent, userEvent, within } from 'storybook/test'
 import type { DocumentComment } from '@core/documents/comments'
 import preview from '../../../.storybook/preview'
-import { documents, documentTexts, planComments } from '../../../.storybook/fixtures'
+import { documents, documentTexts, planComments, withWordsDeleted } from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
 import { withWorkspace } from '../../../.storybook/workspace'
 import { useCommentWriting } from '~/composables/useCommentWriting'
@@ -98,8 +98,5 @@ export const SelectingWhileWriting = meta.story({
 
 /** The agent deleted the words, so the card has none to point at. */
 export const WordsDeleted = meta.story({
-  decorators: [
-    commented([{ ...unsent, places: unsent.places.map(place => ({ ...place, end: place.start })) }, onTwoPlaces]),
-    inFrame('w-[1160px] h-[860px]'),
-  ],
+  decorators: [commented([withWordsDeleted(unsent), onTwoPlaces]), inFrame('w-[1160px] h-[860px]')],
 })

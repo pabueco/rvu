@@ -3,11 +3,13 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import type { DropdownMenuItem } from '@nuxt/ui'
 import { defineComponent, h, type PropType } from 'vue'
 import type CommentComponent from '~/components/documents/Comment.vue'
+import type CommentWordsComponent from '~/components/documents/CommentWords.vue'
 import type CommentedTextComponent from '~/components/documents/CommentedText.vue'
 import type NewCommentComponent from '~/components/documents/NewComment.vue'
 import type ReaderComponent from '~/components/documents/Reader.vue'
 import type SelectionMenuComponent from '~/components/documents/SelectionMenu.vue'
 import { localImageMarkdown } from '@core/compose/attachments'
+import type { CommentPlace } from '@core/documents/comments'
 import type { MarkedComment } from '~/lib/documentAnnotations'
 import type { PickedWords } from '~/platform/documentSelection'
 import { boot, type App } from './harness/driver'
@@ -977,6 +979,50 @@ describe('following a document as it is revised', () => {
     expect(world.toasts.map(toast => toast.title)).toContain('Couldn’t save the document’s new text: The disk is full')
     expect(textShown(app)).toBe(REVISED)
     expect(app.documentWords()).toMatchObject([{ state: 'changed' }])
+  })
+})
+
+describe('the words a comment is on', () => {
+  const NOW = 'Counted in the `rate_limits` table, once a day.'
+
+  const on = (quote: string, words: string): CommentPlace => {
+    const start = NOW.indexOf(words)
+    return { start, end: start + words.length, quote, context: quote }
+  }
+  const day = on('once a day', 'once a day')
+  const redis = on('Redis', 'the `rate_limits` table')
+  const gone = on('in memory', '')
+
+  async function linesFor(...places: CommentPlace[]) {
+    const words = (await import('~/components/documents/CommentWords.vue')) as { default: typeof CommentWordsComponent }
+    // Each line has its own tooltip.
+    const Line = defineComponent(
+      (_props, { slots }) =>
+        () =>
+          h('p', slots.default?.()),
+    )
+    const footer = mount(words.default, {
+      props: { places, text: NOW },
+      global: { stubs: { AppTooltip: Line } },
+    })
+    return footer.findAll('p').map(line => line.text().replace(/\s+/g, ' '))
+  }
+
+  it('are quoted while they’re unchanged', async () => {
+    expect(await linesFor(day)).toEqual(['“once a day”'])
+    expect(await linesFor(day, day)).toEqual(['“once a day” · 1 more place'])
+  })
+
+  it('show what they were and what they are now once they changed', async () => {
+    expect(await linesFor(redis)).toEqual(['Before: “Redis”', 'Now: “the rate_limits table”'])
+  })
+
+  it('show only what they were once they’re gone', async () => {
+    expect(await linesFor(gone)).toEqual(['Before: “in memory”'])
+  })
+
+  it('are those of the first place that changed', async () => {
+    expect(await linesFor(day, redis)).toEqual(['Before: “Redis”', 'Now: “the rate_limits table” · 1 more place'])
   })
 })
 
