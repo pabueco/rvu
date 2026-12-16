@@ -72,7 +72,7 @@ useScrollIntoView(root, () => props.current)
         class="block max-w-full cursor-pointer truncate text-left font-medium text-highlighted hover:underline"
         @click.stop="openStack(stack.key)"
       >
-        {{ stack.title }}
+        <span>{{ stack.title }}</span>
       </button>
       <span class="mt-0.5 flex min-w-0 items-center gap-1 text-xs text-muted">
         <template v-for="(part, i) in about" :key="i">

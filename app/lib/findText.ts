@@ -200,6 +200,7 @@ function elementHolding(range: Range): Element | null {
  * the marked ones. WebKit paints a highlight only on text that can be selected: one in
  * `user-select: none` text, as most of the app is, is drawn on the nearest selectable text
  * instead, such as a branch name. The mark makes a match's text selectable while it's found.
+ * That does nothing for text right in a `<button>`, so a button's text needs a `<span>` of its own.
  */
 export function markHits(marked: Set<Element>, ranges: Range[]): Set<Element> {
   const holding = new Set(ranges.flatMap(range => elementHolding(range) ?? []))

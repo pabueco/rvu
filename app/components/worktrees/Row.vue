@@ -75,7 +75,7 @@ useScrollIntoView(root, () => props.current)
             class="block w-full truncate text-left font-medium text-highlighted"
             @click.stop="$emit('open')"
           >
-            {{ name }}
+            <span>{{ name }}</span>
           </button>
         </AppTooltip>
         <span class="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted">

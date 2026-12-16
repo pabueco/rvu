@@ -55,7 +55,7 @@ watch(failedPromptSend, failed => {
             :title="`${prompt.pr.repo}#${prompt.pr.number}: ${prompt.pr.title}`"
             @click="select({ kind: 'pr', prKey: prompt.prKey })"
           >
-            {{ title }}
+            <span>{{ title }}</span>
           </button>
           <span class="shrink-0">, send {{ plural(prompt.drafts.length, 'draft') }}?</span>
         </span>
