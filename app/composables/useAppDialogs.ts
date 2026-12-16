@@ -20,6 +20,19 @@ export interface CheckoutRequest {
   options: StartOptions
 }
 
+/** A question the viewer answers with yes or no, in `ConfirmDialog`. */
+export interface ConfirmRequest {
+  title: string
+  description?: string
+  /** What it's about, a line each. */
+  details?: string[]
+  /** The button that says yes. */
+  confirm: string
+  /** For what can't be taken back. */
+  color?: 'error'
+  answer: (yes: boolean) => void
+}
+
 export type SettingsPane =
   | 'general'
   | 'notifications'
@@ -50,14 +63,22 @@ const agentEdit = shallowRef<{ agent: Agent | null } | null>(null)
 const reviewTypeEdit = shallowRef<{ type: ReviewType | null } | null>(null)
 const checkoutRequest = shallowRef<CheckoutRequest | null>(null)
 const stopRunsRequest = shallowRef<StopRunsRequest | null>(null)
-/** Asks before discarding the viewer's pending review, from either list of its comments. */
-const discardReviewOpen = ref(false)
-/** The document to ask about before removing it with its unsent comments. */
-const removeDocumentId = ref<string | null>(null)
+const confirmRequest = shallowRef<ConfirmRequest | null>(null)
 
 function openSettings(pane?: SettingsPane) {
   if (pane) settingsPane.value = pane
   settingsOpen.value = true
+}
+
+/** Asks in `ConfirmDialog`. False when the viewer cancels or closes it. */
+function confirm(question: Omit<ConfirmRequest, 'answer'>): Promise<boolean> {
+  return new Promise(resolve => {
+    const answer = (yes: boolean) => {
+      confirmRequest.value = null
+      resolve(yes)
+    }
+    confirmRequest.value = { ...question, answer }
+  })
 }
 
 /** Dialogs that shortcuts and buttons in different places all need to reach. */
@@ -76,7 +97,7 @@ export function useAppDialogs() {
     reviewTypeEdit,
     checkoutRequest,
     stopRunsRequest,
-    discardReviewOpen,
-    removeDocumentId,
+    confirmRequest,
+    confirm,
   }
 }

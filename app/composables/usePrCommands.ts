@@ -10,6 +10,7 @@ import { withLabels, withoutPendingReview, withPrState, withReviewRequests, with
 import type { FileComment } from '@core/views/fileComments'
 import { nowIso } from '~/lib/time'
 import { openExternal } from '~/platform/tauri'
+import { useAppDialogs } from './useAppDialogs'
 import { useAttempt } from './useAttempt'
 import { useCopy } from './useCopy'
 import { useDrafts } from './useDrafts'
@@ -104,6 +105,7 @@ export function usePrCommands() {
   const toast = useToast()
   const attempt = useAttempt()
   const editor = useEditor()
+  const { confirm } = useAppDialogs()
 
   function copyPath({ withLines }: { withLines: boolean }) {
     const location = shownLocation.value
@@ -167,9 +169,19 @@ export function usePrCommands() {
     await openThread(view, comment.id)
   }
 
-  function discardPendingReview() {
+  async function discardPendingReview() {
     const pr = currentPr.value
     if (!pr || !pendingReview.value) return
+
+    const count = pendingReview.value.comments.length
+    const comments = count === 1 ? 'comment is' : `${count} comments are`
+    const discards = await confirm({
+      title: 'Discard your pending review?',
+      description: `Its ${comments} deleted from GitHub. This can’t be undone.`,
+      confirm: 'Discard',
+      color: 'error',
+    })
+    if (!discards) return
 
     void sendChange({
       prKey: pr.key,
@@ -319,7 +331,7 @@ export function usePrCommands() {
     pendingReview,
     startReview,
     openComment,
-    discardPendingReview,
+    discardPendingReview: () => void discardPendingReview(),
     openInEditor: () => void openInEditor(),
     openFileOnGitHub: () => void openFileOnGitHub(),
     worktree,

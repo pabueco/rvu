@@ -586,6 +586,10 @@ export interface App {
   stopRunsQuestion(): { running: number; reason: 'quit' | 'update' } | null
   /** Answers that dialog: its confirm button, or Cancel. Mirrors the dialog's update path only, where confirming doesn't wait for the install. */
   answerStopRuns(confirm: boolean): Promise<void>
+  /** The yes-or-no question the app asks, or null when none is up. */
+  confirmQuestion(): { title: string; description: string | null; details: string[] } | null
+  /** Answers it: its confirm button, or closing the dialog. */
+  answerConfirm(yes: boolean): Promise<void>
   // Worktrees
   /** The Worktrees page: each group's worktrees, with the PR of their branch and whether the app has that PR. */
   worktrees(): {
@@ -1949,6 +1953,18 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
         request.onCancel?.()
         dialogs.stopRunsRequest.value = null
       }
+      await settle()
+    },
+    confirmQuestion() {
+      const request = dialogs.confirmRequest.value
+      return (
+        request && { title: request.title, description: request.description ?? null, details: request.details ?? [] }
+      )
+    },
+    async answerConfirm(yes) {
+      const request = dialogs.confirmRequest.value
+      if (!request) throw new Error('No dialog asks for a yes or no')
+      request.answer(yes)
       await settle()
     },
     // Worktrees

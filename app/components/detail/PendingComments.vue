@@ -4,7 +4,7 @@ import { plural } from '@core/domain/words'
 
 defineProps<{ comments: PendingReviewComment[] }>()
 
-const { discardReviewOpen } = useAppDialogs()
+const { discardPendingReview } = usePrCommands()
 
 const open = ref(false)
 
@@ -21,7 +21,7 @@ function onClosed(focus: Event) {
   if (!discardAfterClose) return
   focus.preventDefault()
   discardAfterClose = false
-  discardReviewOpen.value = true
+  discardPendingReview()
 }
 </script>
 

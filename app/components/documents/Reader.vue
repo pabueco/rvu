@@ -26,7 +26,7 @@ const { draftOf } = useCommentWriting()
 const { select } = useWorkspace()
 const { documentReading, documentMarksHidden, setDocumentMarksHidden, contentTextSize, contentMaxWidth } =
   usePreferences()
-const { removeDocumentId } = useAppDialogs()
+const { confirm } = useAppDialogs()
 const copy = useCopy()
 const now = useNow(60_000)
 
@@ -99,9 +99,13 @@ const readingStyle = computed(() => {
 })
 
 /** Comments the agent hasn't had yet, and one being written, are only here, so losing them is asked about. */
-function remove() {
-  if (removeWarningFor(props.documentId)) removeDocumentId.value = props.documentId
-  else void documents.remove(props.documentId)
+async function remove() {
+  const { documentId } = props
+  const warning = removeWarningFor(documentId)
+  const question = { title: 'Remove this document?', confirm: 'Remove', color: 'error' } as const
+  if (warning && !(await confirm({ ...question, description: warning }))) return
+
+  await documents.remove(documentId)
 }
 
 // Beside the list the contents take room from the text, so they wait for the button.
@@ -143,7 +147,7 @@ const menu = computed((): MenuItem[][] => {
       { label: 'Copy path', icon: 'i-lucide-copy', onSelect: () => void copy(path, 'path') },
     ],
     commentItems.value,
-    [{ label: 'Remove from Documents', icon: 'i-lucide-trash-2', onSelect: remove }],
+    [{ label: 'Remove from Documents', icon: 'i-lucide-trash-2', onSelect: () => void remove() }],
   ]
 })
 

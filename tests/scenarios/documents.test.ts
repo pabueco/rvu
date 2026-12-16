@@ -733,22 +733,32 @@ describe('commenting on documents', () => {
 
   it('asks before removing a document with a comment being written', async () => {
     const { world, app } = await worldWithPlanShown()
-    const { useAppDialogs } = await import('~/composables/useAppDialogs')
     await app.startDocumentComment('Steps', 'Which ones?')
     const reader = await mountReaderBesideTheList()
+    const remove = async () => {
+      await reader
+        .findAll('button')
+        .find(button => button.text() === 'Remove from Documents')!
+        .trigger('click')
+    }
 
     // Without its text, the reader offers the removal right there.
     await app.focus(false)
     delete world.documents.files[PLAN]
     await app.passTime(1000)
     await app.focus(true)
-    await reader
-      .findAll('button')
-      .find(button => button.text() === 'Remove from Documents')!
-      .trigger('click')
-
+    await remove()
+    expect(app.confirmQuestion()).toEqual({
+      title: 'Remove this document?',
+      description: 'The comment you’re writing is deleted with it.',
+      details: [],
+    })
+    await app.answerConfirm(false)
     expect(app.documents()).toHaveLength(1)
-    expect(useAppDialogs().removeDocumentId.value).not.toBeNull()
+
+    await remove()
+    await app.answerConfirm(true)
+    expect(app.documents()).toEqual([])
     reader.unmount()
   })
 })
