@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
-const REPO = 'pabueco/rvu-sandbox'
+const REPO = 'pabueco/codecomms-sandbox'
 
 const gh = (...args) => execFileSync('gh', args, { encoding: 'utf8' }).trim()
 const tryGh = (...args) => {

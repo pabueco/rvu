@@ -205,7 +205,7 @@ An action is a command in the `actions` setting. A run is one execution of it on
 
 - `pnpm test`: domain, sync, adapter and app logic tests. No rendered UI, no network.
 - Scenarios (`tests/scenarios/`) run the real composables against a fake world: GitHub, the database and the platform, through `tests/scenarios/harness/driver.ts`. When composables are reshaped, only the driver changes.
-- `pnpm test:e2e`: real GitHub. Writes go only to `pabueco/rvu-sandbox` (`pnpm sandbox:seed`), guarded by `tests/e2e/guard.ts`. `RVU_E2E_REPO=owner/name` adds read-only checks on a real repo.
+- `pnpm test:e2e`: real GitHub. Writes go only to `pabueco/codecomms-sandbox` (`pnpm sandbox:seed`), guarded by `tests/e2e/guard.ts`. `RVU_E2E_REPO=owner/name` adds read-only checks on a real repo.
 - `scripts/drive.sh`: runs JS in a debug build, in the main window or the menu bar's panel, because Tauri has no WebDriver on macOS. The driver is behind `cfg(debug_assertions)` and isn't in release builds.
 
 ## Drafts

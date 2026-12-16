@@ -26,7 +26,7 @@ describe.runIf(dbPath)('audit', () => {
     }
     const lines = [JSON.stringify(tally, null, 1)]
     for (const v of views.filter(
-      x => (x.state === 'needs_you' || x.state === 'waiting') && x.pr.repo !== 'pabueco/rvu-sandbox',
+      x => (x.state === 'needs_you' || x.state === 'waiting') && x.pr.repo !== 'pabueco/codecomms-sandbox',
     )) {
       const last = v.lastMessage
       const review = last?.reviewState ?? ''
