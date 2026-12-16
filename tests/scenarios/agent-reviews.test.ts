@@ -819,6 +819,23 @@ describe('deciding on findings', () => {
     expect(sectionOf(app.findings(1)[0]!)).toBe('agreed')
   })
 
+  it("a review's session can't go on in a terminal while the review runs", async () => {
+    const { app } = await openApp()
+    const offered = ['Copy session command', 'Continue in terminal']
+    await app.runReview(1, 't')
+    await call(app, runIdOf(app, 0), 'report_finding', finding())
+    expect(app.findings(1)).toHaveLength(1)
+    expect(app.reviewSessionActions(app.reviews(1)[0]!.id)).toEqual([])
+
+    // Ended without finishing.
+    await end(app, runIdOf(app, 0), 1)
+    expect(app.reviews(1)[0]!.status).toBe('failed')
+    expect(app.reviewSessionActions(app.reviews(1)[0]!.id)).toEqual(offered)
+
+    await reviewed(app, [finding()])
+    expect(app.reviewSessionActions(app.reviews(1)[1]!.id)).toEqual(offered)
+  })
+
   it("a finding isn't agreed with when its review's session doesn't go on", async () => {
     const { app, world, pullRequest } = await openApp()
     checkedOutHere(app, pullRequest)

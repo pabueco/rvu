@@ -358,10 +358,15 @@ function placeOf({ subject, prKey }: Conversation): string {
   return subjectPlace(subject, thread) ?? snapshots.value.get(prKey)?.pr.title ?? prKey
 }
 
-/** The session to continue in a terminal, once an answer has named one and its agent can continue it. */
+/**
+ * The session to continue in a terminal, once an answer has named one and its agent can continue it. None while a
+ * message is being answered, which may be in that session.
+ */
 function terminalSession(conversationId: string): TerminalSession | null {
   const conversation = find(conversationId)
-  const session = conversation && latestSession(conversation)
+  if (!conversation || !isSettled(conversation)) return null
+
+  const session = latestSession(conversation)
   if (!session) return null
 
   return continuedBy(agents.value, session.agentId, session.sessionId, {

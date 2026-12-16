@@ -252,10 +252,10 @@ async function stopReview(prKey: string) {
   if (running) await runs.stopRun(running.runId)
 }
 
-/** The review's session to continue in a terminal, or null when its agent can't continue one. */
+/** The review's session to continue in a terminal, or null while it runs or when its agent can't continue one. */
 function terminalSession(reviewId: string): TerminalSession | null {
   const review = find(reviewId)
-  if (!review) return null
+  if (!review || review.status === 'running') return null
 
   const { agentId, sessionId, worktree, prKey, typeName } = review
   return continuedBy(agents.value, agentId, sessionId, {

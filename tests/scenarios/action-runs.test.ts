@@ -503,9 +503,22 @@ describe('the run panel', () => {
     expect(app.runPanelShown()).toBe(false)
     await app.chooseOnToast('Show')
 
+    expect(app.place()).toMatchObject({ kind: 'pr', prKey: 'o/r#1' })
     expect(app.runPanelShown()).toBe(true)
     await app.openPr(2)
     expect(app.runPanelShown()).toBe(false)
+  })
+
+  it('Show on a run of another PR opens it in the Actions folder', async () => {
+    const { app } = await openApp({ secondPr: true })
+    await app.openPr(1)
+    const run = await start(app, 'test')
+    await app.openPr(2)
+
+    await app.chooseOnToast('Show')
+
+    expect(app.place()).toMatchObject({ kind: 'folder', id: 'actions' })
+    expect(app.openRun()).toBe(run.id)
   })
 
   it('opened as a setting, closing it where a run had opened it too closes it there and on another PR', async () => {

@@ -144,10 +144,12 @@ const watchedRunId = computed(() => (windowFocused.value ? shownRunId.value : nu
 /** Where unread dots show: the Inbox for threads, and Actions and PR rows for runs and reviews. */
 const unread = computed(() => unreadMarks(useWorkspace().inboxThreads.value, runs.value, allReviews.value, news.value))
 
+/** Whether the run can show where the viewer is: on its PR, or in the Actions folder. */
+const canShowHere = (run: ActionRun) => inActionsFolder.value || useWorkspace().currentPr.value?.key === run.prKey
+
 /** Another PR's run would only take away the terminal on screen. Its own PR selects it on the next visit. */
 function selectIfOnScreen(run: ActionRun) {
-  const onScreen = inActionsFolder.value || useWorkspace().currentPr.value?.key === run.prKey
-  if (onScreen) selectedRunId.value = run.id
+  if (canShowHere(run)) selectedRunId.value = run.id
 }
 
 /** Selects the run and opens the panel for its PR, which is where it shows outside the Actions folder. */
@@ -352,7 +354,9 @@ export function useActionRuns() {
     }
     if (!busy) selectIfOnScreen(run)
     if (!panelOpenFor(run.prKey) && !inActionsFolder.value) {
-      toast.add({ title: `Started ${run.actionName}`, actions: [{ label: 'Show', onClick: () => showRun(run) }] })
+      // The viewer may have gone elsewhere by the time they click.
+      const show = () => (canShowHere(run) ? showRun(run) : void openRun(run.id))
+      toast.add({ title: `Started ${run.actionName}`, actions: [{ label: 'Show', onClick: show }] })
     }
   }
 

@@ -114,6 +114,15 @@ describe('planRun', () => {
     expect(latestSession(conversation)).toEqual({ sessionId: 't1', agentId: 'a', worktree: '/w' })
   })
 
+  it('continues past a message that never ran, but not past a run that failed', () => {
+    const refused = failTurn(newTurn('t2', 'q2', 'now'), 'no')
+    const failed = endTurn(startTurn(newTurn('t2', 'q2', 'now'), run('s1')), { exitCode: 1, stopped: false })
+    const after = (turn: Turn) => conversationOf(answered('t1', 'q1', 's1'), turn, newTurn('t3', 'q3', 'now'))
+
+    expect(planRun(after(refused), 't3', agent, inSameFolder)).toMatchObject({ kind: 'continue', sessionId: 's1' })
+    expect(planRun(after(failed), 't3', agent, inSameFolder)).toMatchObject({ kind: 'start', sessionId: 'new' })
+  })
+
   it('never reuses a failed session on try again', () => {
     const failed = failTurn(startTurn(newTurn('t1', 'q1', 'now'), run('s1')), 'no')
     const conversation = conversationOf(retryTurn(failed))

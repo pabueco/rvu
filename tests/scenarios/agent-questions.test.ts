@@ -745,23 +745,41 @@ describe('continuing a session in a terminal', () => {
     await app.runSessionAction(id, 'Continue in terminal')
 
     await app.askAgain(id, 'And why not 43?')
+    await app.askAgain(id, 'Or 44?')
 
-    const refused = turnsOf(app, id)[1]!
-    expect(refused).toMatchObject({
-      status: 'failed',
-      error: 'This session is open in the terminal. Go on there, or quit it first.',
-    })
+    const refused = turnsOf(app, id).slice(1)
+    const error = 'This session is open in the terminal. Go on there, or quit it first.'
+    expect(refused).toMatchObject([
+      { status: 'failed', error },
+      { status: 'failed', error },
+    ])
     expect(world.agents.started).toHaveLength(1)
+    expect(app.sessionActions(id)).toEqual(['Copy session command', 'Continue in terminal'])
 
     world.runs.end(app.runs()[0]!.id, 0)
     await app.settle()
-    await app.tryAgainQuestion(id, refused.id)
+    const goesOn = { command: withTerminal.continueCommand, env: { RVU_SESSION_ID: sessionId } }
+    await app.askAgain(id, 'Or 45?')
+    expect(world.agents.started[1]).toMatchObject(goesOn)
+    await callAnswer(app, runIdOf(app, 1), goodAnswer)
+    await end(app, runIdOf(app, 1), 0)
 
-    expect(world.agents.started[1]).toMatchObject({
-      command: withTerminal.continueCommand,
-      env: { RVU_SESSION_ID: sessionId },
-    })
+    await app.tryAgainQuestion(id, refused[0]!.id)
+    expect(world.agents.started[2]).toMatchObject(goesOn)
     expect(turnsOf(app, id)[1]!.status).toBe('running')
+  })
+
+  it("a session can't go on in a terminal while a follow-up runs in it", async () => {
+    const { app, id } = await openAnswered()
+    const offered = ['Copy session command', 'Continue in terminal']
+
+    await app.askAgain(id, 'And why not 43?')
+    expect(app.sessionActions(id)).toEqual([])
+
+    // Ended without an answer: the session of the one before is still there.
+    await end(app, runIdOf(app, 1), 1)
+    expect(turnsOf(app, id)[1]!.status).toBe('failed')
+    expect(app.sessionActions(id)).toEqual(offered)
   })
 
   it("a question leaves rvu's copy of the PR where it is while a session goes on there", async () => {

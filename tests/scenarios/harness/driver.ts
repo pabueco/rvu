@@ -414,7 +414,9 @@ export interface App {
   copySessionCommand(conversationId: string): Promise<void>
   /** The session actions a question's ⋯ menu offers, by label. */
   sessionActions(conversationId: string): string[]
-  /** Picks one of them. */
+  /** The same for a review. */
+  reviewSessionActions(reviewId: string): string[]
+  /** Picks one of a question's. */
   runSessionAction(conversationId: string, label: string): Promise<void>
   /** What Show output shows for a message whose run ended without an answer. */
   questionOutput(conversationId: string, turnId: string): Promise<string>
@@ -1646,6 +1648,8 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     },
     sessionActions: conversationId =>
       sessionActions.sessionItems(agentQuestions.terminalSession(conversationId)).map(item => item.label),
+    reviewSessionActions: reviewId =>
+      sessionActions.sessionItems(agentReviews.terminalSession(reviewId)).map(item => item.label),
     runSessionAction,
     questionOutput(conversationId, turnId) {
       const turn = agentQuestions.conversations.value

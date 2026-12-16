@@ -138,8 +138,9 @@ export type RunPlan =
 
 /**
  * Continues the previous message's session when the same agent answered it, in the folder this run works in,
- * and can continue. Otherwise starts a new session, which is told the conversation so far. A session from
- * another folder would keep that folder's rules: rvu's worktree allows what the developer's own folder doesn't.
+ * and can continue. Messages that never ran don't count, as no session knows of them. Otherwise starts a new
+ * session, which is told the conversation so far. A session from another folder would keep that folder's rules:
+ * rvu's worktree allows what the developer's own folder doesn't.
  */
 export function planRun(
   conversation: Conversation,
@@ -149,7 +150,7 @@ export function planRun(
 ): RunPlan {
   const index = conversation.turns.findIndex(turn => turn.id === turnId)
   const before = conversation.turns.slice(0, index)
-  const previous = before.at(-1)
+  const previous = before.findLast(turn => turn.runId !== null)
 
   const sameSession =
     previous?.status === 'answered' && previous.agentId === agent.id && previous.worktree === run.folder
