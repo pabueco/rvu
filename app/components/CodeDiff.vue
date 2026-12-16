@@ -69,9 +69,10 @@ const APP_SURFACE = `
 /**
  * Keeps a split diff's columns equal. Pierre's can't get narrower than what's in them, so a
  * comment's one-line summary would widen its side. Pierre sets this itself on a diff it hasn't filled in yet.
+ * Without line wrap its sides scroll on their own and are equal already, and lines need the width they take.
  */
 const EQUAL_COLUMNS = `
-[data-diff] { --diffs-code-grid: var(--diffs-grid-number-column-width) minmax(0, 1fr); }`
+[data-diff][data-overflow=wrap] { --diffs-code-grid: var(--diffs-grid-number-column-width) minmax(0, 1fr); }`
 
 // The find bar's match colors from `main.css`, which page styles can't carry into the shadow root.
 const FIND_HIGHLIGHTS = `
