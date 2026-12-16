@@ -14,6 +14,12 @@ function placeOf(source: string, first: string, last = first) {
 const comment = (id: string, body: string, first: string, last = first, source = text): DocumentComment =>
   newComment({ id, documentId: 'd1', place: placeOf(source, first, last), body, now: 'T1' })
 
+/** The comment once its words were deleted. */
+const withoutWords = (from: DocumentComment): DocumentComment => ({
+  ...from,
+  places: from.places.map(place => ({ ...place, end: place.start })),
+})
+
 const feedbackOn = (comments: DocumentComment[], source = text) =>
   agentFeedback({ path: '~/plans/limits.md', round: 2, text: source, comments })
 
@@ -56,26 +62,26 @@ Revise the file in place. Answer questions in the file, where they belong.
 `)
   })
 
-  it('quotes the paragraph as it was for words that moved or changed since', () => {
+  it('quotes the paragraph as it was for words that are gone', () => {
     const redis = comment('a', 'Why Redis?', 'Redis')
     const revised = `A new first paragraph.\n\n${text}`
 
-    expect(feedbackOn([redis], revised)).toContain(`1. “Redis” (moved or changed since)
+    expect(feedbackOn([withoutWords(redis)], revised)).toContain(`1. “Redis” (moved or changed since)
    > Each **token** gets 10 exports a minute, counted in Redis.
 
    Why Redis?`)
   })
 
-  it('quotes a paragraph once when two places in it moved', () => {
+  it('quotes a paragraph once when two places in it are gone', () => {
     const both = withPlace(comment('a', 'Both?', 'token'), text, placeOf(text, 'Redis'), 'T2')
 
-    expect(feedbackOn([both], `New.\n\n${text}`).match(/> Each/g)).toHaveLength(1)
+    expect(feedbackOn([withoutWords(both)], `New.\n\n${text}`).match(/> Each/g)).toHaveLength(1)
   })
 
-  it('quotes all of a long paragraph whose words moved, as there’s no line to find them by', () => {
+  it('quotes all of a long paragraph whose words are gone, as there’s no line to find them by', () => {
     const steps = comment('a', 'Why this?', 'Retry-After')
 
-    expect(feedbackOn([steps], `New.\n\n${text}`)).toContain(`
+    expect(feedbackOn([withoutWords(steps)], `New.\n\n${text}`)).toContain(`
    > 1. Count requests.
    > 2. Return a \`429\`.
    > 3. Add \`Retry-After\`.

@@ -1,5 +1,5 @@
 import preview from '../../../.storybook/preview'
-import { documents, planComments } from '../../../.storybook/fixtures'
+import { documents, planComments, rateLimitPlan } from '../../../.storybook/fixtures'
 import { withWorkspace } from '../../../.storybook/workspace'
 import { useAppDialogs } from '~/composables/useAppDialogs'
 import { useCommentWriting } from '~/composables/useCommentWriting'
@@ -26,7 +26,7 @@ export const RemoveWhileWriting = meta.story({
       documentComments: [planComments.unsent],
       setup: () => {
         const { startDraft, updateDraft } = useCommentWriting()
-        startDraft('doc-rate-limit', planComments.onStep.places[0]!)
+        startDraft('doc-rate-limit', planComments.onStep.places[0]!, rateLimitPlan)
         updateDraft('doc-rate-limit', 'Is this still needed?')
         useAppDialogs().removeDocumentId.value = 'doc-rate-limit'
       },

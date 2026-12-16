@@ -67,11 +67,11 @@ export const tauri = {
   chooseFolder: async () => currentWorld().chosenFolder,
   homeFolder: async () => '/Users/you',
   DOCUMENT_NOT_FOUND: 'not_found',
-  // Each read says the file was written just now, so a scenario that edits one lets time pass first.
   documentRead: async (path: string) => {
-    const text = currentWorld().documents.files[path]
+    const { files, editedAt } = currentWorld().documents
+    const text = files[path]
     if (text === undefined) throw new Error('not_found')
-    return { text, modifiedMs: Date.now() }
+    return { text, modifiedMs: editedAt[path] ?? 0 }
   },
   documentImage: notFaked('documentImage'),
   saveCommentImage: async (documentId: string, name: string, _bytes: Uint8Array) => {

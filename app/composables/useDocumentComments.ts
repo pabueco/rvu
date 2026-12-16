@@ -21,7 +21,7 @@ import { deleteCommentImages } from '~/platform/tauri'
 import { useAttempt } from './useAttempt'
 import { useCommentWriting } from './useCommentWriting'
 import { useCopy } from './useCopy'
-import { changeDocument, useDocuments } from './useDocuments'
+import { changeDocument, commentsOn, useDocuments } from './useDocuments'
 import { usePreferences } from './usePreferences'
 import { services } from './workspace/services'
 import { documentComments, documentRounds, documents } from './workspace/state'
@@ -36,9 +36,8 @@ const deleteFailed = (message: string) => `Couldn’t delete the comment: ${mess
 const sendFailed = (message: string) => `Copied the comments, but couldn’t save the round: ${message}`
 const settingFailed = (message: string) => `Couldn’t save the document: ${message}`
 
-const allOf = (documentId: string) => documentComments.value.filter(comment => comment.documentId === documentId)
-const unsentOf = (documentId: string) => allOf(documentId).filter(comment => comment.status.kind === 'unsent')
-const resolvedOf = (documentId: string) => allOf(documentId).filter(comment => comment.status.kind === 'resolved')
+const unsentOf = (documentId: string) => commentsOn(documentId).filter(comment => comment.status.kind === 'unsent')
+const resolvedOf = (documentId: string) => commentsOn(documentId).filter(comment => comment.status.kind === 'resolved')
 
 const entryOf = (documentId: string) => documents.value.find(doc => doc.id === documentId)
 const commentOf = (id: string) => documentComments.value.find(comment => comment.id === id)
@@ -46,13 +45,13 @@ const commentOf = (id: string) => documentComments.value.find(comment => comment
 /** The ones with a card: open, and resolved when the document shows them. */
 function commentsOf(documentId: string): DocumentComment[] {
   const showResolved = entryOf(documentId)?.showResolved ?? false
-  return inDocumentOrder(allOf(documentId).filter(comment => showResolved || comment.status.kind !== 'resolved'))
+  return inDocumentOrder(commentsOn(documentId).filter(comment => showResolved || comment.status.kind !== 'resolved'))
 }
 
 /** One line on where a document's comments stand. */
 function statusOf(documentId: string): string {
   const entry = entryOf(documentId)
-  return entry ? documentStatus(entry, allOf(documentId)) : ''
+  return entry ? documentStatus(entry, commentsOn(documentId)) : ''
 }
 
 const isFolded = (comment: DocumentComment) => folds.value[comment.id] ?? comment.status.kind === 'resolved'
@@ -114,9 +113,8 @@ export function useDocumentComments() {
   }
 
   /** Saves a comment with words just picked, and the text they're in. */
-  async function savePicked(comment: DocumentComment) {
-    const seenText = textOf(comment.documentId)
-    if (entryOf(comment.documentId)?.seenText !== seenText) await changeDocument(comment.documentId, { seenText })
+  async function savePicked(comment: DocumentComment, text: string) {
+    if (entryOf(comment.documentId)?.seenText !== text) await changeDocument(comment.documentId, { seenText: text })
     await save(comment)
   }
 
@@ -124,9 +122,9 @@ export function useDocumentComments() {
   function start(documentId: string, range: SourceRange) {
     const text = textOf(documentId)
     const place = text === null ? null : placeIn(text, range)
-    if (!place) return
+    if (text === null || !place) return
 
-    startDraft(documentId, place)
+    startDraft(documentId, place, text)
     selectedId.value = NEW_COMMENT_ID
     void setDocumentMarksHidden(false)
   }
@@ -136,9 +134,9 @@ export function useDocumentComments() {
     const place = draft?.places[0]
     if (!place || !draft.body.trim()) return
 
-    const { body } = draft
+    const { body, text } = draft
     const comment = newComment({ id: crypto.randomUUID(), documentId, place, body: body.trim(), now: nowIso() })
-    const saved = await attempt(() => savePicked(comment), saveFailed)
+    const saved = await attempt(() => savePicked(comment, text), saveFailed)
     if (!saved) return
 
     dropDraft(documentId)
@@ -153,7 +151,7 @@ export function useDocumentComments() {
     const place = placeIn(text, range)
     if (!place) return
 
-    await attempt(() => savePicked(withPlace(comment, text, place, nowIso())), saveFailed)
+    await attempt(() => savePicked(withPlace(comment, text, place, nowIso()), text), saveFailed)
     selectedId.value = commentId
     void setDocumentMarksHidden(false)
   }

@@ -2,35 +2,7 @@ import { placeIn, type CommentPlace, type DocumentComment } from '@core/document
 import { NO_COMMENTS, type DocumentEntry } from '@core/documents/documents'
 import { daysAgo, minutesAgo } from './time'
 
-/** Markdown files the viewer has opened, in the stand-in home folder. The README hasn't been read, so it has no title yet. */
-export const documents: DocumentEntry[] = [
-  {
-    id: 'doc-rate-limit',
-    path: '/Users/you/dev/acme/api/docs/plans/export-rate-limit.md',
-    title: 'Rate-limit the export endpoint',
-    addedAt: daysAgo(1),
-    openedAt: minutesAgo(3),
-    ...NO_COMMENTS,
-  },
-  {
-    id: 'doc-onboarding',
-    path: '/Users/you/notes/plans/onboarding.md',
-    title: 'Onboarding rewrite',
-    addedAt: daysAgo(6),
-    openedAt: daysAgo(2),
-    ...NO_COMMENTS,
-  },
-  {
-    id: 'doc-readme',
-    path: '/Users/you/dev/acme/api/README.md',
-    title: null,
-    addedAt: daysAgo(20),
-    openedAt: daysAgo(7),
-    ...NO_COMMENTS,
-  },
-]
-
-const rateLimitPlan = `# Rate-limit the export endpoint
+export const rateLimitPlan = `# Rate-limit the export endpoint
 
 ## Goal
 
@@ -54,6 +26,36 @@ Requests over the limit get a \`429\` with a \`Retry-After\` header. The limit l
 - Should admins be exempt?
 - Do we need a per-account limit as well? The [README](../../README.md) promises none.
 `
+
+/** Markdown files the viewer has opened, in the stand-in home folder. The README hasn't been read, so it has no title yet. */
+export const documents: DocumentEntry[] = [
+  {
+    id: 'doc-rate-limit',
+    path: '/Users/you/dev/acme/api/docs/plans/export-rate-limit.md',
+    title: 'Rate-limit the export endpoint',
+    addedAt: daysAgo(1),
+    openedAt: minutesAgo(3),
+    ...NO_COMMENTS,
+    // Where the comments on it are.
+    seenText: rateLimitPlan,
+  },
+  {
+    id: 'doc-onboarding',
+    path: '/Users/you/notes/plans/onboarding.md',
+    title: 'Onboarding rewrite',
+    addedAt: daysAgo(6),
+    openedAt: daysAgo(2),
+    ...NO_COMMENTS,
+  },
+  {
+    id: 'doc-readme',
+    path: '/Users/you/dev/acme/api/README.md',
+    title: null,
+    addedAt: daysAgo(20),
+    openedAt: daysAgo(7),
+    ...NO_COMMENTS,
+  },
+]
 
 const onboardingPlan = `# Onboarding rewrite
 

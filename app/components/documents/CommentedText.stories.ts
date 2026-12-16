@@ -96,10 +96,10 @@ export const SelectingWhileWriting = meta.story({
   },
 })
 
-/** The agent rewrote the words, so the card has none to point at. */
-export const WordsMoved = meta.story({
+/** The agent deleted the words, so the card has none to point at. */
+export const WordsDeleted = meta.story({
   decorators: [
-    commented([{ ...unsent, places: unsent.places.map(place => ({ ...place, quote: 'Memcached' })) }, onTwoPlaces]),
+    commented([{ ...unsent, places: unsent.places.map(place => ({ ...place, end: place.start })) }, onTwoPlaces]),
     inFrame('w-[1160px] h-[860px]'),
   ],
 })

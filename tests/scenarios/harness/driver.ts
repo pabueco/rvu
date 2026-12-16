@@ -19,6 +19,7 @@ import {
   type ReviewVerdict,
 } from '@core/domain/types'
 import { plural } from '@core/domain/words'
+import { wordsState, type WordsState } from '@core/documents/comments'
 import type { SeenState } from '@core/domain/fileSeen'
 import type { FileSource } from '@core/domain/prFiles'
 import type { StartingPointChoice } from '@core/domain/startingPoint'
@@ -580,10 +581,16 @@ export interface App {
   /** "Reveal in Finder" in a worktree's menu. */
   revealWorktree(path: string): Promise<void>
   // Documents
-  /** The Documents folder's rows, newest first, with the path as it's shown. */
+  /** The Documents folder's rows, in order, with the path as it's shown. */
   documents(): { path: string; shownPath: string; title: string | null }[]
   /** The document on screen, beside the list or in full view, and what it shows. Null when none is. */
   shownDocument(): { path: string; content: DocumentContent } | null
+  /** The paths under "Changed since you sent". */
+  documentsYourTurn(): string[]
+  /** How many documents the sidebar counts. */
+  documentsCount(): number
+  /** The line on a document's row about its comments. */
+  documentStatus(path: string): string
   /** "Open…" in the Documents folder: opens what the file picker returns. */
   openDocumentFromPicker(): Promise<void>
   /** Open › Path…, with this typed. Resolves to the problem the dialog shows, or null once it opened. */
@@ -603,6 +610,8 @@ export interface App {
   // Comments on the document shown
   /** The cards, in order, with the words each is on. */
   documentComments(): { body: string; words: string[]; status: string }[]
+  /** What became of the words each card is on, and what they read as now. */
+  documentWords(): { body: string; state: WordsState; now: string[] }[]
   /** Selects words of the document and picks "Comment". */
   pickDocumentWords(words: string): Promise<void>
   /** Selects words of the document, picks "Comment" and writes this, without adding it. */
@@ -1937,6 +1946,9 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       const shown = documents.documents.value.find(doc => doc.id === documents.shownDocumentId.value)
       return shown ? { path: shown.path, content: documents.contentOf(shown.id) } : null
     },
+    documentsYourTurn: () => documents.groups.value.changed.map(doc => doc.path),
+    documentsCount: () => documents.yourTurnCount.value,
+    documentStatus: path => documentComments.statusOf(documentIdOf(path)),
     async openDocumentFromPicker() {
       await documents.chooseAndOpen()
       await settle()
@@ -1980,6 +1992,17 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
         words: places.map(place => place.quote),
         status: status.kind === 'unsent' ? 'unsent' : `${status.kind} round ${status.round}`,
       })),
+    documentWords() {
+      const content = documents.contentOf(shownDocumentId())
+      if (content.state !== 'ready') throw new Error('The document isn’t on screen')
+
+      const { text } = content
+      return documentComments.commentsOf(shownDocumentId()).map(comment => ({
+        body: comment.body,
+        state: wordsState(text, comment),
+        now: comment.places.map(({ start, end }) => text.slice(start, end)),
+      }))
+    },
     async pickDocumentWords(words) {
       documentComments.start(shownDocumentId(), rangeOfWords(words))
       await settle()

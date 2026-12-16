@@ -154,9 +154,6 @@ export function wordsState(text: string, comment: DocumentComment): WordsState {
   return states.every(state => state === 'same') ? 'same' : 'changed'
 }
 
-/** Whether the words are still where they were picked, as the file may have been revised since. */
-export const isInPlace = (text: string, place: CommentPlace) => text.slice(place.start, place.end) === place.quote
-
 /** By their first place. */
 export const inDocumentOrder = (comments: DocumentComment[]): DocumentComment[] =>
   [...comments].sort((a, b) => byStart(a.places[0]!, b.places[0]!))

@@ -10,9 +10,9 @@ import type SelectionMenuComponent from '~/components/documents/SelectionMenu.vu
 import { localImageMarkdown } from '@core/compose/attachments'
 import type { MarkedComment } from '~/lib/documentAnnotations'
 import type { PickedWords } from '~/platform/documentSelection'
-import { boot } from './harness/driver'
+import { boot, type App } from './harness/driver'
 import { tauri } from './harness/fakePlatform'
-import { addDocumentToDb, addRepoToDb, createWorld, savedDocuments } from './harness/world'
+import { addDocumentToDb, addRepoToDb, createWorld, reviseDocument, savedDocuments } from './harness/world'
 
 const PLAN = '/Users/you/plans/login.md'
 const NOTES = '/Users/you/notes.md'
@@ -26,6 +26,18 @@ async function worldWithFiles() {
     [NOTES]: 'Just notes, no heading.',
   }
   return world
+}
+
+const TEXT = '# Login plan\n\nSteps for **login**.\n\nCounted in Redis.'
+
+async function worldWithPlanShown() {
+  const world = await worldWithFiles()
+  world.documents.files[PLAN] = TEXT
+  world.documents.chosen = PLAN
+  const app = await boot(world)
+  await app.select('documents')
+  await app.openDocumentFromPicker()
+  return { world, app }
 }
 
 describe('opening documents', () => {
@@ -365,18 +377,6 @@ describe('removing documents', () => {
 })
 
 describe('commenting on documents', () => {
-  const TEXT = '# Login plan\n\nSteps for **login**.\n\nCounted in Redis.'
-
-  async function worldWithPlanShown() {
-    const world = await worldWithFiles()
-    world.documents.files[PLAN] = TEXT
-    world.documents.chosen = PLAN
-    const app = await boot(world)
-    await app.select('documents')
-    await app.openDocumentFromPicker()
-    return { world, app }
-  }
-
   it('saves a comment on the words picked, with the text they were picked in', async () => {
     const { world, app } = await worldWithPlanShown()
 
@@ -704,22 +704,279 @@ describe('commenting on documents', () => {
     expect(useAppDialogs().removeDocumentId.value).not.toBeNull()
     reader.unmount()
   })
+})
 
-  it('marks nothing for a comment being written once its words moved', async () => {
+describe('following a document as it is revised', () => {
+  const REVISED = TEXT.replace('in Redis', 'in a table')
+  /** Redis is still there, so only the document changed. */
+  const REVISED_ELSEWHERE = TEXT.replace('Steps for', 'What to do for')
+
+  /** On screen in a focused window, with a comment on “Redis”. */
+  async function planWithComment({ sent }: { sent: boolean }) {
+    const { world, app } = await worldWithPlanShown()
+    await app.focus(true)
+    await app.commentOnDocument('Redis', 'We don’t run it.')
+    if (sent) await app.copyDocumentForAgent()
+    return { world, app }
+  }
+
+  const textShown = (app: App) => {
+    const content = app.shownDocument()?.content
+    return content?.state === 'ready' ? content.text : null
+  }
+
+  /** The places of the first comment that the reader marks, as its text has them. */
+  const marksIn = (reader: Awaited<ReturnType<typeof mountReaderBesideTheList>>) =>
+    (reader.getComponent({ name: 'DocumentsCommentedText' }).props('comments') as MarkedComment[])[0]!.places
+
+  it('shows the new text, with a sent comment saying its words changed', async () => {
+    const { world, app } = await planWithComment({ sent: true })
+
+    reviseDocument(world, PLAN, REVISED)
+    await app.passTime(5000)
+
+    expect(textShown(app)).toBe(REVISED)
+    expect(app.documentWords()).toEqual([{ body: 'We don’t run it.', state: 'changed', now: ['a table'] }])
+    const { documents, comments } = await savedDocuments(world)
+    const place = comments[0]!.places[0]!
+    expect(documents[0]!.seenText).toBe(REVISED)
+    expect(REVISED.slice(place.start, place.end)).toBe('a table')
+  })
+
+  it('takes an unsent comment’s words as they are now to the agent', async () => {
+    const { world, app } = await planWithComment({ sent: false })
+
+    reviseDocument(world, PLAN, REVISED)
+    await app.passTime(5000)
+    expect(app.documentWords()).toMatchObject([{ state: 'same', now: ['a table'] }])
+
+    await app.copyDocumentForAgent()
+    expect(world.copied[0]).toContain('1. Line 5, “a table”\n   > Counted in a table.')
+  })
+
+  it('waits until the agent is done writing the file', async () => {
+    const { world, app } = await planWithComment({ sent: true })
+    const expectNothingNew = () => {
+      expect(textShown(app)).toBe(TEXT)
+      expect(app.documentWords()).toMatchObject([{ state: 'same', now: ['Redis'] }])
+    }
+
+    reviseDocument(world, PLAN, '')
+    for (let i = 0; i < 2; i++) {
+      await app.passTime(500)
+      expectNothingNew()
+    }
+    reviseDocument(world, PLAN, REVISED)
+    for (let i = 0; i < 3; i++) {
+      await app.passTime(500)
+      expectNothingNew()
+    }
+
+    await app.passTime(3000)
+    expect(app.documentWords()).toMatchObject([{ state: 'changed', now: ['a table'] }])
+  })
+
+  it('shows a document without comments as it is being written', async () => {
+    const { world, app } = await worldWithPlanShown()
+
+    await app.passTime(1500)
+    reviseDocument(world, PLAN, REVISED)
+    await app.passTime(1000)
+
+    expect(textShown(app)).toBe(REVISED)
+  })
+
+  it('carries the comments when the file was revised while rvu was closed', async () => {
+    const { world, app } = await planWithComment({ sent: true })
+    await app.select('inbox')
+    app.shutdown()
+    reviseDocument(world, PLAN, REVISED)
+    await app.passTime(5000)
+
+    const restarted = await boot(world)
+    await restarted.focus(true)
+    const { documents, comments } = await savedDocuments(world)
+    expect(documents[0]).toMatchObject({ seenText: REVISED, unread: true })
+    expect(comments[0]!.places[0]).toMatchObject({ quote: 'Redis', start: REVISED.indexOf('a table') })
+
+    await restarted.select('documents')
+    expect(restarted.documentWords()).toMatchObject([{ state: 'changed' }])
+    expect((await savedDocuments(world)).documents[0]!.unread).toBe(false)
+  })
+
+  it('shows the text the comments are on while a file revised before the start is still being written', async () => {
+    const { world, app } = await planWithComment({ sent: true })
+    app.shutdown()
+    reviseDocument(world, PLAN, 'Half')
+
+    const restarted = await boot(world)
+    expect(textShown(restarted)).toBe(TEXT)
+    expect(restarted.documentWords()).toMatchObject([{ state: 'same', now: ['Redis'] }])
+  })
+
+  it('keeps the comment being written on its words, and marks nothing once they are deleted', async () => {
     const { world, app } = await worldWithPlanShown()
     await app.startDocumentComment('Steps', 'Which ones?')
     const reader = await mountReaderBesideTheList()
-    const placesShown = () =>
-      (reader.getComponent({ name: 'DocumentsCommentedText' }).props('comments') as MarkedComment[])[0]?.places.length
-    expect(placesShown()).toBe(1)
+    onTestFinished(() => reader.unmount())
 
+    const added = TEXT.replace('Steps', 'A new paragraph.\n\nSteps')
+    reviseDocument(world, PLAN, added)
+    await app.passTime(5000)
+    expect(app.documentDraft()).toEqual({ body: 'Which ones?', words: ['Steps'] })
+    expect(marksIn(reader).map(({ start, end }) => added.slice(start, end))).toEqual(['Steps'])
+
+    reviseDocument(world, PLAN, '# Login plan\n\nCounted in Redis.')
+    await app.passTime(5000)
+    expect(marksIn(reader)).toEqual([])
+
+    await app.addDocumentComment()
+    expect(app.documentDraft()).toBeNull()
+    expect(app.documentWords()).toEqual([{ body: 'Which ones?', state: 'gone', now: [''] }])
+  })
+
+  it('is the user’s turn once the agent revised it, until they look at it', async () => {
+    const { world, app } = await planWithComment({ sent: true })
+    await app.openDocumentByPath(NOTES)
+    await app.select('inbox')
     await app.focus(false)
-    world.documents.files[PLAN] = '# Login plan\n\nA new paragraph.\n\nSteps.'
-    await app.passTime(1000)
+    reviseDocument(world, PLAN, REVISED_ELSEWHERE)
+    await app.passTime(5000)
     await app.focus(true)
 
-    expect(placesShown()).toBe(0)
-    reader.unmount()
+    expect(app.documentsYourTurn()).toEqual([PLAN])
+    expect(app.documentsCount()).toBe(1)
+    expect(app.documentStatus(PLAN)).toBe('Changed since round 1')
+
+    await app.select('documents')
+    await app.showDocument(PLAN)
+    expect(app.documentsCount()).toBe(0)
+    expect(app.documentsYourTurn()).toEqual([PLAN])
+
+    await app.showDocument(NOTES)
+    expect(app.documentsYourTurn()).toEqual([])
+  })
+
+  it('stays unseen while rvu shows it behind another window', async () => {
+    const { world, app } = await planWithComment({ sent: true })
+    await app.focus(false)
+    reviseDocument(world, PLAN, REVISED_ELSEWHERE)
+    await app.passTime(5000)
+    expect(textShown(app)).toBe(REVISED_ELSEWHERE)
+    expect(app.documentsCount()).toBe(1)
+
+    await app.focus(true)
+    expect(app.documentsCount()).toBe(0)
+    expect(app.documentsYourTurn()).toEqual([PLAN])
+
+    await app.focus(false)
+    await app.focus(true)
+    expect(app.documentsYourTurn()).toEqual([PLAN])
+  })
+
+  it('isn’t the user’s turn when the agent only wrapped its lines again', async () => {
+    const { world, app } = await planWithComment({ sent: true })
+    await app.focus(false)
+    reviseDocument(world, PLAN, TEXT.replace('Counted in', 'Counted\nin'))
+    await app.passTime(5000)
+
+    expect(app.documentsCount()).toBe(0)
+    expect(app.documentWords()).toMatchObject([{ state: 'same' }])
+  })
+
+  it('goes from one changed document to the next with J', async () => {
+    const { world, app } = await planWithComment({ sent: true })
+    await app.passTime(1000)
+    await app.openDocumentByPath(NOTES)
+    await app.commentOnDocument('notes', 'On what?')
+    await app.copyDocumentForAgent()
+    await app.select('inbox')
+    await app.focus(false)
+    reviseDocument(world, PLAN, REVISED_ELSEWHERE)
+    reviseDocument(world, NOTES, 'Only notes, no heading.')
+    await app.passTime(5000)
+    await app.focus(true)
+
+    await app.select('documents')
+    expect(app.shownDocument()?.path).toBe(NOTES)
+    await app.stepDocument('next')
+
+    expect(app.shownDocument()?.path).toBe(PLAN)
+    expect(app.documentsYourTurn()).toEqual([PLAN])
+  })
+
+  it('stays the user’s turn after they looked until its changed comments are resolved', async () => {
+    const { world, app } = await planWithComment({ sent: true })
+    reviseDocument(world, PLAN, REVISED)
+    await app.passTime(5000)
+    expect(app.documentsCount()).toBe(1)
+    expect(app.documentStatus(PLAN)).toBe('Round 1 · 1 comment to check')
+
+    await app.resolveDocumentComment('We don’t run it.')
+    expect(app.documentsCount()).toBe(0)
+  })
+
+  it('is the agent’s turn again with a new round', async () => {
+    const { world, app } = await planWithComment({ sent: true })
+    await app.focus(false)
+    reviseDocument(world, PLAN, REVISED_ELSEWHERE)
+    await app.passTime(5000)
+    expect(app.documentsCount()).toBe(1)
+
+    await app.commentOnDocument('login', 'With SSO?')
+    await app.copyDocumentForAgent()
+
+    expect(app.documentsCount()).toBe(0)
+    expect((await savedDocuments(world)).documents[0]).toMatchObject({ unread: false, lastRound: { round: 2 } })
+  })
+
+  it('leaves an unchanged document where it was in the list when it’s opened', async () => {
+    const { app } = await planWithComment({ sent: true })
+    await app.openDocumentByPath(NOTES)
+
+    await app.showDocument(PLAN)
+
+    expect(app.documentsYourTurn()).toEqual([])
+  })
+
+  it('keeps showing the same document after a restart when another one is revised', async () => {
+    const { world, app } = await planWithComment({ sent: true })
+    await app.passTime(1000)
+    await app.openDocumentByPath(NOTES)
+    const restarted = await app.restart()
+    expect(restarted.shownDocument()?.path).toBe(NOTES)
+
+    reviseDocument(world, PLAN, REVISED)
+    await restarted.passTime(5000)
+    await restarted.focus(true)
+
+    expect(restarted.documentsYourTurn()).toEqual([PLAN])
+    expect(restarted.shownDocument()?.path).toBe(NOTES)
+  })
+
+  it('keeps what a listed document says when its file can’t be read for a moment', async () => {
+    const { world, app } = await planWithComment({ sent: true })
+    await app.openDocumentByPath(NOTES)
+    await app.focus(false)
+    delete world.documents.files[PLAN]
+    await app.focus(true)
+
+    expect(app.documentsYourTurn()).toEqual([])
+    expect(app.documentStatus(PLAN)).toBe('Round 1 sent')
+  })
+
+  it('says so when the new text can’t be saved, and still shows it', async () => {
+    const { world, app } = await planWithComment({ sent: true })
+    // What else is saved a moment later, such as the view.
+    await app.passTime(1000)
+    vi.spyOn(world.db, 'batch').mockRejectedValueOnce(new Error('The disk is full'))
+
+    reviseDocument(world, PLAN, REVISED)
+    await app.passTime(5000)
+
+    expect(world.toasts.map(toast => toast.title)).toContain('Couldn’t save the document’s new text: The disk is full')
+    expect(textShown(app)).toBe(REVISED)
+    expect(app.documentWords()).toMatchObject([{ state: 'changed' }])
   })
 })
 

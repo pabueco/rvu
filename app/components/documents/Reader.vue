@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
-import { isInPlace, NEW_COMMENT_ID, type CommentPlace } from '@core/documents/comments'
+import { isGone, NEW_COMMENT_ID, type CommentPlace } from '@core/documents/comments'
 import { documentLink, type DocumentLink } from '@core/documents/links'
 import { agoText } from '@core/domain/preview'
 import { plural } from '@core/domain/words'
@@ -34,14 +34,13 @@ const content = computed(() => documents.contentOf(props.documentId))
 // On its own, so typing the comment doesn't render the document again.
 const draftPlaces = computed(() => draftOf(props.documentId)?.places ?? null)
 
-/** The comments with a card, and the places whose words are still where they were. */
+/** The comments with a card, and the places whose words are still there. */
 const comments = computed<MarkedComment[]>(() => {
   if (content.value.state !== 'ready') return []
 
-  const { text } = content.value
   const marked = (id: string, places: readonly CommentPlace[]) => ({
     id,
-    places: places.filter(place => isInPlace(text, place)),
+    places: places.filter(place => !isGone(place)),
   })
 
   const written = commentsOf(props.documentId).map(({ id, places }) => marked(id, places))

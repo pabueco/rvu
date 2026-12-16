@@ -6,6 +6,7 @@ import {
   withOpened,
   type DocumentEntry,
 } from '@core/documents/documents'
+import { documentGroups, isYourTurn } from '@core/documents/yourTurn'
 import { dirOf, nameOf } from '@core/views/fileTree'
 import { renderDocument } from '~/lib/documentMarkdown'
 import { errorText } from '~/lib/errorText'
@@ -20,8 +21,10 @@ import {
   onDocumentsOpened,
 } from '~/platform/tauri'
 import { useAttempt } from './useAttempt'
+import { useCommentWriting } from './useCommentWriting'
 import { useEditor } from './useEditor'
 import { useWindowFocus } from './useWindowFocus'
+import { takeRevision } from './workspace/documentRevisions'
 import { select, stepToDocument } from './workspace/navigation'
 import { services, whenReady } from './workspace/services'
 import { documentComments, documentRounds, documents, selection } from './workspace/state'
@@ -32,23 +35,39 @@ export type DocumentContent =
 type Attempt = ReturnType<typeof useAttempt>
 
 const openFailed = (message: string) => `Couldn’t open the document: ${message}`
-const titleFailed = (message: string) => `Couldn’t save the document’s title: ${message}`
+const revisionFailed = (message: string) => `Couldn’t save the document’s new text: ${message}`
 const removeFailed = (message: string) => `Couldn’t remove the document: ${message}`
+
+/**
+ * How often the document on screen is read again. A file left alone this long is settled: an agent writes one in
+ * several goes, and comments carried to a half-written text would lose their words.
+ */
+const CHECK_EVERY_MS = 2000
 
 /** The document picked beside the list. Not saved: after a restart the folder shows the newest. */
 const pickedId = shallowRef<string | null>(null)
 /** What each document read as when it was last shown, by id. */
 const contents = shallowRef<Record<string, DocumentContent>>({})
+/** The documents whose file was still being written when it was last read. */
+const unsettledIds = new Set<string>()
+/** The document that was the user's turn when they got to it. It keeps its place in the list until another is shown. */
+const heldId = shallowRef<string | null>(null)
 /** Null until known. */
 const home = shallowRef<string | null>(null)
 /** Whether the contents show beside the list. Not saved, but kept from one document to the next. */
 const contentsOpen = ref(false)
 
-const sorted = computed(() => byOpened(documents.value))
+/** All of a document's comments, also the resolved ones. */
+export const commentsOn = (id: string) => documentComments.value.filter(comment => comment.documentId === id)
 
+const groups = computed(() => documentGroups(documents.value, commentsOn, heldId.value))
+const listed = computed(() => [...groups.value.changed, ...groups.value.others])
+const yourTurnCount = computed(() => documents.value.filter(doc => isYourTurn(doc, commentsOn(doc.id))).length)
+
+/** The last opened without one picked, not the list's first, which a change in the background can move. */
 const openDocumentId = computed(() => {
   const picked = documents.value.some(doc => doc.id === pickedId.value) ? pickedId.value : null
-  return picked ?? sorted.value[0]?.id ?? null
+  return picked ?? byOpened(documents.value)[0]?.id ?? null
 })
 
 const shownDocumentId = computed(() => {
@@ -71,7 +90,7 @@ function show(id: string) {
 }
 
 function step(direction: 1 | -1) {
-  const list = sorted.value
+  const list = listed.value
   const index = list.findIndex(doc => doc.id === shownDocumentId.value)
   const next = list[index + direction]
   if (next) show(next.id)
@@ -79,8 +98,9 @@ function step(direction: 1 | -1) {
 
 async function openDocument(path: string, how: 'beside' | 'full') {
   const { documents: next, id } = withOpened(documents.value, path, nowIso(), () => crypto.randomUUID())
-  await services().store.saveDocument(next.find(doc => doc.id === id)!)
+  // Before saving, as a revision taken meanwhile would otherwise be undone.
   documents.value = next
+  await services().store.saveDocument(next.find(doc => doc.id === id)!)
 
   if (how === 'full') {
     select({ kind: 'document', id })
@@ -120,22 +140,51 @@ async function typedPathProblem(path: string): Promise<string | null> {
   return content.state === 'error' ? content.message : null
 }
 
-/** Keeps what's on screen while the file is unchanged, and the title in step with its text. */
+const isSettled = (modifiedMs: number) => Math.abs(Date.now() - modifiedMs) >= CHECK_EVERY_MS
+
+function isUnchanged(before: DocumentContent | undefined, now: DocumentContent): boolean {
+  if (before?.state === 'ready' && now.state === 'ready') {
+    return before.text === now.text && before.modifiedMs === now.modifiedMs
+  }
+  return before?.state === 'error' && now.state === 'error' && before.message === now.message
+}
+
+function setContent(id: string, content: DocumentContent) {
+  contents.value = { ...contents.value, [id]: content }
+}
+
+/** Reads a document's file and takes what's new in it. */
 async function read(id: string) {
+  const path = findDocument(id)?.path
+  if (path === undefined) return
+
+  const content = await readContent(path)
   const entry = findDocument(id)
   if (!entry) return
 
-  const content = await readContent(entry.path)
-  const before = contents.value[id]
-  const unchanged = content.state === 'ready' && before?.state === 'ready' && before.modifiedMs === content.modifiedMs
-  if (unchanged) return
-  contents.value = { ...contents.value, [id]: content }
+  if (content.state !== 'ready') {
+    unsettledIds.delete(id)
+    const isShown = id === shownDocumentId.value
+    if (isShown && !isUnchanged(contents.value[id], content)) setContent(id, content)
+    return
+  }
 
-  if (content.state === 'ready') await saveTitle(id, renderDocument(content.text, entry.path).title)
-}
+  // Without comments there's nothing to carry wrongly, so it shows as it's written.
+  const carriedText = entry.seenText ?? useCommentWriting().draftOf(id)?.text ?? null
+  if (carriedText !== null && !isSettled(content.modifiedMs)) {
+    unsettledIds.add(id)
+    if (contents.value[id]?.state !== 'ready') setContent(id, { ...content, text: carriedText })
+    return
+  }
 
-async function saveTitle(id: string, title: string) {
-  if (findDocument(id)?.title !== title) await changeDocument(id, { title })
+  unsettledIds.delete(id)
+  if (isUnchanged(contents.value[id], content)) return
+
+  // In one go with the comments, so the new text never shows with their old places.
+  setContent(id, content)
+  const { title } = renderDocument(content.text, path)
+  const looking = id === shownDocumentId.value && useWindowFocus().value
+  await takeRevision(id, { text: content.text, title }, looking)
 }
 
 /** Saves a change to a document. One that was removed in the meantime stays removed. */
@@ -153,24 +202,48 @@ async function openTaken() {
   for (const path of await documentsTakeOpened()) await openDocument(path, 'full')
 }
 
+/** The user has the document on screen, in a window with the focus. */
+async function look(id: string) {
+  const entry = findDocument(id)
+  if (!entry) return
+
+  if (isYourTurn(entry, commentsOn(id))) heldId.value = id
+  if (entry.unread) await changeDocument(id, { unread: false })
+}
+
 let initialized = false
 
 function init(attempt: Attempt) {
   if (initialized) return
   initialized = true
 
-  const readShown = () => {
-    const id = shownDocumentId.value
-    if (id) void attempt(() => read(id), titleFailed)
+  const readAll = (ids: Iterable<string>) => {
+    for (const id of ids) void attempt(() => read(id), revisionFailed)
   }
+  const readShown = () => readAll(shownDocumentId.value ? [shownDocumentId.value] : [])
+  /** So the count is right when the user comes back from the agent's terminal. */
+  const readAllSent = () => readAll(documents.value.filter(doc => doc.lastRound).map(doc => doc.id))
+
+  const windowFocused = useWindowFocus()
   // For the app's life, not the first caller's. Not on `whenReady`, which stories never reach, so they read too.
   effectScope(true).run(() => {
-    watch(shownDocumentId, readShown, { immediate: true })
-    // The file may have been edited while the viewer was away.
-    watch(useWindowFocus(), focused => {
-      if (focused) readShown()
+    watch(
+      [shownDocumentId, windowFocused],
+      ([id, focused]) => {
+        if (id && id !== heldId.value) heldId.value = null
+        if (id && focused) void attempt(() => look(id), revisionFailed)
+        readShown()
+      },
+      { immediate: true },
+    )
+    watch(windowFocused, focused => {
+      if (focused) readAllSent()
     })
   })
+  setInterval(() => {
+    readShown()
+    readAll(unsettledIds)
+  }, CHECK_EVERY_MS)
 
   // Not on `whenReady` either, so stories shorten paths too. Without it paths show in full, so a failure is only logged.
   homeFolder()
@@ -181,6 +254,7 @@ function init(attempt: Attempt) {
     // Listening before taking, so a file opened in between isn't left waiting.
     await onDocumentsOpened(() => void attempt(openTaken, openFailed))
     await openTaken()
+    readAllSent()
   })
 }
 
@@ -188,6 +262,8 @@ function init(attempt: Attempt) {
 export function resetDocuments() {
   pickedId.value = null
   contents.value = {}
+  unsettledIds.clear()
+  heldId.value = null
   contentsOpen.value = false
 }
 
@@ -228,7 +304,10 @@ export function useDocuments() {
   }
 
   return {
-    documents: sorted,
+    groups,
+    yourTurnCount,
+    /** Both groups, as the list has them. */
+    documents: listed,
     openDocumentId,
     shownDocumentId,
     contentsOpen,

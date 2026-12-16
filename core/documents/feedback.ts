@@ -1,4 +1,4 @@
-import { inDocumentOrder, isInPlace, type CommentPlace, type DocumentComment } from './comments'
+import { inDocumentOrder, isGone, type CommentPlace, type DocumentComment } from './comments'
 import { lineAt } from './sourceText'
 
 /** A longer quote is named by its first and last words. */
@@ -25,7 +25,7 @@ const linesOf = (text: string, place: CommentPlace) => ({
 })
 
 function namePlace(text: string, place: CommentPlace): string {
-  if (!isInPlace(text, place)) return `${nameWords(place.quote)} (moved or changed since)`
+  if (isGone(place)) return `${nameWords(place.quote)} (moved or changed since)`
 
   const { first, last } = linesOf(text, place)
   const lines = first === last ? `line ${first}` : `lines ${first}–${last}`
@@ -53,7 +53,7 @@ function shortened(lines: QuotedLine[]): QuotedLine[] {
  * whole, as it has no line numbers to find the rest by.
  */
 function linesToQuote(text: string, place: CommentPlace): QuotedLine[] {
-  if (!isInPlace(text, place)) {
+  if (isGone(place)) {
     return place.context.split('\n').map((line, i) => ({ id: `${place.context}/${i}`, text: line }))
   }
 

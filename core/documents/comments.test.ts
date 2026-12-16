@@ -3,7 +3,6 @@ import {
   carriedComment,
   inDocumentOrder,
   isGone,
-  isInPlace,
   newComment,
   placeIn,
   removeWarning,
@@ -196,15 +195,6 @@ describe('sentInRound', () => {
     ]
 
     expect(sentInRound(comments, 2, 'T2')).toEqual([{ ...comment('a', { kind: 'sent', round: 2 }), updatedAt: 'T2' }])
-  })
-})
-
-describe('isInPlace', () => {
-  it('tells whether the words are still where they were picked', () => {
-    const redis = place(11, 'Redis')
-
-    expect(isInPlace('counted in Redis', redis)).toBe(true)
-    expect(isInPlace('now counted in Redis', redis)).toBe(false)
   })
 })
 

@@ -51,6 +51,8 @@ export interface World {
   documents: {
     /** The markdown files on disk, by path. */
     files: Record<string, string>
+    /** When each was last written, by path. One without it was there long before. */
+    editedAt: Record<string, number>
     /** Files opened with rvu from Finder that the app hasn't taken yet. */
     opened: string[]
     /** What the native file picker returns, or null when it is cancelled. */
@@ -102,7 +104,7 @@ export function createWorld(): World {
     toasts: [],
     opened: [],
     chosenFolder: null,
-    documents: { files: {}, opened: [], chosen: null, commentImages: [] },
+    documents: { files: {}, editedAt: {}, opened: [], chosen: null, commentImages: [] },
     copied: [],
     copyError: null,
     editorLaunches: [],
@@ -173,6 +175,12 @@ export async function addSeenHeadsToDb(world: World, prKey: string, heads: SeenH
 export async function addDocumentToDb(world: World, document: Omit<DocumentEntry, keyof typeof NO_COMMENTS>) {
   await migrate(world.db)
   await new SqliteStore(world.db).saveDocument({ ...document, ...NO_COMMENTS })
+}
+
+/** Writes a markdown file now, as an agent revising it does. */
+export function reviseDocument(world: World, path: string, text: string) {
+  world.documents.files[path] = text
+  world.documents.editedAt[path] = Date.now()
 }
 
 /** What's saved about the documents and their comments, as a restart would find it. */

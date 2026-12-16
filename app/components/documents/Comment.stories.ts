@@ -1,7 +1,7 @@
 import { h } from 'vue'
 import { userEvent, within } from 'storybook/test'
 import preview from '../../../.storybook/preview'
-import { documents, documentTexts, planComments } from '../../../.storybook/fixtures'
+import { documents, documentTexts, planComments, rateLimitPlan } from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
 import { withWorkspace } from '../../../.storybook/workspace'
 import DocumentsComment from './Comment.vue'
@@ -37,6 +37,7 @@ export const NewComment = meta.story({
     h(DocumentsNewComment, {
       draft: {
         documentId: 'doc-rate-limit',
+        text: rateLimitPlan,
         places: planComments.unsent.places,
         body: 'Why sliding? A fixed window per minute is simpler to explain in the `429` message.',
       },
