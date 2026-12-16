@@ -1,29 +1,16 @@
 import { placeOf, sideLines } from '../domain/codeLocation'
-import type { FileChange } from '../domain/prFiles'
 import { sameLogin } from '../domain/threadState'
 import type { ThreadView } from '../domain/threadView'
 import type { Actor, ConvEvent } from '../domain/types'
-import { numberedDiff } from './diff'
 import type { DismissReason, Finding } from './findings'
-
-/** What git can't give the agent: line numbers on the diff, and the threads with rvu's ids. The prompt has the rest. */
-export interface PrData {
-  files: readonly FileChange[]
-  threads: readonly ThreadView[]
-  viewer: string
-}
 
 const MAX_BOT_BODY = 1500
 
 const json = (value: unknown) => JSON.stringify(value, null, 2)
 
-/** diff.txt and comments.json. */
-export function prDataFiles(data: PrData): Record<string, string> {
-  return {
-    'diff.txt': numberedDiff(data.files),
-    'comments.json': json(data.threads.map(thread => commentEntry(thread, data.viewer))),
-  }
-}
+/** The PR's threads with rvu's ids, which git can't give an agent: what `list_comments` gives, and a review's comments.json. */
+export const commentsText = (threads: readonly ThreadView[], viewer: string): string =>
+  json(threads.map(thread => commentEntry(thread, viewer)))
 
 function commentEntry({ thread, messages }: ThreadView, viewer: string) {
   const lines = sideLines(thread.place === undefined ? placeOf(thread) : thread.place)

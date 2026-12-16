@@ -28,12 +28,15 @@ const PR_TABLES = [
   'agent_used_key',
 ]
 
-type RunInput = Pick<ActionRun, 'folder' | 'agent' | 'note' | 'items'>
+/** What a run was given, and whether it reported. */
+type RunInput = Pick<ActionRun, 'folder' | 'agent' | 'note' | 'items' | 'code' | 'reported'>
 
-/** What a run was given, kept as JSON. Runs from before it was kept were given nothing. */
+const NO_INPUT: RunInput = { folder: null, agent: null, note: '', items: [], code: null, reported: false }
+
+/** Kept as JSON. Runs from before something in it was kept don't have that. */
 function runInput(row: Record<string, SqlValue>): RunInput {
-  if (row.input === null || row.input === undefined) return { folder: null, agent: null, note: '', items: [] }
-  return JSON.parse(String(row.input)) as RunInput
+  if (row.input === null || row.input === undefined) return NO_INPUT
+  return { ...NO_INPUT, ...(JSON.parse(String(row.input)) as Partial<RunInput>) }
 }
 
 /** A run's end is spread over columns, so each status only reads the ones it has. */
@@ -359,7 +362,14 @@ export class SqliteStore implements Store {
           r.end?.status === 'failed' ? r.end.error : null,
           r.readAt,
           r.dismissed ? 1 : 0,
-          JSON.stringify({ folder: r.folder, agent: r.agent, note: r.note, items: r.items }),
+          JSON.stringify({
+            folder: r.folder,
+            agent: r.agent,
+            note: r.note,
+            items: r.items,
+            code: r.code,
+            reported: r.reported,
+          } satisfies RunInput),
         ],
       })),
     )

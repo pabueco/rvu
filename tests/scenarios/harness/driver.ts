@@ -6,6 +6,7 @@ import type { Action } from '@core/actions/action'
 import type { Agent, RunAgent } from '@core/agents/agent'
 import type { Conversation, QuestionSubject } from '@core/agents/conversation'
 import type { DismissReason, Finding, FindingSection } from '@core/agents/findings'
+import type { Item, ItemAnswer, Report } from '@core/agents/reports'
 import type { Review, ThreadVerdict } from '@core/agents/review'
 import type { ReviewType } from '@core/agents/reviewType'
 import type { ItemRef } from '@core/actions/items'
@@ -332,6 +333,7 @@ export interface App {
     agent: RunAgent | null
     note: string
     items: ItemRef[]
+    reported: boolean
   }[]
   runAgain(runId: string): Promise<void>
   /** Whether the run's card and header offer Run again. */
@@ -431,6 +433,13 @@ export interface App {
   reviewBlocker(number: number): { message: string; fix: 'checkout' | 'agents' } | null
   /** PR `o/r#<number>`'s reviews, in the order they started. */
   reviews(number: number): Review[]
+  /** What agents reported on PR `o/r#<number>`, in the order they started it. */
+  reports(number: number): Report[]
+  /** The items of those reports. */
+  items(number: number): Item[]
+  /** The viewer answers the item, with a note if there's one. */
+  answerItem(number: number, key: string, kind: ItemAnswer['kind'], note?: string): Promise<void>
+  deleteReport(number: number, key: string): Promise<void>
   /** PR `o/r#<number>`'s findings, in the order they were reported. */
   findings(number: number): Finding[]
   /** Stop on the review line of PR `o/r#<number>`. */
@@ -837,6 +846,8 @@ async function startApp() {
   const startFailures = await workspace.start()
   // The app only reports these, but a scenario that boots a broken feature has nothing to test.
   if (startFailures.length) throw new Error(`Startup failed: ${startFailures.map(errorText).join('; ')}`)
+  // Not started by the app on its own: the runs start it.
+  const reports = (await import('~/composables/useReports')).useReports()
   // Not started by the app on its own: the reviews start it.
   const agentFindings = (await import('~/composables/useAgentFindings')).useAgentFindings()
   // Started by Breakdown's list and the shortcuts, which a scenario doesn't mount.
@@ -849,6 +860,7 @@ async function startApp() {
     actionRuns,
     agentQuestions,
     agentReviews,
+    reports,
     agentFindings,
     agentParts,
     agentRuns,
@@ -959,6 +971,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     actionRuns,
     agentQuestions,
     agentReviews,
+    reports,
     agentFindings,
     agentParts,
     agentRuns,
@@ -998,6 +1011,11 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
   const snapshotOf = (number: number) => {
     const found = workspace.snapshots.value.get(`o/r#${number}`)
     if (!found) throw new Error(`No PR ${number}`)
+    return found
+  }
+  const itemOf = (number: number, key: string) => {
+    const found = reports.itemOf(snapshotOf(number).pr.key, key)
+    if (!found) throw new Error(`No item ${key} on PR ${number}`)
     return found
   }
   const findingOf = (number: number, key: string) => {
@@ -1513,6 +1531,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
         agent: run.agent,
         note: run.note,
         items: run.items,
+        reported: run.reported,
       })),
     async runAgain(runId) {
       // Not awaited, as a checkout can ask about switching the branch first.
@@ -1667,6 +1686,19 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     },
     reviewBlocker: number => agentReviews.blocker(snapshotOf(number).pr),
     reviews: number => agentReviews.reviews.value.filter(review => review.prKey === snapshotOf(number).pr.key),
+    reports: number => reports.reportsOf(snapshotOf(number).pr.key),
+    items: number => reports.itemsOf(snapshotOf(number).pr.key),
+    async answerItem(number, key, kind, note) {
+      await reports.answer(itemOf(number, key), kind)
+      if (note) await reports.setNote(itemOf(number, key), note)
+      await settle()
+    },
+    async deleteReport(number, key) {
+      const report = reports.reportOf(snapshotOf(number).pr.key, key)
+      if (!report) throw new Error(`No report ${key} on PR ${number}`)
+      await reports.remove(report)
+      await settle()
+    },
     findings: number => agentFindings.findingsOf(snapshotOf(number).pr.key),
     async stopReview(number) {
       await agentReviews.stopReview(snapshotOf(number).pr.key)

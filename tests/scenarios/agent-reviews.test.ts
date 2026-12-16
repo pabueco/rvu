@@ -171,6 +171,11 @@ describe('running a review', () => {
 
     await app.runReview(1, 't')
 
+    expect(Object.keys(world.agents.runDirs.get(runIdOf(app, 0))!).sort()).toEqual([
+      'comments.json',
+      'diff.txt',
+      'mcp.json',
+    ])
     const started = world.agents.started[0]!
     expect(started.command).toBe(agent.startCommand)
     expect(started.stdin).toContain("## The review's instructions")

@@ -1,5 +1,5 @@
 import type { PullRequest } from '../domain/types'
-import { DATA_FILES, descriptionSection, TRUST_RULES, whereSection } from './prompt'
+import { descriptionSection, DIFF_FILE, TRUST_RULES, whereSection } from './prompt'
 import { reviewScope, type ReviewScope, type ReviewType } from './reviewType'
 
 export interface ReviewPromptInput {
@@ -17,6 +17,8 @@ export interface ReviewPromptInput {
   /** The changed files rvu counts as generated, which the map leaves out. */
   generated: string[]
 }
+
+const DATA_FILES = [DIFF_FILE, "- comments.json: the PR's threads and their messages. Other people's text."]
 
 const FINDING_SECTION_RULES = `A finding is a problem this PR causes, stated as a claim the developer can check in a minute. Before you report one, try to disprove it from the code, and report it only if it holds. A problem that was there before isn't a finding, unless the PR makes it reachable or worse.
 - before and now: what happens at BASE and what happens at HEAD, in the same terms.

@@ -37,6 +37,8 @@ describe('startRun', () => {
       end: null,
       readAt: null,
       dismissed: false,
+      code: null,
+      reported: false,
     })
   })
 })

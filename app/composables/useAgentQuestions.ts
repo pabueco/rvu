@@ -28,14 +28,16 @@ import {
 } from '@core/agents/conversation'
 import { findingForAgent, findingPlace } from '@core/agents/findingText'
 import { partForAgent } from '@core/agents/partText'
-import type { ToolCall, ToolReply } from '@core/agents/mcp'
+import { refused, unknownTool, type ToolCall, type ToolReply } from '@core/agents/mcp'
 import { followUpPrompt, questionPrompt, subjectText } from '@core/agents/prompt'
+import { READING_TOOLS } from '@core/agents/reportTools'
 import { subjectLabel, subjectPlace } from '@core/agents/subject'
 import type { NewCommentAnchor, PullRequest } from '@core/domain/types'
 import { stepItem } from '@core/views/navigation'
 import { isQuestion } from '@core/views/questionList'
 import { errorText } from '~/lib/errorText'
 import { nowIso } from '~/lib/time'
+import { answerReading } from './reportCalls'
 import { openFinding, useAgentFindings } from './useAgentFindings'
 import { allReviews, useAgentReviews } from './useAgentReviews'
 import { needsCheckout, useAgentRuns, type RunSetup } from './useAgentRuns'
@@ -225,12 +227,14 @@ async function startRun(conversation: Conversation, turn: Turn) {
       sessionId: plan.sessionId,
       prompt: await promptFor(conversation, turn.question, plan, setup),
       files: {},
-      tools: [ANSWER_TOOL],
-      onStart: () => markStarted(conversation.id, turn.id, { ...run, at: nowIso() }),
-      onCall: call => answerCall(conversation.id, turn.id, call),
-      onSession: async sessionId => {
-        await changeTurn(conversation.id, turn.id, running => reportSession(running, sessionId))
+      tools: [ANSWER_TOOL, ...READING_TOOLS],
+      answers: {
+        onCall: async call => answerReading(pr.key, call) ?? (await answerCall(conversation.id, turn.id, call)),
+        onSession: async sessionId => {
+          await changeTurn(conversation.id, turn.id, running => reportSession(running, sessionId))
+        },
       },
+      onStart: () => markStarted(conversation.id, turn.id, { ...run, at: nowIso() }),
       onEnd: end =>
         void finishTurn(conversation.id, turn.id, end).catch((e: unknown) =>
           console.error('Couldn’t save how an answer ended', e),
@@ -317,10 +321,10 @@ async function linesOf({ path, place }: NewCommentAnchor, setup: RunSetup): Prom
 
 /** Keeps the answer as the agent gave it: only the call's shape is checked. */
 async function answerCall(conversationId: string, turnId: string, call: ToolCall): Promise<ToolReply> {
-  if (call.tool !== ANSWER_TOOL.name) return { text: `Unknown tool ${call.tool}.`, isError: true }
+  if (call.tool !== ANSWER_TOOL.name) return unknownTool(call)
 
   const parsed = parseAnswer(call.arguments)
-  if (!parsed.ok) return { text: parsed.error, isError: true }
+  if (!parsed.ok) return refused(parsed.error)
 
   await changeTurn(conversationId, turnId, running => answerTurn(running, { ...parsed.answer, at: nowIso() }))
   return { text: 'Answer received.', isError: false }

@@ -50,6 +50,10 @@ export interface Item extends ItemFields {
   draftKey: string | null
 }
 
+/** Who reported it: the agent, or the action for a command, whose agent rvu doesn't know. */
+export const reporterName = ({ agent, actionName }: Pick<Report, 'agent' | 'actionName'>): string =>
+  agent?.name ?? actionName
+
 /** `keys` has the deleted ones too, so none is used twice. */
 export function nextKey(prefix: 'r' | 'i', keys: readonly string[]): string {
   const numbers = keys.filter(key => key.startsWith(prefix)).map(key => Number(key.slice(1)))

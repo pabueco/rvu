@@ -42,9 +42,9 @@ export const REFERENCES_SCHEMA: Record<string, unknown> = {
       at: {
         type: 'string',
         enum: ['base', 'head'],
-        description: 'The version the line numbers are from. Left out, it is head',
+        description: 'The version the line numbers are from: base is the merge base. Left out, it is head',
       },
-      comment: { type: 'string', description: "A comment thread's id" },
+      comment: { type: 'string', description: "A comment thread's id, from list_comments" },
       item: { type: 'string', description: "An item's key, such as i3" },
     },
   },

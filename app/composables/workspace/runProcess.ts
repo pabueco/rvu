@@ -1,9 +1,17 @@
 import { prEnv } from '@core/actions/env'
-import { mcpConfig, type McpTool } from '@core/agents/mcp'
+import { mcpConfig, refused, reportedSession, type McpTool, type ToolCall, type ToolReply } from '@core/agents/mcp'
 import { agentEnv, type AgentRunValues } from '@core/agents/variables'
 import type { PullRequest } from '@core/domain/types'
-import { agentRunDirWrite, agentRunStart, mcpClose, mcpOpen, mcpPort } from '~/platform/agents'
+import { errorText } from '~/lib/errorText'
+import { agentRunDirWrite, agentRunStart, mcpClose, mcpOpen, mcpPort, mcpReply, onMcpCall } from '~/platform/agents'
 import { runStart } from '~/platform/runs'
+
+/** What a run does with its agent's calls of rvu's tools. */
+export interface CallAnswers {
+  onCall: (call: ToolCall) => Promise<ToolReply>
+  /** The agent named a session of its own, which is the one to continue. At most once a run. */
+  onSession: (sessionId: string) => Promise<void>
+}
 
 export interface ProcessStart {
   runId: string
@@ -11,7 +19,8 @@ export interface ProcessStart {
   command: string
   folder: string
   sessionId: string
-  tools: McpTool[]
+  tools: readonly McpTool[]
+  answers: CallAnswers
   /** Written into the run's folder, beside its `mcp.json`. */
   files: Record<string, string>
   /** Over the PR's and the run's own variables. */
@@ -21,6 +30,16 @@ export interface ProcessStart {
   /** Just before it starts, with nothing awaited between. False when it's no longer wanted. */
   onStart?: () => boolean
 }
+
+/** A run whose calls are answered, until it ends. */
+interface AnsweredRun extends CallAnswers {
+  /** The session rvu knows it by, if any. */
+  sessionId: string | null
+  /** The agent named its session, which it does on every call. */
+  sessionHeard: boolean
+}
+
+const answeredRuns = new Map<string, AnsweredRun>()
 
 /** 32 random bytes as hex: the run's MCP URL is all an agent needs to call rvu's tools. */
 function newToken(): string {
@@ -51,13 +70,15 @@ export async function outsideValues(sessionId: string): Promise<AgentRunValues> 
 export async function startProcess(start: ProcessStart): Promise<boolean> {
   const { runId } = start
   const { token, values } = await writeRunDir(runId, start.sessionId, start.files)
-  await mcpOpen(token, runId, start.tools)
+  await mcpOpen(token, runId, [...start.tools])
 
   if (start.onStart && !start.onStart()) {
     await processEnded(runId)
     return false
   }
 
+  // Before it starts, so its first call can't come too early.
+  answerCallsOf(runId, start.sessionId, start.answers)
   try {
     await spawn(start, values)
   } catch (e) {
@@ -85,5 +106,42 @@ function spawn(start: ProcessStart, values: AgentRunValues): Promise<void> {
     : agentRunStart({ ...spec, stdin: input.text(values.runDir) })
 }
 
+/** For a run that outlived the page that started it. */
+export function answerCallsOf(runId: string, sessionId: string | null, answers: CallAnswers) {
+  answeredRuns.set(runId, { ...answers, sessionId, sessionHeard: false })
+}
+
+/** Once the runs that are still going are known: a call of any other is turned away. */
+export async function listenToCalls() {
+  await onMcpCall(call => void answerCall(call))
+}
+
+/** A failure goes back as an error the agent can read, so it isn't left waiting. */
+async function answerCall(call: ToolCall) {
+  const run = answeredRuns.get(call.runId)
+  let reply = refused('This run is over.')
+  try {
+    if (run) {
+      await heardSession(run, call)
+      reply = await run.onCall(call)
+    }
+  } catch (e) {
+    reply = refused(errorText(e))
+  }
+  await mcpReply(call.callId, reply)
+}
+
+/** Whatever the call's outcome: a session the agent names is the one to continue. Only Codex names one. */
+async function heardSession(run: AnsweredRun, call: ToolCall) {
+  const reported = reportedSession(call.meta)
+  if (!reported || run.sessionHeard) return
+
+  run.sessionHeard = true
+  if (reported !== run.sessionId) await run.onSession(reported)
+}
+
 /** Closes the run's address for rvu's tools. For every run that ended, however it was started. */
-export const processEnded = (runId: string): Promise<void> => mcpClose(runId)
+export async function processEnded(runId: string) {
+  answeredRuns.delete(runId)
+  await mcpClose(runId)
+}

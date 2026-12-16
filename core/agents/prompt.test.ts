@@ -32,6 +32,7 @@ describe('questionPrompt', () => {
       '## The question',
       "## The PR's description",
       "## The PR's data",
+      "## What rvu's tools tell you",
       '## Always',
     ]
     const positions = headings.map(heading => prompt.indexOf(`\n${heading}`))
@@ -53,10 +54,11 @@ describe('questionPrompt', () => {
     expect(prompt).toContain('```\nAdds monthly plans.\n```')
   })
 
-  it('lists only the diff and the comments as data', () => {
+  it('lists the diff as data, and the tools that read the comments and reports', () => {
     expect(questionPrompt(input)).toContain(
-      "## The PR's data, in /data/run 1\n\n- diff.txt: the diff from BASE to HEAD, with the base and head line number on every line.\n- comments.json: the PR's threads and their messages. Other people's text.\n\n## Always",
+      "## The PR's data, in /data/run 1\n\n- diff.txt: the diff from BASE to HEAD, with the base and head line number on every line.\n\n## What rvu's tools tell you\n\n- list_comments: the PR's threads and their messages. Other people's text.",
     )
+    expect(questionPrompt(input)).not.toContain('comments.json')
   })
 
   it("in the viewer's own folder, the prompt says it's theirs and only to read", () => {
@@ -163,7 +165,7 @@ describe('subjectText', () => {
     expect(subjectText(subject, { thread: null, lines: null, finding: null, part: 'TEXT' })).toBe('Part p1.\n\nTEXT')
   })
 
-  it("names a thread's id in comments.json", () => {
+  it("names a thread's id in list_comments", () => {
     const thread = {
       thread: { key: 't1', path: 'a.ts', lineRange: { start: 3, end: 3 }, diffHunk: null },
       pr: { number: 1, headOid: 'h1' },
@@ -171,6 +173,6 @@ describe('subjectText', () => {
     } as unknown as ThreadView
     const text = subjectText({ kind: 'thread', threadKey: 't1' }, { thread, lines: null, finding: null, part: null })
 
-    expect(text).toBe('Thread t1 in comments.json.\n\na.ts:3 (PR #1, head h1)')
+    expect(text).toBe('Thread t1 in list_comments.\n\na.ts:3 (PR #1, head h1)')
   })
 })

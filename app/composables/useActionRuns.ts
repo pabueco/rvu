@@ -22,6 +22,9 @@ import {
   stateNotification,
   type RunState,
 } from '@core/actions/runState'
+import { refused } from '@core/agents/mcp'
+import type { CodeVersion } from '@core/agents/references'
+import { REPORTING_TOOLS } from '@core/agents/reportTools'
 import { repoOfPrKey, type PullRequest } from '@core/domain/types'
 import { matchesRole } from '@core/views/roleFilter'
 import { entryPrKey, folderEntries, panelRuns, prNumberOf } from '@core/views/runList'
@@ -40,14 +43,17 @@ import {
 } from '~/platform/runs'
 import { nowIso } from '~/lib/time'
 import { actionsPreference, runPanelOpenPreference } from './preferences/settings'
+import { answerReporting } from './reportCalls'
 import { allReviews } from './useAgentReviews'
+import { useAgentRuns } from './useAgentRuns'
 import { useAttempt } from './useAttempt'
 import { notify } from './useNotifications'
 import { usePreferences } from './usePreferences'
+import { useReports } from './useReports'
 import { useWindowFocus } from './useWindowFocus'
 import { useWorkspace } from './useWorkspace'
 import { useWorktrees } from './useWorktrees'
-import { processEnded, startProcess } from './workspace/runProcess'
+import { answerCallsOf, listenToCalls, processEnded, startProcess, type CallAnswers } from './workspace/runProcess'
 import { services, whenReady } from './workspace/services'
 
 const { runPanelOpen, setRunPanelOpen, folderViews, folderFilters, setFolderFilter, notificationSettings } =
@@ -88,6 +94,46 @@ async function save(changed: ActionRun[]) {
 }
 
 const findRun = (id: string | null) => runs.value.find(run => run.id === id) ?? null
+
+/** Changes the run as it is at that moment, which may have ended since it was read. */
+async function changeRun(id: string, edit: (run: ActionRun) => ActionRun) {
+  const run = findRun(id)
+  if (run) await save([edit(run)])
+}
+
+/**
+ * The code a run's agent points at: what the run reads if that's fixed, else the PR's folder as it is now. Null when
+ * rvu can't tell, such as in a folder that's no checkout. What's reported is kept all the same.
+ */
+async function codeOf({ code, folder, prKey }: ActionRun): Promise<CodeVersion | null> {
+  if (code) return code
+
+  const pr = useWorkspace().snapshots.value.get(prKey)?.pr
+  if (!pr) return null
+
+  const { isOwnCopy, checkedOutIn } = useWorktrees()
+  // The PR may have been checked out elsewhere since the run started. A session in rvu's copy stays there.
+  const readIn = isOwnCopy(folder) ? folder : ((await checkedOutIn(pr)) ?? folder)
+  if (!readIn) return null
+
+  return useAgentRuns()
+    .codeIn(pr, readIn)
+    .catch(() => null)
+}
+
+/** From the run as it's kept, so a reload of the page changes nothing for its agent. */
+const answersOf = (runId: string): CallAnswers => ({
+  async onCall(call) {
+    const run = findRun(runId)
+    if (!run) return refused('This run is over.')
+
+    const { reply, reported } = await answerReporting(run, call, () => codeOf(run))
+    if (reported) await changeRun(runId, current => ({ ...current, reported: true }))
+    return reply
+  },
+  // A command has no agent of rvu's, so there's no session to continue.
+  onSession: sessionId => changeRun(runId, run => ({ ...run, agent: run.agent && { ...run.agent, sessionId } })),
+})
 
 /** The PR on screen's runs, for the panel. */
 const currentPrRuns = computed(() => {
@@ -288,6 +334,9 @@ async function load() {
   adoptStates(live)
   await save([...reconciled, ...stale.map(run => ({ ...run, dismissed: true }))])
 
+  for (const { id, agent } of runs.value.filter(isRunning)) answerCallsOf(id, agent?.sessionId ?? null, answersOf(id))
+  await listenToCalls()
+
   const pruned = runsToPrune(runs.value)
   await store.deleteRuns(pruned)
   runs.value = runs.value.filter(run => !pruned.includes(run.id))
@@ -330,6 +379,8 @@ let initialized = false
 function init() {
   if (initialized) return
   initialized = true
+  // Started first, so the reports and their keys are known before an agent's call is answered.
+  useReports()
   whenReady(load)
 }
 
@@ -386,7 +437,8 @@ export function useActionRuns() {
         command: run.command,
         folder: newRun.folder,
         sessionId,
-        tools: [],
+        tools: REPORTING_TOOLS,
+        answers: answersOf(run.id),
         files: {},
         env: run.mode === 'background' ? { ...BACKGROUND_ENV, ...env } : env,
         input: { kind: 'terminal', ...lastTerminalSize() },

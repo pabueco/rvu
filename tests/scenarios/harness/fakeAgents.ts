@@ -31,11 +31,22 @@ export class FakeAgents {
   private readonly waitingCalls = new Map<string, (reply: ToolReply) => void>()
   private callCount = 0
   private heldPrepare: Promise<void> | null = null
+  private heldSnapshot: Promise<void> | null = null
 
   /** The next prepare waits until the returned function is called, as a slow `worktree add` does. */
   holdPrepare(): () => void {
     let release = () => {}
     this.heldPrepare = new Promise<void>(resolve => {
+      release = resolve
+    })
+    return release
+  }
+
+  /** The next snapshot waits until the returned function is called, as one of a big folder does. */
+  // fallow-ignore-next-line unused-class-member
+  holdSnapshot(): () => void {
+    let release = () => {}
+    this.heldSnapshot = new Promise<void>(resolve => {
       release = resolve
     })
     return release
@@ -57,8 +68,11 @@ export class FakeAgents {
 
   /** A folder with nothing uncommitted has its HEAD's files, which a snapshot of it holds. */
   // fallow-ignore-next-line unused-class-member
-  snapshot(folder: string, head: string | null): string {
+  async snapshot(folder: string, head: string | null): Promise<string> {
     this.snapshots.push(folder)
+    const held = this.heldSnapshot
+    this.heldSnapshot = null
+    await held
     const commit = this.nextSnapshot ?? head
     if (!commit) throw new Error('fatal: not a git repository (or any of the parent directories): .git')
     return commit

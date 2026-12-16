@@ -91,6 +91,7 @@ export function useSessionActions() {
       agent,
       note: run?.note ?? '',
       items: run?.items ?? [],
+      code: null,
     }
     const runId = await launch(continued, pr, { env: {}, sessionId: agent.sessionId })
     return runs.value.some(({ id, end }) => id === runId && end === null)

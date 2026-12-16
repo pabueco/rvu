@@ -1,5 +1,5 @@
 import type { CommandAction, PromptAction } from '@core/actions/action'
-import type { ActionRun, NewRun } from '@core/actions/run'
+import { startRun, type ActionRun, type NewRun } from '@core/actions/run'
 import type { Finding, ReviewPoint } from '@core/agents/findings'
 import type { Region } from '@core/agents/regions'
 import { newItem, newReport, type Item, type Report } from '@core/agents/reports'
@@ -137,6 +137,7 @@ export function newRun(extra: Partial<NewRun> = {}): NewRun {
     agent: null,
     note: '',
     items: [],
+    code: null,
     ...extra,
   }
 }
@@ -144,12 +145,9 @@ export function newRun(extra: Partial<NewRun> = {}): NewRun {
 /** A run that succeeded and was read, as one the app stored in an earlier session. */
 export function finishedRun(id: string, startedAt: string, extra: Partial<ActionRun> = {}): ActionRun {
   return {
-    ...newRun(),
-    id,
-    startedAt,
+    ...startRun(newRun(), id, startedAt),
     end: { status: 'succeeded', at: startedAt },
     readAt: startedAt,
-    dismissed: false,
     ...extra,
   }
 }

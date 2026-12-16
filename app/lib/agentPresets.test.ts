@@ -37,6 +37,13 @@ describe('AGENT_PRESETS', () => {
     for (const { agent } of AGENT_PRESETS) expect(agent.terminalStartCommand).toMatch(/ -- "\$RVU_PROMPT"$/)
   })
 
+  it('Codex reports from a terminal without asking', () => {
+    const { terminalStartCommand, terminalContinueCommand } = AGENT_PRESETS.find(({ name }) => name === 'Codex')!.agent
+    for (const command of [terminalStartCommand, terminalContinueCommand]) {
+      expect(command).toContain(`-c 'mcp_servers.rvu.default_tools_approval_mode="approve"'`)
+    }
+  })
+
   it('keeps the agent’s own permission questions in a terminal', () => {
     for (const { agent } of AGENT_PRESETS) {
       for (const command of [agent.terminalStartCommand, agent.terminalContinueCommand]) {

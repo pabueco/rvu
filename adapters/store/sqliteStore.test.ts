@@ -610,12 +610,25 @@ describe('SqliteStore', () => {
           { kind: 'comment', key: 'o/r#1:c1' },
           { kind: 'finding', key: 'f1' },
         ],
+        code: { base: 'b1', head: 'h1', snapshot: false },
       }),
       'r1',
       '2026-11-09T10:00:00Z',
     )
-    await store.saveRuns([run])
-    expect(await store.listRuns()).toEqual([run])
+    const reported = { ...run, reported: true }
+    await store.saveRuns([reported])
+    expect(await store.listRuns()).toEqual([reported])
+  })
+
+  it('reads a run saved before runs could report', async () => {
+    const db = nodeDb()
+    await migrate(db)
+    const older = new SqliteStore(db)
+    const run = startRun(newRun({ note: 'Be quick' }), 'r1', '2026-11-09T10:00:00Z')
+    await older.saveRuns([run])
+    await db.batch([{ sql: `UPDATE action_run SET input = json_remove(input, '$.code', '$.reported')` }])
+
+    expect(await older.listRuns()).toEqual([run])
   })
 
   it('reads a run saved before runs kept their input', async () => {
@@ -647,6 +660,8 @@ describe('SqliteStore', () => {
         agent: null,
         note: '',
         items: [],
+        code: null,
+        reported: false,
         startedAt: '2026-11-09T10:00:00Z',
         end: null,
         readAt: null,

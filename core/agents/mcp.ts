@@ -18,9 +18,13 @@ export interface ToolReply {
   isError: boolean
 }
 
+export const refused = (text: string): ToolReply => ({ text, isError: true })
+
+export const unknownTool = ({ tool }: ToolCall): ToolReply => refused(`Unknown tool ${tool}.`)
+
 /** "<okText>", or the errors with isError. */
 export function toolReply(result: { ok: true } | { ok: false; errors: string[] }, okText: string): ToolReply {
-  if (!result.ok) return { text: result.errors.join('\n'), isError: true }
+  if (!result.ok) return refused(result.errors.join('\n'))
 
   return { text: okText, isError: false }
 }

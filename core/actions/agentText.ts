@@ -14,7 +14,10 @@ export function itemsText(texts: readonly string[]): string {
 const prLine = (pr: PullRequest) =>
   `PR #${pr.number}: ${pr.title} (${pr.repo}, branch ${pr.headRef} into ${pr.baseRef}) ${pr.url}`
 
-/** The prompt, so a slash command in it works, then the PR, the note and the picked items. */
+const REPORTING =
+  'What you report with rvu’s tools shows up in rvu, on this PR. Use them when the task asks for a report.'
+
+/** The prompt, so a slash command in it works, then the PR, the note and the picked items, and where reports go. */
 export function promptText({
   prompt,
   pr,
@@ -27,7 +30,7 @@ export function promptText({
   items: readonly string[]
 }): string {
   const trimmedNote = note.trim()
-  const parts = [prompt.trim(), prLine(pr), trimmedNote ? `Note: ${trimmedNote}` : '', itemsText(items)]
+  const parts = [prompt.trim(), prLine(pr), trimmedNote ? `Note: ${trimmedNote}` : '', itemsText(items), REPORTING]
 
   return parts.filter(part => part !== '').join('\n\n')
 }

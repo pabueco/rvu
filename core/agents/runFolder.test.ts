@@ -1,21 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { ConvEvent, ThreadRecord } from '../domain/types'
-import type { FileChange } from '../domain/prFiles'
 import type { ThreadView } from '../domain/threadView'
 import { finding, region, reviewPoint } from '../testing/builders'
-import { numberedDiff } from './diff'
 import type { Finding } from './findings'
-import { findingsFile, prDataFiles, type PrData } from './runFolder'
-
-const file: FileChange = {
-  path: 'package-lock.json',
-  previousPath: 'old.json',
-  status: 'renamed',
-  additions: 3,
-  deletions: 1,
-  blobSha: 'x',
-  patch: '@@ -1 +1 @@\n-a\n+b',
-}
+import { commentsText, findingsFile } from './runFolder'
 
 const message = (login: string, kind: 'user' | 'bot', body: string, minimized = false) =>
   ({ actor: { login, kind }, body, minimized }) as ConvEvent
@@ -35,33 +23,17 @@ const thread = (over: Partial<ThreadRecord>, messages: ConvEvent[]): ThreadView 
     messages,
   }) as unknown as ThreadView
 
-const data: PrData = {
-  files: [file],
-  threads: [
-    thread({}, [
-      message('me', 'user', 'mine'),
-      message('coderabbit', 'bot', 'x'.repeat(2000)),
-      message('bob', 'user', 'hidden', true),
-      message('bob', 'user', 'hi'),
-    ]),
-  ],
-  viewer: 'Me',
-}
-
-describe('prDataFiles', () => {
-  const files = prDataFiles(data)
-  const json = (name: string): unknown => JSON.parse(files[name] as string)
-
-  it('writes only the numbered diff and the comments', () => {
-    expect(Object.keys(files).sort()).toEqual(['comments.json', 'diff.txt'])
-  })
-
-  it('writes the numbered diff', () => {
-    expect(files['diff.txt']).toBe(numberedDiff([file]))
-  })
-
-  it('writes comments.json with kinds of author, without hidden messages and with long bot text cut', () => {
-    const [comment] = json('comments.json') as [{ messages: unknown }]
+describe('commentsText', () => {
+  it('has kinds of author, no hidden messages and long bot text cut', () => {
+    const threads = [
+      thread({}, [
+        message('me', 'user', 'mine'),
+        message('coderabbit', 'bot', 'x'.repeat(2000)),
+        message('bob', 'user', 'hidden', true),
+        message('bob', 'user', 'hi'),
+      ]),
+    ]
+    const [comment] = JSON.parse(commentsText(threads, 'Me')) as [{ messages: unknown }]
 
     expect(comment).toMatchObject({
       id: 'o/r#7:t:1',

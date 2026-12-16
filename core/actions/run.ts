@@ -1,4 +1,5 @@
 import type { RunAgent } from '../agents/agent'
+import type { CodeVersion } from '../agents/references'
 import type { NotificationContent, NotificationSettings } from '../domain/notifications'
 import type { ActionMode } from './action'
 import type { ItemRef } from './items'
@@ -29,6 +30,10 @@ export interface ActionRun {
   agent: RunAgent | null
   note: string
   items: ItemRef[]
+  /** What a prompt in the background reads. Null where the code can change as it runs. */
+  code: CodeVersion | null
+  /** It started or changed a report, or marked an item done. */
+  reported: boolean
   startedAt: string
   /** Null while running. */
   end: RunEnd | null
@@ -63,10 +68,12 @@ export interface StartOptions {
 }
 
 /** What a run starts from: all of it but what happens as it goes. Where it runs is always known by then. */
-export type NewRun = Omit<ActionRun, 'id' | 'startedAt' | 'end' | 'readAt' | 'dismissed'> & { folder: string }
+export type NewRun = Omit<ActionRun, 'id' | 'reported' | 'startedAt' | 'end' | 'readAt' | 'dismissed'> & {
+  folder: string
+}
 
 export function startRun(run: NewRun, id: string, at: string): ActionRun {
-  return { ...run, id, startedAt: at, end: null, readAt: null, dismissed: false }
+  return { ...run, id, reported: false, startedAt: at, end: null, readAt: null, dismissed: false }
 }
 
 export const isRunning = (run: ActionRun) => run.end === null

@@ -133,11 +133,7 @@ describe('asking', () => {
     expect(env.RVU_SESSION_ID).toMatch(UUID)
     expect(env.RVU_MCP_CONFIG).toBe(`${env.RVU_RUN_DIR}/mcp.json`)
     expect(env.RVU_MCP_URL).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/mcp\/[0-9a-f]{64}$/)
-    expect(Object.keys(world.agents.runDirs.get(started.runId)!).sort()).toEqual([
-      'comments.json',
-      'diff.txt',
-      'mcp.json',
-    ])
+    expect(Object.keys(world.agents.runDirs.get(started.runId)!).sort()).toEqual(['diff.txt', 'mcp.json'])
   })
 
   it('asking about a merged PR gives the agent its threads too', async () => {
@@ -148,8 +144,8 @@ describe('asking', () => {
 
     await app.askAgent(1, { threadKey: first.key }, 'Why 42?')
 
-    const files = world.agents.runDirs.get(runIdOf(app, 0))!
-    const threads = JSON.parse(files['comments.json']!) as { id: string }[]
+    const { text } = await world.agents.call(runIdOf(app, 0), 'list_comments', {})
+    const threads = JSON.parse(text) as { id: string }[]
     expect(threads.map(thread => thread.id)).toEqual(expect.arrayContaining([first.key, second.key]))
   })
 
@@ -690,7 +686,7 @@ describe('continuing a session in a terminal', () => {
     await app.copySessionCommand(id)
 
     expect(world.copied[0]).toMatch(
-      /^cd \S+ && env -u OPENAI_API_KEY codex resume -c mcp_servers\.rvu\.url="http:\/\/127\.0\.0\.1:\d+\/mcp\/[0-9a-f]{64}" "codex-thread-1"$/,
+      /^cd \S+ && env -u OPENAI_API_KEY codex resume -c mcp_servers\.rvu\.url="http:\/\/127\.0\.0\.1:\d+\/mcp\/[0-9a-f]{64}" -c 'mcp_servers\.rvu\.default_tools_approval_mode="approve"' "codex-thread-1"$/,
     )
     expect(world.agents.open.size).toBe(0)
   })

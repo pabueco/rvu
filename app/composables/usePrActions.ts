@@ -148,6 +148,7 @@ export function usePrActions() {
       agent: agent && { id: agent.id, name: agent.name, sessionId: knowsSession ? sessionId : null },
       note,
       items: found.map(item => item.ref),
+      code: null,
     }
     const env: Record<string, string> =
       action.does === 'prompt'

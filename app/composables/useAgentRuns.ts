@@ -1,13 +1,11 @@
 import { BACKGROUND_ENV } from '@core/actions/env'
 import { isRunning } from '@core/actions/run'
-import { changedLines, type ChangedLines } from '@core/agents/diff'
-import { reportedSession, type McpTool, type ToolCall, type ToolReply } from '@core/agents/mcp'
-import type { Version } from '@core/agents/references'
+import { changedLines, numberedDiff, type ChangedLines } from '@core/agents/diff'
+import type { McpTool } from '@core/agents/mcp'
+import type { CodeVersion, Version } from '@core/agents/references'
 import type { RegionInput, RegionSource } from '@core/agents/regions'
-import { prDataFiles, type PrData } from '@core/agents/runFolder'
 import type { FileChange } from '@core/domain/prFiles'
 import type { PullRequest } from '@core/domain/types'
-import { errorText } from '~/lib/errorText'
 import {
   agentRunCancel,
   agentRunOutput,
@@ -16,17 +14,14 @@ import {
   agentWorktreePrepare,
   agentWorktreeRemove,
   agentWorktreesList,
-  mcpReply,
   onAgentRunEnded,
-  onMcpCall,
-  type AgentWorktree,
 } from '~/platform/agents'
 import type { RunEnded } from '~/platform/runs'
 import { usePreferences } from './usePreferences'
 import { useWorkspace } from './useWorkspace'
 import { useWorktrees } from './useWorktrees'
 import { historyOf } from './workspace/history'
-import { OUTSIDE_RUN, processEnded, startProcess } from './workspace/runProcess'
+import { OUTSIDE_RUN, processEnded, startProcess, type CallAnswers } from './workspace/runProcess'
 import { services, whenReady } from './workspace/services'
 
 /** Where a run works, at which head, and the diff from the merge base. */
@@ -50,7 +45,7 @@ export interface AgentLaunch {
   sessionId: string
   /** Built once the run folder exists, as it names it. */
   prompt: (runDir: string) => string
-  /** Added to the PR's data in the run folder. */
+  /** Added to `diff.txt` in the run folder. */
   files: Record<string, string>
   tools: McpTool[]
   /**
@@ -58,26 +53,17 @@ export interface AgentLaunch {
    * wanted (stopped or deleted while it was being prepared), and it doesn't start.
    */
   onStart: () => boolean
-  onCall: (call: ToolCall) => Promise<ToolReply>
-  /** The agent named a session of its own, not `sessionId`: that's the one to continue. At most once a run. */
-  onSession: (sessionId: string) => Promise<void>
+  answers: CallAnswers
   onEnd: (end: { exitCode: number | null; stopped: boolean }) => void
 }
 
 /** A run this page started that hasn't ended. */
 interface LiveRun {
   prKey: string
-  sessionId: string
-  onCall: AgentLaunch['onCall']
-  onSession: AgentLaunch['onSession']
   onEnd: AgentLaunch['onEnd']
-  /** The agent named its session, which it does on every call. */
-  sessionHeard: boolean
   /** Asked to stop, so its end isn't the agent's own doing. */
   stopping: boolean
 }
-
-const RUN_OVER: ToolReply = { text: 'This run is over.', isError: true }
 
 const { checkouts } = usePreferences()
 
@@ -148,18 +134,17 @@ async function prepareRun(pr: PullRequest, moveToHead: boolean): Promise<RunSetu
   if (!checkout) throw new Error(needsCheckout(pr.repo))
 
   const ownFolder = await ownFolderOf(pr)
-  const { path, head } = ownFolder
-    ? await snapshotFolder(pr, ownFolder)
+  const { folder, code } = ownFolder
+    ? { folder: ownFolder, code: await codeIn(pr, ownFolder) }
     : await prepareWorktree(pr, checkout, moveToHead)
 
-  const history = historyOf(pr.repo)
-  const base = await history.mergeBase(pr.baseOid, head)
-  const files = await history.diff(base, head)
+  const { base, head } = code
+  const files = await historyOf(pr.repo).diff(base, head)
 
   return {
     runId: crypto.randomUUID(),
     pr,
-    worktree: path,
+    worktree: folder,
     own: ownFolder !== null,
     base,
     head,
@@ -185,31 +170,30 @@ async function ensureCommits(pr: PullRequest, commits: string[]) {
   if (unserved.size > 0) throw new Error('Couldn’t fetch the PR’s commits: GitHub doesn’t serve them.')
 }
 
-/** The viewer's folder as it is, uncommitted changes too, left untouched. Its head may be ahead of what's pushed. */
-async function snapshotFolder(pr: PullRequest, folder: string): Promise<AgentWorktree> {
+const mergeBaseOf = (pr: PullRequest, head: string) => historyOf(pr.repo).mergeBase(pr.baseOid, head)
+
+/** The PR's code in a folder as it is, uncommitted changes too, left untouched. It may be ahead of what's pushed. */
+async function codeIn(pr: PullRequest, folder: string): Promise<CodeVersion> {
   await ensureCommits(pr, [pr.baseOid])
-  return { path: folder, head: await agentSnapshot(folder) }
+  const head = await agentSnapshot(folder)
+
+  return { base: await mergeBaseOf(pr, head), head, snapshot: true }
 }
 
 /** rvu's worktree of the PR, at its head unless another run or a session holds it. */
-async function prepareWorktree(pr: PullRequest, checkout: string, moveToHead: boolean): Promise<AgentWorktree> {
+async function prepareWorktree(
+  pr: PullRequest,
+  checkout: string,
+  moveToHead: boolean,
+): Promise<{ folder: string; code: CodeVersion }> {
   await ensureCommits(pr, [pr.headOid, pr.baseOid])
 
-  return onWorktree(pr.key, async () => {
+  const { path, head } = await onWorktree(pr.key, async () => {
     const moves = moveToHead && !(await hasSessionInCopy(pr.key))
     return agentWorktreePrepare(checkout, pr.repo, pr.number, pr.headOid, moves)
   })
-}
 
-/** What the run folder says about the PR, from the local data. */
-function prData({ pr, files }: RunSetup): PrData {
-  const { threadsOfPr, viewer } = useWorkspace()
-
-  return {
-    files,
-    threads: threadsOfPr(pr.key),
-    viewer: viewer.value?.login ?? '',
-  }
+  return { folder: path, code: { base: await mergeBaseOf(pr, head), head, snapshot: false } }
 }
 
 /** True once the process started; false when the run was no longer wanted. */
@@ -219,16 +203,8 @@ async function launchRun(setup: RunSetup, launch: AgentLaunch): Promise<boolean>
   function onStart(): boolean {
     if (!launch.onStart()) return false
 
-    // Before it starts, so neither its first call nor a quick end can come too early.
-    live.set(runId, {
-      prKey: pr.key,
-      sessionId: launch.sessionId,
-      onCall: launch.onCall,
-      onSession: launch.onSession,
-      onEnd: launch.onEnd,
-      sessionHeard: false,
-      stopping: false,
-    })
+    // Before it starts, so a quick end can't come too early.
+    live.set(runId, { prKey: pr.key, onEnd: launch.onEnd, stopping: false })
     return true
   }
 
@@ -241,7 +217,8 @@ async function launchRun(setup: RunSetup, launch: AgentLaunch): Promise<boolean>
       folder: setup.worktree,
       sessionId: launch.sessionId,
       tools: launch.tools,
-      files: { ...prDataFiles(prData(setup)), ...launch.files },
+      answers: launch.answers,
+      files: { 'diff.txt': numberedDiff(setup.files), ...launch.files },
       env: BACKGROUND_ENV,
       input: { kind: 'stdin', text: launch.prompt },
       onStart,
@@ -281,30 +258,6 @@ async function readRegions(
     commit: at === 'base' ? setup.base : setup.head,
     changed: setup.changed[at].get(path) ?? new Set(),
   })
-}
-
-/** Routes the call to its run. A failure goes back as an error the agent can read, so it isn't left waiting. */
-async function answerCall(call: ToolCall) {
-  const run = live.get(call.runId)
-  let reply = RUN_OVER
-  try {
-    if (run) {
-      await heardSession(run, call)
-      reply = await run.onCall(call)
-    }
-  } catch (e) {
-    reply = { text: errorText(e), isError: true }
-  }
-  await mcpReply(call.callId, reply)
-}
-
-/** Whatever the call's outcome: a session the agent names is the one to continue. Only Codex names one. */
-async function heardSession(run: LiveRun, call: ToolCall) {
-  const reported = reportedSession(call.meta)
-  if (!reported || run.sessionHeard) return
-
-  run.sessionHeard = true
-  if (reported !== run.sessionId) await run.onSession(reported)
 }
 
 async function onEnded({ runId, exitCode }: RunEnded) {
@@ -367,7 +320,6 @@ async function pruneRuns() {
 }
 
 async function listen() {
-  await onMcpCall(call => void answerCall(call))
   await onAgentRunEnded(ended => void onEnded(ended))
   cleanUpWorktrees()
   watch(closedPrs, cleanUpWorktrees)
@@ -385,12 +337,13 @@ function init() {
   whenReady(listen)
 }
 
-/** How an agent's run happens: the worktree, what its run folder says, its tool calls and its end. */
+/** How an agent's run happens: the worktree, what its run folder says and its end. */
 export function useAgentRuns() {
   init()
   return {
     startRun,
     stopRun,
+    codeIn,
     runOutput: agentRunOutput,
     fileAt,
     readRegions,

@@ -19,7 +19,7 @@ import {
 import { reviewPrompt } from '@core/agents/reviewPrompt'
 import { CHECK_THREAD_TOOL, FINISH_REVIEW_TOOL, MARK_ADDRESSED_TOOL, reportFindingTool } from '@core/agents/reviewTools'
 import { reviewAgent, reviewScope, type ReviewType } from '@core/agents/reviewType'
-import { findingsFile } from '@core/agents/runFolder'
+import { commentsText, findingsFile } from '@core/agents/runFolder'
 import { subjectLabel } from '@core/agents/subject'
 import type { PullRequest } from '@core/domain/types'
 import { nowIso } from '~/lib/time'
@@ -139,7 +139,11 @@ function launchOf(reviewId: string, type: ReviewType, agent: Agent, setup: RunSe
   // A review is a new conversation, so it never continues a session.
   const sessionId = crypto.randomUUID()
 
-  const files = earlier.length > 0 ? findingsFile(earlier) : {}
+  const { threadsOfPr, viewer } = useWorkspace()
+  const files = {
+    'comments.json': commentsText(threadsOfPr(pr.key), viewer.value?.login ?? ''),
+    ...(earlier.length > 0 ? findingsFile(earlier) : {}),
+  }
   const tools = [
     ...(maps ? [REPORT_PART_TOOL, MAP_DONE_TOOL] : []),
     ...(finds ? [reportFindingTool(type.kinds)] : []),
@@ -170,9 +174,11 @@ function launchOf(reviewId: string, type: ReviewType, agent: Agent, setup: RunSe
       recordStart(run, agent, sessionId)
       return true
     },
-    onCall: call => reviewCall(run, call, { find, change }),
-    onSession: async reported => {
-      await change(reviewId, review => ({ ...review, sessionId: reported }))
+    answers: {
+      onCall: call => reviewCall(run, call, { find, change }),
+      onSession: async reported => {
+        await change(reviewId, review => ({ ...review, sessionId: reported }))
+      },
     },
     onEnd: end =>
       void endRun(reviewId, end).catch((e: unknown) => console.error('Couldn’t save how a review ended', e)),

@@ -2,6 +2,7 @@ import { prEnv } from '@core/actions/env'
 import type { ItemRef } from '@core/actions/items'
 import type { StartOptions } from '@core/actions/run'
 import type { Agent } from '@core/agents/agent'
+import { REPORTING_TOOLS } from '@core/agents/reportTools'
 import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
 import { describe, expect, it, vi } from 'vitest'
 import { anna, commandAction, finishedRun, pr, snapshot } from '@core/testing/builders'
@@ -81,7 +82,7 @@ describe('starting a run', () => {
     const { app, world } = await openApp()
     const run = await start(app, 'test')
     const { env } = world.runs.started[0]!
-    expect([...world.agents.open.values()]).toEqual([{ runId: run.id, tools: [] }])
+    expect([...world.agents.open.values()]).toEqual([{ runId: run.id, tools: REPORTING_TOOLS }])
     expect(env.RVU_MCP_CONFIG).toContain(run.id)
     expect(env.RVU_SESSION_ID).toBeTruthy()
 
@@ -221,7 +222,7 @@ describe('what an action takes along', () => {
 
     const run = await start(app, 'address', { items: [], note: ' Be quick ' })
 
-    expect(world.runs.started[0]!.env.RVU_PROMPT).toMatch(/Note: Be quick$/)
+    expect(world.runs.started[0]!.env.RVU_PROMPT).toMatch(/\n\nNote: Be quick\n\n/)
     expect(world.runs.started[0]!.env.RVU_PROMPT).not.toContain('Picked in rvu')
     expect(run).toMatchObject({ note: 'Be quick', items: [] })
   })

@@ -7,7 +7,7 @@ import {
   sectionOf,
   type ReviewPoint,
 } from '@core/agents/findings'
-import { toolReply, type ToolCall, type ToolReply } from '@core/agents/mcp'
+import { refused, toolReply, unknownTool, type ToolCall, type ToolReply } from '@core/agents/mcp'
 import { checkPart, generatedPaths, mapDoneReply, uncoveredLines } from '@core/agents/partChecks'
 import { parsePart, type Part, type PartInput } from '@core/agents/parts'
 import { checkRegions, type Region, type RegionInput } from '@core/agents/regions'
@@ -57,8 +57,6 @@ const pointOf = ({ reviewId, type, setup }: ReviewRun): ReviewPoint => ({
   at: nowIso(),
 })
 
-const refuse = (text: string): ToolReply => ({ text, isError: true })
-
 /** Answers a tool call of the review's run. */
 export async function reviewCall(run: ReviewRun, call: ToolCall, reviews: ReviewRecords): Promise<ToolReply> {
   switch (call.tool) {
@@ -75,27 +73,27 @@ export async function reviewCall(run: ReviewRun, call: ToolCall, reviews: Review
     case 'finish_review':
       return finishReview(run, call.arguments, reviews)
     default:
-      return refuse(`Unknown tool ${call.tool}.`)
+      return unknownTool(call)
   }
 }
 
 async function reportPart(run: ReviewRun, args: unknown, reviews: ReviewRecords): Promise<ToolReply> {
   const parsed = parsePart(args)
-  if (!parsed.ok) return refuse(parsed.error)
+  if (!parsed.ok) return refused(parsed.error)
 
   const input = parsed.value
   // Changes, then each move's two sides, so the checked regions split back by position.
   const regions: RegionInput[] = [...input.changes, ...input.moves.flatMap(move => [move.from, move.to])]
   const sourceOf = await runs.readRegions(run.setup, regions)
   const checked = checkRegions(regions, sourceOf)
-  if (!checked.ok) return refuse(checked.errors.join('\n'))
+  if (!checked.ok) return refused(checked.errors.join('\n'))
 
   const review = reviews.find(run.reviewId)
-  if (!review) return refuse('This review is over.')
+  if (!review) return refused('This review is over.')
 
   const part = withCheckedRegions(input, checked.regions)
   const problems = checkPart(part)
-  if (problems.length > 0) return refuse(problems.join('\n'))
+  if (problems.length > 0) return refused(problems.join('\n'))
 
   const { review: withNew, replaced } = withPart(review, part)
   // Once mapped, the coverage follows the parts, so what map_done said never goes stale.
@@ -115,7 +113,7 @@ function withCheckedRegions(input: PartInput, checked: Region[]): Part {
 
 async function mapDone(run: ReviewRun, reviews: ReviewRecords): Promise<ToolReply> {
   const parts = reviews.find(run.reviewId)?.parts ?? []
-  if (parts.length === 0) return refuse('Report the parts first, with report_part.')
+  if (parts.length === 0) return refused('Report the parts first, with report_part.')
 
   const { files } = run.setup
   const mapped = { uncovered: uncoveredLines(files, parts), generated: generatedPaths(files) }
@@ -125,15 +123,15 @@ async function mapDone(run: ReviewRun, reviews: ReviewRecords): Promise<ToolRepl
 
 async function reportFinding(run: ReviewRun, args: unknown): Promise<ToolReply> {
   const parsed = parseFinding(args, run.type.kinds)
-  if (!parsed.ok) return refuse(parsed.error)
+  if (!parsed.ok) return refused(parsed.error)
 
   const input = parsed.value
   const checked = checkFindingRegions(input.regions, await runs.readRegions(run.setup, input.regions))
-  if (!checked.ok) return refuse(checked.errors.join('\n'))
+  if (!checked.ok) return refused(checked.errors.join('\n'))
 
   const prKey = run.setup.pr.key
   const named = earlierNamed(input.sameAs, earlierOf(run))
-  if (!named.ok) return refuse(named.error)
+  if (!named.ok) return refused(named.error)
   if (named.finding) return { text: `That's ${named.finding.key}, on the list already: nothing added.`, isError: false }
 
   const at = nextKey(findings.findingsOf(prKey))
@@ -150,7 +148,7 @@ const earlierOf = (run: ReviewRun) =>
 
 async function markFindingAddressed(run: ReviewRun, args: unknown): Promise<ToolReply> {
   const parsed = parseAddressed(args)
-  if (!parsed.ok) return refuse(parsed.error)
+  if (!parsed.ok) return refused(parsed.error)
 
   const prKey = run.setup.pr.key
   const input = parsed.value
@@ -158,10 +156,10 @@ async function markFindingAddressed(run: ReviewRun, args: unknown): Promise<Tool
     const finding = findings.findingOf(prKey, key)
     return finding && finding.found.reviewId !== run.reviewId ? sectionOf(finding) : null
   })
-  if (problem) return refuse(problem)
+  if (problem) return refused(problem)
 
   const checked = checkRegions(input.regions, await runs.readRegions(run.setup, input.regions))
-  if (!checked.ok) return refuse(checked.errors.join('\n'))
+  if (!checked.ok) return refused(checked.errors.join('\n'))
 
   const update = { note: input.note, regions: checked.regions }
   await findings.change(prKey, input.key, finding => markAddressed(finding, update, pointOf(run)))
@@ -170,15 +168,15 @@ async function markFindingAddressed(run: ReviewRun, args: unknown): Promise<Tool
 
 async function checkThread(run: ReviewRun, args: unknown, reviews: ReviewRecords): Promise<ToolReply> {
   const parsed = parseVerdict(args)
-  if (!parsed.ok) return refuse(parsed.error)
+  if (!parsed.ok) return refused(parsed.error)
 
   const input = parsed.value
   const threads = useWorkspace().threadsOfPr(run.setup.pr.key)
   const problem = checkVerdictThread(input.thread, threads)
-  if (problem) return refuse(problem)
+  if (problem) return refused(problem)
 
   const checked = checkRegions(input.regions, await runs.readRegions(run.setup, input.regions))
-  if (!checked.ok) return refuse(checked.errors.join('\n'))
+  if (!checked.ok) return refused(checked.errors.join('\n'))
 
   const verdict: ThreadVerdict = {
     threadKey: input.thread,
@@ -193,7 +191,7 @@ async function checkThread(run: ReviewRun, args: unknown, reviews: ReviewRecords
 
 async function finishReview(run: ReviewRun, args: unknown, reviews: ReviewRecords): Promise<ToolReply> {
   const parsed = parseFinish(args)
-  if (!parsed.ok) return refuse(parsed.error)
+  if (!parsed.ok) return refused(parsed.error)
 
   await reviews.change(run.reviewId, review => withFinish(review, parsed.value))
   return { text: 'Review finished. You can stop now.', isError: false }
