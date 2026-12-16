@@ -69,7 +69,7 @@ function showTab(value: string | number) {
 <template>
   <div v-if="stack" class="shrink-0">
     <PageBar :items="crumbs" :menu="menu">
-      <!-- Only the Conversation tab has a PR on screen, so only there does the button show. -->
+      <!-- Only Conversation with a thread open has a PR on screen, so only there does the button show. -->
       <ActionsPanelButton />
     </PageBar>
 

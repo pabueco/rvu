@@ -157,6 +157,44 @@ describe('the run panel', () => {
     await app.openPr(2)
     expect(app.runPanelShown()).toBe(false)
   })
+  it('opened as a setting, closing it on one PR closes it on every PR, even one a run had opened it for', async () => {
+    const { app } = await openApp({ secondPr: true })
+    await app.openPr(1)
+    await start(app, 'watch')
+    await app.openRunPanel()
+    await app.openPr(2)
+    expect(app.runPanelShown()).toBe(true)
+
+    await app.openPr(1)
+    await app.closeRunPanel()
+
+    expect(app.runPanelShown()).toBe(false)
+    await app.openPr(2)
+    expect(app.runPanelShown()).toBe(false)
+  })
+
+  it('the shortcut does nothing where no panel can show, and leaves the setting alone', async () => {
+    const { app } = await openApp()
+
+    await app.select('actions')
+    await app.shortcut('toggleRunPanel')
+    await app.select('overview')
+    await app.shortcut('toggleRunPanel')
+
+    await app.openPr(1)
+    expect(app.runPanelShown()).toBe(false)
+  })
+
+  it('a terminal run on a PR that is not on screen opens the panel for its PR only', async () => {
+    const { app } = await openApp({ secondPr: true })
+    await app.openPr(2)
+
+    await start(app, 'watch')
+    expect(app.runPanelShown()).toBe(false)
+
+    await app.openPr(1)
+    expect(app.runPanelShown()).toBe(true)
+  })
 })
 
 describe('a run ending', () => {
