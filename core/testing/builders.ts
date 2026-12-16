@@ -1,3 +1,4 @@
+import type { CommandAction, PromptAction } from '@core/actions/action'
 import type { ActionRun, NewRun } from '@core/actions/run'
 import type { Finding, ReviewPoint } from '@core/agents/findings'
 import type { Region } from '@core/agents/regions'
@@ -90,6 +91,36 @@ export function fileChange(path: string, extra: Partial<FileChange> = {}): FileC
 /** A held draft written at the pinned start of time. */
 export function draft(threadKey: string, prKey: string, extra: Partial<Draft> = {}): Draft {
   return { ...newDraft(threadKey, prKey, '2026-01-01T00:00:00Z'), ...extra }
+}
+
+/** "Test", a command in the background, for every repo. */
+export function commandAction(extra: Partial<CommandAction> = {}): CommandAction {
+  return {
+    id: 'test',
+    name: 'Test',
+    does: 'command',
+    command: 'pnpm test',
+    mode: 'background',
+    checksOutPr: false,
+    repos: null,
+    ...extra,
+  }
+}
+
+/** "Address comments", a prompt in a terminal that takes items, for the default agent and every repo. */
+export function promptAction(extra: Partial<PromptAction> = {}): PromptAction {
+  return {
+    id: 'address',
+    name: 'Address comments',
+    does: 'prompt',
+    prompt: 'Address the comments',
+    takesItems: true,
+    agentId: null,
+    mode: 'terminal',
+    checksOutPr: false,
+    repos: null,
+    ...extra,
+  }
 }
 
 /** What a run starts from: a command in the background, as no agent or input. */

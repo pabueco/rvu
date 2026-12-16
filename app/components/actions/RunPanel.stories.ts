@@ -1,7 +1,18 @@
 import preview from '../../../.storybook/preview'
-import { API, WEB, asksPermission, prs, runs, session, snapshots } from '../../../.storybook/fixtures'
+import {
+  API,
+  WEB,
+  actions,
+  asksPermission,
+  minutesAgo,
+  prs,
+  runs,
+  session,
+  snapshots,
+} from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
 import { withWorkspace } from '../../../.storybook/workspace'
+import { actionsPreference } from '~/composables/preferences/settings'
 import { useActionRuns } from '~/composables/useActionRuns'
 import RunPanel from './RunPanel.vue'
 
@@ -10,7 +21,12 @@ const meta = preview.meta({
   component: RunPanel,
   decorators: [
     inFrame('w-[420px] h-[700px]'),
-    withWorkspace({ repos: [WEB, API], snapshots, selection: { kind: 'pr', prKey: prs.rateLimit.key } }),
+    withWorkspace({
+      repos: [WEB, API],
+      snapshots,
+      selection: { kind: 'pr', prKey: prs.rateLimit.key },
+      setup: () => void actionsPreference.set(actions),
+    }),
   ],
   parameters: { layout: 'fullscreen' },
 })
@@ -29,6 +45,19 @@ export const SessionNeedsYou = meta.story({
       runs: [session, ...runs.filter(r => r.end)],
       runStates: { [session.id]: asksPermission },
       setup: () => {
+        useActionRuns().selectedRunId.value = session.id
+      },
+    }),
+  ],
+})
+
+/** Selected: without its prompt, the header offers no Run again. */
+export const DeletedPrompt = meta.story({
+  decorators: [
+    withWorkspace({
+      runs: [{ ...session, end: { status: 'succeeded', at: minutesAgo(1) } }],
+      setup: () => {
+        void actionsPreference.set([])
         useActionRuns().selectedRunId.value = session.id
       },
     }),

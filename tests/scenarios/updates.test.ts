@@ -1,20 +1,11 @@
-import type { Action } from '@core/actions/action'
 import { describe, expect, it } from 'vitest'
-import { pr, snapshot } from '@core/testing/builders'
+import { commandAction, pr, snapshot } from '@core/testing/builders'
 import { boot, UPDATE_CHECK_EVERY_MS } from './harness/driver'
 import { addRepoToDb, createWorld, type World } from './harness/world'
 
 const VERSION = '1.4.0'
 const OFFER = `rvu ${VERSION} is available`
-const watch: Action = {
-  id: 'watch',
-  name: 'Watch',
-  does: 'command',
-  command: 'pnpm dev',
-  mode: 'background',
-  checksOutPr: false,
-  repos: null,
-}
+const watch = commandAction({ id: 'watch', name: 'Watch', command: 'pnpm dev' })
 
 const shown = (world: World) => world.toasts.map(toast => toast.title)
 
@@ -82,6 +73,7 @@ describe('with runs going', () => {
   async function openAppWithARunGoing() {
     const world = createWorld()
     world.github.seed(snapshot(pr(1)))
+    world.git.setWorktrees('/src/r', [{ path: '/src/r', head: 'h1', branch: 'b1' }])
     await addRepoToDb(world, 'o/r')
     const app = await boot(world, { updates: true })
     await app.setCheckout('o/r', '/src/r')

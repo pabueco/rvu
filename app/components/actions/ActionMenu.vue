@@ -1,12 +1,10 @@
 <script setup lang="ts">
-import { actionsForRepo } from '@core/actions/action'
-import { isRunning } from '@core/actions/run'
 import type { PullRequest } from '@core/domain/types'
 import { actionIcon } from '~/lib/actionModes'
 
 const props = defineProps<{ pr: PullRequest }>()
 
-const { runs, start } = useActionRuns()
+const { actionsOn, start } = usePrActions()
 const { actions, checkouts } = usePreferences()
 const { actionEdit, openSettings } = useAppDialogs()
 
@@ -18,11 +16,7 @@ function onCloseAutoFocus(event: Event) {
   focusesTerminal = false
 }
 
-const forRepo = computed(() => actionsForRepo(actions.value, props.pr.repo))
-
-const runningHere = computed(
-  () => new Set(runs.value.filter(run => run.prKey === props.pr.key && isRunning(run)).map(run => run.actionId)),
-)
+const forRepo = computed(() => actionsOn(props.pr))
 
 const items = computed(() => {
   if (!actions.value.length) {
@@ -55,10 +49,12 @@ const items = computed(() => {
     ]
   }
   return [
-    forRepo.value.map(action => ({
+    forRepo.value.map(({ action, going, problem }) => ({
       label: action.name,
       icon: actionIcon(action),
-      running: runningHere.value.has(action.id),
+      description: problem ?? undefined,
+      disabled: problem !== null,
+      running: going,
       onSelect: () => {
         focusesTerminal = action.mode === 'terminal'
         void start(action, props.pr)

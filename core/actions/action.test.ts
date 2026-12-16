@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Agent } from '../agents/agent'
+import { commandAction, promptAction } from '../testing/builders'
 import {
   actionProblem,
   actionsForRepo,
@@ -9,31 +10,10 @@ import {
   takesNote,
   validateAction,
   type Action,
-  type CommandAction,
-  type PromptAction,
 } from './action'
 
-const command: CommandAction = {
-  id: 'c',
-  name: 'Run tests',
-  does: 'command',
-  command: 'pnpm test',
-  mode: 'background',
-  checksOutPr: false,
-  repos: null,
-}
-
-const prompt: PromptAction = {
-  id: 'p',
-  name: 'Address comments',
-  does: 'prompt',
-  prompt: 'Address the comments',
-  takesItems: true,
-  agentId: null,
-  mode: 'terminal',
-  checksOutPr: false,
-  repos: null,
-}
+const command = commandAction()
+const prompt = promptAction()
 
 const claude: Agent = {
   id: 'claude',

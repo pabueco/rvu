@@ -198,6 +198,7 @@ function closeDialogs() {
   dialogs.actionEdit.value = null
   dialogs.agentEdit.value = null
   dialogs.reviewTypeEdit.value = null
+  dialogs.checkoutRequest.value = null
   dialogs.stopRunsRequest.value = null
   dialogs.discardReviewOpen.value = false
   dialogs.removeDocumentId.value = null

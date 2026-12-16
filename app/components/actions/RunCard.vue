@@ -14,7 +14,8 @@ const props = defineProps<{
 }>()
 defineEmits<{ select: [] }>()
 
-const { cancel, dismiss, runAgain, markRead, markUnread, cancelling, states, hasNews } = useActionRuns()
+const { cancel, dismiss, markRead, markUnread, cancelling, states, hasNews } = useActionRuns()
+const { runAgain, canRunAgain } = usePrActions()
 const copy = useCopy()
 
 const card = computed(() => runCard(props.run, states.value.get(props.run.id), hasNews(props.run), props.now))
@@ -22,7 +23,9 @@ const isCancelling = computed(() => cancelling.value.has(props.run.id))
 const nameClass = computed(() => (card.value.unread ? 'font-semibold text-highlighted' : 'font-medium text-default'))
 
 const menu = computed(() => [
-  [{ label: 'Run again', icon: 'i-lucide-rotate-cw', onSelect: () => void runAgain(props.run) }],
+  ...(canRunAgain(props.run)
+    ? [[{ label: 'Run again', icon: 'i-lucide-rotate-cw', onSelect: () => void runAgain(props.run) }]]
+    : []),
   [
     card.value.unread
       ? { label: 'Mark as read', icon: 'i-lucide-mail-open', onSelect: () => void markRead(props.run) }

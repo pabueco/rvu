@@ -1,4 +1,3 @@
-import type { Action } from '@core/actions/action'
 import { BACKGROUND_ENV } from '@core/actions/env'
 import {
   endRun,
@@ -12,6 +11,7 @@ import {
   startRun,
   type ActionRun,
   type LiveRun,
+  type NewRun,
 } from '@core/actions/run'
 import {
   hasNews,
@@ -50,7 +50,7 @@ import { useWorktrees } from './useWorktrees'
 import { processEnded, startProcess } from './workspace/runProcess'
 import { services, whenReady } from './workspace/services'
 
-const { actions, runPanelOpen, setRunPanelOpen, folderViews, folderFilters, setFolderFilter, notificationSettings } =
+const { runPanelOpen, setRunPanelOpen, folderViews, folderFilters, setFolderFilter, notificationSettings } =
   usePreferences()
 
 /** Every run in the history, newest first. */
@@ -148,6 +148,12 @@ const unread = computed(() => unreadMarks(useWorkspace().inboxThreads.value, run
 function showRun(run: ActionRun) {
   selectedRunId.value = run.id
   openedFor.value = new Set(openedFor.value).add(run.prKey)
+}
+
+/** Shows a run that's already going, with the keyboard in its terminal. */
+function showGoing(run: ActionRun) {
+  showRun(run)
+  if (run.mode === 'terminal') focusRequest.value = { runId: run.id }
 }
 
 const openPanel = () => setRunPanelOpen(true)
@@ -311,11 +317,9 @@ function init() {
   whenReady(load)
 }
 
-/** PR actions: what the viewer defined, and their runs. Reads the workspace, which never reads this. */
+/** The runs of PR actions, which `usePrActions` starts. Reads the workspace, which never reads this. */
 export function useActionRuns() {
   init()
-  const { snapshots } = useWorkspace()
-  const { folderOf } = useWorktrees()
   const toast = useToast()
   const attempt = useAttempt()
 
@@ -338,29 +342,13 @@ export function useActionRuns() {
     }
   }
 
-  async function launch(action: Action, pr: PullRequest) {
-    // Starting a prompt comes with the agents' terminals.
-    if (action.does === 'prompt') {
-      toast.add({ title: `${action.name} is a prompt, which can’t be started yet.`, color: 'error' })
-      return
-    }
-
-    const run = startRun(
-      {
-        actionId: action.id,
-        actionName: action.name,
-        command: action.command,
-        mode: action.mode,
-        prKey: pr.key,
-        prTitle: pr.title,
-        folder: null,
-        agent: null,
-        note: '',
-        items: [],
-      },
-      crypto.randomUUID(),
-      nowIso(),
-    )
+  /** Saves the run, shows it and starts it. Its id, or null when it couldn't be saved. */
+  async function launch(
+    newRun: NewRun & { folder: string },
+    pr: PullRequest,
+    { env, sessionId }: { env: Record<string, string>; sessionId: string },
+  ): Promise<string | null> {
+    const run = startRun(newRun, crypto.randomUUID(), nowIso())
     // Before it's listed, since being listed can put its terminal on screen.
     starting.value = new Set([...starting.value, run.id])
     try {
@@ -369,22 +357,19 @@ export function useActionRuns() {
     } catch (e) {
       starting.value = new Set([...starting.value].filter(id => id !== run.id))
       toast.add({ title: `Couldn’t start ${run.actionName}: ${errorText(e)}`, color: 'error' })
-      return
+      return null
     }
     reveal(run)
     try {
-      const folder = await folderOf(pr)
-      if (!folder) throw new Error(`Set a checkout for ${pr.repo} to run actions.`)
-      await save([{ ...run, folder }])
       await startProcess({
         runId: run.id,
         pr,
         command: run.command,
-        folder,
-        sessionId: crypto.randomUUID(),
+        folder: newRun.folder,
+        sessionId,
         tools: [],
         files: {},
-        env: run.mode === 'background' ? BACKGROUND_ENV : {},
+        env: run.mode === 'background' ? { ...BACKGROUND_ENV, ...env } : env,
         input: { kind: 'terminal', ...lastTerminalSize() },
       })
     } catch (e) {
@@ -392,37 +377,7 @@ export function useActionRuns() {
     } finally {
       starting.value = new Set([...starting.value].filter(id => id !== run.id))
     }
-  }
-
-  /** Picking an action that's already running on the PR shows that run rather than starting another. */
-  async function start(action: Action, pr: PullRequest) {
-    const running = runs.value.find(run => run.actionId === action.id && run.prKey === pr.key && isRunning(run))
-    if (running) {
-      if (running.dismissed) await save([{ ...running, dismissed: false }])
-      showRun(running)
-      if (running.mode === 'terminal') focusRequest.value = { runId: running.id }
-      return
-    }
-    await launch(action, pr)
-  }
-
-  /** The action as it's defined now, so a fixed command takes effect, or as it ran if it's gone. */
-  async function runAgain(run: ActionRun) {
-    const pr = snapshots.value.get(run.prKey)?.pr
-    if (!pr) {
-      toast.add({ title: 'That PR isn’t stored any more, so it can’t run again.', color: 'error' })
-      return
-    }
-    const action: Action = actions.value.find(a => a.id === run.actionId) ?? {
-      id: run.actionId,
-      name: run.actionName,
-      does: 'command',
-      command: run.command,
-      mode: run.mode,
-      checksOutPr: false,
-      repos: null,
-    }
-    await launch(action, pr)
+    return run.id
   }
 
   async function cancel(run: ActionRun) {
@@ -455,8 +410,8 @@ export function useActionRuns() {
     starting,
     cancelling,
     focusRequest,
-    start,
-    runAgain,
+    launch,
+    showGoing,
     cancel,
     dismiss,
     clearFinished,

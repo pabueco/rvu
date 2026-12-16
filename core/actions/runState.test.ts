@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { newRun } from '../testing/builders'
 import { endRun, startRun } from './run'
-import { hasNews, isBusy, newsAfter, readRunState, runStatus, stateNotification, type RunState } from './runState'
+import {
+  hasNews,
+  isBusy,
+  isGoing,
+  newsAfter,
+  readRunState,
+  runStatus,
+  stateNotification,
+  type RunState,
+} from './runState'
 
 const T0 = '2026-11-09T10:00:00.000Z'
 const run = startRun(newRun({ actionName: 'Address comments', prTitle: 'Fix login' }), 'r1', T0)
@@ -41,6 +50,17 @@ describe('runStatus and isBusy', () => {
   it('goes by how it ended once it has', () => {
     expect(runStatus(ended, at('working'))).toBe('succeeded')
     expect(isBusy(ended, undefined)).toBe(false)
+  })
+})
+
+describe('isGoing', () => {
+  it('is working or needing the viewer, not resting or over', () => {
+    expect(isGoing(run, undefined)).toBe(true)
+    expect(isGoing(run, at('working'))).toBe(true)
+    expect(isGoing(run, at('blocked'))).toBe(true)
+    expect(isGoing(run, at('done'))).toBe(false)
+    expect(isGoing(run, at('idle'))).toBe(false)
+    expect(isGoing(ended, undefined)).toBe(false)
   })
 })
 

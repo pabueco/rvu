@@ -47,8 +47,6 @@ export interface ReviewRecords {
 const runs = useAgentRuns()
 const findings = useAgentFindings()
 
-const threadsOf = (prKey: string) => useWorkspace().threads.value.filter(view => view.pr.key === prKey)
-
 /** Where the review reads the code: its own base and head, never the PR's newer ones. */
 const pointOf = ({ reviewId, type, setup }: ReviewRun): ReviewPoint => ({
   reviewId,
@@ -139,7 +137,7 @@ async function reportFinding(run: ReviewRun, args: unknown): Promise<ToolReply> 
   if (named.finding) return { text: `That's ${named.finding.key}, on the list already: nothing added.`, isError: false }
 
   const at = nextKey(findings.findingsOf(prKey))
-  const threadKey = linkedThread(input.thread, threadsOf(prKey))
+  const threadKey = linkedThread(input.thread, useWorkspace().threadsOfPr(prKey))
   await findings.add(newFinding({ ...input, regions: checked.regions }, { prKey, ...at }, pointOf(run), threadKey))
   return toolReply(checked, `Recorded as ${at.key}.`)
 }
@@ -175,7 +173,7 @@ async function checkThread(run: ReviewRun, args: unknown, reviews: ReviewRecords
   if (!parsed.ok) return refuse(parsed.error)
 
   const input = parsed.value
-  const threads = threadsOf(run.setup.pr.key)
+  const threads = useWorkspace().threadsOfPr(run.setup.pr.key)
   const problem = checkVerdictThread(input.thread, threads)
   if (problem) return refuse(problem)
 

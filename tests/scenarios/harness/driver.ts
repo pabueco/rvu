@@ -8,6 +8,8 @@ import type { Conversation, QuestionSubject } from '@core/agents/conversation'
 import type { DismissReason, Finding, FindingSection } from '@core/agents/findings'
 import type { Review, ThreadVerdict } from '@core/agents/review'
 import type { ReviewType } from '@core/agents/reviewType'
+import type { ItemRef } from '@core/actions/items'
+import type { RunAgent, StartOptions } from '@core/actions/run'
 import { runStatus, type RunStatus } from '@core/actions/runState'
 import type { NotificationSettings } from '@core/domain/notifications'
 import { editKey, editTargetOf, isNewComment, newDescriptionTarget, type DraftStatus } from '@core/drafts/drafts'
@@ -305,8 +307,12 @@ export interface App {
   // Runs
   /** The person's actions, as they define them in Settings. */
   defineActions(actions: Action[]): Promise<void>
-  /** Picks the action on PR `o/r#<number>`. */
-  runAction(actionId: string, number: number): Promise<void>
+  /** What PR `o/r#<number>`'s Run menu lists, with which are going and why one can't run. */
+  actionsOn(number: number): { name: string; going: boolean; problem: string | null }[]
+  /** Picks the action on PR `o/r#<number>`, with the note and the comments or findings ticked by then. */
+  runAction(actionId: string, number: number, options?: StartOptions): Promise<void>
+  /** What the app asks to check out before an action can start, and what that action starts with then. */
+  checkoutQuestion(): { number: number; actionId: string; options: StartOptions } | null
   /** Every run in the history, newest first, with where it stands and, for one that couldn't start, why. */
   runs(): {
     id: string
@@ -315,8 +321,14 @@ export interface App {
     error: string | null
     unread: boolean
     dismissed: boolean
+    folder: string | null
+    agent: RunAgent | null
+    note: string
+    items: ItemRef[]
   }[]
   runAgain(runId: string): Promise<void>
+  /** Whether the run's card and header offer Run again. */
+  canRunAgain(runId: string): boolean
   /** Asks the run to stop. */
   cancelRun(runId: string): Promise<void>
   dismissRun(runId: string): Promise<void>
@@ -690,6 +702,7 @@ type StackCommands = ReturnType<typeof import('~/composables/useStackCommands').
 type ThreadNavigation = ReturnType<typeof import('~/composables/useThreadNavigation').useThreadNavigation>
 type WorktreesPage = ReturnType<typeof import('~/composables/useWorktreesPage').useWorktreesPage>
 type WorktreeActions = ReturnType<typeof import('~/composables/useWorktreeActions').useWorktreeActions>
+type PrActions = ReturnType<typeof import('~/composables/usePrActions').usePrActions>
 type AppDialogs = ReturnType<typeof import('~/composables/useAppDialogs').useAppDialogs>
 type Onboarding = ReturnType<typeof import('~/composables/useOnboarding').useOnboarding>
 type AgentPanel = import('~/composables/useAgentQuestions').AgentPanel
@@ -873,6 +886,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
   let navigation: ThreadNavigation
   let worktreesPage: WorktreesPage
   let worktreeActions: WorktreeActions
+  let prActions: PrActions
   let dialogs: AppDialogs
   let onboarding: Onboarding
   let shortcutActions: ShortcutActions
@@ -907,6 +921,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     navigation = (await import('~/composables/useThreadNavigation')).useThreadNavigation()
     worktreesPage = (await import('~/composables/useWorktreesPage')).useWorktreesPage()
     worktreeActions = (await import('~/composables/useWorktreeActions')).useWorktreeActions()
+    prActions = (await import('~/composables/usePrActions')).usePrActions()
     dialogs = (await import('~/composables/useAppDialogs')).useAppDialogs()
     onboarding = (await import('~/composables/useOnboarding')).useOnboarding()
     shortcutActions = (await import('~/composables/useKeyboardShortcuts')).useShortcutActions()
@@ -1417,13 +1432,19 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await preferences.setActions(actions)
       await settle()
     },
-    async runAction(actionId, number) {
+    actionsOn: number =>
+      prActions
+        .actionsOn(snapshotOf(number).pr)
+        .map(({ action, going, problem }) => ({ name: action.name, going, problem })),
+    async runAction(actionId, number, options) {
       const action = preferences.actions.value.find(a => a.id === actionId)
       if (!action) throw new Error(`No action ${actionId}`)
-      const snapshot = workspace.snapshots.value.get(`o/r#${number}`)
-      if (!snapshot) throw new Error(`No PR ${number}`)
-      await actionRuns.start(action, snapshot.pr)
+      await prActions.start(action, snapshotOf(number).pr, options)
       await settle()
+    },
+    checkoutQuestion() {
+      const request = dialogs.checkoutRequest.value
+      return request && { number: request.pr.number, actionId: request.action.id, options: request.options }
     },
     runs: () =>
       actionRuns.runs.value.map(run => ({
@@ -1433,11 +1454,16 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
         error: run.end?.status === 'failed' ? run.end.error : null,
         unread: actionRuns.hasNews(run),
         dismissed: run.dismissed,
+        folder: run.folder,
+        agent: run.agent,
+        note: run.note,
+        items: run.items,
       })),
     async runAgain(runId) {
-      await actionRuns.runAgain(runOf(runId))
+      await prActions.runAgain(runOf(runId))
       await settle()
     },
+    canRunAgain: runId => prActions.canRunAgain(runOf(runId)),
     async cancelRun(runId) {
       await actionRuns.cancel(runOf(runId))
       await settle()

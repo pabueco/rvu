@@ -60,6 +60,15 @@ export interface LiveRun extends RunExit {
 
 export const MAX_RUNS = 200
 
+/** What the viewer starts an action with. */
+export interface StartOptions {
+  note?: string
+  /** Without any, the ones ticked by themselves. */
+  items?: ItemRef[]
+  /** Starts another even while one is going. */
+  fresh?: boolean
+}
+
 /** What a run starts from: all of it but what happens as it goes. */
 export type NewRun = Omit<ActionRun, 'id' | 'startedAt' | 'end' | 'readAt' | 'dismissed'>
 

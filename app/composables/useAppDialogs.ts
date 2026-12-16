@@ -1,7 +1,9 @@
 import type { Action } from '@core/actions/action'
+import type { StartOptions } from '@core/actions/run'
 import type { Agent } from '@core/agents/agent'
 import type { ReviewType } from '@core/agents/reviewType'
 import type { RuleDraft } from '@core/domain/commentLinks'
+import type { PullRequest } from '@core/domain/types'
 
 /** Asks before stopping the runs that are going, to quit or to restart into an update. */
 export interface StopRunsRequest {
@@ -9,6 +11,13 @@ export interface StopRunsRequest {
   reason: 'quit' | 'update'
   proceed: () => Promise<void>
   onCancel?: () => void
+}
+
+/** An action waiting for its PR to be checked out, with what it starts with then. */
+export interface CheckoutRequest {
+  pr: PullRequest
+  action: Action
+  options: StartOptions
 }
 
 export type SettingsPane =
@@ -39,6 +48,7 @@ const actionEdit = shallowRef<{ action: Action | null } | null>(null)
 const agentEdit = shallowRef<{ agent: Agent | null } | null>(null)
 /** A review type being made, or changed when there is one. */
 const reviewTypeEdit = shallowRef<{ type: ReviewType | null } | null>(null)
+const checkoutRequest = shallowRef<CheckoutRequest | null>(null)
 const stopRunsRequest = shallowRef<StopRunsRequest | null>(null)
 /** Asks before discarding the viewer's pending review, from either list of its comments. */
 const discardReviewOpen = ref(false)
@@ -64,6 +74,7 @@ export function useAppDialogs() {
     actionEdit,
     agentEdit,
     reviewTypeEdit,
+    checkoutRequest,
     stopRunsRequest,
     discardReviewOpen,
     removeDocumentId,

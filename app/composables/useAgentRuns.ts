@@ -187,11 +187,11 @@ async function prepareWorktree(pr: PullRequest, checkout: string, moveToHead: bo
 
 /** What the run folder says about the PR, from the local data. */
 function prData({ pr, files }: RunSetup): PrData {
-  const { threads, viewer } = useWorkspace()
+  const { threadsOfPr, viewer } = useWorkspace()
 
   return {
     files,
-    threads: threads.value.filter(view => view.pr.key === pr.key),
+    threads: threadsOfPr(pr.key),
     viewer: viewer.value?.login ?? '',
   }
 }

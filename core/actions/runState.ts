@@ -52,6 +52,10 @@ export function runStatus(run: ActionRun, state: RunState | undefined): RunStatu
 /** Working, or going without saying. */
 export const isBusy = (run: ActionRun, state: RunState | undefined): boolean => runStatus(run, state) === 'running'
 
+/** Working or needing the viewer. A session that rests leaves room for another. */
+export const isGoing = (run: ActionRun, state: RunState | undefined): boolean =>
+  ['running', 'needs_you'].includes(runStatus(run, state))
+
 /** Whether the run has news after this state: it needs the viewer or finished its turn, until they look or it works again. */
 export function newsAfter(had: boolean, before: RunState | undefined, now: RunState, watched: boolean): boolean {
   if (watched || now.phase === 'working') return false

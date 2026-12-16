@@ -1,31 +1,16 @@
 import type { Action } from '@core/actions/action'
 import type { ActionRun } from '@core/actions/run'
 import type { RunState } from '@core/actions/runState'
-import { finishedRun } from '@core/testing/builders'
+import { commandAction, finishedRun, promptAction } from '@core/testing/builders'
 import { agents } from './agents'
 import { prs } from './prs'
 import { minutesAgo } from './time'
 
 /** The viewer's actions, as Settings › Actions keeps them. */
 export const actions: Action[] = [
-  {
-    id: 'test',
-    name: 'Test',
-    does: 'command',
-    command: 'pnpm test',
-    mode: 'background',
-    checksOutPr: false,
-    repos: null,
-  },
-  {
-    id: 'dev',
-    name: 'Dev server',
-    does: 'command',
-    command: 'pnpm dev',
-    mode: 'terminal',
-    checksOutPr: false,
-    repos: ['acme/web'],
-  },
+  commandAction(),
+  commandAction({ id: 'dev', name: 'Dev server', command: 'pnpm dev', mode: 'terminal', repos: ['acme/web'] }),
+  promptAction(),
 ]
 
 const onRateLimit = { prKey: prs.rateLimit.key, prTitle: prs.rateLimit.title }

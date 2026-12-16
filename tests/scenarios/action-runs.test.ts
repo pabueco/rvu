@@ -1,32 +1,41 @@
-import type { Action } from '@core/actions/action'
 import { prEnv } from '@core/actions/env'
+import type { ItemRef } from '@core/actions/items'
+import type { StartOptions } from '@core/actions/run'
+import type { Agent } from '@core/agents/agent'
+import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
 import { describe, expect, it } from 'vitest'
-import { finishedRun, pr, snapshot } from '@core/testing/builders'
+import {
+  anna,
+  codeThread,
+  commandAction,
+  comment,
+  finding,
+  finishedRun,
+  me,
+  pr,
+  promptAction,
+  snapshot,
+} from '@core/testing/builders'
 import { boot, MAX_RUNS, type App } from './harness/driver'
-import { addRepoToDb, addRunsToDb, createWorld } from './harness/world'
+import { addFindingToDb, addRepoToDb, addRunsToDb, createWorld } from './harness/world'
 
 const CHECKOUT = '/src/r'
 
-const test: Action = {
-  id: 'test',
-  name: 'Test',
-  does: 'command',
-  command: 'pnpm test',
-  mode: 'background',
-  checksOutPr: false,
-  repos: null,
-}
-const watch: Action = {
-  id: 'watch',
-  name: 'Watch',
-  does: 'command',
-  command: 'pnpm dev',
-  mode: 'terminal',
-  checksOutPr: false,
-  repos: null,
+const test = commandAction()
+const watch = commandAction({ id: 'watch', name: 'Watch', command: 'pnpm dev', mode: 'terminal' })
+const address = promptAction()
+const count = commandAction({ id: 'count', name: 'Count', command: 'echo "$RVU_ITEMS" "$RVU_NOTE" | wc' })
+
+const claude: Agent = {
+  id: 'claude',
+  name: 'Claude Code',
+  startCommand: 'claude -p',
+  continueCommand: null,
+  terminalStartCommand: 'claude --session-id "$RVU_SESSION_ID" -- "$RVU_PROMPT"',
+  terminalContinueCommand: null,
 }
 
-/** PR 1 on GitHub, and the actions defined. Opens the app with a checkout set, unless told not to. */
+/** PR 1 on GitHub, checked out in the repo's checkout, and the actions defined. Opens the app with a checkout set, unless told not to. */
 async function openApp(
   options: { checkout?: boolean; secondPr?: boolean; world?: ReturnType<typeof createWorld> } = {},
 ) {
@@ -34,6 +43,7 @@ async function openApp(
   const pullRequest = pr(1, { title: 'Fix login' })
   world.github.seed(snapshot(pullRequest))
   if (options.secondPr) world.github.seed(snapshot(pr(2, { title: 'Add logout' })))
+  world.git.setWorktrees(CHECKOUT, [{ path: CHECKOUT, head: 'h1', branch: 'b1' }])
   await addRepoToDb(world, 'o/r')
   const app = await boot(world)
   if (options.checkout ?? true) await app.setCheckout('o/r', CHECKOUT)
@@ -42,9 +52,9 @@ async function openApp(
 }
 
 /** Runs the action and gives the run it started. Time passes first, so runs are told apart by when they started. */
-async function start(app: App, actionId: string) {
+async function start(app: App, actionId: string, options?: StartOptions) {
   await app.passTime(1000)
-  await app.runAction(actionId, 1)
+  await app.runAction(actionId, 1, options)
   return app.runs()[0]!
 }
 
@@ -60,13 +70,14 @@ describe('starting a run', () => {
     expect(run.status).toBe('running')
   })
 
-  it('without a checkout the run fails to start and says why', async () => {
+  it('without a checkout nothing starts, and a toast says why', async () => {
     const { app, world } = await openApp({ checkout: false })
 
-    const run = await start(app, 'test')
+    await app.runAction('test', 1)
 
-    expect(world.runs.started).toEqual([])
-    expect(run).toMatchObject({ status: 'failed', error: 'Set a checkout for o/r to run actions.' })
+    expect(app.runs()).toEqual([])
+    expect(app.checkoutQuestion()).toBeNull()
+    expect(world.toasts.map(toast => toast.title)).toEqual(['Set a checkout for o/r to run actions.'])
   })
 
   it('a run the host cannot start fails and says why', async () => {
@@ -92,6 +103,36 @@ describe('starting a run', () => {
     expect(world.agents.open.size).toBe(0)
   })
 
+  it('a working run is shown again, unless there is a note or another is asked for', async () => {
+    const { app, world } = await openApp()
+    const noted = commandAction({ id: 'noted', command: 'say "$RVU_NOTE"' })
+    await app.defineActions([noted])
+    await start(app, 'noted')
+
+    await start(app, 'noted')
+    await start(app, 'noted', { note: '  ' })
+    expect(world.runs.started).toHaveLength(1)
+
+    await start(app, 'noted', { note: 'Louder' })
+    expect(world.runs.started).toHaveLength(2)
+
+    await start(app, 'noted', { fresh: true })
+    expect(world.runs.started).toHaveLength(3)
+  })
+
+  it('a session that needs you is shown again, and one that rests leaves room for another', async () => {
+    const { app, world } = await openApp()
+    const run = await start(app, 'watch')
+
+    world.runs.report(run.id, 'state=blocked')
+    await start(app, 'watch')
+    expect(app.runs()).toHaveLength(1)
+
+    world.runs.report(run.id, 'state=idle')
+    await start(app, 'watch')
+    expect(app.runs()).toHaveLength(2)
+  })
+
   it('starting an action already running on that PR shows it instead of starting another', async () => {
     const { app, world } = await openApp()
     const first = await start(app, 'test')
@@ -113,6 +154,191 @@ describe('starting a run', () => {
     await app.runAgain(first.id)
 
     expect(world.runs.started.map(spec => spec.command)).toEqual(['pnpm test', 'pnpm test --fixed'])
+  })
+})
+
+/**
+ * PR 1 by anna, checked out, with a comment that needs the viewer, one that waits for anna, and a finding they agreed
+ * with. `address` is a prompt for `claude`, and `count` a command that takes everything.
+ */
+async function openCommentedApp() {
+  const world = createWorld()
+  const pullRequest = pr(1, { title: 'Fix login' })
+  const answered = codeThread(pullRequest, 'T1', { path: 'a.ts' })
+  const waiting = codeThread(pullRequest, 'T2', { path: 'b.ts' })
+  const seeded = snapshot(pullRequest, {
+    threads: [answered, waiting],
+    events: [
+      comment(answered.key, pullRequest.key, me, '2025-12-31T10:00:00Z', 'Why 42?'),
+      comment(answered.key, pullRequest.key, anna, '2025-12-31T10:05:00Z', 'It is the answer'),
+      comment(waiting.key, pullRequest.key, me, '2025-12-31T10:10:00Z', 'Rename this'),
+    ],
+  })
+  world.github.seed(seeded)
+  world.git.setWorktrees(CHECKOUT, [
+    { path: CHECKOUT, head: 'base', branch: 'main' },
+    { path: '/src/r-1', head: 'h1', branch: 'b1' },
+  ])
+  await addRepoToDb(world, 'o/r')
+  await addFindingToDb(world, finding({ decision: { kind: 'agreed', at: '2025-12-31T11:00:00Z', draft: null } }))
+
+  const app = await boot(world)
+  await app.setCheckout('o/r', CHECKOUT)
+  await app.defineAgents([claude])
+  await app.defineActions([address, count])
+
+  const ticked: ItemRef[] = [
+    { kind: 'comment', key: answered.key },
+    { kind: 'finding', key: 'f1' },
+  ]
+  return { app, world, pullRequest, seeded, answered, waiting, ticked }
+}
+
+/** What `git` says once nothing has the PR checked out. */
+const NOT_CHECKED_OUT = [{ path: CHECKOUT, head: 'base', branch: 'main' }]
+
+describe('what an action takes along', () => {
+  it("a prompt starts its agent where the PR is checked out, with what's ticked", async () => {
+    const { app, world, ticked } = await openCommentedApp()
+
+    const run = await start(app, 'address')
+
+    const started = world.runs.started[0]!
+    expect(started).toMatchObject({ command: claude.terminalStartCommand, cwd: '/src/r-1' })
+    expect(started.env.RVU_PROMPT).toMatch(/^Address the comments\n\nPR #1: Fix login/)
+    expect(started.env.RVU_PROMPT).toContain('@anna: It is the answer')
+    expect(started.env.RVU_PROMPT).toContain('Regression: Drops rows')
+    expect(started.env.RVU_PROMPT).not.toContain('Rename this')
+    expect(run).toMatchObject({
+      folder: '/src/r-1',
+      agent: { id: 'claude', name: 'Claude Code', sessionId: started.env.RVU_SESSION_ID },
+      note: '',
+      items: ticked,
+    })
+  })
+
+  it("a session rvu doesn't name isn't known", async () => {
+    const { app } = await openCommentedApp()
+    await app.defineAgents([{ ...claude, terminalStartCommand: 'codex -- "$RVU_PROMPT"' }])
+
+    const run = await start(app, 'address')
+
+    expect(run.agent).toEqual({ id: 'claude', name: 'Claude Code', sessionId: null })
+  })
+
+  it('without items it runs anyway', async () => {
+    const { app, world } = await openCommentedApp()
+
+    const run = await start(app, 'address', { items: [], note: ' Be quick ' })
+
+    expect(world.runs.started[0]!.env.RVU_PROMPT).toMatch(/Note: Be quick$/)
+    expect(world.runs.started[0]!.env.RVU_PROMPT).not.toContain('Picked in rvu')
+    expect(run).toMatchObject({ note: 'Be quick', items: [] })
+  })
+
+  it('a command gets the items and the note as variables, and runs as written', async () => {
+    const { app, world, waiting } = await openCommentedApp()
+
+    await start(app, 'count', { note: 'Be quick', items: [{ kind: 'comment', key: waiting.key }] })
+
+    const { command, env } = world.runs.started[0]!
+    expect(command).toBe(count.command)
+    expect(env.RVU_NOTE).toBe('Be quick')
+    expect(env.RVU_ITEMS).toContain('@me: Rename this')
+    expect(env.RVU_ITEMS).not.toContain('It is the answer')
+  })
+
+  it("a command that takes neither isn't said to have got them", async () => {
+    const { app } = await openCommentedApp()
+    await app.defineActions([test])
+
+    expect(await start(app, 'test', { note: 'Be quick' })).toMatchObject({ note: '', items: [] })
+  })
+
+  it("an agent without a terminal command can't start, and its action says why", async () => {
+    const { app, world } = await openCommentedApp()
+    await start(app, 'count')
+    await app.defineAgents([{ ...claude, terminalStartCommand: null }])
+    const problem = 'Claude Code has no terminal command'
+
+    expect(app.actionsOn(1)).toEqual([
+      { name: 'Address comments', going: false, problem },
+      { name: 'Count', going: true, problem: null },
+    ])
+    world.toasts.length = 0
+    await app.runAction('address', 1)
+
+    expect(world.runs.started).toHaveLength(1)
+    expect(world.toasts.map(toast => toast.title)).toEqual([problem])
+  })
+})
+
+describe('where an action runs', () => {
+  it('asks to check the PR out first, and keeps the note and the items', async () => {
+    const { app, world, ticked } = await openCommentedApp()
+    world.git.setWorktrees(CHECKOUT, NOT_CHECKED_OUT)
+
+    await app.runAction('address', 1, { note: 'Be quick' })
+
+    expect(app.runs()).toEqual([])
+    expect(app.checkoutQuestion()).toMatchObject({
+      number: 1,
+      actionId: 'address',
+      options: { note: 'Be quick', items: ticked },
+    })
+  })
+
+  it('an action that checks the PR out starts in the main checkout, or where the PR already is', async () => {
+    const { app, world } = await openCommentedApp()
+    await app.defineActions([commandAction({ checksOutPr: true })])
+
+    await start(app, 'test')
+    world.git.setWorktrees(CHECKOUT, NOT_CHECKED_OUT)
+    await start(app, 'test', { fresh: true })
+
+    expect(app.checkoutQuestion()).toBeNull()
+    expect(world.runs.started.map(spec => spec.cwd)).toEqual(['/src/r-1', CHECKOUT])
+  })
+})
+
+describe('running again', () => {
+  it('uses the same note and items, as they read now, without those that are gone', async () => {
+    const { app, world, seeded, answered, waiting } = await openCommentedApp()
+    const picked: ItemRef[] = [answered, waiting].map(thread => ({ kind: 'comment', key: thread.key }))
+    const first = await start(app, 'address', { note: 'Be quick', items: picked })
+
+    world.github.seed({
+      ...seeded,
+      pr: { ...seeded.pr, updatedAt: '2026-01-01T00:00:01Z' },
+      threads: [answered],
+      events: seeded.events
+        .filter(event => event.threadKey === answered.key)
+        .map(event => (event.actor === anna ? { ...event, body: 'It was 41' } : event)),
+    })
+    await app.passTime(FOCUSED_INTERVAL_MS)
+    await app.runAgain(first.id)
+
+    const prompt = world.runs.started[1]!.env.RVU_PROMPT
+    expect(prompt).toContain('Note: Be quick')
+    expect(prompt).toContain('@anna: It was 41')
+    expect(prompt).not.toContain('Rename this')
+    expect(app.runs()[0]).toMatchObject({ note: 'Be quick', items: [{ kind: 'comment', key: answered.key }] })
+  })
+
+  it('a deleted command runs as it ran, and a deleted prompt is not offered', async () => {
+    const { app, world } = await openCommentedApp()
+    const command = await start(app, 'count', { note: 'Be quick' })
+    const prompt = await start(app, 'address')
+    expect(app.canRunAgain(prompt.id)).toBe(true)
+    await app.defineActions([])
+
+    expect(app.canRunAgain(prompt.id)).toBe(false)
+    expect(app.canRunAgain(command.id)).toBe(true)
+    await app.passTime(1000)
+    await app.runAgain(command.id)
+
+    expect(world.runs.started[2]).toMatchObject({ command: count.command, env: { RVU_NOTE: 'Be quick' } })
+    expect(app.runs()[0]).toMatchObject({ actionId: 'count', items: command.items })
   })
 })
 

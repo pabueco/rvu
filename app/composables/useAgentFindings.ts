@@ -263,6 +263,7 @@ export function useAgentFindings() {
     setReason,
     undo,
     agreeWith,
+    textForAgent,
     copyForAgent,
     copyAgreedForAgent,
   }

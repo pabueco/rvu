@@ -128,6 +128,12 @@ export const pageThreads = computed<ThreadView[]>(() => {
   return closed.length ? [...threads.value, ...closed] : threads.value
 })
 
+/** Every thread of one PR, also a closed one, whatever the panes show of it. */
+export const threadsOfPr = (prKey: string): ThreadView[] => [
+  ...threads.value.filter(view => view.pr.key === prKey),
+  ...closedPrThreads.value(prKey),
+]
+
 const needsYouCounts = computed(() => needsYouByPr(threads.value))
 const needsYouSince = computed(() => needsYouSinceByPr(threads.value))
 

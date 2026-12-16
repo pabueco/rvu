@@ -1,6 +1,5 @@
-import type { Action } from '@core/actions/action'
 import { describe, expect, it } from 'vitest'
-import { pr, snapshot } from '@core/testing/builders'
+import { commandAction, pr, snapshot } from '@core/testing/builders'
 import { boot } from './harness/driver'
 import { addRepoToDb, addSnapshotToDb, createWorld } from './harness/world'
 
@@ -136,17 +135,10 @@ describe("rvu's own worktrees", () => {
       { id: 'in_use', rows: [{ path: CHECKOUT, branch: 'main', changes: 0, pr: null, cached: false }] },
     ])
 
-    const test: Action = {
-      id: 'test',
-      name: 'Test',
-      does: 'command',
-      command: 'pnpm test',
-      mode: 'background',
-      checksOutPr: false,
-      repos: null,
-    }
-    await app.defineActions([test])
-    await app.runAction('test', 1)
+    // It may start anywhere, so it starts in the main checkout, as the PR isn't checked out.
+    const checkOut = commandAction({ checksOutPr: true })
+    await app.defineActions([checkOut])
+    await app.runAction(checkOut.id, 1)
     expect(world.runs.started[0]).toMatchObject({ cwd: CHECKOUT })
   })
 })

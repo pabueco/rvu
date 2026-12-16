@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { shownDescription } from '@core/domain/prTitle'
-import { actionsForRepo } from '@core/actions/action'
 import { prState } from '@core/domain/prStatus'
 import {
   commandBarPrs,
@@ -27,8 +26,8 @@ const {
   currentStack,
   selectedStack,
 } = useWorkspace()
-const { checkouts, actions: prActions } = usePreferences()
-const { start } = useActionRuns()
+const { checkouts } = usePreferences()
+const { actionsOn, start } = usePrActions()
 const actions = useShortcutActions()
 const commands = usePrCommands()
 const stackCommands = useStackCommands()
@@ -152,7 +151,7 @@ const prCommandIds = computed(() => {
 const runItems = computed(() => {
   const pr = currentPr.value
   if (!pr) return []
-  const forRepo = actionsForRepo(prActions.value, pr.repo)
+  const forRepo = actionsOn(pr)
   if (!forRepo.length) return []
   if (!checkouts.value[pr.repo]) {
     return [
@@ -163,8 +162,10 @@ const runItems = computed(() => {
       },
     ]
   }
-  return forRepo.map(action => ({
+  return forRepo.map(({ action, problem }) => ({
     label: `Run: ${action.name}`,
+    description: problem ?? undefined,
+    disabled: problem !== null,
     icon: actionIcon(action),
     onSelect: () => run(() => void start(action, pr)),
   }))

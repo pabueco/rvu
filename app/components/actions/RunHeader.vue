@@ -4,7 +4,8 @@ import { formatElapsed, runCard, STATUS_LABELS } from '@core/views/runList'
 
 const props = defineProps<{ run: ActionRun; now: number }>()
 
-const { cancel, runAgain, cancelling, states, hasNews } = useActionRuns()
+const { cancel, cancelling, states, hasNews } = useActionRuns()
+const { runAgain, canRunAgain } = usePrActions()
 
 const card = computed(() => runCard(props.run, states.value.get(props.run.id), hasNews(props.run), props.now))
 const duration = computed(() => {
@@ -38,7 +39,7 @@ const error = computed(() => (props.run.end?.status === 'failed' ? props.run.end
           @click="cancel(run)"
         />
       </AppTooltip>
-      <AppTooltip text="Run again">
+      <AppTooltip v-if="canRunAgain(run)" text="Run again">
         <UButton
           icon="i-lucide-rotate-cw"
           variant="ghost"

@@ -3,6 +3,7 @@ import type { Db, Row, SqlValue } from '@adapters/store/db'
 import { migrate } from '@adapters/store/migrations'
 import { SqliteStore } from '@adapters/store/sqliteStore'
 import type { ActionRun } from '@core/actions/run'
+import type { Finding } from '@core/agents/findings'
 import type { EditorLaunch } from '@core/domain/editor'
 import { NO_COMMENTS, type DocumentEntry } from '@core/documents/documents'
 import type { Draft } from '@core/drafts/drafts'
@@ -151,6 +152,12 @@ export async function addDraftToDb(world: World, draft: Draft) {
 export async function addRunsToDb(world: World, runs: ActionRun[]) {
   await migrate(world.db)
   await new SqliteStore(world.db).saveRuns(runs)
+}
+
+/** A review's finding the app already had stored before this scenario starts. */
+export async function addFindingToDb(world: World, finding: Finding) {
+  await migrate(world.db)
+  await new SqliteStore(world.db).saveFinding(finding)
 }
 
 /** A file marked seen on this machine before this scenario starts, by the content it had. */
