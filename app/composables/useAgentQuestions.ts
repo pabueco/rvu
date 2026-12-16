@@ -1,3 +1,4 @@
+import { isRunning } from '@core/actions/run'
 import { continuedBy, type TerminalSession } from '@core/actions/session'
 import { defaultAgent } from '@core/agents/agent'
 import { ANSWER_TOOL, answerForGitHub, answerReply, checkAnswer, parseAnswer } from '@core/agents/answer'
@@ -53,6 +54,7 @@ export type AgentPanel =
 export type AskBlocker = { message: string; fix: 'checkout' | 'agents' }
 
 const NO_AGENT = 'Add an agent in Settings › Agents to ask questions'
+const SESSION_OPEN = 'This session is open in the terminal. Go on there, or quit it first.'
 
 const { agents, defaultAgentId, checkouts, notificationSettings, setAgentSegment } = usePreferences()
 const runs = useAgentRuns()
@@ -189,6 +191,15 @@ async function schedule(conversationId: string) {
   await schedule(conversationId)
 }
 
+/**
+ * From the store, where a run is saved before it starts: importing `useActionRuns` would be a cycle, as its
+ * notifications open questions.
+ */
+async function isOpenInTerminal(sessionId: string): Promise<boolean> {
+  const actionRuns = await services().store.listRuns()
+  return actionRuns.some(run => isRunning(run) && run.agent?.sessionId === sessionId)
+}
+
 async function startRun(conversation: Conversation, turn: Turn) {
   const agent = defaultAgent(agents.value, defaultAgentId.value)
   if (!agent) throw new Error(NO_AGENT)
@@ -197,6 +208,9 @@ async function startRun(conversation: Conversation, turn: Turn) {
 
   await runs.startRun(pr, async setup => {
     const plan = planRun(conversation, turn.id, agent, { folder: setup.worktree, newSessionId: crypto.randomUUID() })
+    // Run twice at once, a session fails or splits in two, depending on the agent.
+    if (plan.kind === 'continue' && (await isOpenInTerminal(plan.sessionId))) throw new Error(SESSION_OPEN)
+
     const run = {
       agentId: agent.id,
       runId: setup.runId,

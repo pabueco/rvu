@@ -739,6 +739,30 @@ describe('continuing a session in a terminal', () => {
     expect(app.runs()).toHaveLength(2)
   })
 
+  it('a follow-up waits for its session to end in the terminal, and then goes on with it', async () => {
+    const { app, world, id, sessionId } = await openAnswered()
+    await app.runSessionAction(id, 'Continue in terminal')
+
+    await app.askAgain(id, 'And why not 43?')
+
+    const refused = turnsOf(app, id)[1]!
+    expect(refused).toMatchObject({
+      status: 'failed',
+      error: 'This session is open in the terminal. Go on there, or quit it first.',
+    })
+    expect(world.agents.started).toHaveLength(1)
+
+    world.runs.end(app.runs()[0]!.id, 0)
+    await app.settle()
+    await app.tryAgainQuestion(id, refused.id)
+
+    expect(world.agents.started[1]).toMatchObject({
+      command: withTerminal.continueCommand,
+      env: { RVU_SESSION_ID: sessionId },
+    })
+    expect(turnsOf(app, id)[1]!.status).toBe('running')
+  })
+
   it("a question leaves rvu's copy of the PR where it is while a session goes on there", async () => {
     const { app, world, id, second } = await openAnswered()
     const moved = () => world.agents.prepared.at(-1)!.moveToHead
