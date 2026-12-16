@@ -133,6 +133,16 @@ const answeredOnLines = prConversation('q-without-terminal', linesOfExport(5, 5)
 
 export const questions = { answeredOnThread, asking, queued, stoppedWithoutAnswer, answeredOnLines }
 
+/** A follow-up that wasn't sent, as the session still goes on in the run panel. */
+export const openInTerminalQuestion = prConversation('q-open', answeredOnThread.subject, [
+  ...answeredOnThread.turns,
+  {
+    ...newTurn('t-refused', 'Should the limit be a setting?', minutesAgo(1)),
+    status: 'failed',
+    error: 'This session is open in the terminal. Go on there, or quit it first.',
+  },
+])
+
 /** A follow-up on finding f1, asked after jonas pushed, and answered with the code that fixes it. */
 export const findingFollowUp = prConversation('q-follow-up', { kind: 'finding', findingKey: 'f1' }, [
   answeredTurn(

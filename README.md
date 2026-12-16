@@ -126,7 +126,7 @@ The **Local** view shows threads only where the file content matches GitHub's. T
 
 ## Worktrees
 
-Set a local checkout and rvu lists all worktrees for the repo. It shows which PR or branch is checked out, how many files have uncommitted changes, and whether there are commits ahead of or behind GitHub. The PR header shows the matching checkout, or a **Check out** button when there's none. It uses your main checkout, and its menu offers a new worktree next to it. rvu switches a checkout's branch only when you pick a checkout.
+Set a local checkout and rvu lists all worktrees for the repo. It shows which PR or branch is checked out, how many files have uncommitted changes, and whether there are commits ahead of or behind GitHub. The PR header shows the matching checkout, or a **Check out** button when there's none. It uses your main checkout, and its menu offers a new worktree next to it. rvu switches a checkout's branch only when you pick a checkout or run an action of yours that does.
 
 **Worktrees** marks a worktree with a branch **Free to reuse** when its PR is closed or merged and its working tree is clean. The branch must be at the PR's head commit or have had no commits since the PR closed. The main checkout stays **In use**.
 

@@ -34,6 +34,13 @@ export const Idle = meta.story({
   decorators: [withWorkspace({ runStates: { [session.id]: { phase: 'idle', message: null } } })],
 })
 
+const cutOffAt = minutesAgo(90)
+
+/** A session that quitting rvu stopped. It's no news, and can go on. */
+export const Interrupted = meta.story({
+  args: { run: { ...session, end: { status: 'interrupted', at: cutOffAt }, readAt: cutOffAt } },
+})
+
 export const Selected = meta.story({ args: { run: failed!, selected: true } })
 
 /** An ended session, with its menu open: it can go on, or start over. */

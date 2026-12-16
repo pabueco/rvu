@@ -1,4 +1,5 @@
 import preview from '../../../.storybook/preview'
+import type { Conversation } from '@core/agents/conversation'
 import {
   API,
   agentWithoutTerminal,
@@ -6,6 +7,7 @@ import {
   fileTexts,
   mapWithMove,
   moveTexts,
+  openInTerminalQuestion,
   partQuestion,
   prs,
   questions,
@@ -35,7 +37,7 @@ const meta = preview.meta({
 })
 
 /** Each story shows one of the PR's questions, seeded as Agent › Questions has it. */
-const showing = (conversation: (typeof questions)[keyof typeof questions]) => ({
+const showing = (conversation: Conversation) => ({
   args: { conversation },
   decorators: [withWorkspace({ questions: [conversation] })],
 })
@@ -48,6 +50,8 @@ export const Answered = meta.story(showing(questions.answeredOnThread))
 export const Queued = meta.story(showing(questions.queued))
 
 export const StoppedWithoutAnswer = meta.story(showing(questions.stoppedWithoutAnswer))
+
+export const OpenInTerminal = meta.story(showing(openInTerminalQuestion))
 
 export const WithoutTerminalCommand = meta.story({
   args: { conversation: questions.answeredOnLines },

@@ -30,6 +30,7 @@ const keepInput = (field: CommandField) => (input: unknown) => {
 }
 
 const runVariables = [...AGENT_VARIABLES, ...PR_VARIABLES]
+const terminalStartVariables = [...TERMINAL_START_VARIABLES, ...PR_VARIABLES]
 
 interface Field {
   key: CommandField
@@ -79,7 +80,7 @@ const groups: FieldGroup[] = [
         key: 'terminalStart',
         label: 'Start · optional',
         help: 'Starts a conversation you can talk in. The prompt comes as $RVU_PROMPT.',
-        variables: TERMINAL_START_VARIABLES,
+        variables: terminalStartVariables,
         filledIn: undefined,
         rows: 2,
         maxrows: 6,
