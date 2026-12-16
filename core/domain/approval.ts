@@ -7,12 +7,21 @@ import type { PullSnapshot, Viewer } from './types'
 /** How far the author's approved PR is from merging. */
 export type ApprovalStage = 'ready' | 'checks_running' | 'checks_waiting' | 'checks_failing' | 'conflicts'
 
-export const APPROVAL_LABELS: Record<ApprovalStage, string> = {
-  ready: 'Ready to merge',
-  checks_running: 'Approved · checks running',
-  checks_waiting: 'Approved · checks waiting',
-  checks_failing: 'Approved · checks failing',
-  conflicts: 'Approved · conflicts',
+const OBSTACLES: Record<Exclude<ApprovalStage, 'ready'>, string> = {
+  checks_running: 'checks running',
+  checks_waiting: 'checks waiting',
+  checks_failing: 'checks failing',
+  conflicts: 'conflicts',
+}
+
+/** Where an approved PR stands. */
+export const approvalLabel = (stage: ApprovalStage) =>
+  stage === 'ready' ? 'Ready to merge' : `Approved · ${OBSTACLES[stage]}`
+
+/** That it was approved, as the news a card is about, with what's still in the way. */
+export function approvalNewsLabel({ by, stage }: Pick<PrApproval, 'by' | 'stage'>): string {
+  const approved = by ? `${by} approved` : 'Approved'
+  return stage === 'ready' ? approved : `${approved} · ${OBSTACLES[stage]}`
 }
 
 export interface ApprovalRules {
@@ -52,6 +61,8 @@ export interface PrApproval {
   stage: ApprovalStage
   /** The latest approval, or the PR's opening when none is listed, so it only moves when someone approves. */
   at: string
+  /** Who gave that approval, if one is listed. */
+  by: string | null
   /** Each stage is news once per commit, so checks failing again after a push is too. */
   headOid: string
 }
@@ -77,11 +88,11 @@ export function prApproval(
   const stage = approvalStage(s, reviewers(s, reviewBots).people, requireAllApprovals)
   if (!stage) return null
   // Anyone's approval, as the host's decision can rest on one that isn't counted here.
-  const approvedAt = s.events
-    .flatMap(e => (e.kind === 'review' && e.reviewState === 'APPROVED' ? [e.at] : []))
-    .sort()
+  const latest = s.events
+    .filter(e => e.kind === 'review' && e.reviewState === 'APPROVED')
+    .sort((a, b) => a.at.localeCompare(b.at))
     .at(-1)
-  return { stage, at: approvedAt ?? s.pr.createdAt, headOid: s.pr.headOid }
+  return { stage, at: latest?.at ?? s.pr.createdAt, by: latest?.actor?.login ?? null, headOid: s.pr.headOid }
 }
 
 export interface ViewerApproval {

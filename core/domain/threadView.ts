@@ -5,6 +5,7 @@ import {
   type MergeTurn,
   type ViewerApproval,
 } from './approval'
+import { pendingComments, pendingThreadKeys } from './pendingReview'
 import {
   deriveState,
   OVERRIDE_REASON,
@@ -43,7 +44,7 @@ export const MARKED_UNREAD = ''
 export interface ThreadView extends DerivedState {
   thread: ThreadRecord
   pr: PullRequest
-  /** Messages, oldest first. */
+  /** Messages, oldest first. In a pending thread, the viewer's pending comments. */
   messages: ConvEvent[]
   lastMessage: ConvEvent | null
   /** The newest message by someone other than the viewer, which is what's news to them. */
@@ -58,7 +59,7 @@ export interface ThreadView extends DerivedState {
   reviewRequest?: DirectRequest
   /** The viewer's approved PR is theirs to merge or unblock, on the main thread, which carries that. */
   mergeTurn?: MergeTurn
-  /** The viewer replied in their review, which isn't submitted, so nobody has seen it yet. */
+  /** The viewer replied in their review, which isn't submitted, so nobody has seen it yet. A thread that's all pending says so by its state. */
   inReview?: boolean
 }
 
@@ -217,11 +218,18 @@ export function deriveThreadViews({
 export function closedPrThreadViews(s: PullSnapshot, context: ThreadContext): ThreadView[] {
   const reason = `The PR was ${s.pr.merged ? 'merged' : 'closed'}, so nothing is expected here.`
   return prThreadViews(s, context, null, undefined).map(view =>
-    SETTLED.includes(view.state) ? view : { ...view, state: 'quiet', reason, awaitingSince: null },
+    KEPT_WHEN_CLOSED.includes(view.state) ? view : { ...view, state: 'quiet', reason, awaitingSince: null },
   )
 }
 
-const SETTLED: ThreadState[] = ['done', 'resolved', 'quiet']
+const KEPT_WHEN_CLOSED: ThreadState[] = ['done', 'resolved', 'quiet', 'pending']
+
+/** Nobody is asked for anything in a thread only the viewer sees, whatever else its PR says. */
+const PENDING_THREAD: DerivedState = {
+  state: 'pending',
+  reason: 'In your review. Nobody sees it until you submit the review.',
+  awaitingSince: null,
+}
 
 type ThreadContext = Pick<DeriveInput, 'viewer' | 'local' | 'policy'>
 
@@ -238,17 +246,25 @@ function prThreadViews(
 
   const threads =
     request && !s.threads.some(t => t.kind === 'main') ? [mainThreadBeforeDetails(s.pr), ...s.threads] : s.threads
+  const ownComments = pendingComments(s)
+  const pendingOnly = pendingThreadKeys(s)
+
   for (const thread of threads) {
-    const messages = threadMessages(s, thread, policy)
-    const derived = deriveState(s, thread, {
-      viewer,
-      override: local.overrides[thread.key],
-      sentReplyAt: local.sentReplies[thread.key],
-      reviewRequest: request,
-      approved: approved !== undefined,
-      mergeTurn: approved?.mergeTurn,
-      policy,
-    })
+    const ownPending = ownComments.filter(comment => comment.threadKey === thread.key)
+    const isPending = pendingOnly.has(thread.key)
+
+    const messages = isPending ? ownPending : threadMessages(s, thread, policy)
+    const derived = isPending
+      ? PENDING_THREAD
+      : deriveState(s, thread, {
+          viewer,
+          override: local.overrides[thread.key],
+          sentReplyAt: local.sentReplies[thread.key],
+          reviewRequest: request,
+          approved: approved !== undefined,
+          mergeTurn: approved?.mergeTurn,
+          policy,
+        })
 
     // An override only counts while it's what decided the state.
     const override = local.overrides[thread.key]
@@ -276,7 +292,7 @@ function prThreadViews(
       unread: local.readThrough[thread.key] === MARKED_UNREAD || firstUnread !== null || unreadNews,
       firstUnread,
       overridden,
-      inReview: s.pendingReview?.comments.some(c => c.threadKey === thread.key) ?? false,
+      inReview: !isPending && ownPending.length > 0,
       reviewRequest,
       mergeTurn,
       ...derived,

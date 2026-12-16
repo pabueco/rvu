@@ -4,10 +4,11 @@ import { wrapsInlineCommentsOnly } from './reviewers'
 import type { DirectRequest } from './roles'
 import type { Actor, ConvEvent, PullSnapshot, ThreadRecord, Viewer } from './types'
 
-export type ThreadState = 'needs_you' | 'waiting' | 'addressed' | 'done' | 'resolved' | 'quiet'
+export type ThreadState = 'needs_you' | 'pending' | 'waiting' | 'addressed' | 'done' | 'resolved' | 'quiet'
 
 export const STATE_LABELS: Record<ThreadState, string> = {
   needs_you: 'Needs you',
+  pending: 'Pending',
   waiting: 'Waiting',
   addressed: 'Addressed?',
   done: 'Done for you',
@@ -16,7 +17,7 @@ export const STATE_LABELS: Record<ThreadState, string> = {
 }
 
 /** The order sections appear in a PR's thread list. */
-export const STATE_ORDER: ThreadState[] = ['needs_you', 'waiting', 'addressed', 'quiet', 'done', 'resolved']
+export const STATE_ORDER: ThreadState[] = ['needs_you', 'pending', 'waiting', 'addressed', 'quiet', 'done', 'resolved']
 
 export interface StateOverride {
   state: ThreadState

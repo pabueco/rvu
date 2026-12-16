@@ -73,9 +73,9 @@ describe('deriveRole', () => {
   })
 
   it('reviewing with comments pending in a review the viewer started', () => {
-    const comment = { id: 'c', threadKey: null, path: 'a.ts', line: 1, body: '', bodyHtml: '', url: '' }
-    expect(deriveRole({ ...snap(), pendingReview: { id: 'R', comments: [comment] } }, viewer)).toBe('reviewing')
-    expect(deriveRole({ ...snap(), pendingReview: { id: 'R', comments: [] } }, viewer)).toBe('other')
+    const comment = { kind: 'comment' as const, actor: { login: 'me', kind: 'user' as const }, pending: true }
+    expect(deriveRole(snap({}, [comment]), viewer)).toBe('reviewing')
+    expect(deriveRole({ ...snap(), pendingReview: { id: 'R' } }, viewer)).toBe('other')
   })
 
   it('reviewing after submitting a review, even without a request', () => {

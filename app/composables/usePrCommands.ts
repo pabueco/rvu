@@ -7,7 +7,7 @@ import { canReview as canReviewPr, isAuthor, isDirectlyRequested } from '@core/d
 import type { PullRequest, ReviewVerdict } from '@core/domain/types'
 import { threadForAgent } from '@core/domain/threadForAgent'
 import { withLabels, withoutPendingReview, withPrState, withReviewRequests, withTitle } from '@core/domain/unconfirmed'
-import type { FileComment } from '@core/views/fileComments'
+import { pendingFileComments, type FileComment } from '@core/views/fileComments'
 import { nowIso } from '~/lib/time'
 import { openExternal } from '~/platform/tauri'
 import { useAttempt } from './useAttempt'
@@ -86,6 +86,10 @@ const reviewRequested = computed(() => {
 const pendingReview = computed(
   () => (currentPr.value && snapshots.value.get(currentPr.value.key)?.pendingReview) || null,
 )
+const pendingComments = computed(() => {
+  const snapshot = currentPr.value && snapshots.value.get(currentPr.value.key)
+  return snapshot ? pendingFileComments(snapshot) : []
+})
 
 /** The people asked to review whose request is still open. Teams aren't picked here, so they're left as they are. */
 const requestedReviewers = computed(() => {
@@ -156,13 +160,10 @@ export function usePrCommands() {
     requestReplyFocus()
   }
 
-  /** Opens a comment where it is: its thread here, or the host for a thread that exists only in the pending review. */
-  async function openComment(comment: Pick<FileComment, 'threadKey' | 'id' | 'url'>) {
+  /** Opens a comment in its thread. */
+  async function openComment(comment: Pick<FileComment, 'threadKey' | 'id'>) {
     const view = findThread(comment.threadKey)
-    if (!view) {
-      open(comment.url)
-      return
-    }
+    if (!view) return
     if (selection.value.kind === 'folder') await openInPrView(view)
     await openThread(view, comment.id)
   }
@@ -316,7 +317,7 @@ export function usePrCommands() {
     isMine,
     canReview,
     reviewRequested,
-    pendingReview,
+    pendingComments,
     startReview,
     openComment,
     discardPendingReview,

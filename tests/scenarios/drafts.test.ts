@@ -668,6 +668,47 @@ describe('new comments', () => {
       'Split this file?',
     ])
   })
+
+  it('a new comment in a review is a pending thread, until the review is submitted', async () => {
+    const { world, main } = await worldWithThread()
+    const app = await boot(world)
+    await app.openFiles(1)
+    const key = await app.startComment('a.ts', { subject: 'file' })
+    app.typeComment(key, 'Split this file?')
+    await app.sendComment(key, 'review')
+    await app.settle()
+
+    const own = app.fileThreads('a.ts').at(-1)!
+    expect(app.threadState(own)).toBe('pending')
+    expect(app.isUnread(own)).toBe(false)
+    expect(app.conversationTab().listed).toContain(own)
+    expect([...app.inbox(), ...app.waiting()].map(t => t.threadKey)).not.toContain(own)
+
+    await app.markDone(own)
+    expect(app.threadState(own)).toBe('pending')
+
+    await app.setReview(main.key, 'comment')
+    await app.send(main.key)
+    await app.settle()
+    expect(app.threadState(own)).toBe('waiting')
+  })
+
+  it('deleting the only comment of a pending thread takes the thread away', async () => {
+    const { world } = await worldWithThread()
+    const app = await boot(world)
+    await app.openFiles(1)
+    const key = await app.startComment('a.ts', { subject: 'file' })
+    app.typeComment(key, 'Split this file?')
+    await app.sendComment(key, 'review')
+    await app.settle()
+    const own = app.fileThreads('a.ts').at(-1)!
+    const [message] = app.threadMessages(own)
+
+    await app.deleteMessage(own, message!)
+
+    expect(app.fileThreads('a.ts')).not.toContain(own)
+    expect(app.pendingReviewComments()).toEqual([])
+  })
 })
 
 describe('opening a new comment from Drafts', () => {

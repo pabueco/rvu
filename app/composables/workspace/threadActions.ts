@@ -53,7 +53,8 @@ export async function resolveThreads(views: ThreadView[]): Promise<{ failed: num
 }
 
 // Already settled for everyone, so done would add nothing. A description has no turns.
-export const canMarkDone = (view: ThreadView) => !view.thread.isResolved && view.thread.kind !== 'description'
+export const canMarkDone = (view: ThreadView) =>
+  !view.thread.isResolved && view.thread.kind !== 'description' && view.state !== 'pending'
 
 export async function markDone(view: ThreadView) {
   const { store } = services()

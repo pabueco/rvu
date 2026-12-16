@@ -2,7 +2,7 @@
 const commands = usePrCommands()
 const { discardReviewOpen } = useAppDialogs()
 
-const count = computed(() => commands.pendingReview.value?.comments.length ?? 0)
+const count = computed(() => commands.pendingComments.value.length)
 
 function discard() {
   commands.discardPendingReview()

@@ -116,7 +116,7 @@ useScrollIntoView(root, () => props.current)
         :aria-current="current ? 'page' : undefined"
         @click.stop="click"
       >
-        {{ description }}
+        <span>{{ description }}</span>
       </button>
       <!-- Its facts are short and keep their room, so the labels and the folder give theirs up first. -->
       <span class="mt-0.5 flex min-w-0 items-center gap-1 overflow-hidden text-xs text-muted">

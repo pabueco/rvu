@@ -138,7 +138,7 @@ export function earlierNamed(
   return { ok: false, error: `sameAs ${sameAs} isn't an earlier finding in findings.json. Those are ${keys}.` }
 }
 
-/** The thread the agent named, if it's on the PR. */
+/** The thread the agent named, if it's on the PR. Not one only the viewer sees: a comment on the finding would reply in it. */
 export function linkedThread(named: string | null, views: readonly ThreadView[]): string | null {
-  return named !== null && views.some(view => view.thread.key === named) ? named : null
+  return named !== null && views.some(view => view.thread.key === named && view.state !== 'pending') ? named : null
 }

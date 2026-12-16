@@ -56,8 +56,8 @@ export interface ChangesSinceInput {
   parentHeads: ParentHeads
 }
 
-/** Resolved and done threads are over, and quiet ones the viewer isn't part of. */
-const UNCOUNTED: ThreadState[] = ['resolved', 'done', 'quiet']
+/** Resolved and done threads are over, quiet ones the viewer isn't part of, and pending ones nobody has seen. */
+const UNCOUNTED: ThreadState[] = ['resolved', 'done', 'quiet', 'pending']
 
 /** Open code threads the viewer is part of: not resolved, not done, not quiet (spec §2, "Which threads count"). */
 export function countedThreads(views: ThreadView[]): ThreadView[] {

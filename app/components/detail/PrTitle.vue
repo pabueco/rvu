@@ -39,7 +39,7 @@ function save(text: string) {
       class="cursor-pointer text-start hover:underline"
       @click="commands.openPrView"
     >
-      {{ description }}
+      <span>{{ description }}</span>
     </button>
     <template v-else>{{ description }}</template>
   </EditableTitle>

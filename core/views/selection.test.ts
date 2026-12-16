@@ -152,6 +152,12 @@ describe('visitKind', () => {
     expect(visitKind(at(pr1, 't1'), at(pr1, 't1', 'conversation'), none)).toBe('none')
   })
 
+  it('ignores a tab that is not on screen', () => {
+    expect(visitKind(at(inbox, 't1', 'files'), at(inbox, 't1', 'conversation'), none)).toBe('none')
+    expect(visitKind(at(stack3, null, 'files', 'prs'), at(stack3, null, 'conversation', 'prs'), none)).toBe('none')
+    expect(visitKind(at(pr1, 't1', 'conversation', 'files'), at(pr1, 't1', 'conversation', 'prs'), none)).toBe('none')
+  })
+
   it('pushes a stack tab change', () => {
     expect(
       visitKind(at(stack3, null, 'conversation', 'prs'), at(stack3, null, 'conversation', 'conversation'), none),

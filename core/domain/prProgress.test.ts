@@ -47,23 +47,12 @@ function snapshot({
       reviewRequests: requests,
       signals: signals && { ...noSignals, ...signals },
     } as unknown as PullRequest,
-    events,
+    events: [
+      ...events,
+      ...Array.from({ length: pendingComments }, () => ({ kind: 'comment', pending: true }) as ConvEvent),
+    ],
     reviewRequestedAt: requestedAt,
     detailUpdatedAt: loaded ? 't' : null,
-    pendingReview: pendingComments
-      ? {
-          id: 'PRR',
-          comments: Array.from({ length: pendingComments }, (_, i) => ({
-            id: `c${i}`,
-            threadKey: null,
-            path: 'a.ts',
-            line: 1,
-            body: '',
-            bodyHtml: '',
-            url: '',
-          })),
-        }
-      : null,
   } satisfies Partial<PullSnapshot>
 }
 
@@ -251,18 +240,20 @@ describe('prProgress for a reviewer', () => {
     expect(reviewing({ events }, { needsYou: 1 })).toMatchObject({ tone: 'action', label: 'evan replied' })
   })
 
-  it('waits for the author after asking for changes, until they push', () => {
+  it('waits for the author after a review, also once they push', () => {
     const asked = [review('me', 'CHANGES_REQUESTED', '2')]
     expect(reviewing({ events: [push('1'), ...asked] })).toMatchObject({ tone: 'waiting', label: 'Waiting for evan' })
-    expect(reviewing({ events: [...asked, push('3')] })).toMatchObject({
+    expect(reviewing({ events: [...asked, push('3')] })).toMatchObject({ tone: 'waiting', label: 'Waiting for evan' })
+    expect(reviewing({ events: [review('me', 'COMMENTED', '1'), push('2')] })?.label).toBe('Waiting for evan')
+  })
+
+  it('needs the viewer again once the author pushes after a dismissed approval', () => {
+    const dismissed = [review('me', 'DISMISSED', '1')]
+    expect(reviewing({ events: dismissed })).toMatchObject({ tone: 'waiting', label: 'Waiting for evan' })
+    expect(reviewing({ events: [...dismissed, push('2')] })).toMatchObject({
       tone: 'action',
       label: 'Updated since your review',
     })
-  })
-
-  it('treats a comment review the same way', () => {
-    expect(reviewing({ events: [review('me', 'COMMENTED', '1')] })?.label).toBe('Waiting for evan')
-    expect(reviewing({ events: [review('me', 'COMMENTED', '1'), push('2')] })?.label).toBe('Updated since your review')
   })
 
   it('is done after approving, saying who is still to answer', () => {
@@ -337,7 +328,7 @@ describe('since when a PR has stood where it is', () => {
   })
 
   it('goes by the push that wants another look', () => {
-    expect(reviewing({ events: [review('me', 'CHANGES_REQUESTED', 't3'), push('t6')] })?.since).toBe('t6')
+    expect(reviewing({ events: [review('me', 'DISMISSED', 't3'), push('t6')] })?.since).toBe('t6')
   })
 
   it("goes by the longest-waiting thread when replies are the viewer's move", () => {

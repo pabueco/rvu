@@ -158,7 +158,7 @@ watch(descriptionEditRequest, request => {
         <InlineTag v-if="isBot" class="text-muted">bot</InlineTag>
         <DetailReviewBadge v-if="event.reviewState" :state="event.reviewState" />
         <span class="min-w-0 flex-1 truncate text-muted">{{ preview }}</span>
-        <span class="flex items-center gap-1 text-xs text-muted">
+        <span class="flex items-center gap-1 text-muted">
           <UIcon v-if="event.unconfirmed" name="i-lucide-loader-circle" class="size-3 animate-spin" />
           <time :datetime="event.at" :title="absolute">{{ when }}</time>
         </span>
@@ -193,10 +193,14 @@ watch(descriptionEditRequest, request => {
               class="shrink-0"
             />
           </DetailInlineCommentsPopover>
-          <AppTooltip v-if="event.pending" text="In your review. Nobody sees it until you submit the review.">
+          <!-- A thread that's all pending says so above its messages. -->
+          <AppTooltip
+            v-if="event.pending && view.state !== 'pending'"
+            text="In your review. Nobody sees it until you submit the review."
+          >
             <UBadge label="Pending" variant="soft" color="draft" />
           </AppTooltip>
-          <span class="flex min-w-0 items-center gap-1 truncate text-xs text-muted">
+          <span class="flex min-w-0 items-center gap-1 truncate text-muted">
             <UIcon v-if="event.unconfirmed" name="i-lucide-loader-circle" class="size-3 shrink-0 animate-spin" />
             <time :datetime="event.at" :title="absolute">{{ when }}</time>
             <span

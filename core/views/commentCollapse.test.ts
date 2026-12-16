@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { deriveThreadViews, emptyLocalState, type ThreadView } from '../domain/threadView'
-import type { ThreadRecord } from '../domain/types'
+import type { ConvEvent, ThreadRecord } from '../domain/types'
 import { newCommentDraft } from '../drafts/drafts'
 import { anna, codeThread, comment, pr, snapshot } from '../testing/builders'
 import { isCollapsed, settledOf, withoutStaleChoices, type FoldChoice } from './commentCollapse'
@@ -17,17 +17,16 @@ function diffThread(extra: Partial<DiffThread> = {}): DiffThread {
     done: false,
     needsYou: false,
     authors: [],
-    view: null,
-    pending: null,
+    view: viewOf(),
     ...extra,
   }
 }
 
 /** The thread's view on its own PR, where GitHub places it, or not once it's outdated. */
-function viewOf(extra: Partial<ThreadRecord> = {}): ThreadView {
+function viewOf(extra: Partial<ThreadRecord> = {}, said: Partial<ConvEvent> = {}): ThreadView {
   const pullRequest = pr(1)
   const thread = codeThread(pullRequest, 'T1', extra)
-  const events = [comment(thread.key, pullRequest.key, anna, '2026-01-01T00:00:00Z')]
+  const events = [{ ...comment(thread.key, pullRequest.key, anna, '2026-01-01T00:00:00Z'), ...said }]
   const views = deriveThreadViews({
     snapshots: [snapshot(pullRequest, { threads: [thread], events })],
     viewer: { login: 'me', teams: [] },
@@ -66,8 +65,7 @@ describe('settledOf', () => {
 
   it('keeps new comments and pending-only threads open', () => {
     expect(settledOf(draftItem)).toBeNull()
-    const pending = { id: 'p', threadKey: null, path: 'a.ts', line: null, place: null, body: '', bodyHtml: '', url: '' }
-    expect(settledOf(threadItem({ place: null, pending }))).toBeNull()
+    expect(settledOf(threadItem({ place: null, view: viewOf({ isOutdated: true }, { pending: true }) }))).toBeNull()
   })
 })
 

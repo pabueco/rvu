@@ -135,6 +135,10 @@ describe('linkedThread', () => {
     expect(linkedThread('missing', views)).toBeNull()
   })
 
+  it('leaves out a thread of the pending review, which can’t be answered', () => {
+    expect(linkedThread('t1', [{ ...view('t1'), state: 'pending' }])).toBeNull()
+  })
+
   it('a thread is linked only when the agent names it', () => {
     expect(linkedThread(null, [view('t1')])).toBeNull()
   })

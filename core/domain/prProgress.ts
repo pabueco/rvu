@@ -1,4 +1,5 @@
-import { APPROVAL_LABELS, approvalStage, DEFAULT_APPROVAL_RULES, type ApprovalStage } from './approval'
+import { approvalLabel, approvalStage, DEFAULT_APPROVAL_RULES, type ApprovalStage } from './approval'
+import { pendingComments } from './pendingReview'
 import { prState } from './prStatus'
 import { owesVerdict, reviewers, wrapsInlineCommentsOnly, type Reviewer } from './reviewers'
 import { isRequestedViaTeam, type PrRole } from './roles'
@@ -56,10 +57,7 @@ export interface ProgressContext {
   namesWaiting?: boolean
 }
 
-type ProgressInput = Pick<
-  PullSnapshot,
-  'pr' | 'events' | 'detailUpdatedAt' | 'reviewRequestedAt' | 'reviewRequestedBy' | 'pendingReview'
->
+type ProgressInput = Pick<PullSnapshot, 'pr' | 'events' | 'detailUpdatedAt' | 'reviewRequestedAt' | 'reviewRequestedBy'>
 
 const lower = (s: string) => s.toLowerCase()
 
@@ -139,7 +137,7 @@ const APPROVED_TONES: Record<ApprovalStage, ProgressTone> = {
 }
 
 function approvedStatus(stage: ApprovalStage, since: string | null, status: Status): PrProgress {
-  const progress = { ...status(APPROVED_TONES[stage], APPROVAL_LABELS[stage], since), approved: true }
+  const progress = { ...status(APPROVED_TONES[stage], approvalLabel(stage), since), approved: true }
   return stage === 'checks_running' ? { ...progress, waitingOnChecks: true } : progress
 }
 
@@ -175,7 +173,7 @@ function forAuthor(s: ProgressInput, people: Reviewer[], ctx: ProgressContext, s
 
 function forReviewer(s: ProgressInput, people: Reviewer[], ctx: ProgressContext, status: Status): PrProgress | null {
   // Nobody else can see these, so only a reminder here keeps them from going stale.
-  const unsent = s.pendingReview?.comments.length ?? 0
+  const unsent = pendingComments(s).length
   if (unsent) return status('action', `${unsent} pending, not submitted`, null)
 
   const viewer = lower(ctx.viewer.login)
@@ -206,9 +204,10 @@ function forReviewer(s: ProgressInput, people: Reviewer[], ctx: ProgressContext,
     )
   }
 
-  // Changes requested, a comment, or a dismissed approval: the author's move, until they push.
+  // The author's move, until they reply or ask again: a push alone doesn't ask for anything.
   const lastReview = myReviews.at(-1)?.at ?? null
-  const pushed = latestPushTime(s)
+  // A dismissed verdict is still owed, so there a push is enough.
+  const pushed = me.state === 'dismissed' ? latestPushTime(s) : null
   if (lastReview && pushed && pushed > lastReview) return status('action', 'Updated since your review', pushed)
   return status(
     'waiting',

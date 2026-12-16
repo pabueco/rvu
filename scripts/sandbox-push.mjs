@@ -7,7 +7,7 @@ import { appendFileSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-const REPO = 'pabueco/rvu-sandbox'
+const REPO = 'pabueco/codecomms-sandbox'
 const [branch, flag] = process.argv.slice(2)
 if (!branch?.startsWith('seed/')) throw new Error('Only seed/ branches of the sandbox can be pushed to.')
 

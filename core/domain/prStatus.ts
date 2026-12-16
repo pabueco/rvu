@@ -1,3 +1,4 @@
+import { pendingThreadKeys } from './pendingReview'
 import { openReviewRequests, reviewers, type Reviewer } from './reviewers'
 import type { CheckFailure, CheckItem, CheckKind, CheckSummary, PullRequest, PullSnapshot } from './types'
 import { plural } from './words'
@@ -86,9 +87,13 @@ export interface ThreadProgress {
   total: number
 }
 
-/** Only code threads can be resolved. A PR not loaded yet doesn't have any, so has no count. */
-export function threadProgress({ threads }: Pick<PullSnapshot, 'threads'>): ThreadProgress | null {
-  const code = threads.filter(t => t.kind === 'code')
+/**
+ * Only code threads can be resolved, and not while they're still in the viewer's pending review.
+ * A PR not loaded yet doesn't have any, so has no count.
+ */
+export function threadProgress(s: Pick<PullSnapshot, 'threads' | 'events'>): ThreadProgress | null {
+  const pending = pendingThreadKeys(s)
+  const code = s.threads.filter(t => t.kind === 'code' && !pending.has(t.key))
   return code.length ? { resolved: code.filter(t => t.isResolved).length, total: code.length } : null
 }
 

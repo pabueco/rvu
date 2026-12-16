@@ -93,36 +93,34 @@ describe('withSentDraft', () => {
   })
 
   describe('into the pending review', () => {
-    it('marks the message pending and adds it to the review', () => {
-      const existing = { id: 'PRR', comments: [] }
+    it('marks the message pending in the review GitHub has', () => {
+      const existing = { id: 'PRR' }
       const result = withSentDraft(snapshot({ pendingReview: existing }), sentOf({}, 'review'))
       const event = result.events.at(-1)
 
       expect(event?.pending).toBe(true)
       expect(result.pendingReview?.id).toBe('PRR')
-      expect(result.pendingReview?.comments).toEqual([
-        {
-          id: event?.id,
-          threadKey: 'T',
-          path: 'a.ts',
-          line: 4,
-          place: codeThread.place,
-          body: 'Thanks',
-          bodyHtml: '<p>Thanks</p>',
-          url: codeThread.url,
-        },
-      ])
     })
 
     it('starts a review when GitHub has none', () => {
       const result = withSentDraft(snapshot(), sentOf({}, 'review'))
 
       expect(result.pendingReview?.id).toBe(UNCONFIRMED_REVIEW_ID)
-      expect(result.pendingReview?.comments).toHaveLength(1)
+      expect(result.events.at(-1)?.pending).toBe(true)
     })
   })
 
   describe('a review', () => {
+    const pendingEvent: ConvEvent = {
+      id: 'pc',
+      kind: 'comment',
+      prKey: PR_KEY,
+      threadKey: 'T',
+      at: '2026-01-01T09:00:00Z',
+      actor: { login: 'me', kind: 'user' },
+      body: 'x',
+      pending: true,
+    }
     const reviewKey = `${PR_KEY}:r:unconfirmed:${PR_KEY}:main:2026-01-01T10:00:00Z`
     const review = (verdict: Draft['review'], body = 'Thanks') =>
       withSentDraft(snapshot(), sentOf({ threadKey: `${PR_KEY}:main`, review: verdict, body }))
@@ -140,27 +138,15 @@ describe('withSentDraft', () => {
 
     it('adds only the event for a comment without text', () => {
       // Only a review with comments of its own can go out without text.
-      const comment = { id: 'pc', threadKey: 'T', path: 'a.ts', line: 1, body: 'x', bodyHtml: 'x', url: '' }
-      const s = snapshot({ pendingReview: { id: 'PRR', comments: [comment] } })
+      const s = snapshot({ events: [pendingEvent], pendingReview: { id: 'PRR' } })
       const result = withSentDraft(s, sentOf({ threadKey: `${PR_KEY}:main`, review: 'comment', body: '' }))
 
       expect(result.threads).toHaveLength(3)
-      expect(result.events).toHaveLength(1)
+      expect(result.events).toHaveLength(2)
     })
 
     it('submits the pending review, so its comments are no longer pending', () => {
-      const comment = { id: 'pc', threadKey: 'T', path: 'a.ts', line: 1, body: 'x', bodyHtml: 'x', url: '' }
-      const pendingEvent: ConvEvent = {
-        id: 'pc',
-        kind: 'comment',
-        prKey: PR_KEY,
-        threadKey: 'T',
-        at: '2026-01-01T09:00:00Z',
-        actor: { login: 'me', kind: 'user' },
-        body: 'x',
-        pending: true,
-      }
-      const s = snapshot({ events: [pendingEvent], pendingReview: { id: 'PRR', comments: [comment] } })
+      const s = snapshot({ events: [pendingEvent], pendingReview: { id: 'PRR' } })
       const result = withSentDraft(s, sentOf({ threadKey: `${PR_KEY}:main`, review: 'approve' }))
 
       expect(result.pendingReview).toBeNull()
@@ -205,24 +191,15 @@ describe('withSentDraft', () => {
 
       expect(result.events.at(-1)?.pending).toBe(true)
       expect(result.pendingReview?.id).toBe(UNCONFIRMED_REVIEW_ID)
-      expect(result.pendingReview?.comments).toEqual([
-        expect.objectContaining({
-          id: `unconfirmed:${key}:2026-01-01T10:00:00Z`,
-          threadKey: key,
-          path: 'a.ts',
-          line: 5,
-          place,
-          url: pr.url,
-        }),
-      ])
+      expect(result.threads.at(-1)).toMatchObject({ key, path: 'a.ts', lineRange: { start: 3, end: 5 }, place })
     })
 
     it('joins the review GitHub has', () => {
-      const s = snapshot({ pendingReview: { id: 'PRR', comments: [] } })
+      const s = snapshot({ pendingReview: { id: 'PRR' } })
       const result = withSentDraft(s, sentOf({ threadKey: key, anchor }, 'review'))
 
       expect(result.pendingReview?.id).toBe('PRR')
-      expect(result.pendingReview?.comments).toHaveLength(1)
+      expect(result.events.at(-1)?.pending).toBe(true)
     })
   })
 

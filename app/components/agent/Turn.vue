@@ -10,6 +10,7 @@ import DetailMessageCard from '../detail/MessageCard.vue'
 const props = defineProps<{ conversation: Conversation; turn: Turn }>()
 
 const { stop, tryAgain, useInReply, useInComment } = useAgentQuestions()
+const { findThread } = useWorkspace()
 const attempt = useAttempt()
 const now = useNow()
 
@@ -26,7 +27,11 @@ const commits = computed(() => {
   return base && head ? { base, head } : null
 })
 const useAnswer = computed(() => {
-  switch (answerUse(props.conversation.subject)) {
+  const { subject } = props.conversation
+  // Nobody else sees a pending thread, so it takes no reply.
+  if (subject.kind === 'thread' && findThread(subject.threadKey)?.state === 'pending') return null
+
+  switch (answerUse(subject)) {
     case 'reply':
       return { label: 'Use in a reply', icon: 'i-lucide-message-square-reply', run: useInReply }
     case 'comment':
@@ -75,7 +80,7 @@ async function stopRun() {
         <header class="turn-header">
           <UAvatar alt="You" size="2xs" />
           <span class="font-semibold text-highlighted">You</span>
-          <time :datetime="turn.askedAt" class="text-xs text-muted">{{ asked }}</time>
+          <time :datetime="turn.askedAt" class="text-muted">{{ asked }}</time>
         </header>
       </template>
       <MarkdownBody :html="questionHtml" variant="comment" />
@@ -86,7 +91,7 @@ async function stopRun() {
         <header class="turn-header">
           <UAvatar :icon="AGENT_ICON" size="2xs" />
           <span class="font-semibold text-highlighted">Agent</span>
-          <time :datetime="answer.at" class="text-xs text-muted">{{ answered }}</time>
+          <time :datetime="answer.at" class="text-muted">{{ answered }}</time>
         </header>
       </template>
       <MarkdownBody :html="answerHtml" variant="comment" />

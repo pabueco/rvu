@@ -63,7 +63,7 @@ const hasUnreadRun = computed(() => props.stack.members.some(member => unread.va
                 class="min-w-0 cursor-pointer truncate text-left text-sm font-medium text-toned hover:underline"
                 @click.stop="openStack(stack.stack.rootPrKey)"
               >
-                {{ stack.title }}
+                <span>{{ stack.title }}</span>
               </button>
               <span v-if="stack.scopes.length" class="text-xs text-muted">{{ stack.scopes.join(', ') }}</span>
             </span>

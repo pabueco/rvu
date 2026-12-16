@@ -1749,10 +1749,10 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await prCommands.startReview(verdict)
       await settle()
     },
-    pendingReviewComments: () => prCommands.pendingReview.value?.comments.map(c => c.id) ?? [],
+    pendingReviewComments: () => prCommands.pendingComments.value.map(c => c.id),
     async openPendingComment(number, commentId) {
       await showPr(number)
-      const comment = prCommands.pendingReview.value?.comments.find(c => c.id === commentId)
+      const comment = prCommands.pendingComments.value.find(c => c.id === commentId)
       if (!comment) throw new Error(`No pending comment ${commentId}`)
       await prCommands.openComment(comment)
       await settle()

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { ThreadView } from '@core/domain/threadView'
-import type { PendingReviewComment, ReviewVerdict } from '@core/domain/types'
+import type { ReviewVerdict } from '@core/domain/types'
+import type { FileComment } from '@core/views/fileComments'
 import { REVIEW_VERDICTS } from '~/lib/badges'
 import type { Segment } from '../SegmentedControl.vue'
 
@@ -9,7 +10,7 @@ const props = defineProps<{
   view: ThreadView
   review: ReviewVerdict | null
   /** Comments already in the viewer's pending review, which go out with the review. */
-  pendingComments: PendingReviewComment[]
+  pendingComments: FileComment[]
   /** While it's being sent, what goes out can't change. */
   disabled?: boolean
 }>()

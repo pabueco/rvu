@@ -101,10 +101,11 @@ describe('prApproval and viewerApprovals', () => {
       events,
     }) as unknown as PullSnapshot
 
-  it("dates the viewer's approved PR by its latest approval", () => {
+  it("dates the viewer's approved PR by its latest approval, and says whose it is", () => {
     expect(prApproval(snapshot({ events: [approve('lucy', 't1'), approve('ben', 't3')] }), viewer, rules)).toEqual({
       stage: 'ready',
       at: 't3',
+      by: 'ben',
       headOid: 'h1',
     })
   })
@@ -112,7 +113,10 @@ describe('prApproval and viewerApprovals', () => {
   it("dates it by an approval that isn't counted, or the PR's opening, never its last update", () => {
     const byBot = snapshot({ events: [approve('bot', 't2', 'bot')], signals: { reviewDecision: 'approved' } })
     expect(prApproval(byBot, viewer, rules)?.at).toBe('t2')
-    expect(prApproval(snapshot({ signals: { reviewDecision: 'approved' } }), viewer, rules)?.at).toBe('t0')
+    expect(prApproval(snapshot({ signals: { reviewDecision: 'approved' } }), viewer, rules)).toMatchObject({
+      at: 't0',
+      by: null,
+    })
   })
 
   it("is only for the viewer's own open PRs", () => {

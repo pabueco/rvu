@@ -93,7 +93,7 @@ export interface ActivityPage {
   earlier: { name: string } | null
   /** What the page ends with when nothing earlier is left. */
   end: 'twoWeeks' | 'prStart' | null
-  /** Entries in the days shown, per role. Null while following, which hides the role filter. */
+  /** Entries per role, each in the days its tab shows. Null while following, which hides the role filter. */
   roleCounts: RoleCounts | null
   /** Lines in the days shown per person, before the People filter, as the Files tab's Comments menu counts comments. */
   people: AuthorCounts
@@ -141,7 +141,7 @@ export function buildActivity(input: ActivityInput): ActivityPage {
     days: markSeen(days, input.seenAt),
     earlier,
     end,
-    roleCounts: input.follow ? null : countRoles(dated, dates, input),
+    roleCounts: input.follow ? null : countRoles(dated, calendar.today, input),
     people: countPeople(everyonesLines, input),
   }
 }
@@ -462,10 +462,11 @@ function markSeen(days: ActivityDay[], seenAt: string | null): ActivityDay[] {
 
 // Counts
 
-/** Entries in the days shown, formed again for each role so each tab's count is what it shows. */
-function countRoles(dated: DatedLine[], dates: string[], input: ActivityInput): RoleCounts {
+/** Entries on each role's own days, so each tab's count is what it shows, whichever is picked. */
+function countRoles(dated: DatedLine[], today: string, input: ActivityInput): RoleCounts {
   const count = (role: RoleFilter) => {
     const byDay = linesByDay(dated, input, role)
+    const { dates } = shownDays([...byDay.keys()], input, today)
     return dates.reduce((sum, date) => sum + entriesOf(byDay.get(date) ?? [], input).length, 0)
   }
   return { all: count('all'), mine: count('mine'), reviewing: count('reviewing') }

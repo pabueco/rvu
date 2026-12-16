@@ -297,36 +297,19 @@ describe('mapPull', () => {
     expect(events).toEqual([])
   })
 
-  it('places a comment that so far exists only in the pending review', () => {
+  it('makes a thread of a comment that so far exists only in the pending review, which nobody can answer yet', () => {
     const pending = rawThread({ isOutdated: false, line: 5, diffSide: 'LEFT' })
     pending.comments.nodes[0]!.state = 'PENDING'
-    const { pendingReview } = mapPull(
+    const { threads, events } = mapPull(
       rawPull({ reviewThreads: { nodes: [pending] }, reviews: { nodes: [review('R1', '', 'PENDING')] } }),
     )
-    expect(pendingReview?.comments[0]?.place).toEqual({
-      subject: 'lines',
-      side: 'old',
-      startSide: 'old',
-      start: 5,
-      end: 5,
+    const [thread] = threads.filter(t => t.kind === 'code')
+
+    expect(thread).toMatchObject({
+      place: { subject: 'lines', side: 'old', startSide: 'old', start: 5, end: 5 },
+      can: { reply: false, resolve: false, unresolve: false },
     })
-  })
-
-  it('keeps the rendered text of a pending comment', () => {
-    const pending = rawThread()
-    pending.comments.nodes[0]!.state = 'PENDING'
-    const { pendingReview } = mapPull(
-      rawPull({ reviewThreads: { nodes: [pending] }, reviews: { nodes: [review('R1', '', 'PENDING')] } }),
-    )
-    expect(pendingReview?.comments[0]).toMatchObject({ body: 'b', bodyHtml: '<p>b</p>' })
-  })
-
-  it('leaves out threads made only of pending comments', () => {
-    const pending = rawThread()
-    pending.comments.nodes[0]!.state = 'PENDING'
-    const { threads, events } = mapPull(rawPull({ reviewThreads: { nodes: [pending] } }))
-    expect(threads.filter(t => t.kind === 'code')).toEqual([])
-    expect(events).toEqual([])
+    expect(events).toMatchObject([{ threadKey: thread!.key, pending: true, body: 'b', bodyHtml: '<p>b</p>' }])
   })
 
   it('keeps a pending reply in its thread, marked, with no reactions', () => {
@@ -350,6 +333,12 @@ describe('mapPull', () => {
     const { events, pendingReview } = mapPull(rawPull({ reviewThreads: { nodes: [t] } }))
     expect(events.map(e => e.id)).toEqual(['C1'])
     expect(pendingReview).toBeNull()
+
+    const alone = rawThread()
+    alone.comments.nodes[0]!.state = 'PENDING'
+    const left = mapPull(rawPull({ reviewThreads: { nodes: [alone] } }))
+    expect(left.threads.filter(thread => thread.kind === 'code')).toEqual([])
+    expect(left.events).toEqual([])
   })
 
   const review = (id: string, body: string, state = 'COMMENTED', extra = {}) => ({
@@ -469,16 +458,9 @@ describe('mapPull', () => {
     expect(events.map(e => [e.id, e.threadKey])).toEqual([['R1', undefined]])
   })
 
-  it("keeps the viewer's pending review apart, with its comments", () => {
-    const pending = rawThread()
-    pending.comments.nodes[0]!.state = 'PENDING'
-    const { pendingReview } = mapPull(
-      rawPull({ reviewThreads: { nodes: [pending] }, reviews: { nodes: [review('R1', '', 'PENDING')] } }),
-    )
-    expect(pendingReview).toMatchObject({
-      id: 'R1',
-      comments: [{ threadKey: null, path: pending.path, body: pending.comments.nodes[0]!.body }],
-    })
+  it("keeps the viewer's pending review apart", () => {
+    const { pendingReview } = mapPull(rawPull({ reviews: { nodes: [review('R1', '', 'PENDING')] } }))
+    expect(pendingReview).toEqual({ id: 'R1' })
     expect(mapPull(rawPull({})).pendingReview).toBeNull()
   })
 

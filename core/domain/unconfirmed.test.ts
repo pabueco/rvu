@@ -163,7 +163,7 @@ describe('withPrState', () => {
 
 describe('withoutPendingReview', () => {
   const s = snapshot(pr(1), {
-    pendingReview: { id: 'r', comments: [] },
+    pendingReview: { id: 'r' },
     events: [
       comment('o/r#1:main', 'o/r#1', me, '2026-01-01T00:00:00Z'),
       { ...comment('o/r#1:main', 'o/r#1', me, '2026-01-01T00:00:00Z'), pending: true },
@@ -183,7 +183,7 @@ describe('withoutPendingReview', () => {
     const only = codeThread(pull, 'a')
     const withThread = snapshot(pull, {
       threads: [only],
-      pendingReview: { id: 'r', comments: [] },
+      pendingReview: { id: 'r' },
       events: [{ ...comment(only.key, pull.key, me, '2026-01-01T00:00:00Z'), pending: true }],
     })
 

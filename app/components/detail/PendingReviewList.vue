@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import type { PendingReviewComment } from '@core/domain/types'
-import { groupByFile, pendingFileComments } from '@core/views/fileComments'
+import { groupByFile, type FileComment } from '@core/views/fileComments'
 
 /** The viewer's pending comments by file, and a way to throw the whole review away. */
-const props = defineProps<{ comments: PendingReviewComment[] }>()
+const props = defineProps<{ comments: FileComment[] }>()
 const emit = defineEmits<{ picked: []; discard: [] }>()
 
-const groups = computed(() => groupByFile(pendingFileComments(props.comments)))
+const groups = computed(() => groupByFile(props.comments))
 </script>
 
 <template>
