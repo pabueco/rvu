@@ -75,7 +75,7 @@ async function stopRun() {
         <header class="turn-header">
           <UAvatar alt="You" size="2xs" />
           <span class="font-semibold text-highlighted">You</span>
-          <time :datetime="turn.askedAt" class="text-xs text-muted">{{ asked }}</time>
+          <time :datetime="turn.askedAt" class="text-muted">{{ asked }}</time>
         </header>
       </template>
       <MarkdownBody :html="questionHtml" variant="comment" />
@@ -86,7 +86,7 @@ async function stopRun() {
         <header class="turn-header">
           <UAvatar :icon="AGENT_ICON" size="2xs" />
           <span class="font-semibold text-highlighted">Agent</span>
-          <time :datetime="answer.at" class="text-xs text-muted">{{ answered }}</time>
+          <time :datetime="answer.at" class="text-muted">{{ answered }}</time>
         </header>
       </template>
       <MarkdownBody :html="answerHtml" variant="comment" />
