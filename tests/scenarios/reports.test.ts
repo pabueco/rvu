@@ -2,7 +2,7 @@ import type { StartOptions } from '@core/actions/run'
 import type { Agent } from '@core/agents/agent'
 import type { ToolReply } from '@core/agents/mcp'
 import type { CodeVersion } from '@core/agents/references'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { address, CHECKOUT, claude, count, openCommentedApp } from './harness/commentedPr'
 import type { App } from './harness/driver'
 import type { World } from './harness/world'
@@ -73,6 +73,15 @@ async function end(app: App, runId: string) {
   await app.settle()
 }
 
+/** Saving anything else still works. */
+function failSavingRuns(world: World) {
+  const batch = world.db.batch.bind(world.db)
+  return vi.spyOn(world.db, 'batch').mockImplementation(async statements => {
+    if (statements.some(({ sql }) => sql.includes('INTO action_run'))) throw new Error('disk full')
+    await batch(statements)
+  })
+}
+
 const runOf = (app: App, runId: string) => app.runs().find(run => run.id === runId)!
 
 describe('reporting', () => {
@@ -100,6 +109,57 @@ describe('reporting', () => {
       { key: 'i2', reportKey: 'r1', title: 'Cleared too', needsYou: false },
     ])
     expect(runOf(app, runId).reported).toBe(true)
+  })
+
+  it('two items reported at once each get their own number', async () => {
+    const { app, world } = await openApp()
+    const runId = await start(app)
+    await report(app, runId, 'report', aReport)
+    const callHeld = async (title: string) => {
+      const release = world.agents.holdSnapshot()
+      const reply = world.agents.call(runId, 'report_item', { ...anItem, title, ...onLine(3) })
+      await app.settle()
+      return { release, reply }
+    }
+    const first = await callHeld('First')
+    const second = await callHeld('Second')
+
+    first.release()
+    second.release()
+
+    expect(await Promise.all([first.reply, second.reply])).toMatchObject([{ isError: false }, { isError: false }])
+    expect(app.items(1)).toMatchObject([
+      { key: 'i1', title: 'First' },
+      { key: 'i2', title: 'Second' },
+    ])
+  })
+
+  it('a report is kept when the run can’t be saved, so its agent doesn’t send it again', async () => {
+    const { app, world } = await openApp()
+    const runId = await start(app)
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const failing = failSavingRuns(world)
+
+    await report(app, runId, 'report', aReport)
+
+    expect(app.reports(1)).toMatchObject([{ key: 'r1' }])
+    expect(logged).toHaveBeenCalledOnce()
+    failing.mockRestore()
+    logged.mockRestore()
+  })
+
+  it('calls are answered after a reload, also when an ended run can’t be saved', async () => {
+    const { app, world } = await openApp()
+    const ended = await start(app, 'count')
+    const runId = await start(app)
+    app.shutdown()
+    world.runs.end(ended, 0)
+    const failing = failSavingRuns(world)
+
+    await expect(app.restart()).rejects.toThrow('disk full')
+    failing.mockRestore()
+
+    expect(await world.agents.call(runId, 'list_reports', {})).toEqual({ text: '[]', isError: false })
   })
 
   it('a call that leaves something out says what, and keeps nothing', async () => {
@@ -187,6 +247,20 @@ describe('who may change a report', () => {
     expect(await call(app, other, 'report_item', { id: 'i1', title: 'Mine' }, meta)).toEqual(foreign)
     expect(app.items(1)).toMatchObject([{ key: 'i1', title: 'Only one tab' }])
     expect(runOf(app, other).reported).toBe(false)
+  })
+
+  it('two first calls at once both belong to the session they name', async () => {
+    const { app, world } = await openApp({ agent: codex })
+    const runId = await start(app)
+
+    const replies = [1, 2].map(() => world.agents.call(runId, 'report', aReport, inSession('thread-1')))
+    await app.settle()
+
+    expect(await Promise.all(replies)).toMatchObject([{ isError: false }, { isError: false }])
+    expect(app.reports(1)).toMatchObject([
+      { key: 'r1', agent: { sessionId: 'thread-1' } },
+      { key: 'r2', agent: { sessionId: 'thread-1' } },
+    ])
   })
 
   it('a command without a session owns what it started, and nothing else', async () => {
@@ -376,6 +450,21 @@ describe('the code a report is about', () => {
 
     expect(world.git.fetches).toContainEqual(['base'])
     expect(app.reports(1)[0]!.code).toEqual(snapshotAt('h1'))
+  })
+
+  it('a report whose code takes too long is kept without it, before the host gives up', async () => {
+    const { app, world } = await openApp()
+    const runId = await start(app)
+    const release = world.agents.holdSnapshot()
+    const reply = world.agents.call(runId, 'report', aReport)
+
+    await app.passTime(25_000)
+    expect(app.reports(1)).toMatchObject([{ key: 'r1', code: null }])
+    expect((await reply).isError).toBe(false)
+
+    release()
+    await app.settle()
+    expect(app.reports(1)).toMatchObject([{ key: 'r1', code: null }])
   })
 
   it("a run cancelled while a call's snapshot is taken stays cancelled", async () => {

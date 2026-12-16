@@ -121,14 +121,34 @@ async function codeOf({ code, folder, prKey }: ActionRun): Promise<CodeVersion |
     .catch(() => null)
 }
 
+/**
+ * The host gives up on a call after 30 seconds (`CALL_TIMEOUT` in `mcp.rs`) and has the agent send it again, which
+ * would report the same thing twice. A fetch or a snapshot can take longer, so it's reported without its code then.
+ */
+const READ_CODE_FOR_MS = 20_000
+
+const codeInTime = (run: ActionRun): Promise<CodeVersion | null> =>
+  Promise.race([codeOf(run), new Promise<null>(resolve => setTimeout(() => resolve(null), READ_CODE_FOR_MS))])
+
+/** Never fails the call, as what it reported is kept: the agent would send it again. */
+async function markReported(id: string) {
+  if (findRun(id)?.reported) return
+
+  try {
+    await changeRun(id, run => ({ ...run, reported: true }))
+  } catch (e) {
+    console.error('Couldn’t save that a run reported', e)
+  }
+}
+
 /** From the run as it's kept, so a reload of the page changes nothing for its agent. */
 const answersOf = (runId: string): CallAnswers => ({
   async onCall(call) {
     const run = findRun(runId)
     if (!run) return refused('This run is over.')
 
-    const { reply, reported } = await answerReporting(run, call, () => codeOf(run))
-    if (reported) await changeRun(runId, current => ({ ...current, reported: true }))
+    const { reply, reported } = await answerReporting(run, call, () => codeInTime(run))
+    if (reported) await markReported(runId)
     return reply
   },
   // A command has no agent of rvu's, so there's no session to continue.
@@ -332,10 +352,12 @@ async function load() {
   const reconciled = reconcile(runs.value, live, nowIso())
   apply(reconciled)
   adoptStates(live)
-  await save([...reconciled, ...stale.map(run => ({ ...run, dismissed: true }))])
 
+  // Before anything is saved: questions and reviews get their answers through this too, whether or not saving works.
   for (const { id, agent } of runs.value.filter(isRunning)) answerCallsOf(id, agent?.sessionId ?? null, answersOf(id))
   await listenToCalls()
+
+  await save([...reconciled, ...stale.map(run => ({ ...run, dismissed: true }))])
 
   const pruned = runsToPrune(runs.value)
   await store.deleteRuns(pruned)
@@ -379,8 +401,9 @@ let initialized = false
 function init() {
   if (initialized) return
   initialized = true
-  // Started first, so the reports and their keys are known before an agent's call is answered.
+  // Started first: by the time an agent's call is answered, the reports and their keys are known, and rvu's own copies.
   useReports()
+  useWorktrees()
   whenReady(load)
 }
 
