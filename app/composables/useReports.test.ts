@@ -7,6 +7,7 @@ const stored = vi.hoisted(() => ({
   items: [] as Item[],
   usedKeys: [] as { prKey: string; key: string }[],
   failing: false,
+  loaded: Promise.resolve(),
 }))
 
 vi.mock('./workspace/services', () => {
@@ -22,7 +23,10 @@ vi.mock('./workspace/services', () => {
     saveItem: (saved: Item) => write(() => stored.items.push(saved)),
     deleteReport: () => write(() => {}),
   }
-  return { services: () => ({ store }), whenReady: (load: () => Promise<void>) => void load() }
+  const whenReady = (load: () => Promise<void>) => {
+    stored.loaded = load()
+  }
+  return { services: () => ({ store }), whenReady }
 })
 
 const codeAt = vi.hoisted(() => vi.fn())
@@ -34,7 +38,7 @@ const PR = 'o/r#1'
 async function start() {
   vi.resetModules()
   const reports = (await import('./useReports')).useReports()
-  await vi.waitFor(() => expect(reports.reports.value).toHaveLength(stored.reports.length))
+  await stored.loaded
   return reports
 }
 
@@ -65,6 +69,21 @@ describe('useReports', () => {
     expect(items.value).toEqual([])
     expect(nextKeyOn(PR, 'r')).toBe('r4')
     expect(nextKeyOn(PR, 'i')).toBe('i5')
+  })
+
+  it('deletes a report with its items, and leaves those of other reports and PRs', async () => {
+    const otherReport = report({ key: 'r2' })
+    const otherPr = report({ prKey: 'o/r#2' })
+    const itemOfOtherReport = item({ key: 'i2', reportKey: 'r2' })
+    const itemOfOtherPr = item({ prKey: 'o/r#2' })
+    stored.reports = [report(), otherReport, otherPr]
+    stored.items = [item(), itemOfOtherReport, itemOfOtherPr]
+    const { items, remove, reports } = await start()
+
+    await remove(report())
+
+    expect(reports.value).toEqual([otherReport, otherPr])
+    expect(items.value).toEqual([itemOfOtherReport, itemOfOtherPr])
   })
 
   it('says when an item could not be stored, keeps it, and stores all of it with the next save', async () => {

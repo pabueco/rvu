@@ -518,6 +518,22 @@ describe('SqliteStore', () => {
       expect(keysOf(await store.listUsedKeys()).sort()).toEqual(['o/r#1 i1', 'o/r#1 r1'])
     })
 
+    it('deletes a report again that a late save brought back', async () => {
+      const saveBoth = async () => {
+        await store.saveReport(report())
+        await store.saveItem(item())
+      }
+      await saveBoth()
+      await store.deleteReport('o/r#1', 'r1')
+      await saveBoth()
+
+      await store.deleteReport('o/r#1', 'r1')
+
+      expect(await store.listReports()).toEqual([])
+      expect(await store.listItems()).toEqual([])
+      expect(keysOf(await store.listUsedKeys()).sort()).toEqual(['o/r#1 i1', 'o/r#1 r1'])
+    })
+
     /** On each PR a report with an item, and another that was deleted. */
     async function seedReports(prKeys: string[]) {
       for (const prKey of prKeys) {

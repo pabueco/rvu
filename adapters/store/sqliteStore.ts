@@ -523,11 +523,14 @@ export class SqliteStore implements Store {
     return rows.map(r => ({ prKey: String(r.pr_key), key: String(r.key) }))
   }
 
-  /** With its items. Their keys are kept as used, at once, so none is ever given out again. */
+  /**
+   * With its items. Their keys are kept as used, at once, so none is ever given out again. One that a late save
+   * brought back is used already.
+   */
   async deleteReport(prKey: string, key: string) {
     await this.db.batch([
       {
-        sql: `INSERT INTO agent_used_key (pr_key, key)
+        sql: `INSERT OR IGNORE INTO agent_used_key (pr_key, key)
               SELECT pr_key, key FROM agent_report WHERE pr_key = ? AND key = ?
               UNION ALL
               SELECT pr_key, key FROM agent_item WHERE pr_key = ? AND report_key = ?`,
