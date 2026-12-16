@@ -1,22 +1,28 @@
 import preview from '../../.storybook/preview'
-import { prs, snapshotOf, snapshots } from '../../.storybook/fixtures'
+import { WEB, checkouts, prs, runs, session, snapshotOf, snapshots } from '../../.storybook/fixtures'
 import { withWorkspace } from '../../.storybook/workspace'
-import { useAppDialogs, type ConfirmRequest } from '~/composables/useAppDialogs'
+import { checkoutsPreference } from '~/composables/preferences/settings'
+import { useAppDialogs } from '~/composables/useAppDialogs'
+import { usePrActions } from '~/composables/usePrActions'
 import { usePrCommands } from '~/composables/usePrCommands'
 import ConfirmDialog from './ConfirmDialog.vue'
 
 const meta = preview.meta({ component: ConfirmDialog, parameters: { layout: 'fullscreen' } })
 
-const asking = (question: Omit<ConfirmRequest, 'answer'>) =>
-  withWorkspace({ setup: () => void useAppDialogs().confirm(question) })
-
+/** Another PR's checkout would switch the branch under two runs. */
 export const SwitchBranch = meta.story({
   decorators: [
-    asking({
-      title: 'Switch the branch in web?',
-      description: 'Still going in that folder:',
-      details: ['Address comments on #118', 'Dev server on #121'],
-      confirm: 'Switch',
+    withWorkspace({
+      snapshots,
+      runs: [
+        { ...session, folder: checkouts[WEB] },
+        { ...runs[2]!, folder: checkouts[WEB] },
+      ],
+      setup: () => {
+        void checkoutsPreference.set(checkouts)
+        const { checkoutsOn, checkOut } = usePrActions()
+        void checkOut(checkoutsOn(prs.settingsLayout)[0]!, prs.settingsLayout)
+      },
     }),
   ],
 })
@@ -41,11 +47,14 @@ export const DiscardReview = meta.story({
 
 export const RemoveDocument = meta.story({
   decorators: [
-    asking({
-      title: 'Remove this document?',
-      description: 'Its 2 unsent comments are deleted with it.',
-      confirm: 'Remove',
-      color: 'error',
+    withWorkspace({
+      setup: () =>
+        void useAppDialogs().confirm({
+          title: 'Remove this document?',
+          description: 'Its 2 unsent comments are deleted with it.',
+          confirm: 'Remove',
+          color: 'error',
+        }),
     }),
   ],
 })

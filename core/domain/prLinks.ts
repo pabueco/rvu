@@ -81,14 +81,24 @@ export function firstCommentId({ events }: Pick<PullSnapshot, 'events'>, threadK
 /** PR authors choose branch names, and they can contain `;`, `$` and backticks. */
 const shellQuote = (text: string) => (/^[\w./-]+$/.test(text) ? text : `'${text.replace(/'/g, `'\\''`)}'`)
 
-/** What gets this PR's branch locally. A fork's branch isn't on origin, so `gt` can't reach it. */
+/**
+ * What gets this PR's branch locally, in a new worktree at `worktree` when there's one. A fork's
+ * branch isn't on origin, so `gt` can't reach it.
+ */
 export function checkoutCommand(
   pr: Pick<PullRequest, 'number' | 'headRef' | 'isCrossRepository'>,
   provider: Provider,
+  worktree?: string,
 ): string {
-  return provider === 'graphite' && !pr.isCrossRepository
-    ? `gt get ${shellQuote(pr.headRef)}`
-    : `gh pr checkout ${pr.number}`
+  const folder = worktree && shellQuote(worktree)
+
+  if (provider === 'graphite' && !pr.isCrossRepository) {
+    const get = `gt get ${shellQuote(pr.headRef)}`
+    return folder ? `git worktree add --detach ${folder} && cd ${folder} && ${get}` : get
+  }
+
+  const checkout = `gh pr checkout ${pr.number}`
+  return folder ? `${checkout} --worktree ${folder}` : checkout
 }
 
 /** Switches to the PR's branch once it's here. `gh pr checkout` names a fork's branch after its head too. */

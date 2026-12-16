@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { ConfirmRequest } from '~/composables/useAppDialogs'
+import { keepMovedFocus } from '~/lib/keepMovedFocus'
 
 // The app's one yes-or-no question, which `confirm` in `useAppDialogs` asks.
 const { confirmRequest: request } = useAppDialogs()
@@ -23,7 +24,12 @@ const open = computed({
 </script>
 
 <template>
-  <UModal v-model:open="open" :title="shown?.title" :description="shown?.description">
+  <UModal
+    v-model:open="open"
+    :title="shown?.title"
+    :description="shown?.description"
+    :content="{ onCloseAutoFocus: keepMovedFocus }"
+  >
     <template #body>
       <ul v-if="shown?.details?.length" class="mb-4 space-y-1 text-sm">
         <li v-for="(detail, index) in shown.details" :key="index" class="truncate" :title="detail">{{ detail }}</li>

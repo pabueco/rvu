@@ -209,6 +209,8 @@ function onState({ runId, code }: RunStateCode) {
   const isNews = newsAfter(news.value.has(runId), before, state, watchedRunId.value === runId)
   setState(runId, state)
   setNews(runId, isNews)
+  // A session that rests may have checked the PR out, or committed.
+  if (runStatus(run, state) === 'idle') void useWorktrees().refresh(repoOfPrKey(run.prKey))
   if (!isNews || before?.phase === state.phase) return
 
   const notification = stateNotification(run, state, prNumberOf(run.prKey), notificationSettings.value.runs)

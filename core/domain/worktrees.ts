@@ -23,7 +23,10 @@ export interface LocalWorktree extends Worktree {
 
 type PrPlace = Pick<PullRequest, 'headRef' | 'headOid' | 'isCrossRepository'>
 
-export const folderName = (path: string) => path.replace(/\/+$/, '').split('/').pop() ?? path
+/** A checkout's path is typed in Settings, so it may end in a slash that `git` doesn't print. */
+export const trimEndSlash = (path: string) => path.replace(/\/+$/, '')
+
+export const folderName = (path: string) => trimEndSlash(path).split('/').pop() ?? path
 
 /**
  * A fork's branch name says nothing about this repo's branches, so its PR is found by

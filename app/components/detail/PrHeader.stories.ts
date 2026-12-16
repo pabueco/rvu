@@ -2,6 +2,8 @@ import preview from '../../../.storybook/preview'
 import {
   API,
   WEB,
+  checkOutAction,
+  checkouts,
   hoursAgo,
   prFilesWithLocal,
   prs,
@@ -11,9 +13,11 @@ import {
   snapshots,
   twoChangedSinceReview,
   viewer,
+  worktrees,
 } from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
 import { withWorkspace } from '../../../.storybook/workspace'
+import { actionsPreference, checkoutsPreference } from '~/composables/preferences/settings'
 import { useStartingPoint } from '~/composables/useStartingPoint'
 import PrHeader from './PrHeader.vue'
 
@@ -32,6 +36,20 @@ const showing = (prKey: string) => withWorkspace({ selection: { kind: 'pr', prKe
 
 export const Open = meta.story({ decorators: [showing(prs.settingsLayout.key)] })
 export const YourStackedPr = meta.story({ decorators: [showing(prs.refreshTokens.key)] })
+/** Check out takes the place of the folder it's checked out in. */
+export const NotCheckedOut = meta.story({
+  decorators: [
+    withWorkspace({
+      worktrees,
+      setup: () => {
+        void checkoutsPreference.set(checkouts)
+        void actionsPreference.set([checkOutAction])
+      },
+    }),
+    showing(prs.settingsLayout.key),
+  ],
+})
+
 export const Draft = meta.story({ decorators: [showing(prs.sessionBanner.key)] })
 export const ChecksFailing = meta.story({ decorators: [showing(prs.rateLimit.key)] })
 /** The button at the bar's end spins while a run is at work. */

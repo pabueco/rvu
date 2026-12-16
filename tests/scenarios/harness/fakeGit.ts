@@ -94,6 +94,7 @@ export class FakeGit {
   private readonly histories = new Map<string, CheckoutHistory>()
   private nextFetchError: string | null = null
   private heldFetch: Promise<void> | null = null
+  private heldWorktrees: Promise<void> | null = null
   private showFileFails = false
 
   /** The commits each fetch asked for, in order. */
@@ -145,6 +146,15 @@ export class FakeGit {
     return release
   }
 
+  /** Listing worktrees waits until the returned function is called. */
+  holdWorktrees(): () => void {
+    let release = () => {}
+    this.heldWorktrees = new Promise<void>(resolve => {
+      release = resolve
+    })
+    return release
+  }
+
   /** The worktrees of the repo cloned at `checkout`. Without any scripted, `git` can't say. */
   setWorktrees(checkout: string, worktrees: WorktreeListing[]) {
     this.worktreeLists.set(checkout, worktreeListOutput(worktrees))
@@ -162,7 +172,8 @@ export class FakeGit {
   }
 
   // fallow-ignore-next-line unused-class-member
-  worktrees(checkout: string): string | null {
+  async worktrees(checkout: string): Promise<string | null> {
+    await this.heldWorktrees
     return this.worktreeLists.get(checkout) ?? null
   }
 

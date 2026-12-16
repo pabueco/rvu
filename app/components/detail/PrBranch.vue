@@ -52,9 +52,10 @@ const branchMenu = computed(() => [
     <!-- Keeps four characters, all of `main`, so a short base leaves no gap before what follows. -->
     <span class="min-w-[4ch] shrink-[100] truncate select-text" :title="baseRef">{{ baseRef }}</span>
     <!-- Right after the base, which gives up its room first, so where it's checked out stays in sight. -->
-    <template v-if="commands.worktree.value">
+    <template v-if="commands.worktree.value || commands.canCheckOut.value">
       <USeparator orientation="vertical" decorative class="mx-1.5 h-3.5 shrink-0" />
-      <DetailWorktreeBadge />
+      <DetailWorktreeBadge v-if="commands.worktree.value" />
+      <DetailCheckoutButton v-else />
     </template>
   </span>
 </template>

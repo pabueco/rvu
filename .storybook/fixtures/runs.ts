@@ -13,6 +13,15 @@ export const actions: Action[] = [
   promptAction(),
 ]
 
+/** The viewer's own way to check a PR out, next to rvu's two. */
+export const checkOutAction: Action = promptAction({
+  id: 'free',
+  name: 'Check out in free worktree',
+  prompt: 'Check the PR out in a worktree nobody uses',
+  takesItems: false,
+  checksOutPr: true,
+})
+
 const onRateLimit = { prKey: prs.rateLimit.key, prTitle: prs.rateLimit.title }
 
 /** Runs on the rate-limit PR: one that passed, one that failed, and one still going. */

@@ -170,6 +170,32 @@ describe('checkoutCommand', () => {
   })
 })
 
+describe('checkoutCommand in a new worktree', () => {
+  const pr = { number: 118, headRef: 'keep', isCrossRepository: false }
+
+  it('has gh add the worktree', () => {
+    expect(checkoutCommand(pr, 'github', "/w/My Code's")).toBe(`gh pr checkout 118 --worktree '/w/My Code'\\''s'`)
+  })
+
+  it('adds one for gt, which gets the branch into the folder it runs in', () => {
+    expect(checkoutCommand(pr, 'graphite', '/w/web-118')).toBe(
+      'git worktree add --detach /w/web-118 && cd /w/web-118 && gt get keep',
+    )
+  })
+
+  it('quotes both the folder and the branch for gt', () => {
+    expect(checkoutCommand({ ...pr, headRef: 'x;y' }, 'graphite', '/w/a b')).toBe(
+      `git worktree add --detach '/w/a b' && cd '/w/a b' && gt get 'x;y'`,
+    )
+  })
+
+  it('has gh do it for a fork', () => {
+    expect(checkoutCommand({ ...pr, isCrossRepository: true }, 'graphite', '/w/web-118')).toBe(
+      'gh pr checkout 118 --worktree /w/web-118',
+    )
+  })
+})
+
 describe('localCheckoutCommand', () => {
   const pr = { headRef: 'pb/feat-1', isCrossRepository: false }
 

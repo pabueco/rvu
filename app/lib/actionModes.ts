@@ -1,4 +1,5 @@
 import type { Action, ActionMode } from '@core/actions/action'
+import type { Checkout } from '@core/actions/checkouts'
 import { AGENT_ICON } from './badges'
 
 /** How an action runs, as it is shown wherever the viewer picks, lists or starts one. */
@@ -21,3 +22,7 @@ export const ACTION_MODES: Record<ActionMode, { icon: string; label: string; men
 /** A prompt shows the agent, and a command how it runs. */
 export const actionIcon = (action: Action): string =>
   action.does === 'prompt' ? AGENT_ICON : ACTION_MODES[action.mode].icon
+
+/** rvu's own show the folder they check out to, and the viewer's actions look as they do elsewhere. */
+export const checkoutIcon = ({ action, folder }: Checkout): string =>
+  folder === null ? actionIcon(action) : 'i-lucide-folder'

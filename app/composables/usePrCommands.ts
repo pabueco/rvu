@@ -67,6 +67,13 @@ const canOpenInEditor = computed(() => Boolean(editorTarget.value && checkouts.v
 /** Where the PR on screen is checked out, as last read. */
 const worktree = computed(() => (currentPr.value ? useWorktrees().of(currentPr.value) : null))
 
+/** Open and not checked out. Before the repo's worktrees are read nobody knows, so it isn't offered yet. */
+const canCheckOut = computed(() => {
+  const pr = currentPr.value
+  if (!pr || pr.status !== 'open' || !checkouts.value[pr.repo]) return false
+  return useWorktrees().worktrees.value[pr.repo] !== undefined && !worktree.value
+})
+
 const isMine = computed(() => Boolean(currentPr.value && viewer.value && isAuthor(currentPr.value, viewer.value)))
 
 const titleRequests = ref(0)
@@ -335,6 +342,7 @@ export function usePrCommands() {
     openInEditor: () => void openInEditor(),
     openFileOnGitHub: () => void openFileOnGitHub(),
     worktree,
+    canCheckOut,
     openWorktree: () => void openWorktree(),
     copyPath: () => copyPath({ withLines: true }),
     copyPlainPath: () => copyPath({ withLines: false }),

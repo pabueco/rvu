@@ -312,9 +312,13 @@ export interface App {
   /** Picks the action on PR `o/r#<number>`, with the note and the comments or findings ticked by then. */
   runAction(actionId: string, number: number, options?: StartOptions): Promise<void>
   /** What the app asks to check out before an action can start, and what that action starts with then. */
-  checkoutQuestion(): { number: number; actionId: string; options: StartOptions } | null
+  checkoutQuestion(): { number: number; actionId: string; options: StartOptions; choices: string[] } | null
+  /** Picks one of its choices by name. */
+  answerCheckout(name: string): Promise<void>
   /** Cancels that question. */
   closeCheckoutQuestion(): void
+  /** Checks PR `o/r#<number>` out from its header, where nothing waits for it. */
+  checkOut(name: string, number: number): Promise<void>
   /** Every run in the history, newest first, with where it stands and, for one that couldn't start, why. */
   runs(): {
     id: string
@@ -490,6 +494,10 @@ export interface App {
     canReview: boolean
     reviewRequested: boolean
     canOpenInEditor: boolean
+    /** Whether it offers Check out. */
+    canCheckOut: boolean
+    /** The folder it says the PR is checked out in. */
+    worktree: string | null
   }
   /** The PR whose description editor was asked to open and hasn't yet, or null. */
   descriptionEditRequest(): string | null
@@ -708,7 +716,6 @@ type StackCommands = ReturnType<typeof import('~/composables/useStackCommands').
 type ThreadNavigation = ReturnType<typeof import('~/composables/useThreadNavigation').useThreadNavigation>
 type WorktreesPage = ReturnType<typeof import('~/composables/useWorktreesPage').useWorktreesPage>
 type WorktreeActions = ReturnType<typeof import('~/composables/useWorktreeActions').useWorktreeActions>
-type PrActions = ReturnType<typeof import('~/composables/usePrActions').usePrActions>
 type AppDialogs = ReturnType<typeof import('~/composables/useAppDialogs').useAppDialogs>
 type Onboarding = ReturnType<typeof import('~/composables/useOnboarding').useOnboarding>
 type AgentPanel = import('~/composables/useAgentQuestions').AgentPanel
@@ -821,6 +828,7 @@ async function startApp() {
   const documents = (await import('~/composables/useDocuments')).useDocuments()
   const documentComments = (await import('~/composables/useDocumentComments')).useDocumentComments()
   const commentWriting = (await import('~/composables/useCommentWriting')).useCommentWriting()
+  const prActions = (await import('~/composables/usePrActions')).usePrActions()
   const startFailures = await workspace.start()
   // The app only reports these, but a scenario that boots a broken feature has nothing to test.
   if (startFailures.length) throw new Error(`Startup failed: ${startFailures.map(errorText).join('; ')}`)
@@ -844,6 +852,7 @@ async function startApp() {
     documents,
     documentComments,
     commentWriting,
+    prActions,
   }
 }
 
@@ -892,7 +901,6 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
   let navigation: ThreadNavigation
   let worktreesPage: WorktreesPage
   let worktreeActions: WorktreeActions
-  let prActions: PrActions
   let dialogs: AppDialogs
   let onboarding: Onboarding
   let shortcutActions: ShortcutActions
@@ -927,7 +935,6 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     navigation = (await import('~/composables/useThreadNavigation')).useThreadNavigation()
     worktreesPage = (await import('~/composables/useWorktreesPage')).useWorktreesPage()
     worktreeActions = (await import('~/composables/useWorktreeActions')).useWorktreeActions()
-    prActions = (await import('~/composables/usePrActions')).usePrActions()
     dialogs = (await import('~/composables/useAppDialogs')).useAppDialogs()
     onboarding = (await import('~/composables/useOnboarding')).useOnboarding()
     shortcutActions = (await import('~/composables/useKeyboardShortcuts')).useShortcutActions()
@@ -955,6 +962,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     documents,
     documentComments,
     commentWriting,
+    prActions,
   } = started
 
   const threadOf = (threadKey: string) => {
@@ -976,6 +984,11 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     const run = actionRuns.runs.value.find(r => r.id === runId)
     if (!run) throw new Error(`No run ${runId}`)
     return run
+  }
+  const checkoutNamed = (name: string, pullRequest: PullRequest) => {
+    const checkout = prActions.checkoutsOn(pullRequest).find(one => one.action.name === name)
+    if (!checkout) throw new Error(`No checkout ${name}`)
+    return checkout
   }
   const snapshotOf = (number: number) => {
     const found = workspace.snapshots.value.get(`o/r#${number}`)
@@ -1450,7 +1463,28 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     },
     checkoutQuestion() {
       const request = dialogs.checkoutRequest.value
-      return request && { number: request.pr.number, actionId: request.action.id, options: request.options }
+      return (
+        request && {
+          number: request.pr.number,
+          actionId: request.action.id,
+          options: request.options,
+          choices: prActions.checkoutsOn(request.pr).map(checkout => checkout.action.name),
+        }
+      )
+    },
+    async answerCheckout(name) {
+      const request = dialogs.checkoutRequest.value
+      if (!request) throw new Error('No dialog asks how to check a PR out')
+      const { pr, action, options } = request
+      dialogs.checkoutRequest.value = null
+      // Not awaited, as it can ask about switching the branch first.
+      void prActions.checkOut(checkoutNamed(name, pr), pr, { action, options })
+      await settle()
+    },
+    async checkOut(name, number) {
+      const { pr } = snapshotOf(number)
+      void prActions.checkOut(checkoutNamed(name, pr), pr)
+      await settle()
     },
     closeCheckoutQuestion() {
       dialogs.checkoutRequest.value = null
@@ -1469,7 +1503,8 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
         items: run.items,
       })),
     async runAgain(runId) {
-      await prActions.runAgain(runOf(runId))
+      // Not awaited, as a checkout can ask about switching the branch first.
+      void prActions.runAgain(runOf(runId))
       await settle()
     },
     canRunAgain: runId => prActions.canRunAgain(runOf(runId)),
@@ -1725,6 +1760,8 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       canReview: prCommands.canReview.value,
       reviewRequested: prCommands.reviewRequested.value,
       canOpenInEditor: prCommands.canOpenInEditor.value,
+      canCheckOut: prCommands.canCheckOut.value,
+      worktree: prCommands.worktree.value?.path ?? null,
     }),
     descriptionEditRequest: () => prCommandsModule.descriptionEditRequest.value?.prKey ?? null,
     async command(name, number) {

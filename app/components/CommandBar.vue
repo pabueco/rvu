@@ -9,6 +9,7 @@ import {
   type CommandBarPr,
 } from '@core/views/commandBar'
 import { actionIcon } from '~/lib/actionModes'
+import { keepMovedFocus } from '~/lib/keepMovedFocus'
 import { openExternal } from '~/platform/tauri'
 import { PR_STATE_BADGES } from '~/lib/badges'
 import { APP_COMMANDS, findShortcut, PR_COMMANDS, STACK_COMMANDS, type ShortcutId } from '~/lib/shortcuts'
@@ -52,18 +53,6 @@ const results = computed(() => searchCommandBar(entries.value, term.value))
 function run(action: () => void) {
   open.value = false
   action()
-}
-
-/**
- * A closing dialog hands focus back to what had it before. A command that moved it, such as
- * into the title it opened for editing, keeps it there instead: the field would take losing it
- * for clicking away.
- */
-function onCloseAutoFocus(event: Event) {
-  const focused = document.activeElement
-  const bar = event.target
-  if (!focused || focused === document.body || !(bar instanceof Element)) return
-  if (!bar.contains(focused)) event.preventDefault()
 }
 
 function prItem({ pr }: CommandBarPr) {
@@ -196,7 +185,7 @@ const groups = computed(() => [
 <template>
   <UModal
     v-model:open="open"
-    :content="{ onCloseAutoFocus }"
+    :content="{ onCloseAutoFocus: keepMovedFocus }"
     title="Command bar"
     description="Search pull requests and people, or run a command."
     @after:leave="term = ''"
