@@ -66,9 +66,14 @@ function menuOn(app: App) {
       await app.passTime(200)
     },
     toggle: (text: string) => click(new RegExp(text), '[role=option]'),
-    async close() {
-      document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    async press(key: string) {
+      document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
       await app.passTime(200)
+    },
+    /** The list's entry the keyboard is on. */
+    current() {
+      const entry = control(/./, '[role=option][data-highlighted]')
+      return { text: nameOf(entry), ticked: entry.ariaSelected === 'true' }
     },
   }
 }
@@ -152,6 +157,45 @@ describe('what an action takes along from the run menu', () => {
     expect(document.activeElement).toBe(menu.control(/for Count$/))
   })
 
+  it('Escape in the list goes back too, and keeps the note and the ticks', async () => {
+    const { menu } = await openMenu()
+    await menu.type('Be quick')
+    await menu.openList('Count')
+    await menu.toggle('Drops rows')
+
+    await menu.press('Escape')
+
+    expect(menu.note()?.value).toBe('Be quick')
+    expect(menu.count('Count')).toBe('1')
+    expect(document.activeElement).toBe(menu.control(/for Count$/))
+  })
+
+  it('the keyboard stays on the entry it ticks', async () => {
+    const { menu } = await openMenu()
+    await menu.openList('Address comments')
+    await menu.press('ArrowDown')
+    await menu.press('ArrowDown')
+    const last = menu.current()
+    expect(last).toEqual({ text: expect.stringContaining('Drops rows') as string, ticked: true })
+
+    await menu.press('Enter')
+    expect(menu.current()).toEqual({ ...last, ticked: false })
+    await menu.press('Enter')
+    expect(menu.current()).toEqual(last)
+  })
+
+  it('the keyboard stays on its entry when a sync changes none of them', async () => {
+    const { app, world, menu, seeded } = await openMenu()
+    await menu.openList('Address comments')
+    await menu.press('ArrowDown')
+    const second = menu.current()
+
+    world.github.seed({ ...seeded, pr: { ...seeded.pr, title: 'Renamed', updatedAt: '2026-01-01T00:00:01Z' } })
+    await app.passTime(FOCUSED_INTERVAL_MS)
+
+    expect(menu.current()).toEqual(second)
+  })
+
   it('finds an entry by its author, its place and its text', async () => {
     const { app, menu } = await openMenu()
     await menu.openList('Address comments')
@@ -194,13 +238,25 @@ describe('what an action takes along from the run menu', () => {
     await menu.type('Be quick')
     await menu.openList('Address comments')
     await menu.toggle('Drops rows')
+    await menu.click('Back')
 
-    await menu.close()
+    await menu.press('Escape')
     expect(menu.note()).toBeNull()
     await menu.click('Run')
 
     expect(menu.note()?.value).toBe('')
     expect(menu.count('Address comments')).toBe('2')
+  })
+})
+
+describe('closing the run menu', () => {
+  it('gives the focus to Run as it starts something, so a dialog that comes up can give it back', async () => {
+    const { app, menu } = await openMenu()
+
+    menu.control('Address comments').click()
+
+    expect(document.activeElement).toBe(menu.control('Run'))
+    await app.settle()
   })
 })
 

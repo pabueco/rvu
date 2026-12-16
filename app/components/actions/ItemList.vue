@@ -28,6 +28,9 @@ const groups = computed(() =>
     items: props.items.filter(item => item.section === section).map(entryOf),
   })),
 )
+
+/** All of them, where the palette stops at 12. Not written in the template: a new object sends it back to its first entry. */
+const search = computed(() => ({ resultLimit: props.items.length }))
 </script>
 
 <template>
@@ -48,7 +51,7 @@ const groups = computed(() =>
     multiple
     value-key="id"
     :groups="groups"
-    :fuse="{ resultLimit: items.length }"
+    :fuse="search"
     preserve-group-order
     placeholder="Search comments and findings…"
     :ui="{
@@ -60,12 +63,8 @@ const groups = computed(() =>
     }"
   >
     <template #item-leading="{ item }">
-      <span
-        class="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-sm"
-        :class="tickedIds.includes(item.id) ? 'bg-primary text-inverted' : 'ring ring-inset ring-accented'"
-      >
-        <UIcon v-if="tickedIds.includes(item.id)" name="i-lucide-check" class="size-3.5" />
-      </span>
+      <!-- Only a picture of the entry's own state, which a click anywhere on it changes. -->
+      <UCheckbox :model-value="tickedIds.includes(item.id)" inert />
     </template>
 
     <template #empty="{ searchTerm }">

@@ -88,6 +88,17 @@ describe('pickableItems', () => {
     expect(main).toMatchObject({ ticked: false, author: 'me', preview: 'Mine' })
   })
 
+  it('leaves the PR’s description out of its main thread', () => {
+    const description = { ...message('m0', 'lucy', 'What this PR does'), kind: 'description' }
+    const mine = message('m1', 'me', 'Mine')
+    const views = [
+      threadView('only-description', { kind: 'main', messages: [description] }),
+      threadView('commented', { kind: 'main', messages: [description, mine] }),
+    ]
+
+    expect(pickableItems(views, [])).toMatchObject([{ ref: { key: 'commented' }, author: 'me', preview: 'Mine' }])
+  })
+
   it('names a review thread', () => {
     const [review] = pickableItems([threadView('r1', { kind: 'review_summary', state: 'waiting' })], [])
 

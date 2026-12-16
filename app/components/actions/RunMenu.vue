@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { takesItems, takesNote, type Action } from '@core/actions/action'
-import { itemId, type ItemRef } from '@core/actions/items'
+import { itemId, type ItemRef, type PickableItem } from '@core/actions/items'
 import type { PullRequest } from '@core/domain/types'
 import { actionIcon } from '~/lib/actionModes'
 import { keepMovedFocus } from '~/lib/keepMovedFocus'
@@ -29,7 +29,11 @@ watch(open, isOpen => {
   picking.value = null
 })
 
-const items = computed(() => itemsOn(props.pr))
+/** The same ones until something about them changes, as the list goes back to its first entry for new ones. */
+const items = computed<PickableItem[]>(shown => {
+  const current = itemsOn(props.pr)
+  return shown && JSON.stringify(shown) === JSON.stringify(current) ? shown : current
+})
 
 /** Only of items that are still there, as a sync can take one away while the menu is open. */
 const ticked = computed<ItemRef[]>({
@@ -82,8 +86,14 @@ const rows = computed(() => {
 
 const showsNote = computed(() => rows.value.some(({ action }) => takesNote(action)))
 
-/** Closes first, so what it opens isn't behind this. */
+const runButton = ref<{ $el: HTMLElement } | null>(null)
+
+/**
+ * Closes first, so what it opens isn't behind this. Run has the focus by then, as a dialog gives it
+ * back to what had it, and the row is gone.
+ */
 function closeAnd(then: () => void) {
+  runButton.value?.$el.focus()
   open.value = false
   then()
 }
@@ -104,17 +114,25 @@ async function closeList() {
   await nextTick()
   listButton?.focus()
 }
+
+/** Escape in the list only leaves the list. */
+function onEscapeKeyDown(event: KeyboardEvent) {
+  if (!picking.value) return
+  event.preventDefault()
+  void closeList()
+}
 </script>
 
 <template>
   <UPopover
     v-model:open="open"
-    :content="{ align: 'end', onCloseAutoFocus: keepMovedFocus }"
+    :content="{ align: 'end', onCloseAutoFocus: keepMovedFocus, onEscapeKeyDown }"
     :ui="{
       content: 'flex w-96 max-w-[90vw] max-h-[min(32rem,var(--reka-popover-content-available-height))] flex-col',
     }"
   >
     <UButton
+      ref="runButton"
       icon="i-lucide-play"
       trailing-icon="i-lucide-chevron-down"
       variant="soft"
