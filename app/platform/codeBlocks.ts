@@ -1,3 +1,6 @@
+import { getSharedHighlighter } from '@pierre/diffs'
+import { CODE_HIGHLIGHTER } from '~/lib/codeDisplay'
+
 const icon = (shapes: string) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shapes}</svg>`
 
@@ -15,8 +18,9 @@ const OPEN = { icon: icon('<path d="m7 20 5-5 5 5"/><path d="m7 4 5 5 5-5"/>'), 
  * Adds a copy button to each code block in rendered markdown, and a fold button to a long one,
  * which starts folded. This works on the DOM rather than the HTML, so sanitized HTML isn't parsed
  * a second time. Buttons inside the `<pre>` would scroll away with long lines, hence the wrapper.
+ * `opened` holds the code of the blocks opened by hand, which stay open when the same text renders again.
  */
-export function addCodeBlockButtons(root: Element) {
+export function addCodeBlockButtons(root: Element, opened: ReadonlySet<string>) {
   for (const pre of root.querySelectorAll('pre')) {
     const block = document.createElement('div')
     block.className = 'code-block'
@@ -33,9 +37,97 @@ export function addCodeBlockButtons(root: Element) {
     if (codeOf(pre).split('\n').length > FOLD_AFTER_LINES) {
       const fold = actionButton('code-fold', FOLDED.label)
       actions.prepend(fold)
-      setFolded(block, fold, true)
+      setFolded(block, fold, !opened.has(codeOf(pre)))
     }
   }
+}
+
+/** The theme each root's code was last asked for. A call whose theme had to load can finish after a later one. */
+const askedTheme = new WeakMap<Element, string>()
+
+/**
+ * Colors each code block in rendered markdown with the Files tab's highlighter, in place of
+ * whatever colors it came with. Blocks that already have their buttons can be colored again,
+ * as the buttons sit outside the `<pre>`. Marks stay on their characters. The theme's text and background colors go on the
+ * block as variables, for the stylesheet to choose between the theme's background and the app's.
+ */
+export async function highlightCodeBlocks(root: Element, theme: string) {
+  askedTheme.set(root, theme)
+  const highlighter = await getSharedHighlighter({
+    themes: [theme],
+    langs: [],
+    preferredHighlighter: CODE_HIGHLIGHTER,
+  })
+  if (askedTheme.get(root) !== theme) return
+
+  for (const pre of root.querySelectorAll('pre')) {
+    const language = codeBlockLanguage(pre)
+    const template = document.createElement('template')
+    template.innerHTML = highlighter.codeToHtml(pre.textContent, { lang: language, theme })
+    const highlighted = template.content.querySelector('pre')!
+
+    // Plain text has nothing to color, and rewriting it would drop the links a bot's raw `<pre>` carries.
+    if (language !== 'text') {
+      const code = pre.querySelector('code') ?? pre
+      const marks = marksIn(code)
+      code.innerHTML = highlighted.querySelector('code')!.innerHTML
+      for (const mark of marks) restoreMark(code, mark)
+    }
+    pre.style.setProperty('--code-theme-fg', highlighted.style.color)
+    pre.style.setProperty('--code-theme-bg', highlighted.style.backgroundColor)
+  }
+}
+
+/** A comment's mark in a block's code, as text offsets that outlast the elements around it. */
+interface CodeMark {
+  element: Element
+  start: number
+  end: number
+}
+
+function textNodesIn(code: Element): Text[] {
+  const walker = document.createTreeWalker(code, NodeFilter.SHOW_TEXT)
+  const nodes: Text[] = []
+  while (walker.nextNode()) nodes.push(walker.currentNode as Text)
+  return nodes
+}
+
+function marksIn(code: Element): CodeMark[] {
+  return [...code.querySelectorAll('mark')].map(element => {
+    const before = document.createRange()
+    before.setStart(code, 0)
+    before.setEndBefore(element)
+    const start = before.toString().length
+
+    return { element, start, end: start + element.textContent.length }
+  })
+}
+
+/** Wraps the same characters again, in a copy of the mark for each piece of colored text it crosses. */
+function restoreMark(code: Element, { element, start, end }: CodeMark) {
+  let offset = 0
+
+  for (const text of textNodesIn(code)) {
+    const from = Math.max(start - offset, 0)
+    const to = Math.min(end - offset, text.length)
+    offset += text.length
+    if (from >= to) continue
+
+    const range = document.createRange()
+    range.setStart(text, from)
+    range.setEnd(text, to)
+    range.surroundContents(element.cloneNode(false))
+  }
+}
+
+/**
+ * A fence's class, GitHub's class on the block around it, or a `lang` as GitHub gives languages it doesn't color.
+ * GitHub names a scope, whose first part is the language: `source-ts`, `text-html-basic`, `source-css-scss`.
+ */
+export function codeBlockLanguage(pre: Element): string {
+  const fence = pre.querySelector('code')?.className.match(/\blanguage-(\S+)/)
+  const github = pre.closest('.highlight')?.className.match(/\bhighlight-(?:source|text)-([^\s-]+)/)
+  return fence?.[1] ?? github?.[1] ?? pre.getAttribute('lang') ?? 'text'
 }
 
 /**
@@ -48,9 +140,16 @@ export function codeBlockToToggle(target: Element): Element | null {
   return target.closest('.code-fold') || block.hasAttribute('data-folded') ? block : null
 }
 
-export function toggleCodeBlock(block: Element) {
+/** Folds or unfolds a block, and notes it in `opened`. */
+export function toggleCodeBlock(block: Element, opened: Set<string>) {
   const button = block.querySelector('.code-fold')
-  if (button) setFolded(block, button, !block.hasAttribute('data-folded'))
+  const pre = block.querySelector('pre')
+  if (!button || !pre) return
+
+  const folded = !block.hasAttribute('data-folded')
+  setFolded(block, button, folded)
+  if (folded) opened.delete(codeOf(pre))
+  else opened.add(codeOf(pre))
 }
 
 /** The code a copy button belongs to. GitHub's own copy of it only comes with some blocks. */

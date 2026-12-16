@@ -2,21 +2,20 @@ import { errorText } from '~/lib/errorText'
 
 export type EditorMode = 'write' | 'split' | 'preview'
 
-/** Each render is a call to GitHub, so Split waits for a pause in the typing. */
+/** A render can be a call to GitHub, so Split waits for a pause in the typing. */
 const LIVE_PREVIEW_DELAY_MS = 500
 
 /**
- * The preview of the text being written: rendered by GitHub whenever it shows, kept as
+ * The preview of the text being written: rendered with `render` whenever it shows, kept as
  * tall as the writer, and in Split scrolled along with it. `writerPane` and `previewPane`
  * are template refs for the two panes.
  */
 export function useMarkdownPreview(options: {
   text: Readonly<Ref<string>>
   mode: Readonly<Ref<EditorMode>>
-  repo: () => string
+  render: (text: string) => Promise<string>
 }) {
-  const { text, mode, repo } = options
-  const { renderPreview } = useWorkspace()
+  const { text, mode } = options
 
   const preview = ref<{ source: string; html: string } | null>(null)
   const previewError = ref<string | null>(null)
@@ -37,7 +36,7 @@ export function useMarkdownPreview(options: {
     }
     previewLoading.value = true
     try {
-      const html = await renderPreview(repo(), source)
+      const html = await options.render(source)
       if (request === latestRender) preview.value = { source, html }
     } catch (e) {
       if (request === latestRender) previewError.value = errorText(e)

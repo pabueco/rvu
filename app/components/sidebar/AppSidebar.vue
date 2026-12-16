@@ -6,6 +6,7 @@ import { isLongWaiting } from '@core/views/threadViews'
 const { sidebar, repos, selection, select, folderCounts, waitingThreads, yourMoves } = useWorkspace()
 const { setSidebarHidden, checkouts } = usePreferences()
 const { worktrees } = useWorktrees()
+const { yourTurnCount } = useDocuments()
 const { groups: worktreeGroups } = useWorktreesPage()
 const { writtenDrafts } = useDrafts()
 const { runningCount, unread } = useActionRuns()
@@ -15,6 +16,7 @@ const now = useNow(60_000)
 const inbox = folderById('inbox')
 const waiting = folderById('waiting')
 const drafts = folderById('drafts')
+const documents = folderById('documents')
 const actions = folderById('actions')
 
 const isCurrent = (id: FolderId) => selection.value.kind === 'folder' && selection.value.id === id
@@ -55,7 +57,6 @@ const freeWorktrees = computed(() => worktreeGroups.value.find(g => g.id === 'fr
         </SidebarNavRow>
       </AppTooltip>
       <!-- Overview and Inbox are where the work is; the rest is checked now and then. -->
-      <USeparator class="my-1 px-2" />
       <AppTooltip
         :text="navHints.waiting(folderCounts.waiting, lateWaiting)"
         :shortcut="[waiting.shortcut]"
@@ -70,15 +71,6 @@ const freeWorktrees = computed(() => worktreeGroups.value.find(g => g.id === 'fr
         >
           <span v-if="lateWaiting" class="text-xs text-caution tabular-nums">{{ lateWaiting }}</span>
         </SidebarNavRow>
-      </AppTooltip>
-      <AppTooltip :shortcut="['goActivity']" side="right">
-        <SidebarNavRow
-          icon="i-lucide-activity"
-          label="Activity"
-          quiet
-          :current="selection.kind === 'activity'"
-          @select="select({ kind: 'activity' })"
-        />
       </AppTooltip>
       <AppTooltip
         :text="navHints.drafts(writtenDrafts.length, afterPushDrafts)"
@@ -96,6 +88,27 @@ const freeWorktrees = computed(() => worktreeGroups.value.find(g => g.id === 'fr
             <UIcon v-if="afterPushDrafts" name="i-lucide-arrow-up" class="size-3" />
             {{ writtenDrafts.length }}
           </span>
+        </SidebarNavRow>
+      </AppTooltip>
+      <USeparator class="my-1 px-2" />
+      <AppTooltip :shortcut="['goActivity']" side="right">
+        <SidebarNavRow
+          icon="i-lucide-activity"
+          label="Activity"
+          quiet
+          :current="selection.kind === 'activity'"
+          @select="select({ kind: 'activity' })"
+        />
+      </AppTooltip>
+      <AppTooltip :text="navHints.documents(yourTurnCount)" :shortcut="[documents.shortcut]" side="right">
+        <SidebarNavRow
+          :icon="documents.icon"
+          :label="documents.label"
+          quiet
+          :current="isCurrent(documents.id) || selection.kind === 'document'"
+          @select="openFolder(documents.id)"
+        >
+          <CountBadge v-if="yourTurnCount" :count="yourTurnCount" />
         </SidebarNavRow>
       </AppTooltip>
       <AppTooltip :text="navHints.actions(runningCount)" :shortcut="[actions.shortcut]" side="right">

@@ -15,6 +15,7 @@ import type { OverviewSort } from '@core/views/overview'
 import type { RoleFilter } from '@core/views/roleFilter'
 import type { AgentSegment } from '@core/views/selection'
 import { DEFAULT_CODE_DISPLAY, storedCodeDisplay, type CodeDisplay } from '~/lib/codeDisplay'
+import { clampedReading, DEFAULT_DOCUMENT_READING, storedReading, type DocumentReading } from '~/lib/documentReading'
 import { clampSize, CONTENT_MAX_WIDTH, CONTENT_TEXT_SIZE, IMAGE_MAX_WIDTH, UI_ZOOM } from '~/lib/displaySize'
 import { persistedSetting } from './persistedSetting'
 
@@ -77,6 +78,16 @@ export const contentTextSizePreference = persistedSetting('contentTextSize', CON
 export const contentMaxWidthPreference = persistedSetting('contentMaxWidth', CONTENT_MAX_WIDTH.default, {
   normalize: next => clampSize(next, CONTENT_MAX_WIDTH),
 })
+export const documentReadingPreference = persistedSetting<DocumentReading>(
+  'documentReading',
+  DEFAULT_DOCUMENT_READING,
+  {
+    fromStored: storedReading,
+    normalize: clampedReading,
+  },
+)
+/** Marks, bands and comment cards in every document. */
+export const documentMarksHiddenPreference = persistedSetting('documentMarksHidden', false)
 export const imageMaxWidthPreference = persistedSetting('imageMaxWidth', IMAGE_MAX_WIDTH.default, {
   normalize: next => clampSize(next, IMAGE_MAX_WIDTH),
 })
@@ -117,6 +128,8 @@ const workspacePreferences = [
   contentTextSizePreference,
   contentMaxWidthPreference,
   imageMaxWidthPreference,
+  documentReadingPreference,
+  documentMarksHiddenPreference,
   showInMenuBarPreference,
   agentsPreference,
   reviewTypesPreference,

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { EditorContext } from '@core/compose/editing'
+import { renderDocumentComment } from '~/lib/localMarkdown'
 import type { ShortcutId } from '~/lib/shortcuts'
 import type { EditorHandle } from './editorHandle'
 import { useAttachmentUpload } from './useAttachmentUpload'
@@ -25,7 +26,7 @@ const emit = defineEmits<{
   submitAlternative: []
 }>()
 
-const { mentionables, loadMentionables } = useWorkspace()
+const { mentionables, loadMentionables, renderPreview } = useWorkspace()
 const { splitPreview, setSplitPreview } = usePreferences()
 
 const text = computed({
@@ -72,12 +73,20 @@ const previewTakesWriterHeight = computed(
 
 const editor = ref<EditorHandle | null>(null)
 
-onMounted(() => void loadMentionables(props.context.repo))
+/** Mentions, suggestions and GitHub's website are only for text that goes to a PR. */
+const pr = computed(() => (props.context.kind === 'pr' ? props.context : null))
 
-const mentions = computed(() => mentionables.value[props.context.repo] ?? [])
+onMounted(() => {
+  if (pr.value) void loadMentionables(pr.value.repo)
+})
+
+const mentions = computed(() => (pr.value && mentionables.value[pr.value.repo]) ?? [])
+
+const renderText = async (source: string) =>
+  pr.value ? await renderPreview(pr.value.repo, source) : renderDocumentComment(source)
 
 const { preview, previewError, previewLoading, previewPane, writerPane, writerHeight, onWriterPosition, followWriter } =
-  useMarkdownPreview({ text, mode, repo: () => props.context.repo })
+  useMarkdownPreview({ text, mode, render: renderText })
 
 /** Back from just the preview, so whatever comes next happens in a visible editor. */
 function inEditor(action: () => void) {
@@ -86,7 +95,7 @@ function inEditor(action: () => void) {
 }
 
 function insertSuggestion() {
-  const { suggestion } = props.context
+  const suggestion = pr.value?.suggestion
   if (suggestion) inEditor(() => editor.value?.insertBlock(suggestion))
 }
 
@@ -131,7 +140,7 @@ defineExpose({
 
       <span v-if="!$slots.intent && !compact" class="flex-1" />
 
-      <AppTooltip v-if="context.suggestion" text="Insert a suggestion block with these lines">
+      <AppTooltip v-if="pr?.suggestion" text="Insert a suggestion block with these lines">
         <UButton
           icon="i-lucide-file-diff"
           :label="compact ? undefined : 'Suggest change'"
@@ -159,7 +168,7 @@ defineExpose({
           v-model="text"
           :placeholder="placeholder ?? 'Write a reply… Use @ to mention someone.'"
           :mentions="mentions"
-          :participants="context.participants"
+          :participants="pr?.participants ?? []"
           :fill="fill"
           :read-only="readOnly"
           @submit="emit('submit')"
@@ -192,11 +201,17 @@ defineExpose({
             {{ previewError }}
           </p>
           <p v-else-if="!preview?.html" class="text-sm text-muted">Nothing to preview.</p>
-          <MarkdownBody v-else :html="preview.html" :variant="previewVariant" />
+          <MarkdownBody v-else :html="preview.html" :variant="previewVariant" :local-images="!pr" />
         </div>
       </div>
     </div>
 
-    <EditorUploadHandoff v-model:open="handoffOpen" :reason="handoffReason" :text="text" :web-url="context.webUrl" />
+    <EditorUploadHandoff
+      v-if="pr"
+      v-model:open="handoffOpen"
+      :reason="handoffReason"
+      :text="text"
+      :web-url="pr.webUrl"
+    />
   </div>
 </template>

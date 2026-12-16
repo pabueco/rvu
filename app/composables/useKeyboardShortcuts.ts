@@ -11,6 +11,8 @@ import { useAgentParts } from './useAgentParts'
 import { useAgentQuestions } from './useAgentQuestions'
 import { useAppDialogs } from './useAppDialogs'
 import { useAttempt } from './useAttempt'
+import { useDocumentComments } from './useDocumentComments'
+import { useDocuments } from './useDocuments'
 import { useFind } from './useFind'
 import { usePrCommands } from './usePrCommands'
 import { usePreferences } from './usePreferences'
@@ -53,6 +55,10 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     setUiZoom,
     contentTextSize,
     setContentTextSize,
+    documentReading,
+    setDocumentReading,
+    documentMarksHidden,
+    setDocumentMarksHidden,
     runPanelCollapsed,
     setRunPanelCollapsed,
     agentSegment,
@@ -66,6 +72,8 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
   const stacks = useStacks()
   const worktreesPage = useWorktreesPage()
   const activityPage = useActivityPage()
+  const documents = useDocuments()
+  const documentComments = useDocumentComments()
   const commands = usePrCommands()
   const stackCommands = useStackCommands()
   const prSelection = usePrSelection()
@@ -123,6 +131,8 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     questions: questions.step,
   }
 
+  const inDocumentsFolder = () => selection.value.kind === 'folder' && selection.value.id === 'documents'
+
   /** The list in front of the viewer, which `j`, `k` and `n` move through. */
   function listOnScreen(): { step: (direction: 1 | -1) => void; next: () => void } {
     if (stacks.prsShown.value) return { step: stacks.page.step, next: stacks.page.nextYours }
@@ -131,6 +141,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     // Nothing there needs the viewer, so `n` has nothing to go to.
     if (selection.value.kind === 'worktrees') return { step: worktreesPage.step, next: () => {} }
     if (selection.value.kind === 'activity') return { step: activityPage.step, next: () => {} }
+    if (selection.value.kind === 'document' || inDocumentsFolder()) return { step: documents.step, next: () => {} }
     if (selection.value.kind === 'pr' && prTab.value === 'agent') {
       return { step: agentSteps[agentSegment.value], next: () => {} }
     }
@@ -139,6 +150,17 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     if (selection.value.kind === 'folder' && selection.value.id === 'actions')
       return { step: navigation.stepRun, next: navigation.nextUnreadRun }
     return { step: navigation.step, next: navigation.nextNeedingYou }
+  }
+
+  /** With a document shown, its text alone, starting from the size it shows, which may be the threads'. */
+  function changeTextSize(direction: 1 | -1) {
+    const change = direction * CONTENT_TEXT_SIZE.step
+    if (!documents.shownDocumentId.value) {
+      void setContentTextSize(contentTextSize.value + change)
+      return
+    }
+    const shown = documentReading.value.textSize ?? contentTextSize.value
+    void setDocumentReading({ textSize: shown + change })
   }
 
   // Following one PR or stack hides Activity's role filter, since one PR has one role.
@@ -158,6 +180,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     goWaiting: () => select({ kind: 'folder', id: 'waiting' }),
     goActivity: () => select({ kind: 'activity' }),
     goDrafts: () => select({ kind: 'folder', id: 'drafts' }),
+    goDocuments: () => select({ kind: 'folder', id: 'documents' }),
     goActions: () => select({ kind: 'folder', id: 'actions' }),
     goOverview: () => select({ kind: 'overview' }),
     goWorktrees: () => select({ kind: 'worktrees' }),
@@ -166,6 +189,8 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
       if (selection.value.kind === 'overview') stacks.overview.openHighlighted(prSelection)
       if (selection.value.kind === 'worktrees') worktreesPage.openHighlighted()
       if (selection.value.kind === 'activity') activityPage.openHighlighted()
+      const pickedDocument = documents.openDocumentId.value
+      if (inDocumentsFolder() && pickedDocument) select({ kind: 'document', id: pickedDocument })
     },
     goMainThread: () => {
       if (mainThread.value) void openThread(mainThread.value)
@@ -235,10 +260,16 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     },
     toggleReplyPlacement: () => void setReplyPlacement(replyPlacement.value === 'right' ? 'bottom' : 'right'),
     toggleSplitPreview: () => void setSplitPreview(!splitPreview.value),
+    toggleDocumentMarks: () => {
+      if (documents.shownDocumentId.value) void setDocumentMarksHidden(!documentMarksHidden.value)
+    },
     openPr: commands.openPr,
     openThread: commands.openThread,
     openOnGitHub: commands.openOnGitHub,
-    openInEditor: commands.openInEditor,
+    openInEditor: () => {
+      if (documents.shownDocumentId.value) void documents.openInEditor()
+      else commands.openInEditor()
+    },
     openWorktree: commands.openWorktree,
     copyBranch: () => void commands.copyBranch(),
     copyCheckout: forStackOr(stackCommands.copyCheckout, commands.copyCheckout),
@@ -247,6 +278,10 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     copyGitHubLink: () => void commands.copyGitHubLink(),
     copyTitle: forStackOr(stackCommands.copyName, commands.copyTitle),
     copyForAgent: () => {
+      if (documents.shownDocumentId.value) {
+        void documentComments.copyForAgent(documents.shownDocumentId.value)
+        return
+      }
       const finding = findingOnScreen()
       if (finding) void attempt(() => findings.copyForAgent(finding))
       else commands.copyForAgent()
@@ -269,8 +304,8 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     zoomIn: () => void setUiZoom(uiZoom.value + UI_ZOOM.step),
     zoomOut: () => void setUiZoom(uiZoom.value - UI_ZOOM.step),
     zoomReset: () => void setUiZoom(UI_ZOOM.default),
-    contentTextLarger: () => void setContentTextSize(contentTextSize.value + CONTENT_TEXT_SIZE.step),
-    contentTextSmaller: () => void setContentTextSize(contentTextSize.value - CONTENT_TEXT_SIZE.step),
+    contentTextLarger: () => changeTextSize(1),
+    contentTextSmaller: () => changeTextSize(-1),
   }
 }
 
@@ -279,7 +314,9 @@ export function useKeyboardShortcuts() {
   const handlers = useShortcutActions()
 
   // A key meant for an open dialog or menu shouldn't also act on what's behind it.
-  const overlayOpen = () => Boolean(document.querySelector('[role="dialog"], [role="menu"]'))
+  // Every popover has the dialog role, also one that only offers something for a selection.
+  const overlayOpen = () =>
+    Boolean(document.querySelector('[role="dialog"]:not([data-keeps-shortcuts]), [role="menu"]'))
   // Every key in a terminal is the program's. Cmd combos would otherwise get through,
   // since only single keys are left to a focused text field, which xterm's input is.
   const inTerminal = () => Boolean(document.activeElement?.closest('.xterm'))

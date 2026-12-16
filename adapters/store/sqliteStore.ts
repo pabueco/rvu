@@ -6,10 +6,12 @@ import type { Review } from '../../core/agents/review'
 import type { SeenHeads } from '../../core/domain/startingPoint'
 import type { StateOverride, ThreadState } from '../../core/domain/threadState'
 import type { LocalState } from '../../core/domain/threadView'
+import type { DocumentComment, DocumentRound } from '../../core/documents/comments'
+import { NO_COMMENTS, type DocumentEntry } from '../../core/documents/documents'
 import type { Draft, DraftMode, DraftStatus, EditTarget, PrStats } from '../../core/drafts/drafts'
 import type { NewCommentAnchor, PullSnapshot, ReviewVerdict } from '../../core/domain/types'
 import type { Store, SyncMeta } from '../../core/sync/interfaces'
-import type { Db, SqlValue } from './db'
+import type { Db, SqlValue, Statement } from './db'
 
 const text = (v: SqlValue | undefined) => (v === null || v === undefined ? null : String(v))
 
@@ -34,6 +36,17 @@ function runEnd(row: Record<string, SqlValue>): RunEnd | null {
       return null
   }
 }
+
+const saveDocument = ({ id, path, ...rest }: DocumentEntry): Statement => ({
+  sql: `INSERT INTO document (id, path, data) VALUES (?, ?, ?)
+        ON CONFLICT (id) DO UPDATE SET path = excluded.path, data = excluded.data`,
+  params: [id, path, JSON.stringify(rest)],
+})
+
+const saveDocumentComment = ({ id, documentId, ...rest }: DocumentComment): Statement => ({
+  sql: 'INSERT OR REPLACE INTO document_comment (document_id, id, data) VALUES (?, ?, ?)',
+  params: [documentId, id, JSON.stringify(rest)],
+})
 
 export class SqliteStore implements Store {
   constructor(
@@ -358,6 +371,77 @@ export class SqliteStore implements Store {
 
   async deleteConversation(id: string) {
     await this.db.batch([{ sql: 'DELETE FROM agent_conversation WHERE id = ?', params: [id] }])
+  }
+
+  async listDocuments(): Promise<DocumentEntry[]> {
+    const rows = await this.db.select('SELECT id, path, data FROM document')
+    return rows.map(r => {
+      const rest = JSON.parse(String(r.data)) as Omit<DocumentEntry, 'id' | 'path'>
+      // Documents saved before they had comments lack these fields.
+      return { id: String(r.id), path: String(r.path), ...NO_COMMENTS, ...rest }
+    })
+  }
+
+  async saveDocument(document: DocumentEntry) {
+    await this.db.batch([saveDocument(document)])
+  }
+
+  /** With its comments and rounds. */
+  async deleteDocument(id: string) {
+    await this.db.batch([
+      { sql: 'DELETE FROM document WHERE id = ?', params: [id] },
+      { sql: 'DELETE FROM document_comment WHERE document_id = ?', params: [id] },
+      { sql: 'DELETE FROM document_round WHERE document_id = ?', params: [id] },
+    ])
+  }
+
+  async listDocumentComments(): Promise<DocumentComment[]> {
+    const rows = await this.db.select('SELECT id, document_id, data FROM document_comment')
+    return rows.map(r => {
+      const rest = JSON.parse(String(r.data)) as Omit<DocumentComment, 'id' | 'documentId'>
+      return { id: String(r.id), documentId: String(r.document_id), ...rest }
+    })
+  }
+
+  async saveDocumentComments(comments: DocumentComment[]) {
+    await this.db.batch(comments.map(saveDocumentComment))
+  }
+
+  /** At once, so the places and the text they point into never part. */
+  async saveDocumentRevision(document: DocumentEntry, comments: DocumentComment[]) {
+    await this.db.batch([saveDocument(document), ...comments.map(saveDocumentComment)])
+  }
+
+  async deleteDocumentComment(documentId: string, id: string) {
+    await this.db.batch([
+      { sql: 'DELETE FROM document_comment WHERE document_id = ? AND id = ?', params: [documentId, id] },
+    ])
+  }
+
+  /** Each document's newest. */
+  async listLastDocumentRounds(): Promise<DocumentRound[]> {
+    const rows = await this.db.select(
+      `SELECT document_id, round, data FROM document_round AS r
+       WHERE round = (SELECT MAX(round) FROM document_round WHERE document_id = r.document_id)`,
+    )
+    return rows.map(r => {
+      const rest = JSON.parse(String(r.data)) as Omit<DocumentRound, 'documentId' | 'round'>
+      return { documentId: String(r.document_id), round: Number(r.round), ...rest }
+    })
+  }
+
+  /** At once: the round's text, the document with it as its last round, and the comments now sent. */
+  async saveDocumentRound(round: DocumentRound, document: DocumentEntry, sent: DocumentComment[]) {
+    const { documentId, round: number, ...rest } = round
+
+    await this.db.batch([
+      {
+        sql: 'INSERT INTO document_round (document_id, round, data) VALUES (?, ?, ?)',
+        params: [documentId, number, JSON.stringify(rest)],
+      },
+      saveDocument(document),
+      ...sent.map(saveDocumentComment),
+    ])
   }
 
   async listReviews(): Promise<Review[]> {

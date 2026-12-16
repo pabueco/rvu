@@ -1,6 +1,8 @@
 import { DatabaseSync } from 'node:sqlite'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { endRun, startRun } from '../../core/actions/run'
+import { newComment, sentInRound, type DocumentComment } from '../../core/documents/comments'
+import { withOpened, type DocumentEntry } from '../../core/documents/documents'
 import type { Finding } from '../../core/agents/findings'
 import type { Review } from '../../core/agents/review'
 import { review as reviewOf } from '../../core/testing/builders'
@@ -65,6 +67,18 @@ function snapshot(number: number, repo = 'o/r'): PullSnapshot {
     pushActivityHead: null,
   }
 }
+
+const document = (id: string): DocumentEntry =>
+  withOpened([], `/docs/${id}.md`, '2026-12-14T10:00:00Z', () => id).documents[0]!
+
+const documentComment = (documentId: string, id: string): DocumentComment =>
+  newComment({
+    id,
+    documentId,
+    place: { start: 2, end: 6, quote: 'Plan', context: '# Plan' },
+    body: 'Why?',
+    now: '2026-12-14T11:00:00Z',
+  })
 
 describe('migrations', () => {
   it('reaches the latest schema and records it', async () => {
@@ -502,6 +516,110 @@ describe('SqliteStore', () => {
     await store.deleteRuns(['r1'])
     await store.deleteRuns([])
     expect(await store.listRuns()).toEqual([])
+  })
+
+  it('round-trips documents and deletes them', async () => {
+    const first = { ...document('d1'), title: 'First' }
+    const second = document('d2')
+    await store.saveDocument(first)
+    await store.saveDocument(second)
+
+    expect(await store.listDocuments()).toEqual([first, second])
+
+    const reopened = { ...first, openedAt: '2026-12-14T12:00:00Z' }
+    await store.saveDocument(reopened)
+    expect(await store.listDocuments()).toEqual([reopened, second])
+
+    await store.deleteDocument('d1')
+    expect(await store.listDocuments()).toEqual([second])
+  })
+
+  it('lists a document saved before documents had comments', async () => {
+    const { id, path, title, addedAt, openedAt } = document('d1')
+    await db.batch([
+      {
+        sql: 'INSERT INTO document (id, path, data) VALUES (?, ?, ?)',
+        params: [id, path, JSON.stringify({ title, addedAt, openedAt })],
+      },
+    ])
+
+    expect(await store.listDocuments()).toEqual([document('d1')])
+  })
+
+  it('round-trips the comments on documents', async () => {
+    const first = documentComment('d1', 'c1')
+    const second = documentComment('d1', 'c2')
+    await store.saveDocumentComments([first, second])
+
+    const edited = { ...first, body: 'Why not?' }
+    await store.saveDocumentComments([edited])
+    expect(await store.listDocumentComments()).toEqual(expect.arrayContaining([edited, second]))
+
+    await store.deleteDocumentComment('d1', 'c1')
+    expect(await store.listDocumentComments()).toEqual([second])
+  })
+
+  const documentRounds = async () =>
+    (await db.select('SELECT document_id, round, data FROM document_round')).map(row => ({
+      documentId: row.document_id,
+      round: row.round,
+      data: JSON.parse(String(row.data)) as unknown,
+    }))
+
+  it('saves a round with its text, the document and the comments sent in it', async () => {
+    const comment = documentComment('d1', 'c1')
+    await store.saveDocument(document('d1'))
+    await store.saveDocumentComments([comment])
+
+    const copiedAt = '2026-12-14T12:00:00Z'
+    const sentDocument = { ...document('d1'), lastRound: { round: 1, copiedAt } }
+    const sent = sentInRound([comment], 1, copiedAt)
+    await store.saveDocumentRound({ documentId: 'd1', round: 1, text: '# Plan', copiedAt }, sentDocument, sent)
+
+    expect(await store.listDocuments()).toEqual([sentDocument])
+    expect(await store.listDocumentComments()).toEqual(sent)
+    expect(await documentRounds()).toEqual([{ documentId: 'd1', round: 1, data: { text: '# Plan', copiedAt } }])
+  })
+
+  it('lists each document’s newest round', async () => {
+    const roundOf = (documentId: string, round: number, text: string) => ({
+      documentId,
+      round,
+      text,
+      copiedAt: `2026-12-14T12:0${round}:00Z`,
+    })
+    const rounds = [roundOf('d1', 1, 'First'), roundOf('d1', 2, 'Second'), roundOf('d2', 1, 'Other')]
+    for (const round of rounds) await store.saveDocumentRound(round, document(round.documentId), [])
+
+    const last = await store.listLastDocumentRounds()
+
+    expect(last).toHaveLength(2)
+    expect(last).toEqual(expect.arrayContaining([rounds[1], rounds[2]]))
+  })
+
+  it('saves a revision’s document and comments together', async () => {
+    await store.saveDocument(document('d1'))
+    await store.saveDocumentComments([documentComment('d1', 'c1'), documentComment('d1', 'c2')])
+    const revised = { ...document('d1'), seenText: 'New.\n\n# Plan', unread: true }
+    const moved = { ...documentComment('d1', 'c1'), body: 'Moved' }
+
+    await store.saveDocumentRevision(revised, [moved])
+
+    expect(await store.listDocuments()).toEqual([revised])
+    expect(await store.listDocumentComments()).toEqual(expect.arrayContaining([moved, documentComment('d1', 'c2')]))
+  })
+
+  it('deletes a document with its comments and rounds, and nothing of another one', async () => {
+    const copiedAt = '2026-12-14T12:00:00Z'
+    for (const id of ['d1', 'd2']) {
+      const round = { documentId: id, round: 1, text: '# Plan', copiedAt }
+      await store.saveDocumentRound(round, document(id), [documentComment(id, 'c1')])
+    }
+
+    await store.deleteDocument('d1')
+
+    expect(await store.listDocumentComments()).toEqual([documentComment('d2', 'c1')])
+    expect(await documentRounds()).toMatchObject([{ documentId: 'd2' }])
   })
 
   it('round-trips settings', async () => {

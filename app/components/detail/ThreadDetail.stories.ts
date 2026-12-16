@@ -23,6 +23,7 @@ import {
   questionsHistory,
   rabbitLimitThread,
   rabbitThread,
+  rateLimitWithCode,
   reworkedWithoutAnswer,
   sam,
   sendingDraft,
@@ -64,6 +65,14 @@ export const WithDraft = meta.story({
 /** Writing a review of the PR from its main thread, with a verdict picked. */
 export const Reviewing = meta.story({
   decorators: [withWorkspace({ drafts: [approvingDraft] }), opened(prs.rateLimit.key, threads.rateMain.key)],
+})
+
+/** jonas answers with code, which shows in the code theme instead of GitHub's colors. */
+export const CodeInAReply = meta.story({
+  decorators: [
+    withWorkspace({ snapshots: [...snapshots.filter(s => s.pr.key !== rateLimitWithCode.pr.key), rateLimitWithCode] }),
+    opened(prs.rateLimit.key, threads.rateCode.key),
+  ],
 })
 
 /** The reply shows at once, marked as sending, and its reply box is locked until GitHub has it. */

@@ -2,6 +2,7 @@ import type { BadgeProps } from '@nuxt/ui'
 import type { TurnStatus } from '@core/agents/conversation'
 import type { DismissReason } from '@core/agents/findings'
 import type { FitKind, PartKind } from '@core/agents/parts'
+import type { CommentStatus } from '@core/documents/comments'
 import type { PrState } from '@core/domain/prStatus'
 import type { CheckKind, ReviewVerdict } from '@core/domain/types'
 import type { DraftStatus } from '@core/drafts/drafts'
@@ -83,6 +84,24 @@ export const ADDRESSED_BADGE = {
   color: 'warning',
   text: 'text-warning',
 } as const satisfies Badge
+
+/** Where a comment on a document stands. */
+export const DOCUMENT_COMMENT_BADGES = {
+  unsent: { color: 'draft', text: 'text-draft' },
+  sent: { color: 'neutral', text: 'text-muted' },
+  resolved: { color: 'neutral', text: 'text-dimmed' },
+} as const satisfies Record<CommentStatus['kind'], Omit<Badge, 'icon'>>
+
+/** What became of the words of an open comment on a document, instead of the round it was sent in. */
+export const COMMENT_WORDS_BADGES = {
+  changed: { icon: ADDRESSED_BADGE.icon, color: ADDRESSED_BADGE.color, variant: 'soft', label: 'Text changed' },
+  gone: {
+    icon: THREAD_OUTCOME_BADGES.outdated.icon,
+    color: 'neutral',
+    variant: 'outline',
+    label: THREAD_OUTCOME_BADGES.outdated.label,
+  },
+} as const
 
 export const CHECK_BADGES = {
   failed: { icon: 'i-lucide-circle-x', color: 'error', text: 'text-error' },

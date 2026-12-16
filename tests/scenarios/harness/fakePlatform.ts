@@ -5,6 +5,18 @@ import { currentWorld, type ToastAction, type ToastRecord } from './world'
 
 const notFaked = (name: string) => () => Promise.reject(new Error(`${name} is not faked`))
 
+const listenTo: typeof import('~/platform/tauri').listenTo = async (event, handler) => {
+  const { eventHandlers } = currentWorld()
+  eventHandlers.set(event, handler as (payload: unknown) => void)
+  // Only its own registration, as a newer one may have replaced it by then.
+  return () => {
+    if (eventHandlers.get(event) === handler) eventHandlers.delete(event)
+  }
+}
+
+/** Has a space, as the real one does. */
+const commentImagesOf = (documentId: string) => `/Users/you/Library/Application Support/rvu/documents/${documentId}/`
+
 export const tauri = {
   insideTauri: () => false,
   insideMenuBarPanel: () => false,
@@ -12,14 +24,7 @@ export const tauri = {
   setWebviewZoom: async () => {},
   setAppTheme: async () => {},
   menuBarConfigure: async () => {},
-  listenTo: async (event, handler) => {
-    const { eventHandlers } = currentWorld()
-    eventHandlers.set(event, handler as (payload: unknown) => void)
-    // Only its own registration, as a newer one may have replaced it by then.
-    return () => {
-      if (eventHandlers.get(event) === handler) eventHandlers.delete(event)
-    }
-  },
+  listenTo,
   emitToWindow: async () => {},
   hideCurrentWindow: async () => {},
   notificationsPermitted: async () => true,
@@ -60,6 +65,32 @@ export const tauri = {
     currentWorld().editorEnvs.push(env)
   },
   chooseFolder: async () => currentWorld().chosenFolder,
+  homeFolder: async () => '/Users/you',
+  DOCUMENT_NOT_FOUND: 'not_found',
+  documentRead: async (path: string) => {
+    const { files, editedAt } = currentWorld().documents
+    const text = files[path]
+    if (text === undefined) throw new Error('not_found')
+    return { text, modifiedMs: editedAt[path] ?? 0 }
+  },
+  documentImage: notFaked('documentImage'),
+  saveCommentImage: async (documentId: string, name: string, _bytes: Uint8Array) => {
+    const path = commentImagesOf(documentId) + name
+    currentWorld().documents.commentImages.push(path)
+    return path
+  },
+  deleteCommentImages: async (documentId, names) => {
+    const { documents } = currentWorld()
+    const deleted = new Set(names.map(name => commentImagesOf(documentId) + name))
+    documents.commentImages = documents.commentImages.filter(path => !deleted.has(path))
+  },
+  deleteAllCommentImages: async documentId => {
+    const { documents } = currentWorld()
+    documents.commentImages = documents.commentImages.filter(path => !path.startsWith(commentImagesOf(documentId)))
+  },
+  documentsTakeOpened: async () => currentWorld().documents.opened.splice(0),
+  onDocumentsOpened: handler => listenTo('documents-opened', handler),
+  chooseDocument: async () => currentWorld().documents.chosen,
   copyText: async (text: string) => {
     const { copyError } = currentWorld()
     if (copyError) throw copyError

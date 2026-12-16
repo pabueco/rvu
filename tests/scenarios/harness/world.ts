@@ -4,6 +4,7 @@ import { migrate } from '@adapters/store/migrations'
 import { SqliteStore } from '@adapters/store/sqliteStore'
 import type { ActionRun } from '@core/actions/run'
 import type { EditorLaunch } from '@core/domain/editor'
+import { NO_COMMENTS, type DocumentEntry } from '@core/documents/documents'
 import type { Draft } from '@core/drafts/drafts'
 import type { SeenHeads } from '@core/domain/startingPoint'
 import type { PullSnapshot } from '@core/domain/types'
@@ -47,6 +48,18 @@ export interface World {
   editorEnvs: Record<string, string>[]
   /** What the native folder picker returns, or null when it is cancelled. */
   chosenFolder: string | null
+  documents: {
+    /** The markdown files on disk, by path. */
+    files: Record<string, string>
+    /** When each was last written, by path. One without it was there long before. */
+    editedAt: Record<string, number>
+    /** Files opened with rvu from Finder that the app hasn't taken yet. */
+    opened: string[]
+    /** What the native file picker returns, or null when it is cancelled. */
+    chosen: string | null
+    /** The images of comments in rvu's data folder, by path. */
+    commentImages: string[]
+  }
   /** What was copied to the clipboard. */
   copied: string[]
   /** Set to make copying fail with it, as a clipboard the app can't write to does. */
@@ -91,6 +104,7 @@ export function createWorld(): World {
     toasts: [],
     opened: [],
     chosenFolder: null,
+    documents: { files: {}, editedAt: {}, opened: [], chosen: null, commentImages: [] },
     copied: [],
     copyError: null,
     editorLaunches: [],
@@ -155,4 +169,28 @@ export async function addSettingToDb(world: World, key: string, value: unknown) 
 export async function addSeenHeadsToDb(world: World, prKey: string, heads: SeenHeads) {
   await migrate(world.db)
   await new SqliteStore(world.db).setSeenHeads(prKey, heads)
+}
+
+/** A document the person opened before this scenario starts, without comments. */
+export async function addDocumentToDb(world: World, document: Omit<DocumentEntry, keyof typeof NO_COMMENTS>) {
+  await migrate(world.db)
+  await new SqliteStore(world.db).saveDocument({ ...document, ...NO_COMMENTS })
+}
+
+/** Writes a markdown file now, as an agent revising it does. */
+export function reviseDocument(world: World, path: string, text: string) {
+  world.documents.files[path] = text
+  world.documents.editedAt[path] = Date.now()
+}
+
+/** What's saved about the documents and their comments, as a restart would find it. */
+export async function savedDocuments(world: World) {
+  const store = new SqliteStore(world.db)
+  const rounds = await world.db.select('SELECT round, data FROM document_round ORDER BY document_id, round')
+
+  return {
+    documents: await store.listDocuments(),
+    comments: await store.listDocumentComments(),
+    rounds: rounds.map(row => ({ round: row.round, ...(JSON.parse(String(row.data)) as { text: string }) })),
+  }
 }

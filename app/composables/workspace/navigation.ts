@@ -16,7 +16,17 @@ import { stackLookKey } from '@core/views/stackReferences'
 import { nowIso } from '~/lib/time'
 import { usePreferences } from '../usePreferences'
 import { services } from './services'
-import { arrivedAt, openedAt, prTab, selectedThreadKey, selection, snapshots, stackTab, subjectVisit } from './state'
+import {
+  arrivedAt,
+  documents,
+  openedAt,
+  prTab,
+  selectedThreadKey,
+  selection,
+  snapshots,
+  stackTab,
+  subjectVisit,
+} from './state'
 import { loadPr } from './sync'
 import { markRead } from './threadActions'
 import { findThread, pageThreads, roleOf, stackContaining } from './views'
@@ -27,7 +37,7 @@ const { folderFilters, setFolderFilter } = usePreferences()
 
 /** Starts once the last view is back, so restoring it isn't a step to go back through. */
 let history: History<Place> | null = null
-/** The thread J/K/N opened, which doesn't count as a step of its own. */
+/** The thread J/K/N opened, or the document J/K went to in full view, which doesn't count as a step of its own. */
 let steppedTo: string | null = null
 /** The thread that selecting a PR opened, until the viewer picks one themselves. */
 let autoOpened: string | null = null
@@ -35,7 +45,7 @@ let autoOpened: string | null = null
 const lastRefreshed = new Map<string, number>()
 const REFRESH_AFTER_MS = 4 * 60_000
 
-/** Whether a place can still be shown: its PR, stack or repo is still there. */
+/** Whether a place can still be shown: its PR, stack, repo or document is still there. */
 export function isAvailable(place: Selection): boolean {
   switch (place.kind) {
     case 'folder':
@@ -50,6 +60,8 @@ export function isAvailable(place: Selection): boolean {
       return true
     case 'activity':
       return !place.follow || snapshots.value.has(place.follow.prKey)
+    case 'document':
+      return documents.value.some(doc => doc.id === place.id)
   }
 }
 
@@ -100,6 +112,7 @@ export function select(next: Selection, { arriving = true } = {}) {
   if (arrives) arriveAt(next)
   selectedThreadKey.value = null
   autoOpened = null
+  steppedTo = null
   if (next.kind === 'pr') void openDefaultThreadOnceLoaded(next.prKey)
 }
 
@@ -181,6 +194,11 @@ export const goForward = () => goBy(1)
 export function stepToThread(view: ThreadView) {
   void showThread(view)
   steppedTo = view.thread.key
+}
+
+export function stepToDocument(id: string) {
+  select({ kind: 'document', id })
+  steppedTo = id
 }
 
 function openDefaultThread(prKey: string) {

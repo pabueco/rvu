@@ -3,7 +3,7 @@ import { prs } from '../../.storybook/fixtures'
 import { inFrame } from '../../.storybook/frame'
 import PageBar from './PageBar.vue'
 
-// The bar on top of PR, stack and followed Activity pages.
+// The bar on top of PR, stack, document and followed Activity pages.
 const meta = preview.meta({
   component: PageBar,
   decorators: [inFrame('w-[640px]')],

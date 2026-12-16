@@ -1,7 +1,7 @@
 /*
  * The GitHub stylesheet brings its own palette, which is tinted blue. Pointing its
  * variables at the app's theme keeps markdown in step with it, in both color modes.
- * Syntax highlighting and alerts keep GitHub's colors, which carry meaning.
+ * Alerts keep GitHub's colors, which carry meaning. Code takes the user's code theme.
  */
 .markdown-body {
   --bgColor-default: transparent;
@@ -45,9 +45,18 @@
   list-style: none;
 }
 
-/* The same as inline code, a step above a card's background, which is itself a tint of `--ui-bg-elevated`. */
-.markdown-body pre {
-  background-color: var(--bgColor-neutral-muted);
+/*
+ * The same as inline code, a step above a card's background, which is itself a tint of `--ui-bg-elevated`.
+ * The code theme's own background instead, when that's chosen, as in diffs. `highlightCodeBlocks` sets
+ * the theme's colors. GitHub's `.highlight` blocks are named too, as its stylesheet gives them their own.
+ */
+.markdown-body :is(pre, .highlight pre) {
+  --code-block-bg: var(--bgColor-neutral-muted);
+  color: var(--code-theme-fg, var(--fgColor-default));
+  background-color: var(--code-block-bg);
+}
+.markdown-body.code-theme-background :is(pre, .highlight pre) {
+  --code-block-bg: var(--code-theme-bg, var(--bgColor-neutral-muted));
 }
 /* Outside the `<pre>`, so they stay in the corner when long lines scroll. */
 .markdown-body .code-block {
@@ -79,7 +88,7 @@
   position: absolute;
   inset: auto 0 0;
   height: 5lh;
-  background: linear-gradient(to bottom, transparent, var(--bgColor-neutral-muted));
+  background: linear-gradient(to bottom, transparent, var(--code-block-bg));
   pointer-events: none;
 }
 
@@ -176,12 +185,99 @@
 }
 
 /*
+ * A document is a page to read: its size, spacing and fonts come from the reading settings, which the
+ * reader sets as these variables. Its headings stand well clear of the text, without GitHub's rules, and
+ * stay below the reader's title, as the leading h1 becomes that title.
+ */
+.markdown-body.markdown-document {
+  font-family: var(--doc-font);
+  font-size: var(--doc-size);
+  line-height: var(--doc-leading);
+}
+.markdown-body.markdown-document :is(h1, h2, h3, h4, h5, h6) {
+  padding-bottom: 0;
+  border-bottom: 0;
+  font-family: var(--doc-heading-font);
+}
+.markdown-body.markdown-document h1 {
+  font-size: 2em;
+}
+.markdown-body.markdown-document h2 {
+  font-size: 1.75em;
+}
+.markdown-body.markdown-document h3 {
+  font-size: 1.375em;
+}
+.markdown-body.markdown-document h4 {
+  font-size: 1.125em;
+}
+/* Clear of the reader's top edge when the contents or a link scroll to one. */
+.markdown-body.markdown-document :is(h2, h3) {
+  scroll-margin-top: 2rem;
+}
+
+/*
+ * The words a comment is on, and the ones that changed since the last round. The shadow reaches a little past the
+ * letters without moving them. A band behind whole blocks is the reader's own.
+ */
+.markdown-document mark:is([data-comments], [data-changed]) {
+  --mark-bg: color-mix(in oklab, var(--ui-warning) 18%, transparent);
+  --mark-line: transparent;
+  color: inherit;
+  background: var(--mark-bg);
+  border-radius: 2px;
+  box-shadow:
+    0 2px 0 0 var(--mark-line),
+    0 0 0 2px var(--mark-bg);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.markdown-document mark[data-comments] {
+  --mark-bg: color-mix(in oklab, var(--ui-draft) 20%, transparent);
+}
+/* A comment whose words changed keeps its color, with the change as a line under it. */
+.markdown-document mark[data-comments][data-changed] {
+  --mark-line: var(--ui-warning);
+}
+.markdown-document mark[data-comments].selected {
+  --mark-bg: color-mix(in oklab, var(--ui-draft) 36%, transparent);
+}
+
+/* Still there, so ones shown again are where they were. */
+:is(.marks-hidden, .changes-hidden) .markdown-document mark[data-changed] {
+  --mark-line: transparent;
+}
+.marks-hidden .markdown-document mark[data-comments],
+:is(.marks-hidden, .changes-hidden) .markdown-document mark[data-changed]:not([data-comments]) {
+  --mark-bg: transparent;
+}
+
+/* A document's comment without room beside the text, below the block or list item its words end in. The card is the app's, not the text's. */
+.markdown-document .doc-inline-comments {
+  /* In a list it's an `li`, which would get a number or bullet. */
+  display: block;
+  margin-block: 0.5rem 1rem;
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+/* The cards are beside the text, so the first block is still the first. */
+.markdown-document .doc-inline-comments:empty {
+  display: none;
+}
+.markdown-document > :nth-child(1 of :not(.doc-inline-comments:empty)) {
+  margin-top: 0 !important;
+}
+
+/*
  * A comment is part of a conversation, not a page: it spaces its blocks as GitHub does, like the
- * description, but its headings stay near the text's size and its rules stay thin.
+ * description, but its headings stay near the text's size and its rules stay thin. After the document's
+ * rules, as a comment can sit between a document's blocks.
  */
 .markdown-body.markdown-comment :is(h1, h2, h3, h4, h5, h6) {
   padding-bottom: 0;
   border-bottom: 0;
+  font-family: inherit;
   font-size: 1em;
 }
 .markdown-body.markdown-comment h1 {

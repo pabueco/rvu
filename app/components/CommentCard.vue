@@ -1,9 +1,9 @@
 <script setup lang="ts">
 /**
- * The frame every comment in the diff shares: a header that says where the thread stands,
- * and that folds the card to one row, which is then the button that opens it.
+ * The frame every comment beside code or a document shares: a header that says where the comment
+ * stands, and that folds the card to one row, which is then the button that opens it.
  */
-defineProps<{ collapsed: boolean }>()
+const props = defineProps<{ collapsed: boolean; selected?: boolean }>()
 const emit = defineEmits<{ toggle: [] }>()
 defineSlots<{
   badges(): unknown
@@ -12,11 +12,20 @@ defineSlots<{
   /** The open header's buttons, on the right. */
   actions?(): unknown
   default?(): unknown
+  /** Below the comment, such as the words it's on. */
+  footer?(): unknown
 }>()
+
+const ui = computed(() => ({
+  root: ['w-full overflow-visible', props.selected && 'ring-primary'],
+  header: 'p-1.5 sm:px-1.5',
+  body: 'p-0 sm:p-0',
+  footer: 'px-3 py-2 sm:px-3',
+}))
 </script>
 
 <template>
-  <UCard :ui="{ root: 'w-full overflow-visible', header: 'p-1.5 sm:px-1.5', body: 'p-0 sm:p-0' }">
+  <UCard :ui="ui">
     <template #header>
       <!-- Measured like the open row, so folding moves nothing: as tall as its square chevron
            button, the chevron where that button's sits, and the badges after its padding and gap. -->
@@ -50,6 +59,10 @@ defineSlots<{
 
     <template v-if="!collapsed" #default>
       <slot />
+    </template>
+
+    <template v-if="!collapsed && $slots.footer" #footer>
+      <slot name="footer" />
     </template>
   </UCard>
 </template>

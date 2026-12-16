@@ -1,4 +1,10 @@
-import { canUseWASM, type FileDiffMetadata, type FileDiffOptions, type ThemeTypes } from '@pierre/diffs'
+import {
+  canUseWASM,
+  type FileDiffMetadata,
+  type FileDiffOptions,
+  type HighlighterTypes,
+  type ThemeTypes,
+} from '@pierre/diffs'
 import { themes } from '@pierre/theming/themes'
 
 export type DiffLayout = 'auto' | 'split' | 'stacked'
@@ -71,6 +77,11 @@ function shownTheme(name: string, scheme: ColorScheme): string {
   return scheme === 'light' ? DEFAULT_CODE_DISPLAY.lightTheme : DEFAULT_CODE_DISPLAY.darkTheme
 }
 
+/** The theme code shows in on that look. */
+export function shownThemeFor(display: CodeDisplay, scheme: ColorScheme): string {
+  return scheme === 'light' ? shownTheme(display.lightTheme, 'light') : shownTheme(display.darkTheme, 'dark')
+}
+
 /** Settings added later fall back to their defaults. */
 export function storedCodeDisplay(stored: Partial<CodeDisplay> | null): CodeDisplay {
   return { ...DEFAULT_CODE_DISPLAY, ...stored }
@@ -129,9 +140,14 @@ export const MIN_CODE_WIDTH_BESIDE = 560
 type CommentLayout = { placement: 'inline' } | { placement: 'beside'; column: number }
 
 /** On `auto`, the column gives up width before the comments move between the lines. */
-export function commentLayoutFor(setting: CommentPlacement, width: number, wanted: number): CommentLayout {
+export function commentLayoutFor(
+  setting: CommentPlacement,
+  width: number,
+  wanted: number,
+  { gap, minWidth } = { gap: COMMENT_GAP, minWidth: MIN_CODE_WIDTH_BESIDE },
+): CommentLayout {
   if (setting === 'inline') return { placement: 'inline' }
-  const room = width - MIN_CODE_WIDTH_BESIDE - COMMENT_GAP
+  const room = width - minWidth - gap
   if (setting === 'auto' && room < COMMENT_COLUMN.min) return { placement: 'inline' }
   return { placement: 'beside', column: Math.max(COMMENT_COLUMN.min, Math.min(wanted, room)) }
 }
@@ -140,7 +156,7 @@ export function commentLayoutFor(setting: CommentPlacement, width: number, wante
  * Highlights is faster and needs no grammar downloads. It needs WebAssembly, which the
  * CSP has to allow with `'wasm-unsafe-eval'`. Without it, Shiki highlights instead.
  */
-const highlighter = canUseWASM() ? 'highlights' : 'shiki-js'
+export const CODE_HIGHLIGHTER: HighlighterTypes = canUseWASM() ? 'highlights' : 'shiki-js'
 
 /**
  * The renderer's options for these settings. Everything else about a diff is fixed here.
@@ -153,9 +169,9 @@ export function diffOptions<LAnnotation = undefined>(
   canExpand: boolean,
 ): FileDiffOptions<LAnnotation, undefined> {
   return {
-    theme: { light: shownTheme(display.lightTheme, 'light'), dark: shownTheme(display.darkTheme, 'dark') },
+    theme: { light: shownThemeFor(display, 'light'), dark: shownThemeFor(display, 'dark') },
     themeType,
-    preferredHighlighter: highlighter,
+    preferredHighlighter: CODE_HIGHLIGHTER,
     diffStyle,
     diffIndicators: display.markers,
     lineDiffType: display.changedWords,

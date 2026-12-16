@@ -4,8 +4,11 @@ import {
   attachmentSizeError,
   blockAt,
   classifyAttachment,
+  commentImageNames,
   hasUploadPlaceholder,
+  localImageMarkdown,
   placeholderEdit,
+  replacePlaceholder,
   uploadPlaceholder,
   withoutUploadPlaceholders,
 } from './attachments'
@@ -79,6 +82,27 @@ describe('attachmentMarkdown', () => {
   })
 })
 
+describe('images on disk', () => {
+  const folder = '/Users/you/Library/Application Support/rvu/documents'
+
+  it('are linked whole, with the space in rvu’s data folder', () => {
+    expect(localImageMarkdown('shot.png', `${folder}/d1/a.png`)).toBe(
+      '![shot.png](</Users/you/Library/Application Support/rvu/documents/d1/a.png>)',
+    )
+  })
+
+  it('are found again in a comment, only those of its document', () => {
+    const body = [
+      localImageMarkdown('we]ird.png', `${folder}/d1/a.png`),
+      'In between.',
+      localImageMarkdown('other.png', `${folder}/d2/b.png`),
+      localImageMarkdown('two.png', `${folder}/d1/c.png`),
+    ].join('\n')
+
+    expect(commentImageNames(body, 'd1')).toEqual(['a.png', 'c.png'])
+  })
+})
+
 describe('upload placeholders', () => {
   const placeholder = uploadPlaceholder('a.png', 'id-1')
 
@@ -132,5 +156,12 @@ describe('placeholderEdit', () => {
 
   it('gives nothing when the placeholder is gone, which cancels the insert', () => {
     expect(placeholderEdit('a', 'P', 'URL')).toBeNull()
+  })
+})
+
+describe('replacePlaceholder', () => {
+  it('gives the text with the result in it, or null when the placeholder is gone', () => {
+    expect(replacePlaceholder('a\n\nP\n\nb', 'P', 'URL')).toBe('a\n\nURL\n\nb')
+    expect(replacePlaceholder('a', 'P', 'URL')).toBeNull()
   })
 })

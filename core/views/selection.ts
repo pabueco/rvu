@@ -15,6 +15,8 @@ export type Selection =
   | { kind: 'worktrees' }
   /** What happened on the viewer's PRs, by day. */
   | { kind: 'activity'; follow?: ActivityFollow }
+  /** A markdown file from the Documents folder, by its entry's id. */
+  | { kind: 'document'; id: string }
 
 /** What PR view shows. It stays as PRs change, so a stack can be read file by file. */
 export type PrTab = 'conversation' | 'files' | 'agent'
@@ -44,7 +46,7 @@ export interface Place {
 
 /** A page of its own across both panes, with no threads to open. */
 export const isPage = (place: Selection) =>
-  place.kind === 'overview' || place.kind === 'worktrees' || place.kind === 'activity'
+  place.kind === 'overview' || place.kind === 'worktrees' || place.kind === 'activity' || place.kind === 'document'
 
 export function sameSelection(a: Selection, b: Selection): boolean {
   switch (a.kind) {
@@ -60,6 +62,8 @@ export function sameSelection(a: Selection, b: Selection): boolean {
       return b.kind === 'worktrees'
     case 'activity':
       return b.kind === 'activity' && a.follow?.kind === b.follow?.kind && a.follow?.prKey === b.follow?.prKey
+    case 'document':
+      return b.kind === 'document' && a.id === b.id
   }
 }
 
@@ -81,5 +85,12 @@ export function visitKind(
   // A PR's default thread is part of selecting it, and J/K skim within one place.
   const passingThrough =
     next.threadKey !== null && (next.threadKey === passing.autoOpened || next.threadKey === passing.steppedTo)
-  return samePlace && passingThrough ? 'replace' : 'push'
+  if (samePlace && passingThrough) return 'replace'
+
+  // J/K skim between documents in full view too.
+  const steppedToDocument =
+    current.selection.kind === 'document' &&
+    next.selection.kind === 'document' &&
+    next.selection.id === passing.steppedTo
+  return steppedToDocument ? 'replace' : 'push'
 }

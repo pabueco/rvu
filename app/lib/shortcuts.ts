@@ -11,6 +11,7 @@ export type ShortcutId =
   | 'goWaiting'
   | 'goActivity'
   | 'goDrafts'
+  | 'goDocuments'
   | 'goActions'
   | 'goOverview'
   | 'goWorktrees'
@@ -53,6 +54,7 @@ export type ShortcutId =
   | 'toggleRunPanel'
   | 'toggleReplyPlacement'
   | 'toggleSplitPreview'
+  | 'toggleDocumentMarks'
   | 'zoomIn'
   | 'zoomOut'
   | 'zoomReset'
@@ -99,7 +101,7 @@ export const SHORTCUTS: Shortcut[] = [
   {
     id: 'openHighlighted',
     keys: 'Enter',
-    label: 'Open the highlighted row on the Overview or Worktrees',
+    label: 'Open the highlighted row on the Overview or Worktrees, or the document in full view',
     group: 'Navigate',
   },
   // As in a browser. Cmd+← and Cmd+[ also move the cursor and outdent in the editor.
@@ -116,6 +118,7 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'goWaiting', keys: ['G', 'W'], label: 'Go to Waiting', group: 'Navigate' },
   { id: 'goActivity', keys: ['G', 'H'], label: 'Go to Activity', group: 'Navigate' },
   { id: 'goDrafts', keys: ['G', 'D'], label: 'Go to Drafts', group: 'Navigate' },
+  { id: 'goDocuments', keys: ['G', 'R'], label: 'Go to Documents', group: 'Navigate' },
   { id: 'goActions', keys: ['G', 'A'], label: 'Go to Actions', group: 'Navigate' },
   { id: 'goOverview', keys: ['G', 'O'], label: 'Go to the Overview', group: 'Navigate' },
   { id: 'goWorktrees', keys: ['G', 'T'], label: 'Go to Worktrees', group: 'Navigate' },
@@ -174,7 +177,12 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'copyPrLink', keys: ['C', 'L'], label: 'Copy link to PR', group: 'Copy' },
   { id: 'copyGitHubLink', keys: ['C', 'G'], label: 'Copy link to GitHub', group: 'Copy' },
   { id: 'copyTitle', keys: ['C', 'T'], label: 'Copy the title or the stack’s name', group: 'Copy' },
-  { id: 'copyForAgent', keys: ['C', 'A'], label: 'Copy the code thread for an agent', group: 'Copy' },
+  {
+    id: 'copyForAgent',
+    keys: ['C', 'A'],
+    label: 'Copy the code thread or the document’s comments for an agent',
+    group: 'Copy',
+  },
 
   { id: 'toggleSidebar', keys: 'Mod+B', label: 'Show or hide the sidebar', group: 'Layout' },
   { id: 'toggleRunPanel', keys: 'Mod+J', label: 'Show or hide the runs', group: 'Layout' },
@@ -185,6 +193,7 @@ export const SHORTCUTS: Shortcut[] = [
     label: 'Show or hide the preview next to the editor',
     group: 'Layout',
   },
+  { id: 'toggleDocumentMarks', keys: 'H', label: 'Hide or show comments and changes', group: 'Layout' },
   // The aliases cover what these keys type elsewhere. Unshifted, a German keyboard has
   // `+`. With Shift, a US keyboard types `+` and `_`, and a German one `*` and `_`.
   { id: 'zoomIn', keys: 'Mod+=', aliases: ['Mod++'], label: 'Zoom in', group: 'Layout' },
@@ -194,14 +203,14 @@ export const SHORTCUTS: Shortcut[] = [
     id: 'contentTextLarger',
     keys: 'Mod+Shift+=',
     aliases: ['Mod+Shift++', 'Mod+Shift+*'],
-    label: 'Make thread text larger',
+    label: 'Make thread or document text larger',
     group: 'Layout',
   },
   {
     id: 'contentTextSmaller',
     keys: 'Mod+Shift+-',
     aliases: ['Mod+Shift+_'],
-    label: 'Make thread text smaller',
+    label: 'Make thread or document text smaller',
     group: 'Layout',
   },
 
@@ -222,6 +231,7 @@ export const APP_COMMANDS: ShortcutId[] = [
   'goWaiting',
   'goActivity',
   'goDrafts',
+  'goDocuments',
   'goActions',
   'goOverview',
   'goWorktrees',

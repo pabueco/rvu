@@ -1,5 +1,5 @@
 import type { AttachmentFile } from '@core/compose/attachments'
-import { Marked, type Tokens } from 'marked'
+import { Marked, type MarkedExtension, type Tokens } from 'marked'
 
 const BASE64_CHUNK = 0x8000
 
@@ -17,9 +17,11 @@ function toBase64(bytes: Uint8Array): string {
   return btoa(binary)
 }
 
+/** As GitHub renders comments. */
+const COMMENT_OPTIONS: MarkedExtension = { gfm: true, breaks: true }
+
 const marked = new Marked({
-  gfm: true,
-  breaks: true,
+  ...COMMENT_OPTIONS,
   walkTokens(token) {
     if (token.type !== 'image') return
 
@@ -40,4 +42,22 @@ export function rememberUpload(url: string, file: AttachmentFile): void {
 /** Markdown rendered here, close enough to GitHub's for the moment until GitHub's arrives. Not sanitized: `MarkdownBody` does that. */
 export function renderLocally(markdown: string): string {
   return marked.parse(markdown, { async: false })
+}
+
+const escapeAttribute = (text: string) => text.replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+
+const documentMarked = new Marked({
+  ...COMMENT_OPTIONS,
+  renderer: {
+    /** A path on disk, which the webview can't load: `MarkdownBody` does, when it's told to show local images. */
+    image({ href, text }) {
+      if (!href.startsWith('/')) return false
+      return `<img data-local-src="${escapeAttribute(href)}" alt="${escapeAttribute(text)}">`
+    },
+  },
+})
+
+/** A comment on a document, which never goes to GitHub. Its images are in rvu's data folder. Not sanitized either. */
+export function renderDocumentComment(markdown: string): string {
+  return documentMarked.parse(markdown, { async: false })
 }

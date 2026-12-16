@@ -18,6 +18,7 @@ const { selectedQuestion } = useAgentQuestions()
 const { selectedFinding } = useAgentFindings()
 const { selectedPart, shownMap } = useAgentParts()
 const { active: onboardingActive } = useOnboarding()
+const { openDocumentId } = useDocuments()
 
 /** For the button that brings the runs back: whether one is going, or is news. */
 const hiddenRuns = computed(() => ({
@@ -90,6 +91,7 @@ const list = computed(() => {
         <OverviewPage v-else-if="selection.kind === 'overview'" />
         <WorktreesPage v-else-if="selection.kind === 'worktrees'" />
         <ActivityPage v-else-if="selection.kind === 'activity'" />
+        <DocumentsPage v-else-if="selection.kind === 'document'" :document-id="selection.id" />
         <div v-else class="flex-1 min-h-0 flex">
           <UDashboardPanel
             id="threads"
@@ -101,6 +103,7 @@ const list = computed(() => {
           >
             <ActionsRunList v-if="list === 'runs'" />
             <ThreadsDraftsList v-else-if="list === 'drafts'" />
+            <DocumentsList v-else-if="list === 'documents'" />
             <FilesFileList v-else-if="list === 'files'" />
             <AgentListPane v-else-if="list === 'agent'" />
             <ThreadsThreadList v-else />
@@ -108,6 +111,15 @@ const list = computed(() => {
           <UDashboardPanel id="detail" :ui="{ root: [root, detailBasis] }">
             <ActionsRunDetail v-if="list === 'runs'" />
             <FilesFileDiff v-else-if="list === 'files'" />
+            <template v-else-if="list === 'documents'">
+              <!-- One per document, so each opens at its top. -->
+              <DocumentsReader
+                v-if="openDocumentId"
+                :key="openDocumentId"
+                :document-id="openDocumentId"
+                :full="false"
+              />
+            </template>
             <template v-else-if="list === 'agent'">
               <template v-if="agentSegment === 'breakdown'">
                 <AgentPart v-if="selectedPart && shownMap" :part="selectedPart" :review="shownMap" />
@@ -153,5 +165,6 @@ const list = computed(() => {
     <OnboardingPanel v-if="onboardingActive" mode="setup" :open="true" />
     <OnboardingPanel v-else-if="addRepoOpen" v-model:open="addRepoOpen" mode="add" />
     <DetailDiscardReviewDialog />
+    <DocumentsRemoveDialog />
   </div>
 </template>

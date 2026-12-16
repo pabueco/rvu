@@ -3,6 +3,7 @@ import type { FilterableFolder, FolderId, FolderView, ThreadFolder } from '@core
 import type { OverviewSort } from '@core/views/overview'
 import type { RoleFilter } from '@core/views/roleFilter'
 import type { CodeDisplay } from '~/lib/codeDisplay'
+import type { DocumentReading } from '~/lib/documentReading'
 import {
   actionsPreference,
   activityCategoriesPreference,
@@ -18,6 +19,8 @@ import {
   contentMaxWidthPreference,
   contentTextSizePreference,
   countedBotsPreference,
+  documentMarksHiddenPreference,
+  documentReadingPreference,
   editorPreference,
   folderFiltersPreference,
   folderSortsPreference,
@@ -58,6 +61,9 @@ const setFolderFilter = (folder: FilterableFolder, filter: RoleFilter) =>
 
 const setCodeDisplay = (changes: Partial<CodeDisplay>) =>
   codeDisplayPreference.set({ ...codeDisplayPreference.ref.value, ...changes })
+
+const setDocumentReading = (changes: Partial<DocumentReading>) =>
+  documentReadingPreference.set({ ...documentReadingPreference.ref.value, ...changes })
 
 const setNotificationSettings = (changes: Partial<NotificationSettings>) =>
   notificationsPreference.set({ ...notificationsPreference.ref.value, ...changes })
@@ -114,6 +120,10 @@ export function usePreferences() {
     setContentTextSize: contentTextSizePreference.set,
     contentMaxWidth: contentMaxWidthPreference.ref,
     setContentMaxWidth: contentMaxWidthPreference.set,
+    documentReading: documentReadingPreference.ref,
+    setDocumentReading,
+    documentMarksHidden: documentMarksHiddenPreference.ref,
+    setDocumentMarksHidden: documentMarksHiddenPreference.set,
     imageMaxWidth: imageMaxWidthPreference.ref,
     setImageMaxWidth: imageMaxWidthPreference.set,
     showInMenuBar: showInMenuBarPreference.ref,

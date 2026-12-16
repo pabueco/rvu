@@ -20,7 +20,10 @@ const tone = (changed: boolean) => (changed ? 'text-default' : 'text-dimmed')
       @click="setUiZoom(UI_ZOOM.default)"
     />
   </AppTooltip>
-  <AppTooltip text="Thread text size · click to reset" :shortcut="['contentTextLarger', 'contentTextSmaller']">
+  <AppTooltip
+    text="Thread text size · click to reset. The keys resize the open thread or document"
+    :shortcut="['contentTextLarger', 'contentTextSmaller']"
+  >
     <UButton
       icon="i-lucide-type"
       :label="`${contentTextSize}px`"

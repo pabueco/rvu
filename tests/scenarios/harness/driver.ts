@@ -19,6 +19,7 @@ import {
   type ReviewVerdict,
 } from '@core/domain/types'
 import { plural } from '@core/domain/words'
+import { wordsState, type WordsState } from '@core/documents/comments'
 import type { SeenState } from '@core/domain/fileSeen'
 import type { FileSource } from '@core/domain/prFiles'
 import type { StartingPointChoice } from '@core/domain/startingPoint'
@@ -40,6 +41,7 @@ import { errorText } from '~/lib/errorText'
 import { pickChanges, startStates } from '~/lib/mixedPick'
 import { spellLogins } from '~/lib/reviewerPicker'
 import type { ShortcutId } from '~/lib/shortcuts'
+import type { DocumentContent } from '~/composables/useDocuments'
 import type FindingListComponent from '~/components/agent/FindingList.vue'
 import type NoReviewComponent from '~/components/agent/NoReview.vue'
 import type SidePanelComponent from '~/components/agent/SidePanel.vue'
@@ -68,6 +70,8 @@ export type SettingName =
   | 'sidebarHidden'
   | 'uiZoom'
   | 'contentTextSize'
+  | 'documentReading'
+  | 'documentMarksHidden'
   | 'imageMaxWidth'
   | 'showInMenuBar'
 
@@ -156,7 +160,7 @@ export interface App {
   addRepo(input: string, options?: { initial?: boolean }): Promise<string | null>
   removeRepo(repo: string): Promise<void>
   /** Opens a sidebar place. Worktrees and the overview are pages of their own. */
-  select(place: 'inbox' | 'waiting' | 'actions' | 'drafts' | 'overview' | 'worktrees'): Promise<void>
+  select(place: 'inbox' | 'waiting' | 'actions' | 'drafts' | 'documents' | 'overview' | 'worktrees'): Promise<void>
   /** Clicks a PR of `o/r` in the sidebar. */
   openPr(number: number): Promise<void>
   /** Opens a thread from the list or the PR view. */
@@ -576,6 +580,57 @@ export interface App {
   openWorktreeInEditor(path: string): Promise<void>
   /** "Reveal in Finder" in a worktree's menu. */
   revealWorktree(path: string): Promise<void>
+  // Documents
+  /** The Documents folder's rows, in order, with the path as it's shown. */
+  documents(): { path: string; shownPath: string; title: string | null }[]
+  /** The document on screen, beside the list or in full view, and what it shows. Null when none is. */
+  shownDocument(): { path: string; content: DocumentContent } | null
+  /** The paths under "Changed since you sent". */
+  documentsYourTurn(): string[]
+  /** How many documents the sidebar counts. */
+  documentsCount(): number
+  /** The line on a document's row about its comments. */
+  documentStatus(path: string): string
+  /** "Open…" in the Documents folder: opens what the file picker returns. */
+  openDocumentFromPicker(): Promise<void>
+  /** Open › Path…, with this typed. Resolves to the problem the dialog shows, or null once it opened. */
+  openDocumentByPath(typed: string): Promise<string | null>
+  /** Opens files with rvu from Finder while it runs. */
+  openWithRvu(paths: string[]): Promise<void>
+  /** Clicks a document's row. */
+  showDocument(path: string): Promise<void>
+  /** J or K among the documents. */
+  stepDocument(direction: 'next' | 'previous'): Promise<void>
+  /** "Full view" on the document shown beside the list. */
+  openDocumentInFullView(): Promise<void>
+  /** "Remove from Documents" on the document shown. */
+  removeShownDocument(): Promise<void>
+  /** "Open in editor" on the document shown. */
+  openShownDocumentInEditor(): Promise<void>
+  // Comments on the document shown
+  /** The cards, in order, with the words each is on. */
+  documentComments(): { body: string; words: string[]; status: string }[]
+  /** What became of the words each card is on, and what they read as now. */
+  documentWords(): { body: string; state: WordsState; now: string[] }[]
+  /** Selects words of the document and picks "Comment". */
+  pickDocumentWords(words: string): Promise<void>
+  /** Selects words of the document, picks "Comment" and writes this, without adding it. */
+  startDocumentComment(words: string, body: string): Promise<void>
+  /** The comment being written on the document shown. */
+  documentDraft(): { body: string; words: string[] } | null
+  /** "Add comment" on the one being written. */
+  addDocumentComment(): Promise<void>
+  /** Selects words of the document, comments on them and adds the comment. */
+  commentOnDocument(words: string, body: string): Promise<void>
+  /** Selects words of the document and picks "Add to" and the comment with this text. */
+  addWordsToDocumentComment(body: string, words: string): Promise<void>
+  editDocumentComment(body: string, newBody: string): Promise<void>
+  resolveDocumentComment(body: string): Promise<void>
+  deleteDocumentComment(body: string): Promise<void>
+  /** "Show resolved comments" in the document's menu. */
+  showResolvedDocumentComments(): Promise<void>
+  /** "Copy for agent" on the document. */
+  copyDocumentForAgent(): Promise<void>
 }
 
 // Captured before any test fakes the timers. Nothing in a scenario does real I/O, so once
@@ -693,6 +748,8 @@ function settingOf(
     sidebarHidden: [preferences.sidebarHidden, preferences.setSidebarHidden],
     uiZoom: [preferences.uiZoom, preferences.setUiZoom],
     contentTextSize: [preferences.contentTextSize, preferences.setContentTextSize],
+    documentReading: [preferences.documentReading, preferences.setDocumentReading],
+    documentMarksHidden: [preferences.documentMarksHidden, preferences.setDocumentMarksHidden],
     imageMaxWidth: [preferences.imageMaxWidth, preferences.setImageMaxWidth],
     showInMenuBar: [preferences.showInMenuBar, preferences.setShowInMenuBar],
   } as const
@@ -736,6 +793,9 @@ async function startApp() {
   ;(await import('~/composables/useFiles')).useFiles()
   ;(await import('~/composables/useStacks')).useStacks()
   ;(await import('~/composables/usePrSelection')).usePrSelection()
+  const documents = (await import('~/composables/useDocuments')).useDocuments()
+  const documentComments = (await import('~/composables/useDocumentComments')).useDocumentComments()
+  const commentWriting = (await import('~/composables/useCommentWriting')).useCommentWriting()
   const startFailures = await workspace.start()
   // The app only reports these, but a scenario that boots a broken feature has nothing to test.
   if (startFailures.length) throw new Error(`Startup failed: ${startFailures.map(errorText).join('; ')}`)
@@ -756,6 +816,9 @@ async function startApp() {
     agentRuns,
     sessionActions,
     checkoutChooser,
+    documents,
+    documentComments,
+    commentWriting,
   }
 }
 
@@ -862,6 +925,9 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     agentRuns,
     sessionActions,
     checkoutChooser,
+    documents,
+    documentComments,
+    commentWriting,
   } = started
 
   const threadOf = (threadKey: string) => {
@@ -963,6 +1029,28 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     if (workspace.currentPr.value?.number === number) return
     workspace.select({ kind: 'pr', prKey: snapshotOf(number).pr.key })
     await settle()
+  }
+  const documentIdOf = (path: string) => {
+    const found = documents.documents.value.find(doc => doc.path === path)
+    if (!found) throw new Error(`No document ${path} is listed`)
+    return found.id
+  }
+  const shownDocumentId = () => {
+    const id = documents.shownDocumentId.value
+    if (!id) throw new Error('No document is shown')
+    return id
+  }
+  /** Where words of the document shown are in its source, as selecting them gives. */
+  const rangeOfWords = (words: string) => {
+    const content = documents.contentOf(shownDocumentId())
+    const start = content.state === 'ready' ? content.text.indexOf(words) : -1
+    if (start === -1) throw new Error(`The document doesn’t say “${words}”`)
+    return { start, end: start + words.length }
+  }
+  const documentCommentOf = (body: string) => {
+    const comment = documentComments.commentsOf(shownDocumentId()).find(c => c.body === body)
+    if (!comment) throw new Error(`No comment “${body}” on the document`)
+    return comment
   }
   const listedFiles = () => filesOf(files.rows.value)
   const fileOf = (path: string) => {
@@ -1071,7 +1159,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await settle()
     },
     async select(place) {
-      const folders = ['inbox', 'waiting', 'actions', 'drafts'] as const
+      const folders = ['inbox', 'waiting', 'actions', 'drafts', 'documents'] as const
       const folder = folders.find(id => id === place)
       if (folder) workspace.select({ kind: 'folder', id: folder })
       else workspace.select({ kind: place === 'overview' ? 'overview' : 'worktrees' })
@@ -1845,6 +1933,119 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     },
     async revealWorktree(path) {
       worktreeActions.reveal(path)
+      await settle()
+    },
+    // Documents
+    documents: () =>
+      documents.documents.value.map(doc => ({
+        path: doc.path,
+        shownPath: documents.shortPathOf(doc.path),
+        title: doc.title,
+      })),
+    shownDocument() {
+      const shown = documents.documents.value.find(doc => doc.id === documents.shownDocumentId.value)
+      return shown ? { path: shown.path, content: documents.contentOf(shown.id) } : null
+    },
+    documentsYourTurn: () => documents.groups.value.changed.map(doc => doc.path),
+    documentsCount: () => documents.yourTurnCount.value,
+    documentStatus: path => documentComments.statusOf(documentIdOf(path)),
+    async openDocumentFromPicker() {
+      await documents.chooseAndOpen()
+      await settle()
+    },
+    async openDocumentByPath(typed) {
+      const problem = await documents.openTypedPath(typed)
+      await settle()
+      return problem
+    },
+    async openWithRvu(paths) {
+      world.documents.opened.push(...paths)
+      const handler = world.eventHandlers.get('documents-opened')
+      if (!handler) throw new Error('The app is not listening for opened files')
+      handler(null)
+      await settle()
+    },
+    async showDocument(path) {
+      documents.show(documentIdOf(path))
+      await settle()
+    },
+    async stepDocument(direction) {
+      documents.step(stepOf[direction])
+      await settle()
+    },
+    async openDocumentInFullView() {
+      workspace.select({ kind: 'document', id: shownDocumentId() })
+      await settle()
+    },
+    async removeShownDocument() {
+      await documents.remove(shownDocumentId())
+      await settle()
+    },
+    async openShownDocumentInEditor() {
+      await documents.openInEditor()
+      await settle()
+    },
+    // Comments on the document shown
+    documentComments: () =>
+      documentComments.commentsOf(shownDocumentId()).map(({ body, places, status }) => ({
+        body,
+        words: places.map(place => place.quote),
+        status: status.kind === 'unsent' ? 'unsent' : `${status.kind} round ${status.round}`,
+      })),
+    documentWords() {
+      const content = documents.contentOf(shownDocumentId())
+      if (content.state !== 'ready') throw new Error('The document isn’t on screen')
+
+      const { text } = content
+      return documentComments.commentsOf(shownDocumentId()).map(comment => ({
+        body: comment.body,
+        state: wordsState(text, comment),
+        now: comment.places.map(({ start, end }) => text.slice(start, end)),
+      }))
+    },
+    async pickDocumentWords(words) {
+      documentComments.start(shownDocumentId(), rangeOfWords(words))
+      await settle()
+    },
+    async startDocumentComment(words, body) {
+      await app.pickDocumentWords(words)
+      commentWriting.updateDraft(shownDocumentId(), body)
+      await settle()
+    },
+    documentDraft() {
+      const draft = commentWriting.draftOf(shownDocumentId())
+      return draft && { body: draft.body, words: draft.places.map(place => place.quote) }
+    },
+    async addDocumentComment() {
+      await documentComments.addDraft(shownDocumentId())
+      await settle()
+    },
+    async commentOnDocument(words, body) {
+      await app.startDocumentComment(words, body)
+      await app.addDocumentComment()
+    },
+    async addWordsToDocumentComment(body, words) {
+      await documentComments.addPlace(documentCommentOf(body).id, rangeOfWords(words))
+      await settle()
+    },
+    async editDocumentComment(body, newBody) {
+      await documentComments.edit(documentCommentOf(body).id, newBody)
+      await settle()
+    },
+    async resolveDocumentComment(body) {
+      await documentComments.resolve(documentCommentOf(body).id)
+      await settle()
+    },
+    async deleteDocumentComment(body) {
+      await documentComments.remove(documentCommentOf(body).id)
+      await settle()
+    },
+    async showResolvedDocumentComments() {
+      await documentComments.setShowResolved(shownDocumentId(), true)
+      await settle()
+    },
+    async copyDocumentForAgent() {
+      await documentComments.copyForAgent(shownDocumentId())
       await settle()
     },
   }

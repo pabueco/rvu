@@ -9,6 +9,7 @@ const pr2: Selection = { kind: 'pr', prKey: 'o/r#2' }
 const overview: Selection = { kind: 'overview' }
 const worktrees: Selection = { kind: 'worktrees' }
 const activity: Selection = { kind: 'activity' }
+const documentA: Selection = { kind: 'document', id: 'a' }
 
 describe('sameSelection', () => {
   it('compares folders by id and PRs by key', () => {
@@ -59,6 +60,18 @@ describe('stack pages', () => {
 
   it('are not pages of their own, since they have threads', () => {
     expect(isPage(stack3)).toBe(false)
+  })
+})
+
+describe('document pages', () => {
+  it('compares documents by id', () => {
+    expect(sameSelection(documentA, { kind: 'document', id: 'a' })).toBe(true)
+    expect(sameSelection(documentA, { kind: 'document', id: 'b' })).toBe(false)
+    expect(sameSelection(documentA, { kind: 'folder', id: 'documents' })).toBe(false)
+  })
+
+  it('are pages of their own', () => {
+    expect(isPage(documentA)).toBe(true)
   })
 })
 
@@ -126,6 +139,13 @@ describe('visitKind', () => {
     expect(
       visitKind(at(inbox, 't1', 'conversation'), at(pr1, 't2', 'conversation'), { autoOpened: 't2', steppedTo: null }),
     ).toBe('push')
+  })
+
+  it('replaces a document J/K stepped to in full view, and pushes one reached otherwise', () => {
+    const documentB: Selection = { kind: 'document', id: 'b' }
+    const from = at(documentA, null, 'conversation')
+    expect(visitKind(from, at(documentB, null, 'conversation'), { autoOpened: null, steppedTo: 'b' })).toBe('replace')
+    expect(visitKind(from, at(documentB, null, 'conversation'), none)).toBe('push')
   })
 
   it('reads a place saved before there were tabs as on the conversation', () => {

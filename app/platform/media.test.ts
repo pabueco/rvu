@@ -1,6 +1,17 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest'
-import { addVideoPlayers, imageToView, MAX_ZOOM, zoomAt } from './media'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  addVideoPlayers,
+  imageToView,
+  freeLocalImages,
+  loadLocalImages,
+  MAX_ZOOM,
+  zoomAt,
+  type LocalImage,
+} from './media'
+import { documentImage } from './tauri'
+
+vi.mock('./tauri', () => ({ documentImage: vi.fn(async () => new Uint8Array([1, 2])) }))
 
 function render(html: string) {
   const root = document.createElement('div')
@@ -78,6 +89,97 @@ describe('addVideoPlayers', () => {
     addVideoPlayers(root)
     expect(root.querySelector('video')).toBeNull()
     expect(root.querySelectorAll('a')).toHaveLength(2)
+  })
+})
+
+describe('loadLocalImages', () => {
+  const blobs: Blob[] = []
+  const createObjectURL = vi.fn((blob: Blob) => `blob:${blobs.push(blob)}`)
+  const revokeObjectURL = vi.fn()
+
+  beforeEach(() => {
+    blobs.length = 0
+    createObjectURL.mockClear()
+    // jsdom has no blob URLs.
+    URL.createObjectURL = createObjectURL
+    URL.revokeObjectURL = revokeObjectURL
+  })
+
+  const loaded = () => new Promise(resolve => setTimeout(resolve))
+
+  it('shows a local image from its bytes', async () => {
+    const root = render('<img data-local-src="/docs/a.png" alt="a">')
+    document.body.append(root)
+
+    loadLocalImages(root, new Map())
+    await loaded()
+
+    expect(documentImage).toHaveBeenCalledWith('/docs/a.png')
+    expect(root.querySelector('img')!.getAttribute('src')).toBe('blob:1')
+  })
+
+  it('gives an SVG its type, which the webview needs to draw it', async () => {
+    const root = render('<img data-local-src="/docs/a.svg">')
+    document.body.append(root)
+
+    loadLocalImages(root, new Map())
+    await loaded()
+
+    expect(blobs[0]!.type).toBe('image/svg+xml')
+  })
+
+  it('frees the images it loaded', async () => {
+    const root = render('<img data-local-src="/docs/a.png">')
+    document.body.append(root)
+
+    const images = new Map<string, LocalImage>()
+    loadLocalImages(root, images)
+    await loaded()
+    freeLocalImages(images)
+
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:1')
+  })
+
+  it('shows an image it has again at once, and keeps it while the file is the same', async () => {
+    const images = new Map<string, LocalImage>()
+    const root = render('<img data-local-src="/docs/a.png">')
+    document.body.append(root)
+    loadLocalImages(root, images)
+    await loaded()
+
+    root.innerHTML = '<img data-local-src="/docs/a.png">'
+    loadLocalImages(root, images)
+    expect(root.querySelector('img')!.getAttribute('src')).toBe('blob:1')
+    await loaded()
+
+    expect(root.querySelector('img')!.getAttribute('src')).toBe('blob:1')
+    expect(createObjectURL).toHaveBeenCalledTimes(1)
+  })
+
+  it('swaps an image whose file changed', async () => {
+    const images = new Map<string, LocalImage>()
+    const root = render('<img data-local-src="/docs/a.png">')
+    document.body.append(root)
+    loadLocalImages(root, images)
+    await loaded()
+
+    vi.mocked(documentImage).mockResolvedValueOnce(new Uint8Array([9, 9]))
+    loadLocalImages(root, images)
+    await loaded()
+
+    expect(root.querySelector('img')!.getAttribute('src')).toBe('blob:2')
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:1')
+  })
+
+  it('skips an image that was replaced while it loaded', async () => {
+    const root = render('<img data-local-src="/docs/a.png">')
+    document.body.append(root)
+
+    loadLocalImages(root, new Map())
+    root.innerHTML = ''
+    await loaded()
+
+    expect(createObjectURL).not.toHaveBeenCalled()
   })
 })
 

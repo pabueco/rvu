@@ -36,6 +36,7 @@ const { ready: llmReady } = useLlm()
 const onScreen = useThreadAndFileOnScreen()
 const { chooseCheckout } = useChooseCheckout()
 const { canSelect } = usePrSelection()
+const { shownDocumentId } = useDocuments()
 
 const term = ref('')
 
@@ -104,7 +105,7 @@ function isAvailable(id: ShortcutId): boolean {
     case 'openThread':
       return commands.threadUrl.value !== null
     case 'openInEditor':
-      return commands.canOpenInEditor.value
+      return commands.canOpenInEditor.value || shownDocumentId.value !== null
     case 'openWorktree':
       return commands.worktree.value !== null
     case 'filterAll':

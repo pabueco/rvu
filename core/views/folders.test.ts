@@ -16,7 +16,13 @@ describe('FOLDERS', () => {
   })
 
   it('gives every folder a default view', () => {
-    expect(DEFAULT_FOLDER_VIEWS).toEqual({ inbox: 'flat', waiting: 'flat', drafts: 'grouped', actions: 'flat' })
+    expect(DEFAULT_FOLDER_VIEWS).toEqual({
+      inbox: 'flat',
+      waiting: 'flat',
+      drafts: 'grouped',
+      documents: 'flat',
+      actions: 'flat',
+    })
   })
 })
 
@@ -33,6 +39,7 @@ describe('isFilterable', () => {
     expect(isFilterable('waiting')).toBe(true)
     expect(isFilterable('actions')).toBe(true)
     expect(isFilterable('drafts')).toBe(false)
+    expect(isFilterable('documents')).toBe(false)
   })
 })
 
@@ -42,6 +49,7 @@ describe('isThreadFolder', () => {
     expect(isThreadFolder('waiting')).toBe(true)
     expect(isThreadFolder('drafts')).toBe(false)
     expect(isThreadFolder('actions')).toBe(false)
+    expect(isThreadFolder('documents')).toBe(false)
   })
 })
 

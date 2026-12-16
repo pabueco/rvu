@@ -58,8 +58,9 @@ const viewMenu = computed(() => {
       @update:model-value="setFolderFilter(filterable!, $event)"
     />
     <span v-else />
-    <div class="justify-self-end">
-      <UDropdownMenu :items="viewMenu" :content="{ align: 'end' }">
+    <div class="justify-self-end flex items-center gap-1">
+      <slot name="actions" />
+      <UDropdownMenu v-if="folder.viewOptions" :items="viewMenu" :content="{ align: 'end' }">
         <AppTooltip text="View options">
           <UButton :icon="viewIcon" color="neutral" variant="ghost" aria-label="View options" />
         </AppTooltip>

@@ -107,7 +107,7 @@ const menu = computed(() => {
 </script>
 
 <template>
-  <FilesCommentCard :collapsed="collapsed" @toggle="emit('toggle')">
+  <CommentCard :collapsed="collapsed" @toggle="emit('toggle')">
     <template #badges>
       <StackPlace v-if="place !== null && thread.view" :place="place" :pr="thread.view.pr" />
       <UBadge v-if="!thread.view" label="Pending" color="draft" variant="soft" class="shrink-0" />
@@ -175,7 +175,7 @@ const menu = computed(() => {
     <div v-else-if="thread.pending" class="p-3">
       <MarkdownBody :html="thread.pending.bodyHtml" variant="comment" />
     </div>
-  </FilesCommentCard>
+  </CommentCard>
 </template>
 
 <style scoped>

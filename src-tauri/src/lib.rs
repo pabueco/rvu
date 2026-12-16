@@ -1,6 +1,7 @@
 mod agent_runs;
 mod agent_worktrees;
 mod db;
+mod documents;
 #[cfg(debug_assertions)]
 mod drive;
 mod editor;
@@ -691,6 +692,12 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         mcp_open,
         mcp_close,
         mcp_reply,
+        documents::document_read,
+        documents::document_image,
+        documents::document_comment_image_save,
+        documents::document_comment_images_delete,
+        documents::document_comment_images_delete_all,
+        documents::documents_take_opened,
         app_quit,
         app_restart,
         tray::menu_bar_configure,
@@ -751,6 +758,12 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         mcp_open,
         mcp_close,
         mcp_reply,
+        documents::document_read,
+        documents::document_image,
+        documents::document_comment_image_save,
+        documents::document_comment_images_delete,
+        documents::document_comment_images_delete_all,
+        documents::documents_take_opened,
         app_quit,
         app_restart,
         tray::menu_bar_configure
@@ -774,6 +787,9 @@ pub fn run() {
     let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
 
     builder
+        // On the builder, not in `setup`: a launch by opening a file brings the files
+        // before `setup` runs.
+        .manage(documents::OpenedDocuments::default())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
@@ -787,6 +803,7 @@ pub fn run() {
                 .unwrap_or(dir);
             let db = Db::open(&dir.join("rvu.db"))?;
             app.manage(db);
+            app.manage(documents::CommentImages(dir.join("documents")));
             app.manage(GitHub::new());
             app.manage(Runs::new(dir.join("runs")));
             let agent_paths = AgentPaths::new(&dir)?;
@@ -825,10 +842,12 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building rvu")
         .run(|_app, _event| {
-            // Clicking the dock icon brings the hidden window back.
             #[cfg(target_os = "macos")]
-            if let tauri::RunEvent::Reopen { .. } = _event {
-                show_main_window(_app);
+            match _event {
+                // Clicking the dock icon brings the hidden window back.
+                tauri::RunEvent::Reopen { .. } => show_main_window(_app),
+                tauri::RunEvent::Opened { urls } => documents::on_opened(_app, &urls),
+                _ => {}
             }
         });
 }

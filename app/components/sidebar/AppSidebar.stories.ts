@@ -7,6 +7,8 @@ import {
   hoursAgo,
   offline,
   prs,
+  revisedComments,
+  revisedPlanSeed,
   snapshots,
   syncFailed,
   synced,
@@ -112,6 +114,19 @@ const crowded = withWorkspace({
 })
 
 export const Crowded = meta.story({ decorators: [crowded] })
+
+/** The agent revised a plan since the viewer sent their comments, so Documents has a count. */
+export const DocumentChanged = meta.story({
+  decorators: [
+    withWorkspace({
+      repos: [WEB],
+      snapshots: webSnapshots,
+      syncStates: { [WEB]: synced() },
+      ...revisedPlanSeed,
+      documentComments: [revisedComments.unsent],
+    }),
+  ],
+})
 
 /** Scrolled into a long section, whose heading stays at the top with its line beneath it. */
 export const ScrolledIntoSection = meta.story({

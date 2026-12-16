@@ -427,6 +427,25 @@ export const rateLimitWithLinks: PullSnapshot = {
   ],
 }
 
+const RETRY_REPLY_HTML = [
+  '<p>Like this, with the wait from the limiter:</p>',
+  '<div class="highlight highlight-source-ts notranslate position-relative overflow-auto" dir="auto"><pre><span class="pl-k">const</span> <span class="pl-s1">wait</span> <span class="pl-c1">=</span> <span class="pl-s1">limit</span><span class="pl-kos">.</span><span class="pl-en">take</span><span class="pl-kos">(</span><span class="pl-s1">token</span><span class="pl-kos">)</span>\n<span class="pl-k">if</span> <span class="pl-kos">(</span><span class="pl-s1">wait</span> <span class="pl-c1">&gt;</span> <span class="pl-c1">0</span><span class="pl-kos">)</span> <span class="pl-kos">{</span>\n  <span class="pl-c">// Seconds, rounded up, as the header wants.</span>\n  <span class="pl-k">return</span> <span class="pl-k">new</span> <span class="pl-v">Response</span><span class="pl-kos">(</span><span class="pl-s">\'Too many exports\'</span><span class="pl-kos">,</span> <span class="pl-kos">{</span>\n    <span class="pl-c1">status</span>: <span class="pl-c1">429</span><span class="pl-kos">,</span>\n    <span class="pl-c1">headers</span>: <span class="pl-kos">{</span> <span class="pl-s">\'Retry-After\'</span>: <span class="pl-v">String</span><span class="pl-kos">(</span><span class="pl-v">Math</span><span class="pl-kos">.</span><span class="pl-en">ceil</span><span class="pl-kos">(</span><span class="pl-s1">wait</span> <span class="pl-c1">/</span> <span class="pl-c1">1000</span><span class="pl-kos">)</span><span class="pl-kos">)</span> <span class="pl-kos">}</span><span class="pl-kos">,</span>\n  <span class="pl-kos">}</span><span class="pl-kos">)</span>\n<span class="pl-kos">}</span></pre></div>',
+  '<p>A client over the limit then sees:</p>',
+  '<pre lang="http" class="notranslate"><code class="notranslate">HTTP/1.1 429 Too Many Requests\nRetry-After: 42\n</code></pre>',
+].join('')
+
+/** The rate-limit PR with jonas answering in code, in the HTML GitHub sends: its own colors, and a block it can't color. */
+export const rateLimitWithCode: PullSnapshot = {
+  ...snapshotOf.rateLimit,
+  events: [
+    ...snapshotOf.rateLimit.events,
+    {
+      ...said(rateCode, jonas, minutesAgo(2), 'Like this, with the wait from the limiter.'),
+      bodyHtml: RETRY_REPLY_HTML,
+    },
+  ],
+}
+
 /** Many open PRs in one repo, for lists that have to scroll. */
 export const crowdedSnapshots: PullSnapshot[] = Array.from({ length: 28 }, (_, i) => {
   const number = 200 + i

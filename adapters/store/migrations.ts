@@ -95,6 +95,11 @@ export const MIGRATIONS: string[][] = [
     `CREATE TABLE agent_review (id TEXT PRIMARY KEY, pr_key TEXT NOT NULL, data TEXT NOT NULL)`,
     `CREATE TABLE agent_finding (pr_key TEXT NOT NULL, key TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY (pr_key, key))`,
   ],
+  [`CREATE TABLE document (id TEXT PRIMARY KEY, path TEXT NOT NULL UNIQUE, data TEXT NOT NULL)`],
+  [
+    `CREATE TABLE document_round (document_id TEXT NOT NULL, round INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY (document_id, round))`,
+    `CREATE TABLE document_comment (document_id TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY (document_id, id))`,
+  ],
 ]
 
 export const CACHE_VERSION = 13

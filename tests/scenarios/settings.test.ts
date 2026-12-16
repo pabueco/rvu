@@ -1,5 +1,6 @@
 import type { LinkRule } from '@core/domain/commentLinks'
 import { describe, expect, it } from 'vitest'
+import { DEFAULT_DOCUMENT_READING } from '~/lib/documentReading'
 import { addRepoToDb, createWorld } from './harness/world'
 import { boot, SIZE_BOUNDS, type SettingName } from './harness/driver'
 
@@ -31,6 +32,11 @@ const changes: Record<SettingName, [value: unknown, expected: unknown]> = {
   sidebarHidden: [true, true],
   uiZoom: [UI_ZOOM.max + 500, UI_ZOOM.max],
   contentTextSize: [CONTENT_TEXT_SIZE.min - 5, CONTENT_TEXT_SIZE.min],
+  documentReading: [
+    { textSize: CONTENT_TEXT_SIZE.max + 5, lineSpacing: 1.35 + 0.05 },
+    { ...DEFAULT_DOCUMENT_READING, textSize: CONTENT_TEXT_SIZE.max, lineSpacing: 1.4 },
+  ],
+  documentMarksHidden: [true, true],
   imageMaxWidth: [IMAGE_MAX_WIDTH.max + 5000, IMAGE_MAX_WIDTH.max],
   showInMenuBar: [false, false],
 }

@@ -26,6 +26,7 @@ if (!isPanel) {
   useFiles()
   useStacks()
   usePrSelection()
+  useDocuments()
 }
 
 // Here rather than in the shell, so a broken release can still be replaced from the

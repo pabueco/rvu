@@ -5,7 +5,7 @@ import type { FileChange } from '@core/domain/prFiles'
 import { commitGraph, gitDiffOutput } from '@core/testing/commitGraph'
 import type * as real from '../../app/platform/tauri'
 
-export type { GhStatus, Update } from '../../app/platform/tauri'
+export type { DocumentFile, GhStatus, Update } from '../../app/platform/tauri'
 
 const unavailable = () => Promise.reject(new Error('Not available in Storybook'))
 const noUnlisten = async () => () => {}
@@ -47,6 +47,25 @@ export const openNotificationSettings: typeof real.openNotificationSettings = as
 export const openExternal: typeof real.openExternal = async url => console.info('open', url)
 export const chooseFolder: typeof real.chooseFolder = async () => null
 export const revealInFinder: typeof real.revealInFinder = async path => console.info('reveal', path)
+export const homeFolder: typeof real.homeFolder = async () => '/Users/you'
+export const DOCUMENT_NOT_FOUND: typeof real.DOCUMENT_NOT_FOUND = 'not_found'
+/** Document texts by path. Filled from a story's seed. Not in the real module. */
+export const storyDocuments = new Map<string, string>()
+/** When every story document was last edited: a few minutes ago, as they're being worked on. */
+const storyDocumentsEdited = Date.now() - 3 * 60_000
+export const documentRead: typeof real.documentRead = async path => {
+  const text = storyDocuments.get(path)
+  if (text === undefined) throw new Error(DOCUMENT_NOT_FOUND)
+  return { text, modifiedMs: storyDocumentsEdited }
+}
+export const documentImage: typeof real.documentImage = unavailable
+export const saveCommentImage: typeof real.saveCommentImage = async (documentId, name) =>
+  `/stories/documents/${documentId}/${name}`
+export const deleteCommentImages: typeof real.deleteCommentImages = async () => {}
+export const deleteAllCommentImages: typeof real.deleteAllCommentImages = async () => {}
+export const documentsTakeOpened: typeof real.documentsTakeOpened = async () => []
+export const onDocumentsOpened: typeof real.onDocumentsOpened = noUnlisten
+export const chooseDocument: typeof real.chooseDocument = async () => null
 export const EDITOR_NOT_FOUND: typeof real.EDITOR_NOT_FOUND = 'not_found'
 export const editorOpen: typeof real.editorOpen = async () => {}
 export const copyText: typeof real.copyText = async text => console.info('copy', text)

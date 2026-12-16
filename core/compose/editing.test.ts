@@ -101,6 +101,7 @@ describe('editorContextOf', () => {
         messages: [actor('ann'), actor('ben'), actor('ann'), { actor: null }],
       }),
     ).toEqual({
+      kind: 'pr',
       repo: 'o/r',
       participants: ['ann', 'ben'],
       suggestion: '```suggestion\nx\n```\n',

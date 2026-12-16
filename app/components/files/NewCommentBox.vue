@@ -34,6 +34,7 @@ const place = computed(() => props.draft.anchor.place)
 const context = computed<EditorContext>(() => {
   const lines = sideLines(place.value)
   return {
+    kind: 'pr',
     repo: props.pr.repo,
     participants: [],
     suggestion:
@@ -118,7 +119,7 @@ async function startComposing() {
 </script>
 
 <template>
-  <FilesCommentCard :collapsed="collapsed" @toggle="emit('toggle')">
+  <CommentCard :collapsed="collapsed" @toggle="emit('toggle')">
     <template #badges>
       <AppTooltip :text="placeLabel(place)">
         <UBadge label="Your draft" color="draft" variant="soft" class="shrink-0" />
@@ -190,5 +191,5 @@ async function startComposing() {
         {{ draft.error }}
       </p>
     </div>
-  </FilesCommentCard>
+  </CommentCard>
 </template>
