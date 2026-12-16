@@ -1,4 +1,4 @@
-import { APPROVAL_LABELS } from './approval'
+import { approvalLabel } from './approval'
 import { reviewVerdict } from './threadActivity'
 import { approvalNews, type ThreadView } from './threadView'
 
@@ -100,7 +100,7 @@ function describe(view: ThreadView): NotificationContent {
 
   const approval = approvalNews(view)
   if (approval) {
-    return { title: `#${pr.number} · ${APPROVAL_LABELS[approval.stage]}`, body: pr.title, target }
+    return { title: `#${pr.number} · ${approvalLabel(approval.stage)}`, body: pr.title, target }
   }
 
   const text = (lastMessage?.body ?? '').replace(/\s+/g, ' ').trim()

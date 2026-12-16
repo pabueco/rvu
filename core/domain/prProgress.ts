@@ -1,4 +1,4 @@
-import { APPROVAL_LABELS, approvalStage, DEFAULT_APPROVAL_RULES, type ApprovalStage } from './approval'
+import { approvalLabel, approvalStage, DEFAULT_APPROVAL_RULES, type ApprovalStage } from './approval'
 import { prState } from './prStatus'
 import { owesVerdict, reviewers, wrapsInlineCommentsOnly, type Reviewer } from './reviewers'
 import { isRequestedViaTeam, type PrRole } from './roles'
@@ -139,7 +139,7 @@ const APPROVED_TONES: Record<ApprovalStage, ProgressTone> = {
 }
 
 function approvedStatus(stage: ApprovalStage, since: string | null, status: Status): PrProgress {
-  const progress = { ...status(APPROVED_TONES[stage], APPROVAL_LABELS[stage], since), approved: true }
+  const progress = { ...status(APPROVED_TONES[stage], approvalLabel(stage), since), approved: true }
   return stage === 'checks_running' ? { ...progress, waitingOnChecks: true } : progress
 }
 
