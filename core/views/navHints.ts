@@ -19,6 +19,7 @@ export const navHints = {
     if (!all) return undefined
     return afterPush ? `${plural(all, 'draft')}, ${afterPush} to send after your next push` : plural(all, 'draft')
   },
+  documents: (yourTurn: number) => (yourTurn ? `${plural(yourTurn, 'document')} changed since you sent` : undefined),
   actions: (running: number) => (running ? `${plural(running, 'run')} going` : undefined),
   worktrees: (all: number, free: number) => {
     if (!all) return undefined

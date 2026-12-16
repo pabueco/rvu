@@ -169,11 +169,3 @@ export function removeWarning(unsent: number, writing: boolean): string | null {
   if (unsent > 0) return `Its ${comments} ${unsent === 1 ? 'is' : 'are'} deleted with it.`
   return writing ? 'The comment you’re writing is deleted with it.' : null
 }
-
-/** One line on where the comments stand, for the list. */
-export function documentStatus(lastRound: { round: number } | null, comments: DocumentComment[]): string {
-  const unsent = comments.filter(comment => comment.status.kind === 'unsent').length
-
-  if (unsent > 0) return `${unsent} unsent`
-  return lastRound ? `Round ${lastRound.round} sent` : 'No comments'
-}

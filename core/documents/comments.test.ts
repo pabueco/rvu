@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
   carriedComment,
-  documentStatus,
   inDocumentOrder,
   isGone,
   isInPlace,
@@ -215,18 +214,6 @@ describe('inDocumentOrder', () => {
     const early = comment('early', { kind: 'unsent' }, [place(4, 'a'), place(40, 'c')])
 
     expect(inDocumentOrder([late, early]).map(c => c.id)).toEqual(['early', 'late'])
-  })
-})
-
-describe('documentStatus', () => {
-  it('says what’s unsent first, then the last round', () => {
-    const unsent = [comment('a', { kind: 'unsent' }), comment('b', { kind: 'unsent' })]
-    const sent = [comment('c', { kind: 'sent', round: 1 })]
-
-    expect(documentStatus(null, [])).toBe('No comments')
-    expect(documentStatus(null, unsent)).toBe('2 unsent')
-    expect(documentStatus({ round: 1 }, sent)).toBe('Round 1 sent')
-    expect(documentStatus({ round: 1 }, [...sent, ...unsent])).toBe('2 unsent')
   })
 })
 

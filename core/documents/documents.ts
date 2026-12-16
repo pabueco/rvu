@@ -12,10 +12,17 @@ export interface DocumentEntry {
   lastRound: { round: number; copiedAt: string } | null
   /** Whether its resolved comments show. */
   showResolved: boolean
+  /** Changed since the last round, and the user hasn't looked at it since. */
+  unread: boolean
 }
 
 /** Where a document without comments stands. */
-export const NO_COMMENTS = { seenText: null, lastRound: null, showResolved: false } satisfies Partial<DocumentEntry>
+export const NO_COMMENTS = {
+  seenText: null,
+  lastRound: null,
+  showResolved: false,
+  unread: false,
+} satisfies Partial<DocumentEntry>
 
 export const isMarkdownPath = (path: string) => /\.(md|markdown)$/i.test(path)
 

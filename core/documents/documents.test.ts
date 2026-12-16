@@ -10,6 +10,7 @@ const entry = (id: string, openedAt: string, path = `/${id}.md`): DocumentEntry 
   seenText: null,
   lastRound: null,
   showResolved: false,
+  unread: false,
 })
 
 describe('isMarkdownPath', () => {
@@ -74,6 +75,7 @@ describe('withOpened', () => {
         seenText: null,
         lastRound: null,
         showResolved: false,
+        unread: false,
       },
     ])
     expect(input).toEqual([])

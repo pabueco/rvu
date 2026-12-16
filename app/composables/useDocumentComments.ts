@@ -1,6 +1,5 @@
 import { commentImageNames } from '@core/compose/attachments'
 import {
-  documentStatus,
   inDocumentOrder,
   NEW_COMMENT_ID,
   newComment,
@@ -14,6 +13,7 @@ import {
 } from '@core/documents/comments'
 import { agentFeedback } from '@core/documents/feedback'
 import type { SourceRange } from '@core/documents/sourceText'
+import { documentStatus } from '@core/documents/yourTurn'
 import { plural } from '@core/domain/words'
 import { nowIso } from '~/lib/time'
 import { deleteCommentImages } from '~/platform/tauri'
@@ -49,7 +49,10 @@ function commentsOf(documentId: string): DocumentComment[] {
 }
 
 /** One line on where a document's comments stand. */
-const statusOf = (documentId: string) => documentStatus(entryOf(documentId)?.lastRound ?? null, allOf(documentId))
+function statusOf(documentId: string): string {
+  const entry = entryOf(documentId)
+  return entry ? documentStatus(entry, allOf(documentId)) : ''
+}
 
 const isFolded = (comment: DocumentComment) => folds.value[comment.id] ?? comment.status.kind === 'resolved'
 
